@@ -1,61 +1,35 @@
 name = "wempos-forum"
 main = "worker.mjs"
 upload_source_maps = true
-# v5.84: minify the bundle; stack traces stay readable through the uploaded
-# source map above.
 minify = true
 compatibility_date = "2026-10-13"
 workers_dev = true
-# The forum's home: wempos-forum.com (Cloudflare custom domain, same account).
-# workers_dev stays on so the old *.workers.dev URL keeps answering — the
-# worker 301s it to the canonical origin.
 routes = [
   { pattern = "wempos-forum.com", custom_domain = true },
 ]
 
-# Smart Placement: Cloudflare can move Worker execution closer to backend
-# services when doing so improves measured request performance. This is an
-# optimisation, not a guarantee of database-local execution. Consider the
-# latency impact on static asset requests because run_worker_first routes
-# requests through the Worker.
-# Docs: developers.cloudflare.com/workers/configuration/placement/
 [placement]
 mode = "smart"
 
 [vars]
-# Self-hosting (v5.17.0): these used to be hard-coded; the owner's values keep
-# this deployment exactly as before (canonical origin + workers.dev 301,
-# Accounts sign-in). See wrangler.example.toml for a fresh copy.
 SITE_ORIGIN = "https://wempos-forum.com"
 
-# Human check (v5.82.0): production uses the self-hosted Anubis verification
-# service. Its origin and public key are configured below; the
-# ANUBIS_ACCESS_CLIENT_ID and ANUBIS_ACCESS_CLIENT_SECRET values are secrets.
-# Keep HUMAN_CHECK aligned with the verification service actually enabled.
-HUMAN_CHECK = "anubis"
+CAPTCHS = "anubis"
 ANUBIS_URL = "https://anubis-origin.wempos-forum.com"
 ANUBIS_PUBLIC_KEY_HEX = "6fdd436780f8e859a350e8a049bf4ca9bb090ee1f2c8a436fb3df644dd93bc8c"
 
 ACCOUNTS_ORIGIN = "https://accounts.wempos-forum.com"
 RELAY_WORKER_NAME = "wempos-forum"
 
-# Private analytics (v5.30.0): aggregate page-type/day/referring-site counts
-# only (no IP, no member id, no user agent, no cookie). "true" = on.
 ANALYTICS_ENABLED = "true"
 
-# AutoMod (v5.18.0 API): "true" opens /api/automod/* to the runner that
-# holds the AUTOMOD_KEY secret. Owner switched it on 2026-11-21.
 AUTOMOD_ENABLED = "true"
 
-# Saturday Fools (v5.86): one cosmetic gag on the visitor's local Saturday
-# (docs/saturday-fools.md). "on" | "off"; the code default is "off". The owner
-# can also force it off site-wide from the desk (Branding section).
 SATURDAY_FOOLS = "on"
 
-VERSION = "5.97.0"
+VERSION = "6.0 Alpha 1"
 
 [triggers]
-# Readiness monitor every minute; client-error retention cleanup daily.
 crons = ["* * * * *", "17 3 * * *"]
 
 [assets]
@@ -63,10 +37,6 @@ enabled = true
 directory = "./public"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
-# Worker-first (v4.3.1): the worker serves every request (stamp + security
-# headers + CSP on the HTML shell) instead of the platform handing assets
-# straight to the browser — the v4.2 /api/* scoping silently dropped the
-# security headers from every page and asset.
 run_worker_first = true
 
 [[d1_databases]]
@@ -75,32 +45,18 @@ database_name = "wempo-forum-data"
 database_id = "e648d306-2c2b-4ddc-aaf1-cef2e023a88c"
 migrations_dir = "migrations"
 
-# The search module's own index (docs/modules.md): an FTS5 table in a
-# separate database, so the shared forum + Accounts database never holds a
-# virtual table (which would block `wrangler d1 export`). A derived index:
-# rebuildable from FORUM_DB at any time. Without this binding the search
-# module stays off.
 [[d1_databases]]
 binding = "SEARCH_DB"
 database_name = "wempo-forum-search"
 database_id = "ecf80a34-60c5-4151-94c5-b6490cdd7de2"
 migrations_dir = "migrations-search"
 
-# Workers AI (the wemposclaude module, docs/modules.md): the WemposClaude bot
-# answers on demand when tagged. Free allocation only: 10,000 Neurons/day,
-# reset 00:00 UTC (https://developers.cloudflare.com/workers-ai/platform/pricing/,
-# read 2026-11-23); the daily caps in constants.mjs stay far below it. The
-# module ships off; the owner turns it on in the desk.
 [ai]
 binding = "AI"
 
-# R2 media store (MIGRATION PATH — enable when the account has R2; see
-# docs/r2-migration.md before uncommenting). Bucket names are global per
-# account; create it first: wrangler r2 bucket create wempo-forum-media
-#
-# [[r2_buckets]]
-# binding = "MEDIA"
-# bucket_name = "wempo-forum-media"
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "wempo-forum-media"
 
 [[ratelimits]]
 name = "READ_RATE_LIMITER"
@@ -193,141 +149,6 @@ namespace_id = "614202610141012"
 limit = 5
 period = 60
 
-# Wempo Accounts sign-in handshake: POST /api/auth/sso/redeem trades the Accounts
-# one-time ?wt= code for a forum session over this binding.
 [[services]]
 binding = "ACCOUNTS_WORKER"
 service = "accounts"
-
-# Named preview environment: uses its own D1 database and rate-limit
-# namespaces. It deliberately does not declare production's SEARCH_DB,
-# Workers AI, Accounts service binding, or production feature flags.
-# Add preview-specific bindings only when the feature is deliberately
-# enabled and its dependencies are appropriately isolated.
-[env.preview.vars]
-ACCOUNTS_ORIGIN = "https://accounts.wempos-forum.com"
-VERSION = "4.4.0-preview"
-
-[env.preview.assets]
-directory = "./public"
-binding = "ASSETS"
-not_found_handling = "single-page-application"
-# Worker-first (v4.3.1): the worker serves every request (stamp + security
-# headers + CSP on the HTML shell) instead of the platform handing assets
-# straight to the browser — the v4.2 /api/* scoping silently dropped the
-# security headers from every page and asset.
-run_worker_first = true
-
-[[env.preview.d1_databases]]
-binding = "FORUM_DB"
-database_name = "wempo-forum-preview"
-database_id = "22968b39-3535-492d-846c-9624c262c37f"
-migrations_dir = "migrations"
-
-[[env.preview.ratelimits]]
-name = "READ_RATE_LIMITER"
-namespace_id = "614202610142001"
-[env.preview.ratelimits.simple]
-limit = 180
-period = 60
-
-[[env.preview.ratelimits]]
-name = "WRITE_RATE_LIMITER"
-namespace_id = "614202610142002"
-[env.preview.ratelimits.simple]
-limit = 45
-period = 60
-
-[[env.preview.ratelimits]]
-name = "GUEST_SESSION_RATE_LIMITER"
-namespace_id = "614202610142003"
-[env.preview.ratelimits.simple]
-limit = 120
-period = 60
-
-[[env.preview.ratelimits]]
-name = "REGISTER_RATE_LIMITER"
-namespace_id = "614202610142004"
-[env.preview.ratelimits.simple]
-limit = 5
-period = 60
-
-[[env.preview.ratelimits]]
-name = "LOGIN_RATE_LIMITER"
-namespace_id = "614202610142005"
-[env.preview.ratelimits.simple]
-limit = 10
-period = 60
-
-[[env.preview.ratelimits]]
-name = "SETUP_RATE_LIMITER"
-namespace_id = "614202610142006"
-[env.preview.ratelimits.simple]
-limit = 5
-period = 60
-
-[[env.preview.ratelimits]]
-name = "POST_WRITE_RATE_LIMITER"
-namespace_id = "614202610142007"
-[env.preview.ratelimits.simple]
-limit = 20
-period = 60
-
-[[env.preview.ratelimits]]
-name = "PASSWORD_CHANGE_RATE_LIMITER"
-namespace_id = "614202610142008"
-[env.preview.ratelimits.simple]
-limit = 6
-period = 60
-
-[[env.preview.ratelimits]]
-name = "REPORT_RATE_LIMITER"
-namespace_id = "614202610142009"
-[env.preview.ratelimits.simple]
-limit = 5
-period = 60
-
-[[env.preview.ratelimits]]
-name = "AVATAR_UPLOAD_RATE_LIMITER"
-namespace_id = "614202610142010"
-[env.preview.ratelimits.simple]
-limit = 5
-period = 60
-
-[[env.preview.ratelimits]]
-name = "REACTION_RATE_LIMITER"
-namespace_id = "614202610142011"
-[env.preview.ratelimits.simple]
-limit = 30
-period = 60
-
-[[env.preview.ratelimits]]
-name = "IMAGE_UPLOAD_RATE_LIMITER"
-namespace_id = "614202610142012"
-[env.preview.ratelimits.simple]
-limit = 5
-period = 60
-
-[[env.preview.ratelimits]]
-name = "TOTP_RATE_LIMITER"
-namespace_id = "614202610142013"
-[env.preview.ratelimits.simple]
-limit = 10
-period = 60
-[observability.logs]
-enabled = true
-head_sampling_rate = 1
-invocation_logs = true
-persist = true
-
-[observability.traces]
-enabled = true
-head_sampling_rate = 1
-persist = true
-
-[observability.issue_detection]
-enabled = true
-
-# Check application readiness once per minute. Three consecutive failed
-# probes activate the maintenance page; three successful probes recover.
-
