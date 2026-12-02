@@ -39,7 +39,6 @@ if (main) {
 
   const startMusic = () => {
     audio.play().then(() => {
-      audioBtn.textContent = "pause music";
       window.removeEventListener("touchend", startMusic);
       window.removeEventListener("click", startMusic);
     }).catch(() => {});
