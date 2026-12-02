@@ -36,8 +36,17 @@ if (main) {
 
   const audio = new Audio("/Gentle%20Stories.mp3");
   audio.loop = true;
+  audio.playsInline = true;
 
-  window.addEventListener("pointerdown", () => {
-    audio.play().catch(err => console.error("Playback failed:", err));
-  }, { once: true });
+  const unlockAudio = () => {
+    audio.play()
+      .then(() => {
+        window.removeEventListener("touchend", unlockAudio);
+        window.removeEventListener("click", unlockAudio);
+      })
+      .catch(err => console.log("Waiting for valid tap:", err));
+  };
+
+  window.addEventListener("touchend", unlockAudio);
+  window.addEventListener("click", unlockAudio);
 }
