@@ -42,22 +42,12 @@ if (main) {
   const audio = new Audio("/gentle-stories.mp3");
   audio.loop = true;
 
-  const startMusic = () => {
+   const startMusic = () => {
     audio.play().then(() => {
-      audioBtn.textContent = "pause music";
       window.removeEventListener("touchend", startMusic);
       window.removeEventListener("click", startMusic);
     }).catch(() => {});
   };
-
-  audioBtn.addEventListener("click", (e) => {
-    e.stopPropagation();
-    if (audio.paused) {
-      startMusic();
-    } else {
-      audio.pause();
-      audioBtn.textContent = "play music";
-    }
   });
 
   window.addEventListener("touchend", startMusic);
