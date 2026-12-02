@@ -36,7 +36,8 @@ if (main) {
 
   const audio = new Audio("/Gentle%20Stories.mp3");
   audio.loop = true;
-
+  audio.play()
+  audio.autoPlay = true
   const startMusic = () => {
     audio.play().then(() => {
       window.removeEventListener("touchend", startMusic);
