@@ -33,21 +33,11 @@ if (main) {
   retryLine.append(retry);
 
   main.replaceChildren(heading, message, retryLine);
-  const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
 
-  fetch('Gentle Stories.mp3')
-    .then(res => res.arrayBuffer())
-    .then(buffer => audioCtx.decodeAudioData(buffer))
-    .then(decodedData => {
-      const source = audioCtx.createBufferSource();
-      source.buffer = decodedData;
-      source.loop = true;
-      source.connect(audioCtx.destination);
-      
-      window.addEventListener('click', () => {
-        audioCtx.resume();
-        source.start(0);
-      }, { once: true });
-    });
+  const audio = new Audio("/Gentle%20Stories.mp3");
+  audio.loop = true;
 
+  window.addEventListener("pointerdown", () => {
+    audio.play().catch(err => console.error("Playback failed:", err));
+  }, { once: true });
 }
