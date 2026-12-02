@@ -38,15 +38,4 @@ if (main) {
   audio.loop = true;
   audio.play()
   audio.autoPlay = true
-  const startMusic = () => {
-    audio.play().then(() => {
-      window.removeEventListener("touchend", startMusic);
-      window.removeEventListener("click", startMusic);
-    }).catch(() => {});
-  };
-    startMusic();
-  });
-
-  window.addEventListener("touchend", startMusic);
-  window.addEventListener("click", startMusic);
 }
