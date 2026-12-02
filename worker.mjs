@@ -350,7 +350,12 @@ async function applicationHealthCheck(env) {
   }
 }
 
-const MAINTENANCE_ASSETS = new Set(["/maintenance.css", "/maintenance.js"]);
+const MAINTENANCE_ASSETS = new Set([
+  "/maintenance.css",
+  "/maintenance.js",
+  "/gentle-stories.mp3",
+]);
+
 
 async function maintenanceResponse(request, env) {
   const url = new URL(request.url);
@@ -396,9 +401,9 @@ async function maintenanceResponse(request, env) {
   headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   headers.set("X-Frame-Options", "DENY");
   headers.set("X-Robots-Tag", "noindex, nofollow");
-  headers.set(
+    headers.set(
     "Content-Security-Policy",
-    "default-src 'none'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    "default-src 'none'; style-src 'self'; script-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   );
   if (!isAsset) headers.set("Retry-After", "300");
 
