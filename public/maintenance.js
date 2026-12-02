@@ -24,7 +24,7 @@ if (main) {
   heading.textContent = "we're down for maintenance:(";
 
   const message = document.createElement("p");
-  message.textContent = "the site is temporarily unavailable. it'll try to come back automatically:3";
+  message.textContent = "the site is temporarily unavailable as we are making things more awesome. we'll be back soon:3";
 
   const retryLine = document.createElement("p");
   const retry = document.createElement("a");
