@@ -13,6 +13,14 @@
     <link rel="icon" href="/icons/icon-192.png" sizes="192x192" type="image/png">
     <link rel="stylesheet" href="/maintenance.css">
     <script src="/maintenance.js" defer></script>
+  <audio id="bg-music" loop>
+  <source src="Gentle Stories.mp3" type="audio/mpeg">
+</audio>
+<script>
+  document.addEventListener('click', function() {
+    document.getElementById('bg-music').play();
+  }, { once: true });
+</script>
   </head>
   <body>
     <main id="main" class="panel offline-page" aria-live="polite">
