@@ -353,7 +353,7 @@ async function applicationHealthCheck(env) {
 const MAINTENANCE_ASSETS = new Set([
   "/maintenance.css",
   "/maintenance.js",
-  "/gentle-stories.mp3",
+  "/Gentle%20Stories.mp3",
 ]);
 
 
