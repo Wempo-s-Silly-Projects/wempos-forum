@@ -292,7 +292,7 @@ async function maintenancePublicResponse(request, env, path) {
   if (!isAgentSurface || !(await maintenanceEnabled(env))) return null;
   let session = null;
   try { session = await readSession(request, env); } catch { /* fail closed for this request */ }
-  if (["owner", "admin"].includes(session?.user?.role)) return null;
+  if (["owner"].includes(session?.user?.role)) return null;
   return json(
     { error: "The forum is temporarily unavailable for maintenance.", code: "maintenance_mode" },
     503,
