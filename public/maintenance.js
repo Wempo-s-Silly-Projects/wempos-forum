@@ -30,23 +30,36 @@ if (main) {
   const retry = document.createElement("a");
   retry.href = "/";
   retry.textContent = "reload";
-  retryLine.append(retry);
 
+  const audioBtn = document.createElement("button");
+  audioBtn.type = "button";
+  audioBtn.textContent = "play music";
+  audioBtn.style.marginLeft = "12px";
+
+  retryLine.append(retry, audioBtn);
   main.replaceChildren(heading, message, retryLine);
 
-  const audio = new Audio("/Gentle%20Stories.mp3");
+  const audio = new Audio("/gentle-stories.mp3");
   audio.loop = true;
-  audio.playsInline = true;
 
-  const unlockAudio = () => {
-    audio.play()
-      .then(() => {
-        window.removeEventListener("touchend", unlockAudio);
-        window.removeEventListener("click", unlockAudio);
-      })
-      .catch(err => console.log("Waiting for valid tap:", err));
+  const startMusic = () => {
+    audio.play().then(() => {
+      audioBtn.textContent = "pause music";
+      window.removeEventListener("touchend", startMusic);
+      window.removeEventListener("click", startMusic);
+    }).catch(() => {});
   };
 
-  window.addEventListener("touchend", unlockAudio);
-  window.addEventListener("click", unlockAudio);
+  audioBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (audio.paused) {
+      startMusic();
+    } else {
+      audio.pause();
+      audioBtn.textContent = "play music";
+    }
+  });
+
+  window.addEventListener("touchend", startMusic);
+  window.addEventListener("click", startMusic);
 }
