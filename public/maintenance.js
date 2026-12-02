@@ -31,18 +31,12 @@ if (main) {
   retry.href = "/";
   retry.textContent = "reload";
 
-  const audioBtn = document.createElement("button");
-  audioBtn.type = "button";
-  audioBtn.textContent = "play music";
-  audioBtn.style.marginLeft = "12px";
-
-  retryLine.append(retry, audioBtn);
+  retryLine.append(retry);
   main.replaceChildren(heading, message, retryLine);
 
   const audio = new Audio("/gentle-stories.mp3");
   audio.loop = true;
-
-   const startMusic = () => {
+  const startMusic = () => {
     audio.play().then(() => {
       window.removeEventListener("touchend", startMusic);
       window.removeEventListener("click", startMusic);
