@@ -34,14 +34,17 @@ if (main) {
   retryLine.append(retry);
   main.replaceChildren(heading, message, retryLine);
 
-  const audio = new Audio("/gentle-stories.mp3");
+  const audio = new Audio("/Gentle%20Stories.mp3");
   audio.loop = true;
+
   const startMusic = () => {
     audio.play().then(() => {
+      audioBtn.textContent = "pause music";
       window.removeEventListener("touchend", startMusic);
       window.removeEventListener("click", startMusic);
     }).catch(() => {});
   };
+    startMusic();
   });
 
   window.addEventListener("touchend", startMusic);
