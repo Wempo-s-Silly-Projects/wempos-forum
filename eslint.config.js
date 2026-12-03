@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// ESLint flat config: the recommended rule set, with globals per runtime.
 import js from '@eslint/js';
 import globals from 'globals';
 
@@ -41,13 +40,10 @@ export default [
     languageOptions: { globals: { ...globals.browser } },
   },
   {
-    // Batch K: the service worker is a classic script in its own global scope.
     files: ['public/sw.js'],
     languageOptions: { sourceType: 'script', globals: { ...globals.serviceworker } },
   },
   {
-    // The maintenance page's classic script runs in the browser.
-    // The maintenance page's classic script (public/maintenance.html).
     files: ['public/maintenance.js'],
     languageOptions: { sourceType: 'script', globals: { ...globals.browser } },
   },
