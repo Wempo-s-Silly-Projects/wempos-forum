@@ -113,14 +113,14 @@ export { requireCaptcha } from "./api/core/captcha.mjs";
 export { createUserBan } from "./api/moderation.mjs";
 export { fanOutStatements, notificationBatchStatements, unreadCount } from "./api/notifications.mjs";
 function notFound(request, env, url, path) {
-  if (path.startsWith("/api/")) throw new HttpError(404, "That API endpoint does not exist.");
-  throw new HttpError(404, "Not found.");
+  if (path.startsWith("/api/")) throw new HttpError(404, "that API endpoint does not exist!");
+  throw new HttpError(404, "not found");
 }
 
 const API_HANDLERS = [handleAuthRoutes, handlePostRoutes, handleProfileRoutes, handleModerationRoutes, handleNotificationsRoutes, handleSubscriptionsRoutes, handleThreadMuteRoutes, handlePollRoutes, handleBookmarkRoutes, handleAttachmentRoutes, handleArchiveRoutes, handleGifRoutes, handleLeaderboardRoutes, handleRulesRoutes, handleAppealRoutes, handleWallRoutes, handleModLogRoutes, handleBlockRoutes, handleTotpRoutes, handleAccountSecurityRoutes, handleAccountsRoutes, handleFilterAdminRoutes, handleRelayRoutes, handleChatRoutes, handleDmGroupRoutes, handleConversationSearchRoutes, handleDmImageRoutes, handleTraditionRoutes, handleExportRoutes, handleAutoModRoutes, handleDmReportRoutes, handleBrandingRoutes, handleSaturdayFoolsRoutes, handleAnalyticsRoutes, handleVitalsRoutes, handleClientErrorRoutes, handleMaintenanceRoutes, handleInviteRoutes, handleWeekRoutes, handleNewcomerRoutes, handleStaffPickRoutes, handleBookmarkFolderRoutes, handleFollowRoutes, handleAdminToolRoutes, handleDmReactionRoutes, handleTagRoutes, handlePrivateNoteRoutes, handleSavedSearchRoutes, handleThreadSummaryRoutes, handleThreadLockRoutes, handleAltchaRoutes, handlePasskeyRoutes, handleLinkPreviewRoutes, handleModuleRoutes, handleFullSearchRoutes];
 const answerApiRoute = dispatch(API_HANDLERS, notFound);
 
-function shellMetas(env, branding, humanCheck, fools = "", offModules = []) {
+function shellMetas(env, branding, captcha, fools = "", offModules = []) {
   const build = env.VERSION ? [env.VERSION, env.COMMIT_SHA].filter(Boolean).join("@") : "";
   const accounts = accountsOrigin(env);
   return [
@@ -154,27 +154,17 @@ async function stampedAssetResponse(assetResponse, env, request, url) {
   const moduleOff = assetResponse.status === 200 && pageModule !== null && offModules.includes(pageModule);
   return new Response(html.includes("</head>") ? html.replace("</head>", () => stamp + "</head>") : html, {
     status: moduleOff ? 404 : assetResponse.status,
-    statusText: moduleOff ? "Not Found" : assetResponse.statusText,
+    statusText: moduleOff ? "not found" : assetResponse.statusText,
     headers,
   });
 }
 
-// Honest 404s (v5.2, owner order "not found should say 404"): the assets
-// binding's single-page-application fallback answers index.html with 200 for
-// ANY path it has no file for. A miss under these prefixes is a missing
-// document or locale file, never a page — a plain text 404, briefly cached.
 const PLAIN_404_PREFIXES = ["/.well-known/", "/locales/"];
 const PLAIN_404_CACHE = "public, max-age=60";
 
-// Real files pass through untouched; only the SPA fallback (a 200 HTML answer
-// for a path with no file) is re-judged. A path routeForPath can't match keeps
-// the shell (so the client paints its 404 view) with status 404. Known routes
-// stay 200 even when the record is missing (/posts/<id> does no D1 lookup).
 function honestAssetResponse(assetResponse, url) {
   const type = assetResponse.headers.get("Content-Type") || "";
   if (assetResponse.status !== 200 || !type.includes("text/html")) return assetResponse;
-  // A real standalone page (e.g. the service worker's offline page), served at
-  // its .html path or the extensionless one the assets binding also answers.
   if (STATIC_HTML_PAGES.some((page) => url.pathname === page || url.pathname === page.replace(/\.html$/, ""))) {
     return assetResponse;
   }
@@ -185,12 +175,9 @@ function honestAssetResponse(assetResponse, url) {
     });
   }
   if (routeForPath(url.pathname, url.search).name !== "not-found") return assetResponse;
-  return new Response(assetResponse.body, { status: 404, statusText: "Not Found", headers: assetResponse.headers });
+  return new Response(assetResponse.body, { status: 404, statusText: "not found", headers: assetResponse.headers });
 }
 
-// ctx carries waitUntil (v3.1): background work rides it where a route needs
-// one; the response returns without waiting. Callers without a ctx (tests)
-// simply never schedule background checks.
 const MAINTENANCE_API_EXEMPT = new Set([
   "/api/admin/maintenance",
   "/api/admin/client-errors",
@@ -216,7 +203,7 @@ async function maintenanceApiResponse(request, env, path) {
   if (["owner", "admin"].includes(session?.user?.role)) return null;
   if (MAINTENANCE_AUTH_EXEMPT.has(path) || (path === "/api/session" && !session?.user)) return null;
   return json(
-    { error: "The forum is temporarily unavailable for maintenance.", code: "maintenance_mode" },
+    { error: "thr forum is temporarily unavailable for maintenance", code: "maintenance_mode" },
     503,
     { "Cache-Control": "no-store", "Retry-After": "60" },
   );
@@ -232,7 +219,7 @@ async function maintenancePublicResponse(request, env, path) {
   try { session = await readSession(request, env); } catch { /* fail closed for this request */ }
   if (["owner"], ["admin"].includes(session?.user?.role)) return null;
   return json(
-    { error: "The forum is temporarily unavailable for maintenance.", code: "maintenance_mode" },
+    { error: "the forum is temporarily unavailable for maintenance", code: "maintenance_mode" },
     503,
     { "Cache-Control": "no-store", "Retry-After": "60" },
   );
@@ -242,7 +229,7 @@ async function routeApi(request, env, ctx) {
   const url = new URL(request.url);
   const path = url.pathname;
   const method = request.method.toUpperCase();
-  if (!env.FORUM_DB) throw new HttpError(503, "The forum database is not configured.");
+  if (!env.FORUM_DB) throw new HttpError(503, "the forum database is not configured");
 
   await ensureFilterWords(env);
   await gateModulePath(request, env, path);
@@ -250,19 +237,12 @@ async function routeApi(request, env, ctx) {
   return answerApiRoute(request, env, url, path, method, ctx);
 }
 
-// Automatic maintenance: the scheduled probe checks the database, the public
-// shell, the browser entry module and the real API version route. Three
-// consecutive failures switch visitors to the static 503 page; three
-// consecutive successful probes restore normal routing.
 async function applicationHealthCheck(env) {
   if (!env.FORUM_DB || !env.ASSETS) return false;
   try {
     const db = await env.FORUM_DB.prepare("SELECT 1 AS ok").first();
     if (Number(db?.ok) !== 1) return false;
 
-    // Check required application tables and columns, not merely D1
-    // connectivity. ensureFilterWords intentionally tolerates a missing
-    // setting row/table, so the monitor probes the schema directly.
     await env.FORUM_DB.prepare("SELECT key, value FROM site_settings LIMIT 1").first();
     await env.FORUM_DB.prepare("SELECT id FROM users LIMIT 1").first();
 
@@ -280,7 +260,7 @@ async function applicationHealthCheck(env) {
     await version?.body?.cancel();
     return ready;
   } catch (error) {
-    console.error("Automatic maintenance health check failed:", error instanceof Error ? error.name : "unknown");
+    console.error("automatic maintenance health check failed:", error instanceof Error ? error.name : "unknown");
     return false;
   }
 }
@@ -298,7 +278,7 @@ async function maintenanceResponse(request, env) {
 
   if (!isAsset && url.pathname.startsWith("/api/")) {
     return json(
-      { error: "The forum is temporarily unavailable for maintenance.", code: "maintenance_mode" },
+      { error: "the forum is temporarily unavailable for maintenance...", code: "maintenance_mode" },
       503,
       { "Retry-After": "300" },
     );
@@ -307,7 +287,7 @@ async function maintenanceResponse(request, env) {
     return json(
       {
         jsonrpc: "2.0",
-        error: { code: -32000, message: "The forum is temporarily unavailable for maintenance." },
+        error: { code: -32000, message: "the forum is temporarily unavailable for maintenance..." },
         id: null,
       },
       503,
@@ -343,7 +323,7 @@ async function maintenanceResponse(request, env) {
 
   return new Response(request.method === "HEAD" ? null : body, {
     status: isAsset && asset?.ok ? asset.status : 503,
-    statusText: isAsset && asset?.ok ? asset.statusText : "Service Unavailable",
+    statusText: isAsset && asset?.ok ? asset.statusText : "service unavailable:(",
     headers,
   });
 }
@@ -353,13 +333,13 @@ export default {
     try {
       await pruneClientErrors(env);
     } catch (error) {
-      console.error("Scheduled client-error retention cleanup failed:", error);
+      console.error("scheduled client-error retention cleanup failed:", error);
     }
     try {
       const healthy = await applicationHealthCheck(env);
       await recordMaintenanceHealth(env, healthy);
     } catch (error) {
-      console.error("Automatic maintenance monitor could not update state:", error instanceof Error ? error.name : "unknown");
+      console.error("automatic maintenance monitor could not update state:", error instanceof Error ? error.name : "unknown");
     }
   },
   async fetch(request, env, ctx) {
@@ -382,7 +362,7 @@ export default {
         }
         return await routeApi(request, env, ctx);
       } catch (error) {
-        return codedErrorReply(error, "Forum request failed:");
+        return codedErrorReply(error, "forum request failed:");
       }
     }
     const maintenanceSurface = await maintenancePublicResponse(request, env, url.pathname);
@@ -400,7 +380,7 @@ export default {
       const discovery = await handleDiscovery(request, env, url.pathname);
       if (discovery) return discovery;
     } catch (error) {
-      return errorReply(error, "Discovery request failed:");
+      return errorReply(error, "discovery request failed:");
     }
     if (captchaMode(env) === CAPTCHA_MODES.ANUBIS) {
       const proxied = await anubisProxy(request, env);
@@ -408,7 +388,7 @@ export default {
       const gated = await anubisGate(request, env);
       if (gated) return gated;
     }
-    if (!env.ASSETS) return json({ error: "Static assets are not configured." }, 503);
+    if (!env.ASSETS) return json({ error: "static assets are not configured." }, 503);
     try {
       const page = withDiscoveryHeaders(
         secureResponse(await stampedAssetResponse(honestAssetResponse(await env.ASSETS.fetch(unconditional(request)), url), env, request, url)),
@@ -417,8 +397,8 @@ export default {
       scheduleCount(ctx, request, env, url, page);
       return page;
     } catch (error) {
-      console.error("Static asset request failed:", error);
-      return json({ error: "The requested page could not be loaded." }, 500);
+      console.error("static asset request failed:", error);
+      return json({ error: "the requested page could not be loaded:(" }, 500);
     }
   },
 
