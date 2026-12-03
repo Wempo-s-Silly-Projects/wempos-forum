@@ -14,7 +14,7 @@ mode = "smart"
 [vars]
 SITE_ORIGIN = "https://wempos-forum.com"
 
-CAPTCHS = "anubis"
+CAPTCHA = "anubis"
 ANUBIS_URL = "https://anubis-origin.wempos-forum.com"
 ANUBIS_PUBLIC_KEY_HEX = "6fdd436780f8e859a350e8a049bf4ca9bb090ee1f2c8a436fb3df644dd93bc8c"
 
