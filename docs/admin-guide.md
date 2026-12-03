@@ -1,6 +1,6 @@
 # Admin guide
 
-This is for forum staff: admins and the owner. Members never see these tools.
+This is for forum staff: admins and the owner. Users never see these tools.
 For a section-by-section walk through the moderation desk, see the
 [moderation desk reference](moderation.md) — this page is the overview.
 
@@ -8,56 +8,56 @@ For a section-by-section walk through the moderation desk, see the
 
 | Role | Can do |
 |---|---|
-| Member | Read, post, reply, react, chat, report |
-| Admin | Everything a member can, plus the moderation desk, posting on the Updates board, marking suggestions resolved or declined, pinning and locking threads, slow mode, staff picks, tags, and editing any thread's tags and TL;DR |
+| User | Read, post, reply, react, chat, report |
+| Admin | Everything a user can, plus the moderation desk, posting on the Updates board, marking suggestions resolved or declined, pinning and locking threads, slow mode, staff picks, tags, and editing any thread's tags and TL;DR |
 | Owner | Everything an admin can, plus promoting members to admin and demoting admins |
 
 Notes:
 
-- Staff (admins and the owner) are listed under **Staff** on Who's Online,
+- Staff (admins and the owner) are listed under **Admins** on Who's Online,
   unless they go invisible.
 - The owner's account can't be banned, demoted or bulk-hidden from the desk,
   and staff can't use the bulk tools on their own posts.
-- Role changes take effect on the member's next request; nobody needs to sign
+- Role changes take effect on the user’s next request; nobody needs to sign
   out.
 
 ## The moderation desk
 
 Open **Moderation desk** from the **Account** menu in the header (on phones,
-from **More** in the bottom bar) while signed in as staff. Members never see
+from **More** in the bottom bar) while signed in as staff. Usees never see
 the entry. Its sections:
 
 - **Overview** — the front page of the desk, with a tile for each section.
-- **Post reports** and **Profile reports** — what members have flagged. Each
-  report lets you dismiss it, hide the post, or ban the member. **Recent
-  activity** shows the member's 10 newest posts at a glance, and **Hide posts**
+- **Post reports** and **Profile reports** — what users have flagged. Each
+  report lets you dismiss it, hide the post, or ban the user. **Recent
+  activity** shows the user’s 10 newest posts at a glance, and **Hide posts**
   cleans up a spam run (1–50 of their newest public posts) in one step.
-  - **Claim** a post report so other staff know you're handling it ("Claimed
-    by @name"); anyone on staff can release it, and resolving or dismissing
+  - **Claim** a post report so other admins know you're handling it ("Claimed
+    by @name"); anyone who’s an admin can release it, and resolving or dismissing
     the report clears the claim. Profile and DM reports can't be claimed yet.
   - **Staff notes**: inside **Recent activity** you can add short notes
-    about the member (up to 500 characters) and delete them. Only staff ever
+    about the user (up to 500 characters) and delete them. Only admins ever
     see them: not on profiles, feeds, search, exports, agent tools or page
-    previews, and never the member they're about.
-- **Hidden posts** — everything hidden by staff plus everything by actively
-  banned members. Hidden posts can always be restored; nothing is deleted.
-- **Bans & members** — ban a member for a set time or permanently, search
-  members to unban them. Timed bans lift on their own when they expire.
-- **Appeals** — banned members can appeal; approve or deny here.
+    previews, and never the user they're about.
+- **Hidden posts** — everything hidden by admins plus everything by actively
+  banned user. Hidden posts can always be restored; nothing is deleted.
+- **Bans & users** — ban a user for a set time or permanently, search
+  users to unban them. Timed bans lift on their own when they expire.
+- **Appeals** — banned users can appeal; approve or deny here.
 - **Word filter** — the list of masked words and patterns. Plain words match
   whole words; `/regex/` and `*glob*` entries keep their pattern power. Saving
   an empty list turns the filter off.
 - **Rules** — edit the house rules shown on the Rules page.
 - **Images**, **Avatars**, **Profile CSS** and **GIF library** — uploads and
-  profile styling waiting for approval. Nothing a member uploads goes public
+  profile styling waiting for approval. Nothing a user uploads goes public
   until it's approved here.
 - **Chat log** and **DM log**.
-- **DM reports** — 1:1 conversations a member reported with **Report
+- **DM reports** — DMs a user reported with **Report
   conversation**. Read them in the DM log, then resolve.
 - **AutoMod** — everything AutoMod did, with its reason. Restore a hide right
-  there; lift an AutoMod ban from **Bans & members** like any other ban.
+  there; lift an AutoMod ban from **Bans & users** like any other ban.
 - **Staff picks** — a log of every staff pick and unpick, newest first.
-- **Tags** — create the tags members can add to their threads (up to 50 in
+- **Tags** — create the tags users can add to their threads (up to 50 in
   all). Each tag has a slug of 2–24 characters (a–z, 0–9 and `-`), used in
   its page address `/tag/<slug>`, and a label of up to 24 characters.
 - **Branding** — the forum's name, tagline and footer. An empty box goes back
@@ -68,27 +68,27 @@ the entry. Its sections:
   If counting is switched off (`ANALYTICS_ENABLED`), the page says so and
   older totals show until they expire.
 
-The full details, including exactly what members see after a hide or a ban,
+The full details, including exactly what users see after a hide or a ban,
 are in [moderation.md](moderation.md).
 
 ### Banning with care
 
-The ban form has an option to also block the member's known networks. It
+The ban form has an option to also block the user’s known networks. It
 refuses sign-in and new accounts from every network address they've signed in
 from, and unbanning removes it. Shared connections (schools, homes, cafés)
 get blocked too, so only use it when you really need it.
 
-## Staff tools on a thread
+## Admin tools on a thread
 
-On a thread's first post, staff get a **Staff** menu inside **More**:
+On a thread's first post, admins get a **Admin** menu inside **More**:
 
 - **Pin** / **Unpin** keeps a thread at the top of the feed.
 - **Lock** / **Unlock**: a locked thread shows "This thread is locked" and
-  no reply box. Members can't reply on the site or through the agent (MCP)
-  reply tool; staff still can. Reading, reactions and edits to existing
+  no reply box. Users can't reply on the site or through the agent (MCP)
+  reply tool; admins can’t either. Reading, reactions and edits to existing
   replies carry on, and unlocking brings replies back. You can add an
   optional reason (up to 200 characters, one line). The reason and who
-  locked the thread are shown to staff only.
+  locked the thread are shown to admins only.
 - **Make staff pick** (public Showcase threads only): the thread is shown as
   **Staff pick ⭐** at the top of the Showcase gallery and on This week
   (`/week`). The newest pick wins; a pick that is later hidden, or whose
@@ -97,10 +97,10 @@ On a thread's first post, staff get a **Staff** menu inside **More**:
 - **Suggestion status** (Suggestions board): mark an idea resolved or
   declined, or reopen it.
 - **Slow mode**: one reply every 30 seconds, 1 minute, 5 minutes or
-  15 minutes, or off. The thread shows a "Slow mode" note, and a member who
-  replies again too soon is asked to wait. Staff are never slowed down.
+  15 minutes, or off. The thread shows a "Slow mode" note, and a user who
+  replies again too soon is asked to wait. Admins are never slowed down.
 
-Staff can also edit any thread's tags and TL;DR from the same thread page.
+Admins can also edit any thread's tags and TL;DR from the same thread page.
 
 ## AutoMod API
 
