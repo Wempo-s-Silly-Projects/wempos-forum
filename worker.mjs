@@ -169,7 +169,7 @@ function honestAssetResponse(assetResponse, url) {
     return assetResponse;
   }
   if (PLAIN_404_PREFIXES.some((prefix) => url.pathname.startsWith(prefix))) {
-    return new Response("Not found.\n", {
+    return new Response("not found\n", {
       status: 404,
       headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": PLAIN_404_CACHE },
     });
@@ -203,7 +203,7 @@ async function maintenanceApiResponse(request, env, path) {
   if (["owner", "admin"].includes(session?.user?.role)) return null;
   if (MAINTENANCE_AUTH_EXEMPT.has(path) || (path === "/api/session" && !session?.user)) return null;
   return json(
-    { error: "thr forum is temporarily unavailable for maintenance", code: "maintenance_mode" },
+    { error: "the forum is temporarily unavailable for maintenance", code: "maintenance_mode" },
     503,
     { "Cache-Control": "no-store", "Retry-After": "60" },
   );
