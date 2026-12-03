@@ -23,7 +23,7 @@ RELAY_TOKEN=
 #   altcha  the lightweight self-hosted proof-of-work check on sign-up,
 #           sign-in, posts and replies (needs ALTCHA_HMAC_KEY below).
 #   off     no human check at all (rate limits still apply).
-HUMAN_CHECK=
+CAPTCHA=
 
 # Optional, used when HUMAN_CHECK=altcha: a long random key that signs the
 # ALTCHA challenges (e.g. `openssl rand -hex 32`). Unset = no ALTCHA check.
