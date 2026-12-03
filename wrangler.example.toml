@@ -31,7 +31,7 @@ SITE_ORIGIN = ""
 # Your Wempo Accounts origin, e.g. "https://accounts.example.org". Every Sign
 # in / Sign out link targets it; sign-in does not work until it is set.
 ACCOUNTS_ORIGIN = ""
-# Optional human verification (self-hosted ALTCHA proof of work).
+# Optional CAPTCHA (self-hosted ALTCHA proof of work).
 # Disabled by default. It runs only when the ALTCHA_HMAC_KEY secret is set
 # (`pnpm exec wrangler secret put ALTCHA_HMAC_KEY`, 32+ random bytes).
 # No third-party verification service is required.
