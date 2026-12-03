@@ -25,7 +25,7 @@ RELAY_TOKEN=
 #   off     no human check at all (rate limits still apply).
 CAPTCHA=
 
-# Optional, used when HUMAN_CHECK=altcha: a long random key that signs the
+# Optional, used when CAPTCHA=altcha: a long random key that signs the
 # ALTCHA challenges (e.g. `openssl rand -hex 32`). Unset = no ALTCHA check.
 # A legacy TURNSTILE_SECRET, if still stored, also derives this key.
 ALTCHA_HMAC_KEY=
