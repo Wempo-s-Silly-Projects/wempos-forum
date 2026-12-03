@@ -1,11 +1,11 @@
-# Wempo's Forum — example Wrangler configuration for your own copy.
+# Wempo's Forum example wrangler file for self-hosted instances
 #
 # Copy this file to wrangler.toml (git-ignored) and fill in the values marked
-# CHANGE ME. Full steps: docs/self-hosting.md.
+# CHANGE ME. Full documentation: docs/self-hosting.md.
 #
 #   cp wrangler.example.toml wrangler.toml
 
-# Your worker's name. Wempo Accounts' FORUM_WORKER service binding must name
+# Your worker's name. Wempo Account"s FORUM_WORKER service binding must name
 # this same worker.
 name = "wempos-forum"  # CHANGE ME if you like
 main = "worker.mjs"
@@ -18,7 +18,7 @@ workers_dev = true
 
 # Smart Placement: lets Cloudflare run the worker near its D1 database when
 # that is measurably faster than running it near the visitor. Remove the two
-# lines below to always run nearest the visitor.
+# lines below to always run nearest the visitor. (not properly setupj
 [placement]
 mode = "smart"
 
