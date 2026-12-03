@@ -13,9 +13,8 @@ my little small forum you can self host :3 **<https://wempos-forum.com>**.
 | Here to write code or translations | [CONTRIBUTING.md](CONTRIBUTING.md), then [Architecture](docs/architecture.md) |
 | Reporting a security problem | [SECURITY.md](SECURITY.md) (privately, please) |
 | Curious what changed | [CHANGELOG.md](CHANGELOG.md) |
-| An AI agent | [AGENTS.md](AGENTS.md) and [AGENTS-ONBOARDING.md](AGENTS-ONBOARDING.md) |
 
-## A quick tour
+## some features 
 
 - **Categories and posts.** General, Game development, Showcase,
   Help & Bugs, Suggestions, and Updates (news from the
