@@ -8,7 +8,7 @@ the public API, and what MAJOR, MINOR and PATCH mean here, is in the
 
 The live version is shown at <https://wempos-forum.com/api/version>.
 
-## [Unreleased]
+## [5.97.0]
 
 ### Added
 
@@ -17,12 +17,12 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 ### Changed
 
-- Threads have one toolbar above the replies: **Jump to** (latest reply, my
+- Posts have one toolbar above the replies: **Jump to** (latest reply, my
   reply, the author's next reply, the first post, then the reply list on
-  long threads), **Fold all replies** and **Filter replies**. The separate
+  long posts), **Fold all replies** and **Filter replies**. The separate
   jump buttons above and below the replies are gone.
 - The home page shows one **This week** card (the link to This week, today's
-  question and the newest members) instead of three boxes.
+  question and the newest users) instead of three boxes.
 - Settings: the Reading comfort controls joined **Appearance**, and **Reset
   appearance** now resets every display choice (line spacing, underlined
   links, easy reading and contrast too). The unread count in the tab title
@@ -35,25 +35,25 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 ### Removed
 
-- The rough read-time estimate on threads (the reading progress bar stays).
+- The rough read-time estimate on posts (the reading progress bar stays).
 
 ## [5.96.0] - 2026-11-24
 
 ### Added
 
-- First-week welcome cards on the home page. New members see one short card
+- First-week welcome cards on the home page. New users see one short card
   a day on days 0, 1, 3, 5 and 8 (a welcome that links the pinned "Start
-  here" thread, "Say hi?", "Make your profile yours", "Stuck on a build?"
+  here" post, "Say hi?", "Make your profile yours", "Stuck on a build?"
   and "Things you might like"), each only while it still fits: a first post
   ends the "say hi" and "stuck" cards, and the profile card goes once you
   add an avatar, colour or flair. Never more than one card a day, never
   next to the tips card. Turn them off in Settings → Notifications. The
   forum stores nothing new: the cards decide from your join date, post
   count and profile, and dismissals stay in this browser.
-- Thread pages now carry the thread's title and opening text in the page
+- Post pages now carry the post’s title and opening text in the page
   itself (not only in the page title), so search engines and readers
-  without JavaScript can see what the thread is about. Hidden threads,
-  threads by banned members and threads across a block are left out, as
+  without JavaScript can see what the post is about. Hidden posts,
+  posts by banned members and posts across a block are left out, as
   before.
 
 ### Changed
@@ -65,9 +65,9 @@ The live version is shown at <https://wempos-forum.com/api/version>.
   then a short date; hover for the full date and time.
 - The help board is now called "Help & Bugs" (its address stays /c/help).
 - Board pages use the board's name and description as their page title and
-  summary, and short threads get a "a discussion in <board>" summary.
+  summary, and short posts get a "a discussion in <board>" summary.
 - The sitemap dates the home page and boards by their latest public
-  activity, and no longer lists member profiles. Profiles work as before.
+  activity, and no longer lists user profiles. Profiles work as before.
 - New home page description.
 
 ### Fixed
@@ -85,8 +85,6 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 ### Security
 
-- Security review of 5.83.0 to 5.95.0
-  ([docs/security-reviews/security-review-v5.83-v5.95.md](docs/security-reviews/security-review-v5.83-v5.95.md)).
 - Full-text search refuses an over-long page cursor before reading it, so
   a crafted link can no longer make the server work hard on one request.
 - When the owner turns chat off, the lobby is now off for agent tools too:
@@ -102,13 +100,13 @@ The live version is shown at <https://wempos-forum.com/api/version>.
   and delete) moves into one "More" (⋯) menu on each post in the feed and
   in replies. The menu works from the keyboard (Enter, Space or the arrow
   keys open it, Escape closes it and puts you back on the button) and opens
-  over the page, so nothing jumps. Nothing was removed. The thread page's
+  over the page, so nothing jumps. Nothing was removed. The postpage's
   first post keeps its grouped More menu.
 - The composer's formatting toolbar and its attach, Gallery and Poll
   buttons show icons instead of words; every icon has a name for screen
   readers and a tooltip. Attach images stays: Gallery is the shared,
   reviewed library, not a private upload for one post.
-- Pin and Lock are now pin and lock icons, locked threads show a lock
+- Pin and Lock are now pin and lock icons, locked posts show a lock
   next to the pin, and the TL;DR box is more compact.
 - The icons are Lucide (ISC), stored on the forum itself with their
   licence; nothing loads from another site.
@@ -120,14 +118,14 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 - WemposClaude, built into the forum (module `wemposclaude`, off by
   default; turn it on in the desk under Modules). Tag the bot in a post,
   reply or Lobby message and it answers once, through Cloudflare Workers AI
-  on the free daily allowance: a global and a per-member daily cap keep it
+  on the free daily allowance: a global and a per-user daily cap keep it
   below the free tier, and a capped day simply waits until tomorrow. Nothing
   checks in the background and nothing runs on anyone's computer. The bot
   only answers posts it may see (no hidden posts, banned authors or blocked
   pairs, in either direction), never answers itself, treats the tagged text
   as untrusted data, masks spoilers before sending it, and its reply goes
   through the word filter and the normal length caps. A failed or skipped
-  answer never affects the member's own post. Migration `0097` adds the
+  answer never affects the user’s own post. Migration `0097` adds the
   `wemposclaude_replies` table (one answer per post or message).
 
 ## [5.93.0] - 2026-11-23
@@ -158,7 +156,7 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 ### Changed
 
 - A tidier staff desk with fewer tabs and the same tools: post, profile and
-  DM reports are one **Reports** tab with a type filter; the Lobby and DM
+  DM reports are one **Reports** tab with a type filter; the Chatroom and DM
   logs are one **Chat & DM log** tab (DMs load only when picked); images,
   avatars and GIFs waiting for review are one **Media** tab; **Visits** is
   part of the **Site health** page. Old desk links open the new places, and
@@ -170,19 +168,18 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 - Faster thread pages (Site Health showed thread pages taking about 3 s
   to the first byte):
-  - Visitors who already passed the human check (a valid Anubis pass,
+  - Visitors who already passed the CAPTCHA (a valid Anubis pass,
     with its signature, expiry and address binding verified) no longer
     wait on a round trip to the Anubis server for every page. Anyone
     without a valid pass is still checked exactly as before.
-  - The start-of-page database reads (branding, modules, the human
-    check, Saturday Fools and the page's title and description) run
+  - The start-of-page database reads (branding, modules, the CAPTCHA, Saturday Fools and the page's title and description) run
     together instead of one after another. Every visibility check is
-    still made: a hidden, banned or blocked thread still gets a generic
+    still made: a hidden, banned or blocked post still gets a generic
     page title.
-  - Counting a thread view no longer delays the page; it is written
+  - Counting a post view no longer delays the page; it is written
     after the response is sent. The viewer's own settings for the
-    thread are read together.
-  - Replies are drawn without waiting for the thread's tags.
+    post are read together.
+  - Replies are drawn without waiting for the post’s tags.
   - Smart Placement is on (`[placement] mode = "smart"`), so Cloudflare
     can run the forum close to its database when that is faster.
 
@@ -200,8 +197,7 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 ### Removed
 
 - The translate module (added in 5.88.0, off by default) and its
-  `/api/translate` routes, `/translate` page and export script, on the
-  owner's order. Exception to the versioning policy, approved by the owner:
+  `/api/translate` routes, `/translate` page and export script. Exception to the versioning policy:
   the module was one day old, off by default and never enabled on the main
   forum, so it is treated as never part of the stable API and removed in a
   MINOR release without a deprecation period. Volunteers translate through
@@ -226,7 +222,7 @@ The live version is shown at <https://wempos-forum.com/api/version>.
   searched words marked. Words inside spoilers are never indexed and never
   shown. Results follow the same visibility rules as the rest of the forum:
   hidden posts, members under an active ban, blocked members (both ways) and
-  replies under a hidden thread never show. Search terms are matched as
+  replies under a hidden post never show. Search terms are matched as
   plain words, never as search operators. Keeping the index up to date never
   slows down or breaks posting. The classic people-and-threads search stays
   as it is. The owner builds the index once from the search page. See
@@ -776,15 +772,15 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 - Whole-repo visibility audit (the every-10th-release check), covering
   everything shipped or moved since v5.52:
   [docs/visibility-inventory.md](docs/visibility-inventory.md) now has 125
-  rows (was 113). No leaks found. The reorganized thread page, settings
-  hub, header menus and phone bar show staff tools and the moderation desk
+  rows (was 113). No leaks found. The reorganized post page, settings
+  hub, header menus and phone bar show admin tools and the moderation desk
   entry to staff only, the settings hub holds only your own panels, and
-  the navigation reuse never keeps a staff entry, profile link or bell
+  the navigation reuse never keeps a admin entry, profile link or bell
   after a sign-out or role change. The data export, checked again as one
   surface, still carries only your own rows. Nothing on the server changes
   in this release.
 - The cross-route visibility sweep now also renders the moved client
-  surfaces from the same test data for a guest, a member, both sides of a
+  surfaces from the same test data for a guest, a user, both sides of a
   block, an admin and the owner, and checks the settings, desk and My posts
   page shells for every viewer. Its swept-count floor rises from 326 to 338.
 
@@ -792,15 +788,14 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 ### Security
 - Security review of v5.57-v5.60 (the new navigation, the Browse and
-  Account menus, the phone bar, the fix for replies that moved a thread
-  after slow mode refused them, and the v5.60 polish):
-  [docs/security-reviews/2026-11-22-v5.57-v5.60.md](docs/security-reviews/2026-11-22-v5.57-v5.60.md).
+  Account menus, the phone bar, the fix for replies that moved a post
+  after slow mode refused them, and the v5.60 polish).
   No critical, high or medium findings, and nothing on the server changes
   in this release. The three fixes from v5.58 and v5.59 are confirmed. The
   menus and the phone bar show staff entries only to staff, and the
   navigation reuse added in v5.60 never keeps the wrong member, role or
   staff entry. Three low findings are recorded; one is fixed here (below).
-  The other two: if moving a thread up the feed fails right after a reply
+  The other two: if moving a post up the feed fails right after a reply
   is saved, the reply is posted but the poster sees an error and no one is
   notified; and on phones the bottom bar stays empty until the forum has
   loaded your session. The owner items from earlier reviews are unchanged.
@@ -817,13 +812,13 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 - Phones can now change the language: the phone bar's More menu ends with
   the same language picker the desktop header has.
 - The header and the phone bar are no longer rebuilt on every page update
-  when nothing they show has changed (same member, unread count and page).
-  Each action on a thread re-renders the page; the navigation used to cost
-  a signed-in member about 230 new elements and 7 listeners each time, and
+  when nothing they show has changed (same user, unread count and page).
+  Each action on a post re-renders the page; the navigation used to cost
+  a signed-in user about 230 new elements and 7 listeners each time, and
   now costs none.
 
 ### Fixed
-- Accessibility pass over the reorganized thread page, settings, header
+- Accessibility pass over the reorganized post page, settings, header
   menus and phone bar:
   - An open Browse, Account or More menu closes when keyboard focus moves
     out of it, so it no longer covers the control that has focus.
@@ -839,10 +834,10 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 ## [5.59.0] - 2026-11-22
 
 ### Fixed
-- A reply turned away by a thread's slow mode no longer moves the thread to
-  the top of the "active" feed. The thread now moves up only when a reply is
+- A reply turned away by a post’s slow mode no longer moves the post to
+  the top of the "active" feed. The post now moves up only when a reply is
   actually posted, on the website and through the agent (MCP) reply tool
-  alike (security review finding L3).
+  alike.
 
 ### Docs
 - Added `docs/trim-list.md`: a proposal for the owner listing 22 features
@@ -858,19 +853,19 @@ The live version is shown at <https://wempos-forum.com/api/version>.
   week now sit in one Browse menu. Your profile, the moderation desk (staff),
   the keyboard shortcuts list and Sign out sit in one Account menu. Saved
   posts, My posts, Settings and notifications stay as their own buttons, so
-  members see seven header items instead of eleven.
+  users see seven header items instead of eleven.
 - The phone bar is built from the same list as the header, so the two always
   match. It shows Home, My posts, Alerts, your profile (or Sign in) and a
-  More button. More holds the same Browse menu and, for members, Saved
-  posts, Settings, the moderation desk (staff), the keyboard shortcuts list
+  More button. More holds the same Browse menu and, for users, Saved
+  posts, Settings, the moderation desk (admins), the keyboard shortcuts list
   and Sign out, which phones could not reach from the bar before.
-- On a thread page, Copy link appears once. When Share opens its own menu,
+- On a post page, Copy link appears once. When Share opens its own menu,
   Copy link is in that menu. When your device opens its share sheet instead,
   or there is no Share button, Copy link stays in More. The Open post link is
   hidden on the post it links to.
 
 ### Fixed
-- Using a control inside a thread's More menu (for example Save post or Pin)
+- Using a control inside a podt’s More menu (for example Save post or Pin)
   no longer closes the menu and loses keyboard focus. More opens again and
   focus goes back to that control, or to the More button if the control is
   gone.
@@ -881,14 +876,13 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 ### Security
 - Security review of v5.53-v5.56 (the slow-mode, diff, control-character
-  and lock fixes, the tidier thread page and the settings hub):
-  [docs/security-reviews/2026-11-22-v5.53-v5.56.md](docs/security-reviews/2026-11-22-v5.53-v5.56.md).
+  and lock fixes, the tidier post page and the settings hub).
   No critical, high or medium findings, so nothing in the forum's behaviour
   changes in this release. The four fixes from v5.54 are confirmed. The
-  thread page's new menus show staff tools only to staff and lose no
+  post page's new menus show admin tools only to admins and lose no
   control, and the settings page shows only your own settings. Four low
   findings are recorded: a reply refused by slow mode in a race can still
-  move its thread up the feed; the settings page's headings are all at one
+  move its post up the feed; the settings page's headings are all at one
   level for screen readers; using a control inside More closes the menu and
   moves keyboard focus away; and one of the v5.55 tests could not fail
   (fixed in this release, tests only). The owner items from earlier
@@ -911,12 +905,12 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 ## [5.55.0] - 2026-11-22
 
 ### Changed
-- The thread page is tidier. The first post keeps four buttons (Like,
+- The post  page is tidier. The first post keeps four buttons (Like,
   Dislike, Share and More). Everything else is still there, grouped under
   More: Reading (read aloud, show spoilers, save as text), Following
   (subscribe, mute, save post), Sharing (copy link, post link) and This post
   (edit, delete, report, edit tags). Staff tools (pin, lock, staff pick,
-  suggestion status, slow mode) sit in one Staff menu inside More. Tags and
+  suggestion status, slow mode) sit in one Admin menu inside More. Tags and
   the TL;DR now sit with the post, above its buttons. The menus open with a
   button and close with Escape, which returns focus to that button. No
   feature was removed.
@@ -930,31 +924,26 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 - Slow mode now holds under a burst of replies sent at once: the cooldown
   check runs inside the same database write as the reply, on the website
   and on the agent reply tool, so exactly one reply lands per cooldown.
-  Staff stay exempt (M1 in
-  [docs/security-reviews/2026-11-22-v5.41-v5.44.md](docs/security-reviews/2026-11-22-v5.41-v5.44.md)).
+  Admins stay exempt.
 - A post edited many times no longer freezes the tab when its edit history
   opens: the word-by-word comparison has a total budget per panel, and
-  versions past it show as plain text (M2 in
-  [docs/security-reviews/2026-11-22-v5.49-v5.52.md](docs/security-reviews/2026-11-22-v5.49-v5.52.md)).
+  versions past it show as plain text.
 - A private note, saved-search name or saved search that contains a control
   character (such as U+0000) is now refused with a clear error instead of a
-  server error. Notes keep line breaks and tabs (L1 in
-  [docs/security-reviews/2026-11-22-v5.45-v5.48.md](docs/security-reviews/2026-11-22-v5.45-v5.48.md)).
-- Locking a thread at the moment its author deletes it now answers "Thread
-  not found." instead of a server error (L2 in
-  [docs/security-reviews/2026-11-22-v5.49-v5.52.md](docs/security-reviews/2026-11-22-v5.49-v5.52.md)).
+  server error. Notes keep line breaks and tabs.
+- Locking a post at the moment its author deletes it now answers "Post
+  not found." instead of a server error.
 
 ## [5.53.0] - 2026-11-22
 
 ### Security
-- Security review of v5.49-v5.52 (the thread TL;DR, the word diff in edit
-  history and thread locks):
-  [docs/security-reviews/2026-11-22-v5.49-v5.52.md](docs/security-reviews/2026-11-22-v5.49-v5.52.md).
+- Security review of v5.49-v5.52 (the post TL;DR, the word diff in edit
+  history and post locks).
   No critical or high findings, so nothing in the forum's behaviour changes
   in this release. One medium finding (a post edited many times can make
   its edit history slow to open, because every version is now compared
-  word by word) and one low finding (locking a thread at the moment its
-  author deletes it gives staff a server error) are recorded, with two low
+  word by word) and one low finding (locking a post at the moment its
+  author deletes it gives admins a server error) are recorded, with two low
   questions for the owner: whether a lock should also stop edits and TL;DR
   changes, and whether locks should leave a lasting record. The owner items
   from earlier reviews are carried over. New tests lock in the behaviour
@@ -964,8 +953,8 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 ### Security
 - Whole-forum privacy re-audit (done every tenth version): every page, list
-  and action added since v5.42 (staff notes, report claiming, slow mode, DM
-  message reactions, thread tags, thread mutes, private notes, saved
+  and action added since v5.42 (admin notes, report claiming, slow mode, DM
+  message reactions, post tags, post mutes, private notes, saved
   searches, the TL;DR, the edit-history word diff and thread locks) is now
   listed in [docs/visibility-inventory.md](docs/visibility-inventory.md)
   with the filters it applies and the test that checks it, and the data
@@ -973,32 +962,32 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 ### Fixed
 - The automated privacy checks now also cover the tag list, who can see a
-  thread mute, that a locked thread you cannot see never says it is locked
-  (site and agent reply tool), DM reaction counts between members who
-  blocked each other, every section of the data export, the staff-only
-  actions added since v5.42, and the tag listing as staff see it.
+  post mute, that a locked post you cannot see never says it is locked
+  (site and agent reply tool), DM reaction counts between users who
+  blocked each other, every section of the data export, the admin-only
+  actions added since v5.42, and the tag listing as admins see it.
 
 ## [5.51.0] - 2026-11-22
 
 ### Added
-- Thread lock: admins and the owner can lock a thread from its staff menu
-  (Lock / Unlock). A locked thread shows "This thread is locked" and no
-  reply box; members can no longer reply to it on the site or through the
-  agent (MCP) reply tool, and get a clear "This thread is locked" message
-  (HTTP 423, error code `thread_locked`). Staff can still reply. Editing
+- Post lock: admins and the owner can lock a post from its admin menu
+  (Lock / Unlock). A locked post shows "This post is locked" and no
+  reply box; users can no longer reply to it on the site or through the
+  agent (MCP) reply tool, and get a clear "This post is locked" message
+  (HTTP 423, error code `post_locked`). Editing
   existing replies, reactions and reading are unchanged, and unlocking
-  restores replies. Staff may add an optional reason (up to 200 characters,
-  one line of plain text); the reason and who locked the thread are shown
-  only to staff, never to members. Deleting the thread or the staff account
+  restores replies. Admins may add an optional reason (up to 200 characters,
+  one line of plain text); the reason and who locked the post are shown
+  only to admins, never to users. Deleting the post or the admin account
   removes the lock. Needs database migration 0075.
 
 ## [5.50.0] - 2026-11-22
 
 ### Added
-- TL;DR for threads: the person who started a thread (or an admin or the
+- TL;DR for threads: the person who started a post (or an admin or the
   owner) can add a short summary, up to 280 characters, shown in a "TL;DR"
-  box above the replies. Anyone who can see the thread can read it; a hidden
-  thread, a thread by a banned member, or a thread across a block shows no
+  box above the replies. Anyone who can see the post can read it; a hidden
+  post, a post by a banned user, or a post across a block shows no
   summary. The text goes through the word filter like other public text, and
   invisible direction-changing or control characters are refused. Saving an
   empty box removes the summary. Your data export lists the summaries you
@@ -1013,30 +1002,29 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 ## [5.49.0] - 2026-11-22
 
 ### Security
-- Security review of v5.45-v5.48 (muting a thread, private notes about
-  members and saved searches):
-  [docs/security-reviews/2026-11-22-v5.45-v5.48.md](docs/security-reviews/2026-11-22-v5.45-v5.48.md).
+- Security review of v5.45-v5.48 (muting a post, private notes about
+  users and saved searches).
   No critical or high findings, so nothing in the forum's behaviour changes
   in this release. One low finding (a note or saved-search name that starts
   with an invisible null character gets a server error instead of a clear
   "not allowed" message) and one low question for the owner (whether the
-  data export should list the threads you muted) are recorded, along with
+  data export should list the posts you muted) are recorded, along with
   the owner items carried over from earlier reviews. New tests lock in the
   behaviour the review checked.
 
 ## [5.48.0] - 2026-11-22
 
 ### Added
-- Saved searches: signed-in members get a "Saved searches" panel on the
+- Saved searches: signed-in users get a "Saved searches" panel on the
   search results page. "Save this search" opens a small inline form to name
   the search (up to 40 characters); each saved search is a link that runs it
   again on the normal search page, with a Delete button beside it. You can
-  keep up to 20, names are unique per member (ignoring case), and only you
-  can ever see them: not other members, not admins or the owner, and they
+  keep up to 20, names are unique per user (ignoring case), and only you
+  can ever see them: not other users, not admins or the owner, and they
   appear in no feed, search, agent tool or page preview. Your saved searches
   are in your data export, and deleting your account removes them. New
   routes `GET` and `POST /api/me/saved-searches` and
-  `DELETE /api/me/saved-searches/:id` (another member's id answers 404).
+  `DELETE /api/me/saved-searches/:id` (another user’s id answers 404).
   The query, `by` and `in` values are checked with the search route's own
   rules; search itself is unchanged. Needs migration
   `0073_saved_searches.sql`.
@@ -1044,12 +1032,12 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 ## [5.47.0] - 2026-11-22
 
 ### Added
-- Private notes about members: signed-in members get a "Your private note"
-  box on other members' profiles. A note holds up to 280 characters, one per
-  member, and only you can ever see it: not the member it is about, not
-  other members, not admins or the owner, and it appears in no feed, search,
+- Private notes about users: signed-in users get a "Your private note"
+  box on other users' profiles. A note holds up to 280 characters, one per
+  user, and only you can ever see it: not the user it is about, not
+  other users, not admins or the owner, and it appears in no feed, search,
   agent tool or page preview. You can still read and delete a note about a
-  member you blocked or who is banned. Your notes are in your data export;
+  user you blocked or who is banned. Your notes are in your data export;
   notes others keep about you are not. Deleting either account removes the
   note. New routes `GET`, `PUT` and `DELETE /api/users/:username/note`
   (an empty note is refused; use `DELETE`). Needs migration
@@ -1058,16 +1046,16 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 ## [5.46.0] - 2026-11-22
 
 ### Added
-- Mute a thread: a Mute thread / Unmute thread button on a thread's first
-  post. While a thread is muted you get no notifications that come from it:
-  replies to you, replies in a thread you subscribed to, @mentions inside it,
-  and new-thread alerts from members you follow. Other members are not
+- Mute a post: a Mute post / Unmute post button on a post’s first
+  post. While a post is muted you get no notifications that come from it:
+  replies to you, replies in a post you subscribed to, @mentions inside it,
+  and new-post alerts from users you follow. Other users are not
   affected, and chat mentions and invite notices still arrive. Deleting the
-  thread or your account removes the mute. New routes
-  `PUT /api/posts/:id/mute` and `DELETE /api/posts/:id/mute` (thread first
-  posts only), and the thread payload gains `viewerMuted` for signed-in
-  members. Needs migration `0071_thread_mutes.sql`.
-- Thread outline: threads with 8 or more replies get a collapsible "Jump to"
+  post or your account removes the mute. New routes
+  `PUT /api/posts/:id/mute` and `DELETE /api/posts/:id/mute` (post first
+  posts only), and the post payload gains `viewerMuted` for signed-in
+  users. Needs migration `0071_thread_mutes.sql`.
+- Post outline: posts with 8 or more replies get a collapsible "Jump to"
   list showing each reply's author and how long ago it was posted. Picking
   an entry scrolls to that reply and moves focus to it. The list is built in
   the browser from the replies already on the page. Whether it is open or
@@ -1077,12 +1065,11 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 ## [5.45.0] - 2026-11-22
 
 ### Security
-- Security review of v5.41-v5.44 (staff notes, report claiming, thread slow
-  mode, reactions on direct messages and thread tags):
-  [docs/security-reviews/2026-11-22-v5.41-v5.44.md](docs/security-reviews/2026-11-22-v5.41-v5.44.md).
+- Security review of v5.41-v5.44 (admin notes, report claiming, post slow
+  mode, reactions on direct messages and post tags).
   No critical or high findings, so nothing in the forum's behaviour changes
   in this release. One medium finding (several replies sent at the same
-  moment can all get past a thread's slow mode) and three low findings are
+  moment can all get past a post’s slow mode) and three low findings are
   left for the owner to decide, along with the three owner items carried
   over from earlier reviews. New tests lock in the behaviour the review
   checked.
@@ -1090,42 +1077,42 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 ## [5.44.0] - 2026-11-22
 
 ### Added
-- Reactions on direct messages: in a one-to-one conversation, either person
+- Reactions on direct messages: in a DM, either person
   can like or dislike a message (one reaction each, and pressing it again
   takes it back). Only the two people in the conversation can react or see
   the reactions; reactions are not possible while either one blocks the
   other. Group conversations do not have reactions yet. Your own reactions
   are included in "Download my data".
-- Thread tags: staff can create up to 50 tags on the moderation desk. A
-  thread's author (or staff) can add up to 3 tags to a thread, shown as
+- Post tags: admins can create up to 50 tags on the moderation desk. A
+  post’s author (or admins) can add up to 3 tags to a post, shown as
   chips under the first post. Each chip opens the tag's page, `/tag/<name>`,
-  which lists the tagged threads newest first. Hidden threads, threads by
-  banned members and threads across a block never appear there.
+  which lists the tagged posts newest first. Hidden posts, posts by
+  banned uses and posts across a block never appear there.
 
 ### Changed
 - Database migration 0070 adds three new tables (DM message reactions, tags
-  and thread tags). It must be applied before this version is deployed.
+  and post tags). It must be applied before this version is deployed.
 
 ## [5.43.0] - 2026-11-22
 
 ### Added
-- Staff notes on members: staff can add and delete short notes (up to 500
-  characters) about a member from the member peek on the moderation desk.
-  Notes are visible to staff only: they never appear on profiles, in feeds,
+- Admin notes on users: semins can add and delete short notes (up to 500
+  characters) about a user from the user peek on the moderation desk.
+  Notes are visible to admins only: they never appear on profiles, in feeds,
   search, exports, the agent (MCP) tools or page previews, not even to the
-  member they are about.
-- Report claiming: staff can claim a post report so others know it is being
-  handled ("Claimed by @name"), and any staff member can release it. Only one
+  user they are about.
+- Report claiming: admins can claim a post report so others know it is being
+  handled ("Claimed by @name"), and any admin user can release it. Only one
   person can hold a claim; resolving or dismissing the report clears it.
   Profile and DM reports are separate queues and are not claimable yet.
-- Thread slow mode: staff can limit a thread to one reply every 30 seconds,
-  1 minute, 5 minutes or 15 minutes. The thread shows a "Slow mode" note, and
-  a member who replies again too soon (on the website or through the agent
-  tools) is asked to wait. Staff are not limited.
+- Thread slow mode: admins can limit a post to one reply every 30 seconds,
+  1 minute, 5 minutes or 15 minutes. The post shows a "Slow mode" note, and
+  a user who replies again too soon (on the website or through the agent
+  tools) is asked to wait. Admins are not limited.
 
 ### Changed
-- Database migration 0069 adds three new tables (member notes, report
-  claims, thread slow mode). It must be applied before this version is
+- Database migration 0069 adds three new tables (user notes, report
+  claims, post slow mode). It must be applied before this version is
   deployed.
 
 ## [5.42.0] - 2026-11-22
@@ -1133,25 +1120,24 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 ### Security
 - Whole-forum privacy re-audit (done every tenth version): every page, feed
   and list added since v5.32 (RSS feeds, llms.txt, This week, newest
-  members, staff picks, invites, search filters, conversation search,
-  pinned threads, custom status, poll closing times, bookmark folders,
-  following members and notification types) is now listed in
+  users, staff picks, invites, search filters, conversation search,
+  pinned posts, custom status, poll closing times, bookmark folders,
+  following users and notification types) is now listed in
   [docs/visibility-inventory.md](docs/visibility-inventory.md) with the
   filters it applies and the test that checks it. No leaks were found.
 
 ### Fixed
-- The automated privacy checks now also cover the newest-members list, the
+- The automated privacy checks now also cover the newest-users list, the
   follow button's state, notification settings, the staff-pick log, and
-  what staff and the site owner see on public pages and in other members'
+  what staff and the site owner see on public pages and in other users'
   private folders, follows and settings.
 
 ## [5.41.0] - 2026-11-22
 
 ### Security
-- Security review of v5.37-v5.40 (pinned threads, custom status, poll
-  closing times, bookmark folders, following members and notification
-  types):
-  [docs/security-reviews/2026-11-22-v5.37-v5.40.md](docs/security-reviews/2026-11-22-v5.37-v5.40.md).
+- Security review of v5.37-v5.40 (pinned posts, custom status, poll
+  closing times, bookmark folders, following users and notification
+  types).
   No high or medium findings; three low findings fixed; one new owner
   decision on the data export and the two carried-over owner items remain
   open.
@@ -1167,9 +1153,9 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 ### Added
 - Notification types: a new settings panel with one checkbox per kind of
-  notification: replies to your posts, new replies in threads you subscribed
-  to, mentions in posts and replies, mentions in chat, new threads from
-  members you follow, and friends who join with your invite link. Untick a
+  notification: replies to your posts, new replies in posts you subscribed
+  to, mentions in posts and replies, mentions in chat, new posts from
+  users you follow, and friends who join with your invite link. Untick a
   kind and the forum stops creating those notifications for you; tick it
   again and new ones arrive as before. Everything starts ticked. Decisions
   about your account, like appeal results, always reach you and can't be
@@ -1196,15 +1182,15 @@ The live version is shown at <https://wempos-forum.com/api/version>.
   use "Add to folder" on a saved post, or open a folder to rename it, delete
   it or remove posts from it. One post can be in several folders, deleting a
   folder keeps its posts saved, and nobody else can see your folders. A post
-  that is hidden, deleted, by a banned member or across a block never shows
+  that is hidden, deleted, by a banned user or across a block never shows
   in a folder, the same as in the saved list.
-- Follow a member: a Follow button on member profiles (for signed-in
-  members). When someone you follow starts a new public thread, you get one
+- Follow a user: a Follow button on user profiles (for signed-in
+  users). When someone you follow starts a new public post, you get one
   notification. Your Following list is in your settings, with Unfollow, and
   nobody else can see who you follow or who follows you. You can't follow
-  yourself, a banned member or anyone you have a block with, and blocking
+  yourself, a banned user or anyone you have a block with, and blocking
   someone removes any follow between you in both directions. You can follow
-  up to 200 members.
+  up to 200 users.
 
 ### Changed
 - Database migration `0067_folders_follows.sql` adds the `bookmark_folders`,
@@ -1213,16 +1199,16 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 ## [5.38.0] - 2026-11-22
 
 ### Added
-- Pin one of your threads to the top of your profile. Use "Pin to profile"
-  next to a thread in your Recent threads; pinning another replaces it, and
-  "Unpin" removes it. Only your own public threads can be pinned, and a pin
-  stops showing if the thread is hidden or deleted or you are banned.
+- Pin one of your posts to the top of your profile. Use "Pin to profile"
+  next to a post in your Recent posts; pinning another replaces it, and
+  "Unpin" removes it. Only your own public posts can be pinned, and a pin
+  stops showing if the post is hidden or deleted or you are banned.
 - Custom status: up to 60 characters and one emoji, shown under your name on
   your profile. Choose when it clears (never, 1 hour, 4 hours, today or
   1 week). Statuses pass the same word filter as posts. They never show for
   banned members or across a block.
 - Polls can close on their own: pick a closing time from 1 hour to 30 days
-  when adding the poll, or later while it is open. The thread author and staff
+  when adding the poll, or later while it is open. The thread author and admins
   can change or clear it. The poll shows "Closes in …", and once the time
   passes, voting is closed the same way as closing it by hand.
 
@@ -1234,8 +1220,7 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 ### Security
 - Security review of v5.33-v5.36 (RSS feeds, invite links, staff picks, the
-  This week page, newest members, search filters and in-conversation search):
-  [docs/security-reviews/2026-11-22-v5.33-v5.36.md](docs/security-reviews/2026-11-22-v5.33-v5.36.md).
+  This week page, newest users, search filters and in-conversation search).
   No high or medium findings; one owner decision on the data export and the
   carried-over analytics item remain open.
 
@@ -1252,7 +1237,7 @@ The live version is shown at <https://wempos-forum.com/api/version>.
   rides the URL (`?since=` and `?sort=`) so a filtered search can be shared;
   `/?q=` alone works as before. Every visibility rule still applies.
 - Search inside a DM or group conversation from a box in the chat header.
-  Only the conversation's own members can search it, messages hidden in the
+  Only the conversation's own users can search it, messages hidden in the
   chat view stay hidden, and excerpts mask spoilers. Clicking a result jumps
   to that message, loading older messages if needed. Queries are not logged
   or stored.
@@ -1273,19 +1258,19 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 ### Added
 - A "This week" page at `/week`: the staff pick of the week on top, the most
-  replied public threads created or active in the last 7 days, and the newest
+  replied public posts created or active in the last 7 days, and the newest
   Showcase builds of the week. It shows only what the public feed shows
-  (hidden posts, banned members and anyone you blocked or who blocked you
+  (hidden posts, banned users and anyone you blocked or who blocked you
   never appear), previews mask spoilers, and it has its own page title for
   search and share previews. The home page links to it, and it is in the
   sitemap.
 - A "New 👋" chip next to the name on posts and replies by accounts younger
   than 7 days. Only the yes/no flag is sent; join dates stay private.
-- "Newest members" on the home page: the five newest members, each linking to
-  their profile. Banned members are left out, and so is anyone on either side
+- "Newest users" on the home page: the five newest users, each linking to
+  their profile. Banned users are left out, and so is anyone on either side
   of a block with you. No notifications or emails.
 - Staff pick of the week: staff (owner and admins) can make one public
-  Showcase thread the staff pick from the thread's staff controls. It is
+  Showcase thread the staff pick from the post’s staff controls. It is
   pinned with a "Staff pick ⭐" label at the top of the Showcase gallery and
   on `/week`; the newest pick wins, and a pick that is later hidden or whose
   author is banned simply stops showing. Every pick and unpick is recorded in
@@ -1295,23 +1280,23 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 ## [5.34.0] - 2026-11-21
 
 ### Added
-- A Share button on threads (Showcase posts included). It opens your device's
+- A Share button on posts (Showcase posts included). It opens your device's
   share sheet when there is one, otherwise a small menu: copy the link, or
   share to X, Bluesky, Reddit or your own Mastodon server. The links carry
-  only the thread's address and title; nothing is loaded from those sites.
+  only the post’s address and title; nothing is loaded from those sites.
   The Mastodon server you type is remembered in your browser and forgotten
-  when you sign out. Hidden threads, replies and staff views get no button.
+  when you sign out. Hidden threads, replies and admin views get no button.
 - RSS feeds: `/feed.xml` for the latest public topics and `/c/<board>/feed.xml`
   for each board, with the same visibility as the public feed (spoilers
   masked). Pages link to them so feed readers find them automatically.
 - Invite a friend: settings show your own `/join?ref=<you>` link. When a new
-  member signs up through it, their welcome card says who invited them and
+  user signs up through it, their welcome card says who invited them and
   you get a notification. Only that one link between the two accounts is
   stored, nothing is shown publicly, and nothing happens across a block or
-  for a banned member. Needs migration `0064_invites.sql`.
+  for a banned user. Needs migration `0064_invites.sql`.
 - `/llms.txt`: a short plain-text guide to the forum for AI assistants, built
   from the forum's own name and tagline, with links to the API description,
-  MCP endpoint, sitemap and feed. It contains no posts and no member data.
+  MCP endpoint, sitemap and feed. It contains no posts and no user data.
   The API catalog and `robots.txt` point to it.
 
 ## [5.33.0] - 2026-11-21
@@ -1319,8 +1304,8 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 ### Security
 - A security review of 5.28 to 5.31 (private visit counts, AutoMod being
   switched on, and the per-page titles, share previews and search-engine
-  data), written up in `docs/security-reviews/2026-11-21-v5.28-v5.31.md`.
-- Fixed: a thread whose first line held a `$'` or similar `$` sequence could
+  data).
+- Fixed: a post whose first line held a `$'` or similar `$` sequence could
   break its page title and share preview, copying part of the page into
   them. The text now always shows exactly as written. The same fix covers
   the forum name and tagline set on the desk.
@@ -1332,25 +1317,25 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 ### Security
 - A whole-forum privacy check of every page, feed, search, notification,
   chat and DM view, page preview, sitemap and agent tool against the
-  visibility rules: hidden posts, banned members, blocks in either
-  direction, deleted posts and staff-only records.
-- Fixed: a thread's search-engine data counted replies from a member you
+  visibility rules: hidden posts, banned users, blocks in either
+  direction, deleted posts and admin-only records.
+- Fixed: a poet’s search-engine data counted replies from a user you
   blocked (or who blocked you), and replies under theirs, in its reply
   total. It now matches the count you see in the thread list.
 
 ### Changed
 - The cross-route privacy test now checks one shared set of hidden, banned,
   blocked, deleted and staff-only content against every surface, including
-  page previews, the sitemap and every staff-only desk; the full list lives
+  page previews, the sitemap and every admin-only desk; the full list lives
   in `docs/visibility-inventory.md`.
 
 ## [5.31.0] - 2026-11-21
 
 ### Added
 - Real page titles and descriptions for search engines and link previews.
-  Every page now names itself: the home page, each board, each thread (its
+  Every page now names itself: the home page, each board, each post (its
   first line as the title and the start of the post as the description) and
-  each member's profile, plus a canonical link.
+  each user’s profile, plus a canonical link.
 - Link previews. Shared links show a card with the forum's name, the page's
   title and description, and a new share image (`/og-image.png`, made from
   `public/og-image.svg`) through Open Graph and Twitter card tags.
@@ -1359,13 +1344,13 @@ The live version is shown at <https://wempos-forum.com/api/version>.
   reply count.
 
 ### Changed
-- Pages that don't exist, and threads or profiles that can't be shown, ask
+- Pages that don't exist, and posts or profiles that can't be shown, ask
   search engines not to index them.
 
 ### Security
-- Previews follow the same visibility rules as the forum: a hidden thread, a
-  banned member's post, a reply under a hidden thread, a deleted thread and a
-  member across a block all get the plain site title and description, never
+- Previews follow the same visibility rules as the forum: a hidden post, a
+  banned user’s post, a reply under a hidden post, a deleted post and a
+  user across a block all get the plain site title and description, never
   the post's words. Spoilers are masked before the excerpt is cut, and every
   value is escaped so post text can never add markup to the page.
 
@@ -1386,13 +1371,13 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 ### Added
 - Private visit counts. The forum now counts page views as totals only: how
-  many times each kind of page (home, a thread, a profile, a board...) was
+  many times each kind of page (home, a post, a profile, a board...) was
   opened each day, and which other sites people arrived from (the site's
   name only). It stores no IP address, no account, no browser details, no
   cookie and no record of single visits. Browsers that send Do Not Track or
   Global Privacy Control are never counted, and neither are bots. Totals are
   deleted after 90 days.
-- A **Visits** page on the moderation desk (staff only) shows visits per
+- A **Visits** page on the moderation desk (admins only) shows visits per
   day, the most visited kinds of page and the referring sites for the last
   7 or 30 days.
 - Self-hosters turn counting on or off with `ANALYTICS_ENABLED` in
@@ -1417,13 +1402,12 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 ### Security
 - Security review of everything shipped in 5.24–5.27 (reply links, quiet
   hours, save as text, the reading progress bar, reading comfort and high
-  contrast). The full write-up is in
-  [docs/security-reviews/2026-11-21-v5.24-v5.27.md](docs/security-reviews/2026-11-21-v5.24-v5.27.md).
-- Nothing needed fixing. One low-risk note: a thread saved as text while
+  contrast).
+- Nothing needed fixing. One low-risk note: a post saved as text while
   the reply filter is in use still includes the replies the filter is
   hiding (they are replies you could already see by clearing the filter).
 - New automated checks that a reply link in the address bar can only ever
-  pick a reply that is already on the page, that saved thread files never
+  pick a reply that is already on the page, that saved post files never
   include unrevealed spoilers, unsent edits or old versions, that their
   file names can't carry odd or hidden characters, that the settings kept
   after sign-out never hold account details, that high contrast never
@@ -1450,14 +1434,14 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 ## [5.26.0] - 2026-11-21
 
 ### Added
-- Save as text: a "Save as text" button on a thread's first post downloads
+- Save as text: a "Save as text" button on a post’s first post downloads
   the posts shown on the page as a plain text file (the forum name and
-  thread link, then each post's author, date and text). It uses only what
+  post link, then each post's author, date and text). It uses only what
   is on screen: replies hidden by a filter are left out, folded replies
   keep just their name and date, and spoilers you haven't revealed stay
   masked. Nothing is sent or stored.
-- Reading progress: a thin bar across the top of a thread page shows how
-  far down the thread you've scrolled. It only appears when the thread is
+- Reading progress: a thin bar across the top of a post page shows how
+  far down the post you've scrolled. It only appears when the post is
   longer than the screen, doesn't animate if your device asks for reduced
   motion, and is hidden when printing.
 
@@ -1479,8 +1463,6 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 ### Security
 - Security review of everything shipped in 5.20–5.23 (SHA-256 two-factor,
   the source code link, the ZAP and fuzz checks, print styles and pronouns).
-  The full write-up is in
-  [docs/security-reviews/2026-11-21-v5.20-v5.23.md](docs/security-reviews/2026-11-21-v5.20-v5.23.md).
 - Fixed: pronouns are now checked against the word filter every time a
   profile is shown, the same as flair. Before, pronouns saved before a word
   was added to the filter kept showing that word.
@@ -1497,15 +1479,15 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 ### Added
 - **Print-friendly threads.** Printing a thread (or saving it as a PDF) now
   leaves out the header, menus, buttons, reply box, chat and footer, and
-  prints the thread title and every post with its author and date, in black
+  prints the post title and every post with its author and date, in black
   on white. Folded replies and long posts print in full, a post stays on one
   page where it fits, and links to other sites print their address after the
   link text. This is a stylesheet change only.
-- **Optional pronouns on profiles.** Members can add pronouns in the profile
+- **Optional pronouns on profiles.** Users can add pronouns in the profile
   editor (letters, spaces, / and - only, up to 24 characters). They show next
   to the name on the profile, are empty unless you set them, and clearing the
   field removes them. They are included in Download my data and deleted with
-  the account. Blocked members don't see them, the same as the rest of the
+  the account. Blocked users don't see them, the same as the rest of the
   profile. New API route: `PUT /api/me/pronouns`. Database migration
   `0062_profile_pronouns` adds one new table.
 
@@ -1568,28 +1550,28 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 ## [5.19.0] - 2026-11-21
 
 ### Added
-- You can now give your forum its own name, tagline and footer. Staff set
+- You can now give your forum its own name, tagline and footer. Admins set
   them on a new **Branding** page on the moderation desk, and the name shows
   up in the header, the browser tab, the home page, two-factor app entries
   and the pages written for search engines and agents. Empty boxes keep the
   defaults, so wempos-forum.com looks exactly the same. See "Name your forum"
-  in [Running your own Wempo's Forum](docs/self-hosting.md).
+  in [Running your own Wempo's Forum Instance](docs/self-hosting.md).
 
 ## [5.18.0] - 2026-11-21
 
 ### Added
 - AutoMod, an optional automatic moderator, server side. **It ships switched
   off** and stays off until the owner turns it on. When on, a program the
-  owner runs can read new posts, replies, Lobby messages, wall posts and
-  profile edits, then hide a post, ban a member for at most 24 hours, or flag
-  something for staff. It never acts on staff, it can only read a DM
-  conversation after one of its members reports it, and every AutoMod ban can
+  owner runs can read new posts, replies, chat messages, wall posts and
+  profile edits, then hide a post, ban a user for at most 24 hours, or flag
+  something for admins. It never acts on admins, it can only read a DM
+  conversation after one of its users reports it, and every AutoMod ban can
   be appealed like any other. See the AutoMod API section of the
   [admin guide](docs/admin-guide.md).
-- **Report conversation** in 1:1 DMs. Reported conversations land on a new
+- **Report conversation** in DMs. Reported conversations land on a new
   **DM reports** page on the moderation desk.
 - A new **AutoMod** page on the moderation desk lists everything AutoMod did
-  and why. Staff undo its hides and bans with the usual Restore and Unban.
+  and why. Admins undo its hides and bans with the usual Restore and Unban.
 
 ## [5.17.0] - 2026-11-21
 
@@ -1597,7 +1579,7 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 - You can now run your own copy of Wempo's Forum. The forum's address, the
   Wempo Accounts sign-in address and the Turnstile settings now come from
   each copy's own settings instead of being built in, and a new guide,
-  [Running your own Wempo's Forum](docs/self-hosting.md), walks through
+  [Running your own Wempo's Forum Instance](docs/self-hosting.md), walks through
   setting one up with Wempo Accounts alongside it. `wrangler.example.toml`
   and `.dev.vars.example` list every setting.
 - Turnstile is optional for your own copy: it runs only when a Turnstile
@@ -1619,7 +1601,7 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 ## [5.15.0] - 2026-11-21
 
 ### Added
-- New staff-only Polls board: polls that drive decisions for changes to the
+- New admins-only Polls board: polls that drive decisions for changes to the
   forum. Everyone can read and vote; only the owner and admins start topics.
 
 ## [5.14.0] - 2026-11-21
@@ -1638,7 +1620,7 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 ## [5.13.0] - 2026-11-21
 
 ### Added
-- Polls can be closed: the thread's author (or staff) can close voting and
+- Polls can be closed: the post’s author (or staff) can close voting and
   reopen it later. Results stay visible to everyone; a closed poll says
   "Voting is closed." and no longer takes votes.
 - Take back my vote: if you voted on an open poll, you can now withdraw your
@@ -1658,24 +1640,24 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 ## [5.11.0] - 2026-11-21
 
 ### Changed
-- Only the owner and admins can set "Today's question". A member's post that
-  starts with "QOTD" now stays an ordinary thread and no longer replaces the
+- Only the owner and admins can set "Today's question". A user’s post that
+  starts with "QOTD" now stays an ordinary post and no longer replaces the
   question of the day on the home page.
 
 ## [5.10.0] - 2026-11-21
 
 ### Fixed
 - **Privacy fixes from a full visibility check.** Every page and tool that
-  shows posts, replies, members or chat was checked again:
-  - The deleted-posts archive no longer shows replies from a thread that
-    moderators had hidden, or posts by a banned member who later deleted
+  shows posts, replies, users or chat was checked again:
+  - The deleted-posts archive no longer shows replies from a post that
+    moderators had hidden, or posts by a banned user who later deleted
     their account.
-  - A chat @mention in your notifications no longer names a member who is
+  - A chat @mention in your notifications no longer names a user who is
     banned or who you've blocked (or who blocked you).
-  - The "who's online" lists no longer show a member you've blocked, or who
+  - The "who's online" lists no longer show a user you've blocked, or who
     blocked you.
   - Leaderboard and profile counts no longer include replies under hidden
-    threads or under posts by banned members.
+    posts or under posts by banned users.
 
 ## [5.9.0] - 2026-11-21
 
@@ -1684,9 +1666,9 @@ The live version is shown at <https://wempos-forum.com/api/version>.
   with unread messages shows "3 new messages" right above the first one you
   hadn't read, and it stays put while you read.
 - **Search results at a glance**: a "Jump to:" row under the search heading
-  counts the replies, members and posts found and takes you straight to each
+  counts the replies, users and posts found and takes you straight to each
   section.
-- **Reply on a wall post**: a Reply button on other members' wall posts puts
+- **Reply on a wall post**: a Reply button on other users' wall posts puts
   their @name in the wall box for you. Nothing is sent until you post.
 
 ## [5.8.0] - 2026-11-21
@@ -1704,7 +1686,7 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 ### Added
 - **Next badge** on your own profile: which milestone badge comes next and how
   close you are, with a progress bar. Only you see it.
-- **Regulars on this page**: category pages show up to three members who
+- **Regulars on this page**: category pages show up to three users who
   started two or more of the topics on screen.
 - **Reset appearance** in account settings puts square corners, text size and
   the tab-title unread count back to their defaults.
@@ -1712,7 +1694,7 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 ## [5.6.0] - 2026-11-21
 
 ### Fixed
-- Going Back after deleting a thread no longer reopens it; links to deleted
+- Going Back after deleting a post no longer reopens it; links to deleted
   posts show the normal 404 page.
 - Old error and "Saving…" messages no longer linger after a later Lobby send
   succeeds.
@@ -1726,7 +1708,7 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 ### Added
 - **Caps guard** in the composer: mostly-capitals text gets a gentle
   **Lower the caps** offer, with Undo.
-- **Filter replies** on thread pages with three or more replies.
+- **Filter replies** on post pages with three or more replies.
 
 ## [5.4.0] - 2026-11-21
 
@@ -1769,18 +1751,18 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 The big one, rolling up everything from 4.5 to 4.45.
 
 ### Removed
-- The **Unanswered** feed view (owner's call). Feeds keep Active and Newest.
+- The **Unanswered** feed view. Feeds keep Active and Newest.
 
 ## [4.45.1] - 2026-11-21
 
 ### Removed
-- The **Unanswered** feed view (owner's call). Feeds keep Active and Newest;
+- The **Unanswered** feed view. Feeds keep Active and Newest;
   old links to the Unanswered view open the default view instead.
 
 ## [4.45.0] - 2026-11-21
 
 ### Fixed
-- A whole-forum privacy audit: blocks now apply everywhere (Lobby, DMs and
+- A whole-forum privacy audit: blocks now apply everywhere (Chatroom, DMs and
   their previews, leaderboard, archive, profile themes); notifications, counts,
   poll results and rankings ignore hidden posts and banned accounts; banned
   accounts never show as online; the feed's last full page ends cleanly.
@@ -1792,7 +1774,7 @@ The big one, rolling up everything from 4.5 to 4.45.
 
 ### Fixed
 - Saved replies under someone you blocked stay out of your Saved page.
-- Banned members no longer linger on the Who's Online list.
+- Banned users no longer linger on the Who's Online list.
 
 ## [4.43.0] - 2026-11-21
 
@@ -1812,10 +1794,10 @@ The big one, rolling up everything from 4.5 to 4.45.
 ### Added
 - Saved posts can be filtered by board, with "Remove all saved from" a board.
 - Live poll preview, with a warning for duplicate options.
-- Who's Online split into Staff and Members.
+- Who's Online split into Admins and Members.
 
 ### Fixed
-- Saved replies under hidden threads stay out of your Saved page.
+- Saved replies under hidden posts stay out of your Saved page.
 
 ## [4.40.0] - 2026-11-21
 
@@ -1893,7 +1875,7 @@ The big one, rolling up everything from 4.5 to 4.45.
 ## [4.30.0] - 2026-11-21
 
 ### Added
-- **Next reply from the author** to step through the thread starter's replies.
+- **Next reply from the author** to step through the post starter's replies.
 
 ### Changed
 - Guides updated.
@@ -1930,7 +1912,7 @@ The big one, rolling up everything from 4.5 to 4.45.
 ## [4.25.0] - 2026-11-21
 
 ### Added
-- A welcome card for new members and a "New tricks to try" card for everyone.
+- A welcome card for new users and a "New tricks to try" card for everyone.
 
 ## [4.24.0] - 2026-11-21
 
@@ -1955,7 +1937,7 @@ The big one, rolling up everything from 4.5 to 4.45.
 ## [4.21.0] - 2026-11-21
 
 ### Added
-- Notifications grouped by thread, easier-to-read poll results, and search
+- Notifications grouped by post, easier-to-read poll results, and search
   highlights your words.
 
 ## [4.20.0] - 2026-11-21
@@ -1976,12 +1958,12 @@ The big one, rolling up everything from 4.5 to 4.45.
 ## [4.18.0] - 2026-11-21
 
 ### Added
-- "Member since" and **Recent threads** on profiles; formatting on wall posts.
+- "User since" and **Recent posts** on profiles; formatting on wall posts.
 
 ## [4.17.0] - 2026-11-21
 
 ### Added
-- Fold a reply; **Back to the first post** on long threads.
+- Fold a reply; **Back to the first post** on long posts.
 
 ### Fixed
 - Pinned chats, Read aloud and J/K with Caps Lock fixes.
@@ -2001,7 +1983,7 @@ The big one, rolling up everything from 4.5 to 4.45.
 - Copy buttons on code blocks.
 
 ### Changed
-- Threads open a bit faster.
+- Posts open a bit faster.
 
 ## [4.14.0] - 2026-11-21
 
@@ -2021,7 +2003,7 @@ The big one, rolling up everything from 4.5 to 4.45.
 ## [4.12.0] - 2026-11-21
 
 ### Added
-- An **Author** chip on thread replies.
+- An **Author** chip on post replies.
 - **Read aloud**, using on-device voices only.
 
 ### Fixed
@@ -2030,10 +2012,10 @@ The big one, rolling up everything from 4.5 to 4.45.
 ## [4.11.0] - 2026-11-21
 
 ### Added
-- Reply to a Lobby message; filter your chat list.
+- Reply to a chat message; filter your chat list.
 
 ### Fixed
-- The Lobby shows its history when you open chat, and the chat badge counts
+- The Chatroom shows its history when you open chat, and the chat badge counts
   everything.
 
 ## [4.10.0] - 2026-11-21
@@ -2075,16 +2057,16 @@ The big one, rolling up everything from 4.5 to 4.45.
 
 ### Added
 - Drafts that save themselves, @mention suggestions, "New since your last
-  visit" markers, and a thread at-a-glance strip.
+  visit" markers, and a post at-a-glance strip.
 
 ## [4.4.0] - 2026-11-06
 
 ### Added
-- Member blocks, a Who's Online roster, and a banner that offers a reload
+- User blocks, a Who's Online roster, and a banner that offers a reload
   when a new version is live.
 
 ### Fixed
-- Findings from the 4.4 code scan: the DM list, thread-subscription
+- Findings from the 4.4 code scan: the DM list, post-subscription
   notifications, profile post counts and default values in API replies.
 
 Note: the version in `package.json` was only caught up from 3.0.1 to 4.4.0 on
@@ -2095,7 +2077,7 @@ never in `package.json`.
 
 ### Added
 - 4.0.1: optional two-factor sign-in with an authenticator app, and the
-  profile Message button opens the actual DM thread.
+  profile Message button opens the actual DM.
 - 4.2: a section-based moderation desk and fixes for ban appeals.
 - 4.3: the word filter moved into the database, with a desk editor and bulk
   add.
@@ -2166,7 +2148,7 @@ The 2.5 features were released to members as part of 3.0.0.
 ## [2.4.2] - 2026-10-16
 
 ### Changed
-- Version number bump only; the README was updated. No changes for members.
+- Version number bump only; the README was updated. No changes for users.
 
 ## [2.4.1] - 2026-10-16
 
@@ -2177,8 +2159,8 @@ The 2.5 features were released to members as part of 3.0.0.
 - A public archive of deleted posts, for accountability.
 
 ### Changed
-- Banning a member hides their posts, and replies into a banned member's
-  threads are refused.
+- Banning a user hides their posts, and replies into a banned user’s
+  posts are refused.
 - Header buttons became compact icons with tooltips, and the Turnstile check
   follows the light or dark theme.
 
@@ -2194,7 +2176,7 @@ The 2.5 features were released to members as part of 3.0.0.
 ## [2.3.0] - 2026-10-15
 
 ### Added
-- Thread cards show reply counts and previews of the latest replies, replies
+- Post cards show reply counts and previews of the latest replies, replies
   cascade under the post they answer, and posts can be quoted.
 - A 1,000-character limit with a live counter in the composer.
 - Collapsible social links.
@@ -2214,7 +2196,7 @@ The 2.5 features were released to members as part of 3.0.0.
 ## [2.0.0] - 2026-10-15
 
 ### Added
-- The second-generation forum: threads with replies, bumping, notifications,
+- The second-generation forum: posts with replies, bumping, notifications,
   moderation tools and social links on profiles.
 - Image attachments (including GIFs) on posts and replies, up to 10 MiB, with
   a moderation queue.
