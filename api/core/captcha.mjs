@@ -31,14 +31,14 @@
 // rate limits still apply) — the same on/off contract Turnstile had.
 import { createChallenge, verifySolution } from "altcha-lib/v1";
 import {
-  ALTCHA_MAX_NUMBER, ALTCHA_PAYLOAD_MAX_LENGTH, ALTCHA_TTL_SECONDS, DEFAULT_HUMAN_CHECK_MODE, HUMAN_CHECK_MODES,
+  ALTCHA_MAX_NUMBER, ALTCHA_PAYLOAD_MAX_LENGTH, ALTCHA_TTL_SECONDS, DEFAULT_CAPTCHA_MODES, CAPTCHA_MODES,
 } from "../../constants.mjs";
 import { anubisConfig, hasAnubisPass } from "./anubis-pass.mjs";
 import { nowSeconds, sha256Hex } from "./crypto.mjs";
 import { HttpError } from "./http.mjs";
 
 const DERIVE_LABEL = "wempos-forum altcha hmac v1";
-const KNOWN_MODES = new Set(Object.values(HUMAN_CHECK_MODES));
+const KNOWN_MODES = new Set(Object.values(CAPTCHA_MODES));
 
 // The ONE mode resolver (owner order, Nov 22): env CAPTCHA, trimmed and
 // case-folded; unset, empty or unrecognised falls back to the default
