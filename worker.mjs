@@ -109,7 +109,7 @@ export {
   blobToUint8Array,
 } from "./api/core/images.mjs";
 export { rateLimit } from "./api/core/http.mjs";
-export { requireCaptcha } from "./api/core/captcha.mjs";
+export { requireCAPTCHA as requireCaptcha } from "./api/core/captcha.mjs";
 export { createUserBan } from "./api/moderation.mjs";
 export { fanOutStatements, notificationBatchStatements, unreadCount } from "./api/notifications.mjs";
 function notFound(request, env, url, path) {
