@@ -1408,6 +1408,8 @@
   "modules.desc.search": "Хӏора постехь долу дешнаш лаха.",
   "modules.label.wemposclaude": "WemposClaude гӀоьнан бот",
   "modules.desc.wemposclaude": "Цуьнан цӀе яьккхича жоп ло. И текст Cloudflare Workers AI-не дуьгу.",
+  "modules.label.wempogpt": "WempoGPT assistant",
+  "modules.desc.wempogpt": "Answers when mentioned in the public Chatroom or a private DM. Only the invited conversation is used as context.",
   "admin.section.allReports": "Хаамаш",
   "admin.lede.allReports": "Декъашхоша хаам бина — посташ, профилаш а, къамелаш а.",
   "admin.section.chatDmLog": "Чатан а, ДМ тептар",
