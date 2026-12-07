@@ -82,6 +82,7 @@ async function loadPrivateSource(env, kind, id, agent) {
     if (!source || Number(source.author_id) === agent.id) return null;
     const members = [Number(source.user_a), Number(source.user_b)];
     if (!members.includes(Number(source.author_id)) || members.includes(agent.id)) return null;
+    if (await blockPairExists(env, members[0], members[1])) return null;
     if (await db.prepare("SELECT 1 AS banned WHERE " + ACTIVE_BAN_SQL("?"))
       .bind(Number(source.author_id)).first()) return null;
     for (const memberId of members) {
@@ -100,6 +101,11 @@ async function loadPrivateSource(env, kind, id, agent) {
     ).bind(Number(source.conversation_id)).all()).results || [];
     const memberIds = members.map((row) => Number(row.user_id));
     if (!memberIds.includes(Number(source.author_id)) || memberIds.includes(agent.id)) return null;
+    for (let i = 0; i < memberIds.length; i += 1) {
+      for (let j = i + 1; j < memberIds.length; j += 1) {
+        if (await blockPairExists(env, memberIds[i], memberIds[j])) return null;
+      }
+    }
     for (const memberId of memberIds) {
       if (await blockPairExists(env, agent.id, memberId)) return null;
     }
@@ -120,20 +126,24 @@ async function loadPrivateSource(env, kind, id, agent) {
   return null;
 }
 
-async function conversationHistory(db, kind, source, agent) {
+async function conversationHistory(db, kind, source, botId) {
   if (kind === "chat") {
     return (await db.prepare(
       "SELECT c.body, u.username, c.user_id FROM chat_messages c " +
-      "JOIN users u ON u.id = c.user_id WHERE c.id <= ? ORDER BY c.id DESC LIMIT ?",
-    ).bind(Number(source.id), MAX_CONTEXT_MESSAGES).all()).results || [];
+      "JOIN users u ON u.id = c.user_id WHERE c.id <= ? AND NOT " + ACTIVE_BAN_SQL("c.user_id") +
+      " AND NOT EXISTS (SELECT 1 FROM blocks bk WHERE (bk.blocker_id = ? AND bk.blocked_id = c.user_id) " +
+      "OR (bk.blocked_id = ? AND bk.blocker_id = c.user_id)) ORDER BY c.id DESC LIMIT ?",
+    ).bind(Number(source.id), botId, botId, MAX_CONTEXT_MESSAGES).all()).results || [];
   }
   const table = kind === "dm" ? "dm_messages" : "dm_group_messages";
   const foreignKey = kind === "dm" ? "thread_id" : "group_id";
   return (await db.prepare(
     "SELECT m.body, u.username, m.user_id FROM " + table + " m " +
     "JOIN users u ON u.id = m.user_id WHERE m." + foreignKey + " = ? AND m.id <= ? " +
-    "ORDER BY m.id DESC LIMIT ?",
-  ).bind(Number(source.conversation_id), Number(source.id), MAX_CONTEXT_MESSAGES).all()).results || [];
+    "AND NOT " + ACTIVE_BAN_SQL("m.user_id") +
+    " AND NOT EXISTS (SELECT 1 FROM blocks bk WHERE (bk.blocker_id = ? AND bk.blocked_id = m.user_id) " +
+    "OR (bk.blocked_id = ? AND bk.blocker_id = m.user_id)) ORDER BY m.id DESC LIMIT ?",
+  ).bind(Number(source.conversation_id), Number(source.id), botId, botId, MAX_CONTEXT_MESSAGES).all()).results || [];
 }
 
 function modelMessages(agent, history, botId) {
@@ -210,7 +220,7 @@ async function runOne(env, request, kind, id, agent) {
   const source = await loadPrivateSource(env, kind, id, bot);
   if (!source) return "not-visible";
   if (!await claimReply(env, request, agent, kind, source)) return "capped";
-  const history = await conversationHistory(env.FORUM_DB, kind, source, bot);
+  const history = await conversationHistory(env.FORUM_DB, kind, source, bot.id);
   const result = await runAiProfile(env, agent.profile, modelMessages(agent, history, bot.id));
   const reply = cleanReply(env, outputText(result));
   if (!reply) return "empty";
