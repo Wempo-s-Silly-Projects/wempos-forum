@@ -1408,6 +1408,8 @@
   "modules.desc.search": "ပို့စ်တိုင်းအတွင်းရှိ စကားလုံးများကို ရှာပါ။",
   "modules.label.wemposclaude": "WemposClaude အကူ ဘော့",
   "modules.desc.wemposclaude": "တဂ်လုပ်သောအခါ ဖြေပေးသည်။ တဂ်ပါသော စာသားကို Cloudflare Workers AI သို့ ပို့သည်။",
+  "modules.label.wempogpt": "WempoGPT assistant",
+  "modules.desc.wempogpt": "Answers when mentioned in the public Chatroom or a private DM. Only the invited conversation is used as context.",
   "admin.section.allReports": "တိုင်ကြားမှုများ",
   "admin.lede.allReports": "အဖွဲ့ဝင်များ တိုင်ကြားထားသည်များ — ပို့စ်များ၊ ပရိုဖိုင်များနှင့် စကားဝိုင်းများ။",
   "admin.section.chatDmLog": "ချတ်နှင့် ကိုယ်ရေးစာမှတ်တမ်း",
