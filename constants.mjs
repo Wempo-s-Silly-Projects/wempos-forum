@@ -495,6 +495,7 @@ export const SEARCH_FTS_BACKFILL_BATCH = 500;
 // The global cap x 6 = 1,800 Neurons a day, under a fifth of the allocation.
 // Caps count UTC days, the same clock as the allocation. No paid fallback.
 export const WEMPOSCLAUDE_USERNAME = "WemposClaude";
+export const WEMPOGPT_USERNAME = "WempoGPT";
 export const WEMPOSCLAUDE_MODEL = "@cf/ibm-granite/granite-4.0-h-micro";
 export const WEMPOSCLAUDE_FREE_NEURONS_PER_DAY = 10000;
 export const WEMPOSCLAUDE_WORST_CASE_NEURONS_PER_CALL = 6;
