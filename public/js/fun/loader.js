@@ -34,8 +34,7 @@ export const FUN_VENDOR = Object.freeze({
   matter: Object.freeze({ src: "/js/vendor/matter.min.js", global: "Matter" }), // i18n-ignore
   signaturePad: Object.freeze({ src: "/js/vendor/signature_pad.umd.min.js", global: "SignaturePad" }),
 });
-// ZzFX ships as an ES module; it is imported (same origin) instead.
-export const ZZFX_MODULE = "/js/vendor/zzfx.js";
+export const ZZFX_MODULE = "https://cdn.jsdelivr.net/npm/zzfx/ZzFX.js";
 
 function appendScript(doc, src) {
   return new Promise((resolve, reject) => {
