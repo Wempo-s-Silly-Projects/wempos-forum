@@ -178,13 +178,23 @@ async function claimReply(env, request, agent, kind, source) {
   const day = Math.floor(nowSeconds() / DAY);
   const globalCap = agent.key === "wempogpt" ? WEMPOGPT_DAILY_GLOBAL_CAP : WEMPOSCLAUDE_DAILY_GLOBAL_CAP;
   const memberCap = agent.key === "wempogpt" ? WEMPOGPT_DAILY_MEMBER_CAP : WEMPOSCLAUDE_DAILY_MEMBER_CAP;
-  const result = await env.FORUM_DB.prepare(
-    "INSERT OR IGNORE INTO ai_dm_replies (source_kind, source_id, agent_key, requester_id, day) " +
-    "SELECT ?, ?, ?, ?, ? WHERE " +
-    "(SELECT COUNT(*) FROM ai_dm_replies WHERE day = ? AND agent_key = ?) < ? AND " +
-    "(SELECT COUNT(*) FROM ai_dm_replies WHERE day = ? AND requester_id = ? AND agent_key = ?) < ?",
-  ).bind(kind, Number(source.id), agent.key, requesterId, day, day, agent.key,
-    globalCap, day, requesterId, agent.key, memberCap).run();
+  const claimSql = agent.key === "wemposclaude"
+    ? "INSERT OR IGNORE INTO ai_dm_replies (source_kind, source_id, agent_key, requester_id, day) " +
+      "SELECT ?, ?, ?, ?, ? WHERE " +
+      "((SELECT COUNT(*) FROM ai_dm_replies WHERE day = ? AND agent_key = ?) + " +
+      "(SELECT COUNT(*) FROM wemposclaude_replies WHERE day = ?)) < ? AND " +
+      "((SELECT COUNT(*) FROM ai_dm_replies WHERE day = ? AND requester_id = ? AND agent_key = ?) + " +
+      "(SELECT COUNT(*) FROM wemposclaude_replies WHERE day = ? AND requester_id = ?)) < ?"
+    : "INSERT OR IGNORE INTO ai_dm_replies (source_kind, source_id, agent_key, requester_id, day) " +
+      "SELECT ?, ?, ?, ?, ? WHERE " +
+      "(SELECT COUNT(*) FROM ai_dm_replies WHERE day = ? AND agent_key = ?) < ? AND " +
+      "(SELECT COUNT(*) FROM ai_dm_replies WHERE day = ? AND requester_id = ? AND agent_key = ?) < ?";
+  const claimBinds = agent.key === "wemposclaude"
+    ? [kind, Number(source.id), agent.key, requesterId, day,
+      day, agent.key, day, globalCap, day, requesterId, agent.key, day, requesterId, memberCap]
+    : [kind, Number(source.id), agent.key, requesterId, day,
+      day, agent.key, globalCap, day, requesterId, agent.key, memberCap];
+  const result = await env.FORUM_DB.prepare(claimSql).bind(...claimBinds).run();
   return Number(result?.meta?.changes) === 1;
 }
 
