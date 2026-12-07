@@ -693,12 +693,12 @@ textarea {
   resize: vertical;
 }
 
-.human-check-slot {
+.captcha-slot {
   display: block;
   margin-block: 0.85rem;
 }
 
-.human-check-slot:empty {
+.captcha-slot:empty {
   display: none;
 }
 
