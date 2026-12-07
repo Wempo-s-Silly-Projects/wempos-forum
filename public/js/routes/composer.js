@@ -58,7 +58,7 @@ import { attachAutogrow } from "../autogrow.js";
 let activeGifComposerForm = null;
 let activePollComposerForm = null;
 
-// Every composer carries the human check (Batch F: self-hosted ALTCHA proof
+// Every composer carries the CAPTCHA (Batch F: self-hosted ALTCHA proof
 // of work; the kind argument — "post"/"reply" — is kept for callers). board (v2.4.1): a category composer carries
 // its board value on the form's dataset; submitNewPost reads the dataset flag
 // so the payload picks the board up in the same wire format the rest of the
@@ -307,7 +307,7 @@ async function submitReplyForm(form, text) {
   const gifs = form.composerGifs ?? [];
   const signature = composerSubmissionSignature({ body, files, gifs, targetId: postId });
   const idempotencyKey = composerIdempotencyKey(form, signature);
-  // Same dual wire format as posts; replies carry the same human check.
+  // Same dual wire format as posts; replies carry the same CAPTCHA.
   const preparedFiles = await prepareImageUploads(files);
   const submission = buildComposerBody({
     body,
