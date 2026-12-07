@@ -33,6 +33,7 @@ import { normalizeBodyText } from "./core/text.mjs";
 import { publicRole } from "./core/roles.mjs";
 import { applyWordFilter } from "./filter.mjs";
 import { filterWords } from "./filterstore.mjs";
+import { scheduleAiMentionReplies } from "./ai/mention-replies.mjs";
 import { DM_MAX_BODY_CHARS, dmMessageShape, isoTime } from "./chat.mjs";
 import {
   DM_GROUP_LIST_LIMIT, DM_GROUP_MAX_MEMBERS, DM_GROUP_NAME_MAX_CHARS, DM_IMAGE_TOKEN_PATTERN,
@@ -305,6 +306,9 @@ async function handleGroupSendRoute(request, env, url, path, method) {
   const [inserted] = await env.FORUM_DB.batch(
     groupMessageStatements(env.FORUM_DB, Number(group.id), viewerId, message, now),
   );
+  scheduleAiMentionReplies(env, request, {
+    kind: "group_dm", id: Number(inserted.meta?.last_row_id), body: message,
+  });
   return json({
     message: {
       id: Number(inserted.meta?.last_row_id),
