@@ -1408,6 +1408,8 @@
   "modules.desc.search": "প্ৰতিটো পোষ্টৰ ভিতৰৰ শব্দ সন্ধান কৰক।",
   "modules.label.wemposclaude": "WemposClaude সহায়ক বট",
   "modules.desc.wemposclaude": "উল্লেখ কৰিলে উত্তৰ দিয়ে। উল্লেখ থকা পাঠ Cloudflare Workers AI লৈ যায়।",
+  "modules.label.wempogpt": "WempoGPT assistant",
+  "modules.desc.wempogpt": "Answers when mentioned in the public Chatroom or a private DM. Only the invited conversation is used as context.",
   "admin.section.allReports": "অভিযোগ",
   "admin.lede.allReports": "সদস্যসকলে অভিযোগ কৰা বিষয় — পোষ্ট, প্ৰফাইল আৰু কথোপকথন।",
   "admin.section.chatDmLog": "চেট আৰু ব্যক্তিগত বাৰ্তাৰ লগ",
