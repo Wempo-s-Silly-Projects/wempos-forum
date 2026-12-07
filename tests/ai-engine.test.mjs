@@ -36,11 +36,11 @@ function fakeAi() {
 test("named profiles expose fixed configuration and require the Worker AI binding", () => {
   const ai = fakeAi();
   assert.equal(aiProfileAvailable({ AI: ai }, "wemposclaude"), true);
-  assert.equal(aiProfileAvailable({ AI: ai }, "automod"), true);
+  assert.equal(aiProfileAvailable({ AI: ai }, "wemposclaude-automod"), true);
   assert.equal(aiProfileAvailable({}, "wemposclaude"), false);
   assert.equal(aiProfileAvailable({ AI: ai }, "unknown"), false);
   assert.ok(aiProfileConfig("wemposclaude"));
-  assert.ok(aiProfileConfig("automod"));
+  assert.ok(aiProfileConfig("wemposclaude-automod"));
   assert.equal(aiProfileConfig("unknown"), null);
 });
 
@@ -73,7 +73,7 @@ test("WempoGPT has a distinct general-purpose Workers AI profile", () => {
   assert.equal(profile.model, "@cf/openai/gpt-oss-20b");
   assert.equal(profile.maxTokens, 700);
   assert.equal(profile.temperature, 0.55);
-  assert.equal(profile.maxMessages, 12);
+  assert.equal(profile.maxMessages, 17);
   assert.equal(aiProfileAvailable({ AI: fakeAi() }, "wempogpt"), true);
   assert.equal(aiProfileConfig("unknown"), null);
 });
