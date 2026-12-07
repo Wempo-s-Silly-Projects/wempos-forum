@@ -31,6 +31,7 @@ import { blockPairExists } from "../core/blocks.mjs";
 import { ACTIVE_BAN_SQL } from "../core/visibility.mjs";
 import { nowSeconds } from "../core/crypto.mjs";
 import { rateLimit } from "../core/http.mjs";
+import { normalizeBodyText } from "../core/text.mjs";
 import { maskedExcerpt } from "../core/spoilers.mjs";
 import { applyWordFilter } from "../filter.mjs";
 import { filterWords } from "../filterstore.mjs";
@@ -58,8 +59,10 @@ function outputText(result) {
 }
 
 function cleanReply(env, value, kind) {
+  const maximum = kind === "chat" ? MAX_CHAT_REPLY_CHARS : WEMPOSCLAUDE_MAX_REPLY_CHARS;
+  const normalized = String(normalizeBodyText(value) ?? "").trim().slice(0, maximum);
   const cleaned = applyWordFilter(
-    value.replace(/@(?=[A-Za-z0-9_])/g, "@​").slice(0, kind === "chat" ? MAX_CHAT_REPLY_CHARS : WEMPOSCLAUDE_MAX_REPLY_CHARS),
+    normalized.replace(/@(?=[A-Za-z0-9_])/g, "@​"),
     filterWords(env),
   ).trim();
   if (!cleaned || DM_IMAGE_TOKEN_PATTERN.test(cleaned)) return "";
