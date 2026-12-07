@@ -1408,6 +1408,8 @@
   "modules.desc.search": "搜尋每篇貼文中的文字。",
   "modules.label.wemposclaude": "WemposClaude 助手機器人",
   "modules.desc.wemposclaude": "被提及時回覆。提及它的文字會傳送到 Cloudflare Workers AI。",
+  "modules.label.wempogpt": "WempoGPT assistant",
+  "modules.desc.wempogpt": "Answers when mentioned in the public Chatroom or a private DM. Only the invited conversation is used as context.",
   "admin.section.allReports": "檢舉",
   "admin.lede.allReports": "成員檢舉的內容——貼文、個人檔案和對話。",
   "admin.section.chatDmLog": "聊天與私訊紀錄",
