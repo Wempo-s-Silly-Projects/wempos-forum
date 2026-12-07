@@ -247,7 +247,7 @@ SPDX-FileCopyrightText = "2018 Stephen Shaw"
 SPDX-License-Identifier = "MIT"
 
 [[annotations]]
-path = "public/js/vendor/zzfx.js"
+path = "https://cdn.jsdelivr.net/npm/zzfx@1.4.0/ZzFX.js"
 precedence = "override"
 SPDX-FileCopyrightText = "2019 Frank Force"
 SPDX-License-Identifier = "MIT"
