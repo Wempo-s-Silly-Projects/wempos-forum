@@ -34,6 +34,7 @@ import { BOARDS } from "../public/js/boards.js";
 
 const PUBLIC_DIR = new URL("../public/", import.meta.url).pathname;
 const SHELL = readFileSync(join(PUBLIC_DIR, "index.html"), "utf8");
+const WRANGLER = readFileSync(new URL("../wrangler.toml", import.meta.url), "utf8");
 const TYPES = { ".json": "application/json", ".js": "text/javascript", ".css": "text/css", ".txt": "text/plain", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".html": "text/html; charset=utf-8" };
 
 // The platform's ASSETS binding as configured (not_found_handling =
@@ -143,6 +144,10 @@ test("static assets are served unchanged", async () => {
     assert.equal(response.status, 200, path);
     assert.doesNotMatch(response.headers.get("Content-Type"), /text\/html/, path);
   }
+});
+
+test("beta API paths run through the Worker before SPA fallback", () => {
+  assert.match(WRANGLER, /run_worker_first\s*=\s*\[[^\]]*["']\/api\/\*["']/s);
 });
 
 test("unknown /api/* paths keep their JSON 404", async () => {
