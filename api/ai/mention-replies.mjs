@@ -211,7 +211,7 @@ async function writePrivateReply(env, agent, kind, source, body) {
       db.prepare("UPDATE dm_threads SET unread_a = unread_a + 1, unread_b = unread_b + 1 WHERE id = ?")
         .bind(Number(source.conversation_id)),
     ]);
-    return;
+    return true;
   }
   if (kind === "group_dm") {
     // The assistant never joins the group. Only its message is stored, and
@@ -222,13 +222,14 @@ async function writePrivateReply(env, agent, kind, source, body) {
       "SELECT 1 FROM dm_group_members WHERE group_id = ? AND user_id = ?)",
     ).bind(Number(source.conversation_id), agent.id, body, now,
       Number(source.conversation_id), Number(source.author_id)).run();
-    if (Number(inserted?.meta?.changes) !== 1) return;
+    if (Number(inserted?.meta?.changes) !== 1) return false;
     await db.prepare("UPDATE dm_group_members SET unread = unread + 1 WHERE group_id = ?")
       .bind(Number(source.conversation_id)).run();
-    return;
+    return true;
   }
   await db.prepare("INSERT INTO chat_messages (user_id, body, created_at) VALUES (?, ?, ?)")
     .bind(agent.id, body, now).run();
+  return true;
 }
 
 async function runOne(env, request, kind, id, agent) {
@@ -251,8 +252,8 @@ async function runOne(env, request, kind, id, agent) {
   if (!currentBot) return "no-agent";
   const current = await loadPrivateSource(env, kind, id, currentBot);
   if (!current) return "not-visible";
-  await writePrivateReply(env, currentBot, kind, current, reply);
-  return "replied";
+  const written = await writePrivateReply(env, currentBot, kind, current, reply);
+  return written ? "replied" : "not-visible";
 }
 
 export async function runAiMentionReplies(env, request, source) {
