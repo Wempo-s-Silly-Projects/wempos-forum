@@ -32,9 +32,10 @@ crons = ["* * * * *", "17 3 * * *"]
 directory = "./public"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
-# API routes must reach the Worker before SPA fallback, even on direct navigation.
-# The other paths need Worker-side shell stamping or maintenance/security handling.
-run_worker_first = ["/api/*", "/", "/offline.html", "/maintenance.html", "/.well-known/security.txt"]
+# Dynamic routes go through the Smart-Placed Worker before SPA fallback.
+# Keep the big static bundles at the edge; the Worker still handles API, pages,
+# feeds, discovery, maintenance and honest 404s.
+run_worker_first = ["*", "!/js/*", "!/locales/*", "!/icons/*", "!/styles.css", "!/responsive.css", "!/og-image.*", "!/favicon.ico"]
 
 [[d1_databases]]
 binding = "FORUM_DB"
