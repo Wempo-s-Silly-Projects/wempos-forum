@@ -53,6 +53,10 @@ export const POST_REPLY_INSERT_SQL =
     "AND (? IS NULL OR NOT EXISTS (SELECT 1 FROM post_archive archived " +
     "WHERE archived.author_id = ? AND archived.idempotency_key = ?))";
 
+// Compatibility names used by thread reply, MCP and bot routes.
+export const THREAD_REPLY_INSERT_SQL = POST_REPLY_INSERT_SQL;
+export const THREAD_REPLY_INSERT_STAGED_SQL = POST_REPLY_INSERT_STAGED_SQL;
+
 export const POST_REPLY_INSERT_STAGED_SQL = POST_REPLY_INSERT_SQL.replace(
   "SELECT ?, ?, ?, 'public', ?, ?, ?, ?, ?, ? WHERE EXISTS (",
   "SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (",
@@ -143,6 +147,7 @@ export const DM_GROUP_MAX_MEMBERS = 10;
 export const DM_GROUP_NAME_MAX_CHARS = 60;
 
 export const DM_CHAT_LIST_LIMIT = 50;
+export const DM_THREAD_LIST_LIMIT = 50;
 export const DM_GROUP_LIST_LIMIT = 50;
 export const DM_IMAGE_TOKEN_PATTERN = /^\[img:[0-9a-f-]{36}\]$/;
 
@@ -153,6 +158,8 @@ export const SAVED_SEARCH_NAME_MAX_CHARS = 40;
 export const SAVED_SEARCHES_MAX = 20;
 
 export const POST_SUMMARY_MAX_CHARS = 280;
+export const THREAD_SUMMARY_MAX_CHARS = 280;
+export const THREAD_LOCK_REASON_MAX_CHARS = 200;
 
 export const POST_LOCK_REASON_MAX_CHARS = 200;
 
