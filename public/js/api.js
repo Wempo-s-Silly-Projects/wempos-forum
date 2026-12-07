@@ -113,7 +113,7 @@ export function shouldReloadForCAPTCHA(status, result, storage, now = Date.now()
   try {
     const raw = storage.getItem(CAPTCHA_RELOAD_KEY);
     if (raw !== null && now - Number(raw) < CAPTCHA_RELOAD_GAP_MS) return false;
-    storage.setItem(CAPTCAH_RELOAD_KEY, String(now));
+    storage.setItem(CAPTCHA_RELOAD_KEY, String(now));
   } catch {
     // Storage blocked (private mode): allow this one reload decision.
   }
