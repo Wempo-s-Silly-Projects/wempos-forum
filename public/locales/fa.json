@@ -1408,6 +1408,8 @@
   "modules.desc.search": "واژه‌های درون هر پست را جستجو کنید.",
   "modules.label.wemposclaude": "ربات دستیار WemposClaude",
   "modules.desc.wemposclaude": "وقتی به آن اشاره شود پاسخ می‌دهد. متن دارای اشاره به Cloudflare Workers AI فرستاده می‌شود.",
+  "modules.label.wempogpt": "WempoGPT assistant",
+  "modules.desc.wempogpt": "Answers when mentioned in the public Chatroom or a private DM. Only the invited conversation is used as context.",
   "admin.section.allReports": "گزارش‌ها",
   "admin.lede.allReports": "آنچه اعضا گزارش کرده‌اند — پست‌ها، نمایه‌ها و گفتگوها.",
   "admin.section.chatDmLog": "گزارش گپ و پیام‌های مستقیم",
