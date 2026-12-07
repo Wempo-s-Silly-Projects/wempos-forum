@@ -1408,6 +1408,8 @@
   "modules.desc.search": "Анҵамҭа зегьы рҿы ажәақәа рыԥшаара.",
   "modules.label.wemposclaude": "WemposClaude ацхыраара-бот",
   "modules.desc.wemposclaude": "Иахьагәаҭаз аҭак ақәнаҵоит. Атекст Cloudflare Workers AI ахь ицоит.",
+  "modules.label.wempogpt": "WempoGPT assistant",
+  "modules.desc.wempogpt": "Answers when mentioned in the public Chatroom or a private DM. Only the invited conversation is used as context.",
   "admin.section.allReports": "Агәырҩақәа",
   "admin.lede.allReports": "Алахәылацәа ирыгәырҩаз — аҭыжьымҭақәа, апрофильқәа, аицәажәарақәа.",
   "admin.section.chatDmLog": "Ачати ахатәы ацҳамҭақәеи ржурнал",
