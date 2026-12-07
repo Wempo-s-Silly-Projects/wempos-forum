@@ -18,7 +18,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// Batch F: the self-hosted proof-of-work human check (ALTCHA, altcha-lib v1,
+// Batch F: the self-hosted proof-of-work CAPTCHA (ALTCHA, altcha-lib v1,
 // MIT) that replaced Cloudflare Turnstile. The worker signs a SHA-256
 // challenge with an HMAC key; the browser finds the number; the worker
 // verifies signature + expiry + work, then spends the solution once in D1
@@ -26,8 +26,8 @@
 //
 // The key: ALTCHA_HMAC_KEY when set. Otherwise it is DERIVED (HKDF-SHA-256,
 // fixed label) from the existing TURNSTILE_SECRET binding, so a deployment
-// that had a human check keeps one with no new secret; the stored secret is
-// never used raw. Neither set = no human check at all (self-hosting; the
+// that had a CAPTCHA keeps one with no new secret; the stored secret is
+// never used raw. Neither set = no CAPTCHA at all (self-hosting; the
 // rate limits still apply) — the same on/off contract Turnstile had.
 import { createChallenge, verifySolution } from "altcha-lib/v1";
 import {
@@ -40,38 +40,38 @@ import { HttpError } from "./http.mjs";
 const DERIVE_LABEL = "wempos-forum altcha hmac v1";
 const KNOWN_MODES = new Set(Object.values(HUMAN_CHECK_MODES));
 
-// The ONE mode resolver (owner order, Nov 22): env HUMAN_CHECK, trimmed and
+// The ONE mode resolver (owner order, Nov 22): env CAPTCHA, trimmed and
 // case-folded; unset, empty or unrecognised falls back to the default
-// (anubis). Every human-check decision (the per-form check, the challenge
-// endpoint, the shell's human-check meta, the Anubis gate) reads this.
-export function humanCheckMode(env) {
-  const raw = env && typeof env.HUMAN_CHECK === "string" ? env.HUMAN_CHECK.trim().toLowerCase() : "";
-  return KNOWN_MODES.has(raw) ? raw : DEFAULT_HUMAN_CHECK_MODE;
+// (anubis). Every captcha decision (the per-form check, the challenge
+// endpoint, the shell's CAPTCHA meta, the Anubis gate) reads this.
+export function captchaMode(env) {
+  const raw = env && typeof env.CAPTCHA === "string" ? env.CAPTCHA.trim().toLowerCase() : "";
+  return KNOWN_MODES.has(raw) ? raw : DEFAULT_CAPTCHA_MODE;
 }
 
 // ALTCHA serves altcha mode, and anubis mode as its fallback (Anubis not
 // configured, unreachable, or a visitor without a pass cookie).
-const altchaMode = (env) => humanCheckMode(env) !== HUMAN_CHECK_MODES.OFF;
-const anubisLive = (env) => humanCheckMode(env) === HUMAN_CHECK_MODES.ANUBIS && Boolean(anubisConfig(env));
+const altchaMode = (env) => captchaMode(env) !== CAPTCHA_MODES.OFF;
+const anubisLive = (env) => captchaMode(env) === CAPTCHA_MODES.ANUBIS && Boolean(anubisConfig(env));
 
 // True when the per-form ALTCHA check can run: altcha or anubis mode AND key.
-export function humanCheckConfigured(env) {
+export function captchaConfigured(env) {
   return altchaMode(env) && Boolean(nonEmpty(env.ALTCHA_HMAC_KEY) || nonEmpty(env.TURNSTILE_SECRET));
 }
 
-// The shell's <meta name="human-check"> for THIS request: "anubis" when the
+// The shell's <meta name="captcha"> for THIS request: "anubis" when the
 // visitor already holds a valid Anubis pass (the client shows no widget),
 // "altcha" when the per-form ALTCHA check applies, "" for none.
-export async function humanCheckMeta(request, env) {
+export async function captchaMeta(request, env) {
   if (anubisLive(env) && await hasAnubisPass(request, env)) return "anubis";
-  return humanCheckConfigured(env) ? "altcha" : "";
+  return captchaConfigured(env) ? "altcha" : "";
 }
 
 function nonEmpty(value) {
   return typeof value === "string" && value.length > 0 ? value : "";
 }
 
-export async function humanCheckKey(env) {
+export async function captchaKey(env) {
   const explicit = nonEmpty(env.ALTCHA_HMAC_KEY);
   if (explicit) return explicit;
   const legacy = nonEmpty(env.TURNSTILE_SECRET);
@@ -87,9 +87,9 @@ export async function humanCheckKey(env) {
 
 // A fresh signed challenge, or null when the instance runs without the
 // per-form check (another mode, or no key).
-export async function createHumanChallenge(env) {
+export async function createCAPTCHAChallenge(env) {
   if (!altchaMode(env)) return null;
-  const hmacKey = await humanCheckKey(env);
+  const hmacKey = await captchaKey(env);
   if (!hmacKey) return null;
   const challenge = await createChallenge({
     hmacKey,
@@ -126,18 +126,18 @@ function payloadExpiry(payload) {
 // api/core/anubis-pass.mjs) OR a valid ALTCHA payload, else 403: the API is
 // exempt from the page gate, so writes must prove it here. anubis mode with
 // no Anubis configured behaves as altcha mode.
-export async function requireHumanCheck(request, env, body) {
+export async function requireCAPTCHA(request, env, body) {
   if (!altchaMode(env)) return;
   const anubis = anubisLive(env);
   if (anubis && await hasAnubisPass(request, env)) return;
-  const hmacKey = await humanCheckKey(env);
+  const hmacKey = await captchaKey(env);
   if (!hmacKey) {
-    if (anubis) throw new HttpError(403, "Human verification is required.");
+    if (anubis) throw new HttpError(403, "CAPTCHA is required.");
     return;
   }
   const raw = body && typeof body.altcha === "string" ? body.altcha : "";
   if (!raw || raw.length > ALTCHA_PAYLOAD_MAX_LENGTH) {
-    throw new HttpError(403, "Human verification is required.");
+    throw new HttpError(403, "CAPTCHA is required.");
   }
   const payload = decodePayload(raw);
   let verified = false;
@@ -148,13 +148,13 @@ export async function requireHumanCheck(request, env, body) {
       verified = false;
     }
   }
-  if (!verified) throw new HttpError(403, "Human verification failed. Please try again.");
+  if (!verified) throw new HttpError(403, "CAPTCHA failed. Please try again.");
   const db = env.FORUM_DB;
   await db.prepare("DELETE FROM altcha_spent WHERE expires_at <= ?").bind(nowSeconds()).run();
   const spent = await db.prepare(
     "INSERT INTO altcha_spent (signature_hash, expires_at) VALUES (?, ?) ON CONFLICT(signature_hash) DO NOTHING",
   ).bind(await sha256Hex(payload.signature), payloadExpiry(payload)).run();
   if (Number(spent.meta?.changes) !== 1) {
-    throw new HttpError(403, "Human verification failed. Please try again.");
+    throw new HttpError(403, "CAPTCHA failed. Please try again.");
   }
 }
