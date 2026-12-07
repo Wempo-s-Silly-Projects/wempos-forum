@@ -40,6 +40,7 @@ import {
 import { MODULE_OFF, moduleById, resolveModules } from "../api/core/modules.mjs";
 import { buildWemposClaudeMessages, runWemposClaude } from "../api/wemposclaude.mjs";
 import { aiProfileConfig, askOtherAgent, runAiProfile } from "../api/ai/engine.mjs";
+import { runWemposClaudeAutoModReview } from "../api/automod.mjs";
 
 const DAY = 86400;
 
@@ -351,5 +352,45 @@ test("WempoGPT and WemposClaude can consult each other without recursive authori
   await assert.rejects(askOtherAgent({ AI: ai }, {
     from: "wempogpt", to: "wemposclaude", task: "x".repeat(1201),
   }), TypeError);
+  assert.equal(ai.calls.length, 1);
+});
+
+
+test("WemposClaude AutoMod reports only high-confidence public member content for staff review", async () => {
+  const review = JSON.stringify({
+    decision: "review", confidence: 0.99, category: "harassment", reason: "Targeted personal abuse",
+  });
+  const { env, db, ai, aliceId } = await setup({ ai: fakeAi(review) });
+  env.AUTOMOD_ENABLED = "true";
+  const postId = seedPost(db, { authorId: aliceId, body: "A targeted abusive message" });
+  assert.equal(await runWemposClaudeAutoModReview(env, null, { kind: "post", id: postId }), "reported");
+  const action = db.prepare(
+    "SELECT actor, action, target_type, target_id, target_user_id, reason FROM automod_actions WHERE target_id = ?",
+  ).get(postId);
+  assert.equal(action.actor, "AutoMod");
+  assert.equal(action.action, "report");
+  assert.equal(action.target_type, "post");
+  assert.equal(Number(action.target_user_id), aliceId);
+  assert.match(action.reason, /harassment/i);
+  assert.equal(ai.calls.length, 1);
+  assert.equal(await runWemposClaudeAutoModReview(env, null, { kind: "post", id: postId }), "capped-or-seen");
+  assert.equal(ai.calls.length, 1);
+});
+
+test("WemposClaude AutoMod fails closed on uncertain output and never reviews staff", async () => {
+  const { env, db, ai, aliceId } = await setup({
+    ai: fakeAi(JSON.stringify({
+      decision: "review", confidence: 0.72, category: "spam", reason: "Maybe spam",
+    })),
+  });
+  env.AUTOMOD_ENABLED = "true";
+  const postId = seedPost(db, { authorId: aliceId, body: "Could be spam" });
+  assert.equal(await runWemposClaudeAutoModReview(env, null, { kind: "post", id: postId }), "clear-or-uncertain");
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM automod_actions").get().n, 0);
+  assert.equal(ai.calls.length, 1);
+
+  const staffId = await seedUser(db, { username: "staffreview", role: "admin" });
+  const staffPost = seedPost(db, { authorId: staffId, body: "Staff content is out of scope" });
+  assert.equal(await runWemposClaudeAutoModReview(env, null, { kind: "post", id: staffPost }), "not-eligible");
   assert.equal(ai.calls.length, 1);
 });
