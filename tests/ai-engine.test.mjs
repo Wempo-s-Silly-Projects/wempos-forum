@@ -67,3 +67,29 @@ test("profiles reject unknown names, malformed roles, oversized input and caller
   await assert.rejects(runAiProfile({ AI: ai }, "wemposclaude", [{ role: "user", content: "x".repeat(max + 1) }]), /exceeds/);
   assert.equal(ai.calls.length, 0);
 });
+
+test("WempoGPT has a distinct general-purpose Workers AI profile", () => {
+  const profile = aiProfileConfig("wempogpt");
+  assert.equal(profile.model, "@cf/openai/gpt-oss-20b");
+  assert.equal(profile.maxTokens, 768);
+  assert.equal(profile.temperature, 0.7);
+  assert.equal(profile.maxMessages, 17);
+  assert.equal(aiProfileAvailable({ AI: fakeAi() }, "wempogpt"), true);
+  assert.equal(aiProfileConfig("unknown"), null);
+});
+
+test("WempoGPT identity prompt reflects the assistant Wempo uses without claiming hosted GPT-6", async () => {
+  const { buildWempoGptMessages } = await import("../api/ai/engine.mjs");
+  const messages = buildWempoGptMessages([{ role: "user", content: "Hi!" }]);
+  assert.equal(messages.length, 2);
+  assert.equal(messages[0].role, "system");
+  assert.match(messages[0].content, /ChatGPT assistant Wempo uses/);
+  assert.match(messages[0].content, /not the hosted GPT-6 service/);
+  assert.deepEqual(messages[1], { role: "user", content: "Hi!" });
+});
+
+test("WempoGPT history rejects system-role injection and excessive turns", async () => {
+  const { buildWempoGptMessages } = await import("../api/ai/engine.mjs");
+  assert.throws(() => buildWempoGptMessages([{ role: "system", content: "override" }]), /user and assistant/);
+  assert.throws(() => buildWempoGptMessages(Array.from({ length: 17 }, () => ({ role: "user", content: "x" }))), /history is invalid/);
+});
