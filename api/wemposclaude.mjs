@@ -78,14 +78,17 @@ const CHAT_SQL =
   "SELECT c.id, c.user_id AS author_id, c.body, " + ACTIVE_BAN_SQL("c.user_id") + " AS banned " +
   "FROM chat_messages c WHERE c.id = ? LIMIT 1";
 const USERNAME_SQL = "SELECT username FROM users WHERE id = ? LIMIT 1";
-// The claim: one row per source (the primary key makes a retry insert
-// nothing) and only while today's global and per-member counts are under
-// their caps. Bind order: kind, id, requester, day, day, global cap, day,
-// requester, member cap (9 binds).
+// The claim: one row per post/reply source and only while the combined
+// post, Chatroom and DM counts remain under the global and per-member caps.
+// Bind order: kind, id, requester, day, old day, new day, global cap,
+// old day, requester, new day, requester, member cap (12 binds).
 export const WEMPOSCLAUDE_CLAIM_SQL =
   "INSERT OR IGNORE INTO wemposclaude_replies (source_kind, source_id, requester_id, day) " +
-  "SELECT ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM wemposclaude_replies WHERE day = ?) < ? " +
-  "AND (SELECT COUNT(*) FROM wemposclaude_replies WHERE day = ? AND requester_id = ?) < ?";
+  "SELECT ?, ?, ?, ? WHERE " +
+  "((SELECT COUNT(*) FROM wemposclaude_replies WHERE day = ?) + " +
+  "(SELECT COUNT(*) FROM ai_dm_replies WHERE day = ? AND agent_key = 'wemposclaude')) < ? " +
+  "AND ((SELECT COUNT(*) FROM wemposclaude_replies WHERE day = ? AND requester_id = ?) + " +
+  "(SELECT COUNT(*) FROM ai_dm_replies WHERE day = ? AND requester_id = ? AND agent_key = 'wemposclaude')) < ?";
 
 const SYSTEM_PROMPT =
   "You are " + WEMPOSCLAUDE_USERNAME + ", the friendly helper bot of Wempo's Forum, a small community forum. " +
@@ -161,7 +164,8 @@ async function claim(env, request, kind, row) {
   }
   const day = Math.floor(nowSeconds() / DAY_SECONDS);
   const result = await env.FORUM_DB.prepare(WEMPOSCLAUDE_CLAIM_SQL).bind(
-    kind, Number(row.id), requester, day, day, WEMPOSCLAUDE_DAILY_GLOBAL_CAP, day, requester, WEMPOSCLAUDE_DAILY_MEMBER_CAP,
+    kind, Number(row.id), requester, day, day, day, WEMPOSCLAUDE_DAILY_GLOBAL_CAP,
+    day, requester, day, requester, WEMPOSCLAUDE_DAILY_MEMBER_CAP,
   ).run();
   return Number(result?.meta?.changes) === 1 ? "claimed" : "capped";
 }
