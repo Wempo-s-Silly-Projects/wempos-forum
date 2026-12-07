@@ -1408,6 +1408,8 @@
   "modules.desc.search": "Her gönderinin içindeki kelimeleri arayın.",
   "modules.label.wemposclaude": "WemposClaude yardımcı botu",
   "modules.desc.wemposclaude": "Etiketlendiğinde yanıt verir. Etiketli metin Cloudflare Workers AI'ye gider.",
+  "modules.label.wempogpt": "WempoGPT assistant",
+  "modules.desc.wempogpt": "Answers when mentioned in the public Chatroom or a private DM. Only the invited conversation is used as context.",
   "admin.section.allReports": "Şikâyetler",
   "admin.lede.allReports": "Üyelerin şikâyet ettikleri — gönderiler, profiller ve sohbetler.",
   "admin.section.chatDmLog": "Sohbet ve özel mesaj kaydı",
