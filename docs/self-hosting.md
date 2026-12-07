@@ -92,23 +92,23 @@ pnpm exec wrangler secret put RELAY_TOKEN
 `.dev.vars.example` lists every name with a short note, for local testing
 with `pnpm run dev` (copy it to `.dev.vars`, which is never committed).
 
-## 6. Human check (optional)
+## 6. CAPTCHA (optional)
 
-The `HUMAN_CHECK` setting picks how the forum tells people from scripts. Set
+The `CAPTCHA` setting picks how the forum tells people from scripts. Set
 it in `wrangler.toml` under `[vars]` (it is not a secret). Rate limits are
 always on, whatever you pick.
 
-| `HUMAN_CHECK` | What it does |
+| `captcha` | What it does |
 |---|---|
 | `anubis` (default) | [Anubis](https://github.com/TecharoHQ/anubis) checks browsers before pages load (see "Running Anubis" below). Until it is set up, or whenever it cannot be reached, the forum falls back to the `altcha` check. |
 | `altcha` | A lightweight check you host yourself: signing up, signing in and posting cost a browser a second or two of hashing (ALTCHA; no third-party script, frame or cookie). |
-| `off` | No human check. |
+| `off` | No CAPTCHA. |
 
 For `altcha`, set the mode and store a long random key as a secret:
 
 ```toml
 [vars]
-HUMAN_CHECK = "altcha"
+CAPTCHA = "altcha"
 ```
 
 ```sh
@@ -150,7 +150,7 @@ on a machine you control; the Worker reaches it over HTTPS.
 4. **Tell the forum.** In `wrangler.toml` under `[vars]`:
 
    ```toml
-   HUMAN_CHECK = "anubis"
+   CAPTCHA = "anubis"
    ANUBIS_URL = "https://anubis-origin.example.com"
    # The public half of ED25519_PRIVATE_KEY_HEX (64 hex digits; not a secret).
    ANUBIS_PUBLIC_KEY_HEX = "..."
@@ -182,7 +182,7 @@ How it behaves:
   `/.within.website/`.
 - API reads (`GET`/`HEAD` under `/api/`) from visitors who are not signed in
   and hold no Anubis pass are checked by Anubis too; a visitor it wants to
-  test gets a `401 {"error":"human check required"}`. Signed-in members,
+  test gets a `401 {"error":"captcha required"}`. Signed-in members,
   agent tokens, `/api/version`, `/api/session`, `/api/setup/status`, the
   ALTCHA challenge, AutoMod and the Accounts relay are never checked.
 - Only Anubis's own cookies travel between the browser and Anubis; the
