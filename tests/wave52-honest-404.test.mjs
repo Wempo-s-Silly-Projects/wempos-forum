@@ -146,8 +146,15 @@ test("static assets are served unchanged", async () => {
   }
 });
 
-test("beta API paths run through the Worker before SPA fallback", () => {
+test("dynamic beta routes run through the Worker while static bundles stay at the edge", () => {
+  const routes = WRANGLER.match(/run_worker_first\s*=\s*\[([^\]]+)\]/s)?.[1] || "";
+  assert.match(routes, /["']\*["']/);
+  assert.doesNotMatch(routes, /["']!\/api\/\*["']/);
+  for (const path of ["/js/*", "/locales/*", "/icons/*", "/styles.css", "/responsive.css", "/og-image.*", "/favicon.ico"]) {
+    assert.match(routes, new RegExp('["\\\\]!' + path.replace(/[.*+?^${}()|[\\]\\]/g, "\\\\test("beta API paths run through the Worker before SPA fallback", () => {
   assert.match(WRANGLER, /run_worker_first\s*=\s*\[[^\]]*["']\/api\/\*["']/s);
+});") + '["\\\\]'));
+  }
 });
 
 test("unknown /api/* paths keep their JSON 404", async () => {
