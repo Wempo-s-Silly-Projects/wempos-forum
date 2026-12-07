@@ -47,7 +47,7 @@ devices. These limits are stated in
    Accounts never sees password hashes.
 4. **Worker ↔ outbound internet.** Cloudflare Turnstile is retired
    (v5.80.0); the human check is the self-hosted ALTCHA proof-of-work
-   (`api/altcha.mjs`, `api/core/human-check.mjs`), which makes no outbound
+   (`api/altcha.mjs`, `api/core/captcha.mjs`), which makes no outbound
    request. The worker's outbound requests are now: (a) `GET /api/link-preview`
    (`api/link-preview.mjs`), only for a signed-in member who clicks "Show link
    preview"; it resolves the host over DNS-over-HTTPS at a fixed endpoint and
