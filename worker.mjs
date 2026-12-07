@@ -35,7 +35,7 @@ import { handleThreadSummaryRoutes } from "./api/thread-summaries.mjs";
 import { handleThreadLockRoutes } from "./api/thread-locks.mjs";
 import { handleAltchaRoutes } from "./api/altcha.mjs";
 import { handlePasskeyRoutes } from "./api/passkeys.mjs";
-import { captchaMets, captchaMode } from "./api/core/captcha.mjs";
+import { captchaMeta, captchaMode } from "./api/core/captcha.mjs";
 import { anubisApiGate, anubisGate, anubisProxy } from "./api/core/anubis-gate.mjs";
 import { handlePollRoutes } from "./api/polls.mjs";
 import { handleBookmarkRoutes } from "./api/bookmarks.mjs";
