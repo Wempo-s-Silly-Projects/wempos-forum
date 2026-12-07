@@ -125,6 +125,10 @@ export const MODULES = Object.freeze([
     id: "wemposclaude", labelKey: "modules.label.wemposclaude", descriptionKey: "modules.desc.wemposclaude",
     default: MODULE_OFF, setupDone: (env) => typeof env.AI?.run === "function",
   }),
+  entry({
+    id: "wempogpt", labelKey: "modules.label.wempogpt", descriptionKey: "modules.desc.wempogpt",
+    default: MODULE_OFF, setupDone: (env) => typeof env.AI?.run === "function",
+  }),
 ]);
 
 const BY_ID = new Map(MODULES.map((module) => [module.id, module]));
