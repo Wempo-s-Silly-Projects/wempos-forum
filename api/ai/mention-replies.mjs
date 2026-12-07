@@ -171,7 +171,7 @@ function modelMessages(agent, history, botId) {
 async function claimReply(env, request, agent, kind, source) {
   const requesterId = Number(source.author_id);
   try {
-    await rateLimit(request, env, "wemposclaude", String(requesterId));
+    await rateLimit(request, env, agent.key, String(requesterId));
   } catch {
     return false;
   }
