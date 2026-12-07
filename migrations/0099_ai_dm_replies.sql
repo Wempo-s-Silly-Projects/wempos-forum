@@ -2,7 +2,7 @@
 -- SPDX-License-Identifier: AGPL-3.0-or-later
 -- SPDX-FileCopyrightText: 2026 ItsWempo
 
--- AI replies to explicitly-mentioned assistants in private conversations.
+-- AI replies to explicitly-mentioned assistants in Chatroom and private conversations.
 -- Keep this separate from wemposclaude_replies: that legacy table only
 -- accepts post/chat source kinds and is intentionally left unchanged.
 CREATE TABLE IF NOT EXISTS ai_dm_replies (
