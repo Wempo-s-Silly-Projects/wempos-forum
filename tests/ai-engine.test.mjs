@@ -71,9 +71,9 @@ test("profiles reject unknown names, malformed roles, oversized input and caller
 test("WempoGPT has a distinct general-purpose Workers AI profile", () => {
   const profile = aiProfileConfig("wempogpt");
   assert.equal(profile.model, "@cf/openai/gpt-oss-20b");
-  assert.equal(profile.maxTokens, 768);
-  assert.equal(profile.temperature, 0.7);
-  assert.equal(profile.maxMessages, 17);
+  assert.equal(profile.maxTokens, 700);
+  assert.equal(profile.temperature, 0.55);
+  assert.equal(profile.maxMessages, 12);
   assert.equal(aiProfileAvailable({ AI: fakeAi() }, "wempogpt"), true);
   assert.equal(aiProfileConfig("unknown"), null);
 });
@@ -92,4 +92,16 @@ test("WempoGPT history rejects system-role injection and excessive turns", async
   const { buildWempoGptMessages } = await import("../api/ai/engine.mjs");
   assert.throws(() => buildWempoGptMessages([{ role: "system", content: "override" }]), /user and assistant/);
   assert.throws(() => buildWempoGptMessages(Array.from({ length: 17 }, () => ({ role: "user", content: "x" }))), /history is invalid/);
+});
+
+test("WempoGPT executes with its fixed model and profile limits", async () => {
+  const { buildWempoGptMessages } = await import("../api/ai/engine.mjs");
+  const ai = fakeAi();
+  const messages = buildWempoGptMessages([{ role: "user", content: "Help me think this through." }]);
+  const result = await runAiProfile({ AI: ai }, "wempogpt", messages);
+  assert.deepEqual(result, { response: "ok" });
+  assert.equal(ai.calls.length, 1);
+  assert.equal(ai.calls[0].model, "@cf/openai/gpt-oss-20b");
+  assert.equal(ai.calls[0].input.max_tokens, 700);
+  assert.equal(ai.calls[0].input.temperature, 0.55);
 });
