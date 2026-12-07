@@ -137,3 +137,22 @@ test("a private DM reply never receives messages from another thread as context"
   assert.doesNotMatch(JSON.stringify(ai.calls[0].input.messages), /PRIVATE-OTHER-THREAD-SECRET/);
   assert.match(JSON.stringify(ai.calls[0].input.messages), /please help/);
 });
+
+
+test("WemposClaude DM claims share its existing post/reply daily member cap", async () => {
+  const { env, db, ai, alice, bob } = await setup();
+  const day = Math.floor(now() / 86400);
+  const insert = db.prepare(
+    "INSERT INTO wemposclaude_replies (source_kind, source_id, requester_id, day) VALUES ('post', ?, ?, ?)",
+  );
+  for (let i = 0; i < 10; i += 1) insert.run(500000 + i, alice, day);
+  const thread = Number(db.prepare("INSERT INTO dm_threads (user_a, user_b, created_at) VALUES (?, ?, ?)")
+    .run(Math.min(alice, bob), Math.max(alice, bob), now()).lastInsertRowid);
+  const source = Number(db.prepare("INSERT INTO dm_messages (thread_id, user_id, body, created_at) VALUES (?, ?, ?, ?)")
+    .run(thread, alice, "@WemposClaude, help", now()).lastInsertRowid);
+  const results = await runAiMentionReplies(env, request(), {
+    kind: "dm", id: source, body: "@WemposClaude, help",
+  });
+  assert.deepEqual(results, [{ agent: "wemposclaude", status: "capped" }]);
+  assert.equal(ai.calls.length, 0);
+});
