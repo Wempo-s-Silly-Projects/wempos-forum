@@ -19,16 +19,16 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // Batch F: GET /api/altcha/challenge hands the browser a fresh signed
-// proof-of-work challenge (api/core/human-check.mjs). Instances without a
+// proof-of-work challenge (api/core/captcha.mjs). Instances without a
 // key answer 404 — the shell's missing "human-check" meta already told the
 // client not to ask. Issuing is one HMAC; the read limiter bounds it.
-import { createHumanChallenge } from "./core/human-check.mjs";
+import { createCAPTCHAChallenge } from "./core/captcha.mjs";
 import { HttpError, json, rateLimit } from "./core/http.mjs";
 
 export async function handleAltchaRoutes(request, env, url, path, method) {
   if (path !== "/api/altcha/challenge" || method !== "GET") return null;
   await rateLimit(request, env, "read");
-  const challenge = await createHumanChallenge(env);
+  const challenge = await createCAPTCHAChallemnge(env);
   if (!challenge) throw new HttpError(404, "Not found.");
   return json(challenge);
 }
