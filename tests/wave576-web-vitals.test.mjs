@@ -49,7 +49,7 @@ const ROOT = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, ROOT), "utf8");
 const ORIGIN = "https://wempos-forum.com";
 const MIGRATION = "migrations/0079_web_vitals.sql";
-const VENDOR_FILE = "public/js/vendor/web-vitals.iife.js";
+const VENDOR_FILE = "https://cdn.jsdelivr.net/npm/web-vitals/dist/web-vitals.iife.js";
 const VENDOR_SHA256 = "1e5e9b9af6b8d71cfef508e5a869c53b4cf2bbccad8c9b5ac664c34e93f6151a";
 const IP = "203.0.113.77";
 const UA = "UA-SENTINEL/9.9 (vitals test)";
