@@ -1408,6 +1408,8 @@
   "modules.desc.search": "Klask ar gerioù e pep kemennadenn.",
   "modules.label.wemposclaude": "Bot skoazell WemposClaude",
   "modules.desc.wemposclaude": "Respont a ra pa vez merket. An destenn merket a ya da Cloudflare Workers AI.",
+  "modules.label.wempogpt": "WempoGPT assistant",
+  "modules.desc.wempogpt": "Answers when mentioned in the public Chatroom or a private DM. Only the invited conversation is used as context.",
   "admin.section.allReports": "Danevelloù",
   "admin.lede.allReports": "Ar pezh o deus danevellet an izili — kemennadennoù, profiloù ha kaozeadennoù.",
   "admin.section.chatDmLog": "Marilh ar saloñs hag ar c'hemennadennoù prevez",
