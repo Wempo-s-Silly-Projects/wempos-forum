@@ -104,3 +104,39 @@ test("unmentioned assistants are not invoked", async () => {
   assert.deepEqual(results, []);
   assert.equal(ai.calls.length, 0);
 });
+
+
+test("a public Chatroom mention also invokes the invited assistant", async () => {
+  const { env, db, ai, alice, gpt } = await setup();
+  const source = Number(db.prepare("INSERT INTO chat_messages (user_id, body, created_at) VALUES (?, ?, ?)")
+    .run(alice, "@WempoGPT, quick question", now()).lastInsertRowid);
+  const results = await runAiMentionReplies(env, request(), {
+    kind: "chat", id: source, body: "@WempoGPT, quick question",
+  });
+  assert.deepEqual(results, [{ agent: "wempogpt", status: "replied" }]);
+  const reply = db.prepare("SELECT user_id, body FROM chat_messages ORDER BY id DESC LIMIT 1").get();
+  assert.equal(Number(reply.user_id), gpt);
+  assert.equal(reply.body, "A helpful reply");
+  assert.equal(ai.calls.length, 1);
+});
+
+test("a private DM reply never receives messages from another thread as context", async () => {
+  const { env, db, ai, alice, bob } = await setup();
+  const first = Number(db.prepare("INSERT INTO dm_threads (user_a, user_b, created_at) VALUES (?, ?, ?)")
+    .run(Math.min(alice, bob), Math.max(alice, bob), now()).lastInsertRowid);
+  const other = Number(db.prepare("INSERT INTO dm_threads (user_a, user_b, created_at) VALUES (?, ?, ?)")
+    .run(Math.min(alice, bob) + 100, Math.max(alice, bob) + 100, now()).lastInsertRowid);
+  // Use valid independent members for the second thread.
+  const carol = await seedUser(db, { username: "carol" });
+  const dave = await seedUser(db, { username: "dave" });
+  db.prepare("UPDATE dm_threads SET user_a = ?, user_b = ? WHERE id = ?")
+    .run(Math.min(carol, dave), Math.max(carol, dave), other);
+  db.prepare("INSERT INTO dm_messages (thread_id, user_id, body, created_at) VALUES (?, ?, ?, ?)")
+    .run(other, carol, "PRIVATE-OTHER-THREAD-SECRET", now());
+  const source = Number(db.prepare("INSERT INTO dm_messages (thread_id, user_id, body, created_at) VALUES (?, ?, ?, ?)")
+    .run(first, alice, "@WempoGPT please help", now()).lastInsertRowid);
+  await runAiMentionReplies(env, request(), { kind: "dm", id: source, body: "@WempoGPT please help" });
+  assert.equal(ai.calls.length, 1);
+  assert.doesNotMatch(JSON.stringify(ai.calls[0].input.messages), /PRIVATE-OTHER-THREAD-SECRET/);
+  assert.match(JSON.stringify(ai.calls[0].input.messages), /please help/);
+});
