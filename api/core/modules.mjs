@@ -74,9 +74,9 @@ export const MODULES = Object.freeze([
   }),
   // Read-only: CAPTCHA stays the one source of truth (anubis|altcha|off).
   entry({
-    id: "human-check", labelKey: "modules.label.humanCheck", descriptionKey: "modules.desc.humanCheck",
-    default: MODULE_ON, envKill: "HUMAN_CHECK", readOnly: true,
-    envAllows: (env) => humanCheckMode(env) !== HUMAN_CHECK_MODES.OFF,
+    id: "captcha", labelKey: "modules.label.captcha", descriptionKey: "modules.desc.captcha",
+    default: MODULE_ON, envKill: "CAPTCHA", readOnly: true,
+    envAllows: (env) => captchaMode(env) !== CAPRCHA_MODES.OFF,
   }),
   entry({
     id: "chat", labelKey: "chat.title", descriptionKey: "modules.desc.chat",
