@@ -1408,6 +1408,8 @@
   "modules.desc.search": "Busca as parolas adintro de cada mensache.",
   "modules.label.wemposclaude": "Bot d'aduya WemposClaude",
   "modules.desc.wemposclaude": "Responde quan se le menciona. O texto mencionau va ta Cloudflare Workers AI.",
+  "modules.label.wempogpt": "WempoGPT assistant",
+  "modules.desc.wempogpt": "Answers when mentioned in the public Chatroom or a private DM. Only the invited conversation is used as context.",
   "admin.section.allReports": "Denuncias",
   "admin.lede.allReports": "Lo que han denunciau os miembros — publicacions, perfils y conversas.",
   "admin.section.chatDmLog": "Rechistro de chat y mensaches privaus",
