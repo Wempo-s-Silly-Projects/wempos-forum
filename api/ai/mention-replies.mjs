@@ -240,11 +240,15 @@ async function runOne(env, request, kind, id, agent) {
   const result = await runAiProfile(env, agent.profile, modelMessages(agent, history, bot.id));
   const reply = cleanReply(env, outputText(result), kind);
   if (!reply) return "empty";
-  // Re-check access after inference: a block, leave, or membership change
-  // during model execution must prevent the delayed send.
-  const current = await loadPrivateSource(env, kind, id, bot);
+  // Re-check module state, bot status and conversation access after
+  // inference: an off switch, ban, block, leave or membership change during
+  // model execution must prevent the delayed send.
+  if (!(await isModuleOn(env, agent.key, request))) return "off";
+  const currentBot = await loadAgent(env.FORUM_DB, agent);
+  if (!currentBot) return "no-agent";
+  const current = await loadPrivateSource(env, kind, id, currentBot);
   if (!current) return "not-visible";
-  await writePrivateReply(env, bot, kind, current, reply);
+  await writePrivateReply(env, currentBot, kind, current, reply);
   return "replied";
 }
 
