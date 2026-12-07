@@ -20,7 +20,7 @@
 
 // Batch F: GET /api/altcha/challenge hands the browser a fresh signed
 // proof-of-work challenge (api/core/captcha.mjs). Instances without a
-// key answer 404 — the shell's missing "human-check" meta already told the
+// key answer 404 — the shell's missing "captcha" meta already told the
 // client not to ask. Issuing is one HMAC; the read limiter bounds it.
 import { createCAPTCHAChallenge } from "./core/captcha.mjs";
 import { HttpError, json, rateLimit } from "./core/http.mjs";
