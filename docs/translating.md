@@ -88,8 +88,8 @@ the current file first.
 
 **Top 10 fixes** (security wording first):
 
-1. `security.humanCheckFailed` is stale in all 35 reviewed locales, and in
-   es, fr and de. The English now says the human-verification **check
+1. `security.captchaFailed` is stale in all 35 reviewed locales, and in
+   es, fr and de. The English now says the CAPTCHA **check
    failed**. The translations still say the widget **did not load**.
    Re-translate it from the current English.
 2. **fil** `twofa.introOn` drops "only" ("lang"), so the warning reads as
