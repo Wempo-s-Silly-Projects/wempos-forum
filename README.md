@@ -8,7 +8,7 @@ my little small forum you can self host :3 **<https://wempos-forum.com>**.
 
 | you are... | start here |
 |---|---|
-| new to teh forum, or just browsing | [Using teh forum](docs/using-teh-forum.md) |
+| new to the forum, or just browsing | [Using the forum](docs/using-teh-forum.md) |
 | an admin or self-hosting | [Admin and moderation guide](docs/admin-guide.md) |
 | here to write code or translations | [CONTRIBUTING.md](CONTRIBUTING.md), then [Architecture](docs/architecture.md) |
 | reporting a security problem | [SECURITY.md](SECURITY.md) (privately, please) |
@@ -41,7 +41,7 @@ my little small forum you can self host :3 **<https://wempos-forum.com>**.
 - **your language** teh whole UI comes in 74 languages, including
   five right-to-left ones (arabic, hebrew, persian, urdu and dhivehi).
 - **your data, your rights** 2FA, blocking, reporting, and a "download my
-  data" button along with absolute transparency and peace of mind! visits are counted as private daily totals only, and DNT and GPC are respected. See [Using teh forum](docs/using-teh-forum.md) for teh full list!
+  data" button along with absolute transparency and peace of mind! visits are counted as private daily totals only, and DNT and GPC are respected. See [Using the forum](docs/using-teh-forum.md) for the full list!
 
 ## running it locally
 
@@ -61,13 +61,13 @@ it that way. if you enable optional full-text search on a local forum that alrea
 sign in as teh owner, open `/search`, and choose **build teh search index** once.
 a newly created search database starts empty; this rebuild imports existing posts.
 
-## running t ehtests
+## running the tests
 
 ```bash
 pnpm test
 ```
 
-teh suite runs in plain node with an in-memory database, so it doesn't need
+the suite runs in plain node with an in-memory database, so it doesn't need
 teh dev server or any network access.
 
 ## deploying (self-hosters)
@@ -79,14 +79,14 @@ code. database migrations are a separate step. teh full steps are in
 
 ## moar docs
 
-- [using teh forum](docs/using-teh-forum.md) — for users and guests
+- [using the forum](docs/using-teh-forum.md) — for users and guests
 - [admin and moderation guide](docs/admin-guide.md) and teh
   [moderation desk reference](docs/moderation.md)
 - [chat and who's online](docs/chat-widget.md)
 - [architecture overview](docs/architecture.md)
 - [public API](docs/api.md) — read endpoints
 - [running your own instance](docs/self-hosting.md) — host your own instance
-- [translating teh forum](docs/translating.md) — help translate it into your language
+- [translating the forum](docs/translating.md) — help translate it into your language
 - [release checklist](docs/release-checklist.md) and teh
   [versioning policy](CONTRIBUTING.md#versioning)
 - [contributing](CONTRIBUTING.md) · [security](SECURITY.md) ·
@@ -99,7 +99,7 @@ code. database migrations are a separate step. teh full steps are in
 
 found a bug or have an suggestion? opem an issue at
 <https://github.com/Wempo-s-Silly-Projects/wempos-forum/issues/new/choose>,
-or post on teh forum's **Help & Bugs** or **Suggestions**
+or post on the forum's **Help & Bugs** or **Suggestions**
 boards. security problems go privately instead as described at yeh [SECURITY.md](SECURITY.md).
 
 ## license
