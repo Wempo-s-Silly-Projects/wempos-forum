@@ -54,7 +54,7 @@ import { postById } from "./core/shapers.mjs";
 import { canViewPost } from "./core/visibility.mjs";
 import { syncSearchPosts } from "./search-index.mjs";
 import { scheduleWemposClaude } from "./wemposclaude.mjs";
-import { assertSlowModeAllows, withSlowModeGuard } from "./staff-tools.mjs";
+import { assertSlowModeAllows, withSlowModeGuard } from "./admin-tools.mjs";
 import { assertThreadUnlocked } from "./thread-locks.mjs";
 
 export async function handleRepliesReadRoute(request, env, url, path, method) {
