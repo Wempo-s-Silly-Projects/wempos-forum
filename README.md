@@ -89,7 +89,7 @@ code. Database migrations are a separate step. The full steps are in
 - [Chat and Who's Online](docs/chat-widget.md)
 - [Architecture overview](docs/architecture.md)
 - [Public API](docs/api.md) — read endpoints, the MCP tool server, discovery
-- [Running your own instance][docs/self-hosting.md) — host your own instance
+- [Running your own instance](docs/self-hosting.md) — host your own instance
 - [Translating the forum](docs/translating.md) — help translate it into your language
 - [Release checklist](docs/release-checklist.md) and the
   [versioning policy](CONTRIBUTING.md#versioning)
