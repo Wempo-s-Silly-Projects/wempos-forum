@@ -76,7 +76,7 @@ export const MODULES = Object.freeze([
   entry({
     id: "captcha", labelKey: "modules.label.captcha", descriptionKey: "modules.desc.captcha",
     default: MODULE_ON, envKill: "CAPTCHA", readOnly: true,
-    envAllows: (env) => captchaMode(env) !== CAPRCHA_MODES.OFF,
+    envAllows: (env) => captchaMode(env) !== CAPTCHA_MODES.OFF,
   }),
   entry({
     id: "chat", labelKey: "chat.title", descriptionKey: "modules.desc.chat",
