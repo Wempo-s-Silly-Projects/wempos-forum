@@ -35,7 +35,7 @@ const PROFILES = Object.freeze({
     model: WEMPOGPT_MODEL,
     maxTokens: 700,
     temperature: 0.55,
-    maxMessages: 12,
+    maxMessages: 17,
     maxInputChars: 16000,
   }),
   wemposclaude: Object.freeze({
