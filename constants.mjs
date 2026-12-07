@@ -124,6 +124,7 @@ export const RATE_LIMIT_BINDINGS = Object.freeze({
   // The wemposclaude module: a per-member burst bucket on the write tier
   // for tags that would wake the bot (the daily caps live in D1).
   wemposclaude: "WRITE_RATE_LIMITER",
+  wempogpt: "WRITE_RATE_LIMITER",
 });
 
 // The reaction allowlist (posts since v2.0; 1:1 DM messages since v5.44):
