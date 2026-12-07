@@ -41,7 +41,7 @@ import { chatMentionLabel, unreadCount } from "./notifications.mjs";
 import { activeBanSql, listViewerGroups, parseGroupCursor, readDmMessageBody, viewerGroupUnread } from "./dm-groups.mjs";
 import { DM_THREAD_LIST_LIMIT } from "../constants.mjs";
 import { dmReactionsForPage } from "./dm-reactions.mjs";
-import { scheduleWemposClaude } from "./wemposclaude.mjs";
+import { scheduleAiMentionReplies } from "./ai/mention-replies.mjs";
 import { scheduleWemposClaudeAutoModReview } from "./automod.mjs";
 
 // Lobby stream (old-ui-return lane): the retired public "Let's chat" surface
@@ -440,6 +440,7 @@ async function handleThreadSendRoute(request, env, url, path, method) {
     "UPDATE dm_threads SET " + bumpColumn + " = " + bumpColumn +
     " + 1 WHERE id = ?",
   ).bind(threadId).run();
+  scheduleAiMentionReplies(env, request, { kind: "dm", id: Number(result.meta?.last_row_id), body: message });
   return json({
     message: {
       id: Number(result.meta?.last_row_id),
@@ -587,8 +588,8 @@ async function handleLobbyChatCreateRoute(request, env, url, path, method) {
   await rateLimit(request, env, "write");
   const body = await readJson(request);
   const row = await insertLobbyMessage(env, session.user, body.body);
-  // wemposclaude module: a tag answers detached, after the write.
-  if (row) scheduleWemposClaude(env, request, { kind: "chat", id: Number(row.id), body: row.body });
+  // Both in-house assistants answer only when explicitly mentioned.
+  if (row) scheduleAiMentionReplies(env, request, { kind: "chat", id: Number(row.id), body: row.body });
   if (row) scheduleWemposClaudeAutoModReview(env, request, { kind: "chat", id: Number(row.id) });
   return json({ message: publicChatMessage(row) }, 201);
 }
