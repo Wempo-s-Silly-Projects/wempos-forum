@@ -100,7 +100,7 @@ export const ALTCHA_TTL_SECONDS = 10 * 60;
 export const ALTCHA_PAYLOAD_MAX_LENGTH = 2048;
 
 export const CAPTCHA_MODES = Object.freeze({ ANUBIS: "anubis", ALTCHA: "altcha", OFF: "off" });
-export const DEFAULT_CAPTCHA_MODE = HUMAN_CHECK_MODES.ANUBIS;
+export const DEFAULT_CAPTCHA_MODE = CAPTCHA_MODES.ANUBIS;
 export const ANUBIS_RESERVED_PREFIX = "/.within.website/";
 export const ANUBIS_CHECK_PATH = "/.within.website/x/cmd/anubis/api/check";
 export const ANUBIS_CHECK_TIMEOUT_MS = 1500;
