@@ -53,14 +53,14 @@ export const POST_REPLY_INSERT_SQL =
     "AND (? IS NULL OR NOT EXISTS (SELECT 1 FROM post_archive archived " +
     "WHERE archived.author_id = ? AND archived.idempotency_key = ?))";
 
-// Compatibility names used by thread reply, MCP and bot routes.
-export const THREAD_REPLY_INSERT_SQL = POST_REPLY_INSERT_SQL;
-export const THREAD_REPLY_INSERT_STAGED_SQL = POST_REPLY_INSERT_STAGED_SQL;
-
 export const POST_REPLY_INSERT_STAGED_SQL = POST_REPLY_INSERT_SQL.replace(
   "SELECT ?, ?, ?, 'public', ?, ?, ?, ?, ?, ? WHERE EXISTS (",
   "SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (",
 );
+
+// Compatibility names used by thread reply, MCP and bot routes.
+export const THREAD_REPLY_INSERT_SQL = POST_REPLY_INSERT_SQL;
+export const THREAD_REPLY_INSERT_STAGED_SQL = POST_REPLY_INSERT_STAGED_SQL;
 
 export const REPLY_BUMP_SQL =
   "UPDATE posts SET last_activity_at = MAX(COALESCE(last_activity_at, 0), ?) " +
