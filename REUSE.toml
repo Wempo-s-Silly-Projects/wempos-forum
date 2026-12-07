@@ -102,7 +102,7 @@ SPDX-License-Identifier = "MIT"
 # it wins for this one file (REUSE: the last matching annotation applies);
 # the sha256 is pinned by tests/wave576-web-vitals.test.mjs.
 [[annotations]]
-path = "public/js/vendor/web-vitals.iife.js"
+path = "https://cdn.jsdelivr.net/npm/web-vitals/dist/web-vitals.iife.js"
 precedence = "override"
 SPDX-FileCopyrightText = "Google LLC"
 SPDX-License-Identifier = "Apache-2.0"
