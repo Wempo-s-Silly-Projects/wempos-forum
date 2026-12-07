@@ -1408,6 +1408,8 @@
   "modules.desc.search": "ابحث عن الكلمات داخل كل منشور.",
   "modules.label.wemposclaude": "روبوت المساعدة WemposClaude",
   "modules.desc.wemposclaude": "يجيب عند الإشارة إليه. يُرسَل النص المُشار فيه إلى Cloudflare Workers AI.",
+  "modules.label.wempogpt": "WempoGPT assistant",
+  "modules.desc.wempogpt": "Answers when mentioned in the public Chatroom or a private DM. Only the invited conversation is used as context.",
   "admin.section.allReports": "البلاغات",
   "admin.lede.allReports": "ما أبلغ عنه الأعضاء — منشورات وملفات شخصية ومحادثات.",
   "admin.section.chatDmLog": "سجل الدردشة والرسائل الخاصة",
