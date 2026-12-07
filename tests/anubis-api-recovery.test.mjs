@@ -18,14 +18,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// Anubis API gate recovery: a signed-out reader whose pass cookie no longer
-// matches (e.g. their IP changed) gets 401 {"error":"human check required"} on
+// CAPTCHA API gate recovery: a signed-out reader whose pass cookie no longer
+// matches (e.g. their IP changed) gets 401 {"error":"captcha required"} on
 // JSON reads. The client reloads once so the page gate sends them back through
 // the Anubis challenge — never in a loop.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ANUBIS_API_CHALLENGE_ERROR } from "../constants.mjs";
-import { HUMAN_CHECK_REQUIRED_ERROR, shouldReloadForHumanCheck } from "../public/js/api.js";
+import { CAPTCHA_REQUIRED_ERROR, shouldReloadForCAPTCHA } from "../public/js/api.js";
 
 const memoryStorage = () => {
   const map = new Map();
@@ -33,33 +33,33 @@ const memoryStorage = () => {
 };
 
 test("client and server agree on the API challenge error string", () => {
-  assert.equal(HUMAN_CHECK_REQUIRED_ERROR, ANUBIS_API_CHALLENGE_ERROR);
+  assert.equal(CAPTCHA_REQUIRED_ERROR, ANUBIS_API_CHALLENGE_ERROR);
 });
 
 test("only a 401 carrying the exact challenge error asks for a reload", () => {
   const storage = memoryStorage();
-  assert.equal(shouldReloadForHumanCheck(403, { error: ANUBIS_API_CHALLENGE_ERROR }, storage, 1000), false);
-  assert.equal(shouldReloadForHumanCheck(401, { error: "signed out" }, storage, 1000), false);
-  assert.equal(shouldReloadForHumanCheck(401, null, storage, 1000), false);
-  assert.equal(shouldReloadForHumanCheck(401, { error: ANUBIS_API_CHALLENGE_ERROR }, storage, 1000), true);
+  assert.equal(shouldReloadForCAPTCHA(403, { error: ANUBIS_API_CHALLENGE_ERROR }, storage, 1000), false);
+  assert.equal(shouldReloadForCAPTCHA(401, { error: "signed out" }, storage, 1000), false);
+  assert.equal(shouldReloadForCAPTCHA(401, null, storage, 1000), false);
+  assert.equal(shouldReloadForCAPTCHA(401, { error: ANUBIS_API_CHALLENGE_ERROR }, storage, 1000), true);
 });
 
 test("never reloads twice within a minute (no loop)", () => {
   const storage = memoryStorage();
   const body = { error: ANUBIS_API_CHALLENGE_ERROR };
-  assert.equal(shouldReloadForHumanCheck(401, body, storage, 10_000), true);
-  assert.equal(shouldReloadForHumanCheck(401, body, storage, 40_000), false);
-  assert.equal(shouldReloadForHumanCheck(401, body, storage, 71_000), true);
+  assert.equal(shouldReloadForCAPTCHA(401, body, storage, 10_000), true);
+  assert.equal(shouldReloadForCAPTCHA(401, body, storage, 40_000), false);
+  assert.equal(shouldReloadForCAPTCHA(401, body, storage, 71_000), true);
 });
 
 test("storage that throws (private mode) still allows exactly one decision", () => {
   const broken = { getItem() { throw new Error("denied"); }, setItem() { throw new Error("denied"); } };
-  assert.equal(shouldReloadForHumanCheck(401, { error: ANUBIS_API_CHALLENGE_ERROR }, broken, 1000), true);
+  assert.equal(shouldReloadForCAPTCHA(401, { error: ANUBIS_API_CHALLENGE_ERROR }, broken, 1000), true);
 });
 
 test("the gate's 401 uses the shared constant", async () => {
   const { readFileSync } = await import("node:fs");
   const src = readFileSync(new URL("../api/core/anubis-gate.mjs", import.meta.url), "utf8");
   assert.match(src, /ANUBIS_API_CHALLENGE_ERROR/);
-  assert.doesNotMatch(src, /"human check required"/);
+  assert.doesNotMatch(src, /"captcha required"/);
 });
