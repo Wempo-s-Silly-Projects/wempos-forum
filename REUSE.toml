@@ -338,7 +338,7 @@ SPDX-License-Identifier = "MIT"
 
 # WaveSurfer.js 8.1.0 (ESM build), BSD-3-Clause.
 [[annotations]]
-path = "public/js/vendor/wavesurfer.esm.js"
+path = "https://cdn.jsdelivr.net/npm/wavesurfer.js/dist/wavesurfer.esm.js"
 precedence = "override"
 SPDX-FileCopyrightText = "2012-2023 katspaugh and contributors"
 SPDX-License-Identifier = "BSD-3-Clause"
