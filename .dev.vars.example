@@ -15,7 +15,7 @@ SETUP_SECRET=
 # Wempo Accounts worker; it authenticates the calls between the two workers.
 RELAY_TOKEN=
 
-# Optional: which human/bot check runs. Not a secret (it can also go in
+# Optional: which CAPTCHA mode runs. Not a secret (it can also go in
 # wrangler.toml [vars]). One of:
 #   anubis  (default when unset) the Anubis gate in front of pages. It needs
 #           the Anubis container, which is coming; until it is set up, pages
