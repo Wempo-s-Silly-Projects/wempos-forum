@@ -19,9 +19,10 @@
 // Every private read is scoped to the one conversation containing the
 // triggering message, and both assistants must pass the same block checks.
 import {
-  WEMPOGPT_USERNAME, WEMPOSCLAUDE_USERNAME, WEMPOSCLAUDE_MAX_INPUT_CHARS,
+  WEMPOGPT_USERNAME, WEMPOGPT_DAILY_GLOBAL_CAP, WEMPOGPT_DAILY_MEMBER_CAP,
+  WEMPOSCLAUDE_USERNAME, WEMPOSCLAUDE_MAX_INPUT_CHARS,
   WEMPOSCLAUDE_MAX_REPLY_CHARS, WEMPOSCLAUDE_DAILY_GLOBAL_CAP,
-  WEMPOSCLAUDE_DAILY_MEMBER_CAP,
+  WEMPOSCLAUDE_DAILY_MEMBER_CAP, DM_IMAGE_TOKEN_PATTERN,
 } from "../../constants.mjs";
 import { runAiProfile } from "./engine.mjs";
 import { executionContextFor } from "../search-index.mjs";
@@ -56,10 +57,12 @@ function outputText(result) {
 }
 
 function cleanReply(env, value) {
-  return applyWordFilter(
+  const cleaned = applyWordFilter(
     value.replace(/@(?=[A-Za-z0-9_])/g, "@​").slice(0, WEMPOSCLAUDE_MAX_REPLY_CHARS),
     filterWords(env),
   ).trim();
+  if (!cleaned || DM_IMAGE_TOKEN_PATTERN.test(cleaned)) return "";
+  return cleaned;
 }
 
 async function loadAgent(db, agent) {
@@ -173,13 +176,15 @@ async function claimReply(env, request, agent, kind, source) {
     return false;
   }
   const day = Math.floor(nowSeconds() / DAY);
+  const globalCap = agent.key === "wempogpt" ? WEMPOGPT_DAILY_GLOBAL_CAP : WEMPOSCLAUDE_DAILY_GLOBAL_CAP;
+  const memberCap = agent.key === "wempogpt" ? WEMPOGPT_DAILY_MEMBER_CAP : WEMPOSCLAUDE_DAILY_MEMBER_CAP;
   const result = await env.FORUM_DB.prepare(
     "INSERT OR IGNORE INTO ai_dm_replies (source_kind, source_id, agent_key, requester_id, day) " +
     "SELECT ?, ?, ?, ?, ? WHERE " +
     "(SELECT COUNT(*) FROM ai_dm_replies WHERE day = ? AND agent_key = ?) < ? AND " +
     "(SELECT COUNT(*) FROM ai_dm_replies WHERE day = ? AND requester_id = ? AND agent_key = ?) < ?",
   ).bind(kind, Number(source.id), agent.key, requesterId, day, day, agent.key,
-    WEMPOSCLAUDE_DAILY_GLOBAL_CAP, day, requesterId, agent.key, WEMPOSCLAUDE_DAILY_MEMBER_CAP).run();
+    globalCap, day, requesterId, agent.key, memberCap).run();
   return Number(result?.meta?.changes) === 1;
 }
 
