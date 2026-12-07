@@ -1,0 +1,106 @@
+// Copyright 2026 ItsWempo
+//
+// This file is part of Wempo's Forum.
+//
+// Wempo's Forum is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 ItsWempo
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { makeEnv } from "./helpers/d1.mjs";
+import { now, seedUser } from "./helpers/seed.mjs";
+import { WEMPOGPT_USERNAME, WEMPOSCLAUDE_USERNAME } from "../constants.mjs";
+import { runAiMentionReplies } from "../api/ai/mention-replies.mjs";
+
+function fakeAi(reply = "A helpful reply") {
+  const calls = [];
+  return {
+    calls,
+    run: async (model, input) => {
+      calls.push({ model, input });
+      return { response: reply };
+    },
+  };
+}
+
+async function setup() {
+  const ai = fakeAi();
+  const env = makeEnv({ AI: ai });
+  const db = env.__sqlite;
+  const alice = await seedUser(db, { username: "alice" });
+  const bob = await seedUser(db, { username: "bob" });
+  const gpt = await seedUser(db, { username: WEMPOGPT_USERNAME, role: "admin" });
+  const claude = await seedUser(db, { username: WEMPOSCLAUDE_USERNAME, role: "admin" });
+  for (const id of ["wempogpt", "wemposclaude"]) {
+    db.prepare("INSERT INTO instance_modules (id, enabled, updated_at, updated_by) VALUES (?, 1, ?, NULL)")
+      .run(id, now());
+  }
+  return { env, db, ai, alice, bob, gpt, claude };
+}
+
+const request = () => new Request("https://wempos-forum.com/internal-ai-test");
+
+test("a 1:1 DM mention invites WempoGPT without adding it as a thread participant", async () => {
+  const { env, db, ai, alice, bob, gpt } = await setup();
+  const thread = Number(db.prepare("INSERT INTO dm_threads (user_a, user_b, created_at) VALUES (?, ?, ?)")
+    .run(Math.min(alice, bob), Math.max(alice, bob), now()).lastInsertRowid);
+  const source = Number(db.prepare("INSERT INTO dm_messages (thread_id, user_id, body, created_at) VALUES (?, ?, ?, ?)")
+    .run(thread, alice, "hey @WempoGPT, can you help?", now()).lastInsertRowid);
+  const results = await runAiMentionReplies(env, request(), { kind: "dm", id: source, body: "hey @WempoGPT, can you help?" });
+  assert.deepEqual(results, [{ agent: "wempogpt", status: "replied" }]);
+  const reply = db.prepare("SELECT user_id, body FROM dm_messages WHERE thread_id = ? ORDER BY id DESC LIMIT 1").get(thread);
+  assert.equal(Number(reply.user_id), gpt);
+  assert.equal(reply.body, "A helpful reply");
+  const members = db.prepare("SELECT user_a, user_b, unread_a, unread_b FROM dm_threads WHERE id = ?").get(thread);
+  assert.deepEqual([Number(members.user_a), Number(members.user_b)].sort((a, b) => a - b), [alice, bob].sort((a, b) => a - b));
+  assert.deepEqual([Number(members.unread_a), Number(members.unread_b)], [1, 1]);
+  assert.equal(ai.calls.length, 1);
+  await runAiMentionReplies(env, request(), { kind: "dm", id: source, body: "hey @WempoGPT, can you help?" });
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM dm_messages WHERE thread_id = ? AND user_id = ?").get(thread, gpt).n, 1);
+  assert.equal(ai.calls.length, 1, "the same source message is claimed only once");
+});
+
+test("a group DM mention invites WemposClaude without making it a group member", async () => {
+  const { env, db, ai, alice, bob, claude } = await setup();
+  const group = Number(db.prepare("INSERT INTO dm_groups (creator_id, name, created_at) VALUES (?, ?, ?)")
+    .run(alice, "Test group", now()).lastInsertRowid);
+  for (const userId of [alice, bob]) {
+    db.prepare("INSERT INTO dm_group_members (group_id, user_id, joined_at) VALUES (?, ?, ?)")
+      .run(group, userId, now());
+  }
+  const source = Number(db.prepare("INSERT INTO dm_group_messages (group_id, user_id, body, created_at) VALUES (?, ?, ?, ?)")
+    .run(group, bob, "hi @WemposClaude", now()).lastInsertRowid);
+  const results = await runAiMentionReplies(env, request(), { kind: "group_dm", id: source, body: "hi @WemposClaude" });
+  assert.deepEqual(results, [{ agent: "wemposclaude", status: "replied" }]);
+  const reply = db.prepare("SELECT user_id, body FROM dm_group_messages WHERE group_id = ? ORDER BY id DESC LIMIT 1").get(group);
+  assert.equal(Number(reply.user_id), claude);
+  assert.equal(reply.body, "A helpful reply");
+  assert.deepEqual(db.prepare("SELECT user_id, unread FROM dm_group_members WHERE group_id = ? ORDER BY user_id")
+    .all(group).map((row) => [Number(row.user_id), Number(row.unread)]), [[alice, 1], [bob, 1]].sort((a, b) => a[0] - b[0]));
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM dm_group_members WHERE group_id = ? AND user_id = ?").get(group, claude).n, 0);
+  assert.equal(ai.calls.length, 1);
+});
+
+test("a private conversation is not read or answered when its inviter blocks the assistant", async () => {
+  const { env, db, ai, alice, bob, gpt } = await setup();
+  const thread = Number(db.prepare("INSERT INTO dm_threads (user_a, user_b, created_at) VALUES (?, ?, ?)")
+    .run(Math.min(alice, bob), Math.max(alice, bob), now()).lastInsertRowid);
+  const source = Number(db.prepare("INSERT INTO dm_messages (thread_id, user_id, body, created_at) VALUES (?, ?, ?, ?)")
+    .run(thread, alice, "@WempoGPT", now()).lastInsertRowid);
+  db.prepare("INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?)").run(alice, gpt, now());
+  const results = await runAiMentionReplies(env, request(), { kind: "dm", id: source, body: "@WempoGPT" });
+  assert.deepEqual(results, [{ agent: "wempogpt", status: "not-visible" }]);
+  assert.equal(ai.calls.length, 0);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM dm_messages WHERE thread_id = ?").get(thread).n, 1);
+});
+
+test("unmentioned assistants are not invoked", async () => {
+  const { env, ai } = await setup();
+  const results = await runAiMentionReplies(env, request(), { kind: "dm", id: 99, body: "hello there" });
+  assert.deepEqual(results, []);
+  assert.equal(ai.calls.length, 0);
+});
