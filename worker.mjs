@@ -19,7 +19,7 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 import { HttpError, json, secureResponse, securityHeaders, unconditional } from "./api/core/http.mjs";
-import { HUMAN_CHECK_MODES, STATIC_HTML_PAGES } from "./constants.mjs";
+import { CAPTCHA_MODES, STATIC_HTML_PAGES } from "./constants.mjs";
 import { dispatch, errorReply } from "./api/vendor/http.mjs";
 import { codedErrorReply } from "./api/core/error-codes.mjs";
 import { handleAuthRoutes } from "./api/session.mjs";
