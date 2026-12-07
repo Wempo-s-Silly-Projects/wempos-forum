@@ -136,14 +136,14 @@ async function conversationHistory(db, kind, source, agent) {
   ).bind(Number(source.conversation_id), Number(source.id), MAX_CONTEXT_MESSAGES).all()).results || [];
 }
 
-function modelMessages(agent, history) {
+function modelMessages(agent, history, botId) {
   const excerpt = (row) => "@" + String(row.username || "member").replace(/[^A-Za-z0-9_]/g, "").slice(0, 32) +
     ": " + maskedExcerpt(String(row.body ?? ""), WEMPOSCLAUDE_MAX_INPUT_CHARS);
   if (agent.key === "wempogpt") {
     return [
       { role: "system", content: BOT_SYSTEM.wempogpt },
       ...history.slice().reverse().map((row) => ({
-        role: Number(row.user_id) === agent.id ? "assistant" : "user",
+        role: Number(row.user_id) === botId ? "assistant" : "user",
         content: excerpt(row),
       })),
     ];
@@ -155,10 +155,10 @@ function modelMessages(agent, history) {
   ];
 }
 
-async function claimReply(env, agent, kind, source) {
+async function claimReply(env, request, agent, kind, source) {
   const requesterId = Number(source.author_id);
   try {
-    await rateLimit(new Request("https://internal.invalid/"), env, "wemposclaude", String(requesterId));
+    await rateLimit(request, env, "wemposclaude", String(requesterId));
   } catch {
     return false;
   }
@@ -209,9 +209,9 @@ async function runOne(env, request, kind, id, agent) {
   if (!bot) return "no-agent";
   const source = await loadPrivateSource(env, kind, id, bot);
   if (!source) return "not-visible";
-  if (!await claimReply(env, agent, kind, source)) return "capped";
+  if (!await claimReply(env, request, agent, kind, source)) return "capped";
   const history = await conversationHistory(env.FORUM_DB, kind, source, bot);
-  const result = await runAiProfile(env, agent.profile, modelMessages(bot, history));
+  const result = await runAiProfile(env, agent.profile, modelMessages(agent, history, bot.id));
   const reply = cleanReply(env, outputText(result));
   if (!reply) return "empty";
   // Re-check access after inference: a block, leave, or membership change
