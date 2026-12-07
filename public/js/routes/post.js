@@ -241,7 +241,7 @@ async function toggleReplyComposer(button) {
     return;
   }
   // Mini composer under the level-1 reply; replies go to /api/posts/:thatId
-  // with the same human check as every composer.
+  // with the same CAPTCHA as every composer.
   const panel = createComposer("reply", t("post.miniReplyPlaceholder"), t("common.reply"), postId, "reply");
   panel.dataset.replyComposerFor = postId;
   // submitReplyForm reads the FORM's dataset (the thread root it should
