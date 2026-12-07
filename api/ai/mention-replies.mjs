@@ -216,12 +216,15 @@ async function writePrivateReply(env, agent, kind, source, body) {
   if (kind === "group_dm") {
     // The assistant never joins the group. Only its message is stored, and
     // every current human member receives the unread increment.
-    await db.batch([
-      db.prepare("INSERT INTO dm_group_messages (group_id, user_id, body, created_at) VALUES (?, ?, ?, ?)")
-        .bind(Number(source.conversation_id), agent.id, body, now),
-      db.prepare("UPDATE dm_group_members SET unread = unread + 1 WHERE group_id = ?")
-        .bind(Number(source.conversation_id)),
-    ]);
+    const inserted = await db.prepare(
+      "INSERT INTO dm_group_messages (group_id, user_id, body, created_at) " +
+      "SELECT ?, ?, ?, ? WHERE EXISTS (" +
+      "SELECT 1 FROM dm_group_members WHERE group_id = ? AND user_id = ?)",
+    ).bind(Number(source.conversation_id), agent.id, body, now,
+      Number(source.conversation_id), Number(source.author_id)).run();
+    if (Number(inserted?.meta?.changes) !== 1) return;
+    await db.prepare("UPDATE dm_group_members SET unread = unread + 1 WHERE group_id = ?")
+      .bind(Number(source.conversation_id)).run();
     return;
   }
   await db.prepare("INSERT INTO chat_messages (user_id, body, created_at) VALUES (?, ?, ?)")
