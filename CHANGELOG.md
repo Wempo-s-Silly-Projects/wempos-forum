@@ -321,7 +321,7 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 ### Changed
 
-- This site now runs Anubis as its human check (owner decision). Browsers
+- This site now runs Anubis as its CAPTCHA (owner decision). Browsers
   solve a short proof-of-work challenge once; AI scrapers are refused; the
   Internet Archive and search engines are let through. If Anubis cannot be
   reached, the site falls back to the self-hosted ALTCHA check.
@@ -357,7 +357,7 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 ### Fixed
 
-- The "human check failed" message was out of date in every language; it is
+- The "CAPTCHA failed" message was out of date in every language; it is
   re-translated everywhere.
 - Clearer security wording in several languages (two-factor, passphrase and
   secret wording), and plural forms for counts in Belarusian and Bosnian.
@@ -383,14 +383,14 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 ### Added
 
-- A human-check mode switch for self-hosters: `HUMAN_CHECK` = `anubis`
+- A human-check mode switch for self-hosters: `CAPTCHA` = `anubis`
   (the default), `altcha` or `off`. Anubis, a whole-site proof-of-work gate,
   becomes the default once its server is connected; ALTCHA stays as the
   lighter per-form option.
 
 ### Changed
 
-- This site keeps the ALTCHA check for now (`HUMAN_CHECK = "altcha"`); a test
+- This site keeps the ALTCHA check for now (`CAPTCHA = "altcha"`); a test
   stops production from ever running in Anubis mode without the Anubis
   server behind it.
 - `.dev.vars.example` and the self-hosting guide describe the new modes; the
@@ -420,7 +420,7 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 - Account security: passkeys as an extra sign-in method, human-readable
   recovery codes, an in-page TOTP enrolment QR, a password strength meter and
   a passphrase suggester (both run only in your browser).
-- Self-hosted proof-of-work human check (ALTCHA) replaces Cloudflare
+- Self-hosted proof-of-work CAPTCHA (ALTCHA) replaces Cloudflare
   Turnstile; no third-party script or frame is loaded any more.
 - Profiles: identicon avatars when no picture is uploaded, a square crop
   before avatar upload, contrast warnings for profile colours, and
