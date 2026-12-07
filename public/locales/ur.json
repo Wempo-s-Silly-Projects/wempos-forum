@@ -1408,6 +1408,8 @@
   "modules.desc.search": "ہر پوسٹ کے اندر موجود الفاظ تلاش کریں۔",
   "modules.label.wemposclaude": "WemposClaude مددگار بوٹ",
   "modules.desc.wemposclaude": "ٹیگ کرنے پر جواب دیتا ہے۔ ٹیگ والا متن Cloudflare Workers AI کو جاتا ہے۔",
+  "modules.label.wempogpt": "WempoGPT assistant",
+  "modules.desc.wempogpt": "Answers when mentioned in the public Chatroom or a private DM. Only the invited conversation is used as context.",
   "admin.section.allReports": "رپورٹیں",
   "admin.lede.allReports": "اراکین نے کیا رپورٹ کیا — پوسٹیں، پروفائل اور گفتگو۔",
   "admin.section.chatDmLog": "چیٹ اور DM لاگ",
