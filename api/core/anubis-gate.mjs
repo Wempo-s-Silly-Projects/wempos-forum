@@ -79,7 +79,7 @@ const ACCESS_HOST_SUFFIX = ".cloudflareaccess.com";
 // Every Anubis page (deny included) links its own /.within.website/ assets;
 // a 401/403 without that marker came from Cloudflare Access, not Anubis.
 const ANUBIS_BODY_MARKER = ANUBIS_RESERVED_PREFIX;
-const ANUBIS_DOWN = "The human check is temporarily unavailable. Please try again shortly.";
+const ANUBIS_DOWN = "The CAPTCHA service is temporarily unavailable. Please try again in a bit.";
 // Characters no honest redirect target carries (backslash tricks, spaces,
 // controls): a Location containing any of them is refused outright.
 const DEL_CHAR_CODE = 0x7f;
