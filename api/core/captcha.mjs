@@ -31,7 +31,7 @@
 // rate limits still apply) — the same on/off contract Turnstile had.
 import { createChallenge, verifySolution } from "altcha-lib/v1";
 import {
-  ALTCHA_MAX_NUMBER, ALTCHA_PAYLOAD_MAX_LENGTH, ALTCHA_TTL_SECONDS, DEFAULT_CAPTCHA_MODES, CAPTCHA_MODES,
+  ALTCHA_MAX_NUMBER, ALTCHA_PAYLOAD_MAX_LENGTH, ALTCHA_TTL_SECONDS, DEFAULT_CAPTCHA_MODE, CAPTCHA_MODES,
 } from "../../constants.mjs";
 import { anubisConfig, hasAnubisPass } from "./anubis-pass.mjs";
 import { nowSeconds, sha256Hex } from "./crypto.mjs";
