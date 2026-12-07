@@ -104,16 +104,16 @@ async function fetchWithRetry(path, options) {
 // signed-out reader whose pass cookie stopped matching (e.g. a new IP) gets
 // this 401 on JSON reads; one reload lets the page gate re-challenge them.
 // The guard allows at most one reload per minute so it can never loop.
-export const HUMAN_CHECK_REQUIRED_ERROR = "human check required"; // i18n-ignore: protocol value, never painted
-const HUMAN_CHECK_RELOAD_KEY = "wempo:anubis-reload-at";
-const HUMAN_CHECK_RELOAD_GAP_MS = 60_000;
+export const CAPTCHA_REQUIRED_ERROR = "captcha required"; // i18n-ignore: protocol value, never painted
+const CAPTCHA_RELOAD_KEY = "wempo:anubis-reload-at";
+const CAPTCHA_RELOAD_GAP_MS = 60_000;
 
-export function shouldReloadForHumanCheck(status, result, storage, now = Date.now()) {
-  if (status !== 401 || !result || result.error !== HUMAN_CHECK_REQUIRED_ERROR) return false;
+export function shouldReloadForCAPTCHA(status, result, storage, now = Date.now()) {
+  if (status !== 401 || !result || result.error !== CAPTCHA_REQUIRED_ERROR) return false;
   try {
-    const raw = storage.getItem(HUMAN_CHECK_RELOAD_KEY);
-    if (raw !== null && now - Number(raw) < HUMAN_CHECK_RELOAD_GAP_MS) return false;
-    storage.setItem(HUMAN_CHECK_RELOAD_KEY, String(now));
+    const raw = storage.getItem(CAPTCHA_RELOAD_KEY);
+    if (raw !== null && now - Number(raw) < CAPTCHA_RELOAD_GAP_MS) return false;
+    storage.setItem(CAPTCAH_RELOAD_KEY, String(now));
   } catch {
     // Storage blocked (private mode): allow this one reload decision.
   }
@@ -144,7 +144,7 @@ export const api = async (path, {
   }
   if (!response.ok) {
     const store = sessionStore();
-    if (store && globalThis.location && shouldReloadForHumanCheck(response.status, result, store)) {
+    if (store && globalThis.location && shouldReloadForCAPTCHA(response.status, result, store)) {
       globalThis.location.reload();
     }
     const error = new Error(errorMessageFor(result, response.status));
