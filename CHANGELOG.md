@@ -383,7 +383,7 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 ### Added
 
-- A human-check mode switch for self-hosters: `CAPTCHA` = `anubis`
+- A CAPTCHA mode switch for self-hosters: `CAPTCHA` = `anubis`
   (the default), `altcha` or `off`. Anubis, a whole-site proof-of-work gate,
   becomes the default once its server is connected; ALTCHA stays as the
   lighter per-form option.
