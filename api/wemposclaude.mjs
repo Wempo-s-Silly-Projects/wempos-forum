@@ -52,7 +52,7 @@ import { scanMentions } from "./mentions.mjs";
 import { notificationBatchStatements } from "./notifications.mjs";
 import { bumpThreadForReply } from "./posts-write.mjs";
 import { executionContextFor, syncSearchPosts } from "./search-index.mjs";
-import { assertSlowModeAllows, withSlowModeGuard } from "./staff-tools.mjs";
+import { assertSlowModeAllows, withSlowModeGuard } from "./admin-tools.mjs";
 import { assertThreadUnlocked } from "./thread-locks.mjs";
 import { blockPairExists } from "./core/blocks.mjs";
 import { nowSeconds } from "./core/crypto.mjs";
