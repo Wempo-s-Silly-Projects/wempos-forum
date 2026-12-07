@@ -39,7 +39,7 @@ import { addGifsToComposer, removeGifFromComposer, renderGifThumbs, spareCompose
 import { arrangeGallery, readRecents, rememberRecents, writeRecents } from "../gallery-picks.js";
 import { prefersReducedMotion } from "../focus-utils.js";
 import { freezeInPlace } from "../still-gif.js";
-import { addHumanCheckSlot, takeHumanCheckPayload } from "../human-check.js";
+import { addCAPTCHASlot, takeCAPTCHAPayload } from "../captcha.js";
 import { COMPOSER_MAX_CHARS } from "../composer-limits.js";
 import { attachDraftAutosave, clearFormDraft, draftKey } from "../drafts.js";
 import { attachMentionPicker } from "../mention-lazy.js";
@@ -65,7 +65,7 @@ let activePollComposerForm = null;
 // body uses. boardChoices (categories v3.1): the home composer renders a
 // category <select> instead — submitNewPost reads its value the same way.
 function createComposer(name, label, buttonLabel, postID = null,
-  _humanCheckKind, board = null, boardChoices = null) {
+  _captchaKind, board = null, boardChoices = null) {
   const panel = createPanel(board === "suggestions"
     ? t("composer.shareSuggestion")
     : name === "post-create" ? t("composer.startConversation") : t("common.reply"));
@@ -108,7 +108,7 @@ function createComposer(name, label, buttonLabel, postID = null,
   form.append(attachPasteAndDrop(form, bodyField, document,
     (notices) => setMessage(notices.join(" "), true)));
   form.append(createComposerAttachmentRow(name === "post-create"));
-  addHumanCheckSlot(form);
+  addCAPTCHASlot(form);
   addSubmit(form, buttonLabel);
   panel.append(form);
   return panel;
@@ -268,7 +268,7 @@ async function submitNewPost(form, text) {
   const preparedFiles = await prepareImageUploads(files);
   const submission = buildComposerBody({
     body,
-    altcha: await takeHumanCheckPayload(form),
+    altcha: await takeCAPTCHAPayload(form),
     files: preparedFiles,
     gifs,
     board,
@@ -311,7 +311,7 @@ async function submitReplyForm(form, text) {
   const preparedFiles = await prepareImageUploads(files);
   const submission = buildComposerBody({
     body,
-    altcha: await takeHumanCheckPayload(form),
+    altcha: await takeCAPTCHAPayload(form),
     files: preparedFiles,
     gifs,
   });
