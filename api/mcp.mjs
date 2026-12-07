@@ -66,7 +66,7 @@ import { VIEWABLE_POST_BINDS, canViewPost, viewablePostSql } from "./core/visibi
 import { viewerBlockFilterSql } from "./core/blocks.mjs";
 import { maskSpoilers, maskedExcerpt } from "./core/spoilers.mjs";
 import { siteOrigin } from "./core/site.mjs";
-import { assertSlowModeAllows, withSlowModeGuard } from "./staff-tools.mjs";
+import { assertSlowModeAllows, withSlowModeGuard } from "./admin-tools.mjs";
 import { assertThreadUnlocked } from "./thread-locks.mjs";
 import { syncSearchPosts } from "./search-index.mjs";
 import { isModuleOn } from "./core/modules.mjs";
