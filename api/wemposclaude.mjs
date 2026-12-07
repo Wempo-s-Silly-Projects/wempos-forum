@@ -42,9 +42,9 @@
 // @handles in the answer are defused so it can ping nobody.
 import {
   THREAD_REPLY_INSERT_SQL, WEMPOSCLAUDE_DAILY_GLOBAL_CAP, WEMPOSCLAUDE_DAILY_MEMBER_CAP,
-  WEMPOSCLAUDE_MAX_INPUT_CHARS, WEMPOSCLAUDE_MAX_REPLY_CHARS, WEMPOSCLAUDE_MAX_TOKENS, WEMPOSCLAUDE_MODEL,
-  WEMPOSCLAUDE_TEMPERATURE, WEMPOSCLAUDE_USERNAME,
+  WEMPOSCLAUDE_MAX_INPUT_CHARS, WEMPOSCLAUDE_MAX_REPLY_CHARS, WEMPOSCLAUDE_USERNAME,
 } from "../constants.mjs";
+import { runAiProfile } from "./ai/engine.mjs";
 import { insertLobbyMessage } from "./chat.mjs";
 import { applyWordFilter } from "./filter.mjs";
 import { ensureFilterWords, filterWords } from "./filterstore.mjs";
@@ -211,9 +211,7 @@ async function postReply(env, request, bot, row, text) {
 async function answer(env, request, bot, kind, row) {
   const author = await env.FORUM_DB.prepare(USERNAME_SQL).bind(Number(row.author_id)).first();
   const messages = buildWemposClaudeMessages({ username: author?.username, body: row.body });
-  const result = await env.AI.run(WEMPOSCLAUDE_MODEL, {
-    messages, max_tokens: WEMPOSCLAUDE_MAX_TOKENS, temperature: WEMPOSCLAUDE_TEMPERATURE,
-  });
+  const result = await runAiProfile(env, "wemposclaude", messages);
   await ensureFilterWords(env);
   const text = cleanAnswer(env, answerText(result));
   if (!text) return "empty";
