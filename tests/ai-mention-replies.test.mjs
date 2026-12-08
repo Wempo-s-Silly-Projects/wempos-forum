@@ -196,3 +196,28 @@ test("WempoGPT enforces its per-member daily cap before inference", async () => 
   assert.deepEqual(results, [{ agent: "wempogpt", status: "capped" }]);
   assert.equal(ai.calls.length, 0);
 });
+
+
+test("a group DM reply is cancelled if the inviter leaves during inference", async () => {
+  const { env, db, ai, alice, bob, claude } = await setup();
+  const group = Number(db.prepare("INSERT INTO dm_groups (creator_id, name, created_at) VALUES (?, ?, ?)")
+    .run(alice, "Changing group", now()).lastInsertRowid);
+  for (const userId of [alice, bob]) {
+    db.prepare("INSERT INTO dm_group_members (group_id, user_id, joined_at) VALUES (?, ?, ?)")
+      .run(group, userId, now());
+  }
+  const source = Number(db.prepare("INSERT INTO dm_group_messages (group_id, user_id, body, created_at) VALUES (?, ?, ?, ?)")
+    .run(group, alice, "@WemposClaude, help", now()).lastInsertRowid);
+  env.AI.run = async (model, input) => {
+    ai.calls.push({ model, input });
+    db.prepare("DELETE FROM dm_group_members WHERE group_id = ? AND user_id = ?").run(group, alice);
+    return { response: "This reply must not be sent" };
+  };
+  const results = await runAiMentionReplies(env, request(), {
+    kind: "group_dm", id: source, body: "@WemposClaude, help",
+  });
+  assert.deepEqual(results, [{ agent: "wemposclaude", status: "not-visible" }]);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM dm_group_messages WHERE group_id = ? AND user_id = ?")
+    .get(group, claude).n, 0);
+  assert.equal(ai.calls.length, 1);
+});
