@@ -156,3 +156,43 @@ test("WemposClaude DM claims share its existing post/reply daily member cap", as
   assert.deepEqual(results, [{ agent: "wemposclaude", status: "capped" }]);
   assert.equal(ai.calls.length, 0);
 });
+
+
+test("a group DM is not processed when two human participants block each other", async () => {
+  const { env, db, ai, alice, bob } = await setup();
+  const carol = await seedUser(db, { username: "carol" });
+  const group = Number(db.prepare("INSERT INTO dm_groups (creator_id, name, created_at) VALUES (?, ?, ?)")
+    .run(alice, "Blocked group", now()).lastInsertRowid);
+  for (const userId of [alice, bob, carol]) {
+    db.prepare("INSERT INTO dm_group_members (group_id, user_id, joined_at) VALUES (?, ?, ?)")
+      .run(group, userId, now());
+  }
+  db.prepare("INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?)")
+    .run(bob, carol, now());
+  const source = Number(db.prepare("INSERT INTO dm_group_messages (group_id, user_id, body, created_at) VALUES (?, ?, ?, ?)")
+    .run(group, alice, "@WempoGPT please help", now()).lastInsertRowid);
+  const results = await runAiMentionReplies(env, request(), {
+    kind: "group_dm", id: source, body: "@WempoGPT please help",
+  });
+  assert.deepEqual(results, [{ agent: "wempogpt", status: "not-visible" }]);
+  assert.equal(ai.calls.length, 0);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM dm_group_messages WHERE group_id = ?").get(group).n, 1);
+});
+
+test("WempoGPT enforces its per-member daily cap before inference", async () => {
+  const { env, db, ai, alice, bob } = await setup();
+  const day = Math.floor(now() / 86400);
+  const insert = db.prepare(
+    "INSERT INTO ai_dm_replies (source_kind, source_id, agent_key, requester_id, day) VALUES ('chat', ?, 'wempogpt', ?, ?)",
+  );
+  for (let i = 0; i < 3; i += 1) insert.run(700000 + i, alice, day);
+  const thread = Number(db.prepare("INSERT INTO dm_threads (user_a, user_b, created_at) VALUES (?, ?, ?)")
+    .run(Math.min(alice, bob), Math.max(alice, bob), now()).lastInsertRowid);
+  const source = Number(db.prepare("INSERT INTO dm_messages (thread_id, user_id, body, created_at) VALUES (?, ?, ?, ?)")
+    .run(thread, alice, "@WempoGPT, help", now()).lastInsertRowid);
+  const results = await runAiMentionReplies(env, request(), {
+    kind: "dm", id: source, body: "@WempoGPT, help",
+  });
+  assert.deepEqual(results, [{ agent: "wempogpt", status: "capped" }]);
+  assert.equal(ai.calls.length, 0);
+});
