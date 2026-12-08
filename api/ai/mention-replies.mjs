@@ -34,7 +34,7 @@ import { rateLimit } from "../core/http.mjs";
 import { normalizeBodyText } from "../core/text.mjs";
 import { maskedExcerpt } from "../core/spoilers.mjs";
 import { applyWordFilter } from "../filter.mjs";
-import { filterWords } from "../filterstore.mjs";
+import { ensureFilterWords, filterWords } from "../filterstore.mjs";
 
 const DAY = 86400;
 const AGENTS = Object.freeze([
@@ -245,6 +245,7 @@ async function runOne(env, request, kind, id, agent) {
   if (!await claimReply(env, request, agent, kind, source)) return "capped";
   const history = await conversationHistory(env.FORUM_DB, kind, source, bot.id);
   const result = await runAiProfile(env, agent.profile, modelMessages(agent, history, bot.id));
+  await ensureFilterWords(env);
   const reply = cleanReply(env, outputText(result), kind);
   if (!reply) return "empty";
   // Re-check module state, bot status and conversation access after
