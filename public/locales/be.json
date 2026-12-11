@@ -1408,6 +1408,8 @@
   "modules.desc.search": "Шукайце словы ўнутры кожнага допісу.",
   "modules.label.wemposclaude": "Бот-памочнік WemposClaude",
   "modules.desc.wemposclaude": "Адказвае, калі яго пазначаюць. Тэкст з пазнакай ідзе ў Cloudflare Workers AI.",
+  "modules.label.wempogpt": "WempoGPT assistant",
+  "modules.desc.wempogpt": "Answers when mentioned in the public Chatroom or a private DM. Only the invited conversation is used as context.",
   "admin.section.allReports": "Скаргі",
   "admin.lede.allReports": "На што скардзіліся ўдзельнікі — допісы, профілі і размовы.",
   "admin.section.chatDmLog": "Журнал чата і асабістых",

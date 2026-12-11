@@ -1404,6 +1404,8 @@
   "modules.desc.search": "search the words inside every post!",
   "modules.label.wemposclaude": "WemposClaude (AI chatbot, kinda like Gark)",
   "modules.desc.wemposclaude": "answers when @mentioned :3 @mentioned text goes to Cloudflare Workers AI.",
+  "modules.label.wempogpt": "wempogpt assistant",
+  "modules.desc.wempogpt": "answers when mentioned in the public chatroom or a private dm. only the invited conversation is used as context.",
   "admin.section.allReports": "reports",
   "admin.lede.allReports": "what users reported:3",
   "admin.section.chatDmLog": "chat log",

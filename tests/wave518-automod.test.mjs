@@ -28,6 +28,7 @@ import assert from "node:assert/strict";
 import { makeEnv } from "./helpers/d1.mjs";
 import { call, forgeSession, now, seedPost, seedUser } from "./helpers/seed.mjs";
 import { AUTOMOD_MAX_BAN_HOURS, AUTOMOD_QUEUE_MAX } from "../api/automod.mjs";
+import { runWemposClaudeAutoModReview } from "../api/automod.mjs";
 
 // Obviously fake key — never a real one.
 const FAKE_KEY = "fake-automod-key-for-tests-only-0000";
@@ -415,4 +416,47 @@ test("client: the desk lists DM reports and the AutoMod log, with Restore on liv
   assert.equal(findByClass(queue, "report-queue-reason").textContent, "<b>x</b>");
   assert.equal(findByClass(queue, "button").dataset.action, "resolve-dm-report");
   assert.equal(findByClass(createAutoModLog([], doc), "empty-state").className, "empty-state");
+});
+
+
+test("WemposClaude performs high-confidence AutoMod triage inside the Worker", async () => {
+  const calls = [];
+  env.AI = { run: async (model, input) => {
+    calls.push({ model, input });
+    return { response: JSON.stringify({
+      decision: "review", confidence: 0.99, category: "spam", reason: "Repeated promotional spam",
+    }) };
+  } };
+  db.prepare("INSERT INTO instance_modules (id, enabled, updated_at, updated_by) VALUES ('wemposclaude', 1, ?, NULL)").run(now());
+  const postId = seedPost(db, { authorId: member, body: "repeated promotional content" });
+  const result = await runWemposClaudeAutoModReview(env, new Request("https://forum.test"), { kind: "post", id: postId });
+  assert.equal(result, "reported");
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].model, "@cf/ibm-granite/granite-4.0-h-micro");
+  const row = db.prepare("SELECT actor, action, target_type, target_id FROM automod_actions").get();
+  assert.equal(row.actor, "AutoMod");
+  assert.equal(row.action, "report");
+  assert.equal(row.target_type, "post");
+  assert.equal(Number(row.target_id), postId);
+});
+
+test("WemposClaude AutoMod skips staff and leaves uncertain content alone", async () => {
+  const calls = [];
+  env.AI = { run: async (model, input) => {
+    calls.push({ model, input });
+    return { response: JSON.stringify({
+      decision: "allow", confidence: 0.98, category: "none", reason: "No clear issue",
+    }) };
+  } };
+  db.prepare("INSERT INTO instance_modules (id, enabled, updated_at, updated_by) VALUES ('wemposclaude', 1, ?, NULL)").run(now());
+  const staffPost = seedPost(db, { authorId: owner, body: "staff message" });
+  assert.equal(await runWemposClaudeAutoModReview(env, new Request("https://forum.test"), {
+    kind: "post", id: staffPost,
+  }), "not-eligible");
+  const memberPost = seedPost(db, { authorId: member, body: "ordinary conversation" });
+  assert.equal(await runWemposClaudeAutoModReview(env, new Request("https://forum.test"), {
+    kind: "post", id: memberPost,
+  }), "clear-or-uncertain");
+  assert.equal(calls.length, 1);
+  assert.equal(logRows().length, 0);
 });

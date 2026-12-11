@@ -1408,6 +1408,8 @@
   "modules.desc.search": "Hae sanoja jokaisen viestin sisältä.",
   "modules.label.wemposclaude": "WemposClaude-apubotti",
   "modules.desc.wemposclaude": "Vastaa, kun se mainitaan. Maininnan sisältävä teksti lähetetään Cloudflare Workers AI:lle.",
+  "modules.label.wempogpt": "WempoGPT assistant",
+  "modules.desc.wempogpt": "Answers when mentioned in the public Chatroom or a private DM. Only the invited conversation is used as context.",
   "admin.section.allReports": "Ilmoitukset",
   "admin.lede.allReports": "Mistä jäsenet ovat ilmoittaneet — viestit, profiilit ja keskustelut.",
   "admin.section.chatDmLog": "Chat- ja yksityisviestiloki",

@@ -1408,6 +1408,8 @@
   "modules.desc.search": "Cercà e parolle in ogni messaghju.",
   "modules.label.wemposclaude": "Bot d'aiutu WemposClaude",
   "modules.desc.wemposclaude": "Risponde quandu hè etichettatu. U testu etichettatu và à Cloudflare Workers AI.",
+  "modules.label.wempogpt": "WempoGPT assistant",
+  "modules.desc.wempogpt": "Answers when mentioned in the public Chatroom or a private DM. Only the invited conversation is used as context.",
   "admin.section.allReports": "Signalamenti",
   "admin.lede.allReports": "Ciò chì i membri anu signalatu — messaghji, prufili è cunversazioni.",
   "admin.section.chatDmLog": "Registru di chjachjarata è messaghji diretti",
