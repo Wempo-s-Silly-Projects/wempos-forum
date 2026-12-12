@@ -59,7 +59,7 @@ import { handleDmImageRoutes } from "./api/dm-images.mjs";
 import { handleRelayRoutes } from "./api/relay.mjs";
 import { handleTraditionRoutes } from "./api/traditions.mjs";
 import { handleExportRoutes } from "./api/export.mjs";
-import { handleAutoModRoutes } from "./api/automod.mjs";
+import { handleAutoModRoutes, runWemposClaudeNightlyAutoMod } from "./api/automod.mjs";
 import { handleDmReportRoutes } from "./api/dm-reports.mjs";
 import { handleBrandingRoutes, readStoredBranding } from "./api/branding.mjs";
 import { handleSaturdayFoolsRoutes, saturdayFoolsMeta } from "./api/saturday-fools.mjs";
@@ -340,6 +340,20 @@ export default {
       await recordMaintenanceHealth(env, healthy);
     } catch (error) {
       console.error("automatic maintenance monitor could not update state:", error instanceof Error ? error.name : "unknown");
+    }
+    // The every-minute cron runs a bounded sweep during the nightly UTC
+    // window. The separate 03:17 cron remains available for other scheduled
+    // maintenance and does not trigger a duplicate AutoMod batch.
+    const scheduledAt = new Date();
+    if (_controller?.cron === "* * * * *" && scheduledAt.getUTCHours() === 3 && scheduledAt.getUTCMinutes() >= 17) {
+      try {
+        const result = await runWemposClaudeNightlyAutoMod(env);
+        if (result.attempted || result.reported || result.failed) {
+          console.info("wemposclaude nightly automod batch", result);
+        }
+      } catch (error) {
+        console.error("wemposclaude nightly automod sweep failed:", error?.message ?? error);
+      }
     }
   },
   async fetch(request, env, ctx) {

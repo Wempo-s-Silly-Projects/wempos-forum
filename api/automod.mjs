@@ -43,7 +43,10 @@ import { HttpError, json, rateLimit, readJson, requiredText } from "./core/http.
 import { isModuleOn } from "./core/modules.mjs";
 import { executionContextFor } from "./search-index.mjs";
 import { runAiProfile } from "./ai/engine.mjs";
-import { WEMPOSCLAUDE_DAILY_GLOBAL_CAP, WEMPOSCLAUDE_DAILY_MEMBER_CAP, WEMPOSCLAUDE_MAX_INPUT_CHARS } from "../constants.mjs";
+import {
+  WEMPOGPT_USERNAME, WEMPOSCLAUDE_USERNAME,
+  WEMPOSCLAUDE_DAILY_GLOBAL_CAP, WEMPOSCLAUDE_DAILY_MEMBER_CAP, WEMPOSCLAUDE_MAX_INPUT_CHARS,
+} from "../constants.mjs";
 import { ROLE_ADMIN_DB, ROLE_OWNER_DB, publicRole } from "./core/roles.mjs";
 
 export const AUTOMOD_MAX_BAN_HOURS = 24;
@@ -51,8 +54,11 @@ export const AUTOMOD_QUEUE_MAX = 50;
 export const AUTOMOD_DM_CONTEXT = 30;
 export const AUTOMOD_REASON_MAX = 480;
 export const AUTOMOD_BAN_PREFIX = "AutoMod: ";
+export const AUTOMOD_NIGHTLY_BATCH_SIZE = 5;
+export const AUTOMOD_NIGHTLY_LOOKBACK_SECONDS = 7 * 86400;
 const ADMIN_LOG_LIMIT = 100;
 const SECONDS_PER_HOUR = 3600;
+const AI_AGENT_USERNAMES = new Set([WEMPOGPT_USERNAME, WEMPOSCLAUDE_USERNAME].map((name) => name.toLowerCase()));
 const BEARER = /^Bearer ([\x21-\x7e]{1,512})$/;
 const CURSOR = /^p([0-9]{1,15})\.l([0-9]{1,15})\.w([0-9]{1,15})\.u([0-9]{1,15})\.d([0-9]{1,15})$/;
 const LIMIT = /^[0-9]{1,4}$/;
@@ -383,7 +389,9 @@ export async function runWemposClaudeAutoModReview(env, request, source) {
   if (env?.AUTOMOD_ENABLED !== "true" || typeof env.AI?.run !== "function" ||
     !(await isModuleOn(env, "wemposclaude", request))) return "off";
   const row = await loadAiReviewTarget(env, kind, id);
-  if (!row || isStaffRole(row.role) || (kind === "post" && row.visibility !== "public")) return "not-eligible";
+  if (!row || isStaffRole(row.role) ||
+    AI_AGENT_USERNAMES.has(String(row.username ?? "").toLowerCase()) ||
+    (kind === "post" && row.visibility !== "public")) return "not-eligible";
   const authorId = Number(row.author_id);
   const day = Math.floor(nowSeconds() / 86400);
   // Negative source ids reserve a separate idempotency namespace in the
@@ -432,6 +440,65 @@ export function scheduleWemposClaudeAutoModReview(env, request, source) {
     console.error("wemposclaude automod review could not be scheduled", error?.message ?? error);
     return null;
   }
+}
+
+// A bounded nightly sweep catches public items whose write-time review was
+// skipped while the module/model was unavailable. The existing negative-id
+// claim marker makes each source idempotent. Only public posts/replies and
+// Chatroom messages are eligible; DMs and group DMs never enter this query.
+export async function runWemposClaudeNightlyAutoMod(env) {
+  if (env?.AUTOMOD_ENABLED !== "true" || typeof env.AI?.run !== "function" ||
+    !(await isModuleOn(env, "wemposclaude"))) {
+    return { attempted: 0, reported: 0, failed: 0, candidates: 0 };
+  }
+
+  const since = nowSeconds() - AUTOMOD_NIGHTLY_LOOKBACK_SECONDS;
+  const [posts, chats] = await Promise.all([
+    env.FORUM_DB.prepare(
+      "SELECT p.id, p.created_at FROM posts p JOIN users u ON u.id = p.author_id " +
+      "WHERE p.visibility = 'public' AND p.created_at >= ? AND " + NOT_STAFF_SQL + " " +
+      "AND u.username_key NOT IN (?, ?) " +
+      "AND NOT EXISTS (SELECT 1 FROM wemposclaude_replies r " +
+      "WHERE r.source_kind = 'post' AND r.source_id = -p.id) " +
+      "ORDER BY p.created_at ASC, p.id ASC LIMIT ?",
+    ).bind(since, WEMPOGPT_USERNAME.toLowerCase(), WEMPOSCLAUDE_USERNAME.toLowerCase(),
+      AUTOMOD_NIGHTLY_BATCH_SIZE).all(),
+    env.FORUM_DB.prepare(
+      "SELECT c.id, c.created_at FROM chat_messages c JOIN users u ON u.id = c.user_id " +
+      "WHERE c.created_at >= ? AND " + NOT_STAFF_SQL + " " +
+      "AND u.username_key NOT IN (?, ?) " +
+      "AND NOT EXISTS (SELECT 1 FROM wemposclaude_replies r " +
+      "WHERE r.source_kind = 'chat' AND r.source_id = -c.id) " +
+      "ORDER BY c.created_at ASC, c.id ASC LIMIT ?",
+    ).bind(since, WEMPOGPT_USERNAME.toLowerCase(), WEMPOSCLAUDE_USERNAME.toLowerCase(),
+      AUTOMOD_NIGHTLY_BATCH_SIZE).all(),
+  ]);
+
+  const candidates = [
+    ...((posts.results || []).map((row) => ({
+      kind: "post", id: Number(row.id), createdAt: Number(row.created_at),
+    }))),
+    ...((chats.results || []).map((row) => ({
+      kind: "chat", id: Number(row.id), createdAt: Number(row.created_at),
+    }))),
+  ].sort((left, right) => left.createdAt - right.createdAt || left.id - right.id)
+    .slice(0, AUTOMOD_NIGHTLY_BATCH_SIZE);
+
+  let attempted = 0;
+  let reported = 0;
+  let failed = 0;
+  for (const source of candidates) {
+    try {
+      const status = await runWemposClaudeAutoModReview(env, null, source);
+      if (status === "off" || status === "capped-or-seen") break;
+      if (status !== "not-eligible") attempted += 1;
+      if (status === "reported") reported += 1;
+    } catch (error) {
+      failed += 1;
+      console.error("wemposclaude nightly automod review failed", source.kind, source.id, error?.message ?? error);
+    }
+  }
+  return { attempted, reported, failed, candidates: candidates.length };
 }
 
 // Profile edits feed the queue's profile source — recorded only while
