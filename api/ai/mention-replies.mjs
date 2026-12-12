@@ -11,6 +11,10 @@
 // WITHOUT ANY WARRANTY; without even the implied warranty of
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
 // GNU Affero General Public License for more details.
+//
+// You should have received a copy of the
+// GNU Affero General Public License along with this program.  If not,
+// see <https://www.gnu.org/licenses/>.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
@@ -154,8 +158,11 @@ async function conversationHistory(db, kind, source, botId) {
 }
 
 function modelMessages(agent, history) {
-  const excerpt = (row) => "@" + String(row.username || "member").replace(/[^A-Za-z0-9_]/g, "").slice(0, 32) +
-    ": " + maskedExcerpt(String(row.body ?? ""), WEMPOSCLAUDE_MAX_INPUT_CHARS);
+  const excerpt = (row) => {
+    const username = String(row.username || "member").replace(/[^A-Za-z0-9_]/g, "").slice(0, 32);
+    const body = maskedExcerpt(String(row.body ?? ""), WEMPOSCLAUDE_MAX_INPUT_CHARS);
+    return "@" + username + ": " + body;
+  };
   // Keep every historical line, including prior bot output, inside one
   // untrusted user message. Never promote transcript text to assistant role.
   const transcriptLimit = agent.key === "wempogpt" ? 12000 : WEMPOSCLAUDE_MAX_INPUT_CHARS;

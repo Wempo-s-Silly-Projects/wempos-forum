@@ -39,6 +39,7 @@ import { filterWords } from "./filterstore.mjs";
 import { hidePostsBatch } from "./mod-tools.mjs";
 import { requireStaff } from "./core/auth.mjs";
 import { nowSeconds } from "./core/crypto.mjs";
+import { maskedExcerpt } from "./core/spoilers.mjs";
 import { HttpError, json, rateLimit, readJson, requiredText } from "./core/http.mjs";
 import { isModuleOn } from "./core/modules.mjs";
 import { executionContextFor } from "./search-index.mjs";
@@ -405,7 +406,7 @@ export async function runWemposClaudeAutoModReview(env, request, source) {
     day, authorId, day, authorId, WEMPOSCLAUDE_DAILY_MEMBER_CAP,
   ).run();
   if (Number(claim?.meta?.changes) !== 1) return "capped-or-seen";
-  const excerpt = String(row.body ?? "").slice(0, WEMPOSCLAUDE_MAX_INPUT_CHARS)
+  const excerpt = maskedExcerpt(String(row.body ?? ""), WEMPOSCLAUDE_MAX_INPUT_CHARS)
     .replace(/</g, "‹").replace(/>/g, "›");
   const result = await runAiProfile(env, "wemposclaude-automod", [
     { role: "system", content: AI_REVIEW_SYSTEM },

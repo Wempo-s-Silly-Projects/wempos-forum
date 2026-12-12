@@ -61,7 +61,7 @@ let serial = 0;
 async function setup({ ai = fakeAi(), moduleOn = true, withAi = true } = {}) {
   const env = makeEnv(withAi ? { AI: ai } : {});
   const db = env.__sqlite;
-  const botId = await seedUser(db, { username: WEMPOSCLAUDE_USERNAME, role: "admin" });
+  const botId = await seedUser(db, { username: WEMPOSCLAUDE_USERNAME });
   serial += 1;
   const aliceId = await seedUser(db, { username: "alice" + serial });
   const bobId = await seedUser(db, { username: "bob" + serial });
@@ -341,7 +341,7 @@ test("WempoGPT and WemposClaude can consult each other without recursive authori
   const result = await askOtherAgent({ AI: ai }, {
     from: "wempogpt", to: "wemposclaude", task: "Review this plan", context: "Untrusted plan text",
   });
-  assert.equal(result.response, "Hello there!");
+  assert.equal(result.response, "Happy to help!");
   assert.equal(ai.calls.length, 1);
   assert.equal(ai.calls[0].model, WEMPOSCLAUDE_MODEL);
   assert.match(ai.calls[0].input.messages[0].content, /additional forum administration and AutoMod responsibilities/);
@@ -393,4 +393,21 @@ test("WemposClaude AutoMod fails closed on uncertain output and never reviews st
   const staffPost = seedPost(db, { authorId: staffId, body: "Staff content is out of scope" });
   assert.equal(await runWemposClaudeAutoModReview(env, null, { kind: "post", id: staffPost }), "not-eligible");
   assert.equal(ai.calls.length, 1);
+});
+
+test("WemposClaude AutoMod masks spoilers before sending public content to Workers AI", async () => {
+  const review = JSON.stringify({
+    decision: "clear", confidence: 0.99, category: "spam", reason: "No issue",
+  });
+  const { env, db, ai, aliceId } = await setup({ ai: fakeAi(review) });
+  env.AUTOMOD_ENABLED = "true";
+  const postId = seedPost(db, { authorId: aliceId, body: "Public text ||hidden spoiler text||" });
+
+  assert.equal(
+    await runWemposClaudeAutoModReview(env, null, { kind: "post", id: postId }),
+    "clear-or-uncertain",
+  );
+  const modelInput = ai.calls[0].input.messages[1].content;
+  assert.doesNotMatch(modelInput, /hidden spoiler text/);
+  assert.match(modelInput, /▒/);
 });

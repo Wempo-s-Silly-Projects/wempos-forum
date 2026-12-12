@@ -33,8 +33,8 @@ async function setup() {
   const db = env.__sqlite;
   const alice = await seedUser(db, { username: "alice" });
   const bob = await seedUser(db, { username: "bob" });
-  const gpt = await seedUser(db, { username: WEMPOGPT_USERNAME, role: "admin" });
-  const claude = await seedUser(db, { username: WEMPOSCLAUDE_USERNAME, role: "admin" });
+  const gpt = await seedUser(db, { username: WEMPOGPT_USERNAME });
+  const claude = await seedUser(db, { username: WEMPOSCLAUDE_USERNAME });
   for (const id of ["wempogpt", "wemposclaude"]) {
     db.prepare("INSERT INTO instance_modules (id, enabled, updated_at, updated_by) VALUES (?, 1, ?, NULL)")
       .run(id, now());
