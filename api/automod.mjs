@@ -333,8 +333,11 @@ async function handleAdminLog(request, env) {
 
 const AI_REVIEW_CLAIM_SQL =
   "INSERT OR IGNORE INTO wemposclaude_replies (source_kind, source_id, requester_id, day) " +
-  "SELECT ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM wemposclaude_replies WHERE day = ?) < ? " +
-  "AND (SELECT COUNT(*) FROM wemposclaude_replies WHERE day = ? AND requester_id = ?) < ?";
+  "SELECT ?, ?, ?, ? WHERE " +
+  "((SELECT COUNT(*) FROM wemposclaude_replies WHERE day = ?) + " +
+  "(SELECT COUNT(*) FROM ai_dm_replies WHERE day = ? AND agent_key = 'wemposclaude')) < ? AND " +
+  "((SELECT COUNT(*) FROM wemposclaude_replies WHERE day = ? AND requester_id = ?) + " +
+  "(SELECT COUNT(*) FROM ai_dm_replies WHERE day = ? AND requester_id = ? AND agent_key = 'wemposclaude')) < ?";
 
 const AI_REVIEW_SYSTEM =
   "You are WemposClaude performing one of your additional AutoMod duties. " +
@@ -397,8 +400,9 @@ export async function runWemposClaudeAutoModReview(env, request, source) {
   // Negative source ids reserve a separate idempotency namespace in the
   // existing marker table without colliding with normal tagged replies.
   const claim = await env.FORUM_DB.prepare(AI_REVIEW_CLAIM_SQL).bind(
-    kind, -id, authorId, day, day, WEMPOSCLAUDE_DAILY_GLOBAL_CAP,
-    day, authorId, WEMPOSCLAUDE_DAILY_MEMBER_CAP,
+    kind, -id, authorId, day,
+    day, day, WEMPOSCLAUDE_DAILY_GLOBAL_CAP,
+    day, authorId, day, authorId, WEMPOSCLAUDE_DAILY_MEMBER_CAP,
   ).run();
   if (Number(claim?.meta?.changes) !== 1) return "capped-or-seen";
   const excerpt = String(row.body ?? "").slice(0, WEMPOSCLAUDE_MAX_INPUT_CHARS)
@@ -454,8 +458,9 @@ export async function runWemposClaudeNightlyAutoMod(env) {
 
   const day = Math.floor(nowSeconds() / 86400);
   const usage = await env.FORUM_DB.prepare(
-    "SELECT COUNT(*) AS count FROM wemposclaude_replies WHERE day = ?",
-  ).bind(day).first();
+    "SELECT (SELECT COUNT(*) FROM wemposclaude_replies WHERE day = ?) + " +
+    "(SELECT COUNT(*) FROM ai_dm_replies WHERE day = ? AND agent_key = 'wemposclaude') AS count",
+  ).bind(day, day).first();
   if (Number(usage?.count ?? 0) >= WEMPOSCLAUDE_DAILY_GLOBAL_CAP) {
     return { attempted: 0, reported: 0, failed: 0, candidates: 0 };
   }
@@ -466,22 +471,24 @@ export async function runWemposClaudeNightlyAutoMod(env) {
       "SELECT p.id, p.created_at FROM posts p JOIN users u ON u.id = p.author_id " +
       "WHERE p.visibility = 'public' AND p.created_at >= ? AND " + NOT_STAFF_SQL + " " +
       "AND u.username_key NOT IN (?, ?) " +
-      "AND (SELECT COUNT(*) FROM wemposclaude_replies r2 WHERE r2.day = ? AND r2.requester_id = p.author_id) < ? " +
+      "AND ((SELECT COUNT(*) FROM wemposclaude_replies r2 WHERE r2.day = ? AND r2.requester_id = p.author_id) + " +
+      "(SELECT COUNT(*) FROM ai_dm_replies r3 WHERE r3.day = ? AND r3.requester_id = p.author_id AND r3.agent_key = 'wemposclaude')) < ? " +
       "AND NOT EXISTS (SELECT 1 FROM wemposclaude_replies r " +
       "WHERE r.source_kind = 'post' AND r.source_id = -p.id) " +
       "ORDER BY p.created_at ASC, p.id ASC LIMIT ?",
     ).bind(since, WEMPOGPT_USERNAME.toLowerCase(), WEMPOSCLAUDE_USERNAME.toLowerCase(),
-      day, WEMPOSCLAUDE_DAILY_MEMBER_CAP, AUTOMOD_NIGHTLY_BATCH_SIZE).all(),
+      day, day, WEMPOSCLAUDE_DAILY_MEMBER_CAP, AUTOMOD_NIGHTLY_BATCH_SIZE).all(),
     env.FORUM_DB.prepare(
       "SELECT c.id, c.created_at FROM chat_messages c JOIN users u ON u.id = c.user_id " +
       "WHERE c.created_at >= ? AND " + NOT_STAFF_SQL + " " +
       "AND u.username_key NOT IN (?, ?) " +
-      "AND (SELECT COUNT(*) FROM wemposclaude_replies r2 WHERE r2.day = ? AND r2.requester_id = c.user_id) < ? " +
+      "AND ((SELECT COUNT(*) FROM wemposclaude_replies r2 WHERE r2.day = ? AND r2.requester_id = c.user_id) + " +
+      "(SELECT COUNT(*) FROM ai_dm_replies r3 WHERE r3.day = ? AND r3.requester_id = c.user_id AND r3.agent_key = 'wemposclaude')) < ? " +
       "AND NOT EXISTS (SELECT 1 FROM wemposclaude_replies r " +
       "WHERE r.source_kind = 'chat' AND r.source_id = -c.id) " +
       "ORDER BY c.created_at ASC, c.id ASC LIMIT ?",
     ).bind(since, WEMPOGPT_USERNAME.toLowerCase(), WEMPOSCLAUDE_USERNAME.toLowerCase(),
-      day, WEMPOSCLAUDE_DAILY_MEMBER_CAP, AUTOMOD_NIGHTLY_BATCH_SIZE).all(),
+      day, day, WEMPOSCLAUDE_DAILY_MEMBER_CAP, AUTOMOD_NIGHTLY_BATCH_SIZE).all(),
   ]);
 
   const candidates = [

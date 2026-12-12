@@ -508,7 +508,7 @@ test("nightly sweep skips a member already at the daily cap without starving oth
   db.prepare("INSERT INTO instance_modules (id, enabled, updated_at, updated_by) VALUES ('wemposclaude', 1, ?, NULL)").run(now());
   const day = Math.floor(now() / 86400);
   for (let i = 0; i < 10; i += 1) {
-    db.prepare("INSERT INTO wemposclaude_replies (source_kind, source_id, requester_id, day) VALUES ('post', ?, ?, ?)")
+    db.prepare("INSERT INTO ai_dm_replies (source_kind, source_id, agent_key, requester_id, day) VALUES ('dm', ?, 'wemposclaude', ?, ?)")
       .run(90000 + i, member, day);
   }
   const cappedPost = seedPost(db, { authorId: member, body: "already capped author" });
