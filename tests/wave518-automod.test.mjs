@@ -479,7 +479,7 @@ test("nightly sweep reviews bounded public posts and Chatroom messages, never pr
   db.prepare("INSERT INTO chat_messages (user_id, body, created_at) VALUES (?, ?, ?)")
     .run(member, "public Chatroom message", now());
   const threadId = seedThread(member, other);
-  const privateMessageId = seedDm(threadId, member, "private DM text must never enter AutoMod");
+  seedDm(threadId, member, "private DM text must never enter AutoMod");
 
   const first = await runWemposClaudeNightlyAutoMod(env);
   assert.equal(first.attempted, AUTOMOD_NIGHTLY_BATCH_SIZE);
@@ -494,5 +494,5 @@ test("nightly sweep reviews bounded public posts and Chatroom messages, never pr
   const markers = db.prepare("SELECT source_kind, source_id FROM wemposclaude_replies WHERE source_id < 0").all();
   assert.equal(markers.length, 7);
   assert.ok(markers.every((row) => ["post", "chat"].includes(row.source_kind)));
-  assert.equal(markers.some((row) => Number(row.source_id) === -privateMessageId), false);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM ai_dm_replies").get().n, 0);
 });
