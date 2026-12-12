@@ -452,26 +452,36 @@ export async function runWemposClaudeNightlyAutoMod(env) {
     return { attempted: 0, reported: 0, failed: 0, candidates: 0 };
   }
 
+  const day = Math.floor(nowSeconds() / 86400);
+  const usage = await env.FORUM_DB.prepare(
+    "SELECT COUNT(*) AS count FROM wemposclaude_replies WHERE day = ?",
+  ).bind(day).first();
+  if (Number(usage?.count ?? 0) >= WEMPOSCLAUDE_DAILY_GLOBAL_CAP) {
+    return { attempted: 0, reported: 0, failed: 0, candidates: 0 };
+  }
+
   const since = nowSeconds() - AUTOMOD_NIGHTLY_LOOKBACK_SECONDS;
   const [posts, chats] = await Promise.all([
     env.FORUM_DB.prepare(
       "SELECT p.id, p.created_at FROM posts p JOIN users u ON u.id = p.author_id " +
       "WHERE p.visibility = 'public' AND p.created_at >= ? AND " + NOT_STAFF_SQL + " " +
       "AND u.username_key NOT IN (?, ?) " +
+      "AND (SELECT COUNT(*) FROM wemposclaude_replies r2 WHERE r2.day = ? AND r2.requester_id = p.author_id) < ? " +
       "AND NOT EXISTS (SELECT 1 FROM wemposclaude_replies r " +
       "WHERE r.source_kind = 'post' AND r.source_id = -p.id) " +
       "ORDER BY p.created_at ASC, p.id ASC LIMIT ?",
     ).bind(since, WEMPOGPT_USERNAME.toLowerCase(), WEMPOSCLAUDE_USERNAME.toLowerCase(),
-      AUTOMOD_NIGHTLY_BATCH_SIZE).all(),
+      day, WEMPOSCLAUDE_DAILY_MEMBER_CAP, AUTOMOD_NIGHTLY_BATCH_SIZE).all(),
     env.FORUM_DB.prepare(
       "SELECT c.id, c.created_at FROM chat_messages c JOIN users u ON u.id = c.user_id " +
       "WHERE c.created_at >= ? AND " + NOT_STAFF_SQL + " " +
       "AND u.username_key NOT IN (?, ?) " +
+      "AND (SELECT COUNT(*) FROM wemposclaude_replies r2 WHERE r2.day = ? AND r2.requester_id = c.user_id) < ? " +
       "AND NOT EXISTS (SELECT 1 FROM wemposclaude_replies r " +
       "WHERE r.source_kind = 'chat' AND r.source_id = -c.id) " +
       "ORDER BY c.created_at ASC, c.id ASC LIMIT ?",
     ).bind(since, WEMPOGPT_USERNAME.toLowerCase(), WEMPOSCLAUDE_USERNAME.toLowerCase(),
-      AUTOMOD_NIGHTLY_BATCH_SIZE).all(),
+      day, WEMPOSCLAUDE_DAILY_MEMBER_CAP, AUTOMOD_NIGHTLY_BATCH_SIZE).all(),
   ]);
 
   const candidates = [
@@ -490,7 +500,8 @@ export async function runWemposClaudeNightlyAutoMod(env) {
   for (const source of candidates) {
     try {
       const status = await runWemposClaudeAutoModReview(env, null, source);
-      if (status === "off" || status === "capped-or-seen") break;
+      if (status === "off") break;
+      if (status === "capped-or-seen") continue;
       if (status !== "not-eligible") attempted += 1;
       if (status === "reported") reported += 1;
     } catch (error) {

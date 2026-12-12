@@ -496,3 +496,29 @@ test("nightly sweep reviews bounded public posts and Chatroom messages, never pr
   assert.ok(markers.every((row) => ["post", "chat"].includes(row.source_kind)));
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM ai_dm_replies").get().n, 0);
 });
+
+test("nightly sweep skips a member already at the daily cap without starving other members", async () => {
+  const calls = [];
+  env.AI = { run: async (model, input) => {
+    calls.push({ model, input });
+    return { response: JSON.stringify({
+      decision: "allow", confidence: 0.99, category: "none", reason: "No clear issue",
+    }) };
+  } };
+  db.prepare("INSERT INTO instance_modules (id, enabled, updated_at, updated_by) VALUES ('wemposclaude', 1, ?, NULL)").run(now());
+  const day = Math.floor(now() / 86400);
+  for (let i = 0; i < 10; i += 1) {
+    db.prepare("INSERT INTO wemposclaude_replies (source_kind, source_id, requester_id, day) VALUES ('post', ?, ?, ?)")
+      .run(90000 + i, member, day);
+  }
+  const cappedPost = seedPost(db, { authorId: member, body: "already capped author" });
+  const eligiblePost = seedPost(db, { authorId: other, body: "eligible author" });
+
+  const result = await runWemposClaudeNightlyAutoMod(env);
+  assert.equal(result.attempted, 1);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].input[1].content.includes("eligible author"), true);
+  const markers = db.prepare("SELECT source_id FROM wemposclaude_replies WHERE source_id < 0").all();
+  assert.ok(markers.some((row) => Number(row.source_id) === -eligiblePost));
+  assert.equal(markers.some((row) => Number(row.source_id) === -cappedPost), false);
+});
