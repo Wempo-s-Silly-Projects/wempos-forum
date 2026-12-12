@@ -1408,6 +1408,8 @@
   "modules.desc.search": "በእያንዳንዱ ልጥፍ ውስጥ ያሉትን ቃላት ይፈልጉ።",
   "modules.label.wemposclaude": "WemposClaude ረዳት ቦት",
   "modules.desc.wemposclaude": "ሲጠቀስ ይመልሳል። የተጠቀሰው ጽሑፍ ወደ Cloudflare Workers AI ይላካል።",
+  "modules.label.wempogpt": "WempoGPT assistant",
+  "modules.desc.wempogpt": "Answers when mentioned in the public Chatroom or a private DM. Only the invited conversation is used as context.",
   "admin.section.allReports": "ሪፖርቶች",
   "admin.lede.allReports": "አባላት ሪፖርት ያደረጉት — ልጥፎች፣ መገለጫዎች እና ውይይቶች።",
   "admin.section.chatDmLog": "የቻት እና የግል መልዕክት መዝገብ",

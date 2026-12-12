@@ -1408,6 +1408,8 @@
   "modules.desc.search": "ஒவ்வொரு இடுகையின் உள்ளே உள்ள சொற்களைத் தேடுங்கள்.",
   "modules.label.wemposclaude": "WemposClaude உதவி பாட்",
   "modules.desc.wemposclaude": "குறிப்பிட்டால் பதில் தரும். குறிப்பிட்ட உரை Cloudflare Workers AI-க்கு அனுப்பப்படும்.",
+  "modules.label.wempogpt": "WempoGPT assistant",
+  "modules.desc.wempogpt": "Answers when mentioned in the public Chatroom or a private DM. Only the invited conversation is used as context.",
   "admin.section.allReports": "புகார்கள்",
   "admin.lede.allReports": "உறுப்பினர்கள் புகாரளித்தவை — இடுகைகள், சுயவிவரங்கள் மற்றும் உரையாடல்கள்.",
   "admin.section.chatDmLog": "அரட்டை மற்றும் DM பதிவு",

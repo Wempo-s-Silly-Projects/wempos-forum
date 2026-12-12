@@ -1408,6 +1408,8 @@
   "modules.desc.search": "Di nya siwo le nuŋɔŋlɔ ɖesiaɖe me.",
   "modules.label.wemposclaude": "WemposClaude kpeɖeŋumɔ̃",
   "modules.desc.wemposclaude": "Eɖoa nya ŋu ne woyɔe. Nya si me woyɔe le yina Cloudflare Workers AI.",
+  "modules.label.wempogpt": "WempoGPT assistant",
+  "modules.desc.wempogpt": "Answers when mentioned in the public Chatroom or a private DM. Only the invited conversation is used as context.",
   "admin.section.allReports": "Nutsotsoewo",
   "admin.lede.allReports": "Nu siwo ŋu ha me tɔwo tso nya ɖo — nuŋɔŋlɔwo, ŋutinyawo kple dzeɖoɖowo.",
   "admin.section.chatDmLog": "Dzeɖoɖo kple ɣaɣla gbedasi ƒe agbalẽ",

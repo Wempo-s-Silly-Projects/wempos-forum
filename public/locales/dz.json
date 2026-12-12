@@ -1408,6 +1408,8 @@
   "modules.desc.search": "ཡིག་བཀོད་རེ་རེའི་ནང་ཡོད་པའི་ མིང་ཚིག་ཚུ་འཚོལ།",
   "modules.label.wemposclaude": "WemposClaude གྲོགས་རམ་འཕྲུལ་ཆས།",
   "modules.desc.wemposclaude": "རྟགས་བཀལ་བའི་སྐབས་ ལན་འདེབསཔ་ཨིན། རྟགས་བཀལ་མི་ཡིག་ཆ་ Cloudflare Workers AI ལུ་འགྱོཝ་ཨིན།",
+  "modules.label.wempogpt": "WempoGPT assistant",
+  "modules.desc.wempogpt": "Answers when mentioned in the public Chatroom or a private DM. Only the invited conversation is used as context.",
   "admin.section.allReports": "སྙན་ཞུ།",
   "admin.lede.allReports": "འཐུས་མི་ཚུ་གིས་ སྙན་ཞུ་འབད་མི — ཡིག་བཀོད་དང་ གསལ་སྡུད་ གྲོས་བསྡུར་ཚུ།",
   "admin.section.chatDmLog": "ཁ་སླབ་དང་ ཐད་ཀར་འཕྲིན་དོན་གྱི་ཐོ།",

@@ -27,7 +27,10 @@ import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { makeEnv } from "./helpers/d1.mjs";
 import { call, forgeSession, now, seedPost, seedUser } from "./helpers/seed.mjs";
-import { AUTOMOD_MAX_BAN_HOURS, AUTOMOD_QUEUE_MAX } from "../api/automod.mjs";
+import {
+  AUTOMOD_MAX_BAN_HOURS, AUTOMOD_NIGHTLY_BATCH_SIZE, AUTOMOD_QUEUE_MAX,
+  runWemposClaudeAutoModReview, runWemposClaudeNightlyAutoMod,
+} from "../api/automod.mjs";
 
 // Obviously fake key — never a real one.
 const FAKE_KEY = "fake-automod-key-for-tests-only-0000";
@@ -415,4 +418,107 @@ test("client: the desk lists DM reports and the AutoMod log, with Restore on liv
   assert.equal(findByClass(queue, "report-queue-reason").textContent, "<b>x</b>");
   assert.equal(findByClass(queue, "button").dataset.action, "resolve-dm-report");
   assert.equal(findByClass(createAutoModLog([], doc), "empty-state").className, "empty-state");
+});
+
+
+test("WemposClaude performs high-confidence AutoMod triage inside the Worker", async () => {
+  const calls = [];
+  env.AI = { run: async (model, input) => {
+    calls.push({ model, input });
+    return { response: JSON.stringify({
+      decision: "review", confidence: 0.99, category: "spam", reason: "Repeated promotional spam",
+    }) };
+  } };
+  db.prepare("INSERT INTO instance_modules (id, enabled, updated_at, updated_by) VALUES ('wemposclaude', 1, ?, NULL)").run(now());
+  const postId = seedPost(db, { authorId: member, body: "repeated promotional content" });
+  const result = await runWemposClaudeAutoModReview(env, new Request("https://forum.test"), { kind: "post", id: postId });
+  assert.equal(result, "reported");
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].model, "@cf/ibm-granite/granite-4.0-h-micro");
+  const row = db.prepare("SELECT actor, action, target_type, target_id FROM automod_actions").get();
+  assert.equal(row.actor, "AutoMod");
+  assert.equal(row.action, "report");
+  assert.equal(row.target_type, "post");
+  assert.equal(Number(row.target_id), postId);
+});
+
+test("WemposClaude AutoMod skips staff and leaves uncertain content alone", async () => {
+  const calls = [];
+  env.AI = { run: async (model, input) => {
+    calls.push({ model, input });
+    return { response: JSON.stringify({
+      decision: "allow", confidence: 0.98, category: "none", reason: "No clear issue",
+    }) };
+  } };
+  db.prepare("INSERT INTO instance_modules (id, enabled, updated_at, updated_by) VALUES ('wemposclaude', 1, ?, NULL)").run(now());
+  const staffPost = seedPost(db, { authorId: owner, body: "staff message" });
+  assert.equal(await runWemposClaudeAutoModReview(env, new Request("https://forum.test"), {
+    kind: "post", id: staffPost,
+  }), "not-eligible");
+  const memberPost = seedPost(db, { authorId: member, body: "ordinary conversation" });
+  assert.equal(await runWemposClaudeAutoModReview(env, new Request("https://forum.test"), {
+    kind: "post", id: memberPost,
+  }), "clear-or-uncertain");
+  assert.equal(calls.length, 1);
+  assert.equal(logRows().length, 0);
+});
+
+test("nightly sweep reviews bounded public posts and Chatroom messages, never private DMs", async () => {
+  const calls = [];
+  env.AI = { run: async (model, input) => {
+    calls.push({ model, input });
+    return { response: JSON.stringify({
+      decision: "allow", confidence: 0.99, category: "none", reason: "No clear issue",
+    }) };
+  } };
+  db.prepare("INSERT INTO instance_modules (id, enabled, updated_at, updated_by) VALUES ('wemposclaude', 1, ?, NULL)").run(now());
+
+  for (let i = 0; i < 6; i += 1) {
+    seedPost(db, { authorId: member, body: "public post " + i });
+  }
+  db.prepare("INSERT INTO chat_messages (user_id, body, created_at) VALUES (?, ?, ?)")
+    .run(member, "public Chatroom message", now());
+  const threadId = seedThread(member, other);
+  seedDm(threadId, member, "private DM text must never enter AutoMod");
+
+  const first = await runWemposClaudeNightlyAutoMod(env);
+  assert.equal(first.attempted, AUTOMOD_NIGHTLY_BATCH_SIZE);
+  assert.equal(first.candidates, AUTOMOD_NIGHTLY_BATCH_SIZE);
+  assert.equal(calls.length, AUTOMOD_NIGHTLY_BATCH_SIZE);
+  assert.equal(calls.some((call) => JSON.stringify(call.input).includes("private DM text must never enter AutoMod")), false);
+
+  const second = await runWemposClaudeNightlyAutoMod(env);
+  assert.equal(second.attempted, 2);
+  assert.equal(calls.length, 7);
+
+  const markers = db.prepare("SELECT source_kind, source_id FROM wemposclaude_replies WHERE source_id < 0").all();
+  assert.equal(markers.length, 7);
+  assert.ok(markers.every((row) => ["post", "chat"].includes(row.source_kind)));
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM ai_dm_replies").get().n, 0);
+});
+
+test("nightly sweep skips a member already at the daily cap without starving other members", async () => {
+  const calls = [];
+  env.AI = { run: async (model, input) => {
+    calls.push({ model, input });
+    return { response: JSON.stringify({
+      decision: "allow", confidence: 0.99, category: "none", reason: "No clear issue",
+    }) };
+  } };
+  db.prepare("INSERT INTO instance_modules (id, enabled, updated_at, updated_by) VALUES ('wemposclaude', 1, ?, NULL)").run(now());
+  const day = Math.floor(now() / 86400);
+  for (let i = 0; i < 10; i += 1) {
+    db.prepare("INSERT INTO ai_dm_replies (source_kind, source_id, agent_key, requester_id, day) VALUES ('dm', ?, 'wemposclaude', ?, ?)")
+      .run(90000 + i, member, day);
+  }
+  const cappedPost = seedPost(db, { authorId: member, body: "already capped author" });
+  const eligiblePost = seedPost(db, { authorId: other, body: "eligible author" });
+
+  const result = await runWemposClaudeNightlyAutoMod(env);
+  assert.equal(result.attempted, 1);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].input.messages[1].content.includes("eligible author"), true);
+  const markers = db.prepare("SELECT source_id FROM wemposclaude_replies WHERE source_id < 0").all();
+  assert.ok(markers.some((row) => Number(row.source_id) === -eligiblePost));
+  assert.equal(markers.some((row) => Number(row.source_id) === -cappedPost), false);
 });

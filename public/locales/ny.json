@@ -1408,6 +1408,8 @@
   "modules.desc.search": "Sakani mawu omwe ali mkati mwa uthenga uliwonse.",
   "modules.label.wemposclaude": "WemposClaude bot yothandiza",
   "modules.desc.wemposclaude": "Imayankha mukaitchula. Mawu otchulidwawo amapita ku Cloudflare Workers AI.",
+  "modules.label.wempogpt": "WempoGPT assistant",
+  "modules.desc.wempogpt": "Answers when mentioned in the public Chatroom or a private DM. Only the invited conversation is used as context.",
   "admin.section.allReports": "Madandaulo",
   "admin.lede.allReports": "Zomwe mamembala adandaula — mapositi, mbiri za anthu ndi macheza.",
   "admin.section.chatDmLog": "Mbiri ya macheza ndi mauthenga achinsinsi",

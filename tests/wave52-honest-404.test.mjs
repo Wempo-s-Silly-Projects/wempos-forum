@@ -153,6 +153,7 @@ test("dynamic beta routes run through the Worker while static bundles stay at th
   for (const path of ["/js/*", "/locales/*", "/icons/*", "/styles.css", "/responsive.css", "/og-image.*", "/favicon.ico"]) {
     assert.ok(routes.includes('"!' + path + '"'), path + " stays at the edge");
   }
+
 });
 test("unknown /api/* paths keep their JSON 404", async () => {
   const response = await get("/api/definitely-not-a-route");

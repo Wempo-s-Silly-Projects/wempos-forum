@@ -1408,6 +1408,8 @@
   "modules.desc.search": "Щибаб хъвавуралъуль раъалал рагӏаби ралагьизе.",
   "modules.label.wemposclaude": "WemposClaude кумек бот",
   "modules.desc.wemposclaude": "ЦӀар бахъараб мехалъ жаваб кьола. Текст Cloudflare Workers AI-йде ине.",
+  "modules.label.wempogpt": "WempoGPT assistant",
+  "modules.desc.wempogpt": "Answers when mentioned in the public Chatroom or a private DM. Only the invited conversation is used as context.",
   "admin.section.allReports": "Шикаятал",
   "admin.lede.allReports": "ГӀахьалчагӀаз шикаят гьабураб — постал, профильал ва гара-чӀвари.",
   "admin.section.chatDmLog": "Чаталъул ва хасал кагъатазул журнал",

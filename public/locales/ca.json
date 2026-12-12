@@ -1408,6 +1408,8 @@
   "modules.desc.search": "Cerca les paraules dins de cada publicació.",
   "modules.label.wemposclaude": "Bot d'ajuda WemposClaude",
   "modules.desc.wemposclaude": "Respon quan se l'esmenta. El text esmentat s'envia a Cloudflare Workers AI.",
+  "modules.label.wempogpt": "WempoGPT assistant",
+  "modules.desc.wempogpt": "Answers when mentioned in the public Chatroom or a private DM. Only the invited conversation is used as context.",
   "admin.section.allReports": "Denúncies",
   "admin.lede.allReports": "El que han denunciat els membres: publicacions, perfils i converses.",
   "admin.section.chatDmLog": "Registre del xat i dels missatges directes",

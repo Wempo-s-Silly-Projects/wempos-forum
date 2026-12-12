@@ -1408,6 +1408,8 @@
   "modules.desc.search": "すべての投稿の中の言葉を検索します。",
   "modules.label.wemposclaude": "WemposClaude ヘルパーボット",
   "modules.desc.wemposclaude": "タグ付けされると返信します。タグを含む文章は Cloudflare Workers AI に送られます。",
+  "modules.label.wempogpt": "WempoGPT assistant",
+  "modules.desc.wempogpt": "Answers when mentioned in the public Chatroom or a private DM. Only the invited conversation is used as context.",
   "admin.section.allReports": "通報",
   "admin.lede.allReports": "メンバーが通報したもの — 投稿、プロフィール、会話。",
   "admin.section.chatDmLog": "チャットと DM のログ",

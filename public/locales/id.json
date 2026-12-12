@@ -1408,6 +1408,8 @@
   "modules.desc.search": "Cari kata-kata di dalam setiap postingan.",
   "modules.label.wemposclaude": "Bot pembantu WemposClaude",
   "modules.desc.wemposclaude": "Menjawab saat ditandai. Teks yang menandainya dikirim ke Cloudflare Workers AI.",
+  "modules.label.wempogpt": "WempoGPT assistant",
+  "modules.desc.wempogpt": "Answers when mentioned in the public Chatroom or a private DM. Only the invited conversation is used as context.",
   "admin.section.allReports": "Laporan",
   "admin.lede.allReports": "Yang dilaporkan anggota — postingan, profil, dan percakapan.",
   "admin.section.chatDmLog": "Log chat & DM",

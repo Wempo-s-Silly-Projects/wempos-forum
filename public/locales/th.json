@@ -1408,6 +1408,8 @@
   "modules.desc.search": "ค้นหาคำในทุกโพสต์",
   "modules.label.wemposclaude": "บอตผู้ช่วย WemposClaude",
   "modules.desc.wemposclaude": "ตอบเมื่อถูกแท็ก ข้อความที่แท็กจะถูกส่งไปยัง Cloudflare Workers AI",
+  "modules.label.wempogpt": "WempoGPT assistant",
+  "modules.desc.wempogpt": "Answers when mentioned in the public Chatroom or a private DM. Only the invited conversation is used as context.",
   "admin.section.allReports": "รายงาน",
   "admin.lede.allReports": "สิ่งที่สมาชิกรายงาน — โพสต์ โปรไฟล์ และบทสนทนา",
   "admin.section.chatDmLog": "บันทึกแชทและ DM",

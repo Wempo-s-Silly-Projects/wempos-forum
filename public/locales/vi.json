@@ -1408,6 +1408,8 @@
   "modules.desc.search": "Tìm các từ bên trong mọi bài viết.",
   "modules.label.wemposclaude": "Bot trợ giúp WemposClaude",
   "modules.desc.wemposclaude": "Trả lời khi được gắn thẻ. Văn bản gắn thẻ được gửi tới Cloudflare Workers AI.",
+  "modules.label.wempogpt": "WempoGPT assistant",
+  "modules.desc.wempogpt": "Answers when mentioned in the public Chatroom or a private DM. Only the invited conversation is used as context.",
   "admin.section.allReports": "Báo cáo",
   "admin.lede.allReports": "Những gì thành viên đã báo cáo — bài viết, hồ sơ và cuộc trò chuyện.",
   "admin.section.chatDmLog": "Nhật ký chat và DM",

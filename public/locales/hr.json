@@ -1408,6 +1408,8 @@
   "modules.desc.search": "Pretražite riječi unutar svake objave.",
   "modules.label.wemposclaude": "WemposClaude pomoćni bot",
   "modules.desc.wemposclaude": "Odgovara kad ga označite. Označeni tekst šalje se u Cloudflare Workers AI.",
+  "modules.label.wempogpt": "WempoGPT assistant",
+  "modules.desc.wempogpt": "Answers when mentioned in the public Chatroom or a private DM. Only the invited conversation is used as context.",
   "admin.section.allReports": "Prijave",
   "admin.lede.allReports": "Što su članovi prijavili — objave, profili i razgovori.",
   "admin.section.chatDmLog": "Zapisnik chata i privatnih poruka",

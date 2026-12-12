@@ -91,6 +91,7 @@ export const RATE_LIMIT_BINDINGS = Object.freeze({
   "link-preview": "WRITE_RATE_LIMITER",
   "full-search": "READ_RATE_LIMITER",
   wemposclaude: "WRITE_RATE_LIMITER",
+  wempogpt: "WRITE_RATE_LIMITER",
 });
 
 export const REACTION_VALUES = Object.freeze(["like", "dislike"]);
@@ -166,7 +167,7 @@ export const POST_LOCK_REASON_MAX_CHARS = 200;
 export const EXPORT_SECTION_CAPS = Object.freeze({
   posts: 2000,
   bookmarks: 1000,
-  followedPosts: 1000,
+  followedThreads: 1000,
   blocks: 1000,
   wallPosts: 1000,
   directMessages: 2000,
@@ -270,6 +271,9 @@ export const SEARCH_FTS_EXCERPT_LEAD = 40;
 export const SEARCH_FTS_BACKFILL_BATCH = 500;
 
 export const WEMPOSCLAUDE_USERNAME = "WemposClaude";
+export const WEMPOGPT_USERNAME = "WempoGPT";
+export const WEMPOGPT_DAILY_GLOBAL_CAP = 30;
+export const WEMPOGPT_DAILY_MEMBER_CAP = 3;
 export const WEMPOSCLAUDE_MODEL = "@cf/ibm-granite/granite-4.0-h-micro";
 export const WEMPOSCLAUDE_FREE_NEURONS_PER_DAY = 10000;
 export const WEMPOSCLAUDE_WORST_CASE_NEURONS_PER_CALL = 6;

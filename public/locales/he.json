@@ -1408,6 +1408,8 @@
   "modules.desc.search": "חיפוש המילים בתוך כל פוסט.",
   "modules.label.wemposclaude": "בוט העזרה WemposClaude",
   "modules.desc.wemposclaude": "עונה כשמתייגים אותו. הטקסט המתויג נשלח אל Cloudflare Workers AI.",
+  "modules.label.wempogpt": "WempoGPT assistant",
+  "modules.desc.wempogpt": "Answers when mentioned in the public Chatroom or a private DM. Only the invited conversation is used as context.",
   "admin.section.allReports": "דיווחים",
   "admin.lede.allReports": "מה שחברים דיווחו — פוסטים, פרופילים ושיחות.",
   "admin.section.chatDmLog": "יומן צ׳אט והודעות פרטיות",
