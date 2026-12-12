@@ -582,11 +582,3 @@ path = ["public/js/vendor/driver.js.iife.js", "public/js/vendor/driver.css"]
 precedence = "override"
 SPDX-FileCopyrightText = "Kamran Ahmed"
 SPDX-License-Identifier = "MIT"
-
-# Uploaded audio asset retained without asserting a copyright holder or
-# distribution licence until its original source and terms are verified.
-[[annotations]]
-path = "public/Gentle Stories.mp3"
-precedence = "override"
-SPDX-FileCopyrightText = "NOASSERTION"
-SPDX-License-Identifier = "NOASSERTION"
