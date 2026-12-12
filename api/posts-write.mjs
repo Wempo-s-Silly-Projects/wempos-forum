@@ -308,7 +308,7 @@ export async function handlePostCreateRoute(request, env, url, path, method) {
       await rateLimit(request, env, "image-upload", String(session.user.id));
     }
 
-    await requireCAPRCHA(request, env, fields);
+    await requireCAPTCHA(request, env, fields);
     const now = nowSeconds();
     // A fresh root starts its activity clock at creation time. When it carries
     // attachments it stays hidden until their batch is durable, so a failed

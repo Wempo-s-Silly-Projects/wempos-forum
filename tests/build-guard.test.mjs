@@ -19,6 +19,7 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 import { test } from "node:test";
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { reloadIfStaleBuild } from "../public/js/build-guard.js";
 import { prepareRouteModule } from "../public/js/route-preparation.js";

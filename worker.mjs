@@ -302,8 +302,9 @@ async function maintenanceResponse(request, env) {
       asset = await env.ASSETS.fetch(new Request(new URL(path, url), { method: "GET" }));
     }
   } catch {
+    asset = null;
   }
-  
+
   const headers = securityHeaders(new Headers(asset?.headers));
   headers.set("Cache-Control", "no-store");
   headers.set("X-Content-Type-Options", "nosniff");
