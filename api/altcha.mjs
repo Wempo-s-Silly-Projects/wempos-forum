@@ -28,7 +28,7 @@ import { HttpError, json, rateLimit } from "./core/http.mjs";
 export async function handleAltchaRoutes(request, env, url, path, method) {
   if (path !== "/api/altcha/challenge" || method !== "GET") return null;
   await rateLimit(request, env, "read");
-  const challenge = await createCAPTCHAChallemnge(env);
+  const challenge = await createCAPTCHAChallenge(env);
   if (!challenge) throw new HttpError(404, "Not found.");
   return json(challenge);
 }
