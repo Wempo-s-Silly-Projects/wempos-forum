@@ -303,6 +303,7 @@ async function maintenanceResponse(request, env) {
     }
   } catch {
     asset = null;
+    // The static asset binding is optional; use the inline maintenance page below.
   }
 
   const headers = securityHeaders(new Headers(asset?.headers));
