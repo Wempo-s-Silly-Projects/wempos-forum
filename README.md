@@ -4,128 +4,119 @@
 
 my little small forum you can self host :3 **<https://wempos-forum.com>**.
 
-## Pick your page
+## pages
 
-| You are... | Start here |
+| you are... | start here |
 |---|---|
-| New to the forum, or just browsing | [Using the forum](docs/using-the-forum.md) |
-| An admin or the owner | [Admin and moderation guide](docs/admin-guide.md) |
-| Here to write code or translations | [CONTRIBUTING.md](CONTRIBUTING.md), then [Architecture](docs/architecture.md) |
-| Reporting a security problem | [SECURITY.md](SECURITY.md) (privately, please) |
-| Curious what changed | [CHANGELOG.md](CHANGELOG.md) |
-| An AI agent | [AGENTS.md](AGENTS.md) and [AGENTS-ONBOARDING.md](AGENTS-ONBOARDING.md) |
+| new to the forum, or just browsing | [Using the forum](docs/using-teh-forum.md) |
+| an admin or self-hosting | [Admin and moderation guide](docs/admin-guide.md) |
+| here to write code or translations | [CONTRIBUTING.md](CONTRIBUTING.md), then [Architecture](docs/architecture.md) |
+| reporting a security problem | [SECURITY.md](SECURITY.md) (privately, please) |
+| curious what changed | [CHANGELOG.md](CHANGELOG.md) |
 
-## A quick tour
+## some features 
 
-- **Categories and posts.** General, Game development, Showcase,
-  Help & Bugs, Suggestions, and Updates (news from the
-  admins). Post, reply, quote, react, attach a poll (with an
-  optional closing time), add tags and a short TL;DR, and share a post or
+- **categories and posts** general, game development, showcase,
+  help & bugs, suggestions, and updates (news from the
+  owner and admins). post, reply, quote, like or dislike, attach a poll, add tags and a short TL;DR, and share a post or
   follow it by RSS.
-- **Friendly writing tools.** Drafts save themselves, a live preview shows your
-  post before it goes out, `@` suggests members to mention, `||spoilers||` stay
-  covered until tapped, and you can paste or drop images (up to three per
-  post) or pick from da GIF gallery. Edit history shows what
-  changed, word by word.
-- **Easy reading.** "New" marks on replies you haven't seen, a post
-  at-a-glance strip, a "Jump to" outline on long posts, folding, a reply
-  filter, Read aloud (on-device voices only), and J/K keyboard navigation.
-- **Keeping up.** Subscribe to or mute a post, follow members, sort saved
+- **friendly writing tools** drafts save themselves, a live preview shows your
+  post before it goes out, `@` suggests users to mention, `||spoilers||` stay
+  covered until clicked, and you can paste or drop images (up to three per
+  post) or pick from Da GIF gallery. Edit history shows what
+  changed!
+- **easy reading** "new" marks on replies you haven't seen, a post
+  at-a-glance strip, a "jump to" outline on long posts, folding, a reply
+  filter, read aloud (on-device voices only), and j/k keyboard navigation.
+- **keeping up** subscribe to or mute a post, follow users, sort saved
   posts into folders, save searches, and choose which kinds of notification
-  reach you.
-- **Chat.** A chat button on every page with a global Chatroom, DMs
-  (with reactions and search), and GCs of up to 10 people.
-- **Profiles.** Avatars, bios, pronouns, a custom status, a pinned post,
+  reach you!
+- **chat** a global chatroom, DMs, and GCs of up to 10 people, so you can chat with other forumers without going off-site:3
+- **profiles** with avatars, bios, pronouns, a custom status, a pinned post,
   custom profile styling, milestone badges, recent posts, a wall where
-  friends can leave messages, and private notes only you can see.
-- **Community traditions.** Question of the Day threads from me, a
-  This week page, a staff pick in the Showcase, an all-time leaderboard, and
-  invite links for friends.
-- **Your language.** The whole UI comes in 74 languages, including
-  five right-to-left ones (Arabic, Hebrew, Persian, Urdu and Dhivehi).
-- **Your data, your call.** 2FA, blocking, reporting, and a "Download my
-  data" button. Visits are counted as private daily totals only, and DNT and GPC are respected. See
-  [Using the forum](docs/using-the-forum.md) for the full list.
+  friends can leave messages, and private notes only you can see, you can make your profile as good as you!
+- **community traditions** QOTD posts from me, a
+  this week page, a staff pick in teh showcase, an all-time leaderboard, and
+  invite links for friends!
+- **your language** teh whole UI comes in 74 languages, including
+  five right-to-left ones (arabic, hebrew, persian, urdu and dhivehi).
+- **your data, your rights** 2FA, blocking, reporting, and a "download my
+  data" button along with absolute transparency and peace of mind! visits are counted as private daily totals only, and DNT and GPC are respected. See [Using the forum](docs/using-teh-forum.md) for the full list!
 
-## Running it locally
+## running it locally
 
-You need Node.js 22 or newer and [pnpm](https://pnpm.io). Use pnpm for
-everything.
+you'll need Node.js 22 or newer and [pnpm](https://pnpm.io) (this repo is npm incompatible!)
 
-```sh
+```bash
 pnpm install
 pnpm setup:local
 pnpm dev
 ```
 
 `pnpm setup:local` writes a `.dev.vars` file with random local-only secrets
-(only if it doesn't exist yet) and migrates the local databases. Then open
-http://localhost:8787/setup and create the owner account; it asks for the
-`SETUP_SECRET` value from `.dev.vars`. That file is git-ignored, please keep
-it that way. If you enable optional full-text search on a local forum that already has posts,
-sign in as the owner, open `/search`, and choose **Build the search index** once.
-A newly created search database starts empty; this rebuild imports existing posts.
+(only if it doesn't exist yet) and migrates teh local databases. Then open
+http://localhost:8787/setup and create teh owner account; it asks for teh
+`SETUP_SECRET` value from `.dev.vars`. that file is git-ignored, please keep
+it that way. if you enable optional full-text search on a local forum that already has posts,
+sign in as teh owner, open `/search`, and choose **build teh search index** once.
+a newly created search database starts empty; this rebuild imports existing posts.
 
-## Running the tests
+## running the tests
 
-```sh
+```bash
 pnpm test
 ```
 
-The suite runs in plain Node with an in-memory database, so it doesn't need
-the dev server or any network access.
+the suite runs in plain node with an in-memory database, so it doesn't need
+teh dev server or any network access.
 
-## Deploying (maintainers)
+## deploying (self-hosters)
 
-Deploy only with `pnpm run deploy`, never a bare `wrangler deploy` — the script
-stamps the build with the current commit so browsers know when to load fresh
-code. Database migrations are a separate step. The full steps are in
-[docs/release-checklist.md](docs/release-checklist.md).
+deploy only with `pnpm run deploy`, never EVER a bare `wrangler deploy`, as teh script
+stamps teh build with teh current commit so browsers know when to load fresh
+code. database migrations are a separate step. teh full steps are in
+[docs/release-checklist.md](docs/release-checklist.md) :3
 
-## More docs
+## moar docs
 
-- [Using the forum](docs/using-the-forum.md) — for members and guests
-- [Admin and moderation guide](docs/admin-guide.md) and the
+- [using the forum](docs/using-teh-forum.md) — for users and guests
+- [admin and moderation guide](docs/admin-guide.md) and teh
   [moderation desk reference](docs/moderation.md)
-- [Chat and Who's Online](docs/chat-widget.md)
-- [Architecture overview](docs/architecture.md)
-- [Public API](docs/api.md) — read endpoints, the MCP tool server, discovery
-- [Running your own instance][docs/self-hosting.md) — host your own instance
-- [Translating the forum](docs/translating.md) — help translate it into your language
-- [Release checklist](docs/release-checklist.md) and the
+- [chat and who's online](docs/chat-widget.md)
+- [architecture overview](docs/architecture.md)
+- [public API](docs/api.md) — read endpoints
+- [running your own instance](docs/self-hosting.md) — host your own instance
+- [translating the forum](docs/translating.md) — help translate it into your language
+- [release checklist](docs/release-checklist.md) and teh
   [versioning policy](CONTRIBUTING.md#versioning)
-- [Contributing](CONTRIBUTING.md) · [Security policy](SECURITY.md) ·
-  [Code of Conduct](CODE_OF_CONDUCT.md) · [Changelog](CHANGELOG.md)
-- [Governance](GOVERNANCE.md) · [Roadmap](ROADMAP.md) ·
-  [Security requirements](docs/security-requirements.md) ·
-  [Assurance case](docs/assurance-case.md)
+- [contributing](CONTRIBUTING.md) · [security](SECURITY.md) ·
+  [code of conduct](CODE_OF_CONDUCT.md) · [changelog](CHANGELOG.md)
+- [governance](GOVERNANCE.md) · [roadmap](ROADMAP.md) ·
+  [security requirements](docs/security-requirements.md) ·
+  [assurance case](docs/assurance-case.md)
 
-## Feedback & bugs
+## feedback & bugs
 
-Found a bug or have an suggestion? Open an issue at
+found a bug or have an suggestion? opem an issue at
 <https://github.com/Wempo-s-Silly-Projects/wempos-forum/issues/new/choose>,
 or post on the forum's **Help & Bugs** or **Suggestions**
-boards. Security problems go privately instead — see [SECURITY.md](SECURITY.md).
+boards. security problems go privately instead as described at yeh [SECURITY.md](SECURITY.md).
 
-## License
-
-Wempo's Forum is free software, licensed under the **GNU Affero General Public
-License, version 3 or (at your option) any later version**. The full text is in
-[LICENSE.txt](LICENSE.txt).
-
-Source: <https://github.com/Wempo-s-Silly-Projects/wempos-forum>
+## license
 
 Copyright (C) 2026 ItsWempo
 
-This program is distributed in the hope that it will be useful, but WITHOUT ANY
-WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
-PARTICULAR PURPOSE. See the GNU Affero General Public License for more details.
+This program is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
 
-If you run a modified version that people use over a network, the AGPL
-(section 13) asks you to offer those users the source of the version you're
-running. The footer's **Source code** link does this: it points at the
-repository at the running commit, or at your own instance once you set
-`SOURCE_URL` (see [self-hosting](docs/self-hosting.md#sharing-your-source-code)).
+This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+if you run a modified version that people use over a network, teh AGPL
+(section 13) asks you to offer those users yeh source of teh version you're
+running. teh footer's **Source code** link does this: it points at teh
+repository at teh running commit, or at your own instance once you set
+`SOURCE_URL` (see [self-hosting](docs/self-hosting.md#sharing-your-source-code)) :3
 
 ## Contributors
 <a href="https://github.com/inttter/md-badges/graphs/contributors">

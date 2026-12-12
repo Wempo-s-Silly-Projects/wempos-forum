@@ -23,7 +23,7 @@
 // Each module resolves, in order:
 //   1. env hard-off: MODULE_<ID>=off (id upper-cased, "-" becomes "_"), or
 //      the module's legacy switch (envKill: AUTOMOD_ENABLED,
-//      ANALYTICS_ENABLED, HUMAN_CHECK, SATURDAY_FOOLS) not holding its "on"
+//      ANALYTICS_ENABLED, CAPTCHA, SATURDAY_FOOLS) not holding its "on"
 //      value;
 //   2. setup: a module whose secret is missing stays off (AutoMod's key);
 //   3. the owner's row in instance_modules (desk, PUT /api/admin/modules);
@@ -31,9 +31,9 @@
 // Then dependencies: a module whose dependency resolves off is off too.
 // Defaults equal today's behaviour on wempos-forum.com; every NEW
 // (Discourse-parity) module ships with default "off".
-import { HUMAN_CHECK_MODES } from "../../constants.mjs";
+import { CAPTCHA_MODES } from "../../constants.mjs";
 import { HttpError } from "./http.mjs";
-import { humanCheckMode } from "./human-check.mjs";
+import { captchaMode } from "./captcha.mjs";
 
 export const MODULE_ON = "on";
 export const MODULE_OFF = "off";
@@ -72,11 +72,11 @@ export const MODULES = Object.freeze([
     id: "web-vitals", labelKey: "admin.section.siteHealth", descriptionKey: "modules.desc.webVitals",
     default: MODULE_ON, client: true, paths: Object.freeze(["/api/vitals"]),
   }),
-  // Read-only: HUMAN_CHECK stays the one source of truth (anubis|altcha|off).
+  // Read-only: CAPTCHA stays the one source of truth (anubis|altcha|off).
   entry({
-    id: "human-check", labelKey: "modules.label.humanCheck", descriptionKey: "modules.desc.humanCheck",
-    default: MODULE_ON, envKill: "HUMAN_CHECK", readOnly: true,
-    envAllows: (env) => humanCheckMode(env) !== HUMAN_CHECK_MODES.OFF,
+    id: "captcha", labelKey: "modules.label.captcha", descriptionKey: "modules.desc.captcha",
+    default: MODULE_ON, envKill: "CAPTCHA", readOnly: true,
+    envAllows: (env) => captchaMode(env) !== CAPTCHA_MODES.OFF,
   }),
   entry({
     id: "chat", labelKey: "chat.title", descriptionKey: "modules.desc.chat",

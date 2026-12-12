@@ -34,6 +34,7 @@ import { BOARDS } from "../public/js/boards.js";
 
 const PUBLIC_DIR = new URL("../public/", import.meta.url).pathname;
 const SHELL = readFileSync(join(PUBLIC_DIR, "index.html"), "utf8");
+const WRANGLER = readFileSync(new URL("../wrangler.toml", import.meta.url), "utf8");
 const TYPES = { ".json": "application/json", ".js": "text/javascript", ".css": "text/css", ".txt": "text/plain", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".html": "text/html; charset=utf-8" };
 
 // The platform's ASSETS binding as configured (not_found_handling =
@@ -145,6 +146,14 @@ test("static assets are served unchanged", async () => {
   }
 });
 
+test("dynamic beta routes run through the Worker while static bundles stay at the edge", () => {
+  const routes = WRANGLER.match(/run_worker_first\s*=\s*\[([^\]]+)\]/s)?.[1] || "";
+  assert.match(routes, /["']\*["']/);
+  assert.doesNotMatch(routes, /["']!\/api\/\*["']/);
+  for (const path of ["/js/*", "/locales/*", "/icons/*", "/styles.css", "/responsive.css", "/og-image.*", "/favicon.ico"]) {
+    assert.ok(routes.includes('"!' + path + '"'), path + " stays at the edge");
+  }
+});
 test("unknown /api/* paths keep their JSON 404", async () => {
   const response = await get("/api/definitely-not-a-route");
   assert.equal(response.status, 404);

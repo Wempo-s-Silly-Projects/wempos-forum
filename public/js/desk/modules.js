@@ -20,8 +20,8 @@
 
 // The desk's owner-only Modules page (docs/modules.md): one switch per
 // module from GET /api/admin/modules, saved with PUT. A module the server
-// decides (an env hard-off, missing setup, or read-only like the human
-// check) shows a disabled switch; dependency notes name what a module needs
+// decides (an env hard-off, missing setup, or read-only like the CAPTCHA)
+// shows a disabled switch; dependency notes name what a module needs
 // and what turning it off also turns off. Text is painted with textContent.
 import { api } from "../api.js";
 import { t } from "../i18n.js";

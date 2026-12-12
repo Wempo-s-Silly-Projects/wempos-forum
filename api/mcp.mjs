@@ -38,7 +38,7 @@
 // cap, the word filter, the staff-only updates board, the write/post-write
 // rate-limit tiers keyed by the agent's user id, the visibility law, the
 // guarded INSERTs, and the notification/@mention/subscription fan-out.
-// The human check is the one human gate replaced: the bearer token is the proof.
+// The CAPTCHA is the one human gate replaced here: the bearer token is the proof.
 // Lobby: lobby_read (public) reads the public chat lobby through the SAME
 // shared helpers as GET /api/chat (chat.mjs lobbyMessageRows /
 // lobbyOnlineCount, read-time ban filter included); lobby_post (token-gated)
@@ -66,7 +66,7 @@ import { VIEWABLE_POST_BINDS, canViewPost, viewablePostSql } from "./core/visibi
 import { viewerBlockFilterSql } from "./core/blocks.mjs";
 import { maskSpoilers, maskedExcerpt } from "./core/spoilers.mjs";
 import { siteOrigin } from "./core/site.mjs";
-import { assertSlowModeAllows, withSlowModeGuard } from "./staff-tools.mjs";
+import { assertSlowModeAllows, withSlowModeGuard } from "./admin-tools.mjs";
 import { assertThreadUnlocked } from "./thread-locks.mjs";
 import { syncSearchPosts } from "./search-index.mjs";
 import { isModuleOn } from "./core/modules.mjs";

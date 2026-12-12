@@ -28,8 +28,8 @@
 // the framework's, not an app-owned copy). This leaf re-exports that surface
 // unchanged so every api module imports exactly the way it did — public
 // signatures and messages never moved — and keeps the app-side pieces: the
-// App CSP adjustments and the forum's limiter binding map (the human check
-// lives in human-check.mjs since Batch F).
+// App CSP adjustments and the forum's limiter binding map (the CAPTCHA
+// lives in the CAPTCHA helpers).
 import { parse as parseMediaType } from "content-type";
 import secureJson from "secure-json-parse";
 import { RATE_LIMIT_BINDINGS, WAVESURFER_STYLE_HASH, YOUTUBE_EMBED_ORIGIN } from "../../constants.mjs";

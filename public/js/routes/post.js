@@ -40,7 +40,7 @@ import {
 import { createComposer } from "./composer.js";
 import { t, tn } from "../i18n.js";
 import { prefillQuote } from "../quotes.js";
-import { renderHumanCheckSlots } from "../human-check.js";
+import { renderCAPTCHASlots } from "../captcha.js";
 import { applyCatchUp } from "../catch-up.js";
 import { createThreadGlance, summarizeThread } from "../thread-glance.js";
 import { markThreadStarterReplies, threadStarterId } from "../thread-starter.js";
@@ -241,7 +241,7 @@ async function toggleReplyComposer(button) {
     return;
   }
   // Mini composer under the level-1 reply; replies go to /api/posts/:thatId
-  // with the same human check as every composer.
+  // with the same CAPTCHA as every composer.
   const panel = createComposer("reply", t("post.miniReplyPlaceholder"), t("common.reply"), postId, "reply");
   panel.dataset.replyComposerFor = postId;
   // submitReplyForm reads the FORM's dataset (the thread root it should
@@ -252,7 +252,7 @@ async function toggleReplyComposer(button) {
     panel.querySelector("form").dataset.threadId = String(state.activeRoute.id);
   }
   article.after(panel);
-  await renderHumanCheckSlots(panel);
+  await renderCAPTCHASlots(panel);
 }
 
 async function toggleSubReplies(button) {

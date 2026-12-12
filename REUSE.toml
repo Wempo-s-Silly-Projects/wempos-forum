@@ -102,7 +102,7 @@ SPDX-License-Identifier = "MIT"
 # it wins for this one file (REUSE: the last matching annotation applies);
 # the sha256 is pinned by tests/wave576-web-vitals.test.mjs.
 [[annotations]]
-path = "public/js/vendor/web-vitals.iife.js"
+path = "https://cdn.jsdelivr.net/npm/web-vitals/dist/web-vitals.iife.js"
 precedence = "override"
 SPDX-FileCopyrightText = "Google LLC"
 SPDX-License-Identifier = "Apache-2.0"
@@ -247,7 +247,7 @@ SPDX-FileCopyrightText = "2018 Stephen Shaw"
 SPDX-License-Identifier = "MIT"
 
 [[annotations]]
-path = "public/js/vendor/zzfx.js"
+path = "https://cdn.jsdelivr.net/npm/zzfx@1.4.0/ZzFX.js"
 precedence = "override"
 SPDX-FileCopyrightText = "2019 Frank Force"
 SPDX-License-Identifier = "MIT"
@@ -338,7 +338,7 @@ SPDX-License-Identifier = "MIT"
 
 # WaveSurfer.js 8.1.0 (ESM build), BSD-3-Clause.
 [[annotations]]
-path = "public/js/vendor/wavesurfer.esm.js"
+path = "https://cdn.jsdelivr.net/npm/wavesurfer.js/dist/wavesurfer.esm.js"
 precedence = "override"
 SPDX-FileCopyrightText = "2012-2023 katspaugh and contributors"
 SPDX-License-Identifier = "BSD-3-Clause"

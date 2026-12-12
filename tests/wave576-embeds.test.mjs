@@ -101,7 +101,7 @@ test("embed constants live in constants.mjs and the client mirrors them exactly"
 });
 
 const wavesurferStyleHash = () => {
-  const source = read("public/js/vendor/wavesurfer.esm.js");
+  const source = read("https://cdn.jsdelivr.net/npm/wavesurfer.js/dist/wavesurfer.esm.js");
   const open = "<style${i?` nonce=\"${i}\"`:\"\"}>";
   const start = source.indexOf(open);
   assert.ok(start > 0, "the vendored renderer still injects its one shadow <style>");

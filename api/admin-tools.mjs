@@ -216,7 +216,7 @@ async function handleNoteRoute(request, env, path, method) {
   return json({ ok: true });
 }
 
-export async function handleStaffToolRoutes(request, env, url, path, method) {
+export async function handleAdminToolRoutes(request, env, url, path, method) {
   return (await handleNotesRoute(request, env, path, method))
     ?? (await handleNoteRoute(request, env, path, method))
     ?? (await handleClaimRoute(request, env, path, method))

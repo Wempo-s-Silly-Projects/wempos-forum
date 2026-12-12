@@ -1,9 +1,5 @@
 # Contributing to Wempo's Forum
 
-> **This guide is for humans only.** AI agents: please read
-> [AGENTS.md](AGENTS.md) and [AGENTS-ONBOARDING.md](AGENTS-ONBOARDING.md)
-> instead.
-
 Thanks for wanting to help! Bug fixes, small features, translation fixes and
 doc improvements are all welcome. Please be kind — everyone here follows the
 [Code of Conduct](CODE_OF_CONDUCT.md).
@@ -32,7 +28,7 @@ pnpm check          # lint + the test suite, the same checks CI runs
 ```
 
 `pnpm setup:local` creates `.dev.vars` with random local-only secrets and
-`HUMAN_CHECK=off`, but only if the file doesn't exist yet: it never
+`HUMAN_CHECK=off` (which switches the CAPTCHA off locally), but only if the file doesn't exist yet: it never
 overwrites yours and never prints the values. Then it applies every
 migration to both local databases. Rerun `pnpm run db:migrate:local` after
 pulling new migrations. `.dev.vars` is git-ignored: never commit it, or any

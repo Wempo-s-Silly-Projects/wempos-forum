@@ -49,7 +49,7 @@ const ROOT = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, ROOT), "utf8");
 const ORIGIN = "https://wempos-forum.com";
 const MIGRATION = "migrations/0079_web_vitals.sql";
-const VENDOR_FILE = "public/js/vendor/web-vitals.iife.js";
+const VENDOR_FILE = "https://cdn.jsdelivr.net/npm/web-vitals/dist/web-vitals.iife.js";
 const VENDOR_SHA256 = "1e5e9b9af6b8d71cfef508e5a869c53b4cf2bbccad8c9b5ac664c34e93f6151a";
 const IP = "203.0.113.77";
 const UA = "UA-SENTINEL/9.9 (vitals test)";
@@ -439,7 +439,7 @@ test("app.js starts the collector", () => {
 
 // ---------------------------------------------------------------- vendor + CSP
 
-test("public/js/vendor/web-vitals.iife.js is web-vitals 6.2.3, byte for byte", () => {
+test("https://cdn.jsdelivr.net/npm/web-vitals/dist/web-vitals.iife.js is web-vitals 6.2.3, byte for byte", () => {
   const bytes = readFileSync(new URL(VENDOR_FILE, ROOT));
   assert.equal(createHash("sha256").update(bytes).digest("hex"), VENDOR_SHA256);
   assert.match(bytes.toString("utf8"), /^var webVitals=function/);
@@ -448,7 +448,7 @@ test("public/js/vendor/web-vitals.iife.js is web-vitals 6.2.3, byte for byte", (
 test("REUSE.toml annotates web-vitals as Apache-2.0 (Google LLC), after the vendor glob, and the license text ships", () => {
   const reuse = read("REUSE.toml");
   const blocks = reuse.split("[[annotations]]");
-  const index = blocks.findIndex((part) => part.includes('"public/js/vendor/web-vitals.iife.js"'));
+  const index = blocks.findIndex((part) => part.includes('"https://cdn.jsdelivr.net/npm/web-vitals/dist/web-vitals.iife.js"'));
   const glob = blocks.findIndex((part) => part.includes('"public/js/vendor/**"'));
   assert.ok(index > glob && glob > 0, "the specific block comes after the glob (last match wins)");
   assert.match(blocks[index], /SPDX-License-Identifier = "Apache-2.0"/);
@@ -463,7 +463,7 @@ test("CSP is unchanged and the loader builds a same-origin script element", () =
   assert.deepEqual(scriptSrc, ["'self'"]);
   assert.doesNotMatch(csp, /unsafe-inline|unsafe-eval|cdnjs/);
   assert.match(read("public/js/vitals.js"), /createElement\("script"\)/);
-  assert.equal(WEB_VITALS_SRC, "/js/vendor/web-vitals.iife.js");
+  assert.equal(WEB_VITALS_SRC, "https://cdn.jsdelivr.net/npm/web-vitals/dist/web-vitals.iife.js");
   assert.doesNotMatch(read("public/index.html"), /web-vitals/i);
 });
 

@@ -21,7 +21,7 @@
 // Anonymous Core Web Vitals, so staff can see how fast the site feels
 // (desk → Site health). Nothing runs when the browser sends Global Privacy
 // Control or Do Not Track. Otherwise, once the page is idle, the vendored
-// web-vitals build (public/js/vendor/web-vitals.iife.js, Apache-2.0) loads
+// web-vitals build (https://cdn.jsdelivr.net/npm/web-vitals/dist/web-vitals.iife.js, Apache-2.0) loads
 // as one same-origin script, and when the page is hidden ONE beacon goes to
 // /api/vitals with the landing page's route NAME and the measured values —
 // no URL, no id, no cookie read, no storage, no third party. The server keeps
@@ -30,7 +30,7 @@ import { ROUTE_NAMES, routeForPath } from "./router.js";
 import { siteModuleOn } from "./site-modules.js";
 
 export const VITALS_ENDPOINT = "/api/vitals";
-export const WEB_VITALS_SRC = "/js/vendor/web-vitals.iife.js";
+export const WEB_VITALS_SRC = "https://cdn.jsdelivr.net/npm/web-vitals/dist/web-vitals.iife.js";
 // Mirrors constants.mjs VITALS_METRICS (pinned equal by
 // tests/wave576-web-vitals.test.mjs).
 export const VITALS_METRICS = Object.freeze(["LCP", "INP", "CLS", "FCP", "TTFB"]);
