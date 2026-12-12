@@ -20,6 +20,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { reloadIfStaleBuild } from "../public/js/build-guard.js";
 import { prepareRouteModule } from "../public/js/route-preparation.js";
 
@@ -61,6 +62,7 @@ test("a changed build reloads before importing the lazy route module", async () 
   assert.equal(imports, 0, "a stale build must not import a lazy route module");
 });
 
+test("route rendering checks the served build before importing lazy modules", () => {
   const app = readFileSync(new URL("../public/js/app.js", import.meta.url), "utf8");
   // The probe lives in prepareRouteContext (run alongside the session/setup
   // reads); renderRoute must await that context before any lazy import.
@@ -70,6 +72,7 @@ test("a changed build reloads before importing the lazy route module", async () 
   assert.ok(route.indexOf("prepareRouteContext(") >= 0, "route rendering checks the served build");
   assert.ok(route.indexOf("prepareRouteContext(") < route.indexOf("loadRouteModule(owner)"),
     "the stale-build check runs before importing a lazy route module");
+});
 test("a current route context loads its lazy module", async () => {
   let imports = 0;
   const prepared = await prepareRouteModule({
