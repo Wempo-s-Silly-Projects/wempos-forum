@@ -36,7 +36,7 @@
     "css-tree": "^3.2.1",
     "escape-html": "^1.0.3",
     "file-type": "^22.3.0",
-    "fresh": "^0.5.2",
+    "fresh": "^3.0.0",
     "image-dimensions": "^2.6.0",
     "ipaddr.js": "^2.5.0",
     "secure-json-parse": "^4.1.1",
