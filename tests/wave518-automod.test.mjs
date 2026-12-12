@@ -517,7 +517,7 @@ test("nightly sweep skips a member already at the daily cap without starving oth
   const result = await runWemposClaudeNightlyAutoMod(env);
   assert.equal(result.attempted, 1);
   assert.equal(calls.length, 1);
-  assert.equal(calls[0].input[1].content.includes("eligible author"), true);
+  assert.equal(calls[0].input.messages[1].content.includes("eligible author"), true);
   const markers = db.prepare("SELECT source_id FROM wemposclaude_replies WHERE source_id < 0").all();
   assert.ok(markers.some((row) => Number(row.source_id) === -eligiblePost));
   assert.equal(markers.some((row) => Number(row.source_id) === -cappedPost), false);
