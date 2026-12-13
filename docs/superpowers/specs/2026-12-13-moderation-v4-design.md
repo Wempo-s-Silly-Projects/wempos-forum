@@ -286,8 +286,12 @@ Atomic, with a completion marker:
   (explicit `BEGIN`/`COMMIT` are rejected), and `batch()` is documented as
   one transaction that rolls back entirely on failure
   (developers.cloudflare.com/d1/worker-api/d1-database/#batch, checked
-  2026-12-13). Cloudflare's docs do **not** state outright that a remote
-  `--file` is all-or-nothing, so the ritual proves it before the real run:
+  2026-12-13). For a remote `--file`, the only evidence is Wrangler's own
+  output as shown in developers.cloudflare.com/d1/get-started/ (checked
+  2026-12-13): "Note: if the execution fails to complete, your DB will
+  return to its original state and you can safely retry." That is tool
+  output, not a stated guarantee, so the ritual proves it before the real
+  run:
   the same file with a deliberately failing last statement, run against a
   scratch remote D1 database, must leave no changes. If that can't be
   shown, the script runs instead as a single `batch()` from a one-off
