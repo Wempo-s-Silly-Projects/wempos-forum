@@ -1,6 +1,9 @@
 # Moderation v4: design
 
-Status: approved by the owner (2026-12-13). Nothing here is built yet.
+Status: design approved by the owner (2026-12-13), with the builder's-call
+clarifications folded in the same day. **Spec under owner review: no
+implementation, merge or deploy until the owner signs off on this text.**
+Kept separate from PR #61 (AI reviews) and PR #68.
 
 ## Why
 
@@ -111,6 +114,23 @@ treat the same behaviour the same way. v4 rewrites moderation around **cases**
 - `content_snapshot` TEXT NULL (the text as it was, ≤ 4750 chars; images
   recorded as "[image]" plus the attachment id)
 
+`mod_case_effects` (one row per thing a case changed, so a reversal can undo
+exactly that and nothing else)
+- `id`, `case_id` → `mod_cases.id`
+- `kind` TEXT CHECK IN ('ban', 'ip_ban', 'hide_post', 'hide_reply',
+  'remove_message', 'clear_profile_field')
+- `target_table` TEXT, `target_id` INTEGER, `target_field` TEXT NULL (e.g.
+  `bio`, `status`, `custom_css` for profile clears)
+- `before_value` TEXT NULL (the value the case replaced: prior visibility,
+  prior field text, the removed message body)
+- `after_value` TEXT NULL (the value the case wrote, used as the
+  compare-and-set guard on reversal)
+- `applied_at`, `reverted_at` NULL, `revert_skipped_reason` TEXT NULL
+  (e.g. 'changed_since', 'other_restriction_active')
+
+Every case write path (staff, AutoMod, amend) records its effects in the
+same `db.batch` that applies them. No effect row, no reversal.
+
 Changes to existing tables
 - `bans`: add `case_id` INTEGER NULL. Rows with `case_id IS NULL` created
   before launch are the **v3 archive**.
@@ -143,10 +163,13 @@ so they are easy to tune.
   option on a ban case (reuses `banned_ips`).
 - **Rule-based AutoMod:** opens cases with `source = 'automod'` for
   warnings, content removal and bans of **24 hours or less**. When its rules
-  would ask for longer, it opens a `pending_review` case with the suggested
-  length and applies at most a 24-hour ban meanwhile; a staff member
-  confirms or changes it from the desk. Appeals on automatic cases always go
-  to a human.
+  would ask for longer, it opens a `pending_review` case recording the
+  suggested length. Only AutoMod's own ceiling (a ban of at most 24 hours)
+  is applied meanwhile, and the desk shows it as provisional. Nothing past
+  24 hours is ever enforced until a staff member confirms or changes it
+  (see "Amending a case"). If nobody confirms, the provisional ban simply
+  ends at 24 hours and the case stays in the queue. Appeals on automatic
+  cases always go to a human.
 - **WempoGPT / WemposClaude AI reviews:** unchanged, report-only. A finding
   shows on the desk with a "Turn into case" button that pre-fills a draft
   (reason, severity guess, content snapshot); a human submits it. No AI
@@ -158,8 +181,10 @@ so they are easy to tune.
 
 - **Warning:** next page load shows a full-width notice (case ID, each
   infraction with reason, severity and saved content, the moderator note,
-  "Read the rules"). Posting, replying and chatting are blocked until the
-  member clicks **"I understand"**; reading is not blocked.
+  "Read the rules", "Appeal"). Posting, replying and chatting are blocked
+  until the member clicks **"I understand"** or an appeal on that warning
+  is resolved in their favour; reading is not blocked. The member can
+  appeal before acknowledging, and an open appeal does not lift the block.
 - **Ban:** the ban screen is rebuilt in the Polytoria shape: case ID,
   "Banned for N days" (or "Permanently banned"), each infraction, the
   moderator note, the exact date and time it ends (in the member's locale
@@ -187,49 +212,89 @@ so they are easy to tune.
 
 ## Launch-day reset (migration `0101_moderation_v4_reset.sql`)
 
-- `UPDATE bans SET revoked_at = <launch>, revocation_reason = 'v4 reset'
-  WHERE revoked_at IS NULL` (applies to timed and permanent bans).
-- Delete `banned_ips` rows for those bans (an IP ban without a live ban is
-  meaningless; the ban rows themselves keep the record).
-- Pending appeals on archived bans: `status = 'denied'` is wrong, so add a
-  `'closed'` status meaning "resolved by reset".
+What it does:
+- Revokes every legacy active ban: `bans` rows with `case_id IS NULL`,
+  `revoked_at IS NULL` and `created_at` before a launch cutoff written into
+  the file as a literal timestamp (timed and permanent alike), with
+  `revocation_reason = 'v4 reset'`.
+- Deletes only the `banned_ips` rows whose `ban_id` is one of those revoked
+  bans. `banned_ips` is already keyed per ban (`0030_ip_bans.sql`), so an
+  IP still covered by any other live ban stays blocked.
+- Closes pending appeals on those bans with a new `'closed'` status
+  ("resolved by reset"), not `'denied'`.
+- Touches nothing else: no v4 case, no `case_id` ban row, no thread locks,
+  thread mutes or member blocks, no content.
 - No notice to members about the reset.
-- Applied only under the NAME-PRESENCE ritual (name checked in
-  `d1_migrations` before and after).
 
-## Builder's calls (settled during review; owner may override)
+Safeguards:
+- **Run-once guard.** `0100` creates a one-row `mod_v4_reset` marker table.
+  Every statement in `0101` is conditioned on the marker being absent, and
+  the last statement writes it. A rerun, a renamed copy, or a manual paste
+  of the file is a no-op.
+- **Not a side effect of other deploys.** `0101` is not committed to
+  `migrations/` alongside `0100`. It lands in its own launch commit, after
+  `0100` is applied and the v4 code is live, so a later unrelated
+  `migrations apply` can never pick it up by accident.
+- **Ritual.** Applied only under the NAME-PRESENCE ritual, as its own step:
+  before applying, `d1_migrations list` must show `0101` as the *only*
+  pending migration; `0100` must be present by name; after, `0101` must be
+  present by name and the marker row must exist. Counts of revoked rows are
+  recorded before and after for the report, never used as the check.
+- `0100` itself changes no existing ban or restriction; it only adds tables,
+  columns and the marker table.
+
+## Builder's calls (owner-approved 2026-12-13, with clarifications)
 
 - **AutoMod runner protocol.** AutoMod's rules live in a separate local
   runner that polls `/api/automod/queue` and POSTs
   `{type, id, action: hide|ban|report, reason, ban_hours}`
-  (`api/automod.mjs`). v4 extends that contract without breaking it:
-  optional `category`, `severity` and `suggested_hours` fields. When they're
-  missing (old runner), the worker maps: `reason` → `other` with the text as
-  the moderator note, severity from `ban_hours` (none → light, ≤24h →
-  moderate, longer → severe). `ban_hours > 24` → `pending_review` with a
-  24-hour ban meanwhile. Updating the runner to send the new fields is the
-  owner's job, outside this repo.
-- **Overturn = full undo.** Overturning a case, or approving its appeal
-  (same thing), revokes its `bans` row and IP rows, restores the content it
-  removed, and makes its points count zero. The desk's existing Unban and
-  Restore controls, used on a case-linked ban or content, go through the
-  case overturn, so case and ban row never drift. They stay as they are for
-  anything outside a case.
+  (`api/automod.mjs`). v4 keeps that contract working unchanged and adds
+  optional `category`, `severity` and `suggested_hours` fields. Defaults
+  when they're missing (old runner): category `other`; severity from
+  `ban_hours` (none → light, ≤ 24h → moderate, longer → severe); length
+  from `ban_hours`. When the category is `other` (sent or defaulted), the
+  runner's `reason` text fills the required explanation
+  (`mod_infractions.details`, trimmed to 500 chars) **and** is kept as the
+  moderator note. Anything over 24 hours waits for staff review as
+  described under "Who can do what": never enforced past 24h on its own.
+  Updating the runner to send the new fields is the owner's job, outside
+  this repo.
+- **Overturn = full undo, of this case only.** Overturning a case, or
+  approving its appeal (same thing), reverses the effects recorded in
+  `mod_case_effects` for that case, and only those:
+  - its `bans` row is revoked and its own `banned_ips` rows deleted. An IP
+    stays blocked while any other live ban (from another case or a manual
+    staff action) still has a row for it;
+  - content is restored only if it still holds the value the case wrote
+    (`after_value`). If it has since been hidden, edited, deleted or
+    restored by something else, the effect is skipped and marked
+    `changed_since`, and the desk lists what was skipped;
+  - its points count zero.
+  The desk's existing Unban and Restore controls, used on a case-linked ban
+  or content, go through the case overturn, so case and ban row never
+  drift. They stay as they are for anything outside a case.
 - **Amending a case.** Notes can be edited any time. On an `active` ban
-  case, staff can amend the outcome or length with a required reason. The
-  `bans` row updates in the same batch, and the mod log records before and
-  after. `pending_review` confirmation is an amend.
+  case, staff can amend the outcome or length; a reason is required. The
+  `bans` row and the case's effect rows update in the same batch, and the
+  mod log keeps the before and after values. Confirming (or changing) a
+  `pending_review` AutoMod case is an amend, with the same rules.
 - **Removing content, per kind.** Each kind uses its surface's existing staff
   removal: posts and replies are hidden (visibility `hidden`), lobby, wall
   and group-DM messages are removed the way staff remove them today, and
-  profile fields (bio, status, custom CSS) are cleared. DM content can be
-  snapshotted only from a reported DM, matching today's privacy rule. No
-  case can pull unreported private messages.
-- **Reset scope.** `0100` and `0101` ship and apply together. `0101`
-  revokes only `bans` rows with `case_id IS NULL`, as a second guard.
-- **Warning appeals.** Warned members appeal while signed in, from "My
-  moderation history" (a signed-in route). Ban appeals keep the
-  session-less form.
+  profile fields (bio, status, custom CSS) are cleared. Each removal saves
+  enough in `mod_case_effects.before_value` to put it back, and reversal is
+  compare-and-set against `after_value`, so it never overwrites a newer
+  change. DM content can be snapshotted only from a reported DM, matching
+  today's privacy rule. No case can pull unreported private messages.
+- **Reset scope.** Two migrations: `0100` (schema) and `0101` (reset),
+  applied in the same launch window but as separate steps, with the guards
+  in "Launch-day reset". `0101` revokes only legacy active bans
+  (`case_id IS NULL`) and never touches v4 cases or other restrictions.
+- **Warning appeals.** Warned members appeal while signed in, from the
+  warning notice or "My moderation history" (a signed-in route), and can do
+  so before clicking "I understand". Writing stays blocked until they
+  acknowledge or the appeal is resolved in their favour (which overturns the
+  case). Ban appeals keep the session-less form.
 
 ## Owner decisions
 
@@ -247,5 +312,9 @@ so they are easy to tune.
 - Public ID generation (random, retried on collision).
 - Test plan: visibility-law sweep (`tests/wave40-cross-route-visibility`)
   must stay green; new tests for points window, ladder, AutoMod 24-hour cap,
-  pending review, reset migration, appeal routing, warning acknowledgement
-  gating writes.
+  pending review (nothing past 24h enforced before confirmation), old-runner
+  defaults (`other` gets `details` from the reason), reset migration (run
+  twice = no-op; leaves v4 ban rows, other live bans' IP rows, thread locks
+  and mutes untouched), overturn reversing only its own effects (content
+  changed since is skipped; shared IP stays blocked), appeal routing,
+  warning appeals before acknowledgement, and acknowledgement gating writes.
