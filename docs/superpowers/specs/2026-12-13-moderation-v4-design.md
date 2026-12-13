@@ -351,9 +351,15 @@ Armed by `0100`, atomic, with a completion marker:
   **first** run. That is what the gates below are for.
 
 Gates (all required, in order, under the `wempos-forum-ritual` skill):
-1. Explicit owner approval for this run, in their own words.
-2. Target database verified by name and id against `wrangler.toml`
-   (production `wempo-forum-data`), not inferred.
+1. Explicit owner approval for this run, on this environment, in their own
+   words.
+2. Target database verified by name **and** id against
+   `origin/release:wrangler.toml` (the production config; checked
+   2026-12-13: `wempo-forum-data`, id `e648d306-2c2b-4ddc-aaf1-cef2e023a88c`),
+   read with `git show origin/release:wrangler.toml` after a fresh fetch,
+   never from the working tree. `main`'s `wrangler.toml` is the **beta**
+   config (`wempos-forum-beta`, `wempo-forum-data-beta`) and must not be
+   used for a production run.
 3. v4 confirmed live: `/api/version` reports the release SHA that contains
    v4, and the case API answers.
 4. NAME-PRESENCE: `0100_moderation_v4` present by name in `d1_migrations`;
@@ -366,6 +372,21 @@ Gates (all required, in order, under the `wempos-forum-ritual` skill):
    revoked with `'v4 reset'`; those IP rows gone and no others; those
    appeals `'closed'`; v4 case-linked bans unchanged. Counts are reported,
    never used as the pass check.
+
+Beta and production are separate procedures:
+- **Migration `0100`.** Reaching beta: applied to `wempo-forum-data-beta`
+  through the normal `main` flow and its own ritual. Reaching production:
+  only after the release gate, under the NAME-PRESENCE ritual against the
+  production database. Applying `0100` anywhere **arms** that database; it
+  never runs the reset.
+- **Reset script.** Never part of any deploy, migration run or Workers
+  Build, on either environment. A beta reset and a production reset are
+  two separate runs, each needing its **own** explicit owner approval and
+  all seven gates against that environment's own config (beta: `main`'s
+  `wrangler.toml`; production: `origin/release:wrangler.toml`). `0100`
+  reaching beta never implicitly authorises a beta reset, and a beta reset
+  never authorises a production one.
+- The reset script stays a separate file from the schema migration.
 
 Recovery (written into the ritual before the run, not improvised):
 - **The run fails and `completed_at` is still NULL.** The transaction
