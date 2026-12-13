@@ -281,11 +281,25 @@ What it does:
 
 Atomic, with a completion marker:
 - `0100` creates the one-row `mod_v4_reset` marker table (empty).
-- The script runs as **one** D1 call (`wrangler d1 execute --file`, which
-  D1 runs as a single transaction): every statement is conditioned on the
-  marker row being absent, and the last statement inserts it. Either all of
-  it commits, marker included, or none of it does. A partial failure rolls
-  back to "not run", which is a safe state to retry from, never "half run".
+- The script runs as **one** D1 call (`wrangler d1 execute --remote
+  --file`). D1 runs each request in a transaction it manages itself
+  (explicit `BEGIN`/`COMMIT` are rejected), and `batch()` is documented as
+  one transaction that rolls back entirely on failure
+  (developers.cloudflare.com/d1/worker-api/d1-database/#batch, checked
+  2026-12-13). Cloudflare's docs do **not** state outright that a remote
+  `--file` is all-or-nothing, so the ritual proves it before the real run:
+  the same file with a deliberately failing last statement, run against a
+  scratch remote D1 database, must leave no changes. If that can't be
+  shown, the script runs instead as a single `batch()` from a one-off
+  owner-run script, which is documented as atomic.
+- Every statement is conditioned on the marker row being absent, and the
+  last statement inserts it, so the marker commits only with the rest.
+- Belt and braces: each statement is also convergent on its own (revoke
+  only `revoked_at IS NULL` legacy rows; delete IP rows and close appeals
+  keyed on bans already carrying `revocation_reason = 'v4 reset'`). Even if
+  atomicity ever failed, a retry would finish the same job instead of
+  doubling it. A partial failure therefore never leaves an unsafe retry
+  state.
 - What the marker can and can't do: it stops a **repeat** execution once
   the first run has committed. It cannot stop an early or mistaken
   **first** run. That is what the gates below are for.
