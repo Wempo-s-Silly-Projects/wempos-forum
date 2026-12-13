@@ -1,7 +1,8 @@
 # Moderation v4: design
 
 Status: design approved by the owner (2026-12-13), with the builder's-call
-clarifications folded in the same day. **Spec under owner review: no
+clarifications and the owner's second review (effect ownership, reset
+atomicity and location, appeals schema) folded in the same day. **Spec under owner review: no
 implementation, merge or deploy until the owner signs off on this text.**
 Kept separate from PR #61 (AI reviews) and PR #68.
 
@@ -59,8 +60,9 @@ treat the same behaviour the same way. v4 rewrites moderation around **cases**
 - The visibility law (`api/core/visibility.mjs`, `ACTIVE_BAN_SQL`) reads the
   `bans` table. An active ban hides all of that member's content at read
   time. v4 must keep `bans` as the enforcement row so that law keeps working.
-- Production schema/data changes only via a migration applied under the full
-  NAME-PRESENCE ritual. The reset is such a migration.
+- Production schema/data changes only under the full NAME-PRESENCE ritual:
+  `0100` as a migration, the reset as a ritual-only script in `docs/sql/`
+  (see "Launch-day reset").
 - Migration numbers: PR #61 takes `0099`; v4 starts at `0100` (renumber if
   merge order changes).
 - Staff = admin or owner (`api/core/roles.mjs`). Staff cannot be the target
@@ -114,28 +116,74 @@ treat the same behaviour the same way. v4 rewrites moderation around **cases**
 - `content_snapshot` TEXT NULL (the text as it was, ≤ 4750 chars; images
   recorded as "[image]" plus the attachment id)
 
-`mod_case_effects` (one row per thing a case changed, so a reversal can undo
-exactly that and nothing else)
-- `id`, `case_id` → `mod_cases.id`
+`mod_holds` (who is keeping a restriction in place; the ownership ledger)
+
+A restriction on a piece of content (a hidden post or reply, a cleared
+profile field) can be wanted by several owners at once: two cases, a manual
+staff hide, an AutoMod hide outside a case, or a WemposClaude post action
+that the owner has separately authorised. Each owner holds its own row; the
+restriction lifts only when the last active hold is released.
+- `id`; `target_kind` TEXT CHECK IN ('post', 'reply', 'profile_field');
+  `target_id` INTEGER; `target_field` TEXT NULL (`bio`, `status`,
+  `custom_css` for profile fields, else NULL)
+- `holder_kind` TEXT CHECK IN ('case', 'staff', 'automod', 'wemposclaude',
+  'legacy'); `holder_id` INTEGER NULL (case id, staff user id,
+  `automod_actions.id`, the WemposClaude action's id; NULL for legacy)
+- `created_at`, `released_at` NULL, `released_by` NULL,
+  `release_reason` TEXT NULL
+- Partial UNIQUE index on (`target_kind`, `target_id`, `target_field`,
+  `holder_kind`, `holder_id`) WHERE `released_at IS NULL`: one live hold per
+  owner per target, so a repeated hide by the same owner is a no-op.
+- **Every** path that hides or clears content writes its hold in the same
+  `db.batch` as the change: the case flow, the desk's existing Hide, the
+  report-queue hide (`api/reports.mjs`), the bulk member hide
+  (`api/mod-tools.mjs`), AutoMod hides (`api/automod.mjs`), and any
+  WemposClaude post action authorised in #61 or later. A path that hides
+  without writing a hold fails review; a test sweeps for `visibility =
+  'hidden'` writes without one. Hiding something already hidden still
+  writes the new owner's hold.
+- **Legacy holds.** `0100` inserts one `legacy` hold for every post and
+  reply that is moderation-hidden at apply time (`visibility = 'hidden' AND
+  staged_at IS NULL`; scheduled drafts are the author's, not moderation).
+  So no v4 reversal can ever un-hide something hidden before v4. Releasing
+  a legacy hold is a deliberate staff Restore.
+- Bans already have per-owner rows (`bans`, and `banned_ips` keyed per ban
+  in `0030_ip_bans.sql`), so they need no hold: a ban's own rows are its
+  hold.
+
+`mod_case_effects` (what one case changed, with the values to put back)
+- `id`, `case_id` → `mod_cases.id`; `hold_id` NULL → `mod_holds.id`
 - `kind` TEXT CHECK IN ('ban', 'ip_ban', 'hide_post', 'hide_reply',
   'remove_message', 'clear_profile_field')
-- `target_table` TEXT, `target_id` INTEGER, `target_field` TEXT NULL (e.g.
-  `bio`, `status`, `custom_css` for profile clears)
-- `before_value` TEXT NULL (the value the case replaced: prior visibility,
-  prior field text, the removed message body)
-- `after_value` TEXT NULL (the value the case wrote, used as the
-  compare-and-set guard on reversal)
+- `target_table`, `target_id`, `target_field` NULL
+- `before_value` TEXT NULL (prior visibility or field text; for a removed
+  message, the snapshot)
+- `target_version` TEXT NULL (the content's version when the case acted:
+  `posts.edited_at` / the reply's equivalent, or the field's text for
+  profile fields)
 - `applied_at`, `reverted_at` NULL, `revert_skipped_reason` TEXT NULL
-  (e.g. 'changed_since', 'other_restriction_active')
+  CHECK IN ('held_by_other', 'changed_since', 'not_restorable')
 
-Every case write path (staff, AutoMod, amend) records its effects in the
-same `db.batch` that applies them. No effect row, no reversal.
+Every case write path (staff, AutoMod, amend) records its effects and holds
+in the same `db.batch` that applies them. No effect row, no reversal.
 
 Changes to existing tables
 - `bans`: add `case_id` INTEGER NULL. Rows with `case_id IS NULL` created
   before launch are the **v3 archive**.
-- `appeals`: allow `kind = 'case'` with a `case_id` column. Existing kinds
-  stay for archive rows.
+- `appeals`: verified against the live schema. `0029_vision_auto_mod.sql`
+  created it with `kind CHECK IN ('auto_image', 'auto_text', 'ban')` and
+  `status CHECK IN ('pending', 'approved', 'denied')`, plus
+  `UNIQUE (user_id, action_id)` and `UNIQUE (user_id, ban_id)`; no later
+  migration changed it (`0039` only deleted rows) and no table references
+  it. SQLite cannot widen a CHECK in place, so `0100` **rebuilds** `appeals`
+  the way `0036` rebuilt `notifications`: stash the `sqlite_sequence`
+  headroom, create `appeals_new` with `kind` adding `'case'`, `status`
+  adding `'closed'`, a nullable `case_id` and `UNIQUE (user_id, case_id)`,
+  copy every row, drop, rename, restore `idx_appeals_status` and the
+  sequence. Existing kinds and statuses stay valid for archive rows. A
+  migration test asserts, on a database built from every migration, that
+  inserting `kind = 'case'` and setting `status = 'closed'` both succeed,
+  and that row count and max id are unchanged by the rebuild.
 
 Points that count: the sum of `points` over a member's infractions in
 `active` cases created in the last 90 days. Overturned cases count zero.
@@ -167,8 +215,9 @@ so they are easy to tune.
   suggested length. Only AutoMod's own ceiling (a ban of at most 24 hours)
   is applied meanwhile, and the desk shows it as provisional. Nothing past
   24 hours is ever enforced until a staff member confirms or changes it
-  (see "Amending a case"). If nobody confirms, the provisional ban simply
-  ends at 24 hours and the case stays in the queue. Appeals on automatic
+  (see "Amending a case"). If nobody confirms, the provisional ban expires
+  naturally at 24 hours and the case stays pending in the queue: no
+  automatic extension, escalation or enforcement of the suggested length. Appeals on automatic
   cases always go to a human.
 - **WempoGPT / WemposClaude AI reviews:** unchanged, report-only. A finding
   shows on the desk with a "Turn into case" button that pre-fills a draft
@@ -210,7 +259,11 @@ so they are easy to tune.
 - **Mod log:** every case, edit, overturn and appeal decision, with actor
   (staff name or "AutoMod").
 
-## Launch-day reset (migration `0101_moderation_v4_reset.sql`)
+## Launch-day reset (ritual-only script `docs/sql/moderation-v4-reset.sql`)
+
+The reset is **not a migration**. It lives in `docs/sql/` (one-off scripts,
+never read by `wrangler d1 migrations apply`), so no routine migration run
+or unrelated deploy can ever apply it. `0100` stays in `migrations/`.
 
 What it does:
 - Revokes every legacy active ban: `bans` rows with `case_id IS NULL`,
@@ -218,30 +271,40 @@ What it does:
   the file as a literal timestamp (timed and permanent alike), with
   `revocation_reason = 'v4 reset'`.
 - Deletes only the `banned_ips` rows whose `ban_id` is one of those revoked
-  bans. `banned_ips` is already keyed per ban (`0030_ip_bans.sql`), so an
-  IP still covered by any other live ban stays blocked.
-- Closes pending appeals on those bans with a new `'closed'` status
+  bans. `banned_ips` is keyed per ban, so an IP still covered by any other
+  live ban stays blocked.
+- Closes pending appeals on those bans with the `'closed'` status
   ("resolved by reset"), not `'denied'`.
-- Touches nothing else: no v4 case, no `case_id` ban row, no thread locks,
-  thread mutes or member blocks, no content.
+- Touches nothing else: no v4 case or `case_id` ban row, no `mod_holds`, no
+  content, no thread locks, thread mutes or member blocks.
 - No notice to members about the reset.
 
-Safeguards:
-- **Run-once guard.** `0100` creates a one-row `mod_v4_reset` marker table.
-  Every statement in `0101` is conditioned on the marker being absent, and
-  the last statement writes it. A rerun, a renamed copy, or a manual paste
-  of the file is a no-op.
-- **Not a side effect of other deploys.** `0101` is not committed to
-  `migrations/` alongside `0100`. It lands in its own launch commit, after
-  `0100` is applied and the v4 code is live, so a later unrelated
-  `migrations apply` can never pick it up by accident.
-- **Ritual.** Applied only under the NAME-PRESENCE ritual, as its own step:
-  before applying, `d1_migrations list` must show `0101` as the *only*
-  pending migration; `0100` must be present by name; after, `0101` must be
-  present by name and the marker row must exist. Counts of revoked rows are
-  recorded before and after for the report, never used as the check.
-- `0100` itself changes no existing ban or restriction; it only adds tables,
-  columns and the marker table.
+Atomic, with a completion marker:
+- `0100` creates the one-row `mod_v4_reset` marker table (empty).
+- The script runs as **one** D1 call (`wrangler d1 execute --file`, which
+  D1 runs as a single transaction): every statement is conditioned on the
+  marker row being absent, and the last statement inserts it. Either all of
+  it commits, marker included, or none of it does. A partial failure rolls
+  back to "not run", which is a safe state to retry from, never "half run".
+- What the marker can and can't do: it stops a **repeat** execution once
+  the first run has committed. It cannot stop an early or mistaken
+  **first** run. That is what the gates below are for.
+
+Gates (all required, in order, under the `wempos-forum-ritual` skill):
+1. Explicit owner approval for this run, in their own words.
+2. Target database verified by name and id against `wrangler.toml`
+   (production `wempo-forum-data`), not inferred.
+3. v4 confirmed live: `/api/version` reports the release SHA that contains
+   v4, and the case API answers.
+4. NAME-PRESENCE: `0100_moderation_v4` present by name in `d1_migrations`;
+   marker table exists and is empty.
+5. Before snapshot: the ids of the bans, IP rows and appeals the script
+   will touch (a read-only `SELECT` with the same conditions).
+6. Run the script once.
+7. After verification: marker row present; exactly the snapshotted ban ids
+   revoked with `'v4 reset'`; those IP rows gone and no others; those
+   appeals `'closed'`; v4 case-linked bans unchanged. Counts are reported,
+   never used as the pass check.
 
 ## Builder's calls (owner-approved 2026-12-13, with clarifications)
 
@@ -260,35 +323,42 @@ Safeguards:
   Updating the runner to send the new fields is the owner's job, outside
   this repo.
 - **Overturn = full undo, of this case only.** Overturning a case, or
-  approving its appeal (same thing), reverses the effects recorded in
-  `mod_case_effects` for that case, and only those:
+  approving its appeal (same thing), releases what that case owns and
+  nothing else:
   - its `bans` row is revoked and its own `banned_ips` rows deleted. An IP
-    stays blocked while any other live ban (from another case or a manual
-    staff action) still has a row for it;
-  - content is restored only if it still holds the value the case wrote
-    (`after_value`). If it has since been hidden, edited, deleted or
-    restored by something else, the effect is skipped and marked
-    `changed_since`, and the desk lists what was skipped;
+    stays blocked while any other live ban (another case, a manual staff
+    ban) still has a row for it;
+  - each content hold it owns is released. The content is restored only if
+    **no other active hold** remains on it (another case, an independent
+    staff hide, AutoMod, an authorised WemposClaude action, or a legacy
+    hold) **and** its version still matches `target_version` (not edited,
+    deleted or restored since). Otherwise the effect is skipped with
+    `held_by_other` or `changed_since`, the restriction stays, and the desk
+    lists what was skipped and who still holds it;
   - its points count zero.
-  The desk's existing Unban and Restore controls, used on a case-linked ban
-  or content, go through the case overturn, so case and ban row never
-  drift. They stay as they are for anything outside a case.
+  The desk's existing Unban and Restore controls, used on a case-linked ban,
+  go through the case overturn, so case and ban row never drift. Restore on
+  content releases only the staff/legacy holds; if a case still holds it,
+  the desk names the case instead of un-hiding.
 - **Amending a case.** Notes can be edited any time. On an `active` ban
   case, staff can amend the outcome or length; a reason is required. The
   `bans` row and the case's effect rows update in the same batch, and the
   mod log keeps the before and after values. Confirming (or changing) a
   `pending_review` AutoMod case is an amend, with the same rules.
 - **Removing content, per kind.** Each kind uses its surface's existing staff
-  removal: posts and replies are hidden (visibility `hidden`), lobby, wall
-  and group-DM messages are removed the way staff remove them today, and
-  profile fields (bio, status, custom CSS) are cleared. Each removal saves
-  enough in `mod_case_effects.before_value` to put it back, and reversal is
-  compare-and-set against `after_value`, so it never overwrites a newer
-  change. DM content can be snapshotted only from a reported DM, matching
-  today's privacy rule. No case can pull unreported private messages.
-- **Reset scope.** Two migrations: `0100` (schema) and `0101` (reset),
-  applied in the same launch window but as separate steps, with the guards
-  in "Launch-day reset". `0101` revokes only legacy active bans
+  removal: posts and replies are hidden (visibility `hidden`) with a hold,
+  profile fields (bio, status, custom CSS) are cleared with a hold, and
+  lobby, wall and group-DM messages are removed the way staff remove them
+  today (a hard delete, e.g. `api/chat.mjs`). A deleted message can't come
+  back without re-creating rows, so its effect is recorded as
+  `not_restorable`: the case keeps the snapshot as the record, and an
+  overturn says so rather than pretending to restore it. Snapshots are kept
+  for every kind. DM content can be snapshotted only from a reported DM,
+  matching today's privacy rule. No case can pull unreported private
+  messages.
+- **Reset scope.** `0100` (schema, in `migrations/`) and the reset script
+  (in `docs/sql/`, ritual-only), with the atomicity and gates in
+  "Launch-day reset". The reset revokes only legacy active bans
   (`case_id IS NULL`) and never touches v4 cases or other restrictions.
 - **Warning appeals.** Warned members appeal while signed in, from the
   warning notice or "My moderation history" (a signed-in route), and can do
@@ -301,7 +371,7 @@ Safeguards:
 1. **Old content comes back.** The reset restores content that was hidden
    only because its author was banned (that's automatic: it's a read-time
    filter on active bans). Individually moderated content stays hidden.
-   `0101` is a plain revoke, with no extra hide pass.
+   The reset script is a plain revoke, with no extra hide pass.
 2. **Categories:** all nine as listed. `other` requires a written
    explanation (`mod_infractions.details`).
 
@@ -313,8 +383,18 @@ Safeguards:
 - Test plan: visibility-law sweep (`tests/wave40-cross-route-visibility`)
   must stay green; new tests for points window, ladder, AutoMod 24-hour cap,
   pending review (nothing past 24h enforced before confirmation), old-runner
-  defaults (`other` gets `details` from the reason), reset migration (run
-  twice = no-op; leaves v4 ban rows, other live bans' IP rows, thread locks
-  and mutes untouched), overturn reversing only its own effects (content
-  changed since is skipped; shared IP stays blocked), appeal routing,
-  warning appeals before acknowledgement, and acknowledgement gating writes.
+  defaults (`other` gets `details` from the reason), pending case's 24h ban
+  expiring with the case still pending, reset script (second run is a
+  no-op; a forced mid-script failure leaves no marker and no changes; leaves
+  v4 ban rows, other live bans' IP rows, holds, thread locks and mutes
+  untouched), `0100` appeals rebuild (`'case'` and `'closed'` accepted; rows
+  and sequence kept), holds (two cases on one post: overturning one keeps it
+  hidden; a case plus a staff hide; a case plus a legacy hold; an edited
+  post is skipped as `changed_since`; shared IP stays blocked), the sweep
+  for hide paths without a hold, appeal routing, warning appeals before
+  acknowledgement, and acknowledgement gating writes.
+- Test baseline: `main` currently has pre-existing test failures (about
+  240 of 1,579 locally, with a lockfile that doesn't match `package.json`).
+  Before v4 work starts, record a reproducible baseline (exact install
+  command, failing test list) and investigate it separately, so v4 is
+  judged only on regressions against that list.
