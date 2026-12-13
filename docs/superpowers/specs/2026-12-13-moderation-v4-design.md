@@ -98,7 +98,11 @@ treat the same behaviour the same way. v4 rewrites moderation around **cases**
   `source` TEXT CHECK IN ('staff', 'automod')
 - `outcome` TEXT CHECK IN ('removal', 'warning', 'ban', 'permanent_ban')
   - `removal` (owner-approved 2026-12-13): the offending content is
-    removed (held by this case, or `not_restorable` for deleted messages).
+    removed in one of two ways, and every removal case has at least one of
+    them per infraction with content: a **case-owned hold** (posts,
+    replies, profile fields: restorable) or a **`not_restorable` effect**
+    (hard-deleted lobby, wall and group-DM messages). A removal case is not
+    required to have a hold. Both keep the snapshot and the same appeal.
     The infraction's points count toward the 90-day total. It never blocks
     writing and needs no acknowledgement. The member gets a notice with the
     reason and the rule it broke, and can appeal through the normal
@@ -286,10 +290,15 @@ so they are easy to tune.
 
 - **Warning:** next page load shows a full-width notice (case ID, each
   infraction with reason, severity and saved content, the moderator note,
-  "Read the rules", "Appeal"). Posting, replying and chatting are blocked
-  until the member clicks **"I understand"** or an appeal on that warning
-  is resolved in their favour; reading is not blocked. The member can
-  appeal before acknowledging, and an open appeal does not lift the block.
+  "Read the rules", "Appeal"). Until the member clicks **"I understand"**
+  or an appeal on that warning is resolved in their favour, the warning
+  blocks **publishing and contacting others**: posts, replies, lobby
+  messages, DMs, group DMs, wall posts and profile-text edits (the full
+  route inventory is in the implementation plan). Ordinary interaction
+  stays **allowed** (owner decision 2026-12-13): DM reactions, poll votes
+  and follows, with tests proving they still work. Reading is never
+  blocked. The member can appeal before acknowledging, and an open appeal
+  does not lift the block.
 - **Ban:** the ban screen is rebuilt in the Polytoria shape: case ID,
   "Banned for N days" (or "Permanently banned"), each infraction, the
   moderator note, the exact date and time it ends (in the member's locale
@@ -404,6 +413,12 @@ Gates (all required, in order, under the `wempos-forum-ritual` skill):
    never used as the pass check.
 
 Beta and production are separate procedures:
+- **What `0100` changes.** It is not create-only. It adds `mod_cases`,
+  `mod_infractions`, `mod_holds`, `mod_case_effects` and `mod_v4_reset`;
+  adds `bans.case_id`; **rebuilds `appeals`** (widened CHECKs, `case_id`,
+  rows and sequence preserved); backfills `legacy` holds; and arms
+  `mod_v4_reset` with the ban-id watermark and cutoff. It revokes, hides
+  or restores nothing.
 - **Migration `0100`.** Reaching beta: applied to `wempo-forum-data-beta`
   through the normal `main` flow and its own ritual. Reaching production:
   only after the release gate, under the NAME-PRESENCE ritual against the
@@ -533,7 +548,14 @@ Recovery (written into the ritual before the run, not improvised):
   staff and from AutoMod `hide`; points count; no write block and no
   acknowledgement on any write route; the notice shows reason and rule; an
   appeal is accepted and, when approved, overturns it through the holds
-  rules; the mod log records it); and ban ids (AUTOINCREMENT pinned,
+  rules; the mod log records it), run for **both** restorable content (a
+  post: the hold is released and the post returns, unless another hold or a
+  version change stops it) **and** hard-deleted content (a lobby message:
+  the approved appeal clears the case and its points, the staff desk and
+  mod log say the message can't be recreated, and the member's history
+  shows the appeal approved and the removal overturned, with no claim that
+  the message is back); warning-allowed interactions (DM reactions, poll
+  votes and follows succeed while a warning is unacknowledged); and ban ids (AUTOINCREMENT pinned,
   `sqlite_sequence.seq >= max(id)`, no reuse after deletes).
 - Test baseline: `main` currently has pre-existing test failures (about
   240 of 1,579 locally, with a lockfile that doesn't match `package.json`).
