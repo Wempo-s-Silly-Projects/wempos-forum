@@ -137,9 +137,16 @@ restriction lifts only when the last active hold is released.
   `automod_actions.id`, the WemposClaude action's id; NULL for legacy)
 - `created_at`, `released_at` NULL, `released_by` NULL,
   `release_reason` TEXT NULL
-- Partial UNIQUE index on (`target_kind`, `target_id`, `target_field`,
-  `holder_kind`, `holder_id`) WHERE `released_at IS NULL`: one live hold per
-  owner per target, so a repeated hide by the same owner is a no-op.
+- Partial UNIQUE index on (`target_kind`, `target_id`,
+  `ifnull(target_field, '')`, `holder_kind`, `ifnull(holder_id, 0)`) WHERE
+  `released_at IS NULL`: one live hold per owner per target, so a repeated
+  hide by the same owner is a no-op. The `ifnull` wrapping is required
+  because SQLite treats NULLs as distinct in UNIQUE indexes: on the raw
+  columns, legacy holds (`holder_id` NULL) and post/reply holds
+  (`target_field` NULL) could be duplicated. Hold writes, including the
+  `0100` legacy backfill, use `INSERT OR IGNORE` against this index, and a
+  migration test runs the backfill twice and asserts one legacy hold per
+  target.
 - **Every** path that hides or clears content writes its hold in the same
   `db.batch` as the change: the case flow, the desk's existing Hide, the
   report-queue hide (`api/reports.mjs`), the bulk member hide
