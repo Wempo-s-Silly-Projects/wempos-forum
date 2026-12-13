@@ -414,7 +414,8 @@ Gates (all required, in order, under the `wempos-forum-ritual` skill):
 
 Beta and production are separate procedures:
 - **What `0100` changes.** It is not create-only. It adds `mod_cases`,
-  `mod_infractions`, `mod_holds`, `mod_case_effects` and `mod_v4_reset`;
+  `mod_infractions`, `mod_holds`, `mod_case_effects`, `mod_case_events`
+  (the mod log) and `mod_v4_reset`;
   adds `bans.case_id`; **rebuilds `appeals`** (widened CHECKs, `case_id`,
   rows and sequence preserved); backfills `legacy` holds; and arms
   `mod_v4_reset` with the ban-id watermark and cutoff. It revokes, hides
@@ -557,8 +558,10 @@ Recovery (written into the ritual before the run, not improvised):
   the message is back); warning-allowed interactions (DM reactions, poll
   votes and follows succeed while a warning is unacknowledged); and ban ids (AUTOINCREMENT pinned,
   `sqlite_sequence.seq >= max(id)`, no reuse after deletes).
-- Test baseline: `main` currently has pre-existing test failures (about
-  240 of 1,579 locally, with a lockfile that doesn't match `package.json`).
-  Before v4 work starts, record a reproducible baseline (exact install
-  command, failing test list) and investigate it separately, so v4 is
-  judged only on regressions against that list.
+- Test baseline: v4 is judged against the authoritative **158-failure
+  baseline** (owner decision 2026-12-13): `origin/main` `3552bd9` plus a
+  three-file overlay, `pnpm install --frozen-lockfile`, Node 26.15.0, with
+  an identical list on Node 22. The tree, commands and failing list are in
+  the implementation plan, section 9. v4 is ready when it adds zero new
+  failures against that list; it does not fix baseline failures in its
+  diff. The earlier 178 and 238 runs are historical context only.
