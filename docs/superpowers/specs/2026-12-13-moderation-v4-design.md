@@ -247,6 +247,9 @@ Changes to existing tables
 
 Points that count: the sum of `points` over a member's infractions in
 `active` cases created in the last 90 days. Overturned cases count zero.
+A `pending_review` AutoMod case counts **zero until staff confirm it**
+(its provisional 24h ban still applies); once confirmed it counts from its
+original `created_at`. *(Builder's call 2026-12-13, owner may override.)*
 
 ## Suggested escalation ladder
 
@@ -466,7 +469,11 @@ Recovery (written into the ritual before the run, not improvised):
   described under "Who can do what": never enforced past 24h on its own.
   Action mapping: `hide` → a `removal` case (content held by the case);
   `ban` → a `ban` case of `ban_hours` (capped at 24h, longer → pending
-  review); `report` → no case, a report in the queue as today.
+  review); `report` → no case, a report in the queue as today; **`warn`**
+  (new, optional) → a `warning` case, with the same write block and
+  acknowledgement as a staff warning. An old runner that never sends `warn`
+  is unaffected; an unknown action is still rejected. This is how AutoMod
+  issues warnings. *(Builder's call 2026-12-13, owner may override.)*
   Updating the runner to send the new fields is the owner's job, outside
   this repo.
 - **Overturn = full undo, of this case only.** Overturning a case, or
@@ -488,10 +495,15 @@ Recovery (written into the ritual before the run, not improvised):
   content follows "Who releases which hold" above: never a case hold, only
   the actor's own staff hold by default, anything else only by explicit
   per-hold choice with a reason.
-- **Amending a case.** Notes can be edited any time. On an `active` ban
-  case, staff can amend the outcome or length; a reason is required. The
-  `bans` row and the case's effect rows update in the same batch, and the
-  mod log keeps the before and after values. Confirming (or changing) a
+- **Amending a case.** Notes can be edited any time. On any `active` case
+  (removal, warning, ban or permanent ban), staff can amend the outcome or
+  ban length; a reason is required. Moving to a ban writes the case's
+  `bans` row; moving away from a ban revokes it; moving to a warning adds
+  the acknowledgement gate; moving away from one lifts it. Content holds
+  and effects stay with the case. The `bans` row and the case's effect rows
+  update in the same batch, and the mod log keeps the before and after
+  values. *(Widened from ban-only to match the plan; builder's call
+  2026-12-13, owner may override.)* Confirming (or changing) a
   `pending_review` AutoMod case is an amend, with the same rules.
 - **Removing content, per kind.** Each kind uses its surface's existing staff
   removal: posts and replies are hidden (visibility `hidden`) with a hold,
