@@ -97,11 +97,16 @@ treat the same behaviour the same way. v4 rewrites moderation around **cases**
 - `user_id` (target), `created_by` (staff user id, NULL when automatic),
   `source` TEXT CHECK IN ('staff', 'automod')
 - `outcome` TEXT CHECK IN ('removal', 'warning', 'ban', 'permanent_ban')
-  - `removal`: content removed (with this case's holds), nothing else. The
-    infraction's points count; the member sees it in their notice and "My
-    moderation history"; there is no write block and no "I understand"
-    gate. *(Proposed: the one new outcome value. The alternative is
-    `warning` with `removed_content = 1`, which would add the write block.)*
+  - `removal` (owner-approved 2026-12-13): the offending content is
+    removed (held by this case, or `not_restorable` for deleted messages).
+    The infraction's points count toward the 90-day total. It never blocks
+    writing and needs no acknowledgement. The member gets a notice with the
+    reason and the rule it broke, and can appeal through the normal
+    human-reviewed appeal (signed in, from the notice or "My moderation
+    history"; `appeals.kind = 'case'`). Its points can raise the
+    *suggestion* the desk shows staff later, but a removal on its own never
+    imposes a write restriction or a ban. `ban_id` and `expires_at` stay
+    NULL, and `removed_content = 1`.
 - `removed_content` INTEGER 0/1 (content was hidden as part of the case)
 - `ban_id` INTEGER NULL → `bans.id` for ban outcomes
 - `expires_at` INTEGER NULL (ban end; NULL for warnings and permanent)
@@ -195,6 +200,26 @@ restriction lifts only when the last active hold is released.
 - `applied_at`, `reverted_at` NULL, `revert_skipped_reason` TEXT NULL
   CHECK IN ('held_by_other', 'changed_since', 'not_restorable')
 
+Ban-id watermark guarantee (verified 2026-12-13, not assumed):
+- `bans.id` is `INTEGER PRIMARY KEY AUTOINCREMENT` (rebuilt that way in
+  `0002_forum_v2.sql`, which copied ids and renamed in place; no later
+  migration rebuilds or drops `bans`, and none touches its
+  `sqlite_sequence` row; `0034` and `0036` touch other tables). With
+  AUTOINCREMENT, SQLite gives each new row an id greater than every id the
+  table has *ever* used, tracked in `sqlite_sequence`, so a deleted id is
+  never reused (sqlite.org/autoinc.html).
+- Deletes do happen: account deletion (`api/profiles.mjs`) and
+  `users ON DELETE CASCADE`. Checked on a database built from every
+  migration: insert ids 1 to 3, delete id 3 and its user, insert again:
+  the new ban gets id 4 and `sqlite_sequence` reads 4. No reuse.
+- The only insert path (`api/bans.mjs`, `applyUserBan`) never supplies an
+  explicit id; v4's case write path must do the same.
+- Caveat: a future migration that rebuilds `bans` without carrying its
+  `sqlite_sequence` row, or a hand write to `sqlite_sequence`, would break
+  the guarantee. So between `0100` and the reset no migration may rebuild
+  `bans`; gate 4 checks it; and a test pins AUTOINCREMENT on `bans`,
+  `sqlite_sequence.seq >= max(id)`, and no reuse after deletes.
+
 Every case write path (staff, AutoMod, amend) records its effects and holds
 in the same `db.batch` that applies them. No effect row, no reversal.
 
@@ -270,6 +295,10 @@ so they are easy to tune.
   moderator note, the exact date and time it ends (in the member's locale
   and time zone), "Read the rules" and "Appeal" (the existing session-less
   form, now tied to the case).
+- **Removal:** a one-time notice on next page load (case ID, each
+  infraction with reason, severity, the rule and the saved content, the
+  moderator note, "Read the rules", "Appeal"). It's dismissible, doesn't
+  block anything, and stays in "My moderation history".
 - **Removed content** shows nothing new publicly; the member sees it listed
   in the notice.
 - **"My moderation history"** page in settings: the member's own cases
@@ -364,7 +393,8 @@ Gates (all required, in order, under the `wempos-forum-ritual` skill):
    v4, and the case API answers.
 4. NAME-PRESENCE: `0100_moderation_v4` present by name in `d1_migrations`;
    the `mod_v4_reset` row exists with its `legacy_max_ban_id`, `cutoff`
-   and `completed_at IS NULL`.
+   and `completed_at IS NULL`; `sqlite_sequence.seq` for `bans` is at
+   least `legacy_max_ban_id`, and no migration after `0100` touched `bans`.
 5. Before snapshot: the ids of the bans, IP rows and appeals the script
    will touch (a read-only `SELECT` with the same conditions).
 6. Run the script once.
@@ -498,7 +528,13 @@ Recovery (written into the ritual before the run, not improvised):
   hidden; a case plus a staff hide; a case plus a legacy hold; an edited
   post is skipped as `changed_since`; shared IP stays blocked), the sweep
   for hide paths without a hold, appeal routing, warning appeals before
-  acknowledgement, and acknowledgement gating writes.
+  acknowledgement, and acknowledgement gating writes; the `removal`
+  outcome end to end (schema CHECK accepts it; the case API creates it from
+  staff and from AutoMod `hide`; points count; no write block and no
+  acknowledgement on any write route; the notice shows reason and rule; an
+  appeal is accepted and, when approved, overturns it through the holds
+  rules; the mod log records it); and ban ids (AUTOINCREMENT pinned,
+  `sqlite_sequence.seq >= max(id)`, no reuse after deletes).
 - Test baseline: `main` currently has pre-existing test failures (about
   240 of 1,579 locally, with a lockfile that doesn't match `package.json`).
   Before v4 work starts, record a reproducible baseline (exact install
