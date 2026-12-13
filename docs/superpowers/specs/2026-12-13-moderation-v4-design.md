@@ -1,10 +1,16 @@
 # Moderation v4: design
 
-Status: design approved by the owner (2026-12-13), with the builder's-call
-clarifications and the owner's second review (effect ownership, reset
-atomicity and location, appeals schema) folded in the same day. **Spec under owner review: no
-implementation, merge or deploy until the owner signs off on this text.**
-Kept separate from PR #61 (AI reviews) and PR #68.
+Status (2026-12-13):
+- **Design decisions: approved by the owner.** That covers the case model,
+  the builder's calls with the owner's clarifications, the `mod_holds`
+  ownership model, the appeals rebuild, non-restorable deleted messages,
+  the ritual-only reset armed by `0100`, and pending AutoMod cases.
+- **Final specification sign-off: pending.** The owner has not yet signed
+  off on this text as a whole.
+- **Implementation authorisation: pending.** No implementation, merge,
+  migration or deploy until the owner explicitly approves.
+
+Kept separate from PR #61 (AI engine) and PR #68 (CAPTCHA).
 
 ## Why
 
@@ -347,7 +353,7 @@ Recovery (written into the ritual before the run, not improvised):
   only sooner, and the v3 archive keeps every record. Report it; staff can
   open v4 cases where needed. No automatic re-ban.
 
-## Builder's calls (owner-approved 2026-12-13, with clarifications)
+## Builder's calls (design decisions approved 2026-12-13, with the owner's clarifications)
 
 - **AutoMod runner protocol.** AutoMod's rules live in a separate local
   runner that polls `/api/automod/queue` and POSTs
@@ -390,11 +396,13 @@ Recovery (written into the ritual before the run, not improvised):
   removal: posts and replies are hidden (visibility `hidden`) with a hold,
   profile fields (bio, status, custom CSS) are cleared with a hold, and
   lobby, wall and group-DM messages are removed the way staff remove them
-  today (a hard delete, e.g. `api/chat.mjs`). A deleted message can't come
-  back without re-creating rows, so its effect is recorded as
-  `not_restorable`: the case keeps the snapshot as the record, and an
-  overturn says so rather than pretending to restore it. Snapshots are kept
-  for every kind. DM content can be snapshotted only from a reported DM,
+  today (a hard delete, e.g. `api/chat.mjs`). A deleted message can't be
+  recreated, so its effect is recorded as `not_restorable`. The case keeps
+  the snapshot, visible only to staff (and to the member concerned, in their
+  own notice). An overturn or approved appeal reports explicitly, on the
+  desk and in the mod log, that the original message cannot be recreated;
+  it never pretends to restore it. Snapshots are kept for every kind.
+  DM content can be snapshotted only from a reported DM,
   matching today's privacy rule. No case can pull unreported private
   messages.
 - **Reset scope.** `0100` (schema, in `migrations/`) and the reset script
