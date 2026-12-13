@@ -96,7 +96,12 @@ treat the same behaviour the same way. v4 rewrites moderation around **cases**
 - `id` INTEGER PK; `public_id` TEXT UNIQUE (10 uppercase hex chars, random)
 - `user_id` (target), `created_by` (staff user id, NULL when automatic),
   `source` TEXT CHECK IN ('staff', 'automod')
-- `outcome` TEXT CHECK IN ('warning', 'ban', 'permanent_ban')
+- `outcome` TEXT CHECK IN ('removal', 'warning', 'ban', 'permanent_ban')
+  - `removal`: content removed (with this case's holds), nothing else. The
+    infraction's points count; the member sees it in their notice and "My
+    moderation history"; there is no write block and no "I understand"
+    gate. *(Proposed: the one new outcome value. The alternative is
+    `warning` with `removed_content = 1`, which would add the write block.)*
 - `removed_content` INTEGER 0/1 (content was hidden as part of the case)
 - `ban_id` INTEGER NULL → `bans.id` for ban outcomes
 - `expires_at` INTEGER NULL (ban end; NULL for warnings and permanent)
@@ -158,8 +163,21 @@ restriction lifts only when the last active hold is released.
 - **Legacy holds.** `0100` inserts one `legacy` hold for every post and
   reply that is moderation-hidden at apply time (`visibility = 'hidden' AND
   staged_at IS NULL`; scheduled drafts are the author's, not moderation).
-  So no v4 reversal can ever un-hide something hidden before v4. Releasing
-  a legacy hold is a deliberate staff Restore.
+  So no v4 reversal can ever un-hide something hidden before v4. A legacy
+  hold is released only through the deliberate restoration process below.
+- **Who releases which hold.**
+  - `case` holds: only that case's overturn or approved appeal. Never a
+    Restore.
+  - The acting staff member's own `staff` hold: their Restore releases it
+    by default.
+  - Another moderator's `staff` hold, an `automod` hold outside a case, a
+    `wemposclaude` hold, or a `legacy` hold: the **deliberate restoration
+    process**. The Restore dialog lists every live hold on the target with
+    its owner; each of these must be ticked individually, with a required
+    reason, and the mod log records the before and after for each hold
+    released. Nothing is released implicitly.
+  - Content comes back only when no live hold remains (and the version check
+    passes); otherwise the desk names who still holds it.
 - Bans already have per-owner rows (`bans`, and `banned_ips` keyed per ban
   in `0030_ip_bans.sql`), so they need no hold: a ban's own rows are its
   hold.
@@ -279,10 +297,13 @@ never read by `wrangler d1 migrations apply`), so no routine migration run
 or unrelated deploy can ever apply it. `0100` stays in `migrations/`.
 
 What it does:
-- Revokes every legacy active ban: `bans` rows with `case_id IS NULL`,
-  `revoked_at IS NULL` and `created_at` before the cutoff that `0100`
-  armed (timed and permanent alike), with
-  `revocation_reason = 'v4 reset'`.
+- Revokes every legacy active ban: `bans` rows with
+  `id <= legacy_max_ban_id` (the watermark `0100` recorded),
+  `case_id IS NULL` and `revoked_at IS NULL` (timed and permanent alike),
+  with `revocation_reason = 'v4 reset'`. The set is defined by ban id, not
+  time: `bans.id` is AUTOINCREMENT, so ids only grow, and neither a ban made
+  in the same second as `0100` nor a manual non-case ban made after `0100`
+  can fall on the wrong side.
 - Deletes only the `banned_ips` rows whose `ban_id` is one of those revoked
   bans. `banned_ips` is keyed per ban, so an IP still covered by any other
   live ban stays blocked.
@@ -294,11 +315,13 @@ What it does:
 
 Armed by `0100`, atomic, with a completion marker:
 - `0100` creates the one-row `mod_v4_reset` table (`id = 1` enforced by a
-  CHECK; `cutoff` INTEGER NOT NULL; `armed_at`; `completed_at` NULL) and
-  **arms** it with one row whose `cutoff` is the moment `0100` is applied.
-  Only bans created before that moment are legacy. The script reads the
-  cutoff from this row, never from a literal, and does nothing if the row
-  is missing (not armed).
+  CHECK; `legacy_max_ban_id` INTEGER NOT NULL; `cutoff` INTEGER NOT NULL;
+  `armed_at`; `completed_at` NULL) and **arms** it with one row:
+  `legacy_max_ban_id = (SELECT ifnull(max(id), 0) FROM bans)` and `cutoff`
+  = the moment `0100` is applied. The watermark defines the legacy set; the
+  cutoff time is kept for the record only. The script reads both from this
+  row, never from a literal, and does nothing if the row is missing (not
+  armed).
 - The script runs as **one** D1 call (`wrangler d1 execute --remote
   --file`). D1 runs each request in a transaction it manages itself
   (explicit `BEGIN`/`COMMIT` are rejected), and `batch()` is documented as
@@ -334,8 +357,8 @@ Gates (all required, in order, under the `wempos-forum-ritual` skill):
 3. v4 confirmed live: `/api/version` reports the release SHA that contains
    v4, and the case API answers.
 4. NAME-PRESENCE: `0100_moderation_v4` present by name in `d1_migrations`;
-   the `mod_v4_reset` row exists with its `cutoff` and `completed_at IS
-   NULL`.
+   the `mod_v4_reset` row exists with its `legacy_max_ban_id`, `cutoff`
+   and `completed_at IS NULL`.
 5. Before snapshot: the ids of the bans, IP rows and appeals the script
    will touch (a read-only `SELECT` with the same conditions).
 6. Run the script once.
@@ -374,6 +397,9 @@ Recovery (written into the ritual before the run, not improvised):
   (`mod_infractions.details`, trimmed to 500 chars) **and** is kept as the
   moderator note. Anything over 24 hours waits for staff review as
   described under "Who can do what": never enforced past 24h on its own.
+  Action mapping: `hide` → a `removal` case (content held by the case);
+  `ban` → a `ban` case of `ban_hours` (capped at 24h, longer → pending
+  review); `report` → no case, a report in the queue as today.
   Updating the runner to send the new fields is the owner's job, outside
   this repo.
 - **Overturn = full undo, of this case only.** Overturning a case, or
@@ -392,8 +418,9 @@ Recovery (written into the ritual before the run, not improvised):
   - its points count zero.
   The desk's existing Unban and Restore controls, used on a case-linked ban,
   go through the case overturn, so case and ban row never drift. Restore on
-  content releases only the staff/legacy holds; if a case still holds it,
-  the desk names the case instead of un-hiding.
+  content follows "Who releases which hold" above: never a case hold, only
+  the actor's own staff hold by default, anything else only by explicit
+  per-hold choice with a reason.
 - **Amending a case.** Notes can be edited any time. On an `active` ban
   case, staff can amend the outcome or length; a reason is required. The
   `bans` row and the case's effect rows update in the same batch, and the
@@ -441,7 +468,8 @@ Recovery (written into the ritual before the run, not improvised):
   pending review (nothing past 24h enforced before confirmation), old-runner
   defaults (`other` gets `details` from the reason), pending case's 24h ban
   expiring with the case still pending, reset script (second run is a
-  no-op; not armed = no-op; a forced mid-script failure leaves
+  no-op; not armed = no-op; a ban with id above the watermark, or made in
+  the same second as `0100`, is untouched; a forced mid-script failure leaves
   `completed_at` NULL and no changes; leaves
   v4 ban rows, other live bans' IP rows, holds, thread locks and mutes
   untouched), `0100` appeals rebuild (`'case'` and `'closed'` accepted; rows
