@@ -267,8 +267,8 @@ or unrelated deploy can ever apply it. `0100` stays in `migrations/`.
 
 What it does:
 - Revokes every legacy active ban: `bans` rows with `case_id IS NULL`,
-  `revoked_at IS NULL` and `created_at` before a launch cutoff written into
-  the file as a literal timestamp (timed and permanent alike), with
+  `revoked_at IS NULL` and `created_at` before the cutoff that `0100`
+  armed (timed and permanent alike), with
   `revocation_reason = 'v4 reset'`.
 - Deletes only the `banned_ips` rows whose `ban_id` is one of those revoked
   bans. `banned_ips` is keyed per ban, so an IP still covered by any other
@@ -279,8 +279,13 @@ What it does:
   content, no thread locks, thread mutes or member blocks.
 - No notice to members about the reset.
 
-Atomic, with a completion marker:
-- `0100` creates the one-row `mod_v4_reset` marker table (empty).
+Armed by `0100`, atomic, with a completion marker:
+- `0100` creates the one-row `mod_v4_reset` table (`id = 1` enforced by a
+  CHECK; `cutoff` INTEGER NOT NULL; `armed_at`; `completed_at` NULL) and
+  **arms** it with one row whose `cutoff` is the moment `0100` is applied.
+  Only bans created before that moment are legacy. The script reads the
+  cutoff from this row, never from a literal, and does nothing if the row
+  is missing (not armed).
 - The script runs as **one** D1 call (`wrangler d1 execute --remote
   --file`). D1 runs each request in a transaction it manages itself
   (explicit `BEGIN`/`COMMIT` are rejected), and `batch()` is documented as
@@ -296,8 +301,9 @@ Atomic, with a completion marker:
   scratch remote D1 database, must leave no changes. If that can't be
   shown, the script runs instead as a single `batch()` from a one-off
   owner-run script, which is documented as atomic.
-- Every statement is conditioned on the marker row being absent, and the
-  last statement inserts it, so the marker commits only with the rest.
+- Every statement is conditioned on the armed row existing with
+  `completed_at IS NULL`, and the last statement sets `completed_at`, so
+  the completion marker commits only with the rest.
 - Belt and braces: each statement is also convergent on its own (revoke
   only `revoked_at IS NULL` legacy rows; delete IP rows and close appeals
   keyed on bans already carrying `revocation_reason = 'v4 reset'`). Even if
@@ -315,14 +321,31 @@ Gates (all required, in order, under the `wempos-forum-ritual` skill):
 3. v4 confirmed live: `/api/version` reports the release SHA that contains
    v4, and the case API answers.
 4. NAME-PRESENCE: `0100_moderation_v4` present by name in `d1_migrations`;
-   marker table exists and is empty.
+   the `mod_v4_reset` row exists with its `cutoff` and `completed_at IS
+   NULL`.
 5. Before snapshot: the ids of the bans, IP rows and appeals the script
    will touch (a read-only `SELECT` with the same conditions).
 6. Run the script once.
-7. After verification: marker row present; exactly the snapshotted ban ids
+7. After verification: `completed_at` set; exactly the snapshotted ban ids
    revoked with `'v4 reset'`; those IP rows gone and no others; those
    appeals `'closed'`; v4 case-linked bans unchanged. Counts are reported,
    never used as the pass check.
+
+Recovery (written into the ritual before the run, not improvised):
+- **The run fails and `completed_at` is still NULL.** The transaction
+  rolled back, so nothing changed. Re-check gates 2 to 5 (the before
+  snapshot must still match), fix the cause, and run once more with fresh
+  owner approval. The convergent statements make this safe even if the
+  rollback was somehow incomplete; the before/after comparison would show
+  it.
+- **`completed_at` is set but the after check fails.** Stop. Don't rerun
+  (it would no-op). Report the exact mismatching ids to the owner. Any
+  correction is a separate, owner-approved script under the same ritual,
+  never a hand edit of production D1.
+- **It ran too early** (before v4 was live). Everyone's legacy ban was
+  revoked with nothing replacing it. That's the intended end state anyway,
+  only sooner, and the v3 archive keeps every record. Report it; staff can
+  open v4 cases where needed. No automatic re-ban.
 
 ## Builder's calls (owner-approved 2026-12-13, with clarifications)
 
@@ -403,7 +426,8 @@ Gates (all required, in order, under the `wempos-forum-ritual` skill):
   pending review (nothing past 24h enforced before confirmation), old-runner
   defaults (`other` gets `details` from the reason), pending case's 24h ban
   expiring with the case still pending, reset script (second run is a
-  no-op; a forced mid-script failure leaves no marker and no changes; leaves
+  no-op; not armed = no-op; a forced mid-script failure leaves
+  `completed_at` NULL and no changes; leaves
   v4 ban rows, other live bans' IP rows, holds, thread locks and mutes
   untouched), `0100` appeals rebuild (`'case'` and `'closed'` accepted; rows
   and sequence kept), holds (two cases on one post: overturning one keeps it
