@@ -8,7 +8,7 @@ my little small forum you can self host :3 **<https://wempos-forum.com>**.
 
 | you are... | start here |
 |---|---|
-| new to the forum, or just browsing | [Using the forum](docs/using-teh-forum.md) |
+| new to the forum, or just browsing | [Using the forum](docs/using-the-forum.md) |
 | an admin or self-hosting | [Admin and moderation guide](docs/admin-guide.md) |
 | here to write code or translations | [CONTRIBUTING.md](CONTRIBUTING.md), then [Architecture](docs/architecture.md) |
 | reporting a security problem | [SECURITY.md](SECURITY.md) (privately, please) |
@@ -40,7 +40,7 @@ my little small forum you can self host :3 **<https://wempos-forum.com>**.
 - **your language** teh whole UI comes in 74 languages, including
   five right-to-left ones (arabic, hebrew, persian, urdu and dhivehi).
 - **your data, your rights** 2FA, blocking, reporting, and a "download my
-  data" button along with absolute transparency and peace of mind! visits are counted as private daily totals only, and DNT and GPC are respected. See [Using the forum](docs/using-teh-forum.md) for the full list!
+  data" button along with absolute transparency and peace of mind! visits are counted as private daily totals only, and DNT and GPC are respected. See [Using the forum](docs/using-the-forum.md) for the full list!
 
 ## running it locally
 
@@ -78,7 +78,7 @@ code. database migrations are a separate step. teh full steps are in
 
 ## moar docs
 
-- [using the forum](docs/using-teh-forum.md) — for users and guests
+- [using the forum](docs/using-the-forum.md) — for users and guests
 - [admin and moderation guide](docs/admin-guide.md) and teh
   [moderation desk reference](docs/moderation.md)
 - [chat and who's online](docs/chat-widget.md)
@@ -96,7 +96,7 @@ code. database migrations are a separate step. teh full steps are in
 
 ## feedback & bugs
 
-found a bug or have an suggestion? opem an issue at
+found a bug or have an suggestion? open an issue at
 <https://github.com/Wempo-s-Silly-Projects/wempos-forum/issues/new/choose>,
 or post on the forum's **Help & Bugs** or **Suggestions**
 boards. security problems go privately instead as described at yeh [SECURITY.md](SECURITY.md).

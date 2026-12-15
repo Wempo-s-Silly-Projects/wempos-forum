@@ -1,17 +1,18 @@
 # Using the forum
 
-Welcome! This is the friendly guide to Wempo's Forum at
-<https://wempos-forum.com>, for guests just looking around and for members
-who want to know every trick.
+hiii, welcome! this is the friendly guide to Wempo's Forum at
+<https://wempos-forum.com>, for guests just poking around and for members
+who want to know every little trick :3
 
 ## Guests: looking around
 
-You don't need an account to read. Guests can browse every board, open
+you don't need an account to read! guests can browse every board, open
 posts, search, and see profiles, the Rules page and the leaderboard.
 
-To post, reply, react, chat or subscribe to posts, you'll need an account.
+to post, reply, react, chat or subscribe to posts, you'll need an account
+(it's free, come say hi).
 
-Prefer a feed reader? The forum has RSS feeds: `/feed.xml` for the newest
+prefer a feed reader? the forum has RSS feeds: `/feed.xml` for the newest
 public posts, and `/c/<board>/feed.xml` for one board. Most feed readers
 find them on their own when you give them the forum's address.
 
@@ -33,7 +34,7 @@ If a friend sent you their invite link (it looks like `/join?ref=<name>`),
 open it before you sign up. Your welcome card will say who invited you, and
 they get a notification. Nothing about it is shown publicly.
 
-Want extra protection? Turn on **two-factor sign-in** in your settings
+want extra protection? turn on **two-factor sign-in** in your settings
 (**Account & data**): you'll use an authenticator app, plus a set of one-time
 backup codes in case you lose your phone. Each backup code works once, and
 they're only shown when you create them, so write them down. When you set it
@@ -271,7 +272,7 @@ avatars and profile CSS are reviewed by the admins before they show publicly.
 - **Admin pick**: admins can choose one Showcase post as the **Admin pick ⭐**.
   It sits at the top of the Showcase gallery.
 - **Leaderboard**: the top ten contributors of all time.
-- **Rules**: the house rules. Please read them!
+- **Rules**: the house rules. please read them, they're short!
 
 ## Settings
 
@@ -381,4 +382,5 @@ day, so it can cap how many answers it gives.
 
 ## Need help?
 
-Post in **Help & Bugs**, or drop an idea in **Suggestions**.
+post in **Help & Bugs**, or drop an idea in **Suggestions**. someone's
+usually around to lend a hand :3

@@ -1,8 +1,9 @@
 # Admin guide
 
-This is for the forum's admins and the owner. Users never see these tools.
-For a section-by-section walk through the moderation desk, see the
-[moderation desk reference](moderation.md) — this page is the overview.
+hey admins (and owner)! this page is for you. regular users never see these
+tools. for a section-by-section walk through the moderation desk, check the
+[moderation desk reference](moderation.md); this page is the big-picture
+overview. thanks for helping keep the forum chill :3
 
 ## Roles
 
