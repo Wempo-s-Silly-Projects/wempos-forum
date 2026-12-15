@@ -1356,6 +1356,8 @@
   "modules.desc.search": "search the words inside every post!",
   "modules.label.wemposclaude": "WemposClaude (AI chatbot, kinda like Gark)",
   "modules.desc.wemposclaude": "answers when @mentioned :3 @mentioned text goes to Cloudflare Workers AI.",
+  "modules.label.wempogpt": "wempogpt assistant",
+  "modules.desc.wempogpt": "answers when mentioned in the public chatroom or a private dm. only the invited conversation is used as context.",
   "modules.label.translate": "Auto-translate posts",
   "modules.desc.translate": "posts in another language show up in yours, with a button for the original. post text goes to Cloudflare Workers AI.",
   "admin.section.allReports": "reports",

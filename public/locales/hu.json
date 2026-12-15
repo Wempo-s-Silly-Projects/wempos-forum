@@ -1356,6 +1356,8 @@
   "modules.desc.search": "Keresés a szavakra minden bejegyzésen belül.",
   "modules.label.wemposclaude": "WemposClaude segítő bot",
   "modules.desc.wemposclaude": "Válaszol, ha megjelölik. A megjelölő szöveg a Cloudflare Workers AI-hoz kerül.",
+  "modules.label.wempogpt": "WempoGPT assistant",
+  "modules.desc.wempogpt": "Answers when mentioned in the public Chatroom or a private DM. Only the invited conversation is used as context.",
   "modules.label.translate": "Bejegyzések automatikus fordítása",
   "modules.desc.translate": "A más nyelvű bejegyzések a te nyelveden jelennek meg, az eredetihez gombbal. A szöveg a Cloudflare Workers AI-hoz kerül.",
   "admin.section.allReports": "Jelentések",

@@ -1356,6 +1356,8 @@
   "modules.desc.search": "Pretražite riječi unutar svake objave.",
   "modules.label.wemposclaude": "WemposClaude pomoćni bot",
   "modules.desc.wemposclaude": "Odgovara kad ga označite. Označeni tekst šalje se u Cloudflare Workers AI.",
+  "modules.label.wempogpt": "WempoGPT assistant",
+  "modules.desc.wempogpt": "Answers when mentioned in the public Chatroom or a private DM. Only the invited conversation is used as context.",
   "modules.label.translate": "Automatski prevodi objave",
   "modules.desc.translate": "Objave na drugom jeziku prikazuju se na tvojem, uz gumb za izvornik. Tekst ide na Cloudflare Workers AI.",
   "admin.section.allReports": "Prijave",

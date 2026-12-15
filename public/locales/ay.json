@@ -1356,6 +1356,8 @@
   "modules.desc.search": "Sapa qillqatan arunakap thaqhaña.",
   "modules.label.wemposclaude": "WemposClaude yanapiri bot",
   "modules.desc.wemposclaude": "Sutip qillqt'atanxa jaysi. Uka qillqatax Cloudflare Workers AI ukar saraski.",
+  "modules.label.wempogpt": "WempoGPT assistant",
+  "modules.desc.wempogpt": "Answers when mentioned in the public Chatroom or a private DM. Only the invited conversation is used as context.",
   "modules.label.translate": "Qillqatanak jupa pachpa jaqukipaña",
   "modules.desc.translate": "Yaqha arut qillqatanakax jumana arumaw uñstani, nayra qillqata uñjañatakix mä botón utji. Qillqatax Cloudflare Workers AI ukar saraski.",
   "admin.section.allReports": "Qhanancht'awinaka",

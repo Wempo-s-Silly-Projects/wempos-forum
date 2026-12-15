@@ -1356,6 +1356,8 @@
   "modules.desc.search": "हर पोस्ट के अंदर के शब्द खोजें।",
   "modules.label.wemposclaude": "WemposClaude सहायक बॉट",
   "modules.desc.wemposclaude": "टैग करने पर जवाब देता है। टैग किया गया टेक्स्ट Cloudflare Workers AI को जाता है।",
+  "modules.label.wempogpt": "WempoGPT assistant",
+  "modules.desc.wempogpt": "Answers when mentioned in the public Chatroom or a private DM. Only the invited conversation is used as context.",
   "modules.label.translate": "पोस्ट अपने-आप अनुवाद करें",
   "modules.desc.translate": "दूसरी भाषा की पोस्ट तुम्हारी भाषा में दिखती हैं, मूल देखने के लिए एक बटन के साथ। टेक्स्ट Cloudflare Workers AI को भेजा जाता है।",
   "admin.section.allReports": "रिपोर्ट",

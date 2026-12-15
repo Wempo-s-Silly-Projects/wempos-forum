@@ -1356,6 +1356,8 @@
   "modules.desc.search": "Her gönderinin içindeki kelimeleri arayın.",
   "modules.label.wemposclaude": "WemposClaude yardımcı botu",
   "modules.desc.wemposclaude": "Etiketlendiğinde yanıt verir. Etiketli metin Cloudflare Workers AI'ye gider.",
+  "modules.label.wempogpt": "WempoGPT assistant",
+  "modules.desc.wempogpt": "Answers when mentioned in the public Chatroom or a private DM. Only the invited conversation is used as context.",
   "modules.label.translate": "Gönderileri otomatik çevir",
   "modules.desc.translate": "Başka dildeki gönderiler senin dilinde görünür, orijinali için bir düğme de olur. Metin Cloudflare Workers AI'a gider.",
   "admin.section.allReports": "Şikâyetler",

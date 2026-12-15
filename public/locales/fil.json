@@ -1356,6 +1356,8 @@
   "modules.desc.search": "Hanapin ang mga salita sa loob ng bawat post.",
   "modules.label.wemposclaude": "WemposClaude na helper bot",
   "modules.desc.wemposclaude": "Sumasagot kapag na-tag. Ipinapadala ang na-tag na teksto sa Cloudflare Workers AI.",
+  "modules.label.wempogpt": "WempoGPT assistant",
+  "modules.desc.wempogpt": "Answers when mentioned in the public Chatroom or a private DM. Only the invited conversation is used as context.",
   "modules.label.translate": "Awtomatikong isalin ang mga post",
   "modules.desc.translate": "Ang mga post sa ibang wika ay lalabas sa wika mo, may button para sa orihinal. Ipinapadala ang teksto sa Cloudflare Workers AI.",
   "admin.section.allReports": "Mga report",

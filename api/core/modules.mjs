@@ -125,6 +125,10 @@ export const MODULES = Object.freeze([
     id: "wemposclaude", labelKey: "modules.label.wemposclaude", descriptionKey: "modules.desc.wemposclaude",
     default: MODULE_OFF, setupDone: (env) => typeof env.AI?.run === "function",
   }),
+  entry({
+    id: "wempogpt", labelKey: "modules.label.wempogpt", descriptionKey: "modules.desc.wempogpt",
+    default: MODULE_OFF, setupDone: (env) => typeof env.AI?.run === "function",
+  }),
   // Auto-translated posts (api/post-translations.mjs, owner ask 2026-12-15):
   // posts in another language show in the reader's, with a "show original"
   // toggle, through Workers AI's m2m100 on the same AI binding. On by owner

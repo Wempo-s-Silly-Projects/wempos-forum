@@ -1356,6 +1356,8 @@
   "modules.desc.search": "Cerca les paraules dins de cada publicació.",
   "modules.label.wemposclaude": "Bot d'ajuda WemposClaude",
   "modules.desc.wemposclaude": "Respon quan se l'esmenta. El text esmentat s'envia a Cloudflare Workers AI.",
+  "modules.label.wempogpt": "WempoGPT assistant",
+  "modules.desc.wempogpt": "Answers when mentioned in the public Chatroom or a private DM. Only the invited conversation is used as context.",
   "modules.label.translate": "Tradueix les publicacions automàticament",
   "modules.desc.translate": "Les publicacions en una altra llengua es mostren en la teva, amb un botó per a l'original. El text va a Cloudflare Workers AI.",
   "admin.section.allReports": "Denúncies",

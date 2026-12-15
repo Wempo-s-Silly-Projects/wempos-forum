@@ -1356,6 +1356,8 @@
   "modules.desc.search": "Търсете думите във всяка публикация.",
   "modules.label.wemposclaude": "Бот помощник WemposClaude",
   "modules.desc.wemposclaude": "Отговаря, когато бъде отбелязан. Текстът с отбелязване отива към Cloudflare Workers AI.",
+  "modules.label.wempogpt": "WempoGPT assistant",
+  "modules.desc.wempogpt": "Answers when mentioned in the public Chatroom or a private DM. Only the invited conversation is used as context.",
   "modules.label.translate": "Автоматичен превод на публикациите",
   "modules.desc.translate": "Публикациите на друг език се показват на твоя, с бутон за оригинала. Текстът отива към Cloudflare Workers AI.",
   "admin.section.allReports": "Доклади",

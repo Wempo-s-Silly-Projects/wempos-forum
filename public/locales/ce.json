@@ -1356,6 +1356,8 @@
   "modules.desc.search": "Хӏора постехь долу дешнаш лаха.",
   "modules.label.wemposclaude": "WemposClaude гӀоьнан бот",
   "modules.desc.wemposclaude": "Цуьнан цӀе яьккхича жоп ло. И текст Cloudflare Workers AI-не дуьгу.",
+  "modules.label.wempogpt": "WempoGPT assistant",
+  "modules.desc.wempogpt": "Answers when mentioned in the public Chatroom or a private DM. Only the invited conversation is used as context.",
   "modules.label.translate": "Хаамаш автоматически гочдар",
   "modules.desc.translate": "Кхечу маттахь йолу хаамаш хьан маттахь гойту, оригиналан кнопка а йолуш. Текст Cloudflare Workers AI-не дӀадоьду.",
   "admin.section.allReports": "Хаамаш",

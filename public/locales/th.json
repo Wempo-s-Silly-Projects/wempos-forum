@@ -1356,6 +1356,8 @@
   "modules.desc.search": "ค้นหาคำในทุกโพสต์",
   "modules.label.wemposclaude": "บอตผู้ช่วย WemposClaude",
   "modules.desc.wemposclaude": "ตอบเมื่อถูกแท็ก ข้อความที่แท็กจะถูกส่งไปยัง Cloudflare Workers AI",
+  "modules.label.wempogpt": "WempoGPT assistant",
+  "modules.desc.wempogpt": "Answers when mentioned in the public Chatroom or a private DM. Only the invited conversation is used as context.",
   "modules.label.translate": "แปลโพสต์อัตโนมัติ",
   "modules.desc.translate": "โพสต์ที่เป็นภาษาอื่นจะแสดงเป็นภาษาของคุณ พร้อมปุ่มดูต้นฉบับ ข้อความจะถูกส่งไปที่ Cloudflare Workers AI",
   "admin.section.allReports": "รายงาน",

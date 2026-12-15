@@ -1356,6 +1356,8 @@
   "modules.desc.search": "Hledejte slova uvnitř každého příspěvku.",
   "modules.label.wemposclaude": "Pomocný bot WemposClaude",
   "modules.desc.wemposclaude": "Odpoví, když ho označíte. Označený text jde do Cloudflare Workers AI.",
+  "modules.label.wempogpt": "WempoGPT assistant",
+  "modules.desc.wempogpt": "Answers when mentioned in the public Chatroom or a private DM. Only the invited conversation is used as context.",
   "modules.label.translate": "Automaticky překládat příspěvky",
   "modules.desc.translate": "Příspěvky v jiném jazyce se zobrazí v tvém, s tlačítkem pro originál. Text se posílá do Cloudflare Workers AI.",
   "admin.section.allReports": "Hlášení",

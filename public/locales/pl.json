@@ -1356,6 +1356,8 @@
   "modules.desc.search": "Szukaj słów wewnątrz każdego wpisu.",
   "modules.label.wemposclaude": "Bot pomocnik WemposClaude",
   "modules.desc.wemposclaude": "Odpowiada, gdy go oznaczysz. Tekst z oznaczeniem trafia do Cloudflare Workers AI.",
+  "modules.label.wempogpt": "WempoGPT assistant",
+  "modules.desc.wempogpt": "Answers when mentioned in the public Chatroom or a private DM. Only the invited conversation is used as context.",
   "modules.label.translate": "Automatycznie tłumacz posty",
   "modules.desc.translate": "Posty w innym języku pokazują się w twoim, z przyciskiem do oryginału. Tekst trafia do Cloudflare Workers AI.",
   "admin.section.allReports": "Zgłoszenia",

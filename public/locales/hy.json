@@ -1356,6 +1356,8 @@
   "modules.desc.search": "Որոնեք բառերը յուրաքանչյուր գրառման ներսում։",
   "modules.label.wemposclaude": "WemposClaude օգնական բոտ",
   "modules.desc.wemposclaude": "Պատասխանում է, երբ նշում են։ Նշված տեքստը գնում է Cloudflare Workers AI։",
+  "modules.label.wempogpt": "WempoGPT assistant",
+  "modules.desc.wempogpt": "Answers when mentioned in the public Chatroom or a private DM. Only the invited conversation is used as context.",
   "modules.label.translate": "Ինքնաշխատ թարգմանել գրառումները",
   "modules.desc.translate": "Այլ լեզվով գրառումները ցուցադրվում են քո լեզվով՝ բնօրինակի կոճակով։ Տեքստը գնում է Cloudflare Workers AI։",
   "admin.section.allReports": "Բողոքներ",

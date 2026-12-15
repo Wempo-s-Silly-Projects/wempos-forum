@@ -42,9 +42,9 @@
 // @handles in the answer are defused so it can ping nobody.
 import {
   THREAD_REPLY_INSERT_SQL, WEMPOSCLAUDE_DAILY_GLOBAL_CAP, WEMPOSCLAUDE_DAILY_MEMBER_CAP,
-  WEMPOSCLAUDE_MAX_INPUT_CHARS, WEMPOSCLAUDE_MAX_REPLY_CHARS, WEMPOSCLAUDE_MAX_TOKENS, WEMPOSCLAUDE_MODEL,
-  WEMPOSCLAUDE_TEMPERATURE, WEMPOSCLAUDE_USERNAME,
+  WEMPOSCLAUDE_MAX_INPUT_CHARS, WEMPOSCLAUDE_MAX_REPLY_CHARS, WEMPOSCLAUDE_USERNAME,
 } from "../constants.mjs";
+import { runAiProfile } from "./ai/engine.mjs";
 import { insertLobbyMessage } from "./chat.mjs";
 import { applyWordFilter } from "./filter.mjs";
 import { ensureFilterWords, filterWords } from "./filterstore.mjs";
@@ -84,8 +84,11 @@ const USERNAME_SQL = "SELECT username FROM users WHERE id = ? LIMIT 1";
 // requester, member cap (9 binds).
 export const WEMPOSCLAUDE_CLAIM_SQL =
   "INSERT OR IGNORE INTO wemposclaude_replies (source_kind, source_id, requester_id, day) " +
-  "SELECT ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM wemposclaude_replies WHERE day = ?) < ? " +
-  "AND (SELECT COUNT(*) FROM wemposclaude_replies WHERE day = ? AND requester_id = ?) < ?";
+  "SELECT ?, ?, ?, ? WHERE " +
+  "((SELECT COUNT(*) FROM wemposclaude_replies WHERE day = ?) + " +
+  "(SELECT COUNT(*) FROM ai_dm_replies WHERE day = ? AND agent_key = 'wemposclaude')) < ? " +
+  "AND ((SELECT COUNT(*) FROM wemposclaude_replies WHERE day = ? AND requester_id = ?) + " +
+  "(SELECT COUNT(*) FROM ai_dm_replies WHERE day = ? AND requester_id = ? AND agent_key = 'wemposclaude')) < ?";
 
 const SYSTEM_PROMPT =
   "You are " + WEMPOSCLAUDE_USERNAME + ", the friendly helper bot of Wempo's Forum, a small community forum. " +
@@ -161,7 +164,8 @@ async function claim(env, request, kind, row) {
   }
   const day = Math.floor(nowSeconds() / DAY_SECONDS);
   const result = await env.FORUM_DB.prepare(WEMPOSCLAUDE_CLAIM_SQL).bind(
-    kind, Number(row.id), requester, day, day, WEMPOSCLAUDE_DAILY_GLOBAL_CAP, day, requester, WEMPOSCLAUDE_DAILY_MEMBER_CAP,
+    kind, Number(row.id), requester, day, day, day, WEMPOSCLAUDE_DAILY_GLOBAL_CAP,
+    day, requester, day, requester, WEMPOSCLAUDE_DAILY_MEMBER_CAP,
   ).run();
   return Number(result?.meta?.changes) === 1 ? "claimed" : "capped";
 }
@@ -211,9 +215,7 @@ async function postReply(env, request, bot, row, text) {
 async function answer(env, request, bot, kind, row) {
   const author = await env.FORUM_DB.prepare(USERNAME_SQL).bind(Number(row.author_id)).first();
   const messages = buildWemposClaudeMessages({ username: author?.username, body: row.body });
-  const result = await env.AI.run(WEMPOSCLAUDE_MODEL, {
-    messages, max_tokens: WEMPOSCLAUDE_MAX_TOKENS, temperature: WEMPOSCLAUDE_TEMPERATURE,
-  });
+  const result = await runAiProfile(env, "wemposclaude", messages);
   await ensureFilterWords(env);
   const text = cleanAnswer(env, answerText(result));
   if (!text) return "empty";
