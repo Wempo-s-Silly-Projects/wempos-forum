@@ -7,8 +7,7 @@ who want to know every trick.
 ## Guests: looking around
 
 You don't need an account to read. Guests can browse every board, open
-threads, search, and see profiles, the Rules page, the leaderboard and the
-**This week** page.
+threads, search, and see profiles, the Rules page and the leaderboard.
 
 To post, reply, react, chat or subscribe to threads, you'll need an account.
 
@@ -39,8 +38,7 @@ does not); left unticked it works with every app.
 The header at the top of every page has:
 
 - the forum's name, which takes you home,
-- **Browse**: Suggestions, Deleted posts, Leaderboard, Rules, This week and
-  Tags,
+- **Browse**: Suggestions, Deleted posts, Leaderboard and Rules,
 - **Saved posts**, **My posts**, **Account settings** and the notification
   bell (when you're signed in),
 - **Account**: your profile, the keyboard shortcuts list and **Sign out**
@@ -91,8 +89,6 @@ page always shows the whole thing.
   time, from 1 hour to 30 days; the poll shows "Closes in …" and stops taking
   votes when the time comes. The thread's author and admins can change or
   clear the closing time while the poll is open.
-- **Tags**: on your own thread, **Edit tags** (in **More**, under **This
-  post**) lets you add up to 3 of the tags the admins have created.
 - **TL;DR**: on your own thread you can add a short summary (up to 280
   characters). It shows in a **TL;DR** box above the replies. Save an empty
   box to remove it.
@@ -115,16 +111,14 @@ The first post of a thread keeps four buttons: **Like**, **Dislike**,
 - **Reading**: Read aloud, Show spoilers, Download as text.
 - **Following**: Subscribe, Mute thread, Save post.
 - **Sharing**: Copy link, and a link to the post.
-- **This post**: Edit, Delete, Report and Edit tags (when they apply to you).
+- **This post**: Edit, Delete and Report (when they apply to you).
 
 Menus open with their button and close with Esc, which puts you back on the
 button.
 
 Other things you'll find on a thread:
 
-- **Tags** and the **TL;DR** sit with the first post. Each tag opens its own
-  page, `/tag/<name>`, listing the threads with that tag, newest first.
-  **Tags** in **Browse** (`/tags`) lists every tag on the forum.
+- The **TL;DR** sits with the first post.
 - Replies you haven't seen yet get a **New** mark, with a button to jump to
   where you left off.
 - A small strip above the replies shows how many people are talking and a
@@ -237,7 +231,7 @@ Admins and Members. More detail: [Chat and Who's Online](chat-widget.md).
 
 ## Your profile
 
-Your profile shows your avatar, bio, pronouns, socials, a "Member since"
+Your profile shows your avatar, bio, socials, a "Member since"
 date, your recent threads, and your milestone badge. Badges go by how much
 you've written (threads started plus replies):
 
@@ -269,13 +263,11 @@ avatars and profile CSS are reviewed by the admins before they show publicly.
 ## Community traditions
 
 - **Question of the Day**: the owner posts a thread starting with "QOTD". It
-  gets a QOTD chip, and the home page's **This week** card shows it as
+  gets a QOTD chip, and the highlights card on the home page shows it as
   **Today's question**, with a **You answered** chip once you've replied.
-- **This week** (`/week`, in **Browse**): the admin pick, the busiest threads
-  and the newest Showcase builds of the last 7 days.
 - **Admin pick**: admins can choose one Showcase thread as the **Admin pick ⭐**.
-  It sits at the top of the Showcase gallery and on This week.
-- **Newest members**: the home page's **This week** card lists the five
+  It sits at the top of the Showcase gallery.
+- **Newest members**: the highlights card on the home page lists the five
   newest members, so you can say hi.
 - **Leaderboard**: the top ten contributors of all time.
 - **Deleted posts** (`/archive`): a public record of deleted posts and

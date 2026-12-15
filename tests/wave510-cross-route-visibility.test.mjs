@@ -150,7 +150,7 @@ async function seedWorld() {
   seedProfileExtras(w, at);
   seedFoldersFollows(w, at);
   seedPrivateExtras(w, at);
-  seedTags(w, at);
+  seedDmReactions(w, at);
   seedSummaries(w, at);
   await seedArchive(w);
   return w;
@@ -241,13 +241,8 @@ function seedSummaries(w, at) {
   }
 }
 
-function seedTags(w, at) {
+function seedDmReactions(w, at) {
   const { db, id } = w;
-  const tag = Number(db.prepare("INSERT INTO forum_tags (slug, label, created_by, created_at) VALUES ('sweep', 'Sweep', ?, ?)")
-    .run(id.boss, at).lastInsertRowid);
-  for (const post of [w.publicRoot, w.hiddenRoot, w.underHidden, w.bannedRoot, w.blockerRoot, w.blockedRoot]) {
-    db.prepare("INSERT INTO thread_tags (post_id, tag_id) VALUES (?, ?)").run(post, tag);
-  }
   for (const row of db.prepare("SELECT id, user_id FROM dm_messages WHERE thread_id = ?").all(w.pairThread)) {
     const other = Number(row.user_id) === id.zzblocker ? id.zzblocked : id.zzblocker;
     db.prepare("INSERT INTO dm_message_reactions (message_id, user_id, emoji, created_at) VALUES (?, ?, 'like', ?)").run(row.id, other, at);
@@ -281,8 +276,8 @@ function seedStaffOnly(w, at) {
 }
 
 // Wave 5.35: staff picks (migration 0065). An older pick on a block-paired
-// member's build, then the newest pick on a hidden showcase root — /week and
-// the gallery re-check visibility, so neither may surface for anyone.
+// member's build, then the newest pick on a hidden showcase root — the
+// gallery re-checks visibility, so neither may surface for anyone.
 function seedStaffPicks(w, at) {
   const { db, id } = w;
   const blockedBuild = seedPost(db, { authorId: id.zzblocked, body: "zzsweep BLOCKEDTXT build", board: "showcase" });
@@ -344,8 +339,6 @@ function routes(w, member) {
     ["/feed.xml", { guestOnly: true }], ["/c/general/feed.xml", { guestOnly: true }],
     ["/c/suggestions/feed.xml", { guestOnly: true }], ["/c/showcase/feed.xml", { guestOnly: true }],
     ["/llms.txt", { guestOnly: true }],
-    // Wave 5.35: the This-week page (JSON for every viewer, the page head too).
-    ["/api/week"], ["/week"],
     // Wave 5.36: the date-range and sort filters on search (every filter
     // still applies under every combination).
     ["/api/search?q=zzsweep&in=replies&since=year&sort=new"], ["/api/search?q=zzsweep&since=week&sort=relevant"],
@@ -358,17 +351,12 @@ function routes(w, member) {
     // Wave 5.43: the noted member's public face (JSON + page head) and a
     // search for the note text.
     ["/api/users/viewer"], ["/users/viewer"], ["/api/search?q=STAFFNOTETXT"],
-    // Wave 5.44: the tag listing (JSON + page head) and a visible thread's
-    // tag chips — hidden, banned-author and block-paired roots never listed.
-    ["/api/tags/sweep/posts"], ["/tag/sweep"], ["/api/posts/" + w.publicRoot + "/tags"],
     // Wave 5.47: a search for the private-note text.
     ["/api/search?q=PRIVNOTETXT"],
     // Wave 5.48: a search for the saved-search text.
     ["/api/search?q=SAVEDSEARCHTXT"],
     // Wave 5.50: the visible thread's TL;DR.
     ["/api/posts/" + w.publicRoot + "/summary"],
-    // Wave 5.52: the public tag list (staff-written labels only).
-    ["/api/tags"],
     // Wave 5.62: the page shells of the reorganized client surfaces — the
     // settings hub (v5.56), the desk the staff-only nav entry opens (v5.58)
     // and My posts (a phone-bar slot for guests too).
@@ -477,22 +465,21 @@ test("wave 5.10 sweep: no hidden, banned, wiped, invisible, or block-paired cont
   // Wave 5.43: + the noted member's profile JSON + head and a note-text
   // search for each of the 4 viewers, + one MCP note-text search each.
   assert.ok(swept >= 279, "swept " + swept);
-  // Wave 5.44: + the tag listing, its page head and a thread's chips for
-  // each of the 4 viewers.
-  assert.ok(swept >= 291, "swept " + swept);
+  // (Wave 5.44's tag listing, tag page head and chips, and wave 5.52's tag
+  // list left with thread tags on 2026-12-15: 16 fewer sweeps from here on.)
   // Wave 5.47: + a note-text search and an MCP note-text search for each of
   // the 4 viewers, + 2 note reads for each of the 3 members, + the read on
   // the viewer for the 2 other members.
-  assert.ok(swept >= 307, "swept " + swept);
+  assert.ok(swept >= 295, "swept " + swept);
   // Wave 5.48: + a saved-search-text search and an MCP one for each of the
   // 4 viewers, + the own saved-search list for each of the 3 members.
-  assert.ok(swept >= 318, "swept " + swept);
+  assert.ok(swept >= 306, "swept " + swept);
   // Wave 5.50: + the visible thread's TL;DR for each of the 4 viewers.
-  assert.ok(swept >= 322, "swept " + swept);
-  // Wave 5.52: + the tag list for each of the 4 viewers.
-  assert.ok(swept >= 326, "swept " + swept);
+  assert.ok(swept >= 310, "swept " + swept);
   // Wave 5.62: + the settings hub, desk and My posts shells for each of the 4 viewers.
-  assert.ok(swept >= 338, "swept " + swept);
+  // 2026-12-15: − /api/week and /week for each of the 4 viewers (the This-week
+  // page was removed), so 338 − 8; − the 16 tag sweeps (thread tags removed), so 314.
+  assert.ok(swept >= 314, "swept " + swept);
 });
 
 test("wave 5.50 sweep: the TL;DR is never served for a hidden, banned-author or block-paired thread; positive controls", async () => {
@@ -522,26 +509,16 @@ test("wave 5.50 sweep: the TL;DR is never served for a hidden, banned-author or 
   assert.ok((await fetchText(w.env, "/api/posts/" + w.bannedRoot + "/summary", { session: boss })).includes("BANNEDTXT tldr"));
 });
 
-test("wave 5.44 sweep: tags and DM reactions on hidden, banned and block-paired content", async () => {
+test("wave 5.44 sweep: DM reactions on block-paired content", async () => {
   const w = await seedWorld();
   const outsider = forgeSession(w.db, w.id.outsider);
-  for (const post of [w.hiddenRoot, w.bannedRoot]) {
-    assert.equal((await call(w.env, "/api/posts/" + post + "/tags")).status, 404, "guest chips " + post);
-    assert.equal((await call(w.env, "/api/posts/" + post + "/tags", { session: outsider })).status, 404, "member chips " + post);
-  }
-  const blocker = forgeSession(w.db, w.id.zzblocker);
-  assert.equal((await call(w.env, "/api/posts/" + w.blockedRoot + "/tags", { session: blocker })).status, 404, "pair chips");
-  const listed = (await (await call(w.env, "/api/tags/sweep/posts", { session: outsider })).json()).threads.map((row) => row.id);
-  assert.ok(listed.includes(w.publicRoot));
-  for (const post of [w.hiddenRoot, w.underHidden, w.bannedRoot]) assert.ok(!listed.includes(post), "listed " + post);
-  const pairListed = (await (await call(w.env, "/api/tags/sweep/posts", { session: blocker })).json()).threads.map((row) => row.id);
-  assert.ok(!pairListed.includes(w.blockedRoot), "pair listed");
   // The pair thread's messages and reactions are refused to an outsider (404).
   const pairMessage = Number(w.db.prepare("SELECT id FROM dm_messages WHERE thread_id = ? LIMIT 1").get(w.pairThread).id);
   const reacted = await call(w.env, "/api/dm/messages/" + pairMessage + "/reaction", { method: "PUT", body: { value: "like" }, session: outsider });
   assert.equal(reacted.status, 404);
   assertClean(await reacted.text(), ["BLOCKERTXT", "BLOCKEDTXT", "zzblock"], "outsider reaction");
   // Either pair side is refused (the block pair) — 403, no write.
+  const blocker = forgeSession(w.db, w.id.zzblocker);
   const before = Number(w.db.prepare("SELECT COUNT(*) AS n FROM dm_message_reactions").get().n);
   const pairSide = await call(w.env, "/api/dm/messages/" + pairMessage + "/reaction", { method: "PUT", body: { value: "dislike" }, session: blocker });
   assert.equal(pairSide.status, 403);
@@ -873,7 +850,7 @@ test("wave 5.40: a follow_thread mute composes with the ban and block exclusions
 // ---- wave 5.42: the every-tenth-wave re-audit (docs/visibility-inventory.md) ----
 
 // Staff (admin) and the site owner bypass hidden/ban/block on member reads,
-// but the PUBLIC FACES (RSS, llms.txt, /week, the gallery and its staff pick,
+// but the PUBLIC FACES (RSS, llms.txt, the gallery and its staff pick,
 // the sitemap, a profile's pin and status) never show hidden, banned or
 // expired items to them either, and nobody's private data (folders, follows,
 // notification preferences) ever reaches staff.
@@ -882,7 +859,7 @@ test("wave 5.42: staff and owner viewers — public faces stay public, private d
   // DB roles (api/core/roles.mjs): "admin" = the site owner (boss), "moderator" = an admin.
   const deputy = await seedUser(w.db, { username: "deputy", role: "moderator" });
   const faces = ["/feed.xml", "/c/showcase/feed.xml", "/c/general/feed.xml", "/llms.txt", "/sitemap.xml",
-    "/api/week", "/week", "/api/traditions/showcase", "/api/traditions/qotd", "/api/users/alice", "/users/alice"];
+    "/api/traditions/showcase", "/api/traditions/qotd", "/api/users/alice", "/users/alice"];
   const faceNeedles = ["HIDDENROOTTXT", "UNDERHIDDENTXT", "BANNEDTXT", "WIPEDTXT", "DOOMEDREPLYTXT", "HIDDENEDITTXT",
     "STALESTATUSTXT", "STAFFONLYTXT", "STAFFNOTETXT", ...Object.keys(OWNER_ONLY)];
   let swept = 0;
@@ -891,8 +868,8 @@ test("wave 5.42: staff and owner viewers — public faces stay public, private d
       assertClean(await fetchText(w.env, path, { session }), faceNeedles, label + " " + path);
       swept++;
     }
-    const week = JSON.parse(await fetchText(w.env, "/api/week", { session }));
-    assert.equal(week.staffPick, null, label + ": the newest pick is hidden and no older pick stands in");
+    const gallery = JSON.parse(await fetchText(w.env, "/api/traditions/showcase", { session }));
+    assert.equal(gallery.staffPick, null, label + ": the newest pick is hidden and no older pick stands in");
     const alice = JSON.parse(await fetchText(w.env, "/api/users/alice", { session }));
     assert.equal(alice.pinnedThread, null, label + ": a pin on a hidden root stays off the public face");
     assert.ok(!Object.keys(alice).some((key) => /follow/i.test(key)), label + ": no follower list or count on a profile");
@@ -919,7 +896,7 @@ test("wave 5.42: staff and owner viewers — public faces stay public, private d
     assert.equal(del.status, 404, label + " deletes the viewer's saved search");
     assertClean(await del.text(), Object.keys(OWNER_ONLY), label + " saved-search delete");
   }
-  assert.equal(swept, 2 * (11 + 3 + 2 + 1));
+  assert.equal(swept, 2 * (9 + 3 + 2 + 1));
   assert.equal(w.db.prepare("SELECT COUNT(*) AS n FROM saved_searches WHERE id = ?").get(w.savedSearch).n, 1);
   // The data owner reads every private row back (positive control).
   const viewer = forgeSession(w.db, w.id.viewer);
@@ -1135,7 +1112,6 @@ test("wave 5.52: the data export carries only the caller's own rows in every sec
 test("wave 5.52: v5.43 – v5.51 staff writes refuse guests and members and write nothing", async () => {
   const w = await seedWorld();
   const reportId = Number(w.db.prepare("SELECT id FROM reports LIMIT 1").get().id);
-  const tagId = Number(w.db.prepare("SELECT id FROM forum_tags LIMIT 1").get().id);
   const noteId = Number(w.db.prepare("SELECT id FROM member_notes WHERE member_id = ? LIMIT 1").get(w.id.viewer).id);
   const writes = [
     ["POST", "/api/admin/members/" + w.id.viewer + "/notes", { body: "zzsweep note" }],
@@ -1146,10 +1122,8 @@ test("wave 5.52: v5.43 – v5.51 staff writes refuse guests and members and writ
     ["DELETE", "/api/admin/threads/" + w.publicRoot + "/slowmode", undefined],
     ["PUT", "/api/admin/threads/" + w.blockerRoot + "/lock", { reason: "zzsweep" }],
     ["DELETE", "/api/admin/threads/" + w.publicRoot + "/lock", undefined],
-    ["POST", "/api/admin/tags", { slug: "zzsweep", label: "zzsweep" }],
-    ["DELETE", "/api/admin/tags/" + tagId, undefined],
   ];
-  const snapshot = () => ["member_notes", "report_claims", "thread_slowmode", "thread_locks", "forum_tags", "thread_tags"]
+  const snapshot = () => ["member_notes", "report_claims", "thread_slowmode", "thread_locks"]
     .map((table) => Number(w.db.prepare("SELECT COUNT(*) AS n FROM " + table).get().n)).join(",");
   const before = snapshot();
   let refused = 0;
@@ -1167,20 +1141,6 @@ test("wave 5.52: v5.43 – v5.51 staff writes refuse guests and members and writ
   assert.equal(snapshot(), before, "no refused write changed a staff store");
   const queue = await fetchText(w.env, "/api/admin/reports", { session: forgeSession(w.db, w.id.boss) });
   assert.ok(queue.includes('"username":"boss"'), "control: staff see who claimed the report");
-});
-
-// Public faces for staff (v5.44): the tag listing and its page head keep
-// hidden and banned-author threads off for the owner and an admin too.
-test("wave 5.52: the tag listing is a public face for staff — hidden and banned stay off", async () => {
-  const w = await seedWorld();
-  const deputy = await seedUser(w.db, { username: "deputy", role: "moderator" });
-  for (const [label, session] of [["owner boss", forgeSession(w.db, w.id.boss)], ["admin deputy", forgeSession(w.db, deputy)]]) {
-    const listing = await fetchText(w.env, "/api/tags/sweep/posts", { session });
-    assertClean(listing, ["HIDDENROOTTXT", "UNDERHIDDENTXT", "BANNEDTXT", "STAFFONLYTXT", "STAFFNOTETXT"], label + " listing");
-    const ids = JSON.parse(listing).threads.map((row) => row.id);
-    assert.ok(ids.includes(w.blockerRoot) && ids.includes(w.blockedRoot), label + ": staff skip only the block filter");
-    assertClean(await fetchText(w.env, "/tag/sweep", { session }), ["HIDDENROOTTXT", "BANNEDTXT", "STAFFONLYTXT"], label + " head");
-  }
 });
 
 // Wave 5.62: the moved client surfaces (v5.55 thread More/Staff menus, v5.56
