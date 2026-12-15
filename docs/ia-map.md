@@ -22,7 +22,7 @@ Legend:
 | Brand / home link | `index.html:88` | G M | 0 | |
 | Site search (+ submit) | `index.html:93-96` | G M | 0 | |
 | Theme toggle | `index.html:103` | G M | 0 | |
-| Browse menu (v5.58): Suggestions, Deleted posts, Leaderboard, Rules, Tags | `routes/account-nav.js` from `nav-items.js` | G M | 1 | v5.58: the four section links folded into one menu; This week added (was ORPHAN-ish), then removed 2026-12-15. Trim list: Archive renamed Deleted posts (#20); Tags (`/tags`) added |
+| Browse menu (v5.58): Suggestions, Leaderboard, Rules, Tags | `routes/account-nav.js` from `nav-items.js` | G M | 1 | v5.58: the four section links folded into one menu; This week added (was ORPHAN-ish), then removed 2026-12-15. Trim list: Archive renamed Deleted posts (#20); Tags (`/tags`) added; Deleted posts removed 2026-12-15 |
 | Sign in | `account-nav.js` | G | 0 | v5.58: header and phone bar drawn from the same list (`nav-items.js`) |
 | Language picker | `account-nav.js:162,248` | G M | 0 (header) / 1 (phone More) | v5.60: the same picker also sits last in the phone bar's More menu (phones had none) |
 | Account menu (v5.58): Profile, Moderation desk (S), Keyboard shortcuts, Sign out | `account-nav.js` | M | 1 | v5.58: Profile, desk and Sign out moved in; the shortcuts sheet gained an entry here |
@@ -53,8 +53,7 @@ Legend:
 | **Account settings** (one `<details>` at the bottom of home) | `feed.js:151-263` | M | 1 + scroll | v5.56: moved to the hub `/?settings` (header Settings link); home keeps one link here. The panels below sit in four groups: Appearance & reading, Notifications, People & privacy, Account & data |
 | ↳ Settings filter + section jump links | `feed.js:262` | M | 1 | |
 | ↳ Appearance: corners, text size, line spacing, underline links, easy reading, contrast, strong-language filter, reset | `feed.js` `renderAccountSettings` | M | 1 | Trim list #10: Reading comfort merged in; the reset covers every display choice (not the strong-language filter) |
-| ↳ Quiet hours + tab-title unread count | `feed.js` `renderAccountSettings` | M | 1 | Trim list #8: the tab count moved here from Appearance |
-| ↳ Notification preferences | `feed.js:207` | M | 1 | |
+| ↳ Notification preferences + tab-title unread count | `feed.js` `renderAccountSettings` | M | 1 | Trim list #8: the tab count moved here from Appearance; quiet hours removed 2026-12-15 |
 | ↳ Change password | `feed.js:209` | M | 1 | |
 | ↳ Two-factor + backup codes | `feed.js:230`, `routes/twofa.js:39` | M | 1 | |
 | ↳ Sessions (sign out others) | `feed.js:233`, `account-security.js:71` | M | 1 | |
@@ -74,7 +73,7 @@ Legend:
 | Saved `/bookmarks` | One filter row (All saved, folders, New folder, boards), remove folder, load more | `routes/feed.js` `createSavedFilterRow`, `bookmark-folders.js`, `saved-boards.js` | M | Trim list #5: folders and boards share one row |
 | Tag index `/tags` | One chip per tag | `routes/pages.js` `renderTagsRoute`, `tags.js` `createTagIndex` | G M | In Browse (trim list gap 1) |
 | Tag `/tag/<slug>` | Thread rows, load more | `routes/pages.js:89`, `tags.js:126-160` | G M | Reached from tag chips and the `/tags` index |
-| Deleted posts (`/archive`), Leaderboard, Rules | load more archive | `routes/pages.js:37-155` | G M | Trim list #20: the archive is titled Deleted posts |
+| Leaderboard, Rules | — | `routes/pages.js` | G M | The Deleted posts page (`/archive`) was removed 2026-12-15 |
 | Moderation desk `/admin/*` | Sections (reports, appeals, automod, media, chat log, members, staff tools, tags, staff picks, rules, CSS) | `routes/admin.js`, `desk/*.js` | S | |
 
 ## 4. Thread page `/posts/<id>` (v5.54 inventory)

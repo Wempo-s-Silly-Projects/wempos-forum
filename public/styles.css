@@ -1662,36 +1662,6 @@ dialog h2 {
   overflow-wrap: anywhere;
 }
 
-/* Accountability archive (v2.4.1): /archive page. Token-only, both themes. */
-.archive-list {
-  display: grid;
-  gap: 0.6rem;
-}
-.archive-card {
-  border: 2px solid var(--line);
-  background: var(--paper);
-  box-shadow: 3px 4px 0 var(--paper-shadow);
-  padding: 0.7rem 0.9rem;
-}
-.archive-header {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0.3rem;
-  color: var(--muted);
-  font-size: 0.8rem;
-  margin: 0 0 0.4rem;
-}
-.archive-author {
-  color: var(--ink);
-  font-weight: 600;
-}
-.archive-body {
-  margin: 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
 /* Header icon buttons (v2.4.1): buttons shorten to inline-SVG icons so the
    search box regains width. Stroke uses currentColor → both themes inherit. */
 .icon-button {
@@ -3782,8 +3752,6 @@ mark.search-hit {
 :root[data-text-size="larger"] { font-size: 125%; }
 .text-size-pref,
 .tab-unread-pref,
-.quiet-hours-toggle,
-.quiet-hours-range,
 .corner-pref {
   display: flex;
   align-items: center;
@@ -4194,11 +4162,9 @@ mark.search-hit {
 .reply-filter [hidden] { display: none; }
 .replies-list > [data-filtered-out] { display: none; }
 
-/* Wave 5.7: Next badge (own profile), category regulars, reset appearance. */
+/* Wave 5.7: Next badge (own profile), reset appearance. */
 .profile-next-badge { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0.25rem 0; color: var(--muted); font-size: 0.9rem; }
 .profile-next-badge-bar { inline-size: 10rem; max-inline-size: 100%; accent-color: var(--profile-accent, currentColor); }
-.board-regulars { margin-block: 0 0.75rem; }
-.board-regular { font-weight: 600; }
 .appearance-reset { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-block-start: 0.75rem; }
 .appearance-reset-status { margin: 0; }
 

@@ -59,11 +59,9 @@ import { createTextSizePicker } from "../text-size.js";
 import { createEasyReadingToggle, createLineSpacingPicker, createLinkUnderlineToggle } from "../reading-comfort.js";
 import { createStrongLanguageToggle } from "../strong-language.js";
 import { createContrastPicker } from "../high-contrast.js";
-import { applyTabUnread, createTabUnreadToggle } from "../tab-unread.js";
-import { createQuietHoursControls } from "../quiet-hours.js";
+import { createTabUnreadToggle } from "../tab-unread.js";
 import { loadFunExtras } from "../fun-gate.js";
 import { createAppearanceReset } from "../appearance-reset.js";
-import { createBoardRegulars } from "../board-regulars.js";
 import { createDataExportPanel, downloadMyData } from "../data-export.js";
 import { addSectionAnchors, createSettingsFilter } from "../settings-tools.js";
 import { renderModerationHistory } from "../mod-notices.js";
@@ -204,18 +202,13 @@ function renderAccountSettings(session, createFunExtrasPanel = null) {
   // Fun extras (Batch M): opt-in effects, all off by default, this device only.
   // v5.84: fun/ is imported by the settings route (fun-gate.js), not at boot.
   if (createFunExtrasPanel) account.append(createFunExtrasPanel(document, storage, { win: window }));
-  // Quiet hours (wave 5.25 F2): opt-in, this device only; a change re-checks
-  // the tab title at once.
-  // Trim list #8: the opt-in unread count in the tab title (wave 5.3) moved
-  // here from Appearance, next to the other "what interrupts me" controls.
-  const quietHours = createPanel(t("quietHours.title"), t("quietHours.help"));
-  quietHours.append(createQuietHoursControls(document, storage, {
-    onChange: () => applyTabUnread(document, state.unreadNotifications, storage),
-  }), createTabUnreadToggle(document, storage, () => state.unreadNotifications));
-  account.append(quietHours);
   // Notification preferences (v5.40.0): one checkbox per kind, saved on the
-  // server (it skips muted kinds when notifications are created).
-  renderNotificationPrefs(account);
+  // server (it skips muted kinds when notifications are created). The opt-in
+  // unread count in the tab title (wave 5.3, this device only) rides along
+  // at the top; quiet hours were removed on 2026-12-15 (owner's call).
+  renderNotificationPrefs(account, {
+    extras: [createTabUnreadToggle(document, storage, () => state.unreadNotifications)],
+  });
   // Welcome tips (v5.96.0 Part D): the first-week onboarding cards' switch,
   // kept in this browser's per-account dismiss map.
   account.append(createOnboardingPanel(document, session.user));
@@ -483,8 +476,6 @@ async function renderCategoryRoute(route, context, version) {
   }
   addHeading(main, board.label, 2);
   addText(document, main, "p", board.blurb, "muted");
-  const regulars = board.staffOnly ? null : createBoardRegulars(document, data.feed.posts);
-  if (regulars) main.append(regulars);
   if (board.slug === "showcase") renderShowcaseGallery();
   // Feed views (wave 33): not on Suggestions, which has its own order.
   if (board.slug !== SUGGESTIONS_BOARD) main.append(createFeedViews(document, "/c/" + board.slug, route.view));
