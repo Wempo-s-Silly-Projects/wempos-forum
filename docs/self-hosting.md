@@ -92,108 +92,70 @@ pnpm exec wrangler secret put RELAY_TOKEN
 `.dev.vars.example` lists every name with a short note, for local testing
 with `pnpm run dev` (copy it to `.dev.vars`, which is never committed).
 
-## 6. CAPTCHA (optional)
+## 6. CAPTCHA
 
-The `CAPTCHA` setting picks how the forum tells people from scripts. Set
-it in `wrangler.toml` under `[vars]` (it is not a secret). Rate limits are
-always on, whatever you pick.
+The forum's CAPTCHA is [Anubis](https://github.com/TecharoHQ/anubis)'s
+proof-of-work check, ported into the forum's own Worker. There is nothing
+else to run: no container, no tunnel, no extra service. It is on by default
+and signs its challenges and passes with a key derived from your
+`PASSWORD_PEPPER` (step 5), so it needs no new secret. Rate limits are always
+on as well.
+
+The `CAPTCHA` setting goes in `wrangler.toml` under `[vars]` (it is not a
+secret):
 
 | `captcha` | What it does |
 |---|---|
-| `anubis` (default) | [Anubis](https://github.com/TecharoHQ/anubis) checks browsers before pages load (see "Running Anubis" below). Until it is set up, or whenever it cannot be reached, the forum falls back to the `altcha` check. |
-| `altcha` | A lightweight check you host yourself: signing up, signing in and posting cost a browser a second or two of hashing (ALTCHA; no third-party frame, cookie or service; its solver library loads pinned from jsDelivr). |
-| `off` | No CAPTCHA. |
+| `anubis` (default) | Browsers solve a short proof of work (a second or two of hashing) before their first page, then carry a pass cookie for 7 days. Signing up, signing in, posting and replying need that pass. |
+| `off` | No CAPTCHA at all. Meant for local development and private forums. |
 
-For `altcha`, set the mode and store a long random key as a secret:
+Any other value, including the retired `altcha`, means `anubis`.
 
-```toml
-[vars]
-CAPTCHA = "altcha"
-```
+Optional settings:
 
-```sh
-openssl rand -hex 32 | pnpm exec wrangler secret put ALTCHA_HMAC_KEY
-```
+- `ANUBIS_SECRET` (secret): sign with this key instead of one derived from
+  `PASSWORD_PEPPER`, for example `openssl rand -hex 32 | pnpm exec wrangler
+  secret put ANUBIS_SECRET`. Changing it, or the pepper, ends every visitor's
+  pass, so they solve the check once more.
+- `ANUBIS_DIFFICULTY` (`[vars]`): how many leading zero hex digits the hash
+  needs, 1 to 6. The default is 4, the same as upstream Anubis; each step up
+  makes the check about 16 times slower.
 
-With no `ALTCHA_HMAC_KEY`, `altcha` mode asks for no check. A legacy
-`TURNSTILE_SECRET`, if still stored, derives the key instead.
+How it works:
 
-### Running Anubis
+- **Who gets checked.** The policy follows upstream Anubis's default one.
+  Verified search crawlers (Google, Bing, Apple, the Internet Archive, checked
+  by their user agent and Cloudflare's network number,
+  `ANUBIS_TRUSTED_CRAWLERS` in `constants.mjs`) pass. Known AI scrapers
+  (`ANUBIS_DENIED_AGENTS`) get a 403. Anything that says it is a browser
+  (`Mozilla` or `Opera` in its user agent) solves the check. Other clients,
+  such as feed readers, curl and link-preview bots, pass, as upstream allows.
+- **What gets checked.** Page navigations (HTML `GET`/`HEAD`). The JSON API,
+  `/mcp`, feeds, `/.well-known/`, `robots.txt`, `sitemap.xml`, `llms.txt` and
+  static files are never gated. Anonymous `GET`s to `/api/` from a browser
+  without a pass get a `401 {"error":"captcha required"}` and the app reloads
+  into the check; signed-in members and agent tokens read freely.
+- **The challenge.** A visitor without a pass gets `public/anubis.html` in
+  place of the page they asked for. Their browser finds a number whose
+  SHA-256 (with the signed challenge) starts with enough zeros, then visits
+  `/.within.website/x/cmd/anubis/api/pass-challenge`. The Worker checks the
+  signature, expiry (30 minutes), client IP and the work itself, sets the
+  `wempos-forum-anubis-auth` cookie (HttpOnly, Secure, SameSite=Lax) and sends
+  them back.
+- **The pass.** An HS256 JWT with upstream's claims, bound to the visitor's IP
+  address (`CF-Connecting-IP`). A pass copied to another address is worthless,
+  and a visitor whose address changes solves the check again.
+- **No secret at all** (no `PASSWORD_PEPPER` or `ANUBIS_SECRET`) means no
+  CAPTCHA, but the forum can't sign anyone in without a pepper anyway.
 
-The forum talks to the whole, unmodified Anubis program (tested with
-v1.28.2) in its subrequest ("forward-auth") mode, as described in Anubis's
-own guide, `docs/docs/admin/configuration/subrequest-auth.mdx`. Anubis runs
-on a machine you control; the Worker reaches it over HTTPS.
+Anubis is free software by Xe Iaso / Techaro (MIT licence, compatible with
+the forum's AGPLv3). The Worker port is a fresh implementation of its design,
+credited in `api/core/anubis-pass.mjs`.
 
-1. **Policy.** Use a policy file that imports Anubis's default rules and
-   answers a deny with 403 (the Worker reads 200 as pass, 403 as deny, a
-   307 to `/.within.website/` as "show the challenge"). A ready copy is in
-   [`deploy/anubis/botPolicies.yaml`](../deploy/anubis/botPolicies.yaml).
-2. **Environment.** Run Anubis with:
-   - `TARGET=" "` (a single space: subrequest mode, no upstream);
-   - `POLICY_FNAME` pointing at the policy file above;
-   - `CUSTOM_REAL_IP_HEADER=Cf-Connecting-Ip`. Without a real-IP header
-     Anubis refuses every check ("X-Real-IP header is not set"). Cloudflare
-     strips `X-Real-IP` and rewrites `X-Forwarded-For` on the Worker's
-     subrequest, and in practice Anubis receives the shared Workers address
-     (`2a06:98c0:3600::103`) rather than the visitor's, so Anubis's own
-     IP-based allow rules cannot match. The Worker therefore decides good
-     crawlers itself: a request skips the check only when its User-Agent
-     claims a known crawler AND Cloudflare's `request.cf.asn` is that
-     crawler's network (Internet Archive AS7941, Google AS15169, Bing AS8075,
-     Apple AS714 — `ANUBIS_TRUSTED_CRAWLERS` in `constants.mjs`);
-   - a fixed `ED25519_PRIVATE_KEY_HEX`, so the signing key survives restarts.
-     Keep the default `-jwt-restriction-header X-Real-IP`: a pass cookie is
-     then only good from the address that earned it.
-3. **Reach it.** Put Anubis behind HTTPS, for example with a Cloudflare
-   Tunnel to a hostname such as `anubis-origin.example.com`.
-4. **Tell the forum.** In `wrangler.toml` under `[vars]`:
-
-   ```toml
-   CAPTCHA = "anubis"
-   ANUBIS_URL = "https://anubis-origin.example.com"
-   # The public half of ED25519_PRIVATE_KEY_HEX (64 hex digits; not a secret).
-   ANUBIS_PUBLIC_KEY_HEX = "..."
-   ```
-
-5. **Cloudflare Access (optional, recommended).** To keep the Anubis
-   hostname private, protect it with a Cloudflare Access application whose
-   only policy is a service token, and store the token as two secrets:
-
-   ```sh
-   pnpm exec wrangler secret put ANUBIS_ACCESS_CLIENT_ID
-   pnpm exec wrangler secret put ANUBIS_ACCESS_CLIENT_SECRET
-   ```
-
-   The Worker sends them with every request to Anubis, never forwards a
-   visitor's own `CF-Access-*` headers, and never passes Access's
-   `CF_Authorization` cookie to the browser. Without Access, set
-   `ANUBIS_ACCESS = "none"` under `[vars]` instead: the Anubis hostname is
-   then public, and the Worker still overwrites the client-address header.
-   Anubis counts as configured only with `ANUBIS_URL`,
-   `ANUBIS_PUBLIC_KEY_HEX` and either both Access secrets or
-   `ANUBIS_ACCESS = "none"`; otherwise `anubis` mode uses `altcha`.
-
-How it behaves:
-
-- Every page navigation is checked first (API calls, feeds, discovery
-  documents and static files are not). A visitor Anubis wants to test is
-  sent to its challenge, which the Worker serves on your own domain under
-  `/.within.website/`.
-- API reads (`GET`/`HEAD` under `/api/`) from visitors who are not signed in
-  and hold no Anubis pass are checked by Anubis too; a visitor it wants to
-  test gets a `401 {"error":"captcha required"}`. Signed-in members,
-  agent tokens, `/api/version`, `/api/session`, `/api/setup/status`, the
-  ALTCHA challenge, AutoMod and the Accounts relay are never checked.
-- Only Anubis's own cookies travel between the browser and Anubis; the
-  forum's session cookie never reaches it.
-- Signing up, signing in, posting and replying need either a valid Anubis
-  pass cookie (checked by the Worker itself with `ANUBIS_PUBLIC_KEY_HEX`; a
-  deny never counts) or a solved `altcha` check.
-- If Anubis is slow (over 1.5 seconds), down, or Access answers instead of
-  it, pages still load and the forum asks for the `altcha` check instead. Set
-  `ALTCHA_HMAC_KEY` so that fallback works; without it, writes need the
-  Anubis pass.
+If you ran the old external Anubis container (with `ANUBIS_URL`,
+`ANUBIS_PUBLIC_KEY_HEX` and the `ANUBIS_ACCESS_*` secrets) or ALTCHA (with
+`ALTCHA_HMAC_KEY`), those settings are ignored now: remove them and shut the
+container down once the new version is deployed.
 
 ## 7. Deploy the forum
 

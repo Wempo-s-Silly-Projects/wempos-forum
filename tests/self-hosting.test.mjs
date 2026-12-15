@@ -30,7 +30,6 @@ import worker, { requireCaptcha } from "../worker.mjs";
 import { makeEnv } from "./helpers/d1.mjs";
 import { forgeSession, makeRequest, seedPost, seedUser } from "./helpers/seed.mjs";
 import { wempoAccountsSignInUrl, wempoAccountsSignOutUrl } from "../public/js/sso.js";
-import { captchaEnabled, takeCAPTCHAPayload } from "../public/js/captcha.js";
 
 const OWNER_ORIGIN = "https://wempos-forum.com";
 // The owner's host must never leak into a self-hosted copy. Checked by
@@ -137,46 +136,47 @@ test("a malformed SITE_ORIGIN is ignored (request origin, no redirect)", async (
   assert.equal(card.transport.endpoint, SELF_HOST + "/mcp");
 });
 
-// ---- CAPTCHA: skipped only when the instance has no key ---------------
+// ---- CAPTCHA: Anubis runs whenever there is a secret to sign with --------
 
-test("requireCaptcha: no key means no check at all", async () => {
+test("requireCaptcha: no secret (or CAPTCHA=off) means no check at all", async () => {
   const request = new Request(SELF_HOST + "/api/auth/login", { method: "POST" });
-  await requireCaptcha(request, makeEnv({ CAPTCHA: "altcha" }), {});
+  await requireCaptcha(request, makeEnv({ CAPTCHA: "anubis", PASSWORD_PEPPER: undefined }));
+  await requireCaptcha(request, makeEnv({ CAPTCHA: "off" }));
 });
 
-test("requireCaptcha: a configured key still refuses a missing or junk payload", async () => {
-  const request = new Request(OWNER_ORIGIN + "/api/auth/login", { method: "POST" });
-  const env = makeEnv({ ALTCHA_HMAC_KEY: "owner-key-0123456789abcdef0123456789", CAPTCHA: "altcha" });
+test("requireCaptcha: with a secret, a write without an Anubis pass is refused", async () => {
+  const request = new Request(OWNER_ORIGIN + "/api/auth/login", { method: "POST", headers: { Cookie: "wempos-forum-anubis-auth=junk" } });
   await assert.rejects(
-    requireCaptcha(request, env, {}),
+    requireCaptcha(request, makeEnv({ CAPTCHA: "anubis" })),
     (error) => error.status === 403 && /CAPTCHA is required/.test(error.message),
   );
-  await assert.rejects(requireCaptcha(request, env, { altcha: "not-base64-json" }), (error) => error.status === 403);
 });
 
-test("POST /api/posts: no key posts without a proof; with a key the proof is required", async () => {
-  const open = makeEnv({ CAPTCHA: "altcha" });
+test("POST /api/posts: CAPTCHA off posts without a pass; anubis requires one", async () => {
+  const open = makeEnv({ CAPTCHA: "off" });
   const member = await seedUser(open.__sqlite, { username: "NoCaptcha" });
   const session = forgeSession(open.__sqlite, member);
   const ok = await worker.fetch(makeRequest("/api/posts", { method: "POST", session, body: { body: "no captcha here", board: "general" } }), open, {});
   assert.equal(ok.status, 201, await ok.clone().text());
 
-  const guarded = makeEnv({ ALTCHA_HMAC_KEY: "owner-key-0123456789abcdef0123456789", CAPTCHA: "altcha" });
+  const guarded = makeEnv({ CAPTCHA: "anubis" });
   const other = await seedUser(guarded.__sqlite, { username: "Captcha" });
   const otherSession = forgeSession(guarded.__sqlite, other);
-  const refused = await worker.fetch(makeRequest("/api/posts", { method: "POST", session: otherSession, body: { body: "needs a token", board: "general" } }), guarded, {});
+  const refused = await worker.fetch(makeRequest("/api/posts", { method: "POST", session: otherSession, body: { body: "needs a pass", board: "general" } }), guarded, {});
   assert.equal(refused.status, 403);
-  assert.match((await refused.json()).error, /CAPTCHA is required/);
+  const reply = await refused.json();
+  assert.match(reply.error, /CAPTCHA is required/);
+  assert.equal(reply.code, "captcha_required");
   assert.equal(guarded.__sqlite.prepare("SELECT COUNT(*) AS n FROM posts").get().n, 0);
 });
 
-// ---- client config: Accounts origin + CAPTCHA -------------------------
+// ---- client config: Accounts origin ---------------------------------------
 
-test("the HTML shell carries the configured Accounts origin and the CAPTCHA flag", async () => {
-  const env = makeEnv({ ACCOUNTS_ORIGIN: "https://accounts.wempos-forum.com", ALTCHA_HMAC_KEY: "k".repeat(32), CAPTCHA: "altcha" });
+test("the HTML shell carries the configured Accounts origin and no CAPTCHA meta", async () => {
+  const env = makeEnv({ ACCOUNTS_ORIGIN: "https://accounts.wempos-forum.com" });
   const html = await (await fetchAt(env, OWNER_ORIGIN + "/", { headers: { Accept: "text/html" } })).text();
   assert.match(html, /<meta name="accounts-origin" content="https:\/\/accounts\.wempos-forum\.com">/);
-  assert.match(html, /<meta name="captcha" content="altcha">/);
+  assert.doesNotMatch(html, /name="captcha"/);
 });
 
 test("unset Accounts origin / key: no config metas in the shell", async () => {
@@ -218,13 +218,4 @@ test("sso.js: every Accounts link targets the configured ACCOUNTS_ORIGIN", () =>
   withMetas({ "accounts-origin": "https://accounts.wempos-forum.com" }, () => {
     assert.equal(wempoAccountsSignInUrl(OWNER_ORIGIN), "https://accounts.wempos-forum.com/?return=https%3A%2F%2Fwempos-forum.com");
   });
-});
-
-test("captcha.js: the flag comes from the shell; none configured means no proof needed", async () => {
-  withMetas({ "captcha": "altcha" }, () => assert.equal(captchaEnabled(), true));
-  const payload = withMetas({}, () => {
-    assert.equal(captchaEnabled(), false);
-    return takeCAPTCHAPayload({});
-  });
-  assert.equal(await payload, "");
 });

@@ -18,25 +18,31 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// The Anubis seam (owner order, Nov 22). In CAPTCHA=anubis mode the
-// worker hands every HTML document navigation to anubisGate() before the
-// static assets answer, and forwards /.within.website/** to Anubis through
-// anubisProxy() so its challenge pages, assets and pass endpoint stay
-// same-origin. Anubis itself is the whole, unmodified program
-// (TecharoHQ/anubis v1.28.2, MIT) in subrequest/forward-auth mode (TARGET=" ")
-// at ANUBIS_URL, optionally behind a Cloudflare Access service token. Any
-// failure to reach it fails OPEN to the self-hosted ALTCHA check: the page is
-// served and its shell meta says "altcha" (the visitor holds no pass cookie).
-// Nothing here logs or returns the Access secrets.
+// The Anubis gate, ported into the Worker (owner order, Dec 15). In
+// CAPTCHA=anubis mode the worker hands every HTML document navigation to
+// anubisGate() before the static assets answer. The policy follows upstream
+// Anubis's defaults (TecharoHQ/anubis, data/meta/default-config.yaml):
+// verified search crawlers pass, AI/LLM scrapers are denied, anything that
+// claims to be a browser must solve the proof of work, and honest
+// non-browser clients pass. A visitor without a pass gets the challenge page
+// IN PLACE of the page they asked for; their browser solves it and visits
+// /.within.website/x/cmd/anubis/api/pass-challenge (anubisPassChallenge),
+// which checks the work, sets the pass cookie and sends them back.
+// Nothing here fails open to another check: there is no other server to
+// reach, so a broken secret simply means no CAPTCHA (anubisConfigured).
 import {
-  ANUBIS_API_CHALLENGE_ERROR, ANUBIS_API_EXEMPT_EXACT, ANUBIS_API_EXEMPT_PREFIXES, ANUBIS_CHECK_PATH, ANUBIS_CHECK_TIMEOUT_MS,
-  ANUBIS_CLIENT_IP_HEADER, ANUBIS_COOKIE_PATTERN, ANUBIS_PAGE_CSP, ANUBIS_PROXY_MAX_BODY_BYTES,
-  ANUBIS_PROXY_TIMEOUT_MS, ANUBIS_RESERVED_PREFIX, ANUBIS_TRUSTED_CRAWLERS, STATIC_HTML_PAGES,
+  ANUBIS_API_CHALLENGE_ERROR, ANUBIS_API_EXEMPT_EXACT, ANUBIS_API_EXEMPT_PREFIXES, ANUBIS_BROWSER_AGENTS,
+  ANUBIS_CHALLENGE_PAGE, ANUBIS_CHALLENGE_TTL_SECONDS, ANUBIS_DENIED_AGENTS, ANUBIS_DIFFICULTY,
+  ANUBIS_MAX_DIFFICULTY, ANUBIS_PAGE_CSP, ANUBIS_PASS_PATH, ANUBIS_RESERVED_PREFIX, ANUBIS_TRUSTED_CRAWLERS,
+  STATIC_HTML_PAGES,
 } from "../../constants.mjs";
 import { agentFromRequest } from "./agent-auth.mjs";
-import { anubisConfig, hasAnubisPass } from "./anubis-pass.mjs";
+import {
+  anubisKeys, clientIpOf, createChallenge, hasAnubisPass, meetsDifficulty, passCookie, readChallenge, signPass,
+  solutionHash,
+} from "./anubis-pass.mjs";
 import { readSession } from "./auth.mjs";
-import { siteOrigin } from "./site.mjs";
+import { captchaConfigured } from "./captcha.mjs";
 
 // Never gated: the JSON API, agent and discovery surfaces, feeds, the
 // worker's standalone pages, Anubis's own reserved paths, and static assets.
@@ -49,8 +55,13 @@ const BOARD_FEED = /^\/c\/[^/]+\/feed\.xml$/;
 // A top-level file (/styles.css, /sw.js, /favicon.ico...) with one of these
 // extensions is a static asset; deeper paths are exempt only under the
 // static prefixes above (review L4: /c/x/y.json is a page route).
-const STATIC_EXTENSION = /\.(?:css|m?js|json|map|png|jpe?g|gif|webp|avif|svg|ico|woff2?|ttf|otf|webmanifest|wasm|txt|xml)$/i;
+const STATIC_EXTENSION = /\.(?:css|m?js|json|map|png|jpe?g|gif|webp|avif|svg|ico|woff2?|ttf|otf|webmanifest|wasm|txt|xml|mp3)$/i;
 const GATED_METHODS = new Set(["GET", "HEAD"]);
+const NONCE = /^\d{1,15}$/;
+const RESPONSE_HEX = /^[0-9a-f]{64}$/;
+const DIGITS = /^\d+$/;
+
+export const POLICY = Object.freeze({ ALLOW: "ALLOW", DENY: "DENY", CHALLENGE: "CHALLENGE" });
 
 // isAnubisExemptPath(pathname) -> true when the gate must never see it. A
 // value that is not an absolute path is not a document route: exempt.
@@ -70,156 +81,9 @@ export function anubisGateApplies(request) {
   return !isAnubisExemptPath(new URL(request.url).pathname);
 }
 
-const PASSED_REQUEST_HEADERS = ["User-Agent", "Accept", "Accept-Language"];
-const PASSED_RESPONSE_HEADERS = ["Content-Type", "Content-Security-Policy", "Referrer-Policy", "X-Content-Type-Options", "X-Frame-Options"];
-const PROXY_METHODS = new Set(["GET", "HEAD", "POST"]);
-const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
-const GATE_REDIRECT_STATUSES = new Set([303, 307]);
-const ACCESS_HOST_SUFFIX = ".cloudflareaccess.com";
-// Every Anubis page (deny included) links its own /.within.website/ assets;
-// a 401/403 without that marker came from Cloudflare Access, not Anubis.
-const ANUBIS_BODY_MARKER = ANUBIS_RESERVED_PREFIX;
-const ANUBIS_DOWN = "The CAPTCHA service is temporarily unavailable. Please try again in a bit.";
-// Characters no honest redirect target carries (backslash tricks, spaces,
-// controls): a Location containing any of them is refused outright.
-const DEL_CHAR_CODE = 0x7f;
-const FIRST_PRINTABLE_CHAR_CODE = 0x20;
-const UNSAFE_LOCATION = {
-  test: (value) => [...value].some((char) => {
-    const code = char.charCodeAt(0);
-    return char === "\\" || /\s/.test(char) || code < FIRST_PRINTABLE_CHAR_CODE || code === DEL_CHAR_CODE;
-  }),
-};
-
-const isAnubisCookie = (pair) => ANUBIS_COOKIE_PATTERN.test(pair.slice(0, Math.max(pair.indexOf("="), 0)).trim());
-
-// Only Anubis's own cookies go to Anubis (review M3): never the forum
-// session, Cloudflare Access or any other cookie.
-function anubisCookiesOnly(cookieHeader) {
-  return (cookieHeader || "").split(";").map((pair) => pair.trim()).filter((pair) => pair && isAnubisCookie(pair)).join("; ");
-}
-
-// The request headers Anubis sees: an allowlist, so client-sent
-// X-Wempo-Client-Ip / X-Forwarded-* / X-Real-IP / CF-Access-* never pass.
-// The client IP comes only from Cloudflare's CF-Connecting-IP.
-function upstreamHeaders(request, config, extra = []) {
-  const url = new URL(request.url);
-  const headers = new Headers();
-  for (const name of [...PASSED_REQUEST_HEADERS, ...extra]) {
-    const value = request.headers.get(name);
-    if (value) headers.set(name, value);
-  }
-  const cookie = anubisCookiesOnly(request.headers.get("Cookie"));
-  if (cookie) headers.set("Cookie", cookie);
-  const clientIp = request.headers.get("CF-Connecting-IP");
-  if (clientIp) {
-    headers.set(ANUBIS_CLIENT_IP_HEADER, clientIp);
-    // v5.84.2: Anubis refuses checks without X-Real-IP ("[misconfiguration]
-    // X-Real-IP header is not set" seen live); set it from CF-Connecting-IP
-    // too. Headers start empty, so a visitor's own X-Real-IP never passes.
-    headers.set("X-Real-IP", clientIp);
-  }
-  headers.set("X-Forwarded-Host", url.host);
-  headers.set("X-Forwarded-Proto", url.protocol.replace(":", ""));
-  if (config.access) {
-    headers.set("CF-Access-Client-Id", config.access.clientId);
-    headers.set("CF-Access-Client-Secret", config.access.clientSecret);
-  }
-  return headers;
-}
-
-// Upstream Set-Cookie lines for Anubis's own cookies only (review L1): the
-// tunnel zone's __cf_bm/__cflb, Access's CF_Authorization and anything else
-// stay behind.
-function passedSetCookies(upstream) {
-  const lines = typeof upstream.headers.getSetCookie === "function" ? upstream.headers.getSetCookie() : [];
-  return lines.filter((line) => isAnubisCookie(line.trim()));
-}
-
-// Anubis's own headers (allowlisted, so the tunnel zone's Report-To, NEL,
-// Server-Timing etc. stay behind), never cached, and a strict CSP when
-// Anubis sends none. The forum's document CSP is NOT applied: it would break
-// Anubis's challenge page.
-function anubisResponseHeaders(upstream) {
-  const headers = new Headers();
-  for (const name of PASSED_RESPONSE_HEADERS) {
-    const value = upstream.headers.get(name);
-    if (value) headers.set(name, value);
-  }
-  if (!headers.has("Content-Security-Policy")) headers.set("Content-Security-Policy", ANUBIS_PAGE_CSP);
-  headers.set("X-Content-Type-Options", "nosniff");
-  headers.set("Cache-Control", "no-store");
-  for (const line of passedSetCookies(upstream)) headers.append("Set-Cookie", line);
-  return headers;
-}
-
-function parsedUrl(value) {
-  try {
-    return new URL(value);
-  } catch {
-    return null;
-  }
-}
-
-// A 401, or a 403 that is not an Anubis page, is Cloudflare Access talking.
-async function isAccessRefusal(upstream) {
-  if (upstream.status === 401) return true;
-  if (upstream.status !== 403) return false;
-  return !(await upstream.clone().text()).includes(ANUBIS_BODY_MARKER);
-}
-
-function failOpen(reason) {
-  console.warn("Anubis check unavailable; serving the page with the ALTCHA fallback:", reason);
-  return null;
-}
-
-// The gate may only send a visitor to Anubis's challenge on OUR origin.
-function sameOriginChallenge(location, request, env) {
-  const target = parsedUrl(location || "");
-  const site = new URL(siteOrigin(env, request));
-  if (!target || target.protocol !== "https:" || target.host !== site.host) return null;
-  // Rebuilt on the site's own origin: only the path and query are taken over.
-  return target.pathname.startsWith(ANUBIS_RESERVED_PREFIX) ? site.origin + target.pathname + target.search : null;
-}
-
-async function judge(upstream, request, env) {
-  if (upstream.status === 200) return null;
-  if (await isAccessRefusal(upstream)) return failOpen("access " + upstream.status);
-  if (upstream.status === 403) {
-    return new Response(await upstream.text(), { status: 403, headers: anubisResponseHeaders(upstream) });
-  }
-  if (REDIRECT_STATUSES.has(upstream.status)) {
-    const location = sameOriginChallenge(upstream.headers.get("Location"), request, env);
-    if (!location) return failOpen("redirect refused");
-    const headers = new Headers({ Location: location, "Cache-Control": "no-store" });
-    for (const line of passedSetCookies(upstream)) headers.append("Set-Cookie", line);
-    return new Response(null, { status: GATE_REDIRECT_STATUSES.has(upstream.status) ? upstream.status : 307, headers });
-  }
-  return failOpen("status " + upstream.status);
-}
-
-// askAnubis(request, config) -> Anubis's forward-auth verdict Response for
-// this request, or null when it could not be reached in time.
-async function askAnubis(request, config) {
-  const url = new URL(request.url);
-  const headers = upstreamHeaders(request, config);
-  headers.set("X-Forwarded-Uri", url.pathname + url.search);
-  headers.set("X-Forwarded-Method", String(request.method).toUpperCase());
-  try {
-    return await fetch(config.origin + ANUBIS_CHECK_PATH, {
-      method: "GET", headers, redirect: "manual", signal: AbortSignal.timeout(ANUBIS_CHECK_TIMEOUT_MS),
-    });
-  } catch (error) {
-    return failOpen(error && error.name ? error.name : "network error");
-  }
-}
-
-// anubisGate(request, env) -> a Response that replaces the page (Anubis's
-// deny or a redirect to its challenge), or null to serve the page.
 // isTrustedCrawler(request) -> true only when the User-Agent claims a known
-// good crawler AND request.cf.asn is that crawler's own network (v5.84.3).
-// Cloudflare hands Anubis the shared Workers address, so its own IP allow
-// rules can't match; the worker sees the real ASN. No cf data -> false.
+// good crawler AND request.cf.asn is that crawler's own network. No cf data
+// -> false.
 export function isTrustedCrawler(request) {
   const asn = Number(request.cf && request.cf.asn);
   if (!Number.isInteger(asn) || asn <= 0) return false;
@@ -227,23 +91,143 @@ export function isTrustedCrawler(request) {
   return ANUBIS_TRUSTED_CRAWLERS.some((crawler) => crawler.asns.includes(asn) && crawler.ua.test(ua));
 }
 
-export async function anubisGate(request, env) {
-  if (!anubisGateApplies(request)) return null;
-  const config = anubisConfig(env);
-  if (!config) return null;
-  if (isTrustedCrawler(request)) return null;
-  // A verified pass (signature, expiry, action and client-IP binding checked
-  // against ANUBIS_PUBLIC_KEY_HEX, the same helper the API gate uses) skips
-  // the round-trip to the Anubis server; anything less still asks it.
-  if (await hasAnubisPass(request, env)) return null;
-  const upstream = await askAnubis(request, config);
-  return upstream ? judge(upstream, request, env) : null;
+// anubisPolicy(request) -> ALLOW | DENY | CHALLENGE, upstream's rule order.
+export function anubisPolicy(request) {
+  if (isTrustedCrawler(request)) return POLICY.ALLOW;
+  const ua = request.headers.get("User-Agent") || "";
+  if (ANUBIS_DENIED_AGENTS.test(ua)) return POLICY.DENY;
+  return ANUBIS_BROWSER_AGENTS.test(ua) ? POLICY.CHALLENGE : POLICY.ALLOW;
 }
 
-function unavailable(status, message) {
-  return new Response(JSON.stringify({ error: message }), {
+// ANUBIS_DIFFICULTY unless the env sets a whole number 1..ANUBIS_MAX_DIFFICULTY.
+export function anubisDifficulty(env) {
+  const raw = env && env.ANUBIS_DIFFICULTY !== undefined ? String(env.ANUBIS_DIFFICULTY).trim() : "";
+  const value = DIGITS.test(raw) ? Number(raw) : NaN;
+  return value >= 1 && value <= ANUBIS_MAX_DIFFICULTY ? value : ANUBIS_DIFFICULTY;
+}
+
+function pageHeaders(extra = {}) {
+  return new Headers({
+    "Content-Type": "text/html; charset=utf-8",
+    "Content-Security-Policy": ANUBIS_PAGE_CSP,
+    "Cache-Control": "no-store",
+    "Referrer-Policy": "same-origin",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "X-Robots-Tag": "noindex, nofollow",
+    ...extra,
+  });
+}
+
+function jsonReply(status, body) {
+  return new Response(JSON.stringify(body), {
     status,
     headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" },
+  });
+}
+
+const attr = (value) => String(value).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+// A minimal page for a deployment without the static asset (tests, or a
+// broken ASSETS binding): it still loads the solver.
+const FALLBACK_PAGE = "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">" +
+  "<meta name=\"robots\" content=\"noindex, nofollow\"><title>Wempo's Forum</title>" +
+  "<script type=\"module\" src=\"/js/anubis-challenge.js\"></script></head>" +
+  "<body><main id=\"main\"><noscript>Please turn on JavaScript to continue.</noscript></main></body></html>";
+
+async function challengeShell(request, env) {
+  try {
+    if (env.ASSETS) {
+      const asset = await env.ASSETS.fetch(new Request(new URL(ANUBIS_CHALLENGE_PAGE, request.url), { method: "GET" }));
+      // Only the real challenge page: an SPA fallback (the app shell) would
+      // load the app under the challenge page's strict CSP.
+      const text = asset.ok ? await asset.text() : "";
+      if (text.includes("/js/anubis-challenge.js")) return text;
+    }
+  } catch {
+    // Fall through to the inline page.
+  }
+  return FALLBACK_PAGE;
+}
+
+// challengePage(request, env, keys[, failed]) -> the challenge page for this
+// request, with a fresh signed challenge in its <meta> tags.
+async function challengePage(request, env, keys, failed = false) {
+  const { token, challenge, difficulty } = await createChallenge(
+    keys, clientIpOf(request), anubisDifficulty(env), ANUBIS_CHALLENGE_TTL_SECONDS,
+  );
+  const metas = [
+    ["anubis-token", token], ["anubis-challenge", challenge], ["anubis-difficulty", String(difficulty)],
+    ["anubis-pass-path", ANUBIS_PASS_PATH], ...(failed ? [["anubis-failed", "1"]] : []),
+  ].map(([name, content]) => `<meta name="${name}" content="${attr(content)}">`).join("");
+  const shell = await challengeShell(request, env);
+  const html = shell.includes("</head>") ? shell.replace("</head>", () => metas + "</head>") : metas + shell;
+  const head = String(request.method).toUpperCase() === "HEAD";
+  return new Response(head ? null : html, { status: failed ? 403 : 200, headers: pageHeaders() });
+}
+
+function deniedPage(request) {
+  const head = String(request.method).toUpperCase() === "HEAD";
+  return new Response(head ? null : "Access denied.", {
+    status: 403,
+    headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" },
+  });
+}
+
+// anubisGate(request, env) -> a Response that replaces the page (the
+// challenge, or a deny), or null to serve the page.
+export async function anubisGate(request, env) {
+  if (!anubisGateApplies(request) || !captchaConfigured(env)) return null;
+  const keys = await anubisKeys(env);
+  if (!keys) return null;
+  const policy = anubisPolicy(request);
+  if (policy === POLICY.ALLOW) return null;
+  if (policy === POLICY.DENY) return deniedPage(request);
+  if (await hasAnubisPass(request, env)) return null;
+  return challengePage(request, env, keys);
+}
+
+// The redirect target after a pass: a same-origin path only. Anything else
+// (another origin, a protocol-relative //host, backslash tricks, controls)
+// goes home.
+export function safeRedirect(value) {
+  if (typeof value !== "string" || !value.startsWith("/") || value.startsWith("//")) return "/";
+  if ([...value].some((char) => char === "\\" || char.charCodeAt(0) < 0x21 || char.charCodeAt(0) === 0x7f)) return "/";
+  if (value.startsWith(ANUBIS_RESERVED_PREFIX)) return "/";
+  try {
+    const url = new URL(value, "https://forum.invalid");
+    return url.origin === "https://forum.invalid" ? url.pathname + url.search + url.hash : "/";
+  } catch {
+    return "/";
+  }
+}
+
+// anubisPassChallenge(request, env) -> the pass endpoint's answer for a
+// request to ANUBIS_PASS_PATH, or null for any other path (the route falls
+// through). A good solution sets the pass cookie and redirects back; a bad
+// one re-serves a fresh challenge with a 403 so the browser can try again.
+export async function anubisPassChallenge(request, env) {
+  const url = new URL(request.url);
+  if (url.pathname !== ANUBIS_PASS_PATH || !captchaConfigured(env)) return null;
+  const keys = await anubisKeys(env);
+  if (!keys) return null;
+  const method = String(request.method).toUpperCase();
+  if (method !== "GET") return jsonReply(405, { error: "Method not allowed." });
+  const params = url.searchParams;
+  const clientIp = clientIpOf(request);
+  const nonce = params.get("nonce") || "";
+  const response = (params.get("response") || "").toLowerCase();
+  const issued = await readChallenge(keys, params.get("challenge") || "", clientIp);
+  let solved = false;
+  if (issued && NONCE.test(nonce) && RESPONSE_HEX.test(response)) {
+    const hash = await solutionHash(issued.c, nonce);
+    solved = hash === response && meetsDifficulty(hash, issued.d);
+  }
+  if (!solved) return challengePage(request, env, keys, true);
+  const pass = await signPass(keys, { challenge: issued.c, nonce: Number(nonce), response }, clientIp);
+  return new Response(null, {
+    status: 302,
+    headers: { Location: safeRedirect(params.get("redir")), "Set-Cookie": passCookie(pass), "Cache-Control": "no-store" },
   });
 }
 
@@ -270,104 +254,15 @@ async function signedIn(request, env) {
 }
 
 // anubisApiGate(request, env) -> a JSON refusal for an unauthenticated /api
-// read Anubis does not pass (review M2: "no bots at all"), or null to answer.
-// A pass cookie or a signed-in caller skips the check; Anubis unreachable
-// fails open, as pages do. A challenge is a 401 (JSON clients never follow
-// a redirect); the shell reloads into the page gate.
+// read the policy does not pass (review M2), or null to answer. A pass
+// cookie or a signed-in caller skips the check. A challenge is a 401 (JSON
+// clients never follow a redirect); the shell reloads into the page gate.
 export async function anubisApiGate(request, env) {
-  if (!anubisApiGateApplies(request)) return null;
-  const config = anubisConfig(env);
-  if (!config) return null;
-  if (isTrustedCrawler(request)) return null;
-  if (await hasAnubisPass(request, env)) return null;
+  if (!anubisApiGateApplies(request) || !captchaConfigured(env)) return null;
+  const policy = anubisPolicy(request);
+  if (policy === POLICY.ALLOW) return null;
   if (await signedIn(request, env)) return null;
-  const upstream = await askAnubis(request, config);
-  if (!upstream || upstream.status === 200) return null;
-  if (await isAccessRefusal(upstream)) return failOpen("access " + upstream.status);
-  if (upstream.status === 403) return unavailable(403, "Access denied.");
-  if (REDIRECT_STATUSES.has(upstream.status)) return unavailable(401, ANUBIS_API_CHALLENGE_ERROR);
-  return failOpen("status " + upstream.status);
-}
-
-// Redirects from the proxy stay on our origin (review M1): the Location is
-// refused outright if it holds a backslash, whitespace or a control
-// character, then resolved against OUR origin; it must land on our origin
-// (Anubis's own origin is rewritten to ours). An Access login means Anubis
-// is unreachable; anything else is refused.
-function proxiedLocation(location, config, request, env) {
-  if (!location || UNSAFE_LOCATION.test(location)) return { error: 502 };
-  const site = siteOrigin(env, request);
-  let target;
-  try {
-    target = new URL(location, site + "/");
-  } catch {
-    return { error: 502 };
-  }
-  if (target.hostname.endsWith(ACCESS_HOST_SUFFIX)) return { error: 503 };
-  if (target.origin !== site && target.origin !== config.origin) return { error: 502 };
-  if (target.username || target.password) return { error: 502 };
-  return { location: site + target.pathname + target.search };
-}
-
-// The request body, at most ANUBIS_PROXY_MAX_BODY_BYTES (review L2): a larger
-// declared Content-Length is refused before reading, and a body without one
-// is read chunk by chunk and abandoned past the cap. null = too large.
-async function cappedBody(request) {
-  const declared = Number(request.headers.get("Content-Length"));
-  if (Number.isFinite(declared) && declared > ANUBIS_PROXY_MAX_BODY_BYTES) return null;
-  if (!request.body) return new Uint8Array(0);
-  const reader = request.body.getReader();
-  const chunks = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > ANUBIS_PROXY_MAX_BODY_BYTES) {
-      await reader.cancel();
-      return null;
-    }
-    chunks.push(value);
-  }
-  const body = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    body.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return body;
-}
-
-// anubisProxy(request, env) -> Anubis's answer for a /.within.website/**
-// request, or null when Anubis is not configured (the route falls through).
-export async function anubisProxy(request, env) {
-  const url = new URL(request.url);
-  if (!url.pathname.startsWith(ANUBIS_RESERVED_PREFIX)) return null;
-  const config = anubisConfig(env);
-  if (!config) return null;
-  const method = String(request.method).toUpperCase();
-  if (!PROXY_METHODS.has(method)) return unavailable(405, "Method not allowed.");
-  const body = method === "POST" ? await cappedBody(request) : undefined;
-  if (body === null) return unavailable(413, "Request body too large.");
-  let upstream;
-  try {
-    upstream = await fetch(config.origin + url.pathname + url.search, {
-      method,
-      headers: upstreamHeaders(request, config, ["Content-Type", "Referer"]),
-      body,
-      redirect: "manual",
-      signal: AbortSignal.timeout(ANUBIS_PROXY_TIMEOUT_MS),
-    });
-  } catch {
-    return unavailable(503, ANUBIS_DOWN);
-  }
-  if (await isAccessRefusal(upstream)) return unavailable(503, ANUBIS_DOWN);
-  const headers = anubisResponseHeaders(upstream);
-  if (REDIRECT_STATUSES.has(upstream.status)) {
-    const target = proxiedLocation(upstream.headers.get("Location"), config, request, env);
-    if (target.error) return unavailable(target.error, ANUBIS_DOWN);
-    headers.set("Location", target.location);
-    return new Response(null, { status: upstream.status, headers });
-  }
-  return new Response(method === "HEAD" ? null : upstream.body, { status: upstream.status, headers });
+  if (policy === POLICY.DENY) return jsonReply(403, { error: "Access denied." });
+  if (await hasAnubisPass(request, env)) return null;
+  return jsonReply(401, { error: ANUBIS_API_CHALLENGE_ERROR });
 }

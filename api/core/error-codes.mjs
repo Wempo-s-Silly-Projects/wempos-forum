@@ -81,8 +81,6 @@ export const ERROR_CODES = Object.freeze({
   message_self: "You cannot message yourself.",
   block_self: "You cannot block yourself.",
   captcha_required: "CAPTCHA is required.",
-  captcha_failed: "CAPTCHA failed. Please try again.",
-  captcha_incomplete: "CAPTCHA could not be completed. Please try again.",
   only_author_edit: "Only the author can edit this post.",
   only_author_delete: "Only the author can delete this post.",
   bio_too_long: "Your bio must be 10000 characters or fewer.",

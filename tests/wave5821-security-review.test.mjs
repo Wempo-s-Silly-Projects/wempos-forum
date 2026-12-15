@@ -138,42 +138,40 @@ test("service worker: never answers /api/ or navigations from cache; refuses HTM
   assert.match(sw, /includes\("text\/html"\)/);
 });
 
-// v5.83 (real Anubis forward-auth): the gate now forwards an allowlist of
-// headers to Anubis, but decides from Accept alone and takes the client IP
-// only from CF-Connecting-IP — never from a client-sent X-Wempo-Client-Ip.
+// Dec 15 (Anubis ported into the Worker): the gate decides from Accept,
+// User-Agent (+ Cloudflare's ASN) and its own pass cookie, and takes the
+// client IP only from CF-Connecting-IP. No client header skips it.
 test("anubisGate: no client header bypasses the seam; only allowlisted headers are read", async () => {
-  const src = read("api/core/anubis-gate.mjs");
+  const src = read("api/core/anubis-gate.mjs") + read("api/core/anubis-pass.mjs");
   const headerReads = new Set([...src.matchAll(/headers\.get\("([^"]+)"\)/g)].map(([, name]) => name));
-  // v5.84.3: User-Agent is read for the good-crawler pass, but a UA alone can
-  // never skip the check — Cloudflare's request.cf.asn must match too.
-  assert.deepEqual([...headerReads].sort(), ["Accept", "CF-Connecting-IP", "Content-Length", "Cookie", "Location", "User-Agent"]);
+  // User-Agent is read for the crawler/deny policy, but a UA alone can never
+  // skip the check: Cloudflare's request.cf.asn must match too.
+  assert.deepEqual([...headerReads].sort(), ["Accept", "CF-Connecting-IP", "Cookie", "User-Agent"]);
   const forgedCrawler = new Request("https://wempos-forum.com/c/general", { headers: { "User-Agent": "Googlebot/2.1 archive.org_bot" } });
   assert.equal(isTrustedCrawler(forgedCrawler), false, "a crawler UA without Cloudflare's network data is not trusted");
   Object.defineProperty(forgedCrawler, "cf", { value: { asn: 13335 } });
   assert.equal(isTrustedCrawler(forgedCrawler), false, "a crawler UA from the wrong network is not trusted");
-  assert.doesNotMatch(src, /headers\.get\(ANUBIS_CLIENT_IP_HEADER\)/);
   const request = new Request("https://wempos-forum.com/c/general", {
-    headers: { Accept: "text/html", "X-Anubis-Pass": "1", Cookie: "within.website-x-cmd-anubis-auth=forged" },
+    headers: {
+      Accept: "text/html", "User-Agent": "Mozilla/5.0", "X-Anubis-Pass": "1",
+      "CF-Connecting-IP": "198.51.100.7", Cookie: "wempos-forum-anubis-auth=forged; within.website-x-cmd-anubis-auth=forged",
+    },
   });
   assert.equal(anubisGateApplies(request), true);
-  assert.equal(await anubisGate(request, {}), null);
+  const gated = await anubisGate(request, makeEnv({ CAPTCHA: "anubis" }));
+  assert.equal(gated?.status, 200, "a forged cookie still gets the challenge page");
+  assert.match(await gated.text(), /<meta name="anubis-token"/);
 });
 
-test("CAPTCHA: production runs altcha, or anubis only when fully configured; altcha mode refuses a missing proof", async () => {
-  // v5.84.1 (owner "switch to ANUBIS"): anubis is allowed in production only
-  // with a real https origin and a 64-hex public key beside it; anything else
-  // must stay altcha. Never "off".
+test("CAPTCHA: production runs anubis (built into the worker), never off or the retired altcha", async () => {
   const toml = read("wrangler.toml");
   const mode = (toml.match(/^CAPTCHA = "([a-z]+)"$/m) ?? [])[1];
-  assert.ok(mode === "altcha" || mode === "anubis", `production CAPTCHA is ${mode}`);
-  if (mode === "anubis") {
-    assert.match(toml, /^ANUBIS_URL = "https:\/\/[a-z0-9.-]+"$/m);
-    assert.match(toml, /^ANUBIS_PUBLIC_KEY_HEX = "[0-9a-f]{64}"$/m);
-  }
-  assert.equal(captchaMode({ CAPTCHA: "altcha" }), "altcha");
-  const env = makeEnv({ CAPTCHA: "altcha", ALTCHA_HMAC_KEY: "k".repeat(32) });
+  assert.equal(mode, "anubis", `production CAPTCHA is ${mode}`);
+  assert.doesNotMatch(toml, /^(?:ANUBIS_URL|ANUBIS_PUBLIC_KEY_HEX|ALTCHA_HMAC_KEY) =/m, "nothing of the external Anubis or ALTCHA is left");
+  assert.equal(captchaMode({ CAPTCHA: "altcha" }), "anubis", "the retired altcha value means anubis");
+  const env = makeEnv({ CAPTCHA: "altcha" });
   const res = await call(env, "/api/auth/login", { method: "POST", body: { username: "nobody", password: "x" } });
-  assert.equal(res.status, 403);
+  assert.equal(res.status, 403, "a write without an Anubis pass is refused");
 });
 
 test("relay: an unauthenticated call is 403", async () => {

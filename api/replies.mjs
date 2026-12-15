@@ -166,7 +166,7 @@ export async function handleReplyCreateRoute(request, env, url, path, method) {
     // Slow mode (v5.43): one indexed lookup on the conversation root; staff
     // are exempt. Refuses with 429 before anything is written.
     await assertSlowModeAllows(db, session.user, bumpTargetId);
-    await requireCAPTCHA(request, env, fields);
+    await requireCAPTCHA(request, env);
     const now = nowSeconds();
     const recipientId = target.author_id === null || target.author_id === undefined
       ? null

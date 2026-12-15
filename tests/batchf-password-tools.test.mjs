@@ -48,7 +48,6 @@ test("vendor-cdn.js pins each account-security library with its upstream licence
   for (const [folder, licence] of [
     ["qrcode-generator", "MIT"],
     ["simplewebauthn-browser", "MIT"],
-    ["altcha-lib", "MIT"],
     ["zxcvbn-ts", "MIT"],
     ["eff-wordlist", "CC-BY-4.0"],
   ]) {

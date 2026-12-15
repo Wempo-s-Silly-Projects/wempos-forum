@@ -60,8 +60,6 @@ export const VENDOR_PATH = "/js/vendor/";
 export const SELF_HOSTED_VENDOR = Object.freeze(["core-js.js", "picmo.css", "plyr.svg", "prism.js"]);
 
 export const VENDOR_PINS = Object.freeze([
-  ["altcha-lib/v1/helpers.js", "altcha-lib@2.10.0/dist/esm/v1/helpers.js", "sha384-E8AuaCBtuR1j3yOexbu18DFR9Ucf5hMy8JjhVOJqHhK98GFfLLwEWFQjQOtq8CrH", "MIT"],
-  ["altcha-lib/v1/index.js", "altcha-lib@2.10.0/dist/esm/v1/index.js", "sha384-ReZH/sDiYVtXuGVs58W5pL7D63mwlBLzvQvrYSi7zIsHhCe8Y6Uu8VB7UoznUzsL", "MIT"],
   ["ansi_up.js", "ansi_up@6.0.6/ansi_up.js", "sha384-UqO5igYqtn31vMYkehbRHvHt4IjXnVP23CXozLpc755+milvKv//67GdhmweFyEF", "MIT"],
   ["auto-animate.js", "@formkit/auto-animate@0.10.3/index.mjs", "sha384-BN/oIso+vBcAV/YFcFCaiAtmVR/uB9CuPP+rPJvk5IU+R0DoSguzjKr0Nbk2mbEN", "MIT"],
   ["bad-words-next/ch.mjs", "bad-words-next@3.2.0/lib/ch.mjs", "sha384-fLXJ01Zjb+QDIFwC93ejp6j7PDyhWY4bsPzoLY6cCNk9wZbfsGAYb3ROz3nOUuTr", "MIT"],

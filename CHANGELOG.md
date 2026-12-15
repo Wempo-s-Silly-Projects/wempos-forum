@@ -8,6 +8,26 @@ the public API, and what MAJOR, MINOR and PATCH mean here, is in the
 
 The live version is shown at <https://wempos-forum.com/api/version>.
 
+## [Unreleased]
+
+### Changed
+
+- The CAPTCHA is now **Anubis, built right into the forum's Worker**: there's
+  no separate Anubis server to run anymore. Browsers solve a short proof of
+  work (a second or two) before their first page and get a pass cookie for 7
+  days; signing up, signing in, posting and replying need that pass. Search
+  crawlers we can verify get through, known AI scrapers get a 403, and
+  non-browser tools like feed readers keep working.
+
+### Removed
+
+- **ALTCHA** is gone, along with its `/api/altcha/challenge` route, the
+  per-form check under every composer, the `altcha-lib` dependency and the
+  `altcha_spent` table (migration 0101). `CAPTCHA` is now `anubis` (default)
+  or `off`; the old `altcha` value means `anubis`. `ALTCHA_HMAC_KEY`,
+  `ANUBIS_URL`, `ANUBIS_PUBLIC_KEY_HEX` and the `ANUBIS_ACCESS_*` secrets are
+  no longer read.
+
 ## [5.97.0]
 
 ### Added

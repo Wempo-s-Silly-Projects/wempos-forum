@@ -28,10 +28,6 @@ import { boardLabel } from "./boards.js";
 import { isPlainLeftClick, routeModuleId, startRouter } from "./router.js";
 import { buildNotFoundLinks } from "./not-found.js";
 import { applyCornerPreference, initTheme } from "./theme.js";
-import {
-  renderCAPTCHASlots,
-  teardownCAPTCHA,
-} from "./captcha.js";
 // v4.0 plan 4 Task 1: the shell singletons + panel helpers live in dom.js.
 import {
   addHeading,
@@ -296,7 +292,6 @@ async function renderRoute(route) {
   // v5.84: a profile theme can only be applied once routes/profile.js has
   // loaded; before that there is nothing to clear.
   loadedRouteModule("profile")?.clearProfileTheme();
-  teardownCAPTCHA();
   main.replaceChildren();
   setMessage();
 
@@ -358,7 +353,6 @@ async function renderRoute(route) {
     main.replaceChildren();
     renderNotFoundRoute();
   }
-  await renderCAPTCHASlots(main);
   if (version === state.renderVersion) enhanceRoute(main);
   if (version === state.renderVersion) enhanceFunView(main);
 }
