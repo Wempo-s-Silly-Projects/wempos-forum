@@ -27,8 +27,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { makeEnv } from "./helpers/d1.mjs";
 import { call, forgeSession, now, seedPost, seedUser } from "./helpers/seed.mjs";
-import { D1_MAX_BOUND_PARAMS, FEED_PAGE_SIZE } from "../constants.mjs";
-import { SLOW_MODE_CHECK_SQL } from "../api/staff-tools.mjs";
+import { SLOW_MODE_CHECK_SQL } from "../api/admin-tools.mjs";
 
 const NOTE_MARKER = "W545NOTEMARKER";
 
@@ -45,25 +44,6 @@ async function world() {
   return { env, db, id, root, session };
 }
 
-function spyBinds(env) {
-  const real = env.FORUM_DB;
-  const counts = [];
-  const db = {
-    prepare(sql) {
-      const statement = real.prepare(sql);
-      const bind = statement.bind.bind(statement);
-      statement.bind = (...values) => {
-        counts.push(values.length);
-        return bind(...values);
-      };
-      return statement;
-    },
-    batch: (statements) => real.batch(statements),
-    exec: (sql) => real.exec(sql),
-  };
-  return { env: { ...env, FORUM_DB: db }, counts };
-}
-
 const sourceFiles = (dir) => readdirSync(new URL(dir, import.meta.url), { recursive: true })
   .map(String)
   .filter((name) => /\.m?js$/.test(name) && !name.startsWith("vendor"))
@@ -71,10 +51,10 @@ const sourceFiles = (dir) => readdirSync(new URL(dir, import.meta.url), { recurs
 
 const count = (db, sql) => Number(db.prepare("SELECT COUNT(*) AS n FROM " + sql).get().n);
 
-test("staff notes: member_notes is read only by api/staff-tools.mjs (no member-facing join)", () => {
+test("staff notes: member_notes is read only by api/admin-tools.mjs (no member-facing join)", () => {
   const files = [...sourceFiles("../api/"), ...sourceFiles("../public/js/"), "../worker.mjs", "../constants.mjs"];
   const readers = files.filter((file) => readFileSync(new URL(file, import.meta.url), "utf8").includes("member_notes"));
-  assert.deepEqual(readers, ["../api/staff-tools.mjs"]);
+  assert.deepEqual(readers, ["../api/admin-tools.mjs"]);
 });
 
 test("staff notes never reach the member's profile, their export or the noting staff member's export", async () => {
@@ -102,33 +82,6 @@ test("slow mode: the thread payload carries the seconds only, never who set it o
   const text = await res.text();
   assert.match(text, /"slowModeSeconds":300/);
   assert.doesNotMatch(text, /set_?by|set_?at|1234567/i);
-});
-
-test("tag listing: a blocking member's full page with a cursor stays under D1_MAX_BOUND_PARAMS", async () => {
-  const w = await world();
-  w.db.prepare("INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?)").run(w.id.bob, w.id.boss, now());
-  const tagId = Number(w.db.prepare(
-    "INSERT INTO forum_tags (slug, label, created_by, created_at) VALUES ('alpha', 'Alpha', ?, ?)",
-  ).run(w.id.boss, now()).lastInsertRowid);
-  for (let i = 0; i < FEED_PAGE_SIZE + 5; i += 1) {
-    const post = seedPost(w.db, { authorId: w.id.alice, body: "tagged " + i });
-    w.db.prepare("INSERT INTO thread_tags (post_id, tag_id) VALUES (?, ?)").run(post, tagId);
-  }
-  const spied = spyBinds(w.env);
-  const res = await call(spied.env, "/api/tags/alpha/posts?before=999999", { session: w.session("bob") });
-  assert.equal(res.status, 200);
-  assert.equal((await res.json()).threads.length, FEED_PAGE_SIZE);
-  assert.ok(spied.counts.length > 0);
-  for (const n of spied.counts) assert.ok(n < D1_MAX_BOUND_PARAMS, "binds " + n);
-});
-
-test("tag page head: a staff label with markup is escaped in <title> and meta tags", async () => {
-  const w = await world();
-  w.db.prepare("INSERT INTO forum_tags (slug, label, created_by, created_at) VALUES ('xss', ?, ?, ?)")
-    .run("</title><script>x\"", w.id.boss, now());
-  const html = await (await call(w.env, "/tag/xss")).text();
-  assert.doesNotMatch(html, /<script>x/);
-  assert.match(html, /<title>&lt;\/title&gt;&lt;script&gt;x&quot;/);
 });
 
 test("DM reactions: a non-participant's 404 is byte-identical to a missing message's 404", async () => {

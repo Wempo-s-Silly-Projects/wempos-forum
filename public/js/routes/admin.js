@@ -41,7 +41,6 @@ import {
 import { createAutoModLog } from "../desk/automod.js";
 import { createMemberPeek } from "../desk/member-tools.js";
 import { createMemberNotes, memberNotesPath } from "../desk/staff-tools.js";
-import { adminTagPath, createTagManager } from "../tags.js";
 import { createFilterEditor } from "../desk/filter.js";
 import { createBrandingEditor, submitBrandingSave } from "../desk/branding.js";
 import { createFoolsSwitch, isOwner, submitFoolsSave } from "../desk/saturday-fools.js";
@@ -57,6 +56,7 @@ import {
   loadSiteHealth,
 } from "../desk/merged-sections.js";
 import { createModulesPanel } from "../desk/modules.js";
+import { createCasesPanel, createReleaseHoldsForm } from "../desk/cases.js";
 import { createStaffPickLog } from "../desk/staff-picks.js";
 import { threadLockPath } from "../thread-lock.js";
 import { focusPageHeading } from "../focus-utils.js";
@@ -72,6 +72,7 @@ const DESK_SECTIONS = [
   { slug: "dashboard", labelKey: "admin.section.dashboard" },
   { slug: "reports", labelKey: "admin.section.allReports" },
   { slug: "appeals", labelKey: "admin.section.appeals" },
+  { slug: "cases", labelKey: "admin.section.cases" },
   { slug: "media", labelKey: "admin.section.media" },
   { slug: "css", labelKey: "admin.section.css" },
   { slug: "hidden", labelKey: "admin.section.hidden" },
@@ -79,7 +80,6 @@ const DESK_SECTIONS = [
   { slug: "chat-log", labelKey: "admin.section.chatDmLog" },
   { slug: "automod", labelKey: "admin.section.automod" },
   { slug: "staff-picks", labelKey: "admin.section.staffPicks" },
-  { slug: "tags", labelKey: "admin.section.tags" },
   { slug: "rules", labelKey: "admin.section.rules" },
   { slug: "filter", labelKey: "admin.section.filter" },
   { slug: "branding", labelKey: "admin.section.branding" },
@@ -99,6 +99,18 @@ const DESK_BUILDERS = {
     ledeKey: "admin.lede.allReports",
     load: (view) => loadReports(view, api),
     build: (data, user) => buildReports(data, document, user),
+  },
+  // Moderation v4: open, confirm, amend and overturn cases; the mod log.
+  "cases": {
+    ledeKey: "admin.lede.cases",
+    load: async () => {
+      const [pending, events] = await Promise.all([
+        api("/api/admin/cases?status=pending_review"),
+        api("/api/admin/case-events"),
+      ]);
+      return { pending: pending.cases, events: events.events };
+    },
+    build: (data, user) => createCasesPanel(data, document, api, user),
   },
   "appeals": {
     ledeKey: "admin.lede.appeals",
@@ -146,12 +158,6 @@ const DESK_BUILDERS = {
     ledeKey: "admin.lede.staffPicks",
     load: () => api("/api/admin/staff-picks"),
     build: (data) => createStaffPickLog(data.log, document),
-  },
-  // v5.44: thread tags — create and delete (the thread page applies them).
-  "tags": {
-    ledeKey: "admin.lede.tags",
-    load: () => api("/api/tags"),
-    build: (data) => createTagManager(document, data.tags),
   },
   "rules": {
     ledeKey: "admin.lede.rules",
@@ -497,11 +503,6 @@ export const FORM_HANDLERS = {
   "admin-member-search": (form, text) => submitMemberSearch(form, text),
   "admin-hide-recent": (form, text) => submitHideRecent(form, text),
   "member-note-add": (form, text) => submitMemberNote(form, text),
-  "tag-create": async (form, text) => {
-    await api(adminTagPath(), { method: "POST", body: { slug: text("slug").trim(), label: text("label") } });
-    await state.renderRoute(state.activeRoute);
-    setMessage(t("tags.created"));
-  },
   "filter-save": async (form, text) => submitFilterSave(form, text),
   "filter-bulk-add": async (form, text) => submitFilterBulkAdd(form, text),
   "branding-save": async (form, text) => {
@@ -579,21 +580,28 @@ export const ACTIONS = {
     "member-peek": (button) => toggleMemberPeek(button),
     "report-claim": (button) => changeReportClaim(button, "POST"),
     "report-release": (button) => changeReportClaim(button, "DELETE"),
-    "tag-delete": async (button) => {
-      await api(adminTagPath(button.dataset.tagId), { method: "DELETE" });
-      await state.renderRoute(state.activeRoute);
-      setMessage(t("tags.deleted"));
-    },
     "member-note-delete": async (button) => {
       await api(memberNotesPath(button.dataset.memberId, button.dataset.noteId), { method: "DELETE" });
       await refreshMemberNotes(button);
       setMessage(t("desk.notes.deleted"));
     },
     "post-restore": async (button) => {
-      const data = await api("/api/admin/posts/unhide", { method: "POST", body: { ids: [Number(button.dataset.postId)] } });
-      await state.renderRoute(state.activeRoute);
-      focusPageHeading(main);
-      setMessage(tn("admin.msg.restored", data.restored));
+      const ids = [Number(button.dataset.postId)];
+      const restored = async (data) => {
+        await state.renderRoute(state.activeRoute);
+        focusPageHeading(main);
+        setMessage(tn("admin.msg.restored", data.restored));
+      };
+      try {
+        await restored(await api("/api/admin/posts/unhide", { method: "POST", body: { ids } }));
+      } catch (error) {
+        // Moderation v4: someone else still holds it. Offer their holds.
+        if (!Array.isArray(error?.stillHeld) || button.parentNode?.querySelector(".release-holds")) throw error;
+        button.after(createReleaseHoldsForm(document, error.stillHeld, async ({ release, reason }) => {
+          await restored(await api("/api/admin/posts/unhide", { method: "POST", body: { ids, release, reason } }));
+        }));
+        setMessage(error.message, true);
+      }
     },
     // Pinned (C5): the mod desk's pin/unpin — POST to the admin route and
     // re-render; the payload's pinnedAt decides which control each card shows.
@@ -623,7 +631,7 @@ export const ACTIONS = {
       setMessage(t("threadLock.unlocked"));
     },
     // Staff pick of the week (v5.35): the thread's staff menu — POST makes it
-    // the pick, DELETE removes it; re-render so the label and /week follow.
+    // the pick, DELETE removes it; re-render so the label and the gallery follow.
     "staff-pick": async (button) => {
       await api("/api/admin/threads/" + button.dataset.postId + "/staff-pick", { method: "POST" });
       await state.renderRoute(state.activeRoute);

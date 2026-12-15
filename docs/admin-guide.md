@@ -9,7 +9,7 @@ For a section-by-section walk through the moderation desk, see the
 | Role | Can do |
 |---|---|
 | User | Read, post, reply, react, chat, report |
-| Admin | Everything a user can, plus the moderation desk, posting on the Updates board, marking suggestions resolved or declined, pinning and locking threads, slow mode, staff picks, tags, and editing any thread's tags and TL;DR |
+| Admin | Everything a user can, plus the moderation desk, posting on the Updates board, marking suggestions resolved or declined, pinning and locking posts, slow mode, staff picks, and editing any post's TL;DR |
 | Owner | Everything an admin can, plus promoting members to admin and demoting admins |
 
 Notes:
@@ -57,9 +57,6 @@ the entry. Its sections:
 - **AutoMod** — everything AutoMod did, with its reason. Restore a hide right
   there; lift an AutoMod ban from **Bans & users** like any other ban.
 - **Staff picks** — a log of every staff pick and unpick, newest first.
-- **Tags** — create the tags users can add to their threads (up to 50 in
-  all). Each tag has a slug of 2–24 characters (a–z, 0–9 and `-`), used in
-  its page address `/tag/<slug>`, and a label of up to 24 characters.
 - **Branding** — the forum's name, tagline and footer. An empty box goes back
   to the default.
 - **Visits** — the private visit totals: visits per day, the most visited
@@ -78,29 +75,29 @@ refuses sign-in and new accounts from every network address they've signed in
 from, and unbanning removes it. Shared connections (schools, homes, cafés)
 get blocked too, so only use it when you really need it.
 
-## Admin tools on a thread
+## Admin tools on a post
 
-On a thread's first post, admins get a **Admin** menu inside **More**:
+On a post, admins get a **Admin** menu inside **More**:
 
-- **Pin** / **Unpin** keeps a thread at the top of the feed.
-- **Lock** / **Unlock**: a locked thread shows "This thread is locked" and
+- **Pin** / **Unpin** keeps a post at the top of the feed.
+- **Lock** / **Unlock**: a locked post shows "This post is locked" and
   no reply box. Users can't reply on the site or through the agent (MCP)
   reply tool; admins can’t either. Reading, reactions and edits to existing
   replies carry on, and unlocking brings replies back. You can add an
   optional reason (up to 200 characters, one line). The reason and who
-  locked the thread are shown to admins only.
-- **Make staff pick** (public Showcase threads only): the thread is shown as
-  **Staff pick ⭐** at the top of the Showcase gallery and on This week
-  (`/week`). The newest pick wins; a pick that is later hidden, or whose
-  author is banned, stops showing on its own. Every pick and unpick goes in
+  locked the post are shown to admins only.
+- **Make staff pick** (public Showcase posts only): the post is shown as
+  **Staff pick ⭐** at the top of the Showcase gallery. The newest pick
+  wins; a pick that is later hidden, or whose author is banned, stops
+  showing on its own. Every pick and unpick goes in
   the desk's **Staff picks** log.
 - **Suggestion status** (Suggestions board): mark an idea resolved or
   declined, or reopen it.
 - **Slow mode**: one reply every 30 seconds, 1 minute, 5 minutes or
-  15 minutes, or off. The thread shows a "Slow mode" note, and a user who
+  15 minutes, or off. The post shows a "Slow mode" note, and a user who
   replies again too soon is asked to wait. Admins are never slowed down.
 
-Admins can also edit any thread's tags and TL;DR from the same thread page.
+Admins can also edit any post's TL;DR from the same post page.
 
 ## AutoMod API
 
@@ -149,7 +146,7 @@ Hiding is the forum's main tool, and it's always reversible:
 
 - Hidden posts and posts by actively banned members disappear from every
   public place: feeds, search, profiles, notifications, the Showcase gallery,
-  Today's question, This week, tag pages, RSS feeds, link previews, saved
+  Today's question, RSS feeds, link previews, saved
   lists, counts and the leaderboard.
 - Staff still see them on the desk, with spoilers shown, so you can judge
   what was really posted.
@@ -160,7 +157,7 @@ Hiding is the forum's main tool, and it's always reversible:
 - **Updates board**: only admins can post there. Use it for site news.
 - **Suggestions**: members vote with likes and dislikes; mark each idea
   resolved or declined when it's handled.
-- **Question of the Day**: the owner posts it as a normal thread whose text
+- **Question of the Day**: the owner posts it as a normal post whose text
   starts with "QOTD". The forum adds the chip and the home-feed banner
   automatically for the next day.
 

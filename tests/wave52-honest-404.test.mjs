@@ -59,8 +59,8 @@ const get = (path) => call(makeEnv({ ASSETS: realisticAssets() }), path);
 const KNOWN_ROUTES = [
   "/", "/?q=cats", "/?view=new", "/?settings", "/setup", "/login", "/register",
   "/admin", "/admin/reports", "/admin/users", "/notifications",
-  "/bookmarks", "/bookmarks?board=help", "/suggestions", "/archive", "/mine",
-  "/leaderboard", "/rules", "/week", "/tag/news", "/tags", "/join", "/join?ref=alice", "/posts/1", "/posts/999999", "/users/wempo",
+  "/bookmarks", "/bookmarks?board=help", "/suggestions", "/mine",
+  "/leaderboard", "/rules", "/join", "/join?ref=alice", "/posts/1", "/posts/999999", "/users/wempo",
   "/users/some%20name", ...BOARDS.map((board) => `/c/${board.slug}`),
   ...BOARDS.map((board) => `/c/${board.slug}?view=new`),
 ];
@@ -90,7 +90,7 @@ for (const path of KNOWN_ROUTES) {
   });
 }
 
-for (const path of ["/this-page-does-not-exist", "/c/notaboard", "/posts/abc", "/users/a/b", "/settings", "/index.htm", "/users/%E0%A4%A"]) {
+for (const path of ["/this-page-does-not-exist", "/week", "/c/notaboard", "/posts/abc", "/users/a/b", "/settings", "/index.htm", "/users/%E0%A4%A"]) {
   test(`unmatched page ${path} answers 404 with the app shell`, async () => {
     const response = await get(path);
     assert.equal(response.status, 404);
@@ -148,7 +148,7 @@ test("static assets are served unchanged", async () => {
 
 test("dynamic beta routes run through the Worker while static bundles stay at the edge", () => {
   const routes = WRANGLER.match(/run_worker_first\s*=\s*\[([^\]]+)\]/s)?.[1] || "";
-  assert.match(routes, /["']\*["']/);
+  assert.match(routes, /["']\/?\*["']/);
   assert.doesNotMatch(routes, /["']!\/api\/\*["']/);
   for (const path of ["/js/*", "/locales/*", "/icons/*", "/styles.css", "/responsive.css", "/og-image.*", "/favicon.ico"]) {
     assert.ok(routes.includes('"!' + path + '"'), path + " stays at the edge");

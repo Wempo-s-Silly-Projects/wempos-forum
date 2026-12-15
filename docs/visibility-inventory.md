@@ -43,6 +43,10 @@ fixture's own `/api/session` and `/api/posts/:id` payloads for a guest, a
 member, both pair sides, an admin and the owner, walking the nav reuse cache
 through every sign-in, sign-out and role change. Swept-count floor: 338
 (was 326).
+Thread tags were removed on 2026-12-15 (migration 0101 drops their tables):
+the tag listing, tag page head, a thread's chips and the tag list left the
+sweep, along with the tag writes and the staff tag-listing pass. Swept-count
+floor: 322 (was 338).
 `tests/wave40-cross-route-visibility.test.mjs` and
 `tests/wave40-visibility-routes.test.mjs` are the older sweeps, kept as-is.
 
@@ -68,7 +72,6 @@ through every sign-in, sign-out and role change. Swept-count floor: 338
 | DM images `/api/dm/images/:id` | api/dm-images.mjs:171 | membership, B K, revocation | tests/dm-images.test.mjs |
 | GIF library `/api/gifs` | api/gifs.mjs:211 | approved only, uploader B | sweep |
 | Traditions `/api/traditions/qotd`, `/showcase` | api/traditions.mjs:157 | H B K, roots only | sweep |
-| Archive `/api/archive` | api/archive.mjs:34 | D (public-at-deletion only), B | sweep; wave510 F1 |
 | Notifications `/api/me/notifications` | api/notifications.mjs:286 | H B K (`viewablePostSql`), chat-mention actor B K, M (client) | sweep; wave510 F2; wave37–39 |
 | Session badge `/api/session` | api/session.mjs:102 | same predicate as the list | sweep; wave510 F2 |
 | Bookmarks `/api/me/bookmarks` | api/bookmarks.mjs:115 | H B K (ancestors) | sweep; wave39 saved-ancestor |
@@ -87,14 +90,11 @@ through every sign-in, sign-out and role change. Swept-count floor: 338
 |---|---|---|---|
 | RSS `/feed.xml`, `/c/:board/feed.xml` | api/feeds.mjs:154 | H B roots only (discovery `feedSql`, the anonymous feed; cookies ignored, one cacheable document), M, XML-escaped | sweep (guest, 4 feeds); wave 5.42 staff/owner pass; positive control; wave534-feeds |
 | `/llms.txt` | api/feeds.mjs:158 | static: branding, boards, public docs only — no post or member read | sweep (guest); wave 5.42 staff/owner pass |
-| This week `/api/week` (threads, showcase, staff pick) | api/week.mjs:70 | H B K roots (`visibleRootSql`; hidden off for staff too), tally viewer-aware, M | sweep (all viewers); wave 5.42 staff/owner pass; wave535-week |
-| This week page head `/week` | api/seo.mjs:197 | fixed copy, no record | sweep (all viewers + staff/owner) |
 | RSS `<link rel=alternate>` in every head | api/seo.mjs:228 | URLs only | wave534-feeds |
-| Sitemap `/week` entry | api/discovery.mjs:321 | fixed URL | wave535-week |
 | Newest members `/api/members/newest` | api/newcomers.mjs:35 | B K (staff bypass K), name + approved avatar only, no join time | sweep (all viewers, new v5.42); wave 5.42 newest-members pin; wave535-week |
 | New chip (`isNew` on every post) | api/core/shapers.mjs:48 | rides only posts already visible; boolean computed in SQL, `created_at` never sent | wave535-week |
 | Staff pick flag (`staffPick` on every post) | api/core/shapers.mjs:52 | rides only posts already visible (newest pick) | wave535-week |
-| Staff pick of the week (gallery + /week) | api/traditions.mjs:135 | H B K re-checked per read; hidden off for staff; an older pick never stands in | sweep (hidden newest pick over an older block-paired pick); wave 5.42 staff/owner pass |
+| Staff pick of the week (gallery) | api/traditions.mjs:135 | H B K re-checked per read; hidden off for staff; an older pick never stands in | sweep (hidden newest pick over an older block-paired pick); wave 5.42 staff/owner pass |
 | Staff pick writes `/api/admin/threads/:id/staff-pick` | api/staff-picks.mjs:81 | S (requireStaff + CSRF), only a public, unbanned Showcase root | wave535-week |
 | Invite claim `POST /api/me/invite` | api/invites.mjs:78 | B K at claim (inviter unbanned, no pair), once per new account; ignored claims answer the same | wave534-invites |
 | `session.user.invitedBy` | api/session.mjs:121 (api/invites.mjs:68) | O (own row), B K read-time | wave534-invites |
@@ -127,11 +127,6 @@ through every sign-in, sign-out and role change. Swept-count floor: 338
 | Staff-note writes `POST /api/admin/members/:id/notes`, `DELETE …/notes/:noteId` | api/staff-tools.mjs:170, :197 | S; no member-facing read, export, feed, search, MCP tool or head joins `member_notes` | sweep (`STAFFNOTETXT` forbidden on every route, the noted member's own included); wave 5.52 staff-write pass |
 | DM reaction writes `PUT/DELETE /api/dm/messages/:id/reaction` | api/dm-reactions.mjs:64 | participants only (404 to anyone else, staff included), banned author's message 404, K (403 either way) | wave 5.44 sweep pin; wave544-dm-reactions |
 | DM reactions in the 1:1 thread read | api/chat.mjs:382, api/dm-reactions.mjs:89 | participants only (rides the thread gate), B on reactors, K: the other side's reactions dropped while the pair (or their ban) holds; read-time | wave 5.52 DM reaction pin (both ways + unblock control); mutation-checked |
-| Tag list `/api/tags` | api/tags.mjs:121 | staff-written labels only, no post or member data | sweep (all viewers, new v5.52) |
-| Tag writes `POST /api/admin/tags`, `DELETE /api/admin/tags/:id` | api/tags.mjs:246 | S, word filter at create | wave 5.52 staff-write pass; wave544-thread-tags |
-| A thread's tags `GET/PUT /api/posts/:id/tags` | api/tags.mjs:181 | GET: H B K via `canViewPost` (404); PUT: root, author or staff, `canViewPost` first | sweep (chips on the public root); wave 5.44 sweep pin (hidden, banned, pair = 404) |
-| Tag listing `/api/tags/:slug/posts` | api/tags.mjs:218 | H B K roots (`banFilterSql`, `viewablePostSql`, `viewerBlockFilterSql`); hidden off for staff too (public face); reply tally viewer-aware; M | sweep (all viewers); wave 5.44 sweep pin; wave 5.52 staff pass |
-| Tag page head `/tag/:slug` | api/seo.mjs:208 | label only, unknown slug = generic noindexed head | sweep (all viewers); wave 5.52 staff pass |
 | Thread mute writes `PUT/DELETE /api/posts/:id/mute` | api/thread-mutes.mjs:51 | O; H B K via `canViewPost` (404, no write); roots only | wave 5.52 mute pass (hidden, banned, pair both ways); mutation-checked; wave546-thread-mutes |
 | `viewerMuted` on the thread detail | api/posts-feed.mjs:568 | O (caller's own PK probe; guests no field) | wave 5.52 mute pass (5 other viewers incl. owner + admin read false) |
 | Thread mute in every fan-out (`mutedThreadSql`) | api/notifications.mjs:65 (insert :88), api/follows.mjs:77 | write-side only; the muted recipient gets no row; label-only rows never match | wave 5.52 mute pass (fan-out control); wave546 |

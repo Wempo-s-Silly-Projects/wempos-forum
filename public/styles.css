@@ -1662,36 +1662,6 @@ dialog h2 {
   overflow-wrap: anywhere;
 }
 
-/* Accountability archive (v2.4.1): /archive page. Token-only, both themes. */
-.archive-list {
-  display: grid;
-  gap: 0.6rem;
-}
-.archive-card {
-  border: 2px solid var(--line);
-  background: var(--paper);
-  box-shadow: 3px 4px 0 var(--paper-shadow);
-  padding: 0.7rem 0.9rem;
-}
-.archive-header {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0.3rem;
-  color: var(--muted);
-  font-size: 0.8rem;
-  margin: 0 0 0.4rem;
-}
-.archive-author {
-  color: var(--ink);
-  font-weight: 600;
-}
-.archive-body {
-  margin: 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
 /* Header icon buttons (v2.4.1): buttons shorten to inline-SVG icons so the
    search box regains width. Stroke uses currentColor → both themes inherit. */
 .icon-button {
@@ -3782,8 +3752,6 @@ mark.search-hit {
 :root[data-text-size="larger"] { font-size: 125%; }
 .text-size-pref,
 .tab-unread-pref,
-.quiet-hours-toggle,
-.quiet-hours-range,
 .corner-pref {
   display: flex;
   align-items: center;
@@ -4194,16 +4162,12 @@ mark.search-hit {
 .reply-filter [hidden] { display: none; }
 .replies-list > [data-filtered-out] { display: none; }
 
-/* Wave 5.7: Next badge (own profile), category regulars, reset appearance. */
+/* Wave 5.7: Next badge (own profile), reset appearance. */
 .profile-next-badge { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0.25rem 0; color: var(--muted); font-size: 0.9rem; }
 .profile-next-badge-bar { inline-size: 10rem; max-inline-size: 100%; accent-color: var(--profile-accent, currentColor); }
-.board-regulars { margin-block: 0 0.75rem; }
-.board-regular { font-weight: 600; }
 .appearance-reset { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-block-start: 0.75rem; }
 .appearance-reset-status { margin: 0; }
 
-/* Wave 5.23 F2: optional pronouns, shown next to the name in the profile header. */
-.profile-pronouns { margin-inline-start: 0.5rem; color: var(--muted); font-size: 0.6em; font-weight: 400; }
 
 /* v5.38.0: custom status under the profile name, the pinned thread on top of
    the profile, and the poll's closing time. Theme tokens only. */
@@ -4283,9 +4247,9 @@ mark.search-hit {
 .invite-link { width: 100%; max-width: 32rem; margin: 0.3rem 0; }
 .newcomer-invited { font-weight: 600; }
 
-/* v5.35 engagement: the "New 👋" chip, the staff pick tile (gallery + /week),
-   the This-week page lists, and the home highlights (This-week link + Newest
-   members). Tokens only, so every theme follows. */
+/* v5.35 engagement: the "New 👋" chip, the staff pick tile (gallery), and
+   the home highlights (today's question + Newest members). Tokens only, so
+   every theme follows. */
 .role-badge-new { color: var(--green-dark); border-color: var(--green); text-transform: none; }
 .staff-pick-label { justify-self: start; color: var(--ink); border-color: var(--yellow); text-transform: none; }
 .staff-pick-tile {
@@ -4295,14 +4259,8 @@ mark.search-hit {
   border-radius: var(--button-radius);
   background: var(--paper);
 }
-.week-staff-pick { max-width: 22rem; margin: 0 0 1rem; }
-.week-section-title { margin: 1.2rem 0 0.5rem; }
-.week-threads { display: grid; gap: 0.5rem; margin: 0; padding-inline-start: 1.4rem; }
-.week-thread { min-width: 0; }
-.week-thread-link { display: block; overflow-wrap: anywhere; }
-.week-thread-meta { font-size: 0.85rem; }
-/* Trim list #11: the home "This week" card (link, today's question, newest
-   members) in one box above the feed. */
+/* Trim list #11: the home highlights card (today's question, newest members)
+   in one box above the feed. */
 .home-highlights {
   display: grid;
   gap: 0.6rem;
@@ -4312,10 +4270,8 @@ mark.search-hit {
   border-radius: var(--button-radius);
   background: var(--paper);
 }
-.home-week-title { margin: 0; font-size: 1.1rem; }
-.home-week .qotd-banner { margin: 0; padding: 0.4rem 0.6rem; }
-.home-week .newest-members-title { font-size: 0.9rem; color: var(--muted); }
-.week-home-link { margin: 0; }
+.home-highlights .qotd-banner { margin: 0; padding: 0.4rem 0.6rem; }
+.home-highlights .newest-members-title { font-size: 0.9rem; color: var(--muted); }
 .newest-members-title { margin: 0 0 0.4rem; font-size: 1rem; }
 .newest-members-list { display: flex; flex-wrap: wrap; gap: 0.4rem 0.9rem; margin: 0; padding: 0; list-style: none; }
 .newest-member-link { display: inline-flex; align-items: center; gap: 0.35rem; min-width: 0; overflow-wrap: anywhere; }
@@ -4396,23 +4352,6 @@ mark.search-hit {
 .thread-lock-note { margin: 0.5rem 0; font-weight: 600; }
 .thread-lock-reason { margin: 0.25rem 0 0.5rem; color: var(--muted); font-size: 0.9rem; }
 
-/* Thread tags (v5.44): chips on the thread page, the author/staff picker,
-   the /tag/<slug> list and the desk manager. */
-.tag-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.5rem 0; padding: 0; list-style: none; }
-.tag-chip { display: inline-block; padding: 0.15rem 0.6rem; border: 1px solid var(--line); border-radius: 999px; background: var(--soft-green); color: var(--green-ink); font-size: 0.85rem; overflow-wrap: anywhere; }
-.tag-editor { display: flex; flex-wrap: wrap; align-items: end; gap: 0.5rem; margin: 0.5rem 0; }
-.tag-editor-fields { display: flex; flex-wrap: wrap; gap: 0.35rem 0.9rem; margin: 0; padding: 0.4rem 0.6rem; border: 1px solid var(--line); border-radius: 6px; }
-.tag-editor-legend { font-size: 0.9rem; color: var(--muted); }
-.tag-editor-option { display: inline-flex; align-items: center; gap: 0.3rem; }
-.tag-threads { display: grid; gap: 0.5rem; margin: 0 0 0.75rem; padding-inline-start: 1.4rem; }
-.tag-thread { min-width: 0; }
-.tag-thread-link { display: block; overflow-wrap: anywhere; }
-.tag-thread-meta { font-size: 0.85rem; }
-.tag-manager-form { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0 0 0.75rem; }
-.tag-manager-list { display: grid; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
-.tag-manager-item { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
-.tag-manager-label { overflow-wrap: anywhere; }
-
 /* DM message reactions (v5.44): the like/dislike pair under a 1:1 bubble. */
 .dm-reactions { display: flex; gap: 0.25rem; margin-top: 0.2rem; }
 .dm-reaction { display: inline-flex; align-items: center; gap: 0.2rem; min-height: 1.75rem; padding: 0.1rem 0.4rem; border: 1px solid transparent; border-radius: 999px; background: transparent; color: inherit; font-size: 0.8rem; cursor: pointer; }
@@ -4461,19 +4400,15 @@ mark.search-hit {
 .post-actions .share-menu { margin-top: 0; }
 .thread-more-panel { display: grid; gap: 0.85rem; padding: 0.75rem; border: 1px solid var(--line); border-radius: 0.5rem; max-width: 36rem; }
 .thread-more-panel[hidden],
-.thread-staff-panel[hidden],
-.thread-tags-panel[hidden] { display: none; }
+.thread-staff-panel[hidden] { display: none; }
 .thread-more-group { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.55rem; }
 .thread-more-group-label { flex-basis: 100%; font-size: 0.8rem; font-weight: 600; color: var(--muted); }
 .thread-more-panel .icon-button { width: auto; padding: 0 0.75rem; gap: 0.4rem; }
 .thread-more-panel .icon-button::after { content: attr(aria-label); }
 .thread-more-toggle[aria-expanded="true"],
-.thread-staff-toggle[aria-expanded="true"],
-.thread-tags-toggle[aria-expanded="true"] { font-weight: 600; }
-.thread-staff-panel,
-.thread-tags-panel { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.55rem; margin-top: 0.5rem; padding-top: 0.5rem; border-top: 1px solid var(--line); }
-.thread-staff-panel .slow-mode-form,
-.thread-tags-panel .tag-editor { flex-basis: 100%; margin: 0; }
+.thread-staff-toggle[aria-expanded="true"] { font-weight: 600; }
+.thread-staff-panel { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.55rem; margin-top: 0.5rem; padding-top: 0.5rem; border-top: 1px solid var(--line); }
+.thread-staff-panel .slow-mode-form { flex-basis: 100%; margin: 0; }
 
 /* Navigation menus (v5.58, ORGANIZE #3): the header's Browse and Account
    menus and the phone bar's More are disclosure buttons whose panel drops

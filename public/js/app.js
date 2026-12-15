@@ -144,6 +144,11 @@ async function prepareRouteContext(version) {
   state.unreadNotifications = session.user ? normaliseTabCount(session.unreadNotifications) : 0;
   noteUnreadCount(state.unreadNotifications);
   renderAccountNavigation(session.user, session.unreadNotifications ?? 0);
+  // Moderation v4: an unread warning or removal notice sits above the page.
+  if (session.user && !state.modNoticesShown) {
+    state.modNoticesShown = true;
+    showModNotices();
+  }
   return {
     session,
     setupRequired: setup.required,
@@ -157,13 +162,9 @@ function setRouteTitle(route) {
     search: t("app.pageSearch"),
     settings: t("settings.title"),
     suggestions: t("app.pageSuggestions"),
-    archive: t("app.pageArchive"),
     mine: t("app.pageMine"),
     leaderboard: t("app.pageLeaderboard"),
     rules: t("app.pageRules"),
-    week: t("app.pageWeek"),
-    tags: t("app.pageTags"),
-    tag: t("app.pageTag"),
     post: t("app.pagePost"),
     profile: t("app.pageProfile"),
     admin: t("app.pageAdmin"),
@@ -316,7 +317,7 @@ async function renderRoute(route) {
   // the render function its ROUTE_OWNERS entry names is called.
   const {
     renderSetupRoute, renderHomeRoute, renderSettingsRoute, renderMineRoute, renderLeaderboardRoute,
-    renderRulesRoute, renderWeekRoute, renderTagsRoute, renderTagRoute, renderCategoryRoute, renderArchiveRoute, renderPostRoute,
+    renderRulesRoute, renderCategoryRoute, renderPostRoute,
     renderProfileRoute, renderAdminRoute, renderNotificationsRoute, renderBookmarksRoute,
     renderFullSearchRoute,
   } = view ?? {};
@@ -328,11 +329,7 @@ async function renderRoute(route) {
     mine: () => renderMineRoute(context, version),
     leaderboard: () => renderLeaderboardRoute(context, version),
     rules: () => renderRulesRoute(context, version),
-    week: () => renderWeekRoute(context, version),
-    tags: () => renderTagsRoute(context, version),
-    tag: () => renderTagRoute(route, context, version),
     category: () => renderCategoryRoute(route, context, version),
-    archive: () => renderArchiveRoute(context, version),
     post: () => renderPostRoute(route, context, version),
     profile: () => renderProfileRoute(route, context, version),
     admin: () => renderAdminRoute(route, context, version),
@@ -348,8 +345,7 @@ async function renderRoute(route) {
   } catch (error) {
     // A post that no longer exists (deleted, or a stale link/history entry)
     // is a 404 page, not an error bar (wave 5.6 F1).
-    // An unknown tag (v5.44) is the same 404 page.
-    if ((route.name !== "post" && route.name !== "tag") || error?.status !== 404 || version !== state.renderVersion) throw error;
+    if (route.name !== "post" || error?.status !== 404 || version !== state.renderVersion) throw error;
     main.replaceChildren();
     renderNotFoundRoute();
   }
@@ -502,10 +498,19 @@ document.addEventListener("submit", async (event) => {
     await submitForm(form);
   } catch (error) {
     setMessage(error.message, true);
+    // A blocked post because of an unread warning: show the warning.
+    if (error && error.code === "warning_unacknowledged") showModNotices();
   } finally {
     form.dataset.submitting = "false";
   }
 });
+
+// Moderation v4 notices load lazily: most visits never need them.
+function showModNotices() {
+  import("./mod-notices.js")
+    .then((module) => module.showModerationNotices(document))
+    .catch((error) => reportClientError("unhandled-rejection", error));
+}
 
 // A banned redeem answers on the forum itself (spec §13): the boot stops
 // into the ban screen — reason, expiry countdown, and the appeal form
@@ -514,7 +519,7 @@ document.addEventListener("submit", async (event) => {
 // fresh tickets.
 function showBootBanScreen(error) {
   main.replaceChildren();
-  renderBannedScreen(main, { reason: error.reason, expiresAt: error.expiresAt });
+  renderBannedScreen(main, { reason: error.reason, expiresAt: error.expiresAt, caseId: error.caseId });
   setMessage();
 }
 

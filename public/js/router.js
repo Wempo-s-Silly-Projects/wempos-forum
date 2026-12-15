@@ -54,8 +54,8 @@ export const searchFilters = (params) => {
 // anonymous web-vitals beacon (public/js/vitals.js, api/vitals.mjs) uses this
 // as its allow-list: a page TYPE, never a path, id or slug.
 export const ROUTE_NAMES = Object.freeze([
-  "setup", "home", "admin", "notifications", "bookmarks", "category", "archive", "mine", "leaderboard",
-  "rules", "week", "join", "tags", "tag", "post", "profile", "search", "settings", "full-search",
+  "setup", "home", "admin", "notifications", "bookmarks", "category", "mine", "leaderboard",
+  "rules", "join", "post", "profile", "search", "settings", "full-search",
   "not-found",
 ]);
 
@@ -104,13 +104,9 @@ export const routeForPath = (pathname, search = "") => {
   // mobile bar's Suggest item both point at it). Unknown slugs 404 like any
   // other unknown path.
   if (pathname === "/suggestions") return { name: "category", board: "suggestions" };
-  if (pathname === "/archive") return { name: "archive" };
   if (pathname === "/mine") return { name: "mine" };
   if (pathname === "/leaderboard") return { name: "leaderboard" };
   if (pathname === "/rules") return { name: "rules" };
-  // This week (v5.35): the busiest threads, newest Showcase builds and the
-  // staff pick of the last 7 days.
-  if (pathname === "/week") return { name: "week" };
   // The search module (docs/modules.md): /search?q=<words>&sort=new is the
   // full-text page; an empty q shows the box. Only the non-default sort
   // rides the route.
@@ -132,12 +128,6 @@ export const routeForPath = (pathname, search = "") => {
       ? withFeedView({ name: "category", board: category[1] }, search)
       : { name: "not-found" };
   }
-  // The tag index: every tag on the forum, linking to its /tag/<slug> page.
-  if (pathname === "/tags") return { name: "tags" };
-  // Thread tags (v5.44): /tag/<slug>; the slug shape is the server's
-  // ([a-z0-9-]{2,24}), anything else is a 404 like any unknown path.
-  const tag = pathname.match(/^\/tag\/([a-z0-9-]{2,24})$/);
-  if (tag) return { name: "tag", slug: tag[1] };
   const post = pathname.match(/^\/posts\/(\d+)$/);
   if (post) return { name: "post", id: Number(post[1]) };
   const user = pathname.match(/^\/users\/([^/]+)$/);

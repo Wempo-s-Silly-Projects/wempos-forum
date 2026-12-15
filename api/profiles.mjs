@@ -25,7 +25,7 @@
 // account deletion — stays here this plan.
 import { archivePostRowsStatement } from "./core/archive.mjs";
 import { blockPairExists } from "./core/blocks.mjs";
-import { assertNotBanned, readSession, requireStaff, requireUser } from "./core/auth.mjs";
+import { assertCanPublish, assertNoUnackedWarning, assertNotBanned, readSession, requireStaff, requireUser } from "./core/auth.mjs";
 import { nowSeconds } from "./core/crypto.mjs";
 import { HttpError, json, parseJsonSafely, rateLimit, readJson, readLimitedBody, requestContentType, requireMutationApplied } from "./core/http.mjs";
 import { normalizeBodyText } from "./core/text.mjs";
@@ -46,8 +46,6 @@ import { CUSTOM_CSS_MAX_BYTES, scopeProfileCss } from "./profile-css.mjs";
 // Wave 2026-11-21-13 F2: a member's recent threads on their profile.
 import { handleProfileThreadsRoute } from "./profile-threads.mjs";
 import { recordProfileEdit } from "./automod.mjs";
-// v5.23.0 F2: optional pronouns (own table, own write route).
-import { handlePronounsRoutes, readPronouns } from "./pronouns.mjs";
 // v5.38.0 F1/F2: pinned thread and custom status (migration 0066).
 import { handleProfilePinRoutes, readPinnedThread } from "./profile-pin.mjs";
 import { handleStatusRoutes, readStatus } from "./user-status.mjs";
@@ -140,11 +138,6 @@ async function handleUserProfileRoute(request, env, url, path, method) {
         ? String(user.pending_css ?? user.approved_css ?? "")
         : undefined,
       bio: user.bio || "",
-      // v5.23.0: opt-in pronouns ("" when unset). Only this visible-profile
-      // branch carries them; the block-pair refusal above never does.
-      // v5.24.0 S1: masked at read like flair, so a word added to the filter
-      // after the save stops showing.
-      pronouns: applyWordFilter(await readPronouns(env.FORUM_DB, user.id), filterWords(env)) || "",
       // v5.38.0: the pinned thread and the custom status ride only this
       // visible-profile branch (never the block-pair refusal above); both
       // re-check visibility, ban and expiry on every read.
@@ -171,6 +164,7 @@ async function handleProfileUpdateRoute(request, env, url, path, method) {
     const session = await requireUser(request, env);
     await assertNotBanned(env, session.user.id);
     await rateLimit(request, env, "write", String(session.user.id));
+    await assertNoUnackedWarning(env, session.user.id);
     const body = await readJson(request, ME_JSON_BYTES);
     // Absent keys never touch their columns; both present together write in
     // one ban-gated UPDATE.
@@ -331,7 +325,7 @@ async function handleProfileUpdateRoute(request, env, url, path, method) {
 async function handleCssSetRoute(request, env, url, path, method) {
   if (path !== "/api/me/css" || method !== "POST") return null;
   const session = await requireUser(request, env);
-  await assertNotBanned(env, session.user.id);
+  await assertCanPublish(env, session.user.id);
   await rateLimit(request, env, "write");
   await rateLimit(request, env, "avatar-upload", String(session.user.id));
   const raw = await readLimitedBody(request, CUSTOM_CSS_MAX_BYTES + 1024);
@@ -625,7 +619,6 @@ async function handleProfileRoutes(request, env, url, path, method, ctx) {
     handleUserProfileRoute,
     handleProfileThreadsRoute,
     handleProfileUpdateRoute,
-    handlePronounsRoutes,
     handleProfileHeaderRoutes,
     handleProfilePinRoutes,
     handleStatusRoutes,

@@ -28,7 +28,7 @@
 // this is the public face), no active ban — so a hide or a ban drops the pin
 // with no write and an unban restores it. Block pairs never reach it: the
 // profile payload refuses the pair before any read runs.
-import { assertNotBanned, requireUser } from "./core/auth.mjs";
+import { assertCanPublish, requireUser } from "./core/auth.mjs";
 import { nowSeconds } from "./core/crypto.mjs";
 import { HttpError, json, rateLimit, readJson } from "./core/http.mjs";
 import { banFilterSql } from "./posts-feed.mjs";
@@ -50,7 +50,7 @@ export async function readPinnedThread(env, userId) {
 
 function postIdFrom(body) {
   const postId = body?.postId;
-  if (!Number.isSafeInteger(postId) || postId < 1) throw new HttpError(400, "Choose one of your threads to pin.");
+  if (!Number.isSafeInteger(postId) || postId < 1) throw new HttpError(400, "Choose one of your posts to pin.");
   return postId;
 }
 
@@ -60,16 +60,16 @@ async function assertPinnable(env, userId, postId) {
   ).bind(postId).first();
   if (!post || Number(post.author_id) !== userId) throw new HttpError(404, "Post not found.");
   if (post.parent_id !== null && post.parent_id !== undefined) {
-    throw new HttpError(400, "Only a thread you started can be pinned.");
+    throw new HttpError(400, "Only a post you wrote can be pinned.");
   }
-  if (post.visibility !== "public") throw new HttpError(400, "Only a public thread can be pinned.");
+  if (post.visibility !== "public") throw new HttpError(400, "Only a public post can be pinned.");
 }
 
 export async function handleProfilePinRoutes(request, env, url, path, method) {
   if (path !== "/api/me/profile-pin" || (method !== "PUT" && method !== "DELETE")) return null;
   const session = await requireUser(request, env);
   const userId = Number(session.user.id);
-  await assertNotBanned(env, userId);
+  await assertCanPublish(env, userId);
   await rateLimit(request, env, "write", String(userId));
   const db = env.FORUM_DB;
   if (method === "DELETE") {

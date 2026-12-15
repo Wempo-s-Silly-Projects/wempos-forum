@@ -19,19 +19,16 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // v4.0 plan 4 Task 6: the standalone content pages — the rules page (site
-// copy through the markdown subset), the all-time leaderboard, and the
-// accountability archive (read route + load-older fragmenting), plus the
+// copy through the markdown subset) and the all-time leaderboard, plus the
 // site-search submit and the rules save action. Bodies moved verbatim out of
 // app.js.
 import { api } from "../api.js";
-import { addHeading, element, main, setMessage } from "../dom.js";
+import { addHeading, main, setMessage } from "../dom.js";
 import { addText } from "../forms.js";
 import { state } from "../state.js";
 import { renderBodyBlocks } from "../render.js";
 import { t, currentLocale } from "../i18n.js";
-import { createWeekPage } from "../week.js";
 import { createLeaderboardTable } from "../leaderboard-table.js";
-import { createLoadMoreTag, createTagIndex, createTagPage, createTagThreadRows, tagListingPath } from "../tags.js";
 import { rememberSearch } from "../recent-searches.js";
 import { fullSearchPagePath, searchPagePath } from "../search-filters.js";
 import { siteModuleOn } from "../site-modules.js";
@@ -63,97 +60,6 @@ async function renderLeaderboardRoute(context, version) {
   main.append(createLeaderboardTable(document, rows));
 }
 
-// This week (v5.35): the staff pick, the most replied threads and the newest
-// Showcase builds of the last 7 days — public, guests included.
-async function renderWeekRoute(context, version) {
-  const data = await api("/api/week");
-  if (version !== state.renderVersion) return;
-  addHeading(main, t("week.title"), 2);
-  addText(document, main, "p", t("week.lede"), "muted");
-  main.append(createWeekPage(document, data));
-}
-
-// Thread tags (v5.44): /tag/<slug> — the tagged threads, newest first, for
-// guests too. An unknown tag is the server's 404, painted as the 404 page by
-// app.js.
-async function renderTagRoute(route, context, version) {
-  const data = await api(tagListingPath(route.slug));
-  if (version !== state.renderVersion) return;
-  addHeading(main, t("tags.pageTitle", { label: String(data.tag?.label ?? "") }), 2);
-  main.append(createTagPage(document, data));
-}
-
-// The tag index (/tags): every tag, from the same public list the tag picker
-// reads.
-async function renderTagsRoute(context, version) {
-  const data = await api("/api/tags");
-  if (version !== state.renderVersion) return;
-  addHeading(main, t("nav.tags"), 2);
-  main.append(createTagIndex(document, data.tags));
-}
-
-async function loadMoreTag(button) {
-  const older = await api(tagListingPath(button.dataset.slug, button.dataset.before));
-  const threads = Array.isArray(older.threads) ? older.threads : [];
-  if (threads.length) button.before(createTagThreadRows(document, threads));
-  if (older.nextBefore) button.replaceWith(createLoadMoreTag(document, button.dataset.slug, older.nextBefore));
-  else button.remove();
-}
-
-async function renderArchiveRoute(context, version) {
-  // The accountability archive (v2.4.1): everyone can read what was deleted,
-  // so no auth is needed — this route renders for guests too.
-  const data = await api("/api/archive");
-  if (version !== state.renderVersion) return;
-  addHeading(main, t("pages.archiveTitle"), 2);
-  if (!data.archive.length) {
-    main.append(element("p", "archive-empty", t("pages.archiveEmpty")));
-    return;
-  }
-  main.append(await renderArchiveListFragment(data.archive));
-  if (!data.nextBefore) return;
-  const older = element("button", "button button-secondary", t("pages.archiveLoadOlder"));
-  older.type = "button";
-  older.dataset.action = "load-more-archive";
-  older.dataset.before = String(data.nextBefore);
-  main.append(older);
-}
-
-async function renderArchiveListFragment(entries) {
-  const list = element("div", "archive-list");
-  for (const entry of entries) {
-    const card = element("article", "archive-card");
-    const header = element("p", "archive-header");
-    header.append(element("span", "archive-author", t("pages.archiveAuthor", { name: entry.authorName })));
-    header.append(element("span", "archive-meta",
-      t(entry.deletedBecause === "account-delete" ? "pages.archiveMetaAccount" : "pages.archiveMetaPost", {
-        date: new Date(entry.deletedAt).toLocaleString(currentLocale()),
-        by: entry.deletedByName || t("pages.archiveUnknown"),
-      })));
-    card.append(header);
-    const bodyBlock = element("p", "archive-body");
-    bodyBlock.textContent = entry.body;
-    card.append(bodyBlock);
-    list.append(card);
-  }
-  return list;
-}
-
-async function loadMoreArchive(button) {
-  // The accountability archive paginates on the raw row id (newest-first);
-  // each page appends below the previous one like the feed routes.
-  const older = await api("/api/archive?before=" + button.dataset.before);
-  const rendered = await renderArchiveListFragment(older.archive);
-  button.before(rendered);
-  button.remove();
-  if (!older.nextBefore) return;
-  const next = element("button", "button button-secondary", t("pages.archiveLoadOlder"));
-  next.type = "button";
-  next.dataset.action = "load-more-archive";
-  next.dataset.before = String(older.nextBefore);
-  main.append(next);
-}
-
 async function submitSiteSearch(text) {
   const query = text("q").trim();
   // Wave 5.36: remembered in this browser only (account-scoped, never sent).
@@ -174,8 +80,6 @@ export const ACTIONS = {
       state.router.navigate("/rules");
       setMessage(t("pages.rulesSaved"));
     },
-    "load-more-archive": (button) => loadMoreArchive(button),
-    "load-more-tag": (button) => loadMoreTag(button),
 };
 
-export { renderRulesRoute, renderLeaderboardRoute, renderArchiveRoute, renderWeekRoute, renderTagsRoute, renderTagRoute };
+export { renderRulesRoute, renderLeaderboardRoute };

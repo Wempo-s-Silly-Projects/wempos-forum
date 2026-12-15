@@ -64,6 +64,9 @@ const SEEDS = {
   gc_fleet_boosts: ({ a, p, t }) => [`INSERT INTO gc_fleet_boosts (forum_post_id, author_id, thread_title, thread_excerpt, created_at) VALUES (?, ?, 't', 'e', ?)`, [p.alice, a, t]],
   dm_groups: ({ a, t }) => [`INSERT INTO dm_groups (id, creator_id, name, created_at) VALUES (1, ?, 'g', ?)`, [a, t]],
   dm_group_members: ({ a, b, t }) => [`INSERT INTO dm_group_members (group_id, user_id, joined_at) VALUES (1, ?, ?), (1, ?, ?)`, [a, t, b, t]],
+  // Moderation v4: a case on bob opened (and overturned) by alice, and its mod-log row.
+  mod_cases: ({ a, b, t }) => [`INSERT INTO mod_cases (id, public_id, user_id, created_by, source, outcome, points, status, created_at, overturned_by) VALUES (1, 'ABCDEF0123', ?, ?, 'staff', 'warning', 1, 'overturned', ?, ?), (2, 'ABCDEF0124', ?, NULL, 'automod', 'warning', 1, 'active', ?, NULL)`, [b, a, t, a, a, t]],
+  mod_case_events: ({ a, t }) => [`INSERT INTO mod_case_events (case_id, actor_id, actor_kind, action, created_at) VALUES (1, ?, 'staff', 'open', ?)`, [a, t]],
   dm_group_messages: ({ a, t }) => [`INSERT INTO dm_group_messages (group_id, user_id, body, created_at) VALUES (1, ?, 'hi', ?)`, [a, t]],
   dm_images: ({ a, t }) => [`INSERT INTO dm_images (id, uploader_id, group_id, mime, hash, created_at) VALUES ('di', ?, 1, 'image/png', 'h', ?)`, [a, t]],
   automod_actions: ({ a, t }) => [`INSERT INTO automod_actions (action, target_type, target_id, target_user_id, reason, created_at) VALUES ('report', 'post', 1, ?, 'r', ?)`, [a, t]],
@@ -88,7 +91,6 @@ const SEEDS = {
   report_claims: ({ a, t }) => [`INSERT INTO report_claims (report_id, staff_id, claimed_at) VALUES ((SELECT MAX(id) FROM reports), ?, ?)`, [a, t]],
   thread_slowmode: ({ a, p, t }) => [`INSERT INTO thread_slowmode (post_id, seconds, set_by, set_at) VALUES (?, 60, ?, ?)`, [p.bob, a, t]],
   dm_message_reactions: ({ a, t }) => [`INSERT INTO dm_message_reactions (message_id, user_id, emoji, created_at) VALUES (2, ?, 'like', ?)`, [a, t]],
-  forum_tags: ({ a, t }) => [`INSERT INTO forum_tags (slug, label, created_by, created_at) VALUES ('t', 'T', ?, ?)`, [a, t]],
   thread_mutes: ({ a, p, t }) => [`INSERT INTO thread_mutes (user_id, post_id, created_at) VALUES (?, ?, ?)`, [a, p.bob, t]],
   private_notes: ({ a, b, t }) => [`INSERT INTO private_notes (owner_id, subject_id, body, updated_at) VALUES (?, ?, 'n', ?), (?, ?, 'n', ?)`, [a, b, t, b, a, t]],
   saved_searches: ({ a, t }) => [`INSERT INTO saved_searches (owner_id, name, q, created_at) VALUES (?, 's', 'q', ?)`, [a, t]],

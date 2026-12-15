@@ -8,12 +8,26 @@ the public API, and what MAJOR, MINOR and PATCH mean here, is in the
 
 The live version is shown at <https://wempos-forum.com/api/version>.
 
+## [Unreleased]
+
+### Removed
+
+- The **This week** page is gone: `/week` is now an honest 404, `GET
+  /api/week` no longer exists, and the sitemap and the **Browse** menu don't
+  list it. The home highlights card keeps today's question and the newest
+  members, just without the This week link. The staff pick still sits at the
+  top of the Showcase gallery.
+- **Pronouns on profiles.** The pronouns box is gone from the profile editor
+  and profiles don't show pronouns anymore. `PUT /api/me/pronouns` is gone
+  too. Pronouns people already saved aren't deleted: they stay in the
+  database and still show up in your own **Download my data** file.
+- **Regulars on this page** is gone: category pages no longer list the
+  members who started the most topics there.
+- **Quiet hours** are gone from Settings. The unread count in the tab title,
+  the tab-icon badge and notification sounds no longer pause at night; the
+  tab-title switch now sits at the top of **Notification types**.
+
 ## [5.97.0]
-
-### Added
-
-- A **Tags** page (`/tags`, in **Browse**) lists every tag on the forum; each
-  opens its tag page.
 
 ### Changed
 
@@ -36,6 +50,12 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 ### Removed
 
 - The rough read-time estimate on posts (the reading progress bar stays).
+- Thread tags are gone: the tag chips and **Edit tags** on threads, the tag
+  pages (`/tag/<name>` and `/tags`, which was in **Browse**), the desk's
+  **Tags** section and the `/api/tags`, `/api/admin/tags` and
+  `/api/posts/:id/tags` endpoints. Migration `0101_drop_thread_tags.sql`
+  drops the `thread_tags` and `forum_tags` tables, so existing tags are
+  deleted when it is applied.
 
 ## [5.96.0] - 2026-11-24
 
