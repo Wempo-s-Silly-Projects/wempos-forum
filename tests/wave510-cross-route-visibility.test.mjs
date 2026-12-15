@@ -320,7 +320,7 @@ function routes(w, member) {
     ["/api/posts/" + w.publicRoot], ["/api/posts/" + w.publicRoot + "/replies"], ["/api/posts/" + w.publicRoot + "/edits"],
     ["/api/users/" + w.id.alice + "/threads"], ["/api/users/" + w.id.alice + "/wall"], ["/api/users/alice"],
     ["/api/leaderboard"], ["/api/presence"], ["/api/chat"], ["/api/chat?after=0"], ["/api/gifs"],
-    ["/api/traditions/qotd"], ["/api/traditions/showcase"],
+    ["/api/traditions/showcase"],
     ["/sitemap.xml", { guestOnly: true }], ["/", { guestOnly: true, markdown: true }],
     ["/c/general", { guestOnly: true, markdown: true }], ["/c/suggestions", { guestOnly: true, markdown: true }],
     ["/posts/" + w.publicRoot, { guestOnly: true, markdown: true }],
@@ -473,14 +473,17 @@ test("wave 5.10 sweep: no hidden, banned, wiped, invisible, or block-paired cont
   assert.ok(swept >= 295, "swept " + swept);
   // Wave 5.48: + a saved-search-text search and an MCP one for each of the
   // 4 viewers, + the own saved-search list for each of the 3 members.
-  assert.ok(swept >= 306, "swept " + swept);
+  // (/api/traditions/qotd left on 2026-12-15: 4 fewer sweeps from here on.)
+  assert.ok(swept >= 302, "swept " + swept);
   // Wave 5.50: + the visible thread's TL;DR for each of the 4 viewers.
-  assert.ok(swept >= 310, "swept " + swept);
+  assert.ok(swept >= 306, "swept " + swept);
   // Wave 5.62: + the settings hub, desk and My posts shells for each of the 4 viewers.
   // 2026-12-15: − /api/week and /week for each of the 4 viewers (the This-week
   // page was removed), so 338 − 8; − the 16 tag sweeps (thread tags removed), so 314;
-  // − /api/archive for each of the 4 viewers (Deleted posts page removed), so 310.
-  assert.ok(swept >= 310, "swept " + swept);
+  // − /api/archive for each of the 4 viewers (Deleted posts page removed), so 310;
+  // − /api/traditions/qotd for each of the 4 viewers (Question of the Day
+  // removed), so 306.
+  assert.ok(swept >= 306, "swept " + swept);
 });
 
 test("wave 5.50 sweep: the TL;DR is never served for a hidden, banned-author or block-paired thread; positive controls", async () => {
@@ -859,7 +862,7 @@ test("wave 5.42: staff and owner viewers — public faces stay public, private d
   // DB roles (api/core/roles.mjs): "admin" = the site owner (boss), "moderator" = an admin.
   const deputy = await seedUser(w.db, { username: "deputy", role: "moderator" });
   const faces = ["/feed.xml", "/c/showcase/feed.xml", "/c/general/feed.xml", "/llms.txt", "/sitemap.xml",
-    "/api/traditions/showcase", "/api/traditions/qotd", "/api/users/alice", "/users/alice"];
+    "/api/traditions/showcase", "/api/users/alice", "/users/alice"];
   const faceNeedles = ["HIDDENROOTTXT", "UNDERHIDDENTXT", "BANNEDTXT", "WIPEDTXT", "DOOMEDREPLYTXT", "HIDDENEDITTXT",
     "STALESTATUSTXT", "STAFFONLYTXT", "STAFFNOTETXT", ...Object.keys(OWNER_ONLY)];
   let swept = 0;
@@ -896,7 +899,7 @@ test("wave 5.42: staff and owner viewers — public faces stay public, private d
     assert.equal(del.status, 404, label + " deletes the viewer's saved search");
     assertClean(await del.text(), Object.keys(OWNER_ONLY), label + " saved-search delete");
   }
-  assert.equal(swept, 2 * (9 + 3 + 2 + 1));
+  assert.equal(swept, 2 * (8 + 3 + 2 + 1)); // 8 faces since /api/traditions/qotd went (2026-12-15)
   assert.equal(w.db.prepare("SELECT COUNT(*) AS n FROM saved_searches WHERE id = ?").get(w.savedSearch).n, 1);
   // The data owner reads every private row back (positive control).
   const viewer = forgeSession(w.db, w.id.viewer);

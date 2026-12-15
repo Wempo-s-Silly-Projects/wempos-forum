@@ -23,7 +23,7 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 - **ALTCHA** is gone, along with its `/api/altcha/challenge` route, the
   per-form check under every composer, the `altcha-lib` dependency and the
-  `altcha_spent` table (migration 0102). `CAPTCHA` is now `anubis` (default)
+  `altcha_spent` table (migration 0103). `CAPTCHA` is now `anubis` (default)
   or `off`; the old `altcha` value means `anubis`. `ALTCHA_HMAC_KEY`,
   `ANUBIS_URL`, `ANUBIS_PUBLIC_KEY_HEX` and the `ANUBIS_ACCESS_*` secrets are
   no longer read.
@@ -44,6 +44,11 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 - **Quiet hours** are gone from Settings. The unread count in the tab title,
   the tab-icon badge and notification sounds no longer pause at night; the
   tab-title switch now sits at the top of **Notification types**.
+- The **Question of the Day** is gone: no **Today's question** on the home
+  page, no QOTD chip on threads, no onboarding tip for it, and `GET
+  /api/traditions/qotd` no longer exists. Threads that start with "QOTD"
+  are still there as normal threads. The home highlights card now just shows
+  the newest members.
 
 ## [5.97.0]
 

@@ -262,9 +262,6 @@ avatars and profile CSS are reviewed by the admins before they show publicly.
 
 ## Community traditions
 
-- **Question of the Day**: the owner writes a post starting with "QOTD". It
-  gets a QOTD chip, and the highlights card on the home page shows it as
-  **Today's question**, with a **You answered** chip once you've replied.
 - **Admin pick**: admins can choose one Showcase post as the **Admin pick ⭐**.
   It sits at the top of the Showcase gallery.
 - **Newest members**: the highlights card on the home page lists the five
