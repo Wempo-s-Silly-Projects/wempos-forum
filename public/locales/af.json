@@ -627,7 +627,7 @@
   "online.headingWithCount": "Wie's aanlyn, {count} aanlyn",
   "online.more": "+{count} meer",
   "online.note": "Aktief in die afgelope 5 minute",
-  "online.staff": "Admins · {count}",
+  "online.staff": "Administrateurs · {count}",
   "online.members": "Lede · {count}",
   "pages.archiveAuthor": "plasing deur {name}",
   "pages.archiveEmpty": "Niks is nog uitgevee nie.",

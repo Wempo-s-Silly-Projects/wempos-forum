@@ -627,7 +627,7 @@
   "online.headingWithCount": "Hvem er pålogget, {count} pålogget",
   "online.more": "+{count} til",
   "online.note": "Aktive de siste 5 minuttene",
-  "online.staff": "Admins · {count}",
+  "online.staff": "Administratorer · {count}",
   "online.members": "Medlemmer · {count}",
   "pages.archiveAuthor": "innlegg av {name}",
   "pages.archiveEmpty": "Ingenting er slettet ennå.",

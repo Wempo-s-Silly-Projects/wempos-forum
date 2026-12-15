@@ -627,7 +627,7 @@
   "online.headingWithCount": "Hvem er online, {count} online",
   "online.more": "+{count} flere",
   "online.note": "Aktive inden for de seneste 5 minutter",
-  "online.staff": "Admins · {count}",
+  "online.staff": "Administratorer · {count}",
   "online.members": "Medlemmer · {count}",
   "pages.archiveAuthor": "indlæg af {name}",
   "pages.archiveEmpty": "Intet er blevet slettet endnu.",

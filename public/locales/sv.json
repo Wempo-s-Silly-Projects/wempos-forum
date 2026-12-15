@@ -627,7 +627,7 @@
   "online.headingWithCount": "Vem är online, {count} online",
   "online.more": "+{count} till",
   "online.note": "Aktiva de senaste 5 minuterna",
-  "online.staff": "Admins · {count}",
+  "online.staff": "Administratörer · {count}",
   "online.members": "Medlemmar · {count}",
   "pages.archiveAuthor": "inlägg av {name}",
   "pages.archiveEmpty": "Inget har raderats än.",

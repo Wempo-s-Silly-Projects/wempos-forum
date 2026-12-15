@@ -627,7 +627,7 @@
   "online.headingWithCount": "Wie is er online, {count} online",
   "online.more": "+{count} meer",
   "online.note": "Actief in de afgelopen 5 minuten",
-  "online.staff": "Admins · {count}",
+  "online.staff": "Beheerders · {count}",
   "online.members": "Leden · {count}",
   "pages.archiveAuthor": "bericht van {name}",
   "pages.archiveEmpty": "Er is nog niets verwijderd.",

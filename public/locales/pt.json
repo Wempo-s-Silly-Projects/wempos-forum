@@ -627,7 +627,7 @@
   "online.headingWithCount": "Quem está online, {count} online",
   "online.more": "+{count} a mais",
   "online.note": "Ativos nos últimos 5 minutos",
-  "online.staff": "Admins · {count}",
+  "online.staff": "Administradores · {count}",
   "online.members": "Membros · {count}",
   "pages.archiveAuthor": "post de {name}",
   "pages.archiveEmpty": "Nada foi excluído ainda.",

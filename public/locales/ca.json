@@ -627,7 +627,7 @@
   "online.headingWithCount": "Qui és en línia, {count} en línia",
   "online.more": "+{count} més",
   "online.note": "Actius en els darrers 5 minuts",
-  "online.staff": "Admins · {count}",
+  "online.staff": "Administradors · {count}",
   "online.members": "Membres · {count}",
   "pages.archiveAuthor": "publicació de {name}",
   "pages.archiveEmpty": "Encara no s'ha esborrat res.",
