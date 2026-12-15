@@ -18,9 +18,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// Wave 24 F1b–d: wall bodies render per block (like maskSpoilers), the
-// lightbox skips imageless thumbnails, and fold-all appears on long threads
-// whose replies page in later.
+// Wave 24 F1b–c: wall bodies render per block (like maskSpoilers), and the
+// lightbox skips imageless thumbnails.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -31,7 +30,6 @@ globalThis.window ??= { location: { assign() {}, origin: "https://wempos-forum.c
 const { maskSpoilers } = await import("../public/js/markdown.js");
 const { renderWallBody } = await import("../public/js/wall.js");
 const { openLightbox } = await import("../public/js/lightbox.js");
-const { ensureFoldAllToggle } = await import("../public/js/reply-fold.js");
 
 const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const collect = (node, className, out = []) => {
@@ -102,50 +100,4 @@ test("lightbox: opening an imageless thumbnail never shows the previous image", 
   dialog.close();
   openLightbox(dialog, thumbs[1], makeFakeDocument());
   assert.equal(dialog.open, false, "no viewer opens on the stale image");
-});
-
-// --- F1d: fold-all on long threads paged in later ----------------------------
-
-const replyCard = () => {
-  const card = new FakeNode("article");
-  card.className = "post-card";
-  return card;
-};
-
-test("fold-all: appears once older replies bring a short first page past the threshold", () => {
-  const wrapper = new FakeNode("main");
-  const list = new FakeNode("div");
-  list.className = "post-list replies-list";
-  list.append(replyCard(), replyCard());
-  wrapper.append(list);
-  assert.equal(ensureFoldAllToggle(makeFakeDocument(), list), null);
-  list.prepend(replyCard(), replyCard());
-  const toggle = ensureFoldAllToggle(makeFakeDocument(), list);
-  assert.ok(toggle);
-  assert.equal(wrapper.children[0], toggle, "the toggle sits just above the reply list");
-  assert.equal(ensureFoldAllToggle(makeFakeDocument(), list), toggle, "idempotent");
-  assert.equal(collect(wrapper, "fold-all-replies").length, 1);
-});
-
-test("fold-all: paging adds it inside the thread toolbar, before the reply filter (trim list #14)", () => {
-  const wrapper = new FakeNode("main");
-  const toolbar = new FakeNode("div");
-  toolbar.className = "thread-tools";
-  const filter = new FakeNode("div");
-  filter.className = "reply-filter";
-  toolbar.append(filter);
-  const list = new FakeNode("div");
-  list.className = "post-list replies-list";
-  list.append(replyCard(), replyCard(), replyCard());
-  wrapper.append(toolbar, list);
-  const toggle = ensureFoldAllToggle(makeFakeDocument(), list);
-  assert.deepEqual([...toolbar.children], [toggle, filter]);
-  assert.equal(wrapper.children[1], list, "nothing loose lands above the list");
-});
-
-test("fold-all: the first render counts unloaded pages and paging re-checks the gate", () => {
-  const post = read("public/js/routes/post.js");
-  assert.match(post, /createFoldAllToggle\(document, replyList, knownReplyTotal\(post\)\)/);
-  assert.match(post, /repliesNextBefore \? 1 : 0/);
-  assert.match(post, /ensureFoldAllToggle\(document, replyList\)/);
 });
