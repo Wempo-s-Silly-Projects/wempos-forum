@@ -38,7 +38,7 @@ import { COMMAND_LINE_LANGUAGE, COMMAND_PROMPT, commandLinePlan } from "./comman
 import { createMathNode, splitMath } from "./math.js";
 import { createJsonTreeToggle, enhanceRenderedBody, isAnsiFence, isMermaidFence, jsonTreePlan } from "./rich-blocks.js";
 import { embedParagraph } from "./embeds/lazy.js";
-import { createReadAloud } from "./read-aloud.js";
+import { attachAutoTranslate } from "./post-translate.js";
 import { createQuoteCardButton } from "./quote-card-action.js";
 import { createRevealSpoilersButton, hasSpoilers } from "./reveal-spoilers.js";
 import { createFoldedBody, isLongPost } from "./long-post.js";
@@ -421,11 +421,22 @@ export const createPostCard = (post, document, currentUser = null) => {
 
   // Wave 32: long bodies fold on feed cards only (the feed decorates its
   // cards with latestReplies; the thread page never does).
+  // The original body's blocks, for auto-translation to swap against.
+  let bodyNodes = [];
   if (Array.isArray(post.latestReplies) && isLongPost(post.body)) {
-    article.append(createFoldedBody(document, post.id, (target) => renderBodyBlocks(post, document, target)));
+    article.append(createFoldedBody(document, post.id, (target) => {
+      renderBodyBlocks(post, document, target);
+      bodyNodes = Array.from(target.children);
+    }));
   } else {
+    const before = article.children.length;
     renderBodyBlocks(post, document, article);
+    bodyNodes = Array.from(article.children).slice(before);
   }
+  // Auto-translation (owner ask 2026-12-15): a post in another language
+  // shows in the reader's, with a "Show original" toggle under it.
+  attachAutoTranslate(document, article, post, bodyNodes,
+    (target, body) => renderBodyBlocks({ ...post, body }, document, target));
   if (post.parent) {
     const parentLink = createElement(document, "a", "parent-context", t("render.inReplyTo", { body: maskSpoilers(post.parent.body) }));
     parentLink.href = `/posts/${post.parent.id}`;
@@ -516,9 +527,6 @@ export const createPostCard = (post, document, currentUser = null) => {
   actions.append(createCopyLinkButton(document, post.id));
   // Show spoilers (wave 2026-11-21-17 F2): only on cards that have some.
   if (hasSpoilers(post.body)) actions.append(createRevealSpoilersButton(document, article));
-  // Read aloud (wave 2026-11-21-7 F3): on-device voices only, per click.
-  const readAloud = createReadAloud(document, () => article.postBody);
-  if (readAloud) actions.append(readAloud);
   // Quote card (Batch O): a shareable image of visible content, drawn client-side.
   const quoteCard = createQuoteCardButton(document, post, currentUser);
   if (quoteCard) actions.append(quoteCard);
@@ -767,7 +775,8 @@ export const createEditComposer = (post, document) => {
 // Code blocks match by class token: Prism adds language/line-number classes
 // to the <pre> and wraps it in div.code-toolbar (v5.74).
 // Batch C: a rendered Mermaid figure is body content too.
-const EDIT_BODY_CLASSES = new Set(["post-body", "post-quote", "post-heading", "md-list", "post-body-fold", "post-mermaid"]);
+const EDIT_BODY_CLASSES = new Set(["post-body", "post-quote", "post-heading", "md-list", "post-body-fold", "post-mermaid",
+  "post-translation-note"]);
 const CODE_BLOCK_CLASSES = new Set(["post-codeblock", "code-toolbar"]);
 const isEditBodyBlock = (node) => {
   if (EDIT_BODY_CLASSES.has(node.className)) return true;

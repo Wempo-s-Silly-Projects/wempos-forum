@@ -22,7 +22,7 @@ Staff (`owner`/`admin`) bypass all four.
 - Never select `password_hash`, `password_salt`, emails or IP data into a response; shape rows with `publicPost`/`publicUser` (`api/core/shapers.mjs`).
 - Read-time filtering: an unban restores content with no write — never "fix" by deleting rows.
 
-## Model for a new public read (`api/profile-threads.mjs`, `api/traditions.mjs`)
+## Model for a new public read (`handleProfileThreadsRoute` in `api/profiles.mjs`, `api/traditions.mjs`)
 - roots only, `visibility = 'public'` even for staff/author when it is the public face;
 - ban filter + block filter (staff bypass); per-member pages refuse a block pair with 403 both ways;
 - hand-shaped columns (no `SELECT *`), hard `LIMIT`, binds < `D1_MAX_BOUND_PARAMS`;

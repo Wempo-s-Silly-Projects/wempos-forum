@@ -3945,18 +3945,18 @@ mark.search-hit {
   white-space: nowrap;
 }
 
-/* Read aloud (wave 2026-11-21-7): the toggle plus its polite status; the
-   status stays mounted (empty) so screen readers announce it. */
-.read-aloud {
-  display: inline-flex;
-  align-items: center;
-}
-.read-aloud-status {
+/* Auto-translated posts (2026-12-15): the quiet note under a translated
+   body, "Translated from Spanish · Show original". */
+.post-translation-note {
+  margin: 0.25rem 0 0.5rem;
+  color: var(--muted);
   font-size: 0.85rem;
-  white-space: nowrap;
 }
-.read-aloud-button[aria-pressed="true"],
-.read-aloud-button[aria-checked="true"] { color: var(--green-ink); }
+.post-translation-toggle {
+  padding: 0 0.25rem;
+  font-size: inherit;
+  text-decoration: underline;
+}
 /* v4.13 J/K post navigation hint. */
 .post-keys-hint { margin: 0 0 0.5rem; color: var(--muted); font-size: 0.8rem; }
 .shortcut-sheet { margin: 0 0 0.75rem; color: var(--muted); font-size: 0.8rem; }

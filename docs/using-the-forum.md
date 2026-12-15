@@ -108,7 +108,7 @@ page always shows the whole thing.
 A post keeps four buttons: **Like**, **Dislike**,
 **Share** and **More**. **More** holds everything else, in groups:
 
-- **Reading**: Read aloud, Show spoilers, Download as text.
+- **Reading**: Show spoilers, Download as text.
 - **Following**: Subscribe, Mute post, Save post.
 - **Sharing**: Copy link, and a link to the post.
 - **This post**: Edit, Delete and Report (when they apply to you).
@@ -137,8 +137,12 @@ Other things you'll find on a post:
 - **Filter replies**: on posts with three or more replies, type a word to
   show only the replies that mention it.
 - **Show spoilers** uncovers every spoiler in a post at once.
-- **Read aloud** reads a post to you, using only voices that run on your own
-  device. Spoilers and quoted text are skipped.
+- **Posts in another language** show up translated into yours, with a
+  "Translated from …" note under them. Hit **Show original** to see what the
+  author actually wrote (and **Show translation** to flip back). Code, links,
+  mentions and anything behind a spoiler are never translated. The
+  translation is made by Cloudflare Workers AI; posts already in your language
+  are never sent anywhere.
 - Click an image to open the viewer, and step through a post's images with
   the arrow buttons or arrow keys.
 - Copy a link to any post or reply in one click. Code blocks have a copy

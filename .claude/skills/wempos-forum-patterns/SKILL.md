@@ -31,7 +31,7 @@ metadata:
 - **Visibility**: every non-staff read obeys wempos-forum-visibility-law (`api/core/visibility.mjs`).
 - **Writes**: `requireUser` (→ `requireCsrf` → `assertSameOrigin` + `X-CSRF-Token`) then `assertNotBanned`, `rateLimit`, word filter, caps from root `constants.mjs`.
 - **Feed page size**: every feed variant pages by `FEED_PAGE_SIZE` (20), no caller-supplied limit; binds stay < `D1_MAX_BOUND_PARAMS` (100) — worst today is the reply-count rollup at `2*FEED_PAGE_SIZE+11` = 51 (`tests/wave32-feed-page-size.test.mjs`). Chunk IN-lists before raising the page size.
-- **Feed cursors**: anchored, length-bounded regexes in `api/vendor/db.mjs` (re-exported by `api/core/cursors.mjs`); `mine`/`unanswered` params `/^[01]$/` (the Unanswered client view was removed in v5.0.0; the server param remains). Keep `tests/wave35-feed-cursor-fuzz.test.mjs` green (200/400 only, < 100 binds, no hidden/banned/blocked root).
+- **Feed cursors**: anchored, length-bounded regexes in `api/vendor/db.mjs` (imported by `api/posts-feed.mjs`); `mine`/`unanswered` params `/^[01]$/` (the Unanswered client view was removed in v5.0.0; the server param remains). Keep `tests/wave35-feed-cursor-fuzz.test.mjs` green (200/400 only, < 100 binds, no hidden/banned/blocked root).
 - **Client checks are advisory; the server enforces** (byte ceiling, 10 MiB/file, magic-byte sniff, metadata strip, 3-attachment cap via `assertAttachmentRoom` in `api/attachments.mjs`).
 - **Migrations**: CREATE-only, next number = one above the highest number in `migrations/` AND in the remote `d1_migrations` ledger names; never reuse a ledger name (see wempos-forum-ritual); remote only via the ritual.
 

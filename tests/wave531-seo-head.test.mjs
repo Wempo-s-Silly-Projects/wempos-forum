@@ -113,7 +113,7 @@ test("category: board title + description, canonical on /c/<board> (also for /su
   const p = await fetchPage(seoEnv(), "/c/game-dev?view=new");
   // v5.96.0 B3: the board's display label and its own description.
   assert.equal(one(p.titles, "title"), "Game development — Wempo's Forum");
-  assert.match(p.names.description[0], /^Devlogs, works in progress/);
+  assert.match(p.names.description[0], /^devlogs, works in progress/);
   assert.equal(p.canon[0], SITE + "/c/game-dev");
   assert.equal(p.props["og:url"][0], p.canon[0]);
   const s = await fetchPage(seoEnv(), "/suggestions");

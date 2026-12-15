@@ -23,6 +23,7 @@
 // profile-css.mjs (Task 1 consumes its sandbox here); report routes moved to
 // reports.mjs in Task 4. Everything else — profile read/update, password,
 // account deletion — stays here this plan.
+import { PROFILE_HEADER_STYLES } from "../constants.mjs";
 import { archivePostRowsStatement } from "./core/archive.mjs";
 import { blockPairExists } from "./core/blocks.mjs";
 import { assertCanPublish, assertNoUnackedWarning, assertNotBanned, readSession, requireStaff, requireUser } from "./core/auth.mjs";
@@ -43,14 +44,11 @@ import { handleAvatarReadRoute, handleAvatarUploadRoute } from "./avatars.mjs";
 import { handleProfileReportAdminRoute, handleProfileReportRoute } from "./reports.mjs";
 // v4.0 plan 3, Task 1: the custom-CSS sandbox moved to its topic module.
 import { CUSTOM_CSS_MAX_BYTES, scopeProfileCss } from "./profile-css.mjs";
-// Wave 2026-11-21-13 F2: a member's recent threads on their profile.
-import { handleProfileThreadsRoute } from "./profile-threads.mjs";
 import { recordProfileEdit } from "./automod.mjs";
+import { banFilterSql } from "./posts-feed.mjs";
 // v5.38.0 F1/F2: pinned thread and custom status (migration 0066).
 import { handleProfilePinRoutes, readPinnedThread } from "./profile-pin.mjs";
 import { handleStatusRoutes, readStatus } from "./user-status.mjs";
-// Batch I: the member-picked header decoration (migration 0084).
-import { handleProfileHeaderRoutes, readProfileHeader } from "./profile-header.mjs";
 
 // PATCH /api/me carries up to a 10,000-character bio, so this route lifts the
 // 16 KB global JSON cap to 64 KB (Task 2 pre-approved per-route interface).
@@ -640,3 +638,84 @@ async function handleProfileRoutes(request, env, url, path, method, ctx) {
 }
 
 export { handleProfileRoutes };
+
+// Recent threads on a profile (wave 2026-11-21-13 F2): GET
+// /api/users/:id/threads lists the member's newest root posts that the
+// visibility law lets anyone see — public only (hidden roots stay off even
+// for staff and the author: this is the public face of the profile), and
+// nothing while the author holds an active ban (read-time, so an unban
+// restores the list with no write). A block pair refuses the read both ways,
+// exactly like the profile and its wall; staff are exempt from that gate.
+// Rows are shaped by hand to four fields: no author row is joined at all.
+
+export const PROFILE_THREADS_LIMIT = 5;
+
+const isStaff = (viewer) => Boolean(viewer && (viewer.role === "owner" || viewer.role === "admin"));
+
+export async function handleProfileThreadsRoute(request, env, url, path, method) {
+  const match = path.match(/^\/api\/users\/([0-9]{1,15})\/threads$/);
+  if (!match || method !== "GET") return null;
+  const authorId = Number(match[1]);
+  const owner = await env.FORUM_DB.prepare("SELECT id FROM users WHERE id = ? LIMIT 1").bind(authorId).first();
+  if (!owner) throw new HttpError(404, "Member not found.");
+  const session = await readSession(request, env);
+  const viewer = session && session.user ? session.user : null;
+  if (viewer && !isStaff(viewer) && Number(viewer.id) !== authorId &&
+    (await blockPairExists(env, viewer.id, authorId))) {
+    throw new HttpError(403, "Those posts are not available.");
+  }
+  const rows = (await env.FORUM_DB.prepare(
+    "SELECT p.id, p.body, p.board, p.created_at FROM posts p " +
+    "WHERE p.author_id = ? AND p.parent_id IS NULL AND p.visibility = 'public' AND " +
+    banFilterSql("p") + " ORDER BY p.id DESC LIMIT " + PROFILE_THREADS_LIMIT,
+  ).bind(authorId).all()).results || [];
+  return json({
+    threads: rows.map((row) => ({
+      id: Number(row.id),
+      body: String(row.body ?? ""),
+      board: row.board || "general",
+      createdAt: new Date(Number(row.created_at) * 1000).toISOString(),
+    })),
+  });
+}
+
+// Batch I items 5 + 6: the profile header decoration a member picks (plain,
+// a tint from their own avatar, or a static pattern). Opt-in: no
+// profile_header_styles row (migration 0084) means plain. PUT
+// /api/me/profile-header is the only write — signed in, CSRF-checked
+// (requireUser), not banned, rate-limited on the shared write tier — and ""
+// deletes the row. The value is one key from PROFILE_HEADER_STYLES, never
+// free text; reads ride the profile payload (api/profiles.mjs).
+
+const HEADER_STYLE_INVALID = "Pick one of the listed profile header styles.";
+
+// The stored style, or "" when the member never picked one.
+export async function readProfileHeader(db, userId) {
+  const row = await db.prepare("SELECT header_style FROM profile_header_styles WHERE user_id = ? LIMIT 1")
+    .bind(Number(userId)).first();
+  const style = row ? String(row.header_style) : "";
+  return PROFILE_HEADER_STYLES.includes(style) ? style : "";
+}
+
+export async function handleProfileHeaderRoutes(request, env, url, path, method) {
+  if (path !== "/api/me/profile-header" || method !== "PUT") return null;
+  const session = await requireUser(request, env);
+  const userId = Number(session.user.id);
+  await assertCanPublish(env, userId);
+  await rateLimit(request, env, "write", String(userId));
+  const body = await readJson(request);
+  const style = body ? body.style : undefined;
+  if (typeof style !== "string" || !PROFILE_HEADER_STYLES.includes(style)) {
+    throw new HttpError(400, HEADER_STYLE_INVALID);
+  }
+  const db = env.FORUM_DB;
+  if (style === "") {
+    await db.prepare("DELETE FROM profile_header_styles WHERE user_id = ?").bind(userId).run();
+    return json({ style: "" });
+  }
+  await db.prepare(
+    "INSERT INTO profile_header_styles (user_id, header_style, updated_at) VALUES (?, ?, ?) " +
+    "ON CONFLICT(user_id) DO UPDATE SET header_style = excluded.header_style, updated_at = excluded.updated_at",
+  ).bind(userId, style, nowSeconds()).run();
+  return json({ style });
+}

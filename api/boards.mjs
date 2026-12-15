@@ -47,19 +47,19 @@ export const GENERAL_BOARD_DEFAULT = "general";
 // translates its own from public/locales). Pinned to en.json's
 // boards.*Label / boards.*Blurb by tests/wave596-search.test.mjs.
 export const BOARD_HEADS = Object.freeze({
-  general: { label: "General", blurb: "Everyday chatter — talk about whatever's on your mind." },
+  general: { label: "General", blurb: "everyday chatter. talk about whatever's on your mind:3" },
   "game-dev": {
     label: "Game development",
-    blurb: "Devlogs, works in progress, and hangout builds — see what everyone is working on.",
+    blurb: "devlogs, works in progress and hangout builds. see what everyone's cooking!",
   },
-  showcase: { label: "Showcase", blurb: "Show off what you made — games, art, sites, anything." },
-  help: { label: "Help & Bugs", blurb: "Something broke or you're stuck? Ask here." },
+  showcase: { label: "Showcase", blurb: "show off what you made! games, art, sites, anything." },
+  help: { label: "Help & Bugs", blurb: "something broke or you're stuck? ask here!" },
   suggestions: {
     label: "Suggestions",
-    blurb: "Ideas for the forum — sorted by likes, and admins can mark them resolved or declined.",
+    blurb: "ideas for the forum! sorted by likes, and admins can mark them resolved or declined.",
   },
-  updates: { label: "Updates", blurb: "Site news from the admins. Everyone can read and reply; only admins can post." },
-  polls: { label: "Polls", blurb: "Polls that drive decisions for changes to the forum!" },
+  updates: { label: "Updates", blurb: "site news from the admins. everyone can read and reply, only admins can post." },
+  polls: { label: "Polls", blurb: "polls that help decide what changes on the forum!" },
 });
 export const boardHead = (board) => BOARD_HEADS[board] || BOARD_HEADS[GENERAL_BOARD_DEFAULT];
 

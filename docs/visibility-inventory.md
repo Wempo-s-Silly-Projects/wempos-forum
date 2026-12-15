@@ -61,7 +61,7 @@ floor: 322 (was 338).
 | Search `/api/search` (`in`, `by`) | api/search.mjs:58 | H B K (`canViewPost` per candidate), reactions B | sweep |
 | Profile by name `/api/users/:name` | api/profiles.mjs:60 | K (unavailable payload), counts H B (whole chain); ban banner kept by design | sweep; wave510 F4 |
 | Profile CSS `/api/users/:id/profile.css` | api/profiles.mjs:389 | K (404 both ways), approved CSS only | wave40-visibility-routes |
-| Profile threads `/api/users/:id/threads` | api/profile-threads.mjs:39 | H B K (403 for the pair) | sweep (pair refusal swept) |
+| Profile threads `/api/users/:id/threads` | api/profiles.mjs (handleProfileThreadsRoute) | H B K (403 for the pair) | sweep (pair refusal swept) |
 | Wall `/api/users/:id/wall` | api/wall.mjs:71 | B K (pair 403 + row filter) | sweep |
 | Leaderboard `/api/leaderboard` | api/leaderboard.mjs:34 | H B K, counts on the whole chain, reactions B | sweep; wave510 F4 |
 | Presence `/api/presence` | api/chat.mjs:229 | B K, invisible + stale dropped | sweep; wave510 F3; wave39 presence |
