@@ -17,9 +17,17 @@ find them on their own when you give them the forum's address.
 
 ## Getting an account and signing in
 
-Accounts live in **Wempo Accounts** at <https://accounts.wempos-forum.com>.
-Press **Sign in** on the forum, sign in (or sign up) there, and you're sent
-back to the forum already signed in.
+Your account lives right here on the forum. Press **Sign in** to sign in, or
+make a new account on the same page. There's no email and no email recovery,
+so keep your password (and your 2FA backup codes, if you turn 2FA on)
+somewhere safe.
+
+**Accounts v2:** if your account is from before December 2026, you'll see a
+banner asking you to upgrade. Open **Settings**, find **Accounts v2**, and
+pick a fresh password. Your username, posts and profile stay exactly the
+same. Do it by February 1, 2027 to keep getting new features. If you miss it,
+nothing gets deleted: you can still upgrade later, and the new features
+switch on once you do.
 
 If a friend sent you their invite link (it looks like `/join?ref=<name>`),
 open it before you sign up. Your welcome card will say who invited you, and
@@ -328,8 +336,8 @@ theme, text size and language stay.
 - If you're banned, you'll see an **Appeal this ban** button. An admin reviews
   every appeal.
 - **Never share your password or backup codes** with anyone. Admins will
-  never ask for them. Only sign in at `accounts.wempos-forum.com` (on a
-  self-hosted copy, that forum's own Accounts address).
+  never ask for them. Only sign in on the forum's own `/signin` page
+  (`wempos-forum.com/signin`, or a self-hosted copy's own address).
 - Found a security bug? Please report it privately: see
   [SECURITY.md](../SECURITY.md).
 

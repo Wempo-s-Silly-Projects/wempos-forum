@@ -32,6 +32,11 @@
 // node --test pins the behavior; app.js supplies the real api()/window at
 // boot.
 
+// Accounts v2 (2026-12-15): members and staff sign in on the forum itself, at
+// this path. Wempo Accounts is employee-only now; its handoff below stays for
+// the "Wempo employee?" link and for tickets already in flight.
+export const FORUM_SIGN_IN_PATH = "/signin";
+
 // The query-string parameter the Accounts worker redirects back with.
 export const SSO_TICKET_PARAM = "wt";
 

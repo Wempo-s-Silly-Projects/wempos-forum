@@ -46,7 +46,7 @@ import { createFolderFilter, createFolderManage, decorateSavedCards, folderAdder
 import { createComposer } from "./composer.js";
 // The §4b door-swap: the guests' sign-in prompts (mine/bookmarks gates) are
 // the Accounts handoff — the join panel they used to point at is gone.
-import { wempoAccountsSignInUrl } from "../sso.js";
+import { FORUM_SIGN_IN_PATH } from "../sso.js";
 import { appendPostList } from "../render.js";
 import { maskSpoilers } from "../markdown.js";
 import { appendHighlighted } from "../search-highlight.js";
@@ -286,7 +286,7 @@ function renderAccountSettings(session, createFunExtrasPanel = null) {
 async function renderSettingsRoute(context, version) {
   if (version !== state.renderVersion) return;
   if (!context.session.user) {
-    main.append(createSettingsSignIn(document, wempoAccountsSignInUrl(location.origin)));
+    main.append(createSettingsSignIn(document, FORUM_SIGN_IN_PATH));
     return;
   }
   // v5.84: the fun extras panel's module loads with this view (and installs
@@ -425,7 +425,7 @@ async function renderMineRoute(context, version) {
     addHeading(main, t("feed.myPosts"), 2);
     addText(document, main, "p", t("feed.signInMine"), "muted");
     const signIn = element("a", "button button-secondary", t("common.signIn"));
-    signIn.href = wempoAccountsSignInUrl(location.origin);
+    signIn.href = FORUM_SIGN_IN_PATH;
     main.append(signIn);
     return;
   }
@@ -557,7 +557,7 @@ async function renderBookmarksRoute(route, context, version) {
     addHeading(main, t("feed.savedTitle"), 2);
     addText(document, main, "p", t("feed.signInSaved"), "muted");
     const signIn = element("a", "button button-secondary", t("common.signIn"));
-    signIn.href = wempoAccountsSignInUrl(location.origin);
+    signIn.href = FORUM_SIGN_IN_PATH;
     main.append(signIn);
     return;
   }

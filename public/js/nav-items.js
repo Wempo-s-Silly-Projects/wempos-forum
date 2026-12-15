@@ -58,7 +58,7 @@ export const NAV_ITEMS = Object.freeze([
   item({ id: "notifications", href: "/notifications", icon: "bell", labelKey: "bell.label",
     mobileLabelKey: "shell.notifications", shortKey: "shell.alertsShort",
     audience: "member", guestOnMobile: true, header: "direct", mobile: "bar" }),
-  // Session-dependent hrefs: the Wempo Accounts handoff / the member's page.
+  // Session-dependent hrefs: the forum's sign-in page / the member's page.
   item({ id: "signin", href: null, icon: "logout", labelKey: "common.signIn", mobileLabelKey: "shell.signIn",
     shortKey: "shell.signIn", audience: "guest", header: "direct", mobile: "bar" }),
   item({ id: "profile", href: null, icon: "person", labelKey: "nav.profileOf", mobileLabelKey: "common.profile",

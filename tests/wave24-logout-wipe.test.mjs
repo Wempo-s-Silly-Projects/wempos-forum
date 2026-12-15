@@ -82,10 +82,10 @@ test("logout 5xx still wipes every account-scoped local key and surfaces the err
   assert.equal(assigned.length, 0);
 });
 
-test("successful logout wipes the same families and hands off to Accounts sign-out", async () => {
+test("successful logout wipes the same families and lands back on the forum (Accounts v2)", async () => {
   const storage = arrange(async () => new Response(null, { status: 204 }));
   await ACTIONS.logout();
   assert.deepEqual(storage.keys(), [...DEVICE_KEYS].sort());
   assert.equal(assigned.length, 1);
-  assert.match(assigned[0], /signout=1/);
+  assert.equal(assigned[0], "/");
 });

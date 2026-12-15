@@ -58,7 +58,7 @@ import { state } from "./state.js";
 state.renderRoute = renderRoute;
 // The §4b door-swap: the boot-level ?wt redemption (before the router
 // mounts) and every Accounts URL ride the pure sso.js helpers.
-import { redeemReturnTicket, wempoAccountsSignInUrl } from "./sso.js";
+import { FORUM_SIGN_IN_PATH, redeemReturnTicket, wempoAccountsSignInUrl } from "./sso.js";
 // Invite links (v5.34): the /join landing and the one-time claim.
 import { claimPendingInvite, createJoinPage, rememberInviteRef } from "./invite.js";
 // The feed, composer, two-factor, post, profile, pages, appeals,
@@ -175,6 +175,7 @@ function setRouteTitle(route) {
     setup: t("app.pageSetup"),
     "not-found": t("app.pageNotFound"),
     join: t("join.title"),
+    signin: t("common.signIn"),
     "full-search": t("modules.label.search"),
   };
   document.title = route.name === "home"
@@ -194,7 +195,7 @@ async function renderJoinRoute(route, context) {
     state.router.navigate("/", { replace: true });
     return;
   }
-  main.append(createJoinPage(document, wempoAccountsSignInUrl(window.location.origin)));
+  main.append(createJoinPage(document, FORUM_SIGN_IN_PATH));
 }
 
 function renderNotFoundRoute() {
@@ -314,13 +315,14 @@ async function renderRoute(route) {
   // `view` is the route's own module (route-modules.js ROUTE_OWNERS); only
   // the render function its ROUTE_OWNERS entry names is called.
   const {
-    renderSetupRoute, renderHomeRoute, renderSettingsRoute, renderMineRoute, renderLeaderboardRoute,
+    renderSetupRoute, renderSignInRoute, renderHomeRoute, renderSettingsRoute, renderMineRoute, renderLeaderboardRoute,
     renderRulesRoute, renderCategoryRoute, renderPostRoute,
     renderProfileRoute, renderAdminRoute, renderNotificationsRoute, renderBookmarksRoute,
     renderFullSearchRoute,
   } = view ?? {};
   const renderers = {
     setup: () => renderSetupRoute(context),
+    signin: () => renderSignInRoute(context),
     home: () => renderHomeRoute(route, context, version),
     search: () => renderHomeRoute(route, context, version),
     settings: () => renderSettingsRoute(context, version),

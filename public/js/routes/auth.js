@@ -18,36 +18,138 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// v4.0 plan 4 Task 2 + the §4b door-swap: the auth concern is now only the
-// first-owner setup screens and the home route's guest access gate. The
-// password login/register forms are GONE — Wempo Accounts
-// (accounts.wempos-forum.com) is the one sign-in surface: the header's
-// Sign in link, the mobile bar's guest rung, and the home route's door panel
-// all point there, and a `?wt` ticket redeems at boot (sso.js, called from
-// app.js) before any route renders. No form here posts /api/login or
-// /api/register anymore; /api/auth/* and /api/setup stay the workers'
-// plumbing (untouched) and setup remains an out-of-band owner surface.
+// The auth concern: first-owner setup, the home route's guest door, and (since
+// Accounts v2, 2026-12-15) the forum's own sign-in / sign-up page at /signin.
+// Members and staff sign in right here again (POST /api/auth/login, then
+// /api/auth/totp when 2FA is on; POST /api/auth/register for new accounts).
+// Wempo Accounts is employee-only now: the page keeps one small link to it,
+// and a `?wt` ticket from it still redeems at boot (sso.js, called from app.js).
 import { addText, createForm, createInput } from "../forms.js";
 import { api, setCsrfToken } from "../api.js";
 import { createPanel, element, main, setMessage } from "../dom.js";
 import { state } from "../state.js";
 import { t } from "../i18n.js";
-import { wempoAccountsSignInUrl } from "../sso.js";
+import { FORUM_SIGN_IN_PATH, wempoAccountsSignInUrl } from "../sso.js";
 import { passkeySignInButton } from "../passkeys.js";
 import { attachStrengthMeter } from "../password-strength.js";
 
-// The home route's guest rung (§4b): the door panel — no local forms, just
-// the Accounts handoff. Cross-origin jump: the SPA's internal navigation only
-// rewrites same-origin paths, and it must NOT intercept this one.
+// The home route's guest rung: a short door panel that sends people to the
+// forum's own sign-in page. A registered passkey signs in right here.
 function doorPanel() {
-  const panel = createPanel(t("auth.doorTitle"), t("auth.doorBody"));
-  const button = element("a", "button button-primary sso-entry-button", t("auth.doorButton"));
-  button.href = wempoAccountsSignInUrl(location.origin);
+  const panel = createPanel(t("auth.doorTitle"), t("auth.signInBody"));
+  const button = element("a", "button button-primary", t("common.signIn"));
+  button.href = FORUM_SIGN_IN_PATH;
   panel.append(button);
-  // Batch F: a registered passkey signs in right here, no password.
   const passkey = passkeySignInButton();
   if (passkey) panel.append(passkey);
   main.append(panel);
+}
+
+// The 2FA step's single-use challenge, held only between the two forms.
+let pendingChallenge = "";
+
+function signInPanel() {
+  const panel = createPanel(t("common.signIn"), t("auth.signInBody"));
+  panel.append(createForm(document, "signin", [
+    createInput(document, {
+      id: "signin-username", name: "username", label: t("auth.username"),
+      autoComplete: "username", required: true, minLength: 3, maxLength: 24,
+    }),
+    createInput(document, {
+      id: "signin-password", name: "password", label: t("auth.password"),
+      type: "password", autoComplete: "current-password", required: true, maxLength: 128,
+    }),
+  ], t("common.signIn")));
+  const passkey = passkeySignInButton();
+  if (passkey) panel.append(passkey);
+  return panel;
+}
+
+function totpPanel() {
+  const panel = createPanel(t("auth.totpTitle"), t("errors.codeRequired"));
+  panel.id = "signin-totp-panel";
+  panel.append(createForm(document, "signin-totp", [
+    createInput(document, {
+      id: "signin-totp-code", name: "code", label: t("twofa.codeOrBackup"),
+      autoComplete: "one-time-code", required: true, minLength: 6, maxLength: 16,
+    }),
+  ], t("common.signIn")));
+  return panel;
+}
+
+function signUpPanel() {
+  const panel = createPanel(t("auth.signUpTitle"));
+  panel.append(createForm(document, "signup", [
+    createInput(document, {
+      id: "signup-username", name: "username", label: t("auth.username"),
+      autoComplete: "username", required: true, minLength: 3, maxLength: 24,
+    }),
+    createInput(document, {
+      id: "signup-password", name: "password", label: t("auth.password"),
+      type: "password", autoComplete: "new-password", required: true, minLength: 12, maxLength: 128,
+    }),
+  ], t("join.signUp")));
+  const passwordInput = panel.querySelector("#signup-password");
+  if (passwordInput) attachStrengthMeter(document, passwordInput);
+  return panel;
+}
+
+// Employees still have Wempo Accounts; everyone else never needs it. A
+// cross-origin link, so the SPA router leaves it alone.
+function employeeLink() {
+  const note = element("p", "muted employee-sign-in");
+  const link = element("a", "", t("auth.employeeLink"));
+  link.href = wempoAccountsSignInUrl(location.origin);
+  note.append(link);
+  return note;
+}
+
+function renderSignInRoute(context) {
+  if (context.session.user) {
+    state.router.navigate("/", { replace: true });
+    return;
+  }
+  pendingChallenge = "";
+  main.append(signInPanel(), signUpPanel(), employeeLink());
+}
+
+// A signed-in answer: a full load so the header, tabs and session all pick
+// up the new account in one go.
+function finishSignIn(result) {
+  if (result?.csrfToken) setCsrfToken(result.csrfToken);
+  window.location.assign("/");
+}
+
+async function submitSignIn(form, text) {
+  const result = await api("/api/auth/login", {
+    method: "POST",
+    body: { username: text("username"), password: text("password") },
+  });
+  if (result?.totpRequired && typeof result.challenge === "string") {
+    pendingChallenge = result.challenge;
+    setMessage();
+    const step = totpPanel();
+    form.closest?.(".panel")?.replaceWith(step);
+    step.querySelector("#signin-totp-code")?.focus?.();
+    return;
+  }
+  finishSignIn(result);
+}
+
+async function submitSignInTotp(form, text) {
+  const result = await api("/api/auth/totp", {
+    method: "POST",
+    body: { challenge: pendingChallenge, code: text("code") },
+  });
+  pendingChallenge = "";
+  finishSignIn(result);
+}
+
+async function submitSignUp(form, text) {
+  finishSignIn(await api("/api/auth/register", {
+    method: "POST",
+    body: { username: text("username"), password: text("password") },
+  }));
 }
 
 function setupForm() {
@@ -120,6 +222,9 @@ async function submitSetupForm(form, text) {
 // renderHome until the feed task moves it).
 export const FORM_HANDLERS = {
   setup: (form, text) => submitSetupForm(form, text),
+  signin: (form, text) => submitSignIn(form, text),
+  "signin-totp": (form, text) => submitSignInTotp(form, text),
+  signup: (form, text) => submitSignUp(form, text),
 };
 
-export { renderHomeAccess, renderSetupRoute };
+export { renderHomeAccess, renderSetupRoute, renderSignInRoute };

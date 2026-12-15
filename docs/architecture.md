@@ -77,15 +77,16 @@ hide never edits or deletes the content — lift it and everything comes back.
 
 ### Sign-in
 
-Accounts live in Wempo Accounts (<https://accounts.wempos-forum.com>), a
-separate worker on the same database. It never sees password hashes: it asks
-this worker (`api/relay.mjs`) to check or set a password over a private
-service binding, guarded by a shared secret. After sign-in the member is sent
-back to the forum with a session.
+Members and staff sign in on the forum itself, at `/signin`
+(`POST /api/auth/login`, then `/api/auth/totp` when 2FA is on; new accounts
+use `POST /api/auth/register`). Wempo Accounts
+(<https://accounts.wempos-forum.com>), a separate worker on the same database,
+is employee-only single sign-on: it never sees password hashes, it asks this
+worker (`api/relay.mjs`) to check or set a password over a private service
+binding guarded by a shared secret, and sends the employee back with a
+one-time ticket the forum redeems (`api/accounts.mjs`).
 
-**Accounts v2 (rolling out, deadline Feb 1, 2027).** Members and staff are
-moving to accounts that live on the forum itself, and Wempo Accounts becomes
-employee-only. `users.account_version` marks each account: 1 for legacy
+**Accounts v2 (deadline Feb 1, 2027).** `users.account_version` marks each account: 1 for legacy
 accounts, 2 once upgraded (new sign-ups start at 2). Upgrading is
 `POST /api/me/accounts-v2/upgrade` from Settings: it checks the current
 password, stores a fresh one, flips the account to 2 and signs out other

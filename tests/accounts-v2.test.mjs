@@ -195,3 +195,29 @@ test("settings panel: upgrade form for legacy, done note for v2", () => {
   assert.match(done.textContent, /accountsV2\.panelDone/);
   assert.equal(findByClass(done, "button"), null);
 });
+
+// --- sign-in on the forum itself ---------------------------------------------
+
+test("/signin is a real page owned by the auth module, with its three forms", async () => {
+  const { routeForPath } = await import("../public/js/router.js");
+  const { ROUTE_OWNERS, FORM_OWNERS } = await import("../public/js/route-modules.js");
+  assert.deepEqual(routeForPath("/signin", ""), { name: "signin" });
+  assert.equal(ROUTE_OWNERS.signin, "auth");
+  for (const form of ["signin", "signin-totp", "signup"]) assert.equal(FORM_OWNERS[form], "auth", form);
+  const res = await call(env, "/signin");
+  assert.equal(res.status, 200);
+});
+
+test("guest sign-in links point at the forum, not Wempo Accounts", async () => {
+  const { readFileSync } = await import("node:fs");
+  const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+  for (const file of ["public/js/routes/account-nav.js", "public/js/routes/notifications.js", "public/js/routes/feed.js"]) {
+    assert.doesNotMatch(read(file), /wempoAccountsSignInUrl/, file);
+  }
+  const auth = read("public/js/routes/auth.js");
+  assert.match(auth, /"\/api\/auth\/login"/);
+  assert.match(auth, /"\/api\/auth\/totp"/);
+  assert.match(auth, /"\/api\/auth\/register"/);
+  // The one Accounts link left is the employee one.
+  assert.equal((auth.match(/wempoAccountsSignInUrl\(/g) ?? []).length, 1);
+});

@@ -55,7 +55,7 @@ export const searchFilters = (params) => {
 // as its allow-list: a page TYPE, never a path, id or slug.
 export const ROUTE_NAMES = Object.freeze([
   "setup", "home", "admin", "notifications", "bookmarks", "category", "mine", "leaderboard",
-  "rules", "join", "post", "profile", "search", "settings", "full-search",
+  "rules", "join", "signin", "post", "profile", "search", "settings", "full-search",
   "not-found",
 ]);
 
@@ -115,6 +115,8 @@ export const routeForPath = (pathname, search = "") => {
     const query = params.get("q")?.trim() ?? "";
     return { name: "full-search", query, ...(params.get("sort") === "new" ? { sort: "new" } : {}) };
   }
+  // Accounts v2: the forum's own sign-in / sign-up page.
+  if (pathname === "/signin") return { name: "signin" };
   // Invite links (v5.34): /join?ref=<username>; a malformed ref is "" (the
   // page still shows, it just credits no one). Same shape as invite.js.
   if (pathname === "/join") {

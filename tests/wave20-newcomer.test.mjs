@@ -196,7 +196,7 @@ test("static pins: home mounts the cards for members; sign-out wipes the dismiss
   assert.match(feed, /import \{ createOnboardingPanel, renderNewcomerCards \} from "\.\.\/newcomer\.js";/);
   assert.match(feed, /renderNewcomerCards\(document, newcomerSlot, session\.user\)/);
   const nav = read("public/js/routes/account-nav.js");
-  assert.match(nav, /clearAllDrafts\(\);\s*clearAllCatchUp\(\);[\s\S]*clearAllNewcomer\(\);[\s\S]*wempoAccountsSignOutUrl/);
+  assert.match(nav, /clearAllDrafts\(\);\s*clearAllCatchUp\(\);[\s\S]*clearAllNewcomer\(\);[\s\S]*window\.location\.assign\("\/"\)/);
   const source = read("public/js/newcomer.js");
   assert.doesNotMatch(source, /\bapi\(|fetch\(|innerHTML/, "local-only, createElement/textContent");
 });

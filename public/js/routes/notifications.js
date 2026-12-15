@@ -27,7 +27,7 @@ import { addText } from "../forms.js";
 import { state } from "../state.js";
 import { renderNotificationsPage, updateBell } from "../notifications.js";
 // The §4b door-swap: the guest gate's sign-in prompt is the Accounts handoff.
-import { wempoAccountsSignInUrl } from "../sso.js";
+import { FORUM_SIGN_IN_PATH } from "../sso.js";
 import { t } from "../i18n.js";
 
 async function renderNotificationsRoute(context, version) {
@@ -35,7 +35,7 @@ async function renderNotificationsRoute(context, version) {
     addHeading(main, t("notificationsPage.title"), 1);
     addText(document, main, "p", t("notificationsPage.signInPrompt"), "muted");
     const signIn = element("a", "button button-secondary", t("common.signIn"));
-    signIn.href = wempoAccountsSignInUrl(location.origin);
+    signIn.href = FORUM_SIGN_IN_PATH;
     main.append(signIn);
     return;
   }

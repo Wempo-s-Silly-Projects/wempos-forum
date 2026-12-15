@@ -34,8 +34,8 @@ migration to both local databases. Rerun `pnpm run db:migrate:local` after
 pulling new migrations. `.dev.vars` is git-ignored: never commit it, or any
 `.env` file. This repository is public.
 
-Sign-in normally goes through Wempo Accounts, which doesn't run locally.
-Open <http://localhost:8787/setup> once and create the owner account with
+Sign in at <http://localhost:8787/signin> once an account exists. To make
+the first one, open <http://localhost:8787/setup> once and create the owner account with
 the `SETUP_SECRET` from `.dev.vars`; that signs you in. AI features (the
 Workers AI binding) are unavailable locally.
 

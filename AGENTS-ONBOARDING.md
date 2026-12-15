@@ -10,8 +10,9 @@ Contributors: [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/](docs/) are for you.
 ## What this is
 
 A community forum served by one Cloudflare Worker with one D1 database. Live at
-<https://wempos-forum.com>. Sign-in is handled by Wempo Accounts
-(<https://accounts.wempos-forum.com>, a separate repo) on the same database.
+<https://wempos-forum.com>. Members and staff sign in on the forum itself
+(Accounts v2, `/signin`). Wempo Accounts (<https://accounts.wempos-forum.com>,
+a separate repo on the same database) is employee-only single sign-on now.
 For the bigger picture read [docs/architecture.md](docs/architecture.md).
 
 ## Repo layout
@@ -118,8 +119,8 @@ pnpm dev           # http://localhost:8787, fully local, no Cloudflare login
 - `pnpm dev` is `wrangler dev --local --infer-origin-from-routes=false`. The
   Workers AI binding is remote-only, so it is unavailable locally; everything
   else (D1, rate limiters, assets) runs on your machine.
-- Sign-in normally goes through Wempo Accounts, which isn't running locally.
-  Open <http://localhost:8787/setup> once and create the owner account with
+- Sign in at <http://localhost:8787/signin> once an account exists. To make
+  the first one, open <http://localhost:8787/setup> once and create the owner account with
   the `SETUP_SECRET` from `.dev.vars`; that signs you in.
 
 ### Translation keys
@@ -150,7 +151,7 @@ so every clone has them. Invoke the one that matches your task:
 | `wempos-forum-ship-review` | Giving a SHIP/BLOCK verdict on a commit range |
 | `wempos-forum-fleet-ops`, `wempos-forum-agent-fanout` | Fielding seats, briefs, the taskboard |
 | `wempos-forum-chat-widget` | The chat panel and Who's Online |
-| `wempos-forum-cross-app-signin` | Sign-in between the forum and Wempo Accounts |
+| `wempos-forum-cross-app-signin` | Forum sign-in, and employee SSO through Wempo Accounts |
 | `wempos-forum-mcp-tools`, `wempos-forum-agent-discovery` | `/mcp`, robots/sitemap, markdown-for-agents, `.well-known` |
 | `wempos-forum-bot-ops` | The forum's helper bot |
 | `wempos-forum-owner-web-edits` | Before any push or deploy, or whenever `origin/main` has moved (the owner sometimes edits `main` in the GitHub web editor) |

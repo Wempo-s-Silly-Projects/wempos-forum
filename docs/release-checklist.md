@@ -56,7 +56,7 @@ stamp the commit hash into the bundle. `pnpm run deploy` passes it as the
 ## After you deploy
 
 1. Open `https://wempos-forum.com/api/version` and confirm `commit` matches the commit you shipped.
-2. Smoke-test the basics: sign in through Wempo Accounts (<https://accounts.wempos-forum.com>), read the feed, post a thread and a reply, upload an image, react, open the chat panel, and load a profile.
+2. Smoke-test the basics: sign in on the forum at `/signin` (and once as an employee through Wempo Accounts SSO), read the feed, post a thread and a reply, upload an image, react, open the chat panel, and load a profile.
 3. If you're staff, open the moderation desk and check the report and appeal queues load.
 
 ## Preview environment

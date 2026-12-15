@@ -47,6 +47,7 @@ export const ROUTE_MODULE_LOADERS = Object.freeze({
 // "join" stay in app.js).
 export const ROUTE_OWNERS = Object.freeze({
   setup: "auth",
+  signin: "auth",
   home: "feed",
   search: "feed",
   settings: "feed",
@@ -90,7 +91,7 @@ export const ACTION_OWNERS = owners({
 
 // data-form name → owning module.
 export const FORM_OWNERS = owners({
-  auth: ["setup"],
+  auth: ["setup", "signin", "signin-totp", "signup"],
   composer: ["post-create", "reply"],
   post: ["post-edit", "thread-slowmode"],
   profile: ["profile-editor", "avatar", "password", "profile-status"],

@@ -8,7 +8,9 @@ metadata:
 
 # Cross-app sign-in
 
-Flow: forum → `https://accounts.wempos-forum.com/?return=https://wempos-forum.com` → Accounts verifies the password by calling the FORUM over its `FORUM_WORKER` service binding → mints a one-time ticket → back to the forum with `?wt=` → forum `POST /api/auth/sso/redeem` (`api/accounts.mjs`, calls Accounts' `/api/sso/redeem` over the `ACCOUNTS_WORKER` binding) → `__Host-wempo_session` cookie.
+Members and staff (Accounts v2, since 2026-12-15): forum `/signin` → `POST /api/auth/login` (→ `/api/auth/totp` with 2FA) or `POST /api/auth/register`; legacy v1 accounts upgrade in Settings (`api/accounts-v2.mjs`). Wempo Accounts is employee-only SSO.
+
+Employee SSO flow: forum → `https://accounts.wempos-forum.com/?return=https://wempos-forum.com` → Accounts verifies the password by calling the FORUM over its `FORUM_WORKER` service binding → mints a one-time ticket → back to the forum with `?wt=` → forum `POST /api/auth/sso/redeem` (`api/accounts.mjs`, calls Accounts' `/api/sso/redeem` over the `ACCOUNTS_WORKER` binding) → `__Host-wempo_session` cookie.
 
 ## The relay is load-bearing
 - Accounts never holds `PASSWORD_PEPPER` or sees hashes; it calls the forum's `api/relay.mjs`: `POST /api/relay/password-verify`, `/password-set`, `/session-revoke-all`, gated by the shared `RELAY_TOKEN` secret (constant-time compare). Tests: `tests/relay.test.mjs`.

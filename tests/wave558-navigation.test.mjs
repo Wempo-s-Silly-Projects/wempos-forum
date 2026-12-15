@@ -44,7 +44,7 @@ globalThis.window = { location: globalThis.location };
 
 const { renderAccountNavigation } = await import("../public/js/routes/account-nav.js");
 const { NAV_ITEMS, HEADER_ITEM_LIMIT, MOBILE_BAR_LIMIT, navItemsFor } = await import("../public/js/nav-items.js");
-const { wempoAccountsSignInUrl } = await import("../public/js/sso.js");
+const { FORUM_SIGN_IN_PATH } = await import("../public/js/sso.js");
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const en = JSON.parse(read("public/locales/en.json"));
@@ -180,7 +180,7 @@ test("phone bar: at most five items, the last a More menu holding the same Brows
     ["/", "/mine", "/notifications", "/users/alice"]);
   render(GUEST);
   assert.deepEqual(Array.from(mobileBar.children).slice(0, 4).map(hrefOf),
-    ["/", "/mine", "/notifications", wempoAccountsSignInUrl(globalThis.location.origin)]);
+    ["/", "/mine", "/notifications", FORUM_SIGN_IN_PATH]);
 });
 
 test("parity: the phone bar and the header reach the same destinations", () => {

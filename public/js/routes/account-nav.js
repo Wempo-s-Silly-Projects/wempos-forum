@@ -46,10 +46,7 @@ import { navItemsFor, navRoleOf } from "../nav-items.js";
 // The §4b door-swap: every auth link (header Sign in, mobile guest rung)
 // targets Wempo Accounts with an origin-only return; logout hands the browser
 // to the Accounts sign-out land so the Accounts session clears too.
-import {
-  wempoAccountsSignInUrl,
-  wempoAccountsSignOutUrl,
-} from "../sso.js";
+import { FORUM_SIGN_IN_PATH } from "../sso.js";
 
 const MENU_GROUP_LABEL_KEYS = Object.freeze({
   browse: "nav.browse", account: "nav.account", language: "language.label",
@@ -75,13 +72,14 @@ function normaliseUnreadCount(value) {
 
 // The two session-dependent hrefs; every other item carries its own.
 function hrefOf(entry, user) {
-  if (entry.id === "signin") return wempoAccountsSignInUrl(location.origin);
+  if (entry.id === "signin") return FORUM_SIGN_IN_PATH;
   if (entry.id === "profile") return "/users/" + encodeURIComponent(user.username);
   return entry.href;
 }
 
 const labelOf = (entry, user) => t(entry.labelKey, { name: user?.username ?? "" });
-// The Wempo Accounts handoff is a full page load, every other link is in-app.
+// The sign-in link is a full page load (it was the Wempo Accounts handoff
+// before Accounts v2); every other link is in-app.
 const isAppLink = (entry) => entry.id !== "signin";
 
 // The phone bar's active destination (v4.0): the current route's slot reads
@@ -352,7 +350,7 @@ export const ACTIONS = {
     bus.emit(EVENTS.signout);
 
     setCsrfToken("");
-    window.location.assign(wempoAccountsSignOutUrl());
+    window.location.assign("/");
   },
 };
 
