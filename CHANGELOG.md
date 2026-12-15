@@ -23,6 +23,9 @@ The live version is shown at <https://wempos-forum.com/api/version>.
   database and still show up in your own **Download my data** file.
 - **Regulars on this page** is gone: category pages no longer list the
   members who started the most topics there.
+- **Quiet hours** are gone from Settings. The unread count in the tab title,
+  the tab-icon badge and notification sounds no longer pause at night; the
+  tab-title switch now sits at the top of **Notification types**.
 - The **Question of the Day** is gone: no **Today's question** on the home
   page, no QOTD chip on threads, no onboarding tip for it, and `GET
   /api/traditions/qotd` no longer exists. Threads that start with "QOTD"
