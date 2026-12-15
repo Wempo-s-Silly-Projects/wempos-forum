@@ -10,7 +10,7 @@ metadata:
 
 ## Modules (wave 2026-11-21-5 split)
 - `chat-widget.js` — launcher + panel, timers, mount. `chat-widget-state.js` — shared mutable state bag. `chat-widget-threads.js` — thread list (1:1 + group), badge, unread-only checkbox (`chat.unreadOnly`), New-chat strip. `chat-widget-composer.js` — open conversation + composer. `chat-widget-lobby.js` — Lobby tab. `chat-widget-gifs.js` — `[gif:<id>]` tokens, picker, body node.
-- Local-only, opt-in helpers: `chat-pins.js` (`MAX_PINNED_CHATS = 5`), `chat-mutes.js` (muted chats don't count toward the badge), `chat-filter.js` (name filter, sends nothing), `group-rename.js` (creator-only form; caller does `PATCH /api/dm/groups/:id`). Pins/mutes keys are account-scoped (`:u<id>`) and wiped via `clearAllPins`/`clearAllMutes` in `wipeAccountLocalData()`.
+- Local-only, opt-in helpers: `chat-pins.js` (`MAX_PINNED_CHATS = 5`), `chat-mutes.js` (muted chats don't count toward the badge), `chat-filter.js` (name filter, sends nothing), `buildGroupRename` in `dm-extras.js` (creator-only form; caller does `PATCH /api/dm/groups/:id`). Pins/mutes keys are account-scoped (`:u<id>`) and wiped via `clearAllPins`/`clearAllMutes` in `wipeAccountLocalData()`.
 - `who-online.js` — bottom-left roster, its own surface; owns the presence heartbeat (`/api/presence`) — the widget must not send presence.
 
 ## Laws

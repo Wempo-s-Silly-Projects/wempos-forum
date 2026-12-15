@@ -12,6 +12,9 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 ### Changed
 
+- Every browser library in `public/js/vendor-cdn.js` now has to be used: a
+  test fails when a pinned or self-hosted vendor file isn't, so dead libraries
+  can't pile up. One unused SimpleWebAuthn file was dropped on the way.
 - The CAPTCHA is now **Anubis, built right into the forum's Worker**: there's
   no separate Anubis server to run anymore. Browsers solve a short proof of
   work (a second or two) before their first page and get a pass cookie for 7
@@ -51,6 +54,9 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 - **Newest members** is gone from the home page, and so is the highlights
   box it sat in (it was the last thing left in there). `GET
   /api/members/newest` no longer exists.
+- The **emoji picker** is gone from the post composer and both chat boxes.
+  Your keyboard's own emoji picker still works everywhere. Its library
+  (picmo) and the emoji data it loaded from jsDelivr are gone too.
 
 ## [5.97.0]
 

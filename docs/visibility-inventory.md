@@ -133,7 +133,6 @@ floor: 322 (was 338).
 | Export `privateNotes` | api/export.mjs:126 | O (notes the caller wrote) | wave 5.42 owner pass; wave 5.52 export pin |
 | Saved searches `GET/POST /api/me/saved-searches`, `DELETE …/:id` | api/saved-searches.mjs:146 | O (no staff bypass; foreign id = 404, row kept). Open owner item L1 referenced | sweep (`SAVEDSEARCHTXT` owner-only); wave 5.42 staff/owner pass (extended v5.48) |
 | Export `savedSearches` | api/export.mjs:130 | O | wave 5.42 owner pass; wave 5.52 export pin |
-| TL;DR `GET/PUT/DELETE /api/posts/:id/summary` | api/thread-summaries.mjs:107 (read :92) | H B K via `canViewPost` (404), roots only; writer B K (`ACTIVE_BAN_SQL` + `viewerBlockFilterSql` on `updated_by`, staff bypass); writer identity never served | sweep (all viewers); wave 5.50 sweep pin (hidden, banned, pair = 404 + staff controls) |
 | Export `threadSummaries` | api/export.mjs:134 | O (summaries the caller wrote) | wave 5.52 export pin |
 | Export `dmReactions` | api/export.mjs:122 | O (message ids + values, never text) | wave 5.52 export pin |
 | Lock flag (`locked` in `POST_SELECT`) | api/core/shapers.mjs:58 | public by design, bind-free EXISTS; the reason and the locker never selected | sweep (`STAFFONLYTXT lock reason` forbidden on every route); wave 5.32 staff pass control |

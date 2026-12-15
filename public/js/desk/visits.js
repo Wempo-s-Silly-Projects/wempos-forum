@@ -49,7 +49,7 @@ function createCountTable(document, { caption, labelHeading, rows, labelOf }) {
     cell.textContent = text;
     headRow.append(cell);
   }
-  // Batch J: the views column sorts numerically (sortable-tables.js).
+  // Batch J: the views column sorts numerically (route-enhance.js).
   headRow.lastElementChild.setAttribute("data-sort-method", "number");
   head.append(headRow);
   table.append(head);

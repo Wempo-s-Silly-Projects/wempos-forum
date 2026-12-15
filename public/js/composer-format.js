@@ -21,7 +21,7 @@
 // Batch H: the formatting actions behind the composer toolbar, as pure plans
 // ({ start, end, text, selectStart, selectEnd }: replace value[start, end)
 // with text, then select) so tests own the math. Only markup the post
-// renderer supports (markdown.js, listed in format-help.js) is offered.
+// renderer supports (markdown.js, listed in forms.js) is offered.
 // applyFormat carries a plan out through field-edit.js (native undo).
 import { replaceFieldRange } from "./field-edit.js";
 

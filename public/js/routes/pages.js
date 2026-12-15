@@ -56,7 +56,7 @@ async function renderLeaderboardRoute(context, version) {
     addText(document, main, "p", t("pages.leaderboardEmpty"), "empty-state");
     return;
   }
-  // Batch J: a sortable table (sortable-tables.js) with counting scores.
+  // Batch J: a sortable table (route-enhance.js) with counting scores.
   main.append(createLeaderboardTable(document, rows));
 }
 

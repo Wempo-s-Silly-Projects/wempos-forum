@@ -27,7 +27,6 @@
 // through field-edit.js, so Ctrl/Cmd+Z undoes it.
 import { t } from "./i18n.js";
 import { FORMAT_KINDS, applyFormat } from "./composer-format.js";
-import { createEmojiButton } from "./emoji-picker.js";
 import { isImeComposing } from "./focus-utils.js";
 import { vendorIcon } from "./icons.js";
 
@@ -40,7 +39,7 @@ export function shortcutFormat(event) {
   return SHORTCUTS.get(String(event.key ?? "").toLowerCase()) ?? null;
 }
 
-// Only the toolbar's own buttons rove (not the emoji picker's inside it).
+// Only the toolbar's own buttons rove.
 const toolButtons = (toolbar) => Array.from(toolbar.children).filter((node) => node.tagName === "BUTTON");
 
 function moveFocus(toolbar, event) {
@@ -72,14 +71,13 @@ function formatButton(document, entry, field) {
   return button;
 }
 
-export function createComposerToolbar(field, document, { emoji = true } = {}) {
+export function createComposerToolbar(field, document) {
   const toolbar = document.createElement("div");
   toolbar.className = "composer-toolbar";
   toolbar.setAttribute("role", "toolbar");
   toolbar.setAttribute("aria-label", t("composer.toolbarLabel"));
   if (field?.id) toolbar.setAttribute("aria-controls", field.id);
   const buttons = FORMAT_KINDS.map((entry) => formatButton(document, entry, field));
-  if (emoji) buttons.push(createEmojiButton(field, document, { host: toolbar }));
   buttons.forEach((button, index) => { button.tabIndex = index === 0 ? 0 : -1; });
   toolbar.append(...buttons);
   toolbar.addEventListener("keydown", (event) => moveFocus(toolbar, event));

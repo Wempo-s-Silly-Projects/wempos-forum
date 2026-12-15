@@ -205,7 +205,7 @@ test("exifr: lite build vendored verbatim, imported lazily, pinned MIT", () => {
 // ------------------------------------------------------------ screenfull
 
 const { FakeNode, makeFakeDocument } = await import("./helpers/fake-dom.mjs");
-const { attachFullscreenToggle } = await import("../public/js/lightbox-fullscreen.js");
+const { attachFullscreenToggle } = await import("../public/js/lightbox.js");
 const { openLightbox } = await import("../public/js/lightbox.js");
 
 const fakeScreenfull = ({ enabled = true, refuse = false } = {}) => {
@@ -297,7 +297,7 @@ test("screenfull: the lightbox builds the toggle; the library loads lazily, verb
   const toggle = dialog.querySelector(".lightbox-fullscreen");
   assert.ok(toggle, "the viewer has a full-screen button");
   assert.equal(toggle.getAttribute("aria-pressed"), "false");
-  const source = read("public/js/lightbox-fullscreen.js");
+  const source = read("public/js/lightbox.js");
   assert.match(source, /import\("\.\/vendor\/screenfull\.js"\)/);
   assert.doesNotMatch(source, /^import .*screenfull/m);
   assert.equal(sha256("public/js/vendor/screenfull.js"),

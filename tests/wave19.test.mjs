@@ -71,7 +71,7 @@ test("maskedExcerpt never cuts a surrogate pair in half", () => {
 // F2: Ctrl+Enter / Cmd+Enter posts from the forum composers.
 import { readFileSync } from "node:fs";
 import { FakeNode, makeFakeDocument, findByClass } from "./helpers/fake-dom.mjs";
-import { attachSubmitShortcut, isSubmitShortcut, SUBMIT_SHORTCUT_KEYS } from "../public/js/submit-shortcut.js";
+import { attachSubmitShortcut, isSubmitShortcut, SUBMIT_SHORTCUT_KEYS } from "../public/js/forms.js";
 import { createTextarea } from "../public/js/forms.js";
 import { t } from "../public/js/i18n.js";
 

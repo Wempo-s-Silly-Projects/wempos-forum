@@ -27,7 +27,6 @@ import { api } from "./api.js";
 import { BOARDS } from "./boards.js";
 import { i18nReady } from "./i18n.js";
 import { maskedExcerpt } from "./markdown.js";
-import { safeInternalPath } from "./safe-path.js";
 
 const DEFAULT_LIMIT = 10;
 const MAX_LIMIT = 20;
@@ -157,3 +156,29 @@ const mountWebMcp = async () => {
 };
 
 await mountWebMcp();
+
+// One shared gate for every "go here next" target: only a same-site path
+// passes. It starts with exactly one "/", the second character is not "/"
+// (protocol-relative), and no backslash, control, whitespace or line
+// separator appears anywhere (browsers strip tabs/newlines and treat "\" as
+// "/", either of which would revive "//"). Anything else answers null.
+const BACKSLASH = 0x5c;
+const LAST_C0_OR_SPACE = 0x20;
+const C1_FIRST = 0x7f;
+const C1_LAST = 0x9f;
+const LINE_SEPARATOR = 0x2028;
+const PARAGRAPH_SEPARATOR = 0x2029;
+
+function isUnsafeCode(code) {
+  return code <= LAST_C0_OR_SPACE || (code >= C1_FIRST && code <= C1_LAST) ||
+    code === BACKSLASH || code === LINE_SEPARATOR || code === PARAGRAPH_SEPARATOR;
+}
+
+export function safeInternalPath(value) {
+  if (typeof value !== "string" || value.length === 0) return null;
+  if (value[0] !== "/" || value[1] === "/") return null;
+  for (let i = 0; i < value.length; i++) {
+    if (isUnsafeCode(value.charCodeAt(i))) return null;
+  }
+  return value;
+}

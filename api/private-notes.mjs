@@ -33,7 +33,7 @@ import { assertNotBanned, requireSignedInRead, requireUser } from "./core/auth.m
 import { nowSeconds } from "./core/crypto.mjs";
 import { HttpError, json, rateLimit, readJson } from "./core/http.mjs";
 import { userByUsernameKey } from "./core/shapers.mjs";
-import { isRefusedChar } from "./thread-summaries.mjs";
+import { isRefusedChar } from "./core/text.mjs";
 import { PRIVATE_NOTE_MAX_CHARS, PRIVATE_NOTES_MAX } from "../constants.mjs";
 
 const NOTE_PATH = /^\/api\/users\/([^/]{1,200})\/note$/;

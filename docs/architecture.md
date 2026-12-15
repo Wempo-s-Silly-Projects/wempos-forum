@@ -48,7 +48,7 @@ paths to feature handlers, one module per area:
 
 | Area | Modules |
 |---|---|
-| Posts and threads | `posts.mjs`, `posts-feed.mjs`, `posts-write.mjs`, `replies.mjs`, `boards.mjs`, `polls.mjs`, `traditions.mjs`, `thread-summaries.mjs` (TL;DR), `thread-locks.mjs`, `thread-mutes.mjs`, `staff-picks.mjs` |
+| Posts and threads | `posts.mjs`, `posts-feed.mjs`, `posts-write.mjs`, `replies.mjs`, `boards.mjs`, `polls.mjs`, `traditions.mjs`, `thread-locks.mjs`, `thread-mutes.mjs`, `staff-picks.mjs` |
 | People | `profiles.mjs` (also recent threads, header style), `profile-pin.mjs`, `profile-css.mjs`, `user-status.mjs`, `avatars.mjs`, `wall.mjs`, `blocks.mjs`, `follows.mjs`, `private-notes.mjs`, `leaderboard.mjs` |
 | Sign-in and accounts | `session.mjs`, `accounts.mjs`, `relay.mjs`, `twofa.mjs`, `account-security.mjs` (signed-in devices), `invites.mjs`, `export.mjs` |
 | Chat | `chat.mjs`, `dm-groups.mjs`, `dm-images.mjs`, `dm-reactions.mjs`, `dm-reports.mjs`, `conversation-search.mjs` |

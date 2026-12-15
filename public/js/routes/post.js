@@ -59,8 +59,7 @@ import { createShareButton, shareMenuOffersCopyLink } from "../share.js";
 import { createSlowModeForm, createSlowModeNote, slowModePath } from "../slow-mode.js";
 import { canReplyToThread, createThreadLockNote, createThreadLockReason, stripReplyControls, threadLockPath } from "../thread-lock.js";
 import { createThreadOutline } from "../thread-outline.js";
-import { createThreadSummary, loadThreadSummary } from "../thread-summary.js";
-import { organizeThreadActions, placeInThreadHeader } from "../thread-actions.js";
+import { organizeThreadActions } from "../thread-actions.js";
 import { organizePostActions } from "../post-more.js";
 
 async function renderPostRoute(route, context, version) {
@@ -95,15 +94,6 @@ async function renderPostRoute(route, context, version) {
     }
   }
   const lockedForViewer = post.locked === true && !(viewer?.role === "owner" || viewer?.role === "admin");
-  // TL;DR (v5.50): roots only, above the replies; the editor for the author
-  // and staff (the server gates it again). It fills in without blocking.
-  if (!post.parent) {
-    const isStaffViewer = viewer?.role === "owner" || viewer?.role === "admin";
-    const canEdit = Boolean(viewer) && (isStaffViewer || Number(post.author?.id) === Number(viewer.id));
-    const tldr = createThreadSummary(document, { postId: post.id, canEdit });
-    placeInThreadHeader(rootCard, tldr);
-    loadThreadSummary(tldr);
-  }
   // Share (v5.34): public root threads only, never for staff viewers.
   const share = createShareButton(document, post, context.session.user);
   // Declutter (v5.55, docs/ia-map.md): root threads keep Like, Dislike, Share

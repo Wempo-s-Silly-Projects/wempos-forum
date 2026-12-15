@@ -89,9 +89,6 @@ page always shows the whole thing.
   time, from 1 hour to 30 days; the poll shows "Closes in …" and stops taking
   votes when the time comes. The post's author and admins can change or
   clear the closing time while the poll is open.
-- **TL;DR**: on your own post you can add a short summary (up to 280
-  characters). It shows in a **TL;DR** box above the replies. Save an empty
-  box to remove it.
 - **Quoting**: select part of a reply before pressing **Quote** to quote just
   that part.
 - **Ctrl+Enter** (⌘+Enter on a Mac) posts from the box you're typing in.
@@ -118,7 +115,6 @@ button.
 
 Other things you'll find on a post:
 
-- The **TL;DR** sits at the top of the post.
 - Replies you haven't seen yet get a **New** mark, with a button to jump to
   where you left off.
 - A small strip above the replies shows how many people are talking and a
@@ -313,7 +309,8 @@ translated, so write in whatever language you like.)
 **Download my data** saves a file with what you wrote and set: your profile,
 posts and replies, saved posts, followed posts, blocks, wall posts you wrote,
 the direct messages you sent, your reactions on direct messages, your private
-notes, your saved searches and the TL;DR summaries you wrote. It never
+notes, your saved searches and the TL;DR summaries you wrote back when posts
+had them. It never
 includes passwords, two-factor secrets, sign-in sessions, network addresses,
 image files, or anything other members wrote (notes others keep about you
 included).
@@ -360,7 +357,7 @@ forum itself, never to anyone else, and are kept only as daily totals per
 kind of page for 90 days, with no IP address, account, cookie or browser
 details. **Do Not Track** or **Global Privacy Control** turns this off too.
 
-The forum's JavaScript libraries (the emoji picker, math, diagrams, video
+The forum's JavaScript libraries (math, diagrams, video
 players and so on) load from **jsDelivr**, a free public code CDN, at fixed
 versions that your browser checks byte for byte before using them. That
 means jsDelivr (and the networks that run it) sees your IP address, your

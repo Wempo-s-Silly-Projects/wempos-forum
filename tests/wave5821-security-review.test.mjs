@@ -19,11 +19,8 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // v5.82.1 security review of v5.73.2-v5.82.0 (docs/security-reviews/security-review-v5.74-v5.82.md).
-// L1 (fixed): the vendored emoji picker (picmo) kept the member's recently
-// used emoji under the unscoped localStorage key "PicMo:recents", written
-// from vendor code the storage-wipe sweep never scans, so it survived
-// sign-out on a shared browser. emoji-picker.js now owns a clearAll that
-// the sign-out wipe calls. The rest are regression pins for checks that
+// L1 (the emoji picker's recents surviving sign-out) went away with the
+// picker itself (removed 2026-12-15). The rest are regression pins for checks that
 // passed: constant-time compare, the profile-CSS sandbox against escapes,
 // the CSP (no 'unsafe-*'), the five new migrations (CREATE-only), the
 // service worker (never caches /api/ or pages), the Anubis seam (no client
@@ -40,42 +37,9 @@ import { scopeProfileCss } from "../api/profile-css.mjs";
 import { json, secureResponse, securityHeaders } from "../api/core/http.mjs";
 import { anubisGate, anubisGateApplies, isTrustedCrawler } from "../api/core/anubis-gate.mjs";
 import { captchaMode } from "../api/core/captcha.mjs";
-import { clearAllEmojiRecents, PICMO_RECENTS_KEY } from "../public/js/emoji-picker.js";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const CTX = { waitUntil() {} };
-
-function memoryStorage(initial = {}) {
-  const data = new Map(Object.entries(initial));
-  return {
-    getItem: (key) => (data.has(key) ? data.get(key) : null),
-    setItem: (key, value) => data.set(key, String(value)),
-    removeItem: (key) => data.delete(key),
-    keys: () => [...data.keys()],
-  };
-}
-
-// ---- L1 (fixed) ----------------------------------------------------------
-
-test("L1: the picmo recents key is the one the vendored picker writes", () => {
-  assert.equal(PICMO_RECENTS_KEY, "PicMo:recents");
-  assert.match(read("public/js/vendor/picmo.js"), /const G = "PicMo:recents";/);
-});
-
-test("L1: clearAllEmojiRecents removes the picker's recents and nothing else", () => {
-  const storage = memoryStorage({ [PICMO_RECENTS_KEY]: "[{\"emoji\":\"x\"}]", theme: "dark" });
-  clearAllEmojiRecents(storage);
-  assert.deepEqual(storage.keys(), ["theme"]);
-  assert.doesNotThrow(() => clearAllEmojiRecents(null));
-  assert.doesNotThrow(() => clearAllEmojiRecents({ removeItem() { throw new Error("blocked"); } }));
-});
-
-test("L1: the sign-out wipe calls clearAllEmojiRecents", () => {
-  const nav = read("public/js/routes/account-nav.js");
-  assert.match(nav, /import \{ clearAllEmojiRecents \} from "\.\.\/emoji-picker\.js";/);
-  const wipe = nav.slice(nav.indexOf("function wipeAccountLocalData()"));
-  assert.match(wipe.slice(0, wipe.indexOf("\n}")), /\bclearAllEmojiRecents\(\)/);
-});
 
 // ---- regression pins (pass) -----------------------------------------------
 

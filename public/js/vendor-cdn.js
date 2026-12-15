@@ -42,11 +42,9 @@
 //  - Classic scripts, stylesheets and the modulepreload hint go through
 //    pinVendorElement(): pinned URL, integrity, crossorigin="anonymous" (so
 //    no cookies or credentials ever go to the CDN).
-//  - JSON data (emojibase) is fetched with its integrity.
-// SELF_HOSTED_VENDOR stays same-origin and committed: three files no
+// SELF_HOSTED_VENDOR stays same-origin and committed: two files no
 // registry tarball has a byte-identical copy of (Prism's custom download
-// build, the core-js-builder bundle, and picmo's stylesheet lifted out of its
-// script), plus Plyr's icon sprite, which Plyr inlines with <use> and which
+// build and the core-js-builder bundle), plus Plyr's icon sprite, which Plyr inlines with <use> and which
 // browsers refuse to reference across origins.
 //
 // scripts/vendor-fetch.mjs downloads the pinned files from the registry into
@@ -57,7 +55,7 @@ export const VENDOR_CDN_ORIGIN = "https://cdn.jsdelivr.net";
 export const VENDOR_CDN_BASE = VENDOR_CDN_ORIGIN + "/npm/";
 export const VENDOR_PATH = "/js/vendor/";
 
-export const SELF_HOSTED_VENDOR = Object.freeze(["core-js.js", "picmo.css", "plyr.svg", "prism.js"]);
+export const SELF_HOSTED_VENDOR = Object.freeze(["core-js.js", "plyr.svg", "prism.js"]);
 
 export const VENDOR_PINS = Object.freeze([
   ["ansi_up.js", "ansi_up@6.0.6/ansi_up.js", "sha384-UqO5igYqtn31vMYkehbRHvHt4IjXnVP23CXozLpc755+milvKv//67GdhmweFyEF", "MIT"],
@@ -87,54 +85,6 @@ export const VENDOR_PINS = Object.freeze([
   ["cursor-effects.browser.js", "cursor-effects@1.0.18/dist/browser.js", "sha384-FMINDQUdC3urm7GrtpM8jjwMf+IaoB4aRmEclDNrRhm3xXKvXq2xt7AgG83Thpk8", "MIT"],
   ["driver.css", "driver.js@1.14.0/dist/driver.css", "sha384-BJfO5/tOobs3YQKlK7AV19ilZxd21Hf8EaBcHREEzsJqlntNPqPWP27BSUqHQ45G", "MIT"],
   ["driver.js.iife.js", "driver.js@1.14.0/dist/driver.js.iife.js", "sha384-0fSBYDd+zN+yo/szH/rAT0tN30dPGCDcfyS9XXEQtz/tXLMqBh/ewu0KDMlZQKjQ", "MIT"],
-  ["emojibase/bn/data.json", "emojibase-data@18.0.0/bn/data.json", "sha384-k+ITzWgjq19UvWhEnd1VnOMi92RfCtxGs6e3P86jin8HSJus2Y9LBjkiCA3AwbYb", "MIT"],
-  ["emojibase/bn/messages.json", "emojibase-data@18.0.0/bn/messages.json", "sha384-NZW2HOtmY5VxUNxh2veNj9ZrvQEx1GScxJsjCgWoQduphhVTVw6Z41/2FMPee1pA", "MIT"],
-  ["emojibase/da/data.json", "emojibase-data@18.0.0/da/data.json", "sha384-eSC1NMBf5vwmmdPJBLHt5BYQVGIqEra+hwZJbRmGVjgdVy3qEANTfANCcOkEyB6t", "MIT"],
-  ["emojibase/da/messages.json", "emojibase-data@18.0.0/da/messages.json", "sha384-18v7AP6XcV32n9JfT7E4pmpSVeYzg0F8vYsOjQ5SKEGyahry4uvpiXNHqtZaVsky", "MIT"],
-  ["emojibase/de/data.json", "emojibase-data@18.0.0/de/data.json", "sha384-7KdnDH3K+NAZXdceaSF53nl/cYqGAxGT15C/tNy9kt+OigFXjFnatG2EknHGrxRH", "MIT"],
-  ["emojibase/de/messages.json", "emojibase-data@18.0.0/de/messages.json", "sha384-kKVAkrLHKGa6EzOF11J6U7C7+dPss+XWZVrKDsobEeP3DdJl4JJJWgyMP856benu", "MIT"],
-  ["emojibase/en/data.json", "emojibase-data@18.0.0/en/data.json", "sha384-bMl0jkZvAzog28B9Asx5CsXlRXR5iVq4cQqvU4rjaHWLF1m636mhszikJSDnEdzE", "MIT"],
-  ["emojibase/en/messages.json", "emojibase-data@18.0.0/en/messages.json", "sha384-rlQXGDC/SiB5mI2oQjIW98GfhzcdmqKNlB2EnXVHMZKqhP3Ln/Ko5SvqHoywxtyO", "MIT"],
-  ["emojibase/es/data.json", "emojibase-data@18.0.0/es/data.json", "sha384-H1Iwce7P+GnhQYmRaQhK57rKxHy49pz3eNwkSTncGGxlPzNucv0fD9JgnpBZo+ob", "MIT"],
-  ["emojibase/es/messages.json", "emojibase-data@18.0.0/es/messages.json", "sha384-qxUCV6U9Wu3EHNU7JQIt8o541Op6wxWH29QDUWHstJDMw4d2wifyp4mjdiJsj7nR", "MIT"],
-  ["emojibase/fi/data.json", "emojibase-data@18.0.0/fi/data.json", "sha384-iVo0gMv6H7S/h4y2Ib93SFO7dCfbfY0fhuxhaudQABs62FscHvsM6ibk5x6BiVeF", "MIT"],
-  ["emojibase/fi/messages.json", "emojibase-data@18.0.0/fi/messages.json", "sha384-2ox/8osZwGAPDnlFgdmosE7WVR05LaVv2soJmqVMsx/TSync/DIzjZB+P/nO+QW2", "MIT"],
-  ["emojibase/fr/data.json", "emojibase-data@18.0.0/fr/data.json", "sha384-BIMlN9N7cjVkNRfYy8UY0Y3eAg4PjbtLXuL1ekVKR5q9saZfStCUdTesILLD3Edp", "MIT"],
-  ["emojibase/fr/messages.json", "emojibase-data@18.0.0/fr/messages.json", "sha384-pUsXxOcASVpWLMIJrgEvymfw6/3qO5/4xCxjmR/gh7H2nf3sJ+9gfdwIr2VFwAXd", "MIT"],
-  ["emojibase/hi/data.json", "emojibase-data@18.0.0/hi/data.json", "sha384-XI9QB2nRsbMAK7WQxwmouyXJrHSzs/EJbKJGANuPDX0ucf8YuEkblpxQKNYFOWr4", "MIT"],
-  ["emojibase/hi/messages.json", "emojibase-data@18.0.0/hi/messages.json", "sha384-NTpgKOBQIGIYoC6J8KcdohVVKJQbWMYEfqR0IGL8xVTcVKkzxNTc/1sYkU3JBnUb", "MIT"],
-  ["emojibase/hu/data.json", "emojibase-data@18.0.0/hu/data.json", "sha384-J7nMHPPih78KfjOZc9dgN3vpnLGl30dNG85IHXpvS7XQrcWlJbX0PdMyGoEDjtfe", "MIT"],
-  ["emojibase/hu/messages.json", "emojibase-data@18.0.0/hu/messages.json", "sha384-pjpNoNnEg7T0pQTzTetKIi+qZYLz2Z8iOCTWuJQ4Wf/JCuXNLfrIPdTDm5lE3PuK", "MIT"],
-  ["emojibase/it/data.json", "emojibase-data@18.0.0/it/data.json", "sha384-1VhRXgRFDfb/KRkpQNZX1zk1W2xvAdzrqHPMGi+EVMqw5ggRuPNfmVbcXp2IiRB/", "MIT"],
-  ["emojibase/it/messages.json", "emojibase-data@18.0.0/it/messages.json", "sha384-0MHlVwnp8zF97pqngcAgj1wA/vER0YoqdO0MODMQNGjsjSO7swfh8nTW9kYLFPYh", "MIT"],
-  ["emojibase/ja/data.json", "emojibase-data@18.0.0/ja/data.json", "sha384-myXO6UrvAy4KctXp75qkDGjpuYyFy6QR4yt4p8lLS04/7qbfZcy3xuWxY3XFx88H", "MIT"],
-  ["emojibase/ja/messages.json", "emojibase-data@18.0.0/ja/messages.json", "sha384-GZAoJvarrgtdpmRfxwZiauYIdJpTUYAyc6IRxE7VeufMyGMwKHey5G96uq1uS3uD", "MIT"],
-  ["emojibase/ko/data.json", "emojibase-data@18.0.0/ko/data.json", "sha384-O+MMy1bo4lpWo7T9JuFV8Mz5WKlgkaWRzoMPbEaAiSBWNK57HYNTQ97W6IdSNgOq", "MIT"],
-  ["emojibase/ko/messages.json", "emojibase-data@18.0.0/ko/messages.json", "sha384-1/DGF4eeNJG9QUwtAgdFcu9HrvFLB5659xuo5XwbudqqNiDsGxm9ZYapHVIyWgN/", "MIT"],
-  ["emojibase/ms/data.json", "emojibase-data@18.0.0/ms/data.json", "sha384-ZWkycCEUoCIY0nybCSHbCtLC9j+tzSKt3b7Wy8yfXkELwNmKVIRdNvukxlZ0prEh", "MIT"],
-  ["emojibase/ms/messages.json", "emojibase-data@18.0.0/ms/messages.json", "sha384-3AEaHxtd7YntxQOSXHt4slCwPQIY468xisEI6G+ux5VzIGlC5onPi+hYT4hkizKE", "MIT"],
-  ["emojibase/nb/data.json", "emojibase-data@18.0.0/nb/data.json", "sha384-aYakSgz5jqhler0DswPTD2jizfZeqP1vHGtyq2PQujJerPO4q2rnX+vw4T/LBpTc", "MIT"],
-  ["emojibase/nb/messages.json", "emojibase-data@18.0.0/nb/messages.json", "sha384-FzwGBLFlLzbFdFoiR70LyV7b7iqJU2zJb5gIKkKBYEQJHPxIukYG7opgvioYBjIZ", "MIT"],
-  ["emojibase/nl/data.json", "emojibase-data@18.0.0/nl/data.json", "sha384-XJkn8Xje2XtFdNAbrZ53ETPX5bCAvYaI39f2a5f6kTOPnyrRyq8QyLJu1xqWaImW", "MIT"],
-  ["emojibase/nl/messages.json", "emojibase-data@18.0.0/nl/messages.json", "sha384-xgWOKyn9Zw/kCjPVOordSRFp6FctDuLisGikfQiATzzOxhUFBs0jDL3TNe8SI74q", "MIT"],
-  ["emojibase/pl/data.json", "emojibase-data@18.0.0/pl/data.json", "sha384-qhb2HyMFBN5FnxNio1GgDQ/HLcTvaEt2N2elTiRF21c53wRyPlbpW/NAwK9ZX0Ye", "MIT"],
-  ["emojibase/pl/messages.json", "emojibase-data@18.0.0/pl/messages.json", "sha384-Z7XruPP6bfbwyXXeFFv0nW81/TUiHvv2rHq/mjH0hOVw9bwjljexiJcDBEY7wT4c", "MIT"],
-  ["emojibase/pt/data.json", "emojibase-data@18.0.0/pt/data.json", "sha384-u6+q+SbTo+g3jmkHI9niGXJ2uSER3vSJxmmn8btOHgECO//Z6L5py7AMXqL3vy7M", "MIT"],
-  ["emojibase/pt/messages.json", "emojibase-data@18.0.0/pt/messages.json", "sha384-yXWIaVliBsQnMRSVgXvPBnsHadMDTB8VXDdNYnwHKMAF2W6Ou8K9wRKE54Jw3nPG", "MIT"],
-  ["emojibase/ru/data.json", "emojibase-data@18.0.0/ru/data.json", "sha384-RD7Fn1eJDcWBXdjO33Gcd1Gd3sUNvs61eiNFHAgpW0cGRp05jxmCznfLafVEs233", "MIT"],
-  ["emojibase/ru/messages.json", "emojibase-data@18.0.0/ru/messages.json", "sha384-KOa0ZhRoxFqFGr2xI8lbNRwzEU7mgllqhy2W/ZIqIxrOc/vHcEqng5GrubDpkNDk", "MIT"],
-  ["emojibase/sv/data.json", "emojibase-data@18.0.0/sv/data.json", "sha384-r6cRVDtAF/cNJ2wJ1nfnq7F3PzsH4rryWnA64KPmOhwnjDiFjzR/2hZPvZh5gJ5t", "MIT"],
-  ["emojibase/sv/messages.json", "emojibase-data@18.0.0/sv/messages.json", "sha384-rKyeqScmBNiEynUT+F70MZL5lMxr0DByv+2xU+JmH0tJ51YzSuelA1rUKeOy9umi", "MIT"],
-  ["emojibase/th/data.json", "emojibase-data@18.0.0/th/data.json", "sha384-yCl/NpLDKVVobvnT0gK+XOJeWMHBDsxoxs35zrexyhRf4batymbzUB+fJoSdf8Di", "MIT"],
-  ["emojibase/th/messages.json", "emojibase-data@18.0.0/th/messages.json", "sha384-0euOTq0Em7zzPsza075b46CaYfe/cVXs8MAmxFqO1pEQOxxYDs4K1AexzGrVwH8T", "MIT"],
-  ["emojibase/uk/data.json", "emojibase-data@18.0.0/uk/data.json", "sha384-MLC/7cK5+SBXdXvU2ThwOFf6+SLIbuIzRnyF+piIxDjKUKGbT2y8/C0sTekpkB49", "MIT"],
-  ["emojibase/uk/messages.json", "emojibase-data@18.0.0/uk/messages.json", "sha384-dfpWBOpEhIdMOWqeTBfFLkxV6sxJVMQ6wV2MgYCrqlQH8QMTBRVvRIgggbjqAJp0", "MIT"],
-  ["emojibase/vi/data.json", "emojibase-data@18.0.0/vi/data.json", "sha384-DYjgL9sLJ1qEHqWsFAuf8A08vO/s0Vr1dqjB3eedpIHIC6b9tyTCvyl6p8guOgWJ", "MIT"],
-  ["emojibase/vi/messages.json", "emojibase-data@18.0.0/vi/messages.json", "sha384-u+pf6395UbmvlPEXgftt3V5bmDa4lByUUM50lfcLUnEQMpTx/qnp9nOAhjKCX8RP", "MIT"],
-  ["emojibase/zh-hant/data.json", "emojibase-data@18.0.0/zh-hant/data.json", "sha384-vSRr+9/10OTgkrVkgHkJKECow5a/aKD0rkSGiEc2VYREKtLOH8w2IdhAdHsFLN0l", "MIT"],
-  ["emojibase/zh-hant/messages.json", "emojibase-data@18.0.0/zh-hant/messages.json", "sha384-SuQXM6uC7f+MGN25ZKLerT55bNB+wvY8m9EOF+fWxZIQ7ZXqu5enSA+S8JtJmHpk", "MIT"],
-  ["emojibase/zh/data.json", "emojibase-data@18.0.0/zh/data.json", "sha384-wQuPinS5oDf03QcY7buQ07z4W2pEuhifpP8l6AzLDSyPKBPKI/R+IsrCpWRu1chK", "MIT"],
-  ["emojibase/zh/messages.json", "emojibase-data@18.0.0/zh/messages.json", "sha384-8fOQBuVdkLXrXgLYesDub/yPibkQSZm1p0C3aD+wprnSM6FFvmlhB4wbWoA1MeJI", "MIT"],
   ["exifr/lite.esm.mjs", "exifr@7.1.3/dist/lite.esm.mjs", "sha384-4e0vIbisXOAFazhk8Xdn14QYn27tXbiJYqPQ9Fal+LvwHqLfCo0C6PFuJMK5wFRy", "MIT"],
   ["floating-ui.core.umd.min.js", "@floating-ui/core@1.8.0/dist/floating-ui.core.umd.min.js", "sha384-HNCdK6HYLs4EKIDg2Ml3NdfNMVD/LcFbGXnagRABpWmpJjiEuhrtSIckScRnqDOD", "MIT"],
   ["floating-ui.dom.umd.min.js", "@floating-ui/dom@1.8.0/dist/floating-ui.dom.umd.min.js", "sha384-h02fHnOrZRtL8NvKyMkr2vfTxUr0lTnQdZexzrbPfME4nd74qGfOZ97tbiroJo1Y", "MIT"],
@@ -181,7 +131,6 @@ export const VENDOR_PINS = Object.freeze([
   ["nanoevents.js", "nanoevents@10.0.0/index.js", "sha384-GFmlVWvhQtcAvaqc47uOL6vnIGn5EV4doUARyKgkjqwcpiTgRskPvbRAOTW7ZL33", "MIT"],
   ["NoSleep.min.js", "nosleep.js@0.12.0/dist/NoSleep.min.js", "sha384-lp0XiAMtqqqjyVLBYjAcDQzxc2XyGj3sGESoiWbccHdpXjNUPUjWrq5GMqaGHGp9", "MIT"],
   ["nprogress.js", "nprogress@0.2.0/nprogress.js", "sha384-Khp+WGU135XsFuEWvnA1WVJNvQ7T6CI9uxs+8RZes7B2JOmM5kjifb3AJ6V3JxY8", "MIT"],
-  ["picmo.js", "picmo@5.8.5/dist/index.js", "sha384-Dj6UCVms13WQDvANJu1jwVCBtYWnMsiiiqmiiG0z4olLVDSw8VkuCGdCdrMz6kpU", "MIT"],
   ["plyr.css", "plyr@3.8.5/dist/plyr.css", "sha384-p0YVfjKTNwLVaOGiWwKhfEDyw4UgjInvxOpaqAyiSXGO4isZ8rwBkISLMxXR6ji/", "MIT"],
   ["plyr.min.mjs", "plyr@3.8.5/dist/plyr.min.mjs", "sha384-RZYup73eWO2/CidNVWfK6Gm1umdxVHwktlxNgY4XZ42VTHUXpIoNHpKPHPN7B0aq", "MIT"],
   ["prism-command-line.min.js", "prismjs@1.30.0/plugins/command-line/prism-command-line.min.js", "sha384-K/vQpJPxyIZDo6iKd0MMLPWmfEn4XkfqpDUbDvl2vlPfBszmLmDCpOPh0i5bvHpi", "MIT"],
@@ -210,7 +159,6 @@ export const VENDOR_PINS = Object.freeze([
   ["simplewebauthn-browser/methods/sendSignal.js", "@simplewebauthn/browser@14.0.0/esm/methods/sendSignal.js", "sha384-vabTy0DxCnpyqcFF/7GntpulCTesfaFAh2sfarJiURxglQbLaleVoqYiW58vrqc/", "MIT"],
   ["simplewebauthn-browser/methods/startAuthentication.js", "@simplewebauthn/browser@14.0.0/esm/methods/startAuthentication.js", "sha384-pCgdoWwsBk1FWfS7xD+6tiuMwkS3SFiacQm9T2imW7aGHXUY3XCk5rCyzCHdaCK6", "MIT"],
   ["simplewebauthn-browser/methods/startRegistration.js", "@simplewebauthn/browser@14.0.0/esm/methods/startRegistration.js", "sha384-YOE/t7rnbCJfeZWc/mHoNgOSw6ZfhOreiej4swq4BWJZc/0leDyQvdD0gorfEIHf", "MIT"],
-  ["simplewebauthn-browser/types/dom.js", "@simplewebauthn/browser@14.0.0/esm/types/dom.js", "sha384-z0dQZuTpVhlJhRpzBVjQTCgdq+BUSh89DMD4c8ea5gn4XTF+416jeLVKPWSl2O8q", "MIT"],
   ["simplewebauthn-browser/types/index.js", "@simplewebauthn/browser@14.0.0/esm/types/index.js", "sha384-z0dQZuTpVhlJhRpzBVjQTCgdq+BUSh89DMD4c8ea5gn4XTF+416jeLVKPWSl2O8q", "MIT"],
   ["splitting.min.js", "splitting@1.1.0/dist/splitting.min.js", "sha384-4xKCEoe7sOCJeUwo9HheqN+yYVNglF+fjekGEZx4DcdgbJWToC2k5MgQ+6T9sfUT", "MIT"],
   ["svg-pan-zoom.min.js", "svg-pan-zoom@3.6.2/dist/svg-pan-zoom.min.js", "sha384-GGX4llYprEPGp9w5caepn95YWAEflHnsA5ewt+Y+cBEb95og5cXKllnWKSELlzbx", "BSD-2-Clause"],

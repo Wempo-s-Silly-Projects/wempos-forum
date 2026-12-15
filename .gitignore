@@ -31,6 +31,5 @@ coverage/
 # The four self-hosted files (SELF_HOSTED_VENDOR) stay committed.
 /public/js/vendor/*
 !/public/js/vendor/core-js.js
-!/public/js/vendor/picmo.css
 !/public/js/vendor/plyr.svg
 !/public/js/vendor/prism.js

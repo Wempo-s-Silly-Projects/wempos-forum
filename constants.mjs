@@ -165,7 +165,6 @@ export const SAVED_SEARCH_NAME_MAX_CHARS = 40;
 export const SAVED_SEARCHES_MAX = 20;
 
 export const POST_SUMMARY_MAX_CHARS = 280;
-export const THREAD_SUMMARY_MAX_CHARS = 280;
 export const THREAD_LOCK_REASON_MAX_CHARS = 200;
 
 export const POST_LOCK_REASON_MAX_CHARS = 200;
@@ -243,7 +242,7 @@ export const WAVESURFER_STYLE_HASH = "sha256-/wNXXQM7c2ofBcjrAABoSS5Ibbo1K6dLnom
 // its /npm/ path, and the hash of the inline import map in public/index.html
 // (rewritten by scripts/vendor-importmap.mjs, pinned by tests/vendor-cdn.test.mjs).
 export const VENDOR_CDN_SOURCE = "https://cdn.jsdelivr.net/npm/";
-export const VENDOR_IMPORT_MAP_HASH = "sha256-9M8VclTvf7SAtGTzBvsx1UQnzuGJfCZ9CUZuI2F1prw=";
+export const VENDOR_IMPORT_MAP_HASH = "sha256-tNNlsf2DD1W0CtUXWW4hjNQaC6NgbJm9lcfgwcnVXxs=";
 
 export const STATIC_HTML_PAGES = Object.freeze(["/offline.html", "/maintenance.html"]);
 

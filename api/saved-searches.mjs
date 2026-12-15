@@ -35,7 +35,7 @@ import { nowSeconds } from "./core/crypto.mjs";
 import { HttpError, json, rateLimit, readJson } from "./core/http.mjs";
 import { isValidUsername } from "./core/shapers.mjs";
 import { SEARCH_IN_SCOPES, SEARCH_QUERY_MAX_CHARS } from "./search.mjs";
-import { isRefusedChar } from "./thread-summaries.mjs";
+import { isRefusedChar } from "./core/text.mjs";
 import { SAVED_SEARCH_NAME_MAX_CHARS, SAVED_SEARCHES_MAX } from "../constants.mjs";
 
 const LIST_PATH = "/api/me/saved-searches";

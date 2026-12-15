@@ -19,16 +19,16 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // Batch H: the post composer and chat input. Pins the vendored libraries
-// (text-field-edit, turndown, picmo + emojibase data, fuzzysort)
+// (text-field-edit, turndown, fuzzysort)
 // byte for byte with their REUSE licensing; the native-undo insertion route
 // every formatting insertion takes; the formatting toolbar; rich-HTML paste
 // to Markdown (with no script, image or javascript: link surviving); fuzzy
-// @mention ranking; the lazy emoji picker; textarea
+// @mention ranking; textarea
 // autogrow; and the new composer.* strings in every locale.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import * as constants from "../constants.mjs";
 import { insertAtCaret, replaceFieldRange } from "../public/js/field-edit.js";
 import { FORMAT_KINDS, applyFormat, planFormat } from "../public/js/composer-format.js";
@@ -37,13 +37,10 @@ import {
   RICH_PASTE_MAX_HTML_CHARS, attachRichPaste, createHtmlToMarkdown, richHtmlFrom, safeLinkHref,
 } from "../public/js/rich-paste.js";
 import { MAX_MENTION_SUGGESTIONS, insertMention, rankMentionUsers } from "../public/js/mention-picker.js";
-import {
-  EMOJIBASE_LOCALES, EMOJIBASE_PATH, PICMO_CSS_HREF, emojibaseLocaleFor, openEmojiPicker, picmoI18n,
-} from "../public/js/emoji-picker.js";
 import { COMPOSER_AUTOGROW_MAX_PX, attachAutogrow } from "../public/js/autogrow.js";
-import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.mjs";
+import { makeFakeDocument } from "./helpers/fake-dom.mjs";
 import { MiniDOMParser } from "./helpers/mini-html.mjs";
-import { VENDOR_PINS, vendorLicense } from "../public/js/vendor-cdn.js";
+import { vendorLicense } from "../public/js/vendor-cdn.js";
 
 const ROOT = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, ROOT), "utf8");
@@ -119,36 +116,17 @@ function makeField(doc, value = "", start = value.length, end = start) {
 const VENDOR = {
   "public/js/vendor/text-field-edit.js": "7acad2eaf12c3c691e28b16e190045a59ec1b3725d23a524f084a876a55716d6",
   "public/js/vendor/turndown.js": "bea8cd6ac440d6fcf5b3617c7ba49fb2917beedfc8522c0af7c95ce9a6214354",
-  "public/js/vendor/picmo.js": "c6aa345305d1c49eacba7284a8b2aa7b2c55269ec21e5a469b2bfe9798d8efb7",
-  "public/js/vendor/picmo.css": "6b936549eab1202e96b3b06f4976dd5ba464fc59aeb71a1d74ad5247ccc9b59c",
   "public/js/vendor/fuzzysort.min.js": "42ff4ca9327e099983adba294d9fefb76079068d9afc438177dd99030ad61781",
 };
-const EMOJIBASE_TREE_SHA256 = "0824e8ba4bd1bbf601565cff69a7dc8a8081b89655f2d1a4b568e8d5d8dc5f40";
 
 test("each vendored composer library is the approved upstream file, byte for byte", () => {
   for (const [path, digest] of Object.entries(VENDOR)) assert.equal(sha256(path), digest, path);
 });
 
-test("the vendored emojibase-data 18.0.0 tree (data + messages per locale) is pinned as a whole", () => {
-  const dir = new URL("public/js/vendor/emojibase/", ROOT);
-  const lines = readdirSync(dir).sort().flatMap((locale) =>
-    ["data.json", "messages.json"].map((file) =>
-      sha256(`public/js/vendor/emojibase/${locale}/${file}`) + "  emojibase/" + locale + "/" + file + "\n"));
-  assert.equal(createHash("sha256").update(lines.join("")).digest("hex"), EMOJIBASE_TREE_SHA256);
-  assert.deepEqual(readdirSync(dir).sort(), [...EMOJIBASE_LOCALES].sort());
-});
-
-test("every composer library is pinned MIT; the self-hosted picmo.css keeps its own MIT block", () => {
-  for (const path of ["text-field-edit.js", "turndown.js", "picmo.js", "fuzzysort.min.js"]) {
+test("every composer library is pinned MIT", () => {
+  for (const path of ["text-field-edit.js", "turndown.js", "fuzzysort.min.js"]) {
     assert.equal(vendorLicense("public/js/vendor/" + path), "MIT", path);
   }
-  for (const [path, , , license] of VENDOR_PINS.filter(([path]) => path.startsWith("emojibase/"))) {
-    assert.equal(license, "MIT", path);
-  }
-  const block = read("REUSE.toml").split("[[annotations]]").find((part) => part.includes('"public/js/vendor/picmo.css"'));
-  assert.ok(block, "picmo.css (self-hosted) is annotated");
-  assert.match(block, /SPDX-License-Identifier = "MIT"/);
-  assert.ok(block.includes("Joe Attardi"));
 });
 
 test("caps live in root constants.mjs and the client mirrors them", () => {
@@ -233,7 +211,7 @@ test("applyFormat routes through the native undo path", () => {
 test("the toolbar is an accessible roving-tabindex toolbar; a button click formats with undo", () => {
   const doc = makeEditingDocument(makeFakeDocument());
   const field = makeField(doc, "word", 0, 4);
-  const toolbar = createComposerToolbar(field, doc, { emoji: false });
+  const toolbar = createComposerToolbar(field, doc);
   assert.equal(toolbar.getAttribute("role"), "toolbar");
   assert.equal(toolbar.getAttribute("aria-label"), "composer.toolbarLabel");
   assert.equal(toolbar.getAttribute("aria-controls"), "body-field");
@@ -264,7 +242,7 @@ test("Ctrl/Cmd+B, I and K format from the textarea; plain keys and Shift combos 
   assert.equal(shortcutFormat({ key: "b", ctrlKey: true, isComposing: true }), null);
   const doc = makeEditingDocument(makeFakeDocument());
   const field = makeField(doc, "x", 0, 1);
-  createComposerToolbar(field, doc, { emoji: false });
+  createComposerToolbar(field, doc);
   let prevented = false;
   field.dispatchEvent({ type: "keydown", key: "i", ctrlKey: true, preventDefault: () => { prevented = true; } });
   assert.ok(prevented);
@@ -381,73 +359,6 @@ test("picking a mention inserts through the undo path", () => {
   assert.equal(field.value, "hi @bo!");
 });
 
-// ------------------------------------------------------------- emoji picker
-
-test("forum locales map onto vendored emojibase locales, falling back to English", () => {
-  assert.equal(emojibaseLocaleFor("de"), "de");
-  assert.equal(emojibaseLocaleFor("zh-Hans"), "zh");
-  assert.equal(emojibaseLocaleFor("zh-Hant"), "zh-hant");
-  assert.equal(emojibaseLocaleFor("pt"), "pt");
-  assert.equal(emojibaseLocaleFor("ab"), "en");
-  assert.equal(emojibaseLocaleFor(undefined), "en");
-  for (const locale of EMOJIBASE_LOCALES) {
-    assert.ok(existsSync(new URL(`public/js/vendor/emojibase/${locale}/data.json`, ROOT)), locale);
-  }
-});
-
-test("picmo's strings come from emojibase group names plus our t() keys", () => {
-  const i18n = picmoI18n({ groups: [{ key: "smileys-emotion", message: "Smileys & Emotionen" }] });
-  assert.equal(i18n["categories.smileys-emotion"], "Smileys & Emotionen");
-  assert.equal(i18n["categories.recents"], "composer.emojiRecents");
-  assert.equal(i18n.search, "common.search");
-  assert.equal(i18n["search.notFound"], "composer.emojiNotFound");
-  assert.equal(i18n["error.load"], "composer.emojiError");
-  assert.equal(i18n.retry, "common.retry");
-  assert.equal(i18n["recents.none"], "composer.emojiRecentsNone");
-  assert.equal(i18n["search.clear"], "composer.emojiClear");
-});
-
-test("the emoji picker lazy-loads once, reads local emojibase data, and inserts with undo", async () => {
-  const fake = makeFakeDocument();
-  const head = new FakeNode("head");
-  const doc = makeEditingDocument({ ...fake, head });
-  const field = makeField(doc, "hi ", 3, 3);
-  const host = new FakeNode("div");
-  const requested = [];
-  let loads = 0;
-  let handler = null;
-  const options = [];
-  const deps = {
-    locale: "de",
-    fetchJson: async (path) => { requested.push(path); return path.endsWith("messages.json") ? { groups: [] } : [{ emoji: "😀" }]; },
-    loadPicmo: async () => {
-      loads += 1;
-      return {
-        globalConfig: { injectStyles: true },
-        InMemoryStoreFactory: "memory",
-        createPicker: (opts) => {
-          options.push(opts);
-          return { addEventListener: (type, fn) => { if (type === "emoji:select") handler = fn; }, destroy() {} };
-        },
-      };
-    },
-  };
-  const first = await openEmojiPicker(field, host, doc, deps);
-  assert.equal(first.picmo.globalConfig.injectStyles, false, "picmo's inline <style> is off (CSP style-src 'self')");
-  assert.equal(head.querySelectorAll("link").length, 1);
-  assert.equal(head.querySelector("link").href, PICMO_CSS_HREF);
-  assert.deepEqual(requested, [EMOJIBASE_PATH + "de/data.json", EMOJIBASE_PATH + "de/messages.json"]);
-  assert.equal(options[0].locale, "de");
-  assert.equal(options[0].dataStore, "memory", "no IndexedDB copy of the data");
-  handler({ emoji: "😀" });
-  assert.equal(field.value, "hi 😀");
-  doc.execCommand("undo");
-  assert.equal(field.value, "hi ");
-  await openEmojiPicker(field, host, doc, deps);
-  assert.equal(loads, 1);
-  assert.equal(head.querySelectorAll("link").length, 1, "the stylesheet is linked once");
-});
-
 // ------------------------------------------------------------- autogrow
 
 test("autogrow is CSS field-sizing first, with a capped JS fallback only when unsupported", () => {
@@ -476,12 +387,10 @@ test("the composer seats the toolbar, rich paste and autogrow on its body field"
   assert.match(source, /attachAutogrow\(bodyField\)/);
 });
 
-test("the chat inputs get the emoji picker, autogrow, mentions and undo-safe reply prefill", () => {
+test("the chat inputs get autogrow, mentions and undo-safe reply prefill", () => {
   const dm = read("public/js/chat-widget-composer.js");
-  assert.match(dm, /createEmojiButton\(/);
   assert.match(dm, /attachAutogrow\(ui\.composerEl\)/);
   const lobby = read("public/js/chat-widget-lobby.js");
-  assert.match(lobby, /createEmojiButton\(/);
   assert.match(lobby, /attachMentionPicker\(input, document\)/);
   assert.match(lobby, /replaceFieldRange\(lobbyInputEl/);
   assert.doesNotMatch(lobby, /lobbyInputEl\.value = withReplyMention/);
@@ -500,8 +409,7 @@ test("quotes prefill through the undo path", async () => {
 // ------------------------------------------------------------- strings
 
 const NEW_KEYS = [
-  "composer.toolbarLabel", "composer.emoji", "composer.emojiNotFound", "composer.emojiError",
-  "composer.emojiRecents", "composer.emojiRecentsNone", "composer.emojiClear",
+  "composer.toolbarLabel",
 ];
 
 test("the new composer.* strings exist, non-empty, in every locale as one contiguous block", () => {

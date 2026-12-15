@@ -35,7 +35,7 @@
 import { assertNotBanned, requireStaff } from "./core/auth.mjs";
 import { nowSeconds } from "./core/crypto.mjs";
 import { HttpError, json, rateLimit, readJson } from "./core/http.mjs";
-import { isRefusedChar } from "./thread-summaries.mjs";
+import { isRefusedChar } from "./core/text.mjs";
 import { THREAD_LOCK_REASON_MAX_CHARS } from "../constants.mjs";
 
 export const THREAD_LOCK_REASON_MAX = THREAD_LOCK_REASON_MAX_CHARS;
@@ -44,8 +44,8 @@ export const THREAD_LOCK_REFUSAL = "This post is locked. Only admins can reply."
 export const THREAD_LOCK_CHECK_SQL = "SELECT 1 AS locked FROM thread_locks WHERE post_id = ? LIMIT 1";
 
 const LOCK_ROUTE = /^\/api\/admin\/threads\/([0-9]{1,15})\/lock$/;
-// v5.54 (L2): the EXISTS re-checks the root at write time (like the TL;DR
-// upsert): a thread deleted between the read and the write changes nothing
+// v5.54 (L2): the EXISTS re-checks the root at write time: a thread
+// deleted between the read and the write changes nothing
 // (0 rows, 404) instead of failing the FK.
 const LOCK_UPSERT_SQL =
   "INSERT INTO thread_locks (post_id, locked_by, reason, locked_at) SELECT ?, ?, ?, ? " +

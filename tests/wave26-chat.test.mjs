@@ -28,7 +28,7 @@ import {
   MAX_MUTED_CHATS, MUTES_STORAGE_KEY, clearAllMutes, isMuted, mutesKey, readMutes, toggleMute,
   unmutedUnreadTotal, writeMutes,
 } from "../public/js/chat-mutes.js";
-import { buildGroupRename } from "../public/js/group-rename.js";
+import { buildGroupRename } from "../public/js/dm-extras.js";
 import { DM_GROUP_NAME_MAX_CHARS } from "../constants.mjs";
 import { t, LOCALES } from "../public/js/i18n.js";
 import { findByClass, makeFakeDocument } from "./helpers/fake-dom.mjs";
@@ -171,7 +171,10 @@ test("rename wiring: only the creator's strip carries the form, via PATCH throug
   const extras = read("public/js/dm-extras.js");
   assert.match(extras, /if \(group\.canManage\) \{[\s\S]*buildGroupRename\(document/);
   assert.match(extras, /method: "PATCH"/);
-  assert.doesNotMatch(read("public/js/group-rename.js"), /innerHTML|\bapi\(|fetch\(/);
+  const renameStart = extras.indexOf("export const buildGroupRename");
+  assert.ok(renameStart > 0);
+  const renameForm = extras.slice(renameStart);
+  assert.doesNotMatch(renameForm, /innerHTML|\bapi\(|fetch\(/);
   assert.match(read("public/js/chat-widget-composer.js"), /chat-widget-group-rename-input/,
     "a half-typed rename survives the 5s repaint");
 });

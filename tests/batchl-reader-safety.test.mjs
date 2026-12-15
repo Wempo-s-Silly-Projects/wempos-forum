@@ -89,7 +89,7 @@ test("package.json gains no browser library (vendored files only); no runtime CD
   for (const name of ["tldts", "punycode", "bad-words-next", "franc-min"]) {
     assert.equal(pkg.dependencies?.[name], undefined, name);
   }
-  for (const file of ["link-safety.js", "strong-language.js", "lang-detect.js", "link-preview.js", "reader-safety.js"]) {
+  for (const file of ["link-safety.js", "strong-language.js", "lang-detect.js", "link-preview.js", "render.js"]) {
     for (const url of read("public/js/" + file).match(/https?:\/\/[^\s"'`)<>]+/g) ?? []) {
       assert.equal(new URL(url).hostname, "www.gnu.org", file + ": " + url);
     }
@@ -237,7 +237,7 @@ test("profanity blur never changes stored text: renderBodyBlocks with the pref o
 
 test("the chat widget body and the settings panel are wired; render.js carries exactly one reader-safety hook", () => {
   const render = read("public/js/render.js");
-  assert.equal(render.match(/applyReaderSafety\(/g)?.length, 1);
+  assert.equal(render.match(/(?<!function )applyReaderSafety\(/g)?.length, 1);
   assert.match(read("public/js/chat-widget-gifs.js"), /applyStrongLanguageBlur\(node\)/);
   assert.match(read("public/js/routes/feed.js"), /createStrongLanguageToggle\(document, storage\)/);
 });

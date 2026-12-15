@@ -2325,8 +2325,6 @@ dialog h2 {
 
 /* v4.21 search highlighting: the searched words in results. */
 /* Wave 5.9 F2: search results at a glance ("Jump to:" row). */
-.search-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: 0.25rem 0 0.75rem; }
-.search-summary-label { color: var(--muted); }
 mark.search-hit {
   padding: 0 0.1em;
   border-radius: 0.2em;
@@ -4337,16 +4335,6 @@ mark.search-hit {
 .saved-search-item { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 4px 0; }
 .saved-search-query { overflow-wrap: anywhere; }
 
-/* Thread TL;DR (v5.50.0): the author's summary above the replies. v5.95
-   (owner plan item 6): compact, the label runs inline with the summary. */
-.thread-tldr { padding: 0.5rem 0.75rem; margin-block: 0.5rem; }
-.thread-tldr-title { display: inline; margin: 0; margin-inline-end: 0.4rem; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
-.thread-tldr-body { display: inline; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-.thread-tldr-body[hidden] { display: none; }
-.thread-tldr-hint { margin: 0.4rem 0 0; font-size: 0.8rem; }
-.thread-tldr-input { display: block; width: 100%; box-sizing: border-box; resize: vertical; font: inherit; margin-top: 8px; }
-.thread-tldr-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-.thread-tldr-status:empty { display: none; }
 
 /* Thread page declutter (v5.55, docs/ia-map.md): the root card's row keeps
    Like, Dislike, Share and More; open panels drop below the row at full width
@@ -4684,31 +4672,8 @@ th[aria-sort="descending"]::after { content: " \2193"; }
 .composer-tool:hover { border-color: var(--focus); }
 .composer-tool:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; }
 .composer-tool[aria-expanded="true"] { border-color: var(--focus); }
-.composer-emoji { font-family: inherit; font-size: 1rem; }
-.emoji-popover {
-  position: absolute;
-  z-index: 30;
-  top: 100%;
-  inset-inline-start: 0;
-  margin-top: 0.25rem;
-  max-width: calc(100vw - 2rem);
-}
-.emoji-popover-error {
-  padding: 0.5rem 0.75rem;
-  background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-}
-.emoji-popover-error .form-note { margin: 0; }
 .chat-widget-composer,
 .chat-widget-lobby-send { position: relative; }
-.chat-widget-composer .emoji-popover,
-.chat-widget-lobby-send .emoji-popover {
-  top: auto;
-  bottom: 100%;
-  margin-top: 0;
-  margin-bottom: 0.25rem;
-}
 .chat-widget-lobby-send .mention-picker {
   position: absolute;
   z-index: 30;

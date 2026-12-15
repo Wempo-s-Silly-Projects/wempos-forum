@@ -38,9 +38,9 @@ import {
 import { createRouteProgress } from "../public/js/route-progress.js";
 import { TOOLTIP_SELECTOR, hideTooltip, prepareTooltipTrigger, showTooltip } from "../public/js/tooltips.js";
 import { createThreadOutline, pickActiveReply } from "../public/js/thread-outline.js";
-import { animateLists, motionTargets } from "../public/js/list-motion.js";
-import { SORTABLE_TABLE_SELECTOR, makeTablesSortable } from "../public/js/sortable-tables.js";
-import { countUpStats } from "../public/js/stat-count.js";
+import { animateLists, motionTargets } from "../public/js/route-enhance.js";
+import { SORTABLE_TABLE_SELECTOR, makeTablesSortable } from "../public/js/route-enhance.js";
+import { countUpStats } from "../public/js/route-enhance.js";
 import { HEADROOM_QUERY, initHeadroom } from "../public/js/header-headroom.js";
 import { createLeaderboardTable } from "../public/js/leaderboard-table.js";
 import { vendorLicense } from "../public/js/vendor-cdn.js";

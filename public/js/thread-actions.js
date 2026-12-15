@@ -112,14 +112,6 @@ function createGroup(document, postId, name, items) {
   return group;
 }
 
-// The TL;DR joins the card's header area, just above the action row.
-export function placeInThreadHeader(card, node) {
-  if (!node) return;
-  const row = actionRowOf(card);
-  if (row) card.insertBefore(node, row);
-  else card.append(node);
-}
-
 const linkPath = (node) => {
   try {
     return new URL(node.getAttribute?.("href") || node.href || "", LINK_BASE).pathname;

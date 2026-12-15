@@ -30,7 +30,7 @@ import { ORIGIN, call, forgeSession, seedUser } from "./helpers/seed.mjs";
 import { equalConstantTime } from "../api/core/crypto.mjs";
 import { parseJsonSafely, parseContentType } from "../api/core/http.mjs";
 import { normalizeBodyText } from "../api/core/text.mjs";
-import { safeInternalPath } from "../public/js/safe-path.js";
+import { safeInternalPath } from "../public/js/webmcp.js";
 import { detectLocale } from "../public/js/i18n.js";
 import { MAX_COMPOSER_BODY_CHARS } from "../api/posts-write.mjs";
 
@@ -213,7 +213,7 @@ test("safeInternalPath refuses off-site and scheme targets", () => {
 
 test("the WebMCP navigator routes every target through safeInternalPath", () => {
   const source = readFileSync(new URL("../public/js/webmcp.js", import.meta.url), "utf8");
-  assert.match(source, /import \{[^}]*safeInternalPath[^}]*\} from "\.\/safe-path\.js"/);
+  assert.match(source, /export function safeInternalPath\(/);
   assert.match(source, /safeInternalPath\(path\)/);
 });
 
