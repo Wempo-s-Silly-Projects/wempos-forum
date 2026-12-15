@@ -365,7 +365,7 @@ test("ALTCHA is gone: no code, dependency, route, vendor pin or config refers to
   for (const file of files) assert.doesNotMatch(code(file), /altcha/i, file);
   assert.equal(existsSync(new URL("public/js/captcha.js", ROOT)), false);
   assert.equal(existsSync(new URL("api/altcha.mjs", ROOT)), false);
-  assert.match(read("migrations/0101_drop_altcha_spent.sql"), /DROP TABLE IF EXISTS altcha_spent;/);
+  assert.match(read("migrations/0102_drop_altcha_spent.sql"), /DROP TABLE IF EXISTS altcha_spent;/);
 });
 
 test("the old /api/altcha/challenge route is gone", async () => {
