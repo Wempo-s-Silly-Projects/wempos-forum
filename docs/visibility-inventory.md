@@ -72,7 +72,6 @@ floor: 322 (was 338).
 | DM images `/api/dm/images/:id` | api/dm-images.mjs:171 | membership, B K, revocation | tests/dm-images.test.mjs |
 | GIF library `/api/gifs` | api/gifs.mjs:211 | approved only, uploader B | sweep |
 | Traditions `/api/traditions/showcase` | api/traditions.mjs:117 | H B K, roots only | sweep |
-| Archive `/api/archive` | api/archive.mjs:34 | D (public-at-deletion only), B | sweep; wave510 F1 |
 | Notifications `/api/me/notifications` | api/notifications.mjs:286 | H B K (`viewablePostSql`), chat-mention actor B K, M (client) | sweep; wave510 F2; wave37–39 |
 | Session badge `/api/session` | api/session.mjs:102 | same predicate as the list | sweep; wave510 F2 |
 | Bookmarks `/api/me/bookmarks` | api/bookmarks.mjs:115 | H B K (ancestors) | sweep; wave39 saved-ancestor |
