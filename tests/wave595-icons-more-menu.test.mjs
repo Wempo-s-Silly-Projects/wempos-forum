@@ -153,7 +153,7 @@ test("More is a WAI-ARIA menu button, closed by default, holding every moved act
   assert.equal(list.getAttribute("aria-labelledby"), toggle.id);
   assert.equal(list.hidden, true);
   // Every moved action, by class or data-action.
-  for (const cls of ["copy-link", "read-aloud-button", "quote-card-action", "bookmark-toggle", "subscribe-toggle", "thread-mute-toggle"]) {
+  for (const cls of ["copy-link", "quote-card-action", "bookmark-toggle", "subscribe-toggle", "thread-mute-toggle"]) {
     assert.ok(list.querySelector("." + cls), cls + " is in More");
   }
   // Report shows for every signed-in viewer of a visible post, the author too.

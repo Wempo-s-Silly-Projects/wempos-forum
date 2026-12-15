@@ -25,7 +25,6 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { PINS_STORAGE_KEY, pinsKey, readPins, writePins } from "../public/js/chat-pins.js";
-import { createReadAloud } from "../public/js/read-aloud.js";
 import { postKeyStep } from "../public/js/post-keys.js";
 import { createFirstPostJump, LATEST_JUMP_MIN_REPLIES } from "../public/js/latest-reply.js";
 import { addReplyFolds, FOLD_BUTTON_CLASS } from "../public/js/reply-fold.js";
@@ -65,51 +64,7 @@ test("pins: the chat header offers no pin toggle until the account id is known",
   assert.match(composer, /if \(!accountId\) return \[\];/);
 });
 
-// --- F1b: read aloud never queues two posts -------------------------------------
-
-function slowVoiceSynth() {
-  const listeners = [];
-  let voices = [];
-  const synth = {
-    spoken: [],
-    cancelled: 0,
-    getVoices: () => voices,
-    addEventListener(type, fn) { if (type === "voiceschanged") listeners.push(fn); },
-    removeEventListener() {},
-    speak(utterance) { synth.spoken.push(utterance); },
-    cancel() { synth.cancelled += 1; },
-    deliver(list) { voices = list; listeners.splice(0).forEach((fn) => fn()); },
-  };
-  return synth;
-}
-class FakeUtterance { constructor(text) { this.text = text; } }
-
-test("read aloud: two Listen clicks while voices load speak only the latest post", async () => {
-  const synth = slowVoiceSynth();
-  const options = { synth, Utterance: FakeUtterance, lang: "en", voiceWaitMs: 50 };
-  const first = findByClass(createReadAloud(fakeDocument, () => "First post", options), "read-aloud-button");
-  const second = findByClass(createReadAloud(fakeDocument, () => "Second post", options), "read-aloud-button");
-  const pendingFirst = first.fire("click");
-  const pendingSecond = second.fire("click");
-  synth.deliver([{ name: "local-en", lang: "en-US", localService: true }]);
-  await Promise.all([pendingFirst, pendingSecond]);
-  assert.deepEqual(synth.spoken.map((u) => u.text), ["Second post"]);
-  assert.equal(first.getAttribute("aria-pressed"), "false");
-  assert.equal(second.getAttribute("aria-pressed"), "true");
-});
-
-test("read aloud: a late end event from a cancelled post does not reset the new one", async () => {
-  const synth = slowVoiceSynth();
-  synth.deliver([{ name: "local-en", lang: "en-US", localService: true }]);
-  const options = { synth, Utterance: FakeUtterance, lang: "en", voiceWaitMs: 0 };
-  const first = findByClass(createReadAloud(fakeDocument, () => "One", options), "read-aloud-button");
-  const second = findByClass(createReadAloud(fakeDocument, () => "Two", options), "read-aloud-button");
-  await first.fire("click");
-  await second.fire("click");
-  synth.spoken[0].onend();
-  assert.equal(second.getAttribute("aria-pressed"), "true");
-  assert.equal(first.getAttribute("aria-pressed"), "false");
-});
+// --- F1b: read aloud (retired 2026-12-15 for auto-translated posts) ------------
 
 // --- F1c: J/K under Caps Lock -----------------------------------------------------
 

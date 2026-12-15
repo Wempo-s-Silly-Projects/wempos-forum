@@ -45,7 +45,7 @@ import {
   encodeScoreCursor,
   parseActivityCursor,
   parseScoreCursor,
-} from "./core/cursors.mjs";
+} from "./vendor/db.mjs";
 import { readSession } from "./core/auth.mjs";
 import { HttpError, json } from "./core/http.mjs";
 import { POST_SELECT, postById, publicPost, VIEW_INCREMENT_SQL } from "./core/shapers.mjs";

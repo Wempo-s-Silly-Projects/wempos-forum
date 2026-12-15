@@ -129,6 +129,15 @@ export const MODULES = Object.freeze([
     id: "wempogpt", labelKey: "modules.label.wempogpt", descriptionKey: "modules.desc.wempogpt",
     default: MODULE_OFF, setupDone: (env) => typeof env.AI?.run === "function",
   }),
+  // Auto-translated posts (api/post-translations.mjs, owner ask 2026-12-15):
+  // posts in another language show in the reader's, with a "show original"
+  // toggle, through Workers AI's m2m100 on the same AI binding. On by owner
+  // request (it replaces read aloud); off until the AI binding exists.
+  entry({
+    id: "translate", labelKey: "modules.label.translate", descriptionKey: "modules.desc.translate",
+    default: MODULE_ON, client: true, setupDone: (env) => typeof env.AI?.run === "function",
+    paths: Object.freeze([/^\/api\/posts\/[0-9]+\/translation$/]),
+  }),
 ]);
 
 const BY_ID = new Map(MODULES.map((module) => [module.id, module]));

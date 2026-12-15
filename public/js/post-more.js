@@ -29,12 +29,12 @@ import { t } from "./i18n.js";
 import { vendorIcon } from "./icons.js";
 
 export const MOVED_ACTION_LABEL = "threadActions.more";
-const MOVED_CLASSES = Object.freeze(["copy-link-wrap", "read-aloud", "quote-card-action", "bookmark-toggle",
+const MOVED_CLASSES = Object.freeze(["copy-link-wrap", "quote-card-action", "bookmark-toggle",
   "subscribe-toggle", "thread-mute-toggle"]);
 const MOVED_ACTIONS = Object.freeze(new Set(["report", "edit-post", "delete-post"]));
 // Toggles become menuitemcheckbox; inside role=menu their state is
 // aria-checked alone (v5.96.0: aria-pressed is not valid on menu items).
-const CHECKBOX_CLASSES = Object.freeze(["bookmark-toggle", "subscribe-toggle", "thread-mute-toggle", "read-aloud"]);
+const CHECKBOX_CLASSES = Object.freeze(["bookmark-toggle", "subscribe-toggle", "thread-mute-toggle"]);
 // Worded controls get an icon so every row of the menu reads the same way.
 const ADDED_ICONS = Object.freeze({ "quote-card-action": "message-square-quote", "thread-mute-toggle": "bell-off" });
 

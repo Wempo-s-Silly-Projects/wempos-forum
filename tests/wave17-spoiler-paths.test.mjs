@@ -158,7 +158,6 @@ test("client raw-text surfaces route through the shared mask", () => {
   assert.match(read("public/js/webmcp.js"), /excerpt: maskedExcerpt\(/);
   assert.match(read("public/js/render.js"), /preview-snippet", collapseWhitespace\(maskSpoilers\(reply\.snippet\)\)/);
   assert.match(read("public/js/routes/feed.js"), /maskSpoilers\(reply\.body\)/);
-  assert.match(read("public/js/read-aloud.js"), /maskSpoilers\(body\)/);
 });
 
 // ---- static sweep: a NEW preview path without masking fails -------------------

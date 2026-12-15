@@ -47,7 +47,7 @@ import { requireSignedInRead } from "./core/auth.mjs";
 import { json, rateLimit } from "./core/http.mjs";
 import { socialsFromRow, SOCIAL_PLATFORMS } from "./core/shapers.mjs";
 import { normalizeTotpAlgorithm } from "./core/totp.mjs";
-import { readProfileHeader } from "./profile-header.mjs";
+import { readProfileHeader } from "./profiles.mjs";
 import { EXPORT_SECTION_CAPS } from "../constants.mjs";
 
 // Pronouns saved before the feature was removed (the table is kept, not

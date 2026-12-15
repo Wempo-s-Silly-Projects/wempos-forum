@@ -29,14 +29,48 @@ import { postById } from "./core/shapers.mjs";
 import { ACTIVE_BAN_SQL, canViewPost } from "./core/visibility.mjs";
 import { applyWordFilter } from "./filter.mjs";
 import { filterWords } from "./filterstore.mjs";
-// v5.38.0 F3: optional closing time (migration 0066).
-import {
-  POLL_DEADLINE_AHEAD_SQL,
-  deadlinePassed,
-  deadlineWriteStatement,
-  parseClosesIn,
-  readPollDeadline,
-} from "./poll-deadlines.mjs";
+
+// Poll closing time (v5.38.0 F3, migration 0066). A poll may carry one
+// deadline in poll_deadlines (post_id → closes_at). It is set as a duration
+// from now (`closesIn`, 1 hour … 30 days) so client clocks never matter.
+// Nothing runs at the deadline: every read and every vote compares closes_at
+// with "now" bound at request time, and a passed deadline is treated exactly
+// like a manually closed poll (api/polls.mjs).
+
+export const POLL_DEADLINE_MIN_SECONDS = 3600;
+export const POLL_DEADLINE_MAX_SECONDS = 30 * 24 * 3600;
+
+// Guard fragment for a statement that already names `polls`: true while the
+// poll has no deadline or it is still ahead. Binds "now" once.
+export const POLL_DEADLINE_AHEAD_SQL =
+  "NOT EXISTS (SELECT 1 FROM poll_deadlines d WHERE d.post_id = polls.post_id AND d.closes_at <= ?)";
+
+// undefined = not given; null = clear; else the validated seconds. 400 otherwise.
+export function parseClosesIn(value) {
+  if (value === undefined) return undefined;
+  if (value === null) return null;
+  if (!Number.isSafeInteger(value) || value < POLL_DEADLINE_MIN_SECONDS || value > POLL_DEADLINE_MAX_SECONDS) {
+    throw new HttpError(400, "Pick a closing time between 1 hour and 30 days from now.");
+  }
+  return value;
+}
+
+// The poll's deadline in unix seconds, or null.
+export async function readPollDeadline(db, postId) {
+  const row = await db.prepare("SELECT closes_at FROM poll_deadlines WHERE post_id = ? LIMIT 1")
+    .bind(Number(postId)).first();
+  return row ? Number(row.closes_at) : null;
+}
+
+export const deadlinePassed = (closesAt, nowSec) => closesAt !== null && closesAt <= nowSec;
+
+export function deadlineWriteStatement(db, postId, closesAt) {
+  if (closesAt === null) return db.prepare("DELETE FROM poll_deadlines WHERE post_id = ?").bind(Number(postId));
+  return db.prepare(
+    "INSERT INTO poll_deadlines (post_id, closes_at) VALUES (?, ?) " +
+    "ON CONFLICT(post_id) DO UPDATE SET closes_at = excluded.closes_at",
+  ).bind(Number(postId), closesAt);
+}
 
 const MAX_POLL_QUESTION_CHARS = 200;
 const MAX_POLL_OPTION_CHARS = 80;
