@@ -473,9 +473,10 @@ test("wave 5.10 sweep: no hidden, banned, wiped, invisible, or block-paired cont
   assert.ok(swept >= 295, "swept " + swept);
   // Wave 5.48: + a saved-search-text search and an MCP one for each of the
   // 4 viewers, + the own saved-search list for each of the 3 members.
-  assert.ok(swept >= 306, "swept " + swept);
+  // (/api/traditions/qotd left on 2026-12-15: 4 fewer sweeps from here on.)
+  assert.ok(swept >= 302, "swept " + swept);
   // Wave 5.50: + the visible thread's TL;DR for each of the 4 viewers.
-  assert.ok(swept >= 310, "swept " + swept);
+  assert.ok(swept >= 306, "swept " + swept);
   // Wave 5.62: + the settings hub, desk and My posts shells for each of the 4 viewers.
   // 2026-12-15: − /api/week and /week for each of the 4 viewers (the This-week
   // page was removed), so 338 − 8; − the 16 tag sweeps (thread tags removed), so 314;
