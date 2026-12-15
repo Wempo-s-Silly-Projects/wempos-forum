@@ -93,6 +93,9 @@ export const ERROR_CODES = Object.freeze({
   wall_blocked: "Wall posts are unavailable between you two.",
   // Moderation v4: an unacknowledged warning blocks publishing and contacting others.
   warning_unacknowledged: "You have a warning to read first. Open it and tap \"I understand\" to keep posting.",
+  // Accounts v2: a legacy account past the deadline asks for a v2-only feature.
+  accounts_v2_required: "This feature needs Accounts v2. Upgrade your account in Settings to use it.",
+  accounts_v2_same_password: "Pick a new password that's different from your current one.",
 });
 
 const CODE_BY_MESSAGE = new Map(Object.entries(ERROR_CODES).map(([code, message]) => [message, code]));
