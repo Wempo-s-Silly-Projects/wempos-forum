@@ -43,7 +43,7 @@ const read = (path) => readFileSync(new URL(path, ROOT), "utf8");
 const sri = (bytes) => "sha384-" + createHash("sha384").update(bytes).digest("base64");
 
 test("every pin names an exact package version, a file and a sha384 hash", () => {
-  assert.ok(VENDOR_PINS.length > 150);
+  assert.ok(VENDOR_PINS.length > 0);
   const paths = new Set();
   for (const [path, spec, integrity] of VENDOR_PINS) {
     assert.ok(!paths.has(path), path + " is pinned once");
@@ -65,7 +65,7 @@ test("the local cache (scripts/vendor-fetch.mjs) holds exactly the pinned bytes"
 });
 
 test("the self-hosted vendor files are committed, shipped and kept out of the ignore rules", () => {
-  assert.deepEqual([...SELF_HOSTED_VENDOR].sort(), ["core-js.js", "picmo.css", "plyr.svg", "prism.js"]);
+  assert.deepEqual([...SELF_HOSTED_VENDOR].sort(), ["core-js.js", "plyr.svg", "prism.js"]);
   const gitignore = read(".gitignore");
   const assetsignore = read("public/.assetsignore");
   assert.match(gitignore, /^\/public\/js\/vendor\/\*$/m);
@@ -150,7 +150,7 @@ test("pinVendorElement: pinned files get the CDN URL, SRI and an anonymous CORS 
   assert.deepEqual([...prism.attributes], [["src", "/js/vendor/prism.js"]]);
 });
 
-test("api() fetches vendor JSON from its pinned copy with SRI and no credentials; forum calls are unchanged", async () => {
+test("api() fetches a pinned vendor file from its pinned copy with SRI and no credentials; forum calls are unchanged", async () => {
   const calls = [];
   const original = globalThis.fetch;
   globalThis.fetch = async (url, options) => {
@@ -158,12 +158,12 @@ test("api() fetches vendor JSON from its pinned copy with SRI and no credentials
     return new Response("[]", { status: 200, headers: { "Content-Type": "application/json" } });
   };
   try {
-    await api("/js/vendor/emojibase/bn/data.json");
+    await api("/js/vendor/franc-min/data.js");
     await api("/api/ping");
   } finally {
     globalThis.fetch = original;
   }
-  const pin = vendorPin("/js/vendor/emojibase/bn/data.json");
+  const pin = vendorPin("/js/vendor/franc-min/data.js");
   assert.equal(calls[0][0], pin.url);
   assert.equal(calls[0][1].integrity, pin.integrity);
   assert.equal(calls[0][1].credentials, "omit");

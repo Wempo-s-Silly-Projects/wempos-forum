@@ -360,7 +360,7 @@ forum itself, never to anyone else, and are kept only as daily totals per
 kind of page for 90 days, with no IP address, account, cookie or browser
 details. **Do Not Track** or **Global Privacy Control** turns this off too.
 
-The forum's JavaScript libraries (the emoji picker, math, diagrams, video
+The forum's JavaScript libraries (math, diagrams, video
 players and so on) load from **jsDelivr**, a free public code CDN, at fixed
 versions that your browser checks byte for byte before using them. That
 means jsDelivr (and the networks that run it) sees your IP address, your

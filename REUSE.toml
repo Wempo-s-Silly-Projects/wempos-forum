@@ -110,11 +110,3 @@ precedence = "override"
 SPDX-FileCopyrightText = ["2026 Lucide Icons and Contributors", "2013-present Cole Bemis"]
 SPDX-License-Identifier = "ISC AND MIT"
 
-# picmo 5.8.5's stylesheet: the runtime CSS embedded in its dist/index.js,
-# verbatim (the shipped dist/index.css lacks the picmo__ prefix), so no
-# registry file matches it and it stays self-hosted. MIT.
-[[annotations]]
-path = "public/js/vendor/picmo.css"
-precedence = "override"
-SPDX-FileCopyrightText = "2019 Joe Attardi"
-SPDX-License-Identifier = "MIT"

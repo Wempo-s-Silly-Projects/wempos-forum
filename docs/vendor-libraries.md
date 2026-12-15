@@ -1,7 +1,7 @@
 # Browser libraries (jsDelivr)
 
 The forum's third-party browser libraries (Prism's plugins, KaTeX, Mermaid,
-DOMPurify, Plyr, the emoji data and the rest) load from
+DOMPurify, Plyr and the rest) load from
 [jsDelivr](https://www.jsdelivr.com/) instead of from the forum itself. The
 owner decided this on 2026-12-13. Every file is:
 
@@ -56,7 +56,7 @@ shorter form.
 - **Classic scripts and stylesheets** are created through
   `pinVendorElement()`, which sets the pinned URL, `integrity` and
   `crossorigin="anonymous"`.
-- **JSON data** (emojibase) goes through `api()`, which
+- **JSON data**, if a pinned file is ever JSON, goes through `api()`, which
   swaps in the pinned URL and passes the integrity to `fetch`.
 - **CSP** (`api/core/http.mjs`): `script-src`, `style-src`, `font-src` (KaTeX's
   fonts) and `connect-src` admit `https://cdn.jsdelivr.net/npm/` only, the
@@ -70,7 +70,7 @@ modules. Classic scripts and stylesheets are checked everywhere.
 
 ### Self-hosted exceptions
 
-Four files have no byte-identical copy on jsDelivr, or can't be used from
+Three files have no byte-identical copy on jsDelivr, or can't be used from
 another origin, so they stay in the repo and ship with the forum
 (`SELF_HOSTED_VENDOR`):
 
@@ -78,7 +78,6 @@ another origin, so they stay in the repo and ship with the forum
 |---|---|
 | `prism.js` | Prism's custom download build (every language plus 16 plugins); not published anywhere |
 | `core-js.js` | a `core-js-builder` bundle built by `scripts/build-core-js.mjs` |
-| `picmo.css` | picmo's stylesheet lifted out of its script; the published CSS lacks the class prefix |
 | `plyr.svg` | Plyr draws its icons with `<use>`, which browsers refuse across origins |
 
 ## The local cache (tests)
@@ -114,7 +113,7 @@ committed or deployed. (`pnpm vendor:fetch` runs it on its own.)
 | [@google/model-viewer](https://www.jsdelivr.com/package/npm/@google/model-viewer?version=4.4.0) | 4.4.0 | Apache-2.0 AND BSD-3-Clause AND MIT | `model-viewer.min.js` |
 | [@melloware/coloris](https://www.jsdelivr.com/package/npm/@melloware/coloris?version=0.26.0) | 0.26.0 | MIT | `coloris.min.css` |
 | [@melloware/coloris](https://www.jsdelivr.com/package/npm/@melloware/coloris?version=0.25.2) | 0.25.2 | MIT | `coloris.min.js` |
-| [@simplewebauthn/browser](https://www.jsdelivr.com/package/npm/@simplewebauthn/browser?version=14.0.0) | 14.0.0 | MIT | `simplewebauthn-browser/` (21 files) |
+| [@simplewebauthn/browser](https://www.jsdelivr.com/package/npm/@simplewebauthn/browser?version=14.0.0) | 14.0.0 | MIT | `simplewebauthn-browser/` (20 files) |
 | [@zxcvbn-ts/core](https://www.jsdelivr.com/package/npm/@zxcvbn-ts/core?version=4.3.0) | 4.3.0 | MIT AND ODC-By-1.0 AND CC-BY-4.0 | `zxcvbn-ts/core.js` |
 | [@zxcvbn-ts/language-common](https://www.jsdelivr.com/package/npm/@zxcvbn-ts/language-common?version=4.2.0) | 4.2.0 | MIT AND ODC-By-1.0 AND CC-BY-4.0 | `zxcvbn-ts/language-common.js` |
 | [@zxcvbn-ts/language-en](https://www.jsdelivr.com/package/npm/@zxcvbn-ts/language-en?version=4.1.2) | 4.1.2 | MIT AND ODC-By-1.0 AND CC-BY-4.0 | `zxcvbn-ts/language-en.js` |
@@ -131,7 +130,6 @@ committed or deployed. (`pnpm vendor:fetch` runs it on its own.)
 | [cursor-effects](https://www.jsdelivr.com/package/npm/cursor-effects?version=1.0.18) | 1.0.18 | MIT | `cursor-effects.browser.js` |
 | [dompurify](https://www.jsdelivr.com/package/npm/dompurify?version=3.5.0) | 3.5.0 | MPL-2.0 OR Apache-2.0 | `purify.min.js` |
 | [driver.js](https://www.jsdelivr.com/package/npm/driver.js?version=1.14.0) | 1.14.0 | MIT | `driver.css`, `driver.js.iife.js` |
-| [emojibase-data](https://www.jsdelivr.com/package/npm/emojibase-data?version=18.0.0) | 18.0.0 | MIT | `emojibase/` (48 files) |
 | [exifr](https://www.jsdelivr.com/package/npm/exifr?version=7.1.3) | 7.1.3 | MIT | `exifr/lite.esm.mjs` |
 | [franc-min](https://www.jsdelivr.com/package/npm/franc-min?version=6.2.0) | 6.2.0 | MIT | `franc-min/data.js`, `franc-min/expressions.js` |
 | [fuzzysort](https://www.jsdelivr.com/package/npm/fuzzysort?version=4.0.2) | 4.0.2 | MIT | `fuzzysort.min.js` |
@@ -150,7 +148,6 @@ committed or deployed. (`pnpm vendor:fetch` runs it on its own.)
 | [node-vibrant](https://www.jsdelivr.com/package/npm/node-vibrant?version=3.1.6) | 3.1.6 | MIT | `vibrant.min.js` |
 | [nosleep.js](https://www.jsdelivr.com/package/npm/nosleep.js?version=0.12.0) | 0.12.0 | MIT | `NoSleep.min.js` |
 | [nprogress](https://www.jsdelivr.com/package/npm/nprogress?version=0.2.0) | 0.2.0 | MIT | `nprogress.js` |
-| [picmo](https://www.jsdelivr.com/package/npm/picmo?version=5.8.5) | 5.8.5 | MIT | `picmo.js` |
 | [plyr](https://www.jsdelivr.com/package/npm/plyr?version=3.8.5) | 3.8.5 | MIT | `plyr.css`, `plyr.min.mjs` |
 | [prismjs](https://www.jsdelivr.com/package/npm/prismjs?version=1.30.0) | 1.30.0 | MIT | `prism-command-line.min.js` |
 | [punycode](https://www.jsdelivr.com/package/npm/punycode?version=2.3.1) | 2.3.1 | MIT | `punycode/punycode.es6.js` |

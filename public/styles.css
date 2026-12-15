@@ -4684,31 +4684,8 @@ th[aria-sort="descending"]::after { content: " \2193"; }
 .composer-tool:hover { border-color: var(--focus); }
 .composer-tool:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; }
 .composer-tool[aria-expanded="true"] { border-color: var(--focus); }
-.composer-emoji { font-family: inherit; font-size: 1rem; }
-.emoji-popover {
-  position: absolute;
-  z-index: 30;
-  top: 100%;
-  inset-inline-start: 0;
-  margin-top: 0.25rem;
-  max-width: calc(100vw - 2rem);
-}
-.emoji-popover-error {
-  padding: 0.5rem 0.75rem;
-  background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-}
-.emoji-popover-error .form-note { margin: 0; }
 .chat-widget-composer,
 .chat-widget-lobby-send { position: relative; }
-.chat-widget-composer .emoji-popover,
-.chat-widget-lobby-send .emoji-popover {
-  top: auto;
-  bottom: 100%;
-  margin-top: 0;
-  margin-bottom: 0.25rem;
-}
 .chat-widget-lobby-send .mention-picker {
   position: absolute;
   z-index: 30;
