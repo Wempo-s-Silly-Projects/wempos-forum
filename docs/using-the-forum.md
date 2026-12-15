@@ -264,8 +264,6 @@ avatars and profile CSS are reviewed by the admins before they show publicly.
 
 - **Admin pick**: admins can choose one Showcase post as the **Admin pick ⭐**.
   It sits at the top of the Showcase gallery.
-- **Newest members**: the highlights card on the home page lists the five
-  newest members, so you can say hi.
 - **Leaderboard**: the top ten contributors of all time.
 - **Rules**: the house rules. Please read them!
 

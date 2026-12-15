@@ -19,7 +19,8 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // v5.35 — engagement: the new-member "New 👋" chip (the "This week" page
-// that shipped with it was removed 2026-12-15), the home "Newest members" list, and the staff pick of the week.
+// that shipped with it was removed 2026-12-15, and so was the home "Newest
+// members" list), and the staff pick of the week.
 // Every read obeys the visibility law (hidden, actively banned, block-paired
 // both ways, deleted never show; staff-only records never reach members);
 // the staff-pick write is CSRF + requireStaff with a mod-log row per change,
@@ -111,22 +112,6 @@ test("New chip: an author younger than 7 days is new on feed, detail and replies
   // The join time itself never rides the author object.
   assert.deepEqual(Object.keys(byId.get(young).author).sort(),
     ["avatarUrl", "flair", "id", "isNew", "profileAccent", "role", "username"]);
-});
-
-// ---- Newest members ------------------------------------------------------------
-
-test("newest members: five newest, newest first, no active ban, blocks both ways, no join time", async () => {
-  const w = await world();
-  const list = async (who) => (await getJson(w.env, "/api/members/newest", who ? w.session(who) : null)).members;
-  const guest = await list(null);
-  assert.equal(guest.length, 5);
-  assert.deepEqual(guest.map((m) => m.username), ["boss", "zzblocked", "zzblocker", "zzexpired", "viewer"]);
-  assert.deepEqual(Object.keys(guest[0]).sort(), ["avatarUrl", "username"]);
-  assert.ok(!guest.some((m) => m.username === "zzbanned"), "an actively banned member is never listed");
-  assert.ok(guest.some((m) => m.username === "zzexpired"), "an expired ban does not hide a member");
-  assert.ok(!(await list("zzblocker")).some((m) => m.username === "zzblocked"), "blocker never sees the blocked member");
-  assert.ok(!(await list("zzblocked")).some((m) => m.username === "zzblocker"), "blocked member never sees the blocker");
-  assert.doesNotMatch(JSON.stringify(guest), /created|joined|password|salt|email/i);
 });
 
 // ---- /week (removed) ---------------------------------------------------------------

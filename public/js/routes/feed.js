@@ -74,7 +74,6 @@ import {
   syncSettingsGroups,
 } from "../settings-groups.js";
 import { createShowcaseGallery } from "../traditions.js";
-import { createNewestMembers } from "../newest-members.js";
 import { createOnboardingPanel, renderNewcomerCards } from "../newcomer.js";
 import { createInvitePanel } from "../invite.js";
 import { createFeedViews, feedViewEmptyText, feedViewQuery } from "../feed-views.js";
@@ -130,7 +129,6 @@ function renderHomeContent(session, data, route) {
   }
   // Recent activity (v3.1): the homepage mixes every category, 10 posts at a
   // time (the server's no-board feed page size).
-  if (route.name === "home") renderHomeHighlightsCard();
   addHeading(main, route.name === "search" ? t("feed.searchResults") : t("feed.recentActivity"), 2);
   if (route.name === "search") {
     addText(document, main, "p", t("feed.searchResultsFor", { query: route.query }), "muted");
@@ -496,24 +494,6 @@ async function renderCategoryRoute(route, context, version) {
   older.dataset.board = board.slug;
   if (route.view) older.dataset.view = route.view;
   main.append(older);
-}
-
-// One highlights card on home (trim list #11): the newest members in a box
-// above the feed. (It used to also carry a "This week" link and today's
-// question; both features are gone.) The card is appended synchronously so it
-// keeps its place above the list, fills in after its read, and re-checks
-// renderVersion so a fast route switch never paints into the next page. An
-// empty list or a failed read drops the box instead of leaving it empty.
-function renderHomeHighlightsCard() {
-  const card = element("div", "home-highlights");
-  main.append(card);
-  const version = state.renderVersion;
-  api("/api/members/newest").then((data) => {
-    if (version !== state.renderVersion) return;
-    const list = createNewestMembers(document, data?.members);
-    if (list) card.append(list);
-    else card.remove();
-  }, () => card.remove());
 }
 
 async function renderShowcaseGallery() {

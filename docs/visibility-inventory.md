@@ -91,7 +91,6 @@ floor: 322 (was 338).
 | RSS `/feed.xml`, `/c/:board/feed.xml` | api/feeds.mjs:154 | H B roots only (discovery `feedSql`, the anonymous feed; cookies ignored, one cacheable document), M, XML-escaped | sweep (guest, 4 feeds); wave 5.42 staff/owner pass; positive control; wave534-feeds |
 | `/llms.txt` | api/feeds.mjs:158 | static: branding, boards, public docs only — no post or member read | sweep (guest); wave 5.42 staff/owner pass |
 | RSS `<link rel=alternate>` in every head | api/seo.mjs:228 | URLs only | wave534-feeds |
-| Newest members `/api/members/newest` | api/newcomers.mjs:35 | B K (staff bypass K), name + approved avatar only, no join time | sweep (all viewers, new v5.42); wave 5.42 newest-members pin; wave535-week |
 | New chip (`isNew` on every post) | api/core/shapers.mjs:48 | rides only posts already visible; boolean computed in SQL, `created_at` never sent | wave535-week |
 | Staff pick flag (`staffPick` on every post) | api/core/shapers.mjs:52 | rides only posts already visible (newest pick) | wave535-week |
 | Staff pick of the week (gallery) | api/traditions.mjs:95 | H B K re-checked per read; hidden off for staff; an older pick never stands in | sweep (hidden newest pick over an older block-paired pick); wave 5.42 staff/owner pass |
@@ -274,8 +273,8 @@ staff-only sweep, which also checks staff do read the store.
     EXISTS over `blocks`.
   - RSS feeds and llms.txt ignore the session (no K): one cacheable,
     anonymous document; a member's blocks apply on the site itself.
-  - The newest-members list may name an invisible member: "invisible" hides
-    online status only (presence), never the account.
+  - The newest-members list (removed 2026-12-15) could name an invisible
+    member: "invisible" hides online status only (presence), never the account.
   - Profile pin and the staff pick keep hidden posts off even for staff:
     they are public faces, like the page head.
 - **Unpinned rows (now pinned):** the newest-members list had no ban/block

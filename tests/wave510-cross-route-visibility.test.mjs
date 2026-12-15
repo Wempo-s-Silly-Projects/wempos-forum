@@ -343,11 +343,6 @@ function routes(w, member) {
     // still applies under every combination).
     ["/api/search?q=zzsweep&in=replies&since=year&sort=new"], ["/api/search?q=zzsweep&since=week&sort=relevant"],
     ["/api/search?q=zzsweep&by=zzbanned&in=replies&since=month&sort=new"],
-    // Wave 5.42: the newest-members list (v5.35). zzghost (invisible is a
-    // presence setting, not a hidden account) and zzwiped (the fixture keeps
-    // the user row the real account wipe deletes) may be listed; the ban and
-    // the block pair may not.
-    ["/api/members/newest", { allowNames: ["zzghost", "zzwiped"] }],
     // Wave 5.43: the noted member's public face (JSON + page head) and a
     // search for the note text.
     ["/api/users/viewer"], ["/users/viewer"], ["/api/search?q=STAFFNOTETXT"],
@@ -459,31 +454,33 @@ test("wave 5.10 sweep: no hidden, banned, wiped, invisible, or block-paired cont
   assert.ok(swept >= 236, "swept " + swept);
   // Wave 5.39: + folders, folder contents and Following for each of the 3 members.
   assert.ok(swept >= 245, "swept " + swept);
-  // Wave 5.42: + newest members for each of the 4 viewers, + prefs and the
-  // follow state for each of the 3 members.
-  assert.ok(swept >= 263, "swept " + swept);
+  // Wave 5.42: + prefs and the follow state for each of the 3 members. (Its
+  // newest-members sweep left with that list on 2026-12-15: 4 fewer sweeps
+  // from here on.)
+  assert.ok(swept >= 259, "swept " + swept);
   // Wave 5.43: + the noted member's profile JSON + head and a note-text
   // search for each of the 4 viewers, + one MCP note-text search each.
-  assert.ok(swept >= 279, "swept " + swept);
+  assert.ok(swept >= 275, "swept " + swept);
   // (Wave 5.44's tag listing, tag page head and chips, and wave 5.52's tag
   // list left with thread tags on 2026-12-15: 16 fewer sweeps from here on.)
   // Wave 5.47: + a note-text search and an MCP note-text search for each of
   // the 4 viewers, + 2 note reads for each of the 3 members, + the read on
   // the viewer for the 2 other members.
-  assert.ok(swept >= 295, "swept " + swept);
+  assert.ok(swept >= 291, "swept " + swept);
   // Wave 5.48: + a saved-search-text search and an MCP one for each of the
   // 4 viewers, + the own saved-search list for each of the 3 members.
   // (/api/traditions/qotd left on 2026-12-15: 4 fewer sweeps from here on.)
-  assert.ok(swept >= 302, "swept " + swept);
+  assert.ok(swept >= 298, "swept " + swept);
   // Wave 5.50: + the visible thread's TL;DR for each of the 4 viewers.
-  assert.ok(swept >= 306, "swept " + swept);
+  assert.ok(swept >= 302, "swept " + swept);
   // Wave 5.62: + the settings hub, desk and My posts shells for each of the 4 viewers.
   // 2026-12-15: − /api/week and /week for each of the 4 viewers (the This-week
   // page was removed), so 338 − 8; − the 16 tag sweeps (thread tags removed), so 314;
   // − /api/archive for each of the 4 viewers (Deleted posts page removed), so 310;
   // − /api/traditions/qotd for each of the 4 viewers (Question of the Day
-  // removed), so 306.
-  assert.ok(swept >= 306, "swept " + swept);
+  // removed), so 306; − the newest-members list for each of the 4 viewers
+  // (removed), so 302.
+  assert.ok(swept >= 302, "swept " + swept);
 });
 
 test("wave 5.50 sweep: the TL;DR is never served for a hidden, banned-author or block-paired thread; positive controls", async () => {
@@ -918,34 +915,6 @@ test("wave 5.42: staff and owner viewers — public faces stay public, private d
   const saved = JSON.parse(await fetchText(w.env, "/api/me/saved-searches", { session: viewer })).savedSearches;
   assert.deepEqual(saved.map((s) => [s.name, s.q]), [["SAVEDSEARCHTXT name", "SAVEDSEARCHTXT query"]]);
   assert.deepEqual(exported.savedSearches.map((s) => s.name), ["SAVEDSEARCHTXT name"]);
-});
-
-// /api/members/newest (v5.35): the ban drops a member, the block pair hides
-// each side from the other, staff skip only the block filter, and an expired
-// ban counts as unbanned. The swept members are made the newest accounts so
-// every one of them is inside the list's window.
-test("wave 5.42: newest members drop the actively banned and the block pair both ways", async () => {
-  const w = await seedWorld();
-  const later = now() + 100;
-  for (const [index, name] of ["zzbanned", "zzexpired", "zzblocker", "zzblocked"].entries()) {
-    w.db.prepare("UPDATE users SET created_at = ? WHERE id = ?").run(later + index, w.id[name]);
-  }
-  const names = async (session) =>
-    JSON.parse(await fetchText(w.env, "/api/members/newest", { session })).members.map((row) => row.username);
-  for (const [label, session] of [["guest", undefined], ["viewer", forgeSession(w.db, w.id.viewer)]]) {
-    const list = await names(session);
-    assert.ok(!list.includes("zzbanned"), label + " lists the banned member");
-    for (const name of ["zzexpired", "zzblocker", "zzblocked"]) assert.ok(list.includes(name), label + " misses " + name);
-  }
-  for (const [member, other] of [["zzblocker", "zzblocked"], ["zzblocked", "zzblocker"]]) {
-    const list = await names(forgeSession(w.db, w.id[member]));
-    assert.ok(!list.includes(other) && !list.includes("zzbanned"), member + " lists " + other);
-    assert.ok(list.includes("zzexpired"), member + ": an expired ban stays listed");
-  }
-  const staff = await names(forgeSession(w.db, w.id.boss));
-  assert.ok(staff.includes("zzblocker") && staff.includes("zzblocked") && !staff.includes("zzbanned"), "staff: block bypass, ban kept");
-  const raw = await fetchText(w.env, "/api/members/newest");
-  assert.ok(!/created|joined|"id"/i.test(raw), "no join time or member id leaves the server");
 });
 
 // GET /api/users/:name/follow (v5.39): a block pair answers the same 404 as a

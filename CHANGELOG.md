@@ -47,8 +47,10 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 - The **Question of the Day** is gone: no **Today's question** on the home
   page, no QOTD chip on threads, no onboarding tip for it, and `GET
   /api/traditions/qotd` no longer exists. Threads that start with "QOTD"
-  are still there as normal threads. The home highlights card now just shows
-  the newest members.
+  are still there as normal threads.
+- **Newest members** is gone from the home page, and so is the highlights
+  box it sat in (it was the last thing left in there). `GET
+  /api/members/newest` no longer exists.
 
 ## [5.97.0]
 

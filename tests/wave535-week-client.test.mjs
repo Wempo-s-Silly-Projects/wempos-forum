@@ -19,17 +19,16 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // v5.35 client: the "New 👋" chip, the staff-pick control on showcase roots,
-// the pick pinned atop the showcase gallery, the home "Newest members" list,
+// the pick pinned atop the showcase gallery,
 // the desk's staff-pick log, and every new string in all 74 locales. (The
-// /week page that shipped with them was removed 2026-12-15; the tests below
-// pin that it stays gone.)
+// /week page and the home "Newest members" list that shipped with them were
+// removed 2026-12-15; the tests below pin that they stay gone.)
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { routeForPath } from "../public/js/router.js";
 import { createPostCard } from "../public/js/render.js";
 import { createShowcaseGallery } from "../public/js/traditions.js";
-import { createNewestMembers } from "../public/js/newest-members.js";
 import { createStaffPickLog } from "../public/js/desk/staff-picks.js";
 import { countByClass, makeFakeDocument } from "./helpers/fake-dom.mjs";
 
@@ -41,7 +40,7 @@ const links = (node, out = []) => {
 };
 
 const NEW_KEYS = [
-  "newestMembers.title", "staffPick.label", "staffPick.pick", "staffPick.unpick", "staffPick.picked",
+  "staffPick.label", "staffPick.pick", "staffPick.unpick", "staffPick.picked",
   "staffPick.unpicked", "admin.section.staffPicks", "admin.lede.staffPicks", "admin.noStaffPicks",
   "admin.staffPickLogPick", "admin.staffPickLogUnpick",
 ];
@@ -90,12 +89,6 @@ test("the showcase gallery pins the staff pick on top with its label, and never 
   assert.equal(countByClass(textOnly, "staff-pick-tile"), 1);
 });
 
-test("newest members: profile links, nothing for an empty list", () => {
-  const list = createNewestMembers(makeFakeDocument(), [{ username: "ann", avatarUrl: null }, { username: "b c", avatarUrl: null }]);
-  assert.deepEqual(links(list), ["/users/ann", "/users/b%20c"]);
-  assert.equal(createNewestMembers(makeFakeDocument(), []), null);
-});
-
 test("desk staff-pick log: one row per entry, empty state otherwise", () => {
   const log = createStaffPickLog([
     { id: 2, action: "unpick", postId: 9, actor: "boss", createdAt: "2026-11-21T00:00:00Z" },
@@ -106,20 +99,18 @@ test("desk staff-pick log: one row per entry, empty state otherwise", () => {
   assert.equal(countByClass(createStaffPickLog([], makeFakeDocument()), "empty-state"), 1);
 });
 
-test("wiring: nothing renders or links /week, home fetches newest members, desk acts on staff picks", () => {
+test("wiring: nothing renders or links /week or newest members, desk acts on staff picks", () => {
   for (const path of ["app.js", "routes/pages.js", "routes/feed.js", "nav-items.js", "route-modules.js", "router.js"]) {
     assert.doesNotMatch(source(path), /renderWeekRoute|\/api\/week|"\/week"|createWeekLink|week\.js/, path);
   }
   const feed = source("routes/feed.js");
-  assert.match(feed, /api\("\/api\/members\/newest"\)/);
+  assert.doesNotMatch(feed, /\/api\/members\/newest|newest-members|home-highlights/);
   const admin = source("routes/admin.js");
   assert.match(admin, /"staff-pick": async/);
   assert.match(admin, /"staff-unpick": async/);
   assert.match(admin, /staff-pick", \{ method: "POST" \}/);
   assert.match(admin, /staff-pick", \{ method: "DELETE" \}/);
   assert.match(admin, /slug: "staff-picks"/);
-  // Page-view-only builders: no storage, no network.
-  assert.doesNotMatch(source("newest-members.js"), /localStorage|sessionStorage|api\(/);
 });
 
 test("every v5.35 string exists in all 74 locales, translated", () => {

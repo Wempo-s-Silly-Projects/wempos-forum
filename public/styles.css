@@ -4233,9 +4233,8 @@ mark.search-hit {
 .invite-link { width: 100%; max-width: 32rem; margin: 0.3rem 0; }
 .newcomer-invited { font-weight: 600; }
 
-/* v5.35 engagement: the "New 👋" chip, the staff pick tile (gallery), and
-   the home highlights (Newest members). Tokens only, so
-   every theme follows. */
+/* v5.35 engagement: the "New 👋" chip and the staff pick tile (gallery).
+   Tokens only, so every theme follows. */
 .role-badge-new { color: var(--green-dark); border-color: var(--green); text-transform: none; }
 .staff-pick-label { justify-self: start; color: var(--ink); border-color: var(--yellow); text-transform: none; }
 .staff-pick-tile {
@@ -4245,22 +4244,6 @@ mark.search-hit {
   border-radius: var(--button-radius);
   background: var(--paper);
 }
-/* Trim list #11: the home highlights card (newest members) in a box above
-   the feed. */
-.home-highlights {
-  display: grid;
-  gap: 0.6rem;
-  margin: 0 0 1rem;
-  padding: 0.8rem 1rem;
-  border: 1px solid var(--line);
-  border-radius: var(--button-radius);
-  background: var(--paper);
-}
-.home-highlights .newest-members-title { font-size: 0.9rem; color: var(--muted); }
-.newest-members-title { margin: 0 0 0.4rem; font-size: 1rem; }
-.newest-members-list { display: flex; flex-wrap: wrap; gap: 0.4rem 0.9rem; margin: 0; padding: 0; list-style: none; }
-.newest-member-link { display: inline-flex; align-items: center; gap: 0.35rem; min-width: 0; overflow-wrap: anywhere; }
-.newest-member-avatar { width: 1.5rem; height: 1.5rem; }
 
 /* Wave 5.36: search filter chips (two .feed-views groups), the recent-search
    panel under the header search box, and search inside a conversation. */

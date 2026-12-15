@@ -148,7 +148,6 @@ export const FEED_PAGE_SIZE = 20;
 export const D1_MAX_BOUND_PARAMS = 100;
 
 export const NEW_MEMBER_WINDOW_SECONDS = 7 * 24 * 60 * 60;
-export const NEWEST_MEMBERS_LIMIT = 5;
 
 export const DM_GROUP_MAX_MEMBERS = 10;
 export const DM_GROUP_NAME_MAX_CHARS = 60;
