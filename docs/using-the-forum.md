@@ -270,8 +270,6 @@ avatars and profile CSS are reviewed by the mods before they show publicly.
 - **Newest members**: the highlights card on the home page lists the five
   newest members, so you can say hi.
 - **Leaderboard**: the top ten contributors of all time.
-- **Deleted posts** (`/archive`): a public record of deleted posts and
-  accounts.
 - **Rules**: the house rules. Please read them!
 
 ## Settings

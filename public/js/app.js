@@ -162,7 +162,6 @@ function setRouteTitle(route) {
     search: t("app.pageSearch"),
     settings: t("settings.title"),
     suggestions: t("app.pageSuggestions"),
-    archive: t("app.pageArchive"),
     mine: t("app.pageMine"),
     leaderboard: t("app.pageLeaderboard"),
     rules: t("app.pageRules"),
@@ -318,7 +317,7 @@ async function renderRoute(route) {
   // the render function its ROUTE_OWNERS entry names is called.
   const {
     renderSetupRoute, renderHomeRoute, renderSettingsRoute, renderMineRoute, renderLeaderboardRoute,
-    renderRulesRoute, renderCategoryRoute, renderArchiveRoute, renderPostRoute,
+    renderRulesRoute, renderCategoryRoute, renderPostRoute,
     renderProfileRoute, renderAdminRoute, renderNotificationsRoute, renderBookmarksRoute,
     renderFullSearchRoute,
   } = view ?? {};
@@ -331,7 +330,6 @@ async function renderRoute(route) {
     leaderboard: () => renderLeaderboardRoute(context, version),
     rules: () => renderRulesRoute(context, version),
     category: () => renderCategoryRoute(route, context, version),
-    archive: () => renderArchiveRoute(context, version),
     post: () => renderPostRoute(route, context, version),
     profile: () => renderProfileRoute(route, context, version),
     admin: () => renderAdminRoute(route, context, version),
