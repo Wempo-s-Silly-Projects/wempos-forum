@@ -1280,8 +1280,6 @@
   "profile2.headerDots": "Punktoj",
   "profile2.headerStripes": "Strioj",
   "profile2.headerGrid": "Krado",
-  "safety.hideStrongLanguage": "Kaŝi krudan lingvaĵon (malklarigita ĝis vi klakas)",
-  "safety.hiddenWord": "Kaŝita vorto — premu por montri",
   "safety.linkWarningTitle": "Ĉi tiu ligilo eble ne kondukas tien, kien ĝi ŝajnas",
   "safety.linkWarningBody": "La adreso miksas similaspektajn literojn, do ĝi eble imitas alian retejon. La vera adreso estas:",
   "safety.linkWarningDomain": "Registrita domajno: {domain}",

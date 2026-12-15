@@ -1280,8 +1280,6 @@
   "profile2.headerDots": "圓點",
   "profile2.headerStripes": "條紋",
   "profile2.headerGrid": "格線",
-  "safety.hideStrongLanguage": "隱藏粗話(點擊前保持模糊)",
-  "safety.hiddenWord": "已隱藏的字詞 — 按下顯示",
   "safety.linkWarningTitle": "此連結可能不會前往它看起來的地方",
   "safety.linkWarningBody": "該網址混用了外形相似的字母,可能在冒充其他網站。真實網址是:",
   "safety.linkWarningDomain": "註冊網域:{domain}",

@@ -1280,8 +1280,6 @@
   "profile2.headerDots": "Ch'iqanaka",
   "profile2.headerStripes": "Siq'inaka",
   "profile2.headerGrid": "Rejilla",
-  "safety.hideStrongLanguage": "Jach'a arunaka imaña (ch'iqt'añkamaw jiwq'ata)",
-  "safety.hiddenWord": "Imata aru — uñacht'ayañatakix ch'iqt'am",
   "safety.linkWarningTitle": "Aka link jan uñtatar sarkaspa",
   "safety.linkWarningBody": "Direcciónax kikpa uñtat qillqanak chhaqtayi, ukat yaqha sitiw uñtataspa. Chiqpach direcciónax akawa:",
   "safety.linkWarningDomain": "Qillqantat dominio: {domain}",

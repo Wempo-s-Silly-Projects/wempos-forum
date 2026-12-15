@@ -1280,8 +1280,6 @@
   "profile2.headerDots": "Prickar",
   "profile2.headerStripes": "Ränder",
   "profile2.headerGrid": "Rutnät",
-  "safety.hideStrongLanguage": "Dölj grovt språk (suddigt tills du klickar)",
-  "safety.hiddenWord": "Dolt ord — tryck för att visa",
   "safety.linkWarningTitle": "Den här länken kanske inte leder dit den verkar",
   "safety.linkWarningBody": "Adressen blandar bokstäver som liknar varandra, så den kan härma en annan webbplats. Den riktiga adressen är:",
   "safety.linkWarningDomain": "Registrerad domän: {domain}",

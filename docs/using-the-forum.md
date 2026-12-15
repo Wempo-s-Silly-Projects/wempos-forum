@@ -282,9 +282,9 @@ section** list, and four groups:
   - **Appearance**: light or dark theme, text size (Default, Large, Larger),
     square corners, line spacing, always-underlined links, **Easy-reading
     spacing** (more space between letters, words, lines and paragraphs),
-    high contrast (Auto, On, Off) and hiding strong language. **Reset
-    appearance** puts every display choice back to the default (your theme,
-    language and the strong-language choice are left alone).
+    and high contrast (Auto, On, Off). **Reset appearance** puts every
+    display choice back to the default (your theme and language are left
+    alone).
 - **Notifications**:
   - **Notification types**: the optional unread count in the browser tab
     title (this device only, off until you turn it on) sits at the top,

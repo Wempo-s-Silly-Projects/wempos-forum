@@ -1280,8 +1280,6 @@
   "profile2.headerDots": "Puntini",
   "profile2.headerStripes": "Righe",
   "profile2.headerGrid": "Griglia",
-  "safety.hideStrongLanguage": "Piattà u linguaghju forte (sfucatu finu ch'è vo cliccate)",
-  "safety.hiddenWord": "Parolla piattata — appughjate per mustralla",
   "safety.linkWarningTitle": "Stu liame forse ùn porta micca induve pare",
   "safety.linkWarningBody": "L'indirizzu mischja lettere chì s'assumiglianu, allora pò imità un altru situ. L'indirizzu veru hè:",
   "safety.linkWarningDomain": "Duminiu arregistratu: {domain}",

@@ -1280,8 +1280,6 @@
   "profile2.headerDots": "Pika",
   "profile2.headerStripes": "Vija",
   "profile2.headerGrid": "Rrjetë",
-  "safety.hideStrongLanguage": "Fshih gjuhën e fortë (e turbullt derisa të klikosh)",
-  "safety.hiddenWord": "Fjalë e fshehur — shtyp për ta shfaqur",
   "safety.linkWarningTitle": "Kjo lidhje mund të mos të çojë aty ku duket",
   "safety.linkWarningBody": "Adresa përzien shkronja që ngjajnë, ndaj mund të imitojë një sajt tjetër. Adresa e vërtetë është:",
   "safety.linkWarningDomain": "Domeni i regjistruar: {domain}",

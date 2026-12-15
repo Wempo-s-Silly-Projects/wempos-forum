@@ -1280,8 +1280,6 @@
   "profile2.headerDots": "Titik",
   "profile2.headerStripes": "Jalur",
   "profile2.headerGrid": "Grid",
-  "safety.hideStrongLanguage": "Sembunyikan bahasa kesat (dikaburkan sehingga anda klik)",
-  "safety.hiddenWord": "Perkataan tersembunyi — tekan untuk menunjukkan",
   "safety.linkWarningTitle": "Pautan ini mungkin tidak pergi ke tempat yang kelihatan",
   "safety.linkWarningBody": "Alamat ini mencampurkan huruf yang serupa, jadi ia mungkin meniru laman lain. Alamat sebenar ialah:",
   "safety.linkWarningDomain": "Domain berdaftar: {domain}",

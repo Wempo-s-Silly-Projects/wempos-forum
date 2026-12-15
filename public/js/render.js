@@ -45,7 +45,6 @@ import { avatarSource } from "./profile-identity.js";
 import { applyPostLanguage } from "./lang-detect.js";
 import { addPreviewButtons } from "./link-preview.js";
 import { installLinkGuard } from "./link-safety.js";
-import { applyStrongLanguageBlur } from "./strong-language.js";
 
 const createElement = (document, tagName, className, text) => {
   const element = document.createElement(tagName);
@@ -850,8 +849,8 @@ export function renderEditHistoryPanel(document, edits) {
 // post body. Each step is independent and failure-proof — a step that
 // throws (or a test DOM without some API) leaves the body exactly as
 // rendered: the lookalike-link guard (installed once per document), the
-// language hint, the opt-in strong-language blur, and the click-to-load
-// preview buttons under standalone links.
+// language hint, and the click-to-load preview buttons under standalone
+// links. (Strong language is the server word filter's job now.)
 
 // The blocks renderBodyBlocks appends: the post card's header, buttons and
 // footer keep the reader's own interface language.
@@ -873,6 +872,5 @@ export function applyReaderSafety(document, article, body) {
   quietly(() => installLinkGuard(document));
   const blocks = bodyBlocks(article);
   quietly(() => applyPostLanguage(blocks, body));
-  for (const block of blocks) quietly(() => applyStrongLanguageBlur(block, { document }));
   quietly(() => addPreviewButtons(document, article));
 }

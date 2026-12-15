@@ -1280,8 +1280,6 @@
   "profile2.headerDots": "Täpid",
   "profile2.headerStripes": "Triibud",
   "profile2.headerGrid": "Ruudustik",
-  "safety.hideStrongLanguage": "Peida tugevad väljendid (hägustatud, kuni klõpsad)",
-  "safety.hiddenWord": "Peidetud sõna — vajuta, et näidata",
   "safety.linkWarningTitle": "See link ei pruugi viia sinna, kuhu paistab",
   "safety.linkWarningBody": "Aadressis on segamini sarnase välimusega tähed, seega võib see jäljendada teist saiti. Tegelik aadress on:",
   "safety.linkWarningDomain": "Registreeritud domeen: {domain}",

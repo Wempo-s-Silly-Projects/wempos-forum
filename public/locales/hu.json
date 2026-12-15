@@ -1280,8 +1280,6 @@
   "profile2.headerDots": "Pöttyök",
   "profile2.headerStripes": "Csíkok",
   "profile2.headerGrid": "Rács",
-  "safety.hideStrongLanguage": "Durva szavak elrejtése (elmosva, amíg nem kattintasz)",
-  "safety.hiddenWord": "Rejtett szó — nyomd meg a megjelenítéshez",
   "safety.linkWarningTitle": "Lehet, hogy ez a hivatkozás nem oda visz, ahová látszik",
   "safety.linkWarningBody": "A cím hasonló kinézetű betűket kever, így egy másik oldalt utánozhat. A valódi cím:",
   "safety.linkWarningDomain": "Regisztrált domain: {domain}",

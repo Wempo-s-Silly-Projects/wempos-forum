@@ -57,7 +57,6 @@ import { homepageInterests, homepageIntro } from "../home-intro.js";
 import { t } from "../i18n.js";
 import { createTextSizePicker } from "../text-size.js";
 import { createEasyReadingToggle, createLineSpacingPicker, createLinkUnderlineToggle } from "../reading-comfort.js";
-import { createStrongLanguageToggle } from "../strong-language.js";
 import { createContrastPicker } from "../high-contrast.js";
 import { createTabUnreadToggle } from "../tab-unread.js";
 import { loadFunExtras } from "../fun-gate.js";
@@ -177,7 +176,7 @@ function renderAccountSettings(session, createFunExtrasPanel = null) {
   // Appearance panel (wave 2026-11-21-4; trim list #10): every display
   // choice in one panel, stored only in this browser: corners, text size,
   // then the reading-comfort controls (wave 5.27: line spacing, underlined
-  // links, easy reading, high contrast) and the strong-language filter.
+  // links, easy reading, high contrast).
   const appearance = createPanel(t("feed.appearanceTitle"), t("feed.appearanceNote"));
   let storage = null;
   try { storage = window.localStorage; } catch { /* storage blocked: storage stays null */ }
@@ -190,10 +189,6 @@ function renderAccountSettings(session, createFunExtrasPanel = null) {
   addText(document, appearance, "p", t("readingComfort.easyReadingHelp"), "muted reading-comfort-help");
   appearance.append(createContrastPicker(document, storage, window));
   addText(document, appearance, "p", t("readingComfort.contrastHelp"), "muted reading-comfort-help");
-  // A content filter, not a display choice: Reset appearance leaves it be.
-  const strongLanguage = createStrongLanguageToggle(document, storage);
-  strongLanguage.dataset.reset = "keep";
-  appearance.append(strongLanguage);
   // Wave 5.7 F3: one button that puts every display choice back, last.
   appearance.append(createAppearanceReset(document, storage, appearance));
   account.append(appearance);

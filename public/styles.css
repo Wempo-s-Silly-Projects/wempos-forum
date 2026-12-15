@@ -4612,13 +4612,8 @@ th[aria-sort="descending"]::after { content: " \2193"; }
   border-radius: var(--button-radius);
 }
 .embed-audio .plyr { --plyr-audio-controls-background: var(--field); --plyr-audio-control-color: var(--ink); }
-/* Batch L reader safety: the opt-in strong-language blur (click to show),
-   the lookalike-link warning, and the text-only link preview card. */
-.strong-language:not(.is-revealed) { filter: blur(0.3em); cursor: pointer; border-radius: 0.2em; }
-.strong-language:not(.is-revealed):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
-  .strong-language:not(.is-revealed) { filter: none; background: currentColor; }
-}
+/* Batch L reader safety: the lookalike-link warning and the text-only link
+   preview card. */
 .link-warning {
   position: fixed; inset: auto 1rem 1rem; z-index: 1000; max-width: 32rem; margin-inline: auto;
   padding: 1rem 1.1rem; border: 2px solid var(--coral); border-radius: var(--button-radius);

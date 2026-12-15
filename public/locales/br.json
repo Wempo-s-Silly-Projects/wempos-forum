@@ -1280,8 +1280,6 @@
   "profile2.headerDots": "Pikoù",
   "profile2.headerStripes": "Barrennoù",
   "profile2.headerGrid": "Kael",
-  "safety.hideStrongLanguage": "Kuzhat ar yezh kriz (dispis betek ma klikot)",
-  "safety.hiddenWord": "Ger kuzhet — pouezit evit e ziskouez",
   "safety.linkWarningTitle": "Marteze ne gas ket al liamm-mañ el lec'h ma seblant",
   "safety.linkWarningBody": "Kemmeskañ a ra ar chomlec'h lizherennoù heñvel, neuze e c'hallfe drevezañ ul lec'hienn all. Ar gwir chomlec'h eo:",
   "safety.linkWarningDomain": "Domani enrollet: {domain}",

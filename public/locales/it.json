@@ -1280,8 +1280,6 @@
   "profile2.headerDots": "Pois",
   "profile2.headerStripes": "Righe",
   "profile2.headerGrid": "Griglia",
-  "safety.hideStrongLanguage": "Nascondi il linguaggio forte (sfocato finché non clicchi)",
-  "safety.hiddenWord": "Parola nascosta — premi per mostrarla",
   "safety.linkWarningTitle": "Questo link potrebbe non portare dove sembra",
   "safety.linkWarningBody": "L'indirizzo mescola lettere simili, quindi potrebbe imitare un altro sito. L'indirizzo reale è:",
   "safety.linkWarningDomain": "Dominio registrato: {domain}",

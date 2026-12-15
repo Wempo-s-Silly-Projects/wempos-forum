@@ -1280,8 +1280,6 @@
   "profile2.headerDots": "dots",
   "profile2.headerStripes": "stripes",
   "profile2.headerGrid": "grid",
-  "safety.hideStrongLanguage": "hide strong language (blurred until you click)",
-  "safety.hiddenWord": "bad bad word — press to show",
   "safety.linkWarningTitle": "this link may not go where it looks",
   "safety.linkWarningBody": "this address mixes look-alike letters, so it may imitate and/or look like another site. it is almost always a sign to go back and is a classic trick in the book. the real address is:",
   "safety.linkWarningDomain": "registered domain: {domain}",

@@ -34,6 +34,15 @@ import { requireStaff } from "./core/auth.mjs";
 import { nowSeconds } from "./core/crypto.mjs";
 import { HttpError, json, parseJsonSafely, rateLimit, readLimitedBody } from "./core/http.mjs";
 import { splitFilterEntries } from "./filter.mjs";
+import badWordsCh from "bad-words-next/lib/ch";
+import badWordsDe from "bad-words-next/lib/de";
+import badWordsEn from "bad-words-next/lib/en";
+import badWordsEs from "bad-words-next/lib/es";
+import badWordsFr from "bad-words-next/lib/fr";
+import badWordsPl from "bad-words-next/lib/pl";
+import badWordsRu from "bad-words-next/lib/ru";
+import badWordsRuLat from "bad-words-next/lib/ru_lat";
+import badWordsUa from "bad-words-next/lib/ua";
 
 const FILTER_KEY = "filtered_words";
 // The desk-stored list gets a generous ceiling (the owner's imported list is
@@ -62,9 +71,61 @@ export async function ensureFilterWords(env) {
   }
 }
 
-// The effective list: the desk's D1 row once it exists, otherwise the secret.
-export function filterWords(env) {
+// Built-in strong-language list (Dec 2026): the nine bad-words-next lists
+// (MIT) that used to drive the per-reader "Hide strong language" blur now sit
+// in the word filter for everyone, masked with "#" like every other entry.
+// They are always on and never stored in D1, so the desk editor keeps showing
+// (and saving) only the owner's own list.
+//
+// Each list word becomes one filter entry:
+// - plain ASCII words ("+" = repeat dropped, "_" = space) stay plain, so they
+//   get the filter's full exact + skeleton hardening (leet, elongation,
+//   stitching);
+// - anything with a "*" wildcard or non-ASCII letters becomes a /regex/u that
+//   must match a WHOLE word ("*" = any letters, "+" = repeat), the same rule
+//   the old blur used — the exact pass treats every non-ASCII letter as a
+//   word boundary, so a plain Cyrillic entry would mask inside longer words;
+// - Chinese has no spaces between words, so its patterns match inside a run.
+const BUILTIN_LISTS = [badWordsEn, badWordsEs, badWordsFr, badWordsDe, badWordsPl, badWordsRu, badWordsRuLat, badWordsUa, badWordsCh];
+const SPACELESS_LISTS = new Set(["ch"]);
+const WORD_CHAR = "[\\p{L}\\p{N}]";
+
+function builtinEntry(word, spaceless) {
+  let entry = String(word ?? "").trim().toLowerCase();
+  if (!entry) return null;
+  if (!spaceless && !entry.includes("*") && /^[a-z0-9 _+'.-]+$/.test(entry)) {
+    return entry.replace(/\+/g, "").replace(/_/g, " ");
+  }
+  if (spaceless) entry = entry.replace(/^\*+|\*+$/g, "");
+  let body = "";
+  for (const unit of entry) {
+    if (unit === "*") body += WORD_CHAR + "*";
+    else if (unit === "+") body += body && !body.endsWith("*") && !body.endsWith("+") ? "+" : "";
+    else if (unit === "_") body += "\\s+";
+    else body += unit.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+  }
+  if (!body) return null;
+  return spaceless ? `/${body}/u` : `/(?<!${WORD_CHAR})${body}(?!${WORD_CHAR})/u`;
+}
+
+export const BUILTIN_FILTER_WORDS = [...new Set(BUILTIN_LISTS.flatMap((list) =>
+  (Array.isArray(list?.words) ? list.words : []).map((word) => builtinEntry(word, SPACELESS_LISTS.has(list.id))),
+).filter(Boolean))].join("\n");
+
+// The owner's own list: the desk's D1 row once it exists, otherwise the
+// secret. This is what the desk editor shows and saves, and what usernames'
+// stricter substring check runs (the built-in list's short words would
+// otherwise refuse names like "Cassandra").
+export function deskFilterWords(env) {
   return cache.loaded ? cache.raw : (env.FILTERED_WORDS ?? "");
+}
+
+// The effective list every masking call uses: the owner's list plus the
+// built-in strong-language list. The joined string is stable per desk list,
+// so the filter's compile cache still hits.
+export function filterWords(env) {
+  const desk = deskFilterWords(env).trimEnd();
+  return desk ? desk + "\n" + BUILTIN_FILTER_WORDS : BUILTIN_FILTER_WORDS;
 }
 
 export function filterWordsSource(env) {
@@ -101,9 +162,9 @@ export async function handleFilterAdminRoutes(request, env, url, path, method) {
     return json({
       // The editor prefills with the CURRENT effective list — the D1 row when
       // it exists, otherwise the secret — so a first save migrates in place.
-      words: filterWords(env),
+      words: deskFilterWords(env),
       source: filterWordsSource(env),
-      totalEntries: splitFilterEntries(filterWords(env)).filter((entry) => entry.trim()).length,
+      totalEntries: splitFilterEntries(deskFilterWords(env)).filter((entry) => entry.trim()).length,
       updatedAt: row ? filterUpdatedAt(row) : null,
     });
   }
@@ -120,7 +181,7 @@ export async function handleFilterAdminRoutes(request, env, url, path, method) {
       .map((entry) => entry.trim())
       .filter(Boolean);
     if (!incoming.length) throw new HttpError(400, "paste at least one entry to add.");
-    const current = filterWords(env);
+    const current = deskFilterWords(env);
     const existing = new Set(
       splitFilterEntries(current).map((entry) => entry.trim().toLowerCase()).filter(Boolean),
     );
@@ -143,7 +204,7 @@ export async function handleFilterAdminRoutes(request, env, url, path, method) {
     return json({
       added: additions.length,
       skipped: incoming.length - additions.length,
-      totalEntries: splitFilterWordsCount(filterWords(env)),
+      totalEntries: splitFilterWordsCount(deskFilterWords(env)),
     });
   }
 
@@ -164,7 +225,7 @@ export async function handleFilterAdminRoutes(request, env, url, path, method) {
     await saveFilterWords(env, clean);
     return json({
       saved: true,
-      totalEntries: splitFilterWordsCount(filterWords(env)),
+      totalEntries: splitFilterWordsCount(deskFilterWords(env)),
     });
   }
 

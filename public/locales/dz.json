@@ -1280,8 +1280,6 @@
   "profile2.headerDots": "ཚེག",
   "profile2.headerStripes": "རི་མོ་ཐིག",
   "profile2.headerGrid": "དྲྭ་མིག",
-  "safety.hideStrongLanguage": "ཚིག་རྩུབ་ཚུ་སྦ། (ཁྱོད་ཀྱིས་མ་ཨེབ་ཚུན་ རབ་རིབ་སྦེ་ལུསཔ་ཨིན།)",
-  "safety.hiddenWord": "སྦ་བཞག་པའི་ཚིག — སྟོན་ནི་ལུ་ཨེབ།",
   "safety.linkWarningTitle": "འབྲེལ་མཐུད་འདི་ མཐོང་སྣང་ལྟར་འགྱོ་འོང་ག་མི་ཤེས།",
   "safety.linkWarningBody": "ཁ་བྱང་འདི་ནང་ འདྲ་མཚུངས་ཀྱི་ཡིག་འབྲུ་ཚུ་བསླ་སྟེ་ཡོདཔ་ལས་ ས་ཁོངས་གཞན་ཅིག་ལུ་ལད་ཟློས་འབདཝ་འོང་། ཁ་བྱང་ངོ་མ་འདི།",
   "safety.linkWarningDomain": "ཐོ་བཀོད་འབད་ཡོད་པའི་ཁྱབ་ཁོངས། {domain}",

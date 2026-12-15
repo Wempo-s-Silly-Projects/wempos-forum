@@ -1280,8 +1280,6 @@
   "profile2.headerDots": "ތިކި",
   "profile2.headerStripes": "ރޮނގު",
   "profile2.headerGrid": "ގްރިޑް",
-  "safety.hideStrongLanguage": "ގަދަ ބަސްތައް ފޮރުވާ (ކްލިކްކުރަންދެން ފިނިފެންމާކޮށް)",
-  "safety.hiddenWord": "ފޮރުވިފައިވާ ބަހެއް — ދެއްކުމަށް ފިއްތާ",
   "safety.linkWarningTitle": "މި ލިންކް ދާނީ ފެންނަ ތަނަކަށް ނޫން ކަމަށް ވެދާނެ",
   "safety.linkWarningBody": "އެޑްރެހުގައި އެއްގޮތް ފެންނަ އަކުރު އެއްކޮށްފައި ހުރީމާ، އެހެން ސައިޓެއްގެ ނަކަލު ހަދަނީ ކަމަށް ވެދާނެ. އަސްލު އެޑްރެހަކީ:",
   "safety.linkWarningDomain": "ރަޖިސްޓަރީކުރެވިފައިވާ ޑޮމޭން: {domain}",

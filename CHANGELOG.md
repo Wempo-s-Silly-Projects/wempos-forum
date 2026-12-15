@@ -15,6 +15,14 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 - Every browser library in `public/js/vendor-cdn.js` now has to be used: a
   test fails when a pinned or self-hosted vendor file isn't, so dead libraries
   can't pile up. One unused SimpleWebAuthn file was dropped on the way.
+- **Strong language is now part of the word filter, for everyone.** The whole
+  bad-words-next list (English, Spanish, French, German, Polish, Russian,
+  transliterated Russian, Ukrainian and Chinese) gets masked with `#` when
+  something is posted, just like the words on the desk's filter list. It's
+  built in and always on, it doesn't show up in the desk's filter editor, and
+  it only blocks a username when the name contains one of the words as a
+  whole word.
+
 - The CAPTCHA is now **Anubis, built right into the forum's Worker**: there's
   no separate Anubis server to run anymore. Browsers solve a short proof of
   work (a second or two) before their first page and get a pass cookie for 7
@@ -28,6 +36,9 @@ The live version is shown at <https://wempos-forum.com/api/version>.
   people's profiles, and `GET`/`PUT`/`DELETE /api/users/:username/note` are
   gone too. Notes you already wrote aren't deleted: they stay in the
   database and still show up in your own **Download my data** file.
+- The **Hide strong language** setting in Appearance (the per-browser blur)
+  is gone, since the word filter covers those words now.
+
 - **ALTCHA** is gone, along with its `/api/altcha/challenge` route, the
   per-form check under every composer, the `altcha-lib` dependency and the
   `altcha_spent` table (migration 0103). `CAPTCHA` is now `anubis` (default)

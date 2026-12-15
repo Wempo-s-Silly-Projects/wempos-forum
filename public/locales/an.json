@@ -1280,8 +1280,6 @@
   "profile2.headerDots": "Puntos",
   "profile2.headerStripes": "Rayas",
   "profile2.headerGrid": "Quadricula",
-  "safety.hideStrongLanguage": "Amagar o luengache fuerte (difuminau dica que fagas clic)",
-  "safety.hiddenWord": "Parola amagada — preta ta amostrar-la",
   "safety.linkWarningTitle": "Iste vinclo podría no ir an que pareixe",
   "safety.linkWarningBody": "L'adreza mezcla letras que se semellan, asinas que podría imitar unatro puesto. L'adreza real ye:",
   "safety.linkWarningDomain": "Dominio rechistrau: {domain}",

@@ -1280,8 +1280,6 @@
   "profile2.headerDots": "Buline",
   "profile2.headerStripes": "Dungi",
   "profile2.headerGrid": "Grilă",
-  "safety.hideStrongLanguage": "Ascunde limbajul vulgar (estompat până dai clic)",
-  "safety.hiddenWord": "Cuvânt ascuns — apasă pentru a-l afișa",
   "safety.linkWarningTitle": "Este posibil ca acest link să nu ducă unde pare",
   "safety.linkWarningBody": "Adresa amestecă litere asemănătoare, așa că ar putea imita alt site. Adresa reală este:",
   "safety.linkWarningDomain": "Domeniu înregistrat: {domain}",

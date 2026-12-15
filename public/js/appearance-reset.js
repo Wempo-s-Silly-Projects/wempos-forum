@@ -24,8 +24,7 @@
 // high contrast) back to its default in THIS browser. It writes each key's
 // default value (the value its own control writes) rather than removing it
 // (device prefs never ride a removal: wave 5.6 sweep). The theme, the
-// strong-language filter, the tab-title count and every account key are left
-// alone. No network, no new key.
+// tab-title count and every account key are left alone. No network, no new key.
 import { t } from "./i18n.js";
 import { TEXT_SIZE_STORAGE_KEY, applyTextSize } from "./text-size.js";
 import {

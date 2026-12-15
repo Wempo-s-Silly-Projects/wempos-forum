@@ -1280,8 +1280,6 @@
   "profile2.headerDots": "Points",
   "profile2.headerStripes": "Rayures",
   "profile2.headerGrid": "Grille",
-  "safety.hideStrongLanguage": "Masquer le langage grossier (flouté jusqu'au clic)",
-  "safety.hiddenWord": "Mot masqué — appuyez pour l'afficher",
   "safety.linkWarningTitle": "Ce lien ne mène peut-être pas là où il semble",
   "safety.linkWarningBody": "L'adresse mélange des lettres qui se ressemblent et pourrait imiter un autre site. La véritable adresse est :",
   "safety.linkWarningDomain": "Domaine enregistré : {domain}",

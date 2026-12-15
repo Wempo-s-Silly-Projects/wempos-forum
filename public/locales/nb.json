@@ -1280,8 +1280,6 @@
   "profile2.headerDots": "Prikker",
   "profile2.headerStripes": "Striper",
   "profile2.headerGrid": "Rutenett",
-  "safety.hideStrongLanguage": "Skjul grovt språk (uskarpt til du klikker)",
-  "safety.hiddenWord": "Skjult ord — trykk for å vise",
   "safety.linkWarningTitle": "Denne lenken går kanskje ikke dit den ser ut til",
   "safety.linkWarningBody": "Adressen blander bokstaver som ligner hverandre, så den kan etterligne et annet nettsted. Den ekte adressen er:",
   "safety.linkWarningDomain": "Registrert domene: {domain}",

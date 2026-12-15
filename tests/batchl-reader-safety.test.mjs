@@ -18,9 +18,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// Batch L items 1, 2, 4 (client side) and the vendored libraries: the
-// "Hide strong language" blur (device pref, off by default, never touches
-// stored text), the lookalike-host interstitial (punycode + tldts), the
+// Batch L items 2, 4 (client side) and the vendored libraries (item 1, the
+// "Hide strong language" blur, was retired in Dec 2026: its list now lives in
+// the server word filter, see tests/strong-language-filter.test.mjs): the
+// lookalike-host interstitial (punycode + tldts), the
 // franc-min language hint (lang attribute, no network), the click-to-load
 // link preview card (never an image), the one render.js hook, and the
 // verbatim vendor files with their sha256 and REUSE licensing.
@@ -31,39 +32,19 @@ import { readdirSync, readFileSync } from "node:fs";
 import * as constants from "../constants.mjs";
 import { toASCII } from "../public/js/vendor/punycode/punycode.es6.js";
 import { analyzeHost, createLinkWarning, interceptSuspiciousLink, registrableDomain } from "../public/js/link-safety.js";
-import {
-  STRONG_LANGUAGE_LIST_IDS, STRONG_LANGUAGE_STORAGE_KEY, blurStrongLanguage, createStrongLanguageToggle,
-  loadStrongLanguage, readHideStrongLanguage,
-} from "../public/js/strong-language.js";
 import { LANG_DETECT_MIN_CHARS, applyPostLanguage, detectLanguage } from "../public/js/lang-detect.js";
 import { addPreviewButtons, standaloneLink } from "../public/js/link-preview.js";
-import { renderBodyBlocks } from "../public/js/render.js";
 import { FakeNode, findByClass, makeFakeDocument } from "./helpers/fake-dom.mjs";
 import { VENDOR_PINS } from "../public/js/vendor-cdn.js";
 
 const ROOT = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, ROOT), "utf8");
-const tick = () => new Promise((resolve) => setImmediate(resolve));
-const memoryStorage = (entries = {}) => {
-  const map = new Map(Object.entries(entries));
-  return { getItem: (key) => (map.has(key) ? map.get(key) : null), setItem: (key, value) => map.set(key, String(value)), map };
-};
 
 // ---------------------------------------------------------------- vendor
 
 const VENDOR = Object.freeze({
   "public/js/vendor/tldts/index.esm.min.js": "1a5b60685de5e750934fccb85d5759829dd4dc7f6d88a684d33fd01687497208",
   "public/js/vendor/punycode/punycode.es6.js": "8969ae1b78644a33574be197d1a7a9c85b031092f1c1a657d865b7b3c1edd77e",
-  "public/js/vendor/bad-words-next/decode.mjs": "5f5bead412365dcafe55d28ef516faea61a7ac76cba87a998ac6885d7311f400",
-  "public/js/vendor/bad-words-next/en.mjs": "0ab361ba2f07e0fb0697934d7d3afbdc7d82587c8e0bd6e98c6399d0684fdb90",
-  "public/js/vendor/bad-words-next/es.mjs": "fac13ad15ddd048bb322a8bbd2011f5d58118e6d7dd48ced971ba9c20a5c50c6",
-  "public/js/vendor/bad-words-next/fr.mjs": "d5eab9f548f466f4d5d2b317955fde32351656fdeab0da7a3742f292f5ebc3b6",
-  "public/js/vendor/bad-words-next/de.mjs": "9d9f52f68cbdf08abe86eaa8da3b1f1d23f9bb0e92a8f47f9a5e9b38334e65d0",
-  "public/js/vendor/bad-words-next/pl.mjs": "9dd0ccd55c96cb60d2e62e88c4dc454d497d57f9d9a762fc13d5fac471d28760",
-  "public/js/vendor/bad-words-next/ru.mjs": "ab9c8fb4f97e108a6763c2a07b065b654c6ee40cea787b0bec53736b46e2768c",
-  "public/js/vendor/bad-words-next/ru_lat.mjs": "3d020572aea87a9349e9f6da72997500d493903047bb104f53b7e9176895b46e",
-  "public/js/vendor/bad-words-next/ua.mjs": "1f9faa7a2fe2b1db8665293796906e562d80448fcd4476e7e13785d9c34af619",
-  "public/js/vendor/bad-words-next/ch.mjs": "2499cdda0b6ea43adabb5c13cf4b28618c2b577164a7d68d8a1d17aeb3beda0b",
   "public/js/vendor/franc-min/data.js": "8a9e225daa848446d520eefa658cae854bc945a6ae871547603f46f8323f148c",
   "public/js/vendor/franc-min/expressions.js": "228dbf44b56563664e528471f65145fb85a371aea5f8a9d222602cbde8706dc3",
 });
@@ -76,8 +57,8 @@ test("each vendored library file is the upstream release, byte for byte", () => 
 });
 
 test("vendor-cdn.js pins every file of each reader-safety library as MIT", () => {
-  // tldts (Rémi Berson), punycode (Mathias Bynens), bad-words-next (Void Resort), franc-min (Titus Wormer).
-  for (const folder of ["tldts", "punycode", "bad-words-next", "franc-min"]) {
+  // tldts (Rémi Berson), punycode (Mathias Bynens), franc-min (Titus Wormer).
+  for (const folder of ["tldts", "punycode", "franc-min"]) {
     const rows = VENDOR_PINS.filter(([path]) => path.startsWith(folder + "/"));
     assert.ok(rows.length > 0, folder);
     for (const [path, , , license] of rows) assert.equal(license, "MIT", path);
@@ -86,10 +67,12 @@ test("vendor-cdn.js pins every file of each reader-safety library as MIT", () =>
 
 test("package.json gains no browser library (vendored files only); no runtime CDN in the new modules", () => {
   const pkg = JSON.parse(read("package.json"));
-  for (const name of ["tldts", "punycode", "bad-words-next", "franc-min"]) {
+  // bad-words-next is a SERVER dependency now (the word filter's built-in
+  // strong-language list), never shipped to the browser.
+  for (const name of ["tldts", "punycode", "franc-min"]) {
     assert.equal(pkg.dependencies?.[name], undefined, name);
   }
-  for (const file of ["link-safety.js", "strong-language.js", "lang-detect.js", "link-preview.js", "render.js"]) {
+  for (const file of ["link-safety.js", "lang-detect.js", "link-preview.js", "render.js"]) {
     for (const url of read("public/js/" + file).match(/https?:\/\/[^\s"'`)<>]+/g) ?? []) {
       assert.equal(new URL(url).hostname, "www.gnu.org", file + ": " + url);
     }
@@ -162,84 +145,16 @@ test("createLinkWarning: Continue opens the original href with noopener; Go back
   assert.equal(again.getAttribute("role"), "alertdialog");
 });
 
-// ---------------------------------------------------------------- strong language
+// ---------------------------------------------------------------- strong language (retired)
 
-test("Hide strong language is a device pref, off by default, stored as on/off", () => {
-  assert.equal(readHideStrongLanguage(memoryStorage()), false);
-  assert.equal(readHideStrongLanguage(null), false);
-  assert.equal(readHideStrongLanguage({ getItem() { throw new Error("blocked"); } }), false);
-  const storage = memoryStorage();
-  const toggle = createStrongLanguageToggle(makeFakeDocument(), storage);
-  const box = toggle.querySelector("input");
-  assert.equal(box.checked, false);
-  box.checked = true;
-  box.dispatch("change");
-  assert.equal(storage.map.get(STRONG_LANGUAGE_STORAGE_KEY), "on");
-  assert.equal(readHideStrongLanguage(storage), true);
-});
-
-test("the matcher loads every vendored list (multi-language)", async () => {
-  assert.deepEqual([...STRONG_LANGUAGE_LIST_IDS].sort(), ["ch", "de", "en", "es", "fr", "pl", "ru", "ru_lat", "ua"]);
-  const matcher = await loadStrongLanguage();
-  const hit = (text) => matcher.ranges(text).map(([start, end]) => text.slice(start, end));
-  assert.deepEqual(hit("well fuck this"), ["fuck"]);
-  assert.deepEqual(hit("Sh1t, the f*ck? FUCKING great."), ["Sh1t", "FUCKING"]);
-  assert.deepEqual(hit("das ist scheiße"), ["scheiße"]);
-  assert.deepEqual(hit("какой пиздец"), ["пиздец"]);
-  assert.deepEqual(hit("a classic assessment of grass"), []);
-});
-
-function bodyArticle(document, texts) {
-  const article = new FakeNode("div");
-  for (const text of texts) {
-    const p = new FakeNode("p");
-    p.append(document.createTextNode(text));
-    article.append(p);
-  }
-  return article;
-}
-
-test("blurStrongLanguage wraps matched words in click-to-reveal spans, keeps the text, skips code", async () => {
-  const document = makeFakeDocument();
-  const matcher = await loadStrongLanguage();
-  const article = bodyArticle(document, ["what the fuck is this", "clean line"]);
-  const code = new FakeNode("code");
-  code.append(document.createTextNode("fuck()"));
-  article.append(code);
-  const before = article.textContent;
-  assert.equal(blurStrongLanguage(document, article, matcher), 1);
-  assert.equal(article.textContent, before, "the visible text is the same characters");
-  const span = findByClass(article, "strong-language");
-  assert.equal(span.getAttribute("role"), "button");
-  assert.equal(span.getAttribute("tabindex"), "0");
-  span.dispatch("click");
-  assert.ok(span.classList.contains("is-revealed"));
-  assert.equal(span.getAttribute("role"), null);
-  assert.equal(blurStrongLanguage(document, article, matcher), 0, "idempotent");
-});
-
-test("profanity blur never changes stored text: renderBodyBlocks with the pref on leaves post.body untouched", async () => {
-  const storage = memoryStorage({ [STRONG_LANGUAGE_STORAGE_KEY]: "on" });
-  const original = globalThis.localStorage;
-  Object.defineProperty(globalThis, "localStorage", { value: storage, configurable: true, writable: true });
-  try {
-    const document = makeFakeDocument();
-    const post = Object.freeze({ id: 7, body: "this is fucking great\n\nsecond paragraph" });
-    const article = new FakeNode("article");
-    renderBodyBlocks(post, document, article);
-    for (let i = 0; i < 20; i += 1) await tick();
-    assert.equal(post.body, "this is fucking great\n\nsecond paragraph");
-    assert.ok(findByClass(article, "strong-language"), "the hook blurred the rendered word");
-  } finally {
-    Object.defineProperty(globalThis, "localStorage", { value: original, configurable: true, writable: true });
-  }
-});
-
-test("the chat widget body and the settings panel are wired; render.js carries exactly one reader-safety hook", () => {
+test("the Hide strong language setting is gone from the client; render.js carries exactly one reader-safety hook", () => {
   const render = read("public/js/render.js");
   assert.equal(render.match(/(?<!function )applyReaderSafety\(/g)?.length, 1);
-  assert.match(read("public/js/chat-widget-gifs.js"), /applyStrongLanguageBlur\(node\)/);
-  assert.match(read("public/js/routes/feed.js"), /createStrongLanguageToggle\(document, storage\)/);
+  assert.throws(() => read("public/js/strong-language.js"), /ENOENT/);
+  for (const file of ["public/js/render.js", "public/js/chat-widget-gifs.js", "public/js/routes/feed.js", "public/styles.css", "public/index.html", "public/js/vendor-cdn.js"]) {
+    assert.doesNotMatch(read(file), /strong-language|StrongLanguage|bad-words-next/, file);
+  }
+  assert.equal(VENDOR_PINS.some(([path]) => path.startsWith("bad-words-next/")), false);
 });
 
 // ---------------------------------------------------------------- language hint
@@ -321,7 +236,7 @@ test("addPreviewButtons: a refused preview shows the translated fallback, not an
 // ---------------------------------------------------------------- i18n
 
 const SAFETY_KEYS = [
-  "safety.hideStrongLanguage", "safety.hiddenWord", "safety.linkWarningTitle", "safety.linkWarningBody",
+  "safety.linkWarningTitle", "safety.linkWarningBody",
   "safety.linkWarningDomain", "safety.linkWarningBack", "safety.linkWarningContinue",
   "safety.previewShow", "safety.previewUnavailable", "safety.previewLabel",
 ];

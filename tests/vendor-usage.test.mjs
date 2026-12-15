@@ -115,7 +115,9 @@ test("every pinned and self-hosted vendor file is used by the forum", () => {
 
 test("the usage check itself sees a dead entry, a template import and a nested import", () => {
   assert.equal(namedByForum("definitely-not-used.js"), false);
-  assert.ok(templates.some((pattern) => pattern.test("bad-words-next/en.mjs")), "strong-language.js's template import");
+  // The one template import (strong-language.js, bad-words-next) went with
+  // the Hide strong language setting; any future one must still name a pin.
+  for (const pattern of templates) assert.ok(VENDOR_PINS.some(([path]) => pattern.test(path)), String(pattern));
   assert.ok(vendorReferences("altcha-lib/v1/index.js").includes("altcha-lib/v1/helpers.js") || !VENDOR_PINS.some(([path]) => path === "altcha-lib/v1/index.js"));
   assert.ok(vendorReferences("katex/katex.min.css").includes("katex/fonts/KaTeX_Main-Regular.woff2"));
 });

@@ -1280,8 +1280,6 @@
   "profile2.headerDots": "Tačkice",
   "profile2.headerStripes": "Pruge",
   "profile2.headerGrid": "Mreža",
-  "safety.hideStrongLanguage": "Sakrij grube riječi (zamućene dok ne kliknete)",
-  "safety.hiddenWord": "Skrivena riječ — pritisnite za prikaz",
   "safety.linkWarningTitle": "Ovaj link možda ne vodi tamo gdje izgleda",
   "safety.linkWarningBody": "Adresa miješa slova koja izgledaju slično, pa može oponašati drugu stranicu. Stvarna adresa je:",
   "safety.linkWarningDomain": "Registrovana domena: {domain}",

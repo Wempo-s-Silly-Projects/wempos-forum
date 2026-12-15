@@ -35,7 +35,7 @@ import { publicRole } from "./core/roles.mjs";
 import { publicChainSql } from "./core/visibility.mjs";
 import { normalizeBannerColor, normalizeProfileAccent, normalizeProfileColorInput, PROFILE_ACCENTS, PROFILE_BANNER_COLORS, normalizeSocialHandle, SOCIAL_PLATFORMS, socialsFromRow, userByUsernameKey } from "./core/shapers.mjs";
 import { applyWordFilter, containsFilteredWord, normalizeUsernameForFilter } from "./filter.mjs";
-import { filterWords } from "./filterstore.mjs";
+import { deskFilterWords, filterWords } from "./filterstore.mjs";
 // v4.0 plan 3, Task 2: the avatar lifecycle (upload, serve, moderation queue)
 // moved to its topic module — the dispatcher keeps registering these two.
 import { handleAvatarReadRoute, handleAvatarUploadRoute } from "./avatars.mjs";
@@ -213,7 +213,7 @@ async function handleProfileUpdateRoute(request, env, url, path, method) {
         // strict checks — the word filter's masked form must survive intact
         // AND the stitched/leet-normalized form must contain no entry.
         if (applyWordFilter(value, filterWords(env)) !== value ||
-            containsFilteredWord(normalizeUsernameForFilter(value), filterWords(env))) {
+            containsFilteredWord(normalizeUsernameForFilter(value), deskFilterWords(env))) {
           throw new HttpError(400, "That " + key + " name can't be used here.");
         }
         socials[key] = value;

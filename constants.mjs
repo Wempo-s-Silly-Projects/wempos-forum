@@ -241,7 +241,7 @@ export const WAVESURFER_STYLE_HASH = "sha256-/wNXXQM7c2ofBcjrAABoSS5Ibbo1K6dLnom
 // its /npm/ path, and the hash of the inline import map in public/index.html
 // (rewritten by scripts/vendor-importmap.mjs, pinned by tests/vendor-cdn.test.mjs).
 export const VENDOR_CDN_SOURCE = "https://cdn.jsdelivr.net/npm/";
-export const VENDOR_IMPORT_MAP_HASH = "sha256-ofAQ/kGdp2d3U3Kz6M2iXD4SClXy2J20m955sHzcCBo=";
+export const VENDOR_IMPORT_MAP_HASH = "sha256-yT+xs6aeGZRJdDw/GZQ/n4JqbdZUI/XY9plfrFyxKWo=";
 
 export const STATIC_HTML_PAGES = Object.freeze(["/offline.html", "/maintenance.html"]);
 

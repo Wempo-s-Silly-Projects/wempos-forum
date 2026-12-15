@@ -1280,8 +1280,6 @@
   "profile2.headerDots": "نقاط",
   "profile2.headerStripes": "خطوط",
   "profile2.headerGrid": "شبكة",
-  "safety.hideStrongLanguage": "إخفاء الألفاظ النابية (مموّهة حتى تنقر)",
-  "safety.hiddenWord": "كلمة مخفية — اضغط لإظهارها",
   "safety.linkWarningTitle": "قد لا يقودك هذا الرابط إلى حيث يبدو",
   "safety.linkWarningBody": "يخلط العنوان بين حروف متشابهة، لذا قد ينتحل موقعًا آخر. العنوان الحقيقي هو:",
   "safety.linkWarningDomain": "النطاق المسجّل: {domain}",

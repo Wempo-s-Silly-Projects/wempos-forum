@@ -1280,8 +1280,6 @@
   "profile2.headerDots": "ドット",
   "profile2.headerStripes": "ストライプ",
   "profile2.headerGrid": "グリッド",
-  "safety.hideStrongLanguage": "強い言葉を隠す(クリックするまでぼかす)",
-  "safety.hiddenWord": "隠された単語 — 押すと表示",
   "safety.linkWarningTitle": "このリンクは見た目どおりの場所に移動しない可能性があります",
   "safety.linkWarningBody": "このアドレスはよく似た文字を混ぜており、別のサイトを装っている可能性があります。本当のアドレス:",
   "safety.linkWarningDomain": "登録ドメイン: {domain}",

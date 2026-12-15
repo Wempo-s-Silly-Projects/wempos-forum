@@ -423,6 +423,13 @@ function maskSpan(masked, start, end) {
 // the returned range indexes that string.
 function findEntryRange(haystack, entry) {
   if (!entry.regex) return null;
+  // Cheap exact pre-check before the regex exec (the scramble pass calls this
+  // tokens × variants × entries times): a whole-haystack elongation match
+  // starts with the entry's first letter, ends with its last, and is never
+  // shorter than the entry. Same answers, far fewer execs.
+  const { skeleton } = entry;
+  if (haystack.length < skeleton.length || haystack[0] !== skeleton[0] ||
+      haystack[haystack.length - 1] !== skeleton[skeleton.length - 1]) return null;
   const match = entry.regex.exec(haystack);
   if (match && match[0].length === haystack.length) {
     return [match.index, match.index + match[0].length];

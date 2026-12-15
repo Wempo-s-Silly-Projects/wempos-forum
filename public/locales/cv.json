@@ -1280,8 +1280,6 @@
   "profile2.headerDots": "Пӑнчӑсем",
   "profile2.headerStripes": "Йӗрсем",
   "profile2.headerGrid": "Сетка",
-  "safety.hideStrongLanguage": "Хытӑ сӑмахсене пытар (пусиччен тӗтреллӗ)",
-  "safety.hiddenWord": "Пытарнӑ сӑмах — кӑтартма пусӑр",
   "safety.linkWarningTitle": "Ку каҫӑ курӑннӑ вырӑна илсе каймасан та пултарать",
   "safety.linkWarningBody": "Адресра пӗр евӗрлӗ саспаллисем хутӑшнӑ, ҫавӑнпа вӑл урӑх сайт евӗр пулма пултарать. Чӑн адрес:",
   "safety.linkWarningDomain": "Регистрациленӗ домен: {domain}",

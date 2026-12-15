@@ -1280,8 +1280,6 @@
   "profile2.headerDots": "ነጥቦች",
   "profile2.headerStripes": "መስመሮች",
   "profile2.headerGrid": "ፍርግርግ",
-  "safety.hideStrongLanguage": "ጠንካራ ቋንቋን ደብቅ (እስኪጫኑ ድረስ ይደበዝዛል)",
-  "safety.hiddenWord": "የተደበቀ ቃል — ለማሳየት ይጫኑ",
   "safety.linkWarningTitle": "ይህ አገናኝ ወደሚመስለው ቦታ ላይሄድ ይችላል",
   "safety.linkWarningBody": "አድራሻው ተመሳሳይ የሚመስሉ ፊደሎችን ያቀላቅላል፣ ስለዚህ ሌላ ጣቢያን ሊያስመስል ይችላል። ትክክለኛው አድራሻ፦",
   "safety.linkWarningDomain": "የተመዘገበ ጎራ፦ {domain}",

@@ -1280,8 +1280,6 @@
   "profile2.headerDots": "Punts",
   "profile2.headerStripes": "Ratlles",
   "profile2.headerGrid": "Quadrícula",
-  "safety.hideStrongLanguage": "Amaga el llenguatge fort (difuminat fins que hi facis clic)",
-  "safety.hiddenWord": "Paraula amagada — prem per mostrar-la",
   "safety.linkWarningTitle": "Aquest enllaç podria no anar on sembla",
   "safety.linkWarningBody": "L'adreça barreja lletres que s'assemblen, així que podria imitar un altre lloc. L'adreça real és:",
   "safety.linkWarningDomain": "Domini registrat: {domain}",

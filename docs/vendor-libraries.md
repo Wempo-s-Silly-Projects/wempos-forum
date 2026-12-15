@@ -118,7 +118,6 @@ committed or deployed. (`pnpm vendor:fetch` runs it on its own.)
 | [@zxcvbn-ts/language-common](https://www.jsdelivr.com/package/npm/@zxcvbn-ts/language-common?version=4.2.0) | 4.2.0 | MIT AND ODC-By-1.0 AND CC-BY-4.0 | `zxcvbn-ts/language-common.js` |
 | [@zxcvbn-ts/language-en](https://www.jsdelivr.com/package/npm/@zxcvbn-ts/language-en?version=4.1.2) | 4.1.2 | MIT AND ODC-By-1.0 AND CC-BY-4.0 | `zxcvbn-ts/language-en.js` |
 | [ansi_up](https://www.jsdelivr.com/package/npm/ansi_up?version=6.0.6) | 6.0.6 | MIT | `ansi_up.js` |
-| [bad-words-next](https://www.jsdelivr.com/package/npm/bad-words-next?version=3.2.0) | 3.2.0 | MIT | `bad-words-next/` (10 files) |
 | [bidi-js](https://www.jsdelivr.com/package/npm/bidi-js?version=1.1.0) | 1.1.0 | MIT | `bidi.js` |
 | [browser-image-compression](https://www.jsdelivr.com/package/npm/browser-image-compression?version=2.0.2) | 2.0.2 | MIT | `browser-image-compression.mjs` |
 | [canvas-confetti](https://www.jsdelivr.com/package/npm/canvas-confetti?version=1.9.4) | 1.9.4 | ISC | `confetti.browser.js` |

@@ -23,7 +23,7 @@
 // profiles group from api/avatars.mjs.)
 import { unreadCount } from "./notifications.mjs";
 import { applyWordFilter, containsFilteredWord, normalizeUsernameForFilter } from "./filter.mjs";
-import { filterWords } from "./filterstore.mjs";
+import { deskFilterWords, filterWords } from "./filterstore.mjs";
 import { createSession, assertNetworkNotBanned, readSession, requireCsrf, requireUser } from "./core/auth.mjs";
 import { assertMaintenanceLoginAllowed } from "./core/maintenance-state.mjs";
 import { sessionCookie } from "./core/cookies.mjs";
@@ -198,7 +198,7 @@ async function handleFirstAdminSetupRoute(request, env, url, path, method) {
     // identity check as registration (masked form intact + normalized form
     // clean), so the setup path can't mint a filtered-word owner name.
     if (applyWordFilter(credentials.username, filterWords(env)) !== credentials.username ||
-        containsFilteredWord(normalizeUsernameForFilter(credentials.username), filterWords(env))) {
+        containsFilteredWord(normalizeUsernameForFilter(credentials.username), deskFilterWords(env))) {
       throw new HttpError(400, "that username isn't allowed.");
     }
     const suppliedKey = typeof body.setupKey === "string" ? body.setupKey : "";
@@ -241,7 +241,7 @@ async function handleRegistrationRoute(request, env, url, path, method) {
     // The whole-word check plus the collapsed/leet-normalized substring
     // check: "p_e_n_i_s" and "pen1s" don't survive either (v2.5 fix).
     if (applyWordFilter(credentials.username, filterWords(env)) !== credentials.username ||
-        containsFilteredWord(normalizeUsernameForFilter(credentials.username), filterWords(env))) {
+        containsFilteredWord(normalizeUsernameForFilter(credentials.username), deskFilterWords(env))) {
       throw new HttpError(400, "that username isn't allowed.");
     }
     const user = await storeUser(env, credentials, "member");

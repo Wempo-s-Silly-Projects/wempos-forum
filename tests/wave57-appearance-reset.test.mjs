@@ -36,7 +36,10 @@ import {
 } from "../public/js/reading-comfort.js";
 import { CONTRAST_STORAGE_KEY, HIGH_CONTRAST_CLASS } from "../public/js/high-contrast.js";
 import { TAB_UNREAD_STORAGE_KEY } from "../public/js/tab-unread.js";
-import { STRONG_LANGUAGE_STORAGE_KEY } from "../public/js/strong-language.js";
+// The retired "Hide strong language" device key (Dec 2026: the server word
+// filter covers it now). A stale value in an old browser is not a display
+// choice, so Reset appearance still leaves it alone.
+const STRONG_LANGUAGE_STORAGE_KEY = "forum-hide-strong-language";
 import { THEME_STORAGE_KEY } from "../public/js/theme.js";
 import { t } from "../public/js/i18n.js";
 import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.mjs";
@@ -94,7 +97,7 @@ const assertPageReset = (doc) => {
   assert.equal(root.classList.contains(HIGH_CONTRAST_CLASS), false);
 };
 
-test("the six display keys, frozen; the theme, tab count and strong-language filter are not among them", () => {
+test("the six display keys, frozen; the theme, tab count and retired strong-language key are not among them", () => {
   assert.deepEqual([...APPEARANCE_KEYS], Object.keys(EXPECTED_DEFAULTS));
   assert.ok(Object.isFrozen(APPEARANCE_KEYS));
   for (const key of [THEME_STORAGE_KEY, TAB_UNREAD_STORAGE_KEY, STRONG_LANGUAGE_STORAGE_KEY]) {
@@ -145,7 +148,7 @@ test("button + status: clicking resets storage, unticks boxes, picks each select
   const size = select(["default", "large", "larger"], "larger");
   const underline = checkbox(true);
   const contrast = select(["auto", "on", "off"], "on");
-  // The strong-language filter is a content choice: [data-reset="keep"].
+  // Any control marked [data-reset="keep"] is left alone.
   const keep = new FakeNode("label");
   keep.setAttribute("data-reset", "keep");
   const strong = checkbox(true);
@@ -175,11 +178,11 @@ test("button + status: clicking resets storage, unticks boxes, picks each select
   assert.equal(status.textContent, t("feed.appearanceResetDone"));
 });
 
-test("wiring: one Appearance panel carries every display control, the kept filter, then the reset", () => {
+test("wiring: one Appearance panel carries every display control, then the reset", () => {
   const feed = read("public/js/routes/feed.js");
   assert.match(feed, /import \{ createAppearanceReset \} from "\.\.\/appearance-reset\.js";/);
-  assert.match(feed, /strongLanguage\.dataset\.reset = "keep";\n\s*appearance\.append\(strongLanguage\);/);
-  assert.match(feed, /appearance\.append\(strongLanguage\);\n[^\n]*\n\s*appearance\.append\(createAppearanceReset\(document, storage, appearance\)\);/);
+  assert.doesNotMatch(feed, /strongLanguage|strong-language/);
+  assert.match(feed, /readingComfort\.contrastHelp[^\n]*\n[^\n]*\n\s*appearance\.append\(createAppearanceReset\(document, storage, appearance\)\);/);
   assert.match(read("public/styles.css"), /\.appearance-reset \{/);
   assert.match(read("public/index.html"), /<link rel="modulepreload" href="\/js\/appearance-reset\.js">/);
 });

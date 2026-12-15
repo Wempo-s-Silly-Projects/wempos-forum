@@ -1280,8 +1280,6 @@
   "profile2.headerDots": "Τελείες",
   "profile2.headerStripes": "Ρίγες",
   "profile2.headerGrid": "Πλέγμα",
-  "safety.hideStrongLanguage": "Απόκρυψη χυδαίας γλώσσας (θολή μέχρι να κάνετε κλικ)",
-  "safety.hiddenWord": "Κρυφή λέξη — πατήστε για εμφάνιση",
   "safety.linkWarningTitle": "Αυτός ο σύνδεσμος ίσως δεν οδηγεί εκεί που φαίνεται",
   "safety.linkWarningBody": "Η διεύθυνση αναμειγνύει όμοια γράμματα, οπότε μπορεί να μιμείται άλλον ιστότοπο. Η πραγματική διεύθυνση είναι:",
   "safety.linkWarningDomain": "Καταχωρισμένος τομέας: {domain}",
