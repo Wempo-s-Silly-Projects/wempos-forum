@@ -21,7 +21,7 @@ For the bigger picture read [docs/architecture.md](docs/architecture.md).
 | `worker.mjs` | The Worker entry. Routes `/api/*` to the handlers in `api/`, serves `public/` as static assets, and re-exports what tests import. |
 | `constants.mjs` | Shared SQL and constants used by the worker and tests. |
 | `api/*.mjs` | One module per feature area (`posts-feed.mjs`, `replies.mjs`, `chat.mjs`, `notifications.mjs`, `moderation.mjs`, ...). Each exports a `handle…Routes` function. |
-| `api/core/` | Shared leaves: `auth.mjs` (sessions, CSRF), `visibility.mjs`, `http.mjs`, `roles.mjs`, `crypto.mjs`, `passwords.mjs`, `error-codes.mjs`, `cursors.mjs`, `shapers.mjs`, `images.mjs`, `spoilers.mjs`, `totp.mjs`. |
+| `api/core/` | Shared leaves: `auth.mjs` (sessions, CSRF), `visibility.mjs`, `http.mjs`, `roles.mjs`, `crypto.mjs`, `passwords.mjs`, `error-codes.mjs`, `shapers.mjs`, `images.mjs`, `spoilers.mjs`, `totp.mjs`. |
 | `api/vendor/` | `db.mjs`, `http.mjs` — **never touch** (see AGENTS.md). |
 | `public/index.html` | The single page shell. |
 | `public/js/` | Browser code. `app.js` boots, `router.js` maps paths to views, `routes/` holds the page views, `desk/` the moderation desk, `api.js` the fetch wrapper, `i18n.js` translations, plus one small module per feature. |
