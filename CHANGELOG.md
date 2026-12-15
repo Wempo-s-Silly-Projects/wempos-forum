@@ -24,6 +24,10 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 ### Removed
 
+- **Private notes.** The "Your private note" box is gone from other
+  people's profiles, and `GET`/`PUT`/`DELETE /api/users/:username/note` are
+  gone too. Notes you already wrote aren't deleted: they stay in the
+  database and still show up in your own **Download my data** file.
 - **ALTCHA** is gone, along with its `/api/altcha/challenge` route, the
   per-form check under every composer, the `altcha-lib` dependency and the
   `altcha_spent` table (migration 0103). `CAPTCHA` is now `anubis` (default)

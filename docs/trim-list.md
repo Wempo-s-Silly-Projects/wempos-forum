@@ -53,7 +53,7 @@ tree (commit f24fff5).
 | 18 | Agent surfaces: MCP, WebMCP, RSS, llms.txt, discovery | overlap | none | keep / drop WebMCP | keep; consider dropping WebMCP | Keep |
 | 19 | Server `unanswered=1` filter with no client view | orphan | none | keep / remove param | keep for old links, or remove | Keep |
 | 20 | Archive page vs Newest view + load older | overlap (naming) | rows: `post_archive` | keep / rename | rename to make its purpose plain | Done: renamed **Deleted posts**; page removed 2026-12-15 (`post_archive` rows kept) |
-| 21 | Private notes on profiles | orphan-ish | rows: `private_notes` | keep / move to More | keep | Keep |
+| 21 | Private notes on profiles | orphan-ish | rows: `private_notes` | keep / move to More | keep | Done: removed 2026-12-15 (`private_notes` rows kept, still in Download my data) |
 | 22 | Who's Online card vs chat widget | overlap | rows: `presence` | keep / merge into chat | keep | Keep |
 
 Total: **22 candidates**. Gaps the owner asked to see are listed at the end.
@@ -332,6 +332,9 @@ Total: **22 candidates**. Gaps the owner asked to see are listed at the end.
 - **Options and cost**: keep (no work); list notes in Settings (new view,
   out of scope in the freeze).
 - **Lean**: keep.
+- **Done:** removed on 2026-12-15. The box, `private-note.js` and
+  `api/private-notes.mjs` are gone; saved notes stay in `private_notes` and
+  in the owner's data export.
 
 ### 22. Who's Online card vs chat widget
 

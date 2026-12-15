@@ -67,7 +67,7 @@ Legend:
 
 | Page | Controls | Where | Who | Notes |
 |---|---|---|---|---|
-| Profile `/users/<name>` | Chat, Block, Follow, Report profile, private note, pinned thread, status form, avatar/banner/CSS editor, wall (post, pin), recent threads | `routes/profile.js:117-290`, `profile-editor.js`, `wall.js` | G M A | Own-profile editing panels stack under the header (many panels, depth 0) |
+| Profile `/users/<name>` | Chat, Block, Follow, Report profile, pinned thread, status form, avatar/banner/CSS editor, wall (post, pin), recent threads | `routes/profile.js:117-290`, `profile-editor.js`, `wall.js` | G M A | Own-profile editing panels stack under the header (many panels, depth 0) |
 | Notifications `/notifications` | Mark all read, open notification, open thread | `notifications.js:185-239` | M | |
 | Saved `/bookmarks` | One filter row (All saved, folders, New folder, boards), remove folder, load more | `routes/feed.js` `createSavedFilterRow`, `bookmark-folders.js`, `saved-boards.js` | M | Trim list #5: folders and boards share one row |
 | Tag index `/tags` | One chip per tag | `routes/pages.js` `renderTagsRoute`, `tags.js` `createTagIndex` | G M | In Browse (trim list gap 1) |

@@ -169,18 +169,8 @@ test("M1: the guarded reply INSERT is served by indexes (no table scan)", async 
 
 // ---------------------------------------------------------------- L1
 
-const putNote = (w, body) =>
-  call(w.env, "/api/users/bob/note", { method: "PUT", body: { body }, session: w.session("alice") });
 const saveSearch = (w, body) =>
   call(w.env, "/api/me/saved-searches", { method: "POST", body, session: w.session("alice") });
-
-test("L1: notes keep line breaks and tabs but refuse other C0/C1 controls with a 400", async () => {
-  const w = await world();
-  assert.equal((await putNote(w, "line one\nline two\tindented")).status, 200);
-  for (const bad of ["a\u0000b", "a\u0001b", "a\rb", "a\u001bb", "a\u007fb", "a\u0085b"]) {
-    assert.equal((await putNote(w, bad)).status, 400, JSON.stringify(bad));
-  }
-});
 
 test("L1: saved-search name and q refuse every C0 control with a 400", async () => {
   const w = await world();

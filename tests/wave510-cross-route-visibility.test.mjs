@@ -61,7 +61,8 @@ const SIDE_FORBIDDEN = { zzblocker: ["BLOCKEDTXT", "zzblocked"], zzblocked: ["BL
 // (guest, members, both pair sides, staff) on every route.
 // Wave 5.47: the viewer's private notes about members (migration 0072) —
 // about alice, the zzblocker pair side and the banned member — reach no one
-// but the viewer: not the subject, not staff, not guests.
+// but the viewer: not the subject, not staff, not guests. The notes feature
+// was removed on 2026-12-15; the rows stay and only the export reads them.
 // Wave 5.48: the viewer's saved searches (migration 0073) — name and query
 // — reach no one but the viewer: not other members, not staff, not guests.
 const OWNER_ONLY = { PRIVATEFOLDERTXT: "viewer", PRIVNOTETXT: "viewer", SAVEDSEARCHTXT: "viewer" };
@@ -374,11 +375,6 @@ function routes(w, member) {
       ["/api/me/following"]);
     // Wave 5.42: the member's own notification preferences and follow state.
     list.push(["/api/me/notification-prefs"], ["/api/users/alice/follow"]);
-    // Wave 5.47: each member's own note reads on the noted subjects (the
-    // banned one included); the others also ask for "their" note about the
-    // viewer, and zzblocker is itself a noted subject.
-    list.push(["/api/users/alice/note"], ["/api/users/zzbanned/note"]);
-    if (member !== "viewer") list.push(["/api/users/viewer/note"]);
     // Wave 5.48: each member's own saved-search list.
     list.push(["/api/me/saved-searches"]);
   }
@@ -464,12 +460,13 @@ test("wave 5.10 sweep: no hidden, banned, wiped, invisible, or block-paired cont
   // list left with thread tags on 2026-12-15: 16 fewer sweeps from here on.)
   // Wave 5.47: + a note-text search and an MCP note-text search for each of
   // the 4 viewers, + 2 note reads for each of the 3 members, + the read on
-  // the viewer for the 2 other members.
-  assert.ok(swept >= 291, "swept " + swept);
+  // the viewer for the 2 other members. (The 8 note reads left with private
+  // notes on 2026-12-15: 8 fewer sweeps from here on.)
+  assert.ok(swept >= 283, "swept " + swept);
   // Wave 5.48: + a saved-search-text search and an MCP one for each of the
   // 4 viewers, + the own saved-search list for each of the 3 members.
   // (/api/traditions/qotd left on 2026-12-15: 4 fewer sweeps from here on.)
-  assert.ok(swept >= 298, "swept " + swept);
+  assert.ok(swept >= 290, "swept " + swept);
   // Wave 5.62: + the settings hub, desk and My posts shells for each of the 4 viewers.
   // 2026-12-15: − /api/week and /week for each of the 4 viewers (the This-week
   // page was removed), so 338 − 8; − the 16 tag sweeps (thread tags removed), so 314;
@@ -477,8 +474,9 @@ test("wave 5.10 sweep: no hidden, banned, wiped, invisible, or block-paired cont
   // − /api/traditions/qotd for each of the 4 viewers (Question of the Day
   // removed), so 306; − the newest-members list for each of the 4 viewers
   // (removed), so 302; − the visible thread's TL;DR for each of the 4 viewers
-  // (TL;DR removed; its stored rows stay seeded so no route may leak them), so 298.
-  assert.ok(swept >= 298, "swept " + swept);
+  // (TL;DR removed; its stored rows stay seeded so no route may leak them), so 298; − the 8 private-note reads
+  // (private notes removed), so 290.
+  assert.ok(swept >= 290, "swept " + swept);
 });
 
 test("wave 5.44 sweep: DM reactions on block-paired content", async () => {
@@ -846,8 +844,6 @@ test("wave 5.42: staff and owner viewers — public faces stay public, private d
     assert.ok(!Object.keys(alice).some((key) => /follow/i.test(key)), label + ": no follower list or count on a profile");
     // Private stores: own rows only, and another member's folder is a 404.
     for (const path of ["/api/me/bookmark-folders", "/api/me/following", "/api/me/notification-prefs",
-      // Wave 5.47: staff have no bypass — a note read is the caller's own row.
-      "/api/users/alice/note", "/api/users/zzblocker/note",
       // Wave 5.48: staff have no bypass — the list is the caller's own rows.
       "/api/me/saved-searches"]) {
       const text = await fetchText(w.env, path, { session });
@@ -867,19 +863,15 @@ test("wave 5.42: staff and owner viewers — public faces stay public, private d
     assert.equal(del.status, 404, label + " deletes the viewer's saved search");
     assertClean(await del.text(), Object.keys(OWNER_ONLY), label + " saved-search delete");
   }
-  assert.equal(swept, 2 * (8 + 3 + 2 + 1)); // 8 faces since /api/traditions/qotd went (2026-12-15)
+  assert.equal(swept, 2 * (8 + 3 + 1)); // 8 faces since /api/traditions/qotd went (2026-12-15); no note reads since private notes went (2026-12-15)
   assert.equal(w.db.prepare("SELECT COUNT(*) AS n FROM saved_searches WHERE id = ?").get(w.savedSearch).n, 1);
   // The data owner reads every private row back (positive control).
   const viewer = forgeSession(w.db, w.id.viewer);
   assert.ok((await fetchText(w.env, "/api/me/bookmark-folders", { session: viewer })).includes("PRIVATEFOLDERTXT"));
   assert.deepEqual(JSON.parse(await fetchText(w.env, "/api/me/notification-prefs", { session: viewer })).muted, ["mention"]);
   assert.deepEqual(JSON.parse(await fetchText(w.env, "/api/users/alice/follow", { session: viewer })), { following: true });
-  // Wave 5.47: the note owner reads every note back, banned and block-paired
-  // subjects included, and the export carries them.
-  for (const [subject, tag] of [["alice", "one"], ["zzblocker", "two"], ["zzbanned", "three"]]) {
-    assert.equal(JSON.parse(await fetchText(w.env, "/api/users/" + subject + "/note", { session: viewer })).note.body,
-      "PRIVNOTETXT " + tag);
-  }
+  // Wave 5.47: the private notes feature is gone (2026-12-15), but the stored
+  // notes stay, and the owner's data export still carries them.
   const exported = JSON.parse(await fetchText(w.env, "/api/me/export", { session: viewer }));
   assert.deepEqual(exported.privateNotes.map((n) => n.body).sort(), ["PRIVNOTETXT one", "PRIVNOTETXT three", "PRIVNOTETXT two"]);
   // Wave 5.48: the owner lists the saved search back and the export carries it.

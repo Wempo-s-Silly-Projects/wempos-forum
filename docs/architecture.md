@@ -49,7 +49,7 @@ paths to feature handlers, one module per area:
 | Area | Modules |
 |---|---|
 | Posts and threads | `posts.mjs`, `posts-feed.mjs`, `posts-write.mjs`, `replies.mjs`, `boards.mjs`, `polls.mjs`, `traditions.mjs`, `thread-locks.mjs`, `thread-mutes.mjs`, `staff-picks.mjs` |
-| People | `profiles.mjs` (also recent threads, header style), `profile-pin.mjs`, `profile-css.mjs`, `user-status.mjs`, `avatars.mjs`, `wall.mjs`, `blocks.mjs`, `follows.mjs`, `private-notes.mjs`, `leaderboard.mjs` |
+| People | `profiles.mjs` (also recent threads, header style), `profile-pin.mjs`, `profile-css.mjs`, `user-status.mjs`, `avatars.mjs`, `wall.mjs`, `blocks.mjs`, `follows.mjs`, `leaderboard.mjs` |
 | Sign-in and accounts | `session.mjs`, `accounts.mjs`, `relay.mjs`, `twofa.mjs`, `account-security.mjs` (signed-in devices), `invites.mjs`, `export.mjs` |
 | Chat | `chat.mjs`, `dm-groups.mjs`, `dm-images.mjs`, `dm-reactions.mjs`, `dm-reports.mjs`, `conversation-search.mjs` |
 | Notifications and saving | `notifications.mjs` (also the notification-type settings), `mentions.mjs`, `subscriptions.mjs`, `bookmarks.mjs`, `bookmark-folders.mjs`, `search.mjs`, `saved-searches.mjs` |
@@ -134,7 +134,7 @@ The newest migrations, and what they add (all create new tables only):
 | `0069_staff_tools.sql` | staff notes, report claims, thread slow mode |
 | `0070_reactions_tags.sql` | DM message reactions, tags and thread tags (the tag tables are dropped by 0101) |
 | `0071_thread_mutes.sql` | muted threads |
-| `0072_private_notes.sql` | private notes about members |
+| `0072_private_notes.sql` | private notes about members (feature removed 2026-12-15; rows kept for the data export) |
 | `0073_saved_searches.sql` | saved searches |
 | `0074_thread_summaries.sql` | thread TL;DR summaries |
 | `0075_thread_locks.sql` | thread locks |

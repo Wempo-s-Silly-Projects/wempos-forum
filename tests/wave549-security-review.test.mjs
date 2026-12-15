@@ -31,7 +31,7 @@ import assert from "node:assert/strict";
 import { makeEnv } from "./helpers/d1.mjs";
 import { call, forgeSession, now, seedPost, seedUser } from "./helpers/seed.mjs";
 import { mutedThreadSql } from "../api/notifications.mjs";
-import { PRIVATE_NOTE_MAX_CHARS, SAVED_SEARCH_NAME_MAX_CHARS } from "../constants.mjs";
+import { SAVED_SEARCH_NAME_MAX_CHARS } from "../constants.mjs";
 
 const ASTRAL = "\u{1F600}"; // one code point, two UTF-16 code units
 
@@ -44,8 +44,6 @@ async function world() {
   return { env, db, id, session };
 }
 const count = (db, table) => db.prepare("SELECT COUNT(*) AS n FROM " + table).get().n;
-const putNote = (w, who, subject, body) =>
-  call(w.env, "/api/users/" + subject + "/note", { method: "PUT", body: { body }, session: w.session(who) });
 const saveSearch = (w, who, body) =>
   call(w.env, "/api/me/saved-searches", { method: "POST", body, session: w.session(who) });
 
@@ -92,9 +90,6 @@ test("saved search DELETE: another member's id answers the same 404 body as an u
 
 test("length checks count UTF-16 units, stricter than the CHECK's code points: astral text is a 400, never a 500", async () => {
   const w = await world();
-  const half = PRIVATE_NOTE_MAX_CHARS / 2;
-  assert.equal((await putNote(w, "alice", "bob", ASTRAL.repeat(half))).status, 200);
-  assert.equal((await putNote(w, "alice", "bob", ASTRAL.repeat(half + 1))).status, 400);
   const nameHalf = SAVED_SEARCH_NAME_MAX_CHARS / 2;
   assert.equal((await saveSearch(w, "alice", { name: ASTRAL.repeat(nameHalf), q: "cats" })).status, 201);
   assert.equal((await saveSearch(w, "alice", { name: ASTRAL.repeat(nameHalf + 1), q: "dogs" })).status, 400);
@@ -112,9 +107,8 @@ test("export: privateNotes and savedSearches are present; there is no thread-mut
 });
 
 // L1 fixed in v5.54: the validators refuse control characters before the INSERT.
-test("a note body, saved-search name or q starting with U+0000 is a 400, not a 500", async () => {
+test("a saved-search name or q starting with U+0000 is a 400, not a 500", async () => {
   const w = await world();
-  assert.equal((await putNote(w, "alice", "bob", "\u0000note")).status, 400);
   assert.equal((await saveSearch(w, "alice", { name: "\u0000name", q: "cats" })).status, 400);
   assert.equal((await saveSearch(w, "alice", { name: "ok", q: "\u0000cats" })).status, 400);
 });

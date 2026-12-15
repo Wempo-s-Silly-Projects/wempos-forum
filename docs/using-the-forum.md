@@ -252,9 +252,7 @@ More things you can do on your own profile:
 - **Pin to profile**: pin one of your own public posts to the top of your
   profile from your recent posts. **Unpin** removes it.
 
-On someone else's profile, signed-in members can **Follow** them and keep
-**Your private note** about them (up to 280 characters). Only you can ever see
-your note: not the member, not other members, not admins.
+On someone else's profile, signed-in members can **Follow** them.
 
 Other members can leave messages on your **wall**, and you can pin the ones
 you like to the top. You can also style your profile with custom CSS. New

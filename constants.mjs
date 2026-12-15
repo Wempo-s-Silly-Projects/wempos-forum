@@ -158,7 +158,6 @@ export const DM_THREAD_LIST_LIMIT = 50;
 export const DM_GROUP_LIST_LIMIT = 50;
 export const DM_IMAGE_TOKEN_PATTERN = /^\[img:[0-9a-f-]{36}\]$/;
 
-export const PRIVATE_NOTE_MAX_CHARS = 280;
 export const PRIVATE_NOTES_MAX = 1000;
 
 export const SAVED_SEARCH_NAME_MAX_CHARS = 40;
