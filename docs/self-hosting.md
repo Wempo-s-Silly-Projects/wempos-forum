@@ -1,7 +1,8 @@
 # Running your own Wempo's Forum
 
-You can run your own copy of Wempo's Forum on your own Cloudflare account.
-A copy is two workers that share one D1 database:
+wanna run your own forum? you can run your own copy of Wempo's Forum on
+your own Cloudflare account :3 a copy is two workers that share one D1
+database:
 
 - **the forum** (this repository), and
 - **Wempo Accounts**, the sign-in site

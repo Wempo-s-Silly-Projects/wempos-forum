@@ -1,9 +1,9 @@
 # Translating Wempo's Forum
 
-Wempo's Forum is free software, and its translations are made by volunteers.
-This guide covers where to translate, how the locale files work, the style
-to keep, and where help is needed most. Maintainers will find the
-translation platform setup at the end.
+Wempo's Forum is free software, and every translation is made by
+volunteers (thank you so much!!). this guide covers where to translate, how
+the locale files work, the style to keep, and where help is needed most.
+maintainers will find the translation platform setup at the end.
 
 ## Where to translate
 

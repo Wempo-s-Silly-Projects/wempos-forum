@@ -1,8 +1,8 @@
 # Contributing to Wempo's Forum
 
-Thanks for wanting to help! Bug fixes, small features, translation fixes and
-doc improvements are all welcome. Please be kind — everyone here follows the
-[Code of Conduct](CODE_OF_CONDUCT.md).
+thanks for wanting to help!! bug fixes, small features, translation fixes
+and doc improvements are all welcome. please be kind; everyone here follows
+the [Code of Conduct](CODE_OF_CONDUCT.md) :3
 
 ## Before you start
 

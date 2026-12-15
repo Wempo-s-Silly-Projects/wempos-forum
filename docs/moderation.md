@@ -1,10 +1,11 @@
 # Moderation desk reference
 
-New to being an admin? Start with the [admin guide](admin-guide.md) for the overview.
+new to being an admin? welcome to the team! start with the
+[admin guide](admin-guide.md) for the overview.
 
-This is for the forum's admins and the owner. Everything here happens on the
-moderation desk, reached from the header once you're signed in with an admin or owner
-account. Members never see these tools.
+this page is for the forum's admins and the owner. everything here happens on
+the moderation desk, which you reach from the header once you're signed in
+with an admin or owner account. members never see these tools.
 
 ## The desk at a glance
 

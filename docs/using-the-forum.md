@@ -70,7 +70,7 @@ language menu.
 | Suggestions | Ideas for the forum, ranked by votes (likes minus dislikes) with #1, #2... numbers. Admins can mark them resolved or declined |
 | Updates | Site news from the admins. Everyone can read and reply; only admins can post |
 
-The front page and each board have two views: **Active** (posts with recent
+the front page and each board have two views: **Active** (posts with recent
 replies come first) and **Newest** (posts in the order they were written).
 The feed shows 20 posts at a time; **Load older posts** brings the next 20.
 Very long posts are folded in the feed behind **Show more**, but the post
@@ -218,8 +218,8 @@ Decisions about your account, like appeal results, always arrive.
 
 ## Chat
 
-When you're signed in, the chat button in the bottom-right corner opens the
-chat panel:
+when you're signed in, the chat button in the bottom-right corner opens the
+chat panel. say hi!
 
 - **Lobby**: one public room for everyone.
 - **Messages**: private direct messages, one-to-one or in groups of up to 10
@@ -240,7 +240,7 @@ Admins and Members. More detail: [Chat and Who's Online](chat-widget.md).
 
 ## Your profile
 
-Your profile shows your avatar, bio, socials, a "Member since"
+your profile is your little corner of the forum! it shows your avatar, bio, socials, a "Member since"
 date, your recent posts, and your milestone badge. Badges go by how much
 you've written (posts plus replies):
 
@@ -328,6 +328,8 @@ Mastodon server and dismissed cards from this browser. Device settings like
 theme, text size and language stay.
 
 ## Staying safe
+
+please look out for yourself and each other:
 
 - **Block** anyone you don't want to hear from.
 - **Report** posts or profiles that break the rules; the admins review every
