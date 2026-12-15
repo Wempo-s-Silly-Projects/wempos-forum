@@ -159,7 +159,7 @@ async function setThreadTags(request, env, postId) {
     throw new HttpError(400, "Only thread roots can have tags.");
   }
   if (Number(post.author_id) !== Number(viewer.id) && !isStaff(viewer)) {
-    throw new HttpError(403, "Only the author or staff can tag this thread.");
+    throw new HttpError(403, "Only the author or an admin can tag this thread.");
   }
   const tagIds = readTagIds(await readJson(request));
   const db = env.FORUM_DB;

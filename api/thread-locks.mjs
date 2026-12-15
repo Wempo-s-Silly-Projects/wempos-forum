@@ -40,7 +40,7 @@ import { THREAD_LOCK_REASON_MAX_CHARS } from "../constants.mjs";
 
 export const THREAD_LOCK_REASON_MAX = THREAD_LOCK_REASON_MAX_CHARS;
 export const THREAD_LOCK_STATUS = 423;
-export const THREAD_LOCK_REFUSAL = "This thread is locked. Only staff can reply.";
+export const THREAD_LOCK_REFUSAL = "This thread is locked. Only admins can reply.";
 export const THREAD_LOCK_CHECK_SQL = "SELECT 1 AS locked FROM thread_locks WHERE post_id = ? LIMIT 1";
 
 const LOCK_ROUTE = /^\/api\/admin\/threads\/([0-9]{1,15})\/lock$/;

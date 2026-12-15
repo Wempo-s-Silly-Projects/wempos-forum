@@ -144,7 +144,7 @@ async function revokeUserBan(db, targetId, modId, request, env) {
   const result = await db.prepare(UNBAN_ACTIVE_UPDATE_SQL)
     .bind(now, modId, reason, Number(active.id), targetId, now).run();
   if (Number(result.meta?.changes) !== 1) {
-    throw new HttpError(409, "This ban was already revoked by another mod.");
+    throw new HttpError(409, "This ban was already revoked by another admin.");
   }
   // IP bans (v3.1): unban restores network access too — but only the rows THIS
   // ban added (another active ban's rows keep their teeth).

@@ -271,7 +271,7 @@ export async function openCase(env, request, input) {
   if (!CASE_OUTCOMES.includes(outcome)) throw new HttpError(400, "Choose removal, warning, ban or permanent ban.");
   const target = await db.prepare("SELECT id, role FROM users WHERE id = ? LIMIT 1").bind(targetId).first();
   if (!target) throw new HttpError(404, "Member not found.");
-  if (isStaffRole(target.role)) throw new HttpError(403, "Staff can't be the target of a case. Demote them first.");
+  if (isStaffRole(target.role)) throw new HttpError(403, "Admins and the owner can't be the target of a case. Demote them first.");
   if (actor.kind === "staff" && Number(actor.id) === Number(targetId)) throw new HttpError(403, "You can't open a case on yourself.");
   const status = input.status === "pending_review" ? "pending_review" : "active";
   const remove = outcome === "removal" || input.removeContent === true;
@@ -610,7 +610,7 @@ async function handleOpenRoute(request, env) {
   const suggestion = suggestOutcome(points);
   const matches = outcome === suggestion.outcome && (outcome !== "ban" || hours === suggestion.hours);
   if (!matches && outcome !== "removal" && !staffNote) {
-    throw new HttpError(400, "You picked something other than the suggestion. Add a staff note saying why.");
+    throw new HttpError(400, "You picked something other than the suggestion. Add an admin note saying why.");
   }
   const shaped = await openCase(env, request, {
     targetId, actor: { kind: "staff", id: session.user.id }, outcome, infractions, hours,
