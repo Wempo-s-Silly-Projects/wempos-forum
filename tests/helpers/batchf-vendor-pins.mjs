@@ -22,8 +22,6 @@
 // account-security batch (upstream bytes, no banner). A changed byte fails
 // tests/batchf-vendor.test.mjs until the pin is deliberately updated.
 export const BATCHF_VENDOR_PINS = Object.freeze({
-  "public/js/vendor/eff-wordlist/wordlist.json":
-    "2356977166b8de4eb3ab328fe584c54f83d6dd7ddd1fb18d56ecb8b801a28556",
   "public/js/vendor/qrcode-generator/qrcode.mjs":
     "ea91d7118a5395289170da848b7c6758b996163bfbccf312591ab65a4911b7c0",
   "public/js/vendor/simplewebauthn-browser/helpers/base64URLStringToBuffer.js":

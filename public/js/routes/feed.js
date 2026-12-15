@@ -63,7 +63,6 @@ import { applyTabUnread, createTabUnreadToggle } from "../tab-unread.js";
 import { createQuietHoursControls } from "../quiet-hours.js";
 import { loadFunExtras } from "../fun-gate.js";
 import { createAppearanceReset } from "../appearance-reset.js";
-import { createBoardRegulars } from "../board-regulars.js";
 import { createDataExportPanel, downloadMyData } from "../data-export.js";
 import { addSectionAnchors, createSettingsFilter } from "../settings-tools.js";
 import { renderModerationHistory } from "../mod-notices.js";
@@ -75,7 +74,7 @@ import {
   syncSettingsGroups,
 } from "../settings-groups.js";
 import { createQotdBanner, createShowcaseGallery } from "../traditions.js";
-import { createNewestMembers, createWeekLink } from "../week.js";
+import { createNewestMembers } from "../newest-members.js";
 import { createOnboardingPanel, renderNewcomerCards } from "../newcomer.js";
 import { createInvitePanel } from "../invite.js";
 import { createFeedViews, feedViewEmptyText, feedViewQuery } from "../feed-views.js";
@@ -131,7 +130,7 @@ function renderHomeContent(session, data, route) {
   }
   // Recent activity (v3.1): the homepage mixes every category, 10 posts at a
   // time (the server's no-board feed page size).
-  if (route.name === "home") renderHomeWeekCard();
+  if (route.name === "home") renderHomeHighlightsCard();
   addHeading(main, route.name === "search" ? t("feed.searchResults") : t("feed.recentActivity"), 2);
   if (route.name === "search") {
     addText(document, main, "p", t("feed.searchResultsFor", { query: route.query }), "muted");
@@ -483,8 +482,6 @@ async function renderCategoryRoute(route, context, version) {
   }
   addHeading(main, board.label, 2);
   addText(document, main, "p", board.blurb, "muted");
-  const regulars = board.staffOnly ? null : createBoardRegulars(document, data.feed.posts);
-  if (regulars) main.append(regulars);
   if (board.slug === "showcase") renderShowcaseGallery();
   // Feed views (wave 33): not on Suggestions, which has its own order.
   if (board.slug !== SUGGESTIONS_BOARD) main.append(createFeedViews(document, "/c/" + board.slug, route.view));
@@ -504,33 +501,31 @@ async function renderCategoryRoute(route, context, version) {
   main.append(older);
 }
 
-// One "This week" card on home (trim list #11): the link to /week (v5.35),
-// today's question (wave 2026-11-21-14) and the newest members share one box
-// above the feed instead of three. The card is appended synchronously (so it
-// keeps its place above the list) and each part fills in after its read,
+// One highlights card on home (trim list #11): today's question (wave
+// 2026-11-21-14) and the newest members share one box above the feed instead
+// of two. (It used to lead with a "This week" link; that page is gone.) The
+// card is appended synchronously (so it keeps its place above the list) and each part fills in after its read,
 // re-checking renderVersion so a fast route switch never paints into the next
 // page. No QOTD today, or a failed read, just leaves that part out.
-function renderHomeWeekCard() {
-  const card = element("section", "home-highlights home-week");
-  const title = addHeading(card, t("week.title"), 2);
-  title.className = "home-week-title";
-  title.id = "home-week-title";
-  card.setAttribute("aria-labelledby", title.id);
-  card.append(createWeekLink(document));
+function renderHomeHighlightsCard() {
+  const card = element("div", "home-highlights");
   const qotdSlot = element("div", "qotd-slot");
   card.append(qotdSlot);
   main.append(card);
   const version = state.renderVersion;
-  api("/api/traditions/qotd").then((data) => {
+  // Both parts can come back empty; an empty box is dropped, not left behind.
+  const dropIfEmpty = () => { if (!card.childNodes.length) card.remove(); };
+  const qotd = api("/api/traditions/qotd").then((data) => {
     if (version !== state.renderVersion) return;
     if (data?.qotd) qotdSlot.append(createQotdBanner(document, data.qotd));
     else qotdSlot.remove();
   }, () => qotdSlot.remove());
-  api("/api/members/newest").then((data) => {
+  const members = api("/api/members/newest").then((data) => {
     if (version !== state.renderVersion) return;
-    const members = createNewestMembers(document, data?.members);
-    if (members) card.append(members);
+    const list = createNewestMembers(document, data?.members);
+    if (list) card.append(list);
   }, () => {});
+  Promise.all([qotd, members]).then(dropIfEmpty);
 }
 
 async function renderShowcaseGallery() {
