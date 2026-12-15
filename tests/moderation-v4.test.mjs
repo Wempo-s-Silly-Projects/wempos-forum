@@ -25,7 +25,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { makeEnv, splitSql } from "./helpers/d1.mjs";
 import { call, forgeSession, now, seedPost, seedUser } from "./helpers/seed.mjs";
-import { activePoints, suggestOutcome } from "../api/core/case-ladder.mjs";
+import { activePoints, suggestOutcome } from "../api/cases.mjs";
 
 const FAKE_KEY = "fake-automod-key-for-tests-only-0000";
 let env, db, member, other, admin, admin2, staff;

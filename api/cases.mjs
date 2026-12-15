@@ -24,17 +24,104 @@
 // row carrying case_id, so every existing ban reader (and the visibility law)
 // keeps working unchanged. Every case write records its effects and holds in
 // the same db.batch that applies them; an overturn undoes only what this
-// case owns (see api/core/holds.mjs).
+// case owns (see the hold helpers below).
 import { applyWordFilter } from "./filter.mjs";
 import { filterWords } from "./filterstore.mjs";
 import { notifyStatement } from "./notifications.mjs";
 import { syncSearchPosts } from "./search-index.mjs";
-import { CASE_REASONS, LADDER, SEVERITY_POINTS, activePoints, suggestOutcome } from "./core/case-ladder.mjs";
 import { assertNotBanned, requireSignedInRead, requireStaff, requireUser } from "./core/auth.mjs";
 import { nowSeconds } from "./core/crypto.mjs";
-import { releaseHoldStatement, restoreIfUnheldStatement } from "./core/holds.mjs";
 import { HttpError, json, rateLimit, readJson, requiredText } from "./core/http.mjs";
 import { publicRole } from "./core/roles.mjs";
+
+// Moderation v4: severity points, the 90-day window and the *suggested*
+// escalation ladder. Staff can always pick something else; nothing here
+// ever applies an outcome on its own.
+
+export const CASE_REASONS = Object.freeze([
+  "spam", "advertising", "harassment", "hate", "nsfw",
+  "personal_info", "ban_evasion", "impersonation", "other",
+]);
+export const SEVERITY_POINTS = Object.freeze({ light: 1, moderate: 3, severe: 6 });
+export const POINTS_WINDOW_SECONDS = 90 * 86400;
+
+// [minimum active points after this case, suggested outcome, ban hours]
+export const LADDER = Object.freeze([
+  [15, "permanent_ban", null],
+  [10, "ban", 30 * 24],
+  [7, "ban", 7 * 24],
+  [5, "ban", 3 * 24],
+  [3, "ban", 24],
+  [1, "warning", null],
+]);
+
+export function suggestOutcome(points) {
+  for (const [min, outcome, hours] of LADDER) {
+    if (points >= min) return { outcome, hours };
+  }
+  return { outcome: "warning", hours: null };
+}
+
+// Points that count: infractions in ACTIVE cases created in the last 90
+// days. Overturned cases count zero; a pending_review case counts zero until
+// staff confirm it (then it counts from its original created_at).
+export async function activePoints(db, userId, now) {
+  const row = await db.prepare(
+    "SELECT ifnull(sum(i.points), 0) AS points FROM mod_infractions i JOIN mod_cases c ON c.id = i.case_id " +
+      "WHERE c.user_id = ? AND c.status = 'active' AND c.created_at > ?",
+  ).bind(userId, now - POINTS_WINDOW_SECONDS).first();
+  return Number(row?.points) || 0;
+}
+
+// Moderation v4 holds: the ownership ledger for content restrictions. A
+// hidden post or reply, or a cleared profile field, can be wanted by several
+// owners at once (two cases, a staff hide, AutoMod, a legacy pre-v4 hide).
+// Each owner keeps one live row; the restriction lifts only when the last
+// live hold is released. Every path that hides content writes its hold in
+// the same batch as the hide (INSERT OR IGNORE against idx_mod_holds_live,
+// so a repeat by the same owner is a no-op).
+
+export const HOLDER_KINDS = Object.freeze(["case", "staff", "automod", "wemposclaude", "legacy"]);
+
+// A hold statement for a post or reply, decided by the row itself.
+export function postHoldStatement(db, postId, holderKind, holderId, now) {
+  return db.prepare(
+    "INSERT OR IGNORE INTO mod_holds (target_kind, target_id, target_field, holder_kind, holder_id, created_at) " +
+      "SELECT CASE WHEN parent_id IS NULL THEN 'post' ELSE 'reply' END, id, NULL, ?, ?, ? " +
+      "FROM posts WHERE id = ? AND visibility = 'hidden' AND staged_at IS NULL",
+  ).bind(holderKind, holderId, now, postId);
+}
+
+// Live holds on one post or reply, oldest first.
+export async function liveHoldsForPost(db, postId) {
+  const rows = (await db.prepare(
+    "SELECT h.id, h.holder_kind, h.holder_id, h.created_at, u.username " +
+      "FROM mod_holds h LEFT JOIN users u ON h.holder_kind = 'staff' AND u.id = h.holder_id " +
+      "WHERE h.target_kind IN ('post', 'reply') AND h.target_id = ? AND h.released_at IS NULL ORDER BY h.id",
+  ).bind(postId).all()).results || [];
+  return rows.map((row) => ({
+    id: Number(row.id),
+    holderKind: row.holder_kind,
+    holderId: row.holder_id === null || row.holder_id === undefined ? null : Number(row.holder_id),
+    holderName: row.username || null,
+    createdAt: new Date(Number(row.created_at) * 1000).toISOString(),
+  }));
+}
+
+export function releaseHoldStatement(db, holdId, actorId, reason, now) {
+  return db.prepare(
+    "UPDATE mod_holds SET released_at = ?, released_by = ?, release_reason = ? WHERE id = ? AND released_at IS NULL",
+  ).bind(now, actorId, reason, holdId);
+}
+
+// Make a post public again only when no live hold remains on it.
+export function restoreIfUnheldStatement(db, postId) {
+  return db.prepare(
+    "UPDATE posts SET visibility = 'public' WHERE id = ? AND visibility = 'hidden' AND staged_at IS NULL " +
+      "AND NOT EXISTS (SELECT 1 FROM mod_holds h WHERE h.target_kind IN ('post', 'reply') " +
+      "AND h.target_id = posts.id AND h.released_at IS NULL)",
+  ).bind(postId);
+}
 
 export const CASE_OUTCOMES = Object.freeze(["removal", "warning", "ban", "permanent_ban"]);
 export const AUTOMOD_CASE_MAX_HOURS = 24;

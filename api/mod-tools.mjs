@@ -34,7 +34,7 @@ import { nowSeconds } from "./core/crypto.mjs";
 import { HttpError, json, rateLimit, readJson } from "./core/http.mjs";
 import { publicRole } from "./core/roles.mjs";
 import { syncSearchPosts } from "./search-index.mjs";
-import { liveHoldsForPost, postHoldStatement, releaseHoldStatement, restoreIfUnheldStatement } from "./core/holds.mjs";
+import { liveHoldsForPost, postHoldStatement, releaseHoldStatement, restoreIfUnheldStatement } from "./cases.mjs";
 
 export const PEEK_LIMIT = 10;
 export const HIDE_RECENT_MAX = 50;

@@ -25,7 +25,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { CASE_REASONS, SEVERITY_POINTS } from "../api/core/case-ladder.mjs";
+import { CASE_REASONS, SEVERITY_POINTS } from "../api/cases.mjs";
 import { CASE_OUTCOMES } from "../api/cases.mjs";
 import {
   DEFAULT_LOCALE, LOCALES, applyDocumentLocale, createTranslator, detectLocale,
