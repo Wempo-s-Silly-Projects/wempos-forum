@@ -3604,7 +3604,7 @@ mark.search-hit {
   }
 }
 
-/* Trim list #14: one toolbar above the replies (Jump to, Fold all, filter). */
+/* Trim list #14: one toolbar above the replies (Jump to, filter). */
 .thread-tools {
   display: flex;
   flex-wrap: wrap;
@@ -3975,10 +3975,7 @@ mark.search-hit {
 /* v4.14 jump to the latest reply; since the trim list the jumps sit in the
    "Jump to" quick row and the toolbar spaces them. */
 .latest-reply-jump { margin: 0; }
-.fold-all-replies { margin: 0; }
-/* v4.17 fold a reply (page view only) and back to the first post. */
-.reply-fold { margin-inline-start: auto; font-size: 0.85em; }
-.post-card[data-folded] > :not(.post-header) { display: none; }
+/* v4.17 back to the first post. */
 .first-post-jump { margin: 0; }
 .my-reply-jump { margin: 0; }
 /* v4.30 next reply from the thread author (page view only). */
@@ -4197,7 +4194,6 @@ mark.search-hit {
   .site-footer p { visibility: hidden; }
   .site-footer [data-source-link] { visibility: visible; }
   .post-card { break-inside: avoid; border: 1px solid #000; }
-  .post-card[data-folded] > * { display: revert !important; }
   .post-body-fold-content { max-height: none !important; overflow: visible !important; mask-image: none !important; }
   a { color: #000 !important; text-decoration: underline; }
   a[href^="http"]::after { content: " (" attr(href) ")"; font-size: 0.85em; word-break: break-all; }

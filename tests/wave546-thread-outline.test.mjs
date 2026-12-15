@@ -283,11 +283,11 @@ test("quick jumps: a short thread gets a Jump to with just them; both parts shar
   assert.ok(parts.every((part) => part.hasAttribute("hidden")));
 });
 
-test("post.js: the four jumps feed the outline; Jump to, Fold all and the filter share one toolbar", () => {
+test("post.js: the four jumps feed the outline; Jump to and the filter share one toolbar", () => {
   const post = read("public/js/routes/post.js");
   assert.match(post, /const quickJumps = \[\n\s*createLatestReplyJump\(/);
   assert.match(post, /accountId: state\.currentUser\?\.id, quickJumps,/);
-  assert.match(post, /const tools = \[outline, foldAll, replyFilter\]\.filter\(Boolean\);/);
+  assert.match(post, /const tools = \[outline, replyFilter\]\.filter\(Boolean\);/);
   assert.match(post, /element\("div", "thread-tools"\)/);
   assert.doesNotMatch(post, /main\.append\((latestJump|myJump|authorJump|firstJump)\)/, "no loose jump buttons");
   const css = read("public/styles.css");

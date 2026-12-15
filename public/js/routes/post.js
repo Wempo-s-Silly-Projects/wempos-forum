@@ -48,7 +48,6 @@ import { createShortcutSheet } from "../shortcut-sheet.js";
 import {
   createFirstPostJump, createLatestReplyJump, createMyReplyJump, createNextAuthorReplyJump,
 } from "../latest-reply.js";
-import { addReplyFolds, createFoldAllToggle, ensureFoldAllToggle } from "../reply-fold.js";
 import { createReplyFilter, refreshReplyFilter } from "../reply-filter.js";
 import { selectedQuoteText } from "../quote-selection.js";
 import { openLightbox } from "../lightbox.js";
@@ -159,12 +158,10 @@ async function renderPostRoute(route, context, version) {
     const outline = createThreadOutline(document, post.replies, replyList, {
       accountId: state.currentUser?.id, quickJumps,
     });
-    // One toolbar (trim list #14): Jump to, Fold all (wave 2026-11-21-22 F2;
-    // long threads only) and the reply filter (wave 5.5 F2; page view only,
-    // nothing stored or sent).
-    const foldAll = createFoldAllToggle(document, replyList, knownReplyTotal(post));
+    // One toolbar (trim list #14): Jump to and the reply filter (wave 5.5
+    // F2; page view only, nothing stored or sent).
     const replyFilter = createReplyFilter(document, replyList, knownReplyTotal(post));
-    const tools = [outline, foldAll, replyFilter].filter(Boolean);
+    const tools = [outline, replyFilter].filter(Boolean);
     if (tools.length) {
       const toolbar = element("div", "thread-tools");
       toolbar.append(...tools);
@@ -174,8 +171,6 @@ async function renderPostRoute(route, context, version) {
     // Thread-author chip (wave 2026-11-21-7 F2): the starter's own replies.
     if (starterId) replyList.dataset.starterId = String(starterId);
     markThreadStarterReplies(document, replyList, post.replies, starterId);
-    // Fold a reply (wave 2026-11-21-12 F2): page-view only, nothing stored.
-    addReplyFolds(document, replyList);
   } else {
     addText(document, main, "p", t("post.noReplies"), "empty-state");
   }
@@ -265,7 +260,6 @@ async function toggleSubReplies(button) {
     if (article) article.after(container);
     const starterId = Number(main.querySelector(".replies-list")?.dataset.starterId);
     markThreadStarterReplies(document, container, page.replies, starterId);
-    addReplyFolds(document, container);
     button.dataset.replyCount = String(page.replies.length);
     button.setAttribute("aria-expanded", "true");
     if (page.replies.length) button.textContent = tn("post.hideReplies", page.replies.length);
@@ -329,7 +323,7 @@ function openAttachmentLightbox(button) {
   openLightbox(attachmentLightbox, button);
 }
 // Wave 24: the detail payload carries one page of replies; an unloaded older
-// page means at least one more, so long threads gate fold-all on that bound.
+// page means at least one more, so long threads gate the reply filter on that bound.
 const knownReplyTotal = (post) => post.replies.length + (post.repliesNextBefore ? 1 : 0);
 
 async function loadOlderReplies(button) {
@@ -347,8 +341,6 @@ async function loadOlderReplies(button) {
   replyList.prepend(fragment);
   if (replyList.dataset.locked === "true") stripReplyControls(replyList);
   markThreadStarterReplies(document, replyList, older.replies, Number(replyList.dataset.starterId));
-  addReplyFolds(document, replyList);
-  ensureFoldAllToggle(document, replyList);
   refreshReplyFilter(replyList);
   if (older.nextBefore) button.dataset.before = String(older.nextBefore);
   else button.remove();
