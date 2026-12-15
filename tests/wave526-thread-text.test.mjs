@@ -105,13 +105,11 @@ test("buildThreadText: excludes anything inside [hidden] (property or attribute)
   wrap.setAttribute("hidden", "");
   cards[2].parentNode.insertBefore(wrap, cards[2]);
   wrap.append(cards[2]);
-  cards[3].setAttribute("data-folded", "");
   const text = buildThreadText(root, { threadId: 7, origin: ORIGIN, siteName: "F" });
   assert.match(text, /Visible reply/);
   assert.doesNotMatch(text, /hiddenprop|Filtered out by property/);
   assert.doesNotMatch(text, /hiddenattr|Filtered out by attribute/);
-  assert.doesNotMatch(text, /Folded body text/);
-  assert.match(text, /folder — /, "a folded reply keeps only its visible header line");
+  assert.match(text, /Folded body text/, "replies no longer fold, so every body is copied");
 });
 
 test("buildThreadText: an unrevealed spoiler stays masked, a revealed one shows its text", () => {

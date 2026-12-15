@@ -27,8 +27,7 @@ import { readFileSync } from "node:fs";
 import { PINS_STORAGE_KEY, pinsKey, readPins, writePins } from "../public/js/chat-pins.js";
 import { postKeyStep } from "../public/js/post-keys.js";
 import { createFirstPostJump, LATEST_JUMP_MIN_REPLIES } from "../public/js/latest-reply.js";
-import { addReplyFolds, FOLD_BUTTON_CLASS } from "../public/js/reply-fold.js";
-import { FakeNode, makeFakeDocument, findByClass, countByClass } from "./helpers/fake-dom.mjs";
+import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.mjs";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const fakeDocument = makeFakeDocument();
@@ -81,58 +80,6 @@ test("J/K: Caps Lock letters still step; modifiers still block", () => {
   assert.equal(postKeyStep(keyEvent(undefined)), 0);
 });
 
-// --- F2: fold a reply ----------------------------------------------------------------
-
-const replyCard = (id) => {
-  const card = new FakeNode("article");
-  card.className = "post-card";
-  card.dataset.postId = String(id);
-  const header = new FakeNode("header");
-  header.className = "post-header";
-  const body = new FakeNode("div");
-  body.className = "post-body";
-  card.append(header, body);
-  return card;
-};
-
-test("fold: every reply card gets one Fold toggle in its header, idempotently", () => {
-  const list = new FakeNode("div");
-  list.append(replyCard(1), replyCard(2));
-  addReplyFolds(fakeDocument, list);
-  addReplyFolds(fakeDocument, list);
-  assert.equal(countByClass(list, FOLD_BUTTON_CLASS), 2);
-  const button = findByClass(list, FOLD_BUTTON_CLASS);
-  assert.equal(button.type, "button");
-  assert.equal(button.getAttribute("aria-pressed"), "false");
-  assert.ok(button.textContent.length > 0);
-  assert.equal(button.parentNode.className, "post-header");
-  assert.doesNotThrow(() => addReplyFolds(fakeDocument, null));
-});
-
-test("fold: the toggle folds and unfolds its own card only, label unchanged", () => {
-  const list = new FakeNode("div");
-  const [one, two] = [replyCard(1), replyCard(2)];
-  list.append(one, two);
-  addReplyFolds(fakeDocument, list);
-  const button = findByClass(one, FOLD_BUTTON_CLASS);
-  const label = button.textContent;
-  button.dispatch("click");
-  assert.equal(one.hasAttribute("data-folded"), true);
-  assert.equal(two.hasAttribute("data-folded"), false);
-  assert.equal(button.getAttribute("aria-pressed"), "true");
-  assert.equal(button.textContent, label, "aria-pressed alone carries the state");
-  button.dispatch("click");
-  assert.equal(one.hasAttribute("data-folded"), false);
-  assert.equal(button.getAttribute("aria-pressed"), "false");
-});
-
-test("fold: wired on every reply paint and hidden by CSS, nothing stored", () => {
-  const post = read("public/js/routes/post.js");
-  assert.equal((post.match(/addReplyFolds\(document, /g) ?? []).length, 3, "first paint, sub-replies, older replies");
-  assert.match(read("public/styles.css"), /\.post-card\[data-folded\] > :not\(\.post-header\) \{ display: none; \}/);
-  assert.doesNotMatch(read("public/js/reply-fold.js"), /localStorage|sessionStorage|api\(/);
-});
-
 // --- F3: back to the first post -------------------------------------------------------
 
 test("first-post jump: long threads only, focuses the root card at click time", () => {
@@ -151,7 +98,7 @@ test("first-post jump: long threads only, focuses the root card at click time", 
 // --- i18n: every new key in all 21 locales -------------------------------------------
 
 test("i18n: wave-12 keys exist and are translated in every locale", () => {
-  const keys = ["post.foldReply", "post.foldReplyTitle", "post.firstPost"];
+  const keys = ["post.firstPost"];
   const en = JSON.parse(read("public/locales/en.json"));
   const locales = ["ar", "de", "es", "fr", "he", "hi", "id", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr", "uk", "vi", "zh-Hans", "zh-Hant",
     "bg", "bn", "ca", "cs", "da", "el", "fa", "fi", "fil", "hr", "hu", "ms", "nb", "ro", "sk", "sr", "sv", "sw", "ta", "ur"];

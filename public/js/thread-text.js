@@ -21,9 +21,8 @@
 // Save thread as text (wave 5.26 F1, client-only). The file is built only
 // from the post cards the thread page already shows: anything inside
 // [hidden] (collapsed groups) or [data-filtered-out] (replies the reply
-// filter hides) is skipped, a folded reply keeps only its
-// header line, and an unrevealed spoiler stays as the spoiler mask. Nothing
-// is fetched or stored; the text is handed to the browser as a Blob download
+// filter hides) is skipped, and an unrevealed spoiler stays as the spoiler
+// mask. Nothing is fetched or stored; the text is handed to the browser as a Blob download
 // and the object URL is revoked afterwards.
 import { t } from "./i18n.js";
 import { postPermalink } from "./copy-link.js";
@@ -90,7 +89,7 @@ export function formatLocalDate(value) {
 function cardEntry(card) {
   const time = card.querySelector("time.post-time");
   const name = card.querySelector(".author-name");
-  const body = card.hasAttribute("data-folded") ? "" : Array.from(card.children)
+  const body = Array.from(card.children)
     .filter((child) => classTokens(child).some((name) => BODY_CLASSES.has(name)) && !isHiddenNode(child))
     .map(blockText).join("\n").trim();
   return {

@@ -94,8 +94,7 @@ test("print never hides the thread title, the posts, their authors or their date
   }
 });
 
-test("print unfolds folded replies and clipped long posts", () => {
-  assert.match(declarationsFor(".post-card[data-folded] > *"), /display\s*:\s*revert\s*!important/);
+test("print unclips long posts", () => {
   const clipped = declarationsFor(".post-body-fold-content");
   assert.match(clipped, /max-height\s*:\s*none\s*!important/);
   assert.match(clipped, /mask-image\s*:\s*none\s*!important/);
