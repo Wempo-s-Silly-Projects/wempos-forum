@@ -150,7 +150,7 @@ async function handleHideRecentRoute(request, env, path, method) {
   const ids = (picked.results || []).map((row) => Number(row.id));
   if (!ids.length) throw new HttpError(409, "This member has no public posts left to hide.");
   const hidden = await hidePostsBatch(db, ids, target.id, session.user.id);
-  if (!hidden) throw new HttpError(409, "Those posts were already hidden by another mod.");
+  if (!hidden) throw new HttpError(409, "Those posts were already hidden by another admin.");
   syncSearchPosts(env, request, ids);
   return json({ ok: true, hidden, postIds: ids });
 }

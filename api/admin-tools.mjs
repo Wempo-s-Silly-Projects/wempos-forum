@@ -139,7 +139,7 @@ async function claimReport(env, reportId, staffId) {
   ).bind(reportId).first();
   if (!row || row.status !== "open") throw new HttpError(404, "Open report not found.");
   if (Number(row.staff_id) === staffId) return json({ ok: true, claimed: true });
-  throw new HttpError(409, "Another staff member already claimed this report.");
+  throw new HttpError(409, "Another admin already claimed this report.");
 }
 
 async function releaseReport(env, reportId) {

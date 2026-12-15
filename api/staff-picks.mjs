@@ -48,7 +48,7 @@ async function pickableRow(db, postId) {
   if (!row) throw new HttpError(404, "Thread not found.");
   const isRoot = row.parent_id === null || row.parent_id === undefined;
   if (!isRoot || row.board !== SHOWCASE_BOARD || row.visibility !== "public" || Number(row.author_banned) === 1) {
-    throw new HttpError(400, "Only a public Showcase thread can be the staff pick.");
+    throw new HttpError(400, "Only a public Showcase thread can be the admin pick.");
   }
   return row;
 }
@@ -62,7 +62,7 @@ async function pickPost(db, postId, actorId) {
   const current = await db.prepare(
     "SELECT post_id FROM featured_posts ORDER BY picked_at DESC, id DESC LIMIT 1",
   ).first();
-  if (current && Number(current.post_id) === postId) throw new HttpError(409, "This thread is already the staff pick.");
+  if (current && Number(current.post_id) === postId) throw new HttpError(409, "This thread is already the admin pick.");
   const at = nowSeconds();
   await db.batch([
     db.prepare("INSERT INTO featured_posts (post_id, picked_by, picked_at) VALUES (?, ?, ?)").bind(postId, actorId, at),
@@ -73,7 +73,7 @@ async function pickPost(db, postId, actorId) {
 
 async function unpickPost(db, postId, actorId) {
   const removed = await db.prepare("DELETE FROM featured_posts WHERE post_id = ?").bind(postId).run();
-  if (Number(removed.meta?.changes) < 1) throw new HttpError(409, "This thread is not a staff pick.");
+  if (Number(removed.meta?.changes) < 1) throw new HttpError(409, "This thread is not an admin pick.");
   await logStatement(db, postId, actorId, "unpick", nowSeconds()).run();
   return json({ ok: true, staffPick: false });
 }
