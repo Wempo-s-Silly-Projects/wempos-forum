@@ -976,7 +976,6 @@
   "traditions.galleryEmpty": "Әлегә һүрәттәр юҡ — рәсемегеҙ йәки төҙөгән нәмәгеҙ менән уртаҡлашығыҙ!",
   "traditions.galleryLoadFailed": "Галерея йөкләнмәне. Бер аҙҙан ҡабат тырышып ҡарағыҙ.",
   "traditions.galleryAlt": "Күргәҙмә һүрәте: {title}",
-  "render.revealSpoilers": "Спойлерҙарҙы күрһәтергә",
   "render.translatedFrom": "{language} теленән тәржемә ителгән",
   "render.showOriginal": "Төп нөхсәне күрһәтеү",
   "render.showTranslation": "Тәржемәне күрһәтеү",

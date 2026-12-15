@@ -976,7 +976,6 @@
   "traditions.galleryEmpty": "Поки немає зображень — поділіться малюнком або будівлею!",
   "traditions.galleryLoadFailed": "Не вдалося завантажити галерею. Спробуйте ще раз трохи згодом.",
   "traditions.galleryAlt": "Зображення з вітрини: {title}",
-  "render.revealSpoilers": "Показати спойлери",
   "render.translatedFrom": "Перекладено з мови: {language}",
   "render.showOriginal": "Показати оригінал",
   "render.showTranslation": "Показати переклад",

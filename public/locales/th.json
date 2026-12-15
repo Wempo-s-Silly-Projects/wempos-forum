@@ -976,7 +976,6 @@
   "traditions.galleryEmpty": "ยังไม่มีรูปภาพ — แชร์ภาพวาดหรือผลงานของคุณสิ!",
   "traditions.galleryLoadFailed": "โหลดแกลเลอรีไม่ได้ ลองอีกครั้งในอีกสักครู่",
   "traditions.galleryAlt": "รูปภาพจากโชว์เคส: {title}",
-  "render.revealSpoilers": "แสดงสปอยเลอร์",
   "render.translatedFrom": "แปลจาก{language}",
   "render.showOriginal": "ดูต้นฉบับ",
   "render.showTranslation": "ดูคำแปล",

@@ -976,7 +976,6 @@
   "traditions.galleryEmpty": "Nog geen afbeeldingen — deel een tekening of een bouwwerk!",
   "traditions.galleryLoadFailed": "De galerij kon niet worden geladen. Probeer het zo opnieuw.",
   "traditions.galleryAlt": "Showcase-afbeelding: {title}",
-  "render.revealSpoilers": "Spoilers tonen",
   "render.translatedFrom": "Vertaald uit het {language}",
   "render.showOriginal": "Origineel tonen",
   "render.showTranslation": "Vertaling tonen",

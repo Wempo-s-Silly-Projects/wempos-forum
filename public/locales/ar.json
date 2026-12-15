@@ -976,7 +976,6 @@
   "traditions.galleryEmpty": "لا توجد صور بعد — شارك رسمة أو بناء!",
   "traditions.galleryLoadFailed": "تعذّر تحميل المعرض. حاول مرة أخرى بعد قليل.",
   "traditions.galleryAlt": "صورة من المعرض: {title}",
-  "render.revealSpoilers": "إظهار المحتوى المخفي",
   "render.translatedFrom": "مترجم من {language}",
   "render.showOriginal": "عرض الأصل",
   "render.showTranslation": "عرض الترجمة",

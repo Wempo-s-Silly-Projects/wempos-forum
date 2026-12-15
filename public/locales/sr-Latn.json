@@ -976,7 +976,6 @@
   "traditions.galleryEmpty": "Još nema slika — podeli crtež ili svoju izradu!",
   "traditions.galleryLoadFailed": "Galerija nije mogla da se učita. Pokušaj ponovo za trenutak.",
   "traditions.galleryAlt": "Slika iz Izloga: {title}",
-  "render.revealSpoilers": "Prikaži spojlere",
   "render.translatedFrom": "Prevedeno sa jezika: {language}",
   "render.showOriginal": "Prikaži original",
   "render.showTranslation": "Prikaži prevod",

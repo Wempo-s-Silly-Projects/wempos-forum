@@ -976,7 +976,6 @@
   "traditions.galleryEmpty": "Hələ şəkil yoxdur — rəsmini və ya tikilini paylaş!",
   "traditions.galleryLoadFailed": "Qalereya yüklənmədi. Bir azdan yenidən cəhd et.",
   "traditions.galleryAlt": "Vitrin şəkli: {title}",
-  "render.revealSpoilers": "Spoylerləri göstər",
   "render.translatedFrom": "{language} dilindən tərcümə edilib",
   "render.showOriginal": "Orijinalı göstər",
   "render.showTranslation": "Tərcüməni göstər",

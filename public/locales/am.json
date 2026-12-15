@@ -976,7 +976,6 @@
   "traditions.galleryEmpty": "እስካሁን ሥዕሎች የሉም — ስዕል ወይም ግንባታ ያጋሩ!",
   "traditions.galleryLoadFailed": "ማዕከለ-ስዕላቱ መጫን አልቻለም። ትንሽ ቆይተው እንደገና ይሞክሩ።",
   "traditions.galleryAlt": "የማሳያ ሥዕል፦ {title}",
-  "render.revealSpoilers": "ስፖይለሮችን አሳይ",
   "render.translatedFrom": "ከ{language} የተተረጎመ",
   "render.showOriginal": "ዋናውን አሳይ",
   "render.showTranslation": "ትርጉሙን አሳይ",

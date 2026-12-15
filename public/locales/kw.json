@@ -976,7 +976,6 @@
   "traditions.galleryEmpty": "Nyns eus imajys hwath — rann lymnans po drehevyans!",
   "traditions.galleryLoadFailed": "Ny allas an oriel karga. Assay arta yn skon.",
   "traditions.galleryAlt": "Imaj diskwedhva: {title}",
-  "render.revealSpoilers": "Diskwedhes diskudhansow",
   "render.translatedFrom": "Treylys a'n {language}",
   "render.showOriginal": "Diskwedhes an derowel",
   "render.showTranslation": "Diskwedhes an treylyans",

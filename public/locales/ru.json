@@ -976,7 +976,6 @@
   "traditions.galleryEmpty": "Пока нет изображений — поделитесь рисунком или постройкой!",
   "traditions.galleryLoadFailed": "Не удалось загрузить галерею. Попробуйте ещё раз чуть позже.",
   "traditions.galleryAlt": "Изображение из витрины: {title}",
-  "render.revealSpoilers": "Показать спойлеры",
   "render.translatedFrom": "Переведено с языка: {language}",
   "render.showOriginal": "Показать оригинал",
   "render.showTranslation": "Показать перевод",

@@ -976,7 +976,6 @@
   "traditions.galleryEmpty": "Encara no hi ha imatges — comparteix un dibuix o una creació!",
   "traditions.galleryLoadFailed": "No s'ha pogut carregar la galeria. Torna-ho a provar d'aquí a un moment.",
   "traditions.galleryAlt": "Imatge de l'aparador: {title}",
-  "render.revealSpoilers": "Mostra els espòilers",
   "render.translatedFrom": "Traduït del {language}",
   "render.showOriginal": "Mostra l'original",
   "render.showTranslation": "Mostra la traducció",

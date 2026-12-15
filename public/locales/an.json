@@ -976,7 +976,6 @@
   "traditions.galleryEmpty": "Encara no bi ha fotos — comparte un dibuixo u una construcción!",
   "traditions.galleryLoadFailed": "A galería no s'ha puesto cargar. Torna-lo a prebar en un momento.",
   "traditions.galleryAlt": "Foto d'o Escaparate: {title}",
-  "render.revealSpoilers": "Amostrar spoilers",
   "render.translatedFrom": "Traduciu de {language}",
   "render.showOriginal": "Amostrar l'orichinal",
   "render.showTranslation": "Amostrar a traducción",

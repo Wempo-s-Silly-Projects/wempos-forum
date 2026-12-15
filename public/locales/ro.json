@@ -976,7 +976,6 @@
   "traditions.galleryEmpty": "Încă nicio poză — împărtășește un desen sau o construcție!",
   "traditions.galleryLoadFailed": "Galeria nu s-a putut încărca. Încearcă din nou într-o clipă.",
   "traditions.galleryAlt": "Poză din Vitrină: {title}",
-  "render.revealSpoilers": "Arată spoilerele",
   "render.translatedFrom": "Tradus din {language}",
   "render.showOriginal": "Arată originalul",
   "render.showTranslation": "Arată traducerea",

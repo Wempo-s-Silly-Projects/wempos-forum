@@ -976,7 +976,6 @@
   "traditions.galleryEmpty": "Pas encore d'images — partage un dessin ou une création !",
   "traditions.galleryLoadFailed": "Impossible de charger la galerie. Réessaie dans un instant.",
   "traditions.galleryAlt": "Image de la vitrine : {title}",
-  "render.revealSpoilers": "Révéler les spoilers",
   "render.translatedFrom": "Traduit depuis : {language}",
   "render.showOriginal": "Voir l'original",
   "render.showTranslation": "Voir la traduction",

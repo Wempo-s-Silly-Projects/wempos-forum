@@ -976,7 +976,6 @@
   "traditions.galleryEmpty": "עדיין אין תמונות — שתפו ציור או בנייה!",
   "traditions.galleryLoadFailed": "לא ניתן לטעון את הגלריה. נסו שוב בעוד רגע.",
   "traditions.galleryAlt": "תמונה מהתצוגה: {title}",
-  "render.revealSpoilers": "הצגת ספוילרים",
   "render.translatedFrom": "תורגם מ{language}",
   "render.showOriginal": "הצגת המקור",
   "render.showTranslation": "הצגת התרגום",

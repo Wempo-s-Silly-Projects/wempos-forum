@@ -976,7 +976,6 @@
   "traditions.galleryEmpty": "Ankoraŭ neniuj bildoj — kunhavigu desegnaĵon aŭ konstruaĵon!",
   "traditions.galleryLoadFailed": "La galerio ne povis ŝargiĝi. Reprovu post momento.",
   "traditions.galleryAlt": "Bildo el Montrejo: {title}",
-  "render.revealSpoilers": "Montri intrigmalkaŝojn",
   "render.translatedFrom": "Tradukita el {language}",
   "render.showOriginal": "Montri originalon",
   "render.showTranslation": "Montri tradukon",

@@ -976,7 +976,6 @@
   "traditions.galleryEmpty": "Még nincs kép — oszd meg egy rajzodat vagy egy építményedet!",
   "traditions.galleryLoadFailed": "A galéria nem töltődött be. Próbáld újra egy pillanat múlva.",
   "traditions.galleryAlt": "Bemutatókép: {title}",
-  "render.revealSpoilers": "Spoilerek megjelenítése",
   "render.translatedFrom": "Fordítva innen: {language}",
   "render.showOriginal": "Eredeti mutatása",
   "render.showTranslation": "Fordítás mutatása",

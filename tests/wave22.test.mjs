@@ -26,8 +26,6 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { FakeNode, makeFakeDocument, findByClass } from "./helpers/fake-dom.mjs";
-import { parseInline } from "../public/js/markdown.js";
-import { createRevealSpoilersButton } from "../public/js/reveal-spoilers.js";
 import { openLightbox } from "../public/js/lightbox.js";
 import { focusPageHeading } from "../public/js/focus-utils.js";
 import { createSettingsFilter } from "../public/js/settings-tools.js";
@@ -41,23 +39,6 @@ const collect = (root, predicate, out = []) => {
   for (const child of root.children || []) collect(child, predicate, out);
   return out;
 };
-
-// --- F1.1 Show spoilers: focus survives the button hiding itself --------------------
-
-test("Show spoilers moves focus to the first revealed spoiler of its own card", async () => {
-  const article = new FakeNode("article");
-  const paragraph = new FakeNode("p");
-  paragraph.append(...parseInline(fakeDocument, "one ||a|| two ||b||"));
-  article.append(paragraph);
-  const button = createRevealSpoilersButton(fakeDocument, article);
-  article.append(button);
-  await button.fire("click");
-  const spoilers = Array.from(article.querySelectorAll(".spoiler"));
-  assert.equal(button.hidden, true);
-  assert.equal(spoilers[0].ownerFocused, true, "focus lands on revealed content, not <body>");
-  assert.equal(spoilers[0].getAttribute("tabindex"), "-1");
-  assert.notEqual(spoilers[1].ownerFocused, true);
-});
 
 // --- F1.2 Lightbox: a step button disabled under focus hands focus on ---------------
 

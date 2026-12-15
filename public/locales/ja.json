@@ -976,7 +976,6 @@
   "traditions.galleryEmpty": "まだ画像がありません — 絵や作品をシェアしよう！",
   "traditions.galleryLoadFailed": "ギャラリーを読み込めませんでした。少ししてからもう一度お試しください。",
   "traditions.galleryAlt": "ショーケースの画像: {title}",
-  "render.revealSpoilers": "ネタバレを表示",
   "render.translatedFrom": "{language}から翻訳",
   "render.showOriginal": "原文を表示",
   "render.showTranslation": "翻訳を表示",

@@ -40,7 +40,6 @@ import { createJsonTreeToggle, enhanceRenderedBody, isAnsiFence, isMermaidFence,
 import { embedParagraph } from "./embeds/lazy.js";
 import { attachAutoTranslate } from "./post-translate.js";
 import { createQuoteCardButton } from "./quote-card-action.js";
-import { createRevealSpoilersButton, hasSpoilers } from "./reveal-spoilers.js";
 import { createFoldedBody, isLongPost } from "./long-post.js";
 import { avatarSource } from "./profile-identity.js";
 import { applyReaderSafety } from "./reader-safety.js";
@@ -525,8 +524,6 @@ export const createPostCard = (post, document, currentUser = null) => {
   // Copy link (wave 2026-11-21-4): one click puts the card's link on the
   // clipboard; client-only.
   actions.append(createCopyLinkButton(document, post.id));
-  // Show spoilers (wave 2026-11-21-17 F2): only on cards that have some.
-  if (hasSpoilers(post.body)) actions.append(createRevealSpoilersButton(document, article));
   // Quote card (Batch O): a shareable image of visible content, drawn client-side.
   const quoteCard = createQuoteCardButton(document, post, currentUser);
   if (quoteCard) actions.append(quoteCard);

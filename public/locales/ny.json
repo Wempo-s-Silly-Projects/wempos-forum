@@ -976,7 +976,6 @@
   "traditions.galleryEmpty": "Palibe zithunzi — gawanani chojambula kapena chomangidwa!",
   "traditions.galleryLoadFailed": "Zithunzi sizinatsegulidwe. Yesaninso pakanthawi.",
   "traditions.galleryAlt": "Chithunzi chowonetsera: {title}",
-  "render.revealSpoilers": "Onetsani zobisika",
   "render.translatedFrom": "Zamasuliridwa kuchokera ku {language}",
   "render.showOriginal": "Onetsani choyambirira",
   "render.showTranslation": "Onetsani zomasulira",

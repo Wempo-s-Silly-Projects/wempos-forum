@@ -976,7 +976,6 @@
   "traditions.galleryEmpty": "Inga bilder än — dela en teckning eller ett bygge!",
   "traditions.galleryLoadFailed": "Galleriet kunde inte laddas. Försök igen om en stund.",
   "traditions.galleryAlt": "Bild från Visa upp: {title}",
-  "render.revealSpoilers": "Visa spoilers",
   "render.translatedFrom": "Översatt från {language}",
   "render.showOriginal": "Visa original",
   "render.showTranslation": "Visa översättning",

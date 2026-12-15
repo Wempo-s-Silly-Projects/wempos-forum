@@ -976,7 +976,6 @@
   "traditions.galleryEmpty": "Jeszcze brak obrazów — podziel się rysunkiem lub budowlą!",
   "traditions.galleryLoadFailed": "Nie udało się wczytać galerii. Spróbuj ponownie za chwilę.",
   "traditions.galleryAlt": "Obraz z prezentacji: {title}",
-  "render.revealSpoilers": "Pokaż spoilery",
   "render.translatedFrom": "Przetłumaczono z języka: {language}",
   "render.showOriginal": "Pokaż oryginał",
   "render.showTranslation": "Pokaż tłumaczenie",

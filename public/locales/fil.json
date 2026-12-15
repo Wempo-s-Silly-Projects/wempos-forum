@@ -976,7 +976,6 @@
   "traditions.galleryEmpty": "Wala pang larawan — magbahagi ng drawing o build!",
   "traditions.galleryLoadFailed": "Hindi na-load ang gallery. Subukan ulit maya-maya.",
   "traditions.galleryAlt": "Larawan sa showcase: {title}",
-  "render.revealSpoilers": "Ipakita ang mga spoiler",
   "render.translatedFrom": "Isinalin mula sa {language}",
   "render.showOriginal": "Ipakita ang orihinal",
   "render.showTranslation": "Ipakita ang salin",

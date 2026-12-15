@@ -976,7 +976,6 @@
   "traditions.galleryEmpty": "Сурташ хӏинцале яц — сурт я кхоьллина хӏума гайта!",
   "traditions.galleryLoadFailed": "Галерея чуяла ца кхийтира. Кӏеззиг тоссий, юха хьажа.",
   "traditions.galleryAlt": "Гайтаман сурт: {title}",
-  "render.revealSpoilers": "Спойлераш гайта",
   "render.translatedFrom": "{language} маттара гочйина",
   "render.showOriginal": "Оригинал гайта",
   "render.showTranslation": "Гочдар гайта",

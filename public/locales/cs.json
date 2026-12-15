@@ -976,7 +976,6 @@
   "traditions.galleryEmpty": "Zatím žádné obrázky — sdílej kresbu nebo výtvor!",
   "traditions.galleryLoadFailed": "Galerii se nepodařilo načíst. Zkus to za chvilku.",
   "traditions.galleryAlt": "Obrázek z výlohy: {title}",
-  "render.revealSpoilers": "Zobrazit spoilery",
   "render.translatedFrom": "Přeloženo z jazyka: {language}",
   "render.showOriginal": "Zobrazit originál",
   "render.showTranslation": "Zobrazit překlad",

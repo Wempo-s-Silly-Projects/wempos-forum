@@ -976,7 +976,6 @@
   "traditions.galleryEmpty": "ابھی کوئی تصویر نہیں — کوئی ڈرائنگ یا اپنی بنائی ہوئی چیز شیئر کریں!",
   "traditions.galleryLoadFailed": "گیلری لوڈ نہیں ہو سکی۔ تھوڑی دیر بعد دوبارہ کوشش کریں۔",
   "traditions.galleryAlt": "نمائش کی تصویر: {title}",
-  "render.revealSpoilers": "اسپائلرز دکھائیں",
   "render.translatedFrom": "{language} سے ترجمہ شدہ",
   "render.showOriginal": "اصل دکھائیں",
   "render.showTranslation": "ترجمہ دکھائیں",

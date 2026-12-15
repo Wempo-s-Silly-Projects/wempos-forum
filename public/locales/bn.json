@@ -976,7 +976,6 @@
   "traditions.galleryEmpty": "এখনও কোনো ছবি নেই — একটি আঁকা বা বানানো জিনিস শেয়ার করুন!",
   "traditions.galleryLoadFailed": "গ্যালারি লোড হয়নি। একটু পরে আবার চেষ্টা করুন।",
   "traditions.galleryAlt": "শোকেসের ছবি: {title}",
-  "render.revealSpoilers": "স্পয়লার দেখান",
   "render.translatedFrom": "{language} থেকে অনূদিত",
   "render.showOriginal": "মূলটি দেখাও",
   "render.showTranslation": "অনুবাদ দেখাও",

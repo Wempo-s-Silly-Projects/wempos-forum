@@ -976,7 +976,6 @@
   "traditions.galleryEmpty": "ပုံ မရှိသေးပါ — ပန်းချီ သို့မဟုတ် ဖန်တီးမှုတစ်ခု မျှဝေပါ!",
   "traditions.galleryLoadFailed": "ပုံတိုက်ကို မဖွင့်နိုင်ပါ။ ခဏနေ ထပ်စမ်းကြည့်ပါ။",
   "traditions.galleryAlt": "ပြသမှုပုံ: {title}",
-  "render.revealSpoilers": "ဇာတ်လမ်းဖောက်ချက်များ ပြရန်",
   "render.translatedFrom": "{language} မှ ဘာသာပြန်ထားသည်",
   "render.showOriginal": "မူရင်းကို ပြရန်",
   "render.showTranslation": "ဘာသာပြန်ကို ပြရန်",

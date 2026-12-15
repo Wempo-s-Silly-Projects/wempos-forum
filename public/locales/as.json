@@ -976,7 +976,6 @@
   "traditions.galleryEmpty": "এতিয়ালৈকে কোনো ছবি নাই — এখন অংকন বা নিৰ্মাণ শ্বেয়াৰ কৰক!",
   "traditions.galleryLoadFailed": "গেলেৰী লোড হ'ব নোৱাৰিলে। অলপ পিছত পুনৰ চেষ্টা কৰক।",
   "traditions.galleryAlt": "প্ৰদৰ্শনীৰ ছবি: {title}",
-  "render.revealSpoilers": "স্পইলাৰ দেখুৱাওক",
   "render.translatedFrom": "{language}ৰ পৰা অনূদিত",
   "render.showOriginal": "মূল দেখুৱাওক",
   "render.showTranslation": "অনুবাদ দেখুৱাওক",

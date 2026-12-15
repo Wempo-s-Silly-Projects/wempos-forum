@@ -976,7 +976,6 @@
   "traditions.galleryEmpty": "Ingen billeder endnu — del en tegning eller en bygning!",
   "traditions.galleryLoadFailed": "Galleriet kunne ikke indlæses. Prøv igen om lidt.",
   "traditions.galleryAlt": "Billede fra Fremvisning: {title}",
-  "render.revealSpoilers": "Vis spoilere",
   "render.translatedFrom": "Oversat fra {language}",
   "render.showOriginal": "Vis original",
   "render.showTranslation": "Vis oversættelse",

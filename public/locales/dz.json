@@ -976,7 +976,6 @@
   "traditions.galleryEmpty": "པར་ད་ཚུན་མེད — རི་མོ་ ཡང་ན་ བཟོ་བཀོད་ཅིག་བགོ་བཤའ་རྐྱབ!",
   "traditions.galleryLoadFailed": "པར་མཛོད་ བཀལ་མ་ཚུགས། ཕྲང་ཕྲང་ ལོག་འབད་རྩོལ་བསྐྱེད།",
   "traditions.galleryAlt": "འགྲེམས་སྟོན་གྱི་པར། {title}",
-  "render.revealSpoilers": "གསང་དོན་ཚུ་སྟོན།",
   "render.translatedFrom": "{language} ལས་ སྐད་བསྒྱུར་འབད་ཡོདཔ།",
   "render.showOriginal": "མ་ཡིག་སྟོན།",
   "render.showTranslation": "སྐད་བསྒྱུར་སྟོན།",

@@ -976,7 +976,6 @@
   "traditions.galleryEmpty": "Ӳкерчӗксем халлӗхе ҫук — ӳкернине е тунине пӗлтер!",
   "traditions.galleryLoadFailed": "Галерейӑна тиеме май килмерӗ. Кӑштахран тепӗр хут тӑвас.",
   "traditions.galleryAlt": "Кӑтарту ӳкерчӗкӗ: {title}",
-  "render.revealSpoilers": "Спойлерсене кӑтарт",
   "render.translatedFrom": "{language} чӗлхинчен куҫарнӑ",
   "render.showOriginal": "Оригинала кӑтарт",
   "render.showTranslation": "Куҫарӑва кӑтарт",

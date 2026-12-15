@@ -976,7 +976,6 @@
   "traditions.galleryEmpty": "Καμία εικόνα ακόμη — μοιράσου ένα σχέδιο ή ένα δημιούργημα!",
   "traditions.galleryLoadFailed": "Η συλλογή δεν φορτώθηκε. Δοκίμασε ξανά σε λίγο.",
   "traditions.galleryAlt": "Εικόνα από τη Βιτρίνα: {title}",
-  "render.revealSpoilers": "Εμφάνιση spoilers",
   "render.translatedFrom": "Μετάφραση από: {language}",
   "render.showOriginal": "Εμφάνιση πρωτοτύπου",
   "render.showTranslation": "Εμφάνιση μετάφρασης",

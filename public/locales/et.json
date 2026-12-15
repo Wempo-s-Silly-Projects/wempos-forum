@@ -976,7 +976,6 @@
   "traditions.galleryEmpty": "Pilte veel pole — jaga joonistust või ehitist!",
   "traditions.galleryLoadFailed": "Galeriid ei õnnestunud laadida. Proovi hetke pärast uuesti.",
   "traditions.galleryAlt": "Vitriini pilt: {title}",
-  "render.revealSpoilers": "Näita rikkujaid",
   "render.translatedFrom": "Tõlgitud keelest: {language}",
   "render.showOriginal": "Näita originaali",
   "render.showTranslation": "Näita tõlget",

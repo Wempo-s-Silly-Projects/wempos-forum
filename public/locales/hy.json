@@ -976,7 +976,6 @@
   "traditions.galleryEmpty": "Նկարներ դեռ չկան — կիսվեք գծանկարով կամ կառուցումով։",
   "traditions.galleryLoadFailed": "Պատկերասրահը չբեռնվեց։ Փորձեք մի քիչ անց։",
   "traditions.galleryAlt": "Ցուցափեղկի նկար՝ {title}",
-  "render.revealSpoilers": "Ցույց տալ սփոյլերները",
   "render.translatedFrom": "Թարգմանված է՝ {language}",
   "render.showOriginal": "Ցույց տալ բնօրինակը",
   "render.showTranslation": "Ցույց տալ թարգմանությունը",

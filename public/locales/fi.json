@@ -976,7 +976,6 @@
   "traditions.galleryEmpty": "Ei vielä kuvia — jaa piirros tai rakennelma!",
   "traditions.galleryLoadFailed": "Galleriaa ei voitu ladata. Yritä hetken päästä uudelleen.",
   "traditions.galleryAlt": "Esittelykuva: {title}",
-  "render.revealSpoilers": "Näytä spoilerit",
   "render.translatedFrom": "Käännetty kielestä: {language}",
   "render.showOriginal": "Näytä alkuperäinen",
   "render.showTranslation": "Näytä käännös",

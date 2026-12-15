@@ -976,7 +976,6 @@
   "traditions.galleryEmpty": "Ende pa foto — ndaj një vizatim ose një ndërtim!",
   "traditions.galleryLoadFailed": "Galeria nuk u ngarkua. Provo sërish pas pak.",
   "traditions.galleryAlt": "Foto nga Vitrina: {title}",
-  "render.revealSpoilers": "Shfaq spoiler-at",
   "render.translatedFrom": "Përkthyer nga {language}",
   "render.showOriginal": "Shfaq origjinalin",
   "render.showTranslation": "Shfaq përkthimin",

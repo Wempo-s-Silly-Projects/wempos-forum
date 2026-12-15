@@ -976,7 +976,6 @@
   "traditions.galleryEmpty": "இன்னும் படங்கள் இல்லை — ஒரு ஓவியத்தையோ உருவாக்கத்தையோ பகிருங்கள்!",
   "traditions.galleryLoadFailed": "படத்தொகுப்பு ஏற்றப்படவில்லை. சிறிது நேரம் கழித்து மீண்டும் முயலுங்கள்.",
   "traditions.galleryAlt": "காட்சியகப் படம்: {title}",
-  "render.revealSpoilers": "கதை வெளிப்பாடுகளைக் காட்டு",
   "render.translatedFrom": "{language} இலிருந்து மொழிபெயர்க்கப்பட்டது",
   "render.showOriginal": "மூலத்தைக் காட்டு",
   "render.showTranslation": "மொழிபெயர்ப்பைக் காட்டு",
