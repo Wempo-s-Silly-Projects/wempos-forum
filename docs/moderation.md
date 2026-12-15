@@ -1,9 +1,9 @@
 # Moderation desk reference
 
-New to staff? Start with the [admin guide](admin-guide.md) for the overview.
+New to being an admin? Start with the [admin guide](admin-guide.md) for the overview.
 
-This is for forum staff (admins and the owner). Everything here happens on the
-moderation desk, reached from the header once you're signed in with a staff
+This is for the forum's admins and the owner. Everything here happens on the
+moderation desk, reached from the header once you're signed in with an admin or owner
 account. Members never see these tools.
 
 ## The desk at a glance
@@ -42,8 +42,8 @@ hidden post can be restored.
 
 ## Restoring hidden posts
 
-**Hidden posts** lists what moderators have hidden, plus everything written by
-members with an active ban. Each post a moderator hid has a **Restore** button
+**Hidden posts** lists what admins have hidden, plus everything written by
+members with an active ban. Each post an admin hid has a **Restore** button
 that makes it public again. Posts by a banned member come back on their own
 when the ban ends or is lifted. A member's upload that is still waiting for
 approval has no Restore button; it goes public through the usual approval
@@ -67,7 +67,7 @@ page heading, so screen reader and keyboard users don't lose their place.
   whose thread or parent reply is hidden. It isn't unsaved: it comes back
   when you restore it. "Remove all saved from" a board only removes what the
   member can see, so hidden saved posts survive it.
-- Who's Online lists staff (owner and admins) under a **Staff** heading. Staff
+- Who's Online lists the owner and admins under an **Admins** heading. Admins
   who turn on invisible mode stay off the roster entirely, so the heading never
   gives them away.
 - The desk shows post text as written, spoilers included, so you can judge

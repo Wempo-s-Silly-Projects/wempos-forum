@@ -1,6 +1,6 @@
 # Admin guide
 
-This is for forum staff: admins and the owner. Users never see these tools.
+This is for the forum's admins and the owner. Users never see these tools.
 For a section-by-section walk through the moderation desk, see the
 [moderation desk reference](moderation.md) — this page is the overview.
 
@@ -9,22 +9,22 @@ For a section-by-section walk through the moderation desk, see the
 | Role | Can do |
 |---|---|
 | User | Read, post, reply, react, chat, report |
-| Admin | Everything a user can, plus the moderation desk, posting on the Updates board, marking suggestions resolved or declined, pinning and locking posts, slow mode, staff picks, and editing any post's TL;DR |
+| Admin | Everything a user can, plus the moderation desk, posting on the Updates board, marking suggestions resolved or declined, pinning and locking posts, slow mode, admin picks, and editing any post's TL;DR |
 | Owner | Everything an admin can, plus promoting members to admin and demoting admins |
 
 Notes:
 
-- Staff (admins and the owner) are listed under **Admins** on Who's Online,
+- Admins and the owner are listed under **Admins** on Who's Online,
   unless they go invisible.
 - The owner's account can't be banned, demoted or bulk-hidden from the desk,
-  and staff can't use the bulk tools on their own posts.
+  and admins can't use the bulk tools on their own posts.
 - Role changes take effect on the user’s next request; nobody needs to sign
   out.
 
 ## The moderation desk
 
 Open **Moderation desk** from the **Account** menu in the header (on phones,
-from **More** in the bottom bar) while signed in as staff. Usees never see
+from **More** in the bottom bar) while signed in as an admin or the owner. Usees never see
 the entry. Its sections:
 
 - **Overview** — the front page of the desk, with a tile for each section.
@@ -35,7 +35,7 @@ the entry. Its sections:
   - **Claim** a post report so other admins know you're handling it ("Claimed
     by @name"); anyone who’s an admin can release it, and resolving or dismissing
     the report clears the claim. Profile and DM reports can't be claimed yet.
-  - **Staff notes**: inside **Recent activity** you can add short notes
+  - **Admin notes**: inside **Recent activity** you can add short notes
     about the user (up to 500 characters) and delete them. Only admins ever
     see them: not on profiles, feeds, search, exports, agent tools or page
     previews, and never the user they're about.
@@ -56,7 +56,7 @@ the entry. Its sections:
   conversation**. Read them in the DM log, then resolve.
 - **AutoMod** — everything AutoMod did, with its reason. Restore a hide right
   there; lift an AutoMod ban from **Bans & users** like any other ban.
-- **Staff picks** — a log of every staff pick and unpick, newest first.
+- **Admin picks** — a log of every admin pick and unpick, newest first.
 - **Branding** — the forum's name, tagline and footer. An empty box goes back
   to the default.
 - **Visits** — the private visit totals: visits per day, the most visited
@@ -86,11 +86,11 @@ On a post, admins get a **Admin** menu inside **More**:
   replies carry on, and unlocking brings replies back. You can add an
   optional reason (up to 200 characters, one line). The reason and who
   locked the post are shown to admins only.
-- **Make staff pick** (public Showcase posts only): the post is shown as
-  **Staff pick ⭐** at the top of the Showcase gallery. The newest pick
+- **Make admin pick** (public Showcase posts only): the post is shown as
+  **Admin pick ⭐** at the top of the Showcase gallery. The newest pick
   wins; a pick that is later hidden, or whose author is banned, stops
   showing on its own. Every pick and unpick goes in
-  the desk's **Staff picks** log.
+  the desk's **Admin picks** log.
 - **Suggestion status** (Suggestions board): mark an idea resolved or
   declined, or reopen it.
 - **Slow mode**: one reply every 30 seconds, 1 minute, 5 minutes or
@@ -114,24 +114,24 @@ key gets 401. AutoMod has no account, no cookies and no session.
 - `GET /api/automod/queue?after=<cursor>&limit=<1-50>` lists new posts,
   replies, Lobby messages, wall posts, profile edits and **reported** DM
   conversations, oldest first, and returns the next `cursor`. Leave out
-  `after` to start from now. Nothing written by staff ever appears, and no
+  `after` to start from now. Nothing written by an admin or the owner ever appears, and no
   DM appears unless one of its two members reported it.
 - `POST /api/automod/action` with
   `{"type", "id", "action", "reason", "ban_hours"}`. `type` is one of `post`,
   `reply`, `lobby`, `wall`, `profile` or `dm` (a DM message in a reported
   conversation). `action` is one of:
-  - `hide` hides a post or reply, the same way staff hide one.
+  - `hide` hides a post or reply, the same way admins hide one.
   - `ban` bans the author. Bans last at most 24 hours (longer requests are
     cut to 24), and the member can appeal like any other ban.
-  - `report` flags the item for staff on the desk's AutoMod page.
+  - `report` flags the item for admins on the desk's AutoMod page.
 
-AutoMod can never act on staff (403). Repeating an action does nothing new.
+AutoMod can never act on admins or the owner (403). Repeating an action does nothing new.
 Every action shows on the desk's **AutoMod** page with its reason, and its
-bans read "AutoMod: …". Staff undo anything with the normal Restore and
+bans read "AutoMod: …". Admins undo anything with the normal Restore and
 Unban.
 
 If the key ever leaks, anyone holding it can hide posts and hand out 24-hour
-bans to members (never staff) at about 45 actions a minute. Revoke it at
+bans to members (never admins or the owner) at about 45 actions a minute. Revoke it at
 once: `wrangler secret delete AUTOMOD_KEY` switches the API off within
 seconds (every `/api/automod/*` path answers 404 again), or
 `wrangler secret put AUTOMOD_KEY` with a fresh random value rotates it so
@@ -147,7 +147,7 @@ Hiding is the forum's main tool, and it's always reversible:
 - Hidden posts and posts by actively banned members disappear from every
   public place: feeds, search, profiles, notifications, the Showcase gallery,
   RSS feeds, link previews, saved lists, counts and the leaderboard.
-- Staff still see them on the desk, with spoilers shown, so you can judge
+- Admins still see them on the desk, with spoilers shown, so you can judge
   what was really posted.
 - When a ban ends or a post is restored, everything comes back on its own.
 
