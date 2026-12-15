@@ -35,8 +35,8 @@ my little small forum you can self host :3 **<https://wempos-forum.com>**.
 - **profiles** with avatars, bios, a custom status, a pinned post,
   custom profile styling, milestone badges, recent posts, a wall where
   friends can leave messages, you can make your profile as good as you!
-- **community traditions** an admin pick in teh showcase, an all-time
-  leaderboard, and invite links for friends!
+- **community traditions** an all-time leaderboard and invite links for
+  friends!
 - **your language** teh whole UI comes in 74 languages, including
   five right-to-left ones (arabic, hebrew, persian, urdu and dhivehi).
 - **your data, your rights** 2FA, blocking, reporting, and a "download my
