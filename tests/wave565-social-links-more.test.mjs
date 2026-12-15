@@ -195,7 +195,7 @@ test("the payment note exists in every locale, translated outside English", () =
   const files = readdirSync(new URL("../public/locales/", import.meta.url)).filter((f) => f.endsWith(".json"));
   assert.equal(files.length, 74);
   const en = JSON.parse(read("public/locales/en.json"))["profileEditor.paymentNote"];
-  assert.equal(en, "Links open the service directly; the forum never handles payments.");
+  assert.equal(en, "links open the service directly. the forum never handles payments.");
   for (const file of files) {
     const value = JSON.parse(read("public/locales/" + file))["profileEditor.paymentNote"];
     assert.equal(typeof value, "string", file);
