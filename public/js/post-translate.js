@@ -68,10 +68,19 @@ function pump() {
   }
 }
 
+// A short fingerprint of the body (FNV-1a), so an edited post asks again.
+function bodyKey(body) {
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < body.length; index += 1) {
+    hash = Math.imul(hash ^ body.charCodeAt(index), 0x01000193) >>> 0;
+  }
+  return body.length + "." + hash.toString(36);
+}
+
 // Answers per post, body and language pair, for this page load only.
 const answers = new Map();
 export function fetchTranslation(postId, body, from, to, request = api) {
-  const key = postId + ":" + from + ":" + to + ":" + body.length + ":" + body.slice(0, 64);
+  const key = postId + ":" + from + ":" + to + ":" + bodyKey(body);
   if (!answers.has(key)) {
     const path = "/api/posts/" + Number(postId) + "/translation?from=" + encodeURIComponent(from)
       + "&to=" + encodeURIComponent(to);
