@@ -58,7 +58,7 @@ async function assertPinnable(env, userId, postId) {
   const post = await env.FORUM_DB.prepare(
     "SELECT author_id, parent_id, visibility FROM posts WHERE id = ? LIMIT 1",
   ).bind(postId).first();
-  if (!post || Number(post.author_id) !== userId) throw new HttpError(404, "Post not found.");
+  if (!post || Number(post.author_id) !== userId) throw new HttpError(404, "couldn't find that post.");
   if (post.parent_id !== null && post.parent_id !== undefined) {
     throw new HttpError(400, "Only a post you wrote can be pinned.");
   }

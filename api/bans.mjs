@@ -160,12 +160,12 @@ async function handleBanMutationRoute(request, env, url, path, method) {
 
   const session = await requireStaff(request, env);
   const targetId = Number(match[1]);
-  if (!Number.isSafeInteger(targetId) || targetId < 1) throw new HttpError(404, "Member not found.");
+  if (!Number.isSafeInteger(targetId) || targetId < 1) throw new HttpError(404, "couldn't find that member.");
   const db = env.FORUM_DB;
   const target = await db.prepare(
     "SELECT id, role FROM users WHERE id = ? LIMIT 1",
   ).bind(targetId).first();
-  if (!target) throw new HttpError(404, "Member not found.");
+  if (!target) throw new HttpError(404, "couldn't find that member.");
   // Raw row → public vocabulary via publicRole (v3.1 rename).
   if (publicRole(target.role) === "owner" || targetId === session.user.id) {
     throw new HttpError(403, "Owner accounts cannot be banned here.");

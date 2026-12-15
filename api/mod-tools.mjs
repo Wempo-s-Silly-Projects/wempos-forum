@@ -53,9 +53,9 @@ const placeholders = (count) => new Array(count).fill("?").join(", ");
 
 async function memberById(db, rawId) {
   const id = Number(rawId);
-  if (!isPositiveId(id)) throw new HttpError(404, "Member not found.");
+  if (!isPositiveId(id)) throw new HttpError(404, "couldn't find that member.");
   const member = await db.prepare("SELECT id, username, role FROM users WHERE id = ? LIMIT 1").bind(id).first();
-  if (!member) throw new HttpError(404, "Member not found.");
+  if (!member) throw new HttpError(404, "couldn't find that member.");
   return member;
 }
 

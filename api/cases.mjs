@@ -270,7 +270,7 @@ export async function openCase(env, request, input) {
   const { targetId, actor, outcome, infractions } = input;
   if (!CASE_OUTCOMES.includes(outcome)) throw new HttpError(400, "Choose removal, warning, ban or permanent ban.");
   const target = await db.prepare("SELECT id, role FROM users WHERE id = ? LIMIT 1").bind(targetId).first();
-  if (!target) throw new HttpError(404, "Member not found.");
+  if (!target) throw new HttpError(404, "couldn't find that member.");
   if (isStaffRole(target.role)) throw new HttpError(403, "Admins and the owner can't be the target of a case. Demote them first.");
   if (actor.kind === "staff" && Number(actor.id) === Number(targetId)) throw new HttpError(403, "You can't open a case on yourself.");
   const status = input.status === "pending_review" ? "pending_review" : "active";
@@ -582,11 +582,11 @@ async function readTarget(db, body) {
   if (typeof body?.username === "string" && body.username.trim()) {
     const row = await db.prepare("SELECT id FROM users WHERE username = ? COLLATE NOCASE LIMIT 1")
       .bind(body.username.trim()).first();
-    if (!row) throw new HttpError(404, "Member not found.");
+    if (!row) throw new HttpError(404, "couldn't find that member.");
     return Number(row.id);
   }
   const targetId = Number(body?.userId);
-  if (!Number.isSafeInteger(targetId) || targetId < 1) throw new HttpError(404, "Member not found.");
+  if (!Number.isSafeInteger(targetId) || targetId < 1) throw new HttpError(404, "couldn't find that member.");
   return targetId;
 }
 
@@ -656,9 +656,9 @@ async function handleCaseRoute(request, env, path, method) {
     await requireStaff(request, env, false);
     return json({ case: await loadCase(db, publicId, { staff: true }) });
   }
-  if (!action) throw new HttpError(405, "That method is not supported.");
+  if (!action) throw new HttpError(405, "that method isn't supported.");
   const expected = action === "notes" ? "PATCH" : "POST";
-  if (method !== expected) throw new HttpError(405, "That method is not supported.");
+  if (method !== expected) throw new HttpError(405, "that method isn't supported.");
   const session = await requireStaff(request, env);
   await assertNotBanned(env, session.user.id);
   await rateLimit(request, env, "write", String(session.user.id));
@@ -699,7 +699,7 @@ async function handleUserModerationRoute(request, env, path, method) {
   const db = env.FORUM_DB;
   const userId = match ? Number(match[1]) : await readTarget(db, { username: new URL(request.url).searchParams.get("username") || "" });
   const user = await db.prepare("SELECT id, username, role FROM users WHERE id = ?").bind(userId).first();
-  if (!user) throw new HttpError(404, "Member not found.");
+  if (!user) throw new HttpError(404, "couldn't find that member.");
   const now = nowSeconds();
   const [points, cases, archiveBans, archiveAutomod] = await Promise.all([
     activePoints(db, userId, now),
@@ -782,7 +782,7 @@ async function handleMemberRoutes(request, env, path, method) {
   }
   const match = path.match(MEMBER_CASE_ROUTE);
   if (!match) return null;
-  if (method !== "POST") throw new HttpError(405, "That method is not supported.");
+  if (method !== "POST") throw new HttpError(405, "that method isn't supported.");
   const session = await requireUser(request, env);
   await rateLimit(request, env, "write", String(session.user.id));
   const row = await memberCaseRow(db, match[1], session.user.id);
@@ -827,7 +827,7 @@ export async function handleCaseRoutes(request, env, url, path, method) {
   if (path === "/api/admin/cases") {
     if (method === "POST") return handleOpenRoute(request, env);
     if (method === "GET") return handleListRoute(request, env, url);
-    throw new HttpError(405, "That method is not supported.");
+    throw new HttpError(405, "that method isn't supported.");
   }
   if (path === "/api/admin/case-events" && method === "GET") return handleEventsRoute(request, env);
   return (await handleCaseRoute(request, env, path, method))

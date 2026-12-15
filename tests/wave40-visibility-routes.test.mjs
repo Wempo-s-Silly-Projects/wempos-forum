@@ -130,7 +130,7 @@ test("MCP read tools: an agent never reads a block-paired member's posts (both d
     assert.doesNotMatch(text, /carol zebra/, name);
     assert.match(text, /alice zebra words/, name);
   }
-  assert.match(await mcp(env, "get_post", { id: carolRoot }), /Post not found/);
+  assert.match(await mcp(env, "get_post", { id: carolRoot }), /couldn't find that post/);
   assert.doesNotMatch(await mcp(env, "get_post", { id: aliceRoot }), /carol zebra reply/);
 });
 

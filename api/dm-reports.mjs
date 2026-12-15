@@ -43,7 +43,7 @@ async function handleReportCreate(request, env, threadId) {
   const db = env.FORUM_DB;
   const thread = await db.prepare("SELECT id, user_a, user_b FROM dm_threads WHERE id = ? LIMIT 1").bind(threadId).first();
   if (!thread || (Number(thread.user_a) !== viewerId && Number(thread.user_b) !== viewerId)) {
-    throw new HttpError(403, "That conversation is not available.");
+    throw new HttpError(403, "that conversation isn't available.");
   }
   const body = await readJson(request);
   const reason = applyWordFilter(requiredText(body.reason, "report reason", REPORT_REASON_MAX), filterWords(env));

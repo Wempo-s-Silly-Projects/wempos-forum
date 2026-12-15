@@ -62,10 +62,10 @@ async function handleUserProfileRoute(request, env, url, path, method) {
     try {
       username = decodeURIComponent(userMatch[1]);
     } catch {
-      throw new HttpError(404, "Member not found.");
+      throw new HttpError(404, "couldn't find that member.");
     }
     const user = await userByUsernameKey(env, username.toLowerCase());
-    if (!user) throw new HttpError(404, "Member not found.");
+    if (!user) throw new HttpError(404, "couldn't find that member.");
     const session = await readSession(request, env);
     const viewerIsStaff = Boolean(session && session.user &&
       (session.user.role === "owner" || session.user.role === "admin"));
@@ -178,11 +178,11 @@ async function handleProfileUpdateRoute(request, env, url, path, method) {
     let bio = null;
     if (hasBio) {
       if (typeof body.bio !== "string") {
-        throw new HttpError(400, "Your bio must be 10000 characters or fewer.");
+        throw new HttpError(400, "your bio can be 10000 characters max.");
       }
       bio = normalizeBodyText(body.bio).trim();
       if (bio.length > BIO_MAX_LENGTH) {
-        throw new HttpError(400, "Your bio must be 10000 characters or fewer.");
+        throw new HttpError(400, "your bio can be 10000 characters max.");
       }
       // Bios are masked exactly like post bodies: the limit above runs on the
       // raw trimmed text (the same order the posts flow uses) and applyWordFilter's
@@ -495,7 +495,7 @@ async function handlePasswordChangeRoute(request, env, url, path, method) {
     await rateLimit(request, env, "password-change", String(session.user.id));
     const row = await userByUsernameKey(env, session.user.username.toLowerCase());
     if (!row || !(await verifyPassword(body.currentPassword, row.password_salt, row.password_hash, env.PASSWORD_PEPPER))) {
-      throw new HttpError(401, "Your current password is incorrect.");
+      throw new HttpError(401, "your current password isn't right.");
     }
     const password = await hashPassword(body.newPassword, env.PASSWORD_PEPPER);
     const results = await db.batch([
@@ -657,7 +657,7 @@ export async function handleProfileThreadsRoute(request, env, url, path, method)
   if (!match || method !== "GET") return null;
   const authorId = Number(match[1]);
   const owner = await env.FORUM_DB.prepare("SELECT id FROM users WHERE id = ? LIMIT 1").bind(authorId).first();
-  if (!owner) throw new HttpError(404, "Member not found.");
+  if (!owner) throw new HttpError(404, "couldn't find that member.");
   const session = await readSession(request, env);
   const viewer = session && session.user ? session.user : null;
   if (viewer && !isStaff(viewer) && Number(viewer.id) !== authorId &&

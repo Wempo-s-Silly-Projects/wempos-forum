@@ -41,10 +41,10 @@ async function handleReportCreateRoute(request, env, url, path, method) {
     await assertNotBanned(env, session.user.id);
     await rateLimit(request, env, "report", String(session.user.id));
     const postId = Number(reportMatch[1]);
-    if (!Number.isSafeInteger(postId) || postId < 1) throw new HttpError(404, "Post not found.");
+    if (!Number.isSafeInteger(postId) || postId < 1) throw new HttpError(404, "couldn't find that post.");
     const post = await postById(env, postId, session.user.id);
-    if (!(await canViewPost(env, post, session.user))) throw new HttpError(404, "Post not found.");
-    if (Number(post.author_id) === session.user.id) throw new HttpError(400, "You cannot report your own post.");
+    if (!(await canViewPost(env, post, session.user))) throw new HttpError(404, "couldn't find that post.");
+    if (Number(post.author_id) === session.user.id) throw new HttpError(400, "you can't report your own post.");
     const body = await readJson(request);
     const reason = applyWordFilter(requiredText(body.reason, "report reason", 500), filterWords(env));
     try {
@@ -59,7 +59,7 @@ async function handleReportCreateRoute(request, env, url, path, method) {
       const duplicate = await db.prepare(
         "SELECT id FROM reports WHERE post_id = ? AND reporter_id = ? AND status = 'open' LIMIT 1",
       ).bind(postId, session.user.id).first();
-      if (duplicate) throw new HttpError(409, "You already have an open report for this post.");
+      if (duplicate) throw new HttpError(409, "you already have an open report on this post.");
       throw error;
     }
     return json({ ok: true }, 201);
@@ -192,12 +192,12 @@ async function handleThreadPinRoute(request, env, url, path, method) {
   await assertNotBanned(env, session.user.id);
   const threadId = Number(match[1]);
   if (!Number.isSafeInteger(threadId) || threadId < 1) {
-    throw new HttpError(404, "That post could not be found.");
+    throw new HttpError(404, "that post doesn't seem to exist anymore.");
   }
   const thread = await db.prepare(
     "SELECT id, parent_id, pinned_at FROM posts WHERE id = ? LIMIT 1",
   ).bind(threadId).first();
-  if (!thread) throw new HttpError(404, "That post could not be found.");
+  if (!thread) throw new HttpError(404, "that post doesn't seem to exist anymore.");
   // Root-only: a reply has no pin of its own.
   if (thread.parent_id !== null && thread.parent_id !== undefined) {
     throw new HttpError(400, "Only a post can be pinned, not a reply.");
@@ -213,7 +213,7 @@ async function handleThreadPinRoute(request, env, url, path, method) {
     ).bind(now, threadId).run();
     if (Number(result.meta?.changes) !== 1) {
       if (!(await db.prepare("SELECT id FROM posts WHERE id = ? LIMIT 1").bind(threadId).first())) {
-        throw new HttpError(404, "That post could not be found.");
+        throw new HttpError(404, "that post doesn't seem to exist anymore.");
       }
       throw new HttpError(409, "This thread is already pinned.");
     }
@@ -225,7 +225,7 @@ async function handleThreadPinRoute(request, env, url, path, method) {
   if (Number(result.meta?.changes) !== 1) {
     // Same 0-change ambiguity as the pin above.
     if (!(await db.prepare("SELECT id FROM posts WHERE id = ? LIMIT 1").bind(threadId).first())) {
-      throw new HttpError(404, "That post could not be found.");
+      throw new HttpError(404, "that post doesn't seem to exist anymore.");
     }
     throw new HttpError(409, "This thread is not pinned.");
   }
@@ -298,7 +298,7 @@ async function handleProfileReportRoute(request, env, url, path, method) {
     const target = await db.prepare(
       "SELECT id FROM users WHERE id = ? LIMIT 1",
     ).bind(profileUserId).first();
-    if (!target) throw new HttpError(404, "Member not found.");
+    if (!target) throw new HttpError(404, "couldn't find that member.");
     const body = await readJson(request);
     const reason = applyWordFilter(requiredText(body.reason, "report", 500), filterWords(env));
     const results = await db.batch([

@@ -143,7 +143,7 @@ async function handleTotpRoutes(request, env, url, path, method) {
     ).bind(session.user.id).first();
     if (!row) throw new HttpError(404, "Your account could not be found.");
     if (!(await verifyPassword(currentPassword, row.password_salt, row.password_hash, env.PASSWORD_PEPPER))) {
-      throw new HttpError(401, "Your current password is incorrect.");
+      throw new HttpError(401, "your current password isn't right.");
     }
     if (Number(row.totp_enabled) === 1 && row.totp_secret) {
       throw new HttpError(409, "Two-factor authentication is already on. Turn it off first.");
@@ -183,7 +183,7 @@ async function handleTotpRoutes(request, env, url, path, method) {
     if (!row) throw new HttpError(400, "Start the two-factor setup first — there is no pending secret.");
     const algorithm = normalizeTotpAlgorithm(row.algorithm);
     if (!(await verifyTotpCode(row.totp_pending_secret, code, nowSeconds(), algorithm))) {
-      throw new HttpError(401, "That code is not correct. Nothing has been changed.");
+      throw new HttpError(401, "that code isn't right, so nothing was changed.");
     }
     // Promote only the secret the code was verified against: a setup re-run
     // in another tab (new secret + algorithm, one batch) makes this match 0.
@@ -210,7 +210,7 @@ async function handleTotpRoutes(request, env, url, path, method) {
     const body = await readJson(request);
     const code = codeAnswer(body.code);
     if (!code) {
-      throw new HttpError(400, "Enter the 6-digit code from your authenticator app, or a backup code.");
+      throw new HttpError(400, "type the 6-digit code from your authenticator app, or a backup code.");
     }
     const row = await db.prepare(
       "SELECT u.totp_secret, a.algorithm FROM users u LEFT JOIN totp_algorithms a ON a.user_id = u.id " +
@@ -218,7 +218,7 @@ async function handleTotpRoutes(request, env, url, path, method) {
     ).bind(session.user.id).first();
     if (!row) throw new HttpError(409, "Two-factor authentication is not on.");
     if (!(await verifyCodeAnswer(db, session.user.id, row.totp_secret, code, row.algorithm))) {
-      throw new HttpError(401, "That code is not correct. Nothing has been changed.");
+      throw new HttpError(401, "that code isn't right, so nothing was changed.");
     }
     await db.batch([
       db.prepare(
@@ -251,15 +251,15 @@ async function handleTotpRoutes(request, env, url, path, method) {
     ).bind(session.user.id).first();
     if (!row) throw new HttpError(404, "Your account could not be found.");
     if (!(await verifyPassword(currentPassword, row.password_salt, row.password_hash, env.PASSWORD_PEPPER))) {
-      throw new HttpError(401, "Your current password is incorrect.");
+      throw new HttpError(401, "your current password isn't right.");
     }
     if (Number(row.totp_enabled) === 1 && row.totp_secret) {
       const code = codeAnswer(body.code);
       if (!code) {
-        throw new HttpError(400, "Enter the 6-digit code from your authenticator app, or a backup code.");
+        throw new HttpError(400, "type the 6-digit code from your authenticator app, or a backup code.");
       }
       if (!(await verifyCodeAnswer(db, session.user.id, row.totp_secret, code, row.algorithm))) {
-        throw new HttpError(401, "That code is not correct. Nothing has been changed.");
+        throw new HttpError(401, "that code isn't right, so nothing was changed.");
       }
     }
     const codes = [];
@@ -299,14 +299,14 @@ async function handleTotpRoutes(request, env, url, path, method) {
     // exactly the limiter tier the 6-digit path does.
     const code = codeAnswer(body.code);
     if (!token || token.length > 128 || !code) {
-      throw new HttpError(400, "Enter the 6-digit code from your authenticator app, or a backup code.");
+      throw new HttpError(400, "type the 6-digit code from your authenticator app, or a backup code.");
     }
     await db.prepare("DELETE FROM totp_challenges WHERE expires_at <= ?").bind(nowSeconds()).run();
     const challenge = await db.prepare(
       "SELECT user_id FROM totp_challenges WHERE token_hash = ? AND expires_at > ? LIMIT 1",
     ).bind(await sha256Hex(token), nowSeconds()).first();
     if (!challenge) {
-      throw new HttpError(401, "This verification request has expired. Sign in again.");
+      throw new HttpError(401, "this verification ran out. sign in again.");
     }
     const userId = Number(challenge.user_id);
     await totpLimiter(request, env, "user:" + userId);
@@ -319,15 +319,15 @@ async function handleTotpRoutes(request, env, url, path, method) {
         "LEFT JOIN totp_algorithms a ON a.user_id = u.id WHERE u.id = ? LIMIT 1",
     ).bind(userId).first();
     if (!keyRow || Number(keyRow.totp_enabled) !== 1 || !keyRow.totp_secret) {
-      throw new HttpError(401, "This verification request has expired. Sign in again.");
+      throw new HttpError(401, "this verification ran out. sign in again.");
     }
     const user = await userByUsernameKey(env, keyRow.username_key);
     if (!user) {
-      throw new HttpError(401, "This verification request has expired. Sign in again.");
+      throw new HttpError(401, "this verification ran out. sign in again.");
     }
     await assertMaintenanceLoginAllowed(env, userId);
     if (!(await verifyCodeAnswer(db, userId, keyRow.totp_secret, code, keyRow.algorithm))) {
-      throw new HttpError(401, "That code is not correct.");
+      throw new HttpError(401, "that code isn't right.");
     }
     // Consume at the LAST step, gated on the delete's own changes count: a
     // concurrent retry on the same challenge can pass the earlier reads but
@@ -337,7 +337,7 @@ async function handleTotpRoutes(request, env, url, path, method) {
       "DELETE FROM totp_challenges WHERE token_hash = ? AND expires_at > ?",
     ).bind(await sha256Hex(token), nowSeconds()).run();
     if (Number(consumed.meta?.changes) !== 1) {
-      throw new HttpError(401, "This verification request has expired. Sign in again.");
+      throw new HttpError(401, "this verification ran out. sign in again.");
     }
     // createSession's requireUnbanned insert re-checks an active ban, so a
     // ban landing between password and code still can't mint a session.

@@ -139,9 +139,9 @@ async function pollForWrite(request, env, path) {
   await assertNotBanned(env, session.user.id);
   await rateLimit(request, env, "write", String(session.user.id));
   const postId = Number(path.match(/^\/api\/posts\/([0-9]+)\/poll$/)[1]);
-  if (!Number.isSafeInteger(postId) || postId < 1) throw new HttpError(404, "Post not found.");
+  if (!Number.isSafeInteger(postId) || postId < 1) throw new HttpError(404, "couldn't find that post.");
   const post = await postById(env, postId, session.user.id);
-  if (!(await canViewPost(env, post, session.user))) throw new HttpError(404, "Post not found.");
+  if (!(await canViewPost(env, post, session.user))) throw new HttpError(404, "couldn't find that post.");
   const poll = await env.FORUM_DB.prepare(POLL_BY_POST_SQL).bind(postId).first();
   if (!poll) throw new HttpError(404, "That post has no poll.");
   return { session, post, poll };
@@ -156,14 +156,14 @@ const POLL_OPEN_SQL = "EXISTS (SELECT 1 FROM polls WHERE id = ? AND closed_at IS
 async function assertPollStillOpen(db, pollId) {
   const open = await db.prepare("SELECT 1 AS open FROM polls WHERE id = ? AND closed_at IS NULL AND " +
     POLL_DEADLINE_AHEAD_SQL + " LIMIT 1").bind(Number(pollId), nowSeconds()).first();
-  if (!open) throw new HttpError(409, "This poll is closed.");
+  if (!open) throw new HttpError(409, "this poll is closed.");
 }
 
 // v5.38.0: closed by hand OR past its closing time — one answer for every path.
 async function assertPollOpen(db, poll, postId) {
   if ((poll.closed_at !== null && poll.closed_at !== undefined) ||
       deadlinePassed(await readPollDeadline(db, postId), nowSeconds())) {
-    throw new HttpError(409, "This poll is closed.");
+    throw new HttpError(409, "this poll is closed.");
   }
 }
 
@@ -215,9 +215,9 @@ async function handlePollCreateRoute(request, env, url, path, method) {
     await rateLimit(request, env, "write", String(session.user.id));
     await rateLimit(request, env, "post-write", String(session.user.id));
     const postId = Number(match[1]);
-    if (!Number.isSafeInteger(postId) || postId < 1) throw new HttpError(404, "Post not found.");
+    if (!Number.isSafeInteger(postId) || postId < 1) throw new HttpError(404, "couldn't find that post.");
     const post = await postById(env, postId, session.user.id);
-    if (!(await canViewPost(env, post, session.user))) throw new HttpError(404, "Post not found.");
+    if (!(await canViewPost(env, post, session.user))) throw new HttpError(404, "couldn't find that post.");
     // Root-only: a poll lives on the thread root, like boards and pins.
     if (post.parent_id !== null && post.parent_id !== undefined) {
       throw new HttpError(400, "Only a post can carry a poll, not a reply.");
@@ -280,23 +280,23 @@ async function handlePollVoteRoute(request, env, url, path, method) {
     await assertNotBanned(env, session.user.id);
     await rateLimit(request, env, "write", String(session.user.id));
     const postId = Number(match[1]);
-    if (!Number.isSafeInteger(postId) || postId < 1) throw new HttpError(404, "Post not found.");
+    if (!Number.isSafeInteger(postId) || postId < 1) throw new HttpError(404, "couldn't find that post.");
     const post = await postById(env, postId, session.user.id);
-    if (!(await canViewPost(env, post, session.user))) throw new HttpError(404, "Post not found.");
+    if (!(await canViewPost(env, post, session.user))) throw new HttpError(404, "couldn't find that post.");
     const poll = await db.prepare(POLL_BY_POST_SQL).bind(postId).first();
     if (!poll) throw new HttpError(404, "That post has no poll.");
     await assertPollOpen(db, poll, postId);
     const body = await readJson(request);
     const optionId = Number(body.optionId);
     if (!Number.isSafeInteger(optionId) || optionId < 1) {
-      throw new HttpError(400, "Choose one of the poll options.");
+      throw new HttpError(400, "pick one of the poll options first!");
     }
     // The chosen option must belong to THIS poll — a poll_options id from any
     // other poll is refused (400) instead of silently cross-counting votes.
     const option = await db.prepare(
       "SELECT id FROM poll_options WHERE id = ? AND poll_id = ? LIMIT 1",
     ).bind(optionId, Number(poll.id)).first();
-    if (!option) throw new HttpError(400, "Choose one of the poll options.");
+    if (!option) throw new HttpError(400, "pick one of the poll options first!");
     // CHANGEABLE vote: the upsert moves the member's vote until the poll closes.
     // Wave 5.16 S1: the write re-checks that voting is open (a close racing
     // this request wins); no row written means the poll closed meanwhile.
@@ -304,7 +304,7 @@ async function handlePollVoteRoute(request, env, url, path, method) {
       "INSERT INTO poll_votes (poll_id, user_id, option_id, voted_at) SELECT ?, ?, ?, ? WHERE " + POLL_OPEN_SQL + " " +
         "ON CONFLICT(poll_id, user_id) DO UPDATE SET option_id = excluded.option_id, voted_at = excluded.voted_at",
     ).bind(Number(poll.id), session.user.id, optionId, nowSeconds(), Number(poll.id), nowSeconds()).run();
-    if (!(Number(result.meta?.changes) > 0)) throw new HttpError(409, "This poll is closed.");
+    if (!(Number(result.meta?.changes) > 0)) throw new HttpError(409, "this poll is closed.");
     return json({ ok: true });
   }
   return null;

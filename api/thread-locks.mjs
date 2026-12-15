@@ -40,7 +40,7 @@ import { THREAD_LOCK_REASON_MAX_CHARS } from "../constants.mjs";
 
 export const THREAD_LOCK_REASON_MAX = THREAD_LOCK_REASON_MAX_CHARS;
 export const THREAD_LOCK_STATUS = 423;
-export const THREAD_LOCK_REFUSAL = "This post is locked. Only admins can reply.";
+export const THREAD_LOCK_REFUSAL = "this post is locked. only admins can reply.";
 export const THREAD_LOCK_CHECK_SQL = "SELECT 1 AS locked FROM thread_locks WHERE post_id = ? LIMIT 1";
 
 const LOCK_ROUTE = /^\/api\/admin\/threads\/([0-9]{1,15})\/lock$/;
@@ -84,7 +84,7 @@ export function lockReason(value) {
 
 async function rootThread(db, postId) {
   const thread = await db.prepare("SELECT id, parent_id FROM posts WHERE id = ? LIMIT 1").bind(postId).first();
-  if (!thread) throw new HttpError(404, "That post could not be found.");
+  if (!thread) throw new HttpError(404, "that post doesn't seem to exist anymore.");
   if (thread.parent_id !== null && thread.parent_id !== undefined) {
     throw new HttpError(400, "Only a post can be locked, not a reply.");
   }
@@ -97,7 +97,7 @@ async function lockThread(request, env, postId, session) {
   const db = env.FORUM_DB;
   await rootThread(db, postId);
   const result = await db.prepare(LOCK_UPSERT_SQL).bind(postId, Number(session.user.id), reason, nowSeconds(), postId).run();
-  if (Number(result.meta?.changes) !== 1) throw new HttpError(404, "That post could not be found.");
+  if (Number(result.meta?.changes) !== 1) throw new HttpError(404, "that post doesn't seem to exist anymore.");
   return json({ ok: true, locked: true });
 }
 
@@ -128,7 +128,7 @@ export async function handleThreadLockRoutes(request, env, url, path, method) {
     await requireStaff(request, env, false);
     return readLock(env, postId);
   }
-  if (method !== "PUT" && method !== "DELETE") throw new HttpError(405, "That method is not supported.");
+  if (method !== "PUT" && method !== "DELETE") throw new HttpError(405, "that method isn't supported.");
   const session = await requireStaff(request, env);
   await assertNotBanned(env, session.user.id);
   await rateLimit(request, env, "write", String(session.user.id));

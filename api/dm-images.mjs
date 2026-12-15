@@ -60,7 +60,7 @@ async function readUploadForm(request) {
     return await new Request(request.url, { method: "POST", headers: request.headers, body: buffered }).formData();
   } catch (error) {
     if (error instanceof HttpError) throw error;
-    throw new HttpError(400, "The upload could not be read.");
+    throw new HttpError(400, "couldn't read that upload.");
   }
 }
 
@@ -69,7 +69,7 @@ async function readDmImage(request, env) {
   const form = await readUploadForm(request);
   const file = form.get(IMAGE_FIELD);
   if (!file || typeof file === "string") throw new HttpError(400, "Choose an image first.");
-  if (file.size > MAX_ATTACHMENT_BYTES) throw new HttpError(413, "Each image must be 10 MiB or smaller.");
+  if (file.size > MAX_ATTACHMENT_BYTES) throw new HttpError(413, "each image has to be 10 MiB or smaller.");
   const raw = new Uint8Array(await file.arrayBuffer());
   const mime = sniffImageMime(raw);
   if (!mime) throw new HttpError(400, "Only JPEG, PNG, WebP, and GIF images can be sent.");
@@ -119,15 +119,15 @@ async function handleThreadImageRoute(request, env, url, path, method) {
   const viewerId = Number(session.user.id);
   const thread = await env.FORUM_DB.prepare("SELECT id, user_a, user_b FROM dm_threads WHERE id = ? LIMIT 1")
     .bind(Number(match[1])).first();
-  if (!thread) throw new HttpError(404, "That conversation does not exist.");
+  if (!thread) throw new HttpError(404, "that conversation doesn't exist.");
   const viewerIsA = Number(thread.user_a) === viewerId;
   if (!viewerIsA && Number(thread.user_b) !== viewerId) {
-    throw new HttpError(403, "That conversation is not available.");
+    throw new HttpError(403, "that conversation isn't available.");
   }
   await assertCanPublish(env, viewerId);
   await rateLimit(request, env, "image-upload");
   if (await blockPairExists(env, viewerId, viewerIsA ? Number(thread.user_b) : Number(thread.user_a))) {
-    throw new HttpError(403, "That conversation is not available.");
+    throw new HttpError(403, "that conversation isn't available.");
   }
   const image = await readDmImage(request, env);
   const db = env.FORUM_DB;
@@ -174,7 +174,7 @@ async function handleGroupImageRoute(request, env, url, path, method) {
 async function handleImageServeRoute(request, env, url, path, method) {
   const match = path.match(IMAGE_ROUTE);
   if (!match) return null;
-  if (method !== "GET") throw new HttpError(405, "That method is not supported.");
+  if (method !== "GET") throw new HttpError(405, "that method isn't supported.");
   const session = await requireSignedInRead(request, env);
   const viewerId = Number(session.user.id);
   const row = await env.FORUM_DB.prepare(

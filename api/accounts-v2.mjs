@@ -65,7 +65,7 @@ export async function handleAccountsV2Routes(request, env, url, path, method) {
     }
     const row = await userByUsernameKey(env, session.user.username.toLowerCase());
     if (!row || !(await verifyPassword(body.currentPassword, row.password_salt, row.password_hash, env.PASSWORD_PEPPER))) {
-      throw new HttpError(401, "Your current password is incorrect.");
+      throw new HttpError(401, "your current password isn't right.");
     }
     if (body.newPassword === body.currentPassword) {
       throw new HttpError(400, ACCOUNTS_V2_SAME_PASSWORD_MESSAGE);

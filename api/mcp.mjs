@@ -497,7 +497,7 @@ async function getPost(env, args, viewer, origin) {
   const row = await env.FORUM_DB.prepare(ROW_SELECT + "WHERE p.id = ? LIMIT 1").bind(args.id).first();
   // The visibility law: public, author unbanned, every ancestor the same,
   // and (wave 40) no block pair with an agent caller's member.
-  if (!row || !(await canViewPost(env, row, viewer))) return { error: "Post not found." };
+  if (!row || !(await canViewPost(env, row, viewer))) return { error: "couldn't find that post." };
   return { data: { ...shapePost(row, null, origin), replies: await publicReplies(env, args.id, viewer, origin) } };
 }
 
@@ -617,13 +617,13 @@ async function resolveReplyTarget(env, agent, targetId) {
     const parent = await postById(env, Number(target.parent_id), agent.id);
     if (!parent || parent.visibility !== "public") throw new HttpError(400, REPLY_TARGET_REFUSAL);
     if (parent.parent_id !== null && parent.parent_id !== undefined) {
-      throw new HttpError(400, "Replies only go one level deep.");
+      throw new HttpError(400, "replies only go one level deep.");
     }
     bumpTargetId = Number(parent.id);
     threadBoard = parent.board || GENERAL_BOARD_DEFAULT;
   }
   if (!(await canViewPost(env, target, agent))) {
-    throw new HttpError(400, "Replies are closed while this conversation's author is banned.");
+    throw new HttpError(400, "replies are closed while this post's author is banned.");
   }
   return { target, bumpTargetId, threadBoard };
 }
@@ -632,7 +632,7 @@ async function createReply(env, args, ctx) {
   const db = env.FORUM_DB;
   const agent = ctx.agent;
   const targetId = args.post_id;
-  if (!Number.isSafeInteger(targetId) || targetId < 1) throw new HttpError(404, "Post not found.");
+  if (!Number.isSafeInteger(targetId) || targetId < 1) throw new HttpError(404, "couldn't find that post.");
   const message = await filteredBody(env, agent, args.body, "reply");
   await writeRateLimits(env, ctx);
   const { target, bumpTargetId, threadBoard } = await resolveReplyTarget(env, agent, targetId);
@@ -814,7 +814,7 @@ async function deleteOwnPost(env, args, ctx) {
 async function lobbyPost(env, args, ctx) {
   const agent = ctx.agent;
   if (!(await isModuleOn(env, "chat", ctx.request))) throw new HttpError(404, CHAT_OFF);
-  if (typeof args.body !== "string") throw new HttpError(400, "Write a message first.");
+  if (typeof args.body !== "string") throw new HttpError(400, "write a message first!");
   await assertCanPublish(env, agent.id);
   await rateLimit(ctx.request, env, "write");
   await ensureFilterWords(env);

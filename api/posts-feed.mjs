@@ -432,16 +432,16 @@ export async function handlePostFeedRoute(request, env, url, path, method) {
     let before = null;
     if (mineOnly || discovery.sortNew) {
       if (beforeRaw !== null) {
-        if (!/^[0-9]{1,15}$/.test(beforeRaw)) throw new HttpError(400, "That page cursor is invalid.");
+        if (!/^[0-9]{1,15}$/.test(beforeRaw)) throw new HttpError(400, "that page link is broken. go back and try again.");
         before = Number(beforeRaw);
       }
     } else if (beforeRaw !== null) {
       if (isSuggestions) {
         before = parseScoreCursor(beforeRaw);
-        if (!before) throw new HttpError(400, "That page cursor is invalid.");
+        if (!before) throw new HttpError(400, "that page link is broken. go back and try again.");
       } else {
         before = parseActivityCursor(beforeRaw);
-        if (!before) throw new HttpError(400, "That page cursor is invalid.");
+        if (!before) throw new HttpError(400, "that page link is broken. go back and try again.");
       }
     }
     // My posts (v2.5): `mine=1` filters the feed to the SESSION's own roots —
@@ -563,13 +563,13 @@ export async function handlePostDetailRoute(request, env, url, path, method, ctx
   const postMatch = path.match(/^\/api\/posts\/([0-9]+)$/);
   if (postMatch && method === "GET") {
     const postId = Number(postMatch[1]);
-    if (!Number.isSafeInteger(postId) || postId < 1) throw new HttpError(404, "Post not found.");
+    if (!Number.isSafeInteger(postId) || postId < 1) throw new HttpError(404, "couldn't find that post.");
     const session = await readSession(request, env);
     const viewer = session && session.user ? session.user : null;
     const viewerId = viewer ? viewer.id : null;
     const showAll = Boolean(viewer && viewer.role === "owner");
     const row = await postById(env, postId, viewerId);
-    if (!(await canViewPost(env, row, viewer))) throw new HttpError(404, "Post not found.");
+    if (!(await canViewPost(env, row, viewer))) throw new HttpError(404, "couldn't find that post.");
     // View counter (v2.4.3, raw impressions): every non-author detail read is
     // one view. RETURNING keeps the payload's count fresh; a failed/0-change
     // increment (post deleted mid-request) just keeps the stale read value.

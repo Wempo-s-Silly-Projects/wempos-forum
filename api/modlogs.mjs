@@ -75,13 +75,13 @@ function publicDmMessage(row) {
 async function handleChatDeleteRoute(request, env, url, path, method) {
   const match = path.match(/^\/api\/chat\/([0-9]{1,15})$/);
   if (!match) return null;
-  if (method !== "DELETE") throw new HttpError(405, "That method is not supported.");
+  if (method !== "DELETE") throw new HttpError(405, "that method isn't supported.");
   const session = await requireStaff(request, env);
   await assertNotBanned(env, session.user.id);
   await rateLimit(request, env, "write");
   const deleted = await env.FORUM_DB.prepare("DELETE FROM chat_messages WHERE id = ?")
     .bind(Number(match[1])).run();
-  if (Number(deleted.meta?.changes) !== 1) throw new HttpError(404, "Message not found.");
+  if (Number(deleted.meta?.changes) !== 1) throw new HttpError(404, "couldn't find that message.");
   return json({ ok: true });
 }
 
@@ -91,7 +91,7 @@ async function handleChatDeleteRoute(request, env, url, path, method) {
 async function handleDmMessageDeleteRoute(request, env, url, path, method) {
   const match = path.match(/^\/api\/dm-messages\/([0-9]{1,15})$/);
   if (!match) return null;
-  if (method !== "DELETE") throw new HttpError(405, "That method is not supported.");
+  if (method !== "DELETE") throw new HttpError(405, "that method isn't supported.");
   const session = await requireUser(request, env);
   await assertNotBanned(env, session.user.id);
   await rateLimit(request, env, "write");
@@ -99,7 +99,7 @@ async function handleDmMessageDeleteRoute(request, env, url, path, method) {
   const row = await env.FORUM_DB.prepare(
     "SELECT m.user_id FROM dm_messages m WHERE m.id = ? LIMIT 1",
   ).bind(messageId).first();
-  if (!row) throw new HttpError(404, "Message not found.");
+  if (!row) throw new HttpError(404, "couldn't find that message.");
   const isAuthor = Number(row.user_id) === Number(session.user.id);
   const isStaff = session.user.role === "owner" || session.user.role === "admin";
   if (!isAuthor && !isStaff) throw new HttpError(403, "Only the author or admins can delete that message.");
@@ -117,7 +117,7 @@ async function handleAdminChatRoute(request, env, url, path, method) {
   const beforeRaw = url.searchParams.get("before");
   let before = null;
   if (beforeRaw !== null && beforeRaw !== "") {
-    if (!/^[0-9]{1,15}$/.test(beforeRaw)) throw new HttpError(400, "That page cursor is invalid.");
+    if (!/^[0-9]{1,15}$/.test(beforeRaw)) throw new HttpError(400, "that page link is broken. go back and try again.");
     before = Number(beforeRaw);
   }
   const rows = before === null
@@ -147,7 +147,7 @@ async function handleAdminDmLogRoute(request, env, url, path, method) {
   const beforeRaw = url.searchParams.get("before");
   let before = null;
   if (beforeRaw !== null && beforeRaw !== "") {
-    if (!/^[0-9]{1,15}$/.test(beforeRaw)) throw new HttpError(400, "That page cursor is invalid.");
+    if (!/^[0-9]{1,15}$/.test(beforeRaw)) throw new HttpError(400, "that page link is broken. go back and try again.");
     before = Number(beforeRaw);
   }
   const adminSelect =

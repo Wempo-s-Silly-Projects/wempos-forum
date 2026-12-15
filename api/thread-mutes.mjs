@@ -39,7 +39,7 @@ const MUTE_DELETE_SQL = "DELETE FROM thread_mutes WHERE user_id = ? AND post_id 
 // The detail payload's flag: one primary-key probe.
 const MUTE_EXISTS_SQL = "SELECT 1 AS muted FROM thread_mutes WHERE user_id = ? AND post_id = ? LIMIT 1";
 
-const notFound = () => new HttpError(404, "Post not found.");
+const notFound = () => new HttpError(404, "couldn't find that post.");
 
 // The thread detail's viewerMuted: true only for a member who muted this
 // root. The caller adds the field for signed-in viewers on roots only.
@@ -66,7 +66,7 @@ async function muteGate(request, env, rawId) {
 export async function handleThreadMuteRoutes(request, env, url, path, method) {
   const match = path.match(MUTE_PATH);
   if (!match) return null;
-  if (method !== "PUT" && method !== "DELETE") throw new HttpError(405, "That method is not supported.");
+  if (method !== "PUT" && method !== "DELETE") throw new HttpError(405, "that method isn't supported.");
   const { userId, postId } = await muteGate(request, env, match[1]);
   const db = env.FORUM_DB;
   if (method === "PUT") {

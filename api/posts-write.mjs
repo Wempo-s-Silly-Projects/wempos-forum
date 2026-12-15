@@ -157,7 +157,7 @@ export async function replayIdempotentPost(db, authorId, key, fingerprint) {
   }
 
   if (existing.visibility !== "public") {
-    throw new HttpError(409, "Your post is still being processed. Retry shortly.");
+    throw new HttpError(409, "your post is still being processed. try again in a sec.");
   }
   return json({ id: Number(existing.id) }, 200);
 }
@@ -223,13 +223,13 @@ export async function persistStagedPostAttachments(db, postId, authorId, files, 
       // rolls back a publish that already succeeded.
       const result = await publish.run();
       if (Number(result?.meta?.changes) !== 1) {
-        throw new HttpError(409, "The conversation changed while your reply was being published. Please try again.");
+        throw new HttpError(409, "the conversation changed while your reply was going up. try again?");
       }
       await bumpThreadForReply(db, nowSeconds(), bumpTargetId, postId);
     } else {
       const result = await publish.run();
       if (Number(result?.meta?.changes) !== 1) {
-        throw new HttpError(409, "Your post could not be published. Please try again.");
+        throw new HttpError(409, "your post didn't go up. try again?");
       }
     }
     return attachmentIds;
@@ -399,11 +399,11 @@ export async function handlePostEditRoute(request, env, url, path, method) {
     await rateLimit(request, env, "write");
     await rateLimit(request, env, "post-write", String(session.user.id));
     const postId = Number(editMatch[1]);
-    if (!Number.isSafeInteger(postId) || postId < 1) throw new HttpError(404, "Post not found.");
+    if (!Number.isSafeInteger(postId) || postId < 1) throw new HttpError(404, "couldn't find that post.");
     const post = await postById(env, postId, session.user.id);
-    if (!post) throw new HttpError(404, "Post not found.");
+    if (!post) throw new HttpError(404, "couldn't find that post.");
     if (Number(post.author_id) !== session.user.id) {
-      throw new HttpError(403, "Only the author can edit this post.");
+      throw new HttpError(403, "only the author can edit this post.");
     }
     const body = await readJson(request);
     const message = applyWordFilter(
@@ -429,7 +429,7 @@ export async function handlePostEditRoute(request, env, url, path, method) {
         "UPDATE posts SET body = ?, edited_at = ? WHERE id = ? AND author_id = ?",
       ).bind(message, editedAt, postId, session.user.id),
     ]);
-    if (Number(results[1]?.meta?.changes) !== 1) throw new HttpError(404, "Post not found.");
+    if (Number(results[1]?.meta?.changes) !== 1) throw new HttpError(404, "couldn't find that post.");
     syncSearchPosts(env, request, [postId]);
     return json({ id: postId, editedAt: new Date(editedAt * 1000).toISOString() });
   }
@@ -445,11 +445,11 @@ export async function handlePostEditHistoryRoute(request, env, url, path, method
   const historyMatch = path.match(/^\/api\/posts\/([0-9]+)\/edits$/);
   if (historyMatch && method === "GET") {
     const postId = Number(historyMatch[1]);
-    if (!Number.isSafeInteger(postId) || postId < 1) throw new HttpError(404, "Post not found.");
+    if (!Number.isSafeInteger(postId) || postId < 1) throw new HttpError(404, "couldn't find that post.");
     const session = await readSession(request, env);
     const viewer = session && session.user ? session.user : null;
     const row = await postById(env, postId, viewer && viewer.id ? viewer.id : null);
-    if (!row || !(await canViewPost(env, row, viewer))) throw new HttpError(404, "Post not found.");
+    if (!row || !(await canViewPost(env, row, viewer))) throw new HttpError(404, "couldn't find that post.");
     const result = await db.prepare(
       "SELECT body, edited_at FROM post_edits WHERE post_id = ? ORDER BY edited_at DESC, id DESC",
     ).bind(postId).all();
@@ -545,11 +545,11 @@ export async function handlePostDeleteRoute(request, env, url, path, method) {
 // role path. Throws 404 (missing/vanished) or 403 (not the author).
 export async function deleteAuthoredPost(env, user, postId) {
   const db = env.FORUM_DB;
-  if (!Number.isSafeInteger(postId) || postId < 1) throw new HttpError(404, "Post not found.");
+  if (!Number.isSafeInteger(postId) || postId < 1) throw new HttpError(404, "couldn't find that post.");
   const post = await postById(env, postId, user.id);
-  if (!post) throw new HttpError(404, "Post not found.");
+  if (!post) throw new HttpError(404, "couldn't find that post.");
   if (Number(post.author_id) !== user.id) {
-    throw new HttpError(403, "Only the author can delete this post.");
+    throw new HttpError(403, "only the author can delete this post.");
   }
   const parentId = post.parent_id === null || post.parent_id === undefined
     ? null
@@ -563,7 +563,7 @@ export async function deleteAuthoredPost(env, user, postId) {
   // write (or ownership shifted) — report 404, never a false success. A
   // 0-change reparent only means the reply had no sub-replies.
   if (Number(results[results.length - 1]?.meta?.changes) !== 1) {
-    throw new HttpError(404, "Post not found.");
+    throw new HttpError(404, "couldn't find that post.");
   }
 }
 
@@ -575,9 +575,9 @@ export async function handleReactionRoute(request, env, url, path, method) {
     await assertNotBanned(env, session.user.id);
     await rateLimit(request, env, "reaction", String(session.user.id));
     const postId = Number(reactionMatch[1]);
-    if (!Number.isSafeInteger(postId) || postId < 1) throw new HttpError(404, "Post not found.");
+    if (!Number.isSafeInteger(postId) || postId < 1) throw new HttpError(404, "couldn't find that post.");
     const post = await postById(env, postId, session.user.id);
-    if (!(await canViewPost(env, post, session.user))) throw new HttpError(404, "Post not found.");
+    if (!(await canViewPost(env, post, session.user))) throw new HttpError(404, "couldn't find that post.");
     const body = await readJson(request);
     if (!REACTION_VALUES.includes(body.value)) {
       throw new HttpError(400, "Choose like or dislike.");
@@ -603,14 +603,14 @@ export async function handleReactionDeleteRoute(request, env, url, path, method)
   const db = env.FORUM_DB;
   const reactionMatch = path.match(/^\/api\/posts\/([0-9]+)\/reaction$/);
   if (reactionMatch) {
-    if (method !== "DELETE") throw new HttpError(405, "That method is not supported.");
+    if (method !== "DELETE") throw new HttpError(405, "that method isn't supported.");
     const session = await requireUser(request, env);
     await assertNotBanned(env, session.user.id);
     await rateLimit(request, env, "reaction", String(session.user.id));
     const postId = Number(reactionMatch[1]);
-    if (!Number.isSafeInteger(postId) || postId < 1) throw new HttpError(404, "Post not found.");
+    if (!Number.isSafeInteger(postId) || postId < 1) throw new HttpError(404, "couldn't find that post.");
     const post = await postById(env, postId, session.user.id);
-    if (!(await canViewPost(env, post, session.user))) throw new HttpError(404, "Post not found.");
+    if (!(await canViewPost(env, post, session.user))) throw new HttpError(404, "couldn't find that post.");
     await db.prepare("DELETE FROM reactions WHERE post_id = ? AND user_id = ?")
       .bind(postId, session.user.id).run();
     return json({ ok: true });

@@ -113,7 +113,7 @@ async function storeUser(env, credentials, role = "member") {
     ).bind(Number(result.meta.last_row_id)).first();
   } catch (error) {
     const existing = await userByUsernameKey(env, credentials.usernameKey);
-    if (existing) throw new HttpError(409, "That username is already taken.");
+    if (existing) throw new HttpError(409, "that username's already taken. try another one!");
     throw error;
   }
 }
@@ -199,7 +199,7 @@ async function handleFirstAdminSetupRoute(request, env, url, path, method) {
     // clean), so the setup path can't mint a filtered-word owner name.
     if (applyWordFilter(credentials.username, filterWords(env)) !== credentials.username ||
         containsFilteredWord(normalizeUsernameForFilter(credentials.username), filterWords(env))) {
-      throw new HttpError(400, "That username isn't allowed.");
+      throw new HttpError(400, "that username isn't allowed.");
     }
     const suppliedKey = typeof body.setupKey === "string" ? body.setupKey : "";
     const expectedKeyHash = await sha256Hex(env.SETUP_SECRET);
@@ -242,7 +242,7 @@ async function handleRegistrationRoute(request, env, url, path, method) {
     // check: "p_e_n_i_s" and "pen1s" don't survive either (v2.5 fix).
     if (applyWordFilter(credentials.username, filterWords(env)) !== credentials.username ||
         containsFilteredWord(normalizeUsernameForFilter(credentials.username), filterWords(env))) {
-      throw new HttpError(400, "That username isn't allowed.");
+      throw new HttpError(400, "that username isn't allowed.");
     }
     const user = await storeUser(env, credentials, "member");
     const session = await createSession(request, env, Number(user.id), guest.tokenHash, true);
@@ -277,7 +277,7 @@ async function handleLoginRoute(request, env, url, path, method) {
       user ? user.password_hash : DUMMY_HASH,
       env.PASSWORD_PEPPER,
     );
-    if (!user || !valid) throw new HttpError(401, "The username or password is incorrect.");
+    if (!user || !valid) throw new HttpError(401, "that username or password isn't right.");
     // The ban screen payload is only readable with verified credentials; the
     // generic 401 above already answered invalid ones without touching this row.
     // Bans surface BEFORE the 2FA branch — a banned 2FA member must see the

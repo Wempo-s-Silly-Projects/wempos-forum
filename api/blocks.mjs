@@ -41,13 +41,13 @@ export async function handleBlockRoutes(request, env, url, path, method) {
     await rateLimit(request, env, "write", String(session.user.id));
     const targetId = Number(match[1]);
     if (!Number.isSafeInteger(targetId) || targetId < 1) {
-      throw new HttpError(404, "Member not found.");
+      throw new HttpError(404, "couldn't find that member.");
     }
     const target = await db.prepare("SELECT id FROM users WHERE id = ? LIMIT 1")
       .bind(targetId).first();
-    if (!target) throw new HttpError(404, "Member not found.");
+    if (!target) throw new HttpError(404, "couldn't find that member.");
     if (targetId === Number(session.user.id)) {
-      throw new HttpError(400, "You cannot block yourself.");
+      throw new HttpError(400, "you can't block yourself, silly.");
     }
     if (method === "DELETE") {
       // Only the caller's own row lifts: the other direction's block stays

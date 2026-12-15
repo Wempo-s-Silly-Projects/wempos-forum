@@ -148,9 +148,9 @@ async function addItem(env, user, folderId, postId) {
   const saved = await env.FORUM_DB.prepare(
     "SELECT 1 AS hit FROM bookmarks WHERE user_id = ? AND post_id = ? LIMIT 1",
   ).bind(user.id, postId).first();
-  if (!saved) throw new HttpError(404, "Post not found.");
+  if (!saved) throw new HttpError(404, "couldn't find that post.");
   const post = await postById(env, postId, user.id);
-  if (!(await canViewPost(env, post, user))) throw new HttpError(404, "Post not found.");
+  if (!(await canViewPost(env, post, user))) throw new HttpError(404, "couldn't find that post.");
   await env.FORUM_DB.prepare(
     "INSERT INTO bookmark_folder_items (folder_id, post_id, added_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING",
   ).bind(folderId, postId, nowSeconds()).run();
@@ -158,11 +158,11 @@ async function addItem(env, user, folderId, postId) {
 }
 
 async function itemRoute(request, env, method, folderId, rawPostId) {
-  if (method !== "PUT" && method !== "DELETE") throw new HttpError(405, "That method is not supported.");
+  if (method !== "PUT" && method !== "DELETE") throw new HttpError(405, "that method isn't supported.");
   const user = await writer(request, env);
   await ownFolder(env, user.id, folderId);
   const postId = Number(rawPostId);
-  if (!Number.isSafeInteger(postId) || postId < 1) throw new HttpError(404, "Post not found.");
+  if (!Number.isSafeInteger(postId) || postId < 1) throw new HttpError(404, "couldn't find that post.");
   if (method === "PUT") return addItem(env, user, folderId, postId);
   await env.FORUM_DB.prepare("DELETE FROM bookmark_folder_items WHERE folder_id = ? AND post_id = ?")
     .bind(folderId, postId).run();
@@ -173,7 +173,7 @@ function cursorFrom(url) {
   const raw = url.searchParams.get("before");
   if (raw === null) return null;
   const match = /^([0-9]{1,10})_([0-9]{1,10})$/.exec(raw);
-  if (!match) throw new HttpError(400, "That page cursor is invalid.");
+  if (!match) throw new HttpError(400, "that page link is broken. go back and try again.");
   return { seconds: Number(match[1]), id: Number(match[2]) };
 }
 
@@ -216,7 +216,7 @@ export async function handleBookmarkFolderRoutes(request, env, url, path, method
   if (path === BASE) {
     if (method === "GET") return listFolders(env, (await requireSignedInRead(request, env)).user.id);
     if (method === "POST") return createFolder(request, env);
-    throw new HttpError(405, "That method is not supported.");
+    throw new HttpError(405, "that method isn't supported.");
   }
   if (!path.startsWith(BASE + "/")) return null;
   const parts = path.slice(BASE.length + 1).split("/");
@@ -224,10 +224,10 @@ export async function handleBookmarkFolderRoutes(request, env, url, path, method
   if (parts.length === 1) {
     if (method === "PATCH") return renameFolder(request, env, folderId);
     if (method === "DELETE") return deleteFolder(request, env, folderId);
-    throw new HttpError(405, "That method is not supported.");
+    throw new HttpError(405, "that method isn't supported.");
   }
   if (parts.length === 2 && parts[1] === "items") {
-    if (method !== "GET") throw new HttpError(405, "That method is not supported.");
+    if (method !== "GET") throw new HttpError(405, "that method isn't supported.");
     return folderItems(request, env, url, folderId);
   }
   if (parts.length === 3 && parts[1] === "items" && /^[0-9]{1,15}$/.test(parts[2])) {

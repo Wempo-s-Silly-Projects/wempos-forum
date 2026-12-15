@@ -98,11 +98,11 @@ async function saveAdminModule(request, env) {
 
 export async function handleModuleRoutes(request, env, url, path, method) {
   if (path === "/api/site") {
-    if (method !== "GET") throw new HttpError(405, "That method is not supported.");
+    if (method !== "GET") throw new HttpError(405, "that method isn't supported.");
     return readSite(request, env);
   }
   if (path !== "/api/admin/modules") return null;
   if (method === "GET") return readAdminModules(request, env);
   if (method === "PUT") return saveAdminModule(request, env);
-  throw new HttpError(405, "That method is not supported.");
+  throw new HttpError(405, "that method isn't supported.");
 }

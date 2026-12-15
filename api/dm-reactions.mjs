@@ -40,8 +40,8 @@ import { HttpError, json, rateLimit, readJson } from "./core/http.mjs";
 import { ACTIVE_BAN_SQL } from "./core/visibility.mjs";
 
 const REACTION_ROUTE = /^\/api\/dm\/messages\/([0-9]{1,15})\/reaction$/;
-const NOT_FOUND = "Message not found.";
-const UNAVAILABLE = "That conversation is not available.";
+const NOT_FOUND = "couldn't find that message.";
+const UNAVAILABLE = "that conversation isn't available.";
 
 // The message with its thread pair, only when its author has no active ban.
 const MESSAGE_SQL =
@@ -64,7 +64,7 @@ async function participantMessage(env, messageId, viewerId) {
 export async function handleDmReactionRoutes(request, env, url, path, method) {
   const match = path.match(REACTION_ROUTE);
   if (!match) return null;
-  if (method !== "PUT" && method !== "DELETE") throw new HttpError(405, "That method is not supported.");
+  if (method !== "PUT" && method !== "DELETE") throw new HttpError(405, "that method isn't supported.");
   const session = await requireUser(request, env);
   const viewerId = Number(session.user.id);
   await assertNotBanned(env, viewerId);

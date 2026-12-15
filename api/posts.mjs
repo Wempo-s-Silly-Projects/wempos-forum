@@ -91,14 +91,14 @@ export async function handleSuggestionStatusRoute(request, env, url, path, metho
   const db = env.FORUM_DB;
   const match = path.match(/^\/api\/posts\/([0-9]+)\/suggestion-status$/);
   if (!match) return null;
-  if (method !== "POST") throw new HttpError(405, "That method is not supported.");
+  if (method !== "POST") throw new HttpError(405, "that method isn't supported.");
   const session = await requireStaff(request, env);
   await assertCanPublish(env, session.user.id);
   await rateLimit(request, env, "write");
   const postId = Number(match[1]);
-  if (!Number.isSafeInteger(postId) || postId < 1) throw new HttpError(404, "Post not found.");
+  if (!Number.isSafeInteger(postId) || postId < 1) throw new HttpError(404, "couldn't find that post.");
   const post = await postById(env, postId, session.user.id);
-  if (!post || post.parent_id !== null) throw new HttpError(404, "Post not found.");
+  if (!post || post.parent_id !== null) throw new HttpError(404, "couldn't find that post.");
   if ((post.board || GENERAL_BOARD_DEFAULT) !== SUGGESTIONS_BOARD) {
     throw new HttpError(400, "Only suggestions can be marked resolved or declined.");
   }

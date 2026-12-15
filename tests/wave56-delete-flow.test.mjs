@@ -22,7 +22,7 @@
 // deleted"): drives the real delete-post action and the real router through a
 // fake DOM + a fake history stack, capturing every api() request. After the
 // DELETE resolves nothing may ask for the deleted id again — not the
-// re-render, and not the browser's Back button — and no "Post not found."
+// re-render, and not the browser's Back button — and no "couldn't find that post."
 // error may follow the success line.
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
@@ -91,7 +91,7 @@ globalThis.fetch = async (path, init = {}) => {
     deleted.add(id);
     return json(200, { deleted: true });
   }
-  if (id && deleted.has(id)) return json(404, { error: "Post not found." });
+  if (id && deleted.has(id)) return json(404, { error: "couldn't find that post." });
   return json(200, { replies: [] });
 };
 

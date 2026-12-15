@@ -76,7 +76,7 @@ async function handleWallReadRoute(request, env, url, path, method) {
   const viewerIsStaff = Boolean(viewer && (viewer.role === "owner" || viewer.role === "admin"));
   if (viewer && !viewerIsStaff && viewer.id !== ownerId &&
     (await blockPairExists(env, viewer.id, ownerId))) {
-    throw new HttpError(403, "That wall is not available.");
+    throw new HttpError(403, "that wall isn't available.");
   }
   // Blocks (v4.4): the wall itself can be viewable while carrying rows by a
   // block-paired AUTHOR (the viewer blocked someone else entirely, or the
@@ -108,18 +108,18 @@ async function handleWallCreateRoute(request, env, url, path, method) {
   const owner = await env.FORUM_DB.prepare(
     "SELECT id FROM users WHERE id = ? LIMIT 1",
   ).bind(ownerId).first();
-  if (!owner) throw new HttpError(404, "That member does not exist.");
+  if (!owner) throw new HttpError(404, "that member doesn't exist.");
   // Blocks (v4.4): neither side of a pair writes on the other's wall (staff
   // included — their reads bypass, their writes don't).
   if (await blockPairExists(env, session.user.id, ownerId)) {
-    throw new HttpError(403, "Wall posts are unavailable between you two.");
+    throw new HttpError(403, "wall posts aren't available between you two.");
   }
   const body = await readJson(request);
   const message = applyWordFilter(
     String(body.body ?? "").trim().slice(0, WALL_MAX_CHARS),
     filterWords(env),
   );
-  if (!message) throw new HttpError(400, "Write something first.");
+  if (!message) throw new HttpError(400, "write something first!");
   const result = await env.FORUM_DB.prepare(
     "INSERT INTO wall_posts (owner_id, author_id, body, created_at) VALUES (?, ?, ?, ?)",
   ).bind(ownerId, session.user.id, message, nowSeconds()).run();

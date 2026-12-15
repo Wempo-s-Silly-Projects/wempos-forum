@@ -48,7 +48,7 @@ const NOTE_UPSERT_SQL =
 const NOTE_UPDATE_SQL = "UPDATE private_notes SET body = ?, updated_at = ? WHERE owner_id = ? AND subject_id = ?";
 const NOTE_DELETE_SQL = "DELETE FROM private_notes WHERE owner_id = ? AND subject_id = ?";
 
-const notFound = () => new HttpError(404, "Member not found.");
+const notFound = () => new HttpError(404, "couldn't find that member.");
 const isoOf = (seconds) => new Date(Number(seconds) * 1000).toISOString();
 const shapeNote = (row) => (row ? { body: row.body, updatedAt: isoOf(row.updated_at) } : null);
 
@@ -109,7 +109,7 @@ export async function handlePrivateNoteRoutes(request, env, url, path, method) {
     const subjectId = await subjectFor(env, match[1], ownerId);
     return json({ note: await readNote(env.FORUM_DB, ownerId, subjectId) });
   }
-  if (method !== "PUT" && method !== "DELETE") throw new HttpError(405, "That method is not supported.");
+  if (method !== "PUT" && method !== "DELETE") throw new HttpError(405, "that method isn't supported.");
   const session = await requireUser(request, env);
   const ownerId = Number(session.user.id);
   if (method === "PUT") await assertNotBanned(env, ownerId);

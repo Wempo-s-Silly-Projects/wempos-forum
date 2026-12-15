@@ -41,7 +41,7 @@ async function handleRoleChangeRoute(request, env, url, path, method) {
   await requireAdmin(request, env);
   const targetId = Number(match[1]);
   if (!Number.isSafeInteger(targetId) || targetId < 1) {
-    throw new HttpError(404, "Member not found.");
+    throw new HttpError(404, "couldn't find that member.");
   }
   // Body is validated (reason optional, not stored) but otherwise ignored.
   const body = await readJson(request);
@@ -53,7 +53,7 @@ async function handleRoleChangeRoute(request, env, url, path, method) {
   const target = await db.prepare(
     "SELECT id, role FROM users WHERE id = ? LIMIT 1",
   ).bind(targetId).first();
-  if (!target) throw new HttpError(404, "Member not found.");
+  if (!target) throw new HttpError(404, "couldn't find that member.");
   // Two vocabularies (v3.1 rename): the WHERE guard binds the STORED value
   // the row actually carries; every comparison below runs in the public
   // vocabulary after publicRole maps it.

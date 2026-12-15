@@ -76,7 +76,7 @@ const DAILY_USE_SQL =
   "SELECT COALESCE(SUM(length(body)), 0) AS used FROM post_translations WHERE created_at >= ?";
 const DAY_SECONDS = 86400;
 
-const notFound = () => new HttpError(404, "Post not found.");
+const notFound = () => new HttpError(404, "couldn't find that post.");
 
 // Inline spans that must never go through the model, left to right.
 const KEEP_INLINE = new RegExp([
@@ -185,7 +185,7 @@ const aiAvailable = (env) => Boolean(env && env.AI && typeof env.AI.run === "fun
 export async function handlePostTranslationRoutes(request, env, url, path, method) {
   const match = path.match(TRANSLATION_PATH);
   if (!match) return null;
-  if (method !== "GET") throw new HttpError(405, "That method is not supported.");
+  if (method !== "GET") throw new HttpError(405, "that method isn't supported.");
   await moduleGate(env, "translate", request);
   const postId = Number(match[1]);
   if (!Number.isSafeInteger(postId) || postId < 1) throw notFound();

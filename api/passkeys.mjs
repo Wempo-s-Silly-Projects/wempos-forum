@@ -135,7 +135,7 @@ async function registrationOptions(request, env, url) {
   const row = await db.prepare("SELECT password_salt, password_hash FROM users WHERE id = ? LIMIT 1")
     .bind(session.user.id).first();
   if (!row || !(await verifyPassword(currentPassword, row.password_salt, row.password_hash, env.PASSWORD_PEPPER))) {
-    throw new HttpError(401, "Your current password is incorrect.");
+    throw new HttpError(401, "your current password isn't right.");
   }
   const existing = (await db.prepare("SELECT credential_id, transports FROM passkeys WHERE user_id = ?")
     .bind(session.user.id).all()).results ?? [];

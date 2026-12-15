@@ -120,7 +120,7 @@ async function insertLobbyMessage(env, user, rawBody) {
     String(normalizeBodyText(rawBody) ?? "").trim().slice(0, LOBBY_CHAT_MAX_CHARS),
     filterWords(env),
   );
-  if (!message) throw new HttpError(400, "Write a message first.");
+  if (!message) throw new HttpError(400, "write a message first!");
   const result = await env.FORUM_DB.prepare(
     "INSERT INTO chat_messages (user_id, body, created_at) VALUES (?, ?, ?)",
   ).bind(user.id, message, nowSeconds()).run();
@@ -371,7 +371,7 @@ async function handleThreadReadRoute(request, env, url, path, method) {
   const threadId = Number(match[1]);
   const row = await loadThreadRow(env, threadId);
   if (!threadParticipant(row, viewerId)) {
-    throw new HttpError(403, "That conversation is not available.");
+    throw new HttpError(403, "that conversation isn't available.");
   }
   const after = Number(url.searchParams.get("after") || 0);
   const older = Number.isInteger(after) && after > 0;
@@ -410,7 +410,7 @@ function loadThreadRow(env, threadId) {
     "FROM dm_threads t JOIN users ua ON ua.id = t.user_a " +
     "JOIN users ub ON ub.id = t.user_b WHERE t.id = ? LIMIT 1",
   ).bind(threadId).first().then((row) => {
-    if (!row) throw new HttpError(404, "That conversation does not exist.");
+    if (!row) throw new HttpError(404, "that conversation doesn't exist.");
     return row;
   });
 }
@@ -426,13 +426,13 @@ async function handleThreadSendRoute(request, env, url, path, method) {
   const threadId = Number(match[1]);
   const row = await loadThreadRow(env, threadId);
   if (!threadParticipant(row, viewerId)) {
-    throw new HttpError(403, "That conversation is not available.");
+    throw new HttpError(403, "that conversation isn't available.");
   }
   await assertCanPublish(env, viewerId);
   await rateLimit(request, env, "write");
   if (await blockPairExists(env, viewerId,
     Number(row.user_a) === Number(viewerId) ? Number(row.user_b) : Number(row.user_a))) {
-    throw new HttpError(403, "That conversation is not available.");
+    throw new HttpError(403, "that conversation isn't available.");
   }
   const message = readDmMessageBody(env, (await readJson(request)).body);
   const result = await env.FORUM_DB.prepare(
@@ -466,7 +466,7 @@ async function handleThreadReadMarkRoute(request, env, url, path, method) {
   const threadId = Number(match[1]);
   const row = await loadThreadRow(env, threadId);
   if (!threadParticipant(row, viewerId)) {
-    throw new HttpError(403, "That conversation is not available.");
+    throw new HttpError(403, "that conversation isn't available.");
   }
   const column = Number(row.user_a) === Number(viewerId) ? "unread_a" : "unread_b";
   await env.FORUM_DB.prepare(
@@ -494,25 +494,25 @@ async function handleThreadOpenRoute(request, env, url, path, method) {
     target = await env.FORUM_DB.prepare(
       "SELECT id, username, role FROM users WHERE username_key = ? LIMIT 1",
     ).bind(username).first();
-    if (!target) throw new HttpError(400, "That member does not exist.");
+    if (!target) throw new HttpError(400, "that member doesn't exist.");
   } else {
     target = null;
   }
   const targetId = target ? Number(target.id) : Number(body.userId);
   if (!Number.isInteger(targetId) || targetId <= 0) {
-    throw new HttpError(400, "That member does not exist.");
+    throw new HttpError(400, "that member doesn't exist.");
   }
   if (targetId === viewerId) {
-    throw new HttpError(400, "You cannot message yourself.");
+    throw new HttpError(400, "you can't message yourself, silly.");
   }
   if (!target) {
     target = await env.FORUM_DB.prepare(
       "SELECT id, username, role FROM users WHERE id = ? LIMIT 1",
     ).bind(targetId).first();
-    if (!target) throw new HttpError(400, "That member does not exist.");
+    if (!target) throw new HttpError(400, "that member doesn't exist.");
   }
   if (await blockPairExists(env, viewerId, targetId)) {
-    throw new HttpError(403, "That conversation is not available.");
+    throw new HttpError(403, "that conversation isn't available.");
   }
   const userA = Math.min(viewerId, targetId);
   const userB = Math.max(viewerId, targetId);
@@ -603,13 +603,13 @@ async function handleLobbyChatCreateRoute(request, env, url, path, method) {
 async function handleLobbyChatDeleteRoute(request, env, url, path, method) {
   const match = path.match(/^\/api\/chat\/([0-9]{1,15})$/);
   if (!match) return null;
-  if (method !== "DELETE") throw new HttpError(405, "That method is not supported.");
+  if (method !== "DELETE") throw new HttpError(405, "that method isn't supported.");
   const session = await requireStaff(request, env);
   await assertNotBanned(env, session.user.id);
   await rateLimit(request, env, "write");
   const deleted = await env.FORUM_DB.prepare("DELETE FROM chat_messages WHERE id = ?")
     .bind(Number(match[1])).run();
-  if (Number(deleted.meta?.changes) !== 1) throw new HttpError(404, "Message not found.");
+  if (Number(deleted.meta?.changes) !== 1) throw new HttpError(404, "couldn't find that message.");
   return json({ ok: true });
 }
 

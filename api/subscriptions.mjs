@@ -151,15 +151,15 @@ async function subscriptionGate(request, env, subscriptionMatch, method) {
   const db = env.FORUM_DB;
   if (!subscriptionMatch) return null;
   if (method !== "POST" && method !== "DELETE") {
-    throw new HttpError(405, "That method is not supported.");
+    throw new HttpError(405, "that method isn't supported.");
   }
   const session = await requireUser(request, env);
   await assertNotBanned(env, session.user.id);
   await rateLimit(request, env, "write", String(session.user.id));
   const postId = Number(subscriptionMatch[1]);
-  if (!Number.isSafeInteger(postId) || postId < 1) throw new HttpError(404, "Post not found.");
+  if (!Number.isSafeInteger(postId) || postId < 1) throw new HttpError(404, "couldn't find that post.");
   const post = await postById(env, postId, session.user.id);
-  if (!(await canViewPost(env, post, session.user))) throw new HttpError(404, "Post not found.");
+  if (!(await canViewPost(env, post, session.user))) throw new HttpError(404, "couldn't find that post.");
   // Root-only dimension (mirrors the board's root-only rule): a reply has no
   // subscription of its own — its thread root does.
   if (post.parent_id !== null && post.parent_id !== undefined) {

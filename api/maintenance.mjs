@@ -64,5 +64,5 @@ export async function handleMaintenanceRoutes(request, env, url, path, method) {
   if (path !== "/api/admin/maintenance") return null;
   if (method === "GET") return readMaintenanceState(request, env);
   if (method === "PUT") return saveMaintenanceState(request, env);
-  throw new HttpError(405, "That method is not supported.");
+  throw new HttpError(405, "that method isn't supported.");
 }

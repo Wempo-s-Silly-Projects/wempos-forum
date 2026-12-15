@@ -156,7 +156,7 @@ export async function handleSavedSearchRoutes(request, env, url, path, method) {
     return listSaved(env, ownerId);
   }
   const allowed = item ? method === "DELETE" : method === "POST";
-  if (!allowed) throw new HttpError(405, "That method is not supported.");
+  if (!allowed) throw new HttpError(405, "that method isn't supported.");
   const session = await requireUser(request, env);
   const ownerId = Number(session.user.id);
   if (!item) await assertNotBanned(env, ownerId);

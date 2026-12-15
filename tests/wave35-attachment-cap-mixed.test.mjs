@@ -28,7 +28,7 @@ import { makeEnv } from "./helpers/d1.mjs";
 import { MAX_ATTACHMENT_FILES, readComposedBody } from "../api/attachments.mjs";
 
 const CAP_MESSAGE = /Attach up to/;
-const GIF_MISSING = /GIFs is not available/;
+const GIF_MISSING = /GIFs you picked isn't available/;
 
 const pngChunk = (type, data) => {
   const out = new Uint8Array(12 + data.length);

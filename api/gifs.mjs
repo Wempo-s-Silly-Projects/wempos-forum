@@ -58,21 +58,21 @@ export async function handleGifRoutes(request, env, url, path, method, ctx) {
 export async function handleGifServingRoute(request, env, path, method) {
   const gifMatch = path.match(GIF_ID_ROUTE);
   if (!gifMatch) return null;
-  if (method !== "GET") throw new HttpError(405, "That method is not supported.");
+  if (method !== "GET") throw new HttpError(405, "that method isn't supported.");
   const row = await env.FORUM_DB.prepare(
     "SELECT id, status, uploader_id, mime, version FROM gifs WHERE id = ? " +
     "AND (status <> 'approved' OR NOT EXISTS (SELECT 1 FROM revoked_attachment_hashes r WHERE r.hash = gifs.hash)) LIMIT 1",
   ).bind(gifMatch[1]).first();
-  if (!row) throw new HttpError(404, "GIF not found.");
+  if (!row) throw new HttpError(404, "couldn't find that GIF.");
 
   if (row.status === "approved") {
     const bytes = await assembledGifBytes(env.FORUM_DB, row.id);
-    if (!bytes) throw new HttpError(404, "GIF not found.");
+    if (!bytes) throw new HttpError(404, "couldn't find that GIF.");
     // Egress re-verification: bytes must still sniff as the claimed image
     // type (mismatch fails safe to the shared 404) + the defensive headers.
     const response = imageResponse(bytes, row.mime, "public, max-age=31536000, immutable");
     if (response) return response;
-    throw new HttpError(404, "GIF not found.");
+    throw new HttpError(404, "couldn't find that GIF.");
   }
   if (row.status === "pending") {
     const session = await readSession(request, env);
@@ -86,7 +86,7 @@ export async function handleGifServingRoute(request, env, path, method) {
       }
     }
   }
-  throw new HttpError(404, "GIF not found.");
+  throw new HttpError(404, "couldn't find that GIF.");
 }
 
 // Upload: members only, GIF magic bytes only (sniffImageMime decides —
@@ -111,7 +111,7 @@ export async function handleGifUploadRoute(request, env, path, method) {
       headers.delete("Content-Length");
       form = await new Request(request.url, { method: "POST", headers, body: raw }).formData();
     } catch {
-      throw new HttpError(400, "The upload could not be read.");
+      throw new HttpError(400, "couldn't read that upload.");
     }
     const file = form.get("gif");
     if (!file || typeof file === "string") {
@@ -122,7 +122,7 @@ export async function handleGifUploadRoute(request, env, path, method) {
     bytes = raw;
   }
   if (bytes.length > MAX_GIF_BYTES) {
-    throw new HttpError(413, "Images must be 10 MiB or smaller.");
+    throw new HttpError(413, "images have to be 10 MiB or smaller.");
   }
   const mime = sniffImageMime(bytes);
   if (!mime) {
@@ -133,7 +133,7 @@ export async function handleGifUploadRoute(request, env, path, method) {
   // clean bytes so dedup matches the canonical form of the same image.
   const inspected = await inspectImageUpload(bytes);
   if (!inspected) {
-    throw new HttpError(400, "That image could not be read. Try re-saving it and uploading again.");
+    throw new HttpError(400, "couldn't read that image. try saving it again and re-uploading?");
   }
   bytes = inspected.bytes;
   const hash = bytesToHex(await crypto.subtle.digest("SHA-256", bytes));
@@ -319,7 +319,7 @@ async function handleGifAdminRoutes(request, env, url, path, method) {
           ]);
           return json({ approved: true, id: twin.id, merged: true });
         }
-        throw new HttpError(404, "GIF not found.");
+        throw new HttpError(404, "couldn't find that GIF.");
       }
       return json({ approved: true, id: gifId });
     }
@@ -327,7 +327,7 @@ async function handleGifAdminRoutes(request, env, url, path, method) {
       const rejected = await db.batch([
         db.prepare("DELETE FROM gifs WHERE id = ? AND status = 'pending'").bind(gifId),
       ]);
-      if (Number(rejected[0]?.meta?.changes) !== 1) throw new HttpError(404, "GIF not found.");
+      if (Number(rejected[0]?.meta?.changes) !== 1) throw new HttpError(404, "couldn't find that GIF.");
       return json({ rejected: true, id: gifId });
     }
   }

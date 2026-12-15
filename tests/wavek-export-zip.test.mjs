@@ -160,7 +160,7 @@ test("downloadMyData saves a ZIP holding the JSON and the member's own images, s
     peak = Math.max(peak, active);
     await new Promise((resolve) => setImmediate(resolve));
     active -= 1;
-    if (path.endsWith(UUID_B)) throw Object.assign(new Error("Attachment not found."), { status: 404 });
+    if (path.endsWith(UUID_B)) throw Object.assign(new Error("couldn't find that attachment."), { status: 404 });
     return new Blob([new Uint8Array([137, 80, 78, 71])], { type: "image/png" });
   };
   let saved = null;

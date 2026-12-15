@@ -40,7 +40,7 @@ const QUERY_MAX_CHARS = 100;
 const EXCERPT_MAX_CHARS = 120;
 const EXCERPT_LEAD_CHARS = 40;
 const ELLIPSIS = "…";
-const NOT_AVAILABLE = "That conversation does not exist.";
+const NOT_AVAILABLE = "that conversation doesn't exist.";
 const THREAD_SEARCH_ROUTE = /^\/api\/dm\/threads\/([0-9]{1,15})\/search$/;
 const GROUP_SEARCH_ROUTE = /^\/api\/dm\/groups\/([0-9]{1,15})\/search$/;
 

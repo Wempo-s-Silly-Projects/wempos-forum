@@ -81,7 +81,7 @@ async function unpickPost(db, postId, actorId) {
 async function handlePickRoute(request, env, path, method) {
   const match = path.match(PICK_ROUTE);
   if (!match) return null;
-  if (method !== "POST" && method !== "DELETE") throw new HttpError(405, "That method is not supported.");
+  if (method !== "POST" && method !== "DELETE") throw new HttpError(405, "that method isn't supported.");
   const session = await requireStaff(request, env);
   await assertNotBanned(env, session.user.id);
   await rateLimit(request, env, "write");
@@ -92,7 +92,7 @@ async function handlePickRoute(request, env, path, method) {
 
 async function handleLogRoute(request, env, path, method) {
   if (path !== LOG_ROUTE) return null;
-  if (method !== "GET") throw new HttpError(405, "That method is not supported.");
+  if (method !== "GET") throw new HttpError(405, "that method isn't supported.");
   await requireStaff(request, env, false);
   const rows = (await env.FORUM_DB.prepare(
     "SELECT l.id, l.post_id, l.action, l.created_at, u.username FROM staff_pick_log l " +

@@ -48,7 +48,7 @@ const NOTIFICATIONS_PER_USER = 50;
 const FOLLOW_THREAD_PREFIX = "New thread from ";
 export const followThreadLabel = (username) => FOLLOW_THREAD_PREFIX + username;
 
-const notFound = () => new HttpError(404, "Member not found.");
+const notFound = () => new HttpError(404, "couldn't find that member.");
 const isStaff = (user) => user.role === "owner" || user.role === "admin";
 
 const PAIR_SQL = (a, b) =>
@@ -154,7 +154,7 @@ async function handleFollowRoute(request, env, path, method) {
     if (!isStaff(viewer) && targetId !== viewer.id && (await blockPairExists(env, viewer.id, targetId))) throw notFound();
     return json({ following: await followState(env, viewer.id, targetId) });
   }
-  if (method !== "POST" && method !== "DELETE") throw new HttpError(405, "That method is not supported.");
+  if (method !== "POST" && method !== "DELETE") throw new HttpError(405, "that method isn't supported.");
   const session = await requireUser(request, env);
   const userId = Number(session.user.id);
   await assertNotBanned(env, userId);
@@ -186,7 +186,7 @@ async function handleFollowingList(request, env) {
 
 export async function handleFollowRoutes(request, env, url, path, method) {
   if (path === "/api/me/following") {
-    if (method !== "GET") throw new HttpError(405, "That method is not supported.");
+    if (method !== "GET") throw new HttpError(405, "that method isn't supported.");
     return handleFollowingList(request, env);
   }
   return handleFollowRoute(request, env, path, method);

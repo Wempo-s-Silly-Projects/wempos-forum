@@ -60,18 +60,18 @@ test("every error code has its camelCase errors.* key in en.json carrying the sa
 });
 
 test("errorCodeFor maps known text, ignores unknown text", () => {
-  assert.equal(errorCodeFor("Post not found."), "post_not_found");
+  assert.equal(errorCodeFor("couldn't find that post."), "post_not_found");
   assert.equal(errorCodeFor("Some brand new message."), null);
   assert.equal(errorCodeFor(undefined), null);
 });
 
 test("codedErrorReply: coded HttpError adds code beside error; others unchanged", async () => {
-  const coded = codedErrorReply(new HttpError(404, "Post not found."), "t:");
+  const coded = codedErrorReply(new HttpError(404, "couldn't find that post."), "t:");
   assert.equal(coded.status, 404);
-  assert.deepEqual(await coded.json(), { error: "Post not found.", code: "post_not_found" });
+  assert.deepEqual(await coded.json(), { error: "couldn't find that post.", code: "post_not_found" });
   const plain = codedErrorReply(new HttpError(400, "Something unmapped."), "t:");
   assert.deepEqual(await plain.json(), { error: "Something unmapped." });
-  const payload = codedErrorReply(new HttpError(403, "Post not found.", {}, { error: "x", banned: true }), "t:");
+  const payload = codedErrorReply(new HttpError(403, "couldn't find that post.", {}, { error: "x", banned: true }), "t:");
   assert.deepEqual(await payload.json(), { error: "x", banned: true });
   const headers = codedErrorReply(new HttpError(429, ERROR_CODES.rate_limited, { "Retry-After": "7" }), "t:");
   assert.equal(headers.headers.get("Retry-After"), "7");
@@ -90,7 +90,7 @@ test("the worker's /api responses carry the code (404 post, 429 limiter)", async
   const env = makeEnv();
   const missing = await call(env, "/api/posts/987654");
   assert.equal(missing.status, 404);
-  assert.deepEqual(await missing.json(), { error: "Post not found.", code: "post_not_found" });
+  assert.deepEqual(await missing.json(), { error: "couldn't find that post.", code: "post_not_found" });
   const limited = makeEnv({ ...makeLimiters(false).bindings });
   const member = await seedUser(limited.__sqlite, { username: "Limited" });
   const target = await seedUser(limited.__sqlite, { username: "Target" });
@@ -109,7 +109,7 @@ test("worker.mjs routes /api errors through codedErrorReply, /mcp keeps the vend
 test("client: errorMessageFor prefers errors.<code>, falls back to the server text, then status", () => {
   const table = { "errors.postNotFound": "Beitrag nicht gefunden.", "api.requestFailed": "failed {status}" };
   const translate = (key, vars) => (key in table ? table[key].replace("{status}", vars?.status) : key);
-  assert.equal(errorMessageFor({ error: "Post not found.", code: "post_not_found" }, 404, translate), "Beitrag nicht gefunden.");
+  assert.equal(errorMessageFor({ error: "couldn't find that post.", code: "post_not_found" }, 404, translate), "Beitrag nicht gefunden.");
   assert.equal(errorMessageFor({ error: "Unmapped.", code: "nope" }, 400, translate), "Unmapped.");
   assert.equal(errorMessageFor({ error: "Plain." }, 400, translate), "Plain.");
   assert.equal(errorMessageFor(null, 502, translate), "failed 502");

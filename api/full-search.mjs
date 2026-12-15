@@ -92,14 +92,14 @@ export const matchExpression = (terms) => terms.map((term) => `"${term}"`).join(
 export function parseSearchCursor(raw, sort) {
   if (raw === null || raw === undefined || raw === "") return null;
   const text = String(raw);
-  if (text.length > CURSOR_MAX_CHARS) throw new HttpError(400, "That page cursor is invalid.");
+  if (text.length > CURSOR_MAX_CHARS) throw new HttpError(400, "that page link is broken. go back and try again.");
   if (sort === "new") {
-    if (!ID_CURSOR.test(text)) throw new HttpError(400, "That page cursor is invalid.");
+    if (!ID_CURSOR.test(text)) throw new HttpError(400, "that page link is broken. go back and try again.");
     return { id: Number(text) };
   }
   const match = text.match(SCORE_CURSOR);
   const score = match ? Number(match[1]) : NaN;
-  if (!match || !Number.isFinite(score)) throw new HttpError(400, "That page cursor is invalid.");
+  if (!match || !Number.isFinite(score)) throw new HttpError(400, "that page link is broken. go back and try again.");
   return { score, id: Number(match[2]) };
 }
 
@@ -258,11 +258,11 @@ async function handleBackfill(request, env) {
 
 export async function handleFullSearchRoutes(request, env, url, path, method) {
   if (path === FULL_SEARCH_PATH) {
-    if (method !== "GET") throw new HttpError(405, "That method is not supported.");
+    if (method !== "GET") throw new HttpError(405, "that method isn't supported.");
     return handleFullSearch(request, env, url);
   }
   if (path === FULL_SEARCH_BACKFILL_PATH) {
-    if (method !== "POST") throw new HttpError(405, "That method is not supported.");
+    if (method !== "POST") throw new HttpError(405, "that method isn't supported.");
     return handleBackfill(request, env);
   }
   return undefined;

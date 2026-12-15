@@ -41,7 +41,7 @@ import { HttpError, json, rateLimit, readJson, requiredText } from "./core/http.
 export const MEMBER_NOTE_MAX = 500;
 export const MEMBER_NOTES_LIMIT = 50;
 export const SLOW_MODE_CHOICES = Object.freeze([30, 60, 300, 900]);
-export const SLOW_MODE_REFUSAL = "Slow mode is on for this post. Wait a little before replying again.";
+export const SLOW_MODE_REFUSAL = "slow mode is on for this post. wait a little before replying again.";
 
 const NOTES_ROUTE = /^\/api\/admin\/members\/([0-9]{1,15})\/notes$/;
 const NOTE_ROUTE = /^\/api\/admin\/members\/([0-9]{1,15})\/notes\/([0-9]{1,15})$/;
@@ -98,7 +98,7 @@ async function setSlowMode(request, env, postId, session) {
   }
   const db = env.FORUM_DB;
   const thread = await db.prepare("SELECT id, parent_id FROM posts WHERE id = ? LIMIT 1").bind(postId).first();
-  if (!thread) throw new HttpError(404, "That post could not be found.");
+  if (!thread) throw new HttpError(404, "that post doesn't seem to exist anymore.");
   if (thread.parent_id !== null && thread.parent_id !== undefined) {
     throw new HttpError(400, "Only a post can have slow mode, not a reply.");
   }
@@ -118,7 +118,7 @@ async function clearSlowMode(env, postId) {
 async function handleSlowModeRoute(request, env, path, method) {
   const match = path.match(SLOW_MODE_ROUTE);
   if (!match) return null;
-  if (method !== "PUT" && method !== "DELETE") throw new HttpError(405, "That method is not supported.");
+  if (method !== "PUT" && method !== "DELETE") throw new HttpError(405, "that method isn't supported.");
   const session = await staffWrite(request, env);
   const postId = Number(match[1]);
   return method === "PUT" ? setSlowMode(request, env, postId, session) : clearSlowMode(env, postId);
@@ -151,7 +151,7 @@ async function releaseReport(env, reportId) {
 async function handleClaimRoute(request, env, path, method) {
   const match = path.match(CLAIM_ROUTE);
   if (!match) return null;
-  if (method !== "POST" && method !== "DELETE") throw new HttpError(405, "That method is not supported.");
+  if (method !== "POST" && method !== "DELETE") throw new HttpError(405, "that method isn't supported.");
   const session = await staffWrite(request, env);
   const reportId = Number(match[1]);
   return method === "POST" ? claimReport(env, reportId, Number(session.user.id)) : releaseReport(env, reportId);
@@ -169,7 +169,7 @@ const shapeNote = (row) => ({
 async function listNotes(env, memberId) {
   const db = env.FORUM_DB;
   const member = await db.prepare("SELECT id, username FROM users WHERE id = ? LIMIT 1").bind(memberId).first();
-  if (!member) throw new HttpError(404, "Member not found.");
+  if (!member) throw new HttpError(404, "couldn't find that member.");
   const rows = (await db.prepare(
     "SELECT n.id, n.body, n.created_at, n.author_id, a.username AS author_username FROM member_notes n " +
     "LEFT JOIN users a ON a.id = n.author_id WHERE n.member_id = ? " +
@@ -187,7 +187,7 @@ async function addNote(request, env, memberId, session) {
     "INSERT INTO member_notes (member_id, author_id, body, created_at) " +
     "SELECT ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ?)",
   ).bind(memberId, authorId, text, at, memberId).run();
-  if (Number(result.meta?.changes) !== 1) throw new HttpError(404, "Member not found.");
+  if (Number(result.meta?.changes) !== 1) throw new HttpError(404, "couldn't find that member.");
   const note = shapeNote({ id: result.meta.last_row_id, body: text, created_at: at, author_id: authorId, author_username: session.user.username });
   return json({ ok: true, note }, 201);
 }
@@ -200,7 +200,7 @@ async function handleNotesRoute(request, env, path, method) {
     await requireStaff(request, env, false);
     return listNotes(env, memberId);
   }
-  if (method !== "POST") throw new HttpError(405, "That method is not supported.");
+  if (method !== "POST") throw new HttpError(405, "that method isn't supported.");
   const session = await staffWrite(request, env);
   return addNote(request, env, memberId, session);
 }
@@ -208,7 +208,7 @@ async function handleNotesRoute(request, env, path, method) {
 async function handleNoteRoute(request, env, path, method) {
   const match = path.match(NOTE_ROUTE);
   if (!match) return null;
-  if (method !== "DELETE") throw new HttpError(405, "That method is not supported.");
+  if (method !== "DELETE") throw new HttpError(405, "that method isn't supported.");
   await staffWrite(request, env);
   const removed = await env.FORUM_DB.prepare("DELETE FROM member_notes WHERE id = ? AND member_id = ?")
     .bind(Number(match[2]), Number(match[1])).run();

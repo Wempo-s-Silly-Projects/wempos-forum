@@ -267,7 +267,7 @@ async function handleNotificationPrefsRoute(request, env, method) {
     const user = await requireSignedInRead(request, env);
     return json(await readPrefs(env, Number(user.user.id)));
   }
-  if (method !== "PUT") throw new HttpError(405, "That method is not supported.");
+  if (method !== "PUT") throw new HttpError(405, "that method isn't supported.");
   const session = await requireUser(request, env);
   const userId = Number(session.user.id);
   await assertNotBanned(env, userId);
@@ -300,7 +300,7 @@ async function handleNotificationsRoute(request, env, url, path, method) {
   if (path === "/api/me/notification-prefs") return handleNotificationPrefsRoute(request, env, method);
 
   if (path === "/api/me/notifications") {
-    if (method !== "GET") throw new HttpError(405, "That method is not supported.");
+    if (method !== "GET") throw new HttpError(405, "that method isn't supported.");
     const user = await requireSignedInRead(request, env);
     const result = await (isStaffRole(user.user.role)
       ? db.prepare(NOTIFICATION_SELECT).bind(user.user.id)
@@ -311,7 +311,7 @@ async function handleNotificationsRoute(request, env, url, path, method) {
 
   const readOne = path.match(/^\/api\/me\/notifications\/([0-9]+)\/read$/);
   if (readOne) {
-    if (method !== "POST") throw new HttpError(405, "That method is not supported.");
+    if (method !== "POST") throw new HttpError(405, "that method isn't supported.");
     const user = await requireUser(request, env);
     const id = Number(readOne[1]);
     if (!Number.isSafeInteger(id) || id < 1) return null;
@@ -324,7 +324,7 @@ async function handleNotificationsRoute(request, env, url, path, method) {
   }
 
   if (path === "/api/me/notifications/read-all") {
-    if (method !== "POST") throw new HttpError(405, "That method is not supported.");
+    if (method !== "POST") throw new HttpError(405, "that method isn't supported.");
     const user = await requireUser(request, env);
     await db.prepare(
       "UPDATE notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL",
@@ -338,7 +338,7 @@ async function handleNotificationsRoute(request, env, url, path, method) {
   // inner LIMIT bounds the write (the per-member cap is 50 rows anyway).
   const readThread = path.match(/^\/api\/me\/notifications\/read-thread\/([0-9]+)$/);
   if (readThread) {
-    if (method !== "POST") throw new HttpError(405, "That method is not supported.");
+    if (method !== "POST") throw new HttpError(405, "that method isn't supported.");
     const postId = Number(readThread[1]);
     if (!Number.isSafeInteger(postId) || postId < 1) return null;
     const user = await requireUser(request, env);

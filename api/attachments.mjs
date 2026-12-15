@@ -94,7 +94,7 @@ export async function readComposedBody(request, env, options = {}) {
     try {
       form = await request.formData();
     } catch {
-      throw new HttpError(400, "The upload could not be read.");
+      throw new HttpError(400, "couldn't read that upload.");
     }
   } else {
     // No declared length (chunked body): only the counted reader enforces the
@@ -107,7 +107,7 @@ export async function readComposedBody(request, env, options = {}) {
         body: bufferedBody,
       }).formData();
     } catch {
-      throw new HttpError(400, "The upload could not be read.");
+      throw new HttpError(400, "couldn't read that upload.");
     }
   }
 
@@ -123,7 +123,7 @@ export async function readComposedBody(request, env, options = {}) {
       // D1 lookup per tiny image inside the byte ceiling.
       assertAttachmentRoom(files.length + gifIds.length);
       if (value.size > MAX_ATTACHMENT_BYTES) {
-        throw new HttpError(413, "Each image must be 10 MiB or smaller.");
+        throw new HttpError(413, "each image has to be 10 MiB or smaller.");
       }
       const bytes = new Uint8Array(await value.arrayBuffer());
       const mime = sniffImageMime(bytes);
@@ -137,7 +137,7 @@ export async function readComposedBody(request, env, options = {}) {
       // must agree with the sniff) and reads width/height from the header.
       const inspected = await inspectImageUpload(bytes);
       if (!inspected) {
-        throw new HttpError(400, "That image could not be read. Try re-saving it and uploading again.");
+        throw new HttpError(400, "couldn't read that image. try saving it again and re-uploading?");
       }
       const clean = inspected.bytes;
       // v2.5 dedup + auto-approve: identical SANITIZED bytes to previously
@@ -177,7 +177,7 @@ async function gifReferenceEntries(db, gifIds, replayPostId = null) {
   const seen = new Set();
   for (const raw of gifIds) {
     const id = String(raw);
-    if (!/^([0-9a-f-]{36})$/.test(id)) throw new HttpError(400, "One of the selected GIFs is not available.");
+    if (!/^([0-9a-f-]{36})$/.test(id)) throw new HttpError(400, "one of the GIFs you picked isn't available.");
     if (seen.has(id)) continue;
     seen.add(id);
     const gif = await db.prepare(
@@ -197,7 +197,7 @@ async function gifReferenceEntries(db, gifIds, replayPostId = null) {
           "WHERE post_id = ? AND source_gif_id = ? AND source_kind = 'gif' LIMIT 1",
         ).bind(Number(replayPostId), id).first()
         : null;
-      if (!prior) throw new HttpError(400, "One of the selected GIFs is not available.");
+      if (!prior) throw new HttpError(400, "one of the GIFs you picked isn't available.");
       entries.push({ id: prior.id, hash: prior.hash, mime: prior.mime, file: false });
       continue;
     }
@@ -307,7 +307,7 @@ export async function insertAttachments(db, postId, createdBy, files, gifEntries
     // forcing D1 to roll back the entire batch (including direct-upload chunks).
     // Translate that specific guard failure to a retryable client conflict.
     if (/CHECK constraint failed: status IN/i.test(String(error?.message || error))) {
-      throw new HttpError(409, "One of the selected GIFs is no longer available.");
+      throw new HttpError(409, "one of the GIFs you picked isn't around anymore.");
     }
     throw error;
   }
@@ -315,7 +315,7 @@ export async function insertAttachments(db, postId, createdBy, files, gifEntries
     if (Number(results[index]?.meta?.changes) !== 1) {
       // Defensive fallback for DB adapters that don't enforce the schema's
       // status CHECK. Real D1 should fail the batch above, atomically.
-      throw new HttpError(409, "One of the selected GIFs is no longer available.");
+      throw new HttpError(409, "one of the GIFs you picked isn't around anymore.");
     }
   }
   for (const gifId of useStats) {
@@ -364,13 +364,13 @@ const ATTACHMENT_ID_ROUTE = /^\/api\/attachments\/([0-9a-f-]{36})$/;
 async function handleAttachmentServingRoute(request, env, path, method) {
   const attachmentMatch = path.match(ATTACHMENT_ID_ROUTE);
   if (!attachmentMatch) return null;
-  if (method !== "GET") throw new HttpError(405, "That method is not supported.");
+  if (method !== "GET") throw new HttpError(405, "that method isn't supported.");
 
   const row = await env.FORUM_DB.prepare(
     "SELECT id, status, created_by, mime, hash FROM attachments WHERE id = ? " +
     "AND (status <> 'approved' OR NOT EXISTS (SELECT 1 FROM revoked_attachment_hashes r WHERE r.hash = attachments.hash)) LIMIT 1",
   ).bind(attachmentMatch[1]).first();
-  if (!row) throw new HttpError(404, "Attachment not found.");
+  if (!row) throw new HttpError(404, "couldn't find that attachment.");
 
   if (row.status === "approved" && row.mime) {
     let bytes = await assembledChunkBytes(env.FORUM_DB, row.id, "approved");
@@ -398,7 +398,7 @@ async function handleAttachmentServingRoute(request, env, path, method) {
       const response = imageResponse(bytes, mime, "public, max-age=31536000, immutable");
       if (response) return response;
     }
-    throw new HttpError(404, "Attachment not found.");
+    throw new HttpError(404, "couldn't find that attachment.");
   }
   if (row.status === "pending") {
     const session = await readSession(request, env);
@@ -412,7 +412,7 @@ async function handleAttachmentServingRoute(request, env, path, method) {
       }
     }
   }
-  throw new HttpError(404, "Attachment not found.");
+  throw new HttpError(404, "couldn't find that attachment.");
 }
 
 // mod desk for pending attachments: the oldest-first queue, then the
@@ -473,7 +473,7 @@ async function handleAttachmentAdminRoutes(request, env, path, method) {
     const pending = await db.prepare(
       "SELECT id FROM attachments WHERE id = ? AND status = 'pending'",
     ).bind(attachmentId).first();
-    if (!pending) throw new HttpError(404, "Attachment not found.");
+    if (!pending) throw new HttpError(404, "couldn't find that attachment.");
     const results = await db.batch([
       db.prepare(
         "UPDATE attachments SET status = 'approved', version = ? WHERE id = ? AND status = 'pending'",
@@ -487,7 +487,7 @@ async function handleAttachmentAdminRoutes(request, env, path, method) {
       ).bind(attachmentId),
     ]);
     if (Number(results[0]?.meta?.changes) !== 1) {
-      throw new HttpError(404, "Attachment not found.");
+      throw new HttpError(404, "couldn't find that attachment.");
     }
     return json({ approved: true, id: attachmentId });
   }
@@ -502,7 +502,7 @@ async function handleAttachmentAdminRoutes(request, env, path, method) {
   const target = await db.prepare(
     "SELECT hash, status FROM attachments WHERE id = ? AND status IN ('pending', 'approved')",
   ).bind(attachmentId).first();
-  if (!target) throw new HttpError(404, "Attachment not found.");
+  if (!target) throw new HttpError(404, "couldn't find that attachment.");
   if (target.status === "approved" && target.hash) {
     await db.batch([
       db.prepare(

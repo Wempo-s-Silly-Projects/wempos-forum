@@ -43,13 +43,13 @@ async function handleAvatarReadRoute(request, env, url, path, method) {
   const db = env.FORUM_DB;
   const avatarMatch = path.match(/^\/api\/avatars\/([0-9]+)$/);
   if (avatarMatch) {
-    if (method !== "GET") throw new HttpError(405, "That method is not supported.");
+    if (method !== "GET") throw new HttpError(405, "that method isn't supported.");
     const userId = Number(avatarMatch[1]);
-    if (!Number.isSafeInteger(userId) || userId < 1) throw new HttpError(404, "Picture not found.");
+    if (!Number.isSafeInteger(userId) || userId < 1) throw new HttpError(404, "couldn't find that picture.");
     const row = await db.prepare(
       "SELECT avatar_status, avatar_mime, avatar_data, pending_avatar_mime, pending_avatar_data FROM users WHERE id = ? LIMIT 1",
     ).bind(userId).first();
-    if (!row) throw new HttpError(404, "Picture not found.");
+    if (!row) throw new HttpError(404, "couldn't find that picture.");
 
     if (row.pending_avatar_mime && row.pending_avatar_data) {
       const session = await readSession(request, env);
@@ -66,7 +66,7 @@ async function handleAvatarReadRoute(request, env, url, path, method) {
       if (response) return response;
     }
 
-    throw new HttpError(404, "Picture not found.");
+    throw new HttpError(404, "couldn't find that picture.");
   }
   return null;
 }
@@ -78,7 +78,7 @@ async function handleAvatarUploadRoute(request, env, url, path, method) {
     await assertCanPublish(env, session.user.id);
     await rateLimit(request, env, "avatar-upload", String(session.user.id));
     if (!isMultipartRequest(request)) {
-      throw new HttpError(415, "Upload a JPEG, PNG, or WebP image.");
+      throw new HttpError(415, "upload a JPEG, PNG or WebP image.");
     }
     const bufferedBody = await readLimitedBody(request, MAX_AVATAR_REQUEST_BYTES);
     let form;
@@ -93,15 +93,15 @@ async function handleAvatarUploadRoute(request, env, url, path, method) {
     }
     const file = form.get("avatar");
     if (!(file instanceof File) || file.size < 1) throw new HttpError(400, "Choose an image to upload.");
-    if (file.size > MAX_AVATAR_BYTES) throw new HttpError(413, "Profile pictures must be 1 MiB or smaller.");
+    if (file.size > MAX_AVATAR_BYTES) throw new HttpError(413, "profile pictures have to be 1 MiB or smaller.");
     const bytes = new Uint8Array(await file.arrayBuffer());
     const mime = sniffImageMime(bytes);
-    if (!mime) throw new HttpError(415, "Only JPEG, PNG, and WebP images are supported.");
+    if (!mime) throw new HttpError(415, "only JPEG, PNG and WebP images work here.");
     // Polyglot/metadata defense (mirrors attachment + gallery intake): strip
     // text-carrying segments and appended payloads before anything is stored.
     const inspected = await inspectImageUpload(bytes);
     if (!inspected) {
-      throw new HttpError(400, "That image could not be read. Try re-saving it and uploading again.");
+      throw new HttpError(400, "couldn't read that image. try saving it again and re-uploading?");
     }
     const clean = inspected.bytes;
     const updatedAt = nowSeconds();
@@ -206,13 +206,13 @@ async function handleAvatarModerationRoute(request, env, url, path, method) {
   await assertNotBanned(env, session.user.id);
   const userId = Number(match[1]);
   if (!Number.isSafeInteger(userId) || userId < 1) {
-    throw new HttpError(404, "Member not found.");
+    throw new HttpError(404, "couldn't find that member.");
   }
   const db = env.FORUM_DB;
   const target = await db.prepare(
     "SELECT id FROM users WHERE id = ? LIMIT 1",
   ).bind(userId).first();
-  if (!target) throw new HttpError(404, "Member not found.");
+  if (!target) throw new HttpError(404, "couldn't find that member.");
 
   // Approves carry the desk's reviewed-version token (the queue payload's
   // pendingVersion, round-tripped by the client); rejects don't need it —

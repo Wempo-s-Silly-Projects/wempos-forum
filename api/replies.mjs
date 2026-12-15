@@ -62,12 +62,12 @@ export async function handleRepliesReadRoute(request, env, url, path, method) {
   const repliesReadMatch = path.match(/^\/api\/posts\/([0-9]+)\/replies$/);
   if (repliesReadMatch && method === "GET") {
     const postId = Number(repliesReadMatch[1]);
-    if (!Number.isSafeInteger(postId) || postId < 1) throw new HttpError(404, "Post not found.");
+    if (!Number.isSafeInteger(postId) || postId < 1) throw new HttpError(404, "couldn't find that post.");
     const session = await readSession(request, env);
     const viewer = session && session.user ? session.user : null;
     const parent = await postById(env, postId, viewer ? viewer.id : null);
     if (!(await canViewPost(env, parent, viewer))) {
-      throw new HttpError(404, "Post not found.");
+      throw new HttpError(404, "couldn't find that post.");
     }
     const beforeRaw = url.searchParams.get("before");
     let before = null;
@@ -109,7 +109,7 @@ export async function handleReplyCreateRoute(request, env, url, path, method) {
       throw new HttpError(410, "This creation request already completed, but that post has since been deleted.");
     }
     const targetId = Number(replyMatch[1]);
-    if (!Number.isSafeInteger(targetId) || targetId < 1) throw new HttpError(404, "Post not found.");
+    if (!Number.isSafeInteger(targetId) || targetId < 1) throw new HttpError(404, "couldn't find that post.");
     const isMultipart = isMultipartRequest(request);
     const { fields, files, gifIds, gifEntries } = await readComposedBody(request, env, { replayPostId: priorIdempotent ? Number(priorIdempotent.id) : null });
     if (files.length + gifIds.length > MAX_ATTACHMENT_FILES) {
@@ -147,7 +147,7 @@ export async function handleReplyCreateRoute(request, env, url, path, method) {
         throw new HttpError(400, "Replies must be attached to a public conversation, not another reply.");
       }
       if (parent.parent_id !== null && parent.parent_id !== undefined) {
-        throw new HttpError(400, "Replies only go one level deep.");
+        throw new HttpError(400, "replies only go one level deep.");
       }
       bumpTargetId = Number(parent.id);
       threadBoard = parent.board || GENERAL_BOARD_DEFAULT;
@@ -159,7 +159,7 @@ export async function handleReplyCreateRoute(request, env, url, path, method) {
     // and admins still pass. The depth refusal above stays authoritative; this
     // check runs after it so its own message is not shadowed.
     if (!(await canViewPost(env, target, session.user))) {
-      throw new HttpError(400, "Replies are closed while this conversation's author is banned.");
+      throw new HttpError(400, "replies are closed while this post's author is banned.");
     }
     // Thread lock (v5.51): one primary-key lookup on the conversation root;
     // staff are exempt. Refuses with 423 before anything is written.

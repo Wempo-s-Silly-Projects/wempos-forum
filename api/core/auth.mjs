@@ -98,7 +98,7 @@ export async function assertNetworkNotBanned(request, env) {
       "WHERE bi.ip_hash IN (?, ?) AND b.revoked_at IS NULL " +
       "AND (b.expires_at IS NULL OR b.expires_at > ?) LIMIT 1",
   ).bind(ipHashes[0], ipHashes[1] ?? ipHashes[0], now).first();
-  if (row) throw new HttpError(403, "This network is banned from the forum.");
+  if (row) throw new HttpError(403, "this network is banned from the forum.");
 }
 
 // __Host- wave: the minted name carries the cookie prefix and Secure is
@@ -241,35 +241,35 @@ const ALLOWED_FETCH_SITES = new Set(["same-origin", "none"]);
 export function assertSameOrigin(request) {
   const fetchSite = request.headers.get("Sec-Fetch-Site");
   if (fetchSite !== null && !ALLOWED_FETCH_SITES.has(fetchSite.trim().toLowerCase())) {
-    throw new HttpError(403, "This request was blocked because its origin could not be verified.");
+    throw new HttpError(403, "this request got blocked because we couldn't check where it came from. reload the page and try again.");
   }
   const origin = request.headers.get("Origin");
   const expected = new URL(request.url).origin;
   if (!origin || origin !== expected) {
-    throw new HttpError(403, "This request was blocked because its origin could not be verified.");
+    throw new HttpError(403, "this request got blocked because we couldn't check where it came from. reload the page and try again.");
   }
 }
 
 export async function requireCsrf(request, env) {
   assertSameOrigin(request);
   const session = await readSession(request, env);
-  if (!session) throw new HttpError(401, "Your session has expired. Reload the page and sign in again.");
+  if (!session) throw new HttpError(401, "your session ran out. reload the page and sign in again.");
   const supplied = request.headers.get("X-CSRF-Token") || "";
   if (!equalConstantTime(supplied, session.csrfToken)) {
-    throw new HttpError(403, "Your security token is out of date. Reload the page and try again.");
+    throw new HttpError(403, "your security token is out of date. reload the page and try again.");
   }
   return session;
 }
 
 export async function requireUser(request, env) {
   const session = await requireCsrf(request, env);
-  if (!session.user) throw new HttpError(401, "Please sign in to do that.");
+  if (!session.user) throw new HttpError(401, "sign in to do that!");
   return session;
 }
 
 export async function requireSignedInRead(request, env) {
   const session = await readSession(request, env);
-  if (!session || !session.user) throw new HttpError(401, "Please sign in to do that.");
+  if (!session || !session.user) throw new HttpError(401, "sign in to do that!");
   return session;
 }
 
@@ -313,7 +313,7 @@ export async function assertNotBanned(env, userId) {
 // (reactions, poll votes, follows), safety tools and reading stay allowed.
 // Lifted by "I understand" or an approved appeal (which overturns the case).
 export const WARNING_UNACKNOWLEDGED_MESSAGE =
-  "You have a warning to read first. Open it and tap \"I understand\" to keep posting.";
+  "you've got a warning to read first. open it and tap \"I understand\" to keep posting.";
 
 export async function assertNoUnackedWarning(env, userId) {
   const warning = await env.FORUM_DB.prepare(

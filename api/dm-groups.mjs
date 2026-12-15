@@ -51,7 +51,7 @@ const GROUP_READ_MARK_ROUTE = /^\/api\/dm\/groups\/([0-9]{1,15})\/read$/;
 const GROUP_LEAVE_ROUTE = /^\/api\/dm\/groups\/([0-9]{1,15})\/leave$/;
 const GROUP_MEMBERS_ROUTE = /^\/api\/dm\/groups\/([0-9]{1,15})\/members$/;
 const GROUP_MEMBER_ROUTE = /^\/api\/dm\/groups\/([0-9]{1,15})\/members\/([0-9]{1,15})$/;
-const NOT_AVAILABLE = "That conversation does not exist.";
+const NOT_AVAILABLE = "that conversation doesn't exist.";
 
 // Active-ban predicate keyed on any user-id column (expired/revoked bans
 // don't count) — the wall's predicate, parameterized by column.
@@ -176,11 +176,11 @@ export async function viewerGroupUnread(db, viewerId) {
 // must not be actively banned.
 async function resolveInvitee(db, rawUsername, actorId) {
   const key = typeof rawUsername === "string" ? rawUsername.trim().toLowerCase() : "";
-  if (!key) throw new HttpError(400, "That member does not exist.");
+  if (!key) throw new HttpError(400, "that member doesn't exist.");
   const row = await db.prepare(
     "SELECT u.id, u.username, u.role, " + activeBanSql("u.id") + " AS banned FROM users u WHERE u.username_key = ? LIMIT 1",
   ).bind(key).first();
-  if (!row) throw new HttpError(400, "That member does not exist.");
+  if (!row) throw new HttpError(400, "that member doesn't exist.");
   if (Number(row.id) === Number(actorId)) throw new HttpError(400, "You are already in this group.");
   if (Number(row.banned)) throw new HttpError(400, "That member cannot join a group right now.");
   return row;
@@ -210,7 +210,7 @@ function readGroupName(env, raw) {
 // the image-token refusal (only the upload routes may write that shape).
 export function readDmMessageBody(env, raw) {
   const message = applyWordFilter(String(normalizeBodyText(raw) ?? "").trim().slice(0, DM_MAX_BODY_CHARS), filterWords(env));
-  if (!message) throw new HttpError(400, "Write something first.");
+  if (!message) throw new HttpError(400, "write something first!");
   if (DM_IMAGE_TOKEN_PATTERN.test(message)) throw new HttpError(400, "That message is not valid.");
   return message;
 }

@@ -108,8 +108,8 @@ test("saved boards: removal asks first; no / bad board sends nothing", async () 
   assert.equal(removedSavedMessage(3), activeTn("saved.removedBoard", 3));
   const en = JSON.parse(read("public/locales/en.json"));
   const { tn } = createTranslator("en", en, en);
-  assert.equal(tn("saved.removedBoard", 1), "Removed 1 saved post.");
-  assert.equal(tn("saved.removedBoard", 3), "Removed 3 saved posts.");
+  assert.equal(tn("saved.removedBoard", 1), "removed 1 saved post.");
+  assert.equal(tn("saved.removedBoard", 3), "removed 3 saved posts.");
 });
 
 test("saved boards: feed.js wires chips, the remove action and board-aware paging", () => {

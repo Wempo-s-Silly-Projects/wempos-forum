@@ -95,7 +95,7 @@ async function decideAppeal(db, appeal, decision, moderatorId, env = null, reque
 // case overturn (only that case's effects revert, through the holds rules).
 async function decideCaseAppeal(db, appeal, decision, moderatorId, env, request, now) {
   const kase = await db.prepare("SELECT public_id FROM mod_cases WHERE id = ?").bind(Number(appeal.case_id)).first();
-  if (!kase) throw new HttpError(404, "Appeal not found.");
+  if (!kase) throw new HttpError(404, "couldn't find that appeal.");
   const claimed = await db.prepare(
     "UPDATE appeals SET status = ?, decided_at = ?, decided_by = ? WHERE id = ? AND status = 'pending'",
   ).bind(decision === "deny" ? "denied" : "approved", now, moderatorId, appeal.id).run();
@@ -154,13 +154,13 @@ async function handleAppealAdminRoutes(request, env, url, path, method) {
     await assertNotBanned(env, session.user.id);
     const appealId = Number(decisionMatch[1]);
     if (!Number.isSafeInteger(appealId) || appealId < 1) {
-      throw new HttpError(404, "Appeal not found.");
+      throw new HttpError(404, "couldn't find that appeal.");
     }
     const appeal = await db.prepare(
       "SELECT a.id, a.user_id, a.kind, a.status, a.ban_id, a.case_id " +
         "FROM appeals a WHERE a.id = ? LIMIT 1",
     ).bind(appealId).first();
-    if (!appeal) throw new HttpError(404, "Appeal not found.");
+    if (!appeal) throw new HttpError(404, "couldn't find that appeal.");
     return decideAppeal(db, appeal, decisionMatch[2], session.user.id, env, request);
   }
   return null;
@@ -205,7 +205,7 @@ async function handleBanAppealRoute(request, env, url, path, method) {
     user ? user.password_hash : DUMMY_HASH,
     env.PASSWORD_PEPPER,
   );
-  if (!user || !valid) throw new HttpError(401, "The username or password is incorrect.");
+  if (!user || !valid) throw new HttpError(401, "that username or password isn't right.");
   const now = nowSeconds();
   const ban = await db.prepare(
     "SELECT id, case_id FROM bans WHERE user_id = ? AND revoked_at IS NULL " +

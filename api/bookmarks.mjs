@@ -125,7 +125,7 @@ async function handleBookmarkListRoute(request, env, url, path, method) {
     let before = null;
     if (beforeRaw !== null) {
       const cursorMatch = /^([0-9]{1,10})_([0-9]{1,10})$/.exec(beforeRaw);
-      if (!cursorMatch) throw new HttpError(400, "That page cursor is invalid.");
+      if (!cursorMatch) throw new HttpError(400, "that page link is broken. go back and try again.");
       before = { seconds: Number(cursorMatch[1]), id: Number(cursorMatch[2]) };
     }
     const board = boardParam(url, false);
@@ -165,7 +165,7 @@ async function handleBookmarkListRoute(request, env, url, path, method) {
     });
   }
   if (path === "/api/me/bookmarks" && method === "DELETE") return removeSavedBoard(request, env, url);
-  if (path === "/api/me/bookmarks") throw new HttpError(405, "That method is not supported.");
+  if (path === "/api/me/bookmarks") throw new HttpError(405, "that method isn't supported.");
   return null;
 }
 
@@ -194,15 +194,15 @@ async function handleBookmarkToggleRoute(request, env, url, path, method) {
   // The method gate runs before any session work so a stray PATCH is a 405
   // with zero database reads (mirrors the reaction DELETE route's gate).
   if (method !== "PUT" && method !== "DELETE") {
-    throw new HttpError(405, "That method is not supported.");
+    throw new HttpError(405, "that method isn't supported.");
   }
   const session = await requireUser(request, env);
   await assertNotBanned(env, session.user.id);
   await rateLimit(request, env, "write", String(session.user.id));
   const postId = Number(match[1]);
-  if (!Number.isSafeInteger(postId) || postId < 1) throw new HttpError(404, "Post not found.");
+  if (!Number.isSafeInteger(postId) || postId < 1) throw new HttpError(404, "couldn't find that post.");
   const post = await postById(env, postId, session.user.id);
-  if (!(await canViewPost(env, post, session.user))) throw new HttpError(404, "Post not found.");
+  if (!(await canViewPost(env, post, session.user))) throw new HttpError(404, "couldn't find that post.");
   const now = nowSeconds();
   if (method === "PUT") {
     // Idempotent by construction: an existing (member, post) row changes 0 rows

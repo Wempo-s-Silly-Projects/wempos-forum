@@ -116,7 +116,7 @@ export async function currentStaffPick(env, viewer) {
 
 export async function handleTraditionRoutes(request, env, url, path, method) {
   if (!ROUTES.has(path)) return null;
-  if (method !== "GET") throw new HttpError(405, "That method is not supported.");
+  if (method !== "GET") throw new HttpError(405, "that method isn't supported.");
   const viewer = await readViewer(request, env);
   return json({ items: await showcaseGallery(env, viewer), staffPick: await currentStaffPick(env, viewer) });
 }
