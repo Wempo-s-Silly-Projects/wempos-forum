@@ -52,7 +52,7 @@ test("every row names a shortcut the forum really wires", () => {
   assert.match(en["shortcuts.posts"], /^J \/ K:/);
   assert.match(read("public/js/post-keys.js"), /POST_KEY_STEPS = Object\.freeze\(\{ j: 1, k: -1 \}\)/);
   assert.match(en["shortcuts.submit"], /^Ctrl\+Enter/);
-  assert.match(read("public/js/submit-shortcut.js"), /event\.ctrlKey \|\| event\.metaKey/);
+  assert.match(read("public/js/forms.js"), /event\.ctrlKey \|\| event\.metaKey/);
   assert.match(en["shortcuts.images"], /Home \/ End/);
   assert.match(read("public/js/lightbox.js"), /key === "Home"[\s\S]*key === "End"/);
   assert.match(en["shortcuts.mentions"], /Enter or Tab/);

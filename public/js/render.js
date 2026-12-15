@@ -42,7 +42,10 @@ import { attachAutoTranslate } from "./post-translate.js";
 import { createQuoteCardButton } from "./quote-card-action.js";
 import { createFoldedBody, isLongPost } from "./long-post.js";
 import { avatarSource } from "./profile-identity.js";
-import { applyReaderSafety } from "./reader-safety.js";
+import { applyPostLanguage } from "./lang-detect.js";
+import { addPreviewButtons } from "./link-preview.js";
+import { installLinkGuard } from "./link-safety.js";
+import { applyStrongLanguageBlur } from "./strong-language.js";
 
 const createElement = (document, tagName, className, text) => {
   const element = document.createElement(tagName);
@@ -852,4 +855,35 @@ export function renderEditHistoryPanel(document, edits) {
     panel.append(entry);
   }
   return panel;
+}
+
+// Reader safety (batch L): the one hook render.js calls after it has built a
+// post body. Each step is independent and failure-proof — a step that
+// throws (or a test DOM without some API) leaves the body exactly as
+// rendered: the lookalike-link guard (installed once per document), the
+// language hint, the opt-in strong-language blur, and the click-to-load
+// preview buttons under standalone links.
+
+// The blocks renderBodyBlocks appends: the post card's header, buttons and
+// footer keep the reader's own interface language.
+const BODY_BLOCK_CLASSES = ["post-body", "post-heading", "md-list", "post-quote"];
+const bodyBlocks = (article) => Array.from(article.children ?? []).filter((child) =>
+  String(child.className ?? "").split(/\s+/).some((name) => BODY_BLOCK_CLASSES.includes(name)));
+
+const quietly = (step) => {
+  try {
+    const result = step();
+    if (result && typeof result.catch === "function") result.catch(() => {});
+  } catch {
+    // The body stays exactly as rendered.
+  }
+};
+
+export function applyReaderSafety(document, article, body) {
+  if (!document || !article) return;
+  quietly(() => installLinkGuard(document));
+  const blocks = bodyBlocks(article);
+  quietly(() => applyPostLanguage(blocks, body));
+  for (const block of blocks) quietly(() => applyStrongLanguageBlur(block, { document }));
+  quietly(() => addPreviewButtons(document, article));
 }

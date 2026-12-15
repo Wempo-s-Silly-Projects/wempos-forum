@@ -20,7 +20,6 @@
 
 import { prefersReducedMotion } from "./focus-utils.js";
 import { t } from "./i18n.js";
-import { attachFullscreenToggle } from "./lightbox-fullscreen.js";
 import { GIF_MIME, stillGifToggle } from "./still-gif.js";
 
 // Image viewer (wave 2026-11-21-21 F1): the native #attachment-lightbox
@@ -36,7 +35,7 @@ import { GIF_MIME, stillGifToggle } from "./still-gif.js";
 // "fit" (viewport-capped, the default) and "actual" (natural pixels, the
 // dialog scrolls); stepping to another image or closing resets it to fit.
 // Page-view only: nothing is stored and nothing is fetched.
-// Media lane: a full-screen toggle (lightbox-fullscreen.js, screenfull loaded
+// Media lane: a full-screen toggle (below, screenfull loaded
 // on first press) puts the whole viewer dialog in full screen.
 
 const STRIP_SELECTOR = ".post-attachments";
@@ -230,4 +229,58 @@ export function openLightbox(dialog, button, document = globalThis.document) {
     controllers.set(dialog, controller);
   }
   controller.open(button);
+}
+
+// Image viewer full screen (media libraries lane): the lightbox's "Enter
+// fullscreen" button puts the viewer dialog itself in full screen through the
+// vendored screenfull (prefixed APIs included), imported lazily on the first
+// press, same-origin. The button reuses the video player's translated
+// enter/exit labels and reports its state with aria-pressed. A browser with
+// no full-screen support hides the button after that first press; closing
+// the viewer leaves full screen. Nothing is stored or fetched beyond the
+// one same-origin module.
+
+const loadScreenfull = async () => (await import("./vendor/screenfull.js")).default;
+
+function paint(button, active) {
+  const label = t(active ? "embed.player.exitFullscreen" : "embed.player.enterFullscreen");
+  button.setAttribute("aria-pressed", active ? "true" : "false");
+  button.setAttribute("aria-label", label);
+  button.textContent = label;
+}
+
+export function attachFullscreenToggle(dialog, button, load = loadScreenfull) {
+  let screenfull = null;
+  const isOurs = () => Boolean(screenfull?.isFullscreen) && screenfull.element === dialog;
+  paint(button, false);
+  const ready = async () => {
+    if (screenfull) return screenfull;
+    const library = await load();
+    if (!library?.isEnabled) return null;
+    screenfull = library;
+    screenfull.on("change", () => paint(button, isOurs()));
+    return screenfull;
+  };
+  button.addEventListener("click", async () => {
+    let library;
+    try {
+      library = await ready();
+    } catch {
+      library = null;
+    }
+    if (!library) {
+      button.hidden = true;
+      return;
+    }
+    try {
+      await (isOurs() ? library.exit() : library.request(dialog));
+    } catch {
+      // The browser refused (no user activation, policy): stay windowed.
+      paint(button, isOurs());
+    }
+  });
+  dialog.addEventListener("close", () => {
+    if (isOurs()) screenfull.exit().catch(() => {});
+    paint(button, false);
+  });
 }

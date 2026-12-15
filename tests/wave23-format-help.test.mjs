@@ -24,7 +24,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { FORMAT_ROWS, createFormatHelp } from "../public/js/format-help.js";
+import { FORMAT_ROWS, createFormatHelp } from "../public/js/forms.js";
 import { createTextarea } from "../public/js/forms.js";
 import { parseBlocks, parseInline } from "../public/js/markdown.js";
 import { t, LOCALES } from "../public/js/i18n.js";

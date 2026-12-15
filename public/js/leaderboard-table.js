@@ -19,7 +19,7 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // Leaderboard table (Batch J): the all-time leaderboard as a real table, so
-// sortable-tables.js can sort it by any column and stat-count.js can tick
+// route-enhance.js can sort it by any column and can tick
 // the scores up. Counts carry data-sort with the raw number (locale
 // separators never confuse the sort); names are textContent-only links.
 import { currentLocale, t } from "./i18n.js";
