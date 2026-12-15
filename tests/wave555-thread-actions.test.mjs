@@ -113,7 +113,7 @@ test("More is grouped: Reading, Following, Sharing, This post, in that order", (
   assert.deepEqual(groups.map((group) => group.dataset.group), MORE_GROUPS);
   const inGroup = (name) => controlNames(groups.find((group) => group.dataset.group === name));
   assert.deepEqual(inGroup("reading"),
-    [t("post.saveAsTextLabel"), t("render.readAloud"), t("render.revealSpoilers")].sort());
+    [t("post.saveAsTextLabel"), t("render.revealSpoilers")].sort());
   assert.deepEqual(inGroup("following"),
     [t("render.muteThread"), t("render.savePost"), t("render.subscribe")].sort());
   assert.deepEqual(inGroup("sharing"), [t("render.copyLink"), t("render.openPost")].sort());

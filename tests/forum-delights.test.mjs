@@ -27,9 +27,6 @@ import { readFileSync } from "node:fs";
 import {
   isThreadStarterReply, markThreadStarterReplies, threadStarterId,
 } from "../public/js/thread-starter.js";
-import {
-  createReadAloud, pickLocalVoice, speakableText, stopReadAloud,
-} from "../public/js/read-aloud.js";
 
 import { FakeNode, makeFakeDocument, findByClass, countByClass } from "./helpers/fake-dom.mjs";
 
@@ -83,100 +80,11 @@ test("post.js chips the starter's replies on first paint, older pages, and sub-r
   assert.match(read("public/styles.css"), /\.role-badge-op\b/);
 });
 
-// --- F3: read aloud --------------------------------------------------------------
+// --- F3: read aloud was retired 2026-12-15 (auto-translated posts replaced it) ---
 
-test("speakableText hides spoilers and quotes and drops markdown marks", () => {
-  const text = speakableText("# Hi **all**\n> quoted words\nThe end is ||Bruce dies|| ok\n- item `x`");
-  assert.ok(!text.includes("Bruce"), "spoilers are never read out");
-  assert.ok(!text.includes("quoted"), "quoted text from others is skipped");
-  assert.ok(!/[#*`>]/.test(text));
-  assert.match(text, /Hi all/);
-  assert.match(text, /item x/);
-  assert.equal(speakableText(null), "");
-  assert.ok(speakableText("a".repeat(5000)).length <= 1200);
-});
-
-test("pickLocalVoice only ever returns on-device voices, preferring the language", () => {
-  const voices = [
-    { name: "cloud-fr", lang: "fr-FR", localService: false },
-    { name: "local-en", lang: "en-US", localService: true, default: true },
-    { name: "local-fr", lang: "fr-CA", localService: true },
-  ];
-  assert.equal(pickLocalVoice(voices, "fr").name, "local-fr");
-  assert.equal(pickLocalVoice(voices, "en-US").name, "local-en");
-  assert.equal(pickLocalVoice(voices, "ja").name, "local-en", "falls back to the default local voice");
-  assert.equal(pickLocalVoice([{ name: "cloud", lang: "en", localService: false }], "en"), null);
-  assert.equal(pickLocalVoice(undefined, "en"), null);
-});
-
-function fakeSynth(voices) {
-  const synth = {
-    spoken: [],
-    cancelled: 0,
-    speaking: false,
-    getVoices: () => voices,
-    addEventListener() {},
-    removeEventListener() {},
-    speak(utterance) { synth.spoken.push(utterance); synth.speaking = true; },
-    cancel() {
-      synth.cancelled += 1;
-      synth.speaking = false;
-      for (const utterance of synth.spoken) utterance.onend?.();
-    },
-  };
-  return synth;
-}
-class FakeUtterance { constructor(text) { this.text = text; } }
-
-test("createReadAloud returns null where speech is unavailable", () => {
-  assert.equal(createReadAloud(fakeDocument, () => "hi", { synth: null, Utterance: FakeUtterance }), null);
-  assert.equal(createReadAloud(fakeDocument, () => "hi", { synth: fakeSynth([]), Utterance: null }), null);
-});
-
-test("read aloud toggles aria-pressed, speaks with a local voice, and stops on a second click", async () => {
-  const synth = fakeSynth([{ name: "local-en", lang: "en-US", localService: true }]);
-  const wrap = createReadAloud(fakeDocument, () => "Hello ||secret|| there", {
-    synth, Utterance: FakeUtterance, lang: "en",
-  });
-  const button = findByClass(wrap, "read-aloud-button");
-  const status = findByClass(wrap, "read-aloud-status");
-  assert.equal(button.type, "button");
-  assert.ok(button.getAttribute("aria-label"));
-  assert.equal(button.getAttribute("aria-pressed"), "false");
-  assert.equal(status.getAttribute("role"), "status", "the live region exists before it is used");
-  await button.fire("click");
-  assert.equal(synth.spoken.length, 1);
-  assert.equal(synth.spoken[0].voice.name, "local-en");
-  assert.ok(!synth.spoken[0].text.includes("secret"));
-  assert.equal(button.getAttribute("aria-pressed"), "true");
-  await button.fire("click");
-  assert.ok(synth.cancelled >= 1);
-  assert.equal(button.getAttribute("aria-pressed"), "false");
-});
-
-test("read aloud refuses network voices and says so in the status", async () => {
-  const synth = fakeSynth([{ name: "cloud", lang: "en-US", localService: false }]);
-  const wrap = createReadAloud(fakeDocument, () => "Hello", {
-    synth, Utterance: FakeUtterance, lang: "en", voiceWaitMs: 0,
-  });
-  await findByClass(wrap, "read-aloud-button").fire("click");
-  assert.equal(synth.spoken.length, 0, "nothing is sent to a network voice");
-  assert.ok(findByClass(wrap, "read-aloud-status").textContent.length > 0);
-  assert.equal(findByClass(wrap, "read-aloud-button").getAttribute("aria-pressed"), "false");
-});
-
-test("stopReadAloud cancels speech and is safe without a synth", () => {
-  const synth = fakeSynth([]);
-  stopReadAloud(synth);
-  assert.equal(synth.cancelled, 1);
-  stopReadAloud(null);
-});
-
-test("render.js mounts read aloud on cards and app.js stops it on navigation", () => {
-  const render = read("public/js/render.js");
-  assert.match(render, /from "\.\/read-aloud\.js"/);
-  assert.match(render, /createReadAloud\(document, \(\) => article\.postBody\)/);
-  const app = read("public/js/app.js");
-  assert.match(app, /from "\.\/read-aloud\.js"/);
-  assert.match(app, /stopReadAloud\(\)/);
+test("read aloud is gone: no module, no card control, no navigation stop", () => {
+  assert.throws(() => read("public/js/read-aloud.js"));
+  assert.doesNotMatch(read("public/js/render.js"), /read-aloud|createReadAloud/);
+  assert.doesNotMatch(read("public/js/app.js"), /read-aloud|stopReadAloud/);
+  assert.doesNotMatch(read("public/styles.css"), /\.read-aloud/);
 });

@@ -189,7 +189,7 @@ test("deleting a root from the feed, a profile list or search results never refe
 test("a gone post's address renders the 404 view instead of flashing the error bar", () => {
   const source = readFileSync(new URL("../public/js/app.js", import.meta.url), "utf8");
   const body = source.match(/async function renderRoute\(route\) \{([\s\S]*?)\n\}/)[1];
-  assert.match(body, /stopReadAloud\(\);/, "speech stops before any re-render (delete with Read aloud playing)");
+  assert.match(body, /stopReadingProgress\(\);/, "the reading bar leaves before any re-render");
   assert.match(body, /error\?\.status [!=]== 404/, "a 404 on the post route is caught");
   assert.match(body, /renderNotFoundRoute\(\)/, "and painted as the not-found view");
 });

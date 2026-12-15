@@ -47,6 +47,9 @@ const MAPPED = {
   "saturday-fools": MODULE_ON, "link-previews": MODULE_ON, "embeds": MODULE_ON,
   // New modules ship off (the default-off rule); the owner turns them on.
   "search": MODULE_OFF, "wemposclaude": MODULE_OFF,
+  // Owner ask 2026-12-15 ("make it translate posts automatically"): it
+  // replaces read aloud, so it is on wherever the AI binding is set up.
+  "translate": MODULE_ON,
 };
 
 const states = (env, rows = {}) => resolveModules(env, new Map(Object.entries(rows)));
@@ -133,14 +136,17 @@ test("production wrangler.toml vars resolve exactly today's behaviour", () => {
   // New modules stay off until the owner turns them on from the desk.
   expected.search = false;
   expected.wemposclaude = false;
+  // Translation needs the AI binding (a binding, not a var): off here.
+  expected.translate = false;
   assert.deepEqual(enabled(vars), expected);
+  assert.equal(enabled({ ...vars, AI: { run() {} } }).translate, true);
 });
 
 test("a fresh self-hosted copy (no vars): opt-in modules stay off, the rest on", () => {
   assert.deepEqual(enabled({}), {
     "automod": false, "analytics": false, "web-vitals": true, "captcha": true, "chat": true,
     "polls": true, "wall": true, "fun": true, "saturday-fools": false, "link-previews": true, "embeds": true,
-    "search": false, "wemposclaude": false,
+    "search": false, "wemposclaude": false, "translate": false,
   });
   const reasons = states({});
   // The search module needs its own SEARCH_DB binding, even when stored on.
@@ -352,7 +358,7 @@ const shell = async (env) => (await worker.fetch(new Request("https://wempos-for
 
 test("shell: only the default-off modules ride the meta by default; off browser modules join it", async () => {
   // SEARCH_DB present (any binding object): the search module's setup is done.
-  const env = makeEnv({ CAPTCHA: "off", SEARCH_DB: {} });
+  const env = makeEnv({ CAPTCHA: "off", SEARCH_DB: {}, AI: { run() {} } });
   assert.match(await shell(env), /<meta name="site-modules-off" content="search">/);
   storeRow(env, "search", true);
   assert.doesNotMatch(await shell(env), /site-modules-off/);

@@ -155,16 +155,9 @@ test("A6: toggles in the More menu are menuitemcheckbox + aria-checked, never ar
       assert.equal(bookmark.getAttribute("aria-checked"), "true");
       assert.equal(bookmark.dataset.bookmarked, "1");
     }
-    const readAloud = menu.querySelector(".read-aloud-button");
-    assert.ok(readAloud, "read aloud sits in the menu");
-    assert.equal(readAloud.getAttribute("role"), "menuitemcheckbox");
-    assert.equal(readAloud.getAttribute("aria-checked"), "false");
   }
 });
 
-test("A6: the bookmark action and read aloud no longer read aria-pressed for their state", () => {
+test("A6: the bookmark action no longer reads aria-pressed for its state", () => {
   assert.match(read("public/js/routes/feed.js"), /const bookmarked = button\.dataset\.bookmarked === "1";/);
-  const source = read("public/js/read-aloud.js");
-  assert.match(source, /menuitemcheckbox/);
-  assert.match(source, /isPressed\(button\)/);
 });

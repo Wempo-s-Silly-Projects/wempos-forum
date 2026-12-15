@@ -86,7 +86,6 @@ import {
 // v5.39.0: member follows and bookmark folders.
 import { createFollowActions } from "./follows.js";
 import { createFolderActions } from "./bookmark-folders.js";
-import { stopReadAloud } from "./read-aloud.js";
 import { stopReadingProgress } from "./reading-progress.js";
 import { applyTabUnread, normaliseTabCount, pageStorage } from "./tab-unread.js";
 import "./tab-badge.js"; // subscribes the favicon badge to the bus
@@ -271,8 +270,6 @@ async function renderRoute(route) {
   const pageModule = routeModuleId(route.name);
   if (pageModule && !siteModuleOn(pageModule)) return renderRoute({ name: "not-found" });
   const version = ++state.renderVersion;
-  // Read aloud (wave 2026-11-21-7): speech never outlives the page it read.
-  stopReadAloud();
   // Reading progress (wave 5.26 F2): the bar and its listeners leave too.
   stopReadingProgress();
   state.activeRoute = route;

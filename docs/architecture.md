@@ -100,7 +100,7 @@ everything but can't use features whose routes call `requireAccountsV2`
   paths get a real 404).
 - `public/js/app.js` boots the app; views live in `public/js/routes/`, the
   moderation desk in `public/js/desk/`, and each feature has its own small
-  module (drafts, read aloud, chat widget, mention picker, and so on).
+  module (drafts, auto-translate, chat widget, mention picker, and so on).
 - Every request goes through one `api()` wrapper in `public/js/api.js`, built
   on `fetch`.
 - User text is put on the page with `textContent`; markdown is rendered by
