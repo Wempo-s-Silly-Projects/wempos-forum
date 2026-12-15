@@ -59,6 +59,9 @@ The live version is shown at <https://wempos-forum.com/api/version>.
   `/api/posts/:id/tags` endpoints. Migration `0101_drop_thread_tags.sql`
   drops the `thread_tags` and `forum_tags` tables, so existing tags are
   deleted when it is applied.
+- The word diff in edit history. Earlier versions of a post show as plain
+  text again, and the extra "Current version" row is gone (the post itself
+  is right there). Stored edits are untouched.
 
 ## [5.96.0] - 2026-11-24
 

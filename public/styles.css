@@ -2754,6 +2754,22 @@ mark.search-hit {
   text-align: center;
 }
 
+/* Accounts v2 countdown (2026-12-15): same strip shape as the stale-build
+   banner, shown once per page load to accounts that haven't upgraded yet. */
+.accounts-v2-banner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5rem 0.9rem;
+  background: var(--soft-green);
+  color: var(--green-dark);
+  border-bottom: 2px solid var(--green);
+  font-size: 0.9rem;
+  text-align: center;
+}
+
 /* The moderation desk (v4.2 redesign): a section-routed panel — sidebar rail
    of dedicated pages + an overview board. Rail is sticky on desktop,
    chips-row on narrow widths (responsive.css owns the narrow layer). */
@@ -4370,11 +4386,6 @@ mark.search-hit {
 .thread-tldr-input { display: block; width: 100%; box-sizing: border-box; resize: vertical; font: inherit; margin-top: 8px; }
 .thread-tldr-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .thread-tldr-status:empty { display: none; }
-
-/* Edit history word diff (v5.50.0): marks carry an underline/strike, not
-   color alone, so they read in every theme and without color vision. */
-.edit-diff-ins { text-decoration: underline; text-decoration-thickness: 2px; color: var(--success-ink); background: none; }
-.edit-diff-del { text-decoration: line-through; color: var(--muted); background: none; }
 
 /* Thread page declutter (v5.55, docs/ia-map.md): the root card's row keeps
    Like, Dislike, Share and More; open panels drop below the row at full width
