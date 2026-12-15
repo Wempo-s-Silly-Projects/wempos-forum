@@ -286,12 +286,11 @@ section** list, and four groups:
     appearance** puts every display choice back to the default (your theme,
     language and the strong-language choice are left alone).
 - **Notifications**:
-  - **Quiet hours**: between two hours you pick, the unread count in the tab
-    title is hidden on this device. Off until you turn it on. The optional
-    unread count in the browser tab title is switched on here too.
-  - **Notification types**: one checkbox for each kind of notification
-    (replies to your posts, replies on posts you subscribed to, mentions in
-    posts, mentions in chat, new posts from members you follow, friends who
+  - **Notification types**: the optional unread count in the browser tab
+    title (this device only, off until you turn it on) sits at the top,
+    then one checkbox for each kind of notification (replies to your posts,
+    replies on posts you subscribed to, mentions in posts, mentions in chat,
+    new posts from members you follow, friends who
     joined with your invite link). Everything starts ticked.
 - **People & privacy**:
   - **Blocks**: members you've blocked. Their posts and messages stay out of
@@ -323,7 +322,7 @@ included).
 ### Signing out
 
 Signing out clears your drafts, read marks, pinned and muted chats, GIF
-recents, recent searches, the post outline setting, quiet hours, your
+recents, recent searches, the post outline setting, your
 Mastodon server and dismissed cards from this browser. Device settings like
 theme, text size and language stay.
 
