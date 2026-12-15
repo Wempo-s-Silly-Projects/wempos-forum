@@ -198,8 +198,8 @@ test("module: translate is on by default once the AI binding exists, client-side
   assert.equal(resolveModules({ AI: fakeAI(), MODULE_TRANSLATE: "off" }).get("translate").enabled, false);
 });
 
-test("migration 0102: CREATE-only, cascades from posts, one row per language pair", async () => {
-  const sql = read("migrations/0102_post_translations.sql").replace(/--.*$/gm, "");
+test("migration 0104: CREATE-only, cascades from posts, one row per language pair", async () => {
+  const sql = read("migrations/0104_post_translations.sql").replace(/--.*$/gm, "");
   assert.match(sql, /CREATE TABLE IF NOT EXISTS post_translations/);
   assert.doesNotMatch(sql.replace(/ON DELETE CASCADE/g, ""), /\b(DROP|ALTER|INSERT|UPDATE|DELETE|REPLACE)\b/i);
   const w = await world();

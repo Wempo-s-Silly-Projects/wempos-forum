@@ -32,7 +32,7 @@
 // spoiler (||) is kept as written so a spoiler can never leak through the
 // model. Markdown line markers (>, #, -, *) are kept and only the text after
 // them is translated. The result is cached per (post, from, to) next to a
-// hash of the body it was made from (migration 0102), so an edit simply
+// hash of the body it was made from (migration 0104), so an edit simply
 // makes a fresh one; deleting the post takes its translations with it. The
 // cache holds derived text only: no reader identity is stored. A daily cap
 // (TRANSLATION_DAILY_CHARS) keeps it inside the free AI allocation.

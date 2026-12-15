@@ -1,4 +1,4 @@
--- 0102_post_translations.sql (owner ask 2026-12-15): auto-translated posts.
+-- 0104_post_translations.sql (owner ask 2026-12-15): auto-translated posts.
 -- CREATE-only — no existing table is altered.
 --
 -- A cache of machine translations of post bodies (api/post-translations.mjs),
