@@ -106,7 +106,7 @@ export async function handleReplyCreateRoute(request, env, url, path, method) {
     const idempotencyKey = getPostIdempotencyKey(request);
     const priorIdempotent = await existingIdempotentPost(db, session.user.id, idempotencyKey);
     if (priorIdempotent?.archived) {
-      throw new HttpError(410, "This creation request already completed, but that post has since been deleted.");
+      throw new HttpError(410, "this already went through, but that post has been deleted since.");
     }
     const targetId = Number(replyMatch[1]);
     if (!Number.isSafeInteger(targetId) || targetId < 1) throw new HttpError(404, "couldn't find that post.");
@@ -131,7 +131,7 @@ export async function handleReplyCreateRoute(request, env, url, path, method) {
 
     const target = await postById(env, targetId, session.user.id);
     if (!target || target.visibility !== "public") {
-      throw new HttpError(400, "Replies must be attached to a public conversation, not another reply.");
+      throw new HttpError(400, "replies go on a public post, not on another reply.");
     }
     // The bump lands on the conversation root: the target itself, or the
     // target's parent (a public root) when replying to a level-1 reply.
@@ -144,7 +144,7 @@ export async function handleReplyCreateRoute(request, env, url, path, method) {
     if (target.parent_id !== null && target.parent_id !== undefined) {
       const parent = await postById(env, Number(target.parent_id), session.user.id);
       if (!parent || parent.visibility !== "public") {
-        throw new HttpError(400, "Replies must be attached to a public conversation, not another reply.");
+        throw new HttpError(400, "replies go on a public post, not on another reply.");
       }
       if (parent.parent_id !== null && parent.parent_id !== undefined) {
         throw new HttpError(400, "replies only go one level deep.");
@@ -195,7 +195,7 @@ export async function handleReplyCreateRoute(request, env, url, path, method) {
       if (archivedReplay) return archivedReplay;
       // A parallel reply landed inside the cooldown: the same 429 slow_mode.
       await assertSlowModeAllows(db, session.user, bumpTargetId);
-      throw new HttpError(409, "The conversation is no longer public or your account cannot post.");
+      throw new HttpError(409, "this post isn't public anymore, or your account can't post right now.");
     }
     const replyId = Number(results[0].meta.last_row_id);
     // L3 (v5.59): the bump runs only once the INSERT has landed, bound to the

@@ -124,7 +124,7 @@ async function followState(env, followerId, followeeId) {
 
 async function follow(env, userId, target) {
   const targetId = Number(target.id);
-  if (targetId === userId) throw new HttpError(400, "You cannot follow yourself.");
+  if (targetId === userId) throw new HttpError(400, "you can't follow yourself, silly.");
   if ((await isActivelyBanned(env, targetId)) || (await blockPairExists(env, userId, targetId))) throw notFound();
   if (await followState(env, userId, targetId)) return json({ following: true });
   const total = await env.FORUM_DB.prepare("SELECT COUNT(*) AS n FROM user_follows WHERE follower_id = ?")

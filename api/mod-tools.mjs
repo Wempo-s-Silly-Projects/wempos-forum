@@ -140,7 +140,7 @@ async function handleHideRecentRoute(request, env, path, method) {
   const target = await memberById(db, match[1]);
   // Same guard as bans: never the owner, never yourself.
   if (publicRole(target.role) === "owner" || Number(target.id) === Number(session.user.id)) {
-    throw new HttpError(403, "That account's posts can't be hidden here.");
+    throw new HttpError(403, "that account's posts can't be hidden here.");
   }
   const count = readCount(await readJson(request));
   const picked = await db.prepare(
@@ -148,9 +148,9 @@ async function handleHideRecentRoute(request, env, path, method) {
       "ORDER BY created_at DESC, id DESC LIMIT ?",
   ).bind(target.id, count).all();
   const ids = (picked.results || []).map((row) => Number(row.id));
-  if (!ids.length) throw new HttpError(409, "This member has no public posts left to hide.");
+  if (!ids.length) throw new HttpError(409, "this member has no public posts left to hide.");
   const hidden = await hidePostsBatch(db, ids, target.id, session.user.id);
-  if (!hidden) throw new HttpError(409, "Those posts were already hidden by another admin.");
+  if (!hidden) throw new HttpError(409, "another admin already hid those posts.");
   syncSearchPosts(env, request, ids);
   return json({ ok: true, hidden, postIds: ids });
 }
@@ -178,10 +178,10 @@ async function handleRestoreRoute(request, env, path, method) {
   const ids = readIds(body);
   const release = body?.release === undefined ? [] : body.release;
   if (!Array.isArray(release) || release.length > RESTORE_MAX || !release.every(isPositiveId)) {
-    throw new HttpError(400, "Choose the holds to release.");
+    throw new HttpError(400, "pick the holds to release.");
   }
   const reason = typeof body?.reason === "string" ? body.reason.trim().slice(0, 500) : "";
-  if (release.length && !reason) throw new HttpError(400, "Give a reason for releasing someone else's hold.");
+  if (release.length && !reason) throw new HttpError(400, "give a reason for releasing someone else's hold.");
   const db = env.FORUM_DB;
   const now = nowSeconds();
   const me = Number(session.user.id);
@@ -221,7 +221,7 @@ async function handleRestoreRoute(request, env, path, method) {
     if (stillHeld.length) {
       return json({ error: "Someone else still holds that content. Tick their holds and give a reason to release them.", stillHeld }, 409);
     }
-    throw new HttpError(409, "Nothing there is waiting to be restored.");
+    throw new HttpError(409, "nothing there is waiting to be restored.");
   }
   syncSearchPosts(env, request, ids);
   return json({ ok: true, restored, stillHeld });

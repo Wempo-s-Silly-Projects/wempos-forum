@@ -173,21 +173,21 @@ export function readInfractions(raw, env) {
     throw new HttpError(400, `Add between 1 and ${MAX_INFRACTIONS} infractions.`);
   }
   return raw.map((item) => {
-    if (!item || typeof item !== "object") throw new HttpError(400, "Each infraction needs a reason and a severity.");
-    if (!CASE_REASONS.includes(item.reason)) throw new HttpError(400, "Choose a valid infraction reason.");
-    if (!SEVERITIES.includes(item.severity)) throw new HttpError(400, "Choose light, moderate or severe.");
+    if (!item || typeof item !== "object") throw new HttpError(400, "each infraction needs a reason and a severity.");
+    if (!CASE_REASONS.includes(item.reason)) throw new HttpError(400, "pick a valid infraction reason.");
+    if (!SEVERITIES.includes(item.severity)) throw new HttpError(400, "pick light, moderate or severe.");
     let details = null;
     if (item.details !== undefined && item.details !== null && String(item.details).trim() !== "") {
-      if (typeof item.details !== "string") throw new HttpError(400, "Enter valid details.");
+      if (typeof item.details !== "string") throw new HttpError(400, "those details don't look right.");
       details = applyWordFilter(item.details.trim().slice(0, DETAILS_MAX), filterWords(env));
     }
-    if (item.reason === "other" && !details) throw new HttpError(400, "Explain the infraction when the reason is other.");
+    if (item.reason === "other" && !details) throw new HttpError(400, "explain the infraction when the reason is Other.");
     let contentKind = null;
     let contentId = null;
     let field = null;
     if (item.contentKind !== undefined && item.contentKind !== null) {
-      if (!CONTENT_KINDS.has(item.contentKind)) throw new HttpError(400, "Choose a valid content type.");
-      if (!Number.isSafeInteger(item.contentId) || item.contentId < 1) throw new HttpError(400, "That content id is invalid.");
+      if (!CONTENT_KINDS.has(item.contentKind)) throw new HttpError(400, "pick a valid content type.");
+      if (!Number.isSafeInteger(item.contentId) || item.contentId < 1) throw new HttpError(400, "that content id doesn't look right.");
       contentKind = item.contentKind;
       contentId = item.contentId;
       if (contentKind === "profile") {
@@ -210,7 +210,7 @@ async function contentPlan(db, inf, targetId, publicId, remove, now) {
     const row = await db.prepare(
       "SELECT id, author_id, parent_id, body, visibility, edited_at, created_at, staged_at FROM posts WHERE id = ? LIMIT 1",
     ).bind(inf.contentId).first();
-    if (!row || Number(row.author_id) !== targetId) throw new HttpError(404, "That content is not this member's.");
+    if (!row || Number(row.author_id) !== targetId) throw new HttpError(404, "that content isn't this member's.");
     inf.contentKind = row.parent_id === null || row.parent_id === undefined ? "post" : "reply";
     if (!remove || row.staged_at !== null && row.staged_at !== undefined) {
       return { snapshot: snapshot(row.body), statements: [], removed: false };
@@ -241,7 +241,7 @@ async function contentPlan(db, inf, targetId, publicId, remove, now) {
     const table = { lobby: "chat_messages", wall: "wall_posts", group_dm: "dm_group_messages" }[kind];
     const owner = kind === "wall" ? "author_id" : "user_id";
     const row = await db.prepare(`SELECT id, ${owner} AS owner, body FROM ${table} WHERE id = ? LIMIT 1`).bind(inf.contentId).first();
-    if (!row || Number(row.owner) !== targetId) throw new HttpError(404, "That content is not this member's.");
+    if (!row || Number(row.owner) !== targetId) throw new HttpError(404, "that content isn't this member's.");
     if (!remove) return { snapshot: snapshot(row.body), statements: [], removed: false };
     return {
       snapshot: snapshot(row.body),
@@ -261,11 +261,11 @@ async function contentPlan(db, inf, targetId, publicId, remove, now) {
       "SELECT m.id, m.user_id, m.body FROM dm_messages m WHERE m.id = ? " +
         "AND EXISTS (SELECT 1 FROM dm_reports r WHERE r.thread_id = m.thread_id) LIMIT 1",
     ).bind(inf.contentId).first();
-    if (!row || Number(row.user_id) !== targetId) throw new HttpError(404, "Only reported messages can be attached.");
+    if (!row || Number(row.user_id) !== targetId) throw new HttpError(404, "only reported messages can be attached.");
     return { snapshot: snapshot(row.body), statements: [], removed: false };
   }
   // profile field
-  if (inf.contentId !== targetId) throw new HttpError(404, "That content is not this member's.");
+  if (inf.contentId !== targetId) throw new HttpError(404, "that content isn't this member's.");
   const field = inf.field;
   const current = field === "status"
     ? (await db.prepare("SELECT text AS value FROM user_status WHERE user_id = ?").bind(targetId).first())?.value ?? ""
@@ -355,20 +355,20 @@ export async function openCase(env, request, input) {
   const db = env.FORUM_DB;
   const now = nowSeconds();
   const { targetId, actor, outcome, infractions } = input;
-  if (!CASE_OUTCOMES.includes(outcome)) throw new HttpError(400, "Choose removal, warning, ban or permanent ban.");
+  if (!CASE_OUTCOMES.includes(outcome)) throw new HttpError(400, "pick removal, warning, ban or permanent ban.");
   const target = await db.prepare("SELECT id, role FROM users WHERE id = ? LIMIT 1").bind(targetId).first();
   if (!target) throw new HttpError(404, "couldn't find that member.");
-  if (isStaffRole(target.role)) throw new HttpError(403, "Admins and the owner can't be the target of a case. Demote them first.");
-  if (actor.kind === "staff" && Number(actor.id) === Number(targetId)) throw new HttpError(403, "You can't open a case on yourself.");
+  if (isStaffRole(target.role)) throw new HttpError(403, "admins and the owner can't be the target of a case. demote them first.");
+  if (actor.kind === "staff" && Number(actor.id) === Number(targetId)) throw new HttpError(403, "you can't open a case on yourself, silly.");
   const status = input.status === "pending_review" ? "pending_review" : "active";
   const remove = outcome === "removal" || input.removeContent === true;
   if (outcome === "removal" && !infractions.some((inf) => inf.contentKind && inf.contentKind !== "dm")) {
-    throw new HttpError(400, "A removal needs at least one piece of content to remove.");
+    throw new HttpError(400, "a removal needs at least one piece of content to remove.");
   }
   const isBan = outcome === "ban" || outcome === "permanent_ban";
   if (isBan) {
     const active = await db.prepare(activeBanSql() + " LIMIT 1").bind(targetId, now).first();
-    if (active) throw new HttpError(409, "This member is already banned.");
+    if (active) throw new HttpError(409, "this member is already banned.");
   }
   const expiresAt = outcome === "ban" ? now + input.hours * 3600 : null;
   const points = infractions.reduce((sum, inf) => sum + inf.points, 0);
@@ -381,7 +381,7 @@ export async function openCase(env, request, input) {
   const plans = [];
   for (const inf of infractions) plans.push(await contentPlan(db, inf, Number(targetId), publicId, remove, now));
   const removedAny = plans.some((plan) => plan.removed);
-  if (outcome === "removal" && !removedAny) throw new HttpError(409, "That content was already removed.");
+  if (outcome === "removal" && !removedAny) throw new HttpError(409, "that content was already removed.");
   const actorId = actor.kind === "staff" ? Number(actor.id) : null;
   const statements = [
     db.prepare(
@@ -413,7 +413,7 @@ export async function openCase(env, request, input) {
     const row = await db.prepare("SELECT ban_id FROM mod_cases WHERE public_id = ?").bind(publicId).first();
     if (!row || row.ban_id === null) {
       // Lost a race with another ban: the case stands, but say so.
-      throw new HttpError(409, "This member is already banned.");
+      throw new HttpError(409, "this member is already banned.");
     }
   }
   const hiddenPosts = plans.filter((plan) => plan.postId).map((plan) => plan.postId);
@@ -422,9 +422,9 @@ export async function openCase(env, request, input) {
 }
 
 async function caseRow(db, publicId) {
-  if (!PUBLIC_ID.test(publicId)) throw new HttpError(404, "Case not found.");
+  if (!PUBLIC_ID.test(publicId)) throw new HttpError(404, "couldn't find that case.");
   const row = await db.prepare("SELECT * FROM mod_cases WHERE public_id = ? LIMIT 1").bind(publicId).first();
-  if (!row) throw new HttpError(404, "Case not found.");
+  if (!row) throw new HttpError(404, "couldn't find that case.");
   return row;
 }
 
@@ -502,7 +502,7 @@ export async function overturnCase(env, publicId, { actorId, reason, viaAppeal =
   const db = env.FORUM_DB;
   const now = nowSeconds();
   const row = await caseRow(db, publicId);
-  if (row.status === "overturned") throw new HttpError(409, "This case was already overturned.");
+  if (row.status === "overturned") throw new HttpError(409, "this case was already overturned.");
   const effects = (await db.prepare("SELECT * FROM mod_case_effects WHERE case_id = ? AND reverted_at IS NULL ORDER BY id")
     .bind(row.id).all()).results || [];
   const statements = [
@@ -589,7 +589,7 @@ export async function overturnCase(env, publicId, { actorId, reason, viaAppeal =
     : "Your moderation case was overturned and no longer counts against you.";
   statements.push(notifyStatement(db, Number(row.user_id), label));
   const results = await db.batch(statements);
-  if (Number(results[0]?.meta?.changes) !== 1) throw new HttpError(409, "This case was already overturned.");
+  if (Number(results[0]?.meta?.changes) !== 1) throw new HttpError(409, "this case was already overturned.");
   if (restoredPosts.length && request) syncSearchPosts(env, request, restoredPosts);
   return { skipped };
 }
@@ -599,23 +599,23 @@ export async function amendCase(env, publicId, { actorId, outcome, hours, reason
   const db = env.FORUM_DB;
   const now = nowSeconds();
   const row = await caseRow(db, publicId);
-  if (row.status === "overturned") throw new HttpError(409, "An overturned case can't be changed.");
-  if (confirm && row.status !== "pending_review") throw new HttpError(409, "This case isn't waiting for review.");
-  if (!confirm && row.status !== "active") throw new HttpError(409, "Confirm this case before changing it.");
+  if (row.status === "overturned") throw new HttpError(409, "an overturned case can't be changed.");
+  if (confirm && row.status !== "pending_review") throw new HttpError(409, "this case isn't waiting for review.");
+  if (!confirm && row.status !== "active") throw new HttpError(409, "confirm this case before changing it.");
   const nextOutcome = outcome ?? row.outcome;
-  if (!CASE_OUTCOMES.includes(nextOutcome)) throw new HttpError(400, "Choose removal, warning, ban or permanent ban.");
+  if (!CASE_OUTCOMES.includes(nextOutcome)) throw new HttpError(400, "pick removal, warning, ban or permanent ban.");
   if (nextOutcome === "removal" && Number(row.removed_content) !== 1) {
-    throw new HttpError(400, "A removal needs removed content. Pick another outcome.");
+    throw new HttpError(400, "a removal needs removed content. pick another outcome.");
   }
   let nextExpires = null;
   if (nextOutcome === "ban") {
     const lengthHours = hours ?? (confirm && row.suggested_hours ? Number(row.suggested_hours) : null);
     if (lengthHours === null) {
-      if (row.outcome !== "ban") throw new HttpError(400, "Choose a ban length.");
+      if (row.outcome !== "ban") throw new HttpError(400, "pick a ban length.");
       nextExpires = Number(row.expires_at);
     } else {
       nextExpires = Number(row.created_at) + readHours(lengthHours, MAX_BAN_HOURS) * 3600;
-      if (nextExpires <= now) throw new HttpError(400, "That ban would already be over. Choose a longer one.");
+      if (nextExpires <= now) throw new HttpError(400, "that ban would already be over. pick a longer one.");
     }
   }
   const wasBan = row.outcome === "ban" || row.outcome === "permanent_ban";
@@ -642,7 +642,7 @@ export async function amendCase(env, publicId, { actorId, outcome, hours, reason
     statements.push(db.prepare("UPDATE bans SET expires_at = ? WHERE id = ?").bind(nextExpires, currentBan.id));
   } else if (isBan) {
     const other = await db.prepare(activeBanSql() + " LIMIT 1").bind(row.user_id, now).first();
-    if (other) throw new HttpError(409, "This member is already banned.");
+    if (other) throw new HttpError(409, "this member is already banned.");
     const infractions = (await db.prepare("SELECT reason, details FROM mod_infractions WHERE case_id = ?").bind(row.id).all()).results || [];
     statements.push(...banStatements(db, {
       targetId: Number(row.user_id), publicId, actorId, expiresAt: nextExpires, now, ipBan: false,
@@ -658,7 +658,7 @@ export async function amendCase(env, publicId, { actorId, outcome, hours, reason
     statements.push(notifyStatement(db, Number(row.user_id), NOTICE_LABEL.warning));
   }
   const results = await db.batch(statements);
-  if (Number(results[0]?.meta?.changes) !== 1) throw new HttpError(409, "This case changed while you were editing it.");
+  if (Number(results[0]?.meta?.changes) !== 1) throw new HttpError(409, "this case changed while you were editing it. reload and try again.");
   return loadCase(db, publicId, { staff: true });
 }
 
@@ -684,20 +684,20 @@ async function handleOpenRoute(request, env) {
   const body = await readJson(request);
   const targetId = await readTarget(env.FORUM_DB, body);
   const outcome = body.outcome;
-  if (!CASE_OUTCOMES.includes(outcome)) throw new HttpError(400, "Choose removal, warning, ban or permanent ban.");
+  if (!CASE_OUTCOMES.includes(outcome)) throw new HttpError(400, "pick removal, warning, ban or permanent ban.");
   const infractions = readInfractions(body.infractions, env);
   const hours = outcome === "ban" ? readHours(body.hours, MAX_BAN_HOURS) : null;
   const moderatorNote = optionalNote(body.moderatorNote, "moderator note", env);
   const staffNote = optionalNote(body.staffNote, "staff note", env);
   const ipBan = body.ipBan === true;
-  if (ipBan && session.user.role !== "owner") throw new HttpError(403, "Only the owner can do that.");
+  if (ipBan && session.user.role !== "owner") throw new HttpError(403, "only the owner can do that.");
   // Off-ladder picks need one line of staff note.
   const now = nowSeconds();
   const points = (await activePoints(env.FORUM_DB, targetId, now)) + infractions.reduce((sum, inf) => sum + inf.points, 0);
   const suggestion = suggestOutcome(points);
   const matches = outcome === suggestion.outcome && (outcome !== "ban" || hours === suggestion.hours);
   if (!matches && outcome !== "removal" && !staffNote) {
-    throw new HttpError(400, "You picked something other than the suggestion. Add an admin note saying why.");
+    throw new HttpError(400, "you picked something other than the suggestion. add an admin note saying why.");
   }
   const shaped = await openCase(env, request, {
     targetId, actor: { kind: "staff", id: session.user.id }, outcome, infractions, hours,
@@ -854,7 +854,7 @@ async function memberCases(db, userId) {
 
 async function memberCaseRow(db, publicId, userId) {
   const row = await caseRow(db, publicId);
-  if (Number(row.user_id) !== Number(userId)) throw new HttpError(404, "Case not found.");
+  if (Number(row.user_id) !== Number(userId)) throw new HttpError(404, "couldn't find that case.");
   return row;
 }
 
@@ -876,7 +876,7 @@ async function handleMemberRoutes(request, env, path, method) {
   const now = nowSeconds();
   const publicId = row.public_id;
   if (match[2] === "acknowledge") {
-    if (row.outcome !== "warning" || row.status !== "active") throw new HttpError(409, "There's nothing to acknowledge on this case.");
+    if (row.outcome !== "warning" || row.status !== "active") throw new HttpError(409, "there's nothing to acknowledge on this case.");
     if (row.acknowledged_at === null || row.acknowledged_at === undefined) {
       await db.batch([
         db.prepare("UPDATE mod_cases SET acknowledged_at = ?, notice_seen_at = ? WHERE id = ? AND acknowledged_at IS NULL")
@@ -891,7 +891,7 @@ async function handleMemberRoutes(request, env, path, method) {
     return json({ ok: true });
   }
   // Signed-in appeal (warnings and removals; ban appeals use the ban screen).
-  if (row.status !== "active") throw new HttpError(409, "Only an active case can be appealed.");
+  if (row.status !== "active") throw new HttpError(409, "only an active case can be appealed.");
   const body = await readJson(request);
   const text = applyWordFilter(requiredText(body.body, "appeal", 1000), filterWords(env));
   const existing = await db.prepare("SELECT status FROM appeals WHERE user_id = ? AND case_id = ? LIMIT 1")

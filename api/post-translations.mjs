@@ -191,7 +191,7 @@ export async function handlePostTranslationRoutes(request, env, url, path, metho
   if (!Number.isSafeInteger(postId) || postId < 1) throw notFound();
   const from = modelLanguage(url.searchParams.get("from"));
   const to = modelLanguage(url.searchParams.get("to"));
-  if (!from || !to) throw new HttpError(400, "That language can't be translated.");
+  if (!from || !to) throw new HttpError(400, "that language can't be translated.");
   const session = await readSession(request, env);
   const viewer = session && session.user ? session.user : null;
   // Its own bucket, so a long foreign thread never eats the reader's page loads.
@@ -206,7 +206,7 @@ export async function handlePostTranslationRoutes(request, env, url, path, metho
   if (cached && cached.body_hash === hash) {
     return json({ translation: { body: cached.body, from, to } });
   }
-  if (!aiAvailable(env)) throw new HttpError(503, "Translation isn't available right now.");
+  if (!aiAvailable(env)) throw new HttpError(503, "translation isn't available right now. try again later!");
   const now = nowSeconds();
   const usage = await env.FORUM_DB.prepare(DAILY_USE_SQL).bind(now - (now % DAY_SECONDS)).first();
   if (Number(usage?.used ?? 0) >= TRANSLATION_DAILY_CHARS) return json({ translation: null, capped: true });

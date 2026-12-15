@@ -65,7 +65,7 @@ async function decideAppeal(db, appeal, decision, moderatorId, env = null, reque
       notifyStatement(db, Number(appeal.user_id), "Your appeal was reviewed and denied."),
     ]);
     if (Number(results[0]?.meta?.changes) !== 1) {
-      throw new HttpError(409, "That appeal was already decided.");
+      throw new HttpError(409, "that appeal was already decided.");
     }
     return json({ denied: true, id: appeal.id });
   }
@@ -86,7 +86,7 @@ async function decideAppeal(db, appeal, decision, moderatorId, env = null, reque
       "Your ban appeal was approved. You can sign in again."),
   ]);
   if (Number(results[0]?.meta?.changes) !== 1) {
-    throw new HttpError(409, "That appeal was already decided.");
+    throw new HttpError(409, "that appeal was already decided.");
   }
   return json({ approved: true, id: appeal.id });
 }
@@ -99,7 +99,7 @@ async function decideCaseAppeal(db, appeal, decision, moderatorId, env, request,
   const claimed = await db.prepare(
     "UPDATE appeals SET status = ?, decided_at = ?, decided_by = ? WHERE id = ? AND status = 'pending'",
   ).bind(decision === "deny" ? "denied" : "approved", now, moderatorId, appeal.id).run();
-  if (Number(claimed.meta?.changes) !== 1) throw new HttpError(409, "That appeal was already decided.");
+  if (Number(claimed.meta?.changes) !== 1) throw new HttpError(409, "that appeal was already decided.");
   if (decision === "deny") {
     await db.batch([
       db.prepare(
@@ -180,7 +180,7 @@ async function handleBanAppealRoute(request, env, url, path, method) {
   await rateLimit(request, env, "appeal");
   const body = await readJson(request);
   const username = typeof body.username === "string" ? body.username.trim() : "";
-  if (!username) throw new HttpError(400, "Enter the username of the banned account.");
+  if (!username) throw new HttpError(400, "type the username of the banned account.");
   // Identity proof (review finding): username alone would let anyone file —
   // and via the one-appeal-per-ban rule LOCK OUT — an appeal in any banned
   // member's name. The password rides the same PBKDF2 path as login; the ban
@@ -189,7 +189,7 @@ async function handleBanAppealRoute(request, env, url, path, method) {
   // learns whether an account is banned.
   const password = typeof body.password === "string" ? body.password : "";
   if (password.length < 1 || password.length > 128) {
-    throw new HttpError(400, "Enter the account's password to appeal.");
+    throw new HttpError(400, "type the account's password to appeal.");
   }
   // Login-tier limit keyed by the claimed account, checked BEFORE the password
   // work (review finding): a brute-forcer pays the binding before any PBKDF2.
@@ -211,7 +211,7 @@ async function handleBanAppealRoute(request, env, url, path, method) {
     "SELECT id, case_id FROM bans WHERE user_id = ? AND revoked_at IS NULL " +
       "AND (expires_at IS NULL OR expires_at > ?) ORDER BY id DESC LIMIT 1",
   ).bind(user.id, now).first();
-  if (!ban) throw new HttpError(400, "That account has no active ban to appeal.");
+  if (!ban) throw new HttpError(400, "that account doesn't have an active ban to appeal.");
   const existing = await db.prepare(
     "SELECT id, status FROM appeals WHERE user_id = ? AND ban_id = ? LIMIT 1",
   ).bind(user.id, ban.id).first();

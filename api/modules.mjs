@@ -79,8 +79,8 @@ function parseSave(body) {
     throw new HttpError(400, "Send the module id and whether it is on.");
   }
   const module = typeof body.id === "string" ? moduleById(body.id) : null;
-  if (!module) throw new HttpError(400, "That module does not exist.");
-  if (module.readOnly) throw new HttpError(400, "That module is set on the server; change it there.");
+  if (!module) throw new HttpError(400, "that module doesn't exist.");
+  if (module.readOnly) throw new HttpError(400, "that module is set on the server, so change it there.");
   if (typeof body.enabled !== "boolean") throw new HttpError(400, "Send whether the module is on as true or false.");
   return { id: module.id, enabled: body.enabled };
 }

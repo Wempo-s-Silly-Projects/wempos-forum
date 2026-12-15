@@ -423,7 +423,7 @@ export async function handlePostFeedRoute(request, env, url, path, method) {
     }
     const mineOnly = mineRaw === "1";
     if (mineOnly && !(session && session.user)) {
-      throw new HttpError(401, "Sign in to see your posts.");
+      throw new HttpError(401, "sign in to see your posts.");
     }
     // Feed discovery (wave 33): `unanswered=0|1` filters any public feed;
     // `sort=new` orders by creation on a bare-id cursor. Suggestions has its
@@ -482,7 +482,7 @@ function readDiscoveryParams(params, { mineOnly, isSuggestions }) {
     throw new HttpError(400, "My posts has no sort or unanswered filter.");
   }
   if (isSuggestions && sortNew) {
-    throw new HttpError(400, "The newest sort is not available on Suggestions.");
+    throw new HttpError(400, "the newest sort isn't available on Suggestions.");
   }
   return { unanswered, sortNew };
 }

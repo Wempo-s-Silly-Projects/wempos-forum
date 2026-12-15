@@ -128,7 +128,7 @@ export async function readComposedBody(request, env, options = {}) {
       const bytes = new Uint8Array(await value.arrayBuffer());
       const mime = sniffImageMime(bytes);
       if (!mime) {
-        throw new HttpError(400, "Only JPEG, PNG, WebP, and GIF images can be attached.");
+        throw new HttpError(400, "only JPEG, PNG, WebP and GIF images can be attached.");
       }
       // Polyglot/metadata defense: strip text-carrying segments (JPEG APPn/COM,
       // PNG tEXt/iTXt/EXIF, GIF comments, WebP EXIF/XMP) and any payload
@@ -520,7 +520,7 @@ async function handleAttachmentAdminRoutes(request, env, path, method) {
       db.prepare("DELETE FROM attachments WHERE id = ? AND status = 'pending'").bind(attachmentId),
     ]);
     if (Number(deleted[0]?.meta?.changes) !== 1) {
-      throw new HttpError(409, "That attachment changed while moderation was in progress. Reload the queue and try again.");
+      throw new HttpError(409, "that attachment changed while you were moderating it. reload the queue and try again.");
     }
   }
   return json({ rejected: true, id: attachmentId });

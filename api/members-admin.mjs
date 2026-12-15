@@ -47,7 +47,7 @@ async function handleRoleChangeRoute(request, env, url, path, method) {
   const body = await readJson(request);
   if (body.reason !== undefined &&
       (typeof body.reason !== "string" || body.reason.length > 500)) {
-    throw new HttpError(400, "Enter a valid reason.");
+    throw new HttpError(400, "type a valid reason.");
   }
   const db = env.FORUM_DB;
   const target = await db.prepare(

@@ -100,10 +100,10 @@ export async function handleSuggestionStatusRoute(request, env, url, path, metho
   const post = await postById(env, postId, session.user.id);
   if (!post || post.parent_id !== null) throw new HttpError(404, "couldn't find that post.");
   if ((post.board || GENERAL_BOARD_DEFAULT) !== SUGGESTIONS_BOARD) {
-    throw new HttpError(400, "Only suggestions can be marked resolved or declined.");
+    throw new HttpError(400, "only suggestions can be marked resolved or declined.");
   }
   const body = await readJson(request);
-  if (body.status === undefined) throw new HttpError(400, "Choose a suggestion status.");
+  if (body.status === undefined) throw new HttpError(400, "pick a suggestion status.");
   if (body.status === "open") {
     await db.prepare(
       "UPDATE posts SET suggestion_status = NULL, suggestion_decided_by = NULL, suggestion_decided_at = NULL WHERE id = ?",
@@ -111,7 +111,7 @@ export async function handleSuggestionStatusRoute(request, env, url, path, metho
     return json({ ok: true, suggestionStatus: null });
   }
   if (body.status !== "resolved" && body.status !== "declined") {
-    throw new HttpError(400, "Choose resolved, declined, or open.");
+    throw new HttpError(400, "pick resolved, declined or open.");
   }
   const result = await db.prepare(
     "UPDATE posts SET suggestion_status = ?, suggestion_decided_by = ?, suggestion_decided_at = ? WHERE id = ?",

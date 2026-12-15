@@ -199,7 +199,7 @@ async function handleProfileUpdateRoute(request, env, url, path, method) {
       for (const [key, rawValue] of Object.entries(body.socials)) {
         const value = normalizeSocialHandle(key, rawValue);
         const platform = SOCIAL_PLATFORMS.find((candidate) => candidate.key === key);
-        if (!platform) throw new HttpError(400, "That social platform is not supported.");
+        if (!platform) throw new HttpError(400, "that social platform isn't supported.");
         if (value === null || value === "") {
           socials[key] = null;
           continue;
@@ -229,20 +229,20 @@ async function handleProfileUpdateRoute(request, env, url, path, method) {
       // hex, everything else must be #rrggbb.
       const normalized = normalizeProfileColorInput(body.bannerColor, PROFILE_BANNER_COLORS);
       if (normalized === null) {
-        throw new HttpError(400, "Pick a banner color like #4d8fc4, or leave it blank to clear.");
+        throw new HttpError(400, "pick a banner color like #4d8fc4, or leave it blank to clear.");
       }
       bannerColor = normalized;
     }
     if (hasBannerText) {
       // The banner text rides the word filter like a tiny post.
       if (typeof body.bannerText !== "string" || body.bannerText.trim().length > 80) {
-        throw new HttpError(400, "Banner text must be 80 characters or fewer.");
+        throw new HttpError(400, "banner text can be 80 characters max.");
       }
       bannerText = applyWordFilter(body.bannerText.trim(), filterWords(env));
     }
     if (hasFlair) {
       if (typeof body.flair !== "string" || body.flair.trim().length > 32) {
-        throw new HttpError(400, "Flairs must be 32 characters or fewer.");
+        throw new HttpError(400, "flairs can be 32 characters max.");
       }
       flair = applyWordFilter(body.flair.trim(), filterWords(env));
     }
@@ -252,7 +252,7 @@ async function handleProfileUpdateRoute(request, env, url, path, method) {
       // lowercased, applied client-side as a CSS custom property.
       const normalized = normalizeProfileColorInput(body.profileAccent, PROFILE_ACCENTS);
       if (normalized === null) {
-        throw new HttpError(400, "Pick a profile color like #4d8fc4, or leave it blank to clear.");
+        throw new HttpError(400, "pick a profile color like #4d8fc4, or leave it blank to clear.");
       }
       profileAccent = normalized;
     }
@@ -348,7 +348,7 @@ async function handleCssSetRoute(request, env, url, path, method) {
   // the sheet anyway); no stylesheet can carry a filtered word.
   cssText = applyWordFilter(cssText, filterWords(env));
   if (cssText.length > CUSTOM_CSS_MAX_BYTES) {
-    throw new HttpError(413, "Custom CSS must be 20 KiB or smaller.");
+    throw new HttpError(413, "custom CSS has to be 20 KiB or smaller.");
   }
   const hasApproved = await env.FORUM_DB.prepare(
     "SELECT approved_css FROM users WHERE id = ? LIMIT 1",
@@ -445,14 +445,14 @@ async function handleCssAdminRoutes(request, env, url, path, method) {
     if (!Number.isSafeInteger(userId) || userId < 1) throw new HttpError(404, "Not found.");
     const expectedVersion = url.searchParams.get("version") || "";
     if (!/^(?:[0-9a-f]{32}|[0-9a-f-]{36})$/i.test(expectedVersion)) {
-      throw new HttpError(409, "This CSS submission is stale. Refresh the moderation queue.");
+      throw new HttpError(409, "this CSS submission is out of date. refresh the moderation queue.");
     }
     const current = await db.prepare(
       "SELECT pending_css, pending_css_version, css_status FROM users WHERE id = ? LIMIT 1",
     ).bind(userId).first();
     if (!current || current.css_status !== "pending" || current.pending_css === null ||
         String(current.pending_css_version ?? "") !== expectedVersion) {
-      throw new HttpError(409, "This CSS submission changed after it was loaded. Refresh the moderation queue.");
+      throw new HttpError(409, "this CSS submission changed after it loaded. refresh the moderation queue.");
     }
     if (cssMatch[2] === "approve") {
       const reviewedCss = String(current.pending_css);
@@ -463,7 +463,7 @@ async function handleCssAdminRoutes(request, env, url, path, method) {
         ).bind(reviewedCss, userId, reviewedCss, expectedVersion),
       ]);
       if (Number(approved[0]?.meta?.changes) !== 1) {
-        throw new HttpError(409, "This CSS submission changed while being approved. Refresh the moderation queue.");
+        throw new HttpError(409, "this CSS submission changed while you were approving it. refresh the moderation queue.");
       }
       return json({ approved: true, id: userId });
     }
@@ -475,7 +475,7 @@ async function handleCssAdminRoutes(request, env, url, path, method) {
       ).bind(userId, reviewedCss, expectedVersion),
     ]);
     if (Number(rejected[0]?.meta?.changes) !== 1) {
-      throw new HttpError(409, "This CSS submission changed while being rejected. Refresh the moderation queue.");
+      throw new HttpError(409, "this CSS submission changed while you were rejecting it. refresh the moderation queue.");
     }
     return json({ rejected: true, id: userId });
   }
@@ -604,7 +604,7 @@ async function handleAccountDeleteRoute(request, env, url, path, method) {
       db, userId, { archiveReason: "account-delete", deletedAt: nowSeconds(), deletedByUserId: userId, deletedByName: session.user.username },
     ));
     if (Number(results[results.length - 1]?.meta?.changes) !== 1) {
-      throw new HttpError(404, "Account not found.");
+      throw new HttpError(404, "couldn't find that account.");
     }
     return json({ deleted: true });
   }
@@ -662,7 +662,7 @@ export async function handleProfileThreadsRoute(request, env, url, path, method)
   const viewer = session && session.user ? session.user : null;
   if (viewer && !isStaff(viewer) && Number(viewer.id) !== authorId &&
     (await blockPairExists(env, viewer.id, authorId))) {
-    throw new HttpError(403, "Those posts are not available.");
+    throw new HttpError(403, "those posts aren't available.");
   }
   const rows = (await env.FORUM_DB.prepare(
     "SELECT p.id, p.body, p.board, p.created_at FROM posts p " +

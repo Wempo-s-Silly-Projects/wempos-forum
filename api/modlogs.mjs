@@ -102,7 +102,7 @@ async function handleDmMessageDeleteRoute(request, env, url, path, method) {
   if (!row) throw new HttpError(404, "couldn't find that message.");
   const isAuthor = Number(row.user_id) === Number(session.user.id);
   const isStaff = session.user.role === "owner" || session.user.role === "admin";
-  if (!isAuthor && !isStaff) throw new HttpError(403, "Only the author or admins can delete that message.");
+  if (!isAuthor && !isStaff) throw new HttpError(403, "only the author or admins can delete that message.");
   await env.FORUM_DB.prepare("DELETE FROM dm_messages WHERE id = ?").bind(messageId).run();
   return json({ ok: true });
 }

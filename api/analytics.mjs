@@ -145,7 +145,7 @@ export function scheduleCount(ctx, request, env, url, response) {
 function windowDays(url) {
   const raw = url.searchParams.get("days");
   if (raw === null) return DEFAULT_WINDOW;
-  if (!Object.hasOwn(ANALYTICS_WINDOWS, raw)) throw new HttpError(400, "Choose 7 or 30 days.");
+  if (!Object.hasOwn(ANALYTICS_WINDOWS, raw)) throw new HttpError(400, "pick 7 or 30 days.");
   return ANALYTICS_WINDOWS[raw];
 }
 

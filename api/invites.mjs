@@ -81,7 +81,7 @@ async function claimInvite(request, env) {
   await assertNotBanned(env, me.id);
   await rateLimit(request, env, "write");
   const body = await readJson(request);
-  if (!isValidUsername(body?.ref)) throw new HttpError(400, "That invite link is not valid.");
+  if (!isValidUsername(body?.ref)) throw new HttpError(400, "that invite link doesn't work.");
   const now = nowSeconds();
   const inviter = await env.FORUM_DB.prepare(ELIGIBLE_INVITER_SQL)
     .bind(body.ref.toLowerCase(), me.id, now - INVITE_CLAIM_WINDOW_SECONDS).first();

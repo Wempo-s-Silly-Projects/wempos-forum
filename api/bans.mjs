@@ -80,7 +80,7 @@ export async function applyUserBan(db, { targetId, modId, reason, expiresAt, ipB
     ).bind(targetId, targetId, now),
   ]);
   if (Number(results[1]?.meta?.changes) !== 1) {
-    throw new HttpError(409, "This member is already banned.");
+    throw new HttpError(409, "this member is already banned.");
   }
   // IP bans (v3.1, opt-in per ban form): copy the member's KNOWN network
   // hashes to banned_ips so sign-in and registration from them is refused.
@@ -115,7 +115,7 @@ export async function createUserBan(db, targetId, modId, request, env) {
     const candidate = Number(body.expiresAt);
     if (!Number.isSafeInteger(candidate) || candidate <= now + 60 ||
         candidate > now + 366 * 86400) {
-      throw new HttpError(400, "The ban duration must be between a minute and a year from now.");
+      throw new HttpError(400, "the ban has to end between a minute and a year from now.");
     }
     expiresAt = candidate;
   }
@@ -130,7 +130,7 @@ async function revokeUserBan(db, targetId, modId, request, env) {
     "SELECT id, case_id FROM bans WHERE user_id = ? AND revoked_at IS NULL " +
       "AND (expires_at IS NULL OR expires_at > ?) ORDER BY created_at DESC LIMIT 1",
   ).bind(targetId, nowSeconds()).first();
-  if (!active) throw new HttpError(404, "No active ban was found for this member.");
+  if (!active) throw new HttpError(404, "this member doesn't have an active ban.");
   // Moderation v4: Unban on a case-linked ban goes through the case overturn,
   // so case and ban row never drift (and only that case's effects revert).
   if (active.case_id !== null && active.case_id !== undefined) {
@@ -144,7 +144,7 @@ async function revokeUserBan(db, targetId, modId, request, env) {
   const result = await db.prepare(UNBAN_ACTIVE_UPDATE_SQL)
     .bind(now, modId, reason, Number(active.id), targetId, now).run();
   if (Number(result.meta?.changes) !== 1) {
-    throw new HttpError(409, "This ban was already revoked by another admin.");
+    throw new HttpError(409, "another admin already lifted this ban.");
   }
   // IP bans (v3.1): unban restores network access too — but only the rows THIS
   // ban added (another active ban's rows keep their teeth).
@@ -168,7 +168,7 @@ async function handleBanMutationRoute(request, env, url, path, method) {
   if (!target) throw new HttpError(404, "couldn't find that member.");
   // Raw row → public vocabulary via publicRole (v3.1 rename).
   if (publicRole(target.role) === "owner" || targetId === session.user.id) {
-    throw new HttpError(403, "Owner accounts cannot be banned here.");
+    throw new HttpError(403, "owner accounts can't be banned here.");
   }
   if (method === "POST") return createUserBan(db, targetId, session.user.id, request, env);
   return revokeUserBan(db, targetId, session.user.id, request, env);

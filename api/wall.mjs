@@ -142,9 +142,9 @@ async function handleWallPinRoute(request, env, url, path, method) {
   const row = await env.FORUM_DB.prepare(
     "SELECT id, owner_id FROM wall_posts WHERE id = ? LIMIT 1",
   ).bind(wallPostId).first();
-  if (!row) throw new HttpError(404, "That wall post does not exist.");
+  if (!row) throw new HttpError(404, "that wall post doesn't exist.");
   if (Number(row.owner_id) !== Number(session.user.id)) {
-    throw new HttpError(403, "Only the profile owner can pin wall posts.");
+    throw new HttpError(403, "only the profile owner can pin wall posts.");
   }
   if (method === "POST") {
     await env.FORUM_DB.prepare(

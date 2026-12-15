@@ -140,7 +140,7 @@ async function registrationOptions(request, env, url) {
   const existing = (await db.prepare("SELECT credential_id, transports FROM passkeys WHERE user_id = ?")
     .bind(session.user.id).all()).results ?? [];
   if (existing.length >= PASSKEY_MAX_PER_USER) {
-    throw new HttpError(409, "You have reached the passkey limit. Remove one first.");
+    throw new HttpError(409, "you've hit the passkey limit. remove one first.");
   }
   const { rpID } = relyingParty(url);
   const options = await generateRegistrationOptions({
@@ -183,7 +183,7 @@ async function registrationVerify(request, env, url) {
     verification = null;
   }
   if (!verification?.verified || !verification.registrationInfo) {
-    throw new HttpError(400, "That passkey could not be verified. Nothing has been changed.");
+    throw new HttpError(400, "couldn't verify that passkey, so nothing was changed.");
   }
   const { credential } = verification.registrationInfo;
   const transports = (credential.transports ?? []).filter((transport) => TRANSPORTS.has(transport)).join(",");
@@ -193,7 +193,7 @@ async function registrationVerify(request, env, url) {
       "VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(credential_id) DO NOTHING",
   ).bind(session.user.id, credential.id, bytesToBase64url(credential.publicKey), Number(credential.counter) || 0,
     transports, name, at).run();
-  if (Number(inserted.meta?.changes) !== 1) throw new HttpError(409, "That passkey is already registered.");
+  if (Number(inserted.meta?.changes) !== 1) throw new HttpError(409, "that passkey is already registered.");
   const row = await db.prepare("SELECT id, name, created_at, last_used_at FROM passkeys WHERE credential_id = ? LIMIT 1")
     .bind(credential.id).first();
   return json({ passkey: shapePasskey(row) }, 201);

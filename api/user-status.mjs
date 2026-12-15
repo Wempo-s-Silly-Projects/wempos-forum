@@ -94,7 +94,7 @@ export function statusExpiresAt(expiry, nowSec, tzOffsetMinutes = 0) {
 function tzOffsetFrom(value) {
   if (value === undefined || value === null) return 0;
   if (!Number.isInteger(value) || Math.abs(value) > MAX_TZ_OFFSET_MINUTES) {
-    throw new HttpError(400, "That time zone isn't valid.");
+    throw new HttpError(400, "that time zone doesn't look right.");
   }
   return value;
 }
@@ -121,13 +121,13 @@ function parseStatusBody(env, body) {
   const text = normalizeStatusText(body?.text);
   if (text === null) throw new HttpError(400, "A status can be up to " + STATUS_TEXT_MAX + " characters on one line.");
   const emoji = normalizeStatusEmoji(body?.emoji);
-  if (emoji === null) throw new HttpError(400, "Pick a single emoji, or leave it empty.");
-  if (text === "" && emoji === "") throw new HttpError(400, "Add some status text or an emoji.");
+  if (emoji === null) throw new HttpError(400, "pick a single emoji, or leave it empty.");
+  if (text === "" && emoji === "") throw new HttpError(400, "add some status text or an emoji!");
   if (typeof body?.expiry !== "string" || !STATUS_EXPIRIES.has(body.expiry)) {
-    throw new HttpError(400, "Choose when the status clears.");
+    throw new HttpError(400, "pick when the status clears.");
   }
   if (text !== "" && applyWordFilter(text, filterWords(env)) !== text) {
-    throw new HttpError(400, "That status can't be used here.");
+    throw new HttpError(400, "that status can't be used here.");
   }
   return { text, emoji, expiry: body.expiry, tzOffset: tzOffsetFrom(body?.tzOffset) };
 }

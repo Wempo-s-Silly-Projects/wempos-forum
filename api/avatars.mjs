@@ -89,10 +89,10 @@ async function handleAvatarUploadRoute(request, env, url, path, method) {
         body: bufferedBody,
       }).formData();
     } catch {
-      throw new HttpError(400, "The image upload could not be read.");
+      throw new HttpError(400, "couldn't read that image upload.");
     }
     const file = form.get("avatar");
-    if (!(file instanceof File) || file.size < 1) throw new HttpError(400, "Choose an image to upload.");
+    if (!(file instanceof File) || file.size < 1) throw new HttpError(400, "pick an image to upload!");
     if (file.size > MAX_AVATAR_BYTES) throw new HttpError(413, "profile pictures have to be 1 MiB or smaller.");
     const bytes = new Uint8Array(await file.arrayBuffer());
     const mime = sniffImageMime(bytes);
@@ -178,7 +178,7 @@ export async function resolveAvatarPending(db, userId, approve, pendingVersion =
     if (Number(result.meta?.changes) !== 1) {
       throw new HttpError(409, requiresVersion
         ? "That avatar changed since it was reviewed — reload the desk and review the current upload."
-        : "That avatar is not awaiting review.");
+        : "that avatar isn't waiting for review.");
     }
     return;
   }
@@ -194,7 +194,7 @@ export async function resolveAvatarPending(db, userId, approve, pendingVersion =
       "WHERE id = ? AND avatar_status = 'pending'",
   ).bind(userId).run();
   if (Number(result.meta?.changes) !== 1) {
-    throw new HttpError(409, "That avatar is not awaiting review.");
+    throw new HttpError(409, "that avatar isn't waiting for review.");
   }
 }
 

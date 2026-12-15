@@ -66,7 +66,7 @@ export async function handleRelayRoutes(request, env, url, path, method) {
     const password = typeof body.password === "string" ? body.password : "";
 
     if (!isValidUsername(username) || password.length < 1 || password.length > 128) {
-      throw new HttpError(400, "Enter a username and password.");
+      throw new HttpError(400, "type a username and password.");
     }
 
     // Same throttle tier as the forum login route, keyed by account so one

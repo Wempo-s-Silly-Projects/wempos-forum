@@ -242,7 +242,7 @@ function readAction(body) {
 
 function readBanHours(raw) {
   const hours = typeof raw === "number" ? raw : NaN;
-  if (!Number.isFinite(hours) || hours < 1) throw new HttpError(400, "Ban hours must be a positive number.");
+  if (!Number.isFinite(hours) || hours < 1) throw new HttpError(400, "ban hours have to be a positive number.");
   // Clamp, never refuse: an over-long request gets the capped ban now, and
   // (v4) the longer length waits for staff as a pending_review suggestion.
   return { enforced: Math.min(Math.floor(hours), AUTOMOD_MAX_BAN_HOURS), requested: Math.floor(hours) };
@@ -286,7 +286,7 @@ async function alreadyRemovedByAutoMod(db, postId) {
 }
 
 async function runHide(db, env, request, target, parsed, body) {
-  if (parsed.type !== "post") throw new HttpError(400, "Only posts and replies can be hidden.");
+  if (parsed.type !== "post") throw new HttpError(400, "only posts and replies can be hidden.");
   if (await alreadyRemovedByAutoMod(db, parsed.id)) return { already: true };
   const post = await db.prepare("SELECT visibility, staged_at FROM posts WHERE id = ?").bind(parsed.id).first();
   if (!post || post.visibility !== "public") return { already: true };
@@ -358,7 +358,7 @@ async function handleAction(request, env) {
   const parsed = readAction(body);
   const db = env.FORUM_DB;
   const target = await db.prepare(TARGET_SQL[parsed.type]).bind(parsed.id).first();
-  if (!target) throw new HttpError(404, "Target not found.");
+  if (!target) throw new HttpError(404, "couldn't find that target.");
   if (isStaffRole(target.role)) throw new HttpError(403, "AutoMod never acts on admins or the owner.");
   let outcome;
   if (parsed.action === "hide") outcome = await runHide(db, env, request, target, parsed, body);

@@ -51,7 +51,7 @@ async function handleReportCreate(request, env, threadId) {
     "INSERT OR IGNORE INTO dm_reports (thread_id, reporter_id, reason, status, created_at) VALUES (?, ?, ?, 'open', ?)",
   ).bind(threadId, viewerId, reason, nowSeconds()).run();
   if (Number(result.meta?.changes) !== 1) {
-    throw new HttpError(409, "You already have an open report for this conversation.");
+    throw new HttpError(409, "you already have an open report on this conversation.");
   }
   return json({ ok: true }, 201);
 }
@@ -83,7 +83,7 @@ async function handleDeskResolve(request, env, reportId) {
   const result = await env.FORUM_DB.prepare(
     "UPDATE dm_reports SET status = 'resolved', resolved_at = ? WHERE id = ? AND status = 'open'",
   ).bind(nowSeconds(), reportId).run();
-  if (Number(result.meta?.changes) !== 1) throw new HttpError(404, "Open report not found.");
+  if (Number(result.meta?.changes) !== 1) throw new HttpError(404, "couldn't find that open report.");
   return json({ ok: true });
 }
 

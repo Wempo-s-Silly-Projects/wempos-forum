@@ -94,13 +94,13 @@ async function setSlowMode(request, env, postId, session) {
   const body = await readJson(request);
   const seconds = body.seconds;
   if (!Number.isInteger(seconds) || !SLOW_MODE_CHOICES.includes(seconds)) {
-    throw new HttpError(400, "Choose 30 seconds, 1 minute, 5 minutes or 15 minutes.");
+    throw new HttpError(400, "pick 30 seconds, 1 minute, 5 minutes or 15 minutes.");
   }
   const db = env.FORUM_DB;
   const thread = await db.prepare("SELECT id, parent_id FROM posts WHERE id = ? LIMIT 1").bind(postId).first();
   if (!thread) throw new HttpError(404, "that post doesn't seem to exist anymore.");
   if (thread.parent_id !== null && thread.parent_id !== undefined) {
-    throw new HttpError(400, "Only a post can have slow mode, not a reply.");
+    throw new HttpError(400, "only a post can have slow mode, not a reply.");
   }
   await db.prepare(
     "INSERT INTO thread_slowmode (post_id, seconds, set_by, set_at) VALUES (?, ?, ?, ?) " +
@@ -111,7 +111,7 @@ async function setSlowMode(request, env, postId, session) {
 
 async function clearSlowMode(env, postId) {
   const removed = await env.FORUM_DB.prepare("DELETE FROM thread_slowmode WHERE post_id = ?").bind(postId).run();
-  if (Number(removed.meta?.changes) < 1) throw new HttpError(409, "Slow mode is not on for this post.");
+  if (Number(removed.meta?.changes) < 1) throw new HttpError(409, "slow mode isn't on for this post.");
   return json({ ok: true, slowModeSeconds: null });
 }
 
@@ -137,14 +137,14 @@ async function claimReport(env, reportId, staffId) {
   const row = await db.prepare(
     "SELECT r.status, c.staff_id FROM reports r LEFT JOIN report_claims c ON c.report_id = r.id WHERE r.id = ? LIMIT 1",
   ).bind(reportId).first();
-  if (!row || row.status !== "open") throw new HttpError(404, "Open report not found.");
+  if (!row || row.status !== "open") throw new HttpError(404, "couldn't find that open report.");
   if (Number(row.staff_id) === staffId) return json({ ok: true, claimed: true });
-  throw new HttpError(409, "Another admin already claimed this report.");
+  throw new HttpError(409, "another admin already claimed this report.");
 }
 
 async function releaseReport(env, reportId) {
   const removed = await env.FORUM_DB.prepare("DELETE FROM report_claims WHERE report_id = ?").bind(reportId).run();
-  if (Number(removed.meta?.changes) < 1) throw new HttpError(409, "This report is not claimed.");
+  if (Number(removed.meta?.changes) < 1) throw new HttpError(409, "this report isn't claimed.");
   return json({ ok: true, claimed: false });
 }
 
@@ -212,7 +212,7 @@ async function handleNoteRoute(request, env, path, method) {
   await staffWrite(request, env);
   const removed = await env.FORUM_DB.prepare("DELETE FROM member_notes WHERE id = ? AND member_id = ?")
     .bind(Number(match[2]), Number(match[1])).run();
-  if (Number(removed.meta?.changes) < 1) throw new HttpError(404, "Note not found.");
+  if (Number(removed.meta?.changes) < 1) throw new HttpError(404, "couldn't find that note.");
   return json({ ok: true });
 }
 

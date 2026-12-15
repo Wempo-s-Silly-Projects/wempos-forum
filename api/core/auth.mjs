@@ -211,7 +211,7 @@ export async function createSession(request, env, userId = null, oldTokenHash = 
         "SELECT 1 FROM sessions WHERE token_hash = ? AND user_id IS NULL AND expires_at > ? LIMIT 1",
       ).bind(oldTokenHash, now).first();
       if (!guestStillExists) {
-        throw new HttpError(409, "This sign-in was completed in another tab. Reload to continue.");
+        throw new HttpError(409, "this sign-in finished in another tab. reload to keep going.");
       }
       return null;
     }
@@ -285,7 +285,7 @@ export async function requireStaff(request, env, mutating = true) {
     ? await requireUser(request, env)
     : await requireSignedInRead(request, env);
   if (session.user.role !== "owner" && session.user.role !== "admin") {
-    throw new HttpError(403, "Only admins can do that.");
+    throw new HttpError(403, "only admins can do that.");
   }
   return session;
 }
@@ -295,7 +295,7 @@ export async function requireAdmin(request, env, mutating = true) {
   const session = mutating
     ? await requireUser(request, env)
     : await requireSignedInRead(request, env);
-  if (session.user.role !== "owner") throw new HttpError(403, "Only the owner can do that.");
+  if (session.user.role !== "owner") throw new HttpError(403, "only the owner can do that.");
   return session;
 }
 

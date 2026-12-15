@@ -48,14 +48,14 @@ const BASE = "/api/me/bookmark-folders";
 // Control characters (C0, DEL, C1) never belong in a folder name.
 const CONTROL_CHARS = /\p{Cc}/u;
 
-const folderNotFound = () => new HttpError(404, "Folder not found.");
+const folderNotFound = () => new HttpError(404, "couldn't find that folder.");
 
 export function folderNameFrom(raw) {
-  if (typeof raw !== "string") throw new HttpError(400, "Folder names are 1 to 40 characters.");
+  if (typeof raw !== "string") throw new HttpError(400, "folder names are 1 to 40 characters.");
   const name = raw.trim();
   const length = [...name].length;
   if (length < 1 || length > FOLDER_NAME_MAX || CONTROL_CHARS.test(name)) {
-    throw new HttpError(400, "Folder names are 1 to 40 characters.");
+    throw new HttpError(400, "folder names are 1 to 40 characters.");
   }
   return name;
 }
@@ -89,7 +89,7 @@ async function writer(request, env) {
 }
 
 const isUniqueClash = (error) => /UNIQUE constraint failed/i.test(String(error?.message || error));
-const duplicateName = () => new HttpError(409, "You already have a folder with that name.");
+const duplicateName = () => new HttpError(409, "you already have a folder with that name.");
 
 async function listFolders(env, userId) {
   const rows = (await env.FORUM_DB.prepare(

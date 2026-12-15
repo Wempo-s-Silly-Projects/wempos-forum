@@ -108,7 +108,7 @@ export { requireCAPTCHA as requireCaptcha } from "./api/core/captcha.mjs";
 export { createUserBan } from "./api/moderation.mjs";
 export { fanOutStatements, notificationBatchStatements, unreadCount } from "./api/notifications.mjs";
 function notFound(request, env, url, path) {
-  if (path.startsWith("/api/")) throw new HttpError(404, "that API endpoint does not exist!");
+  if (path.startsWith("/api/")) throw new HttpError(404, "that API endpoint doesn't exist!");
   throw new HttpError(404, "not found");
 }
 

@@ -101,7 +101,7 @@ export async function handleAccountsRoutes(request, env, url, path, method) {
     const body = await readJson(request);
     const code = typeof body.wt === "string" ? body.wt.trim() : "";
     if (!SSO_CODE_PATTERN.test(code)) {
-      throw new HttpError(400, "That sign-in link is incomplete. Sign in again.");
+      throw new HttpError(400, "that sign-in link is incomplete. sign in again?");
     }
 
     const redeemed = await redeemCode(env, code);

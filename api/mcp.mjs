@@ -579,7 +579,7 @@ async function createRootPost(env, ctx, rawBody, rawBoard) {
   const message = await filteredBody(env, agent, rawBody, "post");
   const board = boardField(rawBoard);
   if (isStaffOnlyBoard(board) && agent.role !== "owner" && agent.role !== "admin") {
-    throw new HttpError(403, "Only admins can start topics on this board.");
+    throw new HttpError(403, "only admins can start posts on this board.");
   }
   await writeRateLimits(env, ctx);
   const now = nowSeconds();
@@ -604,7 +604,7 @@ async function createRootPost(env, ctx, rawBody, rawBoard) {
   return { id: postId, url: ctx.origin + "/posts/" + postId, board };
 }
 
-const REPLY_TARGET_REFUSAL = "Replies must be attached to a public conversation, not another reply.";
+const REPLY_TARGET_REFUSAL = "replies go on a public post, not on another reply.";
 
 // Resolves { target, bumpTargetId, threadBoard } with the reply route's depth
 // and visibility refusals, in the same order.
@@ -648,7 +648,7 @@ async function createReply(env, args, ctx) {
   if (Number(results[0]?.meta?.changes) !== 1) {
     // A parallel reply landed inside the cooldown: the same slow_mode refusal.
     await assertSlowModeAllows(db, agent, bumpTargetId);
-    throw new HttpError(409, "The conversation is no longer public or your account cannot post.");
+    throw new HttpError(409, "this post isn't public anymore, or your account can't post right now.");
   }
   const replyId = Number(results[0].meta.last_row_id);
   // L3 (v5.59): bump only after the INSERT landed, bound to the new reply row.

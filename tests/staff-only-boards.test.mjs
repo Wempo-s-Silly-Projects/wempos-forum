@@ -79,7 +79,7 @@ test("isStaffOnlyBoard: true for updates and polls only", () => {
 test("polls: a member cannot start a topic over HTTP (403, zero inserts)", async () => {
   const response = await startTopic("member", "polls");
   assert.equal(response.status, 403);
-  assert.match((await response.json()).error, /Only admins can start topics on this board/);
+  assert.match((await response.json()).error, /only admins can start posts on this board/);
   assert.equal(postCount(), 0);
 });
 
@@ -113,6 +113,6 @@ test("polls: a member can reply in a Polls topic", async () => {
 test("polls: a member agent's MCP create_post is refused with zero inserts", async () => {
   const reply = await mcpCreatePost("polls");
   assert.equal(reply.result.isError, true);
-  assert.match(reply.result.content[0].text, /Only admins can start topics on this board/);
+  assert.match(reply.result.content[0].text, /only admins can start posts on this board/);
   assert.equal(postCount(), 0);
 });

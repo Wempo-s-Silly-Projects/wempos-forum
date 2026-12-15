@@ -57,7 +57,7 @@ const INSERT_SQL =
   "ON CONFLICT (owner_id, name) DO NOTHING";
 const DELETE_SQL = "DELETE FROM saved_searches WHERE id = ? AND owner_id = ?";
 
-const notFound = () => new HttpError(404, "Saved search not found.");
+const notFound = () => new HttpError(404, "couldn't find that saved search.");
 const isoOf = (seconds) => new Date(Number(seconds) * 1000).toISOString();
 const shape = (row) => ({
   id: Number(row.id),
@@ -74,7 +74,7 @@ const hasRefusedChar = (text) => [...text].some((ch) => isRefusedChar(ch.codePoi
 
 function savedName(value) {
   const name = typeof value === "string" ? value.trim() : "";
-  if (!name || hasRefusedChar(name)) throw new HttpError(400, "Give the saved search a name.");
+  if (!name || hasRefusedChar(name)) throw new HttpError(400, "give the saved search a name!");
   if (name.length > SAVED_SEARCH_NAME_MAX_CHARS) {
     throw new HttpError(400, "Names can be up to " + SAVED_SEARCH_NAME_MAX_CHARS + " characters.");
   }
@@ -131,11 +131,11 @@ async function createSaved(request, env, ownerId) {
   const result = await db.prepare(INSERT_SQL).bind(ownerId, name, q, by, scope, nowSeconds(), ownerId).run();
   if (Number(result.meta?.changes) !== 1) {
     const taken = await db.prepare(NAME_TAKEN_SQL).bind(ownerId, name).first();
-    if (taken) throw new HttpError(409, "You already have a saved search with that name.");
+    if (taken) throw new HttpError(409, "you already have a saved search with that name.");
     throw new HttpError(400, "You can keep up to " + SAVED_SEARCHES_MAX + " saved searches.");
   }
   const row = await db.prepare(ONE_SQL).bind(Number(result.meta.last_row_id), ownerId).first();
-  if (!row) throw new HttpError(500, "The saved search could not be read back.");
+  if (!row) throw new HttpError(500, "couldn't read the saved search back. try again?");
   return json({ savedSearch: shape(row) }, 201);
 }
 

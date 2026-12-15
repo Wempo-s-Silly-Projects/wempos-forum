@@ -129,7 +129,7 @@ async function hidePostForOpenReport(db, reportId, modId, now) {
     db.prepare("DELETE FROM report_claims WHERE report_id = ?").bind(reportId),
   ]);
   if (Number(results[2]?.meta?.changes) !== 1) {
-    throw new HttpError(409, "This report was already resolved by another admin.");
+    throw new HttpError(409, "another admin already resolved this report.");
   }
 }
 
@@ -143,7 +143,7 @@ async function dismissOpenReport(db, reportId, modId, now) {
     db.prepare("DELETE FROM report_claims WHERE report_id = ?").bind(reportId),
   ]);
   if (Number(result?.meta?.changes) !== 1) {
-    throw new HttpError(409, "This report was already resolved by another admin.");
+    throw new HttpError(409, "another admin already resolved this report.");
   }
 }
 
@@ -154,17 +154,17 @@ async function handleReportResolveRoute(request, env, url, path, method) {
   const session = await requireStaff(request, env);
   const reportId = Number(match[1]);
   if (!Number.isSafeInteger(reportId) || reportId < 1) {
-    throw new HttpError(404, "Report not found.");
+    throw new HttpError(404, "couldn't find that report.");
   }
   const body = await readJson(request);
   if (body.action !== "dismiss" && body.action !== "hide_post") {
-    throw new HttpError(400, "Choose dismiss or hide post.");
+    throw new HttpError(400, "pick dismiss or hide post.");
   }
   const db = env.FORUM_DB;
   const report = await db.prepare(
     "SELECT id, post_id FROM reports WHERE id = ? AND status = 'open' LIMIT 1",
   ).bind(reportId).first();
-  if (!report) throw new HttpError(404, "Open report not found.");
+  if (!report) throw new HttpError(404, "couldn't find that open report.");
 
   const now = nowSeconds();
   if (body.action === "hide_post") {
@@ -200,7 +200,7 @@ async function handleThreadPinRoute(request, env, url, path, method) {
   if (!thread) throw new HttpError(404, "that post doesn't seem to exist anymore.");
   // Root-only: a reply has no pin of its own.
   if (thread.parent_id !== null && thread.parent_id !== undefined) {
-    throw new HttpError(400, "Only a post can be pinned, not a reply.");
+    throw new HttpError(400, "only a post can be pinned, not a reply.");
   }
   const now = nowSeconds();
   if (match[2] === "pin") {
@@ -215,7 +215,7 @@ async function handleThreadPinRoute(request, env, url, path, method) {
       if (!(await db.prepare("SELECT id FROM posts WHERE id = ? LIMIT 1").bind(threadId).first())) {
         throw new HttpError(404, "that post doesn't seem to exist anymore.");
       }
-      throw new HttpError(409, "This thread is already pinned.");
+      throw new HttpError(409, "this post is already pinned.");
     }
     return json({ ok: true, pinned: true });
   }
@@ -227,7 +227,7 @@ async function handleThreadPinRoute(request, env, url, path, method) {
     if (!(await db.prepare("SELECT id FROM posts WHERE id = ? LIMIT 1").bind(threadId).first())) {
       throw new HttpError(404, "that post doesn't seem to exist anymore.");
     }
-    throw new HttpError(409, "This thread is not pinned.");
+    throw new HttpError(409, "this post isn't pinned.");
   }
   return json({ ok: true, pinned: false });
 }
@@ -293,7 +293,7 @@ async function handleProfileReportRoute(request, env, url, path, method) {
     await rateLimit(request, env, "report", String(session.user.id));
     const profileUserId = Number(reportMatch[1]);
     if (!Number.isSafeInteger(profileUserId) || profileUserId < 1 || profileUserId === Number(session.user.id)) {
-      throw new HttpError(400, "You can't report that profile.");
+      throw new HttpError(400, "you can't report that profile.");
     }
     const target = await db.prepare(
       "SELECT id FROM users WHERE id = ? LIMIT 1",

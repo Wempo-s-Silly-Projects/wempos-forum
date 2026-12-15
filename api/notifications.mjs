@@ -248,7 +248,7 @@ function validMuted(body) {
   }
   for (const kind of muted) {
     if (typeof kind !== "string" || !NOTIFICATION_KINDS.includes(kind)) {
-      throw new HttpError(400, "That notification kind is not one you can mute.");
+      throw new HttpError(400, "that kind of notification can't be muted.");
     }
   }
   return NOTIFICATION_KINDS.filter((kind) => muted.includes(kind));

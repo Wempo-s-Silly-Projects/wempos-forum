@@ -163,7 +163,7 @@ async function subscriptionGate(request, env, subscriptionMatch, method) {
   // Root-only dimension (mirrors the board's root-only rule): a reply has no
   // subscription of its own — its thread root does.
   if (post.parent_id !== null && post.parent_id !== undefined) {
-    throw new HttpError(400, "Only a post can be subscribed to, not a reply.");
+    throw new HttpError(400, "only a post can be subscribed to, not a reply.");
   }
   return { db, session, postId };
 }

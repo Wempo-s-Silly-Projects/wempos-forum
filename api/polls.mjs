@@ -50,7 +50,7 @@ export function parseClosesIn(value) {
   if (value === undefined) return undefined;
   if (value === null) return null;
   if (!Number.isSafeInteger(value) || value < POLL_DEADLINE_MIN_SECONDS || value > POLL_DEADLINE_MAX_SECONDS) {
-    throw new HttpError(400, "Pick a closing time between 1 hour and 30 days from now.");
+    throw new HttpError(400, "pick a closing time between 1 hour and 30 days from now.");
   }
   return value;
 }
@@ -143,7 +143,7 @@ async function pollForWrite(request, env, path) {
   const post = await postById(env, postId, session.user.id);
   if (!(await canViewPost(env, post, session.user))) throw new HttpError(404, "couldn't find that post.");
   const poll = await env.FORUM_DB.prepare(POLL_BY_POST_SQL).bind(postId).first();
-  if (!poll) throw new HttpError(404, "That post has no poll.");
+  if (!poll) throw new HttpError(404, "that post doesn't have a poll.");
   return { session, post, poll };
 }
 
@@ -174,7 +174,7 @@ async function handlePollCloseRoute(request, env, url, path, method) {
   if (method !== "PATCH" || !/^\/api\/posts\/[0-9]+\/poll$/.test(path)) return null;
   const { session, post, poll } = await pollForWrite(request, env, path);
   if (Number(post.author_id) !== session.user.id && !isStaffRole(session.user)) {
-    throw new HttpError(403, "Only the author can close this poll.");
+    throw new HttpError(403, "only the author can close this poll.");
   }
   const body = await readJson(request);
   // v5.38.0 F3: a body carrying closesIn sets (seconds from now) or clears
@@ -220,13 +220,13 @@ async function handlePollCreateRoute(request, env, url, path, method) {
     if (!(await canViewPost(env, post, session.user))) throw new HttpError(404, "couldn't find that post.");
     // Root-only: a poll lives on the thread root, like boards and pins.
     if (post.parent_id !== null && post.parent_id !== undefined) {
-      throw new HttpError(400, "Only a post can carry a poll, not a reply.");
+      throw new HttpError(400, "only a post can have a poll, not a reply.");
     }
     if (Number(post.author_id) !== session.user.id) {
-      throw new HttpError(403, "Only the author can add a poll to this post.");
+      throw new HttpError(403, "only the author can add a poll to this post.");
     }
     const existing = await db.prepare(POLL_BY_POST_SQL).bind(postId).first();
-    if (existing) throw new HttpError(409, "This post already has a poll.");
+    if (existing) throw new HttpError(409, "this post already has a poll.");
     const body = await readJson(request);
     if (!Array.isArray(body.options)) {
       throw new HttpError(400, "Enter the poll options as a list.");
@@ -247,7 +247,7 @@ async function handlePollCreateRoute(request, env, url, path, method) {
       );
       const key = label.toLowerCase();
       if (seen.has(key)) {
-        throw new HttpError(400, "That would duplicate a poll option.");
+        throw new HttpError(400, "that would repeat a poll option.");
       }
       seen.add(key);
       labels.push(label);
@@ -284,7 +284,7 @@ async function handlePollVoteRoute(request, env, url, path, method) {
     const post = await postById(env, postId, session.user.id);
     if (!(await canViewPost(env, post, session.user))) throw new HttpError(404, "couldn't find that post.");
     const poll = await db.prepare(POLL_BY_POST_SQL).bind(postId).first();
-    if (!poll) throw new HttpError(404, "That post has no poll.");
+    if (!poll) throw new HttpError(404, "that post doesn't have a poll.");
     await assertPollOpen(db, poll, postId);
     const body = await readJson(request);
     const optionId = Number(body.optionId);

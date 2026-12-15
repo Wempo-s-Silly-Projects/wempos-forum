@@ -181,8 +181,8 @@ async function resolveInvitee(db, rawUsername, actorId) {
     "SELECT u.id, u.username, u.role, " + activeBanSql("u.id") + " AS banned FROM users u WHERE u.username_key = ? LIMIT 1",
   ).bind(key).first();
   if (!row) throw new HttpError(400, "that member doesn't exist.");
-  if (Number(row.id) === Number(actorId)) throw new HttpError(400, "You are already in this group.");
-  if (Number(row.banned)) throw new HttpError(400, "That member cannot join a group right now.");
+  if (Number(row.id) === Number(actorId)) throw new HttpError(400, "you're already in this group.");
+  if (Number(row.banned)) throw new HttpError(400, "that member can't join a group right now.");
   return row;
 }
 
@@ -237,7 +237,7 @@ async function handleGroupCreateRoute(request, env, url, path, method) {
   if (invitees.size > DM_GROUP_MAX_MEMBERS - 1) throw inviteRangeError();
   const memberIds = [viewerId, ...invitees.keys()];
   if (await anyBlockPair(env.FORUM_DB, memberIds)) {
-    throw new HttpError(403, "Those members cannot all be in one group.");
+    throw new HttpError(403, "those members can't all be in one group.");
   }
   const now = nowSeconds();
   const created = await env.FORUM_DB.prepare(
@@ -355,7 +355,7 @@ async function handleGroupRenameRoute(request, env, url, path, method) {
   const { session, group } = await loadManagedGroup(request, env, Number(match[1]),
     "Only the group's creator can rename it.");
   const raw = (await readJson(request)).name;
-  if (typeof raw !== "string") throw new HttpError(400, "Send a group name.");
+  if (typeof raw !== "string") throw new HttpError(400, "give the group a name.");
   const name = readGroupName(env, raw);
   const groupId = Number(group.id);
   const renamed = await env.FORUM_DB.prepare(
@@ -379,9 +379,9 @@ async function handleGroupAddRoute(request, env, url, path, method) {
   const inviteeId = Number(invitee.id);
   const memberIds = ((await env.FORUM_DB.prepare("SELECT user_id FROM dm_group_members WHERE group_id = ?")
     .bind(groupId).all()).results || []).map((row) => Number(row.user_id));
-  if (memberIds.includes(inviteeId)) throw new HttpError(400, "That member is already in this group.");
+  if (memberIds.includes(inviteeId)) throw new HttpError(400, "that member's already in this group.");
   if (await anyBlockPair(env.FORUM_DB, [inviteeId], memberIds)) {
-    throw new HttpError(403, "That member cannot join this group.");
+    throw new HttpError(403, "that member can't join this group.");
   }
   const added = await env.FORUM_DB.prepare(
     "INSERT INTO dm_group_members (group_id, user_id, joined_at) SELECT ?, ?, ? " +
@@ -405,10 +405,10 @@ async function handleGroupRemoveRoute(request, env, url, path, method) {
   if (!match || method !== "DELETE") return null;
   const { session, group } = await loadManagedGroup(request, env, Number(match[1]));
   const targetId = Number(match[2]);
-  if (targetId === Number(session.user.id)) throw new HttpError(400, "Use Leave to leave the group.");
+  if (targetId === Number(session.user.id)) throw new HttpError(400, "use Leave to leave the group.");
   const removed = await env.FORUM_DB.prepare("DELETE FROM dm_group_members WHERE group_id = ? AND user_id = ?")
     .bind(Number(group.id), targetId).run();
-  if (Number(removed.meta?.changes) !== 1) throw new HttpError(404, "That member is not in this group.");
+  if (Number(removed.meta?.changes) !== 1) throw new HttpError(404, "that member isn't in this group.");
   return json({ ok: true });
 }
 

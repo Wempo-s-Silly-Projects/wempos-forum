@@ -66,7 +66,7 @@ export const boardHead = (board) => BOARD_HEADS[board] || BOARD_HEADS[GENERAL_BO
 export function boardField(value) {
   if (value === undefined || value === null || value === "") return GENERAL_BOARD_DEFAULT;
   if (BOARD_VALUES.includes(value)) return value;
-  throw new HttpError(400, "That board is not available.");
+  throw new HttpError(400, "that board isn't available.");
 }
 
 // Net reaction score for the Suggestions feed: likes minus dislikes, computed

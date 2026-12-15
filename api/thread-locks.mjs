@@ -68,7 +68,7 @@ export async function assertThreadUnlocked(db, user, rootId) {
 // separator or bidi embedding/override/isolate controls (v5.50's rule).
 export function lockReason(value) {
   if (value === undefined || value === null) return null;
-  if (typeof value !== "string") throw new HttpError(400, "A lock reason must be text.");
+  if (typeof value !== "string") throw new HttpError(400, "a lock reason has to be text.");
   const reason = value.trim();
   if (!reason) return null;
   const chars = [...reason];
@@ -76,7 +76,7 @@ export function lockReason(value) {
     throw new HttpError(400, "A lock reason can be up to " + THREAD_LOCK_REASON_MAX + " characters.");
   }
   if (chars.some((ch) => isRefusedChar(ch.codePointAt(0)))) {
-    throw new HttpError(400, "A lock reason is one line of plain text.");
+    throw new HttpError(400, "a lock reason is one line of plain text.");
   }
   return reason;
 }
@@ -85,7 +85,7 @@ async function rootThread(db, postId) {
   const thread = await db.prepare("SELECT id, parent_id FROM posts WHERE id = ? LIMIT 1").bind(postId).first();
   if (!thread) throw new HttpError(404, "that post doesn't seem to exist anymore.");
   if (thread.parent_id !== null && thread.parent_id !== undefined) {
-    throw new HttpError(400, "Only a post can be locked, not a reply.");
+    throw new HttpError(400, "only a post can be locked, not a reply.");
   }
   return thread;
 }
@@ -102,7 +102,7 @@ async function lockThread(request, env, postId, session) {
 
 async function unlockThread(env, postId) {
   const removed = await env.FORUM_DB.prepare("DELETE FROM thread_locks WHERE post_id = ?").bind(postId).run();
-  if (Number(removed.meta?.changes) < 1) throw new HttpError(409, "This post is not locked.");
+  if (Number(removed.meta?.changes) < 1) throw new HttpError(409, "this post isn't locked.");
   return json({ ok: true, locked: false });
 }
 

@@ -88,7 +88,7 @@ export async function throwIfArchivedIdempotencyKey(db, authorId, key) {
     "SELECT 1 FROM post_archive WHERE author_id = ? AND idempotency_key = ? LIMIT 1",
   ).bind(authorId, key).first();
   if (archived) {
-    throw new HttpError(410, "This creation request already completed, but that post has since been deleted.");
+    throw new HttpError(410, "this already went through, but that post has been deleted since.");
   }
 }
 
@@ -135,7 +135,7 @@ export async function replayIdempotentPost(db, authorId, key, fingerprint) {
   let storedFingerprint = await storedPostFingerprint(db, existing, fingerprint);
   assertIdempotencyFingerprint(storedFingerprint, fingerprint);
   if (existing.archived) {
-    throw new HttpError(410, "This creation request already completed, but that post has since been deleted.");
+    throw new HttpError(410, "this already went through, but that post has been deleted since.");
   }
 
   // Only explicit staged submissions are eligible for expiry. mod-hidden
@@ -152,7 +152,7 @@ export async function replayIdempotentPost(db, authorId, key, fingerprint) {
     storedFingerprint = await storedPostFingerprint(db, existing, fingerprint);
     assertIdempotencyFingerprint(storedFingerprint, fingerprint);
     if (existing.archived) {
-      throw new HttpError(410, "This creation request already completed, but that post has since been deleted.");
+      throw new HttpError(410, "this already went through, but that post has been deleted since.");
     }
   }
 
@@ -275,7 +275,7 @@ export async function handlePostCreateRoute(request, env, url, path, method) {
     const idempotencyKey = getPostIdempotencyKey(request);
     const priorIdempotent = await existingIdempotentPost(db, session.user.id, idempotencyKey);
     if (priorIdempotent?.archived) {
-      throw new HttpError(410, "This creation request already completed, but that post has since been deleted.");
+      throw new HttpError(410, "this already went through, but that post has been deleted since.");
     }
     const isMultipart = isMultipartRequest(request);
     const { fields, files, gifIds, gifEntries } = await readComposedBody(request, env, { replayPostId: priorIdempotent ? Number(priorIdempotent.id) : null });
@@ -293,7 +293,7 @@ export async function handlePostCreateRoute(request, env, url, path, method) {
     // v5.15: every staff-only board (Updates, Polls) shares this gate.
     if (isStaffOnlyBoard(board) &&
         session.user.role !== "owner" && session.user.role !== "admin") {
-      throw new HttpError(403, "Only admins can start topics on this board.");
+      throw new HttpError(403, "only admins can start posts on this board.");
     }
     const idempotencyFingerprint = idempotencyKey
       ? await postCreationFingerprint({ kind: "post", message, board, files, gifEntries })
@@ -580,7 +580,7 @@ export async function handleReactionRoute(request, env, url, path, method) {
     if (!(await canViewPost(env, post, session.user))) throw new HttpError(404, "couldn't find that post.");
     const body = await readJson(request);
     if (!REACTION_VALUES.includes(body.value)) {
-      throw new HttpError(400, "Choose like or dislike.");
+      throw new HttpError(400, "pick like or dislike.");
     }
     const result = await db.prepare(
       "INSERT INTO reactions (post_id, user_id, value, created_at) " +

@@ -65,7 +65,7 @@ export async function handleRulesRoutes(request, env, url, path, method) {
     // owner's own ask; overrides the old site-copy exemption).
     rulesText = applyWordFilter(rulesText, filterWords(env));
     if (rulesText.length > RULES_MAX_BYTES) {
-      throw new HttpError(413, "The rules must be 20 KiB or smaller.");
+      throw new HttpError(413, "the rules have to be 20 KiB or smaller.");
     }
     await env.FORUM_DB.batch([
       env.FORUM_DB.prepare(

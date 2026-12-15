@@ -119,7 +119,7 @@ export async function handleFilterAdminRoutes(request, env, url, path, method) {
     const incoming = splitFilterEntries(String(body.entries ?? ""))
       .map((entry) => entry.trim())
       .filter(Boolean);
-    if (!incoming.length) throw new HttpError(400, "Paste at least one entry to add.");
+    if (!incoming.length) throw new HttpError(400, "paste at least one entry to add.");
     const current = filterWords(env);
     const existing = new Set(
       splitFilterEntries(current).map((entry) => entry.trim().toLowerCase()).filter(Boolean),
@@ -136,7 +136,7 @@ export async function handleFilterAdminRoutes(request, env, url, path, method) {
       const joined = additions.join("\n");
       const next = base ? base + "\n" + joined : joined;
       if (next.length > FILTER_MAX_BYTES) {
-        throw new HttpError(413, "The filter list is full (256 KiB cap). Remove entries first.");
+        throw new HttpError(413, "the filter list is full (256 KiB cap). remove some entries first.");
       }
       await saveFilterWords(env, next);
     }
@@ -159,7 +159,7 @@ export async function handleFilterAdminRoutes(request, env, url, path, method) {
     // (the D1 row, once present, overrides the secret even when empty).
     const clean = words.replace(/\r\n?/g, "\n").trimEnd();
     if (clean.length > FILTER_MAX_BYTES) {
-      throw new HttpError(413, "The filter list must be 256 KiB or smaller.");
+      throw new HttpError(413, "the filter list has to be 256 KiB or smaller.");
     }
     await saveFilterWords(env, clean);
     return json({

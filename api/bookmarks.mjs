@@ -79,7 +79,7 @@ function boardParam(url, required) {
   const raw = url.searchParams.get("board");
   if (raw === null && !required) return null;
   if (raw === null || !BOARD_VALUES.includes(raw)) {
-    throw new HttpError(400, "That board is not available.");
+    throw new HttpError(400, "that board isn't available.");
   }
   return raw;
 }

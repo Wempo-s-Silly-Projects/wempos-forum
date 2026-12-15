@@ -18,16 +18,16 @@ my little small forum you can self host :3 **<https://wempos-forum.com>**.
 
 - **categories and posts** general, game development, showcase,
   help & bugs, suggestions, and updates (news from the
-  owner and admins). post, reply, quote, like or dislike, attach a poll, add tags and a short TL;DR, and share a post or
+  owner and admins). post, reply, quote, like or dislike, attach a poll, and share a post or
   follow it by RSS.
-- **friendly writing tools** drafts save themselves, a live preview shows your
-  post before it goes out, `@` suggests users to mention, `||spoilers||` stay
+- **friendly writing tools** drafts save themselves, `@` suggests users to mention, `||spoilers||` stay
   covered until clicked, and you can paste or drop images (up to three per
   post) or pick from Da GIF gallery. Edit history shows what
   changed!
 - **easy reading** "new" marks on replies you haven't seen, a post
-  at-a-glance strip, a "jump to" outline on long posts, folding, a reply
-  filter, read aloud (on-device voices only), and j/k keyboard navigation.
+  at-a-glance strip, a "jump to" outline on long posts, a reply filter,
+  posts auto-translated into your language (with a button for the original),
+  and j/k keyboard navigation.
 - **keeping up** subscribe to or mute a post, follow users, sort saved
   posts into folders, save searches, and choose which kinds of notification
   reach you!

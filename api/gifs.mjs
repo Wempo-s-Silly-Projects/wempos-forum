@@ -115,7 +115,7 @@ export async function handleGifUploadRoute(request, env, path, method) {
     }
     const file = form.get("gif");
     if (!file || typeof file === "string") {
-      throw new HttpError(400, "Attach an image file in the gif field.");
+      throw new HttpError(400, "attach an image file in the gif field.");
     }
     bytes = new Uint8Array(await file.arrayBuffer());
   } else {
@@ -126,7 +126,7 @@ export async function handleGifUploadRoute(request, env, path, method) {
   }
   const mime = sniffImageMime(bytes);
   if (!mime) {
-    throw new HttpError(400, "The gallery takes GIF, JPEG, PNG, or WebP images.");
+    throw new HttpError(400, "the gallery takes GIF, JPEG, PNG or WebP images.");
   }
   // Polyglot/metadata defense (mirrors attachment intake): strip text-carrying
   // segments and appended payloads, require valid structure, and hash the

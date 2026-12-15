@@ -77,7 +77,7 @@ export async function handleDmReactionRoutes(request, env, url, path, method) {
     return json({ ok: true, mine: null });
   }
   const { value } = await readJson(request);
-  if (!REACTION_VALUES.includes(value)) throw new HttpError(400, "Choose like or dislike.");
+  if (!REACTION_VALUES.includes(value)) throw new HttpError(400, "pick like or dislike.");
   await env.FORUM_DB.prepare(UPSERT_SQL).bind(messageId, viewerId, value, nowSeconds()).run();
   return json({ ok: true, mine: value });
 }

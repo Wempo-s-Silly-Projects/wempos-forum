@@ -68,18 +68,18 @@ async function readUploadForm(request) {
 async function readDmImage(request, env) {
   const form = await readUploadForm(request);
   const file = form.get(IMAGE_FIELD);
-  if (!file || typeof file === "string") throw new HttpError(400, "Choose an image first.");
+  if (!file || typeof file === "string") throw new HttpError(400, "pick an image first!");
   if (file.size > MAX_ATTACHMENT_BYTES) throw new HttpError(413, "each image has to be 10 MiB or smaller.");
   const raw = new Uint8Array(await file.arrayBuffer());
   const mime = sniffImageMime(raw);
-  if (!mime) throw new HttpError(400, "Only JPEG, PNG, WebP, and GIF images can be sent.");
+  if (!mime) throw new HttpError(400, "only JPEG, PNG, WebP and GIF images can be sent.");
   const inspected = await inspectImageUpload(raw);
-  if (!inspected) throw new HttpError(400, "That image could not be read. Try re-saving it and sending again.");
+  if (!inspected) throw new HttpError(400, "couldn't read that image. try saving it again and re-sending?");
   const hash = await sha256Hex(inspected.bytes);
   const revoked = await env.FORUM_DB.prepare(
     "SELECT 1 FROM revoked_attachment_hashes WHERE hash = ? LIMIT 1",
   ).bind(hash).first();
-  if (revoked) throw new HttpError(400, "That image cannot be sent.");
+  if (revoked) throw new HttpError(400, "that image can't be sent.");
   return { mime, bytes: inspected.bytes, hash, width: inspected.width, height: inspected.height };
 }
 
