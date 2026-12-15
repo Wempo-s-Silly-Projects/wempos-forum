@@ -36,7 +36,7 @@ const { createPostCard } = await import("../public/js/render.js");
 const { createSaveThreadButton } = await import("../public/js/thread-text.js");
 const { createSlowModeForm } = await import("../public/js/slow-mode.js");
 const {
-  PRIMARY_ACTION_LIMIT, MORE_GROUPS, organizeThreadActions, placeInThreadHeader,
+  PRIMARY_ACTION_LIMIT, MORE_GROUPS, organizeThreadActions,
 } = await import("../public/js/thread-actions.js");
 const { t } = await import("../public/js/i18n.js");
 
@@ -246,21 +246,6 @@ test("every control stays reachable by its accessible name (nothing removed)", (
   }
 });
 
-test("placeInThreadHeader puts header nodes and the TL;DR above the action row", () => {
-  const card = threadCard(rootPost(), MEMBER);
-  const chips = new FakeNode("ul");
-  chips.className = "header-note";
-  const tldr = new FakeNode("section");
-  tldr.className = "thread-summary";
-  placeInThreadHeader(card, chips);
-  placeInThreadHeader(card, tldr);
-  placeInThreadHeader(card, null);
-  const order = Array.from(card.children).map((node) => node.className);
-  const row = order.indexOf("post-actions");
-  assert.equal(order.indexOf("header-note"), row - 2);
-  assert.equal(order.indexOf("thread-summary"), row - 1);
-});
-
 test("a card without an action row is left alone", () => {
   const bare = new FakeNode("article");
   assert.doesNotThrow(() => organizeThreadActions(doc, bare, { postId: 1 }));
@@ -271,7 +256,6 @@ test("post.js organizes the root thread card; the module is DOM-safe, storage-fr
   const post = read("public/js/routes/post.js");
   assert.match(post, /import \{[^}]*organizeThreadActions[^}]*\} from "\.\.\/thread-actions\.js"/);
   assert.match(post, /organizeThreadActions\(document, rootCard, /);
-  assert.match(post, /placeInThreadHeader\(rootCard, /);
   // Moved off the page body: share and the slow-mode form.
   assert.doesNotMatch(post, /main\.append\(share\)/);
   assert.doesNotMatch(post, /main\.append\(createSlowModeForm/);

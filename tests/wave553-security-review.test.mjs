@@ -21,18 +21,16 @@
 // Wave 5.53 security review of v5.49-v5.52 (docs/security-reviews/
 // 2026-11-22-v5.49-v5.52.md). Pins that lock verified behaviour: the 423
 // lock refusal never answers before the visibility checks (no oracle on a
-// hidden, banned-author or block-paired thread, web and MCP); the TL;DR
-// read's 404 is byte-identical for every refusal; the TL;DR SELECT binds
-// exactly what its placeholders ask for (guest/staff 2, member 4); the lock
-// reason and the TL;DR refuse the same character set (one shared
-// isRefusedChar); and the export carries no thread-lock section (O9).
+// hidden, banned-author or block-paired thread, web and MCP); the lock
+// reason refuses exactly the shared isRefusedChar set (api/core/text.mjs);
+// and the export carries no thread-lock section (O9). The TL;DR pins went
+// with the TL;DR itself (removed 2026-12-15).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { makeEnv } from "./helpers/d1.mjs";
 import { call, forgeSession, now, seedBan, seedPost, seedUser, sha256 } from "./helpers/seed.mjs";
 import { lockReason } from "../api/thread-locks.mjs";
-import { summaryBody } from "../api/thread-summaries.mjs";
-import { D1_MAX_BOUND_PARAMS } from "../constants.mjs";
+import { isRefusedChar } from "../api/core/text.mjs";
 
 const AGENT_TOKEN = "w553-agent-token-0123456789abcdefghijklmn";
 const REASON_NEEDLE = "W553LOCKREASON";
@@ -96,63 +94,7 @@ test("a lock never answers before visibility: hidden, banned-author and block-pa
   assert.equal(w.db.prepare("SELECT COUNT(*) AS n FROM posts WHERE body LIKE 'w553%'").get().n, 0, "nothing written");
 });
 
-test("TL;DR read: missing id, hidden root, banned-author root, block pair (both ways) and a reply id answer one byte-identical 404", async () => {
-  const w = await world();
-  const write = (postId) => w.db.prepare(
-    "INSERT INTO thread_summaries (post_id, body, updated_by, updated_at) VALUES (?, ?, ?, ?)").run(postId, "W553SUMTXT", w.id.boss, now());
-  const hidden = seedPost(w.db, { authorId: w.id.alice, body: "hidden", visibility: "hidden" });
-  const banned = seedPost(w.db, { authorId: w.id.carol, body: "carol root" });
-  const aliceRoot = seedPost(w.db, { authorId: w.id.alice, body: "alice root" });
-  const bobRoot = seedPost(w.db, { authorId: w.id.bob, body: "bob root" });
-  const reply = seedPost(w.db, { authorId: w.id.carol, body: "a reply", parentId: aliceRoot });
-  for (const postId of [hidden, banned, aliceRoot, bobRoot]) write(postId);
-  seedBan(w.db, w.id.carol);
-  block(w, w.id.bob, w.id.alice);
-  const get = async (who, postId) => {
-    const res = await call(w.env, "/api/posts/" + postId + "/summary", who ? { session: w.session(who) } : {});
-    return { status: res.status, text: await res.text() };
-  };
-  const baseline = await get("bob", 999999);
-  assert.equal(baseline.status, 404);
-  const cases = [
-    ["bob", hidden], ["bob", banned], ["bob", aliceRoot], ["alice", bobRoot], ["bob", reply],
-    [null, hidden], [null, banned], [null, reply],
-  ];
-  for (const [who, postId] of cases) {
-    assert.deepEqual(await get(who, postId), baseline, (who || "guest") + " " + postId);
-  }
-});
-
-test("TL;DR SELECT: placeholders equal binds (guest 2, staff 2, member 4), far under D1_MAX_BOUND_PARAMS", async () => {
-  const w = await world();
-  const root = seedPost(w.db, { authorId: w.id.alice, body: "root" });
-  const captured = [];
-  const realPrepare = w.env.FORUM_DB.prepare.bind(w.env.FORUM_DB);
-  w.env.FORUM_DB.prepare = (sql) => {
-    const statement = realPrepare(sql);
-    if (!sql.includes("FROM thread_summaries s")) return statement;
-    const realBind = statement.bind.bind(statement);
-    statement.bind = (...args) => {
-      captured.push({ sql, args });
-      return realBind(...args);
-    };
-    return statement;
-  };
-  const expected = { guest: 2, boss: 2, bob: 4 };
-  for (const [who, binds] of Object.entries(expected)) {
-    captured.length = 0;
-    const res = await call(w.env, "/api/posts/" + root + "/summary", who === "guest" ? {} : { session: w.session(who) });
-    assert.equal(res.status, 200, who);
-    assert.equal(captured.length, 1, who);
-    const { sql, args } = captured[0];
-    assert.equal((sql.match(/\?/g) || []).length, args.length, who + " placeholders = binds");
-    assert.equal(args.length, binds, who);
-    assert.ok(args.length < D1_MAX_BOUND_PARAMS);
-    assert.match(sql, /LIMIT 1$/);
-  }
-});
-
-test("the lock reason and the TL;DR refuse exactly the same characters (shared isRefusedChar)", () => {
+test("the lock reason refuses exactly the shared isRefusedChar characters", () => {
   const refused = (fn) => {
     try {
       fn();
@@ -166,7 +108,7 @@ test("the lock reason and the TL;DR refuse exactly the same characters (shared i
   codes.push(0xfeff, 0x1f600);
   for (const code of codes) {
     const text = "a" + String.fromCodePoint(code) + "b";
-    assert.equal(refused(() => lockReason(text)), refused(() => summaryBody({}, text)), "U+" + code.toString(16));
+    assert.equal(refused(() => lockReason(text)), isRefusedChar(code), "U+" + code.toString(16));
   }
   for (const code of [0x00, 0x09, 0x0a, 0x1f, 0x7f, 0x85, 0x9f, 0x2028, 0x2029, 0x202a, 0x202e, 0x2066, 0x2069]) {
     assert.ok(refused(() => lockReason("a" + String.fromCodePoint(code) + "b")), "refused U+" + code.toString(16));

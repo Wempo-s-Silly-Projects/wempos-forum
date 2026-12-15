@@ -385,9 +385,3 @@ test("the new labels exist in en and every locale, translated", () => {
   }
 });
 
-test("the TL;DR box is compact: inline title and body, tighter panel", () => {
-  const css = read("public/styles.css");
-  assert.match(css, /\.thread-tldr \{ padding: 0\.5rem 0\.75rem; margin-block: 0\.5rem; \}/);
-  assert.match(css, /\.thread-tldr-title \{ display: inline; margin: 0; margin-inline-end: 0\.4rem; font-size: 0\.85rem;/);
-  assert.match(css, /\.thread-tldr-body \{ display: inline; margin: 0;/);
-});

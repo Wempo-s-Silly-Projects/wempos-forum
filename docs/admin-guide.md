@@ -9,7 +9,7 @@ For a section-by-section walk through the moderation desk, see the
 | Role | Can do |
 |---|---|
 | User | Read, post, reply, react, chat, report |
-| Admin | Everything a user can, plus the moderation desk, posting on the Updates board, marking suggestions resolved or declined, pinning and locking posts, slow mode, admin picks, and editing any post's TL;DR |
+| Admin | Everything a user can, plus the moderation desk, posting on the Updates board, marking suggestions resolved or declined, pinning and locking posts, slow mode, admin picks |
 | Owner | Everything an admin can, plus promoting members to admin and demoting admins |
 
 Notes:
@@ -96,8 +96,6 @@ On a post, admins get a **Admin** menu inside **More**:
 - **Slow mode**: one reply every 30 seconds, 1 minute, 5 minutes or
   15 minutes, or off. The post shows a "Slow mode" note, and a user who
   replies again too soon is asked to wait. Admins are never slowed down.
-
-Admins can also edit any post's TL;DR from the same post page.
 
 ## AutoMod API
 

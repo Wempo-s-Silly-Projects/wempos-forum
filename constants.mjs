@@ -165,7 +165,6 @@ export const SAVED_SEARCH_NAME_MAX_CHARS = 40;
 export const SAVED_SEARCHES_MAX = 20;
 
 export const POST_SUMMARY_MAX_CHARS = 280;
-export const THREAD_SUMMARY_MAX_CHARS = 280;
 export const THREAD_LOCK_REASON_MAX_CHARS = 200;
 
 export const POST_LOCK_REASON_MAX_CHARS = 200;
