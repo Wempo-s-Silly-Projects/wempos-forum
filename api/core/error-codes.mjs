@@ -73,7 +73,7 @@ export const ERROR_CODES = Object.freeze({
   // v5.43: a non-staff reply inside a thread's slow-mode cooldown (429).
   slow_mode: "Slow mode is on for this post. Wait a little before replying again.",
   // v5.51: a non-staff reply into a staff-locked thread (423 Locked).
-  thread_locked: "This post is locked. Only staff can reply.",
+  thread_locked: "This post is locked. Only admins can reply.",
   poll_closed: "This poll is closed.",
   poll_choose_option: "Choose one of the poll options.",
   report_duplicate: "You already have an open report for this post.",
@@ -81,8 +81,6 @@ export const ERROR_CODES = Object.freeze({
   message_self: "You cannot message yourself.",
   block_self: "You cannot block yourself.",
   captcha_required: "CAPTCHA is required.",
-  captcha_failed: "CAPTCHA failed. Please try again.",
-  captcha_incomplete: "CAPTCHA could not be completed. Please try again.",
   only_author_edit: "Only the author can edit this post.",
   only_author_delete: "Only the author can delete this post.",
   bio_too_long: "Your bio must be 10000 characters or fewer.",
@@ -95,6 +93,9 @@ export const ERROR_CODES = Object.freeze({
   wall_blocked: "Wall posts are unavailable between you two.",
   // Moderation v4: an unacknowledged warning blocks publishing and contacting others.
   warning_unacknowledged: "You have a warning to read first. Open it and tap \"I understand\" to keep posting.",
+  // Accounts v2: a legacy account past the deadline asks for a v2-only feature.
+  accounts_v2_required: "This feature needs Accounts v2. Upgrade your account in Settings to use it.",
+  accounts_v2_same_password: "Pick a new password that's different from your current one.",
 });
 
 const CODE_BY_MESSAGE = new Map(Object.entries(ERROR_CODES).map(([code, message]) => [message, code]));

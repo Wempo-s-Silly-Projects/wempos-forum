@@ -60,8 +60,6 @@ export const VENDOR_PATH = "/js/vendor/";
 export const SELF_HOSTED_VENDOR = Object.freeze(["core-js.js", "picmo.css", "plyr.svg", "prism.js"]);
 
 export const VENDOR_PINS = Object.freeze([
-  ["altcha-lib/v1/helpers.js", "altcha-lib@2.10.0/dist/esm/v1/helpers.js", "sha384-E8AuaCBtuR1j3yOexbu18DFR9Ucf5hMy8JjhVOJqHhK98GFfLLwEWFQjQOtq8CrH", "MIT"],
-  ["altcha-lib/v1/index.js", "altcha-lib@2.10.0/dist/esm/v1/index.js", "sha384-ReZH/sDiYVtXuGVs58W5pL7D63mwlBLzvQvrYSi7zIsHhCe8Y6Uu8VB7UoznUzsL", "MIT"],
   ["ansi_up.js", "ansi_up@6.0.6/ansi_up.js", "sha384-UqO5igYqtn31vMYkehbRHvHt4IjXnVP23CXozLpc755+milvKv//67GdhmweFyEF", "MIT"],
   ["auto-animate.js", "@formkit/auto-animate@0.10.3/index.mjs", "sha384-BN/oIso+vBcAV/YFcFCaiAtmVR/uB9CuPP+rPJvk5IU+R0DoSguzjKr0Nbk2mbEN", "MIT"],
   ["bad-words-next/ch.mjs", "bad-words-next@3.2.0/lib/ch.mjs", "sha384-fLXJ01Zjb+QDIFwC93ejp6j7PDyhWY4bsPzoLY6cCNk9wZbfsGAYb3ROz3nOUuTr", "MIT"],
@@ -214,7 +212,6 @@ export const VENDOR_PINS = Object.freeze([
   ["simplewebauthn-browser/methods/startRegistration.js", "@simplewebauthn/browser@14.0.0/esm/methods/startRegistration.js", "sha384-YOE/t7rnbCJfeZWc/mHoNgOSw6ZfhOreiej4swq4BWJZc/0leDyQvdD0gorfEIHf", "MIT"],
   ["simplewebauthn-browser/types/dom.js", "@simplewebauthn/browser@14.0.0/esm/types/dom.js", "sha384-z0dQZuTpVhlJhRpzBVjQTCgdq+BUSh89DMD4c8ea5gn4XTF+416jeLVKPWSl2O8q", "MIT"],
   ["simplewebauthn-browser/types/index.js", "@simplewebauthn/browser@14.0.0/esm/types/index.js", "sha384-z0dQZuTpVhlJhRpzBVjQTCgdq+BUSh89DMD4c8ea5gn4XTF+416jeLVKPWSl2O8q", "MIT"],
-  ["split.js", "split.js@1.6.5/dist/split.es.js", "sha384-I81k5cyqt19uxytNdpUOKIdnod8IDVHe6UX+HlnX1nzhjeeLkbtjLkKVJaKKeFdM", "MIT"],
   ["splitting.min.js", "splitting@1.1.0/dist/splitting.min.js", "sha384-4xKCEoe7sOCJeUwo9HheqN+yYVNglF+fjekGEZx4DcdgbJWToC2k5MgQ+6T9sfUT", "MIT"],
   ["svg-pan-zoom.min.js", "svg-pan-zoom@3.6.2/dist/svg-pan-zoom.min.js", "sha384-GGX4llYprEPGp9w5caepn95YWAEflHnsA5ewt+Y+cBEb95og5cXKllnWKSELlzbx", "BSD-2-Clause"],
   ["tablesort.min.js", "tablesort@5.7.1/dist/tablesort.min.js", "sha384-beENgmGAXe2heHwpOiRWeaGw802FMb4hqyUR0AmGa5DNA/33A5n/xQf/wEe6hteL", "MIT"],

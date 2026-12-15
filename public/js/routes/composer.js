@@ -39,12 +39,10 @@ import { addGifsToComposer, removeGifFromComposer, renderGifThumbs, spareCompose
 import { arrangeGallery, readRecents, rememberRecents, writeRecents } from "../gallery-picks.js";
 import { prefersReducedMotion } from "../focus-utils.js";
 import { freezeInPlace } from "../still-gif.js";
-import { addCAPTCHASlot, takeCAPTCHAPayload } from "../captcha.js";
 import { COMPOSER_MAX_CHARS } from "../composer-limits.js";
 import { attachDraftAutosave, clearFormDraft, draftKey } from "../drafts.js";
 import { attachMentionPicker } from "../mention-lazy.js";
 import { t, tn } from "../i18n.js";
-import { createComposePreview } from "../compose-preview.js";
 import { attachPasteAndDrop, confirmPendingFiles, dismissPendingFiles } from "../composer-paste.js";
 import { funSwitchOn, loadFunExtras } from "../fun-gate.js";
 import { createDraftNotice } from "../draft-notice.js";
@@ -58,8 +56,8 @@ import { attachAutogrow } from "../autogrow.js";
 let activeGifComposerForm = null;
 let activePollComposerForm = null;
 
-// Every composer carries the CAPTCHA (Batch F: self-hosted ALTCHA proof
-// of work; the kind argument — "post"/"reply" — is kept for callers). board (v2.4.1): a category composer carries
+// Every composer is covered by the Anubis pass cookie the page gate set (no
+// per-form widget; the kind argument — "post"/"reply" — is kept for callers). board (v2.4.1): a category composer carries
 // its board value on the form's dataset; submitNewPost reads the dataset flag
 // so the payload picks the board up in the same wire format the rest of the
 // body uses. boardChoices (categories v3.1): the home composer renders a
@@ -102,13 +100,10 @@ function createComposer(name, label, buttonLabel, postID = null,
   attachMentionPicker(bodyField, document);
   // Caps guard (wave 5.5 F1): a shouting note + one-click fix, local only.
   form.append(createCapsGuard(bodyField, document));
-  // Live Preview toggle (wave 2026-11-21-3): client-only, opt-in per click.
-  form.append(createComposePreview(bodyField, document));
   // Paste / drop an image (wave 30): staged as pending until Attach.
   form.append(attachPasteAndDrop(form, bodyField, document,
     (notices) => setMessage(notices.join(" "), true)));
   form.append(createComposerAttachmentRow(name === "post-create"));
-  addCAPTCHASlot(form);
   addSubmit(form, buttonLabel);
   panel.append(form);
   return panel;
@@ -268,7 +263,6 @@ async function submitNewPost(form, text) {
   const preparedFiles = await prepareImageUploads(files);
   const submission = buildComposerBody({
     body,
-    altcha: await takeCAPTCHAPayload(form),
     files: preparedFiles,
     gifs,
     board,
@@ -307,11 +301,10 @@ async function submitReplyForm(form, text) {
   const gifs = form.composerGifs ?? [];
   const signature = composerSubmissionSignature({ body, files, gifs, targetId: postId });
   const idempotencyKey = composerIdempotencyKey(form, signature);
-  // Same dual wire format as posts; replies carry the same CAPTCHA.
+  // Same dual wire format as posts.
   const preparedFiles = await prepareImageUploads(files);
   const submission = buildComposerBody({
     body,
-    altcha: await takeCAPTCHAPayload(form),
     files: preparedFiles,
     gifs,
   });

@@ -180,8 +180,10 @@ test("the client not-found view paints a large aria-hidden 404 above the h1", ()
 test("every standalone public/*.html file (other than the shell) is served 200 as itself", async () => {
   // maintenance.html is not a standalone page: worker.mjs maintenanceResponse
   // reads it straight from ASSETS and serves it as the 503 during maintenance.
+  // anubis.html is the same kind: the Anubis gate reads it from ASSETS and
+  // serves it in place of a gated page.
   const pages = readdirSync(PUBLIC_DIR)
-    .filter((name) => name.endsWith(".html") && name !== "index.html" && name !== "maintenance.html");
+    .filter((name) => name.endsWith(".html") && !["index.html", "maintenance.html", "anubis.html"].includes(name));
   assert.ok(pages.includes("offline.html"), "the offline page exists");
   for (const name of pages) {
     const response = await get("/" + name);

@@ -129,7 +129,7 @@ async function hidePostForOpenReport(db, reportId, modId, now) {
     db.prepare("DELETE FROM report_claims WHERE report_id = ?").bind(reportId),
   ]);
   if (Number(results[2]?.meta?.changes) !== 1) {
-    throw new HttpError(409, "This report was already resolved by another mod.");
+    throw new HttpError(409, "This report was already resolved by another admin.");
   }
 }
 
@@ -143,7 +143,7 @@ async function dismissOpenReport(db, reportId, modId, now) {
     db.prepare("DELETE FROM report_claims WHERE report_id = ?").bind(reportId),
   ]);
   if (Number(result?.meta?.changes) !== 1) {
-    throw new HttpError(409, "This report was already resolved by another mod.");
+    throw new HttpError(409, "This report was already resolved by another admin.");
   }
 }
 

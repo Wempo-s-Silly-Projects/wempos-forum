@@ -18,76 +18,95 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// Anubis configuration and the local check of its pass cookie (owner order,
-// Nov 22). The forum never trusts cookie presence: Anubis also sets (clears)
-// the cookie on a DENY. A pass is a JWT that Anubis signed with its Ed25519
-// key; only the PUBLIC key (ANUBIS_PUBLIC_KEY_HEX, not a secret) lives here.
+// Anubis, ported into the Worker (owner order, Dec 15): the keys, the signed
+// challenge and the pass cookie. Upstream Anubis (TecharoHQ/anubis, MIT) is a
+// separate Go server; here the same proof of work runs inside the forum's own
+// Worker, so there is no container, tunnel or Access token to look after.
 //
-// The checks mirror upstream TecharoHQ/anubis v1.28.2, lib/anubis.go,
-// (*Server).maybeReverseProxy: jwt.ParseWithClaims(..., getTokenKeyfunc(),
-// jwt.WithExpirationRequired(), jwt.WithStrictDecoding()) — the keyfunc hands
-// an ed25519.PublicKey, so only alg EdDSA can verify; exp required (now <
-// exp), nbf honoured (now >= nbf); claims must be an object with a string
-// "policyRule"; with the default -jwt-restriction-header X-Real-IP (fed from
-// CUSTOM_REAL_IP_HEADER=X-Wempo-Client-Ip), "restriction" must equal
-// SHA256sum(client IP) (internal/hash.go: hex sha256). Claims come from
-// (*Server).PassChallenge + lib/http.go signJWT. Two deliberate differences:
-// upstream also compares policyRule to the hash of the rule that matched THIS
-// request (needs the policy engine; not reproducible here — any rule Anubis
-// signed is accepted), and the forum additionally requires action ==
-// "CHALLENGE", the only rule PassChallenge ever signs.
+// Credit: the design (the "fast" SHA-256 proof of work, the pass-challenge
+// endpoint, the JWT claim set, the default bot policy) is Anubis's, Copyright
+// (c) 2025 Xe Iaso, MIT licence, https://github.com/TecharoHQ/anubis. This is
+// a fresh implementation for Workers, not a copy of upstream code; MIT is
+// compatible with this file's AGPL-3.0-or-later.
+//
+// Keys: ANUBIS_SECRET when set, otherwise DERIVED (HKDF-SHA-256) from the
+// PASSWORD_PEPPER the forum already has, so turning Anubis on needs no new
+// secret. The stored secret is never used raw: two HMAC-SHA-256 keys come out
+// of it under fixed labels, one for challenges, one for passes, so a token of
+// one kind can never pass as the other. No secret at all = no CAPTCHA (the
+// rate limits still apply), the same on/off contract ALTCHA had.
+//
+// A challenge is { c: random, d: difficulty, e: expiry, r: sha256(client IP) }
+// signed with the challenge key. The browser finds a nonce such that
+// sha256(c + nonce) starts with d zero hex digits (upstream's "fast"
+// algorithm). A pass is a JWT (HS256) with upstream's claim set: exp, nbf,
+// iat, challenge, nonce, response, policyRule, action, and restriction =
+// sha256(client IP), so a cookie lifted to another address is worthless.
 import {
-  ANUBIS_AUTH_COOKIE_PATTERN, ANUBIS_COOKIE_MAX_CANDIDATES, ANUBIS_COOKIE_MAX_LENGTH, ANUBIS_PASS_ACTION,
+  ANUBIS_COOKIE_MAX_CANDIDATES, ANUBIS_COOKIE_MAX_LENGTH, ANUBIS_COOKIE_NAME, ANUBIS_PASS_ACTION,
+  ANUBIS_PASS_TTL_SECONDS, ANUBIS_POLICY_RULE, ANUBIS_TOKEN_MAX_LENGTH,
 } from "../../constants.mjs";
-import { fromHex, sha256Hex } from "./crypto.mjs";
+import { hex, sha256Hex } from "./crypto.mjs";
 
-const HEX_KEY = /^[0-9a-f]{64}$/i;
+const CHALLENGE_LABEL = "wempos-forum anubis challenge v1";
+const PASS_LABEL = "wempos-forum anubis pass v1";
 const B64URL_PART = /^[A-Za-z0-9_-]+$/;
-const ED25519_SIGNATURE_BYTES = 64;
-const ACCESS_OPT_OUT = "none";
+const HMAC_BYTES = 32;
+const CHALLENGE_RANDOM_BYTES = 32;
+const JWT_HEADER = { alg: "HS256", typ: "JWT" };
 
-const nonEmptyString = (value) => (typeof value === "string" && value.length > 0 ? value : "");
+const keyCache = new Map();
 
-// ANUBIS_URL -> "https://host[:port]" when it is a bare https origin, else "".
-function anubisOrigin(value) {
-  if (typeof value !== "string" || !value) return "";
-  let url;
-  try {
-    url = new URL(value);
-  } catch {
-    return "";
-  }
-  if (url.protocol !== "https:" || url.username || url.password) return "";
-  if (url.pathname !== "/" || url.search || url.hash || /[?#]/.test(value)) return "";
-  return url.origin;
+const nonEmpty = (value) => (typeof value === "string" && value.length > 0 ? value : "");
+
+function anubisSecret(env) {
+  return env ? nonEmpty(env.ANUBIS_SECRET) || nonEmpty(env.PASSWORD_PEPPER) : "";
 }
 
-// The Cloudflare Access service token in front of the Anubis origin: both
-// secrets, or an explicit ANUBIS_ACCESS=none for an origin without Access.
-// Returns { clientId, clientSecret }, null (opted out), or undefined (broken).
-function accessToken(env) {
-  const clientId = nonEmptyString(env.ANUBIS_ACCESS_CLIENT_ID);
-  const clientSecret = nonEmptyString(env.ANUBIS_ACCESS_CLIENT_SECRET);
-  if (clientId && clientSecret) return { clientId, clientSecret };
-  if (!clientId && !clientSecret && String(env.ANUBIS_ACCESS ?? "").trim().toLowerCase() === ACCESS_OPT_OUT) return null;
-  return undefined;
+// anubisConfigured(env) -> true when a secret exists to sign with.
+export function anubisConfigured(env) {
+  return Boolean(anubisSecret(env));
 }
 
-// anubisConfig(env) -> { origin, publicKeyHex, access } when Anubis is fully
-// configured, else null (the caller falls back to ALTCHA).
-export function anubisConfig(env) {
-  if (!env) return null;
-  const origin = anubisOrigin(env.ANUBIS_URL);
-  const key = typeof env.ANUBIS_PUBLIC_KEY_HEX === "string" ? env.ANUBIS_PUBLIC_KEY_HEX.trim() : "";
-  const access = accessToken(env);
-  if (!origin || !HEX_KEY.test(key) || access === undefined) return null;
-  return { origin, publicKeyHex: key.toLowerCase(), access };
+async function deriveKey(secret, label) {
+  const cacheKey = label + "\u0000" + secret;
+  const cached = keyCache.get(cacheKey);
+  if (cached) return cached;
+  const pending = (async () => {
+    const material = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), "HKDF", false, ["deriveKey"]);
+    return crypto.subtle.deriveKey(
+      { name: "HKDF", hash: "SHA-256", salt: new Uint8Array(0), info: new TextEncoder().encode(label) },
+      material,
+      { name: "HMAC", hash: "SHA-256", length: 256 },
+      false,
+      ["sign", "verify"],
+    );
+  })();
+  keyCache.set(cacheKey, pending);
+  pending.catch(() => keyCache.delete(cacheKey));
+  return pending;
 }
 
-// Strict raw base64url (jwt.WithStrictDecoding): no padding, and the decoded
-// bytes must re-encode to the same text (no non-canonical trailing bits).
+// anubisKeys(env) -> { challenge, pass } CryptoKeys, or null without a secret.
+export async function anubisKeys(env) {
+  const secret = anubisSecret(env);
+  if (!secret) return null;
+  const [challenge, pass] = await Promise.all([deriveKey(secret, CHALLENGE_LABEL), deriveKey(secret, PASS_LABEL)]);
+  return { challenge, pass };
+}
+
+function b64url(bytes) {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+const b64urlText = (text) => b64url(new TextEncoder().encode(text));
+
+// Strict raw base64url: no padding, and the bytes must re-encode to the same
+// text (no non-canonical trailing bits).
 function strictB64url(part) {
-  if (!B64URL_PART.test(part)) return null;
+  if (typeof part !== "string" || !B64URL_PART.test(part)) return null;
   let binary;
   try {
     binary = atob(part.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (part.length % 4)) % 4));
@@ -95,8 +114,7 @@ function strictB64url(part) {
     return null;
   }
   const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
-  const again = btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-  return again === part ? bytes : null;
+  return b64url(bytes) === part ? bytes : null;
 }
 
 function jsonObject(bytes) {
@@ -108,7 +126,65 @@ function jsonObject(bytes) {
   }
 }
 
+async function sign(key, input) {
+  return new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(input)));
+}
+
+// crypto.subtle.verify compares in constant time.
+async function signatureValid(key, input, signature) {
+  if (!signature || signature.length !== HMAC_BYTES) return false;
+  try {
+    return await crypto.subtle.verify("HMAC", key, signature, new TextEncoder().encode(input));
+  } catch {
+    return false;
+  }
+}
+
 const isNumericDate = (value) => typeof value === "number" && Number.isFinite(value);
+
+export const clientIpOf = (request) => request.headers.get("CF-Connecting-IP") || "";
+
+// createChallenge(keys, clientIp, difficulty, ttlSeconds[, nowSec]) ->
+// { token, challenge, difficulty }. The token carries everything the pass
+// endpoint needs, so no challenge is stored anywhere.
+export async function createChallenge(keys, clientIp, difficulty, ttlSeconds, nowSec = Math.floor(Date.now() / 1000)) {
+  const random = hex(crypto.getRandomValues(new Uint8Array(CHALLENGE_RANDOM_BYTES)));
+  const body = b64urlText(JSON.stringify({ c: random, d: difficulty, e: nowSec + ttlSeconds, r: await sha256Hex(clientIp) }));
+  const token = body + "." + b64url(await sign(keys.challenge, body));
+  return { token, challenge: random, difficulty };
+}
+
+// readChallenge(keys, token, clientIp[, nowSec]) -> { c, d } for a genuine,
+// unexpired challenge issued to this client IP, else null.
+export async function readChallenge(keys, token, clientIp, nowSec = Date.now() / 1000) {
+  if (typeof token !== "string" || !token || token.length > ANUBIS_TOKEN_MAX_LENGTH) return null;
+  const parts = token.split(".");
+  if (parts.length !== 2) return null;
+  const bodyBytes = strictB64url(parts[0]);
+  if (!bodyBytes || !(await signatureValid(keys.challenge, parts[0], strictB64url(parts[1])))) return null;
+  const claims = jsonObject(bodyBytes);
+  if (!claims || typeof claims.c !== "string" || !/^[0-9a-f]{64}$/.test(claims.c)) return null;
+  if (!Number.isInteger(claims.d) || claims.d < 0 || !isNumericDate(claims.e) || !(nowSec < claims.e)) return null;
+  if (claims.r !== await sha256Hex(typeof clientIp === "string" ? clientIp : "")) return null;
+  return { c: claims.c, d: claims.d };
+}
+
+// solutionHash(challenge, nonce) -> the hex SHA-256 the browser computed.
+export const solutionHash = (challenge, nonce) => sha256Hex(challenge + String(nonce));
+
+export const meetsDifficulty = (hash, difficulty) => typeof hash === "string" && hash.startsWith("0".repeat(difficulty));
+
+// signPass(keys, claims, clientIp[, nowSec]) -> the pass JWT.
+export async function signPass(keys, { challenge, nonce, response }, clientIp, nowSec = Math.floor(Date.now() / 1000)) {
+  const claims = {
+    challenge, nonce, response,
+    iat: nowSec, nbf: nowSec - 60, exp: nowSec + ANUBIS_PASS_TTL_SECONDS,
+    policyRule: ANUBIS_POLICY_RULE, action: ANUBIS_PASS_ACTION,
+    restriction: await sha256Hex(clientIp),
+  };
+  const input = b64urlText(JSON.stringify(JWT_HEADER)) + "." + b64urlText(JSON.stringify(claims));
+  return input + "." + b64url(await sign(keys.pass, input));
+}
 
 async function claimsAccepted(claims, clientIp, nowSec) {
   if (!isNumericDate(claims.exp) || !(nowSec < claims.exp)) return false;
@@ -118,19 +194,9 @@ async function claimsAccepted(claims, clientIp, nowSec) {
   return claims.restriction === await sha256Hex(clientIp);
 }
 
-async function signatureValid(input, signature, publicKeyHex) {
-  if (signature.length !== ED25519_SIGNATURE_BYTES) return false;
-  try {
-    const key = await crypto.subtle.importKey("raw", fromHex(publicKeyHex), { name: "Ed25519" }, false, ["verify"]);
-    return await crypto.subtle.verify("Ed25519", key, signature, new TextEncoder().encode(input));
-  } catch {
-    return false;
-  }
-}
-
-// verifyAnubisToken(token, publicKeyHex, clientIp[, nowSec]) -> true only for
-// an Anubis pass JWT (see the header comment for the mirrored checks).
-export async function verifyAnubisToken(token, publicKeyHex, clientIp, nowSec = Date.now() / 1000) {
+// verifyPass(keys, token, clientIp[, nowSec]) -> true only for a pass JWT this
+// forum signed (alg HS256 only), unexpired, bound to this client IP.
+export async function verifyPass(keys, token, clientIp, nowSec = Date.now() / 1000) {
   if (typeof token !== "string" || !token || token.length > ANUBIS_COOKIE_MAX_LENGTH) return false;
   const parts = token.split(".");
   if (parts.length !== 3) return false;
@@ -138,33 +204,38 @@ export async function verifyAnubisToken(token, publicKeyHex, clientIp, nowSec = 
   if (!headerBytes || !payloadBytes || !signature) return false;
   const header = jsonObject(headerBytes);
   const claims = jsonObject(payloadBytes);
-  if (!header || header.alg !== "EdDSA" || !claims) return false;
-  if (!(await signatureValid(parts[0] + "." + parts[1], signature, publicKeyHex))) return false;
+  if (!header || header.alg !== "HS256" || !claims) return false;
+  if (!(await signatureValid(keys.pass, parts[0] + "." + parts[1], signature))) return false;
   return claimsAccepted(claims, typeof clientIp === "string" ? clientIp : "", nowSec);
 }
 
-function authCookieValues(request) {
+function passCookieValues(request) {
   const header = request.headers.get("Cookie") || "";
   const values = [];
   for (const pair of header.split(";")) {
     const at = pair.indexOf("=");
     if (at < 1) continue;
-    const name = pair.slice(0, at).trim();
     const value = pair.slice(at + 1).trim();
-    if (ANUBIS_AUTH_COOKIE_PATTERN.test(name) && value) values.push(value);
+    if (pair.slice(0, at).trim() === ANUBIS_COOKIE_NAME && value) values.push(value);
     if (values.length >= ANUBIS_COOKIE_MAX_CANDIDATES) break;
   }
   return values;
 }
 
-// hasAnubisPass(request, env) -> true when Anubis is configured and the
+// hasAnubisPass(request, env) -> true when a secret is configured and the
 // request carries a pass cookie bound to its CF-Connecting-IP.
 export async function hasAnubisPass(request, env) {
-  const config = anubisConfig(env);
-  if (!config) return false;
-  const clientIp = request.headers.get("CF-Connecting-IP") || "";
-  for (const value of authCookieValues(request)) {
-    if (await verifyAnubisToken(value, config.publicKeyHex, clientIp)) return true;
+  const keys = await anubisKeys(env);
+  if (!keys) return false;
+  const clientIp = clientIpOf(request);
+  for (const value of passCookieValues(request)) {
+    if (await verifyPass(keys, value, clientIp)) return true;
   }
   return false;
+}
+
+// The Set-Cookie line for a fresh pass: HttpOnly, Secure, SameSite=Lax, the
+// whole site, as long as the pass itself lives.
+export function passCookie(token) {
+  return `${ANUBIS_COOKIE_NAME}=${token}; Path=/; Max-Age=${ANUBIS_PASS_TTL_SECONDS}; HttpOnly; Secure; SameSite=Lax`;
 }

@@ -359,7 +359,7 @@ async function handleAction(request, env) {
   const db = env.FORUM_DB;
   const target = await db.prepare(TARGET_SQL[parsed.type]).bind(parsed.id).first();
   if (!target) throw new HttpError(404, "Target not found.");
-  if (isStaffRole(target.role)) throw new HttpError(403, "AutoMod never acts on staff.");
+  if (isStaffRole(target.role)) throw new HttpError(403, "AutoMod never acts on admins or the owner.");
   let outcome;
   if (parsed.action === "hide") outcome = await runHide(db, env, request, target, parsed, body);
   else if (parsed.action === "ban") outcome = await runBan(db, env, request, target, parsed, body);

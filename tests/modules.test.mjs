@@ -336,7 +336,7 @@ test("owner read: GET /api/admin/modules is owner-only and explains each state",
 // ------------------------------------------------------------------ /api/site
 
 test("/api/site lists only the ON module ids, nothing secret", async () => {
-  const env = makeEnv({ AUTOMOD_ENABLED: "true", AUTOMOD_KEY: "secret-runner-key", ANALYTICS_ENABLED: "true" });
+  const env = makeEnv({ CAPTCHA: "anubis", AUTOMOD_ENABLED: "true", AUTOMOD_KEY: "secret-runner-key", ANALYTICS_ENABLED: "true" });
   storeRow(env, "wall", false);
   const response = await call(env, "/api/site");
   assert.equal(response.status, 200);

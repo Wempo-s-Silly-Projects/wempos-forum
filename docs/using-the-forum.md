@@ -42,7 +42,7 @@ The header at the top of every page has:
 - **Saved posts**, **My posts**, **Account settings** and the notification
   bell (when you're signed in),
 - **Account**: your profile, the keyboard shortcuts list and **Sign out**
-  (staff also find the moderation desk here),
+  (admins also find the moderation desk here),
 - the language menu.
 
 On a phone, a bar along the bottom shows **Home**, **My posts**, **Alerts**,
@@ -82,12 +82,12 @@ page always shows the whole thing.
   notification.
 - **Images**: attach up to three images (JPEG, PNG, WebP or GIF, 10 MiB or
   less each), paste or drag them into the box, or pick from the community
-  **GIF gallery**. Images are checked by the mods before they show publicly.
+  **GIF gallery**. Images are checked by the admins before they show publicly.
 - **Polls**: attach a poll to a new post. A live preview shows it as you
   type, and you'll get a warning if two options say the same thing. Voters
   can change their vote while the poll is open. You can also pick a closing
   time, from 1 hour to 30 days; the poll shows "Closes in …" and stops taking
-  votes when the time comes. The post's author and staff can change or
+  votes when the time comes. The post's author and admins can change or
   clear the closing time while the poll is open.
 - **TL;DR**: on your own post you can add a short summary (up to 280
   characters). It shows in a **TL;DR** box above the replies. Save an empty
@@ -227,7 +227,7 @@ chat panel:
   your device only.
 
 The **Who's Online** card in the bottom-left lists who's around, split into
-Staff and Members. More detail: [Chat and Who's Online](chat-widget.md).
+Admins and Members. More detail: [Chat and Who's Online](chat-widget.md).
 
 ## Your profile
 
@@ -254,18 +254,18 @@ More things you can do on your own profile:
 
 On someone else's profile, signed-in members can **Follow** them and keep
 **Your private note** about them (up to 280 characters). Only you can ever see
-your note: not the member, not other members, not staff.
+your note: not the member, not other members, not admins.
 
 Other members can leave messages on your **wall**, and you can pin the ones
 you like to the top. You can also style your profile with custom CSS. New
-avatars and profile CSS are reviewed by the mods before they show publicly.
+avatars and profile CSS are reviewed by the admins before they show publicly.
 
 ## Community traditions
 
 - **Question of the Day**: the owner writes a post starting with "QOTD". It
   gets a QOTD chip, and the highlights card on the home page shows it as
   **Today's question**, with a **You answered** chip once you've replied.
-- **Staff pick**: staff can choose one Showcase post as the **Staff pick ⭐**.
+- **Admin pick**: admins can choose one Showcase post as the **Admin pick ⭐**.
   It sits at the top of the Showcase gallery.
 - **Newest members**: the highlights card on the home page lists the five
   newest members, so you can say hi.
@@ -329,11 +329,11 @@ theme, text size and language stay.
 ## Staying safe
 
 - **Block** anyone you don't want to hear from.
-- **Report** posts or profiles that break the rules; the mods review every
+- **Report** posts or profiles that break the rules; the admins review every
   report.
 - If you're banned, you'll see an **Appeal this ban** button. An admin reviews
   every appeal.
-- **Never share your password or backup codes** with anyone. Staff will
+- **Never share your password or backup codes** with anyone. Admins will
   never ask for them. Only sign in at `accounts.wempos-forum.com` (on a
   self-hosted copy, that forum's own Accounts address).
 - Found a security bug? Please report it privately: see
@@ -352,7 +352,7 @@ can tell anyone who you are or what you read.
 
 If your browser sends **Do Not Track** or **Global Privacy Control**, you
 are not counted at all. Bots aren't counted either. Totals are deleted after
-90 days. Only staff can see them.
+90 days. Only admins can see them.
 
 To see how fast the site feels, your browser may also send anonymous speed
 measurements (Core Web Vitals) once per page load, after the page is idle:

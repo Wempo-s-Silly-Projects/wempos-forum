@@ -47,7 +47,6 @@ test("vendor-cdn.js pins each account-security library with its upstream licence
   for (const [folder, licence] of [
     ["qrcode-generator", "MIT"],
     ["simplewebauthn-browser", "MIT"],
-    ["altcha-lib", "MIT"],
     ["zxcvbn-ts", "MIT"],
   ]) {
     const rows = VENDOR_PINS.filter(([path]) => path.startsWith(folder + "/"));
