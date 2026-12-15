@@ -184,7 +184,7 @@ async function folderItems(request, env, url, folderId) {
   const user = (await requireSignedInRead(request, env)).user;
   const folder = await ownFolder(env, user.id, folderId);
   const before = cursorFrom(url);
-  const filter = visibleSavedFilter(user, null);
+  const filter = visibleSavedFilter(user);
   let sql = POST_SELECT + "JOIN bookmark_folder_items fi ON fi.post_id = p.id " +
     "JOIN bookmarks b ON b.post_id = p.id AND b.user_id = ? WHERE fi.folder_id = ?" + filter.sql;
   const values = [user.id, user.id, folderId, ...filter.values];

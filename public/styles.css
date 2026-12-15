@@ -4089,8 +4089,7 @@ mark.search-hit {
 .format-help-list dt, .format-help-list dd { margin: 0; }
 .format-help-note { margin-block: 0.35rem 0; }
 
-/* Wave 36: saved posts by board, poll dialog duplicate warning + preview. */
-.saved-board-remove { margin: 0 0 0.75rem; }
+/* Wave 36: poll dialog duplicate warning + preview. */
 .poll-duplicate {
   margin: 0.35rem 0;
   padding: 0.35rem 0.6rem;
@@ -4175,7 +4174,6 @@ mark.search-hit {
 .saved-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.8rem; margin: 0 0 0.75rem; }
 .saved-filters > .feed-views { margin: 0; }
 .saved-filters .folder-create { margin-inline-start: 0; }
-.saved-filters > .saved-boards { padding-inline-start: 0.8rem; border-inline-start: 2px solid var(--line); }
 .folder-manage { margin: 0.4rem 0 0.8rem; }
 .folder-add, .folder-remove { margin-top: 0.5rem; max-width: 100%; }
 .following-row { display: flex; flex-wrap: wrap; gap: 0.4rem 0.8rem; align-items: center; justify-content: space-between; padding: 0.35rem 0; }
@@ -4313,15 +4311,6 @@ mark.search-hit {
 .dm-reaction:hover { border-color: var(--line); }
 .dm-reaction-active { border-color: currentColor; }
 
-/* v5.48 saved searches panel on the search results page. */
-.saved-search-form { margin-top: 8px; }
-.saved-search-label { display: block; margin-bottom: 4px; }
-.saved-search-name { display: block; width: 100%; max-width: 24rem; box-sizing: border-box; font: inherit; }
-.saved-search-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-.saved-search-status:empty { display: none; }
-.saved-search-list { list-style: none; margin: 8px 0 0; padding: 0; }
-.saved-search-item { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 4px 0; }
-.saved-search-query { overflow-wrap: anywhere; }
 
 
 /* Thread page declutter (v5.55, docs/ia-map.md): the root card's row keeps

@@ -32,12 +32,8 @@ import { viewerBlockFilterSql } from "./core/blocks.mjs";
 import { canViewPost } from "./core/visibility.mjs";
 import { attachmentRowsForView } from "./attachments.mjs";
 import { banFilterSql } from "./posts-feed.mjs";
-import { BOARD_VALUES } from "./boards.mjs";
 
 const SAVED_PAGE_SIZE = 20;
-// One "remove all from this board" run removes at most this many rows; the
-// response's count lets the client say how many went.
-export const SAVED_BOARD_REMOVE_CAP = 500;
 
 // A visible ancestor (wave 36): a saved reply shows only while its parent —
 // and, for a level-2 reply, the root — is public with an unbanned author.
@@ -56,32 +52,16 @@ const visibleAncestorSql = (alias, blockFor) =>
 // within the tail never matters).
 const ANCESTOR_BLOCK_CLAUSES = 3;
 
-// The saved rows a member may see, shared by the list and the board removal
-// so "remove all from this board" removes exactly what the list showed.
-// v5.39: bookmark folders (api/bookmark-folders.mjs) reuse it unchanged.
+// The saved rows a member may see. v5.39: bookmark folders
+// (api/bookmark-folders.mjs) reuse it unchanged.
 // Returns the SQL tail (starts with " AND") and its bind values.
-export function visibleSavedFilter(user, board) {
+export function visibleSavedFilter(user) {
   const blockFor = (column) => viewerBlockFilterSql(user, column);
   const blockFilter = blockFor("p.author_id");
   let sql = " AND p.visibility = 'public' AND " + banFilterSql("p") + " AND " + visibleAncestorSql("p", blockFor);
   const values = blockFilter ? Array(ANCESTOR_BLOCK_CLAUSES * 2).fill(user.id) : [];
   sql += blockFilter;
-  if (board) {
-    sql += " AND p.board = ?";
-    values.push(board);
-  }
   return { sql: sql + " ", values };
-}
-
-// ?board= is optional on the list and required on the removal; when present
-// it must be one of the whitelisted board slugs.
-function boardParam(url, required) {
-  const raw = url.searchParams.get("board");
-  if (raw === null && !required) return null;
-  if (raw === null || !BOARD_VALUES.includes(raw)) {
-    throw new HttpError(400, "that board isn't available.");
-  }
-  return raw;
 }
 
 // The detail/feed flag read: one query for the (member, post) pair.
@@ -128,11 +108,10 @@ async function handleBookmarkListRoute(request, env, url, path, method) {
       if (!cursorMatch) throw new HttpError(400, "that page link is broken. go back and try again.");
       before = { seconds: Number(cursorMatch[1]), id: Number(cursorMatch[2]) };
     }
-    const board = boardParam(url, false);
     // Blocks (v4.4): a saved post whose author is now block-paired with the
     // viewer drops from the list (both directions). Staff keep their saved
-    // rows. Board filter + visible ancestors: wave 36 (visibleSavedFilter).
-    const filter = visibleSavedFilter(user, board);
+    // rows. Visible ancestors: wave 36 (visibleSavedFilter).
+    const filter = visibleSavedFilter(user);
     let sql = POST_SELECT + "JOIN bookmarks b ON b.post_id = p.id WHERE b.user_id = ?" + filter.sql;
     const values = [user.id, user.id, ...filter.values];
     if (before) {
@@ -164,27 +143,8 @@ async function handleBookmarkListRoute(request, env, url, path, method) {
       nextBefore,
     });
   }
-  if (path === "/api/me/bookmarks" && method === "DELETE") return removeSavedBoard(request, env, url);
   if (path === "/api/me/bookmarks") throw new HttpError(405, "that method isn't supported.");
   return null;
-}
-
-// DELETE /api/me/bookmarks?board=<slug> (wave 36): the member's OWN saved
-// rows in one board — only the ones the list shows, so hidden/banned/blocked
-// rows stay saved and come back when that state lifts. Same member gates as
-// the per-post toggle (session + Origin + CSRF, not banned, write limiter).
-async function removeSavedBoard(request, env, url) {
-  const session = await requireUser(request, env);
-  await assertNotBanned(env, session.user.id);
-  await rateLimit(request, env, "write", String(session.user.id));
-  const board = boardParam(url, true);
-  const filter = visibleSavedFilter(session.user, board);
-  const result = await env.FORUM_DB.prepare(
-    "DELETE FROM bookmarks WHERE user_id = ? AND post_id IN (" +
-      "SELECT b.post_id FROM bookmarks b JOIN posts p ON p.id = b.post_id WHERE b.user_id = ?" +
-      filter.sql + "LIMIT " + SAVED_BOARD_REMOVE_CAP + ")",
-  ).bind(session.user.id, session.user.id, ...filter.values).run();
-  return json({ ok: true, removed: Number(result.meta?.changes || 0) });
 }
 
 async function handleBookmarkToggleRoute(request, env, url, path, method) {

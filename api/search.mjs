@@ -36,8 +36,7 @@ const SEARCH_SINCE_WINDOWS = Object.freeze({
   any: null, week: 7 * DAY_SECONDS, month: 30 * DAY_SECONDS, year: 365 * DAY_SECONDS,
 });
 const SEARCH_SORTS = Object.freeze(["relevant", "new"]);
-// v5.48: the q length cap and the `in` scopes, exported so saved searches
-// (api/saved-searches.mjs) validate with the very same rules.
+// v5.48: the q length cap and the `in` scopes.
 export const SEARCH_QUERY_MAX_CHARS = 100;
 export const SEARCH_IN_SCOPES = Object.freeze(["replies"]);
 

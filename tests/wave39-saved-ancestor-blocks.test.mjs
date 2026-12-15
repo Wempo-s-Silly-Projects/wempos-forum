@@ -21,7 +21,7 @@
 // Wave 2026-11-21-39 F1 — saved list vs ancestor blocks. canViewPost refuses a
 // reply when the viewer and the PARENT or ROOT author are block-paired (either
 // direction), and POST_SELECT ships the parent's body as `parent.body`. The
-// saved list (and the board removal sharing its filter) must apply the same
+// saved list (and the folder list sharing its filter) must apply the same
 // ancestor block test, or a blocked member's text leaks through a saved reply.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -72,7 +72,7 @@ const ids = (payload) => payload.bookmarks.map((row) => row.id).sort((a, b) => a
 
 test("saved list: a reply under a block-paired parent/root author never shows (both directions, both depths)", async () => {
   const { env, session, ids: seeded } = await world();
-  for (const query of ["", "?board=help"]) {
+  for (const query of [""]) {
     const payload = await listBody(env, session, query);
     assert.deepEqual(ids(payload), [seeded.okReply], query);
     const text = JSON.stringify(payload);
@@ -86,16 +86,6 @@ test("saved list: the hidden rows match canViewPost (thread detail refuses each 
     const res = await call(env, "/api/posts/" + id + "/bookmark", { method: "PUT", session });
     assert.equal(res.status, 404, "PUT " + id);
   }
-});
-
-test("remove board: ancestor-blocked rows stay saved (only what the list showed goes)", async () => {
-  const { env, db, alice, session, ids: seeded } = await world();
-  const res = await call(env, "/api/me/bookmarks?board=help", { method: "DELETE", session });
-  assert.equal(res.status, 200);
-  assert.equal((await res.json()).removed, 1);
-  const left = db.prepare("SELECT post_id FROM bookmarks WHERE user_id = ? ORDER BY post_id").all(alice)
-    .map((row) => Number(row.post_id));
-  assert.deepEqual(left, [seeded.underMuted, seeded.deepMuted, seeded.underBlocker]);
 });
 
 test("saved list: unblocking restores the row with no write; staff bypass the block", async () => {

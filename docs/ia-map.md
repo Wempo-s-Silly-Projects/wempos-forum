@@ -46,7 +46,7 @@ Legend:
 | Composer (category select, attach, gallery, poll) | `feed.js:117`, `routes/composer.js:122-162` | M | 0 | Poll and gallery open dialogs (depth 1) |
 | Showcase gallery | `feed.js:509` | G M | 0 | |
 | Feed views (Active / Newest …) | `feed-views.js:37` | G M | 0 | |
-| Search filters + saved searches + recent searches | `feed.js:130-134` | G M | 0 (search only) | |
+| Search filters + recent searches | `feed.js:130-134` | G M | 0 (search only) | |
 | Post cards (see §4 card actions) | `render.js:198` | G M | 0 | Every card carries the full action row |
 | Load older posts | `feed.js:144` | G M | 0 | |
 | **Account settings** (one `<details>` at the bottom of home) | `feed.js:151-263` | M | 1 + scroll | v5.56: moved to the hub `/?settings` (header Settings link); home keeps one link here. The panels below sit in four groups: Appearance & reading, Notifications, People & privacy, Account & data |
@@ -69,7 +69,7 @@ Legend:
 |---|---|---|---|---|
 | Profile `/users/<name>` | Chat, Block, Follow, Report profile, pinned thread, status form, avatar/banner/CSS editor, wall (post, pin), recent threads | `routes/profile.js:117-290`, `profile-editor.js`, `wall.js` | G M A | Own-profile editing panels stack under the header (many panels, depth 0) |
 | Notifications `/notifications` | Mark all read, open notification, open thread | `notifications.js:185-239` | M | |
-| Saved `/bookmarks` | One filter row (All saved, folders, New folder, boards), remove folder, load more | `routes/feed.js` `createSavedFilterRow`, `bookmark-folders.js`, `saved-boards.js` | M | Trim list #5: folders and boards share one row |
+| Saved `/bookmarks` | One filter row (All saved, folders, New folder), remove folder, load more | `routes/feed.js` `createSavedFilterRow`, `bookmark-folders.js` | M | Saved boards removed 2026-12-15 |
 | Tag index `/tags` | One chip per tag | `routes/pages.js` `renderTagsRoute`, `tags.js` `createTagIndex` | G M | In Browse (trim list gap 1) |
 | Tag `/tag/<slug>` | Thread rows, load more | `routes/pages.js:89`, `tags.js:126-160` | G M | Reached from tag chips and the `/tags` index |
 | Leaderboard, Rules | — | `routes/pages.js` | G M | The Deleted posts page (`/archive`) was removed 2026-12-15 |
@@ -166,7 +166,7 @@ talking" and the top-reply jump. "Save as text" is "Download as text".
 7. My posts: feed tab and mobile bar only; not in the desktop header.
    (v5.56: now also a header link.)
 8. Follow (profile), Subscribe (thread) and Saved boards are three "keep up
-   with" models with three different entry points.
+   with" models with three different entry points. (2026-12-15: saved boards removed.)
 
 ## 6. Orphans found
 

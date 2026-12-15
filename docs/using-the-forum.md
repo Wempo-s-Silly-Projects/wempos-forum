@@ -176,8 +176,7 @@ image viewer's arrow keys, and Esc.
 
 - **React** to posts with a like or dislike.
 - **Save** posts to come back to later. Your **Saved posts** page has one
-  filter row: **All saved**, your folders, **New folder**, then one chip per
-  board. You can clear one board's saved posts in one go.
+  filter row: **All saved**, your folders and **New folder**.
 - **Folders**: sort saved posts into up to 20 private folders. Use **Add to
   folder** on a saved post, or open a folder to rename it, delete it or take
   posts out. Deleting a folder keeps its posts saved. Only you see your
@@ -200,10 +199,7 @@ Type in the search box in the header. On the results page you can:
   filtered search;
 - see your last 8 searches as chips when the search box is empty. They stay
   in this browser; **Clear recent searches** removes them, and signing out
-  does too;
-- **Save this search** (signed-in members): give it a name (up to 40
-  characters) and it appears in your **Saved searches** list, ready to run
-  again. You can keep up to 20. Only you can see them.
+  does too.
 
 ## Notifications
 
@@ -314,8 +310,8 @@ translated, so write in whatever language you like.)
 **Download my data** saves a file with what you wrote and set: your profile,
 posts and replies, saved posts, followed posts, blocks, wall posts you wrote,
 the direct messages you sent, your reactions on direct messages, your private
-notes, your saved searches and the TL;DR summaries you wrote back when posts
-had them. It never
+notes, any saved searches you made before that feature was removed and the
+TL;DR summaries you wrote back when posts had them. It never
 includes passwords, two-factor secrets, sign-in sessions, network addresses,
 image files, or anything other members wrote (notes others keep about you
 included).

@@ -52,7 +52,7 @@ paths to feature handlers, one module per area:
 | People | `profiles.mjs` (also recent threads, header style), `profile-pin.mjs`, `profile-css.mjs`, `user-status.mjs`, `avatars.mjs`, `wall.mjs`, `blocks.mjs`, `follows.mjs`, `leaderboard.mjs` |
 | Sign-in and accounts | `session.mjs`, `accounts.mjs`, `relay.mjs`, `twofa.mjs`, `account-security.mjs` (signed-in devices), `invites.mjs`, `export.mjs` |
 | Chat | `chat.mjs`, `dm-groups.mjs`, `dm-images.mjs`, `dm-reactions.mjs`, `dm-reports.mjs`, `conversation-search.mjs` |
-| Notifications and saving | `notifications.mjs` (also the notification-type settings), `mentions.mjs`, `subscriptions.mjs`, `bookmarks.mjs`, `bookmark-folders.mjs`, `search.mjs`, `saved-searches.mjs` |
+| Notifications and saving | `notifications.mjs` (also the notification-type settings), `mentions.mjs`, `subscriptions.mjs`, `bookmarks.mjs`, `bookmark-folders.mjs`, `search.mjs` |
 | Media | `attachments.mjs`, `gifs.mjs` |
 | Moderation | `moderation.mjs`, `mod-tools.mjs`, `staff-tools.mjs` (staff notes, report claims, slow mode), `reports.mjs`, `bans.mjs`, `appeals.mjs`, `members-admin.mjs`, `filter.mjs`, `filterstore.mjs`, `modlogs.mjs`, `archive.mjs`, `rules.mjs`, `automod.mjs` (the optional AutoMod API) |
 | Site | `branding.mjs` (forum name, tagline, footer), `analytics.mjs` (private visit totals and the desk's Visits page) |
@@ -136,7 +136,7 @@ The newest migrations, and what they add (all create new tables only):
 | `0070_reactions_tags.sql` | DM message reactions, tags and thread tags (the tag tables are dropped by 0101) |
 | `0071_thread_mutes.sql` | muted threads |
 | `0072_private_notes.sql` | private notes about members (feature removed 2026-12-15; rows kept for the data export) |
-| `0073_saved_searches.sql` | saved searches |
+| `0073_saved_searches.sql` | saved searches (feature removed 2026-12-15; table kept, still in the export) |
 | `0074_thread_summaries.sql` | thread TL;DR summaries |
 | `0075_thread_locks.sql` | thread locks |
 | `0076_gc_fk_targets.sql` | empty stand-ins for two old chat tables, so account deletion works on a database built only from these migrations |

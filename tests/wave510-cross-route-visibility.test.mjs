@@ -363,8 +363,8 @@ function routes(w, member) {
       ["/api/me/following"]);
     // Wave 5.42: the member's own notification preferences and follow state.
     list.push(["/api/me/notification-prefs"], ["/api/users/alice/follow"]);
-    // Wave 5.48: each member's own saved-search list.
-    list.push(["/api/me/saved-searches"]);
+    // (Wave 5.48's own saved-search list left with saved searches on
+    // 2026-12-15; the stored row stays seeded and must still leak nowhere.)
   }
   return list;
 }
@@ -452,9 +452,10 @@ test("wave 5.10 sweep: no hidden, banned, wiped, invisible, or block-paired cont
   // notes on 2026-12-15: 8 fewer sweeps from here on.)
   assert.ok(swept >= 283, "swept " + swept);
   // Wave 5.48: + a saved-search-text search and an MCP one for each of the
-  // 4 viewers, + the own saved-search list for each of the 3 members.
+  // 4 viewers (the own saved-search list for each of the 3 members left on
+  // 2026-12-15: 3 fewer sweeps from here on).
   // (/api/traditions/qotd left on 2026-12-15: 4 fewer sweeps from here on.)
-  assert.ok(swept >= 290, "swept " + swept);
+  assert.ok(swept >= 287, "swept " + swept);
   // Wave 5.62: + the settings hub, desk and My posts shells for each of the 4 viewers.
   // 2026-12-15: − /api/week and /week for each of the 4 viewers (the This-week
   // page was removed), so 338 − 8; − the 16 tag sweeps (thread tags removed), so 314;
@@ -463,8 +464,9 @@ test("wave 5.10 sweep: no hidden, banned, wiped, invisible, or block-paired cont
   // removed), so 306; − the newest-members list for each of the 4 viewers
   // (removed), so 302; − the visible thread's TL;DR for each of the 4 viewers
   // (TL;DR removed; its stored rows stay seeded so no route may leak them), so 298; − the 8 private-note reads
-  // (private notes removed), so 290.
-  assert.ok(swept >= 290, "swept " + swept);
+  // (private notes removed), so 290; − the own saved-search list for each of
+  // the 3 members (saved searches removed), so 287.
+  assert.ok(swept >= 287, "swept " + swept);
 });
 
 test("wave 5.44 sweep: DM reactions on block-paired content", async () => {
@@ -827,9 +829,7 @@ test("wave 5.42: staff and owner viewers — public faces stay public, private d
     assert.equal(alice.pinnedThread, null, label + ": a pin on a hidden root stays off the public face");
     assert.ok(!Object.keys(alice).some((key) => /follow/i.test(key)), label + ": no follower list or count on a profile");
     // Private stores: own rows only, and another member's folder is a 404.
-    for (const path of ["/api/me/bookmark-folders", "/api/me/following", "/api/me/notification-prefs",
-      // Wave 5.48: staff have no bypass — the list is the caller's own rows.
-      "/api/me/saved-searches"]) {
+    for (const path of ["/api/me/bookmark-folders", "/api/me/following", "/api/me/notification-prefs"]) {
       const text = await fetchText(w.env, path, { session });
       assertClean(text, [...Object.keys(OWNER_ONLY), "sweep folder", "alice", "zzblock"], label + " " + path);
       swept++;
@@ -842,12 +842,8 @@ test("wave 5.42: staff and owner viewers — public faces stay public, private d
     }
     assert.deepEqual(JSON.parse(await fetchText(w.env, "/api/users/alice/follow", { session })), { following: false },
       label + ": follow state is the caller's own, never the member's followers");
-    // Wave 5.48: staff deleting the viewer's saved search is a 404, row kept.
-    const del = await call(w.env, "/api/me/saved-searches/" + w.savedSearch, { method: "DELETE", session });
-    assert.equal(del.status, 404, label + " deletes the viewer's saved search");
-    assertClean(await del.text(), Object.keys(OWNER_ONLY), label + " saved-search delete");
   }
-  assert.equal(swept, 2 * (8 + 3 + 1)); // 8 faces since /api/traditions/qotd went (2026-12-15); no note reads since private notes went (2026-12-15)
+  assert.equal(swept, 2 * (8 + 3)); // 8 faces since /api/traditions/qotd went; no note reads or saved-search list since those features went (2026-12-15)
   assert.equal(w.db.prepare("SELECT COUNT(*) AS n FROM saved_searches WHERE id = ?").get(w.savedSearch).n, 1);
   // The data owner reads every private row back (positive control).
   const viewer = forgeSession(w.db, w.id.viewer);
@@ -858,9 +854,8 @@ test("wave 5.42: staff and owner viewers — public faces stay public, private d
   // notes stay, and the owner's data export still carries them.
   const exported = JSON.parse(await fetchText(w.env, "/api/me/export", { session: viewer }));
   assert.deepEqual(exported.privateNotes.map((n) => n.body).sort(), ["PRIVNOTETXT one", "PRIVNOTETXT three", "PRIVNOTETXT two"]);
-  // Wave 5.48: the owner lists the saved search back and the export carries it.
-  const saved = JSON.parse(await fetchText(w.env, "/api/me/saved-searches", { session: viewer })).savedSearches;
-  assert.deepEqual(saved.map((s) => [s.name, s.q]), [["SAVEDSEARCHTXT name", "SAVEDSEARCHTXT query"]]);
+  // Wave 5.48: saved searches are gone too (2026-12-15); the export still
+  // carries the stored row.
   assert.deepEqual(exported.savedSearches.map((s) => s.name), ["SAVEDSEARCHTXT name"]);
 });
 

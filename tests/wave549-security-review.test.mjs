@@ -31,9 +31,7 @@ import assert from "node:assert/strict";
 import { makeEnv } from "./helpers/d1.mjs";
 import { call, forgeSession, now, seedPost, seedUser } from "./helpers/seed.mjs";
 import { mutedThreadSql } from "../api/notifications.mjs";
-import { SAVED_SEARCH_NAME_MAX_CHARS } from "../constants.mjs";
 
-const ASTRAL = "\u{1F600}"; // one code point, two UTF-16 code units
 
 async function world() {
   const env = makeEnv();
@@ -44,8 +42,6 @@ async function world() {
   return { env, db, id, session };
 }
 const count = (db, table) => db.prepare("SELECT COUNT(*) AS n FROM " + table).get().n;
-const saveSearch = (w, who, body) =>
-  call(w.env, "/api/me/saved-searches", { method: "POST", body, session: w.session(who) });
 
 test("mutedThreadSql resolves the root for a root, a level-1 and a level-2 reply; a NULL reply_id never mutes", async () => {
   const w = await world();
@@ -76,25 +72,6 @@ test("mute: a hidden thread answers the same 404 body as a missing id", async ()
   assert.equal(count(w.db, "thread_mutes"), 0);
 });
 
-test("saved search DELETE: another member's id answers the same 404 body as an unknown id", async () => {
-  const w = await world();
-  const created = await (await saveSearch(w, "bob", { name: "mine", q: "cats" })).json();
-  const del = (id) => call(w.env, "/api/me/saved-searches/" + id, { method: "DELETE", session: w.session("alice") });
-  const a = await del(created.savedSearch.id);
-  const b = await del(999999);
-  assert.equal(a.status, 404);
-  assert.equal(b.status, 404);
-  assert.equal(await a.text(), await b.text());
-  assert.equal(count(w.db, "saved_searches"), 1);
-});
-
-test("length checks count UTF-16 units, stricter than the CHECK's code points: astral text is a 400, never a 500", async () => {
-  const w = await world();
-  const nameHalf = SAVED_SEARCH_NAME_MAX_CHARS / 2;
-  assert.equal((await saveSearch(w, "alice", { name: ASTRAL.repeat(nameHalf), q: "cats" })).status, 201);
-  assert.equal((await saveSearch(w, "alice", { name: ASTRAL.repeat(nameHalf + 1), q: "dogs" })).status, 400);
-});
-
 test("export: privateNotes and savedSearches are present; there is no thread-mute section (O7 owner decision)", async () => {
   const w = await world();
   const root = seedPost(w.db, { authorId: w.id.bob, body: "root" });
@@ -104,11 +81,4 @@ test("export: privateNotes and savedSearches are present; there is no thread-mut
   assert.ok(Array.isArray(data.savedSearches));
   assert.equal(Object.hasOwn(data, "threadMutes"), false);
   assert.ok(!/thread_?mutes/i.test(JSON.stringify(Object.keys(data))));
-});
-
-// L1 fixed in v5.54: the validators refuse control characters before the INSERT.
-test("a saved-search name or q starting with U+0000 is a 400, not a 500", async () => {
-  const w = await world();
-  assert.equal((await saveSearch(w, "alice", { name: "\u0000name", q: "cats" })).status, 400);
-  assert.equal((await saveSearch(w, "alice", { name: "ok", q: "\u0000cats" })).status, 400);
 });

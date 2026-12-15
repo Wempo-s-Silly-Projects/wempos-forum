@@ -128,7 +128,7 @@ floor: 322 (was 338).
 | Thread mute in every fan-out (`mutedThreadSql`) | api/notifications.mjs:65 (insert :88), api/follows.mjs:77 | write-side only; the muted recipient gets no row; label-only rows never match | wave 5.52 mute pass (fan-out control); wave546 |
 | Private notes (routes removed 2026-12-15; `private_notes` rows kept) | none: only the export reads the table | O | sweep (`PRIVNOTETXT` owner-only on every route + MCP search) |
 | Export `privateNotes` | api/export.mjs:126 | O (notes the caller wrote) | wave 5.42 owner pass; wave 5.52 export pin |
-| Saved searches `GET/POST /api/me/saved-searches`, `DELETE …/:id` | api/saved-searches.mjs:146 | O (no staff bypass; foreign id = 404, row kept). Open owner item L1 referenced | sweep (`SAVEDSEARCHTXT` owner-only); wave 5.42 staff/owner pass (extended v5.48) |
+| ~~Saved searches `GET/POST /api/me/saved-searches`, `DELETE …/:id`~~ (removed 2026-12-15; rows stay, export only) | — | O (no staff bypass; foreign id = 404, row kept). Open owner item L1 referenced | sweep (`SAVEDSEARCHTXT` owner-only); wave 5.42 staff/owner pass (extended v5.48) |
 | Export `savedSearches` | api/export.mjs:130 | O | wave 5.42 owner pass; wave 5.52 export pin |
 | Export `threadSummaries` | api/export.mjs:134 | O (summaries the caller wrote) | wave 5.52 export pin |
 | Export `dmReactions` | api/export.mjs:122 | O (message ids + values, never text) | wave 5.52 export pin |
@@ -142,7 +142,7 @@ floor: 322 (was 338).
 |---|---|---|---|
 | Slow-mode guard inside the reply INSERT (web + MCP `reply`, v5.54 M1) | api/replies.mjs:175, api/mcp.mjs:639 (api/staff-tools.mjs:88) | runs AFTER the H B K target check (api/replies.mjs:164, api/mcp.mjs:637), so an unseen thread never answers 429; a raced 0-row INSERT re-asks the same cooldown (:192, :645) on a thread the caller already passed; staff skip (no extra binds) | wave554 M1 (web burst, MCP, binds, no-scan); wave557 MCP raced text |
 | Row-bound reply bump `REPLY_BUMP_SQL` (v5.59 L3) | constants.mjs:72, api/replies.mjs:199, api/mcp.mjs:650 | bumps only after the INSERT landed, bound to the new reply row (public, under this root); a refused or hidden reply never moves the thread, so feed order is no oracle | wave557 L3 (refused, landed, level-2, no-scan) |
-| Refused control characters (v5.54 L1) | api/saved-searches.mjs:73 | O unchanged; 400 on the caller's own write before any row is touched | wave554 L1; sweep (`PRIVNOTETXT`, `SAVEDSEARCHTXT` owner-only) |
+| Refused control characters (v5.54 L1) | — (api/private-notes.mjs and api/saved-searches.mjs removed 2026-12-15) | O unchanged; 400 on the caller's own write before any row is touched | wave554 L1; sweep (`PRIVNOTETXT`, `SAVEDSEARCHTXT` owner-only) |
 | Lock upsert root re-check (v5.54 L2) | api/thread-locks.mjs:50, :100 | S; a deleted thread = 404 (0 rows), never a 500 | wave554 L2; wave 5.52 staff-write pass |
 | Thread page More menu (v5.55) | public/js/thread-actions.js:146 | regroups the root card's own row in place; page view only (no fetch, no storage); every moved control keeps the gate it was built under | sweep (v5.62 client pass); wave555; wave557 |
 | Thread Staff menu and its tools (v5.55) | public/js/render.js:529 (tools built for owner/admin only), public/js/thread-actions.js:42 (slot) | S (client): the Staff menu exists only when a staff tool was built; the server gates every staff write again | sweep (v5.62 client pass, 6 viewers × 2 roots; mutation-checked); wave557 |

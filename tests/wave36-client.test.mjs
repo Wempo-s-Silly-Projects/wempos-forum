@@ -18,20 +18,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// Wave 2026-11-21-36 client pins: F1 saved-posts board chips + remove-all
-// helper, F2 poll dialog duplicate warning + live preview, F3 Who's Online
+// Wave 2026-11-21-36 client pins (F1 saved-posts board chips removed
+// 2026-12-15): F2 poll dialog duplicate warning + live preview, F3 Who's Online
 // grouped by role. Plus the routing, locale parity and no-storage pins.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { makeFakeDocument, findByClass, countByClass } from "./helpers/fake-dom.mjs";
-import { createTranslator, t, tn as activeTn } from "../public/js/i18n.js";
-import { routeForPath } from "../public/js/router.js";
-import { BOARDS } from "../public/js/boards.js";
-import {
-  createRemoveSavedBoard, createSavedBoardFilter, removeSavedBoard, removedSavedMessage,
-  savedEmptyText, savedListPath,
-} from "../public/js/saved-boards.js";
+import { t } from "../public/js/i18n.js";
 import {
   attachPollHelpers, createPollPreview, duplicatePollSlots, refreshPollHelpers,
 } from "../public/js/poll-preview.js";
@@ -41,85 +35,11 @@ import { call, now, seedUser } from "./helpers/seed.mjs";
 
 const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const NEW_KEYS = [
-  "saved.filterLabel", "saved.allBoards", "saved.boardEmpty", "saved.removeBoard", "saved.removeBoardConfirm",
-  "saved.removedBoard.one", "saved.removedBoard.other", "composer.pollDuplicate", "composer.pollPreview",
+  "composer.pollDuplicate", "composer.pollPreview",
   "composer.pollPreviewEmpty", "online.staff", "online.members",
 ];
 
-// ---- F1 ---------------------------------------------------------------
-
-test("saved boards: /bookmarks?board= routes valid slugs only", () => {
-  assert.deepEqual(routeForPath("/bookmarks", "?board=help"), { name: "bookmarks", board: "help" });
-  assert.deepEqual(routeForPath("/bookmarks", "?board=nope"), { name: "bookmarks" });
-  assert.deepEqual(routeForPath("/bookmarks", "?board=__proto__"), { name: "bookmarks" });
-  assert.deepEqual(routeForPath("/bookmarks", ""), { name: "bookmarks" });
-});
-
-test("saved boards: list paths carry a valid board and an encoded cursor", () => {
-  assert.equal(savedListPath(), "/api/me/bookmarks");
-  assert.equal(savedListPath("help"), "/api/me/bookmarks?board=help");
-  assert.equal(savedListPath("help", "10_5"), "/api/me/bookmarks?board=help&before=10_5");
-  assert.equal(savedListPath("bogus", "10_5"), "/api/me/bookmarks?before=10_5");
-  assert.equal(savedListPath("constructor"), "/api/me/bookmarks");
-});
-
-test("saved boards: chips link every board with the active one marked", () => {
-  const document = makeFakeDocument();
-  const nav = createSavedBoardFilter(document, "help");
-  assert.equal(nav.getAttribute("aria-label"), t("saved.filterLabel"));
-  const chips = [...nav.children];
-  assert.equal(chips.length, BOARDS.length + 1);
-  assert.equal(chips[0].textContent, t("saved.allBoards"));
-  assert.equal(chips[0].href, "/bookmarks");
-  const current = chips.filter((chip) => chip.getAttribute("aria-current") === "page");
-  assert.equal(current.length, 1);
-  assert.equal(current[0].href, "/bookmarks?board=help");
-  assert.ok(chips.every((chip) => chip.getAttribute("data-app-link") === ""));
-  const all = createSavedBoardFilter(document, undefined);
-  assert.equal(all.children[0].getAttribute("aria-current"), "page");
-  const shared = createSavedBoardFilter(document, "help", { withAll: false });
-  assert.equal(shared.children.length, BOARDS.length, "no All boards chip in the shared row");
-  assert.ok([...shared.children].every((chip) => chip.href !== "/bookmarks"));
-});
-
-test("saved boards: remove button + empty text name the board", () => {
-  const document = makeFakeDocument();
-  const button = createRemoveSavedBoard(document, "help");
-  assert.equal(button.tagName, "BUTTON");
-  assert.equal(button.type, "button");
-  assert.equal(button.dataset.action, "remove-saved-board");
-  assert.equal(button.dataset.board, "help");
-  assert.equal(button.textContent, t("saved.removeBoard", { board: t("boards.helpLabel") }));
-  assert.equal(savedEmptyText(undefined), t("feed.bookmarksEmpty"));
-  assert.equal(savedEmptyText("showcase"), t("saved.boardEmpty", { board: t("boards.showcaseLabel") }));
-});
-
-test("saved boards: removal asks first; no / bad board sends nothing", async () => {
-  const calls = [];
-  const api = async (path, init) => { calls.push([path, init]); return { ok: true, removed: 3 }; };
-  assert.equal(await removeSavedBoard({ api, confirm: () => false, board: "help" }), null);
-  assert.equal(await removeSavedBoard({ api, confirm: () => true, board: "nope" }), null);
-  assert.equal(calls.length, 0);
-  let asked = "";
-  const removed = await removeSavedBoard({ api, confirm: (text) => { asked = text; return true; }, board: "help" });
-  assert.equal(removed, 3);
-  assert.equal(asked, t("saved.removeBoardConfirm", { board: t("boards.helpLabel") }));
-  assert.deepEqual(calls, [["/api/me/bookmarks?board=help", { method: "DELETE" }]]);
-  assert.equal(removedSavedMessage(3), activeTn("saved.removedBoard", 3));
-  const en = JSON.parse(read("public/locales/en.json"));
-  const { tn } = createTranslator("en", en, en);
-  assert.equal(tn("saved.removedBoard", 1), "removed 1 saved post.");
-  assert.equal(tn("saved.removedBoard", 3), "removed 3 saved posts.");
-});
-
-test("saved boards: feed.js wires chips, the remove action and board-aware paging", () => {
-  const feed = read("public/js/routes/feed.js");
-  // Trim list #5: one filter row with the folder chips, no second "All".
-  assert.match(feed, /createSavedBoardFilter\(document, board, \{ withAll: false \}\)/);
-  assert.match(feed, /"remove-saved-board": async/);
-  assert.match(feed, /savedListPath\(board, button\.dataset\.before\)/);
-  assert.match(read("public/js/app.js"), /renderBookmarksRoute\(route, context, version\)/);
-});
+// F1 (saved posts by board) was removed on 2026-12-15.
 
 // ---- F2 ---------------------------------------------------------------
 
@@ -259,7 +179,7 @@ test("who's online: an invisible owner never reaches the roster, so Staff can't 
 // ---- shared pins --------------------------------------------------------
 
 test("wave 36: the new client modules store nothing on the device", () => {
-  for (const path of ["public/js/saved-boards.js", "public/js/poll-preview.js", "public/js/who-online-groups.js"]) {
+  for (const path of ["public/js/poll-preview.js", "public/js/who-online-groups.js"]) {
     assert.doesNotMatch(read(path), /localStorage|sessionStorage|indexedDB|document\.cookie/, path);
   }
   assert.doesNotMatch(read("public/js/poll-preview.js"), /api\(|fetch\(/);

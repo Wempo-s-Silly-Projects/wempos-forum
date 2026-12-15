@@ -49,7 +49,8 @@ test("router: /bookmarks?folder=<id> opens a folder; junk degrades to the whole 
   for (const junk of ["?folder=abc", "?folder=0", "?folder=-1", "?folder=1234567890123456", "?folder=__proto__"]) {
     assert.deepEqual(routeForPath("/bookmarks", junk), { name: "bookmarks" }, junk);
   }
-  assert.deepEqual(routeForPath("/bookmarks", "?board=help"), { name: "bookmarks", board: "help" });
+  // Saved boards left on 2026-12-15: ?board= is ignored.
+  assert.deepEqual(routeForPath("/bookmarks", "?board=help"), { name: "bookmarks" });
 });
 
 test("folder paths and the advisory name check mirror the server", () => {

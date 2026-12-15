@@ -160,7 +160,8 @@ export const DM_IMAGE_TOKEN_PATTERN = /^\[img:[0-9a-f-]{36}\]$/;
 
 export const PRIVATE_NOTES_MAX = 1000;
 
-export const SAVED_SEARCH_NAME_MAX_CHARS = 40;
+// Saved searches were removed (2026-12-15); the saved_searches rows stay in
+// the database and in the owner's export, capped here.
 export const SAVED_SEARCHES_MAX = 20;
 
 export const POST_SUMMARY_MAX_CHARS = 280;

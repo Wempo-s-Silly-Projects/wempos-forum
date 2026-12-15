@@ -38,7 +38,14 @@ The live version is shown at <https://wempos-forum.com/api/version>.
   database and still show up in your own **Download my data** file.
 - The **Hide strong language** setting in Appearance (the per-browser blur)
   is gone, since the word filter covers those words now.
-
+- **Saved searches.** The "Save this search" panel on the search results
+  page and the `/api/me/saved-searches` routes are gone. Searches you'd
+  already saved stay in the database and still come with **Download my
+  data**.
+- **Saved boards.** The per-board chips on the Saved posts page and the
+  "Remove all saved from <board>" button are gone, along with
+  `DELETE /api/me/bookmarks?board=` and the `?board=` filter on the saved
+  list. Folders still sort your saved posts.
 - **ALTCHA** is gone, along with its `/api/altcha/challenge` route, the
   per-form check under every composer, the `altcha-lib` dependency and the
   `altcha_spent` table (migration 0103). `CAPTCHA` is now `anubis` (default)

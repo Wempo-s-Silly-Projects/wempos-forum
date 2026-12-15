@@ -51,7 +51,6 @@ import { appendPostList } from "../render.js";
 import { maskSpoilers } from "../markdown.js";
 import { appendHighlighted } from "../search-highlight.js";
 import { createSearchFilters, searchApiPath } from "../search-filters.js";
-import { createSavedSearches, loadSavedSearches } from "../saved-searches.js";
 import { BOARDS, BOARD_BY_SLUG, composerBoardChoices } from "../boards.js";
 import { homepageInterests, homepageIntro } from "../home-intro.js";
 import { t } from "../i18n.js";
@@ -78,14 +77,9 @@ import { createFeedViews, feedViewEmptyText, feedViewQuery } from "../feed-views
 import { numberSuggestionCards } from "../suggestion-rank.js";
 import { createFeedEnd, reachedFeedEnd } from "../feed-end.js";
 import { createSavedSearch } from "../saved-search.js";
-import {
-  createRemoveSavedBoard,
-  createSavedBoardFilter,
-  removedSavedMessage,
-  removeSavedBoard,
-  savedEmptyText,
-  savedListPath,
-} from "../saved-boards.js";
+
+// The saved list's API path for one page (the cursor is optional).
+const savedListPath = (before) => "/api/me/bookmarks" + (before ? "?before=" + encodeURIComponent(before) : "");
 
 // Suggestions board (v2.4.1): the /suggestions route reuses the feed UI, so
 // its composer tags root posts with board=suggestions (form dataset flag read
@@ -132,12 +126,6 @@ function renderHomeContent(session, data, route) {
     addText(document, main, "p", t("feed.searchResultsFor", { query: route.query }), "muted");
     // Wave 5.36: date-range and sort chips (shareable via ?since=&sort=).
     main.append(createSearchFilters(document, route));
-    // v5.48: saved searches — signed-in members only, owner-only list.
-    if (session.user) {
-      const savedPanel = createSavedSearches(document, { query: route.query });
-      main.append(savedPanel);
-      loadSavedSearches(savedPanel);
-    }
     renderSearchResults(main, data.search, route.query);
     return;
   }
@@ -504,13 +492,11 @@ async function renderShowcaseGallery() {
 
 // Bookmarks (C4): the private "Saved" page — the member's own saved list.
 // Guests get a sign-in prompt (the API 401s the private list regardless).
-// Wave 36: board chips + "Remove all saved from <board>" (saved-boards.js).
-function appendOlderSaved(board, nextBefore, folder) {
+function appendOlderSaved(nextBefore, folder) {
   const older = element("button", "button button-secondary", t("feed.loadOlderSaved"));
   older.type = "button";
   older.dataset.action = "load-more-bookmarks";
   older.dataset.before = String(nextBefore);
-  if (board) older.dataset.board = board;
   if (folder) older.dataset.folder = String(folder);
   main.append(older);
 }
@@ -525,14 +511,10 @@ function decorateSaved(folderId) {
     onAdd: folderAdder({ folders: savedFolders, setMessage }),
   });
 }
-// Trim list #5: folder and board chips share one filter row. "All saved" is
-// the one way back to the whole list, so the board chips drop their own
-// "All boards", and it is not lit while a board is chosen.
-function createSavedFilterRow(folders, folderId, board) {
+// The folder chips row; "All saved" leads back to the whole list.
+function createSavedFilterRow(folders, folderId) {
   const row = element("div", "saved-filters");
-  const folderNav = createFolderFilter(document, folders, folderId);
-  if (board) folderNav.querySelector('[aria-current="page"]')?.removeAttribute("aria-current");
-  row.append(folderNav, createSavedBoardFilter(document, board, { withAll: false }));
+  row.append(createFolderFilter(document, folders, folderId));
   return row;
 }
 async function renderFolderRoute(route, version) {
@@ -541,11 +523,11 @@ async function renderFolderRoute(route, version) {
   savedFolders = folders;
   addHeading(main, data.folder.name, 2);
   addText(document, main, "p", t("feed.savedPrivate"), "muted");
-  main.append(createSavedFilterRow(folders, route.folder, null));
+  main.append(createSavedFilterRow(folders, route.folder));
   main.append(createFolderManage(document, data.folder));
   appendPostList(main, data.posts, document, state.currentUser, t("folders.empty"));
   decorateSaved(route.folder);
-  if (data.nextBefore) appendOlderSaved(null, data.nextBefore, route.folder);
+  if (data.nextBefore) appendOlderSaved(data.nextBefore, route.folder);
 }
 async function renderBookmarksRoute(route, context, version) {
   if (!context.session.user) {
@@ -560,23 +542,21 @@ async function renderBookmarksRoute(route, context, version) {
     await renderFolderRoute(route, version);
     return;
   }
-  const board = route?.board;
-  const [data, folders] = await Promise.all([api(savedListPath(board)), loadSavedFolders()]);
+  const [data, folders] = await Promise.all([api(savedListPath()), loadSavedFolders()]);
   if (version !== state.renderVersion) return;
   savedFolders = folders;
   addHeading(main, t("feed.savedTitle"), 2);
   // Privacy note: this list belongs to the signed-in account.
   addText(document, main, "p", t("feed.savedPrivate"), "muted");
-  main.append(createSavedFilterRow(folders, null, board));
-  if (board && data.bookmarks.length) main.append(createRemoveSavedBoard(document, board));
+  main.append(createSavedFilterRow(folders, null));
   // L2 wave: full-text search over the saved cards on the page (MiniSearch).
   if (data.bookmarks.length) main.append(createSavedSearch(document, main));
   appendPostList(main, data.bookmarks, document, context.session.user,
-    savedEmptyText(board));
+    t("feed.bookmarksEmpty"));
   decorateSaved(null);
   // Pagination (fix round 1): the composite (bookmarked_at, id) cursor.
   if (!data.nextBefore || data.bookmarks.length !== 20) return;
-  appendOlderSaved(board, data.nextBefore);
+  appendOlderSaved(data.nextBefore);
 }
 async function loadMorePosts(button) {
   // Board-aware (v2.4.1): the suggestions route's button carries dataset.board
@@ -705,30 +685,16 @@ export const ACTIONS = {
       appendPostList(main, page.posts, document, state.currentUser, t("folders.empty"));
       decorateSaved(folder);
       button.remove();
-      if (page.nextBefore) appendOlderSaved(null, page.nextBefore, folder);
+      if (page.nextBefore) appendOlderSaved(page.nextBefore, folder);
       return;
     }
-    const board = button.dataset.board;
-    const older = await api(savedListPath(board, button.dataset.before));
+    const older = await api(savedListPath(button.dataset.before));
     appendPostList(main, older.bookmarks, document, state.currentUser,
-      savedEmptyText(board));
+      t("feed.bookmarksEmpty"));
     decorateSaved(null);
     button.remove();
     if (!older.nextBefore || older.bookmarks.length !== 20) return;
-    appendOlderSaved(board, older.nextBefore);
-  },
-  "remove-saved-board": async (button) => {
-    button.disabled = true;
-    try {
-      const removed = await removeSavedBoard({
-        api, confirm: (text) => window.confirm(text), board: button.dataset.board,
-      });
-      if (removed === null) return;
-      await state.renderRoute(state.activeRoute);
-      setMessage(removedSavedMessage(removed));
-    } finally {
-      button.disabled = false;
-    }
+    appendOlderSaved(older.nextBefore);
   },
 };
 

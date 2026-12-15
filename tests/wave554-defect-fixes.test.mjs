@@ -167,20 +167,7 @@ test("M1: the guarded reply INSERT is served by indexes (no table scan)", async 
   }
 });
 
-// ---------------------------------------------------------------- L1
-
-const saveSearch = (w, body) =>
-  call(w.env, "/api/me/saved-searches", { method: "POST", body, session: w.session("alice") });
-
-test("L1: saved-search name and q refuse every C0 control with a 400", async () => {
-  const w = await world();
-  for (const bad of ["a\u0000b", "a\nb", "a\tb", "a\u001fb", "a\u007fb"]) {
-    assert.equal((await saveSearch(w, { name: bad, q: "cats" })).status, 400, "name " + JSON.stringify(bad));
-    assert.equal((await saveSearch(w, { name: "ok", q: bad })).status, 400, "q " + JSON.stringify(bad));
-  }
-  assert.equal(count(w.db, "saved_searches"), 0);
-  assert.equal((await saveSearch(w, { name: "cats", q: "cats" })).status, 201);
-});
+// L1 (note and saved-search control characters) left with both features on 2026-12-15.
 
 // ---------------------------------------------------------------- L2
 
