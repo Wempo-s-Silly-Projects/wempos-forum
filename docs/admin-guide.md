@@ -10,7 +10,7 @@ overview. thanks for helping keep the forum chill :3
 | Role | Can do |
 |---|---|
 | User | Read, post, reply, react, chat, report |
-| Admin | Everything a user can, plus the moderation desk, posting on the Updates board, marking suggestions resolved or declined, pinning and locking posts, slow mode, admin picks |
+| Admin | Everything a user can, plus the moderation desk, posting on the Updates board, marking suggestions resolved or declined, pinning and locking posts, and slow mode |
 | Owner | Everything an admin can, plus promoting members to admin and demoting admins |
 
 Notes:
@@ -57,7 +57,6 @@ the entry. Its sections:
   conversation**. Read them in the DM log, then resolve.
 - **AutoMod** — everything AutoMod did, with its reason. Restore a hide right
   there; lift an AutoMod ban from **Bans & users** like any other ban.
-- **Admin picks** — a log of every admin pick and unpick, newest first.
 - **Branding** — the forum's name, tagline and footer. An empty box goes back
   to the default.
 - **Visits** — the private visit totals: visits per day, the most visited
@@ -87,11 +86,6 @@ On a post, admins get a **Admin** menu inside **More**:
   replies carry on, and unlocking brings replies back. You can add an
   optional reason (up to 200 characters, one line). The reason and who
   locked the post are shown to admins only.
-- **Make admin pick** (public Showcase posts only): the post is shown as
-  **Admin pick ⭐** at the top of the Showcase gallery. The newest pick
-  wins; a pick that is later hidden, or whose author is banned, stops
-  showing on its own. Every pick and unpick goes in
-  the desk's **Admin picks** log.
 - **Suggestion status** (Suggestions board): mark an idea resolved or
   declined, or reopen it.
 - **Slow mode**: one reply every 30 seconds, 1 minute, 5 minutes or

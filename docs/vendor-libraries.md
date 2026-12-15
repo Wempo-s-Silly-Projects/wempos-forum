@@ -152,7 +152,6 @@ committed or deployed. (`pnpm vendor:fetch` runs it on its own.)
 | [prismjs](https://www.jsdelivr.com/package/npm/prismjs?version=1.30.0) | 1.30.0 | MIT | `prism-command-line.min.js` |
 | [punycode](https://www.jsdelivr.com/package/npm/punycode?version=2.3.1) | 2.3.1 | MIT | `punycode/punycode.es6.js` |
 | [qrcode-generator](https://www.jsdelivr.com/package/npm/qrcode-generator?version=2.0.4) | 2.0.4 | MIT | `qrcode-generator/qrcode.mjs` |
-| [rough-notation](https://www.jsdelivr.com/package/npm/rough-notation?version=0.5.1) | 0.5.1 | MIT | `rough-notation.iife.js` |
 | [screenfull](https://www.jsdelivr.com/package/npm/screenfull?version=6.0.2) | 6.0.2 | MIT | `screenfull.js` |
 | [signature_pad](https://www.jsdelivr.com/package/npm/signature_pad?version=5.1.5) | 5.1.5 | MIT | `signature_pad.umd.min.js` |
 | [splitting](https://www.jsdelivr.com/package/npm/splitting?version=1.1.0) | 1.1.0 | MIT | `splitting.min.js` |

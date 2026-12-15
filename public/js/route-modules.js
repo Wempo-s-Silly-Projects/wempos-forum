@@ -81,7 +81,7 @@ export const ACTION_OWNERS = owners({
   pages: ["save-forum-rules"],
   notifications: ["open-notification", "open-notification-thread", "mark-notifications-read"],
   admin: ["member-peek", "report-claim", "report-release", "member-note-delete", "post-restore",
-    "thread-pin", "thread-unpin", "thread-lock", "thread-unlock", "staff-pick", "staff-unpick", "gif-approve",
+    "thread-pin", "thread-unpin", "thread-lock", "thread-unlock", "gif-approve",
     "gif-reject", "resolve-profile-report", "resolve-dm-report", "css-approve", "css-reject", "chat-delete",
     "dm-delete"],
   reports: ["report", "close-report", "report-profile"],

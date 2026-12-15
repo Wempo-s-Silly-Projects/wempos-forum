@@ -92,9 +92,6 @@ floor: 322 (was 338).
 | `/llms.txt` | api/feeds.mjs:158 | static: branding, boards, public docs only — no post or member read | sweep (guest); wave 5.42 staff/owner pass |
 | RSS `<link rel=alternate>` in every head | api/seo.mjs:228 | URLs only | wave534-feeds |
 | New chip (`isNew` on every post) | api/core/shapers.mjs:48 | rides only posts already visible; boolean computed in SQL, `created_at` never sent | wave535-week |
-| Staff pick flag (`staffPick` on every post) | api/core/shapers.mjs:52 | rides only posts already visible (newest pick) | wave535-week |
-| Staff pick of the week (gallery) | api/traditions.mjs:95 | H B K re-checked per read; hidden off for staff; an older pick never stands in | sweep (hidden newest pick over an older block-paired pick); wave 5.42 staff/owner pass |
-| Staff pick writes `/api/admin/threads/:id/staff-pick` | api/staff-picks.mjs:81 | S (requireStaff + CSRF), only a public, unbanned Showcase root | wave535-week |
 | Invite claim `POST /api/me/invite` | api/invites.mjs:78 | B K at claim (inviter unbanned, no pair), once per new account; ignored claims answer the same | wave534-invites |
 | `session.user.invitedBy` | api/session.mjs:121 (api/invites.mjs:68) | O (own row), B K read-time | wave534-invites |
 | Invite bell label ("Your friend X joined…") | api/notifications.mjs:125 | B K on the named actor read-time (list + badge) | sweep (bell rows naming each actor); F2 pin; positive control |
@@ -191,7 +188,6 @@ staff-only sweep, which also checks staff do read the store.
 | Recent-posts peek `/api/admin/users/:id/recent-posts` | api/mod-tools.mjs:73 |
 | Avatar, attachment, GIF, CSS queues | api/avatars.mjs:134, api/attachments.mjs:426, api/gifs.mjs:249, api/profiles.mjs:422 |
 | Word filter `/api/admin/filter` | api/filterstore.mjs:91 |
-| Staff-pick mod log `/api/admin/staff-picks` (v5.35) | api/staff-picks.mjs:93 |
 | Staff notes `/api/admin/members/:id/notes` (v5.43) | api/staff-tools.mjs:158 |
 | Report claims in the post-report queue (v5.43) | api/reports.mjs:77 |
 | Thread-lock desk read `/api/admin/threads/:id/lock` (v5.51; the reason lives here only) | api/thread-locks.mjs:105 |

@@ -137,7 +137,6 @@ export const VENDOR_PINS = Object.freeze([
   ["punycode/punycode.es6.js", "punycode@2.3.1/punycode.es6.js", "sha384-PFc26wvBRRy6a4xfJ9oTzm3i3yklyXvLykadL6eLk0UhW2jVTtV7QfZqtC0AEoEl", "MIT"],
   ["purify.min.js", "dompurify@3.5.0/dist/purify.min.js", "sha384-DOUwTXbuiiQxlONuue5N42674XXDfjIJ/LTPtJMZ2ZV1Ir4NRQ3OnM/yM505YQAc", "MPL-2.0 OR Apache-2.0"],
   ["qrcode-generator/qrcode.mjs", "qrcode-generator@2.0.4/dist/qrcode.mjs", "sha384-xHtsZTi0cOhTiha4kloGDUR5e5A8ixkKsF1Mmpqq3tkDpAhkA4YOKIDua/Tc0Ecd", "MIT"],
-  ["rough-notation.iife.js", "rough-notation@0.5.1/lib/rough-notation.iife.js", "sha384-IW2mAEaBUcGJfuKi7uhlzpZGhnDDnjI9NLtADxl9xKV6VJPzuuIqhIKyLwiAuRmu", "MIT"],
   ["screenfull.js", "screenfull@6.0.2/index.js", "sha384-EKMEd0IdeETu9GGRB11UiL4h2UkGpi9TZjjroyWonqXcdDVZ2/59WCtoY2cMxzwl", "MIT"],
   ["signature_pad.umd.min.js", "signature_pad@5.1.5/dist/signature_pad.umd.min.js", "sha384-uQF/wqZ25wRTMSLxdkgnjM/tifSkibu02bUM2GsUk5i8t/SXexmj/JoGblEi/2di", "MIT"],
   ["simplewebauthn-browser/helpers/base64URLStringToBuffer.js", "@simplewebauthn/browser@14.0.0/esm/helpers/base64URLStringToBuffer.js", "sha384-uCisaYDRTuWK5mwDpdnDjxV+On03gURa62SJA4hxiFlnXU0envV6XZKMovcQixIi", "MIT"],

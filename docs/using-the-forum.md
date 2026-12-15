@@ -269,8 +269,6 @@ avatars and profile CSS are reviewed by the admins before they show publicly.
 
 ## Community traditions
 
-- **Admin pick**: admins can choose one Showcase post as the **Admin pick ⭐**.
-  It sits at the top of the Showcase gallery.
 - **Leaderboard**: the top ten contributors of all time.
 - **Rules**: the house rules. please read them, they're short!
 

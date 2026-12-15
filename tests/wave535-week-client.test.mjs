@@ -18,32 +18,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// v5.35 client: the "New 👋" chip, the staff-pick control on showcase roots,
-// the pick pinned atop the showcase gallery,
-// the desk's staff-pick log, and every new string in all 74 locales. (The
-// /week page and the home "Newest members" list that shipped with them were
-// removed 2026-12-15; the tests below pin that they stay gone.)
+// v5.35 client: the "New 👋" chip and the showcase gallery. (The /week page, the home "Newest members" list and the
+// staff picks that shipped with them were removed 2026-12-15; the tests below
+// pin that they stay gone.)
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { routeForPath } from "../public/js/router.js";
 import { createPostCard } from "../public/js/render.js";
 import { createShowcaseGallery } from "../public/js/traditions.js";
-import { createStaffPickLog } from "../public/js/desk/staff-picks.js";
 import { countByClass, makeFakeDocument } from "./helpers/fake-dom.mjs";
 
 const source = (path) => readFileSync(new URL("../public/js/" + path, import.meta.url), "utf8");
-const links = (node, out = []) => {
-  if (node.tagName === "A") out.push(node.href);
-  for (const child of node.childNodes || []) links(child, out);
-  return out;
-};
-
-const NEW_KEYS = [
-  "staffPick.label", "staffPick.pick", "staffPick.unpick", "staffPick.picked",
-  "staffPick.unpicked", "admin.section.staffPicks", "admin.lede.staffPicks", "admin.noStaffPicks",
-  "admin.staffPickLogPick", "admin.staffPickLogUnpick",
-];
 
 test("/week is gone: no route, so the worker answers an honest 404", () => {
   assert.deepEqual(routeForPath("/week"), { name: "not-found" });
@@ -60,72 +46,33 @@ test("New chip: a new author's card carries it, an older author's does not", () 
   assert.equal(countByClass(card(undefined), "role-badge-new"), 0);
 });
 
-test("staff-pick control: staff on a public showcase root only, label follows staffPick", () => {
-  const post = (extra) => ({ id: 9, body: "b", createdAt: "2026-11-21T00:00:00Z", visibility: "public",
-    board: "showcase", parent: null, author: { id: 2, username: "ann", role: null }, ...extra });
+test("no staff-pick control: staff on a public showcase root get no pick button", () => {
+  const post = { id: 9, body: "b", createdAt: "2026-11-21T00:00:00Z", visibility: "public",
+    board: "showcase", parent: null, author: { id: 2, username: "ann", role: null } };
   const actionsOf = (node, out = []) => {
     if (node.dataset?.action) out.push(node.dataset.action);
     for (const child of node.childNodes || []) actionsOf(child, out);
     return out;
   };
   const staff = { id: 1, username: "boss", role: "owner" };
-  assert.ok(actionsOf(createPostCard(post({}), makeFakeDocument(), staff)).includes("staff-pick"));
-  assert.ok(actionsOf(createPostCard(post({ staffPick: true }), makeFakeDocument(), staff)).includes("staff-unpick"));
-  assert.ok(!actionsOf(createPostCard(post({}), makeFakeDocument(), { id: 3, username: "m", role: null })).some((a) => a.startsWith("staff-")));
-  assert.ok(!actionsOf(createPostCard(post({ board: "general" }), makeFakeDocument(), staff)).some((a) => a.startsWith("staff-")));
-  assert.ok(!actionsOf(createPostCard(post({ visibility: "hidden" }), makeFakeDocument(), staff)).some((a) => a.startsWith("staff-")));
+  assert.ok(!actionsOf(createPostCard(post, makeFakeDocument(), staff)).some((a) => a.startsWith("staff-")));
 });
 
-test("the showcase gallery pins the staff pick on top with its label, and never twice", () => {
+test("the showcase gallery shows every item once, with no staff-pick tile", () => {
   const items = [{ id: 2, body: "two", authorName: "b", image: { id: "i2", version: "v1" } },
     { id: 1, body: "one", authorName: "a", image: { id: "i1", version: "v1" } }];
-  const grid = createShowcaseGallery(makeFakeDocument(), items, { id: 1, excerpt: "one", authorName: "a", image: { id: "i1", version: "v1" } });
-  assert.equal(countByClass(grid, "staff-pick-label"), 1);
-  assert.equal(countByClass(grid, "gallery-tile"), 2, "the pick is not repeated below");
-  assert.ok(grid.children[0].classList.contains("staff-pick-tile"));
-  assert.equal(countByClass(createShowcaseGallery(makeFakeDocument(), items), "staff-pick-label"), 0);
-  // A pick without an image still shows (as a text tile).
-  const textOnly = createShowcaseGallery(makeFakeDocument(), [], { id: 7, excerpt: "words", authorName: "a", image: null });
-  assert.equal(countByClass(textOnly, "staff-pick-tile"), 1);
+  const grid = createShowcaseGallery(makeFakeDocument(), items);
+  assert.equal(countByClass(grid, "gallery-tile"), 2);
+  assert.equal(countByClass(grid, "staff-pick-tile"), 0);
+  assert.equal(countByClass(createShowcaseGallery(makeFakeDocument(), []), "empty-state"), 1);
 });
 
-test("desk staff-pick log: one row per entry, empty state otherwise", () => {
-  const log = createStaffPickLog([
-    { id: 2, action: "unpick", postId: 9, actor: "boss", createdAt: "2026-11-21T00:00:00Z" },
-    { id: 1, action: "pick", postId: 9, actor: null, createdAt: "2026-11-20T00:00:00Z" },
-  ], makeFakeDocument());
-  assert.equal(countByClass(log, "staff-pick-entry"), 2);
-  assert.deepEqual(links(log), ["/posts/9", "/posts/9"]);
-  assert.equal(countByClass(createStaffPickLog([], makeFakeDocument()), "empty-state"), 1);
-});
-
-test("wiring: nothing renders or links /week or newest members, desk acts on staff picks", () => {
+test("wiring: nothing renders or links /week or newest members, no staff-pick wiring left", () => {
   for (const path of ["app.js", "routes/pages.js", "routes/feed.js", "nav-items.js", "route-modules.js", "router.js"]) {
     assert.doesNotMatch(source(path), /renderWeekRoute|\/api\/week|"\/week"|createWeekLink|week\.js/, path);
   }
   const feed = source("routes/feed.js");
   assert.doesNotMatch(feed, /\/api\/members\/newest|newest-members|home-highlights/);
   const admin = source("routes/admin.js");
-  assert.match(admin, /"staff-pick": async/);
-  assert.match(admin, /"staff-unpick": async/);
-  assert.match(admin, /staff-pick", \{ method: "POST" \}/);
-  assert.match(admin, /staff-pick", \{ method: "DELETE" \}/);
-  assert.match(admin, /slug: "staff-picks"/);
-});
-
-test("every v5.35 string exists in all 74 locales, translated", () => {
-  const dir = new URL("../public/locales/", import.meta.url);
-  const files = readdirSync(dir).filter((name) => name.endsWith(".json"));
-  assert.equal(files.length, 74);
-  const en = JSON.parse(readFileSync(new URL("en.json", dir), "utf8"));
-  for (const key of NEW_KEYS) assert.ok(en[key], "en " + key);
-  for (const file of files.filter((name) => name !== "en.json")) {
-    const table = JSON.parse(readFileSync(new URL(file, dir), "utf8"));
-    let same = 0;
-    for (const key of NEW_KEYS) {
-      assert.ok(typeof table[key] === "string" && table[key].trim(), file + " " + key);
-      if (table[key] === en[key]) same += 1;
-    }
-    assert.ok(same <= 2, file + ": " + same + " v5.35 strings left in English");
-  }
+  assert.doesNotMatch(admin, /staff-pick|staffPick|StaffPick/);
 });

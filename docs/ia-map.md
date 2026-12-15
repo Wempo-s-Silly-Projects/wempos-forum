@@ -73,7 +73,7 @@ Legend:
 | Tag index `/tags` | One chip per tag | `routes/pages.js` `renderTagsRoute`, `tags.js` `createTagIndex` | G M | In Browse (trim list gap 1) |
 | Tag `/tag/<slug>` | Thread rows, load more | `routes/pages.js:89`, `tags.js:126-160` | G M | Reached from tag chips and the `/tags` index |
 | Leaderboard, Rules | — | `routes/pages.js` | G M | The Deleted posts page (`/archive`) was removed 2026-12-15 |
-| Moderation desk `/admin/*` | Sections (reports, appeals, automod, media, chat log, members, staff tools, tags, staff picks, rules, CSS) | `routes/admin.js`, `desk/*.js` | S | |
+| Moderation desk `/admin/*` | Sections (reports, appeals, automod, media, chat log, members, staff tools, tags, rules, CSS) | `routes/admin.js`, `desk/*.js` | S | |
 
 ## 4. Thread page `/posts/<id>` (v5.54 inventory)
 
@@ -100,7 +100,7 @@ Rendered top to bottom by `routes/post.js:66-183`; the root card by
 | 16 | Edit / Delete | `render.js:419-447` | A | 0 | |
 | 17 | Subscribe | `render.js:454-468` | M | 0 | |
 | 18 | Mute thread | `render.js:472-482` | M | 0 | |
-| 19 | Pin, Lock, Staff pick, Resolve/Decline/Reopen | `render.js:530-575` | S | 0 | |
+| 19 | Pin, Lock, Resolve/Decline/Reopen | `render.js:530-575` | S | 0 | |
 | 20 | Save as text | `post.js:72-73` | G M | 0 | |
 | 21 | Slow-mode note | `post.js:76` | G M | 0 | |
 | 22 | Slow-mode form | `post.js:79-81` | S | 0 | full form always open |
@@ -138,7 +138,7 @@ form and the tag editor as separate blocks.
   - Sharing: Copy link, Open post link
   - This post: Edit, Delete, Report, Edit tags (a collapsed disclosure holding
     the tag editor)
-  - **Staff** (nested disclosure, staff only): Pin, Lock, Staff pick,
+  - **Staff** (nested disclosure, staff only): Pin, Lock,
     Resolve/Decline/Reopen, slow-mode form
 - Collapsed by default: More, Staff, Edit tags, edit history (already),
   outline (already; its existing remembered key is reused, no new key).

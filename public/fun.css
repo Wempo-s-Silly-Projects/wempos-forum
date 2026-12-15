@@ -26,9 +26,6 @@
 .fun-confetti-canvas { position: fixed; inset: 0; z-index: 50; width: 100%; height: 100%; pointer-events: none; }
 .fun-badge-card { display: inline-flex; align-items: center; gap: 0.5rem; transform-style: preserve-3d; }
 .fun-badge-art { display: inline-block; flex: none; width: 2.25rem; height: 2.25rem; }
-/* rough-notation's dash keyframes (its inline <style> is refused by the CSP). */
-@keyframes rough-notation-dash { to { stroke-dashoffset: 0; } }
-.fun-static-underline { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.2em; }
 .fun-hero-wave .char { display: inline-block; animation: fun-hero-wave 0.6s ease-out both; animation-delay: calc(var(--char-index) * 30ms); }
 .fun-hero-wave .whitespace { display: inline; }
 @keyframes fun-hero-wave { 0% { transform: translateY(0); } 40% { transform: translateY(-0.15em); } 100% { transform: translateY(0); } }

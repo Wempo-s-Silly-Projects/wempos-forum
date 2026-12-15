@@ -26,7 +26,6 @@
 import { state } from "../state.js";
 import { celebrateMilestone } from "./confetti.js";
 import { decorateBadges } from "./badge-art.js";
-import { highlightLabels } from "./highlight.js";
 import { typeHeroHeadline } from "./hero.js";
 import { chimeForUnread } from "./sounds.js";
 import { installEasterEggs } from "./eggs.js";
@@ -58,7 +57,7 @@ export async function enhanceFunView(root, env = defaultFunEnv()) {
   const settings = readFunSettings(env.storage);
   if (!FUN_KEYS.some((key) => settings[key])) return;
   ensureFunStyles(env.doc);
-  const effects = [celebrateMilestone, decorateBadges, highlightLabels, typeHeroHeadline];
+  const effects = [celebrateMilestone, decorateBadges, typeHeroHeadline];
   await Promise.all(effects.map((effect) => Promise.resolve().then(() => effect(root, env)).catch(() => null)));
 }
 

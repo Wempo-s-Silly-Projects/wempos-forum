@@ -40,7 +40,6 @@ const settings = await import("../public/js/fun/settings.js");
 const loader = await import("../public/js/fun/loader.js");
 const confetti = await import("../public/js/fun/confetti.js");
 const badgeArt = await import("../public/js/fun/badge-art.js");
-const highlight = await import("../public/js/fun/highlight.js");
 const hero = await import("../public/js/fun/hero.js");
 const sounds = await import("../public/js/fun/sounds.js");
 const eggs = await import("../public/js/fun/eggs.js");
@@ -125,7 +124,6 @@ const badgeRoot = (total) => {
 const VENDORED = {
   "public/js/vendor/confetti.browser.js": "canvas-confetti 1.9.4",
   "public/js/vendor/lottie_light.min.js": "lottie-web 5.13.0",
-  "public/js/vendor/rough-notation.iife.js": "rough-notation 0.5.1",
   "public/js/vendor/vanilla-tilt.min.js": "vanilla-tilt 1.8.1",
   "public/js/vendor/typeit.umd.js": "typeit 8.8.7",
   "public/js/vendor/splitting.min.js": "splitting 1.1.0",
@@ -137,7 +135,6 @@ const VENDORED = {
 const VENDOR_SHA256 = {
   "public/js/vendor/confetti.browser.js": "49f4bcbc56e7ceb5c3d25d13db1d0da965b6cd1c8a54a707bb055be0685b0a95",
   "public/js/vendor/lottie_light.min.js": "9588432bec30c8ef8200bac4a67d8aaad881047bc2a6c9fa624d90ec96402410",
-  "public/js/vendor/rough-notation.iife.js": "f90aa0090e361ff48694b74e0319e109856decb3e757c280dfe25e3607f35fac",
   "public/js/vendor/vanilla-tilt.min.js": "de6fa8d3f40dbae2726a72f7d1ae46bb0588267af05355bef1d128f737f4a282",
   "public/js/vendor/typeit.umd.js": "92a942db99594f9d00a807016aaae091c86a3553e98025df6a725ed9f290c468",
   "public/js/vendor/splitting.min.js": "2c57efb96085bbfd54ec98062087affc0b958ecf408ad49ea6cfa6efbba2fb8d",
@@ -160,7 +157,6 @@ test("vendor-cdn.js pins each fun library with its upstream license", () => {
   const expected = {
     "public/js/vendor/confetti.browser.js": "ISC",
     "public/js/vendor/lottie_light.min.js": "MIT",
-    "public/js/vendor/rough-notation.iife.js": "MIT",
     "public/js/vendor/vanilla-tilt.min.js": "MIT",
     "public/js/vendor/typeit.umd.js": "GPL-3.0-only",
     "public/js/vendor/splitting.min.js": "MIT",
@@ -315,7 +311,7 @@ test("with every extra off, a full enhance pass loads nothing and touches no sto
   h1.textContent = "Hello";
   intro.append(h1);
   const label = new FakeNode("span");
-  label.className = "role-badge staff-pick-label";
+  label.className = "role-badge";
   root.append(intro, label);
   const doc = makeDoc();
   await fun.enhanceFunView(root, env({ doc, storage, load: recorder.load }));
@@ -406,34 +402,13 @@ test("badge art: Lottie (SVG renderer) plays once; reduced motion shows the firs
   assert.deepEqual(coarse.calls, ["lottie"], "no tilt on touch");
 });
 
-// ---------------------------------------------------------------- rough-notation
+// ---------------------------------------------------------------- label highlight (removed)
 
-test("labels: rough-notation underlines the Staff Pick label once; reduced motion = static underline", async () => {
-  const shown = [];
-  const RoughNotation = { annotate: (element, options) => ({ show: () => shown.push({ element, options }) }) };
-  const recorder = recordingLoader({ roughNotation: RoughNotation });
-  const storage = onlyOn("motion");
-  const root = new FakeNode("main");
-  const pick = new FakeNode("span");
-  pick.className = "role-badge staff-pick-label";
-  root.append(pick);
-  const win = fakeWin();
-  await highlight.highlightLabels(root, env({ storage, load: recorder.load, win }));
-  assert.equal(shown.length, 1);
-  assert.equal(shown[0].options.type, "underline");
-  assert.equal(win.__rno_kf_s, true, "the keyframes come from styles.css, no inline <style> (CSP)");
-  await highlight.highlightLabels(root, env({ storage, load: recorder.load, win }));
-  assert.equal(shown.length, 1, "once on view");
-
-  const still = recordingLoader();
-  const stillLabel = new FakeNode("span");
-  stillLabel.className = "role-badge staff-pick-label";
-  const stillRoot = new FakeNode("main");
-  stillRoot.append(stillLabel);
-  await highlight.highlightLabels(stillRoot, env({ storage, load: still.load, win: fakeWin({ reduced: true }) }));
-  assert.deepEqual(still.calls, []);
-  assert.ok(stillLabel.classList.contains("fun-static-underline"));
-  assert.match(read("public/fun.css"), /@keyframes rough-notation-dash/);
+test("labels: the staff-pick underline is gone with staff picks, and rough-notation with it", () => {
+  assert.ok(!existsSync(new URL("public/js/fun/highlight.js", ROOT)));
+  assert.doesNotMatch(read("public/js/vendor-cdn.js"), /rough-notation/);
+  assert.doesNotMatch(read("public/js/fun/loader.js"), /roughNotation/);
+  assert.doesNotMatch(read("public/fun.css"), /rough-notation-dash|fun-static-underline/);
 });
 
 // ---------------------------------------------------------------- hero

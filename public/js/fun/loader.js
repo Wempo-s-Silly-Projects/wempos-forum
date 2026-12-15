@@ -28,7 +28,6 @@ import { pinVendorElement } from "../vendor-cdn.js";
 export const FUN_VENDOR = Object.freeze({
   confetti: Object.freeze({ src: "/js/vendor/confetti.browser.js", global: "confetti" }),
   lottie: Object.freeze({ src: "/js/vendor/lottie_light.min.js", global: "lottie" }),
-  roughNotation: Object.freeze({ src: "/js/vendor/rough-notation.iife.js", global: "RoughNotation" }),
   vanillaTilt: Object.freeze({ src: "/js/vendor/vanilla-tilt.min.js", global: "VanillaTilt" }),
   typeIt: Object.freeze({ src: "/js/vendor/typeit.umd.js", global: "TypeIt" }),
   splitting: Object.freeze({ src: "/js/vendor/splitting.min.js", global: "Splitting" }), // i18n-ignore

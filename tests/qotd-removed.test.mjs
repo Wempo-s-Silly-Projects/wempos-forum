@@ -51,7 +51,7 @@ test("qotd removed: no client code builds or fetches it", () => {
   assert.equal(traditions.isQotdBody, undefined);
   assert.equal(traditions.createQotdBanner, undefined);
   for (const path of ["public/js/routes/feed.js", "public/js/render.js", "public/js/newcomer.js",
-    "public/js/fun/highlight.js", "public/styles.css", "api/traditions.mjs"]) {
+    "public/styles.css", "api/traditions.mjs"]) {
     assert.doesNotMatch(read(path).replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, ""), /qotd/i, path);
   }
 });

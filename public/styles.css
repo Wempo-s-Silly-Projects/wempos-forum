@@ -4227,17 +4227,9 @@ mark.search-hit {
 .invite-link { width: 100%; max-width: 32rem; margin: 0.3rem 0; }
 .newcomer-invited { font-weight: 600; }
 
-/* v5.35 engagement: the "New 👋" chip and the staff pick tile (gallery).
+/* v5.35 engagement: the "New 👋" chip.
    Tokens only, so every theme follows. */
 .role-badge-new { color: var(--green-dark); border-color: var(--green); text-transform: none; }
-.staff-pick-label { justify-self: start; color: var(--ink); border-color: var(--yellow); text-transform: none; }
-.staff-pick-tile {
-  padding: 0.4rem;
-  border: 1px solid var(--line);
-  border-inline-start: 4px solid var(--yellow);
-  border-radius: var(--button-radius);
-  background: var(--paper);
-}
 
 /* Wave 5.36: search filter chips (two .feed-views groups), the recent-search
    panel under the header search box, and search inside a conversation. */

@@ -20,9 +20,7 @@
 
 // Community traditions (wave 2026-11-21-14). Pure DOM builders — the caller
 // passes the document and does the fetch:
-//   createShowcaseGallery — the showcase board's image-first grid of tiles,
-//                       with the staff pick (v5.35) pinned on top.
-//   createStaffPickTile — the "Staff pick ⭐" tile (gallery).
+//   createShowcaseGallery — the showcase board's image-first grid of tiles.
 // Excerpts reuse threadExcerpt, which masks spoilers before cutting.
 import { attachmentUrl } from "./attachments.js";
 import { prefersReducedMotion } from "./focus-utils.js";
@@ -64,32 +62,12 @@ function createGalleryTile(document, item) {
   return tile;
 }
 
-// Staff pick (v5.35): the server already re-checked visibility and masked the
-// excerpt; a pick without an approved image is a text-only tile.
-export function createStaffPickTile(document, pick) {
-  const tile = make(document, "a", "gallery-tile staff-pick-tile");
-  tile.href = "/posts/" + Number(pick.id);
-  tile.setAttribute("data-app-link", "");
-  tile.append(make(document, "span", "role-badge staff-pick-label", t("staffPick.label")));
-  const title = threadExcerpt(String(pick.excerpt ?? ""));
-  if (pick.image) {
-    const image = createGalleryImage(document, pick.image, title);
-    tile.append(image);
-    freezeGalleryGif(document, image, pick.image);
-  }
-  tile.append(make(document, "span", "gallery-caption", title));
-  if (pick.authorName) tile.append(make(document, "span", "gallery-author muted", pick.authorName));
-  return tile;
-}
-
-export function createShowcaseGallery(document, items, staffPick = null) {
+export function createShowcaseGallery(document, items) {
   const grid = make(document, "div", "showcase-gallery");
-  if (staffPick) grid.append(createStaffPickTile(document, staffPick));
-  const rest = staffPick ? items.filter((item) => Number(item.id) !== Number(staffPick.id)) : items;
-  if (!rest.length && !staffPick) {
+  if (!items.length) {
     grid.append(make(document, "p", "empty-state", t("traditions.galleryEmpty")));
     return grid;
   }
-  for (const item of rest) grid.append(createGalleryTile(document, item));
+  for (const item of items) grid.append(createGalleryTile(document, item));
   return grid;
 }
