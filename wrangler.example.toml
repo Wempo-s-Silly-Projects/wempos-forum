@@ -31,9 +31,9 @@ SITE_ORIGIN = ""
 # your Wempo Accounts origin, e.g. "https://accounts.example.org". every sign
 # in / sign out link targets it; sign-in does not work until it is set.
 ACCOUNTS_ORIGIN = ""
-# optional CAPTCHA (self-hosted ALTCHA or Anubis (needs extra setup proof of work).
-# disabled by default. it runs only when teh ALTCHA_HMAC_KEY OR ANUBIS secret(s) is set.
-# no third-party verification service is required.
+# the CAPTCHA is Anubis, a proof-of-work check that runs inside this worker
+# (nothing else to host). it is on whenever PASSWORD_PEPPER (or ANUBIS_SECRET)
+# is set; CAPTCHA = "off" turns it off. no third-party service is involved.
 # teh slug this forum sends to Wempo Accounts when it redeems a sign-in ticket.
 # must match teh site name your accounts copy expects for this forum.
 RELAY_WORKER_NAME = "wempos-forum"

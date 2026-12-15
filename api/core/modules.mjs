@@ -72,7 +72,7 @@ export const MODULES = Object.freeze([
     id: "web-vitals", labelKey: "admin.section.siteHealth", descriptionKey: "modules.desc.webVitals",
     default: MODULE_ON, client: true, paths: Object.freeze(["/api/vitals"]),
   }),
-  // Read-only: CAPTCHA stays the one source of truth (anubis|altcha|off).
+  // Read-only: CAPTCHA stays the one source of truth (anubis|off).
   entry({
     id: "captcha", labelKey: "modules.label.captcha", descriptionKey: "modules.desc.captcha",
     default: MODULE_ON, envKill: "CAPTCHA", readOnly: true,

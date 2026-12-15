@@ -33,10 +33,9 @@ import { handlePrivateNoteRoutes } from "./api/private-notes.mjs";
 import { handleSavedSearchRoutes } from "./api/saved-searches.mjs";
 import { handleThreadSummaryRoutes } from "./api/thread-summaries.mjs";
 import { handleThreadLockRoutes } from "./api/thread-locks.mjs";
-import { handleAltchaRoutes } from "./api/altcha.mjs";
 import { handlePasskeyRoutes } from "./api/passkeys.mjs";
-import { captchaMeta, captchaMode } from "./api/core/captcha.mjs";
-import { anubisApiGate, anubisGate, anubisProxy } from "./api/core/anubis-gate.mjs";
+import { captchaMode } from "./api/core/captcha.mjs";
+import { anubisApiGate, anubisGate, anubisPassChallenge } from "./api/core/anubis-gate.mjs";
 import { handlePollRoutes } from "./api/polls.mjs";
 import { handleBookmarkRoutes } from "./api/bookmarks.mjs";
 import { handleGifRoutes } from "./api/gifs.mjs";
@@ -116,14 +115,14 @@ function notFound(request, env, url, path) {
   throw new HttpError(404, "not found");
 }
 
-const API_HANDLERS = [handleAuthRoutes, handlePostRoutes, handleProfileRoutes, handleModerationRoutes, handleNotificationsRoutes, handleSubscriptionsRoutes, handleThreadMuteRoutes, handlePollRoutes, handleBookmarkRoutes, handleAttachmentRoutes, handleGifRoutes, handleLeaderboardRoutes, handleRulesRoutes, handleAppealRoutes, handleWallRoutes, handleModLogRoutes, handleBlockRoutes, handleTotpRoutes, handleAccountSecurityRoutes, handleAccountsRoutes, handleAccountsV2Routes, handleFilterAdminRoutes, handleRelayRoutes, handleChatRoutes, handleDmGroupRoutes, handleConversationSearchRoutes, handleDmImageRoutes, handleTraditionRoutes, handleExportRoutes, handleAutoModRoutes, handleCaseRoutes, handleDmReportRoutes, handleBrandingRoutes, handleSaturdayFoolsRoutes, handleAnalyticsRoutes, handleVitalsRoutes, handleClientErrorRoutes, handleMaintenanceRoutes, handleInviteRoutes, handleNewcomerRoutes, handleStaffPickRoutes, handleBookmarkFolderRoutes, handleFollowRoutes, handleAdminToolRoutes, handleDmReactionRoutes, handlePrivateNoteRoutes, handleSavedSearchRoutes, handleThreadSummaryRoutes, handleThreadLockRoutes, handleAltchaRoutes, handlePasskeyRoutes, handleLinkPreviewRoutes, handleModuleRoutes, handleFullSearchRoutes];
+const API_HANDLERS = [handleAuthRoutes, handlePostRoutes, handleProfileRoutes, handleModerationRoutes, handleNotificationsRoutes, handleSubscriptionsRoutes, handleThreadMuteRoutes, handlePollRoutes, handleBookmarkRoutes, handleAttachmentRoutes, handleGifRoutes, handleLeaderboardRoutes, handleRulesRoutes, handleAppealRoutes, handleWallRoutes, handleModLogRoutes, handleBlockRoutes, handleTotpRoutes, handleAccountSecurityRoutes, handleAccountsRoutes, handleAccountsV2Routes, handleFilterAdminRoutes, handleRelayRoutes, handleChatRoutes, handleDmGroupRoutes, handleConversationSearchRoutes, handleDmImageRoutes, handleTraditionRoutes, handleExportRoutes, handleAutoModRoutes, handleCaseRoutes, handleDmReportRoutes, handleBrandingRoutes, handleSaturdayFoolsRoutes, handleAnalyticsRoutes, handleVitalsRoutes, handleClientErrorRoutes, handleMaintenanceRoutes, handleInviteRoutes, handleNewcomerRoutes, handleStaffPickRoutes, handleBookmarkFolderRoutes, handleFollowRoutes, handleAdminToolRoutes, handleDmReactionRoutes, handlePrivateNoteRoutes, handleSavedSearchRoutes, handleThreadSummaryRoutes, handleThreadLockRoutes, handlePasskeyRoutes, handleLinkPreviewRoutes, handleModuleRoutes, handleFullSearchRoutes];
 const answerApiRoute = dispatch(API_HANDLERS, notFound);
 
-function shellMetas(env, branding, captcha, fools = "", offModules = []) {
+function shellMetas(env, branding, fools = "", offModules = []) {
   const build = env.VERSION ? [env.VERSION, env.COMMIT_SHA].filter(Boolean).join("@") : "";
   const accounts = accountsOrigin(env);
   return [
-    ["app-build", build], ["accounts-origin", accounts], ["captcha", captcha],
+    ["app-build", build], ["accounts-origin", accounts],
     ["site-name", branding.name], ["site-tagline", branding.tagline], ["site-footer", branding.footer],
     ["source-url", sourceUrl(env)], ["saturday-fools", fools], ["site-modules-off", offModules.join(",")],
   ]
@@ -136,14 +135,13 @@ async function stampedAssetResponse(assetResponse, env, request, url) {
   const type = assetResponse.headers.get("Content-Type") || "";
   if (!type.includes("text/html")) return assetResponse;
   const brandingRead = readStoredBranding(env);
-  const [branding, offModules, captcha, fools, html] = await Promise.all([
+  const [branding, offModules, fools, html] = await Promise.all([
     brandingRead,
     offClientModuleIds(env, request),
-    captchaMeta(request, env),
     saturdayFoolsMeta(env),
     assetResponse.text().then((shell) => withPageHead(shell, request, env, url, brandingRead)),
   ]);
-  const stamp = shellMetas(env, branding, captcha, fools, offModules);
+  const stamp = shellMetas(env, branding, fools, offModules);
   const headers = new Headers(assetResponse.headers);
   headers.delete("Content-Length");
   headers.delete("ETag");
@@ -192,7 +190,6 @@ const MAINTENANCE_AUTH_EXEMPT = new Set([
   "/api/auth/passkey",
   "/api/auth/sso/redeem",
   "/api/relay/password-verify",
-  "/api/altcha/challenge",
 ]);
 
 async function maintenanceApiResponse(request, env, path) {
@@ -383,8 +380,8 @@ export default {
       return errorReply(error, "discovery request failed:");
     }
     if (captchaMode(env) === CAPTCHA_MODES.ANUBIS) {
-      const proxied = await anubisProxy(request, env);
-      if (proxied) return proxied;
+      const passed = await anubisPassChallenge(request, env);
+      if (passed) return passed;
       const gated = await anubisGate(request, env);
       if (gated) return gated;
     }

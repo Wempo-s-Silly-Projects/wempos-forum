@@ -231,7 +231,7 @@ async function handleRegistrationRoute(request, env, url, path, method) {
     // credential work, so the response carries no oracle.
     await assertNetworkNotBanned(request, env);
     const body = await readJson(request);
-    await requireCAPTCHA(request, env, body);
+    await requireCAPTCHA(request, env);
     const credentials = validateNewCredentials(body);
     // Usernames must survive the word filter untouched: unlike bios (and post
     // bodies), a username is never worth masking, so ANY alteration (masking,
@@ -263,7 +263,7 @@ async function handleLoginRoute(request, env, url, path, method) {
     const guest = await requireCsrf(request, env);
     await rateLimit(request, env, "login");
     const body = await readJson(request);
-    await requireCAPTCHA(request, env, body);
+    await requireCAPTCHA(request, env);
     const username = typeof body.username === "string" ? body.username.trim() : "";
     const password = typeof body.password === "string" ? body.password : "";
     if (!isValidUsername(username) || password.length < 1 || password.length > 128) {

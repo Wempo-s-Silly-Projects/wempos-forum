@@ -216,6 +216,9 @@ export function makeEnv(overrides = {}) {
     FORUM_DB: schema ? schema.db : undefined,
     ...bindings,
     PASSWORD_PEPPER: TEST_PEPPER,
+    // Anubis signs with a key derived from PASSWORD_PEPPER, so it would gate
+    // every test write; suites that test the CAPTCHA set CAPTCHA: "anubis".
+    CAPTCHA: "off",
     RELAY_TOKEN: TEST_RELAY_TOKEN,
     AGENT_TOKENS: "",
     VERSION: "9.9.9-test",

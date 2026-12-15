@@ -51,7 +51,7 @@ shorter form.
   `<script type="importmap">` in `public/index.html` points each of those
   paths at its jsDelivr URL and lists each file's integrity hash, so static
   and dynamic `import()` are both checked. A vendor module's own relative
-  imports (Altcha, SimpleWebAuthn, is-animated) resolve to their jsDelivr
+  imports (SimpleWebAuthn, is-animated) resolve to their jsDelivr
   siblings, which are listed too.
 - **Classic scripts and stylesheets** are created through
   `pinVendorElement()`, which sets the pinned URL, `integrity` and
@@ -118,7 +118,6 @@ committed or deployed. (`pnpm vendor:fetch` runs it on its own.)
 | [@zxcvbn-ts/core](https://www.jsdelivr.com/package/npm/@zxcvbn-ts/core?version=4.3.0) | 4.3.0 | MIT AND ODC-By-1.0 AND CC-BY-4.0 | `zxcvbn-ts/core.js` |
 | [@zxcvbn-ts/language-common](https://www.jsdelivr.com/package/npm/@zxcvbn-ts/language-common?version=4.2.0) | 4.2.0 | MIT AND ODC-By-1.0 AND CC-BY-4.0 | `zxcvbn-ts/language-common.js` |
 | [@zxcvbn-ts/language-en](https://www.jsdelivr.com/package/npm/@zxcvbn-ts/language-en?version=4.1.2) | 4.1.2 | MIT AND ODC-By-1.0 AND CC-BY-4.0 | `zxcvbn-ts/language-en.js` |
-| [altcha-lib](https://www.jsdelivr.com/package/npm/altcha-lib?version=2.10.0) | 2.10.0 | MIT | `altcha-lib/v1/helpers.js`, `altcha-lib/v1/index.js` |
 | [ansi_up](https://www.jsdelivr.com/package/npm/ansi_up?version=6.0.6) | 6.0.6 | MIT | `ansi_up.js` |
 | [bad-words-next](https://www.jsdelivr.com/package/npm/bad-words-next?version=3.2.0) | 3.2.0 | MIT | `bad-words-next/` (10 files) |
 | [bidi-js](https://www.jsdelivr.com/package/npm/bidi-js?version=1.1.0) | 1.1.0 | MIT | `bidi.js` |

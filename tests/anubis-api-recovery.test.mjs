@@ -44,6 +44,13 @@ test("only a 401 carrying the exact challenge error asks for a reload", () => {
   assert.equal(shouldReloadForCAPTCHA(401, { error: ANUBIS_API_CHALLENGE_ERROR }, storage, 1000), true);
 });
 
+test("a write refused with 403 captcha_required also asks for a reload (the pass expired or the IP moved)", () => {
+  const storage = memoryStorage();
+  assert.equal(shouldReloadForCAPTCHA(403, { error: "CAPTCHA is required.", code: "captcha_required" }, storage, 1000), true);
+  assert.equal(shouldReloadForCAPTCHA(403, { error: "nope", code: "forbidden" }, memoryStorage(), 1000), false);
+  assert.equal(shouldReloadForCAPTCHA(401, { error: "x", code: "captcha_required" }, memoryStorage(), 1000), false);
+});
+
 test("never reloads twice within a minute (no loop)", () => {
   const storage = memoryStorage();
   const body = { error: ANUBIS_API_CHALLENGE_ERROR };

@@ -99,17 +99,21 @@ export const SEARCH_USERS_SQL =
   "SELECT id, username, role, bio, avatar_mime, avatar_updated_at, avatar_version FROM users " +
   "WHERE (instr(username_key, ?) > 0 OR instr(lower(bio), ?) > 0) ORDER BY username_key LIMIT 20";
 
-export const ALTCHA_MAX_NUMBER = 100_000;
-export const ALTCHA_TTL_SECONDS = 10 * 60;
-export const ALTCHA_PAYLOAD_MAX_LENGTH = 2048;
-
-export const CAPTCHA_MODES = Object.freeze({ ANUBIS: "anubis", ALTCHA: "altcha", OFF: "off" });
+// The CAPTCHA (owner order, Dec 15): Anubis, ported into this Worker
+// (api/core/anubis-*.mjs), is the only check; "off" is for local dev and
+// self-hosting. Any other value (the retired "altcha" included) means anubis.
+export const CAPTCHA_MODES = Object.freeze({ ANUBIS: "anubis", OFF: "off" });
 export const DEFAULT_CAPTCHA_MODE = CAPTCHA_MODES.ANUBIS;
 export const ANUBIS_RESERVED_PREFIX = "/.within.website/";
-export const ANUBIS_CHECK_PATH = "/.within.website/x/cmd/anubis/api/check";
-export const ANUBIS_CHECK_TIMEOUT_MS = 1500;
-export const ANUBIS_PROXY_TIMEOUT_MS = 8000;
-export const ANUBIS_CLIENT_IP_HEADER = "X-Wempo-Client-Ip";
+export const ANUBIS_PASS_PATH = "/.within.website/x/cmd/anubis/api/pass-challenge";
+export const ANUBIS_CHALLENGE_PAGE = "/anubis.html";
+// Leading zero hex digits the SHA-256 must have (upstream Anubis's default 4:
+// about 65k hashes, a second or two in a browser).
+export const ANUBIS_DIFFICULTY = 4;
+export const ANUBIS_MAX_DIFFICULTY = 6;
+export const ANUBIS_CHALLENGE_TTL_SECONDS = 30 * 60;
+export const ANUBIS_PASS_TTL_SECONDS = 7 * 24 * 60 * 60;
+export const ANUBIS_COOKIE_NAME = "wempos-forum-anubis-auth";
 export const ANUBIS_API_CHALLENGE_ERROR = "captcha required";
 export const ANUBIS_TRUSTED_CRAWLERS = Object.freeze([
   Object.freeze({ name: "internet-archive", ua: /\b(?:archive\.org_bot|ia_archiver)\b/i, asns: Object.freeze([7941]) }),
@@ -117,20 +121,24 @@ export const ANUBIS_TRUSTED_CRAWLERS = Object.freeze([
   Object.freeze({ name: "bing", ua: /\b(?:bingbot|BingPreview|msnbot)\b/i, asns: Object.freeze([8075]) }),
   Object.freeze({ name: "apple", ua: /\bApplebot\b/i, asns: Object.freeze([714]) }),
 ]);
+// AI/LLM scrapers upstream's ai-block-aggressive policy denies outright.
+export const ANUBIS_DENIED_AGENTS = /\b(?:GPTBot|ChatGPT-User|OAI-SearchBot|ClaudeBot|Claude-Web|Claude-User|Claude-SearchBot|anthropic-ai|CCBot|Bytespider|Amazonbot|PerplexityBot|Perplexity-User|meta-externalagent|meta-externalfetcher|FacebookBot|Diffbot|cohere-ai|cohere-training-data-crawler|YouBot|ImagesiftBot|Omgilibot|Omgili|Timpibot|PetalBot|GrokBot|xAI-Bot|Google-CloudVertexBot|AI2Bot|Ai2Bot-Dolma|DuckAssistBot|MistralAI-User|Kangaroo Bot|PanguBot|Scrapy|img2dataset|SemrushBot-OCOB|TikTokSpider|Brightbot|Crawlspace|Sidetrade indexer bot|VelenPublicWebCrawler|Webzio-Extended|iaskspider|ICC-Crawler|ISSCyberRiskCrawler|FriendlyCrawler|Factset_spyderbot|Quora-Bot|QualifiedBot|wpbot)\b/i;
+// Upstream's generic-browser rule: anything that SAYS it is a browser gets
+// the proof of work; honest non-browser clients (curl, feed readers, link
+// unfurlers) pass, as they did with upstream's default policy.
+export const ANUBIS_BROWSER_AGENTS = /Mozilla|Opera/;
 export const ANUBIS_PASS_ACTION = "CHALLENGE";
-export const ANUBIS_AUTH_COOKIE_PATTERN = /^[\w.-]+-auth(?:-[0-9a-f]{8})?$/;
-export const ANUBIS_COOKIE_PATTERN = /^[\w.-]+-(?:auth|cookie-verification|original-referer)(?:-[0-9a-f]{8})?$/;
+export const ANUBIS_POLICY_RULE = "generic-browser";
 export const ANUBIS_COOKIE_MAX_LENGTH = 4096;
-export const ANUBIS_PROXY_MAX_BODY_BYTES = 64 * 1024;
+export const ANUBIS_TOKEN_MAX_LENGTH = 1024;
 export const ANUBIS_API_EXEMPT_EXACT = Object.freeze([
-  "/api/version", "/api/altcha/challenge", "/api/session", "/api/setup/status",
+  "/api/version", "/api/session", "/api/setup/status",
 ]);
 export const ANUBIS_API_EXEMPT_PREFIXES = Object.freeze(["/api/automod/", "/api/relay/"]);
 export const ANUBIS_COOKIE_MAX_CANDIDATES = 4;
 export const ACCESS_COOKIE_NAME = "CF_Authorization";
-export const ANUBIS_PAGE_CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; " +
-  "img-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; " +
-  "form-action 'self'; frame-ancestors 'none'";
+export const ANUBIS_PAGE_CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; " +
+  "connect-src 'self'; font-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 
 export const PASSKEY_CHALLENGE_TTL_SECONDS = 5 * 60;
 export const PASSKEY_MAX_PER_USER = 10;
@@ -235,7 +243,7 @@ export const WAVESURFER_STYLE_HASH = "sha256-/wNXXQM7c2ofBcjrAABoSS5Ibbo1K6dLnom
 // its /npm/ path, and the hash of the inline import map in public/index.html
 // (rewritten by scripts/vendor-importmap.mjs, pinned by tests/vendor-cdn.test.mjs).
 export const VENDOR_CDN_SOURCE = "https://cdn.jsdelivr.net/npm/";
-export const VENDOR_IMPORT_MAP_HASH = "sha256-sb51CmNwlWeML9dEfJpiD4+2UOWdjriQlHXSk6zR7cs=";
+export const VENDOR_IMPORT_MAP_HASH = "sha256-9M8VclTvf7SAtGTzBvsx1UQnzuGJfCZ9CUZuI2F1prw=";
 
 export const STATIC_HTML_PAGES = Object.freeze(["/offline.html", "/maintenance.html"]);
 
