@@ -104,8 +104,14 @@ export async function loginRequiredAgentResponse(request, env, path, markdown) {
 // settingsForVisitor(request, env, settings) -> the public settings a guest
 // may see while login_required is on: only the switch itself, so the
 // sign-in page knows to stay put (GHSA-5f4f-35fx-gqhq: no global notice),
-// plus invite_only when it's on, so the sign-up form asks for a code.
+// plus invite_only when it's on, so the sign-up form asks for a code, and the
+// terms and privacy links (G16), which someone signing up should be able to
+// read. Links the owner chose, never forum content.
+const GUEST_VISIBLE_LINKS = ["tos_url", "privacy_policy_url"];
 export async function settingsForVisitor(request, env, settings) {
   if (!(await loginGate(request, env))) return settings;
-  return { [LOGIN_REQUIRED_SETTING]: true, ...(settings?.invite_only === true ? { invite_only: true } : {}) };
+  const links = Object.fromEntries(GUEST_VISIBLE_LINKS
+    .filter((key) => typeof settings?.[key] === "string" && settings[key])
+    .map((key) => [key, settings[key]]));
+  return { [LOGIN_REQUIRED_SETTING]: true, ...(settings?.invite_only === true ? { invite_only: true } : {}), ...links };
 }

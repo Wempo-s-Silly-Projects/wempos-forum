@@ -34,6 +34,7 @@
 // A stored value is validated again when read; anything that no longer fits
 // (a removed choice, an out-of-range number) falls back to the default.
 import { HttpError } from "./http.mjs";
+import { safeLegalUrl } from "../../public/js/site-settings.js";
 
 export const SETTING_KEY_PREFIX = "setting.";
 
@@ -72,6 +73,21 @@ export const SETTINGS = Object.freeze([
   setting({
     key: "invite_only", category: "users", type: SETTING_TYPES.BOOL, default: false,
     labelKey: "siteSettings.label.inviteOnly", descriptionKey: "siteSettings.desc.inviteOnly", public: true,
+  }),
+  // Discourse legal links (G16): tos_url, privacy_policy_url, faq_url. Empty
+  // means no link. https:// or a same-site path only (safeLegalUrl); public
+  // so the footer can show them.
+  setting({
+    key: "tos_url", category: "basic", type: SETTING_TYPES.STRING, format: "url", default: "", maxLength: 500,
+    labelKey: "siteSettings.label.tosUrl", descriptionKey: "siteSettings.desc.tosUrl", public: true,
+  }),
+  setting({
+    key: "privacy_policy_url", category: "basic", type: SETTING_TYPES.STRING, format: "url", default: "", maxLength: 500,
+    labelKey: "siteSettings.label.privacyPolicyUrl", descriptionKey: "siteSettings.desc.privacyPolicyUrl", public: true,
+  }),
+  setting({
+    key: "faq_url", category: "basic", type: SETTING_TYPES.STRING, format: "url", default: "", maxLength: 500,
+    labelKey: "siteSettings.label.faqUrl", descriptionKey: "siteSettings.desc.faqUrl", public: true,
   }),
   // Discourse site_description (D12): the one-line blurb on the about page.
   // Not public: it rides GET /api/about only, behind the about module.
@@ -113,6 +129,11 @@ export function cleanValue(entry, value) {
       if (CONTROL_CHARACTERS.test(text)) throw new HttpError(400, "keep that setting to one line of plain text.");
       if (text.length > entry.maxLength) {
         throw new HttpError(400, `keep that setting to ${entry.maxLength} characters or fewer.`);
+      }
+      if (entry.format === "url" && text) {
+        const link = safeLegalUrl(text);
+        if (!link) throw new HttpError(400, "that needs to be an https:// link or a path on this site, like /terms.");
+        return link;
       }
       return text;
     }

@@ -32,7 +32,62 @@ export const PUBLIC_SETTING_DEFAULTS = Object.freeze({
   enable_markdown_typographer: false,
   login_required: false,
   invite_only: false,
+  tos_url: "",
+  privacy_policy_url: "",
+  faq_url: "",
 });
+
+// Legal links (Discourse-parity G16): tos_url, privacy_policy_url, faq_url.
+// safeLegalUrl(raw) -> the link to use, or "" when it isn't one: an https://
+// URL without credentials, or a same-site path ("/terms"). Never javascript:,
+// data:, protocol-relative ("//host") or backslash tricks. The server runs the
+// same check before saving and the footer runs it again before painting.
+// eslint-disable-next-line no-control-regex -- matching control characters is the point
+const URL_CONTROL = /[\u0000-\u0020\u007f\\]/;
+export function safeLegalUrl(raw) {
+  if (typeof raw !== "string") return "";
+  const text = raw.trim();
+  if (!text || URL_CONTROL.test(text)) return "";
+  if (text.startsWith("/")) return text.startsWith("//") ? "" : text;
+  try {
+    const url = new URL(text);
+    return url.protocol === "https:" && !url.username && !url.password ? url.href : "";
+  } catch {
+    return "";
+  }
+}
+
+export const LEGAL_LINKS = Object.freeze([
+  Object.freeze({ key: "tos_url", labelKey: "shell.terms" }),
+  Object.freeze({ key: "privacy_policy_url", labelKey: "shell.privacy" }),
+  Object.freeze({ key: "faq_url", labelKey: "shell.faq" }),
+]);
+
+// paintLegalLinks(doc, label) adds " · terms · privacy · faq" (only the ones
+// set) to the footer line; label(key) translates. Safe to call again.
+export function paintLegalLinks(doc = globalThis.document, label = (key) => key) {
+  const line = doc?.querySelector?.(".site-footer")?.querySelector?.("p");
+  if (!line) return null;
+  const old = line.querySelector(".legal-links");
+  if (old) old.remove();
+  const holder = doc.createElement("span");
+  holder.className = "legal-links";
+  let painted = 0;
+  for (const link of LEGAL_LINKS) {
+    const href = safeLegalUrl(siteSetting(link.key, doc));
+    if (!href) continue;
+    holder.append(doc.createTextNode(" · "));
+    const anchor = doc.createElement("a");
+    anchor.setAttribute("href", href);
+    if (!href.startsWith("/")) anchor.setAttribute("rel", "noopener noreferrer"); // i18n-ignore: link relation tokens
+    anchor.textContent = label(link.labelKey);
+    holder.append(anchor);
+    painted += 1;
+  }
+  if (!painted) return null;
+  line.append(holder);
+  return holder;
+}
 
 export function readSiteSettings(doc = globalThis.document) {
   try {
