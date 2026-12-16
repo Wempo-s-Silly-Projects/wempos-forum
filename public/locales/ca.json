@@ -917,6 +917,7 @@
   "shell.sourceCode": "Codi font",
   "shell.emojiCredit": "emoji: Twemoji (CC-BY 4.0)",
   "shell.flagsCredit": "twemoji-flags (CC-BY 4.0)",
+  "shell.constituentFlagsCredit": "twemoji-constituent-flags (ISC)",
   "shell.suggestShort": "Suggereix",
   "shell.suggestions": "Suggeriments",
   "shell.tagline": "{siteName}: Passa-ho bé i coneix gent nova!",

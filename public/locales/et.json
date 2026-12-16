@@ -917,6 +917,7 @@
   "shell.sourceCode": "Lähtekood",
   "shell.emojiCredit": "emoji: Twemoji (CC-BY 4.0)",
   "shell.flagsCredit": "twemoji-flags (CC-BY 4.0)",
+  "shell.constituentFlagsCredit": "twemoji-constituent-flags (ISC)",
   "shell.suggestShort": "Soovita",
   "shell.suggestions": "Ettepanekud",
   "shell.tagline": "{siteName}: lõbutse ja leia uusi tuttavaid!",

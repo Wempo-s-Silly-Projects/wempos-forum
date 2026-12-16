@@ -917,6 +917,7 @@
   "shell.sourceCode": "ソースコード",
   "shell.emojiCredit": "絵文字: Twemoji (CC-BY 4.0)",
   "shell.flagsCredit": "twemoji-flags (CC-BY 4.0)",
+  "shell.constituentFlagsCredit": "twemoji-constituent-flags (ISC)",
   "shell.suggestShort": "提案",
   "shell.suggestions": "提案",
   "shell.tagline": "{siteName}：楽しんで、新しい人と出会おう！",

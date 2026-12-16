@@ -917,6 +917,7 @@
   "shell.sourceCode": "Вихідний код",
   "shell.emojiCredit": "емодзі: Twemoji (CC-BY 4.0)",
   "shell.flagsCredit": "twemoji-flags (CC-BY 4.0)",
+  "shell.constituentFlagsCredit": "twemoji-constituent-flags (ISC)",
   "shell.suggestShort": "Запропонувати",
   "shell.suggestions": "Пропозиції",
   "shell.tagline": "{siteName}: розважайся та знайомся з новими людьми!",

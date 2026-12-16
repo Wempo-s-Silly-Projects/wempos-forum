@@ -917,6 +917,7 @@
   "shell.sourceCode": "原始碼",
   "shell.emojiCredit": "表情符號：Twemoji (CC-BY 4.0)",
   "shell.flagsCredit": "twemoji-flags (CC-BY 4.0)",
+  "shell.constituentFlagsCredit": "twemoji-constituent-flags (ISC)",
   "shell.suggestShort": "提建議",
   "shell.suggestions": "建議",
   "shell.tagline": "{siteName}：玩得開心，認識新朋友！",
