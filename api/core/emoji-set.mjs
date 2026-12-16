@@ -20,8 +20,8 @@
 
 // /emoji.css: which colour emoji font the forum uses. The EMOJI_SET var picks
 // it, so self-hosters can swap the art without touching code:
-//   flatmoji (default)  the forum's own emoji, drawn in scripts/flatmoji/
-//   twemoji             Twemoji (graphics CC-BY 4.0, credited on /about)
+//   twemoji (default)   Twemoji (graphics CC-BY 4.0, credited in the footer)
+//   flatmoji            the forum's own emoji, drawn in scripts/flatmoji/ (unfinished)
 //   system              no web font; every reader sees their device's emoji
 // Every set's stylesheet names its family "Forum Emoji", which is the first
 // entry of the font stacks in styles.css.
@@ -34,7 +34,7 @@ export const EMOJI_SETS = Object.freeze({
 
 export function emojiSetFor(env) {
   const wanted = String(env?.EMOJI_SET ?? "").trim().toLowerCase();
-  return Object.hasOwn(EMOJI_SETS, wanted) ? wanted : "flatmoji";
+  return Object.hasOwn(EMOJI_SETS, wanted) ? wanted : "twemoji";
 }
 
 const CSS_HEADERS = {

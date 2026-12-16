@@ -12,8 +12,8 @@ SITE_ORIGIN = "https://beta.wempos-forum.com"
 
 CAPTCHA = "anubis"
 
-# Colour emoji font: flatmoji (the forum's own, default), twemoji or system.
-EMOJI_SET = "flatmoji"
+# Colour emoji font: twemoji (default), flatmoji (the forum's own, unfinished) or system.
+EMOJI_SET = "twemoji"
 
 ACCOUNTS_ORIGIN = "https://accounts.wempos-forum.com"
 RELAY_WORKER_NAME = "wempos-forum-beta"

@@ -95,11 +95,12 @@ test("the font never claims digits, #, *, (c), (R) or TM", () => {
   for (const cp of [0x23, 0x2a, 0x30, 0x31, 0x39, 0xa9, 0xae, 0x2122, 0x20e3]) assert.ok(!cps.has(cp), cp.toString(16));
 });
 
-test("EMOJI_SET picks the set, defaulting to flatmoji", () => {
-  assert.equal(emojiSetFor({}), "flatmoji");
+test("EMOJI_SET picks the set, defaulting to twemoji", () => {
+  assert.equal(emojiSetFor({}), "twemoji");
+  assert.equal(emojiSetFor({ EMOJI_SET: "flatmoji" }), "flatmoji");
   assert.equal(emojiSetFor({ EMOJI_SET: "Twemoji " }), "twemoji");
   assert.equal(emojiSetFor({ EMOJI_SET: "system" }), "system");
-  assert.equal(emojiSetFor({ EMOJI_SET: "noto" }), "flatmoji");
+  assert.equal(emojiSetFor({ EMOJI_SET: "noto" }), "twemoji");
 });
 
 test("/emoji.css serves the chosen set's stylesheet", async () => {
@@ -108,10 +109,10 @@ test("/emoji.css serves the chosen set's stylesheet", async () => {
   const get = (extra = {}) => handleEmojiStylesheet(new Request("https://f.test/emoji.css"), { ...env, ...extra }, "/emoji.css");
 
   assert.equal(await handleEmojiStylesheet(new Request("https://f.test/x"), env, "/styles.css"), null);
-  const flat = await get();
-  assert.equal(flat.headers.get("Content-Type"), "text/css; charset=utf-8");
-  assert.equal(await flat.text(), "/* /fonts/flatmoji/flatmoji.css */");
-  assert.equal(await (await get({ EMOJI_SET: "twemoji" })).text(), "/* /fonts/twemoji/twemoji.css */");
+  const byDefault = await get();
+  assert.equal(byDefault.headers.get("Content-Type"), "text/css; charset=utf-8");
+  assert.equal(await byDefault.text(), "/* /fonts/twemoji/twemoji.css */");
+  assert.equal(await (await get({ EMOJI_SET: "flatmoji" })).text(), "/* /fonts/flatmoji/flatmoji.css */");
   assert.match(await (await get({ EMOJI_SET: "system" })).text(), /EMOJI_SET=system/);
   const post = await handleEmojiStylesheet(new Request("https://f.test/emoji.css", { method: "POST" }), env, "/emoji.css");
   assert.equal(post.status, 405);
@@ -134,7 +135,7 @@ test("the worker answers /emoji.css before the page shell", async () => {
   const env = makeEnv({ ASSETS: makeAssets((request) => new Response(`/* ${new URL(request.url).pathname} */`)) });
   const res = await call(env, "/emoji.css");
   assert.equal(res.status, 200);
-  assert.equal(await res.text(), "/* /fonts/flatmoji/flatmoji.css */");
+  assert.equal(await res.text(), "/* /fonts/twemoji/twemoji.css */");
 });
 
 test("pages load /emoji.css and every font stack starts with Forum Emoji", () => {
