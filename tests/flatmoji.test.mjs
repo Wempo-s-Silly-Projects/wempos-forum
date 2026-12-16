@@ -140,7 +140,10 @@ test("the worker answers /emoji.css before the page shell", async () => {
 
 test("pages load /emoji.css and every font stack starts with Forum Emoji", () => {
   assert.match(read("public/index.html"), /<link rel="stylesheet" href="\/emoji\.css">/);
-  const stacks = [...read("public/styles.css").matchAll(/font-family: ([^;]+);/g)].map(([, s]) => s).filter((s) => s !== "inherit");
+  const styles = read("public/styles.css");
+  // Text stacks share --forum-font (Comic Neue + fallbacks, 2026-12-16).
+  const forumFont = styles.match(/--forum-font: ([^;]+);/)[1];
+  const stacks = [...styles.matchAll(/font-family: ([^;]+);/g)].map(([, s]) => (s === "var(--forum-font)" ? forumFont : s)).filter((s) => s !== "inherit");
   assert.ok(stacks.length > 5);
   for (const stack of stacks) assert.ok(stack.startsWith('"Forum Emoji", '), stack);
   assert.match(read("wrangler.toml"), /"!\/fonts\/\*"/);

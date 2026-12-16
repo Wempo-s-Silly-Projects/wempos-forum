@@ -142,3 +142,27 @@ path = "scripts/flatmoji/emoji-test.txt"
 precedence = "override"
 SPDX-FileCopyrightText = "2026 Unicode, Inc."
 SPDX-License-Identifier = "Unicode-3.0"
+
+# The forum's text font and its Unicode fallback chain, built by
+# `pnpm forumfont:build` (scripts/forum-font/build.mjs) from pinned upstream
+# files: Comic Neue and Comic Relief (Google Fonts), Noto historic-script
+# fonts, GNU Unifont 18.0.02 (dual-licensed; used under OFL 1.1) and Unicode's
+# Last Resort 18.000. All SIL OFL 1.1. The CSS next to them is ours.
+[[annotations]]
+path = "public/fonts/forum/*.woff2"
+precedence = "override"
+SPDX-FileCopyrightText = [
+  "2014 The Comic Neue Project Authors",
+  "2013 The Comic Relief Project Authors",
+  "2022 The Noto Project Authors",
+  "1998-2026 Roman Czyborra, Paul Hardy, Qianqian Fang, Andrew Miller, Johnnie Weaver, David Corbett, et al. (GNU Unifont)",
+  "2020-2026 Unicode, Inc.",
+]
+SPDX-License-Identifier = "OFL-1.1"
+
+# Unicode 18 character ranges derived from the Unicode Character Database.
+[[annotations]]
+path = "scripts/forum-font/unicode-coverage.json"
+precedence = "override"
+SPDX-FileCopyrightText = "2026 Unicode, Inc."
+SPDX-License-Identifier = "Unicode-3.0"

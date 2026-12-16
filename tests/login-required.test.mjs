@@ -123,6 +123,20 @@ test("on: guest page loads go to /signin; the sign-in shell carries no post data
   assert.equal((await page(env, "/join")).status, 200, "invite links still open");
 });
 
+test("on: the sign-in shell still tells guests the sign-up rules the owner set", async () => {
+  const { env, owner } = await setup();
+  for (const [key, value] of [["min_password_length", 20], ["min_username_length", 5]]) {
+    const saved = await call(env, "/api/admin/settings", { method: "PUT", session: owner, body: { key, value } });
+    assert.equal(saved.status, 200, key);
+  }
+  const html = await (await page(env, "/signin")).text();
+  const meta = JSON.parse(html.match(/<meta name="site-settings" content="([^"]*)">/)[1].replaceAll("&quot;", '"'));
+  assert.equal(meta.login_required, true);
+  assert.equal(meta.min_password_length, 20, "the form must ask for the real password length");
+  assert.equal(meta.min_username_length, 5, "the form must ask for the real username length");
+  assert.doesNotMatch(html, /staff-only notice text/, "still no global notice");
+});
+
 test("on: a signed-in member sees everything as usual", async () => {
   const { env, member, postId } = await setup();
   assert.equal((await call(env, "/api/posts", { session: member })).status, 200);

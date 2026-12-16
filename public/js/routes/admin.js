@@ -58,6 +58,7 @@ import {
   loadSiteHealth,
 } from "../desk/merged-sections.js";
 import { createSettingsPanel } from "../desk/settings.js";
+import { createExperimentsPanel, experimentsPath } from "../desk/experiments.js";
 import { createCasesPanel, createReleaseHoldsForm } from "../desk/cases.js";
 import { threadLockPath } from "../thread-lock.js";
 import { askPinOptions, pinOptionsOn } from "../pin-options.js";
@@ -86,6 +87,8 @@ const DESK_SECTIONS = [
   { slug: "filter", labelKey: "admin.section.filter" },
   { slug: "branding", labelKey: "admin.section.branding" },
   { slug: "site-health", labelKey: "admin.section.siteHealth" },
+  // A/B experiments (api/experiments.mjs): staff read, owner switches.
+  { slug: "experiments", labelKey: "admin.section.experiments" },
   // Owner only (docs/site-settings.md): every module switch and typed
   // setting for this forum, Discourse-style. Replaced the Modules page.
   { slug: "settings", labelKey: "admin.section.siteSettings", ownerOnly: true },
@@ -184,6 +187,11 @@ const DESK_BUILDERS = {
     ledeKey: "admin.lede.siteHealth",
     load: () => loadSiteHealth(api),
     build: (data) => buildSiteHealth(data, document),
+  },
+  "experiments": {
+    ledeKey: "admin.lede.experiments",
+    load: () => api(experimentsPath()),
+    build: (data, user) => createExperimentsPanel(data, document, user),
   },
   "settings": {
     ledeKey: "admin.lede.siteSettings",
