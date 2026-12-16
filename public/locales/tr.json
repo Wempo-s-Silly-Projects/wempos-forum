@@ -919,6 +919,7 @@
   "shell.sourceCode": "Kaynak kodu",
   "shell.emojiCredit": "emojiler: Twemoji (CC-BY 4.0)",
   "shell.flagsCredit": "twemoji-flags (CC-BY 4.0)",
+  "shell.constituentFlagsCredit": "twemoji-constituent-flags (ISC)",
   "shell.suggestShort": "Öner",
   "shell.suggestions": "Öneriler",
   "shell.tagline": "{siteName}: Eğlen ve yeni insanlarla tanış!",

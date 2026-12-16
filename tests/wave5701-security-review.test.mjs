@@ -182,8 +182,8 @@ test("v5.70 font stack names local fonts only: no third-party web font fetch", (
   assert.doesNotMatch(css, /@font-face|@import|url\(\s*["']?(?:https?:)?\/\//i);
   const forum = read("public/fonts/forum/forum-font.css");
   for (const [, u] of forum.matchAll(/url\(([^)]+)\)/g)) assert.match(u, /^"\.\/[a-z0-9-]+\.woff2"$/);
-  const emoji = read("public/fonts/flatmoji/flatmoji.css");
+  const emoji = read("public/fonts/twemoji/twemoji.css");
   const urls = [...emoji.matchAll(/url\(([^)]+)\)/g)].map(([, u]) => u);
   assert.ok(urls.length > 0);
-  for (const u of urls) assert.match(u, /^"\/fonts\/flatmoji\/[a-z0-9-]+\.woff2"$/);
+  for (const u of urls) assert.match(u, /^"\/fonts\/twemoji\/[a-z0-9-]+\.woff2"$/);
 });

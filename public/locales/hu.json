@@ -919,6 +919,7 @@
   "shell.sourceCode": "Forráskód",
   "shell.emojiCredit": "emoji: Twemoji (CC-BY 4.0)",
   "shell.flagsCredit": "twemoji-flags (CC-BY 4.0)",
+  "shell.constituentFlagsCredit": "twemoji-constituent-flags (ISC)",
   "shell.suggestShort": "Javaslat",
   "shell.suggestions": "Javaslatok",
   "shell.tagline": "{siteName}: Szórakozz jól, és ismerj meg új embereket!",

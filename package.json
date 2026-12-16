@@ -34,8 +34,7 @@
     "vendor:fetch": "node scripts/vendor-fetch.mjs",
     "vendor:importmap": "node scripts/vendor-importmap.mjs",
     "modulepreload": "node scripts/modulepreloads.mjs",
-    "flatmoji:build": "node scripts/flatmoji/build.mjs",
-    "twemoji:build": "node scripts/flatmoji/build.mjs --twemoji",
+    "twemoji:build": "node scripts/emoji/build.mjs",
     "forumfont:build": "node scripts/forum-font/build.mjs",
     "emoji:data": "node scripts/emoji-data.mjs"
   },

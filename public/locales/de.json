@@ -919,6 +919,7 @@
   "shell.sourceCode": "Quellcode",
   "shell.emojiCredit": "Emojis: Twemoji (CC-BY 4.0)",
   "shell.flagsCredit": "twemoji-flags (CC-BY 4.0)",
+  "shell.constituentFlagsCredit": "twemoji-constituent-flags (ISC)",
   "shell.suggestShort": "Vorschlagen",
   "shell.suggestions": "Vorschläge",
   "shell.tagline": "{siteName}: Hab Spaß und lerne neue Leute kennen!",

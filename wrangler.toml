@@ -12,7 +12,7 @@ SITE_ORIGIN = "https://beta.wempos-forum.com"
 
 CAPTCHA = "anubis"
 
-# Colour emoji font: twemoji (default), flatmoji (the forum's own, unfinished) or system.
+# Colour emoji font: twemoji (default) or system (the reader's own emoji).
 EMOJI_SET = "twemoji"
 
 ACCOUNTS_ORIGIN = "https://accounts.wempos-forum.com"

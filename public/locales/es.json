@@ -919,6 +919,7 @@
   "shell.sourceCode": "Código fuente",
   "shell.emojiCredit": "emojis: Twemoji (CC-BY 4.0)",
   "shell.flagsCredit": "twemoji-flags (CC-BY 4.0)",
+  "shell.constituentFlagsCredit": "twemoji-constituent-flags (ISC)",
   "shell.suggestShort": "Sugerir",
   "shell.suggestions": "Sugerencias",
   "shell.tagline": "{siteName}: ¡diviértete y conoce gente nueva!",

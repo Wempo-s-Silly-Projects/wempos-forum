@@ -919,6 +919,7 @@
   "shell.sourceCode": "Исходный код",
   "shell.emojiCredit": "эмодзи: Twemoji (CC-BY 4.0)",
   "shell.flagsCredit": "twemoji-flags (CC-BY 4.0)",
+  "shell.constituentFlagsCredit": "twemoji-constituent-flags (ISC)",
   "shell.suggestShort": "Предложить",
   "shell.suggestions": "Предложения",
   "shell.tagline": "{siteName}: веселись и знакомься с новыми людьми!",
