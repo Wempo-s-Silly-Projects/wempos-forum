@@ -54,6 +54,7 @@ import { appendHighlighted } from "../search-highlight.js";
 import { createSearchFilters, searchApiPath } from "../search-filters.js";
 import { BOARDS, BOARD_BY_SLUG, composerBoardChoices } from "../boards.js";
 import { homepageInterests, homepageIntro } from "../home-intro.js";
+import { askFeaturedLink } from "../featured-link.js";
 import { t } from "../i18n.js";
 import { createTextSizePicker } from "../text-size.js";
 import { createEasyReadingToggle, createLineSpacingPicker, createLinkUnderlineToggle } from "../reading-comfort.js";
@@ -678,6 +679,16 @@ export const ACTIONS = {
     await api("/api/threads/" + button.dataset.postId + "/pin-clear", { method: "POST" });
     await state.renderRoute(state.activeRoute);
     setMessage(t("pinOptions.cleared"));
+  },
+  // Link posts (A11): one prompt; a blank answer removes the link.
+  "featured-link-edit": async (button) => {
+    const answer = askFeaturedLink(window, button.dataset.featuredLink || "");
+    if (!answer) return;
+    if (answer.error) return setMessage(answer.error, true);
+    const path = "/api/posts/" + button.dataset.postId + "/featured-link";
+    await api(path, answer.clear ? { method: "DELETE" } : { method: "PUT", body: { url: answer.url } });
+    await state.renderRoute(state.activeRoute);
+    setMessage(answer.clear ? t("featuredLink.removed") : t("featuredLink.saved"));
   },
   "toggle-thread-mute": async (button) => {
     const muted = button.dataset.muted === "1";

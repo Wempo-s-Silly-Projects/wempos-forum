@@ -182,6 +182,14 @@ export const MODULES = Object.freeze([
     descriptionKey: "modules.desc.unlist", default: MODULE_OFF, client: true, optIn: true,
     paths: Object.freeze([/^\/api\/admin\/threads\/\d+\/unlist$/]),
   }),
+  // Link posts (Discourse-parity A11, Discourse's topic_featured_link_enabled):
+  // one outside link per root post, shown as a host chip. Off by default
+  // (api/featured-link.mjs, public/js/featured-link.js).
+  entry({
+    id: "featured-link", category: "posting", labelKey: "modules.label.featuredLink",
+    descriptionKey: "modules.desc.featuredLink", default: MODULE_OFF, client: true, optIn: true,
+    paths: Object.freeze([/^\/api\/posts\/\d+\/featured-link$/]),
+  }),
   // Pin options (Discourse-parity A4): pin until a date, pin in one board
   // only, and unpin after reading (automatically_unpin_topics). Off by
   // default (api/pin-options.mjs, api/core/pin-options.mjs).

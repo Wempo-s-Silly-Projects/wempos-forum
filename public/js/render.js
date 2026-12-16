@@ -51,6 +51,7 @@ import { installLinkGuard } from "./link-safety.js";
 import { BANNER_MODULE, bannerPostId } from "./banner.js";
 import { siteModuleOptedIn } from "./site-modules.js";
 import { createPinClearButton } from "./pin-options.js";
+import { createFeaturedLinkButton, createFeaturedLinkChip } from "./featured-link.js";
 import { cakedayOn, createCakedayBadge } from "./cakeday.js";
 import { applyHeat, likeHeat, viewHeat } from "./heat.js";
 
@@ -448,6 +449,9 @@ export const createPostCard = (post, document, currentUser = null) => {
     chip.append(createElement(document, "span", "visually-hidden", t("render.pinned")));
     header.append(chip);
   }
+  // Link posts (A11, opt-in): the post's outside link as a host chip.
+  const featuredChip = createFeaturedLinkChip(document, post);
+  if (featuredChip) header.append(featuredChip);
   // Thread lock (v5.95): a lock chip beside the pin, roots only, off the
   // payload's `locked`; the note's wording is its name and tooltip.
   if (post.locked === true && !post.parent) {
@@ -705,6 +709,9 @@ export const createPostCard = (post, document, currentUser = null) => {
   // Pin options (A4, opt-in): members can unpin a pinned post for themselves.
   const pinClear = createPinClearButton(document, post, currentUser);
   if (pinClear) actions.append(pinClear);
+  // Link posts (A11, opt-in): the author or staff add, change or remove it.
+  const featuredButton = createFeaturedLinkButton(document, post, currentUser);
+  if (featuredButton) actions.append(featuredButton);
   // Pinning (C5): mods and admins get the pin/unpin control on ROOT
   // cards only (the server's gate is the desk idiom; the same roles and the
   // same root-only rule the client mirrors). The payload's pinnedAt picks the

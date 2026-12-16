@@ -5157,3 +5157,19 @@ form[data-form] .form-field textarea[name="body"] {
 .emoji-picker-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(2.1rem, 1fr)); }
 .emoji-picker-item img { width: 1.4rem; height: 1.4rem; }
 .emoji-picker-empty { margin: 0.5rem 0; font-size: 0.9rem; }
+
+/* Link posts (Discourse-parity A11): the post's outside link as a host chip. */
+.featured-link {
+  display: inline-block;
+  max-width: 16rem;
+  margin-inline-start: 0.4rem;
+  padding: 0.05rem 0.5rem;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  border-radius: 999px;
+  font-size: 0.8em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+}

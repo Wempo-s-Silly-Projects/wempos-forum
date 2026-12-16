@@ -72,7 +72,7 @@ const owners = (table) => Object.freeze(Object.fromEntries(
 
 // data-action name → owning module.
 export const ACTION_OWNERS = owners({
-  feed: ["load-more", "pin-clear", "reaction", "toggle-bookmark", "toggle-subscribe", "toggle-thread-mute", "suggestion-status",
+  feed: ["load-more", "pin-clear", "featured-link-edit", "reaction", "toggle-bookmark", "toggle-subscribe", "toggle-thread-mute", "suggestion-status",
     "presence-invisible", "download-my-data", "load-more-bookmarks"],
   composer: ["composer-attach", "open-gif-picker", "confirm-gif-picker", "cancel-gif-picker", "choose-gif-upload",
     "remove-composer-file", "attach-pending-files", "dismiss-pending-files", "remove-gif", "open-poll-dialog",
