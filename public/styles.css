@@ -5195,3 +5195,12 @@ form[data-form] .form-field textarea[name="body"] {
   color: var(--muted);
   font-size: 0.9em;
 }
+
+/* Emoji picker: finger-sized targets on touch screens (about 44px). */
+@media (pointer: coarse) {
+  .emoji-picker-tone,
+  .emoji-picker-jump,
+  .emoji-picker-item { min-width: 2.75rem; min-height: 2.75rem; }
+  .emoji-picker-grid { grid-template-columns: repeat(auto-fill, minmax(2.75rem, 1fr)); }
+}
+.emoji-picker-retry { justify-self: start; }

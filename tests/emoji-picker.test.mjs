@@ -26,8 +26,8 @@ import assert from "node:assert/strict";
 import { makeFakeDocument } from "./helpers/fake-dom.mjs";
 import { EMOJI_GROUPS, EMOJI_VERSION } from "../public/js/emoji-data.js";
 import {
-  EMOJI_PICKER_MODULE, GROUP_ORDER, TONES, applyTone, createEmojiToggle, emojiPickerOn,
-  parseGroup, prideEntries, searchEmoji,
+  EMOJI_PICKER_MODULE, GROUP_ORDER, TONES, applyTone, createEmojiToggle, emojiName, emojiPickerOn,
+  parseGroup, prideEntries, readRecent, readTone, searchEmoji,
 } from "../public/js/emoji-picker.js";
 import { createComposerToolbar } from "../public/js/composer-toolbar.js";
 import { FLAG_NAMES } from "../public/js/twemoji-flags.js";
@@ -133,4 +133,164 @@ test("open, pick: the emoji goes in at the end of the field and the panel closes
   assert.equal(flag.querySelector("img").getAttribute("src") ?? flag.querySelector("img").src, "/img/twemoji-flags/trans_flag.svg");
   wrap.querySelector("div.emoji-picker-body").dispatch("click", { target: flag });
   assert.equal(field.value, "hi 😀:trans_flag:");
+});
+
+// Review fixes (2026-12-16): keyboard grid, labels, focus, the load race,
+// Escape from anywhere, a live result count, and checked storage.
+function pickerRig({ load } = {}) {
+  const docListeners = {};
+  const doc = makeFakeDocument({
+    addEventListener: (type, fn) => { (docListeners[type] ??= new Set()).add(fn); },
+    removeEventListener: (type, fn) => { docListeners[type]?.delete(fn); },
+  });
+  const wrap = doc.createElement("div");
+  const field = doc.createElement("textarea");
+  field.value = "hi ";
+  const toolbar = doc.createElement("div");
+  toolbar.className = "composer-toolbar";
+  const toggle = createEmojiToggle(doc, field, { load: load ?? (async () => ({ EMOJI_GROUPS })) });
+  toolbar.append(toggle);
+  wrap.append(toolbar);
+  const panel = () => wrap.querySelector("div.emoji-picker");
+  const docKey = (event) => { for (const fn of docListeners.keydown ?? []) fn({ defaultPrevented: false, ...event }); };
+  return { doc, wrap, field, toggle, panel, docKey, docListeners };
+}
+
+test("keyboard only: one emoji in the tab order, arrows/Home/End move it, the pick lands and focus returns", async () => {
+  const { field, toggle, panel } = pickerRig();
+  await toggle.fire("click");
+  const body = panel().querySelector("div.emoji-picker-body");
+  const items = Array.from(body.querySelectorAll(".emoji-picker-item"));
+  assert.equal(items.filter((item) => item.tabIndex === 0).length, 1, "exactly one tab stop");
+  assert.equal(items[0].tabIndex, 0);
+  body.dispatch("keydown", { key: "ArrowRight", target: items[0] });
+  assert.equal(items[1].tabIndex, 0);
+  assert.equal(items[0].tabIndex, -1);
+  assert.ok(items[1].ownerFocused);
+  body.dispatch("keydown", { key: "ArrowDown", target: items[1] });
+  assert.equal(items[9].tabIndex, 0, "down moves one row (8 columns without layout)");
+  body.dispatch("keydown", { key: "Home", target: items[9] });
+  assert.equal(items[0].tabIndex, 0);
+  body.dispatch("keydown", { key: "ArrowLeft", target: items[0] });
+  assert.equal(items[0].tabIndex, 0, "stays put at the start");
+  body.dispatch("keydown", { key: "End", target: items[0] });
+  assert.equal(items.at(-1).tabIndex, 0);
+  // Enter/Space on a focused button is a click.
+  body.dispatch("click", { target: items[0] });
+  assert.equal(field.value, "hi " + items[0].textContent);
+  assert.ok(field.ownerFocused, "focus goes back to the composer");
+  assert.equal(panel(), null);
+});
+
+test("every emoji has a readable name, flags too, and the toggle points at its panel", async () => {
+  const { toggle, panel } = pickerRig();
+  await toggle.fire("click");
+  const smile = panel().querySelector('button[data-slug="grinning_face"]');
+  assert.equal(smile.getAttribute("aria-label"), "grinning face");
+  const flag = panel().querySelector('button[data-slug="trans_flag"]');
+  assert.equal(flag.getAttribute("aria-label"), "trans flag");
+  assert.equal(flag.querySelector("img").alt, "", "the button carries the name, not the picture");
+  assert.equal(emojiName("flag_united_states"), "flag united states");
+  assert.equal(toggle.getAttribute("aria-controls"), panel().id);
+  assert.ok(panel().id.startsWith("emoji-picker-"));
+});
+
+test("two quick clicks while the list loads open nothing; one shared load serves the next open", async () => {
+  let loads = 0;
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  const { toggle, panel } = pickerRig({ load: async () => { loads += 1; await gate; return { EMOJI_GROUPS }; } });
+  const first = toggle.fire("click");
+  assert.equal(toggle.getAttribute("aria-busy"), "true");
+  await toggle.fire("click");
+  release();
+  await first;
+  assert.equal(panel(), null, "the second click cancelled the open");
+  assert.equal(toggle.getAttribute("aria-expanded"), "false");
+  assert.equal(toggle.getAttribute("aria-busy"), null);
+  await toggle.fire("click");
+  assert.ok(panel());
+  assert.equal(loads, 1, "the list loaded once");
+  assert.equal(panel().parentNode.querySelectorAll("div.emoji-picker").length, 1, "never two panels");
+});
+
+test("a failed load offers a retry that works", async () => {
+  let calls = 0;
+  const { toggle, panel } = pickerRig({ load: async () => { calls += 1; if (calls === 1) throw new Error("offline"); return { EMOJI_GROUPS }; } });
+  await toggle.fire("click");
+  const retry = panel().querySelector(".emoji-picker-retry");
+  assert.ok(retry, "a retry button shows");
+  assert.ok(panel().querySelector('[role="alert"]'));
+  assert.ok(retry.ownerFocused);
+  await retry.fire("click");
+  assert.ok(panel().querySelector(".emoji-picker-body"), "the real picker opens on retry");
+  assert.equal(calls, 2);
+});
+
+test("Escape closes the picker even when focus is outside it; listeners go away on close", async () => {
+  const { toggle, panel, docKey, docListeners } = pickerRig();
+  await toggle.fire("click");
+  docKey({ key: "a" });
+  assert.ok(panel());
+  docKey({ key: "Escape" });
+  assert.equal(panel(), null);
+  assert.equal(toggle.getAttribute("aria-controls"), null);
+  assert.equal(docListeners.keydown.size, 0);
+  assert.equal(docListeners.mousedown.size, 0);
+});
+
+test("the search result count is announced, and so is no match", async () => {
+  const { toggle, panel } = pickerRig();
+  await toggle.fire("click");
+  const status = panel().querySelector('[role="status"]');
+  assert.equal(status.getAttribute("aria-live"), "polite");
+  const search = panel().querySelector(".emoji-picker-search");
+  assert.equal(status.textContent, "", "quiet until a search");
+  search.value = "grinning face";
+  search.dispatch("input");
+  const found = status.textContent;
+  assert.ok(found.length > 0);
+  search.value = "zzzznothing";
+  search.dispatch("input");
+  assert.ok(status.textContent.length > 0);
+  assert.notEqual(status.textContent, found, "no match says something different");
+});
+
+test("malformed stored tone and recent picks are ignored", () => {
+  const saved = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  const store = new Map();
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: {
+    getItem: (key) => store.get(key) ?? null, setItem: (key, value) => store.set(key, String(value)), removeItem: (key) => store.delete(key),
+  } });
+  try {
+    for (const bad of ["3.5", "9", "-1", "\"2\"", "{}", "not json", "null"]) {
+      store.set("emoji-picker.tone", bad);
+      assert.equal(readTone(), 0, bad);
+    }
+    store.set("emoji-picker.tone", "4");
+    assert.equal(readTone(), 4);
+    for (const bad of ["{}", "\"grinning_face\"", "not json", "42"]) {
+      store.set("emoji-picker.recent", bad);
+      assert.deepEqual(readRecent(), [], bad);
+    }
+    store.set("emoji-picker.recent", JSON.stringify(["grinning_face", 7, null, "<b>", "x".repeat(200), ...Array.from({ length: 40 }, (_, i) => "e" + i)]));
+    const recent = readRecent();
+    assert.equal(recent[0], "grinning_face");
+    assert.equal(recent.length, 24);
+    assert.ok(recent.every((slug) => /^[a-z0-9_]{1,80}$/.test(slug)));
+  } finally {
+    if (saved) Object.defineProperty(globalThis, "localStorage", saved); else delete globalThis.localStorage;
+  }
+});
+
+test("multi-person ZWJ sequences never get a single tone stuck on", () => {
+  const all = [...groups().values()].flat();
+  const holding = all.find((entry) => entry.slug === "people_holding_hands");
+  assert.ok(holding, "people holding hands is listed");
+  assert.equal(holding.tones, false, "its toned forms tone each person, so no tone row applies");
+  for (const entry of all.filter((item) => item.tones && item.char.includes("\u200D"))) {
+    const out = applyTone(entry.char, TONES[3]);
+    assert.equal([...out].filter((point) => TONE_POINTS.test(point)).length, 1, entry.slug);
+    assert.equal(Array.from(out)[1], TONES[3], entry.slug);
+  }
 });
