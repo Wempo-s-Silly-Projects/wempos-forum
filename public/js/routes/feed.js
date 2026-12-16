@@ -55,6 +55,7 @@ import { createSearchFilters, searchApiPath } from "../search-filters.js";
 import { BOARDS, BOARD_BY_SLUG, composerBoardChoices } from "../boards.js";
 import { homepageInterests, homepageIntro } from "../home-intro.js";
 import { askFeaturedLink } from "../featured-link.js";
+import { loadWelcomeBanner } from "../welcome-banner.js";
 import { t } from "../i18n.js";
 import { createTextSizePicker } from "../text-size.js";
 import { createEasyReadingToggle, createLineSpacingPicker, createLinkUnderlineToggle } from "../reading-comfort.js";
@@ -321,6 +322,13 @@ async function renderSettingsRoute(context, version) {
 }
 
 function renderHome(session, setupRequired, setupConfigured, data, route) {
+  if (route.name === "home") {
+    // Welcome banner (Discourse-parity D11): guests and new members only;
+    // the server decides, the slot stays empty otherwise.
+    const welcomeSlot = element("div", "welcome-slot");
+    main.append(welcomeSlot);
+    void loadWelcomeBanner({ doc: document, slot: welcomeSlot });
+  }
   renderIntroduction();
   renderHomeAccess(session, setupRequired, setupConfigured);
   renderHomeContent(session, data, route);

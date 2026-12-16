@@ -57,6 +57,11 @@ two kinds of row share the list:
 | `privacy_policy_url` | basic | string (500, link) | empty | the privacy policy link in the footer. same rules as `tos_url`, and also shown to guests under `login_required`. same name as Discourse's. public |
 | `faq_url` | basic | string (500, link) | empty | a link to the FAQ or guidelines in the footer. same rules as `tos_url` (hidden from guests under `login_required`). same name as Discourse's. public |
 | `site_description` | basic | string (500) | empty | one line about the forum, shown on the about page (the `about` module). same name as Discourse's. not public: it only rides `GET /api/about` |
+| `enable_welcome_banner` | basic | bool | on | guests and new members see a welcome banner on top of home (the `welcome` module). same name as Discourse's. not public: the banner rides `GET /api/welcome` |
+| `welcome_banner_text` | basic | string (280) | empty | one line of plain text for the welcome banner; empty uses the built-in, translated welcome |
+| `welcome_banner_new_member_days` | basic | int (0-365) | 7 | members see the welcome banner this many days after joining; 0 shows it to guests only |
+| `send_welcome_message` | users | bool | on | new members get one welcome notification right after sign-up (the `welcome` module). same name as Discourse's |
+| `welcome_message_text` | users | string (200) | empty | one line of plain text for the welcome notification; empty uses the built-in, translated one |
 
 ## naming (for people coming from Discourse)
 

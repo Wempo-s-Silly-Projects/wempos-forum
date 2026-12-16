@@ -46,6 +46,7 @@ const DEVICE_PREF_FILES = new Map([
   ["dm-effects.js", "DM effects on/off"],
   ["i18n.js", "interface language"],
   ["banner.js", "which site banner this browser dismissed (same for every account, like Discourse's guest dismissal)"],
+  ["welcome-banner.js", "which welcome banner text this browser dismissed (guests dismiss it too; no account data; Discourse-parity D11)"],
   ["appearance-reset.js", "corners, text size and tab-title count back to defaults (wave 5.7)"],
   ["global-keys.js", "single-key shortcuts on/off (Batch J)"],
   ["api.js", "Anubis reload-guard timestamp in sessionStorage (tab-scoped, no account data; v5.84)"],

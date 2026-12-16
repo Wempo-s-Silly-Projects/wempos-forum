@@ -200,6 +200,31 @@ export const SETTINGS = Object.freeze([
     key: "site_description", category: "basic", type: SETTING_TYPES.STRING, default: "", maxLength: 500,
     labelKey: "siteSettings.label.siteDescription", descriptionKey: "siteSettings.desc.siteDescription",
   }),
+  // Discourse enable_welcome_banner / send_welcome_message (D11), plus our
+  // own text and "new member" window. They only act while the "welcome"
+  // module is on (api/welcome.mjs). Not public: the banner text rides
+  // GET /api/welcome, which guests on a login-required forum can't reach.
+  setting({
+    key: "enable_welcome_banner", category: "basic", type: SETTING_TYPES.BOOL, default: true,
+    labelKey: "siteSettings.label.enableWelcomeBanner", descriptionKey: "siteSettings.desc.enableWelcomeBanner",
+  }),
+  setting({
+    key: "welcome_banner_text", category: "basic", type: SETTING_TYPES.STRING, default: "", maxLength: 280,
+    labelKey: "siteSettings.label.welcomeBannerText", descriptionKey: "siteSettings.desc.welcomeBannerText",
+  }),
+  setting({
+    key: "welcome_banner_new_member_days", category: "basic", type: SETTING_TYPES.INT, default: 7, min: 0, max: 365,
+    labelKey: "siteSettings.label.welcomeBannerNewMemberDays",
+    descriptionKey: "siteSettings.desc.welcomeBannerNewMemberDays",
+  }),
+  setting({
+    key: "send_welcome_message", category: "users", type: SETTING_TYPES.BOOL, default: true,
+    labelKey: "siteSettings.label.sendWelcomeMessage", descriptionKey: "siteSettings.desc.sendWelcomeMessage",
+  }),
+  setting({
+    key: "welcome_message_text", category: "users", type: SETTING_TYPES.STRING, default: "", maxLength: 200,
+    labelKey: "siteSettings.label.welcomeMessageText", descriptionKey: "siteSettings.desc.welcomeMessageText",
+  }),
 ]);
 
 const BY_KEY = new Map(SETTINGS.map((entry) => [entry.key, entry]));

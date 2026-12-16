@@ -79,6 +79,17 @@ const followThreadLabel = (label) => label.startsWith(FOLLOW_THREAD_PREFIX)
   ? t("bell.followThread", { username: label.slice(FOLLOW_THREAD_PREFIX.length) })
   : label;
 
+// Discourse-parity D11: the sign-up welcome note (api/welcome.mjs) is a
+// label-only row "welcome:<staff text>"; an empty text means our own line,
+// in the viewer's language. Rows with a post target are never this note.
+const WELCOME_PREFIX = "welcome:";
+const storedLabel = (label, targetPostId) => {
+  if (targetPostId === null && label.startsWith(WELCOME_PREFIX)) {
+    return label.slice(WELCOME_PREFIX.length).trim() || t("welcome.message");
+  }
+  return followThreadLabel(label);
+};
+
 // Pure, DOM-free. Returns { id, targetPostId, read, href, label }. The payload
 // never includes the replier's identity, so the label stays generic.
 export const notificationItemView = (item) => {
@@ -96,7 +107,7 @@ export const notificationItemView = (item) => {
     // The server-stored label wins (mentions: "You were mentioned by X");
     // every other (or pre-0017) row keeps the generic reply copy.
     label: item.label
-      ? followThreadLabel(String(item.label))
+      ? storedLabel(String(item.label), targetPostId)
       : (preview ? t("bell.newReplyPreview", { preview }) : t("bell.newReply")),
   };
 };

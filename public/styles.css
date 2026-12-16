@@ -5004,6 +5004,26 @@ form[data-form] .form-field textarea[name="body"] {
   white-space: pre-line;
 }
 .site-banner-link { font-weight: 600; }
+/* Welcome banner (opt-in module "welcome", public/js/welcome-banner.js):
+   a friendly card on top of home for guests and new members. */
+.welcome-banner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  margin-block-end: 1rem;
+  padding: 0.85rem 1rem;
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-inline-start: 4px solid var(--green);
+  border-radius: 0.75rem;
+}
+.welcome-banner-text {
+  flex: 1 1 18rem;
+  margin: 0;
+  font-size: 1.05rem;
+  overflow-wrap: anywhere;
+}
 .desk-settings-tools {
   display: flex;
   flex-wrap: wrap;

@@ -174,6 +174,14 @@ export const MODULES = Object.freeze([
     descriptionKey: "modules.desc.banner", default: MODULE_OFF, client: true, optIn: true,
     paths: Object.freeze(["/api/banner", "/api/admin/banner"]),
   }),
+  // Discourse welcome banner + welcome message (D11): a dismissible banner
+  // on home for guests and new members, and one notification at sign-up
+  // (api/welcome.mjs, public/js/welcome-banner.js).
+  entry({
+    id: "welcome", category: "basic", labelKey: "modules.label.welcome",
+    descriptionKey: "modules.desc.welcome", default: MODULE_OFF, client: true, optIn: true,
+    paths: Object.freeze(["/api/welcome"]),
+  }),
   // Unlist (Discourse-parity A2, Discourse's "unlist topic"): staff hide a
   // post from every list while its link keeps working. Off by default
   // (api/unlist.mjs, api/core/unlisted.mjs).

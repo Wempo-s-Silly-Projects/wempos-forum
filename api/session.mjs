@@ -42,6 +42,7 @@ import { ACTIVE_BAN_SQL } from "./core/visibility.mjs";
 import { accountsV2Status, readAccountVersion } from "./core/accounts-v2.mjs";
 import { getSetting } from "./core/site-settings.mjs";
 import { giveInviteUseBack, takeInviteUse } from "./invite-codes.mjs";
+import { sendWelcomeMessage } from "./welcome.mjs";
 
 // Onboarding cards (v5.96.0 Part D): for an account's first 9 days (days
 // 0..8) the session carries the few facts the home page's cards decide from:
@@ -271,6 +272,8 @@ async function handleRegistrationRoute(request, env, url, path, method) {
       await giveSignupSlotBack(env, signupSlot);
       throw error;
     }
+    // Welcome message (Discourse-parity D11): one notification, never fatal.
+    await sendWelcomeMessage(env, user.id, request);
     const session = await createSession(request, env, Number(user.id), guest.tokenHash, true);
     if (!session) throw new HttpError(403, "this account is banned right now.");
     return json({ user: publicUser(user), csrfToken: session.csrfToken }, 201, { "Set-Cookie": session.setCookie });
