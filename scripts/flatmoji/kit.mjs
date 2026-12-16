@@ -103,3 +103,63 @@ export function drop(cx, cy, r, fill) {
     fill,
   );
 }
+
+// ---- Style B: ink line art over soft fills (owner's pick, 2026-12-16) ----
+// Every glyph is drawn flat, then inkStyle() turns it into svgkit-style line
+// art: coloured shapes get a soft tint and an ink outline, the skin "shade"
+// colours (which were already the outlines round hands and bodies) become
+// ink, and ink features stay as they are. Tiny bits (dots, small tears) get
+// no outline so they don't turn into blobs.
+export const OUTLINE = 6;
+const SHADES = new Set(["#e9b896", "#d39b6c", "#a26d42", "#764525", "#3f2618", "#e9a90c"]);
+// Outline strokes round yellow hands on faces.
+const INK_STROKES = new Set(["#eab308", "#d97706"]);
+const INKS = new Set([C.ink, C.black]);
+const SKIN_FILLS = new Set(["#fde4d0", "#f0c69e", "#c68f5f", "#986039", "#5f3b26"]);
+const RECOLOUR = new Map([[C.face, "#fde68a"], [C.faceShade, "#fde68a"]]);
+const NO_OUTLINE = new Set([C.faceShade, C.mouth, C.blush, C.white]);
+
+// Mix a #rrggbb colour toward white by t (0..1).
+export function tint(hex, t) {
+  const n = parseInt(hex.slice(1), 16);
+  const ch = (s) => Math.round(((n >> s) & 255) + (255 - ((n >> s) & 255)) * t).toString(16).padStart(2, "0");
+  return `#${ch(16)}${ch(8)}${ch(0)}`;
+}
+
+// Rough size of a shape from its own attributes (path: its absolute points).
+function extent(tag, attrs) {
+  const a = (k) => Number(new RegExp(`\\s${k}="([-\\d.]+)"`).exec(attrs)?.[1] ?? 0);
+  if (tag === "circle") return a("r") * 2;
+  if (tag === "ellipse") return Math.min(a("rx"), a("ry")) * 2;
+  if (tag === "rect") return Math.min(a("width"), a("height"));
+  const d = /\sd="([^"]+)"/.exec(attrs)?.[1] ?? "";
+  const nums = (d.match(/-?\d*\.?\d+/g) ?? []).map(Number);
+  const xs = nums.filter((_, i) => i % 2 === 0), ys = nums.filter((_, i) => i % 2 === 1);
+  if (xs.length < 2) return 0;
+  return Math.min(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+}
+
+const SMALL = 9;
+const colour = (c) => (c ? c.toLowerCase() : c);
+
+function restyleShape(tag, attrs) {
+  const stroke = colour(/\sstroke="([^"]+)"/.exec(attrs)?.[1]);
+  const fill = colour(/\sfill="([^"]+)"/.exec(attrs)?.[1]);
+  if (stroke && stroke !== "none") {
+    const to = SHADES.has(stroke) || INK_STROKES.has(stroke) ? C.ink : RECOLOUR.get(stroke) ?? stroke;
+    return `<${tag}${attrs.replace(/\sstroke="[^"]+"/, ` stroke="${to}"`)}/>`;
+  }
+  if (!fill || fill === "none") return `<${tag}${attrs}/>`;
+  if (INKS.has(fill) || SHADES.has(fill)) return `<${tag}${attrs.replace(/\sfill="[^"]+"/, ` fill="${C.ink}"`)}/>`;
+  const soft = RECOLOUR.get(fill) ?? (SKIN_FILLS.has(fill) ? fill : tint(fill, 0.35));
+  const body = attrs.replace(/\sfill="[^"]+"/, ` fill="${soft}"`);
+  // Skin paths and rects already sit inside a shade outline (hands, necks);
+  // skin circles/ellipses (heads) and every other colour get an ink outline.
+  const skinPart = (SKIN_FILLS.has(fill) || fill === C.face) && (tag === "path" || tag === "rect");
+  if (NO_OUTLINE.has(fill) || skinPart || extent(tag, attrs) < SMALL) return `<${tag}${body}/>`;
+  return `<${tag}${body} stroke="${C.ink}" stroke-width="${OUTLINE}" stroke-linejoin="round"/>`;
+}
+
+export function inkStyle(svgText) {
+  return svgText.replace(/<(circle|ellipse|rect|path)(\s[^>]*?)\/>/g, (_, tag, attrs) => restyleShape(tag, attrs));
+}

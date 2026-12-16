@@ -35,6 +35,7 @@ import { readFileSync, writeFileSync, mkdirSync, rmSync, readdirSync } from "nod
 import { execFileSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { inkStyle } from "./kit.mjs";
 
 // Fixed font timestamps, so a rebuild with the same glyphs gives the same bytes.
 const REPRODUCIBLE = { ...process.env, SOURCE_DATE_EPOCH: "1765843200" };
@@ -85,7 +86,7 @@ export async function loadGlyphs(dir = join(HERE, "glyphs"), emoji = readEmojiLi
     const mod = await import(join(dir, file));
     for (const [seq, draw] of Object.entries(mod.default ?? {})) {
       if (glyphs.has(seq)) throw new Error(`${file}: ${seq} is drawn twice`);
-      glyphs.set(seq, { draw, file });
+      glyphs.set(seq, { draw: () => inkStyle(draw()), file });
     }
     for (const [seq, draw] of Object.entries(mod.toned ?? {})) {
       const key = toneKey(seq.split(" ").map((h) => parseInt(h, 16)));
@@ -99,7 +100,7 @@ export async function loadGlyphs(dir = join(HERE, "glyphs"), emoji = readEmojiLi
     if (!design) continue;
     if (glyphs.has(e.seq)) throw new Error(`${design.file}: ${e.seq} is drawn twice`);
     const tones = e.cps.filter(isTone).map((cp) => cp - 0x1f3fa);
-    glyphs.set(e.seq, { draw: () => design.draw(tones), file: design.file });
+    glyphs.set(e.seq, { draw: () => inkStyle(design.draw(tones)), file: design.file });
     used.add(design.seq);
   }
   for (const { seq, file } of tonedByKey.values()) {
