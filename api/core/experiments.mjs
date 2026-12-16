@@ -26,9 +26,14 @@
 // Privacy: nothing is stored per member. A member's arm is worked out every
 // time from a hash of (experiment id, start time, user id), so it is sticky
 // for as long as the experiment runs and reshuffles when it is restarted.
-// Results are counts only. A vote is added to a per-arm tally; the "already
-// voted" marker is an HMAC of the user id under PASSWORD_PEPPER and holds no
-// vote, so no one can read back who voted what. Guests always get arm "a".
+// Results are counts only (api/core/experiment-results.mjs). A vote is added
+// to a per-arm tally; the "already voted" marker is an HMAC of the user id
+// under PASSWORD_PEPPER and holds no vote, so no one can read back who voted
+// what. The "saw it" marker (exposure) uses the same kind of HMAC and holds
+// only the group letter and the first time. Guests always get arm "a".
+//
+// Overlapping experiments: the experiment id is part of the hash, so each
+// experiment splits members independently of every other one.
 //
 // Live only on release: EXPERIMENTS=on|off forces it; unset, experiments run
 // only when SITE_ORIGIN is the production origin. On beta every member gets
@@ -39,28 +44,30 @@ export const PRODUCTION_ORIGIN = "https://wempos-forum.com";
 export const EXPERIMENT_PREFIX = "experiment.";
 export const EXPERIMENT_TALLY_PREFIX = "experiment_tally.";
 export const EXPERIMENT_VOTED_PREFIX = "experiment_voted.";
+export const EXPERIMENT_SEEN_PREFIX = "experiment_seen.";
 export const ARM_A = "a";
 export const ARM_B = "b";
 export const ARMS = Object.freeze([ARM_A, ARM_B]);
 export const VOTES = Object.freeze(["up", "down"]);
 export const BUCKETS = 100;
 export const DEFAULT_SHARE = 50;
-// Results read at most this many active members per kind of activity.
-export const RESULTS_MEMBER_CAP = 5000;
 
 const entry = (fields) => Object.freeze({ ready: false, ...fields });
 
 // ready: the change exists and can be served. An experiment that is not
-// ready can't be switched on.
-export const EXPERIMENTS = Object.freeze([
-  entry({
-    id: "flatmoji-v2",
-    labelKey: "experiments.flatmojiV2.label",
-    descriptionKey: "experiments.flatmojiV2.description",
-  }),
-]);
+// ready can't be switched on. Empty for now: Flatmoji v2 was scrapped
+// (Wempo 2026-12-16 23:03, "scrap flatmoji", "twemoji is go").
+// Adding one: entry({ id, labelKey, descriptionKey, ready: true }) plus the
+// two locale keys; see docs/experiments.md.
+export const EXPERIMENTS = Object.freeze([]);
+export { entry as experimentEntry };
 
-export const experimentById = (id) => EXPERIMENTS.find((experiment) => experiment.id === id) || null;
+// experimentsFor(env) -> the registry. Tests hand in their own through
+// env.__experimentRegistry; real deployments always get EXPERIMENTS.
+export const experimentsFor = (env) =>
+  (Array.isArray(env?.__experimentRegistry) ? env.__experimentRegistry : EXPERIMENTS);
+
+export const experimentById = (env, id) => experimentsFor(env).find((experiment) => experiment.id === id) || null;
 
 export function experimentsLive(env) {
   const forced = String(env?.EXPERIMENTS ?? "").trim().toLowerCase();
@@ -120,20 +127,25 @@ export async function armFor(id, state, userId) {
 export async function armsForUser(env, userId) {
   if (!experimentsLive(env) || !userId) return {};
   const arms = {};
-  for (const experiment of EXPERIMENTS) {
+  for (const experiment of experimentsFor(env)) {
     const state = await readState(env, experiment.id);
     if (state.on && experiment.ready) arms[experiment.id] = await armFor(experiment.id, state, userId);
   }
   return arms;
 }
 
-async function voterKey(env, id, started, userId) {
+// runMarkerKeyer(env, kind, id, started) -> (userId) => site_settings key.
+// kind "vote" or "seen". The HMAC key is imported once per keyer.
+export async function runMarkerKeyer(env, kind, id, started) {
   const pepper = String(env?.PASSWORD_PEPPER ?? "");
-  if (!pepper) throw new Error("PASSWORD_PEPPER missing: can't record experiment votes");
+  if (!pepper) throw new Error("PASSWORD_PEPPER missing: can't key experiment markers");
+  const prefix = (kind === "seen" ? EXPERIMENT_SEEN_PREFIX : EXPERIMENT_VOTED_PREFIX) + id + ".";
   const key = await crypto.subtle.importKey(
     "raw", new TextEncoder().encode(pepper), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const mac = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`experiment-vote:${id}:${started}:${userId}`));
-  return EXPERIMENT_VOTED_PREFIX + id + "." + hex(new Uint8Array(mac));
+  return async (userId) => {
+    const mac = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`experiment-${kind}:${id}:${started}:${userId}`));
+    return prefix + hex(new Uint8Array(mac));
+  };
 }
 
 const emptyTally = (started) => ({ started, a: { up: 0, down: 0 }, b: { up: 0, down: 0 } });
@@ -148,7 +160,7 @@ export async function readTally(env, id, started) {
 // recordVote -> true when counted, false when this member already voted in
 // this run. The marker insert is the dedupe: it fails on a second vote.
 export async function recordVote(env, id, state, userId, arm, vote) {
-  const marker = await voterKey(env, id, state.started, userId);
+  const marker = await (await runMarkerKeyer(env, "vote", id, state.started))(userId);
   const now = nowSeconds();
   const inserted = await env.FORUM_DB.prepare(
     "INSERT OR IGNORE INTO site_settings (key, value, updated_at) VALUES (?, '1', ?)",
@@ -168,43 +180,22 @@ export async function recordVote(env, id, state, userId, arm, vote) {
   return true;
 }
 
-// Old run markers are useless after a restart; drop them so the table stays small.
-export async function clearVoteMarkers(env, id) {
-  const prefix = EXPERIMENT_VOTED_PREFIX + id + ".";
-  await env.FORUM_DB.prepare("DELETE FROM site_settings WHERE substr(key, 1, ?) = ?").bind(prefix.length, prefix).run();
+// recordExposure -> true the first time this member sees their group in this
+// run. Holds { arm, at } only; the arm is derivable from the hash anyway.
+export async function recordExposure(env, id, state, userId, arm) {
+  const marker = await (await runMarkerKeyer(env, "seen", id, state.started))(userId);
+  const at = nowSeconds();
+  const inserted = await env.FORUM_DB.prepare(
+    "INSERT OR IGNORE INTO site_settings (key, value, updated_at) VALUES (?, ?, ?)",
+  ).bind(marker, JSON.stringify({ arm, at }), at).run();
+  return Number(inserted.meta?.changes) === 1;
 }
 
-// results(env, id, state) -> per-arm activity since the run started:
-// members who posted, replied or reacted, and how much. Counts only.
-export async function results(env, id, state) {
-  const arms = { a: { members: 0, posts: 0, replies: 0, reactions: 0 }, b: { members: 0, posts: 0, replies: 0, reactions: 0 } };
-  if (state.started === null) return { arms, votes: emptyTally(null), capped: false };
-  const [posts, reactions] = await Promise.all([
-    env.FORUM_DB.prepare(
-      "SELECT author_id AS id, SUM(parent_id IS NULL) AS posts, SUM(parent_id IS NOT NULL) AS replies " +
-        "FROM posts WHERE created_at >= ? GROUP BY author_id LIMIT " + RESULTS_MEMBER_CAP,
-    ).bind(state.started).all(),
-    env.FORUM_DB.prepare(
-      "SELECT user_id AS id, COUNT(*) AS reactions FROM reactions WHERE created_at >= ? GROUP BY user_id LIMIT " + RESULTS_MEMBER_CAP,
-    ).bind(state.started).all(),
-  ]);
-  const postRows = posts.results || [];
-  const reactionRows = reactions.results || [];
-  const seen = new Map();
-  const armOf = async (userId) => {
-    if (!seen.has(userId)) {
-      const arm = await armFor(id, { ...state, on: true }, userId);
-      seen.set(userId, arm);
-      arms[arm].members += 1;
-    }
-    return seen.get(userId);
-  };
-  for (const row of postRows) {
-    const arm = arms[await armOf(Number(row.id))];
-    arm.posts += Number(row.posts) || 0;
-    arm.replies += Number(row.replies) || 0;
+// Old run markers (votes and exposures) mean nothing after a restart; drop
+// them so the table stays small.
+export async function clearRunMarkers(env, id) {
+  for (const base of [EXPERIMENT_VOTED_PREFIX, EXPERIMENT_SEEN_PREFIX]) {
+    const prefix = base + id + ".";
+    await env.FORUM_DB.prepare("DELETE FROM site_settings WHERE substr(key, 1, ?) = ?").bind(prefix.length, prefix).run();
   }
-  for (const row of reactionRows) arms[await armOf(Number(row.id))].reactions += Number(row.reactions) || 0;
-  const capped = postRows.length >= RESULTS_MEMBER_CAP || reactionRows.length >= RESULTS_MEMBER_CAP;
-  return { arms, votes: await readTally(env, id, state.started), capped };
 }

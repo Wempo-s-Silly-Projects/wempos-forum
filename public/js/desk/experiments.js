@@ -18,10 +18,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// Desk > Experiments (A/B, api/experiments.mjs). Staff see every experiment,
-// whether it's running, its split and its results per group; only the owner
-// gets the switch, the share box and "start over". Group names show only
-// here: members never see which group they're in. Everything is textContent.
+// Desk > Experiments (A/B, api/experiments.mjs). Owner only: every
+// experiment, whether it's running, its split, the switch, the share box,
+// "start over", and aggregate results per group (members who saw it, how
+// many posted with a 95% range, return rate, early vs late) plus a verdict
+// line. Group names show only here: members never see which group they're
+// in. Everything is textContent.
 import { api } from "../api.js";
 import { t } from "../i18n.js";
 
@@ -34,11 +36,26 @@ function node(document, tag, value, className) {
   return element;
 }
 
-function statsLine(arm, votes) {
-  return t("experiments.stats", {
-    members: arm.members, posts: arm.posts, replies: arm.replies, reactions: arm.reactions,
-    up: votes.up, down: votes.down,
-  });
+const DASH = "–";
+const pct = (value) => `${Math.round(value * 100)}%`;
+// A Wilson result as "12% (8–17%)"; a dash with no data yet.
+const rate = (wilson) => (wilson ? `${pct(wilson.rate)} (${Math.round(wilson.low * 100)}–${pct(wilson.high)})` : DASH);
+const shortRate = (wilson) => (wilson ? pct(wilson.rate) : DASH);
+const amount = (value) => (value === null || value === undefined ? DASH : value.toFixed(1));
+
+function armLines(arm, votes) {
+  return [
+    t("experiments.reach", { seen: arm.exposed, rate: rate(arm.engagement), back: rate(arm.returnRate) }),
+    t("experiments.depth", {
+      posts: amount(arm.postsPerContributor), reactions: amount(arm.reactionsPerActive),
+      early: shortRate(arm.early), late: shortRate(arm.late), up: votes.up, down: votes.down,
+    }),
+  ];
+}
+
+function verdict(results, minExposed) {
+  if (!results.enough) return t("experiments.tooFew", { min: minExposed });
+  return t(results.overlap ? "experiments.overlap" : "experiments.apart");
 }
 
 function statusText(experiment) {
@@ -81,22 +98,24 @@ function ownerControls(document, experiment, request, rerender) {
   return form;
 }
 
-function experimentCard(document, experiment, owner, request) {
+function experimentCard(document, experiment, owner, request, minExposed) {
   const card = node(document, "section", undefined, "experiment-card");
   card.dataset.experimentId = experiment.id;
   const paint = (current) => {
     const { arms, votes, capped } = current.results;
     const results = node(document, "ul", undefined, "experiment-results");
-    const groupA = node(document, "li");
-    groupA.append(node(document, "strong", t("experiments.groupA")), node(document, "span", " " + statsLine(arms.a, votes.a)));
-    const groupB = node(document, "li");
-    groupB.append(node(document, "strong", t("experiments.groupB")), node(document, "span", " " + statsLine(arms.b, votes.b)));
-    results.append(groupA, groupB);
+    for (const [labelKey, arm] of [["experiments.groupA", "a"], ["experiments.groupB", "b"]]) {
+      const item = node(document, "li");
+      item.append(node(document, "strong", t(labelKey)));
+      for (const line of armLines(arms[arm], votes[arm])) item.append(node(document, "div", line));
+      results.append(item);
+    }
     card.replaceChildren(
       node(document, "h3", t(current.labelKey)),
       node(document, "p", t(current.descriptionKey), "muted"),
       node(document, "p", statusText(current), "experiment-status"),
       results,
+      node(document, "p", verdict(current.results, minExposed), "experiment-verdict"),
       ...(capped ? [node(document, "p", t("experiments.capped"), "muted")] : []),
       ...(owner ? [ownerControls(document, current, request, paint)] : []),
     );
@@ -110,8 +129,10 @@ export function createExperimentsPanel(data, document, user, request = api) {
   const panel = node(document, "div", undefined, "experiments");
   if (!data?.live) panel.append(node(document, "p", t("experiments.notLive"), "notice"));
   const owner = user?.role === "owner";
-  for (const experiment of Array.isArray(data?.experiments) ? data.experiments : []) {
-    panel.append(experimentCard(document, experiment, owner, request));
+  const experiments = Array.isArray(data?.experiments) ? data.experiments : [];
+  if (!experiments.length) panel.append(node(document, "p", t("experiments.none"), "muted"));
+  for (const experiment of experiments) {
+    panel.append(experimentCard(document, experiment, owner, request, Number(data?.minExposed) || 0));
   }
   return panel;
 }
