@@ -36,6 +36,16 @@ packages:
   - "plugins/*"
   - "themes/*"
 
+# Security overrides for licensee's npm internals (@npmcli/arborist, pacote,
+# cacache): Dependabot flags tar < 8.0.2, glob <= 14.0.5 and minimatch
+# 7-11.0.7. licensee only reads node_modules (Arborist.loadActual), so these
+# majors are safe; `pnpm lint:licenses` and tests/run-licensee.test.mjs
+# exercise it. Drop them once arborist depends on patched versions itself.
+overrides:
+  'tar@<8.0.2': 8.1.5
+  'glob@>=13.0.5 <14.0.6': 14.0.9
+  'minimatch@>=7.0.0 <11.0.8': 11.0.10
+
 allowedDeprecatedVersions:
   # via licensee (npm's own libraries)
   glob: "*"
