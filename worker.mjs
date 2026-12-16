@@ -80,6 +80,7 @@ import { handleModuleRoutes } from "./api/modules.mjs";
 import { handleSiteSettingsRoutes } from "./api/site-settings.mjs";
 import { handleBannerRoutes } from "./api/banner.mjs";
 import { handleWelcomeRoutes } from "./api/welcome.mjs";
+import { handlePermalinkRoutes, permalinkRedirect } from "./api/permalinks.mjs";
 import { handleUnlistRoutes } from "./api/unlist.mjs";
 import { handlePinOptionsRoutes } from "./api/pin-options.mjs";
 import { handleFeaturedLinkRoutes } from "./api/featured-link.mjs";
@@ -127,7 +128,7 @@ function notFound(request, env, url, path) {
   throw new HttpError(404, "not found");
 }
 
-const API_HANDLERS = [handleAuthRoutes, handlePostRoutes, handleProfileRoutes, handleModerationRoutes, handleNotificationsRoutes, handleSubscriptionsRoutes, handleThreadMuteRoutes, handlePollRoutes, handleBookmarkRoutes, handleAttachmentRoutes, handleGifRoutes, handleLeaderboardRoutes, handleRulesRoutes, handleAppealRoutes, handleWallRoutes, handleModLogRoutes, handleBlockRoutes, handleTotpRoutes, handleAccountSecurityRoutes, handleAccountsRoutes, handleAccountsV2Routes, handleFilterAdminRoutes, handleRelayRoutes, handleChatLinkRoutes, handleChatRoutes, handleDmGroupRoutes, handleConversationSearchRoutes, handleDmImageRoutes, handleTraditionRoutes, handleExportRoutes, handleAutoModRoutes, handleCaseRoutes, handleDmReportRoutes, handleBrandingRoutes, handleSaturdayFoolsRoutes, handleAnalyticsRoutes, handleVitalsRoutes, handleClientErrorRoutes, handleMaintenanceRoutes, handleInviteRoutes, handleBookmarkFolderRoutes, handleFollowRoutes, handleAdminToolRoutes, handleDmReactionRoutes, handleTagRoutes, handleThreadLockRoutes, handlePasskeyRoutes, handleLinkPreviewRoutes, handleModuleRoutes, handleSiteSettingsRoutes, handleFullSearchRoutes, handlePostTranslationRoutes, handleBannerRoutes, handleWelcomeRoutes, handleUnlistRoutes, handlePinOptionsRoutes, handleFeaturedLinkRoutes, handleSuggestedTopicsRoutes, handleInviteCodeRoutes, handleExperimentRoutes, handleAboutRoutes];
+const API_HANDLERS = [handleAuthRoutes, handlePostRoutes, handleProfileRoutes, handleModerationRoutes, handleNotificationsRoutes, handleSubscriptionsRoutes, handleThreadMuteRoutes, handlePollRoutes, handleBookmarkRoutes, handleAttachmentRoutes, handleGifRoutes, handleLeaderboardRoutes, handleRulesRoutes, handleAppealRoutes, handleWallRoutes, handleModLogRoutes, handleBlockRoutes, handleTotpRoutes, handleAccountSecurityRoutes, handleAccountsRoutes, handleAccountsV2Routes, handleFilterAdminRoutes, handleRelayRoutes, handleChatLinkRoutes, handleChatRoutes, handleDmGroupRoutes, handleConversationSearchRoutes, handleDmImageRoutes, handleTraditionRoutes, handleExportRoutes, handleAutoModRoutes, handleCaseRoutes, handleDmReportRoutes, handleBrandingRoutes, handleSaturdayFoolsRoutes, handleAnalyticsRoutes, handleVitalsRoutes, handleClientErrorRoutes, handleMaintenanceRoutes, handleInviteRoutes, handleBookmarkFolderRoutes, handleFollowRoutes, handleAdminToolRoutes, handleDmReactionRoutes, handleTagRoutes, handleThreadLockRoutes, handlePasskeyRoutes, handleLinkPreviewRoutes, handleModuleRoutes, handleSiteSettingsRoutes, handleFullSearchRoutes, handlePostTranslationRoutes, handleBannerRoutes, handleWelcomeRoutes, handleUnlistRoutes, handlePinOptionsRoutes, handleFeaturedLinkRoutes, handleSuggestedTopicsRoutes, handleInviteCodeRoutes, handleExperimentRoutes, handleAboutRoutes, handlePermalinkRoutes];
 const answerApiRoute = dispatch(API_HANDLERS, notFound);
 
 function shellMetas(env, branding, fools = "", offModules = [], settings = {}, optInModules = []) {
@@ -437,6 +438,11 @@ export default {
         secureResponse(await stampedAssetResponse(honestAssetResponse(await env.ASSETS.fetch(unconditional(request)), url), env, request, url)),
         url.pathname,
       );
+      // Permalinks (G6): only a path that ended up a 404 is looked up.
+      if (page.status === 404) {
+        const moved = await permalinkRedirect(request, env, url);
+        if (moved) return secureResponse(moved);
+      }
       scheduleCount(ctx, request, env, url, page);
       return page;
     } catch (error) {

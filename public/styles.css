@@ -5129,6 +5129,12 @@ form[data-form] .form-field textarea[name="body"] {
 .invite-codes { margin-top: 0.5rem; padding: 0.6rem; background: var(--field); border-radius: 6px; }
 .invite-codes h4 { margin: 0 0 0.4rem; }
 .invite-codes-form { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: end; }
+.permalinks { margin-top: 0.5rem; padding: 0.6rem; background: var(--field); border-radius: 6px; }
+.permalinks h4 { margin: 0 0 0.4rem; }
+.permalinks-form { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: end; }
+.permalinks-field { display: flex; flex-direction: column; gap: 0.2rem; }
+.permalinks-list { list-style: none; padding: 0; margin: 0.4rem 0 0; }
+.permalinks-list li { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; overflow-wrap: anywhere; }
 .invite-codes-field { display: flex; flex-direction: column; gap: 0.2rem; }
 .invite-codes-field input { width: 5rem; }
 .invite-codes-fresh { overflow-wrap: anywhere; }

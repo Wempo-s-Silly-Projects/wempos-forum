@@ -27,6 +27,7 @@
 import { api } from "../api.js";
 import { t } from "../i18n.js";
 import { createInviteCodesPanel } from "./invite-codes.js";
+import { createPermalinksPanel } from "./permalinks.js";
 
 const ALL = "all";
 
@@ -115,6 +116,8 @@ function settingRow(document, row, rows, onSave, request = api) {
   if (row.locked) item.append(text(document, "p", t("modules.locked"), "desk-module-note"));
   // invite_only (E2): its codes live right under the switch.
   if (row.key === "invite_only" && row.value === true) item.append(createInviteCodesPanel(document, request));
+  // permalinks (G6): the mappings live right under the switch.
+  if (row.key === "permalinks" && row.value === true) item.append(createPermalinksPanel(document, request));
   if (row.deps?.length) {
     const list = row.deps.map((key) => labelOf(rows, key)).join(", ");
     item.append(text(document, "p", t("modules.needs", { list }), "desk-module-note"));

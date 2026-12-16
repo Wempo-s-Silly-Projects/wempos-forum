@@ -228,6 +228,14 @@ export const MODULES = Object.freeze([
     descriptionKey: "modules.desc.about", default: MODULE_OFF, client: true,
     paths: Object.freeze(["/api/about"]),
   }),
+  // Permalinks (Discourse-parity G6, Discourse's admin permalinks): staff
+  // map an old path to a post, a path here or an https link; visits get a
+  // 301 (api/permalinks.mjs). Server-side only. Off by default.
+  entry({
+    id: "permalinks", category: "basic", labelKey: "modules.label.permalinks",
+    descriptionKey: "modules.desc.permalinks", default: MODULE_OFF,
+    paths: Object.freeze(["/api/admin/permalinks"]),
+  }),
   // Emoji picker (Discourse-parity; Discourse's composer emoji picker): the
   // 🙂 button in the composer toolbar (public/js/emoji-picker.js). The owner
   // asked for this one ON by default (2026-12-16), unlike the other parity
