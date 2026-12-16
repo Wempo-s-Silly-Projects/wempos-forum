@@ -64,11 +64,13 @@ function outputText(result) {
 
 function cleanReply(env, value, kind) {
   const maximum = kind === "chat" ? MAX_CHAT_REPLY_CHARS : WEMPOSCLAUDE_MAX_REPLY_CHARS;
-  const normalized = String(normalizeBodyText(value) ?? "").trim().slice(0, maximum);
+  // Cut LAST: defusing a handle adds a zero-width space, so cutting first
+  // let a full-length reply outgrow the column's length CHECK and fail.
+  const normalized = String(normalizeBodyText(value) ?? "").trim();
   const cleaned = applyWordFilter(
     normalized.replace(/@(?=[A-Za-z0-9_])/g, "@​"),
     filterWords(env),
-  ).trim();
+  ).slice(0, maximum).trim();
   if (!cleaned || DM_IMAGE_TOKEN_PATTERN.test(cleaned)) return "";
   return cleaned;
 }
@@ -174,7 +176,10 @@ async function conversationHistory(db, kind, source, botId) {
 function modelMessages(agent, history) {
   const excerpt = (row) => {
     const username = String(row.username || "member").replace(/[^A-Za-z0-9_]/g, "").slice(0, 32);
-    const body = maskedExcerpt(String(row.body ?? ""), WEMPOSCLAUDE_MAX_INPUT_CHARS);
+    // One message, one line: a line break inside member text would
+    // otherwise read as a new "@name:" line from someone else.
+    const body = maskedExcerpt(String(row.body ?? ""), WEMPOSCLAUDE_MAX_INPUT_CHARS)
+      .replace(/\s*[\r\n\u2028\u2029]+\s*/g, " ");
     return "@" + username + ": " + body;
   };
   // Keep every historical line, including prior bot output, inside one

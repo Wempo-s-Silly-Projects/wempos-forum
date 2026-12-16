@@ -431,7 +431,7 @@ function parseAiReview(result) {
   try {
     const value = JSON.parse(match[0]);
     if (!value || !["allow", "review"].includes(value.decision) ||
-      typeof value.confidence !== "number" || !Number.isFinite(value.confidence) ||
+      typeof value.confidence !== "number" || !(value.confidence >= 0 && value.confidence <= 1) ||
       typeof value.category !== "string" || typeof value.reason !== "string") return null;
     return value;
   } catch {
