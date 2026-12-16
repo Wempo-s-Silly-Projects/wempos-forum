@@ -37,6 +37,27 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 - The rough read-time estimate on threads (the reading progress bar stays).
 
+## [5.97.7] - 2026-12-16
+
+### Changed
+
+- The forum's text font is now Comic Neue, a free Comic Sans lookalike
+  (self-hosted, SIL OFL 1.1). Greek and Cyrillic letters Comic Neue doesn't
+  have come from Comic Relief.
+- Anything in Unicode 18.0 that your device has no font for still shows up:
+  Noto fonts cover a few historic scripts (Egyptian hieroglyphs, cuneiform,
+  Anatolian hieroglyphs, Bamum, Tangut), GNU Unifont covers most of the rest,
+  and the Unicode Last Resort font draws a labelled box for whatever is left.
+  Each piece only downloads when a page actually uses those characters.
+- Badges next to a name on a post (owner, new, you) wrap onto the next line
+  on narrow screens instead of breaking mid-word.
+
+### Added
+
+- **Settings > Appearance > Font**: **Default (Comic Neue)** or
+  **Standard**, which uses your device's own font and downloads no extra
+  fonts. Saved in this browser; **Reset appearance** puts it back to default.
+
 ## [5.97.6] - 2026-12-16
 
 ### Fixed

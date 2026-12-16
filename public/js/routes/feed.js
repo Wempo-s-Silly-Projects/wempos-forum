@@ -56,7 +56,7 @@ import { BOARDS, BOARD_BY_SLUG, composerBoardChoices } from "../boards.js";
 import { homepageInterests, homepageIntro } from "../home-intro.js";
 import { t } from "../i18n.js";
 import { createTextSizePicker } from "../text-size.js";
-import { createEasyReadingToggle, createLineSpacingPicker, createLinkUnderlineToggle } from "../reading-comfort.js";
+import { createEasyReadingToggle, createFontPicker, createLineSpacingPicker, createLinkUnderlineToggle } from "../reading-comfort.js";
 import { createStrongLanguageToggle } from "../strong-language.js";
 import { createContrastPicker } from "../high-contrast.js";
 import { applyTabUnread, createTabUnreadToggle } from "../tab-unread.js";
@@ -188,6 +188,8 @@ function renderAccountSettings(session, createFunExtrasPanel = null) {
   appearance.append(corners, createTextSizePicker(document, storage));
   appearance.append(createLineSpacingPicker(document, storage));
   addText(document, appearance, "p", t("readingComfort.lineSpacingHelp"), "muted reading-comfort-help");
+  appearance.append(createFontPicker(document, storage));
+  addText(document, appearance, "p", t("readingComfort.fontHelp"), "muted reading-comfort-help");
   appearance.append(createLinkUnderlineToggle(document, storage));
   addText(document, appearance, "p", t("readingComfort.underlineLinksHelp"), "muted reading-comfort-help");
   appearance.append(createEasyReadingToggle(document, storage));

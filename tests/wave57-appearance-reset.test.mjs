@@ -67,6 +67,7 @@ const EXPECTED_DEFAULTS = {
   "forum-corners": "round",
   [TEXT_SIZE_STORAGE_KEY]: "default",
   [LINE_SPACING_STORAGE_KEY]: "default",
+  "forum-font": "default",
   [LINK_UNDERLINE_STORAGE_KEY]: "off",
   [EASY_READING_STORAGE_KEY]: "off",
   [CONTRAST_STORAGE_KEY]: "auto",
@@ -75,6 +76,7 @@ const seeded = () => memoryStorage({
   "forum-corners": "square",
   [TEXT_SIZE_STORAGE_KEY]: "larger",
   [LINE_SPACING_STORAGE_KEY]: "spacious",
+  "forum-font": "standard",
   [LINK_UNDERLINE_STORAGE_KEY]: "on",
   [EASY_READING_STORAGE_KEY]: "on",
   [CONTRAST_STORAGE_KEY]: "on",
@@ -88,13 +90,14 @@ const assertPageReset = (doc) => {
   assert.equal(root.dataset.corners, "round");
   assert.equal(root.dataset.textSize, "default");
   assert.equal(root.dataset.lineSpacing, "default");
+  assert.equal(root.dataset.font, "default");
   assert.equal(root.dataset.linkUnderline, "off");
   assert.equal(root.dataset.contrast, "auto");
   assert.equal(root.classList.contains(EASY_READING_CLASS), false);
   assert.equal(root.classList.contains(HIGH_CONTRAST_CLASS), false);
 };
 
-test("the six display keys, frozen; the theme, tab count and strong-language filter are not among them", () => {
+test("the seven display keys (font added 2026-12-16), frozen; the theme, tab count and strong-language filter are not among them", () => {
   assert.deepEqual([...APPEARANCE_KEYS], Object.keys(EXPECTED_DEFAULTS));
   assert.ok(Object.isFrozen(APPEARANCE_KEYS));
   for (const key of [THEME_STORAGE_KEY, TAB_UNREAD_STORAGE_KEY, STRONG_LANGUAGE_STORAGE_KEY]) {

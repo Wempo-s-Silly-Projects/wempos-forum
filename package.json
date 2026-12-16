@@ -1,6 +1,6 @@
 {
   "name": "wempos-forum",
-  "version": "5.97.6",
+  "version": "5.97.7",
   "private": false,
   "license": "AGPL-3.0-or-later",
   "type": "module",
@@ -20,7 +20,8 @@
     "i18n:add": "node scripts/i18n-key.mjs add",
     "i18n:remove": "node scripts/i18n-key.mjs remove",
     "modulepreload": "node scripts/modulepreloads.mjs",
-    "twemoji:build": "node scripts/emoji/build.mjs"
+    "twemoji:build": "node scripts/emoji/build.mjs",
+    "forumfont:build": "node scripts/forum-font/build.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

@@ -176,8 +176,12 @@ test("v5.70 font stack names local fonts only: no third-party web font fetch", (
   const css = read("public/styles.css");
   // "Forum Emoji" (2026-12-16) is the self-hosted colour emoji font from
   // /emoji.css; it only covers emoji code points, the text stays local.
-  assert.match(css, /font-family: "Forum Emoji", "Trebuchet MS", "Segoe UI", "Noto Sans Ethiopic", "Kefa", "Nyala", "Ebrima", sans-serif;/);
+  // The text font (Comic Neue + fallbacks, 2026-12-16) is self-hosted under
+  // /fonts/forum/, so it is still same-origin.
+  assert.match(css, /--forum-font: "Forum Emoji", "Comic Neue", [^;]*"Forum Last Resort", cursive;/);
   assert.doesNotMatch(css, /@font-face|@import|url\(\s*["']?(?:https?:)?\/\//i);
+  const forum = read("public/fonts/forum/forum-font.css");
+  for (const [, u] of forum.matchAll(/url\(([^)]+)\)/g)) assert.match(u, /^"\.\/[a-z0-9-]+\.woff2"$/);
   const emoji = read("public/fonts/twemoji/twemoji.css");
   const urls = [...emoji.matchAll(/url\(([^)]+)\)/g)].map(([, u]) => u);
   assert.ok(urls.length > 0);

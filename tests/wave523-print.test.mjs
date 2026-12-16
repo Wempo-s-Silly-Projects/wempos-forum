@@ -118,7 +118,8 @@ test("external links print their target after the text", () => {
 
 test("F1 is CSS only: index.html keeps its stylesheets and no print script", () => {
   const html = read("public/index.html");
-  // styles.css, responsive.css and /emoji.css (the colour emoji font, 2026-12-16).
-  assert.deepEqual([...html.matchAll(/rel="stylesheet" href="([^"]+)"/g)].map(([, href]) => href), ["/styles.css", "/responsive.css", "/emoji.css"]);
+  // The forum font (Comic Neue + Unicode fallbacks), styles.css, responsive.css
+  // and /emoji.css (the colour emoji font), all 2026-12-16.
+  assert.deepEqual([...html.matchAll(/rel="stylesheet" href="([^"]+)"/g)].map(([, href]) => href), ["/fonts/forum/forum-font.css", "/styles.css", "/responsive.css", "/emoji.css"]);
   assert.doesNotMatch(html, /window\.print|onbeforeprint|<style/);
 });

@@ -57,6 +57,24 @@ if (storedTextSize === "large" || storedTextSize === "larger") {
   if (readPref("forum-link-underline") === "on") {
     document.documentElement.dataset.linkUnderline = "on";
   }
+  // Forum font (2026-12-16): "standard" swaps --forum-font for the device's
+  // sans serif. Only the default (Comic Neue) gets the font preload, so
+  // "standard" downloads no font file at all.
+  if (readPref("forum-font") === "standard") {
+    document.documentElement.dataset.font = "standard";
+  } else {
+    try {
+      const preload = document.createElement("link");
+      preload.rel = "preload";
+      preload.href = "/fonts/forum/comic-neue-regular.woff2";
+      preload.as = "font";
+      preload.type = "font/woff2";
+      preload.crossOrigin = "anonymous";
+      document.head?.append(preload);
+    } catch {
+      // No preload: the font still loads from forum-font.css, a little later.
+    }
+  }
   // Easy-reading spacing (v5.40.0): a class, only for an exact "on".
   if (readPref("forum-easy-reading") === "on") {
     document.documentElement.classList.add("easy-reading");

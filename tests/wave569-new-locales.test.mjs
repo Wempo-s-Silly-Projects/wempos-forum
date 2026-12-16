@@ -145,10 +145,12 @@ test("ab and aa plurals do not borrow the runtime's default locale rules", () =>
   assert.deepEqual(out.aa, want, "aa");
 });
 
-test("the base font stack lists system Ethiopic fallbacks, no webfonts", () => {
+test("the base font stack lists system Ethiopic fallbacks, no third-party webfonts", () => {
   const css = readFileSync(STYLES, "utf8");
-  const root = css.match(/:root\s*\{[^}]*?font-family:\s*([^;]+);/);
-  assert.ok(root, ":root font-family");
-  assert.match(root[1], /"Noto Sans Ethiopic", "Kefa", "Nyala", "Ebrima", sans-serif$/);
+  // Ethiopic is left to the reader's own fonts; our self-hosted fallbacks
+  // (2026-12-16, /fonts/forum/) come after them.
+  const root = css.match(/:root\s*\{[^}]*?--forum-font:\s*([^;]+);/);
+  assert.ok(root, ":root --forum-font");
+  assert.match(root[1], /"Noto Sans Ethiopic", "Kefa", "Nyala", "Ebrima", "Forum Historic"/);
   assert.doesNotMatch(css, /@font-face|fonts\.googleapis/);
 });

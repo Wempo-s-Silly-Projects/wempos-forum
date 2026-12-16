@@ -49,7 +49,7 @@ AUTOMOD_ENABLED = "true"
 # can also force it off site-wide from the desk (Branding section).
 SATURDAY_FOOLS = "on"
 
-VERSION = "5.97.6"
+VERSION = "5.97.7"
 
 # Colour emoji font: twemoji (default) or system (the reader's own emoji).
 EMOJI_SET = "twemoji"
