@@ -134,6 +134,28 @@ export const SETTINGS = Object.freeze([
     key: "suggested_topics_max_days_old", category: "posting", type: SETTING_TYPES.INT, default: 180, min: 0, max: 3650,
     labelKey: "siteSettings.label.suggestedTopicsMaxDaysOld", descriptionKey: "siteSettings.desc.suggestedTopicsMaxDaysOld",
   }),
+  // Composer nudges (A25, the composer-messages module; Discourse's names
+  // and defaults): who gets nudged, and when.
+  setting({
+    key: "educate_until_posts", category: "posting", type: SETTING_TYPES.INT, default: 2, min: 0, max: 1000,
+    labelKey: "siteSettings.label.educateUntilPosts", descriptionKey: "siteSettings.desc.educateUntilPosts",
+  }),
+  setting({
+    key: "get_a_room_threshold", category: "posting", type: SETTING_TYPES.INT, default: 3, min: 2, max: 20,
+    labelKey: "siteSettings.label.getARoomThreshold", descriptionKey: "siteSettings.desc.getARoomThreshold",
+  }),
+  setting({
+    key: "dont_feed_the_trolls_threshold", category: "posting", type: SETTING_TYPES.INT, default: 2, min: 1, max: 50,
+    labelKey: "siteSettings.label.dontFeedTheTrollsThreshold", descriptionKey: "siteSettings.desc.dontFeedTheTrollsThreshold",
+  }),
+  setting({
+    key: "dominating_topic_minimum_percent", category: "posting", type: SETTING_TYPES.INT, default: 40, min: 1, max: 100,
+    labelKey: "siteSettings.label.dominatingTopicMinimumPercent", descriptionKey: "siteSettings.desc.dominatingTopicMinimumPercent",
+  }),
+  setting({
+    key: "summary_posts_required", category: "posting", type: SETTING_TYPES.INT, default: 50, min: 2, max: 10000,
+    labelKey: "siteSettings.label.summaryPostsRequired", descriptionKey: "siteSettings.desc.summaryPostsRequired",
+  }),
   // Discourse allow_users_to_hide_profile (D8): members may hide their
   // profile from everyone but staff (api/core/hidden-profile.mjs). Public so
   // the settings page knows to offer the switch.

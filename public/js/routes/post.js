@@ -62,6 +62,7 @@ import { organizeThreadActions, placeInThreadHeader } from "../thread-actions.js
 import { organizePostActions } from "../post-more.js";
 import { createSuggestedList, suggestedPath, suggestedTopicsOn } from "../suggested-topics.js";
 import { askFastEdit, fastEditOn, planFastEdit } from "../fast-edit.js";
+import { attachComposerMessages, composerMessagesOn } from "../composer-messages.js";
 
 async function renderPostRoute(route, context, version) {
   const post = await api(`/api/posts/${route.id}`);
@@ -183,7 +184,10 @@ async function renderPostRoute(route, context, version) {
     main.append(olderReplies);
   }
   if (canReplyToThread(post, context.session.user)) {
-    main.append(createComposer("reply", t("post.replyPlaceholder"), t("common.reply"), post.id));
+    const replyPanel = createComposer("reply", t("post.replyPlaceholder"), t("common.reply"), post.id);
+    main.append(replyPanel);
+    // Composer nudges (Discourse-parity A25, opt-in): one read on first keystroke.
+    if (!post.parent && composerMessagesOn(document)) attachComposerMessages({ panel: replyPanel, postId: post.id });
   }
   // A #reply-<id> hash lands on that reply when it is on this page; else no-op.
   highlightReplyFromHash(main, location.hash);

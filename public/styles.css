@@ -5132,6 +5132,9 @@ form[data-form] .form-field textarea[name="body"] {
 .invite-codes-form { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: end; }
 .permalinks { margin-top: 0.5rem; padding: 0.6rem; background: var(--field); border-radius: 6px; }
 .permalinks h4 { margin: 0 0 0.4rem; }
+.composer-message { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; justify-content: space-between; margin-block: 0 0.5rem; padding: 0.5rem 0.75rem; border-inline-start: 4px solid var(--green); background: var(--field); border-radius: 6px; }
+.composer-message p { margin: 0; }
+.composer-message-urgent { border-inline-start-color: var(--coral); }
 .permalinks-form { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: end; }
 .permalinks-field { display: flex; flex-direction: column; gap: 0.2rem; }
 .permalinks-list { list-style: none; padding: 0; margin: 0.4rem 0 0; }

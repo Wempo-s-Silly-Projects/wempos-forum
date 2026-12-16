@@ -236,6 +236,14 @@ export const MODULES = Object.freeze([
     descriptionKey: "modules.desc.permalinks", default: MODULE_OFF,
     paths: Object.freeze(["/api/admin/permalinks"]),
   }),
+  // Composer nudges (Discourse-parity A25, Discourse's composer messages):
+  // "get a room", "don't feed the trolls" and "dominating the conversation"
+  // hints above the reply box (api/composer-messages.mjs). Off by default.
+  entry({
+    id: "composer-messages", category: "posting", labelKey: "modules.label.composerMessages",
+    descriptionKey: "modules.desc.composerMessages", default: MODULE_OFF, client: true, optIn: true,
+    paths: Object.freeze(["/api/composer-messages"]),
+  }),
   // Emoji picker (Discourse-parity; Discourse's composer emoji picker): the
   // 🙂 button in the composer toolbar (public/js/emoji-picker.js). The owner
   // asked for this one ON by default (2026-12-16), unlike the other parity
