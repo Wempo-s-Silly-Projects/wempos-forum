@@ -433,6 +433,15 @@ test("hero: TypeIt types the home headline then Splitting splits it; reduced mot
   assert.equal(typed[0].options.html, false, "the headline is typed as text, never parsed as markup");
   assert.equal(h1.getAttribute("aria-label"), "Welcome", "screen readers get the whole headline at once");
   assert.equal(splits.length, 1);
+  // Site health 2026-12-16: an invisible full-length copy holds the h1's
+  // height while the typed copy (laid over it) grows, so nothing shifts.
+  const [sizer, overlay] = h1.children;
+  assert.equal(sizer.className, "fun-hero-sizer");
+  assert.equal(sizer.textContent, "Welcome");
+  assert.equal(sizer.style.visibility, "hidden");
+  assert.equal(overlay, typed[0].element);
+  assert.equal(overlay.style.position, "absolute");
+  assert.equal(h1.style.position, "relative");
 
   const still = recordingLoader();
   const plainRoot = new FakeNode("main");

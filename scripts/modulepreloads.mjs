@@ -41,12 +41,23 @@ const START = "<!-- modulepreload:start -->";
 const END = "<!-- modulepreload:end -->";
 const BLOCK = /( *)<!-- modulepreload:start -->[\s\S]*?<!-- modulepreload:end -->/;
 
+// Rarely used route modules stay on demand (tests/lazy-load-graph.test.mjs): a
+// hinted module counts as loaded, imports and all. routes/feed.js imports
+// routes/twofa.js for the settings page, so feed.js itself is not hinted
+// (the router fetches it one hop later), but everything else it imports is.
+// Same list as LAZY_ONLY's routes rule in that test.
+const ON_DEMAND_ROUTES = Object.freeze(["admin", "twofa", "appeals", "reports", "full-search"]
+  .map((name) => `/js/routes/${name}.js`));
+const onDemandRoute = (path) => ON_DEMAND_ROUTES.includes(path);
+const reachesOnDemandRoute = (path) => buildGraph([path]).modules.some((module) => onDemandRoute(module.path));
+
 // Site paths to hint, shallowest first (what the boot needs soonest).
 export function preloadPaths(html = readFileSync(INDEX, "utf8")) {
   const entries = moduleEntries(html);
+  const skip = new Set(HOT_ROUTE_MODULES.filter(reachesOnDemandRoute));
   return buildGraph([...entries, ...HOT_ROUTE_MODULES]).modules
-    .filter((module) => !entries.includes(module.path))
-    .map((module) => module.path);
+    .map((module) => module.path)
+    .filter((path) => !entries.includes(path) && !skip.has(path) && !onDemandRoute(path));
 }
 
 const attr = (value) => value.replace(/&/g, "&amp;").replace(/"/g, "&quot;");

@@ -24,6 +24,11 @@
 // Screen readers get the whole headline at once (aria-label on the h1, the
 // typed copy is aria-hidden). Reduced motion keeps the plain heading and
 // loads nothing. Home hero only.
+// Site health 2026-12-16: emptying the h1 and typing it back collapsed and
+// regrew the intro panel (0.34 of the home page's layout shift). An invisible
+// copy of the full headline now keeps the h1 at its final height, and the
+// typed text sits on top of it. Styles go through the CSSOM so they hold
+// before fun.css arrives.
 import { isFunOn, prefersReducedMotion } from "./settings.js";
 
 const TYPE_SPEED_MS = 45;
@@ -39,8 +44,16 @@ export async function typeHeroHeadline(root, env) {
     const typed = env.doc.createElement("span");
     typed.className = "fun-hero-type";
     typed.setAttribute("aria-hidden", "true");
+    const sizer = env.doc.createElement("span");
+    sizer.className = "fun-hero-sizer";
+    sizer.setAttribute("aria-hidden", "true");
+    sizer.textContent = text;
+    sizer.style.visibility = "hidden";
+    typed.style.position = "absolute";
+    typed.style.inset = "0";
+    heading.style.position = "relative";
     heading.setAttribute("aria-label", text);
-    heading.replaceChildren(typed);
+    heading.replaceChildren(sizer, typed);
     new TypeIt(typed, {
       strings: [text],
       html: false,
@@ -54,6 +67,7 @@ export async function typeHeroHeadline(root, env) {
     }).go();
   } catch {
     heading.textContent = text;
+    heading.style.position = "";
     heading.removeAttribute("aria-label");
   }
 }

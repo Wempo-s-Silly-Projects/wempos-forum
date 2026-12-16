@@ -20,7 +20,8 @@
     "i18n:add": "node scripts/i18n-key.mjs add",
     "i18n:remove": "node scripts/i18n-key.mjs remove",
     "vendor:fetch": "node scripts/vendor-fetch.mjs",
-    "vendor:importmap": "node scripts/vendor-importmap.mjs"
+    "vendor:importmap": "node scripts/vendor-importmap.mjs",
+    "modulepreload": "node scripts/modulepreloads.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

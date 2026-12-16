@@ -333,6 +333,11 @@ a:hover {
 .main-content {
   width: min(100% - 2rem, 780px);
   min-width: 0;
+  /* Site health 2026-12-16: at least a screen tall, so the footer starts
+     below the fold and isn't shoved down when the page's content arrives
+     (0.11 of the home page's layout shift). */
+  min-height: 100vh;
+  min-height: 100svh;
   margin: 2.2rem auto 4rem;
   flex: 1;
 }
