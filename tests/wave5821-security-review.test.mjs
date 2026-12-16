@@ -107,7 +107,7 @@ test("service worker: never answers /api/ or navigations from cache; refuses HTM
 test("Anubis seam: no client header bypasses it; the address comes only from CF-Connecting-IP", () => {
   const src = read("api/core/anubis.mjs");
   const headerReads = new Set([...src.matchAll(/headers\.get\("([^"]+)"\)/g)].map(([, name]) => name));
-  assert.deepEqual([...headerReads], ["CF-Connecting-IP"], "CLIENT_ADDRESS_HEADER is the seam's own, set from CF-Connecting-IP after a visitor's copy is dropped");
+  assert.deepEqual([...headerReads], ["CF-Connecting-IP"], "the address Anubis gets is CF-Connecting-IP and nothing a visitor can set");
   assert.match(src, /for \(const name of FORWARDED_HEADERS\) headers\.delete\(name\);/);
 });
 

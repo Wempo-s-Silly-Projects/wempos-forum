@@ -29,7 +29,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import worker, { AnubisRuntime } from "../worker.mjs";
-import { ANUBIS_API_CHALLENGE_ERROR, ANUBIS_CHECK_PATH } from "../api/core/anubis.mjs";
+import { ANUBIS_API_CHALLENGE_ERROR, ANUBIS_CHECK_PATH, anubisRequestParts } from "../api/core/anubis.mjs";
 import { CAPTCHA_REQUIRED_ERROR, shouldReloadForCAPTCHA } from "../public/js/api.js";
 import { makeEnv } from "./helpers/d1.mjs";
 import { forgeSession, makeRequest, seedUser } from "./helpers/seed.mjs";
@@ -59,20 +59,35 @@ const page = (path, headers = {}) => new Request(ORIGIN + path, {
 
 test("a page whose check says 200 is served; Anubis is asked with nginx's forwarding headers", async () => {
   const fake = checkAnswers(200);
-  const response = await worker.fetch(page("/c/general?page=2", { "X-Real-IP": "10.0.0.1", "X-Forwarded-For": "10.0.0.1", "Anubis-Client-Address": "10.0.0.1", Cookie: "a=b" }), envWith(fake), {});
+  const response = await worker.fetch(page("/c/general?page=2", { "X-Real-IP": "10.0.0.1", "X-Forwarded-For": "10.0.0.1", Cookie: "a=b" }), envWith(fake), {});
   assert.equal(response.status, 200);
   assert.equal(fake.seen.length, 1);
   const [asked] = fake.seen;
   assert.equal(new URL(asked.url).pathname, ANUBIS_CHECK_PATH);
   assert.equal(asked.method, "GET");
-  assert.equal(asked.headers.get("X-Real-IP"), "198.51.100.7", "the visitor's own X-Real-IP is dropped");
-  assert.equal(asked.headers.get("X-Forwarded-For"), "198.51.100.7");
-  assert.equal(asked.headers.get("Anubis-Client-Address"), "198.51.100.7", "the copy that survives the hop to the Durable Object");
+  assert.equal(asked.headers.get("X-Real-IP"), null, "the visitor's own X-Real-IP is dropped");
+  assert.equal(asked.headers.get("X-Forwarded-For"), null);
+  assert.ok(asked.url.endsWith("?anubis-client-address=198.51.100.7"), "the address rides on the URL to the Durable Object");
+  const [url, pairs] = anubisRequestParts(asked);
+  assert.equal(url, "http://wempos-forum.com" + ANUBIS_CHECK_PATH, "and Anubis never sees it there");
+  assert.deepEqual(pairs.filter(([name]) => /^x-(real-ip|forwarded-for)$/i.test(name)), [["X-Real-IP", "198.51.100.7"], ["X-Forwarded-For", "198.51.100.7"]]);
   assert.equal(asked.headers.get("X-Forwarded-Proto"), "https");
   assert.equal(asked.headers.get("X-Forwarded-Host"), "wempos-forum.com");
   assert.equal(asked.headers.get("X-Original-Uri"), "/c/general?page=2");
   assert.equal(asked.headers.get("Cookie"), "a=b", "Anubis reads its own cookie; the Worker does not");
   assert.equal(asked.headers.get("User-Agent"), "Mozilla/5.0");
+});
+
+test("a visitor cannot plant an address in the query or in X-Forwarded-For", async () => {
+  const fake = checkAnswers(200);
+  const request = new Request(ORIGIN + "/.within.website/?redir=x&anubis-client-address=10.9.9.9", { headers: { "CF-Connecting-IP": "2001:db8::7", "X-Forwarded-For": "10.0.0.1" } });
+  await worker.fetch(request, envWith(fake), {});
+  const [url, pairs] = anubisRequestParts(fake.seen[0]);
+  assert.equal(url, "http://wempos-forum.com/.within.website/?redir=x&anubis-client-address=10.9.9.9");
+  assert.deepEqual(pairs.find(([name]) => name === "X-Real-IP"), ["X-Real-IP", "2001:db8::7"]);
+  const bare = checkAnswers(200);
+  await worker.fetch(new Request(ORIGIN + "/.within.website/?anubis-client-address=10.9.9.9", { headers: { "X-Forwarded-For": "10.0.0.1" } }), envWith(bare), {});
+  assert.equal(anubisRequestParts(bare.seen[0])[1].some(([name]) => name === "X-Real-IP"), false, "no address known: none is made up");
 });
 
 test("a 401 from the check sends a page to Anubis's own challenge with a 307, as upstream's recipe does", async () => {
@@ -95,7 +110,7 @@ test("/.within.website/ goes to Anubis untouched, body and Set-Cookie included",
   assert.equal(await response.text(), "anubis says hi");
   assert.match(response.headers.get("Set-Cookie"), /^techaro\.lol-anubis-auth=abc/);
   assert.equal(fake.seen[0].method, "POST");
-  assert.equal(new URL(fake.seen[0].url).search, "?id=1");
+  assert.equal(anubisRequestParts(fake.seen[0])[0], "http://wempos-forum.com/.within.website/x/cmd/anubis/api/pass-challenge?id=1");
   assert.equal(await fake.seen[0].text(), "answer=42");
 });
 

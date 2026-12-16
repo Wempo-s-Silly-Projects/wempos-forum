@@ -70,11 +70,13 @@ const BOOT_PROBE_HEADERS = Object.freeze([["X-Real-IP", "127.0.0.1"], ["User-Age
 const FORWARDED_HEADERS = Object.freeze([
   "X-Real-IP", "X-Forwarded-For", "X-Forwarded-Proto", "X-Forwarded-Host", "X-Forwarded-Uri", "X-Original-Uri",
 ]);
-// Cloudflare does not carry X-Real-IP across a fetch between a Worker and its
-// Durable Object, so the address also travels under this name and the object
-// puts it back where Anubis looks (seen on beta, Dec 16: "X-Real-IP header is
-// not set").
-const CLIENT_ADDRESS_HEADER = "Anubis-Client-Address";
+// The visitor's address rides to the Durable Object at the end of the request
+// URL, because headers did not get it there: on beta (Dec 16) Anubis said
+// "X-Real-IP header is not set" with the address sent as X-Real-IP and again
+// under a header of our own. The object cuts it off the URL before Anubis
+// sees the request. Always added, even when empty, so a visitor's own copy
+// in the query is never the last one.
+const CLIENT_ADDRESS_PARAM = "anubis-client-address";
 const KEY_INFO = "wempos-forum anubis ed25519 seed v1";
 const SEED_BITS = 256;
 
@@ -170,14 +172,33 @@ export async function startAnubis({ module, policy, env }) {
   throw failure;
 }
 
-// The header pairs Anubis gets: the request's own, with the visitor's address
-// (CLIENT_ADDRESS_HEADER) put back as X-Real-IP and X-Forwarded-For.
-function forwardedPairs(headers) {
-  const address = headers.get(CLIENT_ADDRESS_HEADER);
-  const dropped = new Set([CLIENT_ADDRESS_HEADER.toLowerCase(), "x-real-ip", "x-forwarded-for"]);
-  const pairs = [...headers].filter(([name]) => !dropped.has(name.toLowerCase()));
+// withAddress(url, address) -> the URL with the address on the end;
+// takeAddress(url) -> [the URL as it was, the address].
+function withAddress(url, address) {
+  return url + (url.includes("?") ? "&" : "?") + CLIENT_ADDRESS_PARAM + "=" + encodeURIComponent(address);
+}
+
+function takeAddress(url) {
+  const at = url.lastIndexOf(CLIENT_ADDRESS_PARAM + "=");
+  if (at < 1 || !"?&".includes(url[at - 1])) return [url, ""];
+  let address = "";
+  try {
+    address = decodeURIComponent(url.slice(at + CLIENT_ADDRESS_PARAM.length + 1));
+  } catch {
+    // Not ours; no address.
+  }
+  return [url.slice(0, at - 1), address];
+}
+
+// anubisRequestParts(request) -> [url, header pairs] for Anubis, from a
+// request ask() sent: the URL without the address, and the request's own
+// headers with the address as X-Real-IP and X-Forwarded-For.
+export function anubisRequestParts(request) {
+  const [url, address] = takeAddress(request.url);
+  const dropped = new Set(["x-real-ip", "x-forwarded-for"]);
+  const pairs = [...request.headers].filter(([name]) => !dropped.has(name.toLowerCase()));
   if (address) pairs.push(["X-Real-IP", address], ["X-Forwarded-For", address]);
-  return pairs;
+  return [url, pairs];
 }
 
 let running;
@@ -215,9 +236,10 @@ export class AnubisRuntime {
     });
     const send = await running;
     const body = request.body ? new Uint8Array(await request.arrayBuffer()) : null;
+    const [url, pairs] = anubisRequestParts(request);
     let answer;
     try {
-      answer = await send(request.method, request.url, forwardedPairs(request.headers), body);
+      answer = await send(request.method, url, pairs, body);
     } catch (error) {
       // The program died; the next request starts a fresh one.
       running = undefined;
@@ -236,13 +258,7 @@ async function ask(request, env, path, withBody = false) {
   const url = new URL(request.url);
   const headers = new Headers(request.headers);
   for (const name of FORWARDED_HEADERS) headers.delete(name);
-  headers.delete(CLIENT_ADDRESS_HEADER);
-  const clientIp = request.headers.get("CF-Connecting-IP");
-  if (clientIp) {
-    headers.set("X-Real-IP", clientIp);
-    headers.set("X-Forwarded-For", clientIp);
-    headers.set(CLIENT_ADDRESS_HEADER, clientIp);
-  }
+  const clientIp = (request.headers.get("CF-Connecting-IP") || "").trim();
   headers.set("X-Forwarded-Proto", url.protocol.replace(":", ""));
   headers.set("X-Forwarded-Host", url.host);
   headers.set("X-Forwarded-Uri", url.pathname + url.search);
@@ -259,7 +275,7 @@ async function ask(request, env, path, withBody = false) {
     headers.delete("Content-Type");
   }
   try {
-    return await env.ANUBIS.getByName(RUNTIME_NAME).fetch(new Request("http://" + url.host + path, init));
+    return await env.ANUBIS.getByName(RUNTIME_NAME).fetch(new Request(withAddress("http://" + url.host + path, clientIp), init));
   } catch (error) {
     console.warn("Anubis could not be reached; serving without the check:", error && error.name ? error.name : "error");
     return null;
