@@ -50,6 +50,7 @@ import {
   showNewChatError,
 } from "./chat-widget-threads.js";
 import { openThread, paintConversation } from "./chat-widget-composer.js";
+import { sessionKnown, state } from "./state.js";
 
 const PANEL_POLL_MS = 5_000;
 const UNREAD_POLL_MS = 30_000;
@@ -82,6 +83,10 @@ export const relativeTime = (iso) => {
 // module invisible — no launcher, no timers.
 const boot = async () => {
   if (document.querySelector(".chat-widget-launcher")) return;
+  // Guests have no DMs: wait for the app's own session read and stop there,
+  // rather than probing /api/dm/threads for a 401 on every signed-out page.
+  await sessionKnown();
+  if (!state.currentUser) return;
   try {
     applyConversations(await loadThreads());
   } catch {

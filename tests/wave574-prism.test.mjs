@@ -399,8 +399,9 @@ test("CSP: Prism adds no script origin, style-src stays hashes + the pinned CDN,
   // the import map's hash and jsDelivr's /npm/ path, and Prism adds nothing.
   assert.deepEqual(scriptSrc, ["'self'", "'" + constants.VENDOR_IMPORT_MAP_HASH + "'", constants.VENDOR_CDN_SOURCE]);
   assert.doesNotMatch(csp, /cdnjs/);
-  // v5.76 (Batch D) deliberately adds one hash: WaveSurfer's static shadow style.
-  assert.match(csp, /style-src 'self' 'sha256-[A-Za-z0-9+/]+=*' https:\/\/cdn\.jsdelivr\.net\/npm\/;/);
+  // v5.76 (Batch D) deliberately adds WaveSurfer's static shadow style hash;
+  // the 2026-12-16 bug sweep adds TypeIt's static :before rule hash.
+  assert.match(csp, /style-src 'self'(?: 'sha256-[A-Za-z0-9+/]+=*')+ https:\/\/cdn\.jsdelivr\.net\/npm\/;/);
   assert.doesNotMatch(csp, /unsafe-inline|unsafe-eval/);
 });
 

@@ -54,7 +54,7 @@ import {
 // v4.0 plan 4 Task 2: the boot state lives in state.js (route modules read
 // and write the same bag). renderRoute is hoisted, so it can be published
 // here at module scope before any route module runs.
-import { state } from "./state.js";
+import { markSessionKnown, state } from "./state.js";
 state.renderRoute = renderRoute;
 // The §4b door-swap: the boot-level ?wt redemption (before the router
 // mounts) and every Accounts URL ride the pure sso.js helpers.
@@ -138,6 +138,7 @@ async function prepareRouteContext(version) {
     if (version !== state.renderVersion) return null;
   }
   state.currentUser = session.user;
+  markSessionKnown();
   state.unreadNotifications = session.user ? normaliseTabCount(session.unreadNotifications) : 0;
   noteUnreadCount(state.unreadNotifications);
   renderAccountNavigation(session.user, session.unreadNotifications ?? 0);

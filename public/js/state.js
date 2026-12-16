@@ -35,3 +35,11 @@ export const state = {
   // last session read (0 for guests), for the opt-in tab-title count.
   unreadNotifications: 0,
 };
+
+// Settles once app.js has read the session, so state.currentUser is the
+// signed-in user or null. Late modules (the chat widget) gate on it instead
+// of sending their own request just to find out a guest is signed out.
+let settleSessionKnown;
+const sessionKnownPromise = new Promise((resolve) => { settleSessionKnown = resolve; });
+export const sessionKnown = () => sessionKnownPromise;
+export const markSessionKnown = () => settleSessionKnown();
