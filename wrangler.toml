@@ -25,7 +25,7 @@ AUTOMOD_ENABLED = "true"
 
 SATURDAY_FOOLS = "on"
 
-VERSION = "6.0 Alpha 1"
+VERSION = "6.0 Alpha 2"
 
 [triggers]
 crons = ["* * * * *", "17 3 * * *"]
