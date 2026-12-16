@@ -46,10 +46,9 @@ devices. These limits are stated in
    service binding, authenticated with a shared secret (`api/relay.mjs`).
    Accounts never sees password hashes.
 4. **Worker ↔ outbound internet.** Cloudflare Turnstile is retired
-   (v5.80.0) and ALTCHA was removed (Dec 2026); the CAPTCHA is stock Anubis
-   in a Cloudflare Container bound to the worker (`anubis/Dockerfile`,
-   `api/core/anubis.mjs`). The container has no internet access and the
-   worker reaches it over the binding, so this makes no
+   (v5.80.0) and ALTCHA was removed (Dec 2026); the CAPTCHA is stock Anubis,
+   compiled to WebAssembly and run in a Durable Object of the worker
+   (`scripts/build-anubis.mjs`, `api/core/anubis.mjs`), which makes no
    outbound request. The worker's outbound requests are now: (a) `GET /api/link-preview`
    (`api/link-preview.mjs`), only for a signed-in member who clicks "Show link
    preview"; it resolves the host over DNS-over-HTTPS at a fixed endpoint and
@@ -102,10 +101,10 @@ devices. These limits are stated in
 | A04 Insecure design | This assurance case; threat-driven reviews of each release batch | [security-reviews/](security-reviews/) |
 | A05 Security misconfiguration | Security headers on every response (worker-first assets); a deny-by-default CSP; required secrets checked before use (for example, sign-in refuses to run without a valid pepper) | `api/vendor/http.mjs`, `wrangler.toml` (`run_worker_first = true`) |
 | A06 Vulnerable components | Few dependencies; lockfile with integrity hashes; `pnpm audit` on every push and weekly; Dependabot alerts | `.github/workflows/audit.yml` |
-| A07 Authentication failures (CWE-287, CWE-307) | Rate limits; the Anubis CAPTCHA (`CAPTCHA`, stock Anubis in a container) in front of pages and signed-out API calls; TOTP two-factor; passkeys; recovery codes; `__Host-` Secure HttpOnly cookies; server-side session revocation | `api/core/auth.mjs`, `api/core/totp.mjs`, `api/passkeys.mjs`, `api/core/captcha.mjs`, `worker.mjs` |
+| A07 Authentication failures (CWE-287, CWE-307) | Rate limits; the Anubis CAPTCHA (`CAPTCHA`, stock Anubis as WebAssembly) in front of pages and signed-out API calls; TOTP two-factor; passkeys; recovery codes; `__Host-` Secure HttpOnly cookies; server-side session revocation | `api/core/auth.mjs`, `api/core/totp.mjs`, `api/passkeys.mjs`, `api/core/captcha.mjs`, `worker.mjs` |
 | A08 Integrity failures | Signed release tags; Actions pinned by hash; frozen lockfile | [SECURITY.md](../SECURITY.md#verifying-a-release), `.github/workflows/` |
 | A09 Logging and monitoring | Moderation log of staff actions; no secrets or passwords in logs | `api/modlogs.mjs` |
-| A10 SSRF (CWE-918) | The one route that fetches a URL a user supplies is `GET /api/link-preview`: signed-in only, run only on a member's explicit click, HTTP(S) only, host resolved over DNS-over-HTTPS at a fixed endpoint and refused unless every address is public unicast (private, loopback and link-local refused), redirects followed by hand and re-checked, images never fetched. The Anubis check goes to its own container over a binding, never to a URL. The Accounts call goes over the service binding. | `api/link-preview.mjs`, `constants.mjs` (`LINK_PREVIEW_DOH_ENDPOINT`), `api/core/anubis.mjs`, `api/accounts.mjs` |
+| A10 SSRF (CWE-918) | The one route that fetches a URL a user supplies is `GET /api/link-preview`: signed-in only, run only on a member's explicit click, HTTP(S) only, host resolved over DNS-over-HTTPS at a fixed endpoint and refused unless every address is public unicast (private, loopback and link-local refused), redirects followed by hand and re-checked, images never fetched. The Anubis check goes to its Durable Object over a binding, never to a URL. The Accounts call goes over the service binding. | `api/link-preview.mjs`, `constants.mjs` (`LINK_PREVIEW_DOH_ENDPOINT`), `api/core/anubis.mjs`, `api/accounts.mjs` |
 | CSRF (CWE-352) | CSRF token, same-origin check and SameSite cookie on every write | `requireUser` / `assertSameOrigin` in `api/core/auth.mjs` |
 | Clickjacking (CWE-1021) | `X-Frame-Options` and CSP `frame-ancestors 'none'` | `api/vendor/http.mjs` |
 | Unrestricted upload (CWE-434) | Image type found by sniffing the bytes; size limits; served with `nosniff` and a fixed Content-Type | `api/core/images.mjs`, `api/attachments.mjs` |

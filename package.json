@@ -9,8 +9,8 @@
   },
   "scripts": {
     "setup:local": "node scripts/setup-local.mjs",
-    "dev": "wrangler dev --local --infer-origin-from-routes=false",
-    "deploy": "wrangler deploy --keep-vars --var COMMIT_SHA:$(git rev-parse --short HEAD)",
+    "dev": "node scripts/build-anubis.mjs --optional && wrangler dev --local --infer-origin-from-routes=false",
+    "deploy": "node scripts/build-anubis.mjs && wrangler deploy --keep-vars --var COMMIT_SHA:$(git rev-parse --short HEAD)",
     "db:migrate:local": "node scripts/migrate-local.mjs",
     "db:migrate:remote": "wrangler d1 migrations apply ${D1_DATABASE:-wempo-forum-data} --remote",
     "test": "node scripts/vendor-fetch.mjs && node --test",

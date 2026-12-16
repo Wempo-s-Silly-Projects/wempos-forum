@@ -19,12 +19,14 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // Anubis, the real one (owner order, Dec 16): "remove all the custom pizazz
-// and make it stock Anubis". The forum no longer reimplements any of it.
-// Upstream's own program (TecharoHQ/anubis, MIT, (c) 2025 Xe Iaso; the image
-// and version are pinned in anubis/Dockerfile) runs unmodified in a
-// Cloudflare Container, in the subrequest-authentication mode its docs
-// describe (TARGET=" "), and this Worker plays the part nginx plays in
-// upstream's recipe
+// and make it stock Anubis ... a go porter, wine but go to workers". The
+// forum no longer reimplements any of it. Upstream's own Go program
+// (TecharoHQ/anubis, MIT, (c) 2025 Xe Iaso; version pinned in
+// scripts/build-anubis.mjs) is compiled to WebAssembly from upstream's
+// release source and runs inside a Durable Object of this Worker, on the
+// free plan. It runs in the subrequest-authentication mode its docs describe
+// (TARGET=" "), and this Worker plays the part nginx plays in upstream's
+// recipe
 // (https://anubis.techaro.lol/docs/admin/configuration/subrequest-auth):
 //
 //   location /.within.website/ { proxy_pass anubis; }        -> anubisProxy
@@ -36,9 +38,9 @@
 // a policy, a User-Agent or a cookie. The policy is upstream's default
 // (anubis/botPolicies.yaml).
 //
-// The one forum choice: if the container cannot be reached, the request is
-// served (fail open) and a warning is logged, so a sleeping or broken
-// container never takes the forum down.
+// The one forum choice: if Anubis cannot be reached, the request is served
+// (fail open) and a warning is logged, so a broken build never takes the
+// forum down.
 import { agentFromRequest } from "./agent-auth.mjs";
 import { readSession } from "./auth.mjs";
 import { captchaConfigured } from "./captcha.mjs";
@@ -53,14 +55,16 @@ export const ANUBIS_API_CHALLENGE_ERROR = "captcha required";
 // signedIn): they have already proved who they are. The agent and discovery
 // surfaces (/mcp, feeds, robots.txt, llms.txt, /.well-known/) are answered
 // before worker.mjs reaches the check, so they are never asked either.
-const UNCHECKED_PREFIXES = Object.freeze(["/api/automod/", "/api/relay/"]);
+const UNCHECKED_PREFIXES = Object.freeze(["/api/automod/", "/api/relay/", "/api/chat-link/"]);
 
-const ANUBIS_PORT = 8923;
-const CONTAINER_NAME = "anubis";
-const INACTIVITY_TIMEOUT_MS = 30 * 60 * 1000;
-const START_ATTEMPTS = 40;
-const START_RETRY_MS = 250;
+const RUNTIME_NAME = "anubis";
+const POLICY_PATH = "/etc/anubis/botPolicies.yaml";
+const BOOT_ATTEMPTS = 200;
+const BOOT_RETRY_MS = 10;
 const ASK_TIMEOUT_MS = 12_000;
+// The first request, sent until the program answers. It is a well-formed
+// check (Anubis logs an error for one without an address).
+const BOOT_PROBE_HEADERS = Object.freeze([["X-Real-IP", "127.0.0.1"], ["User-Agent", "wempos-forum-boot-probe"]]);
 // Set here from what Cloudflare tells the Worker; a visitor's own copies are
 // dropped first, so nobody can hand Anubis a made-up address.
 const FORWARDED_HEADERS = Object.freeze([
@@ -72,7 +76,7 @@ const SEED_BITS = 256;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // A stable signing seed for Anubis (its ED25519_PRIVATE_KEY_HEX), derived
-// from the forum's own secret, so passes survive a container restart. With no
+// from the forum's own secret, so passes survive a restart. With no
 // secret, Anubis makes a random key on each start, as upstream does.
 async function signingSeedHex(env) {
   const secret = String((env && (env.ANUBIS_SECRET || env.PASSWORD_PEPPER)) || "");
@@ -93,50 +97,120 @@ function siteHost(env) {
   }
 }
 
-// The Durable Object that owns the one Anubis container. It starts the
-// container when a request needs it, retries while the port comes up, and
-// lets Cloudflare put it to sleep after INACTIVITY_TIMEOUT_MS without work.
-// One instance for the whole forum, so Anubis's in-memory challenge store is
-// shared by every visitor, exactly as on a single server.
-export class AnubisContainer {
-  constructor(ctx, env) {
-    this.ctx = ctx;
-    this.env = env;
-    const container = ctx.container;
-    if (container && container.running) {
-      ctx.blockConcurrencyWhile(() => container.setInactivityTimeout(INACTIVITY_TIMEOUT_MS));
+// Go reads its policy with ordinary file calls. Its JavaScript glue
+// (wasm_exec.js) answers every one with "not implemented", so the few calls a
+// read needs are answered here from memory. Read-only, and only these files.
+function mountFiles(files) {
+  const fs = globalThis.fs;
+  const open = new Map();
+  let nextFd = 100;
+  const missing = () => Object.assign(new Error("no such file"), { code: "ENOENT" });
+  const stat = (bytes) => ({
+    dev: 0, ino: 0, mode: 0o100444, nlink: 1, uid: 0, gid: 0, rdev: 0, size: bytes.length, blksize: 4096,
+    blocks: Math.ceil(bytes.length / 512), atimeMs: 0, mtimeMs: 0, ctimeMs: 0, isDirectory: () => false,
+  });
+  const statPath = (path, done) => (files.has(path) ? done(null, stat(files.get(path))) : done(missing()));
+  fs.stat = statPath;
+  fs.lstat = statPath;
+  fs.open = (path, _flags, _mode, done) => {
+    if (!files.has(path)) return done(missing());
+    open.set(nextFd, { bytes: files.get(path), at: 0 });
+    return done(null, nextFd++);
+  };
+  fs.fstat = (fd, done) => (open.has(fd) ? done(null, stat(open.get(fd).bytes)) : done(missing()));
+  fs.read = (fd, buffer, offset, length, position, done) => {
+    const file = open.get(fd);
+    if (!file) return done(missing());
+    const from = position === null ? file.at : Number(position);
+    const chunk = file.bytes.subarray(from, from + length);
+    buffer.set(chunk, offset);
+    if (position === null) file.at += chunk.length;
+    return done(null, chunk.length);
+  };
+  fs.close = (fd, done) => done(open.delete(fd) ? null : missing());
+}
+
+// startAnubis({ module, policy, env }) -> send(method, url, headerPairs, body)
+// Starts upstream's program (a compiled WebAssembly.Module of ./cmd/anubis)
+// under Go's own glue, which must already be loaded (globalThis.Go), and
+// waits until it listens. `send` makes one HTTP request to it through the
+// bridge in anubis/shim/bridge_js.go and resolves to { status, headers, body }.
+// `env` is the program's environment, exactly the variables upstream's docs
+// list. One program per isolate.
+export async function startAnubis({ module, policy, env }) {
+  const go = new globalThis.Go();
+  mountFiles(new Map([[POLICY_PATH, new TextEncoder().encode(policy)]]));
+  go.argv = ["anubis"];
+  go.env = { TARGET: " ", POLICY_FNAME: POLICY_PATH, ...env };
+  const instance = await WebAssembly.instantiate(module, go.importObject);
+  let exited = false;
+  go.run(instance).finally(() => {
+    exited = true;
+  });
+  let failure = new Error("Anubis did not start");
+  for (let attempt = 0; attempt < BOOT_ATTEMPTS && !exited; attempt += 1) {
+    await sleep(BOOT_RETRY_MS);
+    if (typeof globalThis.__anubisFetch !== "function") continue;
+    try {
+      await globalThis.__anubisFetch("GET", "http://anubis" + ANUBIS_CHECK_PATH, BOOT_PROBE_HEADERS, null);
+      return (...request) => {
+        if (exited) throw new Error("Anubis has exited");
+        return globalThis.__anubisFetch(...request);
+      };
+    } catch (error) {
+      // Not listening yet.
+      failure = error;
     }
   }
+  throw failure;
+}
 
-  async start() {
-    const container = this.ctx.container;
-    if (container.running) return;
+let running;
+
+// The Durable Object that runs the one Anubis for the whole forum, so its
+// in-memory challenge store is shared by every visitor, exactly as on a
+// single server. The program starts on the first request after the object
+// wakes (about a third of a second) and stays up while there are visitors.
+// Durable Objects get 30 s of CPU per request on the free plan too; a plain
+// free Worker gets 10 ms, which is not enough to start a Go program.
+export class AnubisRuntime {
+  constructor(_ctx, env) {
+    this.env = env;
+  }
+
+  async boot() {
+    // Built by scripts/build-anubis.mjs (git-ignored): upstream compiled to
+    // WebAssembly, and Go's JavaScript glue, which defines globalThis.Go.
+    await import("../../anubis/build/wasm_exec.js");
+    const [{ default: module }, { default: policy }] = await Promise.all([
+      import("../../anubis/build/anubis.wasm"), import("../../anubis/botPolicies.yaml"),
+    ]);
     const env = {};
     const seed = await signingSeedHex(this.env);
     if (seed) env.ED25519_PRIVATE_KEY_HEX = seed;
     const host = siteHost(this.env);
     if (host) env.REDIRECT_DOMAINS = host;
-    container.start({ enableInternet: false, env });
-    await container.setInactivityTimeout(INACTIVITY_TIMEOUT_MS);
+    return startAnubis({ module, policy, env });
   }
 
   async fetch(request) {
-    this.starting ??= this.start().finally(() => {
-      this.starting = undefined;
+    running ??= this.boot().catch((error) => {
+      running = undefined;
+      throw error;
     });
-    await this.starting;
-    const body = request.body ? await request.arrayBuffer() : undefined;
-    let failure;
-    for (let attempt = 0; attempt < START_ATTEMPTS; attempt += 1) {
-      try {
-        return await this.ctx.container.getTcpPort(ANUBIS_PORT).fetch(new Request(request, { body }));
-      } catch (error) {
-        // The port is not listening yet (a cold start takes a second or two).
-        failure = error;
-        await sleep(START_RETRY_MS);
-      }
+    const send = await running;
+    const body = request.body ? new Uint8Array(await request.arrayBuffer()) : null;
+    let answer;
+    try {
+      answer = await send(request.method, request.url, [...request.headers], body);
+    } catch (error) {
+      // The program died; the next request starts a fresh one.
+      running = undefined;
+      throw error;
     }
-    throw failure;
+    const headers = new Headers();
+    for (const [name, value] of answer.headers) headers.append(name, value);
+    return new Response(answer.body.byteLength ? answer.body : null, { status: answer.status, headers });
   }
 }
 
@@ -156,6 +230,8 @@ async function ask(request, env, path, withBody = false) {
   headers.set("X-Forwarded-Host", url.host);
   headers.set("X-Forwarded-Uri", url.pathname + url.search);
   headers.set("X-Original-Uri", url.pathname + url.search);
+  // Anubis answers uncompressed; Cloudflare compresses for the visitor.
+  headers.delete("Accept-Encoding");
   const init = { method: request.method, headers, redirect: "manual", signal: AbortSignal.timeout(ASK_TIMEOUT_MS) };
   if (withBody && request.body) {
     init.body = await request.arrayBuffer();
@@ -166,7 +242,7 @@ async function ask(request, env, path, withBody = false) {
     headers.delete("Content-Type");
   }
   try {
-    return await env.ANUBIS.getByName(CONTAINER_NAME).fetch(new Request("http://" + url.host + path, init));
+    return await env.ANUBIS.getByName(RUNTIME_NAME).fetch(new Request("http://" + url.host + path, init));
   } catch (error) {
     console.warn("Anubis could not be reached; serving without the check:", error && error.name ? error.name : "error");
     return null;

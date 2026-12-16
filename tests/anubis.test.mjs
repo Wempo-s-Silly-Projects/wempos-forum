@@ -18,14 +18,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// Stock Anubis runs in a Cloudflare Container (anubis/Dockerfile). These
-// tests pin the Worker's side of it, the seam in api/core/anubis.mjs, which
-// plays nginx in upstream's subrequest-auth recipe. A fake ANUBIS binding
-// stands in for the container and answers the way stock Anubis does.
+// Stock Anubis (upstream's Go program as WebAssembly) runs in a Durable
+// Object. These tests pin the Worker's side of it, the seam in
+// api/core/anubis.mjs, which plays nginx in upstream's subrequest-auth
+// recipe. A fake ANUBIS binding stands in for the Durable Object and answers
+// the way stock Anubis does; one test at the end runs the real program.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import worker, { AnubisContainer } from "../worker.mjs";
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import worker, { AnubisRuntime } from "../worker.mjs";
 import { ANUBIS_API_CHALLENGE_ERROR, ANUBIS_CHECK_PATH } from "../api/core/anubis.mjs";
 import { CAPTCHA_REQUIRED_ERROR, shouldReloadForCAPTCHA } from "../public/js/api.js";
 import { makeEnv } from "./helpers/d1.mjs";
@@ -35,7 +38,7 @@ const ORIGIN = "https://wempos-forum.com";
 const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 
 // fakeAnubis(answer) -> { binding, seen }. `answer(request)` gives the
-// container's Response; every request it was sent is kept in `seen`.
+// program's Response; every request it was sent is kept in `seen`.
 function fakeAnubis(answer) {
   const seen = [];
   const stub = {
@@ -115,7 +118,7 @@ test("/api: a signed-out caller is checked (JSON 401 / 403), a signed-in member 
 test("agent and discovery surfaces are answered without asking Anubis", async () => {
   const fake = checkAnswers(401);
   const env = envWith(fake);
-  for (const path of ["/robots.txt", "/llms.txt", "/sitemap.xml", "/.well-known/mcp/server-card.json", "/api/automod/queue"]) {
+  for (const path of ["/robots.txt", "/llms.txt", "/sitemap.xml", "/.well-known/mcp/server-card.json", "/api/automod/queue", "/api/chat-link/x"]) {
     const response = await worker.fetch(new Request(ORIGIN + path), env, {});
     assert.notEqual(response.status, 307, path);
   }
@@ -123,7 +126,7 @@ test("agent and discovery surfaces are answered without asking Anubis", async ()
 });
 
 test("fail open: an unreachable or broken Anubis never takes the forum down", async () => {
-  const down = fakeAnubis(() => { throw new Error("container is not running"); });
+  const down = fakeAnubis(() => { throw new Error("Anubis is not running"); });
   assert.equal((await worker.fetch(page("/c/general"), envWith(down), {})).status, 200);
   assert.equal((await worker.fetch(page("/c/general"), envWith(checkAnswers(500)), {})).status, 200);
   const proxied = await worker.fetch(page("/.within.website/"), envWith(down), {});
@@ -137,34 +140,61 @@ test("no ANUBIS binding, or CAPTCHA=off, means no check and no reserved path", a
   assert.equal(fake.seen.length, 0);
 });
 
-test("AnubisContainer starts the container once, with a stable derived key and no internet, then forwards", async () => {
-  const starts = [];
-  const container = {
-    running: false,
-    start(options) { starts.push(options); this.running = true; },
-    setInactivityTimeout: async () => {},
-    getTcpPort: (port) => ({ fetch: async (request) => new Response(port + " " + new URL(request.url).pathname) }),
-  };
-  const ctx = { container, blockConcurrencyWhile: (fn) => fn() };
-  const env = { PASSWORD_PEPPER: "pepper-for-this-test", SITE_ORIGIN: "https://forum.example.org" };
-  const object = new AnubisContainer(ctx, env);
-  const [first, second] = await Promise.all([object.fetch(new Request("http://x/a")), object.fetch(new Request("http://x/b"))]);
-  assert.equal(await first.text(), "8923 /a");
-  assert.equal(await second.text(), "8923 /b");
-  assert.equal(starts.length, 1);
-  assert.equal(starts[0].enableInternet, false);
-  assert.match(starts[0].env.ED25519_PRIVATE_KEY_HEX, /^[0-9a-f]{64}$/);
-  assert.equal(starts[0].env.REDIRECT_DOMAINS, "forum.example.org");
-  assert.doesNotMatch(JSON.stringify(starts[0]), /pepper-for-this-test/);
-  const again = [];
-  await new AnubisContainer({ container: { ...container, running: false, start(options) { again.push(options); this.running = true; } }, blockConcurrencyWhile: (fn) => fn() }, env).fetch(new Request("http://x/a"));
-  assert.equal(again[0].env.ED25519_PRIVATE_KEY_HEX, starts[0].env.ED25519_PRIVATE_KEY_HEX, "same key after a restart");
+test("the Durable Object class is exported, and the policy is upstream's default with one documented change", () => {
+  assert.equal(typeof AnubisRuntime, "function");
+  assert.match(read("wrangler.toml"), /^\[\[durable_objects\.bindings\]\]\nname = "ANUBIS"\nclass_name = "AnubisRuntime"$/m);
+  assert.match(read("anubis/botPolicies.yaml"), /^ {2}DENY: 403$/m);
+  assert.match(read("scripts/build-anubis.mjs"), /^const VERSION = "[0-9.]+";\nconst SHA256 = "[0-9a-f]{64}";$/m, "upstream's release, pinned by checksum");
 });
 
-test("the image is upstream's, and the policy is upstream's default with one documented change", () => {
-  assert.match(read("anubis/Dockerfile"), /^FROM ghcr\.io\/techarohq\/anubis:v[0-9.]+@sha256:[0-9a-f]{64}$/m);
-  assert.match(read("anubis/Dockerfile"), /TARGET=" "/);
-  assert.match(read("anubis/botPolicies.yaml"), /^ {2}DENY: 403$/m);
+// The real thing: upstream's program, compiled by scripts/build-anubis.mjs,
+// answering through the bridge. Skipped where it has not been built (CI's
+// test job has no build step); `node scripts/build-anubis.mjs` builds it.
+// It runs in a child process because a Go program never lets Node exit.
+const WASM = new URL("../anubis/build/anubis.wasm", import.meta.url);
+const built = existsSync(WASM) && statSync(WASM).size > 1_000_000;
+const REAL_RUN = `
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+const root = new URL("../../", import.meta.url);
+await import(new URL("anubis/build/wasm_exec.js", root));
+const { startAnubis, ANUBIS_CHECK_PATH } = await import(new URL("api/core/anubis.mjs", root));
+const log = console.log;
+console.log = () => {};
+const send = await startAnubis({
+  module: await WebAssembly.compile(readFileSync(new URL("anubis/build/anubis.wasm", root))),
+  policy: readFileSync(new URL("anubis/botPolicies.yaml", root), "utf8"),
+  env: { ED25519_PRIVATE_KEY_HEX: "11".repeat(32), REDIRECT_DOMAINS: "forum.example.org" },
+});
+const ask = async (path, agent) => {
+  const headers = [["X-Real-IP", "198.51.100.7"], ["X-Forwarded-Proto", "https"], ["X-Forwarded-Host", "forum.example.org"], ["X-Forwarded-Uri", "/t/1"]];
+  if (agent) headers.push(["User-Agent", agent]);
+  const answer = await send("GET", "https://forum.example.org" + path, headers, null);
+  return { status: answer.status, text: new TextDecoder().decode(answer.body) };
+};
+const browser = "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0";
+log(JSON.stringify({
+  tool: (await ask(ANUBIS_CHECK_PATH, "curl/8.5.0")).status,
+  browser: (await ask(ANUBIS_CHECK_PATH, browser)).status,
+  scraper: (await ask(ANUBIS_CHECK_PATH, "GPTBot/1.0")).status,
+  nameless: (await ask(ANUBIS_CHECK_PATH, "")).status,
+  challenge: await ask("/.within.website/?redir=" + encodeURIComponent("https://forum.example.org/t/1"), browser),
+}));
+process.exit(0);
+`;
+
+test("the real upstream program, as WebAssembly, decides the way stock Anubis does", { skip: !built && "anubis/build/anubis.wasm is not built" }, () => {
+  const script = new URL("../anubis/build/real-run.mjs", import.meta.url);
+  writeFileSync(script, REAL_RUN);
+  const out = JSON.parse(execFileSync(process.execPath, [fileURLToPath(script)], { encoding: "utf8", timeout: 60_000 }).trim().split("\n").pop());
+  assert.equal(out.tool, 200, "a non-browser tool passes upstream's default policy");
+  assert.equal(out.browser, 401, "a browser needs a challenge");
+  assert.equal(out.scraper, 403, "a known AI scraper is denied");
+  assert.equal(out.nameless, 403, "no User-Agent is denied, and the bridge adds none of Go's own");
+  assert.equal(out.challenge.status, 200);
+  assert.match(out.challenge.text, /Protected by <a href="https:\/\/github\.com\/TecharoHQ\/anubis">Anubis<\/a>/);
+  assert.match(out.challenge.text, /Anubis version <code>v[0-9.]+<\/code>/);
 });
 
 // ---- the client's side: one reload when /api says a challenge is needed ----

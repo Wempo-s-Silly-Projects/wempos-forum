@@ -39,26 +39,22 @@ not_found_handling = "single-page-application"
 # feeds, discovery, maintenance and honest 404s.
 run_worker_first = ["/*", "!/js/*", "!/locales/*", "!/icons/*", "!/styles.css", "!/responsive.css", "!/og-image.*", "!/favicon.ico"]
 
-# Stock Anubis (the CAPTCHA) runs in a Cloudflare Container that this Worker
-# asks before it serves a page (api/core/anubis.mjs). Needs Workers Paid.
-# The image is upstream's own, pinned in anubis/Dockerfile.
-[[containers]]
-class_name = "AnubisContainer"
-image = "./anubis/Dockerfile"
-instance_type = "lite"
-max_instances = 1
-
+# Stock Anubis (the CAPTCHA): upstream's Go program, compiled to WebAssembly
+# by scripts/build-anubis.mjs, runs in this Durable Object (api/core/anubis.mjs).
+# Works on the free plan.
 [[durable_objects.bindings]]
 name = "ANUBIS"
-class_name = "AnubisContainer"
+class_name = "AnubisRuntime"
 
 [[migrations]]
 tag = "v1"
-new_sqlite_classes = ["AnubisContainer"]
+new_sqlite_classes = ["AnubisRuntime"]
 
-# `pnpm dev` runs without Docker; the CAPTCHA is off locally (.dev.vars).
-[dev]
-enable_containers = false
+# Lets the Worker import Anubis's policy file as text.
+[[rules]]
+type = "Text"
+globs = ["**/*.yaml"]
+fallthrough = true
 
 [[d1_databases]]
 binding = "FORUM_DB"

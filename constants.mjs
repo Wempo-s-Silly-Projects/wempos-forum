@@ -100,9 +100,9 @@ export const SEARCH_USERS_SQL =
   "SELECT id, username, role, bio, avatar_mime, avatar_updated_at, avatar_version FROM users " +
   "WHERE (instr(username_key, ?) > 0 OR instr(lower(bio), ?) > 0) ORDER BY username_key LIMIT 20";
 
-// The CAPTCHA (owner order, Dec 16): stock upstream Anubis in a Cloudflare
-// Container (api/core/anubis.mjs, anubis/Dockerfile) is the only check; "off"
-// is for local dev and self-hosting. Any other value (the retired "altcha"
+// The CAPTCHA (owner order, Dec 16): stock upstream Anubis, compiled to
+// WebAssembly (api/core/anubis.mjs, scripts/build-anubis.mjs), is the only
+// check; "off" is for local dev and self-hosting. Any other value (the retired "altcha"
 // included) means anubis.
 export const CAPTCHA_MODES = Object.freeze({ ANUBIS: "anubis", OFF: "off" });
 export const DEFAULT_CAPTCHA_MODE = CAPTCHA_MODES.ANUBIS;

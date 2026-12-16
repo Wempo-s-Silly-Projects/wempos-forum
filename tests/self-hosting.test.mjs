@@ -136,7 +136,7 @@ test("a malformed SITE_ORIGIN is ignored (request origin, no redirect)", async (
   assert.equal(card.transport.endpoint, SELF_HOST + "/mcp");
 });
 
-// ---- CAPTCHA: Anubis runs only where its container binding exists ---------
+// ---- CAPTCHA: Anubis runs only where its ANUBIS binding exists ------------
 
 test("POST /api/posts: with no ANUBIS binding (or CAPTCHA=off) there is no check at all", async () => {
   for (const mode of ["off", "anubis"]) {

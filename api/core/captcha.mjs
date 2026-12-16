@@ -33,9 +33,9 @@ export function captchaMode(env) {
   return KNOWN_MODES.has(raw) ? raw : DEFAULT_CAPTCHA_MODE;
 }
 
-// True when Anubis really runs: anubis mode AND the container binding
-// (ANUBIS in wrangler.toml). Without the binding (local dev, tests, a
-// self-hosted forum with no container) there is no CAPTCHA.
+// True when Anubis really runs: anubis mode AND its Durable Object binding
+// (ANUBIS in wrangler.toml). Without the binding (tests, a self-hosted forum
+// that left it out) there is no CAPTCHA.
 export function captchaConfigured(env) {
   return captchaMode(env) === CAPTCHA_MODES.ANUBIS && Boolean(env && env.ANUBIS);
 }

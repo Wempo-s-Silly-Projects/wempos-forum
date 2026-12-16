@@ -112,8 +112,8 @@ test("M2 control: with the chat module on, both lobby tools still work", async (
 });
 
 // ---- Anubis seam (pinned-pass) ---------------------------------------------
-// Since Dec 16 the pass is made and verified by stock Anubis in its
-// container; the Worker never sees a key except the seed it derives for it.
+// Since Dec 16 the pass is made and verified by stock Anubis itself; the
+// Worker never sees a key except the seed it derives for it.
 
 test("Anubis seam: secrets never reach a response or a log", () => {
   const seam = read("api/core/anubis.mjs");

@@ -101,31 +101,34 @@ with `pnpm run dev` (copy it to `.dev.vars`, which is never committed).
 ## 6. CAPTCHA
 
 The forum's CAPTCHA is stock [Anubis](https://anubis.techaro.lol): upstream's
-own program, unmodified, running in a
-[Cloudflare Container](https://developers.cloudflare.com/containers/) next to
-the forum's Worker. The forum doesn't reimplement any of it. Rate limits are
-always on as well.
+own Go program, compiled to WebAssembly and run inside the forum's Worker (in
+a Durable Object). Think Wine, but from Go to Workers. The forum doesn't
+reimplement any of it, there is nothing else to host, and it works on the
+Workers Free plan. Rate limits are always on as well.
 
-**It needs the Workers Paid plan** (Containers aren't on the free plan).
-Without the container the forum runs fine, just with no CAPTCHA.
+`pnpm run deploy` builds it first (`scripts/build-anubis.mjs`), so **the
+machine that deploys needs [Go](https://go.dev/dl/)** (Cloudflare's Workers
+Builds has it). The script downloads upstream's release source, checks its
+SHA-256, and compiles it. No upstream file is edited; three small files in
+`anubis/shim/` are added at build time, and each says why:
 
-To turn it on:
-
-1. In `wrangler.toml`, uncomment the three Anubis blocks at the bottom
-   (`[[containers]]`, `[[durable_objects.bindings]]`, `[[migrations]]`).
-2. Deploy from a machine with Docker running. `pnpm run deploy` builds
-   `anubis/Dockerfile` (upstream's image, pinned by version and digest, plus
-   the policy file) and pushes it for you.
+- `bridge_js.go` lets the Worker send the program an HTTP request.
+- `logrotate_js.go` fills in a file-owner call that WebAssembly doesn't have.
+- `stores.go` leaves out the bbolt, Valkey and S3 challenge stores, which
+  can't work in a Worker (and with them the program is over the Worker size
+  cap). Anubis's default store, memory, is the one in use.
 
 The `CAPTCHA` setting goes in `wrangler.toml` under `[vars]` (it is not a
 secret):
 
 | `captcha` | What it does |
 |---|---|
-| `anubis` (default) | Anubis decides who gets a challenge before the forum serves a page. Only active when the `ANUBIS` container binding exists. |
+| `anubis` (default) | Anubis decides who gets a challenge before the forum serves a page. |
 | `off` | No CAPTCHA at all. Meant for local development and private forums. |
 
-Any other value, including the retired `altcha`, means `anubis`.
+Any other value, including the retired `altcha`, means `anubis`. It also
+needs the `ANUBIS` blocks from `wrangler.example.toml`; without them there is
+no CAPTCHA.
 
 How it works:
 
@@ -147,21 +150,25 @@ How it works:
   and the app reloads into the challenge.
 - **The signing key.** The Worker hands Anubis an `ED25519_PRIVATE_KEY_HEX`
   derived from your `PASSWORD_PEPPER` (HKDF with a fixed label, never the
-  pepper itself), so passes survive a container restart. Set the optional
+  pepper itself), so passes survive a restart. Set the optional
   `ANUBIS_SECRET` secret to derive it from that instead. Changing either one
   ends every visitor's pass.
-- **If the container is down** the forum serves pages without the check and
+- **One Anubis for the whole forum.** It lives in one Durable Object, so its
+  in-memory challenge store is shared by every visitor. When the object has
+  been asleep, the first visitor waits about half a second while the program
+  starts. If it restarts while someone is mid-challenge, they solve it again.
+- **If Anubis can't start** the forum serves pages without the check and
   logs a warning. It never takes the forum offline.
-- **Cost and speed.** One `lite` instance (1/16 vCPU, 256 MiB) that sleeps
-  after 30 minutes without visitors; the first visitor after a sleep waits a
-  second or two while it starts.
+- **Locally**, `pnpm dev` builds it too when Go is installed; without Go it
+  runs with no CAPTCHA.
 
-**Upgrading Anubis:** change the tag and the digest in `anubis/Dockerfile`,
-copy the new release's `data/botPolicies.yaml` over `anubis/botPolicies.yaml`
-(keep the header and `DENY: 403`), and deploy.
+**Upgrading Anubis:** change `VERSION` and `SHA256` in
+`scripts/build-anubis.mjs`, copy the new release's `data/botPolicies.yaml`
+over `anubis/botPolicies.yaml` (keep the header and `DENY: 403`), and deploy.
 
-Anubis is free software by Xe Iaso / Techaro (MIT licence, compatible with
-the forum's AGPLv3).
+Anubis is free software by Xe Iaso / Techaro (MIT licence). The compiled
+program also carries the Go runtime and its JavaScript glue (BSD-3-Clause)
+and Anubis's own Go dependencies; all are compatible with the forum's AGPLv3.
 
 If you ran ALTCHA (`ALTCHA_HMAC_KEY`) or the older external Anubis
 (`ANUBIS_URL`, `ANUBIS_PUBLIC_KEY_HEX`, the `ANUBIS_ACCESS_*` secrets), those

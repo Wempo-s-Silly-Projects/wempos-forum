@@ -101,7 +101,7 @@ test("service worker: never answers /api/ or navigations from cache; refuses HTM
   assert.match(sw, /includes\("text\/html"\)/);
 });
 
-// Dec 16 (stock Anubis in a container): the seam decides nothing itself. It
+// Dec 16 (stock Anubis as WebAssembly): the seam decides nothing itself. It
 // reads one client header, CF-Connecting-IP, to tell Anubis the address, and
 // drops a visitor's own forwarding headers before it sets them.
 test("Anubis seam: no client header bypasses it; the address comes only from CF-Connecting-IP", () => {
@@ -111,14 +111,12 @@ test("Anubis seam: no client header bypasses it; the address comes only from CF-
   assert.match(src, /for \(const name of FORWARDED_HEADERS\) headers\.delete\(name\);/);
 });
 
-test("CAPTCHA: production runs stock anubis in its container, never off or the retired altcha", () => {
+test("CAPTCHA: production runs stock anubis in its Durable Object, never off or the retired altcha", () => {
   const toml = read("wrangler.toml");
   const mode = (toml.match(/^CAPTCHA = "([a-z]+)"$/m) ?? [])[1];
   assert.equal(mode, "anubis", `production CAPTCHA is ${mode}`);
   assert.doesNotMatch(toml, /^(?:ANUBIS_URL|ANUBIS_PUBLIC_KEY_HEX|ALTCHA_HMAC_KEY) =/m, "nothing of the external Anubis or ALTCHA is left");
-  assert.match(toml, /^\[\[containers\]\]\nclass_name = "AnubisContainer"\nimage = "\.\/anubis\/Dockerfile"$/m);
-  assert.match(toml, /^\[\[durable_objects\.bindings\]\]\nname = "ANUBIS"\nclass_name = "AnubisContainer"$/m);
-  assert.match(read("anubis/Dockerfile"), /^FROM ghcr\.io\/techarohq\/anubis:v[0-9.]+@sha256:[0-9a-f]{64}$/m, "upstream's image, pinned by version and digest");
+  assert.match(toml, /^\[\[durable_objects\.bindings\]\]\nname = "ANUBIS"\nclass_name = "AnubisRuntime"$/m);
   assert.equal(captchaMode({ CAPTCHA: "altcha" }), "anubis", "the retired altcha value means anubis");
 });
 

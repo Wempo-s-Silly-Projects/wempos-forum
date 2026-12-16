@@ -33,3 +33,6 @@ coverage/
 !/public/js/vendor/core-js.js
 !/public/js/vendor/plyr.svg
 !/public/js/vendor/prism.js
+
+# Stock Anubis compiled to WebAssembly by scripts/build-anubis.mjs.
+/anubis/build/

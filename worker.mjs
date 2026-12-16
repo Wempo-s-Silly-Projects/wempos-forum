@@ -103,7 +103,7 @@ export {
   blobToUint8Array,
 } from "./api/core/images.mjs";
 export { rateLimit } from "./api/core/http.mjs";
-export { AnubisContainer } from "./api/core/anubis.mjs";
+export { AnubisRuntime } from "./api/core/anubis.mjs";
 export { createUserBan } from "./api/moderation.mjs";
 export { fanOutStatements, notificationBatchStatements, unreadCount } from "./api/notifications.mjs";
 function notFound(request, env, url, path) {

@@ -20,7 +20,7 @@ How the design meets these requirements is argued in the
 - You can turn on two-factor sign-in with any TOTP authenticator app, keep
   backup codes, and sign out your other devices.
 - Sign-in, sign-up and other abuse-prone routes are rate-limited. The CAPTCHA is
-  stock Anubis (free software, MIT), run unmodified in a container next to
+  stock Anubis (free software, MIT), compiled to WebAssembly and run inside
   the forum's Worker: it decides who solves a short proof of work before
   pages and signed-out API calls are served. No third-party frame, script or
   service is involved. `CAPTCHA = "off"` turns

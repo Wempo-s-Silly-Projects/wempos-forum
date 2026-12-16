@@ -23,13 +23,14 @@ The live version is shown at <https://wempos-forum.com/api/version>.
   it only blocks a username when the name contains one of the words as a
   whole word.
 
-- The CAPTCHA is now **stock Anubis**: upstream's own program, unmodified,
-  running in a Cloudflare Container next to the forum's Worker. The forum's
-  own rewrite of it is gone, and so are its challenge page and settings
-  (`ANUBIS_DIFFICULTY`, the built-in crawler and AI-agent lists). The policy
-  is upstream's default (`anubis/botPolicies.yaml`). Self-hosters: this needs
-  the Workers Paid plan; without the container the forum runs with no
-  CAPTCHA. See `docs/self-hosting.md`.
+- The CAPTCHA is now **stock Anubis**: upstream's own Go program, compiled to
+  WebAssembly and run inside the forum's Worker (Wine, but Go to Workers).
+  The forum's own rewrite of it is gone, and so are its challenge page and
+  settings (`ANUBIS_DIFFICULTY`, the built-in crawler and AI-agent lists).
+  The policy is upstream's default (`anubis/botPolicies.yaml`). It still
+  runs on the Workers Free plan. Self-hosters: deploys now build Anubis
+  first, so the machine that deploys needs Go, and `wrangler.toml` needs the
+  `ANUBIS` blocks from `wrangler.example.toml`. See `docs/self-hosting.md`.
 
 ### Removed
 
