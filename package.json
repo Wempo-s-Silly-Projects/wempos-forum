@@ -21,7 +21,8 @@
     "i18n:remove": "node scripts/i18n-key.mjs remove",
     "vendor:fetch": "node scripts/vendor-fetch.mjs",
     "vendor:importmap": "node scripts/vendor-importmap.mjs",
-    "modulepreload": "node scripts/modulepreloads.mjs"
+    "modulepreload": "node scripts/modulepreloads.mjs",
+    "flatmoji:build": "node scripts/flatmoji/build.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

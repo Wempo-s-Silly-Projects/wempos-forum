@@ -99,3 +99,19 @@ precedence = "override"
 SPDX-FileCopyrightText = ["2026 Lucide Icons and Contributors", "2013-present Cole Bemis"]
 SPDX-License-Identifier = "ISC AND MIT"
 
+
+# Flatmoji: the forum's own colour emoji font. The woff2 files are generated
+# by scripts/flatmoji/build.mjs from the glyphs drawn in scripts/flatmoji/.
+[[annotations]]
+path = "public/fonts/flatmoji/**"
+precedence = "override"
+SPDX-FileCopyrightText = "2026 ItsWempo"
+SPDX-License-Identifier = "AGPL-3.0-or-later"
+
+# Unicode's emoji-test.txt (Unicode 17.0), the list Flatmoji is drawn against,
+# kept byte-for-byte.
+[[annotations]]
+path = "scripts/flatmoji/emoji-test.txt"
+precedence = "override"
+SPDX-FileCopyrightText = "2026 Unicode, Inc."
+SPDX-License-Identifier = "Unicode-3.0"

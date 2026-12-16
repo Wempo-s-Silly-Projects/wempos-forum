@@ -32,6 +32,7 @@ import { handleThreadMuteRoutes } from "./api/thread-mutes.mjs";
 import { handleThreadLockRoutes } from "./api/thread-locks.mjs";
 import { handlePasskeyRoutes } from "./api/passkeys.mjs";
 import { anubisCheck, anubisProxy } from "./api/core/anubis.mjs";
+import { handleEmojiStylesheet } from "./api/core/emoji-set.mjs";
 import { handlePollRoutes } from "./api/polls.mjs";
 import { handleBookmarkRoutes } from "./api/bookmarks.mjs";
 import { handleGifRoutes } from "./api/gifs.mjs";
@@ -374,6 +375,8 @@ export default {
     }
     const maintenanceSurface = await maintenancePublicResponse(request, env, url.pathname);
     if (maintenanceSurface) return maintenanceSurface;
+    const emojiSheet = await handleEmojiStylesheet(request, env, url.pathname);
+    if (emojiSheet) return emojiSheet;
     if (url.pathname === "/mcp") {
       try {
         return await handleMcp(request, env);

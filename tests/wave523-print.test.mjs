@@ -115,8 +115,9 @@ test("external links print their target after the text", () => {
   assert.match(declarationsFor('a[href^="http"]::after'), /content\s*:\s*" \(" attr\(href\) "\)"/);
 });
 
-test("F1 is CSS only: index.html keeps its two stylesheets and no print script", () => {
+test("F1 is CSS only: index.html keeps its stylesheets and no print script", () => {
   const html = read("public/index.html");
-  assert.equal((html.match(/rel="stylesheet"/g) || []).length, 2);
+  // styles.css, responsive.css and /emoji.css (the colour emoji font, 2026-12-16).
+  assert.deepEqual([...html.matchAll(/rel="stylesheet" href="([^"]+)"/g)].map(([, href]) => href), ["/styles.css", "/responsive.css", "/emoji.css"]);
   assert.doesNotMatch(html, /window\.print|onbeforeprint|<style/);
 });

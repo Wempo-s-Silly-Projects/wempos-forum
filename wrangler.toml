@@ -12,6 +12,9 @@ SITE_ORIGIN = "https://beta.wempos-forum.com"
 
 CAPTCHA = "anubis"
 
+# Colour emoji font: flatmoji (the forum's own, default), twemoji or system.
+EMOJI_SET = "flatmoji"
+
 ACCOUNTS_ORIGIN = "https://accounts.wempos-forum.com"
 RELAY_WORKER_NAME = "wempos-forum-beta"
 
@@ -37,7 +40,7 @@ not_found_handling = "single-page-application"
 # Dynamic routes go through the Smart-Placed Worker before SPA fallback.
 # Keep the big static bundles at the edge; the Worker still handles API, pages,
 # feeds, discovery, maintenance and honest 404s.
-run_worker_first = ["/*", "!/js/*", "!/locales/*", "!/icons/*", "!/styles.css", "!/responsive.css", "!/og-image.*", "!/favicon.ico"]
+run_worker_first = ["/*", "!/js/*", "!/locales/*", "!/icons/*", "!/styles.css", "!/fonts/*", "!/responsive.css", "!/og-image.*", "!/favicon.ico"]
 
 # Stock Anubis (the CAPTCHA): upstream's Go program, compiled to WebAssembly
 # by scripts/build-anubis.mjs, runs in this Durable Object (api/core/anubis.mjs).

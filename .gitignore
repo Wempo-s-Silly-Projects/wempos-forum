@@ -36,3 +36,6 @@ coverage/
 
 # Stock Anubis compiled to WebAssembly by scripts/build-anubis.mjs.
 /anubis/build/
+
+# Flatmoji font build scratch (scripts/flatmoji/build.mjs)
+/build/
