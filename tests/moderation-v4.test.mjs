@@ -597,3 +597,78 @@ test("the reset script is never wired into migrations, package scripts or workfl
   assert.doesNotMatch(pkg, /moderation-v4-reset/);
   assert.throws(() => readFileSync(new URL("../migrations/0101_moderation_v4_reset.sql", import.meta.url)));
 });
+
+// ---- review fixes (2026-12-16) -----------------------------------------------------
+
+test("two cases on one post: once both are overturned and nothing else holds it, the post comes back", async () => {
+  const p = seedPost(db, { authorId: member, body: "x" });
+  const a = (await (await open(removal("post", p))).json()).case;
+  const b = (await (await open(removal("post", p))).json()).case;
+  await overturn(a.id);
+  assert.equal(visibility(p), "hidden");
+  const res = await (await overturn(b.id)).json();
+  assert.deepEqual(res.skipped, []);
+  assert.equal(liveHolds(p).length, 0);
+  assert.equal(visibility(p), "public");
+});
+
+test("a staff hide, then a case, then Restore, then the overturn: the post comes back", async () => {
+  const p = seedPost(db, { authorId: member, body: "x" });
+  await call(env, `/api/admin/users/${member}/hide-recent`, { method: "POST", body: { count: 1 }, session: staff });
+  assert.equal(visibility(p), "hidden");
+  const kase = (await (await open(removal("post", p))).json()).case;
+  const restore = await call(env, "/api/admin/posts/unhide", { method: "POST", body: { ids: [p] }, session: staff });
+  assert.equal(restore.status, 409);
+  assert.equal(visibility(p), "hidden");
+  await overturn(kase.id);
+  assert.equal(visibility(p), "public");
+});
+
+test("a direct overturn settles the case's pending appeal, so the queue never holds a dead one", async () => {
+  const p = seedPost(db, { authorId: member, body: "x" });
+  const kase = (await (await open(removal("post", p))).json()).case;
+  const s = forgeSession(db, member);
+  assert.equal((await call(env, `/api/me/cases/${kase.id}/appeal`, { method: "POST", body: { body: "pls" }, session: s })).status, 201);
+  assert.equal((await overturn(kase.id)).status, 200);
+  const appeal = db.prepare("SELECT status, decided_by FROM appeals WHERE case_id = ?").get(caseRow(kase.id).id);
+  assert.equal(appeal.status, "approved");
+  assert.equal(appeal.decided_by, admin);
+});
+
+test("approving an appeal on a case that is already overturned settles the appeal instead of erroring", async () => {
+  const p = seedPost(db, { authorId: member, body: "x" });
+  const kase = (await (await open(removal("post", p))).json()).case;
+  const row = caseRow(kase.id);
+  db.prepare("INSERT INTO appeals (user_id, case_id, kind, body, status, created_at) VALUES (?, ?, 'case', 'pls', 'pending', ?)").run(member, row.id, now());
+  db.prepare("UPDATE mod_cases SET status = 'overturned', overturned_at = ? WHERE id = ?").run(now(), row.id);
+  const appealId = db.prepare("SELECT id FROM appeals WHERE case_id = ?").get(row.id).id;
+  const res = await call(env, `/api/admin/appeals/${appealId}/approve`, { method: "POST", body: {}, session: staff });
+  assert.equal(res.status, 200);
+  assert.equal(db.prepare("SELECT status FROM appeals WHERE id = ?").get(appealId).status, "approved");
+});
+
+test("an appeal whose overturn fails stays pending (the decision and the overturn commit together)", async () => {
+  const p = seedPost(db, { authorId: member, body: "x" });
+  const kase = (await (await open(removal("post", p))).json()).case;
+  const row = caseRow(kase.id);
+  db.prepare("INSERT INTO appeals (user_id, case_id, kind, body, status, created_at) VALUES (?, ?, 'case', 'pls', 'pending', ?)").run(member, row.id, now());
+  const appealId = db.prepare("SELECT id FROM appeals WHERE case_id = ?").get(row.id).id;
+  // Force the overturn batch to fail: the mod-log insert trips this trigger.
+  db.exec("CREATE TRIGGER boom BEFORE INSERT ON mod_case_events WHEN NEW.action = 'appeal_approve' BEGIN SELECT RAISE(ABORT, 'boom'); END");
+  const res = await call(env, `/api/admin/appeals/${appealId}/approve`, { method: "POST", body: {}, session: staff });
+  assert.equal(res.status >= 500, true);
+  assert.equal(db.prepare("SELECT status FROM appeals WHERE id = ?").get(appealId).status, "pending");
+  assert.equal(caseRow(kase.id).status, "active");
+});
+
+test("ban screen: a case re-banned after an amend can't be appealed twice, and says so instead of a 500", async () => {
+  const banned = await seedUser(db, { username: "member3", password: "correct horse battery" });
+  const res = await open({ userId: banned, outcome: "ban", hours: 24, infractions: [{ reason: "spam", severity: "moderate" }] });
+  const { case: kase } = await res.json();
+  const appeal = () => call(env, "/api/appeals", { method: "POST", body: { username: "member3", password: "correct horse battery", body: "pls" }, headers: { Origin: "https://wempos-forum.com" } });
+  assert.equal((await appeal()).status, 201);
+  const amend = (body) => call(env, `/api/admin/cases/${kase.id}/amend`, { method: "POST", body, session: staff });
+  assert.equal((await amend({ outcome: "warning", reason: "softer" })).status, 200);
+  assert.equal((await amend({ outcome: "ban", hours: 48, reason: "no wait" })).status, 200);
+  assert.equal((await appeal()).status, 409);
+});

@@ -543,10 +543,11 @@ export async function overturnCase(env, publicId, { actorId, reason, viaAppeal =
         mark("held_by_other");
         skipped.push({ kind: effect.kind, targetId: Number(effect.target_id), reason: "held_by_other" });
       } else {
-        if (effect.before_value === "public") {
-          statements.push(restoreIfUnheldStatement(db, Number(effect.target_id)));
-          restoredPosts.push(Number(effect.target_id));
-        }
+        // Restore whenever no live hold is left, even if the post was already
+        // hidden when this case acted: whoever hid it first has let go by now
+        // (every hide writes a hold), so nobody wants it hidden any more.
+        statements.push(restoreIfUnheldStatement(db, Number(effect.target_id)));
+        restoredPosts.push(Number(effect.target_id));
         mark(null);
       }
     } else if (effect.kind === "clear_profile_field") {
@@ -588,6 +589,12 @@ export async function overturnCase(env, publicId, { actorId, reason, viaAppeal =
     ? "Your moderation case was overturned. We can't bring back a deleted message, but it no longer counts against you."
     : "Your moderation case was overturned and no longer counts against you.";
   statements.push(notifyStatement(db, Number(row.user_id), label));
+  // An overturn is the appeal going the member's way, so the case's pending
+  // appeal is settled in the same batch (never approved without the undo,
+  // never left in the queue after it).
+  statements.push(db.prepare(
+    "UPDATE appeals SET status = 'approved', decided_at = ?, decided_by = ? WHERE case_id = ? AND status = 'pending'",
+  ).bind(now, actorId, row.id));
   const results = await db.batch(statements);
   if (Number(results[0]?.meta?.changes) !== 1) throw new HttpError(409, "this case was already overturned.");
   if (restoredPosts.length && request) syncSearchPosts(env, request, restoredPosts);

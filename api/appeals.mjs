@@ -94,12 +94,21 @@ async function decideAppeal(db, appeal, decision, moderatorId, env = null, reque
 // Moderation v4: a case appeal is decided by a human; approving it IS the
 // case overturn (only that case's effects revert, through the holds rules).
 async function decideCaseAppeal(db, appeal, decision, moderatorId, env, request, now) {
-  const kase = await db.prepare("SELECT public_id FROM mod_cases WHERE id = ?").bind(Number(appeal.case_id)).first();
+  const kase = await db.prepare("SELECT public_id, status FROM mod_cases WHERE id = ?").bind(Number(appeal.case_id)).first();
   if (!kase) throw new HttpError(404, "couldn't find that appeal.");
-  const claimed = await db.prepare(
-    "UPDATE appeals SET status = ?, decided_at = ?, decided_by = ? WHERE id = ? AND status = 'pending'",
-  ).bind(decision === "deny" ? "denied" : "approved", now, moderatorId, appeal.id).run();
-  if (Number(claimed.meta?.changes) !== 1) throw new HttpError(409, "that appeal was already decided.");
+  if (appeal.status !== "pending") throw new HttpError(409, "that appeal was already decided.");
+  // Approving is the overturn, and the overturn's own batch marks the appeal
+  // approved, so the two commit together. Only a deny, or an approve on a
+  // case that is already overturned, settles the appeal here.
+  if (decision === "deny" || kase.status === "overturned") {
+    const claimed = await db.prepare(
+      "UPDATE appeals SET status = ?, decided_at = ?, decided_by = ? WHERE id = ? AND status = 'pending'",
+    ).bind(decision === "deny" ? "denied" : "approved", now, moderatorId, appeal.id).run();
+    if (Number(claimed.meta?.changes) !== 1) throw new HttpError(409, "that appeal was already decided.");
+  }
+  if (decision !== "deny" && kase.status === "overturned") {
+    return json({ approved: true, id: appeal.id, caseId: kase.public_id, skipped: [] });
+  }
   if (decision === "deny") {
     await db.batch([
       db.prepare(
@@ -212,9 +221,11 @@ async function handleBanAppealRoute(request, env, url, path, method) {
       "AND (expires_at IS NULL OR expires_at > ?) ORDER BY id DESC LIMIT 1",
   ).bind(user.id, now).first();
   if (!ban) throw new HttpError(400, "that account doesn't have an active ban to appeal.");
+  // One appeal per ban, and one per case: a case amended away from a ban and
+  // back has a new ban row but is still the same case.
   const existing = await db.prepare(
-    "SELECT id, status FROM appeals WHERE user_id = ? AND ban_id = ? LIMIT 1",
-  ).bind(user.id, ban.id).first();
+    "SELECT id, status FROM appeals WHERE user_id = ? AND (ban_id = ? OR (case_id IS NOT NULL AND case_id = ?)) LIMIT 1",
+  ).bind(user.id, ban.id, ban.case_id ?? null).first();
   if (existing) {
     throw new HttpError(409, existing.status === "pending"
       ? "An appeal for this ban is already waiting for review."
