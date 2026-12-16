@@ -1,9 +1,7 @@
--- 0101: thread tags removal (owner's call, 2026-12-15: "Nuke tags"). The
--- /tags index, /tag/<slug> pages, the thread chips and picker, the desk's tag
--- manager and every /api/tags route are gone from the code in the same
--- change, so nothing reads or writes these tables any more. thread_tags goes
--- first: it references forum_tags.
-DROP INDEX IF EXISTS thread_tags_tag_idx;
-DROP TABLE IF EXISTS thread_tags;
-DROP INDEX IF EXISTS forum_tags_creator_idx;
-DROP TABLE IF EXISTS forum_tags;
+-- 0101: was "drop thread tags" (2026-12-15). Tags came back on 2026-12-16
+-- (owner: "Bring tags back I have a use now"), so this migration is now a
+-- deliberate no-op. It ran once on the beta database only, where it dropped
+-- empty tables; 0106 rebuilds them there. It must never drop anything on
+-- production, which still holds its tags. The file stays (instead of being
+-- deleted) so the name in every d1_migrations ledger keeps matching a file.
+SELECT 1;

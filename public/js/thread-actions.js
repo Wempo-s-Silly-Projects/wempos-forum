@@ -111,6 +111,14 @@ function createGroup(document, postId, name, items) {
   return group;
 }
 
+// Tags join the card's header area, just above the action row.
+export function placeInThreadHeader(card, node) {
+  if (!node) return;
+  const row = actionRowOf(card);
+  if (row) card.insertBefore(node, row);
+  else card.append(node);
+}
+
 const linkPath = (node) => {
   try {
     return new URL(node.getAttribute?.("href") || node.href || "", LINK_BASE).pathname;
@@ -128,19 +136,25 @@ function isDuplicateEntry(node, { share, shareHasCopyLink, currentPath }) {
   return node.tagName === "A" && Boolean(currentPath) && linkPath(node) === currentPath;
 }
 
-// organizeThreadActions(document, card, { postId, share, staffForms,
+// organizeThreadActions(document, card, { postId, share, tagEditor, staffForms,
 // currentPath, shareHasCopyLink }) regroups the root card's action row in
 // place. `share` (the Share wrapper or null) joins the primary row;
-// `staffForms` (staff only, e.g. slow mode) join the Staff menu; `currentPath` and
+// `tagEditor` (author/staff) sits collapsed under This post; `staffForms`
+// (staff only, e.g. slow mode) join the Staff menu; `currentPath` and
 // `shareHasCopyLink` drop the duplicate entries (isDuplicateEntry).
 export function organizeThreadActions(document, card, {
-  postId, share = null, staffForms = [], currentPath = null, shareHasCopyLink = false,
+  postId, share = null, tagEditor = null, staffForms = [], currentPath = null, shareHasCopyLink = false,
 } = {}) {
   const row = actionRowOf(card);
   if (!row) return;
   const slots = { chip: [], primary: [], staff: [], reading: [], following: [], sharing: [], post: [] };
   for (const node of Array.from(row.children)) {
     if (!isDuplicateEntry(node, { share, shareHasCopyLink, currentPath })) slots[slotOf(node)].push(node);
+  }
+  if (tagEditor) {
+    slots.post.push(createDisclosure(document, {
+      kind: "tags", id: `thread-tags-${postId}`, label: t("threadActions.editTags"), content: [tagEditor],
+    }));
   }
   const staffItems = [...slots.staff, ...staffForms.filter(Boolean)];
   const groups = MORE_GROUPS

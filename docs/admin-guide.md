@@ -10,7 +10,7 @@ overview. thanks for helping keep the forum chill :3
 | Role | Can do |
 |---|---|
 | User | Read, post, reply, react, chat, report |
-| Admin | Everything a user can, plus the moderation desk, posting on the Updates board, marking suggestions resolved or declined, pinning and locking posts, and slow mode |
+| Admin | Everything a user can, plus the moderation desk, posting on the Updates board, marking suggestions resolved or declined, pinning and locking posts, slow mode, tags, and editing any post's tags |
 | Owner | Everything an admin can, plus promoting members to admin and demoting admins |
 
 Notes:
@@ -57,6 +57,9 @@ the entry. Its sections:
   conversation**. Read them in the DM log, then resolve.
 - **AutoMod** — everything AutoMod did, with its reason. Restore a hide right
   there; lift an AutoMod ban from **Bans & users** like any other ban.
+- **Tags** — create the tags people can add to their posts (up to 50 in
+  all). Each tag has a slug of 2–24 characters (a–z, 0–9 and `-`), used in
+  its page address `/tag/<slug>`, and a label of up to 24 characters.
 - **Branding** — the forum's name, tagline and footer. An empty box goes back
   to the default.
 - **Visits** — the private visit totals: visits per day, the most visited
@@ -91,6 +94,8 @@ On a post, admins get a **Admin** menu inside **More**:
 - **Slow mode**: one reply every 30 seconds, 1 minute, 5 minutes or
   15 minutes, or off. The post shows a "Slow mode" note, and a user who
   replies again too soon is asked to wait. Admins are never slowed down.
+
+Admins can also edit any post's tags from the same post page.
 
 ## AutoMod API
 
@@ -139,7 +144,7 @@ Hiding is the forum's main tool, and it's always reversible:
 
 - Hidden posts and posts by actively banned members disappear from every
   public place: feeds, search, profiles, notifications, the Showcase gallery,
-  RSS feeds, link previews, saved lists, counts and the leaderboard.
+  tag pages, RSS feeds, link previews, saved lists, counts and the leaderboard.
 - Admins still see them on the desk, with spoilers shown, so you can judge
   what was really posted.
 - When a ban ends or a post is restored, everything comes back on its own.

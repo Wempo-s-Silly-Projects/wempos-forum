@@ -166,6 +166,8 @@ function setRouteTitle(route) {
     mine: t("app.pageMine"),
     leaderboard: t("app.pageLeaderboard"),
     rules: t("app.pageRules"),
+    tags: t("app.pageTags"),
+    tag: t("app.pageTag"),
     post: t("app.pagePost"),
     profile: t("app.pageProfile"),
     admin: t("app.pageAdmin"),
@@ -316,7 +318,7 @@ async function renderRoute(route) {
   // the render function its ROUTE_OWNERS entry names is called.
   const {
     renderSetupRoute, renderSignInRoute, renderHomeRoute, renderSettingsRoute, renderMineRoute, renderLeaderboardRoute,
-    renderRulesRoute, renderCategoryRoute, renderPostRoute,
+    renderRulesRoute, renderTagsRoute, renderTagRoute, renderCategoryRoute, renderPostRoute,
     renderProfileRoute, renderAdminRoute, renderNotificationsRoute, renderBookmarksRoute,
     renderFullSearchRoute,
   } = view ?? {};
@@ -329,6 +331,8 @@ async function renderRoute(route) {
     mine: () => renderMineRoute(context, version),
     leaderboard: () => renderLeaderboardRoute(context, version),
     rules: () => renderRulesRoute(context, version),
+    tags: () => renderTagsRoute(context, version),
+    tag: () => renderTagRoute(route, context, version),
     category: () => renderCategoryRoute(route, context, version),
     post: () => renderPostRoute(route, context, version),
     profile: () => renderProfileRoute(route, context, version),
@@ -345,7 +349,8 @@ async function renderRoute(route) {
   } catch (error) {
     // A post that no longer exists (deleted, or a stale link/history entry)
     // is a 404 page, not an error bar (wave 5.6 F1).
-    if (route.name !== "post" || error?.status !== 404 || version !== state.renderVersion) throw error;
+    // An unknown tag (v5.44) is the same 404 page.
+    if ((route.name !== "post" && route.name !== "tag") || error?.status !== 404 || version !== state.renderVersion) throw error;
     main.replaceChildren();
     renderNotFoundRoute();
   }

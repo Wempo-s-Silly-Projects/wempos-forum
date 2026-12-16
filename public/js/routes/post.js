@@ -58,8 +58,9 @@ import { startReadingProgress } from "../reading-progress.js";
 import { createShareButton, shareMenuOffersCopyLink } from "../share.js";
 import { createSlowModeForm, createSlowModeNote, slowModePath } from "../slow-mode.js";
 import { canReplyToThread, createThreadLockNote, createThreadLockReason, stripReplyControls, threadLockPath } from "../thread-lock.js";
+import { createTagChips, createTagEditor, postTagsPath } from "../tags.js";
 import { createThreadOutline } from "../thread-outline.js";
-import { organizeThreadActions } from "../thread-actions.js";
+import { organizeThreadActions, placeInThreadHeader } from "../thread-actions.js";
 import { organizePostActions } from "../post-more.js";
 
 async function renderPostRoute(route, context, version) {
@@ -94,6 +95,16 @@ async function renderPostRoute(route, context, version) {
     }
   }
   const lockedForViewer = post.locked === true && !(viewer?.role === "owner" || viewer?.role === "admin");
+  // Thread tags (v5.44): chips for everyone on a root; the picker for the
+  // author and staff. A failed tag read leaves the page without chips.
+  // Perf: the read starts here and never blocks the replies; the chips fill
+  // in when it lands, and the picker joins More once the replies are drawn.
+  const tagsReady = post.parent
+    ? Promise.resolve(null)
+    : appendThreadTags(rootCard, post, viewer, version).catch(() => null);
+  // The same author-or-staff rule appendThreadTags applies (server re-checks).
+  const wantsTagEditor = !post.parent && Boolean(viewer) && (viewer.role === "owner" ||
+    viewer.role === "admin" || Number(post.author?.id) === Number(viewer.id));
   // Share (v5.34): public root threads only, never for staff viewers.
   const share = createShareButton(document, post, context.session.user);
   // Declutter (v5.55, docs/ia-map.md): root threads keep Like, Dislike, Share
@@ -101,12 +112,12 @@ async function renderPostRoute(route, context, version) {
   // (canShare already refuses replies, so a reply page never has a Share.)
   // v5.58: one visible Copy link (Share's, when its menu has one) and no
   // Open post link pointing at this very page.
-  if (!post.parent) {
-    organizeThreadActions(document, rootCard, {
-      postId: post.id, share, staffForms,
-      currentPath: location.pathname, shareHasCopyLink: Boolean(share) && shareMenuOffersCopyLink(),
-    });
-  }
+  const organizeActions = (tagEditor) => organizeThreadActions(document, rootCard, {
+    postId: post.id, share, tagEditor, staffForms,
+    currentPath: location.pathname, shareHasCopyLink: Boolean(share) && shareMenuOffersCopyLink(),
+  });
+  // A viewer who cannot edit tags never gets a picker: organize now.
+  if (!post.parent && !wantsTagEditor) organizeActions(null);
   // v5.95: a reply's own page has no grouped More; it gets the card's ⋯ menu.
   if (post.parent) organizePostActions(document, rootCard);
   // Thread at a glance (wave 2026-11-21): from the posts already loaded.
@@ -183,6 +194,11 @@ async function renderPostRoute(route, context, version) {
   bindReplyHashChange(window, () => main);
   // Reading progress bar (wave 5.26 F2): stopped by renderRoute on leave.
   startReadingProgress(document, window, main);
+  // The tags read finishes here, after the replies are on screen; the author
+  // and staff get the picker in More once it lands.
+  const tagEditor = await tagsReady;
+  if (version !== state.renderVersion) return;
+  if (wantsTagEditor) organizeActions(tagEditor);
 }
 // Author edit save (v2.4): JSON {body} to PATCH /api/posts/:id (api.js adds the
 // CSRF header). The server reapplies the word filter and 1,000-char cap, stores
@@ -336,6 +352,21 @@ async function loadOlderReplies(button) {
   else button.remove();
 }
 
+// Tag chips join the root card's header area; the picker (author and staff)
+// is returned for the card's More menu. Null = no picker.
+async function appendThreadTags(rootCard, post, viewer, version) {
+  const isStaffViewer = viewer?.role === "owner" || viewer?.role === "admin";
+  const canEdit = Boolean(viewer) && (isStaffViewer || Number(post.author?.id) === Number(viewer.id));
+  const [own, all] = await Promise.all([
+    api(postTagsPath(post.id)).catch(() => ({ tags: [] })),
+    canEdit ? api("/api/tags").catch(() => ({ tags: [] })) : Promise.resolve({ tags: [] }),
+  ]);
+  if (version !== state.renderVersion) return null;
+  placeInThreadHeader(rootCard, createTagChips(document, own.tags));
+  if (!canEdit) return null;
+  return createTagEditor(document, post.id, all.tags, (own.tags || []).map((tag) => tag.id));
+}
+
 // The registration seam: post-edit submits through FORM_HANDLERS; the detail
 // route's own actions merge into handleButtonAction's dispatch map.
 export const FORM_HANDLERS = {
@@ -348,6 +379,13 @@ export const FORM_HANDLERS = {
     await api(path, seconds > 0 ? { method: "PUT", body: { seconds } } : { method: "DELETE" });
     await state.renderRoute(state.activeRoute);
     setMessage(t(seconds > 0 ? "slowMode.set" : "slowMode.cleared"));
+  },
+  // Thread tags (v5.44): the checked boxes are the whole new set.
+  "thread-tags": async (form, text, values) => {
+    const tagIds = values.getAll("tagId").map(Number);
+    await api(postTagsPath(form.dataset.postId), { method: "PUT", body: { tagIds } });
+    await state.renderRoute(state.activeRoute);
+    setMessage(t("tags.saved"));
   },
 };
 

@@ -35,8 +35,9 @@ globalThis.SpeechSynthesisUtterance ??= function Utterance() {};
 const { createPostCard } = await import("../public/js/render.js");
 const { createSaveThreadButton } = await import("../public/js/thread-text.js");
 const { createSlowModeForm } = await import("../public/js/slow-mode.js");
+const { createTagEditor } = await import("../public/js/tags.js");
 const {
-  PRIMARY_ACTION_LIMIT, MORE_GROUPS, organizeThreadActions,
+  PRIMARY_ACTION_LIMIT, MORE_GROUPS, organizeThreadActions, placeInThreadHeader,
 } = await import("../public/js/thread-actions.js");
 const { t } = await import("../public/js/i18n.js");
 
@@ -156,8 +157,8 @@ test("suggestion status buttons go to the Staff submenu", () => {
 
 test("menus are real buttons with aria-expanded/aria-controls, closed by default", () => {
   const card = threadCard(rootPost({ board: "suggestions" }), OWNER);
-  organizeThreadActions(doc, card, { postId: 12 });
-  for (const kind of ["more", "staff"]) {
+  organizeThreadActions(doc, card, { postId: 12, tagEditor: createTagEditor(doc, 12, [{ id: 1, slug: "art", label: "Art" }], []) });
+  for (const kind of ["more", "staff", "tags"]) {
     const wrap = card.querySelector(`.thread-${kind}`);
     const toggle = wrap.querySelector(`.thread-${kind}-toggle`);
     const panel = wrap.querySelector(`.thread-${kind}-panel`);
@@ -222,14 +223,17 @@ test("every control stays reachable by its accessible name (nothing removed)", (
     const card = threadCard(post, viewer);
     const share = viewer?.role === "owner" ? null : fakeShare();
     const slow = viewer?.role === "owner" ? createSlowModeForm(doc, 12, null) : null;
+    const editor = viewer ? createTagEditor(doc, 12, [{ id: 1, slug: "art", label: "Art" }], []) : null;
     const before = [...controlNames(card), ...(share ? controlNames(share) : []),
-      ...(slow ? ["form:thread-slowmode", ...controlNames(slow)] : [])].sort();
+      ...(slow ? ["form:thread-slowmode", ...controlNames(slow)] : []),
+      ...(editor ? ["form:thread-tags", ...controlNames(editor)] : [])].sort();
     organizeThreadActions(doc, card, {
-      postId: 12, share, staffForms: slow ? [slow] : [],
+      postId: 12, share, tagEditor: editor, staffForms: slow ? [slow] : [],
     });
     const after = controlNames(card);
     const added = [t("threadActions.more")];
     if (viewer?.role === "owner") added.push(t("threadActions.staff"));
+    if (editor) added.push(t("threadActions.editTags"));
     assert.deepEqual(after, [...before, ...added].sort(), label);
     // Every moved control keeps its data-action, so the page's one click
     // handler still reaches it.
@@ -246,6 +250,26 @@ test("every control stays reachable by its accessible name (nothing removed)", (
   }
 });
 
+test("the tag editor sits collapsed under This post", () => {
+  const card = threadCard(rootPost(), AUTHOR);
+  const editor = createTagEditor(doc, 12, [{ id: 1, slug: "art", label: "Art" }], []);
+  organizeThreadActions(doc, card, { postId: 12, tagEditor: editor });
+  const group = Array.from(card.querySelectorAll(".thread-more-group")).find((node) => node.dataset.group === "post");
+  const tags = group.querySelector(".thread-tags");
+  assert.ok(tags.querySelector(".thread-tags-panel").contains(editor));
+  assert.equal(tags.querySelector(".thread-tags-panel").hidden, true);
+});
+
+test("placeInThreadHeader puts the tag chips above the action row", () => {
+  const card = threadCard(rootPost(), MEMBER);
+  const chips = new FakeNode("ul");
+  chips.className = "tag-chips";
+  placeInThreadHeader(card, chips);
+  placeInThreadHeader(card, null);
+  const order = Array.from(card.children).map((node) => node.className);
+  assert.equal(order.indexOf("tag-chips"), order.indexOf("post-actions") - 1);
+});
+
 test("a card without an action row is left alone", () => {
   const bare = new FakeNode("article");
   assert.doesNotThrow(() => organizeThreadActions(doc, bare, { postId: 1 }));
@@ -256,9 +280,11 @@ test("post.js organizes the root thread card; the module is DOM-safe, storage-fr
   const post = read("public/js/routes/post.js");
   assert.match(post, /import \{[^}]*organizeThreadActions[^}]*\} from "\.\.\/thread-actions\.js"/);
   assert.match(post, /organizeThreadActions\(document, rootCard, /);
-  // Moved off the page body: share and the slow-mode form.
+  assert.match(post, /placeInThreadHeader\(rootCard, /);
+  // Moved off the page body: share, the slow-mode form and the tag editor.
   assert.doesNotMatch(post, /main\.append\(share\)/);
   assert.doesNotMatch(post, /main\.append\(createSlowModeForm/);
+  assert.doesNotMatch(post, /main\.append\(editor\)/);
   const module = read("public/js/thread-actions.js");
   assert.doesNotMatch(module, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|DOMParser/);
   assert.doesNotMatch(module, /localStorage|sessionStorage|indexedDB|\bapi\(|fetch\(/);
@@ -269,7 +295,7 @@ test("menu strings exist in en and all 74 locales", () => {
   const files = readdirSync(new URL("../public/locales/", import.meta.url)).filter((name) => name.endsWith(".json"));
   assert.equal(files.length, 74);
   const keys = ["threadActions.more", "threadActions.reading", "threadActions.following", "threadActions.sharing",
-    "threadActions.thisPost", "threadActions.staff"];
+    "threadActions.thisPost", "threadActions.staff", "threadActions.editTags"];
   const en = JSON.parse(read("public/locales/en.json"));
   for (const file of files) {
     const table = JSON.parse(read("public/locales/" + file));
