@@ -144,11 +144,11 @@ test("menus open on click, and Escape closes them and returns focus to the butto
 test("Account menu: profile, keyboard shortcuts and sign out (plus the desk for staff)", () => {
   render(MEMBER);
   const account = accountActions.querySelector(".nav-account");
-  assert.equal(english(accessibleName(toggleOf(account))), "Account");
+  assert.equal(english(accessibleName(toggleOf(account))), "account");
   const panel = panelOf(account);
   assert.deepEqual([...destinations(panel)],
     ["/users/alice", "sheet:shortcut-sheet", "action:logout"]);
-  assert.equal(english(accessibleName(panel.querySelector("details"))), "Keyboard shortcuts");
+  assert.equal(english(accessibleName(panel.querySelector("details"))), "keyboard shortcuts");
   render(STAFF);
   assert.deepEqual([...destinations(panelOf(accountActions.querySelector(".nav-account")))],
     ["/users/boss", "/admin", "sheet:shortcut-sheet", "action:logout"]);
