@@ -32,6 +32,7 @@ import {
   MODULES, dependentsOf, forgetModuleStates, moduleById, moduleEnvName, moduleStates, onModuleIds,
 } from "./core/modules.mjs";
 import { ROLE_OWNER_DB } from "./core/roles.mjs";
+import { settingsForVisitor } from "./core/login-required.mjs";
 import { publicSettings } from "./core/site-settings.mjs";
 import { ACTIVE_BAN_SQL } from "./core/visibility.mjs";
 
@@ -67,7 +68,8 @@ async function moduleList(env, request) {
 
 async function readSite(request, env) {
   await rateLimit(request, env, "read");
-  const [modules, settings] = await Promise.all([onModuleIds(env, request), publicSettings(env, request)]);
+  const [modules, all] = await Promise.all([onModuleIds(env, request), publicSettings(env, request)]);
+  const settings = await settingsForVisitor(request, env, all);
   return json({ modules, settings }, 200, { "Cache-Control": "no-store" });
 }
 

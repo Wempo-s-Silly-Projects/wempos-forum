@@ -66,7 +66,7 @@ import { handleVitalsRoutes } from "./api/vitals.mjs";
 import { handleClientErrorRoutes, pruneClientErrors } from "./api/client-errors.mjs";
 import { handleMaintenanceRoutes, maintenanceEnabled } from "./api/maintenance.mjs";
 import { readSession } from "./api/core/auth.mjs";
-import { handleDiscovery, withDiscoveryHeaders } from "./api/discovery.mjs";
+import { handleDiscovery, wantsMarkdown, withDiscoveryHeaders } from "./api/discovery.mjs";
 import { handleFeeds } from "./api/feeds.mjs";
 import { handleInviteRoutes } from "./api/invites.mjs";
 import { handleAdminToolRoutes } from "./api/admin-tools.mjs";
@@ -83,6 +83,9 @@ import { handlePostTranslationRoutes } from "./api/post-translations.mjs";
 import { rememberExecutionContext } from "./api/search-index.mjs";
 import { gateModulePath, offClientModuleIds, optInClientModuleIds } from "./api/core/modules.mjs";
 import { publicSettings } from "./api/core/site-settings.mjs";
+import {
+  GUEST_ROUTES, loginGate, loginRequiredAgentResponse, requireLoginForApi, settingsForVisitor,
+} from "./api/core/login-required.mjs";
 import { attributeEscape, withPageHead } from "./api/seo.mjs";
 import { accountsOrigin, configuredOrigin } from "./api/core/site.mjs";
 import { sourceUrl } from "./api/core/source-url.mjs";
@@ -137,13 +140,25 @@ function shellMetas(env, branding, fools = "", offModules = [], settings = {}, o
 async function stampedAssetResponse(assetResponse, env, request, url) {
   const type = assetResponse.headers.get("Content-Type") || "";
   if (!type.includes("text/html")) return assetResponse;
+  // login_required: a guest gets the sign-in page's head (never a post's)
+  // and is sent to /signin from any other page (api/core/login-required.mjs).
+  const guest = await loginGate(request, env);
+  const routeName = routeForPath(url.pathname, url.search).name;
+  if (guest && assetResponse.status === 200 && !GUEST_ROUTES.includes(routeName) && routeName !== "not-found") {
+    await assetResponse.body?.cancel();
+    return new Response(null, {
+      status: 302,
+      headers: { Location: "/signin", "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" },
+    });
+  }
+  const headUrl = guest ? new URL("/signin", url) : url;
   const brandingRead = readStoredBranding(env);
   const [branding, offModules, fools, settings, html, optInModules] = await Promise.all([
     brandingRead,
     offClientModuleIds(env, request),
     saturdayFoolsMeta(env),
-    publicSettings(env, request),
-    assetResponse.text().then((shell) => withPageHead(shell, request, env, url, brandingRead)),
+    publicSettings(env, request).then((all) => settingsForVisitor(request, env, all)),
+    assetResponse.text().then((shell) => withPageHead(shell, request, env, headUrl, brandingRead)),
     optInClientModuleIds(env, request),
   ]);
   const stamp = shellMetas(env, branding, fools, offModules, settings, optInModules);
@@ -152,7 +167,8 @@ async function stampedAssetResponse(assetResponse, env, request, url) {
   headers.delete("ETag");
   headers.delete("Last-Modified");
   headers.set("Cache-Control", "no-store");
-  const pageModule = routeModuleId(routeForPath(url.pathname, url.search).name);
+  if (guest) headers.set("X-Robots-Tag", "noindex, nofollow");
+  const pageModule = routeModuleId(routeName);
   const moduleOff = assetResponse.status === 200 && pageModule !== null && offModules.includes(pageModule);
   return new Response(html.includes("</head>") ? html.replace("</head>", () => stamp + "</head>") : html, {
     status: moduleOff ? 404 : assetResponse.status,
@@ -375,6 +391,7 @@ export default {
         if (maintenance) return maintenance;
         const refused = await anubisCheck(request, env);
         if (refused) return refused;
+        await requireLoginForApi(request, env, url.pathname);
         return await routeApi(request, env, ctx);
       } catch (error) {
         return codedErrorReply(error, "forum request failed:");
@@ -382,6 +399,8 @@ export default {
     }
     const maintenanceSurface = await maintenancePublicResponse(request, env, url.pathname);
     if (maintenanceSurface) return maintenanceSurface;
+    const loginWall = await loginRequiredAgentResponse(request, env, url.pathname, wantsMarkdown(request));
+    if (loginWall) return loginWall;
     const emojiSheet = await handleEmojiStylesheet(request, env, url.pathname);
     if (emojiSheet) return emojiSheet;
     if (url.pathname === "/mcp") {

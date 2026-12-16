@@ -33,8 +33,9 @@ two kinds of row share the list:
 
 | key | category | type | default | what it does |
 |---|---|---|---|---|
-| `global_notice` | basics | string (300) | empty | one line shown under the header on every page, for everyone. empty hides it. same name as Discourse's `global_notice`. public |
+| `global_notice` | basics | string (300) | empty | one line shown under the header on every page, for everyone (only signed-in people while `login_required` is on). empty hides it. same name as Discourse's `global_notice`. public |
 | `enable_markdown_typographer` | posting | bool | off | curly quotes, real dashes for `--`/`---`, `…` for `...`, and (c)/(r)/(tm) in post text (never inside code or links). Discourse ships it on; here it starts off. public |
+| `login_required` | users | bool | off | guests only get the sign-in pages (`/signin`, `/setup`, `/join`); any other page sends them to `/signin`. every API except sign-in, setup, session, version, branding, telemetry and the Wempo Accounts relay answers `403 sign_in_required`, and so do `/mcp`, the feeds, `llms.txt`, `sitemap.xml` and markdown-for-agents. the guest's page shell carries no post data and only `{"login_required":true}` as settings, so the global notice stays hidden (built against Discourse advisories GHSA-v3h7-c287-pfg9 and GHSA-5f4f-35fx-gqhq). same name as Discourse's. public |
 
 ## naming (for people coming from Discourse)
 

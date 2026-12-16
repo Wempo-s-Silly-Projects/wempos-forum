@@ -61,6 +61,12 @@ export const SETTINGS = Object.freeze([
     key: "enable_markdown_typographer", category: "posting", type: SETTING_TYPES.BOOL, default: false,
     labelKey: "siteSettings.label.typographer", descriptionKey: "siteSettings.desc.typographer", public: true,
   }),
+  // Discourse login_required (A9): guests see only the sign-in page; every
+  // content API, feed and agent surface refuses them (api/core/login-required.mjs).
+  setting({
+    key: "login_required", category: "users", type: SETTING_TYPES.BOOL, default: false,
+    labelKey: "siteSettings.label.loginRequired", descriptionKey: "siteSettings.desc.loginRequired", public: true,
+  }),
 ]);
 
 const BY_KEY = new Map(SETTINGS.map((entry) => [entry.key, entry]));

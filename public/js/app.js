@@ -96,7 +96,7 @@ import { updateBell } from "./notifications.js";
 import { paintSourceLink } from "./source-link.js";
 // Module-owned pages exist only while their module is on (site-modules-off meta).
 import { siteModuleOn } from "./site-modules.js";
-import { paintGlobalNotice } from "./site-settings.js";
+import { guestMustSignIn, paintGlobalNotice } from "./site-settings.js";
 import { attachRecentSearches } from "./recent-searches.js";
 import { wireSkipLink } from "./skip-link.js";
 import { registerServiceWorker } from "./sw-register.js";
@@ -311,6 +311,11 @@ async function renderRoute(route) {
   });
   if (!prepared) return;
   const { context, view } = prepared;
+  // login_required (docs/site-settings.md): a guest only gets the sign-in pages.
+  if (version === state.renderVersion && guestMustSignIn(route.name, context.session)) {
+    state.router.navigate("/signin", { replace: true });
+    return;
+  }
   if (version !== state.renderVersion) return;
   setRouteTitle(route);
   applyTabUnread(document, state.unreadNotifications, pageStorage());

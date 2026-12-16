@@ -30,6 +30,7 @@ export const SITE_SETTINGS_META = "site-settings";
 export const PUBLIC_SETTING_DEFAULTS = Object.freeze({
   global_notice: "",
   enable_markdown_typographer: false,
+  login_required: false,
 });
 
 export function readSiteSettings(doc = globalThis.document) {
@@ -51,6 +52,15 @@ export function siteSetting(key, doc = globalThis.document) {
 
 // Discourse's global notice (A3): the owner's one line, on top of every page,
 // right under the header. Plain text only (textContent).
+// login_required (docs/site-settings.md): pages a guest may still open; any
+// other route sends a guest to /signin. The worker does the same for a full
+// page load, so this only covers in-app navigation.
+export const GUEST_ROUTES = Object.freeze(["signin", "setup", "join"]);
+
+export function guestMustSignIn(routeName, session, doc = globalThis.document) {
+  return siteSetting("login_required", doc) === true && !session?.user && !GUEST_ROUTES.includes(routeName);
+}
+
 export function paintGlobalNotice(doc = globalThis.document) {
   const text = siteSetting("global_notice", doc).trim();
   const old = doc?.querySelector?.(".global-notice");
