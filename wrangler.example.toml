@@ -49,6 +49,11 @@ OG_IMAGE_URL = ""
 # the forum, point this at YOUR source, e.g. "https://git.example.org/you/forum".
 # Only https:// addresses are used; anything else falls back to the default.
 SOURCE_URL = ""
+# Agent search hint (optional, OFF by default). Only turn it on once your zone
+# has Cloudflare's "Search for Agents" switched on, so /.well-known/search
+# answers on SITE_ORIGIN. Exactly "on" adds the agent:* front matter to the
+# markdown pages (Accept: text/markdown) and a Search line to /llms.txt.
+# AGENT_SEARCH = "on"
 # AutoMod (optional, OFF by default). The /api/automod/* surface answers 404
 # unless this is exactly "true" AND the AUTOMOD_KEY secret is set — the key
 # alone never turns it on. Uncomment to opt in; docs/admin-guide.md ("AutoMod

@@ -26,7 +26,7 @@
 // stays literal text), and link URLs must pass a scheme check before they
 // ever reach an href. No dependencies: the parser is plain string walking.
 import { t } from "./i18n.js";
-import { FLAG_NAMES, flagSrc } from "./twemoji-flags.js";
+import { MOREMOJI_FACES, shortcodeSrc } from "./twemoji-flags.js";
 
 const SAFE_PREFIXES = ["http://", "https://", "/"];
 const SPOILER_MARK = "||";
@@ -280,26 +280,28 @@ function makeText(document, text) {
 }
 
 // Plain text runs only (never code, links or spoilers): a ":name:" shortcode
-// for one of the self-hosted twemoji-flags pride flags becomes its image.
+// for one of the self-hosted Twemoji-style pictures (twemoji-flags pride
+// flags, MOREmoji faces and flags) becomes its image.
 // Any other ":word:" stays text.
 const SHORTCODE = /:([a-z0-9_]+):/g;
 
 function pushPlain(document, nodes, text) {
   let last = 0;
   for (const match of text.matchAll(SHORTCODE)) {
-    if (!FLAG_NAMES.has(match[1])) continue;
+    const src = shortcodeSrc(match[1]);
+    if (!src) continue;
     if (match.index > last) nodes.push(makeText(document, text.slice(last, match.index)));
-    nodes.push(makeFlag(document, match[1]));
+    nodes.push(makeShortcode(document, match[1], src));
     last = match.index + match[0].length;
   }
   if (last < text.length) nodes.push(makeText(document, text.slice(last)));
 }
 
-function makeFlag(document, name) {
+function makeShortcode(document, name, src) {
   const img = document.createElement("img");
-  img.setAttribute("src", flagSrc(name));
+  img.setAttribute("src", src);
   img.setAttribute("alt", `:${name}:`);
-  img.setAttribute("class", "emoji-flag");
+  img.setAttribute("class", MOREMOJI_FACES.has(name) ? "emoji-custom" : "emoji-flag");
   return img;
 }
 

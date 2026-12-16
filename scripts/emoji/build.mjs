@@ -175,6 +175,16 @@ export const CONSTITUENT_FLAGS = Object.freeze(Object.entries(CONSTITUENT_CODES)
   .flatMap(([country, subs]) => subs.split(" ").map((sub) => tagFlag(country + sub)))
   .map((e) => ({ ...e, file: `${e.name.slice(6)}.svg` })));
 
+// Brazil's 26 states and the Distrito Federal, Twemoji-inspired, by Vincent
+// Caetano (https://github.com/vincent-caetano/tweemoji-brazil-state-flags,
+// artwork CC-BY 4.0), pinned to one commit. Already 36x36, used as they are.
+const BRAZIL_REPO = "vincent-caetano/tweemoji-brazil-state-flags";
+const BRAZIL_COMMIT = "7d87a09f529e480e6b8a4aa9af98669f2c2834b9";
+const BRAZIL_BASE = `https://cdn.jsdelivr.net/gh/${BRAZIL_REPO}@${BRAZIL_COMMIT}/svg/`;
+const BRAZIL_STATES = "ac al am ap ba ce df es go ma mg ms mt pa pb pe pi pr rj rn ro rr rs sc se sp to";
+export const BRAZIL_FLAGS = Object.freeze(BRAZIL_STATES.split(" ")
+  .map((uf) => ({ ...tagFlag(`br${uf}`), file: `br-${uf}.svg` })));
+
 // Those SVGs are 36x26 Sketch exports: centre them in Twemoji's 36x36 box,
 // turn their rounded-corner masks into clip paths (nanoemoji can't do masks)
 // and drop ids nothing points at (Sketch repeats them, which picosvg rejects).
@@ -244,6 +254,12 @@ async function buildTwemoji(emoji) {
     want.push(e);
     entries.push({ e, svg: constituentFlagSvg(safeSvg(await res.text(), e.file)) });
   }
+  for (const e of BRAZIL_FLAGS) {
+    const res = await fetch(BRAZIL_BASE + e.file);
+    if (!res.ok) throw new Error(`${BRAZIL_REPO}: ${e.file} -> HTTP ${res.status}`);
+    want.push(e);
+    entries.push({ e, svg: safeSvg(await res.text(), e.file) });
+  }
   entries.sort((a, b) => want.indexOf(a.e) - want.indexOf(b.e));
   const files = compileSet({
     name: "twemoji",
@@ -253,6 +269,8 @@ async function buildTwemoji(emoji) {
       "   ez-me's fork (https://github.com/ez-me/twemoji-fork), licensed CC-BY 4.0\n" +
       "   (https://creativecommons.org/licenses/by/4.0/). Belgian, German and Dutch region\n" +
       "   flags by Lauren Herda (https://github.com/lrenhrda/twemoji-constituent-flags), ISC.\n" +
+      "   Brazilian state flags by Vincent Caetano\n" +
+      "   (https://github.com/vincent-caetano/tweemoji-brazil-state-flags), CC-BY 4.0.\n" +
       "   Emoji Twemoji doesn't have yet are drawn by the forum in Twemoji style, some\n" +
       "   adapted from Twemoji art (scripts/emoji/twemoji-extra.mjs, same licence).\n" +
       "   Compiled to COLRv0 by `pnpm twemoji:build`. */\n" +

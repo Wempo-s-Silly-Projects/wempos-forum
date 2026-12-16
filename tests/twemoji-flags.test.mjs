@@ -23,12 +23,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
-import { FLAG_NAMES, flagSrc } from "../public/js/twemoji-flags.js";
+import { FLAG_NAMES, MOREMOJI_FACES, MOREMOJI_FLAGS, flagSrc, shortcodeSrc } from "../public/js/twemoji-flags.js";
 import { parseInline, maskSpoilers } from "../public/js/markdown.js";
 import { makeFakeDocument } from "./helpers/fake-dom.mjs";
 
 const DIR = new URL("../public/img/twemoji-flags/", import.meta.url);
 const files = readdirSync(DIR).filter((f) => f.endsWith(".svg"));
+const MORE_DIR = new URL("../public/img/moremoji/", import.meta.url);
+const moreFiles = readdirSync(MORE_DIR).filter((f) => f.endsWith(".svg"));
 
 test("every flag name has its SVG and every SVG is listed", () => {
   assert.deepEqual([...FLAG_NAMES].sort(), files.map((f) => f.slice(0, -4)).sort());
@@ -36,8 +38,9 @@ test("every flag name has its SVG and every SVG is listed", () => {
 });
 
 test("the flag SVGs carry no scripts, handlers or outside references", () => {
-  for (const file of files) {
-    const text = readFileSync(new URL(file, DIR), "utf8");
+  const all = [...files.map((f) => new URL(f, DIR)), ...moreFiles.map((f) => new URL(f, MORE_DIR))];
+  for (const file of all) {
+    const text = readFileSync(file, "utf8");
     assert.doesNotMatch(text, /<script|<foreignObject|\son[a-z]+\s*=|javascript:|<!ENTITY|@import|(?:href|url)\s*[=(]\s*["']?\s*(?:https?:)?\/\//i, file);
   }
 });
@@ -70,4 +73,29 @@ test("the flags are credited: REUSE annotation and the footer link", () => {
   assert.match(reuse, /path = "public\/img\/twemoji-flags\/\*\.svg"[\s\S]*?CC-BY-4\.0/);
   const html = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
   assert.match(html, /href="https:\/\/github\.com\/b3yc0d3\/twemoji-flags"/);
+});
+
+test("MOREmoji: every face and flag name has its SVG, no name clashes", () => {
+  const names = [...MOREMOJI_FACES, ...MOREMOJI_FLAGS];
+  assert.deepEqual(names.sort(), moreFiles.map((f) => f.slice(0, -4)).sort());
+  for (const name of names) assert.equal(FLAG_NAMES.has(name), false, name);
+  assert.equal(shortcodeSrc("smug"), "/img/moremoji/smug.svg");
+  assert.equal(shortcodeSrc("trans_flag"), "/img/twemoji-flags/trans_flag.svg");
+  assert.equal(shortcodeSrc("nope"), null);
+  // The NSFW-ish MOREmoji faces stay out.
+  for (const name of ["ahegao", "lewd", "drool"]) assert.equal(shortcodeSrc(name), null, name);
+});
+
+test("a MOREmoji face renders as an emoji-sized picture", () => {
+  const [face] = imgs(render("lol :smug:"));
+  assert.equal(face.getAttribute("src"), "/img/moremoji/smug.svg");
+  assert.equal(face.getAttribute("alt"), ":smug:");
+  assert.equal(face.getAttribute("class"), "emoji-custom");
+});
+
+test("MOREmoji is credited: REUSE annotation and the footer link", () => {
+  const reuse = readFileSync(new URL("../REUSE.toml", import.meta.url), "utf8");
+  assert.match(reuse, /path = "public\/img\/moremoji\/\*\.svg"[\s\S]*?alleZSoyez[\s\S]*?CC-BY-4\.0/);
+  const html = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+  assert.match(html, /data-i18n="shell\.moremojiCredit" href="https:\/\/moremoji\.allezsoyez\.com\/"/);
 });

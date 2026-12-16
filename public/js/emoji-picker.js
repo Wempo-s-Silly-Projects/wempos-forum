@@ -21,21 +21,22 @@
 // Emoji picker (Discourse-parity, on by default; module "emoji-picker"): a
 // 🙂 button in the composer toolbar opens a searchable grid. It inserts plain
 // Unicode emoji, so whatever EMOJI_SET is active draws them, plus the
-// self-hosted pride flags as ":name_flag:" shortcodes (FLAG_NAMES, so new
-// flags show up here on their own). The list (emoji-data.js, ~40 KB) loads
+// self-hosted pride flags as ":name_flag:" shortcodes and the MOREmoji faces
+// as ":owo:"-style ones (from twemoji-flags.js, so new ones show up here on
+// their own). The list (emoji-data.js, ~40 KB) loads
 // the first time the picker opens. Built for the forum; no Discourse code.
 import { t, tn } from "./i18n.js";
 import { replaceFieldRange } from "./field-edit.js";
-import { FLAG_NAMES, flagSrc } from "./twemoji-flags.js";
+import { FLAG_NAMES, MOREMOJI_FACES, MOREMOJI_FLAGS, shortcodeSrc } from "./twemoji-flags.js";
 import { siteModuleOn } from "./site-modules.js";
 
 export const EMOJI_PICKER_MODULE = "emoji-picker";
 export const emojiPickerOn = (doc = globalThis.document) => siteModuleOn(EMOJI_PICKER_MODULE, doc);
 
 export const GROUP_ORDER = Object.freeze(["recent", "smileys", "people", "animals", "food", "travel",
-  "activities", "objects", "symbols", "flags", "pride"]);
+  "activities", "objects", "symbols", "flags", "pride", "custom"]);
 const GROUP_ICONS = Object.freeze({ recent: "🕘", smileys: "😀", people: "👋", animals: "🐻", food: "🍔",
-  travel: "🚗", activities: "⚽", objects: "💡", symbols: "💜", flags: "🏁", pride: "🏳️‍🌈" });
+  travel: "🚗", activities: "⚽", objects: "💡", symbols: "💜", flags: "🏁", pride: "🏳️‍🌈", custom: "✨" });
 // "" is no tone; then light to dark (U+1F3FB..U+1F3FF).
 export const TONES = Object.freeze(["", "\u{1F3FB}", "\u{1F3FC}", "\u{1F3FD}", "\u{1F3FE}", "\u{1F3FF}"]);
 const RECENT_KEY = "emoji-picker.recent";
@@ -60,7 +61,9 @@ export function applyTone(char, tone) {
   return [points[0], tone, ...rest].join("");
 }
 
-export const prideEntries = () => [...FLAG_NAMES].sort().map((name) => ({ char: ":" + name + ":", slug: name, flag: true }));
+const imageEntries = (names) => [...names].sort().map((name) => ({ char: ":" + name + ":", slug: name, flag: true }));
+export const prideEntries = () => imageEntries([...FLAG_NAMES, ...MOREMOJI_FLAGS]);
+export const customEntries = () => imageEntries(MOREMOJI_FACES);
 
 // Every word of the query must be in the slug ("red heart" finds red_heart).
 export function searchEmoji(groups, query, limit = SEARCH_MAX) {
@@ -116,7 +119,8 @@ async function buildGroups(load) {
   const groups = new Map();
   for (const key of GROUP_ORDER) {
     if (key === "recent") continue;
-    groups.set(key, key === "pride" ? prideEntries() : parseGroup(EMOJI_GROUPS[key]));
+    const images = { pride: prideEntries, custom: customEntries }[key];
+    groups.set(key, images ? images() : parseGroup(EMOJI_GROUPS[key]));
   }
   return groups;
 }
@@ -131,7 +135,7 @@ function emojiButton(document, entry, tone) {
   button.title = ":" + entry.slug + ":";
   if (entry.flag) {
     const img = document.createElement("img");
-    img.src = flagSrc(entry.slug);
+    img.src = shortcodeSrc(entry.slug);
     img.alt = "";
     img.width = 24;
     img.height = 24;

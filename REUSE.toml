@@ -119,17 +119,28 @@ SPDX-License-Identifier = "ISC AND MIT"
 # us in its style (scripts/emoji/twemoji-extra.mjs), some adapted from
 # Twemoji art, and ship under the same CC-BY 4.0. The Flags file also holds Lauren
 # Herda's Belgian, German and Dutch region flags (lrenhrda/twemoji-constituent-
-# flags, ISC per its package.json).
+# flags, ISC per its package.json) and Vincent Caetano's Brazilian state flags
+# (vincent-caetano/tweemoji-brazil-state-flags, artwork CC-BY 4.0).
 [[annotations]]
 path = "public/fonts/twemoji/*.woff2"
 precedence = "override"
-SPDX-FileCopyrightText = ["Twitter, Inc and other contributors", "Lauren Herda"]
+SPDX-FileCopyrightText = ["Twitter, Inc and other contributors", "Lauren Herda", "Vincent Caetano"]
 SPDX-License-Identifier = "CC-BY-4.0 AND ISC"
 
 [[annotations]]
 path = "public/img/twemoji-flags/*.svg"
 precedence = "override"
 SPDX-FileCopyrightText = "b3yc0d3 and twemoji-flags contributors"
+SPDX-License-Identifier = "CC-BY-4.0"
+
+# MOREmoji faces and extra pride flags (https://moremoji.allezsoyez.com/),
+# Twemoji-style art by alleZSoyez built on Twemoji, CC-BY 4.0. Served as
+# :shortcode: pictures, kept byte-for-byte except that the flags gained a
+# viewBox (taken from their own width and height) so they scale.
+[[annotations]]
+path = "public/img/moremoji/*.svg"
+precedence = "override"
+SPDX-FileCopyrightText = ["alleZSoyez", "Twitter, Inc and other contributors"]
 SPDX-License-Identifier = "CC-BY-4.0"
 
 # Unicode's emoji-test.txt (Unicode 18.0), the list the Twemoji font is built

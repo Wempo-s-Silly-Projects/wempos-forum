@@ -23,7 +23,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
-import { isTextDefault, readEmojiList, unicodeRange, TWEMOJI_EXTRA_FLAGS, CONSTITUENT_FLAGS, constituentFlagSvg, safeSvg } from "../scripts/emoji/build.mjs";
+import { isTextDefault, readEmojiList, unicodeRange, TWEMOJI_EXTRA_FLAGS, CONSTITUENT_FLAGS, BRAZIL_FLAGS, constituentFlagSvg, safeSvg } from "../scripts/emoji/build.mjs";
 import { TWEMOJI_EXTRAS } from "../scripts/emoji/twemoji-extra.mjs";
 import { emojiSetFor, handleEmojiStylesheet } from "../api/core/emoji-set.mjs";
 import { makeEnv, makeAssets } from "./helpers/d1.mjs";
@@ -182,6 +182,20 @@ test("constituent flags add Belgian, German and Dutch regions without repeating 
   assert.match(css, /https:\/\/github\.com\/lrenhrda\/twemoji-constituent-flags/);
   const cps = rangeSet(css.split("/* Flags:")[1]);
   for (const e of CONSTITUENT_FLAGS) for (const cp of e.cps) assert.ok(cps.has(cp), `${e.name} ${cp.toString(16)}`);
+});
+
+test("Brazilian state flags add all 27 units without clashing with other flag sets", () => {
+  assert.equal(BRAZIL_FLAGS.length, 27);
+  const taken = new Set([...TWEMOJI_EXTRA_FLAGS, ...CONSTITUENT_FLAGS].map((e) => e.seq));
+  for (const e of BRAZIL_FLAGS) assert.ok(!taken.has(e.seq), e.name);
+  const sp = BRAZIL_FLAGS.find((e) => e.file === "br-sp.svg");
+  assert.deepEqual(sp.cps, [0x1f3f4, 0xe0062, 0xe0072, 0xe0073, 0xe0070, 0xe007f]);
+  const css = read("public/fonts/twemoji/twemoji.css");
+  assert.match(css, /https:\/\/github\.com\/vincent-caetano\/tweemoji-brazil-state-flags/);
+  const cps = rangeSet(css.split("/* Flags:")[1]);
+  for (const e of BRAZIL_FLAGS) for (const cp of e.cps) assert.ok(cps.has(cp), `${e.file} ${cp.toString(16)}`);
+  assert.match(read("public/index.html"),
+    /data-i18n="shell\.brazilFlagsCredit" href="https:\/\/github\.com\/vincent-caetano\/tweemoji-brazil-state-flags">[^<]*<\/a><\/span>/);
 });
 
 test("downloaded emoji art drops the fork's empty script tag and refuses anything active", () => {
