@@ -65,3 +65,27 @@ export const FLAG_NAMES = Object.freeze(new Set([
 ]));
 
 export const flagSrc = (name) => `/img/twemoji-flags/${name}.svg`;
+
+// More Twemoji-style emoji from MOREmoji by alleZSoyez
+// (https://moremoji.allezsoyez.com/, a derivative of Twemoji, graphics CC-BY
+// 4.0, credited in the footer): extra faces as ":owo:"-style shortcodes, and
+// the pride flags twemoji-flags doesn't draw. Self-hosted in public/img/moremoji/.
+export const MOREMOJI_FACES = Object.freeze(new Set([
+  "cold", "coy", "cringe", "down", "eww", "facepalm", "forcedsmile", "horror",
+  "hot", "irritated", "kawaii", "kirakira", "maniacal", "nervous", "ninja_face", "o3o",
+  "ohnoes", "owo", "owocat", "owocry", "owonervous", "owosneaky", "pirate", "pout",
+  "puke", "pwease", "really", "smug", "snrk", "squee", "trepidation", "unimpressed",
+  "uwu", "wat", "weep", "wtf", "yawn", "zombie_face",
+]));
+export const MOREMOJI_FLAGS = Object.freeze(new Set([
+  "bigender_flag", "deminonbinary_flag", "intersex_progress_pride_flag", "original_pride_flag",
+  "pangender_flag", "philadelphia_pride_flag", "transmasc_flag", "two_spirit_flag", "xenogender_flag",
+]));
+
+// Every ":name:" shortcode the forum draws, and its picture; null leaves the
+// text as it is.
+export function shortcodeSrc(name) {
+  if (FLAG_NAMES.has(name)) return flagSrc(name);
+  if (MOREMOJI_FACES.has(name) || MOREMOJI_FLAGS.has(name)) return `/img/moremoji/${name}.svg`;
+  return null;
+}
