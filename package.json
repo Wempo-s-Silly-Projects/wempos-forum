@@ -18,7 +18,8 @@
     "lint": "eslint .",
     "check": "pnpm run lint && pnpm test",
     "i18n:add": "node scripts/i18n-key.mjs add",
-    "i18n:remove": "node scripts/i18n-key.mjs remove"
+    "i18n:remove": "node scripts/i18n-key.mjs remove",
+    "modulepreload": "node scripts/modulepreloads.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

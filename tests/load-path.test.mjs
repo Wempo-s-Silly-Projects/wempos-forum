@@ -27,12 +27,14 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { buildGraph, moduleEntries, modulePreloads, sitePathToFile } from "../scripts/import-graph.mjs";
+import { HOT_ROUTE_MODULES, updatedHtml } from "../scripts/modulepreloads.mjs";
+import { readFileSync } from "node:fs";
 
 test("every modulepreload href in index.html exists under public/", () => {
   const hints = modulePreloads();
   assert.ok(hints.length > 0, "index.html carries modulepreload hints");
   for (const href of hints) {
-    assert.match(href, /^\/js\/[\w/-]+\.js$/, `${href} is a plain same-origin module path`);
+    assert.match(href, /^\/js\/[\w/.-]+\.m?js$/, `${href} is a plain same-origin module path`);
     assert.ok(existsSync(sitePathToFile(href)), `${href} exists`);
   }
 });
@@ -61,4 +63,21 @@ test("modulepreload flattens the feed/thread render chain to the first round tri
   for (const path of ["/js/render.js", "/js/markdown.js", "/js/polls.js", "/js/copy-link.js"]) {
     assert.equal(hinted.modules.find((m) => m.path === path)?.depth, 0, `${path} fetched with the document`);
   }
+});
+
+// Site health 2026-12-16: the hints are generated from the import graph, so a
+// new import or a dropped one can't leave the list stale.
+test("the modulepreload block matches the import graph (pnpm modulepreload)", () => {
+  const html = readFileSync(sitePathToFile("/index.html"), "utf8");
+  assert.equal(updatedHtml(html), html, "run pnpm modulepreload");
+});
+
+test("the post route module and the home route's imports ride the first wave", () => {
+  const hints = new Set(modulePreloads());
+  assert.ok(hints.has("/js/routes/post.js"));
+  const homeDeps = buildGraph(["/js/routes/feed.js"]).modules.map((m) => m.path)
+    .filter((path) => !["/js/routes/feed.js", "/js/routes/twofa.js"].includes(path));
+  assert.ok(homeDeps.length > 20);
+  for (const path of homeDeps) assert.ok(hints.has(path) || moduleEntries().includes(path), path);
+  assert.ok(HOT_ROUTE_MODULES.includes("/js/routes/feed.js"));
 });
