@@ -176,6 +176,13 @@ export const MODULES = Object.freeze([
     descriptionKey: "modules.desc.unlist", default: MODULE_OFF, client: true, optIn: true,
     paths: Object.freeze([/^\/api\/admin\/threads\/\d+\/unlist$/]),
   }),
+  // About page (Discourse-parity D12, Discourse's /about): the blurb, the
+  // staff list and public numbers (api/about.mjs, /about). Off by default.
+  entry({
+    id: "about", category: "basic", labelKey: "modules.label.about",
+    descriptionKey: "modules.desc.about", default: MODULE_OFF, client: true,
+    paths: Object.freeze(["/api/about"]),
+  }),
 ]);
 
 const BY_ID = new Map(MODULES.map((module) => [module.id, module]));

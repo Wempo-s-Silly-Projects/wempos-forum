@@ -56,14 +56,15 @@ export const searchFilters = (params) => {
 export const ROUTE_NAMES = Object.freeze([
   "setup", "home", "admin", "notifications", "bookmarks", "category", "mine", "leaderboard",
   "rules", "join", "tags", "tag", "signin", "post", "profile", "search", "settings", "full-search",
-  "not-found",
+  "about", "not-found",
 ]);
 
 // Page routes a module owns: route name → module id (docs/modules.md). While
 // the module is off the worker answers the page with 404 and app.js paints
 // the not-found view, so the module's code never loads. "search" (the
-// classic /?q= page) is core; "full-search" (/search) is the search module.
-export const MODULE_ROUTES = Object.freeze({ "full-search": "search" });
+// classic /?q= page) is core; "full-search" (/search) is the search module,
+// and /about is the about module (Discourse-parity D12).
+export const MODULE_ROUTES = Object.freeze({ "full-search": "search", about: "about" });
 export const routeModuleId = (name) => (Object.hasOwn(MODULE_ROUTES, name) ? MODULE_ROUTES[name] : null);
 
 export const routeForPath = (pathname, search = "") => {
@@ -104,6 +105,7 @@ export const routeForPath = (pathname, search = "") => {
   if (pathname === "/mine") return { name: "mine" };
   if (pathname === "/leaderboard") return { name: "leaderboard" };
   if (pathname === "/rules") return { name: "rules" };
+  if (pathname === "/about") return { name: "about" };
   // The search module (docs/modules.md): /search?q=<words>&sort=new is the
   // full-text page; an empty q shows the box. Only the non-default sort
   // rides the route.

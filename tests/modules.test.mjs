@@ -50,7 +50,7 @@ const MAPPED = {
   // replaces read aloud, so it is on wherever the AI binding is set up.
   "translate": MODULE_ON,
   // Discourse-parity markup (2026-12-16): new, so off.
-  "discourse-details": MODULE_OFF, "footnote": MODULE_OFF, "discourse-local-dates": MODULE_OFF, "checklist": MODULE_OFF, "banner": MODULE_OFF, "unlist": MODULE_OFF,
+  "discourse-details": MODULE_OFF, "footnote": MODULE_OFF, "discourse-local-dates": MODULE_OFF, "checklist": MODULE_OFF, "banner": MODULE_OFF, "unlist": MODULE_OFF, "about": MODULE_OFF,
 };
 
 const states = (env, rows = {}) => resolveModules(env, new Map(Object.entries(rows)));
@@ -140,7 +140,7 @@ test("production wrangler.toml vars resolve exactly today's behaviour", () => {
   expected.wempogpt = false;
   // Translation needs the AI binding (a binding, not a var): off here.
   expected.translate = false;
-  for (const id of ["discourse-details", "footnote", "discourse-local-dates", "checklist", "banner", "unlist"]) expected[id] = false;
+  for (const id of ["discourse-details", "footnote", "discourse-local-dates", "checklist", "banner", "unlist", "about"]) expected[id] = false;
   assert.deepEqual(enabled(vars), expected);
   assert.equal(enabled({ ...vars, AI: { run() {} } }).translate, true);
 });
@@ -150,7 +150,7 @@ test("a fresh self-hosted copy (no vars): opt-in modules stay off, the rest on",
     "automod": false, "analytics": false, "web-vitals": true, "captcha": true, "chat": true,
     "polls": true, "wall": true, "fun": true, "saturday-fools": false, "link-previews": true, "embeds": true,
     "search": false, "wemposclaude": false, "wempogpt": false, "translate": false,
-    "discourse-details": false, "footnote": false, "discourse-local-dates": false, "checklist": false, "banner": false, "unlist": false,
+    "discourse-details": false, "footnote": false, "discourse-local-dates": false, "checklist": false, "banner": false, "unlist": false, "about": false,
   });
   const reasons = states({});
   // The search module needs its own SEARCH_DB binding, even when stored on.
@@ -366,8 +366,11 @@ const shell = async (env) => (await worker.fetch(new Request("https://wempos-for
 test("shell: only the default-off modules ride the meta by default; off browser modules join it", async () => {
   // SEARCH_DB present (any binding object): the search module's setup is done.
   const env = makeEnv({ CAPTCHA: "off", SEARCH_DB: {}, AI: { run() {} } });
-  assert.match(await shell(env), /<meta name="site-modules-off" content="search">/);
+  // search and about are default-off browser modules (not opt-in): their
+  // pages are honest 404s until switched on.
+  assert.match(await shell(env), /<meta name="site-modules-off" content="search,about">/);
   storeRow(env, "search", true);
+  storeRow(env, "about", true);
   assert.doesNotMatch(await shell(env), /site-modules-off/);
   storeRow(env, "chat", false);
   storeRow(env, "embeds", false);

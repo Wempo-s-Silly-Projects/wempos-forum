@@ -73,6 +73,12 @@ export const SETTINGS = Object.freeze([
     key: "invite_only", category: "users", type: SETTING_TYPES.BOOL, default: false,
     labelKey: "siteSettings.label.inviteOnly", descriptionKey: "siteSettings.desc.inviteOnly", public: true,
   }),
+  // Discourse site_description (D12): the one-line blurb on the about page.
+  // Not public: it rides GET /api/about only, behind the about module.
+  setting({
+    key: "site_description", category: "basic", type: SETTING_TYPES.STRING, default: "", maxLength: 500,
+    labelKey: "siteSettings.label.siteDescription", descriptionKey: "siteSettings.desc.siteDescription",
+  }),
 ]);
 
 const BY_KEY = new Map(SETTINGS.map((entry) => [entry.key, entry]));

@@ -33,6 +33,7 @@ import { createLoadMoreTag, createTagIndex, createTagPage, createTagThreadRows, 
 import { rememberSearch } from "../recent-searches.js";
 import { fullSearchPagePath, searchPagePath } from "../search-filters.js";
 import { siteModuleOn } from "../site-modules.js";
+import { createAboutPage } from "../about.js";
 
 async function renderRulesRoute(context, version) {
   const data = await api("/api/rules");
@@ -46,6 +47,14 @@ async function renderRulesRoute(context, version) {
   if (data.updatedAt) {
     addText(document, main, "p", t("pages.rulesUpdated", { date: new Date(data.updatedAt).toLocaleString(currentLocale()) }), "muted");
   }
+}
+
+// About page (Discourse-parity D12): only reachable while the about module
+// is on (router.js MODULE_ROUTES); the body is built in about.js.
+async function renderAboutRoute(context, version) {
+  const data = await api("/api/about");
+  if (version !== state.renderVersion) return;
+  main.append(createAboutPage(document, data));
 }
 
 async function renderLeaderboardRoute(context, version) {
@@ -111,4 +120,4 @@ export const ACTIONS = {
     "load-more-tag": (button) => loadMoreTag(button),
 };
 
-export { renderRulesRoute, renderLeaderboardRoute, renderTagsRoute, renderTagRoute };
+export { renderRulesRoute, renderAboutRoute, renderLeaderboardRoute, renderTagsRoute, renderTagRoute };
