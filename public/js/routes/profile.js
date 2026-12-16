@@ -64,6 +64,7 @@ import { badgeKeyFor, createNextBadge } from "../badge-progress.js";
 import { avatarSource } from "../profile-identity.js";
 import { cropAvatarFile, shouldCropAvatar } from "../avatar-crop.js";
 import { applyProfileHeader } from "../profile-header.js";
+import { SETTINGS_PATH } from "../settings-groups.js";
 
 async function renderProfileRoute(route, context, version) {
   const profile = await api(`/api/users/${encodeURIComponent(route.username)}`);
@@ -244,47 +245,9 @@ function renderProfile(profile, session) {
   }
   addText(document, main, "p", profile.bio || t("profile.noBio"), "profile-bio");
   appendProfileSocials(profile, session.user?.id === profile.id);
-  if (session.user?.id === profile.id) {
-    // Bio (10,000 chars) plus the ten social fields; submission re-fetches the
-    // profile instead of trusting the asymmetric PATCH echo.
-    renderProfileEditor(main, profile);
-    // Batch I: contrast notes + the Coloris picker on the colour fields. Lazy:
-    // only the member's own editor pulls in colord and the picker.
-    import("../profile-colours.js").then(({ enhanceProfileColours }) => enhanceProfileColours(main), () => {
-      // The plain hex fields remain the designed fallback.
-    });
-    const headerStyleSelect = main.querySelector("#profile2-header-style");
-    if (headerStyleSelect) {
-      headerStyleSelect.addEventListener("change", async () => {
-        await api("/api/me/profile-header", { method: "PUT", body: { style: headerStyleSelect.value } });
-        await state.renderRoute(state.activeRoute);
-      });
-    }
-    // Custom status (v5.38.0 F2): its own panel and its own route.
-    const statusPanel = createPanel(t("status.label"));
-    statusPanel.append(createStatusForm(document, profile.status));
-    main.append(statusPanel);
-    // Any-hex profile color (v3.0.2): the picker's native color input PATCHes
-    // on change (profile-editor.js stays DOM-pure; the glue lives here).
-    const accentColorInput = main.querySelector(".accent-color-input");
-    if (accentColorInput) {
-      accentColorInput.addEventListener("change", async () => {
-        await api("/api/me", { method: "PATCH", body: { profileAccent: accentColorInput.value } });
-        await state.renderRoute(state.activeRoute);
-      });
-    }
-    const pictures = createPanel(t("profile.pictureTitle"),
-      t("profile.pictureNote"));
-    const avatarForm = document.createElement("form");
-    avatarForm.dataset.form = "avatar";
-    avatarForm.append(createInput(document, {
-      id: "profile-avatar", name: "avatar", label: t("profile.pictureLabel"),
-      type: "file", accept: "image/jpeg,image/png,image/webp", required: true,
-    }));
-    addSubmit(avatarForm, t("profile.uploadPicture"));
-    pictures.append(avatarForm);
-    main.append(pictures);
-  }
+  // 2026-12-16: editing your own profile lives in Settings > Account now;
+  // your own page just links there.
+  if (session.user?.id === profile.id) main.append(createEditProfileLink(document));
   // Recent threads (wave 2026-11-21-13 F2) sit above the wall; both fetch
   // their own payloads and never block the profile render. The threads panel
   // is appended synchronously so the order holds whichever fetch lands first.
@@ -292,6 +255,62 @@ function renderProfile(profile, session) {
   // Profile wall (v4.0): it fetches its own payload and never blocks the
   // profile render on the wall fetch.
   renderProfileWall(profile);
+}
+
+// 2026-12-16: the owner's profile config (bio + socials, colours, header,
+// status, picture), drawn into the settings page's Account group. Saving
+// re-renders the current route, so you stay where you are.
+function appendProfileSettings(container, profile) {
+  // Bio (10,000 chars) plus the ten social fields; submission re-fetches the
+  // profile instead of trusting the asymmetric PATCH echo.
+  renderProfileEditor(container, profile);
+  // Batch I: contrast notes + the Coloris picker on the colour fields. Lazy:
+  // only the member's own editor pulls in colord and the picker.
+  import("../profile-colours.js").then(({ enhanceProfileColours }) => enhanceProfileColours(container), () => {
+    // The plain hex fields remain the designed fallback.
+  });
+  const headerStyleSelect = container.querySelector("#profile2-header-style");
+  if (headerStyleSelect) {
+    headerStyleSelect.addEventListener("change", async () => {
+      await api("/api/me/profile-header", { method: "PUT", body: { style: headerStyleSelect.value } });
+      await state.renderRoute(state.activeRoute);
+    });
+  }
+  // Custom status (v5.38.0 F2): its own panel and its own route.
+  const statusPanel = createPanel(t("status.label"));
+  statusPanel.append(createStatusForm(document, profile.status));
+  container.append(statusPanel);
+  // Any-hex profile color (v3.0.2): the picker's native color input PATCHes
+  // on change (profile-editor.js stays DOM-pure; the glue lives here).
+  const accentColorInput = container.querySelector(".accent-color-input");
+  if (accentColorInput) {
+    accentColorInput.addEventListener("change", async () => {
+      await api("/api/me", { method: "PATCH", body: { profileAccent: accentColorInput.value } });
+      await state.renderRoute(state.activeRoute);
+    });
+  }
+  const pictures = createPanel(t("profile.pictureTitle"),
+    t("profile.pictureNote"));
+  const avatarForm = document.createElement("form");
+  avatarForm.dataset.form = "avatar";
+  avatarForm.append(createInput(document, {
+    id: "profile-avatar", name: "avatar", label: t("profile.pictureLabel"),
+    type: "file", accept: "image/jpeg,image/png,image/webp", required: true,
+  }));
+  addSubmit(avatarForm, t("profile.uploadPicture"));
+  pictures.append(avatarForm);
+  container.append(pictures);
+}
+
+function createEditProfileLink(doc) {
+  const wrapper = doc.createElement("p");
+  wrapper.className = "settings-home-link profile-edit-link";
+  const link = doc.createElement("a");
+  link.setAttribute("href", SETTINGS_PATH);
+  link.setAttribute("data-app-link", "");
+  link.textContent = t("profileEditor.title");
+  wrapper.append(link);
+  return wrapper;
 }
 
 async function renderRecentThreads(profile) {
@@ -355,7 +374,7 @@ async function submitProfileEditorForm(form, text) {
       flair: text("flair").trim(),
     },
   });
-  await state.renderRoute({ name: "profile", username: state.currentUser.username });
+  await state.renderRoute(state.activeRoute);
   setMessage(t("profile.updated"));
 }
 
@@ -376,7 +395,7 @@ async function submitAvatarForm(values) {
     wrongType: () => t("errors.imageTypeUpload"),
   }), picked && picked.name ? picked.name : "avatar");
   await api("/api/me/avatar", { method: "POST", body: upload });
-  await state.renderRoute({ name: "profile", username: state.currentUser.username });
+  await state.renderRoute(state.activeRoute);
   setMessage(t("profile.pictureUpdated"));
 }
 
@@ -540,7 +559,7 @@ export const ACTIONS = {
     },
     "clear-profile-css": async () => {
       await api("/api/me/css", { method: "DELETE" });
-      await state.renderRoute({ name: "profile", username: state.currentUser.username });
+      await state.renderRoute(state.activeRoute);
       setMessage(t("profile.cssRemoved"));
     },
     "set-profile-accent": async (button) => {
@@ -552,4 +571,4 @@ export const ACTIONS = {
     },
 };
 
-export { renderProfileRoute };
+export { appendProfileSettings, renderProfileRoute };

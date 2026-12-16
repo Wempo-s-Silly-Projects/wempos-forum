@@ -59,6 +59,7 @@ import { createEasyReadingToggle, createLineSpacingPicker, createLinkUnderlineTo
 import { createContrastPicker } from "../high-contrast.js";
 import { createTabUnreadToggle } from "../tab-unread.js";
 import { loadFunExtras } from "../fun-gate.js";
+import { loadRouteModule } from "../route-modules.js";
 import { createAppearanceReset } from "../appearance-reset.js";
 import { createDataExportPanel, downloadMyData } from "../data-export.js";
 import { addSectionAnchors, createSettingsFilter } from "../settings-tools.js";
@@ -140,7 +141,7 @@ function renderHomeContent(session, data, route) {
   if (route.view) older.dataset.view = route.view;
   main.append(older);
 }
-function renderAccountSettings(session, createFunExtrasPanel = null) {
+function renderAccountSettings(session, createFunExtrasPanel = null, appendProfile = null) {
   // v5.56 hub: the settings are their own view (/?settings), no longer a
   // collapsed <details> under the home feed; the panels below are built
   // exactly as before, then moved into four groups (settings-groups.js).
@@ -194,6 +195,10 @@ function renderAccountSettings(session, createFunExtrasPanel = null) {
   // kept in this browser's per-account dismiss map.
   account.append(createOnboardingPanel(document, session.user));
 
+  // 2026-12-16: profile config (bio, socials, colours, status, picture) moved
+  // here from your own profile page; appended first so it heads the Account
+  // group.
+  appendProfile?.(account);
   // Accounts v2 (2026-12-15): the upgrade form, or a done note once upgraded.
   if (session.user.accountsV2) account.append(createAccountsV2Panel(document, session.user.accountsV2));
   const passwordPanel = createPanel(t("feed.changePasswordTitle"), t("feed.changePasswordNote"));
@@ -264,6 +269,20 @@ function renderAccountSettings(session, createFunExtrasPanel = null) {
   main.append(account);
 }
 
+// 2026-12-16: the profile panels need your profile and the profile module's
+// glue; if either fails to load, the rest of the settings still render.
+async function loadProfileSettings(username) {
+  try {
+    const [profile, profileModule] = await Promise.all([
+      api(`/api/users/${encodeURIComponent(username)}`),
+      loadRouteModule("profile"),
+    ]);
+    return (container) => profileModule.appendProfileSettings(container, profile);
+  } catch {
+    return null;
+  }
+}
+
 // Account settings hub (v5.56): /?settings. Guests get a sign-in prompt,
 // like /mine and /bookmarks.
 async function renderSettingsRoute(context, version) {
@@ -274,9 +293,11 @@ async function renderSettingsRoute(context, version) {
   }
   // v5.84: the fun extras panel's module loads with this view (and installs
   // the easter eggs); offline, the rest of the settings still render.
+  const profilePending = loadProfileSettings(context.session.user.username);
   const fun = await loadFunExtras().catch(() => null);
+  const profileSettings = await profilePending;
   if (version !== state.renderVersion) return;
-  renderAccountSettings(context.session, fun?.createFunExtrasPanel ?? null);
+  renderAccountSettings(context.session, fun?.createFunExtrasPanel ?? null, profileSettings);
 }
 
 function renderHome(session, setupRequired, setupConfigured, data, route) {

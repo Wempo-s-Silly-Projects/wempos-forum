@@ -48,12 +48,13 @@ const { renderAccountNavigation } = await import("../public/js/routes/account-na
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const doc = makeFakeDocument();
 
-// The 13 panels in the order renderAccountSettings builds them (backup codes
+// The 16 panels in the order renderAccountSettings builds them (backup codes
 // only render while two-factor is on). Without a loaded locale t() returns the
 // key, so each heading reads as its title key.
 const PANEL_TITLES = [
   "feed.appearanceTitle", "notifPrefs.title",
-  "newcomer.onboardSettingTitle", "feed.changePasswordTitle", "twofa.title", "twofa.backupTitle", "account.sessionsTitle",
+  "newcomer.onboardSettingTitle", "profileEditor.title", "status.label", "profile.pictureTitle",
+  "feed.changePasswordTitle", "twofa.title", "twofa.backupTitle", "account.sessionsTitle",
   "blocks.title", "follow.title", "feed.presenceTitle", "settings.dataTitle",
   "invite.title", "feed.deleteAccountTitle",
 ];
@@ -63,7 +64,7 @@ const EXPECTED_GROUPS = {
   "settingsGroups.notifications": ["notifPrefs.title", "newcomer.onboardSettingTitle"],
   "settingsGroups.people": ["blocks.title", "follow.title", "feed.presenceTitle"],
   "settingsGroups.account": [
-    "feed.changePasswordTitle", "twofa.title", "twofa.backupTitle", "account.sessionsTitle",
+    "profileEditor.title", "status.label", "profile.pictureTitle", "feed.changePasswordTitle", "twofa.title", "twofa.backupTitle", "account.sessionsTitle",
     "settings.dataTitle", "invite.title", "feed.deleteAccountTitle",
   ],
 };
@@ -97,7 +98,7 @@ test("/?settings is the settings view on the home page; a search or plain / keep
   assert.deepEqual(routeForPath("/", ""), { name: "home" });
 });
 
-test("the 13 settings panels land in 4 labelled groups, in a fixed order", () => {
+test("the 16 settings panels land in 4 labelled groups, in a fixed order", () => {
   const { root, groups } = hubFixture();
   assert.equal(groups.length, 4);
   assert.deepEqual(SETTINGS_GROUPS.map((group) => group.titleKey), Object.keys(EXPECTED_GROUPS));
@@ -111,7 +112,7 @@ test("the 13 settings panels land in 4 labelled groups, in a fixed order", () =>
     assert.deepEqual(panelTitlesIn(group), EXPECTED_GROUPS[groupHeadingText(group)]);
   }
   const placed = groups.flatMap(panelTitlesIn);
-  assert.equal(placed.length, 13);
+  assert.equal(placed.length, 16);
   assert.deepEqual([...placed].sort(), [...PANEL_TITLES].sort(), "every panel placed exactly once");
 });
 
@@ -198,4 +199,22 @@ test("the hub is wired: route renderer, page title, home link, grouped settings"
 
 test("the grouping is page-view only: no storage, no api()", () => {
   assert.doesNotMatch(read("public/js/settings-groups.js"), /localStorage|sessionStorage|api\(/);
+});
+
+test("profile config lives in Settings > Account, and your own profile page links there", () => {
+  const profile = read("public/js/routes/profile.js");
+  const route = profile.slice(profile.indexOf("async function renderProfileRoute"),
+    profile.indexOf("function appendProfileSettings"));
+  assert.doesNotMatch(route, /renderProfileEditor\(|createStatusForm\(|dataset\.form = "avatar"/,
+    "the profile page no longer draws the editor, status or picture forms");
+  assert.match(route, /main\.append\(createEditProfileLink\(document\)\)/);
+  assert.match(profile, /export \{ appendProfileSettings, renderProfileRoute \};/);
+  assert.doesNotMatch(profile, /renderRoute\(\{ name: "profile", username: state\.currentUser\.username \}\)/,
+    "saving keeps you on the page you saved from");
+  const feed = read("public/js/routes/feed.js");
+  assert.match(feed, /profileModule\.appendProfileSettings\(container, profile\)/);
+  assert.match(feed, /appendProfile\?\.\(account\);\n\s+\/\/ Accounts v2/);
+  for (const key of ["profileEditor.title", "status.label", "profile.pictureTitle"]) {
+    assert.equal(settingsGroupFor(makePanel(key)), "account", key);
+  }
 });

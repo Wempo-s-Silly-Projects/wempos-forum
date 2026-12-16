@@ -50,6 +50,7 @@ export const SETTINGS_GROUPS = Object.freeze([
     key: "account",
     titleKey: "settingsGroups.account",
     panelTitleKeys: Object.freeze([
+      "profileEditor.title", "status.label", "profile.pictureTitle",
       "feed.changePasswordTitle", "twofa.title", "twofa.backupTitle", "account.sessionsTitle",
       "settings.dataTitle", "invite.title", "feed.deleteAccountTitle",
     ]),
