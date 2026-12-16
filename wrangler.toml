@@ -39,6 +39,27 @@ not_found_handling = "single-page-application"
 # feeds, discovery, maintenance and honest 404s.
 run_worker_first = ["/*", "!/js/*", "!/locales/*", "!/icons/*", "!/styles.css", "!/responsive.css", "!/og-image.*", "!/favicon.ico"]
 
+# Stock Anubis (the CAPTCHA) runs in a Cloudflare Container that this Worker
+# asks before it serves a page (api/core/anubis.mjs). Needs Workers Paid.
+# The image is upstream's own, pinned in anubis/Dockerfile.
+[[containers]]
+class_name = "AnubisContainer"
+image = "./anubis/Dockerfile"
+instance_type = "lite"
+max_instances = 1
+
+[[durable_objects.bindings]]
+name = "ANUBIS"
+class_name = "AnubisContainer"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["AnubisContainer"]
+
+# `pnpm dev` runs without Docker; the CAPTCHA is off locally (.dev.vars).
+[dev]
+enable_containers = false
+
 [[d1_databases]]
 binding = "FORUM_DB"
 database_name = "wempo-forum-data-beta"

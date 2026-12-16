@@ -68,7 +68,7 @@ pnpm exec wrangler d1 migrations apply wempo-forum-preview --env preview --remot
 pnpm run deploy -- --env preview
 ```
 
-Preview needs its own `SETUP_SECRET` and `PASSWORD_PEPPER`, set as Cloudflare secrets for that environment. The Anubis CAPTCHA derives its signing key from that pepper (HKDF with a fixed label, never used raw), or uses an optional `ANUBIS_SECRET`. Never reuse the production values.
+Preview needs its own `SETUP_SECRET` and `PASSWORD_PEPPER`, set as Cloudflare secrets for that environment. The Anubis container gets a signing key derived from that pepper (HKDF with a fixed label, never used raw), or from an optional `ANUBIS_SECRET`. Never reuse the production values.
 
 ## The scripts in `docs/sql/`
 

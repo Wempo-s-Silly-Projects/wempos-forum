@@ -100,68 +100,72 @@ with `pnpm run dev` (copy it to `.dev.vars`, which is never committed).
 
 ## 6. CAPTCHA
 
-The forum's CAPTCHA is [Anubis](https://github.com/TecharoHQ/anubis)'s
-proof-of-work check, ported into the forum's own Worker. There is nothing
-else to run: no container, no tunnel, no extra service. It is on by default
-and signs its challenges and passes with a key derived from your
-`PASSWORD_PEPPER` (step 5), so it needs no new secret. Rate limits are always
-on as well.
+The forum's CAPTCHA is stock [Anubis](https://anubis.techaro.lol): upstream's
+own program, unmodified, running in a
+[Cloudflare Container](https://developers.cloudflare.com/containers/) next to
+the forum's Worker. The forum doesn't reimplement any of it. Rate limits are
+always on as well.
+
+**It needs the Workers Paid plan** (Containers aren't on the free plan).
+Without the container the forum runs fine, just with no CAPTCHA.
+
+To turn it on:
+
+1. In `wrangler.toml`, uncomment the three Anubis blocks at the bottom
+   (`[[containers]]`, `[[durable_objects.bindings]]`, `[[migrations]]`).
+2. Deploy from a machine with Docker running. `pnpm run deploy` builds
+   `anubis/Dockerfile` (upstream's image, pinned by version and digest, plus
+   the policy file) and pushes it for you.
 
 The `CAPTCHA` setting goes in `wrangler.toml` under `[vars]` (it is not a
 secret):
 
 | `captcha` | What it does |
 |---|---|
-| `anubis` (default) | Browsers solve a short proof of work (a second or two of hashing) before their first page, then carry a pass cookie for 7 days. Signing up, signing in, posting and replying need that pass. |
+| `anubis` (default) | Anubis decides who gets a challenge before the forum serves a page. Only active when the `ANUBIS` container binding exists. |
 | `off` | No CAPTCHA at all. Meant for local development and private forums. |
 
 Any other value, including the retired `altcha`, means `anubis`.
 
-Optional settings:
-
-- `ANUBIS_SECRET` (secret): sign with this key instead of one derived from
-  `PASSWORD_PEPPER`, for example `openssl rand -hex 32 | pnpm exec wrangler
-  secret put ANUBIS_SECRET`. Changing it, or the pepper, ends every visitor's
-  pass, so they solve the check once more.
-- `ANUBIS_DIFFICULTY` (`[vars]`): how many leading zero hex digits the hash
-  needs, 1 to 6. The default is 4, the same as upstream Anubis; each step up
-  makes the check about 16 times slower.
-
 How it works:
 
-- **Who gets checked.** The policy follows upstream Anubis's default one.
-  Verified search crawlers (Google, Bing, Apple, the Internet Archive, checked
-  by their user agent and Cloudflare's network number,
-  `ANUBIS_TRUSTED_CRAWLERS` in `constants.mjs`) pass. Known AI scrapers
-  (`ANUBIS_DENIED_AGENTS`) get a 403. Anything that says it is a browser
-  (`Mozilla` or `Opera` in its user agent) solves the check. Other clients,
-  such as feed readers, curl and link-preview bots, pass, as upstream allows.
-- **What gets checked.** Page navigations (HTML `GET`/`HEAD`). The JSON API,
-  `/mcp`, feeds, `/.well-known/`, `robots.txt`, `sitemap.xml`, `llms.txt` and
-  static files are never gated. Anonymous `GET`s to `/api/` from a browser
-  without a pass get a `401 {"error":"captcha required"}` and the app reloads
-  into the check; signed-in members and agent tokens read freely.
-- **The challenge.** A visitor without a pass gets `public/anubis.html` in
-  place of the page they asked for. Their browser finds a number whose
-  SHA-256 (with the signed challenge) starts with enough zeros, then visits
-  `/.within.website/x/cmd/anubis/api/pass-challenge`. The Worker checks the
-  signature, expiry (30 minutes), client IP and the work itself, sets the
-  `wempos-forum-anubis-auth` cookie (HttpOnly, Secure, SameSite=Lax) and sends
-  them back.
-- **The pass.** An HS256 JWT with upstream's claims, bound to the visitor's IP
-  address (`CF-Connecting-IP`). A pass copied to another address is worthless,
-  and a visitor whose address changes solves the check again.
-- **No secret at all** (no `PASSWORD_PEPPER` or `ANUBIS_SECRET`) means no
-  CAPTCHA, but the forum can't sign anyone in without a pepper anyway.
+- **The setup is upstream's
+  [subrequest authentication](https://anubis.techaro.lol/docs/admin/configuration/subrequest-auth)
+  recipe**, with the Worker in nginx's place (`api/core/anubis.mjs`). Before
+  it serves a page, the Worker asks Anubis's `/.within.website/x/cmd/anubis/api/check`.
+  `200` serves the page, `401` sends the visitor to Anubis's own challenge
+  page with a `307`, `403` is Anubis's deny page. Everything under
+  `/.within.website/` goes straight to Anubis.
+- **Who gets checked, the challenge and the pass cookie are all Anubis's.**
+  The policy is upstream's default (`anubis/botPolicies.yaml`), with one
+  change its docs ask for in this mode: denies answer `403`. Edit that file
+  to change the policy, exactly as you would on any Anubis install.
+- **What the forum skips.** `/mcp`, feeds, `/.well-known/`, `robots.txt`,
+  `sitemap.xml`, `llms.txt` and static files are never checked, and neither
+  is an `/api/` caller with a session or an agent token. A signed-out `/api/`
+  caller Anubis wants to challenge gets `401 {"error":"captcha required"}`
+  and the app reloads into the challenge.
+- **The signing key.** The Worker hands Anubis an `ED25519_PRIVATE_KEY_HEX`
+  derived from your `PASSWORD_PEPPER` (HKDF with a fixed label, never the
+  pepper itself), so passes survive a container restart. Set the optional
+  `ANUBIS_SECRET` secret to derive it from that instead. Changing either one
+  ends every visitor's pass.
+- **If the container is down** the forum serves pages without the check and
+  logs a warning. It never takes the forum offline.
+- **Cost and speed.** One `lite` instance (1/16 vCPU, 256 MiB) that sleeps
+  after 30 minutes without visitors; the first visitor after a sleep waits a
+  second or two while it starts.
+
+**Upgrading Anubis:** change the tag and the digest in `anubis/Dockerfile`,
+copy the new release's `data/botPolicies.yaml` over `anubis/botPolicies.yaml`
+(keep the header and `DENY: 403`), and deploy.
 
 Anubis is free software by Xe Iaso / Techaro (MIT licence, compatible with
-the forum's AGPLv3). The Worker port is a fresh implementation of its design,
-credited in `api/core/anubis-pass.mjs`.
+the forum's AGPLv3).
 
-If you ran the old external Anubis container (with `ANUBIS_URL`,
-`ANUBIS_PUBLIC_KEY_HEX` and the `ANUBIS_ACCESS_*` secrets) or ALTCHA (with
-`ALTCHA_HMAC_KEY`), those settings are ignored now: remove them and shut the
-container down once the new version is deployed.
+If you ran ALTCHA (`ALTCHA_HMAC_KEY`) or the older external Anubis
+(`ANUBIS_URL`, `ANUBIS_PUBLIC_KEY_HEX`, the `ANUBIS_ACCESS_*` secrets), those
+settings are ignored now and can be removed.
 
 ## 7. Deploy the forum
 

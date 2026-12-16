@@ -35,9 +35,8 @@ import { readFileSync } from "node:fs";
 import { makeEnv } from "./helpers/d1.mjs";
 import { ORIGIN, call, forgeSession, seedUser, sha256 } from "./helpers/seed.mjs";
 import { bestOf } from "./helpers/timing.mjs";
-import { anubisKeys, verifyPass } from "../api/core/anubis-pass.mjs";
 import { secureResponse } from "../api/core/http.mjs";
-import { ANUBIS_PAGE_CSP, VENDOR_CDN_SOURCE, VENDOR_IMPORT_MAP_HASH } from "../constants.mjs";
+import { VENDOR_CDN_SOURCE, VENDOR_IMPORT_MAP_HASH } from "../constants.mjs";
 import { VENDOR_PINS, vendorLicense, vendorPin } from "../public/js/vendor-cdn.js";
 import { matchExpression, parseSearchCursor, searchTerms } from "../api/full-search.mjs";
 import { buildWemposClaudeMessages, runWemposClaude } from "../api/wemposclaude.mjs";
@@ -112,47 +111,14 @@ test("M2 control: with the chat module on, both lobby tools still work", async (
   assert.match(readResult.content[0].text, /hello lobby/);
 });
 
-// ---- Anubis pass verifier (pinned-pass) -----------------------------------
-// Since Dec 15 the pass is an HS256 JWT the Worker signs itself (Anubis is
-// ported into the Worker); the same claim checks are pinned here.
+// ---- Anubis seam (pinned-pass) ---------------------------------------------
+// Since Dec 16 the pass is made and verified by stock Anubis in its
+// container; the Worker never sees a key except the seed it derives for it.
 
-const encoder = new TextEncoder();
-const b64url = (value) => Buffer.from(typeof value === "string" ? encoder.encode(value) : value).toString("base64url");
-const IP = "198.51.100.7";
-const nowSec = () => Math.floor(Date.now() / 1000);
-const keys = await anubisKeys({ ANUBIS_SECRET: "wave5951-anubis-secret" });
-const otherKeys = await anubisKeys({ ANUBIS_SECRET: "some-other-secret" });
-
-async function token(claims = {}, { header = { alg: "HS256", typ: "JWT" }, signer = keys.pass } = {}) {
-  const body = {
-    policyRule: "r1", action: "CHALLENGE", restriction: await sha256(IP),
-    exp: nowSec() + 600, ...claims,
-  };
-  const input = b64url(JSON.stringify(header)) + "." + b64url(JSON.stringify(body));
-  return input + "." + b64url(new Uint8Array(await crypto.subtle.sign("HMAC", signer, encoder.encode(input))));
-}
-
-test("Anubis pass: only an HS256 token signed by this forum's key, unexpired, bound to the IP, verifies", async () => {
-  assert.equal(await verifyPass(keys, await token(), IP), true, "control");
-  assert.equal(await verifyPass(keys, await token({}, { signer: otherKeys.pass }), IP), false, "foreign key");
-  assert.equal(await verifyPass(keys, await token({}, { signer: keys.challenge }), IP), false, "challenge key");
-  assert.equal(await verifyPass(keys, await token({ exp: nowSec() - 1 }), IP), false, "expired");
-  assert.equal(await verifyPass(keys, await token({ exp: undefined }), IP), false, "no exp");
-  assert.equal(await verifyPass(keys, await token({ nbf: nowSec() + 600 }), IP), false, "not yet valid");
-  assert.equal(await verifyPass(keys, await token({ action: "ALLOW" }), IP), false, "not a challenge pass");
-  assert.equal(await verifyPass(keys, await token(), "203.0.113.9"), false, "another IP");
-  const none = b64url(JSON.stringify({ alg: "none" })) + "." + (await token()).split(".")[1] + ".";
-  assert.equal(await verifyPass(keys, none, IP), false, "alg none");
-  assert.equal(await verifyPass(keys, await token({}, { header: { alg: "HS512" } }), IP), false, "alg swap");
-  assert.equal(await verifyPass(keys, "x".repeat(5000), IP), false, "over-long");
-});
-
-test("Anubis seam: the client IP comes only from CF-Connecting-IP; secrets never reach a response", () => {
-  const pass = read("api/core/anubis-pass.mjs");
-  const gate = read("api/core/anubis-gate.mjs");
-  assert.match(pass, /request\.headers\.get\("CF-Connecting-IP"\)/);
-  assert.doesNotMatch(pass + gate, /headers\.get\("X-(?:Real-IP|Forwarded-For|Wempo-Client-Ip)"\)/i);
-  assert.doesNotMatch(pass + gate, /(?:JSON\.stringify|console\.\w+)\([^)]*(?:ANUBIS_SECRET|PASSWORD_PEPPER)/);
+test("Anubis seam: secrets never reach a response or a log", () => {
+  const seam = read("api/core/anubis.mjs");
+  assert.doesNotMatch(seam, /headers\.get\("X-(?:Real-IP|Forwarded-For|Wempo-Client-Ip)"\)/i);
+  assert.doesNotMatch(seam, /(?:JSON\.stringify|console\.\w+)\([^)]*(?:ANUBIS_SECRET|PASSWORD_PEPPER|seed)/);
 });
 
 // ---- modules (pinned-pass) ------------------------------------------------
@@ -227,16 +193,6 @@ test("document CSP: script-src is 'self', the import map hash and jsDelivr /npm/
   assert.equal(VENDOR_CDN_SOURCE, "https://cdn.jsdelivr.net/npm/");
   assert.doesNotMatch(csp, /unsafe-inline|unsafe-eval|\s\*[\s;]/);
   assert.doesNotMatch(read("public/index.html"), /<script[^>]+src="(?:https?:)?\/\//);
-});
-
-// L1 (lead-gated): the CSP on the Worker's own Anubis challenge page. Since
-// the Dec 15 port it no longer needs inline script or style (the page is the
-// forum's own static file). Pinned as known so any widening fails here first.
-test("L1 (lead-gated): the Anubis challenge page CSP is pinned at its known value", () => {
-  assert.equal(ANUBIS_PAGE_CSP, "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; " +
-    "connect-src 'self'; font-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
-  assert.doesNotMatch(ANUBIS_PAGE_CSP, /unsafe-|\s\*[\s;]|https?:/);
-  assert.doesNotMatch(ANUBIS_PAGE_CSP, /unsafe-eval|\s\*[\s;]|https?:/);
 });
 
 test("every vendored file added in v5.83-v5.95 is licensed: REUSE.toml or its vendor-cdn.js pin", () => {

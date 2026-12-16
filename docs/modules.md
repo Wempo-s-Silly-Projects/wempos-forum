@@ -14,7 +14,7 @@ The list lives in one place: `api/core/modules.mjs`.
 | `automod` | Optional local AutoMod runner can read its queue and apply bounded actions. WemposClaude's internal review is report-only and is documented under `wemposclaude`. | on, once set up | `AUTOMOD_ENABLED = "true"` and the `AUTOMOD_KEY` secret |
 | `analytics` | Aggregate page-view counts (no cookies, no visitor data) | on, once set up | `ANALYTICS_ENABLED = "true"` |
 | `web-vitals` | Anonymous page-speed reports | on | `MODULE_WEB_VITALS=off` |
-| `captcha` | The CAPTCHA on sign-up and posting | read-only | `CAPTCHA` (`anubis` or `off`) |
+| `captcha` | The Anubis CAPTCHA in front of the forum | read-only | `CAPTCHA` (`anubis` or `off`) |
 | `chat` | The chat lobby and direct messages | on | `MODULE_CHAT=off` |
 | `polls` | Polls on threads | on | `MODULE_POLLS=off` |
 | `wall` | Posts members leave on each other's profiles | on | `MODULE_WALL=off` |

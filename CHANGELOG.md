@@ -23,12 +23,13 @@ The live version is shown at <https://wempos-forum.com/api/version>.
   it only blocks a username when the name contains one of the words as a
   whole word.
 
-- The CAPTCHA is now **Anubis, built right into the forum's Worker**: there's
-  no separate Anubis server to run anymore. Browsers solve a short proof of
-  work (a second or two) before their first page and get a pass cookie for 7
-  days; signing up, signing in, posting and replying need that pass. Search
-  crawlers we can verify get through, known AI scrapers get a 403, and
-  non-browser tools like feed readers keep working.
+- The CAPTCHA is now **stock Anubis**: upstream's own program, unmodified,
+  running in a Cloudflare Container next to the forum's Worker. The forum's
+  own rewrite of it is gone, and so are its challenge page and settings
+  (`ANUBIS_DIFFICULTY`, the built-in crawler and AI-agent lists). The policy
+  is upstream's default (`anubis/botPolicies.yaml`). Self-hosters: this needs
+  the Workers Paid plan; without the container the forum runs with no
+  CAPTCHA. See `docs/self-hosting.md`.
 
 ### Removed
 

@@ -18,13 +18,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// The CAPTCHA (owner order, Dec 15): Anubis is the only check. ALTCHA, the
-// per-form proof of work that ran beside it, is gone. Pages are gated by
-// api/core/anubis-gate.mjs; writes that need a CAPTCHA (sign-up, sign-in,
-// posts, replies) must carry a valid Anubis pass cookie, checked here.
+// The CAPTCHA (owner order, Dec 16): stock Anubis is the only check, and it
+// decides everything (api/core/anubis.mjs asks it). This file only answers
+// "is the CAPTCHA on?".
 import { CAPTCHA_MODES, DEFAULT_CAPTCHA_MODE } from "../../constants.mjs";
-import { anubisConfigured, hasAnubisPass } from "./anubis-pass.mjs";
-import { HttpError } from "./http.mjs";
 
 const KNOWN_MODES = new Set(Object.values(CAPTCHA_MODES));
 
@@ -36,16 +33,9 @@ export function captchaMode(env) {
   return KNOWN_MODES.has(raw) ? raw : DEFAULT_CAPTCHA_MODE;
 }
 
-// True when Anubis actually runs: anubis mode AND a secret to sign with.
+// True when Anubis really runs: anubis mode AND the container binding
+// (ANUBIS in wrangler.toml). Without the binding (local dev, tests, a
+// self-hosted forum with no container) there is no CAPTCHA.
 export function captchaConfigured(env) {
-  return captchaMode(env) === CAPTCHA_MODES.ANUBIS && anubisConfigured(env);
-}
-
-// off mode, or no secret, asks for nothing. Otherwise the request must carry
-// a pass cookie bound to its client IP, else 403. The client reloads on this
-// code, so the page gate hands the visitor a fresh challenge.
-export async function requireCAPTCHA(request, env) {
-  if (!captchaConfigured(env)) return;
-  if (await hasAnubisPass(request, env)) return;
-  throw new HttpError(403, "CAPTCHA is required.");
+  return captchaMode(env) === CAPTCHA_MODES.ANUBIS && Boolean(env && env.ANUBIS);
 }

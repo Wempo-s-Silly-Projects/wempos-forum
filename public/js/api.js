@@ -103,22 +103,18 @@ async function fetchWithRetry(path, options) {
   });
 }
 
-// Anubis recovery. Mirrors ANUBIS_API_CHALLENGE_ERROR in constants.mjs
-// (pinned equal by tests/anubis-api-recovery.test.mjs). A signed-out reader
-// whose pass cookie stopped matching (e.g. a new IP) gets this 401 on JSON
-// reads, and any write that needs the CAPTCHA answers 403 captcha_required;
-// one reload lets the page gate re-challenge them. The guard allows at most
-// one reload per minute so it can never loop.
+// Anubis recovery. Mirrors ANUBIS_API_CHALLENGE_ERROR in api/core/anubis.mjs
+// (pinned equal by tests/anubis.test.mjs). A signed-out caller who has no
+// Anubis pass (or whose pass stopped matching, e.g. a new IP) gets this 401
+// from /api; one reload lets Anubis challenge them on the page. The guard
+// allows at most one reload per minute so it can never loop.
 export const CAPTCHA_REQUIRED_ERROR = "captcha required"; // i18n-ignore: protocol value, never painted
-const CAPTCHA_REQUIRED_CODE = "captcha_required"; // i18n-ignore: protocol value, never painted
 const CAPTCHA_RELOAD_KEY = "wempo:anubis-reload-at";
 const CAPTCHA_RELOAD_GAP_MS = 60_000;
 
 export function shouldReloadForCAPTCHA(status, result, storage, now = Date.now()) {
   if (!result) return false;
-  const readGate = status === 401 && result.error === CAPTCHA_REQUIRED_ERROR;
-  const writeGate = status === 403 && result.code === CAPTCHA_REQUIRED_CODE;
-  if (!readGate && !writeGate) return false;
+  if (status !== 401 || result.error !== CAPTCHA_REQUIRED_ERROR) return false;
   try {
     const raw = storage.getItem(CAPTCHA_RELOAD_KEY);
     if (raw !== null && now - Number(raw) < CAPTCHA_RELOAD_GAP_MS) return false;

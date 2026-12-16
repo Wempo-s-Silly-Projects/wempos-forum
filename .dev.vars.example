@@ -22,19 +22,17 @@ CHAT_LINK_TOKEN=
 
 # Optional: which CAPTCHA mode runs. Not a secret (it can also go in
 # wrangler.toml [vars]). One of:
-#   anubis  (default when unset) the Anubis proof-of-work gate, built into
-#           this worker: browsers solve a short challenge before the first
-#           page, and sign-up, sign-in, posts and replies need its pass.
+#   anubis  (default when unset) stock Anubis, running in a Cloudflare
+#           Container next to this worker. Only active where the ANUBIS
+#           container binding exists (see wrangler.example.toml), so local
+#           `pnpm dev` never runs it.
 #   off     no captcha at all (rate limits still apply).
 CAPTCHA=
 
-# Optional: the key Anubis signs challenges and passes with (e.g.
-# `openssl rand -hex 32`). Unset = derived from PASSWORD_PEPPER, so you
-# normally leave this empty. Changing it signs everyone out of their pass.
+# Optional: derive the key handed to Anubis from this instead of from
+# PASSWORD_PEPPER (e.g. `openssl rand -hex 32`). You normally leave this
+# empty. Changing it ends every visitor's Anubis pass.
 ANUBIS_SECRET=
-
-# Optional: Anubis difficulty, leading zero hex digits (1-6, default 4).
-ANUBIS_DIFFICULTY=
 
 # Optional: extra filtered words, comma-separated (the admin page can also
 # manage this list in the database).

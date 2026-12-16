@@ -19,7 +19,7 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 import { HttpError, json, secureResponse, securityHeaders, unconditional } from "./api/core/http.mjs";
-import { CAPTCHA_MODES, STATIC_HTML_PAGES } from "./constants.mjs";
+import { STATIC_HTML_PAGES } from "./constants.mjs";
 import { dispatch, errorReply } from "./api/vendor/http.mjs";
 import { codedErrorReply } from "./api/core/error-codes.mjs";
 import { handleAuthRoutes } from "./api/session.mjs";
@@ -31,8 +31,7 @@ import { handleSubscriptionsRoutes } from "./api/subscriptions.mjs";
 import { handleThreadMuteRoutes } from "./api/thread-mutes.mjs";
 import { handleThreadLockRoutes } from "./api/thread-locks.mjs";
 import { handlePasskeyRoutes } from "./api/passkeys.mjs";
-import { captchaMode } from "./api/core/captcha.mjs";
-import { anubisApiGate, anubisGate, anubisPassChallenge } from "./api/core/anubis-gate.mjs";
+import { anubisCheck, anubisProxy } from "./api/core/anubis.mjs";
 import { handlePollRoutes } from "./api/polls.mjs";
 import { handleBookmarkRoutes } from "./api/bookmarks.mjs";
 import { handleGifRoutes } from "./api/gifs.mjs";
@@ -104,7 +103,7 @@ export {
   blobToUint8Array,
 } from "./api/core/images.mjs";
 export { rateLimit } from "./api/core/http.mjs";
-export { requireCAPTCHA as requireCaptcha } from "./api/core/captcha.mjs";
+export { AnubisContainer } from "./api/core/anubis.mjs";
 export { createUserBan } from "./api/moderation.mjs";
 export { fanOutStatements, notificationBatchStatements, unreadCount } from "./api/notifications.mjs";
 function notFound(request, env, url, path) {
@@ -365,10 +364,8 @@ export default {
       try {
         const maintenance = await maintenanceApiResponse(request, env, url.pathname);
         if (maintenance) return maintenance;
-        if (captchaMode(env) === CAPTCHA_MODES.ANUBIS) {
-          const refused = await anubisApiGate(request, env);
-          if (refused) return refused;
-        }
+        const refused = await anubisCheck(request, env);
+        if (refused) return refused;
         return await routeApi(request, env, ctx);
       } catch (error) {
         return codedErrorReply(error, "forum request failed:");
@@ -391,12 +388,10 @@ export default {
     } catch (error) {
       return errorReply(error, "discovery request failed:");
     }
-    if (captchaMode(env) === CAPTCHA_MODES.ANUBIS) {
-      const passed = await anubisPassChallenge(request, env);
-      if (passed) return passed;
-      const gated = await anubisGate(request, env);
-      if (gated) return gated;
-    }
+    const anubisPage = await anubisProxy(request, env);
+    if (anubisPage) return anubisPage;
+    const gated = await anubisCheck(request, env);
+    if (gated) return gated;
     if (!env.ASSETS) return json({ error: "static assets are not configured." }, 503);
     try {
       const page = withDiscoveryHeaders(

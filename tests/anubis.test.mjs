@@ -1,0 +1,197 @@
+// Copyright 2026 ItsWempo
+//
+// This file is part of Wempo's Forum.
+//
+// Wempo's Forum is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the
+// GNU Affero General Public License along with this program.  If not,
+// see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 ItsWempo
+
+// Stock Anubis runs in a Cloudflare Container (anubis/Dockerfile). These
+// tests pin the Worker's side of it, the seam in api/core/anubis.mjs, which
+// plays nginx in upstream's subrequest-auth recipe. A fake ANUBIS binding
+// stands in for the container and answers the way stock Anubis does.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import worker, { AnubisContainer } from "../worker.mjs";
+import { ANUBIS_API_CHALLENGE_ERROR, ANUBIS_CHECK_PATH } from "../api/core/anubis.mjs";
+import { CAPTCHA_REQUIRED_ERROR, shouldReloadForCAPTCHA } from "../public/js/api.js";
+import { makeEnv } from "./helpers/d1.mjs";
+import { forgeSession, makeRequest, seedUser } from "./helpers/seed.mjs";
+
+const ORIGIN = "https://wempos-forum.com";
+const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+
+// fakeAnubis(answer) -> { binding, seen }. `answer(request)` gives the
+// container's Response; every request it was sent is kept in `seen`.
+function fakeAnubis(answer) {
+  const seen = [];
+  const stub = {
+    fetch: async (request) => {
+      seen.push(request);
+      return answer(request);
+    },
+  };
+  return { binding: { getByName: (name) => (assert.equal(name, "anubis"), stub) }, seen };
+}
+const checkAnswers = (status, body = "") => fakeAnubis((request) => (new URL(request.url).pathname === ANUBIS_CHECK_PATH
+  ? new Response(body, { status, headers: { "Content-Type": "text/html" } })
+  : new Response("anubis says hi", { status: 200, headers: { "Set-Cookie": "techaro.lol-anubis-auth=abc; Path=/" } })));
+const envWith = (fake, extra = {}) => makeEnv({ CAPTCHA: "anubis", ANUBIS: fake.binding, ...extra });
+const page = (path, headers = {}) => new Request(ORIGIN + path, {
+  headers: { Accept: "text/html", "User-Agent": "Mozilla/5.0", "CF-Connecting-IP": "198.51.100.7", ...headers },
+});
+
+test("a page whose check says 200 is served; Anubis is asked with nginx's forwarding headers", async () => {
+  const fake = checkAnswers(200);
+  const response = await worker.fetch(page("/c/general?page=2", { "X-Real-IP": "10.0.0.1", "X-Forwarded-For": "10.0.0.1", Cookie: "a=b" }), envWith(fake), {});
+  assert.equal(response.status, 200);
+  assert.equal(fake.seen.length, 1);
+  const [asked] = fake.seen;
+  assert.equal(new URL(asked.url).pathname, ANUBIS_CHECK_PATH);
+  assert.equal(asked.method, "GET");
+  assert.equal(asked.headers.get("X-Real-IP"), "198.51.100.7", "the visitor's own X-Real-IP is dropped");
+  assert.equal(asked.headers.get("X-Forwarded-For"), "198.51.100.7");
+  assert.equal(asked.headers.get("X-Forwarded-Proto"), "https");
+  assert.equal(asked.headers.get("X-Forwarded-Host"), "wempos-forum.com");
+  assert.equal(asked.headers.get("X-Original-Uri"), "/c/general?page=2");
+  assert.equal(asked.headers.get("Cookie"), "a=b", "Anubis reads its own cookie; the Worker does not");
+  assert.equal(asked.headers.get("User-Agent"), "Mozilla/5.0");
+});
+
+test("a 401 from the check sends a page to Anubis's own challenge with a 307, as upstream's recipe does", async () => {
+  const response = await worker.fetch(page("/t/12?a=b"), envWith(checkAnswers(401)), {});
+  assert.equal(response.status, 307);
+  assert.equal(response.headers.get("Location"), "/.within.website/?redir=" + encodeURIComponent(ORIGIN + "/t/12?a=b"));
+  assert.equal(response.headers.get("Cache-Control"), "no-store");
+});
+
+test("a 403 from the check is Anubis's deny, passed on untouched", async () => {
+  const response = await worker.fetch(page("/t/12"), envWith(checkAnswers(403, "<title>Oh noes!</title>")), {});
+  assert.equal(response.status, 403);
+  assert.equal(await response.text(), "<title>Oh noes!</title>");
+});
+
+test("/.within.website/ goes to Anubis untouched, body and Set-Cookie included", async () => {
+  const fake = checkAnswers(200);
+  const request = new Request(ORIGIN + "/.within.website/x/cmd/anubis/api/pass-challenge?id=1", { method: "POST", body: "answer=42", headers: { "CF-Connecting-IP": "198.51.100.7" } });
+  const response = await worker.fetch(request, envWith(fake), {});
+  assert.equal(await response.text(), "anubis says hi");
+  assert.match(response.headers.get("Set-Cookie"), /^techaro\.lol-anubis-auth=abc/);
+  assert.equal(fake.seen[0].method, "POST");
+  assert.equal(new URL(fake.seen[0].url).search, "?id=1");
+  assert.equal(await fake.seen[0].text(), "answer=42");
+});
+
+test("/api: a signed-out caller is checked (JSON 401 / 403), a signed-in member is not asked", async () => {
+  const fake = checkAnswers(401);
+  const env = envWith(fake);
+  const refused = await worker.fetch(makeRequest("/api/posts"), env, {});
+  assert.equal(refused.status, 401);
+  assert.deepEqual(await refused.json(), { error: ANUBIS_API_CHALLENGE_ERROR });
+  const member = await seedUser(env.__sqlite, { username: "Passed" });
+  const session = forgeSession(env.__sqlite, member);
+  const before = fake.seen.length;
+  const ok = await worker.fetch(makeRequest("/api/posts", { session }), env, {});
+  assert.equal(ok.status, 200);
+  assert.equal(fake.seen.length, before, "no check for a member");
+  const denied = await worker.fetch(makeRequest("/api/posts"), envWith(checkAnswers(403)), {});
+  assert.equal(denied.status, 403);
+  assert.match(denied.headers.get("Content-Type"), /^application\/json/);
+});
+
+test("agent and discovery surfaces are answered without asking Anubis", async () => {
+  const fake = checkAnswers(401);
+  const env = envWith(fake);
+  for (const path of ["/robots.txt", "/llms.txt", "/sitemap.xml", "/.well-known/mcp/server-card.json", "/api/automod/queue"]) {
+    const response = await worker.fetch(new Request(ORIGIN + path), env, {});
+    assert.notEqual(response.status, 307, path);
+  }
+  assert.equal(fake.seen.length, 0);
+});
+
+test("fail open: an unreachable or broken Anubis never takes the forum down", async () => {
+  const down = fakeAnubis(() => { throw new Error("container is not running"); });
+  assert.equal((await worker.fetch(page("/c/general"), envWith(down), {})).status, 200);
+  assert.equal((await worker.fetch(page("/c/general"), envWith(checkAnswers(500)), {})).status, 200);
+  const proxied = await worker.fetch(page("/.within.website/"), envWith(down), {});
+  assert.equal(proxied.status, 503, "its own pages cannot be served without it");
+});
+
+test("no ANUBIS binding, or CAPTCHA=off, means no check and no reserved path", async () => {
+  const fake = checkAnswers(401);
+  assert.equal((await worker.fetch(page("/c/general"), makeEnv({ CAPTCHA: "anubis" }), {})).status, 200);
+  assert.equal((await worker.fetch(page("/c/general"), makeEnv({ CAPTCHA: "off", ANUBIS: fake.binding }), {})).status, 200);
+  assert.equal(fake.seen.length, 0);
+});
+
+test("AnubisContainer starts the container once, with a stable derived key and no internet, then forwards", async () => {
+  const starts = [];
+  const container = {
+    running: false,
+    start(options) { starts.push(options); this.running = true; },
+    setInactivityTimeout: async () => {},
+    getTcpPort: (port) => ({ fetch: async (request) => new Response(port + " " + new URL(request.url).pathname) }),
+  };
+  const ctx = { container, blockConcurrencyWhile: (fn) => fn() };
+  const env = { PASSWORD_PEPPER: "pepper-for-this-test", SITE_ORIGIN: "https://forum.example.org" };
+  const object = new AnubisContainer(ctx, env);
+  const [first, second] = await Promise.all([object.fetch(new Request("http://x/a")), object.fetch(new Request("http://x/b"))]);
+  assert.equal(await first.text(), "8923 /a");
+  assert.equal(await second.text(), "8923 /b");
+  assert.equal(starts.length, 1);
+  assert.equal(starts[0].enableInternet, false);
+  assert.match(starts[0].env.ED25519_PRIVATE_KEY_HEX, /^[0-9a-f]{64}$/);
+  assert.equal(starts[0].env.REDIRECT_DOMAINS, "forum.example.org");
+  assert.doesNotMatch(JSON.stringify(starts[0]), /pepper-for-this-test/);
+  const again = [];
+  await new AnubisContainer({ container: { ...container, running: false, start(options) { again.push(options); this.running = true; } }, blockConcurrencyWhile: (fn) => fn() }, env).fetch(new Request("http://x/a"));
+  assert.equal(again[0].env.ED25519_PRIVATE_KEY_HEX, starts[0].env.ED25519_PRIVATE_KEY_HEX, "same key after a restart");
+});
+
+test("the image is upstream's, and the policy is upstream's default with one documented change", () => {
+  assert.match(read("anubis/Dockerfile"), /^FROM ghcr\.io\/techarohq\/anubis:v[0-9.]+@sha256:[0-9a-f]{64}$/m);
+  assert.match(read("anubis/Dockerfile"), /TARGET=" "/);
+  assert.match(read("anubis/botPolicies.yaml"), /^ {2}DENY: 403$/m);
+});
+
+// ---- the client's side: one reload when /api says a challenge is needed ----
+
+const memoryStorage = () => {
+  const map = new Map();
+  return { getItem: (k) => (map.has(k) ? map.get(k) : null), setItem: (k, v) => map.set(k, String(v)) };
+};
+
+test("client and server agree on the API challenge error string", () => {
+  assert.equal(CAPTCHA_REQUIRED_ERROR, ANUBIS_API_CHALLENGE_ERROR);
+});
+
+test("only a 401 carrying the exact challenge error asks for a reload", () => {
+  const storage = memoryStorage();
+  assert.equal(shouldReloadForCAPTCHA(403, { error: ANUBIS_API_CHALLENGE_ERROR }, storage, 1000), false);
+  assert.equal(shouldReloadForCAPTCHA(401, { error: "signed out" }, storage, 1000), false);
+  assert.equal(shouldReloadForCAPTCHA(401, null, storage, 1000), false);
+  assert.equal(shouldReloadForCAPTCHA(401, { error: ANUBIS_API_CHALLENGE_ERROR }, storage, 1000), true);
+});
+
+test("never reloads twice within a minute (no loop), even when storage throws", () => {
+  const storage = memoryStorage();
+  const body = { error: ANUBIS_API_CHALLENGE_ERROR };
+  assert.equal(shouldReloadForCAPTCHA(401, body, storage, 10_000), true);
+  assert.equal(shouldReloadForCAPTCHA(401, body, storage, 40_000), false);
+  assert.equal(shouldReloadForCAPTCHA(401, body, storage, 71_000), true);
+  const broken = { getItem() { throw new Error("denied"); }, setItem() { throw new Error("denied"); } };
+  assert.equal(shouldReloadForCAPTCHA(401, body, broken, 1000), true);
+});

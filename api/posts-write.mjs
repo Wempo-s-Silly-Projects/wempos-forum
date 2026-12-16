@@ -41,7 +41,6 @@ import { assertCanPublish, assertNotBanned, readSession, requireUser } from "./c
 import { nowSeconds, sha256Hex } from "./core/crypto.mjs";
 import { HttpError, isMultipartRequest, json, rateLimit, readJson, requireMutationApplied, requiredText } from "./core/http.mjs";
 import { normalizeBodyText } from "./core/text.mjs";
-import { requireCAPTCHA } from "./core/captcha.mjs";
 import { postById } from "./core/shapers.mjs";
 import { canViewPost } from "./core/visibility.mjs";
 import { syncSearchPosts } from "./search-index.mjs";
@@ -308,7 +307,6 @@ export async function handlePostCreateRoute(request, env, url, path, method) {
       await rateLimit(request, env, "image-upload", String(session.user.id));
     }
 
-    await requireCAPTCHA(request, env);
     const now = nowSeconds();
     // A fresh root starts its activity clock at creation time. When it carries
     // attachments it stays hidden until their batch is durable, so a failed

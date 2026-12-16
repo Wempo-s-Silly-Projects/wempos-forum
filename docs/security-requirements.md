@@ -20,10 +20,10 @@ How the design meets these requirements is argued in the
 - You can turn on two-factor sign-in with any TOTP authenticator app, keep
   backup codes, and sign out your other devices.
 - Sign-in, sign-up and other abuse-prone routes are rate-limited. The CAPTCHA is
-  Anubis (free software, MIT), ported into the forum's own Worker: browsers
-  solve a short proof of work before their first page and carry an
-  IP-bound pass, which sign-up, sign-in, posts and replies also need. No
-  third-party frame, script or service is involved. `CAPTCHA = "off"` turns
+  stock Anubis (free software, MIT), run unmodified in a container next to
+  the forum's Worker: it decides who solves a short proof of work before
+  pages and signed-out API calls are served. No third-party frame, script or
+  service is involved. `CAPTCHA = "off"` turns
   it off (local development only). Cloudflare Turnstile was retired in
   v5.80.0 and ALTCHA in December 2026.
 

@@ -30,12 +30,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { makeEnv } from "./helpers/d1.mjs";
-import { call, makeRequest } from "./helpers/seed.mjs";
+import { makeRequest } from "./helpers/seed.mjs";
 import worker from "../worker.mjs";
 import { equalConstantTime } from "../api/core/crypto.mjs";
 import { scopeProfileCss } from "../api/profile-css.mjs";
 import { json, secureResponse, securityHeaders } from "../api/core/http.mjs";
-import { anubisGate, anubisGateApplies, isTrustedCrawler } from "../api/core/anubis-gate.mjs";
 import { captchaMode } from "../api/core/captcha.mjs";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -102,40 +101,25 @@ test("service worker: never answers /api/ or navigations from cache; refuses HTM
   assert.match(sw, /includes\("text\/html"\)/);
 });
 
-// Dec 15 (Anubis ported into the Worker): the gate decides from Accept,
-// User-Agent (+ Cloudflare's ASN) and its own pass cookie, and takes the
-// client IP only from CF-Connecting-IP. No client header skips it.
-test("anubisGate: no client header bypasses the seam; only allowlisted headers are read", async () => {
-  const src = read("api/core/anubis-gate.mjs") + read("api/core/anubis-pass.mjs");
+// Dec 16 (stock Anubis in a container): the seam decides nothing itself. It
+// reads one client header, CF-Connecting-IP, to tell Anubis the address, and
+// drops a visitor's own forwarding headers before it sets them.
+test("Anubis seam: no client header bypasses it; the address comes only from CF-Connecting-IP", () => {
+  const src = read("api/core/anubis.mjs");
   const headerReads = new Set([...src.matchAll(/headers\.get\("([^"]+)"\)/g)].map(([, name]) => name));
-  // User-Agent is read for the crawler/deny policy, but a UA alone can never
-  // skip the check: Cloudflare's request.cf.asn must match too.
-  assert.deepEqual([...headerReads].sort(), ["Accept", "CF-Connecting-IP", "Cookie", "User-Agent"]);
-  const forgedCrawler = new Request("https://wempos-forum.com/c/general", { headers: { "User-Agent": "Googlebot/2.1 archive.org_bot" } });
-  assert.equal(isTrustedCrawler(forgedCrawler), false, "a crawler UA without Cloudflare's network data is not trusted");
-  Object.defineProperty(forgedCrawler, "cf", { value: { asn: 13335 } });
-  assert.equal(isTrustedCrawler(forgedCrawler), false, "a crawler UA from the wrong network is not trusted");
-  const request = new Request("https://wempos-forum.com/c/general", {
-    headers: {
-      Accept: "text/html", "User-Agent": "Mozilla/5.0", "X-Anubis-Pass": "1",
-      "CF-Connecting-IP": "198.51.100.7", Cookie: "wempos-forum-anubis-auth=forged; within.website-x-cmd-anubis-auth=forged",
-    },
-  });
-  assert.equal(anubisGateApplies(request), true);
-  const gated = await anubisGate(request, makeEnv({ CAPTCHA: "anubis" }));
-  assert.equal(gated?.status, 200, "a forged cookie still gets the challenge page");
-  assert.match(await gated.text(), /<meta name="anubis-token"/);
+  assert.deepEqual([...headerReads], ["CF-Connecting-IP"]);
+  assert.match(src, /for \(const name of FORWARDED_HEADERS\) headers\.delete\(name\);/);
 });
 
-test("CAPTCHA: production runs anubis (built into the worker), never off or the retired altcha", async () => {
+test("CAPTCHA: production runs stock anubis in its container, never off or the retired altcha", () => {
   const toml = read("wrangler.toml");
   const mode = (toml.match(/^CAPTCHA = "([a-z]+)"$/m) ?? [])[1];
   assert.equal(mode, "anubis", `production CAPTCHA is ${mode}`);
   assert.doesNotMatch(toml, /^(?:ANUBIS_URL|ANUBIS_PUBLIC_KEY_HEX|ALTCHA_HMAC_KEY) =/m, "nothing of the external Anubis or ALTCHA is left");
+  assert.match(toml, /^\[\[containers\]\]\nclass_name = "AnubisContainer"\nimage = "\.\/anubis\/Dockerfile"$/m);
+  assert.match(toml, /^\[\[durable_objects\.bindings\]\]\nname = "ANUBIS"\nclass_name = "AnubisContainer"$/m);
+  assert.match(read("anubis/Dockerfile"), /^FROM ghcr\.io\/techarohq\/anubis:v[0-9.]+@sha256:[0-9a-f]{64}$/m, "upstream's image, pinned by version and digest");
   assert.equal(captchaMode({ CAPTCHA: "altcha" }), "anubis", "the retired altcha value means anubis");
-  const env = makeEnv({ CAPTCHA: "altcha" });
-  const res = await call(env, "/api/auth/login", { method: "POST", body: { username: "nobody", password: "x" } });
-  assert.equal(res.status, 403, "a write without an Anubis pass is refused");
 });
 
 test("relay: an unauthenticated call is 403", async () => {

@@ -80,7 +80,6 @@ export const ERROR_CODES = Object.freeze({
   report_own_post: "you can't report your own post.",
   message_self: "you can't message yourself, silly.",
   block_self: "you can't block yourself, silly.",
-  captcha_required: "CAPTCHA is required.",
   only_author_edit: "only the author can edit this post.",
   only_author_delete: "only the author can delete this post.",
   bio_too_long: "your bio can be 10000 characters max.",

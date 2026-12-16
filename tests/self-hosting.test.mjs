@@ -26,7 +26,7 @@
 // CAPTCHA (rate limits stay on).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import worker, { requireCaptcha } from "../worker.mjs";
+import worker from "../worker.mjs";
 import { makeEnv } from "./helpers/d1.mjs";
 import { forgeSession, makeRequest, seedPost, seedUser } from "./helpers/seed.mjs";
 import { wempoAccountsSignInUrl, wempoAccountsSignOutUrl } from "../public/js/sso.js";
@@ -136,38 +136,16 @@ test("a malformed SITE_ORIGIN is ignored (request origin, no redirect)", async (
   assert.equal(card.transport.endpoint, SELF_HOST + "/mcp");
 });
 
-// ---- CAPTCHA: Anubis runs whenever there is a secret to sign with --------
+// ---- CAPTCHA: Anubis runs only where its container binding exists ---------
 
-test("requireCaptcha: no secret (or CAPTCHA=off) means no check at all", async () => {
-  const request = new Request(SELF_HOST + "/api/auth/login", { method: "POST" });
-  await requireCaptcha(request, makeEnv({ CAPTCHA: "anubis", PASSWORD_PEPPER: undefined }));
-  await requireCaptcha(request, makeEnv({ CAPTCHA: "off" }));
-});
-
-test("requireCaptcha: with a secret, a write without an Anubis pass is refused", async () => {
-  const request = new Request(OWNER_ORIGIN + "/api/auth/login", { method: "POST", headers: { Cookie: "wempos-forum-anubis-auth=junk" } });
-  await assert.rejects(
-    requireCaptcha(request, makeEnv({ CAPTCHA: "anubis" })),
-    (error) => error.status === 403 && /CAPTCHA is required/.test(error.message),
-  );
-});
-
-test("POST /api/posts: CAPTCHA off posts without a pass; anubis requires one", async () => {
-  const open = makeEnv({ CAPTCHA: "off" });
-  const member = await seedUser(open.__sqlite, { username: "NoCaptcha" });
-  const session = forgeSession(open.__sqlite, member);
-  const ok = await worker.fetch(makeRequest("/api/posts", { method: "POST", session, body: { body: "no captcha here", board: "general" } }), open, {});
-  assert.equal(ok.status, 201, await ok.clone().text());
-
-  const guarded = makeEnv({ CAPTCHA: "anubis" });
-  const other = await seedUser(guarded.__sqlite, { username: "Captcha" });
-  const otherSession = forgeSession(guarded.__sqlite, other);
-  const refused = await worker.fetch(makeRequest("/api/posts", { method: "POST", session: otherSession, body: { body: "needs a pass", board: "general" } }), guarded, {});
-  assert.equal(refused.status, 403);
-  const reply = await refused.json();
-  assert.match(reply.error, /CAPTCHA is required/);
-  assert.equal(reply.code, "captcha_required");
-  assert.equal(guarded.__sqlite.prepare("SELECT COUNT(*) AS n FROM posts").get().n, 0);
+test("POST /api/posts: with no ANUBIS binding (or CAPTCHA=off) there is no check at all", async () => {
+  for (const mode of ["off", "anubis"]) {
+    const env = makeEnv({ CAPTCHA: mode });
+    const member = await seedUser(env.__sqlite, { username: "NoCaptcha" });
+    const session = forgeSession(env.__sqlite, member);
+    const ok = await worker.fetch(makeRequest("/api/posts", { method: "POST", session, body: { body: "no captcha here", board: "general" } }), env, {});
+    assert.equal(ok.status, 201, await ok.clone().text());
+  }
 });
 
 // ---- client config: Accounts origin ---------------------------------------
