@@ -92,7 +92,6 @@ rejection.
 - anything that shows posts, replies or members to other people has to respect
   hidden posts, bans and blocks. use the helpers in `api/core/visibility.mjs`
   and `api/core/blocks.mjs`.
-- don't edit `api/vendor/db.mjs` or `api/vendor/http.mjs`.
 - database changes go in a **new** numbered file in `migrations/`. never edit
   a migration that has already been released.
 

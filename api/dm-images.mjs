@@ -51,7 +51,7 @@ const NOT_FOUND = "Image not found.";
 
 async function readUploadForm(request) {
   const declaredLength = Number(request.headers.get("Content-Length") || 0);
-  if (declaredLength > MAX_DM_IMAGE_REQUEST_BYTES) throw new HttpError(413, "That upload is too large.");
+  if (declaredLength > MAX_DM_IMAGE_REQUEST_BYTES) throw new HttpError(413, "that upload is too big.");
   try {
     if (declaredLength > 0) return await request.formData();
     // No declared length (chunked body): buffer under the ceiling first, the

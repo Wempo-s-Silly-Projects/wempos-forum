@@ -12,6 +12,10 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 ### Changed
 
+- `api/vendor/` is gone. Its two files are ordinary app code now
+  (`api/core/http-base.mjs` and `api/core/db.mjs`), so the last four error
+  messages (not found, banned, upload too big, rate limited) got the same
+  lowercase rewrite as everything else. Error codes didn't change.
 - Every browser library in `public/js/vendor-cdn.js` now has to be used: a
   test fails when a pinned or self-hosted vendor file isn't, so dead libraries
   can't pile up. One unused SimpleWebAuthn file was dropped on the way.

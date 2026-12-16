@@ -85,7 +85,7 @@ export async function readComposedBody(request, env, options = {}) {
 
   const declaredLength = Number(request.headers.get("Content-Length") || 0);
   if (declaredLength > MAX_ATTACHMENT_REQUEST_BYTES) {
-    throw new HttpError(413, "That upload is too large.");
+    throw new HttpError(413, "that upload is too big.");
   }
 
   let form;

@@ -774,7 +774,7 @@ function shapeLobbyMessage(row) {
 // GET /api/chat's message + online halves (same helpers, same ban filter).
 // v5.95.1 (security review M2): the lobby tools obey the chat module, like
 // GET/POST /api/chat do (api/core/modules.mjs answers those 404 when off).
-const CHAT_OFF = "Not found.";
+const CHAT_OFF = "couldn't find that.";
 
 async function lobbyRead(env, args, viewer = null) {
   if (!(await isModuleOn(env, "chat"))) return { error: CHAT_OFF };

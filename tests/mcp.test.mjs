@@ -300,7 +300,7 @@ test("an exhausted read tier answers a tool error per item and runs no query", a
   assert.equal(replies.length, 2);
   for (const reply of replies) {
     assert.equal(reply.result.isError, true);
-    assert.match(reply.result.content[0].text, /Too many requests/);
+    assert.match(reply.result.content[0].text, /slow down a little/);
   }
 });
 

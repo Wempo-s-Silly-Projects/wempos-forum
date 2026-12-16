@@ -64,8 +64,8 @@ readers in [api.md](api.md).
 Shared building blocks live in `api/core/`: sessions and CSRF (`auth.mjs`),
 roles (`roles.mjs`), the visibility rules (`visibility.mjs`, `blocks.mjs`),
 errors (`http.mjs`, `error-codes.mjs`), password hashing, TOTP, image
-checks, and pagination cursors. `api/vendor/` holds two vendored files that
-are never edited.
+checks, and pagination cursors (`db.mjs`). `http-base.mjs` holds the shared
+response, dispatch, security-header and rate-limit plumbing.
 
 ### The visibility rule
 

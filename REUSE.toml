@@ -48,17 +48,6 @@ precedence = "override"
 SPDX-FileCopyrightText = ["Organization for Ethical Source", "2026 ItsWempo"]
 SPDX-License-Identifier = "CC-BY-SA-4.0"
 
-# Vendored files, kept byte-for-byte and never edited (AGENTS.md). Their
-# banner names the upstream "Project Designer — experience/*" module, which
-# was itself extracted from this forum's own api/core code by its author, so
-# the upstream license is this project's license. REUSE.toml annotates them
-# here instead of a header so the files themselves stay untouched.
-[[annotations]]
-path = "api/vendor/**"
-precedence = "override"
-SPDX-FileCopyrightText = "2026 ItsWempo"
-SPDX-License-Identifier = "AGPL-3.0-or-later"
-
 # Since 2026-12-13 every other browser library loads from jsDelivr at a
 # pinned version with an SRI hash (public/js/vendor-cdn.js; their licences are
 # listed in docs/vendor-libraries.md). Only the four self-hosted files below

@@ -209,7 +209,7 @@ test("index.html has no inline script but the hashed import map, and the vendor 
   assert.doesNotMatch(html, /cdnjs/);
   assert.doesNotMatch(html, /<script\b(?![^>]*\bsrc=)[^>]*>/i);
   assert.doesNotMatch(html, /\son[a-z]+=/i, "no inline event handlers");
-  const http = read("api/vendor/http.mjs");
+  const http = read("api/core/http-base.mjs");
   assert.match(http, /script-src 'self' https:\/\/challenges\.cloudflare\.com; style-src 'self';/);
   assert.doesNotMatch(http, /unsafe-inline|unsafe-eval/);
 });

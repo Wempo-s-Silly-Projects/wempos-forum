@@ -22,8 +22,7 @@ For the bigger picture read [docs/architecture.md](docs/architecture.md).
 | `worker.mjs` | The Worker entry. Routes `/api/*` to the handlers in `api/`, serves `public/` as static assets, and re-exports what tests import. |
 | `constants.mjs` | Shared SQL and constants used by the worker and tests. |
 | `api/*.mjs` | One module per feature area (`posts-feed.mjs`, `replies.mjs`, `chat.mjs`, `notifications.mjs`, `moderation.mjs`, ...). Each exports a `handle…Routes` function. |
-| `api/core/` | Shared leaves: `auth.mjs` (sessions, CSRF), `visibility.mjs`, `http.mjs`, `roles.mjs`, `crypto.mjs`, `passwords.mjs`, `error-codes.mjs`, `shapers.mjs`, `images.mjs`, `spoilers.mjs`, `totp.mjs`. |
-| `api/vendor/` | `db.mjs`, `http.mjs` — **never touch** (see AGENTS.md). |
+| `api/core/` | Shared leaves: `auth.mjs` (sessions, CSRF), `visibility.mjs`, `http.mjs`, `roles.mjs`, `crypto.mjs`, `passwords.mjs`, `error-codes.mjs`, `http-base.mjs` (errors, dispatch, security headers, rate limits), `db.mjs` (feed cursors, block gate), `shapers.mjs`, `images.mjs`, `spoilers.mjs`, `totp.mjs`. |
 | `public/index.html` | The single page shell. |
 | `public/js/` | Browser code. `app.js` boots, `router.js` maps paths to views, `routes/` holds the page views, `desk/` the moderation desk, `api.js` the fetch wrapper, `i18n.js` translations, plus one small module per feature. |
 | `public/js/vendor-cdn.js` | The pinned jsDelivr browser libraries (version + SRI hash + licence per file); `public/js/vendor/` is a git-ignored cache of them for tests, plus three self-hosted files. See [docs/vendor-libraries.md](docs/vendor-libraries.md). |

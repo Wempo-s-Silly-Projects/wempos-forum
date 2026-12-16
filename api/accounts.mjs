@@ -43,7 +43,7 @@ const SSO_CODE_PATTERN = /^[0-9a-f]{64}$/i;
 // login route's uniform invalid-credentials 401.
 const SSO_REFUSED = "That sign-in link has expired. Sign in again.";
 
-const BANNED_MESSAGE = "This account is currently banned.";
+const BANNED_MESSAGE = "this account is banned right now.";
 
 // One hop: binding → accounts → { userId, username, role }. The token rides
 // the header only. !ok / unreachable / unparsable all return null — the

@@ -29,7 +29,7 @@
 import { HttpError, errorReply, json } from "./http.mjs";
 
 export const ERROR_CODES = Object.freeze({
-  not_found: "Not found.",
+  not_found: "couldn't find that.",
   post_not_found: "couldn't find that post.",
   member_not_found: "couldn't find that member.",
   thread_not_found: "that post doesn't seem to exist anymore.",
@@ -43,9 +43,9 @@ export const ERROR_CODES = Object.freeze({
   conversation_missing: "that conversation doesn't exist.",
   member_missing: "that member doesn't exist.",
   invalid_cursor: "that page link is broken. go back and try again.",
-  account_banned: "This account is currently banned.",
+  account_banned: "this account is banned right now.",
   network_banned: "this network is banned from the forum.",
-  upload_too_large: "That upload is too large.",
+  upload_too_large: "that upload is too big.",
   upload_unreadable: "couldn't read that upload.",
   image_unreadable: "couldn't read that image. try saving it again and re-uploading?",
   image_too_large: "each image has to be 10 MiB or smaller.",
@@ -53,7 +53,7 @@ export const ERROR_CODES = Object.freeze({
   avatar_too_large: "profile pictures have to be 1 MiB or smaller.",
   image_type_upload: "upload a JPEG, PNG or WebP image.",
   image_type_unsupported: "only JPEG, PNG and WebP images work here.",
-  rate_limited: "Too many requests. Please wait a little and try again.",
+  rate_limited: "whoa, slow down a little! wait a sec and try again.",
   sign_in_required: "sign in to do that!",
   session_expired: "your session ran out. reload the page and sign in again.",
   csrf_stale: "your security token is out of date. reload the page and try again.",

@@ -36,10 +36,10 @@ test("LICENSES/AGPL-3.0-or-later.txt is byte-identical to LICENSE.txt", () => {
   assert.ok(readFileSync(url("LICENSES/AGPL-3.0-or-later.txt")).equals(readFileSync(url("LICENSE.txt"))));
 });
 
-test("REUSE.toml covers locales, icons, the lockfile and the vendored files", () => {
+test("REUSE.toml covers locales, icons and the lockfile", () => {
   const toml = read("REUSE.toml");
   assert.match(toml, /^version = 1$/m);
-  for (const path of ["public/locales/**", "public/icons/**", "pnpm-lock.yaml", "api/vendor/**"]) {
+  for (const path of ["public/locales/**", "public/icons/**", "pnpm-lock.yaml"]) {
     assert.ok(toml.includes(`"${path}"`), path);
   }
   assert.match(toml, /AGPL-3\.0-or-later/);

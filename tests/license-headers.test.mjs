@@ -25,7 +25,7 @@ import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const EXCLUDED = [join(ROOT, "public", "js", "vendor"), join(ROOT, "api", "vendor")];
+const EXCLUDED = [join(ROOT, "public", "js", "vendor")];
 
 function walk(dir) {
   return readdirSync(dir).flatMap((name) => {

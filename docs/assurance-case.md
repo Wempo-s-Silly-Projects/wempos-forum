@@ -95,18 +95,18 @@ devices. These limits are stated in
 | Weakness | How it's countered | Evidence |
 |---|---|---|
 | A01 Broken access control (CWE-862, CWE-863, CWE-639) | Server-side role checks; the shared visibility rule; ownership taken from the session | `api/core/roles.mjs`, `api/core/visibility.mjs`, the visibility and permission tests under `tests/` |
-| A02 Cryptographic failures (CWE-327, CWE-916) | PBKDF2-HMAC-SHA-256 with salt and pepper; SHA-256 token hashes; CSPRNG tokens; TLS 1.2+ with HSTS | `api/core/passwords.mjs`, `api/core/crypto.mjs`, `api/vendor/http.mjs` |
+| A02 Cryptographic failures (CWE-327, CWE-916) | PBKDF2-HMAC-SHA-256 with salt and pepper; SHA-256 token hashes; CSPRNG tokens; TLS 1.2+ with HSTS | `api/core/passwords.mjs`, `api/core/crypto.mjs`, `api/core/http-base.mjs` |
 | A03 Injection: SQL (CWE-89) | Every D1 query uses `prepare().bind()`; SQL fragments come only from constants | All `api/*.mjs` handlers; CodeQL and Semgrep in CI |
-| A03 Injection: XSS (CWE-79) | User text rendered with `textContent`, never `innerHTML`; strict CSP with no inline script | `public/js/`, the CSP in `api/vendor/http.mjs`, CONTRIBUTING code style |
+| A03 Injection: XSS (CWE-79) | User text rendered with `textContent`, never `innerHTML`; strict CSP with no inline script | `public/js/`, the CSP in `api/core/http-base.mjs`, CONTRIBUTING code style |
 | A04 Insecure design | This assurance case; threat-driven reviews of each release batch | [security-reviews/](security-reviews/) |
-| A05 Security misconfiguration | Security headers on every response (worker-first assets); a deny-by-default CSP; required secrets checked before use (for example, sign-in refuses to run without a valid pepper) | `api/vendor/http.mjs`, `wrangler.toml` (`run_worker_first = true`) |
+| A05 Security misconfiguration | Security headers on every response (worker-first assets); a deny-by-default CSP; required secrets checked before use (for example, sign-in refuses to run without a valid pepper) | `api/core/http-base.mjs`, `wrangler.toml` (`run_worker_first = true`) |
 | A06 Vulnerable components | Few dependencies; lockfile with integrity hashes; `pnpm audit` on every push and weekly; Dependabot alerts | `.github/workflows/audit.yml` |
 | A07 Authentication failures (CWE-287, CWE-307) | Rate limits; the Anubis CAPTCHA (`CAPTCHA`, stock Anubis as WebAssembly) in front of pages and signed-out API calls; TOTP two-factor; passkeys; recovery codes; `__Host-` Secure HttpOnly cookies; server-side session revocation | `api/core/auth.mjs`, `api/core/totp.mjs`, `api/passkeys.mjs`, `api/core/captcha.mjs`, `worker.mjs` |
 | A08 Integrity failures | Signed release tags; Actions pinned by hash; frozen lockfile | [SECURITY.md](../SECURITY.md#verifying-a-release), `.github/workflows/` |
 | A09 Logging and monitoring | Moderation log of staff actions; no secrets or passwords in logs | `api/modlogs.mjs` |
 | A10 SSRF (CWE-918) | The one route that fetches a URL a user supplies is `GET /api/link-preview`: signed-in only, run only on a member's explicit click, HTTP(S) only, host resolved over DNS-over-HTTPS at a fixed endpoint and refused unless every address is public unicast (private, loopback and link-local refused), redirects followed by hand and re-checked, images never fetched. The Anubis check goes to its Durable Object over a binding, never to a URL. The Accounts call goes over the service binding. | `api/link-preview.mjs`, `constants.mjs` (`LINK_PREVIEW_DOH_ENDPOINT`), `api/core/anubis.mjs`, `api/accounts.mjs` |
 | CSRF (CWE-352) | CSRF token, same-origin check and SameSite cookie on every write | `requireUser` / `assertSameOrigin` in `api/core/auth.mjs` |
-| Clickjacking (CWE-1021) | `X-Frame-Options` and CSP `frame-ancestors 'none'` | `api/vendor/http.mjs` |
+| Clickjacking (CWE-1021) | `X-Frame-Options` and CSP `frame-ancestors 'none'` | `api/core/http-base.mjs` |
 | Unrestricted upload (CWE-434) | Image type found by sniffing the bytes; size limits; served with `nosniff` and a fixed Content-Type | `api/core/images.mjs`, `api/attachments.mjs` |
 | Input validation (CWE-20) | Allow-list checks on lengths, formats and enums at each route; JSON bodies capped at 16 KB | Route handlers, `api/core/http.mjs`, the fast-check fuzz tests |
 | Hard-coded credentials (CWE-798) | Secrets only in Cloudflare and GitHub secret stores; Gitleaks scans the full history | `.github/workflows/gitleaks.yml` |

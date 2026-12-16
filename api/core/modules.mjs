@@ -232,7 +232,7 @@ export async function isModuleOn(env, id, request = null) {
 
 // moduleGate(env, id, request): the same 404 AutoMod answers when it is off.
 export async function moduleGate(env, id, request = null) {
-  if (!(await isModuleOn(env, id, request))) throw new HttpError(404, "Not found.");
+  if (!(await isModuleOn(env, id, request))) throw new HttpError(404, "couldn't find that.");
 }
 
 const pathMatches = (pattern, path) => {

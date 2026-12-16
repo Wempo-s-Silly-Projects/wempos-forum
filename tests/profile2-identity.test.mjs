@@ -73,7 +73,7 @@ test("every vendored profile library is pinned in vendor-cdn.js as MIT", () => {
 test("css-tree is a Worker dependency and the CSP is unchanged by this batch", () => {
   const pkg = JSON.parse(read("package.json"));
   assert.match(pkg.dependencies["css-tree"], /^\^\d+\.\d+\.\d+$/);
-  const vendorHttp = read("api/vendor/http.mjs");
+  const vendorHttp = read("api/core/http-base.mjs");
   assert.match(vendorHttp, /style-src 'self';/);
   assert.match(vendorHttp, /img-src 'self' data:;/);
 });

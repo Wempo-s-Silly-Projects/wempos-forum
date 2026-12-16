@@ -186,7 +186,7 @@ export function loadSchema() {
   return { sqlite, db: new D1Database(sqlite), skipped, files };
 }
 
-// Limiter shape api/vendor/http.mjs rateLimit expects: env[binding].limit({key})
+// Limiter shape api/core/http-base.mjs rateLimit expects: env[binding].limit({key})
 // resolving { success }. Calls are recorded for assertions.
 export function makeLimiters(success = true) {
   const calls = [];

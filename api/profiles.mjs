@@ -398,7 +398,7 @@ async function handleCssStylesheetRoute(request, env, url, path, method) {
   const cssMatch = path.match(/^\/api\/users\/([0-9]+)\/profile\.css$/);
   if (cssMatch && method === "GET") {
     const userId = Number(cssMatch[1]);
-    if (!Number.isSafeInteger(userId) || userId < 1) throw new HttpError(404, "Not found.");
+    if (!Number.isSafeInteger(userId) || userId < 1) throw new HttpError(404, "couldn't find that.");
     const row = await env.FORUM_DB.prepare(
       "SELECT approved_css FROM users WHERE id = ? LIMIT 1",
     ).bind(userId).first();
@@ -408,10 +408,10 @@ async function handleCssStylesheetRoute(request, env, url, path, method) {
     const viewer = session && session.user ? session.user : null;
     if (viewer && viewer.id !== userId && viewer.role !== "owner" && viewer.role !== "admin" &&
         (await blockPairExists(env, viewer.id, userId))) {
-      throw new HttpError(404, "Not found.");
+      throw new HttpError(404, "couldn't find that.");
     }
     const scoped = scopeProfileCss(row && row.approved_css ? row.approved_css : "");
-    if (!scoped) throw new HttpError(404, "Not found.");
+    if (!scoped) throw new HttpError(404, "couldn't find that.");
     return new Response(scoped, {
       status: 200,
       // nosniff rides like every other byte-serving route (review finding):
@@ -452,7 +452,7 @@ async function handleCssAdminRoutes(request, env, url, path, method) {
     const session = await requireStaff(request, env);
     await assertNotBanned(env, session.user.id);
     const userId = Number(cssMatch[1]);
-    if (!Number.isSafeInteger(userId) || userId < 1) throw new HttpError(404, "Not found.");
+    if (!Number.isSafeInteger(userId) || userId < 1) throw new HttpError(404, "couldn't find that.");
     const expectedVersion = url.searchParams.get("version") || "";
     if (!/^(?:[0-9a-f]{32}|[0-9a-f-]{36})$/i.test(expectedVersion)) {
       throw new HttpError(409, "this CSS submission is out of date. refresh the moderation queue.");

@@ -37,7 +37,7 @@ const apiSource = readdirSync(new URL("../api/", import.meta.url))
   .filter((name) => name.endsWith(".mjs")).map((name) => read(`api/${name}`))
   .concat(readdirSync(new URL("../api/core/", import.meta.url))
     .filter((name) => name.endsWith(".mjs")).map((name) => read(`api/core/${name}`)))
-  .concat(read("api/vendor/http.mjs"))
+  .concat(read("api/core/http-base.mjs"))
   .join("\n");
 
 // --- F1a: stable error codes -------------------------------------------------

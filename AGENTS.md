@@ -79,8 +79,11 @@ verbatim into any brief you hand to another agent.
 
 ### Never-touch files
 
-- `api/vendor/db.mjs` and `api/vendor/http.mjs` are NEVER touched (stack law:
-  vanilla imperative).
+- `api/vendor/` is gone (owner order, 2026-12-16: "remove the vendor there is
+  no point for that"). Its two files now live in `api/core/` as normal,
+  app-owned code: `api/core/http-base.mjs` and `api/core/db.mjs`. Edit them
+  like any other file. Only `public/js/vendor/**` (real third-party libraries)
+  stays vendored.
 - The old framework byte-parity law was cancelled on 2026-11-18 by owner order
   and its pins retired; migration 0045 recreated the chunk table that revert
   needed.
@@ -133,7 +136,7 @@ Owner directives verbatim: "U TRIGGER EVERYTHING", "U MANAGE EVERYTHING", "NO LA
   - secrets never printed or committed (owner-held keys, stdin only);
   - prod-D1 writes only under the full NAME-PRESENCE ritual, or never;
   - proprietary-browser ban (free-software browsers only);
-  - vendored worker files never touched;
+  - vendored browser files (`public/js/vendor/**`) never touched;
   - AGPLv3.
 - "NO LAWS" means zero ceremony between steps. It is NOT a license past the
   hard pins. Work autonomously, report faithfully, never fake green.

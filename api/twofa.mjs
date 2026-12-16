@@ -344,7 +344,7 @@ async function handleTotpRoutes(request, env, url, path, method) {
     // The guest session's hash rotates the same pre-login bucket the
     // password-first login deletes (never leaving it orphaned for 30 days).
     const session = await createSession(request, env, userId, guest.tokenHash, true);
-    if (!session) throw new HttpError(403, "This account is currently banned.");
+    if (!session) throw new HttpError(403, "this account is banned right now.");
     return json(
       { user: publicUser(user), csrfToken: session.csrfToken },
       200,

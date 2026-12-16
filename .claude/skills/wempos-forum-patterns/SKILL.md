@@ -13,9 +13,9 @@ metadata:
 - The owner also edits `main` in the GitHub web UI — always fetch and diff `HEAD..origin/main` before pushing (wempos-forum-owner-web-edits).
 
 ## Architecture
-- `worker.mjs`: single Workers entry. Order: `*.workers.dev` → 301 to `https://wempos-forum.com`; `/mcp`; discovery; `/api/*` → `routeApi` → `dispatch(API_HANDLERS, notFound)` (from `api/vendor/http.mjs`); everything else → `env.ASSETS` via `stampedAssetResponse` (HTML gets `<meta name="app-build">` + `no-store`).
+- `worker.mjs`: single Workers entry. Order: `*.workers.dev` → 301 to `https://wempos-forum.com`; `/mcp`; discovery; `/api/*` → `routeApi` → `dispatch(API_HANDLERS, notFound)` (from `api/core/http-base.mjs`); everything else → `env.ASSETS` via `stampedAssetResponse` (HTML gets `<meta name="app-build">` + `no-store`).
 - `api/*.mjs`: one feature per module exporting `handleXRoutes(request, env, url, path, method, ctx)` that returns `null`/`undefined` when the path isn't its own; register it in `API_HANDLERS`.
-- `api/core/*.mjs`: shared primitives (auth, http, crypto, passwords, visibility, blocks, shapers, spoilers, cursors). `api/vendor/{db,http}.mjs` are never touched.
+- `api/core/*.mjs`: shared primitives (auth, http, crypto, passwords, visibility, blocks, shapers, spoilers, cursors, `http-base.mjs`, `db.mjs`). `api/vendor/` was folded into `api/core/` on 2026-12-16.
 - `public/js`: vanilla ES modules, no bundler; one `api()` fetch wrapper in `public/js/api.js` (fetch only, XHR banned). Strings via `t()` from `i18n.js`, locales in `public/locales/*.json` (21).
 - Every source file carries the 17-line AGPLv3 header (`//` JS, `/* */` CSS); `tests/license-headers.test.mjs` enforces it.
 
@@ -31,7 +31,7 @@ metadata:
 - **Visibility**: every non-staff read obeys wempos-forum-visibility-law (`api/core/visibility.mjs`).
 - **Writes**: `requireUser` (→ `requireCsrf` → `assertSameOrigin` + `X-CSRF-Token`) then `assertNotBanned`, `rateLimit`, word filter, caps from root `constants.mjs`.
 - **Feed page size**: every feed variant pages by `FEED_PAGE_SIZE` (20), no caller-supplied limit; binds stay < `D1_MAX_BOUND_PARAMS` (100) — worst today is the reply-count rollup at `2*FEED_PAGE_SIZE+11` = 51 (`tests/wave32-feed-page-size.test.mjs`). Chunk IN-lists before raising the page size.
-- **Feed cursors**: anchored, length-bounded regexes in `api/vendor/db.mjs` (imported by `api/posts-feed.mjs`); `mine`/`unanswered` params `/^[01]$/` (the Unanswered client view was removed in v5.0.0; the server param remains). Keep `tests/wave35-feed-cursor-fuzz.test.mjs` green (200/400 only, < 100 binds, no hidden/banned/blocked root).
+- **Feed cursors**: anchored, length-bounded regexes in `api/core/db.mjs` (imported by `api/posts-feed.mjs`); `mine`/`unanswered` params `/^[01]$/` (the Unanswered client view was removed in v5.0.0; the server param remains). Keep `tests/wave35-feed-cursor-fuzz.test.mjs` green (200/400 only, < 100 binds, no hidden/banned/blocked root).
 - **Client checks are advisory; the server enforces** (byte ceiling, 10 MiB/file, magic-byte sniff, metadata strip, 3-attachment cap via `assertAttachmentRoom` in `api/attachments.mjs`).
 - **Migrations**: CREATE-only, next number = one above the highest number in `migrations/` AND in the remote `d1_migrations` ledger names; never reuse a ledger name (see wempos-forum-ritual); remote only via the ritual.
 

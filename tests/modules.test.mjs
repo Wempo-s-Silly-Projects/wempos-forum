@@ -238,13 +238,13 @@ test("off module routes answer 404 before any handler; on routes reach their han
   const before = await Promise.all(paths.map((path) => call(env, path, { session })));
   for (const [index, response] of before.entries()) {
     const body = await response.json();
-    assert.ok(!(response.status === 404 && body.error === "Not found."), paths[index] + " " + response.status);
+    assert.ok(!(response.status === 404 && body.error === "couldn't find that."), paths[index] + " " + response.status);
   }
   for (const module of ["polls", "wall", "chat", "link-previews"]) storeRow(env, module, false);
   for (const path of paths) {
     const response = await call(env, path, { session });
     assert.equal(response.status, 404, path);
-    assert.equal((await response.json()).error, "Not found.", path);
+    assert.equal((await response.json()).error, "couldn't find that.", path);
   }
   const vitals = await worker.fetch(new Request("https://wempos-forum.com/api/vitals", { method: "POST", body: "{}" }),
     makeEnv({ MODULE_WEB_VITALS: "off" }), {});

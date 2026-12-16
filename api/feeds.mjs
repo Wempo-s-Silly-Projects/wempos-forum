@@ -170,7 +170,7 @@ export async function handleFeeds(request, env, path) {
   const boardMatch = path.match(BOARD_FEED);
   if (path !== "/feed.xml" && !boardMatch) return null;
   const board = boardMatch ? boardMatch[1] : null;
-  if (board && !BOARD_VALUES.includes(board)) return plain(request, 404, "Not found.\n");
+  if (board && !BOARD_VALUES.includes(board)) return plain(request, 404, "couldn't find that.\n");
   if (!env.FORUM_DB) return plain(request, 503, "The forum database is not configured.\n", "no-store");
   return cachedDocument(request, await buildFeed(env, origin, board), RSS_TYPE, FEED_CACHE);
 }

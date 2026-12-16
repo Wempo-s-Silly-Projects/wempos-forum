@@ -345,7 +345,7 @@ async function handleProfileReportAdminRoute(request, env, url, path, method) {
         "WHERE id = ? AND status = 'open'",
       ).bind(nowSeconds(), Number(resolveMatch[1])),
     ]);
-    if (Number(resolved[0]?.meta?.changes) !== 1) throw new HttpError(404, "Not found.");
+    if (Number(resolved[0]?.meta?.changes) !== 1) throw new HttpError(404, "couldn't find that.");
     return json({ resolved: true, id: Number(resolveMatch[1]) });
   }
   return null;

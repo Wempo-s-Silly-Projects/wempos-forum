@@ -1,3 +1,23 @@
+// Copyright 2026 ItsWempo
+//
+// This file is part of Wempo's Forum.
+//
+// Wempo's Forum is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the
+// GNU Affero General Public License along with this program.  If not,
+// see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 ItsWempo
+
 // Project Designer — experience/http
 // The response/error/dispatch vocabulary, extracted from wempos-forum's
 // api/core/http.mjs + worker.mjs's api chain (GooberCord carries the same
@@ -38,7 +58,6 @@ export class HttpError extends Error {
 }
 
 export const MAX_JSON_BYTES = 16 * 1024;
-const TURNSTILE_TOKEN_MAX_LENGTH = 2048;
 
 // sha256Hex: the same identity-hashing the apps' crypto leaf performs
 // (crypto.subtle digest, hex-encoded). Rate-limiter keys arrive normalized;
@@ -98,7 +117,7 @@ export function dispatch(handlers, after = null) {
       if (response) return response;
     }
     if (after) return after(request, env, url, path, method, ctx);
-    throw new HttpError(404, "Not found.");
+    throw new HttpError(404, "couldn't find that.");
   };
 }
 
@@ -160,7 +179,7 @@ export function makeHttp({
     const key = await sha256Hex(identity);
     const { success } = await limiter.limit({ key });
     if (!success) {
-      throw new HttpError(429, "Too many requests. Please wait a little and try again.", {
+      throw new HttpError(429, "whoa, slow down a little! wait a sec and try again.", {
         "Retry-After": "60",
       });
     }
@@ -173,14 +192,14 @@ export function makeHttp({
   // point of view. The message stays the pair's literal.
   function requireMutationApplied(result) {
     if (Number(result?.meta?.changes) !== 1) {
-      throw new HttpError(403, "This account is currently banned.");
+      throw new HttpError(403, "this account is banned right now.");
     }
     return result;
   }
 
   async function readLimitedBody(request, maximum) {
     const declared = Number(request.headers.get("Content-Length") || 0);
-    if (declared > maximum) throw new HttpError(413, "That upload is too large.");
+    if (declared > maximum) throw new HttpError(413, "that upload is too big.");
     const reader = request.body && request.body.getReader ? request.body.getReader() : null;
     if (!reader) return new Uint8Array();
     const chunks = [];
@@ -198,7 +217,7 @@ export function makeHttp({
             cancelError && cancelError.name ? cancelError.name : "UnknownError",
           );
         }
-        throw new HttpError(413, "That upload is too large.");
+        throw new HttpError(413, "that upload is too big.");
       }
       chunks.push(part.value);
     }

@@ -304,7 +304,7 @@ export async function assertNotBanned(env, userId) {
     "SELECT id FROM bans WHERE user_id = ? AND revoked_at IS NULL " +
       "AND (expires_at IS NULL OR expires_at > ?) LIMIT 1",
   ).bind(userId, nowSeconds()).first();
-  if (activeBan) throw new HttpError(403, "This account is currently banned.");
+  if (activeBan) throw new HttpError(403, "this account is banned right now.");
 }
 
 // Moderation v4: an active, unacknowledged warning blocks publishing and

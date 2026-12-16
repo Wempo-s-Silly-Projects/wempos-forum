@@ -244,7 +244,7 @@ async function handleRegistrationRoute(request, env, url, path, method) {
     }
     const user = await storeUser(env, credentials, "member");
     const session = await createSession(request, env, Number(user.id), guest.tokenHash, true);
-    if (!session) throw new HttpError(403, "This account is currently banned.");
+    if (!session) throw new HttpError(403, "this account is banned right now.");
     return json({ user: publicUser(user), csrfToken: session.csrfToken }, 201, { "Set-Cookie": session.setCookie });
   }
   return null;
@@ -280,7 +280,7 @@ async function handleLoginRoute(request, env, url, path, method) {
     // Bans surface BEFORE the 2FA branch — a banned 2FA member must see the
     // ban screen without any code work (requireUnbanned keeps re-checking on
     // the session step, so a ban landing after this point still blocks it).
-    const bannedMessage = "This account is currently banned.";
+    const bannedMessage = "this account is banned right now.";
     const activeBan = await db.prepare(
       "SELECT b.reason, b.expires_at, c.public_id AS case_public_id FROM bans b " +
         "LEFT JOIN mod_cases c ON c.id = b.case_id WHERE b.user_id = ? AND b.revoked_at IS NULL " +
@@ -311,7 +311,7 @@ async function handleLoginRoute(request, env, url, path, method) {
       return json({ totpRequired: true, challenge }, 200);
     }
     const session = await createSession(request, env, Number(user.id), guest.tokenHash, true);
-    if (!session) throw new HttpError(403, "This account is currently banned.");
+    if (!session) throw new HttpError(403, "this account is banned right now.");
     return json({ user: publicUser(user), csrfToken: session.csrfToken }, 200, { "Set-Cookie": session.setCookie });
   }
   return null;

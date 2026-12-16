@@ -31,16 +31,15 @@
 // Staff never lose desk visibility: every read-path check bypasses for
 // owner/admin viewers (stored-vocabulary roles — publicRole is NOT fed here).
 //
-// Phase-3 Kitskey migration: this vocabulary now LIVES in api/vendor/db.mjs
-// (experience/db's makeBlockGate — byte-identical to the framework source,
-// pinned by tests/vendor-parity.test.mjs). The gate is parameterized by the
+// This vocabulary lives in api/core/db.mjs (makeBlockGate; it was the
+// vendored experience/db file until 2026-12-16). The gate is parameterized by the
 // app: the table name rides config ("blocks", the framework's default —
 // spelled here deliberately so the forum twin shows its parameters), the
 // staff-read bypass rides staffRoles (the framework's "owner"/"admin"
 // default matches the original's two-role check exactly), and the D1 binding
 // is env.FORUM_DB — this repo's own name, already what makeBlockGate uses.
 // Every behavior is the original's: pinned by tests/blocks-module.test.mjs.
-import { makeBlockGate } from "../vendor/db.mjs";
+import { makeBlockGate } from "./db.mjs";
 
 const gate = makeBlockGate({ table: "blocks" });
 

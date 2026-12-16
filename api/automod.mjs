@@ -620,9 +620,9 @@ export async function recordProfileEdit(env, userId) {
 export async function handleAutoModRoutes(request, env, url, path, method) {
   if (path === "/api/admin/automod" && method === "GET") return handleAdminLog(request, env);
   if (path !== "/api/automod" && !path.startsWith("/api/automod/")) return null;
-  if (!automodEnabled(env)) throw new HttpError(404, "Not found.");
+  if (!automodEnabled(env)) throw new HttpError(404, "couldn't find that.");
   await requireAutoModKey(request, env);
   if (path === "/api/automod/queue" && method === "GET") return handleQueue(request, env, url);
   if (path === "/api/automod/action" && method === "POST") return handleAction(request, env);
-  throw new HttpError(404, "Not found.");
+  throw new HttpError(404, "couldn't find that.");
 }

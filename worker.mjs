@@ -20,7 +20,7 @@
 
 import { HttpError, json, secureResponse, securityHeaders, unconditional } from "./api/core/http.mjs";
 import { STATIC_HTML_PAGES } from "./constants.mjs";
-import { dispatch, errorReply } from "./api/vendor/http.mjs";
+import { dispatch, errorReply } from "./api/core/http-base.mjs";
 import { codedErrorReply } from "./api/core/error-codes.mjs";
 import { handleAuthRoutes } from "./api/session.mjs";
 import { handlePostRoutes } from "./api/posts.mjs";

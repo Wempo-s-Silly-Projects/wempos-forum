@@ -588,7 +588,7 @@ test("every fun.* key is one contiguous block in en.json and present in every lo
 });
 
 test("the CSP and Permissions-Policy are unchanged (no camera, no new origins)", () => {
-  const http = read("api/vendor/http.mjs");
+  const http = read("api/core/http-base.mjs");
   assert.match(http, /"Permissions-Policy", "camera=\(\), microphone=\(\), geolocation=\(\)"/);
   assert.match(http, /script-src 'self' https:\/\/challenges\.cloudflare\.com; style-src 'self'; /);
 });

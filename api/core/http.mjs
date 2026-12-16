@@ -22,10 +22,9 @@
 // the security-header set, rate limiting, bounded
 // body reading, and field validation.
 //
-// Phase-1 Kitskey migration: the error/response/rate-limit vocabulary now
-// LIVES in api/vendor/http.mjs (byte-identical to the framework's
-// experience/http.mjs — pinned by tests/vendor-parity.test.mjs; the file is
-// the framework's, not an app-owned copy). This leaf re-exports that surface
+// The error/response/rate-limit vocabulary lives in api/core/http-base.mjs
+// (the vendored experience/http file until 2026-12-16, app-owned since).
+// This leaf re-exports that surface
 // unchanged so every api module imports exactly the way it did — public
 // signatures and messages never moved — and keeps the app-side pieces: the
 // App CSP adjustments and the forum's limiter binding map (the CAPTCHA
@@ -42,7 +41,7 @@ import {
   json as vendorJson,
   makeHttp,
   securityHeaders as vendorSecurityHeaders,
-} from "../vendor/http.mjs";
+} from "./http-base.mjs";
 
 // The vendored surface, unchanged; since phase 2, worker.mjs consumes errorReply
 // and dispatch from here (the vendor import is theirs — one classifier, one
@@ -197,4 +196,4 @@ export const secureResponse = app.secureResponse;
 // Phase-4: the conditional-get force-200 trade (documents only) is the
 // framework verbatim — re-exported so worker.mjs's static branch keeps its
 // exact call shape.
-export { unconditional, isDocumentRequest } from "../vendor/http.mjs";
+export { unconditional, isDocumentRequest } from "./http-base.mjs";

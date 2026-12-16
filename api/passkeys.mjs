@@ -257,7 +257,7 @@ async function signInVerify(request, env, url) {
   await assertMaintenanceLoginAllowed(env, userId);
   // requireUnbanned: createSession refuses a banned member atomically.
   const session = await createSession(request, env, userId, guest.tokenHash, true);
-  if (!session) throw new HttpError(403, "This account is currently banned.");
+  if (!session) throw new HttpError(403, "this account is banned right now.");
   return json({ user: publicUser(user), csrfToken: session.csrfToken }, 200, { "Set-Cookie": session.setCookie });
 }
 
@@ -276,7 +276,7 @@ export async function handlePasskeyRoutes(request, env, url, path, method) {
     const session = await requireUser(request, env);
     const removed = await env.FORUM_DB.prepare("DELETE FROM passkeys WHERE id = ? AND user_id = ?")
       .bind(Number(removeMatch[1]), session.user.id).run();
-    if (Number(removed.meta?.changes) !== 1) throw new HttpError(404, "Not found.");
+    if (Number(removed.meta?.changes) !== 1) throw new HttpError(404, "couldn't find that.");
     return json({ removed: true });
   }
   if (path === "/api/auth/passkey/options" && method === "POST") return signInOptions(request, env, url);
