@@ -25,7 +25,10 @@
   /* Corner style (v2.5): round by default; [data-corners="square"] flips it. */
   --button-radius: 0.45rem 0.65rem 0.4rem 0.55rem;
   accent-color: var(--green);
-  font-family: "Forum Emoji", "Trebuchet MS", "Segoe UI", "Noto Sans Ethiopic", "Kefa", "Nyala", "Ebrima", sans-serif;
+  /* Comic Neue + the fallback chain in /fonts/forum/forum-font.css, which
+     gives every Unicode character a glyph (pnpm forumfont:build). */
+  --forum-font: "Forum Emoji", "Comic Neue", "Comic Relief", "Comic Sans MS", "Chalkboard SE", "Trebuchet MS", "Segoe UI", "Noto Sans Ethiopic", "Kefa", "Nyala", "Ebrima", "Forum Historic", "Forum Unifont", "Forum Last Resort", cursive;
+  font-family: var(--forum-font);
   color: var(--ink);
   background: var(--desk);
   font-synthesis: none;
@@ -285,7 +288,7 @@ a:hover {
   align-items: center;
   gap: 0.6rem;
   color: var(--ink);
-  font-family: "Forum Emoji", "Comic Sans MS", "Chalkboard SE", "Trebuchet MS", cursive;
+  font-family: var(--forum-font);
   font-size: 1.12rem;
   font-weight: 700;
   text-decoration: none;
@@ -354,7 +357,7 @@ a:hover {
 
 .page-heading {
   margin: 0;
-  font-family: "Forum Emoji", "Comic Sans MS", "Chalkboard SE", "Trebuchet MS", cursive;
+  font-family: var(--forum-font);
   font-size: clamp(1.75rem, 5vw, 2.35rem);
   letter-spacing: -0.035em;
   line-height: 1.2;
@@ -400,7 +403,7 @@ a:hover {
 .personal-intro h1 {
   margin: 0;
   color: var(--green-title);
-  font-family: "Forum Emoji", "Comic Sans MS", "Chalkboard SE", "Trebuchet MS", cursive;
+  font-family: var(--forum-font);
   font-size: clamp(2rem, 6vw, 2.75rem);
   letter-spacing: -0.045em;
   line-height: 1.15;
@@ -452,7 +455,7 @@ a:hover {
   inset-inline-end: 1.2rem;
   bottom: 1rem;
   color: var(--coral);
-  font-family: "Forum Emoji", "Comic Sans MS", "Chalkboard SE", cursive;
+  font-family: var(--forum-font);
   font-size: 1.45rem;
   font-weight: 700;
   transform: rotate(8deg);
@@ -476,7 +479,7 @@ a:hover {
 .panel h2,
 .panel h3 {
   margin-top: 0;
-  font-family: "Forum Emoji", "Comic Sans MS", "Chalkboard SE", "Trebuchet MS", cursive;
+  font-family: var(--forum-font);
   letter-spacing: -0.025em;
 }
 
@@ -965,7 +968,7 @@ dialog::backdrop {
 
 dialog h2 {
   margin-top: 0;
-  font-family: "Forum Emoji", "Comic Sans MS", "Chalkboard SE", "Trebuchet MS", cursive;
+  font-family: var(--forum-font);
 }
 
 .visually-hidden {
@@ -4076,7 +4079,7 @@ mark.search-hit {
    disclosure used to be. */
 .settings-group[hidden] { display: none; }
 .settings-group-title {
-  font-family: "Forum Emoji", "Comic Sans MS", "Chalkboard SE", "Trebuchet MS", cursive;
+  font-family: var(--forum-font);
   font-size: 1.35rem;
   margin-block: 0 0.5rem;
   padding-block-end: 0.25rem;
