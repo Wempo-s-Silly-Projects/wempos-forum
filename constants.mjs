@@ -124,6 +124,7 @@ export const RATE_LIMIT_BINDINGS = Object.freeze({
   // The wemposclaude module: a per-member burst bucket on the write tier
   // for tags that would wake the bot (the daily caps live in D1).
   wemposclaude: "WRITE_RATE_LIMITER",
+  wempogpt: "WRITE_RATE_LIMITER",
 });
 
 // The reaction allowlist (posts since v2.0; 1:1 DM messages since v5.44):
@@ -495,6 +496,9 @@ export const SEARCH_FTS_BACKFILL_BATCH = 500;
 // The global cap x 6 = 1,800 Neurons a day, under a fifth of the allocation.
 // Caps count UTC days, the same clock as the allocation. No paid fallback.
 export const WEMPOSCLAUDE_USERNAME = "WemposClaude";
+export const WEMPOGPT_USERNAME = "WempoGPT";
+export const WEMPOGPT_DAILY_GLOBAL_CAP = 30;
+export const WEMPOGPT_DAILY_MEMBER_CAP = 3;
 export const WEMPOSCLAUDE_MODEL = "@cf/ibm-granite/granite-4.0-h-micro";
 export const WEMPOSCLAUDE_FREE_NEURONS_PER_DAY = 10000;
 export const WEMPOSCLAUDE_WORST_CASE_NEURONS_PER_CALL = 6;
@@ -504,3 +508,6 @@ export const WEMPOSCLAUDE_MAX_INPUT_CHARS = 1500;
 export const WEMPOSCLAUDE_MAX_REPLY_CHARS = 1000;
 export const WEMPOSCLAUDE_DAILY_GLOBAL_CAP = 300;
 export const WEMPOSCLAUDE_DAILY_MEMBER_CAP = 10;
+// AutoMod's AI reviews get their own forum-wide daily budget, so they never
+// spend a member's tags or the members' global cap.
+export const WEMPOSCLAUDE_AUTOMOD_DAILY_CAP = 200;

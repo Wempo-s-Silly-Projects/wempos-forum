@@ -1408,6 +1408,8 @@
   "modules.desc.search": "Кашни ҫырӑвӑн ӑшӗнчи сӑмахсене шырӑр.",
   "modules.label.wemposclaude": "WemposClaude пулӑшуҫӑ бот",
   "modules.desc.wemposclaude": "Ӑна палӑртсан хуравлать. Палӑртнӑ текст Cloudflare Workers AI патне каять.",
+  "modules.label.wempogpt": "WempoGPT пулӑшуҫи",
+  "modules.desc.wempogpt": "Пӗтӗмӗшле чатра е уйрӑм DM-ра палӑртсан хуравлать. Контекст вырӑнне ҫав калаҫу кӑна усӑ курать.",
   "admin.section.allReports": "Ҫырнисем",
   "admin.lede.allReports": "Хутшӑнакансем мӗн ҫинчен ҫырнӑ — постсем, профильсем тата калаҫусем.",
   "admin.section.chatDmLog": "Чат тата ЛС ҫырӑвӗ",

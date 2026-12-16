@@ -1408,6 +1408,8 @@
   "modules.desc.search": "Tafuta maneno yaliyo ndani ya kila chapisho.",
   "modules.label.wemposclaude": "Boti msaidizi WemposClaude",
   "modules.desc.wemposclaude": "Hujibu unapoitaja. Maandishi yanayoitaja hutumwa kwa Cloudflare Workers AI.",
+  "modules.label.wempogpt": "Msaidizi WempoGPT",
+  "modules.desc.wempogpt": "Hujibu unapoitaja kwenye mazungumzo ya umma au DM ya faragha. Mazungumzo hayo pekee ndiyo hutumika kama muktadha.",
   "admin.section.allReports": "Ripoti",
   "admin.lede.allReports": "Walichoripoti wanachama — machapisho, wasifu na mazungumzo.",
   "admin.section.chatDmLog": "Kumbukumbu ya mazungumzo na jumbe za moja kwa moja",

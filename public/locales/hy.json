@@ -1408,6 +1408,8 @@
   "modules.desc.search": "Որոնեք բառերը յուրաքանչյուր գրառման ներսում։",
   "modules.label.wemposclaude": "WemposClaude օգնական բոտ",
   "modules.desc.wemposclaude": "Պատասխանում է, երբ նշում են։ Նշված տեքստը գնում է Cloudflare Workers AI։",
+  "modules.label.wempogpt": "WempoGPT օգնական",
+  "modules.desc.wempogpt": "Պատասխանում է, երբ նշում են հանրային չաթում կամ մասնավոր DM-ում։ Որպես համատեքստ օգտագործվում է միայն այդ զրույցը։",
   "admin.section.allReports": "Բողոքներ",
   "admin.lede.allReports": "Ինչի մասին են բողոքել անդամները՝ գրառումներ, պրոֆիլներ և զրույցներ։",
   "admin.section.chatDmLog": "Չաթի և անձնական նամակների մատյան",

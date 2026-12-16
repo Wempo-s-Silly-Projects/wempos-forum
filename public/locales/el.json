@@ -1408,6 +1408,8 @@
   "modules.desc.search": "Αναζητήστε τις λέξεις μέσα σε κάθε ανάρτηση.",
   "modules.label.wemposclaude": "Βοηθητικό bot WemposClaude",
   "modules.desc.wemposclaude": "Απαντά όταν το αναφέρετε. Το κείμενο με την αναφορά στέλνεται στο Cloudflare Workers AI.",
+  "modules.label.wempogpt": "Βοηθός WempoGPT",
+  "modules.desc.wempogpt": "Απαντά όταν το αναφέρετε στη δημόσια συνομιλία ή σε ιδιωτικό DM. Ως πλαίσιο χρησιμοποιείται μόνο εκείνη η συζήτηση.",
   "admin.section.allReports": "Αναφορές",
   "admin.lede.allReports": "Τι ανέφεραν τα μέλη — αναρτήσεις, προφίλ και συνομιλίες.",
   "admin.section.chatDmLog": "Ιστορικό chat και προσωπικών μηνυμάτων",

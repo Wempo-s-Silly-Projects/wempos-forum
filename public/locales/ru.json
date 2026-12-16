@@ -1408,6 +1408,8 @@
   "modules.desc.search": "Ищите слова внутри каждого сообщения.",
   "modules.label.wemposclaude": "Бот-помощник WemposClaude",
   "modules.desc.wemposclaude": "Отвечает, когда его отмечают. Текст с отметкой отправляется в Cloudflare Workers AI.",
+  "modules.label.wempogpt": "Ассистент WempoGPT",
+  "modules.desc.wempogpt": "Отвечает, когда его отмечают в общем чате или личном DM. В качестве контекста используется только эта переписка.",
   "admin.section.allReports": "Жалобы",
   "admin.lede.allReports": "На что пожаловались участники — посты, профили и переписки.",
   "admin.section.chatDmLog": "Журнал чата и ЛС",

@@ -46,6 +46,7 @@ import { postById } from "./core/shapers.mjs";
 import { canViewPost } from "./core/visibility.mjs";
 import { syncSearchPosts } from "./search-index.mjs";
 import { scheduleWemposClaude } from "./wemposclaude.mjs";
+import { scheduleWemposClaudeAutoModReview } from "./automod.mjs";
 
 // Vision first-pass (v3.1): every freshly PENDING direct upload is background-
 // Composer body cap (owner-set): root post AND reply bodies accept at most
@@ -371,6 +372,7 @@ export async function handlePostCreateRoute(request, env, url, path, method) {
     syncSearchPosts(env, request, [postId]);
     // wemposclaude module: a tag answers detached, after the write.
     scheduleWemposClaude(env, request, { kind: "post", id: postId, body: message });
+    scheduleWemposClaudeAutoModReview(env, request, { kind: "post", id: postId });
     return json({ id: postId }, 201);
   }
   return null;

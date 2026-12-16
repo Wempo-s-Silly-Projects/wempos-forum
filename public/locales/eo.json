@@ -1408,6 +1408,8 @@
   "modules.desc.search": "Serĉi la vortojn en ĉiu afiŝo.",
   "modules.label.wemposclaude": "Helpa roboto WemposClaude",
   "modules.desc.wemposclaude": "Respondas kiam etikedita. Etikedita teksto iras al Cloudflare Workers AI.",
+  "modules.label.wempogpt": "Asistanto WempoGPT",
+  "modules.desc.wempogpt": "Respondas kiam etikedita en la publika babilejo aŭ en privata DM. Nur tiu konversacio estas uzata kiel kunteksto.",
   "admin.section.allReports": "Raportoj",
   "admin.lede.allReports": "Kion membroj raportis — afiŝojn, profilojn kaj konversaciojn.",
   "admin.section.chatDmLog": "Protokolo de babilejo kaj rektaj mesaĝoj",

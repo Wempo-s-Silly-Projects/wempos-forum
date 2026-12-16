@@ -1408,6 +1408,8 @@
   "modules.desc.search": "Hanapin ang mga salita sa loob ng bawat post.",
   "modules.label.wemposclaude": "WemposClaude na helper bot",
   "modules.desc.wemposclaude": "Sumasagot kapag na-tag. Ipinapadala ang na-tag na teksto sa Cloudflare Workers AI.",
+  "modules.label.wempogpt": "WempoGPT na assistant",
+  "modules.desc.wempogpt": "Sumasagot kapag na-tag sa pampublikong usapan o sa pribadong DM. Ang usapang iyon lang ang ginagamit bilang konteksto.",
   "admin.section.allReports": "Mga report",
   "admin.lede.allReports": "Ang ini-report ng mga miyembro — mga post, profile at usapan.",
   "admin.section.chatDmLog": "Log ng chat at DM",

@@ -1408,6 +1408,8 @@
   "modules.desc.search": "Szukaj słów wewnątrz każdego wpisu.",
   "modules.label.wemposclaude": "Bot pomocnik WemposClaude",
   "modules.desc.wemposclaude": "Odpowiada, gdy go oznaczysz. Tekst z oznaczeniem trafia do Cloudflare Workers AI.",
+  "modules.label.wempogpt": "Asystent WempoGPT",
+  "modules.desc.wempogpt": "Odpowiada, gdy go oznaczysz na czacie publicznym lub w prywatnej DM. Jako kontekst służy tylko ta rozmowa.",
   "admin.section.allReports": "Zgłoszenia",
   "admin.lede.allReports": "Co zgłosili członkowie — posty, profile i rozmowy.",
   "admin.section.chatDmLog": "Log czatu i wiadomości prywatnych",

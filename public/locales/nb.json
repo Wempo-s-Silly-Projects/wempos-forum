@@ -1408,6 +1408,8 @@
   "modules.desc.search": "Søk etter ordene i hvert innlegg.",
   "modules.label.wemposclaude": "WemposClaude-hjelpebot",
   "modules.desc.wemposclaude": "Svarer når den blir tagget. Tagget tekst sendes til Cloudflare Workers AI.",
+  "modules.label.wempogpt": "WempoGPT-assistent",
+  "modules.desc.wempogpt": "Svarer når den blir tagget i den åpne chatten eller en privat DM. Bare den samtalen brukes som kontekst.",
   "admin.section.allReports": "Rapporter",
   "admin.lede.allReports": "Det medlemmene har rapportert — innlegg, profiler og samtaler.",
   "admin.section.chatDmLog": "Chat- og DM-logg",

@@ -1408,6 +1408,8 @@
   "modules.desc.search": "Sucht nach Wörtern in jedem Beitrag.",
   "modules.label.wemposclaude": "WemposClaude-Hilfsbot",
   "modules.desc.wemposclaude": "Antwortet, wenn er markiert wird. Markierter Text geht an Cloudflare Workers AI.",
+  "modules.label.wempogpt": "WempoGPT-Assistent",
+  "modules.desc.wempogpt": "Antwortet, wenn er im öffentlichen Chat oder in einer privaten DM markiert wird. Nur diese Unterhaltung wird als Kontext genutzt.",
   "admin.section.allReports": "Meldungen",
   "admin.lede.allReports": "Was Mitglieder gemeldet haben – Beiträge, Profile und Unterhaltungen.",
   "admin.section.chatDmLog": "Chat- und DM-Verlauf",

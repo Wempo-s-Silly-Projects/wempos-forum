@@ -1408,6 +1408,8 @@
   "modules.desc.search": "Kërko fjalët brenda çdo postimi.",
   "modules.label.wemposclaude": "Boti ndihmës WemposClaude",
   "modules.desc.wemposclaude": "Përgjigjet kur e etiketoni. Teksti i etiketuar shkon te Cloudflare Workers AI.",
+  "modules.label.wempogpt": "Asistenti WempoGPT",
+  "modules.desc.wempogpt": "Përgjigjet kur e etiketoni në bisedën publike ose në një DM privat. Si kontekst përdoret vetëm ajo bisedë.",
   "admin.section.allReports": "Raportime",
   "admin.lede.allReports": "Çfarë kanë raportuar anëtarët — postime, profile dhe biseda.",
   "admin.section.chatDmLog": "Regjistri i bisedës dhe i mesazheve private",

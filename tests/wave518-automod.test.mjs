@@ -26,8 +26,11 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { makeEnv } from "./helpers/d1.mjs";
-import { call, forgeSession, now, seedPost, seedUser } from "./helpers/seed.mjs";
-import { AUTOMOD_MAX_BAN_HOURS, AUTOMOD_QUEUE_MAX } from "../api/automod.mjs";
+import { call, forgeSession, now, seedBan, seedPost, seedUser } from "./helpers/seed.mjs";
+import {
+  AUTOMOD_MAX_BAN_HOURS, AUTOMOD_NIGHTLY_BATCH_SIZE, AUTOMOD_QUEUE_MAX,
+  runWemposClaudeAutoModReview, runWemposClaudeNightlyAutoMod,
+} from "../api/automod.mjs";
 
 // Obviously fake key — never a real one.
 const FAKE_KEY = "fake-automod-key-for-tests-only-0000";
@@ -415,4 +418,181 @@ test("client: the desk lists DM reports and the AutoMod log, with Restore on liv
   assert.equal(findByClass(queue, "report-queue-reason").textContent, "<b>x</b>");
   assert.equal(findByClass(queue, "button").dataset.action, "resolve-dm-report");
   assert.equal(findByClass(createAutoModLog([], doc), "empty-state").className, "empty-state");
+});
+
+
+test("WemposClaude AutoMod ignores a confidence outside the 0-1 scale", async () => {
+  // Arrange: a model that answers on a percent scale must not count as certain.
+  env.AI = { run: async () => ({ response: JSON.stringify({
+    decision: "review", confidence: 95, category: "spam", reason: "Looks promotional",
+  }) }) };
+  db.prepare("INSERT OR REPLACE INTO instance_modules (id, enabled, updated_at, updated_by) VALUES ('wemposclaude', 1, ?, NULL)").run(now());
+  const postId = seedPost(db, { authorId: member, body: "an ordinary post" });
+
+  // Act
+  const result = await runWemposClaudeAutoModReview(env, new Request("https://forum.test"), { kind: "post", id: postId });
+
+  // Assert
+  assert.equal(result, "clear-or-uncertain");
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM automod_actions WHERE target_id = ?").get(postId).n, 0);
+});
+
+test("WemposClaude performs high-confidence AutoMod triage inside the Worker", async () => {
+  const calls = [];
+  env.AI = { run: async (model, input) => {
+    calls.push({ model, input });
+    return { response: JSON.stringify({
+      decision: "review", confidence: 0.99, category: "spam", reason: "Repeated promotional spam",
+    }) };
+  } };
+  db.prepare("INSERT INTO instance_modules (id, enabled, updated_at, updated_by) VALUES ('wemposclaude', 1, ?, NULL)").run(now());
+  const postId = seedPost(db, { authorId: member, body: "repeated promotional content" });
+  const result = await runWemposClaudeAutoModReview(env, new Request("https://forum.test"), { kind: "post", id: postId });
+  assert.equal(result, "reported");
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].model, "@cf/ibm-granite/granite-4.0-h-micro");
+  const row = db.prepare("SELECT actor, action, target_type, target_id FROM automod_actions").get();
+  assert.equal(row.actor, "AutoMod");
+  assert.equal(row.action, "report");
+  assert.equal(row.target_type, "post");
+  assert.equal(Number(row.target_id), postId);
+});
+
+test("WemposClaude AutoMod skips staff and leaves uncertain content alone", async () => {
+  const calls = [];
+  env.AI = { run: async (model, input) => {
+    calls.push({ model, input });
+    return { response: JSON.stringify({
+      decision: "allow", confidence: 0.98, category: "none", reason: "No clear issue",
+    }) };
+  } };
+  db.prepare("INSERT INTO instance_modules (id, enabled, updated_at, updated_by) VALUES ('wemposclaude', 1, ?, NULL)").run(now());
+  const staffPost = seedPost(db, { authorId: owner, body: "staff message" });
+  assert.equal(await runWemposClaudeAutoModReview(env, new Request("https://forum.test"), {
+    kind: "post", id: staffPost,
+  }), "not-eligible");
+  const memberPost = seedPost(db, { authorId: member, body: "ordinary conversation" });
+  assert.equal(await runWemposClaudeAutoModReview(env, new Request("https://forum.test"), {
+    kind: "post", id: memberPost,
+  }), "clear-or-uncertain");
+  assert.equal(calls.length, 1);
+  assert.equal(logRows().length, 0);
+});
+
+test("nightly sweep reviews bounded public posts and Chatroom messages, never private DMs", async () => {
+  const calls = [];
+  env.AI = { run: async (model, input) => {
+    calls.push({ model, input });
+    return { response: JSON.stringify({
+      decision: "allow", confidence: 0.99, category: "none", reason: "No clear issue",
+    }) };
+  } };
+  db.prepare("INSERT INTO instance_modules (id, enabled, updated_at, updated_by) VALUES ('wemposclaude', 1, ?, NULL)").run(now());
+
+  for (let i = 0; i < 6; i += 1) {
+    seedPost(db, { authorId: member, body: "public post " + i });
+  }
+  db.prepare("INSERT INTO chat_messages (user_id, body, created_at) VALUES (?, ?, ?)")
+    .run(member, "public Chatroom message", now());
+  const threadId = seedThread(member, other);
+  seedDm(threadId, member, "private DM text must never enter AutoMod");
+
+  const first = await runWemposClaudeNightlyAutoMod(env);
+  assert.equal(first.attempted, AUTOMOD_NIGHTLY_BATCH_SIZE);
+  assert.equal(first.candidates, AUTOMOD_NIGHTLY_BATCH_SIZE);
+  assert.equal(calls.length, AUTOMOD_NIGHTLY_BATCH_SIZE);
+  assert.equal(calls.some((call) => JSON.stringify(call.input).includes("private DM text must never enter AutoMod")), false);
+
+  const second = await runWemposClaudeNightlyAutoMod(env);
+  assert.equal(second.attempted, 2);
+  assert.equal(calls.length, 7);
+
+  const markers = db.prepare("SELECT source_kind, source_id FROM wemposclaude_replies WHERE source_id < 0").all();
+  assert.equal(markers.length, 7);
+  assert.ok(markers.every((row) => ["post", "chat"].includes(row.source_kind)));
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM ai_dm_replies").get().n, 0);
+});
+
+test("nightly sweep still reviews a member who used all their WemposClaude tags", async () => {
+  const calls = [];
+  env.AI = { run: async (model, input) => {
+    calls.push({ model, input });
+    return { response: JSON.stringify({
+      decision: "allow", confidence: 0.99, category: "none", reason: "No clear issue",
+    }) };
+  } };
+  db.prepare("INSERT INTO instance_modules (id, enabled, updated_at, updated_by) VALUES ('wemposclaude', 1, ?, NULL)").run(now());
+  const day = Math.floor(now() / 86400);
+  for (let i = 0; i < 10; i += 1) {
+    db.prepare("INSERT INTO ai_dm_replies (source_kind, source_id, agent_key, requester_id, day) VALUES ('dm', ?, 'wemposclaude', ?, ?)")
+      .run(90000 + i, member, day);
+  }
+  const busyPost = seedPost(db, { authorId: member, body: "author used every tag" });
+  const otherPost = seedPost(db, { authorId: other, body: "other author" });
+
+  const result = await runWemposClaudeNightlyAutoMod(env);
+  assert.equal(result.attempted, 2);
+  assert.equal(calls.length, 2);
+  const markers = db.prepare("SELECT source_id FROM wemposclaude_replies WHERE source_id < 0").all();
+  assert.ok(markers.some((row) => Number(row.source_id) === -busyPost));
+  assert.ok(markers.some((row) => Number(row.source_id) === -otherPost));
+});
+
+test("AutoMod review obeys the visibility law: hidden ancestors and banned authors stay out", async () => {
+  const calls = [];
+  env.AI = { run: async (model, input) => {
+    calls.push({ model, input });
+    return { response: JSON.stringify({
+      decision: "allow", confidence: 0.99, category: "none", reason: "No clear issue",
+    }) };
+  } };
+  db.prepare("INSERT INTO instance_modules (id, enabled, updated_at, updated_by) VALUES ('wemposclaude', 1, ?, NULL)").run(now());
+  const banned = await seedUser(db, { username: "banned1" });
+  const hiddenRoot = seedPost(db, { authorId: other, body: "HIDDENROOT", visibility: "hidden" });
+  const orphanReply = seedPost(db, { authorId: member, body: "UNDERHIDDEN reply", parentId: hiddenRoot });
+  seedPost(db, { authorId: banned, body: "BANNEDPOST" });
+  db.prepare("INSERT INTO chat_messages (user_id, body, created_at) VALUES (?, ?, ?)").run(banned, "BANNEDCHAT", now());
+  seedBan(db, banned);
+  const visible = seedPost(db, { authorId: member, body: "VISIBLEPOST" });
+
+  const result = await runWemposClaudeNightlyAutoMod(env);
+  assert.equal(result.candidates, 1);
+  assert.equal(calls.length, 1);
+  assert.match(calls[0].input.messages[1].content, /VISIBLEPOST/);
+  const markers = db.prepare("SELECT source_id FROM wemposclaude_replies WHERE source_id < 0").all();
+  assert.deepEqual(markers.map((row) => -Number(row.source_id)), [visible]);
+  assert.equal(await runWemposClaudeAutoModReview(env, null, { kind: "post", id: orphanReply }), "not-eligible");
+  const bannedChat = db.prepare("SELECT id FROM chat_messages WHERE body = 'BANNEDCHAT'").get().id;
+  assert.equal(await runWemposClaudeAutoModReview(env, null, { kind: "chat", id: Number(bannedChat) }), "not-eligible");
+  assert.equal(calls.length, 1);
+});
+
+test("a failed AutoMod review stays retryable once, keeps its quota row, then goes terminal", async () => {
+  let fail = 2;
+  let calls = 0;
+  env.AI = { run: async () => {
+    calls += 1;
+    if (fail > 0) { fail -= 1; throw new Error("model unavailable"); }
+    return { response: JSON.stringify({ decision: "allow", confidence: 0.99, category: "none", reason: "ok" }) };
+  } };
+  db.prepare("INSERT INTO instance_modules (id, enabled, updated_at, updated_by) VALUES ('wemposclaude', 1, ?, NULL)").run(now());
+  const postId = seedPost(db, { authorId: member, body: "RETRYME" });
+  const quota = () => db.prepare("SELECT COUNT(*) AS n FROM wemposclaude_replies WHERE requester_id = ?").get(member).n;
+
+  const first = await runWemposClaudeNightlyAutoMod(env);
+  assert.equal(first.failed, 1);
+  assert.equal(quota(), 1, "the model call stays counted");
+  const second = await runWemposClaudeNightlyAutoMod(env);
+  assert.equal(second.candidates, 1, "one retry after a failure");
+  assert.equal(second.failed, 1);
+  assert.equal(quota(), 2);
+  const third = await runWemposClaudeNightlyAutoMod(env);
+  assert.equal(third.candidates, 0, "a second failure is terminal");
+  assert.equal(calls, 2);
+
+  fail = 0;
+  const other2 = seedPost(db, { authorId: other, body: "OKAY" });
+  assert.equal(await runWemposClaudeAutoModReview(env, null, { kind: "post", id: other2 }), "clear-or-uncertain");
+  assert.equal((await runWemposClaudeNightlyAutoMod(env)).candidates, 0, "a finished review is never re-run");
+  assert.ok(postId > 0);
 });

@@ -1408,6 +1408,8 @@
   "modules.desc.search": "हर पोस्ट के अंदर के शब्द खोजें।",
   "modules.label.wemposclaude": "WemposClaude सहायक बॉट",
   "modules.desc.wemposclaude": "टैग करने पर जवाब देता है। टैग किया गया टेक्स्ट Cloudflare Workers AI को जाता है।",
+  "modules.label.wempogpt": "WempoGPT सहायक",
+  "modules.desc.wempogpt": "सार्वजनिक चैट या निजी DM में टैग करने पर जवाब देता है। संदर्भ के लिए सिर्फ़ उसी बातचीत का इस्तेमाल होता है।",
   "admin.section.allReports": "रिपोर्ट",
   "admin.lede.allReports": "सदस्यों ने क्या रिपोर्ट किया — पोस्ट, प्रोफ़ाइल और बातचीत।",
   "admin.section.chatDmLog": "चैट और DM लॉग",

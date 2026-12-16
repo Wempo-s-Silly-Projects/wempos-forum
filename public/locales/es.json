@@ -1408,6 +1408,8 @@
   "modules.desc.search": "Busca las palabras dentro de cada publicación.",
   "modules.label.wemposclaude": "Bot de ayuda WemposClaude",
   "modules.desc.wemposclaude": "Responde cuando lo mencionan. El texto con la mención va a Cloudflare Workers AI.",
+  "modules.label.wempogpt": "Asistente WempoGPT",
+  "modules.desc.wempogpt": "Responde cuando lo mencionan en el chat público o en un DM privado. Solo se usa esa conversación como contexto.",
   "admin.section.allReports": "Reportes",
   "admin.lede.allReports": "Lo que han reportado los miembros: publicaciones, perfiles y conversaciones.",
   "admin.section.chatDmLog": "Registro de chat y MD",

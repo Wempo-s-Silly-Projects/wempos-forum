@@ -1408,6 +1408,8 @@
   "modules.desc.search": "Sarej ol wod insaed long evri pos.",
   "modules.label.wemposclaude": "WemposClaude bot blong helpem",
   "modules.desc.wemposclaude": "Hem i ansa taem yu tagem hem. Toktok ia i go long Cloudflare Workers AI.",
+  "modules.label.wempogpt": "WempoGPT asistan",
+  "modules.desc.wempogpt": "Hem i ansa taem yu tagem hem long jat blong evriwan o long wan praevet DM. Hem i yusum toktok ia nomo.",
   "admin.section.allReports": "Ripot",
   "admin.lede.allReports": "Wanem ol memba oli ripotem — pos, profael mo toktok.",
   "admin.section.chatDmLog": "Rekod blong jat mo DM",

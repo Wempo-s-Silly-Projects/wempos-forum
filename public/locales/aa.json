@@ -1408,6 +1408,8 @@
   "modules.desc.search": "Inkih maxcoocal addal tan qangaxa geyto.",
   "modules.label.wemposclaude": "WemposClaude caalat bot",
   "modules.desc.wemposclaude": "Tagisime waqdi kaa celsa. Tagisime qangaxa Cloudflare Workers AI fan gexa.",
+  "modules.label.wempogpt": "WempoGPT caalat",
+  "modules.desc.wempogpt": "Yab kee qaxih DM addat tagisime waqdi kaa celsa. Tagisime yab inkih gexa.",
   "admin.section.allReports": "Cabsi",
   "admin.lede.allReports": "Wakkaytit cabseh tan — kitbatih, profaylih kee yab.",
   "admin.section.chatDmLog": "Yab kee sirrih farmoh yab",

@@ -1408,6 +1408,8 @@
   "modules.desc.search": "Hwehwɛ nsɛmfua a ɛwɔ nkrataa biara mu.",
   "modules.label.wemposclaude": "WemposClaude boafo bot",
   "modules.desc.wemposclaude": "Ɛma mmuae bere a wɔde ne din to so. Nsɛm no kɔ Cloudflare Workers AI.",
+  "modules.label.wempogpt": "WempoGPT boafo",
+  "modules.desc.wempogpt": "Ɛma mmuae bere a wɔde ne din to so wɔ nkɔmmɔ a obiara hu anaa DM a ɛyɛ kokoam mu. Nkɔmmɔ no nko ara na ɛde di dwuma.",
   "admin.section.allReports": "Amanneɛbɔ",
   "admin.lede.allReports": "Deɛ akuomufoɔ bɔɔ amanneɛ — nkyerɛwee, profaele ne nkɔmmɔbɔ.",
   "admin.section.chatDmLog": "Nkɔmmɔ ne nkra kokoam nkrataa",

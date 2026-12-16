@@ -1408,6 +1408,8 @@
   "modules.desc.search": "Aliga' i fino' gi halom kada mensåhi.",
   "modules.label.wemposclaude": "WemposClaude bot ayudante",
   "modules.desc.wemposclaude": "Manoppe yanggen ma tag gue'. I tinige' ni ma tag mamaila' guatu gi Cloudflare Workers AI.",
+  "modules.label.wempogpt": "Ayudante WempoGPT",
+  "modules.desc.wempogpt": "Manoppe yanggen ma tag gue' gi publiko na chat pat gi privåo na DM. Ayu ha' na kombetsasion ma usa.",
   "admin.section.allReports": "Rimiti siha",
   "admin.lede.allReports": "Håfa i membro siha ma rimiti — mensåhi, profile yan kombetsasion.",
   "admin.section.chatDmLog": "Chat yan DM log",

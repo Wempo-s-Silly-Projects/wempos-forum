@@ -1408,6 +1408,8 @@
   "modules.desc.search": "Otsi sõnu iga postituse seest.",
   "modules.label.wemposclaude": "Abibott WemposClaude",
   "modules.desc.wemposclaude": "Vastab, kui teda märgitakse. Märgitud tekst saadetakse Cloudflare Workers AI-le.",
+  "modules.label.wempogpt": "WempoGPT abiline",
+  "modules.desc.wempogpt": "Vastab, kui teda märgitakse avalikus vestluses või privaatses DM-is. Kontekstina kasutatakse ainult seda vestlust.",
   "admin.section.allReports": "Kaebused",
   "admin.lede.allReports": "Millest liikmed teatasid — postitused, profiilid ja vestlused.",
   "admin.section.chatDmLog": "Vestluse ja otsesõnumite logi",

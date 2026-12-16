@@ -1408,6 +1408,8 @@
   "modules.desc.search": "ᓂᑐᓇ ᐲᑭᐢᑵᐏᓇ ᐲᐦᒑᔨᕽ ᑲᐦᑭᔭᐤ ᒪᓯᓇᐦᐃᑲᐣ᙮",
   "modules.label.wemposclaude": "WemposClaude ᐑᒋᐦᐃᐍᐏᐊᑐᐢᑫᐏᐋᐸᒋᐦᒋᑲᐣ",
   "modules.desc.wemposclaude": "ᓇᐢᑵᐘᓯᐦᑕᒼ ᐃᐢᐲ ᑳᐑᐦᐃᑯᐟ᙮ ᒪᓯᓇᐦᐃᑫᐏᐣ ᑳᐑᐦᐃᑯᐟ ᐃᑐᐦᑌᐤ Cloudflare Workers AI ᐃᓯ᙮",
+  "modules.label.wempogpt": "WempoGPT ᐑᒋᐦᐃᐍᐤ",
+  "modules.desc.wempogpt": "ᓇᐢᑵᐘᓯᐦᑕᒼ ᐃᐢᐲ ᑳᐑᐦᐃᑯᐟ ᒥᓯᐁᑲᓇᑲ ᐲᑭᐢᒁᑐᐏᓇ ᑭᒋ ᑲᐦᑭᒥᑲᐣ DM ᐃᐦᑕ᙮ ᐊᐘ ᐲᑭᐢᒁᑐᐏᐣ ᐯᔭᑯ ᐋᐸᒋᐦᑖᐤ᙮",
   "admin.section.allReports": "ᐑᐦᑕᒫᑫᐏᓇ",
   "admin.lede.allReports": "ᑖᓂᓯ ᐑᒉᐚᑲᓇᐠ ᑳᐑᐦᑕᒫᑫᒋᐠ — ᒪᓯᓇᐦᐃᑲᓇ, ᐃᓯᓈᑯᓯᐏᓇ ᐁᑿ ᐲᑭᐢᒁᑐᐏᓇ᙮",
   "admin.section.chatDmLog": "ᐲᑭᐢᒁᑐᐏᐣ ᐁᑿ DM ᒪᓯᓇᐦᐃᑫᐏᐣ",

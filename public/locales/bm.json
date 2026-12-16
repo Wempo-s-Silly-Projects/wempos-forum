@@ -1408,6 +1408,8 @@
   "modules.desc.search": "Kumaden minnu bɛ sɛbɛn kelen-kelen bɛɛ kɔnɔ, olu ɲini.",
   "modules.label.wemposclaude": "WemposClaude dɛmɛbaga bot",
   "modules.desc.wemposclaude": "A bɛ jaabi di ni i y'a tɔgɔ fɔ. O sɛbɛn bɛ taa Cloudflare Workers AI fɛ.",
+  "modules.label.wempogpt": "WempoGPT dɛmɛbaga",
+  "modules.desc.wempogpt": "A bɛ jaabi di ni i y'a tɔgɔ fɔ jamana baro la walima DM gundolen kɔnɔ. O baro dɔrɔn de bɛ kɛ a sinsin ye.",
   "admin.section.allReports": "Jalakiw",
   "admin.lede.allReports": "Tɔndenw ye min jalaki — sɛbɛnw, profili ani kumakanw.",
   "admin.section.chatDmLog": "Baro ani cikan gundolenw sɛbɛnnen",

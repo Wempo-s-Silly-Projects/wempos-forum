@@ -1408,6 +1408,8 @@
   "modules.desc.search": "Анҵамҭа зегьы рҿы ажәақәа рыԥшаара.",
   "modules.label.wemposclaude": "WemposClaude ацхыраара-бот",
   "modules.desc.wemposclaude": "Иахьагәаҭаз аҭак ақәнаҵоит. Атекст Cloudflare Workers AI ахь ицоит.",
+  "modules.label.wempogpt": "WempoGPT ацхыраага",
+  "modules.desc.wempogpt": "Еиуеиԥшым ачат ма аҷыдатә DM аҟны иахьагәаҭаз аҭак ақәнаҵоит. Уи иахьагәаҭаз ачат мацара ахархәара амоуп.",
   "admin.section.allReports": "Агәырҩақәа",
   "admin.lede.allReports": "Алахәылацәа ирыгәырҩаз — аҭыжьымҭақәа, апрофильқәа, аицәажәарақәа.",
   "admin.section.chatDmLog": "Ачати ахатәы ацҳамҭақәеи ржурнал",

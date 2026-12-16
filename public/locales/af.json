@@ -1408,6 +1408,8 @@
   "modules.desc.search": "Soek die woorde in elke plasing.",
   "modules.label.wemposclaude": "WemposClaude-hulpbot",
   "modules.desc.wemposclaude": "Antwoord wanneer dit gemerk word. Gemerkte teks gaan na Cloudflare Workers AI.",
+  "modules.label.wempogpt": "WempoGPT-assistent",
+  "modules.desc.wempogpt": "Antwoord wanneer dit in die openbare klets of 'n privaat DM gemerk word. Slegs daardie gesprek word as konteks gebruik.",
   "admin.section.allReports": "Verslae",
   "admin.lede.allReports": "Wat lede gerapporteer het — plasings, profiele en gesprekke.",
   "admin.section.chatDmLog": "Klets- en privaatboodskaplog",

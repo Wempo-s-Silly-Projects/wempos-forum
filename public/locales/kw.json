@@ -1408,6 +1408,8 @@
   "modules.desc.search": "Hwila an geryow a-ji dhe bub messach.",
   "modules.label.wemposclaude": "Bot gweres WemposClaude",
   "modules.desc.wemposclaude": "Ow korthybi pan vydh tagys. Tekst tagys a dhe Cloudflare Workers AI.",
+  "modules.label.wempogpt": "Gweresor WempoGPT",
+  "modules.desc.wempogpt": "Ow korthybi pan vydh tagys y'n keskows poblek po yn DM privedh. Yn unnik an keskows na a vydh devnydhys avel kettestenn.",
   "admin.section.allReports": "Derivadow",
   "admin.lede.allReports": "An pyth a dherivas esely — messajys, profilys ha keskowsow.",
   "admin.section.chatDmLog": "Kovskrif keskows ha messajys dyrekt",

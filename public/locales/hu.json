@@ -1408,6 +1408,8 @@
   "modules.desc.search": "Keresés a szavakra minden bejegyzésen belül.",
   "modules.label.wemposclaude": "WemposClaude segítő bot",
   "modules.desc.wemposclaude": "Válaszol, ha megjelölik. A megjelölő szöveg a Cloudflare Workers AI-hoz kerül.",
+  "modules.label.wempogpt": "WempoGPT asszisztens",
+  "modules.desc.wempogpt": "Válaszol, ha megjelölik a nyilvános csevegésben vagy egy privát DM-ben. Kontextusként csak azt a beszélgetést használja.",
   "admin.section.allReports": "Jelentések",
   "admin.lede.allReports": "Amit a tagok jelentettek — bejegyzések, profilok és beszélgetések.",
   "admin.section.chatDmLog": "Csevegés- és privátüzenet-napló",

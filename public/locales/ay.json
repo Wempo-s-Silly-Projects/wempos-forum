@@ -1408,6 +1408,8 @@
   "modules.desc.search": "Sapa qillqatan arunakap thaqhaña.",
   "modules.label.wemposclaude": "WemposClaude yanapiri bot",
   "modules.desc.wemposclaude": "Sutip qillqt'atanxa jaysi. Uka qillqatax Cloudflare Workers AI ukar saraski.",
+  "modules.label.wempogpt": "WempoGPT yanapiri",
+  "modules.desc.wempogpt": "Taqinitak aruskipt'awinsa jan ukax sapa DM ukansa sutip qillqt'atanxa jaysi. Uka aruskipt'awikiw apnaqasi.",
   "admin.section.allReports": "Qhanancht'awinaka",
   "admin.lede.allReports": "Kunanaktï jaqinakax qhanancht'apxi — qillqatanaka, perfilanaka, aruskipawinaka.",
   "admin.section.chatDmLog": "Aruskipt'aw ukat sapa yatiyaw qillqata",
