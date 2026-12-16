@@ -187,7 +187,18 @@ export function organizePostActions(document, card) {
   const moved = Array.from(row.children).filter(isMoved);
   if (!moved.length) return null;
   const { wrap, menu } = createMenuButton(document);
-  for (const node of moved) addItem(document, wrap, menu, node);
+  // Everyday items first; report, edit and delete sit below a divider.
+  const isRisky = (node) => MOVED_ACTIONS.has(node.dataset?.action);
+  const everyday = moved.filter((node) => !isRisky(node));
+  const risky = moved.filter(isRisky);
+  for (const node of everyday) addItem(document, wrap, menu, node);
+  if (everyday.length && risky.length) {
+    const divider = document.createElement("div");
+    divider.className = "post-more-divider";
+    divider.setAttribute("role", "separator");
+    menu.append(divider);
+  }
+  for (const node of risky) addItem(document, wrap, menu, node);
   row.append(wrap);
   return wrap;
 }

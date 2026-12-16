@@ -4339,21 +4339,31 @@ mark.search-hit {
 .post-actions .share-menu,
 .thread-more-panel { order: 1; flex-basis: 100%; }
 .post-actions .share-menu { margin-top: 0; }
-.thread-more-panel { display: grid; gap: 0.85rem; padding: 0.75rem; border: 1px solid var(--line); border-radius: 0.5rem; max-width: 36rem; }
+.thread-more-panel {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12.5rem, 1fr));
+  gap: 0.6rem 1rem;
+  padding: 0.6rem;
+  border: 2px solid var(--line);
+  border-radius: 0.6rem;
+  background: var(--paper);
+  box-shadow: 3px 4px 0 var(--paper-shadow);
+  max-width: 34rem;
+}
 .thread-more-panel[hidden],
 .thread-staff-panel[hidden],
 .thread-tags-panel[hidden] { display: none; }
-.thread-more-group { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.55rem; }
-.thread-more-group-label { flex-basis: 100%; font-size: 0.8rem; font-weight: 600; color: var(--muted); }
+.thread-more-group { display: grid; align-content: start; gap: 0.1rem; }
+.thread-more-group-label { padding: 0.2rem 0.7rem 0.15rem; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 .thread-more-panel .icon-button { width: auto; padding: 0 0.75rem; gap: 0.4rem; }
 .thread-more-panel .icon-button::after { content: attr(aria-label); }
 .thread-more-toggle[aria-expanded="true"],
 .thread-staff-toggle[aria-expanded="true"],
 .thread-tags-toggle[aria-expanded="true"] { font-weight: 600; }
-.thread-staff-panel,
-.thread-tags-panel { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.55rem; margin-top: 0.5rem; padding-top: 0.5rem; border-top: 1px solid var(--line); }
+.thread-staff { grid-column: 1 / -1; padding-top: 0.5rem; border-top: 1px dashed var(--line); }
+.thread-staff-panel { display: grid; grid-template-columns: repeat(auto-fit, minmax(12.5rem, 1fr)); gap: 0.1rem 1rem; margin-top: 0.25rem; }
 .thread-staff-panel .slow-mode-form,
-.thread-tags-panel .tag-editor { flex-basis: 100%; margin: 0; }
+.thread-tags-panel .tag-editor { grid-column: 1 / -1; margin: 0.25rem 0.7rem 0; }
 
 /* Navigation menus (v5.58, ORGANIZE #3): the header's Browse and Account
    menus and the phone bar's More are disclosure buttons whose panel drops
@@ -4792,16 +4802,17 @@ form[data-form] .form-field textarea[name="body"] {
 .post-more { position: relative; display: inline-flex; align-items: center; gap: 0.35rem; }
 .post-more-menu {
   position: absolute;
-  top: calc(100% + 0.25rem);
+  top: calc(100% + 0.35rem);
   inset-inline-end: 0;
-  z-index: 20;
+  /* Above the fixed Who's Online card (z-index 40). */
+  z-index: 50;
   display: grid;
-  gap: 0.15rem;
+  gap: 0.1rem;
   min-width: 13rem;
   max-width: min(20rem, calc(100vw - 2rem));
-  padding: 0.4rem;
-  border: 2px solid var(--muted);
-  border-radius: 0.5rem;
+  padding: 0.35rem;
+  border: 2px solid var(--line);
+  border-radius: 0.6rem;
   background: var(--paper);
   box-shadow: 3px 4px 0 var(--paper-shadow);
 }
@@ -4812,3 +4823,43 @@ form[data-form] .form-field textarea[name="body"] {
 .post-more-menu .icon-button::after { content: attr(aria-label); }
 .post-more-menu svg { width: 1.1rem; height: 1.1rem; flex-shrink: 0; }
 .post-more-toggle[aria-expanded="true"] { border-color: var(--focus); }
+.post-more-divider { height: 0; margin: 0.25rem 0.5rem; border-top: 1px dashed var(--line); }
+
+/* Menu rows (post More menus): flat rows with an icon and a hover tint
+   instead of a stack of bordered buttons. Sub-forms (slow mode) keep their
+   normal buttons. */
+.post-more-menu .button,
+.thread-more-group > .button,
+.thread-more-group > * > .button,
+.thread-staff-toggle,
+.thread-staff-panel > .button {
+  justify-content: flex-start;
+  gap: 0.6rem;
+  width: 100%;
+  height: auto;
+  min-height: 2.75rem;
+  padding: 0 0.7rem;
+  border: 0;
+  border-radius: 0.4rem;
+  background: transparent;
+  box-shadow: none;
+  font-weight: 600;
+  text-align: start;
+  white-space: nowrap;
+}
+.post-more-menu .button:hover:not(:disabled),
+.thread-more-group > .button:hover:not(:disabled),
+.thread-more-group > * > .button:hover:not(:disabled),
+.thread-staff-toggle:hover,
+.thread-staff-panel > .button:hover:not(:disabled) { background: var(--quiet-hover); transform: none; }
+.thread-more-group > .button svg,
+.thread-more-group > * > .button svg,
+.thread-more-group > .button .vicon,
+.thread-more-group > * > .button .vicon,
+.thread-staff-toggle svg,
+.thread-staff-panel > .button svg { width: 1.1rem; height: 1.1rem; flex-shrink: 0; }
+.thread-more-group > .button svg path,
+.thread-more-group > * > .button svg path,
+.thread-staff-toggle svg path { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.post-more-menu [data-action="delete-post"],
+.thread-more-group > [data-action="delete-post"] { color: var(--error-ink); }

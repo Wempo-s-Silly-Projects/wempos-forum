@@ -26,6 +26,7 @@
 // stored or fetched here. Menus are disclosure buttons (aria-expanded +
 // aria-controls); Escape closes the innermost open one and returns focus.
 import { t } from "./i18n.js";
+import { createIcon, vendorIcon } from "./icons.js";
 
 export const PRIMARY_ACTION_LIMIT = 4;
 export const MORE_GROUPS = Object.freeze(["reading", "following", "sharing", "post"]);
@@ -49,6 +50,15 @@ const PAIRED_ACTIONS = Object.freeze({
   "thread-lock": "thread-unlock", "thread-unlock": "thread-lock",
 });
 const LINK_BASE = "https://wempos-forum.invalid";
+
+// Worded controls that come without an icon get one, so every entry in
+// More reads the same way: [class, kit, icon name].
+const ADDED_ICONS = Object.freeze([
+  ["save-thread-text", createIcon, "scroll"],
+  ["keep-awake", createIcon, "sun"],
+  ["thread-mute-toggle", vendorIcon, "bell-off"],
+  ["quote-card-action", vendorIcon, "message-square-quote"],
+]);
 
 const hasClass = (node, names) => String(node.className ?? "").split(/\s+/).some((name) => names.includes(name));
 
@@ -97,7 +107,20 @@ export function createDisclosure(document, { kind, id, label, content = [] }) {
   return wrap;
 }
 
+function addIcon(document, node) {
+  const button = node.tagName === "BUTTON" ? node : node.querySelector?.("button");
+  const match = ADDED_ICONS.find(([name]) => hasClass(node, [name]) || (button && hasClass(button, [name])));
+  if (!button || !match || button.querySelector?.("svg, .vicon")) return;
+  withIcon(document, button, match[1](document, match[2]));
+}
+
+// Icon first, then the button's own words as a real text node.
+function withIcon(document, button, icon) {
+  button.replaceChildren(icon, document.createTextNode(button.textContent));
+}
+
 function createGroup(document, postId, name, items) {
+  for (const item of items) addIcon(document, item);
   const group = document.createElement("div");
   group.className = "thread-more-group";
   group.dataset.group = name;
@@ -152,18 +175,22 @@ export function organizeThreadActions(document, card, {
     if (!isDuplicateEntry(node, { share, shareHasCopyLink, currentPath })) slots[slotOf(node)].push(node);
   }
   if (tagEditor) {
-    slots.post.push(createDisclosure(document, {
+    const tags = createDisclosure(document, {
       kind: "tags", id: `thread-tags-${postId}`, label: t("threadActions.editTags"), content: [tagEditor],
-    }));
+    });
+    withIcon(document, tags.firstChild, createIcon(document, "tag"));
+    slots.post.push(tags);
   }
   const staffItems = [...slots.staff, ...staffForms.filter(Boolean)];
   const groups = MORE_GROUPS
     .filter((name) => slots[name].length)
     .map((name) => createGroup(document, postId, name, slots[name]));
   if (staffItems.length) {
-    groups.push(createDisclosure(document, {
+    const staff = createDisclosure(document, {
       kind: "staff", id: `thread-staff-${postId}`, label: t("threadActions.staff"), content: staffItems,
-    }));
+    });
+    withIcon(document, staff.firstChild, createIcon(document, "shield"));
+    groups.push(staff);
   }
   const primary = [...slots.primary, ...(share ? [share] : [])];
   const more = groups.length

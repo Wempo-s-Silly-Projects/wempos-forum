@@ -385,3 +385,16 @@ test("the new labels exist in en and every locale, translated", () => {
   }
 });
 
+
+test("menu cleanup: a divider keeps report, edit and delete below the everyday items", () => {
+  const card = organized(replyPost(), OWNER);
+  const rows = Array.from(menu(card).children).filter((node) => node.getAttribute("role") !== "status");
+  const at = rows.findIndex((node) => node.className === "post-more-divider");
+  assert.ok(at > 0, "divider after the everyday items");
+  assert.equal(rows[at].getAttribute("role"), "separator");
+  const actionOf = (node) => (node.tagName === "BUTTON" ? node : node.querySelector("button"))?.dataset.action;
+  const risky = new Set(["report", "edit-post", "delete-post"]);
+  assert.ok(rows.slice(0, at).every((node) => !risky.has(actionOf(node))), "nothing risky above it");
+  assert.ok(rows.slice(at + 1).length && rows.slice(at + 1).every((node) => risky.has(actionOf(node))), "only risky below it");
+  assert.ok(!items(card).includes(rows[at]), "the divider is not a menu item");
+});

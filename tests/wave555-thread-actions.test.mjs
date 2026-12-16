@@ -308,3 +308,17 @@ test("menu strings exist in en and all 74 locales", () => {
     }
   }
 });
+
+test("menu cleanup: every control in More, and the Staff toggle, carries an icon and keeps its words", () => {
+  const card = threadCard(rootPost(), OWNER);
+  organizeThreadActions(doc, card, { postId: 12 });
+  const panel = card.querySelector(".thread-more-panel");
+  const buttons = Array.from(panel.querySelectorAll("button"));
+  assert.ok(buttons.length > 4);
+  for (const button of buttons) {
+    assert.ok(button.querySelector("svg, .vicon"), accessibleName(button) + " has an icon");
+    assert.ok(accessibleName(button), "still named");
+  }
+  const staff = card.querySelector(".thread-staff-toggle");
+  assert.equal(staff.textContent.trim(), t("threadActions.staff"));
+});
