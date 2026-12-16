@@ -98,7 +98,7 @@ code. database migrations are a separate step. teh full steps are in
 
 found a bug or have an suggestion? open an issue at
 <https://github.com/Wempo-s-Silly-Projects/wempos-forum/issues/new/choose>,
-or post on the forum's **Help & Bugs** or **Suggestions**
+or post on the forum's **help & bugs** or **ideas & suggestions**
 boards. security problems go privately instead as described at yeh [SECURITY.md](SECURITY.md).
 
 ## license

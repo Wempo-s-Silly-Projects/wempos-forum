@@ -57,7 +57,7 @@ test("B2: a short body falls back to '<title> — a discussion in <board> on <si
 
 test("B3: board pages use the display label and the board's description", async () => {
   const html = await (await call(shellEnv(), "/c/general")).text();
-  assert.equal(titleOf(html), "General — Wempo's Forum");
+  assert.equal(titleOf(html), "general chatter — Wempo's Forum");
   assert.equal(descriptionOf(html), EN["boards.generalBlurb"]);
 });
 

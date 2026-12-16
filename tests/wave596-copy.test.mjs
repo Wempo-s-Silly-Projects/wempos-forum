@@ -19,7 +19,7 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // v5.96.0 Part C (brand review 2026-11-24): the help board's label is
-// "Help & Bugs" (slug and URLs unchanged), and post, reply-preview and edit
+// "help & bugs" (slug and URLs unchanged), and post, reply-preview and edit
 // history times read relative ("2 hours ago"), with the full date in title.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -40,10 +40,10 @@ const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 const NOW = Date.parse("2026-11-24T12:00:00.000Z");
 
-test("C1: the help board label is 'Help & Bugs' everywhere; the slug stays help", () => {
+test("C1: the help board label is 'help & bugs' everywhere; the slug stays help", () => {
   const en = JSON.parse(read("public/locales/en.json"));
-  assert.equal(en["boards.helpLabel"], "Help & Bugs");
-  assert.equal(BOARD_HEADS.help.label, "Help & Bugs");
+  assert.equal(en["boards.helpLabel"], "help & bugs");
+  assert.equal(BOARD_HEADS.help.label, "help & bugs");
   assert.ok(BOARDS.some((board) => board.slug === "help"));
   for (const file of readdirSync(new URL("../public/locales/", import.meta.url))) {
     const label = JSON.parse(read("public/locales/" + file))["boards.helpLabel"];

@@ -47,19 +47,34 @@ export const GENERAL_BOARD_DEFAULT = "general";
 // translates its own from public/locales). Pinned to en.json's
 // boards.*Label / boards.*Blurb by tests/wave596-search.test.mjs.
 export const BOARD_HEADS = Object.freeze({
-  general: { label: "General", blurb: "everyday chatter. talk about whatever's on your mind:3" },
+  general: {
+    label: "general chatter",
+    blurb: "everyday chatter. talk about whatever's on your mind :3",
+  },
   "game-dev": {
-    label: "Game development",
-    blurb: "devlogs, works in progress and hangout builds. see what everyone's cooking!",
+    label: "game dev stuff",
+    blurb: "devlogs, works in progress and hangout builds. come see what everyone's cooking!",
   },
-  showcase: { label: "Showcase", blurb: "show off what you made! games, art, sites, anything." },
-  help: { label: "Help & Bugs", blurb: "something broke or you're stuck? ask here!" },
+  showcase: {
+    label: "show & tell",
+    blurb: "made something cool? show it off! games, art, sites, anything goes.",
+  },
+  help: {
+    label: "help & bugs",
+    blurb: "something broke or you're stuck? ask here and we'll figure it out!",
+  },
   suggestions: {
-    label: "Suggestions",
-    blurb: "ideas for the forum! sorted by likes, and admins can mark them resolved or declined.",
+    label: "ideas & suggestions",
+    blurb: "got an idea for the forum? drop it here! sorted by likes, and admins mark them resolved or declined.",
   },
-  updates: { label: "Updates", blurb: "site news from the admins. everyone can read and reply, only admins can post." },
-  polls: { label: "Polls", blurb: "polls that help decide what changes on the forum!" },
+  updates: {
+    label: "forum news",
+    blurb: "what's new on the forum, straight from the admins. everyone can reply, only admins can post.",
+  },
+  polls: {
+    label: "polls",
+    blurb: "vote on stuff and help decide what changes on the forum!",
+  },
 });
 export const boardHead = (board) => BOARD_HEADS[board] || BOARD_HEADS[GENERAL_BOARD_DEFAULT];
 

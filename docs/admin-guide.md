@@ -151,13 +151,13 @@ hiding is the forum's main tool, and it's always reversible:
 
 ## running the forum's traditions
 
-- **Updates board**: only admins can post there. use it for site news.
-- **Suggestions**: members vote with likes and dislikes; mark each idea
+- **forum news board**: only admins can post there. use it for site news.
+- **ideas & suggestions**: members vote with likes and dislikes; mark each idea
   resolved or declined when it's handled.
 
 ## when something's wrong
 
-- a bug in the forum: post in **Help & Bugs**, or open an
+- a bug in the forum: post in **help & bugs**, or open an
   issue on GitHub.
 - a security problem: follow [SECURITY.md](../SECURITY.md) — never post it
   publicly.

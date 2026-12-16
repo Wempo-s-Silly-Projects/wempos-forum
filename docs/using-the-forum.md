@@ -63,12 +63,12 @@ language menu.
 
 | board | what goes there |
 |---|---|
-| General | everyday chatter about whatever's on your mind |
-| Game development | devlogs, works in progress, and hangout builds |
-| Showcase | show off what you made. opens with an image gallery of its posts |
-| Help & Bugs | something broke or you're stuck? ask here |
-| Suggestions | ideas for the forum, ranked by votes (likes minus dislikes) with #1, #2... numbers. admins can mark them resolved or declined |
-| Updates | site news from the admins. everyone can read and reply; only admins can post |
+| general chatter | everyday chatter about whatever's on your mind |
+| game dev stuff | devlogs, works in progress, and hangout builds |
+| show & tell | show off what you made. opens with an image gallery of its posts |
+| help & bugs | something broke or you're stuck? ask here |
+| ideas & suggestions | ideas for the forum, ranked by votes (likes minus dislikes) with #1, #2... numbers. admins can mark them resolved or declined |
+| forum news | site news from the admins. everyone can read and reply; only admins can post |
 
 the front page and each board have two views: **active** (posts with recent
 replies come first) and **newest** (posts in the order they were written).
@@ -383,5 +383,5 @@ day, so it can cap how many answers it gives.
 
 ## need help?
 
-post in **Help & Bugs**, or drop an idea in **Suggestions**. someone's
+post in **help & bugs**, or drop an idea in **ideas & suggestions**. someone's
 usually around to lend a hand :3

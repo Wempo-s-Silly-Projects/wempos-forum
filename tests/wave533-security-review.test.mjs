@@ -64,7 +64,7 @@ test("M1: $-patterns in a thread's first line stay literal in the head", async (
   assert.ok(title, "one title");
   assert.equal(decode(title[1]), DOLLARS + " — Wempo's Forum");
   // v5.96.0 B2: a title-only body gets the fallback sentence, still literal.
-  assert.equal(metaContent(head, "name", "description"), DOLLARS + " — a discussion in General on Wempo's Forum");
+  assert.equal(metaContent(head, "name", "description"), DOLLARS + " — a discussion in general chatter on Wempo's Forum");
   assert.equal(metaContent(head, "property", "og:title"), DOLLARS + " — Wempo's Forum");
   // v5.96.0 B1: the body <h1> uses a function replacer too.
   const h1 = html.match(/<h1 class="server-thread-title">([^<]*)<\/h1>/);
