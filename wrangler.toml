@@ -52,7 +52,7 @@ AUTOMOD_ENABLED = "true"
 # can also force it off site-wide from the desk (Branding section).
 SATURDAY_FOOLS = "on"
 
-VERSION = "5.97.0"
+VERSION = "5.97.1"
 
 [triggers]
 # Readiness monitor every minute; client-error retention cleanup daily.

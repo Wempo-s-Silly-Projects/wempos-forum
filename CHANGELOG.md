@@ -37,6 +37,13 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 - The rough read-time estimate on threads (the reading progress bar stays).
 
+## [5.97.1] - 2026-12-16
+
+### Changed
+
+- The tips card on the home page is called **Tricks to try** now. The tips
+  aren't new anymore, so "New" came off the heading in every language.
+
 ## [5.96.0] - 2026-11-24
 
 ### Added

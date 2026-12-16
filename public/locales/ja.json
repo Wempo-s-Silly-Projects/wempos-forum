@@ -597,7 +597,7 @@
   "newcomer.tourSearch": "このボックスから投稿やメンバーを検索できます。",
   "newcomer.tourTheme": "ここでライトとダークを切り替えられます。",
   "newcomer.hideWelcome": "ウェルカムカードを隠す",
-  "newcomer.tipsTitle": "試してみたい新ワザ",
+  "newcomer.tipsTitle": "試してみたいワザ",
   "newcomer.tipsBody": "さっき追加された便利な機能：",
   "newcomer.tipSpoilers": "テキストを二重の縦線で囲むとネタバレを隠せます：||こんな感じ||",
   "newcomer.tipShortcut": "Ctrl+Enter（Macは⌘+Enter）で入力欄からそのまま投稿できます",
