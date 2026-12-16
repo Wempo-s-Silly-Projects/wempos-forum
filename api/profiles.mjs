@@ -46,6 +46,8 @@ import { handleProfileReportAdminRoute, handleProfileReportRoute } from "./repor
 import { CUSTOM_CSS_MAX_BYTES, scopeProfileCss } from "./profile-css.mjs";
 import { recordProfileEdit } from "./automod.mjs";
 import { banFilterSql } from "./posts-feed.mjs";
+// v5.23.0 F2: optional pronouns (own table, own write route).
+import { handlePronounsRoutes, readPronouns } from "./pronouns.mjs";
 // v5.38.0 F1/F2: pinned thread and custom status (migration 0066).
 import { handleProfilePinRoutes, readPinnedThread } from "./profile-pin.mjs";
 import { handleStatusRoutes, readStatus } from "./user-status.mjs";
@@ -136,6 +138,11 @@ async function handleUserProfileRoute(request, env, url, path, method) {
         ? String(user.pending_css ?? user.approved_css ?? "")
         : undefined,
       bio: user.bio || "",
+      // v5.23.0: opt-in pronouns ("" when unset). Only this visible-profile
+      // branch carries them; the block-pair refusal above never does.
+      // v5.24.0 S1: masked at read like flair, so a word added to the filter
+      // after the save stops showing.
+      pronouns: applyWordFilter(await readPronouns(env.FORUM_DB, user.id), filterWords(env)) || "",
       // v5.38.0: the pinned thread and the custom status ride only this
       // visible-profile branch (never the block-pair refusal above); both
       // re-check visibility, ban and expiry on every read.
@@ -637,6 +644,7 @@ async function handleProfileRoutes(request, env, url, path, method, ctx) {
     handleUserProfileRoute,
     handleProfileThreadsRoute,
     handleProfileUpdateRoute,
+    handlePronounsRoutes,
     handleProfileHeaderRoutes,
     handleProfilePinRoutes,
     handleStatusRoutes,

@@ -240,7 +240,7 @@ admins and members. more detail: [chat and who's online](chat-widget.md).
 
 ## your profile
 
-your profile is your little corner of the forum! it shows your avatar, bio, socials, a "member since"
+your profile is your little corner of the forum! it shows your avatar, bio, pronouns (if you set any), socials, a "member since"
 date, your recent posts, and your milestone badge. badges go by how much
 you've written (posts plus replies):
 

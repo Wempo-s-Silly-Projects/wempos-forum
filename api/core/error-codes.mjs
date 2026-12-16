@@ -90,6 +90,8 @@ export const ERROR_CODES = Object.freeze({
   gif_unavailable: "one of the GIFs you picked isn't available.",
   wall_unavailable: "that wall isn't available.",
   wall_blocked: "wall posts aren't available between you two.",
+  pronouns_invalid: "pronouns can use letters, spaces, / and - only, up to 24 characters.",
+  pronouns_not_allowed: "those pronouns can't be used here.",
   // Moderation v4: an unacknowledged warning blocks publishing and contacting others.
   warning_unacknowledged: "you've got a warning to read first. open it and tap \"i understand\" to keep posting.",
   // Accounts v2: a legacy account past the deadline asks for a v2-only feature.
