@@ -62,6 +62,20 @@ export const SETTINGS = Object.freeze([
     key: "enable_markdown_typographer", category: "posting", type: SETTING_TYPES.BOOL, default: false,
     labelKey: "siteSettings.label.typographer", descriptionKey: "siteSettings.desc.typographer", public: true,
   }),
+  // Discourse post_edit_time_limit / editing_grace_period(_max_diff) (A22):
+  // all off. See api/core/edit-rules.mjs for why grace is narrower here.
+  setting({
+    key: "post_edit_time_limit", category: "posting", type: SETTING_TYPES.INT, default: 0, min: 0, max: 525600,
+    labelKey: "siteSettings.label.postEditTimeLimit", descriptionKey: "siteSettings.desc.postEditTimeLimit",
+  }),
+  setting({
+    key: "editing_grace_period", category: "posting", type: SETTING_TYPES.INT, default: 0, min: 0, max: 3600,
+    labelKey: "siteSettings.label.editingGracePeriod", descriptionKey: "siteSettings.desc.editingGracePeriod",
+  }),
+  setting({
+    key: "editing_grace_period_max_diff", category: "posting", type: SETTING_TYPES.INT, default: 100, min: 0, max: 10000,
+    labelKey: "siteSettings.label.editingGraceMaxDiff", descriptionKey: "siteSettings.desc.editingGraceMaxDiff",
+  }),
   // Discourse login_required (A9): guests see only the sign-in page; every
   // content API, feed and agent surface refuses them (api/core/login-required.mjs).
   setting({

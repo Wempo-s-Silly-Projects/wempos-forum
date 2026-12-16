@@ -43,6 +43,7 @@ import { nowSeconds, sha256Hex } from "./core/crypto.mjs";
 import { HttpError, isMultipartRequest, json, rateLimit, readJson, requireMutationApplied, requiredText } from "./core/http.mjs";
 import { normalizeBodyText } from "./core/text.mjs";
 import { postById } from "./core/shapers.mjs";
+import { assertEditWindow, tryQuietEdit } from "./core/edit-rules.mjs";
 import { canViewPost } from "./core/visibility.mjs";
 import { syncSearchPosts } from "./search-index.mjs";
 import { scheduleWemposClaude } from "./wemposclaude.mjs";
@@ -407,11 +408,18 @@ export async function handlePostEditRoute(request, env, url, path, method) {
     if (Number(post.author_id) !== session.user.id) {
       throw new HttpError(403, "only the author can edit this post.");
     }
+    await assertEditWindow(env, request, post);
     const body = await readJson(request);
     const message = applyWordFilter(
       requiredText(normalizeBodyText(body.body), "post", MAX_COMPOSER_BODY_CHARS),
       filterWords(env),
     );
+    // Discourse editing_grace_period (A22): a small fix right after posting,
+    // before anyone answered, replaces the body without a history row.
+    if (await tryQuietEdit(env, request, post, session.user.id, message)) {
+      syncSearchPosts(env, request, [postId]);
+      return json({ id: postId, editedAt: post.edited_at ? new Date(Number(post.edited_at) * 1000).toISOString() : null });
+    }
     const editedAt = nowSeconds();
     // Edit history (v2.4.1): the version being REPLACED is snapshotted into
     // post_edits inside the same atomic batch as the UPDATE, stamped with the
