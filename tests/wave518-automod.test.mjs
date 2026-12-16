@@ -426,6 +426,22 @@ test("client: the desk lists DM reports and the AutoMod log, with Restore on liv
 });
 
 
+test("WemposClaude AutoMod ignores a confidence outside the 0-1 scale", async () => {
+  // Arrange: a model that answers on a percent scale must not count as certain.
+  env.AI = { run: async () => ({ response: JSON.stringify({
+    decision: "review", confidence: 95, category: "spam", reason: "Looks promotional",
+  }) }) };
+  db.prepare("INSERT OR REPLACE INTO instance_modules (id, enabled, updated_at, updated_by) VALUES ('wemposclaude', 1, ?, NULL)").run(now());
+  const postId = seedPost(db, { authorId: member, body: "an ordinary post" });
+
+  // Act
+  const result = await runWemposClaudeAutoModReview(env, new Request("https://forum.test"), { kind: "post", id: postId });
+
+  // Assert
+  assert.equal(result, "clear-or-uncertain");
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM automod_actions WHERE target_id = ?").get(postId).n, 0);
+});
+
 test("WemposClaude performs high-confidence AutoMod triage inside the Worker", async () => {
   const calls = [];
   env.AI = { run: async (model, input) => {
