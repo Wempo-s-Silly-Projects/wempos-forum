@@ -15,7 +15,7 @@ trim_trailing_whitespace = true
 [*.md]
 trim_trailing_whitespace = false
 
-[{api/vendor/**,public/js/vendor/**}]
+[public/js/vendor/**]
 # Vendored byte-for-byte: never let an editor rewrite them.
 charset = unset
 end_of_line = unset
