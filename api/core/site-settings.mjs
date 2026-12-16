@@ -45,7 +45,7 @@ export const SETTING_CATEGORIES = Object.freeze([
   "basic", "posting", "users", "chat", "onebox", "search", "spam", "ai", "localization", "dashboard",
 ].map((id) => Object.freeze({ id, labelKey: "siteSettings.category." + id })));
 
-export const SETTING_TYPES = Object.freeze({ BOOL: "bool", INT: "int", STRING: "string", ENUM: "enum" });
+export const SETTING_TYPES = Object.freeze({ BOOL: "bool", INT: "int", FLOAT: "float", STRING: "string", ENUM: "enum" });
 
 const setting = (fields) => Object.freeze({ public: false, ...fields });
 
@@ -88,6 +88,33 @@ export const SETTINGS = Object.freeze([
   setting({
     key: "invite_only", category: "users", type: SETTING_TYPES.BOOL, default: false,
     labelKey: "siteSettings.label.inviteOnly", descriptionKey: "siteSettings.desc.inviteOnly", public: true,
+  }),
+  // Discourse topic_views_heat_* and topic_post_like_heat_* (A19): view and
+  // like counts on cards turn warm, hot, on fire past these. 0 = off (the
+  // default here; Discourse ships them on). Public: the cards read them.
+  setting({
+    key: "topic_views_heat_low", category: "posting", type: SETTING_TYPES.INT, default: 0, min: 0, max: 10000000,
+    labelKey: "siteSettings.label.viewsHeatLow", descriptionKey: "siteSettings.desc.viewsHeat", public: true,
+  }),
+  setting({
+    key: "topic_views_heat_medium", category: "posting", type: SETTING_TYPES.INT, default: 0, min: 0, max: 10000000,
+    labelKey: "siteSettings.label.viewsHeatMedium", descriptionKey: "siteSettings.desc.viewsHeat", public: true,
+  }),
+  setting({
+    key: "topic_views_heat_high", category: "posting", type: SETTING_TYPES.INT, default: 0, min: 0, max: 10000000,
+    labelKey: "siteSettings.label.viewsHeatHigh", descriptionKey: "siteSettings.desc.viewsHeat", public: true,
+  }),
+  setting({
+    key: "topic_post_like_heat_low", category: "posting", type: SETTING_TYPES.FLOAT, default: 0, min: 0, max: 1000,
+    labelKey: "siteSettings.label.likeHeatLow", descriptionKey: "siteSettings.desc.likeHeat", public: true,
+  }),
+  setting({
+    key: "topic_post_like_heat_medium", category: "posting", type: SETTING_TYPES.FLOAT, default: 0, min: 0, max: 1000,
+    labelKey: "siteSettings.label.likeHeatMedium", descriptionKey: "siteSettings.desc.likeHeat", public: true,
+  }),
+  setting({
+    key: "topic_post_like_heat_high", category: "posting", type: SETTING_TYPES.FLOAT, default: 0, min: 0, max: 1000,
+    labelKey: "siteSettings.label.likeHeatHigh", descriptionKey: "siteSettings.desc.likeHeat", public: true,
   }),
   // Discourse allow_users_to_hide_profile (D8): members may hide their
   // profile from everyone but staff (api/core/hidden-profile.mjs). Public so
@@ -174,6 +201,15 @@ export function cleanValue(entry, value) {
     case SETTING_TYPES.INT: {
       if (typeof value !== "number" || !Number.isInteger(value)) {
         throw new HttpError(400, "send a whole number for that setting.");
+      }
+      if (value < entry.min || value > entry.max) {
+        throw new HttpError(400, `pick a number from ${entry.min} to ${entry.max}.`);
+      }
+      return value;
+    }
+    case SETTING_TYPES.FLOAT: {
+      if (typeof value !== "number" || !Number.isFinite(value)) {
+        throw new HttpError(400, "send a number for that setting.");
       }
       if (value < entry.min || value > entry.max) {
         throw new HttpError(400, `pick a number from ${entry.min} to ${entry.max}.`);

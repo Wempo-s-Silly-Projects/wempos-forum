@@ -70,8 +70,11 @@ function control(document, row, commit) {
     }
   } else {
     input = document.createElement("input");
-    input.type = row.type === "int" ? "number" : "text";
-    if (row.type === "int") Object.assign(input, { min: String(row.min), max: String(row.max), step: "1" });
+    const numeric = row.type === "int" || row.type === "float";
+    input.type = numeric ? "number" : "text";
+    if (numeric) {
+      Object.assign(input, { min: String(row.min), max: String(row.max), step: row.type === "int" ? "1" : "any" });
+    }
     if (row.maxLength) input.maxLength = row.maxLength;
     input.value = String(row.value);
   }
@@ -79,7 +82,7 @@ function control(document, row, commit) {
   const save = text(document, "button", t("common.save"), "button");
   save.type = "button";
   save.disabled = row.locked;
-  const read = () => (row.type === "int" ? Number(input.value) : input.value);
+  const read = () => (row.type === "int" || row.type === "float" ? Number(input.value) : input.value);
   save.addEventListener("click", () => commit(read(), save));
   wrap.append(input, save);
   return wrap;

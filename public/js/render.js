@@ -51,6 +51,7 @@ import { installLinkGuard } from "./link-safety.js";
 import { BANNER_MODULE, bannerPostId } from "./banner.js";
 import { siteModuleOptedIn } from "./site-modules.js";
 import { cakedayOn, createCakedayBadge } from "./cakeday.js";
+import { applyHeat, likeHeat, viewHeat } from "./heat.js";
 
 const createElement = (document, tagName, className, text) => {
   const element = document.createElement(tagName);
@@ -519,6 +520,7 @@ export const createPostCard = (post, document, currentUser = null) => {
     if (post.viewerReaction === value) button.classList.add("reaction-active");
     button.append(createIcon(document, value === "like" ? "thumbUp" : "thumbDown"));
     button.append(document.createTextNode(String(count)));
+    if (value === "like") applyHeat(button, likeHeat(count, post.replyCount, document));
     actions.append(button);
   }
   // Reply-count chip (plan v2.3): only threads carrying comments get one;
@@ -531,6 +533,8 @@ export const createPostCard = (post, document, currentUser = null) => {
   views.append(createIcon(document, "eye"));
   const viewsHidden = createElement(document, "span", "visually-hidden", t("render.views"));
   views.append(viewsHidden, document.createTextNode(String(Number(post.viewCount || 0))));
+  // Heat (A19): off until staff set thresholds.
+  applyHeat(views, viewHeat(post.viewCount, document));
   actions.append(views);
   // Bookmarks (C4): signed-in members get a save toggle on every card; the
   // state is data-driven off the payload's viewerBookmarked (guest payloads

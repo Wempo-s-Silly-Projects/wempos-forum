@@ -65,6 +65,10 @@
   --error-chip-bg: #fff0e8;
   --error-chip-border: #b86353;
   --error-chip-ink: #742c25;
+  /* Heat (A19): view/like counts past the owner's thresholds. */
+  --heat-low: #7a5200;
+  --heat-medium: #9a4313;
+  --heat-high: #a11d1d;
   /* Text sitting on --yellow surfaces (secondary button, badges, tag chip):
      dark navy in light mode, dark brown once --ink becomes cream in dark. */
   --on-yellow: #24364a;
@@ -124,6 +128,9 @@
   --error-chip-bg: #402126;
   --error-chip-border: #b35a61;
   --error-chip-ink: #f4b0a4;
+  --heat-low: #f0c674;
+  --heat-medium: #f6a26b;
+  --heat-high: #ff8f86;
   --on-yellow: #33240d;
   --quiet-hover: #31404f;
   --code-comment: #a4aeba;
@@ -172,6 +179,9 @@
     --error-chip-bg: #402126;
     --error-chip-border: #b35a61;
     --error-chip-ink: #f4b0a4;
+    --heat-low: #f0c674;
+    --heat-medium: #f6a26b;
+    --heat-high: #ff8f86;
     --on-yellow: #33240d;
     --quiet-hover: #31404f;
     --code-comment: #a4aeba;
@@ -5092,3 +5102,10 @@ form[data-form] .form-field textarea[name="body"] {
 .invite-codes-fresh { overflow-wrap: anywhere; }
 .invite-codes-list { margin: 0.4rem 0 0; padding-inline-start: 1.1rem; }
 .invite-codes-list li { display: flex; gap: 0.6rem; align-items: baseline; }
+
+/* Heat (Discourse-parity A19): a view chip or like count past the owner's
+   thresholds. Text colour plus weight, so it never rests on colour alone
+   for meaning beyond decoration (the number itself carries the value). */
+.heat-low { color: var(--heat-low); }
+.heat-medium { color: var(--heat-medium); font-weight: 700; }
+.heat-high { color: var(--heat-high); font-weight: 800; }
