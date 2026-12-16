@@ -518,7 +518,7 @@ test("nightly sweep reviews bounded public posts and Chatroom messages, never pr
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM ai_dm_replies").get().n, 0);
 });
 
-test("nightly sweep skips a member already at the daily cap without starving other members", async () => {
+test("nightly sweep still reviews a member who used all their WemposClaude tags", async () => {
   const calls = [];
   env.AI = { run: async (model, input) => {
     calls.push({ model, input });
@@ -532,16 +532,15 @@ test("nightly sweep skips a member already at the daily cap without starving oth
     db.prepare("INSERT INTO ai_dm_replies (source_kind, source_id, agent_key, requester_id, day) VALUES ('dm', ?, 'wemposclaude', ?, ?)")
       .run(90000 + i, member, day);
   }
-  const cappedPost = seedPost(db, { authorId: member, body: "already capped author" });
-  const eligiblePost = seedPost(db, { authorId: other, body: "eligible author" });
+  const busyPost = seedPost(db, { authorId: member, body: "author used every tag" });
+  const otherPost = seedPost(db, { authorId: other, body: "other author" });
 
   const result = await runWemposClaudeNightlyAutoMod(env);
-  assert.equal(result.attempted, 1);
-  assert.equal(calls.length, 1);
-  assert.equal(calls[0].input.messages[1].content.includes("eligible author"), true);
+  assert.equal(result.attempted, 2);
+  assert.equal(calls.length, 2);
   const markers = db.prepare("SELECT source_id FROM wemposclaude_replies WHERE source_id < 0").all();
-  assert.ok(markers.some((row) => Number(row.source_id) === -eligiblePost));
-  assert.equal(markers.some((row) => Number(row.source_id) === -cappedPost), false);
+  assert.ok(markers.some((row) => Number(row.source_id) === -busyPost));
+  assert.ok(markers.some((row) => Number(row.source_id) === -otherPost));
 });
 
 test("AutoMod review obeys the visibility law: hidden ancestors and banned authors stay out", async () => {

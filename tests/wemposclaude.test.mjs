@@ -35,7 +35,7 @@ import { forgeSession, makeRequest, now, seedBan, seedPost, seedUser } from "./h
 import {
   WEMPOSCLAUDE_DAILY_GLOBAL_CAP, WEMPOSCLAUDE_DAILY_MEMBER_CAP, WEMPOSCLAUDE_FREE_NEURONS_PER_DAY,
   WEMPOSCLAUDE_MAX_INPUT_CHARS, WEMPOSCLAUDE_MAX_TOKENS, WEMPOSCLAUDE_MODEL, WEMPOSCLAUDE_USERNAME,
-  WEMPOSCLAUDE_WORST_CASE_NEURONS_PER_CALL,
+  WEMPOSCLAUDE_WORST_CASE_NEURONS_PER_CALL, WEMPOSCLAUDE_AUTOMOD_DAILY_CAP, WEMPOGPT_DAILY_GLOBAL_CAP,
 } from "../constants.mjs";
 import { MODULE_OFF, moduleById, resolveModules } from "../api/core/modules.mjs";
 import { buildWemposClaudeMessages, runWemposClaude } from "../api/wemposclaude.mjs";
@@ -102,6 +102,10 @@ test("stay free: the daily global cap at worst-case cost stays below the free al
   assert.equal(WEMPOSCLAUDE_FREE_NEURONS_PER_DAY, 10000);
   assert.ok(WEMPOSCLAUDE_DAILY_GLOBAL_CAP * WEMPOSCLAUDE_WORST_CASE_NEURONS_PER_CALL < WEMPOSCLAUDE_FREE_NEURONS_PER_DAY / 2);
   assert.ok(WEMPOSCLAUDE_DAILY_MEMBER_CAP < WEMPOSCLAUDE_DAILY_GLOBAL_CAP);
+  // AutoMod reviews have their own forum-wide budget; all three together
+  // still stay under half the free allowance at worst-case cost.
+  assert.ok((WEMPOSCLAUDE_DAILY_GLOBAL_CAP + WEMPOGPT_DAILY_GLOBAL_CAP + WEMPOSCLAUDE_AUTOMOD_DAILY_CAP) *
+    WEMPOSCLAUDE_WORST_CASE_NEURONS_PER_CALL < WEMPOSCLAUDE_FREE_NEURONS_PER_DAY / 2);
   assert.ok(WEMPOSCLAUDE_MAX_TOKENS <= 256);
   assert.match(WEMPOSCLAUDE_MODEL, /^@cf\//);
 });
@@ -234,6 +238,19 @@ test("daily caps: global and per-member caps skip silently without an AI call", 
   for (let i = 0; i < WEMPOSCLAUDE_DAILY_GLOBAL_CAP; i += 1) insert.run(300000 + i, aliceId, today);
   const another = seedPost(db, { authorId: bobId, body: tag + " again" });
   assert.equal(await runWemposClaude(env, makeRequest("/api/posts"), { kind: "post", id: another }), "capped");
+  assert.equal(ai.calls.length, 1);
+});
+
+test("AutoMod reviews never spend a member's daily uses or the members' global cap", async () => {
+  const { env, db, aliceId, bobId, ai } = await setup();
+  const today = Math.floor(now() / DAY);
+  const insert = db.prepare("INSERT INTO wemposclaude_replies (source_kind, source_id, requester_id, day) VALUES ('post', ?, ?, ?)");
+  // AutoMod markers use negative source ids: a full day of them on alice's
+  // posts, and a global cap's worth on bob's, leave alice's uses untouched.
+  for (let i = 0; i < WEMPOSCLAUDE_DAILY_MEMBER_CAP * 2; i += 1) insert.run(-(100000 + i), aliceId, today);
+  for (let i = 0; i < WEMPOSCLAUDE_DAILY_GLOBAL_CAP; i += 1) insert.run(-(200000 + i), bobId, today);
+  const alicePost = seedPost(db, { authorId: aliceId, body: tag + " still got my uses?" });
+  assert.equal(await runWemposClaude(env, makeRequest("/api/posts"), { kind: "post", id: alicePost }), "replied");
   assert.equal(ai.calls.length, 1);
 });
 
@@ -374,6 +391,24 @@ test("WemposClaude AutoMod reports only high-confidence public member content fo
   assert.match(action.reason, /harassment/i);
   assert.equal(ai.calls.length, 1);
   assert.equal(await runWemposClaudeAutoModReview(env, null, { kind: "post", id: postId }), "capped-or-seen");
+  assert.equal(ai.calls.length, 1);
+});
+
+test("WemposClaude AutoMod reviews a member who used all their tags, and stops at its own daily cap", async () => {
+  const review = JSON.stringify({ decision: "allow", confidence: 0.99, category: "none", reason: "ok" });
+  const { env, db, ai, aliceId, bobId } = await setup({ ai: fakeAi(review) });
+  env.AUTOMOD_ENABLED = "true";
+  const today = Math.floor(now() / DAY);
+  const insert = db.prepare("INSERT INTO wemposclaude_replies (source_kind, source_id, requester_id, day) VALUES ('post', ?, ?, ?)");
+  // alice spent all her tags and the members filled the global cap: AutoMod
+  // still runs, because members' uses are not its budget.
+  for (let i = 0; i < WEMPOSCLAUDE_DAILY_GLOBAL_CAP; i += 1) insert.run(100000 + i, aliceId, today);
+  const first = seedPost(db, { authorId: aliceId, body: "plain post" });
+  assert.equal(await runWemposClaudeAutoModReview(env, null, { kind: "post", id: first }), "clear-or-uncertain");
+  // Its own forum-wide cap still holds.
+  for (let i = 1; i < WEMPOSCLAUDE_AUTOMOD_DAILY_CAP; i += 1) insert.run(-(300000 + i), bobId, today);
+  const second = seedPost(db, { authorId: aliceId, body: "another plain post" });
+  assert.equal(await runWemposClaudeAutoModReview(env, null, { kind: "post", id: second }), "capped-or-seen");
   assert.equal(ai.calls.length, 1);
 });
 

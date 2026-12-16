@@ -82,12 +82,13 @@ const USERNAME_SQL = "SELECT username FROM users WHERE id = ? LIMIT 1";
 // nothing) and only while today's global and per-member counts are under
 // their caps. Bind order: kind, id, requester, day, day, global cap, day,
 // requester, member cap (9 binds).
+// AutoMod review markers (negative source ids) are left out of both counts.
 export const WEMPOSCLAUDE_CLAIM_SQL =
   "INSERT OR IGNORE INTO wemposclaude_replies (source_kind, source_id, requester_id, day) " +
   "SELECT ?, ?, ?, ? WHERE " +
-  "((SELECT COUNT(*) FROM wemposclaude_replies WHERE day = ?) + " +
+  "((SELECT COUNT(*) FROM wemposclaude_replies WHERE day = ? AND source_id > 0) + " +
   "(SELECT COUNT(*) FROM ai_dm_replies WHERE day = ? AND agent_key = 'wemposclaude')) < ? " +
-  "AND ((SELECT COUNT(*) FROM wemposclaude_replies WHERE day = ? AND requester_id = ?) + " +
+  "AND ((SELECT COUNT(*) FROM wemposclaude_replies WHERE day = ? AND requester_id = ? AND source_id > 0) + " +
   "(SELECT COUNT(*) FROM ai_dm_replies WHERE day = ? AND requester_id = ? AND agent_key = 'wemposclaude')) < ?";
 
 const SYSTEM_PROMPT =

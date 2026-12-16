@@ -207,9 +207,9 @@ async function claimReply(env, request, agent, kind, source) {
     ? "INSERT OR IGNORE INTO ai_dm_replies (source_kind, source_id, agent_key, requester_id, day) " +
       "SELECT ?, ?, ?, ?, ? WHERE " +
       "((SELECT COUNT(*) FROM ai_dm_replies WHERE day = ? AND agent_key = ?) + " +
-      "(SELECT COUNT(*) FROM wemposclaude_replies WHERE day = ?)) < ? AND " +
+      "(SELECT COUNT(*) FROM wemposclaude_replies WHERE day = ? AND source_id > 0)) < ? AND " +
       "((SELECT COUNT(*) FROM ai_dm_replies WHERE day = ? AND requester_id = ? AND agent_key = ?) + " +
-      "(SELECT COUNT(*) FROM wemposclaude_replies WHERE day = ? AND requester_id = ?)) < ?"
+      "(SELECT COUNT(*) FROM wemposclaude_replies WHERE day = ? AND requester_id = ? AND source_id > 0)) < ?"
     : "INSERT OR IGNORE INTO ai_dm_replies (source_kind, source_id, agent_key, requester_id, day) " +
       "SELECT ?, ?, ?, ?, ? WHERE " +
       "(SELECT COUNT(*) FROM ai_dm_replies WHERE day = ? AND agent_key = ?) < ? AND " +

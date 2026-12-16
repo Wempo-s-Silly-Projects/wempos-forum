@@ -259,3 +259,6 @@ export const WEMPOSCLAUDE_MAX_INPUT_CHARS = 1500;
 export const WEMPOSCLAUDE_MAX_REPLY_CHARS = 1000;
 export const WEMPOSCLAUDE_DAILY_GLOBAL_CAP = 300;
 export const WEMPOSCLAUDE_DAILY_MEMBER_CAP = 10;
+// AutoMod's AI reviews get their own forum-wide daily budget, so they never
+// spend a member's tags or the members' global cap.
+export const WEMPOSCLAUDE_AUTOMOD_DAILY_CAP = 200;
