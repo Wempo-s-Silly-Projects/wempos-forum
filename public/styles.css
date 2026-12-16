@@ -4045,7 +4045,7 @@ mark.search-hit {
   .composer-shortcut { display: none; }
 }
 /* Wave 2026-11-21-20 newcomer cards: the welcome card for new accounts and
-   the "new tricks" tips card on the signed-in home feed. Tokens only, so both
+   the "tricks to try" tips card on the signed-in home feed. Tokens only, so both
    themes follow; the fade-in only runs when motion is welcome. */
 .newcomer-card {
   margin: 0 0 0.8rem;

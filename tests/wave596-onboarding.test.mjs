@@ -20,7 +20,7 @@
 
 // v5.96.0 Part D: in-forum onboarding cards (the forum collects no email, so
 // the first-week nudges live on the home page). Days 0, 1, 3, 5 and 8 of a new
-// account each have one card; at most one card a day (the "New tricks" tips
+// account each have one card; at most one card a day (the "tricks to try" tips
 // card included); a first post ends days 1 and 5; Settings -> Notifications
 // turns them off. Decided from data the forum already has; the only thing
 // stored is the per-account dismiss map that sign-out wipes.

@@ -24,7 +24,7 @@ import { createTourButton } from "./newcomer-tour.js";
 import { offSiteModules } from "./site-modules.js";
 // Newcomer cards (wave 2026-11-21-20): a one-time welcome card for accounts
 // made in the last 7 days (three starter links and a nudge to say hi), then a
-// short "new tricks" tips card for everyone signed in. One card shows at a
+// short "tricks to try" tips card for everyone signed in. One card shows at a
 // time; "Got it" hides it for good and the next one (if any) takes its place.
 // Dismissals live in this browser only, scoped per account like drafts.js,
 // and are wiped on sign-out. Nothing is sent to the server; nothing tracks.

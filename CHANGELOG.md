@@ -12,6 +12,8 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 ### Changed
 
+- The tips card on the home page is called **tricks to try** now. The tips
+  aren't new anymore, so "new" came off the heading in every language.
 - `api/vendor/` is gone. Its two files are ordinary app code now
   (`api/core/http-base.mjs` and `api/core/db.mjs`), so the last four error
   messages (not found, banned, upload too big, rate limited) got the same
