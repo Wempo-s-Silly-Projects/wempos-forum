@@ -211,13 +211,19 @@ test("tabs: while the filter is in use every group with a match shows; picking a
   const { panels, groups, tabs, buttons } = tabsFixture();
   for (const panel of panels) panel.hidden = !["blocks.title", "twofa.title"].includes(panel.querySelector("h2").textContent);
   tabs.showAll(true);
-  assert.deepEqual(hiddenGroups(groups), [true, false, true, true, false]);
+  assert.deepEqual(hiddenGroups(groups), KEYS.map((key) => !["twofactor", "people"].includes(key)));
   for (const panel of panels) panel.hidden = false;
   buttons[2].dispatch("click");
-  assert.deepEqual(hiddenGroups(groups), [true, true, false, true, true]);
+  assert.deepEqual(hiddenGroups(groups), onlyAt(2, false, true));
   tabs.showAll(true);
   tabs.showAll(false);
-  assert.deepEqual(hiddenGroups(groups), [true, true, false, true, true], "back to the open tab");
+  assert.deepEqual(hiddenGroups(groups), onlyAt(2, false, true), "back to the open tab");
+});
+
+test("an empty group gets no tab (fun stuff when the fun module did not load)", () => {
+  const { groups } = hubFixture(PANEL_TITLES.filter((title) => title !== "fun.title"));
+  assert.equal(groups.length, 8);
+  assert.ok(!groups.some((group) => group.dataset.settingsGroup === "fun"));
 });
 
 test("member: every settings panel sits in a group that a tab opens", () => {
