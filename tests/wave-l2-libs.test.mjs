@@ -19,8 +19,7 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // L2 library wave: Prism's command-line plugin (terminal sessions in code
-// blocks), MiniSearch (search the saved posts on the page), NoSleep.js (a
-// "Keep screen awake" toggle on threads) and Driver.js (a short tour from
+// blocks), MiniSearch (search the saved posts on the page) and Driver.js (a short tour from
 // the newcomer welcome card). Each ships byte for byte, is licensed in
 // REUSE.toml, loads same-origin only when used, and is exercised here with
 // either the real library (MiniSearch, Prism in vm) or an injected fake.
@@ -36,7 +35,6 @@ import {
 import { CODE_HIGHLIGHT_MAX_CHARS, PRISM_COMMAND_LINE_SRC, PRISM_SRC, createCodeHighlighter } from "../public/js/code-highlight.js";
 import { renderBodyBlocks } from "../public/js/render.js";
 import { createSavedSearch, matchingIndexes, savedCards } from "../public/js/saved-search.js";
-import { NOSLEEP_SRC, createKeepAwakeButton, releaseKeepAwake } from "../public/js/keep-awake.js";
 import {
   DRIVER_SCRIPT_SRC, DRIVER_STYLE_HREF, TOUR_STEPS, createTourButton, escapeHtml, startTour, tourSteps,
 } from "../public/js/newcomer-tour.js";
@@ -56,8 +54,6 @@ const VENDORED = [
     license: "MIT", holder: "PrismJS contributors" },
   { file: "public/js/vendor/minisearch.js", sha256: "0393b3ba253b809d5e55707c7b0875ef9b518a296a006c6739b28876e154edb3",
     license: "MIT", holder: "Luca Ongaro" },
-  { file: "public/js/vendor/NoSleep.min.js", sha256: "887b763e53ecaeba7bdddcacb29f7ffaf9da8a3576c2cca7ea4a1ecd14ff731c",
-    license: "MIT", holder: "Rich Tibbett" },
   { file: "public/js/vendor/driver.js.iife.js", sha256: "9ef0eb2b57694145f881c225e61c988df73c03da36f3b2b176de744c17cf1e0d",
     license: "MIT", holder: "Kamran Ahmed" },
   { file: "public/js/vendor/driver.css", sha256: "9b47907a54c7629054ff09e5fbb7bcd139d672f69efd39df47862f337a3f9a9e",
@@ -81,11 +77,11 @@ for (const { file, sha256, license, holder } of VENDORED) {
   });
 }
 
-test("none of the four libraries is imported statically by app code (lazy only)", () => {
+test("none of the three libraries is imported statically by app code (lazy only)", () => {
   for (const path of ["public/js/app.js", "public/js/render.js", "public/js/routes/feed.js", "public/js/routes/post.js",
-    "public/js/newcomer.js", "public/js/saved-search.js", "public/js/keep-awake.js", "public/js/newcomer-tour.js"]) {
+    "public/js/newcomer.js", "public/js/saved-search.js", "public/js/newcomer-tour.js"]) {
     const source = read(path);
-    assert.doesNotMatch(source, /^import[^;]*vendor\/(?:minisearch|NoSleep|driver|prism-command-line)/m, path);
+    assert.doesNotMatch(source, /^import[^;]*vendor\/(?:minisearch|driver|prism-command-line)/m, path);
   }
 });
 
@@ -319,61 +315,6 @@ test("a MiniSearch that fails to load leaves every card shown", async () => {
   input.dispatch("input", { target: input });
   await tick();
   assert.ok(savedCards(main).every((card) => !card.hasAttribute("hidden")));
-});
-
-// ---------------------------------------------------------------- keep awake
-
-function fakeNoSleep(log, { fail = false } = {}) {
-  return class {
-    enable() { log.push("enable"); return fail ? Promise.reject(new Error("denied")) : Promise.resolve(); }
-    disable() { log.push("disable"); }
-  };
-}
-
-test("keep-awake toggle: off by default, NoSleep loads on the first press, a second press releases", async () => {
-  const document = makeFakeDocument();
-  const log = [];
-  let loads = 0;
-  const button = createKeepAwakeButton(document, { loadNoSleep: async () => { loads += 1; return fakeNoSleep(log); } });
-  assert.equal(button.getAttribute("type"), "button");
-  assert.equal(button.getAttribute("aria-pressed"), "false");
-  assert.equal(button.textContent, t("post.keepAwake"));
-  assert.equal(loads, 0);
-  button.dispatch("click", {});
-  await tick();
-  assert.equal(button.getAttribute("aria-pressed"), "true");
-  assert.deepEqual(log, ["enable"]);
-  button.dispatch("click", {});
-  await tick();
-  assert.equal(button.getAttribute("aria-pressed"), "false");
-  assert.deepEqual(log, ["enable", "disable"]);
-  assert.equal(loads, 1);
-});
-
-test("keep-awake: a refused wake lock leaves the toggle off", async () => {
-  const log = [];
-  const button = createKeepAwakeButton(makeFakeDocument(), { loadNoSleep: async () => fakeNoSleep(log, { fail: true }) });
-  button.dispatch("click", {});
-  await tick();
-  assert.equal(button.getAttribute("aria-pressed"), "false");
-});
-
-test("releaseKeepAwake (every route change) lets the screen sleep again", async () => {
-  const log = [];
-  const button = createKeepAwakeButton(makeFakeDocument(), { loadNoSleep: async () => fakeNoSleep(log) });
-  button.dispatch("click", {});
-  await tick();
-  releaseKeepAwake();
-  assert.deepEqual(log, ["enable", "disable"]);
-  assert.equal(button.getAttribute("aria-pressed"), "false");
-  releaseKeepAwake();
-  assert.deepEqual(log, ["enable", "disable"], "idempotent");
-  assert.equal(NOSLEEP_SRC, "/js/vendor/NoSleep.min.js");
-});
-
-test("route-enhance releases the wake lock and post.js puts the toggle on the root card", () => {
-  assert.match(read("public/js/route-enhance.js"), /releaseKeepAwake\(\)/);
-  assert.match(read("public/js/routes/post.js"), /createKeepAwakeButton\(document\)/);
 });
 
 // ---------------------------------------------------------------- tour

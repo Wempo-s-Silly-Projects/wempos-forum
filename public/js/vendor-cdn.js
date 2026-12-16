@@ -119,7 +119,6 @@ export const VENDOR_PINS = Object.freeze([
   ["minisearch.js", "minisearch@7.2.0/dist/es/index.js", "sha384-73HZTDlk7Y+UQIKw2IbvMYEHyfu9QsDMUO3RA4L+Gfjl2p/nCUJxmKvGNx9jf+Z+", "MIT"],
   ["model-viewer.min.js", "@google/model-viewer@4.4.0/dist/model-viewer.min.js", "sha384-wjsPzEO+lXOf7d9csIDfAQpPt2OKuUU3m0K9qsdKIuzX4N8czSF6hdh23eAbZa3p", "Apache-2.0 AND BSD-3-Clause AND MIT"],
   ["nanoevents.js", "nanoevents@10.0.0/index.js", "sha384-GFmlVWvhQtcAvaqc47uOL6vnIGn5EV4doUARyKgkjqwcpiTgRskPvbRAOTW7ZL33", "MIT"],
-  ["NoSleep.min.js", "nosleep.js@0.12.0/dist/NoSleep.min.js", "sha384-lp0XiAMtqqqjyVLBYjAcDQzxc2XyGj3sGESoiWbccHdpXjNUPUjWrq5GMqaGHGp9", "MIT"],
   ["nprogress.js", "nprogress@0.2.0/nprogress.js", "sha384-Khp+WGU135XsFuEWvnA1WVJNvQ7T6CI9uxs+8RZes7B2JOmM5kjifb3AJ6V3JxY8", "MIT"],
   ["plyr.css", "plyr@3.8.5/dist/plyr.css", "sha384-p0YVfjKTNwLVaOGiWwKhfEDyw4UgjInvxOpaqAyiSXGO4isZ8rwBkISLMxXR6ji/", "MIT"],
   ["plyr.min.mjs", "plyr@3.8.5/dist/plyr.min.mjs", "sha384-RZYup73eWO2/CidNVWfK6Gm1umdxVHwktlxNgY4XZ42VTHUXpIoNHpKPHPN7B0aq", "MIT"],

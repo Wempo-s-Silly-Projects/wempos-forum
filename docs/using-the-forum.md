@@ -116,7 +116,6 @@ page always shows the whole thing.
 a post keeps four buttons: **like**, **dislike**,
 **share** and **more**. **more** holds everything else, in groups:
 
-- **reading**: show spoilers, download as text.
 - **following**: subscribe, mute post, save post.
 - **sharing**: copy link, and a link to the post.
 - **this post**: edit, delete, report and edit tags (when they apply to you).

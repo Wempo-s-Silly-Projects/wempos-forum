@@ -4753,8 +4753,6 @@ form[data-form] .form-field textarea[name="body"] {
 .saved-search { display: grid; gap: 0.25rem; max-width: 28rem; margin: 0 0 0.8rem; }
 .saved-search-input { width: 100%; }
 .saved-search-none { margin: 0; }
-/* Keep screen awake (NoSleep.js): the pressed state reads at a glance. */
-.keep-awake[aria-pressed="true"] { border-color: var(--green); color: var(--green-dark); }
 /* Newcomer tour (Driver.js): the popover follows the forum's paper and ink. */
 .driver-popover.forum-tour { background: var(--paper); color: var(--ink); border: 1px solid var(--line); }
 .driver-popover.forum-tour .driver-popover-description { color: var(--ink); }

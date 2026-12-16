@@ -145,7 +145,6 @@ committed or deployed. (`pnpm vendor:fetch` runs it on its own.)
 | [minisearch](https://www.jsdelivr.com/package/npm/minisearch?version=7.2.0) | 7.2.0 | MIT | `minisearch.js` |
 | [nanoevents](https://www.jsdelivr.com/package/npm/nanoevents?version=10.0.0) | 10.0.0 | MIT | `nanoevents.js` |
 | [node-vibrant](https://www.jsdelivr.com/package/npm/node-vibrant?version=3.1.6) | 3.1.6 | MIT | `vibrant.min.js` |
-| [nosleep.js](https://www.jsdelivr.com/package/npm/nosleep.js?version=0.12.0) | 0.12.0 | MIT | `NoSleep.min.js` |
 | [nprogress](https://www.jsdelivr.com/package/npm/nprogress?version=0.2.0) | 0.2.0 | MIT | `nprogress.js` |
 | [plyr](https://www.jsdelivr.com/package/npm/plyr?version=3.8.5) | 3.8.5 | MIT | `plyr.css`, `plyr.min.mjs` |
 | [prismjs](https://www.jsdelivr.com/package/npm/prismjs?version=1.30.0) | 1.30.0 | MIT | `prism-command-line.min.js` |

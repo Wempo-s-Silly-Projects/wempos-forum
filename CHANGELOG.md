@@ -40,6 +40,10 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 ### Removed
 
+- **Keep screen awake and download as text.** Both buttons are gone from
+  posts, and so is the "reading" group they left empty in the **more** menu.
+  Neither one saved anything, so there's no member data to clean up. The
+  NoSleep.js library the screen toggle used isn't loaded anymore either.
 - **Private notes.** The "Your private note" box is gone from other
   people's profiles, and `GET`/`PUT`/`DELETE /api/users/:username/note` are
   gone too. Notes you already wrote aren't deleted: they stay in the

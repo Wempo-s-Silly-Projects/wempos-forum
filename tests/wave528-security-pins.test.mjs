@@ -29,12 +29,10 @@ import vm from "node:vm";
 import { createHash } from "node:crypto";
 import { VENDOR_IMPORT_MAP_HASH } from "../constants.mjs";
 import { anchorReplyCard, bindReplyHashChange, highlightReplyFromHash, parseReplyHash } from "../public/js/reply-anchor.js";
-import { buildThreadText, threadFileName } from "../public/js/thread-text.js";
 import { startReadingProgress, stopReadingProgress } from "../public/js/reading-progress.js";
 import { createLineSpacingPicker, LINE_SPACING_STORAGE_KEY } from "../public/js/reading-comfort.js";
 import { createContrastPicker, CONTRAST_STORAGE_KEY } from "../public/js/high-contrast.js";
-import { createPostCard, openEditForm, renderEditHistoryPanel } from "../public/js/render.js";
-import { SPOILER_MASK } from "../public/js/markdown.js";
+import { createPostCard } from "../public/js/render.js";
 import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.mjs";
 import { makeAssets, makeEnv } from "./helpers/d1.mjs";
 import { call, seedPost, seedUser } from "./helpers/seed.mjs";
@@ -93,60 +91,6 @@ test("reply anchor: a card whose post id is not plain digits gets no id and no r
   anchorReplyCard(doc, card, 1, { origin: ORIGIN });
   assert.equal(card.id, "");
   assert.equal(card.attributes.id, undefined);
-});
-
-// --- save thread as text (v5.26) -------------------------------------------------------
-
-function threadRoot(doc, posts) {
-  const root = doc.createElement("main");
-  const cards = posts.map((entry) => createPostCard(entry, doc, null));
-  root.append(...cards);
-  return { root, cards };
-}
-
-test("thread text: an open edit form and an edit-history panel never reach the file", () => {
-  const doc = makeFakeDocument({ documentElement: { dataset: {} }, body: new FakeNode("body") });
-  const { root, cards } = threadRoot(doc, [post(1, "Root body"), post(2, "Saved reply body")]);
-  assert.equal(openEditForm(cards[1], doc), true);
-  const textarea = cards[1].querySelector("textarea");
-  textarea.value = "UNSENT EDIT DRAFT";
-  textarea.textContent = "UNSENT EDIT DRAFT";
-  cards[0].append(renderEditHistoryPanel(doc, [{ editedAt: "2026-11-20T10:00:00Z", body: "OLD VERSION TEXT" }]));
-  const text = buildThreadText(root, { threadId: 1, origin: ORIGIN, siteName: "F" });
-  assert.doesNotMatch(text, /UNSENT EDIT DRAFT/);
-  assert.doesNotMatch(text, /OLD VERSION TEXT/);
-  assert.match(text, /Root body/);
-});
-
-test("thread text: unrevealed spoilers stay masked inside quotes, lists and headings", () => {
-  const doc = makeFakeDocument({ documentElement: { dataset: {} }, body: new FakeNode("body") });
-  const { root } = threadRoot(doc, [
-    post(1, "Root"),
-    post(2, "> quoted ||quote secret||\n\n- item ||list secret||\n\n# Heading ||heading secret||"),
-  ]);
-  const text = buildThreadText(root, { threadId: 1, origin: ORIGIN, siteName: "F" });
-  assert.doesNotMatch(text, /quote secret|list secret|heading secret/);
-  assert.ok(text.split(SPOILER_MASK).length - 1 >= 3, "each spoiler left as the mask");
-});
-
-test("thread text: markup in a body is carried as literal text", () => {
-  const doc = makeFakeDocument({ documentElement: { dataset: {} }, body: new FakeNode("body") });
-  const { root } = threadRoot(doc, [post(1, "<img src=x onerror=alert(1)> and <script>x</script>")]);
-  const text = buildThreadText(root, { threadId: 1, origin: ORIGIN, siteName: "F" });
-  assert.match(text, /<img src=x onerror=alert\(1\)> and <script>x<\/script>/);
-});
-
-test("thread file name: RTL overrides, control chars, path and reserved chars never survive", () => {
-  const nasty = [
-    "evil\u202etxt.exe", "a\u0000b\u0007c", "../../etc/passwd", "C:\\Windows\\x", "con:aux|nul?*<>\"",
-    "\u200b\u2066\u2069zero", "\u0627\u0644\u0639\u0631\u0628\u064a\u0629", "  .  ", "\ud83d\ude00",
-  ];
-  for (const title of nasty) {
-    assert.match(threadFileName(title, 7), /^[a-z0-9]+(-[a-z0-9]+)*-7\.txt$/, JSON.stringify(title));
-  }
-  for (const id of ["7/../x", "7\u202e", "-1", "1e3", ""]) {
-    assert.match(threadFileName("ok", id), /^ok\.txt$/, JSON.stringify(id));
-  }
 });
 
 // --- storage: wipe vs survive (v5.25, v5.27) -------------------------------------------

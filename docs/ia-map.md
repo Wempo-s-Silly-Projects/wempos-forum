@@ -150,7 +150,7 @@ Trim list (after v5.97): rows 28, 30, 31, 32 and 35 of §4 are now one
 toolbar above the replies: a **Jump to** control (latest reply, my reply,
 the author's next reply, the first post, then the outline on 8+ replies),
 **Fold all** and the reply filter. The glance strip keeps only "N people
-talking" and the top-reply jump. "Save as text" is "Download as text".
+talking" and the top-reply jump.
 
 1. Copy link (card) and the Share menu's Copy link: two controls with the same
    accessible name on a thread page (`render.js:396`, `share.js:156`).

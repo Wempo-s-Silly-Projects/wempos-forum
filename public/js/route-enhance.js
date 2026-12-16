@@ -23,7 +23,6 @@
 // something for it (a sortable table, a counter, an animated list), and a
 // library that fails to load leaves the page exactly as rendered.
 import { prefersReducedMotion } from "./focus-utils.js";
-import { releaseKeepAwake } from "./keep-awake.js";
 import { prepareTooltips } from "./tooltips.js";
 import { currentLocale } from "./i18n.js";
 import { loadVendorScripts } from "./vendor-load.js";
@@ -31,8 +30,6 @@ import { loadVendorScripts } from "./vendor-load.js";
 const quietly = (promise) => promise.catch(() => {});
 
 export function enhanceRoute(root, { win = globalThis } = {}) {
-  // A wake lock asked for on the last thread never outlives it (keep-awake.js).
-  releaseKeepAwake();
   prepareTooltips(root);
   const jobs = [];
   if (sortableTables(root).length) {

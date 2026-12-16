@@ -200,7 +200,7 @@ test("every vendored file added in v5.83-v5.95 is licensed: REUSE.toml or its ve
   // Self-hosted files keep their REUSE.toml entry.
   for (const path of ["public/js/vendor/core-js.js", "public/icons/lucide/**"]) assert.ok(reuse.includes(`"${path}"`), path);
   // Since 2026-12-13 (owner decision) the rest load from jsDelivr; the pin row carries the licence.
-  for (const file of ["NoSleep.min.js", "minisearch.js", "driver.js.iife.js", "driver.css", "screenfull.js"]) {
+  for (const file of ["minisearch.js", "driver.js.iife.js", "driver.css", "screenfull.js"]) {
     assert.ok(vendorPin("./vendor/" + file), file + " is pinned");
     assert.match(vendorLicense("./vendor/" + file) ?? "", /^[A-Za-z0-9.-]+(?: (?:AND|OR) [A-Za-z0-9.-]+)*$/, file);
   }

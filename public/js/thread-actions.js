@@ -20,7 +20,7 @@
 
 // Thread page declutter (v5.55, ORGANIZE #1; map in docs/ia-map.md): the root
 // card keeps Like, Dislike, Share and one "More" button; every other control
-// moves, unchanged, into More's groups (Reading, Following, Sharing, This
+// moves, unchanged, into More's groups (Following, Sharing, This
 // post) and a nested Staff menu. Controls keep their data-action, so the
 // page's one click handler still reaches them. Page view only: nothing is
 // stored or fetched here. Menus are disclosure buttons (aria-expanded +
@@ -29,16 +29,14 @@ import { t } from "./i18n.js";
 import { createIcon, vendorIcon } from "./icons.js";
 
 export const PRIMARY_ACTION_LIMIT = 4;
-export const MORE_GROUPS = Object.freeze(["reading", "following", "sharing", "post"]);
+export const MORE_GROUPS = Object.freeze(["following", "sharing", "post"]);
 
 const GROUP_LABEL_KEYS = Object.freeze({
-  reading: "threadActions.reading",
   following: "threadActions.following",
   sharing: "threadActions.sharing",
   post: "threadActions.thisPost",
 });
 const CHIP_CLASSES = Object.freeze(["view-count", "reply-count"]);
-const READING_CLASSES = Object.freeze(["save-thread-text", "keep-awake"]);
 const FOLLOWING_CLASSES = Object.freeze(["subscribe-toggle", "thread-mute-toggle", "bookmark-toggle"]);
 const STAFF_ACTIONS = Object.freeze(new Set([
   "thread-pin", "thread-unpin", "thread-lock", "thread-unlock", "suggestion-status",
@@ -54,8 +52,6 @@ const LINK_BASE = "https://wempos-forum.invalid";
 // Worded controls that come without an icon get one, so every entry in
 // More reads the same way: [class, kit, icon name].
 const ADDED_ICONS = Object.freeze([
-  ["save-thread-text", createIcon, "scroll"],
-  ["keep-awake", createIcon, "sun"],
   ["thread-mute-toggle", vendorIcon, "bell-off"],
   ["quote-card-action", vendorIcon, "message-square-quote"],
 ]);
@@ -68,7 +64,6 @@ function slotOf(node) {
   const action = node.dataset?.action;
   if (action === "reaction") return "primary";
   if (STAFF_ACTIONS.has(action)) return "staff";
-  if (hasClass(node, READING_CLASSES)) return "reading";
   if (hasClass(node, FOLLOWING_CLASSES)) return "following";
   if (hasClass(node, ["copy-link-wrap"]) || node.tagName === "A") return "sharing";
   return "post";

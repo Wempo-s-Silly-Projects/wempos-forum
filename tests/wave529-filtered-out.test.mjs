@@ -27,10 +27,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { buildThreadText } from "../public/js/thread-text.js";
 import { anchorReplyCard, bindReplyHashChange, highlightReplyFromHash } from "../public/js/reply-anchor.js";
 import { createPostCard } from "../public/js/render.js";
-import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.mjs";
+import { makeFakeDocument } from "./helpers/fake-dom.mjs";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const ORIGIN = "https://forum.example";
@@ -104,31 +103,6 @@ test("an unrevealed spoiler stays fully hidden: transparent text on solid ink, i
 const post = (id, username, body) => ({
   id, body, createdAt: "2026-11-21T10:05:00Z", author: { id, username },
   likeCount: 0, dislikeCount: 0, viewCount: 0,
-});
-
-test("buildThreadText skips a card with data-filtered-out and every card inside a filtered-out group", () => {
-  const doc = makeFakeDocument({ documentElement: { dataset: {} }, body: new FakeNode("body") });
-  const root = doc.createElement("main");
-  root.append(createPostCard(post(7, "starter", "Thread title"), doc, null));
-  const list = doc.createElement("div");
-  list.className = "post-list replies-list";
-  const shown = createPostCard(post(8, "ann", "Matching reply"), doc, null);
-  const filtered = createPostCard(post(9, "bob", "Filtered card body"), doc, null);
-  filtered.setAttribute("data-filtered-out", "");
-  const group = doc.createElement("div");
-  group.className = "sub-replies";
-  group.setAttribute("data-filtered-out", "");
-  group.append(createPostCard(post(10, "cat", "Filtered sub reply body"), doc, null));
-  list.append(shown, filtered, group);
-  root.append(list);
-  const text = buildThreadText(root, { threadId: 7, origin: ORIGIN, siteName: "F" });
-  assert.match(text, /Matching reply/);
-  assert.doesNotMatch(text, /bob|Filtered card body/);
-  assert.doesNotMatch(text, /cat|Filtered sub reply body/);
-});
-
-test("the thread-text comment promises filtered-out replies are skipped", () => {
-  assert.match(read("public/js/thread-text.js"), /data-filtered-out/);
 });
 
 // --- I1: reply-anchor no-ops on filtered-out cards ---------------------------------------

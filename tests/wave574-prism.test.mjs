@@ -265,11 +265,8 @@ test("renderBodyBlocks adds line-numbers only from the threshold, and never to p
   assert.doesNotMatch(renderCode("```js\n" + huge + "```").pre.className, /line-numbers/);
 });
 
-test("edit swap and thread text still see a code block once Prism wraps it in .code-toolbar", () => {
+test("edit swap still sees a code block once Prism wraps it in .code-toolbar", () => {
   assert.match(read("public/js/render.js"), /code-toolbar/, "isEditBodyBlock knows the toolbar wrapper");
-  const threadText = read("public/js/thread-text.js");
-  assert.match(threadText, /"code-toolbar"/);
-  assert.match(threadText, /"toolbar"/, "the Prism language label is not exported as body text");
 });
 
 test("copy-code still yields the plain source after real Prism highlighting (vm)", async () => {

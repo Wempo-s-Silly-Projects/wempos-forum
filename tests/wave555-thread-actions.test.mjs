@@ -33,7 +33,6 @@ globalThis.speechSynthesis ??= { speak() {}, cancel() {}, getVoices: () => [] };
 globalThis.SpeechSynthesisUtterance ??= function Utterance() {};
 
 const { createPostCard } = await import("../public/js/render.js");
-const { createSaveThreadButton } = await import("../public/js/thread-text.js");
 const { createSlowModeForm } = await import("../public/js/slow-mode.js");
 const { createTagEditor } = await import("../public/js/tags.js");
 const {
@@ -68,10 +67,7 @@ function fakeShare() {
 }
 
 function threadCard(post, viewer) {
-  const card = createPostCard(post, doc, viewer);
-  card.querySelector(".post-actions")
-    .append(createSaveThreadButton(doc, { getRoot: () => card, threadId: post.id }));
-  return card;
+  return createPostCard(post, doc, viewer);
 }
 
 const isControl = (node) => node.tagName === "BUTTON" || (node.tagName === "A" && Boolean(node.href || node.getAttribute("href")))
@@ -106,15 +102,13 @@ test("without a share button the row is like, dislike, More", () => {
     ["like", "dislike", "thread-more"]);
 });
 
-test("More is grouped: Reading, Following, Sharing, This post, in that order", () => {
+test("More is grouped: Following, Sharing, This post, in that order", () => {
   const card = threadCard(rootPost(), AUTHOR);
   organizeThreadActions(doc, card, { postId: 12 });
   const panel = card.querySelector(".thread-more-panel");
   const groups = Array.from(panel.children).filter((node) => node.getAttribute("role") === "group");
   assert.deepEqual(groups.map((group) => group.dataset.group), MORE_GROUPS);
   const inGroup = (name) => controlNames(groups.find((group) => group.dataset.group === name));
-  assert.deepEqual(inGroup("reading"),
-    [t("post.saveAsTextLabel")].sort());
   assert.deepEqual(inGroup("following"),
     [t("render.muteThread"), t("render.savePost"), t("render.subscribe")].sort());
   assert.deepEqual(inGroup("sharing"), [t("render.copyLink"), t("render.openPost")].sort());
@@ -294,7 +288,7 @@ test("post.js organizes the root thread card; the module is DOM-safe, storage-fr
 test("menu strings exist in en and all 74 locales", () => {
   const files = readdirSync(new URL("../public/locales/", import.meta.url)).filter((name) => name.endsWith(".json"));
   assert.equal(files.length, 74);
-  const keys = ["threadActions.more", "threadActions.reading", "threadActions.following", "threadActions.sharing",
+  const keys = ["threadActions.more", "threadActions.following", "threadActions.sharing",
     "threadActions.thisPost", "threadActions.staff", "threadActions.editTags"];
   const en = JSON.parse(read("public/locales/en.json"));
   for (const file of files) {
