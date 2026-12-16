@@ -111,6 +111,22 @@ table,
 
 /* ---- rung 2: phone (≤ 640px) ---- */
 @media (max-width: 640px) {
+  /* Settings tabs (2026-12-16): same move as the desk, the tab list becomes
+     a scrolling row above the open group. */
+  .settings-layout { grid-template-columns: minmax(0, 1fr); gap: 0.75rem; }
+  .settings-tabs {
+    position: static;
+    display: flex;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .settings-tab {
+    flex: none;
+    border-inline-start: 0;
+    border-block-end: 3px solid transparent;
+    white-space: nowrap;
+  }
+  .settings-tab[aria-selected="true"] { border-block-end-color: var(--green); }
   /* The desk (v4.2): the sidebar rail becomes a horizontally scrollable
      chip row above the section content; tiles breathe with the columns. */
   .desk-shell { display: block; }

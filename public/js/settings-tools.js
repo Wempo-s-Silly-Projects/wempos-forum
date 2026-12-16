@@ -20,9 +20,8 @@
 
 // Settings helpers (v4.23), client-only: a search box that narrows the
 // account settings to the sections whose text matches, and stable anchors
-// (id per section) with a jump list. The jump list uses buttons that scroll
-// and move focus rather than #fragment links — a fragment navigation would
-// re-enter the SPA router and redraw the page.
+// (id per section). The jump list these fed was replaced by the settings
+// tabs (settings-groups.js) on 2026-12-16.
 import { t } from "./i18n.js";
 
 const ID_PREFIX = "settings-";
@@ -50,31 +49,18 @@ export function filterSettingsPanels(panels, query) {
   return shown;
 }
 
-export function addSectionAnchors(doc, panels) {
-  const nav = doc.createElement("nav");
-  nav.className = "settings-jump";
-  nav.setAttribute("aria-label", t("settings.jumpLabel"));
+// A stable id per section, and a focusable heading, so a section can be
+// linked to and focused.
+export function addSectionAnchors(panels) {
   const taken = new Set();
   panels.forEach((panel, index) => {
     const heading = panel.querySelector("h2");
-    const title = heading ? heading.textContent : "";
-    panel.id = slugFor(title, index, taken);
+    panel.id = slugFor(heading ? heading.textContent : "", index, taken);
     if (heading) heading.tabIndex = -1;
-    const button = doc.createElement("button");
-    button.type = "button";
-    button.className = "button button-secondary settings-jump-link";
-    button.dataset.target = panel.id;
-    button.textContent = title;
-    button.addEventListener("click", () => {
-      panel.scrollIntoView?.({ block: "start" });
-      heading?.focus({ preventScroll: true });
-    });
-    nav.append(button);
   });
-  return nav;
 }
 
-export function createSettingsFilter(doc, panels, jumpNav = null) {
+export function createSettingsFilter(doc, panels) {
   const wrapper = doc.createElement("div");
   wrapper.className = "settings-filter";
   const label = doc.createElement("label");
@@ -97,11 +83,6 @@ export function createSettingsFilter(doc, panels, jumpNav = null) {
     const shown = filterSettingsPanels(panels, input.value);
     empty.hidden = shown !== 0;
     status.textContent = shown === 0 ? t("settings.filterEmpty") : "";
-    // A jump button for a filtered-out section would scroll to nothing.
-    for (const button of jumpNav ? Array.from(jumpNav.querySelectorAll("button")) : []) {
-      const target = panels.find((panel) => panel.id === button.dataset.target);
-      button.hidden = Boolean(target?.hidden);
-    }
   });
   wrapper.append(label, input, empty, status);
   return wrapper;

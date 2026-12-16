@@ -4059,10 +4059,9 @@ mark.search-hit {
 }
 .gallery-author { font-size: 0.8rem; }
 
-/* v4.23 account settings: the settings filter and the jump list of section
-   buttons. v5.56: the hub (/?settings) groups the panels under four
-   headings; the home page keeps one link where the disclosure used to be. */
-.settings-group { margin-block: 1.5rem 0.5rem; }
+/* v4.23 account settings: the settings filter. v5.56: the hub (/?settings)
+   groups the panels under headings; the home page keeps one link where the
+   disclosure used to be. */
 .settings-group[hidden] { display: none; }
 .settings-group-title {
   font-family: "Comic Sans MS", "Chalkboard SE", "Trebuchet MS", cursive;
@@ -4071,6 +4070,47 @@ mark.search-hit {
   padding-block-end: 0.25rem;
   border-block-end: 2px solid currentColor;
 }
+/* 2026-12-16: the groups are tabs. A list on the left that stays in view,
+   one group showing on the right; while the filter is in use every group
+   with a match shows, so they need the gap between them. responsive.css
+   turns the list into a row above the group on narrow screens. */
+.settings-layout {
+  display: grid;
+  grid-template-columns: minmax(9rem, 13rem) minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+  margin-block: 1rem 0.5rem;
+}
+.settings-panes { display: grid; gap: 1.5rem; min-width: 0; }
+.settings-tabs {
+  position: sticky;
+  top: 1rem;
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.35rem;
+  border: 1px solid var(--line);
+  border-radius: var(--button-radius);
+  background: var(--field);
+}
+.settings-tab {
+  padding: 0.55rem 0.7rem;
+  border: 0;
+  border-inline-start: 3px solid transparent;
+  border-radius: 0.3rem;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.settings-tab:hover { background: var(--quiet-hover); }
+.settings-tab[aria-selected="true"] {
+  border-inline-start-color: var(--green);
+  background: var(--soft-green);
+  color: var(--green-title);
+  font-weight: 700;
+}
 .settings-home-link { margin-block: 1rem; }
 .settings-filter {
   display: grid;
@@ -4078,13 +4118,6 @@ mark.search-hit {
   margin-block: 1rem 0.5rem;
 }
 .settings-filter input { max-width: 100%; }
-.settings-jump {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  margin-block: 0.5rem 1rem;
-}
-.settings-jump-link[hidden] { display: none; }
 /* Ctrl/Cmd+Enter hint (wave 19): shown where a keyboard is likely, hidden on
    touch-only screens where the shortcut cannot be typed. */
 .composer-shortcut { display: block; }

@@ -21,20 +21,56 @@
 // The account settings hub (v5.56, ORGANIZE #2). Settings used to be one
 // collapsed <details> under the home feed stacking 14 panels; it is now its
 // own view of the home page (/?settings), linked from the account menu, with
-// the panels moved (never rebuilt) into four labelled groups. Page-view only:
-// nothing here stores or fetches anything. Text via textContent only.
+// the panels moved (never rebuilt) into labelled groups. 2026-12-16: the
+// groups are tabs (a list on the left, one group showing at a time), and
+// sign-in settings got their own group. Page-view only: nothing here stores
+// or fetches anything. Text via textContent only.
 import { t } from "./i18n.js";
 
 export const SETTINGS_PATH = "/?settings";
+// A link straight to one tab, e.g. /?settings=security.
+export const settingsTabPath = (key) => `${SETTINGS_PATH}=${key}`;
+
+const FALLBACK_GROUP = "account";
 
 // Each panel is matched to its group by its heading's title key. A panel the
-// map does not know (a future addition) lands in the last group, so the
-// regroup can never drop a control.
+// map does not know (a future addition, or Accounts v2) lands in the account
+// group, so the regroup can never drop a control. 2026-12-16 (later): split
+// into smaller tabs (profile, two-factor & passkeys, fun stuff and moderation
+// got their own). The five older keys still exist, so old
+// /?settings=<key> links keep landing on a real tab.
 export const SETTINGS_GROUPS = Object.freeze([
+  Object.freeze({
+    key: "profile",
+    titleKey: "settingsGroups.profile",
+    panelTitleKeys: Object.freeze(["profileEditor.title", "status.label", "profile.pictureTitle"]),
+  }),
+  Object.freeze({
+    key: "account",
+    titleKey: "settingsGroups.account",
+    panelTitleKeys: Object.freeze([
+      "accountsV2.panelTitle", "settings.dataTitle", "feed.deleteAccountTitle",
+    ]),
+  }),
+  Object.freeze({
+    key: "security",
+    titleKey: "settingsGroups.security",
+    panelTitleKeys: Object.freeze(["feed.changePasswordTitle", "account.sessionsTitle"]),
+  }),
+  Object.freeze({
+    key: "twofactor",
+    titleKey: "settingsGroups.twofactor",
+    panelTitleKeys: Object.freeze(["twofa.title", "security.passkeysTitle", "twofa.backupTitle"]),
+  }),
   Object.freeze({
     key: "appearance",
     titleKey: "settingsGroups.appearance",
-    panelTitleKeys: Object.freeze(["feed.appearanceTitle", "fun.title"]),
+    panelTitleKeys: Object.freeze(["feed.appearanceTitle"]),
+  }),
+  Object.freeze({
+    key: "fun",
+    titleKey: "settingsGroups.fun",
+    panelTitleKeys: Object.freeze(["fun.title"]),
   }),
   Object.freeze({
     key: "notifications",
@@ -44,15 +80,12 @@ export const SETTINGS_GROUPS = Object.freeze([
   Object.freeze({
     key: "people",
     titleKey: "settingsGroups.people",
-    panelTitleKeys: Object.freeze(["blocks.title", "follow.title", "feed.presenceTitle"]),
+    panelTitleKeys: Object.freeze(["blocks.title", "follow.title", "feed.presenceTitle", "invite.title"]),
   }),
   Object.freeze({
-    key: "account",
-    titleKey: "settingsGroups.account",
-    panelTitleKeys: Object.freeze([
-      "feed.changePasswordTitle", "twofa.title", "twofa.backupTitle", "account.sessionsTitle",
-      "settings.dataTitle", "invite.title", "feed.deleteAccountTitle",
-    ]),
+    key: "moderation",
+    titleKey: "settingsGroups.moderation",
+    panelTitleKeys: Object.freeze(["modnotice.historyTitle"]),
   }),
 ]);
 
@@ -62,7 +95,7 @@ export function settingsGroupFor(panel) {
   const title = panelTitle(panel);
   const group = SETTINGS_GROUPS.find((candidate) =>
     candidate.panelTitleKeys.some((key) => t(key) === title));
-  return (group ?? SETTINGS_GROUPS.at(-1)).key;
+  return group?.key ?? FALLBACK_GROUP;
 }
 
 function createGroup(doc, group) {
@@ -73,12 +106,13 @@ function createGroup(doc, group) {
   heading.className = "settings-group-title";
   heading.id = "settings-group-" + group.key;
   heading.textContent = t(group.titleKey);
+  section.setAttribute("role", "tabpanel");
   section.setAttribute("aria-labelledby", heading.id);
   section.append(heading);
   return section;
 }
 
-// Moves every panel (in its current order) into its group and puts the four
+// Moves every panel (in its current order) into its group and puts the
 // groups where the flat stack was. The panels keep their nodes, listeners and
 // ids, so the jump list, the filter and each panel's own async fill still
 // find them under `root`.
@@ -92,8 +126,11 @@ export function buildSettingsHub(doc, root, panels) {
     // panelTitle above look for "h2"); aria-level carries the outline.
     panel.querySelector("h2")?.setAttribute("aria-level", "3");
   }
-  root.append(...groups);
-  return groups;
+  // A group nothing landed in (fun stuff when the fun module failed to load)
+  // gets no tab, so there is never an empty tab to click.
+  const filled = groups.filter((group) => group.querySelector("section.panel"));
+  root.append(...filled);
+  return filled;
 }
 
 // The panels in on-screen order (group by group), for the jump list and the
@@ -101,13 +138,94 @@ export function buildSettingsHub(doc, root, panels) {
 export const groupedSettingsPanels = (groups) =>
   groups.flatMap((group) => Array.from(group.children).filter((node) => node.matches("section.panel")));
 
-// The settings filter hides panels; a group with nothing left showing hides
-// too, so no bare group heading is left over a blank space.
-export function syncSettingsGroups(groups) {
-  for (const group of groups) {
-    const panels = Array.from(group.querySelectorAll("section.panel"));
-    group.hidden = panels.length > 0 && panels.every((panel) => panel.hidden);
-  }
+const TAB_KEY_STEPS = Object.freeze({ ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 });
+
+function createTab(doc, group) {
+  const tab = doc.createElement("button");
+  tab.type = "button";
+  tab.className = "settings-tab";
+  tab.id = "settings-tab-" + group.dataset.settingsGroup;
+  tab.setAttribute("role", "tab");
+  tab.setAttribute("aria-controls", group.id);
+  tab.textContent = group.querySelector(".settings-group-title").textContent;
+  return tab;
+}
+
+// The tabs: a list beside the groups, one group showing at a time. Arrow
+// keys, Home and End move between tabs and the choice follows focus.
+// `showAll(true)` is for the settings filter: it lifts the one-at-a-time
+// rule so matches from every tab show, and hides a group the filter emptied
+// so no bare heading is left over a blank space. `onSelect(key)` runs when
+// the member picks a tab (not for the opening one).
+export function createSettingsTabs(doc, groups, { initial = null, onSelect = null } = {}) {
+  const keys = groups.map((group) => group.dataset.settingsGroup);
+  for (const group of groups) group.id = "settings-pane-" + group.dataset.settingsGroup;
+  const tabs = groups.map((group) => createTab(doc, group));
+  const list = doc.createElement("div");
+  list.className = "settings-tabs";
+  list.setAttribute("role", "tablist");
+  list.setAttribute("aria-orientation", "vertical");
+  list.setAttribute("aria-label", t("settings.jumpLabel"));
+  list.append(...tabs);
+  const panes = doc.createElement("div");
+  panes.className = "settings-panes";
+  panes.append(...groups);
+  const layout = doc.createElement("div");
+  layout.className = "settings-layout";
+  layout.append(list, panes);
+
+  let active = keys.includes(initial) ? initial : keys[0];
+  let showingAll = false;
+  const sync = () => {
+    groups.forEach((group, index) => {
+      const selected = keys[index] === active;
+      tabs[index].setAttribute("aria-selected", String(selected));
+      tabs[index].tabIndex = selected ? 0 : -1;
+      const hasMatch = Array.from(group.querySelectorAll("section.panel")).some((panel) => !panel.hidden);
+      group.hidden = showingAll ? !hasMatch : !selected;
+    });
+  };
+  // On phones the tab list is one sideways-scrolling row; keep the open tab in
+  // it. Only the row's scrollLeft moves (scrollIntoView would also jump the
+  // page), and a tab already fully in view leaves the row where it is.
+  const reveal = () => {
+    if (!(list.scrollWidth > list.clientWidth) || !list.getBoundingClientRect) return;
+    const row = list.getBoundingClientRect();
+    const tab = tabs[keys.indexOf(active)]?.getBoundingClientRect?.();
+    if (!tab || (tab.left >= row.left && tab.right <= row.right)) return;
+    list.scrollLeft += tab.left - row.left - (row.width - tab.width) / 2;
+  };
+  const select = (key) => {
+    active = key;
+    showingAll = false;
+    onSelect?.(key);
+    sync();
+    reveal();
+  };
+  tabs.forEach((tab, index) => {
+    tab.addEventListener("click", () => select(keys[index]));
+    tab.addEventListener("keydown", (event) => {
+      const last = tabs.length - 1;
+      const step = TAB_KEY_STEPS[event.key];
+      let next = -1;
+      if (step) next = (index + step + tabs.length) % tabs.length;
+      else if (event.key === "Home") next = 0;
+      else if (event.key === "End") next = last;
+      if (next < 0) return;
+      event.preventDefault();
+      select(keys[next]);
+      tabs[next].focus();
+    });
+  });
+  sync();
+  // The layout is not in the page yet, so measure after it is mounted.
+  globalThis.requestAnimationFrame?.(reveal);
+  return {
+    layout,
+    select,
+    get active() { return active; },
+    showAll(on) { showingAll = Boolean(on); sync(); },
+  };
 }
 
 // A guest who opens /?settings: a sign-in prompt, like /mine and /bookmarks.

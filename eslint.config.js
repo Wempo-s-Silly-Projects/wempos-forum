@@ -27,6 +27,7 @@ export default [
     ignores: [
       'api/vendor/**',
       'public/js/vendor/**',
+      'anubis/build/**',
       'node_modules/**',
       '.wrangler/**',
       'docs/**',

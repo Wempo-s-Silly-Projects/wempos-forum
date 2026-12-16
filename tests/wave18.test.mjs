@@ -239,32 +239,14 @@ test("createSettingsFilter wires a labelled search box with an empty-state note"
   assert.ok(panels.every((panel) => panel.hidden));
 });
 
-test("filtering hides the jump buttons of filtered-out sections", () => {
-  const { panels } = panelsFixture();
-  const nav = addSectionAnchors(fakeDocument, panels);
-  const filter = createSettingsFilter(fakeDocument, panels, nav);
-  const input = filter.querySelector("input");
-  input.value = "two-factor";
-  input.dispatch("input");
-  assert.deepEqual(Array.from(nav.querySelectorAll("button")).map((button) => button.hidden), [true, true, false]);
-});
+// --- F3: anchored section headings (the jump list became tabs, 2026-12-16) ----------------------------------
 
-// --- F3: anchored section headings + a jump list ----------------------------------
-
-test("addSectionAnchors gives each section a stable id and a jump button", () => {
+test("addSectionAnchors gives each section a stable id and a focusable heading", () => {
   const { panels } = panelsFixture();
-  const nav = addSectionAnchors(fakeDocument, panels);
+  addSectionAnchors(panels);
   assert.deepEqual(panels.map((panel) => panel.id),
     ["settings-appearance", "settings-change-password", "settings-two-factor-sign-in"]);
-  const buttons = Array.from(nav.querySelectorAll("button"));
-  assert.equal(buttons.length, 3);
-  assert.deepEqual(buttons.map((button) => button.dataset.target), panels.map((panel) => panel.id));
-  assert.equal(buttons[1].textContent, "Change password");
-  let scrolled = false;
-  panels[1].scrollIntoView = () => { scrolled = true; };
-  buttons[1].dispatch("click");
-  assert.equal(scrolled, true);
-  assert.equal(panels[1].querySelector("h2").ownerFocused, true, "focus follows the jump");
+  assert.ok(panels.every((panel) => panel.querySelector("h2").tabIndex === -1));
 });
 
 test("the account settings area is titled and carries the new panels", () => {
