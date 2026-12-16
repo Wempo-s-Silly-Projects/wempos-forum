@@ -54,6 +54,7 @@ import { handleProfilePinRoutes, readPinnedThread } from "./profile-pin.mjs";
 import { handleStatusRoutes, readStatus } from "./user-status.mjs";
 import { earlyV2Sql } from "./core/accounts-v2.mjs";
 import { unlistedFilterSql } from "./core/unlisted.mjs";
+import { handleHideProfileRoutes, profileHiddenFrom } from "./core/hidden-profile.mjs";
 
 // PATCH /api/me carries up to a 10,000-character bio, so this route lifts the
 // 16 KB global JSON cap to 64 KB (Task 2 pre-approved per-route interface).
@@ -95,6 +96,16 @@ async function handleUserProfileRoute(request, env, url, path, method) {
         bannerColor: "",
         postsCount: 0,
         repliesCount: 0,
+      });
+    }
+    // Hide my profile (D8): name, avatar and role only; nothing else is read.
+    if (await profileHiddenFrom(env, viewer, user.id)) {
+      return json({
+        hidden: true,
+        id: Number(user.id),
+        username: user.username,
+        role: publicRole(user.role),
+        avatarUrl: user.avatar_mime ? "/api/avatars/" + user.id + "?v=" + user.avatar_version : null,
       });
     }
     // Per-user post counter (v2.6): two COUNT subselects — threads started
@@ -423,6 +434,7 @@ async function handleCssStylesheetRoute(request, env, url, path, method) {
         (await blockPairExists(env, viewer.id, userId))) {
       throw new HttpError(404, "couldn't find that.");
     }
+    if (await profileHiddenFrom(env, viewer, userId)) throw new HttpError(404, "couldn't find that.");
     const scoped = scopeProfileCss(row && row.approved_css ? row.approved_css : "");
     if (!scoped) throw new HttpError(404, "couldn't find that.");
     return new Response(scoped, {
@@ -653,6 +665,7 @@ async function handleProfileRoutes(request, env, url, path, method, ctx) {
     handleProfileUpdateRoute,
     handlePronounsRoutes,
     handleProfileHeaderRoutes,
+    handleHideProfileRoutes,
     handleProfilePinRoutes,
     handleStatusRoutes,
     handleCssSetRoute,
@@ -699,6 +712,7 @@ export async function handleProfileThreadsRoute(request, env, url, path, method)
     (await blockPairExists(env, viewer.id, authorId))) {
     throw new HttpError(403, "those posts aren't available.");
   }
+  if (await profileHiddenFrom(env, viewer, authorId)) return json({ threads: [] });
   const rows = (await env.FORUM_DB.prepare(
     "SELECT p.id, p.body, p.board, p.created_at FROM posts p " +
     "WHERE p.author_id = ? AND p.parent_id IS NULL AND p.visibility = 'public' AND " +

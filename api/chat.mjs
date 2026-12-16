@@ -207,7 +207,9 @@ const PRESENCE_UPSERT_SQL =
   "ON CONFLICT(user_id) DO UPDATE SET last_seen = excluded.last_seen, " +
   "invisible = excluded.invisible";
 const PRESENCE_KEEP_SQL =
-  "INSERT INTO presence (user_id, last_seen, invisible) VALUES (?, ?, 0) " +
+  // default_hide_presence (D8) only picks a brand-new row's flag.
+  "INSERT INTO presence (user_id, last_seen, invisible) VALUES (?, ?, " +
+  "EXISTS (SELECT 1 FROM site_settings WHERE key = 'setting.default_hide_presence' AND value = 'true')) " +
   "ON CONFLICT(user_id) DO UPDATE SET last_seen = excluded.last_seen";
 const PRESENCE_SELECT_SQL =
   "SELECT u.id, u.username, u.role FROM presence p JOIN users u ON u.id = p.user_id " +

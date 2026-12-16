@@ -49,7 +49,7 @@ export const SETTINGS_GROUPS = Object.freeze([
     key: "account",
     titleKey: "settingsGroups.account",
     panelTitleKeys: Object.freeze([
-      "accountsV2.panelTitle", "settings.dataTitle", "feed.deleteAccountTitle",
+      "accountsV2.panelTitle", "hideProfile.title", "settings.dataTitle", "feed.deleteAccountTitle",
     ]),
   }),
   Object.freeze({

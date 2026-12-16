@@ -29,11 +29,12 @@ import { publicRole } from "./roles.mjs";
 import { ACTIVE_BAN_SQL } from "./visibility.mjs";
 import { earlyV2Sql } from "./accounts-v2.mjs";
 import { unlistedFlagSql } from "./unlisted.mjs";
+import { hiddenProfileSql } from "./hidden-profile.mjs";
 
 const CAKEDAY_SQL = "(strftime('%Y','now') > strftime('%Y', u.created_at, 'unixepoch') AND (" +
   "strftime('%m-%d', u.created_at, 'unixepoch') = strftime('%m-%d','now') OR " +
   "(strftime('%m-%d', u.created_at, 'unixepoch') = '02-29' AND strftime('%m-%d','now') = '03-01' " +
-  "AND strftime('%m-%d','now','-1 day') = '02-28')))";
+  "AND strftime('%m-%d','now','-1 day') = '02-28')) AND NOT " + hiddenProfileSql("u.id") + ")";
 
 export const POST_SELECT =
   "SELECT p.id, p.author_id, p.parent_id, p.body, p.visibility, p.created_at, p.last_activity_at, p.edited_at, p.board, p.view_count, p.pinned_at, " +

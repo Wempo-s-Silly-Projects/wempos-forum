@@ -32,6 +32,7 @@ export const PUBLIC_SETTING_DEFAULTS = Object.freeze({
   enable_markdown_typographer: false,
   login_required: false,
   invite_only: false,
+  allow_users_to_hide_profile: false,
   tos_url: "",
   privacy_policy_url: "",
   faq_url: "",

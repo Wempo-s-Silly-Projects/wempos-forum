@@ -89,6 +89,19 @@ export const SETTINGS = Object.freeze([
     key: "invite_only", category: "users", type: SETTING_TYPES.BOOL, default: false,
     labelKey: "siteSettings.label.inviteOnly", descriptionKey: "siteSettings.desc.inviteOnly", public: true,
   }),
+  // Discourse allow_users_to_hide_profile (D8): members may hide their
+  // profile from everyone but staff (api/core/hidden-profile.mjs). Public so
+  // the settings page knows to offer the switch.
+  setting({
+    key: "allow_users_to_hide_profile", category: "users", type: SETTING_TYPES.BOOL, default: false,
+    labelKey: "siteSettings.label.allowHideProfile", descriptionKey: "siteSettings.desc.allowHideProfile", public: true,
+  }),
+  // Discourse default_hide_presence (D8): new members start invisible in
+  // Who's Online until they switch it on.
+  setting({
+    key: "default_hide_presence", category: "users", type: SETTING_TYPES.BOOL, default: false,
+    labelKey: "siteSettings.label.defaultHidePresence", descriptionKey: "siteSettings.desc.defaultHidePresence",
+  }),
   // Discourse password rules (E5): only ever stricter than the built-in
   // 12-128 characters. Public so the sign-up form can show the rule.
   // Discourse min/max_username_length and reserved_usernames (D10): sign-up

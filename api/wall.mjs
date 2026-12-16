@@ -28,6 +28,7 @@
 // restores the wall without any write.
 import { assertCanPublish, readSession, requireUser } from "./core/auth.mjs";
 import { blockPairExists } from "./core/blocks.mjs";
+import { profileHiddenFrom } from "./core/hidden-profile.mjs";
 import { nowSeconds } from "./core/crypto.mjs";
 import { HttpError, json, rateLimit, readJson } from "./core/http.mjs";
 import { publicRole } from "./core/roles.mjs";
@@ -78,6 +79,7 @@ async function handleWallReadRoute(request, env, url, path, method) {
     (await blockPairExists(env, viewer.id, ownerId))) {
     throw new HttpError(403, "that wall isn't available.");
   }
+  if (await profileHiddenFrom(env, viewer, ownerId)) throw new HttpError(403, "that wall isn't available.");
   // Blocks (v4.4): the wall itself can be viewable while carrying rows by a
   // block-paired AUTHOR (the viewer blocked someone else entirely, or the
   // owner's wall holds rows from the pair) — those rows drop at read, both
@@ -113,6 +115,9 @@ async function handleWallCreateRoute(request, env, url, path, method) {
   // included — their reads bypass, their writes don't).
   if (await blockPairExists(env, session.user.id, ownerId)) {
     throw new HttpError(403, "wall posts aren't available between you two.");
+  }
+  if (await profileHiddenFrom(env, session.user, ownerId)) {
+    throw new HttpError(403, "that wall isn't available.");
   }
   const body = await readJson(request);
   const message = applyWordFilter(

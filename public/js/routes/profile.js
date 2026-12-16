@@ -78,6 +78,12 @@ async function renderProfileRoute(route, context, version) {
     addText(document, main, "p", t("profile.unavailableBody"), "empty-state");
     return;
   }
+  // Hide my profile (D8): the server sent only the name; say so plainly.
+  if (profile.hidden) {
+    addHeading(main, profile.username, 1);
+    addText(document, main, "p", t("profile.hiddenBody"), "empty-state");
+    return;
+  }
   renderProfile(profile, context.session);
 }
 
