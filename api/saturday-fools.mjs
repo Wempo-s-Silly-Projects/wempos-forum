@@ -68,7 +68,7 @@ async function saveFoolsSwitch(request, env) {
   await rateLimit(request, env, "write");
   const body = await readJson(request);
   if (!body || typeof body !== "object" || typeof body.forcedOff !== "boolean") {
-    throw new HttpError(400, "Send forcedOff as true or false.");
+    throw new HttpError(400, "send forcedOff as true or false.");
   }
   await env.FORUM_DB.prepare(
     "INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?) " +

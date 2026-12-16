@@ -68,7 +68,7 @@ export async function assertMaintenanceLoginAllowed(env, userId) {
     "SELECT role FROM users WHERE id = ? LIMIT 1",
   ).bind(Number(userId)).first();
   if (row?.role !== "admin") {
-    throw new HttpError(503, "The forum is in maintenance mode. Only the owner can sign in right now.", {
+    throw new HttpError(503, "the forum is in maintenance mode. only the owner can sign in right now.", {
       "Retry-After": "60",
     });
   }

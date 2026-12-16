@@ -130,7 +130,7 @@ async function registrationOptions(request, env, url) {
   const body = await readJson(request);
   const currentPassword = typeof body.currentPassword === "string" ? body.currentPassword : "";
   if (currentPassword.length < 1 || currentPassword.length > 128) {
-    throw new HttpError(400, "Enter your current password to add a passkey.");
+    throw new HttpError(400, "enter your current password to add a passkey.");
   }
   const row = await db.prepare("SELECT password_salt, password_hash FROM users WHERE id = ? LIMIT 1")
     .bind(session.user.id).first();

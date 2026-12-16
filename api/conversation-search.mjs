@@ -82,7 +82,7 @@ export function matchExcerpt(body, query, max = EXCERPT_MAX_CHARS) {
 function readQuery(url) {
   const query = (url.searchParams.get("q") || "").trim();
   if (query.length < QUERY_MIN_CHARS || query.length > QUERY_MAX_CHARS) {
-    throw new HttpError(400, "Search must be 2–100 characters long.");
+    throw new HttpError(400, "search must be 2–100 characters long.");
   }
   return query;
 }

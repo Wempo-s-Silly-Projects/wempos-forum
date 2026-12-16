@@ -47,10 +47,10 @@ export function readSearchFilters(params, nowSeconds = Math.floor(Date.now() / 1
   const since = params.get("since");
   const sort = params.get("sort");
   if (since !== null && !Object.hasOwn(SEARCH_SINCE_WINDOWS, since)) {
-    throw new HttpError(400, "The since param must be any, week, month or year.");
+    throw new HttpError(400, "the since param must be any, week, month or year.");
   }
   if (sort !== null && !SEARCH_SORTS.includes(sort)) {
-    throw new HttpError(400, "The sort param must be relevant or new.");
+    throw new HttpError(400, "the sort param must be relevant or new.");
   }
   const window = since === null ? null : SEARCH_SINCE_WINDOWS[since];
   return { sinceSeconds: window === null ? null : nowSeconds - window, sortNew: sort === "new" };
@@ -63,7 +63,7 @@ export async function handleSearchRoute(request, env, url, path, method) {
     const filters = readSearchFilters(url.searchParams);
     if (!query || query.length > SEARCH_QUERY_MAX_CHARS) {
       if (!query) return json({ users: [], posts: [] });
-      throw new HttpError(400, "Search must be 1–100 characters long.");
+      throw new HttpError(400, "search must be 1–100 characters long.");
     }
     // Search upgrades (v2.5): `by=<username>` filters to a member's roots;
     // `in=replies` deep-searches reply text. The classic shape (users+posts)
@@ -71,7 +71,7 @@ export async function handleSearchRoute(request, env, url, path, method) {
     const byRaw = url.searchParams.get("by");
     const inRaw = (url.searchParams.get("in") || "").trim().toLowerCase();
     if (inRaw && !SEARCH_IN_SCOPES.includes(inRaw)) {
-      throw new HttpError(400, "The in param must be 'replies'.");
+      throw new HttpError(400, "the in param must be 'replies'.");
     }
     const session = await readSession(request, env);
     const viewer = session && session.user ? session.user : null;

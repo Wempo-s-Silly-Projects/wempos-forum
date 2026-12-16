@@ -177,17 +177,17 @@ export function parseJsonSafely(text) {
 export async function readJson(request, bytesOverride = MAX_JSON_BYTES) {
   const contentType = requestContentType(request);
   if (!contentType || contentType.type !== JSON_MEDIA_TYPE || !UTF8_CHARSETS.has(contentType.charset)) {
-    throw new HttpError(415, "Send this form as JSON.");
+    throw new HttpError(415, "send this form as JSON.");
   }
   const bytes = await readLimitedBody(request, bytesOverride);
   let value;
   try {
     value = parseJsonSafely(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
   } catch {
-    throw new HttpError(400, "The request body is not valid JSON.");
+    throw new HttpError(400, "the request body is not valid JSON.");
   }
   if (!value || typeof value !== "object" || Array.isArray(value)) {
-    throw new HttpError(400, "The request body must be a JSON object.");
+    throw new HttpError(400, "the request body must be a JSON object.");
   }
   return value;
 }

@@ -76,7 +76,7 @@ function savedName(value) {
   const name = typeof value === "string" ? value.trim() : "";
   if (!name || hasRefusedChar(name)) throw new HttpError(400, "give the saved search a name!");
   if (name.length > SAVED_SEARCH_NAME_MAX_CHARS) {
-    throw new HttpError(400, "Names can be up to " + SAVED_SEARCH_NAME_MAX_CHARS + " characters.");
+    throw new HttpError(400, "names can be up to " + SAVED_SEARCH_NAME_MAX_CHARS + " characters.");
   }
   return name;
 }
@@ -87,7 +87,7 @@ function savedName(value) {
 function savedQuery(value) {
   const q = typeof value === "string" ? value.trim() : "";
   if (!q || q.toLowerCase().length > SEARCH_QUERY_MAX_CHARS || hasRefusedChar(q)) {
-    throw new HttpError(400, "Search must be 1–" + SEARCH_QUERY_MAX_CHARS + " characters long.");
+    throw new HttpError(400, "search must be 1–" + SEARCH_QUERY_MAX_CHARS + " characters long.");
   }
   return q;
 }
@@ -95,11 +95,11 @@ function savedQuery(value) {
 // `in`: absent/empty = none; otherwise one of the search route's scopes.
 function savedScope(value) {
   if (value === undefined || value === null) return null;
-  if (typeof value !== "string") throw new HttpError(400, "The in param must be one of: " + SEARCH_IN_SCOPES.join(", ") + ".");
+  if (typeof value !== "string") throw new HttpError(400, "the in param must be one of: " + SEARCH_IN_SCOPES.join(", ") + ".");
   const scope = value.trim().toLowerCase();
   if (!scope) return null;
   if (!SEARCH_IN_SCOPES.includes(scope)) {
-    throw new HttpError(400, "The in param must be one of: " + SEARCH_IN_SCOPES.join(", ") + ".");
+    throw new HttpError(400, "the in param must be one of: " + SEARCH_IN_SCOPES.join(", ") + ".");
   }
   return scope;
 }
@@ -111,7 +111,7 @@ function savedAuthor(value) {
   if (value === undefined || value === null) return null;
   const by = typeof value === "string" ? value.trim() : null;
   if (by === "") return null;
-  if (!isValidUsername(by)) throw new HttpError(400, "The by param must be a username.");
+  if (!isValidUsername(by)) throw new HttpError(400, "the by param must be a username.");
   return by.toLowerCase();
 }
 
@@ -122,7 +122,7 @@ async function listSaved(env, ownerId) {
 
 async function createSaved(request, env, ownerId) {
   const input = await readJson(request);
-  if (!input || typeof input !== "object" || Array.isArray(input)) throw new HttpError(400, "Send a JSON object.");
+  if (!input || typeof input !== "object" || Array.isArray(input)) throw new HttpError(400, "send a JSON object.");
   const name = savedName(input.name);
   const q = savedQuery(input.q);
   const by = savedAuthor(input.by);
@@ -132,7 +132,7 @@ async function createSaved(request, env, ownerId) {
   if (Number(result.meta?.changes) !== 1) {
     const taken = await db.prepare(NAME_TAKEN_SQL).bind(ownerId, name).first();
     if (taken) throw new HttpError(409, "you already have a saved search with that name.");
-    throw new HttpError(400, "You can keep up to " + SAVED_SEARCHES_MAX + " saved searches.");
+    throw new HttpError(400, "you can keep up to " + SAVED_SEARCHES_MAX + " saved searches.");
   }
   const row = await db.prepare(ONE_SQL).bind(Number(result.meta.last_row_id), ownerId).first();
   if (!row) throw new HttpError(500, "couldn't read the saved search back. try again?");

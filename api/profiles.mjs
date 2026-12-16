@@ -173,7 +173,7 @@ async function handleProfileUpdateRoute(request, env, url, path, method) {
     const hasBannerText = body.bannerText !== undefined;
     const hasFlair = body.flair !== undefined;
     if (!hasBio && !hasSocials && !hasAccent && !hasBannerColor && !hasBannerText && !hasFlair) {
-      throw new HttpError(400, "Provide a bio, socials, accent, banner, or flair value to update.");
+      throw new HttpError(400, "provide a bio, socials, accent, banner, or flair value to update.");
     }
     let bio = null;
     if (hasBio) {
@@ -193,7 +193,7 @@ async function handleProfileUpdateRoute(request, env, url, path, method) {
     let socials = null;
     if (hasSocials) {
       if (!body.socials || typeof body.socials !== "object" || Array.isArray(body.socials)) {
-        throw new HttpError(400, "The socials value must be an object.");
+        throw new HttpError(400, "the socials value must be an object.");
       }
       socials = {};
       for (const [key, rawValue] of Object.entries(body.socials)) {
@@ -205,7 +205,7 @@ async function handleProfileUpdateRoute(request, env, url, path, method) {
           continue;
         }
         if (typeof value !== "string" || !platform.regex.test(value)) {
-          throw new HttpError(400, "Enter a valid " + key + " name.");
+          throw new HttpError(400, "enter a valid " + key + " name.");
         }
         // The filter covers EVERYTHING member-written, and a social handle
         // is identity like a username (masked #s would break the profile
@@ -214,7 +214,7 @@ async function handleProfileUpdateRoute(request, env, url, path, method) {
         // AND the stitched/leet-normalized form must contain no entry.
         if (applyWordFilter(value, filterWords(env)) !== value ||
             containsFilteredWord(normalizeUsernameForFilter(value), deskFilterWords(env))) {
-          throw new HttpError(400, "That " + key + " name can't be used here.");
+          throw new HttpError(400, "that " + key + " name can't be used here.");
         }
         socials[key] = value;
       }
@@ -286,7 +286,7 @@ async function handleProfileUpdateRoute(request, env, url, path, method) {
       params.push(flair);
     }
     if (assignments.length === 0) {
-      throw new HttpError(400, "Provide a bio, socials, or accent value to update.");
+      throw new HttpError(400, "provide a bio, socials, or accent value to update.");
     }
     const result = await db.prepare(
       "UPDATE users SET " + assignments.join(", ") + " WHERE id = ? AND NOT EXISTS (" +
@@ -500,7 +500,7 @@ async function handlePasswordChangeRoute(request, env, url, path, method) {
     const body = await readJson(request);
     if (typeof body.currentPassword !== "string" || typeof body.newPassword !== "string" ||
       body.currentPassword.length > 128 || !isValidPassword(body.newPassword)) {
-      throw new HttpError(400, "Enter your current password and a new password of 12–128 characters.");
+      throw new HttpError(400, "enter your current password and a new password of 12–128 characters.");
     }
     await rateLimit(request, env, "password-change", String(session.user.id));
     const row = await userByUsernameKey(env, session.user.username.toLowerCase());

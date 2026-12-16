@@ -189,7 +189,7 @@ const shapeResult = (row, terms) => ({
 function readSort(params) {
   const sort = params.get("sort");
   if (sort === null) return FULL_SEARCH_SORTS[0];
-  if (!FULL_SEARCH_SORTS.includes(sort)) throw new HttpError(400, "The sort param must be relevant or new.");
+  if (!FULL_SEARCH_SORTS.includes(sort)) throw new HttpError(400, "the sort param must be relevant or new.");
   return sort;
 }
 
@@ -197,13 +197,13 @@ async function handleFullSearch(request, env, url) {
   await rateLimit(request, env, "full-search");
   const raw = (url.searchParams.get("q") || "").trim();
   if (raw.length > SEARCH_FTS_QUERY_MAX_CHARS) {
-    throw new HttpError(400, "Search must be 1–100 characters long.");
+    throw new HttpError(400, "search must be 1–100 characters long.");
   }
   const sort = readSort(url.searchParams);
   const cursor = parseSearchCursor(url.searchParams.get("cursor"), sort);
   const terms = searchTerms(raw);
   if (terms.length > SEARCH_FTS_MAX_TERMS) {
-    throw new HttpError(400, "Search with " + SEARCH_FTS_MAX_TERMS + " words or fewer.");
+    throw new HttpError(400, "search with " + SEARCH_FTS_MAX_TERMS + " words or fewer.");
   }
   if (terms.length === 0) return json({ terms: [], posts: [], nextCursor: null });
   const session = await readSession(request, env);
@@ -231,7 +231,7 @@ export const BACKFILL_CLEAR_TAIL_SQL = "DELETE FROM post_search WHERE rowid > ?"
 
 function readAfter(body) {
   const after = body && typeof body === "object" && body.after !== undefined ? body.after : 0;
-  if (!Number.isSafeInteger(after) || after < 0) throw new HttpError(400, "The after value must be a whole number.");
+  if (!Number.isSafeInteger(after) || after < 0) throw new HttpError(400, "the after value must be a whole number.");
   return after;
 }
 

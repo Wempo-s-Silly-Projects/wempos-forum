@@ -72,7 +72,7 @@ export async function handleRepliesReadRoute(request, env, url, path, method) {
     const beforeRaw = url.searchParams.get("before");
     let before = null;
     if (beforeRaw !== null) {
-      if (!/^[1-9][0-9]{0,14}$/.test(beforeRaw)) throw new HttpError(400, "That reply cursor is invalid.");
+      if (!/^[1-9][0-9]{0,14}$/.test(beforeRaw)) throw new HttpError(400, "that reply cursor is invalid.");
       before = Number(beforeRaw);
     }
     // Each returned child is one level below the target: target is a root when
@@ -116,7 +116,7 @@ export async function handleReplyCreateRoute(request, env, url, path, method) {
       autoApprove: isAdminOrOwner(session.user.role),
     });
     if (files.length + gifIds.length > MAX_ATTACHMENT_FILES) {
-      throw new HttpError(400, "Attach up to " + MAX_ATTACHMENT_FILES + " images and GIFs.");
+      throw new HttpError(400, "attach up to " + MAX_ATTACHMENT_FILES + " images and GIFs.");
     }
     const message = applyWordFilter(requiredText(normalizeBodyText(fields.body), "reply", MAX_COMPOSER_BODY_CHARS), filterWords(env));
     const idempotencyFingerprint = idempotencyKey

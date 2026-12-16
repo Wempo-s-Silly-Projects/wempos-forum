@@ -48,13 +48,13 @@ async function requireRelayToken(request, env) {
   const expected = env.RELAY_TOKEN;
 
   if (!expected || typeof expected !== "string") {
-    throw new HttpError(503, "Relay is not configured.");
+    throw new HttpError(503, "relay is not configured.");
   }
 
   const supplied = request.headers.get("X-Relay-Token") || "";
 
   if (!equalConstantTime(supplied, expected)) {
-    throw new HttpError(403, "Relay refused.");
+    throw new HttpError(403, "relay refused.");
   }
 }
 
@@ -97,7 +97,7 @@ export async function handleRelayRoutes(request, env, url, path, method) {
     const password = typeof body.password === "string" ? body.password : "";
 
     if (!isValidUsername(username) || !isValidPassword(password)) {
-      throw new HttpError(400, "Enter a username and a valid password.");
+      throw new HttpError(400, "enter a username and a valid password.");
     }
 
     await rateLimit(request, env, "password-change", "account:" + username.toLowerCase());
@@ -108,7 +108,7 @@ export async function handleRelayRoutes(request, env, url, path, method) {
     ).bind(hashed.salt, hashed.hash, username.toLowerCase()).run();
 
     if (Number(result?.meta?.changes) !== 1) {
-      throw new HttpError(404, "No such user.");
+      throw new HttpError(404, "no such user.");
     }
 
     const user = await userByUsernameKey(env, username.toLowerCase());
@@ -130,7 +130,7 @@ export async function handleRelayRoutes(request, env, url, path, method) {
     // number of at least 1 — D1 integer ids only; anything else never
     // reaches the table.
     if (typeof userId !== "number" || !Number.isInteger(userId) || userId < 1 || userId > Number.MAX_SAFE_INTEGER) {
-      throw new HttpError(400, "A valid user ID is required.");
+      throw new HttpError(400, "a valid user ID is required.");
     }
 
     // The same credential-adjacent tier the set-password leg rides (no new

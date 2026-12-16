@@ -51,7 +51,7 @@ function chatOrigin(env) {
   } catch {
     // not set, or not an origin: linking is off
   }
-  throw new HttpError(503, "Chat linking is not configured.");
+  throw new HttpError(503, "chat linking is not configured.");
 }
 
 function sendTo(location) {
@@ -61,7 +61,7 @@ function sendTo(location) {
 async function startLink(request, env, url) {
   const chat = chatOrigin(env);
   const state = url.searchParams.get("state") || "";
-  if (!STATE_SHAPE.test(state)) throw new HttpError(400, "That link is not valid.");
+  if (!STATE_SHAPE.test(state)) throw new HttpError(400, "that link is not valid.");
   const session = await readSession(request, env);
   if (!session?.user) return sendTo(chat + "/?link=forum_signed_out");
   await rateLimit(request, env, "login", "chat-link:" + session.user.id);
@@ -85,9 +85,9 @@ async function startLink(request, env, url) {
 // A present-but-wrong token gets the same 403 as no token at all.
 function requireChatLinkToken(request, env) {
   const expected = env.CHAT_LINK_TOKEN;
-  if (!expected || typeof expected !== "string") throw new HttpError(503, "Chat linking is not configured.");
+  if (!expected || typeof expected !== "string") throw new HttpError(503, "chat linking is not configured.");
   if (!equalConstantTime(request.headers.get("X-Chat-Link-Token") || "", expected)) {
-    throw new HttpError(403, "Chat link refused.");
+    throw new HttpError(403, "chat link refused.");
   }
 }
 
@@ -96,7 +96,7 @@ async function redeemLink(request, env) {
   const body = await readJson(request);
   const code = typeof body.code === "string" ? body.code : "";
   const state = typeof body.state === "string" ? body.state : "";
-  const refused = new HttpError(400, "That code is not valid.");
+  const refused = new HttpError(400, "that code is not valid.");
   if (!CODE_SHAPE.test(code) || !STATE_SHAPE.test(state)) throw refused;
   const codeHash = await sha256Hex(code);
   const row = await env.FORUM_DB.prepare(

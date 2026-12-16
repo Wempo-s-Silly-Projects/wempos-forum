@@ -27,7 +27,7 @@ import assert from "node:assert/strict";
 import { makeEnv } from "./helpers/d1.mjs";
 import { MAX_ATTACHMENT_FILES, readComposedBody } from "../api/attachments.mjs";
 
-const CAP_MESSAGE = /Attach up to/;
+const CAP_MESSAGE = /attach up to/;
 const GIF_MISSING = /GIFs you picked isn't available/;
 
 const pngChunk = (type, data) => {

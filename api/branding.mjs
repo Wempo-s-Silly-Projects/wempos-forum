@@ -105,7 +105,7 @@ async function saveBranding(request, env) {
   await rateLimit(request, env, "write");
   const body = await readJson(request);
   if (!body || typeof body !== "object" || Array.isArray(body)) {
-    throw new HttpError(400, "Send the forum name, tagline and footer.");
+    throw new HttpError(400, "send the forum name, tagline and footer.");
   }
   const words = filterWords(env);
   const values = Object.fromEntries(FIELDS.map((field) => [field, cleanField(body, field, words)]));

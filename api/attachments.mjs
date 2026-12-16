@@ -63,7 +63,7 @@ const ATTACHMENT_FIELD = "images";
 // Throws the cap error when one more image/GIF would exceed the 3-item cap.
 function assertAttachmentRoom(alreadyTaken) {
   if (alreadyTaken >= MAX_ATTACHMENT_FILES) {
-    throw new HttpError(400, "Attach up to " + MAX_ATTACHMENT_FILES + " images and GIFs.");
+    throw new HttpError(400, "attach up to " + MAX_ATTACHMENT_FILES + " images and GIFs.");
   }
 }
 
@@ -77,7 +77,7 @@ export async function readComposedBody(request, env, options = {}) {
     // post-body checks were too late — resolution queries + intake work had
     // already run for an oversized set).
     if (gifIds.length > MAX_ATTACHMENT_FILES) {
-      throw new HttpError(400, "Attach up to " + MAX_ATTACHMENT_FILES + " images and GIFs.");
+      throw new HttpError(400, "attach up to " + MAX_ATTACHMENT_FILES + " images and GIFs.");
     }
     const gifEntries = await gifReferenceEntries(env.FORUM_DB, gifIds, options.replayPostId);
     return { fields: parsed, files: [], gifIds, gifEntries };
@@ -166,7 +166,7 @@ export async function readComposedBody(request, env, options = {}) {
   // Same gate for the multipart branch (review finding — the routes checked
   // files + gifIds only AFTER the whole body was parsed and sanitized).
   if (files.length + gifIds.length > MAX_ATTACHMENT_FILES) {
-    throw new HttpError(400, "Attach up to " + MAX_ATTACHMENT_FILES + " images and GIFs.");
+    throw new HttpError(400, "attach up to " + MAX_ATTACHMENT_FILES + " images and GIFs.");
   }
   const gifEntries = await gifReferenceEntries(env.FORUM_DB, gifIds, options.replayPostId);
   return { fields, files, gifIds, gifEntries };

@@ -119,7 +119,7 @@ export async function readStatus(env, userId) {
 
 function parseStatusBody(env, body) {
   const text = normalizeStatusText(body?.text);
-  if (text === null) throw new HttpError(400, "A status can be up to " + STATUS_TEXT_MAX + " characters on one line.");
+  if (text === null) throw new HttpError(400, "a status can be up to " + STATUS_TEXT_MAX + " characters on one line.");
   const emoji = normalizeStatusEmoji(body?.emoji);
   if (emoji === null) throw new HttpError(400, "pick a single emoji, or leave it empty.");
   if (text === "" && emoji === "") throw new HttpError(400, "add some status text or an emoji!");

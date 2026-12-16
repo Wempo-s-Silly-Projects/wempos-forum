@@ -154,13 +154,13 @@ function parseQueueParams(url) {
   const rawLimit = url.searchParams.get("limit");
   let limit = AUTOMOD_QUEUE_MAX;
   if (rawLimit !== null) {
-    if (!LIMIT.test(rawLimit) || Number(rawLimit) < 1) throw new HttpError(400, "That limit is invalid.");
+    if (!LIMIT.test(rawLimit) || Number(rawLimit) < 1) throw new HttpError(400, "that limit is invalid.");
     limit = Math.min(Number(rawLimit), AUTOMOD_QUEUE_MAX);
   }
   const rawAfter = url.searchParams.get("after");
   if (rawAfter === null || rawAfter === "") return { limit, cursor: null };
   const match = rawAfter.match(CURSOR);
-  if (!match) throw new HttpError(400, "That queue cursor is invalid.");
+  if (!match) throw new HttpError(400, "that queue cursor is invalid.");
   const cursor = Object.fromEntries(SOURCES.map(({ key }, index) => [key, Number(match[index + 1])]));
   return { limit, cursor };
 }
@@ -232,10 +232,10 @@ const TARGET_SQL = {
 
 function readAction(body) {
   const rawType = typeof body?.type === "string" ? body.type : "";
-  if (!TARGET_TYPES.has(rawType)) throw new HttpError(400, "Choose a valid target type.");
-  if (!ACTIONS.has(body.action)) throw new HttpError(400, "Choose hide, ban, warn or report.");
+  if (!TARGET_TYPES.has(rawType)) throw new HttpError(400, "choose a valid target type.");
+  if (!ACTIONS.has(body.action)) throw new HttpError(400, "choose hide, ban, warn or report.");
   const id = body.id;
-  if (!Number.isSafeInteger(id) || id < 1) throw new HttpError(400, "That target id is invalid.");
+  if (!Number.isSafeInteger(id) || id < 1) throw new HttpError(400, "that target id is invalid.");
   const reason = requiredText(body.reason, "reason", AUTOMOD_REASON_MAX);
   return { type: rawType === "reply" ? "post" : rawType, rawType, id, action: body.action, reason };
 }

@@ -136,17 +136,17 @@ async function handleTotpRoutes(request, env, url, path, method) {
     const body = await readJson(request);
     const currentPassword = typeof body.currentPassword === "string" ? body.currentPassword : "";
     if (currentPassword.length < 1 || currentPassword.length > 128) {
-      throw new HttpError(400, "Enter your current password to start two-factor setup.");
+      throw new HttpError(400, "enter your current password to start two-factor setup.");
     }
     const row = await db.prepare(
       "SELECT totp_enabled, totp_secret, password_salt, password_hash FROM users WHERE id = ? LIMIT 1",
     ).bind(session.user.id).first();
-    if (!row) throw new HttpError(404, "Your account could not be found.");
+    if (!row) throw new HttpError(404, "your account could not be found.");
     if (!(await verifyPassword(currentPassword, row.password_salt, row.password_hash, env.PASSWORD_PEPPER))) {
       throw new HttpError(401, "your current password isn't right.");
     }
     if (Number(row.totp_enabled) === 1 && row.totp_secret) {
-      throw new HttpError(409, "Two-factor authentication is already on. Turn it off first.");
+      throw new HttpError(409, "two-factor authentication is already on. turn it off first.");
     }
     // The algorithm rides the staged secret in ONE batch, and its upsert is
     // gated on totp_enabled = 0 — a live enrollment's algorithm can never be
@@ -174,13 +174,13 @@ async function handleTotpRoutes(request, env, url, path, method) {
     await totpLimiter(request, env, "user:" + session.user.id);
     const body = await readJson(request);
     const code = isSixDigitCode(body.code) ? body.code.trim() : null;
-    if (!code) throw new HttpError(400, "Enter the 6-digit code from your authenticator app.");
+    if (!code) throw new HttpError(400, "enter the 6-digit code from your authenticator app.");
     const row = await db.prepare(
       "SELECT u.totp_pending_secret, a.algorithm FROM users u " +
         "LEFT JOIN totp_algorithms a ON a.user_id = u.id " +
         "WHERE u.id = ? AND u.totp_pending_secret IS NOT NULL LIMIT 1",
     ).bind(session.user.id).first();
-    if (!row) throw new HttpError(400, "Start the two-factor setup first — there is no pending secret.");
+    if (!row) throw new HttpError(400, "start the two-factor setup first — there is no pending secret.");
     const algorithm = normalizeTotpAlgorithm(row.algorithm);
     if (!(await verifyTotpCode(row.totp_pending_secret, code, nowSeconds(), algorithm))) {
       throw new HttpError(401, "that code isn't right, so nothing was changed.");
@@ -192,7 +192,7 @@ async function handleTotpRoutes(request, env, url, path, method) {
         "WHERE id = ? AND totp_enabled = 0 AND totp_pending_secret = ?",
     ).bind(session.user.id, row.totp_pending_secret).run();
     if (Number(result.meta?.changes) !== 1) {
-      throw new HttpError(409, "Two-factor setup has already completed in another tab.");
+      throw new HttpError(409, "two-factor setup already finished in another tab.");
     }
     return json({ totpEnabled: true });
   }
@@ -216,7 +216,7 @@ async function handleTotpRoutes(request, env, url, path, method) {
       "SELECT u.totp_secret, a.algorithm FROM users u LEFT JOIN totp_algorithms a ON a.user_id = u.id " +
         "WHERE u.id = ? AND u.totp_enabled = 1 AND u.totp_secret IS NOT NULL LIMIT 1",
     ).bind(session.user.id).first();
-    if (!row) throw new HttpError(409, "Two-factor authentication is not on.");
+    if (!row) throw new HttpError(409, "two-factor authentication isn't on.");
     if (!(await verifyCodeAnswer(db, session.user.id, row.totp_secret, code, row.algorithm))) {
       throw new HttpError(401, "that code isn't right, so nothing was changed.");
     }
@@ -243,13 +243,13 @@ async function handleTotpRoutes(request, env, url, path, method) {
     const body = await readJson(request);
     const currentPassword = typeof body.currentPassword === "string" ? body.currentPassword : "";
     if (currentPassword.length < 1 || currentPassword.length > 128) {
-      throw new HttpError(400, "Enter your current password to generate new backup codes.");
+      throw new HttpError(400, "enter your current password to generate new backup codes.");
     }
     const row = await db.prepare(
       "SELECT u.totp_enabled, u.totp_secret, u.password_salt, u.password_hash, a.algorithm FROM users u " +
         "LEFT JOIN totp_algorithms a ON a.user_id = u.id WHERE u.id = ? LIMIT 1",
     ).bind(session.user.id).first();
-    if (!row) throw new HttpError(404, "Your account could not be found.");
+    if (!row) throw new HttpError(404, "your account could not be found.");
     if (!(await verifyPassword(currentPassword, row.password_salt, row.password_hash, env.PASSWORD_PEPPER))) {
       throw new HttpError(401, "your current password isn't right.");
     }

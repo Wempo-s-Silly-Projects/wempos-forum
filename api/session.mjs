@@ -120,10 +120,10 @@ async function storeUser(env, credentials, role = "member") {
 function validateNewCredentials(body) {
   const username = typeof body.username === "string" ? body.username.trim() : "";
   if (!isValidUsername(username)) {
-    throw new HttpError(400, "Username must be 3–24 characters and use only letters, numbers, and underscores.");
+    throw new HttpError(400, "username must be 3–24 characters and use only letters, numbers, and underscores.");
   }
   if (!isValidPassword(body.password)) {
-    throw new HttpError(400, "Password must be 12–128 characters long.");
+    throw new HttpError(400, "password must be 12–128 characters long.");
   }
   return { username, usernameKey: username.toLowerCase(), password: body.password };
 }
@@ -189,7 +189,7 @@ async function handleFirstAdminSetupRoute(request, env, url, path, method) {
     await rateLimit(request, env, "setup");
     if (!(await setupRequired(env))) throw new HttpError(409, "First-time setup has already been completed.");
     if (!isValidSetupSecret(env.SETUP_SECRET)) {
-      throw new HttpError(503, "First-time setup is locked. Configure SETUP_SECRET using Wrangler before creating the owner account.");
+      throw new HttpError(503, "first-time setup is locked. configure SETUP_SECRET using Wrangler before creating the owner account.");
     }
     const body = await readJson(request);
     const credentials = validateNewCredentials(body);
@@ -204,7 +204,7 @@ async function handleFirstAdminSetupRoute(request, env, url, path, method) {
     const expectedKeyHash = await sha256Hex(env.SETUP_SECRET);
     const suppliedKeyHash = await sha256Hex(suppliedKey);
     if (!equalConstantTime(suppliedKeyHash, expectedKeyHash)) {
-      throw new HttpError(403, "The setup secret is not correct.");
+      throw new HttpError(403, "the setup secret is not correct.");
     }
     let user;
     try {
@@ -264,7 +264,7 @@ async function handleLoginRoute(request, env, url, path, method) {
     const username = typeof body.username === "string" ? body.username.trim() : "";
     const password = typeof body.password === "string" ? body.password : "";
     if (!isValidUsername(username) || password.length < 1 || password.length > 128) {
-      throw new HttpError(400, "Enter your username and password.");
+      throw new HttpError(400, "enter your username and password.");
     }
     await rateLimit(request, env, "login", "account:" + username.toLowerCase());
     const user = await userByUsernameKey(env, username.toLowerCase());

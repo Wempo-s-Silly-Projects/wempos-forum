@@ -73,7 +73,7 @@ export function lockReason(value) {
   if (!reason) return null;
   const chars = [...reason];
   if (chars.length > THREAD_LOCK_REASON_MAX) {
-    throw new HttpError(400, "A lock reason can be up to " + THREAD_LOCK_REASON_MAX + " characters.");
+    throw new HttpError(400, "a lock reason can be up to " + THREAD_LOCK_REASON_MAX + " characters.");
   }
   if (chars.some((ch) => isRefusedChar(ch.codePointAt(0)))) {
     throw new HttpError(400, "a lock reason is one line of plain text.");

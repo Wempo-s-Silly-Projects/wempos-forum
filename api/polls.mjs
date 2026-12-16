@@ -186,7 +186,7 @@ async function handlePollCloseRoute(request, env, url, path, method) {
     await deadlineWriteStatement(env.FORUM_DB, post.id, closesAt).run();
     return json({ ok: true, closesAt: closesAt === null ? null : new Date(closesAt * 1000).toISOString() });
   }
-  if (typeof body.closed !== "boolean") throw new HttpError(400, "Say whether voting is closed.");
+  if (typeof body.closed !== "boolean") throw new HttpError(400, "say whether voting is closed.");
   await env.FORUM_DB.prepare("UPDATE polls SET closed_at = ? WHERE id = ?")
     .bind(body.closed ? nowSeconds() : null, Number(poll.id)).run();
   return json({ ok: true, closed: body.closed });
@@ -229,10 +229,10 @@ async function handlePollCreateRoute(request, env, url, path, method) {
     if (existing) throw new HttpError(409, "this post already has a poll.");
     const body = await readJson(request);
     if (!Array.isArray(body.options)) {
-      throw new HttpError(400, "Enter the poll options as a list.");
+      throw new HttpError(400, "enter the poll options as a list.");
     }
     if (body.options.length < MIN_POLL_OPTIONS || body.options.length > MAX_POLL_OPTIONS) {
-      throw new HttpError(400, "Add 2 to " + MAX_POLL_OPTIONS + " poll options.");
+      throw new HttpError(400, "add 2 to " + MAX_POLL_OPTIONS + " poll options.");
     }
     const question = applyWordFilter(
       requiredText(body.question, "question", MAX_POLL_QUESTION_CHARS),

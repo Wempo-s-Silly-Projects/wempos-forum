@@ -153,7 +153,7 @@ const caseIdSql = "(SELECT id FROM mod_cases WHERE public_id = ?)";
 
 function optionalNote(value, field, env) {
   if (value === undefined || value === null || value === "") return null;
-  if (typeof value !== "string") throw new HttpError(400, "Enter a valid " + field + ".");
+  if (typeof value !== "string") throw new HttpError(400, "enter a valid " + field + ".");
   const trimmed = value.trim();
   if (!trimmed) return null;
   if (trimmed.length > NOTE_MAX) throw new HttpError(400, `The ${field} must be ${NOTE_MAX} characters or fewer.`);
@@ -192,7 +192,7 @@ export function readInfractions(raw, env) {
       contentId = item.contentId;
       if (contentKind === "profile") {
         field = item.field === undefined ? "bio" : item.field;
-        if (!PROFILE_FIELDS.has(field)) throw new HttpError(400, "Choose bio, status or custom_css.");
+        if (!PROFILE_FIELDS.has(field)) throw new HttpError(400, "choose bio, status or custom_css.");
       }
     }
     return { reason: item.reason, severity: item.severity, points: SEVERITY_POINTS[item.severity], details, contentKind, contentId, field };
@@ -709,7 +709,7 @@ async function handleOpenRoute(request, env) {
 async function handleListRoute(request, env, url) {
   await requireStaff(request, env, false);
   const status = url.searchParams.get("status") || "pending_review";
-  if (!["active", "pending_review", "overturned"].includes(status)) throw new HttpError(400, "Choose a valid case status.");
+  if (!["active", "pending_review", "overturned"].includes(status)) throw new HttpError(400, "choose a valid case status.");
   const rows = (await env.FORUM_DB.prepare(
     "SELECT c.public_id, c.outcome, c.status, c.source, c.points, c.expires_at, c.suggested_hours, c.created_at, u.id AS uid, u.username " +
       "FROM mod_cases c JOIN users u ON u.id = c.user_id WHERE c.status = ? ORDER BY c.created_at DESC LIMIT " + LIST_LIMIT,

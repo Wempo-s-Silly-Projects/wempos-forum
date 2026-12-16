@@ -103,7 +103,7 @@ async function createFolder(request, env) {
   const name = folderNameFrom((await readJson(request))?.name);
   const total = await env.FORUM_DB.prepare("SELECT COUNT(*) AS n FROM bookmark_folders WHERE user_id = ?")
     .bind(user.id).first();
-  if (Number(total?.n || 0) >= FOLDERS_MAX) throw new HttpError(400, "You can have up to " + FOLDERS_MAX + " folders.");
+  if (Number(total?.n || 0) >= FOLDERS_MAX) throw new HttpError(400, "you can have up to " + FOLDERS_MAX + " folders.");
   let result;
   try {
     // Wave 5.41 L3: the cap rides the INSERT too, so a request that raced
@@ -116,7 +116,7 @@ async function createFolder(request, env) {
     if (isUniqueClash(error)) throw duplicateName();
     throw error;
   }
-  if (Number(result.meta?.changes) !== 1) throw new HttpError(400, "You can have up to " + FOLDERS_MAX + " folders.");
+  if (Number(result.meta?.changes) !== 1) throw new HttpError(400, "you can have up to " + FOLDERS_MAX + " folders.");
   const folder = await ownFolder(env, user.id, Number(result.meta.last_row_id));
   return json({ folder: publicFolder(folder) }, 201);
 }

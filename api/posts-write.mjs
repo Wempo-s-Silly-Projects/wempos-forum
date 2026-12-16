@@ -60,7 +60,7 @@ export function getPostIdempotencyKey(request) {
   const key = request.headers.get("Idempotency-Key");
   if (key === null || key === "") return null;
   if (!/^[A-Za-z0-9_-]{16,128}$/.test(key)) {
-    throw new HttpError(400, "Invalid Idempotency-Key header.");
+    throw new HttpError(400, "invalid Idempotency-Key header.");
   }
   return key;
 }
@@ -108,7 +108,7 @@ export async function storedPostFingerprint(db, existing, fingerprint) {
     // one or more attachments since creation, so combining that body with the
     // current attachment rows could falsely accept a changed payload. Fail
     // closed rather than claim a reliable full fingerprint we cannot prove.
-    throw new HttpError(409, "This older creation request cannot be safely verified after edits. Submit again with a new Idempotency-Key.");
+    throw new HttpError(409, "this older creation request cannot be safely verified after edits. submit again with a new Idempotency-Key.");
   }
   const storedAttachments = await db.prepare(
     "SELECT hash, mime FROM attachments WHERE post_id = ? ORDER BY hash, mime",
@@ -124,7 +124,7 @@ export async function storedPostFingerprint(db, existing, fingerprint) {
 
 export function assertIdempotencyFingerprint(existingFingerprint, fingerprint) {
   if (existingFingerprint && fingerprint && existingFingerprint !== fingerprint) {
-    throw new HttpError(409, "Idempotency-Key was already used for a different submission. Submit again to create the changed content.");
+    throw new HttpError(409, "Idempotency-Key was already used for a different submission. submit again to create the changed content.");
   }
 }
 
@@ -283,7 +283,7 @@ export async function handlePostCreateRoute(request, env, url, path, method) {
       autoApprove: isAdminOrOwner(session.user.role),
     });
     if (files.length + gifIds.length > MAX_ATTACHMENT_FILES) {
-      throw new HttpError(400, "Attach up to " + MAX_ATTACHMENT_FILES + " images and GIFs.");
+      throw new HttpError(400, "attach up to " + MAX_ATTACHMENT_FILES + " images and GIFs.");
     }
     const message = applyWordFilter(requiredText(normalizeBodyText(fields.body), "post", MAX_COMPOSER_BODY_CHARS), filterWords(env));
     // The board rides the same fields object in both wire formats (JSON field

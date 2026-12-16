@@ -66,7 +66,7 @@ export function isValidSetupSecret(value) {
 
 async function derivePassword(password, saltHex, pepper) {
   if (!isValidPasswordPepper(pepper)) {
-    throw new HttpError(503, "Password security is not configured. Set PASSWORD_PEPPER using Wrangler.");
+    throw new HttpError(503, "password security is not configured. set PASSWORD_PEPPER using Wrangler.");
   }
 
   const pepperKey = await crypto.subtle.importKey(

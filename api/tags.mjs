@@ -80,14 +80,14 @@ function readNewTag(env, body) {
   const slug = typeof body.slug === "string" ? body.slug : "";
   const label = typeof body.label === "string" ? body.label.trim() : "";
   if (!TAG_SLUG_PATTERN.test(slug)) {
-    throw new HttpError(400, "Tag slugs are 2 to 24 lowercase letters, digits or hyphens.");
+    throw new HttpError(400, "tag slugs are 2 to 24 lowercase letters, digits or hyphens.");
   }
   if (!label || [...label].length > TAG_LABEL_MAX) {
-    throw new HttpError(400, "Tag labels are 1 to " + TAG_LABEL_MAX + " characters.");
+    throw new HttpError(400, "tag labels are 1 to " + TAG_LABEL_MAX + " characters.");
   }
   const words = filterWords(env);
   if (containsFilteredWord(slug, words) || containsFilteredWord(label, words)) {
-    throw new HttpError(400, "That tag is not allowed.");
+    throw new HttpError(400, "that tag is not allowed.");
   }
   return { slug, label };
 }
@@ -114,7 +114,7 @@ async function createTag(request, env) {
 async function deleteTag(request, env, tagId) {
   await memberWrite(request, env, true);
   const removed = await env.FORUM_DB.prepare("DELETE FROM forum_tags WHERE id = ?").bind(tagId).run();
-  if (Number(removed.meta?.changes) !== 1) throw new HttpError(404, "Tag not found.");
+  if (Number(removed.meta?.changes) !== 1) throw new HttpError(404, "tag not found.");
   return json({ ok: true });
 }
 
@@ -146,8 +146,8 @@ async function viewablePost(env, postId, viewer) {
 function readTagIds(body) {
   const ids = body.tagIds;
   const valid = Array.isArray(ids) && ids.every((id) => Number.isSafeInteger(id) && id > 0);
-  if (!valid || new Set(ids).size !== ids.length) throw new HttpError(400, "Choose tags from the list.");
-  if (ids.length > THREAD_TAG_MAX) throw new HttpError(400, "A post can have up to " + THREAD_TAG_MAX + " tags.");
+  if (!valid || new Set(ids).size !== ids.length) throw new HttpError(400, "choose tags from the list.");
+  if (ids.length > THREAD_TAG_MAX) throw new HttpError(400, "a post can have up to " + THREAD_TAG_MAX + " tags.");
   return ids;
 }
 
@@ -156,10 +156,10 @@ async function setThreadTags(request, env, postId) {
   const viewer = session.user;
   const post = await viewablePost(env, postId, viewer);
   if (post.parent_id !== null && post.parent_id !== undefined) {
-    throw new HttpError(400, "Only the first post can have tags, not replies.");
+    throw new HttpError(400, "only the first post can have tags, not replies.");
   }
   if (Number(post.author_id) !== Number(viewer.id) && !isStaff(viewer)) {
-    throw new HttpError(403, "Only the author or an admin can tag this post.");
+    throw new HttpError(403, "only the author or an admin can tag this post.");
   }
   const tagIds = readTagIds(await readJson(request));
   const db = env.FORUM_DB;
@@ -167,7 +167,7 @@ async function setThreadTags(request, env, postId) {
     const known = await db.prepare(
       "SELECT COUNT(*) AS n FROM forum_tags WHERE id IN (" + tagIds.map(() => "?").join(", ") + ")",
     ).bind(...tagIds).first();
-    if (Number(known?.n) !== tagIds.length) throw new HttpError(400, "Choose tags from the list.");
+    if (Number(known?.n) !== tagIds.length) throw new HttpError(400, "choose tags from the list.");
   }
   await db.batch([
     db.prepare("DELETE FROM thread_tags WHERE post_id = ?").bind(postId),
@@ -217,7 +217,7 @@ export async function findTagBySlug(db, slug) {
 
 async function tagListing(request, env, url, slug) {
   const tag = await findTagBySlug(env.FORUM_DB, slug);
-  if (!tag) throw new HttpError(404, "Tag not found.");
+  if (!tag) throw new HttpError(404, "tag not found.");
   const beforeRaw = url.searchParams.get("before");
   if (beforeRaw !== null && !CURSOR_PATTERN.test(beforeRaw)) throw new HttpError(400, "that page link is broken. go back and try again.");
   const viewer = await readViewer(request, env);

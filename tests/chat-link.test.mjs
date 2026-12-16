@@ -84,7 +84,7 @@ test("redeem: the shared token is the whole gate", async () => {
   for (const token of [null, TOKEN + "x"]) {
     const response = await redeem(body, token);
     assert.equal(response.status, 403);
-    assert.deepEqual(await response.json(), { error: "Chat link refused." });
+    assert.deepEqual(await response.json(), { error: "chat link refused." });
   }
   assert.equal((await redeem(body, TOKEN, { ...env, CHAT_LINK_TOKEN: undefined })).status, 503);
 });

@@ -45,7 +45,7 @@ async function saveMaintenanceState(request, env) {
   await rateLimit(request, env, "write");
   const body = await readJson(request);
   if (!body || typeof body.enabled !== "boolean" || Object.keys(body).join() !== "enabled") {
-    throw new HttpError(400, "Send enabled as true or false.");
+    throw new HttpError(400, "send enabled as true or false.");
   }
   const write = async () => {
     await env.FORUM_DB.prepare(

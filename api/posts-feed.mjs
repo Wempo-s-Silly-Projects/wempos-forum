@@ -419,7 +419,7 @@ export async function handlePostFeedRoute(request, env, url, path, method) {
     // paginates a bare id (profile-route convention), not a composite cursor.
     const mineRaw = url.searchParams.get("mine");
     if (mineRaw !== null && !/^[01]$/.test(mineRaw)) {
-      throw new HttpError(400, "The mine param must be 0 or 1.");
+      throw new HttpError(400, "the mine param must be 0 or 1.");
     }
     const mineOnly = mineRaw === "1";
     if (mineOnly && !(session && session.user)) {
@@ -470,16 +470,16 @@ export async function handlePostFeedRoute(request, env, url, path, method) {
 function readDiscoveryParams(params, { mineOnly, isSuggestions }) {
   const unansweredRaw = params.get("unanswered");
   if (unansweredRaw !== null && !/^[01]$/.test(unansweredRaw)) {
-    throw new HttpError(400, "The unanswered param must be 0 or 1.");
+    throw new HttpError(400, "the unanswered param must be 0 or 1.");
   }
   const sortRaw = params.get("sort");
   if (sortRaw !== null && sortRaw !== "new") {
-    throw new HttpError(400, "The sort param must be new.");
+    throw new HttpError(400, "the sort param must be new.");
   }
   const unanswered = unansweredRaw === "1";
   const sortNew = sortRaw === "new";
   if (mineOnly && (unanswered || sortNew)) {
-    throw new HttpError(400, "My posts has no sort or unanswered filter.");
+    throw new HttpError(400, "my posts has no sort or unanswered filter.");
   }
   if (isSuggestions && sortNew) {
     throw new HttpError(400, "the newest sort isn't available on Suggestions.");

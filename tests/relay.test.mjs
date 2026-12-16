@@ -42,13 +42,13 @@ for (const path of ROUTES) {
   test(path + ": missing token answers 403 Relay refused.", async () => {
     const response = await relay(path, { username: "Alice", password: PASSWORD, userId: 1 }, null);
     assert.equal(response.status, 403);
-    assert.deepEqual(await response.json(), { error: "Relay refused." });
+    assert.deepEqual(await response.json(), { error: "relay refused." });
   });
 
   test(path + ": wrong token answers the same 403", async () => {
     const response = await relay(path, { username: "Alice", password: PASSWORD, userId: 1 }, TEST_RELAY_TOKEN + "x");
     assert.equal(response.status, 403);
-    assert.deepEqual(await response.json(), { error: "Relay refused." });
+    assert.deepEqual(await response.json(), { error: "relay refused." });
   });
 
   test(path + ": RELAY_TOKEN unset answers 503", async () => {

@@ -39,7 +39,7 @@ export function blobToUint8Array(value) {
     return new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
   }
   if (Array.isArray(value)) return Uint8Array.from(value);
-  throw new HttpError(500, "Stored picture data is invalid.");
+  throw new HttpError(500, "stored picture data is invalid.");
 }
 
 export function sniffImageMime(bytes) {

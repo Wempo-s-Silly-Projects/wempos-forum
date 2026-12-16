@@ -254,7 +254,7 @@ async function handlePresenceWriteRoute(request, env, url, path, method) {
   if (body.invisible !== undefined) {
     invisible = body.invisible === true || body.invisible === 1 ? 1 :
       body.invisible === false || body.invisible === 0 ? 0 : null;
-    if (invisible === null) throw new HttpError(400, "That presence flag is not valid.");
+    if (invisible === null) throw new HttpError(400, "that presence flag is not valid.");
   }
   // Wave 40 F2: an actively-banned member keeps no presence row (every read
   // already hides them); the ping answers without writing.
@@ -538,7 +538,7 @@ async function handleLobbyChatReadRoute(request, env, url, path, method) {
   const afterRaw = url.searchParams.get("after");
   let after = null;
   if (afterRaw !== null && afterRaw !== "") {
-    if (!/^[0-9]{1,15}$/.test(afterRaw)) throw new HttpError(400, "That chat cursor is invalid.");
+    if (!/^[0-9]{1,15}$/.test(afterRaw)) throw new HttpError(400, "that chat cursor is invalid.");
     after = Number(afterRaw);
   }
   const session = await readSession(request, env).catch(() => null);

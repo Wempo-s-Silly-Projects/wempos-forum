@@ -100,7 +100,7 @@ export function groupMessageStatements(db, groupId, userId, body, now) {
 export function parseGroupCursor(raw) {
   if (raw === null || raw === "") return null;
   const match = GROUP_CURSOR_PATTERN.exec(raw);
-  if (!match) throw new HttpError(400, "That list cursor is invalid.");
+  if (!match) throw new HttpError(400, "that list cursor is invalid.");
   return { sortAt: Number(match[1]), id: Number(match[2]) };
 }
 
@@ -201,7 +201,7 @@ async function anyBlockPair(db, ids, againstIds = ids) {
 function readGroupName(env, raw) {
   const name = applyWordFilter(String(raw ?? "").trim(), filterWords(env));
   if (name.length > DM_GROUP_NAME_MAX_CHARS) {
-    throw new HttpError(400, "Group names can be up to " + DM_GROUP_NAME_MAX_CHARS + " characters.");
+    throw new HttpError(400, "group names can be up to " + DM_GROUP_NAME_MAX_CHARS + " characters.");
   }
   return name;
 }
@@ -211,12 +211,12 @@ function readGroupName(env, raw) {
 export function readDmMessageBody(env, raw) {
   const message = applyWordFilter(String(normalizeBodyText(raw) ?? "").trim().slice(0, DM_MAX_BODY_CHARS), filterWords(env));
   if (!message) throw new HttpError(400, "write something first!");
-  if (DM_IMAGE_TOKEN_PATTERN.test(message)) throw new HttpError(400, "That message is not valid.");
+  if (DM_IMAGE_TOKEN_PATTERN.test(message)) throw new HttpError(400, "that message is not valid.");
   return message;
 }
 
 const inviteRangeError = () =>
-  new HttpError(400, "Add between 1 and " + (DM_GROUP_MAX_MEMBERS - 1) + " members.");
+  new HttpError(400, "add between 1 and " + (DM_GROUP_MAX_MEMBERS - 1) + " members.");
 
 // POST /api/dm/groups — create with 1..(cap - 1) invitees.
 async function handleGroupCreateRoute(request, env, url, path, method) {
@@ -393,7 +393,7 @@ async function handleGroupAddRoute(request, env, url, path, method) {
       "SELECT 1 FROM dm_group_members WHERE group_id = ? AND user_id = ? LIMIT 1",
     ).bind(groupId, Number(session.user.id)).first();
     if (!stillMember) throw new HttpError(404, NOT_AVAILABLE);
-    throw new HttpError(400, "Groups can have up to " + DM_GROUP_MAX_MEMBERS + " members.");
+    throw new HttpError(400, "groups can have up to " + DM_GROUP_MAX_MEMBERS + " members.");
   }
   return json({ ok: true, member: shapeMember(invitee) });
 }

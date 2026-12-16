@@ -40,7 +40,7 @@ import {
   readAccountVersion,
 } from "./core/accounts-v2.mjs";
 
-const UPGRADE_FIELDS_MESSAGE = "Enter your current password and a new password of 12–128 characters.";
+const UPGRADE_FIELDS_MESSAGE = "enter your current password and a new password of 12–128 characters.";
 
 export async function handleAccountsV2Routes(request, env, url, path, method) {
   if (path === "/api/me/accounts-v2" && method === "GET") {

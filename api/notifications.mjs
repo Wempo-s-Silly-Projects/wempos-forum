@@ -188,7 +188,7 @@ export function fanOutStatements(db, recipientIds, { targetPostId, replyId, now,
   if (hasLabel && label.length > 200) {
     // Labels are server-computed copy (never user text beyond the actor's own
     // 24-char username); a runaway label is a caller bug — refuse loudly.
-    throw new HttpError(500, "Notification label too long.");
+    throw new HttpError(500, "notification label too long.");
   }
   // v5.40.0: every fan-out names its kind; the INSERT skips a recipient who
   // muted it (an unknown kind is a caller bug and throws).
@@ -244,7 +244,7 @@ const parseMuted = (stored) => {
 function validMuted(body) {
   const muted = body?.muted;
   if (!Array.isArray(muted) || muted.length > MAX_PREFS_ENTRIES) {
-    throw new HttpError(400, "Send the list of notification kinds to mute.");
+    throw new HttpError(400, "send the list of notification kinds to mute.");
   }
   for (const kind of muted) {
     if (typeof kind !== "string" || !NOTIFICATION_KINDS.includes(kind)) {
