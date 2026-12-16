@@ -20,7 +20,7 @@
 
 // Writes index.html's modulepreload hints from the real import graph:
 // every module the page's <script type="module"> entries import statically,
-// plus the home (routes/feed.js) and post (routes/post.js) route modules and
+// plus the home (routes/feed.js), post (routes/post.js) and profile route modules and
 // everything they import. With the whole list hinted, the browser fetches the
 // boot graph in one wave instead of discovering it one import level at a
 // time (site health 2026-12-16: four waves, ~3.5 s on a throttled phone).
@@ -35,29 +35,37 @@ import { fileURLToPath } from "node:url";
 import { PUBLIC_DIR, buildGraph, moduleEntries } from "./import-graph.mjs";
 import { vendorImportMap } from "../public/js/vendor-cdn.js";
 
-export const HOT_ROUTE_MODULES = Object.freeze(["/js/routes/feed.js", "/js/routes/post.js"]);
+export const HOT_ROUTE_MODULES = Object.freeze(["/js/routes/feed.js", "/js/routes/post.js", "/js/routes/profile.js"]);
 const INDEX = join(PUBLIC_DIR, "index.html");
 const START = "<!-- modulepreload:start -->";
 const END = "<!-- modulepreload:end -->";
 const BLOCK = /( *)<!-- modulepreload:start -->[\s\S]*?<!-- modulepreload:end -->/;
 
-// Rarely used route modules stay on demand (tests/lazy-load-graph.test.mjs): a
-// hinted module counts as loaded, imports and all. routes/feed.js imports
-// routes/twofa.js for the settings page, so feed.js itself is not hinted
-// (the router fetches it one hop later), but everything else it imports is.
-// Same list as LAZY_ONLY's routes rule in that test.
-const ON_DEMAND_ROUTES = Object.freeze(["admin", "twofa", "appeals", "reports", "full-search"]
-  .map((name) => `/js/routes/${name}.js`));
-const onDemandRoute = (path) => ON_DEMAND_ROUTES.includes(path);
-const reachesOnDemandRoute = (path) => buildGraph([path]).modules.some((module) => onDemandRoute(module.path));
+// Lazy-only modules (tests/lazy-load-graph.test.mjs LAZY_ONLY, same list):
+// never on a page's first wave. A hinted module counts as loaded, imports and
+// all, so a hot route that statically imports one (routes/feed.js imports
+// routes/twofa.js, routes/profile.js imports profile-editor.js) is not hinted
+// itself (the router fetches it one hop later); everything else it imports is.
+const LAZY_ONLY = Object.freeze([
+  /^\/js\/desk\//,
+  /^\/js\/fun\//,
+  /^\/js\/embeds\/(?:model|waveform|media|youtube|embeds)\.js$/,
+  /^\/js\/mention-picker\.js$/,
+  /^\/js\/vendor\/fuzzysort\.min\.js$/,
+  /^\/js\/profile-editor\.js$/,
+  /^\/js\/routes\/(?:admin|twofa|appeals|reports|full-search)\.js$/,
+  /^\/js\/chat-widget\.js$/,
+]);
+const lazyOnly = (path) => LAZY_ONLY.some((re) => re.test(path));
+const reachesLazyOnly = (path) => buildGraph([path]).modules.some((module) => lazyOnly(module.path));
 
 // Site paths to hint, shallowest first (what the boot needs soonest).
 export function preloadPaths(html = readFileSync(INDEX, "utf8")) {
   const entries = moduleEntries(html);
-  const skip = new Set(HOT_ROUTE_MODULES.filter(reachesOnDemandRoute));
+  const skip = new Set(HOT_ROUTE_MODULES.filter(reachesLazyOnly));
   return buildGraph([...entries, ...HOT_ROUTE_MODULES]).modules
     .map((module) => module.path)
-    .filter((path) => !entries.includes(path) && !skip.has(path) && !onDemandRoute(path));
+    .filter((path) => !entries.includes(path) && !skip.has(path) && !lazyOnly(path));
 }
 
 const attr = (value) => value.replace(/&/g, "&amp;").replace(/"/g, "&quot;");

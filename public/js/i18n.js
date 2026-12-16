@@ -245,7 +245,7 @@ async function fetchMessages(code) {
   try {
     const path = `/locales/${encodeURIComponent(code)}.json`;
     // Started by early-fetch.js while the rest of the page loaded.
-    const response = (await takeEarly(path)) ?? await fetch(path, {
+    const response = (await takeEarly(path)) ?? await fetch(`/locales/${encodeURIComponent(code)}.json`, {
       headers: { Accept: "application/json" },
       credentials: "same-origin",
     });
