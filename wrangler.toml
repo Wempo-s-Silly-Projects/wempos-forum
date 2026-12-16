@@ -15,6 +15,10 @@ CAPTCHA = "anubis"
 ACCOUNTS_ORIGIN = "https://accounts.wempos-forum.com"
 RELAY_WORKER_NAME = "wempos-forum-beta"
 
+# Wempo Chat account linking (api/chat-link.mjs): the one origin a member's
+# browser is sent back to. Needs the CHAT_LINK_TOKEN secret too.
+CHAT_ORIGIN = "https://wempos-chat-beta.itswempo.workers.dev"
+
 ANALYTICS_ENABLED = "true"
 
 AUTOMOD_ENABLED = "true"

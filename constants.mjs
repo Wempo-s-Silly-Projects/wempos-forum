@@ -135,7 +135,7 @@ export const ANUBIS_TOKEN_MAX_LENGTH = 1024;
 export const ANUBIS_API_EXEMPT_EXACT = Object.freeze([
   "/api/version", "/api/session", "/api/setup/status",
 ]);
-export const ANUBIS_API_EXEMPT_PREFIXES = Object.freeze(["/api/automod/", "/api/relay/"]);
+export const ANUBIS_API_EXEMPT_PREFIXES = Object.freeze(["/api/automod/", "/api/relay/", "/api/chat-link/"]);
 export const ANUBIS_COOKIE_MAX_CANDIDATES = 4;
 export const ACCESS_COOKIE_NAME = "CF_Authorization";
 export const ANUBIS_PAGE_CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; " +
