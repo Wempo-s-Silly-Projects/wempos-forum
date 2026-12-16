@@ -87,10 +87,10 @@ test("applyToLocales writes nothing when any file fails", () => {
   }
 });
 
-test("setup:local writes fresh random secrets and HUMAN_CHECK=off", () => {
+test("setup:local writes fresh random secrets and CAPTCHA=off", () => {
   const text = devVarsText();
   for (const name of DEV_SECRETS) assert.match(text, new RegExp("^" + name + "=[0-9a-f]{64}$", "m"));
-  assert.match(text, /^HUMAN_CHECK=off$/m);
+  assert.match(text, /^CAPTCHA=off$/m);
   assert.notEqual(devVarsText(), text, "each run draws new values");
 });
 
@@ -108,7 +108,7 @@ test("setup:local never overwrites an existing .dev.vars", () => {
 
 test("package scripts expose the local-dev flow", () => {
   const { scripts } = JSON.parse(readFileSync(new URL("package.json", ROOT), "utf8"));
-  assert.equal(scripts.dev, "wrangler dev --local --infer-origin-from-routes=false");
+  assert.equal(scripts.dev, "node scripts/build-anubis.mjs --optional && wrangler dev --local --infer-origin-from-routes=false");
   assert.equal(scripts["setup:local"], "node scripts/setup-local.mjs");
   assert.equal(scripts["db:migrate:local"], "node scripts/migrate-local.mjs");
   assert.equal(scripts.check, "pnpm run lint && pnpm test");

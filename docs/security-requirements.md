@@ -19,13 +19,13 @@ How the design meets these requirements is argued in the
   `SameSite=Lax` (`api/core/auth.mjs`).
 - You can turn on two-factor sign-in with any TOTP authenticator app, keep
   backup codes, and sign out your other devices.
-- Sign-in, sign-up and other abuse-prone routes are rate-limited. A human
-  check chosen by `HUMAN_CHECK` (`anubis`, the code default; `altcha`; or
-  `off`) guards sign-up, sign-in, posts and replies. Production runs
-  `altcha`: a self-hosted proof-of-work check with no third-party script or
-  frame. Anubis (free software, MIT) is being rolled out as a whole-site
-  gate, falling back to ALTCHA when it cannot be reached. Cloudflare
-  Turnstile was retired in v5.80.0.
+- Sign-in, sign-up and other abuse-prone routes are rate-limited. The CAPTCHA is
+  stock Anubis (free software, MIT), compiled to WebAssembly and run inside
+  the forum's Worker: it decides who solves a short proof of work before
+  pages and signed-out API calls are served. No third-party frame, script or
+  service is involved. `CAPTCHA = "off"` turns
+  it off (local development only). Cloudflare Turnstile was retired in
+  v5.80.0 and ALTCHA in December 2026.
 
 **Your requests**
 

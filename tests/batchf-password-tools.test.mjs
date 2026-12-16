@@ -48,7 +48,6 @@ test("REUSE.toml annotates each vendored library with its upstream licence", () 
   for (const [path, licence] of [
     ["public/js/vendor/qrcode-generator/**", "MIT"],
     ["public/js/vendor/simplewebauthn-browser/**", "MIT"],
-    ["public/js/vendor/altcha-lib/**", "MIT"],
     ["public/js/vendor/zxcvbn-ts/**", "MIT"],
     ["public/js/vendor/eff-wordlist/**", "CC-BY-4.0"],
   ]) {

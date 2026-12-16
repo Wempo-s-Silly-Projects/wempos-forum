@@ -27,6 +27,7 @@ For the bigger picture read [docs/architecture.md](docs/architecture.md).
 | `public/js/` | Browser code. `app.js` boots, `router.js` maps paths to views, `routes/` holds the page views, `desk/` the moderation desk, `api.js` the fetch wrapper, `i18n.js` translations, plus one small module per feature. |
 | `public/locales/*.json` | 65 translation tables; `en.json` is the source. |
 | `public/styles.css`, `public/responsive.css` | All styling. |
+| `anubis/` | The CAPTCHA: stock Anubis's policy file and the three Go shim files `scripts/build-anubis.mjs` adds when it compiles upstream to WebAssembly (`anubis/build/`, git-ignored). The Worker's side is `api/core/anubis.mjs`. |
 | `migrations/` | Numbered D1 migrations, applied in order. Never edit one that has shipped; add a new one, numbered one above the highest file here. |
 | `tests/` | `node --test` suite, one file per feature or wave. Helpers live in `tests/helpers/`. |
 | `docs/` | Human docs. `docs/archive/drafts/` holds feature slates. `docs/sql/` holds one-off repair scripts (not migrations). |
@@ -101,7 +102,7 @@ pnpm dev           # http://localhost:8787, fully local, no Cloudflare login
 ```
 
 - `pnpm setup:local` writes `.dev.vars` with random `PASSWORD_PEPPER`,
-  `SETUP_SECRET` and `RELAY_TOKEN` plus `HUMAN_CHECK=off`, only when the file
+  `SETUP_SECRET` and `RELAY_TOKEN` plus `CAPTCHA=off`, only when the file
   is missing (it never overwrites and never prints a value), then runs
   `pnpm run db:migrate:local`. Don't call it `pnpm setup`: that is a built-in
   pnpm command.
@@ -109,7 +110,10 @@ pnpm dev           # http://localhost:8787, fully local, no Cloudflare login
   `migrations-search/` to the `SEARCH_DB` database, both local
   (`scripts/migrate-local.mjs`; search is skipped when `wrangler.toml` has no
   `SEARCH_DB` binding). Rerun it after pulling new migrations.
-- `pnpm dev` is `wrangler dev --local --infer-origin-from-routes=false`. The
+- `pnpm dev` builds stock Anubis to WebAssembly when Go is installed
+  (`scripts/build-anubis.mjs --optional`; without Go it writes placeholders
+  and there is no CAPTCHA), then runs
+  `wrangler dev --local --infer-origin-from-routes=false`. The
   Workers AI binding is remote-only, so it is unavailable locally; everything
   else (D1, rate limiters, assets) runs on your machine.
 - Sign-in normally goes through Wempo Accounts, which isn't running locally.

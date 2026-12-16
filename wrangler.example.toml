@@ -31,10 +31,10 @@ SITE_ORIGIN = ""
 # Your Wempo Accounts origin, e.g. "https://accounts.example.org". Every Sign
 # in / Sign out link targets it; sign-in does not work until it is set.
 ACCOUNTS_ORIGIN = ""
-# Optional human verification (self-hosted ALTCHA proof of work).
-# Disabled by default. It runs only when the ALTCHA_HMAC_KEY secret is set
-# (`pnpm exec wrangler secret put ALTCHA_HMAC_KEY`, 32+ random bytes).
-# No third-party verification service is required.
+# The CAPTCHA is stock Anubis (https://anubis.techaro.lol): upstream's own Go
+# program, compiled to WebAssembly and run inside this worker (the ANUBIS
+# blocks at the bottom of this file). CAPTCHA = "off" turns it off. See
+# docs/self-hosting.md.
 # The slug this forum sends to Wempo Accounts when it redeems a sign-in ticket.
 # Must match the site name your Accounts copy expects for this forum.
 RELAY_WORKER_NAME = "wempos-forum"
@@ -222,3 +222,20 @@ service = "accounts"  # CHANGE ME to your Wempo Accounts worker name
 #
 # Manual override: set MAINTENANCE_MODE = "on" in Worker variables to force
 # the maintenance page. Unset it or set it to "off" to return to auto mode.
+
+# --- Anubis (the CAPTCHA) ---------------------------------------------------
+# Stock Anubis, compiled to WebAssembly by scripts/build-anubis.mjs (it runs
+# before every release build and needs Go installed), running in a Durable Object.
+# Works on the free plan. Delete these three blocks to run with no CAPTCHA.
+[[durable_objects.bindings]]
+name = "ANUBIS"
+class_name = "AnubisRuntime"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["AnubisRuntime"]
+
+[[rules]]
+type = "Text"
+globs = ["**/*.yaml"]
+fallthrough = true

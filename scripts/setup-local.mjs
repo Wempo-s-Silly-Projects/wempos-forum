@@ -39,7 +39,7 @@ export function devVarsText(random = () => randomBytes(32).toString("hex")) {
     "# Local-only secrets written by `pnpm setup:local`. Git-ignored: never commit.",
     "# See .dev.vars.example for every optional variable.",
     ...DEV_SECRETS.map((name) => name + "=" + random()),
-    "HUMAN_CHECK=off",
+    "CAPTCHA=off",
   ];
   return lines.join("\n") + "\n";
 }
@@ -93,7 +93,7 @@ if (isCli) {
     process.exit(1);
   }
   process.stdout.write(created
-    ? ".dev.vars created with fresh random secrets and HUMAN_CHECK=off.\n"
+    ? ".dev.vars created with fresh random secrets and CAPTCHA=off.\n"
     : ".dev.vars already exists; left it untouched.\n");
   const run = spawnSync(process.execPath, [join(ROOT, "scripts", "migrate-local.mjs")], {
     cwd: ROOT,

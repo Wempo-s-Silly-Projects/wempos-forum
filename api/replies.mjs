@@ -49,7 +49,6 @@ import { assertNotBanned, readSession, requireUser } from "./core/auth.mjs";
 import { nowSeconds } from "./core/crypto.mjs";
 import { HttpError, isMultipartRequest, json, rateLimit, requiredText } from "./core/http.mjs";
 import { normalizeBodyText } from "./core/text.mjs";
-import { requireHumanCheck } from "./core/human-check.mjs";
 import { postById } from "./core/shapers.mjs";
 import { canViewPost } from "./core/visibility.mjs";
 import { syncSearchPosts } from "./search-index.mjs";
@@ -167,7 +166,6 @@ export async function handleReplyCreateRoute(request, env, url, path, method) {
     // Slow mode (v5.43): one indexed lookup on the conversation root; staff
     // are exempt. Refuses with 429 before anything is written.
     await assertSlowModeAllows(db, session.user, bumpTargetId);
-    await requireHumanCheck(request, env, fields);
     const now = nowSeconds();
     const recipientId = target.author_id === null || target.author_id === undefined
       ? null

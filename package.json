@@ -1,6 +1,6 @@
 {
   "name": "wempos-forum",
-  "version": "5.97.1",
+  "version": "5.97.2",
   "private": false,
   "license": "AGPL-3.0-or-later",
   "type": "module",
@@ -9,8 +9,8 @@
   },
   "scripts": {
     "setup:local": "node scripts/setup-local.mjs",
-    "dev": "wrangler dev --local --infer-origin-from-routes=false",
-    "deploy": "wrangler deploy --keep-vars --var COMMIT_SHA:$(git rev-parse --short HEAD)",
+    "dev": "node scripts/build-anubis.mjs --optional && wrangler dev --local --infer-origin-from-routes=false",
+    "deploy": "node scripts/build-anubis.mjs && wrangler deploy --keep-vars --var COMMIT_SHA:$(git rev-parse --short HEAD)",
     "db:migrate:local": "node scripts/migrate-local.mjs",
     "db:migrate:remote": "wrangler d1 migrations apply ${D1_DATABASE:-wempo-forum-data} --remote",
     "test": "node --test",
@@ -30,7 +30,6 @@
   },
   "dependencies": {
     "@simplewebauthn/server": "^14.1.0",
-    "altcha-lib": "^2.10.0",
     "content-type": "^3.1.1",
     "cookie-es": "^3.1.1",
     "css-tree": "^3.2.1",

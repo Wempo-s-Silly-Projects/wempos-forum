@@ -23,7 +23,7 @@
 // validates every Worker export as a function or ExportedHandler, so besides
 // the default fetch only `export { ... } from` re-exports appear here.
 import { HttpError, json, secureResponse, securityHeaders, unconditional } from "./api/core/http.mjs";
-import { HUMAN_CHECK_MODES, STATIC_HTML_PAGES } from "./constants.mjs";
+import { STATIC_HTML_PAGES } from "./constants.mjs";
 // Phase-2 Kitskey migration: the ONE error classifier and the dispatch chain
 // come from the vendored framework (core re-exports both; the byte-pin keeps
 // them identical). worker.mjs stops carrying its second copy of the mapping.
@@ -40,10 +40,8 @@ import { handlePrivateNoteRoutes } from "./api/private-notes.mjs";
 import { handleSavedSearchRoutes } from "./api/saved-searches.mjs";
 import { handleThreadSummaryRoutes } from "./api/thread-summaries.mjs";
 import { handleThreadLockRoutes } from "./api/thread-locks.mjs";
-import { handleAltchaRoutes } from "./api/altcha.mjs";
 import { handlePasskeyRoutes } from "./api/passkeys.mjs";
-import { humanCheckMeta, humanCheckMode } from "./api/core/human-check.mjs";
-import { anubisApiGate, anubisGate, anubisProxy } from "./api/core/anubis-gate.mjs";
+import { anubisCheck, anubisProxy } from "./api/core/anubis.mjs";
 import { handlePollRoutes } from "./api/polls.mjs";
 import { handleBookmarkRoutes } from "./api/bookmarks.mjs";
 import { handleArchiveRoutes } from "./api/archive.mjs";
@@ -118,7 +116,7 @@ export {
   blobToUint8Array,
 } from "./api/core/images.mjs";
 export { rateLimit } from "./api/core/http.mjs";
-export { requireHumanCheck } from "./api/core/human-check.mjs";
+export { AnubisRuntime } from "./api/core/anubis.mjs";
 export { createUserBan } from "./api/moderation.mjs";
 export { fanOutStatements, notificationBatchStatements, unreadCount } from "./api/notifications.mjs";
 
@@ -144,7 +142,7 @@ function notFound(request, env, url, path) {
 // dispatch context and answers only the paths it owns; `undefined` falls
 // through to the next handler or the notFound tail — the vendor's dispatch()
 // replaces the inlined handlers-for-loop, built once from the vendor import.
-const API_HANDLERS = [handleAuthRoutes, handlePostRoutes, handleProfileRoutes, handleModerationRoutes, handleNotificationsRoutes, handleSubscriptionsRoutes, handleThreadMuteRoutes, handlePollRoutes, handleBookmarkRoutes, handleAttachmentRoutes, handleArchiveRoutes, handleGifRoutes, handleLeaderboardRoutes, handleRulesRoutes, handleAppealRoutes, handleWallRoutes, handleModLogRoutes, handleBlockRoutes, handleTotpRoutes, handleAccountSecurityRoutes, handleAccountsRoutes, handleFilterAdminRoutes, handleRelayRoutes, handleChatRoutes, handleDmGroupRoutes, handleConversationSearchRoutes, handleDmImageRoutes, handleTraditionRoutes, handleExportRoutes, handleAutoModRoutes, handleDmReportRoutes, handleBrandingRoutes, handleSaturdayFoolsRoutes, handleAnalyticsRoutes, handleVitalsRoutes, handleClientErrorRoutes, handleMaintenanceRoutes, handleInviteRoutes, handleWeekRoutes, handleNewcomerRoutes, handleStaffPickRoutes, handleBookmarkFolderRoutes, handleFollowRoutes, handleStaffToolRoutes, handleDmReactionRoutes, handleTagRoutes, handlePrivateNoteRoutes, handleSavedSearchRoutes, handleThreadSummaryRoutes, handleThreadLockRoutes, handleAltchaRoutes, handlePasskeyRoutes, handleLinkPreviewRoutes, handleModuleRoutes, handleFullSearchRoutes];
+const API_HANDLERS = [handleAuthRoutes, handlePostRoutes, handleProfileRoutes, handleModerationRoutes, handleNotificationsRoutes, handleSubscriptionsRoutes, handleThreadMuteRoutes, handlePollRoutes, handleBookmarkRoutes, handleAttachmentRoutes, handleArchiveRoutes, handleGifRoutes, handleLeaderboardRoutes, handleRulesRoutes, handleAppealRoutes, handleWallRoutes, handleModLogRoutes, handleBlockRoutes, handleTotpRoutes, handleAccountSecurityRoutes, handleAccountsRoutes, handleFilterAdminRoutes, handleRelayRoutes, handleChatRoutes, handleDmGroupRoutes, handleConversationSearchRoutes, handleDmImageRoutes, handleTraditionRoutes, handleExportRoutes, handleAutoModRoutes, handleDmReportRoutes, handleBrandingRoutes, handleSaturdayFoolsRoutes, handleAnalyticsRoutes, handleVitalsRoutes, handleClientErrorRoutes, handleMaintenanceRoutes, handleInviteRoutes, handleWeekRoutes, handleNewcomerRoutes, handleStaffPickRoutes, handleBookmarkFolderRoutes, handleFollowRoutes, handleStaffToolRoutes, handleDmReactionRoutes, handleTagRoutes, handlePrivateNoteRoutes, handleSavedSearchRoutes, handleThreadSummaryRoutes, handleThreadLockRoutes, handlePasskeyRoutes, handleLinkPreviewRoutes, handleModuleRoutes, handleFullSearchRoutes];
 const answerApiRoute = dispatch(API_HANDLERS, notFound);
 
 // Stale-build stamp (v4.3.1): every HTML document the worker serves carries
@@ -154,23 +152,20 @@ const answerApiRoute = dispatch(API_HANDLERS, notFound);
 // backend is where the "page doesn't update after an action" class of
 // misbehavior comes from; a mismatch offers the reload instead.
 // Self-hosting (v5.17.0): the same stamp carries the instance's client config
-// (Accounts origin; since Batch F the human-check flag) — each meta only
-// when configured.
+// (Accounts origin) — each meta only when configured.
 // Branding (v5.19.0): the owner-saved name/tagline/footer ride the same stamp,
 // each only when saved, so a forum with no settings row serves today's bytes.
 // Source link (v5.21.0, AGPL-3.0 §13): SOURCE_URL or the repo tree at
 // COMMIT_SHA rides the stamp as source-url; neither set → no meta.
-// The human-check meta is per request since v5.83 (anubis mode: "anubis" for
-// a visitor holding a valid Anubis pass, else the "altcha" fallback).
 // Saturday Fools (v5.86): "saturday-fools" = "on" only when env SATURDAY_FOOLS
 // is "on" and the owner has not forced it off (api/saturday-fools.mjs).
 // Modules (docs/modules.md): the browser-side modules that are off ride
 // site-modules-off; with every one on (the default) no meta is added.
-function shellMetas(env, branding, humanCheck, fools = "", offModules = []) {
+function shellMetas(env, branding, fools = "", offModules = []) {
   const build = env.VERSION ? [env.VERSION, env.COMMIT_SHA].filter(Boolean).join("@") : "";
   const accounts = accountsOrigin(env);
   return [
-    ["app-build", build], ["accounts-origin", accounts], ["human-check", humanCheck],
+    ["app-build", build], ["accounts-origin", accounts],
     ["site-name", branding.name], ["site-tagline", branding.tagline], ["site-footer", branding.footer],
     ["source-url", sourceUrl(env)], ["saturday-fools", fools], ["site-modules-off", offModules.join(",")],
   ]
@@ -188,14 +183,13 @@ async function stampedAssetResponse(assetResponse, env, request, url) {
   // document pays the slowest one instead of their sum (perf, thread TTFB).
   // The page head starts with them; it only needs the branding to format.
   const brandingRead = readStoredBranding(env);
-  const [branding, offModules, humanCheck, fools, html] = await Promise.all([
+  const [branding, offModules, fools, html] = await Promise.all([
     brandingRead,
     offClientModuleIds(env, request),
-    humanCheckMeta(request, env),
     saturdayFoolsMeta(env),
     assetResponse.text().then((shell) => withPageHead(shell, request, env, url, brandingRead)),
   ]);
-  const stamp = shellMetas(env, branding, humanCheck, fools, offModules);
+  const stamp = shellMetas(env, branding, fools, offModules);
   // The served bytes change length, so the original Content-Length must go —
   // a stale length would truncate the stamped document. HTML also revalidates
   // by ETag, which only tracks the asset bytes: a deploy that bumps VERSION
@@ -267,7 +261,6 @@ const MAINTENANCE_AUTH_EXEMPT = new Set([
   "/api/auth/passkey",
   "/api/auth/sso/redeem",
   "/api/relay/password-verify",
-  "/api/altcha/challenge",
 ]);
 
 async function maintenanceApiResponse(request, env, path) {
@@ -463,11 +456,10 @@ export default {
       try {
         const maintenance = await maintenanceApiResponse(request, env, url.pathname);
         if (maintenance) return maintenance;
-        // HUMAN_CHECK=anubis: unauthenticated API reads pass Anubis too.
-        if (humanCheckMode(env) === HUMAN_CHECK_MODES.ANUBIS) {
-          const refused = await anubisApiGate(request, env);
-          if (refused) return refused;
-        }
+        // The CAPTCHA (stock Anubis, api/core/anubis.mjs): unauthenticated
+        // API reads pass it too; null means carry on.
+        const refused = await anubisCheck(request, env);
+        if (refused) return refused;
         return await routeApi(request, env, ctx);
       } catch (error) {
         // The vendor's errorReply classifies; codedErrorReply (wave
@@ -498,15 +490,13 @@ export default {
     } catch (error) {
       return errorReply(error, "Discovery request failed:");
     }
-    // HUMAN_CHECK=anubis (the default): /.within.website/** is Anubis's own
-    // (proxied same-origin), and HTML document navigations pass the gate
-    // first; each answers null (carry on) or its own response.
-    if (humanCheckMode(env) === HUMAN_CHECK_MODES.ANUBIS) {
-      const proxied = await anubisProxy(request, env);
-      if (proxied) return proxied;
-      const gated = await anubisGate(request, env);
-      if (gated) return gated;
-    }
+    // The CAPTCHA (CAPTCHA=anubis, the default): /.within.website/** is
+    // Anubis's own, served from the Durable Object, and page navigations pass
+    // the check first; each answers null (carry on) or its own response.
+    const anubisPage = await anubisProxy(request, env);
+    if (anubisPage) return anubisPage;
+    const gated = await anubisCheck(request, env);
+    if (gated) return gated;
     if (!env.ASSETS) return json({ error: "Static assets are not configured." }, 503);
     try {
       // Negotiable pages vary on Accept; the homepage also advertises the

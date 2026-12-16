@@ -14,7 +14,7 @@ The list lives in one place: `api/core/modules.mjs`.
 | `automod` | Optional local AutoMod runner can read its queue and apply bounded actions. WemposClaude's internal review is report-only and is documented under `wemposclaude`. | on, once set up | `AUTOMOD_ENABLED = "true"` and the `AUTOMOD_KEY` secret |
 | `analytics` | Aggregate page-view counts (no cookies, no visitor data) | on, once set up | `ANALYTICS_ENABLED = "true"` |
 | `web-vitals` | Anonymous page-speed reports | on | `MODULE_WEB_VITALS=off` |
-| `human-check` | The human check on sign-up and posting | read-only | `HUMAN_CHECK` (`anubis`, `altcha` or `off`) |
+| `captcha` | The Anubis CAPTCHA in front of the forum | read-only | `CAPTCHA` (`anubis` or `off`) |
 | `chat` | The chat lobby and direct messages | on | `MODULE_CHAT=off` |
 | `polls` | Polls on threads | on | `MODULE_POLLS=off` |
 | `wall` | Posts members leave on each other's profiles | on | `MODULE_WALL=off` |
@@ -36,7 +36,7 @@ Each module is resolved in this order. The first rule that applies wins.
 1. **Env hard-off.** `MODULE_<ID>=off` (the id upper-cased, `-` becomes `_`,
    for example `MODULE_LINK_PREVIEWS=off`) turns a module off. So does a
    module's own older switch not holding its "on" value: `AUTOMOD_ENABLED`,
-   `ANALYTICS_ENABLED`, `HUMAN_CHECK` and `SATURDAY_FOOLS`. Nothing in the
+   `ANALYTICS_ENABLED`, `CAPTCHA` and `SATURDAY_FOOLS`. Nothing in the
    desk can override an env hard-off.
 2. **Setup.** A module that needs a secret stays off until it is set
    (`automod` needs `AUTOMOD_KEY`).
@@ -69,7 +69,7 @@ This is the right place for anything you never want on.
 Owners (not admins) get a **Modules** page in the moderation desk
 (`/admin/modules`). Each module has a switch with a short description.
 A switch the server decides (an env hard-off, missing setup, or the
-read-only human check) is shown but disabled. The page warns what a module
+read-only CAPTCHA) is shown but disabled. The page warns what a module
 needs and what turning it off also turns off.
 
 The desk uses `GET /api/admin/modules` and `PUT /api/admin/modules` with

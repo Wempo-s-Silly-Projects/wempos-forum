@@ -39,7 +39,6 @@ import { addGifsToComposer, removeGifFromComposer, renderGifThumbs, spareCompose
 import { arrangeGallery, readRecents, rememberRecents, writeRecents } from "../gallery-picks.js";
 import { prefersReducedMotion } from "../focus-utils.js";
 import { freezeInPlace } from "../still-gif.js";
-import { addHumanCheckSlot, takeHumanCheckPayload } from "../human-check.js";
 import { COMPOSER_MAX_CHARS } from "../composer-limits.js";
 import { attachDraftAutosave, clearFormDraft, draftKey } from "../drafts.js";
 import { attachMentionPicker } from "../mention-lazy.js";
@@ -58,14 +57,14 @@ import { attachAutogrow } from "../autogrow.js";
 let activeGifComposerForm = null;
 let activePollComposerForm = null;
 
-// Every composer carries the human check (Batch F: self-hosted ALTCHA proof
-// of work; the kind argument — "post"/"reply" — is kept for callers). board (v2.4.1): a category composer carries
+// The fifth argument ("post"/"reply") is unused and kept for callers: the
+// CAPTCHA is Anubis at the edge now, not a per-form check. board (v2.4.1): a category composer carries
 // its board value on the form's dataset; submitNewPost reads the dataset flag
 // so the payload picks the board up in the same wire format the rest of the
 // body uses. boardChoices (categories v3.1): the home composer renders a
 // category <select> instead — submitNewPost reads its value the same way.
 function createComposer(name, label, buttonLabel, postID = null,
-  _humanCheckKind, board = null, boardChoices = null) {
+  _unusedKind, board = null, boardChoices = null) {
   const panel = createPanel(board === "suggestions"
     ? t("composer.shareSuggestion")
     : name === "post-create" ? t("composer.startConversation") : t("common.reply"));
@@ -108,7 +107,6 @@ function createComposer(name, label, buttonLabel, postID = null,
   form.append(attachPasteAndDrop(form, bodyField, document,
     (notices) => setMessage(notices.join(" "), true)));
   form.append(createComposerAttachmentRow(name === "post-create"));
-  addHumanCheckSlot(form);
   addSubmit(form, buttonLabel);
   panel.append(form);
   return panel;
@@ -268,7 +266,6 @@ async function submitNewPost(form, text) {
   const preparedFiles = await prepareImageUploads(files);
   const submission = buildComposerBody({
     body,
-    altcha: await takeHumanCheckPayload(form),
     files: preparedFiles,
     gifs,
     board,
@@ -307,11 +304,10 @@ async function submitReplyForm(form, text) {
   const gifs = form.composerGifs ?? [];
   const signature = composerSubmissionSignature({ body, files, gifs, targetId: postId });
   const idempotencyKey = composerIdempotencyKey(form, signature);
-  // Same dual wire format as posts; replies carry the same human check.
+  // Same dual wire format as posts.
   const preparedFiles = await prepareImageUploads(files);
   const submission = buildComposerBody({
     body,
-    altcha: await takeHumanCheckPayload(form),
     files: preparedFiles,
     gifs,
   });

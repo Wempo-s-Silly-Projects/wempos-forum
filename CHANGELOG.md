@@ -37,6 +37,38 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 - The rough read-time estimate on threads (the reading progress bar stays).
 
+## [5.97.2] - 2026-12-16
+
+### Added
+
+- **WempoGPT**, an assistant that answers when it is mentioned in the public
+  Chatroom or a private DM. It ships switched off; an owner turns it on in
+  the module switches.
+- **WemposClaude** runs on the same new AI engine, and AI AutoMod can read
+  new posts, replies and chat. AI AutoMod only files reports for admins to
+  look at. It never hides, removes or bans by itself, and it has its own
+  daily cap. It also ships switched off.
+
+### Changed
+
+- The human check is called the **CAPTCHA** now, and it is stock Anubis
+  compiled to WebAssembly and run inside the forum's own Worker. The
+  separate Anubis server is no longer needed. The setting is `CAPTCHA`
+  (`anubis` or `off`) in place of `HUMAN_CHECK`.
+- The CAPTCHA runs once in front of pages and signed-out API calls. Forms
+  (sign-in, new post, reply) no longer carry their own check.
+- Deploys build Anubis first, so the build machine needs Go.
+
+### Removed
+
+- ALTCHA, its challenge endpoint and its vendored library. Migration
+  `0103_drop_altcha_spent` drops the table it used.
+
+### Migrations
+
+- `0099_ai_dm_replies` and `0103_drop_altcha_spent`. The numbers match the
+  development branch, so they will not run twice later.
+
 ## [5.97.1] - 2026-12-16
 
 ### Changed

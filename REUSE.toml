@@ -371,13 +371,6 @@ precedence = "override"
 SPDX-FileCopyrightText = "2020 Matthew Miller"
 SPDX-License-Identifier = "MIT"
 
-# altcha-lib 2.10.0 (dist/esm/v1/index.js + helpers.js), MIT.
-[[annotations]]
-path = "public/js/vendor/altcha-lib/**"
-precedence = "override"
-SPDX-FileCopyrightText = "Daniel Regeci"
-SPDX-License-Identifier = "MIT"
-
 # zxcvbn-ts: @zxcvbn-ts/core 4.3.0, language-common 4.2.0, language-en 4.1.2
 # (each package's dist/zxcvbn-ts.js), code MIT. Bundled dictionary data per
 # the packages' NOTICE files: English common words derived from OpenSubtitles

@@ -138,77 +138,12 @@ export const SEARCH_USERS_SQL =
   // v4.4) AND against the whole group, not just the right OR arm.
   "WHERE (instr(username_key, ?) > 0 OR instr(lower(bio), ?) > 0) ORDER BY username_key LIMIT 20";
 
-// Batch F: the self-hosted proof-of-work human check (ALTCHA v1, SHA-256).
-// MAX_NUMBER bounds the client's search (~50k hashes on average — a second or
-// two on a phone); TTL bounds how long a solved challenge stays redeemable;
-// the payload cap refuses junk before any parsing.
-export const ALTCHA_MAX_NUMBER = 100_000;
-export const ALTCHA_TTL_SECONDS = 10 * 60;
-export const ALTCHA_PAYLOAD_MAX_LENGTH = 2048;
-
-// Owner order (Nov 22): the human/bot gate is chosen by env HUMAN_CHECK.
-// "anubis" (the default when unset or unrecognised) gates HTML navigations
-// through the Anubis program (TecharoHQ/anubis, run whole and unmodified
-// behind the Worker; api/core/anubis-gate.mjs is the seam); writes then need
-// an Anubis pass cookie OR the ALTCHA fallback (ALTCHA alone while Anubis is
-// not configured); "altcha" is the lighter self-hosted per-form check
-// exactly as Batch F shipped it; "off" asks for neither.
-export const HUMAN_CHECK_MODES = Object.freeze({ ANUBIS: "anubis", ALTCHA: "altcha", OFF: "off" });
-export const DEFAULT_HUMAN_CHECK_MODE = HUMAN_CHECK_MODES.ANUBIS;
-// The path prefix Anubis serves its own challenge pages, assets and API
-// under; reserved for the container, never gated by it.
-export const ANUBIS_RESERVED_PREFIX = "/.within.website/";
-// Anubis v1.28.2 in subrequest/forward-auth mode (TARGET=" "): the check
-// endpoint the gate asks, how long it may take before the page fails open to
-// ALTCHA, and how long a proxied challenge page/asset/pass may take.
-export const ANUBIS_CHECK_PATH = "/.within.website/x/cmd/anubis/api/check";
-export const ANUBIS_CHECK_TIMEOUT_MS = 1500;
-export const ANUBIS_PROXY_TIMEOUT_MS = 8000;
-// Anubis runs with CUSTOM_REAL_IP_HEADER set to this name; the worker always
-// overwrites it with CF-Connecting-IP (Cloudflare rewrites X-Forwarded-For).
-export const ANUBIS_CLIENT_IP_HEADER = "X-Wempo-Client-Ip";
-// The API gate's 401 body error; public/js/api.js mirrors it (pinned equal by
-// tests/anubis-api-recovery.test.mjs) and reloads once so the page gate can
-// send the reader back through the challenge.
-export const ANUBIS_API_CHALLENGE_ERROR = "human check required";
-// v5.84.3: Cloudflare gives Anubis the shared Workers address on same-zone
-// subrequests, so Anubis's IP allow rules never match. The worker checks the
-// real network itself: a request skips the Anubis check only when its UA
-// claims one of these crawlers AND request.cf.asn is that crawler's own
-// network (Cloudflare derives the ASN from the connection; it can't be faked).
-// Mirrors the good-crawler pairs in Anubis's data/crawlers/_allow-good.yaml.
-export const ANUBIS_TRUSTED_CRAWLERS = Object.freeze([
-  Object.freeze({ name: "internet-archive", ua: /\b(?:archive\.org_bot|ia_archiver)\b/i, asns: Object.freeze([7941]) }),
-  Object.freeze({ name: "google", ua: /\b(?:Googlebot|Google-InspectionTool|GoogleOther|Storebot-Google)\b/i, asns: Object.freeze([15169]) }),
-  Object.freeze({ name: "bing", ua: /\b(?:bingbot|BingPreview|msnbot)\b/i, asns: Object.freeze([8075]) }),
-  Object.freeze({ name: "apple", ua: /\bApplebot\b/i, asns: Object.freeze([714]) }),
-]);
-// The only rule Anubis's PassChallenge ever signs into a pass cookie.
-export const ANUBIS_PASS_ACTION = "CHALLENGE";
-// "<cookie-prefix>-auth" plus the optional dynamic "-<8 hex>" suffix.
-export const ANUBIS_AUTH_COOKIE_PATTERN = /^[\w.-]+-auth(?:-[0-9a-f]{8})?$/;
-// Every cookie Anubis sets: "<prefix>-auth", "-cookie-verification" and
-// "-original-referer", each with the optional suffix. Only these cross the
-// proxy in either direction (never forum session or Cloudflare cookies).
-export const ANUBIS_COOKIE_PATTERN = /^[\w.-]+-(?:auth|cookie-verification|original-referer)(?:-[0-9a-f]{8})?$/;
-export const ANUBIS_COOKIE_MAX_LENGTH = 4096;
-// The largest request body the proxy forwards (Anubis's pass form is tiny).
-export const ANUBIS_PROXY_MAX_BODY_BYTES = 64 * 1024;
-// /api GETs that never ask Anubis: the build stamp, the ALTCHA fallback, the
-// shell's own session bootstrap and setup probe, and the machine endpoints
-// with their own auth (AutoMod runner key, Accounts relay token).
-export const ANUBIS_API_EXEMPT_EXACT = Object.freeze([
-  "/api/version", "/api/altcha/challenge", "/api/session", "/api/setup/status",
-]);
-export const ANUBIS_API_EXEMPT_PREFIXES = Object.freeze(["/api/automod/", "/api/relay/"]);
-export const ANUBIS_COOKIE_MAX_CANDIDATES = 4;
-// The cookie Cloudflare Access sets on its own origin; never passed on.
-export const ACCESS_COOKIE_NAME = "CF_Authorization";
-// The Anubis pages carry no CSP of their own; this one is applied when the
-// upstream sends none (inline script/style: Anubis's own page, no user text).
-export const ANUBIS_PAGE_CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; " +
-  "img-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; " +
-  "form-action 'self'; frame-ancestors 'none'";
+// The CAPTCHA (owner order, Dec 16): stock upstream Anubis, compiled to
+// WebAssembly (api/core/anubis.mjs, scripts/build-anubis.mjs), is the only
+// check; "off" is for local dev and self-hosting. Any other value (the retired "altcha"
+// included) means anubis.
+export const CAPTCHA_MODES = Object.freeze({ ANUBIS: "anubis", OFF: "off" });
+export const DEFAULT_CAPTCHA_MODE = CAPTCHA_MODES.ANUBIS;
 
 // Batch F passkeys (WebAuthn): ceremony challenge lifetime, per-member cap,
 // and the display-name ceiling.

@@ -15,20 +15,18 @@ SETUP_SECRET=
 # Wempo Accounts worker; it authenticates the calls between the two workers.
 RELAY_TOKEN=
 
-# Optional: which human/bot check runs. Not a secret (it can also go in
+# Optional: which CAPTCHA mode runs. Not a secret (it can also go in
 # wrangler.toml [vars]). One of:
-#   anubis  (default when unset) the Anubis gate in front of pages. It needs
-#           the Anubis container, which is coming; until it is set up, pages
-#           pass through and no per-form check is asked for.
-#   altcha  the lightweight self-hosted proof-of-work check on sign-up,
-#           sign-in, posts and replies (needs ALTCHA_HMAC_KEY below).
-#   off     no human check at all (rate limits still apply).
-HUMAN_CHECK=
+#   anubis  (default when unset) stock Anubis, compiled to WebAssembly and
+#           run inside this worker. `pnpm dev` builds it when Go is
+#           installed; without Go there is no captcha locally.
+#   off     no captcha at all (rate limits still apply).
+CAPTCHA=
 
-# Optional, used when HUMAN_CHECK=altcha: a long random key that signs the
-# ALTCHA challenges (e.g. `openssl rand -hex 32`). Unset = no ALTCHA check.
-# A legacy TURNSTILE_SECRET, if still stored, also derives this key.
-ALTCHA_HMAC_KEY=
+# Optional: derive the key handed to Anubis from this instead of from
+# PASSWORD_PEPPER (e.g. `openssl rand -hex 32`). You normally leave this
+# empty. Changing it ends every visitor's Anubis pass.
+ANUBIS_SECRET=
 
 # Optional: extra filtered words, comma-separated (the admin page can also
 # manage this list in the database).

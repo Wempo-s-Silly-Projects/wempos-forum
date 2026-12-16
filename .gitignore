@@ -25,3 +25,6 @@ coverage/
 
 # Firecrawl scrape output (local tool cache)
 .firecrawl/
+
+# Stock Anubis compiled to WebAssembly by scripts/build-anubis.mjs.
+/anubis/build/

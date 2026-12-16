@@ -42,7 +42,7 @@ const en = JSON.parse(read("public/locales/en.json"));
 
 // The features this foundation maps, with today's default (wempos-forum.com).
 const MAPPED = {
-  "automod": MODULE_ON, "analytics": MODULE_ON, "web-vitals": MODULE_ON, "human-check": MODULE_ON,
+  "automod": MODULE_ON, "analytics": MODULE_ON, "web-vitals": MODULE_ON, "captcha": MODULE_ON,
   "chat": MODULE_ON, "polls": MODULE_ON, "wall": MODULE_ON, "fun": MODULE_ON,
   "saturday-fools": MODULE_ON, "link-previews": MODULE_ON, "embeds": MODULE_ON,
   // New modules ship off (the default-off rule); the owner turns them on.
@@ -100,8 +100,8 @@ test("each existing switch is wired: legacy env names and owned API paths", () =
   const byId = Object.fromEntries(MODULES.map((m) => [m.id, m]));
   assert.equal(byId.automod.envKill, "AUTOMOD_ENABLED");
   assert.equal(byId.analytics.envKill, "ANALYTICS_ENABLED");
-  assert.equal(byId["human-check"].envKill, "HUMAN_CHECK");
-  assert.equal(byId["human-check"].readOnly, true);
+  assert.equal(byId["captcha"].envKill, "CAPTCHA");
+  assert.equal(byId["captcha"].readOnly, true);
   assert.equal(byId["saturday-fools"].envKill, "SATURDAY_FOOLS");
   assert.deepEqual([...byId["saturday-fools"].deps], ["fun"]);
   const owned = {
@@ -139,7 +139,7 @@ test("production wrangler.toml vars resolve exactly today's behaviour", () => {
 
 test("a fresh self-hosted copy (no vars): opt-in modules stay off, the rest on", () => {
   assert.deepEqual(enabled({}), {
-    "automod": false, "analytics": false, "web-vitals": true, "human-check": true, "chat": true,
+    "automod": false, "analytics": false, "web-vitals": true, "captcha": true, "chat": true,
     "polls": true, "wall": true, "fun": true, "saturday-fools": false, "link-previews": true, "embeds": true,
     "search": false, "wemposclaude": false, "wempogpt": false,
   });
@@ -179,10 +179,10 @@ test("resolution: missing setup keeps AutoMod off even with the env and a row on
   assert.equal(enabled({ ...env, AUTOMOD_KEY: "k" }, { automod: false }).automod, false);
 });
 
-test("human check is read-only: HUMAN_CHECK decides, a D1 row is ignored", () => {
-  assert.equal(enabled({ HUMAN_CHECK: "off" }, { "human-check": true })["human-check"], false);
-  assert.equal(enabled({ HUMAN_CHECK: "altcha" }, { "human-check": false })["human-check"], true);
-  assert.equal(enabled({}, { "human-check": false })["human-check"], true);
+test("captcha is read-only: CAPTCHA decides, a D1 row is ignored", () => {
+  assert.equal(enabled({ CAPTCHA: "off" }, { "captcha": true })["captcha"], false);
+  assert.equal(enabled({ CAPTCHA: "altcha" }, { "captcha": false })["captcha"], true);
+  assert.equal(enabled({}, { "captcha": false })["captcha"], true);
 });
 
 test("dependencies: turning a dependency off turns its dependents off", () => {
@@ -308,7 +308,7 @@ test("owner writes: a banned owner is refused by the guarded write", async () =>
 test("owner writes: unknown id, read-only module and non-boolean are 400; write is rate limited", async () => {
   const env = makeEnv();
   const boss = await owner(env);
-  for (const body of [{ id: "nope", enabled: true }, { id: "human-check", enabled: false },
+  for (const body of [{ id: "nope", enabled: true }, { id: "captcha", enabled: false },
     { id: "chat", enabled: "false" }, ["chat"], { enabled: true }]) {
     assert.equal((await putModule(env, boss.session, body)).status, 400, JSON.stringify(body));
   }
@@ -343,7 +343,7 @@ test("/api/site lists only the ON module ids, nothing secret", async () => {
   const text = await response.text();
   const data = JSON.parse(text);
   assert.deepEqual(Object.keys(data), ["modules"]);
-  assert.deepEqual(data.modules, ["automod", "analytics", "web-vitals", "human-check", "chat", "polls", "fun",
+  assert.deepEqual(data.modules, ["automod", "analytics", "web-vitals", "captcha", "chat", "polls", "fun",
     "link-previews", "embeds"]);
   assert.doesNotMatch(text, /secret-runner-key|AUTOMOD_|MODULE_|stored|updated_by/);
   assert.equal((await call(env, "/api/site", { method: "POST", body: {} })).status, 405);
@@ -355,7 +355,7 @@ const shell = async (env) => (await worker.fetch(new Request("https://wempos-for
 
 test("shell: only the default-off modules ride the meta by default; off browser modules join it", async () => {
   // SEARCH_DB present (any binding object): the search module's setup is done.
-  const env = makeEnv({ HUMAN_CHECK: "off", SEARCH_DB: {} });
+  const env = makeEnv({ CAPTCHA: "off", SEARCH_DB: {} });
   assert.match(await shell(env), /<meta name="site-modules-off" content="search">/);
   storeRow(env, "search", true);
   assert.doesNotMatch(await shell(env), /site-modules-off/);
@@ -436,7 +436,7 @@ test("desk Modules page: switches, locked rows, dependency notes; a toggle PUTs 
       readOnly: false, enabled: true, reason: "default", stored: null },
     { id: "saturday-fools", labelKey: "modules.label.saturdayFools", descriptionKey: "modules.desc.saturdayFools",
       deps: ["fun"], dependents: [], readOnly: false, enabled: false, reason: "env", stored: null },
-    { id: "human-check", labelKey: "modules.label.humanCheck", descriptionKey: "modules.desc.humanCheck",
+    { id: "captcha", labelKey: "modules.label.captcha", descriptionKey: "modules.desc.captcha",
       deps: [], dependents: [], readOnly: true, enabled: true, reason: "default", stored: null },
   ];
   const calls = [];
@@ -449,7 +449,7 @@ test("desk Modules page: switches, locked rows, dependency notes; a toggle PUTs 
   assert.equal(inputOf(rowOf(panel, "fun")).checked, true);
   assert.equal(inputOf(rowOf(panel, "fun")).disabled, false);
   assert.equal(inputOf(rowOf(panel, "saturday-fools")).disabled, true, "env hard-off is locked");
-  assert.equal(inputOf(rowOf(panel, "human-check")).disabled, true, "read-only is locked");
+  assert.equal(inputOf(rowOf(panel, "captcha")).disabled, true, "read-only is locked");
   assert.equal(rowOf(panel, "fun").querySelectorAll("p").length, 2, "description + also-turns-off note");
   assert.equal(rowOf(panel, "saturday-fools").querySelectorAll("p").length, 3, "description + locked + needs");
   const input = inputOf(rowOf(panel, "fun"));
@@ -473,7 +473,7 @@ test("desk: the Modules section is owner-only and lazy (never on the first-load 
 
 test("docs/modules.md names the env switches and the default-off rule for new modules", () => {
   const doc = read("docs/modules.md");
-  for (const needle of ["MODULE_<ID>=off", "AUTOMOD_ENABLED", "ANALYTICS_ENABLED", "HUMAN_CHECK", "SATURDAY_FOOLS",
+  for (const needle of ["MODULE_<ID>=off", "AUTOMOD_ENABLED", "ANALYTICS_ENABLED", "CAPTCHA", "SATURDAY_FOOLS",
     "/api/admin/modules", "/api/site", "default \"off\""]) {
     assert.ok(doc.includes(needle), needle);
   }

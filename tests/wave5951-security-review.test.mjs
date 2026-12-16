@@ -35,9 +35,7 @@ import { readFileSync } from "node:fs";
 import { makeEnv } from "./helpers/d1.mjs";
 import { ORIGIN, call, forgeSession, seedUser, sha256 } from "./helpers/seed.mjs";
 import { bestOf } from "./helpers/timing.mjs";
-import { verifyAnubisToken } from "../api/core/anubis-pass.mjs";
 import { secureResponse } from "../api/core/http.mjs";
-import { ANUBIS_PAGE_CSP } from "../constants.mjs";
 import { matchExpression, parseSearchCursor, searchTerms } from "../api/full-search.mjs";
 import { buildWemposClaudeMessages, runWemposClaude } from "../api/wemposclaude.mjs";
 
@@ -111,46 +109,14 @@ test("M2 control: with the chat module on, both lobby tools still work", async (
   assert.match(readResult.content[0].text, /hello lobby/);
 });
 
-// ---- Anubis pass verifier (pinned-pass) -----------------------------------
+// ---- Anubis seam (pinned-pass) ---------------------------------------------
+// Since Dec 16 the pass is made and verified by stock Anubis itself; the
+// Worker never sees a key except the seed it derives for it.
 
-const encoder = new TextEncoder();
-const keyPair = await crypto.subtle.generateKey({ name: "Ed25519" }, true, ["sign", "verify"]);
-const otherPair = await crypto.subtle.generateKey({ name: "Ed25519" }, true, ["sign", "verify"]);
-const hexOf = (buffer) => [...new Uint8Array(buffer)].map((b) => b.toString(16).padStart(2, "0")).join("");
-const PUBLIC_HEX = hexOf(await crypto.subtle.exportKey("raw", keyPair.publicKey));
-const b64url = (value) => Buffer.from(typeof value === "string" ? encoder.encode(value) : value).toString("base64url");
-const IP = "198.51.100.7";
-const nowSec = () => Math.floor(Date.now() / 1000);
-
-async function token(claims = {}, { header = { alg: "EdDSA", typ: "JWT" }, key = keyPair.privateKey } = {}) {
-  const body = {
-    policyRule: "r1", action: "CHALLENGE", restriction: hexOf(await crypto.subtle.digest("SHA-256", encoder.encode(IP))),
-    exp: nowSec() + 600, ...claims,
-  };
-  const input = b64url(JSON.stringify(header)) + "." + b64url(JSON.stringify(body));
-  return input + "." + b64url(new Uint8Array(await crypto.subtle.sign("Ed25519", key, encoder.encode(input))));
-}
-
-test("Anubis pass: only an EdDSA token signed by the configured key, unexpired, bound to the IP, verifies", async () => {
-  assert.equal(await verifyAnubisToken(await token(), PUBLIC_HEX, IP), true, "control");
-  assert.equal(await verifyAnubisToken(await token({}, { key: otherPair.privateKey }), PUBLIC_HEX, IP), false, "foreign key");
-  assert.equal(await verifyAnubisToken(await token({ exp: nowSec() - 1 }), PUBLIC_HEX, IP), false, "expired");
-  assert.equal(await verifyAnubisToken(await token({ exp: undefined }), PUBLIC_HEX, IP), false, "no exp");
-  assert.equal(await verifyAnubisToken(await token({ nbf: nowSec() + 600 }), PUBLIC_HEX, IP), false, "not yet valid");
-  assert.equal(await verifyAnubisToken(await token({ action: "ALLOW" }), PUBLIC_HEX, IP), false, "not a challenge pass");
-  assert.equal(await verifyAnubisToken(await token(), PUBLIC_HEX, "203.0.113.9"), false, "another IP");
-  const none = b64url(JSON.stringify({ alg: "none" })) + "." + (await token()).split(".")[1] + ".";
-  assert.equal(await verifyAnubisToken(none, PUBLIC_HEX, IP), false, "alg none");
-  assert.equal(await verifyAnubisToken(await token({}, { header: { alg: "HS256" } }), PUBLIC_HEX, IP), false, "alg swap");
-  assert.equal(await verifyAnubisToken("x".repeat(5000), PUBLIC_HEX, IP), false, "over-long");
-});
-
-test("Anubis seam: the client IP comes only from CF-Connecting-IP; secrets never reach a response", () => {
-  const pass = read("api/core/anubis-pass.mjs");
-  const gate = read("api/core/anubis-gate.mjs");
-  assert.match(pass, /request\.headers\.get\("CF-Connecting-IP"\)/);
-  assert.doesNotMatch(pass + gate, /headers\.get\("X-(?:Real-IP|Forwarded-For|Wempo-Client-Ip)"\)/i);
-  assert.doesNotMatch(gate, /JSON\.stringify\([^)]*(?:clientSecret|ACCESS_CLIENT_SECRET)/);
+test("Anubis seam: secrets never reach a response or a log", () => {
+  const seam = read("api/core/anubis.mjs");
+  assert.doesNotMatch(seam, /headers\.get\("X-(?:Real-IP|Forwarded-For|Wempo-Client-Ip)"\)/i);
+  assert.doesNotMatch(seam, /(?:JSON\.stringify|console\.\w+)\([^)]*(?:ANUBIS_SECRET|PASSWORD_PEPPER|seed)/);
 });
 
 // ---- modules (pinned-pass) ------------------------------------------------
@@ -166,7 +132,7 @@ test("modules: only the owner may toggle, with CSRF; unknown ids are 400; an off
   });
   assert.equal(noCsrf.status, 403, "no CSRF token");
   assert.equal((await put(owner, { id: "nope", enabled: false })).status, 400);
-  assert.equal((await put(owner, { id: "human-check", enabled: false })).status, 400, "read-only module");
+  assert.equal((await put(owner, { id: "captcha", enabled: false })).status, 400, "read-only module");
   assert.equal((await put(owner, { id: "chat", enabled: false })).status, 200);
   assert.equal((await call(env, "/api/chat")).status, 404);
   assert.equal((await call(env, "/api/dm/threads", { session: owner })).status, 404);
@@ -221,16 +187,6 @@ test("document CSP: script-src is 'self' alone and the HTML leg has no 'unsafe-*
   assert.deepEqual((csp.match(/script-src ([^;]+);/) ?? [])[1]?.split(/\s+/), ["'self'"]);
   assert.doesNotMatch(csp, /unsafe-inline|unsafe-eval|\s\*[\s;]/);
   assert.doesNotMatch(read("public/index.html"), /<script[^>]+src="(?:https?:)?\/\//);
-});
-
-// L1 (lead-gated): the fallback CSP on Anubis-proxied responses (only when
-// Anubis sends none) admits inline script and style on the forum origin.
-// Pinned as known so any further widening fails here first.
-test("L1 (lead-gated): the Anubis page fallback CSP is pinned at its known value", () => {
-  assert.equal(ANUBIS_PAGE_CSP, "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; " +
-    "img-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; " +
-    "form-action 'self'; frame-ancestors 'none'");
-  assert.doesNotMatch(ANUBIS_PAGE_CSP, /unsafe-eval|\s\*[\s;]|https?:/);
 });
 
 test("every vendored file added in v5.83-v5.95 has a REUSE.toml entry", () => {
