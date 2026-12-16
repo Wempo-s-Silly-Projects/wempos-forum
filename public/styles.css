@@ -2793,6 +2793,14 @@ mark.search-hit {
   text-align: center;
 }
 
+/* "what's new?" list (2026-12-16): collapsed by default; in the banner it
+   takes its own full-width line under the buttons. */
+.accounts-v2-whats-new { text-align: start; }
+.accounts-v2-banner .accounts-v2-whats-new { flex-basis: 100%; max-width: 40rem; }
+.accounts-v2-whats-new summary { cursor: pointer; font-weight: 600; }
+.accounts-v2-whats-new ul { margin: 0.4rem 0 0.6rem; padding-inline-start: 1.2rem; }
+.accounts-v2-panel .accounts-v2-whats-new { margin: 0.5rem 0 0.8rem; }
+
 /* The moderation desk (v4.2 redesign): a section-routed panel — sidebar rail
    of dedicated pages + an overview board. Rail is sticky on desktop,
    chips-row on narrow widths (responsive.css owns the narrow layer). */
@@ -4288,6 +4296,8 @@ mark.search-hit {
 /* v5.35 engagement: the "New 👋" chip.
    Tokens only, so every theme follows. */
 .role-badge-new { color: var(--green-dark); border-color: var(--green); text-transform: none; }
+/* Early v2 chip (2026-12-16): upgraded to Accounts v2 before the deadline. */
+.role-badge-v2 { color: var(--green-dark); background: var(--soft-green); border-color: var(--green); text-transform: none; }
 
 /* Wave 5.36: search filter chips (two .feed-views groups), the recent-search
    panel under the header search box, and search inside a conversation. */

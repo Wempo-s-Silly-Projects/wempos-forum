@@ -46,6 +46,16 @@ export function accountVersion(value) {
 
 // accountsV2Status(version, now) -> the small shape the client paints the
 // countdown banner and the settings panel from.
+// Early v2 badge (2026-12-16 upgrade incentive): a bind-free SQL boolean for
+// an account that moved from v1 to v2 before the deadline. Accounts born on
+// v2 stamp accounts_v2_at = created_at at sign-up, so "later than created_at"
+// leaves them out; upgrades on or after the deadline don't count either.
+// Only the boolean ever leaves the server, never the upgrade stamp.
+export function earlyV2Sql(alias) {
+  return "(" + alias + ".account_version = 2 AND " + alias + ".accounts_v2_at > " + alias + ".created_at AND " +
+    alias + ".accounts_v2_at < " + ACCOUNTS_V2_DEADLINE + ")";
+}
+
 export function accountsV2Status(version, now = nowSeconds()) {
   const upgraded = accountVersion(version) === ACCOUNT_VERSION_V2;
   return {

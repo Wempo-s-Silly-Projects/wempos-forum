@@ -51,6 +51,7 @@ import { handlePronounsRoutes, readPronouns } from "./pronouns.mjs";
 // v5.38.0 F1/F2: pinned thread and custom status (migration 0066).
 import { handleProfilePinRoutes, readPinnedThread } from "./profile-pin.mjs";
 import { handleStatusRoutes, readStatus } from "./user-status.mjs";
+import { earlyV2Sql } from "./core/accounts-v2.mjs";
 
 // PATCH /api/me carries up to a 10,000-character bio, so this route lifts the
 // 16 KB global JSON cap to 64 KB (Task 2 pre-approved per-route interface).
@@ -108,8 +109,10 @@ async function handleUserProfileRoute(request, env, url, path, method) {
       "(SELECT COUNT(*) FROM posts pp WHERE pp.author_id = ? AND pp.parent_id IS NOT NULL" + publicOnly + ") AS replies_count, " +
       // Member since (wave 2026-11-21-13 F1): the account's creation stamp
       // rides this same round trip — shapers' shared user select stays put.
-      "(SELECT created_at FROM users WHERE id = ?) AS joined_at",
-    ).bind(Number(user.id), Number(user.id), Number(user.id)).first();
+      "(SELECT created_at FROM users WHERE id = ?) AS joined_at, " +
+      // Early v2 badge (2026-12-16): the boolean only, same round trip.
+      "(SELECT " + earlyV2Sql("ev") + " FROM users ev WHERE ev.id = ?) AS early_v2",
+    ).bind(Number(user.id), Number(user.id), Number(user.id), Number(user.id)).first();
     // Banned-profile banner (v3.1): the PUBLIC payload carries only the
     // active-ban flag and expiry (the same predicate every read path uses) —
     // the reason rides along only for staff, matching member search. Guests
@@ -124,6 +127,7 @@ async function handleUserProfileRoute(request, env, url, path, method) {
       role: publicRole(user.role),
       postsCount: Number(counts && counts.posts_count || 0),
       repliesCount: Number(counts && counts.replies_count || 0),
+      earlyV2: Number(counts && counts.early_v2) === 1,
       joinedAt: counts && counts.joined_at ? new Date(Number(counts.joined_at) * 1000).toISOString() : null,
       // Profile themes (v2.5): the whitelisted accent KEY for the client's
       // per-key CSS class ("" normalizes rows missing the projection).

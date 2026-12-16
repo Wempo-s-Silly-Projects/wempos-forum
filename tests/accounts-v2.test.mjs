@@ -24,8 +24,9 @@ import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { makeEnv } from "./helpers/d1.mjs";
-import { call, forgeSession, now, seedUser, sha256 } from "./helpers/seed.mjs";
-import { makeFakeDocument, findByClass } from "./helpers/fake-dom.mjs";
+import { call, forgeSession, now, seedPost, seedUser, sha256 } from "./helpers/seed.mjs";
+import { countByClass, makeFakeDocument, findByClass } from "./helpers/fake-dom.mjs";
+import { createPostCard } from "../public/js/render.js";
 import {
   ACCOUNTS_V2_DEADLINE,
   accountsV2Status,
@@ -35,6 +36,7 @@ import {
   bannerText,
   createAccountsV2Banner,
   createAccountsV2Panel,
+  createWhatsNew,
   daysLeft,
   isLegacyAccount,
 } from "../public/js/accounts-v2.js";
@@ -254,4 +256,88 @@ test("guest sign-in links point at the forum, not Wempo Accounts", async () => {
   assert.match(auth, /"\/api\/auth\/register"/);
   // The one Accounts link left is the employee one.
   assert.equal((auth.match(/wempoAccountsSignInUrl\(/g) ?? []).length, 1);
+});
+
+// --- early v2 badge + what's new (2026-12-16 upgrade incentive) ---------------
+
+const DAY_S = 86_400;
+const ageAccount = (id, days = 30) =>
+  db.prepare("UPDATE users SET created_at = ? WHERE id = ?").run(now() - days * DAY_S, id);
+const postAuthor = async (postId) => {
+  const res = await call(env, "/api/posts/" + postId);
+  assert.equal(res.status, 200);
+  const payload = await res.json();
+  return (payload.post ?? payload).author;
+};
+const profileOf = async (name) => {
+  const res = await call(env, "/api/users/" + name);
+  assert.equal(res.status, 200);
+  return res.json();
+};
+
+test("early v2: an older account that upgrades before the deadline gets the badge on posts and profile", async () => {
+  ageAccount(alice);
+  const postId = seedPost(db, { authorId: alice, body: "hello" });
+  assert.equal((await postAuthor(postId)).earlyV2, false);
+  assert.equal((await profileOf("Alice")).earlyV2, false);
+  assert.equal((await upgrade(sA, { currentPassword: OLD_PASSWORD, newPassword: NEW_PASSWORD })).status, 200);
+  assert.equal((await postAuthor(postId)).earlyV2, true);
+  const profile = await profileOf("Alice");
+  assert.equal(profile.earlyV2, true);
+  // Only the boolean leaves the server, never the upgrade stamp.
+  assert.doesNotMatch(JSON.stringify(profile), /accounts_?v2_?at/i);
+});
+
+test("early v2: accounts born on v2 don't get it (nothing to upgrade from)", async () => {
+  const bob = await seedUser(db, { username: "Bob" });
+  const at = now();
+  db.prepare("UPDATE users SET account_version = 2, created_at = ?, accounts_v2_at = ? WHERE id = ?").run(at, at, bob);
+  const postId = seedPost(db, { authorId: bob, body: "hi" });
+  assert.equal((await postAuthor(postId)).earlyV2, false);
+  assert.equal((await profileOf("Bob")).earlyV2, false);
+});
+
+test("early v2: upgrading on or after the deadline doesn't earn it", async () => {
+  ageAccount(alice, 400);
+  db.prepare("UPDATE users SET account_version = 2, accounts_v2_at = ? WHERE id = ?").run(ACCOUNTS_V2_DEADLINE, alice);
+  const postId = seedPost(db, { authorId: alice, body: "late" });
+  assert.equal((await postAuthor(postId)).earlyV2, false);
+  db.prepare("UPDATE users SET accounts_v2_at = ? WHERE id = ?").run(ACCOUNTS_V2_DEADLINE - 1, alice);
+  assert.equal((await postAuthor(postId)).earlyV2, true);
+});
+
+test("early v2 chip on cards: only when the server says so", () => {
+  const card = (earlyV2) => createPostCard({
+    id: 5, body: "hi", createdAt: "2026-12-16T00:00:00Z", visibility: "public",
+    author: { id: 2, username: "ann", role: null, earlyV2 },
+  }, makeFakeDocument(), null);
+  assert.equal(countByClass(card(true), "role-badge-v2"), 1);
+  assert.equal(countByClass(card(false), "role-badge-v2"), 0);
+  assert.equal(countByClass(card(undefined), "role-badge-v2"), 0);
+});
+
+test("early v2 chip on the profile flair row", async () => {
+  const { readFileSync } = await import("node:fs");
+  const profile = readFileSync(new URL("../public/js/routes/profile.js", import.meta.url), "utf8");
+  assert.match(profile, /profile\.earlyV2 === true/);
+  assert.match(profile, /role-badge role-badge-v2/);
+});
+
+test("what's new: lists the badge before the deadline, drops it after; always the true perks", () => {
+  const before = createWhatsNew(fakeDocument, accountsV2Status(1, ACCOUNTS_V2_DEADLINE - DAY_S));
+  const after = createWhatsNew(fakeDocument, accountsV2Status(1, ACCOUNTS_V2_DEADLINE));
+  assert.equal(before.tagName.toLowerCase(), "details");
+  assert.equal(countByClass(before, "accounts-v2-perk"), 4);
+  assert.equal(countByClass(before, "accounts-v2-perk-badge"), 1);
+  assert.equal(countByClass(after, "accounts-v2-perk"), 3);
+  assert.equal(countByClass(after, "accounts-v2-perk-badge"), 0);
+});
+
+test("what's new rides the banner and both panel states", () => {
+  const legacy = accountsV2Status(1, ACCOUNTS_V2_DEADLINE - 10 * DAY_S);
+  const nowMs = (ACCOUNTS_V2_DEADLINE - 10 * DAY_S) * 1000;
+  assert.equal(countByClass(createAccountsV2Banner(fakeDocument, legacy, nowMs), "accounts-v2-whats-new"), 1);
+  assert.equal(countByClass(createAccountsV2Panel(fakeDocument, legacy, nowMs), "accounts-v2-whats-new"), 1);
+  assert.equal(countByClass(createAccountsV2Panel(fakeDocument, accountsV2Status(2, ACCOUNTS_V2_DEADLINE - DAY_S), nowMs),
+    "accounts-v2-whats-new"), 1);
 });

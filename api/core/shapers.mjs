@@ -27,6 +27,7 @@
 import { NEW_MEMBER_WINDOW_SECONDS } from "../../constants.mjs";
 import { publicRole } from "./roles.mjs";
 import { ACTIVE_BAN_SQL } from "./visibility.mjs";
+import { earlyV2Sql } from "./accounts-v2.mjs";
 
 export const POST_SELECT =
   "SELECT p.id, p.author_id, p.parent_id, p.body, p.visibility, p.created_at, p.last_activity_at, p.edited_at, p.board, p.view_count, p.pinned_at, " +
@@ -46,6 +47,9 @@ export const POST_SELECT =
   // leaves the server. Strictly younger than the window: exactly 7 days is not
   // new.
   "(u.created_at > CAST(strftime('%s','now') AS INTEGER) - " + NEW_MEMBER_WINDOW_SECONDS + ") AS author_is_new, " +
+  // Early v2 chip (2026-12-16): upgraded from v1 before the Accounts v2
+  // deadline. A bind-free boolean; the upgrade stamp never leaves the server.
+  earlyV2Sql("u") + " AS author_early_v2, " +
   // Slow mode (v5.43, migration 0069): the thread's cooldown in seconds, NULL
   // when off. A primary-key read, bind-free; who set it never leaves the desk.
   "(SELECT s.seconds FROM thread_slowmode s WHERE s.post_id = p.id) AS slow_mode_seconds, " +
@@ -274,6 +278,8 @@ export function publicPost(row, publicLevel) {
       // New-member chip (v5.35): true for an account younger than 7 days;
       // projections without the column read false.
       isNew: Number(row.author_is_new) === 1,
+      // Early v2 chip (2026-12-16): false on projections without the column.
+      earlyV2: Number(row.author_early_v2) === 1,
       avatarUrl: row.author_avatar_mime
         ? "/api/avatars/" + row.author_id + "?v=" + row.author_avatar_version
         : null,

@@ -358,6 +358,13 @@ export const createPostCard = (post, document, currentUser = null) => {
       newChip.setAttribute("title", t("render.newMemberTitle"));
       author.append(newChip);
     }
+    // Early v2 chip (2026-12-16): the server's boolean for an account that
+    // upgraded to Accounts v2 before the deadline.
+    if (post.author.earlyV2 === true) {
+      const v2Chip = createElement(document, "span", "role-badge role-badge-v2", t("render.earlyV2"));
+      v2Chip.setAttribute("title", t("render.earlyV2Title"));
+      author.append(v2Chip);
+    }
     // Flair on cards (v3.0.1): the profile flair chip shown next to the name.
     if (post.author.flair) author.append(createElement(document, "span", "post-flair", post.author.flair));
     // "You" chip (wave 2026-11-21-11 F2): the signed-in member's own posts

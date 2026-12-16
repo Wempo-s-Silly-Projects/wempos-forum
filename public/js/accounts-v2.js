@@ -63,6 +63,37 @@ export function bannerText(status, nowMs = Date.now()) {
   return t("accountsV2.bannerCountdown", { date: deadlineDate(status.deadline), count: days });
 }
 
+// createWhatsNew(doc, status) -> a collapsible "what's new?" list of what
+// Accounts v2 gets you. Only true things: the early badge (listed only while
+// it can still be earned), Wempo Chat linking (the one v2-gated route so
+// far), the fresh password that signs other devices out, and v2-first
+// features. 2FA and passkeys work on v1 too, so they're not listed.
+export function createWhatsNew(doc, status) {
+  const details = doc.createElement("details");
+  details.className = "accounts-v2-whats-new";
+  const summary = doc.createElement("summary");
+  summary.textContent = t("accountsV2.whatsNew");
+  const list = doc.createElement("ul");
+  const perks = [];
+  if (status && !status.deadlinePassed) {
+    perks.push(["accounts-v2-perk accounts-v2-perk-badge",
+      t("accountsV2.perkBadge", { date: deadlineDate(status.deadline) })]);
+  }
+  perks.push(
+    ["accounts-v2-perk", t("accountsV2.perkChat")],
+    ["accounts-v2-perk", t("accountsV2.perkPassword")],
+    ["accounts-v2-perk", t("accountsV2.perkFirst")],
+  );
+  for (const [className, text] of perks) {
+    const item = doc.createElement("li");
+    item.className = className;
+    item.textContent = text;
+    list.append(item);
+  }
+  details.append(summary, list);
+  return details;
+}
+
 // createAccountsV2Banner(doc, status, nowMs) -> the banner element, or null.
 // The upgrade link is a same-origin path, so the SPA router takes it.
 export function createAccountsV2Banner(doc, status, nowMs = Date.now()) {
@@ -82,7 +113,7 @@ export function createAccountsV2Banner(doc, status, nowMs = Date.now()) {
   hide.className = "button button-secondary";
   hide.textContent = t("accountsV2.dismiss");
   hide.addEventListener("click", () => bar.remove());
-  bar.append(note, upgrade, hide);
+  bar.append(note, upgrade, hide, createWhatsNew(doc, status));
   return bar;
 }
 
@@ -126,6 +157,7 @@ export function createAccountsV2Panel(doc, status, nowMs = Date.now()) {
   panel.append(heading, note);
   if (!isLegacyAccount(status)) {
     note.textContent = t("accountsV2.panelDone");
+    panel.append(createWhatsNew(doc, status));
     return panel;
   }
   const late = status.deadlinePassed || daysLeft(status.deadline, nowMs) === 0;
@@ -143,7 +175,7 @@ export function createAccountsV2Panel(doc, status, nowMs = Date.now()) {
     passwordField(doc, "accounts-v2-new", "newPassword", t("feed.newPassword"), "new-password"),
     submit,
   );
-  panel.append(form);
+  panel.append(createWhatsNew(doc, status), form);
   return panel;
 }
 

@@ -159,6 +159,12 @@ function renderProfile(profile, session) {
       "role-badge role-badge-" + profile.role,
       profile.role === "owner" ? t("profile.roleOwner") : t("profile.roleAdmin")));
   }
+  // Early v2 badge (2026-12-16): upgraded to Accounts v2 before the deadline.
+  if (profile.earlyV2 === true) {
+    const v2Badge = element("span", "role-badge role-badge-v2", t("render.earlyV2"));
+    v2Badge.title = t("render.earlyV2Title");
+    flairRow.append(v2Badge);
+  }
   if (profile.flair) flairRow.append(element("span", "profile-flair", profile.flair));
   const totalContributions = Number(profile.postsCount || 0) + Number(profile.repliesCount || 0);
   const badgeText = profileBadgeFor(totalContributions);
