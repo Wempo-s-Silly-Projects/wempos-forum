@@ -190,6 +190,14 @@ export const MODULES = Object.freeze([
     descriptionKey: "modules.desc.featuredLink", default: MODULE_OFF, client: true, optIn: true,
     paths: Object.freeze([/^\/api\/posts\/\d+\/featured-link$/]),
   }),
+  // Suggested posts (Discourse-parity A14, Discourse's suggested topics):
+  // a few other posts to read under a post. Off by default
+  // (api/suggested-topics.mjs, public/js/suggested-topics.js).
+  entry({
+    id: "suggested-topics", category: "posting", labelKey: "modules.label.suggestedTopics",
+    descriptionKey: "modules.desc.suggestedTopics", default: MODULE_OFF, client: true, optIn: true,
+    paths: Object.freeze([/^\/api\/posts\/\d+\/suggested$/]),
+  }),
   // Pin options (Discourse-parity A4): pin until a date, pin in one board
   // only, and unpin after reading (automatically_unpin_topics). Off by
   // default (api/pin-options.mjs, api/core/pin-options.mjs).

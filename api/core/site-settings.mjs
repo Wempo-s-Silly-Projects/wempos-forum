@@ -123,6 +123,17 @@ export const SETTINGS = Object.freeze([
     key: "automatically_unpin_topics", category: "posting", type: SETTING_TYPES.BOOL, default: true,
     labelKey: "siteSettings.label.automaticallyUnpinTopics", descriptionKey: "siteSettings.desc.automaticallyUnpinTopics",
   }),
+  // Discourse suggested_topics / suggested_topics_max_days_old (A14,
+  // suggested-topics module): how many posts to suggest under a post, and
+  // how old (by last activity) they may be; 0 days means no age limit.
+  setting({
+    key: "suggested_topics", category: "posting", type: SETTING_TYPES.INT, default: 5, min: 0, max: 25,
+    labelKey: "siteSettings.label.suggestedTopics", descriptionKey: "siteSettings.desc.suggestedTopics",
+  }),
+  setting({
+    key: "suggested_topics_max_days_old", category: "posting", type: SETTING_TYPES.INT, default: 180, min: 0, max: 3650,
+    labelKey: "siteSettings.label.suggestedTopicsMaxDaysOld", descriptionKey: "siteSettings.desc.suggestedTopicsMaxDaysOld",
+  }),
   // Discourse allow_users_to_hide_profile (D8): members may hide their
   // profile from everyone but staff (api/core/hidden-profile.mjs). Public so
   // the settings page knows to offer the switch.

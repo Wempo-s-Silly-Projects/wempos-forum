@@ -60,6 +60,7 @@ import { createTagChips, createTagEditor, postTagsPath } from "../tags.js";
 import { createThreadOutline } from "../thread-outline.js";
 import { organizeThreadActions, placeInThreadHeader } from "../thread-actions.js";
 import { organizePostActions } from "../post-more.js";
+import { createSuggestedList, suggestedPath, suggestedTopicsOn } from "../suggested-topics.js";
 
 async function renderPostRoute(route, context, version) {
   const post = await api(`/api/posts/${route.id}`);
@@ -188,11 +189,21 @@ async function renderPostRoute(route, context, version) {
   bindReplyHashChange(window, () => main);
   // Reading progress bar (wave 5.26 F2): stopped by renderRoute on leave.
   startReadingProgress(document, window, main);
+  // Suggested posts (Discourse-parity A14, opt-in): read off the render
+  // path; a failed read just leaves the list out.
+  const suggestedReady = !post.parent && suggestedTopicsOn(document)
+    ? api(suggestedPath(post.id)).catch(() => null)
+    : Promise.resolve(null);
   // The tags read finishes here, after the replies are on screen; the author
   // and staff get the picker in More once it lands.
   const tagEditor = await tagsReady;
   if (version !== state.renderVersion) return;
   if (wantsTagEditor) organizeActions(tagEditor);
+  // Both reads started before the replies painted; this one lands last.
+  const suggested = await suggestedReady;
+  if (version !== state.renderVersion) return;
+  const suggestedList = createSuggestedList(document, suggested?.posts);
+  if (suggestedList) main.append(suggestedList);
 }
 // Author edit save (v2.4): JSON {body} to PATCH /api/posts/:id (api.js adds the
 // CSRF header). The server reapplies the word filter and 1,000-char cap, stores

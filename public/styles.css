@@ -5173,3 +5173,22 @@ form[data-form] .form-field textarea[name="body"] {
   white-space: nowrap;
   vertical-align: middle;
 }
+
+/* Suggested posts (Discourse-parity A14, module "suggested-topics"). */
+.suggested-topics {
+  margin-top: 2rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+.suggested-topics-list {
+  margin: 0;
+  padding-inline-start: 1.25rem;
+}
+.suggested-topics-list li {
+  margin: 0.4rem 0;
+  overflow-wrap: anywhere;
+}
+.suggested-topics-by {
+  color: var(--muted);
+  font-size: 0.9em;
+}
