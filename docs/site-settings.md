@@ -34,6 +34,7 @@ two kinds of row share the list:
 | key | category | type | default | what it does |
 |---|---|---|---|---|
 | `global_notice` | basics | string (300) | empty | one line shown under the header on every page, for everyone. empty hides it. same name as Discourse's `global_notice`. public |
+| `enable_markdown_typographer` | posting | bool | off | curly quotes, real dashes for `--`/`---`, `…` for `...`, and (c)/(r)/(tm) in post text (never inside code or links). Discourse ships it on; here it starts off. public |
 
 ## naming (for people coming from Discourse)
 

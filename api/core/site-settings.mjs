@@ -55,6 +55,12 @@ export const SETTINGS = Object.freeze([
     key: "global_notice", category: "basic", type: SETTING_TYPES.STRING, default: "", maxLength: 300,
     labelKey: "siteSettings.label.globalNotice", descriptionKey: "siteSettings.desc.globalNotice", public: true,
   }),
+  // Discourse enable_markdown_typographer (B6): smart quotes, dashes, ellipses
+  // and (c)/(r)/(tm) in post text. Discourse ships it on; here it starts off.
+  setting({
+    key: "enable_markdown_typographer", category: "posting", type: SETTING_TYPES.BOOL, default: false,
+    labelKey: "siteSettings.label.typographer", descriptionKey: "siteSettings.desc.typographer", public: true,
+  }),
 ]);
 
 const BY_KEY = new Map(SETTINGS.map((entry) => [entry.key, entry]));

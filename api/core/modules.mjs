@@ -46,7 +46,7 @@ export const MODULE_REASONS = Object.freeze({
 const secretSet = (value) => typeof value === "string" && value.trim() !== "";
 
 const entry = (fields) => Object.freeze({
-  deps: Object.freeze([]), paths: Object.freeze([]), readOnly: false, client: false, ...fields,
+  deps: Object.freeze([]), paths: Object.freeze([]), readOnly: false, client: false, optIn: false, ...fields,
 });
 
 // paths: the API routes the module owns (an exact string, a prefix ending in
@@ -57,6 +57,8 @@ const entry = (fields) => Object.freeze({
 // (SETTING_CATEGORIES in api/core/site-settings.mjs).
 // client: the module also runs in the browser; when off, its id rides the
 // shell's site-modules-off meta so public/js/site-modules.js skips it.
+// optIn: a browser module that runs only when the shell's site-modules-on
+// meta names it (siteModuleOptedIn), so no meta means off.
 export const MODULES = Object.freeze([
   entry({
     id: "automod", category: "spam", labelKey: "admin.section.automod", descriptionKey: "modules.desc.automod",
@@ -139,6 +141,25 @@ export const MODULES = Object.freeze([
     id: "translate", category: "localization", labelKey: "modules.label.translate", descriptionKey: "modules.desc.translate",
     default: MODULE_ON, client: true, setupDone: (env) => typeof env.AI?.run === "function",
     paths: Object.freeze([/^\/api\/posts\/[0-9]+\/translation$/]),
+  }),
+  // Discourse-parity markup (B1-B4): browser-only renderers in
+  // public/js/markup-extras.js. Ids are the Discourse plugin names so
+  // people moving over find the same switch. Off: the text shows as typed.
+  entry({
+    id: "discourse-details", category: "posting", labelKey: "modules.label.details",
+    descriptionKey: "modules.desc.details", default: MODULE_OFF, client: true, optIn: true,
+  }),
+  entry({
+    id: "footnote", category: "posting", labelKey: "modules.label.footnote",
+    descriptionKey: "modules.desc.footnote", default: MODULE_OFF, client: true, optIn: true,
+  }),
+  entry({
+    id: "discourse-local-dates", category: "posting", labelKey: "modules.label.localDates",
+    descriptionKey: "modules.desc.localDates", default: MODULE_OFF, client: true, optIn: true,
+  }),
+  entry({
+    id: "checklist", category: "posting", labelKey: "modules.label.checklist",
+    descriptionKey: "modules.desc.checklist", default: MODULE_OFF, client: true, optIn: true,
   }),
 ]);
 
@@ -259,5 +280,15 @@ export async function onModuleIds(env, request = null) {
 // Browser-side modules that are off (the shell's site-modules-off meta).
 export async function offClientModuleIds(env, request = null) {
   const states = await moduleStates(env, request);
-  return MODULES.filter((module) => module.client && !states.get(module.id).enabled).map((module) => module.id);
+  return MODULES.filter((module) => module.client && !module.optIn && !states.get(module.id).enabled)
+    .map((module) => module.id);
+}
+
+// Opt-in browser modules that are ON (the shell's site-modules-on meta). The
+// browser reads a missing meta as "all of these off", so one can never switch
+// itself on where the shell is not stamped.
+export async function optInClientModuleIds(env, request = null) {
+  const states = await moduleStates(env, request);
+  return MODULES.filter((module) => module.client && module.optIn && states.get(module.id).enabled)
+    .map((module) => module.id);
 }

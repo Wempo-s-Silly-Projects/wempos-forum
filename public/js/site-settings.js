@@ -29,6 +29,7 @@ export const SITE_SETTINGS_META = "site-settings";
 // (pinned equal by tests/site-settings.test.mjs).
 export const PUBLIC_SETTING_DEFAULTS = Object.freeze({
   global_notice: "",
+  enable_markdown_typographer: false,
 });
 
 export function readSiteSettings(doc = globalThis.document) {

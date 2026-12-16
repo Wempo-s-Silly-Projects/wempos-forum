@@ -24,6 +24,9 @@ import { GIF_MIME, stillGifToggle } from "./still-gif.js";
 import { createIcon, vendorIcon } from "./icons.js";
 import { organizePostActions } from "./post-more.js";
 import { maskSpoilers, parseBlocks, parseInline } from "./markdown.js";
+import {
+  anyMarkup, applyInlineMarkup, createDetails, extractFootnoteDefs, markupFlags, splitDetails,
+} from "./markup-extras.js";
 import { createTextarea } from "./forms.js";
 import { COMPOSER_MAX_CHARS } from "./composer-limits.js";
 import { collapseWhitespace } from "./quotes.js";
@@ -201,7 +204,38 @@ function createCodeBlock(document, block, work) {
 export const renderBodyBlocks = (post, document, article) => {
   const highlightable = [];
   const work = { math: [], mermaid: [], ansi: [] };
-  for (const block of parseBlocks(post.body)) {
+  const flags = markupFlags(document);
+  const { body, defs } = flags.footnote ? extractFootnoteDefs(post.body) : { body: post.body, defs: new Map() };
+  appendMarkup(document, article, flags.details ? splitDetails(body) : [{ kind: "text", body }], highlightable, work);
+  if (anyMarkup(flags)) {
+    try {
+      applyInlineMarkup(document, article, flags, defs);
+    } catch {
+      // Discourse CVE-2021-43827: odd markup must never break the page; the
+      // text stays as typed.
+    }
+  }
+  highlightCodeBlocks(document, highlightable);
+  enhanceRenderedBody(document, work);
+  applyReaderSafety(document, article, post.body);
+};
+
+// [details] segments (markup-extras.js) render into <details>; plain text
+// segments render as blocks.
+function appendMarkup(document, target, segments, highlightable, work) {
+  for (const segment of segments) {
+    if (segment.kind === "details") {
+      const details = createDetails(document, segment);
+      appendMarkup(document, details, segment.children, highlightable, work);
+      target.append(details);
+    } else {
+      appendBlocks(document, target, segment.body, highlightable, work);
+    }
+  }
+}
+
+function appendBlocks(document, article, body, highlightable, work) {
+  for (const block of parseBlocks(body)) {
     if (block.kind === "code") {
       const { pre, code } = createCodeBlock(document, block, work);
       if (code) highlightable.push(code);
@@ -246,10 +280,7 @@ export const renderBodyBlocks = (post, document, article) => {
     renderInline(document, paragraph, block.text.join("\n"), work.math);
     article.append(paragraph);
   }
-  highlightCodeBlocks(document, highlightable);
-  enhanceRenderedBody(document, work);
-  applyReaderSafety(document, article, post.body);
-};
+}
 
 // Markdown-inline runs appended INTO an existing element (link hrefs are
 // scheme-checked by isSafeLinkUrl in markdown.js; anything unsafe renders

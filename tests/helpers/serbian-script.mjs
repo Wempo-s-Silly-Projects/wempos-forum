@@ -50,6 +50,9 @@ const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const PROTECTED = new RegExp([
   ...LATIN_PHRASES.map(escape),
   String.raw`\{\w+\}`,
+  // Post markup such as [date=… timezone="Europe/Paris"] or [details="title"]
+  // is syntax members type, so it stays Latin in both scripts.
+  String.raw`\[[^\]\n]{0,120}\]`,
   String.raw`https?://\S+`,
   String.raw`[A-Za-z][\w-]*(?:\.[A-Za-z][\w-]*)+`,
   String.raw`(?<![\p{L}\p{N}])/[A-Za-z]+/?`,

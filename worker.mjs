@@ -81,7 +81,7 @@ import { handleSiteSettingsRoutes } from "./api/site-settings.mjs";
 import { handleFullSearchRoutes } from "./api/full-search.mjs";
 import { handlePostTranslationRoutes } from "./api/post-translations.mjs";
 import { rememberExecutionContext } from "./api/search-index.mjs";
-import { gateModulePath, offClientModuleIds } from "./api/core/modules.mjs";
+import { gateModulePath, offClientModuleIds, optInClientModuleIds } from "./api/core/modules.mjs";
 import { publicSettings } from "./api/core/site-settings.mjs";
 import { attributeEscape, withPageHead } from "./api/seo.mjs";
 import { accountsOrigin, configuredOrigin } from "./api/core/site.mjs";
@@ -118,13 +118,14 @@ function notFound(request, env, url, path) {
 const API_HANDLERS = [handleAuthRoutes, handlePostRoutes, handleProfileRoutes, handleModerationRoutes, handleNotificationsRoutes, handleSubscriptionsRoutes, handleThreadMuteRoutes, handlePollRoutes, handleBookmarkRoutes, handleAttachmentRoutes, handleGifRoutes, handleLeaderboardRoutes, handleRulesRoutes, handleAppealRoutes, handleWallRoutes, handleModLogRoutes, handleBlockRoutes, handleTotpRoutes, handleAccountSecurityRoutes, handleAccountsRoutes, handleAccountsV2Routes, handleFilterAdminRoutes, handleRelayRoutes, handleChatLinkRoutes, handleChatRoutes, handleDmGroupRoutes, handleConversationSearchRoutes, handleDmImageRoutes, handleTraditionRoutes, handleExportRoutes, handleAutoModRoutes, handleCaseRoutes, handleDmReportRoutes, handleBrandingRoutes, handleSaturdayFoolsRoutes, handleAnalyticsRoutes, handleVitalsRoutes, handleClientErrorRoutes, handleMaintenanceRoutes, handleInviteRoutes, handleBookmarkFolderRoutes, handleFollowRoutes, handleAdminToolRoutes, handleDmReactionRoutes, handleTagRoutes, handleThreadLockRoutes, handlePasskeyRoutes, handleLinkPreviewRoutes, handleModuleRoutes, handleSiteSettingsRoutes, handleFullSearchRoutes, handlePostTranslationRoutes];
 const answerApiRoute = dispatch(API_HANDLERS, notFound);
 
-function shellMetas(env, branding, fools = "", offModules = [], settings = {}) {
+function shellMetas(env, branding, fools = "", offModules = [], settings = {}, optInModules = []) {
   const build = env.VERSION ? [env.VERSION, env.COMMIT_SHA].filter(Boolean).join("@") : "";
   const accounts = accountsOrigin(env);
   return [
     ["app-build", build], ["accounts-origin", accounts],
     ["site-name", branding.name], ["site-tagline", branding.tagline], ["site-footer", branding.footer],
     ["source-url", sourceUrl(env)], ["saturday-fools", fools], ["site-modules-off", offModules.join(",")],
+    ["site-modules-on", optInModules.join(",")],
     // Public site settings the owner changed (api/core/site-settings.mjs), as JSON.
     ["site-settings", Object.keys(settings).length ? JSON.stringify(settings) : ""],
   ]
@@ -137,14 +138,15 @@ async function stampedAssetResponse(assetResponse, env, request, url) {
   const type = assetResponse.headers.get("Content-Type") || "";
   if (!type.includes("text/html")) return assetResponse;
   const brandingRead = readStoredBranding(env);
-  const [branding, offModules, fools, settings, html] = await Promise.all([
+  const [branding, offModules, fools, settings, html, optInModules] = await Promise.all([
     brandingRead,
     offClientModuleIds(env, request),
     saturdayFoolsMeta(env),
     publicSettings(env, request),
     assetResponse.text().then((shell) => withPageHead(shell, request, env, url, brandingRead)),
+    optInClientModuleIds(env, request),
   ]);
-  const stamp = shellMetas(env, branding, fools, offModules, settings);
+  const stamp = shellMetas(env, branding, fools, offModules, settings, optInModules);
   const headers = new Headers(assetResponse.headers);
   headers.delete("Content-Length");
   headers.delete("ETag");
