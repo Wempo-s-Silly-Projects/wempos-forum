@@ -29,6 +29,7 @@ import { t } from "./i18n.js";
 import { FORMAT_KINDS, applyFormat } from "./composer-format.js";
 import { isImeComposing } from "./focus-utils.js";
 import { vendorIcon } from "./icons.js";
+import { createEmojiToggle, emojiPickerOn } from "./emoji-picker.js";
 
 const SHORTCUTS = new Map(FORMAT_KINDS.filter((entry) => entry.key).map((entry) => [entry.key, entry.kind]));
 
@@ -71,13 +72,15 @@ function formatButton(document, entry, field) {
   return button;
 }
 
-export function createComposerToolbar(field, document) {
+export function createComposerToolbar(field, document, { emoji = true } = {}) {
   const toolbar = document.createElement("div");
   toolbar.className = "composer-toolbar";
   toolbar.setAttribute("role", "toolbar");
   toolbar.setAttribute("aria-label", t("composer.toolbarLabel"));
   if (field?.id) toolbar.setAttribute("aria-controls", field.id);
   const buttons = FORMAT_KINDS.map((entry) => formatButton(document, entry, field));
+  // Emoji picker module (on by default): the 🙂 button rides last.
+  if (emoji && field && emojiPickerOn(document)) buttons.push(createEmojiToggle(document, field));
   buttons.forEach((button, index) => { button.tabIndex = index === 0 ? 0 : -1; });
   toolbar.append(...buttons);
   toolbar.addEventListener("keydown", (event) => moveFocus(toolbar, event));

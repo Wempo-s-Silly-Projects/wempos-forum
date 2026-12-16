@@ -189,6 +189,14 @@ export const MODULES = Object.freeze([
     descriptionKey: "modules.desc.about", default: MODULE_OFF, client: true,
     paths: Object.freeze(["/api/about"]),
   }),
+  // Emoji picker (Discourse-parity; Discourse's composer emoji picker): the
+  // 🙂 button in the composer toolbar (public/js/emoji-picker.js). The owner
+  // asked for this one ON by default (2026-12-16), unlike the other parity
+  // modules. Client-only: nothing on the server changes.
+  entry({
+    id: "emoji-picker", category: "posting", labelKey: "modules.label.emojiPicker",
+    descriptionKey: "modules.desc.emojiPicker", default: MODULE_ON, client: true,
+  }),
 ]);
 
 const BY_ID = new Map(MODULES.map((module) => [module.id, module]));

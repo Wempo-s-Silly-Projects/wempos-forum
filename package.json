@@ -35,7 +35,8 @@
     "vendor:importmap": "node scripts/vendor-importmap.mjs",
     "modulepreload": "node scripts/modulepreloads.mjs",
     "flatmoji:build": "node scripts/flatmoji/build.mjs",
-    "twemoji:build": "node scripts/flatmoji/build.mjs --twemoji"
+    "twemoji:build": "node scripts/flatmoji/build.mjs --twemoji",
+    "emoji:data": "node scripts/emoji-data.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

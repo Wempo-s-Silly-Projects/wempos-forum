@@ -29,13 +29,15 @@
 // Owner, 2026-12-15: "Remove read aloud and make it translate posts
 // automatically with an option to see untranslated post" — translate takes
 // read aloud's place among the forum's own on-by-default reading extras.
+// Owner, 2026-12-16 22:04: "Add [...] custom emoji picker on by defsult" —
+// the custom emoji picker is the one Discourse-parity module that ships on.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { MODULES, MODULE_ON, MODULE_OFF } from "../api/core/modules.mjs";
 
 const CLASSIC_DEFAULT_ON = Object.freeze([
-  "analytics", "automod", "chat", "embeds", "fun", "captcha",
+  "analytics", "automod", "chat", "embeds", "emoji-picker", "fun", "captcha",
   "link-previews", "polls", "saturday-fools", "translate", "wall", "web-vitals",
 ]);
 

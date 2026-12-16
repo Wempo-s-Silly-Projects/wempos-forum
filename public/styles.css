@@ -5109,3 +5109,51 @@ form[data-form] .form-field textarea[name="body"] {
 .heat-low { color: var(--heat-low); }
 .heat-medium { color: var(--heat-medium); font-weight: 700; }
 .heat-high { color: var(--heat-high); font-weight: 800; }
+
+/* Emoji picker (module "emoji-picker"): opens under the composer toolbar.
+   Every glyph uses the "Forum Emoji" stack, so the active EMOJI_SET draws it. */
+.emoji-picker {
+  display: grid;
+  gap: 0.4rem;
+  width: min(100%, 24rem);
+  max-height: 22rem;
+  margin-block: 0 0.5rem;
+  padding: 0.5rem;
+  color: var(--ink);
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: var(--button-radius);
+  box-shadow: 0 0.4rem 1.2rem rgb(0 0 0 / 0.18);
+  grid-template-rows: auto auto auto minmax(0, 1fr);
+}
+.emoji-picker-search { width: 100%; font: inherit; }
+.emoji-picker-tones,
+.emoji-picker-nav { display: flex; flex-wrap: wrap; gap: 0.15rem; }
+.emoji-picker-tone,
+.emoji-picker-jump,
+.emoji-picker-item {
+  display: inline-grid;
+  place-items: center;
+  min-width: 2rem;
+  min-height: 2rem;
+  padding: 0.1rem;
+  font-family: "Forum Emoji", sans-serif;
+  font-size: 1.25rem;
+  line-height: 1;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 0.4rem;
+  cursor: pointer;
+}
+.emoji-picker-tone[aria-pressed="true"] { border-color: var(--focus); }
+.emoji-picker-tone:hover,
+.emoji-picker-jump:hover,
+.emoji-picker-item:hover { background: var(--line); }
+.emoji-picker-tone:focus-visible,
+.emoji-picker-jump:focus-visible,
+.emoji-picker-item:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; }
+.emoji-picker-body { overflow-y: auto; overscroll-behavior: contain; }
+.emoji-picker-heading { margin: 0.4rem 0 0.2rem; font-size: 0.8rem; font-weight: 600; }
+.emoji-picker-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(2.1rem, 1fr)); }
+.emoji-picker-item img { width: 1.4rem; height: 1.4rem; }
+.emoji-picker-empty { margin: 0.5rem 0; font-size: 0.9rem; }

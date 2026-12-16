@@ -216,7 +216,9 @@ test("the toolbar is an accessible roving-tabindex toolbar; a button click forma
   assert.equal(toolbar.getAttribute("aria-label"), "composer.toolbarLabel");
   assert.equal(toolbar.getAttribute("aria-controls"), "body-field");
   const buttons = Array.from(toolbar.querySelectorAll("button"));
-  assert.equal(buttons.length, FORMAT_KINDS.length);
+  // The emoji picker module (on by default) adds its 🙂 button last.
+  assert.equal(buttons.length, FORMAT_KINDS.length + 1);
+  assert.ok(buttons.at(-1).className.includes("composer-tool-emoji"));
   assert.deepEqual(buttons.map((button) => button.tabIndex), [0, ...Array(buttons.length - 1).fill(-1)]);
   assert.ok(buttons.every((button) => button.type === "button" && button.getAttribute("aria-label")));
   const bold = buttons.find((button) => button.dataset.format === "bold");

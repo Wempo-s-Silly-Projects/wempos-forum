@@ -32,6 +32,7 @@ import {
   interpolate, localeDir,
 } from "../public/js/i18n.js";
 import { findCopy } from "./helpers/string-literals.mjs";
+import { GROUP_ORDER } from "../public/js/emoji-picker.js";
 
 const ROOT = new URL("../", import.meta.url);
 const LOCALE_DIR = new URL("public/locales/", ROOT);
@@ -202,6 +203,7 @@ const DYNAMIC_KEYS = new Map([
   ["mod-notices.js modnotice.reason.", CASE_REASONS.map(camelKey)],
   ["mod-notices.js modnotice.outcome.", CASE_OUTCOMES.map(camelKey)],
   ["mod-notices.js modnotice.status.", ["active", "pendingReview", "overturned"]],
+  ["emoji-picker.js emojiPicker.group.", [...GROUP_ORDER, "results"]],
 ]);
 
 test("every literal t()/tn() key used in public/js exists in en.json", () => {

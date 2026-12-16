@@ -51,6 +51,8 @@ const MAPPED = {
   "translate": MODULE_ON,
   // Discourse-parity markup (2026-12-16): new, so off.
   "discourse-details": MODULE_OFF, "footnote": MODULE_OFF, "discourse-local-dates": MODULE_OFF, "checklist": MODULE_OFF, "banner": MODULE_OFF, "unlist": MODULE_OFF, "about": MODULE_OFF, "discourse-cakeday": MODULE_OFF,
+  // Owner ask 2026-12-16: the emoji picker ships on.
+  "emoji-picker": MODULE_ON,
 };
 
 const states = (env, rows = {}) => resolveModules(env, new Map(Object.entries(rows)));
@@ -151,6 +153,7 @@ test("a fresh self-hosted copy (no vars): opt-in modules stay off, the rest on",
     "polls": true, "wall": true, "fun": true, "saturday-fools": false, "link-previews": true, "embeds": true,
     "search": false, "wemposclaude": false, "wempogpt": false, "translate": false,
     "discourse-details": false, "footnote": false, "discourse-local-dates": false, "checklist": false, "banner": false, "unlist": false, "about": false, "discourse-cakeday": false,
+    "emoji-picker": true,
   });
   const reasons = states({});
   // The search module needs its own SEARCH_DB binding, even when stored on.
@@ -354,7 +357,7 @@ test("/api/site lists only the ON module ids, nothing secret", async () => {
   assert.deepEqual(Object.keys(data), ["modules", "settings"]);
   assert.deepEqual(data.settings, {}, "no public setting changed yet");
   assert.deepEqual(data.modules, ["automod", "analytics", "web-vitals", "captcha", "chat", "polls", "fun",
-    "link-previews", "embeds"]);
+    "link-previews", "embeds", "emoji-picker"]);
   assert.doesNotMatch(text, /secret-runner-key|AUTOMOD_|MODULE_|stored|updated_by/);
   assert.equal((await call(env, "/api/site", { method: "POST", body: {} })).status, 405);
 });
