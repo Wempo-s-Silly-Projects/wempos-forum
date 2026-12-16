@@ -10,7 +10,64 @@
             "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/claude-setup.sh\""
           }
         ]
+      },
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/forum-rules.sh\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/forum-rules.sh\"",
+            "timeout": 10
+          }
+        ]
       }
     ]
+  },
+  "permissions": {
+    "allow": [
+      "Bash(pnpm test *)",
+      "Bash(pnpm lint *)",
+      "Bash(pnpm check *)",
+      "Bash(pnpm install *)",
+      "Bash(pnpm i18n:add *)",
+      "Bash(pnpm i18n:remove *)",
+      "Bash(pnpm run db:migrate:local *)",
+      "Bash(pnpm setup:local *)",
+      "Bash(node --test *)",
+      "Bash(node --check *)",
+      "Bash(reuse lint *)",
+      "Bash(git status *)",
+      "Bash(git diff *)",
+      "Bash(git log *)",
+      "Bash(git show *)",
+      "Bash(git fetch *)",
+      "Bash(git branch *)",
+      "Bash(git rev-parse *)"
+    ],
+    "deny": [
+      "Bash(npm *)",
+      "Bash(npx *)",
+      "Edit(/public/js/vendor/**)",
+      "Write(/public/js/vendor/**)"
+    ]
+  },
+  "skillOverrides": {
+    "wempos-forum-agent-fanout": "name-only",
+    "wempos-forum-fleet-ops": "name-only",
+    "wempos-forum-wave-lead": "name-only",
+    "wempos-forum-feature-wave": "name-only",
+    "loop-tick": "user-invocable-only",
+    "fleet-sync": "user-invocable-only"
   }
 }

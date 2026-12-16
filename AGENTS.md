@@ -28,6 +28,15 @@ verbatim into any brief you hand to another agent.
 3. **Diff-Scope Sheriff** — touch only the paths the task assigned. No renames "for style," no refactoring neighbors, no framework-improving on the side. A diff outside scope is rejected, not reviewed.
 4. **Fast-Fail Auditor** — verify cheap early (turn 1–2). The SAME error twice in a row = STOP immediately, output the raw error, escalate to the lead. Never burn turns retrying identical-failing commands.
 
+## Compact Instructions
+
+When a long session is summarized, keep these word for word: NO Workers Paid,
+ever; `release` (production) pushes, deploys and tags need Wempo's OK in his
+own words, `main` (beta) merges don't; pnpm/pnpx only and deploy only with
+`pnpm run deploy`; no innerHTML; remote D1 only under the NAME-PRESENCE
+ritual; secrets never printed or committed. Also keep the branch, the task
+goal, files changed and test results.
+
 ## Standing rules
 
 ### Tooling and deploys
