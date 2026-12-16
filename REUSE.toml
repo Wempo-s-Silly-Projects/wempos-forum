@@ -119,6 +119,16 @@ precedence = "override"
 SPDX-FileCopyrightText = "2026 ItsWempo"
 SPDX-License-Identifier = "AGPL-3.0-or-later"
 
+# Twemoji, the optional emoji set for self-hosters (EMOJI_SET=twemoji): the
+# woff2 files are built by `pnpm twemoji:build` from jdecked/twemoji v17.0.3
+# graphics, which are CC-BY 4.0. The CSS next to them is ours and carries its
+# own header.
+[[annotations]]
+path = "public/fonts/twemoji/*.woff2"
+precedence = "override"
+SPDX-FileCopyrightText = "Twitter, Inc and other contributors"
+SPDX-License-Identifier = "CC-BY-4.0"
+
 # Unicode's emoji-test.txt (Unicode 17.0), the list Flatmoji is drawn against,
 # kept byte-for-byte.
 [[annotations]]

@@ -144,3 +144,46 @@ test("pages load /emoji.css and every font stack starts with Forum Emoji", () =>
   for (const stack of stacks) assert.ok(stack.startsWith('"Forum Emoji", '), stack);
   assert.match(read("wrangler.toml"), /"!\/fonts\/\*"/);
 });
+
+const TONES = /\b1F3F[B-F]\b/;
+test("a drawn person or hand comes in every skin tone, mixed-tone handshakes included", () => {
+  const bare = (seq) => seq.replace(/ (1F3F[B-F]|FE0F)/g, "");
+  const plainOf = new Map(emoji.filter((e) => !TONES.test(e.seq)).map((e) => [bare(e.seq), e]));
+  for (const e of emoji) {
+    if (!TONES.test(e.seq)) continue;
+    const plain = plainOf.get(bare(e.seq));
+    if (plain && glyphs.has(plain.seq)) assert.ok(glyphs.has(e.seq), `${e.seq} (${e.name}) needs its toned version`);
+  }
+  const mixed = emoji.filter((e) => /^1FAF1 1F3F. 200D 1FAF2 1F3F.$/.test(e.seq));
+  assert.equal(mixed.length, 20);
+  for (const e of mixed) assert.ok(glyphs.has(e.seq), e.seq);
+});
+
+test("the Twemoji set for self-hosters is same-origin, credited and keeps text characters plain", () => {
+  const css = read("public/fonts/twemoji/twemoji.css");
+  const urls = [...css.matchAll(/url\(("[^"]+")\)/g)].map(([, u]) => u);
+  assert.ok(urls.length > 5);
+  for (const u of urls) {
+    assert.match(u, /^"\/fonts\/twemoji\/[a-z0-9-]+\.woff2"$/);
+    assert.ok(existsSync(new URL(`../public${JSON.parse(u)}`, import.meta.url)), u);
+  }
+  assert.match(css, /font-family: "Forum Emoji";/);
+  assert.match(css, /CC-BY 4\.0/);
+  assert.match(css, /https:\/\/github\.com\/jdecked\/twemoji/);
+  assert.match(css, /\[data-emoji-credit\]\[hidden\] \{ display: inline; \}/);
+  const cps = rangeSet(css);
+  for (const cp of [0x23, 0x2a, 0x30, 0xa9, 0xae, 0x2122]) assert.ok(!cps.has(cp), cp.toString(16));
+  for (const cp of [0x200d, 0xfe0f, 0x1f600, 0x1f44b]) assert.ok(cps.has(cp), cp.toString(16));
+  assert.match(read("REUSE.toml"), /path = "public\/fonts\/twemoji\/\*\.woff2"[\s\S]*?CC-BY-4\.0/);
+});
+
+test("the footer's Twemoji credit only shows when the Twemoji set is on", () => {
+  assert.match(read("public/index.html"),
+    /<span data-emoji-credit hidden> · <a data-i18n="shell\.emojiCredit" href="https:\/\/github\.com\/jdecked\/twemoji">/);
+  assert.doesNotMatch(read("public/fonts/flatmoji/flatmoji.css"), /data-emoji-credit/);
+  assert.doesNotMatch(read("public/styles.css"), /data-emoji-credit/);
+});
+
+test("font builds are reproducible (fixed SOURCE_DATE_EPOCH)", () => {
+  assert.match(read("scripts/flatmoji/build.mjs"), /SOURCE_DATE_EPOCH: "\d+"/);
+});

@@ -36,10 +36,11 @@ import { execFileSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+// Fixed font timestamps, so a rebuild with the same glyphs gives the same bytes.
+const REPRODUCIBLE = { ...process.env, SOURCE_DATE_EPOCH: "1765843200" };
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "..", "..");
 const BUILD = join(ROOT, "build", "flatmoji");
-const OUT = join(ROOT, "public", "fonts", "flatmoji");
 export const FAMILY = "Forum Emoji";
 
 // Characters that are plain text first (digits, #, *, (c), (R), TM, arrows,
@@ -67,14 +68,42 @@ export function readEmojiList(file = join(HERE, "emoji-test.txt")) {
   return list;
 }
 
-export async function loadGlyphs(dir = join(HERE, "glyphs")) {
+// Skin tone modifiers U+1F3FB..1F3FF are tones 1..5; 0 is the default yellow.
+const isTone = (cp) => cp >= 0x1f3fb && cp <= 0x1f3ff;
+// A sequence with its tones and FE0F taken out: the key a toned design is
+// filed under, so "1F44B 1F3FD" and "1F44B" both find the waving hand.
+export const toneKey = (cps) => cps.filter((cp) => cp !== 0xfe0f && !isTone(cp)).map((cp) => cp.toString(16)).join(" ");
+
+// Glyph modules export a default object { "seq": () => svg } and may export
+// `toned` { "base seq": (tones) => svg }: one design drawn for every skin
+// tone variant Unicode lists (tones = [] for the default, [3] for medium,
+// [1, 5] for a couple with light and dark skin).
+export async function loadGlyphs(dir = join(HERE, "glyphs"), emoji = readEmojiList()) {
   const glyphs = new Map();
+  const tonedByKey = new Map();
   for (const file of readdirSync(dir).filter((f) => f.endsWith(".mjs")).sort()) {
-    const mod = (await import(join(dir, file))).default;
-    for (const [seq, draw] of Object.entries(mod)) {
+    const mod = await import(join(dir, file));
+    for (const [seq, draw] of Object.entries(mod.default ?? {})) {
       if (glyphs.has(seq)) throw new Error(`${file}: ${seq} is drawn twice`);
       glyphs.set(seq, { draw, file });
     }
+    for (const [seq, draw] of Object.entries(mod.toned ?? {})) {
+      const key = toneKey(seq.split(" ").map((h) => parseInt(h, 16)));
+      if (tonedByKey.has(key)) throw new Error(`${file}: ${seq} is drawn twice`);
+      tonedByKey.set(key, { draw, file, seq });
+    }
+  }
+  const used = new Set();
+  for (const e of emoji) {
+    const design = tonedByKey.get(toneKey(e.cps));
+    if (!design) continue;
+    if (glyphs.has(e.seq)) throw new Error(`${design.file}: ${e.seq} is drawn twice`);
+    const tones = e.cps.filter(isTone).map((cp) => cp - 0x1f3fa);
+    glyphs.set(e.seq, { draw: () => design.draw(tones), file: design.file });
+    used.add(design.seq);
+  }
+  for (const { seq, file } of tonedByKey.values()) {
+    if (!used.has(seq)) throw new Error(`${file}: ${seq} is not a fully-qualified emoji in emoji-test.txt`);
   }
   return glyphs;
 }
@@ -102,33 +131,29 @@ const slug = (group) => group.toLowerCase().replace(/&/g, "and").replace(/[^a-z0
 
 const CSS_HEADER = `${readFileSync(join(ROOT, "public", "styles.css"), "utf8").split("\n\n")[0]}\n`;
 
-async function main() {
-  const emoji = readEmojiList();
-  const known = new Map(emoji.map((e) => [e.seq, e]));
-  const glyphs = await loadGlyphs();
-  for (const [seq, { file }] of glyphs) {
-    if (!known.has(seq)) throw new Error(`${file}: ${seq} is not a fully-qualified emoji in emoji-test.txt`);
-  }
+// Compile one emoji set ([{ e, svg }]) into per-group woff2 files plus a CSS
+// file under public/fonts/<name>/, all with the family "Forum Emoji".
+function compileSet({ name, entries, note }) {
+  const build = join(BUILD, name);
+  const out = join(ROOT, "public", "fonts", name);
+  rmSync(build, { recursive: true, force: true });
+  mkdirSync(join(build, "svg"), { recursive: true });
+  for (const { e, svg } of entries) writeFileSync(join(build, "svg", svgName(e.cps)), svg);
 
-  rmSync(BUILD, { recursive: true, force: true });
-  mkdirSync(join(BUILD, "svg"), { recursive: true });
-  const drawn = emoji.filter((e) => glyphs.has(e.seq) && !isTextDefault(e.cps[0]));
-  for (const e of drawn) writeFileSync(join(BUILD, "svg", svgName(e.cps)), glyphs.get(e.seq).draw());
-
-  const ttf = join(BUILD, "Flatmoji.ttf");
-  const svgs = readdirSync(join(BUILD, "svg")).map((f) => join(BUILD, "svg", f));
+  const ttf = join(build, `${name}.ttf`);
+  const svgs = readdirSync(join(build, "svg")).map((f) => join(build, "svg", f));
   execFileSync("nanoemoji", [
-    "--color_format", "glyf_colr_0", "--family", "Flatmoji",
-    "--output_file", "Flatmoji.ttf", "--build_dir", BUILD, ...svgs,
-  ], { stdio: ["ignore", "ignore", "inherit"] });
+    "--color_format", "glyf_colr_0", "--family", name[0].toUpperCase() + name.slice(1),
+    "--output_file", `${name}.ttf`, "--build_dir", build, ...svgs,
+  ], { stdio: ["ignore", "ignore", "inherit"], env: REPRODUCIBLE });
 
-  rmSync(OUT, { recursive: true, force: true });
-  mkdirSync(OUT, { recursive: true });
-  const groups = [...new Set(drawn.map((e) => e.group))];
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(out, { recursive: true });
+  const groups = [...new Set(entries.map(({ e }) => e.group))];
   const faces = [];
   for (const group of groups) {
-    const cps = drawn.filter((e) => e.group === group).flatMap((e) => fontCps(e.cps));
-    const all = [...new Set([...cps, 0xfe0f])];
+    const inGroup = entries.filter(({ e }) => e.group === group);
+    const all = [...new Set([...inGroup.flatMap(({ e }) => fontCps(e.cps)), 0xfe0f])];
     const file = `${slug(group)}.woff2`;
     execFileSync("python3", ["-c", [
       "import sys",
@@ -137,19 +162,78 @@ async function main() {
       "font = subset.load_font(sys.argv[1], opts)",
       "s = subset.Subsetter(opts); s.populate(unicodes=[int(u, 16) for u in sys.argv[3].split(',')]); s.subset(font)",
       "subset.save_font(font, sys.argv[2], opts)",
-    ].join("\n"), ttf, join(OUT, file), all.map((cp) => cp.toString(16)).join(",")]);
+    ].join("\n"), ttf, join(out, file), all.map((cp) => cp.toString(16)).join(",")], { env: REPRODUCIBLE });
     faces.push(
-      `/* ${group}: ${drawn.filter((e) => e.group === group).length} emoji */\n` +
-      `@font-face {\n  font-family: "${FAMILY}";\n  src: url("/fonts/flatmoji/${file}") format("woff2");\n` +
+      `/* ${group}: ${inGroup.length} emoji */\n` +
+      `@font-face {\n  font-family: "${FAMILY}";\n  src: url("/fonts/${name}/${file}") format("woff2");\n` +
       `  font-display: swap;\n  unicode-range: ${unicodeRange(all)};\n}\n`,
     );
   }
-  writeFileSync(join(OUT, "flatmoji.css"),
-    `${CSS_HEADER}\n/* Flatmoji: the forum's own colour emoji, drawn in scripts/flatmoji/.\n` +
-    `   GENERATED by \`pnpm flatmoji:build\`; edit the glyphs, not this file. */\n\n${faces.join("\n")}`);
+  writeFileSync(join(out, `${name}.css`), `${CSS_HEADER}\n${note}\n\n${faces.join("\n")}`);
+  return groups.length;
+}
 
+async function buildFlatmoji(emoji) {
+  const known = new Map(emoji.map((e) => [e.seq, e]));
+  const glyphs = await loadGlyphs();
+  for (const [seq, { file }] of glyphs) {
+    if (!known.has(seq)) throw new Error(`${file}: ${seq} is not a fully-qualified emoji in emoji-test.txt`);
+  }
+  const entries = emoji.filter((e) => glyphs.has(e.seq) && !isTextDefault(e.cps[0])).map((e) => ({ e, svg: glyphs.get(e.seq).draw() }));
+  const files = compileSet({
+    name: "flatmoji",
+    entries,
+    note: "/* Flatmoji: the forum's own colour emoji, drawn in scripts/flatmoji/.\n" +
+      "   GENERATED by `pnpm flatmoji:build`; edit the glyphs, not this file. */",
+  });
   const total = emoji.filter((e) => !isTextDefault(e.cps[0])).length;
-  console.log(`Flatmoji: ${drawn.length} of ${total} emoji drawn (${glyphs.size} glyph definitions), ${groups.length} font files.`);
+  console.log(`Flatmoji: ${entries.length} of ${total} emoji drawn (${glyphs.size} glyph definitions), ${files} font files.`);
+}
+
+// Twemoji for self-hosters (EMOJI_SET=twemoji). The graphics are jdecked's
+// maintained Twemoji, CC-BY 4.0; pinned to one tag and fetched from jsDelivr
+// into build/ (never committed as SVG), then compiled like Flatmoji.
+export const TWEMOJI_VERSION = "17.0.3";
+const TWEMOJI_BASE = `https://cdn.jsdelivr.net/gh/jdecked/twemoji@v${TWEMOJI_VERSION}/assets/svg/`;
+// Twemoji's file names keep FE0F only inside ZWJ sequences.
+export const twemojiNames = (cps) => {
+  const hex = cps.map((cp) => cp.toString(16));
+  const bare = hex.filter((h) => h !== "fe0f").join("-");
+  return [...new Set([hex.join("-"), bare])].map((n) => `${n}.svg`);
+};
+
+async function buildTwemoji(emoji) {
+  const want = emoji.filter((e) => !isTextDefault(e.cps[0]));
+  const entries = [];
+  const missing = [];
+  for (let i = 0; i < want.length; i += 24) {
+    await Promise.all(want.slice(i, i + 24).map(async (e) => {
+      for (const file of twemojiNames(e.cps)) {
+        const res = await fetch(TWEMOJI_BASE + file);
+        if (res.ok) { entries.push({ e, svg: await res.text() }); return; }
+      }
+      missing.push(e.seq);
+    }));
+  }
+  entries.sort((a, b) => emoji.indexOf(a.e) - emoji.indexOf(b.e));
+  const files = compileSet({
+    name: "twemoji",
+    entries,
+    note: `/* Twemoji ${TWEMOJI_VERSION} for EMOJI_SET=twemoji. Emoji graphics by Twitter, Inc and\n` +
+      "   other contributors (https://github.com/jdecked/twemoji), licensed CC-BY 4.0\n" +
+      "   (https://creativecommons.org/licenses/by/4.0/); compiled to COLRv0 by\n" +
+      "   `pnpm twemoji:build`, no changes to the drawings. */\n" +
+      "/* Shows the footer's Twemoji credit, which stays hidden for the other sets. */\n" +
+      "[data-emoji-credit][hidden] { display: inline; }",
+  });
+  console.log(`Twemoji ${TWEMOJI_VERSION}: ${entries.length} of ${want.length} emoji, ${files} font files.` +
+    (missing.length ? ` Not in Twemoji: ${missing.join(", ")}` : ""));
+}
+
+async function main() {
+  const emoji = readEmojiList();
+  if (process.argv.includes("--twemoji")) await buildTwemoji(emoji);
+  else await buildFlatmoji(emoji);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) await main();
