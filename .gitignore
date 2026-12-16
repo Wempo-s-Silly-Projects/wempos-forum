@@ -39,3 +39,38 @@ coverage/
 
 # Flatmoji font build scratch (scripts/flatmoji/build.mjs)
 /build/
+
+# Adapted from Discourse's .gitignore (https://github.com/discourse/discourse,
+# GPL-2.0-or-later): the entries that fit the forum. `.claude/` stays tracked
+# here on purpose (it holds the project's skills and SessionStart hook).
+/tmp
+/log
+.pnpm-store
+yarn-error.log
+.eslintcache
+.stylelintcache
+*.tsbuildinfo
+# licensed/licensee cache
+/.licenses
+
+# Plugins installed on top of the forum. Discourse-style plugins that ship
+# with the forum get a `!/plugins/<name>` line here.
+/plugins/*
+/plugins/*/auto_generated
+
+# Personal tool versions and editor config; sample files stay shared
+.tool-versions
+/.vscode/*
+!/.vscode/extensions.json
+!/.vscode/*.sample
+/.zed/*
+!/.zed/*.sample
+
+# devenv.sh / direnv.net
+.devenv*
+.direnv
+
+# Personal AI agent overrides and tool state
+/AGENTS.override.md
+/.cursor
+.playwright-mcp

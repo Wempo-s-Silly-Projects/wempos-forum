@@ -1,0 +1,16 @@
+# Extra ignore rules for search tools and editors (ripgrep, fd, ag, VS Code
+# search), read on top of .gitignore.
+# Adapted from Discourse's .ignore (https://github.com/discourse/discourse,
+# GPL-2.0-or-later).
+
+# Plugins installed on top of the forum are git-ignored, but they should still
+# show up in search tools and IDEs
+!/plugins/*
+
+# Show these VS Code files in the file picker even though git ignores them
+!/.vscode/settings.json
+!/.vscode/tasks.json
+
+# Hide translations from search; public/locales/en.json is the source
+/public/locales/*.json
+!/public/locales/en.json

@@ -1,0 +1,63 @@
+name: Backport
+
+# Adapted from Discourse's backport workflow (https://github.com/discourse/discourse,
+# GPL-2.0-or-later). The forum merges to main without pull requests, so instead
+# of a PR comment this runs by hand from the Actions tab with the commit to
+# backport. It cherry-picks that commit onto a fresh backport/<sha> branch cut
+# from `release` and pushes only that branch. It never pushes to `release`,
+# opens no pull request and deploys nothing: shipping stays the owner's call
+# (AGENTS.md, "Branch model").
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: "Commit on main to backport (7 to 40 hex characters)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: backport-${{ inputs.commit }}
+  cancel-in-progress: false
+
+jobs:
+  backport:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check the commit id
+        env:
+          COMMIT: ${{ inputs.commit }}
+        run: |
+          if ! [[ "$COMMIT" =~ ^[0-9a-f]{7,40}$ ]]; then
+            echo "::error::'$COMMIT' is not a commit id"
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: ./.github/actions/setup-release-environment
+
+      - name: Cherry-pick onto a backport branch
+        env:
+          COMMIT: ${{ inputs.commit }}
+        run: |
+          if ! git merge-base --is-ancestor "$COMMIT" origin/main; then
+            echo "::error::$COMMIT is not on main"
+            exit 1
+          fi
+          full=$(git rev-parse "$COMMIT^{commit}")
+          branch="backport/${full:0:12}"
+          git switch -c "$branch" origin/release
+          git cherry-pick -x "$full"
+          git push origin "HEAD:refs/heads/$branch"
+          {
+            echo "Pushed \`$branch\` (cherry-pick of $full onto release). Nothing was merged or deployed."
+            echo
+            echo "Review: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/compare/release...$branch"
+          } >> "$GITHUB_STEP_SUMMARY"

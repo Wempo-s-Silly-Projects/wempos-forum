@@ -72,7 +72,7 @@ table,
 }
 
 /* ---- rung 1: narrow desktop (≤ 899px) ---- */
-@media (max-width: 899px) {
+@media (width <= 899px) {
   /* The four-column header can't hold both the search and the whole icon
      row once it is this narrow: the search steps down to its own row and
      the icon nav keeps row one beside the brand. */
@@ -110,7 +110,7 @@ table,
 }
 
 /* ---- rung 2: phone (≤ 640px) ---- */
-@media (max-width: 640px) {
+@media (width <= 640px) {
   /* Settings tabs (2026-12-16): same move as the desk, the tab list becomes
      a scrolling row above the open group. */
   .settings-layout { grid-template-columns: minmax(0, 1fr); gap: 0.75rem; }
@@ -402,7 +402,7 @@ table,
    sticks to the top and slides away on scroll-down; header-headroom.js adds
    .headroom-still under reduced motion, and the media query below is a
    second guard, so it then hides without the slide. */
-@media (max-width: 640px) {
+@media (width <= 640px) {
   .site-header.headroom { position: sticky; top: 0; z-index: 900; transition: transform 200ms ease-out; }
   .site-header.headroom--unpinned { transform: translateY(-100%); }
   .site-header.headroom--pinned { transform: translateY(0); }

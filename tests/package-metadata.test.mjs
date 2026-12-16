@@ -39,7 +39,9 @@ test("package metadata permits publication and declares the supported runtime", 
 test("every declared runtime and development dependency has a matching pnpm lock entry", () => {
   const pkg = JSON.parse(read("package.json"));
   const lock = read("pnpm-lock.yaml");
-  assert.ok(lock.startsWith("lockfileVersion: '9.0'"));
+  // pnpm 12 with a packageManager field writes a short first YAML document
+  // that pins pnpm itself, then the project's lockfile.
+  assert.ok(lock.startsWith("lockfileVersion: '9.0'") || lock.startsWith("---\nlockfileVersion: '9.0'"));
 
   const groups = [
     ["dependencies", pkg.dependencies ?? {}],

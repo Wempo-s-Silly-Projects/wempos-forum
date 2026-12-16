@@ -1,0 +1,36 @@
+{
+  // Dev container for Wempo's Forum (VS Code, GitHub Codespaces).
+  // Adapted from Discourse's .devcontainer/devcontainer.json
+  // (https://github.com/discourse/discourse, GPL-2.0-or-later). The forum runs
+  // on wrangler with a local D1 database, so there is no Postgres, Redis or
+  // mail catcher to mount.
+  "name": "Wempo's Forum",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:26-bookworm",
+  "features": {
+    // Builds the Anubis CAPTCHA to WebAssembly (scripts/build-anubis.mjs).
+    "ghcr.io/devcontainers/features/go:1": {}
+  },
+  "workspaceMount": "source=${localWorkspaceFolder},target=/workspace/wempos-forum,type=bind",
+  "workspaceFolder": "/workspace/wempos-forum",
+  // The node_modules volume starts root-owned. Node 26 ships without
+  // corepack, so pnpm comes from its standalone installer; package.json
+  // "packageManager" then pins the exact version.
+  "postCreateCommand": "sudo chown node node_modules && curl -fsSL https://get.pnpm.io/install.sh | env PNPM_VERSION=12.29.0 SHELL=bash ENV=$HOME/.bashrc bash - && bash -ic 'pnpm install && pnpm setup:local'",
+  "forwardPorts": [
+    8787, // pnpm dev (wrangler)
+    9229  // node --inspect
+  ],
+  "remoteUser": "node",
+  "mounts": [
+    "source=${localWorkspaceFolderBasename}-node_modules,target=${containerWorkspaceFolder}/node_modules,type=volume"
+  ],
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "dbaeumer.vscode-eslint",
+        "stylelint.vscode-stylelint",
+        "EditorConfig.EditorConfig"
+      ]
+    }
+  }
+}

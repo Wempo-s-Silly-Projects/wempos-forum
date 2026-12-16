@@ -965,7 +965,7 @@ dialog h2 {
   padding: 0;
   margin: -1px;
   overflow: hidden;
-  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
   white-space: nowrap;
   border: 0;
 }
@@ -3072,7 +3072,7 @@ mark.search-hit {
   color: var(--muted);
   margin: 0 0 0.1rem;
 }
-.chat-widget-message-body { margin: 0; word-break: break-word; white-space: pre-wrap; }
+.chat-widget-message-body { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .chat-widget-message-time {
   display: block;
   font-size: 0.72rem;
@@ -3398,7 +3398,7 @@ mark.search-hit {
   font-size: 0.75rem;
   font-weight: 700;
 }
-@media (max-width: 640px) {
+@media (width <= 640px) {
   .who-online { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -3633,7 +3633,7 @@ mark.search-hit {
   transition: outline-color 0.3s;
 }
 
-@media (max-width: 640px) {
+@media (width <= 640px) {
   .thread-glance {
     font-size: 0.85rem;
   }

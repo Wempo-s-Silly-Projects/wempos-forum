@@ -1,8 +1,44 @@
+# pnpm settings for Wempo's Forum.
+# The strictness settings and the plugins/themes layout are adapted from
+# Discourse's pnpm-workspace.yaml (https://github.com/discourse/discourse,
+# GPL-2.0-or-later). Its patches, overrides and peer rules cover packages the
+# forum doesn't install, so they were left out.
+
+# Refuse npm and yarn, and pnpm versions outside package.json "engines".
+engineStrict: true
+publicHoistPattern:
+  - playwright
+  - playwright-core
+autoInstallPeers: false
+ignoreWorkspaceCycles: true
+updateNotifier: false
+strictPeerDependencies: true
+# Every package with an install script must be listed in allowBuilds.
+strictDepBuilds: true
 allowBuilds:
   esbuild: true
   fsevents: true
+  lefthook: true
   workerd: true
+# Verified in CI by the Linting job's `pnpm install --no-trust-lockfile`.
+trustLockfile: true
+# Don't resolve versions published less than 7 days ago (minutes).
+minimumReleaseAge: 10080
 minimumReleaseAgeExclude:
   - '@cloudflare/workers-utils@0.64.0'
+  - eslint@10.17.0
   - miniflare@5.20261208.1
   - wrangler@4.173.1
+
+# Discourse-style modules for developers migrating from Discourse. Neither
+# folder exists yet; pnpm skips globs that match nothing.
+packages:
+  - "plugins/*"
+  - "themes/*"
+
+allowedDeprecatedVersions:
+  # via licensee (npm's own libraries)
+  glob: "*"
+  # via bad-words-next
+  moize: "*"
+  node-domexception: "*"

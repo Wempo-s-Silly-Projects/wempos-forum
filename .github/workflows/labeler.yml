@@ -1,0 +1,23 @@
+name: Pull Request Labeler
+
+# Applies .github/labeler.yml. Adapted from Discourse's labeler workflow
+# (https://github.com/discourse/discourse, GPL-2.0-or-later).
+# pull_request_target runs in the base repo so it can label fork PRs; it never
+# checks out or runs the PR's code, and its token can only change labels.
+on:
+  - pull_request_target
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write # Needed for labeler to add labels to PRs: https://github.com/orgs/community/discussions/156181
+
+jobs:
+  triage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/labeler@bf12e9b00b37c5c0ca2b87b79b2daf7891dbda13 # v7.0.0
+        with:
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+          sync-labels: true
