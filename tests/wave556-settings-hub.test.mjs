@@ -47,32 +47,36 @@ const { renderAccountNavigation } = await import("../public/js/routes/account-na
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const doc = makeFakeDocument();
 
-// The 17 panels in the order renderAccountSettings builds them (backup codes
-// only render while two-factor is on). Without a loaded locale t() returns the
-// key, so each heading reads as its title key.
+// The 20 panels in the order renderAccountSettings builds them (backup codes
+// only render while two-factor is on, Accounts v2 only before the upgrade).
+// Without a loaded locale t() returns the key, so each heading reads as its
+// title key.
 const PANEL_TITLES = [
-  "feed.appearanceTitle", "notifPrefs.title",
+  "feed.appearanceTitle", "fun.title", "notifPrefs.title",
   "newcomer.onboardSettingTitle", "profileEditor.title", "status.label", "profile.pictureTitle",
+  "accountsV2.panelTitle",
   "feed.changePasswordTitle", "twofa.title", "security.passkeysTitle", "twofa.backupTitle",
-  "account.sessionsTitle", "blocks.title", "follow.title", "feed.presenceTitle", "settings.dataTitle",
-  "invite.title", "feed.deleteAccountTitle",
+  "account.sessionsTitle", "blocks.title", "follow.title", "feed.presenceTitle",
+  "modnotice.historyTitle", "settings.dataTitle", "invite.title", "feed.deleteAccountTitle",
 ];
 
-// 2026-12-16: the groups are tabs, account first, with sign-in settings in
-// their own "security" tab.
+// 2026-12-16 (later): smaller tabs, profile first; moderation history got
+// its own tab. The five older keys (account, security, appearance,
+// notifications, people) are still tabs, so old links keep working.
 const EXPECTED_GROUPS = {
-  "settingsGroups.account": [
-    "profileEditor.title", "status.label", "profile.pictureTitle",
-    "settings.dataTitle", "invite.title", "feed.deleteAccountTitle",
-  ],
-  "settingsGroups.security": [
-    "feed.changePasswordTitle", "twofa.title", "security.passkeysTitle", "twofa.backupTitle",
-    "account.sessionsTitle",
-  ],
+  "settingsGroups.profile": ["profileEditor.title", "status.label", "profile.pictureTitle"],
+  "settingsGroups.account": ["accountsV2.panelTitle", "settings.dataTitle", "feed.deleteAccountTitle"],
+  "settingsGroups.security": ["feed.changePasswordTitle", "account.sessionsTitle"],
+  "settingsGroups.twofactor": ["twofa.title", "security.passkeysTitle", "twofa.backupTitle"],
   "settingsGroups.appearance": ["feed.appearanceTitle"],
+  "settingsGroups.fun": ["fun.title"],
   "settingsGroups.notifications": ["notifPrefs.title", "newcomer.onboardSettingTitle"],
-  "settingsGroups.people": ["blocks.title", "follow.title", "feed.presenceTitle"],
+  "settingsGroups.people": ["blocks.title", "follow.title", "feed.presenceTitle", "invite.title"],
+  "settingsGroups.moderation": ["modnotice.historyTitle"],
 };
+const KEYS = SETTINGS_GROUPS.map((group) => group.key);
+const N = KEYS.length;
+const onlyAt = (index, on, off) => KEYS.map((_, i) => (i === index ? on : off));
 
 const makePanel = (title) => {
   const panel = new FakeNode("section");
@@ -103,9 +107,10 @@ test("/?settings is the settings view on the home page; a search or plain / keep
   assert.deepEqual(routeForPath("/", ""), { name: "home" });
 });
 
-test("the 17 settings panels land in 5 labelled groups, in a fixed order", () => {
+test("the 20 settings panels land in 9 labelled groups, in a fixed order", () => {
   const { root, groups } = hubFixture();
-  assert.equal(groups.length, 5);
+  assert.equal(groups.length, 9);
+  assert.deepEqual(KEYS, ["profile", "account", "security", "twofactor", "appearance", "fun", "notifications", "people", "moderation"]);
   assert.deepEqual(SETTINGS_GROUPS.map((group) => group.titleKey), Object.keys(EXPECTED_GROUPS));
   assert.deepEqual(Array.from(root.children), groups, "the groups replace the flat panel stack");
   for (const group of groups) {
@@ -118,13 +123,13 @@ test("the 17 settings panels land in 5 labelled groups, in a fixed order", () =>
     assert.deepEqual(panelTitlesIn(group), EXPECTED_GROUPS[groupHeadingText(group)]);
   }
   const placed = groups.flatMap(panelTitlesIn);
-  assert.equal(placed.length, 17);
+  assert.equal(placed.length, 20);
   assert.deepEqual([...placed].sort(), [...PANEL_TITLES].sort(), "every panel placed exactly once");
 });
 
 test("a panel the map does not know still lands in the account group (nothing is lost)", () => {
   const { groups } = hubFixture([...PANEL_TITLES, "some.newPanel"]);
-  assert.equal(panelTitlesIn(groups[0]).at(-1), "some.newPanel");
+  assert.equal(panelTitlesIn(groups[KEYS.indexOf("account")]).at(-1), "some.newPanel");
   assert.equal(settingsGroupFor(makePanel("some.newPanel")), "account");
   assert.equal(settingsGroupFor(makePanel("blocks.title")), "people");
 });
@@ -151,15 +156,15 @@ test("tabs: one tab per group, and only the open tab's group shows", () => {
     assert.equal(button.getAttribute("aria-controls"), groups[index].id);
     assert.ok(groups[index].id, "the group carries the id its tab points at");
   });
-  assert.equal(tabs.active, "account", "opens on the first tab");
-  assert.deepEqual(hiddenGroups(groups), [false, true, true, true, true]);
-  assert.deepEqual(selectedTabs(buttons), ["true", "false", "false", "false", "false"]);
-  assert.deepEqual(buttons.map((button) => button.tabIndex), [0, -1, -1, -1, -1], "one tab stop");
+  assert.equal(tabs.active, "profile", "opens on the first tab");
+  assert.deepEqual(hiddenGroups(groups), onlyAt(0, false, true));
+  assert.deepEqual(selectedTabs(buttons), onlyAt(0, "true", "false"));
+  assert.deepEqual(buttons.map((button) => button.tabIndex), onlyAt(0, 0, -1), "one tab stop");
   assert.deepEqual(picked, [], "the opening tab is not a pick");
-  buttons[1].dispatch("click");
+  buttons[2].dispatch("click");
   assert.equal(tabs.active, "security");
-  assert.deepEqual(hiddenGroups(groups), [true, false, true, true, true]);
-  assert.deepEqual(selectedTabs(buttons), ["false", "true", "false", "false", "false"]);
+  assert.deepEqual(hiddenGroups(groups), onlyAt(2, false, true));
+  assert.deepEqual(selectedTabs(buttons), onlyAt(2, "true", "false"));
   assert.deepEqual(picked, ["security"]);
 });
 
@@ -169,9 +174,14 @@ test("tabs: a tab named in the address opens first; an unknown name falls back t
   assert.deepEqual(routeForPath(url.pathname, url.search), { name: "settings" });
   const { groups, tabs } = tabsFixture({ initial: "people" });
   assert.equal(tabs.active, "people");
-  assert.deepEqual(hiddenGroups(groups), [true, true, true, true, false]);
-  assert.equal(tabsFixture({ initial: "nope" }).tabs.active, "account");
-  assert.equal(tabsFixture({ initial: "" }).tabs.active, "account");
+  assert.deepEqual(hiddenGroups(groups), onlyAt(KEYS.indexOf("people"), false, true));
+  // Every key the old 5-tab page used still opens its own tab.
+  for (const old of ["account", "security", "appearance", "notifications", "people"]) {
+    assert.equal(tabsFixture({ initial: old }).tabs.active, old, old);
+  }
+  assert.equal(tabsFixture({ initial: "moderation" }).tabs.active, "moderation");
+  assert.equal(tabsFixture({ initial: "nope" }).tabs.active, "profile");
+  assert.equal(tabsFixture({ initial: "" }).tabs.active, "profile");
 });
 
 test("tabs: arrow keys, Home and End move between tabs, wrapping, and focus follows", () => {
@@ -182,19 +192,19 @@ test("tabs: arrow keys, Home and End move between tabs, wrapping, and focus foll
     return prevented;
   };
   assert.equal(press(0, "ArrowDown"), true);
-  assert.equal(tabs.active, "security");
+  assert.equal(tabs.active, "account");
   assert.equal(buttons[1].ownerFocused, true);
   press(1, "ArrowUp");
   press(0, "ArrowUp");
-  assert.equal(tabs.active, "people", "up from the first tab wraps to the last");
-  press(4, "ArrowRight");
-  assert.equal(tabs.active, "account", "and forward from the last wraps to the first");
+  assert.equal(tabs.active, "moderation", "up from the first tab wraps to the last");
+  press(N - 1, "ArrowRight");
+  assert.equal(tabs.active, "profile", "and forward from the last wraps to the first");
   press(0, "End");
-  assert.equal(tabs.active, "people");
-  press(4, "Home");
-  assert.equal(tabs.active, "account");
+  assert.equal(tabs.active, "moderation");
+  press(N - 1, "Home");
+  assert.equal(tabs.active, "profile");
   assert.equal(press(0, "a"), false, "other keys are left alone");
-  assert.equal(tabs.active, "account");
+  assert.equal(tabs.active, "profile");
 });
 
 test("tabs: while the filter is in use every group with a match shows; picking a tab ends that", () => {
@@ -294,6 +304,6 @@ test("profile config lives in Settings > Account, and your own profile page link
   assert.match(feed, /profileModule\.appendProfileSettings\(container, profile\)/);
   assert.match(feed, /appendProfile\?\.\(account\);\n\s+\/\/ Accounts v2/);
   for (const key of ["profileEditor.title", "status.label", "profile.pictureTitle"]) {
-    assert.equal(settingsGroupFor(makePanel(key)), "account", key);
+    assert.equal(settingsGroupFor(makePanel(key)), "profile", key);
   }
 });

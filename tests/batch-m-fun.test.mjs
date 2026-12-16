@@ -281,8 +281,8 @@ test("the Fun extras panel: unsaved preferences show checked switches, save chan
   assert.ok(still.querySelector(".fun-extras-reduced"));
 });
 
-test("the panel sits in the Appearance settings group and the hub renders it", () => {
-  assert.ok(SETTINGS_GROUPS.find((group) => group.key === "appearance").panelTitleKeys.includes("fun.title"));
+test("the panel has its own fun stuff settings tab and the hub renders it", () => {
+  assert.ok(SETTINGS_GROUPS.find((group) => group.key === "fun").panelTitleKeys.includes("fun.title"));
   const feed = read("public/js/routes/feed.js");
   assert.match(feed, /createFunExtrasPanel\(document, storage/);
 });

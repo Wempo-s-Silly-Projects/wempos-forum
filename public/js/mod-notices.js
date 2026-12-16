@@ -194,12 +194,28 @@ export function createModerationHistory(data, document, request = api) {
   return section;
 }
 
-export async function renderModerationHistory(parent, request = api) {
+// 2026-12-16: the panel goes in straight away (a loading line) and fills in
+// when the cases arrive, so the settings hub can file it under its own
+// "moderation" tab; appended late, it used to land outside every tab.
+export function renderModerationHistory(parent, request = api) {
   const document = parent.ownerDocument;
-  try {
-    const data = await request("/api/me/cases");
-    parent.append(createModerationHistory(data, document, request));
-  } catch {
-    // Offline or signed out: the rest of the settings still render.
-  }
+  const section = document.createElement("section");
+  section.className = "panel mod-history";
+  section.id = "moderation-history";
+  addText(document, section, "h2", t("modnotice.historyTitle"));
+  addText(document, section, "p", t("common.loading"), "muted");
+  parent.append(section);
+  const fill = (data) => {
+    const fresh = createModerationHistory(data, document, request);
+    const heading = section.querySelector("h2");
+    section.replaceChildren(heading, ...Array.from(fresh.childNodes).slice(1));
+  };
+  // Offline or signed out: say so instead of a stuck loading line (an empty
+  // history would read as "no cases"); the rest of the settings still render.
+  const fail = () => {
+    section.querySelector("p")?.remove();
+    addText(document, section, "p", t("common.unknownError"), "muted");
+  };
+  const done = request("/api/me/cases").then(fill, fail);
+  return { section, done };
 }

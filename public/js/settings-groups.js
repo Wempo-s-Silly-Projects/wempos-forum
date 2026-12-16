@@ -34,29 +34,43 @@ export const settingsTabPath = (key) => `${SETTINGS_PATH}=${key}`;
 const FALLBACK_GROUP = "account";
 
 // Each panel is matched to its group by its heading's title key. A panel the
-// map does not know (a future addition) lands in the account group, so the
-// regroup can never drop a control.
+// map does not know (a future addition, or Accounts v2) lands in the account
+// group, so the regroup can never drop a control. 2026-12-16 (later): split
+// into smaller tabs (profile, two-factor & passkeys, fun stuff and moderation
+// got their own). The five older keys still exist, so old
+// /?settings=<key> links keep landing on a real tab.
 export const SETTINGS_GROUPS = Object.freeze([
+  Object.freeze({
+    key: "profile",
+    titleKey: "settingsGroups.profile",
+    panelTitleKeys: Object.freeze(["profileEditor.title", "status.label", "profile.pictureTitle"]),
+  }),
   Object.freeze({
     key: "account",
     titleKey: "settingsGroups.account",
     panelTitleKeys: Object.freeze([
-      "profileEditor.title", "status.label", "profile.pictureTitle",
-      "settings.dataTitle", "invite.title", "feed.deleteAccountTitle",
+      "accountsV2.panelTitle", "settings.dataTitle", "feed.deleteAccountTitle",
     ]),
   }),
   Object.freeze({
     key: "security",
     titleKey: "settingsGroups.security",
-    panelTitleKeys: Object.freeze([
-      "feed.changePasswordTitle", "twofa.title", "security.passkeysTitle", "twofa.backupTitle",
-      "account.sessionsTitle",
-    ]),
+    panelTitleKeys: Object.freeze(["feed.changePasswordTitle", "account.sessionsTitle"]),
+  }),
+  Object.freeze({
+    key: "twofactor",
+    titleKey: "settingsGroups.twofactor",
+    panelTitleKeys: Object.freeze(["twofa.title", "security.passkeysTitle", "twofa.backupTitle"]),
   }),
   Object.freeze({
     key: "appearance",
     titleKey: "settingsGroups.appearance",
-    panelTitleKeys: Object.freeze(["feed.appearanceTitle", "fun.title"]),
+    panelTitleKeys: Object.freeze(["feed.appearanceTitle"]),
+  }),
+  Object.freeze({
+    key: "fun",
+    titleKey: "settingsGroups.fun",
+    panelTitleKeys: Object.freeze(["fun.title"]),
   }),
   Object.freeze({
     key: "notifications",
@@ -66,7 +80,12 @@ export const SETTINGS_GROUPS = Object.freeze([
   Object.freeze({
     key: "people",
     titleKey: "settingsGroups.people",
-    panelTitleKeys: Object.freeze(["blocks.title", "follow.title", "feed.presenceTitle"]),
+    panelTitleKeys: Object.freeze(["blocks.title", "follow.title", "feed.presenceTitle", "invite.title"]),
+  }),
+  Object.freeze({
+    key: "moderation",
+    titleKey: "settingsGroups.moderation",
+    panelTitleKeys: Object.freeze(["modnotice.historyTitle"]),
   }),
 ]);
 
@@ -107,8 +126,11 @@ export function buildSettingsHub(doc, root, panels) {
     // panelTitle above look for "h2"); aria-level carries the outline.
     panel.querySelector("h2")?.setAttribute("aria-level", "3");
   }
-  root.append(...groups);
-  return groups;
+  // A group nothing landed in (fun stuff when the fun module failed to load)
+  // gets no tab, so there is never an empty tab to click.
+  const filled = groups.filter((group) => group.querySelector("section.panel"));
+  root.append(...filled);
+  return filled;
 }
 
 // The panels in on-screen order (group by group), for the jump list and the
