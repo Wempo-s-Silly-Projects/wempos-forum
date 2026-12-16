@@ -23,6 +23,7 @@
 // (api/core/accounts-v2.mjs): { version, deadline, deadlinePassed, limited },
 // riding /api/session as user.accountsV2. Upgrading keeps the username,
 // posts and profile; it stores a fresh password and flips the account to v2.
+import { siteSetting } from "./site-settings.js";
 import { api } from "./api.js";
 import { currentLocale, t } from "./i18n.js";
 
@@ -139,7 +140,7 @@ function passwordField(doc, id, name, label, autoComplete) {
   input.required = true;
   input.autocomplete = autoComplete;
   input.maxLength = 128;
-  if (name === "newPassword") input.minLength = 12;
+  if (name === "newPassword") input.minLength = siteSetting("min_password_length");
   wrapper.append(fieldLabel, input);
   return wrapper;
 }

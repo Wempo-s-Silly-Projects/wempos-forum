@@ -24,6 +24,7 @@
 // bodies re-read the boot state through the bag (state.renderRoute). The
 // composer family (builder, submits, gif/poll dialogs) lives in composer.js
 // since the plan 7 follow-up; createComposer's consumers import it there.
+import { siteSetting } from "../site-settings.js";
 import { addText, createForm, createInput } from "../forms.js";
 import { api } from "../api.js";
 import {
@@ -210,7 +211,8 @@ function renderAccountSettings(session, createFunExtrasPanel = null, appendProfi
     }),
     createInput(document, {
       id: "new-password", name: "newPassword", label: t("feed.newPassword"),
-      type: "password", autoComplete: "new-password", required: true, minLength: 12, maxLength: 128,
+      type: "password", autoComplete: "new-password", required: true,
+      minLength: siteSetting("min_password_length"), maxLength: 128,
     }),
   ], t("feed.updatePassword")));
   account.append(passwordPanel);

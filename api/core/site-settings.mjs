@@ -74,6 +74,24 @@ export const SETTINGS = Object.freeze([
     key: "invite_only", category: "users", type: SETTING_TYPES.BOOL, default: false,
     labelKey: "siteSettings.label.inviteOnly", descriptionKey: "siteSettings.desc.inviteOnly", public: true,
   }),
+  // Discourse password rules (E5): only ever stricter than the built-in
+  // 12-128 characters. Public so the sign-up form can show the rule.
+  setting({
+    key: "min_password_length", category: "users", type: SETTING_TYPES.INT, default: 12, min: 12, max: 128,
+    labelKey: "siteSettings.label.minPasswordLength", descriptionKey: "siteSettings.desc.minPasswordLength", public: true,
+  }),
+  setting({
+    key: "password_unique_characters", category: "users", type: SETTING_TYPES.INT, default: 0, min: 0, max: 20,
+    labelKey: "siteSettings.label.passwordUniqueCharacters", descriptionKey: "siteSettings.desc.passwordUniqueCharacters",
+    public: true,
+  }),
+  // Discourse max_new_accounts_per_registration_ip (E6): 0 = no cap. Counted
+  // per day under a peppered hash of the address; the address itself is
+  // never stored (api/core/signup-ip-cap.mjs).
+  setting({
+    key: "max_new_accounts_per_registration_ip", category: "users", type: SETTING_TYPES.INT, default: 0, min: 0, max: 100,
+    labelKey: "siteSettings.label.maxAccountsPerIp", descriptionKey: "siteSettings.desc.maxAccountsPerIp",
+  }),
   // Discourse legal links (G16): tos_url, privacy_policy_url, faq_url. Empty
   // means no link. https:// or a same-site path only (safeLegalUrl); public
   // so the footer can show them.

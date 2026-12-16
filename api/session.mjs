@@ -30,6 +30,8 @@ import { sessionCookie } from "./core/cookies.mjs";
 import { equalConstantTime, nowSeconds, sha256Hex } from "./core/crypto.mjs";
 import { HttpError, json, rateLimit, readJson, securityHeaders } from "./core/http.mjs";
 import { hashPassword, isValidPassword, isValidPasswordPepper, isValidSetupSecret, verifyPassword } from "./core/passwords.mjs";
+import { assertPasswordPolicy } from "./core/password-policy.mjs";
+import { giveSignupSlotBack, takeSignupSlot } from "./core/signup-ip-cap.mjs";
 import { ROLE_ADMIN_DB, ROLE_OWNER_DB } from "./core/roles.mjs";
 import { isValidUsername, publicUser, SOCIAL_SELECT_COLUMNS, userByUsernameKey } from "./core/shapers.mjs";
 import { issueTotpChallenge } from "./twofa.mjs";
@@ -244,18 +246,26 @@ async function handleRegistrationRoute(request, env, url, path, method) {
         containsFilteredWord(normalizeUsernameForFilter(credentials.username), deskFilterWords(env))) {
       throw new HttpError(400, "that username isn't allowed.");
     }
+    // Password policy (Discourse-parity E5): before anything is counted.
+    await assertPasswordPolicy(env, request, credentials.password);
+    // New accounts per network (E6): one counted slot, given back on failure.
+    const signupSlot = await takeSignupSlot(env, request);
+    if (signupSlot === false) {
+      throw new HttpError(429, "too many new accounts from your network today. try again tomorrow.");
+    }
     // invite_only (Discourse-parity E2): one use of a staff-made code, taken
     // atomically; given back if the account can't be made after all.
     let inviteKey = null;
-    if (await getSetting(env, "invite_only", request)) {
-      inviteKey = await takeInviteUse(env, body.inviteCode);
-      if (!inviteKey) throw new HttpError(403, "you need a working invite code to join right now.");
-    }
     let user;
     try {
+      if (await getSetting(env, "invite_only", request)) {
+        inviteKey = await takeInviteUse(env, body.inviteCode);
+        if (!inviteKey) throw new HttpError(403, "you need a working invite code to join right now.");
+      }
       user = await storeUser(env, credentials, "member");
     } catch (error) {
       if (inviteKey) await giveInviteUseBack(env, inviteKey);
+      await giveSignupSlotBack(env, signupSlot);
       throw error;
     }
     const session = await createSession(request, env, Number(user.id), guest.tokenHash, true);

@@ -31,6 +31,7 @@ import { nowSeconds } from "./core/crypto.mjs";
 import { HttpError, json, parseJsonSafely, rateLimit, readJson, readLimitedBody, requestContentType, requireMutationApplied } from "./core/http.mjs";
 import { normalizeBodyText } from "./core/text.mjs";
 import { hashPassword, isValidPassword, verifyPassword } from "./core/passwords.mjs";
+import { assertPasswordPolicy } from "./core/password-policy.mjs";
 import { isAdminOrOwner, publicRole } from "./core/roles.mjs";
 import { publicChainSql } from "./core/visibility.mjs";
 import { normalizeBannerColor, normalizeProfileAccent, normalizeProfileColorInput, PROFILE_ACCENTS, PROFILE_BANNER_COLORS, normalizeSocialHandle, SOCIAL_PLATFORMS, socialsFromRow, userByUsernameKey } from "./core/shapers.mjs";
@@ -514,6 +515,7 @@ async function handlePasswordChangeRoute(request, env, url, path, method) {
       body.currentPassword.length > 128 || !isValidPassword(body.newPassword)) {
       throw new HttpError(400, "enter your current password and a new password of 12–128 characters.");
     }
+    await assertPasswordPolicy(env, request, body.newPassword);
     await rateLimit(request, env, "password-change", String(session.user.id));
     const row = await userByUsernameKey(env, session.user.username.toLowerCase());
     if (!row || !(await verifyPassword(body.currentPassword, row.password_salt, row.password_hash, env.PASSWORD_PEPPER))) {

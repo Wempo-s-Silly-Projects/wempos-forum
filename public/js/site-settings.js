@@ -35,6 +35,8 @@ export const PUBLIC_SETTING_DEFAULTS = Object.freeze({
   tos_url: "",
   privacy_policy_url: "",
   faq_url: "",
+  min_password_length: 12,
+  password_unique_characters: 0,
 });
 
 // Legal links (Discourse-parity G16): tos_url, privacy_policy_url, faq_url.

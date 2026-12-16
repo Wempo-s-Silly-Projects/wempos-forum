@@ -105,7 +105,8 @@ function signUpPanel() {
     }),
     createInput(document, {
       id: "signup-password", name: "password", label: t("auth.password"),
-      type: "password", autoComplete: "new-password", required: true, minLength: 12, maxLength: 128,
+      type: "password", autoComplete: "new-password", required: true,
+      minLength: siteSetting("min_password_length"), maxLength: 128,
     }),
   ], t("join.signUp")));
   const passwordInput = panel.querySelector("#signup-password");

@@ -32,6 +32,7 @@ import { assertNotBanned, requireSignedInRead, requireUser } from "./core/auth.m
 import { nowSeconds } from "./core/crypto.mjs";
 import { HttpError, json, rateLimit, readJson, requireMutationApplied } from "./core/http.mjs";
 import { hashPassword, isValidPassword, verifyPassword } from "./core/passwords.mjs";
+import { assertPasswordPolicy } from "./core/password-policy.mjs";
 import { userByUsernameKey } from "./core/shapers.mjs";
 import {
   ACCOUNT_VERSION_V2,
@@ -57,6 +58,7 @@ export async function handleAccountsV2Routes(request, env, url, path, method) {
       body.currentPassword.length > 128 || !isValidPassword(body.newPassword)) {
       throw new HttpError(400, UPGRADE_FIELDS_MESSAGE);
     }
+    await assertPasswordPolicy(env, request, body.newPassword);
     await rateLimit(request, env, "password-change", String(session.user.id));
     // Already upgraded: nothing to do, answer the status so a double-click
     // or a second tab settles quietly.
