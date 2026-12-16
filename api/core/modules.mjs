@@ -198,6 +198,13 @@ export const MODULES = Object.freeze([
     descriptionKey: "modules.desc.suggestedTopics", default: MODULE_OFF, client: true, optIn: true,
     paths: Object.freeze([/^\/api\/posts\/\d+\/suggested$/]),
   }),
+  // Fast edit (Discourse-parity A24, Discourse's enable_fast_edit): edit a
+  // selected bit of your own post in place, through the normal author edit
+  // (public/js/fast-edit.js). Client only. Off by default.
+  entry({
+    id: "fast-edit", category: "posting", labelKey: "modules.label.fastEdit",
+    descriptionKey: "modules.desc.fastEdit", default: MODULE_OFF, client: true, optIn: true,
+  }),
   // Pin options (Discourse-parity A4): pin until a date, pin in one board
   // only, and unpin after reading (automatically_unpin_topics). Off by
   // default (api/pin-options.mjs, api/core/pin-options.mjs).

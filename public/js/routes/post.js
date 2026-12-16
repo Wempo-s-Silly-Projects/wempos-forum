@@ -61,6 +61,7 @@ import { createThreadOutline } from "../thread-outline.js";
 import { organizeThreadActions, placeInThreadHeader } from "../thread-actions.js";
 import { organizePostActions } from "../post-more.js";
 import { createSuggestedList, suggestedPath, suggestedTopicsOn } from "../suggested-topics.js";
+import { askFastEdit, fastEditOn, planFastEdit } from "../fast-edit.js";
 
 async function renderPostRoute(route, context, version) {
   const post = await api(`/api/posts/${route.id}`);
@@ -436,9 +437,27 @@ export const ACTIONS = {
     });
     await state.renderRoute(state.activeRoute);
   },
-  "edit-post": (button) => {
+  "edit-post": async (button) => {
     const article = editTargetArticle(button);
-    if (article) openEditForm(article, document);
+    if (!article) return;
+    // Fast edit (A24, opt-in): a selection in this post's own body edits
+    // just that bit; anything else opens the full editor as before.
+    if (fastEditOn(document) && typeof article.postBody === "string") {
+      const selected = selectedQuoteText(document.getSelection?.() ?? null, article);
+      if (selected) {
+        const plan = planFastEdit(article.postBody, selected);
+        if (plan) {
+          const body = askFastEdit(window, article.postBody, plan);
+          if (body === null) return;
+          await api("/api/posts/" + article.dataset.postId, { method: "PATCH", body: { body } });
+          await state.renderRoute(state.activeRoute);
+          setMessage(t("post.editSaved"));
+          return;
+        }
+        setMessage(t("fastEdit.useFullEditor"));
+      }
+    }
+    openEditForm(article, document);
   },
   "cancel-edit": (button) => {
     const article = editTargetArticle(button);
