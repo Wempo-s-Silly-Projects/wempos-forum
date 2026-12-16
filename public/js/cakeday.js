@@ -33,7 +33,7 @@ const monthDay = (date) => [date.getUTCMonth(), date.getUTCDate()];
 const isLeapYear = (year) => (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
 
 // True on the UTC anniversary of joinedAt, from the first anniversary on.
-// A 29 February join is celebrated on 28 February in other years.
+// A 29 February join is celebrated on 1 March in other years (as Discourse does).
 export function isCakeday(joinedAt, now = new Date()) {
   const joined = new Date(joinedAt ?? "");
   if (!Number.isFinite(joined.getTime())) return false;
@@ -41,7 +41,7 @@ export function isCakeday(joinedAt, now = new Date()) {
   const [jm, jd] = monthDay(joined);
   const [nm, nd] = monthDay(now);
   if (jm === nm && jd === nd) return true;
-  return jm === 1 && jd === 29 && nm === 1 && nd === 28 && !isLeapYear(now.getUTCFullYear());
+  return jm === 1 && jd === 29 && nm === 2 && nd === 1 && !isLeapYear(now.getUTCFullYear());
 }
 
 export function cakedayOn(doc = globalThis.document) {

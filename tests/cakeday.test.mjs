@@ -41,9 +41,10 @@ test("isCakeday: same UTC month and day, a year or more in", () => {
   assert.equal(isCakeday(null, now), false);
 });
 
-test("isCakeday: a 29 February join counts on 28 February in other years only", () => {
-  assert.equal(isCakeday("2024-02-29T10:00:00Z", new Date("2025-02-28T10:00:00Z")), true);
-  assert.equal(isCakeday("2024-02-29T10:00:00Z", new Date("2028-02-28T10:00:00Z")), false);
+test("isCakeday: a 29 February join counts on 1 March in other years only (as in Discourse)", () => {
+  assert.equal(isCakeday("2024-02-29T10:00:00Z", new Date("2025-03-01T10:00:00Z")), true);
+  assert.equal(isCakeday("2024-02-29T10:00:00Z", new Date("2025-02-28T10:00:00Z")), false);
+  assert.equal(isCakeday("2024-02-29T10:00:00Z", new Date("2028-03-01T10:00:00Z")), false);
   assert.equal(isCakeday("2024-02-29T10:00:00Z", new Date("2028-02-29T10:00:00Z")), true);
 });
 
