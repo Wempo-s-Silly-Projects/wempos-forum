@@ -109,7 +109,7 @@ test("Browse groups Suggestions, Deleted posts, Leaderboard, Rules and Tags behi
     const panel = panelOf(wrap);
     assert.equal(toggle.tagName, "BUTTON");
     assert.equal(toggle.type, "button");
-    assert.equal(english(accessibleName(toggle)), "Browse");
+    assert.equal(english(accessibleName(toggle)), "browse");
     assert.equal(toggle.getAttribute("aria-expanded"), "false");
     assert.ok(panel.id);
     assert.equal(toggle.getAttribute("aria-controls"), panel.id);
@@ -166,7 +166,7 @@ test("phone bar: at most five items, the last a More menu holding the same Brows
     const more = mobileBar.children[mobileBar.children.length - 1];
     assert.match(more.className, /nav-mobile-more/, label);
     const toggle = toggleOf(more);
-    assert.equal(english(accessibleName(toggle)), "More");
+    assert.equal(english(accessibleName(toggle)), "more");
     assert.equal(toggle.getAttribute("aria-controls"), panelOf(more).id);
     assert.equal(panelOf(more).hidden, true);
     const browse = panelOf(more).querySelector(".nav-group-browse");

@@ -33,8 +33,8 @@ import { filterWords } from "./filterstore.mjs";
 
 export const BRANDING_DEFAULTS = Object.freeze({
   name: "Wempo's Forum",
-  tagline: "Have fun and meet new people!",
-  footer: "Made by ItsWempo. Be chill, be kind, and have fun :3",
+  tagline: "have fun and meet new people!",
+  footer: "made by ItsWempo. be chill, be kind, and have fun :3",
 });
 
 export const BRANDING_LIMITS = Object.freeze({ name: 60, tagline: 120, footer: 200 });

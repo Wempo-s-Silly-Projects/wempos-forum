@@ -70,7 +70,7 @@ async function seedThread(env, body, extra = {}) {
   return { authorId, postId };
 }
 
-const GENERIC_TITLE = "Wempo's Forum: Have fun and meet new people!";
+const GENERIC_TITLE = "Wempo's Forum: have fun and meet new people!";
 const GENERIC_DESCRIPTION = decode(SHELL.match(/<meta name="description" content="([^"]*)">/)[1]);
 
 // ---- per-route head --------------------------------------------------------

@@ -139,7 +139,7 @@ async function viewablePost(env, postId, viewer) {
   const post = await env.FORUM_DB.prepare(
     "SELECT id, parent_id, author_id, visibility FROM posts WHERE id = ? LIMIT 1",
   ).bind(postId).first();
-  if (!(await canViewPost(env, post, viewer))) throw new HttpError(404, "Post not found.");
+  if (!(await canViewPost(env, post, viewer))) throw new HttpError(404, "couldn't find that post.");
   return post;
 }
 
@@ -183,7 +183,7 @@ async function handlePostTagsRoute(request, env, path, method) {
   if (!match) return null;
   const postId = Number(match[1]);
   if (method === "PUT") return setThreadTags(request, env, postId);
-  if (method !== "GET") throw new HttpError(405, "That method is not supported.");
+  if (method !== "GET") throw new HttpError(405, "that method isn't supported.");
   await viewablePost(env, postId, await readViewer(request, env));
   return json({ tags: await threadTags(env.FORUM_DB, postId) });
 }
@@ -219,7 +219,7 @@ async function tagListing(request, env, url, slug) {
   const tag = await findTagBySlug(env.FORUM_DB, slug);
   if (!tag) throw new HttpError(404, "Tag not found.");
   const beforeRaw = url.searchParams.get("before");
-  if (beforeRaw !== null && !CURSOR_PATTERN.test(beforeRaw)) throw new HttpError(400, "That page cursor is invalid.");
+  if (beforeRaw !== null && !CURSOR_PATTERN.test(beforeRaw)) throw new HttpError(400, "that page link is broken. go back and try again.");
   const viewer = await readViewer(request, env);
   const tally = replyTallySql(viewer);
   const visible = listingVisibilitySql(viewer);
@@ -245,21 +245,21 @@ async function tagListing(request, env, url, slug) {
 
 export async function handleTagRoutes(request, env, url, path, method) {
   if (path === "/api/tags") {
-    if (method !== "GET") throw new HttpError(405, "That method is not supported.");
+    if (method !== "GET") throw new HttpError(405, "that method isn't supported.");
     return listTags(env);
   }
   if (path === "/api/admin/tags") {
-    if (method !== "POST") throw new HttpError(405, "That method is not supported.");
+    if (method !== "POST") throw new HttpError(405, "that method isn't supported.");
     return createTag(request, env);
   }
   const adminMatch = path.match(ADMIN_TAG_ROUTE);
   if (adminMatch) {
-    if (method !== "DELETE") throw new HttpError(405, "That method is not supported.");
+    if (method !== "DELETE") throw new HttpError(405, "that method isn't supported.");
     return deleteTag(request, env, Number(adminMatch[1]));
   }
   const listing = path.match(TAG_POSTS_ROUTE);
   if (listing) {
-    if (method !== "GET") throw new HttpError(405, "That method is not supported.");
+    if (method !== "GET") throw new HttpError(405, "that method isn't supported.");
     return tagListing(request, env, url, listing[1]);
   }
   return handlePostTagsRoute(request, env, path, method);

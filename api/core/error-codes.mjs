@@ -91,9 +91,9 @@ export const ERROR_CODES = Object.freeze({
   wall_unavailable: "that wall isn't available.",
   wall_blocked: "wall posts aren't available between you two.",
   // Moderation v4: an unacknowledged warning blocks publishing and contacting others.
-  warning_unacknowledged: "you've got a warning to read first. open it and tap \"I understand\" to keep posting.",
+  warning_unacknowledged: "you've got a warning to read first. open it and tap \"i understand\" to keep posting.",
   // Accounts v2: a legacy account past the deadline asks for a v2-only feature.
-  accounts_v2_required: "this needs Accounts v2. upgrade your account in Settings to use it!",
+  accounts_v2_required: "this needs Accounts v2. upgrade your account in settings to use it!",
   accounts_v2_same_password: "pick a new password that's different from your current one.",
 });
 

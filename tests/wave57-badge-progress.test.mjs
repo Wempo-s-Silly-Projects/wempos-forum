@@ -69,7 +69,7 @@ test("createNextBadge paints the line and a progress bar with the same label", (
   const text = t("profile.nextBadge", { badge: t("profile.badgeBig"), done: 42, goal: 100 });
   const en = JSON.parse(read("public/locales/en.json"));
   assert.equal(interpolate(en["profile.nextBadge"], { badge: en["profile.badgeBig"], done: 42, goal: 100 }),
-    "Next badge: Big Forumer (42 of 100)");
+    "next badge: big forumer (42 of 100)");
   const [label, bar] = node.children;
   assert.equal(label.tagName, "SPAN");
   assert.equal(label.textContent, text);

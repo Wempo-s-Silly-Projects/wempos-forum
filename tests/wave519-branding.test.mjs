@@ -44,8 +44,8 @@ const en = readLocale("en");
 
 const TODAY = {
   name: "Wempo's Forum",
-  tagline: "Have fun and meet new people!",
-  footer: "Made by ItsWempo. Be chill, be kind, and have fun :3",
+  tagline: "have fun and meet new people!",
+  footer: "made by ItsWempo. be chill, be kind, and have fun :3",
 };
 const MAPLE = { name: "Maple Commons", tagline: "Pancakes for everyone", footer: "Run by the Maple crew" };
 
@@ -81,11 +81,11 @@ test("no settings row: every translated surface renders exactly today's English"
   assert.equal(t("app.siteName"), "Wempo's Forum");
   assert.equal(t("shell.brand"), "Wempo's Forum");
   assert.equal(t("shell.brandHome"), "Wempo's Forum home");
-  assert.equal(t("shell.tagline"), "Wempo's Forum: Have fun and meet new people!");
-  assert.equal(t("feed.introTitle"), "Wempo's Forum: Have fun and meet new people!");
+  assert.equal(t("shell.tagline"), "Wempo's Forum: have fun and meet new people!");
+  assert.equal(t("feed.introTitle"), "Wempo's Forum: have fun and meet new people!");
   assert.equal(t("shell.footer"), TODAY.footer);
   assert.equal(t("app.titleWithPage", { page: "Rules" }), "Rules · Wempo's Forum");
-  assert.equal(t("auth.setupTitle"), "Set up Wempo's Forum:3");
+  assert.equal(t("auth.setupTitle"), "set up Wempo's Forum:3");
 });
 
 test("no settings row: discovery and the 2FA issuer still say Wempo's Forum", async () => {
@@ -148,7 +148,7 @@ test("a set name and tagline paint through the translator and the static shell",
   assert.equal(t("shell.footer"), "Run by the Maple crew");
   // A set name with no tagline/footer keeps the translated defaults.
   const nameOnly = createTranslator("en", en, en, { siteName: "Maple Commons" }).t;
-  assert.equal(nameOnly("shell.tagline"), "Maple Commons: Have fun and meet new people!");
+  assert.equal(nameOnly("shell.tagline"), "Maple Commons: have fun and meet new people!");
   assert.equal(nameOnly("shell.footer"), TODAY.footer);
 });
 

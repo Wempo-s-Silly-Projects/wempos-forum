@@ -132,7 +132,7 @@ test("source-link.js builds nothing from markup and app.js paints it at boot", (
 test("index.html footer carries a translated Source code link with a repo fallback href", () => {
   const html = read("public/index.html");
   const footer = /<footer class="site-footer">[\s\S]*?<\/footer>/.exec(html)?.[0] ?? "";
-  assert.match(footer, /<a data-source-link data-i18n="shell\.sourceCode" href="https:\/\/github\.com\/Wempo-s-Silly-Projects\/wempos-forum">Source code<\/a>/);
+  assert.match(footer, /<a data-source-link data-i18n="shell\.sourceCode" href="https:\/\/github\.com\/Wempo-s-Silly-Projects\/wempos-forum">source code<\/a>/);
 });
 
 test("shell.sourceCode exists in en and every locale", () => {

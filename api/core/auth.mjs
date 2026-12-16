@@ -313,7 +313,7 @@ export async function assertNotBanned(env, userId) {
 // (reactions, poll votes, follows), safety tools and reading stay allowed.
 // Lifted by "I understand" or an approved appeal (which overturns the case).
 export const WARNING_UNACKNOWLEDGED_MESSAGE =
-  "you've got a warning to read first. open it and tap \"I understand\" to keep posting.";
+  "you've got a warning to read first. open it and tap \"i understand\" to keep posting.";
 
 export async function assertNoUnackedWarning(env, userId) {
   const warning = await env.FORUM_DB.prepare(

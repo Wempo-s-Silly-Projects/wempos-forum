@@ -34,7 +34,7 @@ export const ACCOUNT_VERSION_V2 = 2;
 export const ACCOUNTS_V2_DEADLINE = Date.UTC(2027, 1, 1, 5, 0, 0) / 1000;
 
 export const ACCOUNTS_V2_REQUIRED_MESSAGE =
-  "this needs Accounts v2. upgrade your account in Settings to use it!";
+  "this needs Accounts v2. upgrade your account in settings to use it!";
 export const ACCOUNTS_V2_SAME_PASSWORD_MESSAGE =
   "pick a new password that's different from your current one.";
 
