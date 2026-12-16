@@ -37,6 +37,7 @@
 import { equalConstantTime } from "./core/crypto.mjs";
 import { HttpError, json, rateLimit, readJson } from "./core/http.mjs";
 import { hashPassword, isValidPassword, verifyPassword } from "./core/passwords.mjs";
+import { assertPasswordPolicy } from "./core/password-policy.mjs";
 import { isValidUsername, publicUser, userByUsernameKey } from "./core/shapers.mjs";
 
 const DUMMY_SALT = "00000000000000000000000000000000";
@@ -99,6 +100,8 @@ export async function handleRelayRoutes(request, env, url, path, method) {
     if (!isValidUsername(username) || !isValidPassword(password)) {
       throw new HttpError(400, "enter a username and a valid password.");
     }
+    // A reset is a new password too (Discourse once missed this, 854d9c8).
+    await assertPasswordPolicy(env, request, password);
 
     await rateLimit(request, env, "password-change", "account:" + username.toLowerCase());
 
