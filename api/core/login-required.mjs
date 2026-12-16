@@ -108,10 +108,16 @@ export async function loginRequiredAgentResponse(request, env, path, markdown) {
 // terms and privacy links (G16), which someone signing up should be able to
 // read. Links the owner chose, never forum content.
 const GUEST_VISIBLE_LINKS = ["tos_url", "privacy_policy_url"];
+// The sign-up rules too: the form reads them for its length checks, and the
+// server already spells them out in its refusals, so they hide nothing.
+const GUEST_VISIBLE_RULES = ["min_username_length", "max_username_length", "min_password_length", "password_unique_characters"];
 export async function settingsForVisitor(request, env, settings) {
   if (!(await loginGate(request, env))) return settings;
   const links = Object.fromEntries(GUEST_VISIBLE_LINKS
     .filter((key) => typeof settings?.[key] === "string" && settings[key])
     .map((key) => [key, settings[key]]));
-  return { [LOGIN_REQUIRED_SETTING]: true, ...(settings?.invite_only === true ? { invite_only: true } : {}), ...links };
+  const rules = Object.fromEntries(GUEST_VISIBLE_RULES
+    .filter((key) => Number.isFinite(settings?.[key]))
+    .map((key) => [key, settings[key]]));
+  return { [LOGIN_REQUIRED_SETTING]: true, ...(settings?.invite_only === true ? { invite_only: true } : {}), ...links, ...rules };
 }
