@@ -87,7 +87,7 @@ test("a visitor cannot plant an address in the query or in X-Forwarded-For", asy
   assert.deepEqual(pairs.find(([name]) => name === "X-Real-IP"), ["X-Real-IP", "2001:db8::7"]);
   const bare = checkAnswers(200);
   await worker.fetch(new Request(ORIGIN + "/.within.website/?anubis-client-address=10.9.9.9", { headers: { "X-Forwarded-For": "10.0.0.1" } }), envWith(bare), {});
-  assert.equal(anubisRequestParts(bare.seen[0])[1].some(([name]) => name === "X-Real-IP"), false, "no address known: none is made up");
+  assert.deepEqual(anubisRequestParts(bare.seen[0])[1].find(([name]) => name === "X-Real-IP"), ["X-Real-IP", "192.0.2.1"], "no address from Cloudflare: the documentation address, never the visitor's claim");
 });
 
 test("a 401 from the check sends a page to Anubis's own challenge with a 307, as upstream's recipe does", async () => {

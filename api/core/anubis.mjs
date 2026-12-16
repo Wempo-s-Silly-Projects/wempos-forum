@@ -77,6 +77,15 @@ const FORWARDED_HEADERS = Object.freeze([
 // sees the request. Always added, even when empty, so a visitor's own copy
 // in the query is never the last one.
 const CLIENT_ADDRESS_PARAM = "anubis-client-address";
+// What Anubis is told when Cloudflare gives the Worker no address: the zone's
+// "Remove visitor IP headers" Managed Transform takes CF-Connecting-IP away
+// before the Worker runs (on for wempos-forum.com, Dec 16). Without any
+// address Anubis refuses to work at all. This one is reserved for
+// documentation (RFC 5737), so no policy rule matches it: Anubis still
+// challenges and denies by User-Agent, but its rules that go by address
+// (the verified search crawlers) cannot match, and a pass is not tied to
+// the visitor's address.
+const UNKNOWN_ADDRESS = "192.0.2.1";
 const KEY_INFO = "wempos-forum anubis ed25519 seed v1";
 const SEED_BITS = 256;
 
@@ -258,7 +267,7 @@ async function ask(request, env, path, withBody = false) {
   const url = new URL(request.url);
   const headers = new Headers(request.headers);
   for (const name of FORWARDED_HEADERS) headers.delete(name);
-  const clientIp = (request.headers.get("CF-Connecting-IP") || "").trim();
+  const clientIp = (request.headers.get("CF-Connecting-IP") || "").trim() || UNKNOWN_ADDRESS;
   headers.set("X-Forwarded-Proto", url.protocol.replace(":", ""));
   headers.set("X-Forwarded-Host", url.host);
   headers.set("X-Forwarded-Uri", url.pathname + url.search);

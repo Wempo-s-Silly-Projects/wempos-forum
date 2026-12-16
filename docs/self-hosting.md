@@ -157,6 +157,14 @@ how it works:
   in-memory challenge store is shared by every visitor. when the object has
   been asleep, the first visitor waits about half a second while the program
   starts. if it restarts while someone is mid-challenge, they solve it again.
+- **the visitor's address** comes from Cloudflare's `CF-Connecting-IP`
+  header and nothing else. if your zone has the **Remove visitor IP headers**
+  Managed Transform on, the worker never gets that header: Anubis is then
+  told a placeholder (`192.0.2.1`), so it still challenges and denies by
+  User-Agent, but its rules that go by address (the verified search
+  crawlers) can't match and a pass isn't tied to an address. the forum's IP
+  bans can't tell visitors apart either. turn the transform off if you want
+  those.
 - **if Anubis can't start** the forum serves pages without the check and
   logs a warning. it never takes the forum offline.
 - **locally**, `pnpm dev` builds it too when Go is installed; without Go it
