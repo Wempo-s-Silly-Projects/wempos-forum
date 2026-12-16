@@ -66,6 +66,7 @@ import { avatarSource, crownOwnerAvatar } from "../profile-identity.js";
 import { cropAvatarFile, shouldCropAvatar } from "../avatar-crop.js";
 import { applyProfileHeader } from "../profile-header.js";
 import { SETTINGS_PATH } from "../settings-groups.js";
+import { cakedayOn, createCakedayBadge, isCakeday } from "../cakeday.js";
 
 async function renderProfileRoute(route, context, version) {
   const profile = await api(`/api/users/${encodeURIComponent(route.username)}`);
@@ -165,6 +166,8 @@ function renderProfile(profile, session) {
     v2Badge.title = t("render.earlyV2Title");
     flairRow.append(v2Badge);
   }
+  // Cakeday (C9): the join anniversary, while discourse-cakeday is on.
+  if (cakedayOn(document) && isCakeday(profile.joinedAt)) flairRow.append(createCakedayBadge(document, t));
   if (profile.flair) flairRow.append(element("span", "profile-flair", profile.flair));
   const totalContributions = Number(profile.postsCount || 0) + Number(profile.repliesCount || 0);
   const badgeText = profileBadgeFor(totalContributions);

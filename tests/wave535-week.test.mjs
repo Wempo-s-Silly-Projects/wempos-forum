@@ -93,7 +93,7 @@ test("New chip: an author younger than 7 days is new on feed, detail and replies
   assert.deepEqual(underYoung.map((reply) => [reply.body, reply.author.isNew]), [["old reply", false]]);
   // The join time itself never rides the author object.
   assert.deepEqual(Object.keys(byId.get(young).author).sort(),
-    ["avatarUrl", "earlyV2", "flair", "id", "isNew", "profileAccent", "role", "username"]);
+    ["avatarUrl", "cakeday", "earlyV2", "flair", "id", "isNew", "profileAccent", "role", "username"]);
 });
 
 // ---- /week (removed) ---------------------------------------------------------------

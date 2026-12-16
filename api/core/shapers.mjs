@@ -30,6 +30,11 @@ import { ACTIVE_BAN_SQL } from "./visibility.mjs";
 import { earlyV2Sql } from "./accounts-v2.mjs";
 import { unlistedFlagSql } from "./unlisted.mjs";
 
+const CAKEDAY_SQL = "(strftime('%Y','now') > strftime('%Y', u.created_at, 'unixepoch') AND (" +
+  "strftime('%m-%d', u.created_at, 'unixepoch') = strftime('%m-%d','now') OR " +
+  "(strftime('%m-%d', u.created_at, 'unixepoch') = '02-29' AND strftime('%m-%d','now') = '02-28' " +
+  "AND strftime('%m-%d','now','+1 day') = '03-01')))";
+
 export const POST_SELECT =
   "SELECT p.id, p.author_id, p.parent_id, p.body, p.visibility, p.created_at, p.last_activity_at, p.edited_at, p.board, p.view_count, p.pinned_at, " +
   "u.username AS author_username, u.avatar_mime AS author_avatar_mime, " +
@@ -51,6 +56,10 @@ export const POST_SELECT =
   // Early v2 chip (2026-12-16): upgraded from v1 before the Accounts v2
   // deadline. A bind-free boolean; the upgrade stamp never leaves the server.
   earlyV2Sql("u") + " AS author_early_v2, " +
+  // Cakeday (C9): a bind-free boolean for "today (UTC) is the author's join
+  // anniversary, a year or more in" (29 Feb joins count on 28 Feb in other
+  // years). Like author_is_new, the join time itself never leaves the server.
+  CAKEDAY_SQL + " AS author_cakeday, " +
   // Slow mode (v5.43, migration 0069): the thread's cooldown in seconds, NULL
   // when off. A primary-key read, bind-free; who set it never leaves the desk.
   "(SELECT s.seconds FROM thread_slowmode s WHERE s.post_id = p.id) AS slow_mode_seconds, " +
@@ -281,6 +290,8 @@ export function publicPost(row, publicLevel) {
       // New-member chip (v5.35): true for an account younger than 7 days;
       // projections without the column read false.
       isNew: Number(row.author_is_new) === 1,
+      // Cakeday chip (C9): painted only while discourse-cakeday is on.
+      cakeday: Number(row.author_cakeday) === 1,
       // Early v2 chip (2026-12-16): false on projections without the column.
       earlyV2: Number(row.author_early_v2) === 1,
       avatarUrl: row.author_avatar_mime

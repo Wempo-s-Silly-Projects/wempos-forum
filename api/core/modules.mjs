@@ -161,6 +161,12 @@ export const MODULES = Object.freeze([
     id: "checklist", category: "posting", labelKey: "modules.label.checklist",
     descriptionKey: "modules.desc.checklist", default: MODULE_OFF, client: true, optIn: true,
   }),
+  // Discourse's discourse-cakeday plugin (C9): a 🎂 on join anniversaries
+  // (public/js/cakeday.js; the post payload carries author.cakeday).
+  entry({
+    id: "discourse-cakeday", category: "users", labelKey: "modules.label.cakeday",
+    descriptionKey: "modules.desc.cakeday", default: MODULE_OFF, client: true, optIn: true,
+  }),
   // Discourse banner topics (A3): staff make one post the site banner
   // (api/banner.mjs, public/js/banner.js).
   entry({

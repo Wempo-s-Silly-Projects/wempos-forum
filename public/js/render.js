@@ -50,6 +50,7 @@ import { addPreviewButtons } from "./link-preview.js";
 import { installLinkGuard } from "./link-safety.js";
 import { BANNER_MODULE, bannerPostId } from "./banner.js";
 import { siteModuleOptedIn } from "./site-modules.js";
+import { cakedayOn, createCakedayBadge } from "./cakeday.js";
 
 const createElement = (document, tagName, className, text) => {
   const element = document.createElement(tagName);
@@ -393,6 +394,8 @@ export const createPostCard = (post, document, currentUser = null) => {
       newChip.setAttribute("title", t("render.newMemberTitle"));
       author.append(newChip);
     }
+    // Cakeday chip (C9): the server's boolean, shown while the module is on.
+    if (post.author.cakeday === true && cakedayOn(document)) author.append(createCakedayBadge(document, t));
     // Early v2 chip (2026-12-16): the server's boolean for an account that
     // upgraded to Accounts v2 before the deadline.
     if (post.author.earlyV2 === true) {
