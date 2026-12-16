@@ -3772,6 +3772,14 @@ mark.search-hit {
 }
 
 /* Spoiler tags (wave 2026-11-21-3): blacked out until the reader reveals. */
+/* twemoji-flags pride flags from ":trans_flag:"-style shortcodes: emoji-sized. */
+.emoji-flag {
+  display: inline-block;
+  width: auto;
+  height: 1.2em;
+  vertical-align: -0.25em;
+}
+
 .spoiler {
   padding: 0 0.15em;
   border-radius: 3px;

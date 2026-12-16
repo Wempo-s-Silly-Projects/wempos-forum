@@ -129,6 +129,12 @@ precedence = "override"
 SPDX-FileCopyrightText = "Twitter, Inc and other contributors"
 SPDX-License-Identifier = "CC-BY-4.0"
 
+[[annotations]]
+path = "public/img/twemoji-flags/*.svg"
+precedence = "override"
+SPDX-FileCopyrightText = "b3yc0d3 and twemoji-flags contributors"
+SPDX-License-Identifier = "CC-BY-4.0"
+
 # Unicode's emoji-test.txt (Unicode 17.0), the list Flatmoji is drawn against,
 # kept byte-for-byte.
 [[annotations]]
