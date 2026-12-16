@@ -186,6 +186,10 @@ export function enhanceProfileColours(root, { loadPicker = loadColoris } = {}) {
   if (!fields.length) return Promise.resolve(false);
   return loadPicker(root.ownerDocument).then((coloris) => {
     if (typeof coloris !== "function") return false;
+    // The ESM build never self-initialises: init() builds the picker DOM
+    // (it is a no-op once #clr-picker exists), and configuring before it
+    // threw on the missing element.
+    if (typeof coloris.init === "function") coloris.init();
     coloris(colorisOptions());
     return true;
   }, () => false);

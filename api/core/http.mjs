@@ -32,7 +32,7 @@
 // lives in captcha.mjs and anubis.mjs).
 import { parse as parseMediaType } from "content-type";
 import secureJson from "secure-json-parse";
-import { RATE_LIMIT_BINDINGS, WAVESURFER_STYLE_HASH, YOUTUBE_EMBED_ORIGIN } from "../../constants.mjs";
+import { RATE_LIMIT_BINDINGS, TYPEIT_STYLE_HASH, WAVESURFER_STYLE_HASH, YOUTUBE_EMBED_ORIGIN } from "../../constants.mjs";
 import {
   HttpError,
   MAX_JSON_BYTES,
@@ -89,9 +89,10 @@ export function json(data, status = 200, headers = {}) {
 // directive it widens. v5.76 embeds: frame-src admits youtube-nocookie only
 // (the iframe exists only after the reader presses play); img-src gains no
 // thumbnail host; blob: covers hls.js MediaSource and <model-viewer> textures;
-// the style hash admits exactly WaveSurfer's static shadow <style>.
+// the style hashes admit exactly WaveSurfer's static shadow <style> and
+// TypeIt's static :before rule (bug sweep 2026-12-16).
 const DOCUMENT_CSP_SPLICES = [
-  ["style-src 'self';", "style-src 'self' '" + WAVESURFER_STYLE_HASH + "';"],
+  ["style-src 'self';", "style-src 'self' '" + WAVESURFER_STYLE_HASH + "' '" + TYPEIT_STYLE_HASH + "';"],
   ["img-src 'self' data:;", "img-src 'self' data: blob:; media-src 'self' blob:;"],
   ["connect-src 'self';", "connect-src 'self' blob:;"],
   ["object-src 'none';", "frame-src " + YOUTUBE_EMBED_ORIGIN + "; object-src 'none';"],

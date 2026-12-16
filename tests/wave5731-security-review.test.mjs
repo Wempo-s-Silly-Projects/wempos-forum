@@ -84,8 +84,11 @@ test("the HTML leg loosens nothing beyond the pinned splices", () => {
     if (widened.has(name)) assert.deepEqual(html.get(name).slice(0, sources.length), sources, name + " only appends");
   }
   assert.deepEqual(html.get("script-src"), ["'self'"]);
-  assert.equal(html.get("style-src").length, 2);
+  // Two exact style hashes: WaveSurfer's shadow <style> and TypeIt's
+  // static :before rule (bug sweep 2026-12-16). Still no unsafe-inline.
+  assert.equal(html.get("style-src").length, 3);
   assert.match(html.get("style-src")[1], /^'sha256-[A-Za-z0-9+/]+=*'$/);
+  assert.match(html.get("style-src")[2], /^'sha256-[A-Za-z0-9+/]+=*'$/);
   assert.deepEqual(html.get("frame-src"), ["https://www.youtube-nocookie.com"]);
   for (const name of ["default-src", "script-src", "style-src"]) {
     for (const source of html.get(name)) assert.doesNotMatch(source, /unsafe-|^\*$|^https?:$|^https?:\/\/\*|^data:$|^blob:$/, `${name} ${source}`);

@@ -37,6 +37,17 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 - The rough read-time estimate on threads (the reading progress bar stays).
 
+## [5.97.4] - 2026-12-16
+
+### Fixed
+
+- The colour picker for your profile's banner and accent colours crashed as
+  soon as it loaded, so you could only type a hex code. It opens again.
+- The home page's typing animation no longer trips the site's security
+  policy on every visit (it was blocked and logged an error).
+- Signed-out pages no longer ask the server for your messages just to find
+  out you're signed out (it showed up as a 401 error in the console).
+
 ## [5.97.3] - 2026-12-16
 
 ### Fixed

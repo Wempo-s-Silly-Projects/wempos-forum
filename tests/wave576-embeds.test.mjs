@@ -474,9 +474,9 @@ test("CSP: media-src is same-origin plus blob: (MSE for hls.js), connect-src add
   assert.deepEqual(directive(csp, "connect-src"), ["'self'", "blob:"]);
 });
 
-test("CSP: style-src is 'self' plus exactly the WaveSurfer shadow-style hash; script-src unchanged", () => {
+test("CSP: style-src is 'self' plus exactly the WaveSurfer shadow-style and TypeIt style hashes; script-src unchanged", () => {
   const csp = htmlCsp();
-  assert.deepEqual(directive(csp, "style-src"), ["'self'", `'${wavesurferStyleHash()}'`]);
+  assert.deepEqual(directive(csp, "style-src"), ["'self'", `'${wavesurferStyleHash()}'`, `'${constants.TYPEIT_STYLE_HASH}'`]);
   assert.deepEqual(directive(csp, "script-src"), ["'self'"]);
   assert.doesNotMatch(csp, /unsafe-inline|unsafe-eval|worker-src|cdnjs|\s\*[\s;]/);
 });

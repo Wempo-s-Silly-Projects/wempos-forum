@@ -401,8 +401,9 @@ test("CSP is unchanged: same script origins, style-src 'self', nothing inline", 
   // Slate 2026-11-22-e dropped cdnjs entirely; Prism must not widen it again.
   assert.deepEqual(scriptSrc, ["'self'"]);
   assert.doesNotMatch(csp, /cdnjs/);
-  // v5.76 (Batch D) deliberately adds one hash: WaveSurfer's static shadow style.
-  assert.match(csp, /style-src 'self' 'sha256-[A-Za-z0-9+/]+=*';/);
+  // v5.76 (Batch D) deliberately adds WaveSurfer's static shadow style hash;
+  // the 2026-12-16 bug sweep adds TypeIt's static :before rule hash.
+  assert.match(csp, /style-src 'self'(?: 'sha256-[A-Za-z0-9+/]+=*')+;/);
   assert.doesNotMatch(csp, /unsafe-inline|unsafe-eval|font-src/);
 });
 
