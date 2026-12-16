@@ -182,6 +182,7 @@ const NOT_A_SPOILER_SURFACE = new Map([
   ["public/js/app.js:500", "client error report message clamp (staff-only diagnostics, not a preview)"],
   ["api/cases.mjs:SNAPSHOT_MAX", "moderation case evidence clamp on write (staff and the author only, not a preview)"],
   ["api/mod-tools.mjs:500", "moderator's typed release reason, not a post body"],
+  ["public/js/markup-extras.js:mark", "checklist tick splices the author's whole body back together to save it, never a preview"],
 ]);
 
 const EXCERPT_LINE = /\b(?:body|snippet|preview|excerpt|reply_body|message|text|firstLine|flat)\b[^\n;]*\.slice\(0,\s*([A-Z_0-9]+)/i;

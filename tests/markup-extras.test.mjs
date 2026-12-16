@@ -27,14 +27,14 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import worker from "../worker.mjs";
 import { makeEnv } from "./helpers/d1.mjs";
-import { call, forgeSession, seedUser } from "./helpers/seed.mjs";
+import { call, forgeSession, seedPost, seedUser } from "./helpers/seed.mjs";
 import { makeFakeDocument } from "./helpers/fake-dom.mjs";
 import { MODULES, MODULE_OFF } from "../api/core/modules.mjs";
 import { SETTINGS } from "../api/core/site-settings.mjs";
 import { siteModuleOptedIn } from "../public/js/site-modules.js";
 import {
-  MARKUP_MODULE_IDS, MAX_DETAILS_DEPTH, extractFootnoteDefs, markupFlags, parseLocalDate, splitDetails,
-  typographer, validTimeZone,
+  MARKUP_MODULE_IDS, MAX_DETAILS_DEPTH, checklistMarks, extractFootnoteDefs, markupFlags, parseLocalDate,
+  splitDetails, toggleChecklistMark, typographer, validTimeZone,
 } from "../public/js/markup-extras.js";
 import { renderBodyBlocks } from "../public/js/render.js";
 
@@ -61,11 +61,12 @@ function pageWith(on = IDS, settings = {}) {
   });
 }
 
-function render(body, doc = pageWith()) {
+function render(body, doc = pageWith(), options = {}) {
   const article = doc.createElement("article");
-  renderBodyBlocks({ body }, doc, article);
+  renderBodyBlocks({ body }, doc, article, options);
   return article;
 }
+const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 const all = (root, tag) => {
   const out = [];
@@ -227,6 +228,68 @@ test("render: checklists become disabled checkboxes; [X] is the permanent kind",
   assert.ok(boxes.every((box) => box.disabled && box.type === "checkbox"));
   assert.ok(boxes[2].className.includes("is-permanent"));
   assert.equal(boxes[0].getAttribute("aria-label"), "markup.checkTodo");
+});
+
+test("checklistMarks: reading-order offsets, skipping code, links, details lines and footnote definitions", () => {
+  const body = "- [ ] a\n`[ ]` [x](https://x.test)\n```\n[ ]\n```\n[details=\"[ ]\"]\n[x] b [X]\n[/details]\n[^1]: [ ]";
+  const marks = checklistMarks(body);
+  assert.deepEqual(marks.map((mark) => mark.mark), ["", "x", "X"]);
+  assert.equal(body.slice(marks[1].at, marks[1].at + marks[1].length), "[x]");
+});
+
+test("toggleChecklistMark: flips only when the mark still matches; [X] never moves", () => {
+  assert.equal(toggleChecklistMark("[ ] a\n[x] b", 0, "", true), "[x] a\n[x] b");
+  assert.equal(toggleChecklistMark("[ ] a\n[x] b", 1, "x", false), "[ ] a\n[ ] b");
+  assert.equal(toggleChecklistMark("[ ] a", 0, "x", false), null, "stale state");
+  assert.equal(toggleChecklistMark("[X] a", 0, "x", false), null, "permanent");
+  assert.equal(toggleChecklistMark("[ ] a", 3, "", true), null, "no such mark");
+});
+
+test("render: the author can tick; each tick saves the whole body through PATCH /api/posts/:id", async () => {
+  const calls = [];
+  const request = async (path, options) => { calls.push([path, options]); };
+  const body = "- [ ] milk\n- [x] eggs\n- [X] bread";
+  const boxes = all(render(body, pageWith(), { checklist: { postId: 7, body, request } }), "INPUT");
+  assert.deepEqual(boxes.map((box) => box.disabled), [false, false, true]);
+  boxes[0].checked = true;
+  boxes[0].dispatch("change");
+  await tick();
+  assert.deepEqual(calls[0], ["/api/posts/7", { method: "PATCH", body: { body: "- [x] milk\n- [x] eggs\n- [X] bread" } }]);
+  assert.equal(boxes[0].getAttribute("aria-label"), "markup.checkDone");
+  boxes[1].checked = false;
+  boxes[1].dispatch("change");
+  await tick();
+  assert.equal(calls[1][1].body.body, "- [x] milk\n- [ ] eggs\n- [X] bread", "builds on the saved body");
+});
+
+test("render: a refused save puts the box back; strangers and odd markup stay read-only", async () => {
+  const body = "[ ] one";
+  const failing = async () => { throw new Error("403"); };
+  const [box] = all(render(body, pageWith(), { checklist: { postId: 1, body, request: failing } }), "INPUT");
+  box.checked = true;
+  box.dispatch("change");
+  await tick();
+  assert.equal(box.checked, false);
+  assert.equal(box.disabled, false);
+  assert.ok(all(render(body), "INPUT").every((input) => input.disabled), "no checklist option = not the author");
+  const odd = "^[ ] and [ ]";
+  const flagsNoFootnote = pageWith(["checklist"]);
+  const inputs = all(render(odd, flagsNoFootnote, { checklist: { postId: 1, body: odd, request: failing } }), "INPUT");
+  assert.ok(inputs.length > 0 && inputs.every((input) => input.disabled), "count mismatch: read-only");
+});
+
+test("server: only the author's PATCH can change the body ticking relies on", async () => {
+  const env = makeEnv({ CAPTCHA: "off" });
+  const authorId = await seedUser(env.__sqlite, { username: "author" + Date.now() });
+  const strangerId = await seedUser(env.__sqlite, { username: "stranger" + Date.now() });
+  const postId = await seedPost(env.__sqlite, { authorId, body: "[ ] task" });
+  const patch = (userId) => call(env, "/api/posts/" + postId, {
+    method: "PATCH", session: forgeSession(env.__sqlite, userId), body: { body: "[x] task" },
+  });
+  assert.ok((await patch(strangerId)).status >= 400);
+  assert.equal(env.__sqlite.prepare("SELECT body FROM posts WHERE id = ?").get(postId).body, "[ ] task");
+  assert.equal((await patch(authorId)).status, 200);
+  assert.equal(env.__sqlite.prepare("SELECT body FROM posts WHERE id = ?").get(postId).body, "[x] task");
 });
 
 test("render: code, inline code and links are never touched; typographer only when its setting is on", () => {

@@ -28,11 +28,13 @@
 //   discourse-details      [details="summary"] ... [/details] (also: open)
 //   footnote               ^[inline note], [^id] with a "[^id]: text" line
 //   discourse-local-dates  [date=2026-12-24 time=18:00 timezone="Europe/Paris"]
-//   checklist              [ ] / [x] / [X] as checkboxes (read-only for now)
+//   checklist              [ ] / [x] / [X] as checkboxes; the author can tick
+//                          [ ] and [x] (saved as a normal edit), [X] is final
 import { siteModuleOptedIn } from "./site-modules.js";
 import { siteSetting } from "./site-settings.js";
 import { parseInline } from "./markdown.js";
 import { t } from "./i18n.js";
+import { api } from "./api.js";
 
 export const MARKUP_MODULE_IDS = Object.freeze({
   details: "discourse-details", footnote: "footnote", localDates: "discourse-local-dates", checklist: "checklist",
@@ -201,14 +203,83 @@ function createLocalDate(document, parsed) {
 
 // -------------------------------------------------------------- checklist
 
-function createCheckbox(document, mark) {
+function createCheckbox(document, mark, ticking = null) {
   const box = document.createElement("input");
   box.type = "checkbox";
   box.className = mark === "X" ? "md-checkbox is-permanent" : "md-checkbox";
   box.checked = mark === "x" || mark === "X";
   box.disabled = true;
   box.setAttribute("aria-label", t(box.checked ? "markup.checkDone" : "markup.checkTodo"));
+  if (ticking) ticking.boxes.push({ box, mark });
   return box;
+}
+
+// Where the checklist marks sit in the raw body, in reading order. Skips what
+// the renderer never turns into a box: fences, inline code, links, [details]
+// lines and footnote definition lines. The caller only allows ticking when
+// this count equals the boxes actually rendered, so a mismatch (spoilers,
+// unusual markup) leaves the list read-only instead of flipping the wrong box.
+const CHECK_MARK = /\[([ xX]?)\](?!\()/g;
+
+export function checklistMarks(body) {
+  const marks = [];
+  let offset = 0;
+  let fenced = false;
+  for (const line of String(body ?? "").split("\n")) {
+    const start = offset;
+    offset += line.length + 1;
+    if (isFence(line)) {
+      fenced = !fenced;
+      continue;
+    }
+    if (fenced || DETAILS_OPEN.test(line) || DETAILS_CLOSE.test(line) || FOOTNOTE_DEF.test(line.trim())) continue;
+    const blanked = line.replace(/`[^`]*`/g, (code) => " ".repeat(code.length));
+    for (const match of blanked.matchAll(CHECK_MARK)) {
+      if (match.index > 0 && blanked[match.index - 1] === "^") continue;
+      marks.push({ at: start + match.index, length: match[0].length, mark: match[1].trim() });
+    }
+  }
+  return marks;
+}
+
+// Flip mark `index` (must still read `expected`) to done/open; null when the
+// body no longer matches what was rendered.
+export function toggleChecklistMark(body, index, expected, done) {
+  const mark = checklistMarks(body)[index];
+  if (!mark || mark.mark === "X" || (mark.mark === "x") !== (expected === "x")) return null;
+  return body.slice(0, mark.at) + (done ? "[x]" : "[ ]") + body.slice(mark.at + mark.length);
+}
+
+// Author-only ticking: each change saves the whole body through the normal
+// edit route (PATCH /api/posts/:id), so the server's own author check, CSRF,
+// word filter and edit history all apply. No new write path.
+function enableTicking(ticking) {
+  const marks = checklistMarks(ticking.body);
+  if (marks.length !== ticking.boxes.length) return;
+  const request = ticking.request ?? api;
+  ticking.boxes.forEach(({ box, mark }, index) => {
+    if (mark === "X") return;
+    box.disabled = false;
+    box.addEventListener("change", async () => {
+      const expected = box.checked ? "" : "x";
+      const next = toggleChecklistMark(ticking.body, index, expected, box.checked);
+      if (next === null) {
+        box.checked = !box.checked;
+        return;
+      }
+      for (const entry of ticking.boxes) entry.box.disabled = true;
+      try {
+        await request("/api/posts/" + Number(ticking.postId), { method: "PATCH", body: { body: next } });
+        ticking.body = next;
+        ticking.boxes[index].mark = box.checked ? "x" : "";
+        box.setAttribute("aria-label", t(box.checked ? "markup.checkDone" : "markup.checkTodo"));
+      } catch {
+        box.checked = !box.checked;
+      } finally {
+        for (const entry of ticking.boxes) entry.box.disabled = entry.mark === "X";
+      }
+    });
+  });
 }
 
 // ------------------------------------------------------------ typographer
@@ -241,23 +312,25 @@ function tokenPattern(flags) {
   const parts = [];
   if (flags.footnote) parts.push(String.raw`\^\[(?<inline>[^\]\n]{1,500})\]`, String.raw`\[\^(?<ref>[A-Za-z0-9_-]{1,32})\]`);
   if (flags.localDates) parts.push(String.raw`\[date=(?<date>\d{4}-\d{2}-\d{2})(?<attrs>(?:\s+[a-z]+=(?:"[^"\n]{0,80}"|[^\s"\]]{1,80}))*)\]`);
-  if (flags.checklist) parts.push(String.raw`\[(?<check>[ xX]?)\]`);
+  if (flags.checklist) parts.push(String.raw`\[(?<check>[ xX]?)\](?!\()`);
   return parts.length ? new RegExp(parts.join("|"), "g") : null;
 }
 
 // Transform the rendered body in place. `notes` collects footnotes.
-export function applyInlineMarkup(document, root, flags, defs = new Map()) {
+// `checklist` ({ postId, body, request? }) is passed only for the post's author.
+export function applyInlineMarkup(document, root, flags, defs = new Map(), checklist = null) {
   const pattern = tokenPattern(flags);
   if (!pattern && !flags.typographer) return;
   const notes = [];
   const numbers = new Map();
+  const ticking = flags.checklist && checklist?.postId ? { ...checklist, boxes: [] } : null;
   const plain = (text) => document.createTextNode(flags.typographer ? typographer(text) : text);
   for (const node of textNodesOf(root)) {
     const text = node.textContent;
     const out = [];
     let last = 0;
     for (const match of pattern ? text.matchAll(pattern) : []) {
-      const built = buildToken(document, match.groups, { defs, notes, numbers });
+      const built = buildToken(document, match.groups, { defs, notes, numbers, ticking });
       if (!built) continue;
       if (match.index > last) out.push(plain(text.slice(last, match.index)));
       out.push(built);
@@ -268,6 +341,7 @@ export function applyInlineMarkup(document, root, flags, defs = new Map()) {
     swapText(node, out);
   }
   if (notes.length) root.append(createFootnoteList(document, notes));
+  if (ticking?.boxes.length) enableTicking(ticking);
 }
 
 // Text.replaceWith works too, but parent-based calls are the widest DOM.
@@ -288,7 +362,7 @@ function buildToken(document, groups, state) {
     const parsed = parseLocalDate(groups.date, groups.attrs);
     return parsed ? createLocalDate(document, parsed) : null;
   }
-  if (groups.check !== undefined) return createCheckbox(document, groups.check.trim());
+  if (groups.check !== undefined) return createCheckbox(document, groups.check.trim(), state.ticking);
   return null;
 }
 

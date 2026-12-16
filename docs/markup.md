@@ -11,7 +11,7 @@ Discourse keep working here.
 | `discourse-details` | `[details="title"]` on its own line, the hidden text, then `[/details]` on its own line. `[details="title" open]` starts it open. No title: the box says "details" | A collapsible `<details>` box. Up to 4 nested. Tags inside code fences don't count |
 | `footnote` | `^[the note]` inline, or `[^1]` in the text plus a line `[^1]: the note` anywhere in the post | A small numbered button that opens the note in place, plus the list of notes under the post (50 per post at most) |
 | `discourse-local-dates` | `[date=2026-12-24]`, or with `time=18:00` and `timezone="Europe/Paris"` (no timezone means UTC) | The date (and time) in the reader's own time zone and language. The original value is in the tooltip. A bad date, time or zone stays as typed |
-| `checklist` | `[ ]` or `[]` (open), `[x]` (done), `[X]` (done for good) | Checkboxes. Read-only for now: ticking from the post is the next step |
+| `checklist` | `[ ]` or `[]` (open), `[x]` (done), `[X]` (done for good) | Checkboxes. The post's author can tick `[ ]`/`[x]` right on the post. Each tick saves as a normal edit (`PATCH /api/posts/:id`, so the server's author check, CSRF, word filter and edit history all apply). `[X]` can't be changed. If the marks in the text don't line up one-to-one with the boxes shown (spoilers, odd markup), the list stays read-only rather than risk flipping the wrong one |
 
 The `enable_markdown_typographer` setting (Discourse's name, off here) turns
 `"quotes"` and `'quotes'` curly, `--` into –, `---` into —, `...` into …, and

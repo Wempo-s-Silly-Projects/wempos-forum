@@ -201,7 +201,9 @@ function createCodeBlock(document, block, work) {
   return { pre, code: plan.highlight ? code : null };
 }
 
-export const renderBodyBlocks = (post, document, article) => {
+// options.checklist ({ postId, body }): only for the post's own author, so
+// they can tick its checklist (markup-extras.js); the server still decides.
+export const renderBodyBlocks = (post, document, article, options = {}) => {
   const highlightable = [];
   const work = { math: [], mermaid: [], ansi: [] };
   const flags = markupFlags(document);
@@ -209,7 +211,7 @@ export const renderBodyBlocks = (post, document, article) => {
   appendMarkup(document, article, flags.details ? splitDetails(body) : [{ kind: "text", body }], highlightable, work);
   if (anyMarkup(flags)) {
     try {
-      applyInlineMarkup(document, article, flags, defs);
+      applyInlineMarkup(document, article, flags, defs, options.checklist ?? null);
     } catch {
       // Discourse CVE-2021-43827: odd markup must never break the page; the
       // text stays as typed.
@@ -462,14 +464,16 @@ export const createPostCard = (post, document, currentUser = null) => {
   // cards with latestReplies; the thread page never does).
   // The original body's blocks, for auto-translation to swap against.
   let bodyNodes = [];
+  const ownBody = currentUser && post.author && Number(currentUser.id) === Number(post.author.id)
+    ? { checklist: { postId: post.id, body: post.body } } : {};
   if (Array.isArray(post.latestReplies) && isLongPost(post.body)) {
     article.append(createFoldedBody(document, post.id, (target) => {
-      renderBodyBlocks(post, document, target);
+      renderBodyBlocks(post, document, target, ownBody);
       bodyNodes = Array.from(target.children);
     }));
   } else {
     const before = article.children.length;
-    renderBodyBlocks(post, document, article);
+    renderBodyBlocks(post, document, article, ownBody);
     bodyNodes = Array.from(article.children).slice(before);
   }
   // Auto-translation (owner ask 2026-12-15): a post in another language

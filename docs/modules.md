@@ -29,7 +29,7 @@ The list lives in one place: `api/core/modules.mjs`.
 | `discourse-details` | Collapsible sections: `[details="title"]` … `[/details]` (add ` open` to start open) folds text into a `<details>` box, nested up to 4 deep. Same tag as Discourse's discourse-details plugin. See [markup](markup.md) | **off** | `MODULE_DISCOURSE_DETAILS=off` |
 | `footnote` | Footnotes: `^[inline note]`, or `[^id]` with a `[^id]: note` line. Each becomes a numbered button that opens the note in place, and the notes are listed under the post. Same syntax as Discourse's footnote plugin. See [markup](markup.md) | **off** | `MODULE_FOOTNOTE=off` |
 | `discourse-local-dates` | `[date=2026-12-24 time=18:00 timezone="Europe/Paris"]` shows in each reader's own time zone and language. Same tag as Discourse's discourse-local-dates plugin (its `format` option is ignored). See [markup](markup.md) | **off** | `MODULE_DISCOURSE_LOCAL_DATES=off` |
-| `checklist` | `[ ]`, `[x]` and `[X]` render as checkboxes (read-only for now). Same marks as Discourse's checklist plugin. See [markup](markup.md) | **off** | `MODULE_CHECKLIST=off` |
+| `checklist` | `[ ]`, `[x]` and `[X]` render as checkboxes, and the author can tick them (saved as a normal edit; `[X]` is final). Same marks as Discourse's checklist plugin. See [markup](markup.md) | **off** | `MODULE_CHECKLIST=off` |
 
 "On, once set up" means the module is off until its env switch (and secret,
 if any) is in place, exactly as before modules existed.
