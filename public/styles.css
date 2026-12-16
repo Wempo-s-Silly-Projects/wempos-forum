@@ -4409,6 +4409,10 @@ mark.search-hit {
   z-index: 20;
   display: grid;
   gap: 0.2rem;
+  /* The panel hangs off a small toggle, so without an explicit width it
+     stayed at min-width and long labels (profile — a long username) spilled past its
+     edge. It now grows to its longest entry, capped by max-width. */
+  width: max-content;
   min-width: 14rem;
   max-width: min(22rem, calc(100vw - 2rem));
   padding: 0.5rem;
@@ -4430,6 +4434,9 @@ mark.search-hit {
   text-align: start;
   white-space: nowrap;
 }
+/* Past max-width, a long label (a long username) wraps inside the row
+   instead of running out of the panel. */
+.nav-menu-item > span { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 .nav-menu-item svg { width: 1.1rem; height: 1.1rem; flex-shrink: 0; }
 .nav-menu-item svg path,
 .mobile-bar .nav-menu-toggle svg path {
