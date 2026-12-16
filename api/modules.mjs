@@ -19,7 +19,8 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // Module routes (docs/modules.md).
-//   GET /api/site            public: the ids of the modules that are ON (no
+//   GET /api/site            public: the ids of the modules that are ON and
+//                            the public site settings the owner changed (no
 //                            env names, secrets or owner rows).
 //   GET /api/admin/modules   owner only: every module with its state and why.
 //   PUT /api/admin/modules   owner only (CSRF): {id, enabled} stores the
@@ -31,6 +32,7 @@ import {
   MODULES, dependentsOf, forgetModuleStates, moduleById, moduleEnvName, moduleStates, onModuleIds,
 } from "./core/modules.mjs";
 import { ROLE_OWNER_DB } from "./core/roles.mjs";
+import { publicSettings } from "./core/site-settings.mjs";
 import { ACTIVE_BAN_SQL } from "./core/visibility.mjs";
 
 // The write lands only while the caller is still an unbanned owner (stored
@@ -65,7 +67,8 @@ async function moduleList(env, request) {
 
 async function readSite(request, env) {
   await rateLimit(request, env, "read");
-  return json({ modules: await onModuleIds(env, request) }, 200, { "Cache-Control": "no-store" });
+  const [modules, settings] = await Promise.all([onModuleIds(env, request), publicSettings(env, request)]);
+  return json({ modules, settings }, 200, { "Cache-Control": "no-store" });
 }
 
 async function readAdminModules(request, env) {

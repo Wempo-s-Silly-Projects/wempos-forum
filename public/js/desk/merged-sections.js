@@ -44,6 +44,7 @@ export const LEGACY_DESK_PATHS = Object.freeze({
   "images": "/admin/media",
   "avatars": "/admin/media",
   "gifs": "/admin/media",
+  "modules": "/admin/settings",
 });
 
 export const deskRedirectPath = (section) =>

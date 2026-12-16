@@ -89,14 +89,14 @@ const switchLinks = (nodes) => {
 test("desk nav shows the merged tabs and none of the old ones", () => {
   assert.deepEqual(deskSlugs(), [
     "dashboard", "reports", "appeals", "cases", "media", "css", "hidden", "bans", "chat-log",
-    "automod", "tags", "rules", "filter", "branding", "site-health", "modules",
+    "automod", "tags", "rules", "filter", "branding", "site-health", "settings",
   ]);
   const admin = read("public/js/routes/admin.js");
   assert.match(admin, /\{ slug: "reports", labelKey: "admin\.section\.allReports" \}/);
   assert.match(admin, /\{ slug: "media", labelKey: "admin\.section\.media" \}/);
   assert.match(admin, /\{ slug: "chat-log", labelKey: "admin\.section\.chatDmLog" \}/);
   assert.match(admin, /\{ slug: "site-health", labelKey: "admin\.section\.siteHealth" \}/);
-  assert.match(admin, /\{ slug: "modules", labelKey: "admin\.section\.modules", ownerOnly: true \}/);
+  assert.match(admin, /\{ slug: "settings", labelKey: "admin\.section\.siteSettings", ownerOnly: true \}/);
   for (const gone of ["visits", "dm-log", "profile-reports", "dm-reports", "images", "avatars", "gifs"]) {
     assert.doesNotMatch(admin, new RegExp(`slug: "${gone}"`), gone);
     assert.doesNotMatch(admin, new RegExp(`^  "${gone}": \\{`, "m"), gone + " builder removed");
@@ -121,6 +121,7 @@ test("old desk paths redirect to their merged home", () => {
     "images": "/admin/media",
     "avatars": "/admin/media",
     "gifs": "/admin/media",
+    "modules": "/admin/settings",
   });
   assert.equal(deskRedirectPath("visits"), "/admin/site-health");
   assert.equal(deskRedirectPath("reports"), null);

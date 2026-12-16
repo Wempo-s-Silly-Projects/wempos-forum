@@ -67,19 +67,23 @@ This is the right place for anything you never want on.
 
 ### From the desk
 
-Owners (not admins) get a **Modules** page in the moderation desk
-(`/admin/modules`). Each module has a switch with a short description.
-A switch the server decides (an env hard-off, missing setup, or the
-read-only CAPTCHA) is shown but disabled. The page warns what a module
-needs and what turning it off also turns off.
+Owners (not admins) switch modules on the **Site settings** page of the
+moderation desk (`/admin/settings`, see [site settings](site-settings.md)).
+Each module is a switch with a short description, in its category. A switch
+the server decides (an env hard-off, missing setup, or the read-only
+CAPTCHA) is shown but locked. The page says what a module needs and what
+turning it off also turns off, and **reset to default** drops the owner's
+choice. The old `/admin/modules` link sends you there.
 
-The desk uses `GET /api/admin/modules` and `PUT /api/admin/modules` with
-`{"id": "chat", "enabled": false}`. Both are owner-only; the write needs the
-CSRF token and is rate limited.
+The page uses `GET /api/admin/settings` and `PUT /api/admin/settings` with
+`{"key": "chat", "value": false}`. The older `GET /api/admin/modules` and
+`PUT /api/admin/modules` with `{"id": "chat", "enabled": false}` still work.
+All are owner-only; the writes need the CSRF token and are rate limited.
 
 ### For clients
 
-`GET /api/site` is public and returns `{"modules": [...]}`: the ids of the
+`GET /api/site` is public and returns `{"modules": [...], "settings": {...}}`:
+the public [site settings](site-settings.md) the owner changed, and the ids of the
 modules that are on. It never includes env names, secrets or who changed
 what. The page shell also carries `<meta name="site-modules-off">` listing
 the browser-side modules that are off (no meta when none are), which

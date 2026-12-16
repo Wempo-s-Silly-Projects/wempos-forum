@@ -1,0 +1,78 @@
+# site settings
+
+the owner's switchboard for the whole forum, modelled on Discourse's admin
+site settings (credit: [Discourse](https://github.com/discourse/discourse),
+GPL-2.0-or-later; we borrowed the idea and the category and setting names,
+not its code). it lives in the moderation desk at **`/admin/settings`**
+(owner only). the old `/admin/modules` link sends you there.
+
+## what's on the page
+
+- **categories** down the side, named like Discourse's: basics, posting,
+  members, chat, link previews, search, spam, AI, languages, stats. "all"
+  shows everything. each one shows how many settings match right now.
+- **find a setting**: searches the label, the description and the setting's
+  key (so `global_notice` works too).
+- **only show what I changed**: hides everything still at its default.
+- each row has its label, its key, a description, the control, its
+  **default**, and **reset to default** once you've changed it.
+- a row the server decides (an env hard-off, missing setup, or the read-only
+  CAPTCHA) is shown but locked.
+
+two kinds of row share the list:
+
+1. **module switches**: whole features on or off. these are the modules from
+   [modules.md](modules.md), stored in `instance_modules`. every new feature
+   (every Discourse-parity feature too) ships as a module that starts **off**.
+2. **typed settings**: one value each (`bool`, `int`, `string` or `enum`),
+   with a default and limits, stored in the `site_settings` table under
+   `setting.<key>`. a stored value is checked again when it's read; anything
+   that doesn't fit any more falls back to the default.
+
+## the settings today
+
+| key | category | type | default | what it does |
+|---|---|---|---|---|
+| `global_notice` | basics | string (300) | empty | one line shown under the header on every page, for everyone. empty hides it. same name as Discourse's `global_notice`. public |
+
+## naming (for people coming from Discourse)
+
+the forum aims to feel familiar if you've run Discourse. so:
+
+- typed settings use **Discourse's setting name** when one exists
+  (`global_notice`, not `site_notice`), with the same meaning;
+- a new module that matches a Discourse plugin uses **the plugin's name** as
+  its id where it fits (for example `discourse-solved`);
+- categories use Discourse's category names in the code
+  (`basic`, `posting`, `users`, `onebox`, `spam`, ...).
+
+## API
+
+- `GET /api/admin/settings` (owner only) returns
+  `{ categories: [{id, labelKey}], settings: [...] }`. each setting has
+  `key`, `kind` (`module` or `setting`), `category`, `type`, `labelKey`,
+  `descriptionKey`, `default`, `value`, `changed`, `locked`, plus `min`/`max`,
+  `maxLength` or `choices` where they apply, and for modules `reason`,
+  `envVar`, `deps` and `dependents`.
+- `PUT /api/admin/settings` (owner only, CSRF, write rate limit) with
+  `{"key": "global_notice", "value": "back in 5 :3"}` saves one value;
+  `{"key": "global_notice", "reset": true}` puts it back to its default.
+  module keys are module ids (`{"key": "chat", "value": false}`). a locked
+  module, an unknown key or a value of the wrong type or size answers `400`.
+  the write lands only while you're still an unbanned owner.
+- **public settings** (marked `public` in the registry) that the owner
+  changed ride every page as `<meta name="site-settings" content="{...}">`
+  (JSON, attribute-escaped) and `GET /api/site` as `settings`.
+  `public/js/site-settings.js` reads them; nothing private is ever public.
+
+## adding a setting
+
+1. add an entry to `SETTINGS` in `api/core/site-settings.mjs`: `key` (the
+   Discourse name if there is one), `category`, `type`, `default`, limits
+   (`min`/`max`, `maxLength` or `choices`), `labelKey`, `descriptionKey`, and
+   `public: true` only if the browser needs it and it's safe for everyone;
+2. a public setting also goes in `PUBLIC_SETTING_DEFAULTS` in
+   `public/js/site-settings.js` (a test keeps the two equal);
+3. its label and description in every `public/locales/*.json`;
+4. read it on the server with `getSetting(env, key, request)`;
+5. add a row to the table above (a test checks every key is documented).

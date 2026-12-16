@@ -53,58 +53,60 @@ const entry = (fields) => Object.freeze({
 // "/", or a RegExp). A path of an off module answers 404 before any handler.
 // Staff read-back of stored history (/api/admin/automod, /api/admin/analytics,
 // /api/admin/site-health, the chat and DM logs) is not gated.
+// category: where the module's switch sits on the Site settings page
+// (SETTING_CATEGORIES in api/core/site-settings.mjs).
 // client: the module also runs in the browser; when off, its id rides the
 // shell's site-modules-off meta so public/js/site-modules.js skips it.
 export const MODULES = Object.freeze([
   entry({
-    id: "automod", labelKey: "admin.section.automod", descriptionKey: "modules.desc.automod",
+    id: "automod", category: "spam", labelKey: "admin.section.automod", descriptionKey: "modules.desc.automod",
     default: MODULE_ON, envKill: "AUTOMOD_ENABLED",
     envAllows: (env) => env.AUTOMOD_ENABLED === "true",
     setupDone: (env) => secretSet(env.AUTOMOD_KEY),
     paths: Object.freeze(["/api/automod", "/api/automod/"]),
   }),
   entry({
-    id: "analytics", labelKey: "admin.section.visits", descriptionKey: "modules.desc.analytics",
+    id: "analytics", category: "dashboard", labelKey: "admin.section.visits", descriptionKey: "modules.desc.analytics",
     default: MODULE_ON, envKill: "ANALYTICS_ENABLED",
     envAllows: (env) => env.ANALYTICS_ENABLED === "true",
   }),
   entry({
-    id: "web-vitals", labelKey: "admin.section.siteHealth", descriptionKey: "modules.desc.webVitals",
+    id: "web-vitals", category: "dashboard", labelKey: "admin.section.siteHealth", descriptionKey: "modules.desc.webVitals",
     default: MODULE_ON, client: true, paths: Object.freeze(["/api/vitals"]),
   }),
   // Read-only: CAPTCHA stays the one source of truth (anubis|off).
   entry({
-    id: "captcha", labelKey: "modules.label.captcha", descriptionKey: "modules.desc.captcha",
+    id: "captcha", category: "spam", labelKey: "modules.label.captcha", descriptionKey: "modules.desc.captcha",
     default: MODULE_ON, envKill: "CAPTCHA", readOnly: true,
     envAllows: (env) => captchaMode(env) !== CAPTCHA_MODES.OFF,
   }),
   entry({
-    id: "chat", labelKey: "chat.title", descriptionKey: "modules.desc.chat",
+    id: "chat", category: "chat", labelKey: "chat.title", descriptionKey: "modules.desc.chat",
     default: MODULE_ON, client: true, paths: Object.freeze(["/api/chat", "/api/chat/", "/api/dm/"]),
   }),
   entry({
-    id: "polls", labelKey: "boards.pollsLabel", descriptionKey: "modules.desc.polls",
+    id: "polls", category: "posting", labelKey: "boards.pollsLabel", descriptionKey: "modules.desc.polls",
     default: MODULE_ON, paths: Object.freeze([/^\/api\/posts\/[0-9]+\/poll$/]),
   }),
   entry({
-    id: "wall", labelKey: "wall.title", descriptionKey: "modules.desc.wall",
+    id: "wall", category: "users", labelKey: "wall.title", descriptionKey: "modules.desc.wall",
     default: MODULE_ON, paths: Object.freeze([/^\/api\/users\/[0-9]+\/wall$/, "/api/wall/"]),
   }),
   entry({
-    id: "fun", labelKey: "fun.title", descriptionKey: "modules.desc.fun", default: MODULE_ON, client: true,
+    id: "fun", category: "basic", labelKey: "fun.title", descriptionKey: "modules.desc.fun", default: MODULE_ON, client: true,
   }),
   // Built by the Saturday Fools lane: on only where SATURDAY_FOOLS = "on".
   entry({
-    id: "saturday-fools", labelKey: "modules.label.saturdayFools", descriptionKey: "modules.desc.saturdayFools",
+    id: "saturday-fools", category: "basic", labelKey: "modules.label.saturdayFools", descriptionKey: "modules.desc.saturdayFools",
     default: MODULE_ON, envKill: "SATURDAY_FOOLS", deps: Object.freeze(["fun"]),
     envAllows: (env) => env.SATURDAY_FOOLS === "on",
   }),
   entry({
-    id: "link-previews", labelKey: "safety.previewLabel", descriptionKey: "modules.desc.linkPreviews",
+    id: "link-previews", category: "onebox", labelKey: "safety.previewLabel", descriptionKey: "modules.desc.linkPreviews",
     default: MODULE_ON, client: true, paths: Object.freeze(["/api/link-preview"]),
   }),
   entry({
-    id: "embeds", labelKey: "modules.label.embeds", descriptionKey: "modules.desc.embeds",
+    id: "embeds", category: "onebox", labelKey: "modules.label.embeds", descriptionKey: "modules.desc.embeds",
     default: MODULE_ON, client: true,
   }),
   // Full-text search of post bodies (D1 FTS5 in its own SEARCH_DB database,
@@ -113,7 +115,7 @@ export const MODULES = Object.freeze([
   // classic GET /api/search (members + threads) is not under the prefix and
   // stays on. New, so default off.
   entry({
-    id: "search", labelKey: "modules.label.search", descriptionKey: "modules.desc.search",
+    id: "search", category: "search", labelKey: "modules.label.search", descriptionKey: "modules.desc.search",
     default: MODULE_OFF, client: true, paths: Object.freeze(["/api/search/"]),
     setupDone: (env) => Boolean(env.SEARCH_DB),
   }),
@@ -122,11 +124,11 @@ export const MODULES = Object.freeze([
   // (self-hosters without it get nothing); new, so default off. No routes:
   // the trigger rides the post, reply and lobby writes.
   entry({
-    id: "wemposclaude", labelKey: "modules.label.wemposclaude", descriptionKey: "modules.desc.wemposclaude",
+    id: "wemposclaude", category: "ai", labelKey: "modules.label.wemposclaude", descriptionKey: "modules.desc.wemposclaude",
     default: MODULE_OFF, setupDone: (env) => typeof env.AI?.run === "function",
   }),
   entry({
-    id: "wempogpt", labelKey: "modules.label.wempogpt", descriptionKey: "modules.desc.wempogpt",
+    id: "wempogpt", category: "ai", labelKey: "modules.label.wempogpt", descriptionKey: "modules.desc.wempogpt",
     default: MODULE_OFF, setupDone: (env) => typeof env.AI?.run === "function",
   }),
   // Auto-translated posts (api/post-translations.mjs, owner ask 2026-12-15):
@@ -134,7 +136,7 @@ export const MODULES = Object.freeze([
   // toggle, through Workers AI's m2m100 on the same AI binding. On by owner
   // request (it replaces read aloud); off until the AI binding exists.
   entry({
-    id: "translate", labelKey: "modules.label.translate", descriptionKey: "modules.desc.translate",
+    id: "translate", category: "localization", labelKey: "modules.label.translate", descriptionKey: "modules.desc.translate",
     default: MODULE_ON, client: true, setupDone: (env) => typeof env.AI?.run === "function",
     paths: Object.freeze([/^\/api\/posts\/[0-9]+\/translation$/]),
   }),

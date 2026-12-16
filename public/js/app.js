@@ -96,6 +96,7 @@ import { updateBell } from "./notifications.js";
 import { paintSourceLink } from "./source-link.js";
 // Module-owned pages exist only while their module is on (site-modules-off meta).
 import { siteModuleOn } from "./site-modules.js";
+import { paintGlobalNotice } from "./site-settings.js";
 import { attachRecentSearches } from "./recent-searches.js";
 import { wireSkipLink } from "./skip-link.js";
 import { registerServiceWorker } from "./sw-register.js";
@@ -567,6 +568,7 @@ function startTabSync() {
 async function boot() {
   // AGPL-3.0 §13 footer link: synchronous, needs no translation or network.
   paintSourceLink(document);
+  paintGlobalNotice(document);
   await i18nReady();
   try {
     let storage;

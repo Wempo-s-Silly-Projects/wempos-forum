@@ -56,7 +56,7 @@ import {
   loadReports,
   loadSiteHealth,
 } from "../desk/merged-sections.js";
-import { createModulesPanel } from "../desk/modules.js";
+import { createSettingsPanel } from "../desk/settings.js";
 import { createCasesPanel, createReleaseHoldsForm } from "../desk/cases.js";
 import { threadLockPath } from "../thread-lock.js";
 import { focusPageHeading } from "../focus-utils.js";
@@ -84,8 +84,9 @@ const DESK_SECTIONS = [
   { slug: "filter", labelKey: "admin.section.filter" },
   { slug: "branding", labelKey: "admin.section.branding" },
   { slug: "site-health", labelKey: "admin.section.siteHealth" },
-  // Owner only (docs/modules.md): whole features on or off for this forum.
-  { slug: "modules", labelKey: "admin.section.modules", ownerOnly: true },
+  // Owner only (docs/site-settings.md): every module switch and typed
+  // setting for this forum, Discourse-style. Replaced the Modules page.
+  { slug: "settings", labelKey: "admin.section.siteSettings", ownerOnly: true },
 ];
 
 // The rail and the routes an owner (stored 'admin') or an admin may open.
@@ -182,10 +183,10 @@ const DESK_BUILDERS = {
     load: () => loadSiteHealth(api),
     build: (data) => buildSiteHealth(data, document),
   },
-  "modules": {
-    ledeKey: "admin.lede.modules",
-    load: () => api("/api/admin/modules"),
-    build: (data) => createModulesPanel(data, document),
+  "settings": {
+    ledeKey: "admin.lede.siteSettings",
+    load: () => api("/api/admin/settings"),
+    build: (data) => createSettingsPanel(data, document),
   },
 };
 

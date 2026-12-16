@@ -33,7 +33,6 @@ import {
   MODULES, MODULE_OFF, MODULE_ON, dependentsOf, isModuleOn, moduleEnvName, moduleForPath, resolveModules,
 } from "../api/core/modules.mjs";
 import { offSiteModules, siteModuleOn } from "../public/js/site-modules.js";
-import { createModulesPanel } from "../public/js/desk/modules.js";
 import { buildGraph, moduleEntries, modulePreloads } from "../scripts/import-graph.mjs";
 
 const ROOT = new URL("../", import.meta.url);
@@ -348,7 +347,8 @@ test("/api/site lists only the ON module ids, nothing secret", async () => {
   assert.equal(response.status, 200);
   const text = await response.text();
   const data = JSON.parse(text);
-  assert.deepEqual(Object.keys(data), ["modules"]);
+  assert.deepEqual(Object.keys(data), ["modules", "settings"]);
+  assert.deepEqual(data.settings, {}, "no public setting changed yet");
   assert.deepEqual(data.modules, ["automod", "analytics", "web-vitals", "captcha", "chat", "polls", "fun",
     "link-previews", "embeds"]);
   assert.doesNotMatch(text, /secret-runner-key|AUTOMOD_|MODULE_|stored|updated_by/);
@@ -433,47 +433,13 @@ test("browser gates: fun, embeds, link previews, chat widget and vitals skip whe
 
 // ---------------------------------------------------------------------- desk
 
-const rowOf = (panel, id) => Array.from(panel.querySelectorAll("li")).find((li) => li.dataset.module === id);
-const inputOf = (row) => Array.from(row.querySelectorAll("input"))[0];
-
-test("desk Modules page: switches, locked rows, dependency notes; a toggle PUTs and repaints", async () => {
-  const modules = [
-    { id: "fun", labelKey: "fun.title", descriptionKey: "modules.desc.fun", deps: [], dependents: ["saturday-fools"],
-      readOnly: false, enabled: true, reason: "default", stored: null },
-    { id: "saturday-fools", labelKey: "modules.label.saturdayFools", descriptionKey: "modules.desc.saturdayFools",
-      deps: ["fun"], dependents: [], readOnly: false, enabled: false, reason: "env", stored: null },
-    { id: "captcha", labelKey: "modules.label.captcha", descriptionKey: "modules.desc.captcha",
-      deps: [], dependents: [], readOnly: true, enabled: true, reason: "default", stored: null },
-  ];
-  const calls = [];
-  const request = async (path, options) => {
-    calls.push([path, options]);
-    return { saved: true, modules: modules.map((m) => (m.id === "fun" ? { ...m, enabled: false, reason: "stored" } : m)) };
-  };
-  const panel = createModulesPanel({ modules }, makeFakeDocument(), request);
-  assert.equal(panel.querySelectorAll("li").length, 3);
-  assert.equal(inputOf(rowOf(panel, "fun")).checked, true);
-  assert.equal(inputOf(rowOf(panel, "fun")).disabled, false);
-  assert.equal(inputOf(rowOf(panel, "saturday-fools")).disabled, true, "env hard-off is locked");
-  assert.equal(inputOf(rowOf(panel, "captcha")).disabled, true, "read-only is locked");
-  assert.equal(rowOf(panel, "fun").querySelectorAll("p").length, 2, "description + also-turns-off note");
-  assert.equal(rowOf(panel, "saturday-fools").querySelectorAll("p").length, 3, "description + locked + needs");
-  const input = inputOf(rowOf(panel, "fun"));
-  input.checked = false;
-  input.dispatch("change");
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  assert.deepEqual(calls, [["/api/admin/modules", { method: "PUT", body: { id: "fun", enabled: false } }]]);
-  assert.equal(inputOf(rowOf(panel, "fun")).checked, false);
-  assert.equal(rowOf(panel, "fun").querySelectorAll("p").length, 1, "no also-off note once off");
-});
-
-test("desk: the Modules section is owner-only and lazy (never on the first-load graph)", () => {
+test("desk: module switches live on the owner-only Site settings section, lazy (never on the first-load graph)", () => {
   const admin = read("public/js/routes/admin.js");
-  assert.match(admin, /\{ slug: "modules", labelKey: "admin\.section\.modules", ownerOnly: true \}/);
+  assert.match(admin, /\{ slug: "settings", labelKey: "admin\.section\.siteSettings", ownerOnly: true \}/);
   assert.match(admin, /const sectionAllowed = \(section, user\) => !section\.ownerOnly \|\| user\.role === "owner";/);
   assert.match(admin, /DESK_BUILDERS\[route\.section\] && sectionAllowed\(requested, user\)/);
   const first = buildGraph(moduleEntries(), modulePreloads()).modules.map((m) => m.path);
-  assert.ok(!first.includes("/js/desk/modules.js"));
+  assert.ok(!first.includes("/js/desk/settings.js"));
   assert.ok(first.includes("/js/site-modules.js"), "the tiny meta reader rides the boot path");
 });
 

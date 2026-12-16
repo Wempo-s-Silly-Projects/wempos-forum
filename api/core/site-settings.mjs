@@ -1,0 +1,168 @@
+// Copyright 2026 ItsWempo
+//
+// This file is part of Wempo's Forum.
+//
+// Wempo's Forum is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the
+// GNU Affero General Public License along with this program.  If not,
+// see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 ItsWempo
+
+// Site settings (Discourse-parity G1, owner ask 2026-12-16): the typed
+// switchboard behind the desk's Site settings page. Modelled on Discourse's
+// admin site settings (config/site_settings.yml, GPL-2.0-or-later; the idea
+// and category names, not its code): every setting has a category, a type,
+// a default and a translated label + description, and the owner can reset any
+// of them to its default.
+//
+// Two kinds of row share the page:
+//   - modules (api/core/modules.mjs): whole features on or off, stored in
+//     instance_modules; each module entry names its category;
+//   - typed settings (SETTINGS below): one value each, stored in the
+//     existing site_settings table under "setting.<key>" so they can never
+//     collide with branding, rules or maintenance rows.
+// A stored value is validated again when read; anything that no longer fits
+// (a removed choice, an out-of-range number) falls back to the default.
+import { HttpError } from "./http.mjs";
+
+export const SETTING_KEY_PREFIX = "setting.";
+
+// Discourse's category names, in Discourse's order, for the features this
+// forum has. A category with nothing in it is hidden by the page.
+export const SETTING_CATEGORIES = Object.freeze([
+  "basic", "posting", "users", "chat", "onebox", "search", "spam", "ai", "localization", "dashboard",
+].map((id) => Object.freeze({ id, labelKey: "siteSettings.category." + id })));
+
+export const SETTING_TYPES = Object.freeze({ BOOL: "bool", INT: "int", STRING: "string", ENUM: "enum" });
+
+const setting = (fields) => Object.freeze({ public: false, ...fields });
+
+// public: the effective value rides the page shell (meta site-settings) and
+// GET /api/site, so it must never hold anything private.
+export const SETTINGS = Object.freeze([
+  // Discourse global_notice (A3): one line shown on top of every page.
+  setting({
+    key: "global_notice", category: "basic", type: SETTING_TYPES.STRING, default: "", maxLength: 300,
+    labelKey: "siteSettings.label.globalNotice", descriptionKey: "siteSettings.desc.globalNotice", public: true,
+  }),
+]);
+
+const BY_KEY = new Map(SETTINGS.map((entry) => [entry.key, entry]));
+export const settingByKey = (key) => BY_KEY.get(key) ?? null;
+export const storedKey = (key) => SETTING_KEY_PREFIX + key;
+
+// eslint-disable-next-line no-control-regex -- matching control characters is the point
+const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f]/;
+
+// cleanValue(entry, value) -> the normalised value, or throws HttpError 400
+// with a message the owner can act on. Used for writes and stored reads.
+export function cleanValue(entry, value) {
+  switch (entry.type) {
+    case SETTING_TYPES.BOOL:
+      if (typeof value !== "boolean") throw new HttpError(400, "send true or false for that setting.");
+      return value;
+    case SETTING_TYPES.INT: {
+      if (typeof value !== "number" || !Number.isInteger(value)) {
+        throw new HttpError(400, "send a whole number for that setting.");
+      }
+      if (value < entry.min || value > entry.max) {
+        throw new HttpError(400, `pick a number from ${entry.min} to ${entry.max}.`);
+      }
+      return value;
+    }
+    case SETTING_TYPES.ENUM:
+      if (!entry.choices.includes(value)) throw new HttpError(400, "pick one of the listed choices.");
+      return value;
+    case SETTING_TYPES.STRING: {
+      if (typeof value !== "string") throw new HttpError(400, "send that setting as text.");
+      const text = value.trim();
+      if (CONTROL_CHARACTERS.test(text)) throw new HttpError(400, "keep that setting to one line of plain text.");
+      if (text.length > entry.maxLength) {
+        throw new HttpError(400, `keep that setting to ${entry.maxLength} characters or fewer.`);
+      }
+      return text;
+    }
+    default:
+      throw new Error("Unknown setting type: " + entry.type);
+  }
+}
+
+// Stored text <-> value. Booleans and numbers are stored as JSON text.
+export const encodeValue = (entry, value) =>
+  (entry.type === SETTING_TYPES.STRING || entry.type === SETTING_TYPES.ENUM ? value : JSON.stringify(value));
+
+function decodeValue(entry, raw) {
+  try {
+    const value = entry.type === SETTING_TYPES.STRING || entry.type === SETTING_TYPES.ENUM ? raw : JSON.parse(raw);
+    return cleanValue(entry, value);
+  } catch {
+    return undefined;
+  }
+}
+
+// The owner's stored rows, decoded. A failed read (or no D1) logs and falls
+// back to the defaults, like the modules do.
+export async function readSettingRows(env) {
+  const rows = new Map();
+  if (!env?.FORUM_DB) return rows;
+  try {
+    const { results } = await env.FORUM_DB
+      .prepare("SELECT key, value FROM site_settings WHERE key LIKE 'setting.%'").all();
+    for (const row of results || []) {
+      const entry = settingByKey(String(row.key).slice(SETTING_KEY_PREFIX.length));
+      if (!entry) continue;
+      const value = decodeValue(entry, String(row.value ?? ""));
+      if (value !== undefined) rows.set(entry.key, value);
+    }
+  } catch (error) {
+    console.error("Could not read the site settings; using the defaults:", error);
+  }
+  return rows;
+}
+
+// resolveSettings(rows) -> Map<key, { value, changed }>
+export function resolveSettings(rows = new Map()) {
+  return new Map(SETTINGS.map((entry) => (rows.has(entry.key)
+    ? [entry.key, { value: rows.get(entry.key), changed: true }]
+    : [entry.key, { value: entry.default, changed: false }])));
+}
+
+// Per-request cache: one D1 read per request, however many callers ask.
+const requestCache = new WeakMap();
+
+export function settingStates(env, request = null) {
+  const key = request && typeof request === "object" ? request : null;
+  if (key && requestCache.has(key)) return requestCache.get(key);
+  const pending = readSettingRows(env).then(resolveSettings);
+  if (key) requestCache.set(key, pending);
+  return pending;
+}
+
+export function forgetSettingStates(request) {
+  if (request && typeof request === "object") requestCache.delete(request);
+}
+
+export async function getSetting(env, key, request = null) {
+  if (!BY_KEY.has(key)) throw new Error("Unknown setting: " + key);
+  return (await settingStates(env, request)).get(key).value;
+}
+
+// The public settings that differ from their default: { key: value }. The
+// page shell and GET /api/site carry this; the client falls back to the
+// registry default it mirrors (public/js/site-settings.js).
+export async function publicSettings(env, request = null) {
+  const states = await settingStates(env, request);
+  return Object.fromEntries(SETTINGS
+    .filter((entry) => entry.public && states.get(entry.key).changed)
+    .map((entry) => [entry.key, states.get(entry.key).value]));
+}

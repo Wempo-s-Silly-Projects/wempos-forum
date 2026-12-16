@@ -1,0 +1,172 @@
+// Copyright 2026 ItsWempo
+//
+// This file is part of Wempo's Forum.
+//
+// Wempo's Forum is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the
+// GNU Affero General Public License along with this program.  If not,
+// see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 ItsWempo
+
+// Site settings routes (docs/site-settings.md, Discourse-parity G1).
+//   GET /api/admin/settings   owner only: every category, every module switch
+//                             and every typed setting with its default,
+//                             current value and whether the owner changed it.
+//   PUT /api/admin/settings   owner only (CSRF): {key, value} saves one value;
+//                             {key, reset: true} puts it back to its default.
+// A module key is the module id; a typed setting key is its registry key.
+import { requireAdmin } from "./core/auth.mjs";
+import { nowSeconds } from "./core/crypto.mjs";
+import { HttpError, json, rateLimit, readJson, requireMutationApplied } from "./core/http.mjs";
+import {
+  MODULES, dependentsOf, forgetModuleStates, moduleById, moduleEnvName, moduleStates,
+} from "./core/modules.mjs";
+import {
+  SETTINGS, SETTING_CATEGORIES, cleanValue, encodeValue, forgetSettingStates, settingByKey, settingStates, storedKey,
+} from "./core/site-settings.mjs";
+import { ROLE_OWNER_DB } from "./core/roles.mjs";
+import { ACTIVE_BAN_SQL } from "./core/visibility.mjs";
+
+// Every write lands only while the caller is still an unbanned owner (stored
+// role literal; never user input), so a demotion or ban between the session
+// read and the write refuses through requireMutationApplied.
+const OWNER_SQL = "u.id = ? AND u.role = '" + ROLE_OWNER_DB + "' AND NOT " + ACTIVE_BAN_SQL("u.id");
+const OWNER_EXISTS = "EXISTS (SELECT 1 FROM users u WHERE " + OWNER_SQL + ")";
+
+const SAVE_MODULE_SQL =
+  "INSERT INTO instance_modules (id, enabled, updated_at, updated_by) " +
+  "SELECT ?, ?, ?, u.id FROM users u WHERE " + OWNER_SQL + " " +
+  "ON CONFLICT(id) DO UPDATE SET enabled = excluded.enabled, " +
+  "updated_at = excluded.updated_at, updated_by = excluded.updated_by";
+const RESET_MODULE_SQL = "DELETE FROM instance_modules WHERE id = ? AND " + OWNER_EXISTS;
+const SAVE_SETTING_SQL =
+  "INSERT INTO site_settings (key, value, updated_at) " +
+  "SELECT ?, ?, ? FROM users u WHERE " + OWNER_SQL + " " +
+  "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at";
+const RESET_SETTING_SQL = "DELETE FROM site_settings WHERE key = ? AND " + OWNER_EXISTS;
+
+const LOCKED_REASONS = new Set(["env", "setup"]);
+
+function moduleRow(module, state) {
+  return {
+    key: module.id,
+    kind: "module",
+    category: module.category,
+    type: "bool",
+    labelKey: module.labelKey,
+    descriptionKey: module.descriptionKey,
+    default: module.default === "on",
+    value: state.enabled,
+    changed: state.stored !== null && !module.readOnly,
+    locked: module.readOnly || LOCKED_REASONS.has(state.reason),
+    reason: state.reason,
+    envVar: module.envKill ?? moduleEnvName(module.id),
+    deps: [...module.deps],
+    dependents: dependentsOf(module.id),
+  };
+}
+
+function settingRow(entry, state) {
+  const row = {
+    key: entry.key,
+    kind: "setting",
+    category: entry.category,
+    type: entry.type,
+    labelKey: entry.labelKey,
+    descriptionKey: entry.descriptionKey,
+    default: entry.default,
+    value: state.value,
+    changed: state.changed,
+    locked: false,
+  };
+  if (entry.min !== undefined) Object.assign(row, { min: entry.min, max: entry.max });
+  if (entry.maxLength !== undefined) row.maxLength = entry.maxLength;
+  if (entry.choices) row.choices = [...entry.choices];
+  return row;
+}
+
+async function settingsPayload(env, request) {
+  const [modules, settings] = await Promise.all([moduleStates(env, request), settingStates(env, request)]);
+  const rows = [
+    ...MODULES.map((module) => moduleRow(module, modules.get(module.id))),
+    ...SETTINGS.map((entry) => settingRow(entry, settings.get(entry.key))),
+  ];
+  const used = new Set(rows.map((row) => row.category));
+  return {
+    categories: SETTING_CATEGORIES.filter((category) => used.has(category.id)),
+    settings: rows,
+  };
+}
+
+async function readAdminSettings(request, env) {
+  await requireAdmin(request, env, false);
+  await rateLimit(request, env, "read");
+  return json(await settingsPayload(env, request), 200, { "Cache-Control": "no-store" });
+}
+
+function parseChange(body) {
+  if (!body || typeof body !== "object" || Array.isArray(body) || typeof body.key !== "string") {
+    throw new HttpError(400, "send the setting's key and its new value.");
+  }
+  const reset = body.reset === true;
+  if (!reset && !Object.hasOwn(body, "value")) throw new HttpError(400, "send the new value, or reset: true.");
+  const module = moduleById(body.key);
+  if (module) return { module, reset, value: body.value };
+  const entry = settingByKey(body.key);
+  if (entry) return { entry, reset, value: body.value };
+  throw new HttpError(400, "that setting doesn't exist.");
+}
+
+async function moduleWrite(env, request, module, reset, value, userId) {
+  const state = (await moduleStates(env, request)).get(module.id);
+  if (module.readOnly || LOCKED_REASONS.has(state.reason)) {
+    throw new HttpError(400, "that one is set on the server, so change it there.");
+  }
+  if (reset) {
+    if (state.stored === null) return;
+    requireMutationApplied(await env.FORUM_DB.prepare(RESET_MODULE_SQL).bind(module.id, userId).run());
+    return;
+  }
+  if (typeof value !== "boolean") throw new HttpError(400, "send true or false for that setting.");
+  requireMutationApplied(await env.FORUM_DB.prepare(SAVE_MODULE_SQL)
+    .bind(module.id, value ? 1 : 0, nowSeconds(), userId).run());
+}
+
+async function settingWrite(env, request, entry, reset, value, userId) {
+  if (reset) {
+    if (!(await settingStates(env, request)).get(entry.key).changed) return;
+    requireMutationApplied(await env.FORUM_DB.prepare(RESET_SETTING_SQL).bind(storedKey(entry.key), userId).run());
+    return;
+  }
+  const clean = cleanValue(entry, value);
+  requireMutationApplied(await env.FORUM_DB.prepare(SAVE_SETTING_SQL)
+    .bind(storedKey(entry.key), encodeValue(entry, clean), nowSeconds(), userId).run());
+}
+
+async function saveAdminSetting(request, env) {
+  const session = await requireAdmin(request, env);
+  await rateLimit(request, env, "write");
+  const { module, entry, reset, value } = parseChange(await readJson(request));
+  if (module) await moduleWrite(env, request, module, reset, value, session.user.id);
+  else await settingWrite(env, request, entry, reset, value, session.user.id);
+  forgetModuleStates(request);
+  forgetSettingStates(request);
+  return json({ saved: true, ...(await settingsPayload(env, request)) });
+}
+
+export async function handleSiteSettingsRoutes(request, env, url, path, method) {
+  if (path !== "/api/admin/settings") return null;
+  if (method === "GET") return readAdminSettings(request, env);
+  if (method === "PUT") return saveAdminSetting(request, env);
+  throw new HttpError(405, "that method isn't supported.");
+}
