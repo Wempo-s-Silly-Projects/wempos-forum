@@ -27,7 +27,7 @@
 // limits, the caps, root-only, pagination, the page head and every cascade.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { makeEnv, makeLimiters } from "./helpers/d1.mjs";
 import { call, forgeSession, now, seedBan, seedPost, seedUser } from "./helpers/seed.mjs";
 import { FEED_PAGE_SIZE } from "../constants.mjs";
@@ -305,4 +305,32 @@ test("migration 0070 is CREATE-only and every reference cascades", () => {
   assert.ok(creates.length >= 3);
   for (const statement of creates) assert.match(statement, /IF NOT EXISTS/i, statement);
   for (const table of ["dm_message_reactions", "forum_tags", "thread_tags"]) assert.match(code, new RegExp("CREATE TABLE IF NOT EXISTS " + table));
+});
+
+// 2026-12-16 review of the restored tags. The schema cascade above stays, but
+// an admin deleting their own account must not take the forum's tags along.
+test("an admin deleting their account hands their tags to another admin", async () => {
+  const w = await world();
+  const mod = await seedUser(w.db, { username: "modmod", role: "moderator" });
+  const tag = Number(w.db.prepare(
+    "INSERT INTO forum_tags (slug, label, created_by, created_at) VALUES ('alpha', 'Alpha', ?, ?)",
+  ).run(mod, now()).lastInsertRowid);
+  tagOf(w, w.root, tag);
+  const res = await call(w.env, "/api/me/delete", { method: "POST", body: {}, session: forgeSession(w.db, mod) });
+  assert.equal(res.status, 200);
+  assert.equal(count(w.db, "users WHERE id = ?", mod), 0);
+  assert.equal(count(w.db, "forum_tags WHERE id = ? AND created_by = ?", tag, w.id.boss), 1, "the owner holds the tag now");
+  assert.equal(count(w.db, "thread_tags WHERE tag_id = ?", tag), 1, "the post keeps its tag");
+});
+
+test("no migration after 0070 drops or empties the tag tables (0101 stays a no-op)", () => {
+  const dir = new URL("../migrations/", import.meta.url);
+  const files = readdirSync(dir).filter((name) => /^\d{4}_.*\.sql$/.test(name) && Number(name.slice(0, 4)) > 70);
+  assert.ok(files.includes("0101_drop_thread_tags.sql") && files.includes("0106_restore_thread_tags.sql"));
+  for (const name of files) {
+    const sql = readFileSync(new URL(name, dir), "utf8").replace(/--.*$/gm, "");
+    assert.doesNotMatch(sql, /\b(DROP\s+TABLE(\s+IF\s+EXISTS)?|DELETE\s+FROM|ALTER\s+TABLE|UPDATE)\s+(forum_tags|thread_tags)\b/i, name);
+  }
+  const noop = readFileSync(new URL("0101_drop_thread_tags.sql", dir), "utf8").replace(/--.*$/gm, "").trim();
+  assert.equal(noop, "SELECT 1;");
 });

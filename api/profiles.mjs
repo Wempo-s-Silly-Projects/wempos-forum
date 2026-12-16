@@ -561,6 +561,9 @@ async function handlePasswordChangeRoute(request, env, url, path, method) {
 // everything the account owns is removed, then the user row ends the batch so
 // the remaining SET NULL actions (bans the user created, reports they
 // resolved) rewrite those actor columns without the row present.
+const TAG_HEIR_SQL =
+  "SELECT id FROM users WHERE id != ? AND role IN ('admin', 'moderator') ORDER BY (role = 'admin') DESC, id LIMIT 1";
+
 export function accountDeletionStatements(db, userId, { archiveReason, deletedAt, deletedByUserId = userId, deletedByName = null } = {}) {
   // Accountability archive (v2.4.1): everything that will vanish goes to
   // post_archive FIRST, in the same atomic batch — the account's own posts
@@ -596,6 +599,13 @@ export function accountDeletionStatements(db, userId, { archiveReason, deletedAt
     db.prepare("DELETE FROM known_ips WHERE user_id = ?").bind(userId),
     db.prepare("DELETE FROM bans WHERE user_id = ?").bind(userId),
     db.prepare("DELETE FROM sessions WHERE user_id = ?").bind(userId),
+    // Tags (0070) cascade off their creator. They belong to the forum, not to
+    // whoever typed them in, so an admin's tags move to another admin (the
+    // owner first) before the row goes. With nobody to take them they cascade.
+    db.prepare(
+      "UPDATE forum_tags SET created_by = (" + TAG_HEIR_SQL + ") " +
+      "WHERE created_by = ? AND EXISTS (" + TAG_HEIR_SQL + ")",
+    ).bind(userId, userId, userId),
     db.prepare("DELETE FROM users WHERE id = ?").bind(userId),
   ];
 }
