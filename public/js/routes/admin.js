@@ -60,6 +60,7 @@ import {
 import { createSettingsPanel } from "../desk/settings.js";
 import { createCasesPanel, createReleaseHoldsForm } from "../desk/cases.js";
 import { threadLockPath } from "../thread-lock.js";
+import { askPinOptions, pinOptionsOn } from "../pin-options.js";
 import { focusPageHeading } from "../focus-utils.js";
 
 // The desk (v4.2 redesign): /admin is a section-routed panel — a sidebar rail
@@ -618,6 +619,15 @@ export const ACTIONS = {
     // Pinned (C5): the mod desk's pin/unpin — POST to the admin route and
     // re-render; the payload's pinnedAt decides which control each card shows.
     "thread-pin": async (button) => {
+      if (pinOptionsOn(document)) {
+        // Pin options (A4): an end date and a scope, then one PUT.
+        const options = askPinOptions(window);
+        if (!options) return;
+        if (options.error) return setMessage(options.error, true);
+        await api("/api/admin/threads/" + button.dataset.postId + "/pin-options", { method: "PUT", body: options });
+        await state.renderRoute(state.activeRoute);
+        return setMessage(t("admin.msg.threadPinned"));
+      }
       await api("/api/admin/threads/" + button.dataset.postId + "/pin", { method: "POST" });
       await state.renderRoute(state.activeRoute);
       setMessage(t("admin.msg.threadPinned"));

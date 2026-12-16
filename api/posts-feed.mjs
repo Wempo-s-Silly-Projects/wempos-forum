@@ -54,6 +54,8 @@ import { canViewPost } from "./core/visibility.mjs";
 import { FEED_PAGE_SIZE } from "../constants.mjs";
 import { maskedExcerpt } from "./core/spoilers.mjs";
 import { unlistedFilterSql } from "./core/unlisted.mjs";
+import { effectivePinnedSql, withEffectivePin } from "./core/pin-options.mjs";
+import { scheduleAutoUnpin } from "./pin-options.mjs";
 
 export { POST_SELECT };
 
@@ -236,7 +238,12 @@ export function unansweredSql(viewer) {
 
 export async function listRootPosts(env, viewer, options = {}) {
   const viewerId = viewer ? viewer.id : null;
-  let sql = POST_SELECT + "WHERE p.parent_id IS NULL AND p.visibility = 'public' AND " +
+  // Pin options (A4): the activity feed sorts, pages and shows the
+  // effective pin (lapsed, board-only on home, or unpinned for this viewer
+  // reads as unpinned); with the module off it is plain p.pinned_at.
+  const pinned = effectivePinnedSql(viewer, !options.board);
+  const select = options.byActivity ? withEffectivePin(POST_SELECT, pinned) : POST_SELECT;
+  let sql = select + "WHERE p.parent_id IS NULL AND p.visibility = 'public' AND " +
     banFilterSql("p") + unlistedFilterSql("p.id", viewer) + " ";
   const values = [viewerId || -1];
   // Blocks (v4.4): both directions drop from every list — the pairs hide
@@ -262,10 +269,10 @@ export async function listRootPosts(env, viewer, options = {}) {
     }
     // The cursor's pinned rank mirrors the leading ORDER BY key.
     if (cursor && cursor.rank === 0) {
-      sql += "AND ((p.pinned_at IS NOT NULL AND (p.last_activity_at < ? OR (p.last_activity_at = ? AND p.id < ?))) OR p.pinned_at IS NULL) ";
+      sql += "AND ((" + pinned + " IS NOT NULL AND (p.last_activity_at < ? OR (p.last_activity_at = ? AND p.id < ?))) OR " + pinned + " IS NULL) ";
       values.push(cursor.seconds, cursor.seconds, cursor.id);
     } else if (cursor && cursor.rank === 1) {
-      sql += "AND p.pinned_at IS NULL AND (p.last_activity_at < ? OR (p.last_activity_at = ? AND p.id < ?)) ";
+      sql += "AND " + pinned + " IS NULL AND (p.last_activity_at < ? OR (p.last_activity_at = ? AND p.id < ?)) ";
       values.push(cursor.seconds, cursor.seconds, cursor.id);
     }
     // Categories (v3.1): a board param scopes the activity feed to that
@@ -276,7 +283,7 @@ export async function listRootPosts(env, viewer, options = {}) {
       sql += "AND p.board = ? ";
       values.push(options.board);
     }
-    sql += "ORDER BY (p.pinned_at IS NULL) ASC, p.last_activity_at DESC, p.id DESC LIMIT " + (FEED_PAGE_SIZE + 1);
+    sql += "ORDER BY (" + pinned + " IS NULL) ASC, p.last_activity_at DESC, p.id DESC LIMIT " + (FEED_PAGE_SIZE + 1);
     const result = await env.FORUM_DB.prepare(sql).bind(...values).all();
     const rows = result.results || [];
     const hasMore = rows.length > FEED_PAGE_SIZE;
@@ -581,6 +588,7 @@ export async function handlePostDetailRoute(request, env, url, path, method, ctx
       scheduleViewIncrement(env, ctx, postId);
       row.view_count = Number(row.view_count || 0) + 1;
     }
+    scheduleAutoUnpin(env, ctx, request, row, viewer);
     // Depth annotation: this post is a root when parent_id is null, else a
     // level-1 reply; its direct replies are one level deeper.
     const detailDepth = row.parent_id ? 1 : 0;

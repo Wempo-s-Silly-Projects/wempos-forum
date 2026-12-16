@@ -182,6 +182,14 @@ export const MODULES = Object.freeze([
     descriptionKey: "modules.desc.unlist", default: MODULE_OFF, client: true, optIn: true,
     paths: Object.freeze([/^\/api\/admin\/threads\/\d+\/unlist$/]),
   }),
+  // Pin options (Discourse-parity A4): pin until a date, pin in one board
+  // only, and unpin after reading (automatically_unpin_topics). Off by
+  // default (api/pin-options.mjs, api/core/pin-options.mjs).
+  entry({
+    id: "pin-options", category: "basic", labelKey: "modules.label.pinOptions",
+    descriptionKey: "modules.desc.pinOptions", default: MODULE_OFF, client: true, optIn: true,
+    paths: Object.freeze([/^\/api\/admin\/threads\/\d+\/pin-options$/, /^\/api\/threads\/\d+\/pin-clear$/]),
+  }),
   // About page (Discourse-parity D12, Discourse's /about): the blurb, the
   // staff list and public numbers (api/about.mjs, /about). Off by default.
   entry({

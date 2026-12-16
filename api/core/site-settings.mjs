@@ -116,6 +116,13 @@ export const SETTINGS = Object.freeze([
     key: "topic_post_like_heat_high", category: "posting", type: SETTING_TYPES.FLOAT, default: 0, min: 0, max: 1000,
     labelKey: "siteSettings.label.likeHeatHigh", descriptionKey: "siteSettings.desc.likeHeat", public: true,
   }),
+  // Discourse automatically_unpin_topics (A4, pin-options module): opening a
+  // pinned post unpins it for that reader. On by default like Discourse;
+  // does nothing while the module is off.
+  setting({
+    key: "automatically_unpin_topics", category: "posting", type: SETTING_TYPES.BOOL, default: true,
+    labelKey: "siteSettings.label.automaticallyUnpinTopics", descriptionKey: "siteSettings.desc.automaticallyUnpinTopics",
+  }),
   // Discourse allow_users_to_hide_profile (D8): members may hide their
   // profile from everyone but staff (api/core/hidden-profile.mjs). Public so
   // the settings page knows to offer the switch.

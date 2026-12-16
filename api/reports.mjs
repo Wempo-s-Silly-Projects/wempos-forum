@@ -24,6 +24,7 @@
 // spec's seam), and the two review-desk post actions ruled into this module
 // (thread pin/unpin and the hidden-posts desk page — see the plan's
 // rulings). All bodies moved verbatim from their sources.
+import { clearPinRows } from "./core/pin-options.mjs";
 import { applyWordFilter } from "./filter.mjs";
 import { filterWords } from "./filterstore.mjs";
 import { assertNotBanned, requireStaff, requireUser } from "./core/auth.mjs";
@@ -229,6 +230,9 @@ async function handleThreadPinRoute(request, env, url, path, method) {
     }
     throw new HttpError(409, "this post isn't pinned.");
   }
+  // Pin options (A4): an unpin drops the end date, board scope and every
+  // "unpin for me", so a later pin starts clean.
+  await clearPinRows(db, threadId);
   return json({ ok: true, pinned: false });
 }
 // Hidden posts (v3.0.1, the nuke): the mod-only page. Lists every post

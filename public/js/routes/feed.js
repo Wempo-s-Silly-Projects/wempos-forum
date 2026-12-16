@@ -672,6 +672,13 @@ export const ACTIONS = {
   },
   // Mute a thread (v5.46.0): idempotent both ways server-side; the re-render
   // refetches viewerMuted rather than trusting the click.
+  // Pin options (A4): unpin this post for me; re-render so the card drops
+  // back into the feed's normal order.
+  "pin-clear": async (button) => {
+    await api("/api/threads/" + button.dataset.postId + "/pin-clear", { method: "POST" });
+    await state.renderRoute(state.activeRoute);
+    setMessage(t("pinOptions.cleared"));
+  },
   "toggle-thread-mute": async (button) => {
     const muted = button.dataset.muted === "1";
     await api("/api/posts/" + button.dataset.postId + "/mute", {

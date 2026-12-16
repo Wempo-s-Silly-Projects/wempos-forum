@@ -50,6 +50,7 @@ import { addPreviewButtons } from "./link-preview.js";
 import { installLinkGuard } from "./link-safety.js";
 import { BANNER_MODULE, bannerPostId } from "./banner.js";
 import { siteModuleOptedIn } from "./site-modules.js";
+import { createPinClearButton } from "./pin-options.js";
 import { cakedayOn, createCakedayBadge } from "./cakeday.js";
 import { applyHeat, likeHeat, viewHeat } from "./heat.js";
 
@@ -701,6 +702,9 @@ export const createPostCard = (post, document, currentUser = null) => {
     expandButton.setAttribute("aria-expanded", "false");
     actions.append(expandButton);
   }
+  // Pin options (A4, opt-in): members can unpin a pinned post for themselves.
+  const pinClear = createPinClearButton(document, post, currentUser);
+  if (pinClear) actions.append(pinClear);
   // Pinning (C5): mods and admins get the pin/unpin control on ROOT
   // cards only (the server's gate is the desk idiom; the same roles and the
   // same root-only rule the client mirrors). The payload's pinnedAt picks the
