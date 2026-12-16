@@ -162,10 +162,30 @@ test("JavaScript modules revalidate online to prevent mixed-build exports; other
   await worker.fire("fetch", get("/styles.css"));
   await worker.fire("fetch", get("/styles.css"));
   assert.equal(fetched, 3, "non-script assets remain cache-first");
-  await worker.fire("fetch", get("/locales/fr.json"));
+  await worker.fire("fetch", script("/locales/fr.json"));
   await worker.fire("fetch", get("/icons/odd.svg"));
   const store = worker.caches.stores.get("forum-static-" + BUILD);
   assert.deepEqual([...store.keys()], [`${ORIGIN}/js/app.js`, `${ORIGIN}/styles.css`]);
+});
+
+test("translations revalidate online too, so a new build never paints an old build's strings", async () => {
+  const modes = [];
+  let online = true;
+  const worker = loadWorker({
+    fetchImpl: async (request) => {
+      if (!online) throw new TypeError("offline");
+      modes.push(request.cache);
+      return new Response(`{"v":${modes.length}}`, { headers: { "Content-Type": "application/json" } });
+    },
+  });
+  const first = await worker.fire("fetch", script("/locales/en.json"));
+  assert.equal(await first.text(), '{"v":1}');
+  const second = await worker.fire("fetch", script("/locales/en.json"));
+  assert.equal(await second.text(), '{"v":2}', "a cached copy never wins over the network");
+  assert.deepEqual(modes, ["no-cache", "no-cache"], "locale fetches bypass the browser HTTP cache");
+  online = false;
+  const offline = await worker.fire("fetch", script("/locales/en.json"));
+  assert.equal(await offline.text(), '{"v":2}', "the last copy is kept for offline use");
 });
 
 test("registration waits for a build stamp and versions the worker URL with it", async () => {
