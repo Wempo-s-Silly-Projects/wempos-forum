@@ -77,7 +77,7 @@ async function setupRequired(env) {
 }
 
 // Accounts v2: every account created from here on (first owner and new
-// sign-ups) is born v2; only rows that predate migration 0101 are legacy.
+// sign-ups) is born v2; only rows that predate migration 0102 are legacy.
 async function storeUser(env, credentials, role = "member") {
   // role arrives in the PUBLIC vocabulary; users.role stores the frozen
   // pre-rename values, so translate on the way in (v3.1 rename).

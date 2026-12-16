@@ -75,8 +75,11 @@ export async function handleAccountsV2Routes(request, env, url, path, method) {
     const db = env.FORUM_DB;
     const results = await db.batch([
       db.prepare(
+        // account_version = 1 keeps this a one-time flip: if another tab's
+        // upgrade lands first, this write changes nothing instead of
+        // replacing the password that tab just set.
         "UPDATE users SET password_salt = ?, password_hash = ?, account_version = 2, accounts_v2_at = ? " +
-          "WHERE id = ? AND NOT EXISTS (" +
+          "WHERE id = ? AND account_version = 1 AND NOT EXISTS (" +
           "SELECT 1 FROM bans WHERE user_id = ? AND revoked_at IS NULL " +
           "AND (expires_at IS NULL OR expires_at > ?))",
       ).bind(password.salt, password.hash, now, session.user.id, session.user.id, now),
@@ -85,6 +88,12 @@ export async function handleAccountsV2Routes(request, env, url, path, method) {
           "SELECT 1 FROM users WHERE id = ? AND password_salt = ? AND password_hash = ?)",
       ).bind(session.user.id, session.tokenHash, session.user.id, password.salt, password.hash),
     ]);
+    // Nothing written: either the other upgrade won (settle quietly, same
+    // as the already-upgraded answer above) or a ban landed (the shared 403).
+    if (Number(results[0]?.meta?.changes) !== 1 &&
+      (await readAccountVersion(env, session.user.id)) === ACCOUNT_VERSION_V2) {
+      return json(accountsV2Status(ACCOUNT_VERSION_V2, now));
+    }
     requireMutationApplied(results[0]);
     return json(accountsV2Status(ACCOUNT_VERSION_V2, now));
   }

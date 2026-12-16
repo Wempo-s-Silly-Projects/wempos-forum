@@ -38,7 +38,7 @@ export const ACCOUNTS_V2_REQUIRED_MESSAGE =
 export const ACCOUNTS_V2_SAME_PASSWORD_MESSAGE =
   "pick a new password that's different from your current one.";
 
-// accountVersion(row) -> 1 or 2. Rows read before migration 0101 (or a
+// accountVersion(row) -> 1 or 2. Rows read before migration 0102 (or a
 // projection that leaves the column out) count as legacy.
 export function accountVersion(value) {
   return Number(value) === ACCOUNT_VERSION_V2 ? ACCOUNT_VERSION_V2 : ACCOUNT_VERSION_LEGACY;
@@ -67,9 +67,11 @@ export async function readAccountVersion(env, userId) {
 // requireAccountsV2(env, session) — call it in any route that ships a
 // v2-only feature, after requireUser / requireSignedInRead. Before the
 // deadline every account passes (that's the migration window); after it, a
-// legacy account gets a 403 with code accounts_v2_required.
+// legacy account gets a 403 with code accounts_v2_required. It fails closed:
+// with no signed-in user it answers the usual 401 at any time, so a route
+// that forgets requireUser can't hand a v2-only feature to a guest.
 export async function requireAccountsV2(env, session, now = nowSeconds()) {
-  if (!session?.user) return;
+  if (!session?.user) throw new HttpError(401, "sign in to do that!");
   if (now < ACCOUNTS_V2_DEADLINE) return;
   if ((await readAccountVersion(env, session.user.id)) === ACCOUNT_VERSION_V2) return;
   // A plain coded error: the worker's codedErrorReply adds

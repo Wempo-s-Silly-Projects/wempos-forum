@@ -155,7 +155,41 @@ test("requireAccountsV2: everyone passes before the deadline; after it only v2 d
     (error) => error.status === 403 && /Accounts v2/.test(error.message));
   db.prepare("UPDATE users SET account_version = 2 WHERE id = ?").run(alice);
   await requireAccountsV2(env, session, ACCOUNTS_V2_DEADLINE + 86400);
-  await requireAccountsV2(env, null, ACCOUNTS_V2_DEADLINE);
+});
+
+test("requireAccountsV2 fails closed: no signed-in user never passes, before or after the deadline", async () => {
+  for (const when of [ACCOUNTS_V2_DEADLINE - 1, ACCOUNTS_V2_DEADLINE]) {
+    for (const session of [null, undefined, {}, { user: null }]) {
+      await assert.rejects(() => requireAccountsV2(env, session, when), (error) => error.status === 401);
+    }
+  }
+});
+
+test("the gate's 403 reaches the client with code accounts_v2_required", async () => {
+  const { codedErrorReply } = await import("../api/core/error-codes.mjs");
+  const error = await requireAccountsV2(env, { user: { id: alice } }, ACCOUNTS_V2_DEADLINE).catch((e) => e);
+  const res = codedErrorReply(error, "test:");
+  assert.equal(res.status, 403);
+  assert.equal((await res.json()).code, "accounts_v2_required");
+});
+
+test("two upgrades racing: the first one wins, the second settles without overwriting the password", async () => {
+  const other = forgeSession(db, alice);
+  const realBatch = env.FORUM_DB.batch.bind(env.FORUM_DB);
+  // The other tab's upgrade lands between this request's checks and its write.
+  env.FORUM_DB.batch = async (statements) => {
+    env.FORUM_DB.batch = realBatch;
+    db.prepare("UPDATE users SET password_salt = 'winner-salt', password_hash = 'winner-hash', " +
+      "account_version = 2, accounts_v2_at = 5 WHERE id = ?").run(alice);
+    return realBatch(statements);
+  };
+  const res = await upgrade(sA, { currentPassword: OLD_PASSWORD, newPassword: NEW_PASSWORD });
+  assert.equal(res.status, 200, await res.clone().text());
+  assert.equal((await res.json()).version, 2);
+  const row = db.prepare("SELECT password_salt, password_hash, accounts_v2_at FROM users WHERE id = ?").get(alice);
+  assert.deepEqual({ ...row }, { password_salt: "winner-salt", password_hash: "winner-hash", accounts_v2_at: 5 });
+  // The loser changed nothing, so it signs nobody out either.
+  assert.equal((await call(env, "/api/me/accounts-v2", { session: other })).status, 200);
 });
 
 // --- client ------------------------------------------------------------------

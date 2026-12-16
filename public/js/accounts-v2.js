@@ -43,8 +43,9 @@ export function daysLeft(deadlineSeconds, nowMs = Date.now()) {
   return Math.ceil(ms / 86_400_000);
 }
 
-// deadlineDate(deadlineSeconds, locale) -> "February 1, 2027" in the reader's
-// language, shown in US Eastern so every reader sees the same day.
+// deadlineDate(deadlineSeconds, locale) -> the last full day to upgrade
+// ("January 31, 2027") in the reader's language: one second before the
+// deadline, shown in US Eastern so every reader sees the same day.
 export function deadlineDate(deadlineSeconds, locale = currentLocale()) {
   const date = new Date(Number(deadlineSeconds) * 1000 - 1000);
   try {
