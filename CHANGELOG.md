@@ -58,6 +58,15 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 - The CAPTCHA runs once in front of pages and signed-out API calls. Forms
   (sign-in, new post, reply) no longer carry their own check.
 - Deploys build Anubis first, so the build machine needs Go.
+- **Settings** opens as tabs: profile, account, security, two-factor,
+  appearance, fun stuff, notifications, people and moderation. Desktop has a
+  tab list on the left; phones get a scrolling row that keeps the open tab
+  in view. The open tab is in the address, so `/?settings=security` links
+  straight to it. The old jump list is gone.
+- Pages load faster: the first reads start before the app's code arrives,
+  the boot modules are fetched in one wave, the footer and the typed home
+  headline no longer shift the page, and a post's page reads its first post
+  alongside the forum's branding.
 
 ### Removed
 
