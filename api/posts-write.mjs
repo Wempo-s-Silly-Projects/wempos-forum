@@ -38,6 +38,7 @@ import { mentionFanOutStatements } from "./mentions.mjs";
 import { followerFanOutStatements } from "./follows.mjs";
 import { archivePostRowsStatement } from "./core/archive.mjs";
 import { assertCanPublish, assertNotBanned, readSession, requireUser } from "./core/auth.mjs";
+import { isAdminOrOwner } from "./core/roles.mjs";
 import { nowSeconds, sha256Hex } from "./core/crypto.mjs";
 import { HttpError, isMultipartRequest, json, rateLimit, readJson, requireMutationApplied, requiredText } from "./core/http.mjs";
 import { normalizeBodyText } from "./core/text.mjs";
@@ -277,7 +278,10 @@ export async function handlePostCreateRoute(request, env, url, path, method) {
       throw new HttpError(410, "this already went through, but that post has been deleted since.");
     }
     const isMultipart = isMultipartRequest(request);
-    const { fields, files, gifIds, gifEntries } = await readComposedBody(request, env, { replayPostId: priorIdempotent ? Number(priorIdempotent.id) : null });
+    const { fields, files, gifIds, gifEntries } = await readComposedBody(request, env, {
+      replayPostId: priorIdempotent ? Number(priorIdempotent.id) : null,
+      autoApprove: isAdminOrOwner(session.user.role),
+    });
     if (files.length + gifIds.length > MAX_ATTACHMENT_FILES) {
       throw new HttpError(400, "Attach up to " + MAX_ATTACHMENT_FILES + " images and GIFs.");
     }

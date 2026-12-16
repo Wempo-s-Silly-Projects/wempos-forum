@@ -146,8 +146,11 @@ export async function readComposedBody(request, env, options = {}) {
       // junk appended dedups to the same canonical hash.
       const hash = await sha256Hex(clean);
       const canonical = await lookupCanonicalByHash(env.FORUM_DB, hash);
+      // options.autoApprove: the author is an admin or the owner, so the
+      // upload skips the review queue (insertAttachments still refuses
+      // approval for a revoked hash).
       files.push({
-        mime, bytes: clean, hash, preApproved: Boolean(canonical),
+        mime, bytes: clean, hash, preApproved: Boolean(canonical) || options.autoApprove === true,
         width: inspected.width, height: inspected.height,
       });
     } else if (name === GIF_FIELD) {

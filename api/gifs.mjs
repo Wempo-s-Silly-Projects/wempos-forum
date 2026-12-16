@@ -26,6 +26,7 @@
 // returns the EXISTING gif instead of new storage). Posts attach approved
 // gifs by reference — no byte copies; use_count tracks popularity.
 import { assertCanPublish, assertNotBanned, readSession, requireStaff, requireUser } from "./core/auth.mjs";
+import { isAdminOrOwner } from "./core/roles.mjs";
 import { nowSeconds } from "./core/crypto.mjs";
 import { HttpError, isMultipartRequest, json, rateLimit, readLimitedBody } from "./core/http.mjs";
 import {
@@ -161,22 +162,33 @@ export async function handleGifUploadRoute(request, env, path, method) {
   }
   const id = crypto.randomUUID();
   const now = nowSeconds();
+  // Admins and the owner skip the review queue: their upload lands approved,
+  // unless an admin revoked these exact bytes earlier (that stays a desk call).
+  const autoApprove = isAdminOrOwner(session.user.role);
   const statements = [
     db.prepare(
       "INSERT INTO gifs (id, hash, uploader_id, mime, status, version, created_at) " +
-      "VALUES (?, ?, ?, ?, 'pending', ?, ?)",
-    ).bind(id, hash, session.user.id, mime, createAvatarVersion(), now),
+      "SELECT ?, ?, ?, ?, CASE WHEN ? = 1 AND NOT EXISTS (" +
+      "SELECT 1 FROM revoked_attachment_hashes r WHERE r.hash = ?) THEN 'approved' ELSE 'pending' END, ?, ?",
+    ).bind(id, hash, session.user.id, mime, autoApprove ? 1 : 0, hash, createAvatarVersion(), now),
     ...gifChunkInsertStatements(db, id, bytes),
   ];
   const dimensions = imageDimensionsStatement(db, hash, inspected);
   if (dimensions) statements.push(dimensions);
-  await db.batch(statements);
+  try {
+    await db.batch(statements);
+  } catch (error) {
+    // Only an admin's approved insert can trip the UNIQUE approved-hash index
+    // (a twin got approved since the lookup above): converge on that twin.
+    const twin = autoApprove ? await approvedGifByHash(db, hash) : null;
+    if (!twin) throw error;
+    return json({ id: twin.id, reuse: true });
+  }
+  const inserted = await db.prepare("SELECT status FROM gifs WHERE id = ? LIMIT 1").bind(id).first();
+  if (inserted?.status === "approved") return json({ id, reuse: false, approved: true }, 201);
   // Close the race where an approved twin appears between the first lookup
   // and the pending insert. Approval itself also handles the remaining race.
-  const approvedAfterInsert = await db.prepare(
-    "SELECT id FROM gifs WHERE hash = ? AND status = 'approved' " +
-      "AND NOT EXISTS (SELECT 1 FROM revoked_attachment_hashes r WHERE r.hash = gifs.hash) LIMIT 1",
-  ).bind(hash).first();
+  const approvedAfterInsert = await approvedGifByHash(db, hash);
   if (approvedAfterInsert) {
     await db.batch([
       db.prepare("DELETE FROM gif_chunks WHERE gif_id = ?").bind(id),
@@ -185,6 +197,13 @@ export async function handleGifUploadRoute(request, env, path, method) {
     return json({ id: approvedAfterInsert.id, reuse: true });
   }
   return json({ id, reuse: false }, 201);
+}
+
+function approvedGifByHash(db, hash) {
+  return db.prepare(
+    "SELECT id FROM gifs WHERE hash = ? AND status = 'approved' " +
+      "AND NOT EXISTS (SELECT 1 FROM revoked_attachment_hashes r WHERE r.hash = gifs.hash) LIMIT 1",
+  ).bind(hash).first();
 }
 
 function gifChunkInsertStatements(db, id, bytes) {

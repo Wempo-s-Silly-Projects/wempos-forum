@@ -415,7 +415,8 @@ async function uploadCommunityGif(input) {
     upload.append("gif", prepared, prepared.name);
     const result = await api("/api/gifs", { method: "POST", body: upload });
     const form = connectedComposer(activeGifComposerForm);
-    if (result.reuse && form) {
+    // reuse: already in the library; approved: an admin's upload went live.
+    if ((result.reuse || result.approved) && form) {
       const { added } = addGifsToComposer(form, [result.id]);
       renderComposerGifStrip(form);
       if (added.length) {
@@ -428,7 +429,7 @@ async function uploadCommunityGif(input) {
     } else {
       setMessage(result.reuse
         ? t("composer.gifAlreadyApproved")
-        : t("composer.gifSubmitted"));
+        : result.approved ? t("composer.gifAddedToLibrary") : t("composer.gifSubmitted"));
     }
   } finally {
     input.value = "";

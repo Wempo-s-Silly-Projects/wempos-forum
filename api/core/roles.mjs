@@ -34,3 +34,11 @@ const PUBLIC_ROLE_BY_STORED = { member: "member", moderator: "admin", admin: "ow
 export function publicRole(value) {
   return PUBLIC_ROLE_BY_STORED[value] || value;
 }
+
+// Auto-approve (2026-12-16 owner ask): an admin or the owner never waits on
+// another admin. Content they submit to a review queue (their avatar, custom
+// CSS, GIF library uploads, post/reply attachments) goes live at intake.
+// Takes a PUBLIC role (session.user.role), never a raw users.role value.
+export function isAdminOrOwner(role) {
+  return role === "admin" || role === "owner";
+}

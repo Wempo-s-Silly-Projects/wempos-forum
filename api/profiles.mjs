@@ -31,7 +31,7 @@ import { nowSeconds } from "./core/crypto.mjs";
 import { HttpError, json, parseJsonSafely, rateLimit, readJson, readLimitedBody, requestContentType, requireMutationApplied } from "./core/http.mjs";
 import { normalizeBodyText } from "./core/text.mjs";
 import { hashPassword, isValidPassword, verifyPassword } from "./core/passwords.mjs";
-import { publicRole } from "./core/roles.mjs";
+import { isAdminOrOwner, publicRole } from "./core/roles.mjs";
 import { publicChainSql } from "./core/visibility.mjs";
 import { normalizeBannerColor, normalizeProfileAccent, normalizeProfileColorInput, PROFILE_ACCENTS, PROFILE_BANNER_COLORS, normalizeSocialHandle, SOCIAL_PLATFORMS, socialsFromRow, userByUsernameKey } from "./core/shapers.mjs";
 import { applyWordFilter, containsFilteredWord, normalizeUsernameForFilter } from "./filter.mjs";
@@ -353,6 +353,16 @@ async function handleCssSetRoute(request, env, url, path, method) {
   const hasApproved = await env.FORUM_DB.prepare(
     "SELECT approved_css FROM users WHERE id = ? LIMIT 1",
   ).bind(session.user.id).first();
+  // Admins and the owner skip the review queue: the sheet becomes the
+  // approved css right away (same columns the desk's approve writes).
+  if (isAdminOrOwner(session.user.role)) {
+    await env.FORUM_DB.batch([
+      env.FORUM_DB.prepare(
+        "UPDATE users SET approved_css = ?, pending_css = NULL, pending_css_version = NULL, css_status = 'approved' WHERE id = ?",
+      ).bind(cssText, session.user.id),
+    ]);
+    return json({ pending: null, approved: true, serving: "approved" });
+  }
   const submissionVersion = crypto.randomUUID();
   await env.FORUM_DB.batch([
     env.FORUM_DB.prepare(

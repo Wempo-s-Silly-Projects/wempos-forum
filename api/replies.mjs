@@ -46,6 +46,7 @@ import {
   throwIfArchivedIdempotencyKey,
 } from "./posts-write.mjs";
 import { assertCanPublish, readSession, requireUser } from "./core/auth.mjs";
+import { isAdminOrOwner } from "./core/roles.mjs";
 import { nowSeconds } from "./core/crypto.mjs";
 import { HttpError, isMultipartRequest, json, rateLimit, requiredText } from "./core/http.mjs";
 import { normalizeBodyText } from "./core/text.mjs";
@@ -110,7 +111,10 @@ export async function handleReplyCreateRoute(request, env, url, path, method) {
     const targetId = Number(replyMatch[1]);
     if (!Number.isSafeInteger(targetId) || targetId < 1) throw new HttpError(404, "couldn't find that post.");
     const isMultipart = isMultipartRequest(request);
-    const { fields, files, gifIds, gifEntries } = await readComposedBody(request, env, { replayPostId: priorIdempotent ? Number(priorIdempotent.id) : null });
+    const { fields, files, gifIds, gifEntries } = await readComposedBody(request, env, {
+      replayPostId: priorIdempotent ? Number(priorIdempotent.id) : null,
+      autoApprove: isAdminOrOwner(session.user.role),
+    });
     if (files.length + gifIds.length > MAX_ATTACHMENT_FILES) {
       throw new HttpError(400, "Attach up to " + MAX_ATTACHMENT_FILES + " images and GIFs.");
     }

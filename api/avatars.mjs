@@ -24,6 +24,7 @@
 // here (queue + resolve + approve/reject routes, from moderation.mjs). All
 // bodies moved verbatim; sources re-import through this module.
 import { assertCanPublish, assertNotBanned, readSession, requireStaff, requireUser } from "./core/auth.mjs";
+import { isAdminOrOwner } from "./core/roles.mjs";
 import { nowSeconds } from "./core/crypto.mjs";
 import { HttpError, isMultipartRequest, json, rateLimit, readJson, readLimitedBody, requireMutationApplied } from "./core/http.mjs";
 import { blobToUint8Array, createAvatarVersion, imageResponse, inspectImageUpload, sniffImageMime } from "./core/images.mjs";
@@ -106,22 +107,31 @@ async function handleAvatarUploadRoute(request, env, url, path, method) {
     const clean = inspected.bytes;
     const updatedAt = nowSeconds();
     const avatarVersion = createAvatarVersion();
-    // Uploads always land in the pending mirror set: any previously approved
-    // avatar keeps serving publicly until a mod approves this upload.
+    // Uploads land in the pending mirror set: any previously approved
+    // avatar keeps serving publicly until an admin approves this upload.
     // Re-uploading while pending replaces the pending bytes in place. The
     // schema CHECKs keep avatar_status='pending' and the pending set all-or-
     // nothing within this single statement's write.
-    const result = await db.prepare(
-      "UPDATE users SET pending_avatar_mime = ?, pending_avatar_data = ?, " +
-        "pending_avatar_updated_at = ?, pending_avatar_version = ?, avatar_status = 'pending' " +
-        "WHERE id = ? AND NOT EXISTS (" +
-        "SELECT 1 FROM bans WHERE user_id = ? AND revoked_at IS NULL " +
-        "AND (expires_at IS NULL OR expires_at > ?))",
+    // Admins and the owner skip the queue: their upload is written straight
+    // into the approved set (and any stale pending set is cleared) in the
+    // same single statement, so the mirror-set CHECKs still hold.
+    const autoApprove = isAdminOrOwner(session.user.role);
+    const banGuard = "WHERE id = ? AND NOT EXISTS (" +
+      "SELECT 1 FROM bans WHERE user_id = ? AND revoked_at IS NULL " +
+      "AND (expires_at IS NULL OR expires_at > ?))";
+    const result = await db.prepare(autoApprove
+      ? "UPDATE users SET avatar_mime = ?, avatar_data = ?, " +
+        "avatar_updated_at = ?, avatar_version = ?, " +
+        "pending_avatar_mime = NULL, pending_avatar_data = NULL, " +
+        "pending_avatar_updated_at = NULL, pending_avatar_version = NULL, " +
+        "avatar_status = 'approved' " + banGuard
+      : "UPDATE users SET pending_avatar_mime = ?, pending_avatar_data = ?, " +
+        "pending_avatar_updated_at = ?, pending_avatar_version = ?, avatar_status = 'pending' " + banGuard,
     ).bind(mime, clean, updatedAt, avatarVersion, session.user.id, session.user.id, nowSeconds()).run();
     requireMutationApplied(result);
     return json({
       avatarUrl: "/api/avatars/" + session.user.id + "?v=" + avatarVersion,
-      avatarStatus: "pending",
+      avatarStatus: autoApprove ? "approved" : "pending",
     });
   }
   return null;

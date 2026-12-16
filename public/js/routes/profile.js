@@ -554,7 +554,13 @@ export const ACTIONS = {
         setMessage(t("profile.cssEmpty"), true);
         return;
       }
-      await api("/api/me/css", { method: "POST", body: input.value });
+      const saved = await api("/api/me/css", { method: "POST", body: input.value });
+      // Admins and the owner skip review: their sheet is live, so re-render.
+      if (saved?.approved) {
+        await state.renderRoute(state.activeRoute);
+        setMessage(t("profile.cssLive"));
+        return;
+      }
       setMessage(t("profile.cssSaved"));
     },
     "clear-profile-css": async () => {
