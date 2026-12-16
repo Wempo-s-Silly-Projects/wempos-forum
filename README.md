@@ -8,9 +8,9 @@ my little small forum you can self host :3 **<https://wempos-forum.com>**.
 
 | you are... | start here |
 |---|---|
-| new to the forum, or just browsing | [Using the forum](docs/using-the-forum.md) |
-| an admin or self-hosting | [Admin and moderation guide](docs/admin-guide.md) |
-| here to write code or translations | [CONTRIBUTING.md](CONTRIBUTING.md), then [Architecture](docs/architecture.md) |
+| new to the forum, or just browsing | [using the forum](docs/using-the-forum.md) |
+| an admin or self-hosting | [admin and moderation guide](docs/admin-guide.md) |
+| here to write code or translations | [CONTRIBUTING.md](CONTRIBUTING.md), then [architecture](docs/architecture.md) |
 | reporting a security problem | [SECURITY.md](SECURITY.md) (privately, please) |
 | curious what changed | [CHANGELOG.md](CHANGELOG.md) |
 
@@ -22,7 +22,7 @@ my little small forum you can self host :3 **<https://wempos-forum.com>**.
   follow it by RSS.
 - **friendly writing tools** drafts save themselves, `@` suggests users to mention, `||spoilers||` stay
   covered until clicked, and you can paste or drop images (up to three per
-  post) or pick from Da GIF gallery. Edit history shows what
+  post) or pick from da GIF gallery. edit history shows what
   changed!
 - **easy reading** "new" marks on replies you haven't seen, a post
   at-a-glance strip, a "jump to" outline on long posts, a reply filter,
@@ -40,7 +40,7 @@ my little small forum you can self host :3 **<https://wempos-forum.com>**.
 - **your language** teh whole UI comes in 74 languages, including
   five right-to-left ones (arabic, hebrew, persian, urdu and dhivehi).
 - **your data, your rights** 2FA, blocking, reporting, and a "download my
-  data" button along with absolute transparency and peace of mind! visits are counted as private daily totals only, and DNT and GPC are respected. See [Using the forum](docs/using-the-forum.md) for the full list!
+  data" button along with absolute transparency and peace of mind! visits are counted as private daily totals only, and DNT and GPC are respected. see [using the forum](docs/using-the-forum.md) for the full list!
 
 ## running it locally
 
@@ -53,7 +53,7 @@ pnpm dev
 ```
 
 `pnpm setup:local` writes a `.dev.vars` file with random local-only secrets
-(only if it doesn't exist yet) and migrates teh local databases. Then open
+(only if it doesn't exist yet) and migrates teh local databases. then open
 http://localhost:8787/setup and create teh owner account; it asks for teh
 `SETUP_SECRET` value from `.dev.vars`. that file is git-ignored, please keep
 it that way. if you enable optional full-text search on a local forum that already has posts,
@@ -117,7 +117,7 @@ running. teh footer's **Source code** link does this: it points at teh
 repository at teh running commit, or at your own instance once you set
 `SOURCE_URL` (see [self-hosting](docs/self-hosting.md#sharing-your-source-code)) :3
 
-## Contributors
+## contributors
 <a href="https://github.com/inttter/md-badges/graphs/contributors">
   <img src="https://contrib.rocks/image?repo=Wempo-s-Silly-Projects/wempos-forum" />
 </a>

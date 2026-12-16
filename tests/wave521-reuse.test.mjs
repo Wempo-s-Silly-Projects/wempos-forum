@@ -56,9 +56,9 @@ test("the REUSE workflow is read-only, SHA-pinned and runs on main pushes and PR
 
 test("CONTRIBUTING.md declares the SemVer public API; README and CHANGELOG link it", () => {
   const contributing = read("CONTRIBUTING.md");
-  const section = /## Versioning\n[\s\S]*?(?=\n## |$)/.exec(contributing)?.[0] ?? "";
+  const section = /## versioning\n[\s\S]*?(?=\n## |$)/i.exec(contributing)?.[0] ?? "";
   assert.ok(section, "a ## Versioning section exists");
-  for (const needle of [/SemVer 2\.0\.0|Semantic Versioning 2\.0\.0/, /\/api\//, /MCP tool/, /wrangler\.example\.toml/, /migrations\//, /MAJOR/, /MINOR/, /PATCH/, /Deprecated/, /CalVer/]) {
+  for (const needle of [/SemVer 2\.0\.0|Semantic Versioning 2\.0\.0/, /\/api\//, /MCP tool/, /wrangler\.example\.toml/, /migrations\//, /MAJOR/, /MINOR/, /PATCH/, /deprecated/i, /CalVer/]) {
     assert.match(section, needle);
   }
   assert.match(read("README.md"), /CONTRIBUTING\.md#versioning/);
