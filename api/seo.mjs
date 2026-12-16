@@ -129,7 +129,9 @@ async function blockViewer(request, env) {
 // Perf: the viewer and the row are read together, then the reply count is
 // read alongside canViewPost. The count is used only after canViewPost says
 // yes, so a hidden, banned or blocked thread's count never leaves here.
-async function threadHead(request, env, id, origin, site) {
+// Site health 2026-12-16: this read needs no branding, so withPageHead starts
+// it before the branding read settles; null = no visible thread.
+async function threadRecord(request, env, id) {
   if (!Number.isSafeInteger(id) || id < 1) return null;
   const [viewer, row] = await Promise.all([
     blockViewer(request, env),
@@ -140,7 +142,13 @@ async function threadHead(request, env, id, origin, site) {
     canViewPost(env, row, viewer),
     replyCountStatement(env.FORUM_DB, viewer, id).first(),
   ]);
-  if (!visible) return null;
+  return visible ? { row, counted } : null;
+}
+
+// Shapes a record threadRecord let through (never call it on anything else).
+function threadHead(record, origin, site) {
+  if (!record) return null;
+  const { row, counted } = record;
   const url = origin + "/posts/" + row.id;
   const headline = titleOf(row);
   const description = threadDescription(row, headline, site);
@@ -180,12 +188,12 @@ async function profileHead(env, viewer, username, origin, site) {
 }
 
 // The record-backed pages (thread, profile); null = show the generic head.
-async function recordHead(request, env, route, origin, site) {
+async function recordHead(request, env, route, origin, site, earlyThread) {
   if (route.name !== "post" && route.name !== "profile") return undefined;
   if (!env.FORUM_DB) return null;
   try {
     return route.name === "post"
-      ? await threadHead(request, env, route.id, origin, site)
+      ? threadHead(await (earlyThread ?? threadRecord(request, env, route.id)), origin, site)
       : await profileHead(env, await blockViewer(request, env), route.username, origin, site);
   } catch (error) {
     console.error("Page head lookup failed; serving the generic head:", error);
@@ -211,7 +219,7 @@ function siteBlocks(site, origin, image) {
   ];
 }
 
-async function pageHead(request, env, url, site, origin) {
+async function pageHead(request, env, url, site, origin, earlyThread) {
   const route = routeForPath(url.pathname, url.search);
   const generic = { title: site.title, description: site.description, canonical: origin + url.pathname, type: "website", ld: [] };
   if (route.name === "not-found") return { ...generic, title: `Not found — ${site.name}`, canonical: "", noindex: true };
@@ -236,7 +244,7 @@ async function pageHead(request, env, url, site, origin) {
       canonical: origin + "/tag/" + tag.slug,
     };
   }
-  const record = await recordHead(request, env, route, origin, site);
+  const record = await recordHead(request, env, route, origin, site, earlyThread);
   if (record === undefined) return generic;
   return record || { ...generic, canonical: "", noindex: true };
 }
@@ -281,6 +289,11 @@ function threadBody(thread) {
 // storedBranding may be a promise of it.
 export async function withPageHead(html, request, env, url, brandingOrPromise) {
   if (!html.includes("</head>")) return html;
+  // A thread page's own read goes out now, alongside the branding read; a
+  // failure surfaces (and is caught) where recordHead awaits it.
+  const route = routeForPath(url.pathname, url.search);
+  const earlyThread = route.name === "post" && env.FORUM_DB ? threadRecord(request, env, route.id) : null;
+  earlyThread?.catch(() => {});
   // The caller may hand over the branding read still in flight (perf).
   const storedBranding = await brandingOrPromise;
   const name = storedBranding.name || BRANDING_DEFAULTS.name;
@@ -294,7 +307,7 @@ export async function withPageHead(html, request, env, url, brandingOrPromise) {
   };
   const origin = siteOrigin(env, request);
   const image = ogImageUrl(env, origin);
-  const head = await pageHead(request, env, url, site, origin);
+  const head = await pageHead(request, env, url, site, origin, earlyThread);
   const feeds = [{ title: name, href: origin + feedPath(null) },
     ...(head.board ? [{ title: `${name} — ${head.board}`, href: origin + feedPath(head.board) }] : [])];
   const tags = renderHead({ ...head, feeds, ld: [...siteBlocks(site, origin, image), ...head.ld] }, site, image);

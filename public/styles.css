@@ -4281,6 +4281,10 @@ mark.search-hit {
 /* The desk's Site health section (anonymous Core Web Vitals). The band is
    always written out, so colour is never the only signal. */
 .health-table { max-width: 52rem; }
+/* Page names and metrics are short words: wrap between words only, never
+   mid-word ("ho/me"), which overflow-wrap: anywhere above allowed. */
+.health-table th, .health-table td { overflow-wrap: normal; }
+.health-table tbody th { white-space: nowrap; }
 .health-cell span { display: inline-block; margin-inline-end: 0.4rem; }
 .health-value { font-variant-numeric: tabular-nums; }
 .health-band { font-weight: 600; }

@@ -502,3 +502,11 @@ test("new strings exist in en.json, including the privacy note in Your data", ()
   assert.match(read("public/js/data-export.js"), /t\("settings\.vitalsNote"\)/);
   assert.ok(existsSync(new URL(MIGRATION, ROOT)));
 });
+
+// Site health 2026-12-16: the table split "home" and "profile" mid-word
+// (the shared .visits-table rule wraps anywhere); its words now stay whole.
+test("site health table wraps between words, never inside a page name", () => {
+  const css = readFileSync(new URL("../public/styles.css", import.meta.url), "utf8");
+  assert.match(css, /\.health-table th, \.health-table td \{ overflow-wrap: normal; \}/);
+  assert.match(css, /\.health-table tbody th \{ white-space: nowrap; \}/);
+});
