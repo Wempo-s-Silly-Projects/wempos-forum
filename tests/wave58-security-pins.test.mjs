@@ -59,9 +59,9 @@ test("reply filter treats regex metacharacters literally (no RegExp from user in
   assert.doesNotMatch(source, /new RegExp|innerHTML|insertAdjacentHTML/);
 });
 
-test("appearance reset writes only the six display device-pref keys and survives blocked storage", () => {
+test("appearance reset writes only the seven display device-pref keys and survives blocked storage", () => {
   assert.deepEqual([...APPEARANCE_KEYS].sort(), [
-    "forum-contrast", "forum-corners", "forum-easy-reading", "forum-line-spacing", "forum-link-underline", "forum-text-size",
+    "forum-contrast", "forum-corners", "forum-easy-reading", "forum-font", "forum-line-spacing", "forum-link-underline", "forum-text-size",
   ]);
   for (const key of APPEARANCE_KEYS) assert.doesNotMatch(key, /:u\d|theme/);
   const written = [];

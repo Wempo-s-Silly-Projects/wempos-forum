@@ -44,6 +44,32 @@ const LINK_UNDERLINE_OFF = "off";
 export const EASY_READING_STORAGE_KEY = "forum-easy-reading";
 export const EASY_READING_CLASS = "easy-reading";
 
+// Forum font (2026-12-16): "default" is Comic Neue with the Unicode fallback
+// chain (/fonts/forum/forum-font.css); "standard" is the device's own sans
+// serif, and then no font file downloads (the Comic Neue preload is only
+// added by theme-preload.js for "default"). Painted as data-font on <html>.
+export const FONT_STORAGE_KEY = "forum-font";
+export const FONTS = Object.freeze(["default", "standard"]);
+const FONT_LABEL_KEYS = Object.freeze({
+  default: "readingComfort.fontDefault",
+  standard: "readingComfort.fontStandard",
+});
+const FONT_PICKER_ID = "font-pref";
+
+export const normalizeFont = (value) => (FONTS.includes(value) ? value : "default");
+
+export function readFont(storage) {
+  try {
+    return normalizeFont(storage?.getItem(FONT_STORAGE_KEY) ?? null);
+  } catch {
+    return "default";
+  }
+}
+
+export function applyFont(doc, font) {
+  doc.documentElement.dataset.font = normalizeFont(font);
+}
+
 export const normalizeLineSpacing = (value) => (LINE_SPACINGS.includes(value) ? value : "default");
 
 export function readLineSpacing(storage) {
@@ -96,6 +122,29 @@ export function createLineSpacingPicker(doc, storage) {
     const spacing = normalizeLineSpacing(select.value);
     storeQuietly(storage, LINE_SPACING_STORAGE_KEY, spacing);
     applyLineSpacing(doc, spacing);
+  });
+  wrapper.append(select);
+  return wrapper;
+}
+
+export function createFontPicker(doc, storage) {
+  const wrapper = doc.createElement("label");
+  wrapper.className = "font-pref";
+  wrapper.setAttribute("for", FONT_PICKER_ID);
+  wrapper.append(doc.createTextNode(t("readingComfort.font") + " "));
+  const select = doc.createElement("select");
+  select.id = FONT_PICKER_ID;
+  for (const font of FONTS) {
+    const option = doc.createElement("option");
+    option.value = font;
+    option.textContent = t(FONT_LABEL_KEYS[font]);
+    select.append(option);
+  }
+  select.value = readFont(storage);
+  select.addEventListener("change", () => {
+    const font = normalizeFont(select.value);
+    storeQuietly(storage, FONT_STORAGE_KEY, font);
+    applyFont(doc, font);
   });
   wrapper.append(select);
   return wrapper;
