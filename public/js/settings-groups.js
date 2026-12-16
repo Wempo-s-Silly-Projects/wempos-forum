@@ -185,11 +185,22 @@ export function createSettingsTabs(doc, groups, { initial = null, onSelect = nul
       group.hidden = showingAll ? !hasMatch : !selected;
     });
   };
+  // On phones the tab list is one sideways-scrolling row; keep the open tab in
+  // it. Only the row's scrollLeft moves (scrollIntoView would also jump the
+  // page), and a tab already fully in view leaves the row where it is.
+  const reveal = () => {
+    if (!(list.scrollWidth > list.clientWidth) || !list.getBoundingClientRect) return;
+    const row = list.getBoundingClientRect();
+    const tab = tabs[keys.indexOf(active)]?.getBoundingClientRect?.();
+    if (!tab || (tab.left >= row.left && tab.right <= row.right)) return;
+    list.scrollLeft += tab.left - row.left - (row.width - tab.width) / 2;
+  };
   const select = (key) => {
     active = key;
     showingAll = false;
     onSelect?.(key);
     sync();
+    reveal();
   };
   tabs.forEach((tab, index) => {
     tab.addEventListener("click", () => select(keys[index]));
@@ -207,6 +218,8 @@ export function createSettingsTabs(doc, groups, { initial = null, onSelect = nul
     });
   });
   sync();
+  // The layout is not in the page yet, so measure after it is mounted.
+  globalThis.requestAnimationFrame?.(reveal);
   return {
     layout,
     select,

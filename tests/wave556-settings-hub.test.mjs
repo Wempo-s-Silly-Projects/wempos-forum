@@ -313,3 +313,48 @@ test("profile config lives in Settings > Account, and your own profile page link
     assert.equal(settingsGroupFor(makePanel(key)), "profile", key);
   }
 });
+
+// Phones show the tabs as one scrolling row. The open tab has to be scrolled
+// into that row (sideways only — the page itself must not jump), both for a
+// deep link like /?settings=moderation and when a tab is picked.
+const fakeRowGeometry = (tabs, buttons) => {
+  const list = tabs.layout.querySelector(".settings-tabs");
+  list.clientWidth = 300;
+  list.scrollWidth = buttons.length * 120;
+  // Like a browser, scrollLeft clamps to the row's scrollable range.
+  let scrolled = 0;
+  Object.defineProperty(list, "scrollLeft", {
+    get: () => scrolled,
+    set: (value) => { scrolled = Math.min(Math.max(value, 0), list.scrollWidth - list.clientWidth); },
+  });
+  list.getBoundingClientRect = () => ({ left: 0, right: 300, width: 300 });
+  buttons.forEach((button, index) => {
+    button.getBoundingClientRect = () => {
+      const left = index * 120 - list.scrollLeft;
+      return { left, right: left + 100, width: 100 };
+    };
+  });
+  return list;
+};
+
+test("tabs: on a phone's scrolling row the open tab is scrolled into view", () => {
+  const queued = [];
+  const original = globalThis.requestAnimationFrame;
+  globalThis.requestAnimationFrame = (callback) => queued.push(callback);
+  try {
+    const { tabs, buttons } = tabsFixture({ initial: "moderation" });
+    const list = fakeRowGeometry(tabs, buttons);
+    queued.forEach((callback) => callback());
+    const last = buttons.length - 1;
+    const open = buttons[last].getBoundingClientRect();
+    assert.ok(open.left >= 0 && open.right <= 300, "the deep-linked tab is in view after mount");
+    buttons[0].dispatch("click");
+    const first = buttons[0].getBoundingClientRect();
+    assert.ok(first.left >= 0 && first.right <= 300, "a picked tab is brought into view");
+    const before = list.scrollLeft;
+    buttons[1].dispatch("click");
+    assert.equal(list.scrollLeft, before, "a tab already in view does not move the row");
+  } finally {
+    globalThis.requestAnimationFrame = original;
+  }
+});
