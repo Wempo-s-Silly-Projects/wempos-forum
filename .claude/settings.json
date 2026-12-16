@@ -1,3 +1,16 @@
 {
-  "outputStyle": "GLM-Flash"
+  "outputStyle": "GLM-Flash",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/claude-setup.sh\""
+          }
+        ]
+      }
+    ]
+  }
 }

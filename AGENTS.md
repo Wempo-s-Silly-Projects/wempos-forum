@@ -20,7 +20,11 @@ output style, coding rules, plugin list):
 Install it into `~/.claude` with
 `git clone https://github.com/Wempo-s-Silly-Projects/claude-setup ~/claude-setup && bash ~/claude-setup/install.sh`
 (it backs up existing files first). Project skills, commands and guard rules
-are already in `.claude/`.
+are already in `.claude/`. A SessionStart hook
+(`.claude/hooks/claude-setup.sh`) installs that setup for you the first time
+you open the repo in Claude Code when you have no Claude Code config of your
+own yet; if you do, it leaves yours alone and tells you once how to opt in.
+`WEMPO_CLAUDE_SETUP=off` turns the hook off.
 
 Every teammate and subagent inherits the anti-waste protocol below. Echo it
 verbatim into any brief you hand to another agent.
