@@ -70,6 +70,11 @@ const BOOT_PROBE_HEADERS = Object.freeze([["X-Real-IP", "127.0.0.1"], ["User-Age
 const FORWARDED_HEADERS = Object.freeze([
   "X-Real-IP", "X-Forwarded-For", "X-Forwarded-Proto", "X-Forwarded-Host", "X-Forwarded-Uri", "X-Original-Uri",
 ]);
+// Cloudflare does not carry X-Real-IP across a fetch between a Worker and its
+// Durable Object, so the address also travels under this name and the object
+// puts it back where Anubis looks (seen on beta, Dec 16: "X-Real-IP header is
+// not set").
+const CLIENT_ADDRESS_HEADER = "Anubis-Client-Address";
 const KEY_INFO = "wempos-forum anubis ed25519 seed v1";
 const SEED_BITS = 256;
 
@@ -165,6 +170,16 @@ export async function startAnubis({ module, policy, env }) {
   throw failure;
 }
 
+// The header pairs Anubis gets: the request's own, with the visitor's address
+// (CLIENT_ADDRESS_HEADER) put back as X-Real-IP and X-Forwarded-For.
+function forwardedPairs(headers) {
+  const address = headers.get(CLIENT_ADDRESS_HEADER);
+  const dropped = new Set([CLIENT_ADDRESS_HEADER.toLowerCase(), "x-real-ip", "x-forwarded-for"]);
+  const pairs = [...headers].filter(([name]) => !dropped.has(name.toLowerCase()));
+  if (address) pairs.push(["X-Real-IP", address], ["X-Forwarded-For", address]);
+  return pairs;
+}
+
 let running;
 
 // The Durable Object that runs the one Anubis for the whole forum, so its
@@ -202,7 +217,7 @@ export class AnubisRuntime {
     const body = request.body ? new Uint8Array(await request.arrayBuffer()) : null;
     let answer;
     try {
-      answer = await send(request.method, request.url, [...request.headers], body);
+      answer = await send(request.method, request.url, forwardedPairs(request.headers), body);
     } catch (error) {
       // The program died; the next request starts a fresh one.
       running = undefined;
@@ -221,10 +236,12 @@ async function ask(request, env, path, withBody = false) {
   const url = new URL(request.url);
   const headers = new Headers(request.headers);
   for (const name of FORWARDED_HEADERS) headers.delete(name);
+  headers.delete(CLIENT_ADDRESS_HEADER);
   const clientIp = request.headers.get("CF-Connecting-IP");
   if (clientIp) {
     headers.set("X-Real-IP", clientIp);
     headers.set("X-Forwarded-For", clientIp);
+    headers.set(CLIENT_ADDRESS_HEADER, clientIp);
   }
   headers.set("X-Forwarded-Proto", url.protocol.replace(":", ""));
   headers.set("X-Forwarded-Host", url.host);

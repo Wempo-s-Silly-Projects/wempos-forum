@@ -59,7 +59,7 @@ const page = (path, headers = {}) => new Request(ORIGIN + path, {
 
 test("a page whose check says 200 is served; Anubis is asked with nginx's forwarding headers", async () => {
   const fake = checkAnswers(200);
-  const response = await worker.fetch(page("/c/general?page=2", { "X-Real-IP": "10.0.0.1", "X-Forwarded-For": "10.0.0.1", Cookie: "a=b" }), envWith(fake), {});
+  const response = await worker.fetch(page("/c/general?page=2", { "X-Real-IP": "10.0.0.1", "X-Forwarded-For": "10.0.0.1", "Anubis-Client-Address": "10.0.0.1", Cookie: "a=b" }), envWith(fake), {});
   assert.equal(response.status, 200);
   assert.equal(fake.seen.length, 1);
   const [asked] = fake.seen;
@@ -67,6 +67,7 @@ test("a page whose check says 200 is served; Anubis is asked with nginx's forwar
   assert.equal(asked.method, "GET");
   assert.equal(asked.headers.get("X-Real-IP"), "198.51.100.7", "the visitor's own X-Real-IP is dropped");
   assert.equal(asked.headers.get("X-Forwarded-For"), "198.51.100.7");
+  assert.equal(asked.headers.get("Anubis-Client-Address"), "198.51.100.7", "the copy that survives the hop to the Durable Object");
   assert.equal(asked.headers.get("X-Forwarded-Proto"), "https");
   assert.equal(asked.headers.get("X-Forwarded-Host"), "wempos-forum.com");
   assert.equal(asked.headers.get("X-Original-Uri"), "/c/general?page=2");
