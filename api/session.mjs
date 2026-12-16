@@ -31,6 +31,7 @@ import { equalConstantTime, nowSeconds, sha256Hex } from "./core/crypto.mjs";
 import { HttpError, json, rateLimit, readJson, securityHeaders } from "./core/http.mjs";
 import { hashPassword, isValidPassword, isValidPasswordPepper, isValidSetupSecret, verifyPassword } from "./core/passwords.mjs";
 import { assertPasswordPolicy } from "./core/password-policy.mjs";
+import { assertUsernameRules } from "./core/username-rules.mjs";
 import { giveSignupSlotBack, takeSignupSlot } from "./core/signup-ip-cap.mjs";
 import { ROLE_ADMIN_DB, ROLE_OWNER_DB } from "./core/roles.mjs";
 import { isValidUsername, publicUser, SOCIAL_SELECT_COLUMNS, userByUsernameKey } from "./core/shapers.mjs";
@@ -246,6 +247,8 @@ async function handleRegistrationRoute(request, env, url, path, method) {
         containsFilteredWord(normalizeUsernameForFilter(credentials.username), deskFilterWords(env))) {
       throw new HttpError(400, "that username isn't allowed.");
     }
+    // Username rules (Discourse-parity D10): length window and reserved names.
+    await assertUsernameRules(env, request, credentials.username);
     // Password policy (Discourse-parity E5): before anything is counted.
     await assertPasswordPolicy(env, request, credentials.password);
     // New accounts per network (E6): one counted slot, given back on failure.

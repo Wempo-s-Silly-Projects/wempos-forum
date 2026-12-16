@@ -101,7 +101,8 @@ function signUpPanel() {
     ...inviteField,
     createInput(document, {
       id: "signup-username", name: "username", label: t("auth.username"),
-      autoComplete: "username", required: true, minLength: 3, maxLength: 24,
+      autoComplete: "username", required: true, minLength: siteSetting("min_username_length"),
+      maxLength: Math.max(siteSetting("min_username_length"), siteSetting("max_username_length")),
     }),
     createInput(document, {
       id: "signup-password", name: "password", label: t("auth.password"),

@@ -33,6 +33,7 @@
 //     collide with branding, rules or maintenance rows.
 // A stored value is validated again when read; anything that no longer fits
 // (a removed choice, an out-of-range number) falls back to the default.
+import { cleanReservedList } from "./username-rules.mjs";
 import { HttpError } from "./http.mjs";
 import { safeLegalUrl } from "../../public/js/site-settings.js";
 
@@ -90,6 +91,20 @@ export const SETTINGS = Object.freeze([
   }),
   // Discourse password rules (E5): only ever stricter than the built-in
   // 12-128 characters. Public so the sign-up form can show the rule.
+  // Discourse min/max_username_length and reserved_usernames (D10): sign-up
+  // only, can only narrow the 3-24 shape (api/core/username-rules.mjs).
+  setting({
+    key: "min_username_length", category: "users", type: SETTING_TYPES.INT, default: 3, min: 3, max: 24,
+    labelKey: "siteSettings.label.minUsernameLength", descriptionKey: "siteSettings.desc.minUsernameLength", public: true,
+  }),
+  setting({
+    key: "max_username_length", category: "users", type: SETTING_TYPES.INT, default: 24, min: 3, max: 24,
+    labelKey: "siteSettings.label.maxUsernameLength", descriptionKey: "siteSettings.desc.maxUsernameLength", public: true,
+  }),
+  setting({
+    key: "reserved_usernames", category: "users", type: SETTING_TYPES.STRING, format: "username-list", default: "",
+    maxLength: 2000, labelKey: "siteSettings.label.reservedUsernames", descriptionKey: "siteSettings.desc.reservedUsernames",
+  }),
   setting({
     key: "min_password_length", category: "users", type: SETTING_TYPES.INT, default: 12, min: 12, max: 128,
     labelKey: "siteSettings.label.minPasswordLength", descriptionKey: "siteSettings.desc.minPasswordLength", public: true,
@@ -162,6 +177,7 @@ export function cleanValue(entry, value) {
       if (text.length > entry.maxLength) {
         throw new HttpError(400, `keep that setting to ${entry.maxLength} characters or fewer.`);
       }
+      if (entry.format === "username-list") return cleanReservedList(text);
       if (entry.format === "url" && text) {
         const link = safeLegalUrl(text);
         if (!link) throw new HttpError(400, "that needs to be an https:// link or a path on this site, like /terms.");

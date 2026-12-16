@@ -36,6 +36,8 @@ export const PUBLIC_SETTING_DEFAULTS = Object.freeze({
   privacy_policy_url: "",
   faq_url: "",
   min_password_length: 12,
+  min_username_length: 3,
+  max_username_length: 24,
   password_unique_characters: 0,
 });
 
