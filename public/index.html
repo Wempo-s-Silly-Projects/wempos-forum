@@ -205,6 +205,9 @@
     <!-- v5.73 (B3): browsers that cannot run ES modules skip every module
          below and run only this plain ES5 file, which shows #legacy-notice. -->
     <script nomodule src="/js/legacy-notice.js"></script>
+    <!-- Boot reads (strings, session, setup status, build stamp) start here,
+         while app.js's module graph is still arriving (public/js/early-fetch.js). -->
+    <script type="module" src="/js/early-fetch.js"></script>
     <script type="module" src="/js/app.js"></script>
     <!-- Chat widget + Who's Online roster: two self-mounting client modules
          (each gates itself on its own boot probe, so no app.js wiring is

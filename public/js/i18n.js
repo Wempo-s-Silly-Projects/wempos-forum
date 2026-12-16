@@ -18,6 +18,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
+import { takeEarly } from "./early-fetch.js";
 // Wave i18n (v4.6.0): the forum's own translations, no third-party service.
 // Strings live in /locales/<code>.json (flat dotted keys, en.json is the
 // source table). t(key, vars) is synchronous, so every surface awaits
@@ -242,7 +243,9 @@ export const currentLocale = () => active.locale;
 
 async function fetchMessages(code) {
   try {
-    const response = await fetch(`/locales/${encodeURIComponent(code)}.json`, {
+    const path = `/locales/${encodeURIComponent(code)}.json`;
+    // Started by early-fetch.js while the rest of the page loaded.
+    const response = (await takeEarly(path)) ?? await fetch(path, {
       headers: { Accept: "application/json" },
       credentials: "same-origin",
     });

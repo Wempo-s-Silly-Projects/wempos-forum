@@ -21,6 +21,7 @@
 import { t } from "./i18n.js";
 import { API_RETRY_ATTEMPTS, createLimit, isRetryableMethod, withRetry } from "./request-retry.js";
 import { vendorPin } from "./vendor-cdn.js";
+import { takeEarly } from "./early-fetch.js";
 let csrfToken = "";
 
 export const setCsrfToken = (token) => {
@@ -60,6 +61,11 @@ export const setRetrySleep = (sleep) => {
 const isAbort = (error) => error?.name === "AbortError";
 
 async function sendOnce(path, { method, body, idempotencyKey, signal, integrity }) {
+  // A boot read early-fetch.js already started (handed out once).
+  if (method === "GET" && !integrity && !signal) {
+    const early = await takeEarly(path);
+    if (early) return early;
+  }
   const headers = { Accept: "application/json" };
   const mutating = !["GET", "HEAD", "OPTIONS"].includes(method.toUpperCase());
   if (body !== undefined && !(body instanceof FormData)) {

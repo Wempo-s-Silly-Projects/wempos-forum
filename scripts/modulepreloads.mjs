@@ -1,0 +1,85 @@
+// Copyright 2026 ItsWempo
+//
+// This file is part of Wempo's Forum.
+//
+// Wempo's Forum is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the
+// GNU Affero General Public License along with this program.  If not,
+// see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 ItsWempo
+
+// Writes index.html's modulepreload hints from the real import graph:
+// every module the page's <script type="module"> entries import statically,
+// plus the home (routes/feed.js) and post (routes/post.js) route modules and
+// everything they import. With the whole list hinted, the browser fetches the
+// boot graph in one wave instead of discovering it one import level at a
+// time (site health 2026-12-16: four waves, ~3.5 s on a throttled phone).
+//
+//   pnpm modulepreload           rewrite the hints in public/index.html
+//   pnpm modulepreload --check   exit 1 when the hints are out of date
+//
+// tests/load-path.test.mjs runs the check, so a new import can't drift.
+import { readFileSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { PUBLIC_DIR, buildGraph, moduleEntries } from "./import-graph.mjs";
+import { vendorImportMap } from "../public/js/vendor-cdn.js";
+
+export const HOT_ROUTE_MODULES = Object.freeze(["/js/routes/feed.js", "/js/routes/post.js"]);
+const INDEX = join(PUBLIC_DIR, "index.html");
+const START = "<!-- modulepreload:start -->";
+const END = "<!-- modulepreload:end -->";
+const BLOCK = /( *)<!-- modulepreload:start -->[\s\S]*?<!-- modulepreload:end -->/;
+
+// Site paths to hint, shallowest first (what the boot needs soonest).
+export function preloadPaths(html = readFileSync(INDEX, "utf8")) {
+  const entries = moduleEntries(html);
+  return buildGraph([...entries, ...HOT_ROUTE_MODULES]).modules
+    .filter((module) => !entries.includes(module.path))
+    .map((module) => module.path);
+}
+
+const attr = (value) => value.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+
+// A pinned vendor module is hinted at its jsDelivr URL with its SRI hash,
+// the same request the import map makes.
+export function preloadTag(path, map = vendorImportMap()) {
+  const url = map.imports[path];
+  if (!url) return `<link rel="modulepreload" href="${attr(path)}">`;
+  return `<link rel="modulepreload" href="${attr(url)}" integrity="${attr(map.integrity[url])}" crossorigin="anonymous">`;
+}
+
+export function renderBlock(html, indent = "    ") {
+  return [START, ...preloadPaths(html).map((path) => preloadTag(path)), END].join("\n" + indent);
+}
+
+export function updatedHtml(html) {
+  const match = html.match(BLOCK);
+  if (!match) throw new Error(`index.html has no ${START} … ${END} block`);
+  return html.replace(BLOCK, (whole, indent) => indent + renderBlock(html, indent));
+}
+
+const isCli = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isCli) {
+  const html = readFileSync(INDEX, "utf8");
+  const next = updatedHtml(html);
+  if (process.argv.includes("--check")) {
+    if (next !== html) {
+      console.error("index.html modulepreload hints are out of date: run pnpm modulepreload");
+      process.exit(1);
+    }
+  } else if (next !== html) {
+    writeFileSync(INDEX, next);
+    console.log(`index.html: ${preloadPaths(next).length} modulepreload hints written`);
+  }
+}
