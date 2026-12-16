@@ -37,6 +37,23 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 - The rough read-time estimate on threads (the reading progress bar stays).
 
+## [5.97.5] - 2026-12-16
+
+### Added
+
+- Emoji look the same everywhere now: the forum shows Twemoji (Twitter's
+  emoji art, from the maintained [ez-me fork](https://github.com/ez-me/twemoji-fork))
+  instead of whatever your device has. It covers every emoji up to Unicode
+  18.0; the brand-new ones Twemoji hasn't drawn yet (🫫 🫹 🫺 🫌 🫝 🛙 🪋 🪌 🪍)
+  are drawn in the same style by us. Flags for US states, Quebec, Catalonia,
+  Valencia and Belgian, German and Dutch regions show too. All self-hosted:
+  no outside requests. Self-hosters can set `EMOJI_SET = "system"` to keep
+  device emoji.
+- Pride flags in posts: write `:trans_flag:`, `:lesbian_flag:`,
+  `:progress_pride_flag:` and friends (39 flags from
+  [twemoji-flags](https://github.com/b3yc0d3/twemoji-flags)).
+- The footer credits the emoji and flag artwork.
+
 ## [5.97.4] - 2026-12-16
 
 ### Fixed

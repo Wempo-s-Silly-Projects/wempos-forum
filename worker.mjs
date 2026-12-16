@@ -42,6 +42,7 @@ import { handleThreadSummaryRoutes } from "./api/thread-summaries.mjs";
 import { handleThreadLockRoutes } from "./api/thread-locks.mjs";
 import { handlePasskeyRoutes } from "./api/passkeys.mjs";
 import { anubisCheck, anubisProxy } from "./api/core/anubis.mjs";
+import { handleEmojiStylesheet } from "./api/core/emoji-set.mjs";
 import { handlePollRoutes } from "./api/polls.mjs";
 import { handleBookmarkRoutes } from "./api/bookmarks.mjs";
 import { handleArchiveRoutes } from "./api/archive.mjs";
@@ -471,6 +472,8 @@ export default {
     // retain operational access, while normal visitors receive a clear 503.
     const maintenanceSurface = await maintenancePublicResponse(request, env, url.pathname);
     if (maintenanceSurface) return maintenanceSurface;
+    const emojiSheet = await handleEmojiStylesheet(request, env, url.pathname);
+    if (emojiSheet) return emojiSheet;
     // Agent surfaces (MCP + discovery documents + markdown negotiation) answer
     // BEFORE the assets fallback — the SPA's not_found_handling would serve
     // index.html for every one of these paths otherwise.

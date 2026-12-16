@@ -28,3 +28,6 @@ coverage/
 
 # Stock Anubis compiled to WebAssembly by scripts/build-anubis.mjs.
 /anubis/build/
+
+# Emoji font build scratch (scripts/emoji/build.mjs)
+/build/

@@ -172,8 +172,14 @@ test("sign-up read: the shared social list is code-built column names with one b
   assert.match(statement, /\.bind\(Number\(result\.meta\.last_row_id\)\)/);
 });
 
-test("v5.70 font stack names local fonts only: no web font fetch", () => {
+test("v5.70 font stack names local fonts only: no third-party web font fetch", () => {
   const css = read("public/styles.css");
-  assert.match(css, /font-family: "Trebuchet MS", "Segoe UI", "Noto Sans Ethiopic", "Kefa", "Nyala", "Ebrima", sans-serif;/);
+  // "Forum Emoji" (2026-12-16) is the self-hosted colour emoji font from
+  // /emoji.css; it only covers emoji code points, the text stays local.
+  assert.match(css, /font-family: "Forum Emoji", "Trebuchet MS", "Segoe UI", "Noto Sans Ethiopic", "Kefa", "Nyala", "Ebrima", sans-serif;/);
   assert.doesNotMatch(css, /@font-face|@import|url\(\s*["']?(?:https?:)?\/\//i);
+  const emoji = read("public/fonts/twemoji/twemoji.css");
+  const urls = [...emoji.matchAll(/url\(([^)]+)\)/g)].map(([, u]) => u);
+  assert.ok(urls.length > 0);
+  for (const u of urls) assert.match(u, /^"\/fonts\/twemoji\/[a-z0-9-]+\.woff2"$/);
 });

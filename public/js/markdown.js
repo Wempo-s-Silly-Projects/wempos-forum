@@ -26,6 +26,7 @@
 // stays literal text), and link URLs must pass a scheme check before they
 // ever reach an href. No dependencies: the parser is plain string walking.
 import { t } from "./i18n.js";
+import { FLAG_NAMES, flagSrc } from "./twemoji-flags.js";
 
 const SAFE_PREFIXES = ["http://", "https://", "/"];
 const SPOILER_MARK = "||";
@@ -142,7 +143,7 @@ export function parseInline(document, text, spoilerRanges = null) {
     const next = pickFirst([codeOpen, boldOpen, strikeOpen, spoilerOpen, emOpen, linkOpen, mentionOpen]);
     if (next === -1 || next >= value.length) break;
     const emitPre = () => {
-      if (next > start) nodes.push(makeText(document, value.slice(start, next)));
+      if (next > start) pushPlain(document, nodes, value.slice(start, next));
     };
 
     if (next === codeOpen) {
@@ -250,7 +251,7 @@ export function parseInline(document, text, spoilerRanges = null) {
     nodes.push(anchor);
     start = index = parenClose + 1;
   }
-  if (start < value.length) nodes.push(makeText(document, value.slice(start)));
+  if (start < value.length) pushPlain(document, nodes, value.slice(start));
   return nodes;
 }
 
@@ -276,6 +277,30 @@ function pickFirst(indices) {
 
 function makeText(document, text) {
   return document.createTextNode(text);
+}
+
+// Plain text runs only (never code, links or spoilers): a ":name:" shortcode
+// for one of the self-hosted twemoji-flags pride flags becomes its image.
+// Any other ":word:" stays text.
+const SHORTCODE = /:([a-z0-9_]+):/g;
+
+function pushPlain(document, nodes, text) {
+  let last = 0;
+  for (const match of text.matchAll(SHORTCODE)) {
+    if (!FLAG_NAMES.has(match[1])) continue;
+    if (match.index > last) nodes.push(makeText(document, text.slice(last, match.index)));
+    nodes.push(makeFlag(document, match[1]));
+    last = match.index + match[0].length;
+  }
+  if (last < text.length) nodes.push(makeText(document, text.slice(last)));
+}
+
+function makeFlag(document, name) {
+  const img = document.createElement("img");
+  img.setAttribute("src", flagSrc(name));
+  img.setAttribute("alt", `:${name}:`);
+  img.setAttribute("class", "emoji-flag");
+  return img;
 }
 
 function makeInline(document, tagName, text) {

@@ -25,7 +25,7 @@
   /* Corner style (v2.5): round by default; [data-corners="square"] flips it. */
   --button-radius: 0.45rem 0.65rem 0.4rem 0.55rem;
   accent-color: var(--green);
-  font-family: "Trebuchet MS", "Segoe UI", "Noto Sans Ethiopic", "Kefa", "Nyala", "Ebrima", sans-serif;
+  font-family: "Forum Emoji", "Trebuchet MS", "Segoe UI", "Noto Sans Ethiopic", "Kefa", "Nyala", "Ebrima", sans-serif;
   color: var(--ink);
   background: var(--desk);
   font-synthesis: none;
@@ -275,7 +275,7 @@ a:hover {
   align-items: center;
   gap: 0.6rem;
   color: var(--ink);
-  font-family: "Comic Sans MS", "Chalkboard SE", "Trebuchet MS", cursive;
+  font-family: "Forum Emoji", "Comic Sans MS", "Chalkboard SE", "Trebuchet MS", cursive;
   font-size: 1.12rem;
   font-weight: 700;
   text-decoration: none;
@@ -291,7 +291,7 @@ a:hover {
   border-radius: 44% 56% 51% 49%;
   color: var(--on-yellow);
   background: var(--yellow);
-  font-family: Georgia, serif;
+  font-family: "Forum Emoji", Georgia, serif;
   font-size: 1.25rem;
   transform: rotate(-5deg);
 }
@@ -344,7 +344,7 @@ a:hover {
 
 .page-heading {
   margin: 0;
-  font-family: "Comic Sans MS", "Chalkboard SE", "Trebuchet MS", cursive;
+  font-family: "Forum Emoji", "Comic Sans MS", "Chalkboard SE", "Trebuchet MS", cursive;
   font-size: clamp(1.75rem, 5vw, 2.35rem);
   letter-spacing: -0.035em;
   line-height: 1.2;
@@ -390,7 +390,7 @@ a:hover {
 .personal-intro h1 {
   margin: 0;
   color: var(--green-title);
-  font-family: "Comic Sans MS", "Chalkboard SE", "Trebuchet MS", cursive;
+  font-family: "Forum Emoji", "Comic Sans MS", "Chalkboard SE", "Trebuchet MS", cursive;
   font-size: clamp(2rem, 6vw, 2.75rem);
   letter-spacing: -0.045em;
   line-height: 1.15;
@@ -442,7 +442,7 @@ a:hover {
   inset-inline-end: 1.2rem;
   bottom: 1rem;
   color: var(--coral);
-  font-family: "Comic Sans MS", "Chalkboard SE", cursive;
+  font-family: "Forum Emoji", "Comic Sans MS", "Chalkboard SE", cursive;
   font-size: 1.45rem;
   font-weight: 700;
   transform: rotate(8deg);
@@ -466,7 +466,7 @@ a:hover {
 .panel h2,
 .panel h3 {
   margin-top: 0;
-  font-family: "Comic Sans MS", "Chalkboard SE", "Trebuchet MS", cursive;
+  font-family: "Forum Emoji", "Comic Sans MS", "Chalkboard SE", "Trebuchet MS", cursive;
   letter-spacing: -0.025em;
 }
 
@@ -918,7 +918,7 @@ dialog::backdrop {
 
 dialog h2 {
   margin-top: 0;
-  font-family: "Comic Sans MS", "Chalkboard SE", "Trebuchet MS", cursive;
+  font-family: "Forum Emoji", "Comic Sans MS", "Chalkboard SE", "Trebuchet MS", cursive;
 }
 
 .visually-hidden {
@@ -1918,7 +1918,7 @@ dialog h2 {
   font-size: 0.85rem;
 }
 .post-codeblock code {
-  font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  font-family: "Forum Emoji", ui-monospace, "SFMono-Regular", Menlo, monospace;
   font-size: 0.9rem;
   color: var(--ink);
   white-space: pre;
@@ -3743,6 +3743,14 @@ mark.search-hit {
 }
 
 /* Spoiler tags (wave 2026-11-21-3): blacked out until the reader reveals. */
+/* twemoji-flags pride flags from ":trans_flag:"-style shortcodes: emoji-sized. */
+.emoji-flag {
+  display: inline-block;
+  width: auto;
+  height: 1.2em;
+  vertical-align: -0.25em;
+}
+
 .spoiler {
   padding: 0 0.15em;
   border-radius: 3px;
@@ -4064,7 +4072,7 @@ mark.search-hit {
    disclosure used to be. */
 .settings-group[hidden] { display: none; }
 .settings-group-title {
-  font-family: "Comic Sans MS", "Chalkboard SE", "Trebuchet MS", cursive;
+  font-family: "Forum Emoji", "Comic Sans MS", "Chalkboard SE", "Trebuchet MS", cursive;
   font-size: 1.35rem;
   margin-block: 0 0.5rem;
   padding-block-end: 0.25rem;
@@ -4674,7 +4682,7 @@ th[aria-sort="descending"]::after { content: " \2193"; }
    refused by the CSP). The raw text stays in the block, hidden while the
    tree shows. */
 .json-tree {
-  font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  font-family: "Forum Emoji", ui-monospace, "SFMono-Regular", Menlo, monospace;
   font-size: 0.9rem;
   white-space: normal;
   color: var(--ink);
@@ -4812,7 +4820,7 @@ th[aria-sort="descending"]::after { content: " \2193"; }
   min-height: 2.25rem;
   padding: 0.2rem 0.45rem;
   font: inherit;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: "Forum Emoji", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 0.85rem;
   color: var(--ink);
   background: var(--field);
