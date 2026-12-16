@@ -28,6 +28,7 @@ import { HttpError, json } from "./core/http.mjs";
 import { publicPost, publicUser, userByUsernameKey } from "./core/shapers.mjs";
 import { viewerBlockFilterSql } from "./core/blocks.mjs";
 import { ACTIVE_BAN_SQL, canViewPost } from "./core/visibility.mjs";
+import { unlistedFilterSql } from "./core/unlisted.mjs";
 
 // Wave 5.36: the date-range windows (seconds) and the two sort orders.
 // "any" and "relevant" are the defaults (the classic answer, unchanged).
@@ -130,6 +131,8 @@ export async function searchReplies(env, viewer, query, authorId, filters = {}) 
     (authorId !== null ? "AND r.author_id = ? " : "") +
     (sinceSeconds !== null ? "AND r.created_at >= ? " : "") +
     "AND ((r.visibility = 'public' AND " + banFilterSql("r") + ") OR r.author_id = ?) " +
+    // Unlisted (A2): a reply under an unlisted root stays out of search too.
+    unlistedFilterSql("COALESCE((SELECT rp.parent_id FROM posts rp WHERE rp.id = r.parent_id), r.parent_id)", viewer).trim() + " " +
     "ORDER BY " + (filters.sortNew ? "r.created_at DESC, " : "") + "r.id DESC LIMIT 21";
   const values = [];
   values.push(viewerId || -1); // viewer_reaction's subselect first

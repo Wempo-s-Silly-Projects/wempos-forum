@@ -46,6 +46,7 @@ import { containsFilteredWord } from "./filter.mjs";
 import { filterWords } from "./filterstore.mjs";
 import { banFilterSql } from "./posts-feed.mjs";
 import { previewExcerpt } from "./traditions.mjs";
+import { unlistedFilterSql } from "./core/unlisted.mjs";
 
 export const TAG_TOTAL_MAX = 50;
 export const THREAD_TAG_MAX = 3;
@@ -196,7 +197,7 @@ function listingVisibilitySql(viewer) {
   const blockClause = viewerBlockFilterSql(viewer, "p.author_id");
   return {
     sql: "p.parent_id IS NULL AND p.visibility = 'public' AND " + banFilterSql("p") +
-      (member ? " AND " + viewablePostSql("p.id") : "") + blockClause + " ",
+      unlistedFilterSql("p.id", viewer) + (member ? " AND " + viewablePostSql("p.id") : "") + blockClause + " ",
     values: [
       ...(member ? Array(VIEWABLE_POST_BINDS).fill(viewer.id) : []),
       ...(blockClause ? [viewer.id, viewer.id] : []),

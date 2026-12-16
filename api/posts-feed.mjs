@@ -53,6 +53,7 @@ import { viewerBlockFilterSql } from "./core/blocks.mjs";
 import { canViewPost } from "./core/visibility.mjs";
 import { FEED_PAGE_SIZE } from "../constants.mjs";
 import { maskedExcerpt } from "./core/spoilers.mjs";
+import { unlistedFilterSql } from "./core/unlisted.mjs";
 
 export { POST_SELECT };
 
@@ -236,7 +237,7 @@ export function unansweredSql(viewer) {
 export async function listRootPosts(env, viewer, options = {}) {
   const viewerId = viewer ? viewer.id : null;
   let sql = POST_SELECT + "WHERE p.parent_id IS NULL AND p.visibility = 'public' AND " +
-    banFilterSql("p") + " ";
+    banFilterSql("p") + unlistedFilterSql("p.id", viewer) + " ";
   const values = [viewerId || -1];
   // Blocks (v4.4): both directions drop from every list — the pairs hide
   // from each other's feeds. Bound right after POST_SELECT's viewer bind.

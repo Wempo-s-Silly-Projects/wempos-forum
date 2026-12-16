@@ -35,6 +35,7 @@ import { viewerBlockFilterSql } from "./core/blocks.mjs";
 import { HttpError, json } from "./core/http.mjs";
 import { banFilterSql } from "./posts-feed.mjs";
 import { maskedExcerpt } from "./core/spoilers.mjs";
+import { unlistedFilterSql } from "./core/unlisted.mjs";
 
 export const SHOWCASE_GALLERY_LIMIT = 24;
 export const SHOWCASE_BOARD = "showcase";
@@ -55,7 +56,8 @@ export async function readViewer(request, env) {
 export function visibleRootSql(viewer) {
   const blockClause = viewerBlockFilterSql(viewer, "p.author_id");
   return {
-    sql: "p.parent_id IS NULL AND p.visibility = 'public' AND " + banFilterSql("p") + blockClause + " ",
+    sql: "p.parent_id IS NULL AND p.visibility = 'public' AND " + banFilterSql("p") +
+      unlistedFilterSql("p.id", viewer) + blockClause + " ",
     values: blockClause ? [viewer.id, viewer.id] : [],
   };
 }

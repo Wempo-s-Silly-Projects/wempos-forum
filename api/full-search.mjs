@@ -57,6 +57,7 @@ import { HttpError, json, rateLimit, readJson } from "./core/http.mjs";
 import { maskSpoilers, maskedExcerpt } from "./core/spoilers.mjs";
 import { VIEWABLE_POST_BINDS, publicChainSql, viewablePostSql } from "./core/visibility.mjs";
 import { indexInsertStatements } from "./search-index.mjs";
+import { unlistedFilterSql } from "./core/unlisted.mjs";
 
 export const FULL_SEARCH_PATH = "/api/search/full";
 export const FULL_SEARCH_BACKFILL_PATH = "/api/search/backfill";
@@ -155,7 +156,9 @@ export function visibleRowsQuery(ids, viewer) {
   const sql =
     "SELECT p.id, p.parent_id, p.body, p.board, p.created_at, u.username AS author_username, " +
     "COALESCE((SELECT pp.parent_id FROM posts pp WHERE pp.id = p.parent_id), p.parent_id, p.id) AS thread_id " +
-    "FROM json_each(?) j JOIN posts p ON p.id = j.value JOIN users u ON u.id = p.author_id WHERE " + visible;
+    "FROM json_each(?) j JOIN posts p ON p.id = j.value JOIN users u ON u.id = p.author_id WHERE " + visible +
+    // Unlisted (A2): the hit's thread root, whatever level the hit is.
+    unlistedFilterSql("COALESCE((SELECT pp.parent_id FROM posts pp WHERE pp.id = p.parent_id), p.parent_id, p.id)", viewer);
   return { sql, values };
 }
 

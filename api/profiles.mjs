@@ -52,6 +52,7 @@ import { handlePronounsRoutes, readPronouns } from "./pronouns.mjs";
 import { handleProfilePinRoutes, readPinnedThread } from "./profile-pin.mjs";
 import { handleStatusRoutes, readStatus } from "./user-status.mjs";
 import { earlyV2Sql } from "./core/accounts-v2.mjs";
+import { unlistedFilterSql } from "./core/unlisted.mjs";
 
 // PATCH /api/me carries up to a 10,000-character bio, so this route lifts the
 // 16 KB global JSON cap to 64 KB (Task 2 pre-approved per-route interface).
@@ -699,7 +700,7 @@ export async function handleProfileThreadsRoute(request, env, url, path, method)
   const rows = (await env.FORUM_DB.prepare(
     "SELECT p.id, p.body, p.board, p.created_at FROM posts p " +
     "WHERE p.author_id = ? AND p.parent_id IS NULL AND p.visibility = 'public' AND " +
-    banFilterSql("p") + " ORDER BY p.id DESC LIMIT " + PROFILE_THREADS_LIMIT,
+    banFilterSql("p") + unlistedFilterSql("p.id", viewer) + " ORDER BY p.id DESC LIMIT " + PROFILE_THREADS_LIMIT,
   ).bind(authorId).all()).results || [];
   return json({
     threads: rows.map((row) => ({

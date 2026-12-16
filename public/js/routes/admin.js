@@ -651,6 +651,18 @@ export const ACTIONS = {
       await state.renderRoute(state.activeRoute);
       setMessage(t("banner.removed"));
     },
+    // Unlist (opt-in module): hide this post from every list (its link keeps
+    // working), or list it again. Re-render so the label follows.
+    "thread-unlist": async (button) => {
+      await api("/api/admin/threads/" + button.dataset.postId + "/unlist", { method: "PUT" });
+      await state.renderRoute(state.activeRoute);
+      setMessage(t("unlist.unlisted"));
+    },
+    "thread-relist": async (button) => {
+      await api("/api/admin/threads/" + button.dataset.postId + "/unlist", { method: "DELETE" });
+      await state.renderRoute(state.activeRoute);
+      setMessage(t("unlist.relisted"));
+    },
     "thread-unlock": async (button) => {
       await api(threadLockPath(button.dataset.postId), { method: "DELETE" });
       await state.renderRoute(state.activeRoute);

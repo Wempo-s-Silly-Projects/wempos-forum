@@ -725,6 +725,17 @@ export const createPostCard = (post, document, currentUser = null) => {
       bannerButton.dataset.postId = String(post.id);
       actions.append(bannerButton);
     }
+    // Unlist (opt-in module, Discourse "unlist topic"): the payload's
+    // `unlisted` picks Unlist or List again; the server re-checks staff.
+    if (siteModuleOptedIn("unlist", document)) {
+      const isUnlisted = post.unlisted === true;
+      const unlistButton = createElement(document, "button", "button button-quiet",
+        isUnlisted ? t("unlist.relist") : t("unlist.unlist"));
+      unlistButton.type = "button";
+      unlistButton.dataset.action = isUnlisted ? "thread-relist" : "thread-unlist";
+      unlistButton.dataset.postId = String(post.id);
+      actions.append(unlistButton);
+    }
     // Suggestion status controls (v3.1): staff resolve/decline/reopen
     // suggestion roots in place; the server gates the same roles and
     // suggestions-board roots only. A decided suggestion offers Reopen; an

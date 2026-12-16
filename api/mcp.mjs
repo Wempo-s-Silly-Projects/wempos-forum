@@ -70,6 +70,7 @@ import { assertSlowModeAllows, withSlowModeGuard } from "./admin-tools.mjs";
 import { assertThreadUnlocked } from "./thread-locks.mjs";
 import { syncSearchPosts } from "./search-index.mjs";
 import { isModuleOn } from "./core/modules.mjs";
+import { unlistedFilterSql } from "./core/unlisted.mjs";
 
 const SUPPORTED_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"];
 const DEFAULT_PROTOCOL_VERSION = "2025-06-18";
@@ -259,7 +260,7 @@ const ROW_SELECT =
   "SELECT p.id, p.author_id, p.parent_id, p.body, p.visibility, p.created_at, p.board, " +
   "u.username AS author_username FROM posts p JOIN users u ON u.id = p.author_id ";
 const PUBLIC_ROOT_WHERE =
-  "WHERE p.parent_id IS NULL AND p.visibility = 'public' AND " + banFilterSql("p") + " ";
+  "WHERE p.parent_id IS NULL AND p.visibility = 'public' AND " + banFilterSql("p") + unlistedFilterSql("p.id") + " ";
 
 // ---- HTTP edge ----------------------------------------------------------
 

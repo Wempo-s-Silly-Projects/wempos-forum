@@ -28,6 +28,7 @@ import { NEW_MEMBER_WINDOW_SECONDS } from "../../constants.mjs";
 import { publicRole } from "./roles.mjs";
 import { ACTIVE_BAN_SQL } from "./visibility.mjs";
 import { earlyV2Sql } from "./accounts-v2.mjs";
+import { unlistedFlagSql } from "./unlisted.mjs";
 
 export const POST_SELECT =
   "SELECT p.id, p.author_id, p.parent_id, p.body, p.visibility, p.created_at, p.last_activity_at, p.edited_at, p.board, p.view_count, p.pinned_at, " +
@@ -56,6 +57,8 @@ export const POST_SELECT =
   // Thread lock (v5.51, migration 0075): a primary-key EXISTS, bind-free. The
   // reason and the locker never join here (desk-only GET).
   "EXISTS (SELECT 1 FROM thread_locks l WHERE l.post_id = p.id) AS locked, " +
+  // Unlisted (A2): bind-free; true only while the "unlist" module is on.
+  unlistedFlagSql("p.id") + " AS unlisted, " +
   "(SELECT parent.body FROM posts parent WHERE parent.id = p.parent_id) AS parent_body, " +
   // Wave 40: a reaction by an actively-banned member never counts (read
   // time; an unban restores it) — the same tally SUGGESTION_SCORE_SQL sums.
@@ -293,6 +296,8 @@ export function publicPost(row, publicLevel) {
     // Thread lock (v5.51): true while staff hold the thread closed; false on
     // every reply row and on projections without the column.
     locked: Number(row.locked) === 1,
+    // Unlisted (A2): false on replies' own rows and older projections.
+    unlisted: Number(row.unlisted) === 1,
     // Pinning (C5): the stamp (epoch seconds) as ISO, null never-pinned. Rows
     // from pre-migration projections normalize to null like editedAt.
     pinnedAt: row.pinned_at === null || row.pinned_at === undefined || Number(row.pinned_at) === 0

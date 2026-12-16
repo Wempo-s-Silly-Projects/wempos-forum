@@ -168,6 +168,14 @@ export const MODULES = Object.freeze([
     descriptionKey: "modules.desc.banner", default: MODULE_OFF, client: true, optIn: true,
     paths: Object.freeze(["/api/banner", "/api/admin/banner"]),
   }),
+  // Unlist (Discourse-parity A2, Discourse's "unlist topic"): staff hide a
+  // post from every list while its link keeps working. Off by default
+  // (api/unlist.mjs, api/core/unlisted.mjs).
+  entry({
+    id: "unlist", category: "basic", labelKey: "modules.label.unlist",
+    descriptionKey: "modules.desc.unlist", default: MODULE_OFF, client: true, optIn: true,
+    paths: Object.freeze([/^\/api\/admin\/threads\/\d+\/unlist$/]),
+  }),
 ]);
 
 const BY_ID = new Map(MODULES.map((module) => [module.id, module]));

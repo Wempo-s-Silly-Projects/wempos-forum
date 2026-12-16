@@ -48,6 +48,7 @@ import { maskSpoilers, maskedExcerpt } from "./core/spoilers.mjs";
 import { accountsOrigin, siteOrigin } from "./core/site.mjs";
 import { siteName } from "./branding.mjs";
 import { PROFILE_HEADER_STYLES } from "../constants.mjs";
+import { unlistedFilterSql } from "./core/unlisted.mjs";
 
 const README_URL = "https://github.com/Wempo-s-Silly-Projects/wempos-forum#readme";
 const DEFAULT_VERSION = "4.4.0";
@@ -87,7 +88,7 @@ export const DISCOVERY_LINK_HEADER =
 // ---- visibility SQL ------------------------------------------------------
 
 const PUBLIC_ROOT_WHERE =
-  "p.parent_id IS NULL AND p.visibility = 'public' AND " + banFilterSql("p");
+  "p.parent_id IS NULL AND p.visibility = 'public' AND " + banFilterSql("p") + unlistedFilterSql("p.id");
 
 // Public replies under one target (bound twice, both slots = target id):
 // direct children, plus grandchildren whose middle post is itself public and
