@@ -25,7 +25,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
+import vm from "node:vm";
 import { FAMILIES, FORUM_FONT_STACK, parseRanges } from "../scripts/forum-font/data.mjs";
+import { FONT_STORAGE_KEY, createFontPicker, readFont } from "../public/js/reading-comfort.js";
+import { APPEARANCE_DEFAULTS, resetAppearance } from "../public/js/appearance-reset.js";
+import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.mjs";
 
 const dir = new URL("../public/fonts/forum/", import.meta.url);
 const css = readFileSync(new URL("forum-font.css", dir), "utf8");
@@ -99,5 +103,73 @@ test("styles.css uses the one forum font stack everywhere", () => {
   }
   const index = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
   assert.match(index, /<link rel="stylesheet" href="\/fonts\/forum\/forum-font\.css">/);
-  assert.match(index, /<link rel="preload" href="\/fonts\/forum\/comic-neue-regular\.woff2" as="font" type="font\/woff2" crossorigin>/);
+  // The Comic Neue preload is added by theme-preload.js, only for the
+  // default font, so the "standard" setting downloads no font file.
+  assert.doesNotMatch(index, /rel="preload"[^>]*comic-neue/);
+  assert.match(readFileSync(new URL("../public/js/theme-preload.js", import.meta.url), "utf8"), /\/fonts\/forum\/comic-neue-regular\.woff2/);
+});
+
+// --- the font setting: Default (Comic Neue) / Standard ------------------------
+
+const memoryStorage = (seed = {}) => {
+  const data = new Map(Object.entries(seed));
+  return { getItem: (k) => (data.has(k) ? data.get(k) : null), setItem: (k, v) => { data.set(k, String(v)); }, data };
+};
+
+test("the font picker is a labelled select that stores and paints the choice", async () => {
+  const doc = makeFakeDocument({ documentElement: new FakeNode("html") });
+  const storage = memoryStorage();
+  const picker = createFontPicker(doc, storage);
+  const select = Array.from(picker.children).find((c) => c.tagName === "SELECT");
+  assert.equal(picker.tagName, "LABEL");
+  assert.equal(picker.getAttribute("for"), select.id);
+  assert.deepEqual(Array.from(select.children).map((o) => o.value), ["default", "standard"]);
+  assert.ok(Array.from(select.children).every((o) => o.textContent.trim().length > 0));
+  assert.equal(select.value, "default");
+  select.value = "standard";
+  await select.fire("change");
+  assert.equal(storage.data.get(FONT_STORAGE_KEY), "standard");
+  assert.equal(doc.documentElement.dataset.font, "standard");
+  assert.equal(readFont(memoryStorage({ [FONT_STORAGE_KEY]: "wingdings" })), "default");
+  assert.equal(readFont({ getItem() { throw new Error("blocked"); } }), "default");
+});
+
+test("Reset appearance puts the font back to Comic Neue", () => {
+  const doc = makeFakeDocument({ documentElement: new FakeNode("html") });
+  const storage = memoryStorage({ [FONT_STORAGE_KEY]: "standard" });
+  assert.equal(APPEARANCE_DEFAULTS[FONT_STORAGE_KEY], "default");
+  resetAppearance(doc, storage, { matchMedia: () => ({ matches: false }) });
+  assert.equal(storage.data.get(FONT_STORAGE_KEY), "default");
+  assert.equal(doc.documentElement.dataset.font, "default");
+});
+
+test("theme-preload adds the Comic Neue preload only for the default font", () => {
+  const run = (stored) => {
+    const root = new FakeNode("html");
+    const head = { children: [], append(node) { this.children.push(node); } };
+    const context = {
+      localStorage: memoryStorage(stored),
+      document: { documentElement: root, head, createElement: (tag) => ({ tagName: tag }) },
+      matchMedia: () => ({ matches: false, addEventListener() {} }),
+    };
+    vm.runInNewContext(readFileSync(new URL("../public/js/theme-preload.js", import.meta.url), "utf8"), context);
+    return { root, head };
+  };
+  const plain = run({});
+  assert.equal(plain.root.dataset.font, undefined);
+  assert.equal(plain.head.children.length, 1);
+  assert.equal(plain.head.children[0].href, "/fonts/forum/comic-neue-regular.woff2");
+  assert.equal(plain.head.children[0].as, "font");
+  const standard = run({ [FONT_STORAGE_KEY]: "standard" });
+  assert.equal(standard.root.dataset.font, "standard");
+  assert.equal(standard.head.children.length, 0, "standard downloads no font");
+});
+
+test("the standard font is a system sans-serif stack with no forum font in it", () => {
+  const styles = readFileSync(new URL("../public/styles.css", import.meta.url), "utf8");
+  const stack = styles.match(/:root\[data-font="standard"\] \{\s*--forum-font: ([^;]+);/)[1];
+  assert.match(stack, /^"Forum Emoji", system-ui, .*sans-serif$/);
+  for (const family of Object.values(FAMILIES)) assert.ok(!stack.includes(family), family);
+  // Code stays monospace whatever the font setting.
+  assert.match(styles, /font-family: "Forum Emoji", ui-monospace/);
 });

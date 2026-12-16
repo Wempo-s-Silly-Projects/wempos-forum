@@ -16,6 +16,7 @@ path = [
   "public/index.html",
   "public/offline.html",
   "public/.assetsignore",
+  "public/_headers",
   "public/.well-known/**",
   "package.json",
   "pnpm-lock.yaml",

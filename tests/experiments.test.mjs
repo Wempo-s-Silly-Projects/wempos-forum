@@ -19,16 +19,28 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // A/B experiments framework (owner ask 2026-12-16, "only on release"):
-// sticky blind buckets, release-only gate, owner-only switch, counts-only
-// results and a vote tally that can't be traced back to a member.
+// sticky blind buckets, release-only gate, owner-only switch and results,
+// split locked during a run, exposure logging, aggregate-only results with
+// uncertainty, and markers that can't be traced back to a member.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { makeEnv } from "./helpers/d1.mjs";
 import { call, forgeSession, now, seedPost, seedUser } from "./helpers/seed.mjs";
 import {
   ARM_A, ARM_B, EXPERIMENTS, EXPERIMENT_TALLY_PREFIX, PRODUCTION_ORIGIN, armFor, armsForUser, bucketFor,
-  experimentsLive, readState, readTally, recordVote, results, writeState,
+  clearRunMarkers, experimentEntry, experimentsLive, readState, readTally, recordExposure, recordVote,
+  runMarkerKeyer, writeState,
 } from "../api/core/experiments.mjs";
+import { MIN_EXPOSED_PER_ARM, results, wilson } from "../api/core/experiment-results.mjs";
+
+const DAY = 86400;
+const ID = "test-ready";
+const DRAFT = "test-draft";
+const REGISTRY = Object.freeze([
+  experimentEntry({ id: ID, labelKey: "experiments.none", descriptionKey: "experiments.none", ready: true }),
+  experimentEntry({ id: DRAFT, labelKey: "experiments.none", descriptionKey: "experiments.none" }),
+]);
+const testEnv = (overrides = {}) => ({ ...makeEnv(overrides), __experimentRegistry: REGISTRY });
 
 let counter = 0;
 async function person(env, role = "member") {
@@ -36,9 +48,12 @@ async function person(env, role = "member") {
   const id = await seedUser(env.__sqlite, { username: "ab" + role.slice(0, 3) + counter, role });
   return { id, session: forgeSession(env.__sqlite, id) };
 }
-const ID = EXPERIMENTS[0].id;
 const settingRows = (env, prefix) =>
   env.__sqlite.prepare("SELECT key, value FROM site_settings WHERE key LIKE ?").all(prefix + "%");
+
+test("the real registry is empty: Flatmoji was scrapped, Twemoji stays", () => {
+  assert.deepEqual(EXPERIMENTS, []);
+});
 
 test("experiments are live only on release unless forced", () => {
   assert.equal(experimentsLive({ SITE_ORIGIN: PRODUCTION_ORIGIN }), true);
@@ -66,6 +81,12 @@ test("buckets are sticky per member and reshuffle on restart", async () => {
   assert.ok(shuffled.includes(false), "a restart moves at least some members");
 });
 
+test("overlapping experiments split members independently", async () => {
+  const same = [];
+  for (let user = 1; user <= 50; user += 1) same.push((await bucketFor(ID, 1000, user)) === (await bucketFor(DRAFT, 1000, user)));
+  assert.ok(same.includes(false), "the experiment id is part of the hash");
+});
+
 test("share splits members roughly as asked; 0 and 100 are exact", async () => {
   const state = (share) => ({ on: true, share, started: 1234 });
   let inB = 0;
@@ -85,20 +106,20 @@ test("guests, stopped runs and bad ids always get arm a", async () => {
 });
 
 test("beta hands every member an empty arm map even when a run is on", async () => {
-  const env = makeEnv();
+  const env = testEnv();
   await writeState(env, ID, { on: true, share: 100, started: now() });
   assert.deepEqual(await armsForUser({ ...env, SITE_ORIGIN: "https://beta.wempos-forum.com" }, 5), {});
+  assert.deepEqual(await armsForUser({ ...env, EXPERIMENTS: "on" }, 5), { [ID]: ARM_B });
 });
 
 test("an experiment that isn't ready is never served", async () => {
-  const env = makeEnv({ EXPERIMENTS: "on" });
-  await writeState(env, ID, { on: true, share: 100, started: now() });
-  assert.equal(EXPERIMENTS[0].ready, false, "flatmoji-v2 stays not-ready until its art lands");
+  const env = testEnv({ EXPERIMENTS: "on" });
+  await writeState(env, DRAFT, { on: true, share: 100, started: now() });
   assert.deepEqual(await armsForUser(env, 5), {});
 });
 
 test("votes count once per member per run and store no link to the voter", async () => {
-  const env = makeEnv();
+  const env = testEnv();
   const state = { on: true, share: 50, started: 5000 };
   assert.equal(await recordVote(env, ID, state, 9, ARM_B, "up"), true);
   assert.equal(await recordVote(env, ID, state, 9, ARM_B, "down"), false, "second vote ignored");
@@ -109,39 +130,81 @@ test("votes count once per member per run and store no link to the voter", async
     assert.equal(row.value, "1", "the marker holds no vote");
     assert.ok(!row.key.includes(":9") && !row.key.endsWith(".9"), "the marker is not the raw user id");
   }
-  // A new run starts a fresh tally.
   const fresh = { ...state, started: 6000 };
   assert.equal(await recordVote(env, ID, fresh, 9, ARM_A, "up"), true);
   assert.deepEqual((await readTally(env, ID, 6000)).a, { up: 1, down: 0 });
   assert.equal(JSON.parse(settingRows(env, EXPERIMENT_TALLY_PREFIX)[0].value).started, 6000);
 });
 
-test("results split activity since the start by arm, counts only", async () => {
-  const env = makeEnv();
-  const started = now() - 10;
-  const a = await person(env);
-  const b = await person(env);
-  const state = { on: true, share: 50, started };
-  // Find one member per arm deterministically by picking the share.
-  const armA = await armFor(ID, state, a.id);
-  const armB = await armFor(ID, state, b.id);
-  const post = seedPost(env.__sqlite, { authorId: a.id, body: "hi" });
-  seedPost(env.__sqlite, { authorId: a.id, body: "reply", parentId: post });
-  seedPost(env.__sqlite, { authorId: b.id, body: "yo" });
-  const out = await results(env, ID, state);
-  const total = (key) => out.arms.a[key] + out.arms.b[key];
-  assert.equal(total("members"), 2);
-  assert.equal(total("posts"), 2);
-  assert.equal(total("replies"), 1);
-  assert.equal(out.arms[armA].replies, 1);
-  assert.ok(out.arms[armB].posts >= 1);
-  assert.equal(out.capped, false);
-  assert.deepEqual(Object.keys(out.arms).sort(), ["a", "b"], "only per-arm counts, no member list");
-  for (const arm of Object.values(out.arms)) assert.deepEqual(Object.keys(arm).sort(), ["members", "posts", "reactions", "replies"]);
+test("exposure is logged once per run, holds only arm + time, and restarts clear it", async () => {
+  const env = testEnv();
+  const state = { on: true, share: 50, started: 7000 };
+  assert.equal(await recordExposure(env, ID, state, 11, ARM_B), true);
+  assert.equal(await recordExposure(env, ID, state, 11, ARM_B), false, "first sighting only");
+  const rows = settingRows(env, "experiment_seen.");
+  assert.equal(rows.length, 1);
+  assert.deepEqual(Object.keys(JSON.parse(rows[0].value)).sort(), ["arm", "at"]);
+  assert.ok(!rows[0].key.endsWith(".11"), "the marker is not the raw user id");
+  await recordVote(env, ID, state, 11, ARM_B, "up");
+  await clearRunMarkers(env, ID);
+  assert.equal(settingRows(env, "experiment_seen.").length, 0);
+  assert.equal(settingRows(env, "experiment_voted.").length, 0);
 });
 
-test("routes: guests get {}, staff can read, only the owner can switch", async () => {
-  const env = makeEnv({ EXPERIMENTS: "on" });
+test("wilson intervals stay inside 0..1 and bracket the rate", () => {
+  assert.equal(wilson(0, 0), null);
+  const half = wilson(50, 100);
+  assert.equal(half.rate, 0.5);
+  assert.ok(half.low < 0.5 && half.high > 0.5 && half.low > 0.38 && half.high < 0.62);
+  assert.equal(wilson(0, 10).low, 0);
+  assert.equal(wilson(10, 10).high, 1);
+});
+
+async function expose(env, userId, arm, at, started) {
+  const key = await (await runMarkerKeyer(env, "seen", ID, started))(userId);
+  env.__sqlite.prepare("INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?)")
+    .run(key, JSON.stringify({ arm, at }), at);
+}
+
+test("results count only exposed members, per group, aggregate only", async () => {
+  const env = testEnv();
+  const clock = now();
+  const started = clock - 3 * DAY;
+  const state = { on: true, share: 50, started };
+  const [early, late, reactor, unseen] = [await person(env), await person(env), await person(env), await person(env)];
+  await expose(env, early.id, ARM_A, started + 10, started);
+  await expose(env, late.id, ARM_A, clock - 10, started);
+  await expose(env, reactor.id, ARM_B, started + 10, started);
+  const first = seedPost(env.__sqlite, { authorId: early.id, body: "hi" });
+  seedPost(env.__sqlite, { authorId: early.id, body: "again", parentId: first });
+  seedPost(env.__sqlite, { authorId: unseen.id, body: "never saw it" });
+  env.__sqlite.prepare("INSERT INTO reactions (post_id, user_id, value, created_at) VALUES (?, ?, 'like', ?)")
+    .run(first, reactor.id, started + 20);
+  const out = await results(env, ID, state, clock);
+  const { a, b } = out.arms;
+  assert.equal(a.exposed, 2);
+  assert.equal(a.contributors, 1);
+  assert.equal(a.engagement.rate, 0.5);
+  assert.equal(a.postsPerContributor, 2);
+  assert.equal(a.returnRate.rate, 1, "came back a day after first seeing it");
+  assert.equal(a.early.rate, 1);
+  assert.equal(a.late.rate, 0);
+  assert.equal(b.exposed, 1);
+  assert.equal(b.contributors, 0);
+  assert.equal(b.postsPerContributor, null);
+  assert.equal(b.reactionsPerActive, 1);
+  assert.equal(b.returnRate.rate, 0);
+  assert.equal(b.late, null);
+  assert.equal(out.enough, false, `needs ${MIN_EXPOSED_PER_ARM} per group`);
+  assert.equal(out.capped, false);
+  assert.deepEqual(Object.keys(out.arms).sort(), ["a", "b"], "no member list");
+  assert.deepEqual(Object.keys(a).sort(), [
+    "contributors", "early", "engagement", "exposed", "late", "postsPerContributor", "reactionsPerActive", "returnRate",
+  ]);
+});
+
+test("routes: owner-only desk, split lock, exposure and votes", async () => {
+  const env = testEnv({ EXPERIMENTS: "on" });
   const owner = await person(env, "admin");
   const staff = await person(env, "moderator");
   const member = await person(env);
@@ -149,21 +212,44 @@ test("routes: guests get {}, staff can read, only the owner can switch", async (
   assert.equal(guest.status, 200);
   assert.deepEqual((await guest.json()).arms, {});
   assert.equal((await call(env, "/api/admin/experiments", { session: member.session })).status, 403);
-  const list = await call(env, "/api/admin/experiments", { session: staff.session });
+  assert.equal((await call(env, "/api/admin/experiments", { session: staff.session })).status, 403, "results are owner-only");
+  const list = await call(env, "/api/admin/experiments", { session: owner.session });
   assert.equal(list.status, 200);
   const body = await list.json();
   assert.equal(body.live, true);
-  assert.equal(body.experiments[0].id, ID);
-  assert.equal(body.experiments[0].on, false);
-  const put = (who, payload) => call(env, `/api/admin/experiments/${ID}`, { method: "PUT", session: who.session, body: payload });
-  assert.equal((await put(staff, { share: 20 })).status, 403);
-  assert.equal((await put(owner, { share: 101 })).status, 400);
-  assert.equal((await put(owner, { on: "yes" })).status, 400);
-  assert.equal((await put(owner, { on: true })).status, 409, "not ready yet");
-  const shared = await put(owner, { share: 20 });
-  assert.equal(shared.status, 200);
-  assert.equal((await readState(env, ID)).share, 20);
-  assert.equal((await call(env, "/api/admin/experiments/nope", { method: "PUT", session: owner.session, body: {} })).status, 404);
-  assert.equal((await call(env, `/api/experiments/${ID}/vote`, { method: "POST", session: member.session, body: { vote: "up" } })).status, 409);
-  assert.equal((await call(env, `/api/experiments/${ID}/vote`, { method: "POST", session: member.session, body: { vote: "meh" } })).status, 400);
+  assert.equal(body.minExposed, MIN_EXPOSED_PER_ARM);
+  assert.deepEqual(body.experiments.map((experiment) => experiment.id), [ID, DRAFT]);
+  const put = (who, id, payload) => call(env, `/api/admin/experiments/${id}`, { method: "PUT", session: who.session, body: payload });
+  const post = (id, kind, payload) => call(env, `/api/experiments/${id}/${kind}`, { method: "POST", session: member.session, body: payload });
+  assert.equal((await put(staff, ID, { share: 20 })).status, 403);
+  assert.equal((await put(owner, ID, { share: 101 })).status, 400);
+  assert.equal((await put(owner, ID, { on: "yes" })).status, 400);
+  assert.equal((await put(owner, DRAFT, { on: true })).status, 409, "not ready yet");
+  assert.equal((await put(owner, "nope", {})).status, 404);
+  assert.equal((await post(ID, "seen", {})).status, 409, "not running");
+  assert.equal((await put(owner, ID, { share: 100 })).status, 200, "the split is free before a run");
+  assert.equal((await put(owner, ID, { on: true })).status, 200);
+  const started = (await readState(env, ID)).started;
+  assert.ok(Number.isInteger(started));
+  assert.equal((await put(owner, ID, { share: 40 })).status, 409, "the split is locked during a run");
+  assert.equal((await put(owner, ID, { on: false })).status, 200, "pausing is fine");
+  assert.equal((await readState(env, ID)).started, started, "a pause keeps the run");
+  assert.equal((await put(owner, ID, { on: true })).status, 200);
+  const seen = await post(ID, "seen", {});
+  assert.equal(seen.status, 200);
+  assert.deepEqual(await seen.json(), { ok: true, counted: true });
+  assert.equal((await (await post(ID, "seen", {})).json()).counted, false);
+  assert.equal((await post(ID, "vote", { vote: "meh" })).status, 400);
+  assert.equal((await (await post(ID, "vote", { vote: "up" })).json()).counted, true);
+  const results = (await (await call(env, "/api/admin/experiments", { session: owner.session })).json()).experiments[0].results;
+  assert.equal(results.arms.b.exposed, 1, "100% share puts the member in b");
+  assert.equal(results.votes.b.up, 1);
+  env.__sqlite.prepare("UPDATE site_settings SET value = json_set(value, '$.started', ?) WHERE key = ?").run(started - 5, "experiment." + ID);
+  assert.equal((await put(owner, ID, { restart: true, share: 40 })).status, 200, "start over may change the split");
+  const after = await readState(env, ID);
+  assert.equal(after.share, 40);
+  assert.ok(after.started > started - 5, "a fresh run");
+  assert.equal(settingRows(env, "experiment_seen.").length, 0, "old exposures cleared");
+  assert.equal((await put(owner, ID, { on: false, restart: true })).status, 200);
+  assert.equal((await readState(env, ID)).started, null, "restarting while off waits for the next switch-on");
 });

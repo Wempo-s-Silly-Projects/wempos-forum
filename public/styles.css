@@ -98,6 +98,12 @@
 /* Dark re-weighting of the same tokens: manual choice via [data-theme], or
    the OS preference when no data-theme attribute decision could be made.
    Values are duplicated between the two blocks by design. */
+/* Font setting "standard" (2026-12-16): the device's own sans serif, so no
+   forum font file downloads. Emoji keep the Forum Emoji set. */
+:root[data-font="standard"] {
+  --forum-font: "Forum Emoji", system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif;
+}
+
 :root[data-theme="dark"] {
   /* Cool "night slate": blue-slate surfaces from the original dark launch,
      with identity accents (mustard, green, coral) kept bright so
@@ -519,6 +525,7 @@ a:hover {
 .post-author {
   min-width: 0;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.6rem;
 }
@@ -2436,6 +2443,7 @@ mark.search-hit {
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
+  white-space: nowrap;
 }
 .role-badge-owner { color: #8d690f; border-color: #8d690f; }
 .role-badge-admin { color: var(--green-ink); }
@@ -3859,6 +3867,7 @@ mark.search-hit {
   text-decoration: underline;
 }
 .line-spacing-pref,
+.font-pref,
 .link-underline-pref,
 .easy-reading-pref,
 .notification-pref,

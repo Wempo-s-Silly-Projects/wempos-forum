@@ -21,7 +21,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { reloadIfStaleBuild } from "../public/js/build-guard.js";
+import { createVersionProbe, reloadIfStaleBuild } from "../public/js/build-guard.js";
 import { prepareRouteModule } from "../public/js/route-preparation.js";
 
 test("matching build stamps do not reload", async () => {
@@ -109,4 +109,47 @@ test("an unstamped page does not trigger a reload", async () => {
   });
   assert.equal(stale, false);
   assert.equal(requests, 0);
+});
+
+// Free-plan budget (12-16 outage): every /api/version ask is a Worker request.
+test("the version probe reuses one answer for a minute", async () => {
+  let asks = 0;
+  let clock = 1_000;
+  const probe = createVersionProbe({ api: async () => { asks += 1; return { version: "5.97.0" }; }, now: () => clock });
+  await probe();
+  clock += 59_000;
+  await probe();
+  assert.equal(asks, 1, "a second ask inside a minute reuses the answer");
+  clock += 2_000;
+  await probe();
+  assert.equal(asks, 2, "an answer older than a minute is asked again");
+});
+
+test("a failed version probe is not remembered", async () => {
+  let asks = 0;
+  const probe = createVersionProbe({
+    api: async () => { asks += 1; if (asks === 1) throw new Error("offline"); return { version: "5.97.0" }; },
+    now: () => 0,
+  });
+  await assert.rejects(probe());
+  await Promise.resolve();
+  assert.deepEqual(await probe(), { version: "5.97.0" });
+  assert.equal(asks, 2);
+});
+
+test("the stale-build timer sleeps in background tabs, runs slowly and stops after the banner", () => {
+  const app = readFileSync(new URL("../public/js/app.js", import.meta.url), "utf8");
+  const body = app.slice(app.indexOf("async function fillVersionTag"), app.indexOf("function showStaleBuildBanner"));
+  assert.match(app, /STALE_BUILD_POLL_MS = 5 \* 60_000/);
+  assert.match(body, /if \(document\.hidden\) return;/);
+  assert.match(body, /clearInterval\(timer\)/);
+  assert.doesNotMatch(body, /api\("\/api\/version"\)/, "version reads go through the shared probe");
+});
+
+test("route changes stop re-asking setup status once setup is done", () => {
+  const app = readFileSync(new URL("../public/js/app.js", import.meta.url), "utf8");
+  const context = app.slice(app.indexOf("async function prepareRouteContext"), app.indexOf("async function renderRoute"));
+  assert.match(context, /readSetupStatus\(\)/);
+  assert.match(context, /api: versionProbe/);
+  assert.match(app, /setup\.required === false\) finishedSetup = setup/);
 });

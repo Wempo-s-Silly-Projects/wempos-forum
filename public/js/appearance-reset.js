@@ -28,8 +28,8 @@
 import { t } from "./i18n.js";
 import { TEXT_SIZE_STORAGE_KEY, applyTextSize } from "./text-size.js";
 import {
-  EASY_READING_STORAGE_KEY, LINE_SPACING_STORAGE_KEY, LINK_UNDERLINE_STORAGE_KEY,
-  applyEasyReading, applyLineSpacing, applyLinkUnderline,
+  EASY_READING_STORAGE_KEY, FONT_STORAGE_KEY, LINE_SPACING_STORAGE_KEY, LINK_UNDERLINE_STORAGE_KEY,
+  applyEasyReading, applyFont, applyLineSpacing, applyLinkUnderline,
 } from "./reading-comfort.js";
 import { CONTRAST_STORAGE_KEY, applyContrast } from "./high-contrast.js";
 
@@ -37,6 +37,7 @@ export const APPEARANCE_DEFAULTS = Object.freeze({
   "forum-corners": "round",
   [TEXT_SIZE_STORAGE_KEY]: "default",
   [LINE_SPACING_STORAGE_KEY]: "default",
+  [FONT_STORAGE_KEY]: "default",
   [LINK_UNDERLINE_STORAGE_KEY]: "off",
   [EASY_READING_STORAGE_KEY]: "off",
   [CONTRAST_STORAGE_KEY]: "auto",
@@ -54,6 +55,7 @@ export function resetAppearance(doc, storage, win = globalThis.window) {
   doc.documentElement.dataset.corners = "round";
   applyTextSize(doc, "default");
   applyLineSpacing(doc, "default");
+  applyFont(doc, "default");
   applyLinkUnderline(doc, false);
   applyEasyReading(doc, false);
   applyContrast(doc, "auto", win);

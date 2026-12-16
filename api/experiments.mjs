@@ -20,25 +20,30 @@
 
 // A/B experiment routes (api/core/experiments.mjs has the rules).
 //   GET  /api/experiments               the signed-in member's arms; {} for guests
+//   POST /api/experiments/:id/seen      the member saw their group (exposure), once per run
 //   POST /api/experiments/:id/vote      {vote: "up"|"down"}, once per run
-//   GET  /api/admin/experiments         staff: every experiment, state, results
+//   GET  /api/admin/experiments         owner: every experiment, state, results
 //   PUT  /api/admin/experiments/:id     owner: {on?, share?, restart?}
+// Results are owner-only and aggregate-only (no per-account export). Once a
+// run has started its split is locked: pause/resume keep it, and only
+// "restart" (a fresh run, fresh groups) may change it.
 // Experiments are blind: member-facing answers carry only opaque arm letters,
 // never a set name, and the vote is the same question in every arm.
-import { assertNotBanned, readSession, requireAdmin, requireStaff, requireUser } from "./core/auth.mjs";
+import { assertNotBanned, readSession, requireAdmin, requireUser } from "./core/auth.mjs";
 import { ERROR_CODES } from "./core/error-codes.mjs";
 import {
-  ARMS, BUCKETS, EXPERIMENTS, VOTES, armFor, armsForUser, clearVoteMarkers, experimentById,
-  experimentsLive, readState, recordVote, results, writeState,
+  ARMS, BUCKETS, VOTES, armFor, armsForUser, clearRunMarkers, experimentById,
+  experimentsFor, experimentsLive, readState, recordExposure, recordVote, writeState,
 } from "./core/experiments.mjs";
+import { MIN_EXPOSED_PER_ARM, results } from "./core/experiment-results.mjs";
 import { HttpError, json, rateLimit, readJson } from "./core/http.mjs";
 import { nowSeconds } from "./core/crypto.mjs";
 
 const ID_PATTERN = /^[a-z0-9-]{1,40}$/;
 const NO_STORE = { "Cache-Control": "no-store" };
 
-function knownExperiment(id) {
-  const experiment = ID_PATTERN.test(id) ? experimentById(id) : null;
+function knownExperiment(env, id) {
+  const experiment = ID_PATTERN.test(id) ? experimentById(env, id) : null;
   if (!experiment) throw new HttpError(404, "couldn't find that experiment.");
   return experiment;
 }
@@ -49,6 +54,22 @@ async function myArms(request, env) {
   return json({ arms: await armsForUser(env, userId) }, 200, NO_STORE);
 }
 
+// The experiment must be running here for a member to see it or vote on it.
+async function runningState(env, experiment) {
+  const state = await readState(env, experiment.id);
+  if (!experimentsLive(env) || !experiment.ready || !state.on) throw new HttpError(409, "that's not running right now.");
+  return state;
+}
+
+async function seen(request, env, experiment) {
+  const session = await requireUser(request, env);
+  await rateLimit(request, env, "write", "experiment-seen:" + session.user.id);
+  const state = await runningState(env, experiment);
+  const arm = await armFor(experiment.id, state, session.user.id);
+  const counted = await recordExposure(env, experiment.id, state, session.user.id, arm);
+  return json({ ok: true, counted });
+}
+
 async function vote(request, env, experiment) {
   const session = await requireUser(request, env);
   await assertNotBanned(env, session.user.id);
@@ -56,8 +77,7 @@ async function vote(request, env, experiment) {
   const body = await readJson(request);
   const choice = body && typeof body === "object" ? body.vote : undefined;
   if (!VOTES.includes(choice)) throw new HttpError(400, "pick thumbs up or thumbs down.");
-  const state = await readState(env, experiment.id);
-  if (!experimentsLive(env) || !experiment.ready || !state.on) throw new HttpError(409, "that's not running right now.");
+  const state = await runningState(env, experiment);
   const arm = await armFor(experiment.id, state, session.user.id);
   const counted = await recordVote(env, experiment.id, state, session.user.id, arm, choice);
   return json({ ok: true, counted });
@@ -78,10 +98,10 @@ async function describe(env, experiment) {
 }
 
 async function listExperiments(request, env) {
-  await requireStaff(request, env, false);
+  await requireAdmin(request, env, false);
   const experiments = [];
-  for (const experiment of EXPERIMENTS) experiments.push(await describe(env, experiment));
-  return json({ live: experimentsLive(env), arms: ARMS, experiments }, 200, NO_STORE);
+  for (const experiment of experimentsFor(env)) experiments.push(await describe(env, experiment));
+  return json({ live: experimentsLive(env), arms: ARMS, minExposed: MIN_EXPOSED_PER_ARM, experiments }, 200, NO_STORE);
 }
 
 async function updateExperiment(request, env, experiment) {
@@ -98,17 +118,21 @@ async function updateExperiment(request, env, experiment) {
     }
     next.share = fields.share;
   }
+  const restart = fields.restart === true;
+  if (next.share !== state.share && state.started !== null && !restart) {
+    throw new HttpError(409, "the split is locked while a run is going. start over to change it.");
+  }
   if (fields.on !== undefined) {
     if (typeof fields.on !== "boolean") throw new HttpError(400, "on has to be true or false.");
     if (fields.on && !experiment.ready) throw new HttpError(409, "this one isn't ready to run yet.");
     next.on = fields.on;
   }
-  const restart = fields.restart === true;
   // A run starts when it is first switched on, or on restart. Turning it off
   // keeps the start, so switching back on picks the same groups up again.
-  if (next.on && (state.started === null || restart)) {
-    next.started = nowSeconds();
-    await clearVoteMarkers(env, experiment.id);
+  // Restarting while off clears the run; the next switch-on starts a new one.
+  if (restart || (next.on && state.started === null)) {
+    next.started = next.on ? nowSeconds() : null;
+    await clearRunMarkers(env, experiment.id);
   }
   await writeState(env, experiment.id, next);
   return json({ experiment: await describe(env, experiment) });
@@ -123,13 +147,14 @@ export async function handleExperimentRoutes(request, env, url, path, method) {
     if (method === "GET") return listExperiments(request, env);
     throw new HttpError(405, ERROR_CODES.method_not_supported);
   }
-  const voteMatch = path.match(/^\/api\/experiments\/([^/]+)\/vote$/);
-  if (voteMatch) {
-    if (method === "POST") return vote(request, env, knownExperiment(voteMatch[1]));
-    throw new HttpError(405, ERROR_CODES.method_not_supported);
+  const memberMatch = path.match(/^\/api\/experiments\/([^/]+)\/(vote|seen)$/);
+  if (memberMatch) {
+    if (method !== "POST") throw new HttpError(405, ERROR_CODES.method_not_supported);
+    const experiment = knownExperiment(env, memberMatch[1]);
+    return memberMatch[2] === "vote" ? vote(request, env, experiment) : seen(request, env, experiment);
   }
   const adminMatch = path.match(/^\/api\/admin\/experiments\/([^/]+)$/);
   if (!adminMatch) return null;
-  if (method === "PUT") return updateExperiment(request, env, knownExperiment(adminMatch[1]));
+  if (method === "PUT") return updateExperiment(request, env, knownExperiment(env, adminMatch[1]));
   throw new HttpError(405, ERROR_CODES.method_not_supported);
 }

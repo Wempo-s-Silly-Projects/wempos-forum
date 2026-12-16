@@ -18,6 +18,28 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
+export const VERSION_PROBE_MAX_AGE_MS = 60_000;
+
+// Every route change used to ask /api/version again, and each ask is one
+// Worker request against the free plan's daily cap. One answer is good for
+// a minute: boot, the route guard and the stale-build timer share it. A
+// failed probe isn't kept, so the next caller asks again.
+/**
+ * @param {{ api: (path: string) => Promise<unknown>, now?: () => number, maxAgeMs?: number }} options
+ * @returns {() => Promise<unknown>}
+ */
+export function createVersionProbe({ api, now = Date.now, maxAgeMs = VERSION_PROBE_MAX_AGE_MS }) {
+  let cached = null;
+  return () => {
+    if (cached && now() - cached.at < maxAgeMs) return cached.reply;
+    const reply = api("/api/version");
+    const entry = { at: now(), reply };
+    cached = entry;
+    reply.catch(() => { if (cached === entry) cached = null; });
+    return reply;
+  };
+}
+
 // A tab's module map belongs to the build that loaded its HTML. Before a
 // lazy route import, make sure the server has not moved to another build.
 export async function reloadIfStaleBuild({ api, servedBuild, reload }) {
