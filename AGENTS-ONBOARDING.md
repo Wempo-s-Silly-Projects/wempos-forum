@@ -158,6 +158,7 @@ so every clone has them. Invoke the one that matches your task:
 | `wempos-forum-mcp-tools`, `wempos-forum-agent-discovery` | `/mcp`, robots/sitemap, markdown-for-agents, `.well-known` |
 | `wempos-forum-bot-ops` | The forum's helper bot |
 | `wempos-forum-owner-web-edits` | Before any push or deploy, or whenever `origin/main` has moved (the owner sometimes edits `main` in the GitHub web editor) |
+| `wempos-forum-patch-release` | User-only (`/wempos-forum-patch-release`): cutting a 5.x.y patch on `release` once Wempo has OK'd it |
 
 ## Before you finish
 
