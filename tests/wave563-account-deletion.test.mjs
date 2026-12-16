@@ -72,6 +72,7 @@ const SEEDS = {
   totp_algorithms: ({ a, t }) => [`INSERT INTO totp_algorithms (user_id, algorithm, created_at) VALUES (?, 'SHA256', ?)`, [a, t]],
   // Batch F (migration 0081).
   totp_used_steps: ({ a }) => [`INSERT INTO totp_used_steps (user_id, last_step) VALUES (?, 1)`, [a]],
+  chat_link_codes: ({ a, t }) => [`INSERT INTO chat_link_codes (code_hash, state_hash, user_id, expires_at) VALUES (?, ?, ?, ?)`, ["c".repeat(64), "s".repeat(64), a, t + 60]],
   passkeys: ({ a, t }) => [`INSERT INTO passkeys (user_id, credential_id, public_key, name, created_at) VALUES (?, 'cred', 'pk', 'n', ?)`, [a, t]],
   webauthn_challenges: ({ a, t }) => [`INSERT INTO webauthn_challenges (challenge_hash, purpose, session_hash, user_id, expires_at) VALUES ('ch', 'register', 's', ?, ?)`, [a, t]],
   profile_pronouns: ({ a, t }) => [`INSERT INTO profile_pronouns (user_id, pronouns, updated_at) VALUES (?, 'she/her', ?)`, [a, t]],

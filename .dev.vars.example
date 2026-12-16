@@ -15,6 +15,11 @@ SETUP_SECRET=
 # Wempo Accounts worker; it authenticates the calls between the two workers.
 RELAY_TOKEN=
 
+# Optional: lets members link a Wempo Chat account to their forum account.
+# The SAME value must be set on your Wempo Chat worker, and CHAT_ORIGIN
+# (wrangler.toml [vars]) must be the chat's origin. Leave empty for no linking.
+CHAT_LINK_TOKEN=
+
 # Optional: which CAPTCHA mode runs. Not a secret (it can also go in
 # wrangler.toml [vars]). One of:
 #   anubis  (default when unset) stock Anubis, compiled to WebAssembly and

@@ -91,6 +91,11 @@ pnpm exec wrangler secret put RELAY_TOKEN
 - `RELAY_TOKEN`: a long random value shared with Wempo Accounts. Set the same
   value on both workers.
 
+Optional, only if you also run Wempo Chat and want members to link their
+accounts: `pnpm exec wrangler secret put CHAT_LINK_TOKEN` (a long random
+value, the same on both workers) and set `CHAT_ORIGIN` in `wrangler.toml`
+`[vars]` to the chat's origin. Without both, linking is simply off.
+
 `.dev.vars.example` lists every name with a short note, for local testing
 with `pnpm run dev` (copy it to `.dev.vars`, which is never committed).
 
