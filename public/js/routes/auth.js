@@ -32,6 +32,7 @@ import { t } from "../i18n.js";
 import { FORUM_SIGN_IN_PATH, wempoAccountsSignInUrl } from "../sso.js";
 import { passkeySignInButton } from "../passkeys.js";
 import { attachStrengthMeter } from "../password-strength.js";
+import { siteSetting } from "../site-settings.js";
 
 // The home route's guest rung: a short door panel that sends people to the
 // forum's own sign-in page. A registered passkey signs in right here.
@@ -77,9 +78,27 @@ function totpPanel() {
   return panel;
 }
 
+// invite_only (Discourse-parity E2): the code a staff member shared, from
+// the form or a /signin?invite=<code> link. Shape only; the server decides.
+const INVITE_CODE_PATTERN = /^[A-Za-z0-9_-]{16,64}$/;
+const inviteOnly = () => siteSetting("invite_only") === true;
+
+function inviteFromLink() {
+  const code = new URLSearchParams(location.search).get("invite") || "";
+  return INVITE_CODE_PATTERN.test(code) ? code : "";
+}
+
 function signUpPanel() {
   const panel = createPanel(t("auth.signUpTitle"));
+  const inviteField = inviteOnly()
+    ? [createInput(document, {
+      id: "signup-invite", name: "inviteCode", label: t("auth.inviteCode"),
+      autoComplete: "off", required: true, minLength: 16, maxLength: 64, value: inviteFromLink(),
+      description: t("auth.inviteCodeHelp"),
+    })]
+    : [];
   panel.append(createForm(document, "signup", [
+    ...inviteField,
     createInput(document, {
       id: "signup-username", name: "username", label: t("auth.username"),
       autoComplete: "username", required: true, minLength: 3, maxLength: 24,
@@ -148,7 +167,10 @@ async function submitSignInTotp(form, text) {
 async function submitSignUp(form, text) {
   finishSignIn(await api("/api/auth/register", {
     method: "POST",
-    body: { username: text("username"), password: text("password") },
+    body: {
+      username: text("username"), password: text("password"),
+      ...(inviteOnly() ? { inviteCode: text("inviteCode") } : {}),
+    },
   }));
 }
 

@@ -37,6 +37,8 @@ import { invitedBy } from "./invites.mjs";
 import { blockFilterSql } from "./core/blocks.mjs";
 import { ACTIVE_BAN_SQL } from "./core/visibility.mjs";
 import { accountsV2Status, readAccountVersion } from "./core/accounts-v2.mjs";
+import { getSetting } from "./core/site-settings.mjs";
+import { giveInviteUseBack, takeInviteUse } from "./invite-codes.mjs";
 
 // Onboarding cards (v5.96.0 Part D): for an account's first 9 days (days
 // 0..8) the session carries the few facts the home page's cards decide from:
@@ -242,7 +244,20 @@ async function handleRegistrationRoute(request, env, url, path, method) {
         containsFilteredWord(normalizeUsernameForFilter(credentials.username), deskFilterWords(env))) {
       throw new HttpError(400, "that username isn't allowed.");
     }
-    const user = await storeUser(env, credentials, "member");
+    // invite_only (Discourse-parity E2): one use of a staff-made code, taken
+    // atomically; given back if the account can't be made after all.
+    let inviteKey = null;
+    if (await getSetting(env, "invite_only", request)) {
+      inviteKey = await takeInviteUse(env, body.inviteCode);
+      if (!inviteKey) throw new HttpError(403, "you need a working invite code to join right now.");
+    }
+    let user;
+    try {
+      user = await storeUser(env, credentials, "member");
+    } catch (error) {
+      if (inviteKey) await giveInviteUseBack(env, inviteKey);
+      throw error;
+    }
     const session = await createSession(request, env, Number(user.id), guest.tokenHash, true);
     if (!session) throw new HttpError(403, "this account is banned right now.");
     return json({ user: publicUser(user), csrfToken: session.csrfToken }, 201, { "Set-Cookie": session.setCookie });

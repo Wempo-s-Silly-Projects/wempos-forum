@@ -67,6 +67,12 @@ export const SETTINGS = Object.freeze([
     key: "login_required", category: "users", type: SETTING_TYPES.BOOL, default: false,
     labelKey: "siteSettings.label.loginRequired", descriptionKey: "siteSettings.desc.loginRequired", public: true,
   }),
+  // Discourse invite_only (E2): new accounts need an invite code staff made
+  // (api/invite-codes.mjs). Public so the sign-up form can ask for one.
+  setting({
+    key: "invite_only", category: "users", type: SETTING_TYPES.BOOL, default: false,
+    labelKey: "siteSettings.label.inviteOnly", descriptionKey: "siteSettings.desc.inviteOnly", public: true,
+  }),
 ]);
 
 const BY_KEY = new Map(SETTINGS.map((entry) => [entry.key, entry]));

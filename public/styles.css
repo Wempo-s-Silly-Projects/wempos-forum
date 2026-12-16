@@ -5074,3 +5074,13 @@ form[data-form] .form-field textarea[name="body"] {
 .md-checkbox.is-permanent {
   accent-color: var(--muted);
 }
+
+/* Invite codes under the invite_only setting (Discourse-parity E2). */
+.invite-codes { margin-top: 0.5rem; padding: 0.6rem; background: var(--field); border-radius: 6px; }
+.invite-codes h4 { margin: 0 0 0.4rem; }
+.invite-codes-form { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: end; }
+.invite-codes-field { display: flex; flex-direction: column; gap: 0.2rem; }
+.invite-codes-field input { width: 5rem; }
+.invite-codes-fresh { overflow-wrap: anywhere; }
+.invite-codes-list { margin: 0.4rem 0 0; padding-inline-start: 1.1rem; }
+.invite-codes-list li { display: flex; gap: 0.6rem; align-items: baseline; }

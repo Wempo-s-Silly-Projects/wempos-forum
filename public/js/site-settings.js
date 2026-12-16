@@ -31,6 +31,7 @@ export const PUBLIC_SETTING_DEFAULTS = Object.freeze({
   global_notice: "",
   enable_markdown_typographer: false,
   login_required: false,
+  invite_only: false,
 });
 
 export function readSiteSettings(doc = globalThis.document) {

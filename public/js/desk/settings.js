@@ -26,6 +26,7 @@
 // save through PUT. Everything is painted with textContent.
 import { api } from "../api.js";
 import { t } from "../i18n.js";
+import { createInviteCodesPanel } from "./invite-codes.js";
 
 const ALL = "all";
 
@@ -84,7 +85,7 @@ function control(document, row, commit) {
   return wrap;
 }
 
-function settingRow(document, row, rows, onSave) {
+function settingRow(document, row, rows, onSave, request = api) {
   const item = document.createElement("li");
   item.className = "desk-setting" + (row.changed ? " is-changed" : "");
   item.dataset.key = row.key;
@@ -109,6 +110,8 @@ function settingRow(document, row, rows, onSave) {
   }
   item.append(meta);
   if (row.locked) item.append(text(document, "p", t("modules.locked"), "desk-module-note"));
+  // invite_only (E2): its codes live right under the switch.
+  if (row.key === "invite_only" && row.value === true) item.append(createInviteCodesPanel(document, request));
   if (row.deps?.length) {
     const list = row.deps.map((key) => labelOf(rows, key)).join(", ");
     item.append(text(document, "p", t("modules.needs", { list }), "desk-module-note"));
@@ -179,7 +182,7 @@ export function createSettingsPanel(data, document, request = api) {
     paintRail();
     const rows = payload.settings.filter(visible);
     list.replaceChildren(...(rows.length
-      ? rows.map((row) => settingRow(document, row, payload.settings, save))
+      ? rows.map((row) => settingRow(document, row, payload.settings, save, request))
       : [text(document, "li", t("siteSettings.empty"), "muted")]));
   }
 

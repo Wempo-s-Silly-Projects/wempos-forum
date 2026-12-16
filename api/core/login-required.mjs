@@ -103,7 +103,9 @@ export async function loginRequiredAgentResponse(request, env, path, markdown) {
 
 // settingsForVisitor(request, env, settings) -> the public settings a guest
 // may see while login_required is on: only the switch itself, so the
-// sign-in page knows to stay put (GHSA-5f4f-35fx-gqhq: no global notice).
+// sign-in page knows to stay put (GHSA-5f4f-35fx-gqhq: no global notice),
+// plus invite_only when it's on, so the sign-up form asks for a code.
 export async function settingsForVisitor(request, env, settings) {
-  return (await loginGate(request, env)) ? { [LOGIN_REQUIRED_SETTING]: true } : settings;
+  if (!(await loginGate(request, env))) return settings;
+  return { [LOGIN_REQUIRED_SETTING]: true, ...(settings?.invite_only === true ? { invite_only: true } : {}) };
 }
