@@ -37,6 +37,17 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 - The rough read-time estimate on threads (the reading progress bar stays).
 
+## [5.97.3] - 2026-12-16
+
+### Fixed
+
+- The CAPTCHA pass no longer breaks when your IP address changes mid-visit
+  (phones switching networks, privacy relays). It is now tied to your
+  browser instead, so a copied pass cookie only works in the same browser.
+- Right after an update, some labels (like the CAPTCHA and WempoGPT module
+  switches) showed raw keys such as `modules.label.captcha` until a reload.
+  Translations are now always checked for a fresh copy, like scripts.
+
 ## [5.97.2] - 2026-12-16
 
 ### Added

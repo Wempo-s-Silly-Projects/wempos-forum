@@ -69,7 +69,7 @@ async function cacheFirst(request) {
 async function networkFirstScript(request) {
   const cache = await caches.open(CACHE_NAME);
   try {
-    const response = await fetch(request, { cache: "no-cache" });
+    const response = await fetch(new Request(request, { cache: "no-cache" }));
     if (isStorable(response)) await cache.put(request, response.clone());
     return response;
   } catch (error) {
@@ -110,7 +110,10 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(networkOrOffline(request));
     return;
   }
-  if (url.pathname.startsWith("/js/")) {
+  // Translations follow the same rule: the first page load after a deploy is
+  // still run by the previous worker, and a cache-first en.json there paints
+  // the new build's keys raw (modules.label.captcha in 5.97.2).
+  if (url.pathname.startsWith("/js/") || url.pathname.startsWith("/locales/")) {
     event.respondWith(networkFirstScript(request));
     return;
   }
