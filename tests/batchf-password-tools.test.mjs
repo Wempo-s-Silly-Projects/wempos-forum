@@ -36,7 +36,8 @@ const read = (path) => readFileSync(new URL(path, ROOT), "utf8");
 
 test("every Batch F vendored file is byte-for-byte upstream", () => {
   const paths = Object.keys(BATCHF_VENDOR_PINS);
-  assert.ok(paths.length >= 25);
+  // 24 since types/dom.js (never loaded) left vendor-cdn.js with the unused-vendor cleanup.
+  assert.ok(paths.length >= 24);
   for (const path of paths) {
     const digest = createHash("sha256").update(readFileSync(new URL(path, ROOT))).digest("hex");
     assert.equal(digest, BATCHF_VENDOR_PINS[path], path);
