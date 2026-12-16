@@ -146,6 +146,22 @@ function mountFiles(files) {
   fs.close = (fd, done) => done(open.delete(fd) ? null : missing());
 }
 
+// anubisEnv(env) -> the environment Anubis starts with (upstream reads its
+// flags from environment variables). JWT_RESTRICTION_HEADER: stock Anubis
+// ties a pass to X-Real-IP, so a visitor whose address changes mid-visit
+// (phone networks, wifi to mobile data) had every later script sent back to
+// the challenge. The owner chose (2026-12-16) to tie it to the browser's
+// User-Agent instead: the pass survives an address change, and a copied
+// cookie still only works with the same User-Agent.
+export async function anubisEnv(env) {
+  const out = { JWT_RESTRICTION_HEADER: "User-Agent" };
+  const seed = await signingSeedHex(env);
+  if (seed) out.ED25519_PRIVATE_KEY_HEX = seed;
+  const host = siteHost(env);
+  if (host) out.REDIRECT_DOMAINS = host;
+  return out;
+}
+
 // startAnubis({ module, policy, env }) -> send(method, url, headerPairs, body)
 // Starts upstream's program (a compiled WebAssembly.Module of ./cmd/anubis)
 // under Go's own glue, which must already be loaded (globalThis.Go), and
@@ -230,12 +246,7 @@ export class AnubisRuntime {
     const [{ default: module }, { default: policy }] = await Promise.all([
       import("../../anubis/build/anubis.wasm"), import("../../anubis/botPolicies.yaml"),
     ]);
-    const env = {};
-    const seed = await signingSeedHex(this.env);
-    if (seed) env.ED25519_PRIVATE_KEY_HEX = seed;
-    const host = siteHost(this.env);
-    if (host) env.REDIRECT_DOMAINS = host;
-    return startAnubis({ module, policy, env });
+    return startAnubis({ module, policy, env: await anubisEnv(this.env) });
   }
 
   async fetch(request) {

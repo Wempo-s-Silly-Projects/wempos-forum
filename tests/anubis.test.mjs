@@ -29,7 +29,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import worker, { AnubisRuntime } from "../worker.mjs";
-import { ANUBIS_API_CHALLENGE_ERROR, ANUBIS_CHECK_PATH, anubisRequestParts } from "../api/core/anubis.mjs";
+import { ANUBIS_API_CHALLENGE_ERROR, ANUBIS_CHECK_PATH, anubisEnv, anubisRequestParts } from "../api/core/anubis.mjs";
 import { CAPTCHA_REQUIRED_ERROR, shouldReloadForCAPTCHA } from "../public/js/api.js";
 import { makeEnv } from "./helpers/d1.mjs";
 import { forgeSession, makeRequest, seedUser } from "./helpers/seed.mjs";
@@ -219,6 +219,19 @@ const memoryStorage = () => {
   const map = new Map();
   return { getItem: (k) => (map.has(k) ? map.get(k) : null), setItem: (k, v) => map.set(k, String(v)) };
 };
+
+// Owner's pick, 2026-12-16: stock Anubis ties a pass to the visitor's
+// address by default, so a visitor whose address changes mid-visit (phone
+// networks, wifi to mobile data) had their scripts sent back to the
+// challenge. The pass is tied to the browser's User-Agent instead.
+test("a pass is tied to the browser's User-Agent, not the visitor's address", async () => {
+  const env = await anubisEnv({ PASSWORD_PEPPER: "p".repeat(40), SITE_ORIGIN: "https://forum.example.org" });
+  assert.equal(env.JWT_RESTRICTION_HEADER, "User-Agent");
+  assert.equal(env.REDIRECT_DOMAINS, "forum.example.org");
+  assert.match(env.ED25519_PRIVATE_KEY_HEX, /^[0-9a-f]{64}$/);
+  const bare = await anubisEnv({});
+  assert.equal(bare.JWT_RESTRICTION_HEADER, "User-Agent", "set even with no secret or origin");
+});
 
 test("client and server agree on the API challenge error string", () => {
   assert.equal(CAPTCHA_REQUIRED_ERROR, ANUBIS_API_CHALLENGE_ERROR);
