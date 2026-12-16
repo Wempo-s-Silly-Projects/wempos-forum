@@ -172,7 +172,7 @@ export function makeHttp({
     const bindingName = rateLimitBindings[scope];
     const limiter = bindingName ? env[bindingName] : null;
     if (!limiter || typeof limiter.limit !== "function") {
-      throw new HttpError(503, "Rate limiting is not configured for this endpoint.");
+      throw new HttpError(503, "rate limiting isn't set up for this endpoint.");
     }
     const ip = request.headers.get("CF-Connecting-IP") || "unknown";
     const identity = actor ? scope + ":" + actor : scope + ":" + ip;
@@ -233,26 +233,26 @@ export function makeHttp({
   async function readJson(request, bytesOverride = maxJsonBytes) {
     const contentType = (request.headers.get("Content-Type") || "").toLowerCase();
     if (!contentType.startsWith("application/json")) {
-      throw new HttpError(415, "Send this form as JSON.");
+      throw new HttpError(415, "send this form as JSON.");
     }
     const bytes = await readLimitedBody(request, bytesOverride);
     let value;
     try {
       value = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
     } catch {
-      throw new HttpError(400, "The request body is not valid JSON.");
+      throw new HttpError(400, "the request body is not valid JSON.");
     }
     if (!value || typeof value !== "object" || Array.isArray(value)) {
-      throw new HttpError(400, "The request body must be a JSON object.");
+      throw new HttpError(400, "the request body must be a JSON object.");
     }
     return value;
   }
 
   function requiredText(value, field, maximum) {
-    if (typeof value !== "string") throw new HttpError(400, "Enter a valid " + field + ".");
+    if (typeof value !== "string") throw new HttpError(400, "enter a valid " + field + ".");
     const result = value.trim();
     if (!result || result.length > maximum) {
-      throw new HttpError(400, field.charAt(0).toUpperCase() + field.slice(1) + " must be between 1 and " + maximum + " characters.");
+      throw new HttpError(400, field + " needs to be between 1 and " + maximum + " characters.");
     }
     return result;
   }
