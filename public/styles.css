@@ -560,9 +560,11 @@ img {
   height: 5rem;
 }
 
-/* Owner crown: a little 👑 tilted on the owner's avatar (post cards, profile
-   heading, chat circles). Purely decorative ::after, so screen readers skip
-   it; the Owner role badge already says it in words. */
+/* Owner crown: a little gold crown (our own SVG, public/icons/crown.svg)
+   tilted on the owner's avatar (post cards, profile heading, chat circles).
+   Purely decorative ::after with empty content, so screen readers skip it;
+   the Owner role badge already says it in words. Sized in em, so font-size
+   scales it per spot. */
 .avatar-crowned {
   position: relative;
   display: inline-block;
@@ -571,19 +573,20 @@ img {
 }
 .avatar-crowned::after,
 .chat-widget-avatar.role-badge-owner::after {
-  content: "\1F451";
-  content: "\1F451" / "";
+  content: "";
   position: absolute;
-  top: -0.55em;
+  top: -0.6em;
   left: 50%;
+  width: 1.25em;
+  height: 1em;
+  background: url("/icons/crown.svg") center / contain no-repeat;
   transform: translateX(-50%) rotate(-12deg);
   font-size: 1rem;
-  line-height: 1;
   pointer-events: none;
 }
-.profile-heading .avatar-crowned::after { font-size: 1.6rem; top: -0.6em; }
+.profile-heading .avatar-crowned::after { font-size: 1.6rem; top: -0.65em; }
 .chat-widget-avatar.role-badge-owner { position: relative; overflow: visible; }
-.chat-widget-avatar.role-badge-owner::after { font-size: 0.8rem; top: -0.7em; }
+.chat-widget-avatar.role-badge-owner::after { font-size: 0.8rem; top: -0.75em; }
 
 .post-time {
   flex: 0 0 auto;

@@ -42,7 +42,7 @@ export function avatarSource(avatarUrl, username) {
   return typeof avatarUrl === "string" && avatarUrl ? avatarUrl : identiconDataUrl(username);
 }
 
-// Owner crown: the owner's avatar wears a little 👑. The image gets wrapped in
+// Owner crown: the owner's avatar wears a little gold crown. The image gets wrapped in
 // span.avatar-crowned and the crown itself is a stylesheet ::after (no markup,
 // no inline style), so the CSP stays pure. Only the server-mapped public role
 // "owner" gets one; everyone else's <img> comes back untouched.

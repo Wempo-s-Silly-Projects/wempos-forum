@@ -19,7 +19,7 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // Owner crown: only the owner's avatar is wrapped in span.avatar-crowned (the
-// stylesheet draws the 👑 as ::after); members and admins keep a bare <img>.
+// stylesheet draws our own SVG crown as ::after); members and admins keep a bare <img>.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -58,8 +58,16 @@ test("post cards and the profile heading crown the owner's avatar", () => {
   assert.match(read("public/js/routes/profile.js"), /crownOwnerAvatar\(document, image, profile\.role\)/);
 });
 
-test("the crown is a stylesheet ::after on the owner only", () => {
+test("the crown is a stylesheet ::after on the owner only, drawn from our own SVG", () => {
   const css = read("public/styles.css");
-  assert.match(css, /\.avatar-crowned::after,\s*\.chat-widget-avatar\.role-badge-owner::after\s*\{[^}]*content: "\\1F451"/);
-  assert.doesNotMatch(css, /role-badge-admin::after\s*\{[^}]*1F451/);
+  assert.match(css, /\.avatar-crowned::after,\s*\.chat-widget-avatar\.role-badge-owner::after\s*\{[^}]*background: url\("\/icons\/crown\.svg"\)/);
+  assert.doesNotMatch(css, /1F451|👑/, "no emoji crown left");
+  assert.doesNotMatch(css, /role-badge-admin::after\s*\{[^}]*crown/);
+});
+
+test("the crown SVG is self-hosted, decorative and script-free", () => {
+  const svg = read("public/icons/crown.svg");
+  assert.match(svg, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
+  assert.match(svg, /aria-hidden="true"/);
+  assert.doesNotMatch(svg, /<script|href=|url\(|on\w+=/i);
 });
