@@ -15,6 +15,7 @@ path = [
   "public/og-image.png",
   "public/index.html",
   "public/offline.html",
+  "public/_headers",
   "public/.well-known/**",
   "package.json",
   "pnpm-lock.yaml",

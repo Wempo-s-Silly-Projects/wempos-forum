@@ -137,8 +137,9 @@ test("pages load /emoji.css and every font stack starts with Forum Emoji", () =>
   const stacks = [...styles.matchAll(/font-family: ([^;]+);/g)].map(([, s]) => s).filter((s) => s !== "inherit");
   assert.ok(stacks.length > 5);
   for (const stack of stacks) assert.ok(stack.startsWith('"Forum Emoji", '), stack);
-  // release runs the Worker first for every path, so /emoji.css always reaches it
-  assert.match(read("wrangler.toml"), /run_worker_first = true/);
+  // /emoji.css isn't a file, so the "/*" route still sends it to the Worker;
+  // the real font files stay at the edge
+  assert.match(read("wrangler.toml"), /"!\/fonts\/\*"/);
 });
 
 test("the Twemoji set is same-origin, credited and keeps text characters plain", () => {

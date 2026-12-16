@@ -37,6 +37,21 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 - The rough read-time estimate on threads (the reading progress bar stays).
 
+## [5.97.6] - 2026-12-16
+
+### Fixed
+
+- The forum went down for the rest of the day (Cloudflare error 1027) once a
+  daily crawler pushed it past the free plan's 100k requests. Static files
+  (scripts, styles, translations, icons, fonts) are now served straight from
+  Cloudflare's edge instead of through the Worker, so a page load costs a
+  handful of Worker requests instead of about 150. They keep the same
+  security headers through `public/_headers`.
+- The "new version" check now runs every 5 minutes instead of every minute,
+  skips tabs you aren't looking at, and stops once the reload banner shows.
+  Moving between pages no longer re-asks for the version (one answer is kept
+  for a minute) or the setup status (kept once setup is done).
+
 ## [5.97.5] - 2026-12-16
 
 ### Added

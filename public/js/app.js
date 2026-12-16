@@ -20,7 +20,7 @@
 
 import { api, setCsrfToken } from "./api.js";
 import { i18nReady, t } from "./i18n.js";
-import { reloadIfStaleBuild } from "./build-guard.js";
+import { createVersionProbe, reloadIfStaleBuild } from "./build-guard.js";
 import { prepareRouteModule } from "./route-preparation.js";
 import { addText } from "./forms.js";
 import { renderBannedScreen } from "./banned.js";
@@ -113,12 +113,27 @@ const routeProgress = createRouteProgress();
 // fun-gate.js imports fun/ only once a switch is on.
 import { enhanceFunView, noteUnreadCount, startFunExtras } from "./fun-gate.js";
 
+// One /api/version answer per minute, shared by the route guard, the
+// version tag and the stale-build timer (each ask is a Worker request).
+const versionProbe = createVersionProbe({ api });
+
+// Once the owner account exists, setup can never be required again, so the
+// tab keeps that answer instead of asking on every route change.
+let finishedSetup = null;
+function readSetupStatus() {
+  if (finishedSetup) return Promise.resolve(finishedSetup);
+  return api("/api/setup/status").then((setup) => {
+    if (setup && setup.required === false) finishedSetup = setup;
+    return setup;
+  });
+}
+
 async function prepareRouteContext(version) {
   const [sessionReply, setup, staleBuild] = await Promise.all([
     api("/api/session"),
-    api("/api/setup/status"),
+    readSetupStatus(),
     reloadIfStaleBuild({
-      api,
+      api: versionProbe,
       servedBuild: document.querySelector('meta[name="app-build"]')?.content || "",
       reload: () => location.reload(),
     }),
@@ -616,10 +631,12 @@ installClientErrorReporting();
 boot();
 startFunExtras();
 
+const STALE_BUILD_POLL_MS = 5 * 60_000;
+
 // The version tag + stale-build banner ride their own async task so a slow
 // /api/version never delays the router mount.
 async function fillVersionTag() {
-  const info = await api("/api/version");
+  const info = await versionProbe();
   const version = typeof info?.version === "string" ? info.version.split(".") : [];
   const shortVersion = version.length > 1 ? `v${version[0]}.${version[1]}` : "";
   const commit = typeof info?.commit === "string" ? info.commit : "";
@@ -633,16 +650,21 @@ async function fillVersionTag() {
   const served = document.querySelector('meta[name="app-build"]')?.content || "";
   const live = [typeof info?.version === "string" ? info.version : "", commit].filter(Boolean).join("@");
   if (served && live && served !== live) showStaleBuildBanner();
-  if (live) setInterval(() => {
-    // The stamp only drifts AFTER the tab has been open across a deploy — a
-    // boot-time check alone would always match. Re-check on a timer; the
-    // banner shows once and stays.
-    api("/api/version").then((info) => {
+  if (!live || staleBuildBannerShown) return;
+  // The stamp only drifts AFTER the tab has been open across a deploy — a
+  // boot-time check alone would always match. Re-check on a slow timer that
+  // sleeps in background tabs and stops once the banner is up: each check is
+  // a Worker request against the free plan's daily cap.
+  const timer = setInterval(() => {
+    if (staleBuildBannerShown) { clearInterval(timer); return; }
+    if (document.hidden) return;
+    versionProbe().then((info) => {
       const now = [typeof info?.version === "string" ? info.version : "",
         typeof info?.commit === "string" ? info.commit : ""].filter(Boolean).join("@");
       if (now && now !== served) showStaleBuildBanner();
     }).catch(() => { /* transient */ });
-  }, 60_000).unref?.();
+  }, STALE_BUILD_POLL_MS);
+  timer.unref?.();
 }
 
 // The banner shows once per page load; the reload button is a plain

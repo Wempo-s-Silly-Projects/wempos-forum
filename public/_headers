@@ -1,0 +1,16 @@
+# Static files served straight from the edge (wrangler.toml run_worker_first
+# exclusions: /js/*, /locales/*, /icons/*, /fonts/*, the CSS, og-image,
+# favicon) skip the Worker, so they never get secureResponse()'s headers.
+# This file gives them the same set. Cloudflare applies it to edge-served
+# assets only, never to Worker responses, and doesn't serve the file itself.
+# Keep in step with securityHeaders() in api/vendor/http.mjs (the CSP
+# stays Worker-only: it only matters on documents, which the Worker serves).
+# tests/static-asset-headers.test.mjs fails on drift.
+/*
+  X-Content-Type-Options: nosniff
+  Strict-Transport-Security: max-age=31536000
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Cross-Origin-Resource-Policy: same-origin
+  Cross-Origin-Opener-Policy: same-origin
