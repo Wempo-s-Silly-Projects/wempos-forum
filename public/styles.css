@@ -555,6 +555,31 @@ img {
   height: 5rem;
 }
 
+/* Owner crown: a little 👑 tilted on the owner's avatar (post cards, profile
+   heading, chat circles). Purely decorative ::after, so screen readers skip
+   it; the Owner role badge already says it in words. */
+.avatar-crowned {
+  position: relative;
+  display: inline-block;
+  flex: 0 0 auto;
+  line-height: 0;
+}
+.avatar-crowned::after,
+.chat-widget-avatar.role-badge-owner::after {
+  content: "\1F451";
+  content: "\1F451" / "";
+  position: absolute;
+  top: -0.55em;
+  left: 50%;
+  transform: translateX(-50%) rotate(-12deg);
+  font-size: 1rem;
+  line-height: 1;
+  pointer-events: none;
+}
+.profile-heading .avatar-crowned::after { font-size: 1.6rem; top: -0.6em; }
+.chat-widget-avatar.role-badge-owner { position: relative; overflow: visible; }
+.chat-widget-avatar.role-badge-owner::after { font-size: 0.8rem; top: -0.7em; }
+
 .post-time {
   flex: 0 0 auto;
   color: var(--muted);

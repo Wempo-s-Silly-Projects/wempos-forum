@@ -61,7 +61,7 @@ import {
 } from "../profile-extras.js";
 import { badgeKeyFor, createNextBadge } from "../badge-progress.js";
 // Batch I: identicon fallback, contrast + Coloris, avatar crop, header style.
-import { avatarSource } from "../profile-identity.js";
+import { avatarSource, crownOwnerAvatar } from "../profile-identity.js";
 import { cropAvatarFile, shouldCropAvatar } from "../avatar-crop.js";
 import { applyProfileHeader } from "../profile-header.js";
 import { SETTINGS_PATH } from "../settings-groups.js";
@@ -141,7 +141,7 @@ function renderProfile(profile, session) {
   const image = element("img", "avatar profile-avatar");
   image.src = avatarSource(profile.avatarUrl, profile.username);
   image.alt = t("profile.avatarOf", { name: profile.username });
-  heading.append(image);
+  heading.append(crownOwnerAvatar(document, image, profile.role));
   applyProfileHeader(heading, profile);
   const nameHeading = addHeading(heading, profile.username, 1);
   nameHeading.classList.add("profile-name");

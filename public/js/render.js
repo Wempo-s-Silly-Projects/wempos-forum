@@ -41,7 +41,7 @@ import { embedParagraph } from "./embeds/lazy.js";
 import { attachAutoTranslate } from "./post-translate.js";
 import { createQuoteCardButton } from "./quote-card-action.js";
 import { createFoldedBody, isLongPost } from "./long-post.js";
-import { avatarSource } from "./profile-identity.js";
+import { avatarSource, crownOwnerAvatar } from "./profile-identity.js";
 import { applyPostLanguage } from "./lang-detect.js";
 import { addPreviewButtons } from "./link-preview.js";
 import { installLinkGuard } from "./link-safety.js";
@@ -336,7 +336,7 @@ export const createPostCard = (post, document, currentUser = null) => {
     const avatar = createElement(document, "img", "avatar");
     avatar.src = avatarSource(post.author.avatarUrl, post.author.username);
     avatar.alt = t("render.avatarOf", { name: post.author.username });
-    author.append(avatar);
+    author.append(crownOwnerAvatar(document, avatar, post.author.role));
     const profileLink = createElement(document, "a", "author-name", post.author.username);
     profileLink.href = `/users/${encodeURIComponent(post.author.username)}`;
     author.append(profileLink);
