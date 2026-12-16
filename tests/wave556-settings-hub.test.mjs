@@ -39,34 +39,39 @@ globalThis.window = { location: globalThis.location };
 
 const { routeForPath } = await import("../public/js/router.js");
 const {
-  SETTINGS_PATH, SETTINGS_GROUPS, settingsGroupFor, buildSettingsHub, syncSettingsGroups,
-  createSettingsSignIn, createSettingsLinkPanel, groupedSettingsPanels,
+  SETTINGS_PATH, SETTINGS_GROUPS, settingsGroupFor, settingsTabPath, buildSettingsHub,
+  createSettingsTabs, createSettingsSignIn, createSettingsLinkPanel, groupedSettingsPanels,
 } = await import("../public/js/settings-groups.js");
-const { addSectionAnchors } = await import("../public/js/settings-tools.js");
 const { renderAccountNavigation } = await import("../public/js/routes/account-nav.js");
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const doc = makeFakeDocument();
 
-// The 16 panels in the order renderAccountSettings builds them (backup codes
+// The 17 panels in the order renderAccountSettings builds them (backup codes
 // only render while two-factor is on). Without a loaded locale t() returns the
 // key, so each heading reads as its title key.
 const PANEL_TITLES = [
   "feed.appearanceTitle", "notifPrefs.title",
   "newcomer.onboardSettingTitle", "profileEditor.title", "status.label", "profile.pictureTitle",
-  "feed.changePasswordTitle", "twofa.title", "twofa.backupTitle", "account.sessionsTitle",
-  "blocks.title", "follow.title", "feed.presenceTitle", "settings.dataTitle",
+  "feed.changePasswordTitle", "twofa.title", "security.passkeysTitle", "twofa.backupTitle",
+  "account.sessionsTitle", "blocks.title", "follow.title", "feed.presenceTitle", "settings.dataTitle",
   "invite.title", "feed.deleteAccountTitle",
 ];
 
+// 2026-12-16: the groups are tabs, account first, with sign-in settings in
+// their own "security" tab.
 const EXPECTED_GROUPS = {
+  "settingsGroups.account": [
+    "profileEditor.title", "status.label", "profile.pictureTitle",
+    "settings.dataTitle", "invite.title", "feed.deleteAccountTitle",
+  ],
+  "settingsGroups.security": [
+    "feed.changePasswordTitle", "twofa.title", "security.passkeysTitle", "twofa.backupTitle",
+    "account.sessionsTitle",
+  ],
   "settingsGroups.appearance": ["feed.appearanceTitle"],
   "settingsGroups.notifications": ["notifPrefs.title", "newcomer.onboardSettingTitle"],
   "settingsGroups.people": ["blocks.title", "follow.title", "feed.presenceTitle"],
-  "settingsGroups.account": [
-    "profileEditor.title", "status.label", "profile.pictureTitle", "feed.changePasswordTitle", "twofa.title", "twofa.backupTitle", "account.sessionsTitle",
-    "settings.dataTitle", "invite.title", "feed.deleteAccountTitle",
-  ],
 };
 
 const makePanel = (title) => {
@@ -98,9 +103,9 @@ test("/?settings is the settings view on the home page; a search or plain / keep
   assert.deepEqual(routeForPath("/", ""), { name: "home" });
 });
 
-test("the 16 settings panels land in 4 labelled groups, in a fixed order", () => {
+test("the 17 settings panels land in 5 labelled groups, in a fixed order", () => {
   const { root, groups } = hubFixture();
-  assert.equal(groups.length, 4);
+  assert.equal(groups.length, 5);
   assert.deepEqual(SETTINGS_GROUPS.map((group) => group.titleKey), Object.keys(EXPECTED_GROUPS));
   assert.deepEqual(Array.from(root.children), groups, "the groups replace the flat panel stack");
   for (const group of groups) {
@@ -108,40 +113,112 @@ test("the 16 settings panels land in 4 labelled groups, in a fixed order", () =>
     assert.match(group.className, /\bsettings-group\b/);
     const heading = group.querySelector("h2.settings-group-title");
     assert.ok(heading.id, "the group heading carries an id");
-    assert.equal(group.getAttribute("aria-labelledby"), heading.id, "the group is a region named by its heading");
+    assert.equal(group.getAttribute("role"), "tabpanel");
+    assert.equal(group.getAttribute("aria-labelledby"), heading.id, "the group is named by its heading");
     assert.deepEqual(panelTitlesIn(group), EXPECTED_GROUPS[groupHeadingText(group)]);
   }
   const placed = groups.flatMap(panelTitlesIn);
-  assert.equal(placed.length, 16);
+  assert.equal(placed.length, 17);
   assert.deepEqual([...placed].sort(), [...PANEL_TITLES].sort(), "every panel placed exactly once");
 });
 
-test("a panel the map does not know still lands in the last group (nothing is lost)", () => {
+test("a panel the map does not know still lands in the account group (nothing is lost)", () => {
   const { groups } = hubFixture([...PANEL_TITLES, "some.newPanel"]);
-  assert.equal(panelTitlesIn(groups.at(-1)).at(-1), "some.newPanel");
-  assert.equal(settingsGroupFor(makePanel("some.newPanel")), SETTINGS_GROUPS.at(-1).key);
+  assert.equal(panelTitlesIn(groups[0]).at(-1), "some.newPanel");
+  assert.equal(settingsGroupFor(makePanel("some.newPanel")), "account");
   assert.equal(settingsGroupFor(makePanel("blocks.title")), "people");
 });
 
-test("a group whose panels are all filtered out hides with them", () => {
-  const { groups } = hubFixture();
-  for (const panel of groups[0].querySelectorAll("section.panel")) panel.hidden = true;
-  syncSettingsGroups(groups);
-  assert.deepEqual(groups.map((group) => group.hidden), [true, false, false, false]);
-  for (const panel of groups[0].querySelectorAll("section.panel")) panel.hidden = false;
-  syncSettingsGroups(groups);
-  assert.deepEqual(groups.map((group) => group.hidden), [false, false, false, false]);
+const tabsFixture = (options) => {
+  const { root, panels, groups } = hubFixture();
+  const picked = [];
+  const tabs = createSettingsTabs(doc, groups, { onSelect: (key) => picked.push(key), ...options });
+  root.append(tabs.layout);
+  const buttons = Array.from(tabs.layout.querySelectorAll("button"));
+  return { root, panels, groups, tabs, buttons, picked };
+};
+const hiddenGroups = (groups) => groups.map((group) => group.hidden);
+const selectedTabs = (buttons) => buttons.map((button) => button.getAttribute("aria-selected"));
+
+test("tabs: one tab per group, and only the open tab's group shows", () => {
+  const { groups, tabs, buttons, picked } = tabsFixture();
+  const list = tabs.layout.querySelector(".settings-tabs");
+  assert.equal(list.getAttribute("role"), "tablist");
+  assert.equal(list.getAttribute("aria-label"), "settings.jumpLabel");
+  assert.deepEqual(buttons.map((button) => button.textContent), Object.keys(EXPECTED_GROUPS));
+  buttons.forEach((button, index) => {
+    assert.equal(button.getAttribute("role"), "tab");
+    assert.equal(button.getAttribute("aria-controls"), groups[index].id);
+    assert.ok(groups[index].id, "the group carries the id its tab points at");
+  });
+  assert.equal(tabs.active, "account", "opens on the first tab");
+  assert.deepEqual(hiddenGroups(groups), [false, true, true, true, true]);
+  assert.deepEqual(selectedTabs(buttons), ["true", "false", "false", "false", "false"]);
+  assert.deepEqual(buttons.map((button) => button.tabIndex), [0, -1, -1, -1, -1], "one tab stop");
+  assert.deepEqual(picked, [], "the opening tab is not a pick");
+  buttons[1].dispatch("click");
+  assert.equal(tabs.active, "security");
+  assert.deepEqual(hiddenGroups(groups), [true, false, true, true, true]);
+  assert.deepEqual(selectedTabs(buttons), ["false", "true", "false", "false", "false"]);
+  assert.deepEqual(picked, ["security"]);
 });
 
-test("member: every settings panel is reachable by its accessible name from the hub's jump list", () => {
-  const { root, panels, groups } = hubFixture();
-  const nav = addSectionAnchors(doc, groupedSettingsPanels(groups));
-  const names = Array.from(nav.querySelectorAll("button")).map((button) => button.textContent);
-  assert.deepEqual(names, Object.values(EXPECTED_GROUPS).flat(), "jump list follows the on-screen group order");
+test("tabs: a tab named in the address opens first; an unknown name falls back to the first", () => {
+  assert.equal(settingsTabPath("security"), "/?settings=security");
+  const url = new URL(settingsTabPath("security"), "https://x.test");
+  assert.deepEqual(routeForPath(url.pathname, url.search), { name: "settings" });
+  const { groups, tabs } = tabsFixture({ initial: "people" });
+  assert.equal(tabs.active, "people");
+  assert.deepEqual(hiddenGroups(groups), [true, true, true, true, false]);
+  assert.equal(tabsFixture({ initial: "nope" }).tabs.active, "account");
+  assert.equal(tabsFixture({ initial: "" }).tabs.active, "account");
+});
+
+test("tabs: arrow keys, Home and End move between tabs, wrapping, and focus follows", () => {
+  const { tabs, buttons } = tabsFixture();
+  const press = (index, key) => {
+    let prevented = false;
+    buttons[index].dispatch("keydown", { key, preventDefault: () => { prevented = true; } });
+    return prevented;
+  };
+  assert.equal(press(0, "ArrowDown"), true);
+  assert.equal(tabs.active, "security");
+  assert.equal(buttons[1].ownerFocused, true);
+  press(1, "ArrowUp");
+  press(0, "ArrowUp");
+  assert.equal(tabs.active, "people", "up from the first tab wraps to the last");
+  press(4, "ArrowRight");
+  assert.equal(tabs.active, "account", "and forward from the last wraps to the first");
+  press(0, "End");
+  assert.equal(tabs.active, "people");
+  press(4, "Home");
+  assert.equal(tabs.active, "account");
+  assert.equal(press(0, "a"), false, "other keys are left alone");
+  assert.equal(tabs.active, "account");
+});
+
+test("tabs: while the filter is in use every group with a match shows; picking a tab ends that", () => {
+  const { panels, groups, tabs, buttons } = tabsFixture();
+  for (const panel of panels) panel.hidden = !["blocks.title", "twofa.title"].includes(panel.querySelector("h2").textContent);
+  tabs.showAll(true);
+  assert.deepEqual(hiddenGroups(groups), [true, false, true, true, false]);
+  for (const panel of panels) panel.hidden = false;
+  buttons[2].dispatch("click");
+  assert.deepEqual(hiddenGroups(groups), [true, true, false, true, true]);
+  tabs.showAll(true);
+  tabs.showAll(false);
+  assert.deepEqual(hiddenGroups(groups), [true, true, false, true, true], "back to the open tab");
+});
+
+test("member: every settings panel sits in a group that a tab opens", () => {
+  const { root, panels, groups, buttons } = tabsFixture();
+  assert.deepEqual(groupedSettingsPanels(groups).map((panel) => panel.querySelector("h2").textContent),
+    Object.values(EXPECTED_GROUPS).flat(), "panels follow the tab order");
   for (const title of PANEL_TITLES) {
     const panel = panels.find((candidate) => candidate.querySelector("h2").textContent === title);
     assert.ok(root.contains(panel), `${title} stays in the hub`);
-    assert.ok(panel.closest("section.settings-group"), `${title} sits inside a group`);
+    const group = panel.closest("section.settings-group");
+    assert.ok(buttons.some((button) => button.getAttribute("aria-controls") === group.id), `${title} has a tab`);
   }
 });
 
@@ -192,6 +269,8 @@ test("the hub is wired: route renderer, page title, home link, grouped settings"
   assert.match(feed, /async function renderSettingsRoute\(context, version\)/);
   assert.match(feed, /createSettingsSignIn\(document, FORUM_SIGN_IN_PATH\)/);
   assert.match(feed, /buildSettingsHub\(document, account, panels\)/);
+  assert.match(feed, /createSettingsTabs\(document, groups, \{/);
+  assert.match(feed, /replaceState\(window\.history\.state, "", settingsTabPath\(key\)\)/);
   assert.match(feed, /if \(session\.user\) main\.append\(createSettingsLinkPanel\(document\)\)/);
   assert.doesNotMatch(feed, /if \(session\.user\) renderAccountSettings\(session\)/,
     "home no longer stacks the settings under the feed");

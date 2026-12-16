@@ -68,8 +68,9 @@ import {
   buildSettingsHub,
   createSettingsLinkPanel,
   createSettingsSignIn,
+  createSettingsTabs,
   groupedSettingsPanels,
-  syncSettingsGroups,
+  settingsTabPath,
 } from "../settings-groups.js";
 import { createShowcaseGallery } from "../traditions.js";
 import { createOnboardingPanel, renderNewcomerCards } from "../newcomer.js";
@@ -254,18 +255,31 @@ function renderAccountSettings(session, createFunExtrasPanel = null, appendProfi
   deleteButton.dataset.action = "delete-account";
   deletePanel.append(deleteButton);
   account.append(deletePanel);
-  // v4.23: every section is appended synchronously above, so the anchors,
-  // the jump list and the filter see the whole set right after the title.
-  // v5.56: the four groups replace the flat stack first, so the jump list
-  // follows the order on screen; a group the filter empties hides with its
-  // panels.
+  // v4.23: every section is appended synchronously above, so the anchors
+  // and the filter see the whole set right after the title. 2026-12-16: the
+  // groups are tabs (settings-groups.js), which replaced the jump list. The
+  // open tab rides in the address (/?settings=security) so a reload or a
+  // link lands on it; typing in the filter shows matches from every tab, and
+  // picking a tab clears the filter.
   const panels = Array.from(account.children).filter((node) => node.matches("section.panel"));
   const groups = buildSettingsHub(document, account, panels);
   const grouped = groupedSettingsPanels(groups);
-  const jumpNav = addSectionAnchors(document, grouped);
-  const filter = createSettingsFilter(document, grouped, jumpNav);
-  title.after(filter, jumpNav);
-  filter.querySelector("input").addEventListener("input", () => syncSettingsGroups(groups));
+  addSectionAnchors(grouped);
+  const filter = createSettingsFilter(document, grouped);
+  const filterInput = filter.querySelector("input");
+  const tabs = createSettingsTabs(document, groups, {
+    initial: new URLSearchParams(window.location.search).get("settings"),
+    onSelect: (key) => {
+      if (filterInput.value) {
+        filterInput.value = "";
+        filterInput.dispatchEvent(new Event("input"));
+      }
+      window.history.replaceState(window.history.state, "", settingsTabPath(key));
+    },
+  });
+  filterInput.addEventListener("input", () => tabs.showAll(filterInput.value.trim() !== ""));
+  title.after(filter);
+  account.append(tabs.layout);
   main.append(account);
 }
 
