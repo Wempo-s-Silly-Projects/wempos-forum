@@ -1,0 +1,8 @@
+# Git-ignored files Claude Code copies into each new worktree (.gitignore
+# syntax; only ignored files are copied, tracked files never are).
+# Local secrets for `pnpm dev` (written by `pnpm setup:local`, never committed):
+.dev.vars
+# Test cache of pinned browser libraries (refilled by `pnpm test` otherwise):
+public/js/vendor/
+# Stock Anubis compiled to WebAssembly (rebuilding needs Go):
+anubis/build/
