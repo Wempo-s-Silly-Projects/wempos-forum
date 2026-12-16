@@ -28,6 +28,7 @@
 // modules in plan 6 (spec step 6): appeals, bans, chat-log, media,
 // reports — imported below.
 import { api } from "../api.js";
+import { loadBanner } from "../banner.js";
 import { addHeading, element, main, setMessage } from "../dom.js";
 import { addText } from "../forms.js";
 import { state } from "../state.js";
@@ -635,6 +636,20 @@ export const ACTIONS = {
       await api(threadLockPath(button.dataset.postId), { method: "PUT", body: { reason } });
       await state.renderRoute(state.activeRoute);
       setMessage(t("threadLock.locked"));
+    },
+    // Banner (opt-in module): make this post the site banner, or take it
+    // down; reload the bar and re-render so the toggle's label follows.
+    "banner-set": async (button) => {
+      await api("/api/admin/banner", { method: "PUT", body: { postId: Number(button.dataset.postId) } });
+      await loadBanner({ doc: document });
+      await state.renderRoute(state.activeRoute);
+      setMessage(t("banner.made"));
+    },
+    "banner-clear": async () => {
+      await api("/api/admin/banner", { method: "DELETE" });
+      await loadBanner({ doc: document });
+      await state.renderRoute(state.activeRoute);
+      setMessage(t("banner.removed"));
     },
     "thread-unlock": async (button) => {
       await api(threadLockPath(button.dataset.postId), { method: "DELETE" });

@@ -18,7 +18,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// login_required (Discourse-parity A9, owner ask 2026-12-16): Discourse's
+// login_required (Discourse-parity E1, owner ask 2026-12-16): Discourse's
 // setting of the same name, off by default. While it is on, a visitor who is
 // not signed in sees only the sign-in page. Rebuilt for this forum (no
 // Discourse code), with Discourse's published advisories in mind:

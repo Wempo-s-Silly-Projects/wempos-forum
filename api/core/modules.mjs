@@ -161,6 +161,13 @@ export const MODULES = Object.freeze([
     id: "checklist", category: "posting", labelKey: "modules.label.checklist",
     descriptionKey: "modules.desc.checklist", default: MODULE_OFF, client: true, optIn: true,
   }),
+  // Discourse banner topics (A3): staff make one post the site banner
+  // (api/banner.mjs, public/js/banner.js).
+  entry({
+    id: "banner", category: "basic", labelKey: "modules.label.banner",
+    descriptionKey: "modules.desc.banner", default: MODULE_OFF, client: true, optIn: true,
+    paths: Object.freeze(["/api/banner", "/api/admin/banner"]),
+  }),
 ]);
 
 const BY_ID = new Map(MODULES.map((module) => [module.id, module]));

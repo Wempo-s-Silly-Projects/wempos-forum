@@ -18,7 +18,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// login_required (Discourse-parity A9): off by default; when on, guests get
+// login_required (Discourse-parity E1): off by default; when on, guests get
 // only the sign-in pages. Pins the two Discourse advisories it was built
 // against: GHSA-v3h7-c287-pfg9 (homepage leaked topics to guests) and
 // GHSA-5f4f-35fx-gqhq (global notice shown to logged-out visitors).

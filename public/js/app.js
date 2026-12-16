@@ -97,6 +97,7 @@ import { paintSourceLink } from "./source-link.js";
 // Module-owned pages exist only while their module is on (site-modules-off meta).
 import { siteModuleOn } from "./site-modules.js";
 import { guestMustSignIn, paintGlobalNotice } from "./site-settings.js";
+import { loadBanner } from "./banner.js";
 import { attachRecentSearches } from "./recent-searches.js";
 import { wireSkipLink } from "./skip-link.js";
 import { registerServiceWorker } from "./sw-register.js";
@@ -576,6 +577,8 @@ async function boot() {
   paintSourceLink(document);
   paintGlobalNotice(document);
   await i18nReady();
+  // Banner (opt-in module): one GET once translations are ready.
+  loadBanner({ doc: document }).catch(() => {});
   try {
     let storage;
     try { storage = window.localStorage; }

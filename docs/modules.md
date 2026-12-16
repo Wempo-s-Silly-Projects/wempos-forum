@@ -30,6 +30,7 @@ The list lives in one place: `api/core/modules.mjs`.
 | `footnote` | Footnotes: `^[inline note]`, or `[^id]` with a `[^id]: note` line. Each becomes a numbered button that opens the note in place, and the notes are listed under the post. Same syntax as Discourse's footnote plugin. See [markup](markup.md) | **off** | `MODULE_FOOTNOTE=off` |
 | `discourse-local-dates` | `[date=2026-12-24 time=18:00 timezone="Europe/Paris"]` shows in each reader's own time zone and language. Same tag as Discourse's discourse-local-dates plugin (its `format` option is ignored). See [markup](markup.md) | **off** | `MODULE_DISCOURSE_LOCAL_DATES=off` |
 | `checklist` | `[ ]`, `[x]` and `[X]` render as checkboxes, and the author can tick them (saved as a normal edit; `[X]` is final). Same marks as Discourse's checklist plugin. See [markup](markup.md) | **off** | `MODULE_CHECKLIST=off` |
+| `banner` | staff (admins and the owner) pick one public post as the site banner from the post's staff menu ("make banner"); everyone who can see that post gets a bar under the header with a plain-text excerpt and a link, until they dismiss it. `GET /api/banner`, `PUT`/`DELETE /api/admin/banner`. Discourse's banner topic, rebuilt against advisories GHSA-8v26-9f7h-jc8x, GHSA-5f4f-35fx-gqhq and GHSA-5mm6-j5vq-6884 | **off** | `MODULE_BANNER=off` |
 
 "On, once set up" means the module is off until its env switch (and secret,
 if any) is in place, exactly as before modules existed.
