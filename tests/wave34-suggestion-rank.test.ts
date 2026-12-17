@@ -18,22 +18,21 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 2026-11-21-34 F2 (unique): Suggestions cards carry their place in the
 // vote order ("#1", "#2", ...). Load older continues the count; nested cards
 // (reply previews) are never numbered; page-view only.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { makeFakeDocument } from "./helpers/fake-dom.ts";
+import { makeFakeDocument, type FakeNode } from "./helpers/fake-dom.ts";
 import { numberSuggestionCards } from "#client/suggestion-rank.js";
 import { t } from "#client/i18n.js";
 
-const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const LOCALES = ["ar", "de", "es", "fr", "he", "hi", "id", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr", "uk", "vi", "zh-Hans", "zh-Hant",
   "bg", "bn", "ca", "cs", "da", "el", "fa", "fi", "fil", "hr", "hu", "ms", "nb", "ro", "sk", "sr", "sv", "sw", "ta", "ur"];
 
-function card(document, id) {
+function card(document: ReturnType<typeof makeFakeDocument>, id: number) {
   const article = document.createElement("article");
   article.className = "post-card";
   article.dataset.postId = String(id);
@@ -46,14 +45,14 @@ function card(document, id) {
   return article;
 }
 
-function list(document, ids) {
+function list(document: ReturnType<typeof makeFakeDocument>, ids: readonly number[]) {
   const div = document.createElement("div");
   div.className = "post-list";
   for (const id of ids) div.append(card(document, id));
   return div;
 }
 
-const ranks = (root) => [...root.querySelectorAll("span.suggestion-rank")].map((badge) => badge.textContent);
+const ranks = (root: FakeNode) => [...root.querySelectorAll("span.suggestion-rank")].map((badge) => badge.textContent);
 
 test("cards are numbered in page order, badge first in the author row", () => {
   const document = makeFakeDocument();
@@ -62,10 +61,11 @@ test("cards are numbered in page order, badge first in the author row", () => {
   numberSuggestionCards(document, main);
   assert.deepEqual(ranks(main), ["#1", "#2", "#3"]);
   const firstAuthor = main.querySelector("div.post-author");
-  assert.equal(firstAuthor.children[0].className, "suggestion-rank");
-  assert.equal(firstAuthor.children[0].getAttribute("aria-hidden"), "true");
-  assert.equal(firstAuthor.children[1].className, "visually-hidden");
-  assert.equal(firstAuthor.children[1].textContent, t("feed.suggestionRank", { rank: 1 }));
+  assert.ok(firstAuthor);
+  assert.equal(firstAuthor.children[0]?.className, "suggestion-rank");
+  assert.equal(firstAuthor.children[0]?.getAttribute("aria-hidden"), "true");
+  assert.equal(firstAuthor.children[1]?.className, "visually-hidden");
+  assert.equal(firstAuthor.children[1]?.textContent, t("feed.suggestionRank", { rank: 1 }));
 });
 
 test("Load older continues the count and never re-numbers a card", () => {
@@ -82,7 +82,7 @@ test("nested cards inside a card are not numbered", () => {
   const document = makeFakeDocument();
   const main = document.createElement("main");
   const outer = list(document, [9, 4]);
-  outer.children[0].append(card(document, 99));
+  outer.children[0]?.append(card(document, 99));
   main.append(outer);
   numberSuggestionCards(document, main);
   assert.deepEqual(ranks(main), ["#1", "#2"]);

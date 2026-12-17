@@ -18,24 +18,24 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 24 F1b–c: wall bodies render per block (like maskSpoilers), and the
 // lightbox skips imageless thumbnails.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
+import { FakeNode, asFake, makeFakeDocument } from "./helpers/fake-dom.ts";
+import { defaultGlobal, setGlobal } from "./helpers/globals.ts";
 
-globalThis.document = { ...makeFakeDocument(), querySelector: () => new FakeNode("div") };
-globalThis.window ??= { location: { assign() {}, origin: "https://wempos-forum.com", hostname: "wempos-forum.com" } };
+setGlobal("document", { ...makeFakeDocument(), querySelector: () => new FakeNode("div") });
+defaultGlobal("window", { location: { assign() {}, origin: "https://wempos-forum.com", hostname: "wempos-forum.com" } });
 const { maskSpoilers } = await import("#client/markdown.js");
 const { renderWallBody } = await import("#client/wall.js");
 const { openLightbox } = await import("#client/lightbox.js");
 
-const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
-const collect = (node, className, out = []) => {
+const read = (path: string) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+const collect = (node: FakeNode, className: string, out: FakeNode[] = []): FakeNode[] => {
   if (String(node.className ?? "").split(" ").includes(className)) out.push(node);
-  for (const child of node.children ?? []) collect(child, className, out);
+  for (const child of node.children ?? []) collect(child as FakeNode, className, out);
   return out;
 };
 
@@ -44,11 +44,11 @@ const collect = (node, className, out = []) => {
 test("wall: a '||' split across a paragraph and a list renders the same spoilers maskSpoilers hides", () => {
   const body = "see ||x\n- ||y|| end";
   const node = renderWallBody(makeFakeDocument(), body);
-  const spoilers = collect(node, "spoiler").map((span) => span.textContent);
+  const spoilers = collect(asFake(node), "spoiler").map((span) => span.textContent);
   assert.deepEqual(spoilers, ["y"]);
   assert.equal(maskSpoilers(body).includes("y"), false);
   assert.equal(maskSpoilers(body).includes("x"), true);
-  assert.equal(collect(node, "md-list").length, 1);
+  assert.equal(collect(asFake(node), "md-list").length, 1);
 });
 
 test("wall: the body keeps its wall-post-body class and uses the shared block renderer", () => {
@@ -59,7 +59,7 @@ test("wall: the body keeps its wall-post-body class and uses the shared block re
 
 // --- F1c: lightbox skips thumbnails without an <img> --------------------------
 
-const buildStrip = (withImage) => {
+const buildStrip = (withImage: boolean[]) => {
   const strip = new FakeNode("div");
   strip.className = "post-attachments";
   const thumbs = withImage.map((has, index) => {
@@ -89,16 +89,16 @@ test("lightbox: Next steps past a thumbnail with no image instead of sticking on
   const thumbs = buildStrip([true, false, true]);
   const dialog = buildDialog();
   openLightbox(dialog, thumbs[0], makeFakeDocument());
-  dialog.querySelector(".lightbox-next").dispatch("click");
-  assert.equal(dialog.querySelector("img").src, "/api/attachments/a2?v=1");
-  assert.equal(dialog.querySelector(".lightbox-next").disabled, true);
+  dialog.querySelector(".lightbox-next")?.dispatch("click");
+  assert.equal(dialog.querySelector("img")?.src, "/api/attachments/a2?v=1");
+  assert.equal(dialog.querySelector(".lightbox-next")?.disabled, true);
 });
 
 test("lightbox: opening an imageless thumbnail never shows the previous image", () => {
   const thumbs = buildStrip([true, false]);
   const dialog = buildDialog();
   openLightbox(dialog, thumbs[0], makeFakeDocument());
-  dialog.close();
+  (dialog.close as () => void)();
   openLightbox(dialog, thumbs[1], makeFakeDocument());
   assert.equal(dialog.open, false, "no viewer opens on the stale image");
 });

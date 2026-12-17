@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // v5.39.0 client: folder chips + per-card folder controls on /bookmarks, the
 // Follow button on profiles, the Following list in settings and the bell copy
 // for a followed member's new thread. DOM-pure builders over fake-dom; user
@@ -41,9 +40,10 @@ import { notificationItemView } from "#client/notifications.js";
 import { routeForPath } from "#client/router.js";
 import { t } from "#client/i18n.js";
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const doc = makeFakeDocument();
-const FOLDERS = [{ id: 3, name: "<b>Recipes</b>" }, { id: 9, name: "Later" }];
+const RECIPES = { id: 3, name: "<b>Recipes</b>" };
+const FOLDERS = [RECIPES, { id: 9, name: "Later" }];
 
 test("router: /bookmarks?folder=<id> opens a folder; junk degrades to the whole list", () => {
   assert.deepEqual(routeForPath("/bookmarks", "?folder=9"), { name: "bookmarks", folder: 9 });
@@ -79,7 +79,7 @@ test("folder chips: All saved + one chip per folder (textContent), URL-built hre
 });
 
 test("folder manage: rename + delete carry the folder id", () => {
-  const box = createFolderManage(doc, FOLDERS[0]);
+  const box = createFolderManage(doc, RECIPES);
   const rename = findByClass(box, "folder-rename");
   const remove = findByClass(box, "folder-delete");
   assert.equal(rename.dataset.action, "folder-rename");
@@ -100,16 +100,17 @@ function savedList() {
 }
 
 test("saved cards: All view gets an Add-to-folder select per card; a folder view gets Remove from folder", () => {
-  const added = [];
+  const added: [unknown, unknown][] = [];
   const all = savedList();
   decorateSavedCards(all, doc, { folders: FOLDERS, activeFolderId: null, onAdd: (postId, folderId) => added.push([postId, folderId]) });
   assert.equal(countByClass(all, "folder-add"), 2);
   const select = findByClass(all, "folder-add");
+  assert.ok(select);
   assert.equal(select.getAttribute("aria-label"), t("folders.addTo"));
   const options = [...select.querySelectorAll("option")];
   assert.deepEqual(options.map((option) => option.textContent), [t("folders.addTo"), "<b>Recipes</b>", "Later"]);
   select.value = "9";
-  for (const listener of select.listeners.change || []) listener({ target: select });
+  for (const listener of select.listeners.change || []) listener({ target: select, preventDefault() {} });
   assert.deepEqual(added, [[11, 9]]);
   const empty = savedList();
   decorateSavedCards(empty, doc, { folders: [], activeFolderId: null, onAdd() {} });
@@ -118,6 +119,7 @@ test("saved cards: All view gets an Add-to-folder select per card; a folder view
   decorateSavedCards(inside, doc, { folders: FOLDERS, activeFolderId: 3, onAdd() {} });
   assert.equal(countByClass(inside, "folder-remove"), 2);
   const remove = findByClass(inside, "folder-remove");
+  assert.ok(remove);
   assert.equal(remove.dataset.action, "folder-remove-item");
   assert.equal(remove.dataset.folderId, "3");
   assert.equal(remove.dataset.postId, "11");
@@ -137,7 +139,8 @@ test("follow button: Follow / Following with aria-pressed; setFollowState flips 
 });
 
 test("Following list: names via textContent, profile links from the URL API, Unfollow per row, empty state", () => {
-  const list = createFollowingList(doc, [{ id: 2, username: "bob", followedAt: "2026-11-20T00:00:00.000Z" }]);
+  const rows = [{ id: 2, username: "bob", followedAt: "2026-11-20T00:00:00.000Z" }];
+  const list = createFollowingList(doc, rows);
   const link = findByClass(list, "following-name");
   assert.equal(link.href, "/users/bob");
   assert.equal(link.textContent, "@bob");
@@ -150,10 +153,12 @@ test("Following list: names via textContent, profile links from the URL API, Unf
 });
 
 test("bell: a followed member's new-thread row reads in the viewer's language", () => {
-  const view = notificationItemView({ id: 1, targetPostId: 5, replyId: 5, read: false, label: "New thread from bob" });
+  const followRow = { id: 1, targetPostId: 5, replyId: 5, read: false, label: "New thread from bob" };
+  const view = notificationItemView(followRow);
   assert.equal(view.label, t("bell.followThread", { username: "bob" }));
   assert.equal(view.href, "/posts/5");
-  const mention = notificationItemView({ id: 2, targetPostId: 5, replyId: 5, read: false, label: "You were mentioned by bob" });
+  const mentionRow = { id: 2, targetPostId: 5, replyId: 5, read: false, label: "You were mentioned by bob" };
+  const mention = notificationItemView(mentionRow);
   assert.equal(mention.label, "You were mentioned by bob");
 });
 

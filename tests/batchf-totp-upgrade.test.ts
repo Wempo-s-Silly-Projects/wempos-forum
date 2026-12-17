@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Batch F (account security), item 3: the TOTP upgrade. Pins replay refusal
 // (a code verifies at most once per member, on every live-secret path),
 // expiry, the human-readable single-use recovery codes, the limiter, the
@@ -27,18 +26,18 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { makeEnv, makeLimiters } from "./helpers/d1.ts";
-import { call, forgeSession, now, seedUser, sha256 } from "./helpers/seed.ts";
+import { makeEnv, makeLimiters, type TestEnv } from "./helpers/d1.ts";
+import { call, forgeSession, now, seedUser, sha256, type ForgedSession } from "./helpers/seed.ts";
 import { generateTotpSecret, totpAt, totpMatchStep, TOTP_STEP } from "../api/core/totp.ts";
 import { issueTotpChallenge, normalizeBackupCode } from "../api/twofa.ts";
 import { qrMatrix } from "#client/totp-qr.js";
 
 const ROOT = new URL("../", import.meta.url);
-const read = (path) => readFileSync(new URL(path, ROOT), "utf8");
+const read = (path: string) => readFileSync(new URL(path, ROOT), "utf8");
 const PASSWORD = "correct horse battery";
-const post = (env, path, session, body) => call(env, path, { method: "POST", session, body });
+const post = (env: TestEnv, path: string, session: ForgedSession | null, body: unknown) => call(env, path, { method: "POST", session, body });
 
-async function enrolled(env, name = "alice") {
+async function enrolled(env: TestEnv, name = "alice") {
   const id = await seedUser(env.__sqlite, { username: name, password: PASSWORD });
   const secret = generateTotpSecret();
   env.__sqlite.prepare("UPDATE users SET totp_secret = ?, totp_enabled = 1 WHERE id = ?").run(secret, id);
@@ -46,7 +45,7 @@ async function enrolled(env, name = "alice") {
 }
 
 let guestCounter = 0;
-function guest(env) {
+function guest(env: TestEnv) {
   guestCounter += 1;
   const token = sha256("guest-" + guestCounter).slice(0, 44);
   env.__sqlite.prepare(
@@ -55,7 +54,7 @@ function guest(env) {
   return { cookie: "__Host-wempo_session=" + token, csrf: "guestcsrf" };
 }
 
-async function loginStep(env, userId, code) {
+async function loginStep(env: TestEnv, userId: number, code: string) {
   const challenge = await issueTotpChallenge(env.FORUM_DB, userId);
   return post(env, "/api/auth/totp", guest(env), { challenge, code });
 }
@@ -86,7 +85,7 @@ test("a code spent at login cannot then switch two-factor off", async () => {
   const code = await totpAt(alice.secret, now());
   assert.equal((await loginStep(env, alice.id, code)).status, 200);
   assert.equal((await post(env, "/api/me/totp/disable", alice.session, { code })).status, 401);
-  assert.equal(Number(env.__sqlite.prepare("SELECT totp_enabled AS e FROM users WHERE id = ?").get(alice.id).e), 1);
+  assert.equal(Number(env.__sqlite.prepare("SELECT totp_enabled AS e FROM users WHERE id = ?").get(alice.id)?.e), 1);
 });
 
 test("an older step is refused once a newer step has been spent", async () => {
@@ -116,16 +115,18 @@ test("recovery codes are human-readable base32 groups, shown once, single-use, a
   const res = await post(env, "/api/me/totp/backups/generate", alice.session,
     { currentPassword: PASSWORD, code: await totpAt(alice.secret, now()) });
   assert.equal(res.status, 200);
-  const { codes } = await res.json();
+  const { codes } = (await res.json()) as { codes: string[] };
   assert.equal(codes.length, 10);
   for (const code of codes) assert.match(code, /^[A-Z2-7]{5}-[A-Z2-7]{5}$/);
   const stored = env.__sqlite.prepare("SELECT code_hash FROM totp_backup_codes WHERE user_id = ?").all(alice.id);
   assert.equal(stored.length, 10);
-  for (const row of stored) assert.ok(!codes.includes(row.code_hash));
+  for (const row of stored) assert.ok(!codes.includes(String(row.code_hash)));
+  const [first] = codes;
+  assert.ok(first);
   // Typed in lower case with a space, it still works — once.
-  const typed = codes[0].toLowerCase().replace("-", " ");
+  const typed = first.toLowerCase().replace("-", " ");
   assert.equal((await loginStep(env, alice.id, typed)).status, 200);
-  assert.equal((await loginStep(env, alice.id, codes[0])).status, 401, "a recovery code burns on first use");
+  assert.equal((await loginStep(env, alice.id, first)).status, 401, "a recovery code burns on first use");
 });
 
 test("normalizeBackupCode accepts spacing/case variants of the new format and nothing else", () => {
@@ -156,9 +157,9 @@ test("the TOTP limiter refuses code guessing with 429", async () => {
 test("no secret in logs or non-setup responses", async () => {
   const env = makeEnv();
   const alice = await enrolled(env);
-  const lines = [];
+  const lines: string[] = [];
   const saved = { log: console.log, error: console.error, warn: console.warn, info: console.info };
-  for (const name of Object.keys(saved)) console[name] = (...args) => lines.push(args.join(" "));
+  for (const name of Object.keys(saved) as (keyof typeof saved)[]) console[name] = (...args: unknown[]) => lines.push(args.join(" "));
   try {
     const bodies = [];
     for (const res of [
@@ -174,9 +175,9 @@ test("no secret in logs or non-setup responses", async () => {
 
 test("enrolment QR: built client-side from the otpauth URI with the vendored qrcode-generator", () => {
   const matrix = qrMatrix("otpauth://totp/Forum:alice?secret=JBSWY3DPEHPK3PXP&issuer=Forum");
-  assert.ok(matrix.length >= 21 && matrix.length === matrix[0].length, "square QR module matrix");
+  assert.ok(matrix.length >= 21 && matrix.length === matrix[0]?.length, "square QR module matrix");
   // Finder pattern: the top-left 7x7 corner's outer ring is dark.
-  for (let i = 0; i < 7; i++) assert.equal(matrix[0][i], true);
+  for (let i = 0; i < 7; i++) assert.equal(matrix[0]?.[i], true);
   const source = read("public/js/totp-qr.js");
   assert.match(source, /from "\.\/vendor\/qrcode-generator\/qrcode\.mjs"/);
   assert.doesNotMatch(source, /innerHTML|fetch\(|api\(/, "QR is DOM-built and never leaves the browser");

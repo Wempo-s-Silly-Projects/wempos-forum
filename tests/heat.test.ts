@@ -18,16 +18,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Heat colours (Discourse-parity A19): topic_views_heat_* and
 // topic_post_like_heat_*. All six start at 0 (off), only the owner can set
 // them, the like ones take decimals (the new FLOAT setting type), and the
 // card helpers only add a heat class once a threshold is on and reached.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makeEnv } from "./helpers/d1.ts";
-import { call, forgeSession, seedUser } from "./helpers/seed.ts";
-import { makeFakeDocument } from "./helpers/fake-dom.ts";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
+import { call, forgeSession, seedUser, type ForgedSession } from "./helpers/seed.ts";
+import { makeFakeDocument, toDom } from "./helpers/fake-dom.ts";
 import { applyHeat, heatLevel, likeHeat, viewHeat } from "#client/heat.js";
 import { PUBLIC_SETTING_DEFAULTS } from "#client/site-settings.js";
 
@@ -35,18 +34,18 @@ const KEYS = ["topic_views_heat_low", "topic_views_heat_medium", "topic_views_he
   "topic_post_like_heat_low", "topic_post_like_heat_medium", "topic_post_like_heat_high"];
 
 // A document whose site-settings meta holds `settings`.
-const docWith = (settings) => ({
-  querySelector: (selector) => (selector.includes("site-settings")
+const docWith = (settings: unknown) => ({
+  querySelector: (selector: string) => (selector.includes("site-settings")
     ? { getAttribute: () => JSON.stringify(settings) } : null),
 });
 
 let counter = 0;
-async function person(env, role = "member") {
+async function person(env: TestEnv, role = "member") {
   counter += 1;
   const id = await seedUser(env.__sqlite, { username: "heat" + role.slice(0, 3) + counter, role });
   return { id, session: forgeSession(env.__sqlite, id) };
 }
-const put = (env, who, key, value) =>
+const put = (env: TestEnv, who: { session: ForgedSession }, key: string, value: unknown) =>
   call(env, "/api/admin/settings", { method: "PUT", session: who.session, body: { key, value } });
 
 test("heatLevel: highest reached threshold wins, 0 means that step is off", () => {
@@ -59,7 +58,7 @@ test("heatLevel: highest reached threshold wins, 0 means that step is off", () =
 });
 
 test("defaults: all six are 0 on the client, so cards look the same", () => {
-  for (const key of KEYS) assert.equal(PUBLIC_SETTING_DEFAULTS[key], 0, key);
+  for (const key of KEYS) assert.equal((PUBLIC_SETTING_DEFAULTS as Readonly<Record<string, unknown>>)[key], 0, key);
   const doc = docWith({});
   assert.equal(viewHeat(1e9, doc), "");
   assert.equal(likeHeat(1e9, 0, doc), "");
@@ -82,10 +81,10 @@ test("viewHeat and likeHeat read the thresholds; likes are per post in the threa
 test("applyHeat adds one heat class, and nothing when there's no level", () => {
   const doc = makeFakeDocument();
   const cold = doc.createElement("span");
-  applyHeat(cold, "");
+  applyHeat(toDom(cold), "");
   for (const level of ["low", "medium", "high"]) assert.equal(cold.classList.contains("heat-" + level), false);
   const hot = doc.createElement("span");
-  applyHeat(hot, "medium");
+  applyHeat(toDom(hot), "medium");
   assert.equal(hot.classList.contains("heat-medium"), true);
 });
 
@@ -100,7 +99,7 @@ test("owner sets heat thresholds; decimals only where Discourse allows them", as
   assert.equal((await put(env, owner, "topic_post_like_heat_low", 1001)).status, 400);
   assert.equal((await put(env, owner, "topic_post_like_heat_low", Number.NaN)).status, 400);
   const row = env.__sqlite.prepare("SELECT value FROM site_settings WHERE key = ?").get("setting.topic_post_like_heat_low");
-  assert.equal(JSON.parse(row.value), 0.25);
+  assert.equal(JSON.parse(String(row?.value)), 0.25);
 });
 
 test("members and admins can't set heat thresholds", async () => {

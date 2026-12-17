@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // L3 server libraries (owner order: one library per job, replacing the
 // in-house twin). Each block pins the swap at the source (the import is the
 // library, the hand-rolled loop is gone) and the behaviour the swap must keep:
@@ -34,7 +33,7 @@ import { readFileSync } from "node:fs";
 import { makeEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedPost, seedUser } from "./helpers/seed.ts";
 
-const source = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+const source = (path: string) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 
 // ---- cookie-es ---------------------------------------------------------
 test("cookies: the session cookie helpers are cookie-es, not a hand-rolled split", () => {
@@ -48,7 +47,7 @@ test("cookies: the session cookie helpers are cookie-es, not a hand-rolled split
 
 test("cookies: cookieValue takes the FIRST duplicate, ignores lookalike names and is prototype-safe", async () => {
   const { cookieValue } = await import("../api/core/cookies.ts");
-  const req = (cookie) => new Request("https://wempos-forum.com/", { headers: { Cookie: cookie } });
+  const req = (cookie: string) => new Request("https://wempos-forum.com/", { headers: { Cookie: cookie } });
   assert.equal(cookieValue(req("a=1; __Host-wempo_session=first; __Host-wempo_session=second"), "__Host-wempo_session"), "first");
   assert.equal(cookieValue(req("x__Host-wempo_session=evil"), "__Host-wempo_session"), null);
   assert.equal(cookieValue(req("wempo_session=legacy"), "__Host-wempo_session"), null);
@@ -62,7 +61,7 @@ test("cookies: cookieValue takes the FIRST duplicate, ignores lookalike names an
 
 test("cookies: sessionCookie serializes the full __Host- attribute set; clear is Max-Age=0", async () => {
   const { sessionCookie } = await import("../api/core/cookies.ts");
-  const parts = (value) => value.split("; ");
+  const parts = (value: string) => value.split("; ");
   const set = parts(sessionCookie("__Host-wempo_session", "TOKEN", 3600));
   assert.equal(set[0], "__Host-wempo_session=TOKEN");
   for (const attr of ["Path=/", "HttpOnly", "Secure", "SameSite=Lax", "Max-Age=3600"]) assert.ok(set.includes(attr), attr);
@@ -74,15 +73,17 @@ test("cookies: sessionCookie serializes the full __Host- attribute set; clear is
   assert.throws(() => sessionCookie("__Host-wempo_session", "a;b", 10), "a value with ; must be refused");
 });
 
+interface SessionBody { user: { username: string } | null }
+
 test("cookies: a forged session cookie still signs the member in; a lookalike name does not", async () => {
   const env = makeEnv();
   const alice = await seedUser(env.__sqlite, { username: "alice" });
   const session = forgeSession(env.__sqlite, alice);
-  const me = await (await call(env, "/api/session", { session })).json();
+  const me = (await (await call(env, "/api/session", { session })).json()) as SessionBody;
   assert.equal(me.user && me.user.username, "alice");
   const token = session.cookie.split("=")[1];
   const spoof = { cookie: "x__Host-wempo_session=" + token, csrf: session.csrf };
-  const anon = await (await call(env, "/api/session", { session: spoof })).json();
+  const anon = (await (await call(env, "/api/session", { session: spoof })).json()) as SessionBody;
   assert.equal(anon.user, null);
 });
 
@@ -107,6 +108,7 @@ test("feeds: conditional GET goes through fresh (weak match, list match, star)",
   seedPost(env.__sqlite, { authorId: alice, body: "FRESHTXT" });
   const first = await call(env, "/feed.xml");
   const etag = first.headers.get("ETag");
+  assert.ok(etag);
   assert.match(etag, /^W\/"[0-9a-f]+"$/);
   const strongForm = etag.slice(2);
   for (const inm of [etag, strongForm, '"nope", ' + etag, "*"]) {

@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // v5.63 L8 (docs/security-reviews/2026-11-22-v5.57-v5.60.md): the thread bump
 // after a landed reply is best-effort. A failing bump is logged server-side and
 // the request carries on: the web route still answers 201 and notifies, the MCP
@@ -27,7 +26,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makeEnv } from "./helpers/d1.ts";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { call, forgeSession, now, seedPost, seedUser, sha256 } from "./helpers/seed.ts";
 import { REPLY_BUMP_SQL, STAGED_REPLY_BUMP_SQL } from "../constants.ts";
 import { persistStagedPostAttachments } from "../api/posts-write.ts";
@@ -46,22 +45,23 @@ async function world() {
 }
 
 // Every bump statement fails, as a transient D1 error would; all else is real.
-function failingBump(env) {
+function failingBump(env: TestEnv): TestEnv {
   const real = env.FORUM_DB;
   const failing = { bind: () => failing, run: async () => { throw new Error("D1 hiccup on the bump"); } };
   return {
     ...env,
     FORUM_DB: {
-      prepare: (sql) => (sql === REPLY_BUMP_SQL || sql === STAGED_REPLY_BUMP_SQL ? failing : real.prepare(sql)),
-      batch: (statements) => real.batch(statements),
-      exec: (sql) => real.exec(sql),
-    },
+      prepare: (sql: string) => (sql === REPLY_BUMP_SQL || sql === STAGED_REPLY_BUMP_SQL ? failing : real.prepare(sql)),
+      batch: (statements: Parameters<typeof real.batch>[0]) => real.batch(statements),
+      exec: (sql: string) => real.exec(sql),
+    } as unknown as TestEnv["FORUM_DB"],
   };
 }
 
-const replies = (w) => w.db.prepare("SELECT id, body, visibility FROM posts WHERE parent_id = ?").all(w.root);
-const notified = (w, userId) => w.db.prepare("SELECT COUNT(*) AS n FROM notifications WHERE user_id = ?").get(userId).n;
-const lastActivity = (w) => Number(w.db.prepare("SELECT last_activity_at AS t FROM posts WHERE id = ?").get(w.root).t);
+type World = Awaited<ReturnType<typeof world>>;
+const replies = (w: World) => w.db.prepare("SELECT id, body, visibility FROM posts WHERE parent_id = ?").all(w.root);
+const notified = (w: World, userId: number) => w.db.prepare("SELECT COUNT(*) AS n FROM notifications WHERE user_id = ?").get(userId)?.n;
+const lastActivity = (w: World) => Number(w.db.prepare("SELECT last_activity_at AS t FROM posts WHERE id = ?").get(w.root)?.t);
 
 test("L8 web: a failing bump after the reply landed still answers 201, notifies, and logs", async (t) => {
   const w = await world();
@@ -70,9 +70,9 @@ test("L8 web: a failing bump after the reply landed still answers 201, notifies,
     method: "POST", body: { body: "web reply" }, session: forgeSession(w.db, w.bob),
   });
   assert.equal(res.status, 201);
-  const body = await res.json();
+  const body = (await res.json()) as { id: unknown };
   assert.equal(replies(w).length, 1);
-  assert.equal(Number(body.id), replies(w)[0].id);
+  assert.equal(Number(body.id), replies(w)[0]?.id);
   assert.equal(notified(w, w.alice), 1, "the thread author is still notified");
   assert.equal(lastActivity(w), OLD_ACTIVITY, "the failed bump moved nothing");
   assert.ok(logged.mock.calls.some((c) => String(c.arguments[0]).includes("bump")), "the failure is logged");
@@ -86,7 +86,7 @@ test("L8 MCP: a failing bump still returns the reply (no tool error, so no retry
     headers: { "Content-Type": "application/json", Authorization: "Bearer " + AGENT_TOKEN },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "reply", arguments: { post_id: w.root, body: "mcp reply" } } }),
   });
-  const { result } = await res.json();
+  const { result } = (await res.json()) as { result: { isError: boolean; content: unknown } };
   assert.equal(result.isError, false, JSON.stringify(result.content));
   assert.equal(replies(w).length, 1);
   assert.equal(notified(w, w.alice), 1);
@@ -102,8 +102,8 @@ test("L8 staged: a failing bump after the publish still leaves the staged reply 
   ).run(w.bob, w.root, t0, t0, t0).lastInsertRowid);
   await persistStagedPostAttachments(failingBump(w.env).FORUM_DB, replyId, w.bob, [], [], { bumpTargetId: w.root });
   const row = w.db.prepare("SELECT visibility, staged_at FROM posts WHERE id = ?").get(replyId);
-  assert.equal(row.visibility, "public");
-  assert.equal(row.staged_at, null);
+  assert.equal(row?.visibility, "public");
+  assert.equal(row?.staged_at, null);
 });
 
 test("L8 staged: a working bump still moves the thread after the publish", async () => {

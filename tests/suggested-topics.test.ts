@@ -18,25 +18,25 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Suggested posts (Discourse-parity A14, module "suggested-topics"). Off by
 // default. Pins GHSA-824f-66wh-xx3g / GHSA-32v2-x274-vfhr (lists and ids
 // that leaked restricted titles): the list only holds what the feed would
 // show this viewer, and asking from a post you can't read is a 404.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makeEnv } from "./helpers/d1.ts";
-import { call, forgeSession, seedBan, seedPost, seedUser } from "./helpers/seed.ts";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
+import { call, forgeSession, seedBan, seedPost, seedUser, type ForgedSession } from "./helpers/seed.ts";
 import { makeFakeDocument } from "./helpers/fake-dom.ts";
 import { createSuggestedList } from "#client/suggested-topics.js";
 
 let counter = 0;
-async function person(env, role = "member") {
+type Who = { session: ForgedSession } | null | undefined;
+async function person(env: TestEnv, role = "member") {
   counter += 1;
   const id = await seedUser(env.__sqlite, { username: "sg" + role.slice(0, 3) + counter, role });
   return { id, session: forgeSession(env.__sqlite, id) };
 }
-const setSetting = async (env, owner, key, value) => {
+const setSetting = async (env: TestEnv, owner: { session: ForgedSession }, key: string, value: unknown) => {
   const saved = await call(env, "/api/admin/settings", { method: "PUT", session: owner.session, body: { key, value } });
   assert.equal(saved.status, 200, key);
 };
@@ -49,13 +49,13 @@ async function setup({ on = true } = {}) {
   const source = seedPost(env.__sqlite, { authorId: writer.id, body: "the post being read", board: "general" });
   return { env, owner, reader, writer, source };
 }
-const suggested = (env, who, id) => call(env, "/api/posts/" + id + "/suggested", { session: who?.session });
-const ids = async (env, who, id) => {
+const suggested = (env: TestEnv, who: Who, id: number) => call(env, "/api/posts/" + id + "/suggested", { session: who?.session ?? null });
+const ids = async (env: TestEnv, who: Who, id: number) => {
   const response = await suggested(env, who, id);
   assert.equal(response.status, 200);
-  return (await response.json()).posts.map((post) => post.id);
+  return ((await response.json()) as { posts: { id: number }[] }).posts.map((post) => post.id);
 };
-const touch = (env, id, secondsAgo) =>
+const touch = (env: TestEnv, id: number, secondsAgo: number) =>
   env.__sqlite.prepare("UPDATE posts SET last_activity_at = ? WHERE id = ?").run(Math.floor(Date.now() / 1000) - secondsAgo, id);
 
 test("404 while the module is off", async () => {
@@ -80,8 +80,9 @@ test("same board first, then newest activity; never the post itself or replies",
 test("the payload is slim: excerpt with spoilers masked, no body", async () => {
   const { env, reader, writer, source } = await setup();
   seedPost(env.__sqlite, { authorId: writer.id, body: "the ending is ||a secret|| ok" });
-  const [entry] = (await (await suggested(env, reader, source)).json()).posts;
-  assert.deepEqual(Object.keys(entry).sort(), ["author", "board", "excerpt", "id", "lastActivityAt"]);
+  const [entry] = ((await (await suggested(env, reader, source)).json()) as { posts: { excerpt: string }[] }).posts;
+  assert.deepEqual(Object.keys(entry ?? {}).sort(), ["author", "board", "excerpt", "id", "lastActivityAt"]);
+  assert.ok(entry);
   assert.ok(!entry.excerpt.includes("a secret"), entry.excerpt);
 });
 

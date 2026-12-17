@@ -29,6 +29,7 @@ declare module "fs" {
   export function readFileSync(path: URL, options: BufferEncoding | { encoding: BufferEncoding; flag?: string }): string;
   export function readFileSync(path: URL): Buffer;
   export function existsSync(path: URL): boolean;
+  export function statSync(path: URL): Stats;
   export function readdirSync(path: URL, options?: BufferEncoding | { encoding?: BufferEncoding; withFileTypes?: false; recursive?: boolean }): string[];
   export function readdirSync(path: URL, options: { withFileTypes: true; recursive?: boolean }): Dirent[];
   export function copyFileSync(src: URL, dest: URL | string, mode?: number): void;

@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // /.well-known/mcp-setup: the human-readable "hook your AI up" page (modelled
 // on community.cloudflare.com/.well-known/mcp-setup, 2026-12-17). The page is
 // a client route served as the SPA shell; agents asking for text/markdown get
@@ -30,7 +29,7 @@ import { readFileSync } from "node:fs";
 import worker from "../worker.ts";
 import { makeAssets, makeEnv } from "./helpers/d1.ts";
 import { ORIGIN, call, forgeSession, seedUser } from "./helpers/seed.ts";
-import { makeFakeDocument } from "./helpers/fake-dom.ts";
+import { asFake, makeFakeDocument, type FakeNode } from "./helpers/fake-dom.ts";
 import { MCP_SETUP_PATH, routeForPath, routeModuleId } from "#client/router.js";
 import { ROUTE_OWNERS } from "#client/route-modules.js";
 import { MCP_SETUP_TOOLS, createMcpSetupPage, mcpSetupSnippets } from "#client/mcp-setup.js";
@@ -43,9 +42,10 @@ const shellAssets = () => makeAssets(async () => new Response(
   { status: 200, headers: { "Content-Type": "text/html; charset=utf-8" } },
 ));
 
-const walk = (node, out = []) => {
-  out.push(node);
-  for (const child of node.children ?? []) walk(child, out);
+const walk = (node: unknown, out: FakeNode[] = []): FakeNode[] => {
+  const fake = asFake(node);
+  out.push(fake);
+  for (const child of (fake.children as Iterable<unknown> | undefined) ?? []) walk(child, out);
   return out;
 };
 
@@ -59,12 +59,12 @@ test("router: /.well-known/mcp-setup is the mcp-setup page, owned by the pages m
 
 test("worker: the page is a 200 HTML shell; other /.well-known misses stay plain 404s", async () => {
   const env = makeEnv({ ASSETS: shellAssets(), CAPTCHA: "off" });
-  const page = await worker.fetch(new Request(ORIGIN + MCP_SETUP_PATH), env, {});
+  const page = await worker.fetch(new Request(ORIGIN + MCP_SETUP_PATH), env, {} as unknown as ExecutionContext);
   assert.equal(page.status, 200);
   assert.match(page.headers.get("Content-Type") ?? "", /text\/html/);
   assert.match(await page.text(), /shell/);
   for (const path of ["/.well-known/mcp-setup2", "/.well-known/mcp-setup/x", "/.well-known/nope"]) {
-    const miss = await worker.fetch(new Request(ORIGIN + path), env, {});
+    const miss = await worker.fetch(new Request(ORIGIN + path), env, {} as unknown as ExecutionContext);
     assert.equal(miss.status, 404, path);
   }
 });
@@ -93,7 +93,7 @@ test("the page lists exactly the tools a guest gets from tools/list", async () =
     body: { jsonrpc: "2.0", id: 1, method: "tools/list", params: {} },
   });
   assert.equal(response.status, 200);
-  const names = (await response.json()).result.tools.map((tool) => tool.name).sort();
+  const names = ((await response.json()) as { result: { tools: { name: string }[] } }).result.tools.map((tool) => tool.name).sort();
   assert.deepEqual(MCP_SETUP_TOOLS.map(([name]) => name).sort(), names);
 });
 
@@ -119,7 +119,7 @@ test("view: built from text nodes, every string is a real en.json key, links use
     origin + "/.well-known/agent-skills/index.json",
     origin + "/llms.txt",
   ]);
-  const keys = [...SOURCE.matchAll(/"((?:mcpSetup|app)\.[A-Za-z0-9.]+)"/g)].map((match) => match[1]);
+  const keys = [...SOURCE.matchAll(/"((?:mcpSetup|app)\.[A-Za-z0-9.]+)"/g)].map((match) => match[1] ?? "");
   assert.ok(keys.length >= 20);
   for (const key of keys) assert.equal(typeof EN[key], "string", key);
   assert.equal(typeof EN["app.pageMcpSetup"], "string");
@@ -127,7 +127,7 @@ test("view: built from text nodes, every string is a real en.json key, links use
   const order = ["mcpSetup.whatIsMcp", "mcpSetup.appsDiffer", "mcpSetup.remove", "mcpSetup.agentTokens",
     "mcpSetup.privacyTitle", "mcpSetup.privacy", "mcpSetup.troubleTitle", "mcpSetup.trouble1", "mcpSetup.trouble2", "mcpSetup.trouble3"]
     .map((key) => texts.indexOf(key));
-  assert.ok(order.every((at, i) => at >= 0 && (i === 0 || at > order[i - 1])), String(order));
+  assert.ok(order.every((at, i) => at >= 0 && (i === 0 || at > (order[i - 1] ?? -1))), String(order));
   assert.equal(nodes.filter((node) => node.tagName === "UL" && node.className.includes("mcp-setup-trouble")).length, 1);
   assert.doesNotMatch(SOURCE, /innerHTML|outerHTML|insertAdjacentHTML/);
 });
@@ -138,7 +138,7 @@ test("login_required on: guests go to /signin and the markdown twin is refused, 
   const saved = await call(env, "/api/admin/settings",
     { method: "PUT", session: forgeSession(env.__sqlite, ownerId), body: { key: "login_required", value: true } });
   assert.equal(saved.status, 200);
-  const fetchPage = (headers) => worker.fetch(new Request(ORIGIN + MCP_SETUP_PATH, { headers, redirect: "manual" }), env, { waitUntil() {} });
+  const fetchPage = (headers: HeadersInit) => worker.fetch(new Request(ORIGIN + MCP_SETUP_PATH, { headers, redirect: "manual" }), env, { waitUntil() {} } as unknown as ExecutionContext);
   const html = await fetchPage({});
   assert.equal(html.status, 302);
   assert.equal(html.headers.get("Location"), "/signin");

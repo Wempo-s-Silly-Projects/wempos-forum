@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Batch L item 3: GET /api/link-preview. Pins the SSRF guard (https only,
 // every resolved address and every redirect hop must be public unicast,
 // at most 3 redirects, one timeout, 512 KiB cap, text/html only), the
@@ -44,17 +43,22 @@ const PAGE = '<!doctype html><html><head><title>Fallback title</title>' +
 
 // A scripted network: DoH answers come from `dns` (name -> {A, AAAA}), page
 // fetches from `pages` (href -> Response factory). Every call is recorded.
-function fakeNet({ dns = {}, pages = {} } = {}) {
-  const calls = [];
-  const fetcher = async (input, init = {}) => {
+interface NetPlan {
+  dns?: Record<string, Record<string, string[]>>;
+  pages?: Record<string, (init: RequestInit) => Response>;
+}
+
+function fakeNet({ dns = {}, pages = {} }: NetPlan = {}) {
+  const calls: { url: string; init: RequestInit }[] = [];
+  const fetcher = async (input: string | { url: string }, init: RequestInit = {}) => {
     const url = new URL(typeof input === "string" ? input : input.url);
     calls.push({ url: url.href, init });
     if (url.origin + url.pathname === constants.LINK_PREVIEW_DOH_ENDPOINT) {
       const name = url.searchParams.get("name");
       const type = url.searchParams.get("type");
-      const records = dns[name]?.[type] ?? [];
+      const records = dns[name ?? ""]?.[type ?? ""] ?? [];
       const code = type === "A" ? 1 : 28;
-      return new Response(JSON.stringify({ Status: 0, Answer: records.map((data) => ({ type: code, data })) }), {
+      return new Response(JSON.stringify({ Status: 0, Answer: records.map((data: string) => ({ type: code, data })) }), {
         headers: { "Content-Type": "application/dns-json" },
       });
     }
@@ -67,7 +71,7 @@ function fakeNet({ dns = {}, pages = {} } = {}) {
 
 const html = (body = PAGE, headers = {}) => () =>
   new Response(body, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8", ...headers } });
-const redirect = (location, status = 302) => () => new Response(null, { status, headers: { Location: location } });
+const redirect = (location: string, status = 302) => () => new Response(null, { status, headers: { Location: location } });
 
 // ---------------------------------------------------------------- constants
 
@@ -135,6 +139,7 @@ test("fetchPreview: a public https page yields title, description and site — n
     title: "Example & Co", description: 'A "quoted" description', siteName: "Example",
   });
   const [page] = net.pageCalls();
+  assert.ok(page);
   assert.equal(page.init.redirect, "manual");
   assert.ok(page.init.signal, "an abort signal bounds the fetch");
 });
@@ -142,7 +147,7 @@ test("fetchPreview: a public https page yields title, description and site — n
 for (const [label, ip] of [
   ["loopback 127.0.0.1", "127.0.0.1"], ["metadata 169.254.169.254", "169.254.169.254"],
   ["private 10/8", "10.1.2.3"], ["IPv6 loopback ::1", "::1"], ["unique-local fc00::/7", "fd00::5"],
-]) {
+] as const) {
   test(`fetchPreview: refuses a name resolving to ${label} before any page fetch`, async () => {
     const type = ip.includes(":") ? "AAAA" : "A";
     const net = fakeNet({ dns: { "evil.example": { [type]: [ip] } }, pages: { "https://evil.example/": html() } });
@@ -267,9 +272,9 @@ test("parseOpenGraph: og tags, then twitter/name description, then <title>; clam
 
 // ---------------------------------------------------------------- route
 
-function routeEnv(net, overrides = {}) {
+function routeEnv(net: ReturnType<typeof fakeNet>, overrides: Parameters<typeof makeEnv>[0] = {}) {
   const env = makeEnv(overrides);
-  env.LINK_PREVIEW_FETCH = net.fetcher;
+  Reflect.set(env, "LINK_PREVIEW_FETCH", net.fetcher);
   return env;
 }
 
@@ -287,15 +292,15 @@ test("GET /api/link-preview: a member gets the preview, the row is cached with n
   const path = "/api/link-preview?url=" + encodeURIComponent("https://example.com/post");
   const first = await call(env, path, { session });
   assert.equal(first.status, 200);
-  const body = await first.json();
+  const body = (await first.json()) as { ok: boolean; preview: Record<string, unknown> };
   assert.equal(body.ok, true);
   assert.equal(body.preview.title, "Example & Co");
   assert.equal("image" in body.preview, false);
   const rows = env.__sqlite.prepare("SELECT * FROM link_previews").all();
   assert.equal(rows.length, 1);
-  assert.deepEqual(Object.keys(rows[0]).sort(), ["description", "fetched_at", "ok", "site_name", "title", "url"]);
+  assert.deepEqual(Object.keys(rows[0] ?? {}).sort(), ["description", "fetched_at", "ok", "site_name", "title", "url"]);
   const before = net.pageCalls().length;
-  const second = await (await call(env, path, { session })).json();
+  const second = (await (await call(env, path, { session })).json()) as { preview: { title: string } };
   assert.equal(second.preview.title, "Example & Co");
   assert.equal(net.pageCalls().length, before, "served from the cache");
 });

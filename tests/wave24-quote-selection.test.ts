@@ -18,19 +18,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 24 F2: Quote uses the reader's selection inside that reply's body,
 // spoilers always masked; anything else falls back to the masked snippet.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
-import { FakeNode, FakeText } from "./helpers/fake-dom.ts";
+import { FakeNode, FakeText, toDom } from "./helpers/fake-dom.ts";
 import { selectedQuoteText } from "#client/quote-selection.js";
 
-const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const MASK = "▒▒▒";
 
-const el = (tag, className, ...children) => {
+const el = (tag: string, className: string, ...children: (string | FakeNode | FakeText)[]) => {
   const node = new FakeNode(tag);
   if (className) node.className = className;
   for (const child of children) node.append(typeof child === "string" ? new FakeText(child) : child);
@@ -49,7 +48,8 @@ const buildCard = () => {
 };
 
 // A selection whose range clones `fragmentChildren` and spans start..end.
-const selectionOf = ({ start, end, common, fragment }) => ({
+interface SelectionPlan { start: unknown; end: unknown; common: unknown; fragment: (string | FakeNode | FakeText)[] }
+const selectionOf = ({ start, end, common, fragment }: SelectionPlan) => ({
   isCollapsed: false,
   rangeCount: 1,
   getRangeAt: () => ({
@@ -65,25 +65,25 @@ test("selection inside the body is quoted, spoilers masked, copy buttons skipped
     fragment: [el("p", "post-body", "was ", el("span", "spoiler spoiler-revealed", "the butler"), " all along"),
       el("pre", "post-codeblock", el("button", "copy-code", "Copy"), el("code", "", "x = 1"))],
   });
-  assert.equal(selectedQuoteText(selection, card), `was ${MASK} all along x = 1`);
+  assert.equal(selectedQuoteText(selection, toDom(card)), `was ${MASK} all along x = 1`);
 });
 
 test("a selection wholly inside one spoiler quotes only the mask", () => {
   const { card, spoiler } = buildCard();
   const text = spoiler.childNodes[0];
   const selection = selectionOf({ start: text, end: text, common: text, fragment: ["butler"] });
-  assert.equal(selectedQuoteText(selection, card), MASK);
+  assert.equal(selectedQuoteText(selection, toDom(card)), MASK);
 });
 
 test("selections outside this card's body fall back (empty string)", () => {
   const { card, header, paragraph } = buildCard();
   const other = buildCard();
   const fromHeader = selectionOf({ start: header.childNodes[0], end: paragraph.childNodes[0], common: card, fragment: ["ana It was"] });
-  assert.equal(selectedQuoteText(fromHeader, card), "");
+  assert.equal(selectedQuoteText(fromHeader, toDom(card)), "");
   const otherCard = selectionOf({ start: other.paragraph.childNodes[0], end: other.paragraph.childNodes[0], common: other.paragraph.childNodes[0], fragment: ["It"] });
-  assert.equal(selectedQuoteText(otherCard, card), "");
-  assert.equal(selectedQuoteText({ isCollapsed: true, rangeCount: 1 }, card), "");
-  assert.equal(selectedQuoteText(null, card), "");
+  assert.equal(selectedQuoteText(otherCard, toDom(card)), "");
+  assert.equal(selectedQuoteText({ isCollapsed: true, rangeCount: 1 }, toDom(card)), "");
+  assert.equal(selectedQuoteText(null, toDom(card)), "");
 });
 
 test("a sub-reply nested in the card is not quoted as the parent's text", () => {
@@ -92,8 +92,8 @@ test("a sub-reply nested in the card is not quoted as the parent's text", () => 
   card.append(nested.card);
   const inner = nested.paragraph.childNodes[0];
   const selection = selectionOf({ start: inner, end: inner, common: inner, fragment: ["It was"] });
-  assert.equal(selectedQuoteText(selection, card), "");
-  assert.equal(selectedQuoteText(selection, nested.card), "It was");
+  assert.equal(selectedQuoteText(selection, toDom(card)), "");
+  assert.equal(selectedQuoteText(selection, toDom(nested.card)), "It was");
 });
 
 test("Quote prefers the selection and keeps the masked snippet as fallback", () => {

@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 5.5 F2: filter replies on a thread page — narrow the replies to the
 // ones that mention a word. Page view only: nothing stored, nothing sent.
 import { test } from "node:test";
@@ -27,36 +26,36 @@ import { readFileSync } from "node:fs";
 import {
   REPLY_FILTER_MIN_REPLIES, createReplyFilter, refreshReplyFilter, replyMatches,
 } from "#client/reply-filter.js";
-import { FakeNode, findByClass, makeFakeDocument } from "./helpers/fake-dom.ts";
+import { FakeNode, findByClass, makeFakeDocument, toDom } from "./helpers/fake-dom.ts";
 
-const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 
-const card = (id, body) => {
+const card = (id: number, body: string) => {
   const node = new FakeNode("article");
   node.className = "post-card";
   node.dataset.postId = String(id);
   node.postBody = body;
   return node;
 };
-const subGroup = (forId) => {
+const subGroup = (forId: number) => {
   const node = new FakeNode("div");
   node.className = "sub-replies";
   node.dataset.subRepliesFor = String(forId);
   return node;
 };
-const makeList = (bodies) => {
+const makeList = (bodies: readonly string[]) => {
   const list = new FakeNode("div");
   list.className = "post-list replies-list";
   bodies.forEach((body, index) => list.append(card(index + 1, body)));
   return list;
 };
-const shown = (list) => [...list.children]
+const shown = (list: FakeNode) => ([...list.children] as FakeNode[])
   .filter((node) => node.matches("article.post-card") && !node.hasAttribute("data-filtered-out"))
   .map((node) => node.dataset.postId);
-const search = (box, value) => { box.input.value = value; box.input.dispatch("input"); };
-const mount = (bodies) => {
+const search = (box: { input: FakeNode | null }, value: string) => { if (!box.input) throw new Error("no filter input"); box.input.value = value; box.input.dispatch("input"); };
+const mount = (bodies: readonly string[]) => {
   const list = makeList(bodies);
-  const filter = createReplyFilter(makeFakeDocument(), list, bodies.length);
+  const filter = createReplyFilter(makeFakeDocument(), toDom(list), bodies.length);
   return {
     list, filter,
     input: findByClass(filter, "reply-filter-input"),
@@ -80,7 +79,7 @@ test("replyMatches: spoilered text never matches", () => {
 
 test("only threads with enough replies get the box", () => {
   assert.equal(REPLY_FILTER_MIN_REPLIES, 3);
-  assert.equal(createReplyFilter(makeFakeDocument(), makeList(["a", "b"]), 2), null);
+  assert.equal(createReplyFilter(makeFakeDocument(), toDom(makeList(["a", "b"])), 2), null);
   assert.equal(createReplyFilter(makeFakeDocument(), null, 9), null);
 });
 
@@ -105,7 +104,7 @@ test("typing narrows the replies and announces the count", () => {
 test("an open sub-reply group follows its parent reply", () => {
   const box = mount(["apples", "bananas", "cherries"]);
   const group = subGroup(1);
-  const first = box.list.children[0];
+  const first = box.list.children[0] as FakeNode;
   if (first.after) first.after(group);
   else box.list.insertBefore(group, box.list.children[1]);
   search(box, "bananas");
@@ -132,9 +131,9 @@ test("refreshReplyFilter covers replies added by Load older replies", () => {
   const box = mount(["red", "green", "blue"]);
   search(box, "blue");
   box.list.prepend(card(9, "old red reply"), card(8, "old blue reply"));
-  refreshReplyFilter(box.list);
+  refreshReplyFilter(toDom(box.list));
   assert.deepEqual(shown(box.list), ["8", "3"]);
-  refreshReplyFilter(makeList(["x"]));
+  refreshReplyFilter(toDom(makeList(["x"])));
   refreshReplyFilter(null);
 });
 

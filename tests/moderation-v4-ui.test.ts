@@ -18,31 +18,43 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Moderation v4, client side: the member notices and history, the ban
 // screen's case id, the desk's Cases page and the Restore hold picker.
 // Fake DOM + a recording request(); no network.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
+import { FakeNode, asFake, makeFakeDocument } from "./helpers/fake-dom.ts";
 import { readFileSync } from "node:fs";
 import { createModerationHistory, createModerationNotices } from "#client/mod-notices.js";
 import { createCaseDetail, createCasesPanel, createReleaseHoldsForm } from "#client/desk/cases.js";
 import { renderBannedScreen } from "#client/banned.js";
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
-const recorder = (reply = {}) => {
-  const calls = [];
-  const request = async (path, options) => {
+type Reply = Record<string, unknown> | ((path: string, options?: unknown) => unknown);
+type FakeRequest = <T = unknown>(path: string, options?: unknown) => Promise<T>;
+const recorder = (reply: Reply = {}) => {
+  const calls: [string, unknown][] = [];
+  const request = (async (path: string, options?: unknown) => {
     calls.push([path, options]);
     return typeof reply === "function" ? reply(path, options) : reply;
-  };
+  }) as FakeRequest;
   return { calls, request };
 };
-const named = (root, name) =>
-  [...root.querySelectorAll("input, select, textarea")].find((element) => element.name === name);
-const buttons = (root) => [...root.querySelectorAll("button")];
-const submit = async (form) => { await form.fire("submit"); await tick(); };
+const noRequest = recorder().request;
+const findNamed = (root: unknown, name: string) =>
+  [...asFake(root).querySelectorAll("input, select, textarea")].find((element) => element.name === name);
+const named = (root: unknown, name: string) => {
+  const found = findNamed(root, name);
+  assert.ok(found, name);
+  return found;
+};
+const buttons = (root: unknown) => [...asFake(root).querySelectorAll("button")];
+const plainButton = (root: unknown) => {
+  const found = buttons(root).find((b) => b.type === "button");
+  assert.ok(found, "a type=button button");
+  return found;
+};
+const submit = async (form: unknown) => { await asFake(form).fire("submit"); await tick(); };
 
 const warning = {
   id: "A1B2C3D4E5", outcome: "warning", status: "active", createdAt: "2026-12-13T03:00:00.000Z",
@@ -69,8 +81,8 @@ test("notices: the unread warning comes first as an alert; I understand posts ac
   assert.equal(cards[1].getAttribute("role"), "status");
   assert.equal(cards[0].querySelectorAll("p").length, 4, "warning copy, reasons, the note, the case line, no appeal state yet");
   assert.ok(cards[1].textContent.includes("buy stuff"), "the removed content's snapshot is shown");
-  await buttons(cards[0]).find((b) => b.type === "button").fire("click");
-  await buttons(cards[1]).find((b) => b.type === "button").fire("click");
+  await plainButton(cards[0]).fire("click");
+  await plainButton(cards[1]).fire("click");
   assert.deepEqual(calls.map(([path]) => path), [
     "/api/me/cases/" + warning.id + "/acknowledge",
     "/api/me/cases/" + removal.id + "/seen",
@@ -93,11 +105,11 @@ test("notices: a warning can be appealed before I understand", async () => {
 
 test("history: empty state, not-restorable line, appeal only on open non-ban cases", () => {
   const doc = makeFakeDocument();
-  const empty = createModerationHistory({ cases: [] }, doc, async () => ({}));
+  const empty = createModerationHistory({ cases: [] }, doc, noRequest);
   assert.ok(empty.querySelector(".empty-state"));
   const ban = { ...warning, id: "BBBBBBBBBB", outcome: "ban" };
   const overturned = { ...warning, id: "CCCCCCCCCC", status: "overturned" };
-  const list = createModerationHistory({ cases: [removal, ban, overturned] }, doc, async () => ({}));
+  const list = createModerationHistory({ cases: [removal, ban, overturned] }, doc, noRequest);
   const rows = [...list.querySelectorAll("li")];
   assert.equal(rows.length, 3);
   assert.equal(rows[0].querySelectorAll("form").length, 1, "an open removal can be appealed here");
@@ -144,7 +156,7 @@ test("desk Cases: a bad content reference stops the form before any request", as
   const { calls, request } = recorder({});
   const panel = createCasesPanel({ pending: [], events: [] }, makeFakeDocument(), request, { role: "admin" });
   const form = panel.querySelector(".desk-cases-open").querySelector("form");
-  assert.equal(named(form, "ipBan"), undefined, "only the owner sees the network ban box");
+  assert.equal(findNamed(form, "ipBan"), undefined, "only the owner sees the network ban box");
   named(form, "username").value = "pat";
   named(form, "outcome").value = "warning";
   named(form, "infReason").value = "spam";
@@ -160,7 +172,7 @@ test("desk Cases: pending queue, mod log, and a case's overturn and confirm form
   const panel = createCasesPanel({
     pending: [pending],
     events: [{ caseId: "EEEEEEEEEE", action: "open", actor: "AutoMod", target: "sam", reason: null, createdAt: "2026-12-13T03:00:00.000Z" }],
-  }, makeFakeDocument(), async () => ({}));
+  }, makeFakeDocument(), noRequest);
   assert.equal(panel.querySelectorAll(".case-row").length, 1);
   assert.equal(panel.querySelector(".desk-cases-log").querySelectorAll("li").length, 1);
 
@@ -185,12 +197,14 @@ test("desk Cases: pending queue, mod log, and a case's overturn and confirm form
 });
 
 test("Restore: case holds can't be ticked; ticked holds go out with the reason", async () => {
-  let sent = null;
-  const form = createReleaseHoldsForm(makeFakeDocument(), [{ postId: 5, holds: [
+  let sent: unknown = null;
+  const holds = [
     { id: 11, holderKind: "case", holderId: 1 },
     { id: 12, holderKind: "automod", holderId: null },
     { id: 13, holderKind: "staff", holderId: 9 },
-  ] }], async (choice) => { sent = choice; });
+  ];
+  const stillHeld = [{ postId: 5, holds }];
+  const form = createReleaseHoldsForm(makeFakeDocument(), stillHeld, async (choice) => { sent = choice; });
   const boxes = [...form.querySelectorAll("input")].filter((input) => input.type === "checkbox");
   assert.equal(boxes.length, 2, "the case hold has no checkbox");
   boxes[0].checked = true;
@@ -201,7 +215,7 @@ test("Restore: case holds can't be ticked; ticked holds go out with the reason",
 
 test("the Cases desk and the member notices load lazily", () => {
   // Source pins (the import-graph walk needs the vendored files on disk).
-  const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+  const read = (path: string) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
   const app = read("public/js/app.js");
   assert.match(app, /import\("\.\/mod-notices\.js"\)/, "app.js loads the notices with a dynamic import()");
   assert.doesNotMatch(app, /^import [^;]*mod-notices/m, "and never statically");

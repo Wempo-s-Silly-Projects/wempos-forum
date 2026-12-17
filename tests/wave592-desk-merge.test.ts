@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // v5.92 desk consolidation (owner plan items 7-10): fewer desk tabs, same
 // /api routes. Visits lives inside Site health; Chat log + DM log are one
 // "Chat & DM log" tab with a Lobby / DMs switch; post, profile and DM reports
@@ -27,7 +26,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
-import { countByClass, findByClass, makeFakeDocument } from "./helpers/fake-dom.ts";
+import { asFake, countByClass, findByClass, makeFakeDocument } from "./helpers/fake-dom.ts";
 import { GROWTH_FACTOR, LINEAR_GROWTH_CEILING, growthRatio } from "./helpers/timing.ts";
 import {
   CHAT_VIEWS,
@@ -46,10 +45,10 @@ import {
 import { createProfileReportQueue } from "#client/desk/reports.js";
 import { routeForPath } from "#client/router.js";
 
-const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const LOCALE_DIR = new URL("../public/locales/", import.meta.url);
 const locales = () => readdirSync(LOCALE_DIR).filter((name) => name.endsWith(".json"));
-const readLocale = (name) => JSON.parse(readFileSync(new URL(name, LOCALE_DIR), "utf8"));
+const readLocale = (name: string) => JSON.parse(readFileSync(new URL(name, LOCALE_DIR), "utf8"));
 
 // A fake api(): records every URL and answers with the payload shape the real
 // route returns (shapes unchanged by this wave).
@@ -66,23 +65,23 @@ const PAYLOADS = {
   "/api/admin/analytics?days=7": { enabled: true, days: 7, totals: [], routes: [], referrers: [], retentionDays: 90 },
 };
 const fakeApi = () => {
-  const calls = [];
-  const fetcher = async (url) => {
+  const calls: string[] = [];
+  const fetcher = (async (url: string) => {
     calls.push(url);
     if (!Object.hasOwn(PAYLOADS, url)) throw new Error("unexpected url " + url);
-    return structuredClone(PAYLOADS[url]);
-  };
+    return structuredClone((PAYLOADS as Readonly<Record<string, unknown>>)[url]);
+  }) as <T = unknown>(url: string) => Promise<T>;
   return { calls, fetcher };
 };
 
-const deskSlugs = () => [...read("public/js/routes/admin.js")
-  .match(/const DESK_SECTIONS\s*= \[([\s\S]*?)\n\];/)[1]
+const deskSlugs = () => [...(read("public/js/routes/admin.js")
+  .match(/const DESK_SECTIONS\s*= \[([\s\S]*?)\n\];/)?.[1] ?? "")
   .matchAll(/\{ slug: "([\w-]+)"/g)].map((match) => match[1]);
 
-const switchLinks = (nodes) => {
-  const nav = nodes.find((node) => node && String(node.className).includes("desk-switch"));
+const switchLinks = (nodes: readonly unknown[]) => {
+  const nav = nodes.find((node) => node && String(asFake(node).className).includes("desk-switch"));
   assert.ok(nav, "the view switch renders");
-  return [...nav.querySelectorAll("a")];
+  return [...asFake(nav).querySelectorAll("a")];
 };
 
 // ------------------------------------------------------------------ the nav
@@ -164,7 +163,8 @@ test("Reports: All loads post, profile and DM reports; a type loads only its own
 test("Reports: the type filter is links (aria-current on the active one) above one part per type", async () => {
   const doc = makeFakeDocument();
   const { fetcher } = fakeApi();
-  const nodes = buildReports(await loadReports("all", fetcher), doc, { id: 1, role: "owner" });
+  const owner = { id: 1, role: "owner" };
+  const nodes = buildReports(await loadReports("all", fetcher), doc, owner);
   const links = switchLinks(nodes);
   assert.deepEqual(links.map((a) => a.href), ["/admin/reports", "/admin/reports?view=posts", "/admin/reports?view=profiles", "/admin/reports?view=dms"]);
   assert.deepEqual(links.map((a) => a.getAttribute("aria-current")), ["page", null, null, null]);
@@ -178,10 +178,10 @@ test("Reports: the type filter is links (aria-current on the active one) above o
   const host = doc.createElement("div");
   host.append(...nodes);
   assert.equal(countByClass(host, "report-queue-item"), 2, "profile + DM report");
-  assert.equal(findByClass(host, "profile-report-queue").querySelector("p.report-queue-reason").textContent, "<i>rude</i>");
+  assert.equal(findByClass(host, "profile-report-queue")?.querySelector("p.report-queue-reason")?.textContent, "<i>rude</i>");
   const dmsOnly = buildReports(await loadReports("dms", fakeApi().fetcher), doc, null);
   assert.equal(dmsOnly.filter((node) => String(node?.className).includes("desk-part")).length, 1);
-  assert.equal(switchLinks(dmsOnly)[3].getAttribute("aria-current"), "page");
+  assert.equal(switchLinks(dmsOnly)[3]?.getAttribute("aria-current"), "page");
 });
 
 test("profile report queue moved to desk/reports.js unchanged: resolve, visit, ban form; textContent only", () => {
@@ -222,13 +222,13 @@ test("Chat & DM log: the switch links Lobby / DMs and paints the chosen log", as
   assert.deepEqual(links.map((a) => a.getAttribute("aria-current")), ["page", null]);
   const host = doc.createElement("div");
   host.append(...lobbyNodes);
-  assert.equal(host.querySelector("button").dataset.action, "chat-delete");
+  assert.equal(host.querySelector("button")?.dataset.action, "chat-delete");
   assert.ok(!host.textContent.includes("secret"));
   const dmNodes = buildChatLog(await loadChatLog("dms", fakeApi().fetcher), doc);
-  assert.equal(switchLinks(dmNodes)[1].getAttribute("aria-current"), "page");
+  assert.equal(switchLinks(dmNodes)[1]?.getAttribute("aria-current"), "page");
   const dmHost = doc.createElement("div");
   dmHost.append(...dmNodes);
-  assert.equal(dmHost.querySelector("button").dataset.action, "dm-delete");
+  assert.equal(dmHost.querySelector("button")?.dataset.action, "dm-delete");
   assert.ok(dmHost.textContent.includes("secret"));
 });
 
@@ -265,12 +265,12 @@ test("Site health: loads web vitals and the 7-day visits, Visits is a part of th
 
 test("merged views build in linear time: 4x the reports stays under the growth ceiling", () => {
   const doc = makeFakeDocument();
-  const reports = (n) => ({
+  const reports = (n: number) => ({
     view: "all",
     parts: [{ view: "profiles", labelKey: "admin.section.profileReports", ledeKey: "admin.lede.profileReports",
       items: Array.from({ length: n }, (_, i) => ({ id: i, profileUserId: i, profileUsername: "u" + i, reporter: "r", reason: "x" })) }],
   });
-  const { ratio } = growthRatio((data) => buildReports(data, doc, null), reports(25), reports(25 * GROWTH_FACTOR));
+  const { ratio } = growthRatio((data) => buildReports(data as Parameters<typeof buildReports>[0], doc, null), reports(25), reports(25 * GROWTH_FACTOR));
   assert.ok(ratio < LINEAR_GROWTH_CEILING, `growth ${ratio}`);
 });
 

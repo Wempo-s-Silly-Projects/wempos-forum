@@ -18,48 +18,48 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // v5.96.0 Part A (WCAG 2.2 AA audit, 2026-11-24): author-name contrast,
 // attachment button box, edit-history target size, Who's Online heading
 // name, focus not obscured by the chat launcher, and More-menu ARIA.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { makeFakeDocument } from "./helpers/fake-dom.ts";
+import { asFake, makeFakeDocument, toDom } from "./helpers/fake-dom.ts";
+import { defaultGlobal } from "./helpers/globals.ts";
 
-globalThis.speechSynthesis ??= { speak() {}, cancel() {}, getVoices: () => [] };
-globalThis.SpeechSynthesisUtterance ??= function Utterance() {};
+defaultGlobal("speechSynthesis", { speak() {}, cancel() {}, getVoices: () => [] });
+defaultGlobal("SpeechSynthesisUtterance", function Utterance() {});
 
 const { createPostCard } = await import("#client/render.js");
 const { organizePostActions } = await import("#client/post-more.js");
 const { PROFILE_ACCENT_PRESETS } = await import("#client/profile-editor.js");
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const CSS = read("public/styles.css");
 const doc = makeFakeDocument();
 const AA_TEXT = 4.5;
 
 // A rule's declaration block for an exact selector list (first match).
-function ruleBody(css, selector) {
+function ruleBody(css: string, selector: string) {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+");
   const match = css.match(new RegExp("(?:^|\\})\\s*" + escaped + "\\s*\\{([^}]*)\\}", "m"));
   return match ? match[1] : null;
 }
 
-const channel = (value) => {
+const channel = (value: number) => {
   const c = value / 255;
   return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
 };
-const luminance = (hex) => {
+const luminance = (hex: string) => {
   const n = Number.parseInt(hex.slice(1), 16);
   return 0.2126 * channel(n >> 16) + 0.7152 * channel((n >> 8) & 255) + 0.0722 * channel(n & 255);
 };
-const contrast = (a, b) => {
+const contrast = (a: string, b: string) => {
   const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-  return (hi + 0.05) / (lo + 0.05);
+  return (Number(hi) + 0.05) / (Number(lo) + 0.05);
 };
 // Every value a token takes, in source order: light first, then dark.
-const tokenValues = (name) => [...CSS.matchAll(new RegExp("--" + name + ":\\s*(#[0-9a-fA-F]{6})", "g"))].map((m) => m[1]);
+const tokenValues = (name: string) => [...CSS.matchAll(new RegExp("--" + name + ":\\s*(#[0-9a-fA-F]{6})", "g"))].map((m) => m[1] ?? "");
 
 function rootPost(overrides = {}) {
   return {
@@ -87,13 +87,13 @@ test("A1: ink on paper clears 4.5:1 in both themes, so every preset accent reads
   const papers = tokenValues("paper");
   assert.ok(inks.length >= 2 && papers.length >= 2, "light and dark tokens");
   for (const [index, ink] of inks.slice(0, 2).entries()) {
-    assert.ok(contrast(ink, papers[index]) >= AA_TEXT, `theme ${index}: ${ink} on ${papers[index]}`);
+    assert.ok(contrast(ink, String(papers[index])) >= AA_TEXT, `theme ${index}: ${ink} on ${papers[index]}`);
   }
   // The name colour no longer depends on the accent at all: every preset
   // still exists (the picker stays), it just stops painting text.
   assert.ok(PROFILE_ACCENT_PRESETS.filter((preset) => preset.hex).length >= 7);
-  const card = createPostCard(rootPost(), doc);
-  assert.equal(card.querySelector(".author-name").getAttribute("style"), null, "no inline colour on the name");
+  const card = asFake(createPostCard(rootPost(), doc));
+  assert.equal(card.querySelector(".author-name")?.getAttribute("style"), null, "no inline colour on the name");
 });
 
 // --- A2 collapsed attachment button -----------------------------------------
@@ -108,15 +108,17 @@ test("A2: the attachment button has a minimum box and a placeholder until the im
 });
 
 test("A2: a dimensionless image loads eagerly (a 0x0 lazy image never intersects) and drops the placeholder on load", () => {
-  const card = createPostCard(rootPost({ attachments: [{ id: 5, mime: "image/png" }] }), doc);
+  const card = asFake(createPostCard(rootPost({ attachments: [{ id: 5, mime: "image/png" }] }), doc));
   const expand = card.querySelector("button.attachment-expand");
+  assert.ok(expand);
   const img = expand.querySelector("img");
+  assert.ok(img);
   assert.equal(img.loading, "eager");
   assert.ok(expand.classList.contains("attachment-loading"));
   img.dispatch("load", {});
   assert.ok(!expand.classList.contains("attachment-loading"));
-  const sized = createPostCard(rootPost({ attachments: [{ id: 6, mime: "image/png", width: 640, height: 480 }] }), doc);
-  assert.equal(sized.querySelector("button.attachment-expand").querySelector("img").loading, "lazy");
+  const sized = asFake(createPostCard(rootPost({ attachments: [{ id: 6, mime: "image/png", width: 640, height: 480 }] }), doc));
+  assert.equal(sized.querySelector("button.attachment-expand")?.querySelector("img")?.loading, "lazy");
 });
 
 // --- A3 edit history target size --------------------------------------------
@@ -146,9 +148,10 @@ test("A5: scroll padding keeps a focused control clear of the fixed chat launche
 
 test("A6: toggles in the More menu are menuitemcheckbox + aria-checked, never aria-pressed", () => {
   for (const viewer of [null, { id: 9, username: "alice" }, { id: 1, username: "boss", role: "owner" }]) {
-    const card = createPostCard(rootPost(), doc, viewer);
-    organizePostActions(doc, card);
+    const card = asFake(createPostCard(rootPost(), doc, viewer));
+    organizePostActions(doc, toDom(card));
     const menu = card.querySelector(".post-more-menu");
+    assert.ok(menu);
     assert.equal(menu.querySelectorAll("[aria-pressed]").length, 0, "no aria-pressed inside role=menu");
     const bookmark = menu.querySelector(".bookmark-toggle");
     if (bookmark) {
