@@ -19,6 +19,7 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 import { takeEarly } from "./early-fetch.js";
+import { siteModuleOptedIn } from "./site-modules.js";
 // Wave i18n (v4.6.0): the forum's own translations, no third-party service.
 // Strings live in /locales/<code>.json (flat dotted keys, en.json is the
 // source table). t(key, vars) is synchronous, so every surface awaits
@@ -290,6 +291,46 @@ async function fetchMessages(code        )                    {
   }
 }
 
+                     
+                  
+                     
+ 
+
+const NO_SITE_TEXTS            = { texts: {}, fallback: {} };
+
+// Plain strings only: an override is shown through t(), which every caller
+// paints with textContent, so it can never turn into markup.
+function readTextTable(value         )           {
+  if (!isMessages(value)) return {};
+  const table                         = {};
+  for (const [key, text] of Object.entries(value)) {
+    if (typeof text === "string") table[key] = text;
+  }
+  return table;
+}
+
+// The owner's own wording (site-texts module). Plain fetch, not api(): api.ts
+// imports this file.
+async function fetchSiteTexts(code        )                     {
+  if (!siteModuleOptedIn("site-texts", document)) return NO_SITE_TEXTS;
+  try {
+    const response = await fetch(`/api/site-texts?locale=${encodeURIComponent(code)}`, {
+      headers: { Accept: "application/json" },
+      credentials: "same-origin",
+    });
+    if (!response.ok) return NO_SITE_TEXTS;
+    const body          = await response.json();
+    if (!isMessages(body)) return NO_SITE_TEXTS;
+    return { texts: readTextTable(body.texts), fallback: readTextTable(body.fallback) };
+  } catch {
+    return NO_SITE_TEXTS;
+  }
+}
+
+export function mergeSiteTexts(base          , custom          )           {
+  return { ...base, ...custom };
+}
+
 function readStoredLocale()                {
   try {
     return localStorage.getItem(STORAGE_KEY);
@@ -320,11 +361,14 @@ export function translateStatic(root            )       {
 
 async function init()                  {
   const code = detectLocale(readStoredLocale(), navigator.languages ?? [navigator.language]);
-  const [fallback, messages] = await Promise.all([
+  const [fallback, messages, custom] = await Promise.all([
     fetchMessages(DEFAULT_LOCALE),
     code === DEFAULT_LOCALE ? null : fetchMessages(code),
+    fetchSiteTexts(code),
   ]);
-  active = createTranslator(code, messages ?? fallback, fallback, readBrand(document));
+  const english = mergeSiteTexts(fallback, custom.fallback);
+  const own = messages === null ? mergeSiteTexts(english, custom.texts) : mergeSiteTexts(messages, custom.texts);
+  active = createTranslator(code, own, english, readBrand(document));
   applyDocumentLocale(document, code);
   translateStatic(document);
   return code;

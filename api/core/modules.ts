@@ -347,6 +347,13 @@ export const MODULES: readonly ModuleEntry[] = Object.freeze([
     descriptionKey: "modules.desc.discourseAssign", default: MODULE_OFF, client: true, optIn: true,
     paths: Object.freeze(["/api/admin/assignments", "/api/admin/assignments/"]),
   }),
+  // Discourse's Customize > Text (G2): the owner replaces any interface
+  // string per language (api/site-texts.ts; merged in src/client/i18n.ts).
+  entry({
+    id: "site-texts", category: "localization", labelKey: "modules.label.siteTexts",
+    descriptionKey: "modules.desc.siteTexts", default: MODULE_OFF, client: true, optIn: true,
+    paths: Object.freeze(["/api/site-texts", "/api/admin/site-texts"]),
+  }),
   // Discourse hide_post_sensitivity (F3): enough distinct flaggers hide a
   // post until staff look (api/flag-auto-hide.ts; server-side only).
   entry({

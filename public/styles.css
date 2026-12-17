@@ -5350,6 +5350,13 @@ form[data-form] .form-field textarea[name="body"] {
 .assignment-list ul { list-style: none; padding: 0; }
 .assignment-row { border-block-end: 1px solid var(--border, currentColor); padding-block: 0.5rem; }
 .assignment-meta, .assignment-preview { margin: 0.2rem 0; }
+/* Customise text (site-texts, Discourse G2): the owner's wording editor. */
+.site-texts-panel { display: grid; gap: 0.75rem; }
+.site-texts-results, .site-texts-changed ul { list-style: none; margin: 0; padding: 0; }
+.site-text-row { border-block-end: 1px solid var(--border, currentColor); display: grid; gap: 0.35rem; padding-block: 0.5rem; }
+.site-text-key { overflow-wrap: anywhere; }
+.site-text-original, .site-text-status { margin: 0; }
+.site-text-input { inline-size: 100%; }
 .published-page-slug { min-inline-size: 12rem; font: inherit; }
 .published-page-status { flex-basis: 100%; margin: 0; font-size: 0.9em; }
 .published-page-status:empty { display: none; }

@@ -89,7 +89,7 @@ const switchLinks = (nodes) => {
 test("desk nav shows the merged tabs and none of the old ones", () => {
   assert.deepEqual(deskSlugs(), [
     "dashboard", "reports", "appeals", "approvals", "held-posts", "assigned", "cases", "media", "css", "hidden", "bans", "chat-log",
-    "automod", "tags", "rules", "filter", "branding", "site-health", "experiments", "settings",
+    "automod", "tags", "rules", "filter", "branding", "site-texts", "site-health", "experiments", "settings",
   ]);
   const admin = read("public/js/routes/admin.js");
   assert.match(admin, /\{ slug: "reports", labelKey: "admin\.section\.allReports" \}/);

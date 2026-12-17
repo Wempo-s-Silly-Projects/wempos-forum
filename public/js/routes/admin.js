@@ -68,6 +68,7 @@ import { siteModuleOptedIn } from "../site-modules.js";
 import { createMemberApprovalsPanel, MEMBER_APPROVAL_MODULE, MEMBER_APPROVALS_PATH } from "../desk/member-approvals.js";
 import { createPostApprovalsPanel, POST_APPROVAL_MODULE, POST_APPROVALS_PATH } from "../desk/post-approvals.js";
 import { ASSIGN_MODULE, ASSIGNMENTS_PATH, createAssignmentsPanel } from "../desk/assignments.js";
+import { SITE_TEXTS_MODULE, SITE_TEXTS_ADMIN_PATH, createSiteTextsPanel } from "../desk/site-texts.js";
 import { planNoticeEdit } from "../post-notices.js";
 
 // The desk (v4.2 redesign): /admin is a section-routed panel — a sidebar rail
@@ -97,6 +98,8 @@ const DESK_SECTIONS = [
   { slug: "rules", labelKey: "admin.section.rules" },
   { slug: "filter", labelKey: "admin.section.filter" },
   { slug: "branding", labelKey: "admin.section.branding" },
+  // Customise text (site-texts, Discourse G2): owner only, only while it's on.
+  { slug: "site-texts", labelKey: "admin.section.siteTexts", ownerOnly: true, module: SITE_TEXTS_MODULE },
   { slug: "site-health", labelKey: "admin.section.siteHealth" },
   // A/B experiments (api/experiments.ts): owner only (aggregate results, switches).
   { slug: "experiments", labelKey: "admin.section.experiments", ownerOnly: true },
@@ -144,6 +147,11 @@ const DESK_BUILDERS = {
     ledeKey: "admin.lede.assigned",
     load: () => api(ASSIGNMENTS_PATH),
     build: (data) => createAssignmentsPanel(data, document, api),
+  },
+  "site-texts": {
+    ledeKey: "admin.lede.siteTexts",
+    load: () => api(SITE_TEXTS_ADMIN_PATH),
+    build: (data) => createSiteTextsPanel(data, document, api),
   },
   "appeals": {
     ledeKey: "admin.lede.appeals",
