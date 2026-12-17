@@ -58,7 +58,7 @@ test("public/_headers gives edge-served assets the Worker's security headers", (
 test("static bundles stay off the Worker so they don't count against the daily cap", () => {
   const routes = WRANGLER.match(/run_worker_first\s*=\s*\[([^\]]+)\]/s)?.[1] || "";
   assert.ok(routes, "run_worker_first is a route list, not true");
-  for (const path of ["/js/*", "/locales/*", "/icons/*", "/fonts/*", "/styles.css", "/responsive.css"]) {
+  for (const path of ["/js/*", "/locales/*", "/icons/*", "/img/*", "/fonts/*", "/styles.css", "/fun.css", "/responsive.css"]) {
     assert.ok(routes.includes('"!' + path + '"'), path + " is served at the edge");
   }
 });
