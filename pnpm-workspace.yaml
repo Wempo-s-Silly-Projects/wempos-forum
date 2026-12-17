@@ -15,17 +15,23 @@ updateNotifier: false
 strictPeerDependencies: true
 # Every package with an install script must be listed in allowBuilds.
 strictDepBuilds: true
+# Each entry needs a reason; tests/pnpm-policy.test.mjs fails without one.
 allowBuilds:
-  esbuild: true
-  fsevents: true
-  lefthook: true
-  workerd: true
+  esbuild: true # downloads its platform binary; wrangler bundles the Worker with it
+  fsevents: true # macOS-only native file watcher used by dev tooling
+  lefthook: true # installs the git hooks in lefthook.yml
+  workerd: true # downloads the workerd runtime that wrangler dev and tests run on
 # Verified in CI by the Linting job's
 # `pnpm install --frozen-lockfile --config.trust-lockfile=false`; run the same
 # locally after touching the lockfile.
 trustLockfile: true
 # Don't resolve versions published less than 7 days ago (minutes).
 minimumReleaseAge: 10080
+# A version whose registry metadata has no publish time fails the install
+# instead of skipping the age check (pnpm's default is to skip it).
+minimumReleaseAgeIgnoreMissingTime: false
+# Keep exceptions few, each pinned to one exact version (no ranges, no bare
+# names); tests/pnpm-policy.test.mjs enforces that.
 minimumReleaseAgeExclude:
   - '@cloudflare/workers-utils@0.64.0'
   - eslint@10.17.0
@@ -40,6 +46,9 @@ minimumReleaseAgeExcludePrune: true
 # where malware gets caught. See pnpm's docs/supply-chain-security.md.
 trustPolicy: no-downgrade
 trustPolicyIgnoreAfter: 43200
+# Known gap: a version first published more than 30 days ago is never checked,
+# so an old release re-pulled from a compromised account isn't caught here.
+# The 7-day age rule and the exact pins in pnpm-lock.yaml cover that case.
 trustPolicyExcludePrune: true
 
 # pnpm 12 can link agent skills that dependencies ship into .claude/skills.

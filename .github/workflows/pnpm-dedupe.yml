@@ -16,6 +16,11 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  # It pushes a commit, so runs queue and are never cancelled mid-push.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   deduplicate:
     name: Deduplicate
