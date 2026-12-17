@@ -48,7 +48,7 @@ async function world(mode?: string) {
 const claim = (env: TestEnv, session: ForgedSession, id: number, method = "POST") => call(env, "/api/admin/reports/" + id + "/claim", { method, session });
 const resolve = (env: TestEnv, session: ForgedSession, id: number) => call(env, "/api/admin/reports/" + id + "/resolve", { method: "POST", session, body: { action: "dismiss" } });
 const queue = async (env: TestEnv, session: ForgedSession) =>
-  ((await (await call(env, "/api/admin/reports", { session })).json()) as { reports: Record<string, unknown>[] }).reports;
+  (await (await call(env, "/api/admin/reports", { session })).json<{ reports: Record<string, unknown>[] }>()).reports;
 
 test("default is optional: claim if you like, anyone resolves, the queue says so", async () => {
   const { env, report, s } = await world();

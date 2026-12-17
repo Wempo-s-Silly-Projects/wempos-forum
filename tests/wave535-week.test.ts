@@ -59,7 +59,7 @@ const ageUser = (db: TestEnv["__sqlite"], userId: number, seconds: number) => db
 const getJson = async <T>(env: TestEnv, path: string, session?: ForgedSession): Promise<T> => {
   const res = await call(env, path, session ? { session } : {});
   assert.equal(res.status, 200, path);
-  return (await res.json()) as T;
+  return (await res.json());
 };
 
 // ---- migration 0065 -----------------------------------------------------------

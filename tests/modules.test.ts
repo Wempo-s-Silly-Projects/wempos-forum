@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Per-deployment modules (docs/modules.md): the registry, the resolution
 // order (env hard-off > instance_modules row > default), dependencies, the
 // router's 404 gate, the owner-only desk API, /api/site, the shell meta the
@@ -27,9 +26,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import worker from "../worker.ts";
-import { makeEnv } from "./helpers/d1.ts";
-import { call, forgeSession, makeRequest, seedBan, seedPost, seedUser } from "./helpers/seed.ts";
-import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
+import { call, forgeSession, makeRequest, seedBan, seedPost, seedUser, type ForgedSession } from "./helpers/seed.ts";
+import { FakeNode, makeFakeDocument, toDom } from "./helpers/fake-dom.ts";
 import {
   MODULES, MODULE_OFF, MODULE_ON, dependentsOf, isModuleOn, moduleEnvName, moduleForPath, resolveModules,
 } from "../api/core/modules.ts";
@@ -37,7 +36,12 @@ import { offSiteModules, siteModuleOn } from "#client/site-modules.js";
 import { buildGraph, moduleEntries, modulePreloads } from "../scripts/import-graph.ts";
 
 const ROOT = new URL("../", import.meta.url);
-const read = (path) => readFileSync(new URL(path, ROOT), "utf8");
+const need = <T>(value: T | null | undefined, what: string): T => value ?? assert.fail(what);
+const ctx = {} as unknown as ExecutionContext;
+type ModuleRow = { id: string; enabled: boolean; reason: string; stored: boolean; dependents: string[]; envVar: string };
+type ModulesBody = { saved?: boolean; modules: ModuleRow[] };
+const moduleRow = (data: ModulesBody, id: string) => need(data.modules.find((m) => m.id === id), id);
+const read = (path: string) => readFileSync(new URL(path, ROOT), "utf8");
 const en = JSON.parse(read("public/locales/en.json"));
 
 // The features this foundation maps, with today's default (wempos-forum.com).
@@ -56,8 +60,8 @@ const MAPPED = {
   "emoji-picker": MODULE_ON,
 };
 
-const states = (env, rows = {}) => resolveModules(env, new Map(Object.entries(rows)));
-const enabled = (env, rows) => Object.fromEntries([...states(env, rows)].map(([id, s]) => [id, s.enabled]));
+const states = (env: Record<string, unknown>, rows: Record<string, boolean> = {}) => resolveModules(env, new Map(Object.entries(rows)));
+const enabled = (env: Record<string, unknown>, rows: Record<string, boolean> = {}) => Object.fromEntries([...states(env, rows)].map(([id, s]) => [id, s.enabled]));
 
 // The production [vars] block of wrangler.toml, parsed (strings only).
 function wranglerVars() {
@@ -66,16 +70,16 @@ function wranglerVars() {
   return Object.fromEntries([...block.matchAll(/^([A-Z_]+)\s*=\s*"([^"]*)"/gm)].map((m) => [m[1], m[2]]));
 }
 
-async function member(env, role = "member") {
+async function member(env: TestEnv, role = "member") {
   const id = await seedUser(env.__sqlite, { username: "m" + role + Math.floor(Math.random() * 1e9), role });
   return { id, session: forgeSession(env.__sqlite, id) };
 }
-const owner = (env) => member(env, "admin"); // stored 'admin' = public owner
-const staff = (env) => member(env, "moderator"); // stored 'moderator' = public admin
-const storeRow = (env, id, on) => env.__sqlite
+const owner = (env: TestEnv) => member(env, "admin"); // stored 'admin' = public owner
+const staff = (env: TestEnv) => member(env, "moderator"); // stored 'moderator' = public admin
+const storeRow = (env: TestEnv, id: string, on: boolean) => env.__sqlite
   .prepare("INSERT INTO instance_modules (id, enabled, updated_at, updated_by) VALUES (?, ?, 1, NULL)")
   .run(id, on ? 1 : 0);
-const putModule = (env, session, body) => call(env, "/api/admin/modules", { method: "PUT", session, body });
+const putModule = (env: TestEnv, session: ForgedSession, body: unknown) => call(env, "/api/admin/modules", { method: "PUT", session, body });
 
 // ------------------------------------------------------------------ registry
 
@@ -104,13 +108,13 @@ test("moduleEnvName upper-cases and swaps dashes", () => {
 });
 
 test("each existing switch is wired: legacy env names and owned API paths", () => {
-  const byId = Object.fromEntries(MODULES.map((m) => [m.id, m]));
-  assert.equal(byId.automod.envKill, "AUTOMOD_ENABLED");
-  assert.equal(byId.analytics.envKill, "ANALYTICS_ENABLED");
-  assert.equal(byId["captcha"].envKill, "CAPTCHA");
-  assert.equal(byId["captcha"].readOnly, true);
-  assert.equal(byId["saturday-fools"].envKill, "SATURDAY_FOOLS");
-  assert.deepEqual([...byId["saturday-fools"].deps], ["fun"]);
+  const byId = (id: string) => need(MODULES.find((m) => m.id === id), id);
+  assert.equal(byId("automod").envKill, "AUTOMOD_ENABLED");
+  assert.equal(byId("analytics").envKill, "ANALYTICS_ENABLED");
+  assert.equal(byId("captcha").envKill, "CAPTCHA");
+  assert.equal(byId("captcha").readOnly, true);
+  assert.equal(byId("saturday-fools").envKill, "SATURDAY_FOOLS");
+  assert.deepEqual([...byId("saturday-fools").deps], ["fun"]);
   const owned = {
     "/api/automod/queue": "automod", "/api/automod": "automod", "/api/vitals": "web-vitals",
     "/api/chat": "chat", "/api/chat/12": "chat", "/api/dm/threads": "chat", "/api/dm/groups/3": "chat",
@@ -159,26 +163,26 @@ test("a fresh self-hosted copy (no vars): opt-in modules stay off, the rest on",
   });
   const reasons = states({});
   // The search module needs its own SEARCH_DB binding, even when stored on.
-  assert.equal(states({}, { search: true }).get("search").reason, "setup");
-  assert.equal(states({}, { wempogpt: true }).get("wempogpt").reason, "setup");
-  assert.equal(states({ AI: { run() {} } }, { wempogpt: true }).get("wempogpt").enabled, true);
+  assert.equal(states({}, { search: true }).get("search")?.reason, "setup");
+  assert.equal(states({}, { wempogpt: true }).get("wempogpt")?.reason, "setup");
+  assert.equal(states({ AI: { run() {} } }, { wempogpt: true }).get("wempogpt")?.enabled, true);
   // The Clef-flash sorter is WempoGPT's first pass: it needs WempoGPT on too.
-  assert.equal(states({ AI: { run() {} } }, { "clef-sorter": true }).get("clef-sorter").reason, "dep");
-  assert.equal(states({ AI: { run() {} } }, { "clef-sorter": true, wempogpt: true }).get("clef-sorter").enabled, true);
-  assert.equal(states({ SEARCH_DB: {} }, { search: true }).get("search").enabled, true);
-  assert.equal(reasons.get("automod").reason, "env");
-  assert.equal(reasons.get("chat").reason, "default");
+  assert.equal(states({ AI: { run() {} } }, { "clef-sorter": true }).get("clef-sorter")?.reason, "dep");
+  assert.equal(states({ AI: { run() {} } }, { "clef-sorter": true, wempogpt: true }).get("clef-sorter")?.enabled, true);
+  assert.equal(states({ SEARCH_DB: {} }, { search: true }).get("search")?.enabled, true);
+  assert.equal(reasons.get("automod")?.reason, "env");
+  assert.equal(reasons.get("chat")?.reason, "default");
 });
 
 test("resolution: a D1 row overrides the default both ways", () => {
   assert.equal(enabled({}, { chat: false }).chat, false);
-  assert.equal(states({}, { chat: false }).get("chat").reason, "stored");
+  assert.equal(states({}, { chat: false }).get("chat")?.reason, "stored");
   assert.equal(enabled({ ANALYTICS_ENABLED: "true" }, { analytics: true }).analytics, true);
 });
 
 test("resolution: env hard-off wins over a D1 row that says on", () => {
   assert.equal(enabled({ MODULE_CHAT: "off" }, { chat: true }).chat, false);
-  assert.equal(states({ MODULE_CHAT: " OFF " }, { chat: true }).get("chat").reason, "env");
+  assert.equal(states({ MODULE_CHAT: " OFF " }, { chat: true }).get("chat")?.reason, "env");
   assert.equal(enabled({ MODULE_LINK_PREVIEWS: "off" }, { "link-previews": true })["link-previews"], false);
   // Legacy switches: anything but the exact "on" value is a hard off.
   assert.equal(enabled({ ANALYTICS_ENABLED: "false" }, { analytics: true }).analytics, false);
@@ -190,7 +194,7 @@ test("resolution: env hard-off wins over a D1 row that says on", () => {
 
 test("resolution: missing setup keeps AutoMod off even with the env and a row on", () => {
   const env = { AUTOMOD_ENABLED: "true" };
-  assert.equal(states(env, { automod: true }).get("automod").reason, "setup");
+  assert.equal(states(env, { automod: true }).get("automod")?.reason, "setup");
   assert.equal(enabled({ ...env, AUTOMOD_KEY: "  " }).automod, false);
   assert.equal(enabled({ ...env, AUTOMOD_KEY: "k" }).automod, true);
   assert.equal(enabled({ ...env, AUTOMOD_KEY: "k" }, { automod: false }).automod, false);
@@ -206,9 +210,9 @@ test("dependencies: turning a dependency off turns its dependents off", () => {
   const on = { SATURDAY_FOOLS: "on" };
   assert.equal(enabled(on)["saturday-fools"], true);
   const off = states(on, { fun: false });
-  assert.equal(off.get("fun").enabled, false);
-  assert.equal(off.get("saturday-fools").enabled, false);
-  assert.equal(off.get("saturday-fools").reason, "dep");
+  assert.equal(off.get("fun")?.enabled, false);
+  assert.equal(off.get("saturday-fools")?.enabled, false);
+  assert.equal(off.get("saturday-fools")?.reason, "dep");
   assert.equal(enabled({ ...on, MODULE_FUN: "off" })["saturday-fools"], false);
   assert.deepEqual(dependentsOf("fun"), ["saturday-fools"]);
 });
@@ -248,17 +252,17 @@ test("off module routes answer 404 before any handler; on routes reach their han
     "/api/link-preview?url=https%3A%2F%2Fexample.com%2F"];
   const before = await Promise.all(paths.map((path) => call(env, path, { session })));
   for (const [index, response] of before.entries()) {
-    const body = await response.json();
+    const body = await response.json<{ error?: string }>();
     assert.ok(!(response.status === 404 && body.error === "couldn't find that."), paths[index] + " " + response.status);
   }
   for (const module of ["polls", "wall", "chat", "link-previews"]) storeRow(env, module, false);
   for (const path of paths) {
     const response = await call(env, path, { session });
     assert.equal(response.status, 404, path);
-    assert.equal((await response.json()).error, "couldn't find that.", path);
+    assert.equal((await response.json<{ error?: string }>()).error, "couldn't find that.", path);
   }
   const vitals = await worker.fetch(new Request("https://wempos-forum.com/api/vitals", { method: "POST", body: "{}" }),
-    makeEnv({ MODULE_WEB_VITALS: "off" }), {});
+    makeEnv({ MODULE_WEB_VITALS: "off" }), ctx);
   assert.equal(vitals.status, 404);
 });
 
@@ -273,12 +277,12 @@ test("AutoMod: env + key on, owner switched off -> /api/automod/* answers 404", 
 test("analytics: the owner's off row stops new page counts", async () => {
   const env = makeEnv({ ANALYTICS_ENABLED: "true" });
   const count = async () => {
-    const pending = [];
+    const pending: Promise<unknown>[] = [];
     const headers = { Accept: "text/html", "User-Agent": "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0" };
     await worker.fetch(new Request("https://wempos-forum.com/rules", { headers }), env,
-      { waitUntil: (promise) => pending.push(promise) });
+      { waitUntil: (promise: Promise<unknown>) => { pending.push(promise); } } as unknown as ExecutionContext);
     await Promise.all(pending);
-    return env.__sqlite.prepare("SELECT COALESCE(SUM(views), 0) AS n FROM page_view_counts").get().n;
+    return (env.__sqlite.prepare("SELECT COALESCE(SUM(views), 0) AS n FROM page_view_counts").get() as { n: number }).n;
   };
   const first = await count();
   assert.ok(first >= 1, "counted while on: " + first);
@@ -297,20 +301,20 @@ test("owner writes: guest, member and staff refused; CSRF required; owner saves"
   const boss = await owner(env);
   const noCsrf = makeRequest("/api/admin/modules", { method: "PUT", body, session: boss.session });
   noCsrf.headers.delete("X-CSRF-Token");
-  assert.equal((await worker.fetch(noCsrf, env, {})).status, 403);
+  assert.equal((await worker.fetch(noCsrf, env, ctx)).status, 403);
   const crossSite = makeRequest("/api/admin/modules", { method: "PUT", body, session: boss.session });
   crossSite.headers.set("Origin", "https://evil.example");
-  assert.equal((await worker.fetch(crossSite, env, {})).status, 403);
-  assert.equal(env.__sqlite.prepare("SELECT COUNT(*) AS n FROM instance_modules").get().n, 0);
+  assert.equal((await worker.fetch(crossSite, env, ctx)).status, 403);
+  assert.equal((env.__sqlite.prepare("SELECT COUNT(*) AS n FROM instance_modules").get() as { n: number }).n, 0);
   const saved = await putModule(env, boss.session, body);
   assert.equal(saved.status, 200);
-  const data = await saved.json();
+  const data = await saved.json<ModulesBody>();
   assert.equal(data.saved, true);
-  assert.equal(data.modules.find((m) => m.id === "chat").enabled, false);
+  assert.equal(moduleRow(data, "chat").enabled, false);
   const row = env.__sqlite.prepare("SELECT enabled, updated_by FROM instance_modules WHERE id = 'chat'").get();
   assert.deepEqual({ ...row }, { enabled: 0, updated_by: boss.id });
   assert.equal((await putModule(env, boss.session, { id: "chat", enabled: true })).status, 200);
-  assert.equal(env.__sqlite.prepare("SELECT enabled FROM instance_modules WHERE id = 'chat'").get().enabled, 1);
+  assert.equal((env.__sqlite.prepare("SELECT enabled FROM instance_modules WHERE id = 'chat'").get() as { enabled: number }).enabled, 1);
 });
 
 test("owner writes: a banned owner is refused by the guarded write", async () => {
@@ -319,7 +323,7 @@ test("owner writes: a banned owner is refused by the guarded write", async () =>
   seedBan(env.__sqlite, boss.id);
   const response = await putModule(env, boss.session, { id: "chat", enabled: false });
   assert.equal(response.status, 403);
-  assert.equal(env.__sqlite.prepare("SELECT COUNT(*) AS n FROM instance_modules").get().n, 0);
+  assert.equal((env.__sqlite.prepare("SELECT COUNT(*) AS n FROM instance_modules").get() as { n: number }).n, 0);
 });
 
 test("owner writes: unknown id, read-only module and non-boolean are 400; write is rate limited", async () => {
@@ -339,15 +343,15 @@ test("owner read: GET /api/admin/modules is owner-only and explains each state",
   assert.equal((await call(env, "/api/admin/modules")).status, 401);
   assert.equal((await call(env, "/api/admin/modules", { session: (await staff(env)).session })).status, 403);
   storeRow(env, "fun", false);
-  const data = await (await call(env, "/api/admin/modules", { session: (await owner(env)).session })).json();
+  const data = await (await call(env, "/api/admin/modules", { session: (await owner(env)).session })).json<ModulesBody>();
   assert.deepEqual(data.modules.map((m) => m.id), MODULES.map((m) => m.id));
-  const fun = data.modules.find((m) => m.id === "fun");
+  const fun = moduleRow(data, "fun");
   assert.deepEqual({ enabled: fun.enabled, reason: fun.reason, stored: fun.stored, dependents: fun.dependents },
     { enabled: false, reason: "stored", stored: false, dependents: ["saturday-fools"] });
-  const automod = data.modules.find((m) => m.id === "automod");
+  const automod = moduleRow(data, "automod");
   assert.deepEqual({ enabled: automod.enabled, reason: automod.reason, envVar: automod.envVar },
     { enabled: false, reason: "env", envVar: "AUTOMOD_ENABLED" });
-  assert.equal(data.modules.find((m) => m.id === "chat").envVar, "MODULE_CHAT");
+  assert.equal(moduleRow(data, "chat").envVar, "MODULE_CHAT");
 });
 
 // ------------------------------------------------------------------ /api/site
@@ -369,7 +373,7 @@ test("/api/site lists only the ON module ids, nothing secret", async () => {
 
 // --------------------------------------------------------- shell + browser side
 
-const shell = async (env) => (await worker.fetch(new Request("https://wempos-forum.com/"), env, {})).text();
+const shell = async (env: TestEnv) => (await worker.fetch(new Request("https://wempos-forum.com/"), env, ctx)).text();
 
 test("shell: only the default-off modules ride the meta by default; off browser modules join it", async () => {
   // SEARCH_DB present (any binding object): the search module's setup is done.
@@ -386,8 +390,8 @@ test("shell: only the default-off modules ride the meta by default; off browser 
   assert.match(await shell(env), /<meta name="site-modules-off" content="chat,embeds">/);
 });
 
-const docWith = (content) => makeFakeDocument({
-  querySelector: (selector) => (content !== null && selector === 'meta[name="site-modules-off"]'
+const docWith = (content: string | null) => makeFakeDocument({
+  querySelector: (selector: string) => (content !== null && selector === 'meta[name="site-modules-off"]'
     ? { getAttribute: () => content } : null),
 });
 
@@ -400,15 +404,15 @@ test("site-modules.js: no meta = everything on; the meta lists what is off", () 
   assert.equal(siteModuleOn("chat", { querySelector: () => { throw new Error("boom"); } }), true);
 });
 
-async function withDocument(doc, fn) {
+async function withDocument(doc: unknown, fn: () => Promise<void>) {
   const had = Object.hasOwn(globalThis, "document");
-  const previous = globalThis.document;
-  globalThis.document = doc;
+  const previous: unknown = Reflect.get(globalThis, "document");
+  Reflect.set(globalThis, "document", doc);
   try {
     return await fn();
   } finally {
-    if (had) globalThis.document = previous;
-    else delete globalThis.document;
+    if (had) Reflect.set(globalThis, "document", previous);
+    else Reflect.deleteProperty(globalThis, "document");
   }
 }
 
@@ -420,15 +424,15 @@ test("browser gates: fun, embeds, link previews, chat widget and vitals skip whe
   const { startVitals } = await import("#client/vitals.js");
   const storage = { getItem: () => JSON.stringify({ sketch: true }) };
   const fakeDoc = makeFakeDocument();
-  const render = (run) => { const node = new FakeNode("a"); node.textContent = String(run); return node; };
+  const render = (run: unknown) => { const node = new FakeNode("a"); node.textContent = String(run); return node; };
   const youtube = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
   const off = docWith("fun,embeds,link-previews,chat,web-vitals");
   await withDocument(off, async () => {
     assert.equal(anyFunOn(storage), false);
     assert.equal(embedParagraph(fakeDoc, youtube, render, { origin: "https://wempos-forum.com" }, () => new Promise(() => {})), null);
-    assert.equal(addPreviewButtons(fakeDoc, new FakeNode("article")), 0);
+    assert.equal(addPreviewButtons(fakeDoc, toDom(new FakeNode("article"))), 0);
     let scheduled = 0;
-    scheduleChatWidget({ document: off, setTimeout: () => { scheduled += 1; } }, () => Promise.resolve());
+    scheduleChatWidget({ document: off, setTimeout: () => { scheduled += 1; } } as never, (() => Promise.resolve()) as never);
     assert.equal(scheduled, 0);
     let idle = 0;
     startVitals({ win: {}, doc: off, nav: {}, loc: { pathname: "/", search: "" }, whenIdle: () => { idle += 1; } });
@@ -438,7 +442,7 @@ test("browser gates: fun, embeds, link previews, chat widget and vitals skip whe
     assert.equal(anyFunOn(storage), true);
     assert.notEqual(embedParagraph(fakeDoc, youtube, render, { origin: "https://wempos-forum.com" }, () => new Promise(() => {})), null);
     let scheduled = 0;
-    scheduleChatWidget({ document: docWith(null), setTimeout: () => { scheduled += 1; } }, () => Promise.resolve());
+    scheduleChatWidget({ document: docWith(null), setTimeout: () => { scheduled += 1; } } as never, (() => Promise.resolve()) as never);
     assert.equal(scheduled, 1);
     let idle = 0;
     startVitals({ win: {}, doc: docWith(null), nav: {}, loc: { pathname: "/", search: "" }, whenIdle: () => { idle += 1; } });

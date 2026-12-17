@@ -108,7 +108,7 @@ const boot = async () => {
     if (document.hidden) return;
     api("/api/presence", { method: "POST", body: {} }).catch(() => { /* the next tick re-acks */ });
   };
-  await beacon();
+  beacon();
   setInterval(beacon, BEACON_INTERVAL_MS);
 };
 

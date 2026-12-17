@@ -45,7 +45,7 @@ async function setup(on: boolean): Promise<Seeded> {
 const read = async (s: Seeded): Promise<Answer> => {
   const res = await call(s.env, TUTORIAL_PATH, { session: s.member });
   assert.equal(res.status, 200);
-  return (await res.json()) as Answer;
+  return await res.json<Answer>();
 };
 const doneIds = (a: Answer): string[] => a.steps.filter((x) => x.done).map((x) => x.id);
 

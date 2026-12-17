@@ -2,7 +2,7 @@
 paths:
   - "worker.ts"
   - "constants.ts"
-  - "api/**/*.mjs"
+  - "api/**/*.ts"
 ---
 
 # Worker / API rules (from AGENTS-ONBOARDING.md)
@@ -19,4 +19,4 @@ paths:
 - Errors: throw `HttpError` (`api/core/http.ts`); translated messages need a
   code in `api/core/error-codes.ts`.
 - Bound params, LIMIT on every list query, CSRF on writes. D1 and R2 only, no KV.
-- New `.mjs` files start with the 17-line AGPL notice + 2 SPDX lines.
+- New `.ts` files start with the 17-line AGPL notice + 2 SPDX lines.

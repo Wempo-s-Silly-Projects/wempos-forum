@@ -34,7 +34,7 @@ const EXTRA = 7;
 
 type Db = TestEnv["__sqlite"];
 interface FeedPage { posts: { id: number }[]; nextBefore: string | null }
-const page = async (res: Response) => (await res.json()) as FeedPage;
+const page = async (res: Response) => await res.json<FeedPage>();
 async function seedVoters(db: Db, count: number) {
   const ids: number[] = [];
   for (let i = 0; i < count; i += 1) ids.push(await seedUser(db, { username: "voter" + i }));

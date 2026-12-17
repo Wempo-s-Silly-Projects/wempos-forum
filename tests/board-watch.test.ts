@@ -48,12 +48,12 @@ const setLevel = (env: TestEnv, who: Person, board: string, level: string) =>
 const newPost = async (env: TestEnv, who: Person, board: string): Promise<number> => {
   const res = await call(env, "/api/posts", { method: "POST", session: who.session, body: { body: "hi from " + who.name, board } });
   assert.equal(res.status, 201);
-  return Number(((await res.json()) as { id: unknown }).id);
+  return Number((await res.json<{ id: unknown }>()).id);
 };
 const reply = async (env: TestEnv, who: Person, postId: number): Promise<number> => {
   const res = await call(env, "/api/posts/" + postId + "/replies", { method: "POST", session: who.session, body: { body: "reply from " + who.name } });
   assert.ok(res.status === 201 || res.status === 200, String(res.status));
-  return Number(((await res.json()) as { id: unknown }).id);
+  return Number((await res.json<{ id: unknown }>()).id);
 };
 const pings = (env: TestEnv, userId: number, replyId: number): number =>
   Number(env.__sqlite.prepare("SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND reply_id = ?").get(userId, replyId)?.n);
@@ -96,10 +96,10 @@ test("members save and read their own levels; bad input is refused", async () =>
   assert.equal((await setLevel(env, ann, "help", "watch")).status, 200);
   assert.equal((await setLevel(env, ann, "general", "mute")).status, 200);
   const res = await call(env, "/api/board-watch", { session: ann.session });
-  assert.deepEqual(((await res.json()) as { levels: unknown }).levels, { general: "mute", help: "watch" });
+  assert.deepEqual((await res.json<{ levels: unknown }>()).levels, { general: "mute", help: "watch" });
   assert.equal((await setLevel(env, ann, "help", "normal")).status, 200);
   const after = await call(env, "/api/board-watch", { session: ann.session });
-  assert.deepEqual(((await after.json()) as { levels: unknown }).levels, { general: "mute" });
+  assert.deepEqual((await after.json<{ levels: unknown }>()).levels, { general: "mute" });
   assert.equal((await setLevel(env, ann, "nope", "watch")).status, 400);
   assert.equal((await setLevel(env, ann, "help", "loud")).status, 400);
   const signedOut = await call(env, "/api/board-watch", { method: "PUT", body: { board: "help", level: "watch" } });

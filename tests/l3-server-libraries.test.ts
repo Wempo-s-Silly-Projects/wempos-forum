@@ -79,11 +79,11 @@ test("cookies: a forged session cookie still signs the member in; a lookalike na
   const env = makeEnv();
   const alice = await seedUser(env.__sqlite, { username: "alice" });
   const session = forgeSession(env.__sqlite, alice);
-  const me = (await (await call(env, "/api/session", { session })).json()) as SessionBody;
+  const me = await (await call(env, "/api/session", { session })).json<SessionBody>();
   assert.equal(me.user && me.user.username, "alice");
   const token = session.cookie.split("=")[1];
   const spoof = { cookie: "x__Host-wempo_session=" + token, csrf: session.csrf };
-  const anon = (await (await call(env, "/api/session", { session: spoof })).json()) as SessionBody;
+  const anon = await (await call(env, "/api/session", { session: spoof })).json<SessionBody>();
   assert.equal(anon.user, null);
 });
 

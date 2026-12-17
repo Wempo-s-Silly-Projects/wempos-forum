@@ -223,7 +223,7 @@ async function postReply(env: Env, request: Request, bot: Bot, row: Row, text: s
   } catch (error) {
     console.error("wemposclaude: notification failed", replyId, errorMessage(error));
   }
-  syncSearchPosts(env, request, [replyId]);
+  void syncSearchPosts(env, request, [replyId]);
   return "replied";
 }
 

@@ -18,22 +18,53 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 2026-11-21-40 F1 — per-route fixes from the whole-repo visibility
 // audit (docs/archive/drafts/feature-slate-2026-11-21-40.md). Each test is RED on
 // v4.44.0 and names the route it pins; removing the new clause fails it.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makeEnv } from "./helpers/d1.ts";
-import { call, forgeSession, now, seedBan, seedPost, seedUser, sha256 } from "./helpers/seed.ts";
+import type { DatabaseSync } from "node:sqlite";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
+import { call, type ForgedSession, forgeSession, now, seedBan, seedPost, seedUser, sha256 } from "./helpers/seed.ts";
 
 const AGENT_TOKEN = "wave40-agent-token-0123456789abcdefghij";
+
+type Row = {
+  id: number;
+  replyId: number;
+  label: string | null;
+  username: string;
+  reactionsReceived: number;
+  body: string;
+  lastMessagePreview: string;
+  unread: number;
+};
+type Body = {
+  notifications: Row[];
+  unreadNotifications: number;
+  bellUnread: number;
+  allTime: { leaderboard: Row[] };
+  messages: Row[];
+  threads: Row[];
+  groups: Row[];
+  posts: Row[];
+  unread: number;
+  postsCount: number;
+  repliesCount: number;
+  likeCount: number;
+  dislikeCount: number;
+  poll: { totalVotes: number };
+  result: { content: { text?: string }[] };
+};
+const json = async (res: Response) => await res.json<Body>();
+const NAMES = ["viewer", "alice", "bob", "carol", "banned", "botty"] as const;
+type Name = (typeof NAMES)[number] | "boss";
 
 async function world() {
   const env = makeEnv({ AGENT_TOKENS: JSON.stringify({ [sha256(AGENT_TOKEN)]: "botty" }) });
   const db = env.__sqlite;
-  const ids = {};
-  for (const name of ["viewer", "alice", "bob", "carol", "banned", "botty"]) {
+  const ids = {} as Record<Name, number>;
+  for (const name of NAMES) {
     ids[name] = await seedUser(db, { username: name });
   }
   ids.boss = await seedUser(db, { username: "boss", role: "admin" });
@@ -41,24 +72,24 @@ async function world() {
   return { env, db, ids };
 }
 
-const block = (db, blocker, blocked) =>
+const block = (db: DatabaseSync, blocker: number, blocked: number) =>
   db.prepare("INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?)").run(blocker, blocked, now());
-const notify = (db, userId, targetId, replyId, label = null) =>
+const notify = (db: DatabaseSync, userId: number, targetId: number, replyId: number, label: string | null = null) =>
   db.prepare("INSERT INTO notifications (user_id, target_post_id, reply_id, created_at, label) VALUES (?, ?, ?, ?, ?)")
     .run(userId, targetId, replyId, now(), label);
-const getJson = async (env, path, session) => {
+const getJson = async (env: TestEnv, path: string, session?: ForgedSession | null) => {
   const res = await call(env, path, session ? { session } : undefined);
   assert.equal(res.status, 200, path);
-  return res.json();
+  return json(res);
 };
-const mcp = async (env, name, args) => {
+const mcp = async (env: TestEnv, name: string, args: Record<string, unknown>) => {
   const res = await call(env, "/mcp", {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: "Bearer " + AGENT_TOKEN },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }),
   });
-  const reply = await res.json();
-  return reply.result.content[0].text;
+  const reply = await json(res);
+  return reply.result.content[0]?.text ?? "";
 };
 
 // ---- notifications (HIGH): the reply's ancestors gate the whole row ----
@@ -126,7 +157,7 @@ test("MCP read tools: an agent never reads a block-paired member's posts (both d
   const aliceRoot = seedPost(db, { authorId: ids.alice, body: "alice zebra words" });
   seedPost(db, { authorId: ids.carol, body: "carol zebra reply", parentId: aliceRoot });
   block(db, ids.carol, ids.botty);
-  for (const [name, args] of [["recent_posts", {}], ["search_posts", { query: "zebra" }], ["list_board", { board: "general" }]]) {
+  for (const [name, args] of [["recent_posts", {}], ["search_posts", { query: "zebra" }], ["list_board", { board: "general" }]] as [string, Record<string, unknown>][]) {
     const text = await mcp(env, name, args);
     assert.doesNotMatch(text, /carol zebra/, name);
     assert.match(text, /alice zebra words/, name);
@@ -153,10 +184,10 @@ test("leaderboard: hidden posts and banned reactors never count; a block-paired 
   const alicePost = seedPost(db, { authorId: ids.alice, body: "alice" });
   db.prepare("INSERT INTO reactions (post_id, user_id, value, created_at) VALUES (?, ?, 'like', ?)").run(alicePost, ids.banned, now());
   seedPost(db, { authorId: ids.carol, body: "carol" });
-  const board = async (session) => (await getJson(env, "/api/leaderboard", session)).allTime.leaderboard;
+  const board = async (session: ForgedSession | null) => (await getJson(env, "/api/leaderboard", session)).allTime.leaderboard;
   const guest = await board(null);
   assert.equal(guest.find((row) => row.username === "bob"), undefined, "only-hidden member listed");
-  assert.equal(guest.find((row) => row.username === "alice").reactionsReceived, 0);
+  assert.equal(guest.find((row) => row.username === "alice")?.reactionsReceived, 0);
   assert.ok(guest.find((row) => row.username === "carol"));
   block(db, ids.carol, ids.viewer);
   assert.equal((await board(forgeSession(db, ids.viewer))).find((row) => row.username === "carol"), undefined);
@@ -169,7 +200,7 @@ test("lobby chat: a block pair hides each side's lines from the other; guests an
   db.prepare("INSERT INTO chat_messages (user_id, body, created_at) VALUES (?, ?, ?)").run(ids.carol, "carol says", now());
   db.prepare("INSERT INTO chat_messages (user_id, body, created_at) VALUES (?, ?, ?)").run(ids.viewer, "viewer says", now());
   block(db, ids.viewer, ids.carol);
-  const lines = async (session, after = "") =>
+  const lines = async (session: ForgedSession | null, after = "") =>
     (await getJson(env, "/api/chat" + after, session)).messages.map((row) => row.body);
   assert.deepEqual(await lines(forgeSession(db, ids.viewer)), ["viewer says"]);
   assert.deepEqual(await lines(forgeSession(db, ids.carol)), ["carol says"]);
@@ -180,13 +211,13 @@ test("lobby chat: a block pair hides each side's lines from the other; guests an
 
 // ---- 1:1 and group DMs (MEDIUM / LOW) ----
 
-function seedThread(db, a, b) {
+function seedThread(db: DatabaseSync, a: number, b: number) {
   const [userA, userB] = a < b ? [a, b] : [b, a];
   const info = db.prepare("INSERT INTO dm_threads (user_a, user_b, created_at, unread_a, unread_b) VALUES (?, ?, ?, 2, 2)")
     .run(userA, userB, now());
   return Number(info.lastInsertRowid);
 }
-const dm = (db, threadId, userId, body) =>
+const dm = (db: DatabaseSync, threadId: number, userId: number, body: string) =>
   db.prepare("INSERT INTO dm_messages (thread_id, user_id, body, created_at) VALUES (?, ?, ?, ?)").run(threadId, userId, body, now());
 
 test("DM thread list: the preview never shows a banned or block-paired member's message", async () => {
@@ -199,8 +230,8 @@ test("DM thread list: the preview never shows a banned or block-paired member's 
   block(db, ids.carol, ids.viewer);
   const threads = (await getJson(env, "/api/dm/threads", forgeSession(db, ids.viewer))).threads;
   const byId = new Map(threads.map((row) => [row.id, row]));
-  assert.equal(byId.get(withBanned).lastMessagePreview, "my hello");
-  assert.equal(byId.get(withCarol).lastMessagePreview, "");
+  assert.equal(byId.get(withBanned)?.lastMessagePreview, "my hello");
+  assert.equal(byId.get(withCarol)?.lastMessagePreview, "");
   assert.doesNotMatch(JSON.stringify(threads), /secret/);
 });
 
@@ -210,7 +241,7 @@ test("DM thread read: a block pair hides the other side's messages and unread re
   dm(db, thread, ids.carol, "carol words");
   dm(db, thread, ids.viewer, "viewer words");
   block(db, ids.viewer, ids.carol);
-  const read = async (who) => getJson(env, "/api/dm/threads/" + thread, forgeSession(db, who));
+  const read = async (who: number) => getJson(env, "/api/dm/threads/" + thread, forgeSession(db, who));
   const mine = await read(ids.viewer);
   assert.deepEqual(mine.messages.map((row) => row.body), ["viewer words"]);
   assert.equal(mine.unread, 0);
@@ -222,7 +253,7 @@ test("DM thread read: a block pair hides the other side's messages and unread re
 test("DM group read: unread counts only visible messages, matching the list", async () => {
   const { env, db, ids } = await world();
   const group = Number(db.prepare("INSERT INTO dm_groups (creator_id, name, created_at) VALUES (?, 'g', ?)").run(ids.viewer, now()).lastInsertRowid);
-  for (const [user, unread] of [[ids.viewer, 2], [ids.alice, 0], [ids.banned, 0]]) {
+  for (const [user, unread] of [[ids.viewer, 2], [ids.alice, 0], [ids.banned, 0]] as [number, number][]) {
     db.prepare("INSERT INTO dm_group_members (group_id, user_id, joined_at, unread) VALUES (?, ?, ?, ?)").run(group, user, now(), unread);
   }
   db.prepare("INSERT INTO dm_group_messages (group_id, user_id, body, created_at) VALUES (?, ?, 'hi', ?)").run(group, ids.alice, now());
@@ -231,7 +262,7 @@ test("DM group read: unread counts only visible messages, matching the list", as
   const listed = (await getJson(env, "/api/dm/threads", session)).groups.find((row) => row.id === group);
   const opened = await getJson(env, "/api/dm/groups/" + group, session);
   assert.equal(opened.unread, 1);
-  assert.equal(opened.unread, listed.unread);
+  assert.equal(opened.unread, listed?.unread);
 });
 
 // ---- profiles (MEDIUM / LOW) ----
@@ -241,7 +272,7 @@ test("profile counts: other viewers count only public posts; the author and staf
   seedPost(db, { authorId: ids.alice, body: "public" });
   const hidden = seedPost(db, { authorId: ids.alice, body: "hidden", visibility: "hidden" });
   seedPost(db, { authorId: ids.alice, body: "hidden reply", parentId: hidden, visibility: "hidden" });
-  const counts = async (session) => {
+  const counts = async (session: ForgedSession | null) => {
     const body = await getJson(env, "/api/users/alice", session);
     return [body.postsCount, body.repliesCount];
   };
@@ -295,8 +326,8 @@ test("presence heartbeat: an actively-banned member's ping writes no presence ro
   const session = forgeSession(db, ids.banned);
   const res = await call(env, "/api/presence", { method: "POST", body: {}, session });
   assert.ok(res.status < 500);
-  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM presence WHERE user_id = ?").get(ids.banned).n, 0);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM presence WHERE user_id = ?").get(ids.banned)?.n, 0);
   const ok = await call(env, "/api/presence", { method: "POST", body: {}, session: forgeSession(db, ids.alice) });
   assert.equal(ok.status, 200);
-  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM presence WHERE user_id = ?").get(ids.alice).n, 1);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM presence WHERE user_id = ?").get(ids.alice)?.n, 1);
 });

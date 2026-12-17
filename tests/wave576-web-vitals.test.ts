@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Anonymous Core Web Vitals + the desk's Site health page. Pins: the beacon
 // schema (known metrics, finite capped values, route NAME allow-list, body
 // cap), nothing identifying reaches D1 (no IP, user agent, member id, cookie;
@@ -32,7 +31,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import worker from "../worker.ts";
 import * as constants from "../constants.ts";
-import { makeEnv } from "./helpers/d1.ts";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { forgeSession, seedUser } from "./helpers/seed.ts";
 import { FakeNode, findByClass, makeFakeDocument } from "./helpers/fake-dom.ts";
 import { secureResponse } from "../api/core/http.ts";
@@ -48,7 +47,11 @@ import { createSiteHealthPanel } from "#client/desk/site-health.js";
 import { vendorLicense, vendorUrl } from "#client/vendor-cdn.js";
 
 const ROOT = new URL("../", import.meta.url);
-const read = (path) => readFileSync(new URL(path, ROOT), "utf8");
+type Metric = keyof typeof constants.VITALS_THRESHOLDS;
+type Row = Record<string, number | string>;
+type BeaconOptions = { origin?: string | null; headers?: Record<string, string>; raw?: string };
+const need = <T>(value: T | null | undefined, what: string): T => value ?? assert.fail(what);
+const read = (path: string) => readFileSync(new URL(path, ROOT), "utf8");
 const ORIGIN = "https://wempos-forum.com";
 const MIGRATION = "migrations/0079_web_vitals.sql";
 const VENDOR_FILE = "public/js/vendor/web-vitals.iife.js";
@@ -56,40 +59,40 @@ const VENDOR_SHA256 = "1e5e9b9af6b8d71cfef508e5a869c53b4cf2bbccad8c9b5ac664c34e9
 const IP = "203.0.113.77";
 const UA = "UA-SENTINEL/9.9 (vitals test)";
 const today = () => new Date().toISOString().slice(0, 10);
-const daysAgo = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
+const daysAgo = (n: number) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
 
-function beacon(body, { origin = ORIGIN, headers = {}, raw } = {}) {
+function beacon(body: unknown, { origin = ORIGIN, headers = {}, raw }: BeaconOptions = {}) {
   const finalHeaders = new Headers({ "Content-Type": "application/json", "CF-Connecting-IP": IP, "User-Agent": UA, ...headers });
   if (origin) finalHeaders.set("Origin", origin);
   return new Request(ORIGIN + "/api/vitals", {
     method: "POST", headers: finalHeaders, body: raw ?? JSON.stringify(body),
   });
 }
-const post = (env, body, options) => worker.fetch(beacon(body, options), env, { waitUntil() {} });
-const rows = (env) => env.__sqlite.prepare("SELECT * FROM web_vitals_daily ORDER BY route, metric").all();
-const bucketsOf = (row) => Array.from({ length: constants.VITALS_BUCKET_COUNT }, (_, i) => row["b" + i]);
+const post = (env: TestEnv, body: unknown, options?: BeaconOptions) => worker.fetch(beacon(body, options), env, { waitUntil() {} } as unknown as ExecutionContext);
+const rows = (env: TestEnv) => env.__sqlite.prepare("SELECT * FROM web_vitals_daily ORDER BY route, metric").all() as Row[];
+const bucketsOf = (row: Row) => Array.from({ length: constants.VITALS_BUCKET_COUNT }, (_, i) => Number(row["b" + i]));
 
 // Wraps FORUM_DB so every prepared SQL string and every bind list is logged.
 function capturingEnv() {
   const env = makeEnv();
-  const log = [];
+  const log: { sql: string; binds: unknown[] }[] = [];
   const real = env.FORUM_DB;
   env.FORUM_DB = {
-    batch: (statements) => real.batch(statements),
-    exec: (...args) => real.exec(...args),
-    prepare(sql) {
-      const entry = { sql, binds: [] };
+    batch: (statements: D1PreparedStatement[]) => real.batch(statements),
+    exec: (query: string) => real.exec(query),
+    prepare(sql: string) {
+      const entry = { sql, binds: [] as unknown[] };
       log.push(entry);
       const statement = real.prepare(sql);
       const bind = statement.bind.bind(statement);
-      statement.bind = (...values) => { entry.binds = values; return bind(...values); };
+      statement.bind = (...values: unknown[]) => { entry.binds = values; return bind(...values); };
       return statement;
     },
-  };
+  } as unknown as D1Database;
   return { env, log };
 }
 
-async function signedIn(env, role) {
+async function signedIn(env: TestEnv, role: string) {
   const id = await seedUser(env.__sqlite, { username: "V" + role + Math.floor(Math.random() * 1e6), role });
   return { id, session: forgeSession(env.__sqlite, id) };
 }
@@ -103,12 +106,13 @@ test("caps live in root constants.ts and every band threshold is a bucket edge",
   assert.deepEqual(constants.VITALS_THRESHOLDS, {
     LCP: [2500, 4000], INP: [200, 500], CLS: [0.1, 0.25], FCP: [1800, 3000], TTFB: [800, 1800],
   });
-  for (const metric of constants.VITALS_METRICS) {
+  for (const metric of constants.VITALS_METRICS as Metric[]) {
     const edges = constants.vitalsBucketEdges(metric);
     assert.equal(edges.length + 1, constants.VITALS_BUCKET_COUNT, metric);
-    for (const threshold of constants.VITALS_THRESHOLDS[metric]) assert.ok(edges.includes(threshold), `${metric} ${threshold}`);
-    assert.ok(edges.every((edge, i) => i === 0 || edge > edges[i - 1]), `${metric} edges ascend`);
-    assert.ok(constants.VITALS_METRIC_MAX[metric] > edges.at(-1), `${metric} cap above the last edge`);
+    const thresholds: readonly number[] = constants.VITALS_THRESHOLDS[metric];
+    for (const threshold of thresholds) assert.ok(edges.includes(threshold), `${metric} ${threshold}`);
+    assert.ok(edges.every((edge, i) => i === 0 || edge > (edges[i - 1] ?? 0)), `${metric} edges ascend`);
+    assert.ok(constants.VITALS_METRIC_MAX[metric] > (edges.at(-1) ?? 0), `${metric} cap above the last edge`);
   }
   assert.deepEqual(VITALS_METRICS, constants.VITALS_METRICS, "client mirrors the metric list");
 });
@@ -116,7 +120,7 @@ test("caps live in root constants.ts and every band threshold is a bucket edge",
 test("the route allow-list is the router's route names; every routed path names one", () => {
   for (const path of ["/", "/?q=x", "/?settings", "/admin", "/admin/visits", "/notifications", "/bookmarks", "/c/general",
     "/mine", "/leaderboard", "/rules", "/join", "/tag/abc", "/posts/1", "/users/bob", "/setup", "/nope/x"]) {
-    assert.ok(ROUTE_NAMES.includes(routeForPath(path.split("?")[0], path.includes("?") ? "?" + path.split("?")[1] : "").name), path);
+    assert.ok(ROUTE_NAMES.includes(routeForPath(path.split("?")[0] ?? "", path.includes("?") ? "?" + path.split("?")[1] : "").name), path);
   }
   assert.deepEqual(VITALS_ROUTES, ROUTE_NAMES.filter((name) => name !== "not-found"));
 });
@@ -157,10 +161,10 @@ test("validateVitalsBeacon rejects unknown metrics, unknown routes, NaN, negativ
 test("bucketIndex: value <= edge lands in that bucket; above every edge is the overflow bucket", () => {
   const edges = constants.vitalsBucketEdges("LCP");
   assert.equal(bucketIndex("LCP", 0), 0);
-  assert.equal(bucketIndex("LCP", edges[0]), 0);
-  assert.equal(bucketIndex("LCP", edges[0] + 0.001), 1);
+  assert.equal(bucketIndex("LCP", edges[0] ?? 0), 0);
+  assert.equal(bucketIndex("LCP", (edges[0] ?? 0) + 0.001), 1);
   assert.equal(bucketIndex("LCP", 2500), edges.indexOf(2500));
-  assert.equal(bucketIndex("LCP", edges.at(-1) + 1), constants.VITALS_BUCKET_COUNT - 1);
+  assert.equal(bucketIndex("LCP", (edges.at(-1) ?? 0) + 1), constants.VITALS_BUCKET_COUNT - 1);
   assert.equal(bucketIndex("CLS", 0.1), constants.vitalsBucketEdges("CLS").indexOf(0.1));
 });
 
@@ -204,7 +208,7 @@ test("migration 0079 is CREATE-only and has no identifying column", () => {
   assert.doesNotMatch(sql.replace(/--.*$/gm, ""), /\b(ALTER|DROP|INSERT|UPDATE|DELETE)\b/i);
   assert.match(sql, /CREATE TABLE IF NOT EXISTS web_vitals_daily/);
   const env = makeEnv();
-  const columns = env.__sqlite.prepare("PRAGMA table_info(web_vitals_daily)").all().map((c) => c.name);
+  const columns = (env.__sqlite.prepare("PRAGMA table_info(web_vitals_daily)").all() as { name: string }[]).map((c) => c.name);
   const expected = ["day", "route", "metric", "count", ...Array.from({ length: constants.VITALS_BUCKET_COUNT }, (_, i) => "b" + i)];
   assert.deepEqual(columns.sort(), expected.sort());
   for (const name of columns) {
@@ -223,7 +227,7 @@ test("POST /api/vitals answers 204 and adds one sample to today's (route, metric
   assert.equal(await first.text(), "");
   // sendBeacon posts a string body as text/plain;charset=UTF-8.
   await post(env, { route: "post", metrics: { LCP: 4100 } }, { headers: { "Content-Type": "text/plain;charset=UTF-8" } });
-  const [cls, lcp] = rows(env);
+  const [cls = assert.fail("cls row"), lcp = assert.fail("lcp row")] = rows(env);
   assert.equal(lcp.day, today());
   assert.equal(lcp.route, "post");
   assert.equal(lcp.metric, "LCP");
@@ -265,7 +269,7 @@ test("nothing identifying is bound: no IP, user agent, member id or cookie; day-
   assert.equal(response.status, 204);
   const vitals = log.filter((entry) => /web_vitals_daily/.test(entry.sql));
   assert.ok(vitals.length >= 5, "one upsert per metric");
-  const token = session.cookie.split("=")[1];
+  const token = session.cookie.split("=")[1] ?? "";
   for (const entry of log) {
     assert.doesNotMatch(entry.sql, /\bsessions\b|\busers\b/, "the beacon never looks up who sent it");
     for (const value of entry.binds) {
@@ -297,7 +301,7 @@ test("rows older than the retention window are pruned on write", async () => {
 
 // ---------------------------------------------------------------- staff read
 
-function seedHistogram(env, day, route, metric, buckets) {
+function seedHistogram(env: TestEnv, day: string, route: string, metric: string, buckets: Record<number, number>) {
   const n = constants.VITALS_BUCKET_COUNT;
   const cols = Array.from({ length: n }, (_, i) => "b" + i);
   const values = Array.from({ length: n }, (_, i) => buckets[i] || 0);
@@ -307,10 +311,10 @@ function seedHistogram(env, day, route, metric, buckets) {
 
 test("GET /api/admin/site-health: anonymous 401, member 403", async () => {
   const env = makeEnv();
-  const anon = await worker.fetch(new Request(ORIGIN + "/api/admin/site-health"), env, { waitUntil() {} });
+  const anon = await worker.fetch(new Request(ORIGIN + "/api/admin/site-health"), env, { waitUntil() {} } as unknown as ExecutionContext);
   assert.equal(anon.status, 401);
   const { session } = await signedIn(env, "member");
-  const member = await worker.fetch(new Request(ORIGIN + "/api/admin/site-health", { headers: { Cookie: session.cookie } }), env, { waitUntil() {} });
+  const member = await worker.fetch(new Request(ORIGIN + "/api/admin/site-health", { headers: { Cookie: session.cookie } }), env, { waitUntil() {} } as unknown as ExecutionContext);
   assert.equal(member.status, 403);
 });
 
@@ -323,11 +327,11 @@ test("staff get p75 + band + sample count per (route, metric) for 7 and 28 days"
   seedHistogram(env, daysAgo(20), "post", "LCP", { [poor]: 90 });
   seedHistogram(env, daysAgo(60), "post", "LCP", { [poor]: 999 });
   const { session } = await signedIn(env, "moderator");
-  const response = await worker.fetch(new Request(ORIGIN + "/api/admin/site-health", { headers: { Cookie: session.cookie } }), env, { waitUntil() {} });
+  const response = await worker.fetch(new Request(ORIGIN + "/api/admin/site-health", { headers: { Cookie: session.cookie } }), env, { waitUntil() {} } as unknown as ExecutionContext);
   assert.equal(response.status, 200);
-  const data = await response.json();
+  const data = await response.json<{ retentionDays: number; rows: { route: string; metric: string; week: unknown; month: unknown }[] }>();
   assert.equal(data.retentionDays, 90);
-  const row = data.rows.find((r) => r.route === "post" && r.metric === "LCP");
+  const row = data.rows.find((r) => r.route === "post" && r.metric === "LCP") ?? assert.fail("row");
   assert.deepEqual(row.week, { p75: 2000, band: "good", count: 10 });
   assert.deepEqual(row.month, { p75: 5000, band: "poor", count: 100 });
 });
@@ -352,20 +356,21 @@ test("routeTemplate is the route NAME only; not-found is never sent", () => {
 test("vitalsBody: {route, metrics} with known, finite, non-negative values only", () => {
   assert.equal(vitalsBody("post", {}), null);
   assert.equal(vitalsBody(null, { LCP: 1 }), null);
-  assert.deepEqual(JSON.parse(vitalsBody("post", { LCP: 1200.4, CLS: 0.01, FID: 3, INP: NaN })),
+  assert.deepEqual(JSON.parse(vitalsBody("post", { LCP: 1200.4, CLS: 0.01, FID: 3, INP: NaN }) ?? ""),
     { route: "post", metrics: { LCP: 1200.4, CLS: 0.01 } });
 });
 
 test("sendVitals prefers sendBeacon, falls back to fetch keepalive without credentials", () => {
-  const beacons = [];
-  const fetches = [];
-  const fetchImpl = (...args) => { fetches.push(args); return Promise.resolve(); };
-  sendVitals({ sendBeacon: (url, data) => { beacons.push([url, data]); return true; } }, fetchImpl, "{}");
+  type FetchInit = { method: string; keepalive: boolean; credentials: string; headers: Record<string, string> };
+  const beacons: [string, unknown][] = [];
+  const fetches: [string, FetchInit][] = [];
+  const fetchImpl = (...args: [string, FetchInit]) => { fetches.push(args); return Promise.resolve(); };
+  sendVitals({ sendBeacon: (url, data) => { beacons.push([url, data]); return true; } }, fetchImpl as never, "{}");
   assert.equal(beacons.length, 1);
-  assert.equal(beacons[0][0], VITALS_ENDPOINT);
+  assert.equal(beacons[0]?.[0], VITALS_ENDPOINT);
   assert.equal(fetches.length, 0);
-  sendVitals({ sendBeacon: () => false }, fetchImpl, "{}");
-  sendVitals({}, fetchImpl, "{}");
+  sendVitals({ sendBeacon: () => false }, fetchImpl as never, "{}");
+  sendVitals({}, fetchImpl as never, "{}");
   assert.equal(fetches.length, 2);
   for (const [url, init] of fetches) {
     assert.equal(url, VITALS_ENDPOINT);
@@ -376,24 +381,24 @@ test("sendVitals prefers sendBeacon, falls back to fetch keepalive without crede
   }
 });
 
-function clientHarness(nav) {
-  const listeners = {};
-  const doc = { visibilityState: "visible", addEventListener: (type, fn) => (listeners[type] ??= []).push(fn) };
-  const win = { addEventListener: (type, fn) => (listeners["win:" + type] ??= []).push(fn) };
-  const idle = [];
-  const loads = [];
-  const sent = [];
-  const handlers = {};
-  const library = Object.fromEntries(VITALS_METRICS.map((name) => ["on" + name, (fn) => { handlers[name] = fn; }]));
+function clientHarness(nav: Record<string, unknown>) {
+  const listeners: Record<string, (() => void)[]> = {};
+  const doc = { visibilityState: "visible", addEventListener: (type: string, fn: () => void) => (listeners[type] ??= []).push(fn) };
+  const win = { addEventListener: (type: string, fn: () => void) => (listeners["win:" + type] ??= []).push(fn) };
+  const idle: (() => unknown)[] = [];
+  const loads: string[] = [];
+  const sent: [string, unknown][] = [];
+  const handlers: Record<string, (event: { name: string; value: number }) => void> = {};
+  const library = Object.fromEntries(VITALS_METRICS.map((name) => ["on" + name, (fn: (event: { name: string; value: number }) => void) => { handlers[name] = fn; }]));
   startVitals({
     win, doc, nav: { ...nav, sendBeacon: (url, data) => { sent.push([url, data]); return true; } },
     loc: { pathname: "/posts/9", search: "" },
     whenIdle: (fn) => idle.push(fn),
     loadLibrary: (src) => { loads.push(src); return Promise.resolve(); },
-    getLibrary: () => library,
+    getLibrary: (() => library) as never,
     fetchImpl: () => Promise.resolve(),
   });
-  const hide = () => { doc.visibilityState = "hidden"; for (const fn of listeners.visibilitychange ?? []) fn(); };
+  const hide = () => { doc.visibilityState = "hidden"; for (const fn of listeners["visibilitychange"] ?? []) fn(); };
   return { idle, loads, sent, handlers, hide, listeners };
 }
 
@@ -411,20 +416,20 @@ test("allowed: the vendor script loads once the page is idle, and exactly one be
   const h = clientHarness({});
   assert.equal(h.loads.length, 0, "not loaded before idle");
   assert.equal(h.idle.length, 1);
-  await h.idle[0]();
+  await need(h.idle[0], "idle")();
   assert.deepEqual(h.loads, [WEB_VITALS_SRC]);
   assert.deepEqual(Object.keys(h.handlers).sort(), [...VITALS_METRICS].sort());
-  h.handlers.LCP({ name: "LCP", value: 1500 });
-  h.handlers.CLS({ name: "CLS", value: 0.02 });
-  h.handlers.LCP({ name: "LCP", value: 1600 });
+  need(h.handlers["LCP"], "LCP")({ name: "LCP", value: 1500 });
+  need(h.handlers["CLS"], "CLS")({ name: "CLS", value: 0.02 });
+  need(h.handlers["LCP"], "LCP")({ name: "LCP", value: 1600 });
   h.hide();
   h.hide();
   for (const fn of h.listeners["win:pagehide"] ?? []) fn();
   assert.equal(h.sent.length, 1);
-  const [url, data] = h.sent[0];
+  const [url, data] = h.sent[0] ?? assert.fail("sent");
   assert.equal(url, VITALS_ENDPOINT);
   assert.equal(typeof data, "string", "a string body (text/plain), never a JSON Blob");
-  const body = JSON.parse(data);
+  const body = JSON.parse(String(data));
   assert.deepEqual(body, { route: "post", metrics: { LCP: 1600, CLS: 0.02 } });
 });
 
@@ -452,8 +457,8 @@ test("vendor-cdn.js pins web-vitals as Apache-2.0 (Google LLC)", () => {
 });
 
 test("CSP admits only the pinned vendor path and the loader builds a pinned, SRI-checked script element", () => {
-  const csp = secureResponse(new Response("x")).headers.get("Content-Security-Policy");
-  const scriptSrc = (csp.match(/script-src ([^;]+);/) ?? [])[1].split(/\s+/);
+  const csp = secureResponse(new Response("x")).headers.get("Content-Security-Policy") ?? "";
+  const scriptSrc = (csp.match(/script-src ([^;]+);/)?.[1] ?? "").split(/\s+/);
   assert.deepEqual(scriptSrc, ["'self'", "'" + constants.VENDOR_IMPORT_MAP_HASH + "'", constants.VENDOR_CDN_SOURCE]);
   assert.doesNotMatch(csp, /unsafe-inline|unsafe-eval|cdnjs/);
   assert.match(read("public/js/vitals.js"), /pinVendorElement\(doc\.createElement\("script"\)/);

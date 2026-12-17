@@ -70,7 +70,7 @@ test("L8 web: a failing bump after the reply landed still answers 201, notifies,
     method: "POST", body: { body: "web reply" }, session: forgeSession(w.db, w.bob),
   });
   assert.equal(res.status, 201);
-  const body = (await res.json()) as { id: unknown };
+  const body = await res.json<{ id: unknown }>();
   assert.equal(replies(w).length, 1);
   assert.equal(Number(body.id), replies(w)[0]?.id);
   assert.equal(notified(w, w.alice), 1, "the thread author is still notified");
@@ -86,7 +86,7 @@ test("L8 MCP: a failing bump still returns the reply (no tool error, so no retry
     headers: { "Content-Type": "application/json", Authorization: "Bearer " + AGENT_TOKEN },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "reply", arguments: { post_id: w.root, body: "mcp reply" } } }),
   });
-  const { result } = (await res.json()) as { result: { isError: boolean; content: unknown } };
+  const { result } = await res.json<{ result: { isError: boolean; content: unknown } }>();
   assert.equal(result.isError, false, JSON.stringify(result.content));
   assert.equal(replies(w).length, 1);
   assert.equal(notified(w, w.alice), 1);

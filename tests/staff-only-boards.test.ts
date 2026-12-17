@@ -67,7 +67,7 @@ const mcpCreatePost = async (board: string) => {
     headers: { "Content-Type": "application/json", Authorization: "Bearer " + TOKEN },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "create_post", arguments: { board, body: "a poll" } } }),
   });
-  return (await response.json()) as McpReply;
+  return await response.json<McpReply>();
 };
 
 test("isStaffOnlyBoard: true for updates and polls only", () => {
@@ -82,7 +82,7 @@ test("isStaffOnlyBoard: true for updates and polls only", () => {
 test("polls: a member cannot start a topic over HTTP (403, zero inserts)", async () => {
   const response = await startTopic("member", "polls");
   assert.equal(response.status, 403);
-  assert.match(((await response.json()) as { error: string }).error, /only admins can start posts on this board/);
+  assert.match((await response.json<{ error: string }>()).error, /only admins can start posts on this board/);
   assert.equal(postCount(), 0);
 });
 
@@ -90,7 +90,7 @@ test("polls: the owner and an admin can start a topic over HTTP", async () => {
   for (const who of ["owner", "admin"] as const) {
     const response = await startTopic(who, "polls");
     assert.equal(response.status, 201, who + ": " + (await response.clone().text()));
-    const { id } = (await response.json()) as { id: number };
+    const { id } = await response.json<{ id: number }>();
     const row = db.prepare("SELECT board, author_id, parent_id FROM posts WHERE id = ?").get(id);
     assert.deepEqual({ ...row }, { board: "polls", author_id: u[who], parent_id: null });
   }

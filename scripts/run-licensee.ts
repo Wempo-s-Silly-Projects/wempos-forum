@@ -69,7 +69,7 @@ export function checkLicenses(dir: string, configuration: object): Promise<Licen
   // licensee rewrites configuration.licenses in place, so each run gets its own copy.
   const config = { ...structuredClone(configuration), filterPackages: dropStoreFolders };
   return new Promise((resolve, reject) => {
-    licensee(config, dir, (error: unknown, results: LicenseeResult[]) => (error ? reject(error) : resolve(results)));
+    licensee(config, dir, (error: unknown, results: LicenseeResult[]) => (error ? reject(error instanceof Error ? error : new Error(String(error))) : resolve(results)));
   });
 }
 

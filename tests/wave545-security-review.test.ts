@@ -117,7 +117,7 @@ test("tag listing: a blocking member's full page with a cursor stays under D1_MA
   const spied = spyBinds(w.env);
   const res = await call(spied.env, "/api/tags/alpha/posts?before=999999", { session: w.session("bob") });
   assert.equal(res.status, 200);
-  assert.equal(((await res.json()) as { threads: unknown[] }).threads.length, FEED_PAGE_SIZE);
+  assert.equal((await res.json<{ threads: unknown[] }>()).threads.length, FEED_PAGE_SIZE);
   assert.ok(spied.counts.length > 0);
   for (const n of spied.counts) assert.ok(n < D1_MAX_BOUND_PARAMS, "binds " + n);
 });
@@ -183,5 +183,5 @@ test("slow mode: a reply whose cooldown check read stale is still refused", asyn
   const raced = await send(staleSlowModeCheck(w.env), 1);
   assert.equal(count(w.db, "posts WHERE body LIKE 'burst %'"), 1);
   assert.equal(raced.status, 429);
-  assert.equal(((await raced.json()) as { code?: string }).code, "slow_mode");
+  assert.equal((await raced.json<{ code?: string }>()).code, "slow_mode");
 });

@@ -247,7 +247,7 @@ const patch = (w: World, name: Name, socials: unknown) =>
 const profile = async (w: World, name: string, viewer?: Name) => {
   const res = await call(w.env, "/api/users/" + name, viewer ? { session: w.session(viewer) } : undefined);
   assert.equal(res.status, 200);
-  return (await res.json()) as ProfileBody;
+  return await res.json<ProfileBody>();
 };
 const ALL = () => ({ github: "octo", ...Object.fromEntries(KEYS.map((key) => [key, handleOf(key)])) });
 const newColumns = (w: World, name: Name) =>
@@ -318,7 +318,7 @@ test("data export carries every new social; the users row going away takes them 
   assert.equal((await patch(w, "alice", ALL())).status, 200);
   const res = await call(w.env, "/api/me/export", { session: w.session("alice") });
   assert.equal(res.status, 200);
-  const data = (await res.json()) as { profile: { socials: Record<string, string> } };
+  const data = await res.json<{ profile: { socials: Record<string, string> } }>();
   for (const key of KEYS) assert.equal(data.profile.socials[key], handleOf(key), key);
   w.db.prepare("DELETE FROM sessions WHERE user_id = ?").run(w.id.alice);
   w.db.prepare("DELETE FROM users WHERE id = ?").run(w.id.alice);

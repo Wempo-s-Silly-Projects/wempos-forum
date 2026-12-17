@@ -35,7 +35,7 @@ const { openLightbox } = await import("#client/lightbox.js");
 const read = (path: string) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const collect = (node: FakeNode, className: string, out: FakeNode[] = []): FakeNode[] => {
   if (String(node.className ?? "").split(" ").includes(className)) out.push(node);
-  for (const child of node.children ?? []) collect(child as FakeNode, className, out);
+  for (const child of node.children ?? []) collect(child, className, out);
   return out;
 };
 

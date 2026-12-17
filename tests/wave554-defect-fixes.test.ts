@@ -60,7 +60,7 @@ async function mcpReply(env: TestEnv, postId: number, body: string) {
     headers: { "Content-Type": "application/json", Authorization: "Bearer " + AGENT_TOKEN },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "reply", arguments: { post_id: postId, body } } }),
   });
-  return ((await res.json()) as { result: { isError?: boolean; content: { text: string }[] } }).result;
+  return (await res.json<{ result: { isError?: boolean; content: { text: string }[] } }>()).result;
 }
 
 // The early fast-path read races (stale once); later reads are fresh.

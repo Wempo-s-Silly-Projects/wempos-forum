@@ -70,7 +70,7 @@ const allowUserDeletes = (db: TestEnv["__sqlite"]) =>
 async function readThread(w: World, name: Name) {
   const res = await call(w.env, "/api/dm/threads/" + w.thread, { session: w.session(name) });
   assert.equal(res.status, 200);
-  const body = (await res.json()) as { messages: { id: number; reactions: unknown }[] };
+  const body = await res.json<{ messages: { id: number; reactions: unknown }[] }>();
   return Object.fromEntries(body.messages.map((message) => [message.id, message.reactions]));
 }
 
@@ -196,7 +196,7 @@ test("the thread read's reactions cost ONE grouped query per page (no N+1)", asy
     batch: (s: D1PreparedStatement[]) => real.batch(s), exec: (s: string) => real.exec(s) } } as unknown as TestEnv;
   const res = await call(spied, "/api/dm/threads/" + w.thread, { session: w.session("bob") });
   assert.equal(res.status, 200);
-  const body = (await res.json()) as { messages: { reactions: { like?: number } }[] };
+  const body = await res.json<{ messages: { reactions: { like?: number } }[] }>();
   assert.ok(body.messages.length > 40);
   assert.ok(body.messages.every((message) => message.reactions.like === 1));
   assert.equal(seen.filter((sql) => /dm_message_reactions/.test(sql)).length, 1);
@@ -208,7 +208,7 @@ test("the member's data export carries their own DM reactions (and only theirs)"
   await react(w, w.fromAlice, "dislike", w.session("bob"));
   const res = await call(w.env, "/api/me/export", { session: w.session("alice") });
   assert.equal(res.status, 200);
-  const data = (await res.json()) as { dmReactions: { messageId: number; value: string; reactedAt: unknown }[]; truncated: { dmReactions: boolean } };
+  const data = await res.json<{ dmReactions: { messageId: number; value: string; reactedAt: unknown }[]; truncated: { dmReactions: boolean } }>();
   assert.equal(data.dmReactions.length, 1);
   assert.equal(data.dmReactions[0]?.messageId, w.fromBob);
   assert.equal(data.dmReactions[0]?.value, "like");

@@ -158,7 +158,7 @@ async function mcpReply(env: TestEnv, postId: number, body: string) {
     headers: { "Content-Type": "application/json", Authorization: "Bearer " + AGENT_TOKEN },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "reply", arguments: { post_id: postId, body } } }),
   });
-  return ((await res.json()) as { result: { isError: boolean; content: unknown } }).result;
+  return (await res.json<{ result: { isError: boolean; content: unknown } }>()).result;
 }
 
 const webReply = (env: TestEnv, postId: number, body: string, session: ForgedSession) =>
@@ -239,7 +239,7 @@ test("L3: a level-2 reply bumps its conversation root, not the reply it answers"
   const bob = forgeSession(w.db, w.id.bob);
   const first = await webReply(w.env, w.root, "level one", bob);
   assert.equal(first.status, 201);
-  const levelOne = Number(((await first.json()) as { id: unknown }).id);
+  const levelOne = Number((await first.json<{ id: unknown }>()).id);
   w.db.prepare("UPDATE posts SET last_activity_at = ? WHERE id = ?").run(OLD_ACTIVITY, w.root);
   assert.equal((await webReply(w.env, levelOne, "level two web", bob)).status, 201);
   assert.ok(lastActivity(w) > OLD_ACTIVITY, "web level-2 bumps the root");

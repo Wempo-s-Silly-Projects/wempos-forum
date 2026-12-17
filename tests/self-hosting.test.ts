@@ -58,16 +58,16 @@ test("SITE_ORIGIN unset: every discovery document uses the request origin", asyn
   const author = await seedUser(env.__sqlite, { username: "Selfie" });
   const postId = seedPost(env.__sqlite, { authorId: author, body: "hello self host" });
 
-  const catalog = (await (await fetchAt(env, SELF_HOST + "/.well-known/api-catalog")).json()) as {
+  const catalog = await (await fetchAt(env, SELF_HOST + "/.well-known/api-catalog")).json<{
     linkset: { anchor: string; status: { href: string }[] }[];
-  };
+  }>();
   assert.equal(catalog.linkset[0]?.anchor, SELF_HOST + "/api/");
   assert.equal(catalog.linkset[0]?.status[0]?.href, SELF_HOST + "/api/version");
 
-  const card = (await (await fetchAt(env, SELF_HOST + "/.well-known/mcp/server-card.json")).json()) as { transport: { endpoint: string } };
+  const card = await (await fetchAt(env, SELF_HOST + "/.well-known/mcp/server-card.json")).json<{ transport: { endpoint: string } }>();
   assert.equal(card.transport.endpoint, SELF_HOST + "/mcp");
 
-  const openapi = (await (await fetchAt(env, SELF_HOST + "/openapi.json")).json()) as { servers: unknown };
+  const openapi = await (await fetchAt(env, SELF_HOST + "/openapi.json")).json<{ servers: unknown }>();
   assert.deepEqual(openapi.servers, [{ url: SELF_HOST }]);
 
   const auth = await (await fetchAt(env, SELF_HOST + "/auth.md")).text();
@@ -88,7 +88,7 @@ test("SITE_ORIGIN unset: every discovery document uses the request origin", asyn
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "recent_posts", arguments: {} } }),
   });
-  const rows = JSON.parse(((await mcp.json()) as { result: { content: { text: string }[] } }).result.content[0]?.text ?? "null");
+  const rows = JSON.parse((await mcp.json<{ result: { content: { text: string }[] } }>()).result.content[0]?.text ?? "null");
   assert.equal(rows[0].url, SELF_HOST + "/posts/" + postId);
 });
 
@@ -119,7 +119,7 @@ test("SITE_ORIGIN set: workers.dev 301s to it with path + query intact", async (
 
 test("SITE_ORIGIN set: discovery names the configured origin even on another host", async () => {
   const env = makeEnv({ SITE_ORIGIN: OWNER_ORIGIN });
-  const card = (await (await fetchAt(env, SELF_HOST + "/.well-known/mcp/server-card.json")).json()) as { transport: { endpoint: string } };
+  const card = await (await fetchAt(env, SELF_HOST + "/.well-known/mcp/server-card.json")).json<{ transport: { endpoint: string } }>();
   assert.equal(card.transport.endpoint, OWNER_ORIGIN + "/mcp");
   const robots = await (await fetchAt(env, SELF_HOST + "/robots.txt")).text();
   assert.match(robots, /^Sitemap: https:\/\/wempos-forum\.com\/sitemap\.xml$/m);
@@ -136,7 +136,7 @@ test("a malformed SITE_ORIGIN is ignored (request origin, no redirect)", async (
   const env = makeEnv({ SITE_ORIGIN: "not a url" });
   const response = await fetchAt(env, "https://x.workers.dev/");
   assert.notEqual(response.status, 301);
-  const card = (await (await fetchAt(env, SELF_HOST + "/.well-known/mcp/server-card.json")).json()) as { transport: { endpoint: string } };
+  const card = await (await fetchAt(env, SELF_HOST + "/.well-known/mcp/server-card.json")).json<{ transport: { endpoint: string } }>();
   assert.equal(card.transport.endpoint, SELF_HOST + "/mcp");
 });
 

@@ -53,7 +53,7 @@ async function setup({ on = true } = {}) {
 
 const setBanner = (env: TestEnv, who: { session: ForgedSession } | null | undefined, postId: unknown) => call(env, "/api/admin/banner", { method: "PUT", session: who?.session ?? null, body: { postId } });
 const readBanner = async (env: TestEnv, who?: { session: ForgedSession } | null) =>
-  ((await (await call(env, "/api/banner", { session: who?.session ?? null })).json()) as { banner: { postId: unknown; author: string; excerpt: string } }).banner;
+  (await (await call(env, "/api/banner", { session: who?.session ?? null })).json<{ banner: { postId: unknown; author: string; excerpt: string } }>()).banner;
 const stored = (env: TestEnv) => env.__sqlite.prepare("SELECT value FROM site_settings WHERE key = ?").get(BANNER_KEY)?.value ?? null;
 
 test("module off by default: both banner routes 404", async () => {

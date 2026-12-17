@@ -95,10 +95,10 @@ test("add, list, refuse duplicates and bad actions, delete", async () => {
   assert.equal((await add(env, owner, { url: "SPAM.example" })).status, 409);
   assert.equal((await add(env, owner, { url: "other.example", action: "block" })).status, 400);
   assert.equal((await add(env, owner, { url: "not a link" })).status, 400);
-  const listed = (await (await call(env, PATH, { session: owner.session })).json()) as { entries: { url: string; action: string; matches: number }[] };
+  const listed = await (await call(env, PATH, { session: owner.session })).json<{ entries: { url: string; action: string; matches: number }[] }>();
   assert.deepEqual(listed.entries.map((entry) => [entry.url, entry.action, entry.matches]), [["spam.example", "flag", 0]]);
   assert.equal((await call(env, PATH + "?url=spam.example", { method: "DELETE", session: owner.session })).status, 200);
-  assert.equal(((await (await call(env, PATH, { session: owner.session })).json()) as { entries: unknown[] }).entries.length, 0);
+  assert.equal((await (await call(env, PATH, { session: owner.session })).json<{ entries: unknown[] }>()).entries.length, 0);
 });
 
 test("watch only counts and logs; it never files a report", async () => {
@@ -109,7 +109,7 @@ test("watch only counts and logs; it never files a report", async () => {
   const postId = seedPost(env.__sqlite, { authorId: member.id, body });
   assert.deepEqual(await screenPost(env, { postId, body }), { matched: ["spam.example"], flagged: false });
   assert.equal(reports(env, postId).length, 0);
-  const [entry] = ((await (await call(env, PATH, { session: owner.session })).json()) as { entries: { matches: number; recent: Record<string, unknown>[] }[] }).entries;
+  const [entry] = (await (await call(env, PATH, { session: owner.session })).json<{ entries: { matches: number; recent: Record<string, unknown>[] }[] }>()).entries;
   assert.ok(entry);
   assert.equal(entry.matches, 1);
   assert.equal(entry.recent.length, 1);
@@ -127,7 +127,7 @@ test("flag files one AutoMod report per post; the post stays up", async () => {
   assert.deepEqual(reports(env, postId).map((row) => row.reason), ["Screened link: spam.example"]);
   const post = env.__sqlite.prepare("SELECT visibility FROM posts WHERE id = ?").get(postId);
   assert.equal(post?.visibility, "public");
-  const [entry] = ((await (await call(env, PATH, { session: owner.session })).json()) as { entries: { matches: number; recent: Record<string, unknown>[] }[] }).entries;
+  const [entry] = (await (await call(env, PATH, { session: owner.session })).json<{ entries: { matches: number; recent: Record<string, unknown>[] }[] }>()).entries;
   assert.ok(entry);
   assert.equal(entry.matches, 2);
   assert.deepEqual(entry.recent.map((match) => match.reported), [false, true]);

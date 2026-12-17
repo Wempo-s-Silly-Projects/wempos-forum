@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 5.76 (Batch D): embeds and media players in post bodies. A paragraph
 // that is nothing but one link becomes an embed: a click-to-load YouTube
 // facade (nothing third-party until the reader presses play, then only
@@ -34,7 +33,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import * as constants from "../constants.ts";
 import { secureResponse, securityHeaders } from "../api/core/http.ts";
 import {
-  EMBED_URL_MAX_CHARS, YOUTUBE_EMBED_ORIGIN, classifyEmbed, parseStartSeconds, standaloneLink,
+  EMBED_URL_MAX_CHARS, YOUTUBE_EMBED_ORIGIN, classifyEmbed, parseStartSeconds, standaloneLink, type Embed,
 } from "#client/embeds/classify.js";
 import { createEmbed } from "#client/embeds/embeds.js";
 import { youtubeEmbedSrc } from "#client/embeds/youtube.js";
@@ -45,11 +44,12 @@ import { WAVESURFER_SRC } from "#client/embeds/waveform.js";
 import { MODEL_VIEWER_SRC, modelViewerConfig } from "#client/embeds/model.js";
 import { renderBodyBlocks } from "#client/render.js";
 import { t } from "#client/i18n.js";
-import { FakeNode, findByClass, makeFakeDocument } from "./helpers/fake-dom.ts";
+import { asFake, FakeNode, findByClass, makeFakeDocument, toDom } from "./helpers/fake-dom.ts";
 import { vendorLicense } from "#client/vendor-cdn.js";
 
 const ROOT = new URL("../", import.meta.url);
-const read = (path) => readFileSync(new URL(path, ROOT), "utf8");
+const need = <T>(value: T | null | undefined, what = "value"): T => value ?? assert.fail(what);
+const read = (path: string) => readFileSync(new URL(path, ROOT), "utf8");
 const ORIGIN = "https://forum.test";
 const VIDEO_ID = "dQw4w9WgXcQ";
 const tick = () => new Promise((resolve) => setImmediate(resolve));
@@ -87,7 +87,7 @@ test("the self-hosted Plyr sprite's MIT licence text ships under LICENSES/", () 
 });
 
 test("the Prism annotation is untouched and still covers the vendor folder", () => {
-  const block = read("REUSE.toml").split("[[annotations]]").find((part) => part.includes('"public/js/vendor/**"'));
+  const block = need(read("REUSE.toml").split("[[annotations]]").find((part) => part.includes('"public/js/vendor/**"')), "vendor annotation");
   assert.match(block, /SPDX-FileCopyrightText = "Lea Verou and PrismJS contributors"/);
 });
 
@@ -147,9 +147,9 @@ test("classifyEmbed: YouTube watch, short, shorts, embed, live and nocookie URLs
     assert.equal(embed.id, VIDEO_ID, url);
     assert.equal(embed.start, 0, url);
   }
-  assert.equal(classifyEmbed(`https://youtu.be/${VIDEO_ID}?t=90`, ORIGIN).start, 90);
-  assert.equal(classifyEmbed(`https://www.youtube.com/watch?v=${VIDEO_ID}&t=1m30s`, ORIGIN).start, 90);
-  assert.equal(classifyEmbed(`https://youtu.be/${VIDEO_ID}`, null).kind, "youtube", "no origin needed for YouTube");
+  assert.equal(classify(`https://youtu.be/${VIDEO_ID}?t=90`, ORIGIN).start, 90);
+  assert.equal(classify(`https://www.youtube.com/watch?v=${VIDEO_ID}&t=1m30s`, ORIGIN).start, 90);
+  assert.equal(classify(`https://youtu.be/${VIDEO_ID}`, null).kind, "youtube", "no origin needed for YouTube");
 });
 
 test("classifyEmbed: look-alike hosts and malformed ids are not YouTube", () => {
@@ -174,12 +174,12 @@ test("parseStartSeconds: plain seconds and h/m/s forms, anything else is 0", () 
 
 test("classifyEmbed: same-origin media by extension (relative or absolute)", () => {
   assert.deepEqual(classifyEmbed("/media/live.m3u8", ORIGIN), { kind: "hls", url: ORIGIN + "/media/live.m3u8", name: "live.m3u8" });
-  assert.equal(classifyEmbed(ORIGIN + "/a/clip.MP4", ORIGIN).kind, "video");
-  assert.equal(classifyEmbed("/a/clip.webm?x=1", ORIGIN).kind, "video");
-  for (const ext of ["mp3", "ogg", "oga", "opus", "wav", "flac", "m4a"]) assert.equal(classifyEmbed(`/a/song.${ext}`, ORIGIN).kind, "audio", ext);
-  assert.equal(classifyEmbed("/a/teapot.glb", ORIGIN).kind, "model");
-  assert.equal(classifyEmbed("/a/teapot.gltf", ORIGIN).kind, "model");
-  assert.equal(classifyEmbed("/a/My%20Song.mp3", ORIGIN).name, "My Song.mp3");
+  assert.equal(classify(ORIGIN + "/a/clip.MP4", ORIGIN).kind, "video");
+  assert.equal(classify("/a/clip.webm?x=1", ORIGIN).kind, "video");
+  for (const ext of ["mp3", "ogg", "oga", "opus", "wav", "flac", "m4a"]) assert.equal(classify(`/a/song.${ext}`, ORIGIN).kind, "audio", ext);
+  assert.equal(classify("/a/teapot.glb", ORIGIN).kind, "model");
+  assert.equal(classify("/a/teapot.gltf", ORIGIN).kind, "model");
+  assert.equal(classify("/a/My%20Song.mp3", ORIGIN).name, "My Song.mp3");
   assert.equal(classifyEmbed("/a/page.html", ORIGIN), null);
   assert.equal(classifyEmbed("/a/teapot.glb", null), null, "no origin, no same-origin media");
 });
@@ -197,21 +197,25 @@ test("classifyEmbed: crafted URLs are refused (javascript:, data:, off-origin m3
 
 // ---------------------------------------------------------------- DOM helpers
 
-const walkNodes = (node) => [node, ...Array.from(node.children ?? []).flatMap(walkNodes)];
-const urlAttributes = (root) => walkNodes(root).flatMap((node) =>
+// classifyEmbed's union, read field by field (start is YouTube-only, name file-only).
+const classify = (url: string, origin: string | null) => need(classifyEmbed(url, origin), url) as Embed & Record<string, unknown>;
+const walkNodes = (node: FakeNode): FakeNode[] => [node, ...Array.from(node.children ?? []).flatMap(walkNodes)];
+const byClass = (root: FakeNode, name: string) => need(findByClass(root, name), name);
+const urlAttributes = (root: FakeNode) => walkNodes(root).flatMap((node) =>
   ["src", "href", "poster", "srcset", "data"].filter((name) => node.attributes?.[name] !== undefined)
-    .map((name) => ({ tag: node.tagName, name, value: node.attributes[name] })));
-const fakeLoader = (modules = {}) => {
-  const calls = [];
-  const sheets = [];
+    .map((name) => ({ tag: node.tagName, name, value: String(node.attributes[name]) })));
+const fakeLoader = (modules: Record<string, unknown> = {}) => {
+  const calls: string[] = [];
+  const sheets: string[] = [];
   return {
     calls, sheets,
-    import(path) { calls.push(path); return path in modules ? Promise.resolve(modules[path]) : Promise.reject(new Error(path)); },
-    stylesheet(href) { sheets.push(href); },
+    import(path: string) { calls.push(path); return path in modules ? Promise.resolve(modules[path]) : Promise.reject(new Error(path)); },
+    stylesheet(href: string) { sheets.push(href); },
   };
 };
-const embedFor = (text, options = {}) => createEmbed(makeFakeDocument(options.documentExtra), text,
-  { origin: ORIGIN, reducedMotion: false, loader: fakeLoader(), ...options });
+type EmbedForOptions = Record<string, unknown> & { documentExtra?: Record<string, unknown> };
+const embedFor = (text: string, options: EmbedForOptions = {}) => asFake(need(createEmbed(toDom(makeFakeDocument(options.documentExtra)), text,
+  { origin: ORIGIN, reducedMotion: false, loader: fakeLoader(), ...options }), "embed"));
 
 // ---------------------------------------------------------------- YouTube facade
 
@@ -226,36 +230,36 @@ test("YouTube: before the click nothing third-party is referenced, loaded or pai
   const urls = urlAttributes(host);
   assert.deepEqual(urls.filter((entry) => entry.name !== "href" || entry.tag !== "A"), [], "only a plain link carries a URL");
   assert.deepEqual(loader.calls, [], "no script loaded");
-  const button = findByClass(host, "embed-youtube-play");
+  const button = byClass(host, "embed-youtube-play");
   assert.equal(button.tagName, "BUTTON");
   assert.equal(button.type, "button");
   assert.equal(button.getAttribute("aria-label"), t("embed.youtubePlay", { title: "Launch talk" }));
-  assert.equal(findByClass(host, "embed-youtube-title").textContent, "Launch talk");
-  assert.equal(findByClass(host, "embed-youtube-notice").textContent, t("embed.youtubeNotice"));
+  assert.equal(byClass(host, "embed-youtube-title").textContent, "Launch talk");
+  assert.equal(byClass(host, "embed-youtube-notice").textContent, t("embed.youtubeNotice"));
   const en = JSON.parse(read("public/locales/en.json"));
   // The notice names the nocookie host: one word, stripped of punctuation and a
   // leading "www.", equals the embed origin's host exactly.
   const nocookieHost = new URL(constants.YOUTUBE_EMBED_ORIGIN).hostname.replace(/^www\./, "");
-  const words = en["embed.youtubeNotice"].split(/\s+/).map((word) => word.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "").replace(/^www\./, ""));
-  assert.ok(words.some((word) => word === nocookieHost), "notice names the nocookie host");
+  const words = en["embed.youtubeNotice"].split(/\s+/).map((word: string) => word.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "").replace(/^www\./, ""));
+  assert.ok(words.some((word: string) => word === nocookieHost), "notice names the nocookie host");
   assert.match(en["embed.youtubePlay"], /\{title\}/);
-  const original = findByClass(host, "embed-original");
+  const original = byClass(host, "embed-original");
   assert.equal(original.getAttribute("href"), `https://www.youtube.com/watch?v=${VIDEO_ID}`);
   assert.equal(original.getAttribute("rel"), "noopener noreferrer");
 });
 
 test("YouTube: the click swaps in exactly one youtube-nocookie iframe", () => {
   const host = embedFor(`https://www.youtube.com/watch?v=${VIDEO_ID}&t=90`);
-  const button = findByClass(host, "embed-youtube-play");
+  const button = byClass(host, "embed-youtube-play");
   button.dispatch("click");
   const frames = walkNodes(host).filter((node) => node.tagName === "IFRAME");
   assert.equal(frames.length, 1);
-  const src = frames[0].getAttribute("src");
+  const src = frames[0]?.getAttribute("src");
   assert.equal(src, `${YOUTUBE_EMBED_ORIGIN}/embed/${VIDEO_ID}?autoplay=1&start=90`);
   assert.equal(new URL(src).origin, "https://www.youtube-nocookie.com");
-  assert.equal(frames[0].getAttribute("referrerpolicy"), "strict-origin-when-cross-origin");
-  assert.ok(frames[0].hasAttribute("allowfullscreen"));
-  assert.ok(frames[0].getAttribute("title"));
+  assert.equal(frames[0]?.getAttribute("referrerpolicy"), "strict-origin-when-cross-origin");
+  assert.ok(frames[0]?.hasAttribute("allowfullscreen"));
+  assert.ok(frames[0]?.getAttribute("title"));
   assert.ok(!findByClass(host, "embed-youtube-play"), "the facade button is gone");
   button.dispatch("click");
   assert.equal(walkNodes(host).filter((node) => node.tagName === "IFRAME").length, 1, "a second click adds nothing");
@@ -264,25 +268,25 @@ test("YouTube: the click swaps in exactly one youtube-nocookie iframe", () => {
 test("YouTube: prefers-reduced-motion means no autoplay even after the click", () => {
   assert.equal(youtubeEmbedSrc({ id: VIDEO_ID, start: 0 }, { reducedMotion: true }), `${YOUTUBE_EMBED_ORIGIN}/embed/${VIDEO_ID}`);
   const host = embedFor(`https://youtu.be/${VIDEO_ID}`, { reducedMotion: true });
-  findByClass(host, "embed-youtube-play").dispatch("click");
-  const frame = walkNodes(host).find((node) => node.tagName === "IFRAME");
-  assert.doesNotMatch(frame.getAttribute("src"), /autoplay/);
+  byClass(host, "embed-youtube-play").dispatch("click");
+  const frame = need(walkNodes(host).find((node) => node.tagName === "IFRAME"), "host element");
+  assert.doesNotMatch(String(frame.getAttribute("src")), /autoplay/);
 });
 
 test("YouTube: a crafted label renders as text, never markup", () => {
   const host = embedFor(`[<img src=x onerror=alert(1)>](https://youtu.be/${VIDEO_ID})`);
   assert.ok(!walkNodes(host).some((node) => node.tagName === "IMG"));
-  assert.match(findByClass(host, "embed-youtube-title").textContent, /<img src=x onerror=alert\(1\)>/);
+  assert.match(byClass(host, "embed-youtube-title").textContent, /<img src=x onerror=alert\(1\)>/);
 });
 
 // ---------------------------------------------------------------- video / HLS
 
 test("video: same-origin MP4 gets a native <video> with no autoplay, then the Plyr skin", async () => {
-  const constructed = [];
-  class Plyr { constructor(element, options) { constructed.push({ element, options }); } }
+  const constructed: { element: unknown; options: Record<string, unknown> }[] = [];
+  class Plyr { constructor(element: unknown, options: Record<string, unknown>) { constructed.push({ element, options }); } }
   const loader = fakeLoader({ [PLYR_SRC]: { default: Plyr } });
   const host = embedFor("/media/clip.mp4", { loader });
-  const video = walkNodes(host).find((node) => node.tagName === "VIDEO");
+  const video = need(walkNodes(host).find((node) => node.tagName === "VIDEO"), "host element");
   assert.equal(video.getAttribute("src"), ORIGIN + "/media/clip.mp4");
   assert.ok(video.hasAttribute("controls"));
   assert.equal(video.getAttribute("preload"), "metadata");
@@ -291,8 +295,8 @@ test("video: same-origin MP4 gets a native <video> with no autoplay, then the Pl
   await tick();
   assert.deepEqual(loader.sheets, [PLYR_CSS]);
   assert.equal(constructed.length, 1);
-  assert.equal(constructed[0].element, video);
-  assert.equal(constructed[0].options.autoplay, false);
+  assert.equal(constructed[0]?.element, video);
+  assert.equal(constructed[0]?.options.autoplay, false);
 });
 
 test("plyrOptions: same-origin icons, no remote sprite or blank video, no storage, translated labels", () => {
@@ -312,22 +316,24 @@ test("plyrOptions: same-origin icons, no remote sprite or blank video, no storag
 });
 
 test("HLS: without native support, hls.js (same-origin, fetch loader, no worker) attaches", async () => {
-  const instances = [];
+  const instances: Hls[] = [];
   class Hls {
     static isSupported() { return true; }
-    constructor(config) { this.config = config; this.calls = []; instances.push(this); }
-    attachMedia(media) { this.calls.push(["attach", media]); }
-    loadSource(url) { this.calls.push(["load", url]); }
+    config: Record<string, unknown>;
+    calls: unknown[][] = [];
+    constructor(config: Record<string, unknown>) { this.config = config; instances.push(this); }
+    attachMedia(media: unknown) { this.calls.push(["attach", media]); }
+    loadSource(url: string) { this.calls.push(["load", url]); }
     startLoad() { this.calls.push(["start"]); }
   }
   class FetchLoader {}
   const loader = fakeLoader({ [HLS_SRC]: { default: Hls, FetchLoader } });
   const host = embedFor("/media/live.m3u8", { loader });
-  const video = walkNodes(host).find((node) => node.tagName === "VIDEO");
+  const video = need(walkNodes(host).find((node) => node.tagName === "VIDEO"), "host element");
   assert.ok(!video.hasAttribute("src"), "no direct src for MSE playback");
   await tick();
   assert.ok(loader.calls.includes(HLS_SRC));
-  const [hls] = instances;
+  const hls = need(instances[0], "hls instance");
   assert.equal(hls.config.loader, FetchLoader);
   assert.equal(hls.config.enableWorker, false);
   assert.equal(hls.config.autoStartLoad, false);
@@ -339,14 +345,14 @@ test("HLS: without native support, hls.js (same-origin, fetch loader, no worker)
 test("HLS: native support plays the same-origin playlist directly, hls.js never loads", () => {
   const loader = fakeLoader();
   const documentExtra = {
-    createElement(tag) {
+    createElement(tag: string) {
       const node = new FakeNode(tag);
-      if (tag === "video") node.canPlayType = (type) => (type === "application/vnd.apple.mpegurl" ? "maybe" : "");
+      if (tag === "video") node.canPlayType = (type: string) => (type === "application/vnd.apple.mpegurl" ? "maybe" : "");
       return node;
     },
   };
   const host = embedFor("/media/live.m3u8", { loader, documentExtra });
-  assert.equal(walkNodes(host).find((node) => node.tagName === "VIDEO").getAttribute("src"), ORIGIN + "/media/live.m3u8");
+  assert.equal(need(walkNodes(host).find((node) => node.tagName === "VIDEO"), "host element").getAttribute("src"), ORIGIN + "/media/live.m3u8");
   assert.ok(!loader.calls.includes(HLS_SRC));
 });
 
@@ -365,28 +371,28 @@ test("HLS: every playlist/segment request is checked same-origin before fetch", 
 // ---------------------------------------------------------------- audio / waveform
 
 test("audio: same-origin audio gets Plyr plus a WaveSurfer waveform bound to the same element", async () => {
-  const created = [];
-  const WaveSurfer = { create(options) { created.push(options); return {}; } };
+  const created: Record<string, unknown>[] = [];
+  const WaveSurfer = { create(options: Record<string, unknown>) { created.push(options); return {}; } };
   const loader = fakeLoader({ [WAVESURFER_SRC]: { default: WaveSurfer }, [PLYR_SRC]: { default: class {} } });
   const host = embedFor("[Theme song](/media/theme.ogg)", { loader });
-  const audio = walkNodes(host).find((node) => node.tagName === "AUDIO");
+  const audio = need(walkNodes(host).find((node) => node.tagName === "AUDIO"), "host element");
   assert.equal(audio.getAttribute("src"), ORIGIN + "/media/theme.ogg");
   assert.ok(!audio.hasAttribute("autoplay"));
-  const wave = findByClass(host, "embed-waveform");
+  const wave = byClass(host, "embed-waveform");
   assert.ok(wave, "a waveform container renders");
   await tick();
   assert.ok(loader.calls.includes(WAVESURFER_SRC));
   assert.equal(created.length, 1);
-  assert.equal(created[0].container, wave);
-  assert.equal(created[0].media, audio);
-  assert.equal(created[0].url, ORIGIN + "/media/theme.ogg", "decoded from the file itself, same-origin");
-  assert.equal(created[0].autoplay, undefined);
+  assert.equal(created[0]?.container, wave);
+  assert.equal(created[0]?.media, audio);
+  assert.equal(created[0]?.url, ORIGIN + "/media/theme.ogg", "decoded from the file itself, same-origin");
+  assert.equal(created[0]?.autoplay, undefined);
 });
 
 test("audio: a failed waveform load hides the strip and keeps the player", async () => {
   const host = embedFor("/media/theme.mp3", { loader: fakeLoader() });
   await tick();
-  assert.equal(findByClass(host, "embed-waveform").hidden, true);
+  assert.equal(byClass(host, "embed-waveform").hidden, true);
   assert.ok(walkNodes(host).some((node) => node.tagName === "AUDIO"));
 });
 
@@ -395,20 +401,20 @@ test("audio: a failed waveform load hides the strip and keeps the player", async
 test("model: click-to-load; nothing (not even the same-origin viewer) loads before the click", async () => {
   class ModelViewerElement {}
   const loader = fakeLoader({ [MODEL_VIEWER_SRC]: { ModelViewerElement } });
-  const saved = globalThis.ModelViewerElement;
-  delete globalThis.ModelViewerElement;
+  const saved: unknown = Reflect.get(globalThis, "ModelViewerElement");
+  Reflect.deleteProperty(globalThis, "ModelViewerElement");
   try {
     const host = embedFor("[Teapot](/models/teapot.glb)", { loader });
     assert.deepEqual(loader.calls, []);
     assert.ok(!walkNodes(host).some((node) => node.tagName === "MODEL-VIEWER"));
-    const button = findByClass(host, "embed-model-load");
+    const button = byClass(host, "embed-model-load");
     assert.equal(button.tagName, "BUTTON");
     await button.fire("click");
     await tick();
     assert.deepEqual(loader.calls, [MODEL_VIEWER_SRC]);
-    const config = globalThis.ModelViewerElement;
+    const config = Reflect.get(globalThis, "ModelViewerElement") as Record<string, unknown>;
     for (const value of Object.values(config)) assert.ok(String(value).startsWith("/js/vendor/"), "decoders stay same-origin: " + value);
-    const viewer = walkNodes(host).find((node) => node.tagName === "MODEL-VIEWER");
+    const viewer = need(walkNodes(host).find((node) => node.tagName === "MODEL-VIEWER"), "host element");
     assert.equal(viewer.getAttribute("src"), ORIGIN + "/models/teapot.glb");
     assert.ok(viewer.hasAttribute("camera-controls"));
     assert.ok(!viewer.hasAttribute("auto-rotate"));
@@ -416,7 +422,7 @@ test("model: click-to-load; nothing (not even the same-origin viewer) loads befo
     assert.equal(viewer.getAttribute("interaction-prompt"), "none");
     assert.ok(viewer.getAttribute("alt"));
   } finally {
-    if (saved === undefined) delete globalThis.ModelViewerElement; else globalThis.ModelViewerElement = saved;
+    if (saved === undefined) Reflect.deleteProperty(globalThis, "ModelViewerElement"); else Reflect.set(globalThis, "ModelViewerElement", saved);
   }
 });
 
@@ -432,17 +438,17 @@ test("modelViewerConfig: Draco, KTX2, Meshopt and Lottie never resolve to gstati
 test("renderBodyBlocks: a standalone YouTube link becomes the facade; links inside text stay links", () => {
   const document = makeFakeDocument();
   const article = document.createElement("article");
-  renderBodyBlocks({ body: `Look:\n\nhttps://youtu.be/${VIDEO_ID}\n\nsee [this](https://youtu.be/${VIDEO_ID}) too` }, document, article);
+  renderBodyBlocks({ body: `Look:\n\nhttps://youtu.be/${VIDEO_ID}\n\nsee [this](https://youtu.be/${VIDEO_ID}) too` }, toDom(document), toDom(article));
   const hosts = walkNodes(article).filter((node) => node.dataset?.embed);
   assert.equal(hosts.length, 1);
-  assert.equal(hosts[0].dataset.embed, "youtube");
+  assert.equal(hosts[0]?.dataset.embed, "youtube");
   assert.ok(!walkNodes(article).some((node) => node.tagName === "IFRAME"));
 });
 
 test("renderBodyBlocks: an off-origin media link renders as an ordinary link", () => {
   const document = makeFakeDocument();
   const article = document.createElement("article");
-  renderBodyBlocks({ body: "[clip](https://evil.example/clip.m3u8)" }, document, article);
+  renderBodyBlocks({ body: "[clip](https://evil.example/clip.m3u8)" }, toDom(document), toDom(article));
   assert.ok(!walkNodes(article).some((node) => node.dataset?.embed));
   assert.ok(walkNodes(article).some((node) => node.tagName === "A"));
 });
@@ -460,8 +466,8 @@ test("embeds source: no innerHTML, no HTML strings, no eval, no direct third-par
 
 // ---------------------------------------------------------------- CSP
 
-const htmlCsp = () => secureResponse(new Response("x")).headers.get("Content-Security-Policy");
-const directive = (csp, name) => (csp.match(new RegExp(`(?:^|; )${name} ([^;]+)`)) ?? [])[1]?.split(/\s+/) ?? null;
+const htmlCsp = () => secureResponse(new Response("x")).headers.get("Content-Security-Policy") ?? "";
+const directive = (csp: string, name: string) => (csp.match(new RegExp(`(?:^|; )${name} ([^;]+)`)) ?? [])[1]?.split(/\s+/) ?? null;
 
 test("CSP: frame-src adds youtube-nocookie.com and nothing else", () => {
   assert.deepEqual(directive(htmlCsp(), "frame-src"), ["https://www.youtube-nocookie.com"]);
@@ -489,7 +495,7 @@ test("CSP: style-src is 'self', exactly the WaveSurfer shadow-style hash and the
 });
 
 test("CSP: non-HTML responses keep the vendor policy (no embed origins on JSON)", () => {
-  const csp = securityHeaders(new Headers()).get("Content-Security-Policy");
+  const csp = securityHeaders(new Headers()).get("Content-Security-Policy") ?? "";
   assert.doesNotMatch(csp, /youtube|blob:|sha256/);
 });
 

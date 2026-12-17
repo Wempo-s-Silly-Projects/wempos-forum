@@ -43,7 +43,7 @@ test("/.well-known/api-catalog is a linkset+json document with an anchor", async
   const response = await call(env, "/.well-known/api-catalog");
   assert.equal(response.status, 200);
   assert.match(response.headers.get("Content-Type") ?? "", /^application\/linkset\+json/);
-  const body = (await response.json()) as { linkset: { anchor: string }[] };
+  const body = await response.json<{ linkset: { anchor: string }[] }>();
   assert.ok(Array.isArray(body.linkset) && body.linkset.length > 0);
   assert.equal(typeof body.linkset[0]?.anchor, "string");
   assert.equal(new URL(String(body.linkset[0]?.anchor)).origin, "https://wempos-forum.com");
@@ -70,7 +70,7 @@ test("/auth.md is markdown whose H1 contains auth.md", async () => {
 test("/.well-known/mcp/server-card.json carries serverInfo and the transport endpoint", async () => {
   const response = await call(makeEnv(), "/.well-known/mcp/server-card.json");
   assert.equal(response.status, 200);
-  const card = (await response.json()) as { serverInfo: { name: string; version: string }; transport: { endpoint: string } };
+  const card = await response.json<{ serverInfo: { name: string; version: string }; transport: { endpoint: string } }>();
   assert.equal(card.serverInfo.name, "wempos-forum");
   assert.equal(card.serverInfo.version, "9.9.9-test");
   assert.equal(card.transport.endpoint, "https://wempos-forum.com/mcp");
@@ -81,7 +81,7 @@ test("Agent Skills discovery index publishes a verifiable public API skill", asy
   const response = await call(env, "/.well-known/agent-skills/index.json");
   assert.equal(response.status, 200);
   assert.match(response.headers.get("Content-Type") ?? "", /^application\/json/);
-  const index = (await response.json()) as { $schema: string; skills: { name: string; type: string; digest: string; description: string; url: string }[] };
+  const index = await response.json<{ $schema: string; skills: { name: string; type: string; digest: string; description: string; url: string }[] }>();
   assert.equal(index.$schema, "https://schemas.agentskills.io/discovery/0.2.0/schema.json");
   assert.equal(index.skills.length, 1);
   const skill = index.skills[0];
@@ -190,7 +190,7 @@ test("auth.md and the server card describe public reads + bot-only bearer writes
   assert.match(auth, /provisioned manually by the forum operator/i);
   assert.match(auth, /Authorization: Bearer <token>/);
   assert.match(auth, /public reads:\*\* no authentication/i);
-  const card = (await (await call(makeEnv(), "/.well-known/mcp/server-card.json")).json()) as { description: string; tools: { name: string }[] };
+  const card = await (await call(makeEnv(), "/.well-known/mcp/server-card.json")).json<{ description: string; tools: { name: string }[] }>();
   assert.doesNotMatch(card.description, /read-only/i);
   assert.match(card.description, /bearer token/);
   assert.ok(card.tools.some((t) => t.name === "lobby_read"));

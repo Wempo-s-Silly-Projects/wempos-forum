@@ -48,7 +48,7 @@ interface RosterRow { username: string; role?: string }
 const roster = async (env: TestEnv, session?: ForgedSession | null): Promise<RosterRow[]> => {
   const res = await call(env, "/api/presence", session ? { session } : undefined);
   assert.equal(res.status, 200);
-  return ((await res.json()) as { online: RosterRow[] }).online;
+  return (await res.json<{ online: RosterRow[] }>()).online;
 };
 
 test("presence roster: an actively-banned member is never listed (guest and member reads)", async () => {

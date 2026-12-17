@@ -20,7 +20,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { PgForumDb, toPgSql } from "../api/core/forum-db-postgres.ts";
+import { PgForumDb, sqliteToPg, toPgSql, UnportedSqlError } from "../api/core/forum-db-postgres.ts";
 import type { PgClient, PgQueryable, PgQueryResult } from "../api/core/forum-db-postgres.ts";
 
 interface Call { readonly text: string; readonly values: unknown[]; readonly inTx: boolean }
@@ -102,4 +102,50 @@ test("batch() rolls back when a statement fails", async () => {
   const db = new PgForumDb(client);
   await assert.rejects(db.batch([db.prepare("INSERT INTO a VALUES (?)").bind(1), db.prepare("INSERT INTO b VALUES (?)").bind(2)]), /boom/);
   assert.deepEqual(log, ["BEGIN", "ROLLBACK"]);
+});
+
+test("sqliteToPg ports the mechanical SQLite forms", () => {
+  const cases: readonly (readonly [string, string])[] = [
+    ["SELECT strftime('%s','now')", "SELECT CAST(EXTRACT(EPOCH FROM now()) AS bigint)"],
+    ["SELECT strftime('%m-%d','now')", "SELECT to_char((now() AT TIME ZONE 'UTC'), 'MM-DD')"],
+    ["SELECT strftime('%m-%d','now','-1 day')", "SELECT to_char((now() AT TIME ZONE 'UTC') + interval '-1 day', 'MM-DD')"],
+    ["SELECT strftime('%Y', u.created_at, 'unixepoch') FROM users u", "SELECT to_char(to_timestamp(u.created_at) AT TIME ZONE 'UTC', 'YYYY') FROM users u"],
+    ["SELECT instr(body, ?) FROM posts", "SELECT strpos(body, ?) FROM posts"],
+    ["SELECT key FROM s WHERE key LIKE 'setting.%'", "SELECT key FROM s WHERE key ILIKE 'setting.%'"],
+  ];
+  for (const [input, expected] of cases) assert.equal(sqliteToPg(input).text, expected);
+});
+
+test("sqliteToPg turns INSERT OR IGNORE into ON CONFLICT DO NOTHING, before RETURNING", () => {
+  assert.equal(sqliteToPg("INSERT OR IGNORE INTO t (a) VALUES (?);").text, "INSERT INTO t (a) VALUES (?) ON CONFLICT DO NOTHING RETURNING *");
+  assert.equal(sqliteToPg("INSERT OR IGNORE INTO t (a) VALUES (?) RETURNING a").text, "INSERT INTO t (a) VALUES (?) ON CONFLICT DO NOTHING RETURNING a");
+});
+
+test("sqliteToPg asks every plain INSERT for its row, and says so", () => {
+  assert.deepEqual(sqliteToPg("INSERT INTO t (a) VALUES (?)"), { text: "INSERT INTO t (a) VALUES (?) RETURNING *", addedReturning: true });
+  assert.deepEqual(sqliteToPg("INSERT INTO t (a) VALUES (?) RETURNING id"), { text: "INSERT INTO t (a) VALUES (?) RETURNING id", addedReturning: false });
+  assert.equal(sqliteToPg("UPDATE t SET a = 1").addedReturning, false);
+});
+
+test("sqliteToPg refuses SQLite-only SQL it can't port safely", () => {
+  for (const sql of [
+    "INSERT OR REPLACE INTO t VALUES (1)",
+    "SELECT value FROM json_each(?)",
+    "SELECT json_extract(meta, '$.a') FROM t",
+    "SELECT * FROM u WHERE name = ? COLLATE NOCASE",
+    "SELECT rowid FROM t",
+    "SELECT changes()",
+    "SELECT * FROM posts_fts WHERE posts_fts MATCH ?",
+    "SELECT strftime('%W','now')",
+  ]) {
+    assert.throws(() => sqliteToPg(sql), UnportedSqlError, sql);
+  }
+});
+
+test("an INSERT hides the rows it only fetched for last_row_id", async () => {
+  const { client, calls } = fakeClient([{ id: 9, a: "x" }]);
+  const result = await new PgForumDb(client).prepare("INSERT INTO t (a) VALUES (?)").bind("x").run();
+  assert.equal(calls[0]?.text, "INSERT INTO t (a) VALUES ($1) RETURNING *");
+  assert.deepEqual(result.results, []);
+  assert.equal(result.meta.last_row_id, 9);
 });

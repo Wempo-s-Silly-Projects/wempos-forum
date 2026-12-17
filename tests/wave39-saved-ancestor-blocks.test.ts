@@ -68,7 +68,7 @@ interface BookmarkList { bookmarks: { id: number }[] }
 const listBody = async (env: TestEnv, session: ForgedSession, query = ""): Promise<BookmarkList> => {
   const res = await call(env, "/api/me/bookmarks" + query, { session });
   assert.equal(res.status, 200);
-  return (await res.json()) as BookmarkList;
+  return await res.json<BookmarkList>();
 };
 const ids = (payload: BookmarkList) => payload.bookmarks.map((row) => row.id).sort((a, b) => a - b);
 

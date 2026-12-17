@@ -99,7 +99,7 @@ test("silence: blocks posting, logs, refuses staff and double silences, lifts", 
   const blocked = await send(w, "/api/posts", "POST", w.member, { title: "hello there", body: "hi all" });
   assert.equal(blocked.status, 403);
   assert.equal(count(w, "SELECT COUNT(*) AS n FROM mod_staff_events WHERE action = 'silence'"), 1);
-  const list = (await (await send(w, "/api/admin/silence", "GET", w.admin)).json()) as { silences?: unknown[] };
+  const list = await (await send(w, "/api/admin/silence", "GET", w.admin)).json<{ silences?: unknown[] }>();
   assert.equal(Array.isArray(list.silences) ? list.silences.length : 1, 1);
   assert.equal((await send(w, "/api/admin/silence/" + w.memberId, "DELETE", w.admin)).status, 200);
   assert.equal((await send(w, "/api/admin/silence/" + w.memberId, "DELETE", w.admin)).status, 404);
@@ -125,7 +125,7 @@ test("bulk hide: hides member posts under a staff hold, skips staff authors, log
   assert.equal((await send(w, "/api/admin/bulk-hide", "POST", w.admin, { ids: [staffPost, staged] })).status, 409);
   const res = await send(w, "/api/admin/bulk-hide", "POST", w.admin, { ids: [w.replyA, staffPost, staged], reason: "spam wave" });
   assert.equal(res.status, 200, await res.clone().text());
-  const out = (await res.json()) as { hidden: number; postIds: number[]; skipped: number };
+  const out = await res.json<{ hidden: number; postIds: number[]; skipped: number }>();
   assert.equal(out.hidden, 1);
   assert.deepEqual(out.postIds, [w.replyA]);
   assert.equal(out.skipped, 2);

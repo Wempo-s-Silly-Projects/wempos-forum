@@ -42,8 +42,8 @@ const need = <T>(value: T | null | undefined, what: string): T => value ?? asser
 const press = (node: FakeNode) => { node.listeners["click"]?.[0]?.({ preventDefault: () => undefined }); };
 const mark = (env: TestEnv, who: Person, post: number, replyId: unknown) => call(env, `${ROUTE}?post=${post}`, { method: "PUT", session: who.session, body: { replyId } });
 const unmark = (env: TestEnv, who: Person, post: number) => call(env, `${ROUTE}?post=${post}`, { method: "DELETE", session: who.session });
-const state = async (env: TestEnv, who: Person | null, post: number) => (await (await call(env, `${ROUTE}?post=${post}`, who ? { session: who.session } : {})).json()) as SolvedState;
-const list = async (env: TestEnv, ids: number[]) => (await (await call(env, `${ROUTE}?posts=${ids.join(",")}`)).json()) as { solved: number[] };
+const state = async (env: TestEnv, who: Person | null, post: number) => await (await call(env, `${ROUTE}?post=${post}`, who ? { session: who.session } : {})).json<SolvedState>();
+const list = async (env: TestEnv, ids: number[]) => await (await call(env, `${ROUTE}?posts=${ids.join(",")}`)).json<{ solved: number[] }>();
 const setting = (env: TestEnv, admin: Person, key: string, value: unknown) => call(env, "/api/admin/settings", { method: "PUT", session: admin.session, body: { key, value } });
 const notes = (env: TestEnv, userId: number) => (env.__sqlite.prepare("SELECT label, reply_id FROM notifications WHERE user_id = ?").all(userId) as { label: string; reply_id: number }[]).map((row) => ({ ...row }));
 

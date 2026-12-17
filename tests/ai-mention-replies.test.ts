@@ -272,8 +272,8 @@ test("a 1:1 DM unread total stops counting an assistant reply once the viewer bl
   db.prepare("INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?)").run(bob, gpt, now());
   const unreadFor = async (userId: number) => {
     const session = forgeSession(db, userId);
-    const list = (await (await call(env, "/api/dm/threads", { session })).json()) as { dmUnread: number; threads: { id: number; unread: number }[] };
-    const read = (await (await call(env, "/api/dm/threads/" + thread, { session })).json()) as { unread: number };
+    const list = await (await call(env, "/api/dm/threads", { session })).json<{ dmUnread: number; threads: { id: number; unread: number }[] }>();
+    const read = await (await call(env, "/api/dm/threads/" + thread, { session })).json<{ unread: number }>();
     return { total: list.dmUnread, listed: list.threads.find((row) => row.id === thread)?.unread, read: read.unread };
   };
   assert.deepEqual(await unreadFor(bob), { total: 1, listed: 1, read: 1 }, "the hidden assistant reply is not unread");

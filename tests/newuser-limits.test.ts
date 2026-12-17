@@ -47,7 +47,7 @@ async function setup({ on = true } = {}) {
   if (on) assert.equal((await put(env, owner, "newuser-limits", true)).status, 200);
   return { env, owner };
 }
-const codeOf = async (res: Response) => ((await res.json()) as { code?: string }).code;
+const codeOf = async (res: Response) => (await res.json<{ code?: string }>()).code;
 const LINKS3 = "see https://a.example/1 https://b.example/2 https://c.example/3";
 
 test("isNewMember and mediaIn", () => {
@@ -95,7 +95,7 @@ test("an edit can't sneak the links in afterwards", async () => {
   const fresh = await person(env);
   const created = await post(env, fresh, "clean text");
   assert.equal(created.status, 201);
-  const { id } = (await created.json()) as { id: number };
+  const { id } = await created.json<{ id: number }>();
   const res = await edit(env, fresh, id, LINKS3);
   assert.equal(res.status, 400);
   assert.equal(await codeOf(res), "newuser_too_many_links");

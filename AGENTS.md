@@ -68,9 +68,9 @@ goal, files changed and test results.
 
 - Everything is AGPLv3-or-later. All third-party code must be
   AGPLv3-compatible.
-- Every `.js` / `.mjs` file starts with the 17-line `//` license notice, the
+- Every `.ts` / `.js` / `.mjs` file starts with the 17-line `//` license notice, the
   two SPDX lines (license identifier + copyright), then a blank line (copy all
-  19 lines from any existing file, e.g. `public/js/api.js`). Every `.css` file
+  19 lines from any existing file, e.g. `src/client/api.ts`). Every `.css` file
   carries the same notice and SPDX lines in `/* */` comments.
   `tests/license-headers.test.ts` enforces this. Uncommentable files are
   covered by `REUSE.toml`; `reuse lint` (CI) must exit 0.

@@ -45,7 +45,7 @@ const unreact = (env: TestEnv, who: Person, post: number) => call(env, `${ROUTE}
 const counts = async (env: TestEnv, who: Person | null, ids: number[]) => {
   const res = await call(env, `${ROUTE}?posts=${ids.join(",")}`, who ? { session: who.session } : {});
   assert.equal(res.status, 200);
-  return ((await res.json()) as { reactions: Record<number, CountRow[]> }).reactions;
+  return (await res.json<{ reactions: Record<number, CountRow[]> }>()).reactions;
 };
 const setting = (env: TestEnv, admin: Person, key: string, value: unknown) => call(env, "/api/admin/settings", { method: "PUT", session: admin.session, body: { key, value } });
 

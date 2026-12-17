@@ -108,7 +108,7 @@ test("tests/, scripts/ and root modules carry the AGPLv3 17-line header too", ()
   assert.deepEqual(badShape(rest), []);
 });
 
-test("every first-party .js/.mjs carries the SPDX lines right after the 17-line notice", () => {
+test("every first-party .ts/.js/.mjs carries the SPDX lines right after the 17-line notice", () => {
   const bad = everyScriptFile.filter((file) => {
     const lines = readFileSync(file, "utf8").split("\n");
     return !(lines[16] === "// see <https://www.gnu.org/licenses/>."

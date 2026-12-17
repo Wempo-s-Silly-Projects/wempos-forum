@@ -71,7 +71,7 @@ function stripTypes(code: string): string {
     const type = typeof first === "string" ? first : (first as { type?: unknown } | null | undefined)?.type;
     if (type === "ExperimentalWarning" && String(warning).includes("stripTypeScriptTypes")) return;
     Reflect.apply(emitWarning, process, [warning, ...rest]);
-  }) as typeof process.emitWarning;
+  });
   try {
     return stripTypeScriptTypes(code, { mode: "strip" });
   } finally {

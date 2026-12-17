@@ -130,15 +130,15 @@ test("PUT validation: unknown kinds, safety notices and bad shapes are 400; vali
   assert.equal(count(w.db, "notification_prefs"), 0);
   const ok = await mute(w, "alice", ["mention", "reply", "mention"]);
   assert.equal(ok.status, 200);
-  assert.deepEqual(((await ok.json()) as { muted: string[] }).muted, ["reply", "mention"]);
+  assert.deepEqual((await ok.json<{ muted: string[] }>()).muted, ["reply", "mention"]);
   assert.equal((w.db.prepare("SELECT muted FROM notification_prefs WHERE user_id = ?").get(w.id.alice) as { muted: string }).muted, "reply,mention");
-  const back = (await (await call(w.env, PREFS, { session: w.session("alice") })).json()) as { muted: string[] };
+  const back = await (await call(w.env, PREFS, { session: w.session("alice") })).json<{ muted: string[] }>();
   assert.deepEqual(back.muted, ["reply", "mention"]);
-  assert.deepEqual(((await (await mute(w, "alice", [])).json()) as { muted: string[] }).muted, [] as string[]);
+  assert.deepEqual((await (await mute(w, "alice", [])).json<{ muted: string[] }>()).muted, [] as string[]);
   assert.equal(count(w.db, "notification_prefs"), 1, "an upsert, not a second row");
   // Own row only: bob's read never shows alice's choice.
   await mute(w, "alice", ["reply"]);
-  assert.deepEqual(((await (await call(w.env, PREFS, { session: w.session("bob") })).json()) as { muted: string[] }).muted, [] as string[]);
+  assert.deepEqual((await (await call(w.env, PREFS, { session: w.session("bob") })).json<{ muted: string[] }>()).muted, [] as string[]);
 });
 
 // ---- enforcement per kind ----------------------------------------------------
@@ -202,7 +202,7 @@ test("invite_joined: a muted inviter gets no join ping; the invite itself still 
   const newbie = await seedUser(w.db, { username: "newbie" });
   const res = await call(w.env, "/api/me/invite", { method: "POST", body: { ref: "alice" }, session: forgeSession(w.db, newbie) });
   assert.equal(res.status, 200);
-  assert.equal(((await res.json()) as { inviter: string }).inviter, "alice");
+  assert.equal((await res.json<{ inviter: string }>()).inviter, "alice");
   assert.equal(count(w.db, "invites WHERE inviter_id = ?", w.id.alice), 1);
   assert.equal(rowsFor(w, w.id.alice), 0);
 });

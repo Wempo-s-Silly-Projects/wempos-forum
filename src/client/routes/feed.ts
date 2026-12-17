@@ -272,7 +272,7 @@ function renderAccountSettings(
   // server (it skips muted kinds when notifications are created). The opt-in
   // unread count in the tab title (wave 5.3, this device only) rides along
   // at the top; quiet hours were removed on 2026-12-15 (owner's call).
-  renderNotificationPrefs(account, {
+  void renderNotificationPrefs(account, {
     extras: [createTabUnreadToggle(document, storage, () => state.unreadNotifications)],
   });
   // Welcome tips (v5.96.0 Part D): the first-week onboarding cards' switch,
@@ -315,9 +315,9 @@ function renderAccountSettings(
   renderAccountSecurity(account);
   // Blocks (v4.4): the blocked-members list + Unblock controls ride the
   // account settings area right after the two-factor section.
-  renderBlockedSettings(account, session);
+  void renderBlockedSettings(account, session);
   // Follows (v5.39.0): the member's own Following list with Unfollow.
-  renderFollowingSettings(account, session);
+  void renderFollowingSettings(account, session);
   // Invisible-mode toggle (day-2 misc): the roster honors presence.invisible
   // server-side; this is the member-facing seat. The read arm is the FLAG-LESS
   // heartbeat POST /api/presence (who-online.js already sends it) — its
@@ -607,7 +607,7 @@ async function renderCategoryRoute(route: FeedRoute, context: FeedContext, versi
   // Watch or mute this board (A18, module category-notification-levels).
   const watchPicker = createBoardWatchPicker(document, board.slug, Boolean(user));
   if (watchPicker) main.append(watchPicker);
-  if (board.slug === "showcase") renderShowcaseGallery();
+  if (board.slug === "showcase") void renderShowcaseGallery();
   // Feed views (wave 33): not on Suggestions, which has its own order.
   if (board.slug !== SUGGESTIONS_BOARD) main.append(createFeedViews(document, "/c/" + board.slug, route.view, topMenuFor(document, Boolean(user), false)));
   appendPostList(main, data.feed.posts, document, user,

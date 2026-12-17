@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Batch J (navigation, keyboard and reading polish): pins the vendored MIT
 // libraries byte for byte with their REUSE licensing, the global shortcuts
 // (tinykeys; ignored while typing; can be turned off), the "?" help dialog,
@@ -31,7 +30,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import vm from "node:vm";
-import { FakeNode, makeFakeDocument, findByClass } from "./helpers/fake-dom.ts";
+import { asFake, FakeNode, makeFakeDocument, findByClass, toDom } from "./helpers/fake-dom.ts";
 import {
   GLOBAL_KEY_BINDINGS, GLOBAL_SHORTCUT_ROWS, bindGlobalKeys, createShortcutHelp, ignoreGlobalKey,
   readGlobalKeysOn, writeGlobalKeysOn,
@@ -47,10 +46,12 @@ import { createLeaderboardTable } from "#client/leaderboard-table.js";
 import { vendorLicense } from "#client/vendor-cdn.js";
 
 const ROOT = new URL("../", import.meta.url);
-const read = (path) => readFileSync(new URL(path, ROOT), "utf8");
-const sha = (path) => createHash("sha256").update(readFileSync(new URL(path, ROOT))).digest("hex");
-const noMotion = { matchMedia: () => ({ matches: true }) };
-const motionOk = { matchMedia: () => ({ matches: false }) };
+const need = <T>(value: T | null | undefined, what = "value"): T => value ?? assert.fail(what);
+const read = (path: string) => readFileSync(new URL(path, ROOT), "utf8");
+const sha = (path: string) => createHash("sha256").update(readFileSync(new URL(path, ROOT))).digest("hex");
+// Fake windows cross into DOM-typed client options as never.
+const noMotion: never = { matchMedia: () => ({ matches: true }) } as never;
+const motionOk: never = { matchMedia: () => ({ matches: false }) } as never;
 
 // ---------------------------------------------------------------- vendor
 
@@ -78,7 +79,11 @@ test("vendor-cdn.js pins each Batch J vendor file as MIT", () => {
 
 // ---------------------------------------------------------------- keys
 
-const keyEvent = (target, extra = {}) => {
+type KeyEv = NonNullable<Parameters<typeof ignoreGlobalKey>[0]>;
+// Lint's program resolves the client's DOM types to `any` here (tsc doesn't), so this rule misfires.
+// eslint-disable-next-line @typescript-eslint/no-redundant-type-constituents
+type KeyEventFake = KeyEv & { readonly prevented: boolean };
+const keyEvent = (target: unknown, extra: Record<string, unknown> = {}): KeyEventFake => {
   let prevented = false;
   return {
     target, key: "x", repeat: false, isComposing: false, defaultPrevented: false,
@@ -86,11 +91,11 @@ const keyEvent = (target, extra = {}) => {
   };
 };
 const memoryStorage = () => {
-  const map = new Map();
+  const map = new Map<string, string>();
   return {
-    getItem: (key) => (map.has(key) ? map.get(key) : null),
-    setItem: (key, value) => map.set(key, String(value)),
-    removeItem: (key) => map.delete(key),
+    getItem: (key: string) => map.get(key) ?? null,
+    setItem: (key: string, value: unknown) => { map.set(key, String(value)); },
+    removeItem: (key: string) => { map.delete(key); },
   };
 };
 
@@ -111,27 +116,28 @@ test("the binding map names g h, g c, / and ? (Shift optional)", () => {
 });
 
 test("bindGlobalKeys hands tinykeys one guarded handler per binding", () => {
-  const calls = [];
-  let map = null;
+  const calls: string[] = [];
+  let map: Record<string, (event: KeyEv) => void> = {};
+  const press = (combo: string, event: KeyEv) => need(map[combo], combo)(event);
   const storage = memoryStorage();
-  bindGlobalKeys({}, {
+  bindGlobalKeys({} as never, {
     home: () => calls.push("home"), chat: () => calls.push("chat"),
     search: () => calls.push("search"), help: () => calls.push("help"),
   }, { storage, tinykeys: (target, bindings) => { map = bindings; return () => {}; } });
   const body = new FakeNode("body");
   const typed = keyEvent(new FakeNode("input"));
-  map["g h"](typed);
+  press("g h", typed);
   assert.deepEqual(calls, [], "typing never fires a shortcut");
   assert.equal(typed.prevented, false);
   const plain = keyEvent(body);
-  map["g h"](plain);
-  map["/"](keyEvent(body));
-  map["[Shift]+?"](keyEvent(body));
-  map["g c"](keyEvent(body));
+  press("g h", plain);
+  press("/", keyEvent(body));
+  press("[Shift]+?", keyEvent(body));
+  press("g c", keyEvent(body));
   assert.deepEqual(calls, ["home", "search", "help", "chat"]);
   assert.equal(plain.prevented, true);
   writeGlobalKeysOn(storage, false);
-  map["g h"](keyEvent(body));
+  press("g h", keyEvent(body));
   assert.equal(calls.length, 4, "turned off: no shortcut fires");
 });
 
@@ -169,21 +175,22 @@ test("the ? help is a native <dialog> listing every shortcut plus the off switch
 // ---------------------------------------------------------------- progress
 
 test("route progress starts and finishes NProgress, quietly under reduced motion", async () => {
-  const log = [];
+  type ProgressOptions = { showSpinner?: boolean; trickle?: boolean; speed?: number };
+  const log: [string, ProgressOptions?][] = [];
   const fake = {
-    configure: (options) => log.push(["configure", options]),
+    configure: (options: ProgressOptions) => log.push(["configure", options]),
     start: () => log.push(["start"]), done: () => log.push(["done"]),
   };
-  const progress = createRouteProgress({ load: async () => fake, win: motionOk });
+  const progress = createRouteProgress({ load: async () => fake as never, win: motionOk });
   await progress.start();
   await progress.done();
   assert.deepEqual(log.map((entry) => entry[0]), ["configure", "start", "done"]);
-  assert.equal(log[0][1].showSpinner, false);
-  const still = [];
-  const quiet = createRouteProgress({ load: async () => ({ ...fake, configure: (options) => still.push(options) }), win: noMotion });
+  assert.equal(log[0]?.[1]?.showSpinner, false);
+  const still: ProgressOptions[] = [];
+  const quiet = createRouteProgress({ load: async () => ({ ...fake, configure: (options: ProgressOptions) => still.push(options) }) as never, win: noMotion });
   await quiet.start();
-  assert.equal(still[0].trickle, false);
-  assert.equal(still[0].speed, 0);
+  assert.equal(still[0]?.trickle, false);
+  assert.equal(still[0]?.speed, 0);
 });
 
 test("a failed NProgress load never breaks navigation", async () => {
@@ -202,17 +209,17 @@ test("badge tooltips: title moves to data-tooltip, show sets role=tooltip + aria
   chip.className = "role-badge role-badge-new";
   chip.setAttribute("title", "Joined this week");
   body.append(chip);
-  prepareTooltipTrigger(chip);
+  prepareTooltipTrigger(toDom(chip));
   assert.equal(chip.hasAttribute("title"), false);
   assert.equal(chip.getAttribute("data-tooltip"), "Joined this week");
   assert.equal(chip.getAttribute("tabindex"), "0");
-  const positioned = [];
-  const tip = await showTooltip(document, chip, { position: async (trigger, node) => positioned.push([trigger, node]) });
+  const positioned: unknown[] = [];
+  const tip = asFake(await showTooltip(toDom(document), toDom(chip), { position: async (trigger, node) => { positioned.push([trigger, node]); } }));
   assert.equal(tip.getAttribute("role"), "tooltip");
   assert.equal(tip.textContent, "Joined this week");
   assert.equal(chip.getAttribute("aria-describedby"), tip.id);
   assert.equal(positioned.length, 1);
-  hideTooltip(chip);
+  hideTooltip(toDom(chip));
   assert.equal(chip.hasAttribute("aria-describedby"), false);
   assert.equal(tip.parentNode, null);
 });
@@ -234,11 +241,12 @@ test("the outline highlights the reply on screen through IntersectionObserver", 
     replyList.append(card);
     replies.push({ id, author: { username: "m" + id }, createdAt: "2026-11-22T00:00:00Z" });
   }
-  let callback = null;
-  const observed = [];
+  type Entry = { target: unknown; isIntersecting: boolean };
+  let callback: (entries: Entry[]) => void = () => assert.fail("no observer");
+  const observed: unknown[] = [];
   class FakeObserver {
-    constructor(fn) { callback = fn; }
-    observe(node) { observed.push(node); }
+    constructor(fn: (entries: Entry[]) => void) { callback = fn; }
+    observe(node: unknown) { observed.push(node); }
     disconnect() {}
   }
   const nav = createThreadOutline(document, replies, replyList, { Observer: FakeObserver });
@@ -247,9 +255,9 @@ test("the outline highlights the reply on screen through IntersectionObserver", 
   callback([{ target: observed[2], isIntersecting: true }]);
   const active = nav.querySelectorAll(".thread-outline-entry-active");
   assert.equal(active.length, 1);
-  assert.equal(active[0].dataset.replyId, "3");
+  assert.equal(active[0]?.dataset.replyId, "3");
   callback([{ target: observed[2], isIntersecting: false }, { target: observed[5], isIntersecting: true }]);
-  assert.equal(nav.querySelectorAll(".thread-outline-entry-active")[0].dataset.replyId, "6");
+  assert.equal(nav.querySelectorAll(".thread-outline-entry-active")[0]?.dataset.replyId, "6");
 });
 
 // ---------------------------------------------------------------- lists
@@ -266,28 +274,28 @@ test("AutoAnimate runs once per reply list, poll and notification list; never un
   notifications.append(item);
   root.append(replies, poll, notifications);
   assert.equal(motionTargets(root).length, 3);
-  const animated = [];
+  const animated: unknown[] = [];
   animateLists(root, { autoAnimate: (node) => animated.push(node), win: motionOk });
   animateLists(root, { autoAnimate: (node) => animated.push(node), win: motionOk });
   assert.equal(animated.length, 3);
-  const none = [];
+  const none: unknown[] = [];
   const fresh = new FakeNode("main");
   const list = new FakeNode("div");
   list.className = "replies-list";
   fresh.append(list);
   animateLists(fresh, { autoAnimate: (node) => none.push(node), win: noMotion });
-  assert.deepEqual(none, []);
+  assert.deepEqual(none, [] as unknown[]);
 });
 
 test("auto-animate: our options never override reduced motion, and the vendored build never moves focus", () => {
-  const options = [];
+  const options: ({ disrespectUserMotionPreference?: boolean } | undefined)[] = [];
   const root = new FakeNode("main");
   const list = new FakeNode("div");
   list.className = "replies-list";
   root.append(list);
-  animateLists(root, { autoAnimate: (_node, config) => options.push(config), win: motionOk });
+  animateLists(root, { autoAnimate: (_node, config) => options.push(config as { disrespectUserMotionPreference?: boolean } | undefined), win: motionOk });
   assert.equal(options.length, 1);
-  assert.equal(options[0].disrespectUserMotionPreference, undefined);
+  assert.equal(options[0]?.disrespectUserMotionPreference, undefined);
   const source = read("public/js/vendor/auto-animate.js");
   // Its own second gate: a reduce preference leaves the parent unanimated.
   assert.match(source, /matchMedia\("\(prefers-reduced-motion: reduce\)"\)/);
@@ -306,27 +314,28 @@ test("makeTablesSortable enhances the leaderboard and desk tables once each", ()
   const table = new FakeNode("table");
   table.className = "leaderboard-table";
   root.append(table);
-  const made = [];
-  function Tablesort(node) { made.push(node); }
-  makeTablesSortable(root, { Tablesort });
-  makeTablesSortable(root, { Tablesort });
+  const made: unknown[] = [];
+  const Tablesort = function Tablesort(node: unknown) { made.push(node); } as never;
+  makeTablesSortable(toDom(root), { Tablesort });
+  makeTablesSortable(toDom(root), { Tablesort });
   assert.deepEqual(made, [table]);
 });
 
 // A minimal table for the real vendored tablesort: headers only, so a click
 // sets aria-sort and the body sort is skipped (rows < 2).
 function fakeTable() {
-  const cell = (index) => {
-    const attrs = {};
-    const listeners = {};
+  type Handler = (this: unknown, event: Record<string, unknown>) => void;
+  const cell = (index: number) => {
+    const attrs: Record<string, string> = {};
+    const listeners: Record<string, Handler[]> = {};
     return {
       cellIndex: index, attrs, listeners, tabIndex: -1,
-      setAttribute: (key, value) => { attrs[key] = String(value); },
-      getAttribute: (key) => (key in attrs ? attrs[key] : null),
-      hasAttribute: (key) => key in attrs,
-      removeAttribute: (key) => { delete attrs[key]; },
-      addEventListener: (type, fn) => { (listeners[type] ??= []).push(fn); },
-      fire(type, event = {}) { for (const fn of listeners[type] ?? []) fn.call(this, { preventDefault() {}, ...event }); },
+      setAttribute: (key: string, value: unknown) => { attrs[key] = String(value); },
+      getAttribute: (key: string) => attrs[key] ?? null,
+      hasAttribute: (key: string) => key in attrs,
+      removeAttribute: (key: string) => { Reflect.deleteProperty(attrs, key); },
+      addEventListener: (type: string, fn: Handler) => { (listeners[type] ??= []).push(fn); },
+      fire(type: string, event: Record<string, unknown> = {}) { for (const fn of listeners[type] ?? []) fn.call(this, { preventDefault() {}, ...event }); },
     };
   };
   const head = { cells: [cell(0), cell(1)], getAttribute: () => null };
@@ -334,13 +343,14 @@ function fakeTable() {
 }
 
 test("real tablesort: headers become keyboard-reachable columnheaders and aria-sort follows clicks and Enter", () => {
-  const context = vm.createContext({ CustomEvent: class { constructor(name) { this.type = name; } } });
+  const context = vm.createContext({ CustomEvent: class { type: string; constructor(name: string) { this.type = name; } } });
   context.window = context;
   vm.runInContext(read("public/js/vendor/tablesort.min.js"), context);
   vm.runInContext(read("public/js/vendor/tablesort.number.min.js"), context);
   const table = fakeTable();
   context.Tablesort(table);
-  const [first, second] = table.head.cells;
+  const first = need(table.head.cells[0], "first header");
+  const second = need(table.head.cells[1], "second header");
   assert.equal(first.attrs.role, "columnheader");
   assert.equal(first.tabIndex, 0);
   first.fire("click");
@@ -363,13 +373,13 @@ test("the leaderboard is a table: scoped headers, number sort on counts, score c
   const headers = table.querySelectorAll("th");
   assert.equal(headers.length, 6);
   for (const th of headers) assert.equal(th.getAttribute("scope"), "col");
-  assert.equal(headers[1].getAttribute("data-sort-method"), null, "member sorts as text");
+  assert.equal(headers[1]?.getAttribute("data-sort-method"), null, "member sorts as text");
   for (const index of [0, 2, 3, 4, 5]) assert.equal(headers[index].getAttribute("data-sort-method"), "number");
   assert.equal(table.querySelectorAll("tr").length, 3, "one header row + two body rows");
   const score = table.querySelectorAll(".leaderboard-score");
-  assert.equal(score[0].getAttribute("data-count-up"), "1200");
-  assert.equal(score[0].getAttribute("data-sort"), "1200");
-  assert.equal(table.querySelectorAll("a")[0].getAttribute("href"), "/users/ana");
+  assert.equal(score[0]?.getAttribute("data-count-up"), "1200");
+  assert.equal(score[0]?.getAttribute("data-sort"), "1200");
+  assert.equal(table.querySelectorAll("a")[0]?.getAttribute("href"), "/users/ana");
 });
 
 // ---------------------------------------------------------------- counters
@@ -380,9 +390,11 @@ test("CountUp ticks each [data-count-up] once; reduced motion leaves the static 
   cell.setAttribute("data-count-up", "1200");
   cell.textContent = "1200";
   root.append(cell);
-  const started = [];
+  const started: [unknown, number][] = [];
   class CountUp {
-    constructor(node, end) { this.node = node; this.end = end; }
+    node: unknown;
+    end: number;
+    constructor(node: unknown, end: number) { this.node = node; this.end = end; }
     start() { started.push([this.node, this.end]); }
   }
   countUpStats(root, { CountUp, win: motionOk });
@@ -399,19 +411,22 @@ test("CountUp ticks each [data-count-up] once; reduced motion leaves the static 
 // ---------------------------------------------------------------- headroom
 
 test("Headroom only on small screens, frozen while focus is inside, still under reduced motion", () => {
-  const made = [];
+  const made: unknown[] = [];
   class Headroom {
-    constructor(node, options) { this.node = node; this.options = options; this.log = []; made.push(this); }
+    node: unknown;
+    options: unknown;
+    log: string[] = [];
+    constructor(node: unknown, options: unknown) { this.node = node; this.options = options; made.push(this); }
     init() { this.log.push("init"); }
     pin() { this.log.push("pin"); }
     freeze() { this.log.push("freeze"); }
     unfreeze() { this.log.push("unfreeze"); }
   }
   const header = new FakeNode("header");
-  const wide = { matchMedia: () => ({ matches: false }) };
-  assert.equal(initHeadroom(header, { Headroom, win: wide }), null);
-  const small = { matchMedia: (query) => ({ matches: query === HEADROOM_QUERY }) };
-  const headroom = initHeadroom(header, { Headroom, win: small });
+  const wide = { matchMedia: () => ({ matches: false }) } as never;
+  assert.equal(initHeadroom(toDom(header), { Headroom: Headroom, win: wide }), null);
+  const small = { matchMedia: (query: string) => ({ matches: query === HEADROOM_QUERY }) } as never;
+  const headroom = need(initHeadroom(toDom(header), { Headroom: Headroom, win: small }) as Headroom | null, "headroom");
   assert.equal(made.length, 1);
   assert.deepEqual(headroom.log, ["init"]);
   header.dispatch("focusin", { target: header });
@@ -420,7 +435,7 @@ test("Headroom only on small screens, frozen while focus is inside, still under 
   assert.equal(headroom.log.at(-1), "unfreeze");
   assert.equal(header.classList.contains("headroom-still"), false);
   const still = new FakeNode("header");
-  initHeadroom(still, { Headroom, win: { matchMedia: () => ({ matches: true }) } });
+  initHeadroom(toDom(still), { Headroom: Headroom, win: { matchMedia: () => ({ matches: true }) } as never });
   assert.equal(still.classList.contains("headroom-still"), true);
 });
 
@@ -463,7 +478,7 @@ test("every locale carries the ux.* keys in one contiguous block, translated off
     const table = JSON.parse(read("public/locales/" + file));
     const keys = Object.keys(table);
     assert.deepEqual(keys.filter((key) => UX_KEYS.includes(key)), UX_KEYS, file + " has the Batch J ux.* keys in order");
-    const start = keys.indexOf(UX_KEYS[0]);
+    const start = keys.indexOf(UX_KEYS[0] ?? "");
     assert.deepEqual(keys.slice(start, start + UX_KEYS.length), UX_KEYS, file + " block is contiguous");
     for (const key of UX_KEYS) assert.ok(typeof table[key] === "string" && table[key].trim(), file + " " + key);
     if (file !== "en.json") {

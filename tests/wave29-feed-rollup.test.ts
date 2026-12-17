@@ -66,13 +66,13 @@ function countsByRoot(rows: Record<string, unknown>[], ids: number[]) {
 function oldCounts(db: Db, ids: number[], viewer: Viewer) {
   const blockBinds = blockBindsFor(viewer);
   const rows = db.prepare(frozenOldSql(ids, viewer)).all(...ids, -1, -1, ...blockBinds, ...blockBinds);
-  return countsByRoot(rows as Record<string, unknown>[], ids);
+  return countsByRoot(rows, ids);
 }
 
 function newCounts(db: Db, ids: number[], viewer: Viewer) {
   const rows = db.prepare(replyCountsSql(ids, false, viewer))
     .all(...(replyCountsBinds(ids, false, blockBindsFor(viewer)) as SQLInputValue[]));
-  return countsByRoot(rows as Record<string, unknown>[], ids);
+  return countsByRoot(rows, ids);
 }
 
 // Deterministic forest: 40 roots, ~260 level-1 replies, ~180 sub-replies.
@@ -183,7 +183,7 @@ test("GET /api/posts replyCount equals the old SQL count for anon, member and th
     const session = viewer ? forgeSession(db, viewer.id) : null;
     const response = await call(env, "/api/posts", { session });
     assert.equal(response.status, 200);
-    const body = (await response.json()) as { posts: { id: number; replyCount: number }[] };
+    const body = await response.json<{ posts: { id: number; replyCount: number }[] }>();
     const ids = body.posts.map((post) => Number(post.id));
     assert.ok(ids.length > 0, name + " sees a feed page");
     const expected = oldCounts(db, ids, viewer);

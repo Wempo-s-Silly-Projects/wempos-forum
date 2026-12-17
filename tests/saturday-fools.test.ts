@@ -96,7 +96,7 @@ function controller({ gags = [], meta = "on", clock = SAT_0000, reduced = false,
   const doc = fakeDoc({ meta });
   const win = fakeWin();
   let now = clock;
-  const fools = createSaturdayFools({ doc, win, storage, now: () => now, reducedMotion: () => reduced, gags: gags as never });
+  const fools = createSaturdayFools({ doc, win, storage, now: () => now, reducedMotion: () => reduced, gags: gags });
   return { fools, doc, win, storage, setNow: (date: Date) => { now = date; } };
 }
 
@@ -164,7 +164,7 @@ test("the owner switch is owner-only: owner saves, admins and members get 403", 
   assert.deepEqual(await saved.json(), { saved: true, mode: "on", forcedOff: true, active: false });
   assert.equal(await saturdayFoolsMeta(env), "");
   const back = await call(env, "/api/admin/saturday-fools", { method: "POST", session: owner, body: { forcedOff: false } });
-  assert.equal(((await back.json()) as { active: boolean }).active, true);
+  assert.equal((await back.json<{ active: boolean }>()).active, true);
   assert.equal(await saturdayFoolsMeta(env), "on");
   assert.equal((await call(env, "/api/admin/saturday-fools", { method: "POST", session: owner, body: { forcedOff: "yes" } })).status, 400);
   const state = await (await call(env, "/api/admin/saturday-fools", { session: owner })).json();

@@ -292,7 +292,7 @@ test("GET /api/link-preview: a member gets the preview, the row is cached with n
   const path = "/api/link-preview?url=" + encodeURIComponent("https://example.com/post");
   const first = await call(env, path, { session });
   assert.equal(first.status, 200);
-  const body = (await first.json()) as { ok: boolean; preview: Record<string, unknown> };
+  const body = await first.json<{ ok: boolean; preview: Record<string, unknown> }>();
   assert.equal(body.ok, true);
   assert.equal(body.preview.title, "Example & Co");
   assert.equal("image" in body.preview, false);
@@ -300,7 +300,7 @@ test("GET /api/link-preview: a member gets the preview, the row is cached with n
   assert.equal(rows.length, 1);
   assert.deepEqual(Object.keys(rows[0] ?? {}).sort(), ["description", "fetched_at", "ok", "site_name", "title", "url"]);
   const before = net.pageCalls().length;
-  const second = (await (await call(env, path, { session })).json()) as { preview: { title: string } };
+  const second = await (await call(env, path, { session })).json<{ preview: { title: string } }>();
   assert.equal(second.preview.title, "Example & Co");
   assert.equal(net.pageCalls().length, before, "served from the cache");
 });

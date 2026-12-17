@@ -98,17 +98,17 @@ test("staff add, edit and delete; members can't write; bad input is refused", as
   assert.equal((await add(env, owner, { title: "t", body: "x".repeat(MAX_CANNED_BODY + 1) })).status, 400);
   const made = await add(env, owner, { title: "welcome", body: "hi <script>alert(1)</script> **there**" });
   assert.equal(made.status, 201);
-  const { reply } = (await made.json()) as { reply: ReplyRow };
+  const { reply } = await made.json<{ reply: ReplyRow }>();
   assert.match(reply.id, /^[a-f0-9]{12}$/);
   assert.equal(reply.body, "hi <script>alert(1)</script> **there**", "stored as plain text, never rendered here");
   const edited = await call(env, ADMIN + "?id=" + reply.id, { method: "PUT", session: owner.session, body: { title: "welcome!", body: "hello" } });
   assert.equal(edited.status, 200);
-  assert.equal(((await edited.json()) as { reply: ReplyRow }).reply.title, "welcome!");
+  assert.equal((await edited.json<{ reply: ReplyRow }>()).reply.title, "welcome!");
   assert.equal((await call(env, ADMIN + "?id=" + reply.id, { method: "PUT", session: member.session, body: { title: "x", body: "y" } })).status, 403);
   assert.equal((await call(env, ADMIN + "?id=000000000000", { method: "PUT", session: owner.session, body: { title: "x", body: "y" } })).status, 404);
   assert.equal((await call(env, ADMIN + "?id=" + reply.id, { method: "DELETE", session: member.session })).status, 403);
   assert.equal((await call(env, ADMIN + "?id=" + reply.id, { method: "DELETE", session: owner.session })).status, 200);
-  const after = (await (await call(env, ADMIN, { session: owner.session })).json()) as ListData;
+  const after = await (await call(env, ADMIN, { session: owner.session })).json<ListData>();
   assert.deepEqual(after.replies, []);
 });
 
@@ -117,13 +117,13 @@ test("canned_replies_groups: staff by default; members only when it says members
   await add(env, owner, { title: "welcome", body: "hi" });
   assert.equal((await call(env, LIST)).status, 401, "guests never get them");
   assert.equal((await call(env, LIST, { session: member.session })).status, 403);
-  const staffView = (await (await call(env, LIST, { session: owner.session })).json()) as ListData;
+  const staffView = await (await call(env, LIST, { session: owner.session })).json<ListData>();
   assert.equal(staffView.canManage, true);
   assert.equal((await setSetting(env, owner, "canned_replies_groups", "everyone")).status, 400);
   assert.equal((await setSetting(env, owner, "canned_replies_groups", "members")).status, 200);
   const memberView = await call(env, LIST, { session: member.session });
   assert.equal(memberView.status, 200);
-  const data = (await memberView.json()) as ListData;
+  const data = await memberView.json<ListData>();
   assert.equal(data.canManage, false);
   assert.deepEqual(Object.keys(need(data.replies[0], "reply")).sort(), ["body", "id", "title"], "no use counts for members");
 });
@@ -131,8 +131,8 @@ test("canned_replies_groups: staff by default; members only when it says members
 test("a pick bumps the private count; the list sorts by most used, then by title", async () => {
   const { env, owner, member } = await setup();
   const ids = {} as Record<"a reply" | "b reply" | "c reply", string>;
-  for (const title of ["b reply", "a reply", "c reply"] as const) ids[title] = ((await (await add(env, owner, { title, body: title })).json()) as { reply: ReplyRow }).reply.id;
-  const titles = async () => ((await (await call(env, LIST, { session: owner.session })).json()) as ListData).replies.map((r) => r.title);
+  for (const title of ["b reply", "a reply", "c reply"] as const) ids[title] = (await (await add(env, owner, { title, body: title })).json<{ reply: ReplyRow }>()).reply.id;
+  const titles = async () => (await (await call(env, LIST, { session: owner.session })).json<ListData>()).replies.map((r) => r.title);
   assert.deepEqual(await titles(), ["a reply", "b reply", "c reply"]);
   const use = (who: Person, id: string) => call(env, `${LIST}/${id}/use`, { method: "POST", session: who.session });
   assert.equal((await use(owner, ids["c reply"])).status, 200);
@@ -141,7 +141,7 @@ test("a pick bumps the private count; the list sorts by most used, then by title
   assert.deepEqual(await titles(), ["c reply", "b reply", "a reply"]);
   assert.equal((await use(member, ids["a reply"])).status, 403, "members can't count while the setting is staff");
   assert.equal((await use(owner, "000000000000")).status, 404);
-  const admin = (await (await call(env, ADMIN, { session: owner.session })).json()) as ListData;
+  const admin = await (await call(env, ADMIN, { session: owner.session })).json<ListData>();
   assert.deepEqual(admin.replies.map((r) => r.uses), [2, 1, 0], "staff see the counts on the desk");
 });
 

@@ -115,7 +115,7 @@ test("recovery codes are human-readable base32 groups, shown once, single-use, a
   const res = await post(env, "/api/me/totp/backups/generate", alice.session,
     { currentPassword: PASSWORD, code: await totpAt(alice.secret, now()) });
   assert.equal(res.status, 200);
-  const { codes } = (await res.json()) as { codes: string[] };
+  const { codes } = await res.json<{ codes: string[] }>();
   assert.equal(codes.length, 10);
   for (const code of codes) assert.match(code, /^[A-Z2-7]{5}-[A-Z2-7]{5}$/);
   const stored = env.__sqlite.prepare("SELECT code_hash FROM totp_backup_codes WHERE user_id = ?").all(alice.id);

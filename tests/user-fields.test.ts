@@ -52,11 +52,11 @@ const answer = (env: TestEnv, who: Person, values: Record<string, unknown>) => c
 const profile = async (env: TestEnv, target: Person, viewer?: Person): Promise<{ available: boolean; fields: { label: string; value: string }[] }> => {
   const res = await call(env, "/api/user-fields/u/" + target.name, viewer ? { session: viewer.session } : {});
   assert.equal(res.status, 200);
-  return (await res.json()) as { available: boolean; fields: { label: string; value: string }[] };
+  return await res.json<{ available: boolean; fields: { label: string; value: string }[] }>();
 };
 const idOf = async (res: Response): Promise<number> => {
   assert.equal(res.status, 201);
-  return Number(((await res.json()) as { id: unknown }).id);
+  return Number((await res.json<{ id: unknown }>()).id);
 };
 
 async function setup({ on = true } = {}) {
@@ -111,7 +111,7 @@ test("only the owner defines fields; bad input is a 400", async () => {
   assert.equal((await create(env, owner, { label: "", kind: "text" })).status, 400);
   assert.equal((await create(env, owner, { label: "pet", kind: "dropdown", options: ["cats"] })).status, 400);
   const id = await idOf(await create(env, owner, { label: "pet", kind: "dropdown", options: ["cats", "dogs"] }));
-  const list = (await (await call(env, ADMIN, { session: owner.session })).json()) as { fields: { id: number; filled: number }[]; max: number };
+  const list = await (await call(env, ADMIN, { session: owner.session })).json<{ fields: { id: number; filled: number }[]; max: number }>();
   assert.equal(list.max, MAX_USER_FIELDS);
   assert.deepEqual(list.fields.map((field) => [field.id, field.filled]), [[id, 0]]);
   assert.equal((await call(env, ADMIN + "/" + id, { method: "PATCH", session: admin.session, body: { editable: false } })).status, 403);
@@ -131,12 +131,12 @@ test("members save and read their own answers; locked fields stick once filled",
   const { pets, secret } = await twoFields(env, owner);
   const locked = await idOf(await create(env, owner, { label: "birth town", kind: "text", editable: false }));
   assert.equal((await answer(env, ann, { [pets]: "a cat", [secret]: "shh", [locked]: "leeds" })).status, 200);
-  const mine = (await (await call(env, "/api/me/user-fields", { session: ann.session })).json()) as { values: Record<string, string> };
+  const mine = await (await call(env, "/api/me/user-fields", { session: ann.session })).json<{ values: Record<string, string> }>();
   assert.deepEqual(mine.values, { [pets]: "a cat", [secret]: "shh", [locked]: "leeds" });
   assert.equal((await answer(env, ann, { [locked]: "york" })).status, 403);
   assert.equal((await answer(env, ann, { [pets]: "two\ncats" })).status, 400);
   assert.equal((await answer(env, ann, { [pets]: "" })).status, 200);
-  const after = (await (await call(env, "/api/me/user-fields", { session: ann.session })).json()) as { values: Record<string, string> };
+  const after = await (await call(env, "/api/me/user-fields", { session: ann.session })).json<{ values: Record<string, string> }>();
   assert.deepEqual(after.values, { [secret]: "shh", [locked]: "leeds" });
   const anonymous = (await call(env, "/api/me/user-fields", { method: "PUT", body: { values: {} } })).status;
   assert.ok(anonymous === 401 || anonymous === 403, "signed-out saves are refused, got " + anonymous);
@@ -151,7 +151,7 @@ test("profiles show public answers only, and private ones reach nobody else, sta
     assert.equal(seen.available, true);
     assert.deepEqual(seen.fields.map((field) => [field.label, field.value]), [["pets", "a cat"]]);
   }
-  const definitions = (await (await call(env, "/api/user-fields")).json()) as { fields: Record<string, unknown>[] };
+  const definitions = await (await call(env, "/api/user-fields")).json<{ fields: Record<string, unknown>[] }>();
   assert.ok(definitions.fields.every((field) => !("options" in field) && !("editable" in field)));
   const desk = JSON.stringify(await (await call(env, ADMIN, { session: owner.session })).json());
   assert.ok(!desk.includes("shh"), "the desk lists counts, never answers");
@@ -217,7 +217,7 @@ test("browser helpers read defensively and paint with textContent", () => {
     cells.push({ tag: node.tagName, text: String(node.textContent) });
     for (const child of node.children) walk(child);
   };
-  walk(block as unknown as FakeNode);
+  walk(block);
   const values = cells.filter((cell) => cell.tag === "DD").map((cell) => cell.text);
   assert.deepEqual(values, ["<img src=x onerror=alert(1)>"], "the answer lands as plain text");
   assert.ok(!cells.some((cell) => cell.tag === "IMG"), "no element was parsed out of the answer");

@@ -83,7 +83,7 @@ for (const [stored, label, autoApproved] of ROLES) {
     const { env, userId, session, db } = await actor(stored, label + "_av");
     const response = await send(env, "/api/me/avatar", session, { form: imageForm("avatar", 1) });
     assert.equal(response.status, 200, await response.clone().text());
-    const payload = (await response.json()) as { avatarStatus: string; avatarUrl: string };
+    const payload = await response.json<{ avatarStatus: string; avatarUrl: string }>();
     const row = (db.prepare("SELECT avatar_status, avatar_mime, pending_avatar_mime, avatar_version FROM users WHERE id = ?").get(userId) as { avatar_status: string; avatar_mime: string | null; pending_avatar_mime: string | null; avatar_version: number } | undefined) ?? assert.fail("user row");
     if (autoApproved) {
       assert.equal(payload.avatarStatus, "approved");
@@ -92,7 +92,7 @@ for (const [stored, label, autoApproved] of ROLES) {
       assert.equal(row.pending_avatar_mime, null);
       assert.ok(payload.avatarUrl.endsWith("?v=" + row.avatar_version));
       const queue = await worker.fetch(new Request(ORIGIN + "/api/admin/avatars", { headers: { Cookie: session.cookie } }), env, ctx);
-      assert.deepEqual(((await queue.json()) as { avatars: unknown[] }).avatars, [] as unknown[]);
+      assert.deepEqual((await queue.json<{ avatars: unknown[] }>()).avatars, [] as unknown[]);
     } else {
       assert.equal(payload.avatarStatus, "pending");
       assert.equal(row.avatar_status, "pending");
@@ -105,7 +105,7 @@ for (const [stored, label, autoApproved] of ROLES) {
     const { env, userId, session, db } = await actor(stored, label + "_css");
     const response = await send(env, "/api/me/css", session, { body: ".bio { color: red; }" });
     assert.equal(response.status, 200, await response.clone().text());
-    const payload = (await response.json()) as { approved?: boolean };
+    const payload = await response.json<{ approved?: boolean }>();
     const row = (db.prepare("SELECT css_status, approved_css, pending_css FROM users WHERE id = ?").get(userId) as { css_status: string; approved_css: string | null; pending_css: string | null } | undefined) ?? assert.fail("user row");
     if (autoApproved) {
       assert.equal(payload.approved, true);
@@ -124,7 +124,7 @@ for (const [stored, label, autoApproved] of ROLES) {
     const { env, session, db } = await actor(stored, label + "_gif");
     const response = await send(env, "/api/gifs", session, { form: imageForm("gif", 2) });
     assert.equal(response.status, 201, await response.clone().text());
-    const payload = (await response.json()) as { id: number; reuse: boolean; approved?: boolean };
+    const payload = await response.json<{ id: number; reuse: boolean; approved?: boolean }>();
     const row = (db.prepare("SELECT status FROM gifs WHERE id = ?").get(payload.id) as { status: string } | undefined) ?? assert.fail("gif row");
     assert.equal(row.status, autoApproved ? "approved" : "pending");
     assert.equal(payload.reuse, false);
@@ -156,7 +156,7 @@ test("admin: a revoked hash still goes to the desk (GIF and attachment)", async 
   }
   const gif = await send(env, "/api/gifs", session, { form: imageForm("gif", 4) });
   assert.equal(gif.status, 201, await gif.clone().text());
-  const gifPayload = (await gif.json()) as { id: number; approved?: boolean };
+  const gifPayload = await gif.json<{ id: number; approved?: boolean }>();
   assert.equal((db.prepare("SELECT status FROM gifs WHERE id = ?").get(gifPayload.id) as { status: string }).status, "pending");
   assert.equal(gifPayload.approved, undefined);
   const post = await send(env, "/api/posts", session, {

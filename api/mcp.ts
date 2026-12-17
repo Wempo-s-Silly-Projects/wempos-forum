@@ -755,7 +755,7 @@ async function createRootPost(env: Env, ctx: AgentCtx, rawBody: unknown, rawBoar
   } catch (error) {
     console.error("mcp: mention fan-out failed", postId, loggable(error));
   }
-  syncSearchPosts(env, ctx.request, [postId]);
+  void syncSearchPosts(env, ctx.request, [postId]);
   return { id: postId, url: ctx.origin + "/posts/" + postId, board };
 }
 
@@ -811,7 +811,7 @@ async function createReply(env: Env, args: Args, ctx: AgentCtx) {
   await bumpThreadForReply(db, now, bumpTargetId, replyId);
   const recipientId = target.author_id === null || target.author_id === undefined ? null : Number(target.author_id);
   await replyFanOut(db, { agent, message, targetId, replyId, recipientId, bumpTargetId, now });
-  syncSearchPosts(env, ctx.request, [replyId]);
+  void syncSearchPosts(env, ctx.request, [replyId]);
   return { id: replyId, url: ctx.origin + "/posts/" + replyId, parent_id: targetId };
 }
 

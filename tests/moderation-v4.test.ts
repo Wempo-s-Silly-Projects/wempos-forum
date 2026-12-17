@@ -18,18 +18,35 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Moderation v4: cases, holds, overturn, amend, the warning gate, appeals,
 // AutoMod mapping, the 0100 migration and the ritual-only reset script.
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { makeEnv, splitSql } from "./helpers/d1.ts";
-import { call, forgeSession, now, seedPost, seedUser } from "./helpers/seed.ts";
+import type { DatabaseSync, SQLOutputValue } from "node:sqlite";
+import { makeEnv, splitSql, type TestEnv } from "./helpers/d1.ts";
+import { call, forgeSession, now, seedPost, seedUser, type ForgedSession } from "./helpers/seed.ts";
 import { activePoints, suggestOutcome } from "../api/cases.ts";
 
 const FAKE_KEY = "fake-automod-key-for-tests-only-0000";
-let env, db, member, other, admin, admin2, staff;
+let env: TestEnv, db: DatabaseSync, member: number, other: number, admin: number, admin2: number, staff: ForgedSession;
+
+type Row = Record<string, SQLOutputValue>;
+type Skipped = { reason: string };
+type CaseView = {
+  id: string; points: number; status: string; staffNote?: string;
+  infractions: { reason: string; snapshot: string }[];
+  effects: { skipped: string | null }[];
+  appeal: { status: string };
+  events: { after: { skipped: Skipped[] } }[];
+};
+type Body = {
+  case: CaseView; caseId: string; cases: CaseView[]; notices: string[]; blockingWarning: unknown;
+  skipped: Skipped[]; code?: string; already?: boolean; pendingReview?: boolean; banHours?: number;
+  stillHeld: { holds: { id: number; holderId: number }[] }[];
+};
+const json = async (res: Response) => await res.json<Body>();
+const one = (row: Row | undefined, what: string): Row => row ?? assert.fail(what);
 
 beforeEach(async () => {
   env = makeEnv({ AUTOMOD_KEY: FAKE_KEY, AUTOMOD_ENABLED: "true" });
@@ -42,23 +59,23 @@ beforeEach(async () => {
   staff = forgeSession(db, admin);
 });
 
-const open = (body, session = staff) => call(env, "/api/admin/cases", { method: "POST", body, session });
-const overturn = (id, reason = "nope", session = staff) =>
+const open = (body: unknown, session = staff) => call(env, "/api/admin/cases", { method: "POST", body, session });
+const overturn = (id: string, reason = "nope", session = staff) =>
   call(env, `/api/admin/cases/${id}/overturn`, { method: "POST", body: { reason }, session });
-const automod = (body) => call(env, "/api/automod/action", {
+const automod = (body: unknown) => call(env, "/api/automod/action", {
   method: "POST", body, headers: { Authorization: "Bearer " + FAKE_KEY, "Content-Type": "application/json" },
 });
-const visibility = (id) => db.prepare("SELECT visibility FROM posts WHERE id = ?").get(id).visibility;
-const caseRow = (id) => db.prepare("SELECT * FROM mod_cases WHERE public_id = ?").get(id);
-const liveHolds = (id) => db.prepare("SELECT * FROM mod_holds WHERE target_id = ? AND target_kind IN ('post','reply') AND released_at IS NULL").all(id);
-const removal = (contentKind, contentId, extra = {}) => ({
+const visibility = (id: number) => db.prepare("SELECT visibility FROM posts WHERE id = ?").get(id)?.visibility;
+const caseRow = (id: string) => one(db.prepare("SELECT * FROM mod_cases WHERE public_id = ?").get(id), "case " + id);
+const liveHolds = (id: number) => db.prepare("SELECT * FROM mod_holds WHERE target_id = ? AND target_kind IN ('post','reply') AND released_at IS NULL").all(id);
+const removal = (contentKind: string, contentId: number, extra = {}) => ({
   userId: member, outcome: "removal", infractions: [{ reason: "spam", severity: "light", contentKind, contentId }], ...extra,
 });
 
 // ---- schema -----------------------------------------------------------------
 
 test("0100: outcome CHECK accepts removal and the four outcomes only", () => {
-  const insert = (outcome) => () => db.prepare(
+  const insert = (outcome: string) => () => db.prepare(
     "INSERT INTO mod_cases (public_id, user_id, source, outcome, created_at) VALUES (?, ?, 'staff', ?, ?)",
   ).run(Math.random().toString(16).slice(2, 12).toUpperCase().padEnd(10, "0"), member, outcome, now());
   for (const outcome of ["removal", "warning", "ban", "permanent_ban"]) assert.doesNotThrow(insert(outcome));
@@ -89,8 +106,8 @@ test("0100: appeals rebuild keeps every row, id and the AUTOINCREMENT headroom",
   const rebuild = sql.slice(sql.indexOf("UPDATE sqlite_sequence SET name = '__appeals_keep__'"), sql.indexOf("-- Legacy holds"));
   for (const statement of splitSql(rebuild)) fresh.exec(statement);
   assert.deepEqual(fresh.prepare("SELECT id FROM appeals ORDER BY id").all().map((r) => r.id), [3, 9]);
-  assert.equal(fresh.prepare("SELECT seq FROM sqlite_sequence WHERE name = 'appeals'").get().seq, 40);
-  assert.equal(fresh.prepare("SELECT count(*) AS n FROM sqlite_sequence WHERE name = '__appeals_keep__'").get().n, 0);
+  assert.equal(fresh.prepare("SELECT seq FROM sqlite_sequence WHERE name = 'appeals'").get()?.seq, 40);
+  assert.equal(fresh.prepare("SELECT count(*) AS n FROM sqlite_sequence WHERE name = '__appeals_keep__'").get()?.n, 0);
 });
 
 test("0100: legacy hold backfill is NULL-safe and idempotent (run twice, one hold per target)", () => {
@@ -104,18 +121,18 @@ test("0100: legacy hold backfill is NULL-safe and idempotent (run twice, one hol
 });
 
 test("0100: arms the reset with the ban-id watermark; bans stay AUTOINCREMENT with no id reuse", () => {
-  const row = db.prepare("SELECT * FROM mod_v4_reset").get();
+  const row = one(db.prepare("SELECT * FROM mod_v4_reset").get(), "reset");
   assert.equal(row.id, 1);
   assert.equal(row.completed_at, null);
   assert.equal(typeof row.legacy_max_ban_id, "number");
-  assert.match(db.prepare("SELECT sql FROM sqlite_master WHERE name = 'bans'").get().sql, /AUTOINCREMENT/);
+  assert.match(String(db.prepare("SELECT sql FROM sqlite_master WHERE name = 'bans'").get()?.sql), /AUTOINCREMENT/);
   const ins = () => Number(db.prepare("INSERT INTO bans (user_id, reason, created_at) VALUES (?, 'r', ?)").run(member, now()).lastInsertRowid);
   const a = ins(); const b = ins();
   db.prepare("DELETE FROM bans WHERE id = ?").run(b);
   const c = ins();
   assert.ok(c > b && b > a);
-  const seq = db.prepare("SELECT seq FROM sqlite_sequence WHERE name = 'bans'").get().seq;
-  assert.ok(seq >= db.prepare("SELECT max(id) AS m FROM bans").get().m);
+  const seq = db.prepare("SELECT seq FROM sqlite_sequence WHERE name = 'bans'").get()?.seq;
+  assert.ok(Number(seq) >= Number(db.prepare("SELECT max(id) AS m FROM bans").get()?.m));
   assert.throws(() => db.prepare("INSERT INTO mod_v4_reset (id, legacy_max_ban_id, cutoff, armed_at) VALUES (2, 0, 0, 0)").run());
 });
 
@@ -153,12 +170,12 @@ test("warning: opens with a public id, snapshot, points and a mod-log row; off-l
   const p = seedPost(db, { authorId: member, body: "rude words" });
   const res = await open({ userId: member, outcome: "warning", infractions: [{ reason: "harassment", severity: "light", contentKind: "post", contentId: p }], moderatorNote: "be nice" });
   assert.equal(res.status, 201);
-  const { case: kase } = await res.json();
+  const { case: kase } = await json(res);
   assert.match(kase.id, /^[0-9A-F]{10}$/);
-  assert.equal(kase.infractions[0].snapshot, "rude words");
+  assert.equal(kase.infractions[0]?.snapshot, "rude words");
   assert.equal(kase.points, 1);
   assert.equal(visibility(p), "public"); // a warning doesn't remove content unless asked
-  assert.equal(db.prepare("SELECT action FROM mod_case_events WHERE case_id = ?").get(caseRow(kase.id).id).action, "open");
+  assert.equal(db.prepare("SELECT action FROM mod_case_events WHERE case_id = ?").get(Number(caseRow(kase.id).id))?.action, "open");
   const off = await open({ userId: other, outcome: "ban", hours: 48, infractions: [{ reason: "spam", severity: "light" }] });
   assert.equal(off.status, 400);
   const withNote = await open({ userId: other, outcome: "ban", hours: 48, infractions: [{ reason: "spam", severity: "light" }], staffNote: "repeat offender" });
@@ -175,16 +192,16 @@ test("ban case: writes a bans row carrying case_id, drops sessions; desk Unban o
   const s = forgeSession(db, member);
   const res = await open({ userId: member, outcome: "ban", hours: 24, infractions: [{ reason: "spam", severity: "moderate" }] });
   assert.equal(res.status, 201);
-  const { case: kase } = await res.json();
+  const { case: kase } = await json(res);
   const row = caseRow(kase.id);
-  const ban = db.prepare("SELECT * FROM bans WHERE id = ?").get(row.ban_id);
+  const ban = one(db.prepare("SELECT * FROM bans WHERE id = ?").get(row.ban_id ?? null), "ban");
   assert.equal(ban.case_id, row.id);
   assert.equal(ban.revoked_at, null);
   assert.equal((await call(env, "/api/me", { session: s })).status === 200, false);
   const unban = await call(env, `/api/admin/users/${member}/bans`, { method: "DELETE", body: { reason: "oops" }, session: staff });
   assert.equal(unban.status, 200);
   assert.equal(caseRow(kase.id).status, "overturned");
-  assert.notEqual(db.prepare("SELECT revoked_at FROM bans WHERE id = ?").get(row.ban_id).revoked_at, null);
+  assert.notEqual(db.prepare("SELECT revoked_at FROM bans WHERE id = ?").get(Number(row.ban_id))?.revoked_at, null);
 });
 
 // ---- removal: restorable and hard-deleted content -----------------------------------
@@ -193,66 +210,66 @@ test("removal of a post: case hold, hidden, points, no ban, no write block, no a
   const p = seedPost(db, { authorId: member, body: "buy now" });
   const res = await open(removal("post", p));
   assert.equal(res.status, 201);
-  const { case: kase } = await res.json();
+  const { case: kase } = await json(res);
   assert.equal(visibility(p), "hidden");
   assert.equal(liveHolds(p).length, 1);
-  assert.equal(liveHolds(p)[0].holder_kind, "case");
+  assert.equal(liveHolds(p)[0]?.holder_kind, "case");
   const row = caseRow(kase.id);
   assert.equal(row.ban_id, null);
   assert.equal(row.expires_at, null);
   assert.equal(row.removed_content, 1);
-  assert.equal(db.prepare("SELECT count(*) AS n FROM bans WHERE user_id = ?").get(member).n, 0);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM bans WHERE user_id = ?").get(member)?.n, 0);
   assert.equal(await activePoints(env.FORUM_DB, member, now()), 1);
   // No write block, no acknowledgement needed.
   const s = forgeSession(db, member);
   const post = await call(env, "/api/posts", { method: "POST", body: { body: "still here", board: "general" }, session: s });
   assert.notEqual(post.status, 403);
-  const mine = await (await call(env, "/api/me/cases", { session: s })).json();
+  const mine = await json(await call(env, "/api/me/cases", { session: s }));
   assert.equal(mine.blockingWarning, null);
   assert.deepEqual(mine.notices, [kase.id]);
-  assert.equal(mine.cases[0].infractions[0].reason, "spam");
-  assert.equal(mine.cases[0].infractions[0].snapshot, "buy now");
-  assert.equal(mine.cases[0].staffNote, undefined);
+  assert.equal(mine.cases[0]?.infractions[0]?.reason, "spam");
+  assert.equal(mine.cases[0]?.infractions[0]?.snapshot, "buy now");
+  assert.equal(mine.cases[0]?.staffNote, undefined);
   // Appeal, then a human approves it.
   const appeal = await call(env, `/api/me/cases/${kase.id}/appeal`, { method: "POST", body: { body: "it was a joke" }, session: s });
   assert.equal(appeal.status, 201);
-  const appealId = db.prepare("SELECT id FROM appeals WHERE case_id = ?").get(row.id).id;
+  const appealId = Number(db.prepare("SELECT id FROM appeals WHERE case_id = ?").get(Number(row.id))?.id);
   const decided = await call(env, `/api/admin/appeals/${appealId}/approve`, { method: "POST", body: {}, session: staff });
   assert.equal(decided.status, 200);
   assert.equal(caseRow(kase.id).status, "overturned");
   assert.equal(visibility(p), "public");
   assert.equal(liveHolds(p).length, 0);
   assert.equal(await activePoints(env.FORUM_DB, member, now()), 0);
-  const after = await (await call(env, "/api/me/cases", { session: s })).json();
-  assert.equal(after.cases[0].status, "overturned");
-  assert.equal(after.cases[0].appeal.status, "approved");
-  assert.equal(after.cases[0].effects[0].skipped, null);
+  const after = await json(await call(env, "/api/me/cases", { session: s }));
+  assert.equal(after.cases[0]?.status, "overturned");
+  assert.equal(after.cases[0]?.appeal.status, "approved");
+  assert.equal(after.cases[0]?.effects[0]?.skipped, null);
 });
 
 test("removal of a post held by someone else: overturn clears the case but the post stays hidden (held_by_other)", async () => {
   const p = seedPost(db, { authorId: member, body: "x" });
-  const first = (await (await open(removal("post", p))).json()).case;
+  const first = (await json(await open(removal("post", p)))).case;
   // A second, independent staff hide on the same post.
   db.prepare("INSERT INTO mod_holds (target_kind, target_id, holder_kind, holder_id, created_at) VALUES ('post', ?, 'staff', ?, ?)").run(p, admin2, now());
   const res = await overturn(first.id);
   assert.equal(res.status, 200);
-  const body = await res.json();
-  assert.equal(body.skipped[0].reason, "held_by_other");
+  const body = await json(res);
+  assert.equal(body.skipped[0]?.reason, "held_by_other");
   assert.equal(visibility(p), "hidden");
-  const staffView = await (await call(env, `/api/admin/cases/${first.id}`, { session: staff })).json();
-  assert.equal(staffView.case.effects[0].skipped, "held_by_other");
+  const staffView = await json(await call(env, `/api/admin/cases/${first.id}`, { session: staff }));
+  assert.equal(staffView.case.effects[0]?.skipped, "held_by_other");
   assert.equal(caseRow(first.id).status, "overturned");
 });
 
 test("two cases on one post: overturning one keeps it hidden; an edited post is skipped as changed_since", async () => {
   const p = seedPost(db, { authorId: member, body: "x" });
-  const a = (await (await open(removal("post", p))).json()).case;
-  const b = (await (await open({ userId: member, outcome: "warning", removeContent: true, infractions: [{ reason: "spam", severity: "light", contentKind: "post", contentId: p }], staffNote: "n" })).json()).case;
+  const a = (await json(await open(removal("post", p)))).case;
+  const b = (await json(await open({ userId: member, outcome: "warning", removeContent: true, infractions: [{ reason: "spam", severity: "light", contentKind: "post", contentId: p }], staffNote: "n" }))).case;
   await overturn(a.id);
   assert.equal(visibility(p), "hidden");
   db.prepare("UPDATE posts SET edited_at = ? WHERE id = ?").run(now() + 5, p);
-  const res = await (await overturn(b.id)).json();
-  assert.equal(res.skipped[0].reason, "changed_since");
+  const res = await json(await overturn(b.id));
+  assert.equal(res.skipped[0]?.reason, "changed_since");
   assert.equal(visibility(p), "hidden");
 });
 
@@ -260,57 +277,57 @@ test("a case plus a legacy hold: the overturn leaves it hidden", async () => {
   const p = seedPost(db, { authorId: member, body: "x" });
   db.prepare("UPDATE posts SET visibility = 'hidden' WHERE id = ?").run(p);
   db.prepare("INSERT INTO mod_holds (target_kind, target_id, holder_kind, holder_id, created_at) VALUES ('post', ?, 'legacy', NULL, ?)").run(p, now());
-  const kase = (await (await open({ userId: member, outcome: "warning", removeContent: true, infractions: [{ reason: "spam", severity: "light", contentKind: "post", contentId: p }] })).json()).case;
+  const kase = (await json(await open({ userId: member, outcome: "warning", removeContent: true, infractions: [{ reason: "spam", severity: "light", contentKind: "post", contentId: p }] }))).case;
   await overturn(kase.id);
   assert.equal(visibility(p), "hidden");
 });
 
 for (const [kind, table, insert] of [
-  ["lobby", "chat_messages", (u) => db.prepare("INSERT INTO chat_messages (user_id, body, created_at) VALUES (?, 'lobby spam', ?)").run(u, now())],
-  ["wall", "wall_posts", (u) => db.prepare("INSERT INTO wall_posts (owner_id, author_id, body, created_at) VALUES (?, ?, 'lobby spam', ?)").run(other, u, now())],
-]) {
+  ["lobby", "chat_messages", (u: number) => db.prepare("INSERT INTO chat_messages (user_id, body, created_at) VALUES (?, 'lobby spam', ?)").run(u, now())],
+  ["wall", "wall_posts", (u: number) => db.prepare("INSERT INTO wall_posts (owner_id, author_id, body, created_at) VALUES (?, ?, 'lobby spam', ?)").run(other, u, now())],
+] as [string, string, (u: number) => { lastInsertRowid: number | bigint }][]) {
   test(`removal of a hard-deleted ${kind} message: not_restorable, no hold; approved appeal clears case and points, says it can't come back`, async () => {
     const id = Number(insert(member).lastInsertRowid);
     const res = await open(removal(kind, id));
     assert.equal(res.status, 201);
-    const { case: kase } = await res.json();
-    assert.equal(db.prepare(`SELECT count(*) AS n FROM ${table} WHERE id = ?`).get(id).n, 0);
-    assert.equal(db.prepare("SELECT count(*) AS n FROM mod_holds").get().n, 0);
-    const effect = db.prepare("SELECT * FROM mod_case_effects WHERE case_id = ?").get(caseRow(kase.id).id);
+    const { case: kase } = await json(res);
+    assert.equal(db.prepare(`SELECT count(*) AS n FROM ${table} WHERE id = ?`).get(id)?.n, 0);
+    assert.equal(db.prepare("SELECT count(*) AS n FROM mod_holds").get()?.n, 0);
+    const effect = one(db.prepare("SELECT * FROM mod_case_effects WHERE case_id = ?").get(caseRow(kase.id)["id"] ?? null), "effect");
     assert.equal(effect.kind, "remove_message");
     assert.equal(effect.hold_id, null);
     assert.equal(effect.before_value, "lobby spam");
     const s = forgeSession(db, member);
     assert.equal((await call(env, `/api/me/cases/${kase.id}/appeal`, { method: "POST", body: { body: "pls" }, session: s })).status, 201);
-    const appealId = db.prepare("SELECT id FROM appeals WHERE case_id = ?").get(caseRow(kase.id).id).id;
-    const decided = await (await call(env, `/api/admin/appeals/${appealId}/approve`, { method: "POST", body: {}, session: staff })).json();
-    assert.equal(decided.skipped[0].reason, "not_restorable");
-    assert.equal(db.prepare(`SELECT count(*) AS n FROM ${table}`).get().n, 0); // nothing recreated
+    const appealId = Number(db.prepare("SELECT id FROM appeals WHERE case_id = ?").get(Number(caseRow(kase.id).id))?.id);
+    const decided = await json(await call(env, `/api/admin/appeals/${appealId}/approve`, { method: "POST", body: {}, session: staff }));
+    assert.equal(decided.skipped[0]?.reason, "not_restorable");
+    assert.equal(db.prepare(`SELECT count(*) AS n FROM ${table}`).get()?.n, 0); // nothing recreated
     assert.equal(await activePoints(env.FORUM_DB, member, now()), 0);
     // Staff desk + mod log say it can't be recreated; snapshot kept.
-    const staffView = (await (await call(env, `/api/admin/cases/${kase.id}`, { session: staff })).json()).case;
-    assert.equal(staffView.effects[0].skipped, "not_restorable");
-    assert.equal(staffView.infractions[0].snapshot, "lobby spam");
-    assert.equal(staffView.events.at(-1).after.skipped[0].reason, "not_restorable");
+    const staffView = (await json(await call(env, `/api/admin/cases/${kase.id}`, { session: staff }))).case;
+    assert.equal(staffView.effects[0]?.skipped, "not_restorable");
+    assert.equal(staffView.infractions[0]?.snapshot, "lobby spam");
+    assert.equal(staffView.events.at(-1)?.after.skipped[0]?.reason, "not_restorable");
     // Member history: appeal approved, case overturned, no claim it's back.
-    const mine = (await (await call(env, "/api/me/cases", { session: s })).json()).cases[0];
+    const mine = (await json(await call(env, "/api/me/cases", { session: s }))).cases[0] ?? assert.fail("case");
     assert.equal(mine.status, "overturned");
     assert.equal(mine.appeal.status, "approved");
-    assert.equal(mine.effects[0].skipped, "not_restorable");
-    assert.equal(mine.infractions[0].snapshot, "lobby spam");
-    const note = db.prepare("SELECT label FROM notifications WHERE user_id = ? ORDER BY id DESC LIMIT 1").get(member).label;
-    assert.match(note, /can't bring back a deleted message/);
+    assert.equal(mine.effects[0]?.skipped, "not_restorable");
+    assert.equal(mine.infractions[0]?.snapshot, "lobby spam");
+    const note = db.prepare("SELECT label FROM notifications WHERE user_id = ? ORDER BY id DESC LIMIT 1").get(member)?.label;
+    assert.match(String(note), /can't bring back a deleted message/);
   });
 }
 
 test("a removal with both a post and a lobby message restores the post and reports the message not_restorable", async () => {
   const p = seedPost(db, { authorId: member, body: "x" });
   const m = Number(db.prepare("INSERT INTO chat_messages (user_id, body, created_at) VALUES (?, 'y', ?)").run(member, now()).lastInsertRowid);
-  const kase = (await (await open({ userId: member, outcome: "removal", infractions: [
+  const kase = (await json(await open({ userId: member, outcome: "removal", infractions: [
     { reason: "spam", severity: "light", contentKind: "post", contentId: p },
     { reason: "spam", severity: "light", contentKind: "lobby", contentId: m },
-  ] })).json()).case;
-  const res = await (await overturn(kase.id)).json();
+  ] }))).case;
+  const res = await json(await overturn(kase.id));
   assert.equal(visibility(p), "public");
   assert.deepEqual(res.skipped.map((s) => s.reason), ["not_restorable"]);
 });
@@ -328,25 +345,25 @@ test("removal needs content; DMs only when reported", async () => {
 
 test("amend: removal -> ban writes the case's ban row; ban -> warning revokes it and adds the gate; reason + before/after logged", async () => {
   const p = seedPost(db, { authorId: member, body: "x" });
-  const kase = (await (await open(removal("post", p))).json()).case;
+  const kase = (await json(await open(removal("post", p)))).case;
   const noReason = await call(env, `/api/admin/cases/${kase.id}/amend`, { method: "POST", body: { outcome: "ban", hours: 24 }, session: staff });
   assert.equal(noReason.status, 400);
   const toBan = await call(env, `/api/admin/cases/${kase.id}/amend`, { method: "POST", body: { outcome: "ban", hours: 24, reason: "worse than it looked" }, session: staff });
   assert.equal(toBan.status, 200);
   const banId = caseRow(kase.id).ban_id;
   assert.ok(banId);
-  assert.equal(db.prepare("SELECT case_id FROM bans WHERE id = ?").get(banId).case_id, caseRow(kase.id).id);
+  assert.equal(db.prepare("SELECT case_id FROM bans WHERE id = ?").get(banId)?.case_id, caseRow(kase.id).id);
   assert.equal(liveHolds(p).length, 1); // holds stay with the case
   const toWarn = await call(env, `/api/admin/cases/${kase.id}/amend`, { method: "POST", body: { outcome: "warning", reason: "too harsh" }, session: staff });
   assert.equal(toWarn.status, 200);
-  assert.notEqual(db.prepare("SELECT revoked_at FROM bans WHERE id = ?").get(banId).revoked_at, null);
+  assert.notEqual(db.prepare("SELECT revoked_at FROM bans WHERE id = ?").get(banId)?.revoked_at, null);
   const s = forgeSession(db, member);
   assert.equal((await call(env, "/api/chat", { method: "POST", body: { body: "hi" }, session: s })).status, 403);
-  const events = db.prepare("SELECT action, reason, before_json, after_json FROM mod_case_events WHERE case_id = ? AND action = 'amend'").all(caseRow(kase.id).id);
+  const events = db.prepare("SELECT action, reason, before_json, after_json FROM mod_case_events WHERE case_id = ? AND action = 'amend'").all(Number(caseRow(kase.id).id));
   assert.equal(events.length, 2);
-  assert.equal(JSON.parse(events[1].before_json).outcome, "ban");
-  assert.equal(JSON.parse(events[1].after_json).outcome, "warning");
-  assert.equal(events[1].reason, "too harsh");
+  assert.equal(JSON.parse(String(events[1]?.["before_json"])).outcome, "ban");
+  assert.equal(JSON.parse(String(events[1]?.["after_json"])).outcome, "warning");
+  assert.equal(events[1]?.reason, "too harsh");
 });
 
 // ---- AutoMod ----------------------------------------------------------------------
@@ -355,33 +372,33 @@ test("AutoMod hide -> exactly one removal case; old payload defaults: 'other' co
   const p = seedPost(db, { authorId: member, body: "spam" });
   const res = await automod({ type: "post", id: p, action: "hide", reason: "link farm" });
   assert.equal(res.status, 200);
-  const { caseId } = await res.json();
+  const { caseId } = await json(res);
   const row = caseRow(caseId);
   assert.equal(row.outcome, "removal");
   assert.equal(row.source, "automod");
   assert.equal(row.moderator_note, "link farm");
-  const inf = db.prepare("SELECT * FROM mod_infractions WHERE case_id = ?").get(row.id);
+  const inf = one(db.prepare("SELECT * FROM mod_infractions WHERE case_id = ?").get(row["id"] ?? null), "infraction");
   assert.equal(inf.reason, "other");
   assert.equal(inf.details, "link farm");
   assert.equal(inf.severity, "light");
-  assert.equal((await (await automod({ type: "post", id: p, action: "hide", reason: "again" })).json()).already, true);
-  assert.equal(db.prepare("SELECT count(*) AS n FROM mod_cases").get().n, 1);
+  assert.equal((await json(await automod({ type: "post", id: p, action: "hide", reason: "again" }))).already, true);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM mod_cases").get()?.n, 1);
 });
 
 test("AutoMod ban over 24h: pending_review with a provisional 24h ban; the suggestion is never enforced; expiry leaves it pending", async () => {
   const res = await automod({ type: "profile", id: member, action: "ban", reason: "raid", ban_hours: 720, category: "harassment", severity: "severe" });
   assert.equal(res.status, 200);
-  const body = await res.json();
+  const body = await json(res);
   assert.equal(body.pendingReview, true);
   assert.equal(body.banHours, 24);
   const row = caseRow(body.caseId);
   assert.equal(row.status, "pending_review");
   assert.equal(row.suggested_hours, 720);
-  const ban = db.prepare("SELECT * FROM bans WHERE id = ?").get(row.ban_id);
-  assert.ok(ban.expires_at - ban.created_at <= 24 * 3600);
+  const ban = one(db.prepare("SELECT * FROM bans WHERE id = ?").get(row["ban_id"] ?? null), "ban");
+  assert.ok(Number(ban["expires_at"]) - Number(ban["created_at"]) <= 24 * 3600);
   assert.equal(await activePoints(env.FORUM_DB, member, now()), 0); // pending counts zero
   // The provisional ban runs out; nothing touches the case.
-  db.prepare("UPDATE bans SET expires_at = ? WHERE id = ?").run(now() - 1, row.ban_id);
+  db.prepare("UPDATE bans SET expires_at = ? WHERE id = ?").run(now() - 1, Number(row.ban_id));
   assert.equal(caseRow(body.caseId).status, "pending_review");
   // Staff confirm the suggestion: a new 720h ban from the original created_at.
   const confirm = await call(env, `/api/admin/cases/${body.caseId}/confirm`, { method: "POST", body: { reason: "confirmed" }, session: staff });
@@ -395,12 +412,12 @@ test("AutoMod ban over 24h: pending_review with a provisional 24h ban; the sugge
 test("AutoMod warn -> a warning case that blocks writes until acknowledged; unknown actions still 400", async () => {
   const res = await automod({ type: "profile", id: member, action: "warn", reason: "tone it down" });
   assert.equal(res.status, 200);
-  const { caseId } = await res.json();
+  const { caseId } = await json(res);
   assert.equal(caseRow(caseId).outcome, "warning");
   const s = forgeSession(db, member);
   const blocked = await call(env, "/api/chat", { method: "POST", body: { body: "hi" }, session: s });
   assert.equal(blocked.status, 403);
-  assert.equal((await blocked.json()).code, "warning_unacknowledged");
+  assert.equal((await json(blocked)).code, "warning_unacknowledged");
   assert.equal((await call(env, `/api/me/cases/${caseId}/acknowledge`, { method: "POST", body: {}, session: s })).status, 200);
   assert.notEqual((await call(env, "/api/chat", { method: "POST", body: { body: "hi" }, session: s })).status, 403);
   assert.equal((await automod({ type: "profile", id: member, action: "mute", reason: "x" })).status, 400);
@@ -408,8 +425,8 @@ test("AutoMod warn -> a warning case that blocks writes until acknowledged; unkn
 
 // ---- the warning gate -------------------------------------------------------------
 
-async function warn(userId = member) {
-  return (await (await open({ userId, outcome: "warning", infractions: [{ reason: "spam", severity: "light" }] })).json()).case.id;
+async function warn(userId = member): Promise<string> {
+  return (await json(await open({ userId, outcome: "warning", infractions: [{ reason: "spam", severity: "light" }] }))).case.id;
 }
 
 test("warning gate: publishing and contacting routes answer 403 warning_unacknowledged and write nothing", async () => {
@@ -421,7 +438,7 @@ test("warning gate: publishing and contacting routes answer 403 warning_unacknow
   db.prepare("INSERT INTO dm_group_members (group_id, user_id, joined_at) VALUES (5, ?, ?), (5, ?, ?)").run(member, now(), other, now());
   await warn();
   const s = forgeSession(db, member);
-  const routes = [
+  const routes: [string, string, unknown][] = [
     ["POST", "/api/posts", { body: "new", board: "general" }],
     ["PATCH", `/api/posts/${own}`, { body: "edited" }],
     ["POST", `/api/posts/${p}/replies`, { body: "reply" }],
@@ -436,15 +453,15 @@ test("warning gate: publishing and contacting routes answer 403 warning_unacknow
     ["PUT", "/api/me/status", { text: "hi" }],
   ];
   const counts = () => ["posts", "chat_messages", "dm_messages", "dm_group_messages", "wall_posts", "dm_threads", "dm_groups"]
-    .map((table) => db.prepare(`SELECT count(*) AS n FROM ${table}`).get().n).join(",");
+    .map((table) => db.prepare(`SELECT count(*) AS n FROM ${table}`).get()?.n).join(",");
   const before = counts();
   for (const [method, path, body] of routes) {
     const res = await call(env, path, { method, body, session: s });
     assert.equal(res.status, 403, `${method} ${path}`);
-    assert.equal((await res.json()).code, "warning_unacknowledged", `${method} ${path}`);
+    assert.equal((await json(res)).code, "warning_unacknowledged", `${method} ${path}`);
   }
   assert.equal(counts(), before);
-  assert.equal(db.prepare("SELECT bio FROM users WHERE id = ?").get(member).bio, "");
+  assert.equal(db.prepare("SELECT bio FROM users WHERE id = ?").get(member)?.bio, "");
 });
 
 test("warning gate: reading, reports, blocks, follows, poll votes and DM reactions stay allowed", async () => {
@@ -456,13 +473,13 @@ test("warning gate: reading, reports, blocks, follows, poll votes and DM reactio
   const m = Number(db.prepare("INSERT INTO dm_messages (thread_id, user_id, body, created_at) VALUES (?, ?, 'yo', ?)").run(t, other, now()).lastInsertRowid);
   await warn();
   const s = forgeSession(db, member);
-  const notWarned = async (res, label) => {
-    if (res.status === 403) assert.notEqual((await res.json()).code, "warning_unacknowledged", label);
+  const notWarned = async (res: Response, label: string) => {
+    if (res.status === 403) assert.notEqual((await json(res)).code, "warning_unacknowledged", label);
   };
   await notWarned(await call(env, "/api/posts?board=general", { session: s }), "read");
   const vote = await call(env, `/api/posts/${p}/poll`, { method: "PUT", body: { optionId: 1 }, session: s });
   await notWarned(vote, "poll vote");
-  assert.equal(db.prepare("SELECT count(*) AS n FROM poll_votes WHERE user_id = ?").get(member).n, 1);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM poll_votes WHERE user_id = ?").get(member)?.n, 1);
   const follow = await call(env, "/api/users/member2/follow", { method: "POST", body: {}, session: s });
   await notWarned(follow, "follow");
   assert.ok(follow.status < 300, "follow " + follow.status);
@@ -472,7 +489,7 @@ test("warning gate: reading, reports, blocks, follows, poll votes and DM reactio
   await notWarned(react, "dm reaction");
   if (react.status !== 404) {
     assert.ok(react.status < 300, "reaction " + react.status);
-    assert.equal(db.prepare("SELECT count(*) AS n FROM dm_message_reactions WHERE user_id = ?").get(member).n, 1);
+    assert.equal(db.prepare("SELECT count(*) AS n FROM dm_message_reactions WHERE user_id = ?").get(member)?.n, 1);
   }
   const report = await call(env, `/api/posts/${p}/report`, { method: "POST", body: { reason: "spam" }, session: s });
   await notWarned(report, "report");
@@ -485,7 +502,7 @@ test("warning: appeal allowed before acknowledging; an open appeal doesn't lift 
   const s = forgeSession(db, member);
   assert.equal((await call(env, `/api/me/cases/${id}/appeal`, { method: "POST", body: { body: "wasn't me" }, session: s })).status, 201);
   assert.equal((await call(env, "/api/chat", { method: "POST", body: { body: "hi" }, session: s })).status, 403);
-  const appealId = db.prepare("SELECT id FROM appeals WHERE case_id = ?").get(caseRow(id).id).id;
+  const appealId = Number(db.prepare("SELECT id FROM appeals WHERE case_id = ?").get(Number(caseRow(id).id))?.id);
   assert.equal((await call(env, `/api/admin/appeals/${appealId}/approve`, { method: "POST", body: {}, session: staff })).status, 200);
   assert.notEqual((await call(env, "/api/chat", { method: "POST", body: { body: "hi" }, session: s })).status, 403);
 });
@@ -508,9 +525,9 @@ test("Restore: own staff hold releases; another moderator's hold needs a tick an
     .run(p, admin, now(), p, admin2, now());
   const first = await call(env, "/api/admin/posts/unhide", { method: "POST", body: { ids: [p] }, session: staff });
   assert.equal(first.status, 409);
-  const { stillHeld } = await first.json();
-  assert.equal(stillHeld[0].holds[0].holderId, admin2);
-  const otherHold = stillHeld[0].holds[0].id;
+  const { stillHeld } = await json(first);
+  assert.equal(stillHeld[0]?.holds[0]?.holderId, admin2);
+  const otherHold = stillHeld[0]?.holds[0]?.id;
   assert.equal((await call(env, "/api/admin/posts/unhide", { method: "POST", body: { ids: [p], release: [otherHold] }, session: staff })).status, 400);
   const ok = await call(env, "/api/admin/posts/unhide", { method: "POST", body: { ids: [p], release: [otherHold], reason: "agreed with them" }, session: staff });
   assert.equal(ok.status, 200);
@@ -520,7 +537,7 @@ test("Restore: own staff hold releases; another moderator's hold needs a tick an
   // A case hold can't be ticked away.
   const q = seedPost(db, { authorId: member, body: "y" });
   await open(removal("post", q));
-  const caseHold = liveHolds(q)[0].id;
+  const caseHold = liveHolds(q)[0]?.id;
   const res = await call(env, "/api/admin/posts/unhide", { method: "POST", body: { ids: [q], release: [caseHold], reason: "x" }, session: staff });
   assert.equal(res.status, 409);
   assert.equal(visibility(q), "hidden");
@@ -532,8 +549,8 @@ test("hide paths write holds: hide-recent writes the moderator's staff hold", as
   assert.equal(res.status, 200);
   const holds = liveHolds(p);
   assert.equal(holds.length, 1);
-  assert.equal(holds[0].holder_kind, "staff");
-  assert.equal(holds[0].holder_id, admin);
+  assert.equal(holds[0]?.holder_kind, "staff");
+  assert.equal(holds[0]?.holder_id, admin);
 });
 
 // ---- the reset script ---------------------------------------------------------------
@@ -559,34 +576,34 @@ test("reset: revokes only legacy bans at or below the watermark; closes their ap
   const later = Number(db.prepare("INSERT INTO bans (user_id, reason, created_at) VALUES (?, 'new', ?)").run(other, now()).lastInsertRowid);
   db.prepare("INSERT INTO banned_ips (ip_hash, ban_id, created_at) VALUES ('shared', ?, ?)").run(later, now());
   const third = await seedUser(db, { username: "member3" });
-  const kase = (await (await open({ userId: third, outcome: "ban", hours: 24, infractions: [{ reason: "spam", severity: "moderate" }] })).json()).case;
-  const caseBan = caseRow(kase.id).ban_id;
+  const kase = (await json(await open({ userId: third, outcome: "ban", hours: 24, infractions: [{ reason: "spam", severity: "moderate" }] }))).case;
+  const caseBan = Number(caseRow(kase.id).ban_id);
   runReset();
-  assert.equal(db.prepare("SELECT revocation_reason FROM bans WHERE id = ?").get(legacy).revocation_reason, "v4 reset");
-  assert.equal(db.prepare("SELECT revoked_at FROM bans WHERE id = ?").get(later).revoked_at, null);
-  assert.equal(db.prepare("SELECT revoked_at FROM bans WHERE id = ?").get(caseBan).revoked_at, null);
+  assert.equal(db.prepare("SELECT revocation_reason FROM bans WHERE id = ?").get(legacy)?.revocation_reason, "v4 reset");
+  assert.equal(db.prepare("SELECT revoked_at FROM bans WHERE id = ?").get(later)?.revoked_at, null);
+  assert.equal(db.prepare("SELECT revoked_at FROM bans WHERE id = ?").get(caseBan)?.revoked_at, null);
   assert.deepEqual(db.prepare("SELECT ip_hash, ban_id FROM banned_ips ORDER BY ip_hash").all().map((r) => [r.ip_hash, r.ban_id]), [["shared", later]]);
-  assert.equal(db.prepare("SELECT status FROM appeals WHERE ban_id = ?").get(legacy).status, "closed");
-  assert.notEqual(db.prepare("SELECT completed_at FROM mod_v4_reset").get().completed_at, null);
+  assert.equal(db.prepare("SELECT status FROM appeals WHERE ban_id = ?").get(legacy)?.status, "closed");
+  assert.notEqual(db.prepare("SELECT completed_at FROM mod_v4_reset").get()?.completed_at, null);
   // Rerun: a no-op.
   const newer = Number(db.prepare("INSERT INTO bans (user_id, reason, created_at) VALUES (?, 'x', ?)").run(member, now()).lastInsertRowid);
   db.prepare("UPDATE mod_v4_reset SET legacy_max_ban_id = ? ").run(newer);
   runReset();
-  assert.equal(db.prepare("SELECT revoked_at FROM bans WHERE id = ?").get(newer).revoked_at, null);
+  assert.equal(db.prepare("SELECT revoked_at FROM bans WHERE id = ?").get(newer)?.revoked_at, null);
 });
 
 test("reset: not armed = no-op; a forced failure leaves no changes and completed_at NULL", () => {
   const legacy = Number(db.prepare("INSERT INTO bans (user_id, reason, created_at) VALUES (?, 'old', ?)").run(member, now()).lastInsertRowid);
   db.prepare("DELETE FROM mod_v4_reset").run();
   runReset();
-  assert.equal(db.prepare("SELECT revoked_at FROM bans WHERE id = ?").get(legacy).revoked_at, null);
+  assert.equal(db.prepare("SELECT revoked_at FROM bans WHERE id = ?").get(legacy)?.revoked_at, null);
   db.prepare("INSERT INTO mod_v4_reset (id, legacy_max_ban_id, cutoff, armed_at) VALUES (1, ?, ?, ?)").run(legacy, now(), now());
   const sql = readFileSync(new URL("../docs/sql/moderation-v4-reset.sql", import.meta.url), "utf8") + "\nINSERT INTO no_such_table VALUES (1);";
   db.exec("BEGIN");
   assert.throws(() => { for (const statement of splitSql(sql)) db.exec(statement); });
   db.exec("ROLLBACK");
-  assert.equal(db.prepare("SELECT revoked_at FROM bans WHERE id = ?").get(legacy).revoked_at, null);
-  assert.equal(db.prepare("SELECT completed_at FROM mod_v4_reset").get().completed_at, null);
+  assert.equal(db.prepare("SELECT revoked_at FROM bans WHERE id = ?").get(legacy)?.revoked_at, null);
+  assert.equal(db.prepare("SELECT completed_at FROM mod_v4_reset").get()?.completed_at, null);
 });
 
 test("the reset script is never wired into migrations, package scripts or workflows", () => {
@@ -599,11 +616,11 @@ test("the reset script is never wired into migrations, package scripts or workfl
 
 test("two cases on one post: once both are overturned and nothing else holds it, the post comes back", async () => {
   const p = seedPost(db, { authorId: member, body: "x" });
-  const a = (await (await open(removal("post", p))).json()).case;
-  const b = (await (await open(removal("post", p))).json()).case;
+  const a = (await json(await open(removal("post", p)))).case;
+  const b = (await json(await open(removal("post", p)))).case;
   await overturn(a.id);
   assert.equal(visibility(p), "hidden");
-  const res = await (await overturn(b.id)).json();
+  const res = await json(await overturn(b.id));
   assert.deepEqual(res.skipped, []);
   assert.equal(liveHolds(p).length, 0);
   assert.equal(visibility(p), "public");
@@ -613,7 +630,7 @@ test("a staff hide, then a case, then Restore, then the overturn: the post comes
   const p = seedPost(db, { authorId: member, body: "x" });
   await call(env, `/api/admin/users/${member}/hide-recent`, { method: "POST", body: { count: 1 }, session: staff });
   assert.equal(visibility(p), "hidden");
-  const kase = (await (await open(removal("post", p))).json()).case;
+  const kase = (await json(await open(removal("post", p)))).case;
   const restore = await call(env, "/api/admin/posts/unhide", { method: "POST", body: { ids: [p] }, session: staff });
   assert.equal(restore.status, 409);
   assert.equal(visibility(p), "hidden");
@@ -623,48 +640,48 @@ test("a staff hide, then a case, then Restore, then the overturn: the post comes
 
 test("a direct overturn settles the case's pending appeal, so the queue never holds a dead one", async () => {
   const p = seedPost(db, { authorId: member, body: "x" });
-  const kase = (await (await open(removal("post", p))).json()).case;
+  const kase = (await json(await open(removal("post", p)))).case;
   const s = forgeSession(db, member);
   assert.equal((await call(env, `/api/me/cases/${kase.id}/appeal`, { method: "POST", body: { body: "pls" }, session: s })).status, 201);
   assert.equal((await overturn(kase.id)).status, 200);
-  const appeal = db.prepare("SELECT status, decided_by FROM appeals WHERE case_id = ?").get(caseRow(kase.id).id);
+  const appeal = one(db.prepare("SELECT status, decided_by FROM appeals WHERE case_id = ?").get(caseRow(kase.id)["id"] ?? null), "appeal");
   assert.equal(appeal.status, "approved");
   assert.equal(appeal.decided_by, admin);
 });
 
 test("approving an appeal on a case that is already overturned settles the appeal instead of erroring", async () => {
   const p = seedPost(db, { authorId: member, body: "x" });
-  const kase = (await (await open(removal("post", p))).json()).case;
+  const kase = (await json(await open(removal("post", p)))).case;
   const row = caseRow(kase.id);
-  db.prepare("INSERT INTO appeals (user_id, case_id, kind, body, status, created_at) VALUES (?, ?, 'case', 'pls', 'pending', ?)").run(member, row.id, now());
-  db.prepare("UPDATE mod_cases SET status = 'overturned', overturned_at = ? WHERE id = ?").run(now(), row.id);
-  const appealId = db.prepare("SELECT id FROM appeals WHERE case_id = ?").get(row.id).id;
+  db.prepare("INSERT INTO appeals (user_id, case_id, kind, body, status, created_at) VALUES (?, ?, 'case', 'pls', 'pending', ?)").run(member, Number(row.id), now());
+  db.prepare("UPDATE mod_cases SET status = 'overturned', overturned_at = ? WHERE id = ?").run(now(), Number(row.id));
+  const appealId = Number(db.prepare("SELECT id FROM appeals WHERE case_id = ?").get(Number(row.id))?.id);
   const res = await call(env, `/api/admin/appeals/${appealId}/approve`, { method: "POST", body: {}, session: staff });
   assert.equal(res.status, 200);
-  assert.equal(db.prepare("SELECT status FROM appeals WHERE id = ?").get(appealId).status, "approved");
+  assert.equal(db.prepare("SELECT status FROM appeals WHERE id = ?").get(appealId)?.status, "approved");
 });
 
 test("an appeal whose overturn fails stays pending (the decision and the overturn commit together)", async () => {
   const p = seedPost(db, { authorId: member, body: "x" });
-  const kase = (await (await open(removal("post", p))).json()).case;
+  const kase = (await json(await open(removal("post", p)))).case;
   const row = caseRow(kase.id);
-  db.prepare("INSERT INTO appeals (user_id, case_id, kind, body, status, created_at) VALUES (?, ?, 'case', 'pls', 'pending', ?)").run(member, row.id, now());
-  const appealId = db.prepare("SELECT id FROM appeals WHERE case_id = ?").get(row.id).id;
+  db.prepare("INSERT INTO appeals (user_id, case_id, kind, body, status, created_at) VALUES (?, ?, 'case', 'pls', 'pending', ?)").run(member, Number(row.id), now());
+  const appealId = Number(db.prepare("SELECT id FROM appeals WHERE case_id = ?").get(Number(row.id))?.id);
   // Force the overturn batch to fail: the mod-log insert trips this trigger.
   db.exec("CREATE TRIGGER boom BEFORE INSERT ON mod_case_events WHEN NEW.action = 'appeal_approve' BEGIN SELECT RAISE(ABORT, 'boom'); END");
   const res = await call(env, `/api/admin/appeals/${appealId}/approve`, { method: "POST", body: {}, session: staff });
   assert.equal(res.status >= 500, true);
-  assert.equal(db.prepare("SELECT status FROM appeals WHERE id = ?").get(appealId).status, "pending");
+  assert.equal(db.prepare("SELECT status FROM appeals WHERE id = ?").get(appealId)?.status, "pending");
   assert.equal(caseRow(kase.id).status, "active");
 });
 
 test("ban screen: a case re-banned after an amend can't be appealed twice, and says so instead of a 500", async () => {
   const banned = await seedUser(db, { username: "member3", password: "correct horse battery" });
   const res = await open({ userId: banned, outcome: "ban", hours: 24, infractions: [{ reason: "spam", severity: "moderate" }] });
-  const { case: kase } = await res.json();
+  const { case: kase } = await json(res);
   const appeal = () => call(env, "/api/appeals", { method: "POST", body: { username: "member3", password: "correct horse battery", body: "pls" }, headers: { Origin: "https://wempos-forum.com" } });
   assert.equal((await appeal()).status, 201);
-  const amend = (body) => call(env, `/api/admin/cases/${kase.id}/amend`, { method: "POST", body, session: staff });
+  const amend = (body: unknown) => call(env, `/api/admin/cases/${kase.id}/amend`, { method: "POST", body, session: staff });
   assert.equal((await amend({ outcome: "warning", reason: "softer" })).status, 200);
   assert.equal((await amend({ outcome: "ban", hours: 48, reason: "no wait" })).status, 200);
   assert.equal((await appeal()).status, 409);
@@ -675,6 +692,6 @@ test("a case can't attach or remove a group DM message (no report path, so it st
   const id = Number(db.prepare("INSERT INTO dm_group_messages (group_id, user_id, body, created_at) VALUES (1, ?, 'private words', ?)").run(member, now()).lastInsertRowid);
   const res = await open(removal("group_dm", id));
   assert.equal(res.status, 404);
-  assert.equal(db.prepare("SELECT count(*) AS n FROM dm_group_messages WHERE id = ?").get(id).n, 1);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM dm_group_messages WHERE id = ?").get(id)?.n, 1);
   assert.equal(db.prepare("SELECT count(*) AS n FROM mod_infractions WHERE content_snapshot = 'private words'").get()?.n ?? 0, 0);
 });

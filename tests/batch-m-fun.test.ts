@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Batch M: Fun extras. Pins the vendored libraries byte for byte and their
 // REUSE licensing, the one settings panel (every toggle ON without saved preferences), and
 // for each effect: nothing loads while its toggle is off, reduced motion
@@ -30,12 +29,13 @@ import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import * as constants from "../constants.ts";
-import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
+import { asFake, type FakeDocument, FakeNode, makeFakeDocument, toDom } from "./helpers/fake-dom.ts";
 import { vendorLicense, vendorPin, vendorUrl } from "#client/vendor-cdn.js";
 
 const ROOT = new URL("../", import.meta.url);
-const read = (path) => readFileSync(new URL(path, ROOT), "utf8");
-const sha256 = (path) => createHash("sha256").update(readFileSync(new URL(path, ROOT))).digest("hex");
+const need = <T>(value: T | null | undefined, what = "value"): T => value ?? assert.fail(what);
+const read = (path: string) => readFileSync(new URL(path, ROOT), "utf8");
+const sha256 = (path: string) => createHash("sha256").update(readFileSync(new URL(path, ROOT))).digest("hex");
 
 const settings = await import("#client/fun/settings.js");
 const loader = await import("#client/fun/loader.js");
@@ -51,24 +51,27 @@ const { SETTINGS_GROUPS } = await import("#client/settings-groups.js");
 
 // ---------------------------------------------------------------- helpers
 
-const memoryStorage = (seed = {}) => {
+const memoryStorage = (seed: Record<string, string> = {}) => {
   const map = new Map(Object.entries(seed));
   return {
-    getItem: (key) => (map.has(key) ? map.get(key) : null),
-    setItem: (key, value) => map.set(key, String(value)),
-    removeItem: (key) => map.delete(key),
-    key: (index) => [...map.keys()][index] ?? null,
+    getItem: (key: string) => map.get(key) ?? null,
+    setItem: (key: string, value: unknown) => { map.set(key, String(value)); },
+    removeItem: (key: string) => { map.delete(key); },
+    key: (index: number) => [...map.keys()][index] ?? null,
     get length() { return map.size; },
     dump: () => Object.fromEntries(map),
   };
 };
-const blockedStorage = {
+const blockedStorage: Storage = {
   getItem() { throw new Error("blocked"); },
   setItem() { throw new Error("blocked"); },
   removeItem() { throw new Error("blocked"); },
+  key() { throw new Error("blocked"); },
+  clear() { throw new Error("blocked"); },
+  get length(): number { throw new Error("blocked"); },
 };
 const fakeWin = ({ reduced = false, fine = true } = {}) => ({
-  matchMedia: (query) => ({
+  matchMedia: (query: string) => ({
     matches: query.includes("reduced-motion") ? reduced : query.includes("pointer: fine") ? fine : false,
   }),
 });
@@ -78,12 +81,12 @@ const allOn = () => memoryStorage({
 const allOff = () => memoryStorage({
   [settings.FUN_STORAGE_KEY]: JSON.stringify(Object.fromEntries(settings.FUN_KEYS.map((key) => [key, false]))),
 });
-const onlyOn = (key) => memoryStorage({ [settings.FUN_STORAGE_KEY]: JSON.stringify({ [key]: true }) });
+const onlyOn = (key: string) => memoryStorage({ [settings.FUN_STORAGE_KEY]: JSON.stringify({ [key]: true }) });
 
 // A loader that records every library request and hands back stubs.
-const recordingLoader = (libs = {}) => {
-  const calls = [];
-  const load = async (name) => {
+const recordingLoader = (libs: Record<string, unknown> = {}) => {
+  const calls: string[] = [];
+  const load = async (name: string) => {
     calls.push(name);
     if (!(name in libs)) throw new Error("unexpected library " + name);
     return libs[name];
@@ -91,21 +94,31 @@ const recordingLoader = (libs = {}) => {
   return { calls, load };
 };
 
-const makeDoc = () => {
+type Listener = (event: unknown) => void;
+type TestDoc = FakeDocument & {
+  body: FakeNode;
+  head: FakeNode;
+  addEventListener: (type: string, listener: Listener) => void;
+  removeEventListener: (type: string, listener: Listener) => void;
+  fire: (type: string, event: unknown) => void;
+  listenerCount: (type: string) => number;
+};
+const makeDoc = (): TestDoc => {
   const body = new FakeNode("body");
   const head = new FakeNode("head");
   const doc = makeFakeDocument({ body, head });
-  const listeners = {};
-  doc.addEventListener = (type, listener) => { (listeners[type] ??= []).push(listener); };
-  doc.removeEventListener = (type, listener) => {
+  const listeners: Record<string, Listener[]> = {};
+  doc.addEventListener = (type: string, listener: Listener) => { (listeners[type] ??= []).push(listener); };
+  doc.removeEventListener = (type: string, listener: Listener) => {
     listeners[type] = (listeners[type] ?? []).filter((entry) => entry !== listener);
   };
-  doc.fire = (type, event) => (listeners[type] ?? []).forEach((listener) => listener(event));
-  doc.listenerCount = (type) => (listeners[type] ?? []).length;
-  return doc;
+  doc.fire = (type: string, event: unknown) => (listeners[type] ?? []).forEach((listener) => listener(event));
+  doc.listenerCount = (type: string) => (listeners[type] ?? []).length;
+  return doc as TestDoc;
 };
 
-const env = (overrides = {}) => ({
+// Client fun modules take DOM-typed envs; the fakes cross over here.
+const env = (overrides: Record<string, unknown> = {}): never => ({
   doc: makeDoc(),
   win: fakeWin(),
   storage: allOff(),
@@ -114,13 +127,14 @@ const env = (overrides = {}) => ({
   userId: 7,
   now: () => 1_000_000,
   ...overrides,
-});
+}) as never;
 
-const badgeRoot = (total) => {
+const badgeTree = (total: number) => {
   const root = new FakeNode("main");
-  root.append(createNextBadge(makeFakeDocument(), total));
+  root.append(asFake(createNextBadge(toDom(makeFakeDocument()), total)));
   return root;
 };
+const badgeRoot = (total: number) => toDom(badgeTree(total));
 
 const VENDORED = {
   "public/js/vendor/confetti.browser.js": "canvas-confetti 1.9.4",
@@ -132,7 +146,7 @@ const VENDORED = {
   "public/js/vendor/matter.min.js": "matter-js 0.20.0",
   "public/js/vendor/signature_pad.umd.min.js": "signature_pad 5.1.9",
 };
-const VENDOR_SHA256 = {
+const VENDOR_SHA256: Record<string, string> = {
   "public/js/vendor/confetti.browser.js": "49f4bcbc56e7ceb5c3d25d13db1d0da965b6cd1c8a54a707bb055be0685b0a95",
   "public/js/vendor/lottie_light.min.js": "9588432bec30c8ef8200bac4a67d8aaad881047bc2a6c9fa624d90ec96402410",
   "public/js/vendor/vanilla-tilt.min.js": "de6fa8d3f40dbae2726a72f7d1ae46bb0588267af05355bef1d128f737f4a282",
@@ -169,7 +183,7 @@ test("vendor-cdn.js pins each fun library with its upstream license", () => {
 });
 
 test("no audio, Lottie JSON or sprite assets ship for the extras (sounds are synthesised)", () => {
-  const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
+  const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
     entry.isDirectory() ? walk(join(dir, entry.name)) : [join(dir, entry.name)]);
   const assets = walk(new URL("public/", ROOT).pathname).filter((file) => /\.(mp3|wav|ogg|m4a|aac|flac)$/i.test(file));
   assert.deepEqual(assets, []);
@@ -178,7 +192,7 @@ test("no audio, Lottie JSON or sprite assets ship for the extras (sounds are syn
 test("fun modules only name /js/vendor/ paths, each pinned in vendor-cdn.js (no raw CDN URL, no fetch)", () => {
   const dir = new URL("public/js/fun/", ROOT).pathname;
   // v5.86: recursive (fun/saturday-fools/ holds the weekly gag modules).
-  for (const name of readdirSync(dir, { recursive: true }).filter((entry) => entry.endsWith(".js"))) {
+  for (const name of readdirSync(dir, { recursive: true, encoding: "utf8" }).filter((entry) => entry.endsWith(".js"))) {
     const source = readFileSync(join(dir, name), "utf8");
     assert.doesNotMatch(source, /["'`]https?:\/\/(?!www\.gnu\.org)/, name);
     assert.doesNotMatch(source, /\bfetch\(|XMLHttpRequest|getUserMedia/, name);
@@ -205,14 +219,14 @@ test("the caps live in constants.ts and the client mirrors them exactly", () => 
 
 test("the vendor loader adds one pinned, SRI-checked classic script per library, once, and resolves its global", async () => {
   const doc = makeDoc();
-  const win = {};
-  const load = loader.createVendorLoader(doc, win);
+  const win: { VanillaTilt?: unknown } = {};
+  const load = loader.createVendorLoader(toDom(doc), win as never);
   const first = load("vanillaTilt");
   const again = load("vanillaTilt");
   assert.equal(doc.head.children.length, 1, "one script tag however often it is asked for");
-  const script = doc.head.children[0];
+  const script = doc.head.children[0] ?? assert.fail("script");
   assert.equal(script.getAttribute("src"), vendorUrl("/js/vendor/vanilla-tilt.min.js"));
-  assert.equal(script.getAttribute("integrity"), vendorPin("/js/vendor/vanilla-tilt.min.js").integrity);
+  assert.equal(script.getAttribute("integrity"), vendorPin("/js/vendor/vanilla-tilt.min.js")?.integrity);
   assert.equal(script.getAttribute("crossorigin"), "anonymous");
   win.VanillaTilt = { init() {} };
   script.dispatch("load", {});
@@ -261,8 +275,8 @@ test("writeFunSetting stores one key without mutating the previous settings obje
 test("the Fun extras panel: unsaved preferences show checked switches, save changes, and show the reduced-motion note", () => {
   const storage = memoryStorage();
   const doc = makeFakeDocument();
-  let seen = null;
-  const panel = settings.createFunExtrasPanel(doc, storage, { win: fakeWin(), onChange: (value) => { seen = value; } });
+  let seen: Record<string, boolean> | null = null;
+  const panel = asFake(settings.createFunExtrasPanel(toDom(doc), storage, { win: fakeWin() as never, onChange: (value) => { seen = value; } }));
   assert.match(panel.className, /\bpanel\b/);
   assert.equal(panel.querySelector("p.fun-extras-help"), null,
     "the outdated help text is not rendered");
@@ -270,17 +284,18 @@ test("the Fun extras panel: unsaved preferences show checked switches, save chan
   assert.equal(boxes.length, settings.FUN_KEYS.length);
   for (const box of boxes) assert.equal(box.checked, true, box.dataset.funKey + " defaults on");
   assert.deepEqual(storage.dump(), {}, "rendering stores nothing");
-  boxes[0].checked = false;
-  boxes[0].dispatch("change", {});
-  assert.equal(seen.confetti, false);
+  const firstBox = boxes[0] ?? assert.fail("switch");
+  firstBox.checked = false;
+  firstBox.dispatch("change", {});
+  assert.equal(need(seen as Record<string, boolean> | null).confetti, false);
   assert.equal(settings.isFunOn("confetti", storage), false);
   assert.equal(panel.querySelector(".fun-extras-reduced"), null);
-  const still = settings.createFunExtrasPanel(doc, storage, { win: fakeWin({ reduced: true }) });
+  const still = settings.createFunExtrasPanel(toDom(doc), storage, { win: fakeWin({ reduced: true }) as never });
   assert.ok(still.querySelector(".fun-extras-reduced"));
 });
 
 test("the panel has its own fun stuff settings tab and the hub renders it", () => {
-  assert.ok(SETTINGS_GROUPS.find((group) => group.key === "fun").panelTitleKeys.includes("fun.title"));
+  assert.ok(SETTINGS_GROUPS.find((group) => group.key === "fun")?.panelTitleKeys.includes("fun.title"));
   const feed = read("public/js/routes/feed.js");
   assert.match(feed, /createFunExtrasPanel\(document, storage/);
 });
@@ -302,7 +317,7 @@ test("with every extra off, a full enhance pass loads nothing and touches no sto
   const recorder = recordingLoader();
   const storage = allOff();
   const before = storage.dump();
-  const root = badgeRoot(25);
+  const root = badgeTree(25);
   const intro = new FakeNode("section");
   intro.className = "personal-intro";
   const h1 = new FakeNode("h1");
@@ -312,7 +327,7 @@ test("with every extra off, a full enhance pass loads nothing and touches no sto
   label.className = "role-badge";
   root.append(intro, label);
   const doc = makeDoc();
-  await fun.enhanceFunView(root, env({ doc, storage, load: recorder.load }));
+  await fun.enhanceFunView(toDom(root), env({ doc, storage, load: recorder.load }));
   assert.deepEqual(recorder.calls, []);
   assert.deepEqual(storage.dump(), before, "the enhance pass does not touch preferences");
   assert.equal(h1.textContent, "Hello");
@@ -325,7 +340,7 @@ test("the moving styles live in public/fun.css, linked once and only by an enabl
   await fun.enhanceFunView(new FakeNode("main"), env({ doc, storage: onlyOn("heroType") }));
   await fun.enhanceFunView(new FakeNode("main"), env({ doc, storage: onlyOn("heroType") }));
   assert.equal(doc.head.children.length, 1);
-  assert.equal(doc.head.children[0].getAttribute("href"), loader.FUN_STYLESHEET);
+  assert.equal(doc.head.children[0]?.getAttribute("href"), loader.FUN_STYLESHEET);
   assert.equal(loader.FUN_STYLESHEET, "/fun.css");
   assert.match(read("public/fun.css"), /@media \(prefers-reduced-motion: reduce\)/);
 });
@@ -367,32 +382,33 @@ test("confetti off: nothing loads and nothing is remembered", async () => {
 // ---------------------------------------------------------------- Lottie + tilt
 
 test("badge art: Lottie (SVG renderer) plays once; reduced motion shows the first frame; tilt only for a fine pointer", async () => {
-  const animations = [];
+  type LottieOptions = { renderer?: string; loop?: boolean; autoplay?: boolean };
+  const animations: { options: LottieOptions; stopped: unknown }[] = [];
   const lottie = {
-    loadAnimation: (options) => {
-      const animation = { options, stopped: null, goToAndStop(frame) { this.stopped = frame; } };
+    loadAnimation: (options: LottieOptions) => {
+      const animation = { options, stopped: null as unknown, goToAndStop(frame: unknown) { animation.stopped = frame; } };
       animations.push(animation);
       return animation;
     },
   };
-  const tilted = [];
-  const VanillaTilt = { init: (element, options) => tilted.push({ element, options }) };
+  const tilted: { element: unknown; options: unknown }[] = [];
+  const VanillaTilt = { init: (element: unknown, options: unknown) => tilted.push({ element, options }) };
   const recorder = recordingLoader({ lottie, vanillaTilt: VanillaTilt });
   const storage = onlyOn("motion");
   const root = badgeRoot(25);
   await badgeArt.decorateBadges(root, env({ storage, load: recorder.load }));
   assert.equal(animations.length, 1);
-  assert.equal(animations[0].options.renderer, "svg");
-  assert.equal(animations[0].options.loop, false);
-  assert.equal(animations[0].options.autoplay, true);
+  assert.equal(animations[0]?.options.renderer, "svg");
+  assert.equal(animations[0]?.options.loop, false);
+  assert.equal(animations[0]?.options.autoplay, true);
   assert.equal(tilted.length, 1);
   await badgeArt.decorateBadges(root, env({ storage, load: recorder.load }));
   assert.equal(animations.length, 1, "decorated once per element");
 
   const still = recordingLoader({ lottie, vanillaTilt: VanillaTilt });
   await badgeArt.decorateBadges(badgeRoot(25), env({ storage, load: still.load, win: fakeWin({ reduced: true }) }));
-  assert.equal(animations[1].options.autoplay, false);
-  assert.equal(animations[1].stopped, 0, "first frame only");
+  assert.equal(animations[1]?.options.autoplay, false);
+  assert.equal(animations[1]?.stopped, 0, "first frame only");
   assert.deepEqual(still.calls, ["lottie"], "no tilt under reduced motion");
 
   const coarse = recordingLoader({ lottie, vanillaTilt: VanillaTilt });
@@ -412,8 +428,8 @@ test("labels: the staff-pick underline is gone with staff picks, and rough-notat
 // ---------------------------------------------------------------- hero
 
 test("hero: the headline types itself out with every letter already in place, then Splitting waves it; reduced motion keeps plain text", async () => {
-  const splits = [];
-  const Splitting = (options) => splits.push(options);
+  const splits: { target?: unknown }[] = [];
+  const Splitting = (options: { target?: unknown }) => splits.push(options);
   const recorder = recordingLoader({ splitting: Splitting });
   const storage = onlyOn("heroType");
   const root = new FakeNode("main");
@@ -425,10 +441,11 @@ test("hero: the headline types itself out with every letter already in place, th
   root.append(intro);
   // Site health 2026-12-17: the full headline is laid out from the first
   // frame (typed part, then the rest hidden), so typing never moves a letter.
-  const frames = [];
-  const wait = async (ms) => {
+  const frames: [string, string, string | undefined][] = [];
+  const wait = async (ms: number) => {
     assert.equal(ms, hero.TYPE_SPEED_MS);
-    const [typed, rest] = h1.children;
+    const typed = h1.children[0] ?? assert.fail("typed");
+    const rest = h1.children[1] ?? assert.fail("rest");
     frames.push([typed.textContent, rest.textContent, rest.style.visibility]);
   };
   await hero.typeHeroHeadline(root, env({ storage, load: recorder.load, wait }));
@@ -439,12 +456,12 @@ test("hero: the headline types itself out with every letter already in place, th
   for (const [typed, rest] of frames) assert.equal(typed + rest, "Hi 👋", "the whole headline is always laid out");
   assert.equal(h1.getAttribute("aria-label"), "Hi 👋", "screen readers get the whole headline at once");
   assert.equal(h1.children.length, 1);
-  const [typed] = h1.children;
+  const typed = h1.children[0] ?? assert.fail("typed");
   assert.equal(typed.className, "fun-hero-type fun-hero-wave");
   assert.equal(typed.textContent, "Hi 👋");
   assert.equal(typed.getAttribute("aria-hidden"), "true");
   assert.equal(splits.length, 1);
-  assert.equal(splits[0].target, typed);
+  assert.equal(splits[0]?.target, typed);
 
   const still = recordingLoader();
   const plainRoot = new FakeNode("main");
@@ -463,8 +480,8 @@ test("hero: the headline types itself out with every letter already in place, th
 
 test("sounds: an explicitly disabled toggle stays silent; enabling it plays one synthesised chime", async () => {
   const played = [];
-  const zzfxModule = { zzfx: (...parameters) => played.push(parameters) };
-  const importModule = async (src) => { assert.equal(src, loader.ZZFX_MODULE); return zzfxModule; };
+  const zzfxModule = { zzfx: (...parameters: unknown[]) => played.push(parameters) };
+  const importModule = async (src: string) => { assert.equal(src, loader.ZZFX_MODULE); return zzfxModule; };
   assert.equal(await sounds.chimeForUnread(0, 3, env({ storage: allOff(), importModule })), false, "explicitly disabled");
   const storage = onlyOn("sounds");
   let clock = 10_000;
@@ -478,7 +495,7 @@ test("sounds: an explicitly disabled toggle stays silent; enabling it plays one 
 });
 
 test("noteUnreadCount seeds on the first count and only chimes on a later rise", async () => {
-  const calls = [];
+  const calls: [number, number][] = [];
   const watcher = fun.createUnreadWatcher((previous, next) => { calls.push([previous, next]); return Promise.resolve(false); });
   watcher(2);
   watcher(2);
@@ -488,7 +505,7 @@ test("noteUnreadCount seeds on the first count and only chimes on a later rise",
 
 // ---------------------------------------------------------------- easter eggs
 
-const konami = (doc, target = new FakeNode("body")) => {
+const konami = (doc: TestDoc, target = new FakeNode("body")) => {
   for (const key of eggs.KONAMI) doc.fire("keydown", { key, target });
 };
 
@@ -500,22 +517,22 @@ test("easter eggs: no listener while off; the Konami code starts the toy only wh
   off();
   assert.equal(doc.listenerCount("keydown"), 0, "removable");
 
-  const started = [];
+  const started: string[] = [];
   const uninstall = eggs.installEasterEggs(env({ doc, storage: allOff(), start: () => started.push("party") }));
   konami(doc);
-  assert.deepEqual(started, [], "toggle off: the code does nothing");
+  assert.deepEqual(started, [] as string[], "toggle off: the code does nothing");
   uninstall();
 
   const onStorage = onlyOn("easterEggs");
   const reduced = eggs.installEasterEggs(env({ doc, storage: onStorage, win: fakeWin({ reduced: true }), start: () => started.push("party") }));
   konami(doc);
-  assert.deepEqual(started, [], "reduced motion: nothing moves");
+  assert.deepEqual(started, [] as string[], "reduced motion: nothing moves");
   reduced();
 
   const live = eggs.installEasterEggs(env({ doc, storage: onStorage, start: () => started.push("party") }));
   const field = new FakeNode("textarea");
   konami(doc, field);
-  assert.deepEqual(started, [], "typing in a field never triggers it");
+  assert.deepEqual(started, [] as string[], "typing in a field never triggers it");
   konami(doc);
   assert.deepEqual(started, ["party"]);
   live();
@@ -523,14 +540,14 @@ test("easter eggs: no listener while off; the Konami code starts the toy only wh
 });
 
 test("the party (Matter gravity toy + cursor trail) is capped, closes on Close or Escape and cleans up", async () => {
-  const log = [];
+  const log: string[] = [];
   const body = () => ({});
   const Matter = {
     Engine: { create: () => ({ world: {} }), clear: () => log.push("engine.clear") },
     Render: { create: () => ({ canvas: null }), run: () => log.push("render.run"), stop: () => log.push("render.stop") },
     Runner: { create: () => ({}), run: () => log.push("runner.run"), stop: () => log.push("runner.stop") },
     Bodies: { rectangle: body, circle: body },
-    Composite: { add: (world, bodies) => log.push("add:" + bodies.length), clear: () => log.push("world.clear") },
+    Composite: { add: (world: unknown, bodies: unknown[]) => log.push("add:" + bodies.length), clear: () => log.push("world.clear") },
   };
   const cursoreffects = { fairyDustCursor: () => ({ destroy: () => log.push("cursor.destroy") }) };
   const recorder = recordingLoader({ matter: Matter, cursorEffects: cursoreffects });
@@ -555,9 +572,9 @@ test("no Oneko sprite ships (its sprite art carries no AGPL-compatible licence)"
 
 test("sketch: no composer button while off; on, the button loads signature_pad only after a click", async () => {
   const doc = makeDoc();
-  assert.equal(sketch.createSketchButton(doc, env({ doc })), null);
-  const recorder = recordingLoader({ signaturePad: function SignaturePad() { this.isEmpty = () => true; this.clear = () => {}; } });
-  const button = sketch.createSketchButton(doc, env({ doc, storage: onlyOn("sketch"), load: recorder.load }));
+  assert.equal(sketch.createSketchButton(toDom(doc), env({ doc })), null);
+  const recorder = recordingLoader({ signaturePad: class SignaturePad { isEmpty = () => true; clear = () => {}; } });
+  const button = sketch.createSketchButton(toDom(doc), env({ doc, storage: onlyOn("sketch"), load: recorder.load }));
   assert.ok(button);
   assert.equal(button.type, "button");
   assert.deepEqual(recorder.calls, [], "nothing loads until the member asks");
@@ -567,12 +584,12 @@ test("sketch: no composer button while off; on, the button loads signature_pad o
 
 test("a finished sketch becomes one PNG File handed to the existing pending-attachment path", async () => {
   const blob = { size: 10, type: "image/png" };
-  const files = [];
-  const file = await sketch.sketchToFile({ toBlob: (callback, type) => { assert.equal(type, "image/png"); callback(blob); } },
-    class { constructor(parts, name, options) { Object.assign(this, { parts, name, options }); } });
+  const files: { name?: string; options?: { type?: string } }[] = [];
+  const file = await sketch.sketchToFile({ toBlob: (callback: (blob: unknown) => void, type: string) => { assert.equal(type, "image/png"); callback(blob); } },
+    class { constructor(parts: unknown, name: string, options: unknown) { Object.assign(this, { parts, name, options }); } } as never);
   files.push(file);
-  assert.equal(files[0].name, sketch.SKETCH_FILE_NAME);
-  assert.equal(files[0].options.type, "image/png");
+  assert.equal(files[0]?.name, sketch.SKETCH_FILE_NAME);
+  assert.equal(files[0]?.options?.type, "image/png");
   assert.match(sketch.SKETCH_FILE_NAME, /\.png$/);
 });
 
@@ -591,7 +608,7 @@ test("every fun.* key is one contiguous block in en.json and present in every lo
   const keys = Object.keys(en);
   const funKeys = keys.filter((key) => key.startsWith("fun."));
   assert.ok(funKeys.length >= 10);
-  const first = keys.indexOf(funKeys[0]);
+  const first = keys.indexOf(funKeys[0] ?? "");
   assert.deepEqual(keys.slice(first, first + funKeys.length), funKeys, "one contiguous block");
   for (const name of readdirSync(dir)) {
     const table = JSON.parse(readFileSync(new URL(name, dir), "utf8"));

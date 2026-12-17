@@ -93,7 +93,7 @@ test("the page lists exactly the tools a guest gets from tools/list", async () =
     body: { jsonrpc: "2.0", id: 1, method: "tools/list", params: {} },
   });
   assert.equal(response.status, 200);
-  const names = ((await response.json()) as { result: { tools: { name: string }[] } }).result.tools.map((tool) => tool.name).sort();
+  const names = (await response.json<{ result: { tools: { name: string }[] } }>()).result.tools.map((tool) => tool.name).sort();
   assert.deepEqual(MCP_SETUP_TOOLS.map(([name]) => name).sort(), names);
 });
 

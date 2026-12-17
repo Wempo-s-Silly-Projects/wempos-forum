@@ -76,13 +76,13 @@ test("a path target redirects with 301 and keeps the visitor's query", async () 
   const { env, owner } = await setup();
   const made = await add(env, owner, { from: "t/old-topic/12/", path: "/boards/general" });
   assert.equal(made.status, 201, await made.clone().text());
-  assert.deepEqual(((await made.json()) as { permalink: unknown }).permalink, { from: "/t/old-topic/12", to: { kind: "path", value: "/boards/general" } });
+  assert.deepEqual((await made.json<{ permalink: unknown }>()).permalink, { from: "/t/old-topic/12", to: { kind: "path", value: "/boards/general" } });
   const res = await call(env, "/t/old-topic/12?page=2&sort=old");
   assert.equal(res.status, 301);
   assert.equal(res.headers.get("Location"), "/boards/general?page=2&sort=old");
   assert.equal(res.headers.get("Cache-Control"), "no-store");
   assert.equal((await add(env, owner, { from: "/t/q/1", path: "/about?x=1" })).status, 400);
-  const list = (await (await call(env, "/api/admin/permalinks", { session: owner.session })).json()) as { permalinks: unknown[] };
+  const list = await (await call(env, "/api/admin/permalinks", { session: owner.session })).json<{ permalinks: unknown[] }>();
   assert.equal(list.permalinks.length, 1);
 });
 

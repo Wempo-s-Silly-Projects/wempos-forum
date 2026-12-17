@@ -66,7 +66,7 @@ const mcpReply = async (w: World, postId: number) => {
       params: { name: "reply", arguments: { post_id: postId, body: "w553 agent attempt" } },
     }),
   });
-  const { result } = (await res.json()) as { result: { isError?: boolean; content: { text: string }[] } };
+  const { result } = await res.json<{ result: { isError?: boolean; content: { text: string }[] } }>();
   return { isError: result.isError, text: result.content[0]?.text };
 };
 
@@ -123,7 +123,7 @@ test("export: the locker's file has no thread-lock section and no lock reason (O
   const w = await world();
   const root = seedPost(w.db, { authorId: w.id.alice, body: "root" });
   lock(w, root);
-  const data = (await (await call(w.env, "/api/me/export", { session: w.session("boss") })).json()) as Record<string, unknown>;
+  const data = await (await call(w.env, "/api/me/export", { session: w.session("boss") })).json<Record<string, unknown>>();
   assert.ok(Array.isArray(data.threadSummaries));
   assert.ok(!/thread_?locks?/i.test(JSON.stringify(Object.keys(data))));
   assert.doesNotMatch(JSON.stringify(data), new RegExp(REASON_NEEDLE));

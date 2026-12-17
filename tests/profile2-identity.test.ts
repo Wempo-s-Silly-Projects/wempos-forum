@@ -335,14 +335,14 @@ test("PUT /api/me/profile-header stores a listed style, clears on empty, refuses
   const ok = await put("dots");
   assert.equal(ok.status, 200);
   assert.deepEqual(await ok.json(), { style: "dots" });
-  const profile = (await (await call(env, "/api/users/alice")).json()) as { profileHeader: string };
+  const profile = await (await call(env, "/api/users/alice")).json<{ profileHeader: string }>();
   assert.equal(profile.profileHeader, "dots");
   assert.equal((await put("<script>")).status, 400);
   assert.equal((await put(42)).status, 400);
   assert.equal((await put("")).status, 200);
   const row = env.__sqlite.prepare("SELECT * FROM profile_header_styles WHERE user_id = ?").get(id);
   assert.equal(row, undefined);
-  assert.equal(((await (await call(env, "/api/users/alice")).json()) as { profileHeader: string }).profileHeader, "");
+  assert.equal((await (await call(env, "/api/users/alice")).json<{ profileHeader: string }>()).profileHeader, "");
 });
 
 test("PUT /api/me/profile-header needs a signed-in member", async () => {

@@ -231,7 +231,7 @@ export async function startAnubis({ module, policy, env }: {
   go.env = { TARGET: " ", POLICY_FNAME: POLICY_PATH, ...env };
   const instance = await WebAssembly.instantiate(module, go.importObject);
   let exited = false;
-  go.run(instance).finally(() => {
+  void go.run(instance).finally(() => {
     exited = true;
   });
   let failure: unknown = new Error("Anubis did not start");

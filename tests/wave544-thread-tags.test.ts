@@ -85,11 +85,11 @@ test("GET /api/tags is public; staff create and delete; anon 401 and members 403
   assert.equal((await createTag(w, "news", "News", "alice")).status, 403);
   const created = await createTag(w, "news", "News");
   assert.equal(created.status, 201);
-  const tag = ((await created.json()) as { tag: { id: number; slug: string; label: string } }).tag;
+  const tag = (await created.json<{ tag: { id: number; slug: string; label: string } }>()).tag;
   assert.deepEqual({ slug: tag.slug, label: tag.label }, { slug: "news", label: "News" });
   const guest = await call(w.env, "/api/tags");
   assert.equal(guest.status, 200);
-  assert.deepEqual(((await guest.json()) as { tags: { slug: string }[] }).tags.map((row) => row.slug), ["news"]);
+  assert.deepEqual((await guest.json<{ tags: { slug: string }[] }>()).tags.map((row) => row.slug), ["news"]);
   const path = "/api/admin/tags/" + tag.id;
   assert.equal((await call(w.env, path, { method: "DELETE", headers: origin })).status, 401);
   assert.equal((await call(w.env, path, { method: "DELETE", session: w.session("alice") })).status, 403);
@@ -145,7 +145,7 @@ test("the author or staff set up to THREAD_TAG_MAX tags on a root; others are re
   assert.equal((await setTags(w, w.root, [a], "bob")).status, 403);
   const ok = await setTags(w, w.root, [a, b, c], "alice");
   assert.equal(ok.status, 200);
-  assert.deepEqual(((await ok.json()) as { tags: { slug: string }[] }).tags.map((tag) => tag.slug).sort(), ["alpha", "beta", "gamma"]);
+  assert.deepEqual((await ok.json<{ tags: { slug: string }[] }>()).tags.map((tag) => tag.slug).sort(), ["alpha", "beta", "gamma"]);
   assert.equal((await setTags(w, w.root, [a, b, c, d], "alice")).status, 400, "more than three");
   assert.equal((await setTags(w, w.root, [d], "boss")).status, 200, "staff may retag");
   assert.deepEqual(w.db.prepare("SELECT tag_id FROM thread_tags WHERE post_id = ?").all(w.root).map((row) => Number(row.tag_id)), [d]);
@@ -188,7 +188,7 @@ test("GET /api/posts/:id/tags shows a visible thread's chips; hidden and blocked
   tagOf(w, w.root, a);
   const guest = await call(w.env, "/api/posts/" + w.root + "/tags");
   assert.equal(guest.status, 200);
-  assert.deepEqual(((await guest.json()) as { tags: unknown[] }).tags, [{ id: a, slug: "alpha", label: "Alpha" }]);
+  assert.deepEqual((await guest.json<{ tags: unknown[] }>()).tags, [{ id: a, slug: "alpha", label: "Alpha" }]);
   const hidden = seedPost(w.db, { authorId: w.id.alice, body: "hidden", visibility: "hidden" });
   tagOf(w, hidden, a);
   assert.equal((await call(w.env, "/api/posts/" + hidden + "/tags")).status, 404);
@@ -211,12 +211,12 @@ test("the tag listing: unknown or malformed slug 404; FEED_PAGE_SIZE pages on th
   }
   const first = await call(w.env, "/api/tags/alpha/posts");
   assert.equal(first.status, 200);
-  const page1 = (await first.json()) as { tag: unknown; threads: { id: number }[]; nextBefore: number | null };
+  const page1 = await first.json<{ tag: unknown; threads: { id: number }[]; nextBefore: number | null }>();
   assert.deepEqual(page1.tag, { id: a, slug: "alpha", label: "Alpha" });
   assert.equal(page1.threads.length, FEED_PAGE_SIZE);
   assert.equal(page1.threads[0]?.id, ids[ids.length - 1], "newest first");
   assert.equal(page1.nextBefore, page1.threads[FEED_PAGE_SIZE - 1]?.id);
-  const second = (await (await call(w.env, "/api/tags/alpha/posts?before=" + page1.nextBefore)).json()) as { threads: { id: number }[]; nextBefore: number | null };
+  const second = await (await call(w.env, "/api/tags/alpha/posts?before=" + page1.nextBefore)).json<{ threads: { id: number }[]; nextBefore: number | null }>();
   assert.equal(second.threads.length, 5);
   assert.equal(second.nextBefore, null);
   const seen = new Set([...page1.threads, ...second.threads].map((thread) => thread.id));

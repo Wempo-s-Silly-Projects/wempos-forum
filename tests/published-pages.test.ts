@@ -68,7 +68,7 @@ test("staff publish, guests read the live post at its address", async () => {
   assert.deepEqual(await response.json(), { ok: true, slug: "house-rules" });
   const read = await page(env, "house-rules");
   assert.equal(read.status, 200);
-  const data = ((await read.json()) as { page: { postId: number; slug: string; body: string; title: string; author: { username: string } } }).page;
+  const data = (await read.json<{ page: { postId: number; slug: string; body: string; title: string; author: { username: string } } }>()).page;
   assert.equal(data.postId, post);
   assert.equal(data.slug, "house-rules");
   assert.equal(data.body, "our house rules\n\nbe kind, have fun.");
@@ -77,7 +77,7 @@ test("staff publish, guests read the live post at its address", async () => {
   assert.ok(!("by" in data), "who published it isn't sent");
   assert.deepEqual(await info(env, post), { slug: "house-rules", canPublish: false });
   env.__sqlite.prepare("UPDATE posts SET body = ? WHERE id = ?").run("rules v2", post);
-  assert.equal(((await (await page(env, "house-rules")).json()) as { page: { body: string } }).page.body, "rules v2", "always the live post");
+  assert.equal((await (await page(env, "house-rules")).json<{ page: { body: string } }>()).page.body, "rules v2", "always the live post");
 });
 
 test("members can't publish; replies and hidden posts can't get a page", async () => {
@@ -115,7 +115,7 @@ test("addresses: the shape is checked, taken ones refused, moving frees the old 
   assert.equal((await page(env, "house-rules")).status, 404, "the old address is gone");
   assert.equal((await page(env, "rules")).status, 200);
   assert.equal((await publish(env, admin, other, "house-rules")).status, 200, "and free to reuse");
-  assert.equal(((await (await page(env, "house-rules")).json()) as { page: { postId: number } }).page.postId, other);
+  assert.equal((await (await page(env, "house-rules")).json<{ page: { postId: number } }>()).page.postId, other);
   assert.equal((await page(env, "%E0%A4%A")).status, 404, "broken encoding");
 });
 

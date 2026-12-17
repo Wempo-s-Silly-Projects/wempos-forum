@@ -69,7 +69,7 @@ test("min and max username length narrow sign-up, with the real limits in the er
   const { env } = await setup({ min_username_length: 5, max_username_length: 8 });
   const short = await register(env, "abcd");
   assert.equal(short.status, 400);
-  assert.match(((await short.json()) as { error: string }).error, /5–8 characters/);
+  assert.match((await short.json<{ error: string }>()).error, /5–8 characters/);
   assert.equal((await register(env, "abcdefghi")).status, 400);
   assert.equal((await register(env, "abcde")).status, 201);
   assert.equal((await register(env, "abcdefgh")).status, 201);
@@ -86,7 +86,7 @@ test("reserved names, with * and any case, get the generic refusal", async () =>
   for (const name of ["admin", "ADMIN", "moderator", "mod", "helperbot"]) {
     const res = await register(env, name);
     assert.equal(res.status, 400, name);
-    assert.equal(((await res.json()) as { error: string }).error, "that username isn't allowed.", name);
+    assert.equal((await res.json<{ error: string }>()).error, "that username isn't allowed.", name);
   }
   assert.equal((await register(env, "admins")).status, 201, "an exact entry only matches itself");
   assert.equal((await register(env, "bots")).status, 201);

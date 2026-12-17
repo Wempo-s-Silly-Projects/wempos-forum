@@ -99,7 +99,7 @@ test("the export lists the caller's own uploads only (no GIF picks, never anothe
   const { env, db, alice, alicePost } = await seedUploads();
   const res = await call(env, "/api/me/export", { session: forgeSession(db, alice) });
   assert.equal(res.status, 200);
-  const data = (await res.json()) as { uploads: { id: string; postId: number; mime: string }[]; truncated: { uploads: boolean } };
+  const data = await res.json<{ uploads: { id: string; postId: number; mime: string }[]; truncated: { uploads: boolean } }>();
   assert.deepEqual(data.uploads.map((upload) => upload.id), [UUID_A]);
   assert.equal(data.uploads[0]?.postId, alicePost);
   assert.equal(data.uploads[0]?.mime, "image/png");

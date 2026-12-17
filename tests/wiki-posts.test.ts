@@ -42,7 +42,7 @@ const ROUTE = "/api/wiki-posts";
 const makeWiki = (env: TestEnv, who: Person, post: number) => call(env, `${ROUTE}?post=${post}`, { method: "PUT", session: who.session });
 const unWiki = (env: TestEnv, who: Person, post: number) => call(env, `${ROUTE}?post=${post}`, { method: "DELETE", session: who.session });
 const list = async (env: TestEnv, who: Person | null, ids: number[]) =>
-  (await call(env, `${ROUTE}?posts=${ids.join(",")}`, who ? { session: who.session } : {})).json() as Promise<{ wiki: number[]; canEdit: number[]; canToggle: number[] }>;
+  (await call(env, `${ROUTE}?posts=${ids.join(",")}`, who ? { session: who.session } : {})).json<{ wiki: number[]; canEdit: number[]; canToggle: number[] }>();
 const edit = (env: TestEnv, who: Person, post: number, body: unknown) => call(env, `/api/posts/${post}`, { method: "PATCH", session: who.session, body: { body } });
 const setting = (env: TestEnv, admin: Person, key: string, value: unknown) => call(env, "/api/admin/settings", { method: "PUT", session: admin.session, body: { key, value } });
 const bodyOf = (env: TestEnv, post: number) => ({ ...env.__sqlite.prepare("SELECT body, author_id FROM posts WHERE id = ?").get(post) });

@@ -658,7 +658,7 @@ export async function handlePostDetailRoute(request: Request, env: Env, url: URL
       scheduleViewIncrement(env, ctx, postId);
       row.view_count = Number(row.view_count || 0) + 1;
     }
-    scheduleAutoUnpin(env, ctx, request, row, viewer);
+    void scheduleAutoUnpin(env, ctx, request, row, viewer);
     // Depth annotation: this post is a root when parent_id is null, else a
     // level-1 reply; its direct replies are one level deeper.
     const detailDepth = row.parent_id ? 1 : 0;

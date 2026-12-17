@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 2026-11-21-40 F1 — the cross-route visibility regression. Waves 36
 // and 39 found leaks in OLD routes that diff-scoped reviews never re-read;
 // this sweep seeds one of each forbidden thing and asserts that NONE of it
@@ -46,25 +45,28 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { makeAssets, makeEnv } from "./helpers/d1.ts";
-import { call, forgeSession, now, seedBan, seedPost, seedUser, sha256 } from "./helpers/seed.ts";
+import { makeAssets, makeEnv, type TestEnv } from "./helpers/d1.ts";
+import { call, forgeSession, now, seedBan, seedPost, seedUser, sha256, type ForgedSession } from "./helpers/seed.ts";
 
-const TOKENS = { viewer: "sweep-viewer-token-0123456789abcdefghijk", zzblocker: "sweep-blocker-token-0123456789abcdefghi",
+type Member = "viewer" | "zzblocker" | "zzblocked";
+type Person = Member | "alice" | "zzbanned" | "zzghost" | "boss";
+type RouteOptions = { guestOnly?: boolean; markdown?: boolean; keepParticipantNames?: boolean };
+const TOKENS: Record<Member, string> = { viewer: "sweep-viewer-token-0123456789abcdefghijk", zzblocker: "sweep-blocker-token-0123456789abcdefghi",
   zzblocked: "sweep-blocked-token-0123456789abcdefghi" };
 const ALWAYS_FORBIDDEN = ["HIDDENROOTTXT", "UNDERHIDDENTXT", "BANNEDTXT", "zzbanned", "zzghost"];
-const SIDE_FORBIDDEN = { zzblocker: ["BLOCKEDTXT", "zzblocked"], zzblocked: ["BLOCKERTXT", "zzblocker"] };
+const SIDE_FORBIDDEN: Record<string, string[]> = { zzblocker: ["BLOCKEDTXT", "zzblocked"], zzblocked: ["BLOCKERTXT", "zzblocker"] };
 
 async function seedWorld() {
   const env = makeEnv({ AGENT_TOKENS: JSON.stringify(Object.fromEntries(
     Object.entries(TOKENS).map(([name, token]) => [sha256(token), name]))) });
   const db = env.__sqlite;
-  const id = {};
-  for (const name of ["viewer", "alice", "zzbanned", "zzblocker", "zzblocked", "zzghost"]) {
+  const id = {} as Record<Person, number>;
+  for (const name of ["viewer", "alice", "zzbanned", "zzblocker", "zzblocked", "zzghost"] as const) {
     id[name] = await seedUser(db, { username: name });
   }
   id.boss = await seedUser(db, { username: "boss", role: "admin" });
   const at = now();
-  const run = (sql, ...args) => Number(db.prepare(sql).run(...args).lastInsertRowid);
+  const run = (sql: string, ...args: (string | number | null)[]) => Number(db.prepare(sql).run(...args).lastInsertRowid);
 
   const publicRoot = seedPost(db, { authorId: id.alice, body: "zzsweep VISIBLEOKTXT public root" });
   const hiddenRoot = seedPost(db, { authorId: id.alice, body: "zzsweep HIDDENROOTTXT", visibility: "hidden" });
@@ -85,23 +87,23 @@ async function seedWorld() {
   // Reactions + poll votes by the banned member; a like from the blocked side.
   run("INSERT INTO reactions (post_id, user_id, value, created_at) VALUES (?, ?, 'like', ?)", publicRoot, id.zzbanned, at);
   // Wall posts on alice's wall; lobby lines; presence (banned + invisible).
-  for (const [author, body] of [[id.zzbanned, "BANNEDTXT wall"], [id.zzblocker, "BLOCKERTXT wall"], [id.zzblocked, "BLOCKEDTXT wall"]]) {
+  for (const [author, body] of [[id.zzbanned, "BANNEDTXT wall"], [id.zzblocker, "BLOCKERTXT wall"], [id.zzblocked, "BLOCKEDTXT wall"]] as [number, string][]) {
     run("INSERT INTO wall_posts (owner_id, author_id, body, created_at) VALUES (?, ?, ?, ?)", id.alice, author, body, at);
     run("INSERT INTO chat_messages (user_id, body, created_at) VALUES (?, ?, ?)", author, body.replace("wall", "lobby"), at);
   }
-  for (const [user, invisible] of [[id.zzbanned, 0], [id.zzghost, 1], [id.alice, 0]]) {
+  for (const [user, invisible] of [[id.zzbanned, 0], [id.zzghost, 1], [id.alice, 0]] as [number, number][]) {
     run("INSERT INTO presence (user_id, last_seen, invisible) VALUES (?, ?, ?)", user, at, invisible);
   }
   // Archive rows by the banned member and by each side of the pair.
   for (const [author, name, body] of [[id.zzbanned, "zzbanned", "BANNEDTXT archived"],
-    [id.zzblocker, "zzblocker", "BLOCKERTXT archived"], [id.zzblocked, "zzblocked", "BLOCKEDTXT archived"]]) {
+    [id.zzblocker, "zzblocker", "BLOCKERTXT archived"], [id.zzblocked, "zzblocked", "BLOCKEDTXT archived"]] as [number, string, string][]) {
     run("INSERT INTO post_archive (original_post_id, author_id, author_name, body, board, created_at, deleted_at, deleted_because, visibility) " +
       "VALUES (?, ?, ?, ?, 'general', ?, ?, 'post-delete', 'public')", 9000 + author, author, name, body, at, at);
   }
   // Notifications + bookmarks for each swept member, pointing at everything.
   const pointers = [[hiddenRoot, underHidden], [publicRoot, bannedReply], [publicRoot, blockerReply],
-    [publicRoot, blockedReply], [blockerReply, underBlocker], [blockedReply, underBlocked]];
-  for (const member of ["viewer", "zzblocker", "zzblocked"]) {
+    [publicRoot, blockedReply], [blockerReply, underBlocker], [blockedReply, underBlocked]] as [number, number][];
+  for (const member of ["viewer", "zzblocker", "zzblocked"] as const) {
     for (const [target, reply] of pointers) {
       run("INSERT INTO notifications (user_id, target_post_id, reply_id, created_at, label) VALUES (?, ?, ?, ?, 'mention')",
         id[member], target, reply, at);
@@ -111,12 +113,12 @@ async function seedWorld() {
     }
   }
   // DMs: the pair's own thread, and each swept member with the banned member.
-  const thread = (a, b) => run("INSERT INTO dm_threads (user_a, user_b, created_at, unread_a, unread_b) VALUES (?, ?, ?, 1, 1)",
+  const thread = (a: number, b: number) => run("INSERT INTO dm_threads (user_a, user_b, created_at, unread_a, unread_b) VALUES (?, ?, ?, 1, 1)",
     Math.min(a, b), Math.max(a, b), at);
   const pairThread = thread(id.zzblocker, id.zzblocked);
   run("INSERT INTO dm_messages (thread_id, user_id, body, created_at) VALUES (?, ?, 'BLOCKERTXT dm', ?)", pairThread, id.zzblocker, at);
   run("INSERT INTO dm_messages (thread_id, user_id, body, created_at) VALUES (?, ?, 'BLOCKEDTXT dm', ?)", pairThread, id.zzblocked, at);
-  for (const member of ["viewer", "zzblocker", "zzblocked"]) {
+  for (const member of ["viewer", "zzblocker", "zzblocked"] as const) {
     const t = thread(id[member], id.zzbanned);
     run("INSERT INTO dm_messages (thread_id, user_id, body, created_at) VALUES (?, ?, 'BANNEDTXT dm', ?)", t, id.zzbanned, at);
   }
@@ -124,8 +126,9 @@ async function seedWorld() {
 }
 
 // Every member-facing read: [path, { guestOnly, keepParticipantNames }].
-function routes(w, member) {
-  const list = [
+type World = Awaited<ReturnType<typeof seedWorld>>;
+function routes(w: World, member: Member | null) {
+  const list: [string, RouteOptions?][] = [
     ["/api/posts"], ["/api/posts?sort=new"], ["/api/posts?board=suggestions"], ["/api/posts?view=unanswered"],
     ["/api/search?q=zzsweep"], ["/api/search?q=zzsweep&in=replies"],
     ["/api/posts/" + w.publicRoot], ["/api/posts/" + w.publicRoot + "/replies"],
@@ -143,37 +146,37 @@ function routes(w, member) {
   return list;
 }
 
-const MCP_CALLS = (w) => [["recent_posts", {}], ["search_posts", { query: "zzsweep" }], ["list_board", { board: "general" }],
+const MCP_CALLS = (w: World): [string, Record<string, unknown>][] => [["recent_posts", {}], ["search_posts", { query: "zzsweep" }], ["list_board", { board: "general" }],
   ["get_post", { id: w.publicRoot }], ["lobby_read", {}]];
 
-async function fetchText(env, path, { session, markdown } = {}) {
+async function fetchText(env: TestEnv, path: string, { session, markdown }: { session?: ForgedSession | undefined; markdown?: boolean | undefined } = {}) {
   const headers = markdown ? { Accept: "text/markdown" } : {};
-  const res = await call(env, path, { session, headers });
+  const res = await call(env, path, { ...(session ? { session } : {}), headers });
   assert.equal(res.status, 200, path);
   return res.text();
 }
 
-async function mcpText(env, name, args, token) {
-  const headers = { "Content-Type": "application/json" };
+async function mcpText(env: TestEnv, name: string, args: unknown, token: string | null) {
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (token) headers.Authorization = "Bearer " + token;
   const res = await call(env, "/mcp", { method: "POST", headers,
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }) });
-  const reply = await res.json();
+  const reply = await res.json<{ result: { isError: boolean; content: { text: string }[] } }>();
   assert.equal(reply.result.isError, false, name);
-  return reply.result.content[0].text;
+  return reply.result.content[0]?.text ?? assert.fail("content");
 }
 
-function assertClean(text, forbidden, where) {
+function assertClean(text: string, forbidden: string[], where: string) {
   for (const needle of forbidden) assert.ok(!text.includes(needle), where + " leaks " + needle);
 }
 
 test("cross-route sweep: no hidden, banned, invisible, or block-paired content or identity on any route", async () => {
   const w = await seedWorld();
-  const viewers = [["guest", null], ["viewer", "viewer"], ["zzblocker", "zzblocker"], ["zzblocked", "zzblocked"]];
+  const viewers: [string, Member | null][] = [["guest", null], ["viewer", "viewer"], ["zzblocker", "zzblocker"], ["zzblocked", "zzblocked"]];
   let swept = 0;
   for (const [label, member] of viewers) {
     const session = member ? forgeSession(w.db, w.id[member]) : undefined;
-    const forbidden = [...ALWAYS_FORBIDDEN, ...(SIDE_FORBIDDEN[member] || [])];
+    const forbidden = [...ALWAYS_FORBIDDEN, ...((member ? SIDE_FORBIDDEN[member] : undefined) ?? [])];
     for (const [path, options = {}] of routes(w, member)) {
       if (options.guestOnly && member) continue;
       const text = await fetchText(w.env, path, { session, markdown: options.markdown });
@@ -231,7 +234,7 @@ test("server HTML thread text: hidden, banned-author and block-paired threads le
   const blockerRoot = seedPost(db, { authorId: blocker, body: "BLOCKERTXT title\nBLOCKERBODYTXT" });
   seedBan(db, banned);
   db.prepare("INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?)").run(blocker, blocked, now());
-  const html = async (path, session) => (await call(env, path, session ? { session } : {})).text();
+  const html = async (path: string, session?: ForgedSession) => (await call(env, path, session ? { session } : {})).text();
 
   const shown = await html("/posts/" + visible);
   const main = shown.slice(shown.indexOf("<main"), shown.indexOf("</main>"));
@@ -240,7 +243,7 @@ test("server HTML thread text: hidden, banned-author and block-paired threads le
   assert.ok(!shown.includes("SSRSPOILER"), "spoiler masked");
   assert.equal((shown.match(/<h1\b/g) || []).length, 1, "exactly one <h1>");
 
-  for (const [id, needles] of [[hidden, ["HIDDENROOTTXT", "HIDDENBODYTXT"]], [bannedRoot, ["BANNEDTXT", "BANNEDBODYTXT"]]]) {
+  for (const [id, needles] of [[hidden, ["HIDDENROOTTXT", "HIDDENBODYTXT"]], [bannedRoot, ["BANNEDTXT", "BANNEDBODYTXT"]]] as [number, string[]][]) {
     const text = await html("/posts/" + id);
     for (const needle of needles) assert.ok(!text.includes(needle), needle + " leaked");
   }

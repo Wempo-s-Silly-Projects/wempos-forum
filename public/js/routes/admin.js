@@ -769,7 +769,7 @@ export const ACTIONS = {
       } catch (caught) {
         const error = caught                                                                             ;
         // Moderation v4: someone else still holds it. Offer their holds.
-        if (!Array.isArray(error?.stillHeld) || button.parentNode?.querySelector(".release-holds")) throw error;
+        if (!Array.isArray(error?.stillHeld) || button.parentNode?.querySelector(".release-holds")) throw caught;
         button.after(createReleaseHoldsForm(document, error.stillHeld, async ({ release, reason }) => {
           await restored(await api                      ("/api/admin/posts/unhide", { method: "POST", body: { ids, release, reason } }));
         }));

@@ -53,7 +53,7 @@ const visibilityOf = (env: TestEnv, id: number): string => String((env.__sqlite.
 const flags = (env: TestEnv): { target_id: number; reason: string }[] => env.__sqlite
   .prepare("SELECT target_id, reason FROM automod_actions WHERE actor = 'AutoMod' AND action = 'report' AND target_type = 'post' ORDER BY id")
   .all().map((row) => ({ ...(row as { target_id: number; reason: string }) }));
-const idOf = async (res: Response): Promise<number> => Number(((await res.json()) as { id: unknown }).id);
+const idOf = async (res: Response): Promise<number> => Number((await res.json<{ id: unknown }>()).id);
 
 async function setup({ on = true } = {}) {
   const env = makeEnv({ CAPTCHA: "off" });
@@ -117,7 +117,7 @@ test("block stops a member's post, reply and edit; staff skip it", async () => {
   assert.equal((await save(env, admin, "block", "zap")).status, 200);
   const blocked = await post(env, member, "this has ZAP in it");
   assert.equal(blocked.status, 422);
-  assert.match(String(((await blocked.json()) as { error?: unknown }).error), /zap/);
+  assert.match(String((await blocked.json<{ error?: unknown }>()).error), /zap/);
   const staffPost = await post(env, admin, "staff can say zap");
   assert.equal(staffPost.status, 201);
   const id = await idOf(staffPost);

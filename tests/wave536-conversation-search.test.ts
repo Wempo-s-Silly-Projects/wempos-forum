@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 5.36 F2: search inside one DM or group conversation.
 // GET /api/dm/threads/:id/search?q= and GET /api/dm/groups/:id/search?q=.
 // Signed-in only; a non-participant gets the same 404 as a missing thread
@@ -29,6 +28,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import type { SQLInputValue } from "node:sqlite";
 import { makeEnv } from "./helpers/d1.ts";
 import { call, forgeSession, now, seedBan, seedUser } from "./helpers/seed.ts";
 import { GROWTH_FACTOR, LINEAR_GROWTH_CEILING, growthRatio } from "./helpers/timing.ts";
@@ -36,28 +36,34 @@ import {
   CONVERSATION_SEARCH_LIMIT, conversationLikePattern, matchExcerpt,
 } from "../api/conversation-search.ts";
 
+type Hit = { id: number; authorUsername: string; createdAt: string; maskedExcerpt: string };
+type Body = { results: Hit[] };
+const json = async (res: Response) => await res.json<Body>();
+const NAMES = ["ann", "bob", "cat", "dan", "outsider"] as const;
+type Name = (typeof NAMES)[number];
+type World = Awaited<ReturnType<typeof seedWorld>>;
+
 async function seedWorld() {
   const env = makeEnv();
   const db = env.__sqlite;
-  const id = {};
-  for (const name of ["ann", "bob", "cat", "dan", "outsider"]) id[name] = await seedUser(db, { username: name });
+  const id = {} as Record<Name, number>;
+  for (const name of NAMES) id[name] = await seedUser(db, { username: name });
   const at = now();
-  const run = (sql, ...args) => Number(db.prepare(sql).run(...args).lastInsertRowid);
-  const dm = (threadId, userId, body, when = at) =>
+  const run = (sql: string, ...args: SQLInputValue[]) => Number(db.prepare(sql).run(...args).lastInsertRowid);
+  const dm = (threadId: number, userId: number, body: string, when = at) =>
     run("INSERT INTO dm_messages (thread_id, user_id, body, created_at) VALUES (?, ?, ?, ?)", threadId, userId, body, when);
-  const gm = (groupId, userId, body, when = at) =>
+  const gm = (groupId: number, userId: number, body: string, when = at) =>
     run("INSERT INTO dm_group_messages (group_id, user_id, body, created_at) VALUES (?, ?, ?, ?)", groupId, userId, body, when);
-  const w = { env, db, id, at, dm, gm };
-  w.thread = run("INSERT INTO dm_threads (user_a, user_b, created_at) VALUES (?, ?, ?)",
+  const thread = run("INSERT INTO dm_threads (user_a, user_b, created_at) VALUES (?, ?, ?)",
     Math.min(id.ann, id.bob), Math.max(id.ann, id.bob), at);
-  w.group = run("INSERT INTO dm_groups (creator_id, name, created_at) VALUES (?, 'crew', ?)", id.ann, at);
-  for (const name of ["ann", "bob", "cat", "dan"]) {
-    run("INSERT INTO dm_group_members (group_id, user_id, joined_at) VALUES (?, ?, ?)", w.group, id[name], at);
+  const group = run("INSERT INTO dm_groups (creator_id, name, created_at) VALUES (?, 'crew', ?)", id.ann, at);
+  for (const name of ["ann", "bob", "cat", "dan"] as const) {
+    run("INSERT INTO dm_group_members (group_id, user_id, joined_at) VALUES (?, ?, ?)", group, id[name], at);
   }
-  return w;
+  return { env, db, id, at, dm, gm, thread, group };
 }
 
-const search = (w, base, q, who) =>
+const search = (w: World, base: string, q: string, who?: Name) =>
   call(w.env, base + "/search?q=" + encodeURIComponent(q), who ? { session: forgeSession(w.db, w.id[who]) } : {});
 
 test("non-participants get the missing-thread 404 (same body), guests 401", async () => {
@@ -66,7 +72,7 @@ test("non-participants get the missing-thread 404 (same body), guests 401", asyn
   w.gm(w.group, w.id.bob, "SECRETTXT hi crew");
   const missingDm = await search(w, "/api/dm/threads/999999", "hello", "outsider");
   const missingGroup = await search(w, "/api/dm/groups/999999", "hello", "outsider");
-  for (const [base, missing] of [["/api/dm/threads/" + w.thread, missingDm], ["/api/dm/groups/" + w.group, missingGroup]]) {
+  for (const [base, missing] of [["/api/dm/threads/" + w.thread, missingDm], ["/api/dm/groups/" + w.group, missingGroup]] as [string, Response][]) {
     const res = await search(w, base, "SECRETTXT", "outsider");
     assert.equal(res.status, 404, base);
     assert.equal(missing.status, 404);
@@ -86,9 +92,9 @@ test("participants get id, author, time and a masked excerpt around the match (n
   w.dm(w.thread, w.id.ann, "nothing to see");
   const res = await search(w, "/api/dm/threads/" + w.thread, "needle", "ann");
   assert.equal(res.status, 200);
-  const body = await res.json();
+  const body = await json(res);
   assert.equal(body.results.length, 1);
-  const [row] = body.results;
+  const row = body.results[0] ?? assert.fail("hit");
   assert.deepEqual(Object.keys(row).sort(), ["authorUsername", "createdAt", "id", "maskedExcerpt"]);
   assert.equal(row.id, hit);
   assert.equal(row.authorUsername, "bob");
@@ -97,7 +103,7 @@ test("participants get id, author, time and a masked excerpt around the match (n
   assert.ok(!row.maskedExcerpt.includes("spoiler secret"), "spoilers stay masked");
   assert.ok(row.maskedExcerpt.length < 200, "an excerpt, not the body");
   assert.ok(row.maskedExcerpt.startsWith("…") && row.maskedExcerpt.endsWith("…"));
-  const group = await (await search(w, "/api/dm/groups/" + w.group, "nothing", "ann")).json();
+  const group = await json(await search(w, "/api/dm/groups/" + w.group, "nothing", "ann"));
   assert.deepEqual(group.results, []);
 });
 
@@ -119,7 +125,7 @@ test("LIKE wildcards match literally: % and _ are escaped, as is the escape char
   w.dm(w.thread, w.id.bob, "save 50% today");
   w.dm(w.thread, w.id.ann, "snake_case name");
   w.dm(w.thread, w.id.bob, "back\\slash path");
-  const texts = async (q) => (await (await search(w, "/api/dm/threads/" + w.thread, q, "ann")).json())
+  const texts = async (q: string) => (await json(await search(w, "/api/dm/threads/" + w.thread, q, "ann")))
     .results.map((row) => row.maskedExcerpt);
   assert.deepEqual(await texts("0%"), ["save 50% today"]);
   assert.deepEqual(await texts("e_c"), ["snake_case name"]);
@@ -128,7 +134,7 @@ test("LIKE wildcards match literally: % and _ are escaped, as is the escape char
   assert.deepEqual(await texts("k\\s"), ["back\\slash path"]);
   w.gm(w.group, w.id.cat, "100% sure");
   w.gm(w.group, w.id.dan, "1000 sure");
-  const group = await (await search(w, "/api/dm/groups/" + w.group, "0%", "ann")).json();
+  const group = await json(await search(w, "/api/dm/groups/" + w.group, "0%", "ann"));
   assert.deepEqual(group.results.map((row) => row.maskedExcerpt), ["100% sure"]);
 });
 
@@ -140,7 +146,7 @@ test("banned and block-paired authors are excluded both ways, like the chat view
   w.dm(w.thread, w.id.bob, "zzhit dm bob");
   seedBan(w.db, w.id.dan);
   w.db.prepare("INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?)").run(w.id.cat, w.id.ann, w.at);
-  const authors = async (base, who) => (await (await search(w, base, "zzhit", who)).json())
+  const authors = async (base: string, who: Name) => (await json(await search(w, base, "zzhit", who)))
     .results.map((row) => row.authorUsername).sort();
   assert.deepEqual(await authors("/api/dm/groups/" + w.group, "ann"), ["bob"], "ann: cat blocked her, dan banned");
   assert.deepEqual(await authors("/api/dm/groups/" + w.group, "cat"), ["bob", "cat"], "cat: blocker loses ann too");
@@ -162,11 +168,11 @@ test("LIMIT 50 newest first, binds far under the D1 ceiling", async () => {
   const w = await seedWorld();
   const ids = [];
   for (let i = 0; i < 70; i += 1) ids.push(w.gm(w.group, w.id.bob, "zzmany " + i, w.at - 70 + i));
-  const body = await (await search(w, "/api/dm/groups/" + w.group, "zzmany", "ann")).json();
+  const body = await json(await search(w, "/api/dm/groups/" + w.group, "zzmany", "ann"));
   assert.equal(body.results.length, 50);
   assert.deepEqual(body.results.map((row) => row.id), ids.slice(-50).reverse());
   for (let i = 0; i < 60; i += 1) w.dm(w.thread, w.id.ann, "zzmany dm " + i);
-  const dm = await (await search(w, "/api/dm/threads/" + w.thread, "zzmany", "bob")).json();
+  const dm = await json(await search(w, "/api/dm/threads/" + w.thread, "zzmany", "bob"));
   assert.equal(dm.results.length, 50);
 });
 
@@ -177,7 +183,7 @@ test("queries are never logged or stored: the module has no console and no write
 });
 
 test("matchExcerpt stays linear on long bodies", () => {
-  const body = (units) => "ab ".repeat(units) + "needle" + " cd".repeat(units);
+  const body = (units: number) => "ab ".repeat(units) + "needle" + " cd".repeat(units);
   const small = body(250);
   const large = body(250 * GROWTH_FACTOR);
   const { ratio } = growthRatio((text) => matchExcerpt(text, "needle"), small, large);

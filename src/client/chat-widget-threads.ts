@@ -183,7 +183,7 @@ export const paintThreadList = () => {
   if (nextGroupsCursor()) {
     const older = el("button", "chat-widget-older chat-widget-older-groups", t("dm.olderGroups"));
     older.type = "button";
-    older.addEventListener("click", () => { loadOlderGroups(); });
+    older.addEventListener("click", () => { void loadOlderGroups(); });
     ui.threadListEl.append(older);
   }
 };
@@ -258,7 +258,7 @@ export const buildNewChatForm = (): HTMLFormElement => {
   form.append(input, newChatButton);
   form.addEventListener("submit", (event) => {
     event.preventDefault();
-    createThreadByUsername(input.value);
+    void createThreadByUsername(input.value);
   });
   return form;
 };

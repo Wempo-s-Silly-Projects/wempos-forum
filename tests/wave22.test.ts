@@ -146,7 +146,7 @@ test("unread notification rows (single and grouped) say Unread; none misuse aria
   assert.equal(rows.length, 3);
   for (const row of rows) assert.equal(row.getAttribute("aria-current"), null);
   const tagOf = (row: FakeNode | undefined) => {
-    const first = row?.children[0] as FakeNode | undefined;
+    const first = row?.children[0];
     return first?.className === "visually-hidden" ? String(first.textContent) : null;
   };
   assert.match(String(tagOf(rows[0])), /^bell\.unreadTag /, "grouped unread row");

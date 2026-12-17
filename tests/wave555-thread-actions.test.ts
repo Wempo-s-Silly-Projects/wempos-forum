@@ -71,7 +71,7 @@ function fakeShare() {
 }
 
 function threadCard(post: Record<string, unknown>, viewer: Viewer) {
-  return asFake(createPostCard(post as never, doc, viewer as never));
+  return asFake(createPostCard(post as never, doc, viewer));
 }
 
 const isControl = (node: FakeNode) => node.tagName === "BUTTON" || (node.tagName === "A" && Boolean(node.href || node.getAttribute("href")))

@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 5.27 F1 (reading comfort: line spacing + always-underline links) and
 // F2 (high contrast Auto/On/Off). Client-only device preferences stored like
 // the reader text size: same storage, same "forum-" naming, same decision to
@@ -43,17 +42,18 @@ import { clearAllMutes } from "#client/chat-mutes.js";
 import { clearAllDrafts } from "#client/drafts.js";
 import { clearAllRecents } from "#client/gallery-picks.js";
 import { clearAllNewcomer } from "#client/newcomer.js";
-import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
+import { FakeNode, asFake, makeFakeDocument } from "./helpers/fake-dom.ts";
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
-const memoryStorage = (seed = {}) => {
+const need = <T>(value: T | null | undefined, what: string): T => value ?? assert.fail(what);
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const memoryStorage = (seed: Record<string, string> = {}) => {
   const data = new Map(Object.entries(seed));
   return {
     get length() { return data.size; },
-    key: (index) => Array.from(data.keys())[index] ?? null,
-    getItem: (key) => (data.has(key) ? data.get(key) : null),
-    setItem: (key, value) => { data.set(key, String(value)); },
-    removeItem: (key) => { data.delete(key); },
+    key: (index: number) => Array.from(data.keys())[index] ?? null,
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: unknown) => { data.set(key, String(value)); },
+    removeItem: (key: string) => { data.delete(key); },
     data,
   };
 };
@@ -61,13 +61,16 @@ const throwingStorage = {
   getItem() { throw new Error("blocked"); },
   setItem() { throw new Error("blocked"); },
 };
-const fakeDoc = () => makeFakeDocument({ documentElement: new FakeNode("html") });
-const mediaWindow = (matches) => {
-  const queries = [];
-  return { queries, matchMedia: (query) => { queries.push(query); return { matches, media: query }; } };
+const fakeDoc = () => {
+  const documentElement = new FakeNode("html");
+  return Object.assign(makeFakeDocument({ documentElement }), { documentElement });
 };
-const selectIn = (node) => Array.from(node.children).find((child) => child.tagName === "SELECT");
-const checkboxIn = (node) => Array.from(node.children).find((child) => child.tagName === "INPUT");
+const mediaWindow = (matches: boolean) => {
+  const queries: string[] = [];
+  return { queries, matchMedia: (query: string) => { queries.push(query); return { matches, media: query }; } };
+};
+const selectIn = (node: unknown) => need(Array.from(asFake(node).children).find((child) => child.tagName === "SELECT"), "select");
+const checkboxIn = (node: unknown) => need(Array.from(asFake(node).children).find((child) => child.tagName === "INPUT"), "checkbox");
 
 // --- F1: line spacing ----------------------------------------------------------
 
@@ -170,7 +173,7 @@ test("auto follows prefers-contrast: more (stubbed matchMedia); on forces it; of
   assert.equal(prefersMoreContrast(wants), true);
   assert.deepEqual(wants.queries, ["(prefers-contrast: more)"]);
   assert.equal(prefersMoreContrast(doesNot), false);
-  assert.equal(prefersMoreContrast({}), false, "no matchMedia: no preference");
+  assert.equal(prefersMoreContrast({} as never), false, "no matchMedia: no preference");
   assert.equal(prefersMoreContrast({ matchMedia() { throw new Error("nope"); } }), false);
   assert.equal(isHighContrast("auto", wants), true);
   assert.equal(isHighContrast("auto", doesNot), false);
@@ -181,7 +184,7 @@ test("auto follows prefers-contrast: more (stubbed matchMedia); on forces it; of
 test("applyContrast sets data-contrast and toggles the high-contrast root class", () => {
   assert.equal(HIGH_CONTRAST_CLASS, "high-contrast");
   const doc = fakeDoc();
-  const cases = [
+  const cases: [string, ReturnType<typeof mediaWindow>, boolean][] = [
     ["on", mediaWindow(false), true],
     ["off", mediaWindow(true), false],
     ["auto", mediaWindow(true), true],
@@ -226,7 +229,7 @@ test("the new keys are device preferences like forum-text-size: every sign-out w
   };
   const storage = memoryStorage({ ...prefs, "forum-draft:u7:reply:12": "x", "forum-chat-pins:u7": "[]" });
   for (const clear of [clearAllCatchUp, clearAllPins, clearAllMutes, clearAllDrafts, clearAllRecents, clearAllNewcomer]) {
-    clear(storage);
+    void clear(storage);
   }
   assert.deepEqual(Object.fromEntries(storage.data), prefs);
   for (const key of NEW_KEYS) assert.doesNotMatch(key, /:u\d|^forum-(draft|chat|seen|gallery|newcomer)/);
@@ -234,7 +237,7 @@ test("the new keys are device preferences like forum-text-size: every sign-out w
 
 test("the storage sweep lists both new modules beside text-size.js in DEVICE_PREF_FILES", () => {
   const sweep = read("tests/wave27-storage-wipe-sweep.test.ts");
-  const list = sweep.match(/const DEVICE_PREF_FILES = new Map\(\[([\s\S]*?)\]\);/)[1];
+  const list = sweep.match(/const DEVICE_PREF_FILES = new Map\(\[([\s\S]*?)\]\);/)?.[1] ?? assert.fail("list");
   for (const path of ["text-size.js", "reading-comfort.js", "high-contrast.js"]) {
     assert.match(list, new RegExp(`\\["${path.replace(".", "\\.")}",`), path);
   }
@@ -242,16 +245,16 @@ test("the storage sweep lists both new modules beside text-size.js in DEVICE_PRE
 
 // --- before first paint ---------------------------------------------------------------
 
-const runPreload = ({ stored = {}, prefersMore = false } = {}) => {
+const runPreload = ({ stored = {}, prefersMore = false }: { stored?: Record<string, string>; prefersMore?: boolean } = {}) => {
   const root = new FakeNode("html");
-  const listeners = [];
+  const listeners: [string, string, (event: unknown) => void][] = [];
   const context = {
     localStorage: memoryStorage(stored),
     document: { documentElement: root },
-    matchMedia: (query) => ({
+    matchMedia: (query: string) => ({
       matches: query === "(prefers-contrast: more)" ? prefersMore : false,
       media: query,
-      addEventListener: (type, fn) => listeners.push([query, type, fn]),
+      addEventListener: (type: string, fn: (event: unknown) => void) => listeners.push([query, type, fn]),
     }),
   };
   vm.runInNewContext(read("public/js/theme-preload.js"), context);
@@ -304,12 +307,12 @@ test("CSS: line spacing and underline rules, and a high-contrast override for li
   assert.match(css, /:root\[data-link-underline="on"\] a/);
   const light = css.match(/:root\.high-contrast \{([^}]*)\}/);
   assert.ok(light, "light high-contrast block");
-  assert.match(light[1], /--ink:\s*#000000/);
-  assert.match(light[1], /--paper:\s*#ffffff/);
+  assert.match(light[1] ?? "", /--ink:\s*#000000/);
+  assert.match(light[1] ?? "", /--paper:\s*#ffffff/);
   const dark = css.match(/:root\.high-contrast\[data-theme="dark"\] \{([^}]*)\}/);
   assert.ok(dark, "dark high-contrast block");
-  assert.match(dark[1], /--ink:\s*#ffffff/);
-  assert.match(dark[1], /--paper:\s*#000000/);
+  assert.match(dark[1] ?? "", /--ink:\s*#ffffff/);
+  assert.match(dark[1] ?? "", /--paper:\s*#000000/);
   assert.match(css, /@media \(prefers-color-scheme: dark\) \{\s*:root\.high-contrast:not\(\[data-theme="light"\]\):not\(\[data-theme="dark"\]\) \{/);
   assert.match(css, /:root\.high-contrast :where\(a, button, input, textarea, select, summary\):focus-visible/);
 });

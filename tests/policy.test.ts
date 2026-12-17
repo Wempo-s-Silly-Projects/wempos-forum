@@ -47,7 +47,7 @@ const put = (env: TestEnv, who: Person, key: string, value: unknown) => call(env
 const read = async (env: TestEnv, post: number, who?: Person): Promise<PolicyState> => {
   const res = await call(env, "/api/policy?post=" + post, who ? { session: who.session } : {});
   assert.equal(res.status, 200);
-  return (await res.json()) as PolicyState;
+  return await res.json<PolicyState>();
 };
 const make = (env: TestEnv, who: Person, post: number) => call(env, "/api/policy", { method: "PUT", session: who.session, body: { post } });
 const accept = (env: TestEnv, who: Person, post: number) => call(env, "/api/policy/accept", { method: "POST", session: who.session, body: { post } });
@@ -96,7 +96,7 @@ test("members accept, see only the count; a bump asks everyone again", async () 
   assert.equal((await make(env, owner, post)).status, 200);
   const res = await accept(env, ann, post);
   assert.equal(res.status, 200);
-  const mine = (await res.json()) as PolicyState;
+  const mine = await res.json<PolicyState>();
   assert.equal(mine.policy?.accepted, true);
   assert.equal(mine.policy?.acceptedCount, 1);
   assert.equal(mine.policy?.members, undefined); // GHSA-jc5r: no list for members
@@ -164,7 +164,7 @@ test("client: member names are text only, and the box matches the state", () => 
   const doc = makeFakeDocument();
   const card = doc.createElement("article");
   card.dataset = { postId: "7" };
-  const paint = (state: PolicyState) => paintPolicy(card as unknown as Parameters<typeof paintPolicy>[0], doc as unknown as Parameters<typeof paintPolicy>[1], state);
+  const paint = (state: PolicyState) => paintPolicy(card as unknown as Parameters<typeof paintPolicy>[0], doc, state);
   assert.equal(paint({ policy: null, canManage: false, canAccept: true }), null);
   const evil = "<img src=x onerror=alert(1)>";
   paint({ policy: { version: 2, acceptedCount: 1, accepted: false, members: [{ username: evil, acceptedAt: 1 }] }, canManage: true, canAccept: true });

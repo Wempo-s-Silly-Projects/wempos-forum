@@ -129,7 +129,7 @@ const boot = async () => {
 
 const togglePanel = () => {
   if (ui.open) closePanel();
-  else openPanel();
+  else void openPanel();
 };
 
 const openPanel = async () => {

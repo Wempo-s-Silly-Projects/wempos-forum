@@ -56,7 +56,7 @@ beforeEach(() => {
 const getJson = async (path: string, who: Name) => {
   const response = await call(env, path, { session: s[who] });
   assert.equal(response.status, 200, await response.clone().text());
-  return response.json() as Promise<{ groups: unknown[]; dmUnread: number }>;
+  return response.json<{ groups: unknown[]; dmUnread: number }>();
 };
 
 // F1 — the 50 messages seeded at boot paint when the panel opens.

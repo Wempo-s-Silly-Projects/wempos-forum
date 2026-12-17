@@ -133,7 +133,7 @@ test("clearAllDrafts removes every forum draft and leaves other keys alone", () 
   saveDraft(storage, draftKey("reply", 1, null, 1), "one", 1000);
   saveDraft(storage, draftKey("post-create", null, "general", 1), "two", 1000);
   storage.setItem("forum-theme", "dark");
-  clearAllDrafts(storage);
+  void clearAllDrafts(storage);
   assert.deepEqual([...storage.data.keys()], ["forum-theme"]);
   assert.doesNotThrow(() => clearAllDrafts(throwingStorage));
   assert.doesNotThrow(() => clearAllDrafts(null));

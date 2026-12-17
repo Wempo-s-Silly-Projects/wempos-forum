@@ -18,17 +18,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 import { test, before } from "node:test";
 import assert from "node:assert/strict";
 import { canViewPost } from "../worker.ts";
-import { makeEnv } from "./helpers/d1.ts";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { call, seedBan, seedPost, seedUser } from "./helpers/seed.ts";
 
 const DAY = 86400;
-let env;
-const ids = {};
-const users = {};
+type UserKey = "alice" | "banned" | "expired";
+type PostKey = "publicRoot" | "hiddenRoot" | "bannedRoot" | "expiredRoot" | "replyUnderHidden" | "publicReply"
+  | "nestedPublic" | "hiddenReply" | "nestedUnderHidden" | "bannedReply";
+let env: TestEnv;
+// Filled once in before(); every test reads the same seeded world.
+const ids = {} as Record<PostKey, number>;
+const users = {} as Record<UserKey, number>;
 
 before(async () => {
   env = makeEnv();
@@ -50,7 +53,7 @@ before(async () => {
   ids.bannedReply = seedPost(db, { authorId: users.banned, body: "BANNED-REPLY", parentId: ids.publicRoot });
 });
 
-const row = (id) => env.__sqlite.prepare("SELECT id, author_id, parent_id, visibility FROM posts WHERE id = ?").get(id);
+const row = (id: number) => env.__sqlite.prepare("SELECT id, author_id, parent_id, visibility FROM posts WHERE id = ?").get(id);
 
 test("canViewPost: anonymous viewer", async () => {
   assert.equal(await canViewPost(env, row(ids.publicRoot), null), true);
@@ -83,13 +86,13 @@ test("canViewPost: a block pair hides content both directions", async () => {
 });
 
 // Minimal well-formedness check: prolog, balanced tags, no raw ampersands.
-function assertWellFormedXml(xml) {
+function assertWellFormedXml(xml: string) {
   assert.ok(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>'));
-  const stack = [];
+  const stack: string[] = [];
   for (const [, closing, name, selfClosing] of xml.replace(/^<\?xml[^>]*\?>/, "").matchAll(/<(\/?)([A-Za-z][\w:-]*)[^>]*?(\/?)>/g)) {
     if (selfClosing) continue;
     if (closing) assert.equal(stack.pop(), name, "mismatched </" + name + ">");
-    else stack.push(name);
+    else stack.push(String(name));
   }
   assert.deepEqual(stack, [], "unclosed tags");
   assert.doesNotMatch(xml, /&(?!(amp|lt|gt|quot|apos);)/);
@@ -98,15 +101,15 @@ function assertWellFormedXml(xml) {
 test("/sitemap.xml lists only public roots by unbanned authors, and is well-formed", async () => {
   const response = await call(env, "/sitemap.xml");
   assert.equal(response.status, 200);
-  assert.match(response.headers.get("Content-Type"), /^application\/xml/);
+  assert.match(String(response.headers.get("Content-Type")), /^application\/xml/);
   const xml = await response.text();
   assertWellFormedXml(xml);
-  const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
+  const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => String(match[1]));
   const locSet = new Set(locs);
-  const has = (id) => locSet.has("https://wempos-forum.com/posts/" + id);
+  const has = (id: number) => locSet.has("https://wempos-forum.com/posts/" + id);
   assert.ok(has(ids.publicRoot));
   assert.ok(has(ids.expiredRoot));
-  for (const key of ["hiddenRoot", "bannedRoot", "replyUnderHidden", "publicReply", "hiddenReply", "bannedReply"]) {
+  for (const key of ["hiddenRoot", "bannedRoot", "replyUnderHidden", "publicReply", "hiddenReply", "bannedReply"] as const) {
     assert.ok(!has(ids[key]), key + " must not be in the sitemap");
   }
   // v5.96.0 B4: member profiles are no longer listed at all (privacy).
@@ -114,7 +117,7 @@ test("/sitemap.xml lists only public roots by unbanned authors, and is well-form
   assert.ok(locSet.has("https://wempos-forum.com/"));
 });
 
-const markdown = (path) => call(env, path, { headers: { Accept: "text/markdown" } });
+const markdown = (path: string) => call(env, path, { headers: { Accept: "text/markdown" } });
 
 test("markdown: a hidden post is 404, a banned author's post is 404", async () => {
   for (const id of [ids.hiddenRoot, ids.bannedRoot, ids.replyUnderHidden]) {
@@ -129,7 +132,7 @@ test("markdown: a hidden post is 404, a banned author's post is 404", async () =
 test("markdown: a public post keeps public replies and drops hidden/banned ones", async () => {
   const response = await markdown("/posts/" + ids.publicRoot);
   assert.equal(response.status, 200);
-  assert.match(response.headers.get("Content-Type"), /^text\/markdown/);
+  assert.match(String(response.headers.get("Content-Type")), /^text\/markdown/);
   assert.match(response.headers.get("Vary") || "", /Accept/);
   const text = await response.text();
   assert.match(text, /^# Public root title/);

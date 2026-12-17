@@ -241,7 +241,7 @@ async function readJsonBody(request: Request, maximum: number): Promise<FilterBo
   const raw = new TextDecoder().decode(await readLimitedBody(request, maximum));
   try {
     const parsed = parseJsonSafely(raw);
-    return parsed && typeof parsed === "object" ? (parsed as FilterBody) : { words: raw, entries: raw };
+    return parsed && typeof parsed === "object" ? (parsed) : { words: raw, entries: raw };
   } catch {
     return { words: raw, entries: raw };
   }

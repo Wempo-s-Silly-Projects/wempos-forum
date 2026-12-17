@@ -316,7 +316,7 @@ export const renderBodyBlocks = (
     }
   }
   highlightCodeBlocks(document, highlightable);
-  enhanceRenderedBody(document, work);
+  void enhanceRenderedBody(document, work);
   applyReaderSafety(document, article, post.body);
 };
 

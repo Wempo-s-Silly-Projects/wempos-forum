@@ -18,27 +18,34 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Sessions are FORGED at the row level (helpers/seed.ts forgeSession): a
 // sessions row keyed by sha256(token) plus the __Host-wempo_session cookie,
 // and Origin + X-CSRF-Token on mutations — the real readSession/requireUser
 // path runs end to end through worker.fetch.
 import { test, before, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { makeEnv } from "./helpers/d1.ts";
-import { call, forgeSession, now, seedBan, seedUser } from "./helpers/seed.ts";
+import type { DatabaseSync } from "node:sqlite";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
+import { call, forgeSession, now, seedBan, seedUser, type ForgedSession } from "./helpers/seed.ts";
 
-let env;
-let db;
-const u = {};
-const s = {};
-let threadId;
+type Body = {
+  id: number; message: { mine: boolean }; messages: { body: string }[]; dmUnread: number; bellUnread: number;
+};
+const json = async (res: Response) => await res.json<Body>();
+const NAMES = ["alice", "bob", "carol", "dave"] as const;
+type Name = (typeof NAMES)[number];
+let env: TestEnv;
+let db: DatabaseSync;
+// Filled once in before(); every test shares the same members.
+const u = {} as Record<Name, number>;
+const s = {} as Record<Name, ForgedSession>;
+let threadId: number;
 
 before(async () => {
   env = makeEnv();
   db = env.__sqlite;
-  for (const name of ["alice", "bob", "carol", "dave"]) {
-    u[name] = await seedUser(db, { username: name[0].toUpperCase() + name.slice(1) });
+  for (const name of NAMES) {
+    u[name] = await seedUser(db, { username: name[0]?.toUpperCase() + name.slice(1) });
     s[name] = forgeSession(db, u[name]);
   }
   threadId = Number(db.prepare("INSERT INTO dm_threads (user_a, user_b, created_at) VALUES (?, ?, ?)")
@@ -50,18 +57,18 @@ beforeEach(() => {
   db.prepare("UPDATE dm_threads SET unread_a = 0, unread_b = 0").run();
 });
 
-const unread = () => db.prepare("SELECT unread_a, unread_b FROM dm_threads WHERE id = ?").get(threadId);
-const send = (who, body = "hello") => call(env, "/api/dm/threads/" + threadId, { method: "POST", body: { body }, session: s[who] });
+const unread = () => db.prepare("SELECT unread_a, unread_b FROM dm_threads WHERE id = ?").get(threadId) ?? assert.fail("dm thread row");
+const send = (who: Name, body = "hello") => call(env, "/api/dm/threads/" + threadId, { method: "POST", body: { body }, session: s[who] });
 const aliceIsA = () => u.alice < u.bob;
 // Same-origin but cookie-less: requireUser checks Origin BEFORE the session,
 // so the header is what lets these probes reach the 401 branch.
 const SAME_ORIGIN = { Origin: "https://wempos-forum.com" };
 
 test("DM send by a non-participant answers 403 and writes nothing", async () => {
-  const before = db.prepare("SELECT COUNT(*) AS n FROM dm_messages").get().n;
+  const before = db.prepare("SELECT COUNT(*) AS n FROM dm_messages").get()?.n;
   const response = await send("carol");
   assert.equal(response.status, 403);
-  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM dm_messages").get().n, before);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM dm_messages").get()?.n, before);
   const read = await call(env, "/api/dm/threads/" + threadId, { session: s.carol });
   assert.equal(read.status, 403);
 });
@@ -91,7 +98,7 @@ test("a block pair answers 403 in both directions", async () => {
 test("a send bumps only the OTHER side's unread counter", async () => {
   const response = await send("alice", "hi bob");
   assert.equal(response.status, 201);
-  assert.equal((await response.json()).message.mine, true);
+  assert.equal((await json(response)).message.mine, true);
   const after = unread();
   const [aliceSide, bobSide] = aliceIsA() ? [after.unread_a, after.unread_b] : [after.unread_b, after.unread_a];
   assert.equal(aliceSide, 0);
@@ -119,10 +126,10 @@ test("DM read hides messages by an actively-banned author", async () => {
   const dave = u.dave;
   const open = await call(env, "/api/dm/threads", { method: "POST", body: { userId: dave }, session: s.carol });
   assert.equal(open.status, 200);
-  const { id } = await open.json();
+  const { id } = await json(open);
   db.prepare("INSERT INTO dm_messages (thread_id, user_id, body, created_at) VALUES (?, ?, 'from dave', ?)").run(id, dave, now());
   seedBan(db, dave, null);
-  const read = await (await call(env, "/api/dm/threads/" + id, { session: s.carol })).json();
+  const read = await json(await call(env, "/api/dm/threads/" + id, { session: s.carol }));
   assert.equal(read.messages.length, 0);
 });
 
@@ -136,7 +143,7 @@ test("presence GET lists fresh visible members only, never invisible or stale, n
   assert.equal(response.status, 200);
   const text = await response.text();
   const body = JSON.parse(text);
-  assert.deepEqual(body.online.map((m) => m.id), [u.alice]);
+  assert.deepEqual(body.online.map((m: { id: number }) => m.id), [u.alice]);
   assert.doesNotMatch(text, /last_seen|lastSeen/);
 });
 
@@ -146,14 +153,14 @@ test("presence heartbeat requires a session; a signed-in heartbeat lands", async
   // heartbeat writes nothing now — the landing heartbeat is an unbanned one.
   const response = await call(env, "/api/presence", { method: "POST", body: { invisible: true }, session: s.alice });
   assert.equal(response.status, 200);
-  assert.equal(db.prepare("SELECT invisible FROM presence WHERE user_id = ?").get(u.alice).invisible, 1);
+  assert.equal(db.prepare("SELECT invisible FROM presence WHERE user_id = ?").get(u.alice)?.invisible, 1);
 });
 
 test("lobby GET is readable signed-out with zeroed unread extras", async () => {
   db.prepare("INSERT INTO chat_messages (user_id, body, created_at) VALUES (?, 'lobby hello', ?)").run(u.alice, now());
   const response = await call(env, "/api/chat");
   assert.equal(response.status, 200);
-  const body = await response.json();
+  const body = await json(response);
   assert.ok(body.messages.some((m) => m.body === "lobby hello"));
   assert.equal(body.dmUnread, 0);
   assert.equal(body.bellUnread, 0);
@@ -161,7 +168,7 @@ test("lobby GET is readable signed-out with zeroed unread extras", async () => {
 
 test("lobby GET signed-in carries the viewer's dm unread total", async () => {
   await send("alice", "ping");
-  const body = await (await call(env, "/api/chat", { session: s.bob })).json();
+  const body = await json(await call(env, "/api/chat", { session: s.bob }));
   assert.equal(body.dmUnread, 1);
 });
 
@@ -171,8 +178,8 @@ test("cross-origin mutations are refused before any session lookup", async () =>
 });
 
 test("lobby POST signed-out is refused", async () => {
-  const before = db.prepare("SELECT COUNT(*) AS n FROM chat_messages").get().n;
+  const before = db.prepare("SELECT COUNT(*) AS n FROM chat_messages").get()?.n;
   const response = await call(env, "/api/chat", { method: "POST", body: { body: "anon" }, headers: SAME_ORIGIN });
   assert.equal(response.status, 401);
-  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM chat_messages").get().n, before);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM chat_messages").get()?.n, before);
 });

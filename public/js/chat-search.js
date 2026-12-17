@@ -140,16 +140,16 @@ export function buildChatSearch(
 
   input.addEventListener("input", () => {
     if (timer !== null) clearTimeout(timer);
-    timer = setTimeout(() => { timer = null; runSearch(); }, TYPING_DELAY_MS);
+    timer = setTimeout(() => { timer = null; void runSearch(); }, TYPING_DELAY_MS);
   });
   input.addEventListener("keydown", (event) => {
     if (isImeComposing(event)) return;
     if (event.key === "Enter") {
       event.preventDefault?.();
-      runSearch();
+      void runSearch();
     } else if (event.key === "Escape") {
       input.value = "";
-      runSearch();
+      void runSearch();
     }
   });
   box.runSearch = runSearch;

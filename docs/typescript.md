@@ -76,9 +76,9 @@ phase lands on `main` (beta) by itself and the tests stay green the whole way.
    (Node 24.22.1 there, checked in the build logs 2026-12-17, strips types
    natively). Scripts that need the vendor pins import
    `src/client/vendor-cdn.ts`.
-   Step 6c (in progress): the shared helpers in `tests/helpers/` are typed
-   (`makeEnv()` returns `TestEnv`, `asEnv()` builds a partial env), then the
-   tests come off the list, smallest and security checks first. Tests
+   Step 6c (done, main `1a575c20`): the shared helpers in `tests/helpers/`
+   are typed (`makeEnv()` returns `TestEnv`, `asEnv()` builds a partial env)
+   and every test came off the list: the manifest is `[]` and the cap is 0. Tests
    import browser modules as `#client/<name>.js` (package.json `imports`):
    Node loads the shipped `public/js/<name>.js`, and tsc reads the types
    from `src/client/<name>.ts` through the `types` condition. The
@@ -86,7 +86,9 @@ phase lands on `main` (beta) by itself and the tests stay green the whole way.
    `../public/js/` paths. `tests/helpers/node-url.d.ts` lets `fs` take the
    global `URL` (the Workers types declare their own, so node's overloads
    reject `readFileSync(new URL(...))` otherwise).
-7. **Finish:** zero `@ts-nocheck`, type-aware lint rules, docs updated.
+7. **Finish (done):** zero `@ts-nocheck` anywhere (server, browser, tests,
+   scripts), type-aware lint rules (see the guard rails), docs updated.
+   Repo-wide `tsc` reports 0 errors.
 
 ## Guard rails
 
@@ -108,6 +110,23 @@ phase lands on `main` (beta) by itself and the tests stay green the whole way.
 - **Lint rules for type safety** arrive early: no unexplained `any`, no `!`
   non-null assertions, no unchecked D1 row casts. Types don't validate input,
   so runtime validation at the HTTP and D1 edges stays.
+- **Type-aware lint** (phase 7). A second `**/*.ts` block in
+  `eslint.config.js` gives typescript-eslint the real type information and
+  turns on the rules that catch bugs rather than style:
+  `no-floating-promises` (node:test's own `test()`/`describe()` are allowed),
+  `no-misused-promises` (async callbacks passed as arguments are allowed),
+  `await-thenable`, `only-throw-error`, `prefer-promise-reject-errors`,
+  `no-for-in-array`, `no-implied-eval`, `no-array-delete`,
+  `no-unnecessary-type-assertion`, and the duplicate/redundant union checks.
+  A call you mean to fire and forget is written `void call()`. A JSON body is
+  read with `await res.json<Body>()`, not cast. The parser gets
+  `tsconfig.client.json` first: the Worker imports some browser modules, and
+  the first project that holds a file wins, so browser code keeps the DOM
+  types. The parser runs on the TypeScript 6 API while `tsc` is TypeScript 7;
+  when they disagree, change the code so both are happy rather than adding a
+  disable. Left off for now, on purpose: the `no-unsafe-*` family (about 3k
+  hits, mostly test JSON bodies), `restrict-*`, `no-base-to-string`,
+  `require-await` and `unbound-method`. They're possible follow-ups, not bugs.
 - **Release backports.** `release` stays JavaScript until the next major cut
   from `main`. A fix backported there gets its types stripped and its imports
   pointed back at `.mjs`/`.js` by hand.

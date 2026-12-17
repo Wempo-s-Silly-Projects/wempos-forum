@@ -41,7 +41,7 @@ const put = (env: TestEnv, owner: Person, key: string, value: unknown) => call(e
 const path = (key: string) => "/api/drafts/" + encodeURIComponent(key);
 const save = (env: TestEnv, who: Person, key: string, body: unknown) => call(env, path(key), { method: "PUT", session: who.session, body: { body } });
 const load = async (env: TestEnv, who: Person, key: string) =>
-  (await call(env, path(key), { session: who.session })).json() as Promise<{ draft: { body: string; savedAt: number } | null }>;
+  (await call(env, path(key), { session: who.session })).json<{ draft: { body: string; savedAt: number } | null }>();
 const keys = (env: TestEnv, userId: number) => env.__sqlite.prepare("SELECT draft_key FROM user_drafts WHERE user_id = ? ORDER BY draft_key").all(userId).map((r) => (r as { draft_key: string }).draft_key);
 
 async function setup({ on = true } = {}) {
@@ -63,7 +63,7 @@ test("save then load round-trips, and only the owner sees it", async () => {
   const before = Date.now();
   const res = await save(env, member, "reply:42", "half a thought");
   assert.equal(res.status, 200);
-  const { savedAt } = (await res.json()) as { savedAt: number };
+  const { savedAt } = await res.json<{ savedAt: number }>();
   assert.ok(savedAt >= before - 1000 && savedAt % 1000 === 0);
   const got = await load(env, member, "reply:42");
   assert.deepEqual(got, { draft: { body: "half a thought", savedAt } });
@@ -133,7 +133,7 @@ test("export carries the member's own drafts and survives a missing table", asyn
   await save(env, member, "reply:9", "unsent words");
   const other = await person(env);
   await save(env, other, "reply:9", "not yours");
-  const data = (await (await call(env, "/api/me/export", { session: member.session })).json()) as { drafts: { key: string; body: string; savedAt: string }[] };
+  const data = await (await call(env, "/api/me/export", { session: member.session })).json<{ drafts: { key: string; body: string; savedAt: string }[] }>();
   assert.equal(data.drafts.length, 1);
   assert.equal(data.drafts[0]?.key, "reply:9");
   assert.equal(data.drafts[0]?.body, "unsent words");
@@ -141,7 +141,7 @@ test("export carries the member's own drafts and survives a missing table", asyn
   env.__sqlite.exec("DROP TABLE user_drafts");
   const res = await call(env, "/api/me/export", { session: member.session });
   assert.equal(res.status, 200);
-  assert.deepEqual(((await res.json()) as { drafts: unknown[] }).drafts, []);
+  assert.deepEqual((await res.json<{ drafts: unknown[] }>()).drafts, []);
 });
 
 // ---- client mirror (src/client/server-drafts.ts)

@@ -61,7 +61,7 @@ async function setup({ on = true } = {}) {
 }
 
 const about = async (env: TestEnv, who?: Person) => call(env, "/api/about", { session: who?.session ?? null });
-const aboutJson = async (res: Response) => (await res.json()) as AboutBody;
+const aboutJson = async (res: Response) => await res.json<AboutBody>();
 
 test("off by default: /api/about and the /about page are honest 404s", async () => {
   const { env, member } = await setup({ on: false });
@@ -127,7 +127,7 @@ test("login_required on: guests get the sign-in 403, members still read it", asy
   await save(env, owner, "login_required", true);
   const guest = await about(env);
   assert.equal(guest.status, 403);
-  assert.equal(((await guest.json()) as AboutBody).code, "sign_in_required");
+  assert.equal((await guest.json<AboutBody>()).code, "sign_in_required");
   assert.equal((await about(env, member)).status, 200);
 });
 
@@ -136,7 +136,7 @@ test("site_description: shown on the about API, kept out of the public settings"
   assert.equal((await aboutJson(await about(env, member))).description, "");
   await save(env, owner, "site_description", "  a cozy little place  ");
   assert.equal((await aboutJson(await about(env, member))).description, "a cozy little place");
-  const site = (await (await call(env, "/api/site")).json()) as { settings: object };
+  const site = await (await call(env, "/api/site")).json<{ settings: object }>();
   assert.ok(!Object.hasOwn(site.settings, "site_description"));
   const tooLong = await call(env, "/api/admin/settings", {
     method: "PUT", session: owner.session, body: { key: "site_description", value: "x".repeat(501) },

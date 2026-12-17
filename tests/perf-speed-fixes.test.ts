@@ -129,7 +129,7 @@ test("GET /api/posts/:id: the view-count UPDATE rides waitUntil, never the respo
   const res = await worker.fetch(makeRequest("/api/posts/" + w.root), { ...w.env, FORUM_DB: holding },
     ctx((task) => tasks.push(task)));
   assert.equal(res.status, 200, "the response returned while the UPDATE was still held");
-  const body = (await res.json()) as { viewCount: number };
+  const body = await res.json<{ viewCount: number }>();
   assert.equal(body.viewCount, 1, "the payload still counts this view");
   assert.ok(tasks.length >= 1, "the increment was handed to waitUntil");
   assert.equal(w.sqlite.prepare("SELECT view_count AS n FROM posts WHERE id = ?").get(w.root)?.n, 0);

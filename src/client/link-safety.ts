@@ -170,7 +170,7 @@ export function createLinkWarning(
   const actions = element(document, "div", "link-warning-actions");
   actions.append(back, proceed);
   warning.append(title, body, host, domain, actions);
-  registrableDomain(analysis.ascii).then((registered) => {
+  void registrableDomain(analysis.ascii).then((registered) => {
     if (registered) domain.textContent = t("safety.linkWarningDomain", { domain: registered });
   });
   return warning;

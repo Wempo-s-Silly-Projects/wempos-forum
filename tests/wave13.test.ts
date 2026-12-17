@@ -66,13 +66,13 @@ test("profile: joinedAt is the account's creation time as ISO", async () => {
   const created = Number((db.prepare("SELECT created_at FROM users WHERE id = ?").get(u.author) as { created_at: number }).created_at);
   const response = await call(env, "/api/users/author");
   assert.equal(response.status, 200);
-  const body = (await response.json()) as { joinedAt: string };
+  const body = await response.json<{ joinedAt: string }>();
   assert.equal(body.joinedAt, new Date(created * 1000).toISOString());
 });
 
 test("profile: a block pair's unavailable payload carries no joinedAt", async () => {
   block("author", "reader");
-  const body = (await (await call(env, "/api/users/author", { session: s.reader })).json()) as { unavailable: boolean };
+  const body = await (await call(env, "/api/users/author", { session: s.reader })).json<{ unavailable: boolean }>();
   assert.equal(body.unavailable, true);
   assert.equal("joinedAt" in body, false);
 });
@@ -95,7 +95,7 @@ test("threads: a guest sees the author's public roots, newest first, at most fiv
   seedPost(db, { authorId: u.author, body: "a reply, not a thread", parentId: root });
   const response = await threads(null);
   assert.equal(response.status, 200);
-  const body = (await response.json()) as ThreadsBody;
+  const body = await response.json<ThreadsBody>();
   assert.deepEqual(body.threads.map((row) => row.body), ["thread 7", "thread 6", "thread 5", "thread 4", "thread 3"]);
 });
 
@@ -103,7 +103,7 @@ test("threads: hidden roots never show — not to guests, members, staff or the 
   seedPost(db, { authorId: u.author, body: "visible" });
   seedPost(db, { authorId: u.author, body: "hidden", visibility: "hidden" });
   for (const who of [null, "reader", "staff", "author"] as const) {
-    const body = (await (await threads(who)).json()) as ThreadsBody;
+    const body = await (await threads(who)).json<ThreadsBody>();
     assert.deepEqual(body.threads.map((row) => row.body), ["visible"], String(who));
   }
 });
@@ -112,12 +112,12 @@ test("threads: an actively banned author's threads vanish; an expired ban restor
   seedPost(db, { authorId: u.author, body: "before the ban" });
   seedBan(db, u.author, null);
   for (const who of [null, "reader"] as const) {
-    const body = (await (await threads(who)).json()) as ThreadsBody;
+    const body = await (await threads(who)).json<ThreadsBody>();
     assert.deepEqual(body.threads, [], String(who));
   }
   db.prepare("DELETE FROM bans").run();
   seedBan(db, u.author, -60);
-  const body = (await (await threads(null)).json()) as ThreadsBody;
+  const body = await (await threads(null)).json<ThreadsBody>();
   assert.equal(body.threads.length, 1);
 });
 
@@ -135,7 +135,7 @@ test("threads: a block pair refuses the list in both directions; staff are exemp
 
 test("threads: rows carry only id, body, board and createdAt — no private fields", async () => {
   seedPost(db, { authorId: u.author, body: "shape", board: "suggestions" });
-  const body = (await (await threads(null)).json()) as ThreadsBody;
+  const body = await (await threads(null)).json<ThreadsBody>();
   assert.deepEqual(Object.keys(need(body.threads[0], "row")).sort(), ["board", "body", "createdAt", "id"]);
   assert.equal(need(body.threads[0], "row").board, "suggestions");
   const text = JSON.stringify(body);

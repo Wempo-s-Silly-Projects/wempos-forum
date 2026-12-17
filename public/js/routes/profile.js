@@ -189,7 +189,7 @@ function renderProfile(profile         , session                )       {
   image.src = avatarSource(profile.avatarUrl, profile.username);
   image.alt = t("profile.avatarOf", { name: profile.username });
   heading.append(crownOwnerAvatar(document, image, profile.role));
-  applyProfileHeader(heading, profile);
+  void applyProfileHeader(heading, profile);
   const nameHeading = addHeading(heading, profile.username, 1);
   nameHeading.classList.add("profile-name");
   // Pronouns (v5.23.0 F2): opt-in, next to the name; nothing when unset.
@@ -274,7 +274,7 @@ function renderProfile(profile         , session                )       {
     // caller's own state loads from the server before the button enables.
     const followButton = createFollowButton(document, { username: profile.username, following: false });
     heading.append(followButton);
-    loadFollowState(followButton);
+    void loadFollowState(followButton);
     // Report-a-profile (v2.5): the bio/flair/banner/css surface is
     // reportable like post content — same desk, same resolve flow.
     const reportProfile = element("button", "button button-quiet", t("profile.reportProfile"));
@@ -322,7 +322,7 @@ function renderProfile(profile         , session                )       {
   // profile render on the wall fetch. It goes on the page once the threads
   // panel above has filled in, so that panel growing can't shove it down
   // (site health 2026-12-17: 0.12 of the profile's layout shift).
-  renderProfileWall(profile, threadsSettled);
+  void renderProfileWall(profile, threadsSettled);
 }
 
 // 2026-12-16: the owner's profile config (bio + socials, colours, header,

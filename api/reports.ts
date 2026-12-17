@@ -76,7 +76,7 @@ async function handleReportCreateRoute(request: Request, env: Env, url: URL, pat
     }
     // Auto-hide after flags (F3): best-effort; the report already stands.
     try {
-      if (await autoHideFlaggedPost(env, request, postId, nowSeconds())) syncSearchPosts(env, request, [postId]);
+      if (await autoHideFlaggedPost(env, request, postId, nowSeconds())) void syncSearchPosts(env, request, [postId]);
     } catch (error) {
       console.error("Flag auto-hide failed; the report stands:", { postId, error });
     }
@@ -206,11 +206,11 @@ async function handleReportResolveRoute(request: Request, env: Env, url: URL, pa
   const now = nowSeconds();
   if (body.action === "hide_post") {
     await hidePostForOpenReport(db, reportId, session.user.id, now);
-    syncSearchPosts(env, request, [report.post_id]);
+    void syncSearchPosts(env, request, [report.post_id]);
   } else {
     await dismissOpenReport(db, reportId, session.user.id, now);
     // F3: a dismissal can restore an auto-hidden post.
-    syncSearchPosts(env, request, [report.post_id]);
+    void syncSearchPosts(env, request, [report.post_id]);
   }
   // Illegal-content reports (F9): audit the decision; the reporter hears
   // the outcome and, when hidden, the author hears why.

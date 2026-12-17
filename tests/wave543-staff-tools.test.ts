@@ -92,7 +92,7 @@ async function mcpReply(env: TestEnv, token: string, postId: number, body: strin
     headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "reply", arguments: { post_id: postId, body } } }),
   });
-  return ((await res.json()) as { result: { isError: boolean; content: { text: string }[] } }).result;
+  return (await res.json<{ result: { isError: boolean; content: { text: string }[] } }>()).result;
 }
 
 const replyPost = (env: TestEnv, postId: number, body: string, session: ForgedSession) =>
@@ -120,7 +120,7 @@ test("every staff-tools route: anonymous 401, member 403, staff allowed", async 
   assert.equal((await call(w.env, notesPath(w.id.alice), { session: deputy })).status, 200);
   const added = await call(w.env, notesPath(w.id.alice), { method: "POST", body: { body: "careful" }, session: deputy });
   assert.equal(added.status, 201);
-  const noteId = ((await added.json()) as { note: { id: number } }).note.id;
+  const noteId = (await added.json<{ note: { id: number } }>()).note.id;
   assert.equal((await call(w.env, notesPath(w.id.alice) + "/" + noteId, { method: "DELETE", session: deputy })).status, 200);
   assert.equal((await call(w.env, claimPath(w.report), { method: "POST", session: deputy })).status, 200);
   assert.equal((await call(w.env, claimPath(w.report), { method: "DELETE", session: deputy })).status, 200);
@@ -181,7 +181,7 @@ test("notes: validation allowlist, 404s, newest first, capped at the list limit"
     w.db.prepare("INSERT INTO member_notes (member_id, author_id, body, created_at) VALUES (?, ?, ?, ?)")
       .run(w.id.alice, w.id.deputy, "note " + i, at - 1000 + i);
   }
-  const list = (await (await call(w.env, notesPath(w.id.alice), { session: boss })).json()) as NoteList;
+  const list = await (await call(w.env, notesPath(w.id.alice), { session: boss })).json<NoteList>();
   assert.equal(MEMBER_NOTES_LIMIT, 50);
   assert.equal(list.notes.length, MEMBER_NOTES_LIMIT);
   assert.ok(MEMBER_NOTES_LIMIT < D1_MAX_BOUND_PARAMS);
@@ -203,9 +203,9 @@ test("notes: the body is stored trimmed and read back verbatim (no markup proces
   const boss = w.session("boss");
   const raw = "  <img src=x onerror=alert(1)> repeat offender  ";
   const res = await call(w.env, notesPath(w.id.alice), { method: "POST", body: { body: raw }, session: boss });
-  const { note } = (await res.json()) as { note: { body: string } };
+  const { note } = await res.json<{ note: { body: string } }>();
   assert.equal(note.body, raw.trim());
-  const list = (await (await call(w.env, notesPath(w.id.alice), { session: boss })).json()) as NoteList;
+  const list = await (await call(w.env, notesPath(w.id.alice), { session: boss })).json<NoteList>();
   assert.equal(list.notes[0]?.body, raw.trim());
 });
 
@@ -248,10 +248,10 @@ test("claims: only open reports; the desk list shows who holds each claim", asyn
   const boss = w.session("boss");
   assert.equal((await call(w.env, claimPath(999999), { method: "POST", session: boss })).status, 404);
   assert.equal((await call(w.env, "/api/admin/reports/abc/claim", { method: "POST", session: boss })).status, 404);
-  let list = (await (await call(w.env, "/api/admin/reports", { session: boss })).json()) as ReportList;
+  let list = await (await call(w.env, "/api/admin/reports", { session: boss })).json<ReportList>();
   assert.equal(list.reports[0]?.claim, null);
   assert.equal((await call(w.env, claimPath(w.report), { method: "POST", session: w.session("deputy") })).status, 200);
-  list = (await (await call(w.env, "/api/admin/reports", { session: boss })).json()) as ReportList;
+  list = await (await call(w.env, "/api/admin/reports", { session: boss })).json<ReportList>();
   assert.equal(list.reports[0]?.claim?.username, "deputy");
   assert.equal(list.reports[0]?.claim?.staffId, w.id.deputy);
   assert.match(list.reports[0]?.claim?.claimedAt ?? "", /^\d{4}-\d{2}-\d{2}T/);
@@ -292,13 +292,13 @@ test("slow mode: staff set/clear with a validation allowlist, roots only; the th
   }
   assert.deepEqual([...SLOW_MODE_CHOICES], [30, 60, 300, 900]);
   assert.equal(count(w.db, "thread_slowmode"), 1, "an upsert, not a second row");
-  const thread = (await (await call(w.env, "/api/posts/" + w.root, { session: w.session("bob") })).json()) as { slowModeSeconds: number | null };
+  const thread = await (await call(w.env, "/api/posts/" + w.root, { session: w.session("bob") })).json<{ slowModeSeconds: number | null }>();
   assert.equal(thread.slowModeSeconds, 900);
-  const guest = (await (await call(w.env, "/api/posts/" + w.root)).json()) as { slowModeSeconds: number | null };
+  const guest = await (await call(w.env, "/api/posts/" + w.root)).json<{ slowModeSeconds: number | null }>();
   assert.equal(guest.slowModeSeconds, 900);
   assert.ok(!JSON.stringify(guest).includes("set_by") && !("slowModeSetBy" in guest), "who set it never leaves the desk");
   assert.equal((await call(w.env, slowPath(w.root), { method: "DELETE", session: boss })).status, 200);
-  assert.equal(((await (await call(w.env, "/api/posts/" + w.root)).json()) as { slowModeSeconds: number | null }).slowModeSeconds, null);
+  assert.equal((await (await call(w.env, "/api/posts/" + w.root)).json<{ slowModeSeconds: number | null }>()).slowModeSeconds, null);
 });
 
 test("slow mode boundary on the web reply route: T-1 refused with 429 + slow_mode, T allowed", async () => {
@@ -310,7 +310,7 @@ test("slow mode boundary on the web reply route: T-1 refused with 429 + slow_mod
   await withClock(T, async () => {
     const res = await replyPost(w.env, w.root, "too soon", bob);
     assert.equal(res.status, 429);
-    const payload = (await res.json()) as { code: string; error: string };
+    const payload = await res.json<{ code: string; error: string }>();
     assert.equal(payload.code, "slow_mode");
     assert.equal(payload.error, ERROR_CODES.slow_mode);
   });

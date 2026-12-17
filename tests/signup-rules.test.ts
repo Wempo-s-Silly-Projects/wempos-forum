@@ -80,7 +80,7 @@ test("min_password_length counts characters on sign-up", async () => {
   const { env } = await setup({ min_password_length: 16 });
   const short = await register(env, "shorty", "abcdefghijklmno");
   assert.equal(short.status, 400);
-  assert.match(((await short.json()) as { error: string }).error, /16 characters/);
+  assert.match((await short.json<{ error: string }>()).error, /16 characters/);
   assert.equal(accountCount(env, "shorty"), 0);
   assert.equal((await register(env, "longy", "abcdefghijklmnop")).status, 201);
 });
@@ -89,7 +89,7 @@ test("password_unique_characters refuses repeats; an emoji counts once", async (
   const { env } = await setup({ password_unique_characters: 5 });
   const repeats = await register(env, "repeaty", "abababababababab");
   assert.equal(repeats.status, 400);
-  assert.match(((await repeats.json()) as { error: string }).error, /5 different characters/);
+  assert.match((await repeats.json<{ error: string }>()).error, /5 different characters/);
   // 🦊 is two UTF-16 units; counted as units this would pass with 5.
   assert.equal((await register(env, "foxy", "🦊🦊🦊🦊abcabcabcabc")).status, 400);
   assert.equal((await register(env, "foxfrog", "🦊🐸abcabcabcabc")).status, 201);
@@ -101,7 +101,7 @@ test("the same rules apply to change password and the Accounts v2 upgrade", asyn
     const tooShort = await call(env, path, { method, session: member.session,
       body: { currentPassword: "wrong-but-checked-later", newPassword: "abcdefghijklmnop" } });
     assert.equal(tooShort.status, 400, path);
-    assert.match(((await tooShort.json()) as { error: string }).error, /20 characters/, path);
+    assert.match((await tooShort.json<{ error: string }>()).error, /20 characters/, path);
     const samey = await call(env, path, { method, session: member.session,
       body: { currentPassword: "wrong-but-checked-later", newPassword: "abcabcabcabcabcabcabc" } });
     assert.equal(samey.status, 400, path);
@@ -129,7 +129,7 @@ test("max_new_accounts_per_registration_ip caps one network per day, others unaf
   assert.equal((await register(env, "captwo", "correct-horse-battery")).status, 201);
   const third = await register(env, "capthree", "correct-horse-battery");
   assert.equal(third.status, 429);
-  assert.match(((await third.json()) as { error: string }).error, /too many new accounts/);
+  assert.match((await third.json<{ error: string }>()).error, /too many new accounts/);
   assert.equal(accountCount(env, "capthree"), 0);
   assert.equal((await register(env, "capother", "correct-horse-battery", "198.51.100.9")).status, 201);
   // IPv6 counts by /64: a neighbour in the same /64 shares the count.

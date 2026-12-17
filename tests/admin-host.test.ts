@@ -90,7 +90,7 @@ test("an admin goes through the handoff and gets an admin-host session", async (
   const sessionCookie = cookieOf(redeem, "__Host-wempo_session");
   assert.ok(sessionCookie, "the admin host gets its own session");
   assert.equal(cookieOf(redeem, "__Host-wempo_admin_handoff"), "__Host-wempo_admin_handoff=", "the state is cleared");
-  const me = (await (await fetchAt(e, ADMIN + "/api/session", { headers: { Cookie: sessionCookie } })).json()) as { user: { username: string; role: string } };
+  const me = await (await fetchAt(e, ADMIN + "/api/session", { headers: { Cookie: sessionCookie } })).json<{ user: { username: string; role: string } }>();
   assert.equal(me.user.username, "Deskmoderator");
   assert.equal(me.user.role, "admin");
 });

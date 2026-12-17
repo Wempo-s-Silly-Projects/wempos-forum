@@ -76,7 +76,7 @@ async function mcpReply(env: TestEnv, token: string, postId: number, body: strin
     headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "reply", arguments: { post_id: postId, body } } }),
   });
-  return ((await res.json()) as { result: { content: { text: string }[]; isError: boolean } }).result;
+  return (await res.json<{ result: { content: { text: string }[]; isError: boolean } }>()).result;
 }
 
 // ---------------------------------------------------------------- auth
@@ -173,7 +173,7 @@ test("web reply route: members refused with 423 + thread_locked (direct and leve
   for (const target of [w.root, w.reply]) {
     const res = await replyPost(w.env, target, "member reply into a locked thread", bob);
     assert.equal(res.status, THREAD_LOCK_STATUS, "target " + target);
-    const payload = (await res.json()) as { code: string; error: string };
+    const payload = await res.json<{ code: string; error: string }>();
     assert.equal(payload.code, "thread_locked");
     assert.equal(payload.error, ERROR_CODES.thread_locked);
     assert.ok(!JSON.stringify(payload).includes("heated"), "the refusal never carries the reason");
@@ -227,10 +227,10 @@ test("payloads: `locked` rides the thread, its replies and the feed; reason and 
   const w = await world();
   lockRow(w, w.root, REASON_NEEDLE + " flame war");
   for (const session of [null, w.session("bob"), w.session("alice")]) {
-    const thread = (await (await call(w.env, "/api/posts/" + w.root, { session })).json()) as { locked: boolean; replies: { id: number; locked: boolean }[] };
+    const thread = await (await call(w.env, "/api/posts/" + w.root, { session })).json<{ locked: boolean; replies: { id: number; locked: boolean }[] }>();
     assert.equal(thread.locked, true);
     assert.equal(thread.replies.find((r) => r.id === w.reply)?.locked, false, "replies carry their own row's flag");
-    const feed = (await (await call(w.env, "/api/posts", { session })).json()) as { posts?: { id: number; locked: boolean }[] };
+    const feed = await (await call(w.env, "/api/posts", { session })).json<{ posts?: { id: number; locked: boolean }[] }>();
     const rows = feed.posts ?? (feed as unknown as { id: number; locked: boolean }[]);
     assert.equal(rows.find((p) => p.id === w.root)?.locked, true);
     assert.equal(rows.find((p) => p.id === w.other)?.locked, false);
@@ -243,7 +243,7 @@ test("payloads: `locked` rides the thread, its replies and the feed; reason and 
   }
   const staffView = await (await call(w.env, "/api/posts/" + w.root, { session: w.session("boss") })).json();
   assert.ok(!JSON.stringify(staffView).includes(REASON_NEEDLE), "even staff read the reason only from the desk route");
-  const desk = (await (await call(w.env, lockPath(w.root), { session: w.session("boss") })).json()) as { locked: boolean; reason: string; lockedBy: { username: string }; lockedAt: string };
+  const desk = await (await call(w.env, lockPath(w.root), { session: w.session("boss") })).json<{ locked: boolean; reason: string; lockedBy: { username: string }; lockedAt: string }>();
   assert.equal(desk.locked, true);
   assert.equal(desk.reason, REASON_NEEDLE + " flame war");
   assert.equal(desk.lockedBy.username, "boss");

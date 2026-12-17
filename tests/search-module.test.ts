@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // The search module (api/full-search.ts, api/search-index.ts; the index in
 // its own SEARCH_DB database, migrations-search/): off is gone (404, no page,
 // no UI), including when SEARCH_DB is missing; nothing search-related lives in
@@ -32,8 +31,8 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import worker from "../worker.ts";
-import { D1Database, makeAssets, makeEnv, makeLimiters } from "./helpers/d1.ts";
-import { ORIGIN, call, forgeSession, makeRequest, now, seedBan, seedPost, seedUser } from "./helpers/seed.ts";
+import { D1Database, makeAssets, makeEnv, makeLimiters, type TestEnv } from "./helpers/d1.ts";
+import { ORIGIN, call, forgeSession, makeRequest, type ForgedSession, now, seedBan, seedPost, seedUser } from "./helpers/seed.ts";
 import {
   D1_MAX_BOUND_PARAMS, FEED_PAGE_SIZE, SEARCH_FTS_BACKFILL_BATCH, SEARCH_FTS_CANDIDATES, SEARCH_FTS_MAX_TERMS,
   SEARCH_FTS_QUERY_MAX_CHARS,
@@ -47,7 +46,17 @@ import { fullSearchPagePath } from "#client/search-filters.js";
 import { highlightTerms } from "#client/search-highlight.js";
 
 const ROOT = new URL("../", import.meta.url);
-const read = (path) => readFileSync(new URL(path, ROOT), "utf8");
+type Body = {
+  posts: { id: number; threadId?: number; excerpt: string }[]; terms: string[]; nextCursor?: string | null; code?: string; id?: number;
+  after: number; done: boolean; indexed: number;
+};
+const json = async (res: Response) => await res.json<Body>();
+const need = <T>(value: T | null | undefined, what = "value"): T => value ?? assert.fail(what);
+const ctx = { waitUntil() {}, passThroughOnException() {} } as unknown as ExecutionContext;
+// A context whose waitUntil tasks the test collects and awaits itself.
+const collecting = (pending: Promise<unknown>[]) =>
+  ({ waitUntil: (task: Promise<unknown>) => { pending.push(task); }, passThroughOnException() {} }) as unknown as ExecutionContext;
+const read = (path: string) => readFileSync(new URL(path, ROOT), "utf8");
 
 const shellAssets = () => makeAssets(async () => new Response(
   "<!doctype html><html><head><title>t</title></head><body>shell</body></html>",
@@ -63,58 +72,60 @@ function makeSearchDb() {
   return { db: new D1Database(sqlite), sqlite };
 }
 
-const storeModule = (env, on) => env.__sqlite
+type SearchEnv = TestEnv & { __search: DatabaseSync };
+const storeModule = (env: TestEnv, on: boolean) => env.__sqlite
   .prepare("INSERT OR REPLACE INTO instance_modules (id, enabled, updated_at, updated_by) VALUES ('search', ?, 1, NULL)")
   .run(on ? 1 : 0);
 
-function onEnv(overrides = {}) {
+function onEnv(overrides: Record<string, unknown> = {}): SearchEnv {
   const search = makeSearchDb();
   const env = makeEnv({ ASSETS: shellAssets(), CAPTCHA: "off", SEARCH_DB: search.db, ...overrides });
-  env.__search = search.sqlite;
-  storeModule(env, true);
-  return env;
+  const withSearch = Object.assign(env, { __search: search.sqlite });
+  storeModule(withSearch, true);
+  return withSearch;
 }
 
 // Index every post's RAW body, whatever its visibility: a deliberately stale
 // index, so the read path's own visibility check is what is under test.
-function indexRaw(env) {
+function indexRaw(env: SearchEnv) {
   const insert = env.__search.prepare("INSERT OR REPLACE INTO post_search (rowid, body) VALUES (?, ?)");
-  for (const row of env.__sqlite.prepare("SELECT id, body FROM posts").all()) insert.run(row.id, row.body);
+  for (const row of env.__sqlite.prepare("SELECT id, body FROM posts").all()) insert.run(Number(row.id), String(row.body));
 }
-const indexed = (env, id) => env.__search.prepare("SELECT COUNT(*) AS n FROM post_search WHERE rowid = ?").get(id).n;
+const indexed = (env: SearchEnv, id: number) => Number(env.__search.prepare("SELECT COUNT(*) AS n FROM post_search WHERE rowid = ?").get(id)?.n);
 
 // A worker call whose waitUntil work is awaited before returning.
-async function callSettled(env, path, options) {
-  const pending = [];
-  const response = await worker.fetch(makeRequest(path, options), env, { waitUntil: (task) => pending.push(task) });
+async function callSettled(env: TestEnv, path: string, options: Parameters<typeof makeRequest>[1]) {
+  const pending: Promise<unknown>[] = [];
+  const response = await worker.fetch(makeRequest(path, options), env, collecting(pending));
   await Promise.all(pending);
   return response;
 }
 
 // Stored roles: 'admin' is the public owner, 'moderator' the public admin.
 let serial = 0;
-async function member(env, role = "member") {
+async function member(env: TestEnv, role = "member") {
   serial += 1;
   const username = `fs${role}${serial}`;
   const id = await seedUser(env.__sqlite, { username, role });
   return { id, username, session: forgeSession(env.__sqlite, id) };
 }
 
-const block = (env, blockerId, blockedId) => env.__sqlite
+const block = (env: TestEnv, blockerId: number, blockedId: number) => env.__sqlite
   .prepare("INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?)").run(blockerId, blockedId, now());
 
-const search = async (env, q, { session, sort, cursor } = {}) => {
+type SearchOptions = { session?: ForgedSession; sort?: string; cursor?: string | null };
+const search = async (env: TestEnv, q: string, { session, sort, cursor }: SearchOptions = {}) => {
   const params = new URLSearchParams({ q });
   if (sort) params.set("sort", sort);
   if (cursor) params.set("cursor", cursor);
-  const response = await call(env, "/api/search/full?" + params.toString(), { session });
-  return { status: response.status, body: await response.json() };
+  const response = await call(env, "/api/search/full?" + params.toString(), { session: session ?? null });
+  return { status: response.status, body: await json(response) };
 };
-const ids = (result) => result.body.posts.map((post) => post.id).sort((a, b) => a - b);
-const rebuild = async (env, session) => {
+const ids = (result: { body: Body }) => result.body.posts.map((post) => post.id).sort((a, b) => a - b);
+const rebuild = async (env: TestEnv, session: ForgedSession) => {
   let after = 0;
   for (let round = 0; round < 50; round++) {
-    const step = await (await call(env, "/api/search/backfill", { method: "POST", session, body: { after } })).json();
+    const step = await json(await call(env, "/api/search/backfill", { method: "POST", session, body: { after } }));
     after = step.after;
     if (step.done) return;
   }
@@ -129,12 +140,12 @@ test("module off (the default): /api/search/full and the backfill answer 404, th
   seedPost(env.__sqlite, { authorId: owner.id, body: "zebra crossing" });
   const response = await call(env, "/api/search/full?q=zebra");
   assert.equal(response.status, 404);
-  assert.equal((await response.json()).code, "not_found");
+  assert.equal((await json(response)).code, "not_found");
   const backfill = await call(env, "/api/search/backfill", { method: "POST", session: owner.session, body: {} });
   assert.equal(backfill.status, 404);
   const classic = await call(env, "/api/search?q=zebra");
   assert.equal(classic.status, 200);
-  assert.equal((await classic.json()).posts.length, 1);
+  assert.equal((await json(classic)).posts.length, 1);
   assert.equal(moduleForPath("/api/search"), null);
   assert.equal(moduleForPath("/api/search/full"), "search");
 });
@@ -143,7 +154,7 @@ test("setup: without the SEARCH_DB binding the module stays off even when the ow
   const env = makeEnv({ ASSETS: shellAssets(), CAPTCHA: "off" });
   storeModule(env, true);
   assert.equal((await call(env, "/api/search/full?q=zebra")).status, 404);
-  const page = await worker.fetch(new Request(ORIGIN + "/search?q=zebra"), env, {});
+  const page = await worker.fetch(new Request(ORIGIN + "/search?q=zebra"), env, ctx);
   assert.equal(page.status, 404);
   // A post write with no SEARCH_DB does nothing search-related and succeeds.
   const author = await member(env);
@@ -155,13 +166,13 @@ test("setup: without the SEARCH_DB binding the module stays off even when the ow
 
 test("module off: /search is the honest not-found page and the meta lists search; on, it is a 200 page", async () => {
   const env = makeEnv({ ASSETS: shellAssets(), CAPTCHA: "off", SEARCH_DB: makeSearchDb().db });
-  const off = await worker.fetch(new Request(ORIGIN + "/search?q=cats"), env, {});
+  const off = await worker.fetch(new Request(ORIGIN + "/search?q=cats"), env, ctx);
   assert.equal(off.status, 404);
   assert.match(await off.text(), /<meta name="site-modules-off" content="[^"]*\bsearch\b[^"]*">/);
-  const classic = await worker.fetch(new Request(ORIGIN + "/?q=cats"), env, {});
+  const classic = await worker.fetch(new Request(ORIGIN + "/?q=cats"), env, ctx);
   assert.equal(classic.status, 200);
   storeModule(env, true);
-  const on = await worker.fetch(new Request(ORIGIN + "/search?q=cats"), env, {});
+  const on = await worker.fetch(new Request(ORIGIN + "/search?q=cats"), env, ctx);
   assert.equal(on.status, 200);
   assert.doesNotMatch(await on.text(), /<meta name="site-modules-off" content="[^"]*\bsearch\b/);
 });
@@ -217,7 +228,7 @@ test("on: matches every word (AND), diacritic-insensitive, replies link to their
   assert.deepEqual(ids(result), [reply, deep]);
   for (const post of result.body.posts) assert.equal(post.threadId, root);
   assert.deepEqual(ids(await search(env, "café")), [root, reply, deep]);
-  assert.deepEqual(Object.keys(result.body.posts[0]).sort(),
+  assert.deepEqual(Object.keys(need(result.body.posts[0])).sort(),
     ["author", "board", "createdAt", "excerpt", "id", "parentId", "threadId"]);
   assert.deepEqual((await search(env, "   ")).body, { terms: [], posts: [], nextCursor: null });
 });
@@ -250,7 +261,7 @@ async function visibilityWorld() {
   const blockee = await member(env);
   const admin = await member(env, "moderator");
   const W = "quokka";
-  const posts = {
+  const base = {
     visible: seedPost(env.__sqlite, { authorId: author.id, body: `${W} visible root` }),
     hidden: seedPost(env.__sqlite, { authorId: author.id, body: `${W} hidden root`, visibility: "hidden" }),
     banned: seedPost(env.__sqlite, { authorId: banned.id, body: `${W} by a banned member` }),
@@ -259,14 +270,15 @@ async function visibilityWorld() {
     byBlockee: seedPost(env.__sqlite, { authorId: blockee.id, body: `${W} by someone the viewer blocked` }),
   };
   const hiddenRoot = seedPost(env.__sqlite, { authorId: author.id, body: "plain hidden root", visibility: "hidden" });
-  posts.underHidden = seedPost(env.__sqlite, { authorId: author.id, body: `${W} reply under hidden`, parentId: hiddenRoot });
-  posts.deepUnderHidden = seedPost(env.__sqlite, {
-    authorId: author.id, body: `${W} level-2 under hidden`, parentId: posts.underHidden,
+  const underHidden = seedPost(env.__sqlite, { authorId: author.id, body: `${W} reply under hidden`, parentId: hiddenRoot });
+  const deepUnderHidden = seedPost(env.__sqlite, {
+    authorId: author.id, body: `${W} level-2 under hidden`, parentId: underHidden,
   });
   const bannedRoot = seedPost(env.__sqlite, { authorId: banned.id, body: "plain banned root" });
-  posts.underBanned = seedPost(env.__sqlite, { authorId: author.id, body: `${W} reply under banned`, parentId: bannedRoot });
+  const underBanned = seedPost(env.__sqlite, { authorId: author.id, body: `${W} reply under banned`, parentId: bannedRoot });
   const blockerRoot = seedPost(env.__sqlite, { authorId: blocker.id, body: "plain blocker root" });
-  posts.underBlocker = seedPost(env.__sqlite, { authorId: author.id, body: `${W} reply under blocker`, parentId: blockerRoot });
+  const underBlocker = seedPost(env.__sqlite, { authorId: author.id, body: `${W} reply under blocker`, parentId: blockerRoot });
+  const posts = { ...base, underHidden, deepUnderHidden, underBanned, underBlocker };
   seedBan(env.__sqlite, banned.id);
   seedBan(env.__sqlite, lapsed.id, -60);
   block(env, blocker.id, viewer.id);
@@ -297,7 +309,7 @@ test("visibility: each side of a block pair loses the other's posts, and nobody 
 test("visibility: staff get the public face (no hidden or banned posts), without the member block filter", async () => {
   const { env, W, posts, admin } = await visibilityWorld();
   const result = ids(await search(env, W, { session: admin.session }));
-  for (const key of ["hidden", "banned", "underHidden", "deepUnderHidden", "underBanned"]) {
+  for (const key of ["hidden", "banned", "underHidden", "deepUnderHidden", "underBanned"] as const) {
     assert.ok(!result.includes(posts[key]), key);
   }
   assert.ok(result.includes(posts.visible));
@@ -336,7 +348,7 @@ test("syntax: user text never reaches MATCH as syntax (quotes, *, NEAR, OR, NOT,
   assert.deepEqual(ids(await search(env, "^cats")), [cats, both]);
   assert.deepEqual(ids(await search(env, "body:cats")), []);
   assert.deepEqual(ids(await search(env, "cat*")), []);
-  assert.equal(env.__sqlite.prepare("SELECT COUNT(*) AS n FROM posts").get().n, 3);
+  assert.equal(env.__sqlite.prepare("SELECT COUNT(*) AS n FROM posts").get()?.n, 3);
 });
 
 test("syntax: searchTerms keeps letter/digit/mark runs only; matchExpression quotes every term", () => {
@@ -358,7 +370,7 @@ test("sync: create through the API indexes; an edit swaps old words for new; a d
     method: "POST", session: author.session, body: { body: "wombat burrows are cubic", board: "general" },
   });
   assert.equal(created.status, 201);
-  const id = Number((await created.json()).id);
+  const id = Number((await json(created)).id);
   assert.deepEqual(ids(await search(env, "wombat")), [id]);
   const reply = await callSettled(env, `/api/posts/${id}/replies`, {
     method: "POST", session: author.session, body: { body: "a wombat reply" },
@@ -384,7 +396,7 @@ test("sync: hide and unhide through the desk remove and restore the index row", 
   const created = await callSettled(env, "/api/posts", {
     method: "POST", session: author.session, body: { body: "narwhal tusks spiral", board: "general" },
   });
-  const id = Number((await created.json()).id);
+  const id = Number((await json(created)).id);
   assert.equal(indexed(env, id), 1);
   const hide = await callSettled(env, `/api/admin/users/${author.id}/hide-recent`, {
     method: "POST", session: admin.session, body: { count: 1 },
@@ -405,7 +417,7 @@ test("sync is non-blocking: a broken SEARCH_DB never fails a post write, and err
   };
   const env = onEnv({ SEARCH_DB: throwing });
   const author = await member(env);
-  const errors = [];
+  const errors: string[] = [];
   const original = console.error;
   console.error = (...args) => errors.push(args.map(String).join(" "));
   try {
@@ -413,7 +425,7 @@ test("sync is non-blocking: a broken SEARCH_DB never fails a post write, and err
       method: "POST", session: author.session, body: { body: "still posts fine", board: "general" },
     });
     assert.equal(created.status, 201);
-    const id = Number((await created.json()).id);
+    const id = Number((await json(created)).id);
     const edited = await callSettled(env, `/api/posts/${id}`, {
       method: "PATCH", session: author.session, body: { body: "still edits fine" },
     });
@@ -431,10 +443,10 @@ test("sync is non-blocking: a broken SEARCH_DB never fails a post write, and err
 test("sync: the write returns before the index is written (the work is handed to waitUntil)", async () => {
   const env = onEnv();
   const author = await member(env);
-  const pending = [];
+  const pending: Promise<unknown>[] = [];
   const response = await worker.fetch(makeRequest("/api/posts", {
     method: "POST", session: author.session, body: { body: "deferred dugong", board: "general" },
-  }), env, { waitUntil: (task) => pending.push(task) });
+  }), env, collecting(pending));
   assert.equal(response.status, 201);
   assert.equal(pending.length, 1);
   await Promise.all(pending);
@@ -480,12 +492,13 @@ test("client: every term is marked with text runs only", () => {
 
 // ------------------------------------------------------------- bind budget + paging
 
-function recordBinds(db, sink, label) {
+type Bind = { label: string; sql: string; count: number };
+function recordBinds(db: globalThis.D1Database, sink: Bind[], label: string) {
   const prepare = db.prepare.bind(db);
-  db.prepare = (sql) => {
+  db.prepare = (sql: string) => {
     const statement = prepare(sql);
     const bind = statement.bind.bind(statement);
-    statement.bind = (...values) => { sink.push({ label, sql, count: values.length }); return bind(...values); };
+    statement.bind = (...values: unknown[]) => { sink.push({ label, sql, count: values.length }); return bind(...values); };
     return statement;
   };
 }
@@ -493,22 +506,22 @@ function recordBinds(db, sink, label) {
 test("bind budget: a full page for a blocking viewer stays far under the bind cap; the cursor walks every visible post once", async () => {
   const env = onEnv();
   const viewer = await member(env);
-  const authors = [];
+  const authors: Awaited<ReturnType<typeof member>>[] = [];
   for (let i = 0; i < 4; i++) authors.push(await member(env));
-  block(env, viewer.id, authors[3].id);
+  block(env, viewer.id, need(authors[3]).id);
   const visible = [];
   for (let i = 0; i < FEED_PAGE_SIZE * 3 + 5; i++) {
     const repeats = " ibis".repeat(1 + (i % 4));
-    visible.push(seedPost(env.__sqlite, { authorId: authors[i % 3].id, body: `post ${i}${repeats}` }));
-    seedPost(env.__sqlite, { authorId: authors[3].id, body: `blocked ${i} ibis` });
+    visible.push(seedPost(env.__sqlite, { authorId: need(authors[i % 3]).id, body: `post ${i}${repeats}` }));
+    seedPost(env.__sqlite, { authorId: need(authors[3]).id, body: `blocked ${i} ibis` });
   }
   indexRaw(env);
-  const binds = [];
+  const binds: Bind[] = [];
   recordBinds(env.FORUM_DB, binds, "forum");
-  recordBinds(env.SEARCH_DB, binds, "search");
+  recordBinds(need(env.SEARCH_DB), binds, "search");
   for (const sort of ["relevant", "new"]) {
-    const seen = [];
-    let cursor = null;
+    const seen: number[] = [];
+    let cursor: string | null | undefined = null;
     let pages = 0;
     do {
       const result = await search(env, "ibis", { session: viewer.session, sort, cursor });
@@ -556,19 +569,19 @@ test("rebuild: owner only, batched, idempotent; indexes old posts, masks spoiler
   }
   const hidden = seedPost(env.__sqlite, { authorId: author.id, body: "hidden kakapo", visibility: "hidden" });
   assert.deepEqual(ids(await search(env, "kakapo")), []);
-  const backfill = (session, body = {}) => call(env, "/api/search/backfill", { method: "POST", session, body });
+  const backfill = (session: ForgedSession, body: Record<string, unknown> = {}) => call(env, "/api/search/backfill", { method: "POST", session, body });
   assert.ok([401, 403].includes((await call(env, "/api/search/backfill", { method: "POST", body: {} })).status));
   assert.equal((await backfill(author.session)).status, 403);
   assert.equal((await backfill(admin.session)).status, 403);
   assert.equal((await backfill(owner.session, { after: -1 })).status, 400);
   assert.equal((await backfill(owner.session, { after: "1" })).status, 400);
-  const first = await (await backfill(owner.session)).json();
+  const first = await json(await backfill(owner.session));
   assert.equal(first.indexed, SEARCH_FTS_BACKFILL_BATCH);
   assert.equal(first.done, false);
-  const second = await (await backfill(owner.session, { after: first.after })).json();
+  const second = await json(await backfill(owner.session, { after: first.after }));
   assert.equal(second.indexed, 1);
   assert.equal(second.done, true);
-  const count = () => env.__search.prepare("SELECT COUNT(*) AS n FROM post_search").get().n;
+  const count = () => Number(env.__search.prepare("SELECT COUNT(*) AS n FROM post_search").get()?.n);
   assert.equal(count(), SEARCH_FTS_BACKFILL_BATCH + 1);
   assert.equal(indexed(env, hidden), 0);
   // An index row above the newest post (a post deleted since) is pruned by

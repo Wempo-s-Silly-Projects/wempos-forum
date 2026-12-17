@@ -71,7 +71,7 @@ test("a new member's valid claim stores one row, names the inviter, and notifies
   assert.deepEqual(await res.json(), { inviter: "alice" });
   assert.deepEqual(inviteRows(w.db), [[w.id.bob, w.id.alice]]);
   assert.deepEqual(bell(w.db, w.id.alice), ["Your friend bob joined using your invite link"]);
-  const session = (await (await call(w.env, "/api/session", { session: bob })).json()) as SessionJson;
+  const session = await (await call(w.env, "/api/session", { session: bob })).json<SessionJson>();
   assert.equal(session.user.invitedBy, "alice");
   // A second claim (another ref or the same) changes nothing and pings no one.
   assert.deepEqual(await (await claim(w.env, bob, "carol")).json(), { inviter: null });
@@ -91,7 +91,7 @@ test("unknown, self, banned and block-paired refs are ignored with no row and no
   }
   assert.deepEqual(inviteRows(w.db), []);
   for (const name of ["bob", "zzbanned", "zzblocker", "zzblocked", "carol"] as const) assert.deepEqual(bell(w.db, w.id[name]), [], name);
-  const session = (await (await call(w.env, "/api/session", { session: forgeSession(w.db, w.id.bob) })).json()) as SessionJson;
+  const session = await (await call(w.env, "/api/session", { session: forgeSession(w.db, w.id.bob) })).json<SessionJson>();
   assert.equal(session.user.invitedBy, null);
 });
 
@@ -131,7 +131,7 @@ test("the inviter's bell row and the welcome name drop while the other side is b
   assert.ok((await list()).includes("Your friend bob joined"));
   w.db.prepare("INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?)").run(w.id.alice, w.id.bob, now());
   assert.ok(!(await list()).includes("bob"), "block pair hides the row");
-  assert.equal(((await (await call(w.env, "/api/session", { session: bob })).json()) as SessionJson).user.invitedBy, null);
+  assert.equal((await (await call(w.env, "/api/session", { session: bob })).json<SessionJson>()).user.invitedBy, null);
   w.db.prepare("DELETE FROM blocks").run();
   seedBan(w.db, w.id.bob);
   assert.ok(!(await list()).includes("bob"), "a banned new member's row hides");

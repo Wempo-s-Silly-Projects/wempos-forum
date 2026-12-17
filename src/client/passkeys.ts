@@ -106,7 +106,7 @@ export function renderPasskeySettings(container: Element): void {
     }),
   ], t("security.passkeyAdd")));
   container.append(panel);
-  refreshList(panel);
+  void refreshList(panel);
 }
 
 async function submitPasskeyAdd(form: HTMLFormElement, text: (name: string) => string): Promise<void> {

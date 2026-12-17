@@ -49,7 +49,7 @@ const age = (env: TestEnv, postId: number, days: number): void => {
   env.__sqlite.prepare("UPDATE posts SET created_at = ? WHERE id = ?").run(now() - days * DAY, postId);
 };
 const top = async (env: TestEnv, query = ""): Promise<Response> => call(env, "/api/top-lists" + query);
-const read = async (env: TestEnv, query = ""): Promise<TopReply> => (await (await top(env, query)).json()) as TopReply;
+const read = async (env: TestEnv, query = ""): Promise<TopReply> => await (await top(env, query)).json<TopReply>();
 
 test("module off: the route 404s", async () => {
   const { env } = await setup(false);

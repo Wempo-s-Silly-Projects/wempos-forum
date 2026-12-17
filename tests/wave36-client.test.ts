@@ -170,7 +170,7 @@ test("who's online: an invisible owner never reaches the roster, so Staff can't 
   presence.run(ghost, now(), 1);
   presence.run(shown, now(), 0);
   presence.run(member, now(), 0);
-  const roster = ((await (await call(env, "/api/presence")).json()) as { online: Parameters<typeof groupRoster>[0] }).online;
+  const roster = (await (await call(env, "/api/presence")).json<{ online: Parameters<typeof groupRoster>[0] }>()).online;
   const groups = groupRoster(roster);
   assert.deepEqual(groups.map((g) => [g.key, g.members.map((m) => m.username)]), [
     ["staff", ["shownadmin"]], ["members", ["plainmember"]],

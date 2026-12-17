@@ -107,7 +107,7 @@ async function publish(draft           , request               )                
 }
 
 /** The desk's shared-drafts panel. */
-export function createSharedDraftsPanel(data         , doc           = globalThis.document, request                = api                 )              {
+export function createSharedDraftsPanel(data         , doc           = globalThis.document, request                = api)              {
   const view = readDrafts(data);
   const box = node(doc, "div", "shared-drafts");
   const status = node(doc, "p", "shared-drafts-status");

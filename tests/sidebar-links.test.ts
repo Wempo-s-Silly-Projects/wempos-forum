@@ -51,7 +51,7 @@ const remove = (env: TestEnv, who: Person, id: number) =>
 const read = async (env: TestEnv, who: Person | null): Promise<LinksBody> => {
   const res = await call(env, "/api/sidebar-links", who ? { session: who.session } : {});
   assert.equal(res.status, 200);
-  return (await res.json()) as LinksBody;
+  return await res.json<LinksBody>();
 };
 
 async function setup({ on = true } = {}) {
@@ -107,14 +107,14 @@ test("menu links: community links are staff-only, and nobody removes someone els
   assert.equal((await add(env, ann, "community", "rules", "/rules")).status, 403);
   const made = await add(env, mod, "community", "rules", "/rules");
   assert.equal(made.status, 201);
-  const communityId = Number(((await made.json()) as { id: number }).id);
+  const communityId = Number((await made.json<{ id: number }>()).id);
   const guest = await read(env, null);
   assert.deepEqual(guest.community.map((link) => link.label), ["rules"]);
   assert.equal(guest.mine, null, "guests have no personal list");
   assert.equal((await read(env, mod)).canManageCommunity, true);
 
   assert.equal((await remove(env, ann, communityId)).status, 404, "members can't remove community links");
-  const annLink = Number(((await (await add(env, ann, "mine", "mine", "/c/mine")).json()) as { id: number }).id);
+  const annLink = Number((await (await add(env, ann, "mine", "mine", "/c/mine")).json<{ id: number }>()).id);
   assert.equal((await remove(env, mod, annLink)).status, 404, "staff can't touch a member's private links");
   assert.equal((await remove(env, bob, annLink)).status, 404);
   assert.equal((await remove(env, ann, annLink)).status, 200);

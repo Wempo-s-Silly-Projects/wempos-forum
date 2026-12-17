@@ -271,7 +271,7 @@ export const shareMenuOffersCopyLink = (navigator                               
 
 export function createShareButton(document          , post                              , viewer                                , {
   origin = globalThis.location?.origin ?? "",
-  navigator = globalThis.navigator ?? {}                  ,
+  navigator = globalThis.navigator ?? {},
   storage = browserStorage(),
   clipboard = globalThis.navigator?.clipboard ?? null,
   schedule = setTimeout,

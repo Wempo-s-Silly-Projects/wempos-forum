@@ -32,7 +32,7 @@ import { FEED_PAGE_SIZE } from "../constants.ts";
 
 interface FeedPage { posts: { id: number; replyCount: number }[]; nextBefore: string | number | null }
 const ids = (body: FeedPage) => body.posts.map((post) => post.id);
-const page = async (res: Response) => (await res.json()) as FeedPage;
+const page = async (res: Response) => await res.json<FeedPage>();
 
 async function seedWorld() {
   const env = makeEnv();

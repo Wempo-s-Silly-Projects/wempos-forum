@@ -73,7 +73,7 @@ test("every sign-out family's wipe leaves all device preferences intact", () => 
     "forum-newcomer-dismissed:u7": "1",
   });
   for (const clear of [clearAllCatchUp, clearAllPins, clearAllMutes, clearAllDrafts, clearAllRecents, clearAllNewcomer]) {
-    clear(storage as unknown as Storage);
+    void clear(storage);
   }
   assert.deepEqual(storage.snapshot(), DEVICE_PREFS);
   assert.equal(storage.removals.includes("*clear*"), false, "no family calls storage.clear()");

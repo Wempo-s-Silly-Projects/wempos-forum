@@ -80,7 +80,7 @@ test("post_edit_time_limit stops edits past the limit, not before", async () => 
   age(env, postId, 11 * 60);
   const late = await edit(env, author, postId, "too late now");
   assert.equal(late.status, 403);
-  assert.match(((await late.json()) as { error: string }).error, /too old/);
+  assert.match((await late.json<{ error: string }>()).error, /too old/);
   assert.equal(row(env, postId).body, "still in time");
 });
 
@@ -98,7 +98,7 @@ test("a small fix inside the grace window is quiet: no history row, no edited st
   const { env, author, postId } = await setup({ editing_grace_period: 300 });
   const response = await edit(env, author, postId, "hello world, first draft!");
   assert.equal(response.status, 200);
-  assert.equal(((await response.json()) as { editedAt: unknown }).editedAt, null);
+  assert.equal((await response.json<{ editedAt: unknown }>()).editedAt, null);
   assert.equal(row(env, postId).body, "hello world, first draft!");
   assert.equal(row(env, postId).edited_at, null);
   assert.equal(history(env, postId).length, 0);
@@ -137,7 +137,7 @@ test("a quiet edit never removes earlier recorded versions", async () => {
   assert.equal((await edit(env, author, postId, "a whole new body after the first one!")).status, 200);
   const past = history(env, postId).map((edit) => edit.body);
   assert.deepEqual(past, ["hello world, first draft"]);
-  const publicHistory = (await (await call(env, "/api/posts/" + postId + "/edits")).json()) as { edits: unknown[] };
+  const publicHistory = await (await call(env, "/api/posts/" + postId + "/edits")).json<{ edits: unknown[] }>();
   assert.equal(publicHistory.edits.length, 1);
 });
 

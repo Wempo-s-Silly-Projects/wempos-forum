@@ -87,7 +87,7 @@ test("on: a sign-up is held (202, no cookie) and can't sign in until approved", 
   const made = await register(env, "waiter");
   assert.equal(made.status, 202);
   assert.equal(made.headers.get("Set-Cookie"), null);
-  const body = (await made.json()) as { user: unknown; approval: string };
+  const body = await made.json<{ user: unknown; approval: string }>();
   assert.equal(body.user, null);
   assert.equal(body.approval, "pending");
   const id = idOf(env, "waiter");
@@ -95,7 +95,7 @@ test("on: a sign-up is held (202, no cookie) and can't sign in until approved", 
   assert.equal(statusOf(env, id), "pending");
   const denied = await login(env, "waiter");
   assert.equal(denied.status, 403);
-  const reason = (await denied.json()) as { error: string; approval: string; code: string };
+  const reason = await denied.json<{ error: string; approval: string; code: string }>();
   assert.equal(reason.error, PENDING_APPROVAL_MESSAGE);
   assert.equal(reason.approval, "pending");
   assert.equal(reason.code, "account_pending_approval", "the client paints errors.accountPendingApproval");
@@ -117,7 +117,7 @@ test("a wrong password still gets the plain 401, not the approval message", asyn
 test("an invite code doesn't skip approval", async () => {
   const { env, owner, staff } = await setup();
   assert.equal((await setSetting(env, owner, "invite_only", true)).status, 200);
-  const code = ((await (await call(env, "/api/admin/invite-codes", { method: "POST", session: staff.session, body: {} })).json()) as { code: string }).code;
+  const code = (await (await call(env, "/api/admin/invite-codes", { method: "POST", session: staff.session, body: {} })).json<{ code: string }>()).code;
   const made = await register(env, "invitee", { inviteCode: code });
   assert.equal(made.status, 202);
   assert.equal(statusOf(env, idOf(env, "invitee")), "pending");
@@ -151,7 +151,7 @@ test("only staff see and decide the queue", async () => {
   const banned = await person(env, "moderator");
   seedBan(env.__sqlite, banned.id);
   assert.notEqual((await decide(env, banned, id, "approve")).status, 200);
-  const data = (await (await list(env, staff)).json()) as Queue;
+  const data = await (await list(env, staff)).json<Queue>();
   assert.deepEqual(data.pending.map((entry) => entry.username), ["queued"]);
   assert.equal(data.pending[0]?.id, id);
   assert.deepEqual(data.rejected, []);
@@ -168,9 +168,9 @@ test("reject keeps the account blocked and ends its sessions; staff can approve 
   assert.ok(idOf(env, "maybe"), "rejecting deletes nothing");
   const refused = await login(env, "maybe");
   assert.equal(refused.status, 403);
-  assert.equal(((await refused.json()) as { error: string }).error, NOT_APPROVED_MESSAGE);
+  assert.equal((await refused.json<{ error: string }>()).error, NOT_APPROVED_MESSAGE);
   assert.equal((await decide(env, staff, id, "reject")).status, 404, "only pending can be rejected");
-  const data = (await (await list(env, staff)).json()) as Queue;
+  const data = await (await list(env, staff)).json<Queue>();
   assert.deepEqual(data.rejected.map((entry) => entry.username), ["maybe"]);
   assert.ok(data.rejected[0]?.decidedAt);
   assert.equal((await decide(env, staff, id, "approve")).status, 200);

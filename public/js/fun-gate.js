@@ -150,7 +150,7 @@ export function noteUnreadCount(count         , storage          = browserStorag
 // tab to turn one on (the settings panel in this tab loads fun/ itself).
 export function startFunExtras(win                    = globalThis)       {
   const recheckFools = () => checkSaturdayFools(win.document);
-  recheckFools();
+  void recheckFools();
   win.document?.addEventListener?.("visibilitychange", recheckFools);
   win.addEventListener?.("focus", recheckFools);
   if (anyFunOn()) {

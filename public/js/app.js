@@ -462,12 +462,12 @@ async function renderRoute(route          )                {
     // A post that no longer exists (deleted, or a stale link/history entry)
     // is a 404 page, not an error bar (wave 5.6 F1).
     // An unknown tag (v5.44) is the same 404 page.
-    if ((route.name !== "post" && route.name !== "tag") || error?.status !== 404 || version !== state.renderVersion) throw error;
+    if ((route.name !== "post" && route.name !== "tag") || error?.status !== 404 || version !== state.renderVersion) throw caught;
     main.replaceChildren();
     renderNotFoundRoute();
   }
-  if (version === state.renderVersion) enhanceRoute(main);
-  if (version === state.renderVersion) enhanceFunView(main);
+  if (version === state.renderVersion) void enhanceRoute(main);
+  if (version === state.renderVersion) void enhanceFunView(main);
 }
 
 function readForm(form                 ) {
@@ -721,7 +721,7 @@ async function boot() {
     state.router = startRouter((route) => {
       // Batch J: the progress bar runs for the whole route (fetch + paint);
       // a newer route's start simply carries the same bar on.
-      routeProgress.start();
+      void routeProgress.start();
       renderRoute(route).finally(() => routeProgress.done()).catch((error) => {
         reportClientError("route-render", error, route.name);
         setMessage(error.message, true);
@@ -742,8 +742,8 @@ async function boot() {
         navigate: (path        ) => state.router?.navigate(path),
       });
     }
-    initGlobalKeys(document, { navigate: (path        ) => state.router?.navigate(path) });
-    initHeaderHeadroom(document);
+    void initGlobalKeys(document, { navigate: (path        ) => state.router?.navigate(path) });
+    void initHeaderHeadroom(document);
     initTooltips(document);
   } catch (error) {
     reportClientError("route-render", error                 );
@@ -759,7 +759,7 @@ async function boot() {
 
 // Install before asynchronous startup so early boot failures are observable.
 installClientErrorReporting();
-boot();
+void boot();
 startFunExtras();
 
 const STALE_BUILD_POLL_MS = 5 * 60_000;

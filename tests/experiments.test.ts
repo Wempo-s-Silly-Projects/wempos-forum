@@ -211,12 +211,12 @@ test("routes: owner-only desk, split lock, exposure and votes", async () => {
   const member = await person(env);
   const guest = await call(env, "/api/experiments", {});
   assert.equal(guest.status, 200);
-  assert.deepEqual(((await guest.json()) as { arms: unknown }).arms, {});
+  assert.deepEqual((await guest.json<{ arms: unknown }>()).arms, {});
   assert.equal((await call(env, "/api/admin/experiments", { session: member.session })).status, 403);
   assert.equal((await call(env, "/api/admin/experiments", { session: staff.session })).status, 403, "results are owner-only");
   const list = await call(env, "/api/admin/experiments", { session: owner.session });
   assert.equal(list.status, 200);
-  const body = (await list.json()) as { live: boolean; minExposed: number; experiments: { id: string }[] };
+  const body = await list.json<{ live: boolean; minExposed: number; experiments: { id: string }[] }>();
   assert.equal(body.live, true);
   assert.equal(body.minExposed, MIN_EXPOSED_PER_ARM);
   assert.deepEqual(body.experiments.map((experiment) => experiment.id), [ID, DRAFT]);
@@ -239,12 +239,12 @@ test("routes: owner-only desk, split lock, exposure and votes", async () => {
   const seen = await post(ID, "seen", {});
   assert.equal(seen.status, 200);
   assert.deepEqual(await seen.json(), { ok: true, counted: true });
-  assert.equal(((await (await post(ID, "seen", {})).json()) as { counted: boolean }).counted, false);
+  assert.equal((await (await post(ID, "seen", {})).json<{ counted: boolean }>()).counted, false);
   assert.equal((await post(ID, "vote", { vote: "meh" })).status, 400);
-  assert.equal(((await (await post(ID, "vote", { vote: "up" })).json()) as { counted: boolean }).counted, true);
-  const results = ((await (await call(env, "/api/admin/experiments", { session: owner.session })).json()) as {
+  assert.equal((await (await post(ID, "vote", { vote: "up" })).json<{ counted: boolean }>()).counted, true);
+  const results = (await (await call(env, "/api/admin/experiments", { session: owner.session })).json<{
     experiments: { results: { arms: Record<string, { exposed: number }>; votes: Record<string, { up: number }> } }[];
-  }).experiments[0]?.results ?? assert.fail("no results");
+  }>()).experiments[0]?.results ?? assert.fail("no results");
   assert.equal(results.arms.b?.exposed, 1, "100% share puts the member in b");
   assert.equal(results.votes.b?.up, 1);
   env.__sqlite.prepare("UPDATE site_settings SET value = json_set(value, '$.started', ?) WHERE key = ?").run(started - 5, "experiment." + ID);

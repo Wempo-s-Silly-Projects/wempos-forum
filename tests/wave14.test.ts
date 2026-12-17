@@ -60,7 +60,7 @@ beforeEach(() => {
 
 const block = (blocker: Name, blocked: Name) =>
   db.prepare("INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?)").run(u[blocker], u[blocked], now());
-const gallery = async (who: Name | null) => (await call(env, "/api/traditions/showcase", who ? { session: s[who] } : {})).json() as Promise<{ items: Tile[] }>;
+const gallery = async (who: Name | null) => (await call(env, "/api/traditions/showcase", who ? { session: s[who] } : {})).json<{ items: Tile[] }>();
 
 let attachmentSeq = 0;
 const seedImage = (postId: number, { status = "approved", hash }: { status?: string; hash?: string } = {}) => {

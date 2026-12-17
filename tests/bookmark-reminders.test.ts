@@ -81,7 +81,7 @@ test("set, list, move and clear a reminder on a saved post", async () => {
   const at = nowSec() + 3600;
   const response = await remind(env, ann, post, at);
   assert.equal(response.status, 200);
-  assert.equal(((await response.json()) as { at: string }).at, new Date(at * 1000).toISOString());
+  assert.equal((await response.json<{ at: string }>()).at, new Date(at * 1000).toISOString());
   assert.deepEqual(await list(env, ann, [post]), { reminders: { [post]: new Date(at * 1000).toISOString() } });
   assert.equal((await remind(env, ann, post, at + 60)).status, 200, "setting again moves it");
   assert.equal(pending(env), 1);

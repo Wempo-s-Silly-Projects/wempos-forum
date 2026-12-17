@@ -95,7 +95,7 @@ const fetchImage = (who: Name | null, id: string) => call(env, "/api/dm/images/"
 const uploadOk = async (who: Name, path: string) => {
   const response = await upload(who, path);
   assert.equal(response.status, 201, await response.clone().text());
-  const { message } = (await response.json()) as { message: { body: string } };
+  const { message } = await response.json<{ message: { body: string } }>();
   const match = message.body.match(/^\[img:([0-9a-f-]{36})\]$/);
   assert.ok(match, "the stored message body is the image token");
   return match[1] ?? assert.fail("image id");
@@ -110,7 +110,7 @@ test("1:1 upload by a participant stores the image and its message; both partici
     assert.match(response.headers.get("Cache-Control") ?? "", /^private/);
     assert.deepEqual(new Uint8Array(await response.arrayBuffer()), PNG);
   }
-  const thread = (await (await call(env, "/api/dm/threads/" + threadId, { session: s.bob })).json()) as { messages: { body: string }[]; unread: number };
+  const thread = await (await call(env, "/api/dm/threads/" + threadId, { session: s.bob })).json<{ messages: { body: string }[]; unread: number }>();
   assert.equal(thread.messages[0]?.body, "[img:" + id + "]");
   assert.ok(thread.unread >= 1, "an image send bumps the other side's unread");
 });
