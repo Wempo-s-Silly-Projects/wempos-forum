@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // v5.51.0 staff thread lock (migration 0075): PUT/DELETE/GET
 // /api/admin/threads/:id/lock. Auth (anon 401, member 403, staff 200), CSRF,
 // the write limiter, roots only, reason validation (≤ 200, one line, no
@@ -29,8 +28,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { makeEnv, makeLimiters } from "./helpers/d1.ts";
-import { call, forgeSession, now, seedPost, seedUser, sha256 } from "./helpers/seed.ts";
+import type { SQLInputValue } from "node:sqlite";
+import { makeEnv, makeLimiters, type TestEnv } from "./helpers/d1.ts";
+import { call, forgeSession, now, seedPost, seedUser, sha256, type ForgedSession } from "./helpers/seed.ts";
 import { POST_SELECT } from "../api/core/shapers.ts";
 import { ERROR_CODES } from "../api/core/error-codes.ts";
 import { THREAD_LOCK_CHECK_SQL, THREAD_LOCK_REASON_MAX, THREAD_LOCK_STATUS } from "../api/thread-locks.ts";
@@ -38,7 +38,7 @@ import { THREAD_LOCK_CHECK_SQL, THREAD_LOCK_REASON_MAX, THREAD_LOCK_STATUS } fro
 const AGENT_TOKEN = "w551-agent-token-0123456789abcdefghijklmn";
 const STAFF_AGENT_TOKEN = "w551-staff-agent-token-0123456789abcdefgh";
 const REASON_NEEDLE = "LOCKREASONTXT";
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
 async function world(overrides = {}) {
   const env = makeEnv({
@@ -55,33 +55,35 @@ async function world(overrides = {}) {
   const root = seedPost(db, { authorId: id.alice, body: "lockable thread root" });
   const other = seedPost(db, { authorId: id.alice, body: "other thread root" });
   const reply = seedPost(db, { authorId: id.bob, body: "bob earlier reply", parentId: root });
-  const session = (name) => forgeSession(db, id[name]);
+  const session = (name: keyof typeof id) => forgeSession(db, id[name]);
   return { env, db, id, root, other, reply, session };
 }
 
-const count = (db, sql, ...args) => Number(db.prepare("SELECT COUNT(*) AS n FROM " + sql).get(...args).n);
-const lockPath = (postId) => "/api/admin/threads/" + postId + "/lock";
-const allowUserDeletes = (db) =>
+type World = Awaited<ReturnType<typeof world>>;
+const count = (db: World["db"], sql: string, ...args: SQLInputValue[]) =>
+  Number((db.prepare("SELECT COUNT(*) AS n FROM " + sql).get(...args) as { n: number }).n);
+const lockPath = (postId: number) => "/api/admin/threads/" + postId + "/lock";
+const allowUserDeletes = (db: World["db"]) =>
   db.exec("CREATE TABLE IF NOT EXISTS gc_messages (id INTEGER PRIMARY KEY); CREATE TABLE IF NOT EXISTS gc_channels (id INTEGER PRIMARY KEY)");
-const lockRow = (w, postId, reason = null, by = w.id.boss) =>
+const lockRow = (w: World, postId: number, reason: string | null = null, by = w.id.boss) =>
   w.db.prepare("INSERT INTO thread_locks (post_id, locked_by, reason, locked_at) VALUES (?, ?, ?, ?)").run(postId, by, reason, now());
-const replyPost = (env, postId, body, session) =>
+const replyPost = (env: TestEnv, postId: number, body: string, session: ForgedSession) =>
   call(env, "/api/posts/" + postId + "/replies", { method: "POST", body: { body }, session });
 
-async function mcpReply(env, token, postId, body) {
+async function mcpReply(env: TestEnv, token: string, postId: number, body: string) {
   const res = await call(env, "/mcp", {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "reply", arguments: { post_id: postId, body } } }),
   });
-  return (await res.json()).result;
+  return ((await res.json()) as { result: { content: { text: string }[]; isError: boolean } }).result;
 }
 
 // ---------------------------------------------------------------- auth
 
 test("lock routes: anonymous 401, member 403, staff (both roles) allowed", async () => {
   const w = await world();
-  const routes = [["PUT", lockPath(w.root), { reason: "x" }], ["DELETE", lockPath(w.root)], ["GET", lockPath(w.root)]];
+  const routes: [string, string, { reason: string }?][] = [["PUT", lockPath(w.root), { reason: "x" }], ["DELETE", lockPath(w.root)], ["GET", lockPath(w.root)]];
   for (const [method, path, body] of routes) {
     const headers = method === "GET" ? {} : { Origin: "https://wempos-forum.com" };
     assert.equal((await call(w.env, path, { method, body, headers })).status, 401, "anon " + method);
@@ -89,7 +91,7 @@ test("lock routes: anonymous 401, member 403, staff (both roles) allowed", async
     assert.equal((await call(w.env, path, { method, body, session: w.session("alice") })).status, 403, "thread author " + method);
   }
   assert.equal(count(w.db, "thread_locks"), 0);
-  for (const staff of ["boss", "deputy"]) {
+  for (const staff of ["boss", "deputy"] as const) {
     const s = w.session(staff);
     assert.equal((await call(w.env, lockPath(w.root), { method: "PUT", body: {}, session: s })).status, 200, staff + " lock");
     assert.equal((await call(w.env, lockPath(w.root), { session: s })).status, 200, staff + " read");
@@ -132,7 +134,7 @@ test("roots only, 404 for a missing thread, 409 unlocking an unlocked thread, re
   const again = await call(w.env, lockPath(w.root), { method: "PUT", body: { reason: "second" }, session: w.session("deputy") });
   assert.equal(again.status, 200);
   assert.equal(count(w.db, "thread_locks"), 1, "one row per thread");
-  const row = w.db.prepare("SELECT reason, locked_by FROM thread_locks WHERE post_id = ?").get(w.root);
+  const row = (w.db.prepare("SELECT reason, locked_by FROM thread_locks WHERE post_id = ?").get(w.root) as { reason: string; locked_by: number } | undefined) ?? assert.fail("a lock row");
   assert.equal(row.reason, "second");
   assert.equal(Number(row.locked_by), w.id.deputy);
 });
@@ -148,9 +150,9 @@ test("reason: optional, trimmed, ≤ 200 code points, one line, no bidi/NUL/C0/C
     assert.equal(res.status, 400, JSON.stringify(reason));
   }
   assert.equal(count(w.db, "thread_locks"), 0, "nothing stored on a refusal");
-  const stored = async (body, expected) => {
+  const stored = async (body: unknown, expected: string | null) => {
     assert.equal((await call(w.env, lockPath(w.root), { method: "PUT", body, session: boss })).status, 200, JSON.stringify(body));
-    assert.equal(w.db.prepare("SELECT reason FROM thread_locks WHERE post_id = ?").get(w.root).reason, expected);
+    assert.equal((w.db.prepare("SELECT reason FROM thread_locks WHERE post_id = ?").get(w.root) as { reason: string | null }).reason, expected);
   };
   await stored({}, null);
   await stored({ reason: null }, null);
@@ -171,7 +173,7 @@ test("web reply route: members refused with 423 + thread_locked (direct and leve
   for (const target of [w.root, w.reply]) {
     const res = await replyPost(w.env, target, "member reply into a locked thread", bob);
     assert.equal(res.status, THREAD_LOCK_STATUS, "target " + target);
-    const payload = await res.json();
+    const payload = (await res.json()) as { code: string; error: string };
     assert.equal(payload.code, "thread_locked");
     assert.equal(payload.error, ERROR_CODES.thread_locked);
     assert.ok(!JSON.stringify(payload).includes("heated"), "the refusal never carries the reason");
@@ -189,7 +191,7 @@ test("MCP reply tool: the same refusal for member agents, staff agents exempt", 
   for (const target of [w.root, w.reply]) {
     const refused = await mcpReply(w.env, AGENT_TOKEN, target, "agent into locked thread");
     assert.equal(refused.isError, true);
-    assert.equal(refused.content[0].text, ERROR_CODES.thread_locked);
+    assert.equal(refused.content[0]?.text, ERROR_CODES.thread_locked);
   }
   assert.equal(count(w.db, "posts WHERE body = 'agent into locked thread'"), 0);
   assert.equal((await mcpReply(w.env, STAFF_AGENT_TOKEN, w.root, "staff agent reply")).isError, false);
@@ -224,14 +226,14 @@ test("a locked thread still allows editing existing replies, reactions and readi
 test("payloads: `locked` rides the thread, its replies and the feed; reason and locker never leave the desk", async () => {
   const w = await world();
   lockRow(w, w.root, REASON_NEEDLE + " flame war");
-  for (const session of [undefined, w.session("bob"), w.session("alice")]) {
-    const thread = await (await call(w.env, "/api/posts/" + w.root, { session })).json();
+  for (const session of [null, w.session("bob"), w.session("alice")]) {
+    const thread = (await (await call(w.env, "/api/posts/" + w.root, { session })).json()) as { locked: boolean; replies: { id: number; locked: boolean }[] };
     assert.equal(thread.locked, true);
-    assert.equal(thread.replies.find((r) => r.id === w.reply).locked, false, "replies carry their own row's flag");
-    const feed = await (await call(w.env, "/api/posts", { session })).json();
-    const rows = feed.posts || feed;
-    assert.equal(rows.find((p) => p.id === w.root).locked, true);
-    assert.equal(rows.find((p) => p.id === w.other).locked, false);
+    assert.equal(thread.replies.find((r) => r.id === w.reply)?.locked, false, "replies carry their own row's flag");
+    const feed = (await (await call(w.env, "/api/posts", { session })).json()) as { posts?: { id: number; locked: boolean }[] };
+    const rows = feed.posts ?? (feed as unknown as { id: number; locked: boolean }[]);
+    assert.equal(rows.find((p) => p.id === w.root)?.locked, true);
+    assert.equal(rows.find((p) => p.id === w.other)?.locked, false);
     for (const path of ["/api/posts/" + w.root, "/api/posts", "/api/posts/" + w.root + "/replies",
       "/api/search?q=lockable", "/api/search?q=" + REASON_NEEDLE, "/posts/" + w.root]) {
       const text = await (await call(w.env, path, { session })).text();
@@ -241,7 +243,7 @@ test("payloads: `locked` rides the thread, its replies and the feed; reason and 
   }
   const staffView = await (await call(w.env, "/api/posts/" + w.root, { session: w.session("boss") })).json();
   assert.ok(!JSON.stringify(staffView).includes(REASON_NEEDLE), "even staff read the reason only from the desk route");
-  const desk = await (await call(w.env, lockPath(w.root), { session: w.session("boss") })).json();
+  const desk = (await (await call(w.env, lockPath(w.root), { session: w.session("boss") })).json()) as { locked: boolean; reason: string; lockedBy: { username: string }; lockedAt: string };
   assert.equal(desk.locked, true);
   assert.equal(desk.reason, REASON_NEEDLE + " flame war");
   assert.equal(desk.lockedBy.username, "boss");

@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // v5.34 — private invite links. /join?ref=<username>; after sign-up the new
 // member's client claims the ref once (POST /api/me/invite). A claim lands
 // only for a NEW account (inside the newcomer window) naming an existing,
@@ -30,26 +29,30 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { makeEnv } from "./helpers/d1.ts";
-import { call, forgeSession, now, seedBan, seedUser } from "./helpers/seed.ts";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
+import { call, forgeSession, now, seedBan, seedUser, type ForgedSession } from "./helpers/seed.ts";
 
 const DAY = 86400;
+const NAMES = ["alice", "bob", "carol", "zzbanned", "zzblocker", "zzblocked"] as const;
+type Name = (typeof NAMES)[number];
+type SessionJson = { user: { invitedBy: string | null } };
 
 async function world() {
   const env = makeEnv();
   const db = env.__sqlite;
-  const id = {};
-  for (const name of ["alice", "bob", "carol", "zzbanned", "zzblocker", "zzblocked"]) id[name] = await seedUser(db, { username: name });
+  const id = {} as Record<Name, number>;
+  for (const name of NAMES) id[name] = await seedUser(db, { username: name });
   seedBan(db, id.zzbanned);
   db.prepare("INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?)").run(id.zzblocker, id.bob, now());
   db.prepare("INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?)").run(id.carol, id.zzblocked, now());
   return { env, db, id };
 }
 
-const claim = (env, session, ref) => call(env, "/api/me/invite", { method: "POST", session, body: { ref } });
-const inviteRows = (db) => db.prepare("SELECT user_id, inviter_id FROM invites ORDER BY user_id").all()
+const claim = (env: TestEnv, session: ForgedSession, ref: unknown) => call(env, "/api/me/invite", { method: "POST", session, body: { ref } });
+const inviteRows = (db: TestEnv["__sqlite"]) => (db.prepare("SELECT user_id, inviter_id FROM invites ORDER BY user_id").all() as { user_id: number; inviter_id: number }[])
   .map((row) => [Number(row.user_id), Number(row.inviter_id)]);
-const bell = (db, userId) => db.prepare("SELECT label FROM notifications WHERE user_id = ?").all(userId).map((r) => r.label);
+const bell = (db: TestEnv["__sqlite"], userId: number) =>
+  (db.prepare("SELECT label FROM notifications WHERE user_id = ?").all(userId) as { label: string }[]).map((r) => r.label);
 
 test("migration 0064 is CREATE-only and makes the invites table", () => {
   const sql = readFileSync(new URL("../migrations/0064_invites.sql", import.meta.url), "utf8");
@@ -68,7 +71,7 @@ test("a new member's valid claim stores one row, names the inviter, and notifies
   assert.deepEqual(await res.json(), { inviter: "alice" });
   assert.deepEqual(inviteRows(w.db), [[w.id.bob, w.id.alice]]);
   assert.deepEqual(bell(w.db, w.id.alice), ["Your friend bob joined using your invite link"]);
-  const session = await (await call(w.env, "/api/session", { session: bob })).json();
+  const session = (await (await call(w.env, "/api/session", { session: bob })).json()) as SessionJson;
   assert.equal(session.user.invitedBy, "alice");
   // A second claim (another ref or the same) changes nothing and pings no one.
   assert.deepEqual(await (await claim(w.env, bob, "carol")).json(), { inviter: null });
@@ -80,15 +83,15 @@ test("a new member's valid claim stores one row, names the inviter, and notifies
 
 test("unknown, self, banned and block-paired refs are ignored with no row and no notification", async () => {
   const w = await world();
-  const cases = [["bob", "nobody_here"], ["bob", "bob"], ["bob", "zzbanned"], ["bob", "zzblocker"], ["carol", "zzblocked"]];
+  const cases: [Name, string][] = [["bob", "nobody_here"], ["bob", "bob"], ["bob", "zzbanned"], ["bob", "zzblocker"], ["carol", "zzblocked"]];
   for (const [member, ref] of cases) {
     const res = await claim(w.env, forgeSession(w.db, w.id[member]), ref);
     assert.equal(res.status, 200, member + " <- " + ref);
     assert.deepEqual(await res.json(), { inviter: null }, member + " <- " + ref);
   }
   assert.deepEqual(inviteRows(w.db), []);
-  for (const name of ["bob", "zzbanned", "zzblocker", "zzblocked", "carol"]) assert.deepEqual(bell(w.db, w.id[name]), [], name);
-  const session = await (await call(w.env, "/api/session", { session: forgeSession(w.db, w.id.bob) })).json();
+  for (const name of ["bob", "zzbanned", "zzblocker", "zzblocked", "carol"] as const) assert.deepEqual(bell(w.db, w.id[name]), [], name);
+  const session = (await (await call(w.env, "/api/session", { session: forgeSession(w.db, w.id.bob) })).json()) as SessionJson;
   assert.equal(session.user.invitedBy, null);
 });
 
@@ -128,7 +131,7 @@ test("the inviter's bell row and the welcome name drop while the other side is b
   assert.ok((await list()).includes("Your friend bob joined"));
   w.db.prepare("INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?)").run(w.id.alice, w.id.bob, now());
   assert.ok(!(await list()).includes("bob"), "block pair hides the row");
-  assert.equal((await (await call(w.env, "/api/session", { session: bob })).json()).user.invitedBy, null);
+  assert.equal(((await (await call(w.env, "/api/session", { session: bob })).json()) as SessionJson).user.invitedBy, null);
   w.db.prepare("DELETE FROM blocks").run();
   seedBan(w.db, w.id.bob);
   assert.ok(!(await list()).includes("bob"), "a banned new member's row hides");
@@ -151,7 +154,7 @@ test("nothing about invites is public: profiles and the export of others never s
 // references (the known pre-existing gap that blocks every users DELETE
 // here), so test-local stubs stand in for them.
 test("deleting the inviter or the invitee succeeds and removes the invites row (ON DELETE CASCADE)", async () => {
-  for (const victim of ["alice", "bob"]) {
+  for (const victim of ["alice", "bob"] as const) {
     const w = await world();
     w.db.exec("CREATE TABLE IF NOT EXISTS gc_messages (id INTEGER PRIMARY KEY); CREATE TABLE IF NOT EXISTS gc_channels (id INTEGER PRIMARY KEY)");
     await claim(w.env, forgeSession(w.db, w.id.bob), "alice");

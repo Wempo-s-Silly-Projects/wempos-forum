@@ -18,28 +18,29 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // User cards (Discourse-parity D5, module user-card): the read's gates
 // (private, blocked, banned get the minimal card and nothing else), the
 // public-only count, and the client card (cache, render, open/close).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makeEnv } from "./helpers/d1.ts";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedBan, seedPost, seedUser } from "./helpers/seed.ts";
-import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
+import { FakeNode, asFake, makeFakeDocument } from "./helpers/fake-dom.ts";
 import { BIO_EXCERPT_LENGTH, bioExcerpt } from "../api/user-cards.ts";
 import { CARD_TTL_MS, cardCache, closeUserCard, openUserCard, renderUserCard, userCardClick } from "#client/user-card.js";
 
 let counter = 0;
-async function person(env, role = "member", extra = {}) {
+async function person(env: TestEnv, role = "member", extra: { password?: string } = {}) {
   counter += 1;
   const id = await seedUser(env.__sqlite, { username: "uc" + role.slice(0, 3) + counter, role, ...extra });
-  const username = env.__sqlite.prepare("SELECT username FROM users WHERE id = ?").get(id).username;
+  const username = (env.__sqlite.prepare("SELECT username FROM users WHERE id = ?").get(id) as { username: string }).username;
   return { id, username, session: forgeSession(env.__sqlite, id) };
 }
-const card = async (env, who, name) => {
+type Person = Awaited<ReturnType<typeof person>>;
+type CardBody = { minimal: boolean; reason?: string; username: string; role: string; bio: string; postCount: number; self: boolean; joinedAt: string; [key: string]: unknown };
+const card = async (env: TestEnv, who: Person | null, name: string) => {
   const res = await call(env, "/api/user-card/" + encodeURIComponent(name), who ? { session: who.session } : {});
-  return { status: res.status, body: res.status === 200 ? await res.json() : null };
+  return { status: res.status, body: (res.status === 200 ? await res.json() : null) as CardBody };
 };
 
 async function setup({ on = true } = {}) {
@@ -80,7 +81,7 @@ test("a visible card: role, join date, one-line bio, public-only post count", as
 
 test("private, blocked and banned accounts get the minimal card with nothing else", async () => {
   const { env, admin, ann, bob } = await setup();
-  const check = (body, reason) => {
+  const check = (body: CardBody, reason: string) => {
     assert.equal(body.minimal, true);
     assert.equal(body.reason, reason);
     for (const key of LEAKY) assert.equal(body[key], undefined, key);
@@ -111,9 +112,9 @@ test("bioExcerpt: one line, capped, cut with an ellipsis", () => {
 
 test("client cache: one read per member per minute, shared, failures retried", async () => {
   let clock = 0;
-  const calls = [];
+  const calls: string[] = [];
   let fail = true;
-  const cache = cardCache({ now: () => clock, request: async (path) => { calls.push(path); if (fail) throw new Error("x"); return { ok: path }; } });
+  const cache = cardCache({ now: () => clock, request: async (path: string) => { calls.push(path); if (fail) throw new Error("x"); return { ok: path } as never; } });
   await assert.rejects(cache.get("Ann"));
   fail = false;
   await cache.get("ann");
@@ -126,9 +127,9 @@ test("client cache: one read per member per minute, shared, failures retried", a
   assert.deepEqual(calls, ["/api/user-card/Ann", "/api/user-card/ann", "/api/user-card/ann"]);
 });
 
-const fullCard = (extra = {}) => ({ minimal: false, id: 5, username: "ann", avatarUrl: null, role: "owner", joinedAt: "2026-01-02T00:00:00.000Z", bio: "hey", postCount: 1, self: false, ...extra });
-const walk = (nodes) => nodes.flatMap((node) => [node, ...node.getElementsByTagName("*")]);
-const texts = (nodes) => walk(nodes).map((node) => node.textContent);
+const fullCard = (extra: Record<string, unknown> = {}) => ({ minimal: false, id: 5, username: "ann", avatarUrl: null, role: "owner", joinedAt: "2026-01-02T00:00:00.000Z", bio: "hey", postCount: 1, self: false, ...extra });
+const walk = (nodes: readonly unknown[]): FakeNode[] => nodes.map(asFake).flatMap((node) => [node, ...node.getElementsByTagName("*")]);
+const texts = (nodes: readonly unknown[]) => walk(nodes).map((node) => node.textContent);
 // A fake document with a body/head and document-level lookups and listeners.
 function pageDoc() {
   const root = new FakeNode("html");
@@ -136,12 +137,12 @@ function pageDoc() {
   const body = new FakeNode("body");
   root.append(head, body);
   return makeFakeDocument({
-    head, body, querySelector: (selector) => root.querySelector(selector),
-    addEventListener: (type, fn) => root.addEventListener(type, fn),
-    removeEventListener: (type, fn) => root.removeEventListener(type, fn),
+    head, body, querySelector: (selector: string) => root.querySelector(selector),
+    addEventListener: (type: string, fn: Parameters<FakeNode["addEventListener"]>[1]) => root.addEventListener(type, fn),
+    removeEventListener: (type: string, fn: Parameters<FakeNode["addEventListener"]>[1]) => root.removeEventListener(type, fn),
   });
 }
-const after = (node) => { const siblings = Array.from(node.parentNode.children); return siblings[siblings.indexOf(node) + 1] ?? null; };
+const after = (node: FakeNode) => { const siblings = Array.from(node.parentNode?.children ?? []); return siblings[siblings.indexOf(node) + 1] ?? null; };
 
 test("client render: full card, the message button rules, and the minimal card", () => {
   const doc = makeFakeDocument();
@@ -151,9 +152,10 @@ test("client render: full card, the message button rules, and the minimal card",
   assert.ok(all.some((node) => node.className === "avatar-crowned"), "owner crown");
   assert.ok(all.some((node) => node.className === "role-badge role-badge-owner"));
   assert.ok(all.some((node) => node.className === "user-card-bio" && node.textContent === "hey"));
-  assert.equal(all.find((node) => node.tagName === "A").getAttribute("href") ?? all.find((node) => node.tagName === "A").href, "/users/ann");
+  const anchor = all.find((node) => node.tagName === "A") ?? assert.fail("a link");
+  assert.equal(anchor.getAttribute("href") ?? anchor.href, "/users/ann");
   assert.equal(all.filter((node) => node.tagName === "BUTTON").length, 1, "message");
-  const count = (opts) => renderUserCard(doc, fullCard(opts.card), opts).flatMap((node) => [node, ...node.getElementsByTagName("button")]).filter((node) => node.tagName === "BUTTON").length;
+  const count = (opts: { viewer: { id: number } | null; chatOn: boolean; onMessage: () => void; card?: Record<string, unknown> }) => (renderUserCard(doc, fullCard(opts.card), opts) as unknown as FakeNode[]).flatMap((node) => [node, ...node.getElementsByTagName("button")]).filter((node) => node.tagName === "BUTTON").length;
   assert.equal(count({ viewer: null, chatOn: true, onMessage }), 0, "guests get no message");
   assert.equal(count({ viewer: { id: 5 }, chatOn: true, onMessage, card: { self: true } }), 0, "not on your own card");
   assert.equal(count({ viewer: { id: 1 }, chatOn: false, onMessage }), 0, "not while chat is off");
@@ -164,7 +166,7 @@ test("client render: full card, the message button rules, and the minimal card",
   assert.ok(texts(minimal).every((value) => !value.includes("hey")));
 });
 
-function postAuthor(doc) {
+function postAuthor(doc: ReturnType<typeof pageDoc>) {
   const article = doc.createElement("article");
   const author = doc.createElement("div");
   author.className = "post-author";
@@ -173,7 +175,7 @@ function postAuthor(doc) {
   link.textContent = "ann";
   author.append(link);
   article.append(author);
-  doc.body.append(article);
+  asFake(doc.body).append(article);
   return { article, author, link };
 }
 
@@ -201,19 +203,19 @@ test("client click: plain clicks on the author open a card; modifier clicks and 
   const meta = doc.createElement("meta");
   meta.setAttribute("name", "site-modules-on");
   meta.setAttribute("content", "topic-timers,user-card");
-  doc.head.append(meta);
+  asFake(doc.head).append(meta);
   const { link } = postAuthor(doc);
-  const click = (target, extra = {}) => {
+  const click = (target: FakeNode, extra: Record<string, unknown> = {}) => {
     const event = { target, button: 0, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, ...extra };
     return [userCardClick(event, { doc }), event.defaultPrevented];
   };
   assert.deepEqual(click(link, { ctrlKey: true }), [false, false]);
   assert.deepEqual(click(link, { button: 1 }), [false, false]);
   const other = doc.createElement("a");
-  doc.body.append(other);
+  asFake(doc.body).append(other);
   assert.deepEqual(click(other), [false, false]);
   assert.deepEqual(click(link), [true, true]);
-  assert.ok(doc.body.querySelector(".user-card"));
+  assert.ok(asFake(doc.body).querySelector(".user-card"));
   assert.deepEqual(click(link), [true, true], "second click closes");
-  assert.equal(doc.body.querySelector(".user-card"), null);
+  assert.equal(asFake(doc.body).querySelector(".user-card"), null);
 });
