@@ -29,6 +29,7 @@ import { t } from "../i18n.js";
 import { createInviteCodesPanel } from "./invite-codes.js";
 import { createPermalinksPanel } from "./permalinks.js";
 import { createScreenedUrlsPanel } from "./screened-urls.js";
+import { createDsaReportsPanel } from "./dsa-reports.js";
 
 const ALL = "all";
 
@@ -121,6 +122,8 @@ function settingRow(document, row, rows, onSave, request = api) {
   if (row.key === "permalinks" && row.value === true) item.append(createPermalinksPanel(document, request));
   // screened links (F7): the list lives right under the switch.
   if (row.key === "screened-urls" && row.value === true) item.append(createScreenedUrlsPanel(document, request));
+  // illegal-content reports (F9): the staff-only audit trail under the switch.
+  if (row.key === "dsa-reporting" && row.value === true) item.append(createDsaReportsPanel(document, request));
   if (row.deps?.length) {
     const list = row.deps.map((key) => labelOf(rows, key)).join(", ");
     item.append(text(document, "p", t("modules.needs", { list }), "desk-module-note"));

@@ -28,6 +28,7 @@ import { maskSpoilers } from "./markdown.js";
 import { createUnreadOnlyToggle } from "./notification-filter.js";
 import { createDayHeading, notificationDayKey } from "./notification-days.js";
 import { formatRelative } from "./reltime.js";
+import { dsaNotificationLabel } from "./dsa-reports.js";
 
 const SPOILER_MARK = "||";
 
@@ -84,6 +85,9 @@ const followThreadLabel = (label) => label.startsWith(FOLLOW_THREAD_PREFIX)
 // in the viewer's language. Rows with a post target are never this note.
 const WELCOME_PREFIX = "welcome:";
 const storedLabel = (label, targetPostId) => {
+  // Illegal-content reports (F9): receipts and outcomes, translated here.
+  const dsa = dsaNotificationLabel(label);
+  if (dsa !== null) return dsa;
   if (targetPostId === null && label.startsWith(WELCOME_PREFIX)) {
     return label.slice(WELCOME_PREFIX.length).trim() || t("welcome.message");
   }

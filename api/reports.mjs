@@ -33,6 +33,7 @@ import { HttpError, json, rateLimit, readJson, requireMutationApplied, requiredT
 import { postById } from "./core/shapers.mjs";
 import { getSetting } from "./core/site-settings.mjs";
 import { canViewPost } from "./core/visibility.mjs";
+import { DSA_JOIN_SQL, finishIllegalReport, illegalDetailsFrom, illegalFromRow, recordIllegalReport } from "./dsa-reports.mjs";
 import { syncSearchPosts } from "./search-index.mjs";
 
 async function handleReportCreateRoute(request, env, url, path, method) {
@@ -49,6 +50,9 @@ async function handleReportCreateRoute(request, env, url, path, method) {
     if (Number(post.author_id) === session.user.id) throw new HttpError(400, "you can't report your own post.");
     const body = await readJson(request);
     const reason = applyWordFilter(requiredText(body.reason, "report reason", 500), filterWords(env));
+    // Illegal-content reports (F9, opt-in): checked before the write.
+    const illegal = await illegalDetailsFrom(env, body, request);
+    let reportId;
     try {
       const result = await db.prepare(
         "INSERT INTO reports (post_id, reporter_id, reason, status, created_at) " +
@@ -57,12 +61,16 @@ async function handleReportCreateRoute(request, env, url, path, method) {
           "AND (expires_at IS NULL OR expires_at > ?))",
       ).bind(postId, session.user.id, reason, nowSeconds(), session.user.id, nowSeconds()).run();
       requireMutationApplied(result);
+      reportId = Number(result.meta?.last_row_id);
     } catch (error) {
       const duplicate = await db.prepare(
         "SELECT id FROM reports WHERE post_id = ? AND reporter_id = ? AND status = 'open' LIMIT 1",
       ).bind(postId, session.user.id).first();
       if (duplicate) throw new HttpError(409, "you already have an open report on this post.");
       throw error;
+    }
+    if (illegal && reportId > 0) {
+      await recordIllegalReport(env, { reportId, postId, reporterId: session.user.id }, illegal);
     }
     return json({ ok: true }, 201);
   }
@@ -78,11 +86,14 @@ async function handleReportQueueRoute(request, env, url, path, method) {
       "SELECT r.id, r.reason, r.created_at, reporter.username AS reporter_username, " +
         "p.id AS post_id, p.body AS post_body, p.visibility AS post_visibility, author.id AS author_id, author.username AS author_username, " +
         // Report claiming (v5.43, migration 0069): who holds the report, if anyone.
-        "c.staff_id AS claim_staff_id, c.claimed_at AS claim_claimed_at, claimer.username AS claim_username " +
+        "c.staff_id AS claim_staff_id, c.claimed_at AS claim_claimed_at, claimer.username AS claim_username, " +
+        // Illegal-content reports (F9): their details row, and they sort first.
+        "d.value AS dsa_value " +
         "FROM reports r JOIN users reporter ON reporter.id = r.reporter_id " +
         "JOIN posts p ON p.id = r.post_id JOIN users author ON author.id = p.author_id " +
         "LEFT JOIN report_claims c ON c.report_id = r.id LEFT JOIN users claimer ON claimer.id = c.staff_id " +
-        "WHERE r.status = 'open' ORDER BY r.created_at ASC LIMIT 100",
+        DSA_JOIN_SQL + " " +
+        "WHERE r.status = 'open' ORDER BY (d.value IS NOT NULL) DESC, r.created_at ASC LIMIT 100",
     ).all();
     return json({
       reports: (result.results || []).map((row) => ({
@@ -99,6 +110,8 @@ async function handleReportQueueRoute(request, env, url, path, method) {
           hidden: row.post_visibility !== "public",
           author: { id: Number(row.author_id), username: row.author_username },
         },
+        // Illegal-content report details (F9), or null.
+        illegal: illegalFromRow(row.dsa_value),
         // reviewable_claiming (F8): the desk hides or requires claiming.
         claiming,
         claim: row.claim_staff_id === null || row.claim_staff_id === undefined
@@ -167,7 +180,8 @@ async function handleReportResolveRoute(request, env, url, path, method) {
   }
   const db = env.FORUM_DB;
   const report = await db.prepare(
-    "SELECT id, post_id FROM reports WHERE id = ? AND status = 'open' LIMIT 1",
+    "SELECT r.id, r.post_id, r.reporter_id, p.author_id FROM reports r JOIN posts p ON p.id = r.post_id " +
+      "WHERE r.id = ? AND r.status = 'open' LIMIT 1",
   ).bind(reportId).first();
   if (!report) throw new HttpError(404, "couldn't find that open report.");
   // reviewable_claiming (F8): "required" means only the admin holding the
@@ -186,6 +200,9 @@ async function handleReportResolveRoute(request, env, url, path, method) {
   } else {
     await dismissOpenReport(db, reportId, session.user.id, now);
   }
+  // Illegal-content reports (F9): audit the decision; the reporter hears
+  // the outcome and, when hidden, the author hears why.
+  await finishIllegalReport(env, report, body.action, session.user.id, report.author_id);
   return json({ ok: true });
 }
 

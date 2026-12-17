@@ -392,6 +392,7 @@
     <link rel="modulepreload" href="/js/copy-link.js">
     <link rel="modulepreload" href="/js/draft-notice.js">
     <link rel="modulepreload" href="/js/drafts.js">
+    <link rel="modulepreload" href="/js/dsa-reports.js">
     <link rel="modulepreload" href="/js/embeds/lazy.js">
     <link rel="modulepreload" href="/js/emoji-picker.js">
     <link rel="modulepreload" href="/js/featured-link-url.js">
@@ -490,6 +491,17 @@
       <form data-form="report">
         <h2 id="report-title" data-i18n="shell.reportTitle">report this post</h2>
         <p data-i18n="shell.reportIntro">tell the admins what needs a look.</p>
+        <!-- Illegal-content reports (Discourse-parity F9, opt-in module
+             dsa-reporting): js/dsa-reports.js shows this for posts only. -->
+        <fieldset id="report-illegal" class="report-illegal" hidden>
+          <label class="report-check"><input type="checkbox" id="report-illegal-toggle" name="illegal"> <span data-i18n="dsaReports.reason">it's illegal</span></label>
+          <p class="muted" data-i18n="dsaReports.reasonDesc">report content you believe violates the law. please explain why and identify the relevant law or country if you can.</p>
+          <div id="report-illegal-fields" hidden>
+            <label for="report-law" data-i18n="dsaReports.law">which law or country (optional)</label>
+            <input id="report-law" name="law" type="text" maxlength="200" autocomplete="off">
+            <label class="report-check"><input type="checkbox" id="report-good-faith" name="goodFaith"> <span data-i18n="dsaReports.confirm">i confirm that i believe this content is illegal and that the information in this report is accurate and complete to the best of my knowledge.</span></label>
+          </div>
+        </fieldset>
         <label for="report-reason" data-i18n="shell.reportReason">reason</label>
         <textarea id="report-reason" name="reason" rows="4" maxlength="500" required></textarea>
         <div class="form-actions">

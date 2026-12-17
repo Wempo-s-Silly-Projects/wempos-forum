@@ -25,6 +25,7 @@
 import { api } from "../api.js";
 import { reportDialog, reportForm, setMessage } from "../dom.js";
 import { t } from "../i18n.js";
+import { illegalPayload, prepareIllegalReport, syncIllegalFields } from "../dsa-reports.js";
 
 // The dialog opener: a card's Report button passes the button (the post id
 // rides its dataset); the profile button passes a {type, id} pair.
@@ -39,19 +40,23 @@ function openReportDialog(target) {
   reportForm.dataset.targetId = String(targetId);
   document.querySelector("#report-title").textContent =
     targetType === "profile" ? t("reports.titleProfile") : t("reports.titlePost");
+  // Illegal-content reports (F9, opt-in): posts only.
+  prepareIllegalReport(document, targetType);
   reportDialog.showModal();
   reportForm.querySelector("textarea").focus();
 }
 
-async function submitReportForm(text) {
+async function submitReportForm(text, values) {
   const targetType = reportForm.dataset.targetType || "post";
   const targetId = encodeURIComponent(reportForm.dataset.targetId || "");
   const endpoint = targetType === "profile"
     ? "/api/users/" + targetId + "/reports"
     : "/api/posts/" + targetId + "/reports";
-  await api(endpoint, { method: "POST", body: { reason: text("reason") } });
+  const illegal = targetType === "post" && values ? illegalPayload(values, document) : null;
+  await api(endpoint, { method: "POST", body: illegal ? { reason: text("reason"), illegal } : { reason: text("reason") } });
   reportDialog.close();
   reportForm.reset();
+  syncIllegalFields(document);
   delete reportForm.dataset.targetType;
   delete reportForm.dataset.targetId;
   document.querySelector("#report-title").textContent = t("reports.titlePost");
@@ -61,7 +66,7 @@ async function submitReportForm(text) {
 // The registration seam: the report form submits through FORM_HANDLERS; the
 // dialog's open/close buttons merge into handleButtonAction's dispatch map.
 export const FORM_HANDLERS = {
-  report: (form, text) => submitReportForm(text),
+  report: (form, text, values) => submitReportForm(text, values),
 };
 
 export const ACTIONS = {

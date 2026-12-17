@@ -245,6 +245,16 @@ export const MODULES = Object.freeze([
     descriptionKey: "modules.desc.screenedUrls", default: MODULE_OFF,
     paths: Object.freeze(["/api/admin/screened-urls"]),
   }),
+  // Illegal-content reports (Discourse-parity F9, Discourse's
+  // dsa_reporting_enabled; EU DSA Art. 16): an "it's illegal" reason in the
+  // report dialog, sorted first on the desk, with receipts, outcomes and a
+  // staff-only audit trail (api/dsa-reports.mjs). Signed-in members only for
+  // now. The client gets the switch for the dialog. Off by default.
+  entry({
+    id: "dsa-reporting", category: "spam", labelKey: "modules.label.dsaReporting",
+    descriptionKey: "modules.desc.dsaReporting", default: MODULE_OFF, client: true, optIn: true,
+    paths: Object.freeze(["/api/admin/dsa-reports"]),
+  }),
   // Post notices (Discourse-parity A9): "first post" / "returning member"
   // notices on new posts, plus admin-written notices on any post
   // (api/post-notices.mjs). The client gets the switch for the admin
