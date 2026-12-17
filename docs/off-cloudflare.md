@@ -204,6 +204,29 @@ the table below is checked against H1 to H3.
 - **2028:** rehearse, then cut over wempos-forum.com. Cloudflare account
   access is removable without anything falling over.
 
+## the cutover release (Wempo, 2026-12-17)
+
+- the move off Cloudflare ships as a **5.x release, not v6**. v6 is its own
+  thing and isn't tied to the hosting move. the release still needs Wempo's
+  OK in his own words, like every release.
+- while the database moves (D1 export → Postgres import → checks from the
+  data path above), the site shows a **maintenance page with an animation of
+  Blaxel** (our mascot; his art is `public/assets/blaxel.png` in
+  wempo-accounts) carrying posts, members, images and the rest over to the
+  new server, which is hosted through Coolify. Coolify runs the compose file
+  from `deploy/`; the repo stays the source of truth.
+- how it gets built (once lean mode ends, Tue 2026-12-22 4 PM ET):
+  - one static page (HTML + CSS, tiny script at most), served by the old
+    Worker behind a maintenance switch and by the new Caddy until the import
+    passes, so it shows no matter which side DNS points at. it needs no
+    database.
+  - the animation is CSS on our own art, with a still frame for
+    `prefers-reduced-motion`. text says what's happening and that nothing is
+    lost. no innerHTML, all locales, AGPL header, Blaxel's art copied in with
+    a REUSE entry.
+  - it gets used in every cutover rehearsal, so the real night isn't its
+    first run.
+
 ## managed hosting options
 
 Wempo wants someone else to run the servers, with a stack that is FLOSS and
