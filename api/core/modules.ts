@@ -340,6 +340,13 @@ export const MODULES: readonly ModuleEntry[] = Object.freeze([
     descriptionKey: "modules.desc.serverDrafts", default: MODULE_OFF, client: true, optIn: true,
     paths: Object.freeze(["/api/drafts/"]),
   }),
+  // Discourse's assign plugin (C2): admins hand a post to another admin,
+  // staff-only end to end (api/post-assign.ts, src/client/post-assign.ts).
+  entry({
+    id: "discourse-assign", category: "posting", labelKey: "modules.label.discourseAssign",
+    descriptionKey: "modules.desc.discourseAssign", default: MODULE_OFF, client: true, optIn: true,
+    paths: Object.freeze(["/api/admin/assignments", "/api/admin/assignments/"]),
+  }),
   // Discourse hide_post_sensitivity (F3): enough distinct flaggers hide a
   // post until staff look (api/flag-auto-hide.ts; server-side only).
   entry({

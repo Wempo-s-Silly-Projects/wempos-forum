@@ -5344,6 +5344,12 @@ form[data-form] .form-field textarea[name="body"] {
 .published-page-byline { margin-block: 0 1rem; opacity: 0.8; }
 .published-page-discussion { display: inline-block; margin-block-start: 1.5rem; }
 .published-page-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-block: 0.5rem; }
+/* Assign a post to an admin (C2, discourse-assign): staff box + desk list. */
+.post-assign { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-block: 0.5rem; }
+.post-assign-current, .post-assign-status { margin: 0; flex-basis: 100%; }
+.assignment-list ul { list-style: none; padding: 0; }
+.assignment-row { border-block-end: 1px solid var(--border, currentColor); padding-block: 0.5rem; }
+.assignment-meta, .assignment-preview { margin: 0.2rem 0; }
 .published-page-slug { min-inline-size: 12rem; font: inherit; }
 .published-page-status { flex-basis: 100%; margin: 0; font-size: 0.9em; }
 .published-page-status:empty { display: none; }

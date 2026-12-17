@@ -67,6 +67,7 @@ import { focusPageHeading } from "../focus-utils.js";
 import { siteModuleOptedIn } from "../site-modules.js";
 import { createMemberApprovalsPanel, MEMBER_APPROVAL_MODULE, MEMBER_APPROVALS_PATH } from "../desk/member-approvals.js";
 import { createPostApprovalsPanel, POST_APPROVAL_MODULE, POST_APPROVALS_PATH } from "../desk/post-approvals.js";
+import { ASSIGN_MODULE, ASSIGNMENTS_PATH, createAssignmentsPanel } from "../desk/assignments.js";
 import { planNoticeEdit } from "../post-notices.js";
 
 // The desk (v4.2 redesign): /admin is a section-routed panel — a sidebar rail
@@ -83,6 +84,8 @@ const DESK_SECTIONS = [
   // Member approval (must-approve-users, Discourse E3): only while it's on.
   { slug: "approvals", labelKey: "admin.section.approvals", module: MEMBER_APPROVAL_MODULE },
   { slug: "held-posts", labelKey: "admin.section.heldPosts", module: POST_APPROVAL_MODULE },
+  // Assign (discourse-assign, Discourse C2): posts admins handed each other.
+  { slug: "assigned", labelKey: "admin.section.assigned", module: ASSIGN_MODULE },
   { slug: "cases", labelKey: "admin.section.cases" },
   { slug: "media", labelKey: "admin.section.media" },
   { slug: "css", labelKey: "admin.section.css" },
@@ -136,6 +139,11 @@ const DESK_BUILDERS = {
     ledeKey: "admin.lede.heldPosts",
     load: () => api(POST_APPROVALS_PATH),
     build: (data) => createPostApprovalsPanel(data, document, api),
+  },
+  "assigned": {
+    ledeKey: "admin.lede.assigned",
+    load: () => api(ASSIGNMENTS_PATH),
+    build: (data) => createAssignmentsPanel(data, document, api),
   },
   "appeals": {
     ledeKey: "admin.lede.appeals",

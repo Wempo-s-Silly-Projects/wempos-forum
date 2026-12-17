@@ -321,6 +321,12 @@ export const SETTINGS = Object.freeze([
     key: "newuser_max_replies_per_topic", category: "spam", type: SETTING_TYPES.INT, default: 3, min: 1, max: 1000,
     labelKey: "siteSettings.label.newuserMaxReplies", descriptionKey: "siteSettings.desc.newuserMaxReplies",
   }),
+  // Discourse max_assigned_topics (C2, the discourse-assign module): how many
+  // open assignments one admin can hold at a time.
+  setting({
+    key: "max_assigned_topics", category: "posting", type: SETTING_TYPES.INT, default: 10, min: 1, max: 1000,
+    labelKey: "siteSettings.label.maxAssignedTopics", descriptionKey: "siteSettings.desc.maxAssignedTopics",
+  }),
   // Discourse approve_post_count (F1, the approve-post-count module): how
   // many public posts a member needs before new ones skip the admin queue.
   setting({

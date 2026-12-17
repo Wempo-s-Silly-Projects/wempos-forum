@@ -63,6 +63,7 @@ import { attachWikiControls } from "../wiki-posts.ts";
 import { attachBookmarkReminders } from "../bookmark-reminders.ts";
 import { attachPostVotes } from "../post-votes.ts";
 import { attachPagePublishing } from "../published-pages.ts";
+import { attachPostAssign } from "../post-assign.ts";
 import { canReplyToThread, createThreadLockNote, createThreadLockReason, stripReplyControls, threadLockPath } from "../thread-lock.ts";
 import { createTagChips, createTagEditor, postTagsPath } from "../tags.ts";
 import { createThreadOutline } from "../thread-outline.ts";
@@ -197,6 +198,8 @@ async function renderPostRoute(route, context, version) {
   attachPostVotes(rootCard, replyList?.children ?? [], replyList, document).catch(() => {});
   // Published pages (A27, module page-publishing): the page link + staff box.
   attachPagePublishing(rootCard, document, { title: String(post.body ?? "").split("\n").find((line) => line.trim()) ?? "" }).catch(() => {});
+  // Assign (discourse-assign, Discourse C2): staff-only "who's on this" box.
+  attachPostAssign(rootCard, document, viewer).catch(() => {});
   // "New since your last visit" (wave 2026-11-21): local read marks only.
   applyCatchUp(document, post.id, post.replies, replyList, { accountId: state.currentUser?.id });
   if (post.repliesNextBefore) {
