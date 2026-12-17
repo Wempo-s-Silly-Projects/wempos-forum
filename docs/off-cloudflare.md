@@ -282,8 +282,24 @@ it. a fresh Claude session with no context counts, as long as it gets only
 the repo, the documented secrets and the backups, and nobody answers
 questions out of band. every question it has to ask is a docs bug.
 
+rules for every run of this test:
+
+- **no shortcuts and no help from the author.** no undocumented tricks, no
+  "oh just run this".
+- **log everything that goes wrong.** every missing prerequisite, ambiguous
+  step and failed command goes into `deploy/exit-tests.md`.
+- **fix the docs, then run it again** with another fresh session. a run
+  that needed fixes doesn't count as a pass.
+- **verify the result, not the commands.** running every step without
+  errors proves nothing. the tester checks the forum actually works: pages
+  load, sign-in works, a post can be made, search answers, a backup
+  restores and an update applies.
+- **later, run it in CI.** once the images and the Postgres driver exist,
+  the clean-machine build, restore and smoke checks become a scheduled CI
+  job, so reproducibility is checked every time, not just by hand.
+
 the quarterly exit tests above are rehearsals for this one, and the same
-rule applies to them.
+rules apply to them.
 
 ## done means
 
