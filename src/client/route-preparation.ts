@@ -18,9 +18,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Keep the stale-build gate and lazy import in one testable sequence.
-export async function prepareRouteModule({ version, prepareContext, loadModule }) {
+export interface RoutePreparation<C, V> {
+  readonly version: unknown;
+  readonly prepareContext: (version: unknown) => C | null | undefined | Promise<C | null | undefined>;
+  readonly loadModule: () => Promise<V> | null | undefined;
+}
+
+export async function prepareRouteModule<C, V>({ version, prepareContext, loadModule }: RoutePreparation<C, V>): Promise<{ context: C; view: V | null } | null> {
   const context = await prepareContext(version);
   if (!context) return null;
   const pendingModule = loadModule();

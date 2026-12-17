@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Banned-account screen (spec §13): shown after a login attempt that verified
 // against a banned account. renderBannedScreen appends into `main`; the caller
 // (app.js login flow) is responsible for clearing main first, matching how the
@@ -37,7 +36,7 @@ import { formatDuration } from "./reltime.ts";
 // active locale (wave 2026-11-21-3: Intl via reltime.js) with the leading
 // zero units dropped, a trailing minutes unit always present, zero minutes
 // once the ban has already expired, and null when there is no time to show.
-export const formatBanCountdown = (expiresAt, now = null) => {
+export const formatBanCountdown = (expiresAt: unknown, now: unknown = null): string | null => {
   if (typeof expiresAt !== "number" || !Number.isFinite(expiresAt)) return null;
   const current = typeof now === "number" && Number.isFinite(now)
     ? now
@@ -45,7 +44,16 @@ export const formatBanCountdown = (expiresAt, now = null) => {
   return formatDuration(expiresAt - current, currentLocale());
 };
 
-export function renderBannedScreen(main, { reason, expiresAt, caseId = null, username = "", password = "" }) {
+/** What the sign-in answer says about the ban; any field may be missing. */
+export interface BannedScreenInfo {
+  readonly reason?: unknown;
+  readonly expiresAt?: unknown;
+  readonly caseId?: unknown;
+  readonly username?: string;
+  readonly password?: string;
+}
+
+export function renderBannedScreen(main: HTMLElement, { reason, expiresAt, caseId = null, username = "", password = "" }: BannedScreenInfo) {
   const document = main.ownerDocument;
   const panel = document.createElement("section");
   panel.className = "panel banned-screen";

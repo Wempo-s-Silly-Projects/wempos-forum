@@ -26,12 +26,20 @@ import { siteModuleOptedIn } from "./site-modules.js";
 
 export const SUGGESTED_TOPICS_MODULE = "suggested-topics";
 export const suggestedTopicsOn = (doc = globalThis.document) => siteModuleOptedIn(SUGGESTED_TOPICS_MODULE, doc);
-export const suggestedPath = (id) => "/api/posts/" + Number(id) + "/suggested";
+export const suggestedPath = (id         )         => "/api/posts/" + Number(id) + "/suggested";
 
 // <section><h2/><ul><li><a>excerpt</a> <span>by name</span></li></ul></section>,
 // or null when there is nothing to suggest. Text only, never markup.
-export function createSuggestedList(doc, posts) {
-  const shown = (Array.isArray(posts) ? posts : []).filter((post) => Number.isSafeInteger(Number(post?.id)) && Number(post.id) > 0);
+/** One suggestion row; nothing about it is trusted. */
+                         
+                        
+                             
+                            
+ 
+
+export function createSuggestedList(doc          , posts         )                     {
+  const rows                                                = Array.isArray(posts) ? posts : [];
+  const shown = rows.filter((post)                        => Number.isSafeInteger(Number(post?.id)) && Number(post?.id) > 0);
   if (!shown.length) return null;
   const section = doc.createElement("section");
   section.className = "suggested-topics";

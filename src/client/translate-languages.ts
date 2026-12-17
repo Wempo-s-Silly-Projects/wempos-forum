@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // The languages auto-translation can handle: the ones Workers AI's m2m100
 // knows (ISO 639-1 where it has one), from the model card
 // (github.com/facebookresearch/fairseq/tree/main/examples/m2m_100, checked
@@ -34,11 +33,11 @@ export const TRANSLATION_LANGUAGES = Object.freeze(new Set([
 ]));
 
 // Older or alternate tags for the same language.
-const ALIASES = Object.freeze({ nb: "no", nn: "no", iw: "he", fil: "tl", in: "id", ji: "yi" });
+const ALIASES: Readonly<Record<string, string>> = Object.freeze({ nb: "no", nn: "no", iw: "he", fil: "tl", in: "id", ji: "yi" });
 
 // A BCP 47 tag (pt-BR, zh-Hant, sr-Latn, nb) → the model's code, or null.
-export function modelLanguage(tag) {
-  const base = String(tag ?? "").trim().toLowerCase().split(/[-_]/)[0];
+export function modelLanguage(tag: unknown): string | null {
+  const base = String(tag ?? "").trim().toLowerCase().split(/[-_]/)[0] ?? "";
   if (!/^[a-z]{2,3}$/.test(base)) return null;
   const code = ALIASES[base] ?? base;
   return TRANSLATION_LANGUAGES.has(code) ? code : null;

@@ -29,9 +29,14 @@ export const COMPOSER_AUTOGROW_MAX_PX = 480;
 
 const FIELD_SIZING_PROPERTY = "field-sizing";
 const FIELD_SIZING_VALUE = "content";
-const cssSupports = (property, value) => globalThis.CSS?.supports?.(property, value) === true;
+const cssSupports = (property        , value        )          => globalThis.CSS?.supports?.(property, value) === true;
 
-export function attachAutogrow(field, { supports = cssSupports, maxPx = COMPOSER_AUTOGROW_MAX_PX } = {}) {
+                                  
+                                                                   
+                          
+ 
+
+export function attachAutogrow(field                                , { supports = cssSupports, maxPx = COMPOSER_AUTOGROW_MAX_PX }                  = {})       {
   if (!field || supports(FIELD_SIZING_PROPERTY, FIELD_SIZING_VALUE)) return;
   const grow = () => {
     field.style.height = "auto";

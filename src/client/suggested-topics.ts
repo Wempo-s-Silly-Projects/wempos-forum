@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Suggested posts (Discourse-parity A14, opt-in module "suggested-topics"):
 // a short "keep reading" list under a post. Server side:
 // api/suggested-topics.ts (same visibility filters as the feed).
@@ -27,12 +26,20 @@ import { siteModuleOptedIn } from "./site-modules.ts";
 
 export const SUGGESTED_TOPICS_MODULE = "suggested-topics";
 export const suggestedTopicsOn = (doc = globalThis.document) => siteModuleOptedIn(SUGGESTED_TOPICS_MODULE, doc);
-export const suggestedPath = (id) => "/api/posts/" + Number(id) + "/suggested";
+export const suggestedPath = (id: unknown): string => "/api/posts/" + Number(id) + "/suggested";
 
 // <section><h2/><ul><li><a>excerpt</a> <span>by name</span></li></ul></section>,
 // or null when there is nothing to suggest. Text only, never markup.
-export function createSuggestedList(doc, posts) {
-  const shown = (Array.isArray(posts) ? posts : []).filter((post) => Number.isSafeInteger(Number(post?.id)) && Number(post.id) > 0);
+/** One suggestion row; nothing about it is trusted. */
+interface SuggestedPost {
+  readonly id?: unknown;
+  readonly excerpt?: unknown;
+  readonly author?: unknown;
+}
+
+export function createSuggestedList(doc: Document, posts: unknown): HTMLElement | null {
+  const rows: readonly (SuggestedPost | null | undefined)[] = Array.isArray(posts) ? posts : [];
+  const shown = rows.filter((post): post is SuggestedPost => Number.isSafeInteger(Number(post?.id)) && Number(post?.id) > 0);
   if (!shown.length) return null;
   const section = doc.createElement("section");
   section.className = "suggested-topics";

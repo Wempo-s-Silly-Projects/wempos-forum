@@ -36,7 +36,7 @@ import { formatDuration } from "./reltime.js";
 // active locale (wave 2026-11-21-3: Intl via reltime.js) with the leading
 // zero units dropped, a trailing minutes unit always present, zero minutes
 // once the ban has already expired, and null when there is no time to show.
-export const formatBanCountdown = (expiresAt, now = null) => {
+export const formatBanCountdown = (expiresAt         , now          = null)                => {
   if (typeof expiresAt !== "number" || !Number.isFinite(expiresAt)) return null;
   const current = typeof now === "number" && Number.isFinite(now)
     ? now
@@ -44,7 +44,16 @@ export const formatBanCountdown = (expiresAt, now = null) => {
   return formatDuration(expiresAt - current, currentLocale());
 };
 
-export function renderBannedScreen(main, { reason, expiresAt, caseId = null, username = "", password = "" }) {
+/** What the sign-in answer says about the ban; any field may be missing. */
+                                   
+                            
+                               
+                            
+                             
+                             
+ 
+
+export function renderBannedScreen(main             , { reason, expiresAt, caseId = null, username = "", password = "" }                  ) {
   const document = main.ownerDocument;
   const panel = document.createElement("section");
   panel.className = "panel banned-screen";
