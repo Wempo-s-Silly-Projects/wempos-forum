@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // The forum's Twemoji colour emoji font, and /emoji.css, which picks Twemoji
 // or the reader's system emoji from the EMOJI_SET var.
 import { test } from "node:test";
@@ -27,19 +26,19 @@ import { readFileSync, existsSync } from "node:fs";
 import { isTextDefault, readEmojiList, unicodeRange, TWEMOJI_EXTRA_FLAGS, CONSTITUENT_FLAGS, BRAZIL_FLAGS, constituentFlagSvg, safeSvg } from "../scripts/emoji/build.ts";
 import { TWEMOJI_EXTRAS } from "../scripts/emoji/twemoji-extra.ts";
 import { emojiSetFor, handleEmojiStylesheet } from "../api/core/emoji-set.ts";
-import { makeEnv, makeAssets } from "./helpers/d1.ts";
+import { asEnv, makeEnv, makeAssets } from "./helpers/d1.ts";
 import { call } from "./helpers/seed.ts";
 
-const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const emoji = readEmojiList();
 
 // "U+1F600-1F602,U+200D" -> Set of code points
-function rangeSet(css) {
-  const cps = new Set();
-  for (const [, list] of css.matchAll(/unicode-range: ([^;]+);/g)) {
+function rangeSet(css: string | undefined) {
+  const cps = new Set<number>();
+  for (const [, list = ""] of (css ?? "").matchAll(/unicode-range: ([^;]+);/g)) {
     for (const part of list.split(",")) {
-      const [lo, hi] = part.trim().slice(2).split("-").map((h) => parseInt(h, 16));
-      for (let cp = lo; cp <= (hi ?? lo); cp += 1) cps.add(cp);
+      const [lo = 0, hi = lo] = part.trim().slice(2).split("-").map((h) => parseInt(h, 16));
+      for (let cp = lo; cp <= hi; cp += 1) cps.add(cp);
     }
   }
   return cps;
@@ -79,7 +78,7 @@ test("the committed font claims every emoji in the Unicode list (run pnpm twemoj
   const css = read("public/fonts/twemoji/twemoji.css");
   const cps = rangeSet(css);
   for (const e of emoji) {
-    if (isTextDefault(e.cps[0])) continue;
+    if (isTextDefault(e.cps[0] ?? 0)) continue;
     for (const cp of e.cps) assert.ok(cps.has(cp), `${e.seq} (${e.name}): U+${cp.toString(16)} missing from unicode-range`);
   }
   assert.match(css, /font-display: swap;/);
@@ -100,24 +99,24 @@ test("EMOJI_SET picks the set, defaulting to twemoji", () => {
 
 test("/emoji.css serves the chosen set's stylesheet", async () => {
   const assets = makeAssets((request) => new Response(`/* ${new URL(request.url).pathname} */`, { headers: { "Content-Type": "text/css" } }));
-  const env = { ASSETS: assets };
-  const get = (extra = {}) => handleEmojiStylesheet(new Request("https://f.test/emoji.css"), { ...env, ...extra }, "/emoji.css");
+  const env = asEnv({ ASSETS: assets });
+  const get = async (extra = {}) => (await handleEmojiStylesheet(new Request("https://f.test/emoji.css"), asEnv({ ASSETS: assets, ...extra }), "/emoji.css")) ?? assert.fail("no response");
 
   assert.equal(await handleEmojiStylesheet(new Request("https://f.test/x"), env, "/styles.css"), null);
   const byDefault = await get();
   assert.equal(byDefault.headers.get("Content-Type"), "text/css; charset=utf-8");
   assert.equal(await byDefault.text(), "/* /fonts/twemoji/twemoji.css */");
   assert.match(await (await get({ EMOJI_SET: "system" })).text(), /EMOJI_SET=system/);
-  const post = await handleEmojiStylesheet(new Request("https://f.test/emoji.css", { method: "POST" }), env, "/emoji.css");
+  const post = (await handleEmojiStylesheet(new Request("https://f.test/emoji.css", { method: "POST" }), env, "/emoji.css")) ?? assert.fail("no response");
   assert.equal(post.status, 405);
 });
 
 test("/emoji.css falls back to system emoji when the set's file is missing", async () => {
-  const env = { EMOJI_SET: "twemoji", ASSETS: makeAssets(() => new Response("nope", { status: 404 })) };
+  const env = asEnv({ EMOJI_SET: "twemoji", ASSETS: makeAssets(() => new Response("nope", { status: 404 })) });
   const original = console.error;
   console.error = () => {};
   try {
-    const res = await handleEmojiStylesheet(new Request("https://f.test/emoji.css"), env, "/emoji.css");
+    const res = (await handleEmojiStylesheet(new Request("https://f.test/emoji.css"), env, "/emoji.css")) ?? assert.fail("no response");
     assert.equal(res.status, 200);
     assert.match(await res.text(), /emoji font missing/);
   } finally {
@@ -136,8 +135,8 @@ test("pages load /emoji.css and every font stack starts with Forum Emoji", () =>
   assert.match(read("public/index.html"), /<link rel="stylesheet" href="\/emoji\.css">/);
   const styles = read("public/styles.css");
   // Text stacks share --forum-font (Comic Neue + fallbacks, 2026-12-16).
-  const forumFont = styles.match(/--forum-font: ([^;]+);/)[1];
-  const stacks = [...styles.matchAll(/font-family: ([^;]+);/g)].map(([, s]) => (s === "var(--forum-font)" ? forumFont : s)).filter((s) => s !== "inherit");
+  const forumFont = styles.match(/--forum-font: ([^;]+);/)?.[1] ?? "";
+  const stacks = [...styles.matchAll(/font-family: ([^;]+);/g)].map(([, s = ""]) => (s === "var(--forum-font)" ? forumFont : s)).filter((s) => s !== "inherit");
   assert.ok(stacks.length > 5);
   for (const stack of stacks) assert.ok(stack.startsWith('"Forum Emoji", '), stack);
   assert.match(read("wrangler.toml"), /"!\/fonts\/\*"/);
@@ -145,7 +144,7 @@ test("pages load /emoji.css and every font stack starts with Forum Emoji", () =>
 
 test("the Twemoji set is same-origin, credited and keeps text characters plain", () => {
   const css = read("public/fonts/twemoji/twemoji.css");
-  const urls = [...css.matchAll(/url\(("[^"]+")\)/g)].map(([, u]) => u);
+  const urls = [...css.matchAll(/url\(("[^"]+")\)/g)].map(([, u = ""]) => u);
   assert.ok(urls.length > 5);
   for (const u of urls) {
     assert.match(u, /^"\/fonts\/twemoji\/[a-z0-9-]+\.woff2"$/);
@@ -163,7 +162,7 @@ test("the Twemoji set is same-origin, credited and keeps text characters plain",
 
 test("the Twemoji set has the fork's extra subdivision flags (US states, Quebec, Catalonia, Valencia)", () => {
   assert.equal(TWEMOJI_EXTRA_FLAGS.length, 54);
-  const texas = TWEMOJI_EXTRA_FLAGS.find((e) => e.name === "flag: US-TX");
+  const texas = TWEMOJI_EXTRA_FLAGS.find((e) => e.name === "flag: US-TX") ?? assert.fail("US-TX");
   assert.deepEqual(texas.cps, [0x1f3f4, 0xe0075, 0xe0073, 0xe0074, 0xe0078, 0xe007f]);
   assert.equal(texas.group, "Flags");
   const flags = read("public/fonts/twemoji/twemoji.css").split("/* Flags:")[1];
@@ -176,7 +175,7 @@ test("constituent flags add Belgian, German and Dutch regions without repeating 
   assert.equal(CONSTITUENT_FLAGS.length, 47);
   const fork = new Set(TWEMOJI_EXTRA_FLAGS.map((e) => e.seq));
   for (const e of CONSTITUENT_FLAGS) assert.ok(!fork.has(e.seq), e.name);
-  const saba = CONSTITUENT_FLAGS.find((e) => e.name === "flag: NL-BQ2");
+  const saba = CONSTITUENT_FLAGS.find((e) => e.name === "flag: NL-BQ2") ?? assert.fail("NL-BQ2");
   assert.equal(saba.file, "NL-BQ2.svg");
   assert.deepEqual(saba.cps, [0x1f3f4, 0xe006e, 0xe006c, 0xe0062, 0xe0071, 0xe0032, 0xe007f]);
   const css = read("public/fonts/twemoji/twemoji.css");
@@ -189,7 +188,7 @@ test("Brazilian state flags add all 27 units without clashing with other flag se
   assert.equal(BRAZIL_FLAGS.length, 27);
   const taken = new Set([...TWEMOJI_EXTRA_FLAGS, ...CONSTITUENT_FLAGS].map((e) => e.seq));
   for (const e of BRAZIL_FLAGS) assert.ok(!taken.has(e.seq), e.name);
-  const sp = BRAZIL_FLAGS.find((e) => e.file === "br-sp.svg");
+  const sp = BRAZIL_FLAGS.find((e) => e.file === "br-sp.svg") ?? assert.fail("br-sp");
   assert.deepEqual(sp.cps, [0x1f3f4, 0xe0062, 0xe0072, 0xe0073, 0xe0070, 0xe007f]);
   const css = read("public/fonts/twemoji/twemoji.css");
   assert.ok(css.includes("https://github.com/vincent-caetano/tweemoji-brazil-state-flags"));

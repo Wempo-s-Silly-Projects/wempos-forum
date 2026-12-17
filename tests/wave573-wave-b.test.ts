@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 5.73.0 (slate 2026-11-22-b): B1 shrink-wrapped DM bubbles and B3 the
 // no-module notice for browsers that cannot run ES modules. (B2, code
 // highlighting, moved to a vendored Prism build by owner decision.)
@@ -27,16 +26,16 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import vm from "node:vm";
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const CSS = read("public/styles.css");
 const HTML = read("public/index.html");
 
 // The body of the first rule whose selector is exactly `selector`.
-function rule(selector) {
+function rule(selector: string) {
   const escaped = selector.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");
   const match = CSS.match(new RegExp(`(?:^|\\n)\\s*${escaped}\\s*\\{([^}]*)\\}`));
   assert.ok(match, `rule ${selector} not found in styles.css`);
-  return match[1];
+  return match[1] ?? "";
 }
 
 // ---- B1: shrink-wrapped DM bubbles ----
@@ -68,7 +67,7 @@ test("B1: the chat-panel DM bubble shrink-wraps and keeps its 85% cap", () => {
 });
 
 test("B1 (Roselli): no hover/focus rule resizes a message bubble", () => {
-  for (const [, selector, body] of CSS.matchAll(/([^{}]+)\{([^}]*)\}/g)) {
+  for (const [, selector = "", body = ""] of CSS.matchAll(/([^{}]+)\{([^}]*)\}/g)) {
     if (!/chat-message-body|chat-widget-message\b/.test(selector)) continue;
     if (!/:(?:hover|focus)/.test(selector)) continue;
     assert.doesNotMatch(body, /width|inline-size|padding|font-weight|font-size|border-width/, selector.trim());
@@ -86,8 +85,8 @@ test("B1: lobby, easy-reading and line-spacing rules still exclude media bodies"
 test("B3: index.html carries a hidden static notice and a same-origin nomodule script", () => {
   const block = HTML.match(/<div id="legacy-notice" class="legacy-notice" hidden>([\s\S]*?)<\/div>/);
   assert.ok(block, "hidden #legacy-notice block");
-  assert.match(block[1], /<a href="https:\/\/[^"]+">/);
-  assert.doesNotMatch(block[1], /<(?:img|script|iframe|link)\b|\bsrc=/i, "no resource loads");
+  assert.match(block[1] ?? "", /<a href="https:\/\/[^"]+">/);
+  assert.doesNotMatch(block[1] ?? "", /<(?:img|script|iframe|link)\b|\bsrc=/i, "no resource loads");
   assert.match(HTML, /<script nomodule src="\/js\/legacy-notice\.js"><\/script>/);
   assert.match(CSS, /\.legacy-notice\s*\{/);
 });
@@ -97,8 +96,8 @@ test("B3: legacy-notice.js is plain ES5 and un-hides the notice", () => {
   const source = read("public/js/legacy-notice.js");
   const code = source.replace(/\/\/[^\n]*/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
   assert.doesNotMatch(code, /=>|\blet\b|\bconst\b|\bimport\b|\bexport\b|`|\bclass\b|\.\.\./);
-  const notice = { attrs: { hidden: "" }, removeAttribute(name) { delete this.attrs[name]; } };
-  vm.runInNewContext(source, { document: { getElementById: (id) => (id === "legacy-notice" ? notice : null) } });
+  const notice = { attrs: { hidden: "" } as Record<string, string>, removeAttribute(name: string) { delete this.attrs[name]; } };
+  vm.runInNewContext(source, { document: { getElementById: (id: string) => (id === "legacy-notice" ? notice : null) } });
   assert.equal("hidden" in notice.attrs, false);
   assert.doesNotThrow(() => vm.runInNewContext(source, { document: { getElementById: () => null } }));
 });

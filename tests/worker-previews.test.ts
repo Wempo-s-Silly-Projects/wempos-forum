@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Worker Previews (trial, 2026-12-17): each git branch gets its own Preview
 // URL under the BETA Worker, built with `pnpm run preview:beta`
 // (= `wrangler preview --env beta`). These pins keep Previews away from prod:
@@ -36,6 +35,10 @@ const configPath = new URL("../wrangler.toml", import.meta.url).pathname;
 const prod = unstable_readConfig({ config: configPath });
 const beta = unstable_readConfig({ config: configPath, env: "beta" });
 const previews = beta.previews;
+const pv = () => {
+  assert.ok(previews);
+  return previews;
+};
 const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
 
 test("prod's top level has no previews block", () => {
@@ -51,8 +54,8 @@ test("beta defines a previews block", () => {
 test("Preview D1 bindings are beta's databases, never prod's", () => {
   const prodIds = new Set(prod.d1_databases.map((d) => d.database_id));
   const betaIds = new Map(beta.d1_databases.map((d) => [d.binding, d.database_id]));
-  assert.deepEqual(previews.d1_databases.map((d) => d.binding).sort(), ["FORUM_DB", "SEARCH_DB"]);
-  for (const d of previews.d1_databases) {
+  assert.deepEqual((pv().d1_databases ?? []).map((d) => d.binding).sort(), ["FORUM_DB", "SEARCH_DB"]);
+  for (const d of pv().d1_databases ?? []) {
     assert.ok(!prodIds.has(d.database_id), `${d.binding} must not be a prod database`);
     assert.equal(d.database_id, betaIds.get(d.binding), `${d.binding} uses beta's database`);
   }
@@ -60,33 +63,33 @@ test("Preview D1 bindings are beta's databases, never prod's", () => {
 
 test("Preview R2 is beta's bucket", () => {
   const betaBuckets = new Set((beta.r2_buckets || []).map((b) => b.bucket_name));
-  for (const b of previews.r2_buckets || []) assert.ok(betaBuckets.has(b.bucket_name), b.bucket_name);
+  for (const b of pv().r2_buckets || []) assert.ok(betaBuckets.has(b.bucket_name), b.bucket_name);
 });
 
 test("Previews have no service bindings, routes or Accounts", () => {
-  assert.equal((previews.services || []).length, 0);
-  assert.equal(previews.routes, undefined);
-  assert.equal(previews.vars.ACCOUNTS_ORIGIN, undefined);
+  assert.equal((pv().services || []).length, 0);
+  assert.equal(Reflect.get(pv(), "routes"), undefined);
+  assert.equal(pv().vars?.ACCOUNTS_ORIGIN, undefined);
 });
 
 test("Preview vars keep each Preview on its own host", () => {
   // Unset = the request's own origin (api/core/site.ts) and the desk stays at
   // /admin (api/admin-host.ts). Beta's or prod's origin here would bounce
   // Preview visitors to beta or prod.
-  assert.equal(previews.vars.SITE_ORIGIN, undefined);
-  assert.equal(previews.vars.ADMIN_ORIGIN, undefined);
-  assert.equal(previews.vars.RELAY_WORKER_NAME, "wempos-forum-beta");
+  assert.equal(pv().vars?.SITE_ORIGIN, undefined);
+  assert.equal(pv().vars?.ADMIN_ORIGIN, undefined);
+  assert.equal(pv().vars?.RELAY_WORKER_NAME, "wempos-forum-beta");
 });
 
 test("Preview rate limits use their own namespaces", () => {
   const used = new Set([...prod.ratelimits, ...beta.ratelimits].map((r) => r.namespace_id));
-  const mine = previews.ratelimits.map((r) => r.name).sort();
+  const mine = (pv().ratelimits ?? []).map((r) => r.name).sort();
   assert.deepEqual(mine, beta.ratelimits.map((r) => r.name).sort());
-  for (const r of previews.ratelimits) assert.ok(!used.has(r.namespace_id), r.name);
+  for (const r of pv().ratelimits ?? []) assert.ok(!used.has(r.namespace_id), r.name);
 });
 
 test("Anubis's Durable Object binding is declared for Previews", () => {
-  assert.deepEqual(previews.durable_objects.bindings.map((b) => b.name), ["ANUBIS"]);
+  assert.deepEqual(pv().durable_objects?.bindings.map((b) => b.name), ["ANUBIS"]);
 });
 
 test("the preview script always targets beta", () => {

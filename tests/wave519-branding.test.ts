@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Self-hosting part 2 (v5.19.0): instance branding. The forum's name, tagline
 // and footer live in site_settings (site_name / site_tagline / site_footer),
 // edited by staff on the admin desk. With no row the owner's forum renders
@@ -27,8 +26,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import worker from "../worker.ts";
-import { makeEnv } from "./helpers/d1.ts";
-import { call, forgeSession, now, seedUser } from "./helpers/seed.ts";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
+import { call, forgeSession, now, seedUser, type ForgedSession } from "./helpers/seed.ts";
 import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
 import {
   BRANDING_DEFAULTS, BRANDING_LIMITS, readBranding,
@@ -39,8 +38,8 @@ import {
 
 const ROOT = new URL("../", import.meta.url);
 const LOCALE_DIR = new URL("public/locales/", ROOT);
-const readLocale = (code) => JSON.parse(readFileSync(new URL(`${code}.json`, LOCALE_DIR), "utf8"));
-const source = (path) => readFileSync(new URL(path, ROOT), "utf8");
+const readLocale = (code: string): Record<string, string> => JSON.parse(readFileSync(new URL(`${code}.json`, LOCALE_DIR), "utf8"));
+const source = (path: string) => readFileSync(new URL(path, ROOT), "utf8");
 const en = readLocale("en");
 
 const TODAY = {
@@ -50,16 +49,16 @@ const TODAY = {
 };
 const MAPLE = { name: "Maple Commons", tagline: "Pancakes for everyone", footer: "Run by the Maple crew" };
 
-async function signedIn(env, role) {
+async function signedIn(env: TestEnv, role: string) {
   const id = await seedUser(env.__sqlite, { username: "U" + role + Math.floor(Math.random() * 1e6), role, password: role === "member" ? "correct horse battery" : null });
   return { id, session: forgeSession(env.__sqlite, id) };
 }
 
-const owner = (env) => signedIn(env, "admin"); // stored 'admin' = public owner
-const saveBranding = (env, session, body) =>
+const owner = (env: TestEnv) => signedIn(env, "admin"); // stored 'admin' = public owner
+const saveBranding = (env: TestEnv, session: ForgedSession, body: unknown) =>
   call(env, "/api/admin/branding", { method: "POST", session, body });
-const shellHtml = async (env) =>
-  (await worker.fetch(new Request("https://wempos-forum.com/"), env, {})).text();
+const shellHtml = async (env: TestEnv) =>
+  (await worker.fetch(new Request("https://wempos-forum.com/"), env, {} as unknown as ExecutionContext)).text();
 
 // ---- defaults: the owner's forum with no settings row ----------------------
 
@@ -70,7 +69,7 @@ test("defaults equal today's owner copy", () => {
 
 test("no settings row: GET /api/branding answers today's copy and the shell gains no brand meta", async () => {
   const env = makeEnv();
-  const data = await (await call(env, "/api/branding")).json();
+  const data = (await (await call(env, "/api/branding")).json()) as typeof TODAY;
   assert.deepEqual({ name: data.name, tagline: data.tagline, footer: data.footer }, TODAY);
   assert.deepEqual(await readBranding(env), TODAY);
   const html = await shellHtml(env);
@@ -93,12 +92,12 @@ test("no settings row: discovery and the 2FA issuer still say Wempo's Forum", as
   const env = makeEnv();
   const md = await (await call(env, "/", { headers: { Accept: "text/markdown" } })).text();
   assert.match(md, /^# Wempo's Forum\n/);
-  const openapi = await (await call(env, "/openapi.json")).json();
+  const openapi = (await (await call(env, "/openapi.json")).json()) as { info: { title: string } };
   assert.equal(openapi.info.title, "Wempo's Forum public read API");
   const member = await signedIn(env, "member");
-  const setup = await (await call(env, "/api/me/totp/setup", {
+  const setup = (await (await call(env, "/api/me/totp/setup", {
     method: "POST", session: member.session, body: { currentPassword: "correct horse battery" },
-  })).json();
+  })).json()) as { otpauth: string };
   assert.match(setup.otpauth, /^otpauth:\/\/totp\/Wempo's%20Forum:.*&issuer=Wempo's%20Forum&/);
 });
 
@@ -118,12 +117,12 @@ test("staff save: the name reaches the shell meta, discovery, openapi and the 2F
   assert.match(md, /^# Maple Commons\n/);
   const board = await (await call(env, "/c/general", { headers: { Accept: "text/markdown" } })).text();
   assert.match(board, /^# Maple Commons — general/);
-  const openapi = await (await call(env, "/openapi.json")).json();
+  const openapi = (await (await call(env, "/openapi.json")).json()) as { info: { title: string } };
   assert.equal(openapi.info.title, "Maple Commons public read API");
   const member = await signedIn(env, "member");
-  const setup = await (await call(env, "/api/me/totp/setup", {
+  const setup = (await (await call(env, "/api/me/totp/setup", {
     method: "POST", session: member.session, body: { currentPassword: "correct horse battery" },
-  })).json();
+  })).json()) as { otpauth: string };
   assert.match(setup.otpauth, /^otpauth:\/\/totp\/Maple%20Commons:.*&issuer=Maple%20Commons&/);
 });
 
@@ -160,10 +159,10 @@ test("readBrand reads the stamped metas by attribute", () => {
     'meta[name="site-footer"]': "Run by the Maple crew",
   };
   const doc = makeFakeDocument({
-    querySelector: (selector) => {
+    querySelector: (selector: string) => {
       if (!(selector in metas)) return null;
       const node = new FakeNode("meta");
-      node.setAttribute("content", metas[selector]);
+      node.setAttribute("content", metas[selector as keyof typeof metas]);
       return node;
     },
   });
@@ -184,7 +183,7 @@ test("non-staff writes are refused: member 403, signed-out 401/403, no CSRF 403"
     method: "POST",
     headers: { Cookie: session.cookie, Origin: "https://wempos-forum.com", "Content-Type": "application/json" },
     body: JSON.stringify(MAPLE),
-  }), env, {});
+  }), env, {} as unknown as ExecutionContext);
   assert.equal(noCsrf.status, 403);
   assert.deepEqual(await readBranding(env), TODAY);
 });
@@ -192,7 +191,7 @@ test("non-staff writes are refused: member 403, signed-out 401/403, no CSRF 403"
 test("overlong or malformed values are a 400 and nothing is stored", async () => {
   const env = makeEnv();
   const { session } = await owner(env);
-  for (const field of ["name", "tagline", "footer"]) {
+  for (const field of ["name", "tagline", "footer"] as const) {
     const body = { ...MAPLE, [field]: "x".repeat(BRANDING_LIMITS[field] + 1) };
     assert.equal((await saveBranding(env, session, body)).status, 400, field);
   }
@@ -224,7 +223,7 @@ test("markup in the name is attribute-escaped in the meta and painted as text", 
   const { t } = createTranslator("en", en, en, { siteName: evil });
   const node = new FakeNode("span");
   node.dataset.i18n = "shell.brand";
-  const root = { querySelectorAll: (selector) => (selector === "[data-i18n]" ? [node] : []) };
+  const root = { querySelectorAll: (selector: string) => (selector === "[data-i18n]" ? [node] : []) };
   assert.equal(t("shell.brand"), evil);
   translateStatic(root);
   assert.equal(typeof node.textContent, "string");
@@ -236,7 +235,7 @@ test("markup in the name is attribute-escaped in the meta and painted as text", 
 
 test("every locale: same keys as en.json, no hard-coded site name, every {siteName} string resolves", () => {
   const enKeys = Object.keys(en).sort();
-  const brandKeys = enKeys.filter((key) => en[key].includes("{siteName}"));
+  const brandKeys = enKeys.filter((key) => (en[key] ?? "").includes("{siteName}"));
   assert.ok(brandKeys.length >= 7, `expected the branded strings to use {siteName}, got ${brandKeys.length}`);
   const files = readdirSync(LOCALE_DIR).filter((file) => file.endsWith(".json"));
   assert.equal(files.length, LOCALES.length);
@@ -248,7 +247,7 @@ test("every locale: same keys as en.json, no hard-coded site name, every {siteNa
     }
     const { t } = createTranslator(code, table, en, { siteName: "Maple Commons" });
     for (const key of brandKeys) {
-      assert.ok(table[key].includes("{siteName}"), `${code} ${key} lacks {siteName}`);
+      assert.ok((table[key] ?? "").includes("{siteName}"), `${code} ${key} lacks {siteName}`);
       const painted = t(key, { page: "P" });
       assert.ok(painted.includes("Maple Commons"), `${code} ${key}: ${painted}`);
       assert.ok(!painted.includes("{siteName}"), `${code} ${key} left the placeholder`);

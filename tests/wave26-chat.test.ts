@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 2026-11-21-26 (v4.31): (1) mute a chat — per-account, local-only,
 // opt-in; a muted DM or group stops counting toward the launcher badge, and
 // sign-out wipes the list; (2) the group creator's rename form.
@@ -35,22 +34,23 @@ import { t, LOCALES } from "#client/i18n.js";
 import { findByClass, makeFakeDocument } from "./helpers/fake-dom.ts";
 
 const memoryStorage = () => {
-  const data = new Map();
+  const data = new Map<string, string>();
   return {
-    getItem: (key) => (data.has(key) ? data.get(key) : null),
-    setItem: (key, value) => { data.set(key, String(value)); },
-    removeItem: (key) => { data.delete(key); },
-    key: (index) => [...data.keys()][index] ?? null,
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: unknown) => { data.set(key, String(value)); },
+    removeItem: (key: string) => { data.delete(key); },
+    key: (index: number) => [...data.keys()][index] ?? null,
     get length() { return data.size; },
     data,
   };
 };
 const throwing = {
   getItem() { throw new Error("blocked"); }, setItem() { throw new Error("blocked"); },
-  removeItem() { throw new Error("blocked"); }, get length() { throw new Error("blocked"); },
+  removeItem() { throw new Error("blocked"); }, get length(): number { throw new Error("blocked"); },
+  key() { throw new Error("blocked"); },
 };
-const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
-const keyOf = (row) => (row.kind === "group" ? "group:" : "dm:") + row.id;
+const read = (path: string) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+const keyOf = (row: { kind?: unknown; id?: unknown }) => (row.kind === "group" ? "group:" : "dm:") + row.id;
 
 test("mutes are keyed per account (no id, no key) and round-trip through storage", () => {
   assert.equal(mutesKey(null), null);
@@ -65,12 +65,12 @@ test("mutes are keyed per account (no id, no key) and round-trip through storage
 });
 
 test("toggleMute is immutable, adds then removes, and refuses past the cap", () => {
-  const empty = [];
+  const empty: string[] = [];
   const one = toggleMute(empty, "group:3");
   assert.deepEqual(empty, []);
   assert.deepEqual(one, ["group:3"]);
   assert.deepEqual(toggleMute(one, "group:3"), []);
-  let full = [];
+  let full: string[] = [];
   for (let index = 0; index < MAX_MUTED_CHATS; index += 1) full = toggleMute(full, "dm:" + index);
   assert.equal(full.length, MAX_MUTED_CHATS);
   assert.equal(toggleMute(full, "dm:999"), full, "a full list returns the SAME list");
@@ -82,11 +82,11 @@ test("toggleMute is immutable, adds then removes, and refuses past the cap", () 
 
 test("corrupt, oversized or blocked storage reads as no mutes and never throws", () => {
   const storage = memoryStorage();
-  storage.setItem(mutesKey(4), "{nope");
+  storage.setItem(String(mutesKey(4)), "{nope");
   assert.deepEqual(readMutes(storage, 4), []);
-  storage.setItem(mutesKey(4), JSON.stringify(["dm:1", 5, "group:x", "<b>", "group:2"]));
+  storage.setItem(String(mutesKey(4)), JSON.stringify(["dm:1", 5, "group:x", "<b>", "group:2"]));
   assert.deepEqual(readMutes(storage, 4), ["dm:1", "group:2"]);
-  storage.setItem(mutesKey(4), JSON.stringify(Array.from({ length: 400 }, (_, index) => "dm:" + index)));
+  storage.setItem(String(mutesKey(4)), JSON.stringify(Array.from({ length: 400 }, (_, index) => "dm:" + index)));
   assert.equal(readMutes(storage, 4).length, MAX_MUTED_CHATS);
   assert.deepEqual(readMutes(throwing, 4), []);
   assert.doesNotThrow(() => writeMutes(throwing, ["dm:1"], 4));
@@ -102,8 +102,8 @@ test("unmutedUnreadTotal: muted rows stop counting, from the server total or the
   assert.equal(unmutedUnreadTotal({ serverTotal: 12, rows, mutes: ["dm:1"], keyOf }), 9,
     "rows on unloaded pages still count from the server total");
   assert.equal(unmutedUnreadTotal({ serverTotal: 2, rows, mutes: ["dm:1", "group:1"], keyOf }), 0, "never negative");
-  assert.equal(unmutedUnreadTotal({ serverTotal: 5, rows: undefined, mutes: undefined, keyOf }), 5);
-  assert.equal(rows[1].unread, 4, "rows are not mutated");
+  assert.equal(unmutedUnreadTotal({ serverTotal: 5, rows: undefined, mutes: undefined, keyOf } as unknown as Parameters<typeof unmutedUnreadTotal>[0]), 5);
+  assert.equal(rows[1]?.unread, 4, "rows are not mutated");
 });
 
 test("clearAllMutes wipes every account's mutes and leaves other keys", () => {
@@ -128,12 +128,12 @@ test("wiring: the badge, the header toggle, the row mark and the sign-out wipe",
     "mutes never leave the browser");
 });
 
-const groupOf = (name) => ({ id: 3, name, canManage: true });
+const groupOf = (name: string) => ({ id: 3, name, canManage: true });
 
 test("rename form: prefilled, capped, labelled; submit trims and hands the name to onSave", async () => {
   const doc = makeFakeDocument();
-  const saved = [];
-  const form = buildGroupRename(doc, groupOf("Old name"), { onSave: async (name) => { saved.push(name); } });
+  const saved: string[] = [];
+  const form = buildGroupRename(doc, groupOf("Old name"), { onSave: async (name: string) => { saved.push(name); } });
   const input = findByClass(form, "chat-widget-group-rename-input");
   assert.equal(input.value, "Old name");
   assert.equal(input.maxLength, DM_GROUP_NAME_MAX_CHARS);
@@ -150,7 +150,7 @@ test("rename form: prefilled, capped, labelled; submit trims and hands the name 
 test("rename form: an unchanged name sends nothing, and sends are single-flight", async () => {
   const doc = makeFakeDocument();
   let calls = 0;
-  let release;
+  let release: (value?: unknown) => void = () => {};
   const form = buildGroupRename(doc, groupOf("Same"), {
     onSave: () => { calls += 1; return new Promise((resolve) => { release = resolve; }); },
   });
@@ -184,7 +184,7 @@ const NEW_KEYS = ["dm.muteChat", "dm.mutedLabel", "dm.muteFull", "dm.renameGroup
 
 test("new strings exist in en and are translated in all 20 locales", () => {
   const en = JSON.parse(read("public/locales/en.json"));
-  const get = (bag, key) => bag[key];
+  const get = (bag: Record<string, unknown>, key: string) => bag[key];
   for (const key of NEW_KEYS) assert.equal(typeof get(en, key), "string", key);
   const others = LOCALES.map((locale) => locale.code).filter((code) => code !== "en");
   assert.equal(others.length, 73);
@@ -196,5 +196,5 @@ test("new strings exist in en and are translated in all 20 locales", () => {
       assert.notEqual(value, get(en, key), `${locale} ${key} is translated`);
     }
   }
-  assert.match(get(en, "dm.muteFull"), /\{count\}/);
+  assert.match(String(get(en, "dm.muteFull")), /\{count\}/);
 });

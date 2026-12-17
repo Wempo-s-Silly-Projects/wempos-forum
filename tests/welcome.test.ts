@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Welcome banner + welcome message (Discourse-parity D11): off-by-default
 // module, guests and new members only, one notification at sign-up, plain
 // text painting. Pins Discourse's GHSA-5mm6-j5vq-6884 (name painted as HTML
@@ -27,8 +26,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
-import { makeEnv } from "./helpers/d1.ts";
-import { call, forgeSession, now, seedUser } from "./helpers/seed.ts";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
+import { call, forgeSession, now, seedUser, type ForgedSession } from "./helpers/seed.ts";
 import { makeFakeDocument } from "./helpers/fake-dom.ts";
 import { isNewMember } from "../api/welcome.ts";
 import { notificationItemView } from "#client/notifications.js";
@@ -36,13 +35,14 @@ import { WELCOME_DISMISS_KEY, loadWelcomeBanner, paintWelcomeBanner, welcomeText
 
 const DAY = 24 * 60 * 60;
 let counter = 0;
-async function person(env, role = "member") {
+interface Person { session: ForgedSession }
+async function person(env: TestEnv, role = "member") {
   counter += 1;
   const id = await seedUser(env.__sqlite, { username: "wl" + role.slice(0, 3) + counter, role });
   return { id, session: forgeSession(env.__sqlite, id) };
 }
 
-const setSetting = (env, owner, key, value) =>
+const setSetting = (env: TestEnv, owner: Person, key: string, value: unknown) =>
   call(env, "/api/admin/settings", { method: "PUT", session: owner.session, body: { key, value } });
 
 async function setup({ on = true } = {}) {
@@ -52,11 +52,12 @@ async function setup({ on = true } = {}) {
   return { env, owner };
 }
 
-const readWelcome = async (env, who) => (await (await call(env, "/api/welcome", { session: who?.session })).json()).banner;
-const joinedDaysAgo = (env, id, days) =>
+interface Banner { text: string; name: string | null }
+const readWelcome = async (env: TestEnv, who?: Person | null) => ((await (await call(env, "/api/welcome", { session: who?.session ?? null })).json()) as { banner: Banner | null }).banner;
+const joinedDaysAgo = (env: TestEnv, id: number, days: number) =>
   env.__sqlite.prepare("UPDATE users SET created_at = ? WHERE id = ?").run(now() - days * DAY, id);
 
-async function register(env, username) {
+async function register(env: TestEnv, username: string) {
   const token = randomBytes(33).toString("base64url");
   const csrf = randomBytes(24).toString("base64url");
   env.__sqlite.prepare("INSERT INTO sessions (token_hash, user_id, csrf_token, created_at, expires_at) VALUES (?, NULL, ?, ?, ?)")
@@ -66,9 +67,9 @@ async function register(env, username) {
     session: { cookie: "__Host-wempo_session=" + token, csrf },
   });
   assert.equal(res.status, 201, await res.clone().text());
-  return env.__sqlite.prepare("SELECT id FROM users WHERE username_key = ?").get(username.toLowerCase()).id;
+  return Number(env.__sqlite.prepare("SELECT id FROM users WHERE username_key = ?").get(username.toLowerCase())?.id);
 }
-const welcomeRows = (env, userId) =>
+const welcomeRows = (env: TestEnv, userId: number) =>
   env.__sqlite.prepare("SELECT label, target_post_id FROM notifications WHERE user_id = ?").all(userId).map((row) => ({ ...row }));
 
 test("module off by default: /api/welcome 404s and sign-up sends nothing", async () => {
@@ -82,14 +83,14 @@ test("guests get the banner; custom text rides as plain text", async () => {
   const { env, owner } = await setup();
   assert.deepEqual(await readWelcome(env, null), { text: "", name: null });
   assert.equal((await setSetting(env, owner, "welcome_banner_text", "hi <b>there</b>")).status, 200);
-  assert.equal((await readWelcome(env, null)).text, "hi <b>there</b>");
+  assert.equal((await readWelcome(env, null))?.text, "hi <b>there</b>");
 });
 
 test("new members get it with their name; established members never do", async () => {
   const { env, owner } = await setup();
   const fresh = await person(env);
   const banner = await readWelcome(env, fresh);
-  assert.match(banner.name, /^wlmem/);
+  assert.match(String(banner?.name), /^wlmem/);
   const old = await person(env);
   joinedDaysAgo(env, old.id, 8);
   assert.equal(await readWelcome(env, old), null, "past the 7-day default");
@@ -120,7 +121,7 @@ test("only staff change the welcome text (GHSA-8v26)", async () => {
   const { env } = await setup();
   const member = await person(env);
   assert.equal((await call(env, "/api/admin/settings", { method: "PUT", session: member.session, body: { key: "welcome_banner_text", value: "pwned" } })).status, 403);
-  assert.equal((await readWelcome(env, null)).text, "");
+  assert.equal((await readWelcome(env, null))?.text, "");
   const multi = await setup();
   assert.equal((await setSetting(multi.env, multi.owner, "welcome_banner_text", "two\nlines")).status, 400, "one line only");
 });
@@ -154,15 +155,15 @@ test("notification view: welcome rows use the stored text or our own line", () =
 });
 
 const memoryStorage = () => {
-  const map = new Map();
-  return { getItem: (key) => map.get(key) ?? null, setItem: (key, value) => map.set(key, String(value)) };
+  const map = new Map<string, string>();
+  return { getItem: (key: string) => map.get(key) ?? null, setItem: (key: string, value: unknown) => map.set(key, String(value)) };
 };
-function page(modulesOn = "welcome") {
+function page(modulesOn: string | null = "welcome") {
   const doc = makeFakeDocument();
   const slot = doc.createElement("div");
-  doc.querySelector = (selector) => (selector === 'meta[name="site-modules-on"]' && modulesOn !== null
+  Reflect.set(doc, "querySelector", (selector: string) => (selector === 'meta[name="site-modules-on"]' && modulesOn !== null
     ? { getAttribute: () => modulesOn, content: modulesOn }
-    : null);
+    : null));
   return { doc, slot };
 }
 

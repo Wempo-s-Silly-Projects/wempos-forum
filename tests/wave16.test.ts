@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 2026-11-21-16: notifications grouped by thread (with a mark-the-thread
 // read endpoint and spoiler-safe previews), clearer poll results, and search
 // term highlighting. Server bits are driven through the real worker.
@@ -27,14 +26,14 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { makeEnv } from "./helpers/d1.ts";
 import { call, forgeSession, now, seedPost, seedUser } from "./helpers/seed.ts";
-import { FakeNode, makeFakeDocument, findByClass, countByClass } from "./helpers/fake-dom.ts";
+import { FakeNode, asFake, makeFakeDocument, findByClass, countByClass } from "./helpers/fake-dom.ts";
 import {
   groupNotifications, notificationPreview, renderNotificationsPage,
 } from "#client/notifications.js";
 import { renderPollBlock } from "#client/polls.js";
 import { appendHighlighted, highlightParts } from "#client/search-highlight.js";
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const fakeDocument = makeFakeDocument();
 
 // --- F1 server: POST /api/me/notifications/read-thread/:postId ----------------------
@@ -50,7 +49,7 @@ async function seedThread() {
   const r1 = seedPost(db, { authorId: bob, body: "one", parentId: root });
   const r2 = seedPost(db, { authorId: bob, body: "two", parentId: root });
   const r3 = seedPost(db, { authorId: bob, body: "three", parentId: other });
-  const insert = (userId, target, reply, label = null) => Number(db.prepare(
+  const insert = (userId: number, target: number, reply: number, label: string | null = null) => Number(db.prepare(
     "INSERT INTO notifications (user_id, target_post_id, reply_id, created_at, label) VALUES (?, ?, ?, ?, ?)",
   ).run(userId, target, reply, now(), label).lastInsertRowid);
   const ids = {
@@ -60,7 +59,7 @@ async function seedThread() {
     aOther: insert(alice, other, r3),
     c1: insert(carol, root, r1),
   };
-  const readAt = (id) => db.prepare("SELECT read_at FROM notifications WHERE id = ?").get(id).read_at;
+  const readAt = (id: number) => db.prepare("SELECT read_at FROM notifications WHERE id = ?").get(id)?.read_at;
   return { env, db, alice, carol, root, other, ids, readAt };
 }
 
@@ -122,7 +121,7 @@ test("read-thread's UPDATE is bounded and bound (LIMIT + placeholders)", () => {
 
 // --- F1 client: grouping + spoiler-safe previews ------------------------------------
 
-const item = (id, targetPostId, extra = {}) => ({ id, targetPostId, replyId: id + 100, read: false, postPreview: "", label: null, ...extra });
+const item = (id: number, targetPostId: number | null, extra: { postPreview?: string; read?: boolean; label?: string } = {}) => ({ id, targetPostId, replyId: id + 100, read: false, postPreview: "", label: null, ...extra });
 
 test("groupNotifications folds label-less rows of one thread into the newest slot", () => {
   const groups = groupNotifications([
@@ -134,10 +133,10 @@ test("groupNotifications folds label-less rows of one thread into the newest slo
     item(4, 1, { read: true }),
   ]);
   assert.deepEqual(groups.map((g) => g.ids), [[9, 7, 4], [8], [6], [5]]);
-  assert.equal(groups[0].count, 3);
-  assert.equal(groups[0].read, false, "any unread member keeps the group unread");
-  assert.equal(groups[0].preview, "newest");
-  assert.equal(groups[0].targetPostId, 1);
+  assert.equal(groups[0]?.count, 3);
+  assert.equal(groups[0]?.read, false, "any unread member keeps the group unread");
+  assert.equal(groups[0]?.preview, "newest");
+  assert.equal(groups[0]?.targetPostId, 1);
   assert.deepEqual(groupNotifications(null), []);
 });
 
@@ -152,17 +151,17 @@ test("the notifications page renders a group as one thread row", () => {
   const main = new FakeNode("main");
   main.ownerDocument = fakeDocument;
   renderNotificationsPage(main, [item(9, 1), item(7, 1), item(6, 2, { postPreview: "x ||y||" })]);
-  const rows = [];
-  const walk = (node) => {
+  const rows: FakeNode[] = [];
+  const walk = (node: FakeNode) => {
     if (String(node.className || "").includes("notification-item")) rows.push(node);
     for (const child of node.children || []) walk(child);
   };
   walk(main);
   assert.equal(rows.length, 2);
-  assert.equal(rows[0].dataset.action, "open-notification-thread");
-  assert.equal(rows[0].dataset.postId, "1");
-  assert.equal(rows[1].dataset.action, "open-notification");
-  assert.doesNotMatch(rows[1].textContent, /\by\b/);
+  assert.equal(rows[0]?.dataset.action, "open-notification-thread");
+  assert.equal(rows[0]?.dataset.postId, "1");
+  assert.equal(rows[1]?.dataset.action, "open-notification");
+  assert.doesNotMatch(rows[1]?.textContent ?? "", /\by\b/);
 });
 
 test("the thread-row action marks the thread read, then opens it", () => {
@@ -180,12 +179,12 @@ const poll = { question: "Best?", totalVotes: 4, viewerOption: 2, options: [
 test("poll rows show a percentage beside each count", () => {
   const block = renderPollBlock(poll, fakeDocument, { id: 1 });
   assert.equal(countByClass(block, "poll-percent"), 2);
-  const percents = [];
-  const walk = (node) => {
+  const percents: string[] = [];
+  const walk = (node: FakeNode) => {
     if (String(node.className || "").split(" ").includes("poll-percent")) percents.push(node.textContent);
     for (const child of node.children || []) walk(child);
   };
-  walk(block);
+  walk(asFake(block));
   assert.deepEqual(percents, ["25%", "75%"]);
 });
 
@@ -220,7 +219,7 @@ test("appendHighlighted builds text nodes and <mark> elements (no HTML strings)"
   const parent = new FakeNode("p");
   appendHighlighted(fakeDocument, parent, "say Hi hi", "hi");
   assert.equal(countByClass(parent, "search-hit"), 2);
-  assert.equal(findByClass(parent, "search-hit").tagName.toLowerCase(), "mark");
+  assert.equal(findByClass(parent, "search-hit")?.tagName.toLowerCase(), "mark");
   assert.doesNotMatch(read("public/js/search-highlight.js"), /innerHTML/);
 });
 
