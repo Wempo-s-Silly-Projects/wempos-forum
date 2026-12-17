@@ -480,10 +480,10 @@ test("CSP: media-src is same-origin plus blob: (MSE for hls.js), connect-src add
   assert.deepEqual(directive(csp, "connect-src"), ["'self'", "blob:", constants.VENDOR_CDN_SOURCE]);
 });
 
-test("CSP: style-src is 'self', exactly the WaveSurfer shadow-style and TypeIt style hashes and the pinned vendor path", () => {
+test("CSP: style-src is 'self', exactly the WaveSurfer shadow-style hash and the pinned vendor path", () => {
   const csp = htmlCsp();
   assert.deepEqual(directive(csp, "style-src"),
-    ["'self'", `'${wavesurferStyleHash()}'`, `'${constants.TYPEIT_STYLE_HASH}'`, constants.VENDOR_CDN_SOURCE]);
+    ["'self'", `'${wavesurferStyleHash()}'`, constants.VENDOR_CDN_SOURCE]);
   assert.deepEqual(directive(csp, "script-src"), ["'self'", `'${constants.VENDOR_IMPORT_MAP_HASH}'`, constants.VENDOR_CDN_SOURCE]);
   assert.doesNotMatch(csp, /unsafe-inline|unsafe-eval|worker-src|cdnjs|\s\*[\s;]/);
 });

@@ -56,10 +56,16 @@ test("a failed early read resolves to null so the caller fetches itself", async 
   assert.equal(await takeEarly("/early/fail"), null);
 });
 
-test("index.html loads early-fetch.js before app.js, and the module imports nothing", () => {
+test("index.html loads early-fetch.js async, above the stylesheets and app.js, and the module imports nothing", () => {
   const html = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
-  const early = html.indexOf('<script type="module" src="/js/early-fetch.js">');
+  // Site health 2026-12-17: a deferred module waited for the parse, which a
+  // classic script below the stylesheets stalled until all CSS had loaded.
+  const early = html.indexOf('<script type="module" async src="/js/early-fetch.js">');
   assert.ok(early > 0 && early < html.indexOf('<script type="module" src="/js/app.js">'));
+  assert.ok(early < html.indexOf('<link rel="stylesheet"'), "early reads start before any stylesheet");
+  const polyfill = html.indexOf('<script src="/js/polyfill-loader.js">');
+  assert.ok(polyfill > 0 && polyfill < html.indexOf('<link rel="stylesheet"'),
+    "the classic polyfill gate sits above the stylesheets, so it never waits on CSS");
   const source = readFileSync(new URL("../public/js/early-fetch.js", import.meta.url), "utf8");
   assert.doesNotMatch(source, /^\s*import\s/m);
 });

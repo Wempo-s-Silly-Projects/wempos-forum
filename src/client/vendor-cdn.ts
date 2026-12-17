@@ -163,7 +163,6 @@ export const VENDOR_PINS = Object.freeze(([
   ["tinykeys.js", "tinykeys@4.0.1/dist/tinykeys.mjs", "sha384-UbfUyCc14HWE2wy1RWv+W7PsEUauzvmV1+NqdyCxbhGn/Iay40sJnLOeA688rpYd", "MIT"],
   ["tldts/index.esm.min.js", "tldts@7.6.9/dist/index.esm.min.js", "sha384-Bqzz9tTSnPUPYgIYsh04wibqjVb7Ww+YGRCV6gD7xSfmQtWOZJFU4eQZp2aqA2MX", "MIT"],
   ["turndown.js", "turndown@7.2.5/lib/turndown.browser.es.js", "sha384-1JMk1vWH6WlOjPJeF+OpGNtROjUnT9hTmKLuJdcLEgBE+jhbL8rjPYjIxc0KMl9K", "MIT"],
-  ["typeit.umd.js", "typeit@8.8.7/dist/index.umd.js", "sha384-2L9OliLp4tUH/cD1PH+CJLEGUabJ8W7Hh9p5R6pewFVqCNOEyYmMJDWX/yBFByV2", "GPL-3.0-only"],
   ["vanilla-tilt.min.js", "vanilla-tilt@1.8.1/dist/vanilla-tilt.min.js", "sha384-0k1dj5tm+KUH/4vkNk/i90XsjDA8Ltmt+ybcrFoH4t0dgv/WZsPpVBnkhcroX8UL", "MIT"],
   ["vibrant/color/converter.js", "@vibrant/color@4.0.4/dist/esm/converter.js", "sha384-FrMMXRVEPM/zJXuMY1FKbdRJPzlZMRQ0yBEYviVHCQqu6w8PO+lkeF2JwFagDSFV", "MIT"],
   ["vibrant/color/index.js", "@vibrant/color@4.0.4/dist/esm/index.js", "sha384-Q6rEmXaL4nA0u+W1mtja4kv2mzcgbsMMikMVQOGR/t1fvEp0VKr9tmk+3o3HcWAj", "MIT", "@vibrant/color"],

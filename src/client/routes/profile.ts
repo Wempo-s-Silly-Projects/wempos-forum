@@ -314,10 +314,12 @@ function renderProfile(profile: Profile, session: ProfileSession): void {
     .catch(() => {});
   // About me (D7, module user-fields): public answers only, own fetch + slot.
   renderProfileFields(main, profile, document, { isCurrent: () => summaryVersion === state.renderVersion }).catch(() => {});
-  renderRecentThreads(profile);
+  const threadsSettled = renderRecentThreads(profile);
   // Profile wall (v4.0): it fetches its own payload and never blocks the
-  // profile render on the wall fetch.
-  renderProfileWall(profile);
+  // profile render on the wall fetch. It goes on the page once the threads
+  // panel above has filled in, so that panel growing can't shove it down
+  // (site health 2026-12-17: 0.12 of the profile's layout shift).
+  renderProfileWall(profile, threadsSettled);
 }
 
 // 2026-12-16: the owner's profile config (bio + socials, colours, header,

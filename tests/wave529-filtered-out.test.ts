@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 5.29: fixes from the v5.28 security review
 // (docs/security-reviews/2026-11-21-v5.24-v5.27.md). I2: a revealed spoiler
 // is readable in high contrast (light and dark) while an unrevealed one stays
@@ -30,18 +29,18 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { anchorReplyCard, bindReplyHashChange, highlightReplyFromHash } from "#client/reply-anchor.js";
 import { createPostCard } from "#client/render.js";
-import { makeFakeDocument } from "./helpers/fake-dom.ts";
+import { asFake, makeFakeDocument, toDom } from "./helpers/fake-dom.ts";
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const ORIGIN = "https://forum.example";
 const AAA_RATIO = 7;
 
 // --- I2: revealed spoilers in high contrast --------------------------------------------
 
-const cssRules = (css) => [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)]
-  .map(([, selector, body]) => ({ selector: selector.trim(), body }));
-const declarations = (body) => Object.fromEntries([...body.matchAll(/([\w-]+)\s*:\s*([^;]+);?/g)]
-  .map(([, name, value]) => [name, value.trim()]));
+const cssRules = (css: string) => [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+  .map(([, selector = "", body = ""]) => ({ selector: selector.trim(), body }));
+const declarations = (body: string): Record<string, string> => Object.fromEntries([...body.matchAll(/([\w-]+)\s*:\s*([^;]+);?/g)]
+  .map(([, name, value = ""]) => [name, value.trim()]));
 
 const HC_SELECTORS = [
   [":root.high-contrast", "light"],
@@ -50,36 +49,37 @@ const HC_SELECTORS = [
 ];
 
 // Resolves var(--a, var(--b, #hex)) against one token block.
-function resolve(value, tokens) {
+function resolve(value: string, tokens: Record<string, string>): string {
   const match = /^var\(\s*(--[\w-]+)\s*(?:,\s*(.+))?\)$/.exec(value.trim());
   if (!match) return value.trim();
   const [, name, fallback] = match;
-  if (tokens[name] !== undefined) return resolve(tokens[name], tokens);
+  const token = name === undefined ? undefined : tokens[name];
+  if (token !== undefined) return resolve(token, tokens);
   assert.ok(fallback, `token ${name} has no value and no fallback`);
   return resolve(fallback, tokens);
 }
 
-function luminance(hex) {
+function luminance(hex: string) {
   const match = /^#([0-9a-f]{6})$/i.exec(hex);
   assert.ok(match, `expected a #rrggbb colour, got ${hex}`);
-  const [r, g, b] = [0, 2, 4].map((at) => parseInt(match[1].slice(at, at + 2), 16) / 255)
+  const [r = 0, g = 0, b = 0] = [0, 2, 4].map((at) => parseInt((match[1] ?? "").slice(at, at + 2), 16) / 255)
     .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
-const contrast = (a, b) => {
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+const contrast = (a: string, b: string) => {
+  const [hi = 0, lo = 0] = [luminance(a), luminance(b)].sort((x, y) => y - x);
   return (hi + 0.05) / (lo + 0.05);
 };
 
 test("a revealed spoiler is readable (>= 7:1) in light and dark high contrast", () => {
   const rules = cssRules(read("public/styles.css"));
-  const revealed = declarations(rules.find((rule) => rule.selector === ".spoiler-revealed").body);
+  const revealed = declarations((rules.find((rule) => rule.selector === ".spoiler-revealed") ?? assert.fail("no .spoiler-revealed")).body);
   assert.equal(revealed.color, "inherit", "revealed text takes the surrounding text colour");
   for (const [selector, label] of HC_SELECTORS) {
     const block = rules.find((rule) => rule.selector === selector);
     assert.ok(block, `high-contrast block ${label} found`);
     const tokens = declarations(block.body);
-    const background = resolve(revealed.background, tokens);
+    const background = resolve(revealed.background ?? "", tokens);
     for (const ink of ["--ink", "--muted", "--link"]) {
       const ratio = contrast(resolve(`var(${ink})`, tokens), background);
       assert.ok(ratio >= AAA_RATIO, `${label}: ${ink} on revealed spoiler is ${ratio.toFixed(2)}:1`);
@@ -89,7 +89,7 @@ test("a revealed spoiler is readable (>= 7:1) in light and dark high contrast", 
 
 test("an unrevealed spoiler stays fully hidden: transparent text on solid ink, in every theme", () => {
   const rules = cssRules(read("public/styles.css"));
-  const spoiler = declarations(rules.find((rule) => rule.selector === ".spoiler").body);
+  const spoiler = declarations((rules.find((rule) => rule.selector === ".spoiler") ?? assert.fail("no .spoiler")).body);
   assert.equal(spoiler.color, "transparent");
   assert.equal(spoiler.background, "var(--ink)");
   assert.equal(spoiler["user-select"], "none");
@@ -101,7 +101,7 @@ test("an unrevealed spoiler stays fully hidden: transparent text on solid ink, i
 
 // --- L1: Save as text skips filtered-out replies -----------------------------------------
 
-const post = (id, username, body) => ({
+const post = (id: number, username: string, body: string) => ({
   id, body, createdAt: "2026-11-21T10:05:00Z", author: { id, username },
   likeCount: 0, dislikeCount: 0, viewCount: 0,
 });
@@ -111,26 +111,26 @@ const post = (id, username, body) => ({
 test("a #reply-<id> hash (direct or via hashchange) is a no-op on a filtered-out reply", () => {
   const doc = makeFakeDocument({ documentElement: { dataset: {} } });
   const list = doc.createElement("div");
-  const scrolled = [];
+  const scrolled: unknown[] = [];
   const cards = [3, 4, 5].map((id) => {
-    const card = createPostCard(post(id, "ann", "reply " + id), doc, null);
+    const card = asFake(createPostCard(post(id, "ann", "reply " + id), doc, null));
     card.scrollIntoView = () => scrolled.push(card.id);
-    anchorReplyCard(doc, card, 7, { origin: ORIGIN });
+    anchorReplyCard(doc, toDom(card), 7, { origin: ORIGIN });
     list.append(card);
     return card;
   });
-  cards[0].setAttribute("data-filtered-out", "");
+  cards[0]?.setAttribute("data-filtered-out", "");
   const group = doc.createElement("div");
   group.setAttribute("data-filtered-out", "");
   list.append(group);
-  group.append(cards[1]);
+  group.append(cards[1] ?? assert.fail("no second card"));
   const options = { reducedMotion: true, schedule: () => {} };
   assert.equal(highlightReplyFromHash(list, "#reply-3", options), null);
   assert.equal(highlightReplyFromHash(list, "#reply-4", options), null);
-  const listeners = [];
-  const win = { location: { hash: "#reply-3" }, addEventListener: (type, fn) => listeners.push([type, fn]) };
+  const listeners: [string, () => void][] = [];
+  const win = { location: { hash: "#reply-3" }, addEventListener: (type: string, fn: () => void) => listeners.push([type, fn]) };
   bindReplyHashChange(win, () => list, options);
-  listeners[0][1]();
+  (listeners[0] ?? assert.fail("no hashchange listener"))[1]();
   assert.deepEqual(scrolled, []);
   assert.equal(highlightReplyFromHash(list, "#reply-5", options), cards[2], "a shown reply still highlights");
 });

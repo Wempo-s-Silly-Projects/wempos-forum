@@ -18,17 +18,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // A2A v1.0 JSON-RPC endpoint (api/a2a.ts): read-only, public, built on the
 // MCP read tools so the visibility law and spoiler masking ride along.
 import { test, before } from "node:test";
 import assert from "node:assert/strict";
-import { makeEnv, makeLimiters } from "./helpers/d1.ts";
+import { makeEnv, makeLimiters, type TestEnv } from "./helpers/d1.ts";
 import { call, seedPost, seedUser } from "./helpers/seed.ts";
 
-let env;
-let publicRoot;
-let hiddenRoot;
+let env: TestEnv;
+let publicRoot = 0;
+let hiddenRoot = 0;
 
 before(async () => {
   env = makeEnv();
@@ -38,7 +37,7 @@ before(async () => {
   hiddenRoot = seedPost(db, { authorId: alice, body: "A hidden topic about pancakes", visibility: "hidden" });
 });
 
-async function a2a(message, targetEnv = env, headers = {}) {
+async function a2a(message: unknown, targetEnv: TestEnv = env, headers: Record<string, string> = {}) {
   const response = await call(targetEnv, "/a2a", {
     method: "POST",
     body: typeof message === "string" ? message : JSON.stringify(message),
@@ -48,20 +47,28 @@ async function a2a(message, targetEnv = env, headers = {}) {
   return { status: response.status, json: text ? JSON.parse(text) : null, text };
 }
 
-const send = (text, extra = {}) => a2a({
+const send = (text: string, extra: Record<string, unknown> = {}) => a2a({
   jsonrpc: "2.0", id: 1, method: "SendMessage",
   params: { message: { messageId: "m-1", role: "ROLE_USER", parts: [{ text }], ...extra } },
 });
-const dataPart = (json) => json.result.message.parts.find((part) => part.data).data;
+type DataJson = { result: { message: { parts: { data?: unknown }[] } } };
+type DataPayload = { skill?: string; error?: string };
+const dataPart = <T = DataPayload>(json: DataJson) =>
+  (json.result.message.parts.find((part) => part.data) ?? assert.fail("no data part")).data as T;
+type PostList = { result: { id: number }[] };
+type OnePost = { result: { id: number } };
 
 test("the agent card describes the real /a2a endpoint and its read-only skills", async () => {
   const response = await call(env, "/.well-known/agent-card.json");
   assert.equal(response.status, 200);
-  assert.match(response.headers.get("Content-Type"), /application\/json/);
-  const card = await response.json();
-  assert.equal(card.supportedInterfaces[0].url, "https://wempos-forum.com/a2a");
-  assert.equal(card.supportedInterfaces[0].protocolBinding, "JSONRPC");
-  assert.equal(card.supportedInterfaces[0].protocolVersion, "1.0");
+  assert.match(response.headers.get("Content-Type") ?? "", /application\/json/);
+  const card = (await response.json()) as {
+    supportedInterfaces: { url: string; protocolBinding: string; protocolVersion: string }[];
+    version: string; capabilities: unknown; skills: { id: string; [key: string]: unknown }[]; securitySchemes?: unknown;
+  };
+  assert.equal(card.supportedInterfaces[0]?.url, "https://wempos-forum.com/a2a");
+  assert.equal(card.supportedInterfaces[0]?.protocolBinding, "JSONRPC");
+  assert.equal(card.supportedInterfaces[0]?.protocolVersion, "1.0");
   assert.equal(card.version, "9.9.9-test");
   assert.deepEqual(card.capabilities, { streaming: false, pushNotifications: false, extendedAgentCard: false });
   assert.deepEqual(card.skills.map((s) => s.id), ["search_posts", "read_post", "list_board", "recent_posts"]);
@@ -79,16 +86,16 @@ test("SendMessage routes a search and answers a direct agent message", async () 
   assert.equal(message.role, "ROLE_AGENT");
   assert.match(message.messageId, /^[0-9a-f-]{36}$/);
   assert.equal(dataPart(json).skill, "search_posts");
-  assert.deepEqual(dataPart(json).result.map((p) => p.id), [publicRoot]);
+  assert.deepEqual(dataPart<PostList>(json).result.map((p) => p.id), [publicRoot]);
   assert.match(message.parts[0].text, /pancakes/);
 });
 
 test("SendMessage reads one post by number or link, and never a hidden one", async () => {
   const byNumber = await send("post " + publicRoot);
   assert.equal(dataPart(byNumber.json).skill, "read_post");
-  assert.equal(dataPart(byNumber.json).result.id, publicRoot);
+  assert.equal(dataPart<OnePost>(byNumber.json).result.id, publicRoot);
   const byLink = await send("https://wempos-forum.com/posts/" + publicRoot);
-  assert.equal(dataPart(byLink.json).result.id, publicRoot);
+  assert.equal(dataPart<OnePost>(byLink.json).result.id, publicRoot);
   const hidden = await send("post " + hiddenRoot);
   assert.equal(dataPart(hidden.json).error, "couldn't find that post.");
   assert.doesNotMatch(hidden.text, /hidden topic/);
@@ -97,10 +104,10 @@ test("SendMessage reads one post by number or link, and never a hidden one", asy
 test("SendMessage lists a board, recent posts, and honours an explicit skill", async () => {
   const board = await send("showcase");
   assert.equal(dataPart(board.json).skill, "list_board");
-  assert.deepEqual(dataPart(board.json).result.map((p) => p.id), [publicRoot]);
+  assert.deepEqual(dataPart<PostList>(board.json).result.map((p) => p.id), [publicRoot]);
   const recent = await send("recent");
   assert.equal(dataPart(recent.json).skill, "recent_posts");
-  assert.ok(!dataPart(recent.json).result.some((p) => p.id === hiddenRoot));
+  assert.ok(!dataPart<PostList>(recent.json).result.some((p) => p.id === hiddenRoot));
   const forced = await send("showcase", { metadata: { skill: "search_posts" } });
   assert.equal(dataPart(forced.json).skill, "search_posts");
 });
@@ -117,7 +124,7 @@ test("v0.3 clients get message/send with v0.3 shapes", async () => {
 });
 
 test("unsupported methods answer the A2A error codes", async () => {
-  const codeOf = async (method) => (await a2a({ jsonrpc: "2.0", id: 2, method, params: {} })).json.error.code;
+  const codeOf = async (method: string) => (await a2a({ jsonrpc: "2.0", id: 2, method, params: {} })).json.error.code;
   assert.equal(await codeOf("GetTask"), -32001);
   assert.equal(await codeOf("CancelTask"), -32001);
   assert.equal(await codeOf("SendStreamingMessage"), -32004);
@@ -134,7 +141,7 @@ test("bad requests: GET is 405, garbage is -32700, no text part is -32602, long 
   const empty = await a2a({ jsonrpc: "2.0", id: 3, method: "SendMessage", params: { message: { messageId: "m", role: "ROLE_USER", parts: [] } } });
   assert.equal(empty.json.error.code, -32602);
   const long = await send("x".repeat(101));
-  assert.match(dataPart(long.json).error, /1-100 characters/);
+  assert.match(dataPart(long.json).error ?? "", /1-100 characters/);
 });
 
 test("each SendMessage charges the read tier once", async () => {
@@ -143,5 +150,5 @@ test("each SendMessage charges the read tier once", async () => {
   assert.equal(limiter.calls.length, 1);
   const { bindings: spent } = makeLimiters(false);
   const throttled = await a2a({ jsonrpc: "2.0", id: 5, method: "SendMessage", params: { message: { messageId: "m", role: "ROLE_USER", parts: [{ text: "recent" }] } } }, { ...env, ...spent });
-  assert.match(dataPart(throttled.json).error, /slow down a little/);
+  assert.match(dataPart(throttled.json).error ?? "", /slow down a little/);
 });

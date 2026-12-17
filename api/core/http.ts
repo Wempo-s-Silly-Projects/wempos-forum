@@ -32,7 +32,7 @@
 import { parse as parseMediaType } from "content-type";
 import secureJson from "secure-json-parse";
 import {
-  RATE_LIMIT_BINDINGS, VENDOR_CDN_SOURCE, VENDOR_IMPORT_MAP_HASH, TYPEIT_STYLE_HASH, WAVESURFER_STYLE_HASH, YOUTUBE_EMBED_ORIGIN,
+  RATE_LIMIT_BINDINGS, VENDOR_CDN_SOURCE, VENDOR_IMPORT_MAP_HASH, WAVESURFER_STYLE_HASH, YOUTUBE_EMBED_ORIGIN,
 } from "../../constants.ts";
 import {
   HttpError,
@@ -93,11 +93,11 @@ export function json(data: unknown, status: number = 200, headers: HeadersInit =
 // directive it widens. v5.76 embeds: frame-src admits youtube-nocookie only
 // (the iframe exists only after the reader presses play); img-src gains no
 // thumbnail host; blob: covers hls.js MediaSource and <model-viewer> textures;
-// the style hashes admit exactly WaveSurfer's static shadow <style> and
-// TypeIt's static :before rule (bug sweep 2026-12-16).
+// the style hash admits exactly WaveSurfer's static shadow <style> (TypeIt's
+// :before rule hash went with TypeIt, site health 2026-12-17).
 const DOCUMENT_CSP_SPLICES: ReadonlyArray<readonly [from: string, to: string]> = [
   ["script-src 'self';", "script-src 'self' '" + VENDOR_IMPORT_MAP_HASH + "' " + VENDOR_CDN_SOURCE + ";"],
-  ["style-src 'self';", "style-src 'self' '" + WAVESURFER_STYLE_HASH + "' '" + TYPEIT_STYLE_HASH + "' " + VENDOR_CDN_SOURCE + ";"],
+  ["style-src 'self';", "style-src 'self' '" + WAVESURFER_STYLE_HASH + "' " + VENDOR_CDN_SOURCE + ";"],
   ["img-src 'self' data:;", "img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' " + VENDOR_CDN_SOURCE + ";"],
   ["connect-src 'self';", "connect-src 'self' blob: " + VENDOR_CDN_SOURCE + ";"],
   ["object-src 'none';", "frame-src " + YOUTUBE_EMBED_ORIGIN + "; object-src 'none';"],

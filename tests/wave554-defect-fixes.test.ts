@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // v5.54 defect fixes from the v5.45/v5.49/v5.53 security reviews. M1 and L1
 // were `todo` pins in tests/wave545-security-review.test.ts and
 // tests/wave549-security-review.test.ts (now real tests); this file adds the
@@ -27,8 +26,9 @@
 // diff budget (M2) left with the word diff itself (removed in 5.97.0).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makeEnv } from "./helpers/d1.ts";
-import { call, forgeSession, now, seedPost, seedUser, sha256 } from "./helpers/seed.ts";
+import type { DatabaseSync, SQLInputValue } from "node:sqlite";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
+import { call, forgeSession, now, seedPost, seedUser, sha256, type ForgedSession } from "./helpers/seed.ts";
 import { D1_MAX_BOUND_PARAMS, THREAD_REPLY_INSERT_SQL, THREAD_REPLY_INSERT_STAGED_SQL } from "../constants.ts";
 import { SLOW_MODE_CHECK_SQL, SLOW_MODE_INSERT_GUARD_SQL } from "../api/admin-tools.ts";
 
@@ -43,66 +43,67 @@ async function world() {
     bob: await seedUser(db, { username: "bob" }),
   };
   const root = seedPost(db, { authorId: id.alice, body: "w554 thread root" });
-  const session = (name) => forgeSession(db, id[name]);
+  const session = (name: keyof typeof id) => forgeSession(db, id[name]);
   return { env, db, id, root, session };
 }
 
-const count = (db, sql, ...args) => Number(db.prepare("SELECT COUNT(*) AS n FROM " + sql).get(...args).n);
-const slowMode = (w, seconds = 900) =>
+type World = Awaited<ReturnType<typeof world>>;
+const count = (db: DatabaseSync, sql: string, ...args: SQLInputValue[]) => Number(db.prepare("SELECT COUNT(*) AS n FROM " + sql).get(...args)?.n);
+const slowMode = (w: World, seconds = 900) =>
   w.db.prepare("INSERT INTO thread_slowmode (post_id, seconds, set_by, set_at) VALUES (?, ?, ?, ?)").run(w.root, seconds, w.id.boss, now());
-const replyPost = (env, postId, body, session) =>
+const replyPost = (env: TestEnv, postId: number, body: string, session: ForgedSession | null) =>
   call(env, "/api/posts/" + postId + "/replies", { method: "POST", body: { body }, session });
 
-async function mcpReply(env, postId, body) {
+async function mcpReply(env: TestEnv, postId: number, body: string) {
   const res = await call(env, "/mcp", {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: "Bearer " + AGENT_TOKEN },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "reply", arguments: { post_id: postId, body } } }),
   });
-  return (await res.json()).result;
+  return ((await res.json()) as { result: { isError?: boolean; content: { text: string }[] } }).result;
 }
 
 // The early fast-path read races (stale once); later reads are fresh.
-function staleOnce(env, staleSql) {
+function staleOnce(env: TestEnv, staleSql: string): TestEnv {
   const real = env.FORUM_DB;
   let stale = true;
   return {
     ...env,
     FORUM_DB: {
-      prepare(sql) {
+      prepare(sql: string) {
         if (sql === staleSql && stale) {
           stale = false;
           return { bind: () => ({ first: async () => null }) };
         }
         return real.prepare(sql);
       },
-      batch: (statements) => real.batch(statements),
-      exec: (sql) => real.exec(sql),
-    },
+      batch: (statements: D1PreparedStatement[]) => real.batch(statements),
+      exec: (sql: string) => real.exec(sql),
+    } as unknown as D1Database,
   };
 }
 
-function spyBinds(env) {
+function spyBinds(env: TestEnv) {
   const real = env.FORUM_DB;
-  const seen = [];
+  const seen: { sql: string; binds: number }[] = [];
   return {
     seen,
     env: {
       ...env,
       FORUM_DB: {
-        prepare(sql) {
+        prepare(sql: string) {
           const statement = real.prepare(sql);
           const bind = statement.bind.bind(statement);
-          statement.bind = (...values) => {
+          statement.bind = (...values: unknown[]) => {
             seen.push({ sql, binds: values.length });
             return bind(...values);
           };
           return statement;
         },
-        batch: (statements) => real.batch(statements),
-        exec: (sql) => real.exec(sql),
-      },
-    },
+        batch: (statements: D1PreparedStatement[]) => real.batch(statements),
+        exec: (sql: string) => real.exec(sql),
+      } as unknown as D1Database,
+    } satisfies TestEnv,
   };
 }
 
@@ -148,12 +149,12 @@ test("M1: the guarded reply INSERT binds 15+3 / 16+3 for members, stays at 15 fo
   slowMode(w, 30);
   const member = spyBinds(w.env);
   assert.equal((await replyPost(member.env, w.root, "bind member", w.session("bob"))).status, 201);
-  const memberInsert = member.seen.find((s) => s.sql.startsWith("INSERT INTO posts"));
+  const memberInsert = member.seen.find((s) => s.sql.startsWith("INSERT INTO posts")) ?? assert.fail("no member insert");
   assert.equal(memberInsert.binds, 18);
   assert.ok(memberInsert.sql.endsWith(SLOW_MODE_INSERT_GUARD_SQL));
   const staff = spyBinds(w.env);
   assert.equal((await replyPost(staff.env, w.root, "bind staff", w.session("boss"))).status, 201);
-  const staffInsert = staff.seen.find((s) => s.sql.startsWith("INSERT INTO posts"));
+  const staffInsert = staff.seen.find((s) => s.sql.startsWith("INSERT INTO posts")) ?? assert.fail("no staff insert");
   assert.equal(staffInsert.binds, 15);
   for (const s of [...member.seen, ...staff.seen]) assert.ok(s.binds < D1_MAX_BOUND_PARAMS, s.binds + " binds");
 });
@@ -177,18 +178,18 @@ test("L2: a lock on a thread deleted between the root check and the upsert answe
   const ghost = w.root + 1000;
   const real = w.env.FORUM_DB;
   // The root check reads the thread as present; by the upsert it is gone.
-  const raced = {
+  const raced: TestEnv = {
     ...w.env,
     FORUM_DB: {
-      prepare(sql) {
+      prepare(sql: string) {
         if (sql === "SELECT id, parent_id FROM posts WHERE id = ? LIMIT 1") {
-          return { bind: (postId) => ({ first: async () => ({ id: postId, parent_id: null }) }) };
+          return { bind: (postId: unknown) => ({ first: async () => ({ id: postId, parent_id: null }) }) };
         }
         return real.prepare(sql);
       },
-      batch: (statements) => real.batch(statements),
-      exec: (sql) => real.exec(sql),
-    },
+      batch: (statements: D1PreparedStatement[]) => real.batch(statements),
+      exec: (sql: string) => real.exec(sql),
+    } as unknown as D1Database,
   };
   const res = await call(raced, "/api/admin/threads/" + ghost + "/lock", { method: "PUT", body: { reason: "x" }, session: w.session("boss") });
   assert.equal(res.status, 404);
@@ -198,5 +199,5 @@ test("L2: a lock on a thread deleted between the root check and the upsert answe
     const ok = await call(w.env, "/api/admin/threads/" + w.root + "/lock", { method: "PUT", body: { reason }, session: w.session("boss") });
     assert.equal(ok.status, 200);
   }
-  assert.equal(w.db.prepare("SELECT reason FROM thread_locks WHERE post_id = ?").get(w.root).reason, "second");
+  assert.equal(w.db.prepare("SELECT reason FROM thread_locks WHERE post_id = ?").get(w.root)?.reason, "second");
 });

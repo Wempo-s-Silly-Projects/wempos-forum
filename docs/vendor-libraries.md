@@ -171,7 +171,6 @@ committed or deployed. (`pnpm vendor:fetch` runs it on its own.)
 | [tinykeys](https://www.jsdelivr.com/package/npm/tinykeys?version=4.0.1) | 4.0.1 | MIT | `tinykeys.js` |
 | [tldts](https://www.jsdelivr.com/package/npm/tldts?version=7.6.9) | 7.6.9 | MIT | `tldts/index.esm.min.js` |
 | [turndown](https://www.jsdelivr.com/package/npm/turndown?version=7.2.5) | 7.2.5 | MIT | `turndown.js` |
-| [typeit](https://www.jsdelivr.com/package/npm/typeit?version=8.8.7) | 8.8.7 | GPL-3.0-only | `typeit.umd.js` |
 | [vanilla-tilt](https://www.jsdelivr.com/package/npm/vanilla-tilt?version=1.8.1) | 1.8.1 | MIT | `vanilla-tilt.min.js` |
 | [wavesurfer.js](https://www.jsdelivr.com/package/npm/wavesurfer.js?version=8.1.2) | 8.1.2 | BSD-3-Clause | `wavesurfer.esm.js` |
 | [web-vitals](https://www.jsdelivr.com/package/npm/web-vitals?version=6.2.3) | 6.2.3 | Apache-2.0 | `web-vitals.iife.js` |
