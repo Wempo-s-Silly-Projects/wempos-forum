@@ -63,6 +63,13 @@ export function samePlaceholders(original        , value        )          {
   return placeholders(original).join(",") === placeholders(value).join(",");
 }
 
+// The {name} bits that went missing or showed up, so the warning names them.
+export function placeholderDiff(original        , value        )           {
+  const before = placeholders(original);
+  const after = placeholders(value);
+  return [...before.filter((name) => !after.includes(name)), ...after.filter((name) => !before.includes(name))];
+}
+
 // Keys whose name, original or current wording contains the query.
 export function searchTexts(table       , overrides       , query        , limit = SITE_TEXT_RESULTS)           {
   const needle = query.trim().toLocaleLowerCase();
@@ -131,7 +138,7 @@ function editRow(doc          , key        , original        , current          
     const value = input.value.trim();
     if (!value) return;
     if (!samePlaceholders(original, value)) {
-      status.textContent = text("siteTexts.placeholders", { names: placeholders(original).map((p) => "{" + p + "}").join(" ") });
+      status.textContent = text("siteTexts.placeholders", { names: placeholderDiff(original, value).map((p) => "{" + p + "}").join(" ") });
       return;
     }
     run(value);

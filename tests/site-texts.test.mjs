@@ -28,7 +28,7 @@ import { makeEnv } from "./helpers/d1.mjs";
 import { call, forgeSession, seedUser } from "./helpers/seed.mjs";
 import { MAX_SITE_TEXTS, SITE_TEXTS_MODULE, parseLocale, parseTextKey, parseTextValue, siteTextKey } from "../api/site-texts.ts";
 import { mergeSiteTexts } from "../src/client/i18n.ts";
-import { placeholders, readOverrides, samePlaceholders, searchTexts } from "../src/client/desk/site-texts.ts";
+import { placeholderDiff, placeholders, readOverrides, samePlaceholders, searchTexts } from "../src/client/desk/site-texts.ts";
 
 let counter = 0;
 async function person(env, role = "member") {
@@ -131,6 +131,7 @@ test("client: the desk editor's placeholder guard, search and list reader", () =
   assert.equal(samePlaceholders("by {author}", "written by {author}"), true);
   assert.equal(samePlaceholders("by {author}", "by somebody"), false);
   assert.equal(samePlaceholders("by {author}", "by {author} {extra}"), false);
+  assert.deepEqual(placeholderDiff("{a} and {b}", "{a} and {c}"), ["b", "c"]);
   const table = { "nav.home": "home", "nav.boards": "boards", "post.reply": "reply" };
   assert.deepEqual(searchTexts(table, {}, "BOARD"), ["nav.boards"]);
   assert.deepEqual(searchTexts(table, { "post.reply": "answer back" }, "answer"), ["post.reply"]);

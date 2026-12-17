@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 import { HttpError, json, secureResponse, securityHeaders, unconditional } from "./api/core/http.ts";
 import { STATIC_HTML_PAGES } from "./constants.ts";
 import { dispatch, errorReply } from "./api/core/http-base.ts";
@@ -150,7 +149,7 @@ export { rateLimit } from "./api/core/http.ts";
 export { AnubisRuntime } from "./api/core/anubis.ts";
 export { createUserBan } from "./api/moderation.ts";
 export { fanOutStatements, notificationBatchStatements, unreadCount } from "./api/notifications.ts";
-function notFound(request, env, url, path) {
+function notFound(request: Request, env: Env, url: URL, path: string): never {
   if (path.startsWith("/api/")) throw new HttpError(404, "that API endpoint doesn't exist!");
   throw new HttpError(404, "not found");
 }
@@ -158,7 +157,12 @@ function notFound(request, env, url, path) {
 const API_HANDLERS = [handleAuthRoutes, handlePostRoutes, handleProfileRoutes, handleModerationRoutes, handleNotificationsRoutes, handleSubscriptionsRoutes, handleThreadMuteRoutes, handlePollRoutes, handleBookmarkRoutes, handleAttachmentRoutes, handleGifRoutes, handleLeaderboardRoutes, handleRulesRoutes, handleAppealRoutes, handleWallRoutes, handleModLogRoutes, handleBlockRoutes, handleTotpRoutes, handleAccountSecurityRoutes, handleAccountsRoutes, handleAccountsV2Routes, handleFilterAdminRoutes, handleRelayRoutes, handleChatLinkRoutes, handleChatRoutes, handleDmGroupRoutes, handleConversationSearchRoutes, handleDmImageRoutes, handleTraditionRoutes, handleExportRoutes, handleAutoModRoutes, handleCaseRoutes, handleDmReportRoutes, handleBrandingRoutes, handleSaturdayFoolsRoutes, handleAnalyticsRoutes, handleVitalsRoutes, handleClientErrorRoutes, handleMaintenanceRoutes, handleInviteRoutes, handleBookmarkFolderRoutes, handleFollowRoutes, handleAdminToolRoutes, handleDmReactionRoutes, handleTagRoutes, handleThreadLockRoutes, handlePasskeyRoutes, handleLinkPreviewRoutes, handleModuleRoutes, handleSiteSettingsRoutes, handleFullSearchRoutes, handlePostTranslationRoutes, handleBannerRoutes, handleWelcomeRoutes, handleUnlistRoutes, handlePinOptionsRoutes, handleFeaturedLinkRoutes, handleSuggestedTopicsRoutes, handleInviteCodeRoutes, handleExperimentRoutes, handleAboutRoutes, handlePermalinkRoutes, handleComposerMessageRoutes, handleScreenedUrlRoutes, handlePostNoticeRoutes, handleDsaReportRoutes, handleCannedReplyRoutes, handleBoardTemplateRoutes, handlePostTimerRoutes, handlePostReactionRoutes, handleUserCardRoutes, handleSolvedRoutes, handleUserSummaryRoutes, handleUserDirectoryRoutes, handleWikiPostRoutes, handleBookmarkReminderRoutes, handlePostVoteRoutes, handlePublishedPageRoutes, handleMemberApprovalRoutes, handlePostApprovalRoutes, handleServerDraftRoutes, handlePostAssignRoutes, handleSiteTextRoutes];
 const answerApiRoute = dispatch(API_HANDLERS, notFound);
 
-function shellMetas(env, branding, fools = "", offModules = [], settings = {}, optInModules = []) {
+interface ShellBranding { readonly name: string; readonly tagline: string; readonly footer: string }
+
+function shellMetas(
+  env: Env, branding: ShellBranding, fools = "", offModules: readonly string[] = [],
+  settings: Record<string, unknown> | null | undefined = {}, optInModules: readonly string[] = [],
+): string {
   const build = env.VERSION ? [env.VERSION, env.COMMIT_SHA].filter(Boolean).join("@") : "";
   const accounts = accountsOrigin(env);
   // The admin panel's own host (api/admin-host.ts): the desk link and the
@@ -171,14 +175,14 @@ function shellMetas(env, branding, fools = "", offModules = [], settings = {}, o
     ["source-url", sourceUrl(env)], ["saturday-fools", fools], ["site-modules-off", offModules.join(",")],
     ["site-modules-on", optInModules.join(",")],
     // Public site settings the owner changed (api/core/site-settings.ts), as JSON.
-    ["site-settings", Object.keys(settings).length ? JSON.stringify(settings) : ""],
+    ["site-settings", Object.keys(settings ?? {}).length ? JSON.stringify(settings) : ""],
   ]
     .filter(([, content]) => content)
     .map(([name, content]) => `<meta name="${name}" content="${attributeEscape(content)}">`)
     .join("");
 }
 
-async function stampedAssetResponse(assetResponse, env, request, url) {
+async function stampedAssetResponse(assetResponse: Response, env: Env, request: Request, url: URL): Promise<Response> {
   const type = assetResponse.headers.get("Content-Type") || "";
   if (!type.includes("text/html")) return assetResponse;
   // login_required: a guest gets the sign-in page's head (never a post's)
@@ -213,7 +217,7 @@ async function stampedAssetResponse(assetResponse, env, request, url) {
   const moduleOff = assetResponse.status === 200 && pageModule !== null && offModules.includes(pageModule);
   // default_text_size (G15): painted before CSS for devices with no saved
   // size; theme-preload.js drops it for an explicit "default".
-  const textSize = textSizeAttribute(settings.default_text_size);
+  const textSize = textSizeAttribute(String(settings?.default_text_size));
   const sized = textSize ? html.replace("<html", () => `<html data-text-size="${textSize}"`) : html;
   return new Response(sized.includes("</head>") ? sized.replace("</head>", () => stamp + "</head>") : sized, {
     status: moduleOff ? 404 : assetResponse.status,
@@ -225,7 +229,7 @@ async function stampedAssetResponse(assetResponse, env, request, url) {
 const PLAIN_404_PREFIXES = ["/.well-known/", "/locales/"];
 const PLAIN_404_CACHE = "public, max-age=60";
 
-function honestAssetResponse(assetResponse, url) {
+function honestAssetResponse(assetResponse: Response, url: URL): Response {
   const type = assetResponse.headers.get("Content-Type") || "";
   if (assetResponse.status !== 200 || !type.includes("text/html")) return assetResponse;
   if (STATIC_HTML_PAGES.some((page) => url.pathname === page || url.pathname === page.replace(/\.html$/, ""))) {
@@ -266,7 +270,7 @@ const MAINTENANCE_AUTH_EXEMPT = new Set([
   "/api/relay/password-verify",
 ]);
 
-async function maintenanceApiResponse(request, env, path) {
+async function maintenanceApiResponse(request: Request, env: Env, path: string) {
   if (MAINTENANCE_API_EXEMPT.has(path) || !(await maintenanceEnabled(env))) return null;
   let session = null;
   try { session = await readSession(request, env); } catch { /* fail closed for this request */ }
@@ -284,7 +288,7 @@ async function maintenanceApiResponse(request, env, path) {
 
 
 
-async function maintenancePublicResponse(request, env, path) {
+async function maintenancePublicResponse(request: Request, env: Env, path: string) {
   const isAgentSurface = path === "/mcp" || path === "/a2a" || path === "/feed.xml" || path === "/llms.txt" ||
     /^\/c\/[a-z0-9-]+\/feed\.xml$/.test(path);
   if (!isAgentSurface || !(await maintenanceEnabled(env))) return null;
@@ -301,7 +305,7 @@ async function maintenancePublicResponse(request, env, path) {
   );
 }
 
-async function routeApi(request, env, ctx) {
+async function routeApi(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const url = new URL(request.url);
   const path = url.pathname;
   const method = request.method.toUpperCase();
@@ -310,10 +314,13 @@ async function routeApi(request, env, ctx) {
   await ensureFilterWords(env);
   await gateModulePath(request, env, path);
 
-  return answerApiRoute(request, env, url, path, method, ctx);
+  // notFound throws, so a route always answers; the check is for the type.
+  const response = await answerApiRoute(request, env, url, path, method, ctx);
+  if (!response) throw new HttpError(404, "that API endpoint doesn't exist!");
+  return response;
 }
 
-async function applicationHealthCheck(env) {
+async function applicationHealthCheck(env: Env) {
   if (!env.FORUM_DB || !env.ASSETS) return false;
   try {
     const db = await env.FORUM_DB.prepare("SELECT 1 AS ok").first();
@@ -322,7 +329,7 @@ async function applicationHealthCheck(env) {
     await env.FORUM_DB.prepare("SELECT key, value FROM site_settings LIMIT 1").first();
     await env.FORUM_DB.prepare("SELECT id FROM users LIMIT 1").first();
 
-    const checkAsset = async (path, expectedType) => {
+    const checkAsset = async (path: string, expectedType: string): Promise<boolean> => {
       const response = await env.ASSETS.fetch(new Request(new URL(path, "https://health.internal")));
       const type = (response.headers.get("Content-Type") || "").toLowerCase();
       await response.body?.cancel();
@@ -331,7 +338,8 @@ async function applicationHealthCheck(env) {
     if (!(await checkAsset("/", "text/html"))) return false;
     if (!(await checkAsset("/js/app.js", "javascript"))) return false;
 
-    const version = await routeApi(new Request("https://health.internal/api/version"), env, undefined);
+    // The version route never touches ctx, so the probe runs without one.
+    const version = await routeApi(new Request("https://health.internal/api/version"), env, undefined as unknown as ExecutionContext);
     const ready = version?.status === 200;
     await version?.body?.cancel();
     return ready;
@@ -348,7 +356,7 @@ const MAINTENANCE_ASSETS = new Set([
 ]);
 
 
-async function maintenanceResponse(request, env) {
+async function maintenanceResponse(request: Request, env: Env) {
   const url = new URL(request.url);
   const isAsset = MAINTENANCE_ASSETS.has(url.pathname);
 
@@ -407,7 +415,7 @@ async function maintenanceResponse(request, env) {
 }
 
 export default {
-  async scheduled(_controller, env) {
+  async scheduled(_controller: ScheduledController | null | undefined, env: Env): Promise<void> {
     // client_errors_daily is keyed by UTC day with 90-day retention, so the
     // prune only ever finds work once a day: run it on the daily 03:17 cron,
     // not on all 1,440 minute ticks (each one cost Free-plan CPU, profiled
@@ -454,11 +462,11 @@ export default {
           console.info("wemposclaude nightly automod batch", result);
         }
       } catch (error) {
-        console.error("wemposclaude nightly automod sweep failed:", error?.message ?? error);
+        console.error("wemposclaude nightly automod sweep failed:", (error as { message?: unknown } | null | undefined)?.message ?? error);
       }
     }
   },
-  async fetch(request, env, ctx) {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     rememberExecutionContext(request, ctx);
     const url = new URL(request.url);
     const canonicalOrigin = configuredOrigin(env && env.SITE_ORIGIN);

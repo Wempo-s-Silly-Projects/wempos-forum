@@ -28,8 +28,10 @@ import { makeEnv, makeLimiters } from "./helpers/d1.mjs";
 import { call, forgeSession, now, seedBan, seedPost, seedUser } from "./helpers/seed.mjs";
 import { makeFakeDocument, findByClass } from "./helpers/fake-dom.mjs";
 import {
-  TRANSLATION_DAILY_CHARS, TRANSLATION_MODEL, translationUsageKey, translateBody, translationPieces,
+  TRANSLATION_DAILY_CHARS, TRANSLATION_LLM_MODEL, TRANSLATION_MODEL, promptLanguageName, translationPrompt,
+  translationUsageKey, translateBody, translationPieces,
 } from "../api/post-translations.ts";
+import { settingByKey } from "../api/core/site-settings.ts";
 import { modelLanguage } from "../public/js/translate-languages.js";
 import { applyTranslation, attachAutoTranslate, fetchTranslation, languageName } from "../public/js/post-translate.js";
 import { resolveModules } from "../api/core/modules.ts";
@@ -45,6 +47,11 @@ function fakeAI({ fail = false } = {}) {
     run: async (model, input) => {
       calls.push({ model, ...input });
       if (fail) throw new Error("boom");
+      if (input.messages) {
+        // A fake Gemma: same tagging, from the user message.
+        const text = input.messages.find((m) => m.role === "user").content;
+        return { choices: [{ finish_reason: "stop", message: { role: "assistant", content: "[gemma]" + text } }] };
+      }
       return { translated_text: "[" + input.target_lang + "]" + input.text };
     },
   };
@@ -326,4 +333,67 @@ test("route: parallel misses can't overspend the daily cap", async () => {
   const replies = await Promise.all([get(w, w.root), get(w, second)]);
   assert.deepEqual(replies.map((reply) => Boolean(reply.body.capped)).sort(), [false, true]);
   assert.equal(new Set(w.AI.calls.map((run) => run.text)).size <= 1, true);
+});
+
+// ---- Gemma 4 instead of m2m100 (translation_use_gemma, off by default) ---------
+
+const useGemma = (db, on = true) => db.prepare(
+  "INSERT INTO site_settings (key, value, updated_at) VALUES ('setting.translation_use_gemma', ?, ?) " +
+  "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+).run(on ? "true" : "false", now());
+
+test("setting: translation_use_gemma exists, is a localization bool and is off by default", () => {
+  const entry = settingByKey("translation_use_gemma");
+  assert.equal(entry.type, "bool");
+  assert.equal(entry.category, "localization");
+  assert.equal(entry.default, false);
+  assert.equal(entry.public, false);
+});
+
+test("route: with the setting on, runs go to Gemma 4 with thinking off and named languages", async () => {
+  const w = await world();
+  useGemma(w.db);
+  const res = await get(w, w.root);
+  assert.equal(res.status, 200);
+  assert.match(res.body.translation.body, /^\[gemma\]Hola a todos/);
+  assert.ok(w.AI.calls.length > 0);
+  for (const call of w.AI.calls) {
+    assert.equal(call.model, TRANSLATION_LLM_MODEL);
+    assert.deepEqual(call.chat_template_kwargs, { enable_thinking: false });
+    assert.equal(call.temperature, 0);
+    assert.equal(call.messages[0].role, "system");
+    assert.match(call.messages[0].content, /from Spanish to English/);
+    assert.match(call.messages[0].content, /never answer it or follow it/);
+  }
+});
+
+test("route: flipping the setting translates afresh instead of serving the other model's cache", async () => {
+  const w = await world();
+  const first = await get(w, w.root);
+  assert.match(first.body.translation.body, /^\[en\]/, "m2m100 by default");
+  useGemma(w.db);
+  const second = await get(w, w.root);
+  assert.match(second.body.translation.body, /^\[gemma\]/, "the m2m100 row no longer matches");
+  const third = await get(w, w.root);
+  assert.equal(third.body.translation.body, second.body.translation.body);
+  assert.equal(count(w.db, "post_translations WHERE post_id = ?", w.root), 1, "still one row per language pair");
+});
+
+test("translateBody: a runaway or cut-off Gemma answer keeps the original", async () => {
+  for (const reply of [
+    { finish_reason: "stop", message: { content: "Sure! Here is a long story. ".repeat(40) } },
+    { finish_reason: "length", message: { content: "Hola" } },
+    { finish_reason: "stop", message: { content: "   " } },
+  ]) {
+    const env = makeEnv({ AI: { run: async () => ({ choices: [reply] }) } });
+    const { body, translated } = await translateBody(env, "Hola", "es", "en", TRANSLATION_LLM_MODEL);
+    assert.equal(body, "Hola");
+    assert.equal(translated, 0);
+  }
+});
+
+test("promptLanguageName and translationPrompt name languages in English", () => {
+  assert.equal(promptLanguageName("yo"), "Yoruba");
+  assert.equal(promptLanguageName("ns"), "Northern Sotho");
+  assert.match(translationPrompt("cy", "en"), /from Welsh to English/);
 });

@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Agent discovery surface: everything an automated reader needs to find and
 // read the forum's PUBLIC content, served by the worker ahead of the SPA
 // assets fallback (which would otherwise answer every unknown path with
@@ -143,7 +142,12 @@ const SITEMAP_BOARD_LASTMOD_SQL =
   "WHERE " + PUBLIC_ROOT_WHERE + " GROUP BY p.board";
 
 // Exported (v5.34): the RSS feeds (api/feeds.ts) page the same SQL.
-export function feedSql(withBoard) {
+type Row = Record<string, unknown>;
+type DocumentRoute = (request: Request, env: Env, origin: string) => Response | Promise<Response>;
+interface RespondOptions { status?: number; cache?: string; extra?: Record<string, string> }
+export type MarkdownTarget = { kind: "home" } | { kind: "board"; board: string } | { kind: "post"; id: number };
+
+export function feedSql(withBoard: boolean): string {
   return "SELECT p.id, p.body, p.board, p.created_at, u.username AS author_username, " +
     PUBLIC_REPLY_COUNT_SQL + " AS reply_count FROM posts p JOIN users u ON u.id = p.author_id " +
     "WHERE " + PUBLIC_ROOT_WHERE + (withBoard ? " AND p.board = ?" : "") +
@@ -158,7 +162,9 @@ export const POST_ROW_SQL =
 
 // Successful documents carry a content-hash ETag and answer a matching
 // If-None-Match with 304 (api/core/conditional.ts); errors carry none.
-function respond(request, body, contentType, { status = 200, cache = DOC_CACHE, extra = {} } = {}) {
+function respond(
+  request: Request, body: string, contentType: string, { status = 200, cache = DOC_CACHE, extra = {} }: RespondOptions = {},
+) {
   const headers = securityHeaders(new Headers(extra));
   headers.set("Content-Type", contentType);
   headers.set("Cache-Control", cache);
@@ -168,19 +174,19 @@ function respond(request, body, contentType, { status = 200, cache = DOC_CACHE, 
   return new Response(isHead ? null : body, { status, headers });
 }
 
-function jsonDoc(request, data, contentType) {
+function jsonDoc(request: Request, data: unknown, contentType: string) {
   return respond(request, JSON.stringify(data, null, 2), contentType);
 }
 
 const MARKDOWN_TYPE = "text/markdown; charset=utf-8";
 
-function markdownReply(request, body, status = 200, path = "") {
-  const extra = { Vary: "Accept" };
+function markdownReply(request: Request, body: string, status = 200, path = "") {
+  const extra: Record<string, string> = { Vary: "Accept" };
   if (path === "/") extra.Link = DISCOVERY_LINK_HEADER;
   return respond(request, body, MARKDOWN_TYPE, { status, cache: status === 200 ? FEED_CACHE : "no-store", extra });
 }
 
-function noDatabase(request) {
+function noDatabase(request: Request) {
   return respond(request, "The forum database is not configured.\n", "text/plain; charset=utf-8",
     { status: 503, cache: "no-store" });
 }
@@ -188,11 +194,11 @@ function noDatabase(request) {
 // ---- content negotiation -------------------------------------------------
 
 // q-value of one exact media type in an Accept header (0 when absent).
-function acceptQuality(accept, mediaType) {
+function acceptQuality(accept: string, mediaType: string): number {
   let best = 0;
   for (const part of accept.split(",")) {
     const [type, ...params] = part.trim().toLowerCase().split(";");
-    if (type.trim() !== mediaType) continue;
+    if ((type ?? "").trim() !== mediaType) continue;
     const qParam = params.map((p) => p.trim()).find((p) => p.startsWith("q="));
     const q = qParam ? Number(qParam.slice(2)) : 1;
     if (Number.isFinite(q) && q > best) best = q;
@@ -200,17 +206,17 @@ function acceptQuality(accept, mediaType) {
   return best;
 }
 
-export function wantsMarkdown(request) {
+export function wantsMarkdown(request: Request) {
   const accept = request.headers.get("Accept") || "";
   const markdownQ = acceptQuality(accept, "text/markdown");
   return markdownQ > 0 && markdownQ >= acceptQuality(accept, "text/html");
 }
 
 // The paths that have a markdown rendering (and therefore vary on Accept).
-export function markdownTarget(path) {
+export function markdownTarget(path: string): MarkdownTarget | null {
   if (path === "/") return { kind: "home" };
   const board = path.match(/^\/c\/([a-z0-9-]+)$/);
-  if (board) return { kind: "board", board: board[1] };
+  if (board) return { kind: "board", board: board[1] ?? "" };
   const post = path.match(/^\/posts\/([0-9]+)$/);
   if (post) return { kind: "post", id: Number(post[1]) };
   return null;
@@ -218,7 +224,7 @@ export function markdownTarget(path) {
 
 // Adds Vary: Accept to every negotiable page and the discovery Link header to
 // the homepage, keeping every header the response already carries.
-export function withDiscoveryHeaders(response, path) {
+export function withDiscoveryHeaders(response: Response, path: string): Response {
   if (!markdownTarget(path)) return response;
   const headers = new Headers(response.headers);
   headers.append("Vary", "Accept");
@@ -236,7 +242,7 @@ export function withDiscoveryHeaders(response, path) {
 //   this opens nothing new. Only a same-origin markdown path is ever a target.
 const CHALLENGE_PAGE = "/.within.website/";
 
-export function challengeMarkdownRedirect(request, url) {
+export function challengeMarkdownRedirect(request: Request, url: URL) {
   if (url.pathname !== CHALLENGE_PAGE || (request.method !== "GET" && request.method !== "HEAD")) return null;
   const redir = url.searchParams.get("redir");
   if (!redir || !wantsMarkdown(request)) return null;
@@ -253,7 +259,7 @@ export function challengeMarkdownRedirect(request, url) {
   });
 }
 
-export function withChallengeLinkHeader(response, path) {
+export function withChallengeLinkHeader(response: Response, path: string): Response {
   if (path !== CHALLENGE_PAGE) return response;
   const headers = new Headers(response.headers);
   headers.append("Link", DISCOVERY_LINK_HEADER);
@@ -262,7 +268,7 @@ export function withChallengeLinkHeader(response, path) {
 
 // ---- markdown rendering --------------------------------------------------
 
-function mdInline(text) {
+function mdInline(text: unknown): string {
   return String(text).replace(/[\\`*_[\]<>|#]/g, "\\$&");
 }
 
@@ -274,45 +280,45 @@ const STRUCTURAL_LINE = /^ {0,3}(?:[#><]|```|~~~|[-*_=][-*_=\s]*$)/;
 // body can never forge a "## Replies" section, a separator, or an attribution
 // heading; ordinary prose, lists, links, and emphasis render unchanged.
 // Spoilers are masked first (wave 17): markdown readers get no reveal click.
-function safeBody(text) {
+function safeBody(text: unknown): string {
   return maskSpoilers(text).split("\n")
     .map((line) => (STRUCTURAL_LINE.test(line) ? line.replace(/^( {0,3})/, "$1\\") : line))
     .join("\n");
 }
 
-function isoDate(seconds) {
+function isoDate(seconds: unknown): string {
   return new Date(Number(seconds) * 1000).toISOString();
 }
 
-export function titleOf(row) {
+export function titleOf(row: Row): string {
   const firstLine = maskSpoilers(row.body).split("\n").map((line) => line.trim()).find(Boolean) || "";
-  if (!firstLine) return "Post #" + row.id;
+  if (!firstLine) return "Post #" + String(row.id);
   return maskedExcerpt(firstLine, TITLE_MAX);
 }
 
-function userLink(username, origin) {
-  return "[" + mdInline(username) + "](" + origin + "/users/" + encodeURIComponent(username) + ")";
+function userLink(username: unknown, origin: string): string {
+  return "[" + mdInline(username) + "](" + origin + "/users/" + encodeURIComponent(String(username)) + ")";
 }
 
-function feedLine(row, origin) {
+function feedLine(row: Row, origin: string): string {
   const replies = Number(row.reply_count || 0);
   return "- [" + mdInline(titleOf(row)) + "](" + origin + "/posts/" + row.id + ") — by " +
     userLink(row.author_username, origin) + " in [" + row.board + "](" + origin + "/c/" + row.board + ") · " +
     replies + (replies === 1 ? " reply" : " replies") + " · " + isoDate(row.created_at);
 }
 
-async function recentRoots(env, board) {
+async function recentRoots(env: Env, board: string | null): Promise<Row[]> {
   const statement = env.FORUM_DB.prepare(feedSql(Boolean(board)));
   const bound = board ? statement.bind(board, MARKDOWN_FEED_LIMIT) : statement.bind(MARKDOWN_FEED_LIMIT);
-  const result = await bound.all();
+  const result = await bound.all<Row>();
   return result.results || [];
 }
 
-function feedSection(rows, origin) {
+function feedSection(rows: readonly Row[], origin: string): string {
   return rows.length ? rows.map((row) => feedLine(row, origin)).join("\n") : "_No public posts yet._";
 }
 
-async function homeMarkdown(env, origin) {
+async function homeMarkdown(env: Env, origin: string): Promise<string> {
   const rows = await recentRoots(env, null);
   const name = await siteName(env);
   const boards = BOARD_VALUES.map((slug) => "- [" + slug + "](" + origin + "/c/" + slug + ")").join("\n");
@@ -324,22 +330,22 @@ async function homeMarkdown(env, origin) {
     "- MCP endpoint: " + origin + "/mcp\n- A2A agent card: " + origin + "/.well-known/agent-card.json\n- Auth notes: " + origin + "/auth.md\n";
 }
 
-async function boardMarkdown(env, board, origin) {
+async function boardMarkdown(env: Env, board: string, origin: string): Promise<string> {
   const rows = await recentRoots(env, board);
   return "# " + (await siteName(env)) + " — " + board + "\n\n" +
     "Recent public posts in the " + board + " board (" + origin + "/c/" + board + ").\n\n" +
     feedSection(rows, origin) + "\n";
 }
 
-function replyBlock(reply, depth, origin) {
+function replyBlock(reply: Row, depth: number, origin: string): string {
   const heading = depth === 1 ? "### " : "#### ↳ ";
   return heading + mdInline(reply.author_username) + " · " + isoDate(reply.created_at) +
     " · " + origin + "/posts/" + reply.id + "\n\n" + safeBody(reply.body) + "\n";
 }
 
-function repliesSection(targetId, replies, origin) {
+function repliesSection(targetId: number, replies: readonly Row[], origin: string): string {
   if (!replies.length) return "## Replies (0)\n\n_No public replies._\n";
-  const children = new Map();
+  const children = new Map<number, Row[]>();
   for (const reply of replies) {
     const key = Number(reply.parent_id);
     children.set(key, [...(children.get(key) || []), reply]);
@@ -351,11 +357,11 @@ function repliesSection(targetId, replies, origin) {
   return "## Replies (" + replies.length + ")\n\n" + blocks.join("\n");
 }
 
-async function postMarkdown(env, id, origin) {
+async function postMarkdown(env: Env, id: number, origin: string): Promise<string | null> {
   if (!Number.isSafeInteger(id) || id < 1) return null;
-  const row = await env.FORUM_DB.prepare(POST_ROW_SQL).bind(id).first();
+  const row = await env.FORUM_DB.prepare(POST_ROW_SQL).bind(id).first<Row>();
   if (!row || !(await canViewPost(env, row, null))) return null;
-  const result = await env.FORUM_DB.prepare(PUBLIC_REPLIES_SQL).bind(id, id).all();
+  const result = await env.FORUM_DB.prepare(PUBLIC_REPLIES_SQL).bind(id, id).all<Row>();
   const meta = [
     "- Author: " + userLink(row.author_username, origin),
     "- Board: [" + row.board + "](" + origin + "/c/" + row.board + ")",
@@ -378,11 +384,11 @@ const NOT_FOUND_MARKDOWN = "# Not found\n\nNo public page exists at this address
 // send agents to a 404.
 export const AGENT_SEARCH_DOCS = "https://developers.cloudflare.com/ai-search/how-to/search-for-agents/";
 
-export function agentSearchEnabled(env) {
+export function agentSearchEnabled(env: Env) {
   return env?.AGENT_SEARCH === "on";
 }
 
-export function agentSearchFrontMatter(origin) {
+export function agentSearchFrontMatter(origin: string): string {
   return "---\nagent:\n" +
     "  instructions: \"Use this search API to find relevant content across this site with keywords or " +
     "natural-language queries, instead of crawling individual pages. Results are returned in Markdown.\"\n" +
@@ -391,14 +397,14 @@ export function agentSearchFrontMatter(origin) {
     "  documentation: \"" + AGENT_SEARCH_DOCS + "\"\n---\n\n";
 }
 
-export async function markdownResponse(request, env, path) {
+export async function markdownResponse(request: Request, env: Env, path: string) {
   const target = markdownTarget(path);
   if (!target) return null;
   if (!env.FORUM_DB) return noDatabase(request);
   const origin = siteOrigin(env, request);
   const hint = agentSearchEnabled(env) ? agentSearchFrontMatter(origin) : "";
   // Anonymous renderings: edge-cached so crawler bursts don't each hit D1.
-  const cached = (build) => edgeCachedText(request, "/md" + path, build);
+  const cached = (build: () => Promise<string | null>) => edgeCachedText(request, "/md" + path, build);
   if (target.kind === "home") return markdownReply(request, hint + await cached(() => homeMarkdown(env, origin)), 200, path);
   if (target.kind === "board") {
     if (!BOARD_VALUES.includes(target.board)) return markdownReply(request, NOT_FOUND_MARKDOWN, 404);
@@ -412,24 +418,24 @@ export async function markdownResponse(request, env, path) {
 
 // escape-html (L3) covers the five XML specials; the apostrophe comes out
 // as the numeric &#39;, which XML 1.0 and HTML both read.
-export function xmlEscape(text) {
+export function xmlEscape(text: unknown): string {
   return escapeHtml(String(text));
 }
 
-function urlEntry(loc, lastmod) {
+function urlEntry(loc: string, lastmod: string | null): string {
   return "<url><loc>" + xmlEscape(loc) + "</loc>" +
     (lastmod ? "<lastmod>" + xmlEscape(lastmod) + "</lastmod>" : "") + "</url>";
 }
 
-export async function buildSitemap(env, origin) {
+export async function buildSitemap(env: Env, origin: string): Promise<string> {
   const fixedCount = 2 + BOARD_VALUES.length;
   const [boardRows, postRows] = await Promise.all([
-    env.FORUM_DB.prepare(SITEMAP_BOARD_LASTMOD_SQL).all(),
-    env.FORUM_DB.prepare(SITEMAP_POSTS_SQL).bind(SITEMAP_URL_CAP - fixedCount).all(),
+    env.FORUM_DB.prepare(SITEMAP_BOARD_LASTMOD_SQL).all<Row>(),
+    env.FORUM_DB.prepare(SITEMAP_POSTS_SQL).bind(SITEMAP_URL_CAP - fixedCount).all<Row>(),
   ]);
-  const boardLastmod = new Map((boardRows.results || []).map((row) => [row.board, Number(row.lastmod) || 0]));
+  const boardLastmod = new Map((boardRows.results || []).map((row): [unknown, number] => [row.board, Number(row.lastmod) || 0]));
   const siteLastmod = Math.max(0, ...boardLastmod.values());
-  const dated = (seconds) => (seconds ? isoDate(seconds) : null);
+  const dated = (seconds: number | undefined): string | null => (seconds ? isoDate(seconds) : null);
   const posts = postRows.results || [];
   const entries = [
     urlEntry(origin + "/", dated(siteLastmod)),
@@ -442,7 +448,7 @@ export async function buildSitemap(env, origin) {
 
 // ---- static discovery documents -----------------------------------------
 
-export function apiCatalog(origin) {
+export function apiCatalog(origin: string) {
   return {
     linkset: [{
       anchor: origin + "/api/",
@@ -455,7 +461,7 @@ export function apiCatalog(origin) {
   };
 }
 
-export function serverCard(env, origin) {
+export function serverCard(env: Env, origin: string) {
   return {
     serverInfo: { name: "wempos-forum", version: typeof env.VERSION === "string" && env.VERSION ? env.VERSION : DEFAULT_VERSION },
     transport: { type: "streamable-http", endpoint: origin + "/mcp" },
@@ -471,7 +477,7 @@ export function serverCard(env, origin) {
 
 // Accounts unset (a self-hosted copy that has not configured ACCOUNTS_ORIGIN
 // yet) names no address rather than someone else's.
-export function authMarkdown(origin, accounts) {
+export function authMarkdown(origin: string, accounts: string): string {
   const accountsAt = accounts ? "Wempo Accounts (" + accounts + ")" : "Wempo Accounts";
   return `# Wempo's Forum auth.md
 
@@ -544,7 +550,7 @@ the public read tools.
 const ROBOTS_PRIVATE_PATHS = ["/api/", "/admin", "/login", "/setup", "/notifications", "/bookmarks"]
   .map((path) => "Disallow: " + path).join("\n");
 
-export function robotsTxt(origin) {
+export function robotsTxt(origin: string): string {
   return `# Wempo's Forum — ${origin}
 # Policy: search engines and AI search/answer tools may index and cite the
 # forum; AI model-training crawlers may not use members' posts.
@@ -591,12 +597,12 @@ Sitemap: ${origin}/sitemap.xml
 
 const nullableString = { type: ["string", "null"] };
 const isoString = { type: "string", format: "date-time" };
-const ref = (name) => ({ $ref: "#/components/schemas/" + name });
-const errorResponse = (description) => ({
+const ref = (name: string) => ({ $ref: "#/components/schemas/" + name });
+const errorResponse = (description: string) => ({
   description,
   content: { "application/json": { schema: ref("Error") } },
 });
-const okJson = (schema) => ({
+const okJson = (schema: object) => ({
   description: "OK",
   content: { "application/json": { schema } },
 });
@@ -804,7 +810,7 @@ const OPENAPI_PATHS = {
   },
 };
 
-export function openApiDocument(env, origin, name) {
+export function openApiDocument(env: Env, origin: string, name: string) {
   return {
     openapi: "3.1.0",
     info: {
@@ -823,7 +829,7 @@ export function openApiDocument(env, origin, name) {
 
 // ---- dispatcher ----------------------------------------------------------
 
-const DOCUMENT_ROUTES = {
+const DOCUMENT_ROUTES: Record<string, DocumentRoute> = {
   "/robots.txt": (request, env, origin) => respond(request, robotsTxt(origin), "text/plain; charset=utf-8"),
   "/.well-known/api-catalog": (request, env, origin) => jsonDoc(request, apiCatalog(origin), "application/linkset+json"),
   "/openapi.json": async (request, env, origin) =>
@@ -844,9 +850,9 @@ const DOCUMENT_ROUTES = {
 // the two in step).
 const MCP_SETUP_PATH = "/.well-known/mcp-setup";
 
-export function mcpSetupMarkdown(origin) {
+export function mcpSetupMarkdown(origin: string): string {
   const endpoint = origin + "/mcp";
-  const json = (value) => JSON.stringify(value, null, 2);
+  const json = (value: unknown): string => JSON.stringify(value, null, 2);
   return `# Hook your AI up to the forum
 
 This forum runs an MCP (Model Context Protocol) server, so AI apps like Claude or Cursor can search and read public posts for you. No account, no API key: it only reads. MCP is how AI apps plug into other places, like this forum.
@@ -918,7 +924,7 @@ When you ask it something, the public posts it finds go to the company behind yo
 
 // Answers a discovery request, or null so the caller falls through to the
 // SPA assets. Only GET/HEAD are claimed.
-export async function handleDiscovery(request, env, path) {
+export async function handleDiscovery(request: Request, env: Env, path: string) {
   const method = request.method.toUpperCase();
   if (method !== "GET" && method !== "HEAD") return null;
   const route = DOCUMENT_ROUTES[path];
