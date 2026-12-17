@@ -48,9 +48,25 @@ const STATUS_TITLES: Readonly<Record<number, string>> = Object.freeze({
   504: "Gateway Timeout",
 });
 
+// Honours q-values: problem+json wins only when the caller ranks it above
+// zero and at least as high as plain application/json. A bare */* or
+// application/json keeps the old shape.
+function acceptQuality(accept: string, mediaType: string): number {
+  let best = 0;
+  for (const part of accept.split(",")) {
+    const [range, ...params] = part.split(";").map((piece) => piece.trim().toLowerCase());
+    if (range !== mediaType) continue;
+    const q = params.find((param) => param.startsWith("q="));
+    const value = q === undefined ? 1 : Number(q.slice(2));
+    if (Number.isFinite(value)) best = Math.max(best, Math.min(1, Math.max(0, value)));
+  }
+  return best;
+}
+
 export function wantsProblemJson(request: Request): boolean {
-  const accept = (request.headers.get("Accept") || "").toLowerCase();
-  return accept.split(",").some((part) => part.split(";")[0]?.trim() === PROBLEM_JSON);
+  const accept = request.headers.get("Accept") || "";
+  const problem = acceptQuality(accept, PROBLEM_JSON);
+  return problem > 0 && problem >= acceptQuality(accept, "application/json");
 }
 
 function addVaryAccept(headers: Headers): void {
@@ -98,7 +114,7 @@ export async function negotiateApiError(request: Request, response: Response): P
     status: response.status,
     ...(detail ? { detail } : {}),
     retryable: response.status === 429 || response.status === 503 || retryAfter !== null,
-    ...(retryAfter !== null ? { retry_after: retryAfter } : {}),
+    ...(retryAfter !== null ? { retryAfter } : {}),
   };
   headers.set("Content-Type", `${PROBLEM_JSON}; charset=utf-8`);
   headers.delete("Content-Length");

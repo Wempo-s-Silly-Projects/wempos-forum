@@ -26,7 +26,7 @@ import { PROBLEM_JSON, negotiateApiError, wantsProblemJson } from "../api/core/p
 
 interface Problem {
   type?: string; title?: string; status?: number; detail?: string; error?: string;
-  retryable?: boolean; retry_after?: number; banned?: boolean;
+  retryable?: boolean; retryAfter?: number; banned?: boolean;
 }
 
 const MISSING = "/api/this-route-does-not-exist";
@@ -57,15 +57,15 @@ test("Accept: application/problem+json gets RFC 9457 members next to the old fie
   assert.equal(body.retryable, false);
 });
 
-test("429 with Retry-After becomes retryable with retry_after", async () => {
-  const req = new Request("https://x.test/api/a", { headers: { Accept: `application/json, ${PROBLEM_JSON};q=0.9` } });
+test("429 with Retry-After becomes retryable with retryAfter", async () => {
+  const req = new Request("https://x.test/api/a", { headers: { Accept: `${PROBLEM_JSON}, application/json;q=0.9` } });
   const upstream = new Response(JSON.stringify({ error: "slow down", code: "rate_limited" }), {
     status: 429, headers: { "Content-Type": "application/json; charset=utf-8", "Retry-After": "30", Vary: "Cookie" },
   });
   const res = await negotiateApiError(req, upstream);
   const body = await res.json<Problem & { code?: string }>();
   assert.equal(body.retryable, true);
-  assert.equal(body.retry_after, 30);
+  assert.equal(body.retryAfter, 30);
   assert.equal(body.code, "rate_limited");
   assert.equal(res.headers.get("Retry-After"), "30");
   assert.equal(res.headers.get("Vary"), "Cookie, Accept");
@@ -95,4 +95,8 @@ test("wantsProblemJson matches the media type, not a substring", () => {
   assert.equal(ask(`text/html, ${PROBLEM_JSON};q=0.5`), true);
   assert.equal(ask("application/json"), false);
   assert.equal(ask("application/problem+jsonx"), false);
+  assert.equal(ask("*/*"), false);
+  assert.equal(ask(`${PROBLEM_JSON};q=0`), false, "q=0 means not acceptable");
+  assert.equal(ask(`application/json, ${PROBLEM_JSON};q=0.9`), false, "plain JSON ranked higher");
+  assert.equal(ask(`application/json;q=0.5, ${PROBLEM_JSON}`), true);
 });
