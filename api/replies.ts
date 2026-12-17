@@ -26,6 +26,7 @@
 // the read module); shared creation plumbing comes from posts-write.mjs
 // (idempotency family, staged persistence, attachment staging —
 // the Task-5 ruling places it there since both create routes consume it).
+import { isModuleOn } from "./core/modules.ts";
 import { THREAD_REPLY_INSERT_SQL, THREAD_REPLY_INSERT_STAGED_SQL } from "../constants.ts";
 import { heldPostResponse, queueHeldPostStatement, shouldHoldPost } from "./post-approvals.ts";
 import { applyWatchedWords, flagWatchedPost } from "./watched-words.ts";
@@ -36,6 +37,7 @@ import { GENERAL_BOARD_DEFAULT } from "./boards.ts";
 import { notificationBatchStatements } from "./notifications.ts";
 import { mentionFanOutStatements } from "./mentions.ts";
 import { runFanOutChunks, subscriptionReplyFanOut } from "./subscriptions.ts";
+import { BOARD_WATCH_MODULE } from "./board-watch.ts";
 import { attachSubReplyCounts, listReplies } from "./posts-feed.ts";
 import {
   MAX_COMPOSER_BODY_CHARS,
@@ -256,6 +258,7 @@ export async function handleReplyCreateRoute(request: Request, env: Env, url: UR
         excludeIds: [recipientId],
       }));
       statements.push(...await subscriptionReplyFanOut(db, {
+        boardWatch: await isModuleOn(env, BOARD_WATCH_MODULE, request).catch(() => false),
         rootPostId: bumpTargetId,
         replyAuthorId: session.user.id,
         replyTargetId: recipientId,

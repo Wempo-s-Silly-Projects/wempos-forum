@@ -88,6 +88,7 @@ import { createOnboardingPanel, renderNewcomerCards } from "../newcomer.ts";
 import { createInvitePanel } from "../invite.ts";
 import { createFeedViews, effectiveFeedView, feedViewEmptyText, feedViewQuery, topMenuFor } from "../feed-views.ts";
 import { numberSuggestionCards } from "../suggestion-rank.ts";
+import { createBoardWatchPicker } from "../board-watch.ts";
 import { createFeedEnd, reachedFeedEnd } from "../feed-end.ts";
 import { createSavedSearch } from "../saved-search.ts";
 
@@ -594,6 +595,9 @@ async function renderCategoryRoute(route: FeedRoute, context: FeedContext, versi
   }
   addHeading(main, board.label, 2);
   addText(document, main, "p", board.blurb, "muted");
+  // Watch or mute this board (A18, module category-notification-levels).
+  const watchPicker = createBoardWatchPicker(document, board.slug, Boolean(user));
+  if (watchPicker) main.append(watchPicker);
   if (board.slug === "showcase") renderShowcaseGallery();
   // Feed views (wave 33): not on Suggestions, which has its own order.
   if (board.slug !== SUGGESTIONS_BOARD) main.append(createFeedViews(document, "/c/" + board.slug, route.view, topMenuFor(document, Boolean(user), false)));

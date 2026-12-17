@@ -121,6 +121,8 @@ const SEEDS = {
   // The discourse-policy module (0118): alice made bob's root a policy and accepted it.
   post_policies: ({ a, p, t }) => [`INSERT INTO post_policies (post_id, version, created_by, created_at, updated_at) VALUES (?, 1, ?, ?, ?)`, [p.bob, a, t, t]],
   policy_acceptances: ({ a, p, t }) => [`INSERT INTO policy_acceptances (post_id, user_id, version, accepted_at) VALUES (?, ?, 1, ?)`, [p.bob, a, t]],
+  // The category-notification-levels module (0119): alice muted the help board.
+  board_watches: ({ a, t }) => [`INSERT INTO board_watches (user_id, board, level, updated_at) VALUES (?, 'help', 'mute', ?)`, [a, t]],
   post_assignments: ({ a, p, t }) => [`INSERT INTO post_assignments (post_id, assignee_id, assigned_by, assigned_at) VALUES (?, ?, ?, ?)`, [p.bob, a, a, t]],
   post_assignment_events: ({ a, p, t }) => [`INSERT INTO post_assignment_events (post_id, actor_id, assignee_id, action, created_at) VALUES (?, ?, ?, ?, ?)`, [p.bob, a, a, 'assign', t]],
   post_approvals: ({ a, p, t }) => [`INSERT INTO post_approvals (post_id, status, created_at, decided_by, decided_at) VALUES (?, ?, ?, ?, ?)`, [p.bob, 'approved', t, a, t]],

@@ -25,6 +25,7 @@
 // the plan's "resolve at implementation" ruling places it here because both
 // create routes (post + reply) consume it. Vision scheduling went away with
 // the auto-mod removal (v4.2); the staged-attachment plumbing stayed.
+import { isModuleOn } from "./core/modules.ts";
 import { REACTION_VALUES, REPLY_BUMP_SQL } from "../constants.ts";
 import {
   insertAttachments,
@@ -38,6 +39,7 @@ import { applyWatchedWords, flagWatchedPost } from "./watched-words.ts";
 import { boardField, isStaffOnlyBoard } from "./boards.ts";
 import { mentionFanOutStatements } from "./mentions.ts";
 import { followerFanOutStatements } from "./follows.ts";
+import { BOARD_WATCH_MODULE, boardWatchNewPostStatements } from "./board-watch.ts";
 import { archivePostRowsStatement } from "./core/archive.ts";
 import { assertCanPublish, assertNotBanned, readSession, requireUser } from "./core/auth.ts";
 import { isAdminOrOwner } from "./core/roles.ts";
@@ -411,9 +413,14 @@ export async function handlePostCreateRoute(request: Request, env: Env, url: URL
       // new public root, after the mentions so a mentioned follower keeps
       // the single mention row. One bounded statement pair (capped fan-out,
       // fixed binds); best-effort like the mentions.
-      await db.batch(followerFanOutStatements(db, {
-        authorId: session.user.id, postId, username: session.user.username, now,
-      }));
+      const boardWatchOn = await isModuleOn(env, BOARD_WATCH_MODULE, request).catch(() => false);
+      await db.batch([
+        ...followerFanOutStatements(db, {
+          authorId: session.user.id, postId, username: session.user.username, now, skipMutedBoards: boardWatchOn,
+        }),
+        // Board watches (A18): after the follows, so a follower keeps one row.
+        ...(boardWatchOn ? boardWatchNewPostStatements(db, { authorId: session.user.id, postId, board, now }) : []),
+      ]);
     } catch {
       // Ignore: a follow ping is a convenience, not a post precondition.
     }

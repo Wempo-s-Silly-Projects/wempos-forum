@@ -30,6 +30,7 @@ import { HttpError, json, rateLimit } from "./core/http.ts";
 import { postById } from "./core/shapers.ts";
 import { canViewPost } from "./core/visibility.ts";
 import { fanOutStatements } from "./notifications.ts";
+import { boardReplyWatcherIds } from "./board-watch.ts";
 
 // Subscribers of one thread root. Resolved with ONE query per reply — never a
 // per-subscriber loop (Workers subrequest caps) — capped at the newest... oldest
@@ -104,11 +105,14 @@ export async function runFanOutChunks(db: D1Database, statements: readonly D1Pre
 // Best-effort composition used by the reply-create route: resolves the root's
 // subscribers and returns the READY statements ([] when nobody to notify).
 export async function subscriptionReplyFanOut(
-  db: D1Database, context: SubscriptionFanOutContext & { readonly rootPostId: unknown },
+  db: D1Database, context: SubscriptionFanOutContext & { readonly rootPostId: unknown; readonly boardWatch?: boolean },
 ): Promise<D1PreparedStatement[]> {
   const result = await db.prepare(SUBSCRIBERS_SELECT_SQL)
     .bind(context.rootPostId).all();
   let subscriberIds = (result.results || []).map((row) => Number(row.user_id));
+  // Board watch module (A18): members watching the whole board ride along,
+  // after the thread's own subscribers, under the same cap.
+  if (context.boardWatch) subscriberIds = [...new Set([...subscriberIds, ...await boardReplyWatcherIds(db, context.rootPostId)])];
   if (!subscriberIds.length) return [];
   // Blocks (v4.4): a subscriber paired with the REPLY AUTHOR never receives
   // the notification — the bell would preview a post the pair 404s everywhere
