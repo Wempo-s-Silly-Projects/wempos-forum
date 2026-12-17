@@ -29,7 +29,7 @@ import { makeEnv } from "./helpers/d1.mjs";
 import { now, seedPost, seedUser } from "./helpers/seed.mjs";
 import {
   CLEF_MODEL, CLEF_SORTER_DAILY_CAP, CLEF_MAX_INPUT_CHARS, CLEF_REPORT_THRESHOLDS, CLEF_SORTER_VERSION,
-  runClefSort, scheduleClefSort,
+  runClefSort, scheduleClefSort, tooShortToSort,
 } from "../api/ai/clef-sorter.ts";
 
 let env;
@@ -173,7 +173,7 @@ test("the daily cap stops calls once reached", async () => {
   const insert = db.prepare(
     "INSERT INTO clef_sorts (source_kind, source_id, author_id, day, created_at) VALUES ('chat', ?, ?, ?, ?)");
   for (let i = 1; i <= CLEF_SORTER_DAILY_CAP; i += 1) insert.run(100000 + i, member, day, now());
-  const postId = seedPost(db, { authorId: member, body: "one more" });
+  const postId = seedPost(db, { authorId: member, body: "one more post for the cap" });
   assert.equal(await runClefSort(env, null, { kind: "post", id: postId }), "capped-or-seen");
   assert.equal(calls.length, 0);
 });
@@ -181,7 +181,7 @@ test("the daily cap stops calls once reached", async () => {
 test("an unreadable model answer is kept as a spent call with no verdict", async () => {
   switchOn("clef-sorter", "wempogpt");
   useModel({ answers: { verdict: { type: "choice", probabilities: { spam: 7 } } } });
-  const postId = seedPost(db, { authorId: member, body: "hmm" });
+  const postId = seedPost(db, { authorId: member, body: "hmm, not sure about this" });
   assert.equal(await runClefSort(env, null, { kind: "post", id: postId }), "unreadable");
   assert.equal(sortRow(postId).verdict, null);
   assert.equal(reports(postId).length, 0);
@@ -190,7 +190,7 @@ test("an unreadable model answer is kept as a spent call with no verdict", async
 test("a model error keeps the claim (counts toward the cap, no retry loop)", async () => {
   switchOn("clef-sorter", "wempogpt");
   env.AI = { run: async () => { calls.push(1); throw new Error("3036: daily neuron limit"); } };
-  const postId = seedPost(db, { authorId: member, body: "hi" });
+  const postId = seedPost(db, { authorId: member, body: "hi everyone, new here" });
   await assert.rejects(runClefSort(env, null, { kind: "post", id: postId }));
   assert.ok(sortRow(postId));
   assert.equal(await runClefSort(env, null, { kind: "post", id: postId }), "capped-or-seen");
@@ -215,10 +215,25 @@ test("request shape: clef-flash, one choice question, masked and trimmed text", 
 
 test("scheduleClefSort hands the work to waitUntil and never throws", async () => {
   switchOn("clef-sorter", "wempogpt");
-  const postId = seedPost(db, { authorId: member, body: "hello" });
+  const postId = seedPost(db, { authorId: member, body: "hello everyone, new here" });
   env.AI = { run: async () => { throw new Error("boom"); } };
   const task = scheduleClefSort(env, null, { kind: "post", id: postId });
   assert.equal(await task, "failed");
   env.AUTOMOD_ENABLED = undefined;
   assert.equal(scheduleClefSort(env, null, { kind: "post", id: postId }), null);
+});
+
+test("tiny messages are skipped before any write or call, unless they carry a link", async () => {
+  // Under 10 meaningful characters (emoji, :shortcodes: and spaces don't count).
+  for (const text of ["lol", "ok 👍", "💀💀💀💀💀💀💀💀💀💀💀", ":3 :smile: :heart:", "  hi there  "]) {
+    assert.equal(tooShortToSort(text), true, text);
+  }
+  for (const text of ["bit.ly/x", "t.me/abc", "https://a.b", "www.x.shop", "this one is long enough"]) {
+    assert.equal(tooShortToSort(text), false, text);
+  }
+  switchOn("clef-sorter", "wempogpt");
+  const postId = seedPost(db, { authorId: member, body: "lmao 💀" });
+  assert.equal(await runClefSort(env, null, { kind: "post", id: postId }), "too-short");
+  assert.equal(calls.length, 0);
+  assert.equal(sortRow(postId), undefined);
 });
