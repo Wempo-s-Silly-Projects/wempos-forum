@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Link posts (Discourse-parity A11, module "featured-link"): a root post can
 // carry one outside link. Off by default. Pins GHSA-695w-7fv8-mxg3 (stored
 // XSS through the featured link): only absolute http(s) links without
@@ -29,11 +28,15 @@ import assert from "node:assert/strict";
 import { makeEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedPost, seedUser } from "./helpers/seed.ts";
 import { makeFakeDocument } from "./helpers/fake-dom.ts";
+import type { TestEnv } from "./helpers/d1.ts";
+import type { ForgedSession } from "./helpers/seed.ts";
+
+type Who = { session: ForgedSession } | null | undefined;
 import { FEATURED_LINK_MAX, featuredLinkHost, safeFeaturedLink } from "#client/featured-link-url.js";
 import { askFeaturedLink, createFeaturedLinkButton, createFeaturedLinkChip } from "#client/featured-link.js";
 
 let counter = 0;
-async function person(env, role = "member") {
+async function person(env: TestEnv, role = "member") {
   counter += 1;
   const id = await seedUser(env.__sqlite, { username: "fl" + role.slice(0, 3) + counter, role });
   return { id, session: forgeSession(env.__sqlite, id) };
@@ -51,11 +54,11 @@ async function setup({ on = true } = {}) {
   const root = seedPost(env.__sqlite, { authorId: author.id, body: "a post with a link" });
   return { env, owner, staff, author, other, root };
 }
-const setLink = (env, who, id, url) =>
-  call(env, "/api/posts/" + id + "/featured-link", { method: "PUT", session: who?.session, body: { url } });
-const dropLink = (env, who, id) => call(env, "/api/posts/" + id + "/featured-link", { method: "DELETE", session: who?.session });
-const feedLink = async (env, who, id) => {
-  const posts = (await (await call(env, "/api/posts", { session: who?.session })).json()).posts || [];
+const setLink = (env: TestEnv, who: Who, id: number, url: unknown) =>
+  call(env, "/api/posts/" + id + "/featured-link", { method: "PUT", session: who?.session ?? null, body: { url } });
+const dropLink = (env: TestEnv, who: Who, id: number) => call(env, "/api/posts/" + id + "/featured-link", { method: "DELETE", session: who?.session ?? null });
+const feedLink = async (env: TestEnv, who: Who, id: number) => {
+  const posts = ((await (await call(env, "/api/posts", { session: who?.session ?? null })).json()) as { posts?: { id: number; featuredLink?: unknown }[] }).posts || [];
   return posts.find((post) => post.id === id)?.featuredLink;
 };
 
@@ -85,7 +88,7 @@ test("the author sets, replaces and removes a link; the feed carries it", async 
   const { env, author, other, root } = await setup();
   const saved = await setLink(env, author, root, "https://example.com/story");
   assert.equal(saved.status, 200);
-  assert.equal((await saved.json()).featuredLink, "https://example.com/story");
+  assert.equal(((await saved.json()) as { featuredLink: unknown }).featuredLink, "https://example.com/story");
   assert.equal(await feedLink(env, other, root), "https://example.com/story");
   assert.equal((await setLink(env, author, root, "https://example.org/")).status, 200);
   assert.equal(await feedLink(env, null, root), "https://example.org/");
@@ -116,8 +119,8 @@ test("a hidden post 404s for members; a locked post refuses its author but not s
   assert.equal((await setLink(env, staff, root, "https://example.com/")).status, 200);
 });
 
-const docWith = (on) => makeFakeDocument({
-  querySelector: (selector) => (selector === 'meta[name="site-modules-on"]' && on ? { getAttribute: () => "featured-link" } : null),
+const docWith = (on: boolean) => makeFakeDocument({
+  querySelector: (selector: string) => (selector === 'meta[name="site-modules-on"]' && on ? { getAttribute: () => "featured-link" } : null),
 });
 
 test("the chip is a plain link built through the DOM, never markup", () => {
@@ -143,9 +146,9 @@ test("the edit button shows for the author and staff only; the prompt checks lin
   assert.equal(createFeaturedLinkButton(doc, post, { id: 3, role: "member" }), null);
   assert.equal(createFeaturedLinkButton(doc, post, null), null);
   assert.equal(createFeaturedLinkButton(docWith(false), post, { id: 9, role: "member" }), null);
-  const win = (answer) => ({ prompt: () => answer });
+  const win = (answer: string | null) => ({ prompt: () => answer });
   assert.equal(askFeaturedLink(win(null)), null);
   assert.deepEqual(askFeaturedLink(win("  ")), { clear: true });
   assert.deepEqual(askFeaturedLink(win("https://example.com/")), { url: "https://example.com/" });
-  assert.ok(askFeaturedLink(win("javascript:alert(1)")).error);
+  assert.ok((askFeaturedLink(win("javascript:alert(1)")) as { error?: unknown } | null)?.error);
 });

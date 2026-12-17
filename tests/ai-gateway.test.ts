@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // AI Gateway routing (owner yes 2026-12-17): every Workers AI call goes
 // through the free "default" gateway with logging pinned off (prompts are
 // members' posts), and only translations opt into caching.
@@ -29,9 +28,16 @@ import { runAiProfile } from "../api/ai/engine.ts";
 import { TRANSLATION_GATEWAY_CACHE_TTL, TRANSLATION_MODEL, translateBody } from "../api/post-translations.ts";
 import { makeEnv } from "./helpers/d1.ts";
 
-function recordingAi(answer) {
-  const calls = [];
-  return { calls, run: async (model, input, options) => { calls.push({ model, input, options }); return answer(input); } };
+interface AiInput { text: string; target_lang: string; [key: string]: unknown }
+interface AiCall { model: string; input: AiInput; options: GatewayOpts }
+type GatewayOpts = Awaited<ReturnType<typeof cachedGatewayOptions>>;
+function gw(options: GatewayOpts) {
+  assert.ok(options.gateway);
+  return options.gateway;
+}
+function recordingAi(answer: (input: AiInput) => unknown) {
+  const calls: AiCall[] = [];
+  return { calls, run: async (model: string, input: AiInput, options: GatewayOpts) => { calls.push({ model, input, options }); return answer(input); } };
 }
 
 test("uncached calls use the default gateway, never log, and skip the cache", () => {
@@ -44,19 +50,19 @@ test("cached options log nothing, carry the TTL, and hash the key so no post tex
   const a = await cachedGatewayOptions(["m", "es", "en", secret], 60);
   const b = await cachedGatewayOptions(["m", "es", "en", secret], 60);
   const other = await cachedGatewayOptions(["m", "es", "fr", secret], 60);
-  assert.equal(a.gateway.id, "default");
-  assert.equal(a.gateway.collectLog, false);
-  assert.equal(a.gateway.cacheTtl, 60);
-  assert.match(a.gateway.cacheKey, /^[0-9a-f]{64}$/);
-  assert.ok(!a.gateway.cacheKey.includes("private"));
-  assert.equal(a.gateway.cacheKey, b.gateway.cacheKey);
-  assert.notEqual(a.gateway.cacheKey, other.gateway.cacheKey);
+  assert.equal(gw(a).id, "default");
+  assert.equal(gw(a).collectLog, false);
+  assert.equal(gw(a).cacheTtl, 60);
+  assert.match(String(gw(a).cacheKey), /^[0-9a-f]{64}$/);
+  assert.ok(!String(gw(a).cacheKey).includes("private"));
+  assert.equal(gw(a).cacheKey, gw(b).cacheKey);
+  assert.notEqual(gw(a).cacheKey, gw(other).cacheKey);
 });
 
 test("the AI engine (WempoGPT, WemposClaude, automod) routes through the gateway uncached", async () => {
   const ai = recordingAi(() => ({ response: "ok" }));
   await runAiProfile({ AI: ai }, "wemposclaude", [{ role: "user", content: "hi" }]);
-  assert.deepEqual(ai.calls[0].options, gatewayOptions());
+  assert.deepEqual(ai.calls[0]?.options, gatewayOptions());
 });
 
 test("translations route through the gateway, logging off, cached for 6 hours per language pair", async () => {
@@ -66,11 +72,11 @@ test("translations route through the gateway, logging off, cached for 6 hours pe
   assert.ok(ai.calls.length > 0);
   for (const call of ai.calls) {
     assert.equal(call.model, TRANSLATION_MODEL);
-    assert.equal(call.options.gateway.id, "default");
-    assert.equal(call.options.gateway.collectLog, false);
-    assert.equal(call.options.gateway.cacheTtl, TRANSLATION_GATEWAY_CACHE_TTL);
+    assert.equal(gw(call.options).id, "default");
+    assert.equal(gw(call.options).collectLog, false);
+    assert.equal(gw(call.options).cacheTtl, TRANSLATION_GATEWAY_CACHE_TTL);
     const expected = await cachedGatewayOptions([TRANSLATION_MODEL, "spanish", "english", call.input.text], TRANSLATION_GATEWAY_CACHE_TTL);
-    assert.equal(call.options.gateway.cacheKey, expected.gateway.cacheKey);
+    assert.equal(gw(call.options).cacheKey, gw(expected).cacheKey);
   }
   assert.equal(TRANSLATION_GATEWAY_CACHE_TTL, 21600);
 });
@@ -79,8 +85,8 @@ test("guard: every Workers AI call in api/ passes gateway options (no ungated or
   const { readdirSync, readFileSync, statSync } = await import("node:fs");
   const { join } = await import("node:path");
   const root = new URL("../api/", import.meta.url).pathname;
-  const files = [];
-  const walk = (dir) => {
+  const files: string[] = [];
+  const walk = (dir: string) => {
     for (const name of readdirSync(dir)) {
       const full = join(dir, name);
       if (statSync(full).isDirectory()) walk(full);

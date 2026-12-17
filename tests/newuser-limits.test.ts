@@ -18,28 +18,28 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // New-member limits (Discourse-parity F4, module newuser-limits): off by
 // default; new members (younger than newuser_period_days) are capped on
 // links, images, mentions and replies per post; edits are checked too;
 // staff and older members never are.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makeEnv } from "./helpers/d1.ts";
-import { call, forgeSession, seedPost, seedUser } from "./helpers/seed.ts";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
+import { call, forgeSession, seedPost, seedUser, type ForgedSession } from "./helpers/seed.ts";
 import { isNewMember, mediaIn } from "../api/newuser-limits.ts";
 
 let counter = 0;
-async function person(env, role = "member", { ageDays = 0 } = {}) {
+type Who = { session: ForgedSession };
+async function person(env: TestEnv, role = "member", { ageDays = 0 } = {}) {
   counter += 1;
   const id = await seedUser(env.__sqlite, { username: "nu" + role.slice(0, 3) + counter, role });
   if (ageDays) env.__sqlite.prepare("UPDATE users SET created_at = created_at - ? WHERE id = ?").run(ageDays * 86400, id);
   return { id, session: forgeSession(env.__sqlite, id) };
 }
-const put = (env, owner, key, value) => call(env, "/api/admin/settings", { method: "PUT", session: owner.session, body: { key, value } });
-const post = (env, who, body) => call(env, "/api/posts", { method: "POST", session: who.session, body: { body } });
-const reply = (env, who, id, body) => call(env, `/api/posts/${id}/replies`, { method: "POST", session: who.session, body: { body } });
-const edit = (env, who, id, body) => call(env, `/api/posts/${id}`, { method: "PATCH", session: who.session, body: { body } });
+const put = (env: TestEnv, owner: Who, key: string, value: unknown) => call(env, "/api/admin/settings", { method: "PUT", session: owner.session, body: { key, value } });
+const post = (env: TestEnv, who: Who, body: string) => call(env, "/api/posts", { method: "POST", session: who.session, body: { body } });
+const reply = (env: TestEnv, who: Who, id: number, body: string) => call(env, `/api/posts/${id}/replies`, { method: "POST", session: who.session, body: { body } });
+const edit = (env: TestEnv, who: Who, id: number, body: string) => call(env, `/api/posts/${id}`, { method: "PATCH", session: who.session, body: { body } });
 
 async function setup({ on = true } = {}) {
   const env = makeEnv({ CAPTCHA: "off" });
@@ -47,7 +47,7 @@ async function setup({ on = true } = {}) {
   if (on) assert.equal((await put(env, owner, "newuser-limits", true)).status, 200);
   return { env, owner };
 }
-const codeOf = async (res) => (await res.json()).code;
+const codeOf = async (res: Response) => ((await res.json()) as { code?: string }).code;
 const LINKS3 = "see https://a.example/1 https://b.example/2 https://c.example/3";
 
 test("isNewMember and mediaIn", () => {
@@ -95,11 +95,11 @@ test("an edit can't sneak the links in afterwards", async () => {
   const fresh = await person(env);
   const created = await post(env, fresh, "clean text");
   assert.equal(created.status, 201);
-  const { id } = await created.json();
+  const { id } = (await created.json()) as { id: number };
   const res = await edit(env, fresh, id, LINKS3);
   assert.equal(res.status, 400);
   assert.equal(await codeOf(res), "newuser_too_many_links");
-  assert.equal(env.__sqlite.prepare("SELECT body FROM posts WHERE id = ?").get(id).body, "clean text");
+  assert.equal(env.__sqlite.prepare("SELECT body FROM posts WHERE id = ?").get(id)?.body, "clean text");
 });
 
 test("replies per post: counted across the whole conversation, other posts unaffected", async () => {

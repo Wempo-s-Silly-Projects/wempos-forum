@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 5.73.1 (engagement audit MEDIUM): chat GIFs honour
 // prefers-reduced-motion. Under `reduce` a message GIF shows its first frame
 // on a <canvas> inside a toggle button (aria-pressed swaps canvas <-> the
@@ -28,18 +27,19 @@ import { test, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
+import { setGlobal } from "./helpers/globals.ts";
 
-const drawn = [];
-const makeElement = (tag) => {
+const drawn: { img: unknown; x: number; y: number }[] = [];
+const makeElement = (tag: string) => {
   const node = new FakeNode(tag);
   if (tag.toLowerCase() === "canvas") {
     node.width = 300;
     node.height = 150;
-    node.getContext = (kind) => (kind === "2d" ? { drawImage: (img, x, y) => drawn.push({ img, x, y }) } : null);
+    node.getContext = (kind: string) => (kind === "2d" ? { drawImage: (img: unknown, x: number, y: number) => drawn.push({ img, x, y }) } : null);
   }
   return node;
 };
-globalThis.document = makeFakeDocument({ createElement: makeElement });
+setGlobal("document", makeFakeDocument({ createElement: makeElement }));
 
 const { messageBodyNode, buildGifPicker } = await import("#client/chat-widget-gifs.js");
 const { ui } = await import("#client/chat-widget-state.js");
@@ -47,22 +47,22 @@ const { t } = await import("#client/i18n.js");
 
 const GIF_ID = "0123abcd-0123-4567-89ab-0123456789ab";
 const GIF_BODY = `[gif:${GIF_ID}]`;
-const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 
-const setReducedMotion = (reduce) => {
-  globalThis.matchMedia = (query) => ({
+const setReducedMotion = (reduce: boolean) => {
+  setGlobal("matchMedia", (query: string) => ({
     media: query,
     matches: reduce && query === "(prefers-reduced-motion: reduce)",
-  });
+  }));
 };
-const loadImage = (img, width = 120, height = 80) => {
+const loadImage = (img: FakeNode, width = 120, height = 80) => {
   img.naturalWidth = width;
   img.naturalHeight = height;
   img.dispatch("load");
 };
 
 afterEach(() => {
-  delete globalThis.matchMedia;
+  Reflect.deleteProperty(globalThis, "matchMedia");
   drawn.length = 0;
   ui.gifLibrary = null;
 });
@@ -134,7 +134,7 @@ test("reduced motion: a bad id still falls back to the plain text body", () => {
 });
 
 test("no reduced motion (or no matchMedia): the message GIF is the bare animated image, unchanged", () => {
-  for (const setup of [() => setReducedMotion(false), () => delete globalThis.matchMedia]) {
+  for (const setup of [() => setReducedMotion(false), () => Reflect.deleteProperty(globalThis, "matchMedia")]) {
     setup();
     const node = messageBodyNode("chat-message-body", GIF_BODY);
     assert.equal(node.querySelector("button"), null);
@@ -194,9 +194,9 @@ test("css: the GIF toggle has no chrome, a visible focus ring, and a fixed box a
   const css = read("public/styles.css");
   const rule = css.match(/\.chat-gif-toggle\s*\{([^}]*)\}/);
   assert.ok(rule, ".chat-gif-toggle rule exists");
-  assert.match(rule[1], /padding:\s*0/);
-  assert.match(rule[1], /border:\s*0/);
-  assert.match(rule[1], /background:\s*none/);
+  assert.match(String(rule[1]), /padding:\s*0/);
+  assert.match(String(rule[1]), /border:\s*0/);
+  assert.match(String(rule[1]), /background:\s*none/);
   assert.match(css, /\.chat-gif-toggle:focus-visible\s*\{[^}]*outline:[^}]*var\(--focus\)/);
   assert.doesNotMatch(css, /\.chat-gif-toggle\[aria-pressed[^{]*\{[^}]*(width|height|padding|border-width|font-size)/,
     "no size change on state change");

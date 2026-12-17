@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -32,7 +31,7 @@ test("/robots.txt is served by the worker, never the ASSETS fallback", async () 
   const env = makeEnv({ ASSETS: assets, SITE_ORIGIN: "https://wempos-forum.com" });
   const response = await call(env, "/robots.txt");
   assert.equal(response.status, 200);
-  assert.match(response.headers.get("Content-Type"), /^text\/plain/);
+  assert.match(response.headers.get("Content-Type") ?? "", /^text\/plain/);
   assert.equal(assets.requests.length, 0);
   const body = await response.text();
   assert.match(body, /User-agent: \*/);
@@ -43,11 +42,11 @@ test("/.well-known/api-catalog is a linkset+json document with an anchor", async
   const env = makeEnv();
   const response = await call(env, "/.well-known/api-catalog");
   assert.equal(response.status, 200);
-  assert.match(response.headers.get("Content-Type"), /^application\/linkset\+json/);
-  const body = await response.json();
+  assert.match(response.headers.get("Content-Type") ?? "", /^application\/linkset\+json/);
+  const body = (await response.json()) as { linkset: { anchor: string }[] };
   assert.ok(Array.isArray(body.linkset) && body.linkset.length > 0);
-  assert.equal(typeof body.linkset[0].anchor, "string");
-  assert.equal(new URL(body.linkset[0].anchor).origin, "https://wempos-forum.com");
+  assert.equal(typeof body.linkset[0]?.anchor, "string");
+  assert.equal(new URL(String(body.linkset[0]?.anchor)).origin, "https://wempos-forum.com");
   assert.equal(env.ASSETS.requests.length, 0);
 });
 
@@ -63,7 +62,7 @@ test("/openapi.json parses and declares OpenAPI 3.1", async () => {
 test("/auth.md is markdown whose H1 contains auth.md", async () => {
   const response = await call(makeEnv(), "/auth.md");
   assert.equal(response.status, 200);
-  assert.match(response.headers.get("Content-Type"), /^text\/markdown/);
+  assert.match(response.headers.get("Content-Type") ?? "", /^text\/markdown/);
   const h1 = (await response.text()).split("\n").find((line) => line.startsWith("# "));
   assert.ok(h1 && h1.includes("auth.md"), "H1: " + h1);
 });
@@ -71,7 +70,7 @@ test("/auth.md is markdown whose H1 contains auth.md", async () => {
 test("/.well-known/mcp/server-card.json carries serverInfo and the transport endpoint", async () => {
   const response = await call(makeEnv(), "/.well-known/mcp/server-card.json");
   assert.equal(response.status, 200);
-  const card = await response.json();
+  const card = (await response.json()) as { serverInfo: { name: string; version: string }; transport: { endpoint: string } };
   assert.equal(card.serverInfo.name, "wempos-forum");
   assert.equal(card.serverInfo.version, "9.9.9-test");
   assert.equal(card.transport.endpoint, "https://wempos-forum.com/mcp");
@@ -81,11 +80,12 @@ test("Agent Skills discovery index publishes a verifiable public API skill", asy
   const env = makeEnv();
   const response = await call(env, "/.well-known/agent-skills/index.json");
   assert.equal(response.status, 200);
-  assert.match(response.headers.get("Content-Type"), /^application\/json/);
-  const index = await response.json();
+  assert.match(response.headers.get("Content-Type") ?? "", /^application\/json/);
+  const index = (await response.json()) as { $schema: string; skills: { name: string; type: string; digest: string; description: string; url: string }[] };
   assert.equal(index.$schema, "https://schemas.agentskills.io/discovery/0.2.0/schema.json");
   assert.equal(index.skills.length, 1);
   const skill = index.skills[0];
+  assert.ok(skill);
   assert.deepEqual(Object.keys(skill).sort(), ["description", "digest", "name", "type", "url"]);
   assert.equal(skill.name, "wempos-forum-public-api");
   assert.equal(skill.type, "skill-md");
@@ -94,7 +94,7 @@ test("Agent Skills discovery index publishes a verifiable public API skill", asy
 
   const artifact = await call(env, skill.url);
   assert.equal(artifact.status, 200);
-  assert.match(artifact.headers.get("Content-Type"), /^text\/markdown/);
+  assert.match(artifact.headers.get("Content-Type") ?? "", /^text\/markdown/);
   const body = await artifact.text();
   assert.match(body, /^---\nname: wempos-forum-public-api\n/m);
   const digest = createHash("sha256").update(body, "utf8").digest("hex");
@@ -190,7 +190,7 @@ test("auth.md and the server card describe public reads + bot-only bearer writes
   assert.match(auth, /provisioned manually by the forum operator/i);
   assert.match(auth, /Authorization: Bearer <token>/);
   assert.match(auth, /public reads:\*\* no authentication/i);
-  const card = await (await call(makeEnv(), "/.well-known/mcp/server-card.json")).json();
+  const card = (await (await call(makeEnv(), "/.well-known/mcp/server-card.json")).json()) as { description: string; tools: { name: string }[] };
   assert.doesNotMatch(card.description, /read-only/i);
   assert.match(card.description, /bearer token/);
   assert.ok(card.tools.some((t) => t.name === "lobby_read"));

@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 5.70: WCAG 1.4.3 (AA) contrast pin. Parses the light (:root) and dark
 // (:root[data-theme="dark"]) token blocks in public/styles.css and checks every
 // text token against every token used as a text background: --paper (cards)
@@ -34,28 +33,28 @@ const AA_NORMAL_TEXT = 4.5;
 const TEXT_TOKENS = ["--muted", "--ink", "--link", "--error-ink"];
 const BACKGROUND_TOKENS = ["--paper", "--paper-shadow"];
 
-function themeBlock(selector) {
+function themeBlock(selector: string) {
   const escaped = selector.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");
   const match = CSS.match(new RegExp(`^${escaped}\\s*\\{([^}]*)\\}`, "m"));
   assert.ok(match, `theme block ${selector} not found in styles.css`);
-  const tokens = {};
-  for (const [, name, value] of match[1].matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)) {
+  const tokens: Record<string, string> = {};
+  for (const [, name = "", value = ""] of (match[1] ?? "").matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)) {
     tokens[name] = value.trim();
   }
   return tokens;
 }
 
-function relativeLuminance(hex) {
+function relativeLuminance(hex: string) {
   assert.match(hex, /^#[0-9a-f]{6}$/i, `expected a 6-digit hex colour, got ${hex}`);
-  const [r, g, b] = [1, 3, 5].map((i) => {
+  const [r = 0, g = 0, b = 0] = [1, 3, 5].map((i) => {
     const channel = parseInt(hex.slice(i, i + 2), 16) / 255;
     return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
   });
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-function contrastRatio(a, b) {
-  const [hi, lo] = [relativeLuminance(a), relativeLuminance(b)].sort((x, y) => y - x);
+function contrastRatio(a: string, b: string) {
+  const [hi = 0, lo = 0] = [relativeLuminance(a), relativeLuminance(b)].sort((x, y) => y - x);
   return (hi + 0.05) / (lo + 0.05);
 }
 
@@ -71,7 +70,7 @@ for (const [themeName, tokens] of Object.entries(themes)) {
       test(`${themeName}: ${text} on ${background} meets WCAG AA (>= ${AA_NORMAL_TEXT}:1)`, () => {
         assert.ok(tokens[text], `${text} missing from ${themeName} theme`);
         assert.ok(tokens[background], `${background} missing from ${themeName} theme`);
-        const ratio = contrastRatio(tokens[text], tokens[background]);
+        const ratio = contrastRatio(String(tokens[text]), String(tokens[background]));
         assert.ok(
           ratio >= AA_NORMAL_TEXT,
           `${themeName} ${text} ${tokens[text]} on ${background} ${tokens[background]} = ${ratio.toFixed(2)}:1`,

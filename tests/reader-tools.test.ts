@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 
 // Wave 2026-11-21-4 F2 (copy link) + F3 (reader text size): both client-only,
 // opt-in per click, nothing stored server-side.
@@ -30,16 +29,16 @@ import {
   TEXT_SIZES, TEXT_SIZE_STORAGE_KEY, applyTextSize, createTextSizePicker, normalizeTextSize, readTextSize,
 } from "#client/text-size.js";
 
-import { makeFakeDocument, findByClass } from "./helpers/fake-dom.ts";
+import { asFake, makeFakeDocument, findByClass } from "./helpers/fake-dom.ts";
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
 const fakeDocument = makeFakeDocument({ documentElement: { dataset: {} } });
-const memoryStorage = (seed = {}) => {
-  const data = new Map(Object.entries(seed));
+const memoryStorage = (seed: Record<string, string> = {}) => {
+  const data = new Map<string, string>(Object.entries(seed));
   return {
-    getItem: (key) => (data.has(key) ? data.get(key) : null),
-    setItem: (key, value) => { data.set(key, String(value)); },
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: unknown) => { data.set(key, String(value)); },
     data,
   };
 };
@@ -59,12 +58,12 @@ test("postPermalink builds an absolute same-origin /posts/<id> link from numeric
 });
 
 test("copy-link button writes the permalink and announces it in a polite status", async () => {
-  const written = [];
-  const timers = [];
+  const written: string[] = [];
+  const timers: [() => void, number][] = [];
   const wrap = createCopyLinkButton(fakeDocument, 42, {
     origin: "https://wempos-forum.com",
-    clipboard: { writeText: async (text) => { written.push(text); } },
-    schedule: (fn, ms) => timers.push([fn, ms]),
+    clipboard: { writeText: async (text: string) => { written.push(text); } },
+    schedule: (fn: () => void, ms: number) => timers.push([fn, ms]),
   });
   const button = findByClass(wrap, "copy-link");
   assert.equal(button.type, "button");
@@ -75,8 +74,10 @@ test("copy-link button writes the permalink and announces it in a polite status"
   assert.ok(status, "a status node is painted");
   assert.equal(status.getAttribute("role"), "status");
   assert.ok(status.textContent.length > 0);
-  assert.equal(timers[0][1], COPIED_STATUS_MS);
-  timers[0][0]();
+  const [timer] = timers;
+  assert.ok(timer);
+  assert.equal(timer[1], COPIED_STATUS_MS);
+  timer[0]();
   assert.equal(status.textContent, "", "the status clears itself");
 });
 
@@ -112,7 +113,7 @@ test("normalizeTextSize accepts the three sizes and folds everything else to def
 test("readTextSize/applyTextSize survive blocked storage and paint data-text-size", () => {
   assert.equal(readTextSize(throwingStorage), "default");
   assert.equal(readTextSize(memoryStorage({ [TEXT_SIZE_STORAGE_KEY]: "larger" })), "larger");
-  const doc = { documentElement: { dataset: {} } };
+  const doc = { documentElement: { dataset: {} as Record<string, string> } };
   applyTextSize(doc, "large");
   assert.equal(doc.documentElement.dataset.textSize, "large");
   applyTextSize(doc, "bogus");
@@ -121,9 +122,10 @@ test("readTextSize/applyTextSize survive blocked storage and paint data-text-siz
 
 test("the picker shows the stored size, and a change stores + applies it", async () => {
   const storage = memoryStorage({ [TEXT_SIZE_STORAGE_KEY]: "large" });
-  const doc = { ...fakeDocument, documentElement: { dataset: {} } };
+  const doc = { ...fakeDocument, documentElement: { dataset: {} as Record<string, string> } };
   const picker = createTextSizePicker(doc, storage);
-  const select = Array.from(picker.children).find((child) => child.tagName === "SELECT");
+  const select = [...asFake(picker).children].find((child) => child.tagName === "SELECT");
+  assert.ok(select);
   assert.equal(select.children.length, 3);
   assert.equal(select.value, "large");
   select.value = "larger";

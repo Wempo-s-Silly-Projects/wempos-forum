@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 5.3 F2: opt-in unread count in the browser tab title. A device pref
 // (stored only in this browser), off by default, no network call.
 import { test } from "node:test";
@@ -31,13 +30,13 @@ import {
 import { t } from "#client/i18n.js";
 import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
 
-const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const SITE = "Wempo's Forum";
-const memoryStorage = (seed = {}) => {
-  const data = new Map(Object.entries(seed));
+const memoryStorage = (seed: Record<string, string> = {}) => {
+  const data = new Map<string, string>(Object.entries(seed));
   return {
-    getItem: (key) => (data.has(key) ? data.get(key) : null),
-    setItem: (key, value) => { data.set(key, String(value)); },
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: unknown) => { data.set(key, String(value)); },
     data,
   };
 };
@@ -45,7 +44,7 @@ const throwingStorage = {
   getItem() { throw new Error("blocked"); },
   setItem() { throw new Error("blocked"); },
 };
-const docWithTitle = (title) => ({ ...makeFakeDocument(), title });
+const docWithTitle = (title: string) => ({ ...makeFakeDocument(), title });
 
 test("titleWithUnread prefixes the count, caps at 99+, and never stacks prefixes", () => {
   assert.equal(titleWithUnread(SITE, 3), "(3) " + SITE);
@@ -93,7 +92,7 @@ test("toggle: a labelled checkbox, unchecked by default, that saves and retitles
   assert.ok(toggle instanceof FakeNode);
   assert.equal(toggle.tagName, "LABEL");
   assert.equal(toggle.className, "tab-unread-pref");
-  const box = toggle.children[0];
+  const box = toggle.children[0] as FakeNode;
   assert.equal(box.tagName, "INPUT");
   assert.equal(box.type, "checkbox");
   assert.equal(box.checked, false);
@@ -113,7 +112,7 @@ test("toggle: a labelled checkbox, unchecked by default, that saves and retitles
 test("toggle survives blocked storage: the choice still applies to this page view", async () => {
   const doc = docWithTitle(SITE);
   const toggle = createTabUnreadToggle(doc, throwingStorage, () => 2);
-  const box = toggle.children[0];
+  const box = toggle.children[0] as FakeNode;
   box.checked = true;
   await box.fire("change");
   assert.equal(doc.title, "(2) " + SITE);

@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 5.45 security review of v5.41-v5.44 (docs/security-reviews/
 // 2026-11-22-v5.41-v5.44.md). No CRITICAL or HIGH finding: these pins lock
 // behaviour the review verified by hand, plus the MEDIUM slow-mode
@@ -26,7 +25,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
-import { makeEnv } from "./helpers/d1.ts";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { call, forgeSession, now, seedPost, seedUser } from "./helpers/seed.ts";
 import { D1_MAX_BOUND_PARAMS, FEED_PAGE_SIZE } from "../constants.ts";
 import { SLOW_MODE_CHECK_SQL } from "../api/admin-tools.ts";
@@ -42,35 +41,35 @@ async function world() {
     bob: await seedUser(db, { username: "bob" }),
   };
   const root = seedPost(db, { authorId: id.alice, body: "alice's thread" });
-  const session = (name) => forgeSession(db, id[name]);
+  const session = (name: keyof typeof id) => forgeSession(db, id[name]);
   return { env, db, id, root, session };
 }
 
-function spyBinds(env) {
+function spyBinds(env: TestEnv) {
   const real = env.FORUM_DB;
-  const counts = [];
+  const counts: number[] = [];
   const db = {
-    prepare(sql) {
+    prepare(sql: string) {
       const statement = real.prepare(sql);
       const bind = statement.bind.bind(statement);
-      statement.bind = (...values) => {
+      statement.bind = (...values: unknown[]) => {
         counts.push(values.length);
         return bind(...values);
       };
       return statement;
     },
-    batch: (statements) => real.batch(statements),
-    exec: (sql) => real.exec(sql),
+    batch: (statements: D1PreparedStatement[]) => real.batch(statements),
+    exec: (sql: string) => real.exec(sql),
   };
-  return { env: { ...env, FORUM_DB: db }, counts };
+  return { env: { ...env, FORUM_DB: db as unknown as D1Database }, counts };
 }
 
-const sourceFiles = (dir) => readdirSync(new URL(dir, import.meta.url), { recursive: true })
+const sourceFiles = (dir: string) => readdirSync(new URL(dir, import.meta.url), { recursive: true })
   .map(String)
   .filter((name) => /\.(m?js|ts)$/.test(name) && !name.startsWith("vendor"))
   .map((name) => dir + name);
 
-const count = (db, sql) => Number(db.prepare("SELECT COUNT(*) AS n FROM " + sql).get().n);
+const count = (db: TestEnv["__sqlite"], sql: string) => Number(db.prepare("SELECT COUNT(*) AS n FROM " + sql).get()?.n);
 
 test("staff notes: member_notes is read only by api/admin-tools.ts (no member-facing join)", () => {
   const files = [...sourceFiles("../api/"), ...sourceFiles("../public/js/"), "../worker.ts", "../constants.ts"];
@@ -118,7 +117,7 @@ test("tag listing: a blocking member's full page with a cursor stays under D1_MA
   const spied = spyBinds(w.env);
   const res = await call(spied.env, "/api/tags/alpha/posts?before=999999", { session: w.session("bob") });
   assert.equal(res.status, 200);
-  assert.equal((await res.json()).threads.length, FEED_PAGE_SIZE);
+  assert.equal(((await res.json()) as { threads: unknown[] }).threads.length, FEED_PAGE_SIZE);
   assert.ok(spied.counts.length > 0);
   for (const n of spied.counts) assert.ok(n < D1_MAX_BOUND_PARAMS, "binds " + n);
 });
@@ -134,12 +133,12 @@ test("tag page head: a staff label with markup is escaped in <title> and meta ta
 
 test("DM reactions: a non-participant's 404 is byte-identical to a missing message's 404", async () => {
   const w = await world();
-  const [a, b] = [w.id.alice, w.id.bob].sort((x, y) => x - y);
+  const [a = 0, b = 0] = [w.id.alice, w.id.bob].sort((x, y) => x - y);
   const thread = Number(w.db.prepare("INSERT INTO dm_threads (user_a, user_b, created_at) VALUES (?, ?, ?)")
     .run(a, b, now()).lastInsertRowid);
   const message = Number(w.db.prepare("INSERT INTO dm_messages (thread_id, user_id, body, created_at) VALUES (?, ?, 'hi', ?)")
     .run(thread, w.id.alice, now()).lastInsertRowid);
-  const put = (messageId) => call(w.env, "/api/dm/messages/" + messageId + "/reaction",
+  const put = (messageId: number) => call(w.env, "/api/dm/messages/" + messageId + "/reaction",
     { method: "PUT", body: { value: "like" }, session: w.session("boss") });
   const real = await put(message);
   const missing = await put(message + 1000);
@@ -155,22 +154,22 @@ test("DM reactions: a non-participant's 404 is byte-identical to a missing messa
 // earlier reply already sits inside the cooldown.
 // v5.54: only the FIRST check read is stale (the early fast-path read raced);
 // a later read sees the committed reply, as it would in production.
-function staleSlowModeCheck(env) {
+function staleSlowModeCheck(env: TestEnv): TestEnv {
   const real = env.FORUM_DB;
   let stale = true;
   return {
     ...env,
     FORUM_DB: {
-      prepare(sql) {
+      prepare(sql: string) {
         if (sql === SLOW_MODE_CHECK_SQL && stale) {
           stale = false;
           return { bind: () => ({ first: async () => null }) };
         }
         return real.prepare(sql);
       },
-      batch: (statements) => real.batch(statements),
-      exec: (sql) => real.exec(sql),
-    },
+      batch: (statements: D1PreparedStatement[]) => real.batch(statements),
+      exec: (sql: string) => real.exec(sql),
+    } as unknown as D1Database,
   };
 }
 
@@ -179,10 +178,10 @@ test("slow mode: a reply whose cooldown check read stale is still refused", asyn
   const w = await world();
   w.db.prepare("INSERT INTO thread_slowmode (post_id, seconds, set_by, set_at) VALUES (?, 900, ?, ?)").run(w.root, w.id.boss, now());
   const bob = w.session("bob");
-  const send = (env, i) => call(env, "/api/posts/" + w.root + "/replies", { method: "POST", body: { body: "burst " + i }, session: bob });
+  const send = (env: TestEnv, i: number) => call(env, "/api/posts/" + w.root + "/replies", { method: "POST", body: { body: "burst " + i }, session: bob });
   assert.equal((await send(w.env, 0)).status, 201);
   const raced = await send(staleSlowModeCheck(w.env), 1);
   assert.equal(count(w.db, "posts WHERE body LIKE 'burst %'"), 1);
   assert.equal(raced.status, 429);
-  assert.equal((await raced.json()).code, "slow_mode");
+  assert.equal(((await raced.json()) as { code?: string }).code, "slow_mode");
 });

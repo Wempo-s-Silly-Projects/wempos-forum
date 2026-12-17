@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Batch K item 1: the one api() wrapper retries idempotent requests with
 // backoff on network errors and 5xx, never a plain POST, and a small limiter
 // caps concurrency for batched reads. p-retry/p-limit import bare package
@@ -29,25 +28,30 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as constants from "../constants.ts";
 import { api, apiBatch, setRetrySleep } from "#client/api.js";
+import { setGlobal } from "./helpers/globals.ts";
 import {
   API_BATCH_CONCURRENCY, API_RETRY_ATTEMPTS, API_RETRY_BASE_DELAY_MS, API_RETRY_FACTOR,
   backoffDelay, createLimit, isRetryableMethod,
 } from "#client/request-retry.js";
 
-const sleeps = [];
+const sleeps: number[] = [];
+// What a rejected api() call carries, read off an unknown rejection.
+const failure = (error: unknown) => error as { status?: number; name?: string; message?: string };
 setRetrySleep(async (ms) => { sleeps.push(ms); });
 
-const jsonResponse = (status, body) =>
+const jsonResponse = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
-function scriptFetch(steps) {
-  const calls = [];
-  globalThis.fetch = async (path, init) => {
-    calls.push({ path, method: init.method });
+type FetchStep = Error | (() => Response | Promise<Response>);
+function scriptFetch(steps: readonly FetchStep[]) {
+  const calls: { path: unknown; method: string | undefined }[] = [];
+  setGlobal("fetch", async (path: unknown, init?: RequestInit) => {
+    calls.push({ path, method: init?.method });
     const step = steps[Math.min(calls.length - 1, steps.length - 1)];
+    if (step === undefined) throw new Error("no scripted fetch step");
     if (step instanceof Error) throw step;
     return step();
-  };
+  });
   sleeps.length = 0;
   return calls;
 }
@@ -82,7 +86,7 @@ test("a GET that hits a network error is retried with backoff and then succeeds"
 
 test("a GET that keeps answering 5xx stops after the retry budget and surfaces the server error", async () => {
   const calls = scriptFetch([() => jsonResponse(503, { error: "Busy" })]);
-  await assert.rejects(api("/api/posts"), (error) => error.status === 503 && /Busy/.test(error.message));
+  await assert.rejects(api("/api/posts"), (error) => failure(error).status === 503 && /Busy/.test(String(failure(error).message)));
   assert.equal(calls.length, API_RETRY_ATTEMPTS + 1);
   assert.deepEqual(sleeps, Array.from({ length: API_RETRY_ATTEMPTS }, (_, attempt) => backoffDelay(attempt)));
 });
@@ -92,7 +96,7 @@ test("a plain POST is never retried, on a network error or on a 5xx", async () =
   await assert.rejects(api("/api/posts", { method: "POST", body: { body: "hi" } }), /Failed to fetch/);
   assert.equal(calls.length, 1);
   calls = scriptFetch([() => jsonResponse(502, { error: "Bad gateway" }), () => jsonResponse(200, {})]);
-  await assert.rejects(api("/api/posts", { method: "POST", body: {} }), (error) => error.status === 502);
+  await assert.rejects(api("/api/posts", { method: "POST", body: {} }), (error) => failure(error).status === 502);
   assert.equal(calls.length, 1);
   assert.deepEqual(sleeps, []);
 });
@@ -108,10 +112,10 @@ test("a POST carrying an idempotency key, or marked idempotent, is retried", asy
 
 test("4xx answers, aborted requests and retry:false are never retried", async () => {
   let calls = scriptFetch([() => jsonResponse(404, { error: "Missing" })]);
-  await assert.rejects(api("/api/posts/1"), (error) => error.status === 404);
+  await assert.rejects(api("/api/posts/1"), (error) => failure(error).status === 404);
   assert.equal(calls.length, 1);
   calls = scriptFetch([new DOMException("aborted", "AbortError"), () => jsonResponse(200, {})]);
-  await assert.rejects(api("/api/posts"), (error) => error.name === "AbortError");
+  await assert.rejects(api("/api/posts"), (error) => failure(error).name === "AbortError");
   assert.equal(calls.length, 1);
   calls = scriptFetch([new TypeError("Failed to fetch"), () => jsonResponse(200, {})]);
   await assert.rejects(api("/api/version", { retry: false }), /Failed to fetch/);
@@ -129,7 +133,7 @@ test("createLimit never runs more than its concurrency at once and keeps results
   const limit = createLimit(2);
   let active = 0;
   let peak = 0;
-  const job = (value) => limit(async () => {
+  const job = (value: number) => limit(async () => {
     active += 1;
     peak = Math.max(peak, active);
     await new Promise((resolve) => setImmediate(resolve));
@@ -145,17 +149,17 @@ test("createLimit never runs more than its concurrency at once and keeps results
 test("apiBatch settles every request through the limiter, in order", async () => {
   let active = 0;
   let peak = 0;
-  globalThis.fetch = async (path) => {
+  setGlobal("fetch", async (path: string) => {
     active += 1;
     peak = Math.max(peak, active);
     await new Promise((resolve) => setImmediate(resolve));
     active -= 1;
     return path.endsWith("/bad") ? jsonResponse(404, { error: "nope" }) : jsonResponse(200, { path });
-  };
+  });
   const paths = Array.from({ length: 9 }, (_, index) => `/api/x/${index}`).concat("/api/x/bad");
   const results = await apiBatch(paths.map((path) => [path]));
   assert.equal(results.length, paths.length);
   assert.deepEqual(results[0], { status: "fulfilled", value: { path: "/api/x/0" } });
-  assert.equal(results.at(-1).status, "rejected");
+  assert.equal(results.at(-1)?.status, "rejected");
   assert.ok(peak <= API_BATCH_CONCURRENCY, `peak ${peak}`);
 });

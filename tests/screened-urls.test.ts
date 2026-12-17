@@ -18,28 +18,28 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Screened links (Discourse-parity F7): off-by-default module, staff-only
 // list, matches counted and logged per entry, "flag" files one AutoMod
 // report, "watch" never does, staff authors are never flagged, and a post
 // is never blocked or hidden.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makeEnv } from "./helpers/d1.ts";
-import { call, forgeSession, seedPost, seedUser } from "./helpers/seed.ts";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
+import { call, forgeSession, seedPost, seedUser, type ForgedSession } from "./helpers/seed.ts";
 import { cleanEntry, entryMatches, linksIn, screenPost } from "../api/screened-urls.ts";
-import { makeFakeDocument } from "./helpers/fake-dom.ts";
+import { asFake, makeFakeDocument } from "./helpers/fake-dom.ts";
 import { createScreenedUrlsPanel } from "#client/desk/screened-urls.js";
 
 let counter = 0;
-async function person(env, role = "member") {
+type Who = { session: ForgedSession };
+async function person(env: TestEnv, role = "member") {
   counter += 1;
   const id = await seedUser(env.__sqlite, { username: "su" + role.slice(0, 3) + counter, role });
   return { id, session: forgeSession(env.__sqlite, id) };
 }
 const PATH = "/api/admin/screened-urls";
-const add = (env, who, body) => call(env, PATH, { method: "POST", session: who.session, body });
-const reports = (env, postId) => env.__sqlite
+const add = (env: TestEnv, who: Who, body: unknown) => call(env, PATH, { method: "POST", session: who.session, body });
+const reports = (env: TestEnv, postId: number) => env.__sqlite
   .prepare("SELECT reason FROM automod_actions WHERE action = 'report' AND target_type = 'post' AND target_id = ?").all(postId);
 
 async function setup({ on = true } = {}) {
@@ -95,10 +95,10 @@ test("add, list, refuse duplicates and bad actions, delete", async () => {
   assert.equal((await add(env, owner, { url: "SPAM.example" })).status, 409);
   assert.equal((await add(env, owner, { url: "other.example", action: "block" })).status, 400);
   assert.equal((await add(env, owner, { url: "not a link" })).status, 400);
-  const listed = await (await call(env, PATH, { session: owner.session })).json();
+  const listed = (await (await call(env, PATH, { session: owner.session })).json()) as { entries: { url: string; action: string; matches: number }[] };
   assert.deepEqual(listed.entries.map((entry) => [entry.url, entry.action, entry.matches]), [["spam.example", "flag", 0]]);
   assert.equal((await call(env, PATH + "?url=spam.example", { method: "DELETE", session: owner.session })).status, 200);
-  assert.equal((await (await call(env, PATH, { session: owner.session })).json()).entries.length, 0);
+  assert.equal(((await (await call(env, PATH, { session: owner.session })).json()) as { entries: unknown[] }).entries.length, 0);
 });
 
 test("watch only counts and logs; it never files a report", async () => {
@@ -109,7 +109,8 @@ test("watch only counts and logs; it never files a report", async () => {
   const postId = seedPost(env.__sqlite, { authorId: member.id, body });
   assert.deepEqual(await screenPost(env, { postId, body }), { matched: ["spam.example"], flagged: false });
   assert.equal(reports(env, postId).length, 0);
-  const [entry] = (await (await call(env, PATH, { session: owner.session })).json()).entries;
+  const [entry] = ((await (await call(env, PATH, { session: owner.session })).json()) as { entries: { matches: number; recent: Record<string, unknown>[] }[] }).entries;
+  assert.ok(entry);
   assert.equal(entry.matches, 1);
   assert.equal(entry.recent.length, 1);
   assert.deepEqual({ ...entry.recent[0], at: undefined }, { link: "spam.example/now", postId, authorId: member.id, at: undefined, reported: false });
@@ -125,8 +126,9 @@ test("flag files one AutoMod report per post; the post stays up", async () => {
   assert.equal((await screenPost(env, { postId, body })).flagged, false);
   assert.deepEqual(reports(env, postId).map((row) => row.reason), ["Screened link: spam.example"]);
   const post = env.__sqlite.prepare("SELECT visibility FROM posts WHERE id = ?").get(postId);
-  assert.equal(post.visibility, "public");
-  const [entry] = (await (await call(env, PATH, { session: owner.session })).json()).entries;
+  assert.equal(post?.visibility, "public");
+  const [entry] = ((await (await call(env, PATH, { session: owner.session })).json()) as { entries: { matches: number; recent: Record<string, unknown>[] }[] }).entries;
+  assert.ok(entry);
   assert.equal(entry.matches, 2);
   assert.deepEqual(entry.recent.map((match) => match.reported), [false, true]);
 });
@@ -150,16 +152,17 @@ test("a real post with a screened link is still created", async () => {
 
 test("desk panel lists entries with their action and recent matches (textContent only)", async () => {
   const document = makeFakeDocument();
-  const calls = [];
-  const request = async (path, options) => {
+  const calls: [string, string][] = [];
+  const request = async (path: string, options?: { method?: string }) => {
     calls.push([path, options?.method ?? "GET"]);
     return { entries: [{ url: "spam.example", action: "flag", matches: 1, recent: [{ link: "spam.example/<b>", postId: 7, at: null, reported: true }] }] };
   };
   const panel = createScreenedUrlsPanel(document, request);
   await panel.ready;
-  const list = panel.querySelector(".permalinks-list");
+  const list = asFake(panel).querySelector(".permalinks-list");
+  assert.ok(list);
   assert.ok(list.textContent.includes("spam.example"));
   assert.ok(list.textContent.includes("spam.example/<b>"));
-  assert.equal(list.querySelector("a").href, "/posts/7");
+  assert.equal(list.querySelector("a")?.href, "/posts/7");
   assert.deepEqual(calls[0], ["/api/admin/screened-urls", "GET"]);
 });

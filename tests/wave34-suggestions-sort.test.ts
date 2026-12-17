@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 2026-11-21-34 F1 (bug): /api/posts?board=suggestions went down the
 // activity-order branch (the route always passed byActivity), so the
 // vote-score sort never ran and the score cursor was read by the activity
@@ -27,30 +26,33 @@
 // with the exact same root visibility clauses as every other feed.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makeEnv } from "./helpers/d1.ts";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { call, forgeSession, now, seedBan, seedPost, seedUser } from "./helpers/seed.ts";
 import { FEED_PAGE_SIZE } from "../constants.ts";
 
 const EXTRA = 7;
 
-async function seedVoters(db, count) {
-  const ids = [];
+type Db = TestEnv["__sqlite"];
+interface FeedPage { posts: { id: number }[]; nextBefore: string | null }
+const page = async (res: Response) => (await res.json()) as FeedPage;
+async function seedVoters(db: Db, count: number) {
+  const ids: number[] = [];
   for (let i = 0; i < count; i += 1) ids.push(await seedUser(db, { username: "voter" + i }));
   return ids;
 }
 
-function react(db, postId, userId, value) {
+function react(db: Db, postId: number, userId: number, value: string) {
   db.prepare("INSERT INTO reactions (post_id, user_id, value, created_at) VALUES (?, ?, ?, ?)")
     .run(postId, userId, value, now());
 }
 
-function vote(db, postId, voters, net) {
+function vote(db: Db, postId: number, voters: number[], net: number) {
   const value = net >= 0 ? "like" : "dislike";
-  for (let i = 0; i < Math.abs(net); i += 1) react(db, postId, voters[i], value);
+  for (const voter of voters.slice(0, Math.abs(net))) react(db, postId, voter, value);
 }
 
-const suggestion = (db, authorId, body) => seedPost(db, { authorId, body, board: "suggestions" });
-const ids = (body) => body.posts.map((post) => post.id);
+const suggestion = (db: Db, authorId: number, body: string) => seedPost(db, { authorId, body, board: "suggestions" });
+const ids = (body: FeedPage) => body.posts.map((post) => post.id);
 
 test("a well-liked older suggestion sorts above a newer one", async () => {
   const env = makeEnv();
@@ -64,11 +66,11 @@ test("a well-liked older suggestion sorts above a newer one", async () => {
   vote(db, old, voters, 3);
   vote(db, mid, voters, 1);
   vote(db, disliked, voters, -2);
-  react(db, mid, voters[3], "dislike");
-  react(db, mid, voters[2], "like");
+  react(db, mid, Number(voters[3]), "dislike");
+  react(db, mid, Number(voters[2]), "like");
   const res = await call(env, "/api/posts?board=suggestions");
   assert.equal(res.status, 200);
-  const body = await res.json();
+  const body = await page(res);
   // old +3, mid (1 like + 1 like + 1 dislike) = +1, fresh 0, disliked -2.
   assert.deepEqual(ids(body), [old, mid, fresh, disliked]);
   assert.equal(body.nextBefore, null);
@@ -84,8 +86,8 @@ test("equal scores break ties by newest id first, deterministically", async () =
   const c = suggestion(db, author, "c");
   vote(db, a, voters, 2);
   vote(db, c, voters, 2);
-  const first = ids(await (await call(env, "/api/posts?board=suggestions")).json());
-  const second = ids(await (await call(env, "/api/posts?board=suggestions")).json());
+  const first = ids(await page(await call(env, "/api/posts?board=suggestions")));
+  const second = ids(await page(await call(env, "/api/posts?board=suggestions")));
   assert.deepEqual(first, [c, a, b]);
   assert.deepEqual(second, first);
 });
@@ -95,7 +97,7 @@ test("paging by the score cursor has no duplicates and no gaps", async () => {
   const db = env.__sqlite;
   const author = await seedUser(db, { username: "author" });
   const voters = await seedVoters(db, 4);
-  const expected = [];
+  const expected: { id: number; net: number }[] = [];
   for (let i = 0; i < FEED_PAGE_SIZE + EXTRA; i += 1) {
     const id = suggestion(db, author, "s" + i);
     const net = (i % 5) - 2; // -2..+2: many ties straddle the page edge
@@ -103,12 +105,12 @@ test("paging by the score cursor has no duplicates and no gaps", async () => {
     expected.push({ id, net });
   }
   expected.sort((x, y) => y.net - x.net || y.id - x.id);
-  const page1 = await (await call(env, "/api/posts?board=suggestions")).json();
+  const page1 = await page(await call(env, "/api/posts?board=suggestions"));
   assert.equal(page1.posts.length, FEED_PAGE_SIZE);
-  assert.match(page1.nextBefore, /^-?[0-9]+_[0-9]+$/);
+  assert.match(String(page1.nextBefore), /^-?[0-9]+_[0-9]+$/);
   const res2 = await call(env, "/api/posts?board=suggestions&before=" + page1.nextBefore);
   assert.equal(res2.status, 200);
-  const page2 = await res2.json();
+  const page2 = await page(res2);
   assert.equal(page2.posts.length, EXTRA);
   assert.equal(page2.nextBefore, null);
   const walked = [...ids(page1), ...ids(page2)];
@@ -141,7 +143,7 @@ test("score sort keeps every visibility clause: hidden, banned, blocked stay out
   seedBan(db, banned);
   seedBan(db, lapsed, -60);
   db.prepare("INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?)").run(blocked, viewer, now());
-  const anon = ids(await (await call(env, "/api/posts?board=suggestions")).json());
+  const anon = ids(await page(await call(env, "/api/posts?board=suggestions")));
   assert.deepEqual(anon, [fromBlocked, fromLapsed, shown]);
   const session = forgeSession(db, viewer);
   const member = ids(await (await call(env, "/api/posts?board=suggestions", { session })).json());
@@ -159,6 +161,6 @@ test("unanswered=1 on Suggestions keeps the score order", async () => {
   vote(db, low, voters, 1);
   vote(db, high, voters, 2);
   seedPost(db, { authorId: author, body: "reply", parentId: answered });
-  const body = await (await call(env, "/api/posts?board=suggestions&unanswered=1")).json();
+  const body = await page(await call(env, "/api/posts?board=suggestions&unanswered=1"));
   assert.deepEqual(ids(body), [high, low]);
 });
