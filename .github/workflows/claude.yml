@@ -13,6 +13,12 @@ on:
 # Each job asks for exactly the scopes it needs; nothing else gets a token.
 permissions: {}
 
+concurrency:
+  # One run per issue/PR, queued, never cancelled: a shared group would drop
+  # all but the newest waiting @claude request.
+  group: ${{ github.workflow }}-${{ github.event.issue.number || github.event.pull_request.number }}
+  cancel-in-progress: false
+
 jobs:
   claude:
     if: |
@@ -21,6 +27,7 @@ jobs:
       (github.event_name == 'pull_request_review' && contains(github.event.review.body, '@claude')) ||
       (github.event_name == 'issues' && (contains(github.event.issue.body, '@claude') || contains(github.event.issue.title, '@claude')))
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
       pull-requests: read

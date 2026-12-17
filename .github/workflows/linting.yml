@@ -39,6 +39,13 @@ jobs:
       - name: pnpm install
         run: pnpm install --frozen-lockfile --config.trust-lockfile=false
 
+      - name: pnpm matches package.json packageManager
+        run: |
+          want=$(node -p "require('./package.json').packageManager.replace(/^pnpm@/, '')")
+          have=$(pnpm --version)
+          echo "packageManager pnpm@$want, running pnpm@$have"
+          test "$want" = "$have"
+
       - name: ESLint
         if: ${{ !cancelled() }}
         run: pnpm lint:js
@@ -52,4 +59,6 @@ jobs:
 
       - name: English locale and translation keys
         if: ${{ !cancelled() }}
-        run: node --test tests/i18n.test.mjs
+        # The test imports browser modules that load libraries from the
+        # git-ignored public/js/vendor cache, so fill it first (as `pnpm test` does).
+        run: pnpm vendor:fetch && node --test tests/i18n.test.mjs
