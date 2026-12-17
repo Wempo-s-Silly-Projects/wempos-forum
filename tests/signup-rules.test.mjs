@@ -51,7 +51,7 @@ async function setup(settings = {}) {
 const IP = "203.0.113.7";
 const register = (env, username, password, ip = IP) => call(env, "/api/auth/register", {
   method: "POST", session: forgeSession(env.__sqlite, null),
-  headers: { "CF-Connecting-IP": ip }, body: { username, password },
+  headers: { "CF-Connecting-IP": ip }, body: { username, password, consent: { agree: true } },
 });
 const accountCount = (env, prefix) =>
   env.__sqlite.prepare("SELECT COUNT(*) AS n FROM users WHERE username_key LIKE ?").get(prefix + "%").n;

@@ -33,6 +33,7 @@ import { FORUM_SIGN_IN_PATH, wempoAccountsSignInUrl } from "../sso.js";
 import { passkeySignInButton } from "../passkeys.js";
 import { attachStrengthMeter } from "../password-strength.js";
 import { siteSetting } from "../site-settings.js";
+import { readSignupConsentForm, signupConsentSection } from "../signup-consent.js";
 
 // The home route's guest rung: a short door panel that sends people to the
 // forum's own sign-in page. A registered passkey signs in right here.
@@ -110,6 +111,9 @@ function signUpPanel() {
       minLength: siteSetting("min_password_length"), maxLength: 128,
     }),
   ], t("join.signUp")));
+  // Consent boxes, split by visitor country (signup-consent.js).
+  const signUpForm = panel.querySelector('form[data-form="signup"]');
+  signUpForm?.querySelector('button[type="submit"]')?.before(signupConsentSection(document));
   const passwordInput = panel.querySelector("#signup-password");
   if (passwordInput) attachStrengthMeter(document, passwordInput);
   return panel;
@@ -172,6 +176,7 @@ async function submitSignUp(form, text) {
     body: {
       username: text("username"), password: text("password"),
       ...(inviteOnly() ? { inviteCode: text("inviteCode") } : {}),
+      consent: readSignupConsentForm(form),
     },
   }));
 }

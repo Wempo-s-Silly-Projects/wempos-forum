@@ -50,6 +50,7 @@ import { normalizeTotpAlgorithm } from "./core/totp.mjs";
 import { readProfileHeader } from "./profiles.mjs";
 import { readPronouns } from "./pronouns.mjs";
 import { EXPORT_SECTION_CAPS } from "../constants.mjs";
+import { readSignupConsentRecord } from "./core/signup-consent.mjs";
 
 
 const EXPORT_FORMAT = "wempos-forum-export";
@@ -220,6 +221,8 @@ export async function buildExport(env, userId) {
     truncated,
     profile,
     settings,
+    // What the member agreed to at sign-up (0107); null for older accounts.
+    signupConsent: await readSignupConsentRecord(db, userId),
     ...sections,
   };
 }
