@@ -269,6 +269,13 @@ export const SETTINGS = Object.freeze([
     choices: Object.freeze(["staff", "members"]), default: "staff",
     labelKey: "siteSettings.label.selfWikiGroups", descriptionKey: "siteSettings.desc.selfWikiGroups", public: true,
   }),
+  // Discourse post_voting_undo_vote_action_window (C3, the
+  // discourse-post-voting module): minutes a vote can be taken back or
+  // flipped; 0 makes votes final at once. api/post-votes.ts checks it.
+  setting({
+    key: "post_voting_undo_vote_action_window", category: "posting", type: SETTING_TYPES.INT, default: 10, min: 0, max: 1440,
+    labelKey: "siteSettings.label.postVotingUndoWindow", descriptionKey: "siteSettings.desc.postVotingUndoWindow",
+  }),
   // Discourse discourse_reactions_enabled_reactions and
   // discourse_reactions_reaction_for_like (C5, the discourse-reactions
   // module): the emoji people can react with (Unicode only, up to 10,

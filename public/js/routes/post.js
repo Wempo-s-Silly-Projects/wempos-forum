@@ -60,6 +60,7 @@ import { attachEmojiReactions } from "../emoji-reactions.js";
 import { attachSolvedControls } from "../solved.js";
 import { attachWikiControls } from "../wiki-posts.js";
 import { attachBookmarkReminders } from "../bookmark-reminders.js";
+import { attachPostVotes } from "../post-votes.js";
 import { canReplyToThread, createThreadLockNote, createThreadLockReason, stripReplyControls, threadLockPath } from "../thread-lock.js";
 import { createTagChips, createTagEditor, postTagsPath } from "../tags.js";
 import { createThreadOutline } from "../thread-outline.js";
@@ -190,6 +191,8 @@ async function renderPostRoute(route, context, version) {
   // Wiki posts (A6, module wiki-posts): chips, edit and make/stop wiki buttons.
   attachWikiControls([rootCard, ...(replyList?.children ?? [])], document).catch(() => {});
   attachBookmarkReminders([rootCard, ...(replyList?.children ?? [])], document).catch(() => {});
+  // Post voting (C3, module discourse-post-voting): vote bars + sort toggle.
+  attachPostVotes(rootCard, replyList?.children ?? [], replyList, document).catch(() => {});
   // "New since your last visit" (wave 2026-11-21): local read marks only.
   applyCatchUp(document, post.id, post.replies, replyList, { accountId: state.currentUser?.id });
   if (post.repliesNextBefore) {

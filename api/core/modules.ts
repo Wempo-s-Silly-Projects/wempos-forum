@@ -303,6 +303,13 @@ export const MODULES: readonly ModuleEntry[] = Object.freeze([
     descriptionKey: "modules.desc.bookmarkReminders", default: MODULE_OFF, client: true, optIn: true,
     paths: Object.freeze(["/api/bookmark-reminders"]),
   }),
+  // Discourse's discourse-post-voting plugin (C3): up/down votes on help
+  // board posts and their direct replies, answers sortable by score (0111).
+  entry({
+    id: "discourse-post-voting", category: "posting", labelKey: "modules.label.postVoting",
+    descriptionKey: "modules.desc.postVoting", default: MODULE_OFF, client: true, optIn: true,
+    paths: Object.freeze(["/api/post-votes"]),
+  }),
   // Discourse's discourse-cakeday plugin (C9): a 🎂 on join anniversaries
   // (public/js/cakeday.js; the post payload carries author.cakeday).
   entry({
