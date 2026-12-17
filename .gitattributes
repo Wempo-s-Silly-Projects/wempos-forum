@@ -23,3 +23,7 @@
 # third-party browser libraries don't count toward the language stats.
 pnpm-lock.yaml     linguist-generated=true
 public/js/vendor/** linguist-vendored=true
+
+# Brewfile is Homebrew's Ruby DSL, so GitHub calls it Ruby and CodeQL's default
+# setup then runs a Ruby scan that fails with "No Ruby code found".
+Brewfile linguist-detectable=false

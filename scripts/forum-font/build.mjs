@@ -31,7 +31,6 @@
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -44,16 +43,24 @@ const CACHE = path.join(ROOT, "node_modules/.cache/forum-font");
 const OUT = path.join(ROOT, "public/fonts/forum");
 const SLICE = 2500; // max characters per fallback slice
 
+// Uses the cached copy when it has one. A fresh download is checked against
+// its pinned sha256 before it is cached, so a bad one never sticks around.
 async function download(name, url, sha256) {
   const file = path.join(CACHE, name);
-  if (!existsSync(file)) {
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
-    await writeFile(file, Buffer.from(await res.arrayBuffer()));
+  const check = (bytes) => {
+    const got = createHash("sha256").update(bytes).digest("hex");
+    if (sha256 && got !== sha256) throw new Error(`${name}: sha256 ${got}, pinned ${sha256}`);
+    return bytes;
+  };
+  try {
+    return { file, bytes: check(await readFile(file)) };
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
   }
-  const bytes = await readFile(file);
-  const got = createHash("sha256").update(bytes).digest("hex");
-  if (sha256 && got !== sha256) throw new Error(`${name}: sha256 ${got}, pinned ${sha256}`);
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
+  const bytes = check(Buffer.from(await res.arrayBuffer()));
+  await writeFile(file, bytes, { flag: "wx" });
   return { file, bytes };
 }
 

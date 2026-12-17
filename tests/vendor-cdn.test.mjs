@@ -127,7 +127,7 @@ test("client code names jsDelivr only through vendor-cdn.js, and every /js/vendo
   for (const file of clientFiles()) {
     const source = readFileSync(file, "utf8");
     if (file.endsWith("vendor-cdn.js")) continue;
-    assert.doesNotMatch(source, /cdn\.jsdelivr\.net/, file);
+    assert.ok(!source.includes("cdn.jsdelivr.net"), file);
     for (const [, path] of source.matchAll(/["'`](?:\.\/|\.\.\/|\/js\/)vendor\/([\w@./-]+\.(?:m?js|css|svg|json))["'`]/g)) named.add(path);
   }
   assert.ok(named.size > 40, "the scan finds the vendor references");
