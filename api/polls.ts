@@ -92,7 +92,7 @@ const VIEWER_OPTION_SQL =
   "SELECT option_id FROM poll_votes WHERE poll_id = ? AND user_id = ?";
 
 // Tests pin the poll-read SELECT text (the question column is load-bearing:
-// the payload renders it verbatim — see tests/polls.test.mjs's honest-mapping
+// the payload renders it verbatim — see tests/polls.test.ts's honest-mapping
 // fixture, which mocks ONLY the projected columns).
 export {
   POLL_BY_POST_SQL,

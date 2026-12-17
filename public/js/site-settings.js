@@ -26,7 +26,7 @@
 export const SITE_SETTINGS_META = "site-settings";
 
 // Mirrors the public entries of SETTINGS in api/core/site-settings.ts
-// (pinned equal by tests/site-settings.test.mjs).
+// (pinned equal by tests/site-settings.test.ts).
 export const PUBLIC_SETTING_DEFAULTS = Object.freeze({
   global_notice: "",
   enable_markdown_typographer: false,

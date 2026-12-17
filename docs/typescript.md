@@ -66,7 +66,13 @@ phase lands on `main` (beta) by itself and the tests stay green the whole way.
    `// @ts-nocheck` (its own list, `tests/typescript-nocheck-client.json`,
    checked with `tsconfig.client.json`: DOM types, no Node); burn it down like
    the server's.
-6. **Tests and scripts** move to `.ts`.
+6. **Tests and scripts** move to `.ts`. Step 6a (done): every test and
+   helper is now `tests/**/*.ts`, run straight by `node --test` (Node strips
+   the types). Each not-yet-typed file starts with `// @ts-nocheck` and is
+   listed in `tests/typescript-nocheck-tests.json`; `TESTS_NOCHECK_CAP` in
+   `tests/typescript-nocheck.test.ts` only goes down. Next: 6b moves
+   `scripts/` (deploy-path scripts last), then 6c types the tests, riskiest
+   first (security and build/deploy checks).
 7. **Finish:** zero `@ts-nocheck`, type-aware lint rules, docs updated.
 
 ## Guard rails
@@ -74,11 +80,13 @@ phase lands on `main` (beta) by itself and the tests stay green the whole way.
 - **Suppression manifest.** Every file that still carries `// @ts-nocheck`
   is listed by name. CI fails if the list grows (new files included), and a
   file only comes off the list once it typechecks.
-- **Test discovery** (phase 6, when tests become `.ts`): CI checks how many
-  test files `node --test` ran, so a renamed test can't quietly drop out.
+- **Test discovery** (phase 6a, `tests/typescript-test-discovery.test.ts`):
+  `pnpm test` is plain `node --test`, every top-level test file is a
+  `*.test.ts` that Node's default patterns find, and no helper matches a
+  test pattern, so a renamed test can't quietly drop out.
 - **No silent scans.** Tests that walk `api/` by file extension match `.ts`
   too; phase 2 fixed two that would otherwise have checked nothing.
-- **Browser output check** (phase 4, `tests/client-build.test.mjs`): every
+- **Browser output check** (phase 4, `tests/client-build.test.ts`): every
   source file has exactly one output in `public/js/`, with nothing missing,
   stale or extra, so a hand edit to `public/js` fails the suite. Positions
   match the source, so there are no source maps to drift; the importmap and

@@ -43,7 +43,7 @@ type ConfettiFire = ((options: Record<string, unknown>) => unknown) & { reset?: 
 type ConfettiLib = { create(canvas: HTMLCanvasElement, options: { resize: boolean; useWorker: boolean }): ConfettiFire };
 export type MilestoneResult = "off" | "none" | "seeded" | "same" | "still" | "burst";
 
-// Mirrors constants.ts (pinned equal by tests/batch-m-fun.test.mjs).
+// Mirrors constants.ts (pinned equal by tests/batch-m-fun.test.ts).
 export const FUN_CONFETTI_PARTICLES = 120;
 export const FUN_CONFETTI_CLEANUP_MS = 4000;
 const BADGE_ORDER: readonly string[] = BADGE_TIERS.map((tier) => tier.key);

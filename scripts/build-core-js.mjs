@@ -29,7 +29,7 @@
 //   calls that the floor lacks. Inventory Nov 22: Array#at in 4 files,
 //   Object.hasOwn in 5; URL.parse, URL.canParse, URLSearchParams#size,
 //   two-argument has/delete and String#at are not called.
-//   tests/core-js-polyfill.test.mjs re-checks the list with core-js-compat.
+//   tests/core-js-polyfill.test.ts re-checks the list with core-js-compat.
 //
 // core-js-builder pulls webpack 4, so it is NOT a forum dependency: install
 // it in a folder outside this repo and point the script at it:

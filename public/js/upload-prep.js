@@ -35,7 +35,7 @@ import { t } from "./i18n.js";
 // mode loads the library from a CDN, which would be a third-party request.
 // It is imported lazily, same-origin, only when a photo is actually sent.
 
-// Mirrors constants.ts (pinned equal by tests/upload-safety.test.mjs).
+// Mirrors constants.ts (pinned equal by tests/upload-safety.test.ts).
 export const UPLOAD_MAX_LONG_SIDE = 2560;
 export const UPLOAD_TARGET_MAX_MB = 2;
 export const UPLOAD_AVATAR_TARGET_MAX_MB = 1;

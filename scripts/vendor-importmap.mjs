@@ -21,7 +21,7 @@
 // `node scripts/vendor-importmap.mjs`: rewrites the import map in
 // public/index.html from public/js/vendor-cdn.js, and the CSP hash that admits
 // it (VENDOR_IMPORT_MAP_HASH in constants.ts). Run it after changing a pin;
-// tests/vendor-cdn.test.mjs fails while either is stale.
+// tests/vendor-cdn.test.ts fails while either is stale.
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";

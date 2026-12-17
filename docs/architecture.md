@@ -145,8 +145,8 @@ The newest migrations, and what they add (all create new tables only):
 
 `pnpm test` runs Node's built-in test runner over `tests/`. Server tests run
 the real handlers against an in-memory SQLite database built from
-`migrations/` (`tests/helpers/d1.mjs`, `tests/helpers/seed.mjs`); browser
-modules are tested against a small fake DOM (`tests/helpers/fake-dom.mjs`).
+`migrations/` (`tests/helpers/d1.ts`, `tests/helpers/seed.ts`); browser
+modules are tested against a small fake DOM (`tests/helpers/fake-dom.ts`).
 No browser or network is needed.
 
 Security analysis tools (ESLint, CodeQL, ShellCheck, Gitleaks, pnpm audit,

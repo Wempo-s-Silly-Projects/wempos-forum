@@ -41,7 +41,7 @@ Keep these files when you strip a gag:
 | `public/js/desk/saturday-fools.js` | Owner-only desk switch |
 | `public/styles.css` (`.fools-banner`) | Banner styles |
 | `fools.banner`, `desk.fools.*`, `admin.msg.foolsSaved` | Framework strings |
-| `tests/saturday-fools.test.mjs` | Framework tests (they run with zero gags) |
+| `tests/saturday-fools.test.ts` | Framework tests (they run with zero gags) |
 
 ## (a) How to ADD a gag
 
@@ -88,9 +88,9 @@ Take the Saturday's date, e.g. `2026-12-05`. Write it as `yyyymmdd`
 
 4. **Strings** under `fools.<yyyymmdd>.*` (at least `.name`). Add them to
    **every** file in `public/locales/`, really translated.
-   `tests/i18n.test.mjs` and the no-copy sweep must stay green.
+   `tests/i18n.test.ts` and the no-copy sweep must stay green.
 
-5. **One test** `tests/saturday-fools-<date>.test.mjs`. It should show that
+5. **One test** `tests/saturday-fools-<date>.test.ts`. It should show that
    the gag is picked only on its date, that undo restores the page, that
    accessible names are unchanged, that no listener is added to a form, and
    what happens under reduced motion. Keep the strings and CSS checks too.
@@ -124,7 +124,7 @@ For gag `<date>` = `2026-11-28` (`yyyymmdd` = `20261128`), delete:
 3. The block from `/* saturday-fools:2026-11-28 start */` to
    `/* saturday-fools:2026-11-28 end */` (inclusive) in `public/styles.css`.
 4. Every `fools.20261128.*` key in **all** `public/locales/*.json`.
-5. The test `tests/saturday-fools-2026-11-28.test.mjs`.
+5. The test `tests/saturday-fools-2026-11-28.test.ts`.
 
 Then run `node --test --test-reporter=tap` (`# fail 0`) and `pnpm lint`. The
 framework tests run with zero gags and must stay green. Don't touch any of

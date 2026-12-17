@@ -31,6 +31,8 @@ import tseslint from 'typescript-eslint';
 export default defineConfig([
   globalIgnores([
     'public/js/vendor/**',
+    '.tsbuild/**', // generated declarations from tsc -b (git-ignored)
+    '.remember/**', // local session notes (git-ignored)
     'anubis/build/**',
     'node_modules/**',
     '.wrangler/**',

@@ -5,7 +5,7 @@
 # assets only, never to Worker responses, and doesn't serve the file itself.
 # Keep in step with securityHeaders() in api/core/http-base.mjs (the CSP
 # stays Worker-only: it only matters on documents, which the Worker serves).
-# tests/static-asset-headers.test.mjs fails on drift.
+# tests/static-asset-headers.test.ts fails on drift.
 /*
   X-Content-Type-Options: nosniff
   Strict-Transport-Security: max-age=31536000

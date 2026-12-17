@@ -67,4 +67,4 @@ jobs:
         if: ${{ !cancelled() }}
         # The test imports browser modules that load libraries from the
         # git-ignored public/js/vendor cache, so fill it first (as `pnpm test` does).
-        run: pnpm vendor:fetch && node --test tests/i18n.test.mjs
+        run: pnpm vendor:fetch && node --test tests/i18n.test.ts

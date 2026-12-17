@@ -43,7 +43,7 @@ pre-commit:
       glob: &i18n_glob
         - "public/locales/*.json"
         - "public/js/**/*.js"
-      run: node --test tests/i18n.test.mjs
+      run: node --test tests/i18n.test.ts
     licenses:
       glob: &licenses_glob
         - "package.json"
@@ -100,4 +100,4 @@ lints:
     licenses:
       run: pnpm lint:licenses
     i18n:
-      run: node --test tests/i18n.test.mjs
+      run: node --test tests/i18n.test.ts

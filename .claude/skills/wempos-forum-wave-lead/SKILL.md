@@ -36,7 +36,7 @@ Lead-side mechanics that wempos-forum-feature-wave assumes.
 - Post the release notes as `.team/release-<ver>.md` (renamed `.posted.md` once posted) after a green probe set.
 
 ## Machine-load law (owner Nov 21, after wave 5.3)
-- NO CPU burners, load generators, or stress loops on the owner's Mac — wave 5.3 drove load to 271 on 6 cores and froze the machine. Flake hunts reason from timing helpers (tests/helpers/timing.mjs), never by saturating cores.
+- NO CPU burners, load generators, or stress loops on the owner's Mac — wave 5.3 drove load to 271 on 6 cores and froze the machine. Flake hunts reason from timing helpers (tests/helpers/timing.ts), never by saturating cores.
 
 ## GitHub tags + releases (owner Nov 21, 13:52: "add some releases notes", "make github tags")
 - After each shipped release is LIVE: `git tag -a vX.Y.Z <release-commit> -m "Wempo's Forum vX.Y.Z (date)"`, `git push origin vX.Y.Z`, then `gh release create vX.Y.Z --verify-tag --title vX.Y.Z --latest --notes-file <notes>`.

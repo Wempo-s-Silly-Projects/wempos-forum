@@ -60,7 +60,7 @@ shorter form.
   file, which must be the package's ESM entry (`exports["."].import`). Every
   file the import graph reaches, including each package's internal relative
   imports, has its own row and so its own integrity entry;
-  `tests/vendor-cdn.test.mjs` walks the graph from the cached files and fails
+  `tests/vendor-cdn.test.ts` walks the graph from the cached files and fails
   if any import lands on an unpinned file. jsDelivr's `+esm` bundles are never
   used: they are rebuilt by jsDelivr, not registry files, so their hashes
   can't be checked against a tarball.
@@ -111,7 +111,7 @@ committed or deployed. (`pnpm vendor:fetch` runs it on its own.)
    and check it against the tarball.
 3. Run `pnpm vendor:importmap`. It rewrites the import map in
    `public/index.html` and `VENDOR_IMPORT_MAP_HASH` in `constants.ts`.
-4. Run `pnpm test`. `tests/vendor-cdn.test.mjs` fails if the import map, the
+4. Run `pnpm test`. `tests/vendor-cdn.test.ts` fails if the import map, the
    CSP hash, the cache or any `/js/vendor/` reference is out of step.
 
 ## Pinned libraries

@@ -2,7 +2,7 @@
 # translator.yml uses (https://github.com/discourse/discourse,
 # GPL-2.0-or-later). Nothing reads this file yet: outside translation tooling
 # (Weblate) is planned for 2027-01-10. Until then translations are edited in
-# public/locales/*.json with `pnpm i18n:add`. tests/translator-config.test.mjs
+# public/locales/*.json with `pnpm i18n:add`. tests/translator-config.test.ts
 # checks that every source_path exists.
 #
 # When a Discourse-style plugin or theme with its own strings lands, add it

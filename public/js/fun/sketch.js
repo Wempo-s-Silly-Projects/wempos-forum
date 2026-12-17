@@ -41,7 +41,7 @@ import { isFunOn } from "./settings.js";
                    
   
 
-// Mirrors constants.ts (pinned equal by tests/batch-m-fun.test.mjs).
+// Mirrors constants.ts (pinned equal by tests/batch-m-fun.test.ts).
 export const FUN_SKETCH_SIZE_PX = 480;
 export const SKETCH_FILE_NAME = "sketch.png";
 const PNG = "image/png";

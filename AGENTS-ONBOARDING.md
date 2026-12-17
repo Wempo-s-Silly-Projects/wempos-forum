@@ -54,7 +54,7 @@ For the bigger picture read [docs/architecture.md](docs/architecture.md).
   `render.js`, which build nodes safely.
 - **Every visible string is translated.** Use `t("key")` / `tn("key", count)`
   from `public/js/i18n.js`. Add the key to `public/locales/en.json` **and** to
-  every other locale file. `tests/i18n.test.mjs` fails on painted English
+  every other locale file. `tests/i18n.test.ts` fails on painted English
   literals or missing keys.
 - **The visibility law.** Any query that returns posts, replies, users or chat
   to someone who might not be staff must hide content that is hidden, by an
@@ -80,7 +80,7 @@ pnpm check                                   # lint + the whole suite (what CI r
 pnpm test                                    # fetches the vendor cache, then node --test
 pnpm lint                                    # ESLint (CI runs it too)
 pnpm test:watch                              # re-run tests on save
-node --test tests/chat.test.mjs              # one file
+node --test tests/chat.test.ts              # one file
 ```
 
 `pnpm test` first runs `scripts/vendor-fetch.mjs`, which fills the git-ignored
@@ -90,15 +90,15 @@ registry.npmjs.org. Later runs skip files that are already correct.
 
 Helpers in `tests/helpers/`:
 
-- `d1.mjs` — an in-memory D1 fake backed by `node:sqlite`. `loadSchema()`
+- `d1.ts` — an in-memory D1 fake backed by `node:sqlite`. `loadSchema()`
   applies every file in `migrations/`; `makeEnv()` builds a Worker `env` with
   the database, rate limiters and assets.
-- `seed.mjs` — `seedUser`, `seedPost`, `seedBan`, `forgeSession` (a signed-in
+- `seed.ts` — `seedUser`, `seedPost`, `seedBan`, `forgeSession` (a signed-in
   session), `makeRequest` and `call(env, path, options)` to drive the real
   worker handlers.
-- `fake-dom.mjs` — a small DOM for testing `public/js` modules without a
+- `fake-dom.ts` — a small DOM for testing `public/js` modules without a
   browser.
-- `timing.mjs`, `markdown-fuzz.mjs`, `string-literals.mjs` — timing pins,
+- `timing.ts`, `markdown-fuzz.ts`, `string-literals.ts` — timing pins,
   fuzz inputs, and the literal scanner used by the i18n tests.
 
 Write the failing test first, then the fix. The `wempos-forum-test-harness`
@@ -140,7 +140,7 @@ pnpm i18n:remove <key>
 Both edit every `public/locales/*.json` at once, keeping each file's
 indentation and key order. `--translations` takes a JSON object of
 `{ "<locale>": "<text>" }`; locales it leaves out get the English text, and
-`tests/i18n.test.mjs` fails once more than 8% of a file's values equal
+`tests/i18n.test.ts` fails once more than 8% of a file's values equal
 English, so translate them.
 
 ## Project skills

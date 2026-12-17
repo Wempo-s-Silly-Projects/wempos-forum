@@ -27,7 +27,7 @@
 import { ZZFX_MODULE } from "./loader.ts";
 import { isFunOn } from "./settings.ts";
 
-// Mirrors constants.ts (pinned equal by tests/batch-m-fun.test.mjs).
+// Mirrors constants.ts (pinned equal by tests/batch-m-fun.test.ts).
 export const FUN_SOUND_MIN_GAP_MS = 4000;
 // A soft two-note "ding" (ZzFX parameter list: volume, randomness, frequency...).
 export const CHIME = Object.freeze([0.4, 0, 880, 0.01, 0.05, 0.2, 0, 1.5, 0, 0, 220, 0.06]);

@@ -23,7 +23,7 @@
 // desk, two-factor, appeals and reports code. Now each module is imported the
 // first time a route renders it or a click/submit needs one of its handlers.
 // The owner tables below name, for every handler a lazy module registers,
-// which module owns it; tests/lazy-load-graph.test.mjs pins them equal to
+// which module owns it; tests/lazy-load-graph.test.ts pins them equal to
 // each module's ACTIONS / FORM_HANDLERS keys, so a new handler can't be
 // forgotten here.
 

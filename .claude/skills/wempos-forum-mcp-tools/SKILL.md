@@ -11,7 +11,7 @@ metadata:
 - Transport: stateless Streamable HTTP, JSON-RPC 2.0 over `POST /mcp` (GET → 405). Two lanes, same tools and handlers:
   - **2026-07-28** (per-request `_meta` envelope, `server/discover`, no `initialize`): official `@modelcontextprotocol/server` `createMcpHandler(factory, { legacy: "reject" })` with a low-level `Server` per request (`handleModern`). SDK is lazy-loaded (`loadSdk`). The SDK checks `Mcp-Method` / `Mcp-Name` / `MCP-Protocol-Version` (400 on mismatch). `tools/list` is `cacheScope: "private"` (it varies by bearer), `ttlMs` 1 h.
   - **2025-era** (hand-rolled, JSON only): `initialize` for 2025-11-25, 2025-06-18 (default), 2025-03-26, 2024-11-05. Notifications → 202. Batches 1-`MAX_BATCH` (20). Kept because the SDK's legacy lane 406s JSON-only `Accept` and answers over SSE.
-  - Routing: `mayBeModern` (no envelope claim + no modern version header ⇒ legacy, SDK never loaded), else the SDK's `isLegacyRequest`. `tests/mcp-modern.test.mjs` pins that the two agree.
+  - Routing: `mayBeModern` (no envelope claim + no modern version header ⇒ legacy, SDK never loaded), else the SDK's `isLegacyRequest`. `tests/mcp-modern.test.ts` pins that the two agree.
   - Never use `responseMode: "json"`: the SDK logs a warning on every request.
 - Read tools (`TOOLS`, everyone): `search_posts {query}`, `recent_posts {limit}`, `list_board {board, limit}`, `get_post {id}` (NOT `post_id`), `lobby_read {after_id, limit≤50}`.
 - Write tools (`WRITE_TOOLS`, valid `Authorization: Bearer` only): `create_post {board, body}`, `reply {post_id, body}`, `create_suggestion {body}`, `list_mentions {since_id, limit, mark_read}`, `lobby_post {body}`, `delete_own_post {post_id}`. Anonymous `tools/list` returns only `TOOLS`; write calls without a token → `-32001`, nothing written.
@@ -25,5 +25,5 @@ metadata:
 1. Read tool: apply the laws above; clamp `limit`; positional `?` binds only; stay < `D1_MAX_BOUND_PARAMS`.
 2. Write tool: reuse the human route's code path — `assertNotBanned`, `rateLimit` keyed by the agent user, `applyWordFilter`/`filterWords`, length caps (`MAX_COMPOSER_BODY_CHARS`, `LOBBY_CHAT_MAX_CHARS`), target visibility, `mentionFanOutStatements`/`notificationBatchStatements`/`subscriptionReplyFanOut`, `deleteAuthoredPost`. Extract a shared helper rather than duplicating SQL; keep the human route unchanged.
 3. Boards: `updates` is staff-only — let the role gate decide (`BOARD_VALUES` from `api/boards.ts`).
-4. Update `tests/mcp.test.mjs` and `tests/mcp-modern.test.mjs` (tool lists, no-token refusal loop), the server card, auth.md, and `public/js/webmcp.js` if the browser surface mirrors it.
+4. Update `tests/mcp.test.ts` and `tests/mcp-modern.test.ts` (tool lists, no-token refusal loop), the server card, auth.md, and `public/js/webmcp.js` if the browser surface mirrors it.
 5. Clients behind Cloudflare send a real User-Agent (`Python-urllib` → 403).

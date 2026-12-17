@@ -27,7 +27,7 @@
 // same-origin, so an off-origin .m3u8, .mp4 or .glb stays an ordinary link.
 import { isSafeLinkUrl } from "../markdown.js";
 
-// Mirror constants.ts (pinned equal by tests/wave576-embeds.test.mjs).
+// Mirror constants.ts (pinned equal by tests/wave576-embeds.test.ts).
 export const EMBED_URL_MAX_CHARS = 2048;
 export const YOUTUBE_EMBED_ORIGIN = "https://www.youtube-nocookie.com";
 

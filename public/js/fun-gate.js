@@ -32,7 +32,7 @@ import {
                                                   
 
 // Mirrors fun/settings.js FUN_STORAGE_KEY (pinned equal by
-// tests/lazy-load-graph.test.mjs).
+// tests/lazy-load-graph.test.ts).
 // Type-only: the real modules still load lazily through import().
                                                  
                                                             

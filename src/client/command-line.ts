@@ -29,7 +29,7 @@
 // (rich-blocks.js); a session without any "$ " line, or one over the
 // highlight size cap, stays a plain block. No dependency on code-highlight.js
 // (which imports needsCommandLine from here), so the cap is mirrored and
-// pinned equal by tests/wave-l2-libs.test.mjs.
+// pinned equal by tests/wave-l2-libs.test.ts.
 
 export const COMMAND_LINE_FENCES = Object.freeze(["console", "shell-session", "terminal"]);
 export const COMMAND_PROMPT = "$";

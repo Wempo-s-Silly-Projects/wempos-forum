@@ -563,7 +563,7 @@ export const REPLY_REPARENT_SQL = "UPDATE posts SET parent_id = ? WHERE parent_i
 
 // Statement builder pinning the exact FK-safe SQL strings (POST_DELETE_SQL's
 // cascade and REPLY_REPARENT_SQL's reparent semantics; tests/posts-write-
-// module.test.mjs asserts the exact strings). parentId null means the target
+// module.test.ts asserts the exact strings). parentId null means the target
 // is a thread root.
 export function postDeletionStatements(
   db: D1Database, authorId: number, postId: number, parentId: number | null | undefined,

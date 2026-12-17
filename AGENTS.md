@@ -72,7 +72,7 @@ goal, files changed and test results.
   two SPDX lines (license identifier + copyright), then a blank line (copy all
   19 lines from any existing file, e.g. `public/js/api.js`). Every `.css` file
   carries the same notice and SPDX lines in `/* */` comments.
-  `tests/license-headers.test.mjs` enforces this. Uncommentable files are
+  `tests/license-headers.test.ts` enforces this. Uncommentable files are
   covered by `REUSE.toml`; `reuse lint` (CI) must exit 0.
 - Vendored-verbatim files (`public/js/vendor/**`, when present) are exempt from
   the template: they keep their own VENDORED VERBATIM banner, and swapping in

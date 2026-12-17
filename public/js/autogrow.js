@@ -24,7 +24,7 @@
 // scrollHeight on input up to the same cap. Inline sizes go through the CSSOM
 // (element.style), which the CSP allows; nothing is stored.
 
-// Mirrors constants.ts (pinned equal by tests/batch-h-composer-input.test.mjs).
+// Mirrors constants.ts (pinned equal by tests/batch-h-composer-input.test.ts).
 export const COMPOSER_AUTOGROW_MAX_PX = 480;
 
 const FIELD_SIZING_PROPERTY = "field-sizing";

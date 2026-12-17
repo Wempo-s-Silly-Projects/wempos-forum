@@ -30,7 +30,7 @@ import { ensureFunStyles } from "./loader.js";
 import { isFunOn, prefersReducedMotion } from "./settings.js";
                                                 
 
-// Mirrors constants.ts (pinned equal by tests/batch-m-fun.test.mjs).
+// Mirrors constants.ts (pinned equal by tests/batch-m-fun.test.ts).
 export const FUN_GRAVITY_BODIES_MAX = 24;
 export const KONAMI = Object.freeze([
   "ArrowUp", "ArrowUp", "ArrowDown", "ArrowDown", "ArrowLeft", "ArrowRight", "ArrowLeft", "ArrowRight", "b", "a",

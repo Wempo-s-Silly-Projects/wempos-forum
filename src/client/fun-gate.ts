@@ -32,7 +32,7 @@ import {
 import type { FunSettings } from "./fun-state.ts";
 
 // Mirrors fun/settings.js FUN_STORAGE_KEY (pinned equal by
-// tests/lazy-load-graph.test.mjs).
+// tests/lazy-load-graph.test.ts).
 // Type-only: the real modules still load lazily through import().
 type FunModule = typeof import("./fun/index.ts");
 type FoolsModule = typeof import("./fun/saturday-fools.ts");

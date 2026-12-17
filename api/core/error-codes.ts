@@ -25,7 +25,7 @@
 // unchanged `error` text — additive, so existing clients keep working. The
 // client paints t("errors.<code>") and falls back to the English text.
 // Ops-only messages (503 "not configured", relay) stay uncoded on purpose.
-// tests/i18n-gaps.test.mjs pins every message to the api/ source verbatim.
+// tests/i18n-gaps.test.ts pins every message to the api/ source verbatim.
 import { HttpError, errorReply, json } from "./http.ts";
 
 export const ERROR_CODES = Object.freeze({

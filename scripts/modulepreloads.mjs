@@ -28,7 +28,7 @@
 //   pnpm modulepreload           rewrite the hints in public/index.html
 //   pnpm modulepreload --check   exit 1 when the hints are out of date
 //
-// tests/load-path.test.mjs runs the check, so a new import can't drift.
+// tests/load-path.test.ts runs the check, so a new import can't drift.
 import { readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -41,7 +41,7 @@ const START = "<!-- modulepreload:start -->";
 const END = "<!-- modulepreload:end -->";
 const BLOCK = /( *)<!-- modulepreload:start -->[\s\S]*?<!-- modulepreload:end -->/;
 
-// Lazy-only modules (tests/lazy-load-graph.test.mjs LAZY_ONLY, same list):
+// Lazy-only modules (tests/lazy-load-graph.test.ts LAZY_ONLY, same list):
 // never on a page's first wave. A hinted module counts as loaded, imports and
 // all, so a hot route that statically imports one (routes/feed.js imports
 // routes/twofa.js, routes/profile.js imports profile-editor.js) is not hinted

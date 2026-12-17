@@ -392,7 +392,7 @@ period = 60
 # URL: <branch-slug>-wempos-forum-beta.<subdomain>.workers.dev (noindex).
 # Previews share beta's D1 and R2 (same rows as beta.wempos-forum.com) but get
 # their own Durable Object namespace each, so Anubis state is per branch.
-# Rules (tests/worker-previews.test.mjs):
+# Rules (tests/worker-previews.test.ts):
 # - prod's top level never gets a `previews` block, so a run without
 #   `--env beta` fails in CI instead of uploading under wempos-forum;
 # - only beta resources here, never prod's; no service bindings;

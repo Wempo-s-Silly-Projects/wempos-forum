@@ -38,7 +38,7 @@
 // staff-read bypass rides staffRoles (the framework's "owner"/"admin"
 // default matches the original's two-role check exactly), and the D1 binding
 // is env.FORUM_DB — this repo's own name, already what makeBlockGate uses.
-// Every behavior is the original's: pinned by tests/blocks-module.test.mjs.
+// Every behavior is the original's: pinned by tests/blocks-module.test.ts.
 import { makeBlockGate } from "./db.ts";
 
 const gate = makeBlockGate({ table: "blocks" });

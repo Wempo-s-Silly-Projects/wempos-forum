@@ -20,7 +20,7 @@ Reflex card (AGENTS.md is the source of law):
 - **Secrets**: owner-held (TENOR_API_KEY, PASSWORD_PEPPER, `.dev.vars`, `.env*`) — never printed, never committed, stdin only.
 - **Browser lanes**: free-software browsers only: Firefox preferred, Playwright with Chromium or open-source WebKit allowed; Chrome and every proprietary browser banned (AGENTS.md).
 - **Package manager**: pnpm/pnpx only, never npm/npx.
-- **Repo is PUBLIC**: AGPLv3 everywhere, 17-line headers (.js `//`, .css `/* */`, pinned by `tests/license-headers.test.mjs`); `public/js/vendor/**` keeps its VERBATIM banner. (Kitskey byte-parity is dead.)
+- **Repo is PUBLIC**: AGPLv3 everywhere, 17-line headers (.js `//`, .css `/* */`, pinned by `tests/license-headers.test.ts`); `public/js/vendor/**` keeps its VERBATIM banner. (Kitskey byte-parity is dead.)
 - **Briefing**: `/fleet-sync` (`.claude/commands/fleet-sync.md`).
 - **Churn signature**: `/api/version` `commit` ≠ pushed short SHA (or empty) → rerun `pnpm run deploy` from the main tip.
 - **Load**: no idle bulk spawns; max 2 heavy agents and one test suite at a time on this Mac.

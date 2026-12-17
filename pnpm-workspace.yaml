@@ -15,7 +15,7 @@ updateNotifier: false
 strictPeerDependencies: true
 # Every package with an install script must be listed in allowBuilds.
 strictDepBuilds: true
-# Each entry needs a reason; tests/pnpm-policy.test.mjs fails without one.
+# Each entry needs a reason; tests/pnpm-policy.test.ts fails without one.
 allowBuilds:
   esbuild: true # downloads its platform binary; wrangler bundles the Worker with it
   fsevents: true # macOS-only native file watcher used by dev tooling
@@ -31,7 +31,7 @@ minimumReleaseAge: 10080
 # instead of skipping the age check (pnpm's default is to skip it).
 minimumReleaseAgeIgnoreMissingTime: false
 # Keep exceptions few, each pinned to one exact version (no ranges, no bare
-# names); tests/pnpm-policy.test.mjs enforces that.
+# names); tests/pnpm-policy.test.ts enforces that.
 minimumReleaseAgeExclude:
   - '@cloudflare/workers-utils@0.64.0'
   - eslint@10.17.0
@@ -65,7 +65,7 @@ packages:
 # Security overrides for licensee's npm internals (@npmcli/arborist, pacote,
 # cacache): Dependabot flags tar < 8.0.2, glob <= 14.0.5 and minimatch
 # 7-11.0.7. licensee only reads node_modules (Arborist.loadActual), so these
-# majors are safe; `pnpm lint:licenses` and tests/run-licensee.test.mjs
+# majors are safe; `pnpm lint:licenses` and tests/run-licensee.test.ts
 # exercise it. Drop them once arborist depends on patched versions itself.
 overrides:
   'tar@<8.0.2': 8.1.5

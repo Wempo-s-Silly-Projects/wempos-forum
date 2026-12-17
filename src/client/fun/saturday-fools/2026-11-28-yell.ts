@@ -25,7 +25,7 @@
 // ::after paints the word; styles.css block "saturday-fools:2026-11-28"),
 // and its accessible name stays the real label (preserveAccessibleName).
 // Stripped on Sunday 2026-11-29 with its styles, fools.20261128.* keys and
-// tests/saturday-fools-2026-11-28.test.mjs (docs/saturday-fools.md).
+// tests/saturday-fools-2026-11-28.test.ts (docs/saturday-fools.md).
 import { t } from "../../i18n.ts";
 import {
   clearCssVar, cssString, preserveAccessibleName, restoreAccessibleNames, setCssVar,

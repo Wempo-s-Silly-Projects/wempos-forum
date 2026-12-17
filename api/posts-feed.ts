@@ -116,7 +116,7 @@ export function replySnippet(body: unknown): string {
 // run separately, each scoped to the page's ids through the parent_id
 // indexes, and UNION ALL back together. The split is on l1.parent_id IS NULL,
 // so the arms are disjoint and the counts for the page's ids are identical
-// (tests/wave29-feed-rollup.test.mjs diffs old vs new over a seeded volume).
+// (tests/wave29-feed-rollup.test.ts diffs old vs new over a seeded volume).
 // Bind order: see replyCountsBinds.
 export function replyCountsSql(ids: readonly unknown[], showAll: boolean, viewer: Viewer = null): string {
   const placeholders = ids.map(() => "?").join(", ");

@@ -4,7 +4,7 @@
 # REUSE 3.3 (https://reuse.software/spec-3.3/): licensing for the files that
 # cannot carry a comment header (JSON, images, the lockfile, config files),
 # plus the documentation. Every .js/.mjs/.css file carries its own SPDX lines
-# and is pinned by tests/license-headers.test.mjs. Check with `reuse lint`.
+# and is pinned by tests/license-headers.test.ts. Check with `reuse lint`.
 version = 1
 
 [[annotations]]
@@ -72,7 +72,7 @@ SPDX-License-Identifier = "CC-BY-SA-4.0"
 # and 16 plugins, kept byte-for-byte as public/js/vendor/prism.js with no
 # added banner (slate 2026-11-22-d). Prism is MIT-licensed, which is
 # compatible with AGPL-3.0-or-later; the sha256 is pinned by
-# tests/wave574-prism.test.mjs.
+# tests/wave574-prism.test.ts.
 [[annotations]]
 path = "public/js/vendor/**"
 precedence = "override"
@@ -84,7 +84,7 @@ SPDX-License-Identifier = "MIT"
 # floor (slate 2026-11-22-e), kept byte-for-byte as public/js/vendor/core-js.js
 # with core-js's own banner. Rebuilt by scripts/build-core-js.mjs. MIT,
 # compatible with AGPL-3.0-or-later; the sha256 is pinned by
-# tests/core-js-polyfill.test.mjs. Listed after the public/js/vendor/** block
+# tests/core-js-polyfill.test.ts. Listed after the public/js/vendor/** block
 # so this narrower path wins.
 [[annotations]]
 path = "public/js/vendor/core-js.js"

@@ -31,7 +31,7 @@ works by opening pull requests.
   needs them, but never rename, translate or drop them.
 - **values must really be translated.** the test suite rejects a locale
   where more than 8% of the values are identical to English (the
-  `MAX_ENGLISH_SHARE` check in `tests/i18n.test.mjs`). some identical values
+  `MAX_ENGLISH_SHARE` check in `tests/i18n.test.ts`). some identical values
   are fine, such as brand names or "GIF". a copied English file is not.
 - **plurals.** countable text has a `.one` key and an `.other` key, for
   example `counts.threads.one` and `counts.threads.other`. `tn()` in
@@ -44,8 +44,8 @@ works by opening pull requests.
   do this with a label form such as `"Tema: {count}"`.
 - **serbian has two files.** `sr.json` is cyrillic and is the one to edit.
   `sr-Latn.json` is the latin form, generated from `sr.json` by
-  transliteration (`tests/helpers/serbian-script.mjs`). never edit
-  `sr-Latn.json` by hand. `tests/serbian-scripts.test.mjs` fails if it
+  transliteration (`tests/helpers/serbian-script.ts`). never edit
+  `sr-Latn.json` by hand. `tests/serbian-scripts.test.ts` fails if it
   drifts from `sr.json`.
 
 run the tests before you open a pull request:
@@ -151,7 +151,7 @@ Weblate:
   `sr-Latn.json` when `sr.json` changes.
 - **Weblate's pull requests go through the same CI as any other.** the full
   `pnpm test` suite must pass, including the key-set, placeholder
-  and `MAX_ENGLISH_SHARE` checks in `tests/i18n.test.mjs` and the serbian
+  and `MAX_ENGLISH_SHARE` checks in `tests/i18n.test.ts` and the serbian
   script check. merge only green pull requests.
 - turn off any Weblate add-on that removes or reorders keys. the key set is
   owned by `en.json` in this repository.

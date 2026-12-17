@@ -35,7 +35,7 @@ import type { TextLayout, TextLayoutConfig } from "./vendor/canvas-txt.js";
 import { maskSpoilers } from "./markdown.ts";
 import { t } from "./i18n.ts";
 
-// Mirrors of root constants.ts (tests/quote-card.test.mjs pins them equal).
+// Mirrors of root constants.ts (tests/quote-card.test.ts pins them equal).
 export const QUOTE_CARD_WIDTH = 1200;
 export const QUOTE_CARD_HEIGHT = 630;
 export const QUOTE_CARD_MAX_CHARS = 500;

@@ -43,7 +43,7 @@ import { isFunOn, prefersReducedMotion, rememberBadge } from "./settings.js";
                                                                                                                          
                                                                                      
 
-// Mirrors constants.ts (pinned equal by tests/batch-m-fun.test.mjs).
+// Mirrors constants.ts (pinned equal by tests/batch-m-fun.test.ts).
 export const FUN_CONFETTI_PARTICLES = 120;
 export const FUN_CONFETTI_CLEANUP_MS = 4000;
 const BADGE_ORDER                    = BADGE_TIERS.map((tier) => tier.key);

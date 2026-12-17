@@ -21,7 +21,7 @@
 // The forum's text font (Comic Neue, a Comic Sans lookalike from Google
 // Fonts) and the fallback chain that gives every Unicode 18 character a
 // glyph. Shared by scripts/forum-font/build.mjs and
-// tests/forum-font.test.mjs. Every font here is SIL OFL 1.1 (Unifont is dual
+// tests/forum-font.test.ts. Every font here is SIL OFL 1.1 (Unifont is dual
 // OFL / GPL-with-font-exception; we use it under the OFL).
 
 export const UNICODE_VERSION = "18.0.0";

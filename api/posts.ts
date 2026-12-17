@@ -40,7 +40,7 @@ import {
 import { handleSearchRoute } from "./search.ts";
 // v4.0 plan 2, Task 5: the write routes + idempotency family + staged
 // attachment persistence moved to api/posts-write.ts (its surface is pinned
-// by tests/posts-write-module.test.mjs; the composer re-exports several
+// by tests/posts-write-module.test.ts; the composer re-exports several
 // until the final sweep re-points importers).
 import {
   handlePostCreateRoute,
@@ -57,7 +57,7 @@ import {
 } from "./replies.ts";
 // The dispatch order IS the API contract (first handler claiming a route
 // wins), so the chain lives here as an exported constant — tests/post-route-
-// order.test.mjs pins the exact sequence, and the plan-2 split composer must
+// order.test.ts pins the exact sequence, and the plan-2 split composer must
 // assemble these same twelve from the split modules in this same order.
 const POST_ROUTE_HANDLERS = [handlePostFeedRoute, handleRepliesReadRoute, handlePostDetailRoute, handleReplyCreateRoute, handlePostCreateRoute, handlePostEditRoute, handlePostEditHistoryRoute, handlePostDeleteRoute, handleReactionRoute, handleReactionDeleteRoute, handleSuggestionStatusRoute, handleSearchRoute];
 
@@ -72,7 +72,7 @@ async function handlePostRoutes(request: Request, env: Env, url: URL, path: stri
 
 // The posts surface's public faces, in one place:
 //   handlePostRoutes — the dispatcher worker.ts mounts
-//   POST_ROUTE_HANDLERS — the pinned chain (tests/post-route-order.test.mjs)
+//   POST_ROUTE_HANDLERS — the pinned chain (tests/post-route-order.test.ts)
 export {
   POST_ROUTE_HANDLERS,
   handlePostRoutes,

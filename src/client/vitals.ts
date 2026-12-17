@@ -54,7 +54,7 @@ const errorField = (error: unknown, key: string): unknown =>
 export const VITALS_ENDPOINT = "/api/vitals";
 export const WEB_VITALS_SRC = "/js/vendor/web-vitals.iife.js";
 // Mirrors constants.ts VITALS_METRICS (pinned equal by
-// tests/wave576-web-vitals.test.mjs).
+// tests/wave576-web-vitals.test.ts).
 export const VITALS_METRICS = Object.freeze(["LCP", "INP", "CLS", "FCP", "TTFB"] as const);
 export const VITALS_ROUTES = Object.freeze(ROUTE_NAMES.filter((name) => name !== "not-found"));
 const IDLE_TIMEOUT_MS = 5000;

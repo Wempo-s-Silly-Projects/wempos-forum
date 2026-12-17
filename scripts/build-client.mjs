@@ -30,7 +30,7 @@
 // length, so positions still line up).
 //
 // The output is committed on purpose: Workers Builds and the release branch
-// deploy public/js as it is, with no build step. tests/client-build.test.mjs
+// deploy public/js as it is, with no build step. tests/client-build.test.ts
 // fails when any output is stale, missing or has no source.
 //
 //   node scripts/build-client.mjs          write public/js

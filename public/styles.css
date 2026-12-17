@@ -79,7 +79,7 @@
      warm dark tone because quiet's text is light sage there. */
   --quiet-hover: #e9d9a7;
   /* Code highlighting tokens (v5.74, Prism): each at least 4.5:1 on --field
-     (the code block background), pinned by tests/wave574-prism.test.mjs. */
+     (the code block background), pinned by tests/wave574-prism.test.ts. */
   --code-comment: #5c6670;
   --code-punctuation: #4a5560;
   --code-keyword: #86378b;

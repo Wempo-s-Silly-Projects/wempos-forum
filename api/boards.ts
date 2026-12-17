@@ -46,7 +46,7 @@ export const GENERAL_BOARD_DEFAULT = "general";
 // Board heads (v5.96.0): the English display label and description the
 // server writes into /c/<board> titles and thread descriptions (the client
 // translates its own from public/locales). Pinned to en.json's
-// boards.*Label / boards.*Blurb by tests/wave596-search.test.mjs.
+// boards.*Label / boards.*Blurb by tests/wave596-search.test.ts.
 export const BOARD_HEADS = Object.freeze({
   general: {
     label: "general chatter",

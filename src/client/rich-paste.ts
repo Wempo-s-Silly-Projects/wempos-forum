@@ -34,7 +34,7 @@ import type TurndownServiceClass from "./vendor/turndown.js";
 type TurndownCtor = typeof TurndownServiceClass;
 type HtmlToMarkdown = (html: unknown) => string;
 
-// Mirrors constants.ts (pinned equal by tests/batch-h-composer-input.test.mjs).
+// Mirrors constants.ts (pinned equal by tests/batch-h-composer-input.test.ts).
 export const RICH_PASTE_MAX_HTML_CHARS = 200000;
 
 const DROPPED_TAGS = [

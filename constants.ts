@@ -210,7 +210,7 @@ export const WAVESURFER_STYLE_HASH = "sha256-x/KmdM/SGREoWmRNaCGscEMcg0v66RABBc4
 export const TYPEIT_STYLE_HASH = "sha256-2r974ry0kHfPgnoD3XF7Xe+Typjx1GMKALEKYLpfi3Q=";
 // The vendor libraries' jsDelivr origin (public/js/vendor-cdn.js), limited to
 // its /npm/ path, and the hash of the inline import map in public/index.html
-// (rewritten by scripts/vendor-importmap.mjs, pinned by tests/vendor-cdn.test.mjs).
+// (rewritten by scripts/vendor-importmap.mjs, pinned by tests/vendor-cdn.test.ts).
 export const VENDOR_CDN_SOURCE = "https://cdn.jsdelivr.net/npm/";
 export const VENDOR_IMPORT_MAP_HASH = "sha256-rqTpTAMk3o+Bgw2KVf98lHDwHapp8ycmxBM3aLtuJbc=";
 

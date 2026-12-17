@@ -29,7 +29,7 @@
 import { needsCommandLine } from "./command-line.js";
 import { pinVendorElement } from "./vendor-cdn.js";
 
-// Mirrors constants.ts (pinned equal by tests/wave574-prism.test.mjs).
+// Mirrors constants.ts (pinned equal by tests/wave574-prism.test.ts).
 export const CODE_LINE_NUMBERS_MIN_LINES = 5;
 export const CODE_HIGHLIGHT_MAX_CHARS = 20000;
 

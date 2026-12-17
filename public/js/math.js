@@ -27,7 +27,7 @@
 // and \includegraphics are refused.
 import { loadScriptOnce, loadStylesheetOnce } from "./vendor-loader.js";
 
-// Mirrors constants.ts (pinned equal by tests/batch-c-rendering.test.mjs).
+// Mirrors constants.ts (pinned equal by tests/batch-c-rendering.test.ts).
 export const MATH_MAX_CHARS = 2000;
 
 export const KATEX_SRC = "/js/vendor/katex/katex.min.js";

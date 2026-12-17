@@ -30,4 +30,4 @@ Staff (`owner`/`admin`) bypass all four.
 - preview text masked (`maskedExcerpt`).
 
 ## Proof
-Wave 40 (v4.45) audited every route: 15 privacy fixes. `tests/wave40-cross-route-visibility.test.mjs` sweeps routes against hidden root, banned author, block pair and invisible member. A new list = extend it, RED first, and mutation-check (drop the filter → test must fail). Sitemap, markdown and MCP results obey the same law.
+Wave 40 (v4.45) audited every route: 15 privacy fixes. `tests/wave40-cross-route-visibility.test.ts` sweeps routes against hidden root, banned author, block pair and invisible member. A new list = extend it, RED first, and mutation-check (drop the filter → test must fail). Sitemap, markdown and MCP results obey the same law.

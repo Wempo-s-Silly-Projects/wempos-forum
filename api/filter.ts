@@ -460,7 +460,7 @@ function compiledFilter(wordsRaw: string): CompiledFilter {
 // exactly [A-Za-z0-9] continues a word; anything else (underscore, spaces,
 // punctuation, non-ASCII letters) is a boundary. Plain range comparisons are
 // exact for these ASCII ranges and deliberately treat every non-ASCII unit
-// as a boundary — see tests/filter.test.mjs, which pins that choice.
+// as a boundary — see tests/filter.test.ts, which pins that choice.
 function isWordUnit(unit: string): boolean {
   return (unit >= "a" && unit <= "z") || (unit >= "A" && unit <= "Z") || (unit >= "0" && unit <= "9");
 }

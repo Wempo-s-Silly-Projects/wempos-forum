@@ -14,7 +14,7 @@ get 401/403), **M** = spoiler-masked preview (`maskedExcerpt`/`maskSpoilers`),
 staff included, gets 404 or their own empty rows), **X** = expiry checked
 against "now" at read time (no cron).
 
-The cross-route sweep is `tests/wave510-cross-route-visibility.test.mjs`
+The cross-route sweep is `tests/wave510-cross-route-visibility.test.ts`
 (extended in v5.32 and again in v5.42; "sweep" below). One fixture — hidden root, reply under it,
 banned author (plus an expired-ban control), block pair, invisible member,
 deleted + wiped posts, and one row in every staff-only store — is checked
@@ -43,8 +43,8 @@ fixture's own `/api/session` and `/api/posts/:id` payloads for a guest, a
 member, both pair sides, an admin and the owner, walking the nav reuse cache
 through every sign-in, sign-out and role change. Swept-count floor: 338
 (was 326).
-`tests/wave40-cross-route-visibility.test.mjs` and
-`tests/wave40-visibility-routes.test.mjs` are the older sweeps, kept as-is.
+`tests/wave40-cross-route-visibility.test.ts` and
+`tests/wave40-visibility-routes.test.ts` are the older sweeps, kept as-is.
 
 ## Public and member reads (JSON)
 
@@ -65,7 +65,7 @@ through every sign-in, sign-out and role change. Swept-count floor: 338
 | DM thread list `/api/dm/threads` (+ groups, `dmUnread`) | api/chat.ts:311, api/dm-groups.ts:128 | B K on previews and counters; partner name kept by design | sweep (`keepParticipantNames`) |
 | DM thread `/api/dm/threads/:id` | api/chat.ts:361 | members only (403), B K rows | sweep; wave510 non-member test |
 | Group DM `/api/dm/groups/:id` | api/dm-groups.ts:261 | members only (404), B K rows and member list | sweep |
-| DM images `/api/dm/images/:id` | api/dm-images.ts:171 | membership, B K, revocation | tests/dm-images.test.mjs |
+| DM images `/api/dm/images/:id` | api/dm-images.ts:171 | membership, B K, revocation | tests/dm-images.test.ts |
 | GIF library `/api/gifs` | api/gifs.ts:211 | approved only, uploader B | sweep |
 | Traditions `/api/traditions/showcase` | api/traditions.ts:117 | H B K, roots only | sweep |
 | Notifications `/api/me/notifications` | api/notifications.ts:286 | H B K (`viewablePostSql`), chat-mention actor B K, M (client) | sweep; wave510 F2; wave37–39 |
@@ -76,7 +76,7 @@ through every sign-in, sign-out and role change. Swept-count floor: 338
 | My blocks `/api/me/blocks` | api/blocks.ts:71 | the viewer's own pairs only, both directions labelled (by design, v4.4) | sweep (v5.32 pins) |
 | Rules, branding `/api/rules`, `/api/branding` | api/rules.ts:36, api/branding.ts:120 | owner copy, no member content | sweep (v5.32) |
 | Polls (inside the thread read) | api/polls.ts:54 | thread `canViewPost`; votes by banned voters not counted | wave40-visibility-routes; wave513-polls |
-| Attachments `/api/attachments/:id` | api/attachments.ts:357 | approved + unrevoked public by unguessable id; pending to author/staff | tests/wave21-images.test.mjs |
+| Attachments `/api/attachments/:id` | api/attachments.ts:357 | approved + unrevoked public by unguessable id; pending to author/staff | tests/wave21-images.test.ts |
 | Avatars `/api/avatars/:id` | api/avatars.ts:44 | approved public; pending to owner/staff | sweep (v5.32 pins) |
 | @mention fan-out (write side) | api/mentions.ts:66 | K (no ping across a pair) | sweep (v5.32 pins) |
 
@@ -162,7 +162,7 @@ through every sign-in, sign-out and role change. Swept-count floor: 338
 | Site JSON-LD (WebSite, Organization) | api/seo.ts:164 | branding only | wave531 |
 | Sitemap `/sitemap.xml` | api/discovery.ts:308 | H B roots, unbanned members | sweep; wave531 |
 | Markdown `/`, `/c/:board`, `/posts/:id` | api/discovery.ts:279 | H B (guest `canViewPost`), M titles | sweep |
-| Static docs (`/openapi.json`, `/.well-known/*`, `auth.md`) | api/discovery.ts:690 | no member content | tests/discovery.test.mjs |
+| Static docs (`/openapi.json`, `/.well-known/*`, `auth.md`) | api/discovery.ts:690 | no member content | tests/discovery.test.ts |
 | MCP `search_posts`, `recent_posts`, `list_board` | api/mcp.ts:106, :120, :130 | H B K (token's member) | sweep |
 | MCP `get_post` | api/mcp.ts:494 | H B K via `canViewPost` | sweep (by-id test, v5.32) |
 | MCP `lobby_read` | api/mcp.ts:155 | B K | sweep |
@@ -297,7 +297,7 @@ staff-only sweep, which also checks staff do read the store.
 - 1:1 DM rows and the data export keep the other participant's username.
 - Per-member pages by name keep the ban banner (reason for staff only).
 - DM and group previews are not spoiler-masked: chat never renders spoilers
-  (`NOT_A_SPOILER_SURFACE` in tests/wave17-spoiler-paths.test.mjs).
+  (`NOT_A_SPOILER_SURFACE` in tests/wave17-spoiler-paths.test.ts).
 - (v5.42) RSS feeds are the anonymous feed for everyone (no per-viewer K).
 - (v5.42) Private stores (folders, follows, notification preferences) are
   owner-only with no staff bypass.

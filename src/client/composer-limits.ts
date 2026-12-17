@@ -22,7 +22,7 @@ import { t } from "./i18n.ts";
 // Composer body limits, shared by forms.js (live counter wiring) and app.js
 // (the composer textarea's maxLength). DOM-free at import time and at runtime —
 // no document/window access anywhere — so node --test can load this module
-// directly (see frontend-glue.test.mjs).
+// directly (see frontend-glue.test.ts).
 
 // Owner-set cap for BOTH post and reply bodies, enforced server-side in
 // api/posts.ts (requiredText, MAX_COMPOSER_BODY_CHARS) and client-side here.

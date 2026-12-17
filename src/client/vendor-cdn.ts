@@ -35,7 +35,7 @@
 // How the rows are used:
 //  - ES modules keep importing "./vendor/…": the import map in index.html
 //    (built from these rows by vendorImportMap(), pinned equal by
-//    tests/vendor-cdn.test.mjs) points those URLs at jsDelivr and lists each
+//    tests/vendor-cdn.test.ts) points those URLs at jsDelivr and lists each
 //    file's integrity, so static and dynamic imports are both checked. A
 //    vendor module's own relative imports resolve to its jsDelivr siblings,
 //    which are listed too.
