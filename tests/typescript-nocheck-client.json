@@ -1,6 +1,5 @@
 [
   "src/client/app.ts",
-  "src/client/chat-widget-composer.ts",
   "src/client/markdown.ts",
   "src/client/render.ts",
   "src/client/routes/admin.ts",

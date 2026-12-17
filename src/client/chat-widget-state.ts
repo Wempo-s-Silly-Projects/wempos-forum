@@ -36,6 +36,35 @@ export interface ChatRow {
   members?: unknown;
 }
 
+/** One DM message (GET /api/dm/threads/:id, api/chat.ts dmMessageShape). */
+export interface ChatMessage {
+  id: number | string;
+  body?: string;
+  authorId?: unknown;
+  authorUsername?: string;
+  mine?: boolean;
+  createdAt: string;
+  reactions?: { mine?: string | null; like?: unknown; dislike?: unknown } | null;
+  /** Not sent by the API today; buildAvatar falls back to "?". */
+  username?: unknown;
+  role?: unknown;
+}
+/** GET /api/dm/threads/:id or /api/dm/groups/:id. */
+export interface ConversationReply {
+  id?: unknown;
+  messages?: ChatMessage[] | null;
+  unread?: unknown;
+  other?: { username?: string } | null;
+  name?: unknown;
+  members?: unknown;
+  canManage?: unknown;
+}
+/** The open conversation: the reply, its messages (newest first) and kind. */
+export interface OpenConversation extends ConversationReply {
+  kind: "dm" | "group";
+  messages: ChatMessage[];
+}
+
 export interface ChatUi {
   badge: HTMLElement | null;
   threadListEl: HTMLElement | null;
@@ -49,11 +78,11 @@ export interface ChatUi {
   listFilter: string;
   listUnreadOnly: boolean;
   filterStatusEl: HTMLElement | null;
-  activeThread: unknown;
-  conversation: unknown;
+  activeThread: ConversationRef | null;
+  conversation: OpenConversation | null;
   open: boolean;
-  composerEl: HTMLElement | null;
-  sendButton: HTMLElement | null;
+  composerEl: HTMLTextAreaElement | null;
+  sendButton: HTMLButtonElement | null;
   newChatFormEl: HTMLElement | null;
   listSideEl: HTMLElement | null;
   lobbyEl: HTMLElement | null;
@@ -64,12 +93,12 @@ export interface ChatUi {
   lobbyLastId: number;
   widgetUser: WidgetUser | null;
   gifLibrary: unknown;
-  dmGifPicker: unknown;
+  dmGifPicker: { toggle: HTMLButtonElement; grid: HTMLDivElement } | null;
   effectsOn: boolean;
   lastPainted: { key: string | null; maxId: number };
-  newSince: unknown;
-  chatSearch: unknown;
-  searchHit: unknown;
+  newSince: { key: string | null; id: unknown; count: number };
+  chatSearch: { key: string; node: HTMLElement } | null;
+  searchHit: { key: string; id: unknown } | null;
 }
 interface ConversationRef { kind?: unknown; id?: unknown }
 /** The signed-in member as GET /api/session reports them. */

@@ -36,6 +36,35 @@ import { NO_NEW_MARKER } from "./chat-new-divider.js";
                     
  
 
+/** One DM message (GET /api/dm/threads/:id, api/chat.ts dmMessageShape). */
+                              
+                      
+                
+                     
+                          
+                 
+                    
+                                                                                 
+                                                                  
+                     
+                 
+ 
+/** GET /api/dm/threads/:id or /api/dm/groups/:id. */
+                                    
+               
+                                  
+                   
+                                       
+                 
+                    
+                      
+ 
+/** The open conversation: the reply, its messages (newest first) and kind. */
+                                                             
+                       
+                          
+ 
+
                          
                             
                                    
@@ -49,11 +78,11 @@ import { NO_NEW_MARKER } from "./chat-new-divider.js";
                      
                           
                                      
-                        
-                        
+                                       
+                                        
                 
-                                 
-                                 
+                                         
+                                       
                                     
                                  
                               
@@ -64,12 +93,12 @@ import { NO_NEW_MARKER } from "./chat-new-divider.js";
                       
                                 
                       
-                       
+                                                                          
                      
                                                      
-                    
-                      
-                     
+                                                               
+                                                        
+                                                 
  
                                                           
 /** The signed-in member as GET /api/session reports them. */

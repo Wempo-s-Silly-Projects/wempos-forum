@@ -30,6 +30,8 @@ import {
   buildDmReport, buildGroupManage, buildImageButton, conversationBase, groupTitle, uploadDmImage,
 } from "./dm-extras.js";
 import { buildAvatar, conversationKey, el, kindOf, sameConversation, ui } from "./chat-widget-state.js";
+                                                                                                        
+                                                      
 import { buildGifPicker, gifToken, messageBodyNode } from "./chat-widget-gifs.js";
 import { attachAutogrow } from "./autogrow.js";
 import { dropGroup, paintBadge, paintThreadList, refreshUnread } from "./chat-widget-threads.js";
@@ -40,16 +42,23 @@ import { buildDmReactions, dmReactionPath } from "./dm-reactions.js";
 
 let sendInFlight = false;
 
-export const openThread = async (thread, { silent = false } = {}) => {
+const asAccountId = (value         )                         => (typeof value === "string" || typeof value === "number" ? value : null);
+const failureText = (error         )         => {
+  const message          = error ? Reflect.get(Object(error), "message") : undefined;
+  return message ? String(message) : t("chat.sendFailed");
+};
+
+export const openThread = async (thread                 , { silent = false }                       = {})                => {
   if (!silent) {
     ui.activeThread = thread;
     ui.conversation = null;
   }
   if (!sameConversation(ui.activeThread, thread)) return;
-  let data;
+  let data                   ;
   try {
-    data = await api(conversationBase(thread));
-  } catch (error) {
+    data = await api                   (conversationBase(thread));
+  } catch (caught) {
+    const error = caught                                           ;
     // v4.11: removed from a group (or it is gone) — the one 404 drops the
     // group from both cached pages and lands the reader back on the list.
     if (error?.status === 404 && kindOf(thread) === "group") leaveGoneGroup(thread);
@@ -59,17 +68,17 @@ export const openThread = async (thread, { silent = false } = {}) => {
   // Wave 5.36: the 5s silent refresh keeps older pages the reader already
   // loaded (scrollback, or a search jump) below the fresh newest page.
   const kept = silent && sameConversation(ui.conversation, thread)
-    ? olderThan(ui.conversation.messages, data.messages) : [];
+    ? olderThan(ui.conversation?.messages, data.messages) : [];
   ui.conversation = { ...data, messages: [...(data.messages || []), ...kept], kind: kindOf(thread) };
   // Wave 5.9 F1: a fresh open remembers where the unread run starts; the 5s
   // silent repaint never moves the line.
   if (!silent) ui.newSince = newMarkerFor(conversationKey(thread), data);
-  if (data.unread > 0) {
+  if (Number(data.unread) > 0) {
     api(`${conversationBase(thread)}/read`, { method: "POST" })
       .then(() => {
         const listed = [...ui.threads, ...ui.groups].find((row) => sameConversation(row, thread));
-        if (ui.dmUnread !== null) ui.dmUnread = Math.max(0, ui.dmUnread - (listed?.unread || 0));
-        const clear = (row) => (sameConversation(row, thread) ? { ...row, unread: 0 } : row);
+        if (ui.dmUnread !== null) ui.dmUnread = Math.max(0, ui.dmUnread - Number(listed?.unread || 0));
+        const clear = (row         )          => (sameConversation(row, thread) ? { ...row, unread: 0 } : row);
         ui.threads = ui.threads.map(clear);
         ui.groups = ui.groups.map(clear);
         paintBadge();
@@ -81,7 +90,7 @@ export const openThread = async (thread, { silent = false } = {}) => {
   if (threadRow && !silent) paintThreadList();
 };
 
-const olderThan = (previous, fresh) => {
+const olderThan = (previous                                           , fresh                                           )                => {
   const freshIds = (Array.isArray(fresh) ? fresh : []).map((message) => Number(message.id));
   if (!freshIds.length || !Array.isArray(previous)) return [];
   const oldestFresh = Math.min(...freshIds);
@@ -90,19 +99,21 @@ const olderThan = (previous, fresh) => {
 
 // Older page for the open conversation (the ?after= scrollback); resolves
 // true when it added messages. Shared by "Load older" and search jumps.
-const loadOlderMessages = async () => {
+const loadOlderMessages = async ()                   => {
   const loaded = ui.conversation?.messages || [];
-  if (!loaded.length) return false;
+  const thread = ui.activeThread;
+  if (!loaded.length || !thread) return false;
   const oldestId = Math.min(...loaded.map((message) => Number(message.id)));
-  const data = await api(`${conversationBase(ui.activeThread)}?after=${encodeURIComponent(oldestId)}`);
+  const data = await api                                            (`${conversationBase(thread)}?after=${encodeURIComponent(oldestId)}`);
   const more = Array.isArray(data?.messages) ? data.messages : [];
-  if (!more.length) return false;
-  ui.conversation = { ...ui.conversation, messages: [...(ui.conversation.messages || []), ...more] };
+  const latest = ui.conversation;
+  if (!more.length || !latest) return false;
+  ui.conversation = { ...latest, messages: [...(latest.messages || []), ...more] };
   paintConversation();
   return true;
 };
 
-const jumpToSearchHit = (id) => {
+const jumpToSearchHit = (id        )                   => {
   ui.searchHit = { key: conversationKey(ui.conversation), id };
   return jumpToMessage(id, {
     getScroll: () => ui.conversationEl?.querySelector(".chat-widget-messages") ?? null,
@@ -110,18 +121,20 @@ const jumpToSearchHit = (id) => {
   });
 };
 
-const searchBoxFor = (conversation) => {
+const searchBoxFor = (conversation                  )              => {
   const key = conversationKey(conversation);
-  if (ui.chatSearch?.key !== key) {
+  let search = ui.chatSearch;
+  if (search?.key !== key) {
     ui.searchHit = null;
-    ui.chatSearch = { key, node: buildChatSearch(document, {
-      conversation, apiFn: api, onJump: jumpToSearchHit, formatTime: relativeTime,
+    search = { key, node: buildChatSearch(document, {
+      conversation, apiFn: api, onJump: jumpToSearchHit, formatTime: relativeTime                            ,
     }) };
+    ui.chatSearch = search;
   }
-  return ui.chatSearch.node;
+  return search.node;
 };
 
-const leaveGoneGroup = (thread) => {
+const leaveGoneGroup = (thread                 )       => {
   dropGroup(thread.id);
   if (sameConversation(ui.activeThread, thread)) {
     ui.activeThread = null;
@@ -143,9 +156,9 @@ const leaveGoneGroup = (thread) => {
 // "Pin chat"; aria-pressed alone carries the state (v4.13). The full-list
 // note is visible text tied by aria-describedby, not a hover-only title.
 const PIN_NOTE_ID = "chat-widget-pin-note";
-const buildPinToggle = (current) => {
+const buildPinToggle = (current                  )                => {
   const key = conversationKey(current);
-  const accountId = ui.widgetUser?.id;
+  const accountId = asAccountId(ui.widgetUser?.id);
   // No account id yet: no pin toggle (pins are per account, never unscoped).
   if (!accountId) return [];
   const pins = readPins(undefined, accountId);
@@ -169,9 +182,9 @@ const buildPinToggle = (current) => {
 // chat's unread on the launcher badge only (local, per account); aria-pressed
 // carries the state, a full list disables an add with a visible note.
 const MUTE_NOTE_ID = "chat-widget-mute-note";
-const buildMuteToggle = (current) => {
+const buildMuteToggle = (current                  )                => {
   const key = conversationKey(current);
-  const accountId = ui.widgetUser?.id;
+  const accountId = asAccountId(ui.widgetUser?.id);
   if (!accountId) return [];
   const mutes = readMutes(undefined, accountId);
   const muted = isMuted(mutes, key);
@@ -192,16 +205,16 @@ const buildMuteToggle = (current) => {
 };
 
 // v5.44: set, switch or remove the viewer's reaction, then repaint quietly.
-const toggleDmReaction = async (messageId, value) => {
+const toggleDmReaction = async (messageId        , value                           )                => {
   try {
     await api(dmReactionPath(messageId), value ? { method: "PUT", body: { value } } : { method: "DELETE" });
     if (ui.activeThread) await openThread(ui.activeThread, { silent: true });
   } catch (error) {
-    showSendError(error?.message || t("chat.sendFailed"));
+    showSendError(failureText(error));
   }
 };
 
-export const paintConversation = () => {
+export const paintConversation = ()       => {
   if (!ui.conversationEl || !ui.conversation) return;
   // The reader's scroll: a full re-render (the 5s poll replaces every node)
   // keeps the bottom pinned only when the reader already sat there.
@@ -219,10 +232,10 @@ export const paintConversation = () => {
   // The group strip's open state and half-typed add-member name survive the
   // repaint too — same conversation only.
   const sameAsBefore = ui.composerEl?.dataset.threadId === conversationKey(ui.conversation);
-  const manageWasOpen = sameAsBefore && Boolean(ui.conversationEl.querySelector(".chat-widget-group-manage")?.open);
-  const addDraft = sameAsBefore ? ui.conversationEl.querySelector(".chat-widget-group-add-input")?.value || "" : "";
+  const manageWasOpen = sameAsBefore && Boolean(ui.conversationEl.querySelector                    (".chat-widget-group-manage")?.open);
+  const addDraft = sameAsBefore ? ui.conversationEl.querySelector                  (".chat-widget-group-add-input")?.value || "" : "";
   // v4.31: a half-typed rename survives too (null = nothing to carry).
-  const renameInput = sameAsBefore ? ui.conversationEl.querySelector(".chat-widget-group-rename-input") : null;
+  const renameInput = sameAsBefore ? ui.conversationEl.querySelector                  (".chat-widget-group-rename-input") : null;
   const renameDraft = renameInput ? renameInput.value : null;
   // Keyboard focus (pin toggle, add-member input, remove buttons, an empty
   // composer) survives the repaint too — same conversation only.
@@ -235,8 +248,8 @@ export const paintConversation = () => {
     ui.dmGifPicker = null;
     ui.activeThread = null;
     ui.conversation = null;
-    ui.conversationEl.hidden = true;
-    ui.listSideEl.hidden = false;
+    if (ui.conversationEl) ui.conversationEl.hidden = true;
+    if (ui.listSideEl) ui.listSideEl.hidden = false;
     paintThreadList();
   });
   const isGroup = kindOf(ui.conversation) === "group";
@@ -253,14 +266,14 @@ export const paintConversation = () => {
     };
     const manage = buildGroupManage(ui.conversation, {
       viewerId: ui.widgetUser?.id,
-      onChange: () => openThread(ui.activeThread, { silent: true }),
+      onChange: () => (ui.activeThread ? openThread(ui.activeThread, { silent: true }) : undefined),
       onLeft: leaveToList,
       onError: showSendError,
     });
     manage.open = manageWasOpen;
-    const addInput = manage.querySelector(".chat-widget-group-add-input");
+    const addInput = manage.querySelector                  (".chat-widget-group-add-input");
     if (addInput) addInput.value = addDraft;
-    const renameField = manage.querySelector(".chat-widget-group-rename-input");
+    const renameField = manage.querySelector                  (".chat-widget-group-rename-input");
     if (renameField && renameDraft !== null) renameField.value = renameDraft;
     ui.conversationEl.append(manage);
   } else {
@@ -289,7 +302,7 @@ export const paintConversation = () => {
       bubble.append(who);
     }
     const body = messageBodyNode("chat-widget-message-body", message.body,
-      { dm: true, authorName: message.authorUsername });
+      { dm: true, authorName: message.authorUsername ?? "" });
     if (body.classList.contains("chat-emoji-jumbo") && Number(message.id) > popAfter) {
       body.classList.add("chat-emoji-pop");
     }
@@ -355,11 +368,11 @@ export const paintConversation = () => {
 const sendMessage = () => sendDmBody(ui.composerEl ? ui.composerEl.value.trim() : "", { clearComposer: true });
 
 // One DM send (typed text or a GIF token); a GIF send leaves the typed draft.
-const sendDmBody = async (body, { clearComposer = false } = {}) => {
+const sendDmBody = async (body        , { clearComposer = false }                              = {})                => {
   if (sendInFlight || !ui.activeThread || !ui.composerEl) return;
   if (!body) return;
   sendInFlight = true;
-  ui.sendButton.disabled = true;
+  if (ui.sendButton) ui.sendButton.disabled = true;
   try {
     const data = await api(conversationBase(ui.activeThread), {
       method: "POST",
@@ -368,7 +381,7 @@ const sendDmBody = async (body, { clearComposer = false } = {}) => {
     if (clearComposer && ui.composerEl) ui.composerEl.value = "";
     landSentMessage(data);
   } catch (error) {
-    showSendError(error?.message || t("chat.sendFailed"));
+    showSendError(failureText(error));
   } finally {
     sendInFlight = false;
     if (ui.sendButton) ui.sendButton.disabled = false;
@@ -377,23 +390,29 @@ const sendDmBody = async (body, { clearComposer = false } = {}) => {
 
 // The send's success arm, shared by text and image sends: add the stored
 // message once (newest-first array, so the poll's copy dedupes by id).
-const landSentMessage = (data) => {
-  if (data?.message?.id && !((ui.conversation?.messages || []).some((row) => row.id === data.message.id))) {
-    ui.conversation = { ...ui.conversation, messages: [data.message, ...(ui.conversation.messages || [])] };
+const sentMessageOf = (data         )                     => {
+  const message          = data ? Reflect.get(Object(data), "message") : undefined;
+  return message && Reflect.get(Object(message), "id") ? (message               ) : null;
+};
+const landSentMessage = (data         )       => {
+  const sent = sentMessageOf(data);
+  const current = ui.conversation;
+  if (sent && current && !((current.messages || []).some((row) => row.id === sent.id))) {
+    ui.conversation = { ...current, messages: [sent, ...(current.messages || [])] };
   }
   paintConversation();
   refreshUnread().catch(() => { /* ui.badge catches up on its next tick */ });
 };
 
 // One image send (v4.7): multipart through the same single-flight gate.
-const sendDmImage = async (file) => {
+const sendDmImage = async (file      )                => {
   if (sendInFlight || !ui.activeThread || !file) return;
   sendInFlight = true;
   if (ui.sendButton) ui.sendButton.disabled = true;
   try {
     landSentMessage(await uploadDmImage(ui.activeThread, file));
   } catch (error) {
-    showSendError(error?.message || t("chat.sendFailed"));
+    showSendError(failureText(error));
   } finally {
     sendInFlight = false;
     if (ui.sendButton) ui.sendButton.disabled = false;
@@ -402,7 +421,7 @@ const sendDmImage = async (file) => {
 
 // The refusal paints a single line above the composer (textContent only);
 // the next successful render wipes it.
-export const showSendError = (message) => {
+export const showSendError = (message        )       => {
   const composer = ui.composerEl?.closest(".chat-widget-composer");
   if (!composer) return;
   // One note, reused: a second failure rewrites the line instead of stacking.
