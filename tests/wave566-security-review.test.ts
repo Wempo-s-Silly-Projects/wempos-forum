@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // v5.66.0 security review of v5.62-v5.65: regression pins for the social-link
 // surface across ALL profile socials (not only the 17 added in v5.65), the
 // editor's HTML pattern attributes, the PATCH /api/me gates, the bind budget
@@ -37,11 +36,11 @@ import {
   socialInputPattern,
 } from "#client/profile-editor.js";
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const KEYS = SOCIAL_PLATFORMS.map((platform) => platform.key);
 
 // One valid handle per platform (every key the server knows).
-const VALID = {
+const VALID: Readonly<Record<string, string>> = {
   youtube: "Wempo.Tube-1", x: "wempo_x", reddit: "wempo-r", github: "octo-cat", discord: "wempo#1234",
   gitlab: "wempo.lab", instagram: "wempo.gram", tiktok: "wempo.tok", twitch: "wempo_tv",
   facebook: "zuck.page", tumblr: "staff-blog", indiegogo: "my-cool-gadget", shopify: "my-shop",
@@ -54,6 +53,13 @@ const VALID = {
 // Hostile inputs every platform must refuse: URLs, script schemes, whitespace
 // (incl. a trailing newline a non-anchored "$" would let through), percent
 // escapes, path tricks and Unicode lookalikes (Cyrillic a, fullwidth a, ZWSP).
+// The sample handle for a platform key (every key has one).
+const sample = (key: string): string => {
+  const handle = VALID[key];
+  assert.ok(handle, "no sample for " + key);
+  return handle;
+};
+
 const HOSTILE = [
   "javascript:alert(1)", "https://evil.example/x", "//evil.example", "a b", " wempo", "wempo\n",
   "x\ty", "%2Fevil", "a/b", "a?b", "a@b", "аbcde", "ａbcde", "wem​po",
@@ -64,7 +70,7 @@ test("every server regex is anchored, flag-free and ASCII-only", () => {
     assert.ok(regex.source.startsWith("^") && regex.source.endsWith("$"), key);
     assert.equal(regex.flags, "", key + " carries no flags (no m/i/u/s)");
     assert.doesNotMatch(regex.source, /\\[sSwWdDpP]|\\u|\\x|\[\^/, key + " uses explicit ASCII classes only");
-    assert.equal(regex.test(VALID[key]), true, key + " accepts its sample");
+    assert.equal(regex.test(sample(key)), true, key + " accepts its sample");
     for (const bad of HOSTILE) assert.equal(regex.test(bad), false, key + " refuses " + JSON.stringify(bad));
   }
 });
@@ -83,25 +89,26 @@ test("editor pattern attributes compile under the HTML v flag and agree with the
   // an invalid pattern is silently ignored, switching the hint off.
   for (const { key, regex } of SOCIAL_PLATFORMS) {
     const source = socialInputPattern(key);
-    let compiled;
+    let compiled = /(?:)/v;
     assert.doesNotThrow(() => { compiled = new RegExp(`^(?:${source})$`, "v"); }, key + ": " + source);
-    assert.equal(compiled.test(VALID[key]), true, key);
-    if (key === "cashapp") assert.equal(compiled.test("$" + VALID[key]), true, "cashapp accepts a pasted $");
+    assert.equal(compiled.test(sample(key)), true, key);
+    if (key === "cashapp") assert.equal(compiled.test("$" + sample(key)), true, "cashapp accepts a pasted $");
     for (const bad of HOSTILE) assert.equal(compiled.test(bad), regex.test(bad), key + " " + JSON.stringify(bad));
   }
 });
 
 test("link building: fixed https host per platform; hostile stored values never become an href", () => {
   for (const key of KEYS) {
-    const [valid] = buildSocialLinks({ [key]: VALID[key] }, null).filter((link) => link.key === key);
+    const [valid] = buildSocialLinks({ [key]: sample(key) }, null).filter((link) => link.key === key);
+    assert.ok(valid, key);
     if (valid.url !== undefined) {
       const url = new URL(valid.url);
       assert.equal(url.protocol, "https:", key);
       assert.equal(url.username + url.password, "", key + " has no credentials part");
-      assert.ok(SOCIAL_PATTERNS[key].test(valid.text), key);
+      assert.ok(SOCIAL_PATTERNS[key]?.test(valid.text), key);
       // The handle can only sit in the subdomain label or the path, never steer the host.
       const host = url.hostname.toLowerCase();
-      const label = VALID[key].toLowerCase();
+      const label = sample(key).toLowerCase();
       assert.ok(!host.includes(label) || host.startsWith(label + "."), key + " host " + host);
     }
     for (const bad of HOSTILE) {
@@ -126,7 +133,7 @@ async function world() {
   const id = await seedUser(db, { username: "alice" });
   return { env, db, id, session: forgeSession(db, id) };
 }
-const socialRow = (w) =>
+const socialRow = (w: Awaited<ReturnType<typeof world>>) =>
   w.db.prepare("SELECT " + SOCIAL_PLATFORMS.map((p) => p.column).join(", ") + " FROM users WHERE id = ?").get(w.id);
 
 test("cross-route pin: PATCH /api/me refuses every hostile value for every social key; nothing is written", async () => {
@@ -141,7 +148,7 @@ test("cross-route pin: PATCH /api/me refuses every hostile value for every socia
       assert.doesNotMatch(text, /SQLITE|UPDATE users|\n\s+at \S/i);
     }
   }
-  for (const value of Object.values(socialRow(w))) assert.equal(value, null);
+  for (const value of Object.values(socialRow(w) ?? {})) assert.equal(value, null);
 });
 
 test("column names come from SOCIAL_PLATFORMS only: unknown or column-shaped keys are refused", async () => {
@@ -151,22 +158,22 @@ test("column names come from SOCIAL_PLATFORMS only: unknown or column-shaped key
     const res = await call(w.env, "/api/me", { method: "PATCH", body, session: w.session });
     assert.equal(res.status, 400, key);
   }
-  assert.equal(w.db.prepare("SELECT role FROM users WHERE id = ?").get(w.id).role, "member");
+  assert.equal(w.db.prepare("SELECT role FROM users WHERE id = ?").get(w.id)?.role, "member");
 });
 
 test("PATCH /api/me keeps the same-origin and CSRF gates for socials", async () => {
   const w = await world();
-  const send = (headers) => worker.fetch(new Request(ORIGIN + "/api/me", {
+  const send = (headers: Record<string, string>) => worker.fetch(new Request(ORIGIN + "/api/me", {
     method: "PATCH",
     headers: { "Content-Type": "application/json", Cookie: w.session.cookie, ...headers },
     body: JSON.stringify({ socials: { github: "octo" } }),
-  }), w.env, { waitUntil() {} });
+  }), w.env, { waitUntil() {} } as unknown as ExecutionContext);
   assert.equal((await send({ Origin: "https://evil.example", "X-CSRF-Token": w.session.csrf })).status, 403);
   assert.equal((await send({ Origin: ORIGIN })).status, 403);
   assert.equal((await send({ "X-CSRF-Token": w.session.csrf })).status, 403);
-  assert.equal(socialRow(w).social_github, null);
+  assert.equal(socialRow(w)?.social_github, null);
   assert.equal((await send({ Origin: ORIGIN, "X-CSRF-Token": w.session.csrf })).status, 200);
-  assert.equal(socialRow(w).social_github, "octo");
+  assert.equal(socialRow(w)?.social_github, "octo");
 });
 
 test("a full PATCH (every social + every profile field) stays under the bind budget", async () => {
@@ -182,7 +189,7 @@ test("a full PATCH (every social + every profile field) stays under the bind bud
   });
   assert.equal(res.status, 200, await res.clone().text());
   const row = socialRow(w);
-  for (const { key, column } of SOCIAL_PLATFORMS) assert.equal(row[column], VALID[key], key);
+  for (const { key, column } of SOCIAL_PLATFORMS) assert.equal(row?.[column], sample(key), key);
 });
 
 test("every social column refuses a 121-char value at the database (0002 + 0077 CHECKs)", async () => {

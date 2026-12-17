@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 5.12 security review (docs/archive/drafts/security-review-5.12.md): zero
 // confirmed defects in v5.8.0..v5.11.0, so these pin the riskiest surfaces
 // the review traced — the lobby @mention label parse in the bell filter,
@@ -28,20 +27,21 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { archivePostRowsStatement } from "../api/core/archive.ts";
 import { chatMentionLabel } from "../api/notifications.ts";
-import { makeEnv } from "./helpers/d1.ts";
-import { call, forgeSession, now, seedBan, seedPost, seedUser } from "./helpers/seed.ts";
+import type { DatabaseSync } from "node:sqlite";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
+import { call, forgeSession, now, seedBan, seedPost, seedUser, type ForgedSession } from "./helpers/seed.ts";
 
-const json = async (env, path, session) => {
+const json = async <T = Record<string, unknown>>(env: TestEnv, path: string, session?: ForgedSession): Promise<T> => {
   const res = await call(env, path, session ? { session } : {});
   assert.equal(res.status, 200, path);
-  return res.json();
+  return (await res.json()) as T;
 };
 
-const labelRow = (db, userId, label) => db.prepare(
+const labelRow = (db: DatabaseSync, userId: number, label: string) => db.prepare(
   "INSERT INTO notifications (user_id, target_post_id, reply_id, created_at, label) VALUES (?, NULL, NULL, ?, ?)",
 ).run(userId, now(), label);
 
-const bellLabels = async (env, session) => {
+const bellLabels = async (env: TestEnv, session: ForgedSession) => {
   const body = await json(env, "/api/me/notifications", session);
   return JSON.stringify(body);
 };
@@ -97,10 +97,10 @@ async function depthTwoWorld({ rootHidden = false, rootAuthorBanned = false } = 
   return { env, db, writer, root, deep };
 }
 
-const deepCounts = async (env) => {
-  const board = (await json(env, "/api/leaderboard")).allTime.leaderboard;
+const deepCounts = async (env: TestEnv) => {
+  const board = (await json<{ allTime: { leaderboard: { username: string; replies: number }[] } }>(env, "/api/leaderboard")).allTime.leaderboard;
   const row = board.find((entry) => entry.username === "deepwriter");
-  const profile = await json(env, "/api/users/deepwriter");
+  const profile = await json<{ user?: { repliesCount?: number }; repliesCount?: number }>(env, "/api/users/deepwriter");
   const user = profile.user || profile;
   return { board: row ? row.replies : 0, profile: Number(user.repliesCount ?? profile.repliesCount) };
 };
@@ -112,10 +112,11 @@ test("wave512 pin: publicChainSql at depth 2 — a grandchild reply counts only 
 });
 
 test("wave512 pin: the archive judges a depth-2 reply by its root at deletion time", async () => {
-  for (const [opts, expected] of [[{}, "public"], [{ rootHidden: true }, "hidden"], [{ rootAuthorBanned: true }, "hidden"]]) {
+  const archiveCases: [{ rootHidden?: boolean; rootAuthorBanned?: boolean }, string][] = [[{}, "public"], [{ rootHidden: true }, "hidden"], [{ rootAuthorBanned: true }, "hidden"]];
+  for (const [opts, expected] of archiveCases) {
     const w = await depthTwoWorld(opts);
     await archivePostRowsStatement(w.env.FORUM_DB, "p.id = ?", [w.deep], "post-delete", now()).run();
     const row = w.db.prepare("SELECT visibility FROM post_archive WHERE original_post_id = ?").get(w.deep);
-    assert.equal(row.visibility, expected, JSON.stringify(opts));
+    assert.equal(row?.visibility, expected, JSON.stringify(opts));
   }
 });

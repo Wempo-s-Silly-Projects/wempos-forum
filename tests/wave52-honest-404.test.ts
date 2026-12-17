@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 5.2 (owner order "not found should say 404"): the worker answers an
 // honest 404 when no client route, real asset or discovery document matches.
 // router.js routeForPath is the single source of truth for page routes — the
@@ -47,7 +46,7 @@ const realisticAssets = () => makeAssets((request) => {
   if (pathname !== "/" && file.startsWith(PUBLIC_DIR)) {
     try {
       const data = readFileSync(file);
-      return new Response(data, { status: 200, headers: { "Content-Type": TYPES[extname(file)] || "application/octet-stream" } });
+      return new Response(data, { status: 200, headers: { "Content-Type": (TYPES as Readonly<Record<string, string>>)[extname(file)] || "application/octet-stream" } });
     } catch {
       // Missing file or a directory (EISDIR): the SPA fallback below.
     }
@@ -55,7 +54,7 @@ const realisticAssets = () => makeAssets((request) => {
   return new Response(SHELL, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8" } });
 });
 
-const get = (path) => call(makeEnv({ ASSETS: realisticAssets() }), path);
+const get = (path: string) => call(makeEnv({ ASSETS: realisticAssets() }), path);
 
 const KNOWN_ROUTES = [
   "/", "/?q=cats", "/?view=new", "/?settings", "/setup", "/login", "/register",
@@ -87,7 +86,7 @@ for (const path of KNOWN_ROUTES) {
   test(`known route ${path} answers 200 with the app shell`, async () => {
     const response = await get(path);
     assert.equal(response.status, 200);
-    assert.match(response.headers.get("Content-Type"), /text\/html/);
+    assert.match(response.headers.get("Content-Type") ?? "", /text\/html/);
     assert.match(await response.text(), /<meta name="app-build"/);
   });
 }
@@ -96,7 +95,7 @@ for (const path of ["/this-page-does-not-exist", "/week", "/c/notaboard", "/post
   test(`unmatched page ${path} answers 404 with the app shell`, async () => {
     const response = await get(path);
     assert.equal(response.status, 404);
-    assert.match(response.headers.get("Content-Type"), /text\/html/);
+    assert.match(response.headers.get("Content-Type") ?? "", /text\/html/);
     const body = await response.text();
     assert.match(body, /<meta name="app-build"/, "the shell still boots so the client paints its 404 view");
     assert.equal(response.headers.get("Cache-Control"), "no-store");
@@ -107,7 +106,7 @@ for (const path of ["/.well-known/oauth-authorization-server", "/.well-known/ope
   test(`unserved discovery path ${path} answers a plain 404`, async () => {
     const response = await get(path);
     assert.equal(response.status, 404);
-    assert.match(response.headers.get("Content-Type"), /^text\/plain/);
+    assert.match(response.headers.get("Content-Type") ?? "", /^text\/plain/);
     assert.doesNotMatch(await response.text(), /<html/i);
   });
 }
@@ -115,17 +114,17 @@ for (const path of ["/.well-known/oauth-authorization-server", "/.well-known/ope
 test("served discovery documents keep their 200 and content type", async () => {
   const catalog = await get("/.well-known/api-catalog");
   assert.equal(catalog.status, 200);
-  assert.match(catalog.headers.get("Content-Type"), /^application\/linkset\+json/);
+  assert.match(catalog.headers.get("Content-Type") ?? "", /^application\/linkset\+json/);
   const card = await get("/.well-known/mcp/server-card.json");
   assert.equal(card.status, 200);
-  assert.match(card.headers.get("Content-Type"), /^application\/json/);
+  assert.match(card.headers.get("Content-Type") ?? "", /^application\/json/);
 });
 
 for (const path of ["/locales/unknown.json", "/locales/xx.json", "/locales/"]) {
   test(`missing locale file ${path} answers a plain 404`, async () => {
     const response = await get(path);
     assert.equal(response.status, 404);
-    assert.match(response.headers.get("Content-Type"), /^text\/plain/);
+    assert.match(response.headers.get("Content-Type") ?? "", /^text\/plain/);
   });
 }
 
@@ -135,7 +134,7 @@ test("every real locale file stays 200 application/json", async () => {
   for (const name of files) {
     const response = await get(`/locales/${name}`);
     assert.equal(response.status, 200, name);
-    assert.match(response.headers.get("Content-Type"), /^application\/json/, name);
+    assert.match(response.headers.get("Content-Type") ?? "", /^application\/json/, name);
     assert.equal(typeof (await response.json()), "object");
   }
 });
@@ -144,7 +143,7 @@ test("static assets are served unchanged", async () => {
   for (const path of ["/js/app.js", "/js/router.js", "/styles.css", "/robots.txt", "/locales/en.json"]) {
     const response = await get(path);
     assert.equal(response.status, 200, path);
-    assert.doesNotMatch(response.headers.get("Content-Type"), /text\/html/, path);
+    assert.doesNotMatch(response.headers.get("Content-Type") ?? "", /text\/html/, path);
   }
 });
 
@@ -160,12 +159,12 @@ test("dynamic beta routes run through the Worker while static bundles stay at th
 test("unknown /api/* paths keep their JSON 404", async () => {
   const response = await get("/api/definitely-not-a-route");
   assert.equal(response.status, 404);
-  assert.match(response.headers.get("Content-Type"), /application\/json/);
+  assert.match(response.headers.get("Content-Type") ?? "", /application\/json/);
 });
 
 test("the client not-found view paints a large aria-hidden 404 above the h1", () => {
   const source = readFileSync(new URL("../public/js/app.js", import.meta.url), "utf8");
-  const body = source.match(/function renderNotFoundRoute\(\) \{([\s\S]*?)\n\}/)[1];
+  const body = source.match(/function renderNotFoundRoute\(\) \{([\s\S]*?)\n\}/)?.[1] ?? "";
   assert.match(body, /textContent = "404"/);
   assert.match(body, /setAttribute\("aria-hidden", "true"\)/);
   assert.ok(body.indexOf('"404"') < body.indexOf("app.notFoundHeading"), "the 404 sits above the heading");

@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Slate 2026-11-22-e (E1 + E2): the cdnjs polyfill service is gone. A
 // self-hosted core-js 3.51.0 build of only the modules our code needs at the
 // browser floor ships as public/js/vendor/core-js.js, and a tiny first-party
@@ -34,9 +33,9 @@ import { forumDocumentSecurityHeaders, secureResponse } from "../api/core/http.t
 import { BROWSER_FLOOR, VENDOR_CDN_SOURCE, VENDOR_IMPORT_MAP_HASH } from "../constants.ts";
 import { CORE_JS_MODULES, CORE_JS_VERSION } from "../scripts/build-core-js.ts";
 
-const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
-const readBytes = (path) => readFileSync(new URL("../" + path, import.meta.url));
-const scriptSrc = (csp) => ((csp.match(/script-src ([^;]+);/) ?? [])[1] ?? "").split(/\s+/);
+const read = (path: string) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+const readBytes = (path: string) => readFileSync(new URL("../" + path, import.meta.url));
+const scriptSrc = (csp: string) => ((csp.match(/script-src ([^;]+);/) ?? [])[1] ?? "").split(/\s+/);
 
 const BUNDLE_PATH = "public/js/vendor/core-js.js";
 const BUNDLE_SHA256 = "960fb1338bae5d1a503c61146b0fd9ec0ce41e157e26bb6f6feb5926e1e2fff9";
@@ -61,10 +60,10 @@ const CLIENT_BUILT_IN_INVENTORY = Object.freeze([
 const bundleModules = () => {
   const summary = read(BUNDLE_PATH).match(/\/\*\n \* modules:\n((?: \* [\w.-]+\n)+) \*\//);
   assert.ok(summary, "core-js module summary comment present");
-  return summary[1].trim().split("\n").map((line) => line.replace(/^\s*\* /, ""));
+  return String(summary[1]).trim().split("\n").map((line) => line.replace(/^\s*\* /, ""));
 };
 
-const neededModules = (inventory) => {
+const neededModules = (inventory: readonly string[]): string[] => {
   const compat = createRequire(import.meta.url)("core-js-compat");
   return compat({ targets: { ...BROWSER_FLOOR }, modules: [...inventory], version: CORE_JS_VERSION }).list;
 };
@@ -73,17 +72,17 @@ test("index.html loads no third-party script and never mentions cdnjs", () => {
   const html = read("public/index.html");
   assert.doesNotMatch(html, /cdnjs/i);
   assert.doesNotMatch(html, /polyfill\.min\.js/);
-  const tags = html.match(/<script\b[^>]*>/gi) ?? [];
+  const tags: string[] = html.match(/<script\b[^>]*>/gi) ?? [];
   const offSite = tags.filter((tag) => /\bsrc="(?:https?:)?\/\//i.test(tag));
   assert.deepEqual(offSite, [], "every script src is same-origin");
 });
 
 test("document CSP: script-src is 'self', the import map hash and the pinned jsDelivr path; no polyfill CDN", () => {
   const expected = ["'self'", "'" + VENDOR_IMPORT_MAP_HASH + "'", VENDOR_CDN_SOURCE];
-  const csp = forumDocumentSecurityHeaders(new Headers()).get("Content-Security-Policy");
+  const csp = forumDocumentSecurityHeaders(new Headers()).get("Content-Security-Policy") ?? "";
   assert.deepEqual(scriptSrc(csp), expected);
   assert.doesNotMatch(csp, /cdnjs|polyfill/);
-  const shell = secureResponse(new Response("x")).headers.get("Content-Security-Policy");
+  const shell = secureResponse(new Response("x")).headers.get("Content-Security-Policy") ?? "";
   assert.deepEqual(scriptSrc(shell), expected);
   assert.doesNotMatch(shell, /cdnjs|polyfill/);
 });
@@ -116,11 +115,11 @@ test("E2 coverage bites: a new post-floor built-in without a rebuild is caught",
 
 test("index.html runs the loader as a same-origin classic script before every module", () => {
   const html = read("public/index.html");
-  const tags = html.match(/<script\b[^>]*>/gi) ?? [];
+  const tags: string[] = html.match(/<script\b[^>]*>/gi) ?? [];
   const loaders = tags.filter((tag) => tag.includes("/js/polyfill-loader.js"));
   assert.equal(loaders.length, 1, "exactly one loader tag");
   assert.equal(html.split(LOADER_TAG).length, 2, "loader tag is a bare classic <script src>");
-  const loaderAt = tags.indexOf(loaders[0]);
+  const loaderAt = tags.indexOf(String(loaders[0]));
   const firstModule = tags.findIndex((tag) => /type="module"/.test(tag));
   const legacy = tags.findIndex((tag) => tag.includes("/js/legacy-notice.js"));
   assert.ok(firstModule > loaderAt, "loader precedes the first module script");
@@ -134,11 +133,11 @@ test("the loader is plain ES5 (it must parse on browsers older than the floor)",
   assert.doesNotMatch(source, /\beval\b|new Function|innerHTML|document\.write/);
 });
 
-const runLoader = (prepare) => {
-  const added = [];
+const runLoader = (prepare: string) => {
+  const added: object[] = [];
   const document = {
-    createElement: (tag) => ({ tag }),
-    head: { appendChild: (node) => added.push(node) },
+    createElement: (tag: string) => ({ tag }),
+    head: { appendChild: (node: object) => added.push(node) },
   };
   const context = vm.createContext({ document });
   vm.runInContext(prepare, context);
@@ -160,10 +159,10 @@ test("the loader injects the vendored build when Object.hasOwn is missing", () =
 
 test("the loader checks every module in the build (one check per module)", () => {
   const source = read(LOADER_PATH);
-  const CHECKS = { "es.array.at": "Array.prototype.at", "es.object.has-own": "Object.hasOwn" };
+  const CHECKS: Readonly<Record<string, string>> = { "es.array.at": "Array.prototype.at", "es.object.has-own": "Object.hasOwn" };
   for (const name of CORE_JS_MODULES) {
     assert.ok(CHECKS[name], "loader check mapping for " + name);
-    assert.ok(source.includes(CHECKS[name]), "loader feature-checks " + CHECKS[name]);
+    assert.ok(source.includes(String(CHECKS[name])), "loader feature-checks " + CHECKS[name]);
   }
 });
 
