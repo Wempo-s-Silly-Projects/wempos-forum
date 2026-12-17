@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Pin options routes (Discourse-parity A4). What the rows mean and the
 // advisories this is built against: api/core/pin-options.ts.
 //   PUT  /api/admin/threads/:id/pin-options  staff: pin now, with an end
@@ -26,7 +25,7 @@
 //        global: boolean })
 //   POST /api/threads/:id/pin-clear          member: unpin it for me
 // Both answer 404 while the "pin-options" module is off (its paths).
-import { assertNotBanned, requireStaff, requireUser } from "./core/auth.ts";
+import { assertNotBanned, requireStaff, requireUser, type SessionUser } from "./core/auth.ts";
 import { ERROR_CODES } from "./core/error-codes.ts";
 import { HttpError, json, rateLimit, readJson, requireMutationApplied } from "./core/http.ts";
 import { nowSeconds } from "./core/crypto.ts";
@@ -44,7 +43,7 @@ export const PIN_CLEAR_ROUTE = /^\/api\/threads\/(\d+)\/pin-clear$/;
 export const MAX_PIN_SECONDS = 5 * 365 * 24 * 60 * 60;
 
 // null (no end), or a whole epoch second in the future within the cap.
-export function cleanPinUntil(value, now) {
+export function cleanPinUntil(value: unknown, now: number): number | null {
   if (value === null || value === undefined || value === "") return null;
   const seconds = Number(value);
   if (!Number.isSafeInteger(seconds) || seconds <= now || seconds > now + MAX_PIN_SECONDS) {
@@ -53,13 +52,13 @@ export function cleanPinUntil(value, now) {
   return seconds;
 }
 
-function postIdFrom(match) {
+function postIdFrom(match: RegExpMatchArray): number {
   const postId = Number(match[1]);
   if (!Number.isSafeInteger(postId) || postId < 1) throw new HttpError(404, ERROR_CODES.thread_not_found);
   return postId;
 }
 
-async function pinWithOptions(request, env, postId) {
+async function pinWithOptions(request: Request, env: Env, postId: number): Promise<Response> {
   const session = await requireStaff(request, env);
   await assertNotBanned(env, session.user.id);
   await rateLimit(request, env, "write", "pin-options:" + session.user.id);
@@ -86,14 +85,14 @@ async function pinWithOptions(request, env, postId) {
   return json({ ok: true, postId, pinned: true, until, global });
 }
 
-async function clearForMe(request, env, postId) {
+async function clearForMe(request: Request, env: Env, postId: number): Promise<Response> {
   const session = await requireUser(request, env);
   const viewer = session.user;
   await rateLimit(request, env, "write", "pin-clear:" + viewer.id);
   const row = await postById(env, postId, viewer.id);
   // GHSA-9c7p-fqc5-c24f: a post you can't see answers like one that
   // doesn't exist.
-  if (!(await canViewPost(env, row, viewer))) throw new HttpError(404, ERROR_CODES.thread_not_found);
+  if (!row || !(await canViewPost(env, row, viewer))) throw new HttpError(404, ERROR_CODES.thread_not_found);
   if (row.parent_id !== null || row.pinned_at === null || row.pinned_at === undefined) {
     throw new HttpError(409, "this post isn't pinned.");
   }
@@ -120,7 +119,10 @@ export async function handlePinOptionsRoutes(
 // automatically_unpin_topics: opening a pinned post unpins it for the
 // reader (Discourse waits for the reader to reach the bottom; this forum
 // counts the open). Detached and best-effort, like the view counter.
-export function scheduleAutoUnpin(env, ctx, request, row, viewer) {
+export function scheduleAutoUnpin(
+  env: Env, ctx: ExecutionContext | null | undefined, request: Request | null,
+  row: Record<string, unknown>, viewer: SessionUser | null | undefined,
+): Promise<void> | undefined {
   if (!viewer || row.parent_id !== null || row.pinned_at === null || row.pinned_at === undefined) return;
   const task = (async () => {
     if (!(await isModuleOn(env, PIN_OPTIONS_MODULE, request))) return;

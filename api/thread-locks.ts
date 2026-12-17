@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Staff thread lock (v5.51.0, migration 0075). Staff only:
 //   PUT    /api/admin/threads/:id/lock  — lock a ROOT thread ({ reason? } ≤ 200 chars);
 //   DELETE /api/admin/threads/:id/lock  — unlock it (409 when it is not locked);
@@ -32,7 +31,7 @@
 // with 423 Locked — distinct from the 403 a member gets on a staff route, so
 // the client and agents can tell "locked" from "not allowed". No mod-log
 // helper exists, so the row's locked_by and locked_at are the record.
-import { assertNotBanned, requireStaff } from "./core/auth.ts";
+import { assertNotBanned, requireStaff, type SignedInSession } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
 import { isRefusedChar } from "./core/text.ts";
@@ -55,10 +54,12 @@ const LOCK_READ_SQL =
   "SELECT l.reason, l.locked_at, l.locked_by, u.username FROM thread_locks l " +
   "LEFT JOIN users u ON u.id = l.locked_by WHERE l.post_id = ? LIMIT 1";
 
-const isStaffRole = (user) => user?.role === "owner" || user?.role === "admin";
+const isStaffRole = (user: { readonly role?: unknown } | null | undefined): boolean => user?.role === "owner" || user?.role === "admin";
 
 // Staff are exempt (no query). Members get 423 before anything is written.
-export async function assertThreadUnlocked(db, user, rootId) {
+export async function assertThreadUnlocked(
+  db: D1Database, user: { readonly role?: unknown } | null | undefined, rootId: unknown,
+): Promise<void> {
   if (isStaffRole(user)) return;
   const hit = await db.prepare(THREAD_LOCK_CHECK_SQL).bind(Number(rootId)).first();
   if (hit) throw new HttpError(THREAD_LOCK_STATUS, THREAD_LOCK_REFUSAL);
@@ -67,7 +68,7 @@ export async function assertThreadUnlocked(db, user, rootId) {
 // Optional: absent, null or blank → null. Otherwise one trimmed line of plain
 // text, ≤ 200 code points (the CHECK counts the same), with no C0/C1, line
 // separator or bidi embedding/override/isolate controls (v5.50's rule).
-export function lockReason(value) {
+export function lockReason(value: unknown): string | null {
   if (value === undefined || value === null) return null;
   if (typeof value !== "string") throw new HttpError(400, "a lock reason has to be text.");
   const reason = value.trim();
@@ -76,13 +77,13 @@ export function lockReason(value) {
   if (chars.length > THREAD_LOCK_REASON_MAX) {
     throw new HttpError(400, "a lock reason can be up to " + THREAD_LOCK_REASON_MAX + " characters.");
   }
-  if (chars.some((ch) => isRefusedChar(ch.codePointAt(0)))) {
+  if (chars.some((ch) => isRefusedChar(ch.codePointAt(0) ?? 0))) {
     throw new HttpError(400, "a lock reason is one line of plain text.");
   }
   return reason;
 }
 
-async function rootThread(db, postId) {
+async function rootThread(db: D1Database, postId: number) {
   const thread = await db.prepare("SELECT id, parent_id FROM posts WHERE id = ? LIMIT 1").bind(postId).first();
   if (!thread) throw new HttpError(404, "that post doesn't seem to exist anymore.");
   if (thread.parent_id !== null && thread.parent_id !== undefined) {
@@ -91,23 +92,23 @@ async function rootThread(db, postId) {
   return thread;
 }
 
-async function lockThread(request, env, postId, session) {
+async function lockThread(request: Request, env: Env, postId: number, session: SignedInSession): Promise<Response> {
   const body = await readJson(request);
   const reason = lockReason(body.reason);
   const db = env.FORUM_DB;
   await rootThread(db, postId);
   const result = await db.prepare(LOCK_UPSERT_SQL).bind(postId, Number(session.user.id), reason, nowSeconds(), postId).run();
-  if (Number(result.meta?.changes) !== 1) throw new HttpError(404, "that post doesn't seem to exist anymore.");
+  if (Number(result.meta.changes) !== 1) throw new HttpError(404, "that post doesn't seem to exist anymore.");
   return json({ ok: true, locked: true });
 }
 
-async function unlockThread(env, postId) {
+async function unlockThread(env: Env, postId: number): Promise<Response> {
   const removed = await env.FORUM_DB.prepare("DELETE FROM thread_locks WHERE post_id = ?").bind(postId).run();
-  if (Number(removed.meta?.changes) < 1) throw new HttpError(409, "this post isn't locked.");
+  if (Number(removed.meta.changes) < 1) throw new HttpError(409, "this post isn't locked.");
   return json({ ok: true, locked: false });
 }
 
-async function readLock(env, postId) {
+async function readLock(env: Env, postId: number): Promise<Response> {
   const db = env.FORUM_DB;
   await rootThread(db, postId);
   const row = await db.prepare(LOCK_READ_SQL).bind(postId).first();
