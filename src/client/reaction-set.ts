@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // The reaction set for emoji reactions on posts (Discourse-parity C5, the
 // "discourse-reactions" module; Discourse's discourse_reactions_enabled_reactions
 // and discourse_reactions_reaction_for_like). Pure and import-free, so the
@@ -35,17 +34,17 @@ export const DEFAULT_MAIN_REACTION = "❤️";
 // One emoji (with skin tone, ZWJ joins, flags and keycaps), and nothing else.
 const EMOJI = /^(?:[#*0-9]\uFE0F?\u20E3|\p{Regional_Indicator}{2}|\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier}|[\u{E0020}-\u{E007F}])*(?:\u200D\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})*)*)$/u;
 
-const byteLength = (text) => new TextEncoder().encode(text).length;
+const byteLength = (text: string): number => new TextEncoder().encode(text).length;
 
 // isSingleEmoji(text) -> true for exactly one emoji of at most 32 bytes.
-export function isSingleEmoji(text) {
+export function isSingleEmoji(text: unknown): boolean {
   return typeof text === "string" && text.length > 0 && byteLength(text) <= MAX_EMOJI_BYTES && EMOJI.test(text);
 }
 
 // cleanEmojiList(raw) -> the set as one space-separated string: deduped,
 // at most MAX_REACTION_SET. Throws RangeError("not-emoji" | "too-many")
 // on anything else (the settings writer turns the code into its 400 text).
-export function cleanEmojiList(raw) {
+export function cleanEmojiList(raw: unknown): string {
   const items = String(raw ?? "").trim().split(/\s+/u).filter(Boolean);
   const bad = items.find((item) => !isSingleEmoji(item));
   if (bad !== undefined) throw new RangeError("not-emoji");
@@ -56,7 +55,7 @@ export function cleanEmojiList(raw) {
 
 // reactionSet(raw) -> the set as an array; a bad stored value reads as the
 // default instead of breaking posts.
-export function reactionSet(raw) {
+export function reactionSet(raw: unknown): string[] {
   try {
     const text = cleanEmojiList(raw);
     return text ? text.split(" ") : [];
@@ -66,4 +65,4 @@ export function reactionSet(raw) {
 }
 
 // mainReaction(raw) -> the one-click emoji shown on the like button.
-export const mainReaction = (raw) => (isSingleEmoji(String(raw ?? "").trim()) ? String(raw).trim() : DEFAULT_MAIN_REACTION);
+export const mainReaction = (raw: unknown): string => (isSingleEmoji(String(raw ?? "").trim()) ? String(raw).trim() : DEFAULT_MAIN_REACTION);

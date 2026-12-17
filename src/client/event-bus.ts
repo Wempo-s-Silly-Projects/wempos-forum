@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Batch K: one in-page event bus (the vendored nanoevents). Publishers (the
 // bell, the chat widget, the theme toggle, sign-out) emit; subscribers (the
 // favicon badge, the cross-tab bridge in tab-sync.js) listen — neither side

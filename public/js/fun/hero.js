@@ -30,17 +30,36 @@
 // typed text sits on top of it. Styles go through the CSSOM so they hold
 // before fun.css arrives.
 import { isFunOn, prefersReducedMotion } from "./settings.js";
+                                                
+
+/** What the hero effect needs from the fun environment. */
+                          
+                                       
+                                   
+                         
+                                                    
+ 
+
+                                                      
+                    
+                
+                  
+                
+                            
+                        
+                                                                             
 
 const TYPE_SPEED_MS = 45;
 
-export async function typeHeroHeadline(root, env) {
+export async function typeHeroHeadline(root                               , env         )                {
   if (!isFunOn("heroType", env.storage) || prefersReducedMotion(env.win)) return;
   const heading = root?.querySelector?.(".personal-intro")?.querySelector("h1");
   if (!heading || heading.dataset.funTyped) return;
   heading.dataset.funTyped = "true";
-  const text = heading.textContent;
+  const text = heading.textContent ?? "";
   try {
-    const [TypeIt, Splitting] = await Promise.all([env.load("typeIt"), env.load("splitting")]);
+    // The vendor globals have no types of their own: name the bits used here.
+    const [TypeIt, Splitting] = (await Promise.all([env.load("typeIt"), env.load("splitting")]))                             ;
     const typed = env.doc.createElement("span");
     typed.className = "fun-hero-type";
     typed.setAttribute("aria-hidden", "true");

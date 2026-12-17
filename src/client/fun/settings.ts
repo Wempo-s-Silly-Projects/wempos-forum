@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Fun extras (Batch M): one settings panel of playful effects. Every toggle
 // defaults ON until the member turns it off, lives only in this browser
 // (localStorage, with a page-local fallback when storage is blocked) and
@@ -30,6 +29,7 @@ import { prefersReducedMotion } from "../focus-utils.ts";
 import {
   FUN_DEFAULTS, FUN_FALLBACK_STATE, FUN_KEYS, fallbackFor, isStorageObject, rememberFallback,
 } from "../fun-state.ts";
+import type { FunSettings } from "../fun-state.ts";
 
 export { FUN_DEFAULTS, FUN_KEYS, prefersReducedMotion };
 
@@ -40,7 +40,16 @@ export const FUN_BADGE_SEEN_PREFIX = "forum-fun-badge-seen:";
 // Panel order; each key is one checkbox labelled by its "fun.<key>" string.
 const FUN_LABEL_PREFIX = "fun.";
 
-const browserStorage = () => {
+/**
+ * Where the switches live. getItem is called bare (a broken store throws
+ * into the catch below); the writers check for setItem first.
+ */
+export interface FunStorage {
+  getItem(key: string): string | null;
+  setItem?(key: string, value: string): void;
+}
+
+const browserStorage = (): Storage | null => {
   try {
     return globalThis.localStorage ?? null;
   } catch {
@@ -48,10 +57,10 @@ const browserStorage = () => {
   }
 };
 
-const normalise = (value) =>
+const normalise = (value: Readonly<Record<string, unknown>> | null | undefined): FunSettings =>
   Object.freeze(Object.fromEntries(FUN_KEYS.map((key) => [key, value?.[key] === true])));
 
-export function readFunSettings(storage = browserStorage()) {
+export function readFunSettings(storage: FunStorage | null | undefined = browserStorage()): FunSettings {
   if (!isStorageObject(storage)) return normalise(FUN_FALLBACK_STATE.settings);
   if (FUN_FALLBACK_STATE.blocked.has(storage)) return normalise(fallbackFor(storage));
   try {
@@ -70,7 +79,7 @@ export function readFunSettings(storage = browserStorage()) {
 
 // Returns a new settings object with one key changed and stores it; the
 // previous object is never mutated. Blocked storage keeps it page-local.
-export function writeFunSetting(storage, key, enabled) {
+export function writeFunSetting(storage: FunStorage | null | undefined, key: string, enabled: unknown): FunSettings {
   const next = normalise({ ...readFunSettings(storage), [key]: enabled === true });
   rememberFallback(storage, next);
   try {
@@ -85,13 +94,13 @@ export function writeFunSetting(storage, key, enabled) {
   return next;
 }
 
-export function isFunOn(key, storage = browserStorage()) {
+export function isFunOn(key: string, storage: FunStorage | null | undefined = browserStorage()): boolean {
   return readFunSettings(storage)[key] === true;
 }
 
 // Remembers the badge a member holds now; returns the one remembered before
 // (null on a first sighting). Blocked storage reads as "same as now".
-export function rememberBadge(storage, userId, badgeKey) {
+export function rememberBadge(storage: Pick<Storage, "getItem" | "setItem"> | null | undefined, userId: string | number, badgeKey: string): string | null {
   const name = FUN_BADGE_SEEN_PREFIX + userId;
   try {
     const previous = storage?.getItem(name) ?? null;
@@ -104,10 +113,10 @@ export function rememberBadge(storage, userId, badgeKey) {
 
 // Sign-out wipe: every member's badge-seen marker (account data). The
 // switches themselves are device preferences, like DM effects, and stay.
-export function clearAllFunExtras(storage = browserStorage()) {
+export function clearAllFunExtras(storage: Pick<Storage, "key" | "removeItem" | "length"> | null = browserStorage()): void {
   try {
     if (!storage) return;
-    const names = [];
+    const names: (string | null)[] = [];
     for (let index = 0; index < (storage.length ?? 0); index += 1) names.push(storage.key(index));
     for (const name of names) if (name?.startsWith(FUN_BADGE_SEEN_PREFIX)) storage.removeItem(name);
   } catch {
@@ -115,14 +124,14 @@ export function clearAllFunExtras(storage = browserStorage()) {
   }
 }
 
-function createSwitch(doc, storage, key, checked, onChange) {
+function createSwitch(doc: Document, storage: FunStorage | null | undefined, key: string, checked: boolean | undefined, onChange: (settings: FunSettings) => void): HTMLLabelElement {
   const label = doc.createElement("label");
   label.className = "fun-extras-toggle";
   const box = doc.createElement("input");
   box.type = "checkbox";
   box.className = "fun-extras-switch";
   box.dataset.funKey = key;
-  box.checked = checked;
+  box.checked = checked === true;
   box.addEventListener("change", () => onChange(writeFunSetting(storage, key, box.checked)));
   label.append(box, doc.createTextNode(" " + t(FUN_LABEL_PREFIX + key)));
   return label;
@@ -131,7 +140,12 @@ function createSwitch(doc, storage, key, checked, onChange) {
 // The settings panel: heading, one switch per extra and, when the device
 // asks for reduced motion, a note that moving effects stay still.
 // Rendering stores nothing; each change saves and calls onChange(settings).
-export function createFunExtrasPanel(doc, storage, { win = globalThis, onChange = () => {} } = {}) {
+export interface FunPanelOptions {
+  readonly win?: typeof globalThis;
+  readonly onChange?: (settings: FunSettings) => void;
+}
+
+export function createFunExtrasPanel(doc: Document, storage: FunStorage | null | undefined, { win = globalThis, onChange = () => {} }: FunPanelOptions = {}): HTMLElement {
   const panel = doc.createElement("section");
   panel.className = "panel fun-extras-panel";
   const heading = doc.createElement("h2");

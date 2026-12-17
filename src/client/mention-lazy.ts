@@ -18,16 +18,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // @mention picker, on first use (v5.84 load order). Composers call this
 // instead of mention-picker.js directly: the picker (and the vendored
 // fuzzysort it ranks with) is imported the first time the field gets focus,
 // which is always before anyone can type an "@" into it, and the real
 // attachMentionPicker then wires the field exactly as before.
 
-let loading = null;
+/** The lazily imported picker: only the entry point is used here. */
+interface MentionPickerModule {
+  attachMentionPicker(textarea: HTMLTextAreaElement, document: Document): unknown;
+}
 
-export function loadMentionPicker(importPicker = () => import("./mention-picker.ts")) {
+let loading: Promise<MentionPickerModule> | null = null;
+
+export function loadMentionPicker(importPicker: () => Promise<MentionPickerModule> = () => import("./mention-picker.ts")): Promise<MentionPickerModule> {
   if (!loading) {
     loading = importPicker();
     loading.catch(() => { loading = null; });
@@ -35,7 +39,7 @@ export function loadMentionPicker(importPicker = () => import("./mention-picker.
   return loading;
 }
 
-export function attachMentionPicker(textarea, document, load = () => loadMentionPicker()) {
+export function attachMentionPicker(textarea: HTMLTextAreaElement | null | undefined, document: Document | null | undefined, load: () => Promise<MentionPickerModule> = () => loadMentionPicker()): void {
   if (!textarea || !document) return;
   let attached = false;
   const attach = () => {

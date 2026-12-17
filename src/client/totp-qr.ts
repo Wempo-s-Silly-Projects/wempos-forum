@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Batch F: the two-factor enrolment QR. The otpauth URI (which carries the
 // secret) is encoded right here in the browser by the vendored
 // qrcode-generator and drawn as an inline SVG built node by node — no image
@@ -30,7 +29,7 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 const QUIET_ZONE = 4;
 
 // The module matrix (true = dark) for a URI, auto-sized at error level M.
-export function qrMatrix(text) {
+export function qrMatrix(text: string): boolean[][] {
   const qr = qrcode(0, "M");
   qr.addData(text);
   qr.make();
@@ -41,7 +40,7 @@ export function qrMatrix(text) {
 // One <path> of unit squares inside a quiet-zone-padded viewBox; it scales
 // crisply with CSS. role="img" + aria-label name it for screen readers, and
 // the secret stays available as copyable text beside it.
-export function otpauthQrSvg(document, uri) {
+export function otpauthQrSvg(document: Document, uri: string): SVGSVGElement {
   const matrix = qrMatrix(uri);
   const extent = matrix.length + QUIET_ZONE * 2;
   const svg = document.createElementNS(SVG_NS, "svg");

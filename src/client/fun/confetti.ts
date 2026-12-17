@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Milestone confetti (Batch M #1): when a member's own profile shows a
 // higher milestone badge than this device last saw them holding, one
 // canvas-confetti burst plays, once. Only the member sees it (the next-badge
@@ -28,16 +27,32 @@
 // its worker off (CSP 'self': no blob: workers).
 import { BADGE_TIERS } from "../badge-progress.ts";
 import { isFunOn, prefersReducedMotion, rememberBadge } from "./settings.ts";
+import type { FunStorage } from "./settings.ts";
+
+/** What the milestone confetti needs from the fun environment. */
+export interface ConfettiEnv {
+  readonly storage?: (FunStorage & Pick<Storage, "setItem">) | null;
+  readonly userId?: string | number | null;
+  readonly win?: typeof globalThis;
+  readonly doc: Document;
+  readonly load: (name: string) => Promise<unknown>;
+  readonly schedule?: (run: () => void, ms: number) => unknown;
+}
+
+type ConfettiFire = ((options: Record<string, unknown>) => unknown) & { reset?: () => void };
+type ConfettiLib = { create(canvas: HTMLCanvasElement, options: { resize: boolean; useWorker: boolean }): ConfettiFire };
+export type MilestoneResult = "off" | "none" | "seeded" | "same" | "still" | "burst";
 
 // Mirrors constants.ts (pinned equal by tests/batch-m-fun.test.mjs).
 export const FUN_CONFETTI_PARTICLES = 120;
 export const FUN_CONFETTI_CLEANUP_MS = 4000;
-const BADGE_ORDER = BADGE_TIERS.map((tier) => tier.key);
+const BADGE_ORDER: readonly string[] = BADGE_TIERS.map((tier) => tier.key);
 
-const rank = (key) => BADGE_ORDER.indexOf(key);
+const rank = (key: string): number => BADGE_ORDER.indexOf(key);
 
-async function burst(env) {
-  const library = await env.load("confetti");
+async function burst(env: ConfettiEnv): Promise<void> {
+  // canvas-confetti has no types of its own: name the bits used here.
+  const library = (await env.load("confetti")) as ConfettiLib;
   const canvas = env.doc.createElement("canvas");
   canvas.className = "fun-confetti-canvas";
   canvas.setAttribute("aria-hidden", "true");
@@ -51,9 +66,9 @@ async function burst(env) {
 }
 
 // "off" | "none" | "seeded" | "same" | "still" | "burst" (tests read it).
-export async function celebrateMilestone(root, env) {
+export async function celebrateMilestone(root: ParentNode | null | undefined, env: ConfettiEnv): Promise<MilestoneResult> {
   if (!isFunOn("confetti", env.storage)) return "off";
-  const line = root?.querySelector?.(".profile-next-badge");
+  const line = root?.querySelector?.<HTMLElement>(".profile-next-badge");
   const key = line?.dataset?.funBadge;
   if (!key || rank(key) < 0 || !env.userId) return "none";
   const previous = rememberBadge(env.storage, env.userId, key);
