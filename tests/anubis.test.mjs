@@ -97,6 +97,24 @@ test("a 401 from the check sends a page to Anubis's own challenge with a 307, as
   assert.equal(response.headers.get("Cache-Control"), "no-store");
 });
 
+test("the home page shell skips the check for agents (no Sec-Fetch-Mode: navigate); browsers are still challenged", async () => {
+  const fake = checkAnswers(401);
+  const env = envWith(fake);
+  for (const method of ["GET", "HEAD"]) {
+    const agent = await worker.fetch(new Request(ORIGIN + "/", { method, headers: { Accept: "text/html", "User-Agent": "agent-scanner/1.0" } }), env, {});
+    assert.equal(agent.status, 200, method + " / from an agent is served");
+    assert.match(agent.headers.get("Link") || "", /rel="api-catalog"/, "the agent sees the discovery Link header");
+    assert.match(agent.headers.get("Vary") || "", /Sec-Fetch-Mode/, "caches keep the two answers apart");
+  }
+  assert.equal(fake.seen.length, 0, "Anubis is never asked for the agent's home page");
+  const browser = await worker.fetch(page("/", { "Sec-Fetch-Mode": "navigate" }), env, {});
+  assert.equal(browser.status, 307, "a browser navigation to / is still sent to the challenge");
+  const elsewhere = await worker.fetch(page("/t/12"), env, {});
+  assert.equal(elsewhere.status, 307, "only / is exempt; other pages are still checked");
+  const post = await worker.fetch(new Request(ORIGIN + "/", { method: "POST", headers: { "User-Agent": "agent-scanner/1.0" } }), env, {});
+  assert.notEqual(post.status, 200, "only GET and HEAD are exempt");
+});
+
 test("a 403 from the check is Anubis's deny, passed on untouched", async () => {
   const response = await worker.fetch(page("/t/12"), envWith(checkAnswers(403, "<title>Oh noes!</title>")), {});
   assert.equal(response.status, 403);

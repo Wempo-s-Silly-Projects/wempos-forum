@@ -26,5 +26,6 @@ metadata:
 - robots.txt policy (owner): search yes, AI training no. RFC 9309: a crawler follows ONE best-matching group, so every group repeats the private-path Disallows.
 - Sitemap, markdown and MCP obey the visibility law (wempos-forum-visibility-law) and spoiler masking (`maskedExcerpt`/`maskSpoilers`, `api/core/spoilers.mjs`).
 - Honesty: describe only what exists. NO OAuth server, so never publish oauth-authorization-server / openid-configuration / oauth-protected-resource. Web Bot Auth doesn't apply (the forum sends no bot traffic).
+- Anubis: discovery surfaces are answered before the check. `/` itself skips the check only for GET/HEAD without `Sec-Fetch-Mode: navigate` (agents/scanners), so they see the Link header instead of a 307 to `/.within.website/`; browsers are still challenged (`agentHomeShell`, api/core/anubis.mjs). Scanners follow that 307 and grade the challenge page, which failed linkHeaders + markdownNegotiation (12-17).
 - A new tool or public route → update the server card, auth.md and openapi.json in the same commit.
 - Re-check with `POST https://isitagentready.com/api/scan {"url":"https://wempos-forum.com"}`; quick local check `curl -sI https://wempos-forum.com/ | grep -i ^link`.
