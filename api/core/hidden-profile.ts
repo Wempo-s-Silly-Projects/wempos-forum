@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Hide my profile (Discourse-parity D8): Discourse's allow_users_to_hide_profile
 // and the member's own hide_profile choice, rebuilt for this forum (no
 // Discourse code). While staff allow it, a member can hide their profile:
@@ -46,13 +45,15 @@ import { getSetting } from "./site-settings.ts";
 export const HIDE_PROFILE_PREFIX = "hide_profile.";
 export const HIDE_PROFILE_PATH = "/api/me/hide-profile";
 
-const isStaff = (viewer) => Boolean(viewer && (viewer.role === "owner" || viewer.role === "admin"));
+type ProfileViewer = { readonly id?: unknown; readonly role?: unknown } | null | undefined;
+
+const isStaff = (viewer: ProfileViewer): boolean => Boolean(viewer && (viewer.role === "owner" || viewer.role === "admin"));
 
 // EXISTS(...) for the member whose id is `userIdSql`: true only while staff
 // allow hiding AND the member chose it. Bind-free. A hoisted function with
 // only literals inside: shapers.mjs builds its SELECT with it at load time,
 // before an import cycle could have run this module's own consts.
-export function hiddenProfileSql(userIdSql) {
+export function hiddenProfileSql(userIdSql: string): string {
   return "(EXISTS (SELECT 1 FROM site_settings hs WHERE hs.key = 'setting.allow_users_to_hide_profile' " +
     "AND hs.value = 'true') AND EXISTS (SELECT 1 FROM site_settings hp WHERE hp.key = " +
     "'hide_profile.' || " + userIdSql + "))";
@@ -60,14 +61,14 @@ export function hiddenProfileSql(userIdSql) {
 
 // Is this member's profile hidden from this viewer? Staff and the member
 // themselves always see it.
-export async function profileHiddenFrom(env, viewer, userId) {
+export async function profileHiddenFrom(env: Pick<Env, "FORUM_DB">, viewer: ProfileViewer, userId: unknown): Promise<boolean> {
   if (isStaff(viewer) || (viewer && Number(viewer.id) === Number(userId))) return false;
   const row = await env.FORUM_DB.prepare("SELECT " + hiddenProfileSql("?") + " AS hidden")
     .bind(String(Number(userId))).first();
   return Number(row?.hidden) === 1;
 }
 
-async function readChoice(env, userId) {
+async function readChoice(env: Pick<Env, "FORUM_DB">, userId: number): Promise<boolean> {
   const row = await env.FORUM_DB.prepare("SELECT 1 AS hidden FROM site_settings WHERE key = ? LIMIT 1")
     .bind(HIDE_PROFILE_PREFIX + userId).first();
   return Boolean(row);
@@ -79,7 +80,9 @@ async function readChoice(env, userId) {
 // Discourse default_hide_profile (G15): a new member starts with the same
 // row the Hide my profile toggle writes. Never fatal: a failed write just
 // means the profile starts shown, and the member can still hide it.
-export async function applyDefaultHideProfile(env, userId, request = null) {
+export async function applyDefaultHideProfile(
+  env: Env, userId: unknown, request: Request | null = null,
+): Promise<boolean> {
   try {
     if (!(await getSetting(env, "default_hide_profile", request))) return false;
     await env.FORUM_DB.prepare("INSERT OR IGNORE INTO site_settings (key, value, updated_at) VALUES (?, ?, ?)")
@@ -90,7 +93,9 @@ export async function applyDefaultHideProfile(env, userId, request = null) {
   }
 }
 
-export async function handleHideProfileRoutes(request, env, url, path, method) {
+export async function handleHideProfileRoutes(
+  request: Request, env: Env, url: URL, path: string, method: string,
+): Promise<Response | null> {
   if (path !== HIDE_PROFILE_PATH || (method !== "GET" && method !== "PUT")) return null;
   // Reads skip the CSRF check like every signed-in GET; the write keeps it.
   const session = method === "GET" ? await requireSignedInRead(request, env) : await requireUser(request, env);

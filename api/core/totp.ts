@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // v4.0 core leaf: TOTP (RFC 6238) — the two-factor primitives everything
 // 2FA bottoms out on. Web Crypto carries the HMAC (SHA-1 is what every
 // authenticator app expects for TOTP and stays the default; v5.20.0 adds
@@ -30,7 +29,7 @@
 const BASE32_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 
 // RFC 4648 base32 without padding (TOTP secrets are always shared bare).
-export function base32Encode(bytes) {
+export function base32Encode(bytes: Iterable<number>): string {
   let output = "";
   let bits = 0;
   let buffer = 0;
@@ -46,7 +45,7 @@ export function base32Encode(bytes) {
   return output;
 }
 
-export function base32Decode(text) {
+export function base32Decode(text: unknown): Uint8Array {
   if (typeof text !== "string" || text.length === 0 || /[^A-Z2-7]/i.test(text)) {
     throw new Error("invalid base32");
   }
@@ -56,7 +55,7 @@ export function base32Decode(text) {
   if (dangling.includes(text.length % 8)) throw new Error("invalid base32");
   let bits = 0;
   let buffer = 0;
-  const bytes = [];
+  const bytes: number[] = [];
   for (const char of text.toUpperCase()) {
     buffer = (buffer << 5) | BASE32_ALPHABET.indexOf(char);
     bits += 5;
@@ -76,17 +75,18 @@ export const TOTP_DIGITS = 6;
 // The two algorithms a member can enroll with, mapped to their Web Crypto
 // hash names. SHA1 is the default and the meaning of a missing
 // totp_algorithms row (every pre-v5.20 enrollment).
-const TOTP_HASHES = { SHA1: "SHA-1", SHA256: "SHA-256" };
-export const TOTP_DEFAULT_ALGORITHM = "SHA1";
+type TotpAlgorithm = "SHA1" | "SHA256";
+const TOTP_HASHES: Readonly<Record<TotpAlgorithm, string>> = { SHA1: "SHA-1", SHA256: "SHA-256" };
+export const TOTP_DEFAULT_ALGORITHM: TotpAlgorithm = "SHA1";
 
 // Exactly "SHA256" opts in; anything else (null, a missing row, junk input)
 // is SHA1 — so an unknown value can never move a member off the algorithm
 // their authenticator already uses.
-export function normalizeTotpAlgorithm(value) {
+export function normalizeTotpAlgorithm(value: unknown): TotpAlgorithm {
   return value === "SHA256" ? "SHA256" : TOTP_DEFAULT_ALGORITHM;
 }
 
-export function generateTotpSecret() {
+export function generateTotpSecret(): string {
   // 160 bits — the default secret size from RFC 4226 (same length Google
   // Authenticator's key URI guide asks for).
   return base32Encode(crypto.getRandomValues(new Uint8Array(20)));
@@ -94,7 +94,9 @@ export function generateTotpSecret() {
 
 // HMAC-based one-time password at a given counter (RFC 4226, dynamic
 // truncation). digits 8 lets the RFC 6238 test vectors be asserted verbatim.
-export async function hotpAt(keyBytes, counter, digits = TOTP_DIGITS, algorithm = TOTP_DEFAULT_ALGORITHM) {
+export async function hotpAt(
+  keyBytes: ArrayLike<number>, counter: number, digits: number = TOTP_DIGITS, algorithm: unknown = TOTP_DEFAULT_ALGORITHM,
+): Promise<string> {
   const hash = TOTP_HASHES[normalizeTotpAlgorithm(algorithm)];
   const key = await crypto.subtle.importKey(
     "raw", new Uint8Array(keyBytes), { name: "HMAC", hash }, false, ["sign"],
@@ -105,18 +107,24 @@ export async function hotpAt(keyBytes, counter, digits = TOTP_DIGITS, algorithm 
     counter = Math.floor(counter / 256);
   }
   const digest = new Uint8Array(await crypto.subtle.sign("HMAC", key, claim));
-  const offset = digest[digest.length - 1] & 15;
+  // RFC 4226 dynamic truncation. The digest is 20 (SHA-1) or 32 (SHA-256)
+  // bytes and offset + 3 <= 18, so every index is in range; ?? 0 only
+  // satisfies noUncheckedIndexedAccess.
+  const byteAt = (index: number): number => digest[index] ?? 0;
+  const offset = byteAt(digest.length - 1) & 15;
   const value =
-    ((digest[offset] & 127) << 24) |
-    (digest[offset + 1] << 16) |
-    (digest[offset + 2] << 8) |
-    digest[offset + 3];
+    ((byteAt(offset) & 127) << 24) |
+    (byteAt(offset + 1) << 16) |
+    (byteAt(offset + 2) << 8) |
+    byteAt(offset + 3);
   const code = (value % 10 ** digits).toString();
   return code.padStart(digits, "0");
 }
 
 // The time-based code a given secret shows at `time` (seconds since epoch).
-export async function totpAt(base32Secret, time, digits = TOTP_DIGITS, algorithm = TOTP_DEFAULT_ALGORITHM) {
+export async function totpAt(
+  base32Secret: unknown, time: number, digits: number = TOTP_DIGITS, algorithm: unknown = TOTP_DEFAULT_ALGORITHM,
+): Promise<string> {
   return hotpAt(base32Decode(base32Secret), Math.floor(time / TOTP_STEP), digits, algorithm);
 }
 
@@ -125,7 +133,9 @@ export async function totpAt(base32Secret, time, digits = TOTP_DIGITS, algorithm
 // constant-time comparator (equality, not order) per candidate step.
 // Batch F: returns the matched time-step counter (or null) so the caller can
 // spend it exactly once — the replay refusal lives in twofa.mjs's claim.
-export async function totpMatchStep(base32Secret, code, time, algorithm = TOTP_DEFAULT_ALGORITHM) {
+export async function totpMatchStep(
+  base32Secret: unknown, code: unknown, time: number, algorithm: unknown = TOTP_DEFAULT_ALGORITHM,
+): Promise<number | null> {
   if (typeof code !== "string" || !/^\d{6}$/.test(code)) return null;
   const keyBytes = base32Decode(base32Secret);
   const counter = Math.floor(time / TOTP_STEP);
@@ -140,14 +150,21 @@ export async function totpMatchStep(base32Secret, code, time, algorithm = TOTP_D
   return null;
 }
 
-export async function verifyTotpCode(base32Secret, code, time, algorithm = TOTP_DEFAULT_ALGORITHM) {
+export async function verifyTotpCode(
+  base32Secret: unknown, code: unknown, time: number, algorithm: unknown = TOTP_DEFAULT_ALGORITHM,
+): Promise<boolean> {
   return (await totpMatchStep(base32Secret, code, time, algorithm)) !== null;
 }
 
 // The provisioning URI authenticator apps scan or paste. PCT-encoded
 // account/issuer keep colons from splitting the label.
-export function otpauthUri(base32Secret, issuer, accountName, algorithm = TOTP_DEFAULT_ALGORITHM) {
-  const encode = (value) => encodeURIComponent(value ?? "");
+export function otpauthUri(
+  base32Secret: string,
+  issuer: string | null | undefined,
+  accountName: string | null | undefined,
+  algorithm: unknown = TOTP_DEFAULT_ALGORITHM,
+): string {
+  const encode = (value: string | null | undefined): string => encodeURIComponent(value ?? "");
   return (
     "otpauth://totp/" + encode(issuer) + ":" + encode(accountName) +
     "?secret=" + base32Secret +

@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // v4.0 core leaf: password hashing and credential-length validation — the
 // HMAC-peppered PBKDF2 pipeline (capped at the Workers Web Crypto iteration
 // ceiling, PBKDF2_ITERATIONS in constants.ts). Plaintext passwords are
@@ -37,7 +36,7 @@ const SALT_HEX_LENGTH = SALT_BYTES * 2;
 const HASH_BYTES = 32;
 const HASH_HEX_LENGTH = HASH_BYTES * 2;
 
-function isValidSaltHex(saltHex) {
+function isValidSaltHex(saltHex: unknown): saltHex is string {
   return (
     typeof saltHex === "string" &&
     saltHex.length === SALT_HEX_LENGTH &&
@@ -45,7 +44,7 @@ function isValidSaltHex(saltHex) {
   );
 }
 
-function isValidHashHex(hashHex) {
+function isValidHashHex(hashHex: unknown): hashHex is string {
   return (
     typeof hashHex === "string" &&
     hashHex.length === HASH_HEX_LENGTH &&
@@ -53,19 +52,19 @@ function isValidHashHex(hashHex) {
   );
 }
 
-export function isValidPassword(value) {
+export function isValidPassword(value: unknown): value is string {
   return typeof value === "string" && value.length >= 12 && value.length <= 128;
 }
 
-export function isValidPasswordPepper(value) {
+export function isValidPasswordPepper(value: unknown): value is string {
   return typeof value === "string" && value.length >= 32 && value.length <= 256;
 }
 
-export function isValidSetupSecret(value) {
+export function isValidSetupSecret(value: unknown): value is string {
   return typeof value === "string" && value.length >= 32 && value.length <= 4096;
 }
 
-async function derivePassword(password, saltHex, pepper) {
+async function derivePassword(password: string, saltHex: string, pepper: unknown): Promise<string> {
   if (!isValidPasswordPepper(pepper)) {
     throw new HttpError(503, "password security is not configured. set PASSWORD_PEPPER using Wrangler.");
   }
@@ -97,12 +96,14 @@ async function derivePassword(password, saltHex, pepper) {
   return hex(new Uint8Array(bits));
 }
 
-export async function hashPassword(password, pepper) {
+export async function hashPassword(password: string, pepper: unknown): Promise<{ salt: string; hash: string }> {
   const saltHex = hex(crypto.getRandomValues(new Uint8Array(16)));
   return { salt: saltHex, hash: await derivePassword(password, saltHex, pepper) };
 }
 
-export async function verifyPassword(password, salt, expectedHash, pepper) {
+export async function verifyPassword(
+  password: string, salt: unknown, expectedHash: unknown, pepper: unknown,
+): Promise<boolean> {
   // Malformed stored values (and non-hex junk) answer invalid instead of
   // throwing — the login route's 401 copy is the correct UX for a bad row.
   if (!isValidSaltHex(salt) || !isValidHashHex(expectedHash)) return false;
