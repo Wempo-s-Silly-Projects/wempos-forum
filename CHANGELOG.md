@@ -37,6 +37,15 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 - The rough read-time estimate on threads (the reading progress bar stays).
 
+## [5.97.10] - 2026-12-17
+
+### Added
+
+- You can link your forum account to Wempo Chat (chat.wempos-forum.com). The
+  chat sends you here, the forum checks you're signed in and not banned, and
+  hands the chat a one-time code that works once and lasts a minute. Nothing
+  else about your account is shared.
+
 ## [5.97.9] - 2026-12-17
 
 ### Fixed
