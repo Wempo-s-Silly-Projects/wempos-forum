@@ -2,7 +2,5 @@
   "src/client/app.ts",
   "src/client/render.ts",
   "src/client/routes/admin.ts",
-  "src/client/routes/composer.ts",
-  "src/client/routes/feed.ts",
-  "src/client/routes/profile.ts"
+  "src/client/routes/feed.ts"
 ]

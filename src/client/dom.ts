@@ -40,7 +40,7 @@ const CONFIRM_ACTIONS: readonly string[] = ["block", "delete", "unblock"];
 
 // A fixed node the code is about to use. Like the old bare property access, a
 // missing one throws a TypeError right there (now with its name).
-function need<T>(node: T | null, name: string): T {
+export function need<T>(node: T | null, name: string): T {
   if (!node) throw new TypeError(`${name} is missing from the page`);
   return node;
 }

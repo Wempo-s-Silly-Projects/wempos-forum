@@ -40,7 +40,7 @@ const CONFIRM_ACTIONS                    = ["block", "delete", "unblock"];
 
 // A fixed node the code is about to use. Like the old bare property access, a
 // missing one throws a TypeError right there (now with its name).
-function need   (node          , name        )    {
+export function need   (node          , name        )    {
   if (!node) throw new TypeError(`${name} is missing from the page`);
   return node;
 }

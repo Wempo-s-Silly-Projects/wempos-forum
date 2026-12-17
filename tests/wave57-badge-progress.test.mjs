@@ -90,7 +90,7 @@ test("createNextBadge at the top tier says so, with no bar", () => {
 test("wiring: profile.js reads the shared tiers and mounts the line for the owner only", () => {
   const profile = read("public/js/routes/profile.js");
   assert.match(profile, /import \{ badgeKeyFor, createNextBadge \} from "\.\.\/badge-progress\.js";/);
-  assert.match(profile, /const profileBadgeFor = \(totalContributions\) => t\(badgeKeyFor\(totalContributions\)\);/);
+  assert.match(profile, /const profileBadgeFor = \(totalContributions\s*\)\s*=> t\(badgeKeyFor\(totalContributions\)\);/);
   assert.doesNotMatch(profile, /totalContributions >= 10000/);
   assert.match(profile,
     /if \(session\.user\?\.id === profile\.id\) heading\.append\(createNextBadge\(document, totalContributions\)\);/);
