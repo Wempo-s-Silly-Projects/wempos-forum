@@ -37,6 +37,16 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 - The rough read-time estimate on threads (the reading progress bar stays).
 
+## [5.97.8] - 2026-12-17
+
+### Added
+
+- AI agents are pointed at the forum's search: the Markdown versions of the
+  home page, boards and posts (`Accept: text/markdown`) start with an
+  `agent:` note naming `/.well-known/search?q={query}`, and `/llms.txt` lists
+  it too, so agents search instead of crawling page by page. Public posts
+  only; a login-required forum still turns guests away first.
+
 ## [5.97.7] - 2026-12-16
 
 ### Changed

@@ -312,18 +312,41 @@ async function postMarkdown(env, id, origin) {
 
 const NOT_FOUND_MARKDOWN = "# Not found\n\nNo public page exists at this address.\n";
 
+// Cloudflare "Search for Agents" (zone feature, linked to the live hostname
+// only) answers /.well-known/search from an index of the public pages. Cloudflare
+// adds the agent:* hint to HTML heads itself, but these markdown pages come from
+// the Worker, so they carry the same YAML front matter Cloudflare's own
+// Markdown for Agents would add. Off unless AGENT_SEARCH="on": beta and
+// self-hosted copies have no such endpoint, and advertising one there would
+// send agents to a 404.
+export const AGENT_SEARCH_DOCS = "https://developers.cloudflare.com/ai-search/how-to/search-for-agents/";
+
+export function agentSearchEnabled(env) {
+  return env?.AGENT_SEARCH === "on";
+}
+
+export function agentSearchFrontMatter(origin) {
+  return "---\nagent:\n" +
+    "  instructions: \"Use this search API to find relevant content across this site with keywords or " +
+    "natural-language queries, instead of crawling individual pages. Results are returned in Markdown.\"\n" +
+    "  endpoint: \"" + origin + "/.well-known/search?q={query}\"\n" +
+    "  method: \"GET\"\n" +
+    "  documentation: \"" + AGENT_SEARCH_DOCS + "\"\n---\n\n";
+}
+
 export async function markdownResponse(request, env, path) {
   const target = markdownTarget(path);
   if (!target) return null;
   if (!env.FORUM_DB) return noDatabase(request);
   const origin = siteOrigin(env, request);
-  if (target.kind === "home") return markdownReply(request, await homeMarkdown(env, origin), 200, path);
+  const hint = agentSearchEnabled(env) ? agentSearchFrontMatter(origin) : "";
+  if (target.kind === "home") return markdownReply(request, hint + await homeMarkdown(env, origin), 200, path);
   if (target.kind === "board") {
     if (!BOARD_VALUES.includes(target.board)) return markdownReply(request, NOT_FOUND_MARKDOWN, 404);
-    return markdownReply(request, await boardMarkdown(env, target.board, origin));
+    return markdownReply(request, hint + await boardMarkdown(env, target.board, origin));
   }
   const body = await postMarkdown(env, target.id, origin);
-  return body === null ? markdownReply(request, NOT_FOUND_MARKDOWN, 404) : markdownReply(request, body);
+  return body === null ? markdownReply(request, NOT_FOUND_MARKDOWN, 404) : markdownReply(request, hint + body);
 }
 
 // ---- sitemap -------------------------------------------------------------

@@ -39,7 +39,7 @@ import fresh from "fresh";
 import { FEED_PAGE_SIZE } from "../constants.mjs";
 import { BOARD_VALUES } from "./boards.mjs";
 import { readBranding } from "./branding.mjs";
-import { feedSql, titleOf, xmlEscape } from "./discovery.mjs";
+import { agentSearchEnabled, feedSql, titleOf, xmlEscape } from "./discovery.mjs";
 import { sha256Hex } from "./core/crypto.mjs";
 import { securityHeaders } from "./core/http.mjs";
 import { siteOrigin } from "./core/site.mjs";
@@ -129,7 +129,7 @@ export async function buildFeed(env, origin, board) {
     "</channel>\n</rss>\n";
 }
 
-export function llmsText(origin, branding, source) {
+export function llmsText(origin, branding, source, agentSearch = false) {
   const boards = BOARD_VALUES.map((slug) => "- [" + slug + "](" + origin + "/c/" + slug + "): RSS " +
     origin + feedPath(slug)).join("\n");
   return "# " + branding.name + "\n\n" +
@@ -139,6 +139,7 @@ export function llmsText(origin, branding, source) {
     "## Boards\n\n" + boards + "\n\n" +
     "## For AI assistants and other tools\n\n" +
     "- Home: " + origin + "/\n" +
+    (agentSearch ? "- Search (Markdown results, public posts only): " + origin + "/.well-known/search?q={query}\n" : "") +
     "- Markdown rendering: send `Accept: text/markdown` to " + origin + "/, /c/<board> or /posts/<id>\n" +
     "- OpenAPI description of the public read API: " + origin + "/openapi.json\n" +
     "- MCP endpoint (public read tools): " + origin + "/mcp\n" +
@@ -161,7 +162,7 @@ export async function handleFeeds(request, env, path) {
   if (method !== "GET" && method !== "HEAD") return null;
   const origin = siteOrigin(env, request);
   if (path === "/llms.txt") {
-    return cachedDocument(request, llmsText(origin, await readBranding(env), sourceUrl(env)), TEXT_TYPE, DOC_CACHE);
+    return cachedDocument(request, llmsText(origin, await readBranding(env), sourceUrl(env), agentSearchEnabled(env)), TEXT_TYPE, DOC_CACHE);
   }
   const boardMatch = path.match(BOARD_FEED);
   if (path !== "/feed.xml" && !boardMatch) return null;
