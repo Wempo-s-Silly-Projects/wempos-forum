@@ -430,6 +430,13 @@ export const SETTINGS = Object.freeze([
     key: "welcome_message_text", category: "users", type: SETTING_TYPES.STRING, default: "", maxLength: 200,
     labelKey: "siteSettings.label.welcomeMessageText", descriptionKey: "siteSettings.desc.welcomeMessageText",
   }),
+  // Auto-translate with Gemma 4 instead of m2m100 (api/post-translations.ts,
+  // owner-approved trial 2026-12-17). Off by default; the translate module
+  // still has to be on.
+  setting({
+    key: "translation_use_gemma", category: "localization", type: SETTING_TYPES.BOOL, default: false,
+    labelKey: "siteSettings.label.translationUseGemma", descriptionKey: "siteSettings.desc.translationUseGemma",
+  }),
 ]);
 
 const BY_KEY = new Map(SETTINGS.map((entry) => [entry.key, entry]));
