@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // L2 library wave: Prism's command-line plugin (terminal sessions in code
 // blocks), MiniSearch (search the saved posts on the page) and Driver.js (a short tour from
 // the newcomer welcome card). Each ships byte for byte, is licensed in
@@ -29,7 +28,6 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
-import MiniSearch from "../public/js/vendor/minisearch.js";
 import {
   COMMAND_LINE_LANGUAGE, COMMAND_LINE_MAX_CHARS, COMMAND_PROMPT, commandLinePlan, lineRanges, needsCommandLine,
 } from "#client/command-line.js";
@@ -41,11 +39,16 @@ import {
 } from "#client/newcomer-tour.js";
 import { createNewcomerCard, WELCOME_CARD } from "#client/newcomer.js";
 import { t } from "#client/i18n.js";
-import { FakeNode, findByClass, makeFakeDocument } from "./helpers/fake-dom.ts";
+import { FakeNode, findByClass, makeFakeDocument, toDom, type FakeDocument } from "./helpers/fake-dom.ts";
+import type { DriverFactory } from "#client/newcomer-tour.js";
 import { vendorLicense, vendorPin, vendorUrl } from "#client/vendor-cdn.js";
 
+const MINISEARCH_PATH = "../public/js/vendor/minisearch.js";
+const MiniSearch = ((await import(MINISEARCH_PATH)) as typeof import("../src/client/vendor/minisearch.js")).default;
 const ROOT = new URL("../", import.meta.url);
-const read = (path) => readFileSync(new URL(path, ROOT), "utf8");
+const need = <T>(value: T | null | undefined, what: string): T => value ?? assert.fail(what);
+const FIRST_STEP = need(TOUR_STEPS[0], "tour step");
+const read = (path: string) => readFileSync(new URL(path, ROOT), "utf8");
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 
 // ---------------------------------------------------------------- vendoring
@@ -114,12 +117,12 @@ test("commandLinePlan refuses other fences, sessions with no command and oversiz
   assert.equal(COMMAND_LINE_MAX_CHARS, CODE_HIGHLIGHT_MAX_CHARS, "mirrors the highlight cap");
 });
 
-const renderCode = (body) => {
+const renderCode = (body: string) => {
   const document = makeFakeDocument();
   const article = document.createElement("article");
-  renderBodyBlocks({ body }, document, article);
-  const pre = findByClass(article, "post-codeblock");
-  const code = Array.from(pre.children).find((node) => node.tagName?.toLowerCase() === "code");
+  renderBodyBlocks({ body }, document, toDom(article));
+  const pre = need(findByClass(article, "post-codeblock"), "post-codeblock");
+  const code = need(Array.from(pre.children).find((node) => node.tagName?.toLowerCase() === "code"), "code");
   return { pre, code };
 };
 
@@ -155,31 +158,31 @@ test("needsCommandLine looks at the <pre> around each code block", () => {
 });
 
 function loaderHarness() {
-  const appended = [];
+  const appended: FakeNode[] = [];
   const head = new FakeNode("head");
-  head.append = (...nodes) => { appended.push(...nodes); };
+  head.append = (...nodes: unknown[]) => { appended.push(...(nodes as FakeNode[])); };
   const document = makeFakeDocument({ head });
-  const highlighted = [];
-  const highlighter = createCodeHighlighter(document, () => ({ highlightElement: (code) => highlighted.push(code) }));
-  const fire = async (index, type) => {
-    for (const listener of appended[index].listeners[type] ?? []) listener({});
+  const highlighted: unknown[] = [];
+  const highlighter = createCodeHighlighter(document, () => ({ highlightElement: (code: unknown) => highlighted.push(code) }));
+  const fire = async (index: number, type: string) => {
+    for (const listener of need(appended[index], "appended node").listeners[type] ?? []) listener({ preventDefault: () => undefined });
     await tick();
   };
   return { appended, highlighted, highlighter, fire, document };
 }
 
-const commandCode = (document) => {
+const commandCode = (document: FakeDocument) => {
   const pre = document.createElement("pre");
   pre.className = "post-codeblock command-line";
   const code = document.createElement("code");
   pre.append(code);
-  return code;
+  return toDom(code);
 };
 
 test("the command-line plugin loads after Prism, once, only for a command-line block", async () => {
   const { appended, highlighted, highlighter, fire, document } = loaderHarness();
   const plainCode = document.createElement("code");
-  highlighter.highlight([plainCode]);
+  highlighter.highlight([toDom(plainCode)]);
   await fire(0, "load");
   await fire(1, "load");
   assert.equal(appended.length, 2, "no plugin for an ordinary block");
@@ -188,8 +191,8 @@ test("the command-line plugin loads after Prism, once, only for a command-line b
   highlighter.highlight([session]);
   await tick();
   assert.equal(appended.length, 3);
-  assert.equal(appended[2].getAttribute("src"), vendorUrl(PRISM_COMMAND_LINE_SRC));
-  assert.equal(appended[2].getAttribute("integrity"), vendorPin(PRISM_COMMAND_LINE_SRC).integrity);
+  assert.equal(need(appended[2], "script").getAttribute("src"), vendorUrl(PRISM_COMMAND_LINE_SRC));
+  assert.equal(need(appended[2], "script").getAttribute("integrity"), need(vendorPin(PRISM_COMMAND_LINE_SRC), "pin").integrity);
   assert.equal(highlighted.length, 1, "not painted before the plugin has loaded");
   await fire(2, "load");
   assert.deepEqual(highlighted, [plainCode, session]);
@@ -205,7 +208,7 @@ test("a failed plugin load still paints the session (as plain bash)", async () =
   highlighter.highlight([session]);
   await fire(0, "load");
   await fire(1, "load");
-  assert.equal(appended[1].getAttribute("src"), PRISM_SRC);
+  assert.equal(need(appended[1], "script").getAttribute("src"), PRISM_SRC);
   await fire(2, "error");
   assert.deepEqual(highlighted, [session]);
 });
@@ -231,14 +234,15 @@ test("matchingIndexes uses real MiniSearch: prefix, typo-tolerant, every word mu
     { id: 2, text: "Pallet wood coffee table" },
   ];
   assert.equal(matchingIndexes(MiniSearch, docs, "   "), null, "blank shows everything");
-  assert.deepEqual([...matchingIndexes(MiniSearch, docs, "pallet")].sort(), [0, 2]);
-  assert.deepEqual([...matchingIndexes(MiniSearch, docs, "bird")].sort(), [0, 1], "prefix");
-  assert.deepEqual([...matchingIndexes(MiniSearch, docs, "birdhose")], [0], "one typo");
-  assert.deepEqual([...matchingIndexes(MiniSearch, docs, "pallet table")], [2], "AND");
-  assert.equal(matchingIndexes(MiniSearch, docs, "zebra").size, 0);
+  const hits = (query: string) => need(matchingIndexes(MiniSearch, docs, query), query);
+  assert.deepEqual([...hits("pallet")].sort(), [0, 2]);
+  assert.deepEqual([...hits("bird")].sort(), [0, 1], "prefix");
+  assert.deepEqual([...hits("birdhose")], [0], "one typo");
+  assert.deepEqual([...hits("pallet table")], [2], "AND");
+  assert.equal(hits("zebra").size, 0);
 });
 
-function savedPage(texts) {
+function savedPage(texts: string[]) {
   const document = makeFakeDocument();
   const main = document.createElement("main");
   const list = document.createElement("div");
@@ -257,7 +261,7 @@ test("savedCards returns only the top-level cards of every post list", () => {
   const { document, main, list } = savedPage(["a", "b"]);
   const nested = document.createElement("article");
   nested.className = "post-card";
-  list.children[0].append(nested);
+  need(list.children[0], "card").append(nested);
   assert.equal(savedCards(main).length, 2);
 });
 
@@ -327,23 +331,23 @@ test("escapeHtml neutralises markup before it reaches Driver.js (which uses inne
 test("tourSteps keeps only the steps whose element is on the page, text escaped", () => {
   const document = makeFakeDocument();
   const present = document.createElement("nav");
-  document.querySelector = (selector) => (selector === TOUR_STEPS[0].selector ? present : null);
+  document.querySelector = (selector: string) => (selector === FIRST_STEP.selector ? present : null);
   const steps = tourSteps(document);
   assert.equal(steps.length, 1);
-  assert.equal(steps[0].element, present);
-  assert.equal(steps[0].popover.description, escapeHtml(t(TOUR_STEPS[0].key)));
+  assert.equal(need(steps[0], "steps").element, present);
+  assert.equal(need(steps[0], "steps").popover.description, escapeHtml(t(FIRST_STEP.key)));
   assert.deepEqual(TOUR_STEPS.map((step) => step.selector), ["#account-actions", "#site-search", "#theme-toggle"]);
   const hostile = tourSteps(document, () => "<img src=x onerror=alert(1)>");
-  assert.equal(hostile[0].popover.description, "&lt;img src=x onerror=alert(1)&gt;", "a translation is never markup");
+  assert.equal(need(hostile[0], "hostile").popover.description, "&lt;img src=x onerror=alert(1)&gt;", "a translation is never markup");
 });
 
 function tourDocument() {
-  const appended = [];
+  const appended: FakeNode[] = [];
   const head = new FakeNode("head");
-  head.append = (...nodes) => { appended.push(...nodes); };
+  head.append = (...nodes: unknown[]) => { appended.push(...(nodes as FakeNode[])); };
   const document = makeFakeDocument({ head });
   const target = document.createElement("nav");
-  document.querySelector = (selector) => {
+  document.querySelector = (selector: string) => {
     if (selector.startsWith("#")) return target;
     const href = /^link\[href="([^"]+)"\]$/.exec(selector)?.[1];
     return appended.find((node) => href && node.getAttribute("href") === href) ?? null;
@@ -353,23 +357,24 @@ function tourDocument() {
 
 test("startTour adds the stylesheet once, loads Driver.js and drives the translated steps", async () => {
   const { document, appended } = tourDocument();
-  const configs = [];
+  const configs: Parameters<DriverFactory>[0][] = [];
   let drives = 0;
-  const loadDriver = async () => (config) => { configs.push(config); return { drive: () => { drives += 1; } }; };
-  await startTour(document, { loadDriver, win: { matchMedia: () => ({ matches: true }) } });
-  await startTour(document, { loadDriver, win: { matchMedia: () => ({ matches: false }) } });
+  const loadDriver = async (): Promise<DriverFactory> => (config) => { configs.push(config); return { drive: () => { drives += 1; } }; };
+  await startTour(document, { loadDriver, win: { matchMedia: () => ({ matches: true }) } as never });
+  await startTour(document, { loadDriver, win: { matchMedia: () => ({ matches: false }) } as never });
   const links = appended.filter((node) => node.tagName.toLowerCase() === "link");
   assert.equal(links.length, 1, "one stylesheet");
-  assert.equal(links[0].getAttribute("href"), vendorUrl(DRIVER_STYLE_HREF));
-  assert.equal(links[0].getAttribute("integrity"), vendorPin(DRIVER_STYLE_HREF).integrity);
-  assert.equal(links[0].getAttribute("rel"), "stylesheet");
+  const link = need(links[0], "link");
+  assert.equal(link.getAttribute("href"), vendorUrl(DRIVER_STYLE_HREF));
+  assert.equal(link.getAttribute("integrity"), need(vendorPin(DRIVER_STYLE_HREF), "pin").integrity);
+  assert.equal(link.getAttribute("rel"), "stylesheet");
   assert.equal(drives, 2);
-  assert.equal(configs[0].steps.length, 3);
-  assert.equal(configs[0].animate, false, "reduced motion: no animation");
-  assert.equal(configs[1].animate, true);
-  assert.equal(configs[0].nextBtnText, escapeHtml(t("common.next")));
-  assert.equal(configs[0].prevBtnText, escapeHtml(t("common.back")));
-  assert.equal(configs[0].doneBtnText, escapeHtml(t("common.done")));
+  assert.equal(need(configs[0], "config").steps.length, 3);
+  assert.equal(need(configs[0], "config").animate, false, "reduced motion: no animation");
+  assert.equal(need(configs[1], "config").animate, true);
+  assert.equal(need(configs[0], "config").nextBtnText, escapeHtml(t("common.next")));
+  assert.equal(need(configs[0], "config").prevBtnText, escapeHtml(t("common.back")));
+  assert.equal(need(configs[0], "config").doneBtnText, escapeHtml(t("common.done")));
   assert.equal(DRIVER_SCRIPT_SRC, "/js/vendor/driver.js.iife.js");
   assert.equal(DRIVER_STYLE_HREF, "/js/vendor/driver.css");
 });
@@ -378,7 +383,7 @@ test("startTour with no tour targets on the page loads nothing", async () => {
   const document = makeFakeDocument();
   document.querySelector = () => null;
   let loads = 0;
-  assert.equal(await startTour(document, { loadDriver: async () => { loads += 1; } }), null);
+  assert.equal(await startTour(document, { loadDriver: async (): Promise<DriverFactory> => { loads += 1; return () => ({ drive() {} }); } }), null);
   assert.equal(loads, 0);
 });
 

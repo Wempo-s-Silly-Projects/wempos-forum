@@ -18,17 +18,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 import { test, before } from "node:test";
 import assert from "node:assert/strict";
-import { makeEnv, TEST_RELAY_TOKEN } from "./helpers/d1.ts";
+import type { SQLInputValue } from "node:sqlite";
+import { makeEnv, TEST_RELAY_TOKEN, type TestEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedUser } from "./helpers/seed.ts";
 
 const PASSWORD = "correct horse battery";
-const ROUTES = ["/api/relay/password-verify", "/api/relay/password-set", "/api/relay/session-revoke-all"];
-let env;
-let aliceId;
-let bobId;
+const ROUTES = ["/api/relay/password-verify", "/api/relay/password-set", "/api/relay/session-revoke-all"] as const;
+let env: TestEnv;
+let aliceId: number;
+let bobId: number;
 
 before(async () => {
   env = makeEnv();
@@ -36,7 +36,7 @@ before(async () => {
   bobId = await seedUser(env.__sqlite, { username: "Bob", password: "another long password" });
 });
 
-const relay = (path, body, token = TEST_RELAY_TOKEN, targetEnv = env) =>
+const relay = (path: string, body: unknown, token: string | null = TEST_RELAY_TOKEN, targetEnv: TestEnv = env) =>
   call(targetEnv, path, { method: "POST", body, headers: token === null ? {} : { "X-Relay-Token": token } });
 
 for (const path of ROUTES) {
@@ -67,7 +67,7 @@ test("password-verify: correct credentials answer valid=true with a public user 
   assert.equal(body.valid, true);
   assert.equal(body.user.username, "Alice");
   assert.equal(Number(body.user.id), aliceId);
-  const row = env.__sqlite.prepare("SELECT password_salt, password_hash FROM users WHERE id = ?").get(aliceId);
+  const row = env.__sqlite.prepare("SELECT password_salt, password_hash FROM users WHERE id = ?").get(aliceId) as { password_salt: string; password_hash: string };
   assert.ok(!text.includes(row.password_salt), "salt leaked");
   assert.ok(!text.includes(row.password_hash), "hash leaked");
   assert.ok(!/salt|hash/i.test(text), "salt/hash key leaked");
@@ -87,7 +87,7 @@ test("password-set: stores a new hash that password-verify then accepts", async 
   const text = await response.text();
   assert.equal(JSON.parse(text).changed, true);
   assert.ok(!/salt|hash/i.test(text));
-  const verify = await (await relay(ROUTES[0], { username: "Bob", password: "a brand new password" })).json();
+  const verify = (await (await relay(ROUTES[0], { username: "Bob", password: "a brand new password" })).json()) as { valid: boolean };
   assert.equal(verify.valid, true);
 });
 
@@ -99,7 +99,7 @@ test("session-revoke-all: deletes only that user's sessions", async () => {
   const response = await relay(ROUTES[2], { userId: aliceId });
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { revoked: 2 });
-  const count = (sql, ...args) => env.__sqlite.prepare(sql).get(...args).n;
+  const count = (sql: string, ...args: SQLInputValue[]) => (env.__sqlite.prepare(sql).get(...args) as { n: number }).n;
   assert.equal(count("SELECT COUNT(*) AS n FROM sessions WHERE user_id = ?", aliceId), 0);
   assert.equal(count("SELECT COUNT(*) AS n FROM sessions WHERE user_id = ?", bobId), 1);
   assert.equal(count("SELECT COUNT(*) AS n FROM sessions WHERE user_id IS NULL"), 1);
@@ -107,19 +107,19 @@ test("session-revoke-all: deletes only that user's sessions", async () => {
 
 test("session-revoke-all: a string userId is rejected with 400 and deletes nothing", async () => {
   forgeSession(env.__sqlite, bobId);
-  const before = env.__sqlite.prepare("SELECT COUNT(*) AS n FROM sessions").get().n;
+  const before = (env.__sqlite.prepare("SELECT COUNT(*) AS n FROM sessions").get() as { n: number }).n;
   for (const userId of [String(bobId), 0, 1.5, null]) {
     const response = await relay(ROUTES[2], { userId });
     assert.equal(response.status, 400, "userId=" + JSON.stringify(userId));
   }
-  assert.equal(env.__sqlite.prepare("SELECT COUNT(*) AS n FROM sessions").get().n, before);
+  assert.equal((env.__sqlite.prepare("SELECT COUNT(*) AS n FROM sessions").get() as { n: number }).n, before);
 });
 
 test("password-set: a new password ends every forum session of that member, and only theirs", async () => {
   forgeSession(env.__sqlite, bobId);
   forgeSession(env.__sqlite, bobId);
   forgeSession(env.__sqlite, aliceId);
-  const count = (id) => env.__sqlite.prepare("SELECT COUNT(*) AS n FROM sessions WHERE user_id = ?").get(id).n;
+  const count = (id: number) => (env.__sqlite.prepare("SELECT COUNT(*) AS n FROM sessions WHERE user_id = ?").get(id) as { n: number }).n;
   const aliceBefore = count(aliceId);
   const response = await relay(ROUTES[1], { username: "Bob", password: "yet another new password" });
   assert.equal(response.status, 200);
@@ -128,10 +128,10 @@ test("password-set: a new password ends every forum session of that member, and 
 });
 
 test("password-set and session-revoke-all also drop that member's passkeys, and only theirs", async () => {
-  const addPasskey = (id, cred) => env.__sqlite.prepare(
+  const addPasskey = (id: number, cred: string) => env.__sqlite.prepare(
     "INSERT INTO passkeys (user_id, credential_id, public_key, name, created_at) VALUES (?, ?, 'pk', 'n', 1)",
   ).run(id, cred);
-  const passkeys = (id) => env.__sqlite.prepare("SELECT COUNT(*) AS n FROM passkeys WHERE user_id = ?").get(id).n;
+  const passkeys = (id: number) => (env.__sqlite.prepare("SELECT COUNT(*) AS n FROM passkeys WHERE user_id = ?").get(id) as { n: number }).n;
   addPasskey(bobId, "bob-1");
   addPasskey(aliceId, "alice-1");
   assert.equal((await relay(ROUTES[1], { username: "Bob", password: "a different new password" })).status, 200);

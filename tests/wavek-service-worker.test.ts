@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Batch K item 4: a small hand-written service worker (Workbox needs a build
 // step this no-bundler repo does not have). It caches static assets under a
 // cache named by the deploy's build stamp, so every deploy invalidates it;
@@ -31,27 +30,31 @@ import vm from "node:vm";
 import { secureResponse } from "../api/core/http.ts";
 import { SW_PATH, registerServiceWorker, serviceWorkerUrl } from "#client/sw-register.js";
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const need = <T>(value: T | null | undefined, what: string): T => value ?? assert.fail(what);
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const ORIGIN = "https://wempos-forum.com";
 const BUILD = "5.75.0@abc1234";
 
-function fakeCaches(seed = {}) {
-  const stores = new Map(Object.entries(seed).map(([name, entries]) => [name, new Map(entries)]));
-  const open = async (name) => {
-    if (!stores.has(name)) stores.set(name, new Map());
-    const store = stores.get(name);
+type Req = string | { url: string };
+type SwRequest = { url: string; cache?: string };
+
+function fakeCaches(seed: Record<string, [string, Response][]> = {}) {
+  const stores = new Map(Object.entries(seed).map(([name, entries]): [string, Map<string, Response>] => [name, new Map(entries)]));
+  const open = async (name: string) => {
+    const store = stores.get(name) ?? new Map<string, Response>();
+    stores.set(name, store);
     return {
-      put: async (request, response) => { store.set(typeof request === "string" ? request : request.url, response); },
-      addAll: async (urls) => { for (const url of urls) store.set(new URL(url, ORIGIN).href, new Response("cached " + url)); },
-      match: async (request) => store.get(typeof request === "string" ? new URL(request, ORIGIN).href : request.url),
+      put: async (request: Req, response: Response) => { store.set(typeof request === "string" ? request : request.url, response); },
+      addAll: async (urls: string[]) => { for (const url of urls) store.set(new URL(url, ORIGIN).href, new Response("cached " + url)); },
+      match: async (request: Req) => store.get(typeof request === "string" ? new URL(request, ORIGIN).href : request.url),
     };
   };
   return {
     stores,
     open,
     keys: async () => [...stores.keys()],
-    delete: async (name) => stores.delete(name),
-    match: async (request) => {
+    delete: async (name: string) => stores.delete(name),
+    match: async (request: Req) => {
       const url = typeof request === "string" ? new URL(request, ORIGIN).href : request.url;
       for (const store of stores.values()) if (store.has(url)) return store.get(url);
       return undefined;
@@ -59,38 +62,38 @@ function fakeCaches(seed = {}) {
   };
 }
 
-function loadWorker({ caches = fakeCaches(), fetchImpl = async () => new Response("net") } = {}) {
-  const listeners = {};
+function loadWorker({ caches = fakeCaches(), fetchImpl = async () => new Response("net") }: { caches?: ReturnType<typeof fakeCaches>; fetchImpl?: (request: SwRequest) => Promise<Response> } = {}) {
+  const listeners: Record<string, (event: unknown) => void> = {};
   const self = {
     location: new URL(`${ORIGIN}/sw.js?build=${encodeURIComponent(BUILD)}`),
-    addEventListener: (type, fn) => { listeners[type] = fn; },
+    addEventListener: (type: string, fn: (event: unknown) => void) => { listeners[type] = fn; },
     skipWaiting: async () => {},
     clients: { claim: async () => {} },
   };
   const context = vm.createContext({ self, caches, fetch: fetchImpl, URL, Response, Request, Promise, console });
   vm.runInContext(read("public/sw.js"), context);
-  const fire = async (type, request) => {
-    let responded = null;
-    const waits = [];
+  const fire = async (type: string, request: unknown): Promise<Response | null> => {
+    let responded = null as Promise<Response> | null;
+    const waits: Promise<unknown>[] = [];
     const event = {
       request,
-      respondWith: (promise) => { responded = Promise.resolve(promise); },
-      waitUntil: (promise) => waits.push(promise),
+      respondWith: (promise: Response | Promise<Response>) => { responded = Promise.resolve(promise); },
+      waitUntil: (promise: Promise<unknown>) => waits.push(promise),
     };
-    listeners[type](event);
+    (listeners[type] ?? assert.fail(type))(event);
     await Promise.all(waits);
     return responded ? await responded : null;
   };
   return { listeners, fire, caches };
 }
 
-const get = (path, mode = "cors", headers = {}) =>
+const get = (path: string, mode = "cors", headers: Record<string, string> = {}) =>
   ({ url: new URL(path, ORIGIN).href, method: "GET", mode, headers: new Headers(headers) });
 
 test("install precaches the offline page and stylesheets under the build-named cache", async () => {
   const worker = loadWorker();
   await worker.fire("install", null);
-  const store = worker.caches.stores.get("forum-static-" + BUILD);
+  const store = worker.caches.stores.get("forum-static-" + BUILD) ?? assert.fail("store");
   assert.ok(store, [...worker.caches.stores.keys()].join(","));
   assert.ok(store.has(`${ORIGIN}/offline.html`));
   assert.ok(store.has(`${ORIGIN}/styles.css`));
@@ -129,21 +132,21 @@ test("navigations go to the network, are never cached, and fall back to the offl
   });
   await worker.fire("install", null);
   const page = await worker.fire("fetch", get("/posts/1", "navigate"));
-  assert.equal(await page.text(), "<html>personal</html>");
-  const store = caches.stores.get("forum-static-" + BUILD);
+  assert.equal(await need(page, "page").text(), "<html>personal</html>");
+  const store = caches.stores.get("forum-static-" + BUILD) ?? assert.fail("store");
   assert.ok(![...store.keys()].some((url) => url.endsWith("/posts/1")), "a page is never cached");
   online = false;
   const offline = await worker.fire("fetch", get("/posts/1", "navigate"));
-  assert.equal(await offline.text(), "cached /offline.html");
+  assert.equal(await need(offline, "offline").text(), "cached /offline.html");
 });
 
 // A browser hands the worker a real Request, which networkFirstScript clones
 // with new Request(request, init); the plain-object get() cannot be cloned.
-const script = (path) => new Request(new URL(path, ORIGIN));
+const script = (path: string) => new Request(new URL(path, ORIGIN));
 
 test("JavaScript modules revalidate online to prevent mixed-build exports; other assets remain cache-first", async () => {
   let fetched = 0;
-  const scriptCacheModes = [];
+  const scriptCacheModes: (string | undefined)[] = [];
   const worker = loadWorker({
     fetchImpl: async (request) => {
       fetched += 1;
@@ -155,9 +158,9 @@ test("JavaScript modules revalidate online to prevent mixed-build exports; other
     },
   });
   const first = await worker.fire("fetch", script("/js/app.js"));
-  assert.equal(await first.text(), `asset ${ORIGIN}/js/app.js`);
+  assert.equal(await need(first, "first").text(), `asset ${ORIGIN}/js/app.js`);
   const second = await worker.fire("fetch", script("/js/app.js"));
-  assert.equal(await second.text(), `asset ${ORIGIN}/js/app.js`);
+  assert.equal(await need(second, "second").text(), `asset ${ORIGIN}/js/app.js`);
   assert.equal(fetched, 2, "JavaScript is revalidated with the network on every request");
   assert.deepEqual(scriptCacheModes, ["no-cache", "no-cache"], "script fetches bypass the browser HTTP cache");
   await worker.fire("fetch", get("/styles.css"));
@@ -165,12 +168,12 @@ test("JavaScript modules revalidate online to prevent mixed-build exports; other
   assert.equal(fetched, 3, "non-script assets remain cache-first");
   await worker.fire("fetch", script("/locales/fr.json"));
   await worker.fire("fetch", get("/icons/odd.svg"));
-  const store = worker.caches.stores.get("forum-static-" + BUILD);
+  const store = worker.caches.stores.get("forum-static-" + BUILD) ?? assert.fail("store");
   assert.deepEqual([...store.keys()], [`${ORIGIN}/js/app.js`, `${ORIGIN}/styles.css`]);
 });
 
 test("translations revalidate online too, so a new build never paints an old build's strings", async () => {
-  const modes = [];
+  const modes: (string | undefined)[] = [];
   let online = true;
   const worker = loadWorker({
     fetchImpl: async (request) => {
@@ -180,32 +183,32 @@ test("translations revalidate online too, so a new build never paints an old bui
     },
   });
   const first = await worker.fire("fetch", script("/locales/en.json"));
-  assert.equal(await first.text(), '{"v":1}');
+  assert.equal(await need(first, "first").text(), '{"v":1}');
   const second = await worker.fire("fetch", script("/locales/en.json"));
-  assert.equal(await second.text(), '{"v":2}', "a cached copy never wins over the network");
+  assert.equal(await need(second, "second").text(), '{"v":2}', "a cached copy never wins over the network");
   assert.deepEqual(modes, ["no-cache", "no-cache"], "locale fetches bypass the browser HTTP cache");
   online = false;
   const offline = await worker.fire("fetch", script("/locales/en.json"));
-  assert.equal(await offline.text(), '{"v":2}', "the last copy is kept for offline use");
+  assert.equal(await need(offline, "offline").text(), '{"v":2}', "the last copy is kept for offline use");
 });
 
 test("registration waits for a build stamp and versions the worker URL with it", async () => {
-  const registered = [];
-  const nav = { serviceWorker: { register: async (url, options) => { registered.push([url, options]); return { ok: true }; } } };
-  const docWith = (build) => ({ querySelector: () => (build === null ? null : { content: build }) });
-  assert.equal(await registerServiceWorker({ nav, doc: docWith(null) }), null);
-  assert.equal(await registerServiceWorker({ nav, doc: docWith("") }), null);
-  assert.equal(await registerServiceWorker({ nav: {}, doc: docWith(BUILD) }), null);
-  await registerServiceWorker({ nav, doc: docWith(BUILD) });
+  const registered: [string, unknown][] = [];
+  const nav = { serviceWorker: { register: async (url: string, options: unknown) => { registered.push([url, options]); return { ok: true }; } } };
+  const docWith = (build: string | null) => ({ querySelector: () => (build === null ? null : { content: build }) }) as never;
+  assert.equal(await registerServiceWorker({ nav: nav as never, doc: docWith(null) }), null);
+  assert.equal(await registerServiceWorker({ nav: nav as never, doc: docWith("") }), null);
+  assert.equal(await registerServiceWorker({ nav: {} as never, doc: docWith(BUILD) }), null);
+  await registerServiceWorker({ nav: nav as never, doc: docWith(BUILD) });
   assert.equal(SW_PATH, "/sw.js");
   assert.deepEqual(registered, [[serviceWorkerUrl(BUILD), { scope: "/" }]]);
   assert.equal(serviceWorkerUrl(BUILD), "/sw.js?build=" + encodeURIComponent(BUILD));
   const failing = { serviceWorker: { register: async () => { throw new Error("denied"); } } };
-  assert.equal(await registerServiceWorker({ nav: failing, doc: docWith(BUILD) }), null, "a refusal is quiet");
+  assert.equal(await registerServiceWorker({ nav: failing as never, doc: docWith(BUILD) }), null, "a refusal is quiet");
 });
 
 test("CSP needs no new directive: same-origin workers fall back to script-src 'self'", () => {
-  const csp = secureResponse(new Response("x")).headers.get("Content-Security-Policy");
+  const csp = secureResponse(new Response("x")).headers.get("Content-Security-Policy") ?? assert.fail("csp");
   assert.match(csp, /script-src 'self'/);
   assert.doesNotMatch(csp, /worker-src/);
 });

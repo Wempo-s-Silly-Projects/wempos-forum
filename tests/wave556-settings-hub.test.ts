@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 5.56 (ORGANIZE #2, feature freeze): the account settings hub. Settings
 // used to be a collapsed <details> under the home feed with no nav entry; it
 // is now its own view at /?settings (the home page that already hosted it),
@@ -27,16 +26,18 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
+import { FakeNode, asFake, makeFakeDocument, toDom } from "./helpers/fake-dom.ts";
+import { setGlobal } from "./helpers/globals.ts";
 
 const accountActions = new FakeNode("div");
-globalThis.document = {
+setGlobal("document", {
   ...makeFakeDocument(),
-  querySelector: (selector) => (selector === "#account-actions" ? accountActions : new FakeNode("div")),
+  querySelector: (selector: string) => (selector === "#account-actions" ? accountActions : new FakeNode("div")),
   querySelectorAll: () => [],
-};
-globalThis.location = { origin: "https://wempos-forum.com", pathname: "/", search: "" };
-globalThis.window = { location: globalThis.location };
+});
+const fakeLocation = { origin: "https://wempos-forum.com", pathname: "/", search: "" };
+setGlobal("location", fakeLocation);
+setGlobal("window", { location: fakeLocation });
 
 const { routeForPath } = await import("#client/router.js");
 const {
@@ -45,14 +46,15 @@ const {
 } = await import("#client/settings-groups.js");
 const { renderAccountNavigation } = await import("#client/routes/account-nav.js");
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const need = <T>(value: T | null | undefined, what: string): T => value ?? assert.fail(what);
 const doc = makeFakeDocument();
 
 // The 20 panels in the order renderAccountSettings builds them (backup codes
 // only render while two-factor is on, Accounts v2 only before the upgrade).
 // Without a loaded locale t() returns the key, so each heading reads as its
 // title key.
-const PANEL_TITLES = [
+const PANEL_TITLES: string[] = [
   "feed.appearanceTitle", "fun.title", "notifPrefs.title",
   "newcomer.onboardSettingTitle", "profileEditor.title", "status.label", "profile.pictureTitle",
   "accountsV2.panelTitle",
@@ -64,7 +66,7 @@ const PANEL_TITLES = [
 // 2026-12-16 (later): smaller tabs, profile first; moderation history got
 // its own tab. The five older keys (account, security, appearance,
 // notifications, people) are still tabs, so old links keep working.
-const EXPECTED_GROUPS = {
+const EXPECTED_GROUPS: Record<string, string[]> = {
   "settingsGroups.profile": ["profileEditor.title", "status.label", "profile.pictureTitle"],
   "settingsGroups.account": ["accountsV2.panelTitle", "settings.dataTitle", "feed.deleteAccountTitle"],
   "settingsGroups.security": ["feed.changePasswordTitle", "account.sessionsTitle"],
@@ -77,9 +79,9 @@ const EXPECTED_GROUPS = {
 };
 const KEYS = SETTINGS_GROUPS.map((group) => group.key);
 const N = KEYS.length;
-const onlyAt = (index, on, off) => KEYS.map((_, i) => (i === index ? on : off));
+const onlyAt = <T>(index: number, on: T, off: T) => KEYS.map((_, i) => (i === index ? on : off));
 
-const makePanel = (title) => {
+const makePanel = (title: string) => {
   const panel = new FakeNode("section");
   panel.className = "panel";
   const heading = new FakeNode("h2");
@@ -88,17 +90,17 @@ const makePanel = (title) => {
   return panel;
 };
 
-const hubFixture = (titles = PANEL_TITLES) => {
+const hubFixture = (titles: string[] = PANEL_TITLES) => {
   const root = new FakeNode("div");
   const panels = titles.map(makePanel);
   root.append(...panels);
-  const groups = buildSettingsHub(doc, root, panels);
+  const groups = buildSettingsHub(doc, root, panels).map(asFake);
   return { root, panels, groups };
 };
 
-const groupHeadingText = (group) => group.querySelector("h2.settings-group-title").textContent;
-const panelTitlesIn = (group) =>
-  Array.from(group.querySelectorAll("section.panel")).map((panel) => panel.querySelector("h2").textContent);
+const groupHeadingText = (group: FakeNode) => String(need(group.querySelector("h2.settings-group-title"), "group heading").textContent);
+const panelTitlesIn = (group: FakeNode) =>
+  Array.from(group.querySelectorAll("section.panel")).map((panel) => need(panel.querySelector("h2"), "panel heading").textContent);
 
 test("/?settings is the settings view on the home page; a search or plain / keeps its route", () => {
   assert.equal(SETTINGS_PATH, "/?settings");
@@ -117,7 +119,7 @@ test("the 20 settings panels land in 9 labelled groups, in a fixed order", () =>
   for (const group of groups) {
     assert.equal(group.tagName, "SECTION");
     assert.match(group.className, /\bsettings-group\b/);
-    const heading = group.querySelector("h2.settings-group-title");
+    const heading = need(group.querySelector("h2.settings-group-title"), "group heading");
     assert.ok(heading.id, "the group heading carries an id");
     assert.equal(group.getAttribute("role"), "tabpanel");
     assert.equal(group.getAttribute("aria-labelledby"), heading.id, "the group is named by its heading");
@@ -130,39 +132,39 @@ test("the 20 settings panels land in 9 labelled groups, in a fixed order", () =>
 
 test("a panel the map does not know still lands in the account group (nothing is lost)", () => {
   const { groups } = hubFixture([...PANEL_TITLES, "some.newPanel"]);
-  assert.equal(panelTitlesIn(groups[KEYS.indexOf("account")]).at(-1), "some.newPanel");
+  assert.equal(panelTitlesIn(need(groups[KEYS.indexOf("account")], "account group")).at(-1), "some.newPanel");
   assert.equal(settingsGroupFor(makePanel("some.newPanel")), "account");
   assert.equal(settingsGroupFor(makePanel("blocks.title")), "people");
 });
 
-const tabsFixture = (options) => {
+const tabsFixture = (options: { initial?: string } = {}) => {
   const { root, panels, groups } = hubFixture();
-  const picked = [];
-  const tabs = createSettingsTabs(doc, groups, { onSelect: (key) => picked.push(key), ...options });
-  root.append(tabs.layout);
-  const buttons = Array.from(tabs.layout.querySelectorAll("button"));
+  const picked: string[] = [];
+  const tabs = createSettingsTabs(doc, toDom(groups), { onSelect: (key: string) => picked.push(key), ...options });
+  root.append(asFake(tabs.layout));
+  const buttons = Array.from(asFake(tabs.layout).querySelectorAll("button"));
   return { root, panels, groups, tabs, buttons, picked };
 };
-const hiddenGroups = (groups) => groups.map((group) => group.hidden);
-const selectedTabs = (buttons) => buttons.map((button) => button.getAttribute("aria-selected"));
+const hiddenGroups = (groups: FakeNode[]) => groups.map((group) => group.hidden);
+const selectedTabs = (buttons: FakeNode[]) => buttons.map((button) => button.getAttribute("aria-selected"));
 
 test("tabs: one tab per group, and only the open tab's group shows", () => {
   const { groups, tabs, buttons, picked } = tabsFixture();
-  const list = tabs.layout.querySelector(".settings-tabs");
+  const list = need(asFake(tabs.layout).querySelector(".settings-tabs"), "tab list");
   assert.equal(list.getAttribute("role"), "tablist");
   assert.equal(list.getAttribute("aria-label"), "settings.jumpLabel");
   assert.deepEqual(buttons.map((button) => button.textContent), Object.keys(EXPECTED_GROUPS));
   buttons.forEach((button, index) => {
     assert.equal(button.getAttribute("role"), "tab");
-    assert.equal(button.getAttribute("aria-controls"), groups[index].id);
-    assert.ok(groups[index].id, "the group carries the id its tab points at");
+    assert.equal(button.getAttribute("aria-controls"), groups[index]?.id);
+    assert.ok(groups[index]?.id, "the group carries the id its tab points at");
   });
   assert.equal(tabs.active, "profile", "opens on the first tab");
   assert.deepEqual(hiddenGroups(groups), onlyAt(0, false, true));
   assert.deepEqual(selectedTabs(buttons), onlyAt(0, "true", "false"));
   assert.deepEqual(buttons.map((button) => button.tabIndex), onlyAt(0, 0, -1), "one tab stop");
   assert.deepEqual(picked, [], "the opening tab is not a pick");
-  buttons[2].dispatch("click");
+  need(buttons[2], "tab").dispatch("click");
   assert.equal(tabs.active, "security");
   assert.deepEqual(hiddenGroups(groups), onlyAt(2, false, true));
   assert.deepEqual(selectedTabs(buttons), onlyAt(2, "true", "false"));
@@ -187,14 +189,14 @@ test("tabs: a tab named in the address opens first; an unknown name falls back t
 
 test("tabs: arrow keys, Home and End move between tabs, wrapping, and focus follows", () => {
   const { tabs, buttons } = tabsFixture();
-  const press = (index, key) => {
+  const press = (index: number, key: string) => {
     let prevented = false;
-    buttons[index].dispatch("keydown", { key, preventDefault: () => { prevented = true; } });
+    need(buttons[index], "tab").dispatch("keydown", { key, preventDefault: () => { prevented = true; } });
     return prevented;
   };
   assert.equal(press(0, "ArrowDown"), true);
   assert.equal(tabs.active, "account");
-  assert.equal(buttons[1].ownerFocused, true);
+  assert.equal(need(buttons[1], "tab").ownerFocused, true);
   press(1, "ArrowUp");
   press(0, "ArrowUp");
   assert.equal(tabs.active, "moderation", "up from the first tab wraps to the last");
@@ -210,11 +212,11 @@ test("tabs: arrow keys, Home and End move between tabs, wrapping, and focus foll
 
 test("tabs: while the filter is in use every group with a match shows; picking a tab ends that", () => {
   const { panels, groups, tabs, buttons } = tabsFixture();
-  for (const panel of panels) panel.hidden = !["blocks.title", "twofa.title"].includes(panel.querySelector("h2").textContent);
+  for (const panel of panels) panel.hidden = !["blocks.title", "twofa.title"].includes(String(need(panel.querySelector("h2"), "panel heading").textContent));
   tabs.showAll(true);
   assert.deepEqual(hiddenGroups(groups), KEYS.map((key) => !["twofactor", "people"].includes(key)));
   for (const panel of panels) panel.hidden = false;
-  buttons[2].dispatch("click");
+  need(buttons[2], "tab").dispatch("click");
   assert.deepEqual(hiddenGroups(groups), onlyAt(2, false, true));
   tabs.showAll(true);
   tabs.showAll(false);
@@ -229,12 +231,12 @@ test("an empty group gets no tab (fun stuff when the fun module did not load)", 
 
 test("member: every settings panel sits in a group that a tab opens", () => {
   const { root, panels, groups, buttons } = tabsFixture();
-  assert.deepEqual(groupedSettingsPanels(groups).map((panel) => panel.querySelector("h2").textContent),
+  assert.deepEqual(groupedSettingsPanels(toDom(groups)).map((panel) => need(asFake(panel).querySelector("h2"), "panel heading").textContent),
     Object.values(EXPECTED_GROUPS).flat(), "panels follow the tab order");
   for (const title of PANEL_TITLES) {
-    const panel = panels.find((candidate) => candidate.querySelector("h2").textContent === title);
+    const panel = need(panels.find((candidate) => need(candidate.querySelector("h2"), "panel heading").textContent === title), "panel " + title);
     assert.ok(root.contains(panel), `${title} stays in the hub`);
-    const group = panel.closest("section.settings-group");
+    const group = need(panel.closest("section.settings-group"), "settings group");
     assert.ok(buttons.some((button) => button.getAttribute("aria-controls") === group.id), `${title} has a tab`);
   }
 });
@@ -318,20 +320,23 @@ test("profile config lives in Settings > Account, and your own profile page link
 // Phones show the tabs as one scrolling row. The open tab has to be scrolled
 // into that row (sideways only — the page itself must not jump), both for a
 // deep link like /?settings=moderation and when a tab is picked.
-const fakeRowGeometry = (tabs, buttons) => {
-  const list = tabs.layout.querySelector(".settings-tabs");
-  list.clientWidth = 300;
-  list.scrollWidth = buttons.length * 120;
+const rect = (node: FakeNode | undefined): { left: number; right: number } => (need(node, "button")["getBoundingClientRect"] as () => { left: number; right: number })();
+const fakeRowGeometry = (tabs: { layout: unknown }, buttons: FakeNode[]) => {
+  const list = need(asFake(tabs.layout).querySelector(".settings-tabs"), "tab list");
+  const clientWidth = 300;
+  const scrollWidth = buttons.length * 120;
+  list["clientWidth"] = clientWidth;
+  list["scrollWidth"] = scrollWidth;
   // Like a browser, scrollLeft clamps to the row's scrollable range.
   let scrolled = 0;
   Object.defineProperty(list, "scrollLeft", {
     get: () => scrolled,
-    set: (value) => { scrolled = Math.min(Math.max(value, 0), list.scrollWidth - list.clientWidth); },
+    set: (value: number) => { scrolled = Math.min(Math.max(value, 0), scrollWidth - clientWidth); },
   });
   list.getBoundingClientRect = () => ({ left: 0, right: 300, width: 300 });
   buttons.forEach((button, index) => {
     button.getBoundingClientRect = () => {
-      const left = index * 120 - list.scrollLeft;
+      const left = index * 120 - scrolled;
       return { left, right: left + 100, width: 100 };
     };
   });
@@ -339,23 +344,23 @@ const fakeRowGeometry = (tabs, buttons) => {
 };
 
 test("tabs: on a phone's scrolling row the open tab is scrolled into view", () => {
-  const queued = [];
-  const original = globalThis.requestAnimationFrame;
-  globalThis.requestAnimationFrame = (callback) => queued.push(callback);
+  const queued: (() => void)[] = [];
+  const original = Reflect.get(globalThis, "requestAnimationFrame");
+  setGlobal("requestAnimationFrame", (callback: () => void) => queued.push(callback));
   try {
     const { tabs, buttons } = tabsFixture({ initial: "moderation" });
     const list = fakeRowGeometry(tabs, buttons);
     queued.forEach((callback) => callback());
     const last = buttons.length - 1;
-    const open = buttons[last].getBoundingClientRect();
+    const open = rect(buttons[last]);
     assert.ok(open.left >= 0 && open.right <= 300, "the deep-linked tab is in view after mount");
-    buttons[0].dispatch("click");
-    const first = buttons[0].getBoundingClientRect();
+    need(buttons[0], "tab").dispatch("click");
+    const first = rect(buttons[0]);
     assert.ok(first.left >= 0 && first.right <= 300, "a picked tab is brought into view");
     const before = list.scrollLeft;
-    buttons[1].dispatch("click");
+    need(buttons[1], "tab").dispatch("click");
     assert.equal(list.scrollLeft, before, "a tab already in view does not move the row");
   } finally {
-    globalThis.requestAnimationFrame = original;
+    setGlobal("requestAnimationFrame", original);
   }
 });
