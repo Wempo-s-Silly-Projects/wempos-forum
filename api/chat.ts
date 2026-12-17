@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Chat widget API (chat-widget-backend lane): the 1:1 DM surface on the
 // existing dm_threads/dm_messages tables (migration 0032 + the 0038 unread
 // counters) and the presence heartbeat/roster on the same migration's
@@ -68,7 +67,12 @@ const LOBBY_CHAT_SELECT =
   "u.username AS author_username, u.role AS author_role " +
   "FROM chat_messages c JOIN users u ON u.id = c.user_id ";
 
-function publicChatMessage(row) {
+type Row = Readonly<Record<string, unknown>>;
+type Viewer = { readonly id?: unknown; readonly role?: unknown } | null | undefined;
+// Who a lobby line is written as: a member session, the bot, or an MCP agent.
+type LobbyAuthor = { readonly id: unknown; readonly username: unknown };
+
+function publicChatMessage(row: Row) {
   return {
     id: Number(row.id),
     body: row.body,
@@ -77,7 +81,7 @@ function publicChatMessage(row) {
       id: Number(row.author_id),
       username: row.author_username,
       // Mapped public role ('owner'/'admin'), null for members.
-      role: row.author_role ? publicRole(row.author_role) : null,
+      role: row.author_role ? publicRole(String(row.author_role ?? "")) : null,
     },
   };
 }
@@ -91,9 +95,9 @@ function publicChatMessage(row) {
 // `limit` when after is null — re-ordered oldest-first for append rendering.
 // Wave 40: a signed-in non-staff viewer never reads a block-paired member's
 // lines (either direction); guests and staff read every unbanned line.
-async function lobbyMessageRows(db, after, limit, viewer = null) {
+async function lobbyMessageRows(db: D1Database, after: number | null, limit: number, viewer: Viewer = null): Promise<Row[]> {
   const blocks = viewerBlockFilterSql(viewer, "c.user_id");
-  const blockBinds = blocks ? [viewer.id, viewer.id] : [];
+  const blockBinds = blocks ? [viewer?.id, viewer?.id] : [];
   const rows = after === null
     ? (await db.prepare(
       LOBBY_CHAT_SELECT + "WHERE " + LOBBY_CHAT_BAN_FILTER_SQL + blocks + " ORDER BY c.id DESC LIMIT ?",
@@ -106,7 +110,7 @@ async function lobbyMessageRows(db, after, limit, viewer = null) {
 }
 
 // The visible online count: presence window, invisible excluded, banned excluded.
-async function lobbyOnlineCount(db) {
+async function lobbyOnlineCount(db: D1Database) {
   const onlineRow = await db.prepare(
     "SELECT COUNT(*) AS online FROM presence WHERE invisible = 0 AND last_seen > ? " +
     "AND NOT EXISTS (SELECT 1 FROM bans b WHERE b.user_id = presence.user_id AND b.revoked_at IS NULL " +
@@ -117,7 +121,7 @@ async function lobbyOnlineCount(db) {
 
 // The send after its gates: 500-char cap, word filter, insert, re-select the
 // stored row, then best-effort @mention fan-out. Returns the stored row.
-async function insertLobbyMessage(env, user, rawBody) {
+async function insertLobbyMessage(env: Env, user: LobbyAuthor, rawBody: unknown) {
   const message = applyWordFilter(
     String(normalizeBodyText(rawBody) ?? "").trim().slice(0, LOBBY_CHAT_MAX_CHARS),
     filterWords(env),
@@ -133,7 +137,7 @@ async function insertLobbyMessage(env, user, rawBody) {
     const mentionStatements = await mentionFanOutStatements(env.FORUM_DB, message, {
       actorId: user.id, now: nowSeconds(),
       actorUsername: user.username,
-      label: chatMentionLabel(user.username),
+      label: chatMentionLabel(String(user.username)),
       kind: "chat_mention",
     });
     if (mentionStatements.length > 0) await env.FORUM_DB.batch(mentionStatements);
@@ -186,9 +190,9 @@ const DM_VISIBLE_UNREAD_SQL =
   "WHERE r.rn <= (CASE WHEN t.user_a = ? THEN t.unread_a ELSE t.unread_b END) " +
   "GROUP BY r.thread_id";
 
-async function visibleDmUnreadMap(db, viewerId) {
+async function visibleDmUnreadMap(db: D1Database, viewerId: unknown): Promise<Map<number, number>> {
   const rows = (await db.prepare(DM_VISIBLE_UNREAD_SQL).bind(...Array(6).fill(viewerId)).all()).results || [];
-  return new Map(rows.map((row) => [Number(row.thread_id), Number(row.unread)]));
+  return new Map(rows.map((row: Row): [number, number] => [Number(row.thread_id), Number(row.unread)]));
 }
 
 // Bind order: thread id, viewer, viewer.
@@ -222,21 +226,21 @@ const PRESENCE_SELECT_SQL =
   "AND (b.expires_at IS NULL OR b.expires_at > CAST(strftime('%s','now') AS INTEGER))) ";
 const PRESENCE_ORDER_SQL = "ORDER BY u.id";
 
-function isoTime(seconds) {
+function isoTime(seconds: unknown): string {
   return new Date(Number(seconds) * 1000).toISOString();
 }
 
-function threadParticipant(row, viewerId) {
+function threadParticipant(row: Row, viewerId: unknown): boolean {
   return Number(row.user_a) === Number(viewerId) || Number(row.user_b) === Number(viewerId);
 }
 
-function otherMember(row, viewerId) {
+function otherMember(row: Row, viewerId: unknown) {
   return Number(row.user_a) === Number(viewerId)
-    ? { id: Number(row.user_b), username: row.b_username, role: publicRole(row.b_role) }
-    : { id: Number(row.user_a), username: row.a_username, role: publicRole(row.a_role) };
+    ? { id: Number(row.user_b), username: row.b_username, role: publicRole(String(row.b_role ?? "")) }
+    : { id: Number(row.user_a), username: row.a_username, role: publicRole(String(row.a_role ?? "")) };
 }
 
-function dmMessageShape(row, viewerId) {
+function dmMessageShape(row: Row, viewerId: unknown) {
   return {
     id: Number(row.id),
     body: row.body,
@@ -249,7 +253,7 @@ function dmMessageShape(row, viewerId) {
 
 // POST /api/presence — the heartbeat. Signed-in only: a guest has no
 // presence to keep alive.
-async function handlePresenceWriteRoute(request, env, url, path, method) {
+async function handlePresenceWriteRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   if (path !== "/api/presence" || method !== "POST") return null;
   const session = await requireUser(request, env);
   await rateLimit(request, env, "write");
@@ -276,6 +280,7 @@ async function handlePresenceWriteRoute(request, env, url, path, method) {
   const row = await env.FORUM_DB.prepare(
     "SELECT invisible FROM presence WHERE user_id = ? LIMIT 1",
   ).bind(session.user.id).first();
+  if (!row) throw new Error("the presence row could not be read back");
   return json({ ok: true, invisible: Number(row.invisible) });
 }
 
@@ -284,18 +289,18 @@ async function handlePresenceWriteRoute(request, env, url, path, method) {
 // never a last_seen timestamp. Wave 5.10: a signed-in non-staff viewer
 // never sees a block-paired member online (both directions; guests and
 // staff bind nothing extra).
-async function handlePresenceReadRoute(request, env, url, path, method) {
+async function handlePresenceReadRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   if (path !== "/api/presence" || method !== "GET") return null;
   const session = await readSession(request, env);
   const viewer = session && session.user ? session.user : null;
   const blocks = viewerBlockFilterSql(viewer, "p.user_id");
   const now = nowSeconds();
   const rows = (await env.FORUM_DB.prepare(PRESENCE_SELECT_SQL + blocks.trim() + " " + PRESENCE_ORDER_SQL)
-    .bind(now - PRESENCE_WINDOW, ...(blocks ? [viewer.id, viewer.id] : [])).all()).results || [];
+    .bind(now - PRESENCE_WINDOW, ...(blocks ? [viewer?.id, viewer?.id] : [])).all()).results || [];
   return json({
     now,
     online: rows.map((row) => ({
-      id: Number(row.id), username: row.username, role: publicRole(row.role),
+      id: Number(row.id), username: row.username, role: publicRole(String(row.role ?? "")),
     })),
   });
 }
@@ -305,7 +310,7 @@ async function handlePresenceReadRoute(request, env, url, path, method) {
 // is actively banned or block-paired with the viewer (the other member or an
 // invited assistant) counts zero. The lobby read and the thread list both carry it
 // as dmUnread, so the widget badge never depends on which pages are loaded.
-async function viewerDmUnread(db, viewerId) {
+async function viewerDmUnread(db: D1Database, viewerId: unknown): Promise<number> {
   let total = 0;
   for (const unread of (await visibleDmUnreadMap(db, viewerId)).values()) total += unread;
   return total + await viewerGroupUnread(db, viewerId);
@@ -317,7 +322,7 @@ async function viewerDmUnread(db, viewerId) {
 // newest dm_messages row the viewer may see (wave 40: banned or block-paired
 // authors skipped, as the thread read does). ?before=<group cursor>
 // asks for the next page of groups only (threads come back empty).
-async function handleThreadListRoute(request, env, url, path, method) {
+async function handleThreadListRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   if (path !== "/api/dm/threads" || method !== "GET") return null;
   const session = await requireSignedInRead(request, env);
   const viewerId = session.user.id;
@@ -353,8 +358,8 @@ async function handleThreadListRoute(request, env, url, path, method) {
       return {
         id: Number(row.id),
         other: viewerIsUserA
-          ? { id: Number(row.user_b), username: row.other_username, role: publicRole(row.other_role) }
-          : { id: Number(row.user_a), username: row.other_username, role: publicRole(row.other_role) },
+          ? { id: Number(row.user_b), username: row.other_username, role: publicRole(String(row.other_role ?? "")) }
+          : { id: Number(row.user_a), username: row.other_username, role: publicRole(String(row.other_role ?? "")) },
         unread: unreadByThread.get(Number(row.id)) ?? 0,
         lastMessageAt: row.last_at ? isoTime(row.last_at) : null,
         lastMessagePreview: preview.length > DM_PREVIEW_MAX_CHARS
@@ -367,7 +372,7 @@ async function handleThreadListRoute(request, env, url, path, method) {
 // GET /api/dm/threads/:id — one thread with its newest 50 messages (newest
 // first); ?after=<id> walks OLDER pages for scrollback. Messages by an
 // actively-banned author vanish at read time.
-async function handleThreadReadRoute(request, env, url, path, method) {
+async function handleThreadReadRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   const match = path.match(/^\/api\/dm\/threads\/([0-9]{1,15})$/);
   if (!match || method !== "GET") return null;
   const session = await requireSignedInRead(request, env);
@@ -406,14 +411,14 @@ async function handleThreadReadRoute(request, env, url, path, method) {
   });
 }
 
-function loadThreadRow(env, threadId) {
+function loadThreadRow(env: Env, threadId: unknown): Promise<Row> {
   return env.FORUM_DB.prepare(
     "SELECT t.id, t.user_a, t.user_b, t.unread_a, t.unread_b, " +
     "ua.username AS a_username, ua.role AS a_role, " +
     "ub.username AS b_username, ub.role AS b_role " +
     "FROM dm_threads t JOIN users ua ON ua.id = t.user_a " +
     "JOIN users ub ON ub.id = t.user_b WHERE t.id = ? LIMIT 1",
-  ).bind(threadId).first().then((row) => {
+  ).bind(threadId).first().then((row: Row | null) => {
     if (!row) throw new HttpError(404, "that conversation doesn't exist.");
     return row;
   });
@@ -422,7 +427,7 @@ function loadThreadRow(env, threadId) {
 // POST /api/dm/threads/:id — the send. Gates mirror the wall's intake order:
 // auth, ban, rate, existence, participant, block pair, word filter, then the
 // insert and exactly one unread bump on the opposite side.
-async function handleThreadSendRoute(request, env, url, path, method) {
+async function handleThreadSendRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   const match = path.match(/^\/api\/dm\/threads\/([0-9]{1,15})$/);
   if (!match || method !== "POST") return null;
   const session = await requireUser(request, env);
@@ -462,7 +467,7 @@ async function handleThreadSendRoute(request, env, url, path, method) {
 
 // POST /api/dm/threads/:id/read — zero the viewer's own counter; the WHERE
 // keeps the update a no-op for the other side's counter by construction.
-async function handleThreadReadMarkRoute(request, env, url, path, method) {
+async function handleThreadReadMarkRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   const match = path.match(/^\/api\/dm\/threads\/([0-9]{1,15})\/read$/);
   if (!match || method !== "POST") return null;
   const session = await requireUser(request, env);
@@ -482,7 +487,7 @@ async function handleThreadReadMarkRoute(request, env, url, path, method) {
 // POST /api/dm/threads — open-or-return on the canonical (MIN(id), MAX(id))
 // pair. INSERT OR IGNORE against the UNIQUE pair, then the by-pair lookup
 // answers either arm.
-async function handleThreadOpenRoute(request, env, url, path, method) {
+async function handleThreadOpenRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   if (path !== "/api/dm/threads" || method !== "POST") return null;
   const session = await requireUser(request, env);
   const viewerId = session.user.id;
@@ -524,9 +529,10 @@ async function handleThreadOpenRoute(request, env, url, path, method) {
     .bind(userA, userB, nowSeconds()).run();
   const row = await env.FORUM_DB.prepare(DM_THREAD_FIND_SQL)
     .bind(userA, userB).first();
+  if (!row) throw new Error("the conversation row could not be read back");
   return json({
     id: Number(row.id),
-    other: { id: Number(target.id), username: target.username, role: publicRole(target.role) },
+    other: { id: Number(target.id), username: target.username, role: publicRole(String(target.role ?? "")) },
   });
 }
 
@@ -536,7 +542,7 @@ async function handleThreadOpenRoute(request, env, url, path, method) {
 // signed-in extras (dm/bell unread totals) ride the SAME response, so the
 // global poll keeps both badges fresh with no extra requests. Guests get
 // zeros. Verbatim the retired handler's shape.
-async function handleLobbyChatReadRoute(request, env, url, path, method) {
+async function handleLobbyChatReadRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   if (path !== "/api/chat" || method !== "GET") return null;
   const db = env.FORUM_DB;
   const afterRaw = url.searchParams.get("after");
@@ -562,7 +568,7 @@ async function handleLobbyChatReadRoute(request, env, url, path, method) {
     "AND (b.expires_at IS NULL OR b.expires_at > CAST(strftime('%s','now') AS INTEGER)))" + rosterBlocks +
     " ORDER BY u.username LIMIT " + LOBBY_ONLINE_ROSTER_LIMIT,
   ).bind(nowSeconds() - LOBBY_PRESENCE_WINDOW_SECONDS,
-    ...(rosterBlocks ? [session.user.id, session.user.id] : [])).all()).results || [];
+    ...(rosterBlocks ? [session?.user?.id, session?.user?.id] : [])).all()).results || [];
   let dmUnread = 0;
   let bellUnread = 0;
   if (session && session.user) {
@@ -573,12 +579,12 @@ async function handleLobbyChatReadRoute(request, env, url, path, method) {
   return json({
     messages: messages.map(publicChatMessage),
     // lastId drives the next poll's cursor; 0 when the stream is empty.
-    lastId: messages.length ? Number(messages[messages.length - 1].id) : (after || 0),
+    lastId: messages.length ? Number(messages[messages.length - 1]?.id) : (after || 0),
     online,
     onlineMembers: onlineMemberRows.map((row) => ({
       id: Number(row.id),
       username: row.username,
-      role: row.role ? publicRole(row.role) : null,
+      role: row.role ? publicRole(String(row.role ?? "")) : null,
     })),
     dmUnread,
     bellUnread,
@@ -589,13 +595,14 @@ async function handleLobbyChatReadRoute(request, env, url, path, method) {
 // the 500-char word-filtered body, the insert, and the @mention pings through
 // the same fan-out as posts (label-only rows, best-effort — mentions are a
 // convenience, never a chat precondition).
-async function handleLobbyChatCreateRoute(request, env, url, path, method) {
+async function handleLobbyChatCreateRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   if (path !== "/api/chat" || method !== "POST") return null;
   const session = await requireUser(request, env);
   await assertCanPublish(env, session.user.id);
   await rateLimit(request, env, "write");
   const body = await readJson(request);
   const row = await insertLobbyMessage(env, session.user, body.body);
+  if (!row) throw new Error("lobby message row missing after insert");
   // Both in-house assistants answer only when explicitly mentioned.
   if (row) scheduleAiMentionReplies(env, request, { kind: "chat", id: Number(row.id), body: row.body });
   if (row) scheduleWemposClaudeAutoModReview(env, request, { kind: "chat", id: Number(row.id) });
@@ -605,7 +612,7 @@ async function handleLobbyChatCreateRoute(request, env, url, path, method) {
 
 // Staff cleanup: any lobby message, any author. Deletion is immediate and
 // permanent (the lobby is ephemeral — no archive copy, unlike posts).
-async function handleLobbyChatDeleteRoute(request, env, url, path, method) {
+async function handleLobbyChatDeleteRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   const match = path.match(/^\/api\/chat\/([0-9]{1,15})$/);
   if (!match) return null;
   if (method !== "DELETE") throw new HttpError(405, "that method isn't supported.");
@@ -618,7 +625,7 @@ async function handleLobbyChatDeleteRoute(request, env, url, path, method) {
   return json({ ok: true });
 }
 
-export async function handleChatRoutes(request, env, url, path, method, ctx) {
+export async function handleChatRoutes(request: Request, env: Env, url: URL, path: string, method: string) {
   const handlers = [
     handlePresenceWriteRoute,
     handlePresenceReadRoute,
@@ -632,7 +639,7 @@ export async function handleChatRoutes(request, env, url, path, method, ctx) {
     handleLobbyChatDeleteRoute,
   ];
   for (const handler of handlers) {
-    const response = await handler(request, env, url, path, method, ctx);
+    const response = await handler(request, env, url, path, method);
     if (response) return response;
   }
   return null;

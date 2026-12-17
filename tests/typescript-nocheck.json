@@ -2,7 +2,6 @@
   "api/analytics.ts",
   "api/automod.ts",
   "api/cases.ts",
-  "api/chat.ts",
   "api/client-errors.ts",
   "api/core/login-required.ts",
   "api/core/site-settings.ts",
