@@ -1,10 +1,7 @@
 [
   "src/client/app.ts",
   "src/client/chat-widget-composer.ts",
-  "src/client/desk/cases.ts",
   "src/client/markdown.ts",
-  "src/client/markup-extras.ts",
-  "src/client/profile-editor.ts",
   "src/client/render.ts",
   "src/client/routes/admin.ts",
   "src/client/routes/composer.ts",

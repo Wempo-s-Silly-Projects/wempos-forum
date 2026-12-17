@@ -35,6 +35,7 @@ import { siteSetting } from "./site-settings.js";
 import { parseInline } from "./markdown.js";
 import { t } from "./i18n.js";
 import { api } from "./api.js";
+                                           
 
 export const MARKUP_MODULE_IDS = Object.freeze({
   details: "discourse-details", footnote: "footnote", localDates: "discourse-local-dates", checklist: "checklist",
@@ -44,17 +45,59 @@ export const MAX_DETAILS_DEPTH = 4;
 const MAX_SUMMARY = 200;
 const MAX_FOOTNOTES = 50;
 
+                           
+                   
+                    
+                      
+                     
+                       
+  
+                           
+                                  
+                                                                                   
+                            
+             
+                   
+                   
+              
+ 
+                                
+             
+                 
+               
+ 
+                                                                              
+                                   
+                   
+               
+                          
+ 
+                                            
+                                                   
+ 
+                      
+                                    
+                  
+                               
+                          
+ 
+                                                                                                              
+
 // What is switched on for this page (read once per body).
-export function markupFlags(doc = globalThis.document) {
-  const flags = {};
-  for (const [name, id] of Object.entries(MARKUP_MODULE_IDS)) flags[name] = safely(() => siteModuleOptedIn(id, doc), false);
-  flags.typographer = safely(() => siteSetting(TYPOGRAPHER_SETTING, doc) === true, false);
-  return flags;
+export function markupFlags(doc                       = globalThis.document)              {
+  const opted = (id        )          => safely(() => siteModuleOptedIn(id, doc), false);
+  return {
+    details: opted(MARKUP_MODULE_IDS.details),
+    footnote: opted(MARKUP_MODULE_IDS.footnote),
+    localDates: opted(MARKUP_MODULE_IDS.localDates),
+    checklist: opted(MARKUP_MODULE_IDS.checklist),
+    typographer: safely(() => siteSetting(TYPOGRAPHER_SETTING, doc) === true, false),
+  };
 }
 
-export const anyMarkup = (flags) => Object.values(flags).some(Boolean);
+export const anyMarkup = (flags                                )          => Object.values(flags).some(Boolean);
 
-function safely(step, fallback) {
+function safely   (step         , fallback   )    {
   try {
     return step();
   } catch {
@@ -66,28 +109,28 @@ function safely(step, fallback) {
 
 const DETAILS_OPEN = /^\s*\[details(?:=(?:"([^"\n]{0,200})"|([^\]"\s][^\]\n]{0,199}?)))?(\s+open)?\]\s*$/i;
 const DETAILS_CLOSE = /^\s*\[\/details\]\s*$/i;
-const isFence = (line) => line.trim().startsWith("```");
+const isFence = (line        )          => line.trim().startsWith("```");
 
 // Body -> [{kind:"text", body}, {kind:"details", summary, open, children}].
 // Only matched pairs outside code fences count; an unmatched tag, or one
 // nested deeper than MAX_DETAILS_DEPTH, stays text.
-export function splitDetails(body) {
+export function splitDetails(body         )                  {
   const lines = String(body ?? "").split("\n");
-  const closer = new Map();
-  const stack = [];
+  const closer = new Map                ();
+  const stack           = [];
   let fenced = false;
   lines.forEach((line, index) => {
     if (isFence(line)) fenced = !fenced;
     if (fenced) return;
     if (DETAILS_OPEN.test(line)) stack.push(index);
-    else if (DETAILS_CLOSE.test(line) && stack.length) closer.set(stack.pop(), index);
+    else if (DETAILS_CLOSE.test(line) && stack.length) closer.set(stack.pop() ?? 0, index);
   });
   return segmentsOf(lines, 0, lines.length, 0, closer);
 }
 
-function segmentsOf(lines, from, to, depth, closer) {
-  const segments = [];
-  let text = [];
+function segmentsOf(lines                   , from        , to        , depth        , closer                             )                  {
+  const segments                  = [];
+  let text           = [];
   const flush = () => {
     if (text.length) segments.push({ kind: "text", body: text.join("\n") });
     text = [];
@@ -95,14 +138,14 @@ function segmentsOf(lines, from, to, depth, closer) {
   for (let index = from; index < to; index += 1) {
     const end = closer.get(index);
     if (end === undefined || end >= to || depth >= MAX_DETAILS_DEPTH) {
-      text.push(lines[index]);
+      text.push(lines[index] ?? "");
       continue;
     }
     flush();
-    const match = DETAILS_OPEN.exec(lines[index]);
-    const summary = String(match[1] ?? match[2] ?? "").trim().slice(0, MAX_SUMMARY);
+    const match = DETAILS_OPEN.exec(lines[index] ?? "");
+    const summary = String(match?.[1] ?? match?.[2] ?? "").trim().slice(0, MAX_SUMMARY);
     segments.push({
-      kind: "details", summary, open: Boolean(match[3]),
+      kind: "details", summary, open: Boolean(match?.[3]),
       children: segmentsOf(lines, index + 1, end, depth + 1, closer),
     });
     index = end;
@@ -111,7 +154,7 @@ function segmentsOf(lines, from, to, depth, closer) {
   return segments;
 }
 
-export function createDetails(document, segment) {
+export function createDetails(document          , segment                                      )                     {
   const details = document.createElement("details");
   details.className = "md-details";
   if (segment.open) details.open = true;
@@ -127,15 +170,16 @@ export function createDetails(document, segment) {
 const FOOTNOTE_DEF = /^\[\^([A-Za-z0-9_-]{1,32})\]:[ \t]+(\S.{0,499})$/;
 
 // Pull "[^id]: text" lines (outside fences) out of the body.
-export function extractFootnoteDefs(body) {
-  const defs = new Map();
+export function extractFootnoteDefs(body         )                                              {
+  const defs = new Map                ();
   let fenced = false;
-  const kept = [];
+  const kept           = [];
   for (const line of String(body ?? "").split("\n")) {
     if (isFence(line)) fenced = !fenced;
     const match = fenced ? null : FOOTNOTE_DEF.exec(line.trim());
-    if (match && !defs.has(match[1])) {
-      defs.set(match[1], match[2].trim());
+    const id = match?.[1];
+    if (id !== undefined && !defs.has(id)) {
+      defs.set(id, (match?.[2] ?? "").trim());
       continue;
     }
     kept.push(line);
@@ -147,15 +191,15 @@ export function extractFootnoteDefs(body) {
 
 const DATE_ATTR = /([a-z]+)=(?:"([^"\n]{0,80})"|([^\s"\]]{1,80}))/g;
 
-export function parseLocalDate(date, attrText = "") {
+export function parseLocalDate(date        , attrText          = "")                   {
   const fields = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
   if (!fields) return null;
-  const attrs = {};
-  for (const match of String(attrText).matchAll(DATE_ATTR)) attrs[match[1]] = match[2] ?? match[3];
-  const [year, month, day] = fields.slice(1).map(Number);
+  const attrs                         = {};
+  for (const match of String(attrText).matchAll(DATE_ATTR)) attrs[match[1] ?? ""] = match[2] ?? match[3] ?? "";
+  const [year = 0, month = 0, day = 0] = fields.slice(1).map(Number);
   const time = attrs.time ? /^(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(attrs.time) : null;
   if (attrs.time && !time) return null;
-  const [hour, minute, second] = time ? time.slice(1).map((part) => Number(part ?? 0)) : [0, 0, 0];
+  const [hour = 0, minute = 0, second = 0] = time ? time.slice(1).map((part) => Number(part ?? 0)) : [0, 0, 0];
   const probe = new Date(Date.UTC(year, month - 1, day, hour, minute, second));
   if (probe.getUTCFullYear() !== year || probe.getUTCMonth() !== month - 1 || probe.getUTCDate() !== day
     || probe.getUTCHours() !== hour || probe.getUTCMinutes() !== minute) return null;
@@ -165,36 +209,36 @@ export function parseLocalDate(date, attrText = "") {
   return { at, hasTime: Boolean(time), timeZone, raw: `${date}${time ? " " + attrs.time : ""}` };
 }
 
-export function validTimeZone(timeZone) {
+export function validTimeZone(timeZone        )          {
   if (!/^[A-Za-z0-9_+\-/]{1,64}$/.test(timeZone)) return false;
   return safely(() => Boolean(new Intl.DateTimeFormat("en-US", { timeZone })), false);
 }
 
-function zoneOffset(utcMs, timeZone) {
+function zoneOffset(utcMs        , timeZone        )         {
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone, hourCycle: "h23", numberingSystem: "latn",
     year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit",
   }).formatToParts(new Date(utcMs));
-  const get = (type) => Number(parts.find((part) => part.type === type)?.value);
+  const get = (type        )         => Number(parts.find((part) => part.type === type)?.value);
   return Date.UTC(get("year"), get("month") - 1, get("day"), get("hour") % 24, get("minute"), get("second")) - utcMs;
 }
 
 // A wall-clock time in timeZone -> epoch ms (two passes settle DST edges).
-export function zonedToUtc([year, month, day, hour, minute, second], timeZone) {
+export function zonedToUtc([year, month, day, hour, minute, second]      , timeZone        )         {
   const guess = Date.UTC(year, month - 1, day, hour, minute, second);
   const first = guess - zoneOffset(guess, timeZone);
   return guess - zoneOffset(first, timeZone);
 }
 
-function readerLocale(document) {
+function readerLocale(document          )                     {
   return safely(() => document.documentElement?.lang || undefined, undefined);
 }
 
-function createLocalDate(document, parsed) {
+function createLocalDate(document          , parsed           )                  {
   const node = document.createElement("time");
   node.className = "local-date";
   node.setAttribute("datetime", new Date(parsed.at).toISOString());
-  const options = parsed.hasTime ? { dateStyle: "medium", timeStyle: "short" } : { dateStyle: "medium", timeZone: "UTC" };
+  const options                             = parsed.hasTime ? { dateStyle: "medium", timeStyle: "short" } : { dateStyle: "medium", timeZone: "UTC" };
   node.textContent = safely(() => new Intl.DateTimeFormat(readerLocale(document), options).format(new Date(parsed.at)),
     parsed.raw);
   node.title = t("markup.localDateTitle", { when: parsed.raw, zone: parsed.timeZone });
@@ -203,7 +247,7 @@ function createLocalDate(document, parsed) {
 
 // -------------------------------------------------------------- checklist
 
-function createCheckbox(document, mark, ticking = null) {
+function createCheckbox(document          , mark        , ticking                 = null)                   {
   const box = document.createElement("input");
   box.type = "checkbox";
   box.className = mark === "X" ? "md-checkbox is-permanent" : "md-checkbox";
@@ -221,8 +265,8 @@ function createCheckbox(document, mark, ticking = null) {
 // unusual markup) leaves the list read-only instead of flipping the wrong box.
 const CHECK_MARK = /\[([ xX]?)\](?!\()/g;
 
-export function checklistMarks(body) {
-  const marks = [];
+export function checklistMarks(body         )                  {
+  const marks                  = [];
   let offset = 0;
   let fenced = false;
   for (const line of String(body ?? "").split("\n")) {
@@ -236,7 +280,7 @@ export function checklistMarks(body) {
     const blanked = line.replace(/`[^`]*`/g, (code) => " ".repeat(code.length));
     for (const match of blanked.matchAll(CHECK_MARK)) {
       if (match.index > 0 && blanked[match.index - 1] === "^") continue;
-      marks.push({ at: start + match.index, length: match[0].length, mark: match[1].trim() });
+      marks.push({ at: start + match.index, length: match[0].length, mark: (match[1] ?? "").trim() });
     }
   }
   return marks;
@@ -244,7 +288,7 @@ export function checklistMarks(body) {
 
 // Flip mark `index` (must still read `expected`) to done/open; null when the
 // body no longer matches what was rendered.
-export function toggleChecklistMark(body, index, expected, done) {
+export function toggleChecklistMark(body        , index        , expected        , done         )                {
   const mark = checklistMarks(body)[index];
   if (!mark || mark.mark === "X" || (mark.mark === "x") !== (expected === "x")) return null;
   return body.slice(0, mark.at) + (done ? "[x]" : "[ ]") + body.slice(mark.at + mark.length);
@@ -253,11 +297,12 @@ export function toggleChecklistMark(body, index, expected, done) {
 // Author-only ticking: each change saves the whole body through the normal
 // edit route (PATCH /api/posts/:id), so the server's own author check, CSRF,
 // word filter and edit history all apply. No new write path.
-function enableTicking(ticking) {
+function enableTicking(ticking         )       {
   const marks = checklistMarks(ticking.body);
   if (marks.length !== ticking.boxes.length) return;
-  const request = ticking.request ?? api;
-  ticking.boxes.forEach(({ box, mark }, index) => {
+  const request                = ticking.request ?? api;
+  ticking.boxes.forEach((entry, index) => {
+    const { box, mark } = entry;
     if (mark === "X") return;
     box.disabled = false;
     box.addEventListener("change", async () => {
@@ -271,7 +316,7 @@ function enableTicking(ticking) {
       try {
         await request("/api/posts/" + Number(ticking.postId), { method: "PATCH", body: { body: next } });
         ticking.body = next;
-        ticking.boxes[index].mark = box.checked ? "x" : "";
+        entry.mark = box.checked ? "x" : "";
         box.setAttribute("aria-label", t(box.checked ? "markup.checkDone" : "markup.checkTodo"));
       } catch {
         box.checked = !box.checked;
@@ -284,7 +329,7 @@ function enableTicking(ticking) {
 
 // ------------------------------------------------------------ typographer
 
-export function typographer(text) {
+export function typographer(text         )         {
   return String(text)
     .replace(/---/g, "\u2014").replace(/--/g, "\u2013").replace(/\.\.\./g, "\u2026")
     .replace(/\(c\)/gi, "\u00a9").replace(/\(r\)/gi, "\u00ae").replace(/\(tm\)/gi, "\u2122")
@@ -299,17 +344,17 @@ const SKIP_CLASS = /(^|\s)(spoiler|math|katex|footnote-inline|md-footnotes)/;
 const TEXT_NODE = 3;
 const ELEMENT_NODE = 1;
 
-function textNodesOf(root, out = []) {
+function textNodesOf(root      , out         = [])         {
   for (const node of Array.from(root.childNodes ?? [])) {
     if (node.nodeType === TEXT_NODE) out.push(node);
-    else if (node.nodeType === ELEMENT_NODE && !SKIP_TAGS.has(String(node.tagName).toUpperCase())
-      && !SKIP_CLASS.test(String(node.className ?? ""))) textNodesOf(node, out);
+    else if (node.nodeType === ELEMENT_NODE && !SKIP_TAGS.has(String(Reflect.get(node, "tagName")).toUpperCase())
+      && !SKIP_CLASS.test(String(Reflect.get(node, "className") ?? ""))) textNodesOf(node, out);
   }
   return out;
 }
 
-function tokenPattern(flags) {
-  const parts = [];
+function tokenPattern(flags                                )                {
+  const parts           = [];
   if (flags.footnote) parts.push(String.raw`\^\[(?<inline>[^\]\n]{1,500})\]`, String.raw`\[\^(?<ref>[A-Za-z0-9_-]{1,32})\]`);
   if (flags.localDates) parts.push(String.raw`\[date=(?<date>\d{4}-\d{2}-\d{2})(?<attrs>(?:\s+[a-z]+=(?:"[^"\n]{0,80}"|[^\s"\]]{1,80}))*)\]`);
   if (flags.checklist) parts.push(String.raw`\[(?<check>[ xX]?)\](?!\()`);
@@ -318,19 +363,25 @@ function tokenPattern(flags) {
 
 // Transform the rendered body in place. `notes` collects footnotes.
 // `checklist` ({ postId, body, request? }) is passed only for the post's author.
-export function applyInlineMarkup(document, root, flags, defs = new Map(), checklist = null) {
+export function applyInlineMarkup(
+  document          ,
+  root         ,
+  flags                                ,
+  defs                              = new Map(),
+  checklist                          = null,
+)       {
   const pattern = tokenPattern(flags);
   if (!pattern && !flags.typographer) return;
-  const notes = [];
-  const numbers = new Map();
-  const ticking = flags.checklist && checklist?.postId ? { ...checklist, boxes: [] } : null;
-  const plain = (text) => document.createTextNode(flags.typographer ? typographer(text) : text);
+  const notes           = [];
+  const numbers = new Map                ();
+  const ticking                 = flags.checklist && checklist?.postId ? { ...checklist, boxes: [] } : null;
+  const plain = (text        )       => document.createTextNode(flags.typographer ? typographer(text) : text);
   for (const node of textNodesOf(root)) {
-    const text = node.textContent;
-    const out = [];
+    const text = node.textContent ?? "";
+    const out         = [];
     let last = 0;
     for (const match of pattern ? text.matchAll(pattern) : []) {
-      const built = buildToken(document, match.groups, { defs, notes, numbers, ticking });
+      const built = buildToken(document, match.groups ?? {}, { defs, notes, numbers, ticking });
       if (!built) continue;
       if (match.index > last) out.push(plain(text.slice(last, match.index)));
       out.push(built);
@@ -345,18 +396,18 @@ export function applyInlineMarkup(document, root, flags, defs = new Map(), check
 }
 
 // Text.replaceWith works too, but parent-based calls are the widest DOM.
-function swapText(node, nodes) {
+function swapText(node      , nodes                 )       {
   const parent = node.parentNode;
   if (!parent) return;
   for (const next of nodes) parent.insertBefore(next, node);
   parent.removeChild(node);
 }
 
-function buildToken(document, groups, state) {
+function buildToken(document          , groups                                 , state            )                     {
   if (groups.inline !== undefined) return footnoteRef(document, state, null, groups.inline);
   if (groups.ref !== undefined) {
     if (!state.defs.has(groups.ref)) return null;
-    return footnoteRef(document, state, groups.ref, state.defs.get(groups.ref));
+    return footnoteRef(document, state, groups.ref, state.defs.get(groups.ref) ?? "");
   }
   if (groups.date !== undefined) {
     const parsed = parseLocalDate(groups.date, groups.attrs);
@@ -366,7 +417,7 @@ function buildToken(document, groups, state) {
   return null;
 }
 
-function footnoteRef(document, state, id, text) {
+function footnoteRef(document          , state            , id               , text        )                     {
   let number = id === null ? undefined : state.numbers.get(id);
   if (number === undefined) {
     if (state.notes.length >= MAX_FOOTNOTES) return null;
@@ -394,7 +445,7 @@ function footnoteRef(document, state, id, text) {
   return sup;
 }
 
-function createFootnoteList(document, notes) {
+function createFootnoteList(document          , notes                   )                   {
   const section = document.createElement("ol");
   section.className = "md-footnotes";
   section.setAttribute("aria-label", t("markup.footnotes"));
