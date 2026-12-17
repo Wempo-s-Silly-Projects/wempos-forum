@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Batch F (account security), item 1: the zxcvbn-ts strength meter, 100%
 // client-side. Pins the vendored bytes and their REUSE licensing, the lazy
 // loader, and that the password never leaves the page. (Item 2, the
@@ -33,7 +32,7 @@ import { ZXCVBN_SCRIPTS, scorePassword } from "#client/password-strength.js";
 import { VENDOR_PINS } from "#client/vendor-cdn.js";
 
 const ROOT = new URL("../", import.meta.url);
-const read = (path) => readFileSync(new URL(path, ROOT), "utf8");
+const read = (path: string) => readFileSync(new URL(path, ROOT), "utf8");
 
 test("every Batch F vendored file is byte-for-byte upstream", () => {
   const paths = Object.keys(BATCHF_VENDOR_PINS);
@@ -41,7 +40,7 @@ test("every Batch F vendored file is byte-for-byte upstream", () => {
   assert.ok(paths.length >= 24);
   for (const path of paths) {
     const digest = createHash("sha256").update(readFileSync(new URL(path, ROOT))).digest("hex");
-    assert.equal(digest, BATCHF_VENDOR_PINS[path], path);
+    assert.equal(digest, BATCHF_VENDOR_PINS[path as keyof typeof BATCHF_VENDOR_PINS], path);
   }
 });
 
@@ -50,11 +49,11 @@ test("vendor-cdn.js pins each account-security library with its upstream licence
     ["qrcode-generator", "MIT"],
     ["simplewebauthn-browser", "MIT"],
     ["zxcvbn-ts", "MIT"],
-  ]) {
+  ] as const) {
     const rows = VENDOR_PINS.filter(([path]) => path.startsWith(folder + "/"));
     assert.ok(rows.length > 0, folder);
     for (const [path, , , expression] of rows) {
-      assert.ok(expression.split(/[\s()]+/).includes(licence), path + " licence " + licence + " in " + expression);
+      assert.ok(String(expression).split(/[\s()]+/).includes(licence), path + " licence " + licence + " in " + expression);
     }
   }
 });

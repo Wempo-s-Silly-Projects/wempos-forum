@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 2026-11-21-3 F2 (spoiler tags) + F3 (composer preview).
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -27,10 +26,10 @@ import { maskSpoilers, parseInline, revealSpoiler } from "#client/markdown.js";
 
 import { makeFakeDocument } from "./helpers/fake-dom.ts";
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
 const fakeDocument = makeFakeDocument();
-const spoilersIn = (nodes) => nodes.filter((node) => node.className?.split(" ").includes("spoiler"));
+const spoilersIn = <T extends { readonly className?: string | null }>(nodes: readonly T[]) => nodes.filter((node) => node.className?.split(" ").includes("spoiler"));
 
 // --- F2: spoiler tags ------------------------------------------------------------
 

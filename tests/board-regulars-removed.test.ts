@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // "Regulars on this page" was removed on 2026-12-15 (Wempo's call). These
 // pins keep it from creeping back in through the feed, the page shell or the
 // translation tables.
@@ -26,8 +25,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 
-const url = (path) => new URL("../" + path, import.meta.url);
-const read = (path) => readFileSync(url(path), "utf8");
+const url = (path: string) => new URL("../" + path, import.meta.url);
+const read = (path: string) => readFileSync(url(path), "utf8");
 
 test("board regulars module and its hooks are gone", () => {
   assert.equal(existsSync(url("public/js/board-regulars.js")), false);

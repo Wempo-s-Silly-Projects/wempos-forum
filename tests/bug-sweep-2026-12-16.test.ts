@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Bug sweep 2026-12-16: three faults a Chromium crawl of beta and release
 // found as the owner. Each test reproduces the fault before its fix.
 import { test } from "node:test";
@@ -27,11 +26,11 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import * as constants from "../constants.ts";
 import { forumDocumentSecurityHeaders } from "../api/core/http.ts";
-import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
+import { FakeNode, makeFakeDocument, toDom } from "./helpers/fake-dom.ts";
 import { enhanceProfileColours } from "#client/profile-colours.js";
 import { markSessionKnown, sessionKnown, state } from "#client/state.js";
 
-const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 
 // ---------------------------------------------------------------- Coloris
 
@@ -39,8 +38,8 @@ const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf
 // before init() threw "Cannot read properties of undefined (reading
 // 'setAttribute')" on Settings (beta) and the profile page (release).
 const fakeColoris = () => {
-  const calls = [];
-  const coloris = (options) => {
+  const calls: unknown[] = [];
+  const coloris = (options: unknown) => {
     if (!coloris.ready) throw new TypeError("Cannot read properties of undefined (reading 'setAttribute')");
     calls.push(options);
   };
@@ -56,12 +55,12 @@ const colourEditor = () => {
   banner.ownerDocument = doc;
   banner.value = "#336699";
   parent.append(banner);
-  return { ownerDocument: doc, querySelector: (selector) => (selector === "#profile-banner-color" ? banner : null) };
+  return { ownerDocument: doc, querySelector: (selector: string) => (selector === "#profile-banner-color" ? banner : null) };
 };
 
 test("the colour picker is initialised before it is configured", async () => {
   const { coloris, calls } = fakeColoris();
-  const wired = await enhanceProfileColours(colourEditor(), { loadPicker: async () => coloris });
+  const wired = await enhanceProfileColours(toDom(colourEditor()), { loadPicker: async () => coloris });
   assert.equal(wired, true, "the picker wires up instead of crashing");
   assert.equal(calls[0], "init");
   assert.equal(typeof calls[1], "object");
@@ -83,8 +82,8 @@ const typeItStyleHash = () => {
 test("TYPEIT_STYLE_HASH is the CSP hash of TypeIt's static style and style-src admits it", () => {
   assert.equal(constants.TYPEIT_STYLE_HASH, typeItStyleHash());
   const csp = forumDocumentSecurityHeaders().get("Content-Security-Policy");
-  const styleSrc = csp.split(";").map((part) => part.trim()).find((part) => part.startsWith("style-src "));
-  assert.ok(styleSrc.split(/\s+/).includes(`'${constants.TYPEIT_STYLE_HASH}'`), styleSrc);
+  const styleSrc = (csp ?? "").split(";").map((part) => part.trim()).find((part) => part.startsWith("style-src "));
+  assert.ok((styleSrc ?? "").split(/\s+/).includes(`'${constants.TYPEIT_STYLE_HASH}'`), styleSrc);
 });
 
 // ---------------------------------------------------------------- guest chat probe

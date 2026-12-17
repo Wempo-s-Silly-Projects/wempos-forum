@@ -18,30 +18,31 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Owner crown: only the owner's avatar is wrapped in span.avatar-crowned (the
 // stylesheet draws our own SVG crown as ::after); members and admins keep a bare <img>.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { toDom } from "./helpers/fake-dom.ts";
 import { readFileSync } from "node:fs";
 import { crownOwnerAvatar } from "#client/profile-identity.js";
 
-const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 
 const fakeDoc = () => ({
-  createElement(tag) {
+  createElement(tag: string) {
     return {
       tagName: tag.toUpperCase(),
       className: "",
-      children: [],
-      append(...nodes) { this.children.push(...nodes); },
+      children: [] as unknown[],
+      append(...nodes: unknown[]) { this.children.push(...nodes); },
     };
   },
 });
+type FakeSpan = ReturnType<ReturnType<typeof fakeDoc>["createElement"]>;
 
 test("the owner's avatar is wrapped in a crowned span", () => {
   const image = { tagName: "IMG" };
-  const out = crownOwnerAvatar(fakeDoc(), image, "owner");
+  const out = crownOwnerAvatar(toDom(fakeDoc()), toDom(image), "owner") as unknown as FakeSpan;
   assert.equal(out.tagName, "SPAN");
   assert.equal(out.className, "avatar-crowned");
   assert.deepEqual(out.children, [image]);
@@ -50,7 +51,7 @@ test("the owner's avatar is wrapped in a crowned span", () => {
 test("admins, members, bots and missing roles get no crown", () => {
   for (const role of ["admin", "member", null, undefined, "", "Owner", "moderator"]) {
     const image = { tagName: "IMG" };
-    assert.equal(crownOwnerAvatar(fakeDoc(), image, role), image, String(role));
+    assert.equal(crownOwnerAvatar(toDom(fakeDoc()), toDom(image), role), image, String(role));
   }
 });
 

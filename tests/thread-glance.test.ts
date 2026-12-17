@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 2026-11-21 F4: thread at a glance — participants and top reply (read time dropped, trim list #2).
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -27,7 +26,7 @@ import {
   TOP_REPLY_MIN_LIKES, summarizeThread,
 } from "#client/thread-glance.js";
 
-const post = (id, user, body, likeCount = 0) => ({ id, author: { username: user }, body, likeCount });
+const post = (id: number, user: string, body: string, likeCount = 0) => ({ id, author: { username: user }, body, likeCount });
 
 test("counts unique participants including the root author", () => {
   const root = post(1, "ann", "hello there");
@@ -45,7 +44,7 @@ test("no read-time estimate (trim list #2): the summary carries no readMinutes",
 test("top reply is the most-liked reply at or above the threshold; ties go to the earliest", () => {
   const root = post(1, "a", "x");
   const replies = [post(2, "b", "x", TOP_REPLY_MIN_LIKES + 1), post(3, "c", "x", TOP_REPLY_MIN_LIKES + 1), post(4, "d", "x", 1)];
-  assert.equal(summarizeThread(root, replies).topReply.id, 2);
+  assert.equal(summarizeThread(root, replies).topReply?.id, 2);
   assert.equal(summarizeThread(root, [post(5, "e", "x", TOP_REPLY_MIN_LIKES - 1)]).topReply, null);
 });
 

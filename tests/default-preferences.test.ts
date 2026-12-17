@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Default preferences (Discourse-parity G15): default_hide_profile and
 // default_text_size, Discourse's names and defaults. Defaults that only
 // apply to members who haven't chosen.
@@ -27,6 +26,7 @@ import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { makeAssets, makeEnv } from "./helpers/d1.ts";
+import type { TestEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedUser } from "./helpers/seed.ts";
 import { makeFakeDocument } from "./helpers/fake-dom.ts";
 import { textSizeAttribute } from "#client/site-settings.js";
@@ -39,11 +39,11 @@ async function setup() {
   const env = makeEnv({ CAPTCHA: "off", ASSETS: makeAssets(() => new Response(SHELL, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8" } })) });
   const id = await seedUser(env.__sqlite, { username: "dpowner", role: "admin" });
   const owner = { id, session: forgeSession(env.__sqlite, id) };
-  const set = (key, value) => call(env, "/api/admin/settings", { method: "PUT", session: owner.session, body: { key, value } });
+  const set = (key: string, value: unknown) => call(env, "/api/admin/settings", { method: "PUT", session: owner.session, body: { key, value } });
   return { env, set };
 }
 
-async function register(env, username) {
+async function register(env: TestEnv, username: string) {
   const token = randomBytes(33).toString("base64url");
   const csrf = randomBytes(24).toString("base64url");
   env.__sqlite.prepare("INSERT INTO sessions (token_hash, user_id, csrf_token, created_at, expires_at) VALUES (?, NULL, ?, ?, ?)")
@@ -53,9 +53,9 @@ async function register(env, username) {
     session: { cookie: "__Host-wempo_session=" + token, csrf },
   });
   assert.equal(res.status, 201, await res.clone().text());
-  return env.__sqlite.prepare("SELECT id FROM users WHERE username_key = ?").get(username.toLowerCase()).id;
+  return Number(env.__sqlite.prepare("SELECT id FROM users WHERE username_key = ?").get(username.toLowerCase())?.id);
 }
-const hiddenRow = (env, id) => env.__sqlite.prepare("SELECT 1 AS hit FROM site_settings WHERE key = ?").get("hide_profile." + id);
+const hiddenRow = (env: TestEnv, id: number | string) => env.__sqlite.prepare("SELECT 1 AS hit FROM site_settings WHERE key = ?").get("hide_profile." + id);
 
 test("default_hide_profile: off by default, on writes the new member's hide row", async () => {
   const { env, set } = await setup();
@@ -83,6 +83,7 @@ test("textSizeAttribute maps Discourse's sizes onto ours", () => {
   assert.equal(textSizeAttribute("largest"), "larger");
   assert.equal(textSizeAttribute("smallest"), "");
   assert.equal(textSizeAttribute("__proto__"), "");
+  // @ts-expect-error -- a missing value, on purpose
   assert.equal(textSizeAttribute(undefined), "");
 });
 
@@ -106,6 +107,6 @@ test("the picker shows the page's size until the member saves one", () => {
   doc.documentElement = { dataset: { textSize: "large" } };
   const empty = { getItem: () => null, setItem() {} };
   assert.equal(createTextSizePicker(doc, empty).querySelector("select").value, "large");
-  const saved = { getItem: (key) => (key === TEXT_SIZE_STORAGE_KEY ? "default" : null), setItem() {} };
+  const saved = { getItem: (key: string) => (key === TEXT_SIZE_STORAGE_KEY ? "default" : null), setItem() {} };
   assert.equal(createTextSizePicker(doc, saved).querySelector("select").value, "default");
 });

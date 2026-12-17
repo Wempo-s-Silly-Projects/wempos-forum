@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -28,7 +27,7 @@ import { fileURLToPath } from "node:url";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const EXCLUDED = [join(ROOT, "public", "js", "vendor")];
 
-function walk(dir) {
+function walk(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
     const full = join(dir, name);
     if (EXCLUDED.some((excluded) => full === excluded || full.startsWith(excluded + "/"))) return [];
@@ -40,14 +39,14 @@ function walk(dir) {
 const serverFiles = [...walk(join(ROOT, "api")), join(ROOT, "worker.ts")];
 const clientFiles = walk(join(ROOT, "public", "js")).concat(walk(join(ROOT, "src", "client")));
 
-const missingHeader = (list) => list.filter((file) => {
+const missingHeader = (list: readonly string[]) => list.filter((file) => {
   const text = readFileSync(file, "utf8");
   return !text.startsWith("// Copyright 2026 ItsWempo") || !text.includes("GNU Affero General Public License");
 }).map((file) => relative(ROOT, file));
 
-const badShape = (list) => list.filter((file) => {
+const badShape = (list: readonly string[]) => list.filter((file) => {
   const lines = readFileSync(file, "utf8").split("\n");
-  return !(lines.slice(0, 17).every((line) => line.startsWith("//")) && lines[16].includes("gnu.org/licenses/"));
+  return !(lines.slice(0, 17).every((line) => line.startsWith("//")) && lines[16]?.includes("gnu.org/licenses/"));
 }).map((file) => relative(ROOT, file));
 
 test("the scan finds source files in both trees", () => {

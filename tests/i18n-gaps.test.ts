@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 2026-11-21-3 F1: i18n gap closure — stable error codes, logical CSS
 // properties for rtl locales, and locale-aware relative times/durations.
 import { test } from "node:test";
@@ -32,7 +31,7 @@ import { formatBanCountdown } from "#client/banned.js";
 import { makeEnv, makeLimiters } from "./helpers/d1.ts";
 import { call, forgeSession, seedUser } from "./helpers/seed.ts";
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const en = JSON.parse(read("public/locales/en.json"));
 const apiSource = readdirSync(new URL("../api/", import.meta.url))
   .filter((name) => /\.(mjs|ts)$/.test(name)).map((name) => read(`api/${name}`))
@@ -81,7 +80,7 @@ test("codedErrorReply: coded HttpError adds code beside error; others unchanged"
   try {
     const crash = codedErrorReply(new Error("boom"), "t:");
     assert.equal(crash.status, 500);
-    assert.equal((await crash.json()).code, undefined);
+    assert.equal((await crash.json<{ code?: unknown }>()).code, undefined);
   } finally {
     console.error = original;
   }
@@ -98,7 +97,7 @@ test("the worker's /api responses carry the code (404 post, 429 limiter)", async
   const session = forgeSession(limited.__sqlite, member);
   const response = await call(limited, `/api/users/${target}/block`, { method: "POST", session });
   assert.equal(response.status, 429);
-  assert.equal((await response.json()).code, "rate_limited");
+  assert.equal((await response.json<{ code?: unknown }>()).code, "rate_limited");
 });
 
 test("worker.ts routes /api errors through codedErrorReply, /mcp keeps the vendor reply", () => {
@@ -108,8 +107,8 @@ test("worker.ts routes /api errors through codedErrorReply, /mcp keeps the vendo
 });
 
 test("client: errorMessageFor prefers errors.<code>, falls back to the server text, then status", () => {
-  const table = { "errors.postNotFound": "Beitrag nicht gefunden.", "api.requestFailed": "failed {status}" };
-  const translate = (key, vars) => (key in table ? table[key].replace("{status}", vars?.status) : key);
+  const table: Record<string, string> = { "errors.postNotFound": "Beitrag nicht gefunden.", "api.requestFailed": "failed {status}" };
+  const translate = (key: string, vars?: { status?: unknown }) => (key in table ? String(table[key]).replace("{status}", String(vars?.status)) : key);
   assert.equal(errorMessageFor({ error: "couldn't find that post.", code: "post_not_found" }, 404, translate), "Beitrag nicht gefunden.");
   assert.equal(errorMessageFor({ error: "Unmapped.", code: "nope" }, 400, translate), "Unmapped.");
   assert.equal(errorMessageFor({ error: "Plain." }, 400, translate), "Plain.");
@@ -156,7 +155,7 @@ test("formatDuration: the ListFormat fallback matches Intl.DurationFormat when p
   const seconds = 3 * DAY + 2 * HOUR + 14 * MINUTE;
   const fallback = formatDuration(seconds, "en", { preferDurationFormat: false });
   assert.equal(fallback, "3d 2h 14m");
-  if (typeof Intl.DurationFormat === "function") {
+  if (typeof Reflect.get(Intl, "DurationFormat") === "function") {
     assert.equal(formatDuration(seconds, "en", { preferDurationFormat: true }), fallback);
   }
 });
@@ -171,9 +170,9 @@ test("formatDuration: other locales get their own units, bad locales fall back t
 test("formatRelative: now / minutes / hours / days in the active locale", () => {
   const now = Date.parse("2026-11-21T12:00:00Z");
   assert.equal(formatRelative("2026-11-21T12:00:00Z", { now, locale: "en" }), "now");
-  assert.match(formatRelative("2026-11-21T11:55:00Z", { now, locale: "en" }), /5/);
-  assert.match(formatRelative("2026-11-21T09:00:00Z", { now, locale: "en" }), /3/);
-  assert.match(formatRelative("2026-11-18T12:00:00Z", { now, locale: "en" }), /3|ago/);
+  assert.match(String(formatRelative("2026-11-21T11:55:00Z", { now, locale: "en" })), /5/);
+  assert.match(String(formatRelative("2026-11-21T09:00:00Z", { now, locale: "en" })), /3/);
+  assert.match(String(formatRelative("2026-11-18T12:00:00Z", { now, locale: "en" })), /3|ago/);
   assert.notEqual(
     formatRelative("2026-11-21T11:55:00Z", { now, locale: "ar" }),
     formatRelative("2026-11-21T11:55:00Z", { now, locale: "en" }));

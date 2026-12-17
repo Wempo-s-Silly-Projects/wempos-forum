@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Batch I item 1: the profile-CSS sandbox runs on a real CSS parser
 // (css-tree). Every emitted rule is scoped under .profile-theme-scope, the
 // output re-parses cleanly, and a hostile corpus never escapes: no off-origin
@@ -34,10 +33,10 @@ import { scopeProfileCss } from "../api/profile-css.ts";
 const SCOPE = "profile-theme-scope";
 
 // The invariant every output must satisfy, checked on a fresh parse.
-function assertSandboxed(output) {
+function assertSandboxed(output: string) {
   if (output === "") return;
-  const errors = [];
-  const ast = parse(output, { onParseError: (error) => errors.push(error.message), parseValue: true });
+  const errors: string[] = [];
+  const ast = parse(output, { onParseError: (error) => errors.push(String((error as { message?: unknown }).message)), parseValue: true });
   assert.deepEqual(errors, [], "output re-parses without errors: " + output);
   walk(ast, (node) => {
     assert.notEqual(node.type, "Raw", "no Raw node survives: " + output);
@@ -55,16 +54,20 @@ function assertSandboxed(output) {
       assert.ok(!/expression|image-set|element|paint|src/i.test(node.name), "blocked function " + node.name);
     }
   });
+  // A css-tree node's children ([] when it has none) and its name, if any.
+  const kids = (node: CssTree.Node | undefined): CssTree.Node[] => (node && "children" in node && node.children ? node.children.toArray() : []);
+  const nameOf = (node: CssTree.Node | undefined): unknown => (node && "name" in node ? node.name : undefined);
   walk(ast, {
     visit: "Rule",
     enter(node) {
       if (this.atrule && /keyframes/i.test(this.atrule.name)) return;
-      for (const selector of node.prelude.children.toArray()) {
-        const parts = selector.children.toArray();
-        assert.equal(parts[0].type, "ClassSelector", "selector starts with the scope class: " + output);
-        assert.equal(parts[0].name, SCOPE);
-        assert.equal(parts[1].type, "Combinator", "scope is followed by a descendant combinator");
-        assert.equal(parts[1].name, " ");
+      if (node.type !== "Rule") return;
+      for (const selector of kids(node.prelude)) {
+        const parts = kids(selector);
+        assert.equal(parts[0]?.type, "ClassSelector", "selector starts with the scope class: " + output);
+        assert.equal(nameOf(parts[0]), SCOPE);
+        assert.equal(parts[1]?.type, "Combinator", "scope is followed by a descendant combinator");
+        assert.equal(nameOf(parts[1]), " ");
       }
     },
   });

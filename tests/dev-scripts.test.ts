@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Developer scripts: `pnpm i18n:add` / `pnpm i18n:remove` keep every locale
 // file's layout and key order, and `pnpm setup:local` never overwrites or
 // leaks an existing .dev.vars.
@@ -184,10 +183,10 @@ test("actual i18n CLI adds/removes across locales, derives Serbian Latin, and re
     }
     const translations = join(translationDir, "translations.json");
     writeFileSync(translations, JSON.stringify({ fr: "Bonjour {name}", sr: "Zdravo {name}" }));
-    const script = fileURLToPath(new URL("../scripts/i18n-key.ts", import.meta.url));
+    const script = fileURLToPath(new URL("../scripts/i18n-key.ts", import.meta.url).href);
     const env = { ...process.env, WEMPO_LOCALES_DIR: dir };
     const add = spawnSync(process.execPath, [script, "add", "dev.cliProbe", "Hello {name}", "--translations", translations],
-      { cwd: fileURLToPath(ROOT), env, encoding: "utf8" });
+      { cwd: fileURLToPath(ROOT.href), env, encoding: "utf8" });
     assert.equal(add.status, 0, add.stderr);
     assert.equal(JSON.parse(readFileSync(join(dir, "en.json"), "utf8"))["dev.cliProbe"], "Hello {name}");
     assert.equal(JSON.parse(readFileSync(join(dir, "fr.json"), "utf8"))["dev.cliProbe"], "Bonjour {name}");
@@ -196,14 +195,14 @@ test("actual i18n CLI adds/removes across locales, derives Serbian Latin, and re
     const before = readFileSync(join(dir, "en.json"), "utf8");
     writeFileSync(translations, JSON.stringify({ fr: "Bonjour {other}" }));
     const invalid = spawnSync(process.execPath, [script, "add", "dev.invalidProbe", "Hello {name}", "--translations", translations],
-      { cwd: fileURLToPath(ROOT), env, encoding: "utf8" });
+      { cwd: fileURLToPath(ROOT.href), env, encoding: "utf8" });
     assert.notEqual(invalid.status, 0);
     assert.equal(readFileSync(join(dir, "en.json"), "utf8"), before);
     const missingFlag = spawnSync(process.execPath, [script, "add", "dev.badFlag", "Text", "--translations"],
-      { cwd: fileURLToPath(ROOT), env, encoding: "utf8" });
+      { cwd: fileURLToPath(ROOT.href), env, encoding: "utf8" });
     assert.equal(missingFlag.status, 2);
     const remove = spawnSync(process.execPath, [script, "remove", "dev.cliProbe"],
-      { cwd: fileURLToPath(ROOT), env, encoding: "utf8" });
+      { cwd: fileURLToPath(ROOT.href), env, encoding: "utf8" });
     assert.equal(remove.status, 0, remove.stderr);
     assert.equal(Object.hasOwn(JSON.parse(readFileSync(join(dir, "en.json"), "utf8")), "dev.cliProbe"), false);
   } finally {

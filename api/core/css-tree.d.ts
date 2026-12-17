@@ -98,6 +98,16 @@ declare module "css-tree/generator" {
 }
 
 declare module "css-tree/walker" {
-  const walk: (node: CssTree.Node, visit: (node: CssTree.Node) => void) => void;
+  // `this` inside a walker callback: the enclosing at-rule and rule, if any.
+  interface WalkContext { readonly atrule: CssTree.AtruleNode | null; readonly rule: CssTree.RuleNode | null }
+  interface WalkOptions {
+    readonly visit?: CssTree.Node["type"];
+    readonly enter?: (this: WalkContext, node: CssTree.Node) => void;
+    readonly leave?: (this: WalkContext, node: CssTree.Node) => void;
+  }
+  const walk: {
+    (node: CssTree.Node, visit: (this: WalkContext, node: CssTree.Node) => void): void;
+    (node: CssTree.Node, options: WalkOptions): void;
+  };
   export default walk;
 }

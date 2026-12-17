@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Top menu (Discourse-parity G5): top_menu orders the feed chips and
 // default_homepage picks what a bare "/" opens on. Off by default, client
 // only; Discourse's names and defaults.
@@ -26,23 +25,23 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { makeEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedUser } from "./helpers/seed.ts";
-import { makeFakeDocument } from "./helpers/fake-dom.ts";
+import { asFake, makeFakeDocument } from "./helpers/fake-dom.ts";
 import { cleanTopMenu, homepageView, topMenuItems } from "#client/top-menu.js";
 import { createFeedViews, effectiveFeedView, topMenuFor } from "#client/feed-views.js";
 
 const DISCOURSE_DEFAULT = "latest|new|unread|hot|categories";
 
 // A fake page: modulesOn rides meta site-modules-on, settings meta site-settings.
-function page(modulesOn, settings = {}) {
+function page(modulesOn: string | null, settings: Readonly<Record<string, unknown>> = {}) {
   const doc = makeFakeDocument();
-  doc.querySelector = (selector) => {
+  doc.querySelector = (selector: string) => {
     if (selector === 'meta[name="site-modules-on"]') return modulesOn === null ? null : { getAttribute: () => modulesOn, content: modulesOn };
     if (selector.includes("site-settings")) return { getAttribute: () => JSON.stringify(settings) };
     return null;
   };
   return doc;
 }
-const chips = (nav) => Array.from(nav.querySelectorAll("a")).map((a) => ({ href: a.href, current: a.getAttribute("aria-current") === "page" }));
+const chips = (nav: unknown) => Array.from(asFake(nav).querySelectorAll("a")).map((a) => ({ href: a.href, current: a.getAttribute("aria-current") === "page" }));
 
 test("cleanTopMenu keeps Discourse names in order, drops junk and repeats", () => {
   assert.equal(cleanTopMenu(DISCOURSE_DEFAULT), DISCOURSE_DEFAULT);
@@ -73,13 +72,13 @@ test("server: settings keep Discourse's defaults and clean what's saved", async 
   const env = makeEnv({ CAPTCHA: "off" });
   const id = await seedUser(env.__sqlite, { username: "tmowner", role: "admin" });
   const session = forgeSession(env.__sqlite, id);
-  const put = (key, value) => call(env, "/api/admin/settings", { method: "PUT", session, body: { key, value } });
+  const put = (key: string, value: unknown) => call(env, "/api/admin/settings", { method: "PUT", session, body: { key, value } });
   const list = await (await call(env, "/api/admin/settings", { session })).json();
   const rows = JSON.stringify(list);
   assert.ok(rows.includes(DISCOURSE_DEFAULT));
   assert.equal((await put("top_menu", " Latest | NEW |<b>|bookmarks")).status, 200);
   const stored = env.__sqlite.prepare("SELECT value FROM site_settings WHERE key = 'setting.top_menu'").get();
-  assert.equal(stored.value, "latest|new|bookmarks");
+  assert.equal(stored?.value, "latest|new|bookmarks");
   assert.equal((await put("default_homepage", "new")).status, 200);
   assert.equal((await put("default_homepage", "hot")).status, 400);
   assert.equal((await put("default_homepage", "")).status, 200);
@@ -105,7 +104,7 @@ test("module on: order, members-only chips, and Newest as the home page", () => 
   assert.equal(effectiveFeedView("latest", member), undefined, "?view=latest fetches the default order");
   assert.deepEqual(chips(createFeedViews(page("top-menu", settings), "/", "latest", member)).map((c) => c.current), [false, false, true, false]);
   const guest = topMenuFor(page("top-menu", settings), false, true);
-  assert.deepEqual(guest.items, ["new", "latest"]);
+  assert.deepEqual(guest?.items, ["new", "latest"]);
 });
 
 test("module on, category feeds: only Active and Newest, always opening on Active", () => {

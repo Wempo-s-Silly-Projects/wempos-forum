@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 2026-11-21-7 F2 (thread-author chip) + F3 (read aloud): both
 // client-only, built from data the post payload already carries; read aloud
 // speaks only through on-device voices and only on an explicit click.
@@ -29,9 +28,9 @@ import {
   isThreadStarterReply, markThreadStarterReplies, threadStarterId,
 } from "#client/thread-starter.js";
 
-import { FakeNode, makeFakeDocument, findByClass, countByClass } from "./helpers/fake-dom.ts";
+import { asFake, countByClass, FakeNode, findByClass, makeFakeDocument } from "./helpers/fake-dom.ts";
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
 const fakeDocument = makeFakeDocument();
 
@@ -55,7 +54,7 @@ test("isThreadStarterReply matches only replies by the thread starter", () => {
 test("markThreadStarterReplies chips the starter's replies once, with a hover hint", () => {
   const rows = new Map([["2", new FakeNode("div")], ["3", new FakeNode("div")]]);
   const container = {
-    querySelector: (selector) => rows.get(/data-post-id="(\d+)"/.exec(selector)?.[1]) ?? null,
+    querySelector: (selector: string) => rows.get(/data-post-id="(\d+)"/.exec(selector)?.[1] ?? "") ?? null,
   };
   const replies = [
     { id: 2, author: { id: 7 }, parent: { id: 1 } },
@@ -63,9 +62,10 @@ test("markThreadStarterReplies chips the starter's replies once, with a hover hi
   ];
   markThreadStarterReplies(fakeDocument, container, replies, 7);
   markThreadStarterReplies(fakeDocument, container, replies, 7);
-  assert.equal(countByClass(rows.get("2"), "role-badge-op"), 1, "chipped exactly once");
-  assert.equal(countByClass(rows.get("3"), "role-badge-op"), 0);
-  const chip = findByClass(rows.get("2"), "role-badge-op");
+  assert.equal(countByClass(asFake(rows.get("2")), "role-badge-op"), 1, "chipped exactly once");
+  assert.equal(countByClass(asFake(rows.get("3")), "role-badge-op"), 0);
+  const chip = findByClass(asFake(rows.get("2")), "role-badge-op");
+  assert.ok(chip);
   assert.ok(chip.textContent.length > 0);
   assert.ok(chip.getAttribute("title"));
   // A missing container or starter is a harmless no-op.

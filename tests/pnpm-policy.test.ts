@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Guards the supply-chain settings in pnpm-workspace.yaml and package.json,
 // and the hookify rules that block the commands AGENTS.md bans. If one of
 // these fails, the setting was loosened: put it back, or change the rule on
@@ -29,18 +28,18 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const root = new URL('../', import.meta.url);
-const read = (path) => readFileSync(new URL(path, root), 'utf8');
+const read = (path: string) => readFileSync(new URL(path, root), 'utf8');
 const workspace = read('pnpm-workspace.yaml');
 const pkg = JSON.parse(read('package.json'));
 
 // Top-level `key: value` from the YAML (no library needed for these scalars).
-function scalar(key) {
+function scalar(key: string) {
   const match = workspace.match(new RegExp(`^${key}:\\s*([^#\\n]+?)\\s*(?:#.*)?$`, 'm'));
   return match ? match[1] : undefined;
 }
 
 // The `  - item  # comment` or `  key: value  # comment` lines under a block.
-function block(key) {
+function block(key: string) {
   const lines = workspace.split('\n');
   const start = lines.findIndex((line) => line === `${key}:`);
   assert.notEqual(start, -1, `${key} is missing from pnpm-workspace.yaml`);
@@ -82,14 +81,14 @@ test('every package allowed to run build scripts says why', () => {
 });
 
 // hookify rule files: YAML front matter with a `pattern:` line.
-function rulePatterns(name) {
+function rulePatterns(name: string): string[] {
   const text = read(`.claude/hookify.${name}.local.md`);
   assert.match(text, /^action: block$/m, `${name} must block`);
-  return [...text.matchAll(/^\s*(?:-\s*)?pattern:\s*(.+)$/gm)].map((m) => m[1].trim());
+  return [...text.matchAll(/^\s*(?:-\s*)?pattern:\s*(.+)$/gm)].map((m) => (m[1] ?? "").trim());
 }
 
 test('the npm/npx ban blocks both tools and lets pnpm through', () => {
-  const [pattern] = rulePatterns('block-npm-npx');
+  const [pattern = ""] = rulePatterns('block-npm-npx');
   const banned = new RegExp(pattern);
   for (const cmd of ['npm install', 'npx wrangler deploy', 'cd x && npm ci', '(npx eslint .)']) {
     assert.ok(banned.test(cmd), `should block: ${cmd}`);
@@ -100,8 +99,8 @@ test('the npm/npx ban blocks both tools and lets pnpm through', () => {
 });
 
 test('bare wrangler deploy is blocked, the dry run and pnpm script are not', () => {
-  const [deploy, dryRun] = rulePatterns('block-bare-wrangler-deploy');
-  const blocked = (cmd) => new RegExp(deploy).test(cmd) && !cmd.includes(dryRun);
+  const [deploy = "", dryRun = ""] = rulePatterns('block-bare-wrangler-deploy');
+  const blocked = (cmd: string) => new RegExp(deploy).test(cmd) && !cmd.includes(dryRun);
   assert.ok(blocked('pnpx wrangler deploy'));
   assert.ok(blocked('wrangler  deploy --env beta'));
   assert.ok(!blocked('wrangler deploy --dry-run'));
@@ -109,7 +108,7 @@ test('bare wrangler deploy is blocked, the dry run and pnpm script are not', () 
 });
 
 test('skipping permissions is blocked', () => {
-  const [pattern] = rulePatterns('block-skip-permissions');
+  const [pattern = ""] = rulePatterns('block-skip-permissions');
   const banned = new RegExp(pattern);
   assert.ok(banned.test('claude --dangerously-skip-permissions'));
   assert.ok(banned.test('claude --permission-mode bypassPermissions'));

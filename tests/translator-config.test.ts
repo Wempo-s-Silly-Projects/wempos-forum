@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // translator.yml (adapted from Discourse) lists the files that hold the
 // forum's translatable text. Nothing reads it until Weblate lands, so this
 // keeps it honest in the meantime: every listed file must exist.
@@ -35,14 +34,14 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 // keeps the suite free of a YAML dependency.
 function readEntries() {
   const text = readFileSync(join(root, "translator.yml"), "utf8");
-  const entries = [];
+  const entries: Record<string, string>[] = [];
   for (const raw of text.split("\n")) {
     const line = raw.replace(/#.*$/, "").trimEnd();
     const match = line.match(/^\s*(-\s+)?(source_path|destination_path|label):\s*(\S.*)$/);
     if (!match) continue;
     if (match[1]) entries.push({});
     assert.ok(entries.length > 0, `key outside a list entry: ${raw}`);
-    entries[entries.length - 1] = { ...entries[entries.length - 1], [match[2]]: match[3] };
+    entries[entries.length - 1] = { ...entries[entries.length - 1], [match[2] ?? ""]: match[3] ?? "" };
   }
   return entries;
 }
@@ -50,12 +49,12 @@ function readEntries() {
 test("translator.yml lists the English source table first", () => {
   const entries = readEntries();
   assert.ok(entries.length > 0);
-  assert.equal(entries[0].source_path, "public/locales/en.json");
+  assert.equal(entries[0]?.source_path, "public/locales/en.json");
 });
 
 test("every translator.yml source_path exists", () => {
   for (const entry of readEntries()) {
-    assert.ok(existsSync(join(root, entry.source_path)), `missing ${entry.source_path}`);
+    assert.ok(existsSync(join(root, entry.source_path ?? "")), `missing ${entry.source_path}`);
   }
 });
 

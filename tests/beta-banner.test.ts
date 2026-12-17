@@ -18,20 +18,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Beta warning strip (2026-12-17): red with sliding dark-red diagonal stripes,
 // painted only on beta.wempos-forum.com, never on production.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
-import { makeFakeDocument } from "./helpers/fake-dom.ts";
+import { asFake, makeFakeDocument } from "./helpers/fake-dom.ts";
 import { t } from "#client/i18n.js";
 import { BETA_HOST, isBetaHost, paintBetaBanner } from "#client/beta-banner.js";
 
 function docWithBody() {
   const doc = makeFakeDocument();
   const body = doc.createElement("body");
-  return { ...doc, body, querySelector: (sel) => body.querySelector(sel) };
+  return { ...doc, body, querySelector: (sel: string) => body.querySelector(sel) };
 }
 
 test("only the beta host counts as beta", () => {
@@ -47,12 +46,12 @@ test("beta paints one strip at the top of the page, as plain text", () => {
   const doc = docWithBody();
   const first = doc.createElement("header");
   doc.body.append(first);
-  const bar = paintBetaBanner(doc, "beta.wempos-forum.com");
+  const bar = asFake(paintBetaBanner(doc, "beta.wempos-forum.com"));
   assert.ok(bar);
   assert.equal(bar.className, "beta-banner");
   assert.equal(bar.getAttribute("role"), "note");
   assert.equal(doc.body.children[0], bar);
-  assert.equal(bar.children[0].textContent, t("app.betaBanner"));
+  assert.equal(bar.children[0]?.textContent, t("app.betaBanner"));
   assert.equal(paintBetaBanner(doc, "beta.wempos-forum.com"), bar, "a second call reuses the strip");
   assert.equal(doc.body.children.length, 2);
 });

@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Hashtags (Discourse-parity A20, module "hashtags"): "#board" links the
 // board as a chip, "#tag" / "#slug::tag" the tag page; off means plain text.
 import { test } from "node:test";
@@ -28,17 +27,17 @@ import { hashtagAt, hashtagTarget, parseInline } from "#client/markdown.js";
 import { BOARD_BY_SLUG } from "#client/boards.js";
 import { makeFakeDocument } from "./helpers/fake-dom.ts";
 
-const docWith = (on) => makeFakeDocument({
-  querySelector: (selector) => (selector === 'meta[name="site-modules-on"]' && on ? { getAttribute: () => "other, hashtags" } : null),
+const docWith = (on: boolean) => makeFakeDocument({
+  querySelector: (selector: string) => (selector === 'meta[name="site-modules-on"]' && on ? { getAttribute: () => "other, hashtags" } : null),
 });
 const on = docWith(true);
-const links = (text, doc = on) => parseInline(doc, text).filter((node) => node.tagName === "A" || node.tagName === "a");
-const plain = (nodes) => nodes.map((node) => node.textContent ?? "").join("");
+const links = (text: string, doc = on) => parseInline(doc, text).filter((node) => node.tagName === "A" || node.tagName === "a");
+const plain = (nodes: readonly { readonly textContent?: string | null }[]) => nodes.map((node) => node.textContent ?? "").join("");
 
 test("a board hashtag becomes a /c/ chip with the board's translated name", () => {
   const [anchor] = links("see #general for chat");
   assert.equal(anchor.href, "/c/general");
-  assert.equal(anchor.textContent, "#" + BOARD_BY_SLUG.general.label);
+  assert.equal(anchor.textContent, "#" + BOARD_BY_SLUG.general?.label);
   assert.equal(anchor.getAttribute("class"), "hashtag");
   assert.equal(anchor.getAttribute("data-kind"), "board");
   assert.ok(anchor.getAttribute("aria-label"));

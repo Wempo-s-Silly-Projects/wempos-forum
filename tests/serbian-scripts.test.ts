@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Serbian ships in both scripts (owner decision, 2026-11-22): sr is Cyrillic
 // (the official script and the CLDR default), sr-Latn is its 1:1 Latin twin.
 
@@ -28,7 +27,7 @@ import { readFileSync } from "node:fs";
 import { LOCALES, detectLocale } from "#client/i18n.js";
 import { strayLatin, toCyrillic, toLatin } from "./helpers/serbian-script.ts";
 
-const readLocale = (code) => JSON.parse(readFileSync(new URL(`../public/locales/${code}.json`, import.meta.url), "utf8"));
+const readLocale = (code: string) => JSON.parse(readFileSync(new URL(`../public/locales/${code}.json`, import.meta.url), "utf8")) as Record<string, string>;
 const sr = readLocale("sr");
 const srLatn = readLocale("sr-Latn");
 const CYRILLIC = /[Ѐ-ӿ]/;

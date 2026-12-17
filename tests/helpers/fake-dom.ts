@@ -291,7 +291,22 @@ export class FakeNode {
   focus(): void { this.ownerFocused = true; }
 }
 
-export const makeFakeDocument = (extra: Readonly<Record<string, unknown>> = {}) => ({
+// What makeFakeDocument returns; tests may hang more on it (querySelector,
+// documentElement, body...).
+export interface FakeDocument {
+  createElement(tag: string): FakeNode;
+  createElementNS(ns: string, tag: string): FakeNode;
+  createTextNode(text: unknown): FakeText;
+  [key: string]: unknown;
+}
+
+// Client code is typed against the DOM, which this program only sees
+// through the Workers types. Fakes cross that line here: toDom() fits any
+// DOM-typed parameter, asFake() reads a returned node back as a FakeNode.
+export const toDom = (fake: unknown): never => fake as never;
+export const asFake = (node: unknown): FakeNode => node as FakeNode;
+
+export const makeFakeDocument = (extra: Readonly<Record<string, unknown>> = {}): FakeDocument => ({
   createElement: (tag: string) => new FakeNode(tag),
   createElementNS: (ns: string, tag: string) => new FakeNode(tag),
   createTextNode: (text: unknown) => new FakeText(text),

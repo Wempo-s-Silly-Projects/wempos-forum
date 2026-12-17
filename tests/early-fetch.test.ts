@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Site health 2026-12-16: early-fetch.js starts the boot reads while app.js's
 // module graph is still arriving, and hands each answer out exactly once.
 import { test } from "node:test";
@@ -42,8 +41,9 @@ test("a sign-in ticket (?wt=) leaves the session read to the normal path", () =>
 });
 
 test("each early answer is handed out once; later reads fetch as usual", async () => {
-  const calls = [];
-  startEarly(["/early/a"], (path) => { calls.push(path); return Promise.resolve({ path }); });
+  const calls: string[] = [];
+  // A stand-in answer: the test only checks which object comes back.
+  startEarly(["/early/a"], (path) => { calls.push(path); return Promise.resolve({ path } as unknown as Response); });
   startEarly(["/early/a"], () => assert.fail("a path already started is not fetched twice"));
   assert.deepEqual(await takeEarly("/early/a"), { path: "/early/a" });
   assert.equal(takeEarly("/early/a"), null);

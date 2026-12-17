@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Fast edit (Discourse-parity A24, module "fast-edit"): edit a selected bit
 // of your own post. The pure helpers decide whether the selection maps back
 // to exactly one place in the raw body; saving reuses the author edit route.
@@ -43,6 +42,7 @@ test("planFastEdit only maps a selection found exactly once", () => {
 test("applyFastEdit swaps only the planned span", () => {
   const body = "one two three";
   const plan = planFastEdit(body, "two");
+  assert.ok(plan);
   assert.equal(applyFastEdit(body, plan, "2"), "one 2 three");
   assert.equal(applyFastEdit(body, plan, ""), "one  three");
 });
@@ -50,7 +50,8 @@ test("applyFastEdit swaps only the planned span", () => {
 test("askFastEdit: cancel or no change sends nothing", () => {
   const body = "one two three";
   const plan = planFastEdit(body, "two");
-  const win = (answer) => ({ prompt: (_label, value) => { assert.equal(value, "two"); return answer; } });
+  assert.ok(plan);
+  const win = (answer: string | null) => ({ prompt: (_label: string, value: string) => { assert.equal(value, "two"); return answer; } });
   assert.equal(askFastEdit(win(null), body, plan), null);
   assert.equal(askFastEdit(win("two"), body, plan), null);
   assert.equal(askFastEdit(win("TWO"), body, plan), "one TWO three");

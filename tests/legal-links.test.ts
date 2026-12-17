@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Legal links (Discourse-parity G16): tos_url, privacy_policy_url, faq_url.
 // Empty by default (no links). Only https:// URLs without credentials or
 // same-site paths are saved or painted: never javascript:, data:, http:,
@@ -26,7 +25,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { makeEnv } from "./helpers/d1.ts";
+import type { TestEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedUser } from "./helpers/seed.ts";
+import type { ForgedSession } from "./helpers/seed.ts";
+
+type SitePayload = { settings: Record<string, unknown> };
 import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
 import { settingsForVisitor } from "../api/core/login-required.ts";
 import { PUBLIC_SETTING_DEFAULTS, paintLegalLinks, safeLegalUrl } from "#client/site-settings.js";
@@ -42,30 +45,30 @@ test("safeLegalUrl: https and same-site paths only", () => {
 });
 
 let counter = 0;
-async function person(env, role = "member") {
+async function person(env: TestEnv, role = "member") {
   counter += 1;
   const id = await seedUser(env.__sqlite, { username: "lg" + role.slice(0, 3) + counter, role });
   return { id, session: forgeSession(env.__sqlite, id) };
 }
-const put = (env, who, key, value) =>
+const put = (env: TestEnv, who: { session: ForgedSession }, key: string, value: unknown) =>
   call(env, "/api/admin/settings", { method: "PUT", session: who.session, body: { key, value } });
 
 test("saving: good links are stored and public, bad ones are refused, members can't set them", async () => {
   const env = makeEnv({ CAPTCHA: "off" });
   const owner = await person(env, "admin");
   const member = await person(env);
-  assert.deepEqual((await (await call(env, "/api/site")).json()).settings, {});
+  assert.deepEqual((await (await call(env, "/api/site")).json<SitePayload>()).settings, {});
   assert.equal((await put(env, owner, "tos_url", "https://example.com/tos")).status, 200);
   assert.equal((await put(env, owner, "faq_url", "/faq")).status, 200);
   for (const bad of ["javascript:alert(1)", "//evil.example", "http://example.com", "https://a:b@example.com"]) {
     assert.equal((await put(env, owner, "privacy_policy_url", bad)).status, 400, bad);
   }
   assert.equal((await put(env, member, "privacy_policy_url", "/privacy")).status, 403);
-  const settings = (await (await call(env, "/api/site")).json()).settings;
+  const settings = (await (await call(env, "/api/site")).json<SitePayload>()).settings;
   assert.deepEqual(settings, { tos_url: "https://example.com/tos", faq_url: "/faq" });
   // Clearing it means no link (an empty value paints nothing).
   assert.equal((await put(env, owner, "tos_url", "")).status, 200);
-  assert.equal((await (await call(env, "/api/site")).json()).settings.tos_url ?? "", "");
+  assert.equal((await (await call(env, "/api/site")).json<SitePayload>()).settings.tos_url ?? "", "");
 });
 
 test("login_required: guests keep the terms and privacy links, nothing else new", async () => {
@@ -78,7 +81,7 @@ test("login_required: guests keep the terms and privacy links, nothing else new"
   assert.deepEqual(shown, { login_required: true, tos_url: "/terms", privacy_policy_url: "https://x.test/p" });
 });
 
-function footerDoc(settings) {
+function footerDoc(settings: Readonly<Record<string, unknown>>) {
   const root = new FakeNode("html");
   const meta = new FakeNode("meta");
   meta.setAttribute("name", "site-settings");
@@ -88,7 +91,7 @@ function footerDoc(settings) {
   const line = new FakeNode("p");
   footer.append(line);
   root.append(meta, footer);
-  return { doc: makeFakeDocument({ querySelector: (s) => root.querySelector(s) }), line };
+  return { doc: makeFakeDocument({ querySelector: (s: string) => root.querySelector(s) }), line };
 }
 
 test("footer: paints only the links that are set, re-checks them, and repaints cleanly", () => {

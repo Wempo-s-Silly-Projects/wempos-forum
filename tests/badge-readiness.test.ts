@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Badge-readiness polish: small static pins for the shell's description,
 // the package license field and the RFC 9116 security.txt file.
 
@@ -28,12 +27,13 @@ import { readFileSync } from "node:fs";
 import { makeAssets, makeEnv } from "./helpers/d1.ts";
 import { call } from "./helpers/seed.ts";
 
-const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 
 test("the app shell carries a static English meta description", () => {
   const match = read("public/index.html").match(/<meta name="description" content="([^"]+)">/);
   assert.ok(match, "missing <meta name=\"description\">");
-  assert.ok(match[1].length >= 50 && match[1].length <= 160, "description length " + match[1].length);
+  const description = match[1] ?? "";
+  assert.ok(description.length >= 50 && description.length <= 160, "description length " + description.length);
 });
 
 test("package.json declares the AGPL-3.0-or-later license", () => {
@@ -50,8 +50,8 @@ test("security.txt carries the RFC 9116 fields with an unexpired date", () => {
   assert.match(SECURITY_TXT, /^Preferred-Languages: en$/m);
   const expires = SECURITY_TXT.match(/^Expires: (\S+)$/m);
   assert.ok(expires, "missing Expires");
-  assert.ok(Date.parse(expires[1]) > Date.now(), "security.txt has expired — renew the Expires line");
-  assert.equal(SECURITY_TXT.match(/^Expires:/gm).length, 1);
+  assert.ok(Date.parse(String(expires[1])) > Date.now(), "security.txt has expired — renew the Expires line");
+  assert.equal(SECURITY_TXT.match(/^Expires:/gm)?.length, 1);
 });
 
 test("the worker serves /.well-known/security.txt as text/plain, not the SPA shell", async () => {
@@ -61,6 +61,6 @@ test("the worker serves /.well-known/security.txt as text/plain, not the SPA she
     : new Response(shell, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8" } }));
   const response = await call(makeEnv({ ASSETS: assets }), "/.well-known/security.txt");
   assert.equal(response.status, 200);
-  assert.match(response.headers.get("Content-Type"), /text\/plain/);
+  assert.match(String(response.headers.get("Content-Type")), /text\/plain/);
   assert.equal(await response.text(), SECURITY_TXT);
 });
