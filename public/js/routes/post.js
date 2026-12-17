@@ -59,6 +59,7 @@ import { createSlowModeForm, createSlowModeNote, slowModePath } from "../slow-mo
 import { loadPostTimers } from "../post-timers.js";
 import { attachEmojiReactions } from "../emoji-reactions.js";
 import { attachSolvedControls } from "../solved.js";
+import { attachPolicyControls } from "../policy.js";
 import { attachWikiControls } from "../wiki-posts.js";
 import { attachBookmarkReminders } from "../bookmark-reminders.js";
 import { attachPostVotes } from "../post-votes.js";
@@ -224,6 +225,8 @@ async function renderPostRoute(route                 , context                  
   attachEmojiReactions([rootCard, ...(replyList?.children ?? [])], document, viewer).catch(() => {});
   // Solved (C1, module discourse-solved): the answer, its jump and mark buttons.
   attachSolvedControls(rootCard, replyList?.children ?? [], document).catch(() => {});
+  // Policy posts (C7, module discourse-policy): the accept box under the post.
+  attachPolicyControls(rootCard, document).catch(() => {});
   // Wiki posts (A6, module wiki-posts): chips, edit and make/stop wiki buttons.
   attachWikiControls([rootCard, ...(replyList?.children ?? [])], document).catch(() => {});
   attachBookmarkReminders([rootCard, ...(replyList?.children ?? [])], document).catch(() => {});

@@ -271,6 +271,13 @@ export const MODULES: readonly ModuleEntry[] = Object.freeze([
     descriptionKey: "modules.desc.solved", default: MODULE_OFF, client: true, optIn: true,
     paths: Object.freeze(["/api/solved"]),
   }),
+  // Discourse's discourse-policy plugin (C7): an admin makes a root post a
+  // policy members accept; bumping the version asks again (api/policy.ts).
+  entry({
+    id: "discourse-policy", category: "posting", labelKey: "modules.label.policy",
+    descriptionKey: "modules.desc.policy", default: MODULE_OFF, client: true, optIn: true,
+    paths: Object.freeze(["/api/policy", "/api/policy/"]),
+  }),
   // Discourse's user summary page (D6, core in Discourse): a summary section
   // on each profile (api/user-summary.ts, public/js/user-summary.js): counts,
   // likes given/received, top posts and replies, top boards. Public face only.

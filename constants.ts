@@ -149,6 +149,7 @@ export const EXPORT_SECTION_CAPS = Object.freeze({
   uploads: 500,
   drafts: 1000,
   aboutMe: 20,
+  policies: 1000,
 });
 
 export const CODE_LINE_NUMBERS_MIN_LINES = 5;

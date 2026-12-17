@@ -156,6 +156,7 @@ const SECTION_READERS: Readonly<Record<string, SectionReader>> = {
   // D7: the caller's OWN "about me" answers (migration 0117), with the field
   // name, public and private alike: it's their data.
   aboutMe: readAboutMe,
+  policies: readPolicies,
 };
 
 // A database that hasn't had 0114 yet (production before the migration) has
@@ -179,6 +180,18 @@ async function readAboutMe(db: D1Database, id: unknown, cap: number): Promise<Se
       "WHERE v.user_id = ? ORDER BY f.position, f.id", [id], cap);
   } catch (error) {
     if (/no such table: user_field/.test(String((error as Error)?.message ?? error))) return { rows: [], truncated: false };
+    throw error;
+  }
+}
+
+// Policies the member accepted (0118); a database without it is empty.
+async function readPolicies(db: D1Database, id: unknown, cap: number): Promise<SectionResult> {
+  try {
+    return await rowsCapped(db,
+      "SELECT post_id, version, accepted_at FROM policy_acceptances WHERE user_id = ? " +
+      "ORDER BY accepted_at DESC, post_id DESC", [id], cap);
+  } catch (error) {
+    if (/no such table: policy_acceptances/.test(String((error as Error)?.message ?? error))) return { rows: [], truncated: false };
     throw error;
   }
 }
@@ -238,6 +251,7 @@ const SECTION_SHAPERS: Readonly<Record<string, (row: Row) => unknown>> = {
   }),
   drafts: (row) => ({ key: row.draft_key, body: row.body, savedAt: isoOrNull(row.updated_at) }),
   aboutMe: (row) => ({ field: row.label, value: row.value, updatedAt: isoOrNull(row.updated_at) }),
+  policies: (row) => ({ postId: Number(row.post_id), version: Number(row.version), acceptedAt: isoOrNull(row.accepted_at) }),
 };
 
 export async function buildExport(env: Env, userId: number) {
