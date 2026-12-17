@@ -23,28 +23,39 @@
 // shared saved replies (api/canned-replies.ts). The list is sorted the
 // way the composer picker shows it (most used first); the use counts are
 // shown here only, never to members. Everything is textContent.
-import { api } from "../api.js";
+import { api, fieldOf } from "../api.js";
+                                            
 import { t } from "../i18n.js";
 import { MAX_CANNED_BODY, MAX_CANNED_TITLE } from "../canned-replies.js";
 
 const PATH = "/api/admin/canned-replies";
 
-function node(document, tag, value, className) {
+                                                                                          
+                                                                             
+                                                                              
+const failureText = (error         )         => {
+  const message = fieldOf(error, "message");
+  return (typeof message === "string" && message) || t("permalinks.failed");
+};
+
+function node                                       (
+  document          , tag   , value         , className         ,
+)                           {
   const element = document.createElement(tag);
   if (className) element.className = className;
   if (value !== undefined) element.textContent = value;
   return element;
 }
 
-function field(document, label, control) {
+function field(document          , label        , control             )                   {
   const wrap = node(document, "label", undefined, "permalinks-field");
   wrap.append(node(document, "span", label), control);
   return wrap;
 }
 
 // createCannedRepliesPanel(document, request) -> the panel; it loads itself.
-export function createCannedRepliesPanel(document, request = api) {
-  const panel = node(document, "div", undefined, "permalinks canned-replies-admin");
+export function createCannedRepliesPanel(document          , request                = api)                     {
+  const panel                     = node(document, "div", undefined, "permalinks canned-replies-admin");
   panel.append(node(document, "h4", t("modules.label.cannedReplies")), node(document, "p", t("cannedReplies.adminNote"), "muted"));
   const title = document.createElement("input");
   Object.assign(title, { type: "text", maxLength: MAX_CANNED_TITLE });
@@ -61,9 +72,9 @@ export function createCannedRepliesPanel(document, request = api) {
   const form = node(document, "div", undefined, "permalinks-form canned-replies-form");
   form.append(field(document, t("cannedReplies.replyTitle"), title), field(document, t("cannedReplies.replyBody"), body), save, cancel);
   panel.append(form, status, list);
-  let editing = null;
+  let editing                         = null;
 
-  function resetForm() {
+  function resetForm()       {
     editing = null;
     title.value = "";
     body.value = "";
@@ -71,7 +82,7 @@ export function createCannedRepliesPanel(document, request = api) {
     cancel.hidden = true;
   }
 
-  function startEdit(reply) {
+  function startEdit(reply             )       {
     editing = reply.id;
     title.value = reply.title;
     body.value = reply.body;
@@ -80,9 +91,10 @@ export function createCannedRepliesPanel(document, request = api) {
     title.focus?.();
   }
 
-  async function refresh() {
+  async function refresh()                {
     const data = await request(PATH);
-    const replies = Array.isArray(data?.replies) ? data.replies : [];
+    const raw = fieldOf(data, "replies");
+    const replies                = Array.isArray(raw) ? raw : [];
     if (!replies.length) {
       list.replaceChildren(node(document, "li", t("cannedReplies.emptyStaff"), "muted"));
       return;
@@ -100,7 +112,7 @@ export function createCannedRepliesPanel(document, request = api) {
           await request(PATH + "?id=" + encodeURIComponent(reply.id), { method: "DELETE" });
           if (editing === reply.id) resetForm();
         } catch (error) {
-          status.textContent = error?.message || t("permalinks.failed");
+          status.textContent = failureText(error);
         }
         await refresh();
       });
@@ -123,7 +135,7 @@ export function createCannedRepliesPanel(document, request = api) {
       status.textContent = t("cannedReplies.saved");
       await refresh();
     } catch (error) {
-      status.textContent = error?.message || t("permalinks.failed");
+      status.textContent = failureText(error);
     } finally {
       save.disabled = false;
     }

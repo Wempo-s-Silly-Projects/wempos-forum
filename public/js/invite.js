@@ -26,12 +26,19 @@
 // decides whether the claim counts (api/invites.ts). The key is also wiped
 // on sign-out (clearAllInvite).
 import { t } from "./i18n.js";
+                                           
 
 export const INVITE_REF_KEY = "forum-invite-ref";
 const USERNAME_PATTERN = /^[A-Za-z0-9_]{3,24}$/;
 const STATUS_MS = 2000;
 
-const tabStorage = () => {
+                                                                          
+                              
+                                                  
+                                                     
+ 
+
+const tabStorage = ()                 => {
   try {
     return globalThis.sessionStorage ?? null;
   } catch {
@@ -39,10 +46,10 @@ const tabStorage = () => {
   }
 };
 
-const validRef = (value) => (typeof value === "string" && USERNAME_PATTERN.test(value) ? value : "");
+const validRef = (value         )         => (typeof value === "string" && USERNAME_PATTERN.test(value) ? value : "");
 
 // inviteRefFromSearch(search) -> the ?ref= username, or "" when malformed.
-export function inviteRefFromSearch(search) {
+export function inviteRefFromSearch(search                           )         {
   try {
     return validRef(new URLSearchParams(search ?? "").get("ref") ?? "");
   } catch {
@@ -51,12 +58,12 @@ export function inviteRefFromSearch(search) {
 }
 
 // inviteLink(origin, username) -> the member's own invite link.
-export function inviteLink(origin, username) {
+export function inviteLink(origin         , username         )         {
   return String(origin ?? "") + "/join?ref=" + encodeURIComponent(String(username ?? ""));
 }
 
 // Stores a valid ref for this tab; an invalid one never overwrites.
-export function rememberInviteRef(storage = tabStorage(), ref) {
+export function rememberInviteRef(storage                                              = tabStorage(), ref          = undefined)       {
   const value = validRef(ref);
   if (!value) return;
   try {
@@ -67,7 +74,7 @@ export function rememberInviteRef(storage = tabStorage(), ref) {
 }
 
 // Sign-out wipe (and the claim's own cleanup).
-export function clearAllInvite(storage = tabStorage()) {
+export function clearAllInvite(storage                                                 = tabStorage())       {
   try {
     storage?.removeItem(INVITE_REF_KEY);
   } catch {
@@ -75,7 +82,7 @@ export function clearAllInvite(storage = tabStorage()) {
   }
 }
 
-function readPendingRef(storage) {
+function readPendingRef(storage                                             )         {
   try {
     return validRef(storage?.getItem(INVITE_REF_KEY) ?? "");
   } catch {
@@ -85,19 +92,24 @@ function readPendingRef(storage) {
 
 // claimPendingInvite(api, storage) -> the inviter's username, or null. One
 // request at most; the ref is forgotten before the answer comes back.
-export async function claimPendingInvite(api, storage = tabStorage()) {
+export async function claimPendingInvite(
+  api           , storage                                                             = tabStorage(),
+)                         {
   const ref = readPendingRef(storage);
   clearAllInvite(storage);
   if (!ref) return null;
   try {
     const data = await api("/api/me/invite", { method: "POST", body: { ref } });
-    return validRef(data?.inviter) || null;
+    const inviter          = data && typeof data === "object" ? Reflect.get(data, "inviter") : undefined;
+    return validRef(inviter) || null;
   } catch {
     return null;
   }
 }
 
-const node = (document, tag, className, text) => {
+const node =                                        (
+  document          , tag   , className        , text         ,
+)                           => {
   const element = document.createElement(tag);
   if (className) element.className = className;
   if (text !== undefined) element.textContent = text;
@@ -105,10 +117,10 @@ const node = (document, tag, className, text) => {
 };
 
 // The settings panel: heading, note, the read-only link and a Copy button.
-export function createInvitePanel(document, origin, username, {
+export function createInvitePanel(document          , origin         , username         , {
   clipboard = globalThis.navigator?.clipboard ?? null,
   schedule = setTimeout,
-} = {}) {
+}                     = {})              {
   const link = inviteLink(origin, username);
   const panel = node(document, "section", "panel invite-panel");
   panel.append(node(document, "h2", "", t("invite.title")), node(document, "p", "muted", t("invite.body")));
@@ -143,7 +155,7 @@ export function createInvitePanel(document, origin, username, {
 
 // The /join landing for a signed-out visitor: a heading, a line and the
 // sign-up button (the Accounts handoff URL comes from the caller).
-export function createJoinPage(document, signUpUrl) {
+export function createJoinPage(document          , signUpUrl        )              {
   const section = node(document, "section", "panel join-panel");
   const button = node(document, "a", "button sso-entry-button", t("join.signUp"));
   button.setAttribute("href", signUpUrl);

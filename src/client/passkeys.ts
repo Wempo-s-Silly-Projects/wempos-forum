@@ -18,12 +18,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Batch F: passkeys in the browser. The vendored @simplewebauthn/browser
 // (MIT) runs the WebAuthn ceremonies; api/passkeys.ts verifies them. Two
 // surfaces: the account-settings section (list, add with a current-password
 // re-proof, remove) and a "Sign in with a passkey" button on the guest door.
-import { api, setCsrfToken } from "./api.ts";
+import { api, fieldOf, setCsrfToken } from "./api.ts";
 import { createPanel, element, setMessage } from "./dom.ts";
 import { createForm, createInput } from "./forms.ts";
 import { state } from "./state.ts";
@@ -32,15 +31,21 @@ import { t } from "./i18n.ts";
 // The vendored library loads only when a ceremony starts (not at boot).
 const loadWebAuthn = () => import("./vendor/simplewebauthn-browser/index.js");
 
-function browserSupportsWebAuthn() {
+interface Passkey { id: number | string; name: string; createdAt: number }
+const messageOf = (error: unknown): string => {
+  const message = fieldOf(error, "message");
+  return typeof message === "string" ? message : "";
+};
+
+function browserSupportsWebAuthn(): boolean {
   return typeof globalThis.PublicKeyCredential === "function";
 }
 
-function formatDate(seconds) {
+function formatDate(seconds: number): string {
   return new Date(seconds * 1000).toLocaleDateString();
 }
 
-function renderPasskeyList(list, passkeys) {
+function renderPasskeyList(list: Element, passkeys: readonly Passkey[]): void {
   list.replaceChildren();
   if (passkeys.length === 0) {
     list.append(element("li", "muted", t("security.passkeyNone")));
@@ -59,19 +64,20 @@ function renderPasskeyList(list, passkeys) {
   }
 }
 
-async function refreshList(panel) {
+async function refreshList(panel: ParentNode): Promise<void> {
   const list = panel.querySelector(".passkey-list");
   if (!list) return;
   try {
     const result = await api("/api/me/passkeys");
-    renderPasskeyList(list, result.passkeys || []);
+    const passkeys = fieldOf(result, "passkeys");
+    renderPasskeyList(list, Array.isArray(passkeys) ? passkeys : []);
   } catch (error) {
-    setMessage(error.message, true);
+    setMessage(messageOf(error), true);
   }
 }
 
 // The settings section: appended by feed.js right after two-factor.
-export function renderPasskeySettings(container) {
+export function renderPasskeySettings(container: Element): void {
   const panel = createPanel(t("security.passkeysTitle"), t("security.passkeysIntro"));
   panel.dataset.passkeyPanel = "ready";
   // A password change or sign-out-everywhere deletes passkeys (api/profiles.ts,
@@ -103,7 +109,7 @@ export function renderPasskeySettings(container) {
   refreshList(panel);
 }
 
-async function submitPasskeyAdd(form, text) {
+async function submitPasskeyAdd(form: HTMLFormElement, text: (name: string) => string): Promise<void> {
   const options = await api("/api/me/passkeys/options", {
     method: "POST",
     body: {
@@ -123,7 +129,7 @@ async function submitPasskeyAdd(form, text) {
 // The guest door's passkey button: options → the device prompt → verify.
 // The new session's csrf token is stored, then the current route re-renders
 // signed in (same as the SSO redeem landing on a fresh boot).
-export function passkeySignInButton() {
+export function passkeySignInButton(): HTMLButtonElement | null {
   if (!browserSupportsWebAuthn()) return null;
   const button = element("button", "button button-quiet passkey-sign-in", t("security.passkeySignIn"));
   button.type = "button";
@@ -131,31 +137,32 @@ export function passkeySignInButton() {
   return button;
 }
 
-async function signInWithPasskey(button) {
+async function signInWithPasskey(button: HTMLButtonElement): Promise<void> {
   button.disabled = true;
   try {
     const options = await api("/api/auth/passkey/options", { method: "POST", body: {} });
     const { startAuthentication } = await loadWebAuthn();
     const response = await startAuthentication({ optionsJSON: options });
     const result = await api("/api/auth/passkey", { method: "POST", body: { response } });
-    if (typeof result.csrfToken === "string") setCsrfToken(result.csrfToken);
-    state.currentUser = result.user;
+    const csrfToken = fieldOf(result, "csrfToken");
+    if (typeof csrfToken === "string") setCsrfToken(csrfToken);
+    state.currentUser = fieldOf(result, "user") as typeof state.currentUser;
     globalThis.location.reload();
   } catch (error) {
-    setMessage(error.message, true);
+    setMessage(messageOf(error), true);
   } finally {
     button.disabled = false;
   }
 }
 
 export const FORM_HANDLERS = {
-  "passkey-add": (form, text) => submitPasskeyAdd(form, text),
+  "passkey-add": (form: HTMLFormElement, text: (name: string) => string) => submitPasskeyAdd(form, text),
 };
 
 export const ACTIONS = {
-  "passkey-sign-in": (button) => signInWithPasskey(button),
-  "passkey-remove": async (button) => {
-    await api("/api/me/passkeys/" + button.dataset.passkeyId, { method: "DELETE" });
+  "passkey-sign-in": (button: HTMLButtonElement) => signInWithPasskey(button),
+  "passkey-remove": async (button: HTMLButtonElement) => {
+    await api("/api/me/passkeys/" + String(button.dataset.passkeyId), { method: "DELETE" });
     setMessage(t("security.passkeyRemoved"));
     const panel = button.closest("[data-passkey-panel]");
     if (panel) await refreshList(panel);

@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 import { t } from "./i18n.ts";
 // Caps guard (wave 5.5 F1): when a composer's text is mostly capital letters
 // a quiet note under the textarea says it can read as shouting and offers a
@@ -36,10 +35,10 @@ const KEPT_TOKENS = /(https?:\/\/\S+|`[^`\n]*`|@[\w-]+)/gi;
 const SENTENCE_END = /[.!?\n]/;
 const LONE_I = /(^|[^\p{L}\p{N}_])i(?=$|[^\p{L}\p{N}_])/gu;
 
-const hasCase = (ch) => ch.toLowerCase() !== ch.toUpperCase();
-const plainParts = (text) => text.split(KEPT_TOKENS).filter((_, index) => index % 2 === 0);
+const hasCase = (ch: string): boolean => ch.toLowerCase() !== ch.toUpperCase();
+const plainParts = (text: string): string[] => text.split(KEPT_TOKENS).filter((_, index) => index % 2 === 0);
 
-export function isShouting(text) {
+export function isShouting(text: unknown): boolean {
   if (typeof text !== "string" || !text) return false;
   let letters = 0;
   let upper = 0;
@@ -53,7 +52,7 @@ export function isShouting(text) {
 
 // Lowers a plain run, capitalising the first cased letter of each sentence.
 // Returns the new run and whether the next run still starts a sentence.
-function sentenceCaseRun(run, startsSentence) {
+function sentenceCaseRun(run: string, startsSentence: boolean): { text: string; atStart: boolean } {
   let atStart = startsSentence;
   let out = "";
   for (const ch of run.toLowerCase()) {
@@ -69,7 +68,7 @@ function sentenceCaseRun(run, startsSentence) {
   return { text: out.replace(LONE_I, "$1I"), atStart };
 }
 
-export function toSentenceCase(text) {
+export function toSentenceCase(text: unknown): string {
   const parts = String(text ?? "").split(KEPT_TOKENS);
   let atStart = true;
   return parts.map((part, index) => {
@@ -83,7 +82,7 @@ export function toSentenceCase(text) {
   }).join("");
 }
 
-const makeButton = (document, className, label) => {
+const makeButton = (document: Document, className: string, label: string): HTMLButtonElement => {
   const button = document.createElement("button");
   button.type = "button";
   button.className = className;
@@ -91,7 +90,7 @@ const makeButton = (document, className, label) => {
   return button;
 };
 
-export function createCapsGuard(bodyField, document) {
+export function createCapsGuard(bodyField: HTMLTextAreaElement, document: Document): HTMLDivElement {
   const note = document.createElement("div");
   note.className = "caps-guard";
   note.setAttribute("role", "status");
@@ -103,10 +102,10 @@ export function createCapsGuard(bodyField, document) {
   undo.hidden = true;
   note.append(text, fix, undo);
 
-  let undoValue = null;
+  let undoValue: string | null = null;
   let applying = false;
 
-  const paint = () => {
+  const paint = (): void => {
     const lowered = undoValue !== null;
     const loud = !lowered && isShouting(String(bodyField.value ?? ""));
     note.hidden = !lowered && !loud;
@@ -116,7 +115,7 @@ export function createCapsGuard(bodyField, document) {
   };
   // Draft autosave and the character counter listen for input; our own
   // synthetic event must not clear the Undo it is announcing.
-  const setValue = (value) => {
+  const setValue = (value: string): void => {
     bodyField.value = value;
     applying = true;
     try {

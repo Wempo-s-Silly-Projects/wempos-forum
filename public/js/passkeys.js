@@ -22,7 +22,7 @@
 // (MIT) runs the WebAuthn ceremonies; api/passkeys.ts verifies them. Two
 // surfaces: the account-settings section (list, add with a current-password
 // re-proof, remove) and a "Sign in with a passkey" button on the guest door.
-import { api, setCsrfToken } from "./api.js";
+import { api, fieldOf, setCsrfToken } from "./api.js";
 import { createPanel, element, setMessage } from "./dom.js";
 import { createForm, createInput } from "./forms.js";
 import { state } from "./state.js";
@@ -31,15 +31,21 @@ import { t } from "./i18n.js";
 // The vendored library loads only when a ceremony starts (not at boot).
 const loadWebAuthn = () => import("./vendor/simplewebauthn-browser/index.js");
 
-function browserSupportsWebAuthn() {
+                                                                          
+const messageOf = (error         )         => {
+  const message = fieldOf(error, "message");
+  return typeof message === "string" ? message : "";
+};
+
+function browserSupportsWebAuthn()          {
   return typeof globalThis.PublicKeyCredential === "function";
 }
 
-function formatDate(seconds) {
+function formatDate(seconds        )         {
   return new Date(seconds * 1000).toLocaleDateString();
 }
 
-function renderPasskeyList(list, passkeys) {
+function renderPasskeyList(list         , passkeys                    )       {
   list.replaceChildren();
   if (passkeys.length === 0) {
     list.append(element("li", "muted", t("security.passkeyNone")));
@@ -58,19 +64,20 @@ function renderPasskeyList(list, passkeys) {
   }
 }
 
-async function refreshList(panel) {
+async function refreshList(panel            )                {
   const list = panel.querySelector(".passkey-list");
   if (!list) return;
   try {
     const result = await api("/api/me/passkeys");
-    renderPasskeyList(list, result.passkeys || []);
+    const passkeys = fieldOf(result, "passkeys");
+    renderPasskeyList(list, Array.isArray(passkeys) ? passkeys : []);
   } catch (error) {
-    setMessage(error.message, true);
+    setMessage(messageOf(error), true);
   }
 }
 
 // The settings section: appended by feed.js right after two-factor.
-export function renderPasskeySettings(container) {
+export function renderPasskeySettings(container         )       {
   const panel = createPanel(t("security.passkeysTitle"), t("security.passkeysIntro"));
   panel.dataset.passkeyPanel = "ready";
   // A password change or sign-out-everywhere deletes passkeys (api/profiles.ts,
@@ -102,7 +109,7 @@ export function renderPasskeySettings(container) {
   refreshList(panel);
 }
 
-async function submitPasskeyAdd(form, text) {
+async function submitPasskeyAdd(form                 , text                          )                {
   const options = await api("/api/me/passkeys/options", {
     method: "POST",
     body: {
@@ -122,7 +129,7 @@ async function submitPasskeyAdd(form, text) {
 // The guest door's passkey button: options → the device prompt → verify.
 // The new session's csrf token is stored, then the current route re-renders
 // signed in (same as the SSO redeem landing on a fresh boot).
-export function passkeySignInButton() {
+export function passkeySignInButton()                           {
   if (!browserSupportsWebAuthn()) return null;
   const button = element("button", "button button-quiet passkey-sign-in", t("security.passkeySignIn"));
   button.type = "button";
@@ -130,31 +137,32 @@ export function passkeySignInButton() {
   return button;
 }
 
-async function signInWithPasskey(button) {
+async function signInWithPasskey(button                   )                {
   button.disabled = true;
   try {
     const options = await api("/api/auth/passkey/options", { method: "POST", body: {} });
     const { startAuthentication } = await loadWebAuthn();
     const response = await startAuthentication({ optionsJSON: options });
     const result = await api("/api/auth/passkey", { method: "POST", body: { response } });
-    if (typeof result.csrfToken === "string") setCsrfToken(result.csrfToken);
-    state.currentUser = result.user;
+    const csrfToken = fieldOf(result, "csrfToken");
+    if (typeof csrfToken === "string") setCsrfToken(csrfToken);
+    state.currentUser = fieldOf(result, "user")                            ;
     globalThis.location.reload();
   } catch (error) {
-    setMessage(error.message, true);
+    setMessage(messageOf(error), true);
   } finally {
     button.disabled = false;
   }
 }
 
 export const FORM_HANDLERS = {
-  "passkey-add": (form, text) => submitPasskeyAdd(form, text),
+  "passkey-add": (form                 , text                          ) => submitPasskeyAdd(form, text),
 };
 
 export const ACTIONS = {
-  "passkey-sign-in": (button) => signInWithPasskey(button),
-  "passkey-remove": async (button) => {
-    await api("/api/me/passkeys/" + button.dataset.passkeyId, { method: "DELETE" });
+  "passkey-sign-in": (button                   ) => signInWithPasskey(button),
+  "passkey-remove": async (button                   ) => {
+    await api("/api/me/passkeys/" + String(button.dataset.passkeyId), { method: "DELETE" });
     setMessage(t("security.passkeyRemoved"));
     const panel = button.closest("[data-passkey-panel]");
     if (panel) await refreshList(panel);
