@@ -32,7 +32,7 @@ const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 // "YYYY-MM-DD" → the epoch second the next local day starts (the pin lasts
 // through the whole chosen day); "" → null (no end); anything else →
 // undefined.
-export function pinUntilSeconds(text) {
+export function pinUntilSeconds(text         )                            {
   const value = String(text ?? "").trim();
   if (!value) return null;
   const match = DATE.exec(value);
@@ -55,7 +55,14 @@ export function askPinOptions(win = globalThis.window) {
 }
 
 // "Unpin for me" on a pinned root card, for signed-in members.
-export function createPinClearButton(doc, post, currentUser) {
+/** The bits of a post the pin-clear button reads. */
+                               
+                       
+                            
+                              
+ 
+
+export function createPinClearButton(doc          , post              , currentUser         )                           {
   if (!currentUser || post.parent || !post.pinnedAt || !pinOptionsOn(doc)) return null;
   const button = doc.createElement("button");
   button.className = "button button-quiet";

@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Saturday Fools (v5.86): the owner's site-wide off switch, shown under the
 // desk's Branding section to the owner only (the server answers 403 to
 // everyone else: requireAdmin). Checked = forced off for every visitor, even
@@ -32,9 +31,14 @@ export const FOOLS_SAVE_FORM = "saturday-fools-save";
 export const FOOLS_FIELD = "forcedOff";
 const FOOLS_PATH = "/api/admin/saturday-fools";
 
-export const isOwner = (user) => Boolean(user && user.role === "owner");
+export const isOwner = (user: { readonly role?: unknown } | null | undefined): boolean => Boolean(user && user.role === "owner");
 
-export function createFoolsSwitch(document, load = () => api(FOOLS_PATH)) {
+/** GET /api/admin/saturday-fools. */
+export interface FoolsState {
+  readonly forcedOff?: unknown;
+}
+
+export function createFoolsSwitch(document: Document, load: () => Promise<FoolsState | null | undefined> = () => api<FoolsState>(FOOLS_PATH)): HTMLElement {
   const section = document.createElement("section");
   section.className = "panel fools-owner-switch";
   const heading = document.createElement("h2");
@@ -52,6 +56,6 @@ export function createFoolsSwitch(document, load = () => api(FOOLS_PATH)) {
 }
 
 // FormData carries the checkbox only when it is checked.
-export async function submitFoolsSave(values) {
+export async function submitFoolsSave(values: Pick<FormData, "get"> | null | undefined): Promise<unknown> {
   return api(FOOLS_PATH, { method: "POST", body: { forcedOff: values?.get?.(FOOLS_FIELD) != null } });
 }

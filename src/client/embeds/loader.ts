@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 import { pinVendorElement } from "../vendor-cdn.ts";
 
 // Embeds (v5.76): the lazy loader for the vendored players. Every path is a
@@ -26,18 +25,27 @@ import { pinVendorElement } from "../vendor-cdn.ts";
 // jsDelivr copies (vendor-cdn.js). Each module is imported at most once per
 // page and a failure is not retried (the embed keeps its native fallback).
 // Stylesheets are <link> tags pinned the same way.
-const imports = new Map();
+const imports = new Map<string, Promise<unknown>>();
 
-export function createVendorLoader(document) {
+export interface VendorLoader {
+  import(path: string): Promise<unknown>;
+  stylesheet(href: string): void;
+}
+
+export function createVendorLoader(document: Document | null | undefined): VendorLoader {
   return {
     import(path) {
-      if (!imports.has(path)) imports.set(path, import(path));
-      return imports.get(path);
+      let pending = imports.get(path);
+      if (!pending) {
+        pending = import(path);
+        imports.set(path, pending);
+      }
+      return pending;
     },
     stylesheet(href) {
       const head = document?.head;
-      if (!head || typeof head.append !== "function") return;
-      const present = Array.from(head.children ?? []).some((node) => node.dataset?.embedStylesheet === href);
+      if (!document || !head || typeof head.append !== "function") return;
+      const present = Array.from(head.children ?? [], (node): Partial<HTMLElement> => node).some((node) => node.dataset?.embedStylesheet === href);
       if (present) return;
       const link = document.createElement("link");
       link.setAttribute("rel", "stylesheet");

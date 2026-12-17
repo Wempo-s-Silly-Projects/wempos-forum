@@ -18,26 +18,32 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Shared by the settings panel and the lazy-load gate so blocked storage has
 // one page-local source of truth without adding properties to globalThis.
 export const FUN_KEYS = Object.freeze(["confetti", "motion", "heroType", "sounds", "easterEggs", "sketch"]);
 export const FUN_DEFAULTS = Object.freeze(Object.fromEntries(FUN_KEYS.map((key) => [key, true])));
 
-export const FUN_FALLBACK_STATE = {
+/** Fun-switch values by key (confetti, motion, ...). */
+export type FunSettings = Readonly<Record<string, boolean>>;
+
+export const FUN_FALLBACK_STATE: {
+  settings: FunSettings;
+  byStorage: WeakMap<object, FunSettings>;
+  blocked: WeakSet<object>;
+} = {
   settings: { ...FUN_DEFAULTS },
-  byStorage: new WeakMap(),
-  blocked: new WeakSet(),
+  byStorage: new WeakMap<object, FunSettings>(),
+  blocked: new WeakSet<object>(),
 };
 
-export const isStorageObject = (storage) => storage !== null
+export const isStorageObject = (storage: unknown): storage is object => storage !== null
   && (typeof storage === "object" || typeof storage === "function");
 
-export const fallbackFor = (storage) => isStorageObject(storage)
+export const fallbackFor = (storage: unknown): FunSettings => isStorageObject(storage)
   ? FUN_FALLBACK_STATE.byStorage.get(storage) ?? FUN_DEFAULTS
   : FUN_FALLBACK_STATE.settings;
 
-export const rememberFallback = (storage, settings) => {
+export const rememberFallback = (storage: unknown, settings: FunSettings): void => {
   if (isStorageObject(storage)) FUN_FALLBACK_STATE.byStorage.set(storage, { ...settings });
   else FUN_FALLBACK_STATE.settings = { ...settings };
 };

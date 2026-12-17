@@ -25,18 +25,27 @@ import { pinVendorElement } from "../vendor-cdn.js";
 // jsDelivr copies (vendor-cdn.js). Each module is imported at most once per
 // page and a failure is not retried (the embed keeps its native fallback).
 // Stylesheets are <link> tags pinned the same way.
-const imports = new Map();
+const imports = new Map                          ();
 
-export function createVendorLoader(document) {
+                               
+                                         
+                                 
+ 
+
+export function createVendorLoader(document                             )               {
   return {
     import(path) {
-      if (!imports.has(path)) imports.set(path, import(path));
-      return imports.get(path);
+      let pending = imports.get(path);
+      if (!pending) {
+        pending = import(path);
+        imports.set(path, pending);
+      }
+      return pending;
     },
     stylesheet(href) {
       const head = document?.head;
-      if (!head || typeof head.append !== "function") return;
-      const present = Array.from(head.children ?? []).some((node) => node.dataset?.embedStylesheet === href);
+      if (!document || !head || typeof head.append !== "function") return;
+      const present = Array.from(head.children ?? [], (node)                       => node).some((node) => node.dataset?.embedStylesheet === href);
       if (present) return;
       const link = document.createElement("link");
       link.setAttribute("rel", "stylesheet");

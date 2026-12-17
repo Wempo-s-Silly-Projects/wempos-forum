@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 import { t } from "./i18n.ts";
 import { jumpToNode } from "./focus-utils.ts";
 
@@ -35,16 +34,22 @@ export const FEED_END_PAGE_SIZE = 20;
 // An empty first page already shows the feed's empty-state line; an empty
 // Load older page (wave 40: the feed held exactly FEED_END_PAGE_SIZE posts,
 // so a cursor came back) is the end of the feed too.
-export function reachedFeedEnd(page, { olderPage = false } = {}) {
-  const posts = page && Array.isArray(page.posts) ? page.posts : [];
-  if (!posts.length) return olderPage;
-  return posts.length !== FEED_END_PAGE_SIZE || !page.nextBefore;
+/** A /api/posts page: its rows and the cursor for the next one. */
+export interface FeedPage {
+  readonly posts?: unknown;
+  readonly nextBefore?: unknown;
 }
 
-const firstHeading = (scope) =>
+export function reachedFeedEnd(page: FeedPage | null | undefined, { olderPage = false }: { readonly olderPage?: boolean } = {}): boolean {
+  const posts = page && Array.isArray(page.posts) ? page.posts : [];
+  if (!posts.length) return olderPage;
+  return posts.length !== FEED_END_PAGE_SIZE || !page?.nextBefore;
+}
+
+const firstHeading = (scope: ParentNode | null | undefined): HTMLElement | null =>
   scope?.querySelector?.("h1") ?? scope?.querySelector?.("h2") ?? null;
 
-export function createFeedEnd(document, scope) {
+export function createFeedEnd(document: Document, scope: ParentNode | null | undefined): HTMLDivElement {
   const end = document.createElement("div");
   end.className = "feed-end";
   const text = document.createElement("p");
