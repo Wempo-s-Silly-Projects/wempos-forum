@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 import { pinVendorElement } from "./vendor-cdn.ts";
 
 // Batch J: lazy loading for the vendored classic (UMD) scripts under
@@ -26,10 +25,10 @@ import { pinVendorElement } from "./vendor-cdn.ts";
 // SRI-checked jsDelivr copy (vendor-cdn.js), built with createElement; the
 // promise is kept, success or failure, so a missing file is fetched once and
 // never retried.
-const loads = new Map();
+const loads = new Map<string, Promise<void>>();
 
-function appendScript(document, src) {
-  return new Promise((resolve, reject) => {
+function appendScript(document: Document, src: string): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
     const script = pinVendorElement(document.createElement("script"), "src", src);
     script.addEventListener("load", () => resolve(), { once: true });
     script.addEventListener("error", () => reject(new Error(src)), { once: true });
@@ -39,13 +38,14 @@ function appendScript(document, src) {
 
 // Loads every src in order (a later one may read a global an earlier one
 // set), then resolves with read(): the library global the caller wants.
-export function loadVendorScripts(document, sources, read) {
+export function loadVendorScripts<T>(document: Document, sources: readonly string[], read: () => T | null | undefined): Promise<T> {
   const key = sources.join(" ");
-  if (!loads.has(key)) {
-    const chain = sources.reduce((previous, src) => previous.then(() => appendScript(document, src)), Promise.resolve());
+  let chain = loads.get(key);
+  if (!chain) {
+    chain = sources.reduce<Promise<void>>((previous, src) => previous.then(() => appendScript(document, src)), Promise.resolve());
     loads.set(key, chain);
   }
-  return loads.get(key).then(() => {
+  return chain.then(() => {
     const library = read();
     if (!library) throw new Error("vendor global missing: " + key); // i18n-ignore
     return library;

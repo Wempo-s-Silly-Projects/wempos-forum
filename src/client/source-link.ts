@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // AGPL-3.0 §13 (v5.21.0): the footer's "Source code" link. index.html ships
 // the anchor with the repository URL as its href (so it works without JS);
 // at boot this points it at the worker-stamped <meta name="source-url"> —
@@ -29,7 +28,7 @@
 
 export const DEFAULT_SOURCE_URL = "https://github.com/Wempo-s-Silly-Projects/wempos-forum";
 
-export function safeSourceUrl(raw, fallback = DEFAULT_SOURCE_URL) {
+export function safeSourceUrl(raw: unknown, fallback: string = DEFAULT_SOURCE_URL): string {
   if (typeof raw !== "string" || !raw.trim()) return fallback;
   try {
     const url = new URL(raw.trim());
@@ -40,12 +39,12 @@ export function safeSourceUrl(raw, fallback = DEFAULT_SOURCE_URL) {
   }
 }
 
-export function readSourceUrl(doc) {
+export function readSourceUrl(doc: Document | null | undefined): string {
   const meta = doc?.querySelector?.('meta[name="source-url"]');
   return safeSourceUrl(meta?.getAttribute?.("content"));
 }
 
-export function paintSourceLink(doc) {
+export function paintSourceLink(doc: Document | null | undefined): void {
   const link = doc?.querySelector?.("a[data-source-link]");
   if (!link) return;
   link.setAttribute("href", readSourceUrl(doc));

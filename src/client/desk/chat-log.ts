@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // v4.0 plan 5 (spec step 6), task 1: the moderation desk's chat + DM logs section
 // builders — bodies moved verbatim out of ../admin.js (now dissolved).
 import { addText } from "../forms.ts";
@@ -28,7 +27,17 @@ import { currentLocale, t } from "../i18n.ts";
 // named per message ("A ↔ B"), banned authors marked. Same review-and-delete
 // posture as the chat log (the owner's call: DMs get the same scrutiny as
 // posts). DM ids share the data-dm-message-id namespace with the panel.
-function createDmLog(messages, document) {
+/** One chat or DM row as the desk log endpoints send it. */
+export interface LogMessage {
+  readonly id: number | string;
+  readonly body: string;
+  readonly createdAt: string | number;
+  readonly author: { readonly username: string; readonly role?: string };
+  readonly authorBanned?: boolean;
+  readonly between?: readonly string[];
+}
+
+function createDmLog(messages: readonly LogMessage[], document: Document): HTMLDivElement {
   const list = document.createElement("div");
   list.className = "chat-log";
   if (!messages.length) {
@@ -70,7 +79,7 @@ function createDmLog(messages, document) {
 // staff; chat deletion is permanent (chat is the hallway, posts are the
 // record). Rows share the panel's data-chat-message-id so the global
 // chat-delete handler removes either copy.
-function createChatLog(messages, document) {
+function createChatLog(messages: readonly LogMessage[], document: Document): HTMLDivElement {
   const list = document.createElement("div");
   list.className = "chat-log";
   if (!messages.length) {

@@ -25,10 +25,10 @@ import { pinVendorElement } from "./vendor-cdn.js";
 // SRI-checked jsDelivr copy (vendor-cdn.js), built with createElement; the
 // promise is kept, success or failure, so a missing file is fetched once and
 // never retried.
-const loads = new Map();
+const loads = new Map                       ();
 
-function appendScript(document, src) {
-  return new Promise((resolve, reject) => {
+function appendScript(document          , src        )                {
+  return new Promise      ((resolve, reject) => {
     const script = pinVendorElement(document.createElement("script"), "src", src);
     script.addEventListener("load", () => resolve(), { once: true });
     script.addEventListener("error", () => reject(new Error(src)), { once: true });
@@ -38,13 +38,14 @@ function appendScript(document, src) {
 
 // Loads every src in order (a later one may read a global an earlier one
 // set), then resolves with read(): the library global the caller wants.
-export function loadVendorScripts(document, sources, read) {
+export function loadVendorScripts   (document          , sources                   , read                            )             {
   const key = sources.join(" ");
-  if (!loads.has(key)) {
-    const chain = sources.reduce((previous, src) => previous.then(() => appendScript(document, src)), Promise.resolve());
+  let chain = loads.get(key);
+  if (!chain) {
+    chain = sources.reduce               ((previous, src) => previous.then(() => appendScript(document, src)), Promise.resolve());
     loads.set(key, chain);
   }
-  return loads.get(key).then(() => {
+  return chain.then(() => {
     const library = read();
     if (!library) throw new Error("vendor global missing: " + key); // i18n-ignore
     return library;

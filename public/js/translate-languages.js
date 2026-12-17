@@ -33,11 +33,11 @@ export const TRANSLATION_LANGUAGES = Object.freeze(new Set([
 ]));
 
 // Older or alternate tags for the same language.
-const ALIASES = Object.freeze({ nb: "no", nn: "no", iw: "he", fil: "tl", in: "id", ji: "yi" });
+const ALIASES                                   = Object.freeze({ nb: "no", nn: "no", iw: "he", fil: "tl", in: "id", ji: "yi" });
 
 // A BCP 47 tag (pt-BR, zh-Hant, sr-Latn, nb) → the model's code, or null.
-export function modelLanguage(tag) {
-  const base = String(tag ?? "").trim().toLowerCase().split(/[-_]/)[0];
+export function modelLanguage(tag         )                {
+  const base = String(tag ?? "").trim().toLowerCase().split(/[-_]/)[0] ?? "";
   if (!/^[a-z]{2,3}$/.test(base)) return null;
   const code = ALIASES[base] ?? base;
   return TRANSLATION_LANGUAGES.has(code) ? code : null;

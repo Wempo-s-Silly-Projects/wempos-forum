@@ -19,7 +19,13 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // Keep the stale-build gate and lazy import in one testable sequence.
-export async function prepareRouteModule({ version, prepareContext, loadModule }) {
+                                         
+                            
+                                                                                                      
+                                                           
+ 
+
+export async function prepareRouteModule      ({ version, prepareContext, loadModule }                        )                                                 {
   const context = await prepareContext(version);
   if (!context) return null;
   const pendingModule = loadModule();

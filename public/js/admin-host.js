@@ -21,8 +21,8 @@
 // The admin panel's own host (api/admin-host.ts). The worker stamps
 // <meta name="admin-origin"> and <meta name="site-origin"> into the page when
 // the desk lives on its own host; without them the desk stays at /admin.
-const metaOrigin = (name, doc) => {
-  const content = doc?.querySelector?.(`meta[name="${name}"]`)?.content;
+const metaOrigin = (name        , doc                      )         => {
+  const content = doc?.querySelector?.                 (`meta[name="${name}"]`)?.content;
   return typeof content === "string" ? content : "";
 };
 
@@ -44,7 +44,7 @@ export function deskHref(path = "/admin", loc = globalThis.location, doc = globa
 
 // otherHostUrl(route, loc) -> the full URL this route belongs on when it is
 // on the wrong host, or "" when it belongs here.
-export function otherHostUrl(routeName, loc = globalThis.location, doc = globalThis.document) {
+export function otherHostUrl(routeName        , loc = globalThis.location, doc = globalThis.document) {
   const admin = adminOrigin(doc);
   const forum = forumOrigin(doc);
   if (!admin || !forum || !loc) return "";
