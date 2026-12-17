@@ -173,3 +173,13 @@ test("the standard font is a system sans-serif stack with no forum font in it", 
   // Code stays monospace whatever the font setting.
   assert.match(styles, /font-family: "Forum Emoji", ui-monospace/);
 });
+
+// Security audit #25: every font-build input is pinned by sha256, the Unicode
+// data files included (the build refuses an unpinned download).
+test("every forum-font build input carries a sha256 pin", async () => {
+  const { SOURCES, UCD_FILES } = await import("../scripts/forum-font/data.mjs");
+  for (const [name, entry] of [...Object.entries(UCD_FILES), ...Object.entries(SOURCES)]) {
+    assert.match(String(entry?.sha256 ?? ""), /^[0-9a-f]{64}$/, name);
+    assert.match(String(entry?.url ?? ""), /^https:\/\//, name);
+  }
+});
