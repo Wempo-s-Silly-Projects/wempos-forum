@@ -175,6 +175,14 @@ export function tooShortToSort(text: unknown): boolean {
 
 const isSourceKind = (kind: unknown): kind is SourceKind => kind === "post" || kind === "chat";
 
+// Members quote abuse to report it (the 12-17 samples scored one at abuse
+// 0.84), so a report on a post with quoted text says so for the admin. The
+// text is still scored as written: stripping quotes would let people dodge.
+const QUOTED = /"[^"\n]{3,}"|\u201c[^\u201d\n]{3,}\u201d|^\s*>/m;
+export function hasQuotedText(text: unknown): boolean {
+  return QUOTED.test(String(text ?? ""));
+}
+
 export async function runClefSort(env: ClefEnv, request: Request | null, source: ClefSource): Promise<ClefStatus> {
   const id = Number(source?.id);
   const kind = source?.kind;
@@ -212,7 +220,8 @@ export async function runClefSort(env: ClefEnv, request: Request | null, source:
 
   const target = KIND_TARGET[kind];
   const reason = "WempoGPT first pass (Clef-flash): " + sorted.verdict + " " + percent(sorted[sorted.verdict]) +
-    " (fine " + percent(sorted.fine) + ", spam " + percent(sorted.spam) + ", abuse " + percent(sorted.abuse) + ")";
+    " (fine " + percent(sorted.fine) + ", spam " + percent(sorted.spam) + ", abuse " + percent(sorted.abuse) + ")" +
+    (hasQuotedText(row.body) ? "; contains quoted text, check who said it" : "");
   const logged = await forumDb(env).prepare(REPORT_SQL)
     .bind(target, id, authorId, reason, nowSeconds(), target, id).run();
   return Number(logged?.meta?.changes) === 1 ? "reported" : "already-reported";
