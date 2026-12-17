@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Global keyboard shortcuts (Batch J): G then H goes home, G then C opens or
 // closes the chat, / jumps to the search box and ? opens a list of every
 // shortcut. Bound with the vendored tinykeys (MIT). They never fire while
@@ -44,7 +43,20 @@ export const GLOBAL_KEY_BINDINGS = Object.freeze({
 
 export const GLOBAL_SHORTCUT_ROWS = Object.freeze(["ux.keysHome", "ux.keysChat", "ux.keysSearch", "ux.keysHelp"]);
 
-const browserStorage = () => {
+type KeyHandler = (event: KeyboardEvent) => void;
+type Tinykeys = (
+  target: EventTarget,
+  bindings: Record<string, KeyHandler>,
+  options?: { ignore?: (event: KeyboardEvent) => boolean },
+) => () => void;
+export type GlobalKeyActions = Readonly<Record<string, ((event: KeyboardEvent) => void) | undefined>>;
+
+interface HelpState {
+  dialog: HTMLDialogElement | null;
+  returnFocus: Element | null;
+}
+
+const browserStorage = (): Storage | null => {
   try {
     return globalThis.localStorage ?? null;
   } catch {
@@ -52,7 +64,7 @@ const browserStorage = () => {
   }
 };
 
-export function readGlobalKeysOn(storage = browserStorage()) {
+export function readGlobalKeysOn(storage: Pick<Storage, "getItem"> | null = browserStorage()): boolean {
   try {
     return storage?.getItem(GLOBAL_KEYS_STORAGE_KEY) !== OFF_VALUE;
   } catch {
@@ -60,7 +72,7 @@ export function readGlobalKeysOn(storage = browserStorage()) {
   }
 }
 
-export function writeGlobalKeysOn(storage = browserStorage(), on = true) {
+export function writeGlobalKeysOn(storage: Pick<Storage, "setItem"> | null = browserStorage(), on = true): void {
   try {
     storage?.setItem(GLOBAL_KEYS_STORAGE_KEY, on ? ON_VALUE : OFF_VALUE);
   } catch {
@@ -68,14 +80,18 @@ export function writeGlobalKeysOn(storage = browserStorage(), on = true) {
   }
 }
 
-export function ignoreGlobalKey(event) {
+export function ignoreGlobalKey(event: KeyboardEvent | null | undefined): boolean {
   if (!event || event.defaultPrevented || event.isComposing || event.repeat) return true;
   return isTypingTarget(event.target);
 }
 
 // Wires each binding to its action through tinykeys; returns unsubscribe.
-export function bindGlobalKeys(target, actions, { storage = browserStorage(), tinykeys } = {}) {
-  const bindings = {};
+export function bindGlobalKeys(
+  target: EventTarget,
+  actions: GlobalKeyActions,
+  { storage = browserStorage(), tinykeys }: { storage?: Pick<Storage, "getItem"> | null; tinykeys: Tinykeys },
+): () => void {
+  const bindings: Record<string, KeyHandler> = {};
   for (const [binding, name] of Object.entries(GLOBAL_KEY_BINDINGS)) {
     bindings[binding] = (event) => {
       if (ignoreGlobalKey(event) || !readGlobalKeysOn(storage)) return;
@@ -88,7 +104,7 @@ export function bindGlobalKeys(target, actions, { storage = browserStorage(), ti
   return tinykeys(target, bindings, { ignore: ignoreGlobalKey });
 }
 
-function createRow(document, key) {
+function createRow(document: Document, key: string): HTMLLIElement {
   const row = document.createElement("li");
   row.textContent = t(key);
   return row;
@@ -96,7 +112,10 @@ function createRow(document, key) {
 
 // The ? list: a native <dialog> (focus stays inside, Esc closes it) with
 // every shortcut the forum has and the on/off switch for the global ones.
-export function createShortcutHelp(document, { storage = browserStorage() } = {}) {
+export function createShortcutHelp(
+  document: Document,
+  { storage = browserStorage() }: { storage?: Pick<Storage, "getItem" | "setItem"> | null } = {},
+): HTMLDialogElement {
   const dialog = document.createElement("dialog");
   dialog.className = "shortcut-help";
   dialog.setAttribute("aria-labelledby", "shortcut-help-title");
@@ -125,24 +144,31 @@ export function createShortcutHelp(document, { storage = browserStorage() } = {}
 
 // Opens the help dialog (built once per page) and hands focus back to
 // whatever had it when the dialog closes.
-function openShortcutHelp(document, state) {
-  state.dialog ??= createShortcutHelp(document);
-  if (!state.dialog.isConnected) {
-    document.body.append(state.dialog);
-    state.dialog.addEventListener("close", () => state.returnFocus?.focus?.());
+function openShortcutHelp(document: Document, state: HelpState): void {
+  const dialog = (state.dialog ??= createShortcutHelp(document));
+  if (!dialog.isConnected) {
+    document.body.append(dialog);
+    // activeElement is an HTML or SVG element; both can take focus back.
+    dialog.addEventListener("close", () => (state.returnFocus as HTMLElement | null)?.focus?.());
   }
-  if (state.dialog.open) return;
+  if (dialog.open) return;
   state.returnFocus = document.activeElement;
-  state.dialog.showModal();
+  dialog.showModal();
 }
 
-export async function initGlobalKeys(document, { navigate, loadTinykeys = () => import("./vendor/tinykeys.js") } = {}) {
-  const state = { dialog: null, returnFocus: null };
-  const actions = {
+export async function initGlobalKeys(
+  document: Document,
+  {
+    navigate,
+    loadTinykeys = () => import("./vendor/tinykeys.js"),
+  }: { navigate: (path: string) => void; loadTinykeys?: () => Promise<{ tinykeys: Tinykeys }> },
+): Promise<() => void> {
+  const state: HelpState = { dialog: null, returnFocus: null };
+  const actions: GlobalKeyActions = {
     home: () => navigate("/"),
-    chat: () => document.querySelector(".chat-widget-launcher")?.click(),
+    chat: () => document.querySelector<HTMLElement>(".chat-widget-launcher")?.click(),
     search: () => {
-      const input = document.querySelector("#search-query");
+      const input = document.querySelector<HTMLInputElement>("#search-query");
       input?.focus();
       input?.select?.();
     },

@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 import { pinVendorElement } from "./vendor-cdn.ts";
 
 // Lazy loading for the vendored browser libraries (Batch C), each from its
@@ -29,18 +28,22 @@ import { pinVendorElement } from "./vendor-cdn.ts";
 // the caller keeps its plain-text fallback. A document without a head (tests,
 // workers) rejects at once, which every caller treats as "stay plain".
 
-const loads = new WeakMap();
+const loads = new WeakMap<object, Map<string, Promise<unknown>>>();
 
-function remember(document, key, start) {
+function remember<T>(document: Document | null | undefined, key: string, start: () => Promise<T>): Promise<T> {
   if (!document || typeof document !== "object") return Promise.reject(new Error("document"));
-  if (!loads.has(document)) loads.set(document, new Map());
-  const cache = loads.get(document);
+  let cache = loads.get(document);
+  if (!cache) {
+    cache = new Map();
+    loads.set(document, cache);
+  }
   if (!cache.has(key)) cache.set(key, start());
-  return cache.get(key);
+  // One key always holds the same kind of load, so its promise type is T.
+  return cache.get(key) as Promise<T>;
 }
 
-function appendToHead(document, element) {
-  return new Promise((resolve, reject) => {
+function appendToHead(document: Document, element: HTMLElement): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
     if (typeof document?.head?.append !== "function") {
       reject(new Error("head"));
       return;
@@ -52,7 +55,7 @@ function appendToHead(document, element) {
 }
 
 // A classic script; resolves with readGlobal() once it has run.
-export function loadScriptOnce(document, src, readGlobal) {
+export function loadScriptOnce<T>(document: Document, src: string, readGlobal: () => T): Promise<NonNullable<T>> {
   return remember(document, "script:" + src, () => {
     const script = pinVendorElement(document.createElement("script"), "src", src);
     return appendToHead(document, script);
@@ -64,7 +67,7 @@ export function loadScriptOnce(document, src, readGlobal) {
 }
 
 // A stylesheet, pinned and SRI-checked like the scripts.
-export function loadStylesheetOnce(document, href) {
+export function loadStylesheetOnce(document: Document, href: string): Promise<void> {
   return remember(document, "style:" + href, () => {
     const link = document.createElement("link");
     link.setAttribute("rel", "stylesheet");
@@ -74,7 +77,11 @@ export function loadStylesheetOnce(document, href) {
 }
 
 // An ES module with no imports of its own (ansi_up), once per document.
-export function importModuleOnce(document, src, importer = (path) => import(path)) {
+export function importModuleOnce<T = unknown>(
+  document: Document,
+  src: string,
+  importer: (path: string) => Promise<T> = (path) => import(path),
+): Promise<T> {
   return remember(document, "module:" + src, () => {
     if (typeof document?.head?.append !== "function") return Promise.reject(new Error("head"));
     return importer(src);

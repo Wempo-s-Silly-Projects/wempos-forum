@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Moderator tools on a report card (wave 2026-11-21-9): the "recent activity"
 // peek (a member's newest posts, hidden ones flagged) and the hide-a-spam-run
 // form. createElement/textContent only — post bodies are never parsed as HTML.
@@ -27,7 +26,26 @@ import { currentLocale, t, tn } from "../i18n.ts";
 export const HIDE_RECENT_MAX = 50;
 export const HIDE_RECENT_DEFAULT = 5;
 
-const text = (document, tag, className, value) => {
+export interface PeekPost {
+  createdAt: string | number;
+  threadId: unknown;
+  hidden?: unknown;
+  body: string;
+}
+
+export interface MemberPeekData {
+  member: { username: string };
+  publicCount: number;
+  activeBan?: unknown;
+  posts: readonly PeekPost[];
+}
+
+const text = <K extends keyof HTMLElementTagNameMap>(
+  document: Document,
+  tag: K,
+  className: string,
+  value: string,
+): HTMLElementTagNameMap[K] => {
   const node = document.createElement(tag);
   if (className) node.className = className;
   node.textContent = value;
@@ -35,7 +53,7 @@ const text = (document, tag, className, value) => {
 };
 
 // The toggle that loads the peek into its sibling region on first open.
-export function createMemberPeekToggle(document, userId, reportId) {
+export function createMemberPeekToggle(document: Document, userId: unknown, reportId: unknown): HTMLDivElement {
   const wrap = document.createElement("div");
   wrap.className = "member-peek-wrap";
   const region = document.createElement("div");
@@ -52,7 +70,7 @@ export function createMemberPeekToggle(document, userId, reportId) {
   return wrap;
 }
 
-function peekItem(document, post) {
+function peekItem(document: Document, post: PeekPost): HTMLLIElement {
   const item = document.createElement("li");
   item.className = "member-peek-item";
   const meta = document.createElement("p");
@@ -65,7 +83,7 @@ function peekItem(document, post) {
   return item;
 }
 
-export function createMemberPeek(document, data) {
+export function createMemberPeek(document: Document, data: MemberPeekData): HTMLElement {
   const section = document.createElement("section");
   section.className = "member-peek";
   section.append(text(document, "h3", "member-peek-title", t("desk.peek.title", { username: data.member.username })));
@@ -84,7 +102,7 @@ export function createMemberPeek(document, data) {
 }
 
 // Hide-a-spam-run: a bounded count; the submit handler confirms before sending.
-export function createHideRecentForm(document, userId, username, reportId) {
+export function createHideRecentForm(document: Document, userId: unknown, username: string, reportId: unknown): HTMLFormElement {
   const form = document.createElement("form");
   form.className = "hide-recent-form";
   form.dataset.form = "admin-hide-recent";

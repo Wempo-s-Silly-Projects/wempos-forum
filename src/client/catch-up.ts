@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 import { t, tn } from "./i18n.ts";
 import { jumpToNode } from "./focus-utils.ts";
 // "New since your last visit" (wave 2026-11-21 F3): the thread page remembers,
@@ -34,14 +33,14 @@ export const CATCH_UP_MAX_THREADS = 300;
 // The optional account id scopes the marks to the member who read them (the
 // drafts.js idiom), so a shared browser never shows one member's read state
 // to another. A guest keeps the unscoped key.
-export const catchUpKey = (accountId = null) =>
+export const catchUpKey = (accountId: unknown = null): string =>
   CATCH_UP_STORAGE_KEY + (accountId ? ":u" + accountId : "");
 
 // Sign-out wipe: every account's marks (and the guest key) go, other keys stay.
-export function clearAllCatchUp(storage = browserStorage()) {
+export function clearAllCatchUp(storage: Pick<Storage, "length" | "key" | "removeItem"> | null = browserStorage()): void {
   try {
     if (!storage) return;
-    const keys = [];
+    const keys: string[] = [];
     for (let index = 0; index < storage.length; index += 1) {
       const key = storage.key(index);
       if (key === CATCH_UP_STORAGE_KEY || (typeof key === "string" && key.startsWith(CATCH_UP_STORAGE_KEY + ":"))) {
@@ -54,9 +53,9 @@ export function clearAllCatchUp(storage = browserStorage()) {
   }
 }
 
-const isPlainObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+const isPlainObject = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
 
-export function readSeenMap(storage, accountId = null) {
+export function readSeenMap(storage: Pick<Storage, "getItem"> | null | undefined, accountId: unknown = null): Record<string, unknown> {
   try {
     const raw = storage ? storage.getItem(catchUpKey(accountId)) : null;
     const parsed = raw ? JSON.parse(raw) : null;
@@ -66,7 +65,7 @@ export function readSeenMap(storage, accountId = null) {
   }
 }
 
-export function writeSeenMap(storage, map, accountId = null) {
+export function writeSeenMap(storage: Pick<Storage, "setItem"> | null | undefined, map: unknown, accountId: unknown = null): void {
   try {
     storage?.setItem(catchUpKey(accountId), JSON.stringify(map));
   } catch {
@@ -74,13 +73,17 @@ export function writeSeenMap(storage, map, accountId = null) {
   }
 }
 
-export function lastSeenFor(map, threadId) {
+const fieldOf = (value: unknown, key: string): unknown =>
+  typeof value === "object" && value !== null ? Reflect.get(value, key) : undefined;
+
+export function lastSeenFor(map: unknown, threadId: unknown): number | null {
   const entry = isPlainObject(map) ? map[String(threadId)] : null;
-  return entry && Number.isFinite(entry.id) ? entry.id : null;
+  const id = fieldOf(entry, "id");
+  return typeof id === "number" && Number.isFinite(id) ? id : null;
 }
 
 // Reply ids above the mark, in the given order; none on a first visit.
-export function newReplyIds(replies, lastSeen) {
+export function newReplyIds(replies: unknown, lastSeen: number | null | undefined): number[] {
   if (lastSeen === null || lastSeen === undefined) return [];
   return (Array.isArray(replies) ? replies : [])
     .map((reply) => Number(reply?.id))
@@ -89,20 +92,21 @@ export function newReplyIds(replies, lastSeen) {
 
 // Returns a NEW map with the thread's mark raised (never lowered) and stamped
 // at `now`; beyond the cap the least recently seen threads are dropped.
-export function recordSeen(map, threadId, maxId, now = Date.now()) {
+export function recordSeen(map: unknown, threadId: unknown, maxId: unknown, now: number = Date.now()): Record<string, unknown> {
   const key = String(threadId);
   const previous = lastSeenFor(map, key);
   const id = Math.max(Number(maxId) || 0, previous ?? 0);
-  const next = { ...(isPlainObject(map) ? map : {}), [key]: { id, at: now } };
+  const next: Record<string, unknown> = { ...(isPlainObject(map) ? map : {}), [key]: { id, at: now } };
+  const atOf = (k: string): number => Number(fieldOf(next[k], "at")) || 0;
   const keys = Object.keys(next);
   if (keys.length <= CATCH_UP_MAX_THREADS) return next;
   const kept = keys
-    .sort((a, b) => (Number(next[b].at) || 0) - (Number(next[a].at) || 0))
+    .sort((a, b) => atOf(b) - atOf(a))
     .slice(0, CATCH_UP_MAX_THREADS);
   return Object.fromEntries(kept.map((k) => [k, next[k]]));
 }
 
-const browserStorage = () => {
+const browserStorage = (): Storage | null => {
   try {
     return globalThis.localStorage ?? null;
   } catch {
@@ -114,15 +118,28 @@ const browserStorage = () => {
 // visit. `replyList` may be null (no replies yet) — the visit still counts, so
 // the first reply after it shows as new next time. `accountId` picks the
 // signed-in member's own marks.
-export function applyCatchUp(document, threadId, replies, replyList, { accountId = null, storage = browserStorage() } = {}) {
+export interface CatchUpOptions {
+  accountId?: unknown;
+  storage?: Pick<Storage, "getItem" | "setItem"> | null;
+}
+
+export function applyCatchUp(
+  document: Document,
+  threadId: unknown,
+  replies: unknown,
+  replyList: HTMLElement | null | undefined,
+  { accountId = null, storage = browserStorage() }: CatchUpOptions = {},
+): void {
   const map = readSeenMap(storage, accountId);
   const freshIds = newReplyIds(replies, lastSeenFor(map, threadId));
   const ids = (Array.isArray(replies) ? replies : []).map((reply) => Number(reply?.id) || 0);
   writeSeenMap(storage, recordSeen(map, threadId, Math.max(0, ...ids)), accountId);
   if (!replyList || freshIds.length === 0) return;
   const fresh = new Set(freshIds);
-  const cards = [...replyList.children].filter((card) => fresh.has(Number(card.dataset.postId)));
-  if (cards.length === 0) return;
+  // Reply cards are <article> elements, so the list's children are HTML elements.
+  const cards = ([...replyList.children] as HTMLElement[]).filter((card) => fresh.has(Number(card.dataset.postId)));
+  const first = cards[0];
+  if (!first) return;
   for (const card of cards) {
     card.classList.add("post-new");
     const chip = document.createElement("span");
@@ -133,7 +150,7 @@ export function applyCatchUp(document, threadId, replies, replyList, { accountId
   const divider = document.createElement("div");
   divider.className = "catch-up-divider";
   divider.textContent = t("catchUp.divider");
-  cards[0].before(divider);
+  first.before(divider);
   const jump = document.createElement("button");
   jump.type = "button";
   jump.className = "button button-secondary catch-up-jump";

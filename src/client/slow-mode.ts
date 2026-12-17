@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Thread slow mode (v5.43): the thread page's "one reply every N" note and
 // the staff form that sets it (PUT/DELETE /api/admin/threads/:id/slowmode).
 // Builders only (createElement/textContent); the submit lives in
@@ -29,7 +28,7 @@ import { currentLocale, t } from "./i18n.ts";
 export const SLOW_MODE_CHOICES = Object.freeze([30, 60, 300, 900]);
 const SECONDS_PER_MINUTE = 60;
 
-const positiveId = (value) => {
+const positiveId = (value: unknown): number => {
   const id = Number(value);
   if (typeof value === "string" ? !/^[1-9][0-9]{0,14}$/.test(value) : !Number.isSafeInteger(id) || id < 1) {
     throw new RangeError("bad id");
@@ -37,12 +36,12 @@ const positiveId = (value) => {
   return id;
 };
 
-export const slowModePath = (postId) => `/api/admin/threads/${positiveId(postId)}/slowmode`;
+export const slowModePath = (postId: unknown): string => `/api/admin/threads/${positiveId(postId)}/slowmode`;
 
 // "30 seconds" / "5 minutes" in the reader's language (Intl unit format).
-export function formatSlowModeDuration(seconds, locale = currentLocale()) {
+export function formatSlowModeDuration(seconds: number, locale: string = currentLocale()): string {
   const inMinutes = seconds >= SECONDS_PER_MINUTE && seconds % SECONDS_PER_MINUTE === 0;
-  const options = { style: "unit", unit: inMinutes ? "minute" : "second", unitDisplay: "long" };
+  const options: Intl.NumberFormatOptions = { style: "unit", unit: inMinutes ? "minute" : "second", unitDisplay: "long" };
   const value = inMinutes ? seconds / SECONDS_PER_MINUTE : seconds;
   try {
     return new Intl.NumberFormat(locale, options).format(value);
@@ -51,15 +50,15 @@ export function formatSlowModeDuration(seconds, locale = currentLocale()) {
   }
 }
 
-export function createSlowModeNote(document, seconds) {
-  if (!Number.isInteger(seconds) || seconds < 1) return null;
+export function createSlowModeNote(document: Document, seconds: unknown): HTMLParagraphElement | null {
+  if (typeof seconds !== "number" || !Number.isInteger(seconds) || seconds < 1) return null;
   const note = document.createElement("p");
   note.className = "slow-mode-note";
   note.textContent = t("slowMode.note", { duration: formatSlowModeDuration(seconds) });
   return note;
 }
 
-const option = (document, value, label, selected) => {
+const option = (document: Document, value: number, label: string, selected: boolean): HTMLOptionElement => {
   const node = document.createElement("option");
   node.value = String(value);
   node.textContent = label;
@@ -68,7 +67,7 @@ const option = (document, value, label, selected) => {
 };
 
 // Staff only (the caller checks the role; the server gates it again).
-export function createSlowModeForm(document, postId, current) {
+export function createSlowModeForm(document: Document, postId: unknown, current: unknown): HTMLFormElement {
   const form = document.createElement("form");
   form.className = "slow-mode-form";
   form.dataset.form = "thread-slowmode";
@@ -76,7 +75,7 @@ export function createSlowModeForm(document, postId, current) {
   const select = document.createElement("select");
   select.id = `slow-mode-${postId}`;
   select.name = "seconds";
-  const active = SLOW_MODE_CHOICES.includes(current) ? current : 0;
+  const active = typeof current === "number" && SLOW_MODE_CHOICES.includes(current) ? current : 0;
   select.append(option(document, 0, t("slowMode.off"), active === 0));
   for (const seconds of SLOW_MODE_CHOICES) {
     select.append(option(document, seconds, formatSlowModeDuration(seconds), active === seconds));
