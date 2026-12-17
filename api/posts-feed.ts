@@ -370,8 +370,8 @@ export async function listRootPosts(env, viewer, options = {}) {
   return { posts, nextBefore: hasMore && shown.length ? shown[shown.length - 1].id : null };
 }
 
-export async function listReplies(env, postId, viewer, showAll = false, before = null,
-  childPublicLevel, extraAttachmentIds = null) {
+export async function listReplies(env: Env, postId: unknown, viewer: { readonly id?: unknown; readonly role?: unknown } | null | undefined, showAll = false, before: number | null = null,
+  childPublicLevel?: unknown, extraAttachmentIds: unknown = null) {
   const viewerId = viewer ? viewer.id : null;
   const visibilityFilter = showAll
     ? ""
@@ -501,7 +501,9 @@ function readDiscoveryParams(params, { mineOnly, isSuggestions }) {
 // per-reply query loop can exceed the Workers subrequest cap on busy roots.
 // Viewer visibility mirrors listReplies: admins see every child, everyone else
 // counts only public or their own. Results map back by statement order.
-export async function attachSubReplyCounts(env, replies, { showAll, viewerId, viewer = null }) {
+export async function attachSubReplyCounts(
+  env: Env, replies, { showAll, viewerId, viewer = null }: { showAll: boolean; viewerId: unknown; viewer?: { readonly id?: unknown; readonly role?: unknown } | null | undefined },
+) {
   if (!replies.length) return replies;
   const blockFilter = showAll ? "" : viewerBlockFilterSql(viewer, "author_id");
   const countSql = "SELECT COUNT(*) AS sub_reply_count FROM posts WHERE parent_id = ?" +

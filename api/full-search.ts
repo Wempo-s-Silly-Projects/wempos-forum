@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // The search module (default off; docs/modules.md): full-text search of post
 // bodies. The FTS5 index post_search lives in its own database (binding
 // SEARCH_DB, migrations-search/) so the shared forum + Accounts database
@@ -75,23 +74,27 @@ const ELLIPSIS = "…";
 const LOW_SURROGATE_MIN = 0xdc00;
 const LOW_SURROGATE_MAX = 0xdfff;
 
-const isStaff = (viewer) => Boolean(viewer && (viewer.role === "owner" || viewer.role === "admin"));
-const capChars = (term) => Array.from(term).slice(0, SEARCH_FTS_TERM_MAX_CHARS).join("");
+type Viewer = { readonly id?: unknown; readonly role?: unknown } | null | undefined;
+type Row = Readonly<Record<string, unknown>>;
+type SearchCursor = { readonly id: number; readonly score?: number };
+
+const isStaff = (viewer: Viewer): boolean => Boolean(viewer && (viewer.role === "owner" || viewer.role === "admin"));
+const capChars = (term: string): string => Array.from(term).slice(0, SEARCH_FTS_TERM_MAX_CHARS).join("");
 
 // The user's words as lower-case terms: letter/digit/mark runs only, each
 // capped, duplicates dropped, in first-seen order. Never carries a quote.
-export function searchTerms(raw) {
+export function searchTerms(raw: unknown): string[] {
   const runs = String(raw ?? "").toLowerCase().match(TERM_RUN) || [];
   return [...new Set(runs.map(capChars))];
 }
 
 // The MATCH string: every term a quoted FTS5 string, joined by spaces (an
 // implicit AND). Terms hold no `"` (searchTerms), so nothing can close one.
-export const matchExpression = (terms) => terms.map((term) => `"${term}"`).join(" ");
+export const matchExpression = (terms: readonly string[]): string => terms.map((term) => `"${term}"`).join(" ");
 
 // ?cursor= for the sort: "new" walks ids down; "relevant" walks
 // (bm25 score up, id down). Anything else is a 400.
-export function parseSearchCursor(raw, sort) {
+export function parseSearchCursor(raw: unknown, sort: string): SearchCursor | null {
   if (raw === null || raw === undefined || raw === "") return null;
   const text = String(raw);
   if (text.length > CURSOR_MAX_CHARS) throw new HttpError(400, "that page link is broken. go back and try again.");
@@ -105,11 +108,11 @@ export function parseSearchCursor(raw, sort) {
   return { score, id: Number(match[2]) };
 }
 
-const encodeCursor = (row, sort) => (sort === "new" ? String(row.id) : String(row.score) + "_" + String(row.id));
+const encodeCursor = (row: Row, sort: string): string => (sort === "new" ? String(row.id) : String(row.score) + "_" + String(row.id));
 
 // The excerpt: spoilers masked FIRST, then a window that starts a little
 // before the first literal hit (or at the start), cut by maskedExcerpt.
-export function searchExcerpt(body, terms) {
+export function searchExcerpt(body: unknown, terms: readonly string[]): string {
   const masked = maskSpoilers(String(body ?? ""));
   const lower = masked.toLowerCase();
   let hit = -1;
@@ -128,8 +131,10 @@ export function searchExcerpt(body, terms) {
 
 // SEARCH_DB: up to SEARCH_FTS_CANDIDATES ranked ids after the cursor.
 // Binds: the MATCH string, then the cursor (0, 1 or 3): at most 4.
-export function candidateQuery(terms, sort, cursor) {
-  const values = [matchExpression(terms)];
+export function candidateQuery(
+  terms: readonly string[], sort: string, cursor: SearchCursor | null,
+): { sql: string; values: unknown[] } {
+  const values: unknown[] = [matchExpression(terms)];
   let keyset = "";
   if (cursor && sort === "new") {
     keyset = " WHERE m.id < ?";
@@ -149,11 +154,11 @@ export function candidateQuery(terms, sort, cursor) {
 // FORUM_DB: the candidates the viewer may see. Binds: the JSON id list, then
 // the viewer id VIEWABLE_POST_BINDS times (signed-in non-staff only): at
 // most 7, far under D1_MAX_BOUND_PARAMS, at any candidate count.
-export function visibleRowsQuery(ids, viewer) {
+export function visibleRowsQuery(ids: readonly number[], viewer: Viewer): { sql: string; values: unknown[] } {
   const blockAware = Boolean(viewer && viewer.id) && !isStaff(viewer);
   const visible = blockAware ? viewablePostSql("p.id") : publicChainSql("p");
-  const values = [JSON.stringify(ids)];
-  if (blockAware) for (let i = 0; i < VIEWABLE_POST_BINDS; i++) values.push(Number(viewer.id));
+  const values: unknown[] = [JSON.stringify(ids)];
+  if (blockAware && viewer) for (let i = 0; i < VIEWABLE_POST_BINDS; i++) values.push(Number(viewer.id));
   const sql =
     "SELECT p.id, p.parent_id, p.body, p.board, p.created_at, u.username AS author_username, " +
     "COALESCE((SELECT pp.parent_id FROM posts pp WHERE pp.id = p.parent_id), p.parent_id, p.id) AS thread_id " +
@@ -167,20 +172,22 @@ export function visibleRowsQuery(ids, viewer) {
 // nextCursor continues after the last candidate this page consumed, whenever
 // more candidates may exist (the page filled early, or SEARCH_DB returned a
 // full candidate batch): a short page with a cursor is normal.
-export function assemblePage(candidates, visibleById, sort) {
-  const page = [];
+export function assemblePage(
+  candidates: readonly Row[], visibleById: ReadonlyMap<number, Row>, sort: string,
+): { page: Row[]; nextCursor: string | null } {
+  const page: Row[] = [];
   let consumed = -1;
   for (let at = 0; at < candidates.length && page.length < FEED_PAGE_SIZE; at++) {
     consumed = at;
-    const row = visibleById.get(Number(candidates[at].id));
-    if (row) page.push({ ...row, score: candidates[at].score });
+    const row = visibleById.get(Number(candidates[at]?.id));
+    if (row) page.push({ ...row, score: candidates[at]?.score });
   }
   const more = consumed < candidates.length - 1 || candidates.length === SEARCH_FTS_CANDIDATES;
-  const last = consumed >= 0 ? candidates[consumed] : null;
+  const last = consumed >= 0 ? candidates[consumed] ?? null : null;
   return { page, nextCursor: more && last ? encodeCursor(last, sort) : null };
 }
 
-const shapeResult = (row, terms) => ({
+const shapeResult = (row: Row, terms: readonly string[]) => ({
   id: Number(row.id),
   threadId: Number(row.thread_id),
   parentId: row.parent_id === null || row.parent_id === undefined ? null : Number(row.parent_id),
@@ -190,14 +197,14 @@ const shapeResult = (row, terms) => ({
   excerpt: searchExcerpt(row.body, terms),
 });
 
-function readSort(params) {
+function readSort(params: URLSearchParams): string {
   const sort = params.get("sort");
-  if (sort === null) return FULL_SEARCH_SORTS[0];
+  if (sort === null) return FULL_SEARCH_SORTS[0] ?? "relevant";
   if (!FULL_SEARCH_SORTS.includes(sort)) throw new HttpError(400, "the sort param must be relevant or new.");
   return sort;
 }
 
-async function handleFullSearch(request, env, url) {
+async function handleFullSearch(request: Request, env: Env, url: URL) {
   await rateLimit(request, env, "full-search");
   const raw = (url.searchParams.get("q") || "").trim();
   if (raw.length > SEARCH_FTS_QUERY_MAX_CHARS) {
@@ -213,7 +220,7 @@ async function handleFullSearch(request, env, url) {
   const session = await readSession(request, env);
   const viewer = session && session.user ? session.user : null;
   const ranked = candidateQuery(terms, sort, cursor);
-  const candidates = (await env.SEARCH_DB.prepare(ranked.sql).bind(...ranked.values).all()).results || [];
+  const candidates = (await searchDbOf(env).prepare(ranked.sql).bind(...ranked.values).all()).results || [];
   if (candidates.length === 0) return json({ terms, posts: [], nextCursor: null });
   const lookup = visibleRowsQuery(candidates.map((row) => Number(row.id)), viewer);
   const rows = (await env.FORUM_DB.prepare(lookup.sql).bind(...lookup.values).all()).results || [];
@@ -233,25 +240,33 @@ export const BACKFILL_ROWS_SQL =
 export const BACKFILL_CLEAR_RANGE_SQL = "DELETE FROM post_search WHERE rowid > ? AND rowid <= ?";
 export const BACKFILL_CLEAR_TAIL_SQL = "DELETE FROM post_search WHERE rowid > ?";
 
-function readAfter(body) {
-  const after = body && typeof body === "object" && body.after !== undefined ? body.after : 0;
-  if (!Number.isSafeInteger(after) || after < 0) throw new HttpError(400, "the after value must be a whole number.");
+// SEARCH_DB is an optional binding; a missing one fails the request (a 500, as before).
+function searchDbOf(env: Env): D1Database {
+  const db = env.SEARCH_DB;
+  if (!db) throw new Error("the SEARCH_DB binding is missing");
+  return db;
+}
+
+function readAfter(body: unknown): number {
+  const field = body && typeof body === "object" ? (body as { readonly after?: unknown }).after : undefined;
+  const after = field !== undefined ? field : 0;
+  if (typeof after !== "number" || !Number.isSafeInteger(after) || after < 0) throw new HttpError(400, "the after value must be a whole number.");
   return after;
 }
 
-async function handleBackfill(request, env) {
+async function handleBackfill(request: Request, env: Env) {
   const { user } = await requireAdmin(request, env);
   await rateLimit(request, env, "write", String(user.id));
   const after = readAfter(await readJson(request));
   const ids = (await env.FORUM_DB.prepare(BACKFILL_IDS_SQL).bind(after).all()).results || [];
   if (ids.length === 0) {
-    await env.SEARCH_DB.prepare(BACKFILL_CLEAR_TAIL_SQL).bind(after).run();
+    await searchDbOf(env).prepare(BACKFILL_CLEAR_TAIL_SQL).bind(after).run();
     return json({ indexed: 0, after, done: true });
   }
-  const last = Number(ids[ids.length - 1].id);
+  const last = Number(ids[ids.length - 1]?.id);
   const done = ids.length < SEARCH_FTS_BACKFILL_BATCH;
   const rows = (await env.FORUM_DB.prepare(BACKFILL_ROWS_SQL).bind(after, last).all()).results || [];
-  const search = env.SEARCH_DB;
+  const search = searchDbOf(env);
   await search.batch([
     search.prepare(BACKFILL_CLEAR_RANGE_SQL).bind(after, last),
     ...(done ? [search.prepare(BACKFILL_CLEAR_TAIL_SQL).bind(last)] : []),
@@ -260,7 +275,7 @@ async function handleBackfill(request, env) {
   return json({ indexed: rows.length, after: last, done });
 }
 
-export async function handleFullSearchRoutes(request, env, url, path, method) {
+export async function handleFullSearchRoutes(request: Request, env: Env, url: URL, path: string, method: string) {
   if (path === FULL_SEARCH_PATH) {
     if (method !== "GET") throw new HttpError(405, "that method isn't supported.");
     return handleFullSearch(request, env, url);

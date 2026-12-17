@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // v4.0 plan 2, Task 4: the reply routes — the replies page read and reply
 // creation. Moved verbatim from api/posts.ts.
 //
@@ -62,7 +61,7 @@ import { attachPostNotices, scheduleAutoNotice } from "./post-notices.ts";
 import { assertSlowModeAllows, withSlowModeGuard } from "./admin-tools.ts";
 import { assertThreadUnlocked } from "./thread-locks.ts";
 
-export async function handleRepliesReadRoute(request, env, url, path, method) {
+export async function handleRepliesReadRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   const repliesReadMatch = path.match(/^\/api\/posts\/([0-9]+)\/replies$/);
   if (repliesReadMatch && method === "GET") {
     const postId = Number(repliesReadMatch[1]);
@@ -70,11 +69,11 @@ export async function handleRepliesReadRoute(request, env, url, path, method) {
     const session = await readSession(request, env);
     const viewer = session && session.user ? session.user : null;
     const parent = await postById(env, postId, viewer ? viewer.id : null);
-    if (!(await canViewPost(env, parent, viewer))) {
+    if (!parent || !(await canViewPost(env, parent, viewer))) {
       throw new HttpError(404, "couldn't find that post.");
     }
     const beforeRaw = url.searchParams.get("before");
-    let before = null;
+    let before: number | null = null;
     if (beforeRaw !== null) {
       if (!/^[1-9][0-9]{0,14}$/.test(beforeRaw)) throw new HttpError(400, "that reply cursor is invalid.");
       before = Number(beforeRaw);
@@ -102,7 +101,7 @@ export async function handleRepliesReadRoute(request, env, url, path, method) {
   return null;
 }
 
-export async function handleReplyCreateRoute(request, env, url, path, method) {
+export async function handleReplyCreateRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   const db = env.FORUM_DB;
   const replyMatch = path.match(/^\/api\/posts\/([0-9]+)\/replies$/);
   if (replyMatch && method === "POST") {
@@ -204,7 +203,7 @@ export async function handleReplyCreateRoute(request, env, url, path, method) {
       await assertSlowModeAllows(db, session.user, bumpTargetId);
       throw new HttpError(409, "this post isn't public anymore, or your account can't post right now.");
     }
-    const replyId = Number(results[0].meta.last_row_id);
+    const replyId = Number(results[0]?.meta.last_row_id);
     // L3 (v5.59): the bump runs only once the INSERT has landed, bound to the
     // new reply row, so a refused reply never moves the thread. Staged
     // (attachment) replies bump when they publish instead. Best-effort (L8).

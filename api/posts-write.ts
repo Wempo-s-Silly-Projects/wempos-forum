@@ -168,6 +168,9 @@ export async function replayIdempotentPost(db, authorId, key, fingerprint) {
 }
 export async function postCreationFingerprint({
   kind, targetId = null, message, board = null, files = [], gifEntries = [], attachments = null,
+}: {
+  kind: string; targetId?: unknown; message: string; board?: unknown;
+  files?: readonly unknown[]; gifEntries?: readonly unknown[]; attachments?: unknown;
 }) {
   // Direct uploads and library GIFs have the same visible effect. A sorted
   // multiset of (hash, MIME) pairs lets older rows be verified even though
@@ -204,7 +207,10 @@ export async function bumpThreadForReply(db, now, bumpTargetId, replyId) {
 // Keep attachment-bearing posts hidden during that interval. If storage fails,
 // the D1 attachment batch is atomic and deleting the hidden post removes any
 // dependent rows; the client receives an error without a live duplicate on retry.
-export async function persistStagedPostAttachments(db, postId, authorId, files, gifEntries, options = {}) {
+export async function persistStagedPostAttachments(
+  db: D1Database, postId: unknown, authorId: unknown, files: readonly unknown[], gifEntries: readonly unknown[],
+  options: { bumpTargetId?: unknown } = {},
+) {
   const { bumpTargetId = null } = options;
   try {
     // The inserted attachment ids ride back out for the Vision first-pass

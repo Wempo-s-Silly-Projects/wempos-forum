@@ -113,7 +113,7 @@ export async function readComposedBody(request, env, options = {}) {
     }
   }
 
-  const fields = {};
+  const fields: Record<string, unknown> = {};
   const files = [];
   const gifIds = [];
   for (const entry of form.entries()) {
@@ -247,7 +247,7 @@ export async function lookupCanonicalByHash(db, hash) {
   return null;
 }
 
-export async function insertAttachments(db, postId, createdBy, files, gifEntries = []) {
+export async function insertAttachments(db: D1Database, postId: unknown, createdBy: unknown, files: readonly unknown[], gifEntries: readonly unknown[] = []) {
   if (files.length === 0 && gifEntries.length === 0) return [];
   const ids = [];
   const useStats = [];

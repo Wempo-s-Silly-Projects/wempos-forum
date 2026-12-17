@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Member appeals (v3.1, auto-mod appeals removed v4.2): the only appeal is a
 // BAN appeal, decided on the desk. It comes from the ban screen, where there
 // IS no session (banned accounts cannot sign in), so POST /api/appeals
@@ -53,7 +52,12 @@ import { notifyStatement } from "./notifications.ts";
 export const MAX_APPEAL_BODY_CHARS = 1000;
 const APPEAL_QUEUE_LIMIT = 100;
 
-async function decideAppeal(db, appeal, decision, moderatorId, env = null, request = null) {
+type AppealRow = Readonly<Record<string, unknown>>;
+
+async function decideAppeal(
+  db: D1Database, appeal: AppealRow, decision: string | undefined, moderatorId: number,
+  env: Env, request: Request | null = null,
+): Promise<Response> {
   const now = nowSeconds();
   if (appeal.kind === "case" && appeal.case_id !== null && appeal.case_id !== undefined) {
     return decideCaseAppeal(db, appeal, decision, moderatorId, env, request, now);
@@ -95,7 +99,10 @@ async function decideAppeal(db, appeal, decision, moderatorId, env = null, reque
 
 // Moderation v4: a case appeal is decided by a human; approving it IS the
 // case overturn (only that case's effects revert, through the holds rules).
-async function decideCaseAppeal(db, appeal, decision, moderatorId, env, request, now) {
+async function decideCaseAppeal(
+  db: D1Database, appeal: AppealRow, decision: string | undefined, moderatorId: number,
+  env: Env, request: Request | null, now: number,
+): Promise<Response> {
   const kase = await db.prepare("SELECT public_id, status FROM mod_cases WHERE id = ?").bind(Number(appeal.case_id)).first();
   if (!kase) throw new HttpError(404, "couldn't find that appeal.");
   if (appeal.status !== "pending") throw new HttpError(409, "that appeal was already decided.");
@@ -124,7 +131,7 @@ async function decideCaseAppeal(db, appeal, decision, moderatorId, env, request,
   return json({ approved: true, id: appeal.id, caseId: kase.public_id, skipped: result.skipped });
 }
 
-async function handleAppealAdminRoutes(request, env, url, path, method) {
+async function handleAppealAdminRoutes(request: Request, env: Env, url: URL, path: string, method: string) {
   const db = env.FORUM_DB;
   if (path === "/api/admin/appeals" && method === "GET") {
     await requireStaff(request, env, false);
@@ -180,7 +187,7 @@ async function handleAppealAdminRoutes(request, env, url, path, method) {
 // The ban-screen route: NO session (banned members cannot sign in). The
 // username identifies the member, and the active-ban predicate is the same
 // one every read path uses (revoked_at IS NULL and not yet expired).
-async function handleBanAppealRoute(request, env, url, path, method) {
+async function handleBanAppealRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   const db = env.FORUM_DB;
   if (path !== "/api/appeals" || method !== "POST") return null;
   // No session exists for a banned member, so the CSRF token cannot ride one
@@ -262,7 +269,7 @@ async function handleBanAppealRoute(request, env, url, path, method) {
   return json({ appeal: { id: Number(result.meta?.last_row_id), status: "pending" } }, 201);
 }
 
-export async function handleAppealRoutes(request, env, url, path, method) {
+export async function handleAppealRoutes(request: Request, env: Env, url: URL, path: string, method: string) {
   const banAppeal = await handleBanAppealRoute(request, env, url, path, method);
   if (banAppeal) return banAppeal;
   const admin = await handleAppealAdminRoutes(request, env, url, path, method);

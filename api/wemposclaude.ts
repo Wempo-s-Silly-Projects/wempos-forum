@@ -130,7 +130,7 @@ function cleanAnswer(env, raw) {
   return applyWordFilter(defused.slice(0, WEMPOSCLAUDE_MAX_REPLY_CHARS), filterWords(env)).trim();
 }
 
-async function loadBot(db) {
+async function loadBot(db: D1Database) {
   const row = await db.prepare(BOT_SQL).bind(BOT_KEY).first();
   if (!row || Number(row.banned)) return null;
   return { id: Number(row.id), username: row.username, role: publicRole(row.role) };

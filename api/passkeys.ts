@@ -77,7 +77,7 @@ function bytesToBase64url(bytes) {
 
 // The relying party is the forum's own host; the expected origin is the
 // request's own origin (assertSameOrigin already pinned it for mutations).
-function relyingParty(url) {
+function relyingParty(url: URL) {
   return { rpID: url.hostname, origin: url.origin };
 }
 
@@ -125,7 +125,7 @@ function shapePasskey(row) {
   };
 }
 
-async function registrationOptions(request, env, url) {
+async function registrationOptions(request: Request, env: Env, url: URL) {
   const db = env.FORUM_DB;
   const session = await requireUser(request, env);
   await rateLimit(request, env, "totp", "user:" + session.user.id);
@@ -177,7 +177,7 @@ async function registrationOptions(request, env, url) {
   return json(options);
 }
 
-async function registrationVerify(request, env, url) {
+async function registrationVerify(request: Request, env: Env, url: URL) {
   const db = env.FORUM_DB;
   const session = await requireUser(request, env);
   await rateLimit(request, env, "totp", "user:" + session.user.id);
@@ -222,7 +222,7 @@ async function registrationVerify(request, env, url) {
   return json({ passkey: shapePasskey(row) }, 201);
 }
 
-async function signInOptions(request, env, url) {
+async function signInOptions(request: Request, env: Env, url: URL) {
   await assertNetworkNotBanned(request, env);
   const guest = await requireCsrf(request, env);
   await rateLimit(request, env, "login");
@@ -234,7 +234,7 @@ async function signInOptions(request, env, url) {
   return json(options);
 }
 
-async function signInVerify(request, env, url) {
+async function signInVerify(request: Request, env: Env, url: URL) {
   const db = env.FORUM_DB;
   await assertNetworkNotBanned(request, env);
   const guest = await requireCsrf(request, env);
@@ -284,7 +284,7 @@ async function signInVerify(request, env, url) {
   return json({ user: publicUser(user), csrfToken: session.csrfToken }, 200, { "Set-Cookie": session.setCookie });
 }
 
-export async function handlePasskeyRoutes(request, env, url, path, method) {
+export async function handlePasskeyRoutes(request: Request, env: Env, url: URL, path: string, method: string) {
   if (path === "/api/me/passkeys/options" && method === "POST") return registrationOptions(request, env, url);
   if (path === "/api/me/passkeys" && method === "POST") return registrationVerify(request, env, url);
   if (path === "/api/me/passkeys" && method === "GET") {

@@ -105,7 +105,7 @@ export function agentCard(env, origin) {
 
 // ---- HTTP edge ------------------------------------------------------------
 
-export async function handleA2a(request, env) {
+export async function handleA2a(request: Request, env: Env) {
   if (request.method !== "POST") {
     return new Response(JSON.stringify({ error: "POST A2A JSON-RPC to /a2a. The agent card is at /.well-known/agent-card.json." }), {
       status: 405,
