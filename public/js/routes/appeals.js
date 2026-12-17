@@ -26,7 +26,7 @@
 // (state.renderRoute).
 import { api } from "../api.js";
 import { setMessage } from "../dom.js";
-import { addText } from "../forms.js";
+import { addText, createInput } from "../forms.js";
 import { state } from "../state.js";
 import { t } from "../i18n.js";
 
@@ -40,10 +40,30 @@ async function submitBanAppealForm(form, text) {
   // The ban screen has no session, so there is no CSRF token — the same-origin
   // header is the guard, and the username + password (the identity proof)
   // travel in the body.
-  await api("/api/appeals", {
-    method: "POST",
-    body: { username: text("username"), password: text("password"), body: text("body") },
-  });
+  const codeField = form.querySelector("#ban-appeal-code");
+  try {
+    await api("/api/appeals", {
+      method: "POST",
+      body: {
+        username: text("username"), password: text("password"), body: text("body"),
+        ...(codeField ? { code: text("code") } : {}),
+      },
+    });
+  } catch (error) {
+    // A 2FA account needs its code too: show the field, then the server's message.
+    if (error && error.totpRequired === true && !codeField) {
+      const input = createInput(document, {
+        id: "ban-appeal-code", name: "code", label: t("twofa.codeOrBackup"),
+        autoComplete: "one-time-code", required: true, minLength: 6, maxLength: 16,
+      });
+      const bodyField = form.querySelector("#ban-appeal-body");
+      const anchor = bodyField?.closest?.(".form-field") || bodyField;
+      if (anchor && anchor.parentNode === form) form.insertBefore(input, anchor);
+      else form.prepend(input);
+      input.querySelector?.("input")?.focus?.();
+    }
+    throw error;
+  }
   setMessage(t("appeals.filed"));
   form.replaceChildren();
   addText(document, form, "p", t("appeals.received"), "empty-state");
