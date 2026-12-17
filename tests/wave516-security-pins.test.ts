@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 5.16 security review of v5.12.0..v5.15.0 (docs/archive/drafts/security-review-5.16.md).
 // S1: a close that lands between a vote's (or a take-back's) poll read and its
 // write must still win — the write itself re-checks that voting is open.
@@ -26,28 +25,35 @@
 // thread onto a staff-only board.
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { makeEnv } from "./helpers/d1.ts";
-import { call, forgeSession, seedPost, seedUser } from "./helpers/seed.ts";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
+import { call, forgeSession, seedPost, seedUser, type ForgedSession } from "./helpers/seed.ts";
 import { POLL_BY_POST_SQL } from "../api/polls.ts";
 
-let env, db, realDb, u, s, threadId, optionIds;
+type Who = "author" | "member" | "other";
+let env: TestEnv;
+let db: TestEnv["__sqlite"];
+let realDb: TestEnv["FORUM_DB"];
+let u: Record<Who, number>;
+let s: Record<Who, ForgedSession>;
+let threadId: number;
+let optionIds: number[];
 
 const pollPath = (id = threadId) => `/api/posts/${id}/poll`;
-const voteRows = (userId) => db.prepare("SELECT option_id FROM poll_votes WHERE user_id = ?").all(userId);
-const closedAt = () => db.prepare("SELECT closed_at FROM polls WHERE post_id = ?").get(threadId).closed_at;
+const voteRows = (userId: number) => db.prepare("SELECT option_id FROM poll_votes WHERE user_id = ?").all(userId) as { option_id: number }[];
+const closedAt = () => (db.prepare("SELECT closed_at FROM polls WHERE post_id = ?").get(threadId) as { closed_at: number | null }).closed_at;
 
 // Simulates a concurrent close: the handler's poll read sees voting OPEN, and
 // the close commits right after that read, before the handler's write runs.
 function closeRightAfterPollRead() {
   const racing = Object.create(realDb);
-  racing.prepare = (sql) => {
+  racing.prepare = (sql: string) => {
     const statement = realDb.prepare(sql);
     if (sql !== POLL_BY_POST_SQL) return statement;
     return {
-      bind: (...values) => {
+      bind: (...values: unknown[]) => {
         const bound = statement.bind(...values);
         return {
-          first: async (column) => {
+          first: async (column: string) => {
             const row = await bound.first(column);
             db.prepare("UPDATE polls SET closed_at = 1 WHERE post_id = ?").run(threadId);
             return row;
@@ -68,7 +74,7 @@ beforeEach(async () => {
     member: await seedUser(db, { username: "Member" }),
     other: await seedUser(db, { username: "Other" }),
   };
-  s = Object.fromEntries(Object.entries(u).map(([key, id]) => [key, forgeSession(db, id)]));
+  s = Object.fromEntries(Object.entries(u).map(([key, id]) => [key, forgeSession(db, id)])) as Record<Who, ForgedSession>;
   threadId = seedPost(db, { authorId: u.author, body: "poll thread" });
   const pollId = Number(db.prepare("INSERT INTO polls (post_id, question, created_at) VALUES (?, ?, ?)")
     .run(threadId, "Best?", 1).lastInsertRowid);
@@ -126,7 +132,7 @@ test("pin: editing a post can never move it onto a staff-only board", async () =
       body: { body: "edited " + board, board },
     });
     assert.equal(res.status, 200);
-    const row = db.prepare("SELECT body, board FROM posts WHERE id = ?").get(threadId);
+    const row = db.prepare("SELECT body, board FROM posts WHERE id = ?").get(threadId) as { body: string; board: string };
     assert.equal(row.body, "edited " + board);
     assert.equal(row.board, "general");
   }
