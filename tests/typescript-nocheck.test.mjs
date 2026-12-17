@@ -30,7 +30,7 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
-const NOCHECK_CAP = 26;
+const NOCHECK_CAP = 25;
 const manifest = JSON.parse(readFileSync(new URL("typescript-nocheck.json", import.meta.url), "utf8"));
 const tsFiles = execFileSync("git", ["ls-files", "*.ts"], { cwd: ROOT, encoding: "utf8" })
   .split("\n")

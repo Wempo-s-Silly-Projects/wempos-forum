@@ -14,7 +14,6 @@
   "api/filter.ts",
   "api/mcp.ts",
   "api/notifications.ts",
-  "api/passkeys.ts",
   "api/permalinks.ts",
   "api/post-translations.ts",
   "api/posts-feed.ts",

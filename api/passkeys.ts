@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Batch F: passkeys (WebAuthn) as an ADDITIONAL sign-in method, verified by
 // @simplewebauthn/server (MIT, Web Crypto — runs on workerd). Passwords and
 // Wempo Accounts sign-in stay exactly as they were.
@@ -40,6 +39,8 @@ import {
   generateRegistrationOptions,
   verifyAuthenticationResponse,
   verifyRegistrationResponse,
+  type AuthenticationResponseJSON,
+  type RegistrationResponseJSON,
 } from "@simplewebauthn/server";
 import { PASSKEY_CHALLENGE_TTL_SECONDS, PASSKEY_MAX_PER_USER, PASSKEY_NAME_MAX_LENGTH } from "../constants.ts";
 import { assertNetworkNotBanned, createSession, requireCsrf, requireSignedInRead, requireUser } from "./core/auth.ts";
@@ -54,14 +55,28 @@ import { siteName } from "./branding.ts";
 const EXPIRED_REGISTRATION = "This passkey request has expired. Start again.";
 const EXPIRED_SIGN_IN = "This passkey sign-in has expired. Try again.";
 const UNRECOGNISED = "That passkey was not recognised.";
-const TRANSPORTS = new Set(["ble", "cable", "hybrid", "internal", "nfc", "smart-card", "usb"]);
+const TRANSPORTS: ReadonlySet<string> = new Set(["ble", "cable", "hybrid", "internal", "nfc", "smart-card", "usb"]);
 
-function base64urlToBytes(value) {
+// The ceremony body as this file reads it: the credential id, and the
+// clientDataJSON / userHandle fields of its inner response. Every other field
+// is left to @simplewebauthn, which validates the whole response at runtime
+// (type, base64url fields, attestation/assertion) and throws on bad input;
+// the verify calls below turn that throw into a 400/401.
+type CeremonyResponse = Readonly<Record<string, unknown>> & {
+  readonly id: string;
+  readonly response: { readonly clientDataJSON?: unknown; readonly userHandle?: unknown };
+};
+
+// Stored transports column ("usb,nfc") as the library's list; omitted when empty.
+const storedTransports = (value: unknown): { transports?: string[] } =>
+  value ? { transports: String(value).split(",") } : {};
+
+function base64urlToBytes(value: string): Uint8Array<ArrayBuffer> {
   const padded = value.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((value.length + 3) % 4);
   return Uint8Array.from(atob(padded), (char) => char.charCodeAt(0));
 }
 
-function decodeUserHandle(handle) {
+function decodeUserHandle(handle: string): string {
   try {
     return new TextDecoder().decode(base64urlToBytes(handle));
   } catch {
@@ -69,7 +84,7 @@ function decodeUserHandle(handle) {
   }
 }
 
-function bytesToBase64url(bytes) {
+function bytesToBase64url(bytes: Iterable<number>): string {
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
   return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -83,7 +98,7 @@ function relyingParty(url: URL) {
 
 // The challenge the browser signed, read from clientDataJSON — only a lookup
 // key for the claim; the library re-checks it against the claimed value.
-function signedChallenge(response) {
+function signedChallenge(response: CeremonyResponse): string {
   try {
     const clientData = JSON.parse(new TextDecoder().decode(base64urlToBytes(String(response.response.clientDataJSON))));
     return typeof clientData.challenge === "string" && clientData.challenge.length <= 256 ? clientData.challenge : "";
@@ -92,20 +107,20 @@ function signedChallenge(response) {
   }
 }
 
-function readCeremonyResponse(body) {
-  const response = body && typeof body.response === "object" && body.response ? body.response : null;
+function readCeremonyResponse(body: Readonly<Record<string, unknown>> | null | undefined): CeremonyResponse | null {
+  const response = body && typeof body.response === "object" && body.response ? body.response as Readonly<Record<string, unknown>> : null;
   if (!response || typeof response.id !== "string" || response.id.length > 1024 || !response.response) return null;
-  return response;
+  return response as CeremonyResponse;
 }
 
-async function storeChallenge(db, challenge, purpose, sessionHash, userId) {
+async function storeChallenge(db: D1Database, challenge: string, purpose: string, sessionHash: unknown, userId: unknown): Promise<void> {
   await db.prepare("DELETE FROM webauthn_challenges WHERE expires_at <= ?").bind(nowSeconds()).run();
   await db.prepare(
     "INSERT INTO webauthn_challenges (challenge_hash, purpose, session_hash, user_id, expires_at) VALUES (?, ?, ?, ?, ?)",
   ).bind(await sha256Hex(challenge), purpose, sessionHash, userId, nowSeconds() + PASSKEY_CHALLENGE_TTL_SECONDS).run();
 }
 
-async function claimChallenge(db, challenge, purpose, sessionHash, userId) {
+async function claimChallenge(db: D1Database, challenge: string, purpose: string, sessionHash: unknown, userId: unknown): Promise<boolean> {
   if (!challenge) return false;
   const userClause = userId === null ? "user_id IS NULL" : "user_id = ?";
   const binds = [await sha256Hex(challenge), purpose, sessionHash, ...(userId === null ? [] : [userId]), nowSeconds()];
@@ -116,7 +131,7 @@ async function claimChallenge(db, challenge, purpose, sessionHash, userId) {
   return Number(claimed.meta?.changes) === 1;
 }
 
-function shapePasskey(row) {
+function shapePasskey(row: Readonly<Record<string, unknown>>) {
   return {
     id: Number(row.id),
     name: row.name,
@@ -167,9 +182,9 @@ async function registrationOptions(request: Request, env: Env, url: URL) {
     userID: new TextEncoder().encode(String(session.user.id)),
     attestationType: "none",
     timeout: PASSKEY_CHALLENGE_TTL_SECONDS * 1000,
-    excludeCredentials: existing.map((passkey) => ({
-      id: passkey.credential_id,
-      transports: passkey.transports ? passkey.transports.split(",") : undefined,
+    excludeCredentials: existing.map((passkey: Readonly<Record<string, unknown>>) => ({
+      id: String(passkey.credential_id),
+      ...storedTransports(passkey.transports),
     })),
     authenticatorSelection: { residentKey: "required", userVerification: "required" },
   });
@@ -194,7 +209,7 @@ async function registrationVerify(request: Request, env: Env, url: URL) {
   let verification;
   try {
     verification = await verifyRegistrationResponse({
-      response, expectedChallenge: challenge, expectedOrigin: origin, expectedRPID: rpID, requireUserVerification: true,
+      response: response as unknown as RegistrationResponseJSON, expectedChallenge: challenge, expectedOrigin: origin, expectedRPID: rpID, requireUserVerification: true,
     });
   } catch {
     verification = null;
@@ -219,6 +234,7 @@ async function registrationVerify(request: Request, env: Env, url: URL) {
   }
   const row = await db.prepare("SELECT id, name, created_at, last_used_at FROM passkeys WHERE credential_id = ? LIMIT 1")
     .bind(credential.id).first();
+  if (!row) throw new Error("the new passkey row could not be read back");
   return json({ passkey: shapePasskey(row) }, 201);
 }
 
@@ -261,12 +277,12 @@ async function signInVerify(request: Request, env: Env, url: URL) {
   let verification;
   try {
     verification = await verifyAuthenticationResponse({
-      response, expectedChallenge: challenge, expectedOrigin: origin, expectedRPID: rpID, requireUserVerification: true,
+      response: response as unknown as AuthenticationResponseJSON, expectedChallenge: challenge, expectedOrigin: origin, expectedRPID: rpID, requireUserVerification: true,
       credential: {
-        id: passkey.credential_id,
-        publicKey: base64urlToBytes(passkey.public_key),
+        id: String(passkey.credential_id),
+        publicKey: base64urlToBytes(String(passkey.public_key)),
         counter: Number(passkey.counter) || 0,
-        transports: passkey.transports ? passkey.transports.split(",") : undefined,
+        ...storedTransports(passkey.transports),
       },
     });
   } catch {
@@ -275,7 +291,7 @@ async function signInVerify(request: Request, env: Env, url: URL) {
   if (!verification?.verified) throw new HttpError(401, UNRECOGNISED);
   await db.prepare("UPDATE passkeys SET counter = ?, last_used_at = ? WHERE id = ?")
     .bind(Number(verification.authenticationInfo.newCounter) || 0, nowSeconds(), passkey.id).run();
-  const user = await userByUsernameKey(env, passkey.username_key);
+  const user = await userByUsernameKey(env, String(passkey.username_key));
   if (!user) throw new HttpError(401, UNRECOGNISED);
   await assertMaintenanceLoginAllowed(env, userId);
   // requireUnbanned: createSession refuses a banned member atomically.
