@@ -21,10 +21,11 @@ For the bigger picture read [docs/architecture.md](docs/architecture.md).
 |---|---|
 | `worker.ts` | The Worker entry. Routes `/api/*` to the handlers in `api/`, serves `public/` as static assets, and re-exports what tests import. |
 | `constants.ts` | Shared SQL and constants used by the worker and tests. |
-| `api/*.mjs` | One module per feature area (`posts-feed.mjs`, `replies.mjs`, `chat.mjs`, `notifications.mjs`, `moderation.mjs`, ...). Each exports a `handle…Routes` function. |
-| `api/core/` | Shared leaves: `auth.mjs` (sessions, CSRF), `visibility.mjs`, `http.mjs`, `roles.mjs`, `crypto.mjs`, `passwords.mjs`, `error-codes.mjs`, `http-base.mjs` (errors, dispatch, security headers, rate limits), `db.mjs` (feed cursors, block gate), `shapers.mjs`, `images.mjs`, `spoilers.mjs`, `totp.mjs`. |
+| `api/*.ts` | One module per feature area (`posts-feed.ts`, `replies.ts`, `chat.ts`, `notifications.ts`, `moderation.ts`, ...). Each exports a `handle…Routes` function. |
+| `api/core/` | Shared leaves: `auth.ts` (sessions, CSRF), `visibility.ts`, `http.ts`, `roles.ts`, `crypto.ts`, `passwords.ts`, `error-codes.ts`, `http-base.ts` (errors, dispatch, security headers, rate limits), `db.ts` (feed cursors, block gate), `shapers.ts`, `images.ts`, `spoilers.ts`, `totp.ts`. |
 | `public/index.html` | The single page shell. |
-| `public/js/` | Browser code. `app.js` boots, `router.js` maps paths to views, `routes/` holds the page views, `desk/` the moderation desk, `api.js` the fetch wrapper, `i18n.js` translations, plus one small module per feature. |
+| `src/client/` | Browser source, in TypeScript. `app.ts` boots, `router.ts` maps paths to views, `routes/` holds the page views, `desk/` the moderation desk, `api.ts` the fetch wrapper, `i18n.ts` translations, plus one small module per feature. |
+| `public/js/` | The committed browser output of `pnpm build:client` (same paths and lines as `src/client/`). Don't edit it by hand. |
 | `public/js/vendor-cdn.js` | The pinned jsDelivr browser libraries (version + SRI hash + licence per file); `public/js/vendor/` is a git-ignored cache of them for tests, plus three self-hosted files. See [docs/vendor-libraries.md](docs/vendor-libraries.md). |
 | `public/locales/*.json` | 65 translation tables; `en.json` is the source. |
 | `public/styles.css`, `public/responsive.css` | All styling. |
@@ -67,7 +68,10 @@ For the bigger picture read [docs/architecture.md](docs/architecture.md).
   admin or owner.
 - **Errors.** Throw `HttpError` from `api/core/http.ts`; error messages that
   the client translates have a code in `api/core/error-codes.ts`.
-- **License header** on every new `.js`/`.mjs`/`.css` file (see AGENTS.md).
+- **License header** on every new `.ts`/`.js`/`.css` file (see AGENTS.md).
+- **TypeScript, strict.** `pnpm typecheck` must stay at 0 errors and no file
+  gets `@ts-nocheck`. See [docs/typescript.md](docs/typescript.md) for the
+  type-aware lint rules (`void` for fire-and-forget calls, `res.json<T>()`).
 - **Commits**: `type: description` (feat, fix, refactor, docs, test, chore,
   perf, ci), with attribution trailer.
 
@@ -151,7 +155,7 @@ so every clone has them. Invoke the one that matches your task:
 
 | Skill | Use it when |
 |---|---|
-| `wempos-forum-patterns` | Editing `worker.ts`, `api/*.mjs` or `public/js`; placing tests; writing commits |
+| `wempos-forum-patterns` | Editing `worker.ts`, `api/*.ts` or `src/client`; placing tests; writing commits |
 | `wempos-forum-test-harness` | Adding or fixing tests, faking D1, forging a session |
 | `wempos-forum-visibility-law` | Writing any query that returns posts/users/chat |
 | `wempos-forum-ritual` | Any remote D1 migration |

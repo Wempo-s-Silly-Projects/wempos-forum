@@ -15,7 +15,7 @@ the [Code of Conduct](CODE_OF_CONDUCT.md) :3
 
 ## setting up
 
-you need Node.js 22 or newer and [pnpm](https://pnpm.io). please use pnpm, not
+you need Node.js 22.18 or newer and [pnpm](https://pnpm.io). please use pnpm, not
 npm.
 
 ```sh
@@ -97,17 +97,20 @@ rejection.
 
 ### coding standards
 
-the style guide for JavaScript is ESLint's **recommended** rule set
-(`@eslint/js` `configs.recommended`), configured in
-[`eslint.config.js`](eslint.config.js) with ECMAScript 2023 modules and the
-right globals for each runtime (browser, Workers, Node for tests). on top of
-that:
+the code is TypeScript, checked strictly (`pnpm typecheck`, see
+[docs/typescript.md](docs/typescript.md)). the style guide is ESLint's
+**recommended** rule set (`@eslint/js` `configs.recommended`) plus
+typescript-eslint's recommended rules and a few type-aware ones (no unawaited
+promises, no throwing non-errors, no casts that do nothing), configured in
+[`eslint.config.js`](eslint.config.js) with the right globals for each
+runtime (browser, Workers, Node for tests). on top of that:
 
 - the project rules above (no framework or bundler, `textContent` only, the
   shared visibility helpers, the `api()` wrapper);
-- every JavaScript file runs in strict mode, because it's an ES module;
+- every file runs in strict mode, because it's an ES module;
+- no `any`, no `!` non-null assertions, and no `@ts-nocheck`;
 - shell scripts must pass [ShellCheck](https://www.shellcheck.net/);
-- every `.js`, `.mjs` and `.css` file starts with the license header (see
+- every `.ts`, `.js` and `.css` file starts with the license header (see
   below).
 
 these are enforced automatically. `pnpm lint` (ESLint), ShellCheck,
@@ -147,10 +150,10 @@ automated review bots. there isn't a second human reviewer yet.
 Wempo's Forum is licensed under the GNU AGPL, version 3 or later. By
 contributing, you agree your contribution is licensed the same way.
 
-Every new `.js` or `.mjs` file must start with the 17-line license notice,
+Every new `.ts` or `.js` file must start with the 17-line license notice,
 then the two SPDX lines (the license identifier and the copyright line),
 then a blank line. Copy all 19 lines from the top of any existing file, such
-as `public/js/api.js`. New `.css` files carry the same notice and SPDX lines
+as `src/client/api.ts`. New `.css` files carry the same notice and SPDX lines
 in `/* ... */` comments (copy them from `public/styles.css`). The test suite
 checks this.
 
