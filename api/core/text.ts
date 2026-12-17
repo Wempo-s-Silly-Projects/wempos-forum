@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 import stripBom from "strip-bom";
 
 // normalize-newline was evaluated and NOT used: v5 folds only CRLF and
@@ -30,7 +29,7 @@ const LINE_BREAKS = /\r\n?/g;
 // and length caps so a pasted Windows body is counted the way it is stored.
 // Non-strings pass through untouched (strip-bom throws on them) so the
 // caller's own type check still answers.
-export function normalizeBodyText(value) {
+export function normalizeBodyText<T>(value: T): T | string {
   if (typeof value !== "string") return value;
   return stripBom(value).replace(LINE_BREAKS, "\n");
 }
@@ -40,6 +39,6 @@ export function normalizeBodyText(value) {
 // line breaks included), DEL and C1, the line/paragraph separators, and the
 // bidi embedding/override (U+202A-202E) and isolate (U+2066-2069) controls.
 // The plain direction marks U+200E/200F stay allowed.
-export const isRefusedChar = (code) =>
+export const isRefusedChar = (code: number): boolean =>
   code < 0x20 || (code >= 0x7f && code <= 0x9f) || code === 0x2028 || code === 0x2029 ||
   (code >= 0x202a && code <= 0x202e) || (code >= 0x2066 && code <= 0x2069);

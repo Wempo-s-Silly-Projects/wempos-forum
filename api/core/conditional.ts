@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Conditional GET for Worker-built documents (feeds, llms.txt, robots.txt,
 // sitemap, markdown renderings). The ETag is a hash of the exact body, so it
 // changes only when the content does, never just because the page was
@@ -29,13 +28,15 @@ import { sha256Hex } from "./crypto.ts";
 
 const ETAG_HEX_LENGTH = 32;
 
-export async function contentEtag(documentText) {
+export async function contentEtag(documentText: string): Promise<string> {
   return 'W/"' + (await sha256Hex(documentText)).slice(0, ETAG_HEX_LENGTH) + '"';
 }
 
 // conditionalResponse(request, documentText, headers) -> 200 with the body (none for
 // HEAD) or 304, both carrying the ETag and the caller's headers.
-export async function conditionalResponse(request, documentText, headers) {
+export async function conditionalResponse(
+  request: Request, documentText: string, headers: Headers,
+): Promise<Response> {
   const etag = await contentEtag(documentText);
   headers.set("ETag", etag);
   const conditional = {
@@ -45,7 +46,7 @@ export async function conditionalResponse(request, documentText, headers) {
   // fresh v3 reads response headers through getHeader() and no longer
   // treats a no-cache reload as stale, so that rule lives here now.
   const reload = /(?:^|,)\s*no-cache\s*(?:,|$)/i.test(conditional["cache-control"] ?? "");
-  const response = { getHeader: (name) => (name.toLowerCase() === "etag" ? etag : undefined) };
+  const response = { getHeader: (name: string) => (name.toLowerCase() === "etag" ? etag : undefined) };
   if (!reload && fresh(conditional, response)) return new Response(null, { status: 304, headers });
   const isHead = request.method.toUpperCase() === "HEAD";
   return new Response(isHead ? null : documentText, { status: 200, headers });

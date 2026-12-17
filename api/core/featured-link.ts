@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Link posts (Discourse-parity A11, Discourse's topic_featured_link_enabled):
 // one outside link per root post, stored as a "featured_link.<postId>" row
 // in site_settings (no migration). The payload column is bind-free and joins
@@ -28,7 +27,7 @@
 export const FEATURED_LINK_MODULE = "featured-link";
 export const FEATURED_LINK_PREFIX = "featured_link.";
 
-export function featuredLinkSql(rootIdSql) {
+export function featuredLinkSql(rootIdSql: string): string {
   return "(SELECT fl.value FROM site_settings fl JOIN instance_modules fm " +
     "ON fm.id = '" + FEATURED_LINK_MODULE + "' AND fm.enabled = 1 " +
     "WHERE fl.key = '" + FEATURED_LINK_PREFIX + "' || " + rootIdSql + ")";

@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Unlisted posts (Discourse-parity A2, owner ask 2026-12-16): Discourse's
 // "unlist topic", rebuilt for this forum (no Discourse code). An unlisted
 // root post stays reachable by its link but drops out of every list
@@ -43,11 +42,13 @@
 export const UNLIST_MODULE = "unlist";
 export const UNLISTED_PREFIX = "unlisted.";
 
-const isStaff = (viewer) => Boolean(viewer && (viewer.role === "owner" || viewer.role === "admin"));
+const isStaff = (viewer: { readonly role?: unknown } | null | undefined): boolean => Boolean(viewer && (viewer.role === "owner" || viewer.role === "admin"));
 
 // " AND NOT EXISTS (...)" for the root whose id is `rootIdSql`, or "" for
 // staff. Bind-free.
-export function unlistedFilterSql(rootIdSql, viewer = null) {
+export function unlistedFilterSql(
+  rootIdSql: string, viewer: { readonly role?: unknown } | null = null,
+): string {
   if (viewer && isStaff(viewer)) return "";
   return " AND NOT EXISTS (SELECT 1 FROM site_settings us JOIN instance_modules um " +
     "ON um.id = '" + UNLIST_MODULE + "' AND um.enabled = 1 " +
@@ -55,7 +56,7 @@ export function unlistedFilterSql(rootIdSql, viewer = null) {
 }
 
 // The post payload's flag (bind-free, true only while the module is on).
-export function unlistedFlagSql(rootIdSql) {
+export function unlistedFlagSql(rootIdSql: string): string {
   return "EXISTS (SELECT 1 FROM site_settings us JOIN instance_modules um " +
     "ON um.id = '" + UNLIST_MODULE + "' AND um.enabled = 1 " +
     "WHERE us.key = '" + UNLISTED_PREFIX + "' || " + rootIdSql + ")";

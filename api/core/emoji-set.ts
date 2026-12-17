@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // /emoji.css: which colour emoji font the forum uses. The EMOJI_SET var picks
 // it, so self-hosters can swap the art without touching code:
 //   twemoji (default)   Twemoji (graphics CC-BY 4.0, credited in the footer)
@@ -26,12 +25,12 @@
 // Every set's stylesheet names its family "Forum Emoji", which is the first
 // entry of the font stacks in styles.css.
 
-export const EMOJI_SETS = Object.freeze({
+export const EMOJI_SETS: Readonly<Record<string, string | null>> = Object.freeze({
   twemoji: "/fonts/twemoji/twemoji.css",
   system: null,
 });
 
-export function emojiSetFor(env) {
+export function emojiSetFor(env: { readonly EMOJI_SET?: unknown } | null | undefined): string {
   const wanted = String(env?.EMOJI_SET ?? "").trim().toLowerCase();
   return Object.hasOwn(EMOJI_SETS, wanted) ? wanted : "twemoji";
 }
@@ -43,7 +42,11 @@ const CSS_HEADERS = {
   "Cache-Control": "public, max-age=3600",
 };
 
-export async function handleEmojiStylesheet(request, env, pathname) {
+export async function handleEmojiStylesheet(
+  request: Request,
+  env: { readonly EMOJI_SET?: unknown; readonly ASSETS?: Fetcher } | null | undefined,
+  pathname: string,
+): Promise<Response | null> {
   if (pathname !== "/emoji.css") return null;
   if (request.method !== "GET" && request.method !== "HEAD") {
     return new Response("method not allowed\n", { status: 405, headers: { Allow: "GET, HEAD" } });

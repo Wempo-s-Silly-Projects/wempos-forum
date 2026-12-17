@@ -69,7 +69,7 @@ export interface ClefEnv {
 }
 export interface ClefSource { kind?: string; id?: unknown }
 export type ClefSorted = Record<Verdict, number> & { verdict: Verdict; inputTokens: number | null };
-export type ClefStatus = "not-eligible" | "off" | "capped-or-seen" | "unreadable" | "sorted" | "reported" |
+export type ClefStatus = "not-eligible" | "too-short" | "off" | "capped-or-seen" | "unreadable" | "sorted" | "reported" |
   "already-reported";
 interface ClefResult {
   answers?: { verdict?: { probabilities?: Record<string, unknown> } };
@@ -140,6 +140,22 @@ async function clefSorterOn(env: ClefEnv, request: Request | null): Promise<bool
     Boolean(await isModuleOn(env, "clef-sorter", request as never));
 }
 
+// Tiny messages ("lol", "ok 👍", ":3") aren't worth a call and are where a
+// classifier guesses most (ChatGPT review 12-17). Under CLEF_MIN_MEANINGFUL
+// characters once emoji, :shortcodes: and whitespace are gone, they're
+// skipped before any write or call, unless they carry a link, which is the
+// one thing short spam needs. Skips aren't counted: that would cost a D1
+// write per tiny chat message.
+export const CLEF_MIN_MEANINGFUL = 10;
+const NOISE = /:[a-z0-9_+-]{1,40}:|\u200d|\ufe0f|[\p{Extended_Pictographic}\p{Emoji_Modifier}\s]/giu;
+const LINKISH = /https?:\/\/|www\.|\b[a-z0-9-]+\.[a-z]{2,}\/|\b[a-z0-9-]+\.(?:com|net|org|io|biz|shop|xyz|ru|me|ly|gg|co|app|site|online|link|click)\b/i;
+
+export function tooShortToSort(text: unknown): boolean {
+  const value = String(text ?? "");
+  if (LINKISH.test(value)) return false;
+  return [...value.replace(NOISE, "")].length < CLEF_MIN_MEANINGFUL;
+}
+
 const isSourceKind = (kind: unknown): kind is SourceKind => kind === "post" || kind === "chat";
 
 export async function runClefSort(env: ClefEnv, request: Request | null, source: ClefSource): Promise<ClefStatus> {
@@ -149,6 +165,7 @@ export async function runClefSort(env: ClefEnv, request: Request | null, source:
   if (!(await clefSorterOn(env, request)) || !env.AI) return "off";
   const row = await loadAiReviewTarget(env, kind, id);
   if (!aiReviewEligible(row)) return "not-eligible";
+  if (tooShortToSort(row.body)) return "too-short";
   const authorId = Number(row.author_id);
   const at = nowSeconds();
   const day = Math.floor(at / 86400);

@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Cookie parse + serialize (L3): cookie-es replaces the hand-rolled
 // split(";") reader and the string-glued Set-Cookie values. cookie-es keeps
 // the FIRST of duplicate names (same as the old loop), returns a
@@ -27,17 +26,17 @@
 import { parse, serialize } from "cookie-es";
 
 // cookieValue(request, name) -> the named cookie's value, or null.
-export function cookieValue(request, name) {
+export function cookieValue(request: Request, name: string): string | null {
   const header = request.headers.get("Cookie");
   if (!header) return null;
   const jar = parse(header);
-  return Object.hasOwn(jar, name) ? jar[name] : null;
+  return Object.hasOwn(jar, name) ? (jar[name] ?? null) : null;
 }
 
 // sessionCookie(name, value, maxAge) -> one Set-Cookie value with the
 // session attribute set: Path=/, HttpOnly, SameSite=Lax, Secure, Max-Age, and
 // never Domain (the __Host- prefix contract). maxAge 0 clears the cookie.
-export function sessionCookie(name, value, maxAge) {
+export function sessionCookie(name: string, value: string, maxAge: number): string {
   return serialize(name, value, {
     path: "/",
     httpOnly: true,
@@ -47,6 +46,6 @@ export function sessionCookie(name, value, maxAge) {
     // Identity encode: tokens are base64url already, and cookie-es then
     // validates the raw value (a ";" or space throws instead of being
     // percent-encoded into a cookie the reader would not recognise).
-    encode: (raw) => raw,
+    encode: (raw: string) => raw,
   });
 }
