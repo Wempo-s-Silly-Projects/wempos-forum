@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // v5.55 (ORGANIZE #1): the thread page's root card keeps at most four
 // primary actions; everything else moves into one grouped "More" menu with a
 // nested "Staff" menu. Nothing is removed: every control the card had before
@@ -26,12 +25,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
-import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
+import { FakeNode, asFake, makeFakeDocument, toDom } from "./helpers/fake-dom.ts";
+import { setGlobal } from "./helpers/globals.ts";
 
 // Read aloud only renders where a speech engine exists; give it one so the
 // card carries every control (read aloud stays, owner verdict).
-globalThis.speechSynthesis ??= { speak() {}, cancel() {}, getVoices: () => [] };
-globalThis.SpeechSynthesisUtterance ??= function Utterance() {};
+if (Reflect.get(globalThis, "speechSynthesis") === undefined) setGlobal("speechSynthesis", { speak() {}, cancel() {}, getVoices: () => [] });
+if (Reflect.get(globalThis, "SpeechSynthesisUtterance") === undefined) setGlobal("SpeechSynthesisUtterance", function Utterance() {});
 
 const { createPostCard } = await import("#client/render.js");
 const { createSlowModeForm } = await import("#client/slow-mode.js");
@@ -41,13 +41,16 @@ const {
 } = await import("#client/thread-actions.js");
 const { t } = await import("#client/i18n.js");
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+type Viewer = { id: number; username: string; role: string | null } | null;
+const need = <T>(value: T | null | undefined, what: string): T => value ?? assert.fail(what);
+const q = (root: FakeNode, selector: string) => need(root.querySelector(selector), selector);
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const doc = makeFakeDocument();
 const OWNER = { id: 1, username: "boss", role: "owner" };
 const MEMBER = { id: 3, username: "bob", role: null };
 const AUTHOR = { id: 9, username: "alice", role: null };
 
-function rootPost(overrides = {}) {
+function rootPost(overrides: Record<string, unknown> = {}) {
   return {
     id: 12, body: "thread root ||secret||", parent: null, visibility: "public", board: "showcase",
     createdAt: "2026-11-22T10:00:00.000Z", author: { id: 9, username: "alice", role: null, avatarUrl: null },
@@ -67,25 +70,25 @@ function fakeShare() {
   return wrap;
 }
 
-function threadCard(post, viewer) {
-  return createPostCard(post, doc, viewer);
+function threadCard(post: Record<string, unknown>, viewer: Viewer) {
+  return asFake(createPostCard(post as never, doc, viewer as never));
 }
 
-const isControl = (node) => node.tagName === "BUTTON" || (node.tagName === "A" && Boolean(node.href || node.getAttribute("href")))
+const isControl = (node: FakeNode) => node.tagName === "BUTTON" || (node.tagName === "A" && Boolean(node.href || node.getAttribute("href")))
   || node.tagName === "FORM";
-const accessibleName = (node) => node.tagName === "FORM"
+const accessibleName = (node: FakeNode) => node.tagName === "FORM"
   ? "form:" + node.dataset.form
   : (node.getAttribute("aria-label") || node.textContent).trim();
-const controlNames = (root) => root.querySelectorAll("button, a, form")
-  .values().filter(isControl).map(accessibleName).toArray().sort();
-const actionRow = (card) => Array.from(card.children).find((node) => node.className === "post-actions");
+const controlNames = (root: FakeNode) => Array.from(root.querySelectorAll("button, a, form"))
+  .filter(isControl).map(accessibleName).sort();
+const actionRow = (card: FakeNode) => need(Array.from(card.children).find((node) => node.className === "post-actions"), "action row");
 const CHIPS = new Set(["view-count", "reply-count"]);
-const primaryControls = (card) => Array.from(actionRow(card).children)
+const primaryControls = (card: FakeNode) => Array.from(actionRow(card).children)
   .filter((node) => !String(node.className).split(" ").some((name) => CHIPS.has(name)));
 
 test("the action row keeps at most four primary controls: like, dislike, share, More", () => {
   const card = threadCard(rootPost(), AUTHOR);
-  organizeThreadActions(doc, card, { postId: 12, share: fakeShare() });
+  organizeThreadActions(doc, toDom(card), { postId: 12, share: toDom(fakeShare()) });
   const primary = primaryControls(card);
   assert.ok(primary.length <= PRIMARY_ACTION_LIMIT, `${primary.length} primary controls`);
   assert.equal(PRIMARY_ACTION_LIMIT, 4);
@@ -98,18 +101,18 @@ test("the action row keeps at most four primary controls: like, dislike, share, 
 
 test("without a share button the row is like, dislike, More", () => {
   const card = threadCard(rootPost(), MEMBER);
-  organizeThreadActions(doc, card, { postId: 12 });
+  organizeThreadActions(doc, toDom(card), { postId: 12 });
   assert.deepEqual(primaryControls(card).map((node) => node.dataset.value ?? node.className),
     ["like", "dislike", "thread-more"]);
 });
 
 test("More is grouped: Following, Sharing, This post, in that order", () => {
   const card = threadCard(rootPost(), AUTHOR);
-  organizeThreadActions(doc, card, { postId: 12 });
-  const panel = card.querySelector(".thread-more-panel");
+  organizeThreadActions(doc, toDom(card), { postId: 12 });
+  const panel = q(card, ".thread-more-panel");
   const groups = Array.from(panel.children).filter((node) => node.getAttribute("role") === "group");
   assert.deepEqual(groups.map((group) => group.dataset.group), MORE_GROUPS);
-  const inGroup = (name) => controlNames(groups.find((group) => group.dataset.group === name));
+  const inGroup = (name: string) => controlNames(need(groups.find((group) => group.dataset.group === name), name));
   assert.deepEqual(inGroup("following"),
     [t("render.muteThread"), t("render.savePost"), t("render.subscribe")].sort());
   assert.deepEqual(inGroup("sharing"), [t("render.copyLink"), t("render.openPost")].sort());
@@ -124,39 +127,39 @@ test("More is grouped: Following, Sharing, This post, in that order", () => {
 
 test("the Staff submenu exists only for staff and holds every staff tool", () => {
   const member = threadCard(rootPost(), MEMBER);
-  organizeThreadActions(doc, member, { postId: 12 });
+  organizeThreadActions(doc, toDom(member), { postId: 12 });
   assert.equal(member.querySelector(".thread-staff"), null);
 
   const staff = threadCard(rootPost({ board: "showcase" }), OWNER);
-  const slow = createSlowModeForm(doc, 12, null);
-  organizeThreadActions(doc, staff, { postId: 12, staffForms: [slow] });
+  const slow = toDom(createSlowModeForm(doc, 12, null));
+  organizeThreadActions(doc, toDom(staff), { postId: 12, staffForms: [slow] });
   const submenu = staff.querySelector(".thread-staff");
   assert.ok(submenu, "staff submenu");
-  assert.ok(staff.querySelector(".thread-more-panel").contains(submenu), "nested inside More");
-  const names = controlNames(submenu.querySelector(".thread-staff-panel"));
+  assert.ok(q(staff, ".thread-more-panel").contains(submenu), "nested inside More");
+  const names = controlNames(q(need(submenu, "submenu"), ".thread-staff-panel"));
   for (const name of [t("render.pin"), t("threadLock.lock"), "form:thread-slowmode"]) {
     assert.ok(names.includes(name), name);
   }
   // No staff tool is left in the primary row.
   for (const node of primaryControls(staff)) {
-    assert.ok(!["thread-pin", "thread-lock"].includes(node.dataset.action));
+    assert.ok(!["thread-pin", "thread-lock"].includes(node.dataset["action"] ?? ""));
   }
 });
 
 test("suggestion status buttons go to the Staff submenu", () => {
   const card = threadCard(rootPost({ board: "suggestions" }), OWNER);
-  organizeThreadActions(doc, card, { postId: 12 });
-  const names = controlNames(card.querySelector(".thread-staff-panel"));
+  organizeThreadActions(doc, toDom(card), { postId: 12 });
+  const names = controlNames(q(card, ".thread-staff-panel"));
   assert.ok(names.includes(t("render.resolve")) && names.includes(t("render.decline")));
 });
 
 test("menus are real buttons with aria-expanded/aria-controls, closed by default", () => {
   const card = threadCard(rootPost({ board: "suggestions" }), OWNER);
-  organizeThreadActions(doc, card, { postId: 12, tagEditor: createTagEditor(doc, 12, [{ id: 1, slug: "art", label: "Art" }], []) });
+  organizeThreadActions(doc, toDom(card), { postId: 12, tagEditor: toDom(createTagEditor(doc, 12, [{ id: 1, slug: "art", label: "Art" }], [])) });
   for (const kind of ["more", "staff", "tags"]) {
-    const wrap = card.querySelector(`.thread-${kind}`);
-    const toggle = wrap.querySelector(`.thread-${kind}-toggle`);
-    const panel = wrap.querySelector(`.thread-${kind}-panel`);
+    const wrap = q(card, `.thread-${kind}`);
+    const toggle = q(wrap, `.thread-${kind}-toggle`);
+    const panel = q(wrap, `.thread-${kind}-panel`);
     assert.equal(toggle.tagName, "BUTTON", kind);
     assert.equal(toggle.type, "button", kind);
     assert.equal(toggle.getAttribute("aria-expanded"), "false", kind);
@@ -169,10 +172,10 @@ test("menus are real buttons with aria-expanded/aria-controls, closed by default
 
 test("a toggle opens and closes its panel; Escape closes and returns focus", () => {
   const card = threadCard(rootPost({ board: "suggestions" }), OWNER);
-  organizeThreadActions(doc, card, { postId: 12 });
-  const more = card.querySelector(".thread-more");
-  const moreToggle = more.querySelector(".thread-more-toggle");
-  const morePanel = more.querySelector(".thread-more-panel");
+  organizeThreadActions(doc, toDom(card), { postId: 12 });
+  const more = q(card, ".thread-more");
+  const moreToggle = q(more, ".thread-more-toggle");
+  const morePanel = q(more, ".thread-more-panel");
   moreToggle.dispatch("click");
   assert.equal(moreToggle.getAttribute("aria-expanded"), "true");
   assert.equal(morePanel.hidden, false);
@@ -180,9 +183,9 @@ test("a toggle opens and closes its panel; Escape closes and returns focus", () 
   assert.equal(morePanel.hidden, true);
   moreToggle.dispatch("click");
 
-  const staff = card.querySelector(".thread-staff");
-  const staffToggle = staff.querySelector(".thread-staff-toggle");
-  const staffPanel = staff.querySelector(".thread-staff-panel");
+  const staff = q(card, ".thread-staff");
+  const staffToggle = q(staff, ".thread-staff-toggle");
+  const staffPanel = q(staff, ".thread-staff-panel");
   staffToggle.dispatch("click");
   assert.equal(staffPanel.hidden, false);
   // Escape inside Staff closes only Staff (the event stops there).
@@ -208,22 +211,23 @@ test("a toggle opens and closes its panel; Escape closes and returns focus", () 
 });
 
 test("every control stays reachable by its accessible name (nothing removed)", () => {
-  for (const [label, post, viewer] of [
+  const cases: [string, Record<string, unknown>, Viewer][] = [
     ["guest", rootPost(), null],
     ["member", rootPost(), MEMBER],
     ["author", rootPost(), AUTHOR],
     ["owner showcase", rootPost(), OWNER],
     ["owner suggestion", rootPost({ board: "suggestions", pinnedAt: "2026-11-22T00:00:00Z", locked: true }), OWNER],
-  ]) {
+  ];
+  for (const [label, post, viewer] of cases) {
     const card = threadCard(post, viewer);
     const share = viewer?.role === "owner" ? null : fakeShare();
-    const slow = viewer?.role === "owner" ? createSlowModeForm(doc, 12, null) : null;
-    const editor = viewer ? createTagEditor(doc, 12, [{ id: 1, slug: "art", label: "Art" }], []) : null;
+    const slow = viewer?.role === "owner" ? asFake(createSlowModeForm(doc, 12, null)) : null;
+    const editor = viewer ? asFake(createTagEditor(doc, 12, [{ id: 1, slug: "art", label: "Art" }], [])) : null;
     const before = [...controlNames(card), ...(share ? controlNames(share) : []),
       ...(slow ? ["form:thread-slowmode", ...controlNames(slow)] : []),
       ...(editor ? ["form:thread-tags", ...controlNames(editor)] : [])].sort();
-    organizeThreadActions(doc, card, {
-      postId: 12, share, tagEditor: editor, staffForms: slow ? [slow] : [],
+    organizeThreadActions(doc, toDom(card), {
+      postId: 12, share: share ? toDom(share) : null, tagEditor: editor ? toDom(editor) : null, staffForms: slow ? [toDom(slow)] : [],
     });
     const after = controlNames(card);
     const added = [t("threadActions.more")];
@@ -237,9 +241,9 @@ test("every control stays reachable by its accessible name (nothing removed)", (
       "suggestion-status"]) {
       // v5.57: counted by dataset; the fake DOM's [data-action=...] selector
       // never sees dataset writes, so the old query compared 0 with 0.
-      const withAction = (root) => Array.from(root.querySelectorAll("button"))
+      const withAction = (root: FakeNode) => Array.from(root.querySelectorAll("button"))
         .filter((node) => node.dataset.action === action).length;
-      const was = withAction(createPostCard(post, doc, viewer));
+      const was = withAction(threadCard(post, viewer));
       assert.equal(withAction(card), was, `${label} ${action}`);
     }
   }
@@ -247,27 +251,27 @@ test("every control stays reachable by its accessible name (nothing removed)", (
 
 test("the tag editor sits collapsed under This post", () => {
   const card = threadCard(rootPost(), AUTHOR);
-  const editor = createTagEditor(doc, 12, [{ id: 1, slug: "art", label: "Art" }], []);
-  organizeThreadActions(doc, card, { postId: 12, tagEditor: editor });
-  const group = Array.from(card.querySelectorAll(".thread-more-group")).find((node) => node.dataset.group === "post");
-  const tags = group.querySelector(".thread-tags");
-  assert.ok(tags.querySelector(".thread-tags-panel").contains(editor));
-  assert.equal(tags.querySelector(".thread-tags-panel").hidden, true);
+  const editor = asFake(createTagEditor(doc, 12, [{ id: 1, slug: "art", label: "Art" }], []));
+  organizeThreadActions(doc, toDom(card), { postId: 12, tagEditor: toDom(editor) });
+  const group = need(Array.from(card.querySelectorAll(".thread-more-group")).find((node) => node.dataset.group === "post"), "post group");
+  const tags = q(group, ".thread-tags");
+  assert.ok(q(tags, ".thread-tags-panel").contains(editor));
+  assert.equal(q(tags, ".thread-tags-panel").hidden, true);
 });
 
 test("placeInThreadHeader puts the tag chips above the action row", () => {
   const card = threadCard(rootPost(), MEMBER);
   const chips = new FakeNode("ul");
   chips.className = "tag-chips";
-  placeInThreadHeader(card, chips);
-  placeInThreadHeader(card, null);
+  placeInThreadHeader(toDom(card), toDom(chips));
+  placeInThreadHeader(toDom(card), null);
   const order = Array.from(card.children).map((node) => node.className);
   assert.equal(order.indexOf("tag-chips"), order.indexOf("post-actions") - 1);
 });
 
 test("a card without an action row is left alone", () => {
   const bare = new FakeNode("article");
-  assert.doesNotThrow(() => organizeThreadActions(doc, bare, { postId: 1 }));
+  assert.doesNotThrow(() => organizeThreadActions(doc, toDom(bare), { postId: 1 }));
   assert.equal(bare.children.length, 0);
 });
 
@@ -306,14 +310,14 @@ test("menu strings exist in en and all 74 locales", () => {
 
 test("menu cleanup: every control in More, and the Staff toggle, carries an icon and keeps its words", () => {
   const card = threadCard(rootPost(), OWNER);
-  organizeThreadActions(doc, card, { postId: 12 });
-  const panel = card.querySelector(".thread-more-panel");
+  organizeThreadActions(doc, toDom(card), { postId: 12 });
+  const panel = q(card, ".thread-more-panel");
   const buttons = Array.from(panel.querySelectorAll("button"));
   assert.ok(buttons.length > 4);
   for (const button of buttons) {
     assert.ok(button.querySelector("svg, .vicon"), accessibleName(button) + " has an icon");
     assert.ok(accessibleName(button), "still named");
   }
-  const staff = card.querySelector(".thread-staff-toggle");
+  const staff = q(card, ".thread-staff-toggle");
   assert.equal(staff.textContent.trim(), t("threadActions.staff"));
 });

@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // v4.7 images in DMs (wave 2026-11-21-2): intake reuses the attachment
 // pipeline (10 MiB cap, magic-byte sniff, sanitize, revoked-hash refusal)
 // and serving is members-only — outsiders, removed members, block pairs
@@ -28,25 +27,26 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import worker from "../worker.ts";
 import { MAX_ATTACHMENT_BYTES } from "../api/attachments.ts";
-import { makeEnv } from "./helpers/d1.ts";
-import { ORIGIN, call, forgeSession, now, seedBan, seedUser } from "./helpers/seed.ts";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
+import { ORIGIN, call, forgeSession, now, seedBan, seedUser, type ForgedSession } from "./helpers/seed.ts";
 
-let env;
-let db;
-const u = {};
-const s = {};
-let threadId;
-let groupId;
+type Name = "alice" | "bob" | "carol" | "dave";
+let env: TestEnv;
+let db: TestEnv["__sqlite"];
+const u = {} as Record<Name, number>;
+const s = {} as Record<Name, ForgedSession>;
+let threadId: number;
+let groupId: number;
 
 // The smallest PNG the intake sanitizer accepts: signature, IHDR, IDAT, IEND.
-const pngChunk = (type, data) => {
+const pngChunk = (type: string, data: Uint8Array) => {
   const out = new Uint8Array(12 + data.length);
   new DataView(out.buffer).setUint32(0, data.length);
   out.set([...type].map((c) => c.charCodeAt(0)), 4);
   out.set(data, 8);
   return out;
 };
-const concat = (...parts) => {
+const concat = (...parts: Uint8Array[]) => {
   const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
   let at = 0;
   for (const part of parts) { out.set(part, at); at += part.length; }
@@ -62,7 +62,7 @@ const PNG = concat(
 before(async () => {
   env = makeEnv();
   db = env.__sqlite;
-  for (const name of ["alice", "bob", "carol", "dave"]) {
+  for (const name of ["alice", "bob", "carol", "dave"] as const) {
     u[name] = await seedUser(db, { username: name });
     s[name] = forgeSession(db, u[name]);
   }
@@ -70,7 +70,7 @@ before(async () => {
     .run(Math.min(u.alice, u.bob), Math.max(u.alice, u.bob), now()).lastInsertRowid);
   groupId = Number(db.prepare("INSERT INTO dm_groups (creator_id, name, created_at) VALUES (?, '', ?)")
     .run(u.alice, now()).lastInsertRowid);
-  for (const who of ["alice", "bob", "carol"]) {
+  for (const who of ["alice", "bob", "carol"] as const) {
     db.prepare("INSERT INTO dm_group_members (group_id, user_id, joined_at) VALUES (?, ?, ?)").run(groupId, u[who], now());
   }
 });
@@ -81,7 +81,7 @@ beforeEach(() => {
   db.prepare("DELETE FROM revoked_attachment_hashes").run();
 });
 
-const upload = (who, path, bytes = PNG, type = "image/png") => {
+const upload = (who: Name | null, path: string, bytes: Uint8Array = PNG, type = "image/png") => {
   const form = new FormData();
   form.append("image", new Blob([bytes], { type }), "pic.png");
   const headers = new Headers({ Origin: ORIGIN });
@@ -89,29 +89,29 @@ const upload = (who, path, bytes = PNG, type = "image/png") => {
     headers.set("Cookie", s[who].cookie);
     headers.set("X-CSRF-Token", s[who].csrf);
   }
-  return worker.fetch(new Request(ORIGIN + path, { method: "POST", headers, body: form }), env, { waitUntil() {} });
+  return worker.fetch(new Request(ORIGIN + path, { method: "POST", headers, body: form }), env, { waitUntil() {} } as unknown as ExecutionContext);
 };
-const fetchImage = (who, id) => call(env, "/api/dm/images/" + id, who ? { session: s[who] } : {});
-const uploadOk = async (who, path) => {
+const fetchImage = (who: Name | null, id: string) => call(env, "/api/dm/images/" + id, who ? { session: s[who] } : {});
+const uploadOk = async (who: Name, path: string) => {
   const response = await upload(who, path);
   assert.equal(response.status, 201, await response.clone().text());
-  const { message } = await response.json();
+  const { message } = (await response.json()) as { message: { body: string } };
   const match = message.body.match(/^\[img:([0-9a-f-]{36})\]$/);
   assert.ok(match, "the stored message body is the image token");
-  return match[1];
+  return match[1] ?? assert.fail("image id");
 };
 
 test("1:1 upload by a participant stores the image and its message; both participants fetch it", async () => {
   const id = await uploadOk("alice", "/api/dm/threads/" + threadId + "/images");
-  for (const who of ["alice", "bob"]) {
+  for (const who of ["alice", "bob"] as const) {
     const response = await fetchImage(who, id);
     assert.equal(response.status, 200, who);
     assert.equal(response.headers.get("Content-Type"), "image/png");
-    assert.match(response.headers.get("Cache-Control"), /^private/);
+    assert.match(response.headers.get("Cache-Control") ?? "", /^private/);
     assert.deepEqual(new Uint8Array(await response.arrayBuffer()), PNG);
   }
-  const thread = await (await call(env, "/api/dm/threads/" + threadId, { session: s.bob })).json();
-  assert.equal(thread.messages[0].body, "[img:" + id + "]");
+  const thread = (await (await call(env, "/api/dm/threads/" + threadId, { session: s.bob })).json()) as { messages: { body: string }[]; unread: number };
+  assert.equal(thread.messages[0]?.body, "[img:" + id + "]");
   assert.ok(thread.unread >= 1, "an image send bumps the other side's unread");
 });
 
