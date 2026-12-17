@@ -97,6 +97,7 @@ import { updateBell } from "./notifications.js";
 import { paintSourceLink } from "./source-link.js";
 // Module-owned pages exist only while their module is on (site-modules-off meta).
 import { siteModuleOn } from "./site-modules.js";
+import { userCardClick } from "./user-card.js";
 import { guestMustSignIn, paintGlobalNotice, paintLegalLinks } from "./site-settings.js";
 import { loadBanner } from "./banner.js";
 import { paintBetaBanner } from "./beta-banner.js";
@@ -492,6 +493,8 @@ async function handleButtonAction(button) {
 }
 
 async function handleClick(event) {
+  // User cards (D5, opt-in): a post's author name/avatar opens a card instead.
+  if (userCardClick(event, { doc: document, viewer: state.currentUser })) return;
   if (handleInternalNavigation(event)) return;
   const button = event.target.closest("button[data-action]");
   if (!button) return;

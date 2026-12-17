@@ -213,6 +213,11 @@ export const MODULES = Object.freeze([
     descriptionKey: "modules.desc.emojiReactions", default: MODULE_OFF, client: true, optIn: true,
     paths: Object.freeze(["/api/post-reactions"]),
   }),
+  entry({
+    id: "user-card", category: "users", labelKey: "modules.label.userCard",
+    descriptionKey: "modules.desc.userCard", default: MODULE_OFF, client: true, optIn: true,
+    paths: Object.freeze(["/api/user-card/"]),
+  }),
   // Discourse's discourse-cakeday plugin (C9): a 🎂 on join anniversaries
   // (public/js/cakeday.js; the post payload carries author.cakeday).
   entry({
