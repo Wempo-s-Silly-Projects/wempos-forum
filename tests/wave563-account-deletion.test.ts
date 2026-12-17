@@ -122,6 +122,8 @@ const SEEDS = {
   post_policies: ({ a, p, t }) => [`INSERT INTO post_policies (post_id, version, created_by, created_at, updated_at) VALUES (?, 1, ?, ?, ?)`, [p.bob, a, t, t]],
   policy_acceptances: ({ a, p, t }) => [`INSERT INTO policy_acceptances (post_id, user_id, version, accepted_at) VALUES (?, ?, 1, ?)`, [p.bob, a, t]],
   // The category-notification-levels module (0119): alice muted the help board.
+  // The shared-drafts module (0121): alice wrote a draft (author goes NULL, the draft stays).
+  shared_drafts: ({ a, t }) => [`INSERT INTO shared_drafts (author_id, body, board, created_at, updated_at) VALUES (?, 'draft', NULL, ?, ?)`, [a, t, t]],
   sidebar_links: ({ a, t }) => [`INSERT INTO sidebar_links (user_id, label, href, position, created_at) VALUES (?, 'mine', '/c/general', 1, ?)`, [a, t]],
   board_watches: ({ a, t }) => [`INSERT INTO board_watches (user_id, board, level, updated_at) VALUES (?, 'help', 'mute', ?)`, [a, t]],
   post_assignments: ({ a, p, t }) => [`INSERT INTO post_assignments (post_id, assignee_id, assigned_by, assigned_at) VALUES (?, ?, ?, ?)`, [p.bob, a, a, t]],

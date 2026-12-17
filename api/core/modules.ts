@@ -344,6 +344,14 @@ export const MODULES: readonly ModuleEntry[] = Object.freeze([
     descriptionKey: "modules.desc.topLists", default: MODULE_OFF, client: true, optIn: true,
     paths: Object.freeze(["/api/top-lists"]),
   }),
+  // Discourse's shared drafts (A8): staff write a post together in the desk,
+  // then one admin publishes it through the normal composer endpoint
+  // (api/shared-drafts.ts, src/client/shared-drafts.ts). Staff only, always.
+  entry({
+    id: "shared-drafts", category: "posting", labelKey: "modules.label.sharedDrafts",
+    descriptionKey: "modules.desc.sharedDrafts", default: MODULE_OFF, client: true, optIn: true,
+    paths: Object.freeze(["/api/shared-drafts"]),
+  }),
   // Discourse's wiki posts (A6, core in Discourse): staff, or an author when
   // self_wiki_allowed_groups allows, mark a post as a wiki; then whoever
   // edit_wiki_post_allowed_groups names can edit it (api/wiki-posts.ts; the

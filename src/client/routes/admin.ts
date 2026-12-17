@@ -77,6 +77,7 @@ import { USER_FIELDS_ADMIN_PATH, createUserFieldsPanel } from "../desk/user-fiel
 import { USER_FIELDS_MODULE } from "../user-fields.ts";
 import { WATCHED_WORDS_MODULE, WATCHED_WORDS_PATH, createWatchedWordsPanel } from "../desk/watched-words.ts";
 import { SIDEBAR_LINKS_MODULE, SIDEBAR_LINKS_PATH, createCommunityLinksPanel } from "../sidebar-links.ts";
+import { SHARED_DRAFTS_MODULE, SHARED_DRAFTS_PATH, createSharedDraftsPanel } from "../shared-drafts.ts";
 import { planNoticeEdit } from "../post-notices.ts";
 
 // The signed-in staff member the desk renders for (session.user).
@@ -153,6 +154,8 @@ const DESK_SECTIONS: readonly DeskSection[] = [
   { slug: "branding", labelKey: "admin.section.branding" },
   // Community links (custom menu links, Discourse G4): staff, only while it's on.
   { slug: "sidebar-links", labelKey: "admin.section.sidebarLinks", module: SIDEBAR_LINKS_MODULE },
+  // Shared drafts (Discourse A8): staff, only while the module is on.
+  { slug: "shared-drafts", labelKey: "admin.section.sharedDrafts", module: SHARED_DRAFTS_MODULE },
   // Customise text (site-texts, Discourse G2): owner only, only while it's on.
   { slug: "site-texts", labelKey: "admin.section.siteTexts", ownerOnly: true, module: SITE_TEXTS_MODULE },
   // "About me" fields (Discourse D7 user fields): owner only, only while it's on.
@@ -214,6 +217,11 @@ const DESK_BUILDERS: Record<string, DeskBuilder> = {
     ledeKey: "admin.lede.sidebarLinks",
     load: () => api(SIDEBAR_LINKS_PATH),
     build: (data) => createCommunityLinksPanel(data, document, api),
+  }),
+  "shared-drafts": desk({
+    ledeKey: "admin.lede.sharedDrafts",
+    load: () => api(SHARED_DRAFTS_PATH),
+    build: (data) => createSharedDraftsPanel(data, document, api),
   }),
   "site-texts": desk({
     ledeKey: "admin.lede.siteTexts",
