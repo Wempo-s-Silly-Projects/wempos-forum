@@ -34,6 +34,7 @@ import { assertNotBanned, requireSignedInRead, requireStaff, requireUser } from 
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson, requiredText } from "./core/http.ts";
 import { publicRole } from "./core/roles.ts";
+import { clearSolvedForReply } from "./solved.ts";
 
 // Moderation v4: severity points, the 90-day window and the *suggested*
 // escalation ladder. Staff can always pick something else; nothing here
@@ -551,7 +552,7 @@ export async function overturnCase(env, publicId, { actorId, reason, viaAppeal =
         // Restore whenever no live hold is left, even if the post was already
         // hidden when this case acted: whoever hid it first has let go by now
         // (every hide writes a hold), so nobody wants it hidden any more.
-        statements.push(restoreIfUnheldStatement(db, Number(effect.target_id)));
+        statements.push(clearSolvedForReply(db, Number(effect.target_id)), restoreIfUnheldStatement(db, Number(effect.target_id)));
         restoredPosts.push(Number(effect.target_id));
         mark(null);
       }

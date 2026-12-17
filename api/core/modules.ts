@@ -263,6 +263,14 @@ export const MODULES: readonly ModuleEntry[] = Object.freeze([
     id: "hashtags", category: "posting", labelKey: "modules.label.hashtags",
     descriptionKey: "modules.desc.hashtags", default: MODULE_OFF, client: true, optIn: true,
   }),
+  // Discourse's discourse-solved plugin (C1): the post's author or an admin
+  // marks one reply on a help post as the answer (api/solved.ts,
+  // public/js/solved.js); lists and the post show "solved".
+  entry({
+    id: "discourse-solved", category: "posting", labelKey: "modules.label.solved",
+    descriptionKey: "modules.desc.solved", default: MODULE_OFF, client: true, optIn: true,
+    paths: Object.freeze(["/api/solved"]),
+  }),
   // Discourse's discourse-cakeday plugin (C9): a 🎂 on join anniversaries
   // (public/js/cakeday.js; the post payload carries author.cakeday).
   entry({

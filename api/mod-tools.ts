@@ -36,6 +36,7 @@ import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
 import { publicRole } from "./core/roles.ts";
 import { syncSearchPosts } from "./search-index.ts";
 import { liveHoldsForPost, postHoldStatement, releaseHoldStatement, restoreIfUnheldStatement } from "./cases.ts";
+import { clearSolvedForReply } from "./solved.ts";
 
 export const PEEK_LIMIT = 10;
 export const HIDE_RECENT_MAX = 50;
@@ -207,7 +208,7 @@ async function handleRestoreRoute(request, env, path, method) {
       }
     }
     if (remaining.length) stillHeld.push({ postId: id, holds: remaining });
-    statements.push(restoreIfUnheldStatement(db, id));
+    statements.push(clearSolvedForReply(db, id), restoreIfUnheldStatement(db, id));
   }
   const before = await db.prepare(
     `SELECT count(*) AS n FROM posts WHERE id IN (${placeholders(ids.length)}) AND visibility = 'public'`,

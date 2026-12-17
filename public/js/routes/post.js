@@ -57,6 +57,7 @@ import { createShareButton, shareMenuOffersCopyLink } from "../share.js";
 import { createSlowModeForm, createSlowModeNote, slowModePath } from "../slow-mode.js";
 import { loadPostTimers } from "../post-timers.js";
 import { attachEmojiReactions } from "../emoji-reactions.js";
+import { attachSolvedControls } from "../solved.js";
 import { canReplyToThread, createThreadLockNote, createThreadLockReason, stripReplyControls, threadLockPath } from "../thread-lock.js";
 import { createTagChips, createTagEditor, postTagsPath } from "../tags.js";
 import { createThreadOutline } from "../thread-outline.js";
@@ -182,6 +183,8 @@ async function renderPostRoute(route, context, version) {
   bindPostKeys(main, [rootCard, replyList]);
   // Emoji reactions (C5, module discourse-reactions): one read, not awaited.
   attachEmojiReactions([rootCard, ...(replyList?.children ?? [])], document, viewer).catch(() => {});
+  // Solved (C1, module discourse-solved): the answer, its jump and mark buttons.
+  attachSolvedControls(rootCard, replyList?.children ?? [], document).catch(() => {});
   // "New since your last visit" (wave 2026-11-21): local read marks only.
   applyCatchUp(document, post.id, post.replies, replyList, { accountId: state.currentUser?.id });
   if (post.repliesNextBefore) {
@@ -367,6 +370,8 @@ async function loadOlderReplies(button) {
   }
   attachEmojiReactions(olderCards, document, state.currentUser).catch(() => {});
   replyList.prepend(fragment);
+  const rootCard = main.querySelector(`article[data-post-id="${postId}"]`);
+  if (rootCard) attachSolvedControls(rootCard, replyList.children, document).catch(() => {});
   if (replyList.dataset.locked === "true") stripReplyControls(replyList);
   markThreadStarterReplies(document, replyList, older.replies, Number(replyList.dataset.starterId));
   refreshReplyFilter(replyList);

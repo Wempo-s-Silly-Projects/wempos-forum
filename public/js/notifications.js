@@ -84,6 +84,8 @@ const followThreadLabel = (label) => label.startsWith(FOLLOW_THREAD_PREFIX)
 // label-only row "welcome:<staff text>"; an empty text means our own line,
 // in the viewer's language. Rows with a post target are never this note.
 const WELCOME_PREFIX = "welcome:";
+// api/solved.ts SOLVED_NOTIFICATION_LABEL.
+const SOLVED_LABEL = "solved:answer";
 const storedLabel = (label, targetPostId) => {
   // Illegal-content reports (F9): receipts and outcomes, translated here.
   const dsa = dsaNotificationLabel(label);
@@ -91,6 +93,8 @@ const storedLabel = (label, targetPostId) => {
   if (targetPostId === null && label.startsWith(WELCOME_PREFIX)) {
     return label.slice(WELCOME_PREFIX.length).trim() || t("welcome.message");
   }
+  // Solved (C1): "your reply was picked as the answer", stored as a code.
+  if (label === SOLVED_LABEL) return t("solved.notification");
   return followThreadLabel(label);
 };
 

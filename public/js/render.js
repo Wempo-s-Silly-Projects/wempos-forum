@@ -56,6 +56,7 @@ import { createPinClearButton } from "./pin-options.js";
 import { createFeaturedLinkButton, createFeaturedLinkChip } from "./featured-link.js";
 import { cakedayOn, createCakedayBadge } from "./cakeday.js";
 import { applyHeat, likeHeat, viewHeat } from "./heat.js";
+import { attachSolvedBadges } from "./solved.js";
 
 const createElement = (document, tagName, className, text) => {
   const element = document.createElement(tagName);
@@ -810,6 +811,8 @@ export function appendPostList(container, posts, document, currentUser = null,
   // v5.95: each card's secondary controls fold into its ⋯ menu.
   for (const post of posts) list.append(cardWithMenu(createPostCard(post, document, currentUser), document));
   container.append(list);
+  // Solved chips (C1, module discourse-solved): one read, not awaited.
+  attachSolvedBadges(list.children, document).catch(() => {});
 }
 
 // Cascade wrapper (plan v2.3): the container div around a level-1 parent's

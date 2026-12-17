@@ -269,6 +269,12 @@ export const SETTINGS = Object.freeze([
     default: DEFAULT_MAIN_REACTION, maxLength: 32,
     labelKey: "siteSettings.label.mainReaction", descriptionKey: "siteSettings.desc.mainReaction", public: true,
   }),
+  // Discourse allow_solved_on_all_topics (C1, the discourse-solved module):
+  // answers can be marked on posts in every board, not just the help board.
+  setting({
+    key: "allow_solved_on_all_topics", category: "posting", type: SETTING_TYPES.BOOL, default: false,
+    labelKey: "siteSettings.label.solvedAllTopics", descriptionKey: "siteSettings.desc.solvedAllTopics",
+  }),
   // Discourse reviewable_claiming (F8): how report claiming works on the
   // desk queue. disabled = no claim buttons and claims refused; optional =
   // claim if you like (this forum's behaviour since v5.43, so it's the

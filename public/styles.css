@@ -5318,6 +5318,12 @@ form[data-form] .form-field textarea[name="body"] {
 .hashtag { padding-inline: 0.3rem; border-radius: 999px; background: var(--soft-green); color: var(--green-ink); text-decoration: none; overflow-wrap: anywhere; }
 .hashtag[data-kind="tag"] { background: transparent; text-decoration: underline; padding-inline: 0; }
 .hashtag:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
+.solved-badge { display: inline-block; margin-inline-start: 0.4rem; padding-inline: 0.45rem; border-radius: 999px; background: var(--soft-green); color: var(--green-ink); font-size: 0.8em; font-weight: 700; }
+.solved-answer { border-inline-start: 4px solid var(--green-ink); }
+.solved-answer-label { display: inline-block; margin-inline-start: 0.4rem; color: var(--green-ink); font-weight: 700; font-size: 0.85em; }
+.solved-button { margin-inline-start: 0.4rem; }
+.solved-status { margin-block: 0.3rem 0; font-size: 0.9em; }
+.solved-status:empty { display: none; }
 
 /* Link posts (Discourse-parity A11): the post's outside link as a host chip. */
 .featured-link {
