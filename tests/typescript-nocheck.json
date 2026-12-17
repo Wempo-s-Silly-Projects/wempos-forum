@@ -1,4 +1,3 @@
 [
-  "api/discovery.ts",
-  "api/posts-write.ts"
+  "api/discovery.ts"
 ]

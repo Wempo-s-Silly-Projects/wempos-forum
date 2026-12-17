@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // v4.0 plan 2, Task 5: the write side of the posts surface — post/reply
 // creation plumbing (idempotency family, staged attachments), the edit,
 // history, delete, and reaction routes. Moved verbatim from api/posts.ts.
@@ -32,6 +31,7 @@ import {
   MAX_ATTACHMENT_FILES,
   readComposedBody,
 } from "./attachments.ts";
+import type { ComposedFile, GifEntry } from "./attachments.ts";
 import { applyWordFilter } from "./filter.ts";
 import { filterWords } from "./filterstore.ts";
 import { boardField, isStaffOnlyBoard } from "./boards.ts";
@@ -66,7 +66,7 @@ import { scheduleAutoNotice } from "./post-notices.ts";
 // textarea maxLength and the live counter — already at 4,750 there).
 export const MAX_COMPOSER_BODY_CHARS = 4750;
 
-export function getPostIdempotencyKey(request) {
+export function getPostIdempotencyKey(request: Request) {
   const key = request.headers.get("Idempotency-Key");
   if (key === null || key === "") return null;
   if (!/^[A-Za-z0-9_-]{16,128}$/.test(key)) {
@@ -77,22 +77,31 @@ export function getPostIdempotencyKey(request) {
 
 export const STAGED_IDEMPOTENCY_TTL_SECONDS = 30 * 60;
 
-export async function existingIdempotentPost(db, authorId, key) {
+type IdempotentPost = Record<string, unknown> & { archived: boolean };
+type MediaRef = { readonly hash?: unknown; readonly mime?: unknown };
+export interface PostDeletionOptions {
+  archiveReason?: string;
+  deletedAt?: number;
+  deletedByUserId?: number | string | null;
+  deletedByName?: string | null;
+}
+
+export async function existingIdempotentPost(db: D1Database, authorId: unknown, key: unknown): Promise<IdempotentPost | null> {
   if (!key) return null;
   const live = await db.prepare(
     "SELECT id, visibility, created_at, staged_at, idempotency_key, idempotency_fingerprint, " +
     "parent_id, body, board FROM posts WHERE author_id = ? AND idempotency_key = ? LIMIT 1",
-  ).bind(authorId, key).first();
+  ).bind(authorId, key).first<Record<string, unknown>>();
   if (live) return { ...live, archived: false };
   const archived = await db.prepare(
     "SELECT original_post_id AS id, 'archived' AS visibility, deleted_at AS created_at, " +
     "idempotency_key, idempotency_fingerprint FROM post_archive " +
     "WHERE author_id = ? AND idempotency_key = ? ORDER BY id DESC LIMIT 1",
-  ).bind(authorId, key).first();
+  ).bind(authorId, key).first<Record<string, unknown>>();
   return archived ? { ...archived, archived: true } : null;
 }
 
-export async function throwIfArchivedIdempotencyKey(db, authorId, key) {
+export async function throwIfArchivedIdempotencyKey(db: D1Database, authorId: unknown, key: unknown): Promise<void> {
   if (!key) return;
   const archived = await db.prepare(
     "SELECT 1 FROM post_archive WHERE author_id = ? AND idempotency_key = ? LIMIT 1",
@@ -102,7 +111,7 @@ export async function throwIfArchivedIdempotencyKey(db, authorId, key) {
   }
 }
 
-export async function storedPostFingerprint(db, existing, fingerprint) {
+export async function storedPostFingerprint(db: D1Database, existing: IdempotentPost, fingerprint: unknown): Promise<unknown> {
   if (existing.idempotency_fingerprint || !fingerprint || existing.archived) {
     return existing.idempotency_fingerprint || null;
   }
@@ -122,7 +131,7 @@ export async function storedPostFingerprint(db, existing, fingerprint) {
   }
   const storedAttachments = await db.prepare(
     "SELECT hash, mime FROM attachments WHERE post_id = ? ORDER BY hash, mime",
-  ).bind(Number(existing.id)).all();
+  ).bind(Number(existing.id)).all<MediaRef>();
   return postCreationFingerprint({
     kind: existing.parent_id === null || existing.parent_id === undefined ? "post" : "reply",
     targetId: existing.parent_id === null || existing.parent_id === undefined ? null : Number(existing.parent_id),
@@ -132,13 +141,13 @@ export async function storedPostFingerprint(db, existing, fingerprint) {
   });
 }
 
-export function assertIdempotencyFingerprint(existingFingerprint, fingerprint) {
+export function assertIdempotencyFingerprint(existingFingerprint: unknown, fingerprint: unknown): void {
   if (existingFingerprint && fingerprint && existingFingerprint !== fingerprint) {
     throw new HttpError(409, "Idempotency-Key was already used for a different submission. submit again to create the changed content.");
   }
 }
 
-export async function replayIdempotentPost(db, authorId, key, fingerprint) {
+export async function replayIdempotentPost(db: D1Database, authorId: unknown, key: unknown, fingerprint: unknown): Promise<Response | null> {
   if (!key) return null;
   let existing = await existingIdempotentPost(db, authorId, key);
   if (!existing) return null;
@@ -181,8 +190,8 @@ export async function postCreationFingerprint({
   kind, targetId = null, message, board = null, files = [], gifEntries = [], attachments = null,
 }: {
   kind: string; targetId?: unknown; message: string; board?: unknown;
-  files?: readonly unknown[]; gifEntries?: readonly unknown[]; attachments?: unknown;
-}) {
+  files?: readonly MediaRef[]; gifEntries?: readonly MediaRef[]; attachments?: readonly MediaRef[] | null;
+}): Promise<string> {
   // Direct uploads and library GIFs have the same visible effect. A sorted
   // multiset of (hash, MIME) pairs lets older rows be verified even though
   // source_kind did not exist when those rows were written.
@@ -206,7 +215,7 @@ export async function postCreationFingerprint({
 // notifications and response (a thrown bump made the web route answer 500 and
 // an MCP retry post a duplicate). The SQL stays row-bound (L3): it moves the
 // root only when this reply is public and sits under it.
-export async function bumpThreadForReply(db, now, bumpTargetId, replyId) {
+export async function bumpThreadForReply(db: D1Database, now: number, bumpTargetId: unknown, replyId: unknown): Promise<void> {
   try {
     await db.prepare(REPLY_BUMP_SQL).bind(now, bumpTargetId, replyId).run();
   } catch (error) {
@@ -219,7 +228,7 @@ export async function bumpThreadForReply(db, now, bumpTargetId, replyId) {
 // the D1 attachment batch is atomic and deleting the hidden post removes any
 // dependent rows; the client receives an error without a live duplicate on retry.
 export async function persistStagedPostAttachments(
-  db: D1Database, postId: unknown, authorId: unknown, files: readonly unknown[], gifEntries: readonly unknown[],
+  db: D1Database, postId: unknown, authorId: unknown, files: readonly ComposedFile[], gifEntries: readonly GifEntry[],
   options: { bumpTargetId?: unknown } = {},
 ) {
   const { bumpTargetId = null } = options;
@@ -281,7 +290,7 @@ export async function persistStagedPostAttachments(
 // Bind order: author_id, body, created_at, last_activity_at, board,
 // idempotency_key, idempotency_fingerprint, staged_at, ban user_id, ban now,
 // archive-guard key, archive-guard author_id, archive-guard key.
-export function rootPostInsertSql(visibilitySql) {
+export function rootPostInsertSql(visibilitySql: string): string {
   return "INSERT INTO posts (author_id, parent_id, body, visibility, created_at, last_activity_at, board, idempotency_key, idempotency_fingerprint, staged_at) " +
     "SELECT ?, NULL, ?, " + visibilitySql + ", ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (" +
     "SELECT 1 FROM bans WHERE user_id = ? AND revoked_at IS NULL " +
@@ -290,7 +299,7 @@ export function rootPostInsertSql(visibilitySql) {
     "WHERE archived.author_id = ? AND archived.idempotency_key = ?))";
 }
 
-export async function handlePostCreateRoute(request, env, url, path, method) {
+export async function handlePostCreateRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   const db = env.FORUM_DB;
   if (path === "/api/posts" && method === "POST") {
     const session = await requireUser(request, env);
@@ -367,7 +376,7 @@ export async function handlePostCreateRoute(request, env, url, path, method) {
       if (archivedReplay) return archivedReplay;
       requireMutationApplied(result);
     }
-    const postId = Number(result.meta.last_row_id);
+    const postId = Number(result?.meta.last_row_id);
     if (hasAttachments) {
       await persistStagedPostAttachments(db, postId, session.user.id, files, gifEntries);
     } else {
@@ -427,7 +436,7 @@ export async function handlePostCreateRoute(request, env, url, path, method) {
 // requireUser) and the content path reuses create's filter/limit gates, so a
 // token would add friction without any new trust decision. Edits are text-only
 // in v1: attachments stay exactly as originally posted.
-export async function handlePostEditRoute(request, env, url, path, method) {
+export async function handlePostEditRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   const db = env.FORUM_DB;
   const editMatch = path.match(/^\/api\/posts\/([0-9]+)$/);
   if (editMatch && method === "PATCH") {
@@ -501,7 +510,7 @@ export async function handlePostEditRoute(request, env, url, path, method) {
 // version — the anti-abuse property trouserpants called for (edits can't
 // quietly rewrite context). Guests included; visibility of a hidden post
 // still applies via canViewPost. Past versions only, newest first.
-export async function handlePostEditHistoryRoute(request, env, url, path, method) {
+export async function handlePostEditHistoryRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   const db = env.FORUM_DB;
   const historyMatch = path.match(/^\/api\/posts\/([0-9]+)\/edits$/);
   if (historyMatch && method === "GET") {
@@ -556,15 +565,19 @@ export const REPLY_REPARENT_SQL = "UPDATE posts SET parent_id = ? WHERE parent_i
 // cascade and REPLY_REPARENT_SQL's reparent semantics; tests/posts-write-
 // module.test.mjs asserts the exact strings). parentId null means the target
 // is a thread root.
-export function postDeletionStatements(db, authorId, postId, parentId, { archiveReason, deletedAt, deletedByUserId = authorId, deletedByName = null } = {}) {
+export function postDeletionStatements(
+  db: D1Database, authorId: number, postId: number, parentId: number | null | undefined,
+  { archiveReason, deletedAt, deletedByUserId = authorId, deletedByName = null }: PostDeletionOptions = {},
+): D1PreparedStatement[] {
   // Accountability archive (v2.4.1): the doomed rows are copied into
   // post_archive FIRST, in the same atomic batch. A root delete archives the
   // whole thread — including other members' replies, which cascade away with
   // it. A reply delete archives just that row (its sub-replies are reparented,
   // so their content stays live). Omit {archiveReason, deletedAt} to delete
   // without archiving (legacy callers / tests).
-  const archiveStatements = [];
+  const archiveStatements: D1PreparedStatement[] = [];
   if (archiveReason) {
+    if (deletedAt === undefined) throw new TypeError("postDeletionStatements: archiveReason needs deletedAt");
     const isRoot = parentId === null || parentId === undefined;
     archiveStatements.push(archivePostRowsStatement(
       db,
@@ -585,7 +598,7 @@ export function postDeletionStatements(db, authorId, postId, parentId, { archive
   return [...archiveStatements, db.prepare(REPLY_REPARENT_SQL).bind(parentId, postId), deletePost];
 }
 
-export async function handlePostDeleteRoute(request, env, url, path, method) {
+export async function handlePostDeleteRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   const deleteMatch = path.match(/^\/api\/posts\/([0-9]+)$/);
   if (deleteMatch && method === "DELETE") {
     const session = await requireUser(request, env);
@@ -604,7 +617,7 @@ export async function handlePostDeleteRoute(request, env, url, path, method) {
 // reparent / root cascade, and the 0-change 404 are identical. The caller
 // owns the gates (auth, ban, rate limits). Ownership is identity-only — no
 // role path. Throws 404 (missing/vanished) or 403 (not the author).
-export async function deleteAuthoredPost(env, user, postId) {
+export async function deleteAuthoredPost(env: Env, user: { readonly id: number; readonly username: unknown }, postId: number): Promise<void> {
   const db = env.FORUM_DB;
   if (!Number.isSafeInteger(postId) || postId < 1) throw new HttpError(404, "couldn't find that post.");
   const post = await postById(env, postId, user.id);
@@ -617,7 +630,7 @@ export async function deleteAuthoredPost(env, user, postId) {
     : Number(post.parent_id);
   const results = await db.batch(postDeletionStatements(
     db, user.id, postId, parentId,
-    { archiveReason: "post-delete", deletedAt: nowSeconds(), deletedByUserId: user.id, deletedByName: user.username },
+    { archiveReason: "post-delete", deletedAt: nowSeconds(), deletedByUserId: user.id, deletedByName: typeof user.username === "string" ? user.username : null },
   ));
   // The author-guarded DELETE must be the statement that changed exactly one
   // row; a 0-change delete means the post vanished between the read and the
@@ -628,7 +641,7 @@ export async function deleteAuthoredPost(env, user, postId) {
   }
 }
 
-export async function handleReactionRoute(request, env, url, path, method) {
+export async function handleReactionRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   const db = env.FORUM_DB;
   const reactionMatch = path.match(/^\/api\/posts\/([0-9]+)\/reaction$/);
   if (reactionMatch && method === "PUT") {
@@ -640,7 +653,7 @@ export async function handleReactionRoute(request, env, url, path, method) {
     const post = await postById(env, postId, session.user.id);
     if (!(await canViewPost(env, post, session.user))) throw new HttpError(404, "couldn't find that post.");
     const body = await readJson(request);
-    if (!REACTION_VALUES.includes(body.value)) {
+    if (!REACTION_VALUES.includes(body.value as string)) {
       throw new HttpError(400, "pick like or dislike.");
     }
     const result = await db.prepare(
@@ -660,7 +673,7 @@ export async function handleReactionRoute(request, env, url, path, method) {
 // so PUT keeps its behavior; anything else hitting this path is a 405 method gate.
 // Idempotent by design: 0 changed rows is still { ok: true } — a missing reaction
 // is exactly the state the caller wanted. The request body is never read.
-export async function handleReactionDeleteRoute(request, env, url, path, method) {
+export async function handleReactionDeleteRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   const db = env.FORUM_DB;
   const reactionMatch = path.match(/^\/api\/posts\/([0-9]+)\/reaction$/);
   if (reactionMatch) {
