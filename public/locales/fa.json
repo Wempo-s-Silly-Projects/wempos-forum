@@ -1505,6 +1505,8 @@
   "modules.desc.wemposclaude": "وقتی به آن اشاره شود پاسخ می‌دهد. متن دارای اشاره به Cloudflare Workers AI فرستاده می‌شود.",
   "modules.label.wempogpt": "دستیار WempoGPT",
   "modules.desc.wempogpt": "وقتی در گپ عمومی یا پیام خصوصی به آن اشاره شود پاسخ می‌دهد. فقط همان گفتگو به‌عنوان زمینه استفاده می‌شود.",
+  "modules.label.clefSorter": "دسته‌بندی اولیه با Clef-flash",
+  "modules.desc.clefSorter": "Clef-flash بی‌صدا پست‌ها و پیام‌های تازه را از نظر هرزنامه یا توهین بررسی می‌کند و موارد قطعی را به صف AutoMod می‌فرستد. هیچ‌وقت خودش کاری انجام نمی‌دهد.",
   "modules.label.translate": "ترجمهٔ خودکار پست‌ها",
   "modules.desc.translate": "پست‌هایی که به زبان دیگری هستند به زبان تو نشان داده می‌شوند، با دکمه‌ای برای دیدن متن اصلی. متن به Cloudflare Workers AI فرستاده می‌شود.",
   "modules.desc.checklist": "[ ] / [x] در پست به کادر تیک تبدیل می‌شوند.",

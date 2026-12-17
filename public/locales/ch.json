@@ -1505,6 +1505,8 @@
   "modules.desc.wemposclaude": "Manoppe yanggen ma tag gue'. I tinige' ni ma tag mamaila' guatu gi Cloudflare Workers AI.",
   "modules.label.wempogpt": "Ayudante WempoGPT",
   "modules.desc.wempogpt": "Manoppe yanggen ma tag gue' gi publiko na chat pat gi privåo na DM. Ayu ha' na kombetsasion ma usa.",
+  "modules.label.clefSorter": "Fineni' na rinekohi ni Clef-flash",
+  "modules.desc.clefSorter": "Si Clef-flash ha rerekohi kåtma i nuebu na post yan mensåhi para spam pat abusu, ya ha na'hånåo i siguru siha guato gi AutoMod. Ti ha cho'gue maseha håfa na'ña.",
   "modules.label.translate": "Tradusi i tinige' siha otomatikamente",
   "modules.desc.translate": "I tinige' siha gi otro lengguahi para u fanmanannok gi lengguahi-mu, yan un buton para i orihinat. I tinige' para Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] gi post manmama'tinas kahon chek.",

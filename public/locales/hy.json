@@ -1505,6 +1505,8 @@
   "modules.desc.wemposclaude": "Պատասխանում է, երբ նշում են։ Նշված տեքստը գնում է Cloudflare Workers AI։",
   "modules.label.wempogpt": "WempoGPT օգնական",
   "modules.desc.wempogpt": "Պատասխանում է, երբ նշում են հանրային չաթում կամ մասնավոր DM-ում։ Որպես համատեքստ օգտագործվում է միայն այդ զրույցը։",
+  "modules.label.clefSorter": "Clef-flash նախնական տեսակավորում",
+  "modules.desc.clefSorter": "Clef-flash-ը լուռ տեսակավորում է նոր գրառումներն ու հաղորդագրությունները հնարավոր սպամի կամ վիրավորանքի համար և վստահ դեպքերն ուղարկում է AutoMod-ի հերթ։ Ինքնուրույն երբեք ոչինչ չի անում։",
   "modules.label.translate": "Ինքնաշխատ թարգմանել գրառումները",
   "modules.desc.translate": "Այլ լեզվով գրառումները ցուցադրվում են քո լեզվով՝ բնօրինակի կոճակով։ Տեքստը գնում է Cloudflare Workers AI։",
   "modules.desc.checklist": "[ ] / [x] գրառման մեջ դառնում են նշավանդակներ։",

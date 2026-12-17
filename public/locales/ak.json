@@ -1505,6 +1505,8 @@
   "modules.desc.wemposclaude": "Ɛma mmuae bere a wɔde ne din to so. Nsɛm no kɔ Cloudflare Workers AI.",
   "modules.label.wempogpt": "WempoGPT boafo",
   "modules.desc.wempogpt": "Ɛma mmuae bere a wɔde ne din to so wɔ nkɔmmɔ a obiara hu anaa DM a ɛyɛ kokoam mu. Nkɔmmɔ no nko ara na ɛde di dwuma.",
+  "modules.label.clefSorter": "Clef-flash nhyehyɛe a edi kan",
+  "modules.desc.clefSorter": "Clef-flash hwɛ nsɛm foforo ne nkrasɛm sɛ spam anaa atenka wom a, na ɛde nea ɛda adi pefee kɔ AutoMod nhyehyɛe mu. Ɛnyɛ biribiara ankasa.",
   "modules.label.translate": "Kyerɛ nkrataa ase ankasa",
   "modules.desc.translate": "Nkrataa a ɛwɔ kasa foforo mu bɛda adi wɔ wo kasa mu. Nkyerɛwee no kɔ Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] wɔ post mu yɛ adaka a wobɛtumi akyerɛw so.",

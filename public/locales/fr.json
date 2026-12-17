@@ -1505,6 +1505,8 @@
   "modules.desc.wemposclaude": "Répond quand on le mentionne. Le texte qui le mentionne est envoyé à Cloudflare Workers AI.",
   "modules.label.wempogpt": "Assistant WempoGPT",
   "modules.desc.wempogpt": "Répond quand on le mentionne dans le chat public ou dans un DM privé. Seule cette conversation sert de contexte.",
+  "modules.label.clefSorter": "Premier tri par Clef-flash",
+  "modules.desc.clefSorter": "Clef-flash trie discrètement les nouveaux messages et publications pour repérer un éventuel spam ou abus, et envoie les cas sûrs dans la file d'AutoMod. Il n'agit jamais tout seul.",
   "modules.label.translate": "Traduire les messages automatiquement",
   "modules.desc.translate": "Les messages dans une autre langue s'affichent dans la tienne, avec un bouton pour l'original. Le texte part chez Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] dans un message deviennent des cases à cocher.",

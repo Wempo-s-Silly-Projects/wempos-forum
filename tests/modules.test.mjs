@@ -45,7 +45,7 @@ const MAPPED = {
   "chat": MODULE_ON, "polls": MODULE_ON, "wall": MODULE_ON, "fun": MODULE_ON,
   "saturday-fools": MODULE_ON, "link-previews": MODULE_ON, "embeds": MODULE_ON,
   // New modules ship off (the default-off rule); the owner turns them on.
-  "search": MODULE_OFF, "wemposclaude": MODULE_OFF, "wempogpt": MODULE_OFF,
+  "search": MODULE_OFF, "wemposclaude": MODULE_OFF, "wempogpt": MODULE_OFF, "clef-sorter": MODULE_OFF,
   // Owner ask 2026-12-15 ("make it translate posts automatically"): it
   // replaces read aloud, so it is on wherever the AI binding is set up.
   "translate": MODULE_ON,
@@ -140,6 +140,7 @@ test("production wrangler.toml vars resolve exactly today's behaviour", () => {
   expected.search = false;
   expected.wemposclaude = false;
   expected.wempogpt = false;
+  expected["clef-sorter"] = false;
   // Translation needs the AI binding (a binding, not a var): off here.
   expected.translate = false;
   for (const id of ["discourse-details", "footnote", "discourse-local-dates", "checklist", "discourse-graphviz", "banner", "welcome", "unlist", "pin-options", "featured-link", "suggested-topics", "fast-edit", "about", "permalinks", "screened-urls", "dsa-reporting", "post-notices", "composer-messages", "top-menu", "discourse-cakeday"]) expected[id] = false;
@@ -151,7 +152,7 @@ test("a fresh self-hosted copy (no vars): opt-in modules stay off, the rest on",
   assert.deepEqual(enabled({}), {
     "automod": false, "analytics": false, "web-vitals": true, "captcha": true, "chat": true,
     "polls": true, "wall": true, "fun": true, "saturday-fools": false, "link-previews": true, "embeds": true,
-    "search": false, "wemposclaude": false, "wempogpt": false, "translate": false,
+    "search": false, "wemposclaude": false, "wempogpt": false, "clef-sorter": false, "translate": false,
     "discourse-details": false, "footnote": false, "discourse-local-dates": false, "checklist": false, "discourse-graphviz": false, "banner": false, "welcome": false, "unlist": false, "pin-options": false, "featured-link": false, "suggested-topics": false, "fast-edit": false, "about": false, "permalinks": false, "screened-urls": false, "dsa-reporting": false, "post-notices": false, "composer-messages": false, "top-menu": false, "discourse-cakeday": false,
     "emoji-picker": true,
   });
@@ -160,6 +161,9 @@ test("a fresh self-hosted copy (no vars): opt-in modules stay off, the rest on",
   assert.equal(states({}, { search: true }).get("search").reason, "setup");
   assert.equal(states({}, { wempogpt: true }).get("wempogpt").reason, "setup");
   assert.equal(states({ AI: { run() {} } }, { wempogpt: true }).get("wempogpt").enabled, true);
+  // The Clef-flash sorter is WempoGPT's first pass: it needs WempoGPT on too.
+  assert.equal(states({ AI: { run() {} } }, { "clef-sorter": true }).get("clef-sorter").reason, "dep");
+  assert.equal(states({ AI: { run() {} } }, { "clef-sorter": true, wempogpt: true }).get("clef-sorter").enabled, true);
   assert.equal(states({ SEARCH_DB: {} }, { search: true }).get("search").enabled, true);
   assert.equal(reasons.get("automod").reason, "env");
   assert.equal(reasons.get("chat").reason, "default");

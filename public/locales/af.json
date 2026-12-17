@@ -1505,6 +1505,8 @@
   "modules.desc.wemposclaude": "Antwoord wanneer dit gemerk word. Gemerkte teks gaan na Cloudflare Workers AI.",
   "modules.label.wempogpt": "WempoGPT-assistent",
   "modules.desc.wempogpt": "Antwoord wanneer dit in die openbare klets of 'n privaat DM gemerk word. Slegs daardie gesprek word as konteks gebruik.",
+  "modules.label.clefSorter": "Clef-flash eerste sortering",
+  "modules.desc.clefSorter": "Clef-flash sorteer nuwe plasings en boodskappe stilletjies vir moontlike spam of misbruik en stuur sekere treffers na die AutoMod-tou. Dit tree nooit self op nie.",
   "modules.label.translate": "Vertaal plasings outomaties",
   "modules.desc.translate": "Plasings in 'n ander taal verskyn in joune, met 'n knoppie vir die oorspronklike. Die teks gaan na Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] in 'n plasing word merkblokkies.",

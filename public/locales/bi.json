@@ -1505,6 +1505,8 @@
   "modules.desc.wemposclaude": "Hem i ansa taem yu tagem hem. Toktok ia i go long Cloudflare Workers AI.",
   "modules.label.wempogpt": "WempoGPT asistan",
   "modules.desc.wempogpt": "Hem i ansa taem yu tagem hem long jat blong evriwan o long wan praevet DM. Hem i yusum toktok ia nomo.",
+  "modules.label.clefSorter": "Clef-flash fas sotem",
+  "modules.desc.clefSorter": "Clef-flash i stap jekem ol niu post mo mesej long spam o rabis toktok, mo i sanem ol klia wan i go long AutoMod laen. Hem i no save mekem wan samting hem wan.",
   "modules.label.translate": "Tanislatem ol pos otomatik",
   "modules.desc.translate": "Ol pos long narafala lanwis oli soem long lanwis blong yu, wetem wan baten blong luk orijinal. Ol toktok oli go long Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] long wan post i kam ol smol bokis blong maakem.",

@@ -56,6 +56,7 @@ import { canViewPost } from "./core/visibility.ts";
 import { syncSearchPosts } from "./search-index.ts";
 import { scheduleWemposClaude } from "./wemposclaude.ts";
 import { scheduleWemposClaudeAutoModReview } from "./automod.ts";
+import { scheduleClefSort } from "./ai/clef-sorter.ts";
 import { scheduleScreenPost } from "./screened-urls.ts";
 import { attachPostNotices, scheduleAutoNotice } from "./post-notices.ts";
 import { assertSlowModeAllows, withSlowModeGuard } from "./admin-tools.ts";
@@ -257,6 +258,7 @@ export async function handleReplyCreateRoute(request, env, url, path, method) {
     // wemposclaude module: a tag answers detached, after the write.
     scheduleWemposClaude(env, request, { kind: "post", id: replyId, body: message });
     scheduleWemposClaudeAutoModReview(env, request, { kind: "post", id: replyId });
+    scheduleClefSort(env, request, { kind: "post", id: replyId });
     scheduleScreenPost(env, request, { postId: replyId, body: message });
     await scheduleAutoNotice(env, request, { postId: replyId, authorId: session.user.id });
     return json({ id: replyId }, 201);

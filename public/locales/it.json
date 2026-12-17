@@ -1505,6 +1505,8 @@
   "modules.desc.wemposclaude": "Risponde quando viene menzionato. Il testo con la menzione va a Cloudflare Workers AI.",
   "modules.label.wempogpt": "Assistente WempoGPT",
   "modules.desc.wempogpt": "Risponde quando viene menzionato nella chat pubblica o in un DM privato. Solo quella conversazione viene usata come contesto.",
+  "modules.label.clefSorter": "Prima selezione con Clef-flash",
+  "modules.desc.clefSorter": "Clef-flash smista in silenzio i nuovi post e messaggi per possibile spam o abusi e manda i casi sicuri nella coda di AutoMod. Non agisce mai da solo.",
   "modules.label.translate": "Traduci i post automaticamente",
   "modules.desc.translate": "I post in un'altra lingua compaiono nella tua, con un pulsante per l'originale. Il testo va a Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] in un post diventano caselle di spunta.",

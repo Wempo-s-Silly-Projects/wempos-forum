@@ -1505,6 +1505,8 @@
   "modules.desc.wemposclaude": "يجيب عند الإشارة إليه. يُرسَل النص المُشار فيه إلى Cloudflare Workers AI.",
   "modules.label.wempogpt": "مساعد WempoGPT",
   "modules.desc.wempogpt": "يجيب عند الإشارة إليه في الدردشة العامة أو في رسالة خاصة. تُستخدم تلك المحادثة وحدها كسياق.",
+  "modules.label.clefSorter": "فرز أولي بواسطة Clef-flash",
+  "modules.desc.clefSorter": "يفرز Clef-flash المنشورات والرسائل الجديدة بهدوء بحثًا عن رسائل مزعجة أو إساءة، ويرسل النتائج المؤكدة إلى قائمة AutoMod. لا يتخذ أي إجراء بنفسه أبدًا.",
   "modules.label.translate": "ترجمة المنشورات تلقائيًا",
   "modules.desc.translate": "تظهر المنشورات المكتوبة بلغة أخرى بلغتك، مع زر لعرض الأصل. يُرسَل النص إلى Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] في المنشور تتحول إلى مربعات اختيار.",

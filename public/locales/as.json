@@ -1505,6 +1505,8 @@
   "modules.desc.wemposclaude": "উল্লেখ কৰিলে উত্তৰ দিয়ে। উল্লেখ থকা পাঠ Cloudflare Workers AI লৈ যায়।",
   "modules.label.wempogpt": "WempoGPT সহায়ক",
   "modules.desc.wempogpt": "ৰাজহুৱা চেট বা ব্যক্তিগত DM-ত উল্লেখ কৰিলে উত্তৰ দিয়ে। কেৱল সেই কথোপকথনটোহে প্ৰসংগ হিচাপে ব্যৱহাৰ হয়।",
+  "modules.label.clefSorter": "Clef-flash প্ৰথম পৰ্যায়ৰ বাছনি",
+  "modules.desc.clefSorter": "Clef-flash-এ নতুন পোষ্ট আৰু বাৰ্তাসমূহ স্পাম বা অপব্যৱহাৰৰ বাবে নিমাতে বাছি লয় আৰু নিশ্চিত ফলাফল AutoMod শাৰীলৈ পঠায়। ই নিজে কেতিয়াও কোনো পদক্ষেপ নলয়।",
   "modules.label.translate": "পোষ্টসমূহ স্বয়ংক্ৰিয়ভাৱে অনুবাদ কৰক",
   "modules.desc.translate": "আন ভাষাৰ পোষ্ট আপোনাৰ ভাষাত দেখুওৱা হয়, মূলটোৰ বাবে এটা বুটাম থাকে। লিখনিটো Cloudflare Workers AI লৈ যায়।",
   "modules.desc.checklist": "[ ] / [x] পোষ্টত চেকবক্স হৈ পৰে।",

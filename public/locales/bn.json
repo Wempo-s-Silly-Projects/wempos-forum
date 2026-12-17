@@ -1505,6 +1505,8 @@
   "modules.desc.wemposclaude": "ট্যাগ করলে উত্তর দেয়। ট্যাগ করা লেখা Cloudflare Workers AI-তে যায়।",
   "modules.label.wempogpt": "WempoGPT সহকারী",
   "modules.desc.wempogpt": "পাবলিক চ্যাট বা ব্যক্তিগত DM-এ ট্যাগ করলে উত্তর দেয়। শুধু সেই কথোপকথনটিই প্রসঙ্গ হিসেবে ব্যবহার হয়।",
+  "modules.label.clefSorter": "Clef-flash প্রাথমিক বাছাই",
+  "modules.desc.clefSorter": "Clef-flash নতুন পোস্ট ও মেসেজ চুপচাপ স্প্যাম বা অপমানের জন্য বাছাই করে, আর নিশ্চিত ফলগুলো AutoMod সারিতে পাঠায়। নিজে থেকে কখনো কিছু করে না।",
   "modules.label.translate": "পোস্ট স্বয়ংক্রিয়ভাবে অনুবাদ করো",
   "modules.desc.translate": "অন্য ভাষার পোস্ট তোমার ভাষায় দেখানো হয়, মূলটি দেখার জন্য একটি বোতাম থাকে। লেখাটি Cloudflare Workers AI-তে যায়।",
   "modules.desc.checklist": "[ ] / [x] পোস্টে চেকবক্স হয়ে যায়।",

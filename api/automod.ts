@@ -442,7 +442,7 @@ function parseAiReview(result) {
   }
 }
 
-async function loadAiReviewTarget(env, kind, id) {
+export async function loadAiReviewTarget(env, kind, id) {
   if (kind === "post") {
     return env.FORUM_DB.prepare(
       "SELECT p.id, p.body, p.author_id, u.username, u.role, " +
@@ -460,6 +460,16 @@ async function loadAiReviewTarget(env, kind, id) {
   return null;
 }
 
+// Shared by every AI review (WemposClaude's and the Clef-flash first pass):
+// staff and the AI bots are never reviewed, and only what an anonymous
+// reader can see (row, parent and root public; no active ban on any of
+// their authors) is eligible: the visibility law.
+export function aiReviewEligible(row) {
+  return Boolean(row) && !isStaffRole(row.role) &&
+    !AI_AGENT_USERNAMES.has(String(row.username ?? "").toLowerCase()) &&
+    Number(row.publicly_visible) === 1;
+}
+
 // Internal AutoMod review is a WemposClaude responsibility, not a second
 // assistant or external runner. It only creates a staff-visible report for
 // high-confidence findings; staff retain the decision to hide or ban.
@@ -472,11 +482,7 @@ export async function runWemposClaudeAutoModReview(env, request, source) {
   if (env?.AUTOMOD_ENABLED !== "true" || typeof env.AI?.run !== "function" ||
     !(await isModuleOn(env, "wemposclaude", request))) return "off";
   const row = await loadAiReviewTarget(env, kind, id);
-  if (!row || isStaffRole(row.role) ||
-    AI_AGENT_USERNAMES.has(String(row.username ?? "").toLowerCase()) ||
-    // Visibility law: only what an anonymous reader can see (row, parent and
-    // root public; no active ban on any of their authors) is reviewed.
-    Number(row.publicly_visible) !== 1) return "not-eligible";
+  if (!aiReviewEligible(row)) return "not-eligible";
   const authorId = Number(row.author_id);
   const day = Math.floor(nowSeconds() / 86400);
   // Negative source ids reserve a separate idempotency namespace in the

@@ -1505,6 +1505,8 @@
   "modules.desc.wemposclaude": "Imayankha mukaitchula. Mawu otchulidwawo amapita ku Cloudflare Workers AI.",
   "modules.label.wempogpt": "Wothandiza WempoGPT",
   "modules.desc.wempogpt": "Imayankha mukaitchula pa macheza a anthu onse kapena mu DM yachinsinsi. Imagwiritsa ntchito macheza amenewo okha.",
+  "modules.label.clefSorter": "Kusankha koyamba kwa Clef-flash",
+  "modules.desc.clefSorter": "Clef-flash imasankha mwakachetechete zolemba ndi mauthenga atsopano kuti iwone spam kapena chipongwe, ndipo imatumiza zotsimikizika ku mzere wa AutoMod. Siimachita kanthu yokha.",
   "modules.label.translate": "Masulirani zolemba zokha",
   "modules.desc.translate": "Zolemba za chilankhulo china zimaoneka m'chilankhulo chanu, ndi batani loonera choyambirira. Mawuwo amapita ku Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] mu positi zimasanduka mabokosi osankha.",

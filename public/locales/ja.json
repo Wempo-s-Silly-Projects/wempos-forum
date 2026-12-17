@@ -1505,6 +1505,8 @@
   "modules.desc.wemposclaude": "タグ付けされると返信します。タグを含む文章は Cloudflare Workers AI に送られます。",
   "modules.label.wempogpt": "WempoGPT アシスタント",
   "modules.desc.wempogpt": "公開チャットや個別の DM でタグ付けされると返信します。文脈として使うのはそのやり取りだけです。",
+  "modules.label.clefSorter": "Clef-flash による一次仕分け",
+  "modules.desc.clefSorter": "Clef-flash が新しい投稿やメッセージをこっそり仕分けて、スパムや嫌がらせの可能性が高いものだけを AutoMod のキューに送ります。自分で何かを実行することはありません。",
   "modules.label.translate": "投稿を自動翻訳",
   "modules.desc.translate": "ほかの言語の投稿があなたの言語で表示され、原文を見るボタンも付きます。テキストは Cloudflare Workers AI に送られます。",
   "modules.desc.checklist": "[ ] / [x] は投稿の中でチェックボックスになります。",

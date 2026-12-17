@@ -1505,6 +1505,8 @@
   "modules.desc.wemposclaude": "Vastab, kui teda märgitakse. Märgitud tekst saadetakse Cloudflare Workers AI-le.",
   "modules.label.wempogpt": "WempoGPT abiline",
   "modules.desc.wempogpt": "Vastab, kui teda märgitakse avalikus vestluses või privaatses DM-is. Kontekstina kasutatakse ainult seda vestlust.",
+  "modules.label.clefSorter": "Clef-flashi eelsorteerimine",
+  "modules.desc.clefSorter": "Clef-flash sorteerib vaikselt uusi postitusi ja sõnumeid võimaliku rämpsposti või solvangute suhtes ning saadab kindlad leiud AutoModi järjekorda. Ise ei tee see kunagi midagi.",
   "modules.label.translate": "Tõlgi postitused automaatselt",
   "modules.desc.translate": "Teises keeles postitused näidatakse sinu keeles, originaali jaoks on nupp. Tekst läheb Cloudflare Workers AI-le.",
   "modules.desc.checklist": "[ ] / [x] postituses muutuvad märkeruutudeks.",

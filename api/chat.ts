@@ -44,6 +44,7 @@ import { DM_THREAD_LIST_LIMIT } from "../constants.ts";
 import { dmReactionsForPage } from "./dm-reactions.ts";
 import { scheduleAiMentionReplies } from "./ai/mention-replies.ts";
 import { scheduleWemposClaudeAutoModReview } from "./automod.ts";
+import { scheduleClefSort } from "./ai/clef-sorter.ts";
 
 // Lobby stream (old-ui-return lane): the retired public "Let's chat" surface
 // that rode migration 0032's chat_messages table comes back with the old UI —
@@ -598,6 +599,7 @@ async function handleLobbyChatCreateRoute(request, env, url, path, method) {
   // Both in-house assistants answer only when explicitly mentioned.
   if (row) scheduleAiMentionReplies(env, request, { kind: "chat", id: Number(row.id), body: row.body });
   if (row) scheduleWemposClaudeAutoModReview(env, request, { kind: "chat", id: Number(row.id) });
+  if (row) scheduleClefSort(env, request, { kind: "chat", id: Number(row.id) });
   return json({ message: publicChatMessage(row) }, 201);
 }
 

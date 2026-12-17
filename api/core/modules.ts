@@ -134,6 +134,14 @@ export const MODULES = Object.freeze([
     id: "wempogpt", category: "ai", labelKey: "modules.label.wempogpt", descriptionKey: "modules.desc.wempogpt",
     default: MODULE_OFF, setupDone: (env) => typeof env.AI?.run === "function",
   }),
+  // WempoGPT's Clef-flash first-pass sorter (api/ai/clef-sorter.ts, beta
+  // trial 2026-12-17): sorts new public posts and chatroom messages into
+  // fine / spam / abuse and only ever files AutoMod reports. New, so off.
+  entry({
+    id: "clef-sorter", category: "ai", labelKey: "modules.label.clefSorter", descriptionKey: "modules.desc.clefSorter",
+    default: MODULE_OFF, deps: Object.freeze(["wempogpt"]),
+    setupDone: (env) => typeof env.AI?.run === "function",
+  }),
   // Auto-translated posts (api/post-translations.ts, owner ask 2026-12-15):
   // posts in another language show in the reader's, with a "show original"
   // toggle, through Workers AI's m2m100 on the same AI binding. On by owner

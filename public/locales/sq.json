@@ -1505,6 +1505,8 @@
   "modules.desc.wemposclaude": "Përgjigjet kur e etiketoni. Teksti i etiketuar shkon te Cloudflare Workers AI.",
   "modules.label.wempogpt": "Asistenti WempoGPT",
   "modules.desc.wempogpt": "Përgjigjet kur e etiketoni në bisedën publike ose në një DM privat. Si kontekst përdoret vetëm ajo bisedë.",
+  "modules.label.clefSorter": "Renditja e parë me Clef-flash",
+  "modules.desc.clefSorter": "Clef-flash i rendit në heshtje postimet dhe mesazhet e reja për spam ose abuzim të mundshëm dhe i dërgon rastet e sigurta në radhën e AutoMod. Nuk vepron kurrë vetë.",
   "modules.label.translate": "Përkthe postimet automatikisht",
   "modules.desc.translate": "Postimet në një gjuhë tjetër shfaqen në tënden, me një buton për origjinalin. Teksti shkon te Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] në një postim bëhen kuti për t'u shënuar.",

@@ -1505,6 +1505,8 @@
   "modules.desc.wemposclaude": "Respon quan se l'esmenta. El text esmentat s'envia a Cloudflare Workers AI.",
   "modules.label.wempogpt": "Assistent WempoGPT",
   "modules.desc.wempogpt": "Respon quan se l'esmenta al xat públic o en un DM privat. Només s'utilitza aquella conversa com a context.",
+  "modules.label.clefSorter": "Primera classificació amb Clef-flash",
+  "modules.desc.clefSorter": "Clef-flash classifica en silenci les publicacions i missatges nous per si són brossa o abús, i envia els casos clars a la cua d'AutoMod. Mai no actua pel seu compte.",
   "modules.label.translate": "Tradueix les publicacions automàticament",
   "modules.desc.translate": "Les publicacions en una altra llengua es mostren en la teva, amb un botó per a l'original. El text va a Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] en una publicació es converteixen en caselles.",

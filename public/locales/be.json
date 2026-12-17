@@ -1505,6 +1505,8 @@
   "modules.desc.wemposclaude": "Адказвае, калі яго пазначаюць. Тэкст з пазнакай ідзе ў Cloudflare Workers AI.",
   "modules.label.wempogpt": "Памочнік WempoGPT",
   "modules.desc.wempogpt": "Адказвае, калі яго пазначаюць у агульным чаце або асабістым DM. Як кантэкст выкарыстоўваецца толькі тая размова.",
+  "modules.label.clefSorter": "Першасная сартыроўка Clef-flash",
+  "modules.desc.clefSorter": "Clef-flash ціха сартуе новыя допісы і паведамленні на магчымы спам ці абразы і адпраўляе ўпэўненыя вынікі ў чаргу AutoMod. Сам ён ніколі нічога не робіць.",
   "modules.label.translate": "Аўтаматычна перакладаць допісы",
   "modules.desc.translate": "Допісы на іншай мове паказваюцца на тваёй, з кнопкай для арыгінала. Тэкст адпраўляецца ў Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] у допісе становяцца сцяжкамі.",

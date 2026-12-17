@@ -1505,6 +1505,8 @@
   "modules.desc.wemposclaude": "Menjawab apabila ditag. Teks yang ditag dihantar ke Cloudflare Workers AI.",
   "modules.label.wempogpt": "Pembantu WempoGPT",
   "modules.desc.wempogpt": "Menjawab apabila ditag dalam sembang awam atau DM peribadi. Hanya perbualan itu digunakan sebagai konteks.",
+  "modules.label.clefSorter": "Isihan awal Clef-flash",
+  "modules.desc.clefSorter": "Clef-flash menyusun hantaran dan mesej baharu secara senyap untuk kemungkinan spam atau penyalahgunaan, lalu menghantar dapatan yang pasti ke baris gilir AutoMod. Ia tidak pernah bertindak sendiri.",
   "modules.label.translate": "Terjemah siaran secara automatik",
   "modules.desc.translate": "Siaran dalam bahasa lain dipaparkan dalam bahasa anda, dengan butang untuk teks asal. Teks dihantar ke Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] dalam hantaran menjadi kotak semak.",

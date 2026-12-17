@@ -1505,6 +1505,8 @@
   "modules.desc.wemposclaude": "Ow korthybi pan vydh tagys. Tekst tagys a dhe Cloudflare Workers AI.",
   "modules.label.wempogpt": "Gweresor WempoGPT",
   "modules.desc.wempogpt": "Ow korthybi pan vydh tagys y'n keskows poblek po yn DM privedh. Yn unnik an keskows na a vydh devnydhys avel kettestenn.",
+  "modules.label.clefSorter": "Kynsa didhol gans Clef-flash",
+  "modules.desc.clefSorter": "Clef-flash a dhidhol yn kosel postow ha messajys nowydh rag spam po tebelgows, hag a dhannvon an re sur dhe lost AutoMod. Ny wra travydh y honan nevra.",
   "modules.label.translate": "Treylya postow yn awtomatek",
   "modules.desc.translate": "Postow yn yeth aral a vydh diskwedhys y'th yeth jy, gans boton rag an derowel. An tekst a wra mos dhe Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] yn post a dhe ha bos boksow checkya.",
