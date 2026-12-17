@@ -35,6 +35,7 @@
 //
 // llms.txt is static: branding (name/tagline), the boards and the public
 // documents. It never reads a post or a member.
+import { forumDb } from "./core/forum-db.ts";
 import { FEED_PAGE_SIZE } from "../constants.ts";
 import { BOARD_VALUES } from "./boards.ts";
 import { readBranding } from "./branding.ts";
@@ -98,7 +99,7 @@ function itemXml(row: Record<string, unknown>, origin: string): string {
 }
 
 async function publicRoots(env: Env, board: string | null | undefined): Promise<Record<string, unknown>[]> {
-  const statement = env.FORUM_DB.prepare(feedSql(Boolean(board)));
+  const statement = forumDb(env).prepare(feedSql(Boolean(board)));
   const bound = board ? statement.bind(board, FEED_PAGE_SIZE) : statement.bind(FEED_PAGE_SIZE);
   return (await bound.all<Record<string, unknown>>()).results || [];
 }
@@ -161,7 +162,7 @@ export async function handleFeeds(request: Request, env: Env, path: string) {
   if (path !== "/feed.xml" && !boardMatch) return null;
   const board = boardMatch ? boardMatch[1] : null;
   if (board && !BOARD_VALUES.includes(board)) return plain(request, 404, "couldn't find that.\n");
-  if (!env.FORUM_DB) return plain(request, 503, "The forum database is not configured.\n", "no-store");
+  if (!forumDb(env)) return plain(request, 503, "The forum database is not configured.\n", "no-store");
   const feed = await edgeCachedText(request, path, () => buildFeed(env, origin, board));
   return cachedDocument(request, feed, RSS_TYPE, FEED_CACHE);
 }

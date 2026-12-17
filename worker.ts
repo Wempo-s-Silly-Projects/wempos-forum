@@ -18,6 +18,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
+import { forumDb } from "./api/core/forum-db.ts";
 import { HttpError, json, secureResponse, securityHeaders, unconditional } from "./api/core/http.ts";
 import { sealLegacyTotpSecrets } from "./api/core/totp-secret-box.ts";
 import { STATIC_HTML_PAGES } from "./constants.ts";
@@ -321,7 +322,7 @@ async function routeApi(request: Request, env: Env, ctx: ExecutionContext): Prom
   const url = new URL(request.url);
   const path = url.pathname;
   const method = request.method.toUpperCase();
-  if (!env.FORUM_DB) throw new HttpError(503, "the forum database is not configured");
+  if (!forumDb(env)) throw new HttpError(503, "the forum database is not configured");
 
   await ensureFilterWords(env);
   await gateModulePath(request, env, path);
@@ -333,13 +334,13 @@ async function routeApi(request: Request, env: Env, ctx: ExecutionContext): Prom
 }
 
 async function applicationHealthCheck(env: Env) {
-  if (!env.FORUM_DB || !env.ASSETS) return false;
+  if (!forumDb(env) || !env.ASSETS) return false;
   try {
-    const db = await env.FORUM_DB.prepare("SELECT 1 AS ok").first();
+    const db = await forumDb(env).prepare("SELECT 1 AS ok").first();
     if (Number(db?.ok) !== 1) return false;
 
-    await env.FORUM_DB.prepare("SELECT key, value FROM site_settings LIMIT 1").first();
-    await env.FORUM_DB.prepare("SELECT id FROM users LIMIT 1").first();
+    await forumDb(env).prepare("SELECT key, value FROM site_settings LIMIT 1").first();
+    await forumDb(env).prepare("SELECT id FROM users LIMIT 1").first();
 
     const checkAsset = async (path: string, expectedType: string): Promise<boolean> => {
       const response = await env.ASSETS.fetch(new Request(new URL(path, "https://health.internal")));

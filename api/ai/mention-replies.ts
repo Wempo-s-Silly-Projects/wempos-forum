@@ -22,6 +22,7 @@
 // The bot accounts are message authors, never synthetic DM participants.
 // Every private read is scoped to the one conversation containing the
 // triggering message, and both assistants must pass the same block checks.
+import { forumDb, type ForumDb } from "../core/forum-db.ts";
 import {
   WEMPOGPT_USERNAME, WEMPOGPT_DAILY_GLOBAL_CAP, WEMPOGPT_DAILY_MEMBER_CAP,
   WEMPOSCLAUDE_USERNAME, WEMPOSCLAUDE_MAX_INPUT_CHARS,
@@ -90,7 +91,7 @@ function cleanReply(env: Env, value: string, kind: Kind): string {
   return cleaned;
 }
 
-async function loadAgent(db: D1Database, agent: Agent): Promise<Bot | null> {
+async function loadAgent(db: ForumDb, agent: Agent): Promise<Bot | null> {
   const row = await db.prepare(
     "SELECT u.id, u.username, " + ACTIVE_BAN_SQL("u.id") + " AS banned " +
     "FROM users u WHERE u.username_key = ? LIMIT 1",
@@ -100,7 +101,7 @@ async function loadAgent(db: D1Database, agent: Agent): Promise<Bot | null> {
 }
 
 async function loadPrivateSource(env: Env, kind: Kind, id: number, agent: Bot): Promise<PrivateSource | null> {
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   if (kind === "dm") {
     const source = await db.prepare(
       "SELECT m.id, m.thread_id AS conversation_id, m.user_id AS author_id, m.body, " +
@@ -164,7 +165,7 @@ const hiddenFromRecipientsSql = (column: string): string =>
   "(bk2.blocker_id = r.value AND bk2.blocked_id = " + column + ") OR " +
   "(bk2.blocked_id = r.value AND bk2.blocker_id = " + column + "))";
 
-async function conversationHistory(db: D1Database, kind: Kind, source: PrivateSource, botId: number): Promise<Row[]> {
+async function conversationHistory(db: ForumDb, kind: Kind, source: PrivateSource, botId: number): Promise<Row[]> {
   const recipients = JSON.stringify((source.members || []).map(Number));
   if (kind === "chat") {
     return (await db.prepare(
@@ -234,12 +235,12 @@ async function claimReply(env: Env, request: Request, agent: Agent, kind: Kind, 
       day, agent.key, day, globalCap, day, requesterId, agent.key, day, requesterId, memberCap]
     : [kind, Number(source.id), agent.key, requesterId, day,
       day, agent.key, globalCap, day, requesterId, agent.key, memberCap];
-  const result = await env.FORUM_DB.prepare(claimSql).bind(...claimBinds).run();
+  const result = await forumDb(env).prepare(claimSql).bind(...claimBinds).run();
   return Number(result?.meta?.changes) === 1;
 }
 
 async function writePrivateReply(env: Env, agent: Bot, kind: Kind, source: PrivateSource, body: string): Promise<boolean> {
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   const now = nowSeconds();
   if (kind === "dm") {
     // The assistant is not a thread participant. Both real participants see
@@ -274,14 +275,14 @@ async function writePrivateReply(env: Env, agent: Bot, kind: Kind, source: Priva
 async function runOne(env: Env, request: Request, kind: Kind, id: number, agent: Agent): Promise<string> {
   if (typeof env?.AI?.run !== "function") return "unavailable";
   if (!(await isModuleOn(env, agent.key, request))) return "off";
-  const bot = await loadAgent(env.FORUM_DB, agent);
+  const bot = await loadAgent(forumDb(env), agent);
   if (!bot) return "no-agent";
   const source = await loadPrivateSource(env, kind, id, bot);
   if (!source) return "not-visible";
   // Free AI quota spent or blocked: skip before claiming, so the caps stay intact.
   if (await aiRestingUntil(env)) return "resting";
   if (!await claimReply(env, request, agent, kind, source)) return "capped";
-  const history = await conversationHistory(env.FORUM_DB, kind, source, bot.id);
+  const history = await conversationHistory(forumDb(env), kind, source, bot.id);
   const result = await runAiProfile(env, agent.profile, modelMessages(agent, history));
   await ensureFilterWords(env);
   const reply = cleanReply(env, outputText(result), kind);
@@ -290,7 +291,7 @@ async function runOne(env: Env, request: Request, kind: Kind, id: number, agent:
   // inference: an off switch, ban, block, leave or membership change during
   // model execution must prevent the delayed send.
   if (!(await isModuleOn(env, agent.key, request))) return "off";
-  const currentBot = await loadAgent(env.FORUM_DB, agent);
+  const currentBot = await loadAgent(forumDb(env), agent);
   if (!currentBot) return "no-agent";
   const current = await loadPrivateSource(env, kind, id, currentBot);
   if (!current) return "not-visible";

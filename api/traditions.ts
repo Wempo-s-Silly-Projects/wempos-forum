@@ -29,6 +29,7 @@
 // off even for staff and the author — these are public surfaces), no author
 // with an active ban (read-time), and block pairs dropped both ways for
 // signed-in members (staff bypass, like every feed list).
+import { forumDb } from "./core/forum-db.ts";
 import { attachmentRowsForView } from "./attachments.ts";
 import { readSession, type SessionUser } from "./core/auth.ts";
 import { viewerBlockFilterSql } from "./core/blocks.ts";
@@ -64,7 +65,7 @@ export function visibleRootSql(viewer: SessionUser | null): { sql: string; value
 
 export async function showcaseGallery(env: Env, viewer: SessionUser | null) {
   const visible = visibleRootSql(viewer);
-  const rows = (await env.FORUM_DB.prepare(
+  const rows = (await forumDb(env).prepare(
     "SELECT p.id, p.body, p.created_at, u.username FROM posts p JOIN users u ON u.id = p.author_id WHERE " +
     visible.sql + "AND p.board = ? AND EXISTS (SELECT 1 FROM attachments a WHERE a.post_id = p.id " +
     "AND a.status = 'approved' AND NOT EXISTS (SELECT 1 FROM revoked_attachment_hashes rh WHERE rh.hash = a.hash)) " +
@@ -73,7 +74,7 @@ export async function showcaseGallery(env: Env, viewer: SessionUser | null) {
   if (!rows.length) return [];
   // Anonymous view: approved rows only, with the shared revocation and
   // byte-existence filters — a tile never points at an image that 404s.
-  const images = await attachmentRowsForView(env.FORUM_DB, rows.map((row) => Number(row.id)), null);
+  const images = await attachmentRowsForView(forumDb(env), rows.map((row) => Number(row.id)), null);
   return rows.flatMap((row) => {
     const cover = (images.get(Number(row.id)) || []).find((image: Record<string, unknown>) => image.status === "approved");
     if (!cover) return [];

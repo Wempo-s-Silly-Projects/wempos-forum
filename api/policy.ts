@@ -27,6 +27,7 @@
 // see the post (CVE-2026-26207) and only staff can make, bump or stop a
 // policy (CVE-2026-29072). No groups, no revoke, no reminders.
 // Off by default (the "discourse-policy" module).
+import { forumDb } from "./core/forum-db.ts";
 import { assertNotBanned, readSession, requireUser } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { ERROR_CODES } from "./core/error-codes.ts";
@@ -63,13 +64,13 @@ async function readViewer(request: Request, env: Env): Promise<Viewer | null> {
 
 // The post, if this viewer may see it and it's a root post; null otherwise.
 async function visibleRoot(env: Env, postId: number, viewer: Viewer | null): Promise<PostRow | null> {
-  const row = await env.FORUM_DB.prepare(POST_SQL).bind(postId).first<PostRow>();
+  const row = await forumDb(env).prepare(POST_SQL).bind(postId).first<PostRow>();
   if (!row || row.parent_id !== null || !(await canViewPost(env, row, viewer))) return null;
   return row;
 }
 
 async function readPolicy(env: Env, postId: number): Promise<PolicyRow | null> {
-  return env.FORUM_DB.prepare("SELECT version FROM post_policies WHERE post_id = ? LIMIT 1").bind(postId).first<PolicyRow>();
+  return forumDb(env).prepare("SELECT version FROM post_policies WHERE post_id = ? LIMIT 1").bind(postId).first<PolicyRow>();
 }
 
 export async function policyState(env: Env, postId: number, viewer: Viewer | null): Promise<PolicyState> {
@@ -78,14 +79,14 @@ export async function policyState(env: Env, postId: number, viewer: Viewer | nul
   const policy = await readPolicy(env, postId);
   if (!policy) return { policy: null, canManage, canAccept };
   const version = Number(policy.version);
-  const counted = await env.FORUM_DB.prepare(
+  const counted = await forumDb(env).prepare(
     "SELECT COUNT(*) AS n, COALESCE(SUM(user_id = ?), 0) AS mine FROM policy_acceptances WHERE post_id = ? AND version = ?",
   ).bind(viewer?.id ?? 0, postId, version).first<{ n: number; mine: number }>();
   const state: NonNullable<PolicyState["policy"]> = {
     version, acceptedCount: Number(counted?.n ?? 0), accepted: Number(counted?.mine ?? 0) > 0,
   };
   if (canManage) {
-    const { results = [] } = await env.FORUM_DB.prepare(
+    const { results = [] } = await forumDb(env).prepare(
       "SELECT u.username, a.accepted_at FROM policy_acceptances a JOIN users u ON u.id = a.user_id " +
       "WHERE a.post_id = ? AND a.version = ? ORDER BY a.accepted_at DESC, a.user_id DESC LIMIT ?",
     ).bind(postId, version, MAX_POLICY_MEMBERS).all<{ username: string; accepted_at: number }>();
@@ -125,7 +126,7 @@ async function accept(request: Request, env: Env): Promise<Response> {
   const viewer = await actor(request, env, postId);
   const policy = await readPolicy(env, postId);
   if (!policy) throw new HttpError(404, "this post isn't a policy (anymore).");
-  await env.FORUM_DB.prepare(
+  await forumDb(env).prepare(
     "INSERT INTO policy_acceptances (post_id, user_id, version, accepted_at) VALUES (?, ?, ?, ?) " +
     "ON CONFLICT(post_id, user_id) DO UPDATE SET version = excluded.version, accepted_at = excluded.accepted_at",
   ).bind(postId, viewer.id, Number(policy.version), nowSeconds()).run();
@@ -137,7 +138,7 @@ async function create(request: Request, env: Env): Promise<Response> {
   const viewer = await actor(request, env, postId);
   requireStaff(viewer);
   const now = nowSeconds();
-  await env.FORUM_DB.prepare(
+  await forumDb(env).prepare(
     "INSERT INTO post_policies (post_id, version, created_by, created_at, updated_at) VALUES (?, 1, ?, ?, ?) " +
     "ON CONFLICT(post_id) DO NOTHING",
   ).bind(postId, viewer.id, now, now).run();
@@ -148,7 +149,7 @@ async function bump(request: Request, env: Env): Promise<Response> {
   const postId = await postIdFromBody(request);
   const viewer = await actor(request, env, postId);
   requireStaff(viewer);
-  const result = await env.FORUM_DB.prepare(
+  const result = await forumDb(env).prepare(
     "UPDATE post_policies SET version = version + 1, updated_at = ? WHERE post_id = ?",
   ).bind(nowSeconds(), postId).run();
   if (!result.meta?.changes) throw new HttpError(404, "this post isn't a policy (anymore).");
@@ -159,7 +160,7 @@ async function stop(request: Request, env: Env, url: URL): Promise<Response> {
   const postId = positivePostId(url.searchParams.get("post"));
   const viewer = await actor(request, env, postId);
   requireStaff(viewer);
-  await env.FORUM_DB.prepare("DELETE FROM post_policies WHERE post_id = ?").bind(postId).run();
+  await forumDb(env).prepare("DELETE FROM post_policies WHERE post_id = ?").bind(postId).run();
   return json({ policy: null, canManage: true, canAccept: true });
 }
 

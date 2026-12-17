@@ -26,6 +26,7 @@
 // block pairs (both directions, named) with the unblock control for the rows
 // they own — the profile itself is refused to pairs, so this list is the
 // only Unblock surface.
+import { forumDb } from "./core/forum-db.ts";
 import { assertNotBanned, requireSignedInRead, requireUser } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { blockPairExists } from "./core/blocks.ts";
@@ -35,7 +36,7 @@ import { unfollowPairStatement } from "./follows.ts";
 export async function handleBlockRoutes(
   request: Request, env: Env, url: URL, path: string, method: string,
 ): Promise<Response | null> {
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   const match = path.match(/^\/api\/users\/([0-9]{1,15})\/block$/);
   if (match && (method === "POST" || method === "DELETE")) {
     const session = await requireUser(request, env);

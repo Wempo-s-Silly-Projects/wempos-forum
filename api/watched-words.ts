@@ -40,6 +40,7 @@
 //   GET    /api/admin/watched-words            -> { words: [{ action, word, replacement }] }
 //   PUT    /api/admin/watched-words            { action, word, replacement? }
 //   DELETE /api/admin/watched-words?action=&word=
+import { forumDb, type ForumDb } from "./core/forum-db.ts";
 import { assertNotBanned, requireStaff } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { ERROR_CODES } from "./core/error-codes.ts";
@@ -171,7 +172,7 @@ export function swapWatched(text: string, entries: readonly WatchedWord[]): stri
   return splitProtected(text).map((part) => (part.swap ? swapPlain(part.text, entries) : part.text)).join("");
 }
 
-export async function listWatchedWords(db: D1Database): Promise<WatchedWord[]> {
+export async function listWatchedWords(db: ForumDb): Promise<WatchedWord[]> {
   const { results = [] } = await db.prepare(
     "SELECT key, value FROM site_settings WHERE key >= ? AND key < ? ORDER BY key LIMIT ?",
   ).bind(WATCHED_WORD_PREFIX, WATCHED_WORD_PREFIX + RANGE_END, MAX_WATCHED_WORDS).all<{ key: string; value: string }>();
@@ -195,7 +196,7 @@ export async function applyWatchedWords(
 ): Promise<WatchedResult> {
   const none: WatchedResult = { body, hold: false, flagged: [] };
   if (!(await isModuleOn(env, WATCHED_WORDS_MODULE, request))) return none;
-  const entries = await listWatchedWords(env.FORUM_DB);
+  const entries = await listWatchedWords(forumDb(env));
   if (!entries.length) return none;
   const wordsFor = (action: WatchedAction): string[] => entries.filter((entry) => entry.action === action).map((entry) => entry.word);
   const staff = isAdminOrOwner(user.role);
@@ -228,7 +229,7 @@ export async function flagWatchedPost(env: Env, postId: number, authorId: unknow
   if (!words.length) return false;
   try {
     const reason = ("Watched words: " + words.join(", ")).slice(0, 480);
-    const result = await env.FORUM_DB.prepare(REPORT_SQL)
+    const result = await forumDb(env).prepare(REPORT_SQL)
       .bind(postId, Number(authorId), reason, nowSeconds(), postId).run();
     return Number(result?.meta?.changes) === 1;
   } catch (error) {
@@ -266,7 +267,7 @@ async function saveWord(request: Request, env: Env): Promise<Response> {
       : `the replacement can be up to ${MAX_REPLACEMENT_CHARS} characters of plain text.`);
   }
   const rowKey = WATCHED_WORD_PREFIX + action + "." + word;
-  const result = await env.FORUM_DB.prepare(SAVE_SQL).bind(
+  const result = await forumDb(env).prepare(SAVE_SQL).bind(
     rowKey, replacement, nowSeconds(), WATCHED_WORD_PREFIX, WATCHED_WORD_PREFIX + RANGE_END, MAX_WATCHED_WORDS, rowKey,
   ).run();
   if (Number(result?.meta?.changes) !== 1) {
@@ -280,7 +281,7 @@ async function removeWord(request: Request, env: Env, url: URL): Promise<Respons
   const action = url.searchParams.get("action");
   const word = parseWatchedWord(url.searchParams.get("word"));
   if (!isWatchedAction(action) || !word) throw new HttpError(400, "that watched word doesn't look right.");
-  const result = await env.FORUM_DB.prepare("DELETE FROM site_settings WHERE key = ?")
+  const result = await forumDb(env).prepare("DELETE FROM site_settings WHERE key = ?")
     .bind(WATCHED_WORD_PREFIX + action + "." + word).run();
   if (Number(result?.meta?.changes) !== 1) throw new HttpError(404, ERROR_CODES.not_found);
   return json({ ok: true });
@@ -293,7 +294,7 @@ export async function handleWatchedWordRoutes(
   if (method === "GET") {
     await requireStaff(request, env, false);
     await rateLimit(request, env, "read");
-    return json({ words: await listWatchedWords(env.FORUM_DB) }, 200, NO_STORE);
+    return json({ words: await listWatchedWords(forumDb(env)) }, 200, NO_STORE);
   }
   if (method === "PUT") return saveWord(request, env);
   if (method === "DELETE") return removeWord(request, env, url);

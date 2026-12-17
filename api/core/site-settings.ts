@@ -33,6 +33,7 @@
 //     collide with branding, rules or maintenance rows.
 // A stored value is validated again when read; anything that no longer fits
 // (a removed choice, an out-of-range number) falls back to the default.
+import { boundForumDb, type ForumDb } from "./forum-db.ts";
 import { cleanReservedList } from "./username-rules.ts";
 import { HttpError } from "./http.ts";
 import { safeLegalUrl } from "../../src/client/site-settings.ts";
@@ -69,7 +70,7 @@ export interface SettingEntry {
 export interface SettingState { readonly value: unknown; readonly changed: boolean }
 export type SettingStates = Map<string, SettingState>;
 // Only D1 is read; tests and health probes pass partial envs (or none).
-export type SettingsEnv = { readonly FORUM_DB?: D1Database | undefined } | null | undefined;
+export type SettingsEnv = { readonly FORUM_DB?: ForumDb | undefined } | null | undefined;
 
 const setting = (fields: Omit<SettingEntry, "public"> & { readonly public?: boolean }): SettingEntry =>
   Object.freeze({ public: false, ...fields });
@@ -543,9 +544,10 @@ export const FAIL_CLOSED_ON_READ_ERROR = Object.freeze({ login_required: true, i
 // fail closed. No D1 at all (tests, health probes) is plain defaults.
 export async function readSettingRows(env: SettingsEnv): Promise<Map<string, unknown>> {
   const rows = new Map<string, unknown>();
-  if (!env?.FORUM_DB) return rows;
+  const db = boundForumDb(env);
+  if (!db) return rows;
   try {
-    const { results } = await env.FORUM_DB
+    const { results } = await db
       .prepare("SELECT key, value FROM site_settings WHERE key LIKE 'setting.%'").all<{ key: unknown; value: unknown }>();
     for (const row of results || []) {
       const entry = settingByKey(String(row.key).slice(SETTING_KEY_PREFIX.length));

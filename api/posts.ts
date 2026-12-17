@@ -25,6 +25,7 @@
 // search.mjs import banFilterSql and profiles.mjs imports listRootPosts
 // from posts-feed.mjs directly; the FK strings live on posts-write.mjs
 // with their test.)
+import { forumDb } from "./core/forum-db.ts";
 import { GENERAL_BOARD_DEFAULT, SUGGESTIONS_BOARD } from "./boards.ts";
 import { assertCanPublish, requireStaff } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
@@ -90,7 +91,7 @@ export {
 export async function handleSuggestionStatusRoute(
   request: Request, env: Env, url: URL, path: string, method: string,
 ): Promise<Response | null> {
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   const match = path.match(/^\/api\/posts\/([0-9]+)\/suggestion-status$/);
   if (!match) return null;
   if (method !== "POST") throw new HttpError(405, "that method isn't supported.");

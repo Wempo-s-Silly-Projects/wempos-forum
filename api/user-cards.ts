@@ -29,6 +29,7 @@
 // Visible cards carry role, join date, a short plain-text bio and one post
 // count (public posts only unless it's your own card or you're staff, like
 // the profile page). Off by default (the "user-card" module 404s the path).
+import { forumDb } from "./core/forum-db.ts";
 import { readSession } from "./core/auth.ts";
 import { blockPairExists } from "./core/blocks.ts";
 import { nowSeconds } from "./core/crypto.ts";
@@ -91,7 +92,7 @@ const avatarUrl = (row: CardRow): string | null =>
 
 // Staff and the member themselves see every post they wrote, exact.
 async function exactPostCount(env: Env, id: number): Promise<number> {
-  const row = await env.FORUM_DB.prepare("SELECT COUNT(*) AS n FROM posts WHERE author_id = ?").bind(id).first<{ n: number }>();
+  const row = await forumDb(env).prepare("SELECT COUNT(*) AS n FROM posts WHERE author_id = ?").bind(id).first<{ n: number }>();
   return Number(row?.n ?? 0);
 }
 
@@ -101,7 +102,7 @@ async function exactPostCount(env: Env, id: number): Promise<number> {
 // and the scan stops at POST_COUNT_CAP rows.
 async function publicPostCount(env: Env, request: Request | null, id: number): Promise<number> {
   const build = async (): Promise<string> => {
-    const row = await env.FORUM_DB.prepare(
+    const row = await forumDb(env).prepare(
       "SELECT COUNT(*) AS n FROM (SELECT 1 FROM posts pp WHERE pp.author_id = ? AND " + publicChainSql("pp") + " LIMIT ?)",
     ).bind(id, POST_COUNT_CAP).first<{ n: number }>();
     return String(Number(row?.n ?? 0));
@@ -114,7 +115,7 @@ async function publicPostCount(env: Env, request: Request | null, id: number): P
 // readUserCard(env, username, viewer, request) -> the card, or throws 404.
 // `request` (when given) lets the public count use the edge cache.
 export async function readUserCard(env: Env, username: string, viewer: Viewer, request: Request | null = null): Promise<UserCard> {
-  const row = await env.FORUM_DB.prepare(
+  const row = await forumDb(env).prepare(
     "SELECT id, username, role, bio, created_at, avatar_mime, avatar_version, " +
     "EXISTS (SELECT 1 FROM bans b WHERE b.user_id = users.id AND b.revoked_at IS NULL " +
     "AND (b.expires_at IS NULL OR b.expires_at > ?)) AS banned FROM users WHERE username_key = ? LIMIT 1",

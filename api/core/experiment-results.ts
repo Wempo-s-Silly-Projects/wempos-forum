@@ -38,6 +38,7 @@
 //                      second half of the run so far (novelty check)
 // Overall: enough (both groups reached MIN_EXPOSED_PER_ARM) and overlap
 // (the engagement intervals overlap, so no clear difference yet).
+import { forumDb } from "./forum-db.ts";
 import { ARMS, EXPERIMENT_SEEN_PREFIX, readTally, runMarkerKeyer, type Arm } from "./experiments.ts";
 import { nowSeconds } from "./crypto.ts";
 
@@ -77,7 +78,7 @@ async function readExposures(
   env: Pick<Env, "FORUM_DB">, id: string,
 ): Promise<{ exposures: Map<string, Exposure>; capped: boolean }> {
   const prefix = EXPERIMENT_SEEN_PREFIX + id + ".";
-  const { results: rows = [] } = await env.FORUM_DB.prepare(
+  const { results: rows = [] } = await forumDb(env).prepare(
     "SELECT key, value FROM site_settings WHERE substr(key, 1, ?) = ? LIMIT " + SEEN_ROW_CAP,
   ).bind(prefix.length, prefix).all<{ key: string; value: string }>();
   const exposures = new Map<string, Exposure>();
@@ -94,11 +95,11 @@ async function readActivity(
   env: Pick<Env, "FORUM_DB">, started: number,
 ): Promise<{ members: Map<number, Activity>; capped: boolean }> {
   const [posts, reactions] = await Promise.all([
-    env.FORUM_DB.prepare(
+    forumDb(env).prepare(
       "SELECT author_id AS id, COUNT(*) AS posts, MAX(created_at) AS last FROM posts " +
         "WHERE created_at >= ? GROUP BY author_id LIMIT " + RESULTS_MEMBER_CAP,
     ).bind(started).all(),
-    env.FORUM_DB.prepare(
+    forumDb(env).prepare(
       "SELECT user_id AS id, COUNT(*) AS reactions, MAX(created_at) AS last FROM reactions " +
         "WHERE created_at >= ? GROUP BY user_id LIMIT " + RESULTS_MEMBER_CAP,
     ).bind(started).all(),

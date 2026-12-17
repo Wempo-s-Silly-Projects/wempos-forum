@@ -52,6 +52,7 @@
 // lobbyOnlineCount, read-time ban filter included); lobby_post (token-gated)
 // runs POST /api/chat's gates — assertNotBanned, the "write" rate tier, then
 // chat.mjs insertLobbyMessage (500-char cap, word filter, insert, @mentions).
+import { forumDb, type ForumDb } from "./core/forum-db.ts";
 import { THREAD_REPLY_INSERT_SQL } from "../constants.ts";
 import { LOBBY_CHAT_MAX_CHARS, insertLobbyMessage, lobbyMessageRows, lobbyOnlineCount } from "./chat.ts";
 import { publicRole } from "./core/roles.ts";
@@ -635,13 +636,13 @@ async function listBoard(env: Env, args: Args, viewer: Agent | null, origin: str
 }
 
 async function listRows(env: Env, sql: string, values: readonly unknown[], origin: string) {
-  const result = await env.FORUM_DB.prepare(sql).bind(...values).all();
+  const result = await forumDb(env).prepare(sql).bind(...values).all();
   return (result.results || []).map((row) => shapePost(row, LIST_BODY_CHARS, origin));
 }
 
 async function getPost(env: Env, args: Args, viewer: Agent | null, origin: string): Promise<ToolOutcome> {
   if (typeof args.id !== "number" || !Number.isInteger(args.id) || args.id < 1) return { error: "id must be an integer >= 1." };
-  const row = await env.FORUM_DB.prepare(ROW_SELECT + "WHERE p.id = ? LIMIT 1").bind(args.id).first();
+  const row = await forumDb(env).prepare(ROW_SELECT + "WHERE p.id = ? LIMIT 1").bind(args.id).first();
   // The visibility law: public, author unbanned, every ancestor the same,
   // and (wave 40) no block pair with an agent caller's member.
   if (!row || !(await canViewPost(env, row, viewer))) return { error: "couldn't find that post." };
@@ -669,7 +670,7 @@ async function publicReplies(env: Env, postId: number, viewer: Agent | null, ori
   const replyBlocks = viewerBlockFilterSql(viewer, "p.author_id");
   const parentBlocks = viewerBlockFilterSql(viewer, "l1.author_id");
   const blockBinds = replyBlocks ? [viewer?.id, viewer?.id, viewer?.id, viewer?.id] : [];
-  const result = await env.FORUM_DB.prepare(mcpRepliesSql(replyBlocks, parentBlocks))
+  const result = await forumDb(env).prepare(mcpRepliesSql(replyBlocks, parentBlocks))
     .bind(postId, ...blockBinds, postId, ...blockBinds, MAX_REPLIES).all();
   return (result.results || []).map((row) => ({ ...shapePost(row, null, origin), parent_id: Number(row.parent_id) }));
 }
@@ -728,7 +729,7 @@ function createSuggestion(env: Env, args: Args, ctx: AgentCtx) {
 
 // Text-only root post, no idempotency key, no attachments (both NULL binds).
 async function createRootPost(env: Env, ctx: AgentCtx, rawBody: unknown, rawBoard: unknown) {
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   const agent = ctx.agent;
   const message = await filteredBody(env, agent, rawBody, "post");
   const board = boardField(rawBoard);
@@ -783,7 +784,7 @@ async function resolveReplyTarget(env: Env, agent: Agent, targetId: number) {
 }
 
 async function createReply(env: Env, args: Args, ctx: AgentCtx) {
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   const agent = ctx.agent;
   const targetId = args.post_id;
   if (typeof targetId !== "number" || !Number.isSafeInteger(targetId) || targetId < 1) throw new HttpError(404, "couldn't find that post.");
@@ -825,7 +826,7 @@ type ReplyFanOutInput = {
   readonly now: number;
 };
 
-async function replyFanOut(db: D1Database, { agent, message, targetId, replyId, recipientId, bumpTargetId, now }: ReplyFanOutInput) {
+async function replyFanOut(db: ForumDb, { agent, message, targetId, replyId, recipientId, bumpTargetId, now }: ReplyFanOutInput) {
   try {
     const statements = notificationBatchStatements(db, recipientId, agent.id, targetId, replyId, now);
     statements.push(...await mentionFanOutStatements(db, message, {
@@ -897,7 +898,7 @@ function shapeMention(row: Row, origin: string) {
 }
 
 async function listMentions(env: Env, args: Args, ctx: AgentCtx) {
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   const userId = ctx.agent.id;
   const { sinceId, limit, markRead } = parseMentionArgs(args);
   const result = await db.prepare(MENTIONS_SQL)
@@ -945,7 +946,7 @@ async function lobbyRead(env: Env, args: Args, viewer: Agent | null = null): Pro
   if (!(await isModuleOn(env, "chat"))) return { error: CHAT_OFF };
   const parsed = parseLobbyArgs(args);
   if ("error" in parsed) return parsed;
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   const rows = await lobbyMessageRows(db, parsed.after, parsed.limit, viewer);
   const online = await lobbyOnlineCount(db);
   const latestId = rows.length ? Number(rows[rows.length - 1]?.id) : (parsed.after || 0);

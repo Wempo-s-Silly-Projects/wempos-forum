@@ -26,6 +26,7 @@
 // background (a trip deletes the row; the action is appealable), and rows by
 // actively banned authors vanish at read time — read-time only, so an unban
 // restores the wall without any write.
+import { forumDb } from "./core/forum-db.ts";
 import { assertCanPublish, readSession, requireUser } from "./core/auth.ts";
 import type { RouteHandler } from "./core/http-base.ts";
 import { blockPairExists } from "./core/blocks.ts";
@@ -89,7 +90,7 @@ async function handleWallReadRoute(request: Request, env: Env, url: URL, path: s
     " AND NOT EXISTS (SELECT 1 FROM blocks bk WHERE " +
     "(bk.blocker_id = ? AND bk.blocked_id = w.author_id) " +
     "OR (bk.blocked_id = ? AND bk.blocker_id = w.author_id))";
-  const rows = (await env.FORUM_DB.prepare(
+  const rows = (await forumDb(env).prepare(
     WALL_SELECT + "WHERE w.owner_id = ? AND " + WALL_BAN_FILTER_SQL +
     authorBlockFilter +
     " ORDER BY (w.pinned_at IS NOT NULL) DESC, w.pinned_at DESC, w.id DESC " +
@@ -108,7 +109,7 @@ async function handleWallCreateRoute(request: Request, env: Env, url: URL, path:
   const session = await requireUser(request, env);
   await assertCanPublish(env, session.user.id);
   await rateLimit(request, env, "write");
-  const owner = await env.FORUM_DB.prepare(
+  const owner = await forumDb(env).prepare(
     "SELECT id FROM users WHERE id = ? LIMIT 1",
   ).bind(ownerId).first();
   if (!owner) throw new HttpError(404, "that member doesn't exist.");
@@ -126,11 +127,11 @@ async function handleWallCreateRoute(request: Request, env: Env, url: URL, path:
     filterWords(env),
   );
   if (!message) throw new HttpError(400, "write something first!");
-  const result = await env.FORUM_DB.prepare(
+  const result = await forumDb(env).prepare(
     "INSERT INTO wall_posts (owner_id, author_id, body, created_at) VALUES (?, ?, ?, ?)",
   ).bind(ownerId, session.user.id, message, nowSeconds()).run();
   const wallPostId = Number(result.meta?.last_row_id);
-  const row = await env.FORUM_DB.prepare(
+  const row = await forumDb(env).prepare(
     WALL_SELECT + "WHERE w.id = ? LIMIT 1",
   ).bind(wallPostId).first<Record<string, unknown>>();
   // Read back right after its own insert; a miss is a server fault (500).
@@ -151,7 +152,7 @@ async function handleWallPinRoute(request: Request, env: Env, url: URL, path: st
   await assertCanPublish(env, session.user.id);
   await rateLimit(request, env, "write");
   const wallPostId = Number(match[1]);
-  const row = await env.FORUM_DB.prepare(
+  const row = await forumDb(env).prepare(
     "SELECT id, owner_id FROM wall_posts WHERE id = ? LIMIT 1",
   ).bind(wallPostId).first();
   if (!row) throw new HttpError(404, "that wall post doesn't exist.");
@@ -159,12 +160,12 @@ async function handleWallPinRoute(request: Request, env: Env, url: URL, path: st
     throw new HttpError(403, "only the profile owner can pin wall posts.");
   }
   if (method === "POST") {
-    await env.FORUM_DB.prepare(
+    await forumDb(env).prepare(
       "UPDATE wall_posts SET pinned_at = ? WHERE id = ?",
     ).bind(nowSeconds(), wallPostId).run();
     return json({ pinned: true });
   }
-  await env.FORUM_DB.prepare(
+  await forumDb(env).prepare(
     "UPDATE wall_posts SET pinned_at = NULL WHERE id = ?",
   ).bind(wallPostId).run();
   return json({ pinned: false });

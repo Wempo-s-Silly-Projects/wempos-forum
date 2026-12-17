@@ -24,6 +24,7 @@
 // rate limit, then post visibility); the fan-out mirrors the ordinary reply
 // notification batch (api/notifications.ts): one dedupe-guarded INSERT and
 // one cap-pruning DELETE per recipient, batched, best-effort at the call site.
+import { forumDb, type ForumDb, type ForumStatement } from "./core/forum-db.ts";
 import { assertNotBanned, requireUser } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, rateLimit } from "./core/http.ts";
@@ -68,9 +69,9 @@ export interface SubscriptionFanOutContext {
   readonly now: unknown;
 }
 
-export function subscriptionFanOutStatements(db: D1Database, subscriberIds: readonly unknown[], {
+export function subscriptionFanOutStatements(db: ForumDb, subscriberIds: readonly unknown[], {
   replyAuthorId, replyTargetId, targetPostId, replyId, now,
-}: SubscriptionFanOutContext): D1PreparedStatement[] {
+}: SubscriptionFanOutContext): ForumStatement[] {
   const excluded = new Set(
     [replyAuthorId, replyTargetId]
       .filter((id) => id !== null && id !== undefined)
@@ -89,7 +90,7 @@ export function subscriptionFanOutStatements(db: D1Database, subscriberIds: read
 // runs each best-effort: a failure inside one chunk (any statement in it)
 // still lets every later chunk deliver. Returns the number of chunks that
 // succeeded — display-only bookkeeping, never thrown to the caller.
-export async function runFanOutChunks(db: D1Database, statements: readonly D1PreparedStatement[]): Promise<number> {
+export async function runFanOutChunks(db: ForumDb, statements: readonly ForumStatement[]): Promise<number> {
   let delivered = 0;
   for (let index = 0; index < statements.length; index += FANOUT_CHUNK_STATEMENTS) {
     try {
@@ -105,8 +106,8 @@ export async function runFanOutChunks(db: D1Database, statements: readonly D1Pre
 // Best-effort composition used by the reply-create route: resolves the root's
 // subscribers and returns the READY statements ([] when nobody to notify).
 export async function subscriptionReplyFanOut(
-  db: D1Database, context: SubscriptionFanOutContext & { readonly rootPostId: unknown; readonly boardWatch?: boolean },
-): Promise<D1PreparedStatement[]> {
+  db: ForumDb, context: SubscriptionFanOutContext & { readonly rootPostId: unknown; readonly boardWatch?: boolean },
+): Promise<ForumStatement[]> {
   const result = await db.prepare(SUBSCRIBERS_SELECT_SQL)
     .bind(context.rootPostId).all();
   let subscriberIds = (result.results || []).map((row) => Number(row.user_id));
@@ -137,7 +138,7 @@ export async function subscriptionReplyFanOut(
 // this thread root. Replies report false without a query (subscriptions are a
 // root-only dimension, like boards).
 export async function subscriberFlagForViewer(
-  db: D1Database, viewerId: unknown, row: { readonly id?: unknown; readonly parent_id?: unknown },
+  db: ForumDb, viewerId: unknown, row: { readonly id?: unknown; readonly parent_id?: unknown },
 ): Promise<boolean> {
   if (!viewerId || (row && row.parent_id !== null && row.parent_id !== undefined)) {
     return false;
@@ -153,7 +154,7 @@ export async function subscriberFlagForViewer(
 // detail view does. Feed rows are roots only, so no parent filter applies;
 // guests and empty pages pass through untouched.
 export async function withSubscriptionFlags<T extends { readonly id?: unknown }>(
-  db: D1Database, viewer: { readonly id?: unknown } | null | undefined, posts: T[],
+  db: ForumDb, viewer: { readonly id?: unknown } | null | undefined, posts: T[],
 ): Promise<T[]> {
   if (!posts.length || !viewer) return posts;
   const ids = [...new Set(posts.map((post) => Number(post.id)))];
@@ -166,7 +167,7 @@ export async function withSubscriptionFlags<T extends { readonly id?: unknown }>
 }
 
 async function subscriptionGate(request: Request, env: Env, subscriptionMatch: RegExpMatchArray | null, method: string) {
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   if (!subscriptionMatch) return null;
   if (method !== "POST" && method !== "DELETE") {
     throw new HttpError(405, "that method isn't supported.");

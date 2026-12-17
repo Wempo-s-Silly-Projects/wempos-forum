@@ -21,6 +21,7 @@
 // Unlist / relist (Discourse-parity A2): staff only, roots only. See
 // api/core/unlisted.ts for what "unlisted" hides and the advisories
 // (GHSA-qf99-xpx6-hgxp: only staff may unlist).
+import { forumDb } from "./core/forum-db.ts";
 import { assertNotBanned, requireStaff } from "./core/auth.ts";
 import { ERROR_CODES } from "./core/error-codes.ts";
 import { HttpError, json, rateLimit, requireMutationApplied } from "./core/http.ts";
@@ -33,14 +34,14 @@ async function guardedRoot(request: Request, env: Env, postId: number): Promise<
   const session = await requireStaff(request, env);
   await assertNotBanned(env, session.user.id);
   await rateLimit(request, env, "write", "unlist:" + session.user.id);
-  const row = await env.FORUM_DB.prepare("SELECT id, parent_id FROM posts WHERE id = ? LIMIT 1").bind(postId).first();
+  const row = await forumDb(env).prepare("SELECT id, parent_id FROM posts WHERE id = ? LIMIT 1").bind(postId).first();
   if (!row) throw new HttpError(404, ERROR_CODES.thread_not_found);
   if (row.parent_id !== null) throw new HttpError(400, "only a post can be unlisted, not a reply.");
 }
 
 async function unlist(request: Request, env: Env, postId: number): Promise<Response> {
   await guardedRoot(request, env, postId);
-  const result = await env.FORUM_DB.prepare(
+  const result = await forumDb(env).prepare(
     "INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?) " +
       "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
   ).bind(UNLISTED_PREFIX + postId, String(nowSeconds()), nowSeconds()).run();
@@ -50,7 +51,7 @@ async function unlist(request: Request, env: Env, postId: number): Promise<Respo
 
 async function relist(request: Request, env: Env, postId: number): Promise<Response> {
   await guardedRoot(request, env, postId);
-  await env.FORUM_DB.prepare("DELETE FROM site_settings WHERE key = ?").bind(UNLISTED_PREFIX + postId).run();
+  await forumDb(env).prepare("DELETE FROM site_settings WHERE key = ?").bind(UNLISTED_PREFIX + postId).run();
   return json({ ok: true, postId, unlisted: false });
 }
 

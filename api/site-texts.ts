@@ -34,6 +34,7 @@
 // control characters, and only the owner can write. No migration: one
 // site_settings row per string, "site_text.<locale>.<key>", read by a key
 // range so the primary-key index does the work.
+import { forumDb, type ForumDb } from "./core/forum-db.ts";
 import { assertNotBanned, requireStaff } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { ERROR_CODES } from "./core/error-codes.ts";
@@ -77,7 +78,7 @@ export function parseTextValue(raw: unknown): string | null {
   return value;
 }
 
-async function readLocale(db: D1Database, locale: string): Promise<Record<string, string>> {
+async function readLocale(db: ForumDb, locale: string): Promise<Record<string, string>> {
   const prefix = SITE_TEXT_PREFIX + locale + ".";
   const { results = [] } = await db.prepare(
     "SELECT key, value FROM site_settings WHERE key >= ? AND key < ? LIMIT ?",
@@ -93,7 +94,7 @@ async function readLocale(db: D1Database, locale: string): Promise<Record<string
 async function publicTexts(request: Request, env: Env, url: URL): Promise<Response> {
   await rateLimit(request, env, "read");
   const locale = parseLocale(url.searchParams.get("locale")) ?? FALLBACK_LOCALE;
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   const [texts, fallback] = await Promise.all([
     readLocale(db, locale),
     locale === FALLBACK_LOCALE ? Promise.resolve(null) : readLocale(db, FALLBACK_LOCALE),
@@ -114,7 +115,7 @@ async function requireOwner(request: Request, env: Env, mutating: boolean): Prom
 async function listTexts(request: Request, env: Env): Promise<Response> {
   await requireOwner(request, env, false);
   await rateLimit(request, env, "read");
-  const { results = [] } = await env.FORUM_DB.prepare(
+  const { results = [] } = await forumDb(env).prepare(
     "SELECT key, value FROM site_settings WHERE key >= ? AND key < ? ORDER BY key LIMIT ?",
   ).bind(SITE_TEXT_PREFIX, SITE_TEXT_PREFIX + RANGE_END, MAX_SITE_TEXTS).all<{ key: string; value: string }>();
   const texts: SiteText[] = [];
@@ -146,7 +147,7 @@ async function saveText(request: Request, env: Env): Promise<Response> {
   const value = parseTextValue(body?.value);
   if (value === null) throw new HttpError(400, `the new text needs to be 1 to ${MAX_SITE_TEXT_CHARS} characters of plain text.`);
   const rowKey = siteTextKey(locale, key);
-  const result = await env.FORUM_DB.prepare(SAVE_SQL).bind(
+  const result = await forumDb(env).prepare(SAVE_SQL).bind(
     rowKey, value, nowSeconds(), SITE_TEXT_PREFIX, SITE_TEXT_PREFIX + RANGE_END, MAX_SITE_TEXTS, rowKey,
   ).run();
   if (Number(result?.meta?.changes) !== 1) {
@@ -162,7 +163,7 @@ async function resetText(request: Request, env: Env, url: URL): Promise<Response
   const locale = parseLocale(url.searchParams.get("locale"));
   const key = parseTextKey(url.searchParams.get("key"));
   if (!locale || !key) throw new HttpError(400, "that text name or language doesn't look right.");
-  const result = await env.FORUM_DB.prepare("DELETE FROM site_settings WHERE key = ?").bind(siteTextKey(locale, key)).run();
+  const result = await forumDb(env).prepare("DELETE FROM site_settings WHERE key = ?").bind(siteTextKey(locale, key)).run();
   if (Number(result?.meta?.changes) !== 1) throw new HttpError(404, ERROR_CODES.not_found);
   return json({ ok: true });
 }

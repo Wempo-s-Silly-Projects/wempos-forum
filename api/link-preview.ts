@@ -34,6 +34,7 @@
 // { ok: false }, so the route is not an oracle for which check failed.
 // (Cloudflare's own fetch also cannot reach private networks; the guard
 // does not rely on that.)
+import { forumDb, type ForumDb } from "./core/forum-db.ts";
 import ipaddr from "ipaddr.js";
 import {
   LINK_PREVIEW_DESCRIPTION_MAX_CHARS, LINK_PREVIEW_DOH_ENDPOINT, LINK_PREVIEW_FAILURE_TTL_SECONDS,
@@ -233,7 +234,7 @@ export async function fetchPreview(raw: unknown, { fetcher = fetch }: { fetcher?
 
 type LinkPreview = NonNullable<Awaited<ReturnType<typeof fetchPreview>>>;
 
-async function cachedPreview(db: D1Database, url: URL, now: number) {
+async function cachedPreview(db: ForumDb, url: URL, now: number) {
   const row = await db.prepare(
     "SELECT ok, title, description, site_name, fetched_at FROM link_previews WHERE url = ? LIMIT 1",
   ).bind(url.href).first();
@@ -247,7 +248,7 @@ async function cachedPreview(db: D1Database, url: URL, now: number) {
   };
 }
 
-async function storePreview(db: D1Database, url: URL, preview: LinkPreview | null, now: number): Promise<void> {
+async function storePreview(db: ForumDb, url: URL, preview: LinkPreview | null, now: number): Promise<void> {
   await db.batch([
     db.prepare("DELETE FROM link_previews WHERE fetched_at < ?").bind(now - LINK_PREVIEW_PRUNE_AFTER_SECONDS),
     db.prepare(
@@ -268,7 +269,7 @@ export async function handleLinkPreviewRoutes(request: Request, env: Env, url: U
   await rateLimit(request, env, "link-preview", String(session.user.id));
   const target = checkPreviewUrl(url.searchParams.get("url"));
   if (!target) return json(REFUSED);
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   const now = nowSeconds();
   const cached = await cachedPreview(db, target, now);
   if (cached !== undefined) return json(cached ? { ok: true, preview: cached } : REFUSED);

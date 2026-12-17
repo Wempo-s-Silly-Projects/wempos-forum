@@ -40,6 +40,7 @@
 //
 // Self-hosting (v5.17.0): every absolute URL is built on siteOrigin(env,
 // request) — the configured SITE_ORIGIN, else the request's own origin.
+import { forumDb } from "./core/forum-db.ts";
 import escapeHtml from "escape-html";
 import { BOARD_VALUES } from "./boards.ts";
 import { banFilterSql } from "./posts-feed.ts";
@@ -308,7 +309,7 @@ function feedLine(row: Row, origin: string): string {
 }
 
 async function recentRoots(env: Env, board: string | null): Promise<Row[]> {
-  const statement = env.FORUM_DB.prepare(feedSql(Boolean(board)));
+  const statement = forumDb(env).prepare(feedSql(Boolean(board)));
   const bound = board ? statement.bind(board, MARKDOWN_FEED_LIMIT) : statement.bind(MARKDOWN_FEED_LIMIT);
   const result = await bound.all<Row>();
   return result.results || [];
@@ -359,9 +360,9 @@ function repliesSection(targetId: number, replies: readonly Row[], origin: strin
 
 async function postMarkdown(env: Env, id: number, origin: string): Promise<string | null> {
   if (!Number.isSafeInteger(id) || id < 1) return null;
-  const row = await env.FORUM_DB.prepare(POST_ROW_SQL).bind(id).first<Row>();
+  const row = await forumDb(env).prepare(POST_ROW_SQL).bind(id).first<Row>();
   if (!row || !(await canViewPost(env, row, null))) return null;
-  const result = await env.FORUM_DB.prepare(PUBLIC_REPLIES_SQL).bind(id, id).all<Row>();
+  const result = await forumDb(env).prepare(PUBLIC_REPLIES_SQL).bind(id, id).all<Row>();
   const meta = [
     "- Author: " + userLink(row.author_username, origin),
     "- Board: [" + row.board + "](" + origin + "/c/" + row.board + ")",
@@ -400,7 +401,7 @@ export function agentSearchFrontMatter(origin: string): string {
 export async function markdownResponse(request: Request, env: Env, path: string) {
   const target = markdownTarget(path);
   if (!target) return null;
-  if (!env.FORUM_DB) return noDatabase(request);
+  if (!forumDb(env)) return noDatabase(request);
   const origin = siteOrigin(env, request);
   const hint = agentSearchEnabled(env) ? agentSearchFrontMatter(origin) : "";
   // Anonymous renderings: edge-cached so crawler bursts don't each hit D1.
@@ -430,8 +431,8 @@ function urlEntry(loc: string, lastmod: string | null): string {
 export async function buildSitemap(env: Env, origin: string): Promise<string> {
   const fixedCount = 2 + BOARD_VALUES.length;
   const [boardRows, postRows] = await Promise.all([
-    env.FORUM_DB.prepare(SITEMAP_BOARD_LASTMOD_SQL).all<Row>(),
-    env.FORUM_DB.prepare(SITEMAP_POSTS_SQL).bind(SITEMAP_URL_CAP - fixedCount).all<Row>(),
+    forumDb(env).prepare(SITEMAP_BOARD_LASTMOD_SQL).all<Row>(),
+    forumDb(env).prepare(SITEMAP_POSTS_SQL).bind(SITEMAP_URL_CAP - fixedCount).all<Row>(),
   ]);
   const boardLastmod = new Map((boardRows.results || []).map((row): [unknown, number] => [row.board, Number(row.lastmod) || 0]));
   const siteLastmod = Math.max(0, ...boardLastmod.values());
@@ -839,7 +840,7 @@ const DOCUMENT_ROUTES: Record<string, DocumentRoute> = {
   "/.well-known/agent-card.json": (request, env, origin) => jsonDoc(request, agentCard(env, origin), "application/json"),
   "/.well-known/agent-skills/index.json": (request) => jsonDoc(request, AGENT_SKILLS_INDEX, "application/json"),
   [AGENT_SKILL_PATH]: (request) => respond(request, AGENT_SKILL_MD, MARKDOWN_TYPE),
-  "/sitemap.xml": async (request, env, origin) => env.FORUM_DB
+  "/sitemap.xml": async (request, env, origin) => forumDb(env)
     ? respond(request, await edgeCachedText(request, "/sitemap.xml", () => buildSitemap(env, origin)),
       "application/xml; charset=utf-8", { cache: FEED_CACHE })
     : noDatabase(request),

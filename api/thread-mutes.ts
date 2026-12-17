@@ -26,6 +26,7 @@
 // then canViewPost (invisible = 404) and the root-only rule (reply = 400).
 // Both directions are idempotent. The rows are the member's own and are
 // never shown to anyone else.
+import { forumDb, type ForumDb } from "./core/forum-db.ts";
 import { assertNotBanned, requireUser } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, rateLimit } from "./core/http.ts";
@@ -43,7 +44,7 @@ const notFound = () => new HttpError(404, "couldn't find that post.");
 
 // The thread detail's viewerMuted: true only for a member who muted this
 // root. The caller adds the field for signed-in viewers on roots only.
-export async function threadMuteFlagForViewer(db: D1Database, viewerId: unknown, postId: unknown): Promise<boolean> {
+export async function threadMuteFlagForViewer(db: ForumDb, viewerId: unknown, postId: unknown): Promise<boolean> {
   const row = await db.prepare(MUTE_EXISTS_SQL).bind(Number(viewerId), Number(postId)).first();
   return Boolean(row);
 }
@@ -70,7 +71,7 @@ export async function handleThreadMuteRoutes(
   if (!match) return null;
   if (method !== "PUT" && method !== "DELETE") throw new HttpError(405, "that method isn't supported.");
   const { userId, postId } = await muteGate(request, env, match[1]);
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   if (method === "PUT") {
     await db.prepare(MUTE_INSERT_SQL).bind(userId, postId, nowSeconds()).run();
     return json({ ok: true, muted: true });

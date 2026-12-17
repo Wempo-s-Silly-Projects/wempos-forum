@@ -25,6 +25,7 @@
 // the plan's "resolve at implementation" ruling places it here because both
 // create routes (post + reply) consume it. Vision scheduling went away with
 // the auto-mod removal (v4.2); the staged-attachment plumbing stayed.
+import { forumDb, type ForumDb, type ForumStatement } from "./core/forum-db.ts";
 import { isModuleOn } from "./core/modules.ts";
 import { REACTION_VALUES, REPLY_BUMP_SQL } from "../constants.ts";
 import {
@@ -89,7 +90,7 @@ export interface PostDeletionOptions {
   deletedByName?: string | null;
 }
 
-export async function existingIdempotentPost(db: D1Database, authorId: unknown, key: unknown): Promise<IdempotentPost | null> {
+export async function existingIdempotentPost(db: ForumDb, authorId: unknown, key: unknown): Promise<IdempotentPost | null> {
   if (!key) return null;
   const live = await db.prepare(
     "SELECT id, visibility, created_at, staged_at, idempotency_key, idempotency_fingerprint, " +
@@ -104,7 +105,7 @@ export async function existingIdempotentPost(db: D1Database, authorId: unknown, 
   return archived ? { ...archived, archived: true } : null;
 }
 
-export async function throwIfArchivedIdempotencyKey(db: D1Database, authorId: unknown, key: unknown): Promise<void> {
+export async function throwIfArchivedIdempotencyKey(db: ForumDb, authorId: unknown, key: unknown): Promise<void> {
   if (!key) return;
   const archived = await db.prepare(
     "SELECT 1 FROM post_archive WHERE author_id = ? AND idempotency_key = ? LIMIT 1",
@@ -114,7 +115,7 @@ export async function throwIfArchivedIdempotencyKey(db: D1Database, authorId: un
   }
 }
 
-export async function storedPostFingerprint(db: D1Database, existing: IdempotentPost, fingerprint: unknown): Promise<unknown> {
+export async function storedPostFingerprint(db: ForumDb, existing: IdempotentPost, fingerprint: unknown): Promise<unknown> {
   if (existing.idempotency_fingerprint || !fingerprint || existing.archived) {
     return existing.idempotency_fingerprint || null;
   }
@@ -150,7 +151,7 @@ export function assertIdempotencyFingerprint(existingFingerprint: unknown, finge
   }
 }
 
-export async function replayIdempotentPost(db: D1Database, authorId: unknown, key: unknown, fingerprint: unknown): Promise<Response | null> {
+export async function replayIdempotentPost(db: ForumDb, authorId: unknown, key: unknown, fingerprint: unknown): Promise<Response | null> {
   if (!key) return null;
   let existing = await existingIdempotentPost(db, authorId, key);
   if (!existing) return null;
@@ -218,7 +219,7 @@ export async function postCreationFingerprint({
 // notifications and response (a thrown bump made the web route answer 500 and
 // an MCP retry post a duplicate). The SQL stays row-bound (L3): it moves the
 // root only when this reply is public and sits under it.
-export async function bumpThreadForReply(db: D1Database, now: number, bumpTargetId: unknown, replyId: unknown): Promise<void> {
+export async function bumpThreadForReply(db: ForumDb, now: number, bumpTargetId: unknown, replyId: unknown): Promise<void> {
   try {
     await db.prepare(REPLY_BUMP_SQL).bind(now, bumpTargetId, replyId).run();
   } catch (error) {
@@ -231,7 +232,7 @@ export async function bumpThreadForReply(db: D1Database, now: number, bumpTarget
 // the D1 attachment batch is atomic and deleting the hidden post removes any
 // dependent rows; the client receives an error without a live duplicate on retry.
 export async function persistStagedPostAttachments(
-  db: D1Database, postId: unknown, authorId: unknown, files: readonly ComposedFile[], gifEntries: readonly GifEntry[],
+  db: ForumDb, postId: unknown, authorId: unknown, files: readonly ComposedFile[], gifEntries: readonly GifEntry[],
   options: { bumpTargetId?: unknown } = {},
 ) {
   const { bumpTargetId = null } = options;
@@ -303,7 +304,7 @@ export function rootPostInsertSql(visibilitySql: string): string {
 }
 
 export async function handlePostCreateRoute(request: Request, env: Env, url: URL, path: string, method: string) {
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   if (path === "/api/posts" && method === "POST") {
     const session = await requireUser(request, env);
     await assertCanPublish(env, session.user.id);
@@ -450,7 +451,7 @@ export async function handlePostCreateRoute(request: Request, env: Env, url: URL
 // token would add friction without any new trust decision. Edits are text-only
 // in v1: attachments stay exactly as originally posted.
 export async function handlePostEditRoute(request: Request, env: Env, url: URL, path: string, method: string) {
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   const editMatch = path.match(/^\/api\/posts\/([0-9]+)$/);
   if (editMatch && method === "PATCH") {
     const session = await requireUser(request, env);
@@ -526,7 +527,7 @@ export async function handlePostEditRoute(request: Request, env: Env, url: URL, 
 // quietly rewrite context). Guests included; visibility of a hidden post
 // still applies via canViewPost. Past versions only, newest first.
 export async function handlePostEditHistoryRoute(request: Request, env: Env, url: URL, path: string, method: string) {
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   const historyMatch = path.match(/^\/api\/posts\/([0-9]+)\/edits$/);
   if (historyMatch && method === "GET") {
     const postId = Number(historyMatch[1]);
@@ -581,16 +582,16 @@ export const REPLY_REPARENT_SQL = "UPDATE posts SET parent_id = ? WHERE parent_i
 // module.test.ts asserts the exact strings). parentId null means the target
 // is a thread root.
 export function postDeletionStatements(
-  db: D1Database, authorId: number, postId: number, parentId: number | null | undefined,
+  db: ForumDb, authorId: number, postId: number, parentId: number | null | undefined,
   { archiveReason, deletedAt, deletedByUserId = authorId, deletedByName = null }: PostDeletionOptions = {},
-): D1PreparedStatement[] {
+): ForumStatement[] {
   // Accountability archive (v2.4.1): the doomed rows are copied into
   // post_archive FIRST, in the same atomic batch. A root delete archives the
   // whole thread — including other members' replies, which cascade away with
   // it. A reply delete archives just that row (its sub-replies are reparented,
   // so their content stays live). Omit {archiveReason, deletedAt} to delete
   // without archiving (legacy callers / tests).
-  const archiveStatements: D1PreparedStatement[] = [];
+  const archiveStatements: ForumStatement[] = [];
   if (archiveReason) {
     if (deletedAt === undefined) throw new TypeError("postDeletionStatements: archiveReason needs deletedAt");
     const isRoot = parentId === null || parentId === undefined;
@@ -633,7 +634,7 @@ export async function handlePostDeleteRoute(request: Request, env: Env, url: URL
 // owns the gates (auth, ban, rate limits). Ownership is identity-only — no
 // role path. Throws 404 (missing/vanished) or 403 (not the author).
 export async function deleteAuthoredPost(env: Env, user: { readonly id: number; readonly username: unknown }, postId: number): Promise<void> {
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   if (!Number.isSafeInteger(postId) || postId < 1) throw new HttpError(404, "couldn't find that post.");
   const post = await postById(env, postId, user.id);
   if (!post) throw new HttpError(404, "couldn't find that post.");
@@ -657,7 +658,7 @@ export async function deleteAuthoredPost(env: Env, user: { readonly id: number; 
 }
 
 export async function handleReactionRoute(request: Request, env: Env, url: URL, path: string, method: string) {
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   const reactionMatch = path.match(/^\/api\/posts\/([0-9]+)\/reaction$/);
   if (reactionMatch && method === "PUT") {
     const session = await requireUser(request, env);
@@ -689,7 +690,7 @@ export async function handleReactionRoute(request: Request, env: Env, url: URL, 
 // Idempotent by design: 0 changed rows is still { ok: true } — a missing reaction
 // is exactly the state the caller wanted. The request body is never read.
 export async function handleReactionDeleteRoute(request: Request, env: Env, url: URL, path: string, method: string) {
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   const reactionMatch = path.match(/^\/api\/posts\/([0-9]+)\/reaction$/);
   if (reactionMatch) {
     if (method !== "DELETE") throw new HttpError(405, "that method isn't supported.");

@@ -24,6 +24,7 @@
 // only thing the deadline changes is that routes which call
 // requireAccountsV2 start refusing v1 accounts with a friendly 403 that
 // points at the upgrade.
+import { forumDb } from "./forum-db.ts";
 import { HttpError } from "./http.ts";
 import { nowSeconds } from "./crypto.ts";
 
@@ -69,7 +70,7 @@ export function accountsV2Status(version: unknown, now: number = nowSeconds()) {
 }
 
 export async function readAccountVersion(env: Pick<Env, "FORUM_DB">, userId: number | string): Promise<number> {
-  const row = await env.FORUM_DB.prepare("SELECT account_version FROM users WHERE id = ? LIMIT 1")
+  const row = await forumDb(env).prepare("SELECT account_version FROM users WHERE id = ? LIMIT 1")
     .bind(Number(userId)).first();
   return accountVersion(row?.account_version);
 }

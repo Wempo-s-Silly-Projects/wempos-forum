@@ -35,6 +35,7 @@
 // assignments inside the INSERT itself, so two racing assigns can't overshoot.
 // Every change writes a post_assignment_events row; the assignee gets a bell
 // unless they assigned themselves.
+import { forumDb, type ForumDb } from "./core/forum-db.ts";
 import { assertNotBanned, requireStaff } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { ERROR_CODES } from "./core/error-codes.ts";
@@ -102,7 +103,7 @@ const shape = (row: AssignmentRow): AssignmentEntry => ({
 async function listAssignments(request: Request, env: Env): Promise<Response> {
   const session = await requireStaff(request, env, false);
   await rateLimit(request, env, "read");
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   const [mine, all] = await Promise.all([
     db.prepare(LIST_SQL + " AND a.assignee_id = ? ORDER BY a.assigned_at DESC, a.post_id DESC LIMIT ?")
       .bind(Number(session.user.id), ASSIGN_LIST_LIMIT).all<AssignmentRow>(),
@@ -111,7 +112,7 @@ async function listAssignments(request: Request, env: Env): Promise<Response> {
   return json({ mine: (mine?.results ?? []).map(shape), all: (all?.results ?? []).map(shape) }, 200, NO_STORE);
 }
 
-async function currentAssignee(db: D1Database, postId: number): Promise<AssignPerson | null> {
+async function currentAssignee(db: ForumDb, postId: number): Promise<AssignPerson | null> {
   const row = await db.prepare(
     "SELECT u.id, u.username FROM post_assignments a JOIN users u ON u.id = a.assignee_id WHERE a.post_id = ? AND " +
     LIVE_ASSIGNEE_SQL("a.assignee_id"),
@@ -119,7 +120,7 @@ async function currentAssignee(db: D1Database, postId: number): Promise<AssignPe
   return row ? { id: Number(row.id), username: String(row.username) } : null;
 }
 
-async function requirePost(db: D1Database, postId: number): Promise<void> {
+async function requirePost(db: ForumDb, postId: number): Promise<void> {
   const row = await db.prepare("SELECT 1 AS found FROM posts WHERE id = ?").bind(postId).first();
   if (!row) throw new HttpError(404, ERROR_CODES.not_found);
 }
@@ -127,7 +128,7 @@ async function requirePost(db: D1Database, postId: number): Promise<void> {
 async function showPost(request: Request, env: Env, postId: number): Promise<Response> {
   await requireStaff(request, env, false);
   await rateLimit(request, env, "read");
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   await requirePost(db, postId);
   const [assignee, admins] = await Promise.all([
     currentAssignee(db, postId),
@@ -165,7 +166,7 @@ async function assign(request: Request, env: Env, postId: number): Promise<Respo
   const payload = (await readJson(request)) as { username?: unknown } | null;
   const username = typeof payload?.username === "string" ? payload.username.trim() : "";
   if (!username || username.length > 64) throw new HttpError(400, "pick an admin to hand this to.");
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   await requirePost(db, postId);
   const target = await db.prepare(
     // Qualified on purpose: a bare "id" inside the ban subquery is bans.id.
@@ -197,7 +198,7 @@ async function unassign(request: Request, env: Env, postId: number): Promise<Res
   const actorId = Number(session.user.id);
   await assertNotBanned(env, actorId);
   await rateLimit(request, env, "write", "assign:" + actorId);
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   const row = await db.prepare("SELECT assignee_id FROM post_assignments WHERE post_id = ?").bind(postId).first<{ assignee_id: number }>();
   if (!row) throw new HttpError(404, ERROR_CODES.not_found);
   const assigneeId = Number(row.assignee_id);

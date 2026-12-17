@@ -21,6 +21,7 @@
 // Site-wide maintenance control. The single site_settings row is the source
 // of truth; the Worker checks it before dispatching API traffic. This module
 // owns the owner-only switch, not the public maintenance page or its copy.
+import { forumDb } from "./core/forum-db.ts";
 import { requireAdmin } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
@@ -48,7 +49,7 @@ async function saveMaintenanceState(request: Request, env: Env): Promise<Respons
     throw new HttpError(400, "send enabled as true or false.");
   }
   const write = async () => {
-    await env.FORUM_DB.prepare(
+    await forumDb(env).prepare(
       "INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?) " +
       "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
     ).bind(MAINTENANCE_SETTING, body.enabled ? "1" : "0", nowSeconds()).run();

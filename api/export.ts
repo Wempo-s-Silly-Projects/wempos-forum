@@ -43,6 +43,7 @@
 // - Direct messages: only messages the caller AUTHORED (1:1 and group), with
 //   the conversation's other username / group name for context. Replies
 //   written by others belong to them and stay out.
+import { forumDb, type ForumDb } from "./core/forum-db.ts";
 import { requireSignedInRead } from "./core/auth.ts";
 import { json, rateLimit } from "./core/http.ts";
 import { socialsFromRow, SOCIAL_PLATFORMS } from "./core/shapers.ts";
@@ -58,7 +59,7 @@ const EXPORT_FORMAT_VERSION = 1;
 
 type Row = Readonly<Record<string, unknown>>;
 type SectionResult = { rows: Row[]; truncated: boolean };
-type SectionReader = (db: D1Database, id: unknown, cap: number) => Promise<SectionResult>;
+type SectionReader = (db: ForumDb, id: unknown, cap: number) => Promise<SectionResult>;
 
 const isoOrNull = (seconds: unknown): string | null =>
   seconds === null || seconds === undefined ? null : new Date(Number(seconds) * 1000).toISOString();
@@ -69,12 +70,12 @@ const PROFILE_COLUMNS = [
   "created_at", "totp_enabled", ...SOCIAL_PLATFORMS.map((platform) => platform.column),
 ].join(", ");
 
-async function rowsCapped(db: D1Database, sql: string, binds: readonly unknown[], cap: number): Promise<SectionResult> {
+async function rowsCapped(db: ForumDb, sql: string, binds: readonly unknown[], cap: number): Promise<SectionResult> {
   const rows = (await db.prepare(sql + " LIMIT ?").bind(...binds, cap + 1).all()).results || [];
   return { rows: rows.slice(0, cap), truncated: rows.length > cap };
 }
 
-async function readProfile(db: D1Database, userId: unknown) {
+async function readProfile(db: ForumDb, userId: unknown) {
   const row = await db.prepare(`SELECT ${PROFILE_COLUMNS} FROM users WHERE id = ? LIMIT 1`).bind(userId).first();
   const presence = await db.prepare("SELECT invisible FROM presence WHERE user_id = ? LIMIT 1").bind(userId).first();
   // v5.20.0: the 2FA algorithm name only (never the secret); no row = SHA1.
@@ -163,7 +164,7 @@ const SECTION_READERS: Readonly<Record<string, SectionReader>> = {
 
 // A database that hasn't had 0114 yet (production before the migration) has
 // no user_drafts table: that's an empty section, never a failed export.
-async function readDrafts(db: D1Database, id: unknown, cap: number): Promise<SectionResult> {
+async function readDrafts(db: ForumDb, id: unknown, cap: number): Promise<SectionResult> {
   try {
     return await rowsCapped(db,
       "SELECT draft_key, body, updated_at FROM user_drafts WHERE user_id = ? " +
@@ -175,7 +176,7 @@ async function readDrafts(db: D1Database, id: unknown, cap: number): Promise<Sec
 }
 
 // Same as drafts: no user_field_values table yet (before 0117) is an empty section.
-async function readAboutMe(db: D1Database, id: unknown, cap: number): Promise<SectionResult> {
+async function readAboutMe(db: ForumDb, id: unknown, cap: number): Promise<SectionResult> {
   try {
     return await rowsCapped(db,
       "SELECT f.label, v.value, v.updated_at FROM user_field_values v JOIN user_fields f ON f.id = v.field_id " +
@@ -187,7 +188,7 @@ async function readAboutMe(db: D1Database, id: unknown, cap: number): Promise<Se
 }
 
 // Policies the member accepted (0118); a database without it is empty.
-async function readPolicies(db: D1Database, id: unknown, cap: number): Promise<SectionResult> {
+async function readPolicies(db: ForumDb, id: unknown, cap: number): Promise<SectionResult> {
   try {
     return await rowsCapped(db,
       "SELECT post_id, version, accepted_at FROM policy_acceptances WHERE user_id = ? " +
@@ -199,7 +200,7 @@ async function readPolicies(db: D1Database, id: unknown, cap: number): Promise<S
 }
 
 // Boards the member watches or muted (0119); a database without it is empty.
-async function readBoardWatches(db: D1Database, id: unknown, cap: number): Promise<SectionResult> {
+async function readBoardWatches(db: ForumDb, id: unknown, cap: number): Promise<SectionResult> {
   try {
     return await rowsCapped(db, "SELECT board, level, updated_at FROM board_watches WHERE user_id = ? ORDER BY board", [id], cap);
   } catch (error) {
@@ -209,7 +210,7 @@ async function readBoardWatches(db: D1Database, id: unknown, cap: number): Promi
 }
 
 // Your own custom menu links (G4, 0120); community links aren't yours.
-async function readMenuLinks(db: D1Database, id: unknown, cap: number): Promise<SectionResult> {
+async function readMenuLinks(db: ForumDb, id: unknown, cap: number): Promise<SectionResult> {
   try {
     return await rowsCapped(db, "SELECT label, href, created_at FROM sidebar_links WHERE user_id = ? ORDER BY position, id", [id], cap);
   } catch (error) {
@@ -219,7 +220,7 @@ async function readMenuLinks(db: D1Database, id: unknown, cap: number): Promise<
 }
 
 // Both DM stores, caller-authored rows only, merged newest first under one cap.
-async function readAuthoredMessages(db: D1Database, id: unknown, cap: number): Promise<SectionResult> {
+async function readAuthoredMessages(db: ForumDb, id: unknown, cap: number): Promise<SectionResult> {
   const direct = await rowsCapped(db,
     "SELECT m.id, m.body, m.created_at, u.username AS with_username FROM dm_messages m " +
     "JOIN dm_threads t ON t.id = m.thread_id " +
@@ -279,7 +280,7 @@ const SECTION_SHAPERS: Readonly<Record<string, (row: Row) => unknown>> = {
 };
 
 export async function buildExport(env: Env, userId: number) {
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   const { profile, settings } = await readProfile(db, userId);
   const sections: Record<string, unknown> = {};
   const truncated: Record<string, boolean> = {};

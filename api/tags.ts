@@ -35,6 +35,7 @@
 // first) with no caller-supplied size. Binds at worst: 4 (reply tally block
 // filters) + 1 (tag) + 6 (viewablePostSql) + 2 (root block filter) + 1
 // (cursor) = 14, far under D1_MAX_BOUND_PARAMS. Previews are masked first.
+import { forumDb, type ForumDb } from "./core/forum-db.ts";
 import { FEED_PAGE_SIZE } from "../constants.ts";
 import { assertCanPublish, readSession, requireStaff, requireUser } from "./core/auth.ts";
 import { viewerBlockFilterSql } from "./core/blocks.ts";
@@ -100,7 +101,7 @@ function readNewTag(env: Env, body: Readonly<Record<string, unknown>>): { slug: 
 async function createTag(request: Request, env: Env) {
   const session = await memberWrite(request, env, true);
   const { slug, label } = readNewTag(env, await readJson(request));
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   const inserted = await db.prepare(
     "INSERT INTO forum_tags (slug, label, created_by, created_at) " +
     "SELECT ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM forum_tags) < " + TAG_TOTAL_MAX + " " +
@@ -116,13 +117,13 @@ async function createTag(request: Request, env: Env) {
 
 async function deleteTag(request: Request, env: Env, tagId: number): Promise<Response> {
   await memberWrite(request, env, true);
-  const removed = await env.FORUM_DB.prepare("DELETE FROM forum_tags WHERE id = ?").bind(tagId).run();
+  const removed = await forumDb(env).prepare("DELETE FROM forum_tags WHERE id = ?").bind(tagId).run();
   if (Number(removed.meta?.changes) !== 1) throw new HttpError(404, "tag not found.");
   return json({ ok: true });
 }
 
 async function listTags(env: Env) {
-  const rows = (await env.FORUM_DB.prepare(
+  const rows = (await forumDb(env).prepare(
     "SELECT " + TAG_COLUMNS + " FROM forum_tags t ORDER BY t.label COLLATE NOCASE, t.id LIMIT " + TAG_TOTAL_MAX,
   ).all()).results || [];
   return json({ tags: rows.map(shapeTag) });
@@ -130,7 +131,7 @@ async function listTags(env: Env) {
 
 // ---------------------------------------------------------------- a thread's tags
 
-async function threadTags(db: D1Database, postId: number) {
+async function threadTags(db: ForumDb, postId: number) {
   const rows = (await db.prepare(
     "SELECT " + TAG_COLUMNS + " FROM thread_tags tt JOIN forum_tags t ON t.id = tt.tag_id " +
     "WHERE tt.post_id = ? ORDER BY t.label COLLATE NOCASE, t.id LIMIT " + THREAD_TAG_MAX,
@@ -139,7 +140,7 @@ async function threadTags(db: D1Database, postId: number) {
 }
 
 async function viewablePost(env: Env, postId: number, viewer: Viewer): Promise<Record<string, unknown>> {
-  const post = await env.FORUM_DB.prepare(
+  const post = await forumDb(env).prepare(
     "SELECT id, parent_id, author_id, visibility FROM posts WHERE id = ? LIMIT 1",
   ).bind(postId).first();
   if (!post || !(await canViewPost(env, post, viewer))) throw new HttpError(404, "couldn't find that post.");
@@ -165,7 +166,7 @@ async function setThreadTags(request: Request, env: Env, postId: number): Promis
     throw new HttpError(403, "only the author or an admin can tag this post.");
   }
   const tagIds = readTagIds(await readJson(request));
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   if (tagIds.length) {
     const known = await db.prepare(
       "SELECT COUNT(*) AS n FROM forum_tags WHERE id IN (" + tagIds.map(() => "?").join(", ") + ")",
@@ -188,7 +189,7 @@ async function handlePostTagsRoute(request: Request, env: Env, path: string, met
   if (method === "PUT") return setThreadTags(request, env, postId);
   if (method !== "GET") throw new HttpError(405, "that method isn't supported.");
   await viewablePost(env, postId, await readViewer(request, env));
-  return json({ tags: await threadTags(env.FORUM_DB, postId) });
+  return json({ tags: await threadTags(forumDb(env), postId) });
 }
 
 // ---------------------------------------------------------------- the tag listing
@@ -213,21 +214,21 @@ function replyTallySql(viewer: Viewer): { sql: string; values: unknown[] } {
   return { sql: publicReplyCountSql(blocks), values: blocks && viewer ? Array(8).fill(viewer.id) : [] };
 }
 
-export async function findTagBySlug(db: D1Database, slug: unknown) {
+export async function findTagBySlug(db: ForumDb, slug: unknown) {
   if (typeof slug !== "string" || !TAG_SLUG_PATTERN.test(slug)) return null;
   const row = await db.prepare("SELECT " + TAG_COLUMNS + " FROM forum_tags t WHERE t.slug = ? LIMIT 1").bind(slug).first();
   return row ? shapeTag(row) : null;
 }
 
 async function tagListing(request: Request, env: Env, url: URL, slug: string): Promise<Response> {
-  const tag = await findTagBySlug(env.FORUM_DB, slug);
+  const tag = await findTagBySlug(forumDb(env), slug);
   if (!tag) throw new HttpError(404, "tag not found.");
   const beforeRaw = url.searchParams.get("before");
   if (beforeRaw !== null && !CURSOR_PATTERN.test(beforeRaw)) throw new HttpError(400, "that page link is broken. go back and try again.");
   const viewer = await readViewer(request, env);
   const tally = replyTallySql(viewer);
   const visible = listingVisibilitySql(viewer);
-  const rows = (await env.FORUM_DB.prepare(
+  const rows = (await forumDb(env).prepare(
     "SELECT p.id, p.body, p.board, p.created_at, p.last_activity_at, u.username, " + tally.sql + " AS reply_count " +
     "FROM thread_tags tt JOIN posts p ON p.id = tt.post_id JOIN users u ON u.id = p.author_id " +
     "WHERE tt.tag_id = ? AND " + visible.sql + (beforeRaw === null ? "" : "AND p.id < ? ") +

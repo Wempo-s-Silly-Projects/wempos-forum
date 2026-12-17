@@ -19,7 +19,7 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // v4.0 core leaf: read-time visibility — the single predicate every read
-// path consults. No imports: it is pure SQL over env.FORUM_DB.
+// path consults. No imports: it is pure SQL over forumDb(env).
 //
 // Nuke rule (v3.0.1): hidden content (a hidden post, or ANY content by an
 // actively-banned author) is invisible to everyone EXCEPT staff (the admin
@@ -35,6 +35,7 @@
 // (or interact with them: reactions/replies gate here too) and the blocker
 // doesn't see the blockee's. Staff bypass, like the ban check, so desk
 // review never breaks on a member block.
+import { forumDb } from "./forum-db.ts";
 import { blockPairExists } from "./blocks.ts";
 interface VisibilityRow {
   readonly visibility?: unknown;
@@ -50,7 +51,7 @@ export async function canViewPost(
   if (!row) return false;
   const isStaff = Boolean(viewer && (viewer.role === "owner" || viewer.role === "admin"));
   if (row.visibility !== "public" && !isStaff) return false;
-  const bannedAuthor = await env.FORUM_DB.prepare(
+  const bannedAuthor = await forumDb(env).prepare(
     "SELECT 1 FROM bans b WHERE b.user_id = ? AND b.revoked_at IS NULL " +
     "AND (b.expires_at IS NULL OR b.expires_at > CAST(strftime('%s','now') AS INTEGER)) LIMIT 1",
   ).bind(Number(row.author_id)).first();
@@ -65,11 +66,11 @@ export async function canViewPost(
   // public reply chain. The same mod-only rule applies per ancestor.
   let ancestorId = row.parent_id;
   for (let depth = 0; ancestorId !== null && ancestorId !== undefined && depth < 2; depth++) {
-    const ancestor = await env.FORUM_DB.prepare(
+    const ancestor = await forumDb(env).prepare(
       "SELECT id, author_id, visibility, parent_id FROM posts WHERE id = ? LIMIT 1",
     ).bind(Number(ancestorId)).first<VisibilityRow>();
     if (!ancestor || (ancestor.visibility !== "public" && !isStaff)) return false;
-    const ancestorBanned = await env.FORUM_DB.prepare(
+    const ancestorBanned = await forumDb(env).prepare(
       "SELECT 1 FROM bans b WHERE b.user_id = ? AND b.revoked_at IS NULL " +
       "AND (b.expires_at IS NULL OR b.expires_at > CAST(strftime('%s','now') AS INTEGER)) LIMIT 1",
     ).bind(Number(ancestor.author_id)).first();

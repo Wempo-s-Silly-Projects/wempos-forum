@@ -25,6 +25,7 @@
 // network hash IP bans use (requestIpHash: HMAC with PASSWORD_PEPPER, /64 for
 // IPv6). Rows are "signup_ip.<YYYY-MM-DD>.<hash>" in site_settings; earlier
 // days are pruned on every counted sign-up, so nothing outlives a day.
+import { forumDb } from "./forum-db.ts";
 import { requestIpHash } from "./auth.ts";
 import { nowSeconds } from "./crypto.ts";
 import { getSetting } from "./site-settings.ts";
@@ -40,12 +41,12 @@ export async function takeSignupSlot(env: Env, request: Request): Promise<string
   if (!cap) return null;
   const day = today();
   const key = SIGNUP_IP_PREFIX + day + "." + (await requestIpHash(request, env));
-  const result = await env.FORUM_DB.prepare(
+  const result = await forumDb(env).prepare(
     "INSERT INTO site_settings (key, value, updated_at) VALUES (?1, '1', ?2) " +
     "ON CONFLICT(key) DO UPDATE SET value = CAST(CAST(site_settings.value AS INTEGER) + 1 AS TEXT), " +
     "updated_at = ?2 WHERE CAST(site_settings.value AS INTEGER) < ?3",
   ).bind(key, nowSeconds(), cap).run();
-  await env.FORUM_DB.prepare("DELETE FROM site_settings WHERE key >= ?1 AND key < ?2")
+  await forumDb(env).prepare("DELETE FROM site_settings WHERE key >= ?1 AND key < ?2")
     .bind(SIGNUP_IP_PREFIX, SIGNUP_IP_PREFIX + day).run();
   return Number(result?.meta?.changes ?? 0) === 1 ? key : false;
 }
@@ -53,7 +54,7 @@ export async function takeSignupSlot(env: Env, request: Request): Promise<string
 // Gives the slot back when the account couldn't be made after all.
 export async function giveSignupSlotBack(env: Env, key: string | false | null | undefined): Promise<void> {
   if (!key) return;
-  await env.FORUM_DB.prepare(
+  await forumDb(env).prepare(
     "UPDATE site_settings SET value = CAST(MAX(CAST(value AS INTEGER) - 1, 0) AS TEXT) WHERE key = ?",
   ).bind(key).run();
 }

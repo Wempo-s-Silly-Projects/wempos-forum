@@ -27,6 +27,7 @@
 // blocks both ways), and the post it hangs off must be one the viewer can
 // read (404 otherwise), so it can't leak a title the feed wouldn't show
 // (GHSA-824f-66wh-xx3g, GHSA-32v2-x274-vfhr). 404 while the module is off.
+import { forumDb } from "./core/forum-db.ts";
 import { readSession, type SessionUser } from "./core/auth.ts";
 import { ERROR_CODES } from "./core/error-codes.ts";
 import { HttpError, json } from "./core/http.ts";
@@ -73,7 +74,7 @@ export async function listSuggested(
   }
   sql += "ORDER BY (p.board = ?) DESC, p.last_activity_at DESC, p.id DESC LIMIT " + Math.min(Math.trunc(count), 25);
   values.push(String(root.board ?? ""));
-  const result = await env.FORUM_DB.prepare(sql).bind(...values).all<Record<string, unknown>>();
+  const result = await forumDb(env).prepare(sql).bind(...values).all<Record<string, unknown>>();
   return (result.results || []).map(slim);
 }
 

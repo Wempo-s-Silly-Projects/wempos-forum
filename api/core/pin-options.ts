@@ -18,6 +18,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
+import { type ForumDb, type ForumResult } from "./forum-db.ts";
+
 // Pin options (Discourse-parity A4): Discourse's "pin until a date", "pin
 // in this category only vs globally" and "unpin after reading"
 // (automatically_unpin_topics), rebuilt for this forum (no Discourse code).
@@ -79,7 +81,7 @@ export function withEffectivePin(select: string, pinnedSql: string): string {
 
 // Every row a pin leaves behind, dropped on unpin and before a re-pin.
 // substr, not LIKE: the "_" in the prefix would be a LIKE wildcard.
-export async function clearPinRows(db: D1Database, postId: number | string): Promise<void> {
+export async function clearPinRows(db: ForumDb, postId: number | string): Promise<void> {
   const cleared = PIN_CLEARED_PREFIX + postId + ".";
   await db.batch([
     db.prepare("DELETE FROM site_settings WHERE key IN (?, ?)")
@@ -90,8 +92,8 @@ export async function clearPinRows(db: D1Database, postId: number | string): Pro
 
 // "Unpin for me": remember the pinned_at this member dismissed.
 export async function clearPinFor(
-  db: D1Database, postId: number | string, userId: number | string, pinnedAt: unknown, now: number,
-): Promise<D1Result> {
+  db: ForumDb, postId: number | string, userId: number | string, pinnedAt: unknown, now: number,
+): Promise<ForumResult> {
   return db.prepare(
     "INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?) " +
       "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",

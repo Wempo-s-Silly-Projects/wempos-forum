@@ -22,6 +22,7 @@
 // SHA-256 token hashes are stored), CSRF + same-origin enforcement, the
 // role gates, active-ban and banned-network checks, and the keyed IP hash.
 // Imports only the crypto/http/roles leaves and constants.ts.
+import { forumDb, type ForumStatement } from "./forum-db.ts";
 import ipaddr from "ipaddr.js";
 import { SESSION_INSERT_IF_UNBANNED_SQL } from "../../constants.ts";
 import { cookieValue, sessionCookie } from "./cookies.ts";
@@ -138,7 +139,7 @@ export async function assertNetworkNotBanned(request: Request, env: AuthEnv): Pr
   // even if rows outlive the ban (review finding — blind membership blocked
   // networks whose ban was long gone).
   const now = nowSeconds();
-  const row = await env.FORUM_DB.prepare(
+  const row = await forumDb(env).prepare(
     "SELECT 1 FROM banned_ips bi JOIN bans b ON b.id = bi.ban_id " +
       "WHERE bi.ip_hash IN (?, ?) AND b.revoked_at IS NULL " +
       "AND (b.expires_at IS NULL OR b.expires_at > ?) LIMIT 1",
@@ -162,7 +163,7 @@ export async function readSession(request: Request, env: Pick<Env, "FORUM_DB">):
   const token = cookieValue(request, "__Host-wempo_session");
   if (!token || !/^[A-Za-z0-9_-]{40,50}$/.test(token)) return null;
   const tokenHash = await sha256Hex(token);
-  const row = await env.FORUM_DB.prepare(
+  const row = await forumDb(env).prepare(
     "SELECT s.token_hash, s.user_id, s.csrf_token, s.expires_at, " +
       "u.username, u.role, u.bio, u.avatar_status, u.avatar_mime, u.avatar_updated_at, u.avatar_version, " +
       "u.totp_enabled, u.created_at " +
@@ -208,7 +209,7 @@ export async function approvalHold(
   env: AuthEnv, userId: number | string, request: Request | null = null,
 ): Promise<ApprovalHold | null> {
   if (!(await isModuleOn(env, MEMBER_APPROVAL_MODULE, request))) return null;
-  const row = await env.FORUM_DB.prepare("SELECT status FROM user_approvals WHERE user_id = ? LIMIT 1")
+  const row = await forumDb(env).prepare("SELECT status FROM user_approvals WHERE user_id = ? LIMIT 1")
     .bind(Number(userId)).first<{ status: string }>();
   return row?.status === "pending" || row?.status === "rejected" ? row.status : null;
 }
@@ -235,7 +236,7 @@ export async function createSession(
   if (userId !== null) {
     try {
       const ipHash = await requestIpHash(request, env);
-      await env.FORUM_DB.prepare(
+      await forumDb(env).prepare(
         "INSERT INTO known_ips (ip_hash, user_id, last_seen) VALUES (?, ?, ?) " +
           "ON CONFLICT(ip_hash, user_id) DO UPDATE SET last_seen = excluded.last_seen",
       ).bind(ipHash, Number(userId), nowSeconds()).run();
@@ -253,7 +254,7 @@ export async function createSession(
   // conditional on that guest row still existing. D1 serializes batches, so
   // two tabs racing login/SSO/TOTP cannot both rotate the same guest cookie.
   // The loser gets 409 rather than a second Set-Cookie overwriting the winner.
-  let insert: D1PreparedStatement;
+  let insert: ForumStatement;
   if (oldTokenHash) {
     const guestPredicate =
       "EXISTS (SELECT 1 FROM sessions WHERE token_hash = ? AND user_id IS NULL AND expires_at > ?)";
@@ -261,22 +262,22 @@ export async function createSession(
       ? " AND NOT EXISTS (SELECT 1 FROM bans WHERE user_id = ? AND revoked_at IS NULL " +
         "AND (expires_at IS NULL OR expires_at > ?))"
       : "";
-    insert = env.FORUM_DB.prepare(
+    insert = forumDb(env).prepare(
       "INSERT INTO sessions (token_hash, user_id, csrf_token, created_at, expires_at) " +
         "SELECT ?, ?, ?, ?, ? WHERE " + guestPredicate + banPredicate,
     ).bind(
       tokenHash, userId, csrfToken, now, expiresAt, oldTokenHash, now,
       ...(requireUnbanned ? [userId, now] : []),
     );
-    const results = await env.FORUM_DB.batch([
+    const results = await forumDb(env).batch([
       insert,
-      env.FORUM_DB.prepare(
+      forumDb(env).prepare(
         "DELETE FROM sessions WHERE token_hash = ? AND EXISTS (" +
           "SELECT 1 FROM sessions WHERE token_hash = ?)",
       ).bind(oldTokenHash, tokenHash),
     ]);
     if (Number(results[0]?.meta?.changes) !== 1) {
-      const guestStillExists = await env.FORUM_DB.prepare(
+      const guestStillExists = await forumDb(env).prepare(
         "SELECT 1 FROM sessions WHERE token_hash = ? AND user_id IS NULL AND expires_at > ? LIMIT 1",
       ).bind(oldTokenHash, now).first();
       if (!guestStillExists) {
@@ -286,16 +287,16 @@ export async function createSession(
     }
   } else {
     insert = requireUnbanned
-      ? env.FORUM_DB.prepare(SESSION_INSERT_IF_UNBANNED_SQL)
+      ? forumDb(env).prepare(SESSION_INSERT_IF_UNBANNED_SQL)
         .bind(tokenHash, userId, csrfToken, now, expiresAt, userId, now)
-      : env.FORUM_DB.prepare(
+      : forumDb(env).prepare(
         "INSERT INTO sessions (token_hash, user_id, csrf_token, created_at, expires_at) VALUES (?, ?, ?, ?, ?)",
       ).bind(tokenHash, userId, csrfToken, now, expiresAt);
     const result = await insert.run();
     if (requireUnbanned && Number(result.meta?.changes) !== 1) return null;
   }
 
-  await env.FORUM_DB.prepare("DELETE FROM sessions WHERE expires_at <= ?").bind(now).run();
+  await forumDb(env).prepare("DELETE FROM sessions WHERE expires_at <= ?").bind(now).run();
   return { tokenHash, csrfToken, setCookie: setCookie(request, token) };
 }
 
@@ -373,7 +374,7 @@ export async function requireAdmin(
 }
 
 export async function assertNotBanned(env: Pick<Env, "FORUM_DB">, userId: number | string): Promise<void> {
-  const activeBan = await env.FORUM_DB.prepare(
+  const activeBan = await forumDb(env).prepare(
     "SELECT id FROM bans WHERE user_id = ? AND revoked_at IS NULL " +
       "AND (expires_at IS NULL OR expires_at > ?) LIMIT 1",
   ).bind(userId, nowSeconds()).first();
@@ -389,7 +390,7 @@ export const WARNING_UNACKNOWLEDGED_MESSAGE =
   "you've got a warning to read first. open it and tap \"i understand\" to keep posting.";
 
 export async function assertNoUnackedWarning(env: Pick<Env, "FORUM_DB">, userId: number | string): Promise<void> {
-  const warning = await env.FORUM_DB.prepare(
+  const warning = await forumDb(env).prepare(
     "SELECT public_id FROM mod_cases WHERE user_id = ? AND outcome = 'warning' AND status = 'active' " +
       "AND acknowledged_at IS NULL LIMIT 1",
   ).bind(userId).first();

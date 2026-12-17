@@ -32,6 +32,7 @@
 // with the law named and the appeal route. Guests can't use this form yet
 // (they're pointed at the About contact): whether Art. 16 needs a guest
 // route before this goes on in production is the owner's legal call.
+import { forumDb } from "./core/forum-db.ts";
 import { HttpError, json } from "./core/http.ts";
 import { requireStaff } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
@@ -85,7 +86,7 @@ export async function illegalDetailsFrom(
 }
 
 const readRow = async (env: Env, reportId: unknown): Promise<DsaData | null> => {
-  const row = await env.FORUM_DB.prepare("SELECT value FROM site_settings WHERE key = ? LIMIT 1")
+  const row = await forumDb(env).prepare("SELECT value FROM site_settings WHERE key = ? LIMIT 1")
     .bind(DSA_PREFIX + Number(reportId)).first();
   return row ? parseRow(row.value) : null;
 };
@@ -105,10 +106,10 @@ export async function recordIllegalReport(
 ): Promise<void> {
   const at = nowSeconds();
   const data = { law: details.law, goodFaith: true, at, postId: Number(postId) };
-  await env.FORUM_DB.batch([
-    env.FORUM_DB.prepare("INSERT OR IGNORE INTO site_settings (key, value, updated_at) VALUES (?, ?, ?)")
+  await forumDb(env).batch([
+    forumDb(env).prepare("INSERT OR IGNORE INTO site_settings (key, value, updated_at) VALUES (?, ?, ?)")
       .bind(DSA_PREFIX + Number(reportId), JSON.stringify(data), at),
-    notifyStatement(env.FORUM_DB, Number(reporterId), DSA_LABELS.received),
+    notifyStatement(forumDb(env), Number(reporterId), DSA_LABELS.received),
   ]);
 }
 
@@ -134,14 +135,14 @@ export async function finishIllegalReport(
   const now = nowSeconds();
   const decided = { ...data, decision: DECISIONS[action], decidedAt: now, decidedBy: Number(staffId) };
   const statements = [
-    env.FORUM_DB.prepare("UPDATE site_settings SET value = ?, updated_at = ? WHERE key = ?")
+    forumDb(env).prepare("UPDATE site_settings SET value = ?, updated_at = ? WHERE key = ?")
       .bind(JSON.stringify(decided), now, DSA_PREFIX + Number(report.id)),
-    notifyStatement(env.FORUM_DB, Number(report.reporter_id), DSA_LABELS[action]),
+    notifyStatement(forumDb(env), Number(report.reporter_id), DSA_LABELS[action]),
   ];
   if (action === "hide_post" && Number(authorId) > 0) {
-    statements.push(notifyStatement(env.FORUM_DB, Number(authorId), hiddenLabel(report.post_id, data.law)));
+    statements.push(notifyStatement(forumDb(env), Number(authorId), hiddenLabel(report.post_id, data.law)));
   }
-  await env.FORUM_DB.batch(statements);
+  await forumDb(env).batch(statements);
   return true;
 }
 
@@ -152,7 +153,7 @@ export async function handleDsaReportRoutes(
   if (path !== "/api/admin/dsa-reports") return null;
   if (method !== "GET") throw new HttpError(405, "that method isn't supported here.");
   await requireStaff(request, env, false);
-  const { results = [] } = await env.FORUM_DB.prepare(
+  const { results = [] } = await forumDb(env).prepare(
     "SELECT d.key, d.value, r.status, r.created_at, reporter.username AS reporter, decider.username AS decider " +
       "FROM site_settings d JOIN reports r ON r.id = CAST(substr(d.key, " + (DSA_PREFIX.length + 1) + ") AS INTEGER) " +
       "JOIN users reporter ON reporter.id = r.reporter_id " +

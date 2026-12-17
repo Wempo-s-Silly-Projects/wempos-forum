@@ -25,6 +25,7 @@
 // surface shows the defaults below — the owner's forum exactly as it was.
 // The shell receives the stored values as attribute-escaped <meta> tags
 // (worker.ts) and the client paints them with textContent only.
+import { forumDb, type ForumStatement } from "./core/forum-db.ts";
 import { requireStaff } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
@@ -55,9 +56,9 @@ const FIELD_LABELS = Object.freeze({ name: "forum name", tagline: "tagline", foo
 // the defaults: a branding hiccup must never take the page down with it.
 export async function readStoredBranding(env: Env): Promise<Branding> {
   const stored: Branding = { name: "", tagline: "", footer: "" };
-  if (!env || !env.FORUM_DB) return stored;
+  if (!env || !forumDb(env)) return stored;
   try {
-    const { results } = await env.FORUM_DB.prepare(
+    const { results } = await forumDb(env).prepare(
       "SELECT key, value FROM site_settings WHERE key IN (?, ?, ?)",
     ).bind(SETTING_KEYS.name, SETTING_KEYS.tagline, SETTING_KEYS.footer).all<{ key: unknown; value: unknown }>();
     const byKey = new Map((results || []).map((row) => [row.key, String(row.value ?? "")]));
@@ -94,14 +95,14 @@ function cleanField(body: Record<string, unknown>, field: BrandingField, words: 
 }
 
 // One batch: a value upserts its row, an empty value removes it (default back).
-function brandingWrites(env: Env, values: Branding): D1PreparedStatement[] {
+function brandingWrites(env: Env, values: Branding): ForumStatement[] {
   const at = nowSeconds();
   return FIELDS.map((field) => (values[field]
-    ? env.FORUM_DB.prepare(
+    ? forumDb(env).prepare(
       "INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?) " +
       "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
     ).bind(SETTING_KEYS[field], values[field], at)
-    : env.FORUM_DB.prepare("DELETE FROM site_settings WHERE key = ?").bind(SETTING_KEYS[field])));
+    : forumDb(env).prepare("DELETE FROM site_settings WHERE key = ?").bind(SETTING_KEYS[field])));
 }
 
 async function saveBranding(request: Request, env: Env) {
@@ -113,7 +114,7 @@ async function saveBranding(request: Request, env: Env) {
   }
   const words = filterWords(env);
   const values = brandingOf((field) => cleanField(body, field, words));
-  await env.FORUM_DB.batch(brandingWrites(env, values));
+  await forumDb(env).batch(brandingWrites(env, values));
   return json({ saved: true, ...(await readBranding(env)) });
 }
 

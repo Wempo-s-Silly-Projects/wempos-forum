@@ -32,6 +32,7 @@
 // would scan every post: the 12-17 D1 read-limit outage). Guests share an
 // edge-cached copy per canonical query. Off by default (the "list-filter"
 // module 404s the API and the /filter page).
+import { forumDb } from "./core/forum-db.ts";
 import { readSession } from "./core/auth.ts";
 import { viewerBlockFilterSql } from "./core/blocks.ts";
 import { edgeCachedJson, EDGE_TEXT_TTL_SECONDS } from "./core/edge-cache.ts";
@@ -117,7 +118,7 @@ export async function runListFilter(
   const blocks = viewerBlockFilterSql(viewer, "p.author_id");
   const blockBinds = blocks && viewer ? [viewer.id, viewer.id] : [];
   const order = filter.order === "active" ? "p.last_activity_at DESC, p.id DESC" : "p.id DESC";
-  const { results = [] } = await env.FORUM_DB.prepare(
+  const { results = [] } = await forumDb(env).prepare(
     "SELECT p.id, p.board, u.username, p.body, p.created_at, " +
     "(SELECT COUNT(*) FROM posts r WHERE r.parent_id = p.id) AS replies " +
     "FROM posts p JOIN users u ON u.id = p.author_id WHERE " + where.join(" AND ") + blocks +

@@ -34,6 +34,7 @@
 //     (api/core/login-required.ts), so those guests get 403.
 //   - GHSA-8v26-9f7h-jc8x: members set banners by mass assignment. The text
 //     here is a site setting, written only through the staff settings desk.
+import { forumDb } from "./core/forum-db.ts";
 import { readSession } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { ERROR_CODES } from "./core/error-codes.ts";
@@ -57,7 +58,7 @@ export function isNewMember(createdAt: unknown, days: number, now: number = nowS
 }
 
 async function joinedAt(env: Env, userId: unknown): Promise<unknown> {
-  const row = await env.FORUM_DB.prepare("SELECT created_at FROM users WHERE id = ? LIMIT 1").bind(userId).first();
+  const row = await forumDb(env).prepare("SELECT created_at FROM users WHERE id = ? LIMIT 1").bind(userId).first();
   return row?.created_at ?? null;
 }
 
@@ -84,7 +85,7 @@ export async function sendWelcomeMessage(env: Env, userId: number, request: Requ
     if (!(await isModuleOn(env, WELCOME_MODULE, request))) return false;
     if (!(await getSetting(env, "send_welcome_message", request))) return false;
     const text = String(await getSetting(env, "welcome_message_text", request) ?? "");
-    await notifyStatement(env.FORUM_DB, Number(userId), WELCOME_LABEL_PREFIX + text).run();
+    await notifyStatement(forumDb(env), Number(userId), WELCOME_LABEL_PREFIX + text).run();
     return true;
   } catch {
     return false;

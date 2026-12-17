@@ -33,6 +33,7 @@
 //     with textContent only.
 // The banner post goes through canViewPost for every viewer, so a hidden
 // post, a banned author or a block hides the bar again.
+import { forumDb } from "./core/forum-db.ts";
 import { assertNotBanned, readSession, requireStaff } from "./core/auth.ts";
 import { ERROR_CODES } from "./core/error-codes.ts";
 import { HttpError, json, rateLimit, readJson, requireMutationApplied } from "./core/http.ts";
@@ -48,7 +49,7 @@ const POST_SQL =
   "FROM posts p LEFT JOIN users u ON u.id = p.author_id WHERE p.id = ? LIMIT 1";
 
 async function storedBannerId(env: Env) {
-  const row = await env.FORUM_DB.prepare("SELECT value FROM site_settings WHERE key = ? LIMIT 1")
+  const row = await forumDb(env).prepare("SELECT value FROM site_settings WHERE key = ? LIMIT 1")
     .bind(BANNER_KEY).first();
   const id = Number(row?.value);
   return Number.isSafeInteger(id) && id > 0 ? id : null;
@@ -57,7 +58,7 @@ async function storedBannerId(env: Env) {
 async function readBanner(request: Request, env: Env) {
   await rateLimit(request, env, "read");
   const id = await storedBannerId(env);
-  const row = id ? await env.FORUM_DB.prepare(POST_SQL).bind(id).first() : null;
+  const row = id ? await forumDb(env).prepare(POST_SQL).bind(id).first() : null;
   // A broken session read is a guest view of the banner, never an error.
   const viewer = await readSession(request, env).then((session) => session?.user ?? null, () => null);
   const visible = row && row.parent_id === null && await canViewPost(env, row, viewer);
@@ -78,14 +79,14 @@ async function setBanner(request: Request, env: Env) {
   await assertNotBanned(env, session.user.id);
   await rateLimit(request, env, "write", "banner:" + session.user.id);
   const id = parsePostId(await readJson(request));
-  const row = await env.FORUM_DB.prepare(POST_SQL).bind(id).first();
+  const row = await forumDb(env).prepare(POST_SQL).bind(id).first();
   if (!row) throw new HttpError(404, ERROR_CODES.thread_not_found);
   if (row.parent_id !== null) throw new HttpError(400, "only a post can be the banner, not a reply.");
   // Public to everyone, or it isn't a banner: canViewPost as a guest.
   if (!(await canViewPost(env, row, null))) {
     throw new HttpError(400, "that post is hidden, so it can't be the banner.");
   }
-  const result = await env.FORUM_DB.prepare(
+  const result = await forumDb(env).prepare(
     "INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?) " +
       "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
   ).bind(BANNER_KEY, String(id), nowSeconds()).run();
@@ -97,7 +98,7 @@ async function clearBanner(request: Request, env: Env) {
   const session = await requireStaff(request, env);
   await assertNotBanned(env, session.user.id);
   await rateLimit(request, env, "write", "banner:" + session.user.id);
-  await env.FORUM_DB.prepare("DELETE FROM site_settings WHERE key = ?").bind(BANNER_KEY).run();
+  await forumDb(env).prepare("DELETE FROM site_settings WHERE key = ?").bind(BANNER_KEY).run();
   return json({ ok: true, postId: null });
 }
 

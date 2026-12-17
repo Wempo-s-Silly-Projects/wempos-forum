@@ -31,6 +31,7 @@
 // never auto-hidden. When staff dismiss the last open report on the post,
 // the flag hold is released and the post comes back if nothing else holds it
 // (Discourse's "disagree").
+import { forumDb, type ForumDb, type ForumStatement } from "./core/forum-db.ts";
 import { isModuleOn } from "./core/modules.ts";
 import { getSetting } from "./core/site-settings.ts";
 import { ACTIVE_BAN_SQL } from "./core/visibility.ts";
@@ -68,7 +69,7 @@ const NOTIFY_SQL =
 export async function autoHideFlaggedPost(env: Env, request: Request | null, postId: number, now: number): Promise<boolean> {
   if (!(await isModuleOn(env, FLAG_HIDE_MODULE, request))) return false;
   const needed = flaggersNeeded(await getSetting(env, "hide_post_sensitivity", request));
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   const row = await db.prepare(FLAGGER_COUNT_SQL).bind(postId, now - DAY_SECONDS).first<{ n: number }>();
   if (Number(row?.n ?? 0) < needed) return false;
   const [hidden] = await db.batch([
@@ -81,7 +82,7 @@ export async function autoHideFlaggedPost(env: Env, request: Request | null, pos
 
 // Appended to the dismiss batch: once no open report is left on the post,
 // lift the flag hold and restore the post if no other live hold remains.
-export function releaseFlagHoldStatements(db: D1Database, reportId: number, staffId: unknown, now: number): D1PreparedStatement[] {
+export function releaseFlagHoldStatements(db: ForumDb, reportId: number, staffId: unknown, now: number): ForumStatement[] {
   const target = "(SELECT post_id FROM reports WHERE id = ?)";
   return [
     db.prepare(

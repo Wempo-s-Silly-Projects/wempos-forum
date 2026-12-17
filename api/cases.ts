@@ -25,6 +25,7 @@
 // keeps working unchanged. Every case write records its effects and holds in
 // the same db.batch that applies them; an overturn undoes only what this
 // case owns (see the hold helpers below).
+import { forumDb, type ForumDb, type ForumStatement } from "./core/forum-db.ts";
 import { applyWordFilter } from "./filter.ts";
 import { filterWords } from "./filterstore.ts";
 import { notifyStatement } from "./notifications.ts";
@@ -71,7 +72,7 @@ export type Infraction = {
 };
 type ContentPlan = {
   readonly snapshot: string | null;
-  readonly statements: D1PreparedStatement[];
+  readonly statements: ForumStatement[];
   readonly removed: boolean;
   readonly postId?: number;
 };
@@ -125,7 +126,7 @@ export function suggestOutcome(points: number): { outcome: string; hours: number
 // Points that count: infractions in ACTIVE cases created in the last 90
 // days. Overturned cases count zero; a pending_review case counts zero until
 // staff confirm it (then it counts from its original created_at).
-export async function activePoints(db: D1Database, userId: unknown, now: number): Promise<number> {
+export async function activePoints(db: ForumDb, userId: unknown, now: number): Promise<number> {
   const row = await db.prepare(
     "SELECT ifnull(sum(i.points), 0) AS points FROM mod_infractions i JOIN mod_cases c ON c.id = i.case_id " +
       "WHERE c.user_id = ? AND c.status = 'active' AND c.created_at > ?",
@@ -144,7 +145,7 @@ export async function activePoints(db: D1Database, userId: unknown, now: number)
 export const HOLDER_KINDS = Object.freeze(["case", "staff", "automod", "wemposclaude", "legacy"]);
 
 // A hold statement for a post or reply, decided by the row itself.
-export function postHoldStatement(db: D1Database, postId: unknown, holderKind: string, holderId: unknown, now: number) {
+export function postHoldStatement(db: ForumDb, postId: unknown, holderKind: string, holderId: unknown, now: number) {
   return db.prepare(
     "INSERT OR IGNORE INTO mod_holds (target_kind, target_id, target_field, holder_kind, holder_id, created_at) " +
       "SELECT CASE WHEN parent_id IS NULL THEN 'post' ELSE 'reply' END, id, NULL, ?, ?, ? " +
@@ -153,7 +154,7 @@ export function postHoldStatement(db: D1Database, postId: unknown, holderKind: s
 }
 
 // Live holds on one post or reply, oldest first.
-export async function liveHoldsForPost(db: D1Database, postId: unknown) {
+export async function liveHoldsForPost(db: ForumDb, postId: unknown) {
   const rows = (await db.prepare(
     "SELECT h.id, h.holder_kind, h.holder_id, h.created_at, u.username " +
       "FROM mod_holds h LEFT JOIN users u ON h.holder_kind = 'staff' AND u.id = h.holder_id " +
@@ -168,14 +169,14 @@ export async function liveHoldsForPost(db: D1Database, postId: unknown) {
   }));
 }
 
-export function releaseHoldStatement(db: D1Database, holdId: unknown, actorId: unknown, reason: unknown, now: number) {
+export function releaseHoldStatement(db: ForumDb, holdId: unknown, actorId: unknown, reason: unknown, now: number) {
   return db.prepare(
     "UPDATE mod_holds SET released_at = ?, released_by = ?, release_reason = ? WHERE id = ? AND released_at IS NULL",
   ).bind(now, actorId, reason, holdId);
 }
 
 // Make a post public again only when no live hold remains on it.
-export function restoreIfUnheldStatement(db: D1Database, postId: unknown) {
+export function restoreIfUnheldStatement(db: ForumDb, postId: unknown) {
   return db.prepare(
     "UPDATE posts SET visibility = 'public' WHERE id = ? AND visibility = 'hidden' AND staged_at IS NULL " +
       "AND NOT EXISTS (SELECT 1 FROM mod_holds h WHERE h.target_kind IN ('post', 'reply') " +
@@ -266,7 +267,7 @@ const snapshot = (text: unknown) => (typeof text === "string" ? text.slice(0, SN
 
 // Read one infraction's content (it must belong to the target) and, when
 // the case removes content, the statements that remove it plus its effect.
-async function contentPlan(db: D1Database, inf: Infraction, targetId: number, publicId: unknown, remove: boolean, now: number): Promise<ContentPlan> {
+async function contentPlan(db: ForumDb, inf: Infraction, targetId: number, publicId: unknown, remove: boolean, now: number): Promise<ContentPlan> {
   if (!inf.contentKind) return { snapshot: null, statements: [], removed: false };
   const kind = inf.contentKind;
   if (kind === "post" || kind === "reply") {
@@ -365,7 +366,7 @@ function activeBanSql() {
 
 // The statements that put a case's ban in force (a fresh bans row with
 // case_id, the case's ban_id, its effect row, sessions dropped, opt-in IP rows).
-function banStatements(db: D1Database, { targetId, publicId, actorId, reason, expiresAt, ipBan, now }: BanInput): D1PreparedStatement[] {
+function banStatements(db: ForumDb, { targetId, publicId, actorId, reason, expiresAt, ipBan, now }: BanInput): ForumStatement[] {
   const banIdSql = `(SELECT id FROM bans WHERE case_id = ${caseIdSql} ORDER BY id DESC LIMIT 1)`;
   const statements = [
     db.prepare(
@@ -407,7 +408,7 @@ function banReason(
   return (prefix + String(base)).slice(0, 500);
 }
 
-function eventStatement(db: D1Database, { publicId, actorId, actorKind, action, reason = null, before = null, after = null, now }: EventInput) {
+function eventStatement(db: ForumDb, { publicId, actorId, actorKind, action, reason = null, before = null, after = null, now }: EventInput) {
   return db.prepare(
     "INSERT INTO mod_case_events (case_id, actor_id, actor_kind, action, reason, before_json, after_json, created_at) " +
       `VALUES (${caseIdSql}, ?, ?, ?, ?, ?, ?, ?)`,
@@ -422,7 +423,7 @@ const NOTICE_LABEL = {
 
 // Open a case. actor = { kind: 'staff' | 'automod', id }. Returns the case.
 export async function openCase(env: Env, request: Request | null, input: OpenCaseInput): Promise<Record<string, unknown>> {
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   const now = nowSeconds();
   const { targetId, actor, outcome, infractions } = input;
   if (!CASE_OUTCOMES.includes(outcome)) throw new HttpError(400, "pick removal, warning, ban or permanent ban.");
@@ -453,7 +454,7 @@ export async function openCase(env: Env, request: Request | null, input: OpenCas
   const removedAny = plans.some((plan) => plan.removed);
   if (outcome === "removal" && !removedAny) throw new HttpError(409, "that content was already removed.");
   const actorId = actor.kind === "staff" ? Number(actor.id) : null;
-  const statements: D1PreparedStatement[] = [
+  const statements: ForumStatement[] = [
     db.prepare(
       "INSERT INTO mod_cases (public_id, user_id, created_by, source, outcome, removed_content, expires_at, suggested_hours, " +
         "moderator_note, staff_note, points, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -492,7 +493,7 @@ export async function openCase(env: Env, request: Request | null, input: OpenCas
   return loadCase(db, publicId, { staff: true });
 }
 
-async function caseRow(db: D1Database, publicId: unknown): Promise<Row> {
+async function caseRow(db: ForumDb, publicId: unknown): Promise<Row> {
   if (!PUBLIC_ID.test(String(publicId))) throw new HttpError(404, "couldn't find that case.");
   const row = await db.prepare("SELECT * FROM mod_cases WHERE public_id = ? LIMIT 1").bind(publicId).first();
   if (!row) throw new HttpError(404, "couldn't find that case.");
@@ -509,7 +510,7 @@ function shapeEffect(row: Row) {
   };
 }
 
-export async function loadCase(db: D1Database, publicId: unknown, { staff }: { readonly staff: boolean }): Promise<Record<string, unknown>> {
+export async function loadCase(db: ForumDb, publicId: unknown, { staff }: { readonly staff: boolean }): Promise<Record<string, unknown>> {
   const row = await caseRow(db, publicId);
   const [infractions, effects, appeal, events, user] = await Promise.all([
     db.prepare("SELECT * FROM mod_infractions WHERE case_id = ? ORDER BY id").bind(row.id).all(),
@@ -575,13 +576,13 @@ export async function overturnCase(
     actorId: unknown; reason: unknown; viaAppeal?: unknown; request?: Request | null;
   },
 ) {
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   const now = nowSeconds();
   const row = await caseRow(db, publicId);
   if (row.status === "overturned") throw new HttpError(409, "this case was already overturned.");
   const effects = (await db.prepare("SELECT * FROM mod_case_effects WHERE case_id = ? AND reverted_at IS NULL ORDER BY id")
     .bind(row.id).all()).results || [];
-  const statements: D1PreparedStatement[] = [
+  const statements: ForumStatement[] = [
     db.prepare(
       "UPDATE mod_cases SET status = 'overturned', overturned_at = ?, overturned_by = ?, overturn_reason = ? " +
         "WHERE id = ? AND status <> 'overturned'",
@@ -679,7 +680,7 @@ export async function overturnCase(
 
 // Amend any active (or pending) case: outcome and/or ban length, reason required.
 export async function amendCase(env: Env, publicId: unknown, { actorId, outcome, hours, reason, confirm = false }: AmendInput) {
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   const now = nowSeconds();
   const row = await caseRow(db, publicId);
   if (row.status === "overturned") throw new HttpError(409, "an overturned case can't be changed.");
@@ -703,7 +704,7 @@ export async function amendCase(env: Env, publicId: unknown, { actorId, outcome,
   }
   const wasBan = row.outcome === "ban" || row.outcome === "permanent_ban";
   const isBan = nextOutcome === "ban" || nextOutcome === "permanent_ban";
-  const statements: D1PreparedStatement[] = [
+  const statements: ForumStatement[] = [
     db.prepare(
       "UPDATE mod_cases SET outcome = ?, expires_at = ?, status = 'active', " +
         "acknowledged_at = CASE WHEN ? = 'warning' AND outcome <> 'warning' THEN NULL ELSE acknowledged_at END " +
@@ -748,7 +749,7 @@ export async function amendCase(env: Env, publicId: unknown, { actorId, outcome,
 // ---- staff routes ----------------------------------------------------------
 
 // The desk names a member by username; API callers may pass userId.
-async function readTarget(db: D1Database, body: Body | null | undefined): Promise<number> {
+async function readTarget(db: ForumDb, body: Body | null | undefined): Promise<number> {
   if (typeof body?.username === "string" && body.username.trim()) {
     const row = await db.prepare("SELECT id FROM users WHERE username = ? COLLATE NOCASE LIMIT 1")
       .bind(body.username.trim()).first();
@@ -765,7 +766,7 @@ async function handleOpenRoute(request: Request, env: Env) {
   await assertNotBanned(env, session.user.id);
   await rateLimit(request, env, "write", String(session.user.id));
   const body = await readJson(request);
-  const targetId = await readTarget(env.FORUM_DB, body);
+  const targetId = await readTarget(forumDb(env), body);
   const outcome = body.outcome;
   if (typeof outcome !== "string" || !CASE_OUTCOMES.includes(outcome)) throw new HttpError(400, "pick removal, warning, ban or permanent ban.");
   const infractions = readInfractions(body.infractions, env);
@@ -776,7 +777,7 @@ async function handleOpenRoute(request: Request, env: Env) {
   if (ipBan && session.user.role !== "owner") throw new HttpError(403, "only the owner can do that.");
   // Off-ladder picks need one line of staff note.
   const now = nowSeconds();
-  const points = (await activePoints(env.FORUM_DB, targetId, now)) + infractions.reduce((sum, inf) => sum + inf.points, 0);
+  const points = (await activePoints(forumDb(env), targetId, now)) + infractions.reduce((sum, inf) => sum + inf.points, 0);
   const suggestion = suggestOutcome(points);
   const matches = outcome === suggestion.outcome && (outcome !== "ban" || hours === suggestion.hours);
   if (!matches && outcome !== "removal" && !staffNote) {
@@ -793,7 +794,7 @@ async function handleListRoute(request: Request, env: Env, url: URL) {
   await requireStaff(request, env, false);
   const status = url.searchParams.get("status") || "pending_review";
   if (!["active", "pending_review", "overturned"].includes(status)) throw new HttpError(400, "choose a valid case status.");
-  const rows = (await env.FORUM_DB.prepare(
+  const rows = (await forumDb(env).prepare(
     "SELECT c.public_id, c.outcome, c.status, c.source, c.points, c.expires_at, c.suggested_hours, c.created_at, u.id AS uid, u.username " +
       "FROM mod_cases c JOIN users u ON u.id = c.user_id WHERE c.status = ? ORDER BY c.created_at DESC LIMIT " + LIST_LIMIT,
   ).bind(status).all()).results || [];
@@ -821,7 +822,7 @@ async function handleCaseRoute(request: Request, env: Env, path: string, method:
   if (!match) return null;
   const publicId = match[1] ?? "";
   const action = match[2];
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   if (!action && method === "GET") {
     await requireStaff(request, env, false);
     return json({ case: await loadCase(db, publicId, { staff: true }) });
@@ -866,7 +867,7 @@ async function handleUserModerationRoute(request: Request, env: Env, path: strin
   const byName = path === "/api/admin/moderation/member";
   if ((!match && !byName) || method !== "GET") return null;
   await requireStaff(request, env, false);
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   const userId = match ? Number(match[1]) : await readTarget(db, { username: new URL(request.url).searchParams.get("username") || "" });
   const user = await db.prepare("SELECT id, username, role FROM users WHERE id = ?").bind(userId).first();
   if (!user) throw new HttpError(404, "couldn't find that member.");
@@ -905,7 +906,7 @@ async function handleUserModerationRoute(request: Request, env: Env, path: strin
 
 async function handleEventsRoute(request: Request, env: Env) {
   await requireStaff(request, env, false);
-  const rows = (await env.FORUM_DB.prepare(
+  const rows = (await forumDb(env).prepare(
     "SELECT e.action, e.actor_kind, e.reason, e.before_json, e.after_json, e.created_at, c.public_id, u.username AS actor, t.username AS target " +
       "FROM mod_case_events e LEFT JOIN mod_cases c ON c.id = e.case_id LEFT JOIN users u ON u.id = e.actor_id " +
       "LEFT JOIN users t ON t.id = c.user_id ORDER BY e.id DESC LIMIT " + EVENT_LIMIT,
@@ -927,7 +928,7 @@ async function handleEventsRoute(request: Request, env: Env) {
 
 // ---- member routes ---------------------------------------------------------
 
-async function memberCases(db: D1Database, userId: unknown): Promise<Record<string, unknown>[]> {
+async function memberCases(db: ForumDb, userId: unknown): Promise<Record<string, unknown>[]> {
   const rows = (await db.prepare("SELECT public_id FROM mod_cases WHERE user_id = ? ORDER BY created_at DESC LIMIT 100")
     .bind(userId).all()).results || [];
   const cases: Record<string, unknown>[] = [];
@@ -935,14 +936,14 @@ async function memberCases(db: D1Database, userId: unknown): Promise<Record<stri
   return cases;
 }
 
-async function memberCaseRow(db: D1Database, publicId: unknown, userId: unknown): Promise<Row> {
+async function memberCaseRow(db: ForumDb, publicId: unknown, userId: unknown): Promise<Row> {
   const row = await caseRow(db, publicId);
   if (Number(row.user_id) !== Number(userId)) throw new HttpError(404, "couldn't find that case.");
   return row;
 }
 
 async function handleMemberRoutes(request: Request, env: Env, path: string, method: string) {
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   if (path === "/api/me/cases" && method === "GET") {
     const session = await requireSignedInRead(request, env);
     const cases = await memberCases(db, session.user.id);

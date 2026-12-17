@@ -22,6 +22,7 @@
 // POST /api/admin/rules (admin-only; the desk has the editor). The rules'
 // markdown renders via the same safe subset as post bodies; HTML stays
 // literal and images/embeds never render (the markdown renderer's rules).
+import { forumDb } from "./core/forum-db.ts";
 import { requireStaff } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, parseJsonSafely, rateLimit, readLimitedBody, requestContentType } from "./core/http.ts";
@@ -36,7 +37,7 @@ export async function handleRulesRoutes(
 ): Promise<Response | null> {
   if (path !== "/api/rules") return null;
   if (method === "GET") {
-    const row = await env.FORUM_DB.prepare(
+    const row = await forumDb(env).prepare(
       "SELECT value, updated_at FROM site_settings WHERE key = ? LIMIT 1",
     ).bind(RULES_KEY).first();
     return json({
@@ -70,8 +71,8 @@ export async function handleRulesRoutes(
     if (rulesText.length > RULES_MAX_BYTES) {
       throw new HttpError(413, "the rules have to be 20 KiB or smaller.");
     }
-    await env.FORUM_DB.batch([
-      env.FORUM_DB.prepare(
+    await forumDb(env).batch([
+      forumDb(env).prepare(
         "INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?) " +
         "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
       ).bind(RULES_KEY, rulesText, nowSeconds()),

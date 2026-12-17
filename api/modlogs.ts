@@ -25,6 +25,7 @@
 // actively banned members stay visible for review) and the two delete routes
 // the logs' in-place cleanup buttons ride. Chat and DMs remain ephemeral:
 // no archive copy, deletion permanent.
+import { forumDb } from "./core/forum-db.ts";
 import { assertNotBanned, requireStaff, requireUser } from "./core/auth.ts";
 import { HttpError, json, rateLimit } from "./core/http.ts";
 import { publicRole } from "./core/roles.ts";
@@ -79,7 +80,7 @@ async function handleChatDeleteRoute(request: Request, env: Env, url: URL, path:
   const session = await requireStaff(request, env);
   await assertNotBanned(env, session.user.id);
   await rateLimit(request, env, "write");
-  const deleted = await env.FORUM_DB.prepare("DELETE FROM chat_messages WHERE id = ?")
+  const deleted = await forumDb(env).prepare("DELETE FROM chat_messages WHERE id = ?")
     .bind(Number(match[1])).run();
   if (Number(deleted.meta?.changes) !== 1) throw new HttpError(404, "couldn't find that message.");
   return json({ ok: true });
@@ -96,14 +97,14 @@ async function handleDmMessageDeleteRoute(request: Request, env: Env, url: URL, 
   await assertNotBanned(env, session.user.id);
   await rateLimit(request, env, "write");
   const messageId = Number(match[1]);
-  const row = await env.FORUM_DB.prepare(
+  const row = await forumDb(env).prepare(
     "SELECT m.user_id FROM dm_messages m WHERE m.id = ? LIMIT 1",
   ).bind(messageId).first();
   if (!row) throw new HttpError(404, "couldn't find that message.");
   const isAuthor = Number(row.user_id) === Number(session.user.id);
   const isStaff = session.user.role === "owner" || session.user.role === "admin";
   if (!isAuthor && !isStaff) throw new HttpError(403, "only the author or admins can delete that message.");
-  await env.FORUM_DB.prepare("DELETE FROM dm_messages WHERE id = ?").bind(messageId).run();
+  await forumDb(env).prepare("DELETE FROM dm_messages WHERE id = ?").bind(messageId).run();
   return json({ ok: true });
 }
 
@@ -121,10 +122,10 @@ async function handleAdminChatRoute(request: Request, env: Env, url: URL, path: 
     before = Number(beforeRaw);
   }
   const rows = before === null
-    ? (await env.FORUM_DB.prepare(
+    ? (await forumDb(env).prepare(
       CHAT_ADMIN_SELECT + "ORDER BY c.id DESC LIMIT " + (ADMIN_CHAT_PAGE_LIMIT + 1),
     ).all()).results || []
-    : (await env.FORUM_DB.prepare(
+    : (await forumDb(env).prepare(
       CHAT_ADMIN_SELECT + "WHERE c.id < ? ORDER BY c.id DESC LIMIT " + (ADMIN_CHAT_PAGE_LIMIT + 1),
     ).bind(before).all()).results || [];
   const hasMore = rows.length > ADMIN_CHAT_PAGE_LIMIT;
@@ -160,10 +161,10 @@ async function handleAdminDmLogRoute(request: Request, env: Env, url: URL, path:
     "JOIN dm_threads t ON t.id = m.thread_id " +
     "JOIN users a ON a.id = t.user_a JOIN users b ON b.id = t.user_b ";
   const rows = before === null
-    ? (await env.FORUM_DB.prepare(
+    ? (await forumDb(env).prepare(
       adminSelect + "ORDER BY m.id DESC LIMIT " + (ADMIN_DM_PAGE_LIMIT + 1),
     ).all()).results || []
-    : (await env.FORUM_DB.prepare(
+    : (await forumDb(env).prepare(
       adminSelect + "WHERE m.id < ? ORDER BY m.id DESC LIMIT " + (ADMIN_DM_PAGE_LIMIT + 1),
     ).bind(before).all()).results || [];
   const hasMore = rows.length > ADMIN_DM_PAGE_LIMIT;

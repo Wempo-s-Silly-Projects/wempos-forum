@@ -24,6 +24,7 @@
 // the session's OWN rows only, newest first, guests 401. The list rides
 // POST_SELECT with the feed's visibility semantics (public, unbanned rows), so
 // a post that later became hidden doesn't leak through somebody's saved list.
+import { forumDb, type ForumDb } from "./core/forum-db.ts";
 import { assertNotBanned, requireSignedInRead, requireUser } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, rateLimit } from "./core/http.ts";
@@ -72,7 +73,7 @@ export const BOOKMARK_EXISTS_SQL =
 // saved state for every post id on the page. Guests skip the query entirely —
 // call sites must treat an undefined flag as "not for me".
 export async function withBookmarkFlags<T extends { readonly id?: unknown }>(
-  db: D1Database, viewer: { readonly id?: unknown } | null | undefined, posts: T[],
+  db: ForumDb, viewer: { readonly id?: unknown } | null | undefined, posts: T[],
 ): Promise<T[]> {
   if (!posts.length || !viewer) return posts;
   const ids = [...new Set(posts.map((post) => Number(post.id)))];
@@ -84,7 +85,7 @@ export async function withBookmarkFlags<T extends { readonly id?: unknown }>(
   return posts.map((post) => ({ ...post, viewerBookmarked: saved.has(Number(post.id)) }));
 }
 
-export async function bookmarkFlagForViewer(db: D1Database, viewerId: unknown, postId: unknown): Promise<boolean> {
+export async function bookmarkFlagForViewer(db: ForumDb, viewerId: unknown, postId: unknown): Promise<boolean> {
   const existing = await db.prepare(BOOKMARK_EXISTS_SQL).bind(viewerId, postId).first();
   return Boolean(existing);
 }
@@ -93,7 +94,7 @@ export async function bookmarkFlagForViewer(db: D1Database, viewerId: unknown, p
 // decorated, exactly like a feed page), newest bookmark first. Hidden/banned
 // rows are skipped — mirroring the feed instead of leaking. Capped at 100.
 async function handleBookmarkListRoute(request: Request, env: Env, url: URL, path: string, method: string) {
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   if (path === "/api/me/bookmarks" && method === "GET") {
     const user = (await requireSignedInRead(request, env)).user;
     // Pagination (fix round 1): a `before` cursor walks the list's OWN sort key
@@ -150,7 +151,7 @@ async function handleBookmarkListRoute(request: Request, env: Env, url: URL, pat
 }
 
 async function handleBookmarkToggleRoute(request: Request, env: Env, url: URL, path: string, method: string) {
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   const match = path.match(/^\/api\/posts\/([0-9]+)\/bookmark$/);
   if (!match) return null;
   // The method gate runs before any session work so a stray PATCH is a 405

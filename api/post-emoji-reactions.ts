@@ -35,6 +35,7 @@
 // gate like the like button: signed in + CSRF, not banned, the reaction
 // limiter, then canViewPost (404 when hidden, never an existence oracle).
 // Off by default (the "discourse-reactions" module; its path gate 404s here).
+import { forumDb } from "./core/forum-db.ts";
 import { assertNotBanned, readSession, requireUser } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { ERROR_CODES } from "./core/error-codes.ts";
@@ -81,7 +82,7 @@ export async function reactionCounts(env: Env, ids: number[], viewer: Viewer): P
     `WHERE r.post_id IN (SELECT p.id FROM posts p WHERE p.id IN (${marks})${visible}) ` +
     "AND NOT " + ACTIVE_BAN_SQL("r.user_id") + " GROUP BY r.post_id, r.emoji ORDER BY r.post_id, count DESC, MIN(r.created_at)";
   const binds: number[] = [viewerId, ...ids, ...(staff ? [] : Array(VIEWABLE_POST_BINDS).fill(viewerId))];
-  const { results = [] } = await env.FORUM_DB.prepare(sql).bind(...binds).all<CountRow>();
+  const { results = [] } = await forumDb(env).prepare(sql).bind(...binds).all<CountRow>();
   const out: Record<string, ReactionCount[]> = {};
   for (const row of results) {
     const key = String(row.post_id);
@@ -112,7 +113,7 @@ async function writer(request: Request, env: Env, url: URL): Promise<{ userId: n
   await assertNotBanned(env, user.id);
   await rateLimit(request, env, "reaction", String(user.id));
   const id = postId(url.searchParams.get("post"));
-  const row = await env.FORUM_DB.prepare("SELECT id, author_id, parent_id, visibility FROM posts WHERE id = ? LIMIT 1")
+  const row = await forumDb(env).prepare("SELECT id, author_id, parent_id, visibility FROM posts WHERE id = ? LIMIT 1")
     .bind(id).first<PostRow>();
   if (!(await canViewPost(env, row, user))) throw new HttpError(404, NOT_FOUND);
   return { userId: user.id, postId: id };
@@ -126,7 +127,7 @@ async function setReaction(request: Request, env: Env, url: URL): Promise<Respon
   // every write and stored read), or the default if the stored one is bad.
   const set = String(await getSetting(env, "discourse_reactions_enabled_reactions", request) ?? "").split(" ").filter(Boolean);
   if (!set.includes(emoji)) throw new HttpError(400, "that reaction isn't available right now.");
-  await env.FORUM_DB.prepare(
+  await forumDb(env).prepare(
     "INSERT INTO post_emoji_reactions (post_id, user_id, emoji, created_at) VALUES (?, ?, ?, ?) " +
     "ON CONFLICT(post_id, user_id) DO UPDATE SET emoji = excluded.emoji, created_at = excluded.created_at",
   ).bind(id, userId, emoji, nowSeconds()).run();
@@ -135,7 +136,7 @@ async function setReaction(request: Request, env: Env, url: URL): Promise<Respon
 
 async function clearReaction(request: Request, env: Env, url: URL): Promise<Response> {
   const { userId, postId: id } = await writer(request, env, url);
-  await env.FORUM_DB.prepare("DELETE FROM post_emoji_reactions WHERE post_id = ? AND user_id = ?").bind(id, userId).run();
+  await forumDb(env).prepare("DELETE FROM post_emoji_reactions WHERE post_id = ? AND user_id = ?").bind(id, userId).run();
   return json({ ok: true });
 }
 

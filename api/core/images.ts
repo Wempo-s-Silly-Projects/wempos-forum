@@ -23,6 +23,7 @@
 // crypto leaf (random tokens), the http leaf (HttpError, securityHeaders) and
 // two pure byte libraries (file-type, image-dimensions). Everything here is
 // pure byte work — no D1 queries run here, no session.
+import { type ForumDb, type ForumStatement } from "./forum-db.ts";
 import { fileTypeFromBuffer } from "file-type";
 import { imageDimensionsFromData } from "image-dimensions";
 import { randomToken } from "./crypto.ts";
@@ -353,10 +354,10 @@ export async function inspectImageUpload(
 // same clean bytes always have the same size, so the first writer wins.
 // Returns null when there is nothing to record.
 export function imageDimensionsStatement(
-  db: D1Database,
+  db: ForumDb,
   hash: string,
   image: { readonly width?: number | null; readonly height?: number | null } | null | undefined,
-): D1PreparedStatement | null {
+): ForumStatement | null {
   if (!image?.width || !image?.height) return null;
   return db.prepare("INSERT OR IGNORE INTO image_dimensions (hash, width, height) VALUES (?, ?, ?)")
     .bind(hash, image.width, image.height);

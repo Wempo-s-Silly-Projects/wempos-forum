@@ -31,6 +31,7 @@
 //     past approval) and GHSA-x7jh-mx5q-6f9q (SSO invites skipped approval;
 //     staff invites were auto-approved): the hold sits in createSession, which
 //     every sign-in path goes through, and invite codes don't skip it.
+import { forumDb } from "./core/forum-db.ts";
 import { assertNotBanned, requireStaff } from "./core/auth.ts";
 import { ERROR_CODES } from "./core/error-codes.ts";
 import { HttpError, json, rateLimit } from "./core/http.ts";
@@ -74,7 +75,7 @@ export const parseDecision = (value: string): ApprovalDecision | null =>
 async function listApprovals(request: Request, env: Env): Promise<Response> {
   await requireStaff(request, env, false);
   const [pending, rejected] = await Promise.all(["pending", "rejected"].map((status) =>
-    env.FORUM_DB.prepare(LIST_SQL).bind(status, APPROVAL_LIST_LIMIT).all<ApprovalRow>()));
+    forumDb(env).prepare(LIST_SQL).bind(status, APPROVAL_LIST_LIMIT).all<ApprovalRow>()));
   return json({
     pending: (pending?.results ?? []).map(shape),
     rejected: (rejected?.results ?? []).map(shape),
@@ -91,17 +92,17 @@ async function decide(request: Request, env: Env, userId: number, decision: Appr
   const status = DECISIONS[decision];
   const from = decision === "approve" ? "status IN ('pending', 'rejected')" : "status = 'pending'";
   const statements = [
-    env.FORUM_DB.prepare(
+    forumDb(env).prepare(
       "UPDATE user_approvals SET status = ?, decided_by = ?, decided_at = ? WHERE user_id = ? AND " + from,
     ).bind(status, session.user.id, nowSeconds(), userId),
   ];
   if (decision === "reject") {
-    statements.push(env.FORUM_DB.prepare(
+    statements.push(forumDb(env).prepare(
       "DELETE FROM sessions WHERE user_id = ? AND EXISTS " +
         "(SELECT 1 FROM user_approvals WHERE user_id = ? AND status = 'rejected')",
     ).bind(userId, userId));
   }
-  const [changed] = await env.FORUM_DB.batch(statements);
+  const [changed] = await forumDb(env).batch(statements);
   if (Number(changed?.meta?.changes) !== 1) throw new HttpError(404, ERROR_CODES.not_found);
   return json({ ok: true, id: userId, status });
 }

@@ -28,6 +28,7 @@
 // Markdown the member then edits, and is never rendered as HTML here. A
 // submitted post keeps no link to the template it started from.
 // Off by default (the "topic-templates" module).
+import { forumDb } from "./core/forum-db.ts";
 import { assertNotBanned, requireSignedInRead, requireStaff } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { ERROR_CODES } from "./core/error-codes.ts";
@@ -52,7 +53,7 @@ export function cleanTemplate(raw: unknown): string {
 }
 
 export async function listBoardTemplates(env: Env): Promise<BoardTemplates> {
-  const { results = [] } = await env.FORUM_DB.prepare(
+  const { results = [] } = await forumDb(env).prepare(
     "SELECT key, value FROM site_settings WHERE substr(key, 1, ?) = ? LIMIT ?",
   ).bind(BOARD_TEMPLATE_PREFIX.length, BOARD_TEMPLATE_PREFIX, BOARD_VALUES.length).all<TemplateRow>();
   const templates: BoardTemplates = {};
@@ -84,7 +85,7 @@ async function saveTemplate(request: Request, env: Env, url: URL): Promise<Respo
   const text = cleanTemplate(body?.template);
   if (text.length > MAX_BOARD_TEMPLATE) throw new HttpError(400, `that's too long (${MAX_BOARD_TEMPLATE} characters max).`);
   if (!text) return removeTemplate(env, board);
-  await env.FORUM_DB.prepare(
+  await forumDb(env).prepare(
     "INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?) " +
     "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
   ).bind(BOARD_TEMPLATE_PREFIX + board, text, nowSeconds()).run();
@@ -92,7 +93,7 @@ async function saveTemplate(request: Request, env: Env, url: URL): Promise<Respo
 }
 
 async function removeTemplate(env: Env, board: string): Promise<Response> {
-  await env.FORUM_DB.prepare("DELETE FROM site_settings WHERE key = ?").bind(BOARD_TEMPLATE_PREFIX + board).run();
+  await forumDb(env).prepare("DELETE FROM site_settings WHERE key = ?").bind(BOARD_TEMPLATE_PREFIX + board).run();
   return json({ ok: true, board, template: "" });
 }
 

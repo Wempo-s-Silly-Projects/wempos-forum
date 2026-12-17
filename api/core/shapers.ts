@@ -24,6 +24,7 @@
 // and publicPost call the accent normalizers, so the colors live here rather
 // than in the profiles topic; core never imports a topic module). Imports only
 // the roles leaf.
+import { forumDb } from "./forum-db.ts";
 import { NEW_MEMBER_WINDOW_SECONDS } from "../../constants.ts";
 import { publicRole } from "./roles.ts";
 import { ACTIVE_BAN_SQL } from "./visibility.ts";
@@ -164,11 +165,11 @@ const USER_ROW_SELECT =
   "FROM users";
 
 export async function userByUsernameKey(env: Pick<Env, "FORUM_DB">, key: string): Promise<Record<string, unknown> | null> {
-  return env.FORUM_DB.prepare(USER_ROW_SELECT + " WHERE username_key = ? LIMIT 1").bind(key).first();
+  return forumDb(env).prepare(USER_ROW_SELECT + " WHERE username_key = ? LIMIT 1").bind(key).first();
 }
 
 export async function userById(env: Pick<Env, "FORUM_DB">, id: unknown): Promise<Record<string, unknown> | null> {
-  return env.FORUM_DB.prepare(USER_ROW_SELECT + " WHERE id = ? LIMIT 1").bind(Number(id)).first();
+  return forumDb(env).prepare(USER_ROW_SELECT + " WHERE id = ? LIMIT 1").bind(Number(id)).first();
 }
 
 // Profile colors (any hex, v3.0.2): members pick any #rrggbb. The stored
@@ -329,7 +330,7 @@ export function publicPost(row: Row, publicLevel?: unknown) {
 export async function postById(
   env: Pick<Env, "FORUM_DB">, postId: unknown, viewerId: unknown,
 ): Promise<Record<string, unknown> | null> {
-  const row = await env.FORUM_DB.prepare(POST_SELECT + "WHERE p.id = ? LIMIT 1")
+  const row = await forumDb(env).prepare(POST_SELECT + "WHERE p.id = ? LIMIT 1")
     .bind(viewerId || -1, postId).first();
   return row || null;
 }

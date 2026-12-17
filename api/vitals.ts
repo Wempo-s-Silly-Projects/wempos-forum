@@ -30,6 +30,7 @@
 // The beacon always answers 204 — a bad, oversized, cross-origin or
 // rate-limited beacon is simply dropped, so it tells a sender nothing.
 // Staff read p75 per (route, metric) at GET /api/admin/site-health.
+import { forumDb, type ForumDb, type ForumStatement } from "./core/forum-db.ts";
 import { assertSameOrigin, requireStaff } from "./core/auth.ts";
 import { json, rateLimit, readLimitedBody } from "./core/http.ts";
 import { utcDay } from "./analytics.ts";
@@ -101,11 +102,11 @@ export function vitalsBand(metric: unknown, value: number | null | undefined): "
   return value <= poor ? "needs-improvement" : "poor";
 }
 
-const pruneStatement = (db: D1Database): D1PreparedStatement => db.prepare(
+const pruneStatement = (db: ForumDb): ForumStatement => db.prepare(
   "DELETE FROM web_vitals_daily WHERE rowid IN (SELECT rowid FROM web_vitals_daily WHERE day < ? LIMIT ?)",
 ).bind(utcDay(VITALS_RETENTION_DAYS), VITALS_RETENTION_DELETE_LIMIT);
 
-function upsertStatement(db: D1Database, day: string, route: string, metric: string, value: number): D1PreparedStatement {
+function upsertStatement(db: ForumDb, day: string, route: string, metric: string, value: number): ForumStatement {
   const column = BUCKET_COLUMNS[bucketIndex(metric, value)];
   return db.prepare(
     `INSERT INTO web_vitals_daily (day, route, metric, count, ${column}) VALUES (?, ?, ?, 1, 1) ` +
@@ -131,7 +132,7 @@ async function recordBeacon(request: Request, env: Env) {
   await rateLimit(request, env, "vitals");
   const beacon = validateVitalsBeacon(await readBeaconBody(request));
   if (!beacon) return;
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   const day = utcDay();
   await db.batch([
     pruneStatement(db),
@@ -161,14 +162,14 @@ function windowSummary(metric: unknown, row: VitalsRow | undefined) {
   return { p75, band: vitalsBand(metric, p75), count: Number(row.count) || 0 };
 }
 
-const windowQuery = (db: D1Database, days: number): D1PreparedStatement => db.prepare(
+const windowQuery = (db: ForumDb, days: number): ForumStatement => db.prepare(
   `SELECT route, metric, SUM(count) AS count, ${BUCKET_COLUMNS.map((c) => `SUM(${c}) AS ${c}`).join(", ")} ` +
   "FROM web_vitals_daily WHERE day >= ? GROUP BY route, metric ORDER BY route, metric LIMIT ?",
 ).bind(utcDay(days - 1), READ_ROW_LIMIT);
 
 async function readSiteHealth(request: Request, env: Env) {
   await requireStaff(request, env, false);
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   await pruneStatement(db).run();
   const [week, month] = await Promise.all([
     windowQuery(db, VITALS_WINDOWS.week).all<VitalsRow>(),

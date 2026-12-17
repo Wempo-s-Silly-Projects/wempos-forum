@@ -32,6 +32,7 @@
 //   PUT    /api/shared-drafts/<id>       { body, board? }
 //   POST   /api/shared-drafts/<id>/claim -> { id, body, board }  (409 while someone else holds it)
 //   DELETE /api/shared-drafts/<id>
+import { forumDb } from "./core/forum-db.ts";
 import { assertNotBanned, requireSignedInRead, requireUser } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
@@ -87,7 +88,7 @@ const idOf = (path: string, tail = ""): number => {
 
 async function readDrafts(request: Request, env: Env): Promise<Response> {
   await staff(request, env, false);
-  const { results = [] } = await env.FORUM_DB.prepare(
+  const { results = [] } = await forumDb(env).prepare(
     "SELECT d.id, d.body, d.board, d.updated_at, u.username FROM shared_drafts d LEFT JOIN users u ON u.id = d.author_id " +
     "ORDER BY d.updated_at DESC, d.id DESC LIMIT ?",
   ).bind(MAX_SHARED_DRAFTS).all<{ id: number; body: string; board: string | null; updated_at: number; username: string | null }>();
@@ -115,7 +116,7 @@ async function createDraft(request: Request, env: Env): Promise<Response> {
   const userId = await staff(request, env, true);
   const { body, board } = await readFields(request);
   const at = nowSeconds();
-  const result = await env.FORUM_DB.prepare(CREATE_SQL).bind(userId, body, board, at, at, MAX_SHARED_DRAFTS).run();
+  const result = await forumDb(env).prepare(CREATE_SQL).bind(userId, body, board, at, at, MAX_SHARED_DRAFTS).run();
   if (Number(result?.meta?.changes) !== 1) throw new HttpError(409, `the draft list is full (${MAX_SHARED_DRAFTS}). publish or delete one first.`);
   return json({ id: Number(result.meta.last_row_id) }, 201, NO_STORE);
 }
@@ -124,7 +125,7 @@ async function updateDraft(request: Request, env: Env, path: string): Promise<Re
   await staff(request, env, true);
   const id = idOf(path);
   const { body, board } = await readFields(request);
-  const result = await env.FORUM_DB.prepare(
+  const result = await forumDb(env).prepare(
     "UPDATE shared_drafts SET body = ?, board = ?, updated_at = ? WHERE id = ?",
   ).bind(body, board, nowSeconds(), id).run();
   if (Number(result?.meta?.changes) !== 1) throw new HttpError(404, NOT_FOUND);
@@ -136,21 +137,21 @@ async function claimDraft(request: Request, env: Env, path: string): Promise<Res
   const id = idOf(path, "/claim");
   const at = nowSeconds();
   // One statement: take the lease only if nobody holds a fresh one.
-  const result = await env.FORUM_DB.prepare(
+  const result = await forumDb(env).prepare(
     "UPDATE shared_drafts SET claimed_at = ? WHERE id = ? AND (claimed_at IS NULL OR claimed_at < ?)",
   ).bind(at, id, at - CLAIM_LEASE_SECONDS).run();
   if (Number(result?.meta?.changes) !== 1) {
-    const exists = await env.FORUM_DB.prepare("SELECT 1 AS one FROM shared_drafts WHERE id = ?").bind(id).first();
+    const exists = await forumDb(env).prepare("SELECT 1 AS one FROM shared_drafts WHERE id = ?").bind(id).first();
     throw exists ? new HttpError(409, "someone else is publishing that draft right now.") : new HttpError(404, NOT_FOUND);
   }
-  const row = await env.FORUM_DB.prepare("SELECT body, board FROM shared_drafts WHERE id = ?").bind(id).first<{ body: string; board: string | null }>();
+  const row = await forumDb(env).prepare("SELECT body, board FROM shared_drafts WHERE id = ?").bind(id).first<{ body: string; board: string | null }>();
   if (!row) throw new HttpError(404, NOT_FOUND);
   return json({ id, body: String(row.body), board: row.board ? String(row.board) : null }, 200, NO_STORE);
 }
 
 async function deleteDraft(request: Request, env: Env, path: string): Promise<Response> {
   await staff(request, env, true);
-  const result = await env.FORUM_DB.prepare("DELETE FROM shared_drafts WHERE id = ?").bind(idOf(path)).run();
+  const result = await forumDb(env).prepare("DELETE FROM shared_drafts WHERE id = ?").bind(idOf(path)).run();
   if (Number(result?.meta?.changes) !== 1) throw new HttpError(404, NOT_FOUND);
   return json({ ok: true }, 200, NO_STORE);
 }

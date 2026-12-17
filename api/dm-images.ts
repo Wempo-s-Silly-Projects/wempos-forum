@@ -29,6 +29,7 @@
 // answers only signed-in members of the image's own conversation; every
 // other case (outsider, removed member, block pair with the uploader, banned
 // uploader, revoked hash, unknown id) is the same 404.
+import { forumDb, type ForumDb, type ForumStatement } from "./core/forum-db.ts";
 import { assertCanPublish, requireSignedInRead, requireUser, type SignedInSession } from "./core/auth.ts";
 import type { RouteHandler } from "./core/http-base.ts";
 import { blockPairExists } from "./core/blocks.ts";
@@ -77,7 +78,7 @@ async function readDmImage(request: Request, env: Env) {
   const inspected = await inspectImageUpload(raw);
   if (!inspected) throw new HttpError(400, "couldn't read that image. try saving it again and re-sending?");
   const hash = await sha256Hex(inspected.bytes);
-  const revoked = await env.FORUM_DB.prepare(
+  const revoked = await forumDb(env).prepare(
     "SELECT 1 FROM revoked_attachment_hashes WHERE hash = ? LIMIT 1",
   ).bind(hash).first();
   if (revoked) throw new HttpError(400, "that image can't be sent.");
@@ -88,9 +89,9 @@ async function readDmImage(request: Request, env: Env) {
 type DmImage = Awaited<ReturnType<typeof readDmImage>>;
 
 function imageStatements(
-  db: D1Database, imageId: string, uploaderId: number,
+  db: ForumDb, imageId: string, uploaderId: number,
   conversation: { readonly threadId?: number; readonly groupId?: number }, image: DmImage, now: number,
-): D1PreparedStatement[] {
+): ForumStatement[] {
   const statements = [db.prepare(
     "INSERT INTO dm_images (id, uploader_id, thread_id, group_id, mime, hash, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
   ).bind(imageId, uploaderId, conversation.threadId ?? null, conversation.groupId ?? null, image.mime, image.hash, now)];
@@ -123,7 +124,7 @@ async function handleThreadImageRoute(request: Request, env: Env, url: URL, path
   if (!match || method !== "POST") return null;
   const session = await requireUser(request, env);
   const viewerId = Number(session.user.id);
-  const thread = await env.FORUM_DB.prepare("SELECT id, user_a, user_b FROM dm_threads WHERE id = ? LIMIT 1")
+  const thread = await forumDb(env).prepare("SELECT id, user_a, user_b FROM dm_threads WHERE id = ? LIMIT 1")
     .bind(Number(match[1])).first();
   if (!thread) throw new HttpError(404, "that conversation doesn't exist.");
   const viewerIsA = Number(thread.user_a) === viewerId;
@@ -136,7 +137,7 @@ async function handleThreadImageRoute(request: Request, env: Env, url: URL, path
     throw new HttpError(403, "that conversation isn't available.");
   }
   const image = await readDmImage(request, env);
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   const imageId = crypto.randomUUID();
   const body = "[img:" + imageId + "]";
   const now = nowSeconds();
@@ -164,7 +165,7 @@ async function handleGroupImageRoute(request: Request, env: Env, url: URL, path:
   await assertCanPublish(env, viewerId);
   await rateLimit(request, env, "image-upload");
   const image = await readDmImage(request, env);
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   const imageId = crypto.randomUUID();
   const body = "[img:" + imageId + "]";
   const now = nowSeconds();
@@ -183,7 +184,7 @@ async function handleImageServeRoute(request: Request, env: Env, url: URL, path:
   if (method !== "GET") throw new HttpError(405, "that method isn't supported.");
   const session = await requireSignedInRead(request, env);
   const viewerId = Number(session.user.id);
-  const row = await env.FORUM_DB.prepare(
+  const row = await forumDb(env).prepare(
     "SELECT i.id, i.mime FROM dm_images i WHERE i.id = ? AND (" +
     "(i.thread_id IS NOT NULL AND EXISTS (SELECT 1 FROM dm_threads t WHERE t.id = i.thread_id " +
     "AND (t.user_a = ? OR t.user_b = ?))) OR " +
@@ -196,7 +197,7 @@ async function handleImageServeRoute(request: Request, env: Env, url: URL, path:
     "LIMIT 1",
   ).bind(match[1], viewerId, viewerId, viewerId, viewerId, viewerId, viewerId).first();
   if (!row) throw new HttpError(404, NOT_FOUND);
-  const chunks = ((await env.FORUM_DB.prepare("SELECT data FROM dm_image_chunks WHERE image_id = ? ORDER BY seq")
+  const chunks = ((await forumDb(env).prepare("SELECT data FROM dm_image_chunks WHERE image_id = ? ORDER BY seq")
     .bind(row.id).all()).results || []).map((chunk) => blobToUint8Array(chunk.data));
   if (chunks.length === 0) throw new HttpError(404, NOT_FOUND);
   const bytes = new Uint8Array(chunks.reduce((sum, chunk) => sum + chunk.length, 0));

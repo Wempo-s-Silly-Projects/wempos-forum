@@ -24,6 +24,7 @@
 //   POST /api/dm/threads/:id/reports {reason}   — participant, CSRF, not banned
 //   GET  /api/admin/dm-reports                  — staff: open reports
 //   POST /api/admin/dm-reports/:id/resolve      — staff
+import { forumDb } from "./core/forum-db.ts";
 import { applyWordFilter } from "./filter.ts";
 import { filterWords } from "./filterstore.ts";
 import { assertNotBanned, requireStaff, requireUser } from "./core/auth.ts";
@@ -40,7 +41,7 @@ async function handleReportCreate(request: Request, env: Env, threadId: number):
   const viewerId = Number(session.user.id);
   await assertNotBanned(env, viewerId);
   await rateLimit(request, env, "report", String(viewerId));
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   const thread = await db.prepare("SELECT id, user_a, user_b FROM dm_threads WHERE id = ? LIMIT 1").bind(threadId).first();
   if (!thread || (Number(thread.user_a) !== viewerId && Number(thread.user_b) !== viewerId)) {
     throw new HttpError(403, "that conversation isn't available.");
@@ -58,7 +59,7 @@ async function handleReportCreate(request: Request, env: Env, threadId: number):
 
 async function handleDeskList(request: Request, env: Env) {
   await requireStaff(request, env, false);
-  const rows = (await env.FORUM_DB.prepare(
+  const rows = (await forumDb(env).prepare(
     "SELECT r.id, r.thread_id, r.reason, r.created_at, rep.username AS reporter, " +
       "CASE WHEN t.user_a = r.reporter_id THEN ub.username ELSE ua.username END AS other " +
       "FROM dm_reports r JOIN users rep ON rep.id = r.reporter_id " +
@@ -80,7 +81,7 @@ async function handleDeskList(request: Request, env: Env) {
 async function handleDeskResolve(request: Request, env: Env, reportId: number): Promise<Response> {
   const session = await requireStaff(request, env);
   await assertNotBanned(env, session.user.id);
-  const result = await env.FORUM_DB.prepare(
+  const result = await forumDb(env).prepare(
     "UPDATE dm_reports SET status = 'resolved', resolved_at = ? WHERE id = ? AND status = 'open'",
   ).bind(nowSeconds(), reportId).run();
   if (Number(result.meta?.changes) !== 1) throw new HttpError(404, "couldn't find that open report.");

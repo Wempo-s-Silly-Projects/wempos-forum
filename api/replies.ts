@@ -26,6 +26,7 @@
 // the read module); shared creation plumbing comes from posts-write.mjs
 // (idempotency family, staged persistence, attachment staging —
 // the Task-5 ruling places it there since both create routes consume it).
+import { forumDb } from "./core/forum-db.ts";
 import { isModuleOn } from "./core/modules.ts";
 import { THREAD_REPLY_INSERT_SQL, THREAD_REPLY_INSERT_STAGED_SQL } from "../constants.ts";
 import { heldPostResponse, queueHeldPostStatement, shouldHoldPost } from "./post-approvals.ts";
@@ -107,7 +108,7 @@ export async function handleRepliesReadRoute(request: Request, env: Env, url: UR
 }
 
 export async function handleReplyCreateRoute(request: Request, env: Env, url: URL, path: string, method: string) {
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   const replyMatch = path.match(/^\/api\/posts\/([0-9]+)\/replies$/);
   if (replyMatch && method === "POST") {
     const session = await requireUser(request, env);

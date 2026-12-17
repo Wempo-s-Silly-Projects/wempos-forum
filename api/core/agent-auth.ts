@@ -30,6 +30,7 @@
 // the agent as an ordinary signed-in member. Any doubt answers null: unset or
 // malformed secret, unknown token, missing row, or an active ban
 // (assertNotBanned semantics). The token itself is never logged or echoed.
+import { forumDb } from "./forum-db.ts";
 import { assertNotBanned } from "./auth.ts";
 import { equalConstantTime, sha256Hex } from "./crypto.ts";
 import { publicRole } from "./roles.ts";
@@ -92,9 +93,9 @@ function matchEntry(entries: ReadonlyArray<readonly [string, MappedValue]>, dige
 function loadMappedUser(env: AgentEnv, value: MappedValue): Promise<Record<string, unknown> | null> {
   const asText = String(value);
   if (NUMERIC_ID_PATTERN.test(asText) && Number.isSafeInteger(Number(asText))) {
-    return env.FORUM_DB.prepare(AGENT_USER_BY_ID_SQL).bind(Number(asText)).first();
+    return forumDb(env).prepare(AGENT_USER_BY_ID_SQL).bind(Number(asText)).first();
   }
-  return env.FORUM_DB.prepare(AGENT_USER_BY_NAME_SQL).bind(asText.toLowerCase()).first();
+  return forumDb(env).prepare(AGENT_USER_BY_NAME_SQL).bind(asText.toLowerCase()).first();
 }
 
 function shapeSessionUser(row: Record<string, unknown>) {

@@ -28,6 +28,7 @@
 // normal password change). It never touches posts, profile or anything else.
 // Upgrading is open before AND after the deadline: missing Feb 1 only means
 // v2-only features stay off until the member upgrades.
+import { forumDb } from "./core/forum-db.ts";
 import { assertNotBanned, requireSignedInRead, requireUser } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson, requireMutationApplied } from "./core/http.ts";
@@ -76,7 +77,7 @@ export async function handleAccountsV2Routes(
     }
     const password = await hashPassword(body.newPassword, env.PASSWORD_PEPPER);
     const now = nowSeconds();
-    const db = env.FORUM_DB;
+    const db = forumDb(env);
     const results = await db.batch([
       db.prepare(
         // account_version = 1 keeps this a one-time flip: if another tab's

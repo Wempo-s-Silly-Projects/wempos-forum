@@ -39,6 +39,7 @@
 // are edge-cached for EDGE_TEXT_TTL_SECONDS so crawler bursts don't each hit
 // D1 (the 12-17 read-limit outage). Off by default (the "user-directory"
 // module 404s the API and the /users page).
+import { forumDb } from "./core/forum-db.ts";
 import { readSession } from "./core/auth.ts";
 import { viewerBlockFilterSql } from "./core/blocks.ts";
 import { edgeCachedText } from "./core/edge-cache.ts";
@@ -141,7 +142,7 @@ function directorySql(query: DirectoryQuery, viewer: Viewer): { sql: string; bin
 // readDirectory(env, query, viewer) -> one page of the directory.
 export async function readDirectory(env: Env, query: DirectoryQuery, viewer: Viewer): Promise<DirectoryPage> {
   const { sql, binds } = directorySql(query, viewer);
-  const { results = [] } = await env.FORUM_DB.prepare(sql).bind(...binds).all<RawRow>();
+  const { results = [] } = await forumDb(env).prepare(sql).bind(...binds).all<RawRow>();
   const members = results.slice(0, PAGE_SIZE).map((row) => ({
     id: Number(row.id), username: String(row.username),
     posts: Number(row.posts), replies: Number(row.replies),

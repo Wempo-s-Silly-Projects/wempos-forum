@@ -29,6 +29,7 @@
 // it replaces, and only while nobody has replied to or reacted to the post.
 // Those guards run inside the UPDATE itself, so a reply landing mid-edit sends
 // the edit down the normal, recorded path.
+import { forumDb } from "./forum-db.ts";
 import { HttpError } from "./http.ts";
 import { nowSeconds } from "./crypto.ts";
 import { getNumberSetting } from "./site-settings.ts";
@@ -76,7 +77,7 @@ export async function tryQuietEdit(
   if (!grace) return false;
   if (changedCharacters(post.body ?? "", message) > maxDiff) return false;
   const since = nowSeconds() - grace;
-  const result = await env.FORUM_DB.prepare(
+  const result = await forumDb(env).prepare(
     "UPDATE posts SET body = ?1 WHERE id = ?2 AND author_id = ?3 " +
     "AND COALESCE(edited_at, created_at) >= ?4 " +
     "AND NOT EXISTS (SELECT 1 FROM posts child WHERE child.parent_id = ?2) " +

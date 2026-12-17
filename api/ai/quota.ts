@@ -46,6 +46,7 @@
 // WempoGPT (gpt-oss-20b) and WemposClaude (granite-4.0-h-micro) models have
 // none, so the header would save nothing. Revisit if a model changes.
 
+import { forumDb, type ForumDb } from "../core/forum-db.ts";
 import { nowSeconds } from "../core/crypto.ts";
 
 export const AI_DAILY_NEURON_BUDGET_DEFAULT = 6000;
@@ -71,7 +72,7 @@ const NEURON_RATES: Readonly<Record<string, readonly [number, number]>> = Object
 const UNKNOWN_RATE: readonly [number, number] = [31818, 68182];
 
 export interface AiQuotaEnv {
-  FORUM_DB: D1Database;
+  FORUM_DB: ForumDb;
   AI_DAILY_NEURON_BUDGET?: string | undefined;
 }
 
@@ -133,7 +134,7 @@ export const nextProbeAt = (at: number): number => Math.min(nextResetAt(at), at 
 
 interface Memo { day: number; pausedUntil: number; spent: number; readAt: number }
 // One copy per database binding (an isolate has one; tests make many).
-let memos = new WeakMap<D1Database, Memo>();
+let memos = new WeakMap<ForumDb, Memo>();
 
 // Tests (and nothing else) start each case from a clean isolate.
 export function resetAiQuotaMemo(): void {
@@ -142,13 +143,13 @@ export function resetAiQuotaMemo(): void {
 
 async function readState(env: AiQuotaEnv, at: number): Promise<Memo> {
   const day = utcDay(at);
-  const cached = memos.get(env.FORUM_DB);
+  const cached = memos.get(forumDb(env));
   if (cached && cached.day === day && Date.now() - cached.readAt < MEMO_MS) return cached;
-  const { results } = await env.FORUM_DB.prepare("SELECT key, value FROM site_settings WHERE key IN (?, ?)")
+  const { results } = await forumDb(env).prepare("SELECT key, value FROM site_settings WHERE key IN (?, ?)")
     .bind(AI_PAUSE_KEY, spentKey(day)).all<{ key: string; value: string }>();
   const value = (key: string) => Number(results?.find((row) => row.key === key)?.value) || 0;
   const memo = { day, pausedUntil: value(AI_PAUSE_KEY), spent: value(spentKey(day)), readAt: Date.now() };
-  memos.set(env.FORUM_DB, memo);
+  memos.set(forumDb(env), memo);
   return memo;
 }
 
@@ -156,10 +157,10 @@ async function readState(env: AiQuotaEnv, at: number): Promise<Memo> {
 // gets to try the model; everyone else keeps resting.
 async function claimProbe(env: AiQuotaEnv, pausedUntil: number, at: number): Promise<boolean> {
   const hold = at + AI_QUOTA_PROBE_CLAIM_SECONDS;
-  const claimed = await env.FORUM_DB.prepare(
+  const claimed = await forumDb(env).prepare(
     "UPDATE site_settings SET value = ?, updated_at = ? WHERE key = ? AND value = ?",
   ).bind(String(hold), at, AI_PAUSE_KEY, String(pausedUntil)).run();
-  const memo = memos.get(env.FORUM_DB);
+  const memo = memos.get(forumDb(env));
   if (Number(claimed?.meta?.changes) !== 1) {
     if (memo) memo.readAt = 0;
     return false;
@@ -209,20 +210,20 @@ export async function aiRestingUntil(env: AiQuotaEnv, at: number = nowSeconds())
 
 export async function pauseAi(env: AiQuotaEnv, at: number = nowSeconds()): Promise<number> {
   const until = nextProbeAt(at);
-  await env.FORUM_DB.prepare(
+  await forumDb(env).prepare(
     "INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?) " +
     "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
   ).bind(AI_PAUSE_KEY, String(until), at).run();
   const day = utcDay(at);
-  const memo = memos.get(env.FORUM_DB);
-  memos.set(env.FORUM_DB, { day, pausedUntil: until, spent: memo?.day === day ? memo.spent : 0, readAt: Date.now() });
+  const memo = memos.get(forumDb(env));
+  memos.set(forumDb(env), { day, pausedUntil: until, spent: memo?.day === day ? memo.spent : 0, readAt: Date.now() });
   console.warn("ai quota: Workers AI free quota hit; forum AI resting until " + new Date(until * 1000).toISOString());
   return until;
 }
 
 async function clearPause(env: AiQuotaEnv): Promise<void> {
-  await env.FORUM_DB.prepare("DELETE FROM site_settings WHERE key = ?").bind(AI_PAUSE_KEY).run();
-  const memo = memos.get(env.FORUM_DB);
+  await forumDb(env).prepare("DELETE FROM site_settings WHERE key = ?").bind(AI_PAUSE_KEY).run();
+  const memo = memos.get(forumDb(env));
   if (memo) memo.pausedUntil = 0;
   console.log("ai quota: Workers AI answered again; forum AI back on");
 }
@@ -233,7 +234,7 @@ export async function chargeAiNeurons(env: AiQuotaEnv, neurons: number, at: numb
   const amount = Math.ceil(neurons);
   if (!(amount > 0)) return;
   const day = utcDay(at);
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   try {
     await db.batch([
       db.prepare(
@@ -256,7 +257,7 @@ export async function chargeAiNeurons(env: AiQuotaEnv, neurons: number, at: numb
 // counts a whole batch itself, like translation).
 // Without a database (unit tests of a single prompt) the call runs unguarded.
 export async function guardAiCall<T>(
-  maybeEnv: { readonly FORUM_DB?: D1Database | undefined; readonly AI_DAILY_NEURON_BUDGET?: string | undefined } | null | undefined,
+  maybeEnv: { readonly FORUM_DB?: ForumDb | undefined; readonly AI_DAILY_NEURON_BUDGET?: string | undefined } | null | undefined,
   call: () => Promise<T>, neurons: (result: T) => number,
   at: number = nowSeconds(),
 ): Promise<T> {

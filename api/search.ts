@@ -21,6 +21,7 @@
 // v4.0 plan 2, Task 6: the search route — member search, post-text search
 // (through the feed module's listRootPosts), and deep reply-text search.
 // Moved verbatim from api/posts.ts.
+import { forumDb } from "./core/forum-db.ts";
 import { SEARCH_USERS_SQL } from "../constants.ts";
 import { hiddenProfileSql, profileHiddenFrom } from "./core/hidden-profile.ts";
 import { banFilterSql, listRootPosts } from "./posts-feed.ts";
@@ -76,7 +77,7 @@ export function readSearchFilters(
 export async function handleSearchRoute(
   request: Request, env: Env, url: URL, path: string, method: string,
 ): Promise<Response | null> {
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   if (path === "/api/search" && method === "GET") {
     const query = (url.searchParams.get("q") || "").trim().toLowerCase();
     const filters = readSearchFilters(url.searchParams);
@@ -171,7 +172,7 @@ export async function searchReplies(
   if (sinceSeconds !== null) values.push(sinceSeconds);
   // Nuke rule: the bypass never matches (public + unbanned only).
   values.push(-1);
-  const result = await env.FORUM_DB.prepare(sql).bind(...values).all();
+  const result = await forumDb(env).prepare(sql).bind(...values).all();
   const rows: unknown[] = [];
   for (const row of (result.results || [])) {
     if (!(await canViewPost(env, row, viewer))) continue;
@@ -183,7 +184,7 @@ export async function searchReplies(
 // A searched reply's link target: the THREAD root (its parent, or the
 // parent's parent for a level-2 reply) — the detail page the member can open.
 export async function threadRootId(env: Env, row: { readonly parent_id?: unknown }): Promise<number> {
-  const firstParent = await env.FORUM_DB.prepare(
+  const firstParent = await forumDb(env).prepare(
     "SELECT id, parent_id FROM posts WHERE id = ? LIMIT 1",
   ).bind(Number(row.parent_id)).first();
   if (!firstParent || firstParent.parent_id === null || firstParent.parent_id === undefined) {

@@ -38,6 +38,7 @@
 // showing at once, and a blocked pair sees "not found". Published pages also
 // follow login_required like every other page (Discourse's
 // show_published_pages_login_required stays off: not in v1).
+import { forumDb, type ForumStatement } from "./core/forum-db.ts";
 import { assertNotBanned, readSession, requireUser } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { ERROR_CODES } from "./core/error-codes.ts";
@@ -104,12 +105,12 @@ async function viewerOf(request: Request, env: Env): Promise<Viewer> {
 }
 
 async function settingValue(env: Env, key: string): Promise<string | null> {
-  const row = await env.FORUM_DB.prepare("SELECT value FROM site_settings WHERE key = ? LIMIT 1").bind(key).first<{ value: string }>();
+  const row = await forumDb(env).prepare("SELECT value FROM site_settings WHERE key = ? LIMIT 1").bind(key).first<{ value: string }>();
   return row ? String(row.value) : null;
 }
 
 const loadPost = (env: Env, postId: number): Promise<PostRow | null> =>
-  env.FORUM_DB.prepare(POST_SQL).bind(postId).first<PostRow>();
+  forumDb(env).prepare(POST_SQL).bind(postId).first<PostRow>();
 
 // The live page for a post: its stored slug, if the slug row still points back.
 async function livePage(env: Env, postId: number): Promise<StoredPage | null> {
@@ -181,26 +182,26 @@ async function publish(request: Request, env: Env, url: URL): Promise<Response> 
   const previous = await livePage(env, postId);
   const upsert = "INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?) " +
     "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at";
-  const statements: D1PreparedStatement[] = [];
+  const statements: ForumStatement[] = [];
   if (previous && previous.slug !== slug) {
-    statements.push(env.FORUM_DB.prepare("DELETE FROM site_settings WHERE key = ? AND value = ?").bind(slugKey(previous.slug), String(postId)));
+    statements.push(forumDb(env).prepare("DELETE FROM site_settings WHERE key = ? AND value = ?").bind(slugKey(previous.slug), String(postId)));
   }
   statements.push(
-    env.FORUM_DB.prepare(upsert).bind(pageKey(postId), JSON.stringify({ slug, by: viewer.id, at: previous?.at ?? now }), now),
-    env.FORUM_DB.prepare(upsert).bind(slugKey(slug), String(postId), now),
+    forumDb(env).prepare(upsert).bind(pageKey(postId), JSON.stringify({ slug, by: viewer.id, at: previous?.at ?? now }), now),
+    forumDb(env).prepare(upsert).bind(slugKey(slug), String(postId), now),
   );
-  await env.FORUM_DB.batch(statements);
+  await forumDb(env).batch(statements);
   return json({ ok: true, slug }, 200, NO_STORE);
 }
 
 async function unpublish(request: Request, env: Env, url: URL): Promise<Response> {
   const { postId } = await staffTarget(request, env, url);
   const page = decodePage(await settingValue(env, pageKey(postId)));
-  const statements = [env.FORUM_DB.prepare("DELETE FROM site_settings WHERE key = ?").bind(pageKey(postId))];
+  const statements = [forumDb(env).prepare("DELETE FROM site_settings WHERE key = ?").bind(pageKey(postId))];
   if (page) {
-    statements.push(env.FORUM_DB.prepare("DELETE FROM site_settings WHERE key = ? AND value = ?").bind(slugKey(page.slug), String(postId)));
+    statements.push(forumDb(env).prepare("DELETE FROM site_settings WHERE key = ? AND value = ?").bind(slugKey(page.slug), String(postId)));
   }
-  await env.FORUM_DB.batch(statements);
+  await forumDb(env).batch(statements);
   return json({ ok: true, slug: null }, 200, NO_STORE);
 }
 

@@ -29,6 +29,7 @@
 // The numbers count only what a guest could read: the public chain
 // (publicChainSql), no banned authors, nothing unlisted. Staff get the same
 // numbers as everyone else.
+import { forumDb } from "./core/forum-db.ts";
 import { siteName } from "./branding.ts";
 import { json } from "./core/http.ts";
 import { publicRole } from "./core/roles.ts";
@@ -68,8 +69,8 @@ export async function handleAboutRoutes(
   const [name, description, staff, stats] = await Promise.all([
     siteName(env),
     getSetting(env, "site_description", request),
-    env.FORUM_DB.prepare(STAFF_SQL).all<Record<string, unknown>>(),
-    env.FORUM_DB.prepare(STATS_SQL).bind(weekAgo).first(),
+    forumDb(env).prepare(STAFF_SQL).all<Record<string, unknown>>(),
+    forumDb(env).prepare(STATS_SQL).bind(weekAgo).first(),
   ]);
   return json({
     name,

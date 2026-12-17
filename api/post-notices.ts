@@ -30,6 +30,7 @@
 // Discourse's new_user_notice_tl / returning_user_notice_tl have no
 // equivalent (no trust levels here). Rows are "post_notice.<postId>" in
 // site_settings holding JSON { type, text?, lastPostedAt?, at } (no table).
+import { forumDb } from "./core/forum-db.ts";
 import { assertNotBanned, requireStaff } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { ERROR_CODES } from "./core/error-codes.ts";
@@ -85,7 +86,7 @@ export async function attachPostNotices<T extends NoticePost>(
   const list = (posts || []).filter((post) => Number.isSafeInteger(Number(post?.id)));
   if (!list.length || !(await isModuleOn(env, POST_NOTICES_MODULE))) return posts;
   const keys = list.map((post) => POST_NOTICE_PREFIX + Number(post.id));
-  const { results = [] } = await env.FORUM_DB.prepare(
+  const { results = [] } = await forumDb(env).prepare(
     "SELECT key, value FROM site_settings WHERE key IN (SELECT value FROM json_each(?)) LIMIT ?",
   ).bind(JSON.stringify(keys), keys.length).all<Record<string, unknown>>();
   if (!results.length) return posts;
@@ -105,7 +106,7 @@ export async function recordAutoNotice(
   env: Env, { postId, authorId }: { postId: unknown; authorId: unknown },
 ): Promise<string | null> {
   if (!(await isModuleOn(env, POST_NOTICES_MODULE))) return null;
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   const previous = await db.prepare(
     // Only posts anyone may see: the time is shown to other members, so a
     // hidden, deleted or private post must not leak through it.
@@ -165,16 +166,16 @@ export async function handlePostNoticeRoutes(
   await assertNotBanned(env, session.user.id);
   await rateLimit(request, env, "write", "post-notices:" + session.user.id);
   const postId = Number(match[1]);
-  const post = await env.FORUM_DB.prepare("SELECT id FROM posts WHERE id = ? LIMIT 1").bind(postId).first();
+  const post = await forumDb(env).prepare("SELECT id FROM posts WHERE id = ? LIMIT 1").bind(postId).first();
   if (!post) throw new HttpError(404, "couldn't find that post.");
   const key = POST_NOTICE_PREFIX + postId;
   if (method === "DELETE") {
-    await env.FORUM_DB.prepare("DELETE FROM site_settings WHERE key = ?").bind(key).run();
+    await forumDb(env).prepare("DELETE FROM site_settings WHERE key = ?").bind(key).run();
     return json({ ok: true });
   }
   const body = await readJson(request);
   const data = { type: "custom", text: cleanNoticeText(body?.text), at: nowSeconds() };
-  const result = await env.FORUM_DB.prepare(
+  const result = await forumDb(env).prepare(
     "INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?) " +
     "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
   ).bind(key, JSON.stringify(data), data.at).run();

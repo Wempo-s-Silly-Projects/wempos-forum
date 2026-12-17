@@ -25,6 +25,7 @@
 //   GET /api/admin/modules   owner only: every module with its state and why.
 //   PUT /api/admin/modules   owner only (CSRF): {id, enabled} stores the
 //                            owner's choice in instance_modules.
+import { forumDb } from "./core/forum-db.ts";
 import { requireAdmin } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson, requireMutationApplied } from "./core/http.ts";
@@ -96,7 +97,7 @@ async function saveAdminModule(request: Request, env: Env) {
   const session = await requireAdmin(request, env);
   await rateLimit(request, env, "write");
   const { id, enabled } = parseSave(await readJson(request));
-  const result = await env.FORUM_DB.prepare(SAVE_SQL)
+  const result = await forumDb(env).prepare(SAVE_SQL)
     .bind(id, enabled ? 1 : 0, nowSeconds(), session.user.id).run();
   requireMutationApplied(result);
   forgetModuleStates(request);

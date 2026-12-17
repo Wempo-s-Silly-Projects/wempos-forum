@@ -23,6 +23,7 @@
 // RECEIVED on their content; the score is transparent addition. Currently
 // banned members are excluded (their content is hidden; the leaderboard
 // mirrors). Zero-activity members never appear.
+import { forumDb } from "./core/forum-db.ts";
 import { readSession } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { EDGE_TEXT_TTL_SECONDS, edgeCachedJson } from "./core/edge-cache.ts";
@@ -70,7 +71,7 @@ async function buildBoard(
   // reply under a hidden or banned-author root counts nowhere.
   const blocks = viewerBlockFilterSql(viewer, "u.id");
   const cut = (column: string): string => (since ? " AND " + column + " >= ?" : "");
-  const result = await env.FORUM_DB.prepare(
+  const result = await forumDb(env).prepare(
     "SELECT id, username, threads, replies, reactions_received FROM (" +
     "SELECT u.id, u.username, u.username_key, " +
     "(SELECT COUNT(*) FROM posts WHERE author_id = u.id AND parent_id IS NULL AND visibility = 'public'" + cut("created_at") + ") AS threads, " +

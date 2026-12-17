@@ -34,6 +34,7 @@
 //
 // Read side: GET /api/session's user.invitedBy (the welcome card line) names
 // the inviter only while they are unbanned and not block-paired, read-time.
+import { forumDb } from "./core/forum-db.ts";
 import { assertNotBanned, requireUser } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
@@ -67,7 +68,7 @@ const INVITED_BY_SQL =
 // block-paired). Never throws: a failed read is just no welcome line.
 export async function invitedBy(env: Env, userId: unknown): Promise<string | null> {
   try {
-    const row = await env.FORUM_DB.prepare(INVITED_BY_SQL).bind(userId).first();
+    const row = await forumDb(env).prepare(INVITED_BY_SQL).bind(userId).first();
     return row ? String(row.username) : null;
   } catch (error) {
     console.error("Invite lookup failed; no welcome line:", error);
@@ -83,13 +84,13 @@ async function claimInvite(request: Request, env: Env) {
   const body = await readJson(request);
   if (!isValidUsername(body?.ref)) throw new HttpError(400, "that invite link doesn't work.");
   const now = nowSeconds();
-  const inviter = await env.FORUM_DB.prepare(ELIGIBLE_INVITER_SQL)
+  const inviter = await forumDb(env).prepare(ELIGIBLE_INVITER_SQL)
     .bind(body.ref.toLowerCase(), me.id, now - INVITE_CLAIM_WINDOW_SECONDS).first();
   if (!inviter) return json({ inviter: null });
-  const inserted = await env.FORUM_DB.prepare(INSERT_INVITE_SQL).bind(me.id, Number(inviter.id), now).run();
+  const inserted = await forumDb(env).prepare(INSERT_INVITE_SQL).bind(me.id, Number(inviter.id), now).run();
   // Lost a race with a parallel claim: the other request owns the ping.
   if (Number(inserted.meta?.changes) !== 1) return json({ inviter: null });
-  await notifyStatement(env.FORUM_DB, Number(inviter.id), inviteJoinLabel(me.username), "invite_joined").run();
+  await notifyStatement(forumDb(env), Number(inviter.id), inviteJoinLabel(me.username), "invite_joined").run();
   return json({ inviter: String(inviter.username) });
 }
 

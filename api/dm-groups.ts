@@ -26,6 +26,7 @@
 // banned authors and by anyone in a block pair with the viewer are hidden at
 // read time (no writes, so an unban or unblock restores them). Membership
 // refuses banned members and any block pair inside the group.
+import { forumDb, type ForumDb, type ForumStatement } from "./core/forum-db.ts";
 import { assertCanPublish, requireSignedInRead, requireUser } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
@@ -80,7 +81,7 @@ const shapeMember = (row: { readonly id?: unknown; readonly username?: unknown; 
 // The group row when the viewer is a member; one 404 otherwise (missing and
 // not-a-member are indistinguishable). Exported for the DM image routes.
 export async function loadGroupForMember(env: Env, groupId: unknown, viewerId: unknown): Promise<Row> {
-  const row = await env.FORUM_DB.prepare(
+  const row = await forumDb(env).prepare(
     "SELECT g.id, g.name, g.creator_id, gm.unread FROM dm_groups g " +
     "JOIN dm_group_members gm ON gm.group_id = g.id AND gm.user_id = ? WHERE g.id = ? LIMIT 1",
   ).bind(viewerId, groupId).first();
@@ -90,7 +91,7 @@ export async function loadGroupForMember(env: Env, groupId: unknown, viewerId: u
 
 // The insert + unread bump pair for one group message, for a caller's batch:
 // every OTHER member's counter moves; the sender's stays put.
-export function groupMessageStatements(db: D1Database, groupId: unknown, userId: unknown, body: string, now: number): D1PreparedStatement[] {
+export function groupMessageStatements(db: ForumDb, groupId: unknown, userId: unknown, body: string, now: number): ForumStatement[] {
   return [
     db.prepare("INSERT INTO dm_group_messages (group_id, user_id, body, created_at) VALUES (?, ?, ?, ?)")
       .bind(groupId, userId, body, now),
@@ -120,7 +121,7 @@ const VISIBLE_UNREAD_SQL =
   "WHERE r.rn <= gm.unread AND NOT " + activeBanSql("r.user_id") + " AND NOT " + blockPairSql("r.user_id") +
   " GROUP BY r.group_id";
 
-async function visibleGroupUnreadMap(db: D1Database, viewerId: unknown): Promise<Map<number, number>> {
+async function visibleGroupUnreadMap(db: ForumDb, viewerId: unknown): Promise<Map<number, number>> {
   const rows = (await db.prepare(VISIBLE_UNREAD_SQL)
     .bind(viewerId, viewerId, viewerId, viewerId, viewerId).all()).results || [];
   return new Map(rows.map((row: Row): [number, number] => [Number(row.group_id), Number(row.unread)]));
@@ -131,7 +132,7 @@ async function visibleGroupUnreadMap(db: D1Database, viewerId: unknown): Promise
 // ban/block hiding as the read. Returns { groups, cursor } — cursor is null
 // on the last page.
 export async function listViewerGroups(env: Env, viewerId: unknown, cursor: GroupCursor | null = null) {
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   const lastVisible = (column: string): string =>
     "(SELECT m." + column + " FROM dm_group_messages m WHERE m.group_id = g.id AND " +
     VISIBLE_GROUP_MESSAGE_SQL + " ORDER BY m.id DESC LIMIT 1)";
@@ -169,7 +170,7 @@ export async function listViewerGroups(env: Env, viewerId: unknown, cursor: Grou
 }
 
 // The lobby badge's group half: the same visible counts, summed.
-export async function viewerGroupUnread(db: D1Database, viewerId: unknown): Promise<number> {
+export async function viewerGroupUnread(db: ForumDb, viewerId: unknown): Promise<number> {
   let total = 0;
   for (const unread of (await visibleGroupUnreadMap(db, viewerId)).values()) total += unread;
   return total;
@@ -177,7 +178,7 @@ export async function viewerGroupUnread(db: D1Database, viewerId: unknown): Prom
 
 // Resolves one invitee by username key: must exist, must not be the actor,
 // must not be actively banned.
-async function resolveInvitee(db: D1Database, rawUsername: unknown, actorId: unknown): Promise<Row> {
+async function resolveInvitee(db: ForumDb, rawUsername: unknown, actorId: unknown): Promise<Row> {
   const key = typeof rawUsername === "string" ? rawUsername.trim().toLowerCase() : "";
   if (!key) throw new HttpError(400, "that member doesn't exist.");
   const row = await db.prepare(
@@ -191,7 +192,7 @@ async function resolveInvitee(db: D1Database, rawUsername: unknown, actorId: unk
 
 // True when any id in `ids` and any id in `againstIds` form a block pair
 // (either direction). With one list, that is any pair inside the set.
-async function anyBlockPair(db: D1Database, ids: readonly unknown[], againstIds: readonly unknown[] = ids): Promise<boolean> {
+async function anyBlockPair(db: ForumDb, ids: readonly unknown[], againstIds: readonly unknown[] = ids): Promise<boolean> {
   const left = ids.map(() => "?").join(", ");
   const right = againstIds.map(() => "?").join(", ");
   const row = await db.prepare(
@@ -234,26 +235,26 @@ async function handleGroupCreateRoute(request: Request, env: Env, url: URL, path
   if (usernames.length === 0 || usernames.length > DM_GROUP_MAX_MEMBERS * 2) throw inviteRangeError();
   const invitees = new Map();
   for (const username of usernames) {
-    const row = await resolveInvitee(env.FORUM_DB, username, viewerId);
+    const row = await resolveInvitee(forumDb(env), username, viewerId);
     invitees.set(Number(row.id), row);
   }
   if (invitees.size > DM_GROUP_MAX_MEMBERS - 1) throw inviteRangeError();
   const memberIds = [viewerId, ...invitees.keys()];
-  if (await anyBlockPair(env.FORUM_DB, memberIds)) {
+  if (await anyBlockPair(forumDb(env), memberIds)) {
     throw new HttpError(403, "those members can't all be in one group.");
   }
   const now = nowSeconds();
-  const created = await env.FORUM_DB.prepare(
+  const created = await forumDb(env).prepare(
     "INSERT INTO dm_groups (creator_id, name, created_at) VALUES (?, ?, ?)",
   ).bind(viewerId, name, now).run();
   const groupId = Number(created.meta?.last_row_id);
   try {
-    await env.FORUM_DB.batch(memberIds.map((id) => env.FORUM_DB.prepare(
+    await forumDb(env).batch(memberIds.map((id) => forumDb(env).prepare(
       "INSERT INTO dm_group_members (group_id, user_id, joined_at) VALUES (?, ?, ?)",
     ).bind(groupId, id, now)));
   } catch (error) {
     // No half-made group: drop the shell row, then surface the failure.
-    await env.FORUM_DB.prepare("DELETE FROM dm_groups WHERE id = ?").bind(groupId).run();
+    await forumDb(env).prepare("DELETE FROM dm_groups WHERE id = ?").bind(groupId).run();
     throw error;
   }
   return json({
@@ -279,8 +280,8 @@ async function handleGroupReadRoute(request: Request, env: Env, url: URL, path: 
     "WHERE m.group_id = ? AND " + VISIBLE_GROUP_MESSAGE_SQL + (older ? " AND m.id < ?" : "") +
     " ORDER BY m.id DESC LIMIT " + GROUP_MESSAGE_PAGE_LIMIT;
   const binds = [Number(group.id), viewerId, viewerId, ...(older ? [after] : [])];
-  const rows = (await env.FORUM_DB.prepare(statement).bind(...binds).all()).results || [];
-  const members = (await env.FORUM_DB.prepare(MEMBER_ROWS_SQL + " AND gm.group_id = ? ORDER BY u.username_key")
+  const rows = (await forumDb(env).prepare(statement).bind(...binds).all()).results || [];
+  const members = (await forumDb(env).prepare(MEMBER_ROWS_SQL + " AND gm.group_id = ? ORDER BY u.username_key")
     .bind(Number(group.id)).all()).results || [];
   return json({
     id: Number(group.id),
@@ -289,7 +290,7 @@ async function handleGroupReadRoute(request: Request, env: Env, url: URL, path: 
     canManage: Number(group.creator_id) === Number(viewerId),
     members: members.map(shapeMember),
     // Wave 40: the visible unread, the same number the group list shows.
-    unread: (await visibleGroupUnreadMap(env.FORUM_DB, viewerId)).get(Number(group.id)) ?? 0,
+    unread: (await visibleGroupUnreadMap(forumDb(env), viewerId)).get(Number(group.id)) ?? 0,
     messages: rows.map((row) => dmMessageShape(row, viewerId)),
   });
 }
@@ -306,8 +307,8 @@ async function handleGroupSendRoute(request: Request, env: Env, url: URL, path: 
   await rateLimit(request, env, "write");
   const message = readDmMessageBody(env, (await readJson(request)).body);
   const now = nowSeconds();
-  const [inserted] = await env.FORUM_DB.batch(
-    groupMessageStatements(env.FORUM_DB, Number(group.id), viewerId, message, now),
+  const [inserted] = await forumDb(env).batch(
+    groupMessageStatements(forumDb(env), Number(group.id), viewerId, message, now),
   );
   scheduleAiMentionReplies(env, request, {
     kind: "group_dm", id: Number(inserted?.meta?.last_row_id), body: message,
@@ -330,7 +331,7 @@ async function handleGroupReadMarkRoute(request: Request, env: Env, url: URL, pa
   if (!match || method !== "POST") return null;
   const session = await requireUser(request, env);
   const group = await loadGroupForMember(env, Number(match[1]), session.user.id);
-  await env.FORUM_DB.prepare("UPDATE dm_group_members SET unread = 0 WHERE group_id = ? AND user_id = ?")
+  await forumDb(env).prepare("UPDATE dm_group_members SET unread = 0 WHERE group_id = ? AND user_id = ?")
     .bind(Number(group.id), session.user.id).run();
   return json({ ok: true });
 }
@@ -361,7 +362,7 @@ async function handleGroupRenameRoute(request: Request, env: Env, url: URL, path
   if (typeof raw !== "string") throw new HttpError(400, "give the group a name.");
   const name = readGroupName(env, raw);
   const groupId = Number(group.id);
-  const renamed = await env.FORUM_DB.prepare(
+  const renamed = await forumDb(env).prepare(
     "UPDATE dm_groups SET name = ? WHERE id = ? AND creator_id = ? " +
     "AND EXISTS (SELECT 1 FROM dm_group_members WHERE group_id = ? AND user_id = ?)",
   ).bind(name, groupId, Number(session.user.id), groupId, Number(session.user.id)).run();
@@ -378,21 +379,21 @@ async function handleGroupAddRoute(request: Request, env: Env, url: URL, path: s
   if (!match || method !== "POST") return null;
   const { session, group } = await loadManagedGroup(request, env, Number(match[1]));
   const groupId = Number(group.id);
-  const invitee = await resolveInvitee(env.FORUM_DB, (await readJson(request)).username, session.user.id);
+  const invitee = await resolveInvitee(forumDb(env), (await readJson(request)).username, session.user.id);
   const inviteeId = Number(invitee.id);
-  const memberIds = ((await env.FORUM_DB.prepare("SELECT user_id FROM dm_group_members WHERE group_id = ?")
+  const memberIds = ((await forumDb(env).prepare("SELECT user_id FROM dm_group_members WHERE group_id = ?")
     .bind(groupId).all()).results || []).map((row) => Number(row.user_id));
   if (memberIds.includes(inviteeId)) throw new HttpError(400, "that member's already in this group.");
-  if (await anyBlockPair(env.FORUM_DB, [inviteeId], memberIds)) {
+  if (await anyBlockPair(forumDb(env), [inviteeId], memberIds)) {
     throw new HttpError(403, "that member can't join this group.");
   }
-  const added = await env.FORUM_DB.prepare(
+  const added = await forumDb(env).prepare(
     "INSERT INTO dm_group_members (group_id, user_id, joined_at) SELECT ?, ?, ? " +
     "WHERE EXISTS (SELECT 1 FROM dm_group_members WHERE group_id = ? AND user_id = ?) " +
     "AND (SELECT COUNT(*) FROM dm_group_members WHERE group_id = ?) < ?",
   ).bind(groupId, inviteeId, nowSeconds(), groupId, Number(session.user.id), groupId, DM_GROUP_MAX_MEMBERS).run();
   if (Number(added.meta?.changes) !== 1) {
-    const stillMember = await env.FORUM_DB.prepare(
+    const stillMember = await forumDb(env).prepare(
       "SELECT 1 FROM dm_group_members WHERE group_id = ? AND user_id = ? LIMIT 1",
     ).bind(groupId, Number(session.user.id)).first();
     if (!stillMember) throw new HttpError(404, NOT_AVAILABLE);
@@ -409,7 +410,7 @@ async function handleGroupRemoveRoute(request: Request, env: Env, url: URL, path
   const { session, group } = await loadManagedGroup(request, env, Number(match[1]));
   const targetId = Number(match[2]);
   if (targetId === Number(session.user.id)) throw new HttpError(400, "use Leave to leave the group.");
-  const removed = await env.FORUM_DB.prepare("DELETE FROM dm_group_members WHERE group_id = ? AND user_id = ?")
+  const removed = await forumDb(env).prepare("DELETE FROM dm_group_members WHERE group_id = ? AND user_id = ?")
     .bind(Number(group.id), targetId).run();
   if (Number(removed.meta?.changes) !== 1) throw new HttpError(404, "that member isn't in this group.");
   return json({ ok: true });
@@ -423,10 +424,10 @@ async function handleGroupLeaveRoute(request: Request, env: Env, url: URL, path:
   const session = await requireUser(request, env);
   const group = await loadGroupForMember(env, Number(match[1]), session.user.id);
   const groupId = Number(group.id);
-  await env.FORUM_DB.batch([
-    env.FORUM_DB.prepare("DELETE FROM dm_group_members WHERE group_id = ? AND user_id = ?")
+  await forumDb(env).batch([
+    forumDb(env).prepare("DELETE FROM dm_group_members WHERE group_id = ? AND user_id = ?")
       .bind(groupId, session.user.id),
-    env.FORUM_DB.prepare(
+    forumDb(env).prepare(
       "DELETE FROM dm_groups WHERE id = ? AND NOT EXISTS (SELECT 1 FROM dm_group_members WHERE group_id = ?)",
     ).bind(groupId, groupId),
   ]);

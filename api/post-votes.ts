@@ -35,6 +35,7 @@
 // lists that leaked hidden posts and who voted): reads go through the same
 // visibility check as posts, votes on posts the voter can't see are 404,
 // banned voters don't count, and no answer ever names a voter.
+import { forumDb } from "./core/forum-db.ts";
 import { assertNotBanned, readSession, requireUser } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { ERROR_CODES } from "./core/error-codes.ts";
@@ -100,7 +101,7 @@ async function readMany(request: Request, env: Env, raw: string): Promise<Respon
     ACTIVE_BAN_SQL("v.user_id") + ") AS score, (SELECT m.direction FROM post_votes m WHERE m.post_id = p.id AND m.user_id = ?) AS mine, (p.author_id = ?) AS own " +
     "FROM posts p WHERE p.id IN (" + postIds.map(() => "?").join(", ") + ") AND " + VOTABLE_SQL("p") + visible;
   const binds = [viewerId, viewerId, ...postIds, ...(staff ? [] : Array<number>(VIEWABLE_POST_BINDS).fill(viewerId))];
-  const { results = [] } = await env.FORUM_DB.prepare(sql).bind(...binds).all<{ id: number; score: number; mine: number | null; own: number }>();
+  const { results = [] } = await forumDb(env).prepare(sql).bind(...binds).all<{ id: number; score: number; mine: number | null; own: number }>();
   const scores: Record<string, number> = {};
   const mine: Record<string, number> = {};
   const votable: number[] = [];
@@ -124,11 +125,11 @@ async function votingTarget(request: Request, env: Env, url: URL): Promise<{ vie
   await rateLimit(request, env, "write", "pvote:" + viewer.id);
   const post = await postById(env, postId, viewer.id);
   if (!(await canViewPost(env, post, viewer))) throw new HttpError(404, ERROR_CODES.post_not_found);
-  const votable = await env.FORUM_DB.prepare("SELECT p.author_id FROM posts p WHERE p.id = ? AND " + VOTABLE_SQL("p") + " LIMIT 1")
+  const votable = await forumDb(env).prepare("SELECT p.author_id FROM posts p WHERE p.id = ? AND " + VOTABLE_SQL("p") + " LIMIT 1")
     .bind(postId).first<{ author_id: number }>();
   if (!votable) throw new HttpError(404, "voting isn't on for that post.");
   if (Number(votable.author_id) === viewer.id) throw new HttpError(403, "you can't vote on your own post.");
-  const existing = await env.FORUM_DB.prepare("SELECT direction, created_at FROM post_votes WHERE post_id = ? AND user_id = ? LIMIT 1")
+  const existing = await forumDb(env).prepare("SELECT direction, created_at FROM post_votes WHERE post_id = ? AND user_id = ? LIMIT 1")
     .bind(postId, viewer.id).first<VoteRow>();
   return { viewer, postId, existing: existing ?? null };
 }
@@ -141,7 +142,7 @@ async function assertChangeable(env: Env, existing: VoteRow, now: number): Promi
 }
 
 async function scoreOf(env: Env, postId: number): Promise<number> {
-  const row = await env.FORUM_DB.prepare(SCORE_SQL).bind(postId).first<{ score: number }>();
+  const row = await forumDb(env).prepare(SCORE_SQL).bind(postId).first<{ score: number }>();
   return Number(row?.score ?? 0);
 }
 
@@ -155,10 +156,10 @@ async function castVote(request: Request, env: Env, url: URL): Promise<Response>
   if (existing) {
     await assertChangeable(env, existing, now);
     // A flip keeps the first vote's time, so the window can't be stretched.
-    await env.FORUM_DB.prepare("UPDATE post_votes SET direction = ? WHERE post_id = ? AND user_id = ?")
+    await forumDb(env).prepare("UPDATE post_votes SET direction = ? WHERE post_id = ? AND user_id = ?")
       .bind(direction, postId, viewer.id).run();
   } else {
-    await env.FORUM_DB.prepare(
+    await forumDb(env).prepare(
       "INSERT INTO post_votes (post_id, user_id, direction, created_at) VALUES (?, ?, ?, ?) ON CONFLICT(post_id, user_id) DO NOTHING",
     ).bind(postId, viewer.id, direction, now).run();
   }
@@ -169,7 +170,7 @@ async function undoVote(request: Request, env: Env, url: URL): Promise<Response>
   const { viewer, postId, existing } = await votingTarget(request, env, url);
   if (existing) {
     await assertChangeable(env, existing, nowSeconds());
-    await env.FORUM_DB.prepare("DELETE FROM post_votes WHERE post_id = ? AND user_id = ?").bind(postId, viewer.id).run();
+    await forumDb(env).prepare("DELETE FROM post_votes WHERE post_id = ? AND user_id = ?").bind(postId, viewer.id).run();
   }
   return json({ ok: true, score: await scoreOf(env, postId), mine: 0 }, 200, NO_STORE);
 }

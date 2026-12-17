@@ -32,6 +32,7 @@
 // fields): setting a reminder needs a live bookmark AND canViewPost, the
 // cron re-checks both (plus the member's ban) before it notifies, and
 // answers only ever carry post ids and times.
+import { forumDb, type ForumStatement } from "./core/forum-db.ts";
 import { assertNotBanned, requireSignedInRead, requireUser } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { ERROR_CODES } from "./core/error-codes.ts";
@@ -98,7 +99,7 @@ async function readMany(request: Request, env: Env, raw: string): Promise<Respon
   if (!ids.length) return json({ reminders: {} }, 200, NO_STORE);
   if (ids.length > MAX_REMINDER_LIST) throw new HttpError(400, "that's too many posts at once.");
   const postIds = ids.map((id) => positiveId(id, "send post ids as numbers."));
-  const { results = [] } = await env.FORUM_DB.prepare(
+  const { results = [] } = await forumDb(env).prepare(
     "SELECT r.post_id, r.remind_at FROM bookmark_reminders r WHERE r.user_id = ? AND r.post_id IN (" +
     postIds.map(() => "?").join(", ") + ") AND " + BOOKMARK_LIVE_SQL,
   ).bind(viewer.id, ...postIds).all<{ post_id: number; remind_at: number }>();
@@ -116,16 +117,16 @@ async function saveReminder(request: Request, env: Env, url: URL): Promise<Respo
   const at = parseReminderTime((await readJson(request)).at, now);
   const post = await postById(env, postId, viewer.id);
   if (!(await canViewPost(env, post, viewer))) throw new HttpError(404, ERROR_CODES.post_not_found);
-  const bookmark = await env.FORUM_DB.prepare("SELECT 1 AS saved FROM bookmarks WHERE user_id = ? AND post_id = ? LIMIT 1")
+  const bookmark = await forumDb(env).prepare("SELECT 1 AS saved FROM bookmarks WHERE user_id = ? AND post_id = ? LIMIT 1")
     .bind(viewer.id, postId).first();
   if (!bookmark) throw new HttpError(409, "save the post first, then set a reminder.");
-  const pending = await env.FORUM_DB.prepare(
+  const pending = await forumDb(env).prepare(
     "SELECT COUNT(*) AS n FROM bookmark_reminders WHERE user_id = ? AND post_id != ?",
   ).bind(viewer.id, postId).first<{ n: number }>();
   if (Number(pending?.n ?? 0) >= MAX_PENDING_REMINDERS) {
     throw new HttpError(409, "you've got a lot of reminders already. clear some first.");
   }
-  await env.FORUM_DB.prepare(
+  await forumDb(env).prepare(
     "INSERT INTO bookmark_reminders (user_id, post_id, remind_at, set_at) VALUES (?, ?, ?, ?) " +
     "ON CONFLICT(user_id, post_id) DO UPDATE SET remind_at = excluded.remind_at, set_at = excluded.set_at",
   ).bind(viewer.id, postId, at, now).run();
@@ -136,7 +137,7 @@ async function clearReminder(request: Request, env: Env, url: URL): Promise<Resp
   const viewer = await signedIn(request, env);
   const postId = positiveId(url.searchParams.get("post"), "send the post's id.");
   await rateLimit(request, env, "write", "bmrem:" + viewer.id);
-  await env.FORUM_DB.prepare("DELETE FROM bookmark_reminders WHERE user_id = ? AND post_id = ?").bind(viewer.id, postId).run();
+  await forumDb(env).prepare("DELETE FROM bookmark_reminders WHERE user_id = ? AND post_id = ?").bind(viewer.id, postId).run();
   return json({ ok: true, at: null }, 200, NO_STORE);
 }
 
@@ -155,8 +156,8 @@ export async function handleBookmarkReminderRoutes(
   throw new HttpError(405, ERROR_CODES.method_not_supported);
 }
 
-async function reminderStatements(env: Env, row: DueRow, now: number): Promise<D1PreparedStatement[]> {
-  const db = env.FORUM_DB;
+async function reminderStatements(env: Env, row: DueRow, now: number): Promise<ForumStatement[]> {
+  const db = forumDb(env);
   const saved = await db.prepare("SELECT 1 AS saved FROM bookmarks WHERE user_id = ? AND post_id = ? LIMIT 1")
     .bind(row.user_id, row.post_id).first();
   if (!saved) return [];
@@ -183,7 +184,7 @@ export async function runDueBookmarkReminders(
 ): Promise<{ sent: number; dropped: number }> {
   const outcome = { sent: 0, dropped: 0 };
   if (!(await isModuleOn(env, BOOKMARK_REMINDERS_MODULE))) return outcome;
-  const { results = [] } = await env.FORUM_DB.prepare(
+  const { results = [] } = await forumDb(env).prepare(
     "SELECT user_id, post_id, remind_at FROM bookmark_reminders WHERE remind_at <= ? ORDER BY remind_at LIMIT ?",
   ).bind(now, REMINDER_BATCH).all<DueRow>();
   for (const row of results) {
@@ -191,10 +192,10 @@ export async function runDueBookmarkReminders(
     if (statements.length) outcome.sent += 1;
     else outcome.dropped += 1;
     // Only the exact row we read goes: a reminder moved meanwhile stays.
-    statements.push(env.FORUM_DB.prepare(
+    statements.push(forumDb(env).prepare(
       "DELETE FROM bookmark_reminders WHERE user_id = ? AND post_id = ? AND remind_at = ?",
     ).bind(row.user_id, row.post_id, row.remind_at));
-    await env.FORUM_DB.batch(statements);
+    await forumDb(env).batch(statements);
   }
   return outcome;
 }

@@ -40,6 +40,7 @@
 //     invites): there are no email or domain grants to bypass.
 //   - GHSA-cvp5-h7p8-mjj6 (huge invite params): every field is a small
 //     bounded integer or a <= 64-char code; at most 100 live codes.
+import { forumDb } from "./core/forum-db.ts";
 import { assertNotBanned, requireStaff } from "./core/auth.ts";
 import { ERROR_CODES } from "./core/error-codes.ts";
 import { HttpError, json, rateLimit, readJson, requireMutationApplied } from "./core/http.ts";
@@ -73,7 +74,7 @@ const LIVE_SQL =
 export async function takeInviteUse(env: Env, code: unknown): Promise<string | null> {
   if (!isCode(code)) return null;
   const key = await keyFor(code);
-  const result = await env.FORUM_DB.prepare(
+  const result = await forumDb(env).prepare(
     "UPDATE site_settings SET value = json_set(value, '$.left', json_extract(value, '$.left') - 1) " +
       "WHERE key = ?2 AND json_extract(value, '$.left') > 0 AND json_extract(value, '$.expires') > ?1 " + ISSUER_OK,
   ).bind(nowSeconds(), key).run();
@@ -83,7 +84,7 @@ export async function takeInviteUse(env: Env, code: unknown): Promise<string | n
 // giveInviteUseBack(env, key): the sign-up failed after the use was taken
 // (say, the username was taken), so the code keeps that use.
 export async function giveInviteUseBack(env: Env, key: string): Promise<void> {
-  await env.FORUM_DB.prepare(
+  await forumDb(env).prepare(
     "UPDATE site_settings SET value = json_set(value, '$.left', json_extract(value, '$.left') + 1) WHERE key = ?",
   ).bind(key).run();
 }
@@ -105,7 +106,7 @@ async function staffWriter(request: Request, env: Env) {
 
 async function listCodes(request: Request, env: Env) {
   await requireStaff(request, env, false);
-  const rows = (await env.FORUM_DB.prepare(
+  const rows = (await forumDb(env).prepare(
     "SELECT live.key, live.value, users.username AS by_username FROM (" + LIVE_SQL + ") AS live " +
       "LEFT JOIN users ON users.id = json_extract(live.value, '$.by') " +
       "ORDER BY live.updated_at DESC LIMIT " + INVITE_CODE_LIMIT,
@@ -129,11 +130,11 @@ async function createCode(request: Request, env: Env) {
   const uses = boundedInt(fields.uses, INVITE_CODE_MAX_USES, "uses");
   const days = boundedInt(fields.days, INVITE_CODE_MAX_DAYS, "days");
   const now = nowSeconds();
-  const live = await env.FORUM_DB.prepare("SELECT COUNT(*) AS n FROM (" + LIVE_SQL + ")").bind(now, INVITE_CODE_PREFIX).first();
+  const live = await forumDb(env).prepare("SELECT COUNT(*) AS n FROM (" + LIVE_SQL + ")").bind(now, INVITE_CODE_PREFIX).first();
   if (Number(live?.n) >= INVITE_CODE_LIMIT) throw new HttpError(409, "that's a lot of invite codes already. revoke a few first.");
   const code = randomToken(16);
   const value = JSON.stringify({ by: Number(user.id), created: now, expires: now + days * DAY, left: uses });
-  const result = await env.FORUM_DB.prepare("INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?)")
+  const result = await forumDb(env).prepare("INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?)")
     .bind(await keyFor(code), value, now).run();
   requireMutationApplied(result);
   return json({ code, uses, expiresAt: new Date((now + days * DAY) * 1000).toISOString() }, 201);
@@ -141,7 +142,7 @@ async function createCode(request: Request, env: Env) {
 
 async function revokeCode(request: Request, env: Env, id: string): Promise<Response> {
   await staffWriter(request, env);
-  await env.FORUM_DB.prepare("DELETE FROM site_settings WHERE key = ?").bind(INVITE_CODE_PREFIX + id).run();
+  await forumDb(env).prepare("DELETE FROM site_settings WHERE key = ?").bind(INVITE_CODE_PREFIX + id).run();
   return json({ ok: true });
 }
 

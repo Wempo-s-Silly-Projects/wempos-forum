@@ -24,6 +24,7 @@
 // moderation seam is "who bans vs who reviews vs who manages roles"). The
 // composer re-exports createUserBan — worker.ts imports it from moderation
 // .mjs and that surface does not change.
+import { forumDb, type ForumDb } from "./core/forum-db.ts";
 import { UNBAN_ACTIVE_UPDATE_SQL } from "../constants.ts";
 import { overturnCase } from "./cases.ts";
 import { applyWordFilter } from "./filter.ts";
@@ -34,7 +35,7 @@ import { HttpError, json, readJson, requiredText } from "./core/http.ts";
 import { publicRole } from "./core/roles.ts";
 
 async function handleBanListRoute(request: Request, env: Env, url: URL, path: string, method: string) {
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   if (path === "/api/admin/bans" && method === "GET") {
     await requireStaff(request, env, false);
     const result = await db.prepare(
@@ -69,7 +70,7 @@ export interface UserBanInput {
 }
 
 export async function applyUserBan(
-  db: D1Database, { targetId, modId, reason, expiresAt, ipBan = false }: UserBanInput,
+  db: ForumDb, { targetId, modId, reason, expiresAt, ipBan = false }: UserBanInput,
 ): Promise<number> {
   const now = nowSeconds();
   const results = await db.batch([
@@ -110,7 +111,7 @@ export async function applyUserBan(
 }
 
 export async function createUserBan(
-  db: D1Database, targetId: number, modId: number, request: Request, env: Env, actorRole = "admin",
+  db: ForumDb, targetId: number, modId: number, request: Request, env: Env, actorRole = "admin",
 ): Promise<Response> {
   const body = await readJson(request);
   const reason = applyWordFilter(requiredText(body.reason, "ban reason", 500), filterWords(env));
@@ -138,7 +139,7 @@ export async function createUserBan(
   return json({ ok: true, expiresAt }, 201);
 }
 
-async function revokeUserBan(db: D1Database, targetId: number, modId: number, request: Request, env: Env): Promise<Response> {
+async function revokeUserBan(db: ForumDb, targetId: number, modId: number, request: Request, env: Env): Promise<Response> {
   const body = await readJson(request);
   const reason = applyWordFilter(requiredText(body.reason, "unban reason", 500), filterWords(env));
   const active = await db.prepare(
@@ -176,7 +177,7 @@ async function handleBanMutationRoute(request: Request, env: Env, url: URL, path
   const session = await requireStaff(request, env);
   const targetId = Number(match[1]);
   if (!Number.isSafeInteger(targetId) || targetId < 1) throw new HttpError(404, "couldn't find that member.");
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   const target = await db.prepare(
     "SELECT id, role FROM users WHERE id = ? LIMIT 1",
   ).bind(targetId).first();

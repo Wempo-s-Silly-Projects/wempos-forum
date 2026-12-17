@@ -21,6 +21,7 @@
 // Notification routes and the insert-batch pieces Task 5 spreads into the
 // reply-insert transaction. Notification rows live in D1 (see
 // migrations/0002_forum_v2.sql) and are recipient-only data throughout.
+import { forumDb, type ForumDb, type ForumStatement } from "./core/forum-db.ts";
 import { assertNotBanned, requireSignedInRead, requireUser } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
@@ -171,8 +172,8 @@ function publicNotification(row: Readonly<Record<string, unknown>>) {
 }
 
 function notificationBatchStatements(
-  db: D1Database, recipientId: unknown, replyAuthorId: unknown, targetPostId: unknown, replyId: unknown, now: unknown,
-): D1PreparedStatement[] {
+  db: ForumDb, recipientId: unknown, replyAuthorId: unknown, targetPostId: unknown, replyId: unknown, now: unknown,
+): ForumStatement[] {
   if (recipientId === null || Number(recipientId) === Number(replyAuthorId)) return [];
   return [
     db.prepare(insertSqlFor("reply").plain)
@@ -188,11 +189,11 @@ function notificationBatchStatements(
 // are applied BEFORE this runs; the INSERT's own NOT EXISTS guard remains the
 // last line of defense against duplicate notifications for one (member, reply).
 export function fanOutStatements(
-  db: D1Database, recipientIds: Iterable<unknown> | null | undefined,
+  db: ForumDb, recipientIds: Iterable<unknown> | null | undefined,
   { targetPostId, replyId, now, label, kind }: {
     targetPostId: unknown; replyId: unknown; now: unknown; label?: string | null | undefined; kind: string;
   },
-): D1PreparedStatement[] {
+): ForumStatement[] {
   const hasLabel = typeof label === "string" && label.length > 0;
   if (hasLabel && label.length > 200) {
     // Labels are server-computed copy (never user text beyond the actor's own
@@ -203,7 +204,7 @@ export function fanOutStatements(
   // muted it (an unknown kind is a caller bug and throws).
   const sqlForKind = insertSqlFor(kind);
   const insertSql = hasLabel ? sqlForKind.labelled : sqlForKind.plain;
-  const statements: D1PreparedStatement[] = [];
+  const statements: ForumStatement[] = [];
   const seen = new Set<number>();
   for (const rawId of recipientIds || []) {
     const recipientId = Number(rawId);
@@ -227,7 +228,7 @@ export function fanOutStatements(
 // every other label. v5.40.0: a `kind` from NOTIFICATION_KINDS makes the row
 // mutable (the recipient's mute is checked in the same statement); no kind =
 // a safety notice (appeal outcomes) that always lands.
-function notifyStatement(db: D1Database, userId: number, label: string, kind: string | null = null): D1PreparedStatement {
+function notifyStatement(db: ForumDb, userId: number, label: string, kind: string | null = null): ForumStatement {
   const capped = String(label).slice(0, 200);
   if (kind === null) {
     return db.prepare(
@@ -264,7 +265,7 @@ function validMuted(body: Readonly<Record<string, unknown>> | null | undefined):
 }
 
 async function readPrefs(env: Env, userId: unknown) {
-  const row = await env.FORUM_DB.prepare("SELECT muted FROM notification_prefs WHERE user_id = ? LIMIT 1")
+  const row = await forumDb(env).prepare("SELECT muted FROM notification_prefs WHERE user_id = ? LIMIT 1")
     .bind(userId).first();
   return { kinds: [...NOTIFICATION_KINDS], muted: parseMuted(row?.muted) };
 }
@@ -282,7 +283,7 @@ async function handleNotificationPrefsRoute(request: Request, env: Env, method: 
   await assertNotBanned(env, userId);
   await rateLimit(request, env, "write", String(userId));
   const muted = validMuted(await readJson(request));
-  await env.FORUM_DB.prepare(
+  await forumDb(env).prepare(
     "INSERT INTO notification_prefs (user_id, muted, updated_at) VALUES (?, ?, ?) " +
       "ON CONFLICT(user_id) DO UPDATE SET muted = excluded.muted, updated_at = excluded.updated_at",
   ).bind(userId, muted.join(","), nowSeconds()).run();
@@ -293,10 +294,10 @@ async function handleNotificationPrefsRoute(request: Request, env: Env, method: 
 // every row, members only the rows MEMBER_ROW_FILTER keeps.
 async function unreadCount(env: Env, userId: unknown, role: string | null = null) {
   const row = await (isStaffRole(role)
-    ? env.FORUM_DB.prepare(
+    ? forumDb(env).prepare(
       "SELECT COUNT(*) AS unread FROM notifications WHERE user_id = ? AND read_at IS NULL",
     ).bind(userId)
-    : env.FORUM_DB.prepare(
+    : forumDb(env).prepare(
       "SELECT COUNT(*) AS unread FROM notifications n WHERE n.user_id = ? AND " + MEMBER_ROW_FILTER +
       " AND n.read_at IS NULL",
     ).bind(...memberBinds(userId))).first();
@@ -304,7 +305,7 @@ async function unreadCount(env: Env, userId: unknown, role: string | null = null
 }
 
 async function handleNotificationsRoute(request: Request, env: Env, url: URL, path: string, method: string) {
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
 
   if (path === "/api/me/notification-prefs") return handleNotificationPrefsRoute(request, env, method);
 

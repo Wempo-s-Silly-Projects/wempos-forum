@@ -24,6 +24,7 @@
 // The post's author or staff, root posts only. Authors can't change a
 // locked post's link; banned members can't change anything. 404 while the
 // "featured-link" module is off (its path).
+import { forumDb } from "./core/forum-db.ts";
 import { assertCanPublish, requireUser } from "./core/auth.ts";
 import { ERROR_CODES } from "./core/error-codes.ts";
 import { HttpError, json, rateLimit, readJson, requireMutationApplied } from "./core/http.ts";
@@ -62,7 +63,7 @@ export async function handleFeaturedLinkRoutes(
     await guardedRoot(request, env, postId);
     const link = safeFeaturedLink((await readJson(request))?.url);
     if (!link) throw new HttpError(400, "that link doesn't work. paste a full web address.");
-    const result = await env.FORUM_DB.prepare(
+    const result = await forumDb(env).prepare(
       "INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?) " +
         "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
     ).bind(FEATURED_LINK_PREFIX + postId, link, nowSeconds()).run();
@@ -71,7 +72,7 @@ export async function handleFeaturedLinkRoutes(
   }
   if (method === "DELETE") {
     await guardedRoot(request, env, postId);
-    await env.FORUM_DB.prepare("DELETE FROM site_settings WHERE key = ?").bind(FEATURED_LINK_PREFIX + postId).run();
+    await forumDb(env).prepare("DELETE FROM site_settings WHERE key = ?").bind(FEATURED_LINK_PREFIX + postId).run();
     return json({ ok: true, postId, featuredLink: null });
   }
   throw new HttpError(405, ERROR_CODES.method_not_supported);

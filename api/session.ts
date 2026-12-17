@@ -21,6 +21,7 @@
 // Session, credentials, and first-owner setup routes. (The avatar GET reader
 // moved out with the avatar lifecycle in plan 3 — it registers on the
 // profiles group from api/avatars.ts.)
+import { forumDb, type ForumResult } from "./core/forum-db.ts";
 import { unreadCount } from "./notifications.ts";
 import { applyWordFilter, containsFilteredWord, normalizeUsernameForFilter } from "./filter.ts";
 import { deskFilterWords, filterWords } from "./filterstore.ts";
@@ -70,7 +71,7 @@ const ONBOARDING_SQL =
 async function onboardingFacts(env: Env, user: SessionUser) {
   const joined = Date.parse(user.joinedAt ?? "");
   if (!Number.isFinite(joined) || nowSeconds() - joined / 1000 >= ONBOARDING_WINDOW_SECONDS) return undefined;
-  const row = await env.FORUM_DB.prepare(ONBOARDING_SQL).bind(user.id, user.id, user.id).first();
+  const row = await forumDb(env).prepare(ONBOARDING_SQL).bind(user.id, user.id, user.id).first();
   if (!row) return undefined;
   return {
     postCount: Number(row.post_count) || 0,
@@ -84,7 +85,7 @@ const DUMMY_HASH = "000000000000000000000000000000000000000000000000000000000000
 
 async function setupRequired(env: Env) {
   // Stored vocabulary (v3.1): ROLE_OWNER_DB is the pre-rename 'admin'.
-  const row = await env.FORUM_DB.prepare("SELECT id FROM users WHERE role = 'admin' LIMIT 1").first();
+  const row = await forumDb(env).prepare("SELECT id FROM users WHERE role = 'admin' LIMIT 1").first();
   return !row;
 }
 
@@ -106,24 +107,24 @@ async function storeUser(
     // cannot both pass setupRequired() and create separate owners. The SQL
     // literal is the STORED owner value ('admin'), not the public 'owner'.
     const insert = role === "owner"
-      ? env.FORUM_DB.prepare(
+      ? forumDb(env).prepare(
         "INSERT INTO users (username, username_key, password_salt, password_hash, role, bio, created_at, " +
           "account_version, accounts_v2_at) " +
           "SELECT ?, ?, ?, ?, ?, '', ?, 2, ? WHERE NOT EXISTS " +
           "(SELECT 1 FROM users WHERE role = 'admin')",
       ).bind(credentials.username, credentials.usernameKey, password.salt, password.hash, storedRole, now, now)
-      : env.FORUM_DB.prepare(
+      : forumDb(env).prepare(
         "INSERT INTO users (username, username_key, password_salt, password_hash, role, bio, created_at, " +
           "account_version, accounts_v2_at) VALUES (?, ?, ?, ?, ?, '', ?, 2, ?)",
       ).bind(credentials.username, credentials.usernameKey, password.salt, password.hash, storedRole, now, now);
     // Member approval (E3): the pending row rides the same batch as the
     // account, so there is never an unapproved account without its hold.
     // The owner's first-time setup is never held.
-    let result: D1Result;
+    let result: ForumResult<unknown>;
     if (holdForApproval && role !== "owner") {
-      const [made] = await env.FORUM_DB.batch([
+      const [made] = await forumDb(env).batch([
         insert,
-        env.FORUM_DB.prepare(
+        forumDb(env).prepare(
           "INSERT INTO user_approvals (user_id, status, created_at) " +
             "SELECT id, 'pending', ? FROM users WHERE username_key = ?",
         ).bind(now, credentials.usernameKey),
@@ -136,7 +137,7 @@ async function storeUser(
     if (role === "owner" && Number(result.meta?.changes) !== 1) {
       throw new HttpError(409, "First-time setup has already been completed.");
     }
-    const row = await env.FORUM_DB.prepare(
+    const row = await forumDb(env).prepare(
       "SELECT id, username, username_key, password_salt, password_hash, role, bio, " +
         SOCIAL_SELECT_COLUMNS +
         "avatar_status, avatar_mime, avatar_updated_at, avatar_version " +
@@ -324,7 +325,7 @@ async function handleLoginRoute(request: Request, env: Env, url: URL, path: stri
   if (path === "/api/auth/login" && method === "POST") {
     await assertNetworkNotBanned(request, env);
   }
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   if (path === "/api/auth/login" && method === "POST") {
     const guest = await requireCsrf(request, env);
     await rateLimit(request, env, "login");
@@ -386,7 +387,7 @@ async function handleLoginRoute(request: Request, env: Env, url: URL, path: stri
 }
 
 async function handleLogoutRoute(request: Request, env: Env, url: URL, path: string, method: string) {
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   if (path === "/api/auth/logout" && method === "POST") {
     const session = await requireUser(request, env);
     await db.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(session.tokenHash).run();

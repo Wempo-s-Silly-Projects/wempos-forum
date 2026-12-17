@@ -20,6 +20,7 @@
 
 // Shared maintenance-state reader. Kept below auth and route composition so
 // session creation can enforce owner-only sign-in without a circular import.
+import { forumDb } from "./forum-db.ts";
 import { HttpError } from "./http.ts";
 
 export const MAINTENANCE_SETTING = "maintenance_mode";
@@ -33,7 +34,7 @@ export async function maintenanceEnabled(env: Pick<Env, "FORUM_DB">): Promise<bo
   if (cachedState !== null && now - cachedAt < CACHE_MS) return cachedState;
   const generation = cacheGeneration;
   try {
-    const row = await env.FORUM_DB.prepare(
+    const row = await forumDb(env).prepare(
       "SELECT value FROM site_settings WHERE key = ? LIMIT 1",
     ).bind(MAINTENANCE_SETTING).first();
     const enabled = String(row?.value ?? "") === "1";
@@ -64,7 +65,7 @@ export async function assertMaintenanceLoginAllowed(env: Pick<Env, "FORUM_DB">, 
   if (userId === null || !(await maintenanceEnabled(env))) return;
   // users.role is the frozen database vocabulary: 'admin' means the public
   // owner role; 'moderator' means a public admin and is intentionally denied.
-  const row = await env.FORUM_DB.prepare(
+  const row = await forumDb(env).prepare(
     "SELECT role FROM users WHERE id = ? LIMIT 1",
   ).bind(Number(userId)).first();
   if (row?.role !== "admin") {

@@ -28,13 +28,14 @@
 // this is the public face), no active ban — so a hide or a ban drops the pin
 // with no write and an unban restores it. Block pairs never reach it: the
 // profile payload refuses the pair before any read runs.
+import { forumDb } from "./core/forum-db.ts";
 import { assertCanPublish, requireUser } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
 import { banFilterSql } from "./posts-feed.ts";
 
 export async function readPinnedThread(env: Pick<Env, "FORUM_DB">, userId: unknown) {
-  const row = await env.FORUM_DB.prepare(
+  const row = await forumDb(env).prepare(
     "SELECT p.id, p.body, p.board, p.created_at FROM profile_pins pin JOIN posts p ON p.id = pin.post_id " +
     "WHERE pin.user_id = ? AND p.author_id = pin.user_id AND p.parent_id IS NULL AND p.visibility = 'public' AND " +
     banFilterSql("p") + " LIMIT 1",
@@ -55,7 +56,7 @@ function postIdFrom(body: Record<string, unknown> | null | undefined): number {
 }
 
 async function assertPinnable(env: Env, userId: number, postId: number): Promise<void> {
-  const post = await env.FORUM_DB.prepare(
+  const post = await forumDb(env).prepare(
     "SELECT author_id, parent_id, visibility FROM posts WHERE id = ? LIMIT 1",
   ).bind(postId).first();
   if (!post || Number(post.author_id) !== userId) throw new HttpError(404, "couldn't find that post.");
@@ -73,7 +74,7 @@ export async function handleProfilePinRoutes(
   const userId = Number(session.user.id);
   await assertCanPublish(env, userId);
   await rateLimit(request, env, "write", String(userId));
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   if (method === "DELETE") {
     await db.prepare("DELETE FROM profile_pins WHERE user_id = ?").bind(userId).run();
     return json({ ok: true });

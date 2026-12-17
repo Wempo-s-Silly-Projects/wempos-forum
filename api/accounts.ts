@@ -27,6 +27,7 @@
 // redeem rides the guest session the client already holds), then the login
 // limiter tier. The code never touches credential internals, and the pepper
 // and TOTP primitives stay exactly as they were.
+import { forumDb } from "./core/forum-db.ts";
 import { assertNetworkNotBanned, createSession, requireCsrf } from "./core/auth.ts";
 import { assertMaintenanceLoginAllowed } from "./core/maintenance-state.ts";
 import { nowSeconds } from "./core/crypto.ts";
@@ -123,7 +124,7 @@ export async function handleAccountsRoutes(
     // expiresAt) is only readable after the relay proved the visitor signed
     // in at accounts, and requireUnbanned below re-checks atomically at the
     // insert so a ban landing between the two steps still blocks.
-    const activeBan = await env.FORUM_DB.prepare(
+    const activeBan = await forumDb(env).prepare(
       "SELECT b.reason, b.expires_at, c.public_id AS case_public_id FROM bans b " +
         "LEFT JOIN mod_cases c ON c.id = b.case_id WHERE b.user_id = ? AND b.revoked_at IS NULL " +
         "AND (b.expires_at IS NULL OR b.expires_at > ?) LIMIT 1",
@@ -145,11 +146,11 @@ export async function handleAccountsRoutes(
     // gets the single-use TOTP challenge and no cookie, and POST
     // /api/auth/totp finishes sign-in. Wempo Accounts signs in against the
     // same users row but never checks the forum's TOTP, so the redeem must.
-    const hasTotp = await env.FORUM_DB.prepare(
+    const hasTotp = await forumDb(env).prepare(
       "SELECT 1 FROM users WHERE id = ? AND totp_enabled = 1 AND totp_secret IS NOT NULL LIMIT 1",
     ).bind(Number(user.id)).first();
     if (hasTotp) {
-      const challenge = await issueTotpChallenge(env.FORUM_DB, Number(user.id));
+      const challenge = await issueTotpChallenge(forumDb(env), Number(user.id));
       return json({ totpRequired: true, challenge }, 200);
     }
 

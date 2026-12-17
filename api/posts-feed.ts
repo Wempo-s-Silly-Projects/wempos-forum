@@ -30,6 +30,7 @@
 // attachmentRowsForView — and hosting it in the reply-write module would
 // need a second, reversed seam; resolved at implementation, recorded in the
 // plan-2 ledger). This keeps the posts-feed → replies edge one-directional.
+import { forumDb, type ForumDb } from "./core/forum-db.ts";
 import { attachPostNotices } from "./post-notices.ts";
 import { edgeCachedJson, guestQueryKey } from "./core/edge-cache.ts";
 import { attachmentRowsForView } from "./attachments.ts";
@@ -81,7 +82,7 @@ type FeedOptions = {
 // viewer filtering (author/mod-only pending visibility) lives in
 // attachmentRowsForView. This helper never widens a page's visibility SQL —
 // it decorates rows only after the cursor/visibility SELECTs come back.
-export async function withAttachments<T extends { readonly id?: unknown }>(db: D1Database, viewer: Viewer, posts: T[]) {
+export async function withAttachments<T extends { readonly id?: unknown }>(db: ForumDb, viewer: Viewer, posts: T[]) {
   if (!posts.length) return posts;
   const map = await attachmentRowsForView(db, posts.map((post) => post.id), viewer);
   return posts.map((post) => ({ ...post, attachments: map.get(post.id) || [] }));
@@ -178,7 +179,7 @@ export function latestRepliesSql(ids: readonly unknown[], showAll: boolean, view
     ") WHERE rn <= 3 ORDER BY thread_root ASC, rn ASC";
 }
 
-export async function withReplyMetadata<T extends { readonly id?: unknown }>(db: D1Database, viewer: Viewer, posts: T[]) {
+export async function withReplyMetadata<T extends { readonly id?: unknown }>(db: ForumDb, viewer: Viewer, posts: T[]) {
   if (!posts.length) return posts;
   const ids = [...new Set(posts.map((post) => Number(post.id)))];
   // Nuke rule (v3.0.1): reply metadata never counts hidden/banned content —
@@ -301,15 +302,15 @@ export async function listRootPosts(env: Env, viewer: Viewer, options: FeedOptio
       values.push(options.board);
     }
     sql += "ORDER BY (" + pinned + " IS NULL) ASC, p.last_activity_at DESC, p.id DESC LIMIT " + (FEED_PAGE_SIZE + 1);
-    const result = await env.FORUM_DB.prepare(sql).bind(...values).all();
+    const result = await forumDb(env).prepare(sql).bind(...values).all();
     const rows = result.results || [];
     const hasMore = rows.length > FEED_PAGE_SIZE;
     const shown = rows.slice(0, FEED_PAGE_SIZE);
     const last = shown.length ? shown[shown.length - 1] : null;
     return {
       // Root queries only (parent_id IS NULL): every shown row is a level-0 root.
-      posts: await withSubscriptionFlags(env.FORUM_DB, viewer, await withBookmarkFlags(env.FORUM_DB, viewer, await withReplyMetadata(env.FORUM_DB, viewer,
-        await withAttachments(env.FORUM_DB, viewer, shown.map((row) => publicPost(row, 0)))))),
+      posts: await withSubscriptionFlags(forumDb(env), viewer, await withBookmarkFlags(forumDb(env), viewer, await withReplyMetadata(forumDb(env), viewer,
+        await withAttachments(forumDb(env), viewer, shown.map((row) => publicPost(row, 0)))))),
       nextBefore: hasMore && last
         ? encodeActivityCursor(last)
         : null,
@@ -331,7 +332,7 @@ export async function listRootPosts(env: Env, viewer: Viewer, options: FeedOptio
     }
     sql += "AND p.board = 'suggestions' ORDER BY " + SUGGESTION_SCORE_SQL +
       " DESC, p.id DESC LIMIT " + (FEED_PAGE_SIZE + 1);
-    const result = await env.FORUM_DB.prepare(sql).bind(...values).all();
+    const result = await forumDb(env).prepare(sql).bind(...values).all();
     const rows = result.results || [];
     const hasMore = rows.length > FEED_PAGE_SIZE;
     const shown = rows.slice(0, FEED_PAGE_SIZE);
@@ -341,8 +342,8 @@ export async function listRootPosts(env: Env, viewer: Viewer, options: FeedOptio
       // feed (root queries only, publicPost level 0), so replyCount,
       // latestReplies, attachments, and publicLevel annotate every card
       // unchanged — the board filter never touches the decoration SQL.
-      posts: await withSubscriptionFlags(env.FORUM_DB, viewer, await withBookmarkFlags(env.FORUM_DB, viewer, await withReplyMetadata(env.FORUM_DB, viewer,
-        await withAttachments(env.FORUM_DB, viewer, shown.map((row) => publicPost(row, 0)))))),
+      posts: await withSubscriptionFlags(forumDb(env), viewer, await withBookmarkFlags(forumDb(env), viewer, await withReplyMetadata(forumDb(env), viewer,
+        await withAttachments(forumDb(env), viewer, shown.map((row) => publicPost(row, 0)))))),
       // The cursor's score half comes from the row's own like/dislike counts —
       // the identical tally the ORDER BY expression computes, so the emitted
       // cursor always sorts exactly where the row was shown.
@@ -376,12 +377,12 @@ export async function listRootPosts(env: Env, viewer: Viewer, options: FeedOptio
     values.push(options.sinceSeconds);
   }
   sql += "ORDER BY " + (options.sortNew ? "p.created_at DESC, " : "") + "p.id DESC LIMIT " + (FEED_PAGE_SIZE + 1);
-  const result = await env.FORUM_DB.prepare(sql).bind(...values).all();
+  const result = await forumDb(env).prepare(sql).bind(...values).all();
   const rows = result.results || [];
   const hasMore = rows.length > FEED_PAGE_SIZE;
   const shown = rows.slice(0, FEED_PAGE_SIZE).map((row) => publicPost(row, 0));
-  const posts = await withSubscriptionFlags(env.FORUM_DB, viewer, await withBookmarkFlags(env.FORUM_DB, viewer, await withReplyMetadata(env.FORUM_DB, viewer,
-    await withAttachments(env.FORUM_DB, viewer, shown))));
+  const posts = await withSubscriptionFlags(forumDb(env), viewer, await withBookmarkFlags(forumDb(env), viewer, await withReplyMetadata(forumDb(env), viewer,
+    await withAttachments(forumDb(env), viewer, shown))));
   return { posts, nextBefore: hasMore && shown.length ? shown[shown.length - 1]?.id : null };
 }
 
@@ -401,7 +402,7 @@ export async function listReplies(env: Env, postId: unknown, viewer: { readonly 
   // so the member clause reduces to "public and unbanned" for every viewer.
   if (!showAll) values.push(-1);
   if (blockFilter) values.push(viewerId, viewerId);
-  const result = await env.FORUM_DB.prepare(sql).bind(...values).all();
+  const result = await forumDb(env).prepare(sql).bind(...values).all();
   const rows = result.results || [];
   const hasMore = rows.length > 100;
   const shown = rows.slice(0, 100);
@@ -418,7 +419,7 @@ export async function listReplies(env: Env, postId: unknown, viewer: { readonly 
     for (const id of extraAttachmentIds as Iterable<unknown>) attachmentIdSet.add(Number(id));
   }
   const attachments = await attachmentRowsForView(
-    env.FORUM_DB,
+    forumDb(env),
     [...attachmentIdSet],
     viewer,
   );
@@ -532,8 +533,8 @@ export async function attachSubReplyCounts<T extends { readonly id?: unknown }>(
   const blockFilter = showAll ? "" : viewerBlockFilterSql(viewer, "author_id");
   const countSql = "SELECT COUNT(*) AS sub_reply_count FROM posts WHERE parent_id = ?" +
     (showAll ? "" : " AND ((visibility = 'public' AND " + banFilterSql("") + ") OR author_id = ?)" + blockFilter);
-  const countResults = await env.FORUM_DB.batch(
-    replies.map((reply) => env.FORUM_DB.prepare(countSql)
+  const countResults = await forumDb(env).batch(
+    replies.map((reply) => forumDb(env).prepare(countSql)
       .bind(...(showAll
         ? [reply.id]
         : blockFilter ? [reply.id, -1, viewerId, viewerId] : [reply.id, -1]))),
@@ -555,7 +556,7 @@ export async function attachSubReplyCounts<T extends { readonly id?: unknown }>(
 // one; a failure is logged, never thrown into the read.
 function scheduleViewIncrement(env: Env, ctx: ExecutionContext | null | undefined, postId: number): void {
   const task = Promise.resolve()
-    .then(() => env.FORUM_DB.prepare(VIEW_INCREMENT_SQL).bind(postId).first())
+    .then(() => forumDb(env).prepare(VIEW_INCREMENT_SQL).bind(postId).first())
     .catch((error) => console.error("Post view count increment failed (the read itself succeeded):", error));
   try {
     ctx?.waitUntil?.(task);
@@ -588,10 +589,10 @@ async function viewerFlags(env: Env, row: Row, viewer: Viewer) {
   const canManagePoll = Boolean(viewer && (viewer.id === Number(row.author_id) ||
     viewer.role === "owner" || viewer.role === "admin"));
   const [subscribed, viewerBookmarked, viewerMuted, poll] = await Promise.all([
-    subscriberFlagForViewer(env.FORUM_DB, viewerId, row),
-    viewerId !== null ? bookmarkFlagForViewer(env.FORUM_DB, viewerId, postId) : undefined,
-    viewerId !== null && isRoot ? threadMuteFlagForViewer(env.FORUM_DB, viewerId, postId) : undefined,
-    isRoot ? pollPayload(env.FORUM_DB, postId, viewerId, canManagePoll) : null,
+    subscriberFlagForViewer(forumDb(env), viewerId, row),
+    viewerId !== null ? bookmarkFlagForViewer(forumDb(env), viewerId, postId) : undefined,
+    viewerId !== null && isRoot ? threadMuteFlagForViewer(forumDb(env), viewerId, postId) : undefined,
+    isRoot ? pollPayload(forumDb(env), postId, viewerId, canManagePoll) : null,
   ]);
   return { subscribed, viewerBookmarked, viewerMuted, poll };
 }

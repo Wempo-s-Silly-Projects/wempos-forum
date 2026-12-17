@@ -34,6 +34,7 @@
 // manual lock wins). The timer row is removed only if it is unchanged, so a
 // double run or a timer replaced mid-run is harmless.
 // Off by default (the "topic-timers" module).
+import { forumDb } from "./core/forum-db.ts";
 import { assertNotBanned, readSession, requireStaff } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { ERROR_CODES } from "./core/error-codes.ts";
@@ -96,7 +97,7 @@ export function parseTimerTime(raw: unknown, now: number): number {
 }
 
 async function timersFor(env: Env, postId: number): Promise<{ kind: TimerKind; at: number; setBy: number }[]> {
-  const { results = [] } = await env.FORUM_DB.prepare("SELECT key, value FROM site_settings WHERE key IN (?, ?)")
+  const { results = [] } = await forumDb(env).prepare("SELECT key, value FROM site_settings WHERE key IN (?, ?)")
     .bind(timerKey(postId, "close"), timerKey(postId, "open")).all<TimerRow>();
   const timers = [];
   for (const kind of POST_TIMER_KINDS as readonly TimerKind[]) {
@@ -112,7 +113,7 @@ const iso = (seconds: number): string => new Date(seconds * 1000).toISOString();
 async function readTimers(request: Request, env: Env, url: URL): Promise<Response> {
   await rateLimit(request, env, "read");
   const postId = positiveId(url.searchParams.get("post"));
-  const row = await env.FORUM_DB.prepare(POST_SQL).bind(postId).first<PostRow>();
+  const row = await forumDb(env).prepare(POST_SQL).bind(postId).first<PostRow>();
   // A broken session read is a guest view, never an error (like the banner).
   const viewer = await readSession(request, env).then((session) => session?.user ?? null, () => null);
   const visible = row !== null && row.parent_id === null && await canViewPost(env, row, viewer);
@@ -129,7 +130,7 @@ async function staffWrite(request: Request, env: Env): Promise<{ id: number }> {
 }
 
 async function requireRoot(env: Env, postId: number): Promise<void> {
-  const row = await env.FORUM_DB.prepare(POST_SQL).bind(postId).first<PostRow>();
+  const row = await forumDb(env).prepare(POST_SQL).bind(postId).first<PostRow>();
   if (!row) throw new HttpError(404, "that post doesn't seem to exist anymore.");
   if (row.parent_id !== null) throw new HttpError(400, "only a post can have a timer, not a reply.");
 }
@@ -144,7 +145,7 @@ async function saveTimer(request: Request, env: Env, url: URL): Promise<Response
   const now = nowSeconds();
   const at = parseTimerTime(body?.at, now);
   const value = JSON.stringify({ at, setBy: user.id, setAt: now });
-  await env.FORUM_DB.prepare(
+  await forumDb(env).prepare(
     "INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?) " +
     "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
   ).bind(timerKey(postId, kind), value, now).run();
@@ -156,7 +157,7 @@ async function cancelTimer(request: Request, env: Env, url: URL): Promise<Respon
   const postId = positiveId(url.searchParams.get("post"));
   const kind = url.searchParams.get("kind");
   if (!isKind(kind)) throw new HttpError(400, "a timer either closes or opens a post.");
-  await env.FORUM_DB.prepare("DELETE FROM site_settings WHERE key = ?").bind(timerKey(postId, kind)).run();
+  await forumDb(env).prepare("DELETE FROM site_settings WHERE key = ?").bind(timerKey(postId, kind)).run();
   return json({ ok: true });
 }
 
@@ -180,7 +181,7 @@ export async function handlePostTimerRoutes(request: Request, env: Env, url: URL
 }
 
 async function setterStillAllowed(env: Env, userId: number): Promise<boolean> {
-  const row = await env.FORUM_DB.prepare(
+  const row = await forumDb(env).prepare(
     "SELECT u.role FROM users u WHERE u.id = ? AND NOT EXISTS (SELECT 1 FROM bans b WHERE b.user_id = u.id " +
     "AND b.revoked_at IS NULL AND (b.expires_at IS NULL OR b.expires_at > CAST(strftime('%s','now') AS INTEGER))) LIMIT 1",
   ).bind(userId).first<{ role: string }>();
@@ -190,7 +191,7 @@ async function setterStillAllowed(env: Env, userId: number): Promise<boolean> {
 async function fireTimer(env: Env, postId: number, kind: TimerKind, timer: StoredTimer, now: number): Promise<boolean> {
   if (!(await setterStillAllowed(env, timer.setBy))) return false;
   if (kind === "close") {
-    const result = await env.FORUM_DB.prepare(
+    const result = await forumDb(env).prepare(
       "INSERT INTO thread_locks (post_id, locked_by, reason, locked_at) SELECT ?, ?, ?, ? " +
       `WHERE ${ROOT_EXISTS} ON CONFLICT(post_id) DO NOTHING`,
     ).bind(postId, timer.setBy, SCHEDULED_CLOSE_REASON, now, postId).run();
@@ -199,7 +200,7 @@ async function fireTimer(env: Env, postId: number, kind: TimerKind, timer: Store
   // A lock a close timer made can always be lifted by an open timer (so
   // "close in 1 hour, reopen tomorrow" works); a manual lock placed after
   // this timer was set wins.
-  const result = await env.FORUM_DB.prepare(
+  const result = await forumDb(env).prepare(
     "DELETE FROM thread_locks WHERE post_id = ? AND (locked_at <= ? OR reason = ?)",
   ).bind(postId, timer.setAt, SCHEDULED_CLOSE_REASON).run();
   return Number(result.meta?.changes) === 1;
@@ -210,7 +211,7 @@ async function fireTimer(env: Env, postId: number, kind: TimerKind, timer: Store
 export async function runDuePostTimers(env: Env, now: number = nowSeconds()): Promise<{ fired: number; skipped: number }> {
   const outcome = { fired: 0, skipped: 0 };
   if (!(await isModuleOn(env, POST_TIMERS_MODULE))) return outcome;
-  const { results = [] } = await env.FORUM_DB.prepare(
+  const { results = [] } = await forumDb(env).prepare(
     "SELECT key, value FROM site_settings WHERE substr(key, 1, ?) = ? " +
     "AND CASE WHEN json_valid(value) THEN CAST(json_extract(value, '$.at') AS INTEGER) END <= ? " +
     "ORDER BY key LIMIT ?",
@@ -221,7 +222,7 @@ export async function runDuePostTimers(env: Env, now: number = nowSeconds()): Pr
     if (match && timer && isKind(match[2]) && (await fireTimer(env, Number(match[1]), match[2], timer, now))) outcome.fired += 1;
     else outcome.skipped += 1;
     // Only the exact row we read goes: a timer replaced meanwhile stays.
-    await env.FORUM_DB.prepare("DELETE FROM site_settings WHERE key = ? AND value = ?").bind(row.key, row.value).run();
+    await forumDb(env).prepare("DELETE FROM site_settings WHERE key = ? AND value = ?").bind(row.key, row.value).run();
   }
   return outcome;
 }

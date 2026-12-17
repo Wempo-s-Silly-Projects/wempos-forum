@@ -21,6 +21,7 @@
 // Shared in-Worker AI execution boundary. Consumers choose a named profile;
 // callers cannot supply model IDs, bindings, tools, or arbitrary run options.
 // All model calls stay on the existing Workers AI binding in this Worker.
+import { type ForumDb } from "../core/forum-db.ts";
 import { gatewayOptions } from "./gateway.ts";
 import { estimateNeurons, guardAiCall, tokensForChars, usageTokens } from "./quota.ts";
 import {
@@ -66,7 +67,7 @@ export interface AiMessage { role: string; content: string }
 // Structural, like ClefEnv: the generated Ai binding satisfies it.
 export interface AiEnv {
   readonly AI?: { run(model: string, input: unknown, options?: AiOptions): Promise<unknown> } | undefined;
-  readonly FORUM_DB?: D1Database | undefined;
+  readonly FORUM_DB?: ForumDb | undefined;
   readonly AI_DAILY_NEURON_BUDGET?: string | undefined;
 }
 const PROFILES_BY_NAME: Readonly<Record<string, AiProfile>> = PROFILES;
