@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // v5.84 load order: the first load no longer carries the staff desk, the fun
 // extras, the embed players, the mention picker (+ fuzzysort), the profile
 // editor or the chat widget. These pins walk the static import graph
@@ -39,9 +38,9 @@ import {
 } from "#client/chat-widget-loader.js";
 import { attachMentionPicker } from "#client/mention-lazy.js";
 import { embedParagraph } from "#client/embeds/lazy.js";
-import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
+import { FakeNode, makeFakeDocument, type FakeDocument, toDom } from "./helpers/fake-dom.ts";
 
-const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 // Modules that must never be fetched by a page that does not use them.
@@ -57,7 +56,7 @@ const LAZY_ONLY = [
   // The search module's full-text page (docs/modules.md).
   /^\/js\/routes\/full-search\.js$/,
 ];
-const offenders = (graph) => graph.modules.map((m) => m.path).filter((path) => LAZY_ONLY.some((re) => re.test(path)));
+const offenders = (graph: ReturnType<typeof buildGraph>) => graph.modules.map((m) => m.path).filter((path) => LAZY_ONLY.some((re) => re.test(path)));
 
 test("the static import graph of app.js holds no desk, fun, embed player, mention picker or profile editor", () => {
   const graph = buildGraph(["/js/app.js"]);
@@ -104,15 +103,15 @@ test("every lazy-only module is still reachable through a dynamic import()", () 
 // ---------------------------------------------------------------- handler owners
 
 // Top-level keys of `export const NAME = { … }` in a module's source.
-function exportedKeys(source, name) {
+function exportedKeys(source: string, name: string) {
   const start = source.indexOf(`export const ${name} = {`);
   if (start < 0) return [];
-  const keys = [];
+  const keys: string[] = [];
   let index = source.indexOf("{", start) + 1;
   let depth = 1;
   let expectKey = true;
   while (index < source.length && depth > 0) {
-    const char = source[index];
+    const char = source[index] ?? "";
     if (char === "/" && source[index + 1] === "/") { index = source.indexOf("\n", index); continue; }
     if (char === "/" && source[index + 1] === "*") { index = source.indexOf("*/", index) + 2; continue; }
     if (char === "\"" || char === "'" || char === "`") {
@@ -128,7 +127,7 @@ function exportedKeys(source, name) {
     else if (char === "," && depth === 1) expectKey = true;
     else if (depth === 1 && expectKey && /[A-Za-z_$]/.test(char)) {
       const match = /^([A-Za-z_$][\w$]*)\s*:/.exec(source.slice(index));
-      if (match) keys.push(match[1]);
+      if (match) keys.push(match[1] ?? "");
       expectKey = false;
     }
     index += 1;
@@ -136,7 +135,7 @@ function exportedKeys(source, name) {
   return keys;
 }
 
-const ownedBy = (table, key) => Object.entries(table).filter(([, owner]) => owner === key).map(([name]) => name).sort();
+const ownedBy = (table: Record<string, unknown>, key: string) => Object.entries(table).filter(([, owner]) => owner === key).map(([name]) => name).sort();
 
 test("the owner tables list exactly each lazy module's ACTIONS and FORM_HANDLERS keys", () => {
   assert.equal(exportedKeys("export const ACTIONS = {\n  a: 1,\n  \"b-c\": () => { x: 1 },\n};", "ACTIONS").join(), "a,b-c");
@@ -186,15 +185,15 @@ test("loadRouteModule imports once, and forgets a failed import so the next try 
 test("lazyHandler finds an owned handler and answers null for a name no module owns", async () => {
   const reports = { ACTIONS: { report: () => "opened" }, FORM_HANDLERS: { report: () => "sent" } };
   const loaders = { reports: () => Promise.resolve(reports) };
-  assert.equal((await lazyHandler("action", "report", loaders))(), "opened");
-  assert.equal((await lazyHandler("form", "report", loaders))(), "sent");
+  assert.equal(((await lazyHandler("action", "report", loaders)) as () => string)(), "opened");
+  assert.equal(((await lazyHandler("form", "report", loaders)) as () => string)(), "sent");
   assert.equal(await lazyHandler("form", "chat-lobby-send", loaders), null, "the chat lobby's own forms stay unowned");
   assert.equal(await lazyHandler("action", "toString", loaders), null);
 });
 
 // ---------------------------------------------------------------- fun extras gate
 
-const memoryStorage = (value) => ({ getItem: () => (value === undefined ? null : JSON.stringify(value)) });
+const memoryStorage = (value?: unknown) => ({ getItem: () => (value === undefined ? null : JSON.stringify(value)) });
 
 test("fun gate: the storage key mirrors fun/settings.js; switches read safely", () => {
   assert.equal(funGate.FUN_GATE_STORAGE_KEY, FUN_STORAGE_KEY);
@@ -214,12 +213,12 @@ test("fun gate: all off loads nothing; on load the watcher is seeded and the egg
   const off = memoryStorage(Object.fromEntries(FUN_KEYS.map((key) => [key, false])));
   assert.equal(await funGate.enhanceFunView(new FakeNode("main"), off), undefined);
   funGate.noteUnreadCount(3, off);
-  const calls = [];
+  const calls: unknown[][] = [];
   const fun = {
-    noteUnreadCount: (count) => calls.push(["unread", count]),
+    noteUnreadCount: (count: unknown) => calls.push(["unread", count]),
     startFunExtras: () => calls.push(["eggs"]),
-    enhanceFunView: (root) => calls.push(["view", root.tagName]),
-  };
+    enhanceFunView: (root: { tagName: string }) => calls.push(["view", root.tagName]),
+  } as never;
   await funGate.loadFunExtras(() => Promise.resolve(fun));
   assert.deepEqual(calls, [["unread", 3], ["eggs"]], "seeded with the last count before any rise can chime");
   funGate.noteUnreadCount(5, off);
@@ -241,25 +240,27 @@ test("fun gate: app.js, the composer, settings and sign-out reach fun/ only thro
 // ---------------------------------------------------------------- chat widget
 
 test("chat widget: imported at idle with a deadline, or on a short timeout without requestIdleCallback", async () => {
-  const idle = [];
+  const idle: [() => void, { timeout: number }][] = [];
   let loads = 0;
-  scheduleChatWidget({ requestIdleCallback: (fn, options) => idle.push([fn, options]) }, () => { loads += 1; return Promise.resolve(); });
+  scheduleChatWidget({ requestIdleCallback: (fn: () => void, options: { timeout: number }) => idle.push([fn, options]) } as never, () => { loads += 1; return Promise.resolve() as never; });
   assert.equal(idle.length, 1);
-  assert.equal(idle[0][1].timeout, CHAT_WIDGET_IDLE_TIMEOUT_MS);
+  const [slot = assert.fail("an idle slot")] = idle;
+  assert.equal(slot[1].timeout, CHAT_WIDGET_IDLE_TIMEOUT_MS);
   assert.equal(loads, 0, "nothing loads before the idle slot");
-  idle[0][0]();
+  slot[0]();
   assert.equal(loads, 1);
-  const timers = [];
-  scheduleChatWidget({ setTimeout: (fn, ms) => timers.push([fn, ms]) }, () => { loads += 1; return Promise.resolve(); });
-  assert.equal(timers[0][1], CHAT_WIDGET_FALLBACK_DELAY_MS);
-  timers[0][0]();
+  const timers: [() => void, number][] = [];
+  scheduleChatWidget({ setTimeout: (fn: () => void, ms: number) => timers.push([fn, ms]) } as never, () => { loads += 1; return Promise.resolve() as never; });
+  const [timer = assert.fail("a fallback timer")] = timers;
+  assert.equal(timer[1], CHAT_WIDGET_FALLBACK_DELAY_MS);
+  timer[0]();
   assert.equal(loads, 2);
   assert.ok(CHAT_WIDGET_IDLE_TIMEOUT_MS <= 3000, "the launcher and unread badge still appear promptly");
 });
 
 test("chat widget: one import shared by the idle slot and the profile Chat button; a failure retries", async () => {
   let calls = 0;
-  const widget = { openChatThread: () => "opened" };
+  const widget = { openChatThread: () => "opened" } as never;
   const failing = () => { calls += 1; return Promise.reject(new Error("offline")); };
   await assert.rejects(loadChatWidget(failing));
   await tick();
@@ -276,9 +277,9 @@ test("chat widget: one import shared by the idle slot and the profile Chat butto
 test("mention picker: the real picker loads and attaches on the field's first focus, once", async () => {
   const document = makeFakeDocument();
   const textarea = new FakeNode("textarea");
-  const attached = [];
+  const attached: unknown[][] = [];
   let loads = 0;
-  const load = () => { loads += 1; return Promise.resolve({ attachMentionPicker: (field, doc) => attached.push([field, doc]) }); };
+  const load = () => { loads += 1; return Promise.resolve({ attachMentionPicker: (field: unknown, doc: unknown) => attached.push([field, doc]) }); };
   attachMentionPicker(textarea, document, load);
   assert.equal(loads, 0, "nothing loads until the field is used");
   textarea.dispatch("focus");
@@ -312,18 +313,18 @@ test("mention picker: an already-focused field attaches at once; an offline impo
 
 // ---------------------------------------------------------------- embeds
 
-const renderText = (document) => (text) => {
+const renderText = (document: FakeDocument) => (text: string) => {
   const paragraph = document.createElement("p");
   paragraph.className = "post-body";
   paragraph.textContent = text;
-  return paragraph;
+  return toDom(paragraph);
 };
 
 test("embeds: a paragraph with no embeddable link loads no player at all", () => {
   const document = makeFakeDocument();
   let loads = 0;
   const result = embedParagraph(document, "just words\n\nhttps://example.org/page", renderText(document),
-    { origin: "https://forum.test" }, () => { loads += 1; return Promise.resolve({}); });
+    { origin: "https://forum.test" }, () => { loads += 1; return Promise.resolve({} as never); });
   assert.equal(result, null);
   assert.equal(loads, 0);
 });
@@ -331,9 +332,9 @@ test("embeds: a paragraph with no embeddable link loads no player at all", () =>
 test("embeds: the host paints at once with the plain link, then holds the player's figure", async () => {
   const document = makeFakeDocument();
   const figure = document.createElement("figure");
-  const calls = [];
+  const calls: [string, string][] = [];
   const embeds = {
-    createEmbed(doc, run, options) {
+    createEmbed(doc: FakeDocument, run: string, options: { origin: string }) {
       calls.push([run, options.origin]);
       const host = doc.createElement("div");
       host.append(figure);
@@ -341,13 +342,13 @@ test("embeds: the host paints at once with the plain link, then holds the player
     },
   };
   const nodes = embedParagraph(document, "Intro\n\nhttps://youtu.be/dQw4w9WgXcQ", renderText(document),
-    { origin: "https://forum.test" }, () => Promise.resolve(embeds));
+    { origin: "https://forum.test" }, () => Promise.resolve(embeds as never)) ?? assert.fail("embed nodes");
   assert.equal(nodes.length, 2);
-  assert.equal(nodes[0].className, "post-body");
-  const host = nodes[1];
+  assert.equal(nodes[0]?.className, "post-body");
+  const host = nodes[1] ?? assert.fail("the embed host");
   assert.equal(host.className, "post-body");
   assert.equal(host.dataset.embed, "youtube");
-  assert.equal(host.children[0].className, "embed-pending", "the readable link holds the seat");
+  assert.equal(host.children[0]?.className, "embed-pending", "the readable link holds the seat");
   await tick();
   assert.deepEqual(calls, [["https://youtu.be/dQw4w9WgXcQ", "https://forum.test"]]);
   assert.equal(host.children[0], figure);
@@ -355,9 +356,9 @@ test("embeds: the host paints at once with the plain link, then holds the player
 
 test("embeds: a failed player import leaves the plain link in place", async () => {
   const document = makeFakeDocument();
-  const [host] = embedParagraph(document, "/media/clip.mp4", renderText(document), { origin: "https://forum.test" },
-    () => Promise.reject(new Error("offline")));
+  const [host = assert.fail("the embed host")] = embedParagraph(document, "/media/clip.mp4", renderText(document), { origin: "https://forum.test" },
+    () => Promise.reject(new Error("offline"))) ?? [];
   await tick();
   assert.equal(host.dataset.embed, "video");
-  assert.equal(host.children[0].className, "embed-pending");
+  assert.equal(host.children[0]?.className, "embed-pending");
 });

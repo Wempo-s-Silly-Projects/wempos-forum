@@ -18,14 +18,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Post timers (Discourse-parity A5, module topic-timers): the server gates,
 // the cron firing rules, and the post-page notices and admin panel.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makeEnv } from "./helpers/d1.ts";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { call, forgeSession, now, seedBan, seedPost, seedUser } from "./helpers/seed.ts";
-import { makeFakeDocument } from "./helpers/fake-dom.ts";
+import { asFake, makeFakeDocument } from "./helpers/fake-dom.ts";
 import {
   parseTimerTime, runDuePostTimers, timerKey, MIN_TIMER_LEAD_SECONDS, MAX_TIMER_LEAD_SECONDS, SCHEDULED_CLOSE_REASON,
 } from "../api/post-timers.ts";
@@ -34,18 +33,21 @@ import {
 } from "#client/post-timers.js";
 
 let counter = 0;
-async function person(env, role = "member") {
+async function person(env: TestEnv, role = "member") {
   counter += 1;
   const id = await seedUser(env.__sqlite, { username: "pt" + role.slice(0, 3) + counter, role });
   return { id, session: forgeSession(env.__sqlite, id) };
 }
+type Person = Awaited<ReturnType<typeof person>>;
 const ADMIN = "/api/admin/post-timers";
 const LIST = "/api/post-timers";
-const put = (env, who, post, kind, at) => call(env, `${ADMIN}?post=${post}&kind=${kind}`, { method: "PUT", session: who.session, body: { at } });
-const isoIn = (seconds) => new Date((now() + seconds) * 1000).toISOString();
-const locked = (env, post) => env.__sqlite.prepare("SELECT reason, locked_by FROM thread_locks WHERE post_id = ?").get(post);
-const lockOf = (env, post) => { const row = locked(env, post); return row ? { ...row } : null; };
-const timerRows = (env) => env.__sqlite.prepare("SELECT key, value FROM site_settings WHERE key LIKE 'topic_timer.%' ORDER BY key").all();
+const put = (env: TestEnv, who: Person, post: number, kind: string, at: unknown) => call(env, `${ADMIN}?post=${post}&kind=${kind}`, { method: "PUT", session: who.session, body: { at } });
+const isoIn = (seconds: number) => new Date((now() + seconds) * 1000).toISOString();
+const locked = (env: TestEnv, post: number) =>
+  env.__sqlite.prepare("SELECT reason, locked_by FROM thread_locks WHERE post_id = ?").get(post) as { reason: string; locked_by: number } | undefined;
+const lockOf = (env: TestEnv, post: number) => { const row = locked(env, post); return row ? { ...row } : null; };
+const timerRows = (env: TestEnv) =>
+  env.__sqlite.prepare("SELECT key, value FROM site_settings WHERE key LIKE 'topic_timer.%' ORDER BY key").all() as { key: string; value: string }[];
 
 async function setup({ on = true } = {}) {
   const env = makeEnv({ CAPTCHA: "off" });
@@ -60,7 +62,7 @@ async function setup({ on = true } = {}) {
 }
 
 // Writes a timer row straight in, already due, as if set earlier.
-function dueTimer(env, post, kind, setBy, { at = now() - 5, setAt = now() - 3600 } = {}) {
+function dueTimer(env: TestEnv, post: number, kind: Parameters<typeof timerKey>[1], setBy: number, { at = now() - 5, setAt = now() - 3600 } = {}) {
   env.__sqlite.prepare("INSERT OR REPLACE INTO site_settings (key, value, updated_at) VALUES (?, ?, ?)")
     .run(timerKey(post, kind), JSON.stringify({ at, setBy, setAt }), setAt);
 }
@@ -83,7 +85,7 @@ test("admins set, replace and cancel timers; members can't", async () => {
   assert.equal((await put(env, admin, post, "close", isoIn(7200))).status, 200);
   assert.equal(timerRows(env).length, 1, "saving again replaces the timer");
   assert.equal((await put(env, admin, post, "open", isoIn(9000))).status, 200);
-  const list = await (await call(env, `${ADMIN}?post=${post}`, { session: admin.session })).json();
+  const list = (await (await call(env, `${ADMIN}?post=${post}`, { session: admin.session })).json()) as { timers: { kind: string }[] };
   assert.deepEqual(list.timers.map((timer) => timer.kind), ["close", "open"]);
   assert.equal((await call(env, `${ADMIN}?post=${post}`, { session: member.session })).status, 403);
   assert.equal((await call(env, `${ADMIN}?post=${post}&kind=close`, { method: "DELETE", session: member.session })).status, 403);
@@ -109,14 +111,15 @@ test("bad input: replies, unknown kinds, missing posts and out-of-range times ar
 test("public read: kind and time only, never who set it; hidden posts stay hidden", async () => {
   const { env, admin, member, post } = await setup();
   await put(env, admin, post, "close", isoIn(3600));
-  const guest = await (await call(env, `${LIST}?post=${post}`)).json();
+  const guest = (await (await call(env, `${LIST}?post=${post}`)).json()) as { timers: Record<string, unknown>[] };
+  const [only = assert.fail("a timer")] = guest.timers;
   assert.equal(guest.timers.length, 1);
-  assert.deepEqual(Object.keys(guest.timers[0]).sort(), ["at", "kind"]);
-  assert.equal("setBy" in guest.timers[0], false);
+  assert.deepEqual(Object.keys(only).sort(), ["at", "kind"]);
+  assert.equal("setBy" in only, false);
   const hidden = seedPost(env.__sqlite, { authorId: member.id, body: "secret", visibility: "hidden" });
   await put(env, admin, hidden, "close", isoIn(3600));
-  assert.deepEqual((await (await call(env, `${LIST}?post=${hidden}`, { session: member.session })).json()).timers, []);
-  assert.equal((await (await call(env, `${LIST}?post=${hidden}`, { session: admin.session })).json()).timers.length, 1);
+  assert.deepEqual(((await (await call(env, `${LIST}?post=${hidden}`, { session: member.session })).json()) as { timers: unknown[] }).timers, []);
+  assert.equal(((await (await call(env, `${LIST}?post=${hidden}`, { session: admin.session })).json()) as { timers: unknown[] }).timers.length, 1);
 });
 
 test("cron: a due close locks the post once; the row goes and a re-run is a no-op", async () => {
@@ -146,7 +149,7 @@ test("cron: a manual lock made after the reopen timer was set wins", async () =>
     .run(post, admin.id, "spam wave", now() - 60);
   dueTimer(env, post, "open", admin.id, { setAt: now() - 3600 });
   assert.deepEqual(await runDuePostTimers(env), { fired: 0, skipped: 1 });
-  assert.equal(locked(env, post).reason, "spam wave");
+  assert.equal(locked(env, post)?.reason, "spam wave");
   assert.equal(timerRows(env).length, 0);
 });
 
@@ -156,7 +159,7 @@ test("cron: an older manual lock is lifted; a close never overwrites an existing
     .run(post, admin.id, "cool down", now() - 7200);
   dueTimer(env, post, "close", admin.id);
   assert.deepEqual(await runDuePostTimers(env), { fired: 0, skipped: 1 });
-  assert.equal(locked(env, post).reason, "cool down");
+  assert.equal(locked(env, post)?.reason, "cool down");
   dueTimer(env, post, "open", admin.id, { setAt: now() - 3600 });
   assert.deepEqual(await runDuePostTimers(env), { fired: 1, skipped: 0 });
   assert.equal(lockOf(env, post), null);
@@ -178,7 +181,7 @@ test("cron: a setter who lost admin or got banned fires nothing, and the timer i
 test("cron: only the row it read is removed, so a timer replaced mid-run stays", async () => {
   const { env, admin, post } = await setup();
   dueTimer(env, post, "close", admin.id);
-  const read = timerRows(env)[0];
+  const read = timerRows(env)[0] ?? assert.fail("a timer row");
   await put(env, admin, post, "close", isoIn(3600)); // replaced
   env.__sqlite.prepare("DELETE FROM site_settings WHERE key = ? AND value = ?").run(read.key, read.value);
   assert.equal(timerRows(env).length, 1, "the replacement survives a delete of the old value");
@@ -214,30 +217,30 @@ test("client: members get notices only; admins also get the panel", async () => 
 
 test("client panel: needs a time, saves as UTC ISO through PUT, cancels through DELETE", async () => {
   const document = makeFakeDocument();
-  const sent = [];
-  let stored = [];
-  const request = async (path, options = {}) => {
+  const sent: { path: string; method: string; body: unknown }[] = [];
+  let stored: { kind: string; at: unknown }[] = [];
+  const request = async (path: string, options: { method?: string; body?: unknown } = {}) => {
     sent.push({ path, method: options.method || "GET", body: options.body });
-    if (options.method === "PUT") stored = [{ kind: "close", at: options.body.at }];
+    if (options.method === "PUT") stored = [{ kind: "close", at: (options.body as { at: unknown }).at }];
     if (options.method === "DELETE") stored = [];
     return { timers: stored };
   };
   const fixed = Date.UTC(2030, 0, 1, 12, 0);
   const panel = createPostTimersPanel(document, 7, { request, now: () => fixed });
   await panel.ready;
-  const buttons = Array.from(panel.querySelectorAll("button"));
-  const save = buttons.find((button) => button.className === "button");
+  const buttons = Array.from(asFake(panel).querySelectorAll("button"));
+  const save = buttons.find((button) => button.className === "button") ?? assert.fail("a save button");
   save.fire("click");
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.equal(sent.filter((item) => item.method === "PUT").length, 0, "no time picked, nothing sent");
-  buttons.find((button) => button.className === "button-link").fire("click"); // "in 1 hour"
+  (buttons.find((button) => button.className === "button-link") ?? assert.fail("a quick-time button")).fire("click"); // "in 1 hour"
   save.fire("click");
   await new Promise((resolve) => setTimeout(resolve, 0));
   await new Promise((resolve) => setTimeout(resolve, 0));
-  const putCall = sent.find((item) => item.method === "PUT");
+  const putCall = sent.find((item) => item.method === "PUT") ?? assert.fail("a PUT call");
   assert.equal(putCall.path, "/api/admin/post-timers?post=7&kind=close");
-  assert.equal(putCall.body.at, new Date(Math.floor((fixed + 3600000) / 60000) * 60000).toISOString());
-  const cancel = Array.from(panel.querySelectorAll("button")).find((button) => button.closest?.("li") || button.parentNode?.tagName === "LI" || button.parentNode?.tagName === "li");
+  assert.equal((putCall.body as { at: unknown }).at, new Date(Math.floor((fixed + 3600000) / 60000) * 60000).toISOString());
+  const cancel = Array.from(asFake(panel).querySelectorAll("button")).find((button) => button.closest?.("li") || button.parentNode?.tagName === "LI" || button.parentNode?.tagName === "li");
   assert.ok(cancel, "each timer has a cancel button");
   cancel.fire("click");
   await new Promise((resolve) => setTimeout(resolve, 0));
