@@ -43,7 +43,7 @@ export const SETTINGS_GROUPS = Object.freeze([
   Object.freeze({
     key: "profile",
     titleKey: "settingsGroups.profile",
-    panelTitleKeys: Object.freeze(["profileEditor.title", "status.label", "profile.pictureTitle"]),
+    panelTitleKeys: Object.freeze(["profileEditor.title", "status.label", "profile.pictureTitle", "userFields.title"]),
   }),
   Object.freeze({
     key: "account",

@@ -73,6 +73,8 @@ import { createMemberApprovalsPanel, MEMBER_APPROVAL_MODULE, MEMBER_APPROVALS_PA
 import { createPostApprovalsPanel, POST_APPROVAL_MODULE, POST_APPROVALS_PATH } from "../desk/post-approvals.js";
 import { ASSIGN_MODULE, ASSIGNMENTS_PATH, createAssignmentsPanel } from "../desk/assignments.js";
 import { SITE_TEXTS_MODULE, SITE_TEXTS_ADMIN_PATH, createSiteTextsPanel } from "../desk/site-texts.js";
+import { USER_FIELDS_ADMIN_PATH, createUserFieldsPanel } from "../desk/user-fields.js";
+import { USER_FIELDS_MODULE } from "../user-fields.js";
 import { WATCHED_WORDS_MODULE, WATCHED_WORDS_PATH, createWatchedWordsPanel } from "../desk/watched-words.js";
 import { planNoticeEdit } from "../post-notices.js";
 
@@ -150,6 +152,8 @@ const DESK_SECTIONS                         = [
   { slug: "branding", labelKey: "admin.section.branding" },
   // Customise text (site-texts, Discourse G2): owner only, only while it's on.
   { slug: "site-texts", labelKey: "admin.section.siteTexts", ownerOnly: true, module: SITE_TEXTS_MODULE },
+  // "About me" fields (Discourse D7 user fields): owner only, only while it's on.
+  { slug: "user-fields", labelKey: "admin.section.userFields", ownerOnly: true, module: USER_FIELDS_MODULE },
   { slug: "site-health", labelKey: "admin.section.siteHealth" },
   // A/B experiments (api/experiments.ts): owner only (aggregate results, switches).
   { slug: "experiments", labelKey: "admin.section.experiments", ownerOnly: true },
@@ -207,6 +211,11 @@ const DESK_BUILDERS                              = {
     ledeKey: "admin.lede.siteTexts",
     load: () => api(SITE_TEXTS_ADMIN_PATH),
     build: (data) => createSiteTextsPanel(data, document, api),
+  }),
+  "user-fields": desk({
+    ledeKey: "admin.lede.userFields",
+    load: () => api(USER_FIELDS_ADMIN_PATH),
+    build: (data) => createUserFieldsPanel(data, document, api),
   }),
   "appeals": desk({
     ledeKey: "admin.lede.appeals",

@@ -354,6 +354,13 @@ export const MODULES: readonly ModuleEntry[] = Object.freeze([
     descriptionKey: "modules.desc.siteTexts", default: MODULE_OFF, client: true, optIn: true,
     paths: Object.freeze(["/api/site-texts", "/api/admin/site-texts"]),
   }),
+  // Discourse user fields (D7): owner-defined "about me" fields members fill
+  // in; public ones show on the profile. Private values only go to their owner.
+  entry({
+    id: "user-fields", category: "users", labelKey: "modules.label.userFields",
+    descriptionKey: "modules.desc.userFields", default: MODULE_OFF, client: true, optIn: true,
+    paths: Object.freeze(["/api/user-fields", "/api/user-fields/", "/api/me/user-fields", "/api/admin/user-fields", "/api/admin/user-fields/"]),
+  }),
   // Discourse watched words (F6): admin word lists that block, hold for
   // approval, flag, replace or link (api/watched-words.ts).
   entry({

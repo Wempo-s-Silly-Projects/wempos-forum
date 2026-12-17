@@ -115,6 +115,9 @@ const SEEDS = {
   post_votes: ({ a, p, t }) => [`INSERT INTO post_votes (post_id, user_id, direction, created_at) VALUES (?, ?, ?, ?)`, [p.bob, a, 1, t]],
   user_approvals: ({ a, t }) => [`INSERT INTO user_approvals (user_id, status, created_at) VALUES (?, ?, ?)`, [a, 'approved', t]],
   user_drafts: ({ a, t }) => [`INSERT INTO user_drafts (user_id, draft_key, body, updated_at) VALUES (?, ?, ?, ?)`, [a, 'reply:1', 'unsent', t]],
+  user_field_values: ({ a, t }) => [
+    `INSERT INTO user_fields (id, label, kind, created_at) VALUES (1, 'pets', 'text', ?);
+     INSERT INTO user_field_values (user_id, field_id, value, updated_at) VALUES (?, 1, 'a cat', ?)`, [t, a, t]],
   post_assignments: ({ a, p, t }) => [`INSERT INTO post_assignments (post_id, assignee_id, assigned_by, assigned_at) VALUES (?, ?, ?, ?)`, [p.bob, a, a, t]],
   post_assignment_events: ({ a, p, t }) => [`INSERT INTO post_assignment_events (post_id, actor_id, assignee_id, action, created_at) VALUES (?, ?, ?, ?, ?)`, [p.bob, a, a, 'assign', t]],
   post_approvals: ({ a, p, t }) => [`INSERT INTO post_approvals (post_id, status, created_at, decided_by, decided_at) VALUES (?, ?, ?, ?, ?)`, [p.bob, 'approved', t, a, t]],

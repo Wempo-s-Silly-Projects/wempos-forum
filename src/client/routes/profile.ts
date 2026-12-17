@@ -70,6 +70,7 @@ import { applyProfileHeader } from "../profile-header.ts";
 import { SETTINGS_PATH } from "../settings-groups.ts";
 import { cakedayOn, createCakedayBadge, isCakeday } from "../cakeday.ts";
 import { renderUserSummary } from "../user-summary.ts";
+import { renderProfileFields } from "../user-fields.ts";
 
 type FieldText = (name: string) => string;
 
@@ -311,6 +312,8 @@ function renderProfile(profile: Profile, session: ProfileSession): void {
   const summaryVersion = state.renderVersion;
   renderUserSummary(main, profile, document, { locale: currentLocale(), isCurrent: () => summaryVersion === state.renderVersion })
     .catch(() => {});
+  // About me (D7, module user-fields): public answers only, own fetch + slot.
+  renderProfileFields(main, profile, document, { isCurrent: () => summaryVersion === state.renderVersion }).catch(() => {});
   renderRecentThreads(profile);
   // Profile wall (v4.0): it fetches its own payload and never blocks the
   // profile render on the wall fetch.

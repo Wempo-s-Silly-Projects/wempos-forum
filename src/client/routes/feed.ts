@@ -72,6 +72,7 @@ import { loadRouteModule } from "../route-modules.ts";
 import { createAppearanceReset } from "../appearance-reset.ts";
 import { createDataExportPanel, downloadMyData } from "../data-export.ts";
 import { renderHideProfileSettings } from "../hide-profile.ts";
+import { renderAboutMeSettings } from "../user-fields.ts";
 import { addSectionAnchors, createSettingsFilter } from "../settings-tools.ts";
 import { renderModerationHistory } from "../mod-notices.ts";
 import {
@@ -323,6 +324,8 @@ function renderAccountSettings(
   renderInvisibleToggle(account);
   // Hide my profile (D8): only while staff allow it (public/js/hide-profile.js).
   renderHideProfileSettings(account);
+  // About me (D7, module user-fields): lands on the profile tab by its heading.
+  renderAboutMeSettings(account).catch(() => {});
   // Moderation v4: the member's own cases, with appeals (mod-notices.js).
   renderModerationHistory(account);
   // Download my data (v4.23): explicit button; nothing is fetched until the

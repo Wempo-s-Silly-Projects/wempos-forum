@@ -5358,6 +5358,22 @@ form[data-form] .form-field textarea[name="body"] {
 .watched-words-group h4 { margin-block: 0.5rem 0.25rem; }
 .watched-words-group ul { list-style: none; margin: 0; padding: 0; }
 .watched-words-group li { align-items: center; display: flex; flex-wrap: wrap; gap: 0.5rem; padding-block: 0.25rem; }
+/* "about me" fields (module user-fields): profile block, settings panel, owner desk. */
+.about-me { margin-block: 1rem; padding-block: 0.75rem; padding-inline: 1rem; border: 1px solid var(--line); border-radius: 12px; }
+.about-me dl { display: grid; gap: 0.25rem 1rem; grid-template-columns: minmax(6rem, max-content) 1fr; margin: 0; }
+.about-me dt { font-weight: 600; }
+.about-me dd { margin: 0; overflow-wrap: anywhere; }
+.about-me-fields { display: grid; gap: 0.75rem; }
+.about-me-field { display: grid; gap: 0.25rem; }
+.about-me-field input[type="text"], .about-me-field select { inline-size: 100%; max-inline-size: 30rem; }
+.user-fields-panel { display: grid; gap: 0.75rem; }
+.user-fields-form { align-items: end; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.user-fields-field { display: grid; gap: 0.25rem; }
+.user-fields-check { align-items: center; display: inline-flex; gap: 0.35rem; }
+.user-fields-list { list-style: none; margin: 0; padding: 0; }
+.user-fields-row { border-block-end: 1px solid var(--border, currentColor); display: grid; gap: 0.35rem; padding-block: 0.5rem; }
+.user-fields-head, .user-fields-tools { align-items: center; display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; }
+.user-fields-options { margin: 0; overflow-wrap: anywhere; }
 .site-texts-panel { display: grid; gap: 0.75rem; }
 .site-texts-results, .site-texts-changed ul { list-style: none; margin: 0; padding: 0; }
 .site-text-row { border-block-end: 1px solid var(--border, currentColor); display: grid; gap: 0.35rem; padding-block: 0.5rem; }

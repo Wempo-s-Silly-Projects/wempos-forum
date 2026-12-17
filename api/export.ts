@@ -153,6 +153,9 @@ const SECTION_READERS: Readonly<Record<string, SectionReader>> = {
     "ORDER BY created_at DESC, id DESC", [id], cap),
   // A23: the caller's OWN server-side drafts (migration 0114), owner-keyed.
   drafts: readDrafts,
+  // D7: the caller's OWN "about me" answers (migration 0117), with the field
+  // name, public and private alike: it's their data.
+  aboutMe: readAboutMe,
 };
 
 // A database that hasn't had 0114 yet (production before the migration) has
@@ -164,6 +167,18 @@ async function readDrafts(db: D1Database, id: unknown, cap: number): Promise<Sec
       "ORDER BY updated_at DESC, draft_key DESC", [id], cap);
   } catch (error) {
     if (String((error as Error)?.message ?? error).includes("no such table: user_drafts")) return { rows: [], truncated: false };
+    throw error;
+  }
+}
+
+// Same as drafts: no user_field_values table yet (before 0117) is an empty section.
+async function readAboutMe(db: D1Database, id: unknown, cap: number): Promise<SectionResult> {
+  try {
+    return await rowsCapped(db,
+      "SELECT f.label, v.value, v.updated_at FROM user_field_values v JOIN user_fields f ON f.id = v.field_id " +
+      "WHERE v.user_id = ? ORDER BY f.position, f.id", [id], cap);
+  } catch (error) {
+    if (/no such table: user_field/.test(String((error as Error)?.message ?? error))) return { rows: [], truncated: false };
     throw error;
   }
 }
@@ -222,6 +237,7 @@ const SECTION_SHAPERS: Readonly<Record<string, (row: Row) => unknown>> = {
     id: row.id, postId: Number(row.post_id), status: row.status, mime: row.mime, uploadedAt: isoOrNull(row.created_at),
   }),
   drafts: (row) => ({ key: row.draft_key, body: row.body, savedAt: isoOrNull(row.updated_at) }),
+  aboutMe: (row) => ({ field: row.label, value: row.value, updatedAt: isoOrNull(row.updated_at) }),
 };
 
 export async function buildExport(env: Env, userId: number) {
