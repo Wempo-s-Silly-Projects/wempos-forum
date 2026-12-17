@@ -55,6 +55,7 @@ import { anchorReplyCard, bindReplyHashChange, highlightReplyFromHash } from "..
 import { startReadingProgress } from "../reading-progress.js";
 import { createShareButton, shareMenuOffersCopyLink } from "../share.js";
 import { createSlowModeForm, createSlowModeNote, slowModePath } from "../slow-mode.js";
+import { loadPostTimers } from "../post-timers.js";
 import { canReplyToThread, createThreadLockNote, createThreadLockReason, stripReplyControls, threadLockPath } from "../thread-lock.js";
 import { createTagChips, createTagEditor, postTagsPath } from "../tags.js";
 import { createThreadOutline } from "../thread-outline.js";
@@ -91,6 +92,11 @@ async function renderPostRoute(route, context, version) {
       if (reasonLine) main.append(reasonLine);
     }
   }
+  // Post timers (A5, module topic-timers): close/reopen notices for
+  // everyone, the timers panel for admins (nothing at all while off).
+  const timerNodes = await loadPostTimers(document, post, viewer);
+  if (version !== state.renderVersion) return;
+  if (timerNodes.length) main.append(...timerNodes);
   const lockedForViewer = post.locked === true && !(viewer?.role === "owner" || viewer?.role === "admin");
   // Thread tags (v5.44): chips for everyone on a root; the picker for the
   // author and staff. A failed tag read leaves the page without chips.
