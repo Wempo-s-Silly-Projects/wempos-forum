@@ -66,6 +66,7 @@
     "wrangler": "^4.173.1"
   },
   "dependencies": {
+    "@libsql/client": "^0.18.0",
     "@modelcontextprotocol/server": "^2.5.0",
     "@simplewebauthn/server": "^14.2.0",
     "bad-words-next": "3.2.0",

@@ -28,6 +28,9 @@
 // A new driver implements ForumDb and returns it from forumDb(); nothing else
 // in the codebase changes.
 
+import { createClient } from "@libsql/client/web";
+import { LibsqlForumDb } from "./forum-db-libsql.ts";
+
 export interface ForumMeta {
   readonly changes?: number | undefined;
   readonly last_row_id?: number | undefined;
@@ -57,18 +60,38 @@ export interface ForumDb {
   exec(sql: string): Promise<unknown>;
 }
 
-// The binding the forum needs. Env satisfies it.
+// The binding the forum needs. Env satisfies it. With TURSO_DATABASE_URL
+// set (and the TURSO_AUTH_TOKEN secret), the forum reads and writes Turso
+// instead of the D1 binding; FORUM_DB stays bound so a rollback is just
+// unsetting the URL.
 export interface ForumDbEnv {
   readonly FORUM_DB: ForumDb;
+  readonly TURSO_DATABASE_URL?: string | undefined;
+  readonly TURSO_AUTH_TOKEN?: string | undefined;
 }
 
 // For callers that tolerate a missing binding (settings reads, gags): null
 // when the database isn't bound.
-export function boundForumDb(env: { readonly FORUM_DB?: ForumDb | undefined } | null | undefined): ForumDb | null {
-  return env?.FORUM_DB ? forumDb({ FORUM_DB: env.FORUM_DB }) : null;
+export function boundForumDb(
+  env: { readonly FORUM_DB?: ForumDb | undefined; readonly TURSO_DATABASE_URL?: string | undefined; readonly TURSO_AUTH_TOKEN?: string | undefined } | null | undefined,
+): ForumDb | null {
+  if (!env?.FORUM_DB) return null;
+  return forumDb({ FORUM_DB: env.FORUM_DB, TURSO_DATABASE_URL: env.TURSO_DATABASE_URL, TURSO_AUTH_TOKEN: env.TURSO_AUTH_TOKEN });
 }
 
-// The one place a driver is chosen. Today that is always the D1 binding.
+// One HTTP client per database URL per isolate: the web client holds no
+// connection, so sharing it across requests is safe.
+const tursoByUrl = new Map<string, ForumDb>();
+
+// The one place a driver is chosen: Turso when TURSO_DATABASE_URL is set,
+// otherwise the D1 binding.
 export function forumDb(env: ForumDbEnv): ForumDb {
-  return env.FORUM_DB;
+  const url = env.TURSO_DATABASE_URL;
+  if (!url) return env.FORUM_DB;
+  const key = url + "\n" + (env.TURSO_AUTH_TOKEN ?? "");
+  const cached = tursoByUrl.get(key);
+  if (cached) return cached;
+  const db = new LibsqlForumDb(createClient({ url, intMode: "number", ...(env.TURSO_AUTH_TOKEN ? { authToken: env.TURSO_AUTH_TOKEN } : {}) }));
+  tursoByUrl.set(key, db);
+  return db;
 }
