@@ -62,7 +62,9 @@ async function participantMessage(env, messageId, viewerId) {
   return row;
 }
 
-export async function handleDmReactionRoutes(request, env, url, path, method) {
+export async function handleDmReactionRoutes(
+  request: Request, env: Env, url: URL, path: string, method: string,
+): Promise<Response | null> {
   const match = path.match(REACTION_ROUTE);
   if (!match) return null;
   if (method !== "PUT" && method !== "DELETE") throw new HttpError(405, "that method isn't supported.");

@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // v4.0 plan 3, Task 5: the "who manages roles" module — promote/demote
 // (owner-only gate) and the member search that feeds the desk's unban flow.
 // Moved verbatim from api/moderation.ts.
@@ -35,7 +34,7 @@ import { publicRole, ROLE_ADMIN_DB, ROLE_MEMBER_DB } from "./core/roles.ts";
 const ROLE_CHANGE_ADMIN_403 = "Owner accounts cannot be modified here.";
 const ROLE_UNCHANGED_409 = "That member already has this role.";
 
-async function handleRoleChangeRoute(request, env, url, path, method) {
+async function handleRoleChangeRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   const match = path.match(/^\/api\/admin\/users\/([0-9]+)\/(promote|demote)$/);
   if (!match || method !== "POST") return null;
 
@@ -59,7 +58,7 @@ async function handleRoleChangeRoute(request, env, url, path, method) {
   // the row actually carries; every comparison below runs in the public
   // vocabulary after publicRole maps it.
   const storedRole = target.role;
-  const currentRole = publicRole(storedRole);
+  const currentRole = publicRole(String(storedRole ?? ""));
   if (currentRole === "owner") throw new HttpError(403, ROLE_CHANGE_ADMIN_403);
 
   if (match[2] === "promote") {
@@ -82,7 +81,7 @@ async function handleRoleChangeRoute(request, env, url, path, method) {
 // Member search (v3.1, Pone's ask — "make it easy to find players and unban
 // them"): staff-only username lookup with the active-ban state attached, so
 // an unban is one search + one button away.
-async function handleMemberSearchRoute(request, env, url, path, method) {
+async function handleMemberSearchRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   if (path !== "/api/admin/users/search" || method !== "GET") return null;
   await requireStaff(request, env, false);
   const query = String(url.searchParams.get("q") || "").trim().toLowerCase();
@@ -100,7 +99,7 @@ async function handleMemberSearchRoute(request, env, url, path, method) {
     members: (result.results || []).map((row) => ({
       id: Number(row.id),
       username: row.username,
-      role: publicRole(row.role),
+      role: publicRole(String(row.role ?? "")),
       banned: Boolean(row.ban_reason),
       banReason: row.ban_reason || null,
       banExpiresAt: row.ban_expires_at === null || row.ban_expires_at === undefined

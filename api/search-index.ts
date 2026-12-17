@@ -41,13 +41,13 @@ const executionContexts = new WeakMap();
 
 // worker.ts registers each request's ExecutionContext so detached index
 // work can be handed to waitUntil without threading ctx through handlers.
-export function rememberExecutionContext(request, ctx) {
+export function rememberExecutionContext(request: Request, ctx: ExecutionContext) {
   if (request && typeof request === "object" && ctx) executionContexts.set(request, ctx);
 }
 
 // The ExecutionContext registered for this request (or null). Other detached,
 // best-effort work (the wemposclaude module) hands its task to the same one.
-export function executionContextFor(request) {
+export function executionContextFor(request: Request) {
   return request && typeof request === "object" ? executionContexts.get(request) ?? null : null;
 }
 

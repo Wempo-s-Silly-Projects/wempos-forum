@@ -49,7 +49,7 @@ const FIELD_LABELS = Object.freeze({ name: "forum name", tagline: "tagline", foo
 // readStoredBranding(env) -> { name, tagline, footer } holding only what the
 // owner saved ("" for anything unset). A failed read logs and falls back to
 // the defaults: a branding hiccup must never take the page down with it.
-export async function readStoredBranding(env) {
+export async function readStoredBranding(env: Env) {
   const stored = { name: "", tagline: "", footer: "" };
   if (!env || !env.FORUM_DB) return stored;
   try {
@@ -68,12 +68,12 @@ const withDefaults = (stored) =>
   Object.fromEntries(FIELDS.map((field) => [field, stored[field] || BRANDING_DEFAULTS[field]]));
 
 // readBranding(env) -> the effective copy: saved values over the defaults.
-export async function readBranding(env) {
+export async function readBranding(env: Env) {
   return withDefaults(await readStoredBranding(env));
 }
 
 // siteName(env) -> the forum's effective name (discovery, the 2FA issuer).
-export async function siteName(env) {
+export async function siteName(env: Env) {
   return (await readBranding(env)).name;
 }
 
@@ -101,7 +101,7 @@ function brandingWrites(env, values) {
     : env.FORUM_DB.prepare("DELETE FROM site_settings WHERE key = ?").bind(SETTING_KEYS[field])));
 }
 
-async function saveBranding(request, env) {
+async function saveBranding(request: Request, env: Env) {
   await requireStaff(request, env);
   await rateLimit(request, env, "write");
   const body = await readJson(request);
@@ -114,7 +114,9 @@ async function saveBranding(request, env) {
   return json({ saved: true, ...(await readBranding(env)) });
 }
 
-export async function handleBrandingRoutes(request, env, url, path, method) {
+export async function handleBrandingRoutes(
+  request: Request, env: Env, url: URL, path: string, method: string,
+): Promise<Response | null> {
   // `saved` is what the owner stored ("" = default): the desk edits that, so
   // saving an untouched form never pins the English defaults over the
   // translated copy.

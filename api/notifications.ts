@@ -219,7 +219,7 @@ export function fanOutStatements(db, recipientIds, { targetPostId, replyId, now,
 // every other label. v5.40.0: a `kind` from NOTIFICATION_KINDS makes the row
 // mutable (the recipient's mute is checked in the same statement); no kind =
 // a safety notice (appeal outcomes) that always lands.
-function notifyStatement(db, userId, label, kind = null) {
+function notifyStatement(db: D1Database, userId: number, label: string, kind: string | null = null): D1PreparedStatement {
   const capped = String(label).slice(0, 200);
   if (kind === null) {
     return db.prepare(

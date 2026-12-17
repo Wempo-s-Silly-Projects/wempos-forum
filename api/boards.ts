@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // v4.0 split: the board vocabulary and its single whitelist gate. Moved
 // verbatim from api/posts.ts (which read it before any SQL ran — the same
 // contract holds here: every writer must pass through boardField).
@@ -40,7 +39,8 @@ export const POLLS_BOARD = "polls";
 // (posts-write.mjs and the MCP create_post tool), so a new staff-only board
 // can never be gated in one place and open in another.
 export const STAFF_ONLY_BOARDS = Object.freeze([UPDATES_BOARD, POLLS_BOARD]);
-export const isStaffOnlyBoard = (board) => STAFF_ONLY_BOARDS.includes(board);
+export const isStaffOnlyBoard = (board: unknown): boolean =>
+  typeof board === "string" && (STAFF_ONLY_BOARDS as readonly string[]).includes(board);
 export const GENERAL_BOARD_DEFAULT = "general";
 
 // Board heads (v5.96.0): the English display label and description the
@@ -77,11 +77,15 @@ export const BOARD_HEADS = Object.freeze({
     blurb: "vote on stuff and help decide what changes on the forum!",
   },
 });
-export const boardHead = (board) => BOARD_HEADS[board] || BOARD_HEADS[GENERAL_BOARD_DEFAULT];
+// Own keys only, so a name like "constructor" falls back to general too.
+const HEADS_BY_NAME: Readonly<Record<string, (typeof BOARD_HEADS)[keyof typeof BOARD_HEADS]>> = BOARD_HEADS;
+export const boardHead = (board: unknown) =>
+  (typeof board === "string" && Object.hasOwn(HEADS_BY_NAME, board) ? HEADS_BY_NAME[board] : undefined) ??
+  BOARD_HEADS[GENERAL_BOARD_DEFAULT];
 
-export function boardField(value) {
+export function boardField(value: unknown): string {
   if (value === undefined || value === null || value === "") return GENERAL_BOARD_DEFAULT;
-  if (BOARD_VALUES.includes(value)) return value;
+  if (typeof value === "string" && BOARD_VALUES.includes(value)) return value;
   throw new HttpError(400, "that board isn't available.");
 }
 

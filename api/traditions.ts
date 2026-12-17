@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Community traditions (wave 2026-11-21-14), a read-only route over data the
 // forum already holds — nothing new is stored or tracked. (The Question of
 // the Day route, GET /api/traditions/qotd, was removed on Wempo's call; posts
@@ -31,7 +30,7 @@
 // with an active ban (read-time), and block pairs dropped both ways for
 // signed-in members (staff bypass, like every feed list).
 import { attachmentRowsForView } from "./attachments.ts";
-import { readSession } from "./core/auth.ts";
+import { readSession, type SessionUser } from "./core/auth.ts";
 import { viewerBlockFilterSql } from "./core/blocks.ts";
 import { HttpError, json } from "./core/http.ts";
 import { banFilterSql } from "./posts-feed.ts";
@@ -45,38 +44,38 @@ export const SHOWCASE_BOARD = "showcase";
 export const PREVIEW_EXCERPT_MAX = 200;
 const ROUTES = new Set(["/api/traditions/showcase"]);
 
-const isoFromSeconds = (seconds) => new Date(Number(seconds) * 1000).toISOString();
-export const previewExcerpt = (body) => maskedExcerpt(String(body ?? ""), PREVIEW_EXCERPT_MAX).replace(/\s+/g, " ").trim();
+const isoFromSeconds = (seconds: unknown): string => new Date(Number(seconds) * 1000).toISOString();
+export const previewExcerpt = (body: unknown): string => maskedExcerpt(String(body ?? ""), PREVIEW_EXCERPT_MAX).replace(/\s+/g, " ").trim();
 
-export async function readViewer(request, env) {
+export async function readViewer(request: Request, env: Env) {
   const session = await readSession(request, env);
   return session && session.user ? session.user : null;
 }
 
 // The shared root filter: public, author not actively banned, no block pair.
-export function visibleRootSql(viewer) {
+export function visibleRootSql(viewer: SessionUser | null): { sql: string; values: unknown[] } {
   const blockClause = viewerBlockFilterSql(viewer, "p.author_id");
   return {
     sql: "p.parent_id IS NULL AND p.visibility = 'public' AND " + banFilterSql("p") +
       unlistedFilterSql("p.id", viewer) + blockClause + " ",
-    values: blockClause ? [viewer.id, viewer.id] : [],
+    values: blockClause && viewer ? [viewer.id, viewer.id] : [],
   };
 }
 
-export async function showcaseGallery(env, viewer) {
+export async function showcaseGallery(env: Env, viewer: SessionUser | null) {
   const visible = visibleRootSql(viewer);
   const rows = (await env.FORUM_DB.prepare(
     "SELECT p.id, p.body, p.created_at, u.username FROM posts p JOIN users u ON u.id = p.author_id WHERE " +
     visible.sql + "AND p.board = ? AND EXISTS (SELECT 1 FROM attachments a WHERE a.post_id = p.id " +
     "AND a.status = 'approved' AND NOT EXISTS (SELECT 1 FROM revoked_attachment_hashes rh WHERE rh.hash = a.hash)) " +
     "ORDER BY p.id DESC LIMIT " + SHOWCASE_GALLERY_LIMIT,
-  ).bind(...visible.values, SHOWCASE_BOARD).all()).results || [];
+  ).bind(...visible.values, SHOWCASE_BOARD).all<Record<string, unknown>>()).results || [];
   if (!rows.length) return [];
   // Anonymous view: approved rows only, with the shared revocation and
   // byte-existence filters — a tile never points at an image that 404s.
   const images = await attachmentRowsForView(env.FORUM_DB, rows.map((row) => Number(row.id)), null);
   return rows.flatMap((row) => {
-    const cover = (images.get(Number(row.id)) || []).find((image) => image.status === "approved");
+    const cover = (images.get(Number(row.id)) || []).find((image: Record<string, unknown>) => image.status === "approved");
     if (!cover) return [];
     return [{
       id: Number(row.id),
@@ -88,7 +87,9 @@ export async function showcaseGallery(env, viewer) {
   });
 }
 
-export async function handleTraditionRoutes(request, env, url, path, method) {
+export async function handleTraditionRoutes(
+  request: Request, env: Env, url: URL, path: string, method: string,
+): Promise<Response | null> {
   if (!ROUTES.has(path)) return null;
   if (method !== "GET") throw new HttpError(405, "that method isn't supported.");
   const viewer = await readViewer(request, env);

@@ -463,7 +463,7 @@ export async function getSetting(env, key, request: Request | null = null) {
 // The public settings that differ from their default: { key: value }. The
 // page shell and GET /api/site carry this; the client falls back to the
 // registry default it mirrors (public/js/site-settings.js).
-export async function publicSettings(env, request = null) {
+export async function publicSettings(env, request: Request | null = null) {
   const states = await settingStates(env, request);
   return Object.fromEntries(SETTINGS
     .filter((entry) => entry.public && states.get(entry.key).changed)

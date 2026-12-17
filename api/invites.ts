@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Private invite links (v5.34.0). A member shares /join?ref=<username>; the
 // visitor's browser keeps the ref for the tab and, once signed in, claims it
 // here exactly once (POST /api/me/invite { ref }).
@@ -46,7 +45,7 @@ import { inviteJoinLabel, notifyStatement } from "./notifications.ts";
 // older than the welcome card cannot pick up an inviter after the fact.
 export const INVITE_CLAIM_WINDOW_SECONDS = 7 * 24 * 60 * 60;
 
-const PAIR_SQL = (a, b) =>
+const PAIR_SQL = (a: string, b: string): string =>
   "EXISTS (SELECT 1 FROM blocks bk WHERE (bk.blocker_id = " + a + " AND bk.blocked_id = " + b + ") " +
   "OR (bk.blocker_id = " + b + " AND bk.blocked_id = " + a + "))";
 
@@ -66,7 +65,7 @@ const INVITED_BY_SQL =
 
 // invitedBy(env, userId) -> the inviter's username, or null (none, banned,
 // block-paired). Never throws: a failed read is just no welcome line.
-export async function invitedBy(env, userId) {
+export async function invitedBy(env: Env, userId: unknown): Promise<string | null> {
   try {
     const row = await env.FORUM_DB.prepare(INVITED_BY_SQL).bind(userId).first();
     return row ? String(row.username) : null;
@@ -76,7 +75,7 @@ export async function invitedBy(env, userId) {
   }
 }
 
-async function claimInvite(request, env) {
+async function claimInvite(request: Request, env: Env) {
   const session = await requireUser(request, env);
   const me = session.user;
   await assertNotBanned(env, me.id);
@@ -94,7 +93,9 @@ async function claimInvite(request, env) {
   return json({ inviter: String(inviter.username) });
 }
 
-export async function handleInviteRoutes(request, env, url, path, method) {
+export async function handleInviteRoutes(
+  request: Request, env: Env, url: URL, path: string, method: string,
+): Promise<Response | null> {
   if (path === "/api/me/invite" && method === "POST") return claimInvite(request, env);
   return null;
 }

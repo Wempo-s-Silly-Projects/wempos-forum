@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Welcome banner + welcome message (Discourse-parity D11): Discourse's
 // enable_welcome_banner and send_welcome_message, rebuilt for this forum (no
 // Discourse code). Off by default (the "welcome" module).
@@ -51,18 +50,18 @@ const DAY_SECONDS = 24 * 60 * 60;
 
 // isNewMember(createdAt, days, now) -> true while the account is inside its
 // first `days` days. 0 days means members never count as new.
-export function isNewMember(createdAt, days, now = nowSeconds()) {
+export function isNewMember(createdAt: unknown, days: number, now: number = nowSeconds()): boolean {
   const joined = Number(createdAt);
   if (!Number.isFinite(joined) || !Number.isInteger(days) || days <= 0) return false;
   return now - joined < days * DAY_SECONDS;
 }
 
-async function joinedAt(env, userId) {
+async function joinedAt(env: Env, userId: unknown): Promise<unknown> {
   const row = await env.FORUM_DB.prepare("SELECT created_at FROM users WHERE id = ? LIMIT 1").bind(userId).first();
   return row?.created_at ?? null;
 }
 
-async function readWelcome(request, env) {
+async function readWelcome(request: Request, env: Env) {
   await rateLimit(request, env, "read");
   const none = json({ banner: null }, 200, { "Cache-Control": "no-store" });
   if (!(await getSetting(env, "enable_welcome_banner", request))) return none;
@@ -80,7 +79,7 @@ async function readWelcome(request, env) {
 // sendWelcomeMessage(env, userId, request): one notification for a brand-new
 // member, when the module and send_welcome_message are both on. Never throws:
 // a missing welcome note must not fail a sign-up that already happened.
-export async function sendWelcomeMessage(env, userId, request = null) {
+export async function sendWelcomeMessage(env: Env, userId: number, request: Request | null = null): Promise<boolean> {
   try {
     if (!(await isModuleOn(env, WELCOME_MODULE, request))) return false;
     if (!(await getSetting(env, "send_welcome_message", request))) return false;
@@ -92,7 +91,9 @@ export async function sendWelcomeMessage(env, userId, request = null) {
   }
 }
 
-export async function handleWelcomeRoutes(request, env, url, path, method) {
+export async function handleWelcomeRoutes(
+  request: Request, env: Env, url: URL, path: string, method: string,
+): Promise<Response | null> {
   if (path !== "/api/welcome") return null;
   if (method !== "GET") throw new HttpError(405, ERROR_CODES.method_not_supported);
   return readWelcome(request, env);
