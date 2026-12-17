@@ -205,12 +205,18 @@ async function registrationVerify(request, env, url) {
   const { credential } = verification.registrationInfo;
   const transports = (credential.transports ?? []).filter((transport) => TRANSPORTS.has(transport)).join(",");
   const at = nowSeconds();
+  // The cap is checked again in the same statement as the save, so two
+  // registrations racing each other can't both slip past it.
   const inserted = await db.prepare(
     "INSERT INTO passkeys (user_id, credential_id, public_key, counter, transports, name, created_at) " +
-      "VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(credential_id) DO NOTHING",
+      "SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7 WHERE (SELECT COUNT(*) FROM passkeys WHERE user_id = ?1) < ?8 " +
+      "ON CONFLICT(credential_id) DO NOTHING",
   ).bind(session.user.id, credential.id, bytesToBase64url(credential.publicKey), Number(credential.counter) || 0,
-    transports, name, at).run();
-  if (Number(inserted.meta?.changes) !== 1) throw new HttpError(409, "that passkey is already registered.");
+    transports, name, at, PASSKEY_MAX_PER_USER).run();
+  if (Number(inserted.meta?.changes) !== 1) {
+    const taken = await db.prepare("SELECT 1 FROM passkeys WHERE credential_id = ? LIMIT 1").bind(credential.id).first();
+    throw new HttpError(409, taken ? "that passkey is already registered." : "you've hit the passkey limit. remove one first.");
+  }
   const row = await db.prepare("SELECT id, name, created_at, last_used_at FROM passkeys WHERE credential_id = ? LIMIT 1")
     .bind(credential.id).first();
   return json({ passkey: shapePasskey(row) }, 201);

@@ -26,6 +26,7 @@
 // ban gate, and no key material in any response.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { PASSKEY_MAX_PER_USER } from "../constants.ts";
 import { createHash, generateKeyPairSync, randomBytes, sign } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { makeEnv, makeLimiters } from "./helpers/d1.mjs";
@@ -293,4 +294,23 @@ test("a password change and signing out other devices drop the member's passkeys
   addPasskey(bob.id, "b2");
   assert.equal((await post(env, "/api/me/sessions/sign-out-others", bob.session, {})).status, 200);
   assert.equal(passkeys(bob.id), 0);
+});
+
+// Security audit #20: the cap holds even when two registrations race, so the
+// save itself checks it, not just the options step.
+test("two racing registrations can't push past the passkey cap", async () => {
+  const env = makeEnv();
+  const alice = await member(env, "capracer");
+  const seed = env.__sqlite.prepare(
+    "INSERT INTO passkeys (user_id, credential_id, public_key, counter, transports, name, created_at) VALUES (?, ?, 'x', 0, '', 'old', ?)");
+  for (let index = 0; index < PASSKEY_MAX_PER_USER - 1; index += 1) seed.run(alice.id, "seeded-" + index, now());
+  const first = makeAuthenticator();
+  const second = makeAuthenticator();
+  const optionsA = await (await post(env, "/api/me/passkeys/options", alice.session, { currentPassword: PASSWORD })).json();
+  const optionsB = await (await post(env, "/api/me/passkeys/options", alice.session, { currentPassword: PASSWORD })).json();
+  const saveA = await post(env, "/api/me/passkeys", alice.session, { response: first.attest(optionsA.challenge), name: "A" });
+  const saveB = await post(env, "/api/me/passkeys", alice.session, { response: second.attest(optionsB.challenge), name: "B" });
+  assert.deepEqual([saveA.status, saveB.status].sort(), [201, 409]);
+  const count = env.__sqlite.prepare("SELECT COUNT(*) AS n FROM passkeys WHERE user_id = ?").get(alice.id).n;
+  assert.equal(count, PASSKEY_MAX_PER_USER);
 });
