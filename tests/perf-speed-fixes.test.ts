@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Speed fixes (perf seat, Site Health: thread TTFB ~3 s): the thread page's
 // independent D1 reads overlap instead of queueing; the post detail read
 // moves its view-count UPDATE onto waitUntil; the client paints replies
@@ -28,39 +27,43 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import worker from "../worker.ts";
 import { makeEnv } from "./helpers/d1.ts";
-import { forgeSession, makeRequest, seedPost, seedUser } from "./helpers/seed.ts";
+import { forgeSession, makeRequest, seedPost, seedUser, type ForgedSession } from "./helpers/seed.ts";
 
 const QUERY_DELAY_MS = 5;
 const EXEC_METHODS = new Set(["first", "all", "run", "raw"]);
+// Proxied D1 objects are read member by member; this view lets the traps index them.
+type Bag = Record<string | symbol, unknown>;
+const bagOf = (target: object) => target as Bag;
+const ctx = (waitUntil: (task: Promise<unknown>) => unknown = () => {}) => ({ waitUntil }) as unknown as ExecutionContext;
 
 // Wraps env.FORUM_DB so each statement takes QUERY_DELAY_MS and the peak
 // number of statements in flight at once is recorded.
-function probeDb(db) {
-  const stats = { inflight: 0, peak: 0, sql: [] };
-  const wrapStatement = (statement) => new Proxy(statement, {
+function probeDb(db: D1Database) {
+  const stats = { inflight: 0, peak: 0, sql: [] as unknown[] };
+  const wrapStatement = (statement: D1PreparedStatement): D1PreparedStatement => new Proxy(statement, {
     get(target, key) {
-      if (key === "bind") return (...values) => wrapStatement(target.bind(...values));
-      if (EXEC_METHODS.has(key)) {
-        return async (...args) => {
+      if (key === "bind") return (...values: unknown[]) => wrapStatement(target.bind(...values));
+      if (typeof key === "string" && EXEC_METHODS.has(key)) {
+        return async (...args: unknown[]) => {
           stats.inflight += 1;
           stats.peak = Math.max(stats.peak, stats.inflight);
-          stats.sql.push(target.sql);
+          stats.sql.push(bagOf(target).sql);
           try {
             await new Promise((resolve) => setTimeout(resolve, QUERY_DELAY_MS));
-            return await target[key](...args);
+            return await (bagOf(target)[key] as (...rest: unknown[]) => Promise<unknown>).apply(target, args);
           } finally {
             stats.inflight -= 1;
           }
         };
       }
-      const value = target[key];
+      const value = bagOf(target)[key];
       return typeof value === "function" ? value.bind(target) : value;
     },
   });
   const wrapped = new Proxy(db, {
     get(target, key) {
-      if (key === "prepare") return (sql) => wrapStatement(target.prepare(sql));
-      const value = target[key];
+      if (key === "prepare") return (sql: string) => wrapStatement(target.prepare(sql));
+      const value = bagOf(target)[key];
       return typeof value === "function" ? value.bind(target) : value;
     },
   });
@@ -78,14 +81,14 @@ async function world() {
   return { env, sqlite, alice, bob, root, hidden };
 }
 
-const htmlPage = (path, session) => makeRequest(path, { headers: { Accept: "text/html" }, session });
+const htmlPage = (path: string, session?: ForgedSession) => makeRequest(path, { headers: { Accept: "text/html" }, session: session ?? null });
 
 test("thread HTML: independent D1 reads run concurrently (shell metas + SEO head)", async () => {
   const w = await world();
   const { db, stats } = probeDb(w.env.FORUM_DB);
   const env = { ...w.env, FORUM_DB: db };
   const session = forgeSession(w.sqlite, w.bob);
-  const res = await worker.fetch(htmlPage("/posts/" + w.root, session), env, { waitUntil() {} });
+  const res = await worker.fetch(htmlPage("/posts/" + w.root, session), env, ctx());
   assert.equal(res.status, 200);
   const html = await res.text();
   assert.match(html, /<title>A speedy thread title/);
@@ -97,7 +100,7 @@ test("thread HTML: the visibility law holds with concurrent reads (hidden post -
   const { db } = probeDb(w.env.FORUM_DB);
   const env = { ...w.env, FORUM_DB: db };
   for (const session of [null, forgeSession(w.sqlite, w.bob)]) {
-    const html = await (await worker.fetch(htmlPage("/posts/" + w.hidden, session || undefined), env, { waitUntil() {} })).text();
+    const html = await (await worker.fetch(htmlPage("/posts/" + w.hidden, session || undefined), env, ctx())).text();
     assert.doesNotMatch(html, /SECRET/);
     assert.match(html, /<meta name="robots" content="noindex">/);
   }
@@ -106,63 +109,63 @@ test("thread HTML: the visibility law holds with concurrent reads (hidden post -
 test("GET /api/posts/:id: the view-count UPDATE rides waitUntil, never the response path", { timeout: 5000 }, async () => {
   const w = await world();
   // The UPDATE is held open until released: the response must not wait on it.
-  let release;
-  const held = new Promise((resolve) => { release = resolve; });
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
   const original = w.env.FORUM_DB;
   const holding = new Proxy(original, {
     get(target, key) {
       if (key === "prepare") {
-        return (sql) => {
+        return (sql: string) => {
           const statement = target.prepare(sql);
           if (!/UPDATE posts SET view_count/.test(sql)) return statement;
-          return { bind: (...values) => ({ first: async () => { await held; return statement.bind(...values).first(); } }) };
+          return { bind: (...values: unknown[]) => ({ first: async () => { await held; return statement.bind(...values).first(); } }) };
         };
       }
-      const value = target[key];
+      const value = bagOf(target)[key];
       return typeof value === "function" ? value.bind(target) : value;
     },
   });
-  const tasks = [];
+  const tasks: Promise<unknown>[] = [];
   const res = await worker.fetch(makeRequest("/api/posts/" + w.root), { ...w.env, FORUM_DB: holding },
-    { waitUntil: (task) => tasks.push(task) });
+    ctx((task) => tasks.push(task)));
   assert.equal(res.status, 200, "the response returned while the UPDATE was still held");
-  const body = await res.json();
+  const body = (await res.json()) as { viewCount: number };
   assert.equal(body.viewCount, 1, "the payload still counts this view");
   assert.ok(tasks.length >= 1, "the increment was handed to waitUntil");
-  assert.equal(w.sqlite.prepare("SELECT view_count AS n FROM posts WHERE id = ?").get(w.root).n, 0);
+  assert.equal(w.sqlite.prepare("SELECT view_count AS n FROM posts WHERE id = ?").get(w.root)?.n, 0);
   release();
   await Promise.all(tasks);
-  assert.equal(w.sqlite.prepare("SELECT view_count AS n FROM posts WHERE id = ?").get(w.root).n, 1);
+  assert.equal(w.sqlite.prepare("SELECT view_count AS n FROM posts WHERE id = ?").get(w.root)?.n, 1);
 });
 
 test("GET /api/posts/:id: an author's own view schedules no increment; a failed increment is logged, not thrown", async () => {
   const w = await world();
-  const tasks = [];
+  const tasks: Promise<unknown>[] = [];
   const own = await worker.fetch(makeRequest("/api/posts/" + w.root, { session: forgeSession(w.sqlite, w.alice) }),
-    w.env, { waitUntil: (task) => tasks.push(task) });
+    w.env, ctx((task) => tasks.push(task)));
   assert.equal(own.status, 200);
   await Promise.all(tasks);
-  assert.equal(w.sqlite.prepare("SELECT view_count AS n FROM posts WHERE id = ?").get(w.root).n, 0);
+  assert.equal(w.sqlite.prepare("SELECT view_count AS n FROM posts WHERE id = ?").get(w.root)?.n, 0);
 
   const original = w.env.FORUM_DB;
   const failing = new Proxy(original, {
     get(target, key) {
       if (key === "prepare") {
-        return (sql) => (/UPDATE posts SET view_count/.test(sql)
+        return (sql: string) => (/UPDATE posts SET view_count/.test(sql)
           ? { bind: () => ({ first: async () => { throw new Error("simulated D1 outage"); } }) }
           : target.prepare(sql));
       }
-      const value = target[key];
+      const value = bagOf(target)[key];
       return typeof value === "function" ? value.bind(target) : value;
     },
   });
-  const logged = [];
+  const logged: string[] = [];
   const originalError = console.error;
   console.error = (...args) => logged.push(args.join(" "));
   try {
-    const later = [];
+    const later: Promise<unknown>[] = [];
     const res = await worker.fetch(makeRequest("/api/posts/" + w.root), { ...w.env, FORUM_DB: failing },
-      { waitUntil: (task) => later.push(task) });
+      ctx((task) => later.push(task)));
     assert.equal(res.status, 200);
     await Promise.all(later);
   } finally {
@@ -175,7 +178,7 @@ test("wrangler.toml turns on Smart Placement; the example offers it opt-in (top 
   // The self-hosting example keeps it commented out (owner call): a fresh
   // instance opts in once its D1 setup is known.
   for (const [file, pattern] of [["wrangler.toml", /^\[placement\]\nmode = "smart"$/m],
-    ["wrangler.example.toml", /^# \[placement\]\n# mode = "smart"$/m]]) {
+    ["wrangler.example.toml", /^# \[placement\]\n# mode = "smart"$/m]] as const) {
     const toml = readFileSync(new URL("../" + file, import.meta.url), "utf8");
     assert.match(toml, pattern, file);
     assert.ok(toml.indexOf("[placement]") < toml.indexOf("[vars]"), file + ": a top-level table, not inside an env block");

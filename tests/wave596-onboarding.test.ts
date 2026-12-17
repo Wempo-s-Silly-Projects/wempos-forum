@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // v5.96.0 Part D: in-forum onboarding cards (the forum collects no email, so
 // the first-week nudges live on the home page). Days 0, 1, 3, 5 and 8 of a new
 // account each have one card; at most one card a day (the "tricks to try" tips
@@ -39,23 +38,23 @@ import { call, forgeSession, now, seedBan, seedPost, seedUser } from "./helpers/
 
 const NOW = Date.parse("2026-11-24T20:00:00Z");
 const DAY_MS = 24 * 60 * 60 * 1000;
-const daysAgo = (days) => new Date(NOW - days * DAY_MS).toISOString();
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const daysAgo = (days: number) => new Date(NOW - days * DAY_MS).toISOString();
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const memoryStorage = () => {
-  const map = new Map();
+  const map = new Map<string, string>();
   return {
     get length() { return map.size; },
-    key: (index) => [...map.keys()][index] ?? null,
-    getItem: (key) => (map.has(key) ? map.get(key) : null),
-    setItem: (key, value) => { map.set(key, String(value)); },
-    removeItem: (key) => { map.delete(key); },
+    key: (index: number) => [...map.keys()][index] ?? null,
+    getItem: (key: string) => map.get(key) ?? null,
+    setItem: (key: string, value: unknown) => { map.set(key, String(value)); },
+    removeItem: (key: string) => { map.delete(key); },
   };
 };
-const member = (day, onboarding = {}) => ({ id: 4, username: "Newbie", joinedAt: daysAgo(day + 0.5), onboarding });
+const member = (day: number, onboarding: Record<string, unknown> = {}) => ({ id: 4, username: "Newbie", joinedAt: daysAgo(day + 0.5), onboarding });
 const QUIET = { postCount: 0, profileDefault: true, startHereId: null };
 
 test("pendingCards: one card per account day, each gated on the data the forum has", () => {
-  const cases = [
+  const cases: [number, Record<string, unknown>, Record<string, unknown>, string[]][] = [
     // [day, facts, dismissed, expected]
     [0, QUIET, {}, [WELCOME_CARD]],
     [1, QUIET, {}, ["onboard-say-hi"]],
@@ -95,24 +94,24 @@ test("render day 0: the welcome links the pinned Start-here thread, says how to 
   const slot = new FakeNode("div");
   const storage = memoryStorage();
   renderNewcomerCards(document, slot, member(0, { ...QUIET, startHereId: 42 }), { storage, now: NOW });
-  const card = slot.firstElementChild;
+  const card = slot.firstElementChild ?? assert.fail("no card");
   assert.equal(card.dataset.card, WELCOME_CARD);
   const links = [...card.querySelectorAll(".newcomer-link")].map((link) => link.href);
   assert.equal(links[0], "/posts/42");
   assert.ok(card.querySelector(".newcomer-off-hint"), "first card says how to turn them off");
-  await card.querySelector(".newcomer-dismiss").fire("click");
-  assert.equal(slot.firstElementChild.className, "newcomer-done", "no second card the same day");
+  await (card.querySelector(".newcomer-dismiss") ?? assert.fail("no dismiss")).fire("click");
+  assert.equal(slot.firstElementChild?.className, "newcomer-done", "no second card the same day");
   const fallback = new FakeNode("div");
   renderNewcomerCards(document, fallback, member(0, QUIET), { storage: memoryStorage(), now: NOW });
-  assert.equal(fallback.querySelector(".newcomer-link").href, "/c/general");
+  assert.equal(fallback.querySelector(".newcomer-link")?.href, "/c/general");
 });
 
 test("render: each later card links where it says, and day 8 skips modules that are off", () => {
   const document = makeFakeDocument();
-  const hrefs = (day, options = {}) => {
+  const hrefs = (day: number, options: { modulesOff?: Set<string> } = {}) => {
     const slot = new FakeNode("div");
     renderNewcomerCards(document, slot, member(day, QUIET), { storage: memoryStorage(), now: NOW, ...options });
-    return { card: slot.firstElementChild, links: [...slot.querySelectorAll(".newcomer-link")].map((link) => link.href) };
+    return { card: slot.firstElementChild ?? assert.fail("no card"), links: [...slot.querySelectorAll(".newcomer-link")].map((link) => link.href) };
   };
   assert.deepEqual(hrefs(1).links, ["/c/general"]);
   assert.deepEqual(hrefs(3).links, ["/users/Newbie"]);
@@ -127,19 +126,19 @@ test("render: each later card links where it says, and day 8 skips modules that 
 
 test("render: the off hint rides the first onboarding card a member sees, on whatever day, and names the real labels", () => {
   const document = makeFakeDocument();
-  const cardFor = (day, dismissed = {}) => {
+  const cardFor = (day: number, dismissed: Record<string, number> = {}) => {
     const storage = memoryStorage();
     storage.setItem(newcomerKey(4), JSON.stringify(dismissed));
     const slot = new FakeNode("div");
     renderNewcomerCards(document, slot, member(day, QUIET), { storage, now: NOW });
-    return slot.firstElementChild;
+    return slot.firstElementChild ?? assert.fail("no card");
   };
   for (const day of [1, 3, 5, 8]) assert.ok(cardFor(day).querySelector(".newcomer-off-hint"), "first card on day " + day);
   const seen = cardFor(3, { [WELCOME_CARD]: NOW - 3 * DAY_MS });
   assert.equal(seen.querySelector(".newcomer-off-hint"), null, "not again once an onboarding card was seen");
   const tips = cardFor(30);
   assert.equal(tips.querySelector(".newcomer-off-hint"), null, "never on the tips card");
-  const hint = cardFor(0).querySelector(".newcomer-off-hint").textContent;
+  const hint = (cardFor(0).querySelector(".newcomer-off-hint") ?? assert.fail("no hint")).textContent;
   assert.ok(!hint.includes("{"), "placeholders filled: " + hint);
 });
 
@@ -166,7 +165,7 @@ test("Settings -> Notifications toggle: on by default, stored only in the accoun
   assert.equal(storage.key(0), newcomerKey(4));
   setOnboardingEnabled(storage, 4, true);
   assert.ok(!(ONBOARDING_OFF in readDismissed(storage, 4)));
-  assert.ok(SETTINGS_GROUPS.find((group) => group.key === "notifications").panelTitleKeys.includes("newcomer.onboardSettingTitle"));
+  assert.ok(SETTINGS_GROUPS.find((group) => group.key === "notifications")?.panelTitleKeys.includes("newcomer.onboardSettingTitle"));
   assert.match(read("public/js/routes/feed.js"), /createOnboardingPanel\(document, session\.user/);
 });
 
@@ -176,12 +175,13 @@ test("GET /api/session: first-week facts for new accounts only, Start-here obeys
   const fresh = await seedUser(db, { username: "Fresh" });
   const staff = await seedUser(db, { username: "boss", role: "admin" });
   const banned = await seedUser(db, { username: "Gone" });
-  const pin = (authorId, body, board = "general") => {
+  const pin = (authorId: number, body: string, board = "general") => {
     const id = seedPost(db, { authorId, body, board });
     db.prepare("UPDATE posts SET pinned_at = ? WHERE id = ?").run(now(), id);
     return id;
   };
-  const facts = async (userId) => (await (await call(env, "/api/session", { session: forgeSession(db, userId) })).json()).user.onboarding;
+  const facts = async (userId: number) =>
+    ((await (await call(env, "/api/session", { session: forgeSession(db, userId) })).json()) as { user: { onboarding: { startHereId?: unknown; [key: string]: unknown } } }).user.onboarding;
 
   assert.deepEqual(await facts(fresh), { postCount: 0, profileDefault: true, startHereId: null });
   pin(staff, "Pinned rules\nnot the start thread");

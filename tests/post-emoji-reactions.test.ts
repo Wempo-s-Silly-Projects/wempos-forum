@@ -18,34 +18,36 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Emoji reactions (Discourse-parity C5, module discourse-reactions): server
 // gates, the admin's set, one pick per member, visibility and bans, and the
 // post-page bar.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makeEnv } from "./helpers/d1.ts";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedBan, seedPost, seedUser } from "./helpers/seed.ts";
-import { makeFakeDocument } from "./helpers/fake-dom.ts";
+import { asFake, makeFakeDocument } from "./helpers/fake-dom.ts";
 import { MAX_POSTS_PER_READ, postIds } from "../api/post-emoji-reactions.ts";
 import { cleanEmojiList, isSingleEmoji, mainReaction, reactionSet, DEFAULT_REACTION_SET } from "#client/reaction-set.js";
 import { attachEmojiReactions, mergeCounts, pick } from "#client/emoji-reactions.js";
 
 let counter = 0;
-async function person(env, role = "member") {
+async function person(env: TestEnv, role = "member") {
   counter += 1;
   const id = await seedUser(env.__sqlite, { username: "er" + role.slice(0, 3) + counter, role });
   return { id, session: forgeSession(env.__sqlite, id) };
 }
+type Person = Awaited<ReturnType<typeof person>>;
+interface CountRow { emoji: string; count: number; mine: boolean }
+type AttachRequest = NonNullable<NonNullable<Parameters<typeof attachEmojiReactions>[3]>["request"]>;
 const ROUTE = "/api/post-reactions";
-const react = (env, who, post, emoji) => call(env, `${ROUTE}?post=${post}`, { method: "PUT", session: who.session, body: { emoji } });
-const unreact = (env, who, post) => call(env, `${ROUTE}?post=${post}`, { method: "DELETE", session: who.session });
-const counts = async (env, who, ids) => {
+const react = (env: TestEnv, who: Person, post: number, emoji: string) => call(env, `${ROUTE}?post=${post}`, { method: "PUT", session: who.session, body: { emoji } });
+const unreact = (env: TestEnv, who: Person, post: number) => call(env, `${ROUTE}?post=${post}`, { method: "DELETE", session: who.session });
+const counts = async (env: TestEnv, who: Person | null, ids: number[]) => {
   const res = await call(env, `${ROUTE}?posts=${ids.join(",")}`, who ? { session: who.session } : {});
   assert.equal(res.status, 200);
-  return (await res.json()).reactions;
+  return ((await res.json()) as { reactions: Record<number, CountRow[]> }).reactions;
 };
-const setting = (env, admin, key, value) => call(env, "/api/admin/settings", { method: "PUT", session: admin.session, body: { key, value } });
+const setting = (env: TestEnv, admin: Person, key: string, value: unknown) => call(env, "/api/admin/settings", { method: "PUT", session: admin.session, body: { key, value } });
 
 async function setup({ on = true } = {}) {
   const env = makeEnv({ CAPTCHA: "off" });
@@ -71,7 +73,7 @@ test("one pick per member: react, switch, remove; counts mark your own", async (
   assert.deepEqual((await counts(env, ann, [post]))[post], [{ emoji: "❤️", count: 2, mine: true }]);
   assert.deepEqual((await counts(env, bob, [post]))[post], [{ emoji: "❤️", count: 2, mine: true }]);
   assert.equal((await react(env, ann, post, "👍")).status, 200);
-  const switched = (await counts(env, ann, [post]))[post];
+  const switched = (await counts(env, ann, [post]))[post] ?? assert.fail("no counts for the post");
   assert.equal(switched.length, 2);
   assert.ok(switched.some((r) => r.emoji === "👍" && r.count === 1 && r.mine === true));
   assert.ok(switched.some((r) => r.emoji === "❤️" && r.count === 1 && r.mine === false));
@@ -84,11 +86,11 @@ test("guests can read counts but not react", async () => {
   const { env, ann, post } = await setup();
   await react(env, ann, post, "😆");
   const guest = await counts(env, null, [post]);
-  assert.equal(guest[post][0].count, 1);
-  assert.equal(guest[post][0].mine, false);
+  assert.equal(guest[post]?.[0]?.count, 1);
+  assert.equal(guest[post]?.[0]?.mine, false);
   // Guest writes are refused (the CSRF gate answers before the session check).
   assert.ok([401, 403].includes((await call(env, `${ROUTE}?post=${post}`, { method: "PUT", body: { emoji: "😆" } })).status));
-  assert.equal(env.__sqlite.prepare("SELECT COUNT(*) AS n FROM post_emoji_reactions").get().n, 1);
+  assert.equal(env.__sqlite.prepare("SELECT COUNT(*) AS n FROM post_emoji_reactions").get()?.n, 1);
 });
 
 test("only emoji in the admin's set; settings refuse bad lists", async () => {
@@ -107,7 +109,7 @@ test("an emoji dropped from the set stays counted (frozen) but can't be picked",
   const { env, admin, ann, bob, post } = await setup();
   await react(env, ann, post, "🤗");
   assert.equal((await setting(env, admin, "discourse_reactions_enabled_reactions", "❤️ 👍")).status, 200);
-  assert.equal((await counts(env, bob, [post]))[post][0].emoji, "🤗");
+  assert.equal((await counts(env, bob, [post]))[post]?.[0]?.emoji, "🤗");
   assert.equal((await react(env, bob, post, "🤗")).status, 400);
 });
 
@@ -120,7 +122,7 @@ test("hidden posts and banned reactors stay out", async () => {
   await react(env, ann, post, "❤️");
   await react(env, bob, post, "❤️");
   seedBan(env.__sqlite, bob.id);
-  assert.equal((await counts(env, ann, [post]))[post][0].count, 1);
+  assert.equal((await counts(env, ann, [post]))[post]?.[0]?.count, 1);
   assert.equal((await react(env, bob, post, "👍")).status, 403);
   assert.equal((await react(env, ann, 999999, "❤️")).status, 404);
 });
@@ -144,7 +146,9 @@ test("reaction-set: emoji only, up to 10, deduped", () => {
 });
 
 test("client: mergeCounts keeps set order and appends frozen; pick switches and toggles", () => {
-  const rows = mergeCounts(["❤️", "👍"], [{ emoji: "👍", count: 2, mine: 1 }, { emoji: "🤗", count: 1, mine: 0 }]);
+  // The server sends `mine` as SQLite 0/1; mergeCounts must read those as booleans.
+  const serverRows = [{ emoji: "👍", count: 2, mine: 1 }, { emoji: "🤗", count: 1, mine: 0 }] as unknown as Parameters<typeof mergeCounts>[1];
+  const rows = mergeCounts(["❤️", "👍"], serverRows);
   assert.deepEqual(rows.map((r) => [r.emoji, r.count, r.mine, r.frozen]), [["❤️", 0, false, false], ["👍", 2, true, false], ["🤗", 1, false, true]]);
   const switched = pick(rows, "❤️");
   assert.deepEqual(switched.map((r) => [r.emoji, r.count, r.mine]), [["❤️", 1, true], ["👍", 1, false], ["🤗", 1, false]]);
@@ -164,26 +168,27 @@ test("client: attach adds one bar per card, dresses the like button, sends one r
   like.append(document.createElement("svg"));
   actions.append(like);
   card.append(actions);
-  const calls = [];
+  const calls: [string, string][] = [];
   let fail = false;
-  const request = async (path, options = {}) => {
+  const request = (async (path: string, options: { method?: string } = {}) => {
     calls.push([path, options.method ?? "GET"]);
     if (fail) throw new Error("nope");
     return { reactions: { 7: [{ emoji: "👍", count: 1, mine: 0 }] } };
-  };
+  }) as unknown as AttachRequest;
   const off = await attachEmojiReactions([card], document, { id: 1 }, { request, enabled: false, setRaw: "❤️ 👍", mainRaw: "🔥" });
   assert.deepEqual(off, []);
   assert.equal(calls.length, 0);
   const bars = await attachEmojiReactions([card], document, { id: 1 }, { request, enabled: true, setRaw: "❤️ 👍", mainRaw: "🔥" });
   assert.equal(bars.length, 1);
   assert.deepEqual(calls, [["/api/post-reactions?posts=7", "GET"]]);
-  assert.equal(like.querySelector(".main-reaction").textContent, "🔥");
-  const buttons = bars[0].querySelectorAll("button");
+  assert.equal(like.querySelector(".main-reaction")?.textContent, "🔥");
+  const buttons = asFake(bars[0]).querySelectorAll("button");
   assert.deepEqual(Array.from(buttons, (b) => b.textContent), ["❤️", "👍 1"]);
   fail = true;
-  buttons[0].listeners.click[0]();
+  const click = buttons[0]?.listeners.click?.[0] ?? assert.fail("no click handler");
+  click(undefined as unknown as Parameters<typeof click>[0]);
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.deepEqual(calls.at(-1), ["/api/post-reactions?post=7", "PUT"]);
-  assert.deepEqual(Array.from(bars[0].querySelectorAll("button"), (b) => b.getAttribute("aria-pressed")), ["false", "false"], "rolled back");
+  assert.deepEqual(Array.from(asFake(bars[0]).querySelectorAll("button"), (b) => b.getAttribute("aria-pressed")), ["false", "false"], "rolled back");
   assert.deepEqual(await attachEmojiReactions([card], document, { id: 1 }, { request, enabled: true, setRaw: "❤️", mainRaw: "❤️" }), [], "never twice");
 });

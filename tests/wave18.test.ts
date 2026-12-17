@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 2026-11-21-18: Download my data (GET /api/me/export) plus two
 // settings-page helpers (a settings filter, and a titled settings area with
 // anchored sections and a jump list). Server bits drive the real worker.
@@ -27,12 +26,23 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { makeEnv, makeLimiters } from "./helpers/d1.ts";
 import { call, forgeSession, now, seedPost, seedUser } from "./helpers/seed.ts";
-import { FakeNode, makeFakeDocument, findByClass } from "./helpers/fake-dom.ts";
+import { asFake, FakeNode, makeFakeDocument, findByClass } from "./helpers/fake-dom.ts";
 import { EXPORT_SECTION_CAPS } from "../constants.ts";
 import { createDataExportPanel, downloadMyData, EXPORT_FILE_NAME } from "#client/data-export.js";
 import { addSectionAnchors, filterSettingsPanels, createSettingsFilter } from "#client/settings-tools.js";
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+interface ExportData {
+  profile: { username: string; bio: string };
+  settings: { twoFactorEnabled: boolean };
+  posts: { id: number; body: string }[];
+  bookmarks: { postId: number }[];
+  followedThreads: { postId: number }[];
+  blocks: { username: string }[];
+  wallPosts: { body: string }[];
+  directMessages: { body: string }[];
+  truncated: Record<string, boolean>;
+}
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const fakeDocument = makeFakeDocument();
 
 // The key names that must never appear anywhere in an export, at any depth.
@@ -45,7 +55,7 @@ const SECRET_KEYS = [
   "idempotencyKey", "idempotency_fingerprint", "email",
 ];
 
-function allKeys(value, found = new Set()) {
+function allKeys(value: unknown, found = new Set<string>()): Set<string> {
   if (Array.isArray(value)) value.forEach((item) => allKeys(item, found));
   else if (value && typeof value === "object") {
     for (const [key, child] of Object.entries(value)) { found.add(key); allKeys(child, found); }
@@ -85,7 +95,8 @@ async function seedWorld(env = makeEnv()) {
   return { env, db, alice, bob, carol, aliceRoot, aliceHidden, aliceReply, bobRoot };
 }
 
-async function exportFor(world, userId) {
+type World = Awaited<ReturnType<typeof seedWorld>>;
+async function exportFor(world: World, userId: number) {
   const res = await call(world.env, "/api/me/export", { session: forgeSession(world.db, userId) });
   return { res, text: await res.text() };
 }
@@ -102,14 +113,14 @@ test("export answers a no-store JSON attachment", async () => {
   const world = await seedWorld();
   const { res } = await exportFor(world, world.alice);
   assert.equal(res.status, 200);
-  assert.match(res.headers.get("Content-Type"), /application\/json/);
+  assert.match(String(res.headers.get("Content-Type")), /application\/json/);
   assert.equal(res.headers.get("Cache-Control"), "no-store");
-  assert.match(res.headers.get("Content-Disposition"), /^attachment; filename="wempos-forum-data-\d+\.json"$/);
+  assert.match(String(res.headers.get("Content-Disposition")), /^attachment; filename="wempos-forum-data-\d+\.json"$/);
 });
 
 test("export carries the caller's own sections, own text unmasked", async () => {
   const world = await seedWorld();
-  const data = JSON.parse((await exportFor(world, world.alice)).text);
+  const data = JSON.parse((await exportFor(world, world.alice)).text) as ExportData;
   assert.equal(data.profile.username, "alice");
   assert.equal(data.profile.bio, "alice bio");
   assert.equal(data.settings.twoFactorEnabled, true);
@@ -130,7 +141,7 @@ test("export never carries another member's data", async () => {
   for (const foreign of ["bob private-ish root", "bob on alice's wall", "bob dm to alice"]) {
     assert.ok(!text.includes(foreign), `foreign text leaked: ${foreign}`);
   }
-  const data = JSON.parse(text);
+  const data = JSON.parse(text) as ExportData;
   assert.ok(!data.blocks.some((row) => row.username === "bob"), "a block ON the caller is the blocker's data");
   assert.ok(data.posts.every((post) => post.id !== world.bobRoot));
 });
@@ -140,11 +151,11 @@ test("export carries no secret column, by key name or by value", async () => {
   const { text } = await exportFor(world, world.alice);
   const keys = allKeys(JSON.parse(text));
   for (const secret of SECRET_KEYS) assert.ok(!keys.has(secret), `secret key present: ${secret}`);
-  const row = world.db.prepare("SELECT password_hash, password_salt FROM users WHERE id = ?").get(world.alice);
+  const row = world.db.prepare("SELECT password_hash, password_salt FROM users WHERE id = ?").get(world.alice) ?? assert.fail("no alice row");
   const tokenHashes = world.db.prepare("SELECT token_hash, csrf_token FROM sessions WHERE user_id = ?").all(world.alice);
   const values = [row.password_hash, row.password_salt, "TOTPSECRETVALUEALICE", "TOTPPENDINGVALUEALICE",
     "BACKUPHASHVALUEALICE", ...tokenHashes.flatMap((session) => [session.token_hash, session.csrf_token])];
-  for (const value of values) assert.ok(!text.includes(value), "a secret value leaked into the export");
+  for (const value of values) assert.ok(!text.includes(String(value)), "a secret value leaked into the export");
 });
 
 test("export caps every section and flags truncation", async () => {
@@ -152,13 +163,13 @@ test("export caps every section and flags truncation", async () => {
   const insert = world.db.prepare(
     "INSERT INTO posts (author_id, body, visibility, created_at, last_activity_at, board) VALUES (?, ?, 'public', ?, ?, 'general')");
   for (let index = 0; index < EXPORT_SECTION_CAPS.posts; index += 1) insert.run(world.alice, `bulk ${index}`, now(), now());
-  const data = JSON.parse((await exportFor(world, world.alice)).text);
+  const data = JSON.parse((await exportFor(world, world.alice)).text) as ExportData;
   assert.equal(data.posts.length, EXPORT_SECTION_CAPS.posts);
   assert.equal(data.truncated.posts, true);
   assert.equal(data.truncated.bookmarks, false);
   for (const [section, cap] of Object.entries(EXPORT_SECTION_CAPS)) {
     assert.ok(Number.isSafeInteger(cap) && cap > 0, `${section} cap is a positive integer`);
-    assert.ok(Array.isArray(data[section]), `${section} is a list`);
+    assert.ok(Array.isArray((data as unknown as Record<string, unknown>)[section]), `${section} is a list`);
   }
 });
 
@@ -172,8 +183,8 @@ test("export rides the shared write limiter, keyed per member", async () => {
 // --- F1 client: the settings panel's Download button -----------------------------
 
 test("data panel renders an explicit button and fetches nothing on render", () => {
-  const calls = [];
-  const panel = createDataExportPanel(fakeDocument, () => { calls.push("api"); });
+  const calls: string[] = [];
+  const panel = createDataExportPanel(fakeDocument);
   const button = panel.querySelector("button");
   assert.equal(button.dataset.action, "download-my-data");
   assert.equal(button.type, "button");
@@ -181,23 +192,23 @@ test("data panel renders an explicit button and fetches nothing on render", () =
 });
 
 test("downloadMyData fetches the export once and saves it as a file", async () => {
-  const requested = [];
-  const clicked = [];
-  const revoked = [];
+  const requested: string[] = [];
+  const clicked: { href: unknown; download: unknown }[] = [];
+  const revoked: string[] = [];
   const doc = makeFakeDocument({ body: new FakeNode("body") });
   const realCreate = doc.createElement;
-  doc.createElement = (tag) => {
+  doc.createElement = (tag: string) => {
     const node = realCreate(tag);
     if (tag === "a") node.click = () => clicked.push({ href: node.href, download: node.download });
     return node;
   };
-  const urls = { createObjectURL: (blob) => { assert.ok(blob instanceof Blob); return "blob:x"; }, revokeObjectURL: (url) => revoked.push(url) };
-  const api = async (path) => { requested.push(path); return { profile: { username: "alice" } }; };
+  const urls = { createObjectURL: (blob: unknown) => { assert.ok(blob instanceof Blob); return "blob:x"; }, revokeObjectURL: (url: string) => revoked.push(url) };
+  const api = async (path: string) => { requested.push(path); return { profile: { username: "alice" } }; };
   await downloadMyData({ api, doc, urls, schedule: (fn) => fn() });
   assert.deepEqual(requested, ["/api/me/export"]);
   assert.deepEqual(clicked, [{ href: "blob:x", download: EXPORT_FILE_NAME }]);
   assert.deepEqual(revoked, ["blob:x"]);
-  assert.equal(doc.body.children.length, 0, "the temporary link is removed");
+  assert.equal(asFake(doc.body).children.length, 0, "the temporary link is removed");
 });
 
 // --- F2: the settings filter ------------------------------------------------------
@@ -247,7 +258,7 @@ test("addSectionAnchors gives each section a stable id and a focusable heading",
   addSectionAnchors(panels);
   assert.deepEqual(panels.map((panel) => panel.id),
     ["settings-appearance", "settings-change-password", "settings-two-factor-sign-in"]);
-  assert.ok(panels.every((panel) => panel.querySelector("h2").tabIndex === -1));
+  assert.ok(panels.every((panel) => panel.querySelector("h2")?.tabIndex === -1));
 });
 
 test("the account settings area is titled and carries the new panels", () => {

@@ -18,11 +18,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
+import { asFake, FakeNode, makeFakeDocument, toDom } from "./helpers/fake-dom.ts";
 import {
   COMPOSER_ACCEPT, MAX_COMPOSER_FILE_BYTES, addComposerFiles, isComposerImageType,
 } from "#client/attachments.js";
@@ -38,15 +37,16 @@ import { MAX_COMPOSER_BODY_CHARS } from "../api/posts-write.ts";
 import { LOCALES } from "#client/i18n.js";
 
 // fake-dom does not mirror dataset into [data-*] selectors, so walk it.
-const byData = (root, key, value) => {
-  for (const child of [...root.children]) {
+const byData = (root: unknown, key: string, value?: string): FakeNode | null => {
+  for (const child of [...asFake(root).children]) {
     if (child.dataset[key] !== undefined && (value === undefined || child.dataset[key] === value)) return child;
     const hit = byData(child, key, value);
     if (hit) return hit;
   }
   return null;
 };
-const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+const dataChild = (root: unknown, key: string) => byData(root, key) ?? assert.fail("no data-" + key + " child");
+const read = (path: string) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const png = (name = "image.png") => new File([new Uint8Array([137, 80, 78, 71])], name, { type: "image/png" });
 const pdf = () => new File([new Uint8Array([37, 80, 68, 70])], "notes.pdf", { type: "application/pdf" });
 const NEW_KEYS = [
@@ -60,11 +60,12 @@ test("addComposerFiles refuses a non-image type with a notice and keeps the rest
   const { files, notices } = addComposerFiles([], [pdf(), png()]);
   assert.deepEqual(files.map((file) => file.name), ["image.png"]);
   assert.equal(notices.length, 1);
-  assert.match(notices[0], /wrongType|notes\.pdf/);
+  assert.match(notices[0] ?? "", /wrongType|notes\.pdf/);
 });
 
 test("addComposerFiles still refuses oversize files and a fourth file", () => {
-  const big = { name: "big.png", type: "image/png", size: MAX_COMPOSER_FILE_BYTES + 1 };
+  // A File-shaped stand-in: only name, type and size are read.
+  const big = { name: "big.png", type: "image/png", size: MAX_COMPOSER_FILE_BYTES + 1 } as unknown as File;
   assert.equal(addComposerFiles([], [big]).files.length, 0);
   const three = [png("a.png"), png("b.png"), png("c.png")];
   const { files, notices } = addComposerFiles(three, [png("d.png")]);
@@ -84,16 +85,16 @@ test("isComposerImageType mirrors COMPOSER_ACCEPT exactly", () => {
 
 const composerFixture = () => {
   const document = makeFakeDocument();
-  const form = new FakeNode("form");
+  const form = new FakeNode("form") as FakeNode & { pendingComposerFiles?: File[]; composerFiles?: File[] };
   const textarea = new FakeNode("textarea");
   form.append(textarea);
-  const notices = [];
-  const strip = attachPasteAndDrop(form, textarea, document, (list) => notices.push(...list));
+  const notices: unknown[] = [];
+  const strip = attachPasteAndDrop(toDom(form), toDom(textarea), document, (list) => notices.push(...list));
   form.append(strip);
   return { form, textarea, strip, notices };
 };
 
-const transferOf = (files, types = ["Files"]) => ({ files, types });
+const transferOf = (files: unknown[], types = ["Files"]) => ({ files, types });
 
 test("pasting an image stages it as pending; nothing is attached until confirm", () => {
   const { form, textarea, strip } = composerFixture();
@@ -101,7 +102,7 @@ test("pasting an image stages it as pending; nothing is attached until confirm",
   textarea.dispatch("paste", { clipboardData: transferOf([png()]), preventDefault() { prevented = true; } });
   assert.equal(prevented, true);
   assert.equal(strip.hidden, false);
-  assert.equal(form.pendingComposerFiles.length, 1);
+  assert.equal(form.pendingComposerFiles?.length, 1);
   assert.equal(form.composerFiles, undefined, "not attached yet");
   assert.ok(byData(strip, "action", "attach-pending-files"));
   assert.ok(byData(strip, "action", "dismiss-pending-files"));
@@ -137,7 +138,7 @@ test("dragging files over the composer allows a drop; the drop stages them", () 
   form.dispatch("drop", { dataTransfer: transferOf([png(), png("two.png")]), preventDefault() { dropPrevented = true; } });
   assert.equal(dropPrevented, true);
   assert.doesNotMatch(form.className, /composer-drop-target/);
-  assert.equal(form.pendingComposerFiles.length, 2);
+  assert.equal(form.pendingComposerFiles?.length, 2);
   assert.equal(strip.hidden, false);
 });
 
@@ -152,16 +153,16 @@ test("confirm folds pending files through the shared caps; dismiss drops them", 
   const { form, textarea, strip } = composerFixture();
   form.composerFiles = [png("a.png"), png("b.png")];
   textarea.dispatch("paste", { clipboardData: transferOf([png("c.png"), png("d.png")]) });
-  assert.equal(form.pendingComposerFiles.length, 1, "the staging preview already applies the 3-file cap");
-  const notices = confirmPendingFiles(form);
-  assert.deepEqual(form.composerFiles.map((file) => file.name), ["a.png", "b.png", "c.png"]);
+  assert.equal(form.pendingComposerFiles?.length, 1, "the staging preview already applies the 3-file cap");
+  const notices = confirmPendingFiles(toDom(form));
+  assert.deepEqual(form.composerFiles?.map((file) => file.name), ["a.png", "b.png", "c.png"]);
   assert.deepEqual(notices, []);
   assert.equal(strip.hidden, true);
-  assert.equal(form.pendingComposerFiles.length, 0);
+  assert.equal(form.pendingComposerFiles?.length, 0);
 
   textarea.dispatch("paste", { clipboardData: transferOf([png("e.png")]) });
-  dismissPendingFiles(form);
-  assert.equal(form.composerFiles.length, 3, "dismiss never touches attached files");
+  dismissPendingFiles(toDom(form));
+  assert.equal(form.composerFiles?.length, 3, "dismiss never touches attached files");
   assert.equal(strip.hidden, true);
 });
 
@@ -200,11 +201,11 @@ test("the counter is quiet per keystroke and announces once per band change", ()
   const wrapper = createTextarea(document, { id: "c", label: "Body", maxLength: 100, counter: true });
   const textarea = wrapper.querySelector("textarea");
   const counter = wrapper.querySelector(".char-counter");
-  const announcer = byData(wrapper, "charAnnouncer");
+  const announcer = dataChild(wrapper, "charAnnouncer");
   assert.equal(counter.getAttribute("aria-live"), null, "the visible count is not a live region");
   assert.equal(announcer.getAttribute("role"), "status");
   assert.equal(announcer.textContent, "");
-  const type = (value) => { textarea.value = value; textarea.dispatch("input"); };
+  const type = (value: string) => { textarea.value = value; textarea.dispatch("input"); };
   type("x".repeat(50));
   assert.equal(announcer.textContent, "", "far from the cap: silent");
   type("x".repeat(91));
@@ -228,7 +229,7 @@ test("a prefilled near-limit body paints the near style without announcing", () 
     id: "p", label: "Body", maxLength: 100, counter: true, value: "x".repeat(95),
   });
   assert.match(wrapper.querySelector(".char-counter").className, /char-counter-near/);
-  assert.equal(byData(wrapper, "charAnnouncer").textContent, "");
+  assert.equal(dataChild(wrapper, "charAnnouncer").textContent, "");
 });
 
 // --- Edit composer: Cancel asks before throwing away changed text.
@@ -237,12 +238,12 @@ test("editHasUnsavedChanges compares the edit textarea with the post body", () =
   const document = makeFakeDocument();
   const article = new FakeNode("article");
   article.postBody = "hello";
-  assert.equal(editHasUnsavedChanges(article), false, "no open edit form");
-  const form = createEditComposer({ id: 7, body: "hello" }, document);
+  assert.equal(editHasUnsavedChanges(toDom(article)), false, "no open edit form");
+  const form = asFake(createEditComposer({ id: 7, body: "hello" }, document));
   article.append(form);
-  assert.equal(editHasUnsavedChanges(article), false);
-  form.querySelector("textarea").value = "hello there";
-  assert.equal(editHasUnsavedChanges(article), true);
+  assert.equal(editHasUnsavedChanges(toDom(article)), false);
+  (form.querySelector("textarea") ?? assert.fail("no edit textarea")).value = "hello there";
+  assert.equal(editHasUnsavedChanges(toDom(article)), true);
   assert.equal(editHasUnsavedChanges(null), false);
 });
 
