@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Community traditions (wave 2026-11-21-14). Pure DOM builders — the caller
 // passes the document and does the fetch:
 //   createShowcaseGallery — the showcase board's image-first grid of tiles.
@@ -29,7 +28,12 @@ import { t } from "./i18n.ts";
 import { threadExcerpt } from "./profile-extras.ts";
 import { freezeInPlace, GIF_MIME } from "./still-gif.ts";
 
-const make = (document, tag, className, text) => {
+interface GalleryImage { id: number | string; version: number | string; mime?: string }
+export interface GalleryItem { id: unknown; body: unknown; image: GalleryImage; authorName?: string | null }
+
+const make = <K extends keyof HTMLElementTagNameMap>(
+  document: Document, tag: K, className: string, text?: string,
+): HTMLElementTagNameMap[K] => {
   const node = document.createElement(tag);
   node.className = className;
   if (text !== undefined) node.textContent = text;
@@ -39,7 +43,7 @@ const make = (document, tag, className, text) => {
 // A tile's cover image. Under reduced motion a GIF cover shows its still
 // first frame; the tile is a link, so no play/pause button nests inside it —
 // the post itself carries the toggle.
-function createGalleryImage(document, image, title) {
+function createGalleryImage(document: Document, image: GalleryImage, title: string): HTMLImageElement {
   const node = make(document, "img", "gallery-image");
   node.src = attachmentUrl(image);
   node.alt = t("traditions.galleryAlt", { title });
@@ -47,11 +51,11 @@ function createGalleryImage(document, image, title) {
   return node;
 }
 
-function freezeGalleryGif(document, node, image) {
+function freezeGalleryGif(document: Document, node: HTMLImageElement, image: GalleryImage | null | undefined): void {
   if (image?.mime === GIF_MIME && prefersReducedMotion()) freezeInPlace(document, node, { stillClass: "gallery-image" });
 }
 
-function createGalleryTile(document, item) {
+function createGalleryTile(document: Document, item: GalleryItem): HTMLAnchorElement {
   const tile = make(document, "a", "gallery-tile");
   tile.href = "/posts/" + Number(item.id);
   tile.setAttribute("data-app-link", "");
@@ -63,7 +67,7 @@ function createGalleryTile(document, item) {
   return tile;
 }
 
-export function createShowcaseGallery(document, items) {
+export function createShowcaseGallery(document: Document, items: readonly GalleryItem[]): HTMLDivElement {
   const grid = make(document, "div", "showcase-gallery");
   if (!items.length) {
     grid.append(make(document, "p", "empty-state", t("traditions.galleryEmpty")));

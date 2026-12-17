@@ -27,6 +27,10 @@
 // to decode instead of calling out. No auto-rotate, no interaction-prompt
 // animation, no AR (which would hand off to a vendor app).
 import { t } from "../i18n.js";
+                                                
+
+                                                  
+                                                                               
 
 export const MODEL_VIEWER_SRC = "/js/vendor/model-viewer.min.js";
 const MODEL_VIEWER_DECODERS = "/js/vendor/model-viewer-decoders/";
@@ -41,7 +45,9 @@ export function modelViewerConfig() {
   };
 }
 
-const element = (document, tag, className, text) => {
+const element =                                        (
+  document          , tag   , className        , text         ,
+)                           => {
   const node = document.createElement(tag);
   if (className) node.className = className;
   if (text !== undefined) node.textContent = text;
@@ -50,12 +56,13 @@ const element = (document, tag, className, text) => {
 
 // The config must be in place before the bundle evaluates (it reads
 // self.ModelViewerElement once, at load).
-function configureViewer() {
+function configureViewer()       {
   if (globalThis.customElements?.get?.(MODEL_VIEWER_TAG)) return;
-  globalThis.ModelViewerElement = { ...(globalThis.ModelViewerElement ?? {}), ...modelViewerConfig() };
+  const current          = Reflect.get(globalThis, "ModelViewerElement");
+  Reflect.set(globalThis, "ModelViewerElement", { ...(current && typeof current === "object" ? current : {}), ...modelViewerConfig() });
 }
 
-function createViewer(document, embed, name) {
+function createViewer(document          , embed            , name        )              {
   const viewer = document.createElement(MODEL_VIEWER_TAG);
   viewer.className = "embed-model-viewer";
   viewer.setAttribute("src", embed.url);
@@ -67,7 +74,7 @@ function createViewer(document, embed, name) {
   return viewer;
 }
 
-export function createModelEmbed(document, embed, ctx) {
+export function createModelEmbed(document          , embed            , ctx              )              {
   const name = ctx.label || embed.name;
   const figure = element(document, "figure", "embed embed-model");
   const stage = element(document, "div", "embed-model-stage");

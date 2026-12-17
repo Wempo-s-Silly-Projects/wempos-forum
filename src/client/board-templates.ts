@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Post templates in the new-post composer (Discourse-parity A12; the
 // "topic-templates" module, api/board-templates.ts). An admin-set starting
 // text per board goes into an EMPTY composer: on open (loaded fresh then,
@@ -29,7 +28,7 @@
 // is announced to screen readers. The untouched template rides on
 // form.dataset.untouchedText so drafts.js doesn't save it as a draft.
 // Template text is plain text: it only ever sets the textarea's value.
-import { api } from "./api.ts";
+import { api, fieldOf } from "./api.ts";
 import { replaceFieldRange } from "./field-edit.ts";
 import { t } from "./i18n.ts";
 import { siteModuleOptedIn } from "./site-modules.ts";
@@ -38,34 +37,44 @@ export const BOARD_TEMPLATES_MODULE = "topic-templates";
 export const MAX_BOARD_TEMPLATE = 5000;
 const DEFAULT_BOARD = "general";
 
-export const boardTemplatesOn = (doc = globalThis.document) => siteModuleOptedIn(BOARD_TEMPLATES_MODULE, doc);
+export const boardTemplatesOn = (doc: Document | undefined = globalThis.document): boolean => siteModuleOptedIn(BOARD_TEMPLATES_MODULE, doc);
 
 // The board this composer posts to: a category composer's locked board, the
 // home composer's <select>, or the server's default.
-export function composerBoard(form) {
-  return form?.dataset?.board || form?.querySelector?.('select[name="board"]')?.value || DEFAULT_BOARD;
+export function composerBoard(form: HTMLFormElement | null | undefined): string {
+  return form?.dataset?.board || form?.querySelector?.<HTMLSelectElement>('select[name="board"]')?.value || DEFAULT_BOARD;
 }
 
 // templateFor(templates, board) -> the text, or "" (blank counts as none).
-export function templateFor(templates, board) {
-  const text = typeof templates?.[board] === "string" ? templates[board] : "";
+export function templateFor(templates: unknown, board: string): string {
+  const value: unknown = templates && typeof templates === "object" ? Reflect.get(templates, board) : undefined;
+  const text = typeof value === "string" ? value : "";
   return text.trim() ? text.slice(0, MAX_BOARD_TEMPLATE) : "";
 }
 
 // setComposerText(field, text): a whole-body swap through field-edit.js, so
 // Ctrl/Cmd+Z brings the old text back.
-function setComposerText(field, text) {
+function setComposerText(field: HTMLTextAreaElement, text: string): void {
   replaceFieldRange(field, 0, String(field.value ?? "").length, text);
 }
 
 // attachBoardTemplates(form, field, document, options) -> { ready, reset }
 // (null when the module is off). options.request (api) and options.confirm
 // (window.confirm) are swappable for tests.
-export function attachBoardTemplates(form, field, document, {
-  request = api, confirm = (text) => globalThis.confirm?.(text) ?? true, enabled = boardTemplatesOn(document),
-} = {}) {
+export interface BoardTemplateOptions {
+  request?: (path: string) => Promise<unknown>;
+  confirm?: (text: string) => boolean;
+  enabled?: boolean;
+}
+
+export function attachBoardTemplates(
+  form: HTMLFormElement | null | undefined, field: HTMLTextAreaElement | null | undefined, document: Document, {
+    request = api, confirm = (text: string) => globalThis.confirm?.(text) ?? true, enabled = boardTemplatesOn(document),
+  }: BoardTemplateOptions = {},
+): { ready: Promise<void>; reset: HTMLButtonElement } | null {
   if (!enabled || !form || !field) return null;
-  let templates = {};
+  const box = field;
+  let templates: unknown = {};
   const status = document.createElement("p");
   status.className = "visually-hidden board-template-status";
   status.setAttribute("aria-live", "polite");
@@ -76,20 +85,20 @@ export function attachBoardTemplates(form, field, document, {
   reset.hidden = true;
   form.append(reset, status);
 
-  const announce = (key) => { status.textContent = t(key); };
-  const remember = (text) => {
+  const announce = (key: string): void => { status.textContent = t(key); };
+  const remember = (text: string): void => {
     if (text) form.dataset.untouchedText = text;
     else delete form.dataset.untouchedText;
   };
   const sync = () => { reset.hidden = !templateFor(templates, composerBoard(form)); };
 
-  function fill(text, key) {
-    setComposerText(field, text);
+  function fill(text: string, key: string): void {
+    setComposerText(box, text);
     remember(text);
     if (text) announce(key);
   }
 
-  const select = form.querySelector?.('select[name="board"]');
+  const select = form.querySelector?.<HTMLSelectElement>('select[name="board"]');
   select?.addEventListener("change", () => {
     const next = templateFor(templates, composerBoard(form));
     const untouched = form.dataset.untouchedText;
@@ -112,8 +121,9 @@ export function attachBoardTemplates(form, field, document, {
 
   const ready = Promise.resolve()
     .then(() => request("/api/board-templates"))
-    .then((data) => {
-      templates = data?.templates && typeof data.templates === "object" ? data.templates : {};
+    .then((data: unknown) => {
+      const loaded = fieldOf(data, "templates");
+      templates = loaded && typeof loaded === "object" ? loaded : {};
       sync();
       // A restored draft or anything typed while loading wins.
       if (String(field.value ?? "").trim()) return;
