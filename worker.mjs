@@ -102,6 +102,7 @@ import { accountsOrigin, configuredOrigin } from "./api/core/site.mjs";
 import { sourceUrl } from "./api/core/source-url.mjs";
 import { isAutoMaintenanceActive, recordMaintenanceHealth } from "./api/core/maintenance.mjs";
 import { routeForPath, routeModuleId } from "./public/js/router.js";
+import { textSizeAttribute } from "./public/js/site-settings.js";
 
 export { canViewPost } from "./api/core/visibility.mjs";
 export { isValidUsername } from "./api/core/shapers.mjs";
@@ -181,7 +182,11 @@ async function stampedAssetResponse(assetResponse, env, request, url) {
   if (guest) headers.set("X-Robots-Tag", "noindex, nofollow");
   const pageModule = routeModuleId(routeName);
   const moduleOff = assetResponse.status === 200 && pageModule !== null && offModules.includes(pageModule);
-  return new Response(html.includes("</head>") ? html.replace("</head>", () => stamp + "</head>") : html, {
+  // default_text_size (G15): painted before CSS for devices with no saved
+  // size; theme-preload.js drops it for an explicit "default".
+  const textSize = textSizeAttribute(settings.default_text_size);
+  const sized = textSize ? html.replace("<html", () => `<html data-text-size="${textSize}"`) : html;
+  return new Response(sized.includes("</head>") ? sized.replace("</head>", () => stamp + "</head>") : sized, {
     status: moduleOff ? 404 : assetResponse.status,
     statusText: moduleOff ? "not found" : assetResponse.statusText,
     headers,
