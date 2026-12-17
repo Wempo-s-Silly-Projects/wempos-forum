@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // v4.0 plan 3 composer: profile-group dispatcher. Avatar upload/serve and the
 // moderation queue moved to api/avatars.ts (Task 2); the CSS routes moved to
 // profile-css.mjs (Task 1 consumes its sandbox here); report routes moved to
@@ -62,12 +61,12 @@ import { handleHideProfileRoutes, profileHiddenFrom } from "./core/hidden-profil
 const ME_JSON_BYTES = 64 * 1024;
 const BIO_MAX_LENGTH = 10000;
 
-async function handleUserProfileRoute(request, env, url, path, method) {
+async function handleUserProfileRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   const userMatch = path.match(/^\/api\/users\/([^/]+)$/);
   if (userMatch && method === "GET") {
     let username;
     try {
-      username = decodeURIComponent(userMatch[1]);
+      username = decodeURIComponent(userMatch[1] ?? "");
     } catch {
       throw new HttpError(404, "couldn't find that member.");
     }
@@ -84,8 +83,8 @@ async function handleUserProfileRoute(request, env, url, path, method) {
     // The refusal runs FIRST (zero counting work) and its payload carries
     // benign empty defaults.
     const viewerBlocked = Boolean(viewer && !viewerIsStaff &&
-      session.user.id !== Number(user.id) &&
-      (await blockPairExists(env, session.user.id, user.id)));
+      viewer.id !== Number(user.id) &&
+      (await blockPairExists(env, viewer.id, user.id)));
     if (viewerBlocked) {
       return json({
         unavailable: true,
@@ -105,7 +104,7 @@ async function handleUserProfileRoute(request, env, url, path, method) {
         hidden: true,
         id: Number(user.id),
         username: user.username,
-        role: publicRole(user.role),
+        role: publicRole(String(user.role ?? "")),
         avatarUrl: user.avatar_mime ? "/api/avatars/" + user.id + "?v=" + user.avatar_version : null,
       });
     }
@@ -138,7 +137,7 @@ async function handleUserProfileRoute(request, env, url, path, method) {
     return json({
       id: Number(user.id),
       username: user.username,
-      role: publicRole(user.role),
+      role: publicRole(String(user.role ?? "")),
       postsCount: Number(counts && counts.posts_count || 0),
       repliesCount: Number(counts && counts.replies_count || 0),
       earlyV2: Number(counts && counts.early_v2) === 1,
@@ -181,7 +180,7 @@ async function handleUserProfileRoute(request, env, url, path, method) {
   return null;
 }
 
-async function handleProfileUpdateRoute(request, env, url, path, method) {
+async function handleProfileUpdateRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   const db = env.FORUM_DB;
   if (path === "/api/me" && method === "PATCH") {
     const session = await requireUser(request, env);
@@ -215,7 +214,7 @@ async function handleProfileUpdateRoute(request, env, url, path, method) {
       // limit afterwards. An unset FILTERED_WORDS secret is a strict no-op.
       bio = applyWordFilter(bio, filterWords(env));
     }
-    let socials = null;
+    let socials: Record<string, string | null> | null = null;
     if (hasSocials) {
       if (!body.socials || typeof body.socials !== "object" || Array.isArray(body.socials)) {
         throw new HttpError(400, "the socials value must be an object.");
@@ -289,8 +288,11 @@ async function handleProfileUpdateRoute(request, env, url, path, method) {
       params.push(bio);
     }
     if (hasSocials) {
-      for (const [key, value] of Object.entries(socials)) {
-        assignments.push(SOCIAL_PLATFORMS.find((candidate) => candidate.key === key).column + " = ?");
+      for (const [key, value] of Object.entries(socials ?? {})) {
+        // Every key was checked against SOCIAL_PLATFORMS above.
+        const platform = SOCIAL_PLATFORMS.find((candidate) => candidate.key === key);
+        if (!platform) throw new TypeError("unknown social platform: " + key);
+        assignments.push(platform.column + " = ?");
         params.push(value);
       }
     }
@@ -322,10 +324,10 @@ async function handleProfileUpdateRoute(request, env, url, path, method) {
     // v5.18: queue the edit for AutoMod review (a no-op while AutoMod is off).
     await recordProfileEdit(env, session.user.id);
 
-    const response = { bio: hasBio ? bio : session.user.bio || "" };
+    const response: Record<string, unknown> = { bio: hasBio ? bio : session.user.bio || "" };
     if (hasSocials) {
       response.socials = Object.fromEntries(
-        Object.entries(socials).filter(([, value]) => value !== null),
+        Object.entries(socials ?? {}).filter(([, value]) => value !== null),
       );
     }
     if (hasAccent) {
@@ -345,7 +347,7 @@ async function handleProfileUpdateRoute(request, env, url, path, method) {
 // pending (the previously approved CSS keeps serving — the avatar-mirror
 // rule), and only mods flip it. The profile payload carries only the
 // APPROVED css, pre-scoped via scopeProfileCss (profile-css.mjs's sandbox).
-async function handleCssSetRoute(request, env, url, path, method) {
+async function handleCssSetRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   if (path !== "/api/me/css" || method !== "POST") return null;
   const session = await requireUser(request, env);
   await assertCanPublish(env, session.user.id);
@@ -400,7 +402,7 @@ async function handleCssSetRoute(request, env, url, path, method) {
   });
 }
 
-async function handleCssClearRoute(request, env, url, path, method) {
+async function handleCssClearRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   if (path !== "/api/me/css" || method !== "DELETE") return null;
   const session = await requireUser(request, env);
   await assertNotBanned(env, session.user.id);
@@ -419,7 +421,7 @@ async function handleCssClearRoute(request, env, url, path, method) {
 // The approved theme as a STYLESHEET (v2.5): a same-origin css URL stays
 // inside style-src 'self' — no CSP change; the scope prefixing happened at
 // serve time. 404 when the member has no approved theme.
-async function handleCssStylesheetRoute(request, env, url, path, method) {
+async function handleCssStylesheetRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   const cssMatch = path.match(/^\/api\/users\/([0-9]+)\/profile\.css$/);
   if (cssMatch && method === "GET") {
     const userId = Number(cssMatch[1]);
@@ -452,7 +454,7 @@ async function handleCssStylesheetRoute(request, env, url, path, method) {
   return null;
 }
 
-async function handleCssAdminRoutes(request, env, url, path, method) {
+async function handleCssAdminRoutes(request: Request, env: Env, url: URL, path: string, method: string) {
   const db = env.FORUM_DB;
   if (path === "/api/admin/css" && method === "GET") {
     await requireStaff(request, env, false);
@@ -518,7 +520,7 @@ async function handleCssAdminRoutes(request, env, url, path, method) {
   return null;
 }
 
-async function handlePasswordChangeRoute(request, env, url, path, method) {
+async function handlePasswordChangeRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   const db = env.FORUM_DB;
   if (path === "/api/me/password" && method === "PATCH") {
     const session = await requireUser(request, env);
@@ -597,12 +599,21 @@ async function handlePasswordChangeRoute(request, env, url, path, method) {
 const TAG_HEIR_SQL =
   "SELECT id FROM users WHERE id != ? AND role IN ('admin', 'moderator') ORDER BY (role = 'admin') DESC, id LIMIT 1";
 
-export function accountDeletionStatements(db, userId, { archiveReason, deletedAt, deletedByUserId = userId, deletedByName = null } = {}) {
+type AccountDeletionOptions = {
+  readonly archiveReason?: string;
+  readonly deletedAt?: number;
+  readonly deletedByUserId?: number | null;
+  readonly deletedByName?: string | null;
+};
+
+export function accountDeletionStatements(db: D1Database, userId: number, { archiveReason, deletedAt, deletedByUserId = userId, deletedByName = null }: AccountDeletionOptions = {}) {
   // Accountability archive (v2.4.1): everything that will vanish goes to
   // post_archive FIRST, in the same atomic batch — the account's own posts
   // plus every child and grandchild row (other members' replies inside the
   // account's threads and sub-replies off the account's replies) that the
   // CASCADE will take with it.
+  // The archive rows need their deletion time; both callers always pass it.
+  if (archiveReason && deletedAt === undefined) throw new TypeError("accountDeletionStatements: deletedAt is required with archiveReason");
   const archiveStatements = archiveReason
     ? [archivePostRowsStatement(
         db,
@@ -611,7 +622,7 @@ export function accountDeletionStatements(db, userId, { archiveReason, deletedAt
         "OR p.parent_id IN (SELECT id FROM posts WHERE parent_id IN (SELECT id FROM posts WHERE author_id = ?))",
         [userId, userId, userId],
         archiveReason,
-        deletedAt,
+        Number(deletedAt),
         deletedByUserId,
         deletedByName,
       )]
@@ -643,7 +654,7 @@ export function accountDeletionStatements(db, userId, { archiveReason, deletedAt
   ];
 }
 
-async function handleAccountDeleteRoute(request, env, url, path, method) {
+async function handleAccountDeleteRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   const db = env.FORUM_DB;
   if (path === "/api/me/delete" && method === "POST") {
     const session = await requireUser(request, env);
@@ -664,7 +675,7 @@ async function handleAccountDeleteRoute(request, env, url, path, method) {
   return null;
 }
 
-async function handleProfileRoutes(request, env, url, path, method, ctx) {
+async function handleProfileRoutes(request: Request, env: Env, url: URL, path: string, method: string) {
   const handlers = [
     handleAvatarReadRoute,
     handleUserProfileRoute,
@@ -686,7 +697,7 @@ async function handleProfileRoutes(request, env, url, path, method, ctx) {
     handleAccountDeleteRoute,
   ];
   for (const handler of handlers) {
-    const response = await handler(request, env, url, path, method, ctx);
+    const response = await handler(request, env, url, path, method);
     if (response) return response;
   }
   return null;
@@ -705,9 +716,9 @@ export { handleProfileRoutes };
 
 export const PROFILE_THREADS_LIMIT = 5;
 
-const isStaff = (viewer) => Boolean(viewer && (viewer.role === "owner" || viewer.role === "admin"));
+const isStaff = (viewer: { readonly role?: unknown } | null | undefined) => Boolean(viewer && (viewer.role === "owner" || viewer.role === "admin"));
 
-export async function handleProfileThreadsRoute(request, env, url, path, method) {
+export async function handleProfileThreadsRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   const match = path.match(/^\/api\/users\/([0-9]{1,15})\/threads$/);
   if (!match || method !== "GET") return null;
   const authorId = Number(match[1]);
@@ -746,14 +757,14 @@ export async function handleProfileThreadsRoute(request, env, url, path, method)
 const HEADER_STYLE_INVALID = "Pick one of the listed profile header styles.";
 
 // The stored style, or "" when the member never picked one.
-export async function readProfileHeader(db, userId) {
+export async function readProfileHeader(db: D1Database, userId: unknown): Promise<string> {
   const row = await db.prepare("SELECT header_style FROM profile_header_styles WHERE user_id = ? LIMIT 1")
     .bind(Number(userId)).first();
   const style = row ? String(row.header_style) : "";
   return PROFILE_HEADER_STYLES.includes(style) ? style : "";
 }
 
-export async function handleProfileHeaderRoutes(request, env, url, path, method) {
+export async function handleProfileHeaderRoutes(request: Request, env: Env, url: URL, path: string, method: string) {
   if (path !== "/api/me/profile-header" || method !== "PUT") return null;
   const session = await requireUser(request, env);
   const userId = Number(session.user.id);

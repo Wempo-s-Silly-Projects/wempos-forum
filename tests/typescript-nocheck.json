@@ -11,7 +11,6 @@
   "api/permalinks.ts",
   "api/post-translations.ts",
   "api/posts-write.ts",
-  "api/profiles.ts",
   "api/seo.ts",
   "api/site-settings.ts",
   "api/vitals.ts",
