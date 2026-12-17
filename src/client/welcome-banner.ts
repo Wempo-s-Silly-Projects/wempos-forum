@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Welcome banner (Discourse-parity D11, docs/modules.md): a dismissible
 // banner at the top of home for guests and new members (api/welcome.ts
 // decides who). Opt-in module "welcome", off by default. Plain text only:
@@ -32,17 +31,20 @@ import { siteModuleOptedIn } from "./site-modules.ts";
 export const WELCOME_MODULE = "welcome";
 export const WELCOME_DISMISS_KEY = "wempo:welcome-banner-dismissed";
 
-function safeStorage(storage) {
+export interface WelcomeData { text?: unknown; name?: unknown }
+type WelcomeStorage = Pick<Storage, "getItem" | "setItem"> | null | undefined;
+
+function safeStorage(storage: WelcomeStorage): WelcomeStorage {
   try { return storage ?? globalThis.localStorage ?? null; } catch { return null; }
 }
 
-function dismissed(store) {
+function dismissed(store: WelcomeStorage): string | null {
   try { return store?.getItem(WELCOME_DISMISS_KEY) ?? null; } catch { return null; }
 }
 
 // welcomeText(banner) -> what the banner says: staff text when set, else our
 // own line (with the member's name for members).
-export function welcomeText(banner) {
+export function welcomeText(banner: WelcomeData | null | undefined): string {
   const custom = typeof banner?.text === "string" ? banner.text.trim() : "";
   if (custom) return custom;
   const name = typeof banner?.name === "string" ? banner.name : "";
@@ -51,7 +53,7 @@ export function welcomeText(banner) {
 
 // paintWelcomeBanner(doc, slot, banner, storage) -> the banner, or null when
 // there is none or this text was dismissed.
-export function paintWelcomeBanner(doc, slot, banner, storage) {
+export function paintWelcomeBanner(doc: Document, slot: ParentNode | null | undefined, banner: WelcomeData | null, storage?: WelcomeStorage): HTMLElement | null {
   slot?.querySelector?.(".welcome-banner")?.remove();
   const store = safeStorage(storage);
   if (!banner || !slot) return null;
@@ -79,11 +81,18 @@ export function paintWelcomeBanner(doc, slot, banner, storage) {
 // loadWelcomeBanner({ doc, slot, fetcher, storage }) -> the banner this
 // viewer gets. Off module, a 403 on a login-required forum and network
 // trouble all mean no banner.
-export async function loadWelcomeBanner({ doc = globalThis.document, slot, fetcher = api, storage } = {}) {
+interface LoadWelcomeOptions {
+  doc?: Document;
+  slot?: ParentNode | null;
+  fetcher?: (path: string) => Promise<unknown>;
+  storage?: WelcomeStorage;
+}
+
+export async function loadWelcomeBanner({ doc = globalThis.document, slot, fetcher = api, storage }: LoadWelcomeOptions = {}): Promise<WelcomeData | null> {
   if (!siteModuleOptedIn(WELCOME_MODULE, doc)) return null;
-  let banner;
+  let banner: WelcomeData | null;
   try {
-    banner = (await fetcher("/api/welcome"))?.banner ?? null;
+    banner = ((await fetcher("/api/welcome")) as { banner?: WelcomeData | null } | null)?.banner ?? null;
   } catch {
     banner = null;
   }

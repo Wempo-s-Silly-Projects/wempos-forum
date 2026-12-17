@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Settings helpers (v4.23), client-only: a search box that narrows the
 // account settings to the sections whose text matches, and stable anchors
 // (id per section). The jump list these fed was replaced by the settings
@@ -28,7 +27,7 @@ import { t } from "./i18n.ts";
 const ID_PREFIX = "settings-";
 const FILTER_INPUT_ID = "settings-filter-input";
 
-function slugFor(text, index, taken) {
+function slugFor(text: unknown, index: number, taken: Set<string>): string {
   const base = String(text ?? "").toLowerCase().normalize("NFKD")
     .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
   // Headings in non-Latin scripts slug to nothing: fall back to the position.
@@ -39,7 +38,7 @@ function slugFor(text, index, taken) {
   return id;
 }
 
-export function filterSettingsPanels(panels, query) {
+export function filterSettingsPanels(panels: Iterable<HTMLElement>, query: unknown): number {
   const needle = String(query ?? "").trim().toLocaleLowerCase();
   let shown = 0;
   for (const panel of panels) {
@@ -52,8 +51,8 @@ export function filterSettingsPanels(panels, query) {
 
 // A stable id per section, and a focusable heading, so a section can be
 // linked to and focused.
-export function addSectionAnchors(panels) {
-  const taken = new Set();
+export function addSectionAnchors(panels: ReadonlyArray<HTMLElement> | NodeListOf<HTMLElement>): void {
+  const taken = new Set<string>();
   panels.forEach((panel, index) => {
     const heading = panel.querySelector("h2");
     panel.id = slugFor(heading ? heading.textContent : "", index, taken);
@@ -61,7 +60,7 @@ export function addSectionAnchors(panels) {
   });
 }
 
-export function createSettingsFilter(doc, panels) {
+export function createSettingsFilter(doc: Document, panels: Iterable<HTMLElement>): HTMLDivElement {
   const wrapper = doc.createElement("div");
   wrapper.className = "settings-filter";
   const label = doc.createElement("label");

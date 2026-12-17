@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Reset appearance (wave 5.7 F3; widened by trim list #10): one button at the
 // end of the account settings' Appearance panel puts every display choice
 // (square corners, text size, line spacing, underlined links, easy reading,
@@ -43,9 +42,10 @@ export const APPEARANCE_DEFAULTS = Object.freeze({
   [EASY_READING_STORAGE_KEY]: "off",
   [CONTRAST_STORAGE_KEY]: "auto",
 });
-export const APPEARANCE_KEYS = Object.freeze(Object.keys(APPEARANCE_DEFAULTS));
+export const APPEARANCE_KEYS = Object.freeze(Object.keys(APPEARANCE_DEFAULTS) as (keyof typeof APPEARANCE_DEFAULTS)[]);
+type ResetStorage = Pick<Storage, "setItem"> | null | undefined;
 
-export function resetAppearance(doc, storage, win = globalThis.window) {
+export function resetAppearance(doc: Document, storage: ResetStorage, win: Window = globalThis.window): void {
   for (const key of APPEARANCE_KEYS) {
     try {
       storage?.setItem(key, APPEARANCE_DEFAULTS[key]);
@@ -63,11 +63,11 @@ export function resetAppearance(doc, storage, win = globalThis.window) {
 }
 
 // A control the reset must leave alone sits inside [data-reset="keep"].
-const kept = (node) => Boolean(node.closest?.('[data-reset="keep"]'));
+const kept = (node: Element): boolean => Boolean(node.closest?.('[data-reset="keep"]'));
 
 // `panel` holds the controls to refresh: every checkbox unticks (all of them
 // default off) and every select returns to its first option (the default).
-export function createAppearanceReset(doc, storage, panel, win = globalThis.window) {
+export function createAppearanceReset(doc: Document, storage: ResetStorage, panel: ParentNode, win: Window = globalThis.window): HTMLDivElement {
   const wrapper = doc.createElement("div");
   wrapper.className = "appearance-reset";
   const button = doc.createElement("button");

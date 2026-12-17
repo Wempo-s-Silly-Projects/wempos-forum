@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Fun extras entry point (Batch M). app.js calls three hooks: enhanceFunView
 // after every route render, noteUnreadCount whenever the unread count is
 // refreshed, startFunExtras once at boot. With every switch off (the
@@ -32,6 +31,14 @@ import { chimeForUnread } from "./sounds.ts";
 import { installEasterEggs } from "./eggs.ts";
 import { ensureFunStyles, importVendorModule, loadVendor } from "./loader.ts";
 import { FUN_KEYS, readFunSettings } from "./settings.ts";
+import type { ConfettiEnv } from "./confetti.ts";
+import type { BadgeArtEnv } from "./badge-art.ts";
+import type { HeroEnv } from "./hero.ts";
+import type { ChimeEnv } from "./sounds.ts";
+
+export type FunEnv = ConfettiEnv & BadgeArtEnv & HeroEnv & ChimeEnv;
+type FunEffect = (root: ParentNode | null | undefined, env: FunEnv) => Promise<unknown>;
+const userIdOf = (id: unknown): string | number | null => (typeof id === "string" || typeof id === "number" ? id : null);
 
 export { createFunExtrasPanel, clearAllFunExtras } from "./settings.ts";
 export { createSketchButton } from "./sketch.ts";
@@ -44,28 +51,28 @@ const browserStorage = () => {
   }
 };
 
-export const defaultFunEnv = () => ({
+export const defaultFunEnv = (): FunEnv => ({
   doc: globalThis.document,
   win: globalThis,
   storage: browserStorage(),
   load: loadVendor,
   importModule: importVendorModule,
-  userId: state.currentUser?.id ?? null,
+  userId: userIdOf(state.currentUser?.id),
 });
 
 // Every view effect, each isolated: one failing never blocks the others.
-export async function enhanceFunView(root, env = defaultFunEnv()) {
+export async function enhanceFunView(root: ParentNode | null | undefined, env: FunEnv = defaultFunEnv()): Promise<void> {
   const settings = readFunSettings(env.storage);
   if (!FUN_KEYS.some((key) => settings[key])) return;
   ensureFunStyles(env.doc);
-  const effects = [celebrateMilestone, decorateBadges, typeHeroHeadline];
-  await Promise.all(effects.map((effect) => Promise.resolve().then(() => effect(root, env)).catch(() => null)));
+  const effects: readonly FunEffect[] = [celebrateMilestone, decorateBadges, typeHeroHeadline];
+  await Promise.all(effects.map((effect) => Promise.resolve().then((): Promise<unknown> => effect(root, env)).catch(() => null)));
 }
 
 // Feeds unread counts one at a time; the first only seeds (a page load is
 // not a new notification), later rises go to chime(previous, next).
-export function createUnreadWatcher(chime) {
-  let previous = null;
+export function createUnreadWatcher(chime: (previous: number, next: number) => Promise<unknown> | null | undefined): (count: unknown) => void {
+  let previous: number | null = null;
   return (count) => {
     const next = Number(count) || 0;
     const before = previous;
@@ -75,10 +82,10 @@ export function createUnreadWatcher(chime) {
 }
 
 const watchUnread = createUnreadWatcher((previous, next) => chimeForUnread(previous, next, defaultFunEnv()));
-export const noteUnreadCount = (count) => watchUnread(count);
+export const noteUnreadCount = (count: unknown): void => watchUnread(count);
 
 let eggsInstalled = false;
-export function startFunExtras(env = defaultFunEnv()) {
+export function startFunExtras(env: FunEnv = defaultFunEnv()): void {
   if (eggsInstalled || !env.doc) return;
   eggsInstalled = true;
   installEasterEggs(env);

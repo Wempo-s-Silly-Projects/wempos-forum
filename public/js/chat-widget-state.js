@@ -24,7 +24,44 @@
 // a `let` cannot be re-exported — plus the tiny DOM helpers they share.
 import { NO_NEW_MARKER } from "./chat-new-divider.js";
 
-export const ui = {
+                         
+                            
+                                   
+                                     
+                     
+                    
+                        
+                         
+                             
+                    
+                     
+                          
+                                     
+                        
+                        
+                
+                                 
+                                 
+                                    
+                                 
+                              
+                                    
+                                      
+                          
+                      
+                      
+                      
+                      
+                       
+                     
+                                                     
+                    
+                      
+                     
+ 
+                                                          
+
+export const ui         = {
   badge: null,
   threadListEl: null,
   conversationEl: null,
@@ -80,11 +117,11 @@ export const ui = {
   searchHit: null,
 };
 
-export const kindOf = (conversation) => (conversation?.kind === "group" ? "group" : "dm");
-export const conversationKey = (conversation) => `${kindOf(conversation)}:${conversation?.id ?? ""}`;
-export const sameConversation = (a, b) => Boolean(a && b) && conversationKey(a) === conversationKey(b);
+export const kindOf = (conversation                                    )                 => (conversation?.kind === "group" ? "group" : "dm");
+export const conversationKey = (conversation                                    )         => `${kindOf(conversation)}:${conversation?.id ?? ""}`;
+export const sameConversation = (a                                    , b                                    )          => Boolean(a && b) && conversationKey(a) === conversationKey(b);
 
-export const el = (tagName, className, text) => {
+export const el =                                        (tagName   , className         , text         )                           => {
   const node = document.createElement(tagName);
   if (className) node.className = className;
   if (text !== undefined) node.textContent = text;
@@ -94,7 +131,7 @@ export const el = (tagName, className, text) => {
 // DM polish: the initial-circle avatar the DM rail and the conversation's
 // theirs rows ride. Role seats are colored from the forum's role-badge tokens
 // when the payload carries one.
-export const buildAvatar = (other) => {
+export const buildAvatar = (other                                                           )                  => {
   const username = typeof other?.username === "string" ? other.username : "?";
   const circle = el("span", "chat-widget-avatar", username.charAt(0).toUpperCase() || "?");
   circle.setAttribute("aria-hidden", "true");

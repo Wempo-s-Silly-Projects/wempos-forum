@@ -28,6 +28,18 @@ import { t } from "../i18n.js";
 import { stagePendingFiles } from "../composer-paste.js";
 import { ensureFunStyles, loadVendor } from "./loader.js";
 import { isFunOn } from "./settings.js";
+                                                
+
+                            
+                              
+                                            
+                                                                                  
+ 
+                                                                                                  
+                
+                     
+                   
+  
 
 // Mirrors constants.ts (pinned equal by tests/batch-m-fun.test.mjs).
 export const FUN_SKETCH_SIZE_PX = 480;
@@ -36,8 +48,8 @@ const PNG = "image/png";
 const PAPER = "rgb(255, 255, 255)";
 
 // canvas -> Promise<File> (FileCtor injectable for tests).
-export function sketchToFile(canvas, FileCtor = globalThis.File) {
-  return new Promise((resolve, reject) => {
+export function sketchToFile(canvas                   , FileCtor              = globalThis.File)                {
+  return new Promise      ((resolve, reject) => {
     canvas.toBlob((blob) => {
       if (!blob) return reject(new Error(PNG));
       resolve(new FileCtor([blob], SKETCH_FILE_NAME, { type: PNG }));
@@ -45,7 +57,7 @@ export function sketchToFile(canvas, FileCtor = globalThis.File) {
   });
 }
 
-const makeButton = (doc, className, text) => {
+const makeButton = (doc          , className        , text        )                    => {
   const button = doc.createElement("button");
   button.type = "button";
   button.className = className;
@@ -53,8 +65,8 @@ const makeButton = (doc, className, text) => {
   return button;
 };
 
-async function openSketch(doc, form, env) {
-  const SignaturePad = await (env.load ?? loadVendor)("signaturePad");
+async function openSketch(doc          , form                 , env           )                {
+  const SignaturePad = (await (env.load ?? loadVendor)("signaturePad"))                    ;
   ensureFunStyles(doc);
   const dialog = doc.createElement("dialog");
   dialog.className = "fun-sketch";
@@ -91,7 +103,7 @@ async function openSketch(doc, form, env) {
 }
 
 // The composer button, or null while the switch is off.
-export function createSketchButton(doc, env = {}) {
+export function createSketchButton(doc          , env            = {})                           {
   if (!isFunOn("sketch", env.storage)) return null;
   const button = makeButton(doc, "button button-quiet fun-sketch-open", t("fun.sketchButton"));
   button.addEventListener("click", () => {

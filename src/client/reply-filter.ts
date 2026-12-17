@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 import { t, tn } from "./i18n.ts";
 import { isImeComposing } from "./focus-utils.ts";
 import { maskSpoilers } from "./markdown.ts";
@@ -34,11 +33,11 @@ export const REPLY_FILTER_MIN_REPLIES = 3;
 const CARD_SELECTOR = "article.post-card";
 const SUB_GROUP_SELECTOR = ".sub-replies";
 const OUT_ATTRIBUTE = "data-filtered-out";
-const filters = new WeakMap();
+const filters = new WeakMap<Element, () => void>();
 
-const queryWords = (query) => String(query ?? "").trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
+const queryWords = (query: unknown): string[] => String(query ?? "").trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
 
-export function replyMatches(body, query) {
+export function replyMatches(body: unknown, query: unknown): boolean {
   const words = queryWords(query);
   if (!words.length) return true;
   if (typeof body !== "string") return false;
@@ -48,7 +47,7 @@ export function replyMatches(body, query) {
 
 // Hides non-matching top-level cards (and the sub-reply group right after
 // each); returns the counts for the status line.
-function applyToList(replyList, query) {
+function applyToList(replyList: Element, query: string): { active: boolean; total: number; matched: number } {
   const active = queryWords(query).length > 0;
   let total = 0;
   let matched = 0;
@@ -56,7 +55,7 @@ function applyToList(replyList, query) {
   for (const node of [...replyList.children]) {
     if (node.matches?.(CARD_SELECTOR)) {
       total += 1;
-      parentOut = active && !replyMatches(node.postBody, query);
+      parentOut = active && !replyMatches((node as Element & { postBody?: unknown }).postBody, query);
       if (!parentOut) matched += 1;
       node.toggleAttribute(OUT_ATTRIBUTE, parentOut);
     } else if (node.matches?.(SUB_GROUP_SELECTOR)) {
@@ -66,7 +65,7 @@ function applyToList(replyList, query) {
   return { active, total, matched };
 }
 
-export function createReplyFilter(document, replyList, replyCount) {
+export function createReplyFilter(document: Document, replyList: Element | null | undefined, replyCount: number): HTMLDivElement | null {
   if (!replyList || replyCount < REPLY_FILTER_MIN_REPLIES) return null;
   const box = document.createElement("div");
   box.className = "reply-filter";
@@ -111,6 +110,6 @@ export function createReplyFilter(document, replyList, replyCount) {
   return box;
 }
 
-export function refreshReplyFilter(replyList) {
+export function refreshReplyFilter(replyList: Element | null | undefined): void {
   if (replyList) filters.get(replyList)?.();
 }

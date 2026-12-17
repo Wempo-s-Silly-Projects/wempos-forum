@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Unread count in the tab title (wave 5.3 F2, opt-in): with the box ticked,
 // a signed-in member's browser tab reads "(3) Wempo's Forum", so a pinned
 // tab shows new notifications without opening it. Off by default (defaults
@@ -32,16 +31,18 @@ export const TAB_UNREAD_CAP = 99;
 const ENABLED_VALUE = "on";
 const UNREAD_PREFIX = /^\(\d+\+?\) /;
 
-export const stripUnreadPrefix = (title) => String(title ?? "").replace(UNREAD_PREFIX, "");
+type TabStorage = Pick<Storage, "getItem" | "setItem"> | null | undefined;
 
-export const normaliseTabCount = (value) => {
+export const stripUnreadPrefix = (title: unknown): string => String(title ?? "").replace(UNREAD_PREFIX, "");
+
+export const normaliseTabCount = (value: unknown): number => {
   const count = Number(value);
   return Number.isSafeInteger(count) && count > 0 ? count : 0;
 };
 
 // "(N) title", "(99+) title" past the cap, or the bare title at zero. Any
 // prefix already present is replaced, so repeated calls never stack.
-export function titleWithUnread(title, count) {
+export function titleWithUnread(title: unknown, count: unknown): string {
   const base = stripUnreadPrefix(title);
   const unread = normaliseTabCount(count);
   if (unread === 0) return base;
@@ -49,7 +50,7 @@ export function titleWithUnread(title, count) {
   return "(" + label + ") " + base;
 }
 
-export function readTabUnread(storage) {
+export function readTabUnread(storage: TabStorage): boolean {
   try {
     return storage?.getItem(TAB_UNREAD_STORAGE_KEY) === ENABLED_VALUE;
   } catch {
@@ -58,7 +59,7 @@ export function readTabUnread(storage) {
 }
 
 // localStorage, or null where the browser blocks it (private windows).
-export function pageStorage() {
+export function pageStorage(): Storage | null {
   try {
     return globalThis.localStorage ?? null;
   } catch {
@@ -66,14 +67,14 @@ export function pageStorage() {
   }
 }
 
-export function applyTabUnread(doc, count, storage) {
+export function applyTabUnread(doc: Document, count: unknown, storage: TabStorage): void {
   const shows = readTabUnread(storage);
   doc.title = titleWithUnread(doc.title, shows ? count : 0);
 }
 
 // A checkbox for the account settings' Notification types panel. `getCount` reads
 // the live unread count so ticking the box updates the title at once.
-export function createTabUnreadToggle(doc, storage, getCount) {
+export function createTabUnreadToggle(doc: Document, storage: TabStorage, getCount: () => unknown): HTMLLabelElement {
   const wrapper = doc.createElement("label");
   wrapper.className = "tab-unread-pref";
   const box = doc.createElement("input");

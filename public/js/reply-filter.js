@@ -33,11 +33,11 @@ export const REPLY_FILTER_MIN_REPLIES = 3;
 const CARD_SELECTOR = "article.post-card";
 const SUB_GROUP_SELECTOR = ".sub-replies";
 const OUT_ATTRIBUTE = "data-filtered-out";
-const filters = new WeakMap();
+const filters = new WeakMap                     ();
 
-const queryWords = (query) => String(query ?? "").trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
+const queryWords = (query         )           => String(query ?? "").trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
 
-export function replyMatches(body, query) {
+export function replyMatches(body         , query         )          {
   const words = queryWords(query);
   if (!words.length) return true;
   if (typeof body !== "string") return false;
@@ -47,7 +47,7 @@ export function replyMatches(body, query) {
 
 // Hides non-matching top-level cards (and the sub-reply group right after
 // each); returns the counts for the status line.
-function applyToList(replyList, query) {
+function applyToList(replyList         , query        )                                                      {
   const active = queryWords(query).length > 0;
   let total = 0;
   let matched = 0;
@@ -55,7 +55,7 @@ function applyToList(replyList, query) {
   for (const node of [...replyList.children]) {
     if (node.matches?.(CARD_SELECTOR)) {
       total += 1;
-      parentOut = active && !replyMatches(node.postBody, query);
+      parentOut = active && !replyMatches((node                                    ).postBody, query);
       if (!parentOut) matched += 1;
       node.toggleAttribute(OUT_ATTRIBUTE, parentOut);
     } else if (node.matches?.(SUB_GROUP_SELECTOR)) {
@@ -65,7 +65,7 @@ function applyToList(replyList, query) {
   return { active, total, matched };
 }
 
-export function createReplyFilter(document, replyList, replyCount) {
+export function createReplyFilter(document          , replyList                            , replyCount        )                        {
   if (!replyList || replyCount < REPLY_FILTER_MIN_REPLIES) return null;
   const box = document.createElement("div");
   box.className = "reply-filter";
@@ -110,6 +110,6 @@ export function createReplyFilter(document, replyList, replyCount) {
   return box;
 }
 
-export function refreshReplyFilter(replyList) {
+export function refreshReplyFilter(replyList                            )       {
   if (replyList) filters.get(replyList)?.();
 }
