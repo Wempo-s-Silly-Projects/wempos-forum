@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // The browser build is committed (scripts/build-client.ts, docs/typescript.md):
 // every src/client/**/*.ts file has exactly one public/js output, and that
 // output is exactly what the build makes from it today. Edit src/client, then

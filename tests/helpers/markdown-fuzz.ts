@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 23 F1: an adversarial body generator and property checks for the
 // inline parser, written independently of the wave-19 self-fuzz. Seeded, so
 // a failing case reproduces from its seed.
@@ -29,8 +28,8 @@ export const BODY_CAP = 4750; // MAX_COMPOSER_BODY_CHARS (api/posts-write.ts)
 // a rendered spoiler" is an exact test, not a heuristic.
 const SECRET_BASE = 0x4e00;
 const SECRET_SPAN = 0x5000;
-export const isSecret = (ch) => {
-  const code = ch.codePointAt(0);
+export const isSecret = (ch: string): boolean => {
+  const code = ch.codePointAt(0) ?? -1;
   return code >= SECRET_BASE && code < SECRET_BASE + SECRET_SPAN;
 };
 
@@ -49,7 +48,20 @@ const UNICODE = [
 ];
 const WORDS = ["a", "word", "Hi", "x1", " ", "  ", ".", ",", "-", "#", ">"];
 
-export function makeRng(seed) {
+export type Rng = () => number;
+type Secrets = () => string;
+
+// What the checks read from a rendered inline node (fake-dom or real DOM).
+export interface RenderedNode {
+  readonly nodeType: number;
+  readonly textContent: string;
+  readonly tagName: string;
+  readonly className: string;
+  readonly href?: string;
+  getAttribute(name: string): string | null;
+}
+
+export function makeRng(seed: number): Rng {
   let state = seed >>> 0;
   return () => {
     state = (state + 0x6d2b79f5) >>> 0;
@@ -60,15 +72,15 @@ export function makeRng(seed) {
   };
 }
 
-const pick = (rng, list) => list[Math.floor(rng() * list.length)];
+const pick = <T>(rng: Rng, list: readonly T[]): T => list[Math.floor(rng() * list.length)] as T;
 
-function makeSecrets() {
+function makeSecrets(): Secrets {
   let next = 0;
   return () => String.fromCodePoint(SECRET_BASE + (next++ % SECRET_SPAN));
 }
 
 // One token; `depth` bounds the wrapped (nested/overlapping) constructions.
-function token(rng, secret, depth) {
+function token(rng: Rng, secret: Secrets, depth: number): string {
   const roll = rng();
   if (roll < 0.22) return pick(rng, MARKERS);
   if (roll < 0.3) return pick(rng, LINE_LEADS);
@@ -86,7 +98,7 @@ function token(rng, secret, depth) {
   return open + inner + close;
 }
 
-function run(rng, secret, count, depth) {
+function run(rng: Rng, secret: Secrets, count: number, depth: number): string {
   let out = "";
   for (let i = 0; i < count; i += 1) out += token(rng, secret, depth);
   return out;
@@ -94,7 +106,7 @@ function run(rng, secret, count, depth) {
 
 // A body: short most of the time, capped-length 1 in 6 (sliced to the cap,
 // which may itself split a surrogate pair — also adversarial).
-export function generateBody(rng) {
+export function generateBody(rng: Rng): string {
   const secret = makeSecrets();
   const capped = rng() < 1 / 6;
   if (!capped) return run(rng, secret, 1 + Math.floor(rng() * 60), 0);
@@ -108,18 +120,18 @@ export const PATHOLOGICAL_UNITS = [
   "*", "**", "`", "[", "~", "~~", "|", "||", "@a ", "[](", "[a](", "*`[~", "**a", "||a", "![",
   "_", "@", " @", "a@", "]", ")", "(", "[a]", "\u{1F600}", "*a", "`a", "||\n", "- ||",
 ];
-export const pathologicalBody = (unit, length = BODY_CAP) => ("||s|| " + unit.repeat(length)).slice(0, length);
+export const pathologicalBody = (unit: string, length = BODY_CAP): string => ("||s|| " + unit.repeat(length)).slice(0, length);
 
-const WRAP = { CODE: "`", STRONG: "**", DEL: "~~", EM: "*", SPAN: "||" };
+const WRAP: Readonly<Record<string, string>> = { CODE: "`", STRONG: "**", DEL: "~~", EM: "*", SPAN: "||" };
 const SAFE_LINK = /^(https?:\/\/|\/(?!\/))/i;
 
 // Property 1 + 2: walking the rendered nodes in order must rebuild the run
 // exactly, each element adding back only its own markers; every href comes
 // from an allowed scheme (or is a word-only /users/ mention path).
 // Returns null when the run holds, else a description of the first fault.
-export function checkConservation(input, nodes) {
+export function checkConservation(input: string, nodes: readonly RenderedNode[]): string | null {
   let cursor = 0;
-  const expect = (piece, what) => {
+  const expect = (piece: string, what: string): string | null => {
     if (input.startsWith(piece, cursor)) {
       cursor += piece.length;
       return null;
@@ -127,16 +139,16 @@ export function checkConservation(input, nodes) {
     return `${what} at ${cursor}: expected ${JSON.stringify(piece)}`;
   };
   for (const node of nodes) {
-    let fault;
+    let fault: string | null;
     if (node.nodeType === 3) {
       fault = expect(node.textContent, "text");
     } else if (node.tagName in WRAP) {
-      const mark = WRAP[node.tagName];
+      const mark = WRAP[node.tagName] ?? "";
       fault = expect(mark + node.textContent + mark, node.tagName);
     } else if (node.tagName === "A" && node.className === "mention") {
       const handle = node.textContent.slice(1);
       if (!/^[A-Za-z0-9_]+$/.test(handle) || node.href !== "/users/" + handle) return `bad mention ${node.href}`;
-      if (cursor > 0 && /[A-Za-z0-9_]/.test(input[cursor - 1])) return `mention glued to a word at ${cursor}`;
+      if (cursor > 0 && /[A-Za-z0-9_]/.test(input.charAt(cursor - 1))) return `mention glued to a word at ${cursor}`;
       fault = expect(node.textContent, "mention");
     } else if (node.tagName === "A") {
       const href = String(node.href);
@@ -158,8 +170,8 @@ export function checkConservation(input, nodes) {
 // The post page's inline runs (render.js renderBodyBlocks): paragraphs and
 // headings join their lines; list items and quote lines run alone; code
 // fences never parse.
-export function inlineRunsOf(blocks) {
-  const runs = [];
+export function inlineRunsOf(blocks: readonly { readonly kind: string; readonly text: readonly string[] }[]): string[] {
+  const runs: string[] = [];
   for (const block of blocks) {
     if (block.kind === "code") continue;
     if (block.kind === "list" || block.kind === "quote") runs.push(...block.text);
@@ -169,8 +181,8 @@ export function inlineRunsOf(blocks) {
 }
 
 // Secret characters that render inside a spoiler span of these nodes.
-export function spoilerSecrets(nodes) {
-  const out = [];
+export function spoilerSecrets(nodes: readonly RenderedNode[]): string[] {
+  const out: string[] = [];
   for (const node of nodes) {
     if (node.tagName === "SPAN" && /\bspoiler\b/.test(node.className)) {
       for (const ch of node.textContent) if (isSecret(ch)) out.push(ch);
@@ -180,6 +192,6 @@ export function spoilerSecrets(nodes) {
 }
 
 // A comparable shape of rendered nodes (for old-vs-new equivalence).
-export const shapeOf = (nodes) => nodes.map((node) => (node.nodeType === 3
+export const shapeOf = (nodes: readonly RenderedNode[]): unknown[][] => nodes.map((node) => (node.nodeType === 3
   ? ["#text", node.textContent]
   : [node.tagName, node.textContent, node.href ?? null, node.className, node.getAttribute("rel"), node.getAttribute("target")]));

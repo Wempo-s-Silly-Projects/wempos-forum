@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Test harness: a tiny D1-compatible adapter over node:sqlite (a REAL SQL
 // referee), a migrations loader, and makeEnv() — the env bindings the worker
 // touches (FORUM_DB, the rate-limiter map from constants.ts, secrets, ASSETS).
@@ -26,6 +25,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
+import type { SQLInputValue, SQLOutputValue } from "node:sqlite";
 import { RATE_LIMIT_BINDINGS } from "../../constants.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -33,26 +33,45 @@ export const MIGRATIONS_DIR = join(ROOT, "migrations");
 export const TEST_PEPPER = "test-pepper-0123456789abcdef0123456789abcdef";
 export const TEST_RELAY_TOKEN = "relay-token-for-tests-0123456789";
 
+type Row = Record<string, SQLOutputValue>;
+export interface D1TestResult {
+  success: true;
+  results: Row[];
+  meta: { changes: number; last_row_id: number; rows_read: number };
+}
+export interface SkippedStatement { file: string; statement: string; error: string }
+// The env makeEnv() builds: the worker's Env plus the test-only handles.
+// __sqlite/__skipped are only there when makeEnv made the database itself.
+export type TestEnv = Env & {
+  ASSETS: Env["ASSETS"] & { requests: Request[] };
+  __sqlite: DatabaseSync;
+  __skipped: SkippedStatement[];
+};
+
 // D1 binds: undefined is a D1_TYPE_ERROR; booleans bind as 1/0.
-function normalizeBind(value) {
+function normalizeBind(value: unknown): SQLInputValue {
   if (value === undefined) throw new TypeError("D1_TYPE_ERROR: Type 'undefined' not supported for value 'undefined'");
   if (typeof value === "boolean") return value ? 1 : 0;
-  return value;
+  return value as SQLInputValue;
 }
 
 class D1Statement {
-  constructor(db, sql, params = []) {
+  readonly db: DatabaseSync;
+  readonly sql: string;
+  readonly params: SQLInputValue[];
+
+  constructor(db: DatabaseSync, sql: string, params: SQLInputValue[] = []) {
     this.db = db;
     this.sql = sql;
     this.params = params;
   }
 
-  bind(...values) {
+  bind(...values: unknown[]): D1Statement {
     return new D1Statement(this.db, this.sql, values.map(normalizeBind));
   }
 
   // Executes synchronously; returns a D1-shaped result.
-  execute() {
+  execute(): D1TestResult {
     const statement = this.db.prepare(this.sql);
     if (statement.columns().length > 0) {
       const results = statement.all(...this.params).map((row) => ({ ...row }));
@@ -66,37 +85,39 @@ class D1Statement {
     };
   }
 
-  async first(column) {
+  async first(column?: string): Promise<Row | SQLOutputValue | null> {
     const { results } = this.execute();
     const row = results[0] ?? null;
     if (row === null) return null;
     return column === undefined ? row : (row[column] ?? null);
   }
 
-  async all() {
+  async all(): Promise<D1TestResult> {
     return this.execute();
   }
 
-  async run() {
+  async run(): Promise<D1TestResult> {
     return this.execute();
   }
 
-  async raw() {
+  async raw(): Promise<SQLOutputValue[][]> {
     return this.execute().results.map((row) => Object.values(row));
   }
 }
 
 export class D1Database {
-  constructor(sqlite) {
+  readonly sqlite: DatabaseSync;
+
+  constructor(sqlite: DatabaseSync) {
     this.sqlite = sqlite;
   }
 
-  prepare(sql) {
+  prepare(sql: string): D1Statement {
     return new D1Statement(this.sqlite, sql);
   }
 
   // D1 batches are one implicit transaction: any failure rolls all back.
-  async batch(statements) {
+  async batch(statements: readonly D1Statement[]): Promise<D1TestResult[]> {
     this.sqlite.exec("BEGIN");
     try {
       const results = statements.map((statement) => statement.execute());
@@ -108,7 +129,7 @@ export class D1Database {
     }
   }
 
-  async exec(sql) {
+  async exec(sql: string): Promise<{ count: number; duration: number }> {
     this.sqlite.exec(sql);
     return { count: 1, duration: 0 };
   }
@@ -116,8 +137,8 @@ export class D1Database {
 
 // Splits a migration file into statements: respects quotes, comments, and
 // CREATE TRIGGER ... BEGIN ... END bodies.
-export function splitSql(text) {
-  const statements = [];
+export function splitSql(text: string): string[] {
+  const statements: string[] = [];
   let buffer = "";
   let index = 0;
   while (index < text.length) {
@@ -171,7 +192,7 @@ export function splitSql(text) {
 export function loadSchema() {
   const sqlite = new DatabaseSync(":memory:");
   sqlite.exec("PRAGMA foreign_keys = ON");
-  const skipped = [];
+  const skipped: SkippedStatement[] = [];
   const files = readdirSync(MIGRATIONS_DIR).filter((name) => name.endsWith(".sql")).sort();
   for (const file of files) {
     sqlite.exec("BEGIN");
@@ -179,7 +200,7 @@ export function loadSchema() {
       try {
         sqlite.exec(statement);
       } catch (error) {
-        skipped.push({ file, statement: statement.slice(0, 120), error: error.message });
+        skipped.push({ file, statement: statement.slice(0, 120), error: error instanceof Error ? error.message : String(error) });
       }
     }
     sqlite.exec("COMMIT");
@@ -190,16 +211,16 @@ export function loadSchema() {
 // Limiter shape api/core/http-base.ts rateLimit expects: env[binding].limit({key})
 // resolving { success }. Calls are recorded for assertions.
 export function makeLimiters(success = true) {
-  const calls = [];
-  const limiter = { calls, limit: async ({ key }) => { calls.push(key); return { success }; } };
+  const calls: string[] = [];
+  const limiter = { calls, limit: async ({ key }: { key: string }) => { calls.push(key); return { success }; } };
   return { limiter, bindings: Object.fromEntries(Object.values(RATE_LIMIT_BINDINGS).map((name) => [name, limiter])) };
 }
 
-export function makeAssets(handler) {
-  const requests = [];
+export function makeAssets(handler?: (request: Request) => Response | Promise<Response>) {
+  const requests: Request[] = [];
   return {
     requests,
-    fetch: async (request) => {
+    fetch: async (request: Request): Promise<Response> => {
       requests.push(request);
       if (handler) return handler(request);
       return new Response("<!doctype html><html><head><title>t</title></head><body>shell</body></html>", {
@@ -210,10 +231,10 @@ export function makeAssets(handler) {
   };
 }
 
-export function makeEnv(overrides = {}) {
+export function makeEnv(overrides: Readonly<Record<string, unknown>> = {}): TestEnv {
   const schema = overrides.FORUM_DB ? null : loadSchema();
   const { bindings } = makeLimiters();
-  return {
+  const env = {
     FORUM_DB: schema ? schema.db : undefined,
     ...bindings,
     PASSWORD_PEPPER: TEST_PEPPER,
@@ -228,4 +249,6 @@ export function makeEnv(overrides = {}) {
     ...overrides,
     ...(schema ? { __sqlite: schema.sqlite, __skipped: schema.skipped } : {}),
   };
+  // The fakes only cover what the worker touches, so they are cast once here.
+  return env as unknown as TestEnv;
 }

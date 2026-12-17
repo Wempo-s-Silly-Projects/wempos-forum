@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Owner order (2026-11-23): "make sure my main forum doesnt turn into
 // [Discourse]" / "keep the old vibe". Discourse-parity features ship as
 // modules that default OFF, so a forum that never touches the desk keeps

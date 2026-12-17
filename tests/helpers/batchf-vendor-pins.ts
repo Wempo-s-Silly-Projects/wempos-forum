@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Batch F: sha256 pins for every vendored-verbatim browser file added by the
 // account-security batch (upstream bytes, no banner). A changed byte fails
 // tests/batchf-vendor.test.ts until the pin is deliberately updated.

@@ -18,11 +18,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Every host a Content-Security-Policy names, as exact hostnames. Tests
 // compare these with === instead of matching URL-ish substrings, so a host
 // check can never be satisfied by a lookalike (evil-challenges.cloudflare.com).
-export function cspHosts(csp) {
+export function cspHosts(csp: string): Set<string> {
   return new Set(csp.split(/[;\s]+/)
     .filter((source) => /^https?:\/\//.test(source))
     .map((source) => new URL(source).hostname));

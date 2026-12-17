@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave i18n: a small JavaScript literal scanner for the no-copy sweep. It
 // walks comments, strings, template literals (with nested ${} code) and regex
 // literals, and returns each string/template literal with its line number.
@@ -30,11 +29,13 @@ const REGEX_KEYWORDS = new Set([
   "void", "throw", "yield", "await", "instanceof",
 ]);
 
-export function scanLiterals(source) {
-  const literals = [];
+export interface Literal { kind: "string" | "template"; text: string; line: number }
+
+export function scanLiterals(source: string): Literal[] {
+  const literals: Literal[] = [];
   let index = 0;
   let line = 1;
-  const braceStack = []; // one counter per open template expression
+  const braceStack: number[] = []; // one counter per open template expression
   let lastSignificant = "";
   let lastWord = "";
 
@@ -43,7 +44,7 @@ export function scanLiterals(source) {
     index += 1;
   };
 
-  const readQuoted = (quote) => {
+  const readQuoted = (quote: string): void => {
     const startLine = line;
     advance();
     let text = "";
@@ -57,7 +58,7 @@ export function scanLiterals(source) {
   };
 
   // Reads template text up to a closing backtick or "${"; returns true on "${".
-  const readTemplateChunk = (literal) => {
+  const readTemplateChunk = (literal: Literal): boolean => {
     while (index < source.length) {
       const char = source[index];
       if (char === "\\") { literal.text += source[index + 1] ?? ""; advance(); advance(); continue; }
@@ -69,7 +70,7 @@ export function scanLiterals(source) {
     return false;
   };
 
-  const templates = [];
+  const templates: Literal[] = [];
 
   const readRegex = () => {
     advance();
@@ -86,8 +87,13 @@ export function scanLiterals(source) {
     while (/[a-z]/i.test(source[index] ?? "")) advance();
   };
 
+  // Adds delta to the innermost open template expression's brace count.
+  const bumpBraces = (delta: number): void => {
+    braceStack[braceStack.length - 1] = (braceStack.at(-1) ?? 0) + delta;
+  };
+
   while (index < source.length) {
-    const char = source[index];
+    const char = source.charAt(index);
     const next = source[index + 1];
     if (char === "/" && next === "/") {
       while (index < source.length && source[index] !== "\n") advance();
@@ -105,7 +111,7 @@ export function scanLiterals(source) {
       continue;
     }
     if (char === "`") {
-      const literal = { kind: "template", text: "", line };
+      const literal: Literal = { kind: "template", text: "", line };
       literals.push(literal);
       advance();
       if (readTemplateChunk(literal)) { templates.push(literal); braceStack.push(0); }
@@ -120,17 +126,17 @@ export function scanLiterals(source) {
       }
     }
     if (braceStack.length > 0) {
-      if (char === "{") braceStack[braceStack.length - 1] += 1;
+      if (char === "{") bumpBraces(1);
       if (char === "}") {
         if (braceStack[braceStack.length - 1] === 0) {
           braceStack.pop();
           advance();
           const literal = templates.pop();
-          if (readTemplateChunk(literal)) { templates.push(literal); braceStack.push(0); }
+          if (literal && readTemplateChunk(literal)) { templates.push(literal); braceStack.push(0); }
           lastSignificant = "a"; lastWord = "";
           continue;
         }
-        braceStack[braceStack.length - 1] -= 1;
+        bumpBraces(-1);
       }
     }
     if (/[A-Za-z_$]/.test(char)) {
@@ -153,7 +159,7 @@ const PLATFORM_WORDS = new Set([
 ]);
 
 // True when a literal reads like copy a member would see.
-export function looksLikeCopy(literal) {
+export function looksLikeCopy(literal: Literal): boolean {
   const raw = literal.text;
   // eslint-disable-next-line no-control-regex -- strips the NUL placeholder on purpose
   const text = raw.replace(/\u0000/g, " ").trim();
@@ -178,7 +184,7 @@ export function looksLikeCopy(literal) {
 
 const SKIP_LINE = /i18n-ignore|console\.|^\s*import\s|\bfrom\s+["']|querySelector|closest\(|\.matches\(|new TypeError|new RangeError/;
 
-export function findCopy(source) {
+export function findCopy(source: string): Literal[] {
   const lines = source.split("\n");
   return scanLiterals(source)
     .filter((literal) => !SKIP_LINE.test(lines[literal.line - 1] ?? ""))

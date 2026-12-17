@@ -18,80 +18,89 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Batch H: a tiny, tolerant HTML parser for node tests that need a DOM-shaped
 // tree (the vendored turndown runs on it through a fake window.DOMParser).
 // It knows elements, text, comments, void tags and raw-text script/style; it
 // never executes anything. Only the node API turndown touches is modelled.
 const VOID = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"]);
 const RAW_TEXT = new Set(["script", "style", "textarea", "title"]);
-const ENTITIES = { amp: "&", lt: "<", gt: ">", quot: "\"", apos: "'", nbsp: " " };
-const decode = (text) => text.replace(/&(#?\w+);/g, (whole, name) => {
-  if (ENTITIES[name] !== undefined) return ENTITIES[name];
+const ENTITIES: Readonly<Record<string, string>> = { amp: "&", lt: "<", gt: ">", quot: "\"", apos: "'", nbsp: " " };
+const decode = (text: string): string => text.replace(/&(#?\w+);/g, (whole: string, name: string) => {
+  const entity = ENTITIES[name];
+  if (entity !== undefined) return entity;
   if (/^#\d+$/.test(name)) return String.fromCodePoint(Number(name.slice(1)));
   return whole;
 });
 
 class MiniNode {
-  constructor(nodeType, nodeName) {
+  readonly nodeType: number;
+  readonly nodeName: string;
+  parentNode: MiniNode | null;
+  readonly childNodes: MiniNode[];
+
+  constructor(nodeType: number, nodeName: string) {
     this.nodeType = nodeType;
     this.nodeName = nodeName;
     this.parentNode = null;
     this.childNodes = [];
   }
-  get firstChild() { return this.childNodes[0] ?? null; }
-  get lastChild() { return this.childNodes.at(-1) ?? null; }
-  get children() { return this.childNodes.filter((node) => node.nodeType === 1); }
-  get lastElementChild() { return this.children.at(-1) ?? null; }
-  get nextSibling() {
+  get firstChild(): MiniNode | null { return this.childNodes[0] ?? null; }
+  get lastChild(): MiniNode | null { return this.childNodes.at(-1) ?? null; }
+  get children(): MiniNode[] { return this.childNodes.filter((node) => node.nodeType === 1); }
+  get lastElementChild(): MiniNode | null { return this.children.at(-1) ?? null; }
+  get nextSibling(): MiniNode | null {
     const siblings = this.parentNode?.childNodes ?? [];
     return siblings[siblings.indexOf(this) + 1] ?? null;
   }
-  get previousSibling() {
+  get previousSibling(): MiniNode | null {
     const siblings = this.parentNode?.childNodes ?? [];
     const at = siblings.indexOf(this);
-    return at > 0 ? siblings[at - 1] : null;
+    return at > 0 ? siblings[at - 1] ?? null : null;
   }
-  get textContent() {
-    if (this.nodeType === 3) return this.data;
+  get textContent(): string {
+    if (this.nodeType === 3 && this instanceof MiniText) return this.data;
     if (this.nodeType === 8) return "";
     return this.childNodes.map((node) => node.textContent).join("");
   }
-  appendChild(node) {
+  appendChild<T extends MiniNode>(node: T): T {
     node.parentNode = this;
     this.childNodes.push(node);
     return node;
   }
-  removeChild(node) {
+  removeChild<T extends MiniNode>(node: T): T {
     this.childNodes.splice(this.childNodes.indexOf(node), 1);
     node.parentNode = null;
     return node;
   }
-  getElementsByTagName(name) {
+  getElementsByTagName(name: unknown): MiniElement[] {
     const wanted = String(name).toUpperCase();
-    const found = [];
-    const walk = (node) => {
+    const found: MiniElement[] = [];
+    const walk = (node: MiniNode): void => {
       for (const child of node.childNodes) {
-        if (child.nodeType === 1 && (wanted === "*" || child.nodeName === wanted)) found.push(child);
+        // nodeType 1 is only ever a MiniElement.
+        if (child.nodeType === 1 && (wanted === "*" || child.nodeName === wanted)) found.push(child as MiniElement);
         walk(child);
       }
     };
     walk(this);
     return found;
   }
-  getElementById(id) {
+  getElementById(id: string): MiniElement | null {
     return this.getElementsByTagName("*").find((node) => node.getAttribute("id") === id) ?? null;
   }
 }
 
 class MiniElement extends MiniNode {
-  constructor(tag, attributes) {
+  readonly tagName: string;
+  readonly attributes: Record<string, string>;
+
+  constructor(tag: string, attributes: Record<string, string>) {
     super(1, tag.toUpperCase());
     this.tagName = this.nodeName;
     this.attributes = attributes;
   }
-  getAttribute(name) { return Object.hasOwn(this.attributes, name) ? this.attributes[name] : null; }
-  hasAttribute(name) { return Object.hasOwn(this.attributes, name); }
+  getAttribute(name: string): string | null { return Object.hasOwn(this.attributes, name) ? this.attributes[name] ?? null : null; }
+  hasAttribute(name: string): boolean { return Object.hasOwn(this.attributes, name); }
   get outerHTML() {
     const tag = this.nodeName.toLowerCase();
     return "<" + tag + ">" + this.textContent + "</" + tag + ">";
@@ -99,27 +108,30 @@ class MiniElement extends MiniNode {
 }
 
 class MiniText extends MiniNode {
-  constructor(data, type = 3) {
+  data: string;
+
+  constructor(data: string, type = 3) {
     super(type, type === 3 ? "#text" : "#comment");
     this.data = data;
   }
-  get nodeValue() { return this.data; }
-  set nodeValue(value) { this.data = value; }
+  get nodeValue(): string { return this.data; }
+  set nodeValue(value: string) { this.data = value; }
 }
 
 const ATTRIBUTE = /([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g;
-const parseAttributes = (source) => {
-  const attributes = {};
+const parseAttributes = (source: string): Record<string, string> => {
+  const attributes: Record<string, string> = {};
   for (const match of source.matchAll(ATTRIBUTE)) {
-    attributes[match[1].toLowerCase()] = decode(match[2] ?? match[3] ?? match[4] ?? "");
+    attributes[(match[1] ?? "").toLowerCase()] = decode(match[2] ?? match[3] ?? match[4] ?? "");
   }
   return attributes;
 };
 
-export function parseMiniHtml(html) {
+export function parseMiniHtml(html: string): MiniNode {
   const document = new MiniNode(9, "#document");
-  const stack = [document];
-  const top = () => stack.at(-1);
+  const stack: MiniNode[] = [document];
+  // The document never leaves the stack (closing tags stop above index 0).
+  const top = (): MiniNode => stack.at(-1) ?? document;
   const TOKEN = /<!--[\s\S]*?-->|<\/([a-zA-Z][\w-]*)\s*>|<([a-zA-Z][\w-]*)((?:[^>"']|"[^"]*"|'[^']*')*)>|[^<]+|</g;
   let match;
   while ((match = TOKEN.exec(html)) !== null) {
@@ -150,5 +162,5 @@ export function parseMiniHtml(html) {
 
 // window.DOMParser stand-in: parseFromString(html) returns the mini document.
 export class MiniDOMParser {
-  parseFromString(html) { return parseMiniHtml(String(html)); }
+  parseFromString(html: unknown): MiniNode { return parseMiniHtml(String(html)); }
 }

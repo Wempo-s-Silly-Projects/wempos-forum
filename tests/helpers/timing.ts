@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 2026-11-21-38. Load-tolerant timing for the parser/mask speed pins.
 // An absolute millisecond reading measures the machine as much as the code:
 // one preempted run on a busy CI box fails an otherwise linear scan. So the
@@ -38,9 +37,9 @@ export const GROWTH_PAIRS = 15;
 const MAX_REPEAT = 5000;
 
 let sink = 0; // consumes results so the JIT cannot drop the timed work
-const consume = (value) => { sink = (sink + (typeof value === "string" ? value.length : 1)) | 0; };
+const consume = (value: unknown): void => { sink = (sink + (typeof value === "string" ? value.length : 1)) | 0; };
 
-const timeOnce = (work) => {
+const timeOnce = (work: () => void): number => {
   const started = performance.now();
   work();
   return performance.now() - started;
@@ -49,19 +48,19 @@ const timeOnce = (work) => {
 // Fastest of `tries` runs. The minimum is the run least disturbed by other
 // processes; it can only be low if the code itself is fast. `stopBelow`
 // ends early once a run is already under the budget being checked.
-export function bestOf(work, tries = TIMING_TRIES, stopBelow = -Infinity) {
+export function bestOf(work: () => void, tries = TIMING_TRIES, stopBelow = -Infinity): number {
   let best = Infinity;
   for (let i = 0; i < tries && best >= stopBelow; i += 1) best = Math.min(best, timeOnce(work));
   return best;
 }
 
-const repeated = (fn, input, times) => () => {
+const repeated = <T>(fn: (input: T) => unknown, input: T, times: number) => (): void => {
   for (let i = 0; i < times; i += 1) consume(fn(input));
 };
 
-const median = (values) => {
+const median = (values: readonly number[]): number => {
   const sorted = [...values].sort((a, b) => a - b);
-  return sorted[Math.floor(sorted.length / 2)];
+  return sorted[Math.floor(sorted.length / 2)] ?? Number.NaN;
 };
 
 // Cost growth of fn from `small` to `large` input. Under load the process
@@ -79,7 +78,7 @@ const median = (values) => {
 // quadratic scan still reads ~16x while a preempted reading drops out.
 const PAIR_TRIES = 3;
 
-function timedPair(runSmall, runLarge, smallFirst) {
+function timedPair(runSmall: () => void, runLarge: () => void, smallFirst: boolean): number {
   let smallMs = Infinity;
   let largeMs = Infinity;
   for (let i = 0; i < PAIR_TRIES; i += 1) {
@@ -99,12 +98,12 @@ function timedPair(runSmall, runLarge, smallFirst) {
 // reads ~16x in every window (pinned by wave38-timing-harness).
 const GROWTH_ATTEMPTS = 3;
 
-function measureGrowth(runSmall, runLarge, pairs) {
+function measureGrowth(runSmall: () => void, runLarge: () => void, pairs: number): { ratio: number; ratios: number[] } {
   const ratios = Array.from({ length: pairs }, (_, i) => timedPair(runSmall, runLarge, i % 2 === 0));
   return { ratio: median(ratios), ratios };
 }
 
-export function growthRatio(fn, small, large, pairs = GROWTH_PAIRS) {
+export function growthRatio<T>(fn: (input: T) => unknown, small: T, large: T, pairs = GROWTH_PAIRS) {
   for (let i = 0; i < 3; i += 1) { consume(fn(small)); consume(fn(large)); } // warm the JIT
   const single = bestOf(() => consume(fn(large)), 3);
   const times = Math.min(MAX_REPEAT, Math.max(1, Math.ceil(MIN_SAMPLE_MS / Math.max(single, 1e-3))));

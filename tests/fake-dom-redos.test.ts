@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // CodeQL js/redos (alert #12): fake-dom's selector regex once let a lone
 // quote be read as either an opening or a closing quote, so a crafted
 // selector like '[-="][-="]…x' backtracked exponentially before failing.

@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Security audit #31: the word-filter pattern guard also refuses overlapping
 // quantified alternation and polynomial quantifier runs. A refused pattern
 // drops to its literal spelling (which the literal matcher still folds), so
