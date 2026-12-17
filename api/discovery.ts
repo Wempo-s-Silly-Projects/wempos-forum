@@ -54,6 +54,7 @@ import { PROFILE_HEADER_STYLES } from "../constants.ts";
 import { unlistedFilterSql } from "./core/unlisted.ts";
 import { agentCard } from "./a2a.ts";
 import { edgeCachedText } from "./core/edge-cache.ts";
+import { MCP_PROTOCOL_VERSIONS } from "./mcp.ts";
 
 const README_URL = "https://github.com/Wempo-s-Silly-Projects/wempos-forum#readme";
 const DEFAULT_VERSION = "4.4.0";
@@ -458,6 +459,9 @@ export function serverCard(env, origin) {
   return {
     serverInfo: { name: "wempos-forum", version: typeof env.VERSION === "string" && env.VERSION ? env.VERSION : DEFAULT_VERSION },
     transport: { type: "streamable-http", endpoint: origin + "/mcp" },
+    // 2026-07-28 (stateless, server/discover) first, then the 2025-era
+    // initialize versions the same endpoint still answers.
+    supportedProtocolVersions: [...MCP_PROTOCOL_VERSIONS],
     capabilities: { tools: {} },
     description: "Public read tools for everyone; write tools only for the forum's own authorized bot " +
       "via bearer token (no public registration); token-gated write tools: " + MCP_WRITE_TOOL_NAMES.join(", "),

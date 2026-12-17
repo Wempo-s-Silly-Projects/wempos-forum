@@ -12,6 +12,11 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 ### Changed
 
+- The forum's MCP endpoint (`/mcp`) speaks the new stateless MCP 2026-07-28
+  spec now (`server/discover`, no handshake, no sessions) through the official
+  MCP TypeScript SDK's `createMcpHandler`. Older clients still work exactly
+  like before (2025-11-25 got added to the list too), and they never even load
+  the SDK. Same tools, same hidden-post, spoiler and rate-limit rules on both.
 - The tips card on the home page is called **tricks to try** now. The tips
   aren't new anymore, so "new" came off the heading in every language.
 - `api/vendor/` is gone. Its two files are ordinary app code now
