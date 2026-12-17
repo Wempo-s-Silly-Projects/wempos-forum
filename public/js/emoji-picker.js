@@ -27,7 +27,7 @@
 // the first time the picker opens. Built for the forum; no Discourse code.
 import { t, tn } from "./i18n.js";
 import { replaceFieldRange } from "./field-edit.js";
-import { FLAG_NAMES, MOREMOJI_FACES, MOREMOJI_FLAGS, shortcodeSrc } from "./twemoji-flags.js";
+import { FLAG_NAMES, FORUM_EMOJI, MOREMOJI_FACES, MOREMOJI_FLAGS, shortcodeSrc } from "./twemoji-flags.js";
 import { siteModuleOn } from "./site-modules.js";
 
 export const EMOJI_PICKER_MODULE = "emoji-picker";
@@ -63,7 +63,7 @@ export function applyTone(char, tone) {
 
 const imageEntries = (names) => [...names].sort().map((name) => ({ char: ":" + name + ":", slug: name, flag: true }));
 export const prideEntries = () => imageEntries([...FLAG_NAMES, ...MOREMOJI_FLAGS]);
-export const customEntries = () => imageEntries(MOREMOJI_FACES);
+export const customEntries = () => [...imageEntries(FORUM_EMOJI), ...imageEntries(MOREMOJI_FACES)];
 
 // Every word of the query must be in the slug ("red heart" finds red_heart).
 export function searchEmoji(groups, query, limit = SEARCH_MAX) {

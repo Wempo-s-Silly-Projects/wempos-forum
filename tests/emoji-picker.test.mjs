@@ -30,7 +30,7 @@ import {
   customEntries, parseGroup, prideEntries, readRecent, readTone, searchEmoji,
 } from "../public/js/emoji-picker.js";
 import { createComposerToolbar } from "../public/js/composer-toolbar.js";
-import { FLAG_NAMES, MOREMOJI_FACES, MOREMOJI_FLAGS } from "../public/js/twemoji-flags.js";
+import { FLAG_NAMES, FORUM_EMOJI, MOREMOJI_FACES, MOREMOJI_FLAGS } from "../public/js/twemoji-flags.js";
 import { toned } from "../scripts/emoji-data.mjs";
 import { MODULES } from "../api/core/modules.mjs";
 
@@ -83,7 +83,8 @@ test("search matches every word against the slug; pride flags and extra faces co
   assert.equal(pride.length, FLAG_NAMES.size + MOREMOJI_FLAGS.size, "new flags show up without touching the picker");
   for (const entry of pride) assert.equal(entry.char, ":" + entry.slug + ":");
   const custom = customEntries();
-  assert.equal(custom.length, MOREMOJI_FACES.size, "MOREmoji faces fill the extra faces group");
+  assert.equal(custom.length, FORUM_EMOJI.size + MOREMOJI_FACES.size, "our emoji + MOREmoji faces fill the extra faces group");
+  assert.equal(custom[0].slug, [...FORUM_EMOJI].sort()[0], "our own emoji come first");
   assert.ok(GROUP_ORDER.includes("custom"));
   assert.ok(searchEmoji(all, "smug").some((entry) => entry.char === ":smug:"));
 });

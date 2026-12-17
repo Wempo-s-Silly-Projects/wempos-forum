@@ -26,7 +26,7 @@
 // stays literal text), and link URLs must pass a scheme check before they
 // ever reach an href. No dependencies: the parser is plain string walking.
 import { t } from "./i18n.js";
-import { MOREMOJI_FACES, shortcodeSrc } from "./twemoji-flags.js";
+import { FLAG_NAMES, MOREMOJI_FLAGS, shortcodeSrc } from "./twemoji-flags.js";
 
 const SAFE_PREFIXES = ["http://", "https://", "/"];
 const SPOILER_MARK = "||";
@@ -301,7 +301,7 @@ function makeShortcode(document, name, src) {
   const img = document.createElement("img");
   img.setAttribute("src", src);
   img.setAttribute("alt", `:${name}:`);
-  img.setAttribute("class", MOREMOJI_FACES.has(name) ? "emoji-custom" : "emoji-flag");
+  img.setAttribute("class", FLAG_NAMES.has(name) || MOREMOJI_FLAGS.has(name) ? "emoji-flag" : "emoji-custom");
   return img;
 }
 
