@@ -489,6 +489,16 @@ a:hover {
   letter-spacing: -0.025em;
 }
 
+/* MCP setup page (/.well-known/mcp-setup): its sections sit in one panel,
+   so put back the gap .panel h3 takes away. */
+.mcp-setup-page h3 {
+  margin-top: 1.5rem;
+}
+
+.mcp-setup-page .page-lede {
+  margin-bottom: 1rem;
+}
+
 .post-list,
 .report-list,
 .ban-list {

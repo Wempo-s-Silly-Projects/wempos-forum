@@ -34,6 +34,7 @@ import { rememberSearch } from "../recent-searches.js";
 import { fullSearchPagePath, searchPagePath } from "../search-filters.js";
 import { siteModuleOn } from "../site-modules.js";
 import { createAboutPage } from "../about.js";
+import { createMcpSetupPage } from "../mcp-setup.js";
 
 async function renderRulesRoute(context, version) {
   const data = await api("/api/rules");
@@ -55,6 +56,11 @@ async function renderAboutRoute(context, version) {
   const data = await api("/api/about");
   if (version !== state.renderVersion) return;
   main.append(createAboutPage(document, data));
+}
+
+// MCP setup (/.well-known/mcp-setup): static, nothing to fetch.
+function renderMcpSetupRoute() {
+  main.append(createMcpSetupPage(document, location.origin));
 }
 
 async function renderLeaderboardRoute(context, version) {
@@ -120,4 +126,4 @@ export const ACTIONS = {
     "load-more-tag": (button) => loadMoreTag(button),
 };
 
-export { renderRulesRoute, renderAboutRoute, renderLeaderboardRoute, renderTagsRoute, renderTagRoute };
+export { renderRulesRoute, renderAboutRoute, renderMcpSetupRoute, renderLeaderboardRoute, renderTagsRoute, renderTagRoute };

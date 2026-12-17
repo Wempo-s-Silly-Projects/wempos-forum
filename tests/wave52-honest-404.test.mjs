@@ -61,7 +61,7 @@ const KNOWN_ROUTES = [
   "/admin", "/admin/reports", "/admin/users", "/notifications",
   "/bookmarks", "/bookmarks?board=help", "/suggestions", "/mine",
   "/leaderboard", "/rules", "/tag/news", "/tags", "/join", "/signin", "/join?ref=alice", "/posts/1", "/posts/999999", "/users/wempo",
-  "/users/some%20name", ...BOARDS.map((board) => `/c/${board.slug}`),
+  "/users/some%20name", "/.well-known/mcp-setup", ...BOARDS.map((board) => `/c/${board.slug}`),
   ...BOARDS.map((board) => `/c/${board.slug}?view=new`),
 ];
 

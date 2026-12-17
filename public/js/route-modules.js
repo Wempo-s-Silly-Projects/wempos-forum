@@ -57,6 +57,7 @@ export const ROUTE_OWNERS = Object.freeze({
   leaderboard: "pages",
   rules: "pages",
   about: "pages",
+  "mcp-setup": "pages",
   tags: "pages",
   tag: "pages",
   post: "post",

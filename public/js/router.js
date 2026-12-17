@@ -58,7 +58,7 @@ export const searchFilters = (params) => {
 export const ROUTE_NAMES = Object.freeze([
   "setup", "home", "admin", "notifications", "bookmarks", "category", "mine", "leaderboard",
   "rules", "join", "tags", "tag", "signin", "post", "profile", "search", "settings", "full-search",
-  "about", "not-found",
+  "about", "mcp-setup", "not-found",
 ]);
 
 // Page routes a module owns: route name → module id (docs/modules.md). While
@@ -68,6 +68,8 @@ export const ROUTE_NAMES = Object.freeze([
 // and /about is the about module (Discourse-parity D12).
 export const MODULE_ROUTES = Object.freeze({ "full-search": "search", about: "about" });
 export const routeModuleId = (name) => (Object.hasOwn(MODULE_ROUTES, name) ? MODULE_ROUTES[name] : null);
+
+export const MCP_SETUP_PATH = "/.well-known/mcp-setup";
 
 export const routeForPath = (pathname, search = "") => {
   if (pathname === "/setup") return { name: "setup" };
@@ -108,6 +110,9 @@ export const routeForPath = (pathname, search = "") => {
   if (pathname === "/leaderboard") return { name: "leaderboard" };
   if (pathname === "/rules") return { name: "rules" };
   if (pathname === "/about") return { name: "about" };
+  // How to connect an AI app to /mcp (worker.ts lets this one /.well-known/
+  // path through to the page shell; every other one stays a plain 404).
+  if (pathname === MCP_SETUP_PATH) return { name: "mcp-setup" };
   // The search module (docs/modules.md): /search?q=<words>&sort=new is the
   // full-text page; an empty q shows the box. Only the non-default sort
   // rides the route.

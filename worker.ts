@@ -112,7 +112,7 @@ import { attributeEscape, withPageHead } from "./api/seo.ts";
 import { accountsOrigin, configuredOrigin } from "./api/core/site.ts";
 import { sourceUrl } from "./api/core/source-url.ts";
 import { isAutoMaintenanceActive, recordMaintenanceHealth } from "./api/core/maintenance.ts";
-import { routeForPath, routeModuleId } from "./public/js/router.js";
+import { MCP_SETUP_PATH, routeForPath, routeModuleId } from "./public/js/router.js";
 import { textSizeAttribute } from "./public/js/site-settings.js";
 
 export { canViewPost } from "./api/core/visibility.ts";
@@ -217,6 +217,9 @@ function honestAssetResponse(assetResponse, url) {
   if (STATIC_HTML_PAGES.some((page) => url.pathname === page || url.pathname === page.replace(/\.html$/, ""))) {
     return assetResponse;
   }
+  // /.well-known/mcp-setup is a real page (the MCP setup guide); every other
+  // /.well-known/ miss stays a plain 404.
+  if (url.pathname === MCP_SETUP_PATH) return assetResponse;
   if (PLAIN_404_PREFIXES.some((prefix) => url.pathname.startsWith(prefix))) {
     return new Response("not found\n", {
       status: 404,

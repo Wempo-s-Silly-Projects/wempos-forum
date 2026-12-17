@@ -839,6 +839,69 @@ const DOCUMENT_ROUTES = {
     : noDatabase(request),
 };
 
+// The MCP setup guide (/.well-known/mcp-setup) for agents asking for
+// markdown; browsers get the translated page (public/js/mcp-setup.js — keep
+// the two in step).
+const MCP_SETUP_PATH = "/.well-known/mcp-setup";
+
+export function mcpSetupMarkdown(origin) {
+  const endpoint = origin + "/mcp";
+  const json = (value) => JSON.stringify(value, null, 2);
+  return `# Hook your AI up to the forum
+
+This forum runs an MCP (Model Context Protocol) server, so AI apps like Claude or Cursor can search and read public posts for you. No account, no API key: it only reads.
+
+## The address
+
+Any MCP app that can use remote (Streamable HTTP) servers just needs this URL:
+
+\`\`\`
+${endpoint}
+\`\`\`
+
+It speaks MCP ${MCP_PROTOCOL_VERSIONS.join(", ")}.
+
+## Copy-paste setup
+
+Claude Code (run in a terminal):
+
+\`\`\`
+claude mcp add --transport http wempos-forum ${endpoint}
+\`\`\`
+
+Claude app or claude.ai: Settings → Connectors → Add custom connector, then paste the address above.
+
+Cursor (\`.cursor/mcp.json\`):
+
+\`\`\`json
+${json({ mcpServers: { "wempos-forum": { url: endpoint } } })}
+\`\`\`
+
+VS Code (\`.vscode/mcp.json\`):
+
+\`\`\`json
+${json({ servers: { "wempos-forum": { type: "http", url: endpoint } } })}
+\`\`\`
+
+## What it can do
+
+- \`search_posts\`: search public posts by text
+- \`recent_posts\`: the newest public posts
+- \`list_board\`: the newest public posts on one board
+- \`get_post\`: one post with its public replies
+- \`lobby_read\`: the public lobby chat
+
+It only sees what a guest sees, so hidden posts, banned members' posts and spoilers stay hidden.
+
+## For robots
+
+- [MCP server card](${origin}/.well-known/mcp/server-card.json)
+- [A2A agent card](${origin}/.well-known/agent-card.json)
+- [Agent skills index](${origin}/.well-known/agent-skills/index.json)
+- [llms.txt](${origin}/llms.txt)
+`;
+}
+
 // Answers a discovery request, or null so the caller falls through to the
 // SPA assets. Only GET/HEAD are claimed.
 export async function handleDiscovery(request, env, path) {
@@ -846,6 +909,9 @@ export async function handleDiscovery(request, env, path) {
   if (method !== "GET" && method !== "HEAD") return null;
   const route = DOCUMENT_ROUTES[path];
   if (route) return route(request, env, siteOrigin(env, request));
+  if (path === MCP_SETUP_PATH) {
+    return wantsMarkdown(request) ? markdownReply(request, mcpSetupMarkdown(siteOrigin(env, request))) : null;
+  }
   if (wantsMarkdown(request)) return markdownResponse(request, env, path);
   return null;
 }
