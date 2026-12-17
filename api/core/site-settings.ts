@@ -335,6 +335,17 @@ export const SETTINGS = Object.freeze([
     choices: Object.freeze(["low", "medium", "high"]), default: "medium",
     labelKey: "siteSettings.label.hidePostSensitivity", descriptionKey: "siteSettings.desc.hidePostSensitivity",
   }),
+  // Discourse max_drafts_per_user / delete_drafts_older_than_n_days (A23, the
+  // server-drafts module): the per-member draft cap (oldest evicted first)
+  // and how long an untouched server draft is kept.
+  setting({
+    key: "max_drafts_per_user", category: "posting", type: SETTING_TYPES.INT, default: 100, min: 1, max: 1000,
+    labelKey: "siteSettings.label.maxDraftsPerUser", descriptionKey: "siteSettings.desc.maxDraftsPerUser",
+  }),
+  setting({
+    key: "delete_drafts_older_than_n_days", category: "posting", type: SETTING_TYPES.INT, default: 180, min: 1, max: 3650,
+    labelKey: "siteSettings.label.deleteDraftsOlderThan", descriptionKey: "siteSettings.desc.deleteDraftsOlderThan",
+  }),
   // Discourse reviewable_claiming (F8): how report claiming works on the
   // desk queue. disabled = no claim buttons and claims refused; optional =
   // claim if you like (this forum's behaviour since v5.43, so it's the

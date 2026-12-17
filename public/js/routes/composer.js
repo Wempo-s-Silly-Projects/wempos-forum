@@ -46,6 +46,7 @@ import { t, tn } from "../i18n.js";
 import { attachPasteAndDrop, confirmPendingFiles, dismissPendingFiles } from "../composer-paste.js";
 import { funSwitchOn, loadFunExtras } from "../fun-gate.js";
 import { createDraftNotice } from "../draft-notice.js";
+import { attachServerDrafts, clearServerDraft, discardServerDraft, serverDraftKey, serverDraftsOn } from "../server-drafts.js";
 import { attachPollHelpers, duplicatePollSlots, refreshPollHelpers } from "../poll-preview.js";
 import { createCapsGuard } from "../caps-guard.js";
 import { createComposerToolbar } from "../composer-toolbar.js";
@@ -91,7 +92,24 @@ function createComposer(name, label, buttonLabel, postID = null,
   const bodyField = form.querySelector('textarea[name="body"]');
   const restoredDraft = attachDraftAutosave(form, bodyField, draftKey(name, postID, board, state.currentUser?.id));
   // Restored-draft notice + Discard draft (wave 31): only after a restore.
-  if (restoredDraft) form.append(createDraftNotice(document, { form, textarea: bodyField, savedAt: restoredDraft.savedAt }));
+  const noticeOptions = (savedAt) => ({ form, textarea: bodyField, savedAt, onDiscard: () => discardServerDraft(form) });
+  if (restoredDraft) form.append(createDraftNotice(document, {
+    ...noticeOptions(restoredDraft.savedAt),
+  }));
+  // Server-side drafts (A23, module server-drafts): the same draft follows
+  // the member to other devices; a newer server copy fills an untouched box.
+  if (state.currentUser && serverDraftsOn(document)) {
+    void attachServerDrafts({
+      form, textarea: bodyField, key: serverDraftKey(name, postID, board), local: restoredDraft,
+      onRestore: (savedAt) => {
+        form.querySelector(".draft-notice")?.remove();
+        const notice = createDraftNotice(document, noticeOptions(savedAt));
+        const submit = form.querySelector('button[type="submit"]');
+        if (submit) submit.before(notice);
+        else form.append(notice);
+      },
+    });
+  }
   // Batch H: formatting toolbar (Ctrl/Cmd+B/I/K too, emoji picker inside),
   // rich-HTML paste to Markdown, and a body field that grows with its text.
   // Every insertion goes through field-edit.js, so Ctrl/Cmd+Z undoes it.
@@ -282,6 +300,7 @@ async function submitNewPost(form, text) {
   delete form.dataset.idempotencyKey;
   delete form.dataset.idempotencySignature;
   clearFormDraft(form);
+  clearServerDraft(form);
   // Polls (C3): a stashed poll attaches to the fresh thread BEFORE the
   // navigation; a failed attach never loses the (already live) post.
   let pollFailed = false;
@@ -334,6 +353,7 @@ async function submitReplyForm(form, text) {
   delete form.dataset.idempotencyKey;
   delete form.dataset.idempotencySignature;
   clearFormDraft(form);
+  clearServerDraft(form);
   // Reply-to-reply composers remember the thread root (declared above) so the
   // rerender lands back on the conversation, not on the level-1 reply's page.
   await state.renderRoute({ name: "post", id: Number(threadId) });

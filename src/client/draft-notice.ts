@@ -35,6 +35,7 @@ interface DraftNoticeOptions {
   savedAt: number | string;
   storage?: unknown;
   confirmDiscard?: () => boolean;
+  onDiscard?: () => void;
 }
 
 const askDiscard = (): boolean =>
@@ -46,7 +47,7 @@ function savedWhen(savedAt: number | string): string {
 }
 
 export function createDraftNotice(document: Document, {
-  form, textarea, savedAt, storage = draftStorage(), confirmDiscard = askDiscard,
+  form, textarea, savedAt, storage = draftStorage(), confirmDiscard = askDiscard, onDiscard,
 }: DraftNoticeOptions): HTMLDivElement {
   const notice = document.createElement("div");
   notice.className = "draft-notice";
@@ -61,6 +62,7 @@ export function createDraftNotice(document: Document, {
     if (!confirmDiscard()) return;
     const key = form?.dataset?.draftKey;
     if (key) clearDraft(storage, key);
+    onDiscard?.();
     textarea.value = "";
     textarea.dispatchEvent?.(new Event("input", { bubbles: true }));
     notice.hidden = true;

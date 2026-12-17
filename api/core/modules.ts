@@ -333,6 +333,13 @@ export const MODULES: readonly ModuleEntry[] = Object.freeze([
     descriptionKey: "modules.desc.approvePostCount", default: MODULE_OFF, client: true, optIn: true,
     paths: Object.freeze(["/api/admin/post-approvals", "/api/admin/post-approvals/"]),
   }),
+  // Server-side drafts (A23): composer drafts mirrored to D1 so they follow
+  // a member between devices (api/server-drafts.ts, src/client/server-drafts.ts).
+  entry({
+    id: "server-drafts", category: "posting", labelKey: "modules.label.serverDrafts",
+    descriptionKey: "modules.desc.serverDrafts", default: MODULE_OFF, client: true, optIn: true,
+    paths: Object.freeze(["/api/drafts/"]),
+  }),
   // Discourse hide_post_sensitivity (F3): enough distinct flaggers hide a
   // post until staff look (api/flag-auto-hide.ts; server-side only).
   entry({

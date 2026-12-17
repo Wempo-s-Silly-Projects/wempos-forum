@@ -35,6 +35,7 @@ import { clearDraft, draftStorage } from "./drafts.js";
                            
                     
                                  
+                         
  
 
 const askDiscard = ()          =>
@@ -46,7 +47,7 @@ function savedWhen(savedAt                 )         {
 }
 
 export function createDraftNotice(document          , {
-  form, textarea, savedAt, storage = draftStorage(), confirmDiscard = askDiscard,
+  form, textarea, savedAt, storage = draftStorage(), confirmDiscard = askDiscard, onDiscard,
 }                    )                 {
   const notice = document.createElement("div");
   notice.className = "draft-notice";
@@ -61,6 +62,7 @@ export function createDraftNotice(document          , {
     if (!confirmDiscard()) return;
     const key = form?.dataset?.draftKey;
     if (key) clearDraft(storage, key);
+    onDiscard?.();
     textarea.value = "";
     textarea.dispatchEvent?.(new Event("input", { bubbles: true }));
     notice.hidden = true;

@@ -151,7 +151,22 @@ const SECTION_READERS: Readonly<Record<string, SectionReader>> = {
     "SELECT id, post_id, status, mime, created_at FROM attachments " +
     "WHERE created_by = ? AND source_kind <> 'gif' AND status <> 'rejected' " +
     "ORDER BY created_at DESC, id DESC", [id], cap),
+  // A23: the caller's OWN server-side drafts (migration 0114), owner-keyed.
+  drafts: readDrafts,
 };
+
+// A database that hasn't had 0114 yet (production before the migration) has
+// no user_drafts table: that's an empty section, never a failed export.
+async function readDrafts(db: D1Database, id: unknown, cap: number): Promise<SectionResult> {
+  try {
+    return await rowsCapped(db,
+      "SELECT draft_key, body, updated_at FROM user_drafts WHERE user_id = ? " +
+      "ORDER BY updated_at DESC, draft_key DESC", [id], cap);
+  } catch (error) {
+    if (String((error as Error)?.message ?? error).includes("no such table: user_drafts")) return { rows: [], truncated: false };
+    throw error;
+  }
+}
 
 // Both DM stores, caller-authored rows only, merged newest first under one cap.
 async function readAuthoredMessages(db: D1Database, id: unknown, cap: number): Promise<SectionResult> {
@@ -206,6 +221,7 @@ const SECTION_SHAPERS: Readonly<Record<string, (row: Row) => unknown>> = {
   uploads: (row) => ({
     id: row.id, postId: Number(row.post_id), status: row.status, mime: row.mime, uploadedAt: isoOrNull(row.created_at),
   }),
+  drafts: (row) => ({ key: row.draft_key, body: row.body, savedAt: isoOrNull(row.updated_at) }),
 };
 
 export async function buildExport(env: Env, userId: number) {
