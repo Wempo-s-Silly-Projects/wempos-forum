@@ -78,3 +78,30 @@ export const composerBoardChoices = (user                                     ) 
   .filter((board) => !board.staffOnly ||
     (user && (user.role === "owner" || user.role === "admin")))
   .map((board) => ({ value: board.slug, label: board.label }));
+
+// Boards in the Browse menu (quiet boards, 12-17): every board one tap away
+// from any page (desktop Browse and the phone More menu), not only from the
+// tab row above the feed. Each link carries its blurb as a hover title.
+export function createBoardMenuGroup(doc          , scope        )                 {
+  const group = doc.createElement("div");
+  group.className = "nav-group nav-group-boards";
+  group.setAttribute("role", "group");
+  const heading = doc.createElement("span");
+  heading.className = "nav-group-label";
+  heading.id = `nav-${scope}-group-boards`;
+  heading.textContent = t("nav.boards");
+  group.setAttribute("aria-labelledby", heading.id);
+  group.append(heading);
+  for (const board of BOARDS) {
+    const link = doc.createElement("a");
+    link.className = "button button-quiet nav-menu-item";
+    link.href = "/c/" + board.slug;
+    link.title = board.blurb;
+    link.setAttribute("data-app-link", "");
+    const text = doc.createElement("span");
+    text.textContent = board.label;
+    link.append(text);
+    group.append(link);
+  }
+  return group;
+}

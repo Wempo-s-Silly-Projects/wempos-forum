@@ -25,7 +25,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { BOARD_HINT_KEYS, BOARD_HINT_MIN_CHARS, createBoardHint, suggestBoard } from "#client/board-hint.js";
+import { BOARD_HINT_KEYS, BOARD_HINT_MIN_CHARS, createBoardBlurb, createBoardHint, suggestBoard } from "#client/board-hint.js";
+import { BOARDS, createBoardMenuGroup } from "#client/boards.js";
 import { QUIET_BOARD_MAX_POSTS, createQuietBoardIdeas, isQuietBoard } from "#client/quiet-board.js";
 import { FakeNode, findByClass, makeFakeDocument, toDom } from "./helpers/fake-dom.ts";
 
@@ -162,7 +163,7 @@ test("quiet-board ideas: gone once a board has discussions, and never on general
 
 test("wiring: hint only under the home composer's picker; ideas only for members on the default view", () => {
   const composer = read("src/client/routes/composer.ts");
-  assert.match(composer, /if \(boardPicker && boardSelect\) boardPicker\.after\(createBoardHint\(boardSelect, bodyField, document\)\)/);
+  assert.match(composer, /if \(boardPicker && boardSelect\) boardPicker\.after\(createBoardBlurb\(boardSelect, document\), createBoardHint\(boardSelect, bodyField, document\)\)/);
   const feed = read("src/client/routes/feed.ts");
   assert.match(feed, /if \(user && !board\.staffOnly && !route\.view\) \{\n\s+const ideas = createQuietBoardIdeas\(document, board\.slug, data\.feed\.posts\.length\);/);
 });
@@ -172,4 +173,39 @@ test("css: both pieces wrap on small screens and respect [hidden]", () => {
   assert.match(css, /\.board-hint \{ display: flex; flex-wrap: wrap;/);
   assert.match(css, /\.board-hint\[hidden\], \.board-hint \[hidden\] \{ display: none; \}/);
   assert.match(css, /\.quiet-board-ideas \{/);
+});
+
+// ---- batch 2: board descriptions + boards in Browse ----
+
+test("board blurb: says what the picked board is for and follows the pick", () => {
+  const select = new FakeNode("select");
+  select.value = "general";
+  const line = createBoardBlurb(toDom(select), toDom(makeFakeDocument())) as unknown as FakeNode;
+  const general = String(line.textContent);
+  assert.ok(general.length > 0);
+  select.value = "help";
+  select.dispatch("change");
+  assert.notEqual(String(line.textContent), general);
+  assert.ok(String(line.className).includes("board-picker-blurb"));
+});
+
+test("browse menu: a labelled boards group links every board with its blurb as a title", () => {
+  const group = createBoardMenuGroup(toDom(makeFakeDocument()), "header") as unknown as FakeNode;
+  assert.equal(group.getAttribute("role"), "group");
+  assert.equal(group.getAttribute("aria-labelledby"), "nav-header-group-boards");
+  const links = Array.from(group.children).filter((child): child is FakeNode => child instanceof FakeNode && /^a$/i.test(child.tagName));
+  assert.deepEqual(links.map((link) => link.href), BOARDS.map((board) => "/c/" + board.slug));
+  for (const link of links) {
+    assert.ok(String(link.title).length > 0, String(link.href));
+    assert.equal(link.getAttribute("data-app-link"), "");
+  }
+});
+
+test("wiring: boards group in desktop Browse and phone More; blurb under the picker; tab titles", () => {
+  const nav = read("src/client/routes/account-nav.ts");
+  assert.match(nav, /createBoardMenuGroup\(document, "header"\),\n\s+\.\.\.createMenuLinkGroups\(document, "header"\)/);
+  assert.match(nav, /groups\.push\(createBoardMenuGroup\(document, "mobile"\)\);/);
+  assert.match(read("src/client/routes/composer.ts"), /boardPicker\.after\(createBoardBlurb\(boardSelect, document\), createBoardHint\(/);
+  assert.match(read("src/client/routes/feed.ts"), /if \(blurb\) tab\.title = blurb;/);
+  assert.ok(JSON.parse(read("public/locales/en.json"))["nav.boards"]);
 });

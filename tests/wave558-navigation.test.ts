@@ -84,6 +84,8 @@ const browseWrap = (root: FakeNode) => root.querySelector(".nav-browse");
 const toggleOf = (wrap: FakeNode | null | undefined) => (wrap ?? assert.fail("menu wrap")).querySelector(".nav-menu-toggle") ?? assert.fail("menu toggle");
 const panelOf = (wrap: FakeNode | null | undefined) => (wrap ?? assert.fail("menu wrap")).querySelector(".nav-menu-panel") ?? assert.fail("menu panel");
 const BROWSE_HREFS = ["/suggestions", "/leaderboard", "/rules", "/tags"];
+// Quiet boards (12-17): every board sits in Browse too, after the section links.
+const BOARD_HREFS = ["/c/general", "/c/game-dev", "/c/showcase", "/c/help", "/c/suggestions", "/c/updates", "/c/polls"];
 
 // ----------------------------------------------------------- the header
 
@@ -117,7 +119,7 @@ test("Browse groups Suggestions, Deleted posts, Leaderboard, Rules and Tags behi
     assert.ok(panel.id);
     assert.equal(toggle.getAttribute("aria-controls"), panel.id);
     assert.equal(panel.hidden, true, "closed by default");
-    assert.deepEqual(Array.from(panel.querySelectorAll("a")).map(hrefOf), BROWSE_HREFS);
+    assert.deepEqual(Array.from(panel.querySelectorAll("a")).map(hrefOf), [...BROWSE_HREFS, ...BOARD_HREFS]);
     for (const link of panel.querySelectorAll("a")) assert.ok(link.hasAttribute("data-app-link"), "in-app link");
     // No section link is left loose in the header.
     for (const node of accountActions.children) {
@@ -174,9 +176,11 @@ test("phone bar: at most five items, the last a More menu holding the same Brows
     assert.equal(panelOf(more).hidden, true);
     const browse = panelOf(more).querySelector(".nav-group-browse") ?? assert.fail("browse group");
     assert.deepEqual(Array.from(browse.querySelectorAll("a")).map(hrefOf), BROWSE_HREFS);
-    // Same labels as the header's Browse menu.
+    const boards = panelOf(more).querySelector(".nav-group-boards") ?? assert.fail("boards group");
+    assert.deepEqual(Array.from(boards.querySelectorAll("a")).map(hrefOf), BOARD_HREFS);
+    // Same labels as the header's Browse menu (section links, then boards).
     const headerBrowse = panelOf(browseWrap(accountActions));
-    assert.deepEqual(namesOf(browse), namesOf(headerBrowse));
+    assert.deepEqual([...namesOf(browse), ...namesOf(boards)], namesOf(headerBrowse));
   }
   render(MEMBER);
   assert.deepEqual(Array.from(mobileBar.children).slice(0, 4).map(hrefOf),

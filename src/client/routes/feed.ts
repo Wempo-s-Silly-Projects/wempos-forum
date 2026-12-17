@@ -537,13 +537,15 @@ function renderFeedTabs(active: string) {
   // slug on category pages ("all" home, "mine" on /mine, where no tab is
   // lit); a slug match highlights that category's tab. Trim list #16: My
   // posts left this row; the header and phone bar link /mine already.
-  const spec: (readonly [string, string, boolean])[] = [
-    ["/", t("feed.recentActivity"), active === "all"],
-    ...BOARDS.map((board) => ["/c/" + board.slug, board.label, active === board.slug] as const),
+  const spec: (readonly [string, string, boolean, string])[] = [
+    ["/", t("feed.recentActivity"), active === "all", ""],
+    ...BOARDS.map((board) => ["/c/" + board.slug, board.label, active === board.slug, board.blurb] as const),
   ];
-  for (const [href, label, isActive] of spec) {
+  for (const [href, label, isActive, blurb] of spec) {
     const tab = element("a", "feed-tab", label);
     tab.href = href;
+    // Quiet boards: hovering a board tab says what the board is for.
+    if (blurb) tab.title = blurb;
     tab.setAttribute("data-app-link", "");
     tab.setAttribute("aria-selected", isActive ? "true" : "false");
     tabs.append(tab);

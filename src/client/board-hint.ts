@@ -132,3 +132,14 @@ export function createBoardHint(select: HTMLSelectElement, bodyField: HTMLTextAr
   paint();
   return note;
 }
+
+// Board blurb under the home composer's picker (quiet boards): what the
+// picked board is for, in the board's own words, updated as the pick changes.
+export function createBoardBlurb(select: HTMLSelectElement, document: Document): HTMLParagraphElement {
+  const line = document.createElement("p");
+  line.className = "muted board-picker-blurb";
+  const paint = (): void => { line.textContent = BOARD_BY_SLUG[select.value]?.blurb ?? ""; };
+  select.addEventListener("change", paint);
+  paint();
+  return line;
+}
