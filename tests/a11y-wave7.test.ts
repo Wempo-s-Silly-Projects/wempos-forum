@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 2026-11-21-7 F1: code-level accessibility pass over the UI shipped in
 // waves 1-6 tonight (focus kept across repaints, focus moved on jumps, live
 // regions mounted before they speak, reduced motion honored, names/roles).
@@ -30,9 +29,9 @@ import {
 } from "#client/focus-utils.js";
 import { createCopyLinkButton } from "#client/copy-link.js";
 
-import { FakeNode, makeFakeDocument, findByClass } from "./helpers/fake-dom.ts";
+import { FakeNode, makeFakeDocument, findByClass, toDom } from "./helpers/fake-dom.ts";
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
 const fakeDocument = makeFakeDocument();
 
@@ -40,61 +39,61 @@ const fakeDocument = makeFakeDocument();
 
 test("focusSelector records the focused control inside the root, with its caret", () => {
   const active = { className: "button chat-widget-group-add-input", selectionStart: 2, selectionEnd: 4 };
-  const root = { contains: (node) => node === active };
-  assert.deepEqual(focusSelector(root, active),
+  const root = { contains: (node: unknown) => node === active };
+  assert.deepEqual(focusSelector(toDom(root), toDom(active)),
     { selector: ".chat-widget-group-add-input", start: 2, end: 4 });
-  assert.equal(focusSelector(root, { className: "elsewhere" }), null, "focus outside the root is ignored");
-  assert.equal(focusSelector(root, root), null);
-  assert.equal(focusSelector(null, active), null);
+  assert.equal(focusSelector(toDom(root), toDom({ className: "elsewhere" })), null, "focus outside the root is ignored");
+  assert.equal(focusSelector(toDom(root), toDom(root)), null);
+  assert.equal(focusSelector(null, toDom(active)), null);
 });
 
 test("restoreFocus re-focuses the matching control and its caret; disabled or gone is a no-op", () => {
-  const calls = [];
+  const calls: unknown[] = [];
   const target = {
     disabled: false,
     focus: () => calls.push("focus"),
-    setSelectionRange: (start, end) => calls.push(["range", start, end]),
+    setSelectionRange: (start: number, end: number) => calls.push(["range", start, end]),
   };
-  const root = { querySelector: (selector) => (selector === ".chat-widget-pin" ? target : null) };
-  restoreFocus(root, { selector: ".chat-widget-pin", start: 1, end: 1 });
+  const root = { querySelector: (selector: string) => (selector === ".chat-widget-pin" ? target : null) };
+  restoreFocus(toDom(root), { selector: ".chat-widget-pin", start: 1, end: 1 });
   assert.deepEqual(calls, ["focus", ["range", 1, 1]]);
-  restoreFocus(root, { selector: ".gone" });
-  restoreFocus(root, null);
+  restoreFocus(toDom(root), { selector: ".gone" });
+  restoreFocus(toDom(root), null);
   target.disabled = true;
-  restoreFocus(root, { selector: ".chat-widget-pin" });
+  restoreFocus(toDom(root), { selector: ".chat-widget-pin" });
   assert.equal(calls.length, 2);
 });
 
 test("jumpToNode makes the target focusable, focuses it, and drops smooth scroll under reduced motion", () => {
-  const scrolls = [];
-  const focuses = [];
+  const scrolls: { behavior?: string; block?: string }[] = [];
+  const focuses: unknown[] = [];
   const node = new FakeNode("article");
-  node.scrollIntoView = (options) => scrolls.push(options);
-  node.focus = (options) => focuses.push(options);
+  node.scrollIntoView = (options: { behavior?: string; block?: string }) => { scrolls.push(options); };
+  node.focus = (options?: unknown) => { focuses.push(options); };
   jumpToNode(node, { block: "center", reducedMotion: true });
   assert.equal(node.getAttribute("tabindex"), "-1");
-  assert.equal(scrolls[0].behavior, "auto");
-  assert.equal(scrolls[0].block, "center");
+  assert.equal(scrolls[0]?.behavior, "auto");
+  assert.equal(scrolls[0]?.block, "center");
   assert.deepEqual(focuses[0], { preventScroll: true });
   jumpToNode(node, { reducedMotion: false });
-  assert.equal(scrolls[1].behavior, "smooth");
+  assert.equal(scrolls[1]?.behavior, "smooth");
   jumpToNode(null);
 });
 
 test("prefersReducedMotion reads the media query and is false without matchMedia", () => {
-  assert.equal(prefersReducedMotion({ matchMedia: () => ({ matches: true }) }), true);
-  assert.equal(prefersReducedMotion({ matchMedia: () => ({ matches: false }) }), false);
-  assert.equal(prefersReducedMotion({}), false);
+  assert.equal(prefersReducedMotion(toDom({ matchMedia: () => ({ matches: true }) })), true);
+  assert.equal(prefersReducedMotion(toDom({ matchMedia: () => ({ matches: false }) })), false);
+  assert.equal(prefersReducedMotion(toDom({})), false);
 });
 
 // --- copy link: the status works and is mounted before it speaks -------------------
 
 test("copy-link mounts an empty polite status beside the button and never relies on Array methods of children", async () => {
-  const timers = [];
+  const timers: (() => void)[] = [];
   const wrap = createCopyLinkButton(fakeDocument, 5, {
     origin: "https://wempos-forum.com",
     clipboard: { writeText: async () => {} },
-    schedule: (fn) => timers.push(fn),
+    schedule: (fn: () => void) => timers.push(fn),
   });
   const button = findByClass(wrap, "copy-link");
   const status = findByClass(wrap, "copy-link-status");
@@ -103,7 +102,7 @@ test("copy-link mounts an empty polite status beside the button and never relies
   assert.ok(!Array.from(button.children).includes(status), "the status is not inside the labelled button");
   await button.fire("click");
   assert.ok(status.textContent.length > 0);
-  timers[0]();
+  timers[0]?.();
   assert.equal(status.textContent, "");
   assert.doesNotMatch(read("public/js/copy-link.js"), /children\.(find|filter)\(/,
     "HTMLCollection has no find/filter — that threw in real browsers");
