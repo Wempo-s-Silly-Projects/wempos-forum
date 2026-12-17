@@ -327,6 +327,14 @@ export const SETTINGS = Object.freeze([
     key: "approve_post_count", category: "spam", type: SETTING_TYPES.INT, default: 1, min: 1, max: 100,
     labelKey: "siteSettings.label.approvePostCount", descriptionKey: "siteSettings.desc.approvePostCount",
   }),
+  // Discourse hide_post_sensitivity (F3, the hide-post-sensitivity module):
+  // how many distinct members flagging a post hides it (low 5, medium 3,
+  // high 2; there are no trust-weighted scores here).
+  setting({
+    key: "hide_post_sensitivity", category: "spam", type: SETTING_TYPES.ENUM,
+    choices: Object.freeze(["low", "medium", "high"]), default: "medium",
+    labelKey: "siteSettings.label.hidePostSensitivity", descriptionKey: "siteSettings.desc.hidePostSensitivity",
+  }),
   // Discourse reviewable_claiming (F8): how report claiming works on the
   // desk queue. disabled = no claim buttons and claims refused; optional =
   // claim if you like (this forum's behaviour since v5.43, so it's the

@@ -333,6 +333,12 @@ export const MODULES: readonly ModuleEntry[] = Object.freeze([
     descriptionKey: "modules.desc.approvePostCount", default: MODULE_OFF, client: true, optIn: true,
     paths: Object.freeze(["/api/admin/post-approvals", "/api/admin/post-approvals/"]),
   }),
+  // Discourse hide_post_sensitivity (F3): enough distinct flaggers hide a
+  // post until staff look (api/flag-auto-hide.ts; server-side only).
+  entry({
+    id: "hide-post-sensitivity", category: "spam", labelKey: "modules.label.hidePostSensitivity",
+    descriptionKey: "modules.desc.hidePostSensitivity", default: MODULE_OFF,
+  }),
   // Discourse's discourse-cakeday plugin (C9): a 🎂 on join anniversaries
   // (public/js/cakeday.js; the post payload carries author.cakeday).
   entry({

@@ -35,6 +35,7 @@ import { getSetting } from "./core/site-settings.ts";
 import { canViewPost } from "./core/visibility.ts";
 import { DSA_JOIN_SQL, finishIllegalReport, illegalDetailsFrom, illegalFromRow, recordIllegalReport } from "./dsa-reports.ts";
 import { syncSearchPosts } from "./search-index.ts";
+import { autoHideFlaggedPost, releaseFlagHoldStatements } from "./flag-auto-hide.ts";
 
 async function handleReportCreateRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   const db = env.FORUM_DB;
@@ -71,6 +72,12 @@ async function handleReportCreateRoute(request: Request, env: Env, url: URL, pat
     }
     if (illegal && reportId > 0) {
       await recordIllegalReport(env, { reportId, postId, reporterId: session.user.id }, illegal);
+    }
+    // Auto-hide after flags (F3): best-effort; the report already stands.
+    try {
+      if (await autoHideFlaggedPost(env, request, postId, nowSeconds())) syncSearchPosts(env, request, [postId]);
+    } catch (error) {
+      console.error("Flag auto-hide failed; the report stands:", { postId, error });
     }
     return json({ ok: true }, 201);
   }
@@ -159,6 +166,8 @@ async function dismissOpenReport(db: D1Database, reportId: number, modId: number
     ).bind(now, modId, reportId),
     // v5.43: a dismissed report keeps no claim.
     db.prepare("DELETE FROM report_claims WHERE report_id = ?").bind(reportId),
+    // Auto-hide after flags (F3): the last dismissed report lifts the flag hold.
+    ...releaseFlagHoldStatements(db, reportId, modId, now),
   ]);
   if (Number(result?.meta?.changes) !== 1) {
     throw new HttpError(409, "another admin already resolved this report.");
@@ -199,6 +208,8 @@ async function handleReportResolveRoute(request: Request, env: Env, url: URL, pa
     syncSearchPosts(env, request, [report.post_id]);
   } else {
     await dismissOpenReport(db, reportId, session.user.id, now);
+    // F3: a dismissal can restore an auto-hidden post.
+    syncSearchPosts(env, request, [report.post_id]);
   }
   // Illegal-content reports (F9): audit the decision; the reporter hears
   // the outcome and, when hidden, the author hears why.

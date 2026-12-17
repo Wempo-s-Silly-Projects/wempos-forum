@@ -90,6 +90,8 @@ const SOLVED_LABEL = "solved:answer";
 const BOOKMARK_REMINDER_LABEL = "bookmark:reminder";
 // api/post-approvals.ts POST_APPROVED_LABEL.
 const POST_APPROVED_LABEL = "approval:post";
+// api/flag-auto-hide.ts FLAG_HIDDEN_LABEL.
+const FLAG_HIDDEN_LABEL = "flags:hidden";
 const storedLabel = (label, targetPostId) => {
   // Illegal-content reports (F9): receipts and outcomes, translated here.
   const dsa = dsaNotificationLabel(label);
@@ -103,6 +105,8 @@ const storedLabel = (label, targetPostId) => {
   if (label === BOOKMARK_REMINDER_LABEL) return t("bookmarkReminder.notification");
   // Post approval (F1): "an admin approved your post".
   if (label === POST_APPROVED_LABEL) return t("postApprovals.notification");
+  // Auto-hide after flags (F3): "your post was hidden after several reports".
+  if (targetPostId === null && label === FLAG_HIDDEN_LABEL) return t("flagHide.notification");
   return followThreadLabel(label);
 };
 
