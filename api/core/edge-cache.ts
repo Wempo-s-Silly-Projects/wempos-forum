@@ -18,7 +18,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-import { forumDb, type ForumDb } from "./forum-db.ts";
+import { forumDb, type ForumDb, type ForumDbEnv } from "./forum-db.ts";
 
 // Edge cache for anonymous, D1-built text documents (markdown renderings,
 // RSS feeds, sitemap). 12-17: a burst of ~1k agent requests used up the
@@ -68,6 +68,23 @@ export async function edgeCachedText<T extends string | null>(
 // Guest-only JSON cache. NEVER call this for a signed-in viewer: the key has
 // no viewer in it, so whatever is cached here is what every guest gets.
 // Callers check the session first and build directly for members.
+// edgeCachedText for guest-visible documents (markdown, RSS, sitemap,
+// directory pages): the generation (migration 0116) goes into the key, so a
+// hide, removal, edit, ban or unlist drops them in every colo at once.
+// Unlike edgeCachedJson, a missing generation keeps the plain 5-minute
+// cache these documents already had (it's what protects D1 from bursts).
+export async function edgeCachedGuestText<T extends string | null>(
+  request: Request,
+  env: ForumDbEnv,
+  key: string,
+  build: () => Promise<T>,
+  ttlSeconds: number = EDGE_TEXT_TTL_SECONDS,
+): Promise<T | string> {
+  const generation = await guestCacheGeneration(forumDb(env));
+  const fullKey = generation === null ? key : "/g" + generation + key;
+  return edgeCachedText(request, fullKey, build, ttlSeconds);
+}
+
 // The generation (migration 0116) goes into the key: any hide, removal,
 // edit, ban or unlist bumps it through D1 triggers, so moderation takes a
 // cached page out of every colo at once. One PK read per guest request.

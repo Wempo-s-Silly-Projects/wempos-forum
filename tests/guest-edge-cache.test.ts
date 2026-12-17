@@ -194,3 +194,25 @@ test("guest feed: random junk params share the cached page", async () => {
     fake.remove();
   }
 });
+
+test("sitemap: cached for guests, and hiding a post rebuilds it at once", async () => {
+  const fake = installFakeCache();
+  try {
+    const env = makeEnv();
+    const { sqlite, rootId } = await seedThread(env);
+    const postReads = spyPostReads(env);
+    const sitemap = async () => {
+      const response = await call(env, "/sitemap.xml");
+      assert.equal(response.status, 200);
+      return response.text();
+    };
+    assert.match(await sitemap(), new RegExp("/posts/" + rootId + "\\b"));
+    const reads = postReads();
+    await sitemap();
+    assert.equal(postReads(), reads, "second read came from the edge cache");
+    sqlite.prepare("UPDATE posts SET visibility = 'hidden' WHERE id = ?").run(rootId);
+    assert.doesNotMatch(await sitemap(), new RegExp("/posts/" + rootId + "\\b"), "hidden post drops out without waiting 5 minutes");
+  } finally {
+    fake.remove();
+  }
+});

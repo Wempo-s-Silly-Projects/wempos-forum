@@ -159,13 +159,29 @@ export const CLEF_MIN_MEANINGFUL = 10;
 const NOISE = /:[a-z0-9_+-]{1,40}:|\u200d|\ufe0f|[\p{Extended_Pictographic}\p{Emoji_Modifier}\s]/giu;
 const LINKISH = /https?:\/\/|www\.|\b[a-z0-9-]+\.[a-z]{2,}\/|\b[a-z0-9-]+\.(?:com|net|org|io|biz|shop|xyz|ru|me|ly|gg|co|app|site|online|link|click)\b/i;
 
+// Two or more real words are always sorted: short abuse ("kys loser") is
+// under 10 characters too. Dry run on the 12-17 prod copy: 62 tiny member
+// texts, 53 single words or symbols (still skipped), 9 multi-word ones (now
+// sorted); the busiest real day had 30 sortable messages, so the extra calls
+// are a few neurons at most.
+const WORD = /\p{L}{2,}/u;
+
 export function tooShortToSort(text: unknown): boolean {
   const value = String(text ?? "");
   if (LINKISH.test(value)) return false;
-  return [...value.replace(NOISE, "")].length < CLEF_MIN_MEANINGFUL;
+  if ([...value.replace(NOISE, "")].length >= CLEF_MIN_MEANINGFUL) return false;
+  return value.replace(/:[a-z0-9_+-]{1,40}:/gi, " ").split(/\s+/).filter((word) => WORD.test(word)).length < 2;
 }
 
 const isSourceKind = (kind: unknown): kind is SourceKind => kind === "post" || kind === "chat";
+
+// Members quote abuse to report it (the 12-17 samples scored one at abuse
+// 0.84), so a report on a post with quoted text says so for the admin. The
+// text is still scored as written: stripping quotes would let people dodge.
+const QUOTED = /"[^"\n]{3,}"|\u201c[^\u201d\n]{3,}\u201d|^\s*>/m;
+export function hasQuotedText(text: unknown): boolean {
+  return QUOTED.test(String(text ?? ""));
+}
 
 export async function runClefSort(env: ClefEnv, request: Request | null, source: ClefSource): Promise<ClefStatus> {
   const id = Number(source?.id);
@@ -204,7 +220,8 @@ export async function runClefSort(env: ClefEnv, request: Request | null, source:
 
   const target = KIND_TARGET[kind];
   const reason = "WempoGPT first pass (Clef-flash): " + sorted.verdict + " " + percent(sorted[sorted.verdict]) +
-    " (fine " + percent(sorted.fine) + ", spam " + percent(sorted.spam) + ", abuse " + percent(sorted.abuse) + ")";
+    " (fine " + percent(sorted.fine) + ", spam " + percent(sorted.spam) + ", abuse " + percent(sorted.abuse) + ")" +
+    (hasQuotedText(row.body) ? "; contains quoted text, check who said it" : "");
   const logged = await forumDb(env).prepare(REPORT_SQL)
     .bind(target, id, authorId, reason, nowSeconds(), target, id).run();
   return Number(logged?.meta?.changes) === 1 ? "reported" : "already-reported";

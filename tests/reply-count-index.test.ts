@@ -141,11 +141,11 @@ test("anonymous markdown/feed/sitemap documents are edge-cached between requests
     const second = await secondResponse.text();
     assert.ok(first.includes("EDGEFIRST"));
     assert.equal(second, first, "served from the edge copy, not rebuilt");
-    assert.ok(prepares - afterFirst <= 1, "no feed query on the cached hit (branding read only)");
+    assert.ok(prepares - afterFirst <= 2, "no feed query on the cached hit (branding + cache generation reads only)");
     await handleFeeds(new Request("https://forum.test/feed.xml"), env, "/feed.xml");
     await handleDiscovery(new Request("https://forum.test/sitemap.xml"), env, "/sitemap.xml");
-    assert.ok([...store.keys()].some((k) => k.endsWith("/__edge-text/feed.xml")));
-    assert.ok([...store.keys()].some((k) => k.endsWith("/__edge-text/sitemap.xml")));
+    assert.ok([...store.keys()].some((k) => /\/__edge-text(\/g\d+)?\/feed\.xml$/.test(k)));
+    assert.ok([...store.keys()].some((k) => /\/__edge-text(\/g\d+)?\/sitemap\.xml$/.test(k)));
   } finally {
     setGlobal("caches", previous);
   }

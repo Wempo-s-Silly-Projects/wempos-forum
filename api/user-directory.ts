@@ -42,7 +42,7 @@
 import { forumDb } from "./core/forum-db.ts";
 import { readSession } from "./core/auth.ts";
 import { viewerBlockFilterSql } from "./core/blocks.ts";
-import { edgeCachedText } from "./core/edge-cache.ts";
+import { edgeCachedGuestText } from "./core/edge-cache.ts";
 import { hiddenProfileSql } from "./core/hidden-profile.ts";
 import { HttpError, json, rateLimit } from "./core/http.ts";
 import { nowSeconds } from "./core/crypto.ts";
@@ -171,6 +171,6 @@ export async function handleUserDirectoryRoutes(request: Request, env: Env, url:
   const query = parseDirectoryQuery(url);
   const viewer = await viewerOf(request, env);
   const build = async (): Promise<string> => JSON.stringify(await readDirectory(env, query, viewer));
-  const body = viewer ? await build() : await edgeCachedText(request, queryKey(query), build);
+  const body = viewer ? await build() : await edgeCachedGuestText(request, env, queryKey(query), build);
   return json(JSON.parse(body));
 }

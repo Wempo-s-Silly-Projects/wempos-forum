@@ -26,6 +26,28 @@ curl -s 'https://wempos-forum.com/api/search?q=hello'
 
 Writes need a signed-in browser session and are not part of this API.
 
+### Errors
+
+Errors answer JSON like `{"error": "couldn't find that.", "code": "..."}`
+(`code` only when the message has one). Send
+`Accept: application/problem+json` (ranked at least as high as
+`application/json`) to get an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)
+problem document instead. It adds `type` (`about:blank`), `title` (the HTTP
+status phrase), `status`, `detail` and `retryable`, plus `retryAfter` in
+seconds when the server sent `Retry-After`. The old fields (`error`, `code`
+and any others) stay in it as extension members. Error responses say
+`Vary: Accept`.
+
+```json
+{"error": "slow down", "code": "rate_limited",
+ "type": "about:blank", "title": "Too Many Requests", "status": 429,
+ "detail": "slow down", "retryable": true, "retryAfter": 30}
+```
+
+```sh
+curl -s -H 'Accept: application/problem+json' 'https://wempos-forum.com/api/posts/0'
+```
+
 ## MCP tool server
 
 `/mcp` speaks MCP over stateless streamable HTTP: POST one JSON-RPC message

@@ -30,7 +30,7 @@ import { makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { now, seedPost, seedUser } from "./helpers/seed.ts";
 import {
   CLEF_MODEL, CLEF_SORTER_DAILY_CAP, CLEF_MAX_INPUT_CHARS, CLEF_REPORT_THRESHOLDS, CLEF_SORTER_VERSION,
-  runClefSort, scheduleClefSort, tooShortToSort,
+  hasQuotedText, runClefSort, scheduleClefSort, tooShortToSort,
 } from "../api/ai/clef-sorter.ts";
 
 type AiInput = {
@@ -234,12 +234,12 @@ test("scheduleClefSort hands the work to waitUntil and never throws", async () =
   assert.equal(scheduleClefSort(env, null, { kind: "post", id: postId }), null);
 });
 
-test("tiny messages are skipped before any write or call, unless they carry a link", async () => {
-  // Under 10 meaningful characters (emoji, :shortcodes: and spaces don't count).
-  for (const text of ["lol", "ok 👍", "💀💀💀💀💀💀💀💀💀💀💀", ":3 :smile: :heart:", "  hi there  "]) {
+test("tiny messages are skipped before any write or call, unless they carry a link or two words", async () => {
+  // Under 10 meaningful characters (emoji, :shortcodes: and spaces don't count) and one word at most.
+  for (const text of ["lol", "ok 👍", "💀💀💀💀💀💀💀💀💀💀💀", ":3 :smile: :heart:", "  lmao!!!  ", "x y z"]) {
     assert.equal(tooShortToSort(text), true, text);
   }
-  for (const text of ["bit.ly/x", "t.me/abc", "https://a.b", "www.x.shop", "this one is long enough"]) {
+  for (const text of ["bit.ly/x", "t.me/abc", "https://a.b", "www.x.shop", "this one is long enough", "kys loser", "die loser", "  hi there  "]) {
     assert.equal(tooShortToSort(text), false, text);
   }
   switchOn("clef-sorter", "wempogpt");
@@ -247,4 +247,19 @@ test("tiny messages are skipped before any write or call, unless they carry a li
   assert.equal(await runClefSort(env, null, { kind: "post", id: postId }), "too-short");
   assert.equal(calls.length, 0);
   assert.equal(sortRow(postId), undefined);
+});
+
+test("a report on a post with quoted text says so, and the text is still scored", async () => {
+  assert.equal(hasQuotedText('they said "you are worthless" to me'), true);
+  assert.equal(hasQuotedText("\u201cgo away\u201d is what I got"), true);
+  assert.equal(hasQuotedText("> you are worthless\nis this allowed?"), true);
+  assert.equal(hasQuotedText("you are worthless, leave"), false);
+  switchOn("clef-sorter", "wempogpt");
+  useModel(answer({ fine: 0.05, spam: 0.01, abuse: 0.94 }));
+  const quotedPost = seedPost(db, { authorId: member, body: 'someone DMed me "you are worthless, leave the forum" and I want it gone' });
+  assert.equal(await runClefSort(env, null, { kind: "post", id: quotedPost }), "reported");
+  assert.match(String(reports(quotedPost)[0]?.reason), /contains quoted text, check who said it$/);
+  const plainPost = seedPost(db, { authorId: member, body: "you are worthless, leave the forum and never come back" });
+  assert.equal(await runClefSort(env, null, { kind: "post", id: plainPost }), "reported");
+  assert.doesNotMatch(String(reports(plainPost)[0]?.reason), /quoted/);
 });

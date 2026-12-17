@@ -33,7 +33,7 @@ import { forumDb } from "./core/forum-db.ts";
 import { readSession } from "./core/auth.ts";
 import { blockPairExists } from "./core/blocks.ts";
 import { nowSeconds } from "./core/crypto.ts";
-import { edgeCachedText, EDGE_TEXT_TTL_SECONDS } from "./core/edge-cache.ts";
+import { edgeCachedGuestText, EDGE_TEXT_TTL_SECONDS } from "./core/edge-cache.ts";
 import { HttpError, json, rateLimit } from "./core/http.ts";
 import { profileHiddenFrom } from "./core/hidden-profile.ts";
 import { publicRole } from "./core/roles.ts";
@@ -107,7 +107,7 @@ async function publicPostCount(env: Env, request: Request | null, id: number): P
     ).bind(id, POST_COUNT_CAP).first<{ n: number }>();
     return String(Number(row?.n ?? 0));
   };
-  const text = request ? await edgeCachedText(request, "/user-card-count/" + id, build, EDGE_TEXT_TTL_SECONDS) : await build();
+  const text = request ? await edgeCachedGuestText(request, env, "/user-card-count/" + id, build, EDGE_TEXT_TTL_SECONDS) : await build();
   const n = Number(text);
   return Number.isFinite(n) && n >= 0 ? Math.min(n, POST_COUNT_CAP) : 0;
 }

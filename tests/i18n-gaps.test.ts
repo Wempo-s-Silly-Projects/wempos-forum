@@ -102,7 +102,8 @@ test("the worker's /api responses carry the code (404 post, 429 limiter)", async
 
 test("worker.ts routes /api errors through codedErrorReply, /mcp keeps the vendor reply", () => {
   const worker = read("worker.ts");
-  assert.match(worker, /return codedErrorReply\(error, "forum request failed:"\)/);
+  // The RFC 9457 negotiation wraps the reply; codedErrorReply still builds it.
+  assert.match(worker, /return (?:negotiateApiError\(request, )?codedErrorReply\(error, "forum request failed:"\)/);
   assert.match(worker, /return errorReply\(error, "MCP request failed:"\)/);
 });
 
