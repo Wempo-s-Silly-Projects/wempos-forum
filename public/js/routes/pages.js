@@ -37,6 +37,7 @@ import { HASHTAGS_MODULE } from "../markdown.js";
 import { createAboutPage } from "../about.js";
 import { createMcpSetupPage } from "../mcp-setup.js";
 import { USER_DIRECTORY_MODULE, createAllMembersLink, createUserDirectory, directoryApiPath, directoryPagePath } from "../user-directory.js";
+import { cleanFilterQuery, createFilterPage, filterApiPath, filterPagePath } from "../list-filter.js";
 import { createPublishedPage, publishedPageApiPath, readPublishedPage } from "../published-pages.js";
                                              
 
@@ -101,6 +102,17 @@ async function renderUsersRoute(route            , context         , version    
   const main = mainContent();
   addHeading(main, t("app.pageUsers"), 2);
   main.append(createUserDirectory(document, data, currentLocale()));
+}
+
+// Filter query language (/filter, A28): the worker already 404s the page
+// while the module is off.
+async function renderFilterRoute(route                                     , context         , version        )                {
+  const query = { q: cleanFilterQuery(route.query), page: Number(route.page) || 0 };
+  const data = await api         (filterApiPath(query));
+  if (version !== state.renderVersion) return;
+  const main = mainContent();
+  addHeading(main, t("app.pageFilter"), 2);
+  main.append(createFilterPage(document, query, data, currentLocale()));
 }
 
 // MCP setup (/.well-known/mcp-setup): static, nothing to fetch.
@@ -185,6 +197,7 @@ async function submitSiteSearch(text           )                {
   state.router?.navigate(siteModuleOn("search") ? fullSearchPagePath(query) : searchPagePath(query));
 }
 export const FORM_HANDLERS = {
+  "list-filter": (form                 , text           ) => state.router?.navigate(filterPagePath({ q: cleanFilterQuery(text("q")), page: 0 })),
   "site-search": (form                 , text           ) => submitSiteSearch(text),
   "user-directory-search": (form                 , text           ) => state.router?.navigate(directoryPagePath({
     order: text("order"), period: text("period"), page: 0, name: text("name"),
@@ -202,4 +215,4 @@ export const ACTIONS = {
     "load-more-tag": (button             ) => loadMoreTag(button),
 };
 
-export { renderRulesRoute, renderAboutRoute, renderUsersRoute, renderPublishedPageRoute, renderMcpSetupRoute, renderLeaderboardRoute, renderTagsRoute, renderTagRoute };
+export { renderRulesRoute, renderAboutRoute, renderUsersRoute, renderFilterRoute, renderPublishedPageRoute, renderMcpSetupRoute, renderLeaderboardRoute, renderTagsRoute, renderTagRoute };

@@ -59,7 +59,7 @@ export const searchFilters = (params: URLSearchParams): { since?: string; sort?:
 export const ROUTE_NAMES = Object.freeze([
   "setup", "home", "admin", "notifications", "bookmarks", "category", "mine", "leaderboard",
   "rules", "join", "tags", "tag", "signin", "post", "profile", "search", "settings", "full-search",
-  "about", "mcp-setup", "users", "published-page", "not-found",
+  "about", "mcp-setup", "users", "filter", "published-page", "not-found",
 ]);
 
 // Page routes a module owns: route name → module id (docs/modules.md). While
@@ -69,7 +69,7 @@ export const ROUTE_NAMES = Object.freeze([
 // and /about is the about module (Discourse-parity D12).
 // /users is the member directory module (D4).
 // /pub/<slug> is a published page (A27, module page-publishing).
-export const MODULE_ROUTES = Object.freeze({ "full-search": "search", about: "about", users: "user-directory", "published-page": "page-publishing" });
+export const MODULE_ROUTES = Object.freeze({ "full-search": "search", about: "about", users: "user-directory", filter: "list-filter", "published-page": "page-publishing" });
 export const routeModuleId = (name: string): string | null => (Object.hasOwn(MODULE_ROUTES, name) ? MODULE_ROUTES[name as keyof typeof MODULE_ROUTES] : null);
 
 export const MCP_SETUP_PATH = "/.well-known/mcp-setup";
@@ -134,6 +134,12 @@ export const routeForPath = (pathname: string, search = ""): AppRoute => {
   if (pathname === "/about") return { name: "about" };
   // The member directory (D4): /users?order=&period=&page=&name=.
   if (pathname === "/users") return directoryRoute(search);
+  // The filter query language (A28, module list-filter): /filter?q=&page=.
+  if (pathname === "/filter") {
+    const params = new URLSearchParams(search);
+    const page = params.get("page") ?? "";
+    return { name: "filter", query: (params.get("q") ?? "").trim().slice(0, 200), page: /^[1-9][0-9]{0,2}$/.test(page) ? Number(page) : 0 };
+  }
   // How to connect an AI app to /mcp (worker.ts lets this one /.well-known/
   // path through to the page shell; every other one stays a plain 404).
   if (pathname === MCP_SETUP_PATH) return { name: "mcp-setup" };

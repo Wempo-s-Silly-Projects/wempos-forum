@@ -328,6 +328,14 @@ export const MODULES: readonly ModuleEntry[] = Object.freeze([
     descriptionKey: "modules.desc.userDirectory", default: MODULE_OFF, client: true, optIn: true,
     paths: Object.freeze(["/api/user-directory"]),
   }),
+  // Discourse's /filter route (A28): a query language for the thread list
+  // (board:, by:, solved:, replies:, after:, before:, order:) at /filter
+  // (api/list-filter.ts, src/client/list-filter.ts). Public face only.
+  entry({
+    id: "list-filter", category: "posting", labelKey: "modules.label.listFilter",
+    descriptionKey: "modules.desc.listFilter", default: MODULE_OFF, client: true, optIn: true,
+    paths: Object.freeze(["/api/list-filter"]),
+  }),
   // Discourse's wiki posts (A6, core in Discourse): staff, or an author when
   // self_wiki_allowed_groups allows, mark a post as a wiki; then whoever
   // edit_wiki_post_allowed_groups names can edit it (api/wiki-posts.ts; the

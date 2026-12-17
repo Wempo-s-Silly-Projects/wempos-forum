@@ -160,6 +160,7 @@ const versionProbe = createVersionProbe({ api })                                
                                                 
                                                 
                                                 
+                                                 
                                                         
                                                    
                                                
@@ -250,6 +251,7 @@ function setRouteTitle(route          ) {
     rules: t("app.pageRules"),
     about: t("app.pageAbout"),
     users: t("app.pageUsers"),
+    filter: t("app.pageFilter"),
     "published-page": t("app.pagePublished"),
     "mcp-setup": t("app.pageMcpSetup"),
     tags: t("app.pageTags"),
@@ -419,7 +421,7 @@ async function renderRoute(route          )                {
   // the render function its ROUTE_OWNERS entry names is called.
   const {
     renderSetupRoute, renderSignInRoute, renderHomeRoute, renderSettingsRoute, renderMineRoute, renderLeaderboardRoute,
-    renderRulesRoute, renderAboutRoute, renderUsersRoute, renderPublishedPageRoute, renderMcpSetupRoute, renderTagsRoute, renderTagRoute, renderCategoryRoute, renderPostRoute,
+    renderRulesRoute, renderAboutRoute, renderUsersRoute, renderFilterRoute, renderPublishedPageRoute, renderMcpSetupRoute, renderTagsRoute, renderTagRoute, renderCategoryRoute, renderPostRoute,
     renderProfileRoute, renderAdminRoute, renderNotificationsRoute, renderBookmarksRoute,
     renderFullSearchRoute,
   } = (view ?? {})              ;
@@ -434,6 +436,7 @@ async function renderRoute(route          )                {
     rules: () => renderRulesRoute(context, version),
     about: () => renderAboutRoute(context, version),
     users: () => renderUsersRoute(route, context, version),
+    filter: () => renderFilterRoute(route, context, version),
     "published-page": () => renderPublishedPageRoute(route, version),
     "mcp-setup": () => renderMcpSetupRoute(),
     tags: () => renderTagsRoute(context, version),

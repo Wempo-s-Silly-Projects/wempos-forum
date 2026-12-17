@@ -68,7 +68,7 @@ const KNOWN_ROUTES = [
 // Routes of a default-off module (search, about): honest 404 while off
 // (tests/search-module.test.ts and tests/about.test.ts pin both states),
 // so not in the 200 list.
-const MODULE_ROUTES = ["/search", "/search?q=cats", "/about", "/users", "/pub/house-rules"];
+const MODULE_ROUTES = ["/search", "/search?q=cats", "/about", "/users", "/filter", "/pub/house-rules"];
 
 test("the route list covers every route name routeForPath can return", () => {
   const names = new Set([...KNOWN_ROUTES, ...MODULE_ROUTES].map((path) => {
