@@ -2,7 +2,7 @@ name = "wempos-forum-beta"
 main = "worker.mjs"
 upload_source_maps = true
 minify = true
-compatibility_date = "2026-10-13"
+compatibility_date = "2026-12-08"
 workers_dev = true
 # Workers Logs (free plan, 500 MB/day shared per account; ChatGPT + owner-delegated
 # pick 2026-12-17). Logs must stay structured and never carry secrets, PII or
