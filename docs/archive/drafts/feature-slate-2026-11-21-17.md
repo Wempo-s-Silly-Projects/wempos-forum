@@ -10,7 +10,7 @@ stored. Masking happens only at output: stored post text never changes.
 renderer: only spans that parseInline turns into spoilers get masked. The new
 `maskedExcerpt(text, max)` (markdown.js) masks **before** it cuts, so a
 spoiler split by a preview's character limit is already `▒▒▒`. The worker
-imports the same code through `api/core/spoilers.mjs` (a re-export, so
+imports the same code through `api/core/spoilers.ts` (a re-export, so
 client and server share one implementation; a test checks they are the same
 function).
 
@@ -23,16 +23,16 @@ or email senders (checked by grep).
 
 | # | Path | Where (file:line at 080e4cc) | Masked before | Fixed |
 |---|------|------------------------------|---------------|-------|
-| 1 | Feed reply snippets (server cut at 80) | api/posts-feed.mjs:75 `replySnippet` | n (client masked after the cut, so a split spoiler showed) | y → `maskedExcerpt` |
-| 2 | Notification previews (server cut at 80) | api/notifications.mjs:85 `postPreview` | partial (client trimmed a leftover `\|\|`) | y → `maskedExcerpt` |
+| 1 | Feed reply snippets (server cut at 80) | api/posts-feed.ts:75 `replySnippet` | n (client masked after the cut, so a split spoiler showed) | y → `maskedExcerpt` |
+| 2 | Notification previews (server cut at 80) | api/notifications.ts:85 `postPreview` | partial (client trimmed a leftover `\|\|`) | y → `maskedExcerpt` |
 | 3 | Public deletion archive (plain text) | api/archive.mjs:57, shown at public/js/routes/pages.js:102 | n | y → `maskSpoilers` server-side |
-| 4 | MCP search_posts / recent_posts / list_board | api/mcp.mjs:497-505 `shapePost` | n | y |
-| 5 | MCP get_post (full body + replies) | api/mcp.mjs:497-505 `shapePost` | n | y |
-| 6 | MCP list_mentions excerpt | api/mcp.mjs:692 `shapeMention` | n | y |
-| 7 | MCP lobby_read | api/mcp.mjs:731 | N/A (chat) | — |
-| 8 | Markdown home + board feeds (titles) | api/discovery.mjs:196-198 `titleOf` | n | y (mask, then first line, then cut) |
-| 9 | Markdown post page (title, body, replies) | api/discovery.mjs:186 `safeBody`, :244, :274 | n | y (`safeBody` masks first) |
-| 10 | Sitemap | api/discovery.mjs:299-318 | N/A (URLs + dates only) | — |
+| 4 | MCP search_posts / recent_posts / list_board | api/mcp.ts:497-505 `shapePost` | n | y |
+| 5 | MCP get_post (full body + replies) | api/mcp.ts:497-505 `shapePost` | n | y |
+| 6 | MCP list_mentions excerpt | api/mcp.ts:692 `shapeMention` | n | y |
+| 7 | MCP lobby_read | api/mcp.ts:731 | N/A (chat) | — |
+| 8 | Markdown home + board feeds (titles) | api/discovery.ts:196-198 `titleOf` | n | y (mask, then first line, then cut) |
+| 9 | Markdown post page (title, body, replies) | api/discovery.ts:186 `safeBody`, :244, :274 | n | y (`safeBody` masks first) |
+| 10 | Sitemap | api/discovery.ts:299-318 | N/A (URLs + dates only) | — |
 | 11 | Bot's own context | reads through MCP (#4-#6) | n | y (via #4-#6) |
 | 12 | Feed reply snippet display | public/js/render.js:183 | y (now gets pre-masked text) | — |
 | 13 | "In reply to" parent context | public/js/render.js:293 | y | — |
@@ -45,7 +45,7 @@ or email senders (checked by grep).
 | 20 | Read aloud | public/js/read-aloud.js:42 | y | — |
 | 21 | WebMCP search excerpts | public/js/webmcp.js:51 | n | y → `maskedExcerpt` |
 | 22 | Page title | public/js/app.js:190 | N/A (no post text) | — |
-| 23 | DM / group / lobby previews | api/chat.mjs:317, api/dm-groups.mjs:158, chat-widget-threads.js:184 | N/A (chat) | — |
+| 23 | DM / group / lobby previews | api/chat.ts:317, api/dm-groups.ts:158, chat-widget-threads.js:184 | N/A (chat) | — |
 | 24 | Staff desk (reports, member peek, appeals, admin queue) | desk/reports.js:41, desk/member-tools.js:61, desk/appeals.js:43, routes/admin.js:310 | N/A: staff see raw text to moderate | — |
 
 **Counts:** 24 paths in total. 5 are N/A (#7, #10, #22, #23, #24), so 19

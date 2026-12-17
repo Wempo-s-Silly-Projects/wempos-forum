@@ -23,15 +23,15 @@
 // ceiling at that size. listRootPosts used to accept an `options.limit` no
 // caller passed; the reply-count rollup binds 2n+11 values for a blocking
 // member, so any n >= 45 would 500 the feed on D1. The option is gone, the
-// page size lives in constants.mjs, and the worst case is measured by
+// page size lives in constants.ts, and the worst case is measured by
 // spying on every bind() a real signed-in feed read issues.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { makeEnv } from "./helpers/d1.mjs";
 import { call, forgeSession, now, seedPost, seedUser } from "./helpers/seed.mjs";
-import { D1_MAX_BOUND_PARAMS, FEED_PAGE_SIZE } from "../constants.mjs";
-import { listRootPosts, replyCountsBinds } from "../api/posts-feed.mjs";
+import { D1_MAX_BOUND_PARAMS, FEED_PAGE_SIZE } from "../constants.ts";
+import { listRootPosts, replyCountsBinds } from "../api/posts-feed.ts";
 
 const EXTRA_ROOTS = 5;
 
@@ -164,7 +164,7 @@ test("Suggestions (score sort, both pages, unanswered) bind < 100 params", async
 });
 
 test("posts-feed.mjs has no options.limit and no bare page-size literals", () => {
-  const source = readFileSync(new URL("../api/posts-feed.mjs", import.meta.url), "utf8");
+  const source = readFileSync(new URL("../api/posts-feed.ts", import.meta.url), "utf8");
   assert.doesNotMatch(source, /options\.limit/);
   assert.doesNotMatch(source, /LIMIT 21|slice\(0, 20\)|> 20;/);
   assert.match(source, /FEED_PAGE_SIZE/);
@@ -214,7 +214,7 @@ test("/api/tags/:slug/posts binds < 100 params at a full page for a blocking mem
     const worst = Math.max(...spied.counts);
     assert.ok(worst < D1_MAX_BOUND_PARAMS, path + " worst-case bind count " + worst);
   }
-  const source = readFileSync(new URL("../api/tags.mjs", import.meta.url), "utf8");
+  const source = readFileSync(new URL("../api/tags.ts", import.meta.url), "utf8");
   assert.match(source, /FEED_PAGE_SIZE \+ 1/);
   assert.doesNotMatch(source, /searchParams\.get\("limit"\)/);
 });

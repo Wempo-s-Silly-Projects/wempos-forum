@@ -7,7 +7,7 @@ when you're signed in, every page has a chat button in the bottom-right corner. 
 
 Who's Online is a separate small card in the bottom-left corner. it lists the members active right now, split into admins (owner and admins) and members with a count on each heading, and is hidden on narrow screens (640px and below). it shows up to 12 names, then "+N more".
 
-all of this lives in `api/chat.mjs`, `api/dm-groups.mjs` and `api/dm-images.mjs` (server), plus `public/js/chat-widget*.js`, `public/js/dm-extras.js`, `public/js/chat-mutes.js`, `public/js/who-online.js` and `public/js/who-online-groups.js` (browser). the tables come from migrations `0032_presence_chat.sql` and `0038_dm_unread_counters.sql`. migration `0059_forum_perf_indexes.sql` adds an index that makes the chat list and the unread counts faster to load.
+all of this lives in `api/chat.ts`, `api/dm-groups.ts` and `api/dm-images.ts` (server), plus `public/js/chat-widget*.js`, `public/js/dm-extras.js`, `public/js/chat-mutes.js`, `public/js/who-online.js` and `public/js/who-online-groups.js` (browser). the tables come from migrations `0032_presence_chat.sql` and `0038_dm_unread_counters.sql`. migration `0059_forum_perf_indexes.sql` adds an index that makes the chat list and the unread counts faster to load.
 
 ## Lobby
 

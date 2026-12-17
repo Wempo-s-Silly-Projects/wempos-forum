@@ -1,6 +1,6 @@
 ---
 name: wempos-forum-patterns
-description: "Use when working in the Wempo's Forum repo, especially before editing worker.mjs, api/*.mjs or public/js, placing tests, or writing commits — conventions measured from git history"
+description: "Use when working in the Wempo's Forum repo, especially before editing worker.ts, api/*.mjs or public/js, placing tests, or writing commits — conventions measured from git history"
 metadata:
   version: "1.3.0"
   source: local-git-analysis + session (re-verified 2026-11-21 at v5.0.0, 1107 commits)
@@ -13,14 +13,14 @@ metadata:
 - The owner also edits `main` in the GitHub web UI — always fetch and diff `HEAD..origin/main` before pushing (wempos-forum-owner-web-edits).
 
 ## Architecture
-- `worker.mjs`: single Workers entry. Order: `*.workers.dev` → 301 to `https://wempos-forum.com`; `/mcp`; discovery; `/api/*` → `routeApi` → `dispatch(API_HANDLERS, notFound)` (from `api/core/http-base.mjs`); everything else → `env.ASSETS` via `stampedAssetResponse` (HTML gets `<meta name="app-build">` + `no-store`).
+- `worker.ts`: single Workers entry. Order: `*.workers.dev` → 301 to `https://wempos-forum.com`; `/mcp`; discovery; `/api/*` → `routeApi` → `dispatch(API_HANDLERS, notFound)` (from `api/core/http-base.ts`); everything else → `env.ASSETS` via `stampedAssetResponse` (HTML gets `<meta name="app-build">` + `no-store`).
 - `api/*.mjs`: one feature per module exporting `handleXRoutes(request, env, url, path, method, ctx)` that returns `null`/`undefined` when the path isn't its own; register it in `API_HANDLERS`.
 - `api/core/*.mjs`: shared primitives (auth, http, crypto, passwords, visibility, blocks, shapers, spoilers, cursors, `http-base.mjs`, `db.mjs`). `api/vendor/` was folded into `api/core/` on 2026-12-16.
 - `public/js`: vanilla ES modules, no bundler; one `api()` fetch wrapper in `public/js/api.js` (fetch only, XHR banned). Strings via `t()` from `i18n.js`, locales in `public/locales/*.json` (21).
 - Every source file carries the 17-line AGPLv3 header (`//` JS, `/* */` CSS); `tests/license-headers.test.mjs` enforces it.
 
 ## Client laws (each pinned by a test)
-- **Spoiler masking**: every preview/excerpt/snippet/title surface goes through `maskedExcerpt(text, max)` (masks BEFORE cutting) or `maskSpoilers` (`public/js/markdown.js`; worker re-exports via `api/core/spoilers.mjs`). Sweep: `tests/wave17-spoiler-paths.test.mjs`; allow-list only with a reason in `NOT_A_SPOILER_SURFACE`.
+- **Spoiler masking**: every preview/excerpt/snippet/title surface goes through `maskedExcerpt(text, max)` (masks BEFORE cutting) or `maskSpoilers` (`public/js/markdown.js`; worker re-exports via `api/core/spoilers.ts`). Sweep: `tests/wave17-spoiler-paths.test.mjs`; allow-list only with a reason in `NOT_A_SPOILER_SURFACE`.
 - **Account-scoped localStorage**: per-member keys carry `:u<id>` and read/write nothing until the id is known. Every new key family registers a `clearAll…()` in `wipeAccountLocalData()` (`public/js/routes/account-nav.js`, runs in a `finally`). Device prefs (theme, text size, locale) stay out. Sweep: `tests/wave27-storage-wipe-sweep.test.mjs`.
 - **IME guard**: any Enter/Tab keydown that sends/submits/picks bails first on `isImeComposing(event)` (`public/js/focus-utils.js`).
 - **modulepreload**: a new module on the boot/feed/thread chain gets a `<link rel="modulepreload">` in `public/index.html`; `tests/load-path.test.mjs` fails on a missing file, dead hint or unresolved import.
@@ -28,11 +28,11 @@ metadata:
 - Page-view-only features (jumps, folds, toggles) touch no storage or `api()`; pin with a `doesNotMatch(/localStorage|sessionStorage|api\(/)` source test.
 
 ## Server laws (each pinned by a test)
-- **Visibility**: every non-staff read obeys wempos-forum-visibility-law (`api/core/visibility.mjs`).
-- **Writes**: `requireUser` (→ `requireCsrf` → `assertSameOrigin` + `X-CSRF-Token`) then `assertNotBanned`, `rateLimit`, word filter, caps from root `constants.mjs`.
+- **Visibility**: every non-staff read obeys wempos-forum-visibility-law (`api/core/visibility.ts`).
+- **Writes**: `requireUser` (→ `requireCsrf` → `assertSameOrigin` + `X-CSRF-Token`) then `assertNotBanned`, `rateLimit`, word filter, caps from root `constants.ts`.
 - **Feed page size**: every feed variant pages by `FEED_PAGE_SIZE` (20), no caller-supplied limit; binds stay < `D1_MAX_BOUND_PARAMS` (100) — worst today is the reply-count rollup at `2*FEED_PAGE_SIZE+11` = 51 (`tests/wave32-feed-page-size.test.mjs`). Chunk IN-lists before raising the page size.
-- **Feed cursors**: anchored, length-bounded regexes in `api/core/db.mjs` (imported by `api/posts-feed.mjs`); `mine`/`unanswered` params `/^[01]$/` (the Unanswered client view was removed in v5.0.0; the server param remains). Keep `tests/wave35-feed-cursor-fuzz.test.mjs` green (200/400 only, < 100 binds, no hidden/banned/blocked root).
-- **Client checks are advisory; the server enforces** (byte ceiling, 10 MiB/file, magic-byte sniff, metadata strip, 3-attachment cap via `assertAttachmentRoom` in `api/attachments.mjs`).
+- **Feed cursors**: anchored, length-bounded regexes in `api/core/db.ts` (imported by `api/posts-feed.ts`); `mine`/`unanswered` params `/^[01]$/` (the Unanswered client view was removed in v5.0.0; the server param remains). Keep `tests/wave35-feed-cursor-fuzz.test.mjs` green (200/400 only, < 100 binds, no hidden/banned/blocked root).
+- **Client checks are advisory; the server enforces** (byte ceiling, 10 MiB/file, magic-byte sniff, metadata strip, 3-attachment cap via `assertAttachmentRoom` in `api/attachments.ts`).
 - **Migrations**: CREATE-only, next number = one above the highest number in `migrations/` AND in the remote `d1_migrations` ledger names; never reuse a ledger name (see wempos-forum-ritual); remote only via the ritual.
 
 ## Testing

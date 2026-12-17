@@ -29,16 +29,16 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
-import worker from "../worker.mjs";
-import * as constants from "../constants.mjs";
+import worker from "../worker.ts";
+import * as constants from "../constants.ts";
 import { makeEnv } from "./helpers/d1.mjs";
 import { forgeSession, seedUser } from "./helpers/seed.mjs";
 import { FakeNode, findByClass, makeFakeDocument } from "./helpers/fake-dom.mjs";
-import { secureResponse } from "../api/core/http.mjs";
+import { secureResponse } from "../api/core/http.ts";
 import { ROUTE_NAMES, routeForPath } from "../public/js/router.js";
 import {
   bucketIndex, p75FromBuckets, vitalsBand, validateVitalsBeacon,
-} from "../api/vitals.mjs";
+} from "../api/vitals.ts";
 import {
   VITALS_ENDPOINT, VITALS_METRICS, VITALS_ROUTES, WEB_VITALS_SRC,
   routeTemplate, sendVitals, startVitals, vitalsAllowed, vitalsBody,
@@ -95,7 +95,7 @@ async function signedIn(env, role) {
 
 // ---------------------------------------------------------------- constants
 
-test("caps live in root constants.mjs and every band threshold is a bucket edge", () => {
+test("caps live in root constants.ts and every band threshold is a bucket edge", () => {
   assert.deepEqual(constants.VITALS_METRICS, ["LCP", "INP", "CLS", "FCP", "TTFB"]);
   assert.equal(constants.VITALS_RETENTION_DAYS, 90);
   assert.ok(constants.VITALS_MAX_BODY_BYTES > 0 && constants.VITALS_MAX_BODY_BYTES <= 1024);

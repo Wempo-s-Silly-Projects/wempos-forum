@@ -20,12 +20,12 @@
 
 // Test harness: a tiny D1-compatible adapter over node:sqlite (a REAL SQL
 // referee), a migrations loader, and makeEnv() — the env bindings the worker
-// touches (FORUM_DB, the rate-limiter map from constants.mjs, secrets, ASSETS).
+// touches (FORUM_DB, the rate-limiter map from constants.ts, secrets, ASSETS).
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
-import { RATE_LIMIT_BINDINGS } from "../../constants.mjs";
+import { RATE_LIMIT_BINDINGS } from "../../constants.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 export const MIGRATIONS_DIR = join(ROOT, "migrations");
@@ -186,7 +186,7 @@ export function loadSchema() {
   return { sqlite, db: new D1Database(sqlite), skipped, files };
 }
 
-// Limiter shape api/core/http-base.mjs rateLimit expects: env[binding].limit({key})
+// Limiter shape api/core/http-base.ts rateLimit expects: env[binding].limit({key})
 // resolving { success }. Calls are recorded for assertions.
 export function makeLimiters(success = true) {
   const calls = [];

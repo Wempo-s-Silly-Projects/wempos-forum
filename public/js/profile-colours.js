@@ -35,7 +35,7 @@ import { pinVendorElement } from "./vendor-cdn.js";
 
 extend([a11yPlugin]);
 
-// Mirrors constants.mjs PROFILE_CONTRAST_MIN (pinned equal by the tests).
+// Mirrors constants.ts PROFILE_CONTRAST_MIN (pinned equal by the tests).
 export const PROFILE_CONTRAST_MIN = 4.5;
 // The --paper token of each theme in styles.css (pinned by the tests).
 export const THEME_SURFACES = Object.freeze({ light: "#fffaf0", dark: "#1d2836" });

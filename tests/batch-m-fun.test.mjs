@@ -28,7 +28,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import * as constants from "../constants.mjs";
+import * as constants from "../constants.ts";
 import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.mjs";
 import { vendorLicense, vendorPin, vendorUrl } from "../public/js/vendor-cdn.js";
 
@@ -194,7 +194,7 @@ test("fun modules only name /js/vendor/ paths, each pinned in vendor-cdn.js (no 
   assert.equal(vendorUrl(loader.ZZFX_MODULE), "https://cdn.jsdelivr.net/npm/zzfx@1.4.0/ZzFX.js");
 });
 
-test("the caps live in constants.mjs and the client mirrors them exactly", () => {
+test("the caps live in constants.ts and the client mirrors them exactly", () => {
   assert.equal(constants.FUN_CONFETTI_PARTICLES, 120);
   assert.equal(constants.FUN_GRAVITY_BODIES_MAX, 24);
   assert.equal(constants.FUN_SKETCH_SIZE_PX, 480);
@@ -597,7 +597,7 @@ test("every fun.* key is one contiguous block in en.json and present in every lo
 });
 
 test("the CSP and Permissions-Policy are unchanged (no camera, no new origins)", () => {
-  const http = read("api/core/http-base.mjs");
+  const http = read("api/core/http-base.ts");
   assert.match(http, /"Permissions-Policy", "camera=\(\), microphone=\(\), geolocation=\(\)"/);
   assert.match(http, /script-src 'self' https:\/\/challenges\.cloudflare\.com; style-src 'self'; /);
 });

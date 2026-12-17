@@ -29,8 +29,8 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import * as constants from "../constants.mjs";
-import { forumDocumentSecurityHeaders } from "../api/core/http.mjs";
+import * as constants from "../constants.ts";
+import { forumDocumentSecurityHeaders } from "../api/core/http.ts";
 import {
   SELF_HOSTED_VENDOR, VENDOR_CDN_BASE, VENDOR_PINS, pinVendorElement, vendorImportMap, vendorPin, vendorUrl,
 } from "../public/js/vendor-cdn.js";

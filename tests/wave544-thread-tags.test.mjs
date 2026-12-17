@@ -30,8 +30,8 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { makeEnv, makeLimiters } from "./helpers/d1.mjs";
 import { call, forgeSession, now, seedBan, seedPost, seedUser } from "./helpers/seed.mjs";
-import { FEED_PAGE_SIZE } from "../constants.mjs";
-import { TAG_LABEL_MAX, TAG_SLUG_PATTERN, TAG_TOTAL_MAX, THREAD_TAG_MAX } from "../api/tags.mjs";
+import { FEED_PAGE_SIZE } from "../constants.ts";
+import { TAG_LABEL_MAX, TAG_SLUG_PATTERN, TAG_TOTAL_MAX, THREAD_TAG_MAX } from "../api/tags.ts";
 
 async function world(overrides = {}) {
   const env = makeEnv(overrides);

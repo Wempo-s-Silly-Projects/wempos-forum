@@ -25,13 +25,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
-import worker from "../worker.mjs";
+import worker from "../worker.ts";
 import { makeEnv } from "./helpers/d1.mjs";
 import { call, forgeSession, now, seedUser } from "./helpers/seed.mjs";
 import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.mjs";
 import {
   BRANDING_DEFAULTS, BRANDING_LIMITS, readBranding,
-} from "../api/branding.mjs";
+} from "../api/branding.ts";
 import {
   DEFAULT_SITE_NAME, LOCALES, createTranslator, readBrand, translateStatic,
 } from "../public/js/i18n.js";

@@ -19,7 +19,7 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // Post notices (Discourse-parity A9; opt-in module "post-notices"). The
-// server decides who sees which notice (api/post-notices.mjs); this only
+// server decides who sees which notice (api/post-notices.ts); this only
 // paints the one it sent, as plain text, above the post body. Staff get a
 // "notice" control that writes or clears a custom one. Never markup.
 import { t } from "./i18n.js";

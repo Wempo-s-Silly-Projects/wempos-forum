@@ -28,8 +28,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { makeEnv, makeLimiters } from "./helpers/d1.mjs";
 import { call, forgeSession, now, seedBan, seedPost, seedUser } from "./helpers/seed.mjs";
-import { normalizeStatusEmoji, statusExpiresAt, STATUS_EXPIRIES } from "../api/user-status.mjs";
-import { POLL_DEADLINE_MAX_SECONDS, POLL_DEADLINE_MIN_SECONDS } from "../api/polls.mjs";
+import { normalizeStatusEmoji, statusExpiresAt, STATUS_EXPIRIES } from "../api/user-status.ts";
+import { POLL_DEADLINE_MAX_SECONDS, POLL_DEADLINE_MIN_SECONDS } from "../api/polls.ts";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const MIGRATION = "migrations/0066_profile_extras.sql";

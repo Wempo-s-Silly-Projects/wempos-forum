@@ -30,14 +30,14 @@ import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import vm from "node:vm";
-import * as constants from "../constants.mjs";
+import * as constants from "../constants.ts";
 import {
   CODE_HIGHLIGHT_MAX_CHARS, CODE_LINE_NUMBERS_MIN_LINES, PRISM_CONFIG_SRC, PRISM_SRC,
   codeBlockPlan, codeLanguageClass, createCodeHighlighter, prismKnowsLanguage,
 } from "../public/js/code-highlight.js";
 import { createCopyCodeButton } from "../public/js/copy-code.js";
 import { renderBodyBlocks } from "../public/js/render.js";
-import { secureResponse } from "../api/core/http.mjs";
+import { secureResponse } from "../api/core/http.ts";
 import { FakeNode, findByClass, makeFakeDocument } from "./helpers/fake-dom.mjs";
 
 const ROOT = new URL("../", import.meta.url);
@@ -75,7 +75,7 @@ test("no Prism stylesheet ships under public/ (our scoped theme lives in styles.
 
 // ---------------------------------------------------------------- constants
 
-test("the two new constants live in root constants.mjs and the client mirrors them exactly", () => {
+test("the two new constants live in root constants.ts and the client mirrors them exactly", () => {
   assert.equal(constants.CODE_LINE_NUMBERS_MIN_LINES, 5);
   assert.equal(constants.CODE_HIGHLIGHT_MAX_CHARS, 20000);
   assert.equal(CODE_LINE_NUMBERS_MIN_LINES, constants.CODE_LINE_NUMBERS_MIN_LINES);

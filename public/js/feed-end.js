@@ -27,7 +27,7 @@ import { jumpToNode } from "./focus-utils.js";
 // heading, so a long scroll has a clear finish and a one-press way back.
 // Page-view only: nothing is stored or requested.
 
-// Mirrors constants.mjs FEED_PAGE_SIZE (pinned equal by the wave-35 test).
+// Mirrors constants.ts FEED_PAGE_SIZE (pinned equal by the wave-35 test).
 export const FEED_END_PAGE_SIZE = 20;
 
 // True for a non-empty final page: short, or full with no further cursor.

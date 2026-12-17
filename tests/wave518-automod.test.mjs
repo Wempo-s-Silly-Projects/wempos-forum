@@ -30,7 +30,7 @@ import { call, forgeSession, now, seedBan, seedPost, seedUser } from "./helpers/
 import {
   AUTOMOD_MAX_BAN_HOURS, AUTOMOD_NIGHTLY_BATCH_SIZE, AUTOMOD_QUEUE_MAX,
   runWemposClaudeAutoModReview, runWemposClaudeNightlyAutoMod,
-} from "../api/automod.mjs";
+} from "../api/automod.ts";
 
 // Obviously fake key — never a real one.
 const FAKE_KEY = "fake-automod-key-for-tests-only-0000";

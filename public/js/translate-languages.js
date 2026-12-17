@@ -22,7 +22,7 @@
 // knows (ISO 639-1 where it has one), from the model card
 // (github.com/facebookresearch/fairseq/tree/main/examples/m2m_100, checked
 // 2026-12-15). Pure and shared: the browser (post-translate.js) and the
-// worker (api/post-translations.mjs) import this one list.
+// worker (api/post-translations.ts) import this one list.
 export const TRANSLATION_LANGUAGES = Object.freeze(new Set([
   "af", "am", "ar", "ast", "az", "ba", "be", "bg", "bn", "br", "bs", "ca", "ceb", "cs", "cy", "da", "de",
   "el", "en", "es", "et", "fa", "ff", "fi", "fr", "fy", "ga", "gd", "gl", "gu", "ha", "he", "hi", "hr",

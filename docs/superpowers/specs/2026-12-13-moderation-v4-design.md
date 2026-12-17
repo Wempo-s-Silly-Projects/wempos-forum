@@ -63,7 +63,7 @@ treat the same behaviour the same way. v4 rewrites moderation around **cases**
 - Cloudflare D1 only (no KV); vanilla ES modules; no `innerHTML`; every
   string translated in all locale files; AGPL headers; never touch
   `api/vendor/*`.
-- The visibility law (`api/core/visibility.mjs`, `ACTIVE_BAN_SQL`) reads the
+- The visibility law (`api/core/visibility.ts`, `ACTIVE_BAN_SQL`) reads the
   `bans` table. An active ban hides all of that member's content at read
   time. v4 must keep `bans` as the enforcement row so that law keeps working.
 - Production schema/data changes only under the full NAME-PRESENCE ritual:
@@ -71,7 +71,7 @@ treat the same behaviour the same way. v4 rewrites moderation around **cases**
   (see "Launch-day reset").
 - Migration numbers: PR #61 takes `0099`; v4 starts at `0100` (renumber if
   merge order changes).
-- Staff = admin or owner (`api/core/roles.mjs`). Staff cannot be the target
+- Staff = admin or owner (`api/core/roles.ts`). Staff cannot be the target
   of a case (demote first).
 - The ban screen is session-less (banned members have no session); appeals
   from it prove identity with username + password, as today.
@@ -163,8 +163,8 @@ restriction lifts only when the last active hold is released.
   target.
 - **Every** path that hides or clears content writes its hold in the same
   `db.batch` as the change: the case flow, the desk's existing Hide, the
-  report-queue hide (`api/reports.mjs`), the bulk member hide
-  (`api/mod-tools.mjs`), AutoMod hides (`api/automod.mjs`), and any
+  report-queue hide (`api/reports.ts`), the bulk member hide
+  (`api/mod-tools.ts`), AutoMod hides (`api/automod.ts`), and any
   WemposClaude post action authorised in #61 or later. A path that hides
   without writing a hold fails review; a test sweeps for `visibility =
   'hidden'` writes without one. Hiding something already hidden still
@@ -212,11 +212,11 @@ Ban-id watermark guarantee (verified 2026-12-13, not assumed):
   AUTOINCREMENT, SQLite gives each new row an id greater than every id the
   table has *ever* used, tracked in `sqlite_sequence`, so a deleted id is
   never reused (sqlite.org/autoinc.html).
-- Deletes do happen: account deletion (`api/profiles.mjs`) and
+- Deletes do happen: account deletion (`api/profiles.ts`) and
   `users ON DELETE CASCADE`. Checked on a database built from every
   migration: insert ids 1 to 3, delete id 3 and its user, insert again:
   the new ban gets id 4 and `sqlite_sequence` reads 4. No reuse.
-- The only insert path (`api/bans.mjs`, `applyUserBan`) never supplies an
+- The only insert path (`api/bans.ts`, `applyUserBan`) never supplies an
   explicit id; v4's case write path must do the same.
 - Caveat: a future migration that rebuilds `bans` without carrying its
   `sqlite_sequence` row, or a hand write to `sqlite_sequence`, would break
@@ -458,7 +458,7 @@ Recovery (written into the ritual before the run, not improvised):
 - **AutoMod runner protocol.** AutoMod's rules live in a separate local
   runner that polls `/api/automod/queue` and POSTs
   `{type, id, action: hide|ban|report, reason, ban_hours}`
-  (`api/automod.mjs`). v4 keeps that contract working unchanged and adds
+  (`api/automod.ts`). v4 keeps that contract working unchanged and adds
   optional `category`, `severity` and `suggested_hours` fields. Defaults
   when they're missing (old runner): category `other`; severity from
   `ban_hours` (none → light, ≤ 24h → moderate, longer → severe); length
@@ -509,7 +509,7 @@ Recovery (written into the ritual before the run, not improvised):
   removal: posts and replies are hidden (visibility `hidden`) with a hold,
   profile fields (bio, status, custom CSS) are cleared with a hold, and
   lobby, wall and group-DM messages are removed the way staff remove them
-  today (a hard delete, e.g. `api/chat.mjs`). A deleted message can't be
+  today (a hard delete, e.g. `api/chat.ts`). A deleted message can't be
   recreated, so its effect is recorded as `not_restorable`. The case keeps
   the snapshot, visible only to staff (and to the member concerned, in their
   own notice). An overturn or approved appeal reports explicitly, on the

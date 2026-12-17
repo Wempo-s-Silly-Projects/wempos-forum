@@ -23,7 +23,7 @@
 // <audio> element Plyr skins, so seeking on either stays in sync. The strip
 // is aria-hidden: Plyr's seek slider is the keyboard and screen-reader
 // control, the waveform a pointer shortcut onto the same timeline. Its one
-// shadow <style> is admitted by a CSP hash (constants.mjs).
+// shadow <style> is admitted by a CSP hash (constants.ts).
 export const WAVESURFER_SRC = "/js/vendor/wavesurfer.esm.js";
 export const WAVEFORM_HEIGHT = 56;
 

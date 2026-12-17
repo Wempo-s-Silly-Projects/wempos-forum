@@ -31,9 +31,9 @@ Keep these files when you strip a gag:
 
 | File | Role |
 |---|---|
-| `api/saturday-fools.mjs` | Env mode, owner switch, shell meta, `/api/admin/saturday-fools` |
-| `constants.mjs` (`SATURDAY_FOOLS_*`) | Modes, default, settings key |
-| `worker.mjs` (`saturday-fools` meta) | Stamps the meta into the shell |
+| `api/saturday-fools.ts` | Env mode, owner switch, shell meta, `/api/admin/saturday-fools` |
+| `constants.ts` (`SATURDAY_FOOLS_*`) | Modes, default, settings key |
+| `worker.ts` (`saturday-fools` meta) | Stamps the meta into the shell |
 | `public/js/fun-gate.js` | Lazy seam: meta on + local Saturday → import |
 | `public/js/fun/saturday-fools.js` | Dated pick, midnight auto-off, reduced motion, banner |
 | `public/js/fun/saturday-fools/helpers.js` | Accessibility + CSP helpers for gags |

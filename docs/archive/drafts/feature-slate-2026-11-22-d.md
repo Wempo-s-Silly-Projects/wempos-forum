@@ -17,7 +17,7 @@ Plugins (16): line-numbers, show-invisibles, custom-class, file-highlight, show-
   CSP is unchanged.
 - Scope: fenced blocks in post bodies, chat and DM bodies. Inline `code` stays plain.
 - Language class: the renderer sanitises the fence info string to `[\w-]{1,32}`; anything else becomes `language-none`. Autoloader can therefore only request `/js/vendor/components/prism-[\w-]+.min.js` (same-origin; 404 for unknown names, since every language is bundled).
-- Line numbers: class `line-numbers` only on blocks with at least `CODE_LINE_NUMBERS_MIN_LINES` (new constant, 5, root `constants.mjs`) lines.
+- Line numbers: class `line-numbers` only on blocks with at least `CODE_LINE_NUMBERS_MIN_LINES` (new constant, 5, root `constants.ts`) lines.
 - Size cap: blocks over `CODE_HIGHLIGHT_MAX_CHARS` (new constant, 20000) stay plain.
 - `copy-code.js` still copies plain `code.textContent`. Show Language rides the Prism toolbar; no Prism copy button.
 - Inline Color: its swatch is CSP-blocked, so hide `.inline-color-wrapper`; Previewers covers colour on hover.

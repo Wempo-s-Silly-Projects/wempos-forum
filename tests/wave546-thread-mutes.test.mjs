@@ -27,9 +27,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { makeEnv, makeLimiters } from "./helpers/d1.mjs";
 import { ORIGIN, call, forgeSession, now, seedPost, seedUser, sha256 } from "./helpers/seed.mjs";
-import { D1_MAX_BOUND_PARAMS } from "../constants.mjs";
-import { fanOutStatements, mutedThreadSql } from "../api/notifications.mjs";
-import { followerFanOutStatements, followThreadLabel } from "../api/follows.mjs";
+import { D1_MAX_BOUND_PARAMS } from "../constants.ts";
+import { fanOutStatements, mutedThreadSql } from "../api/notifications.ts";
+import { followerFanOutStatements, followThreadLabel } from "../api/follows.ts";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const MIGRATION = "migrations/0071_thread_mutes.sql";
@@ -264,8 +264,8 @@ test("not thread-scoped: a lobby @mention still reaches a member who muted threa
 test("the predicate binds nothing and every fan-out statement covers it, under D1_MAX_BOUND_PARAMS", async () => {
   assert.doesNotMatch(mutedThreadSql("n.user_id", "p.id"), /\?/);
   assert.match(mutedThreadSql("n.user_id", "p.id"), /thread_mutes/);
-  assert.match(read("api/notifications.mjs"), /insertNotificationSql[\s\S]{0,700}mutedThreadSql\("\?", "\?"\)/);
-  assert.match(read("api/follows.mjs"), /FANOUT_INSERT_SQL =[\s\S]{0,700}mutedThreadSql\("e\.follower_id", "p\.id"\)/);
+  assert.match(read("api/notifications.ts"), /insertNotificationSql[\s\S]{0,700}mutedThreadSql\("\?", "\?"\)/);
+  assert.match(read("api/follows.ts"), /FANOUT_INSERT_SQL =[\s\S]{0,700}mutedThreadSql\("e\.follower_id", "p\.id"\)/);
   const w = await world();
   const root = seedPost(w.db, { authorId: w.id.alice, body: "root" });
   for (const name of ["carol", "dave"]) await call(w.env, "/api/posts/" + root + "/subscribe", { method: "POST", session: w.session(name) });

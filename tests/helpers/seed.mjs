@@ -19,11 +19,11 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // Seeding + request helpers shared by the suites. Rows go straight into the
-// node:sqlite referee; sessions are FORGED the way api/core/auth.mjs reads
+// node:sqlite referee; sessions are FORGED the way api/core/auth.ts reads
 // them (sessions.token_hash = sha256(token), cookie __Host-wempo_session).
 import { createHash, randomBytes } from "node:crypto";
-import { hashPassword } from "../../api/core/passwords.mjs";
-import worker from "../../worker.mjs";
+import { hashPassword } from "../../api/core/passwords.ts";
+import worker from "../../worker.ts";
 import { TEST_PEPPER } from "./d1.mjs";
 
 export const ORIGIN = "https://wempos-forum.com";

@@ -6,15 +6,15 @@ re-read old routes, so F1 re-read every server read path.
 
 ## F1 — Whole-repo visibility audit
 
-Law (wempos-forum-visibility-law + `canViewPost`, `api/core/visibility.mjs`):
+Law (wempos-forum-visibility-law + `canViewPost`, `api/core/visibility.ts`):
 for a non-staff viewer, content shows only if it is public (hidden includes
 staged), its author has no active ban, every ancestor passes the same, and no
 block pair (either direction) joins viewer and author, ancestors included
 when ancestor text or a dependent row is served. Presence drops invisible and
 banned members. Staff = stored owner/admin = public owner/admin.
 
-Scope: every route/handler in `api/*.mjs`, `worker.mjs` routing (no inline
-content handlers), every `api/mcp.mjs` tool, `api/discovery.mjs` sitemap /
+Scope: every route/handler in `api/*.mjs`, `worker.ts` routing (no inline
+content handlers), every `api/mcp.ts` tool, `api/discovery.ts` sitemap /
 markdown / meta. Line numbers are at `bd6973a` (pre-fix). Columns: pub =
 public/hidden, ban, blk = block both ways, anc = ancestors, inv = invisible.
 `n-a` = staff-only, self-only, or no third-party content.
@@ -95,7 +95,7 @@ public/hidden, ban, blk = block both ways, anc = ancestors, inv = invisible.
 | reply / create_* / lobby_post / delete_own_post | mcp.mjs:526-626, 760-783 | canViewPost(target, agent) | | | | y |
 | sitemap.xml (posts + users) | discovery.mjs:73-79 | y | y | guest | roots | y |
 | markdown `/`, `/c/<slug>`, `/posts/<id>` + reply_count | discovery.mjs:61-84, 209-279 | y | y | guest | y (l1) | y |
-| openapi / api-catalog / auth.md / server-card; worker.mjs | discovery.mjs:615-619, worker.mjs:147-201 | static / routing | | | | n-a |
+| openapi / api-catalog / auth.md / server-card; worker.ts | discovery.mjs:615-619, worker.ts:147-201 | static / routing | | | | n-a |
 
 ### Totals
 
@@ -104,21 +104,21 @@ public/hidden, ban, blk = block both ways, anc = ancestors, inv = invisible.
 - **15 non-compliant, all fixed**, each with a RED test that fails when its
   clause is reverted (`tests/wave40-visibility-routes.test.mjs`, 15 tests):
   - HIGH: notifications ancestor gap (list + label + badge),
-    `api/notifications.mjs:67`; MCP read tools ignore the agent's block
-    pairs, `api/mcp.mjs:404/475/484`; MCP list_mentions ancestor gap,
-    `api/mcp.mjs:627`; leaderboard counts hidden posts and banned reactors and
-    ignores blocks, `api/leaderboard.mjs:34`.
-  - MEDIUM: lobby block filter (web + MCP), `api/chat.mjs:82`; DM thread-list
-    preview, `api/chat.mjs:294`; DM thread history block, `api/chat.mjs:151`;
-    profile counts include hidden posts, `api/profiles.mjs:90`; archive
+    `api/notifications.ts:67`; MCP read tools ignore the agent's block
+    pairs, `api/mcp.ts:404/475/484`; MCP list_mentions ancestor gap,
+    `api/mcp.ts:627`; leaderboard counts hidden posts and banned reactors and
+    ignores blocks, `api/leaderboard.ts:34`.
+  - MEDIUM: lobby block filter (web + MCP), `api/chat.ts:82`; DM thread-list
+    preview, `api/chat.ts:294`; DM thread history block, `api/chat.ts:151`;
+    profile counts include hidden posts, `api/profiles.ts:90`; archive
     ignores bans/blocks, `api/archive.mjs:48`; banned reactors/voters counted,
-    `api/core/shapers.mjs:41`, `api/boards.mjs:47`, `api/polls.mjs:41`,
-    `api/search.mjs:86`.
-  - LOW: DM thread/group unread disagree with the list, `api/chat.mjs:352`,
-    `api/dm-groups.mjs:284`; profile.css ignores blocks,
-    `api/profiles.mjs:367`; lobby bell count unfiltered, `api/chat.mjs:511`.
+    `api/core/shapers.ts:41`, `api/boards.ts:47`, `api/polls.ts:41`,
+    `api/search.ts:86`.
+  - LOW: DM thread/group unread disagree with the list, `api/chat.ts:352`,
+    `api/dm-groups.ts:284`; profile.css ignores blocks,
+    `api/profiles.ts:367`; lobby bell count unfiltered, `api/chat.ts:511`.
 - New shared SQL: `ACTIVE_BAN_SQL(column)` and `viewablePostSql(idExpr)`
-  (canViewPost's SQL twin, 6 viewer binds) in `api/core/visibility.mjs`.
+  (canViewPost's SQL twin, 6 viewer binds) in `api/core/visibility.ts`.
   Worst new query: the DM thread list at 11 binds (< D1_MAX_BOUND_PARAMS 100).
   Feed binds are unchanged; the ban clauses are bind-free and ride
   `idx_bans_active`.
@@ -153,7 +153,7 @@ public/hidden, ban, blk = block both ways, anc = ancestors, inv = invisible.
 
 ## F2 — LOWs
 
-- (a) `api/chat.mjs` heartbeat: an actively-banned member's ping writes no
+- (a) `api/chat.ts` heartbeat: an actively-banned member's ping writes no
   presence row (it answers `ok` without writing).
   `tests/wave40-visibility-routes.test.mjs` "presence heartbeat".
   `tests/chat.test.mjs:140` now heartbeats as an unbanned member, because its

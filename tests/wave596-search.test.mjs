@@ -27,7 +27,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { makeAssets, makeEnv } from "./helpers/d1.mjs";
 import { call, seedBan, seedPost, seedUser } from "./helpers/seed.mjs";
-import { BOARD_HEADS, BOARD_VALUES } from "../api/boards.mjs";
+import { BOARD_HEADS, BOARD_VALUES } from "../api/boards.ts";
 
 // Escape every regex metacharacter (CodeQL js/incomplete-sanitization).
 const escapeRegExp = (text) => String(text).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

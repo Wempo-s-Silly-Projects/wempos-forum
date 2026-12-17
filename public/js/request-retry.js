@@ -22,7 +22,7 @@
 // wrapper, in the spirit of p-retry and p-limit. Those packages import bare
 // names (is-network-error, yocto-queue) that a page without a bundler can
 // only resolve through an inline import map, which the CSP forbids — so the
-// small part the forum needs lives here. Constants mirror constants.mjs.
+// small part the forum needs lives here. Constants mirror constants.ts.
 
 export const API_RETRY_ATTEMPTS = 2;
 export const API_RETRY_BASE_DELAY_MS = 300;

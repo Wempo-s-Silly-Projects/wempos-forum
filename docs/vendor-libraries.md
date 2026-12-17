@@ -69,10 +69,10 @@ shorter form.
   `crossorigin="anonymous"`.
 - **JSON data**, if a pinned file is ever JSON, goes through `api()`, which
   swaps in the pinned URL and passes the integrity to `fetch`.
-- **CSP** (`api/core/http.mjs`): `script-src`, `style-src`, `font-src` (KaTeX's
+- **CSP** (`api/core/http.ts`): `script-src`, `style-src`, `font-src` (KaTeX's
   fonts) and `connect-src` admit `https://cdn.jsdelivr.net/npm/` only, the
   registry path, not the whole host. `script-src` also admits the import map
-  by its exact sha256 hash (`VENDOR_IMPORT_MAP_HASH` in `constants.mjs`).
+  by its exact sha256 hash (`VENDOR_IMPORT_MAP_HASH` in `constants.ts`).
   There is still no `'unsafe-inline'` and no `'unsafe-eval'`.
 
 Import-map integrity needs Chrome 127, Firefox 138 or Safari 18 or newer.
@@ -110,7 +110,7 @@ committed or deployed. (`pnpm vendor:fetch` runs it on its own.)
    `curl -sL https://cdn.jsdelivr.net/npm/<package>@<version>/<file> | openssl dgst -sha384 -binary | openssl base64 -A`
    and check it against the tarball.
 3. Run `pnpm vendor:importmap`. It rewrites the import map in
-   `public/index.html` and `VENDOR_IMPORT_MAP_HASH` in `constants.mjs`.
+   `public/index.html` and `VENDOR_IMPORT_MAP_HASH` in `constants.ts`.
 4. Run `pnpm test`. `tests/vendor-cdn.test.mjs` fails if the import map, the
    CSP hash, the cache or any `/js/vendor/` reference is out of step.
 

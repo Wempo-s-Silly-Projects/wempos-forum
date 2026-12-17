@@ -1,5 +1,5 @@
 name = "wempos-forum"
-main = "worker.mjs"
+main = "worker.ts"
 upload_source_maps = true
 minify = true
 compatibility_date = "2026-12-08"
@@ -10,7 +10,7 @@ workers_dev = true
 # --env goes to production, so only the release build may run one.
 routes = [
   { pattern = "wempos-forum.com", custom_domain = true },
-  # The admin panel's own host (owner, 2026-12-17); see api/admin-host.mjs.
+  # The admin panel's own host (owner, 2026-12-17); see api/admin-host.ts.
   { pattern = "admin.wempos-forum.com", custom_domain = true },
 ]
 # Workers Logs (free plan, 500 MB/day shared per account; ChatGPT + owner-delegated
@@ -34,7 +34,7 @@ enabled = true
 head_sampling_rate = 0.1
 persist = true
 
-[observability.issue_detection]
+[observability.issues]
 enabled = true
 
 [placement]
@@ -42,7 +42,7 @@ mode = "smart"
 
 [vars]
 SITE_ORIGIN = "https://wempos-forum.com"
-# The admin panel lives here (api/admin-host.mjs); the forum links to it.
+# The admin panel lives here (api/admin-host.ts); the forum links to it.
 ADMIN_ORIGIN = "https://admin.wempos-forum.com"
 
 CAPTCHA = "anubis"
@@ -53,7 +53,7 @@ EMOJI_SET = "twemoji"
 ACCOUNTS_ORIGIN = "https://accounts.wempos-forum.com"
 RELAY_WORKER_NAME = "wempos-forum"
 
-# Wempo Chat account linking (api/chat-link.mjs): the one origin a member's
+# Wempo Chat account linking (api/chat-link.ts): the one origin a member's
 # browser is sent back to. Needs the CHAT_LINK_TOKEN secret too.
 CHAT_ORIGIN = "https://chat.wempos-forum.com"
 
@@ -81,7 +81,7 @@ not_found_handling = "single-page-application"
 run_worker_first = ["/*", "!/js/*", "!/locales/*", "!/icons/*", "!/styles.css", "!/fun.css", "!/img/*", "!/fonts/*", "!/responsive.css", "!/og-image.*", "!/favicon.ico"]
 
 # Stock Anubis (the CAPTCHA): upstream's Go program, compiled to WebAssembly
-# by scripts/build-anubis.mjs, runs in this Durable Object (api/core/anubis.mjs).
+# by scripts/build-anubis.mjs, runs in this Durable Object (api/core/anubis.ts).
 # Works on the free plan.
 [[durable_objects.bindings]]
 name = "ANUBIS"
@@ -234,10 +234,9 @@ CAPTCHA = "anubis"
 # Colour emoji font: twemoji (default) or system (the reader's own emoji).
 EMOJI_SET = "twemoji"
 
-ACCOUNTS_ORIGIN = "https://accounts.wempos-forum.com"
 RELAY_WORKER_NAME = "wempos-forum-beta"
 
-# Wempo Chat account linking (api/chat-link.mjs): the one origin a member's
+# Wempo Chat account linking (api/chat-link.ts): the one origin a member's
 # browser is sent back to. Needs the CHAT_LINK_TOKEN secret too.
 CHAT_ORIGIN = "https://chat.wempos-forum.com"
 
@@ -378,9 +377,12 @@ namespace_id = "614202610143012"
 limit = 5
 period = 60
 
-[[env.beta.services]]
-binding = "ACCOUNTS_WORKER"
-service = "accounts"
+# No Wempo Accounts on beta (security audit 2026-12-17, owner-approved):
+# Accounts signs in against PRODUCTION's users table, but beta has its own
+# D1, so a redeemed prod user id could open a different beta account, and
+# Accounts' "sign out everywhere" never reaches beta's sessions. Everyone,
+# staff too, signs in on beta with the forum's own /signin. So beta has no
+# ACCOUNTS_WORKER binding and no ACCOUNTS_ORIGIN.
 
 # Named preview environment: uses its own D1 database and rate-limit
 # namespaces. It deliberately does not declare production's SEARCH_DB,
@@ -392,7 +394,6 @@ service = "accounts"
 routes = []
 
 [env.preview.vars]
-ACCOUNTS_ORIGIN = "https://accounts.wempos-forum.com"
 VERSION = "4.4.0-preview"
 
 [env.preview.assets]

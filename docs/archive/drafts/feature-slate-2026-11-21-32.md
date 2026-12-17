@@ -6,12 +6,12 @@ covers read time on the thread page only, and nothing clipped long posts.
 
 ## F1 — Feed page size under the D1 bind ceiling (LOW, from wave 31)
 
-- `api/posts-feed.mjs` `listRootPosts` accepted `options.limit` that no
+- `api/posts-feed.ts` `listRootPosts` accepted `options.limit` that no
   caller passed; the reply-count rollup binds 2n+11 values for a blocking
   member, so any page of 45+ ids would pass D1's 100-parameter limit and
   500 the feed.
 - The option is removed. Every branch (activity, suggestions, id-cursor /
-  search) pages by `FEED_PAGE_SIZE = 20` from `constants.mjs`, next to
+  search) pages by `FEED_PAGE_SIZE = 20` from `constants.ts`, next to
   `D1_MAX_BOUND_PARAMS = 100`; the 20/21 literals are gone.
 - `tests/wave32-feed-page-size.test.mjs` (RED first) spies on every
   `bind()` of a real signed-in `GET /api/posts` by a blocking member at a

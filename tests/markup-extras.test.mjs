@@ -25,12 +25,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import worker from "../worker.mjs";
+import worker from "../worker.ts";
 import { makeEnv } from "./helpers/d1.mjs";
 import { call, forgeSession, seedPost, seedUser } from "./helpers/seed.mjs";
 import { makeFakeDocument } from "./helpers/fake-dom.mjs";
-import { MODULES, MODULE_OFF } from "../api/core/modules.mjs";
-import { SETTINGS } from "../api/core/site-settings.mjs";
+import { MODULES, MODULE_OFF } from "../api/core/modules.ts";
+import { SETTINGS } from "../api/core/site-settings.ts";
 import { siteModuleOptedIn } from "../public/js/site-modules.js";
 import {
   MARKUP_MODULE_IDS, MAX_DETAILS_DEPTH, checklistMarks, extractFootnoteDefs, markupFlags, parseLocalDate,

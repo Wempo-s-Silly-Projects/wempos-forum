@@ -33,7 +33,7 @@ import { t } from "./i18n.js";
 // mode loads the library from a CDN, which would be a third-party request.
 // It is imported lazily, same-origin, only when a photo is actually sent.
 
-// Mirrors constants.mjs (pinned equal by tests/upload-safety.test.mjs).
+// Mirrors constants.ts (pinned equal by tests/upload-safety.test.mjs).
 export const UPLOAD_MAX_LONG_SIDE = 2560;
 export const UPLOAD_TARGET_MAX_MB = 2;
 export const UPLOAD_AVATAR_TARGET_MAX_MB = 1;
@@ -50,7 +50,7 @@ const matches = (bytes, offset, signature) =>
 const ascii = (bytes, offset, length) =>
   String.fromCharCode(...bytes.subarray(offset, offset + length));
 
-// Same signatures as the Worker's sniffImageMime (api/core/images.mjs).
+// Same signatures as the Worker's sniffImageMime (api/core/images.ts).
 export function sniffUploadType(bytes) {
   if (!(bytes instanceof Uint8Array) || bytes.length < MIN_SNIFF_BYTES) return null;
   if (matches(bytes, 0, [0xff, 0xd8, 0xff])) return "image/jpeg";

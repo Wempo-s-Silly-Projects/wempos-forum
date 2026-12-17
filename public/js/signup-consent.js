@@ -19,7 +19,7 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // Sign-up consent, split by country (2026-12-17; server side and sources in
-// api/core/signup-consent.mjs). Most people get one "i agree" box. Countries
+// api/core/signup-consent.ts). Most people get one "i agree" box. Countries
 // whose law wants each item agreed to separately (KR, CN) get an "agree to
 // all" box plus one required box per item. The country starts as the
 // server's guess from the connection and the picker lets people correct it.

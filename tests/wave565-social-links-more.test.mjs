@@ -28,7 +28,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { makeEnv } from "./helpers/d1.mjs";
 import { call, forgeSession, now, seedBan, seedUser } from "./helpers/seed.mjs";
 import { makeFakeDocument } from "./helpers/fake-dom.mjs";
-import { SOCIAL_PLATFORMS } from "../api/core/shapers.mjs";
+import { SOCIAL_PLATFORMS } from "../api/core/shapers.ts";
 import {
   buildSocialLinks,
   createPaymentNote,

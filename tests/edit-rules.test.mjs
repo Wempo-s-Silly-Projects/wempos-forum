@@ -26,7 +26,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { makeEnv } from "./helpers/d1.mjs";
 import { call, forgeSession, seedPost, seedUser } from "./helpers/seed.mjs";
-import { changedCharacters } from "../api/core/edit-rules.mjs";
+import { changedCharacters } from "../api/core/edit-rules.ts";
 
 let counter = 0;
 async function person(env, role = "member") {

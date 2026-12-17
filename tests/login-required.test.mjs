@@ -24,11 +24,11 @@
 // GHSA-5f4f-35fx-gqhq (global notice shown to logged-out visitors).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import worker from "../worker.mjs";
+import worker from "../worker.ts";
 import { makeEnv } from "./helpers/d1.mjs";
 import { call, forgeSession, seedPost, seedUser } from "./helpers/seed.mjs";
 import { makeFakeDocument } from "./helpers/fake-dom.mjs";
-import { guestApiAllowed } from "../api/core/login-required.mjs";
+import { guestApiAllowed } from "../api/core/login-required.ts";
 import { GUEST_ROUTES, guestMustSignIn } from "../public/js/site-settings.js";
 
 const SECRET = "zz-members-only-secret-body";

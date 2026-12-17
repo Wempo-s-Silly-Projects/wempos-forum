@@ -23,7 +23,7 @@
 // THIS TAB only (sessionStorage, INVITE_REF_KEY) while they sign up at
 // Wempo Accounts; back on the forum, signed in, the client claims it once
 // (POST /api/me/invite) and forgets it whatever the answer. The server
-// decides whether the claim counts (api/invites.mjs). The key is also wiped
+// decides whether the claim counts (api/invites.ts). The key is also wiped
 // on sign-out (clearAllInvite).
 import { t } from "./i18n.js";
 

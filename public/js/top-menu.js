@@ -21,7 +21,7 @@
 // Top menu (Discourse-parity G5, opt-in module "top-menu"): Discourse's
 // top_menu ("latest|new|unread|hot|categories") and default_homepage, mapped
 // onto this forum's feed chips. Pure helpers, no imports, so the server's
-// settings check (api/core/site-settings.mjs) shares cleanTopMenu.
+// settings check (api/core/site-settings.ts) shares cleanTopMenu.
 //   latest    -> Active (the default bump order)
 //   new       -> Newest (?view=new)
 //   bookmarks -> /bookmarks (members only)

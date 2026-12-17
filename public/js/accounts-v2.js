@@ -20,7 +20,7 @@
 
 // Accounts v2 (2026-12-15): the countdown banner for legacy accounts and the
 // upgrade panel in Settings. The status shape comes from the server
-// (api/core/accounts-v2.mjs): { version, deadline, deadlinePassed, limited },
+// (api/core/accounts-v2.ts): { version, deadline, deadlinePassed, limited },
 // riding /api/session as user.accountsV2. Upgrading keeps the username,
 // posts and profile; it stores a fresh password and flips the account to v2.
 import { siteSetting } from "./site-settings.js";

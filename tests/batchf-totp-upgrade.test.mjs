@@ -28,8 +28,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { makeEnv, makeLimiters } from "./helpers/d1.mjs";
 import { call, forgeSession, now, seedUser, sha256 } from "./helpers/seed.mjs";
-import { generateTotpSecret, totpAt, totpMatchStep, TOTP_STEP } from "../api/core/totp.mjs";
-import { issueTotpChallenge, normalizeBackupCode } from "../api/twofa.mjs";
+import { generateTotpSecret, totpAt, totpMatchStep, TOTP_STEP } from "../api/core/totp.ts";
+import { issueTotpChallenge, normalizeBackupCode } from "../api/twofa.ts";
 import { qrMatrix } from "../public/js/totp-qr.js";
 
 const ROOT = new URL("../", import.meta.url);

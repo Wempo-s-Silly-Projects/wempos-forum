@@ -14,8 +14,8 @@ stores anything new); every painted string keyed in `public/locales/*.json`
 
 **(a) Stable error codes.** 318 `HttpError` throw sites carry English text.
 Rewriting every site is out of proportion, so ONE table
-(`api/core/error-codes.mjs`) maps the exact English text of ~50 member-facing
-messages to a stable snake_case code. worker.mjs's `/api/*` catch swaps the
+(`api/core/error-codes.ts`) maps the exact English text of ~50 member-facing
+messages to a stable snake_case code. worker.ts's `/api/*` catch swaps the
 vendor `errorReply` for `codedErrorReply`, which adds `code` beside the
 unchanged `error` text (additive: existing clients and MCP keep working;
 payload replies such as the ban screen are passed through untouched; `/mcp`

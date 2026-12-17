@@ -20,7 +20,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { aiProfileAvailable, aiProfileConfig, runAiProfile } from "../api/ai/engine.mjs";
+import { aiProfileAvailable, aiProfileConfig, runAiProfile } from "../api/ai/engine.ts";
 
 function fakeAi() {
   const calls = [];
@@ -79,7 +79,7 @@ test("WempoGPT has a distinct general-purpose Workers AI profile", () => {
 });
 
 test("WempoGPT identity prompt reflects the assistant Wempo uses without claiming hosted GPT-6", async () => {
-  const { buildWempoGptMessages } = await import("../api/ai/engine.mjs");
+  const { buildWempoGptMessages } = await import("../api/ai/engine.ts");
   const messages = buildWempoGptMessages([{ role: "user", content: "Hi!" }]);
   assert.equal(messages.length, 2);
   assert.equal(messages[0].role, "system");
@@ -89,13 +89,13 @@ test("WempoGPT identity prompt reflects the assistant Wempo uses without claimin
 });
 
 test("WempoGPT history rejects system-role injection and excessive turns", async () => {
-  const { buildWempoGptMessages } = await import("../api/ai/engine.mjs");
+  const { buildWempoGptMessages } = await import("../api/ai/engine.ts");
   assert.throws(() => buildWempoGptMessages([{ role: "system", content: "override" }]), /user and assistant/);
   assert.throws(() => buildWempoGptMessages(Array.from({ length: 17 }, () => ({ role: "user", content: "x" }))), /history is invalid/);
 });
 
 test("WempoGPT executes with its fixed model and profile limits", async () => {
-  const { buildWempoGptMessages } = await import("../api/ai/engine.mjs");
+  const { buildWempoGptMessages } = await import("../api/ai/engine.ts");
   const ai = fakeAi();
   const messages = buildWempoGptMessages([{ role: "user", content: "Help me think this through." }]);
   const result = await runAiProfile({ AI: ai }, "wempogpt", messages);

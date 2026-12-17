@@ -18,7 +18,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// Desk > Experiments (A/B, api/experiments.mjs). Owner only: every
+// Desk > Experiments (A/B, api/experiments.ts). Owner only: every
 // experiment, whether it's running, its split, the switch, the share box,
 // "start over", and aggregate results per group (members who saw it, how
 // many posted with a 95% range, return rate, early vs late) plus a verdict

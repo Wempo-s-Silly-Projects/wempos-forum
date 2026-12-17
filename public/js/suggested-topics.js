@@ -20,7 +20,7 @@
 
 // Suggested posts (Discourse-parity A14, opt-in module "suggested-topics"):
 // a short "keep reading" list under a post. Server side:
-// api/suggested-topics.mjs (same visibility filters as the feed).
+// api/suggested-topics.ts (same visibility filters as the feed).
 import { t } from "./i18n.js";
 import { siteModuleOptedIn } from "./site-modules.js";
 

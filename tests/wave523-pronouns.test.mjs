@@ -29,7 +29,7 @@ import { readFileSync } from "node:fs";
 import { makeEnv, makeLimiters } from "./helpers/d1.mjs";
 import { call, forgeSession, now, seedBan, seedUser } from "./helpers/seed.mjs";
 import { makeFakeDocument } from "./helpers/fake-dom.mjs";
-import { normalizePronouns, PRONOUNS_PATTERN } from "../api/pronouns.mjs";
+import { normalizePronouns, PRONOUNS_PATTERN } from "../api/pronouns.ts";
 import { createPronouns } from "../public/js/profile-extras.js";
 
 const ROOT = new URL("../", import.meta.url);
@@ -262,7 +262,7 @@ test("createPronouns paints a textContent span, and nothing when empty", () => {
 });
 
 test("the pronouns surfaces never use innerHTML", () => {
-  for (const path of ["public/js/profile-extras.js", "public/js/profile-editor.js", "public/js/routes/profile.js", "api/pronouns.mjs"]) {
+  for (const path of ["public/js/profile-extras.js", "public/js/profile-editor.js", "public/js/routes/profile.js", "api/pronouns.ts"]) {
     const code = read(path).replace(/^\s*\/\/.*$/gm, "");
     assert.doesNotMatch(code, /innerHTML|outerHTML|insertAdjacentHTML/, path);
   }

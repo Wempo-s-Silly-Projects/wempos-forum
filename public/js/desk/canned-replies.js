@@ -20,7 +20,7 @@
 
 // Canned replies on the Site settings page (Discourse-parity C6): under the
 // discourse-templates module's switch, staff add, edit and delete the
-// shared saved replies (api/canned-replies.mjs). The list is sorted the
+// shared saved replies (api/canned-replies.ts). The list is sorted the
 // way the composer picker shows it (most used first); the use counts are
 // shown here only, never to members. Everything is textContent.
 import { api } from "../api.js";

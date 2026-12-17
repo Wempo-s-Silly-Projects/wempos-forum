@@ -29,8 +29,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { makeEnv } from "./helpers/d1.mjs";
 import { call, forgeSession, now, seedBan, seedPost, seedUser } from "./helpers/seed.mjs";
-import { banFilterSql, replyCountsBinds, replyCountsSql } from "../api/posts-feed.mjs";
-import { viewerBlockFilterSql } from "../api/core/blocks.mjs";
+import { banFilterSql, replyCountsBinds, replyCountsSql } from "../api/posts-feed.ts";
+import { viewerBlockFilterSql } from "../api/core/blocks.ts";
 
 // Pre-v4.34 rollup, verbatim in effect (member branch; withReplyMetadata
 // always runs it with showAll = false).

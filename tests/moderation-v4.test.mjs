@@ -25,7 +25,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { makeEnv, splitSql } from "./helpers/d1.mjs";
 import { call, forgeSession, now, seedPost, seedUser } from "./helpers/seed.mjs";
-import { activePoints, suggestOutcome } from "../api/cases.mjs";
+import { activePoints, suggestOutcome } from "../api/cases.ts";
 
 const FAKE_KEY = "fake-automod-key-for-tests-only-0000";
 let env, db, member, other, admin, admin2, staff;
@@ -267,10 +267,6 @@ test("a case plus a legacy hold: the overturn leaves it hidden", async () => {
 for (const [kind, table, insert] of [
   ["lobby", "chat_messages", (u) => db.prepare("INSERT INTO chat_messages (user_id, body, created_at) VALUES (?, 'lobby spam', ?)").run(u, now())],
   ["wall", "wall_posts", (u) => db.prepare("INSERT INTO wall_posts (owner_id, author_id, body, created_at) VALUES (?, ?, 'lobby spam', ?)").run(other, u, now())],
-  ["group_dm", "dm_group_messages", (u) => {
-    db.prepare("INSERT OR IGNORE INTO dm_groups (id, creator_id, name, created_at) VALUES (1, ?, 'g', ?)").run(u, now());
-    return db.prepare("INSERT INTO dm_group_messages (group_id, user_id, body, created_at) VALUES (1, ?, 'lobby spam', ?)").run(u, now());
-  }],
 ]) {
   test(`removal of a hard-deleted ${kind} message: not_restorable, no hold; approved appeal clears case and points, says it can't come back`, async () => {
     const id = Number(insert(member).lastInsertRowid);
@@ -497,7 +493,7 @@ test("completeness: every blocked surface calls the publishing gate", () => {
   const files = ["posts-write", "replies", "polls", "chat", "dm-groups", "dm-images", "wall", "profiles",
     "profile-pin", "pronouns", "user-status", "avatars", "gifs", "tags", "posts", "mcp"];
   for (const name of files) {
-    const src = readFileSync(new URL(`../api/${name}.mjs`, import.meta.url), "utf8");
+    const src = readFileSync(new URL(`../api/${name}.ts`, import.meta.url), "utf8");
     assert.match(src, /assertCanPublish\(|assertNoUnackedWarning\(/, name);
   }
 });
@@ -671,4 +667,13 @@ test("ban screen: a case re-banned after an amend can't be appealed twice, and s
   assert.equal((await amend({ outcome: "warning", reason: "softer" })).status, 200);
   assert.equal((await amend({ outcome: "ban", hours: 48, reason: "no wait" })).status, 200);
   assert.equal((await appeal()).status, 409);
+});
+
+test("a case can't attach or remove a group DM message (no report path, so it stays private)", async () => {
+  db.prepare("INSERT OR IGNORE INTO dm_groups (id, creator_id, name, created_at) VALUES (1, ?, 'g', ?)").run(member, now());
+  const id = Number(db.prepare("INSERT INTO dm_group_messages (group_id, user_id, body, created_at) VALUES (1, ?, 'private words', ?)").run(member, now()).lastInsertRowid);
+  const res = await open(removal("group_dm", id));
+  assert.equal(res.status, 404);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM dm_group_messages WHERE id = ?").get(id).n, 1);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM mod_infractions WHERE content_snapshot = 'private words'").get()?.n ?? 0, 0);
 });

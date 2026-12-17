@@ -27,7 +27,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { GROWTH_FACTOR, LINEAR_GROWTH_CEILING, TIMING_TRIES, bestOf, growthRatio } from "./helpers/timing.mjs";
 
-const LARGE = 4750; // MAX_COMPOSER_BODY_CHARS (api/posts-write.mjs)
+const LARGE = 4750; // MAX_COMPOSER_BODY_CHARS (api/posts-write.ts)
 const SMALL = Math.floor(LARGE / GROWTH_FACTOR);
 const text = (length) => "a*`[~|".repeat(length).slice(0, length);
 

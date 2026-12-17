@@ -18,7 +18,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// The wemposclaude module (api/wemposclaude.mjs, docs/modules.md): the bot
+// The wemposclaude module (api/wemposclaude.ts, docs/modules.md): the bot
 // answers on demand when a member tags @WemposClaude in a post, reply or
 // lobby message. Default off; does nothing without the Workers AI binding;
 // the reply is scheduled with waitUntil AFTER the write (the write never
@@ -29,18 +29,18 @@
 // ordinary write path (word filter, caps).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import worker from "../worker.mjs";
+import worker from "../worker.ts";
 import { makeEnv } from "./helpers/d1.mjs";
 import { forgeSession, makeRequest, now, seedBan, seedPost, seedUser } from "./helpers/seed.mjs";
 import {
   WEMPOSCLAUDE_DAILY_GLOBAL_CAP, WEMPOSCLAUDE_DAILY_MEMBER_CAP, WEMPOSCLAUDE_FREE_NEURONS_PER_DAY,
   WEMPOSCLAUDE_MAX_INPUT_CHARS, WEMPOSCLAUDE_MAX_TOKENS, WEMPOSCLAUDE_MODEL, WEMPOSCLAUDE_USERNAME,
   WEMPOSCLAUDE_WORST_CASE_NEURONS_PER_CALL, WEMPOSCLAUDE_AUTOMOD_DAILY_CAP, WEMPOGPT_DAILY_GLOBAL_CAP,
-} from "../constants.mjs";
-import { MODULE_OFF, moduleById, resolveModules } from "../api/core/modules.mjs";
-import { buildWemposClaudeMessages, runWemposClaude } from "../api/wemposclaude.mjs";
-import { aiProfileConfig, askOtherAgent, runAiProfile } from "../api/ai/engine.mjs";
-import { runWemposClaudeAutoModReview } from "../api/automod.mjs";
+} from "../constants.ts";
+import { MODULE_OFF, moduleById, resolveModules } from "../api/core/modules.ts";
+import { buildWemposClaudeMessages, runWemposClaude } from "../api/wemposclaude.ts";
+import { aiProfileConfig, askOtherAgent, runAiProfile } from "../api/ai/engine.ts";
+import { runWemposClaudeAutoModReview } from "../api/automod.ts";
 
 const DAY = 86400;
 

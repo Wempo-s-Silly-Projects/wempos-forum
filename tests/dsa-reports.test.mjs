@@ -26,7 +26,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { makeEnv } from "./helpers/d1.mjs";
 import { call, forgeSession, seedPost, seedUser } from "./helpers/seed.mjs";
-import { cleanIllegalDetails, hiddenLabel, MAX_LAW_TEXT } from "../api/dsa-reports.mjs";
+import { cleanIllegalDetails, hiddenLabel, MAX_LAW_TEXT } from "../api/dsa-reports.ts";
 import { dsaNotificationLabel, illegalPayload, prepareIllegalReport, syncIllegalFields } from "../public/js/dsa-reports.js";
 
 let counter = 0;

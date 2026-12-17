@@ -26,14 +26,14 @@
 // cookies), and when the page is hidden ONE beacon goes to /api/vitals with
 // the landing page's route NAME and the measured values — no URL, no id, no
 // cookie read, no storage; the beacon itself never leaves the forum. The
-// server keeps only daily totals (api/vitals.mjs).
+// server keeps only daily totals (api/vitals.ts).
 import { ROUTE_NAMES, routeForPath } from "./router.js";
 import { siteModuleOn } from "./site-modules.js";
 import { pinVendorElement } from "./vendor-cdn.js";
 
 export const VITALS_ENDPOINT = "/api/vitals";
 export const WEB_VITALS_SRC = "/js/vendor/web-vitals.iife.js";
-// Mirrors constants.mjs VITALS_METRICS (pinned equal by
+// Mirrors constants.ts VITALS_METRICS (pinned equal by
 // tests/wave576-web-vitals.test.mjs).
 export const VITALS_METRICS = Object.freeze(["LCP", "INP", "CLS", "FCP", "TTFB"]);
 export const VITALS_ROUTES = Object.freeze(ROUTE_NAMES.filter((name) => name !== "not-found"));

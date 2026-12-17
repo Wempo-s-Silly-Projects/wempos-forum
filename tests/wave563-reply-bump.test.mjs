@@ -28,8 +28,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { makeEnv } from "./helpers/d1.mjs";
 import { call, forgeSession, now, seedPost, seedUser, sha256 } from "./helpers/seed.mjs";
-import { REPLY_BUMP_SQL, STAGED_REPLY_BUMP_SQL } from "../constants.mjs";
-import { persistStagedPostAttachments } from "../api/posts-write.mjs";
+import { REPLY_BUMP_SQL, STAGED_REPLY_BUMP_SQL } from "../constants.ts";
+import { persistStagedPostAttachments } from "../api/posts-write.ts";
 
 const AGENT_TOKEN = "w563-agent-token-0123456789abcdefghijklmn";
 const OLD_ACTIVITY = 1000;

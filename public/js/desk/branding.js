@@ -19,7 +19,7 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // v5.19.0: the desk's branding section — the forum's name, tagline and
-// footer (api/branding.mjs). The boxes hold what the owner SAVED (empty =
+// footer (api/branding.ts). The boxes hold what the owner SAVED (empty =
 // the default, shown as the placeholder), so saving an untouched form keeps
 // the translated default copy. The server enforces staff-only, the length
 // limits and the word filter; values are painted with textContent only.

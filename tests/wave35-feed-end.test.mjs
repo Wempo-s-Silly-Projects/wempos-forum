@@ -26,7 +26,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { makeFakeDocument, findByClass } from "./helpers/fake-dom.mjs";
-import { FEED_PAGE_SIZE } from "../constants.mjs";
+import { FEED_PAGE_SIZE } from "../constants.ts";
 import { t } from "../public/js/i18n.js";
 import { FEED_END_PAGE_SIZE, createFeedEnd, reachedFeedEnd } from "../public/js/feed-end.js";
 

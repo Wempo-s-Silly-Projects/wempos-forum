@@ -29,7 +29,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
-import * as constants from "../constants.mjs";
+import * as constants from "../constants.ts";
 import { insertAtCaret, replaceFieldRange } from "../public/js/field-edit.js";
 import { FORMAT_KINDS, applyFormat, planFormat } from "../public/js/composer-format.js";
 import { createComposerToolbar, shortcutFormat } from "../public/js/composer-toolbar.js";
@@ -129,7 +129,7 @@ test("every composer library is pinned MIT", () => {
   }
 });
 
-test("caps live in root constants.mjs and the client mirrors them", () => {
+test("caps live in root constants.ts and the client mirrors them", () => {
   assert.equal(constants.RICH_PASTE_MAX_HTML_CHARS, 200000);
   assert.equal(constants.COMPOSER_AUTOGROW_MAX_PX, 480);
   assert.equal(RICH_PASTE_MAX_HTML_CHARS, constants.RICH_PASTE_MAX_HTML_CHARS);

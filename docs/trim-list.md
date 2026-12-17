@@ -102,7 +102,7 @@ Total: **22 candidates**. Gaps the owner asked to see are listed at the end.
 
 - **What**: Follow a member (profile), Subscribe to a thread (thread More
   menu), and Saved posts filtered by board (`/bookmarks?board=`).
-- **Where**: `follows.js` + `api/follows.mjs`; `api/subscriptions.mjs`
+- **Where**: `follows.js` + `api/follows.ts`; `api/subscriptions.ts`
   (+ the thread More menu); `saved-boards.js` (81 lines).
 - **Overlaps**: three verbs (Follow, Subscribe, Save) for "tell me about
   this later", each with its own entry point. Note: "saved boards" is a
@@ -133,7 +133,7 @@ Total: **22 candidates**. Gaps the owner asked to see are listed at the end.
 
 - **What**: two chip rows on `/bookmarks`: member-made folders and
   automatic board chips.
-- **Where**: `bookmark-folders.js` (189 lines) + `api/bookmark-folders.mjs`;
+- **Where**: `bookmark-folders.js` (189 lines) + `api/bookmark-folders.ts`;
   `saved-boards.js` (81).
 - **Overlaps**: two ways to narrow the same list.
 - **Usage signal**: `bookmark_folders` rows (owner can count); board chips
@@ -171,7 +171,7 @@ Total: **22 candidates**. Gaps the owner asked to see are listed at the end.
   unread count in the tab title (settings, device), Mute thread (thread
   More), "Unread only" (notifications page), chat mutes (chat widget).
 - **Where**: `notification-prefs.js` (111), `quiet-hours.js` (156, removed 2026-12-15),
-  `tab-unread.js` (93), `api/thread-mutes.mjs`, `notification-filter.js`
+  `tab-unread.js` (93), `api/thread-mutes.ts`, `notification-filter.js`
   (66), `chat-mutes.js`.
 - **Overlaps**: all shape "what interrupts me", split across settings
   panels and pages; quiet hours and tab unread live in different settings
@@ -190,7 +190,7 @@ Total: **22 candidates**. Gaps the owner asked to see are listed at the end.
   browser only); saved searches are a named list on the results page
   (server rows).
 - **Where**: `recent-searches.js` (156), `saved-searches.js` (174) +
-  `api/saved-searches.mjs`.
+  `api/saved-searches.ts`.
 - **Usage signal**: `saved_searches` rows; recent is browser-only.
 - **Options and cost**: keep (no work); merge into one list with a pin
   action (new behaviour, out of scope in the freeze); remove recent
@@ -218,8 +218,8 @@ Total: **22 candidates**. Gaps the owner asked to see are listed at the end.
   QOTD, newest members, showcase gallery (Showcase board), plus This week
   and Leaderboard pages in Browse.
 - **Where**: `routes/feed.js` (renderHomeHighlights, QOTD slot),
-  `week.js`, `traditions.js`, `api/week.mjs`, `api/traditions.mjs`,
-  `api/newcomers.mjs`, `api/leaderboard.mjs` (staff picks removed 2026-12-15).
+  `week.js`, `traditions.js`, `api/week.mjs`, `api/traditions.ts`,
+  `api/newcomers.mjs`, `api/leaderboard.ts` (staff picks removed 2026-12-15).
 - **Overlaps**: This week already lists the top threads;
   home repeats part of it above the feed, pushing posts down.
 - **Usage signal**: none stored per view.
@@ -236,7 +236,7 @@ Total: **22 candidates**. Gaps the owner asked to see are listed at the end.
 - **Overlaps**: wall and lobby are both short public messages outside
   threads.
 - **Options and cost**: keep (no work); remove walls (`wall.js` 146 +
-  `api/wall.mjs` + export section + tests; data left in place, no
+  `api/wall.ts` + export section + tests; data left in place, no
   migration); remove the lobby (chat widget split, large).
 - **Lean**: keep; each has a different audience. Use the row counts to
   revisit.
@@ -291,8 +291,8 @@ Total: **22 candidates**. Gaps the owner asked to see are listed at the end.
 ### 18. Agent surfaces
 
 - **What**: `/mcp` (agent tools), WebMCP (`webmcp.js`, 155 lines,
-  experimental browser API), RSS feeds and `/llms.txt` (`api/feeds.mjs`),
-  the discovery routes (`api/discovery.mjs`).
+  experimental browser API), RSS feeds and `/llms.txt` (`api/feeds.ts`),
+  the discovery routes (`api/discovery.ts`).
 - **Overlaps**: WebMCP repeats public read actions the MCP server and RSS
   already give.
 - **Usage signal**: none stored.
@@ -304,11 +304,11 @@ Total: **22 candidates**. Gaps the owner asked to see are listed at the end.
 
 - **What**: the feed API still filters unanswered threads; the client view
   was removed in v5.0.0 (`public/js/feed-views.js:27`).
-- **Where**: `api/posts-feed.mjs:227-249,428`.
+- **Where**: `api/posts-feed.ts:227-249,428`.
 - **Usage signal**: none (no client sends it; old links fall back,
   `router.js:30`).
 - **Options and cost**: keep (no work; cursor fuzz covers it); remove the
-  param (touches `api/posts-feed.mjs`, the cursor fuzz test and the
+  param (touches `api/posts-feed.ts`, the cursor fuzz test and the
   feed-page-size pins; risk to the feed SQL).
 - **Lean**: keep; the cost of touching the feed SQL is higher than the gain.
 

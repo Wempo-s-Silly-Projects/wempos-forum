@@ -14,10 +14,10 @@ no new routes.
 - `docs/chat-widget.md` gains Group chats and Images in DMs route tables, and
   the in-browser extras (pins, filter, Lobby reply, message effects).
 - Each number was checked against code: `DM_GROUP_MAX_MEMBERS = 10` and
-  `DM_GROUP_NAME_MAX_CHARS = 60` (constants.mjs), `MAX_PINNED_CHATS = 5`
+  `DM_GROUP_NAME_MAX_CHARS = 60` (constants.ts), `MAX_PINNED_CHATS = 5`
   (chat-pins.js), `PEEK_LIMIT = 10` and `HIDE_RECENT_MAX = 50`
-  (api/mod-tools.mjs), the 10 MiB cap and JPEG/PNG/WebP/GIF list
-  (api/dm-images.mjs), and 21 entries in `LOCALES` (i18n.js). No security
+  (api/mod-tools.ts), the 10 MiB cap and JPEG/PNG/WebP/GIF list
+  (api/dm-images.ts), and 21 entries in `LOCALES` (i18n.js). No security
   internals are described.
 
 ## F2 — Load path

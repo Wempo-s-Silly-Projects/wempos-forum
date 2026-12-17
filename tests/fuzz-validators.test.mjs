@@ -25,12 +25,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fc from "fast-check";
-import { isValidUsername } from "../api/core/shapers.mjs";
+import { isValidUsername } from "../api/core/shapers.ts";
 import { routeForPath } from "../public/js/router.js";
 import {
   base32Encode, normalizeTotpAlgorithm, verifyTotpCode, totpAt,
-} from "../api/core/totp.mjs";
-import { httpsUrlOrEmpty, sourceUrl } from "../api/core/source-url.mjs";
+} from "../api/core/totp.ts";
+import { httpsUrlOrEmpty, sourceUrl } from "../api/core/source-url.ts";
 import { safeSourceUrl, DEFAULT_SOURCE_URL } from "../public/js/source-link.js";
 import { maskedExcerpt, maskSpoilers } from "../public/js/markdown.js";
 

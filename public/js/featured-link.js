@@ -21,7 +21,7 @@
 // Link posts (Discourse-parity A11, opt-in module "featured-link"): a
 // root post can carry one outside link, shown as a host chip on its card.
 // The author or staff set it from the post's menu. Server side:
-// api/featured-link.mjs.
+// api/featured-link.ts.
 import { t } from "./i18n.js";
 import { siteModuleOptedIn } from "./site-modules.js";
 import { featuredLinkHost, safeFeaturedLink } from "./featured-link-url.js";

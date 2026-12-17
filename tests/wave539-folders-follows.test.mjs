@@ -29,9 +29,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { makeEnv, makeLimiters } from "./helpers/d1.mjs";
 import { call, forgeSession, now, seedBan, seedPost, seedUser } from "./helpers/seed.mjs";
-import { D1_MAX_BOUND_PARAMS, FEED_PAGE_SIZE } from "../constants.mjs";
-import { FOLDERS_MAX, FOLDER_NAME_MAX } from "../api/bookmark-folders.mjs";
-import { FOLLOW_FANOUT_CAP, FOLLOWING_MAX, followThreadLabel } from "../api/follows.mjs";
+import { D1_MAX_BOUND_PARAMS, FEED_PAGE_SIZE } from "../constants.ts";
+import { FOLDERS_MAX, FOLDER_NAME_MAX } from "../api/bookmark-folders.ts";
+import { FOLLOW_FANOUT_CAP, FOLLOWING_MAX, followThreadLabel } from "../api/follows.ts";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const MIGRATION = "migrations/0067_folders_follows.sql";
@@ -422,7 +422,7 @@ test("F2 fan-out cap: at most FOLLOW_FANOUT_CAP followers (earliest first), ever
 test("F2 fan-out: a hidden (staged) root notifies nobody", async () => {
   const w = await world();
   followRow(w.db, w.id.bob, w.id.alice);
-  const { followerFanOutStatements } = await import("../api/follows.mjs");
+  const { followerFanOutStatements } = await import("../api/follows.ts");
   const hidden = seedPost(w.db, { authorId: w.id.alice, body: "staged", visibility: "hidden" });
   const reply = seedPost(w.db, { authorId: w.id.alice, body: "a reply", parentId: seedPost(w.db, { authorId: w.id.carol, body: "root" }) });
   for (const postId of [hidden, reply]) {

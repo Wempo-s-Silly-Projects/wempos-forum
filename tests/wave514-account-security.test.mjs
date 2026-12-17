@@ -19,7 +19,7 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // Wave 5.14: F1 backup codes left, F2 sign out my other devices (both via
-// api/account-security.mjs + public/js/account-security.js), F3 actual size in
+// api/account-security.ts + public/js/account-security.js), F3 actual size in
 // the image viewer (public/js/lightbox.js).
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
@@ -141,7 +141,7 @@ test("F2: sign-out-others refuses a guest and a missing CSRF token; nothing is d
   assert.equal((await signOutOthers(undefined)).status, 403);
   const noCsrf = makeRequest("/api/me/sessions/sign-out-others", { method: "POST", body: {}, session: sA });
   noCsrf.headers.delete("X-CSRF-Token");
-  const worker = await import("../worker.mjs");
+  const worker = await import("../worker.ts");
   const res = await worker.default.fetch(noCsrf, env, { waitUntil() {} });
   assert.equal(res.status, 403);
   assert.equal(sessionCount(alice), 2);
@@ -178,7 +178,7 @@ test("F2 DOM: the panel paints the count and hides the button when nothing else 
 test("F2 wiring: settings mount the panel and app.js registers the action", () => {
   assert.match(read("public/js/routes/feed.js"), /renderAccountSecurity\(account\)/);
   assert.match(read("public/js/app.js"), /account-security\.js/);
-  assert.match(read("worker.mjs"), /handleAccountSecurityRoutes/);
+  assert.match(read("worker.ts"), /handleAccountSecurityRoutes/);
 });
 
 // --- F3: actual size in the image viewer ----------------------------------------

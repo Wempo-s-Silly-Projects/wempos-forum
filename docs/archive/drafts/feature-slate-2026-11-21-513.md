@@ -12,7 +12,7 @@ desk work was the activity peek and hide-a-spam-run. Nothing below repeats them.
   "Voting is closed", and drops the vote buttons.
 - Why: `polls.closed_at` and the vote route's 409 "This poll is closed." have
   existed since v3.0 (migration 0014) but nothing could ever set the column.
-- Server: `PATCH /api/posts/:id/poll` `{closed: true|false}` in `api/polls.mjs`
+- Server: `PATCH /api/posts/:id/poll` `{closed: true|false}` in `api/polls.ts`
   — `requireUser` (CSRF) → `assertNotBanned` → `rateLimit("write")` →
   `canViewPost` (404) → root author or public role owner/admin (403) → poll
   exists (404) → boolean body (400). The detail payload adds `closed` and
@@ -29,7 +29,7 @@ desk work was the activity peek and hide-a-spam-run. Nothing below repeats them.
 - What: a member who voted can withdraw the vote (not just move it) while the
   poll is open.
 - Why: votes were changeable but never removable; a misclick was permanent.
-- Server: `DELETE /api/posts/:id/poll` in `api/polls.mjs` — same gate chain as
+- Server: `DELETE /api/posts/:id/poll` in `api/polls.ts` — same gate chain as
   the vote PUT, 409 when closed, deletes only the caller's own row.
 - Client: "Take back my vote" button (`poll-unvote`) in `public/js/polls.js`,
   action in `public/js/routes/post.js`.

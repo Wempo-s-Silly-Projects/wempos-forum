@@ -34,9 +34,9 @@ import assert from "node:assert/strict";
 import { makeEnv } from "./helpers/d1.mjs";
 import { now, seedBan, seedPost, seedUser } from "./helpers/seed.mjs";
 import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.mjs";
-import { MAX_ATTACHMENT_FILES, readComposedBody } from "../api/attachments.mjs";
-import { banFilterSql, replyCountsBinds, replyCountsSql } from "../api/posts-feed.mjs";
-import { viewerBlockFilterSql } from "../api/core/blocks.mjs";
+import { MAX_ATTACHMENT_FILES, readComposedBody } from "../api/attachments.ts";
+import { banFilterSql, replyCountsBinds, replyCountsSql } from "../api/posts-feed.ts";
+import { viewerBlockFilterSql } from "../api/core/blocks.ts";
 import { createEditComposer, editHasUnsavedChanges } from "../public/js/render.js";
 
 const D1_MAX_BOUND_PARAMS = 100;

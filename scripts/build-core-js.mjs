@@ -23,7 +23,7 @@
 //
 // core-js version: 3.51.0 (core-js, core-js-builder and core-js-compat all
 //   pinned to exactly this release).
-// Targets: BROWSER_FLOOR in constants.mjs (Chrome/Edge 85, Firefox 79,
+// Targets: BROWSER_FLOOR in constants.ts (Chrome/Edge 85, Firefox 79,
 //   Safari/iOS 14, Samsung 14, Opera 71).
 // Modules: CORE_JS_MODULES below (2 modules), the built-ins public/js/**
 //   calls that the floor lacks. Inventory Nov 22: Array#at in 4 files,
@@ -51,7 +51,7 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { BROWSER_FLOOR } from "../constants.mjs";
+import { BROWSER_FLOOR } from "../constants.ts";
 
 export const CORE_JS_VERSION = "3.51.0";
 export const CORE_JS_MODULES = Object.freeze(["es.array.at", "es.object.has-own"]);

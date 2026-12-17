@@ -29,7 +29,7 @@ import {
   unmutedUnreadTotal, writeMutes,
 } from "../public/js/chat-mutes.js";
 import { buildGroupRename } from "../public/js/dm-extras.js";
-import { DM_GROUP_NAME_MAX_CHARS } from "../constants.mjs";
+import { DM_GROUP_NAME_MAX_CHARS } from "../constants.ts";
 import { t, LOCALES } from "../public/js/i18n.js";
 import { findByClass, makeFakeDocument } from "./helpers/fake-dom.mjs";
 

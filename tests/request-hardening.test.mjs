@@ -24,15 +24,15 @@
 import { test, before } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import worker from "../worker.mjs";
+import worker from "../worker.ts";
 import { makeEnv, TEST_RELAY_TOKEN } from "./helpers/d1.mjs";
 import { ORIGIN, call, forgeSession, seedUser } from "./helpers/seed.mjs";
-import { equalConstantTime } from "../api/core/crypto.mjs";
-import { parseJsonSafely, parseContentType } from "../api/core/http.mjs";
-import { normalizeBodyText } from "../api/core/text.mjs";
+import { equalConstantTime } from "../api/core/crypto.ts";
+import { parseJsonSafely, parseContentType } from "../api/core/http.ts";
+import { normalizeBodyText } from "../api/core/text.ts";
 import { safeInternalPath } from "../public/js/webmcp.js";
 import { detectLocale } from "../public/js/i18n.js";
-import { MAX_COMPOSER_BODY_CHARS } from "../api/posts-write.mjs";
+import { MAX_COMPOSER_BODY_CHARS } from "../api/posts-write.ts";
 
 let env;
 let session;
@@ -88,7 +88,7 @@ test("MCP refuses a __proto__ JSON-RPC body as a parse error", async () => {
 });
 
 test("request-body routes no longer call a bare JSON.parse", () => {
-  for (const file of ["api/mcp.mjs", "api/filterstore.mjs", "api/profiles.mjs", "api/rules.mjs"]) {
+  for (const file of ["api/mcp.ts", "api/filterstore.ts", "api/profiles.ts", "api/rules.ts"]) {
     const source = readFileSync(new URL("../" + file, import.meta.url), "utf8");
     assert.ok(!/\bJSON\.parse\(/.test(source), file + " still calls JSON.parse on request data");
   }

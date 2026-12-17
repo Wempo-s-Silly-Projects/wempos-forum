@@ -30,7 +30,7 @@ import { readFileSync } from "node:fs";
 import { makeEnv } from "./helpers/d1.mjs";
 import { call, forgeSession, now, seedPost, seedUser } from "./helpers/seed.mjs";
 import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.mjs";
-import { EXPORT_SECTION_CAPS } from "../constants.mjs";
+import { EXPORT_SECTION_CAPS } from "../constants.ts";
 import { API_BATCH_CONCURRENCY } from "../public/js/request-retry.js";
 import { EXPORT_FILE_NAME, downloadMyData, exportImagePlan, exportJsonFiles } from "../public/js/data-export.js";
 

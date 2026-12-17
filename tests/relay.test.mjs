@@ -125,3 +125,19 @@ test("password-set: a new password ends every forum session of that member, and 
   assert.equal(count(bobId), 0);
   assert.equal(count(aliceId), aliceBefore);
 });
+
+test("password-set and session-revoke-all also drop that member's passkeys, and only theirs", async () => {
+  const addPasskey = (id, cred) => env.__sqlite.prepare(
+    "INSERT INTO passkeys (user_id, credential_id, public_key, name, created_at) VALUES (?, ?, 'pk', 'n', 1)",
+  ).run(id, cred);
+  const passkeys = (id) => env.__sqlite.prepare("SELECT COUNT(*) AS n FROM passkeys WHERE user_id = ?").get(id).n;
+  addPasskey(bobId, "bob-1");
+  addPasskey(aliceId, "alice-1");
+  assert.equal((await relay(ROUTES[1], { username: "Bob", password: "a different new password" })).status, 200);
+  assert.equal(passkeys(bobId), 0);
+  assert.equal(passkeys(aliceId), 1);
+  addPasskey(bobId, "bob-2");
+  assert.equal((await relay(ROUTES[2], { userId: bobId })).status, 200);
+  assert.equal(passkeys(bobId), 0);
+  assert.equal(passkeys(aliceId), 1);
+});

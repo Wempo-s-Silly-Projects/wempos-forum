@@ -19,7 +19,7 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // v4.3: the desk's word-filter section builder. The filter list lives in D1
-// (api/filterstore.mjs) and is edited from here — a full-list editor (save
+// (api/filterstore.ts) and is edited from here — a full-list editor (save
 // replaces the whole list) plus a bulk-add box that appends pasted entries
 // with deduping. The bulk box reuses the filter's own entry-splitting rules
 // server-side, so a pasted line that is really one regex pattern (commas

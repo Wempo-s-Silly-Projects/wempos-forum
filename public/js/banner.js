@@ -19,7 +19,7 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // Banner (Discourse-parity A3, docs/modules.md): the bar under the header
-// that shows the post staff made the site banner (api/banner.mjs). Opt-in
+// that shows the post staff made the site banner (api/banner.ts). Opt-in
 // module "banner", off by default. Plain text only (textContent), never
 // HTML: Discourse's GHSA-5mm6-j5vq-6884 was a name painted as HTML in a
 // banner. Dismissing it hides that banner in this browser until staff pick

@@ -22,8 +22,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { makeEnv } from "./helpers/d1.mjs";
 import { call, forgeSession, now, seedUser } from "./helpers/seed.mjs";
-import { WEMPOGPT_USERNAME, WEMPOSCLAUDE_USERNAME } from "../constants.mjs";
-import { runAiMentionReplies } from "../api/ai/mention-replies.mjs";
+import { WEMPOGPT_USERNAME, WEMPOSCLAUDE_USERNAME } from "../constants.ts";
+import { runAiMentionReplies } from "../api/ai/mention-replies.ts";
 
 function fakeAi(reply = "A helpful reply") {
   const calls = [];

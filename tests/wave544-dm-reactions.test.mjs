@@ -30,7 +30,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { makeEnv, makeLimiters } from "./helpers/d1.mjs";
 import { call, forgeSession, now, seedBan, seedUser } from "./helpers/seed.mjs";
-import { REACTION_VALUES } from "../constants.mjs";
+import { REACTION_VALUES } from "../constants.ts";
 
 async function world(overrides = {}) {
   const env = makeEnv(overrides);
@@ -71,9 +71,9 @@ async function readThread(w, name) {
 test("the DM allowlist is the post-reaction allowlist (one shared constant)", () => {
   assert.deepEqual([...REACTION_VALUES], ["like", "dislike"]);
   assert.ok(Object.isFrozen(REACTION_VALUES));
-  const posts = readFileSync(new URL("../api/posts-write.mjs", import.meta.url), "utf8");
+  const posts = readFileSync(new URL("../api/posts-write.ts", import.meta.url), "utf8");
   assert.match(posts, /REACTION_VALUES\.includes\(/);
-  const dm = readFileSync(new URL("../api/dm-reactions.mjs", import.meta.url), "utf8");
+  const dm = readFileSync(new URL("../api/dm-reactions.ts", import.meta.url), "utf8");
   assert.match(dm, /REACTION_VALUES\.includes\(/);
 });
 

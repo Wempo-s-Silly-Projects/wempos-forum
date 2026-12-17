@@ -26,7 +26,7 @@ import assert from "node:assert/strict";
 import { maskSpoilers, maskedExcerpt } from "../public/js/markdown.js";
 import { GROWTH_FACTOR, LINEAR_GROWTH_CEILING, TIMING_TRIES, bestOf, growthRatio } from "./helpers/timing.mjs";
 
-const BODY_CAP = 4750; // MAX_COMPOSER_BODY_CHARS (api/posts-write.mjs)
+const BODY_CAP = 4750; // MAX_COMPOSER_BODY_CHARS (api/posts-write.ts)
 // Linear work on a capped body is well under a millisecond or two; the
 // quadratic scan this pins against took ~85 ms for these four bodies.
 const MASK_BUDGET_MS = 30;

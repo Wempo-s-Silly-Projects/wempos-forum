@@ -74,13 +74,13 @@ export const groupNotifications = (items) => {
 };
 
 // v5.39.0: a followed member's new thread is stored as "New thread from <name>"
-// (api/follows.mjs) and painted in the viewer's language.
+// (api/follows.ts) and painted in the viewer's language.
 const FOLLOW_THREAD_PREFIX = "New thread from ";
 const followThreadLabel = (label) => label.startsWith(FOLLOW_THREAD_PREFIX)
   ? t("bell.followThread", { username: label.slice(FOLLOW_THREAD_PREFIX.length) })
   : label;
 
-// Discourse-parity D11: the sign-up welcome note (api/welcome.mjs) is a
+// Discourse-parity D11: the sign-up welcome note (api/welcome.ts) is a
 // label-only row "welcome:<staff text>"; an empty text means our own line,
 // in the viewer's language. Rows with a post target are never this note.
 const WELCOME_PREFIX = "welcome:";

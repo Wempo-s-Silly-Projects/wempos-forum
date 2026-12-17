@@ -36,7 +36,7 @@ export const QUOTE_SNIPPET_LIMIT = 120;
 export const collapseWhitespace = (text) =>
   String(text ?? "").replace(/\s+/g, " ").trim();
 
-// Same truncation shape the backend's replySnippet uses (api/posts.mjs):
+// Same truncation shape the backend's replySnippet uses (api/posts.ts):
 // over the limit → first `limit` characters plus an ellipsis.
 const truncate = (text, limit) =>
   text.length > limit ? text.slice(0, limit) + "…" : text;

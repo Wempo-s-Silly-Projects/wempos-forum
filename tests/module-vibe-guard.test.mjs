@@ -34,7 +34,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MODULES, MODULE_ON, MODULE_OFF } from "../api/core/modules.mjs";
+import { MODULES, MODULE_ON, MODULE_OFF } from "../api/core/modules.ts";
 
 const CLASSIC_DEFAULT_ON = Object.freeze([
   "analytics", "automod", "chat", "embeds", "emoji-picker", "fun", "captcha",

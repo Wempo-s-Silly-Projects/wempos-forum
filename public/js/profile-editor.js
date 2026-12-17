@@ -102,7 +102,7 @@ export const SOCIAL_PATTERNS = {
   polytoria: /^[A-Za-z0-9_]{1,24}$/,
 };
 
-// Mirrors api/pronouns.mjs PRONOUNS_PATTERN (advisory; the server re-checks).
+// Mirrors api/pronouns.ts PRONOUNS_PATTERN (advisory; the server re-checks).
 // The pattern attribute anchors itself, and its v-flag mode wants / and -
 // escaped inside a class.
 export const PRONOUNS_PATTERN_SOURCE = "[A-Za-z][A-Za-z \\/\\-]{0,23}";
@@ -143,7 +143,7 @@ const SOCIAL_LINK_BASES = {
   spotify: (handle) => `https://open.spotify.com/artist/${encodeURIComponent(handle)}`,
 };
 
-// Mirrors api/core/shapers.mjs normalizeSocialHandle: a pasted cashtag drops
+// Mirrors api/core/shapers.ts normalizeSocialHandle: a pasted cashtag drops
 // exactly one leading "$" before validation.
 export const normalizeSocialHandle = (key, value) =>
   key === "cashapp" && typeof value === "string" && value.startsWith("$") ? value.slice(1) : value;
@@ -331,7 +331,7 @@ export function renderProfileEditor(main, user) {
 
 // Batch I: the header decoration select (plain, tint from my picture, or a
 // static pattern). The route owns the change handler (PUT
-// /api/me/profile-header); values mirror constants.mjs PROFILE_HEADER_STYLES.
+// /api/me/profile-header); values mirror constants.ts PROFILE_HEADER_STYLES.
 const PROFILE_HEADER_CHOICES = [
   { value: "", labelKey: "profile2.headerNone" },
   { value: "tint", labelKey: "profile2.headerTint" },

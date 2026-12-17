@@ -21,7 +21,7 @@
 // Illegal-content reports (Discourse-parity F9; opt-in module
 // "dsa-reporting"): the report dialog's "it's illegal" part and the
 // notification copy for its receipts and outcomes. The server re-checks
-// everything (api/dsa-reports.mjs). Signed-in members only for now.
+// everything (api/dsa-reports.ts). Signed-in members only for now.
 import { t } from "./i18n.js";
 import { siteModuleOptedIn } from "./site-modules.js";
 

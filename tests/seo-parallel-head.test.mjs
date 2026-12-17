@@ -23,7 +23,7 @@
 // canViewPost lets through.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { withPageHead } from "../api/seo.mjs";
+import { withPageHead } from "../api/seo.ts";
 import { makeEnv } from "./helpers/d1.mjs";
 import { seedPost, seedUser } from "./helpers/seed.mjs";
 

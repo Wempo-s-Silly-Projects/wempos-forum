@@ -32,9 +32,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { makeEnv } from "./helpers/d1.mjs";
 import { call, forgeSession, now, seedUser } from "./helpers/seed.mjs";
-import { FOLDERS_MAX } from "../api/bookmark-folders.mjs";
-import { FOLLOWING_MAX } from "../api/follows.mjs";
-import { normalizeStatusText } from "../api/user-status.mjs";
+import { FOLDERS_MAX } from "../api/bookmark-folders.ts";
+import { FOLLOWING_MAX } from "../api/follows.ts";
+import { normalizeStatusText } from "../api/user-status.ts";
 
 const FOLDERS = "/api/me/bookmark-folders";
 const count = (db, sql, ...args) => db.prepare("SELECT COUNT(*) AS n FROM " + sql).get(...args).n;

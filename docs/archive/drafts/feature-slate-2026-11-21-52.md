@@ -9,7 +9,7 @@ The assets binding (`not_found_handling = "single-page-application"`) answered
 index.html with 200 for `/.well-known/oauth-authorization-server`,
 `/openid-configuration`, `/oauth-protected-resource` and any other unserved
 discovery path — the forum has no OAuth server, so that looked like a lie.
-`worker.mjs` `honestAssetResponse` now re-judges ONLY the SPA fallback (a 200
+`worker.ts` `honestAssetResponse` now re-judges ONLY the SPA fallback (a 200
 `text/html` answer): under `/.well-known/` it becomes `404 text/plain`,
 `Cache-Control: public, max-age=60`. `api-catalog` and
 `mcp/server-card.json` are answered earlier by `handleDiscovery`, unchanged.
@@ -22,7 +22,7 @@ test walks every one.
 
 ## F1c — Not found says 404 (owner order)
 
-- Server: `worker.mjs` imports `routeForPath` from `public/js/router.js` —
+- Server: `worker.ts` imports `routeForPath` from `public/js/router.js` —
   the single source of truth, no mirrored pattern list. A path it resolves to
   `not-found` (incl. `/c/<slug>` outside `BOARDS`) keeps the stamped shell
   but with status 404, so the client still paints its view. Known routes stay

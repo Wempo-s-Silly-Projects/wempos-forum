@@ -29,7 +29,7 @@
 //     css-doodle was not used: it renders through shadow-root <style>
 //     elements, which the CSP (style-src 'self') refuses.
 
-// Mirrors constants.mjs PROFILE_HEADER_STYLES (pinned equal by the tests).
+// Mirrors constants.ts PROFILE_HEADER_STYLES (pinned equal by the tests).
 export const PROFILE_HEADER_STYLES = Object.freeze(["", "tint", "dots", "stripes", "grid"]);
 const PATTERN_STYLES = new Set(["dots", "stripes", "grid"]);
 const TINT_PROPERTY = "--profile-header-tint";

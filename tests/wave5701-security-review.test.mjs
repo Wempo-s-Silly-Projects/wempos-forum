@@ -30,7 +30,7 @@ import { join } from "node:path";
 import { makeAssets, makeEnv } from "./helpers/d1.mjs";
 import { call } from "./helpers/seed.mjs";
 import { LOCALES, createTranslator, detectLocale, localeDir } from "../public/js/i18n.js";
-import { SOCIAL_PLATFORMS, SOCIAL_SELECT_COLUMNS } from "../api/core/shapers.mjs";
+import { SOCIAL_PLATFORMS, SOCIAL_SELECT_COLUMNS } from "../api/core/shapers.ts";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const NEW_CODES = ["af", "sq", "az", "eu", "ab", "aa", "am", "ak"];
@@ -149,7 +149,7 @@ test("new bundles serve 200 JSON; unknown locale paths stay an honest 404", asyn
 });
 
 test("PATCH /api/me: auth, ban gate, then the write limit, all before the body is read", () => {
-  const source = read("api/profiles.mjs");
+  const source = read("api/profiles.ts");
   const start = source.indexOf('if (path === "/api/me" && method === "PATCH")');
   assert.ok(start > 0);
   const block = source.slice(start, start + 600);
@@ -163,7 +163,7 @@ test("PATCH /api/me: auth, ban gate, then the write limit, all before the body i
 test("sign-up read: the shared social list is code-built column names with one bound id", () => {
   assert.equal(SOCIAL_SELECT_COLUMNS, SOCIAL_PLATFORMS.map((platform) => platform.column).join(", ") + ", ");
   for (const platform of SOCIAL_PLATFORMS) assert.match(platform.column, /^[a-z_]+$/);
-  const source = read("api/session.mjs");
+  const source = read("api/session.ts");
   const start = source.indexOf("SOCIAL_SELECT_COLUMNS +");
   assert.ok(start > 0);
   const statement = source.slice(source.lastIndexOf("prepare(", start), source.indexOf(".first()", start));

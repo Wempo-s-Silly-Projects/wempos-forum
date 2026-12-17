@@ -20,7 +20,7 @@
 
 // Canned replies (Discourse-parity C6, the discourse-templates module): a
 // toolbar button opens a small searchable list of the staff-kept saved
-// replies (api/canned-replies.mjs); a pick goes in at the caret through
+// replies (api/canned-replies.ts); a pick goes in at the caret through
 // field-edit.js (undoable) and never replaces text already written, so a
 // selection is kept and the reply lands right after it. Search covers
 // titles and bodies. Everything is textContent; nothing is rendered here.
@@ -33,7 +33,7 @@ import { siteModuleOptedIn } from "./site-modules.js";
 
 export const CANNED_REPLIES_MODULE = "discourse-templates";
 export const CANNED_PREVIEW_CHARS = 140;
-// Same caps as api/canned-replies.mjs.
+// Same caps as api/canned-replies.ts.
 export const MAX_CANNED_TITLE = 100;
 export const MAX_CANNED_BODY = 5000;
 export const cannedRepliesOn = (doc = globalThis.document) => siteModuleOptedIn(CANNED_REPLIES_MODULE, doc);

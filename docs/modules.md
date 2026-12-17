@@ -5,7 +5,7 @@ it wants. Each optional feature is a **module**. A module that is off is
 gone: its API routes answer `404`, its browser code is not loaded, and its
 menu entries are hidden. Nothing is half on.
 
-The list lives in one place: `api/core/modules.mjs`.
+The list lives in one place: `api/core/modules.ts`.
 
 ## The modules today
 
@@ -123,7 +123,7 @@ party stays default "off" forever.
 
 A new module needs:
 
-1. an entry in `MODULES` in `api/core/modules.mjs` (`id`, `labelKey`,
+1. an entry in `MODULES` in `api/core/modules.ts` (`id`, `labelKey`,
    `descriptionKey`, `default: "off"`, `deps`, the API `paths` it owns, and
    `client: true` if it has browser code);
 2. its label and description in every `public/locales/*.json`;

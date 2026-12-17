@@ -42,7 +42,7 @@ before(async () => {
   env = makeEnv();
   db = env.__sqlite;
   for (const name of ["author", "reader", "staff", "other"]) {
-    // Stored role "moderator" = public admin (api/core/roles.mjs).
+    // Stored role "moderator" = public admin (api/core/roles.ts).
     u[name] = await seedUser(db, { username: name, role: name === "staff" ? "admin" : name === "reader" ? "member" : "moderator" });
     s[name] = forgeSession(db, u[name]);
   }
@@ -174,7 +174,7 @@ test("wiring: gallery on the showcase board", () => {
   const feed = read("public/js/routes/feed.js");
   assert.match(feed, /\/api\/traditions\/showcase/);
   assert.match(feed, /board\.slug === "showcase"/);
-  const worker = read("worker.mjs");
+  const worker = read("worker.ts");
   assert.match(worker, /handleTraditionRoutes/);
 });
 

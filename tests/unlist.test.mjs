@@ -27,7 +27,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { makeEnv } from "./helpers/d1.mjs";
 import { call, forgeSession, seedBan, seedPost, seedUser } from "./helpers/seed.mjs";
-import { UNLISTED_PREFIX } from "../api/core/unlisted.mjs";
+import { UNLISTED_PREFIX } from "../api/core/unlisted.ts";
 
 let counter = 0;
 async function person(env, role = "member") {

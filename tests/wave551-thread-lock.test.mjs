@@ -30,9 +30,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { makeEnv, makeLimiters } from "./helpers/d1.mjs";
 import { call, forgeSession, now, seedPost, seedUser, sha256 } from "./helpers/seed.mjs";
-import { POST_SELECT } from "../api/core/shapers.mjs";
-import { ERROR_CODES } from "../api/core/error-codes.mjs";
-import { THREAD_LOCK_CHECK_SQL, THREAD_LOCK_REASON_MAX, THREAD_LOCK_STATUS } from "../api/thread-locks.mjs";
+import { POST_SELECT } from "../api/core/shapers.ts";
+import { ERROR_CODES } from "../api/core/error-codes.ts";
+import { THREAD_LOCK_CHECK_SQL, THREAD_LOCK_REASON_MAX, THREAD_LOCK_STATUS } from "../api/thread-locks.ts";
 
 const AGENT_TOKEN = "w551-agent-token-0123456789abcdefghijklmn";
 const STAFF_AGENT_TOKEN = "w551-staff-agent-token-0123456789abcdefgh";
@@ -256,9 +256,9 @@ test("enforcement is one primary-key lookup with one bound param; staff skip it"
   const w = await world();
   const plan = w.db.prepare("EXPLAIN QUERY PLAN " + THREAD_LOCK_CHECK_SQL).all(w.root).map((row) => row.detail).join(" | ");
   assert.doesNotMatch(plan, /\bSCAN\b/, plan);
-  const source = read("api/thread-locks.mjs");
+  const source = read("api/thread-locks.ts");
   assert.match(source, /if \(isStaffRole\(user\)\) return;/);
-  for (const file of ["api/replies.mjs", "api/mcp.mjs"]) {
+  for (const file of ["api/replies.ts", "api/mcp.ts"]) {
     assert.match(read(file), /await assertThreadUnlocked\(db, (session\.user|agent), bumpTargetId\);/, file);
   }
 });
@@ -267,7 +267,7 @@ test("POST_SELECT gains only a bind-free `locked` subquery; its bind count stays
   assert.equal((POST_SELECT.match(/\?/g) || []).length, 1, "POST_SELECT binds only the viewer (pinned at 1)");
   assert.match(POST_SELECT, /EXISTS \(SELECT 1 FROM thread_locks l WHERE l\.post_id = p\.id\) AS locked/);
   assert.doesNotMatch(POST_SELECT, /thread_locks[^)]*(reason|locked_by)/, "the reason and locker never join POST_SELECT");
-  assert.doesNotMatch(read("api/posts-feed.mjs"), /thread_locks/);
+  assert.doesNotMatch(read("api/posts-feed.ts"), /thread_locks/);
 });
 
 test("the 423 status and the thread_locked code are pinned", () => {

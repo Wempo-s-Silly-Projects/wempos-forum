@@ -1,7 +1,7 @@
 ---
 paths:
-  - "worker.mjs"
-  - "constants.mjs"
+  - "worker.ts"
+  - "constants.ts"
   - "api/**/*.mjs"
 ---
 
@@ -12,11 +12,11 @@ paths:
 - Visibility law: any query returning posts, replies, users or chat to a
   possible non-staff viewer must hide hidden content, actively banned members
   and blocked users. Use `canViewPost`, `viewablePostSql`, `ACTIVE_BAN_SQL`
-  (`api/core/visibility.mjs`) and `api/core/blocks.mjs`; load the
+  (`api/core/visibility.ts`) and `api/core/blocks.ts`; load the
   `wempos-forum-visibility-law` skill.
 - Roles: DB stores member/moderator/admin; public names are member/admin/owner
-  (`api/core/roles.mjs`). Staff = admin or owner.
-- Errors: throw `HttpError` (`api/core/http.mjs`); translated messages need a
-  code in `api/core/error-codes.mjs`.
+  (`api/core/roles.ts`). Staff = admin or owner.
+- Errors: throw `HttpError` (`api/core/http.ts`); translated messages need a
+  code in `api/core/error-codes.ts`.
 - Bound params, LIMIT on every list query, CSRF on writes. D1 and R2 only, no KV.
 - New `.mjs` files start with the 17-line AGPL notice + 2 SPDX lines.

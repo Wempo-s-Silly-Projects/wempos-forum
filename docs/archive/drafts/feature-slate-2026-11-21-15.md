@@ -6,7 +6,7 @@ feature. No migration, no new route, nothing new stored, no new tracking.
 ## F1 — Hardening review of v4.17–v4.19 (2c49aff..daba38a)
 
 Checked: `api/profile-threads.mjs` (public + ban + block, LIMIT 5),
-`joinedAt` (rides the already-gated profile payload), `api/traditions.mjs`
+`joinedAt` (rides the already-gated profile payload), `api/traditions.ts`
 (QOTD LIMIT 1; gallery LIMIT 24, approved + unrevoked images on public,
 unbanned, unblocked roots only; covers via the anonymous
 `attachmentRowsForView`), wall `parseInline` (http/https/same-origin links

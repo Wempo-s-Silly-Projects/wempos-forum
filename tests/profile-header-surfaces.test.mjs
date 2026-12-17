@@ -26,7 +26,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { makeEnv } from "./helpers/d1.mjs";
 import { call, forgeSession, seedUser } from "./helpers/seed.mjs";
-import { PROFILE_HEADER_STYLES } from "../constants.mjs";
+import { PROFILE_HEADER_STYLES } from "../constants.ts";
 
 async function member(env, username = "alice") {
   const id = await seedUser(env.__sqlite, { username });

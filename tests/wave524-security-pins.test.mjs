@@ -29,12 +29,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import worker from "../worker.mjs";
+import worker from "../worker.ts";
 import { makeEnv } from "./helpers/d1.mjs";
 import { call, forgeSession, now, seedUser, sha256 } from "./helpers/seed.mjs";
 import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.mjs";
-import { totpAt } from "../api/core/totp.mjs";
-import { issueTotpChallenge } from "../api/twofa.mjs";
+import { totpAt } from "../api/core/totp.ts";
+import { issueTotpChallenge } from "../api/twofa.ts";
 import { createPronouns } from "../public/js/profile-extras.js";
 import { paintSourceLink } from "../public/js/source-link.js";
 

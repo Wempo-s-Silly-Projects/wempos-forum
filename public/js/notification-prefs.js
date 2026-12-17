@@ -27,7 +27,7 @@ import { api } from "./api.js";
 import { t } from "./i18n.js";
 
 export const NOTIFICATION_PREFS_PATH = "/api/me/notification-prefs";
-// Mirror of api/notifications.mjs NOTIFICATION_KINDS (pinned equal by test).
+// Mirror of api/notifications.ts NOTIFICATION_KINDS (pinned equal by test).
 export const NOTIFICATION_PREF_KINDS = Object.freeze([
   "reply", "subscription", "mention", "chat_mention", "follow_thread", "invite_joined",
 ]);

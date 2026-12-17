@@ -27,7 +27,7 @@ import assert from "node:assert/strict";
 import { makeEnv } from "./helpers/d1.mjs";
 import { call, forgeSession, seedUser } from "./helpers/seed.mjs";
 import { makeFakeDocument } from "./helpers/fake-dom.mjs";
-import { cleanBody, cleanTitle, MAX_CANNED_BODY, MAX_CANNED_TITLE } from "../api/canned-replies.mjs";
+import { cleanBody, cleanTitle, MAX_CANNED_BODY, MAX_CANNED_TITLE } from "../api/canned-replies.ts";
 import {
   cannedRepliesAllowed, createCannedPanel, createCannedRepliesToggle, insertCannedReply, previewOf, searchCannedReplies,
   MAX_CANNED_BODY as CLIENT_MAX_BODY, MAX_CANNED_TITLE as CLIENT_MAX_TITLE,

@@ -9,7 +9,7 @@ migration. No new route. Nothing new is stored.
 |---|---|
 | `POST /api/me/notifications/read-thread/:id` | PASS — `requireUser` (Origin + CSRF), own rows only, label-less rows only, write bounded by an inner LIMIT |
 | Notification grouping (client) | PASS — groups on the same `target_post_id` the server marks; labelled rows stay single |
-| Poll "Your vote" + percent | PASS — results were already public for everyone (api/polls.mjs); `viewerOption` is the caller's own vote only |
+| Poll "Your vote" + percent | PASS — results were already public for everyone (api/polls.ts); `viewerOption` is the caller's own vote only |
 | Search highlight | PASS — `indexOf` on lowercased text, no RegExp from user input; text nodes + `<mark>` only |
 | `maskSpoilers` edge cases | PASS — unterminated `||` stays literal; code spans are not masked (they render literal); inner text of bold/strike/link/italic stays literal, as rendered |
 | `maskSpoilers` cost | **MEDIUM, fixed** — public/js/markdown.js `parseInline` rescanned to the end per marker: a 4,750-char `||a|| ****…` body cost ~64 ms CPU on every masked server path (feed snippets, MCP, markdown, archive). Now a per-marker forward cache; ~0.6 ms. Output proven identical by a 400k-input differential fuzz against the old parser (mask strings, rendered nodes and spoiler ranges) |

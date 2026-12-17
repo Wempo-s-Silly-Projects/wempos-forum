@@ -25,7 +25,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { assertNetworkNotBanned, requestIpHash, requestIpHashCandidates } from "../api/core/auth.mjs";
+import { assertNetworkNotBanned, requestIpHash, requestIpHashCandidates } from "../api/core/auth.ts";
 
 const reqFor = (ip) => new Request("https://forum.test/", ip === undefined ? {} : { headers: { "CF-Connecting-IP": ip } });
 const legacy = (raw) => createHash("sha256").update("wempo-forum-ip:" + raw).digest("hex");

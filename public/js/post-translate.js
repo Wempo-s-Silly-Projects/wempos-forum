@@ -21,7 +21,7 @@
 // Auto-translated posts (owner ask 2026-12-15; it replaces read aloud). A
 // post card whose body the on-device detector (lang-detect.js) reads as a
 // language other than the interface's asks the worker for a translation
-// (GET /api/posts/:id/translation, api/post-translations.mjs) once the card
+// (GET /api/posts/:id/translation, api/post-translations.ts) once the card
 // scrolls near the screen, swaps the translated body in, and adds a note:
 // "Translated from Spanish · Show original". The button flips between the
 // two; both stay in the page, the one not shown carries `hidden`. Posts in

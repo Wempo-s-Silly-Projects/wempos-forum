@@ -36,7 +36,7 @@ import { SELF_HOSTED_VENDOR, VENDOR_PINS } from "../public/js/vendor-cdn.js";
 
 const ROOT = new URL("../", import.meta.url);
 const VENDOR_DIR = new URL("public/js/vendor/", ROOT);
-const SOURCE_FILE = /\.(?:m?js|html|css)$/;
+const SOURCE_FILE = /\.(?:m?js|ts|html|css)$/;
 
 // The forum's own runtime code: the browser side (minus the vendor folder
 // and the pin table itself) and the Worker.
@@ -70,7 +70,7 @@ const stripNoiseOnce = (text) => text
   .replace(/^\s*\/\*[\s\S]*?\*\//gm, "")
   .replace(/^\s*\/\/.*$/gm, "");
 
-const sources = [...walk(new URL("public/", ROOT)), ...walk(new URL("api/", ROOT)), new URL("worker.mjs", ROOT), new URL("constants.mjs", ROOT)]
+const sources = [...walk(new URL("public/", ROOT)), ...walk(new URL("api/", ROOT)), new URL("worker.ts", ROOT), new URL("constants.ts", ROOT)]
   .map((url) => stripNoise(readFileSync(url, "utf8")));
 const forumCode = sources.join("\n");
 

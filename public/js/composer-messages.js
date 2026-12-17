@@ -20,7 +20,7 @@
 
 // Composer nudges (Discourse-parity A25, opt-in module "composer-messages"):
 // on the first keystroke in a post's reply box, ask the server once whether
-// a gentle hint fits (api/composer-messages.mjs) and show it above the box.
+// a gentle hint fits (api/composer-messages.ts) and show it above the box.
 // The answer is an id plus at most a username; everything is textContent.
 import { api } from "./api.js";
 import { t } from "./i18n.js";

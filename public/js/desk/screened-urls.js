@@ -21,7 +21,7 @@
 // Screened links on the Site settings page (Discourse-parity F7): under the
 // screened-urls module's switch, staff add a link or domain with an action
 // (count matches / flag for review), see each entry's match count and its
-// last few matches, and delete entries (api/screened-urls.mjs). This is
+// last few matches, and delete entries (api/screened-urls.ts). This is
 // monitoring, not enforcement: posts always stay up. Everything is
 // textContent.
 import { api } from "../api.js";
