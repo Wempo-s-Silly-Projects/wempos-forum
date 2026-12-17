@@ -50,6 +50,12 @@ jobs:
         if: ${{ !cancelled() }}
         run: pnpm lint:js
 
+      # tsc 7 (strict, no emit) plus a check that worker-configuration.d.ts
+      # still matches wrangler.toml. Plan: docs/typescript.md
+      - name: TypeScript
+        if: ${{ !cancelled() }}
+        run: pnpm typecheck
+
       # Report-only until styles.css's existing cascade-order findings are
       # settled; drop continue-on-error with that cleanup.
       - name: Stylelint

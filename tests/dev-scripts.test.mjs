@@ -112,7 +112,11 @@ test("package scripts expose the local-dev flow", () => {
   assert.ok(scripts.deploy.startsWith("node scripts/build-anubis.mjs && "), "a deploy builds stock Anubis first");
   assert.equal(scripts["setup:local"], "node scripts/setup-local.mjs");
   assert.equal(scripts["db:migrate:local"], "node scripts/migrate-local.mjs");
-  assert.equal(scripts.check, "pnpm run lint && pnpm test");
+  assert.equal(scripts.check, "pnpm run lint && pnpm run typecheck && pnpm test");
+  // docs/typescript.md: the generated Worker types must match wrangler.toml
+  // before tsc (TypeScript 7, strict, no emit) runs.
+  assert.equal(scripts.typecheck, "wrangler types --check && tsc -p .");
+  assert.equal(scripts["types:worker"], "wrangler types");
   assert.equal(scripts.test, "node scripts/vendor-fetch.mjs && node --test");
   assert.equal(scripts["test:watch"], "node scripts/vendor-fetch.mjs && node --test --watch");
   assert.equal(scripts["vendor:fetch"], "node scripts/vendor-fetch.mjs");

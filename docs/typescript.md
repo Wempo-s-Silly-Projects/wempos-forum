@@ -1,0 +1,75 @@
+# TypeScript
+
+The forum is moving from JavaScript to TypeScript, one phase at a time. Each
+phase lands on `main` (beta) by itself and the tests stay green the whole way.
+
+## How it works
+
+- **No build step for the server or tests.** Wrangler's esbuild strips types
+  when it bundles the Worker, and Node (22.18+, 26 in CI) strips them when
+  `node --test` imports a `.ts` file. That means the code has to stick to
+  *erasable* TypeScript: no `enum`, no `namespace`, no constructor parameter
+  properties. `erasableSyntaxOnly` in `tsconfig.json` makes tsc reject them.
+- **Import with the real extension.** Write `import { x } from "./db.ts"`, not
+  `./db.js`, because Node loads the file that's named.
+- **`pnpm typecheck`** runs `wrangler types --check` (is
+  `worker-configuration.d.ts` still in step with `wrangler.toml`?) and then
+  `tsc` (TypeScript 7, the native compiler) in strict mode with no emit. CI runs
+  it in the Linting workflow, and `pnpm check` runs it too.
+- **Changed a binding in `wrangler.toml`?** Run `pnpm types:worker` and commit
+  the regenerated `worker-configuration.d.ts`.
+- **Lint** will parse `.ts` with typescript-eslint once the first `.ts` source
+  lands. typescript-eslint doesn't support TypeScript 7 yet, so it'll use the
+  official `@typescript/typescript6` compatibility package. Type-checking
+  always uses TypeScript 7.
+
+## Phases
+
+1. **Toolchain** (done): TypeScript 7, strict `tsconfig.json`, Worker types
+   from `wrangler types`, `pnpm typecheck` in CI.
+2. **Server rename:** `api/**`, `worker.mjs` and `constants.mjs` go to `.ts`
+   in one mechanical commit with no behaviour change. A file that doesn't pass
+   strict yet starts with `// @ts-nocheck`, and a ratchet test makes sure that
+   list only shrinks.
+3. **Type the server:** burn down the `@ts-nocheck` list, core first.
+4. **Browser build:** `.ts` source compiles file-for-file into `public/js/`
+   with the same names and URLs (transpile only, no bundler). The importmap,
+   modulepreload list, CSP hashes, service worker and `?v=` cache-buster keep
+   working as they are. `public/js/vendor/**` stays vendored JavaScript.
+5. **Browser rename and typing:** same ratchet as the server.
+6. **Tests and scripts** move to `.ts`.
+7. **Finish:** zero `@ts-nocheck`, type-aware lint rules, docs updated.
+
+## Guard rails
+
+- **Suppression manifest.** Every file that still carries `// @ts-nocheck`
+  is listed by name. CI fails if the list grows (new files included), and a
+  file only comes off the list once it typechecks.
+- **Test discovery.** CI checks how many test files `node --test` ran, so a
+  renamed test can't quietly drop out.
+- **Browser output check** (phase 4): every source file has exactly one
+  output in `public/js/`, with nothing missing, stale or extra. Source maps
+  point at the right source, and the importmap and service worker paths still
+  resolve. The real-browser smoke tests stay too.
+- **Lint rules for type safety** arrive early: no unexplained `any`, no `!`
+  non-null assertions, no unchecked D1 row casts. Types don't validate input,
+  so runtime validation at the HTTP and D1 edges stays.
+- **Release backports.** `release` stays JavaScript until the next major cut
+  from `main`. A fix backported there gets its types stripped and its imports
+  pointed back at `.mjs`/`.js` by hand.
+- **Done** means zero suppressions, strict typecheck green, the same runtime
+  behaviour, and every test passing.
+
+## Why not a bundler (Vite and friends)?
+
+A bundler turns `/js/*.js` into hashed chunks. That would break the importmap,
+the modulepreload list and its load-path test, the CSP script hashes, the
+service worker's precache, and the small-files layout that lets tests import
+browser helpers. A plain file-for-file transpile gets us TypeScript without
+moving a single URL.
+
+## Rules that don't change
+
+Every `.ts` file starts with the same 17-line AGPL notice, the two SPDX lines
+and a blank line, just like `.js`. No `innerHTML`. pnpm only. Deploy only with
+`pnpm run deploy`.

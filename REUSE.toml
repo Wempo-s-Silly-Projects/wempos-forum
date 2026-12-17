@@ -23,6 +23,8 @@ path = [
   "pnpm-workspace.yaml",
   "wrangler.toml",
   "wrangler.example.toml",
+  "tsconfig.json",
+  "worker-configuration.d.ts",
   ".dev.vars.example",
   ".gitignore",
   ".worktreeinclude",
