@@ -36,6 +36,7 @@
 import { cleanReservedList } from "./username-rules.mjs";
 import { HttpError } from "./http.mjs";
 import { safeLegalUrl } from "../../public/js/site-settings.js";
+import { cleanTopMenu } from "../../public/js/top-menu.js";
 
 export const SETTING_KEY_PREFIX = "setting.";
 
@@ -216,6 +217,21 @@ export const SETTINGS = Object.freeze([
     key: "faq_url", category: "basic", type: SETTING_TYPES.STRING, format: "url", default: "", maxLength: 500,
     labelKey: "siteSettings.label.faqUrl", descriptionKey: "siteSettings.desc.faqUrl", public: true,
   }),
+  // Discourse top_menu / default_homepage (G5, the top-menu module): the
+  // order of the feed chips and what a bare "/" shows. Same names and
+  // defaults as Discourse's; items with no page here are kept but skipped
+  // (public/js/top-menu.js). Presentation only: every list keeps its own
+  // server-side checks (Discourse's GHSA-v3h7-c287-pfg9 leaked homepage
+  // content to guests on login-required sites).
+  setting({
+    key: "top_menu", category: "basic", type: SETTING_TYPES.STRING, format: "top-menu",
+    default: "latest|new|unread|hot|categories", maxLength: 300,
+    labelKey: "siteSettings.label.topMenu", descriptionKey: "siteSettings.desc.topMenu", public: true,
+  }),
+  setting({
+    key: "default_homepage", category: "basic", type: SETTING_TYPES.ENUM, choices: Object.freeze(["", "latest", "new"]),
+    default: "", labelKey: "siteSettings.label.defaultHomepage", descriptionKey: "siteSettings.desc.defaultHomepage", public: true,
+  }),
   // Discourse site_description (D12): the one-line blurb on the about page.
   // Not public: it rides GET /api/about only, behind the about module.
   setting({
@@ -292,6 +308,7 @@ export function cleanValue(entry, value) {
         throw new HttpError(400, `keep that setting to ${entry.maxLength} characters or fewer.`);
       }
       if (entry.format === "username-list") return cleanReservedList(text);
+      if (entry.format === "top-menu") return cleanTopMenu(text);
       if (entry.format === "url" && text) {
         const link = safeLegalUrl(text);
         if (!link) throw new HttpError(400, "that needs to be an https:// link or a path on this site, like /terms.");

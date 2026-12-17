@@ -28,7 +28,9 @@ export const isPlainLeftClick = (event) =>
 // Unanswered view was removed Nov 21). Anything else (or Suggestions, which has
 // its own order) is the default view, and the route object stays exactly
 // { name, board? } — so an old `?view=unanswered` link just opens the default.
-export const FEED_VIEWS = ["new"];
+// "latest" (Discourse-parity G5) forces Active when the top-menu module makes
+// Newest the home page; it fetches exactly like the default view.
+export const FEED_VIEWS = ["new", "latest"];
 
 const withFeedView = (route, search) => {
   const view = new URLSearchParams(search).get("view");

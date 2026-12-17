@@ -79,7 +79,7 @@ import {
 import { createShowcaseGallery } from "../traditions.js";
 import { createOnboardingPanel, renderNewcomerCards } from "../newcomer.js";
 import { createInvitePanel } from "../invite.js";
-import { createFeedViews, feedViewEmptyText, feedViewQuery } from "../feed-views.js";
+import { createFeedViews, effectiveFeedView, feedViewEmptyText, feedViewQuery, topMenuFor } from "../feed-views.js";
 import { numberSuggestionCards } from "../suggestion-rank.js";
 import { createFeedEnd, reachedFeedEnd } from "../feed-end.js";
 import { createSavedSearch } from "../saved-search.js";
@@ -136,7 +136,7 @@ function renderHomeContent(session, data, route) {
     return;
   }
   // Feed views (wave 33): Active / Newest / Unanswered chips under the heading.
-  main.append(createFeedViews(document, "/", route.view));
+  main.append(createFeedViews(document, "/", route.view, topMenuFor(document, Boolean(session.user), true)));
   appendPostList(main, data.feed.posts, document, session.user, feedViewEmptyText(route.view));
   if (!data.feed.nextBefore) return;
   const older = element("button", "button button-secondary", t("feed.loadOlderPosts"));
@@ -416,7 +416,16 @@ function renderSearchResults(container, results, query = "") {
   addHeading(container, t("feed.postsTitle"), 2);
   appendPostList(container, results.posts, document, state.currentUser);
 }
-async function renderHomeRoute(route, context, version) {
+const withView = (route, view) => {
+  const next = { ...route };
+  delete next.view;
+  return view ? { ...next, view } : next;
+};
+async function renderHomeRoute(givenRoute, context, version) {
+  // Top menu (G5): a bare "/" opens on default_homepage's view.
+  const route = givenRoute.name === "home"
+    ? withView(givenRoute, effectiveFeedView(givenRoute.view, topMenuFor(document, Boolean(context.session?.user), true)))
+    : givenRoute;
   const data = route.name === "search"
     ? { search: await api(searchApiPath(route)) }
     : { feed: await api("/api/posts" + (feedViewQuery(route.view) ? "?" + feedViewQuery(route.view) : "")) };
@@ -508,7 +517,7 @@ async function renderCategoryRoute(route, context, version) {
   addText(document, main, "p", board.blurb, "muted");
   if (board.slug === "showcase") renderShowcaseGallery();
   // Feed views (wave 33): not on Suggestions, which has its own order.
-  if (board.slug !== SUGGESTIONS_BOARD) main.append(createFeedViews(document, "/c/" + board.slug, route.view));
+  if (board.slug !== SUGGESTIONS_BOARD) main.append(createFeedViews(document, "/c/" + board.slug, route.view, topMenuFor(document, Boolean(user), false)));
   appendPostList(main, data.feed.posts, document, user,
     board.slug === SUGGESTIONS_BOARD
       ? suggestionsEmptyText()

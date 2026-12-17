@@ -35,7 +35,9 @@ const LOCALES = ["ar", "de", "es", "fr", "he", "hi", "id", "it", "ja", "ko", "nl
   "bg", "bn", "ca", "cs", "da", "el", "fa", "fi", "fil", "hr", "hu", "ms", "nb", "ro", "sk", "sr", "sv", "sw", "ta", "ur"];
 
 test("the router carries only a known view on home and category feeds", () => {
-  assert.deepEqual(FEED_VIEWS, ["new"]);
+  assert.deepEqual(FEED_VIEWS, ["new", "latest"]);
+  // "latest" (G5 top menu) forces Active when Newest is the home page.
+  assert.deepEqual(routeForPath("/", "?view=latest"), { name: "home", view: "latest" });
   assert.deepEqual(routeForPath("/", ""), { name: "home" });
   assert.deepEqual(routeForPath("/", "?view=new"), { name: "home", view: "new" });
   // Unanswered was removed Nov 21: an old link falls back to the default view.
@@ -81,8 +83,8 @@ test("the chips are two app-link anchors with exactly one current view", () => {
 
 test("feed.js threads the view through every feed fetch and the load-more button", () => {
   const source = read("public/js/routes/feed.js");
-  assert.match(source, /createFeedViews\(document, "\/", route\.view\)/);
-  assert.match(source, /createFeedViews\(document, "\/c\/" \+ board\.slug, route\.view\)/);
+  assert.match(source, /createFeedViews\(document, "\/", route\.view[,)]/);
+  assert.match(source, /createFeedViews\(document, "\/c\/" \+ board\.slug, route\.view[,)]/);
   assert.match(source, /board\.slug !== SUGGESTIONS_BOARD\) main\.append\(createFeedViews/);
   assert.equal((source.match(/dataset\.view = (route\.)?view/g) || []).length, 3);
   assert.match(source, /const view = button\.dataset\.view;/);

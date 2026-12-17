@@ -46,6 +46,8 @@ export const PUBLIC_SETTING_DEFAULTS = Object.freeze({
   min_username_length: 3,
   max_username_length: 24,
   password_unique_characters: 0,
+  top_menu: "latest|new|unread|hot|categories",
+  default_homepage: "",
 });
 
 // Legal links (Discourse-parity G16): tos_url, privacy_policy_url, faq_url.

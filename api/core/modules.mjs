@@ -244,6 +244,13 @@ export const MODULES = Object.freeze([
     descriptionKey: "modules.desc.composerMessages", default: MODULE_OFF, client: true, optIn: true,
     paths: Object.freeze(["/api/composer-messages"]),
   }),
+  // Top menu (Discourse-parity G5): top_menu orders the feed chips and
+  // default_homepage picks what a bare "/" shows (public/js/top-menu.js).
+  // Client only, presentation only. Off by default.
+  entry({
+    id: "top-menu", category: "basic", labelKey: "modules.label.topMenu",
+    descriptionKey: "modules.desc.topMenu", default: MODULE_OFF, client: true, optIn: true,
+  }),
   // Emoji picker (Discourse-parity; Discourse's composer emoji picker): the
   // 🙂 button in the composer toolbar (public/js/emoji-picker.js). The owner
   // asked for this one ON by default (2026-12-16), unlike the other parity
