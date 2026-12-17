@@ -72,6 +72,37 @@ export default defineConfig([
       '@typescript-eslint/ban-ts-comment': ['error', { 'ts-nocheck': false, 'ts-expect-error': 'allow-with-description' }],
     },
   },
+  // Type-aware rules (TypeScript migration phase 7). The client project comes
+  // first: the Worker imports some browser modules, and the parser uses the
+  // first project that holds a file, so browser code must get the DOM lib.
+  // Picked for real bugs, not style: unawaited promises, awaiting non-promises,
+  // throwing non-errors, casts that do nothing. The no-unsafe-* family is left
+  // off for now: most hits are JSON bodies in tests, not bugs.
+  {
+    files: ['**/*.ts'],
+    ignores: ['public/**'],
+    languageOptions: {
+      parserOptions: { project: ['./tsconfig.client.json', './tsconfig.json'], tsconfigRootDir: import.meta.dirname },
+    },
+    rules: {
+      // node:test's own test()/describe() return promises the runner tracks.
+      '@typescript-eslint/no-floating-promises': ['error', {
+        allowForKnownSafeCalls: [{ from: 'package', package: 'node:test', name: ['test', 'it', 'describe', 'suite', 'before', 'after', 'beforeEach', 'afterEach'] }],
+      }],
+      // Async event handlers and callbacks are fire-and-forget on purpose;
+      // every other misused-promise check (conditions, spreads, returns) stays on.
+      '@typescript-eslint/no-misused-promises': ['error', { checksVoidReturn: { arguments: false } }],
+      '@typescript-eslint/await-thenable': 'error',
+      '@typescript-eslint/only-throw-error': 'error',
+      '@typescript-eslint/prefer-promise-reject-errors': ['error', { allowThrowingUnknown: true }],
+      '@typescript-eslint/no-for-in-array': 'error',
+      '@typescript-eslint/no-implied-eval': 'error',
+      '@typescript-eslint/no-array-delete': 'error',
+      '@typescript-eslint/no-unnecessary-type-assertion': 'error',
+      '@typescript-eslint/no-duplicate-type-constituents': 'error',
+      '@typescript-eslint/no-redundant-type-constituents': 'error',
+    },
+  },
   {
     files: ['tests/**/*.{js,mjs}', 'scripts/**/*.{js,mjs}', '*.config.{js,mjs}'],
     languageOptions: { globals: { ...globals.node } },

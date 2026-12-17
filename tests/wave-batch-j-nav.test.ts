@@ -80,6 +80,8 @@ test("vendor-cdn.js pins each Batch J vendor file as MIT", () => {
 // ---------------------------------------------------------------- keys
 
 type KeyEv = NonNullable<Parameters<typeof ignoreGlobalKey>[0]>;
+// Lint's program resolves the client's DOM types to `any` here (tsc doesn't), so this rule misfires.
+// eslint-disable-next-line @typescript-eslint/no-redundant-type-constituents
 type KeyEventFake = KeyEv & { readonly prevented: boolean };
 const keyEvent = (target: unknown, extra: Record<string, unknown> = {}): KeyEventFake => {
   let prevented = false;
