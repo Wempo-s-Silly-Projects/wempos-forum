@@ -4,6 +4,13 @@ upload_source_maps = true
 minify = true
 compatibility_date = "2026-10-13"
 workers_dev = true
+# Workers Logs (free plan, 500 MB/day shared per account; ChatGPT + owner-delegated
+# pick 2026-12-17). Logs must stay structured and never carry secrets, PII or
+# whole request bodies. https://developers.cloudflare.com/workers/observability/logs/workers-logs/
+[observability]
+enabled = true
+head_sampling_rate = 1
+
 [placement]
 mode = "smart"
 
@@ -40,7 +47,10 @@ not_found_handling = "single-page-application"
 # Dynamic routes go through the Smart-Placed Worker before SPA fallback.
 # Keep the big static bundles at the edge; the Worker still handles API, pages,
 # feeds, discovery, maintenance and honest 404s.
-run_worker_first = ["/*", "!/js/*", "!/locales/*", "!/icons/*", "!/styles.css", "!/fonts/*", "!/responsive.css", "!/og-image.*", "!/favicon.ico"]
+# Negative patterns win over "/*", so these never invoke the Worker or count
+# against the free plan's daily request cap. Docs, 2026-12-17:
+# https://developers.cloudflare.com/workers/static-assets/binding/#run_worker_first
+run_worker_first = ["/*", "!/js/*", "!/locales/*", "!/icons/*", "!/styles.css", "!/fun.css", "!/img/*", "!/fonts/*", "!/responsive.css", "!/og-image.*", "!/favicon.ico"]
 
 # Stock Anubis (the CAPTCHA): upstream's Go program, compiled to WebAssembly
 # by scripts/build-anubis.mjs, runs in this Durable Object (api/core/anubis.mjs).

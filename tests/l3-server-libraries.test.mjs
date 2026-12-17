@@ -129,5 +129,5 @@ test("xmlEscape is escape-html: all five specials, numeric apostrophe, no double
 test("mcp: internal errors are logged through serialize-error", () => {
   const mcp = source("api/mcp.mjs");
   assert.match(mcp, /from "serialize-error"/);
-  assert.match(mcp, /serializeError\(error\)/);
+  assert.match(mcp, /serializeError\(error, \{ maxDepth: SERIALIZE_ERROR_MAX_DEPTH \}\)/);
 });

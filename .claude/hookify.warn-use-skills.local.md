@@ -2,7 +2,10 @@
 name: warn-use-skills
 enabled: true
 event: prompt
-pattern: .
+conditions:
+  - field: user_prompt
+    operator: regex_match
+    pattern: ^
 action: warn
 ---
 

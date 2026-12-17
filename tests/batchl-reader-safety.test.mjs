@@ -43,7 +43,7 @@ const read = (path) => readFileSync(new URL(path, ROOT), "utf8");
 // ---------------------------------------------------------------- vendor
 
 const VENDOR = Object.freeze({
-  "public/js/vendor/tldts/index.esm.min.js": "1a5b60685de5e750934fccb85d5759829dd4dc7f6d88a684d33fd01687497208",
+  "public/js/vendor/tldts/index.esm.min.js": "ee647f675c09111686987c0b318c95c1ae2978ec5dafce7a0b026f95672f28e3",
   "public/js/vendor/punycode/punycode.es6.js": "8969ae1b78644a33574be197d1a7a9c85b031092f1c1a657d865b7b3c1edd77e",
   "public/js/vendor/franc-min/data.js": "8a9e225daa848446d520eefa658cae854bc945a6ae871547603f46f8323f148c",
   "public/js/vendor/franc-min/expressions.js": "228dbf44b56563664e528471f65145fb85a371aea5f8a9d222602cbde8706dc3",

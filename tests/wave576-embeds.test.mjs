@@ -54,11 +54,11 @@ const VIDEO_ID = "dQw4w9WgXcQ";
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 
 const VENDOR = {
-  "public/js/vendor/hls.light.min.mjs": ["3d82a88cf9ae0d9aaab3cbe9ff6ecbb64bb89c54a399c34ae9bf8b559baeb20f", "Apache-2.0"],
+  "public/js/vendor/hls.light.min.mjs": ["963b9f6d1ada1a71db6b57eaa548c1b71f48a4c249940b2a0b487b1f668c98ba", "Apache-2.0"],
   "public/js/vendor/plyr.min.mjs": ["29142fb0ebc4f0521e6dd30612374bae57322f1dff4b0703394217f7ddfe746b", "MIT"],
   "public/js/vendor/plyr.css": ["b5b0b0d4a4042361e89378924d82120994b4f9e3193508e6c0f6d15754f80259", "MIT"],
   "public/js/vendor/plyr.svg": ["83469ecb0b22dfd7729d38cc2979d4be1f81deefe5aa4dae5a326a34b9ca7020", "MIT"],
-  "public/js/vendor/wavesurfer.esm.js": ["ff2222536e300c20c2d09bfb5f025b3c019406c7858bc32549e91a6c1294a62c", "BSD-3-Clause"],
+  "public/js/vendor/wavesurfer.esm.js": ["720a8e2a317cc238c75e263d655baf2178027ea9155100d2f3030d65b995ddf3", "BSD-3-Clause"],
   "public/js/vendor/model-viewer.min.js": ["18b2e711035aa4705ee281530a55dc2338ff05eed3d70ae16d54105282a75ed5", "Apache-2.0 AND BSD-3-Clause AND MIT"],
 };
 

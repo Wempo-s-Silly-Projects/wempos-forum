@@ -175,5 +175,5 @@ test("api() fetches a pinned vendor file from its pinned copy with SRI and no cr
 test("the three formerly unpinned CDN loads are pinned now", () => {
   assert.equal(vendorUrl("/js/vendor/zzfx.js"), "https://cdn.jsdelivr.net/npm/zzfx@1.4.0/ZzFX.js");
   assert.equal(vendorUrl("/js/vendor/web-vitals.iife.js"), "https://cdn.jsdelivr.net/npm/web-vitals@6.2.3/dist/web-vitals.iife.js");
-  assert.equal(vendorUrl("/js/vendor/wavesurfer.esm.js"), "https://cdn.jsdelivr.net/npm/wavesurfer.js@8.1.0/dist/wavesurfer.esm.js");
+  assert.equal(vendorUrl("/js/vendor/wavesurfer.esm.js"), "https://cdn.jsdelivr.net/npm/wavesurfer.js@8.1.2/dist/wavesurfer.esm.js");
 });
