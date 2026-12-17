@@ -37,6 +37,17 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 - The rough read-time estimate on threads (the reading progress bar stays).
 
+## [5.97.12] - 2026-12-17
+
+### Changed
+
+- Post images and avatars now come from Cloudflare's edge cache after the
+  first view, so they load quicker and cost the server way less work. The
+  forum still checks every time that the picture is allowed to be shown, and
+  a new avatar or a removed image never shows the old copy.
+- Avatar lookups no longer pull the picture itself just to check its details.
+- The old error-log cleanup runs once a day instead of every minute.
+
 ## [5.97.11] - 2026-12-17
 
 ### Changed
