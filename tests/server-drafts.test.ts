@@ -18,30 +18,31 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Server-side drafts (Discourse-parity A23, module server-drafts): off by
 // default; owner-only rows keyed by a short fixed-shape key, body capped at
 // the composer limit, count cap + age prune on every save; the client mirror
 // restores a newer server copy and pushes a newer local one.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makeEnv } from "./helpers/d1.ts";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedBan, seedUser } from "./helpers/seed.ts";
 import { SERVER_DRAFTS_MODULE } from "../api/server-drafts.ts";
-import { attachServerDrafts, clearServerDraft, discardServerDraft, serverDraftKey, serverDraftPath } from "../src/client/server-drafts.ts";
+import { type DraftRequest, attachServerDrafts, clearServerDraft, discardServerDraft, serverDraftKey, serverDraftPath } from "../src/client/server-drafts.ts";
 
 const DAY = 86400;
+type Person = Awaited<ReturnType<typeof person>>;
 let counter = 0;
-async function person(env, role = "member") {
+async function person(env: TestEnv, role = "member") {
   counter += 1;
   const id = await seedUser(env.__sqlite, { username: "sd" + role.slice(0, 3) + counter, role });
   return { id, session: forgeSession(env.__sqlite, id) };
 }
-const put = (env, owner, key, value) => call(env, "/api/admin/settings", { method: "PUT", session: owner.session, body: { key, value } });
-const path = (key) => "/api/drafts/" + encodeURIComponent(key);
-const save = (env, who, key, body) => call(env, path(key), { method: "PUT", session: who.session, body: { body } });
-const load = async (env, who, key) => (await call(env, path(key), { session: who.session })).json();
-const keys = (env, userId) => env.__sqlite.prepare("SELECT draft_key FROM user_drafts WHERE user_id = ? ORDER BY draft_key").all(userId).map((r) => r.draft_key);
+const put = (env: TestEnv, owner: Person, key: string, value: unknown) => call(env, "/api/admin/settings", { method: "PUT", session: owner.session, body: { key, value } });
+const path = (key: string) => "/api/drafts/" + encodeURIComponent(key);
+const save = (env: TestEnv, who: Person, key: string, body: unknown) => call(env, path(key), { method: "PUT", session: who.session, body: { body } });
+const load = async (env: TestEnv, who: Person, key: string) =>
+  (await call(env, path(key), { session: who.session })).json() as Promise<{ draft: { body: string; savedAt: number } | null }>;
+const keys = (env: TestEnv, userId: number) => env.__sqlite.prepare("SELECT draft_key FROM user_drafts WHERE user_id = ? ORDER BY draft_key").all(userId).map((r) => (r as { draft_key: string }).draft_key);
 
 async function setup({ on = true } = {}) {
   const env = makeEnv({ CAPTCHA: "off" });
@@ -62,14 +63,14 @@ test("save then load round-trips, and only the owner sees it", async () => {
   const before = Date.now();
   const res = await save(env, member, "reply:42", "half a thought");
   assert.equal(res.status, 200);
-  const { savedAt } = await res.json();
+  const { savedAt } = (await res.json()) as { savedAt: number };
   assert.ok(savedAt >= before - 1000 && savedAt % 1000 === 0);
   const got = await load(env, member, "reply:42");
   assert.deepEqual(got, { draft: { body: "half a thought", savedAt } });
   const other = await person(env);
   assert.deepEqual(await load(env, other, "reply:42"), { draft: null });
   assert.equal((await save(env, other, "reply:42", "mine")).status, 200);
-  assert.equal((await load(env, member, "reply:42")).draft.body, "half a thought");
+  assert.equal((await load(env, member, "reply:42")).draft?.body, "half a thought");
 });
 
 test("guests can't read or write drafts", async () => {
@@ -132,27 +133,27 @@ test("export carries the member's own drafts and survives a missing table", asyn
   await save(env, member, "reply:9", "unsent words");
   const other = await person(env);
   await save(env, other, "reply:9", "not yours");
-  const data = await (await call(env, "/api/me/export", { session: member.session })).json();
+  const data = (await (await call(env, "/api/me/export", { session: member.session })).json()) as { drafts: { key: string; body: string; savedAt: string }[] };
   assert.equal(data.drafts.length, 1);
-  assert.equal(data.drafts[0].key, "reply:9");
-  assert.equal(data.drafts[0].body, "unsent words");
-  assert.match(data.drafts[0].savedAt, /^\d{4}-\d\d-\d\dT/);
+  assert.equal(data.drafts[0]?.key, "reply:9");
+  assert.equal(data.drafts[0]?.body, "unsent words");
+  assert.match(data.drafts[0]?.savedAt ?? "", /^\d{4}-\d\d-\d\dT/);
   env.__sqlite.exec("DROP TABLE user_drafts");
   const res = await call(env, "/api/me/export", { session: member.session });
   assert.equal(res.status, 200);
-  assert.deepEqual((await res.json()).drafts, []);
+  assert.deepEqual(((await res.json()) as { drafts: unknown[] }).drafts, []);
 });
 
 // ---- client mirror (src/client/server-drafts.ts)
 
 function composer(value = "") {
-  const textarea = new EventTarget();
+  const textarea = new EventTarget() as EventTarget & { value: string };
   textarea.value = value;
-  return { form: { dataset: {} }, textarea };
+  return { form: { dataset: {} as Record<string, string> }, textarea };
 }
-function stub(answer) {
-  const calls = [];
-  const request = async (p, init) => {
+function stub(answer: unknown) {
+  const calls: { path: string; method: string; body: unknown }[] = [];
+  const request: DraftRequest = async (p, init) => {
     calls.push({ path: p, method: init?.method ?? "GET", body: init?.body });
     return init ? {} : answer;
   };

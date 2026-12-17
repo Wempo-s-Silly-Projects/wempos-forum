@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // v5.44.0 thread tags (migration 0070, forum_tags + thread_tags): staff
 // create and delete up to TAG_TOTAL_MAX tags (word-filtered labels); a
 // thread's author or staff set up to THREAD_TAG_MAX tags on a ROOT; the
@@ -29,12 +28,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
-import { makeEnv, makeLimiters } from "./helpers/d1.ts";
-import { call, forgeSession, now, seedBan, seedPost, seedUser } from "./helpers/seed.ts";
+import type { SQLInputValue } from "node:sqlite";
+import { makeEnv, makeLimiters, type TestEnv } from "./helpers/d1.ts";
+import { call, forgeSession, now, seedBan, seedPost, seedUser, type ForgedSession } from "./helpers/seed.ts";
 import { FEED_PAGE_SIZE } from "../constants.ts";
 import { TAG_LABEL_MAX, TAG_SLUG_PATTERN, TAG_TOTAL_MAX, THREAD_TAG_MAX } from "../api/tags.ts";
 
-async function world(overrides = {}) {
+type Name = "boss" | "alice" | "bob";
+
+async function world(overrides: Parameters<typeof makeEnv>[0] = {}) {
   const env = makeEnv(overrides);
   const db = env.__sqlite;
   const id = {
@@ -44,21 +46,24 @@ async function world(overrides = {}) {
   };
   const root = seedPost(db, { authorId: id.alice, body: "alice's tagged thread" });
   const reply = seedPost(db, { authorId: id.bob, body: "bob replies", parentId: root });
-  const session = (name) => forgeSession(db, id[name]);
+  const session = (name: Name) => forgeSession(db, id[name]);
   return { env, db, id, root, reply, session };
 }
 
-const count = (db, sql, ...args) => Number(db.prepare("SELECT COUNT(*) AS n FROM " + sql).get(...args).n);
-const allowUserDeletes = (db) =>
+type World = Awaited<ReturnType<typeof world>>;
+
+const count = (db: TestEnv["__sqlite"], sql: string, ...args: SQLInputValue[]) =>
+  Number(db.prepare("SELECT COUNT(*) AS n FROM " + sql).get(...args)?.n);
+const allowUserDeletes = (db: TestEnv["__sqlite"]) =>
   db.exec("CREATE TABLE IF NOT EXISTS gc_messages (id INTEGER PRIMARY KEY); CREATE TABLE IF NOT EXISTS gc_channels (id INTEGER PRIMARY KEY)");
-const createTag = (w, slug, label, name = "boss") =>
+const createTag = (w: World, slug: unknown, label: unknown, name: Name = "boss") =>
   call(w.env, "/api/admin/tags", { method: "POST", body: { slug, label }, session: w.session(name) });
-const insertTag = (w, slug, label = slug) => Number(w.db.prepare(
+const insertTag = (w: World, slug: string, label = slug) => Number(w.db.prepare(
   "INSERT INTO forum_tags (slug, label, created_by, created_at) VALUES (?, ?, ?, ?)",
 ).run(slug, label, w.id.boss, now()).lastInsertRowid);
-const setTags = (w, postId, tagIds, name) =>
+const setTags = (w: World, postId: number, tagIds: unknown, name: Name) =>
   call(w.env, "/api/posts/" + postId + "/tags", { method: "PUT", body: { tagIds }, session: w.session(name) });
-const tagOf = (w, postId, tagId) =>
+const tagOf = (w: World, postId: number, tagId: number) =>
   w.db.prepare("INSERT INTO thread_tags (post_id, tag_id) VALUES (?, ?)").run(postId, tagId);
 
 test("the caps and the slug shape are the brief's numbers", () => {
@@ -80,11 +85,11 @@ test("GET /api/tags is public; staff create and delete; anon 401 and members 403
   assert.equal((await createTag(w, "news", "News", "alice")).status, 403);
   const created = await createTag(w, "news", "News");
   assert.equal(created.status, 201);
-  const tag = (await created.json()).tag;
+  const tag = ((await created.json()) as { tag: { id: number; slug: string; label: string } }).tag;
   assert.deepEqual({ slug: tag.slug, label: tag.label }, { slug: "news", label: "News" });
   const guest = await call(w.env, "/api/tags");
   assert.equal(guest.status, 200);
-  assert.deepEqual((await guest.json()).tags.map((row) => row.slug), ["news"]);
+  assert.deepEqual(((await guest.json()) as { tags: { slug: string }[] }).tags.map((row) => row.slug), ["news"]);
   const path = "/api/admin/tags/" + tag.id;
   assert.equal((await call(w.env, path, { method: "DELETE", headers: origin })).status, 401);
   assert.equal((await call(w.env, path, { method: "DELETE", session: w.session("alice") })).status, 403);
@@ -102,7 +107,7 @@ test("tag creation validates the slug and label, refuses duplicates and filtered
   }
   assert.equal(count(w.db, "forum_tags"), 0);
   assert.equal((await createTag(w, "news", "  News  ")).status, 201);
-  assert.equal(w.db.prepare("SELECT label FROM forum_tags").get().label, "News");
+  assert.equal(w.db.prepare("SELECT label FROM forum_tags").get()?.label, "News");
   assert.equal((await createTag(w, "news", "Other")).status, 409);
 });
 
@@ -134,13 +139,13 @@ test("staff tag writes demand same-origin + X-CSRF-Token and are rate limited", 
 
 test("the author or staff set up to THREAD_TAG_MAX tags on a root; others are refused", async () => {
   const w = await world();
-  const [a, b, c, d] = ["alpha", "beta", "gamma", "delta"].map((slug) => insertTag(w, slug));
+  const [a = 0, b = 0, c = 0, d = 0] = ["alpha", "beta", "gamma", "delta"].map((slug) => insertTag(w, slug));
   const origin = { Origin: "https://wempos-forum.com" };
   assert.equal((await call(w.env, "/api/posts/" + w.root + "/tags", { method: "PUT", body: { tagIds: [a] }, headers: origin })).status, 401);
   assert.equal((await setTags(w, w.root, [a], "bob")).status, 403);
   const ok = await setTags(w, w.root, [a, b, c], "alice");
   assert.equal(ok.status, 200);
-  assert.deepEqual((await ok.json()).tags.map((tag) => tag.slug).sort(), ["alpha", "beta", "gamma"]);
+  assert.deepEqual(((await ok.json()) as { tags: { slug: string }[] }).tags.map((tag) => tag.slug).sort(), ["alpha", "beta", "gamma"]);
   assert.equal((await setTags(w, w.root, [a, b, c, d], "alice")).status, 400, "more than three");
   assert.equal((await setTags(w, w.root, [d], "boss")).status, 200, "staff may retag");
   assert.deepEqual(w.db.prepare("SELECT tag_id FROM thread_tags WHERE post_id = ?").all(w.root).map((row) => Number(row.tag_id)), [d]);
@@ -183,7 +188,7 @@ test("GET /api/posts/:id/tags shows a visible thread's chips; hidden and blocked
   tagOf(w, w.root, a);
   const guest = await call(w.env, "/api/posts/" + w.root + "/tags");
   assert.equal(guest.status, 200);
-  assert.deepEqual((await guest.json()).tags, [{ id: a, slug: "alpha", label: "Alpha" }]);
+  assert.deepEqual(((await guest.json()) as { tags: unknown[] }).tags, [{ id: a, slug: "alpha", label: "Alpha" }]);
   const hidden = seedPost(w.db, { authorId: w.id.alice, body: "hidden", visibility: "hidden" });
   tagOf(w, hidden, a);
   assert.equal((await call(w.env, "/api/posts/" + hidden + "/tags")).status, 404);
@@ -206,12 +211,12 @@ test("the tag listing: unknown or malformed slug 404; FEED_PAGE_SIZE pages on th
   }
   const first = await call(w.env, "/api/tags/alpha/posts");
   assert.equal(first.status, 200);
-  const page1 = await first.json();
+  const page1 = (await first.json()) as { tag: unknown; threads: { id: number }[]; nextBefore: number | null };
   assert.deepEqual(page1.tag, { id: a, slug: "alpha", label: "Alpha" });
   assert.equal(page1.threads.length, FEED_PAGE_SIZE);
-  assert.equal(page1.threads[0].id, ids[ids.length - 1], "newest first");
-  assert.equal(page1.nextBefore, page1.threads[FEED_PAGE_SIZE - 1].id);
-  const second = await (await call(w.env, "/api/tags/alpha/posts?before=" + page1.nextBefore)).json();
+  assert.equal(page1.threads[0]?.id, ids[ids.length - 1], "newest first");
+  assert.equal(page1.nextBefore, page1.threads[FEED_PAGE_SIZE - 1]?.id);
+  const second = (await (await call(w.env, "/api/tags/alpha/posts?before=" + page1.nextBefore)).json()) as { threads: { id: number }[]; nextBefore: number | null };
   assert.equal(second.threads.length, 5);
   assert.equal(second.nextBefore, null);
   const seen = new Set([...page1.threads, ...second.threads].map((thread) => thread.id));
@@ -233,8 +238,9 @@ test("the tag listing hides hidden, banned-author and block-paired threads (staf
   for (const post of [visible, hidden, banned, bobs]) tagOf(w, post, a);
   seedBan(w.db, carol);
   w.db.prepare("INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?)").run(w.id.alice, w.id.bob, now());
-  const bodies = async (session) => JSON.stringify(await (await call(w.env, "/api/tags/alpha/posts", { session })).json());
-  for (const [who, session] of [["guest", undefined], ["alice", w.session("alice")], ["bob", w.session("bob")], ["boss", w.session("boss")]]) {
+  const bodies = async (session?: ForgedSession | null) => JSON.stringify(await (await call(w.env, "/api/tags/alpha/posts", { session: session ?? null })).json());
+  const viewers: [string, ForgedSession | null][] = [["guest", null], ["alice", w.session("alice")], ["bob", w.session("bob")], ["boss", w.session("boss")]];
+  for (const [who, session] of viewers) {
     const text = await bodies(session);
     assert.doesNotMatch(text, /HIDDENTAG|BANNEDTAG|carol/, who);
   }

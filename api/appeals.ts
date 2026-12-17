@@ -36,6 +36,7 @@ import { HttpError, json, rateLimit, readJson, requiredText } from "./core/http.
 import { verifyPassword } from "./core/passwords.ts";
 import { userByUsernameKey } from "./core/shapers.ts";
 import { codeAnswer, verifyCodeAnswer } from "./twofa.ts";
+import { revealTotpSecret } from "./core/totp-secret-box.ts";
 // Timing-equalizer dummies for the username-or-password mismatch case,
 // mirroring session.mjs's login flow (a missing account still pays the full
 // PBKDF2 cost so response timing never reveals whether the name exists).
@@ -244,7 +245,8 @@ async function handleBanAppealRoute(request: Request, env: Env, url: URL, path: 
     const code = codeAnswer(body.code);
     const needCode = "type the 6-digit code from your authenticator app, or a backup code.";
     if (!code) throw new HttpError(401, needCode, {}, { error: needCode, totpRequired: true });
-    if (!(await verifyCodeAnswer(db, user.id, totp.totp_secret, code, totp.algorithm))) {
+    const liveSecret = (await revealTotpSecret(env, user.id, "totp_secret", totp.totp_secret)).secret;
+    if (!(await verifyCodeAnswer(db, user.id, liveSecret, code, totp.algorithm))) {
       throw new HttpError(401, "that code isn't right, so nothing was changed.", {}, {
         error: "that code isn't right, so nothing was changed.", totpRequired: true,
       });

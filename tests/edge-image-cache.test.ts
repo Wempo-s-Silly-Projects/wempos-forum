@@ -229,3 +229,22 @@ test("cron: the minute tick leaves client-error pruning to the daily run", async
   await worker.scheduled({ cron: "17 3 * * *" } as unknown as ScheduledController, env);
   assert.equal(oldErrorRows(sqlite), 0, "daily run prunes");
 });
+
+test("avatars: a request naming the current ?v= is kept for a year; no or an old ?v= keeps the 1 h cache", async () => {
+  const fake = installFakeCache();
+  try {
+    const env = makeEnv();
+    const userId = await seedUser(env.__sqlite, { username: "pic_keep" });
+    setAvatar(env.__sqlite, userId, PNG, "v7");
+    const current = await call(env, `/api/avatars/${userId}?v=v7`);
+    assert.equal(current.headers.get("Cache-Control"), "public, max-age=31536000, immutable");
+    const again = await call(env, `/api/avatars/${userId}?v=v7`);
+    assert.equal(again.headers.get("Cache-Control"), "public, max-age=31536000, immutable", "also from the edge cache");
+    for (const query of ["", "?v=v6", "?v="]) {
+      const other = await call(env, `/api/avatars/${userId}${query}`);
+      assert.equal(other.headers.get("Cache-Control"), "public, max-age=3600", `plain cache for "${query}"`);
+    }
+  } finally {
+    fake.remove();
+  }
+});

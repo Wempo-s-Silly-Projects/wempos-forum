@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 2026-11-21-35 F1 — hostile-cursor sweep over every /api/posts variant
 // (activity, category, Suggestions score, Newest bare id, Unanswered, My
 // posts, signed-in with a block pair). Each request must answer 200 or 400 —
@@ -27,14 +26,14 @@
 // mulberry32 generator keeps the sweep reproducible.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makeEnv } from "./helpers/d1.ts";
-import { call, forgeSession, now, seedBan, seedPost, seedUser } from "./helpers/seed.ts";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
+import { call, forgeSession, now, seedBan, seedPost, seedUser, type RequestOptions } from "./helpers/seed.ts";
 import { D1_MAX_BOUND_PARAMS } from "../constants.ts";
 
 const FUZZ_PER_VARIANT = 220;
 const ROOTS_PER_BOARD = 25;
 
-function mulberry32(seed) {
+function mulberry32(seed: number) {
   let a = seed >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
@@ -49,14 +48,14 @@ const ATOMS = ["0", "1", "-", "_", "__", ".", "e", "E", "+", " ", "%", "\u0000",
   "-Infinity", "0x1f", "9007199254740993", "99999999999", "1e309", "١٢", "​", ",", ";", "=", "&",
   "?", "/", "'", "\"", "--", "OR 1=1", "null", "undefined", "[]", "{}", "~", "\n"];
 
-function randomDigits(rand) {
+function randomDigits(rand: () => number) {
   const length = Math.floor(rand() * 22);
   let out = "";
   for (let i = 0; i < length; i += 1) out += String(Math.floor(rand() * 10));
   return out;
 }
 
-function randomCursor(rand) {
+function randomCursor(rand: () => number) {
   const parts = 1 + Math.floor(rand() * 5);
   let out = "";
   for (let i = 0; i < parts; i += 1) {
@@ -85,22 +84,22 @@ const VARIANTS = [
   "/api/posts?unanswered=1&sort=new&board=general&",
 ];
 
-function spyBinds(env) {
+function spyBinds(env: TestEnv) {
   const real = env.FORUM_DB;
-  const counts = [];
+  const counts: number[] = [];
   const db = {
-    prepare(sql) {
+    prepare(sql: string) {
       const statement = real.prepare(sql);
       const bind = statement.bind.bind(statement);
-      statement.bind = (...values) => {
+      statement.bind = (...values: unknown[]) => {
         counts.push(values.length);
         return bind(...values);
       };
       return statement;
     },
-    batch: (statements) => real.batch(statements),
-    exec: (sql) => real.exec(sql),
-  };
+    batch: (statements: D1PreparedStatement[]) => real.batch(statements),
+    exec: (sql: string) => real.exec(sql),
+  } as unknown as D1Database;
   return { env: { ...env, FORUM_DB: db }, counts };
 }
 
@@ -132,14 +131,16 @@ async function seedWorld() {
   return { env, counts, forbidden, blockedRoot, session };
 }
 
-async function sweep(world, path, options) {
+type World = Awaited<ReturnType<typeof seedWorld>>;
+type FeedBody = { posts: { id: number }[]; nextBefore: unknown };
+async function sweep(world: World, path: string, options?: RequestOptions): Promise<{ status: number; body?: FeedBody }> {
   world.counts.length = 0;
   const res = await call(world.env, path, options);
   assert.ok(res.status === 200 || res.status === 400, path + " answered " + res.status);
   const worst = Math.max(0, ...world.counts);
   assert.ok(worst < D1_MAX_BOUND_PARAMS, path + " bound " + worst + " params");
   if (res.status !== 200) return { status: res.status };
-  const body = await res.json();
+  const body = (await res.json()) as FeedBody;
   for (const post of body.posts) {
     assert.ok(!world.forbidden.has(post.id), path + " leaked post " + post.id);
     if (options && options.session) assert.notEqual(post.id, world.blockedRoot, path + " leaked a blocked root");
@@ -151,7 +152,7 @@ test("cursor fuzz: 200+ hostile cursors per feed variant answer 200/400 under th
   const world = await seedWorld();
   const rand = mulberry32(0x35c0ffee);
   let requests = 0;
-  const tally = { 200: 0, 400: 0 };
+  const tally: Record<number, number> = { 200: 0, 400: 0 };
   for (const [index, variant] of VARIANTS.entries()) {
     const cursors = [...FIXED];
     while (cursors.length < FUZZ_PER_VARIANT) cursors.push(randomCursor(rand));
@@ -159,12 +160,12 @@ test("cursor fuzz: 200+ hostile cursors per feed variant answer 200/400 under th
       // Alternate anonymous and signed-in (block pair armed) viewers.
       const options = (requests + index) % 2 === 0 ? undefined : { session: world.session };
       const { status } = await sweep(world, variant + "before=" + encodeURIComponent(cursor), options);
-      tally[status] += 1;
+      tally[status] = (tally[status] ?? 0) + 1;
       requests += 1;
     }
   }
   assert.ok(requests >= VARIANTS.length * 200, "ran " + requests);
-  assert.ok(tally[400] > 0 && tally[200] > 0, JSON.stringify(tally));
+  assert.ok((tally[400] ?? 0) > 0 && (tally[200] ?? 0) > 0, JSON.stringify(tally));
 });
 
 test("cursor fuzz: My posts bare-id cursor survives the same sweep", async () => {
@@ -180,11 +181,11 @@ test("cursor fuzz: My posts bare-id cursor survives the same sweep", async () =>
 test("cross-view cursors: each view refuses the others' shapes or restarts safely", async () => {
   const world = await seedWorld();
   // Mint one real cursor per view, then replay it on every other view.
-  const minted = {};
+  const minted = { activity: "", score: "", newest: "" };
   for (const [name, path] of [["activity", "/api/posts"], ["score", "/api/posts?board=suggestions"],
-    ["newest", "/api/posts?sort=new"]]) {
+    ["newest", "/api/posts?sort=new"]] as const) {
     const { body } = await sweep(world, path);
-    assert.ok(body.nextBefore !== null, name + " should paginate");
+    assert.ok(body !== undefined && body.nextBefore !== null, name + " should paginate");
     minted[name] = String(body.nextBefore);
   }
   assert.match(minted.activity, /^[01]_[0-9]+_[0-9]+$/);
@@ -203,7 +204,7 @@ test("cross-view cursors: each view refuses the others' shapes or restarts safel
 
 test("param combos: unknown values and forbidden pairings 400, repeats take the first", async () => {
   const world = await seedWorld();
-  const expect = [
+  const expect: [string, number][] = [
     ["/api/posts?unanswered=1&sort=new&board=suggestions", 400],
     ["/api/posts?sort=new&board=suggestions", 400],
     ["/api/posts?sort=old", 400],

@@ -63,7 +63,7 @@ AUTOMOD_ENABLED = "true"
 
 SATURDAY_FOOLS = "on"
 
-VERSION = "6.0 Alpha 2"
+VERSION = "6.0 Alpha 3"
 
 [triggers]
 crons = ["* * * * *", "17 3 * * *"]
@@ -246,7 +246,7 @@ AUTOMOD_ENABLED = "true"
 
 SATURDAY_FOOLS = "on"
 
-VERSION = "6.0 Alpha 2"
+VERSION = "6.0 Alpha 3"
 
 [env.beta.triggers]
 crons = ["* * * * *", "17 3 * * *"]
@@ -408,7 +408,7 @@ CHAT_ORIGIN = "https://chat.wempos-forum.com"
 ANALYTICS_ENABLED = "false"
 AUTOMOD_ENABLED = "false"
 SATURDAY_FOOLS = "on"
-VERSION = "6.0 Alpha 2 (preview)"
+VERSION = "6.0 Alpha 3 (preview)"
 
 [[env.beta.previews.durable_objects.bindings]]
 name = "ANUBIS"

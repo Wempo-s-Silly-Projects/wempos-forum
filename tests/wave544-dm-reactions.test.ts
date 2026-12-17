@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // v5.44.0 DM message reactions (migration 0070, dm_message_reactions): one
 // reaction per person per 1:1 message, from the post-reaction allowlist.
 // Only the thread's two participants may react or see reactions — anyone
@@ -29,11 +28,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { makeEnv, makeLimiters } from "./helpers/d1.ts";
-import { call, forgeSession, now, seedBan, seedUser } from "./helpers/seed.ts";
+import type { SQLInputValue } from "node:sqlite";
+import { makeEnv, makeLimiters, type TestEnv } from "./helpers/d1.ts";
+import { call, forgeSession, now, seedBan, seedUser, type ForgedSession } from "./helpers/seed.ts";
 import { REACTION_VALUES } from "../constants.ts";
 
-async function world(overrides = {}) {
+type Name = "alice" | "bob" | "eve" | "boss";
+
+async function world(overrides: Parameters<typeof makeEnv>[0] = {}) {
   const env = makeEnv(overrides);
   const db = env.__sqlite;
   const id = {
@@ -45,27 +47,30 @@ async function world(overrides = {}) {
   const at = now();
   const thread = Number(db.prepare("INSERT INTO dm_threads (user_a, user_b, created_at) VALUES (?, ?, ?)")
     .run(Math.min(id.alice, id.bob), Math.max(id.alice, id.bob), at).lastInsertRowid);
-  const message = (userId, body) => Number(db.prepare(
+  const message = (userId: number, body: string) => Number(db.prepare(
     "INSERT INTO dm_messages (thread_id, user_id, body, created_at) VALUES (?, ?, ?, ?)",
   ).run(thread, userId, body, at).lastInsertRowid);
   const fromBob = message(id.bob, "hello alice");
   const fromAlice = message(id.alice, "hi bob");
-  const session = (name) => forgeSession(db, id[name]);
+  const session = (name: Name) => forgeSession(db, id[name]);
   return { env, db, id, thread, fromBob, fromAlice, session, message };
 }
 
-const reactionPath = (messageId) => "/api/dm/messages/" + messageId + "/reaction";
-const react = (w, messageId, value, session) =>
+type World = Awaited<ReturnType<typeof world>>;
+
+const reactionPath = (messageId: number) => "/api/dm/messages/" + messageId + "/reaction";
+const react = (w: World, messageId: number, value: unknown, session: ForgedSession) =>
   call(w.env, reactionPath(messageId), { method: "PUT", body: { value }, session });
-const unreact = (w, messageId, session) => call(w.env, reactionPath(messageId), { method: "DELETE", session });
-const count = (db, sql, ...args) => Number(db.prepare("SELECT COUNT(*) AS n FROM " + sql).get(...args).n);
-const allowUserDeletes = (db) =>
+const unreact = (w: World, messageId: number, session: ForgedSession) => call(w.env, reactionPath(messageId), { method: "DELETE", session });
+const count = (db: TestEnv["__sqlite"], sql: string, ...args: SQLInputValue[]) =>
+  Number(db.prepare("SELECT COUNT(*) AS n FROM " + sql).get(...args)?.n);
+const allowUserDeletes = (db: TestEnv["__sqlite"]) =>
   db.exec("CREATE TABLE IF NOT EXISTS gc_messages (id INTEGER PRIMARY KEY); CREATE TABLE IF NOT EXISTS gc_channels (id INTEGER PRIMARY KEY)");
 
-async function readThread(w, name) {
+async function readThread(w: World, name: Name) {
   const res = await call(w.env, "/api/dm/threads/" + w.thread, { session: w.session(name) });
   assert.equal(res.status, 200);
-  const body = await res.json();
+  const body = (await res.json()) as { messages: { id: number; reactions: unknown }[] };
   return Object.fromEntries(body.messages.map((message) => [message.id, message.reactions]));
 }
 
@@ -111,7 +116,7 @@ test("values outside the allowlist are refused with 400 and store nothing", asyn
 
 test("non-participants get 404 on PUT and DELETE (members and staff alike); missing ids 404", async () => {
   const w = await world();
-  for (const name of ["eve", "boss"]) {
+  for (const name of ["eve", "boss"] as const) {
     assert.equal((await react(w, w.fromBob, "like", w.session(name))).status, 404, name + " PUT");
     assert.equal((await unreact(w, w.fromBob, w.session(name))).status, 404, name + " DELETE");
   }
@@ -142,12 +147,12 @@ test("anonymous is 401; writes demand same-origin + X-CSRF-Token; writes are rat
 });
 
 test("a block pair refuses reactions both ways and hides the other side's reactions", async () => {
-  for (const [blocker, blocked] of [["alice", "bob"], ["bob", "alice"]]) {
+  for (const [blocker, blocked] of [["alice", "bob"], ["bob", "alice"]] as const) {
     const w = await world();
     // Bob reacted to alice's message before the block landed.
     assert.equal((await react(w, w.fromAlice, "like", w.session("bob"))).status, 200);
     w.db.prepare("INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?)").run(w.id[blocker], w.id[blocked], now());
-    for (const name of ["alice", "bob"]) {
+    for (const name of ["alice", "bob"] as const) {
       const target = name === "alice" ? w.fromBob : w.fromAlice;
       assert.equal((await react(w, target, "like", w.session(name))).status, 403, blocker + " blocks " + blocked + ": " + name);
       assert.equal((await unreact(w, target, w.session(name))).status, 403, blocker + " blocks " + blocked + ": " + name + " DELETE");
@@ -186,12 +191,12 @@ test("the thread read's reactions cost ONE grouped query per page (no N+1)", asy
     w.db.prepare("INSERT INTO dm_message_reactions (message_id, user_id, emoji, created_at) VALUES (?, ?, 'like', ?)").run(messageId, w.id.alice, now());
   }
   const real = w.env.FORUM_DB;
-  const seen = [];
-  const spied = { ...w.env, FORUM_DB: { prepare(sql) { seen.push(sql); return real.prepare(sql); },
-    batch: (s) => real.batch(s), exec: (s) => real.exec(s) } };
+  const seen: string[] = [];
+  const spied = { ...w.env, FORUM_DB: { prepare(sql: string) { seen.push(sql); return real.prepare(sql); },
+    batch: (s: D1PreparedStatement[]) => real.batch(s), exec: (s: string) => real.exec(s) } } as unknown as TestEnv;
   const res = await call(spied, "/api/dm/threads/" + w.thread, { session: w.session("bob") });
   assert.equal(res.status, 200);
-  const body = await res.json();
+  const body = (await res.json()) as { messages: { reactions: { like?: number } }[] };
   assert.ok(body.messages.length > 40);
   assert.ok(body.messages.every((message) => message.reactions.like === 1));
   assert.equal(seen.filter((sql) => /dm_message_reactions/.test(sql)).length, 1);
@@ -203,11 +208,11 @@ test("the member's data export carries their own DM reactions (and only theirs)"
   await react(w, w.fromAlice, "dislike", w.session("bob"));
   const res = await call(w.env, "/api/me/export", { session: w.session("alice") });
   assert.equal(res.status, 200);
-  const data = await res.json();
+  const data = (await res.json()) as { dmReactions: { messageId: number; value: string; reactedAt: unknown }[]; truncated: { dmReactions: boolean } };
   assert.equal(data.dmReactions.length, 1);
-  assert.equal(data.dmReactions[0].messageId, w.fromBob);
-  assert.equal(data.dmReactions[0].value, "like");
-  assert.equal(typeof data.dmReactions[0].reactedAt, "string");
+  assert.equal(data.dmReactions[0]?.messageId, w.fromBob);
+  assert.equal(data.dmReactions[0]?.value, "like");
+  assert.equal(typeof data.dmReactions[0]?.reactedAt, "string");
   assert.equal(data.truncated.dmReactions, false);
 });
 

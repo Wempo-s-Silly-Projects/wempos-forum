@@ -24,6 +24,8 @@
 //   password-verify    → "are these credentials correct?" (every sign-in)
 //   password-set       → store a new salt/hash under THIS worker's pepper
 //   session-revoke-all → "sign out everywhere" for one member's forum sessions
+//   totp-verify        → "is this 2FA code right?" (the seed is sealed under
+//                        the pepper, so only this worker can open it)
 // Without these routes no one can sign in through Accounts.
 //
 // Trust model: these routes answer credential questions, which makes them a
@@ -39,6 +41,8 @@ import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
 import { hashPassword, isValidPassword, verifyPassword } from "./core/passwords.ts";
 import { assertPasswordPolicy } from "./core/password-policy.ts";
 import { isValidUsername, publicUser, userByUsernameKey } from "./core/shapers.ts";
+import { revealTotpSecret } from "./core/totp-secret-box.ts";
+import { codeAnswer, verifyCodeAnswer } from "./twofa.ts";
 
 const DUMMY_SALT = "00000000000000000000000000000000";
 const DUMMY_HASH = "0000000000000000000000000000000000000000000000000000000000000000";
@@ -170,6 +174,35 @@ export async function handleRelayRoutes(
     // no existence oracle for an unknown/expunged user (the password-verify
     // discipline). Only the count rides back — never token material.
     return json({ revoked: Number(result?.meta?.changes) || 0 });
+  }
+
+  if (path === "/api/relay/totp-verify" && method === "POST") {
+    // Accounts cannot open a sealed 2FA seed (it never holds the pepper), so
+    // it asks here after the password already verified. Same strict shape as
+    // session-revoke-all: a JSON number id only.
+    await requireRelayToken(request, env);
+    const body = await readJson(request);
+    const userId = body.userId;
+
+    if (typeof userId !== "number" || !Number.isInteger(userId) || userId < 1 || userId > Number.MAX_SAFE_INTEGER) {
+      throw new HttpError(400, "a valid user ID is required.");
+    }
+
+    // The strict code-guessing tier the forum's own 2FA step rides.
+    await rateLimit(request, env, "totp", "user:" + userId);
+
+    const row = await env.FORUM_DB.prepare(
+      "SELECT u.totp_secret, a.algorithm FROM users u LEFT JOIN totp_algorithms a ON a.user_id = u.id " +
+        "WHERE u.id = ? AND u.totp_enabled = 1 AND u.totp_secret IS NOT NULL LIMIT 1",
+    ).bind(userId).first<{ totp_secret: string; algorithm: string | null }>();
+
+    // No 2FA row, an unopenable box or a wrong code are all the same answer.
+    // Backup codes and the one-use-per-step replay guard ride along because
+    // this is the forum's own verifier.
+    if (!row) return json({ valid: false });
+    const { secret } = await revealTotpSecret(env, userId, "totp_secret", row.totp_secret);
+    const valid = await verifyCodeAnswer(env.FORUM_DB, userId, secret, codeAnswer(body.code), row.algorithm);
+    return json({ valid });
   }
 
   return null;

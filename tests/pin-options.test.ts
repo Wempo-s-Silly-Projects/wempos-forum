@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Pin options (Discourse-parity A4): pin until a date, board-only pins and
 // "unpin after reading" (automatically_unpin_topics). Off by default; while
 // off, pins behave exactly as before. Pins GHSA-9c7p-fqc5-c24f (pinning
@@ -27,20 +26,21 @@
 // options).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makeEnv } from "./helpers/d1.ts";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedPost, seedUser } from "./helpers/seed.ts";
 import { POST_SELECT } from "../api/core/shapers.ts";
 import { effectivePinnedSql, withEffectivePin } from "../api/core/pin-options.ts";
 import { cleanPinUntil } from "../api/pin-options.ts";
 import { pinUntilSeconds } from "#client/pin-options.js";
 
+type Person = Awaited<ReturnType<typeof person>>;
 let counter = 0;
-async function person(env, role = "member") {
+async function person(env: TestEnv, role = "member") {
   counter += 1;
   const id = await seedUser(env.__sqlite, { username: "pn" + role.slice(0, 3) + counter, role });
   return { id, session: forgeSession(env.__sqlite, id) };
 }
-const setSetting = async (env, owner, key, value) => {
+const setSetting = async (env: TestEnv, owner: Person, key: string, value: unknown) => {
   const saved = await call(env, "/api/admin/settings", { method: "PUT", session: owner.session, body: { key, value } });
   assert.equal(saved.status, 200);
 };
@@ -54,12 +54,12 @@ async function setup({ on = true } = {}) {
   const newer = seedPost(env.__sqlite, { authorId: member.id, body: "newer plain post" });
   return { env, owner, staff, member, older, newer };
 }
-const pinOptions = (env, who, id, body) =>
-  call(env, "/api/admin/threads/" + id + "/pin-options", { method: "PUT", session: who?.session, body });
-const pinClear = (env, who, id) => call(env, "/api/threads/" + id + "/pin-clear", { method: "POST", session: who?.session });
-const feed = async (env, who, query = "") =>
-  ((await (await call(env, "/api/posts" + query, { session: who?.session })).json()).posts || []);
-const firstPinned = async (env, who, query) => {
+const pinOptions = (env: TestEnv, who: Person | null | undefined, id: number, body: unknown) =>
+  call(env, "/api/admin/threads/" + id + "/pin-options", { method: "PUT", session: who?.session ?? null, body });
+const pinClear = (env: TestEnv, who: Person | null | undefined, id: number) => call(env, "/api/threads/" + id + "/pin-clear", { method: "POST", session: who?.session ?? null });
+const feed = async (env: TestEnv, who: Person | null | undefined, query = "") =>
+  (((await (await call(env, "/api/posts" + query, { session: who?.session ?? null })).json()) as { posts?: { id: number; pinnedAt?: unknown }[] }).posts || []);
+const firstPinned = async (env: TestEnv, who?: Person | null, query?: string) => {
   const posts = await feed(env, who, query);
   return { first: posts[0]?.id, pinnedAt: posts[0]?.pinnedAt ?? null };
 };
@@ -80,7 +80,7 @@ test("cleanPinUntil and pinUntilSeconds keep end dates sane", () => {
   assert.equal(cleanPinUntil("", t0), null);
   assert.equal(cleanPinUntil(t0 + 60, t0), t0 + 60);
   for (const bad of [t0, t0 - 1, "soon", 1.5, t0 + 6 * 365 * 86400]) {
-    assert.throws(() => cleanPinUntil(bad, t0), (error) => error.status === 400);
+    assert.throws(() => cleanPinUntil(bad, t0), (error: unknown) => (error as { status?: number }).status === 400);
   }
   assert.equal(pinUntilSeconds(""), null);
   assert.equal(pinUntilSeconds("2027-02-30"), undefined);
@@ -115,7 +115,7 @@ test("board-only pins sit on top of their board but not the home feed", async ()
   const home = await firstPinned(env, member);
   assert.notEqual(home.first, older);
   const posts = await feed(env, member);
-  assert.equal(posts.find((p) => p.id === older).pinnedAt, null, "no pin chip on home");
+  assert.equal(posts.find((p) => p.id === older)?.pinnedAt, null, "no pin chip on home");
   const board = await firstPinned(env, member, "?board=general");
   assert.equal(board.first, older);
   assert.ok(board.pinnedAt);
@@ -152,7 +152,7 @@ test("unpin for me refuses posts you can't see (GHSA-9c7p) and unpinned posts", 
   env.__sqlite.prepare("UPDATE posts SET pinned_at = ? WHERE id = ?").run(now(), secret);
   assert.equal((await pinClear(env, member, secret)).status, 404);
   assert.equal((await pinClear(env, member, newer)).status, 409);
-  assert.equal(env.__sqlite.prepare("SELECT COUNT(*) AS n FROM site_settings WHERE key LIKE 'pin\\_cleared.%' ESCAPE '\\'").get().n, 0);
+  assert.equal(env.__sqlite.prepare("SELECT COUNT(*) AS n FROM site_settings WHERE key LIKE 'pin\\_cleared.%' ESCAPE '\\'").get()?.n, 0);
   void staff;
 });
 
@@ -171,14 +171,14 @@ test("automatically_unpin_topics: opening a pinned post unpins it for that reade
 
 test("pagination stays whole with a board-only pin on the home feed", async () => {
   const { env, staff, member } = await setup();
-  const ids = [];
+  const ids: number[] = [];
   for (let i = 0; i < 30; i += 1) ids.push(seedPost(env.__sqlite, { authorId: member.id, body: "bulk " + i }));
-  await pinOptions(env, staff, ids[3], { global: false });
-  await pinOptions(env, staff, ids[5], {});
-  const seen = [];
+  await pinOptions(env, staff, ids[3] ?? 0, { global: false });
+  await pinOptions(env, staff, ids[5] ?? 0, {});
+  const seen: number[] = [];
   let query = "";
   for (let page = 0; page < 10; page += 1) {
-    const body = await (await call(env, "/api/posts" + query, { session: member.session })).json();
+    const body = (await (await call(env, "/api/posts" + query, { session: member.session })).json()) as { posts: { id: number }[]; nextBefore?: string };
     seen.push(...body.posts.map((p) => p.id));
     if (!body.nextBefore) break;
     query = "?before=" + encodeURIComponent(body.nextBefore);
