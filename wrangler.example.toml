@@ -10,7 +10,7 @@
 name = "wempos-forum"  # CHANGE ME if you like
 main = "worker.mjs"
 upload_source_maps = true
-compatibility_date = "2026-10-13"
+compatibility_date = "2026-12-08"
 # teh forum answers on <name>.<your-subdomain>.workers.dev. to use your own
 # domain, add a custom domain in teh Cloudflare dashboard (or a `routes` entry
 # here) and set SITE_ORIGIN below to it.
