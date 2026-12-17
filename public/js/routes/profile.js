@@ -67,6 +67,7 @@ import { cropAvatarFile, shouldCropAvatar } from "../avatar-crop.js";
 import { applyProfileHeader } from "../profile-header.js";
 import { SETTINGS_PATH } from "../settings-groups.js";
 import { cakedayOn, createCakedayBadge, isCakeday } from "../cakeday.js";
+import { renderUserSummary } from "../user-summary.js";
 
 async function renderProfileRoute(route, context, version) {
   const profile = await api(`/api/users/${encodeURIComponent(route.username)}`);
@@ -270,6 +271,10 @@ function renderProfile(profile, session) {
   // Recent threads (wave 2026-11-21-13 F2) sit above the wall; both fetch
   // their own payloads and never block the profile render. The threads panel
   // is appended synchronously so the order holds whichever fetch lands first.
+  // User summary (D6, module user-summary): its own fetch, slot appended now.
+  const summaryVersion = state.renderVersion;
+  renderUserSummary(main, profile, document, { locale: currentLocale(), isCurrent: () => summaryVersion === state.renderVersion })
+    .catch(() => {});
   renderRecentThreads(profile);
   // Profile wall (v4.0): it fetches its own payload and never blocks the
   // profile render on the wall fetch.

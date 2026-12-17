@@ -5324,6 +5324,17 @@ form[data-form] .form-field textarea[name="body"] {
 .solved-button { margin-inline-start: 0.4rem; }
 .solved-status { margin-block: 0.3rem 0; font-size: 0.9em; }
 .solved-status:empty { display: none; }
+.user-summary { margin-block: 1rem; padding-block: 0.75rem; padding-inline: 1rem; border: 1px solid var(--line); border-radius: 12px; }
+.user-summary-title { margin-block: 0 0.5rem; font-size: 1.1rem; }
+.user-summary-stats { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; margin-block: 0 0.75rem; }
+.user-summary-stat { display: flex; flex-direction: column-reverse; }
+.user-summary-stat-label { font-size: 0.85em; opacity: 0.8; }
+.user-summary-stat-value { margin-inline-start: 0; font-size: 1.25rem; font-weight: 700; }
+.user-summary-block { margin-block-start: 0.75rem; }
+.user-summary-heading { margin-block: 0 0.3rem; font-size: 0.95rem; }
+.user-summary-list { margin: 0; padding-inline-start: 1.1rem; }
+.user-summary-item { margin-block: 0.2rem; overflow-wrap: anywhere; }
+.user-summary-likes, .user-summary-count, .user-summary-time { margin-inline-start: 0.5rem; font-size: 0.85em; opacity: 0.8; }
 
 /* Link posts (Discourse-parity A11): the post's outside link as a host chip. */
 .featured-link {

@@ -271,6 +271,14 @@ export const MODULES: readonly ModuleEntry[] = Object.freeze([
     descriptionKey: "modules.desc.solved", default: MODULE_OFF, client: true, optIn: true,
     paths: Object.freeze(["/api/solved"]),
   }),
+  // Discourse's user summary page (D6, core in Discourse): a summary section
+  // on each profile (api/user-summary.ts, public/js/user-summary.js): counts,
+  // likes given/received, top posts and replies, top boards. Public face only.
+  entry({
+    id: "user-summary", category: "users", labelKey: "modules.label.userSummary",
+    descriptionKey: "modules.desc.userSummary", default: MODULE_OFF, client: true, optIn: true,
+    paths: Object.freeze(["/api/user-summary/"]),
+  }),
   // Discourse's discourse-cakeday plugin (C9): a 🎂 on join anniversaries
   // (public/js/cakeday.js; the post payload carries author.cakeday).
   entry({
