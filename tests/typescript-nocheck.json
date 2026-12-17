@@ -1,5 +1,4 @@
 [
-  "api/a2a.ts",
   "api/analytics.ts",
   "api/attachments.ts",
   "api/automod.ts",
@@ -25,7 +24,6 @@
   "api/seo.ts",
   "api/site-settings.ts",
   "api/vitals.ts",
-  "api/wemposclaude.ts",
   "constants.ts",
   "worker.ts"
 ]

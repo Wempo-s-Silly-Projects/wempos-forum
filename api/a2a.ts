@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // A2A (Agent2Agent) service: POST /a2a speaks A2A v1.0 over JSON-RPC 2.0, with
 // the v0.3 "message/send" method kept as a legacy alias. It is read-only and
 // public: a text message is routed to one skill, answered by the MCP server's
@@ -80,10 +79,21 @@ const SKILLS = Object.freeze([
     examples: ["recent", "latest"],
   },
 ]);
-const SKILL_IDS = new Set(SKILLS.map((skill) => skill.id));
+const SKILL_IDS: ReadonlySet<unknown> = new Set(SKILLS.map((skill) => skill.id));
+
+type RpcId = string | number | null;
+type Obj = Readonly<Record<string, unknown>>;
+type Route = { skill: string; tool?: string; args?: Obj; error?: string };
+type ReplyData = { readonly skill: string; readonly error?: unknown; readonly result?: unknown };
+type PostView = {
+  readonly id?: unknown; readonly url?: unknown; readonly author?: unknown; readonly board?: unknown;
+  readonly body?: unknown; readonly replies?: readonly PostView[];
+};
+
+const isObject = (value: unknown): value is Obj => Boolean(value) && typeof value === "object";
 const RECENT_WORDS = new Set(["recent", "latest", "new", "newest"]);
 
-export function agentCard(env, origin) {
+export function agentCard(env: { readonly VERSION?: unknown }, origin: string) {
   return {
     name: "Wempo's Forum",
     description: "a little window into wempo's forum. i can help you find boards, catch up on recent posts, " +
@@ -112,7 +122,7 @@ export async function handleA2a(request: Request, env: Env) {
       headers: { Allow: "POST", "Content-Type": "application/json", "Cache-Control": "no-store" },
     });
   }
-  let text;
+  let text: string;
   try {
     text = new TextDecoder().decode(await readLimitedBody(request, MAX_BODY_BYTES));
   } catch (error) {
@@ -121,7 +131,7 @@ export async function handleA2a(request: Request, env: Env) {
     }
     throw error;
   }
-  let message;
+  let message: unknown;
   try {
     message = parseJsonSafely(text);
   } catch {
@@ -130,37 +140,37 @@ export async function handleA2a(request: Request, env: Env) {
   return jsonResponse(await dispatch(message, request, env));
 }
 
-function jsonResponse(payload, status = 200) {
+function jsonResponse(payload: unknown, status = 200): Response {
   return new Response(JSON.stringify(payload), {
     status,
     headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
   });
 }
 
-function rpcResult(id, result) {
+function rpcResult(id: RpcId, result: unknown) {
   return { jsonrpc: "2.0", id, result };
 }
 
-function rpcError(id, code, message) {
+function rpcError(id: RpcId, code: number, message: string) {
   return { jsonrpc: "2.0", id, error: { code, message } };
 }
 
-async function dispatch(message, request, env) {
-  const valid = message && typeof message === "object" && !Array.isArray(message) &&
+async function dispatch(message: unknown, request: Request, env: Env) {
+  const valid = isObject(message) && !Array.isArray(message) &&
     message.jsonrpc === "2.0" && typeof message.method === "string";
   if (!valid) return rpcError(null, RPC_INVALID_REQUEST, "Invalid JSON-RPC 2.0 request.");
   const id = typeof message.id === "string" || (typeof message.id === "number" && Number.isFinite(message.id))
     ? message.id : null;
-  const params = message.params && typeof message.params === "object" ? message.params : {};
+  const params: Obj = isObject(message.params) ? message.params : {};
   try {
-    return await routeMethod(id, message.method, params, request, env);
+    return await routeMethod(id, String(message.method), params, request, env);
   } catch (error) {
     console.error("a2a: internal error", message.method, error instanceof Error ? error.message : String(error));
     return rpcError(id, RPC_INTERNAL_ERROR, "Internal error.");
   }
 }
 
-async function routeMethod(id, method, params, request, env) {
+async function routeMethod(id: RpcId, method: string, params: Obj, request: Request, env: Env) {
   switch (method) {
     case "SendMessage": return sendMessage(id, params, request, env, false);
     case "message/send": return sendMessage(id, params, request, env, true);
@@ -188,17 +198,17 @@ async function routeMethod(id, method, params, request, env) {
 
 // ---- SendMessage ------------------------------------------------------------
 
-async function sendMessage(id, params, request, env, legacy) {
-  const incoming = params.message && typeof params.message === "object" ? params.message : null;
+async function sendMessage(id: RpcId, params: Obj, request: Request, env: Env, legacy: boolean) {
+  const incoming = isObject(params.message) ? params.message : null;
   const text = incoming ? messageText(incoming) : null;
-  if (text === null) return rpcError(id, RPC_INVALID_PARAMS, "message needs at least one text part.");
-  const requested = incoming.metadata && typeof incoming.metadata === "object" ? incoming.metadata.skill : undefined;
-  const route = routeText(text, SKILL_IDS.has(requested) ? requested : null);
-  const outcome = route.args
+  if (incoming === null || text === null) return rpcError(id, RPC_INVALID_PARAMS, "message needs at least one text part.");
+  const requested = isObject(incoming.metadata) ? incoming.metadata.skill : undefined;
+  const route = routeText(text, typeof requested === "string" && SKILL_IDS.has(requested) ? requested : null);
+  const outcome = route.args && route.tool
     ? await runGuestReadTool(route.tool, route.args, request, env)
     : { error: route.error };
   const origin = siteOrigin(env, request);
-  const data = outcome.error ? { skill: route.skill, error: outcome.error } : { skill: route.skill, result: outcome.data };
+  const data: ReplyData = outcome.error ? { skill: route.skill, error: outcome.error } : { skill: route.skill, result: outcome.data };
   const markdown = renderMarkdown(route.skill, data, origin);
   const contextId = typeof incoming.contextId === "string" ? incoming.contextId : undefined;
   return rpcResult(id, legacy ? legacyMessage(markdown, data, contextId) : { message: agentMessage(markdown, data, contextId) });
@@ -206,25 +216,26 @@ async function sendMessage(id, params, request, env, legacy) {
 
 // Joins every text part (v1.0 { text } or v0.3 { kind: "text", text }); null
 // when the message carries none.
-function messageText(message) {
-  const parts = Array.isArray(message.parts) ? message.parts : [];
-  const texts = parts.filter((part) => part && typeof part.text === "string").map((part) => part.text);
+function messageText(message: Obj): string | null {
+  const parts: readonly unknown[] = Array.isArray(message.parts) ? message.parts : [];
+  const texts = parts.filter((part): part is { readonly text: string } => isObject(part) && typeof part.text === "string")
+    .map((part) => part.text);
   return texts.length === 0 ? null : texts.join(" ").trim();
 }
 
 const POST_PATTERN = /(?:\/posts\/|^post\s*#?\s*)(\d{1,12})\b/i;
 
 // Returns { skill, tool, args } or { skill, error } (no args: nothing to run).
-function routeText(text, forced) {
+function routeText(text: string, forced: string | null): Route {
   const lower = text.toLowerCase();
   const postMatch = POST_PATTERN.exec(text) || (forced === "read_post" ? /(\d{1,12})/.exec(text) : null);
-  const skill = forced ||
+  const skill: string = forced ||
     (postMatch ? "read_post"
       : BOARD_VALUES.includes(lower) ? "list_board"
         : (lower === "" || RECENT_WORDS.has(lower)) ? "recent_posts"
           : "search_posts");
   if (skill === "read_post") {
-    return postMatch ? { skill, tool: "get_post", args: { id: Number(postMatch[1]) } } : { skill, error: "send a post number, like \"post 123\"." };
+    return postMatch ? { skill, tool: "get_post", args: { id: Number(postMatch[1] ?? "") } } : { skill, error: "send a post number, like \"post 123\"." };
   }
   if (skill === "list_board") return { skill, tool: "list_board", args: { board: lower } };
   if (skill === "recent_posts") return { skill, tool: "recent_posts", args: {} };
@@ -232,27 +243,27 @@ function routeText(text, forced) {
   return { skill, tool: "search_posts", args: { query: text } };
 }
 
-function renderMarkdown(skill, data, origin) {
-  if (data.error) return "couldn't do that: " + data.error;
+function renderMarkdown(skill: string, data: ReplyData, origin: string): string {
+  if (data.error) return "couldn't do that: " + String(data.error);
   if (skill === "read_post") {
-    const post = data.result;
+    const post = data.result as PostView;
     const replies = (post.replies || []).map((reply) => "- " + postLine(reply)).join("\n");
     return "# post #" + post.id + " by " + (post.author || "someone") + "\n\n" + post.body + "\n\n" +
       (replies ? "## replies\n\n" + replies + "\n" : "no public replies yet.\n") + "\n" + post.url + "\n";
   }
-  const posts = Array.isArray(data.result) ? data.result : [];
+  const posts: readonly PostView[] = Array.isArray(data.result) ? data.result : [];
   if (posts.length === 0) return "nothing public matched. try another search, or ask for \"recent\". (" + origin + ")";
   return posts.map((post) => "- " + postLine(post)).join("\n") + "\n";
 }
 
-function postLine(post) {
+function postLine(post: PostView): string {
   // post.body is already spoiler-masked by the read tool; maskedExcerpt keeps it so.
   const body = maskedExcerpt(post.body, MARKDOWN_EXCERPT_CHARS);
   return "[#" + post.id + "](" + post.url + ") by " + (post.author || "someone") +
     (post.board ? " in " + post.board : "") + ": " + body.replace(/\s+/g, " ").trim();
 }
 
-function agentMessage(markdown, data, contextId) {
+function agentMessage(markdown: string, data: ReplyData, contextId: string | undefined) {
   return {
     messageId: crypto.randomUUID(),
     ...(contextId ? { contextId } : {}),
@@ -264,7 +275,7 @@ function agentMessage(markdown, data, contextId) {
   };
 }
 
-function legacyMessage(markdown, data, contextId) {
+function legacyMessage(markdown: string, data: ReplyData, contextId: string | undefined) {
   return {
     kind: "message",
     messageId: crypto.randomUUID(),

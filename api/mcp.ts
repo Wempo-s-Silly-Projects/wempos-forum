@@ -521,7 +521,9 @@ async function callTool(id, params, env, ctx) {
 // The A2A endpoint (api/a2a.ts) reads through the same public tools, as a
 // guest (viewer null), charged one read-tier token like an anonymous MCP call.
 // Returns { data } or { error }.
-export async function runGuestReadTool(name, args, request, env) {
+export type GuestToolOutcome = { readonly data?: unknown; readonly error?: unknown };
+
+export async function runGuestReadTool(name: string, args: Readonly<Record<string, unknown>>, request: Request, env: Env): Promise<GuestToolOutcome> {
   const handler = Object.hasOwn(TOOL_HANDLERS, name) ? TOOL_HANDLERS[name] : null;
   if (!handler) return { error: "unknown skill." };
   const throttled = await chargeReadTier(env, { request, agent: null });
