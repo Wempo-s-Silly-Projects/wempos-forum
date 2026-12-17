@@ -79,13 +79,13 @@ test("save, read back publicly with the english fallback, then reset", async () 
   assert.deepEqual(await es.json(), { locale: "es", texts: { "nav.home": "el porche" }, fallback: { "nav.home": "the porch" } });
   const en = await (await call(env, "/api/site-texts?locale=en")).json();
   assert.deepEqual(en, { locale: "en", texts: { "nav.home": "the porch" }, fallback: { "nav.home": "the porch" } });
-  const junk = (await (await call(env, "/api/site-texts?locale=<script>")).json()) as { locale: string };
+  const junk = await (await call(env, "/api/site-texts?locale=<script>")).json<{ locale: string }>();
   assert.equal(junk.locale, "en");
-  const list = (await (await call(env, ADMIN, { session: owner.session })).json()) as { texts: unknown };
+  const list = await (await call(env, ADMIN, { session: owner.session })).json<{ texts: unknown }>();
   assert.deepEqual(list.texts, [{ locale: "en", key: "nav.home", value: "the porch" }, { locale: "es", key: "nav.home", value: "el porche" }]);
   assert.equal((await reset(env, owner, "es", "nav.home")).status, 200);
   assert.equal((await reset(env, owner, "es", "nav.home")).status, 404);
-  assert.deepEqual(((await (await call(env, "/api/site-texts?locale=es")).json()) as { texts: unknown }).texts, {});
+  assert.deepEqual((await (await call(env, "/api/site-texts?locale=es")).json<{ texts: unknown }>()).texts, {});
 });
 
 test("bad languages, names and values are refused", async () => {
@@ -114,7 +114,7 @@ test("the cap is enforced inside the insert; editing an existing one still works
   for (let i = 0; i < MAX_SITE_TEXTS; i += 1) insert.run(siteTextKey("en", "k" + i), "v");
   const full = await save(env, owner, { locale: "en", key: "nav.home", value: "one too many" });
   assert.equal(full.status, 409);
-  assert.match(((await full.json()) as { error: string }).error, /500/);
+  assert.match((await full.json<{ error: string }>()).error, /500/);
   assert.equal((await save(env, owner, { locale: "en", key: "k7", value: "still editable" })).status, 200);
   assert.equal(env.__sqlite.prepare("SELECT value FROM site_settings WHERE key = ?").get(siteTextKey("en", "k7"))?.value, "still editable");
 });

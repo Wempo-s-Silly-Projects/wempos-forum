@@ -40,7 +40,7 @@ export const POLLS_BOARD = "polls";
 // can never be gated in one place and open in another.
 export const STAFF_ONLY_BOARDS = Object.freeze([UPDATES_BOARD, POLLS_BOARD]);
 export const isStaffOnlyBoard = (board: unknown): boolean =>
-  typeof board === "string" && (STAFF_ONLY_BOARDS as readonly string[]).includes(board);
+  typeof board === "string" && (STAFF_ONLY_BOARDS).includes(board);
 export const GENERAL_BOARD_DEFAULT = "general";
 
 // Board heads (v5.96.0): the English display label and description the

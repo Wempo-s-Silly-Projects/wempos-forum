@@ -351,7 +351,7 @@ test("quote-card.js is lazy: nothing imports it statically; the action module im
 test("the action button: a real button that lazy-loads the card with a snapshot of the item", async () => {
   const opened: { snapshot: unknown; options: { opener?: unknown } }[] = [];
   const item = post();
-  const button = asFake(createQuoteCardButton(makeFakeDocument(), item as never, member, {
+  const button = asFake(createQuoteCardButton(makeFakeDocument(), item, member, {
     load: (async () => ({ openQuoteCardDialog: (_document: unknown, snapshot: unknown, options: { opener?: unknown }) => opened.push({ snapshot, options }) })) as never,
   }));
   assert.equal(button.tagName, "BUTTON");

@@ -62,10 +62,10 @@ test("the agent card describes the real /a2a endpoint and its read-only skills",
   const response = await call(env, "/.well-known/agent-card.json");
   assert.equal(response.status, 200);
   assert.match(response.headers.get("Content-Type") ?? "", /application\/json/);
-  const card = (await response.json()) as {
+  const card = await response.json<{
     supportedInterfaces: { url: string; protocolBinding: string; protocolVersion: string }[];
     version: string; capabilities: unknown; skills: { id: string; [key: string]: unknown }[]; securitySchemes?: unknown;
-  };
+  }>();
   assert.equal(card.supportedInterfaces[0]?.url, "https://wempos-forum.com/a2a");
   assert.equal(card.supportedInterfaces[0]?.protocolBinding, "JSONRPC");
   assert.equal(card.supportedInterfaces[0]?.protocolVersion, "1.0");

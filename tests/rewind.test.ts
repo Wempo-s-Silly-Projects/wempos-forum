@@ -90,7 +90,7 @@ test("counts one year of your own public posts, likes, busiest month, board and 
   like(env, given, ann, at(lastYear, 5, 2));
   const res = await rewind(env, session, "?year=" + lastYear);
   assert.equal(res.status, 200);
-  const body = (await res.json()) as Rewind;
+  const body = await res.json<Rewind>();
   assert.equal(body.year, lastYear);
   assert.deepEqual(body.stats, { posts: 2, replies: 1, likesReceived: 1, likesGiven: 1, activeDays: 3 });
   assert.equal(body.busiestMonth, 3);
@@ -98,14 +98,14 @@ test("counts one year of your own public posts, likes, busiest month, board and 
   assert.equal(body.topPost?.id, root);
   assert.equal(body.topPost?.likes, 1);
   assert.ok(body.years.includes(lastYear) && body.years.includes(year));
-  const current = (await (await rewind(env, session)).json()) as Rewind;
+  const current = await (await rewind(env, session)).json<Rewind>();
   assert.equal(current.year, year);
   assert.equal(current.stats.posts, 1);
 });
 
 test("an empty year is all zeros with nothing to brag about", async () => {
   const { env, session } = await setup(true);
-  const body = (await (await rewind(env, session, "?year=" + (year - 1))).json()) as Rewind;
+  const body = await (await rewind(env, session, "?year=" + (year - 1))).json<Rewind>();
   assert.deepEqual(body.stats, { posts: 0, replies: 0, likesReceived: 0, likesGiven: 0, activeDays: 0 });
   assert.equal(body.busiestMonth, null);
   assert.equal(body.topBoard, null);

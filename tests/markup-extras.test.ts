@@ -63,7 +63,7 @@ function pageWith(on: readonly string[] | null = IDS, settings: Record<string, u
 
 function render(body: string, doc: FakeDocument = pageWith(), options: object = {}) {
   const article = doc.createElement("article");
-  renderBodyBlocks({ body }, doc, toDom(article), options as never);
+  renderBodyBlocks({ body }, doc, toDom(article), options);
   return article;
 }
 const detailsAt = (segments: readonly MarkupSegment[], index: number) => {
@@ -289,7 +289,7 @@ test("server: only the author's PATCH can change the body ticking relies on", as
   const env = makeEnv({ CAPTCHA: "off" });
   const authorId = await seedUser(env.__sqlite, { username: "author" + Date.now() });
   const strangerId = await seedUser(env.__sqlite, { username: "stranger" + Date.now() });
-  const postId = await seedPost(env.__sqlite, { authorId, body: "[ ] task" });
+  const postId = seedPost(env.__sqlite, { authorId, body: "[ ] task" });
   const patch = (userId: number) => call(env, "/api/posts/" + postId, {
     method: "PATCH", session: forgeSession(env.__sqlite, userId), body: { body: "[x] task" },
   });

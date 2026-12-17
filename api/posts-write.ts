@@ -426,12 +426,12 @@ export async function handlePostCreateRoute(request: Request, env: Env, url: URL
       // Ignore: a follow ping is a convenience, not a post precondition.
     }
     // Search module: detached, best-effort; never fails the post.
-    syncSearchPosts(env, request, [postId]);
+    void syncSearchPosts(env, request, [postId]);
     // wemposclaude module: a tag answers detached, after the write.
-    scheduleWemposClaude(env, request, { kind: "post", id: postId, body: message });
-    scheduleWemposClaudeAutoModReview(env, request, { kind: "post", id: postId });
-    scheduleClefSort(env, request, { kind: "post", id: postId });
-    scheduleScreenPost(env, request, { postId, body: message });
+    void scheduleWemposClaude(env, request, { kind: "post", id: postId, body: message });
+    void scheduleWemposClaudeAutoModReview(env, request, { kind: "post", id: postId });
+    void scheduleClefSort(env, request, { kind: "post", id: postId });
+    void scheduleScreenPost(env, request, { postId, body: message });
     await scheduleAutoNotice(env, request, { postId, authorId: session.user.id });
     return json({ id: postId }, 201);
   }
@@ -483,9 +483,9 @@ export async function handlePostEditRoute(request: Request, env: Env, url: URL, 
     // Only the author gets the quiet edit: anyone else always leaves a history row.
     if (isAuthor && await tryQuietEdit(env, request, post, session.user.id, message)) {
       await flagWatchedPost(env, postId, post.author_id, watched.flagged);
-      syncSearchPosts(env, request, [postId]);
-      scheduleScreenPost(env, request, { postId, body: message });
-      scheduleAutoModReviewAfterEdit(env, request, postId, session.user.id);
+      void syncSearchPosts(env, request, [postId]);
+      void scheduleScreenPost(env, request, { postId, body: message });
+      void scheduleAutoModReviewAfterEdit(env, request, postId, session.user.id);
       return json({ id: postId, editedAt: post.edited_at ? new Date(Number(post.edited_at) * 1000).toISOString() : null });
     }
     const editedAt = nowSeconds();
@@ -514,9 +514,9 @@ export async function handlePostEditRoute(request: Request, env: Env, url: URL, 
     ]);
     if (Number(results[1]?.meta?.changes) !== 1) throw new HttpError(404, "couldn't find that post.");
     await flagWatchedPost(env, postId, post.author_id, watched.flagged);
-    syncSearchPosts(env, request, [postId]);
-    scheduleScreenPost(env, request, { postId, body: message });
-    scheduleAutoModReviewAfterEdit(env, request, postId, session.user.id);
+    void syncSearchPosts(env, request, [postId]);
+    void scheduleScreenPost(env, request, { postId, body: message });
+    void scheduleAutoModReviewAfterEdit(env, request, postId, session.user.id);
     return json({ id: postId, editedAt: new Date(editedAt * 1000).toISOString() });
   }
   return null;
@@ -622,7 +622,7 @@ export async function handlePostDeleteRoute(request: Request, env: Env, url: URL
     await rateLimit(request, env, "write");
     await rateLimit(request, env, "post-write", String(session.user.id));
     await deleteAuthoredPost(env, session.user, Number(deleteMatch[1]));
-    syncSearchPosts(env, request, [Number(deleteMatch[1])]);
+    void syncSearchPosts(env, request, [Number(deleteMatch[1])]);
     return json({ deleted: true });
   }
   return null;

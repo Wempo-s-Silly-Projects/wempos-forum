@@ -86,7 +86,7 @@ const keyEvent = (target: unknown, extra: Record<string, unknown> = {}): KeyEven
   return {
     target, key: "x", repeat: false, isComposing: false, defaultPrevented: false,
     preventDefault() { prevented = true; }, get prevented() { return prevented; }, ...extra,
-  } as unknown as KeyEventFake;
+  };
 };
 const memoryStorage = () => {
   const map = new Map<string, string>();
@@ -422,9 +422,9 @@ test("Headroom only on small screens, frozen while focus is inside, still under 
   }
   const header = new FakeNode("header");
   const wide = { matchMedia: () => ({ matches: false }) } as never;
-  assert.equal(initHeadroom(toDom(header), { Headroom: Headroom as never, win: wide }), null);
+  assert.equal(initHeadroom(toDom(header), { Headroom: Headroom, win: wide }), null);
   const small = { matchMedia: (query: string) => ({ matches: query === HEADROOM_QUERY }) } as never;
-  const headroom = need(initHeadroom(toDom(header), { Headroom: Headroom as never, win: small }) as Headroom | null, "headroom");
+  const headroom = need(initHeadroom(toDom(header), { Headroom: Headroom, win: small }) as Headroom | null, "headroom");
   assert.equal(made.length, 1);
   assert.deepEqual(headroom.log, ["init"]);
   header.dispatch("focusin", { target: header });
@@ -433,7 +433,7 @@ test("Headroom only on small screens, frozen while focus is inside, still under 
   assert.equal(headroom.log.at(-1), "unfreeze");
   assert.equal(header.classList.contains("headroom-still"), false);
   const still = new FakeNode("header");
-  initHeadroom(toDom(still), { Headroom: Headroom as never, win: { matchMedia: () => ({ matches: true }) } as never });
+  initHeadroom(toDom(still), { Headroom: Headroom, win: { matchMedia: () => ({ matches: true }) } as never });
   assert.equal(still.classList.contains("headroom-still"), true);
 });
 

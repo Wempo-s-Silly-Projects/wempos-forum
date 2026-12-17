@@ -253,7 +253,7 @@ async function renderPostRoute(route: { id: unknown }, context: PostRouteContext
     const replyPanel = createComposer("reply", t("post.replyPlaceholder"), t("common.reply"), post.id);
     main.append(replyPanel);
     // Composer nudges (Discourse-parity A25, opt-in): one read on first keystroke.
-    if (!post.parent && composerMessagesOn(document)) attachComposerMessages({ panel: replyPanel, postId: post.id });
+    if (!post.parent && composerMessagesOn(document)) void attachComposerMessages({ panel: replyPanel, postId: post.id });
   }
   // A #reply-<id> hash lands on that reply when it is on this page; else no-op.
   highlightReplyFromHash(main, location.hash);

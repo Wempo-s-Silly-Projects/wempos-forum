@@ -100,7 +100,7 @@ const enabled = (env: TestEnv, id: number) =>
 
 async function enroll(env: TestEnv, who: Member, algorithm?: string) {
   const body = algorithm ? { currentPassword: PASSWORD, algorithm } : { currentPassword: PASSWORD };
-  const setup = (await (await post(env, "/api/me/totp/setup", who.session, body)).json()) as Setup;
+  const setup = await (await post(env, "/api/me/totp/setup", who.session, body)).json<Setup>();
   return setup;
 }
 
@@ -255,7 +255,7 @@ test("data export names the algorithm, never the secret", async () => {
   assert.equal(data.settings.twoFactorAlgorithm, "SHA256");
   assert.ok(!text.includes(setup.secret));
   const bob = await member(env, "bob");
-  const bobData = (await (await call(env, "/api/me/export", { session: bob.session })).json()) as { settings: { twoFactorAlgorithm: string | null } };
+  const bobData = await (await call(env, "/api/me/export", { session: bob.session })).json<{ settings: { twoFactorAlgorithm: string | null } }>();
   assert.equal(bobData.settings.twoFactorAlgorithm, null);
 });
 

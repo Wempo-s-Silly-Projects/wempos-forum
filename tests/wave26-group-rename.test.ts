@@ -57,7 +57,7 @@ const createGroup = async () => {
   const response = await call(env, "/api/dm/groups",
     { method: "POST", body: { usernames: ["bob", "carol"], name: "Old name" }, session: s.alice });
   assert.equal(response.status, 201, await response.clone().text());
-  return ((await response.json()) as { id: number }).id;
+  return (await response.json<{ id: number }>()).id;
 };
 const rename = (who: Name, id: number, name: unknown) =>
   call(env, "/api/dm/groups/" + id, { method: "PATCH", body: { name }, session: s[who] });
@@ -69,7 +69,7 @@ test("the creator renames; the read and the stored row both carry the new name",
   assert.equal(response.status, 200, await response.clone().text());
   assert.deepEqual(await response.json(), { ok: true, name: "Movie night" });
   assert.equal(storedName(id), "Movie night");
-  const view = (await (await call(env, "/api/dm/groups/" + id, { session: s.bob })).json()) as { name: string };
+  const view = await (await call(env, "/api/dm/groups/" + id, { session: s.bob })).json<{ name: string }>();
   assert.equal(view.name, "Movie night");
 });
 
@@ -85,7 +85,7 @@ test("an outsider gets the same 404 as a missing group (no existence oracle)", a
   const missing = await rename("dave", 999999, "Nope");
   assert.equal(outsider.status, 404);
   assert.equal(missing.status, 404);
-  assert.equal(((await outsider.json()) as { error: unknown }).error, ((await missing.json()) as { error: unknown }).error);
+  assert.equal((await outsider.json<{ error: unknown }>()).error, (await missing.json<{ error: unknown }>()).error);
   assert.equal(storedName(id), "Old name");
 });
 

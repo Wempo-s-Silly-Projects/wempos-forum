@@ -587,7 +587,7 @@ test("a finished sketch becomes one PNG File handed to the existing pending-atta
   const files: { name?: string; options?: { type?: string } }[] = [];
   const file = await sketch.sketchToFile({ toBlob: (callback: (blob: unknown) => void, type: string) => { assert.equal(type, "image/png"); callback(blob); } },
     class { constructor(parts: unknown, name: string, options: unknown) { Object.assign(this, { parts, name, options }); } } as never);
-  files.push(file as never);
+  files.push(file);
   assert.equal(files[0]?.name, sketch.SKETCH_FILE_NAME);
   assert.equal(files[0]?.options?.type, "image/png");
   assert.match(sketch.SKETCH_FILE_NAME, /\.png$/);

@@ -127,7 +127,7 @@ function guest(env: TestEnv) {
 async function register(env: TestEnv, who: Member, authenticator: Authenticator, name = "Laptop") {
   const optionsRes = await post(env, "/api/me/passkeys/options", who.session, { currentPassword: PASSWORD });
   assert.equal(optionsRes.status, 200, await optionsRes.clone().text());
-  const options = (await optionsRes.json()) as Options;
+  const options = await optionsRes.json<Options>();
   const response = authenticator.attest(options.challenge);
   return { options, response, res: await post(env, "/api/me/passkeys", who.session, { response, name }) };
 }
@@ -136,7 +136,7 @@ async function signIn(env: TestEnv, authenticator: Authenticator, userHandle?: s
   const visitor = guest(env);
   const optionsRes = await post(env, "/api/auth/passkey/options", visitor, {});
   assert.equal(optionsRes.status, 200, await optionsRes.clone().text());
-  const options = (await optionsRes.json()) as Options;
+  const options = await optionsRes.json<Options>();
   const response = authenticator.assert(options.challenge, userHandle);
   return { visitor, response, res: await post(env, "/api/auth/passkey", visitor, { response }) };
 }
@@ -146,7 +146,7 @@ test("registration: options demand the current password and ask for a discoverab
   const alice = await member(env);
   assert.equal((await post(env, "/api/me/passkeys/options", alice.session, { currentPassword: "wrong" })).status, 401);
   assert.equal((await post(env, "/api/me/passkeys/options", alice.session, {})).status, 400);
-  const options = (await (await post(env, "/api/me/passkeys/options", alice.session, { currentPassword: PASSWORD })).json()) as Options;
+  const options = await (await post(env, "/api/me/passkeys/options", alice.session, { currentPassword: PASSWORD })).json<Options>();
   assert.equal(options.rp.id, RP_ID);
   assert.equal(options.authenticatorSelection.residentKey, "required");
   assert.equal(options.authenticatorSelection.userVerification, "required");
@@ -166,7 +166,7 @@ test("registration verifies, stores public material only, and lists without key 
   const row = env.__sqlite.prepare("SELECT * FROM passkeys WHERE user_id = ?").get(alice.id) as { credential_id: string; name: string; public_key: string };
   assert.equal(row.credential_id, authenticator.credentialId);
   assert.equal(row.name, "My laptop");
-  const list = (await (await call(env, "/api/me/passkeys", { session: alice.session })).json()) as { passkeys: object[] };
+  const list = await (await call(env, "/api/me/passkeys", { session: alice.session })).json<{ passkeys: object[] }>();
   assert.equal(list.passkeys.length, 1);
   assert.deepEqual(Object.keys(need(list.passkeys[0], "passkey")).sort(), ["createdAt", "id", "lastUsedAt", "name"]);
   assert.ok(!JSON.stringify(list).includes(row.public_key));
@@ -188,7 +188,7 @@ test("a registration challenge is bound to the member who asked for it", async (
   const env = makeEnv();
   const alice = await member(env, "alice");
   const mallory = await member(env, "mallory");
-  const options = (await (await post(env, "/api/me/passkeys/options", alice.session, { currentPassword: PASSWORD })).json()) as Options;
+  const options = await (await post(env, "/api/me/passkeys/options", alice.session, { currentPassword: PASSWORD })).json<Options>();
   const response = makeAuthenticator().attest(options.challenge);
   assert.equal((await post(env, "/api/me/passkeys", mallory.session, { response, name: "x" })).status, 400);
 });
@@ -201,7 +201,7 @@ test("sign-in with a passkey mints a session, bumps the counter, and records las
   const { res } = await signIn(env, authenticator, b64url(Buffer.from(String(alice.id))));
   assert.equal(res.status, 200, await res.clone().text());
   assert.match(res.headers.get("Set-Cookie") ?? "", /__Host-wempo_session=/);
-  const body = (await res.json()) as { user: { username: string }; csrfToken: string };
+  const body = await res.json<{ user: { username: string }; csrfToken: string }>();
   assert.equal(body.user.username, "alice");
   assert.ok(body.csrfToken);
   const row = env.__sqlite.prepare("SELECT counter, last_used_at FROM passkeys").get() as { counter: number; last_used_at: number };
@@ -226,7 +226,7 @@ test("an expired sign-in challenge is refused", async () => {
   const authenticator = makeAuthenticator();
   await register(env, alice, authenticator);
   const visitor = guest(env);
-  const options = (await (await post(env, "/api/auth/passkey/options", visitor, {})).json()) as Options;
+  const options = await (await post(env, "/api/auth/passkey/options", visitor, {})).json<Options>();
   env.__sqlite.prepare("UPDATE webauthn_challenges SET expires_at = ?").run(now() - 1);
   const res = await post(env, "/api/auth/passkey", visitor, { response: authenticator.assert(options.challenge) });
   assert.equal(res.status, 401);
@@ -315,8 +315,8 @@ test("two racing registrations can't push past the passkey cap", async () => {
   for (let index = 0; index < PASSKEY_MAX_PER_USER - 1; index += 1) seed.run(alice.id, "seeded-" + index, now());
   const first = makeAuthenticator();
   const second = makeAuthenticator();
-  const optionsA = (await (await post(env, "/api/me/passkeys/options", alice.session, { currentPassword: PASSWORD })).json()) as Options;
-  const optionsB = (await (await post(env, "/api/me/passkeys/options", alice.session, { currentPassword: PASSWORD })).json()) as Options;
+  const optionsA = await (await post(env, "/api/me/passkeys/options", alice.session, { currentPassword: PASSWORD })).json<Options>();
+  const optionsB = await (await post(env, "/api/me/passkeys/options", alice.session, { currentPassword: PASSWORD })).json<Options>();
   const saveA = await post(env, "/api/me/passkeys", alice.session, { response: first.attest(optionsA.challenge), name: "A" });
   const saveB = await post(env, "/api/me/passkeys", alice.session, { response: second.attest(optionsB.challenge), name: "B" });
   assert.deepEqual([saveA.status, saveB.status].sort(), [201, 409]);

@@ -70,7 +70,7 @@ test("on: every content API refuses a guest with the coded 403", async () => {
   for (const path of ["/api/posts", "/api/posts/" + postId, "/api/site", "/api/users/lrmember", "/api/leaderboard"]) {
     const reply = await call(env, path);
     assert.equal(reply.status, 403, path);
-    const body = (await reply.json()) as { code: string };
+    const body = await reply.json<{ code: string }>();
     assert.equal(body.code, "sign_in_required", path);
     assert.doesNotMatch(JSON.stringify(body), new RegExp(SECRET), path);
   }
@@ -84,7 +84,7 @@ test("on: the sign-in endpoints stay open to guests", async () => {
   const login = await call(env, "/api/auth/login",
     { method: "POST", body: { username: "lrmember", password: "wrong password here" },
       headers: { Origin: "https://wempos-forum.com" } });
-  assert.notEqual(((await login.clone().json()) as { code?: string }).code, "sign_in_required", "login is never walled");
+  assert.notEqual((await login.clone().json<{ code?: string }>()).code, "sign_in_required", "login is never walled");
   assert.ok(guestApiAllowed("/api/auth/passkey/options"));
   assert.ok(guestApiAllowed("/api/relay/password-verify"));
   assert.ok(guestApiAllowed("/api/chat-link/redeem"));
@@ -140,7 +140,7 @@ test("on: the sign-in shell still tells guests the sign-up rules the owner set",
 test("on: a signed-in member sees everything as usual", async () => {
   const { env, member, postId } = await setup();
   assert.equal((await call(env, "/api/posts", { session: member })).status, 200);
-  const site = (await (await call(env, "/api/site", { session: member })).json()) as { settings: Record<string, unknown> };
+  const site = await (await call(env, "/api/site", { session: member })).json<{ settings: Record<string, unknown> }>();
   assert.equal(site.settings.login_required, true);
   assert.equal(site.settings.global_notice, "staff-only notice text");
   const reply = await page(env, "/posts/" + postId, { Cookie: member.cookie });

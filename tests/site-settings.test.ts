@@ -50,7 +50,7 @@ type Row = {
   maxLength?: number;
 };
 type Body = { settings: Row[]; categories: { id: string }[]; saved: boolean };
-const json = async (res: Response) => (await res.json()) as Body;
+const json = async (res: Response) => await res.json<Body>();
 const need = <T>(value: T | null | undefined, what = "value"): T => value ?? assert.fail(what);
 const ctx = {} as unknown as ExecutionContext;
 const read = (path: string) => readFileSync(new URL(path, ROOT), "utf8");
@@ -270,7 +270,7 @@ const sampleRows = () => [
 const categories = [{ id: "basic", labelKey: "siteSettings.category.basic" }, { id: "spam", labelKey: "siteSettings.category.spam" }];
 const rowOf = (panel: FakeNode, key: string) => need(Array.from(panel.querySelectorAll("li")).find((li) => li.dataset.key === key), key);
 const settingsPanel = (request: unknown) =>
-  asFake(createSettingsPanel({ categories, settings: sampleRows() } as never, toDom(makeFakeDocument()), request as never));
+  asFake(createSettingsPanel({ categories, settings: sampleRows() }, toDom(makeFakeDocument()), request as never));
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 test("desk Site settings: category rail, search and only-changed filter the rows", () => {

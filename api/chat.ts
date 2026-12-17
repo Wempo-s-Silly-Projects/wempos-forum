@@ -453,7 +453,7 @@ async function handleThreadSendRoute(request: Request, env: Env, url: URL, path:
     "UPDATE dm_threads SET " + bumpColumn + " = " + bumpColumn +
     " + 1 WHERE id = ?",
   ).bind(threadId).run();
-  scheduleAiMentionReplies(env, request, { kind: "dm", id: Number(result.meta?.last_row_id), body: message });
+  void scheduleAiMentionReplies(env, request, { kind: "dm", id: Number(result.meta?.last_row_id), body: message });
   return json({
     message: {
       id: Number(result.meta?.last_row_id),
@@ -605,9 +605,9 @@ async function handleLobbyChatCreateRoute(request: Request, env: Env, url: URL, 
   const row = await insertLobbyMessage(env, session.user, body.body);
   if (!row) throw new Error("lobby message row missing after insert");
   // Both in-house assistants answer only when explicitly mentioned.
-  if (row) scheduleAiMentionReplies(env, request, { kind: "chat", id: Number(row.id), body: row.body });
-  if (row) scheduleWemposClaudeAutoModReview(env, request, { kind: "chat", id: Number(row.id) });
-  if (row) scheduleClefSort(env, request, { kind: "chat", id: Number(row.id) });
+  if (row) void scheduleAiMentionReplies(env, request, { kind: "chat", id: Number(row.id), body: row.body });
+  if (row) void scheduleWemposClaudeAutoModReview(env, request, { kind: "chat", id: Number(row.id) });
+  if (row) void scheduleClefSort(env, request, { kind: "chat", id: Number(row.id) });
   return json({ message: publicChatMessage(row) }, 201);
 }
 

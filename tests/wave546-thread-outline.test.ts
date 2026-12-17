@@ -70,9 +70,9 @@ function replyListFor(doc: FakeDocument, list: { id: number }[], { skip = [] }: 
 
 // The client returns DOM-typed nodes; the fake document builds FakeNodes.
 const outlineOf = (doc: FakeDocument, list: unknown, listEl: FakeNode, options: object): FakeNode =>
-  asFake(createThreadOutline(toDom(doc), list as never, toDom(listEl), options as never) ?? assert.fail("an outline"));
+  asFake(createThreadOutline(toDom(doc), list as never, toDom(listEl), options) ?? assert.fail("an outline"));
 const maybeOutline = (doc: FakeDocument, list: unknown, listEl: FakeNode, options: object): FakeNode | null =>
-  createThreadOutline(toDom(doc), list as never, toDom(listEl), options as never) as unknown as FakeNode | null;
+  createThreadOutline(toDom(doc), list as never, toDom(listEl), options);
 const at = <T>(items: readonly T[], index: number): T => items[index] ?? assert.fail("nothing at " + index);
 const byClass = (node: unknown, name: string): FakeNode => findByClass(asFake(node), name) ?? assert.fail("no ." + name);
 const countOf = (node: unknown, name: string): number => countByClass(asFake(node), name);

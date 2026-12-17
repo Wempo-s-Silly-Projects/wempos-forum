@@ -60,7 +60,7 @@ const unlist = (env: TestEnv, who: Person | null, id: number, method = "PUT") =>
   call(env, "/api/admin/threads/" + id + "/unlist", { method, session: who?.session ?? null });
 const stored = (env: TestEnv, id: number) => env.__sqlite.prepare("SELECT 1 AS x FROM site_settings WHERE key = ?").get(UNLISTED_PREFIX + id) ?? null;
 const feedIds = async (env: TestEnv, who: Person | null, query = "") =>
-  (((await (await call(env, "/api/posts" + query, { session: who?.session ?? null })).json()) as Listing).posts || []).map((p) => p.id);
+  ((await (await call(env, "/api/posts" + query, { session: who?.session ?? null })).json<Listing>()).posts || []).map((p) => p.id);
 
 test("module off by default: the unlist route 404s and nothing is stored", async () => {
   const { env, staff, hidden } = await setup({ on: false });
@@ -104,7 +104,7 @@ test("the link still works and carries the flag", async () => {
   await unlist(env, staff, hidden);
   const read = await call(env, "/api/posts/" + hidden, { session: member.session });
   assert.equal(read.status, 200);
-  const body = (await read.json()) as Record<string, unknown> & { post?: Record<string, unknown> };
+  const body = await read.json<Record<string, unknown> & { post?: Record<string, unknown> }>();
   const post = body.post ?? body;
   assert.equal(post.id, hidden);
   assert.equal(post.unlisted, true);
@@ -112,20 +112,20 @@ test("the link still works and carries the flag", async () => {
 
 test("search, profile and tag listings drop it", async () => {
   const { env, staff, member, hidden, shown, reply } = await setup();
-  const before = (await (await call(env, "/api/search?q=zebra&in=replies", { session: member.session })).json()) as Listing;
+  const before = await (await call(env, "/api/search?q=zebra&in=replies", { session: member.session })).json<Listing>();
   assert.ok((before.replies || []).some((r) => r.id === reply), "sanity: the reply is searchable while listed");
   const db = env.__sqlite;
   const tagId = Number(db.prepare("INSERT INTO forum_tags (slug, label, created_by, created_at) VALUES ('zz', 'ZZ', ?, 1)")
     .run(staff.id).lastInsertRowid);
   for (const id of [hidden, shown]) db.prepare("INSERT INTO thread_tags (post_id, tag_id) VALUES (?, ?)").run(id, tagId);
   await unlist(env, staff, hidden);
-  const search = (await (await call(env, "/api/search?q=zebra&in=replies", { session: member.session })).json()) as Listing;
+  const search = await (await call(env, "/api/search?q=zebra&in=replies", { session: member.session })).json<Listing>();
   assert.ok(!search.posts.map((p) => p.id).includes(hidden), "search posts");
   assert.ok(search.posts.map((p) => p.id).includes(shown));
   assert.ok(!(search.replies || []).some((r) => r.id === reply), "replies under it");
-  const profile = (await (await call(env, "/api/users/" + member.id + "/threads", { session: null })).json()) as Listing;
+  const profile = await (await call(env, "/api/users/" + member.id + "/threads", { session: null })).json<Listing>();
   assert.ok(!profile.threads.map((p) => p.id).includes(hidden), "profile");
-  const tag = (await (await call(env, "/api/tags/zz/posts")).json()) as Listing;
+  const tag = await (await call(env, "/api/tags/zz/posts")).json<Listing>();
   const tagIds = (tag.threads || tag.posts || []).map((p) => p.id);
   assert.ok(!tagIds.includes(hidden) && tagIds.includes(shown), "tag listing");
 });
@@ -143,7 +143,7 @@ test("RSS, sitemap and MCP never name it (GHSA-h2q4)", async () => {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "recent_posts", arguments: {} } },
   });
-  const reply = (await mcp.json()) as { result: { content: { text: string }[] } };
+  const reply = await mcp.json<{ result: { content: { text: string }[] } }>();
   const rows = JSON.parse(String(reply.result.content[0]?.text)) as Row[];
   assert.ok(!rows.some((r) => r.id === hidden), "mcp");
   assert.ok(rows.some((r) => r.id === shown));

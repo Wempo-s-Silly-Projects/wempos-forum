@@ -89,8 +89,7 @@ test("sealing fails closed without a valid pepper", async () => {
 test("enrollment stores only sealed secrets, and the sealed secret signs in", async () => {
   const env = makeEnv();
   const alice = await member(env);
-  const setup = await (await post(env, "/api/me/totp/setup", alice.session, { currentPassword: PASSWORD })).json() as
-    { secret: string };
+  const setup = await (await post(env, "/api/me/totp/setup", alice.session, { currentPassword: PASSWORD })).json<{ secret: string }>();
   const pending = String(row(env, alice.id).totp_pending_secret);
   assert.ok(pending.startsWith(TOTP_BOX_PREFIX));
   assert.ok(!pending.includes(setup.secret));

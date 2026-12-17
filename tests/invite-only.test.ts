@@ -85,12 +85,12 @@ test("only staff make, list and revoke codes; the code itself is never stored", 
   assert.notEqual((await makeCode(env, banned)).status, 201);
   const made = await makeCode(env, staff, { uses: 2, days: 3 });
   assert.equal(made.status, 201);
-  const { code } = (await made.json()) as { code: string };
+  const { code } = await made.json<{ code: string }>();
   assert.match(code, /^[A-Za-z0-9_-]{16,64}$/);
   const raw = env.__sqlite.prepare("SELECT key, value FROM site_settings WHERE key LIKE 'invite_code.%'").all();
   assert.equal(raw.length, 1);
   assert.ok(!JSON.stringify(raw).includes(code), "only the hash is stored");
-  const list = (await (await listCodes(env, staff)).json()) as Codes;
+  const list = await (await listCodes(env, staff)).json<Codes>();
   assert.equal(list.codes.length, 1);
   assert.equal(list.codes[0]?.left, 2);
   assert.ok(!JSON.stringify(list).includes(code));
@@ -108,7 +108,7 @@ test("bounded fields (GHSA-cvp5): uses 1-50, days 1-30, whole numbers only", asy
 
 test("a code signs up exactly as many people as it allows, then stops", async () => {
   const { env, staff } = await setup();
-  const { code } = (await (await makeCode(env, staff, { uses: 2 })).json()) as { code: string };
+  const { code } = await (await makeCode(env, staff, { uses: 2 })).json<{ code: string }>();
   assert.equal((await register(env, "first1", code)).status, 201);
   assert.equal((await register(env, "second2", code)).status, 201);
   assert.equal((await register(env, "third3", code)).status, 403);
@@ -119,7 +119,7 @@ test("a code signs up exactly as many people as it allows, then stops", async ()
 
 test("parallel sign-ups can't overspend the last use (GHSA-6wj5)", async () => {
   const { env, staff } = await setup();
-  const { code } = (await (await makeCode(env, staff, { uses: 1 })).json()) as { code: string };
+  const { code } = await (await makeCode(env, staff, { uses: 1 })).json<{ code: string }>();
   const results = await Promise.all(["race1", "race2", "race3", "race4"].map((name) => register(env, name, code)));
   assert.equal(results.filter((response) => response.status === 201).length, 1);
   assert.deepEqual(left(env), [0]);
@@ -127,7 +127,7 @@ test("parallel sign-ups can't overspend the last use (GHSA-6wj5)", async () => {
 
 test("a taken username gives the use back; a code can't reach an existing account (GHSA-x8w7)", async () => {
   const { env, staff, member } = await setup();
-  const { code } = (await (await makeCode(env, staff, { uses: 1 })).json()) as { code: string };
+  const { code } = await (await makeCode(env, staff, { uses: 1 })).json<{ code: string }>();
   const taken = (env.__sqlite.prepare("SELECT username FROM users WHERE id = ?").get(member.id) as { username: string }).username;
   const clash = await register(env, taken, code);
   assert.equal(clash.status, 409);
@@ -138,10 +138,10 @@ test("a taken username gives the use back; a code can't reach an existing accoun
 
 test("an expired code doesn't work", async () => {
   const { env, staff } = await setup();
-  const { code } = (await (await makeCode(env, staff, { uses: 5, days: 1 })).json()) as { code: string };
+  const { code } = await (await makeCode(env, staff, { uses: 5, days: 1 })).json<{ code: string }>();
   env.__sqlite.prepare("UPDATE site_settings SET value = json_set(value, '$.expires', 1) WHERE key LIKE ?").run(INVITE_CODE_PREFIX + "%");
   assert.equal((await register(env, "toolate", code)).status, 403);
-  const list = (await (await listCodes(env, staff)).json()) as Codes;
+  const list = await (await listCodes(env, staff)).json<Codes>();
   assert.equal(list.codes.length, 0, "expired codes drop off the list");
 });
 
@@ -196,16 +196,16 @@ test("codes die with their issuer's admin role or a ban", async () => {
   assert.equal(bannedCode.status, 201);
   const kept = await makeCode(env, owner, { uses: 5 });
 
-  const before = (await (await listCodes(env, owner)).json()) as Codes;
+  const before = await (await listCodes(env, owner)).json<Codes>();
   assert.equal(before.codes.length, 3);
   assert.ok(before.codes.every((code) => typeof code.by === "string" && code.by.length > 0));
 
   env.__sqlite.prepare("UPDATE users SET role = 'member' WHERE id = ?").run(staff.id);
   seedBan(env.__sqlite, banned.id);
 
-  assert.notEqual((await register(env, "iodemoted1", ((await demoted.json()) as { code: string }).code)).status, 201);
-  assert.notEqual((await register(env, "iobanned1", ((await bannedCode.json()) as { code: string }).code)).status, 201);
-  assert.equal((await register(env, "iokept1", ((await kept.json()) as { code: string }).code)).status, 201);
-  const after = (await (await listCodes(env, owner)).json()) as Codes;
+  assert.notEqual((await register(env, "iodemoted1", (await demoted.json<{ code: string }>()).code)).status, 201);
+  assert.notEqual((await register(env, "iobanned1", (await bannedCode.json<{ code: string }>()).code)).status, 201);
+  assert.equal((await register(env, "iokept1", (await kept.json<{ code: string }>()).code)).status, 201);
+  const after = await (await listCodes(env, owner)).json<Codes>();
   assert.equal(after.codes.length, 1, "only the owner's code is still live");
 });

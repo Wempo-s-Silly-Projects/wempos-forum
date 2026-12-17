@@ -51,7 +51,7 @@ type Body = {
 };
 type AiInput = { messages: { content: string }[] };
 type AiCall = { model: string; input: AiInput };
-const json = async (res: Response) => (await res.json()) as Body;
+const json = async (res: Response) => await res.json<Body>();
 const need = <T>(value: T | null | undefined, what: string): T => value ?? assert.fail(what);
 const setAi = (ai: { run: (model: string, input: AiInput) => Promise<unknown> }) => { env.AI = ai as never; };
 

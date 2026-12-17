@@ -76,7 +76,7 @@ const lastUsedText = (iso               )         => {
 };
 
 /** The panel body: the make-a-key form, the one-time token box, and the key list. */
-export function createApiKeysPanel(data         , doc           = globalThis.document, request              = api               )              {
+export function createApiKeysPanel(data         , doc           = globalThis.document, request              = api)              {
   let view = readKeys(data);
   const box = node(doc, "div", "api-keys");
   const count = node(doc, "p", "muted");
@@ -164,7 +164,7 @@ export function createApiKeysPanel(data         , doc           = globalThis.doc
 
 // Settings hook: the panel (with its h2, so the settings tabs file it under
 // security). Goes away again if the read fails or nobody's signed in.
-export async function renderApiKeysSettings(container         , doc           = globalThis.document, request              = api               )                              {
+export async function renderApiKeysSettings(container         , doc           = globalThis.document, request              = api)                              {
   if (!apiKeysOn(doc)) return null;
   const panel = node(doc, "section", "panel api-keys-panel");
   panel.append(node(doc, "h2", "", t("apiKeys.title")), node(doc, "p", "muted", t("apiKeys.intro")));

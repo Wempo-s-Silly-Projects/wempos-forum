@@ -83,7 +83,7 @@ export const currentMenuLinks = ()                   => loaded?.links ?? null;
 
 // Loads the links once per signed-in member (or guest); `rerender` runs when
 // they arrive so the menus can draw them. Failures leave the menus as they are.
-export function ensureMenuLinks(viewerKey        , rerender            , { doc = globalThis.document, request = api                 } = {})       {
+export function ensureMenuLinks(viewerKey        , rerender            , { doc = globalThis.document, request = api } = {})       {
   if (!sidebarLinksOn(doc)) return;
   if (loaded?.key === viewerKey || pending === viewerKey) return;
   pending = viewerKey;
@@ -153,7 +153,7 @@ function node                                       (doc          , tag   , clas
 
                                                                                                                                        
 
-export function createLinkManager(doc          , { scope, links, max, request = api                , onChange = resetMenuLinks }                    )              {
+export function createLinkManager(doc          , { scope, links, max, request = api, onChange = resetMenuLinks }                    )              {
   const box = node(doc, "div", "menu-links-manager");
   const list = node(doc, "ul", "menu-links-list");
   const count = node(doc, "p", "muted menu-links-count");
@@ -237,7 +237,7 @@ export function createLinkManager(doc          , { scope, links, max, request = 
 
 // Settings hook: "my links" (with its h2, so the settings tabs file it under
 // appearance). Goes away again if the read fails or nobody's signed in.
-export async function renderMyLinksSettings(container         , doc           = globalThis.document, request               = api                )                              {
+export async function renderMyLinksSettings(container         , doc           = globalThis.document, request               = api)                              {
   if (!sidebarLinksOn(doc)) return null;
   const panel = node(doc, "section", "panel menu-links-panel");
   panel.append(node(doc, "h2", "", t("sidebarLinks.mine")), node(doc, "p", "muted", t("sidebarLinks.mineIntro")));
@@ -259,7 +259,7 @@ export async function renderMyLinksSettings(container         , doc           = 
 }
 
 /** The desk's community-links panel. */
-export function createCommunityLinksPanel(data         , doc           = globalThis.document, request               = api                )              {
+export function createCommunityLinksPanel(data         , doc           = globalThis.document, request               = api)              {
   const links = readMenuLinks(data);
   return createLinkManager(doc, { scope: "community", links: links.community, max: links.max.community, request });
 }

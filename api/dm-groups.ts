@@ -310,7 +310,7 @@ async function handleGroupSendRoute(request: Request, env: Env, url: URL, path: 
   const [inserted] = await forumDb(env).batch(
     groupMessageStatements(forumDb(env), Number(group.id), viewerId, message, now),
   );
-  scheduleAiMentionReplies(env, request, {
+  void scheduleAiMentionReplies(env, request, {
     kind: "group_dm", id: Number(inserted?.meta?.last_row_id), body: message,
   });
   return json({

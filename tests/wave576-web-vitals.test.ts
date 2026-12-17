@@ -329,7 +329,7 @@ test("staff get p75 + band + sample count per (route, metric) for 7 and 28 days"
   const { session } = await signedIn(env, "moderator");
   const response = await worker.fetch(new Request(ORIGIN + "/api/admin/site-health", { headers: { Cookie: session.cookie } }), env, { waitUntil() {} } as unknown as ExecutionContext);
   assert.equal(response.status, 200);
-  const data = (await response.json()) as { retentionDays: number; rows: { route: string; metric: string; week: unknown; month: unknown }[] };
+  const data = await response.json<{ retentionDays: number; rows: { route: string; metric: string; week: unknown; month: unknown }[] }>();
   assert.equal(data.retentionDays, 90);
   const row = data.rows.find((r) => r.route === "post" && r.metric === "LCP") ?? assert.fail("row");
   assert.deepEqual(row.week, { p75: 2000, band: "good", count: 10 });

@@ -87,7 +87,7 @@ test("password-set: stores a new hash that password-verify then accepts", async 
   const text = await response.text();
   assert.equal(JSON.parse(text).changed, true);
   assert.ok(!/salt|hash/i.test(text));
-  const verify = (await (await relay(ROUTES[0], { username: "Bob", password: "a brand new password" })).json()) as { valid: boolean };
+  const verify = await (await relay(ROUTES[0], { username: "Bob", password: "a brand new password" })).json<{ valid: boolean }>();
   assert.equal(verify.valid, true);
 });
 

@@ -224,7 +224,7 @@ class PgStatement implements ForumStatement {
   }
 
   async all<T = Record<string, unknown>>(): Promise<ForumResult<T>> {
-    return (await this.execute(this.#db.client)) as unknown as ForumResult<T>;
+    return await this.execute(this.#db.client);
   }
 
   async run<T = Record<string, unknown>>(): Promise<ForumResult<T>> {
@@ -249,7 +249,7 @@ export class PgForumDb implements ForumDb {
       const results: ForumResult<T>[] = [];
       for (const statement of statements) {
         if (!(statement instanceof PgStatement)) throw new TypeError("batch() only takes statements from the same database");
-        results.push((await statement.execute(tx)) as unknown as ForumResult<T>);
+        results.push(await statement.execute(tx));
       }
       return results;
     });

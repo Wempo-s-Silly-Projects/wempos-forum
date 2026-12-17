@@ -84,6 +84,6 @@ export async function handleMoveRoutes(request: Request, env: Env, url: URL): Pr
     "INSERT INTO mod_staff_events (actor_id, action, reason, before_json, after_json, created_at) VALUES (?, 'move', ?, ?, ?, ?)",
   ).bind(me, reason || null, JSON.stringify({ replyId: reply.id, parentId: Number(reply.parent_id), rootId: currentRoot }),
     JSON.stringify({ replyId: reply.id, parentId: target.id, rootId: target.id }), now).run();
-  syncSearchPosts(env, request, [reply.id]);
+  void syncSearchPosts(env, request, [reply.id]);
   return json({ ok: true, replyId: reply.id, rootId: target.id });
 }

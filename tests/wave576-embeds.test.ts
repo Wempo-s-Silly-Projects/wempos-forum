@@ -215,7 +215,7 @@ const fakeLoader = (modules: Record<string, unknown> = {}) => {
 };
 type EmbedForOptions = Record<string, unknown> & { documentExtra?: Record<string, unknown> };
 const embedFor = (text: string, options: EmbedForOptions = {}) => asFake(need(createEmbed(toDom(makeFakeDocument(options.documentExtra)), text,
-  { origin: ORIGIN, reducedMotion: false, loader: fakeLoader(), ...options } as never), "embed"));
+  { origin: ORIGIN, reducedMotion: false, loader: fakeLoader(), ...options }), "embed"));
 
 // ---------------------------------------------------------------- YouTube facade
 

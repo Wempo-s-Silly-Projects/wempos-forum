@@ -136,7 +136,7 @@ const triggerOf = (event       )                 => (event.target               
 export function initTooltips(document          )       {
   const show = (event       )       => {
     const trigger = triggerOf(event);
-    if (trigger) showTooltip(document, trigger);
+    if (trigger) void showTooltip(document, trigger);
   };
   const hide = (event       )       => {
     const trigger = triggerOf(event);

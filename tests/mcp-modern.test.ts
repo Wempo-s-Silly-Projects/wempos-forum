@@ -192,11 +192,11 @@ test("legacy initialize still works next to the modern lane, now also for 2025-1
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-11-25" } }),
   });
   assert.equal(response.status, 200);
-  assert.equal(((await response.json()) as Rpc).result.protocolVersion, "2025-11-25");
+  assert.equal((await response.json<Rpc>()).result.protocolVersion, "2025-11-25");
 });
 
 test("the server card lists 2026-07-28 first, then the 2025-era versions", async () => {
-  const card = (await (await call(env, "/.well-known/mcp/server-card.json")).json()) as { supportedProtocolVersions: string[] };
+  const card = await (await call(env, "/.well-known/mcp/server-card.json")).json<{ supportedProtocolVersions: string[] }>();
   assert.equal(card.supportedProtocolVersions[0], VERSION);
   assert.ok(card.supportedProtocolVersions.includes("2025-06-18"));
 });

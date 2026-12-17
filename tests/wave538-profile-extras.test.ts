@@ -39,7 +39,7 @@ type Body = {
   status: Status | null;
   poll: { closed: boolean; closesAt: string | null; totalVotes: number };
 };
-const json = async (res: Response) => (await res.json()) as Body;
+const json = async (res: Response) => await res.json<Body>();
 const need = <T>(value: T | null | undefined, what = "value"): T => value ?? assert.fail(what);
 const NAMES = ["alice", "bob", "carol"] as const;
 type Name = (typeof NAMES)[number] | "boss";

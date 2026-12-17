@@ -53,7 +53,7 @@ type World = {
 };
 type RouteOptions = { guestOnly?: boolean; markdown?: boolean; pairRefuses?: boolean; keepParticipantNames?: boolean; allowNames?: string[] };
 type Body = { result: { isError: boolean; content: { text: string }[] }; threads: { id: number }[]; id: number };
-const json = async (res: Response) => (await res.json()) as Body;
+const json = async (res: Response) => await res.json<Body>();
 const need = <T>(value: T | null | undefined, what: string): T => value ?? assert.fail(what);
 
 const TOKENS: Record<string, string> = { viewer: "w510-viewer-token-0123456789abcdefghijkl", zzblocker: "w510-blocker-token-0123456789abcdefghijk",
@@ -1186,7 +1186,7 @@ test("wave 5.62 sweep: thread menus, header + phone bar and the settings hub giv
     for (const rootId of roots) {
       const post = (await fetchJson(w.env, "/api/posts/" + rootId, { session }));
       const doc = makeFakeDocument();
-      const card = asFake(createPostCard(post as never, doc, sessionUser as never));
+      const card = asFake(createPostCard(post, doc, sessionUser as never));
       organizeThreadActions(doc, toDom(card), { postId: post.id });
       const staffMenu = card.querySelector(".thread-staff");
       if (isStaff) {

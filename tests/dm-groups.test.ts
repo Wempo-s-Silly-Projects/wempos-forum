@@ -45,7 +45,7 @@ type Body = Group & {
   groups: Group[];
   dmUnread: number;
 };
-const json = async (res: Response) => (await res.json()) as Body;
+const json = async (res: Response) => await res.json<Body>();
 const SAME_ORIGIN = { Origin: "https://wempos-forum.com" };
 
 before(async () => {

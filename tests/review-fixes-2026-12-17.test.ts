@@ -50,7 +50,7 @@ interface CardBody { postCount: number }
 const cardCount = async (env: TestEnv, who: Person, name: string): Promise<number> => {
   const res = await call(env, "/api/user-card/" + name, { session: who.session });
   assert.equal(res.status, 200);
-  return ((await res.json()) as CardBody).postCount;
+  return (await res.json<CardBody>()).postCount;
 };
 
 test("user card: the public count is edge-cached per member; own and staff counts stay exact", async () => {
@@ -115,7 +115,7 @@ test("watched words: a blocked post answers with a stable code and still names t
   assert.equal((await call(env, "/api/admin/watched-words", { method: "PUT", session: owner.session, body: { action: "block", word: "zap" } })).status, 200);
   const res = await call(env, "/api/posts", { method: "POST", session: member.session, body: { body: "hi z\u200Bap" } });
   assert.equal(res.status, 422);
-  const body = (await res.json()) as { error: string; code: string };
+  const body = await res.json<{ error: string; code: string }>();
   assert.equal(body.code, "watched_word_blocked");
   assert.match(body.error, /"zap"/);
   assert.equal(ERROR_CODES.watched_word_blocked, "that has a word this forum doesn't allow. take it out and try again.");
@@ -134,7 +134,7 @@ test("solved: a hidden post can't get an answer marked, but can be unmarked", as
   env.__sqlite.prepare("UPDATE posts SET visibility = 'hidden' WHERE id = ?").run(root);
   const marked = await call(env, "/api/solved?post=" + root, { method: "PUT", session: owner.session, body: { replyId: reply } });
   assert.equal(marked.status, 400);
-  assert.equal(((await marked.json()) as { error: string }).error, "answers can't be marked while this post is hidden.");
+  assert.equal((await marked.json<{ error: string }>()).error, "answers can't be marked while this post is hidden.");
   const unmarked = await call(env, "/api/solved?post=" + root, { method: "DELETE", session: owner.session });
   assert.equal(unmarked.status, 200);
 });

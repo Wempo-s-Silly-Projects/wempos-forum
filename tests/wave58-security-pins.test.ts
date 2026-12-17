@@ -77,9 +77,10 @@ test("appearance reset writes only the seven display device-pref keys and surviv
 
 // v5.44: an unknown tag (/tag/<slug>, the server's 404) joins the post route
 // — still exactly two route names, still only status 404.
+// Phase 7: rethrows `caught` (the original value; `error` is only its typed view).
 test("renderRoute turns only a post- or tag-route 404 into not-found; every other error still surfaces", () => {
   const source = read("public/js/app.js");
-  const guard = 'if ((route.name !== "post" && route.name !== "tag") || error?.status !== 404 || version !== state.renderVersion) throw error;';
+  const guard = 'if ((route.name !== "post" && route.name !== "tag") || error?.status !== 404 || version !== state.renderVersion) throw caught;';
   assert.ok(source.includes(guard), "401/403/500 and every other route rethrow to the error bar");
   const body = source.match(/async function renderRoute\(route\s*\)[^{]*\{([\s\S]*?)\n\}/)?.[1] ?? "";
   assert.equal((body.match(/catch \((?:error|caught)\)/g) || []).length, 1, "a single, narrow catch");

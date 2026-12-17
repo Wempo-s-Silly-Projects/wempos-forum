@@ -60,7 +60,7 @@ const MAPPED = {
   "emoji-picker": MODULE_ON,
 };
 
-const states = (env: Record<string, unknown>, rows: Record<string, boolean> = {}) => resolveModules(env as never, new Map(Object.entries(rows)));
+const states = (env: Record<string, unknown>, rows: Record<string, boolean> = {}) => resolveModules(env, new Map(Object.entries(rows)));
 const enabled = (env: Record<string, unknown>, rows: Record<string, boolean> = {}) => Object.fromEntries([...states(env, rows)].map(([id, s]) => [id, s.enabled]));
 
 // The production [vars] block of wrangler.toml, parsed (strings only).
@@ -252,14 +252,14 @@ test("off module routes answer 404 before any handler; on routes reach their han
     "/api/link-preview?url=https%3A%2F%2Fexample.com%2F"];
   const before = await Promise.all(paths.map((path) => call(env, path, { session })));
   for (const [index, response] of before.entries()) {
-    const body = (await response.json()) as { error?: string };
+    const body = await response.json<{ error?: string }>();
     assert.ok(!(response.status === 404 && body.error === "couldn't find that."), paths[index] + " " + response.status);
   }
   for (const module of ["polls", "wall", "chat", "link-previews"]) storeRow(env, module, false);
   for (const path of paths) {
     const response = await call(env, path, { session });
     assert.equal(response.status, 404, path);
-    assert.equal(((await response.json()) as { error?: string }).error, "couldn't find that.", path);
+    assert.equal((await response.json<{ error?: string }>()).error, "couldn't find that.", path);
   }
   const vitals = await worker.fetch(new Request("https://wempos-forum.com/api/vitals", { method: "POST", body: "{}" }),
     makeEnv({ MODULE_WEB_VITALS: "off" }), ctx);
@@ -308,7 +308,7 @@ test("owner writes: guest, member and staff refused; CSRF required; owner saves"
   assert.equal((env.__sqlite.prepare("SELECT COUNT(*) AS n FROM instance_modules").get() as { n: number }).n, 0);
   const saved = await putModule(env, boss.session, body);
   assert.equal(saved.status, 200);
-  const data = (await saved.json()) as ModulesBody;
+  const data = await saved.json<ModulesBody>();
   assert.equal(data.saved, true);
   assert.equal(moduleRow(data, "chat").enabled, false);
   const row = env.__sqlite.prepare("SELECT enabled, updated_by FROM instance_modules WHERE id = 'chat'").get();
@@ -343,7 +343,7 @@ test("owner read: GET /api/admin/modules is owner-only and explains each state",
   assert.equal((await call(env, "/api/admin/modules")).status, 401);
   assert.equal((await call(env, "/api/admin/modules", { session: (await staff(env)).session })).status, 403);
   storeRow(env, "fun", false);
-  const data = (await (await call(env, "/api/admin/modules", { session: (await owner(env)).session })).json()) as ModulesBody;
+  const data = await (await call(env, "/api/admin/modules", { session: (await owner(env)).session })).json<ModulesBody>();
   assert.deepEqual(data.modules.map((m) => m.id), MODULES.map((m) => m.id));
   const fun = moduleRow(data, "fun");
   assert.deepEqual({ enabled: fun.enabled, reason: fun.reason, stored: fun.stored, dependents: fun.dependents },

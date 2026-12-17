@@ -57,7 +57,7 @@ const isPlainObject = (value: unknown): value is Record<string, unknown> =>
 
 const validMetric = (entry: [string, unknown]): entry is [string, number] => {
   const [name, value] = entry;
-  return (VITALS_METRICS as readonly string[]).includes(name) && typeof value === "number" && Number.isFinite(value) &&
+  return (VITALS_METRICS).includes(name) && typeof value === "number" && Number.isFinite(value) &&
   value >= 0 && value <= VITALS_METRIC_MAX[name as VitalsMetric];
 };
 

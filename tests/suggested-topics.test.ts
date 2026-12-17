@@ -53,7 +53,7 @@ const suggested = (env: TestEnv, who: Who, id: number) => call(env, "/api/posts/
 const ids = async (env: TestEnv, who: Who, id: number) => {
   const response = await suggested(env, who, id);
   assert.equal(response.status, 200);
-  return ((await response.json()) as { posts: { id: number }[] }).posts.map((post) => post.id);
+  return (await response.json<{ posts: { id: number }[] }>()).posts.map((post) => post.id);
 };
 const touch = (env: TestEnv, id: number, secondsAgo: number) =>
   env.__sqlite.prepare("UPDATE posts SET last_activity_at = ? WHERE id = ?").run(Math.floor(Date.now() / 1000) - secondsAgo, id);
@@ -80,7 +80,7 @@ test("same board first, then newest activity; never the post itself or replies",
 test("the payload is slim: excerpt with spoilers masked, no body", async () => {
   const { env, reader, writer, source } = await setup();
   seedPost(env.__sqlite, { authorId: writer.id, body: "the ending is ||a secret|| ok" });
-  const [entry] = ((await (await suggested(env, reader, source)).json()) as { posts: { excerpt: string }[] }).posts;
+  const [entry] = (await (await suggested(env, reader, source)).json<{ posts: { excerpt: string }[] }>()).posts;
   assert.deepEqual(Object.keys(entry ?? {}).sort(), ["author", "board", "excerpt", "id", "lastActivityAt"]);
   assert.ok(entry);
   assert.ok(!entry.excerpt.includes("a secret"), entry.excerpt);

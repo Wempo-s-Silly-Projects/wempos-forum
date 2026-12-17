@@ -37,7 +37,7 @@ const MIGRATION = "migrations/0071_thread_mutes.sql";
 const TOKEN = "agent-token-for-thread-mute-tests-0123456789AB";
 
 type Body = { viewerMuted?: boolean; result: { isError: boolean } };
-const json = async (res: Response) => (await res.json()) as Body;
+const json = async (res: Response) => await res.json<Body>();
 const NAMES = ["alice", "bob", "carol", "dave", "bot"] as const;
 type Name = (typeof NAMES)[number] | "boss";
 

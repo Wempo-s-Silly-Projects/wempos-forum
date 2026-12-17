@@ -58,7 +58,7 @@ const setLink = (env: TestEnv, who: Who, id: number, url: unknown) =>
   call(env, "/api/posts/" + id + "/featured-link", { method: "PUT", session: who?.session ?? null, body: { url } });
 const dropLink = (env: TestEnv, who: Who, id: number) => call(env, "/api/posts/" + id + "/featured-link", { method: "DELETE", session: who?.session ?? null });
 const feedLink = async (env: TestEnv, who: Who, id: number) => {
-  const posts = ((await (await call(env, "/api/posts", { session: who?.session ?? null })).json()) as { posts?: { id: number; featuredLink?: unknown }[] }).posts || [];
+  const posts = (await (await call(env, "/api/posts", { session: who?.session ?? null })).json<{ posts?: { id: number; featuredLink?: unknown }[] }>()).posts || [];
   return posts.find((post) => post.id === id)?.featuredLink;
 };
 
@@ -88,7 +88,7 @@ test("the author sets, replaces and removes a link; the feed carries it", async 
   const { env, author, other, root } = await setup();
   const saved = await setLink(env, author, root, "https://example.com/story");
   assert.equal(saved.status, 200);
-  assert.equal(((await saved.json()) as { featuredLink: unknown }).featuredLink, "https://example.com/story");
+  assert.equal((await saved.json<{ featuredLink: unknown }>()).featuredLink, "https://example.com/story");
   assert.equal(await feedLink(env, other, root), "https://example.com/story");
   assert.equal((await setLink(env, author, root, "https://example.org/")).status, 200);
   assert.equal(await feedLink(env, null, root), "https://example.org/");

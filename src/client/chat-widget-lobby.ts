@@ -90,7 +90,7 @@ export const buildLobby = (): HTMLDivElement => {
   attachMentionPicker(input, document);
   form.addEventListener("submit", (event) => {
     event.preventDefault();
-    sendLobbyMessage(input);
+    void sendLobbyMessage(input);
   });
   host.append(ui.lobbyOnlineEl, ui.lobbyMessagesEl, form);
   return host;

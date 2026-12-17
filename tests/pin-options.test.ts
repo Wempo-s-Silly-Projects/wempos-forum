@@ -58,7 +58,7 @@ const pinOptions = (env: TestEnv, who: Person | null | undefined, id: number, bo
   call(env, "/api/admin/threads/" + id + "/pin-options", { method: "PUT", session: who?.session ?? null, body });
 const pinClear = (env: TestEnv, who: Person | null | undefined, id: number) => call(env, "/api/threads/" + id + "/pin-clear", { method: "POST", session: who?.session ?? null });
 const feed = async (env: TestEnv, who: Person | null | undefined, query = "") =>
-  (((await (await call(env, "/api/posts" + query, { session: who?.session ?? null })).json()) as { posts?: { id: number; pinnedAt?: unknown }[] }).posts || []);
+  ((await (await call(env, "/api/posts" + query, { session: who?.session ?? null })).json<{ posts?: { id: number; pinnedAt?: unknown }[] }>()).posts || []);
 const firstPinned = async (env: TestEnv, who?: Person | null, query?: string) => {
   const posts = await feed(env, who, query);
   return { first: posts[0]?.id, pinnedAt: posts[0]?.pinnedAt ?? null };
@@ -178,7 +178,7 @@ test("pagination stays whole with a board-only pin on the home feed", async () =
   const seen: number[] = [];
   let query = "";
   for (let page = 0; page < 10; page += 1) {
-    const body = (await (await call(env, "/api/posts" + query, { session: member.session })).json()) as { posts: { id: number }[]; nextBefore?: string };
+    const body = await (await call(env, "/api/posts" + query, { session: member.session })).json<{ posts: { id: number }[]; nextBefore?: string }>();
     seen.push(...body.posts.map((p) => p.id));
     if (!body.nextBefore) break;
     query = "?before=" + encodeURIComponent(body.nextBefore);

@@ -215,7 +215,7 @@ test("GET /api/admin/analytics: anon 401, member 403, staff 200 with aggregates"
   for (const role of ["admin", "moderator"]) {
     const response = await call(env, "/api/admin/analytics?days=30", { session: await signedIn(env, role) });
     assert.equal(response.status, 200, role);
-    const data = (await response.json()) as AdminData;
+    const data = await response.json<AdminData>();
     assert.equal(data.days, 30);
     assert.equal(data.enabled, true);
     assert.deepEqual(data.totals, [{ day: today(), views: 2 }]);
@@ -227,7 +227,7 @@ test("GET /api/admin/analytics: anon 401, member 403, staff 200 with aggregates"
 test("enabled reports the switch so the desk can say counting is off", async () => {
   const env = makeEnv();
   const id = await seedUser(env.__sqlite, { username: "Offowner", role: "admin" });
-  const data = (await (await call(env, "/api/admin/analytics", { session: forgeSession(env.__sqlite, id) })).json()) as AdminData;
+  const data = await (await call(env, "/api/admin/analytics", { session: forgeSession(env.__sqlite, id) })).json<AdminData>();
   assert.equal(data.enabled, false);
   assert.deepEqual([data.totals, data.routes, data.referrers], [[], [], []]);
 });
@@ -237,10 +237,10 @@ test("days must be 7 or 30 (default 7); older rows fall outside the window", asy
   const session = await signedIn(env, "admin");
   env.__sqlite.prepare("INSERT INTO page_view_counts (day, route, views) VALUES (?, 'home', 5), (?, 'home', 3)")
     .run(daysAgo(10), today());
-  const week = (await (await call(env, "/api/admin/analytics", { session })).json()) as AdminData;
+  const week = await (await call(env, "/api/admin/analytics", { session })).json<AdminData>();
   assert.equal(week.days, 7);
   assert.deepEqual(week.totals, [{ day: today(), views: 3 }]);
-  const month = (await (await call(env, "/api/admin/analytics?days=30", { session })).json()) as AdminData;
+  const month = await (await call(env, "/api/admin/analytics?days=30", { session })).json<AdminData>();
   assert.equal(month.totals.length, 2);
   for (const bad of ["9", "abc", "-7", "7.0", "3000"]) {
     assert.equal((await call(env, "/api/admin/analytics?days=" + bad, { session })).status, 400, bad);

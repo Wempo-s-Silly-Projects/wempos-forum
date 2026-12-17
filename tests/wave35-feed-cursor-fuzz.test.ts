@@ -140,7 +140,7 @@ async function sweep(world: World, path: string, options?: RequestOptions): Prom
   const worst = Math.max(0, ...world.counts);
   assert.ok(worst < D1_MAX_BOUND_PARAMS, path + " bound " + worst + " params");
   if (res.status !== 200) return { status: res.status };
-  const body = (await res.json()) as FeedBody;
+  const body = await res.json<FeedBody>();
   for (const post of body.posts) {
     assert.ok(!world.forbidden.has(post.id), path + " leaked post " + post.id);
     if (options && options.session) assert.notEqual(post.id, world.blockedRoot, path + " leaked a blocked root");

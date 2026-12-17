@@ -50,7 +50,7 @@ type Body = {
   posts: { id: number; threadId?: number; excerpt: string }[]; terms: string[]; nextCursor?: string | null; code?: string; id?: number;
   after: number; done: boolean; indexed: number;
 };
-const json = async (res: Response) => (await res.json()) as Body;
+const json = async (res: Response) => await res.json<Body>();
 const need = <T>(value: T | null | undefined, what = "value"): T => value ?? assert.fail(what);
 const ctx = { waitUntil() {}, passThroughOnException() {} } as unknown as ExecutionContext;
 // A context whose waitUntil tasks the test collects and awaits itself.

@@ -34,7 +34,7 @@ import { call, forgeSession, now, seedBan, seedPost, seedUser, type ForgedSessio
 const json = async <T = Record<string, unknown>>(env: TestEnv, path: string, session?: ForgedSession): Promise<T> => {
   const res = await call(env, path, session ? { session } : {});
   assert.equal(res.status, 200, path);
-  return (await res.json()) as T;
+  return (await res.json());
 };
 
 const labelRow = (db: DatabaseSync, userId: number, label: string) => db.prepare(

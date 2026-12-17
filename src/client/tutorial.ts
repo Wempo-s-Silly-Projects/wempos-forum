@@ -77,7 +77,7 @@ export function createTutorialPanel(data: unknown, doc: Document = globalThis.do
 
 // Settings hook: the panel (with its h2, so the settings tabs file it under
 // profile). Goes away again if the read fails or nobody's signed in.
-export async function renderTutorialSettings(container: Element, doc: Document = globalThis.document, request: TutorialRequest = api as TutorialRequest): Promise<HTMLElement | null> {
+export async function renderTutorialSettings(container: Element, doc: Document = globalThis.document, request: TutorialRequest = api): Promise<HTMLElement | null> {
   if (!tutorialOn(doc)) return null;
   const panel = node(doc, "section", "panel tutorial-panel");
   panel.append(node(doc, "h2", "", t("tutorial.title")), node(doc, "p", "muted", t("tutorial.intro")));

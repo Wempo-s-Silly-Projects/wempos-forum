@@ -187,7 +187,7 @@ test("GET /api/session carries the member's own joinedAt (additive, ISO)", async
   const session = forgeSession(db, id);
   const response = await call(env, "/api/session", { session });
   assert.equal(response.status, 200);
-  const { user } = (await response.json()) as { user: { id: number; joinedAt: string } };
+  const { user } = await response.json<{ user: { id: number; joinedAt: string } }>();
   assert.equal(user.id, id);
   const row = db.prepare("SELECT created_at FROM users WHERE id = ?").get(id) as { created_at: number } | undefined;
   const stored = row?.created_at ?? assert.fail("created_at row");

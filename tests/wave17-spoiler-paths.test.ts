@@ -77,7 +77,7 @@ async function mcpTool(name: string, args: Record<string, unknown>): Promise<str
     headers: { "Content-Type": "application/json", Authorization: "Bearer " + TOKEN },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }),
   });
-  const json = (await response.json()) as { result?: { content: { text: string }[] } };
+  const json = await response.json<{ result?: { content: { text: string }[] } }>();
   assert.ok(json.result, name + " answered: " + JSON.stringify(json));
   return json.result.content[0]?.text ?? "";
 }
@@ -89,7 +89,7 @@ const markdown = async (path: string) =>
 const SERVER_PATHS = {
   // Root bodies ride raw for the full renderer; the snippets are previews.
   "feed reply snippets (GET /api/posts)": async () => JSON.stringify(
-    ((await (await call(env, "/api/posts")).json()) as { posts: { latestReplies: unknown }[] }).posts.flatMap((post) => post.latestReplies)),
+    (await (await call(env, "/api/posts")).json<{ posts: { latestReplies: unknown }[] }>()).posts.flatMap((post) => post.latestReplies)),
   "notification previews (GET /api/me/notifications)": async () =>
     (await call(env, "/api/me/notifications", { session })).text(),
   "MCP search_posts": () => mcpTool("search_posts", { query: "twist" }),

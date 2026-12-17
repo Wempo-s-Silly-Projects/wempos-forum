@@ -82,7 +82,7 @@ test("MCP refuses a __proto__ JSON-RPC body as a parse error", async () => {
     body: '{"jsonrpc":"2.0","id":1,"method":"tools/list","__proto__":{"polluted":true}}',
     headers: { "Content-Type": "application/json" },
   });
-  const reply = (await response.json()) as { error?: { code: number } };
+  const reply = await response.json<{ error?: { code: number } }>();
   assert.equal(reply.error && reply.error.code, -32700);
   assert.equal(({} as Record<string, unknown>).polluted, undefined);
 });
@@ -191,7 +191,7 @@ test("MCP (bearer/anonymous JSON-RPC) is unaffected by Sec-Fetch-Site", async ()
     headers: { "Content-Type": "application/json", "Sec-Fetch-Site": "cross-site" },
   });
   assert.equal(response.status, 200);
-  assert.ok(Array.isArray(((await response.json()) as { result: { tools: unknown } }).result.tools));
+  assert.ok(Array.isArray((await response.json<{ result: { tools: unknown } }>()).result.tools));
 });
 
 // ---- 4. internal-path redirects -------------------------------------------
@@ -257,7 +257,7 @@ test("a CRLF post body is stored as LF and counted after normalisation", async (
   assert.ok(crlf.length > MAX_COMPOSER_BODY_CHARS);
   const response = await call(env, "/api/posts", { method: "POST", session: freshSession(), body: { body: crlf, board: "general" } });
   assert.equal(response.status, 201, await response.clone().text());
-  const { id } = (await response.json()) as { id: number };
+  const { id } = await response.json<{ id: number }>();
   const stored = env.__sqlite.prepare("SELECT body FROM posts WHERE id = ?").get(id)?.body as string;
   assert.ok(!stored.includes("\r") && !stored.startsWith("\uFEFF"));
   assert.ok(stored.length <= MAX_COMPOSER_BODY_CHARS);

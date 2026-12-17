@@ -71,19 +71,19 @@ test("admins set, change and clear a board's template; members only read", async
   assert.equal((await put(env, owner, "help", "**what broke?**\r\n\n**steps:**\n1. \u0007\n")).status, 200);
   assert.equal((await put(env, owner, "general", "hey!")).status, 200);
   assert.equal((await put(env, owner, "general", "hey there!")).status, 200, "a second save updates the row");
-  const read = (await (await call(env, LIST, { session: member.session })).json()) as Listed;
+  const read = await (await call(env, LIST, { session: member.session })).json<Listed>();
   assert.deepEqual(read.templates, { help: "**what broke?**\n\n**steps:**\n1.", general: "hey there!" });
   assert.equal((await put(env, owner, "updates", "site news:")).status, 200);
-  const memberView = (await (await call(env, LIST, { session: member.session })).json()) as Listed;
+  const memberView = await (await call(env, LIST, { session: member.session })).json<Listed>();
   assert.equal(memberView.templates.updates, undefined, "members don't get staff-only boards' templates");
-  const staffView = (await (await call(env, LIST, { session: owner.session })).json()) as Listed;
+  const staffView = await (await call(env, LIST, { session: owner.session })).json<Listed>();
   assert.equal(staffView.templates.updates, "site news:");
   assert.equal((await call(env, ADMIN + "?board=updates", { method: "DELETE", session: owner.session })).status, 200);
   assert.equal((await put(env, owner, "general", "  \n ")).status, 200, "blank = no template");
-  const after = (await (await call(env, LIST, { session: member.session })).json()) as Listed;
+  const after = await (await call(env, LIST, { session: member.session })).json<Listed>();
   assert.deepEqual(Object.keys(after.templates), ["help"]);
   assert.equal((await call(env, ADMIN + "?board=help", { method: "DELETE", session: owner.session })).status, 200);
-  assert.deepEqual(((await (await call(env, LIST, { session: member.session })).json()) as Listed).templates, {});
+  assert.deepEqual((await (await call(env, LIST, { session: member.session })).json<Listed>()).templates, {});
   assert.equal((await call(env, LIST, {})).status, 401, "signed out reads nothing");
 });
 

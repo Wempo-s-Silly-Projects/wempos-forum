@@ -289,9 +289,9 @@ test("live status regions stay outside the hidden menu so they are announced", (
 
 test("lists, sub-reply cascades and thread replies get the menu; the thread root keeps its grouped More", () => {
   const container = fakeDoc.createElement("main");
-  appendPostList(toDom(container), [rootPost()] as never, doc, AUTHOR as never);
+  appendPostList(toDom(container), [rootPost()] as never, doc, AUTHOR);
   assert.ok(container.querySelector(".post-more"), "feed card has More");
-  const cascade = asFake(createSubReplyContainer(12, [replyPost({ publicLevel: 2 })] as never, doc, MEMBER as never));
+  const cascade = asFake(createSubReplyContainer(12, [replyPost({ publicLevel: 2 })] as never, doc, MEMBER));
   assert.ok(cascade.querySelector(".post-more"), "sub-reply has More");
   const route = read("public/js/routes/post.js");
   assert.match(route, /import \{ organizePostActions \} from "\.\.\/post-more\.js";/);

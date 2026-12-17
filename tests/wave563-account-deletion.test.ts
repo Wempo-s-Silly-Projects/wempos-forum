@@ -37,7 +37,7 @@ type Posts = { alice: number; bob: number; bob2: number; replyInAlice: number; a
 type SeedCtx = { a: number; b: number; p: Posts; t: number };
 type Seed = (ctx: SeedCtx) => [string, SQLInputValue[]];
 type FkColumn = { table: string; column: string; onDelete: unknown };
-const json = async (res: Response) => (await res.json()) as { deleted: boolean };
+const json = async (res: Response) => await res.json<{ deleted: boolean }>();
 
 // One INSERT per users-FK table; `a` is the member being deleted, `b` a
 // bystander. Every users column that can hold `a` does.

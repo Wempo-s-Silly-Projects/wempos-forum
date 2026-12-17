@@ -98,6 +98,6 @@ export function renderHideProfileSettings(account            , doc           = d
   if (!siteSetting("allow_users_to_hide_profile", doc)) return null;
   const parts = createHideProfilePanel(doc);
   account.append(parts.panel);
-  wireHideProfile(parts);
+  void wireHideProfile(parts);
   return parts;
 }

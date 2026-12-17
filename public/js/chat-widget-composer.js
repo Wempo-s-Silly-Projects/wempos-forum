@@ -62,7 +62,7 @@ export const openThread = async (thread                 , { silent = false }    
     // v4.11: removed from a group (or it is gone) — the one 404 drops the
     // group from both cached pages and lands the reader back on the list.
     if (error?.status === 404 && kindOf(thread) === "group") leaveGoneGroup(thread);
-    throw error;
+    throw caught;
   }
   if (!ui.open || !sameConversation(ui.activeThread, thread)) return;
   // Wave 5.36: the 5s silent refresh keeps older pages the reader already
@@ -347,7 +347,7 @@ export const paintConversation = ()       => {
   ui.composerEl.addEventListener("keydown", (event) => {
     if (event.key === "Enter" && !event.shiftKey && !isImeComposing(event)) {
       event.preventDefault();
-      sendMessage();
+      void sendMessage();
     }
   });
   ui.sendButton = el("button", "button button-primary chat-widget-send");

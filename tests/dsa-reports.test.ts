@@ -83,7 +83,7 @@ test("an illegal report stores its details, sends a receipt and sorts first with
   assert.deepEqual(labels(env, author.id), [], "the author hears nothing just because of a report");
   const post = env.__sqlite.prepare("SELECT visibility FROM posts WHERE id = ?").get(postId);
   assert.equal(post?.visibility, "public");
-  const queue = (await (await call(env, "/api/admin/reports", { session: owner.session })).json()) as { reports: { id: unknown; illegal: unknown }[] };
+  const queue = await (await call(env, "/api/admin/reports", { session: owner.session })).json<{ reports: { id: unknown; illegal: unknown }[] }>();
   assert.equal(queue.reports[0]?.id, id);
   assert.deepEqual(queue.reports[0]?.illegal, { law: "DE" });
   assert.equal(queue.reports[1]?.illegal, null);
@@ -146,7 +146,7 @@ test("the audit list is staff-only and shows each report and decision", async ()
   assert.equal((await call(env, "/api/admin/dsa-reports", {})).status, 401);
   const res = await call(env, "/api/admin/dsa-reports", { session: owner.session });
   assert.equal(res.status, 200);
-  const entry = ((await res.json()) as { reports: Record<string, unknown>[] }).reports[0] ?? assert.fail("no audit entry");
+  const entry = (await res.json<{ reports: Record<string, unknown>[] }>()).reports[0] ?? assert.fail("no audit entry");
   assert.equal(entry.reportId, id);
   assert.equal(entry.postId, postId);
   assert.equal(entry.law, "IT");

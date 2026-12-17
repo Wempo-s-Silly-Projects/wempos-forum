@@ -41,7 +41,7 @@ async function setup(on: boolean) {
 }
 const filter = async (env: TestEnv, q: string, extra = ""): Promise<Response> =>
   call(env, "/api/list-filter?q=" + encodeURIComponent(q) + extra);
-const read = async (env: TestEnv, q: string): Promise<FilterReply> => (await (await filter(env, q)).json()) as FilterReply;
+const read = async (env: TestEnv, q: string): Promise<FilterReply> => await (await filter(env, q)).json<FilterReply>();
 
 test("module off: the route 404s", async () => {
   const { env } = await setup(false);

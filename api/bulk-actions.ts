@@ -81,6 +81,6 @@ export async function handleBulkRoutes(request: Request, env: Env, url: URL): Pr
   await db.prepare(
     "INSERT INTO mod_staff_events (actor_id, action, reason, before_json, after_json, created_at) VALUES (?, 'bulk_hide', ?, ?, ?, ?)",
   ).bind(me, reason || null, JSON.stringify({ asked: ids.length }), JSON.stringify({ postIds: eligible }), now).run();
-  syncSearchPosts(env, request, eligible);
+  void syncSearchPosts(env, request, eligible);
   return json({ ok: true, hidden, postIds: eligible, skipped: ids.length - eligible.length });
 }

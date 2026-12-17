@@ -87,7 +87,7 @@ async function tool(env: TestEnv, name: string, args: unknown, token: string | n
   const response = await call(env, "/mcp", {
     method: "POST", headers, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }),
   });
-  return ((await response.json()) as { result: ToolResult }).result;
+  return (await response.json<{ result: ToolResult }>()).result;
 }
 
 const lobbyRows = (env: TestEnv) => env.__sqlite.prepare("SELECT COUNT(*) AS n FROM chat_messages").get()?.n;
@@ -139,7 +139,7 @@ test("modules: only the owner may toggle, with CSRF; unknown ids are 400; an off
   assert.equal((await put(owner, { id: "chat", enabled: false })).status, 200);
   assert.equal((await call(env, "/api/chat")).status, 404);
   assert.equal((await call(env, "/api/dm/threads", { session: owner })).status, 404);
-  const site = (await (await call(env, "/api/site")).json()) as { modules: string[] };
+  const site = await (await call(env, "/api/site")).json<{ modules: string[] }>();
   assert.ok(!site.modules.includes("chat"));
   assert.doesNotMatch(JSON.stringify(site), /MODULE_|AUTOMOD_KEY|updated_by/);
 });

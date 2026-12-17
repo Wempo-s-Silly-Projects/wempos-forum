@@ -69,7 +69,7 @@ test("defaults equal today's owner copy", () => {
 
 test("no settings row: GET /api/branding answers today's copy and the shell gains no brand meta", async () => {
   const env = makeEnv();
-  const data = (await (await call(env, "/api/branding")).json()) as typeof TODAY;
+  const data = await (await call(env, "/api/branding")).json<typeof TODAY>();
   assert.deepEqual({ name: data.name, tagline: data.tagline, footer: data.footer }, TODAY);
   assert.deepEqual(await readBranding(env), TODAY);
   const html = await shellHtml(env);
@@ -92,12 +92,12 @@ test("no settings row: discovery and the 2FA issuer still say Wempo's Forum", as
   const env = makeEnv();
   const md = await (await call(env, "/", { headers: { Accept: "text/markdown" } })).text();
   assert.match(md, /^# Wempo's Forum\n/);
-  const openapi = (await (await call(env, "/openapi.json")).json()) as { info: { title: string } };
+  const openapi = await (await call(env, "/openapi.json")).json<{ info: { title: string } }>();
   assert.equal(openapi.info.title, "Wempo's Forum public read API");
   const member = await signedIn(env, "member");
-  const setup = (await (await call(env, "/api/me/totp/setup", {
+  const setup = await (await call(env, "/api/me/totp/setup", {
     method: "POST", session: member.session, body: { currentPassword: "correct horse battery" },
-  })).json()) as { otpauth: string };
+  })).json<{ otpauth: string }>();
   assert.match(setup.otpauth, /^otpauth:\/\/totp\/Wempo's%20Forum:.*&issuer=Wempo's%20Forum&/);
 });
 
@@ -117,12 +117,12 @@ test("staff save: the name reaches the shell meta, discovery, openapi and the 2F
   assert.match(md, /^# Maple Commons\n/);
   const board = await (await call(env, "/c/general", { headers: { Accept: "text/markdown" } })).text();
   assert.match(board, /^# Maple Commons — general/);
-  const openapi = (await (await call(env, "/openapi.json")).json()) as { info: { title: string } };
+  const openapi = await (await call(env, "/openapi.json")).json<{ info: { title: string } }>();
   assert.equal(openapi.info.title, "Maple Commons public read API");
   const member = await signedIn(env, "member");
-  const setup = (await (await call(env, "/api/me/totp/setup", {
+  const setup = await (await call(env, "/api/me/totp/setup", {
     method: "POST", session: member.session, body: { currentPassword: "correct horse battery" },
-  })).json()) as { otpauth: string };
+  })).json<{ otpauth: string }>();
   assert.match(setup.otpauth, /^otpauth:\/\/totp\/Maple%20Commons:.*&issuer=Maple%20Commons&/);
 });
 

@@ -54,7 +54,7 @@ const setWeight = async (env: TestEnv, owner: ForgedSession, key: string, value:
 const board = async <T>(env: TestEnv, query = "", session?: ForgedSession): Promise<T> => {
   const res = await call(env, "/api/leaderboard" + query, session ? { session } : {});
   assert.equal(res.status, 200);
-  return (await res.json()) as T;
+  return (await res.json());
 };
 const backdate = (env: TestEnv, postId: number, ageSeconds: number) =>
   env.__sqlite.prepare("UPDATE posts SET created_at = ? WHERE id = ?").run(now() - ageSeconds, postId);

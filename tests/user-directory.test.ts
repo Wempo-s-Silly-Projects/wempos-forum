@@ -46,7 +46,7 @@ const read = (env: TestEnv, who: Person | null, search = "") => call(env, PATH +
 const directory = async (env: TestEnv, who: Person | null, search = "") => {
   const res = await read(env, who, search);
   assert.equal(res.status, 200);
-  return (await res.json()) as DirectoryPage;
+  return await res.json<DirectoryPage>();
 };
 const names = (data: DirectoryPage) => data.members.map((member) => member.username);
 const setting = (env: TestEnv, admin: Person, key: string, value: unknown) => call(env, "/api/admin/settings", { method: "PUT", session: admin.session, body: { key, value } });

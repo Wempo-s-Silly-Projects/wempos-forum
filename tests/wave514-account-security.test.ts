@@ -84,14 +84,14 @@ test("F1: counts only the caller's own unused backup codes while 2FA is on", asy
   seedCodes(bob, 9);
   const res = await security(sA);
   assert.equal(res.status, 200);
-  const body = (await res.json()) as Sec;
+  const body = await res.json<Sec>();
   assert.equal(body.totpEnabled, true);
   assert.equal(body.backupCodesLeft, 4);
 });
 
 test("F1: 2FA off reports zero codes left and totpEnabled false", async () => {
   seedCodes(alice, 3);
-  const body = (await (await security(sA)).json()) as Sec;
+  const body = await (await security(sA)).json<Sec>();
   assert.equal(body.totpEnabled, false);
   assert.equal(body.backupCodesLeft, 0);
 });
@@ -139,7 +139,7 @@ test("F2: the security read counts the caller's other unexpired sessions, not th
   db.prepare("INSERT INTO sessions (token_hash, user_id, csrf_token, created_at, expires_at) VALUES (?, ?, ?, ?, ?)")
     .run(sha256("expired"), alice, "c", now() - 100, now() - 10);
   forgeSession(db, bob);
-  const body = (await (await security(sA)).json()) as Sec;
+  const body = await (await security(sA)).json<Sec>();
   assert.equal(body.otherSessions, 2);
 });
 
@@ -166,7 +166,7 @@ test("F2: deletes only the caller's OTHER sessions — this one, another member'
   assert.equal(sessionCount(bob), 1);
   assert.equal((db.prepare("SELECT COUNT(*) AS n FROM sessions WHERE user_id IS NULL").get() as { n: number }).n, 1);
   assert.equal((await security(sA)).status, 200, "this device stays signed in");
-  assert.equal(((await (await security(sA)).json()) as Sec).otherSessions, 0);
+  assert.equal((await (await security(sA)).json<Sec>()).otherSessions, 0);
 });
 
 test("F2 DOM: the panel paints the count and hides the button when nothing else is signed in", () => {

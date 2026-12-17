@@ -33,7 +33,7 @@ import { t } from "#client/i18n.js";
 
 type Poll = { closed: boolean; canManage: boolean; viewerOption: number | null; totalVotes: number };
 type Body = { poll: Poll; ok: boolean; closed: boolean };
-const json = async (res: Response) => (await res.json()) as Body;
+const json = async (res: Response) => await res.json<Body>();
 type Who = "owner" | "mod" | "author" | "member" | "other";
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const fakeDocument = makeFakeDocument();

@@ -40,7 +40,7 @@ const vote = (env: TestEnv, who: Person | null, post: number, direction: unknown
   call(env, `${ROUTE}?post=${post}`, { method: "PUT", session: who?.session ?? null, body: { direction } });
 const undo = (env: TestEnv, who: Person, post: number) => call(env, `${ROUTE}?post=${post}`, { method: "DELETE", session: who.session });
 const read = async (env: TestEnv, who: Person | null, ids: number[]) =>
-  (await (await call(env, `${ROUTE}?posts=${ids.join(",")}`, { session: who?.session ?? null })).json()) as VotesJson;
+  await (await call(env, `${ROUTE}?posts=${ids.join(",")}`, { session: who?.session ?? null })).json<VotesJson>();
 const setting = (env: TestEnv, admin: Person, key: string, value: unknown) =>
   call(env, "/api/admin/settings", { method: "PUT", session: admin.session, body: { key, value } });
 

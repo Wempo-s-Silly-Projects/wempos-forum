@@ -489,7 +489,7 @@ export async function openCase(env: Env, request: Request | null, input: OpenCas
     }
   }
   const hiddenPosts = plans.flatMap((plan) => (plan.postId ? [plan.postId] : []));
-  if (hiddenPosts.length && request) syncSearchPosts(env, request, hiddenPosts);
+  if (hiddenPosts.length && request) void syncSearchPosts(env, request, hiddenPosts);
   return loadCase(db, publicId, { staff: true });
 }
 
@@ -674,7 +674,7 @@ export async function overturnCase(
   ).bind(now, actorId, row.id));
   const results = await db.batch(statements);
   if (Number(results[0]?.meta?.changes) !== 1) throw new HttpError(409, "this case was already overturned.");
-  if (restoredPosts.length && request) syncSearchPosts(env, request, restoredPosts);
+  if (restoredPosts.length && request) void syncSearchPosts(env, request, restoredPosts);
   return { skipped };
 }
 

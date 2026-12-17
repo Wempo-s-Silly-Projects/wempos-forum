@@ -221,7 +221,7 @@ test("two quick clicks while the list loads open nothing; one shared load serves
   await toggle.fire("click");
   assert.ok(panel());
   assert.equal(loads, 1, "the list loaded once");
-  assert.equal((need(need(panel(), "panel").parentNode, "parent") as FakeNode).querySelectorAll("div.emoji-picker").length, 1, "never two panels");
+  assert.equal(need(need(panel(), "panel").parentNode, "parent").querySelectorAll("div.emoji-picker").length, 1, "never two panels");
 });
 
 test("a failed load offers a retry that works", async () => {

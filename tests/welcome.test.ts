@@ -53,7 +53,7 @@ async function setup({ on = true } = {}) {
 }
 
 interface Banner { text: string; name: string | null }
-const readWelcome = async (env: TestEnv, who?: Person | null) => ((await (await call(env, "/api/welcome", { session: who?.session ?? null })).json()) as { banner: Banner | null }).banner;
+const readWelcome = async (env: TestEnv, who?: Person | null) => (await (await call(env, "/api/welcome", { session: who?.session ?? null })).json<{ banner: Banner | null }>()).banner;
 const joinedDaysAgo = (env: TestEnv, id: number, days: number) =>
   env.__sqlite.prepare("UPDATE users SET created_at = ? WHERE id = ?").run(now() - days * DAY, id);
 

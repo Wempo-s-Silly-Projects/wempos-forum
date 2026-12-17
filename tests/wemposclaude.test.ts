@@ -126,7 +126,7 @@ test("tagged root post: the write returns first, then exactly one reply lands vi
     method: "POST", session: alice, body: { body: "Hey " + tag + " what is a forum?" },
   });
   assert.equal(response.status, 201);
-  const { id } = (await response.json()) as { id: number };
+  const { id } = await response.json<{ id: number }>();
   assert.ok(pending.length >= 1, "reply handed to waitUntil");
   assert.equal(botPosts(db, botId).length, 0, "no reply before the AI answers");
   release();
@@ -145,7 +145,7 @@ test("tagged reply: level-1 gets a reply under it; level-2 gets one under its le
   const root = seedPost(db, { authorId: bobId, body: "topic" });
   const one = await settled(env, "/api/posts/" + root + "/replies", { method: "POST", session: alice, body: { body: tag + " help" } });
   assert.equal(one.response.status, 201);
-  const levelOne = ((await one.response.json()) as { id: number }).id;
+  const levelOne = (await one.response.json<{ id: number }>()).id;
   let replies = botPosts(db, botId);
   assert.equal(replies.length, 1);
   assert.equal(replies[0]?.parent_id, levelOne);

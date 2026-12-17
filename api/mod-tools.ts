@@ -155,7 +155,7 @@ async function handleHideRecentRoute(request: Request, env: Env, path: string, m
   if (!ids.length) throw new HttpError(409, "this member has no public posts left to hide.");
   const hidden = await hidePostsBatch(db, ids, target.id, session.user.id);
   if (!hidden) throw new HttpError(409, "another admin already hid those posts.");
-  syncSearchPosts(env, request, ids);
+  void syncSearchPosts(env, request, ids);
   return json({ ok: true, hidden, postIds: ids });
 }
 
@@ -227,7 +227,7 @@ async function handleRestoreRoute(request: Request, env: Env, path: string, meth
     }
     throw new HttpError(409, "nothing there is waiting to be restored.");
   }
-  syncSearchPosts(env, request, ids);
+  void syncSearchPosts(env, request, ids);
   return json({ ok: true, restored, stillHeld });
 }
 

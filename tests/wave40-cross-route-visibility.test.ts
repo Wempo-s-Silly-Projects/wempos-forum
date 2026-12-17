@@ -161,7 +161,7 @@ async function mcpText(env: TestEnv, name: string, args: unknown, token: string 
   if (token) headers.Authorization = "Bearer " + token;
   const res = await call(env, "/mcp", { method: "POST", headers,
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }) });
-  const reply = (await res.json()) as { result: { isError: boolean; content: { text: string }[] } };
+  const reply = await res.json<{ result: { isError: boolean; content: { text: string }[] } }>();
   assert.equal(reply.result.isError, false, name);
   return reply.result.content[0]?.text ?? assert.fail("content");
 }

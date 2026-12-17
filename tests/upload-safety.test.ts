@@ -274,9 +274,9 @@ test("client: a compressor failure falls back to the original (the Worker still 
 test("client: prepareImageUploads keeps order and refuses the batch on one bad file", async () => {
   const keep = async (input: File) => input;
   const files = [file(gif(1, 1), "1.gif", "image/gif"), file(png(1, 1), "2.png", "image/png")];
-  const prepared = await prepareImageUploads(files, { compress: keep as never });
+  const prepared = await prepareImageUploads(files, { compress: keep });
   assert.deepEqual(prepared.map((entry) => entry.name), ["1.gif", "2.png"]);
-  await assert.rejects(prepareImageUploads([...files, file(EXE, "3.png", "image/png")], { compress: keep as never }), wrongType("3.png"));
+  await assert.rejects(prepareImageUploads([...files, file(EXE, "3.png", "image/png")], { compress: keep }), wrongType("3.png"));
 });
 
 test("caps live in root constants.ts and the client mirrors them", () => {

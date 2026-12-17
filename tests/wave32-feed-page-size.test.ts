@@ -91,7 +91,7 @@ test("a blocking member's full feed page binds < 100 params on every statement",
   const spied = spyBinds(env);
   const res = await call(spied.env, "/api/posts", { session });
   assert.equal(res.status, 200);
-  const body = (await res.json()) as Page;
+  const body = await res.json<Page>();
   assert.equal(body.posts.length, FEED_PAGE_SIZE);
   assert.ok(body.nextBefore, "the extra roots page on");
   const worst = Math.max(...spied.counts);
@@ -128,7 +128,7 @@ test("discovery variants (unanswered, sort=new) bind < 100 params at a full page
     const spied = spyBinds(env);
     const res = await call(spied.env, "/api/posts?" + query, { session });
     assert.equal(res.status, 200, query);
-    const body = (await res.json()) as Page;
+    const body = await res.json<Page>();
     assert.equal(body.posts.length, FEED_PAGE_SIZE, query);
     const worst = Math.max(...spied.counts);
     assert.ok(worst < D1_MAX_BOUND_PARAMS, query + " worst-case bind count " + worst);
@@ -152,14 +152,14 @@ test("Suggestions (score sort, both pages, unanswered) bind < 100 params", async
   }
   const session = forgeSession(db, viewer);
   const first = await call(env, "/api/posts?board=suggestions", { session });
-  const cursor = ((await first.json()) as Page).nextBefore;
+  const cursor = (await first.json<Page>()).nextBefore;
   assert.match(String(cursor), /^-?[0-9]+_[0-9]+$/);
   for (const query of ["board=suggestions", "board=suggestions&before=" + cursor,
     "board=suggestions&unanswered=1"]) {
     const spied = spyBinds(env);
     const res = await call(spied.env, "/api/posts?" + query, { session });
     assert.equal(res.status, 200, query);
-    const body = (await res.json()) as Page;
+    const body = await res.json<Page>();
     assert.equal(body.posts.length, FEED_PAGE_SIZE, query);
     const worst = Math.max(...spied.counts);
     assert.ok(worst < D1_MAX_BOUND_PARAMS, query + " worst-case bind count " + worst);
@@ -185,7 +185,7 @@ test("filtered search (since, sort, by, in=replies) binds < 100 params at a full
     const spied = spyBinds(env);
     const res = await call(spied.env, "/api/search?" + query, { session });
     assert.equal(res.status, 200, query);
-    const body = (await res.json()) as Page;
+    const body = await res.json<Page>();
     assert.equal(body.posts.length, FEED_PAGE_SIZE, query);
     const worst = Math.max(...spied.counts);
     assert.ok(worst < D1_MAX_BOUND_PARAMS, query + " worst-case bind count " + worst);
@@ -207,13 +207,13 @@ test("/api/tags/:slug/posts binds < 100 params at a full page for a blocking mem
   }
   const session = forgeSession(db, viewer);
   const first = await call(env, "/api/tags/pin/posts", { session });
-  const cursor = ((await first.json()) as Page).nextBefore;
+  const cursor = (await first.json<Page>()).nextBefore;
   assert.ok(Number.isInteger(cursor), "the extra roots page on");
   for (const path of ["/api/tags/pin/posts", "/api/tags/pin/posts?before=" + cursor]) {
     const spied = spyBinds(env);
     const res = await call(spied.env, path, { session });
     assert.equal(res.status, 200, path);
-    const body = (await res.json()) as Page;
+    const body = await res.json<Page>();
     assert.equal(body.threads.length, path.includes("before") ? EXTRA_ROOTS : FEED_PAGE_SIZE, path);
     const worst = Math.max(...spied.counts);
     assert.ok(worst < D1_MAX_BOUND_PARAMS, path + " worst-case bind count " + worst);

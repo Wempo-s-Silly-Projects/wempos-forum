@@ -136,7 +136,7 @@ test("register's return projection selects no social-shaped column outside SOCIA
 
 test("register response for a brand-new member is unchanged (empty socials, null polytoria)", async () => {
   const { response } = await registerAndCapture();
-  const body = (await response.json()) as { user: { username: string; socials?: unknown; polytoriaUsername?: unknown } };
+  const body = await response.json<{ user: { username: string; socials?: unknown; polytoriaUsername?: unknown } }>();
   assert.equal(body.user.username, "newbie");
   assert.deepEqual(body.user.socials ?? {}, {});
   assert.equal(body.user.polytoriaUsername ?? null, null);

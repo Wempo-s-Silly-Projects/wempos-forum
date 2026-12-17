@@ -77,7 +77,7 @@ test("export: privateNotes and savedSearches are present; there is no thread-mut
   const w = await world();
   const root = seedPost(w.db, { authorId: w.id.bob, body: "root" });
   w.db.prepare("INSERT INTO thread_mutes (user_id, post_id, created_at) VALUES (?, ?, ?)").run(w.id.alice, root, now());
-  const data = (await (await call(w.env, "/api/me/export", { session: w.session("alice") })).json()) as Record<string, unknown>;
+  const data = await (await call(w.env, "/api/me/export", { session: w.session("alice") })).json<Record<string, unknown>>();
   assert.ok(Array.isArray(data.privateNotes));
   assert.ok(Array.isArray(data.savedSearches));
   assert.equal(Object.hasOwn(data, "threadMutes"), false);

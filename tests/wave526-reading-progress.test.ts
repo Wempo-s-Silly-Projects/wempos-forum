@@ -47,7 +47,7 @@ function fakeWindow({ innerHeight = 1000, reduced = false }: { innerHeight?: num
     frames,
     cancelled,
     matchMedia: (query: string) => ({ matches: reduced && query.includes("reduce") }),
-    addEventListener(type: string, fn: Fn, options?: { passive?: boolean } | undefined) { (listeners[type] ??= []).push({ fn, options }); },
+    addEventListener(type: string, fn: Fn, options?: { passive?: boolean }  ) { (listeners[type] ??= []).push({ fn, options }); },
     removeEventListener(type: string, fn: Fn) { listeners[type] = (listeners[type] ?? []).filter((entry) => entry.fn !== fn); },
     requestAnimationFrame(fn: Fn) { const id = nextFrame++; frames.set(id, fn); return id; },
     cancelAnimationFrame(id: number) { cancelled.push(id); frames.delete(id); },

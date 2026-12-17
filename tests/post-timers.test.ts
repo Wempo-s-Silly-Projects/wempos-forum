@@ -85,7 +85,7 @@ test("admins set, replace and cancel timers; members can't", async () => {
   assert.equal((await put(env, admin, post, "close", isoIn(7200))).status, 200);
   assert.equal(timerRows(env).length, 1, "saving again replaces the timer");
   assert.equal((await put(env, admin, post, "open", isoIn(9000))).status, 200);
-  const list = (await (await call(env, `${ADMIN}?post=${post}`, { session: admin.session })).json()) as { timers: { kind: string }[] };
+  const list = await (await call(env, `${ADMIN}?post=${post}`, { session: admin.session })).json<{ timers: { kind: string }[] }>();
   assert.deepEqual(list.timers.map((timer) => timer.kind), ["close", "open"]);
   assert.equal((await call(env, `${ADMIN}?post=${post}`, { session: member.session })).status, 403);
   assert.equal((await call(env, `${ADMIN}?post=${post}&kind=close`, { method: "DELETE", session: member.session })).status, 403);
@@ -111,15 +111,15 @@ test("bad input: replies, unknown kinds, missing posts and out-of-range times ar
 test("public read: kind and time only, never who set it; hidden posts stay hidden", async () => {
   const { env, admin, member, post } = await setup();
   await put(env, admin, post, "close", isoIn(3600));
-  const guest = (await (await call(env, `${LIST}?post=${post}`)).json()) as { timers: Record<string, unknown>[] };
+  const guest = await (await call(env, `${LIST}?post=${post}`)).json<{ timers: Record<string, unknown>[] }>();
   const [only = assert.fail("a timer")] = guest.timers;
   assert.equal(guest.timers.length, 1);
   assert.deepEqual(Object.keys(only).sort(), ["at", "kind"]);
   assert.equal("setBy" in only, false);
   const hidden = seedPost(env.__sqlite, { authorId: member.id, body: "secret", visibility: "hidden" });
   await put(env, admin, hidden, "close", isoIn(3600));
-  assert.deepEqual(((await (await call(env, `${LIST}?post=${hidden}`, { session: member.session })).json()) as { timers: unknown[] }).timers, []);
-  assert.equal(((await (await call(env, `${LIST}?post=${hidden}`, { session: admin.session })).json()) as { timers: unknown[] }).timers.length, 1);
+  assert.deepEqual((await (await call(env, `${LIST}?post=${hidden}`, { session: member.session })).json<{ timers: unknown[] }>()).timers, []);
+  assert.equal((await (await call(env, `${LIST}?post=${hidden}`, { session: admin.session })).json<{ timers: unknown[] }>()).timers.length, 1);
 });
 
 test("cron: a due close locks the post once; the row goes and a re-run is a no-op", async () => {
@@ -230,11 +230,11 @@ test("client panel: needs a time, saves as UTC ISO through PUT, cancels through 
   await panel.ready;
   const buttons = Array.from(asFake(panel).querySelectorAll("button"));
   const save = buttons.find((button) => button.className === "button") ?? assert.fail("a save button");
-  save.fire("click");
+  void save.fire("click");
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.equal(sent.filter((item) => item.method === "PUT").length, 0, "no time picked, nothing sent");
-  (buttons.find((button) => button.className === "button-link") ?? assert.fail("a quick-time button")).fire("click"); // "in 1 hour"
-  save.fire("click");
+  void (buttons.find((button) => button.className === "button-link") ?? assert.fail("a quick-time button")).fire("click"); // "in 1 hour"
+  void save.fire("click");
   await new Promise((resolve) => setTimeout(resolve, 0));
   await new Promise((resolve) => setTimeout(resolve, 0));
   const putCall = sent.find((item) => item.method === "PUT") ?? assert.fail("a PUT call");
@@ -242,7 +242,7 @@ test("client panel: needs a time, saves as UTC ISO through PUT, cancels through 
   assert.equal((putCall.body as { at: unknown }).at, new Date(Math.floor((fixed + 3600000) / 60000) * 60000).toISOString());
   const cancel = Array.from(asFake(panel).querySelectorAll("button")).find((button) => button.closest?.("li") || button.parentNode?.tagName === "LI" || button.parentNode?.tagName === "li");
   assert.ok(cancel, "each timer has a cancel button");
-  cancel.fire("click");
+  void cancel.fire("click");
   await new Promise((resolve) => setTimeout(resolve, 0));
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.ok(sent.some((item) => item.method === "DELETE" && item.path === "/api/admin/post-timers?post=7&kind=close"));

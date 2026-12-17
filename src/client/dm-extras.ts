@@ -240,7 +240,7 @@ export const buildGroupManage = (group: GroupLike, { viewerId, onChange, onLeft,
       event.preventDefault();
       const username = input.value.trim().replace(/^@/, "");
       if (!username) return;
-      run(async () => {
+      void run(async () => {
         await api(`${base}/members`, { method: "POST", body: { username } });
         input.value = "";
         await onChange();
@@ -252,7 +252,7 @@ export const buildGroupManage = (group: GroupLike, { viewerId, onChange, onLeft,
   leave.type = "button";
   leave.addEventListener("click", () => {
     if (!window.confirm(t("dm.leaveConfirm"))) return;
-    run(async () => {
+    void run(async () => {
       await api(`${base}/leave`, { method: "POST" });
       await onLeft();
     });

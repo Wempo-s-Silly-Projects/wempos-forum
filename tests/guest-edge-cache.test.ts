@@ -116,7 +116,7 @@ test("guest detail: hiding a reply or banning its author drops it at once", asyn
     const replyIds = async () => {
       const response = await call(env, `/api/posts/${rootId}`);
       assert.equal(response.status, 200);
-      const body = await response.json() as { replies: { id: number }[] };
+      const body = await response.json<{ replies: { id: number }[] }>();
       return body.replies.map((reply) => reply.id);
     };
     assert.deepEqual(await replyIds(), [replyId]);
@@ -143,7 +143,7 @@ test("guest detail: a hidden root 404s at once and view counts keep going up", a
     const views = async () => {
       const response = await call(env, `/api/posts/${rootId}`);
       assert.equal(response.status, 200);
-      return Number((await response.json() as { viewCount: unknown }).viewCount);
+      return Number((await response.json<{ viewCount: unknown }>()).viewCount);
     };
     const first = await views();
     await new Promise((resolve) => setTimeout(resolve, 20));

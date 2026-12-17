@@ -40,7 +40,7 @@ import { t } from "#client/i18n.js";
 
 type Translation = { body: string; from: string; to: string };
 type Body = { translation: Translation; capped?: boolean };
-const json = async (res: Response) => (await res.json()) as Body;
+const json = async (res: Response) => await res.json<Body>();
 const need = <T>(value: T | null | undefined, what = "value"): T => value ?? assert.fail(what);
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 

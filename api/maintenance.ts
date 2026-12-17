@@ -53,7 +53,7 @@ async function saveMaintenanceState(request: Request, env: Env): Promise<Respons
       "INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?) " +
       "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
     ).bind(MAINTENANCE_SETTING, body.enabled ? "1" : "0", nowSeconds()).run();
-    setMaintenanceCache(body.enabled);
+    void setMaintenanceCache(body.enabled);
     return json({ saved: true, enabled: body.enabled }, 200, { "Cache-Control": "no-store" });
   };
   const pending = maintenanceWriteQueue.then(write, write);

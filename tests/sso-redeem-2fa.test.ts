@@ -43,7 +43,7 @@ function accountsFake(user: { id: number; username: string }): Fetcher {
 async function guest(env: TestEnv) {
   const reply = await call(env, "/api/session");
   const cookie = (reply.headers.get("Set-Cookie") || "").split(";")[0] ?? "";
-  const { csrfToken } = (await reply.json()) as { csrfToken: string };
+  const { csrfToken } = await reply.json<{ csrfToken: string }>();
   return { cookie, csrf: csrfToken };
 }
 
@@ -67,7 +67,7 @@ test("sso redeem: a 2FA member gets the TOTP challenge and no session", async ()
   const { env, userId } = await setup(true);
   const reply = await redeem(env);
   assert.equal(reply.status, 200);
-  const body = (await reply.json()) as RedeemReply;
+  const body = await reply.json<RedeemReply>();
   assert.equal(body.totpRequired, true);
   assert.equal(typeof body.challenge, "string");
   assert.equal(body.user, undefined);
@@ -82,7 +82,7 @@ test("sso redeem: a member without 2FA still signs straight in", async () => {
   const { env, userId } = await setup(false);
   const reply = await redeem(env);
   assert.equal(reply.status, 200);
-  const body = (await reply.json()) as RedeemReply;
+  const body = await reply.json<RedeemReply>();
   assert.equal(body.totpRequired, undefined);
   assert.equal(body.user?.username, "ssomember");
   assert.match(reply.headers.get("Set-Cookie") || "", /wempo_session=/);

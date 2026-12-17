@@ -274,12 +274,12 @@ export async function handleReplyCreateRoute(request: Request, env: Env, url: UR
       // Ignore: notifications are a convenience, not a reply precondition.
     }
     // Search module: detached, best-effort; never fails the reply.
-    syncSearchPosts(env, request, [replyId]);
+    void syncSearchPosts(env, request, [replyId]);
     // wemposclaude module: a tag answers detached, after the write.
-    scheduleWemposClaude(env, request, { kind: "post", id: replyId, body: message });
-    scheduleWemposClaudeAutoModReview(env, request, { kind: "post", id: replyId });
-    scheduleClefSort(env, request, { kind: "post", id: replyId });
-    scheduleScreenPost(env, request, { postId: replyId, body: message });
+    void scheduleWemposClaude(env, request, { kind: "post", id: replyId, body: message });
+    void scheduleWemposClaudeAutoModReview(env, request, { kind: "post", id: replyId });
+    void scheduleClefSort(env, request, { kind: "post", id: replyId });
+    void scheduleScreenPost(env, request, { postId: replyId, body: message });
     await scheduleAutoNotice(env, request, { postId: replyId, authorId: session.user.id });
     return json({ id: replyId }, 201);
   }

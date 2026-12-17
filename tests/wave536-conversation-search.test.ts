@@ -38,7 +38,7 @@ import {
 
 type Hit = { id: number; authorUsername: string; createdAt: string; maskedExcerpt: string };
 type Body = { results: Hit[] };
-const json = async (res: Response) => (await res.json()) as Body;
+const json = async (res: Response) => await res.json<Body>();
 const NAMES = ["ann", "bob", "cat", "dan", "outsider"] as const;
 type Name = (typeof NAMES)[number];
 type World = Awaited<ReturnType<typeof seedWorld>>;

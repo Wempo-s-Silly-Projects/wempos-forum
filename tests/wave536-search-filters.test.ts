@@ -70,7 +70,7 @@ const bodies = (list: { body: string }[]) => list.map((row) => row.body);
 async function search(w: World, query: string) {
   const res = await call(w.env, "/api/search?q=zzfind&in=replies" + query, { session: w.session });
   assert.equal(res.status, 200, query);
-  return (await res.json()) as SearchJson;
+  return await res.json<SearchJson>();
 }
 
 test("since/sort: unknown values are a 400; absent params keep the classic answer", async () => {

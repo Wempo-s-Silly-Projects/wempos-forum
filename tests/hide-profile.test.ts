@@ -57,7 +57,7 @@ async function setup({ allow = true } = {}) {
   return { env, owner, shy, other };
 }
 const profileOf = async (env: TestEnv, viewer: Viewer, who: Person) =>
-  (await (await call(env, "/api/users/" + who.username, { session: viewer.session })).json()) as ProfileJson;
+  await (await call(env, "/api/users/" + who.username, { session: viewer.session })).json<ProfileJson>();
 
 test("off by default: hiding is refused and profiles stay whole", async () => {
   const { env, shy, other } = await setup({ allow: false });
@@ -87,7 +87,7 @@ test("side doors: recent posts, wall read and write, theme css", async () => {
   const cssBefore = (await call(env, cssPath, { session: other.session })).status;
   assert.equal((await choose(env, shy, true)).status, 200);
   const threads = (path: string, who: Viewer) =>
-    call(env, path, { session: who.session }).then((r) => r.json() as Promise<{ threads: unknown[] }>);
+    call(env, path, { session: who.session }).then((r) => r.json<{ threads: unknown[] }>());
   assert.deepEqual((await threads("/api/users/" + shy.id + "/threads", other)).threads, []);
   assert.equal((await threads("/api/users/" + shy.id + "/threads", owner)).threads.length, 1);
   assert.equal((await call(env, "/api/users/" + shy.id + "/wall", { session: other.session })).status, 403);
@@ -108,7 +108,7 @@ test("the cakeday chip drops on a hidden author's posts", async () => {
   env.__sqlite.prepare("UPDATE users SET created_at = ? WHERE id = ?").run(lastYear, shy.id);
   const post = seedPost(env.__sqlite, { authorId: shy.id, body: "cake time" });
   const cake = async () => {
-    const body = (await (await call(env, "/api/posts/" + post, { session: other.session })).json()) as { post?: CakeBody } & CakeBody;
+    const body = await (await call(env, "/api/posts/" + post, { session: other.session })).json<{ post?: CakeBody } & CakeBody>();
     return (body.post ?? body).author.cakeday;
   };
   assert.equal(await cake(), true);
@@ -121,7 +121,7 @@ test("member search: a hidden profile is not matched on its bio, its bio is blan
   seedPost(env.__sqlite, { authorId: shy.id, body: "shy body" });
   assert.equal((await choose(env, shy, true)).status, 200);
   const search = async (viewer: Viewer, query: string) =>
-    (await (await call(env, "/api/search?" + query, { session: viewer.session })).json()) as SearchJson;
+    await (await call(env, "/api/search?" + query, { session: viewer.session })).json<SearchJson>();
   for (const viewer of [other, guest(env)]) {
     const byBio = await search(viewer, "q=secret");
     assert.equal(byBio.users.some((u) => u.id === shy.id), false, "matched on a hidden bio");
@@ -159,12 +159,12 @@ test("the route wants a boolean, a session, and staff-only settings", async () =
 test("default_hide_presence: a member's first presence row starts invisible", async () => {
   const { env, owner, shy, other } = await setup({ allow: false });
   const ping = (who: Person) =>
-    call(env, "/api/presence", { method: "POST", session: who.session, body: {} }).then((r) => r.json() as Promise<{ invisible: number }>);
+    call(env, "/api/presence", { method: "POST", session: who.session, body: {} }).then((r) => r.json<{ invisible: number }>());
   assert.equal((await ping(shy)).invisible, 0);
   assert.equal((await setSetting(env, owner, "default_hide_presence", true)).status, 200);
   assert.equal((await ping(other)).invisible, 1);
   assert.equal((await ping(shy)).invisible, 0, "existing rows keep their flag");
-  const roster = (await (await call(env, "/api/presence", guest(env))).json()) as { online: { id: number }[] };
+  const roster = await (await call(env, "/api/presence", guest(env))).json<{ online: { id: number }[] }>();
   assert.ok(!roster.online.some((m) => m.id === other.id));
 });
 

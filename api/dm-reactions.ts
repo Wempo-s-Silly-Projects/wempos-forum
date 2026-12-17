@@ -92,7 +92,7 @@ export async function handleDmReactionRoutes(
 type Reaction = (typeof REACTION_VALUES)[number];
 interface ReactionShape { like: number; dislike: number; mine: Reaction | null }
 const isReaction = (value: unknown): value is Reaction =>
-  typeof value === "string" && REACTION_VALUES.includes(value as Reaction);
+  typeof value === "string" && REACTION_VALUES.includes(value);
 
 export async function dmReactionsForPage(db: ForumDb, { threadId, viewerId, messageIds, otherHidden }: {
   threadId: unknown; viewerId: unknown; messageIds: readonly number[]; otherHidden: boolean;

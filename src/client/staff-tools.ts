@@ -85,7 +85,7 @@ export function readSilences(data: unknown): SilenceView[] {
 }
 
 /** Desk panel: silence a member for N hours, and the list of who is silenced now. */
-export function createSilencePanel(data: unknown, doc: Document = globalThis.document, request: Request = api as Request): HTMLElement {
+export function createSilencePanel(data: unknown, doc: Document = globalThis.document, request: Request = api): HTMLElement {
   const box = node(doc, "div", "silence-panel");
   const status = node(doc, "p", "muted");
   status.setAttribute("role", "status");
@@ -130,7 +130,7 @@ export function createSilencePanel(data: unknown, doc: Document = globalThis.doc
 }
 
 /** Desk panel: hide (or restore) up to 50 posts by id. Restore uses the existing unhide route. */
-export function createBulkPanel(doc: Document = globalThis.document, request: Request = api as Request): HTMLElement {
+export function createBulkPanel(doc: Document = globalThis.document, request: Request = api): HTMLElement {
   const form = node(doc, "form", "bulk-panel");
   const ids = node(doc, "textarea", "bulk-ids");
   ids.rows = 3;
@@ -169,7 +169,7 @@ export function createBulkPanel(doc: Document = globalThis.document, request: Re
 }
 
 /** Desk panel: move one reply under another public post. */
-export function createMovePanel(doc: Document = globalThis.document, request: Request = api as Request): HTMLElement {
+export function createMovePanel(doc: Document = globalThis.document, request: Request = api): HTMLElement {
   const form = node(doc, "form", "move-panel");
   const reply = field(doc, "move-reply", "staffTools.replyId", "number");
   const root = field(doc, "move-root", "staffTools.rootId", "number");
@@ -204,7 +204,7 @@ export function readWhispers(data: unknown): WhisperView[] {
 }
 
 /** The staff-only whisper box under a root post. Returns null for non-staff callers' sake never: the server refuses them, the thread page only mounts it for staff. */
-export function createWhisperBox(rootId: number, data: unknown, doc: Document = globalThis.document, request: Request = api as Request): HTMLElement {
+export function createWhisperBox(rootId: number, data: unknown, doc: Document = globalThis.document, request: Request = api): HTMLElement {
   const box = node(doc, "section", "whispers");
   box.append(node(doc, "h3", "", t("whispers.title")));
   const status = node(doc, "p", "muted");
@@ -251,7 +251,7 @@ const isStaffUser = (user: unknown): boolean => fieldOf(user, "role") === "owner
 
 /** Thread page: for admins only (and only while the module is on), one read and the whisper box under the root post. */
 export async function attachWhispers(
-  rootCard: HTMLElement | null | undefined, viewer: unknown, doc: Document = globalThis.document, request: Request = api as Request,
+  rootCard: HTMLElement | null | undefined, viewer: unknown, doc: Document = globalThis.document, request: Request = api,
 ): Promise<HTMLElement | null> {
   if (!rootCard || !isStaffUser(viewer) || !siteModuleOptedIn(WHISPERS_MODULE, doc)) return null;
   const rootId = Number(fieldOf(fieldOf(rootCard, "dataset"), "postId"));

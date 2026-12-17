@@ -44,7 +44,7 @@ type Body = {
   following: Row[];
   notifications: Row[];
 };
-const json = async (res: Response) => (await res.json()) as Body;
+const json = async (res: Response) => await res.json<Body>();
 const NAMES = ["alice", "bob", "carol", "dave", "erin"] as const;
 type Name = (typeof NAMES)[number] | "boss";
 type World = Awaited<ReturnType<typeof world>>;

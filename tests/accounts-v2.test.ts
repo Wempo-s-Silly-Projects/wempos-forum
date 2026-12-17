@@ -55,7 +55,7 @@ type Body = Status & {
   post?: { author: { earlyV2: boolean } };
 };
 type Thrown = { status?: number; message?: string };
-const json = async (res: Response) => (await res.json()) as Body;
+const json = async (res: Response) => await res.json<Body>();
 
 let env: TestEnv, db: DatabaseSync, alice: number, sA: ForgedSession;
 

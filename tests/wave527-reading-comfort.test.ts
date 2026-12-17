@@ -229,7 +229,7 @@ test("the new keys are device preferences like forum-text-size: every sign-out w
   };
   const storage = memoryStorage({ ...prefs, "forum-draft:u7:reply:12": "x", "forum-chat-pins:u7": "[]" });
   for (const clear of [clearAllCatchUp, clearAllPins, clearAllMutes, clearAllDrafts, clearAllRecents, clearAllNewcomer]) {
-    clear(storage);
+    void clear(storage);
   }
   assert.deepEqual(Object.fromEntries(storage.data), prefs);
   for (const key of NEW_KEYS) assert.doesNotMatch(key, /:u\d|^forum-(draft|chat|seen|gallery|newcomer)/);

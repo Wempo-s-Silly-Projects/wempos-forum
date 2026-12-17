@@ -50,7 +50,7 @@ const read = (env: TestEnv, who: Person | null, name: string) => call(env, ROUTE
 const summary = async (env: TestEnv, who: Person | null, name: string) => {
   const res = await read(env, who, name);
   assert.equal(res.status, 200);
-  return (await res.json()) as Summary;
+  return await res.json<Summary>();
 };
 const setting = (env: TestEnv, admin: Person, key: string, value: unknown) => call(env, "/api/admin/settings", { method: "PUT", session: admin.session, body: { key, value } });
 const like = (db: TestEnv["__sqlite"], userId: number, postId: number) =>

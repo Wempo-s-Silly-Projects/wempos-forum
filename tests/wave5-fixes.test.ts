@@ -37,7 +37,7 @@ type Name = "alice" | "bob" | "carol" | "outlaw";
 type Thread = { id: number; unread: number; other: { id: number } };
 type Group = { id: number; unread: number };
 type Body = { threads: Thread[]; groups: Group[]; groupsCursor: string | null; dmUnread: number };
-const json = async (res: Response) => (await res.json()) as Body;
+const json = async (res: Response) => await res.json<Body>();
 const need = <T>(value: T | null | undefined, what = "value"): T => value ?? assert.fail(what);
 let env: TestEnv;
 let db: DatabaseSync;

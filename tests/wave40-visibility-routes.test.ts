@@ -56,7 +56,7 @@ type Body = {
   poll: { totalVotes: number };
   result: { content: { text?: string }[] };
 };
-const json = async (res: Response) => (await res.json()) as Body;
+const json = async (res: Response) => await res.json<Body>();
 const NAMES = ["viewer", "alice", "bob", "carol", "banned", "botty"] as const;
 type Name = (typeof NAMES)[number] | "boss";
 

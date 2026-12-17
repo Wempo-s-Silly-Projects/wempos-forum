@@ -63,7 +63,7 @@ test("a page whose check says 200 is served; Anubis is asked with nginx's forwar
   const response = await worker.fetch(page("/c/general?page=2", { "X-Real-IP": "10.0.0.1", "X-Forwarded-For": "10.0.0.1", Cookie: "a=b" }), envWith(fake), ctx);
   assert.equal(response.status, 200);
   assert.equal(fake.seen.length, 1);
-  const asked = (fake.seen[0] as Request) as Request;
+  const asked = (fake.seen[0] as Request);
   assert.equal(new URL(asked.url).pathname, ANUBIS_CHECK_PATH);
   assert.equal(asked.method, "GET");
   assert.equal(asked.headers.get("X-Real-IP"), null, "the visitor's own X-Real-IP is dropped");

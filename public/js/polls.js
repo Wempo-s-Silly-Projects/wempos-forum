@@ -31,7 +31,8 @@ import { createIcon } from "./icons.js";
 // v5.38.0 F3: "in 3 hours" in the reader's language (Intl, no strings), or ""
 // for a missing, unparseable or already passed closing time.
                                                                    
-const RELATIVE_UNITS                          = [["day", 86400], ["hour", 3600], ["minute", 60]];
+const SMALLEST_UNIT               = ["minute", 60];
+const RELATIVE_UNITS                          = [["day", 86400], ["hour", 3600], SMALLEST_UNIT];
 export function formatClosesIn(closesAt                           , nowMs         = Date.now(), locale         = DEFAULT_LOCALE)         {
   if (!closesAt) return "";
   const left = (Date.parse(closesAt) - nowMs) / 1000;
@@ -42,7 +43,7 @@ export function formatClosesIn(closesAt                           , nowMs       
   } catch {
     format = new Intl.RelativeTimeFormat(DEFAULT_LOCALE, { numeric: "always" });
   }
-  const [unit, size] = RELATIVE_UNITS.find(([, seconds]) => left >= seconds) ?? (RELATIVE_UNITS.at(-1)                );
+  const [unit, size] = RELATIVE_UNITS.find(([, seconds]) => left >= seconds) ?? SMALLEST_UNIT;
   return format.format(Math.max(1, Math.round(left / size)), unit);
 }
 

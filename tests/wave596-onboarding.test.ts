@@ -181,7 +181,7 @@ test("GET /api/session: first-week facts for new accounts only, Start-here obeys
     return id;
   };
   const facts = async (userId: number) =>
-    ((await (await call(env, "/api/session", { session: forgeSession(db, userId) })).json()) as { user: { onboarding: { startHereId?: unknown; [key: string]: unknown } } }).user.onboarding;
+    (await (await call(env, "/api/session", { session: forgeSession(db, userId) })).json<{ user: { onboarding: { startHereId?: unknown; [key: string]: unknown } } }>()).user.onboarding;
 
   assert.deepEqual(await facts(fresh), { postCount: 0, profileDefault: true, startHereId: null });
   pin(staff, "Pinned rules\nnot the start thread");

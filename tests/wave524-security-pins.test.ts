@@ -106,7 +106,7 @@ test("S1: pronouns saved before a word joined the filter are masked on the profi
   assert.equal(saved.status, 200);
   env.__sqlite.prepare("INSERT INTO site_settings (key, value, updated_at) VALUES ('filtered_words', 'badword', ?)")
     .run(now());
-  const profile = (await (await call(env, "/api/users/alice")).json()) as { pronouns: string };
+  const profile = await (await call(env, "/api/users/alice")).json<{ pronouns: string }>();
   assert.equal(typeof profile.pronouns, "string");
   assert.doesNotMatch(profile.pronouns, /badword/i);
   assert.match(profile.pronouns, /\/her$/);
@@ -117,8 +117,8 @@ test("S1: pronouns saved before a word joined the filter are masked on the profi
 test("pin: a confirm racing a re-run setup is refused and never promotes the old secret", async () => {
   const env = makeEnv();
   const alice = await member(env);
-  const first = (await (await post(env, "/api/me/totp/setup", alice.session,
-    { currentPassword: PASSWORD, algorithm: "SHA256" })).json()) as { secret: string };
+  const first = await (await post(env, "/api/me/totp/setup", alice.session,
+    { currentPassword: PASSWORD, algorithm: "SHA256" })).json<{ secret: string }>();
   const code = await totpAt(first.secret, now(), 6, "SHA256");
   // Another tab re-runs setup (new secret, SHA1) right after confirm's read.
   const restore = afterRead(env, "SELECT u.totp_pending_secret", () => {
@@ -138,8 +138,8 @@ test("pin: a confirm racing a re-run setup is refused and never promotes the old
 test("pin: a setup racing a completed confirm cannot rewrite the live algorithm", async () => {
   const env = makeEnv();
   const alice = await member(env);
-  const first = (await (await post(env, "/api/me/totp/setup", alice.session,
-    { currentPassword: PASSWORD, algorithm: "SHA256" })).json()) as { secret: string };
+  const first = await (await post(env, "/api/me/totp/setup", alice.session,
+    { currentPassword: PASSWORD, algorithm: "SHA256" })).json<{ secret: string }>();
   // A second setup (SHA1) passes its password/enabled read, then the first
   // tab's confirm commits before the second setup writes.
   const restore = afterRead(env, "SELECT totp_enabled, totp_secret, password_salt", () => {
@@ -161,7 +161,7 @@ test("pin: a setup racing a completed confirm cannot rewrite the live algorithm"
 test("pin: an algorithm in the setup body is refused while 2FA is on (409, row unchanged)", async () => {
   const env = makeEnv();
   const alice = await member(env);
-  const first = (await (await post(env, "/api/me/totp/setup", alice.session, { currentPassword: PASSWORD })).json()) as { secret: string };
+  const first = await (await post(env, "/api/me/totp/setup", alice.session, { currentPassword: PASSWORD })).json<{ secret: string }>();
   await post(env, "/api/me/totp/confirm", alice.session, { code: await totpAt(first.secret, now(), 6) });
   const res = await post(env, "/api/me/totp/setup", alice.session, { currentPassword: PASSWORD, algorithm: "SHA256" });
   assert.equal(res.status, 409);
@@ -173,8 +173,8 @@ test("pin: an algorithm in the setup body is refused while 2FA is on (409, row u
 test("pin: Download my data carries no TOTP secret, pending secret or backup-code hash", async () => {
   const env = makeEnv();
   const alice = await member(env);
-  const first = (await (await post(env, "/api/me/totp/setup", alice.session,
-    { currentPassword: PASSWORD, algorithm: "SHA256" })).json()) as { secret: string };
+  const first = await (await post(env, "/api/me/totp/setup", alice.session,
+    { currentPassword: PASSWORD, algorithm: "SHA256" })).json<{ secret: string }>();
   await post(env, "/api/me/totp/confirm", alice.session, { code: await totpAt(first.secret, now(), 6, "SHA256") });
   env.__sqlite.prepare("UPDATE users SET totp_pending_secret = 'PENDINGSECRETPENDINGSECRET234567' WHERE id = ?")
     .run(alice.id);
@@ -196,13 +196,13 @@ test("pin: a pronouns XSS string is refused by the route; a stored one renders a
   const attack = "<img src=x onerror=alert(1)>";
   const res = await call(env, "/api/me/pronouns", { method: "PUT", body: { pronouns: attack }, session: alice.session });
   assert.equal(res.status, 400);
-  assert.equal(((await res.json()) as { code: string }).code, "pronouns_invalid");
+  assert.equal((await res.json<{ code: string }>()).code, "pronouns_invalid");
   // A row written around the route (the table only checks length) is still
   // served as a JSON string and painted with textContent.
   const stored = "<svg onload=alert(1)>";
   env.__sqlite.prepare("INSERT INTO profile_pronouns (user_id, pronouns, updated_at) VALUES (?, ?, ?)")
     .run(alice.id, stored, now());
-  const profile = (await (await call(env, "/api/users/alice")).json()) as { pronouns: string };
+  const profile = await (await call(env, "/api/users/alice")).json<{ pronouns: string }>();
   assert.equal(profile.pronouns, stored);
   const span = createPronouns(makeFakeDocument(), profile.pronouns);
   assert.equal(span.textContent, stored);

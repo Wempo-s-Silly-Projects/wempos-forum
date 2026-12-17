@@ -50,7 +50,7 @@ const send = (s: Seeded, path: string, method: string, body?: unknown, session: 
 const create = async (s: Seeded, body = "hello team", board?: string): Promise<number> => {
   const res = await send(s, SHARED_DRAFTS_PATH, "POST", board ? { body, board } : { body });
   assert.equal(res.status, 201);
-  return ((await res.json()) as { id: number }).id;
+  return (await res.json<{ id: number }>()).id;
 };
 
 test("module off: every route 404s", async () => {
@@ -68,11 +68,11 @@ test("signed out gets 401 and a member gets 403", async () => {
 test("staff can create, list, edit and delete a draft", async () => {
   const s = await setup(true);
   const id = await create(s, "first draft", "General");
-  const list = (await (await send(s, SHARED_DRAFTS_PATH, "GET")).json()) as { drafts: { id: number; body: string; board: string | null; author: string | null }[]; max: number };
+  const list = await (await send(s, SHARED_DRAFTS_PATH, "GET")).json<{ drafts: { id: number; body: string; board: string | null; author: string | null }[]; max: number }>();
   assert.equal(list.max, MAX_SHARED_DRAFTS);
   assert.deepEqual(list.drafts.map((d) => [d.id, d.body, d.board, d.author]), [[id, "first draft", "general", "sdstaff"]]);
   assert.equal((await send(s, `${SHARED_DRAFTS_PATH}/${id}`, "PUT", { body: "second draft" })).status, 200);
-  const edited = (await (await send(s, SHARED_DRAFTS_PATH, "GET")).json()) as { drafts: { body: string; board: string | null }[] };
+  const edited = await (await send(s, SHARED_DRAFTS_PATH, "GET")).json<{ drafts: { body: string; board: string | null }[] }>();
   assert.deepEqual([edited.drafts[0]?.body, edited.drafts[0]?.board], ["second draft", null]);
   assert.equal((await send(s, `${SHARED_DRAFTS_PATH}/${id}`, "DELETE")).status, 200);
   assert.equal((await send(s, `${SHARED_DRAFTS_PATH}/${id}`, "DELETE")).status, 404);

@@ -31,7 +31,7 @@ import { call, forgeSession, now, seedBan, seedUser, type ForgedSession } from "
 type Body = {
   id: number; message: { mine: boolean }; messages: { body: string }[]; dmUnread: number; bellUnread: number;
 };
-const json = async (res: Response) => (await res.json()) as Body;
+const json = async (res: Response) => await res.json<Body>();
 const NAMES = ["alice", "bob", "carol", "dave"] as const;
 type Name = (typeof NAMES)[number];
 let env: TestEnv;

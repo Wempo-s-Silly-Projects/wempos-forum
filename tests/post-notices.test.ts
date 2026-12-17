@@ -57,7 +57,7 @@ async function setup({ on = true } = {}) {
 async function detail(env: TestEnv, postId: number, who: Person | null = null): Promise<PostDetail> {
   const res = await call(env, "/api/posts/" + postId, who ? { session: who.session } : {});
   assert.equal(res.status, 200);
-  return (await res.json()) as PostDetail;
+  return await res.json<PostDetail>();
 }
 
 test("noticeFor: custom always shows; automatic only to signed-in non-authors on young posts", () => {
@@ -190,7 +190,7 @@ test("end to end: a member's first real post gets its new_user notice", async ()
   const member = await person(env);
   const res = await call(env, "/api/posts", { method: "POST", session: member.session, body: { body: "hi everyone!", board: "general" } });
   assert.equal(res.status, 201);
-  const { id } = (await res.json()) as { id: number };
+  const { id } = await res.json<{ id: number }>();
   await new Promise((resolve) => setTimeout(resolve, 20));
   assert.equal(JSON.parse(noticeValue(env, Number(id))).type, "new_user");
 });

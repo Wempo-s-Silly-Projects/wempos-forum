@@ -45,7 +45,7 @@ type Body = {
   skipped: Skipped[]; code?: string; already?: boolean; pendingReview?: boolean; banHours?: number;
   stillHeld: { holds: { id: number; holderId: number }[] }[];
 };
-const json = async (res: Response) => (await res.json()) as Body;
+const json = async (res: Response) => await res.json<Body>();
 const one = (row: Row | undefined, what: string): Row => row ?? assert.fail(what);
 
 beforeEach(async () => {

@@ -50,7 +50,7 @@ const send = (s: Seeded, path: string, method: string, body?: unknown, session: 
 const make = async (s: Seeded, name = "my script", scopes: string[] = ["whoami", "unread"], session: ForgedSession = s.member): Promise<Made> => {
   const res = await send(s, API_KEYS_PATH, "POST", { name, scopes }, session);
   assert.equal(res.status, 201);
-  return (await res.json()) as Made;
+  return await res.json<Made>();
 };
 const bearer = (s: Seeded, path: string, token: string | null, method = "GET"): Promise<Response> =>
   call(s.env, path, { method, headers: token === null ? {} : { Authorization: "Bearer " + token } });
@@ -80,7 +80,7 @@ test("a key is shown once and only its digest is stored", async () => {
   assert.equal(made.token, "wk_" + made.prefix + made.token.slice(3 + made.prefix.length));
   const dump = JSON.stringify(s.env.__sqlite.prepare("SELECT * FROM api_keys").all());
   assert.equal(dump.includes(made.token), false);
-  const list = (await (await send(s, API_KEYS_PATH, "GET")).json()) as { keys: { id: number; name: string; prefix: string; scopes: string[]; lastUsedAt: string | null }[]; max: number; scopes: string[] };
+  const list = await (await send(s, API_KEYS_PATH, "GET")).json<{ keys: { id: number; name: string; prefix: string; scopes: string[]; lastUsedAt: string | null }[]; max: number; scopes: string[] }>();
   assert.equal(list.max, MAX_KEYS_PER_USER);
   assert.deepEqual(list.scopes, [...KEY_SCOPES]);
   assert.deepEqual(list.keys.map((k) => [k.id, k.name, k.prefix, k.lastUsedAt]), [[made.id, "laptop", made.prefix, null]]);
@@ -105,7 +105,7 @@ test("a key answers whoami and unread, and remembers when it was used", async ()
   assert.deepEqual(await who.json(), { id: s.memberId, username: "akmember", role: "member", scopes: ["whoami", "unread"] });
   const unread = await bearer(s, "/api/key/unread", made.token);
   assert.equal(unread.status, 200);
-  assert.equal(typeof ((await unread.json()) as { unread: number }).unread, "number");
+  assert.equal(typeof (await unread.json<{ unread: number }>()).unread, "number");
   const used = s.env.__sqlite.prepare("SELECT last_used_at FROM api_keys WHERE id = ?").get(made.id) as { last_used_at: number | null };
   assert.ok((used.last_used_at ?? 0) > 0);
 });
