@@ -112,8 +112,8 @@ committed or deployed. (`pnpm vendor:fetch` runs it on its own.)
 | [@formkit/auto-animate](https://www.jsdelivr.com/package/npm/@formkit/auto-animate?version=0.10.3) | 0.10.3 | MIT | `auto-animate.js` |
 | [@google/model-viewer](https://www.jsdelivr.com/package/npm/@google/model-viewer?version=4.4.0) | 4.4.0 | Apache-2.0 AND BSD-3-Clause AND MIT | `model-viewer.min.js` |
 | [@melloware/coloris](https://www.jsdelivr.com/package/npm/@melloware/coloris?version=0.26.0) | 0.26.0 | MIT | `coloris.min.css` |
-| [@melloware/coloris](https://www.jsdelivr.com/package/npm/@melloware/coloris?version=0.25.2) | 0.25.2 | MIT | `coloris.min.js` |
-| [@simplewebauthn/browser](https://www.jsdelivr.com/package/npm/@simplewebauthn/browser?version=14.0.0) | 14.0.0 | MIT | `simplewebauthn-browser/` (20 files) |
+| [@melloware/coloris](https://www.jsdelivr.com/package/npm/@melloware/coloris?version=0.26.0) | 0.26.0 | MIT | `coloris.min.js` |
+| [@simplewebauthn/browser](https://www.jsdelivr.com/package/npm/@simplewebauthn/browser?version=14.2.0) | 14.2.0 | MIT | `simplewebauthn-browser/` (20 files) |
 | [@zxcvbn-ts/core](https://www.jsdelivr.com/package/npm/@zxcvbn-ts/core?version=4.3.0) | 4.3.0 | MIT AND ODC-By-1.0 AND CC-BY-4.0 | `zxcvbn-ts/core.js` |
 | [@zxcvbn-ts/language-common](https://www.jsdelivr.com/package/npm/@zxcvbn-ts/language-common?version=4.2.0) | 4.2.0 | MIT AND ODC-By-1.0 AND CC-BY-4.0 | `zxcvbn-ts/language-common.js` |
 | [@zxcvbn-ts/language-en](https://www.jsdelivr.com/package/npm/@zxcvbn-ts/language-en?version=4.1.2) | 4.1.2 | MIT AND ODC-By-1.0 AND CC-BY-4.0 | `zxcvbn-ts/language-en.js` |
@@ -154,10 +154,10 @@ committed or deployed. (`pnpm vendor:fetch` runs it on its own.)
 | [signature_pad](https://www.jsdelivr.com/package/npm/signature_pad?version=5.1.9) | 5.1.9 | MIT | `signature_pad.umd.min.js` |
 | [splitting](https://www.jsdelivr.com/package/npm/splitting?version=1.1.0) | 1.1.0 | MIT | `splitting.min.js` |
 | [svg-pan-zoom](https://www.jsdelivr.com/package/npm/svg-pan-zoom?version=3.6.2) | 3.6.2 | BSD-2-Clause | `svg-pan-zoom.min.js` |
-| [tablesort](https://www.jsdelivr.com/package/npm/tablesort?version=5.7.1) | 5.7.1 | MIT | `tablesort.min.js`, `tablesort.number.min.js` |
+| [tablesort](https://www.jsdelivr.com/package/npm/tablesort?version=5.8.0) | 5.8.0 | MIT | `tablesort.min.js`, `tablesort.number.min.js` |
 | [text-field-edit](https://www.jsdelivr.com/package/npm/text-field-edit?version=4.1.1) | 4.1.1 | MIT | `text-field-edit.js` |
 | [tinykeys](https://www.jsdelivr.com/package/npm/tinykeys?version=4.0.1) | 4.0.1 | MIT | `tinykeys.js` |
-| [tldts](https://www.jsdelivr.com/package/npm/tldts?version=7.5.5) | 7.5.5 | MIT | `tldts/index.esm.min.js` |
+| [tldts](https://www.jsdelivr.com/package/npm/tldts?version=7.6.9) | 7.6.9 | MIT | `tldts/index.esm.min.js` |
 | [turndown](https://www.jsdelivr.com/package/npm/turndown?version=7.2.5) | 7.2.5 | MIT | `turndown.js` |
 | [typeit](https://www.jsdelivr.com/package/npm/typeit?version=8.8.7) | 8.8.7 | GPL-3.0-only | `typeit.umd.js` |
 | [vanilla-tilt](https://www.jsdelivr.com/package/npm/vanilla-tilt?version=1.8.1) | 1.8.1 | MIT | `vanilla-tilt.min.js` |

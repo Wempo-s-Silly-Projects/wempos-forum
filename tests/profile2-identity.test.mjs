@@ -49,7 +49,7 @@ const sha256 = (path) => createHash("sha256").update(readFileSync(new URL(path, 
 const VENDORED = {
   "public/js/vendor/colord.mjs": "6a611b2019de34bd22f86207aec82a6f2ef946ba65553fad5d1fa30b12cc8c45",
   "public/js/vendor/colord-a11y.mjs": "9cddcbce4c7aa8f1900935429dcfa27b1210499eb4a4ba34c8bab1f014a71d50",
-  "public/js/vendor/coloris.min.js": "3dd0ceac1a89ecf2840aee1fa4cb9667e49c19498ca17cc379d9deb359961bca",
+  "public/js/vendor/coloris.min.js": "b02be341f56cd7a6fbceb5d2d8e6ba7708524e7f08cc47a2f6d38dc29e89f380",
   "public/js/vendor/coloris.min.css": "b5e003381340500620df07a09b982abbfe1a848f9ca7efc4f3b3d91f89b9d83d",
   "public/js/vendor/minidenticons.js": "3808f40f07c6a275b6437753739285eb8f58eba0a917d5873b0bf5a565a272e9",
   "public/js/vendor/cropper.esm.js": "e72099d275b7e4becb14eac76cc22f596f24292b7d3bbf54b8d7a53c9d7fcc73",
