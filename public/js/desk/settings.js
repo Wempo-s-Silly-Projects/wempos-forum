@@ -30,6 +30,7 @@ import { createInviteCodesPanel } from "./invite-codes.js";
 import { createPermalinksPanel } from "./permalinks.js";
 import { createScreenedUrlsPanel } from "./screened-urls.js";
 import { createCannedRepliesPanel } from "./canned-replies.js";
+import { createBoardTemplatesPanel } from "./board-templates.js";
 import { createDsaReportsPanel } from "./dsa-reports.js";
 
 const ALL = "all";
@@ -125,6 +126,8 @@ function settingRow(document, row, rows, onSave, request = api) {
   if (row.key === "screened-urls" && row.value === true) item.append(createScreenedUrlsPanel(document, request));
   // canned replies (C6): the library lives right under the switch.
   if (row.key === "discourse-templates" && row.value === true) item.append(createCannedRepliesPanel(document, request));
+  // post templates (A12): one box per board under the switch.
+  if (row.key === "topic-templates" && row.value === true) item.append(createBoardTemplatesPanel(document, request));
   // illegal-content reports (F9): the staff-only audit trail under the switch.
   if (row.key === "dsa-reporting" && row.value === true) item.append(createDsaReportsPanel(document, request));
   if (row.deps?.length) {

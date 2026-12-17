@@ -5275,6 +5275,11 @@ form[data-form] .form-field textarea[name="body"] {
 .canned-replies-item span { overflow: hidden; font-size: 0.85rem; white-space: nowrap; text-overflow: ellipsis; }
 .canned-replies-form textarea { width: 100%; font: inherit; }
 .canned-replies-body { max-height: 8rem; margin: 0.25rem 0 0; overflow: auto; font-size: 0.85rem; white-space: pre-wrap; }
+.board-template-reset { align-self: flex-start; margin: 0.25rem 0; font-size: 0.85rem; }
+.board-templates-list { display: grid; gap: 0.75rem; }
+.board-templates-row { display: grid; gap: 0.25rem; }
+.board-templates-row textarea { width: 100%; font: inherit; }
+.board-templates-row .button { justify-self: start; }
 
 /* Link posts (Discourse-parity A11): the post's outside link as a host chip. */
 .featured-link {

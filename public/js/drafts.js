@@ -249,7 +249,11 @@ export function attachDraftAutosave(form, textarea, key, storage = browserStorag
   textarea.addEventListener("input", () => {
     clearTimeout(timer);
     timer = setTimeout(() => {
-      if (form.dataset.draftKey) saveDraft(storage, key, textarea.value);
+      if (!form.dataset.draftKey) return;
+      // A board's post template that nobody edited yet isn't a draft
+      // (board-templates.js keeps it on dataset.untouchedText).
+      if (form.dataset.untouchedText && textarea.value === form.dataset.untouchedText) clearDraft(storage, key);
+      else saveDraft(storage, key, textarea.value);
     }, DRAFT_SAVE_DELAY_MS);
   });
   return restored;

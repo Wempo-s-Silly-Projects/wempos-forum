@@ -50,6 +50,7 @@ import { attachPollHelpers, duplicatePollSlots, refreshPollHelpers } from "../po
 import { createCapsGuard } from "../caps-guard.js";
 import { createComposerToolbar } from "../composer-toolbar.js";
 import { cannedRepliesAllowed } from "../canned-replies.js";
+import { attachBoardTemplates } from "../board-templates.js";
 import { vendorIcon } from "../icons.js";
 import { attachRichPaste } from "../rich-paste.js";
 import { attachAutogrow } from "../autogrow.js";
@@ -96,6 +97,9 @@ function createComposer(name, label, buttonLabel, postID = null,
   // Every insertion goes through field-edit.js, so Ctrl/Cmd+Z undoes it.
   bodyField.insertAdjacentElement("beforebegin", createComposerToolbar(bodyField, document,
     { cannedReplies: cannedRepliesAllowed(state.currentUser, document) }));
+  // Post templates (A12): a board's starting text fills an empty new-post
+  // body (module topic-templates; replies never get one).
+  if (name === "post-create") attachBoardTemplates(form, bodyField, document);
   attachRichPaste(bodyField);
   attachAutogrow(bodyField);
   // @mention autocomplete (wave 2026-11-21): suggestions from /api/search.

@@ -186,6 +186,15 @@ export const MODULES = Object.freeze([
     descriptionKey: "modules.desc.cannedReplies", default: MODULE_OFF, client: true, optIn: true,
     paths: Object.freeze(["/api/canned-replies", "/api/canned-replies/", "/api/admin/canned-replies"]),
   }),
+  // Discourse's per-category topic template (A12, core in Discourse): an
+  // admin-set starting text per board that fills an empty new-post composer
+  // (api/board-templates.ts, public/js/board-templates.js). Text only; form
+  // templates are a later module.
+  entry({
+    id: "topic-templates", category: "posting", labelKey: "modules.label.boardTemplates",
+    descriptionKey: "modules.desc.boardTemplates", default: MODULE_OFF, client: true, optIn: true,
+    paths: Object.freeze(["/api/board-templates", "/api/admin/board-templates"]),
+  }),
   // Discourse's discourse-cakeday plugin (C9): a 🎂 on join anniversaries
   // (public/js/cakeday.js; the post payload carries author.cakeday).
   entry({

@@ -173,6 +173,7 @@ const NOT_A_SPOILER_SURFACE = new Map([
   ["public/js/mention-picker.js:caret", "composer caret arithmetic, not a preview"],
   ["public/js/mention-picker.js:start", "composer caret arithmetic, not a preview"],
   ["public/js/profile-extras.js:THREAD_EXCERPT_MAX", "masked one line above (maskSpoilers before the cut)"],
+  ["public/js/board-templates.js:MAX_BOARD_TEMPLATE", "a cap on the admin-set template going INTO the composer, not an excerpt of anyone's post"],
   ["public/js/canned-replies.js:CANNED_PREVIEW_CHARS", "masked one line above (maskSpoilers before the cut)"],
   ["public/js/quotes.js:limit", "input arrives pre-masked (render.js quoteSnippet)"],
   ["api/client-errors.ts:2000", "client error stack clamp (diagnostics, not a post body)"],
