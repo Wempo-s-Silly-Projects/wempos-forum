@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 2026-11-21-17 F1: spoiler-path audit. Every place post/reply/wall text
 // is shown OUTSIDE the full renderer is walked here with a body whose spoiler
 // sits right on the 80-char cut, so a path that masks after cutting (or not
@@ -28,8 +27,8 @@ import { test, before } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { makeEnv } from "./helpers/d1.ts";
-import { call, forgeSession, now, seedPost, seedUser, sha256 } from "./helpers/seed.ts";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
+import { call, forgeSession, now, seedPost, seedUser, sha256, type ForgedSession } from "./helpers/seed.ts";
 import { makeFakeDocument, findByClass } from "./helpers/fake-dom.ts";
 import { maskedExcerpt } from "#client/markdown.js";
 import { maskSpoilers as serverMask, maskedExcerpt as serverExcerpt } from "../api/core/spoilers.ts";
@@ -41,7 +40,7 @@ import { threadExcerpt } from "#client/profile-extras.js";
 import { notificationPreview } from "#client/notifications.js";
 
 const ROOT = new URL("../", import.meta.url).pathname;
-const read = (path) => readFileSync(join(ROOT, path), "utf8");
+const read = (path: string) => readFileSync(join(ROOT, path), "utf8");
 const SECRET = /he di|dies/;
 // 70 chars of lead-in put the opener inside the 80-char cut and the closer
 // beyond it — the exact shape that leaked through v4.21 previews.
@@ -49,11 +48,11 @@ const SPLIT_BODY = "x".repeat(70) + " ||he dies at the end||";
 const TITLE_BODY = "The twist: ||he dies||\n\nmore text";
 const TOKEN = "wave17-agent-token-0123456789";
 
-let env;
-let session;
-let rootId;
-let titleRootId;
-let replyId;
+let env: TestEnv;
+let session: ForgedSession;
+let rootId = 0;
+let titleRootId = 0;
+let replyId = 0;
 
 before(async () => {
   env = makeEnv({ AGENT_TOKENS: JSON.stringify({ [sha256(TOKEN)]: "WemposClaude" }) });
@@ -72,25 +71,25 @@ before(async () => {
   session = forgeSession(db, botId);
 });
 
-async function mcpTool(name, args) {
+async function mcpTool(name: string, args: Record<string, unknown>): Promise<string> {
   const response = await call(env, "/mcp", {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: "Bearer " + TOKEN },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }),
   });
-  const json = await response.json();
+  const json = (await response.json()) as { result?: { content: { text: string }[] } };
   assert.ok(json.result, name + " answered: " + JSON.stringify(json));
-  return json.result.content[0].text;
+  return json.result.content[0]?.text ?? "";
 }
 
-const markdown = async (path) =>
+const markdown = async (path: string) =>
   (await call(env, path, { headers: { Accept: "text/markdown" } })).text();
 
 // The audit list (server). Each entry returns what a reader of that path sees.
 const SERVER_PATHS = {
   // Root bodies ride raw for the full renderer; the snippets are previews.
   "feed reply snippets (GET /api/posts)": async () => JSON.stringify(
-    (await (await call(env, "/api/posts")).json()).posts.flatMap((post) => post.latestReplies)),
+    ((await (await call(env, "/api/posts")).json()) as { posts: { latestReplies: unknown }[] }).posts.flatMap((post) => post.latestReplies)),
   "notification previews (GET /api/me/notifications)": async () =>
     (await call(env, "/api/me/notifications", { session })).text(),
   "MCP search_posts": () => mcpTool("search_posts", { query: "twist" }),
@@ -119,9 +118,9 @@ test("markdown and MCP still carry the non-spoiler words", async () => {
 });
 
 test("masking is output-only: the stored bodies are untouched", () => {
-  const stored = env.__sqlite.prepare("SELECT body FROM posts WHERE id = ?").get(replyId).body;
+  const stored = env.__sqlite.prepare("SELECT body FROM posts WHERE id = ?").get(replyId)?.body;
   assert.equal(stored, SPLIT_BODY);
-  const archived = env.__sqlite.prepare("SELECT body FROM post_archive WHERE original_post_id = 999").get().body;
+  const archived = env.__sqlite.prepare("SELECT body FROM post_archive WHERE original_post_id = 999").get()?.body;
   assert.equal(archived, SPLIT_BODY);
 });
 
@@ -196,7 +195,7 @@ const NOT_A_SPOILER_SURFACE = new Map([
 
 const EXCERPT_LINE = /\b(?:body|snippet|preview|excerpt|reply_body|message|text|firstLine|flat)\b[^\n;]*\.slice\(0,\s*([A-Z_0-9]+)/i;
 
-function sourceFiles(dir) {
+function sourceFiles(dir: string): string[] {
   return readdirSync(join(ROOT, dir)).flatMap((name) => {
     const rel = dir + "/" + name;
     if (name === "vendor") return [];
@@ -206,7 +205,7 @@ function sourceFiles(dir) {
 }
 
 test("every body excerpt in api/ and public/js masks spoilers first (or is allow-listed)", () => {
-  const offenders = [];
+  const offenders: string[] = [];
   for (const file of [...sourceFiles("api"), ...sourceFiles("public/js")]) {
     read(file).split("\n").forEach((line, i) => {
       const match = EXCERPT_LINE.exec(line);

@@ -18,23 +18,22 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wempo Chat account linking, the forum's half: /api/chat-link/start hands a
 // signed-in member a one-time code (via a redirect to the chat), and
 // /api/chat-link/redeem trades it, server to server, for who they are.
 import { test, before } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { makeEnv } from "./helpers/d1.ts";
-import { call, forgeSession, seedBan, seedUser } from "./helpers/seed.ts";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
+import { call, forgeSession, seedBan, seedUser, type ForgedSession } from "./helpers/seed.ts";
 import { ACCOUNTS_V2_DEADLINE } from "../api/core/accounts-v2.ts";
 
 const CHAT = "https://chat.example";
 const TOKEN = "chat-link-token-for-tests-0123456789";
 const STATE = "state-state-state-state-0001";
-let env;
-let aliceId;
-let alice;
+let env: TestEnv;
+let aliceId = 0;
+let alice: ForgedSession;
 
 before(async () => {
   env = makeEnv({ CHAT_ORIGIN: CHAT, CHAT_LINK_TOKEN: TOKEN });
@@ -42,19 +41,19 @@ before(async () => {
   alice = forgeSession(env.__sqlite, aliceId);
 });
 
-const start = (state, session, targetEnv = env) =>
+const start = (state: string, session: ForgedSession | null, targetEnv: TestEnv = env) =>
   call(targetEnv, "/api/chat-link/start?state=" + state, { session });
-const redeem = (body, token = TOKEN, targetEnv = env) =>
+const redeem = (body: unknown, token: string | null = TOKEN, targetEnv: TestEnv = env) =>
   call(targetEnv, "/api/chat-link/redeem", { method: "POST", body, headers: token === null ? {} : { "X-Chat-Link-Token": token } });
 
-async function codeFor(state, session = alice, targetEnv = env) {
+async function codeFor(state: string, session: ForgedSession = alice, targetEnv: TestEnv = env): Promise<string> {
   const response = await start(state, session, targetEnv);
   assert.equal(response.status, 302);
-  const location = new URL(response.headers.get("Location"));
+  const location = new URL(response.headers.get("Location") ?? assert.fail("no Location header"));
   assert.equal(location.origin + location.pathname, CHAT + "/api/link/forum/callback");
   assert.equal(location.searchParams.get("state"), state);
   assert.equal(response.headers.get("Cache-Control"), "no-store");
-  return location.searchParams.get("code");
+  return location.searchParams.get("code") ?? assert.fail("no code in the callback");
 }
 
 test("start: a signed-in member is sent to the chat with a code, and redeem says who they are", async () => {
@@ -91,9 +90,9 @@ test("redeem: the shared token is the whole gate", async () => {
 });
 
 test("start: signed out, banned or a bad state never mints a code", async () => {
-  const count = () => env.__sqlite.prepare("SELECT COUNT(*) AS n FROM chat_link_codes").get().n;
+  const count = () => env.__sqlite.prepare("SELECT COUNT(*) AS n FROM chat_link_codes").get()?.n;
   const before = count();
-  const signedOut = await start(STATE, undefined);
+  const signedOut = await start(STATE, null);
   assert.equal(signedOut.status, 302);
   assert.equal(signedOut.headers.get("Location"), CHAT + "/?link=forum_signed_out");
   const bannedId = await seedUser(env.__sqlite, { username: "Banned" });
@@ -101,7 +100,7 @@ test("start: signed out, banned or a bad state never mints a code", async () => 
   const banned = await start(STATE, forgeSession(env.__sqlite, bannedId));
   assert.equal(banned.headers.get("Location"), CHAT + "/?link=forum_refused");
   assert.equal((await start("short", alice)).status, 400);
-  assert.equal((await start(STATE, alice, { ...env, CHAT_ORIGIN: undefined })).status, 503);
+  assert.equal((await start(STATE, alice, { ...env, CHAT_ORIGIN: undefined } as unknown as TestEnv)).status, 503);
   assert.equal(count(), before);
 });
 
@@ -125,8 +124,8 @@ test("start: after the Accounts v2 deadline a legacy account is refused, an upgr
 });
 
 test("start works for a signed-out browser under the Anubis API gate (it redirects, no 401)", async () => {
-  const gated = { ...env, CAPTCHA: "anubis" };
-  const response = await start(STATE, undefined, gated);
+  const gated = { ...env, CAPTCHA: "anubis" as const };
+  const response = await start(STATE, null, gated);
   assert.equal(response.status, 302);
 });
 

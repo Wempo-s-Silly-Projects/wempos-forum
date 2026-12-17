@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Batch K item 2: composer drafts move from localStorage to IndexedDB (the
 // vendored idb-keyval) behind a Storage-shaped mirror, so every existing
 // helper keeps its synchronous contract. A one-time migration moves old
@@ -33,35 +32,35 @@ import {
 } from "#client/drafts.js";
 import * as constants from "../constants.ts";
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
-function fakeIdb(seed = []) {
-  const map = new Map(seed);
-  const log = [];
+function fakeIdb(seed: [string, string][] = []) {
+  const map = new Map<string, string>(seed);
+  const log: string[][] = [];
   return {
     map,
     log,
     entries: async () => [...map.entries()],
-    set: async (key, value) => { log.push(["set", key]); map.set(key, value); },
-    del: async (key) => { log.push(["del", key]); map.delete(key); },
+    set: async (key: string, value: string) => { log.push(["set", key]); map.set(key, value); },
+    del: async (key: string) => { log.push(["del", key]); map.delete(key); },
     clear: async () => { log.push(["clear"]); map.clear(); },
   };
 }
 
-function fakeLocalStorage(seed = []) {
-  const map = new Map(seed);
+function fakeLocalStorage(seed: [string, string][] = []) {
+  const map = new Map<string, string>(seed);
   return {
     map,
     get length() { return map.size; },
-    key: (index) => [...map.keys()][index] ?? null,
-    getItem: (key) => (map.has(key) ? map.get(key) : null),
-    setItem: (key, value) => map.set(key, String(value)),
-    removeItem: (key) => map.delete(key),
+    key: (index: number) => [...map.keys()][index] ?? null,
+    getItem: (key: string) => map.get(key) ?? null,
+    setItem: (key: string, value: unknown) => map.set(key, String(value)),
+    removeItem: (key: string) => map.delete(key),
   };
 }
 
 const settle = () => new Promise((resolve) => setImmediate(resolve));
-const entry = (body, savedAt = Date.now()) => JSON.stringify({ body, savedAt });
+const entry = (body: string, savedAt = Date.now()) => JSON.stringify({ body, savedAt });
 
 test("the hydrate timeout is a named cap mirrored in constants.ts", () => {
   assert.equal(DRAFT_HYDRATE_TIMEOUT_MS, constants.DRAFT_HYDRATE_TIMEOUT_MS);
@@ -73,7 +72,7 @@ test("hydrate loads saved drafts from IndexedDB into the synchronous mirror", as
   const idb = fakeIdb([[key, entry("hello from idb")], ["not-a-draft", "x"]]);
   const store = createDraftStore({ idb, legacy: fakeLocalStorage() });
   await store.hydrate();
-  assert.equal(loadDraftEntry(store, key).body, "hello from idb");
+  assert.equal(loadDraftEntry(store, key)?.body, "hello from idb");
   assert.equal(store.getItem("not-a-draft"), null, "only forum-draft: keys are mirrored");
   assert.equal(store.length, 1);
   assert.equal(store.key(0), key);
@@ -90,12 +89,12 @@ test("one-time migration moves localStorage drafts into IndexedDB and leaves oth
   const idb = fakeIdb([[kept, entry("newer idb copy")]]);
   const store = createDraftStore({ idb, legacy });
   await store.hydrate();
-  assert.equal(JSON.parse(idb.map.get(moved)).body, "old local draft");
-  assert.equal(JSON.parse(idb.map.get(kept)).body, "newer idb copy", "an IndexedDB copy wins over the legacy one");
+  assert.equal(JSON.parse(idb.map.get(moved) ?? "null").body, "old local draft");
+  assert.equal(JSON.parse(idb.map.get(kept) ?? "null").body, "newer idb copy", "an IndexedDB copy wins over the legacy one");
   assert.equal(legacy.getItem(moved), null);
   assert.equal(legacy.getItem(kept), null);
   assert.equal(legacy.getItem("forum-theme"), "dark");
-  assert.equal(loadDraftEntry(store, moved).body, "old local draft");
+  assert.equal(loadDraftEntry(store, moved)?.body, "old local draft");
   const second = createDraftStore({ idb, legacy });
   await second.hydrate();
   assert.equal([...legacy.map.keys()].filter((name) => name.startsWith(DRAFT_PREFIX)).length, 0);
@@ -108,7 +107,7 @@ test("saves write through to IndexedDB; empty bodies delete", async () => {
   const key = draftKey("reply", 5, null, 9);
   saveDraft(store, key, "typed text");
   await settle();
-  assert.equal(JSON.parse(idb.map.get(key)).body, "typed text");
+  assert.equal(JSON.parse(idb.map.get(key) ?? "null").body, "typed text");
   saveDraft(store, key, "   ");
   await settle();
   assert.equal(idb.map.has(key), false);
@@ -143,7 +142,7 @@ test("IndexedDB failures never break the composer: the mirror keeps working", as
   const key = draftKey("reply", 2);
   saveDraft(store, key, "still typed");
   await settle();
-  assert.equal(loadDraftEntry(store, key).body, "still typed");
+  assert.equal(loadDraftEntry(store, key)?.body, "still typed");
   await clearAllDrafts(store);
   assert.equal(store.length, 0);
 });

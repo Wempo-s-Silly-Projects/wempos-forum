@@ -18,32 +18,34 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Composer nudges (Discourse-parity A25): off-by-default module. Pins
 // Discourse's GHSA-4fx9-5m29-83p4 (composer messages leaking posts the
 // replier can't see) and GHSA-c5h6-6gg5-84fh (a composer message as XSS).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makeEnv } from "./helpers/d1.ts";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedBan, seedPost, seedUser } from "./helpers/seed.ts";
 import { makeFakeDocument } from "./helpers/fake-dom.ts";
 import { findComposerMessage } from "../api/composer-messages.ts";
 import { attachComposerMessages, composerMessagesPath, createComposerMessage, messageText } from "#client/composer-messages.js";
 
 let counter = 0;
-async function person(env, role = "member") {
+async function person(env: TestEnv, role = "member") {
   counter += 1;
   const id = await seedUser(env.__sqlite, { username: "cm" + role.slice(0, 3) + counter, role });
   return { id, session: forgeSession(env.__sqlite, id) };
 }
-const setSetting = (env, owner, key, value) =>
+type Person = Awaited<ReturnType<typeof person>>;
+const setSetting = (env: TestEnv, owner: Person, key: string, value: unknown) =>
   call(env, "/api/admin/settings", { method: "PUT", session: owner.session, body: { key, value } });
-const ask = (env, who, postId) => call(env, "/api/composer-messages?postId=" + postId, { session: who?.session });
-const post = (env, author, parentId = null) => seedPost(env.__sqlite, { authorId: author.id, body: "hi", parentId });
-const report = (env, postId, reporter) => env.__sqlite
+const ask = (env: TestEnv, who: Person | null, postId: number | string) =>
+  call(env, "/api/composer-messages?postId=" + postId, { session: who?.session ?? null });
+const post = (env: TestEnv, author: Person, parentId: number | null = null) => seedPost(env.__sqlite, { authorId: author.id, body: "hi", parentId });
+const report = (env: TestEnv, postId: number, reporter: Person) => env.__sqlite
   .prepare("INSERT INTO reports (post_id, reporter_id, reason, status, created_at) VALUES (?, ?, 'mean', 'open', 0)")
   .run(postId, reporter.id);
-const find = (env, viewer, postId) => findComposerMessage(env, { id: viewer.id, role: "member" }, postId);
+const find = (env: TestEnv, viewer: Person, postId: number) =>
+  findComposerMessage(env, { id: viewer.id, role: "member" } as Parameters<typeof findComposerMessage>[1], postId);
 
 async function setup({ on = true } = {}) {
   const env = makeEnv({ CAPTCHA: "off" });
@@ -53,7 +55,7 @@ async function setup({ on = true } = {}) {
 }
 
 // A post where viewer's last three replies each came right after partner's.
-async function backAndForth(env, { people = true } = {}) {
+async function backAndForth(env: TestEnv, { people = true } = {}) {
   const author = await person(env); const viewer = await person(env); const partner = await person(env);
   const root = post(env, author);
   if (people) for (let i = 0; i < 3; i += 1) post(env, await person(env), root);
@@ -114,7 +116,7 @@ test("get a room: names the partner once, through the HTTP route too", async () 
   const { root, viewer, partner } = await backAndForth(env);
   const res = await ask(env, viewer, root);
   assert.equal(res.status, 200);
-  const username = env.__sqlite.prepare("SELECT username FROM users WHERE id = ?").get(partner.id).username;
+  const username = env.__sqlite.prepare("SELECT username FROM users WHERE id = ?").get(partner.id)?.username;
   assert.deepEqual(await res.json(), { message: { id: "get_a_room", username } });
   assert.equal(await find(env, viewer, root), null, "once per post");
 });
@@ -185,15 +187,15 @@ test("client: asks once on the first keystroke and puts the hint above the form"
   const form = doc.createElement("form");
   const field = doc.createElement("textarea");
   form.append(field); panel.append(form);
-  const asked = [];
-  const done = attachComposerMessages({ panel, postId: 7, doc, fetcher: async (path) => { asked.push(path); return { message: { id: "dominating_topic" } }; } });
+  const asked: string[] = [];
+  const done = attachComposerMessages({ panel, postId: 7, doc, fetcher: async (path: string) => { asked.push(path); return { message: { id: "dominating_topic" } }; } });
   assert.equal(asked.length, 0, "nothing until typing starts");
   await field.fire("input"); await field.fire("input");
   await done;
   assert.deepEqual(asked, ["/api/composer-messages?postId=7"]);
   const notice = panel.querySelector(".composer-message");
   assert.ok(notice);
-  await notice.querySelector("button").fire("click");
+  await (notice.querySelector("button") ?? assert.fail("no dismiss button")).fire("click");
   assert.equal(panel.querySelector(".composer-message"), null);
 });
 

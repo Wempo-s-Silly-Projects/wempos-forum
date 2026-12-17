@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // v5.57 security review of v5.53-v5.56 (docs/security-reviews/2026-11-22-v5.53-v5.56.md).
 // Pins that lock verified behaviour: the v5.55 menus never hand a staff tool
 // to a guest, member or author (admin and owner both get it); the thread page
@@ -29,21 +28,22 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { makeEnv } from "./helpers/d1.ts";
-import { call, forgeSession, now, seedPost, seedUser, sha256 } from "./helpers/seed.ts";
-import { makeFakeDocument } from "./helpers/fake-dom.ts";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
+import { call, forgeSession, now, seedPost, seedUser, sha256, type ForgedSession } from "./helpers/seed.ts";
+import { asFake, makeFakeDocument, toDom, type FakeNode } from "./helpers/fake-dom.ts";
+import { defaultGlobal } from "./helpers/globals.ts";
 import { SLOW_MODE_CHECK_SQL, SLOW_MODE_REFUSAL } from "../api/admin-tools.ts";
 import { D1_MAX_BOUND_PARAMS, REPLY_BUMP_SQL } from "../constants.ts";
 
 // Read aloud only renders where a speech engine exists.
-globalThis.speechSynthesis ??= { speak() {}, cancel() {}, getVoices: () => [] };
-globalThis.SpeechSynthesisUtterance ??= function Utterance() {};
+defaultGlobal("speechSynthesis", { speak() {}, cancel() {}, getVoices: () => [] });
+defaultGlobal("SpeechSynthesisUtterance", function Utterance() {});
 
 const { createPostCard } = await import("#client/render.js");
 const { createSlowModeForm } = await import("#client/slow-mode.js");
 const { organizeThreadActions } = await import("#client/thread-actions.js");
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const doc = makeFakeDocument();
 const STAFF_ACTIONS = Object.freeze([
   "thread-pin", "thread-unpin", "thread-lock", "thread-unlock", "suggestion-status",
@@ -61,8 +61,8 @@ function rootPost(overrides = {}) {
 
 // By dataset, not a [data-action=...] selector: the fake DOM's attribute
 // selectors do not see dataset writes, so such a query always finds nothing.
-const staffNodes = (card) =>
-  Array.from(card.querySelectorAll("button")).filter((node) => STAFF_ACTIONS.includes(node.dataset.action));
+const staffNodes = (card: FakeNode) =>
+  Array.from(card.querySelectorAll("button")).filter((node) => (STAFF_ACTIONS as readonly unknown[]).includes(node.dataset.action));
 
 // ---------------------------------------------------------------- reorg
 
@@ -72,16 +72,16 @@ test("v5.55 menus: guests, members and the author never get a Staff menu or a st
       ["guest", null],
       ["member", { id: 3, username: "bob", role: "member" }],
       ["author", { id: 9, username: "alice", role: null }],
-    ]) {
-      const card = createPostCard(rootPost({ board }), doc, viewer);
-      organizeThreadActions(doc, card, { postId: 12 });
+    ] as [string, Parameters<typeof createPostCard>[2]][]) {
+      const card = asFake(createPostCard(rootPost({ board }), doc, viewer));
+      organizeThreadActions(doc, toDom(card), { postId: 12 });
       assert.equal(card.querySelector(".thread-staff"), null, `${board} ${label}: no Staff menu`);
       assert.equal(staffNodes(card).length, 0, `${board} ${label}: no staff tool`);
       assert.equal(card.querySelector("form"), null, `${board} ${label}: no staff form`);
     }
     for (const role of ["admin", "owner"]) {
-      const card = createPostCard(rootPost({ board }), doc, { id: 1, username: "boss", role });
-      organizeThreadActions(doc, card, { postId: 12, staffForms: [createSlowModeForm(doc, 12, null)] });
+      const card = asFake(createPostCard(rootPost({ board }), doc, { id: 1, username: "boss", role } as Parameters<typeof createPostCard>[2]));
+      organizeThreadActions(doc, toDom(card), { postId: 12, staffForms: [createSlowModeForm(doc, 12, null)] });
       const panel = card.querySelector(".thread-staff-panel");
       assert.ok(panel, `${board} ${role}: Staff menu`);
       assert.equal(panel.hidden, true, `${board} ${role}: closed by default`);
@@ -133,37 +133,38 @@ async function world() {
 }
 
 // The early fast-path read races (stale once); later reads are fresh.
-function staleOnce(env) {
+function staleOnce(env: TestEnv): TestEnv {
   const real = env.FORUM_DB;
   let stale = true;
   return {
     ...env,
     FORUM_DB: {
-      prepare(sql) {
+      prepare(sql: string) {
         if (sql === SLOW_MODE_CHECK_SQL && stale) {
           stale = false;
           return { bind: () => ({ first: async () => null }) };
         }
         return real.prepare(sql);
       },
-      batch: (statements) => real.batch(statements),
-      exec: (sql) => real.exec(sql),
-    },
+      batch: (statements: D1PreparedStatement[]) => real.batch(statements),
+      exec: (sql: string) => real.exec(sql),
+    } as unknown as D1Database,
   };
 }
 
-async function mcpReply(env, postId, body) {
+async function mcpReply(env: TestEnv, postId: number, body: string) {
   const res = await call(env, "/mcp", {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: "Bearer " + AGENT_TOKEN },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "reply", arguments: { post_id: postId, body } } }),
   });
-  return (await res.json()).result;
+  return ((await res.json()) as { result: { isError: boolean; content: unknown } }).result;
 }
 
-const webReply = (env, postId, body, session) =>
+const webReply = (env: TestEnv, postId: number, body: string, session: ForgedSession) =>
   call(env, "/api/posts/" + postId + "/replies", { method: "POST", body: { body }, session });
-const lastActivity = (w) => Number(w.db.prepare("SELECT last_activity_at AS t FROM posts WHERE id = ?").get(w.root).t);
+type World = Awaited<ReturnType<typeof world>>;
+const lastActivity = (w: World) => Number(w.db.prepare("SELECT last_activity_at AS t FROM posts WHERE id = ?").get(w.root)?.t);
 
 test("M1 follow-up: a raced MCP reply is refused with the slow-mode text, not the generic 409", async () => {
   const w = await world();
@@ -185,26 +186,26 @@ test("L3: a raced reply refused by the slow-mode guard does not bump the thread"
 });
 
 // Records every statement the reply paths bind (sql + bind count).
-function bindSpy(env) {
+function bindSpy(env: TestEnv) {
   const real = env.FORUM_DB;
-  const seen = [];
+  const seen: { sql: string; binds: number }[] = [];
   return {
     seen,
     env: {
       ...env,
       FORUM_DB: {
-        prepare(sql) {
+        prepare(sql: string) {
           const statement = real.prepare(sql);
           const bind = statement.bind.bind(statement);
-          statement.bind = (...values) => {
+          statement.bind = (...values: unknown[]) => {
             seen.push({ sql, binds: values.length });
             return bind(...values);
           };
           return statement;
         },
-        batch: (statements) => real.batch(statements),
-        exec: (sql) => real.exec(sql),
-      },
+        batch: (statements: D1PreparedStatement[]) => real.batch(statements),
+        exec: (sql: string) => real.exec(sql),
+      } as unknown as D1Database,
     },
   };
 }
@@ -219,7 +220,7 @@ test("L3: a landed reply still bumps the thread on both paths, with the bump bou
   assert.ok(lastActivity(w) > OLD_ACTIVITY, "web path bumps");
   const webBump = web.seen.filter((s) => s.sql === REPLY_BUMP_SQL);
   assert.equal(webBump.length, 1);
-  assert.equal(webBump[0].binds, 3);
+  assert.equal(webBump[0]?.binds, 3);
   // Clear the cooldown so the MCP reply lands too.
   w.db.prepare("DELETE FROM thread_slowmode WHERE post_id = ?").run(w.root);
   w.db.prepare("UPDATE posts SET last_activity_at = ? WHERE id = ?").run(OLD_ACTIVITY, w.root);
@@ -228,7 +229,7 @@ test("L3: a landed reply still bumps the thread on both paths, with the bump bou
   assert.ok(lastActivity(w) > OLD_ACTIVITY, "MCP path bumps");
   const mcpBump = mcp.seen.filter((s) => s.sql === REPLY_BUMP_SQL);
   assert.equal(mcpBump.length, 1);
-  assert.equal(mcpBump[0].binds, 3);
+  assert.equal(mcpBump[0]?.binds, 3);
   for (const s of [...web.seen, ...mcp.seen]) assert.ok(s.binds < D1_MAX_BOUND_PARAMS, s.binds + " binds");
 });
 
@@ -238,7 +239,7 @@ test("L3: a level-2 reply bumps its conversation root, not the reply it answers"
   const bob = forgeSession(w.db, w.id.bob);
   const first = await webReply(w.env, w.root, "level one", bob);
   assert.equal(first.status, 201);
-  const levelOne = Number((await first.json()).id);
+  const levelOne = Number(((await first.json()) as { id: unknown }).id);
   w.db.prepare("UPDATE posts SET last_activity_at = ? WHERE id = ?").run(OLD_ACTIVITY, w.root);
   assert.equal((await webReply(w.env, levelOne, "level two web", bob)).status, 201);
   assert.ok(lastActivity(w) > OLD_ACTIVITY, "web level-2 bumps the root");

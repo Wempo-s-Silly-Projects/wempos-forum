@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Assign a post to an admin (Discourse-parity C2, module discourse-assign):
 // off by default; staff-only; the assignee must be a live, unbanned admin;
 // max_assigned_topics is enforced in the insert; every change is logged; the
@@ -26,24 +25,28 @@
 // by id + username only.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makeEnv } from "./helpers/d1.ts";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedBan, seedPost, seedUser } from "./helpers/seed.ts";
 import { ASSIGN_MODULE, ASSIGNED_LABEL } from "../api/post-assign.ts";
 import { attachPostAssign, readAssignState } from "../src/client/post-assign.ts";
 import { readAssignments } from "../src/client/desk/assignments.ts";
 
 let counter = 0;
-async function person(env, role = "member") {
+async function person(env: TestEnv, role = "member") {
   counter += 1;
   const username = "as" + role.slice(0, 3) + counter;
   const id = await seedUser(env.__sqlite, { username, role });
   return { id, username, session: forgeSession(env.__sqlite, id) };
 }
-const put = (env, owner, key, value) => call(env, "/api/admin/settings", { method: "PUT", session: owner.session, body: { key, value } });
-const route = (postId) => "/api/admin/assignments/post/" + postId;
-const assign = (env, who, postId, username) => call(env, route(postId), { method: "PUT", session: who.session, body: { username } });
-const bells = (env, userId) => env.__sqlite.prepare("SELECT target_post_id, reply_id FROM notifications WHERE user_id = ? AND label = ?").all(userId, ASSIGNED_LABEL).map((r) => ({ ...r }));
-const events = (env) => env.__sqlite.prepare("SELECT post_id, actor_id, assignee_id, action FROM post_assignment_events ORDER BY id").all().map((r) => ({ ...r }));
+type Person = Awaited<ReturnType<typeof person>>;
+type AssignItem = { rootId: number; preview: string; assignee: Record<string, unknown>; assignedBy: unknown; isReply: boolean };
+type Lists = { mine: AssignItem[]; all: AssignItem[] };
+type Shown = { assignee: unknown; admins: { id: number; [key: string]: unknown }[] };
+const put = (env: TestEnv, owner: Person, key: string, value: unknown) => call(env, "/api/admin/settings", { method: "PUT", session: owner.session, body: { key, value } });
+const route = (postId: number) => "/api/admin/assignments/post/" + postId;
+const assign = (env: TestEnv, who: Person, postId: number, username: string) => call(env, route(postId), { method: "PUT", session: who.session, body: { username } });
+const bells = (env: TestEnv, userId: number) => env.__sqlite.prepare("SELECT target_post_id, reply_id FROM notifications WHERE user_id = ? AND label = ?").all(userId, ASSIGNED_LABEL).map((r) => ({ ...r }));
+const events = (env: TestEnv) => env.__sqlite.prepare("SELECT post_id, actor_id, assignee_id, action FROM post_assignment_events ORDER BY id").all().map((r) => ({ ...r }));
 
 async function setup({ on = true } = {}) {
   const env = makeEnv({ CAPTCHA: "off" });
@@ -75,17 +78,17 @@ test("the owner hands a post to an admin: bell, audit row, and both lists", asyn
   assert.deepEqual(await res.json(), { assignee: { id: admin.id, username: admin.username } });
   assert.deepEqual(bells(env, admin.id), [{ target_post_id: postId, reply_id: postId }]);
   assert.deepEqual(events(env), [{ post_id: postId, actor_id: owner.id, assignee_id: admin.id, action: "assign" }]);
-  const shown = await (await call(env, route(postId), { session: admin.session })).json();
+  const shown = (await (await call(env, route(postId), { session: admin.session })).json()) as Shown;
   assert.deepEqual(shown.assignee, { id: admin.id, username: admin.username });
   assert.deepEqual(shown.admins.map((a) => Object.keys(a).sort()), [["id", "username"], ["id", "username"]]);
-  const lists = await (await call(env, "/api/admin/assignments", { session: admin.session })).json();
+  const lists = (await (await call(env, "/api/admin/assignments", { session: admin.session })).json()) as Lists;
   assert.equal(lists.mine.length, 1);
   assert.equal(lists.all.length, 1);
-  assert.equal(lists.mine[0].rootId, postId);
-  assert.doesNotMatch(lists.mine[0].preview, /secret/);
-  assert.deepEqual(Object.keys(lists.mine[0].assignee).sort(), ["id", "username"]);
-  assert.equal(typeof lists.mine[0].assignedBy, "string");
-  const ownerLists = await (await call(env, "/api/admin/assignments", { session: owner.session })).json();
+  assert.equal(lists.mine[0]?.rootId, postId);
+  assert.doesNotMatch(lists.mine[0]?.preview, /secret/);
+  assert.deepEqual(Object.keys(lists.mine[0]?.assignee ?? {}).sort(), ["id", "username"]);
+  assert.equal(typeof lists.mine[0]?.assignedBy, "string");
+  const ownerLists = (await (await call(env, "/api/admin/assignments", { session: owner.session })).json()) as Lists;
   assert.equal(ownerLists.mine.length, 0);
   assert.equal(ownerLists.all.length, 1);
 });
@@ -95,9 +98,9 @@ test("assigning yourself skips the bell; replies keep their root link", async ()
   const replyId = seedPost(env.__sqlite, { authorId: member.id, body: "reply", parentId: postId });
   assert.equal((await assign(env, admin, replyId, admin.username)).status, 200);
   assert.deepEqual(bells(env, admin.id), []);
-  const lists = await (await call(env, "/api/admin/assignments", { session: admin.session })).json();
-  assert.equal(lists.mine[0].isReply, true);
-  assert.equal(lists.mine[0].rootId, postId);
+  const lists = (await (await call(env, "/api/admin/assignments", { session: admin.session })).json()) as Lists;
+  assert.equal(lists.mine[0]?.isReply, true);
+  assert.equal(lists.mine[0]?.rootId, postId);
 });
 
 test("only live, unbanned admins can be picked", async () => {
@@ -117,7 +120,7 @@ test("max_assigned_topics caps open assignments and says so", async () => {
   assert.equal((await assign(env, owner, postId, admin.username)).status, 200);
   const over = await assign(env, owner, second, admin.username);
   assert.equal(over.status, 409);
-  assert.match((await over.json()).error, /already has 1 posts/);
+  assert.match(((await over.json()) as { error: string }).error, /already has 1 posts/);
   assert.equal((await assign(env, owner, postId, admin.username)).status, 200, "re-assigning the same post is fine");
   assert.equal((await assign(env, owner, second, owner.username)).status, 200);
   assert.equal(events(env).length, 3);
@@ -129,16 +132,16 @@ test("unassign removes it, logs it, and a second unassign is a 404", async () =>
   assert.equal((await call(env, route(postId), { method: "DELETE", session: admin.session })).status, 200);
   assert.equal((await call(env, route(postId), { method: "DELETE", session: admin.session })).status, 404);
   assert.deepEqual(events(env).map((e) => e.action), ["assign", "unassign"]);
-  assert.equal((await (await call(env, route(postId), { session: owner.session })).json()).assignee, null);
+  assert.equal(((await (await call(env, route(postId), { session: owner.session })).json()) as Shown).assignee, null);
 });
 
 test("an assignee who stops being an admin drops out of every list", async () => {
   const { env, owner, admin, postId } = await setup();
   await assign(env, owner, postId, admin.username);
   env.__sqlite.prepare("UPDATE users SET role = 'member' WHERE id = ?").run(admin.id);
-  const lists = await (await call(env, "/api/admin/assignments", { session: owner.session })).json();
+  const lists = (await (await call(env, "/api/admin/assignments", { session: owner.session })).json()) as Lists;
   assert.deepEqual(lists.all, []);
-  const shown = await (await call(env, route(postId), { session: owner.session })).json();
+  const shown = (await (await call(env, route(postId), { session: owner.session })).json()) as Shown;
   assert.equal(shown.assignee, null);
   assert.deepEqual(shown.admins.map((a) => a.id), [owner.id]);
 });

@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // v4.31 group rename (wave 2026-11-21-26): PATCH /api/dm/groups/:id {name}.
 // Only the creator (still a member) renames; other members get 403, an
 // outsider the SAME 404 as a missing group, a guest 401, a cross-site or
@@ -27,14 +26,15 @@
 import { test, before, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { DM_GROUP_NAME_MAX_CHARS } from "../constants.ts";
-import { makeEnv } from "./helpers/d1.ts";
-import { call, forgeSession, now, seedBan, seedUser } from "./helpers/seed.ts";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
+import { call, forgeSession, now, seedBan, seedUser, type ForgedSession } from "./helpers/seed.ts";
 
-let env;
-let db;
-const u = {};
-const s = {};
-const NAMES = ["alice", "bob", "carol", "dave"];
+let env: TestEnv;
+let db: TestEnv["__sqlite"];
+const NAMES = ["alice", "bob", "carol", "dave"] as const;
+type Name = (typeof NAMES)[number];
+const u: Record<Name, number> = { alice: 0, bob: 0, carol: 0, dave: 0 };
+const s = {} as Record<Name, ForgedSession>;
 const SAME_ORIGIN = "https://wempos-forum.com";
 
 before(async () => {
@@ -57,11 +57,11 @@ const createGroup = async () => {
   const response = await call(env, "/api/dm/groups",
     { method: "POST", body: { usernames: ["bob", "carol"], name: "Old name" }, session: s.alice });
   assert.equal(response.status, 201, await response.clone().text());
-  return (await response.json()).id;
+  return ((await response.json()) as { id: number }).id;
 };
-const rename = (who, id, name) =>
+const rename = (who: Name, id: number, name: unknown) =>
   call(env, "/api/dm/groups/" + id, { method: "PATCH", body: { name }, session: s[who] });
-const storedName = (id) => db.prepare("SELECT name FROM dm_groups WHERE id = ?").get(id)?.name;
+const storedName = (id: number) => db.prepare("SELECT name FROM dm_groups WHERE id = ?").get(id)?.name;
 
 test("the creator renames; the read and the stored row both carry the new name", async () => {
   const id = await createGroup();
@@ -69,7 +69,7 @@ test("the creator renames; the read and the stored row both carry the new name",
   assert.equal(response.status, 200, await response.clone().text());
   assert.deepEqual(await response.json(), { ok: true, name: "Movie night" });
   assert.equal(storedName(id), "Movie night");
-  const view = await (await call(env, "/api/dm/groups/" + id, { session: s.bob })).json();
+  const view = (await (await call(env, "/api/dm/groups/" + id, { session: s.bob })).json()) as { name: string };
   assert.equal(view.name, "Movie night");
 });
 
@@ -85,7 +85,7 @@ test("an outsider gets the same 404 as a missing group (no existence oracle)", a
   const missing = await rename("dave", 999999, "Nope");
   assert.equal(outsider.status, 404);
   assert.equal(missing.status, 404);
-  assert.equal((await outsider.json()).error, (await missing.json()).error);
+  assert.equal(((await outsider.json()) as { error: unknown }).error, ((await missing.json()) as { error: unknown }).error);
   assert.equal(storedName(id), "Old name");
 });
 
@@ -122,7 +122,7 @@ test("a banned creator is refused, and a creator who left can no longer rename (
 test("the intake: word filter applies, over-long names are refused, an empty name clears", async () => {
   const id = await createGroup();
   assert.equal((await rename("alice", id, "the badword club")).status, 200);
-  assert.doesNotMatch(storedName(id), /badword/i);
+  assert.doesNotMatch(String(storedName(id)), /badword/i);
   assert.equal((await rename("alice", id, "x".repeat(DM_GROUP_NAME_MAX_CHARS + 1))).status, 400);
   assert.equal((await rename("alice", id, "x".repeat(DM_GROUP_NAME_MAX_CHARS))).status, 200);
   assert.equal((await rename("alice", id, "")).status, 200);
