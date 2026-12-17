@@ -129,8 +129,11 @@ test("db:migrate:local uses configured database names and skips an unbound searc
   assert.throws(() => migrationTargets({ D1_SEARCH_DATABASE: "other-search" }, bound), /must match/);
   assert.deepEqual(migrationTargets({}, commented), ["wempo-forum-data"]);
   assert.deepEqual(migrationTargets({}, envOnly), ["wempo-forum-data"]);
+  // Option A: the top level is production, so local dev migrates the
+  // prod-named local databases (as plain `wrangler dev` uses); [env.beta] is
+  // skipped like any other env block.
   assert.deepEqual(migrationTargets({}, readFileSync(new URL("wrangler.toml", ROOT), "utf8")),
-    ["wempo-forum-data-beta", "wempo-forum-search-beta"]);
+    ["wempo-forum-data", "wempo-forum-search"]);
 });
 
 
