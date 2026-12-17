@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 2026-11-21-39 F1 — Who's Online vs active bans. The lobby count drops
 // actively-banned members at read time; the GET /api/presence roster (which
 // guests read, and which who-online-groups.js documents as "already without
@@ -26,8 +25,8 @@
 // an unban restores the name with no write.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makeEnv } from "./helpers/d1.ts";
-import { call, forgeSession, now, seedBan, seedUser } from "./helpers/seed.ts";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
+import { call, forgeSession, now, seedBan, seedUser, type ForgedSession } from "./helpers/seed.ts";
 
 async function world() {
   const env = makeEnv();
@@ -45,10 +44,11 @@ async function world() {
   return { env, db, alice, banned };
 }
 
-const roster = async (env, session) => {
+interface RosterRow { username: string; role?: string }
+const roster = async (env: TestEnv, session?: ForgedSession | null): Promise<RosterRow[]> => {
   const res = await call(env, "/api/presence", session ? { session } : undefined);
   assert.equal(res.status, 200);
-  return (await res.json()).online;
+  return ((await res.json()) as { online: RosterRow[] }).online;
 };
 
 test("presence roster: an actively-banned member is never listed (guest and member reads)", async () => {
@@ -63,7 +63,7 @@ test("presence roster: invisible staff stay unlisted; staff carry the public rol
   const { env } = await world();
   const online = await roster(env);
   assert.equal(online.find((row) => row.username === "hiddenboss"), undefined);
-  assert.equal(online.find((row) => row.username === "boss").role, "owner");
+  assert.equal(online.find((row) => row.username === "boss")?.role, "owner");
 });
 
 test("presence roster: revoking the ban restores the name with no presence write", async () => {

@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // twemoji-flags: self-hosted pride flag SVGs (CC-BY 4.0) shown for
 // ":name_flag:" shortcodes in plain post text.
 import { test } from "node:test";
@@ -45,12 +44,12 @@ test("the flag SVGs carry no scripts, handlers or outside references", () => {
     ...oursFiles.map((f) => new URL(f, OURS_DIR))];
   for (const file of all) {
     const text = readFileSync(file, "utf8");
-    assert.doesNotMatch(text, /<script|<foreignObject|\son[a-z]+\s*=|javascript:|<!ENTITY|@import|(?:href|url)\s*[=(]\s*["']?\s*(?:https?:)?\/\//i, file);
+    assert.doesNotMatch(text, /<script|<foreignObject|\son[a-z]+\s*=|javascript:|<!ENTITY|@import|(?:href|url)\s*[=(]\s*["']?\s*(?:https?:)?\/\//i, file.href);
   }
 });
 
-const render = (text) => parseInline(makeFakeDocument(), text);
-const imgs = (nodes) => nodes.filter((n) => n.tagName?.toLowerCase() === "img");
+const render = (text: string) => parseInline(makeFakeDocument(), text);
+const imgs = (nodes: ReturnType<typeof render>) => nodes.filter((n) => (n as { tagName?: string }).tagName?.toLowerCase() === "img");
 
 test("a flag shortcode in plain text renders the flag image", () => {
   const nodes = render("hi :trans_flag: and :bi_flag:!");

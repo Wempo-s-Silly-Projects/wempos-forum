@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // AGPL-3.0 §13 (v5.21.0): a network user is offered the Corresponding Source
 // of the RUNNING version. The worker stamps the shell with a source-url meta
 // (SOURCE_URL when it is a valid https:// URL, else the repository tree at
@@ -29,15 +28,16 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import worker from "../worker.ts";
-import { makeEnv } from "./helpers/d1.ts";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
 import { DEFAULT_SOURCE_URL, paintSourceLink, readSourceUrl, safeSourceUrl } from "#client/source-link.js";
 import { DEFAULT_SOURCE_REPO, sourceUrl } from "../api/core/source-url.ts";
 
 const REPO = "https://github.com/Wempo-s-Silly-Projects/wempos-forum";
-const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
-const shell = async (env) => (await worker.fetch(new Request("https://wempos-forum.com/", { headers: { Accept: "text/html" } }), env, {})).text();
-const metaOf = (html) => /<meta name="source-url" content="([^"]*)">/.exec(html)?.[1] ?? null;
+const read = (path: string) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+const NO_CONTEXT = {} as unknown as ExecutionContext;
+const shell = async (env: TestEnv) => (await worker.fetch(new Request("https://wempos-forum.com/", { headers: { Accept: "text/html" } }), env, NO_CONTEXT)).text();
+const metaOf = (html: string) => /<meta name="source-url" content="([^"]*)">/.exec(html)?.[1] ?? null;
 
 // ---- server: the stamped meta ---------------------------------------------
 
@@ -79,7 +79,7 @@ test("no SOURCE_URL and no usable COMMIT_SHA: no meta (the client falls back to 
 
 // ---- client: the footer link ----------------------------------------------
 
-function fakeShell(metaContent) {
+function fakeShell(metaContent?: string) {
   const root = new FakeNode("html");
   if (metaContent !== undefined) {
     const meta = new FakeNode("meta");
@@ -91,7 +91,7 @@ function fakeShell(metaContent) {
   link.setAttribute("data-source-link", "");
   link.setAttribute("href", REPO);
   root.appendChild(link);
-  const doc = makeFakeDocument({ querySelector: (selector) => root.querySelector(selector) });
+  const doc = makeFakeDocument({ querySelector: (selector: string) => root.querySelector(selector) });
   return { doc, link };
 }
 

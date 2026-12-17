@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 2026-11-21-29 F2 (v4.34): a closed-by-default "Keyboard shortcuts"
 // sheet beside the J/K hint on a thread page. It lists shortcuts the forum
 // already has and binds none itself; nothing stored, nothing sent.
@@ -29,7 +28,7 @@ import { makeFakeDocument } from "./helpers/fake-dom.ts";
 import { SHORTCUT_ROWS, createShortcutSheet } from "#client/shortcut-sheet.js";
 import { LOCALES } from "#client/i18n.js";
 
-const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const NEW_KEYS = ["shortcuts.title", ...SHORTCUT_ROWS];
 
 test("the sheet is a closed <details> with a summary and one row per shortcut", () => {

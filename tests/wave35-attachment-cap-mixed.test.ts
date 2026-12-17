@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 2026-11-21-35 F1 — re-check of the wave-31 early attachment cap with
 // images and library GIFs interleaved in one multipart body. Exactly the cap
 // (any mix) gets past the count gate; the first part past the cap is refused
@@ -31,14 +30,14 @@ import { MAX_ATTACHMENT_FILES, readComposedBody } from "../api/attachments.ts";
 const CAP_MESSAGE = /attach up to/;
 const GIF_MISSING = /GIFs you picked isn't available/;
 
-const pngChunk = (type, data) => {
+const pngChunk = (type: string, data: Uint8Array) => {
   const out = new Uint8Array(12 + data.length);
   new DataView(out.buffer).setUint32(0, data.length);
   out.set([...type].map((c) => c.charCodeAt(0)), 4);
   out.set(data, 8);
   return out;
 };
-const concat = (...parts) => {
+const concat = (...parts: Uint8Array[]) => {
   const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
   let at = 0;
   for (const part of parts) { out.set(part, at); at += part.length; }
@@ -51,12 +50,18 @@ const PNG = concat(
   pngChunk("IEND", new Uint8Array(0)),
 );
 
+// assert.rejects hands its check an unknown; the composer throws { status, message }.
+const refused = (pattern: RegExp) => (error: unknown) => {
+  const { status, message } = error as { status?: unknown; message?: unknown };
+  return status === 400 && pattern.test(String(message));
+};
+
 function countingEnv() {
   const env = makeEnv();
   const real = env.FORUM_DB;
   const seen = { hashLookups: 0 };
   const db = Object.create(real);
-  db.prepare = (sql) => {
+  db.prepare = (sql: string) => {
     if (/FROM revoked_attachment_hashes WHERE hash = \?/.test(sql)) seen.hashLookups += 1;
     return real.prepare(sql);
   };
@@ -64,7 +69,7 @@ function countingEnv() {
 }
 
 // pattern: "i" = image part, "g" = library GIF id part, in order.
-function mixedRequest(pattern) {
+function mixedRequest(pattern: string) {
   const form = new FormData();
   form.append("body", "hello");
   [...pattern].forEach((kind, index) => {
@@ -80,7 +85,7 @@ test("mixed cap: exactly the cap in any image/GIF mix passes the count gate", as
     const { env, seen } = countingEnv();
     // The unseeded GIF ids then fail resolution — proof the cap let them by.
     await assert.rejects(readComposedBody(mixedRequest(pattern), env),
-      (error) => error.status === 400 && GIF_MISSING.test(error.message), pattern);
+      refused(GIF_MISSING), pattern);
     assert.equal(seen.hashLookups, [...pattern].filter((kind) => kind === "i").length, pattern);
   }
 });
@@ -89,7 +94,7 @@ test("mixed cap: the part past the cap is refused before processing, image or GI
   for (const pattern of ["iigi", "iiig", "igig", "ggig", "gggi", "igiiii"]) {
     const { env, seen } = countingEnv();
     await assert.rejects(readComposedBody(mixedRequest(pattern), env),
-      (error) => error.status === 400 && CAP_MESSAGE.test(error.message), pattern);
+      refused(CAP_MESSAGE), pattern);
     const imagesWithinCap = [...pattern.slice(0, MAX_ATTACHMENT_FILES)].filter((kind) => kind === "i").length;
     assert.equal(seen.hashLookups, imagesWithinCap, pattern);
   }
