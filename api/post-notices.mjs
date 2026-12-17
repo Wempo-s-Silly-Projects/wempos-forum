@@ -36,6 +36,7 @@ import { ERROR_CODES } from "./core/error-codes.mjs";
 import { HttpError, json, rateLimit, readJson, requireMutationApplied } from "./core/http.mjs";
 import { isModuleOn } from "./core/modules.mjs";
 import { getSetting } from "./core/site-settings.mjs";
+import { viewablePostSql } from "./core/visibility.mjs";
 import { executionContextFor } from "./search-index.mjs";
 
 export const POST_NOTICES_MODULE = "post-notices";
@@ -95,7 +96,10 @@ export async function recordAutoNotice(env, { postId, authorId }) {
   if (!(await isModuleOn(env, POST_NOTICES_MODULE))) return null;
   const db = env.FORUM_DB;
   const previous = await db.prepare(
-    "SELECT MAX(created_at) AS last FROM posts WHERE author_id = ? AND id <> ?",
+    // Only posts anyone may see: the time is shown to other members, so a
+    // hidden, deleted or private post must not leak through it.
+    "SELECT MAX(p.created_at) AS last FROM posts p WHERE p.author_id = ? AND p.id <> ? AND " +
+      viewablePostSql("p.id"),
   ).bind(authorId, postId).first();
   const last = previous?.last === null || previous?.last === undefined ? null : Number(previous.last);
   let data = null;

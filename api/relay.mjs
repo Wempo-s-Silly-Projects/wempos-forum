@@ -106,15 +106,24 @@ export async function handleRelayRoutes(request, env, url, path, method) {
     await rateLimit(request, env, "password-change", "account:" + username.toLowerCase());
 
     const hashed = await hashPassword(password, env.PASSWORD_PEPPER);
-    const result = await env.FORUM_DB.prepare(
-      "UPDATE users SET password_salt = ?, password_hash = ? WHERE username_key = ?",
-    ).bind(hashed.salt, hashed.hash, username.toLowerCase()).run();
+    const usernameKey = username.toLowerCase();
+    // A new password ends every forum session of the member, in the same
+    // batch, like the in-forum password change (api/profiles.mjs): a session
+    // stolen before the reset must not outlive it.
+    const [result] = await env.FORUM_DB.batch([
+      env.FORUM_DB.prepare(
+        "UPDATE users SET password_salt = ?, password_hash = ? WHERE username_key = ?",
+      ).bind(hashed.salt, hashed.hash, usernameKey),
+      env.FORUM_DB.prepare(
+        "DELETE FROM sessions WHERE user_id = (SELECT id FROM users WHERE username_key = ?)",
+      ).bind(usernameKey),
+    ]);
 
     if (Number(result?.meta?.changes) !== 1) {
       throw new HttpError(404, "no such user.");
     }
 
-    const user = await userByUsernameKey(env, username.toLowerCase());
+    const user = await userByUsernameKey(env, usernameKey);
     return json({ changed: true, user: user ? publicUser(user) : null });
   }
 
