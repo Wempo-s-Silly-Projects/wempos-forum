@@ -273,8 +273,17 @@ backup and ships an update, **without**:
 
 pass means all of it: the site is up, sign-in works through Wempo Accounts,
 a restore from backup works, an update (new image, migrations, restart)
-works, and a second person who wasn't involved in the build can follow the
-docs to do it. the quarterly exit tests above are rehearsals for this one.
+works.
+
+**it has to be run by someone who didn't write the instructions.** the
+person (or agent) who built the deployment carries assumptions in their
+head that never made it onto the page, so they can't be the one who tests
+it. a fresh Claude session with no context counts, as long as it gets only
+the repo, the documented secrets and the backups, and nobody answers
+questions out of band. every question it has to ask is a docs bug.
+
+the quarterly exit tests above are rehearsals for this one, and the same
+rule applies to them.
 
 ## done means
 
