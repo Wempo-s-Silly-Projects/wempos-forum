@@ -29,7 +29,7 @@ import { t } from "./i18n.js";
 export const LONG_POST_CHARS = 900;
 export const LONG_POST_LINES = 14;
 
-export function isLongPost(body) {
+export function isLongPost(body         )          {
   const text = typeof body === "string" ? body : "";
   return text.length > LONG_POST_CHARS || text.split("\n").length > LONG_POST_LINES;
 }
@@ -37,7 +37,7 @@ export function isLongPost(body) {
 // One wrapper (the edit swap hides and restores it as a single body block)
 // holding the clipped content and its toggle. renderInto(target) paints the
 // body blocks into the content element.
-export function createFoldedBody(document, postId, renderInto) {
+export function createFoldedBody(document          , postId         , renderInto                                   )                 {
   const fold = document.createElement("div");
   fold.className = "post-body-fold";
   const content = document.createElement("div");
@@ -48,7 +48,7 @@ export function createFoldedBody(document, postId, renderInto) {
   toggle.type = "button";
   toggle.className = "button button-quiet post-fold-toggle";
   toggle.setAttribute("aria-controls", content.id);
-  const setFolded = (folded) => {
+  const setFolded = (folded         )       => {
     fold.dataset.folded = String(folded);
     toggle.setAttribute("aria-expanded", String(!folded));
     toggle.textContent = folded ? t("longPost.showMore") : t("longPost.showLess");

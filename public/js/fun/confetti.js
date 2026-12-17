@@ -27,16 +27,32 @@
 // its worker off (CSP 'self': no blob: workers).
 import { BADGE_TIERS } from "../badge-progress.js";
 import { isFunOn, prefersReducedMotion, rememberBadge } from "./settings.js";
+                                                
+
+/** What the milestone confetti needs from the fun environment. */
+                              
+                                                                    
+                                           
+                                   
+                         
+                                                    
+                                                               
+ 
+
+                                                                                             
+                                                                                                                         
+                                                                                     
 
 // Mirrors constants.ts (pinned equal by tests/batch-m-fun.test.mjs).
 export const FUN_CONFETTI_PARTICLES = 120;
 export const FUN_CONFETTI_CLEANUP_MS = 4000;
-const BADGE_ORDER = BADGE_TIERS.map((tier) => tier.key);
+const BADGE_ORDER                    = BADGE_TIERS.map((tier) => tier.key);
 
-const rank = (key) => BADGE_ORDER.indexOf(key);
+const rank = (key        )         => BADGE_ORDER.indexOf(key);
 
-async function burst(env) {
-  const library = await env.load("confetti");
+async function burst(env             )                {
+  // canvas-confetti has no types of its own: name the bits used here.
+  const library = (await env.load("confetti"))               ;
   const canvas = env.doc.createElement("canvas");
   canvas.className = "fun-confetti-canvas";
   canvas.setAttribute("aria-hidden", "true");
@@ -50,9 +66,9 @@ async function burst(env) {
 }
 
 // "off" | "none" | "seeded" | "same" | "still" | "burst" (tests read it).
-export async function celebrateMilestone(root, env) {
+export async function celebrateMilestone(root                               , env             )                           {
   if (!isFunOn("confetti", env.storage)) return "off";
-  const line = root?.querySelector?.(".profile-next-badge");
+  const line = root?.querySelector?.             (".profile-next-badge");
   const key = line?.dataset?.funBadge;
   if (!key || rank(key) < 0 || !env.userId) return "none";
   const previous = rememberBadge(env.storage, env.userId, key);

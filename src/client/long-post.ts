@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 import { t } from "./i18n.ts";
 
 // Long posts fold in the feed (wave 2026-11-21-32 F2): a feed card whose body
@@ -30,7 +29,7 @@ import { t } from "./i18n.ts";
 export const LONG_POST_CHARS = 900;
 export const LONG_POST_LINES = 14;
 
-export function isLongPost(body) {
+export function isLongPost(body: unknown): boolean {
   const text = typeof body === "string" ? body : "";
   return text.length > LONG_POST_CHARS || text.split("\n").length > LONG_POST_LINES;
 }
@@ -38,7 +37,7 @@ export function isLongPost(body) {
 // One wrapper (the edit swap hides and restores it as a single body block)
 // holding the clipped content and its toggle. renderInto(target) paints the
 // body blocks into the content element.
-export function createFoldedBody(document, postId, renderInto) {
+export function createFoldedBody(document: Document, postId: unknown, renderInto: (content: HTMLDivElement) => void): HTMLDivElement {
   const fold = document.createElement("div");
   fold.className = "post-body-fold";
   const content = document.createElement("div");
@@ -49,7 +48,7 @@ export function createFoldedBody(document, postId, renderInto) {
   toggle.type = "button";
   toggle.className = "button button-quiet post-fold-toggle";
   toggle.setAttribute("aria-controls", content.id);
-  const setFolded = (folded) => {
+  const setFolded = (folded: boolean): void => {
     fold.dataset.folded = String(folded);
     toggle.setAttribute("aria-expanded", String(!folded));
     toggle.textContent = folded ? t("longPost.showMore") : t("longPost.showLess");

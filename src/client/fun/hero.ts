@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck
 // Typed home headline (Batch M #5), behind "Typed headline on the home
 // page": TypeIt types the home hero's h1 (as text, never parsed as markup,
 // no cursor), then Splitting.js splits it into letters for one CSS wave.
@@ -31,17 +30,36 @@
 // typed text sits on top of it. Styles go through the CSSOM so they hold
 // before fun.css arrives.
 import { isFunOn, prefersReducedMotion } from "./settings.ts";
+import type { FunStorage } from "./settings.ts";
+
+/** What the hero effect needs from the fun environment. */
+export interface HeroEnv {
+  readonly storage?: FunStorage | null;
+  readonly win?: typeof globalThis;
+  readonly doc: Document;
+  readonly load: (name: string) => Promise<unknown>;
+}
+
+type TypeItCtor = new (target: HTMLElement, options: {
+  strings: string[];
+  html: boolean;
+  cursor: boolean;
+  speed: number;
+  afterComplete: () => void;
+}) => { go(): unknown };
+type SplittingFn = (options: { target: HTMLElement; by: string }) => unknown;
 
 const TYPE_SPEED_MS = 45;
 
-export async function typeHeroHeadline(root, env) {
+export async function typeHeroHeadline(root: ParentNode | null | undefined, env: HeroEnv): Promise<void> {
   if (!isFunOn("heroType", env.storage) || prefersReducedMotion(env.win)) return;
   const heading = root?.querySelector?.(".personal-intro")?.querySelector("h1");
   if (!heading || heading.dataset.funTyped) return;
   heading.dataset.funTyped = "true";
-  const text = heading.textContent;
+  const text = heading.textContent ?? "";
   try {
-    const [TypeIt, Splitting] = await Promise.all([env.load("typeIt"), env.load("splitting")]);
+    // The vendor globals have no types of their own: name the bits used here.
+    const [TypeIt, Splitting] = (await Promise.all([env.load("typeIt"), env.load("splitting")])) as [TypeItCtor, SplittingFn];
     const typed = env.doc.createElement("span");
     typed.className = "fun-hero-type";
     typed.setAttribute("aria-hidden", "true");
