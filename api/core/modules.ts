@@ -360,6 +360,15 @@ export const MODULES: readonly ModuleEntry[] = Object.freeze([
     descriptionKey: "modules.desc.apiKeys", default: MODULE_OFF, client: true, optIn: true,
     paths: Object.freeze(["/api/api-keys", "/api/api-keys/", "/api/key/"]),
   }),
+  // Discourse's discourse-narrative-bot (C14), rebuilt WITHOUT a bot: a
+  // getting-started checklist in Settings that ticks itself off from the
+  // member's own activity (api/tutorial.ts, src/client/tutorial.ts). No
+  // migration, nothing posted, nothing stored.
+  entry({
+    id: "discourse-narrative-bot", category: "users", labelKey: "modules.label.tutorial",
+    descriptionKey: "modules.desc.tutorial", default: MODULE_OFF, client: true, optIn: true,
+    paths: Object.freeze(["/api/me/tutorial"]),
+  }),
   // Discourse's wiki posts (A6, core in Discourse): staff, or an author when
   // self_wiki_allowed_groups allows, mark a post as a wiki; then whoever
   // edit_wiki_post_allowed_groups names can edit it (api/wiki-posts.ts; the
