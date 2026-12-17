@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Site settings (Discourse-parity G1, owner ask 2026-12-16): the typed
 // switchboard behind the desk's Site settings page. Modelled on Discourse's
 // admin site settings (config/site_settings.yml, GPL-2.0-or-later; the idea
@@ -36,9 +35,9 @@
 // (a removed choice, an out-of-range number) falls back to the default.
 import { cleanReservedList } from "./username-rules.ts";
 import { HttpError } from "./http.ts";
-import { safeLegalUrl } from "../../public/js/site-settings.js";
-import { cleanTopMenu } from "../../public/js/top-menu.js";
-import { cleanEmojiList, DEFAULT_MAIN_REACTION, DEFAULT_REACTION_SET, isSingleEmoji, MAX_REACTION_SET } from "../../public/js/reaction-set.js";
+import { safeLegalUrl } from "../../src/client/site-settings.ts";
+import { cleanTopMenu } from "../../src/client/top-menu.ts";
+import { cleanEmojiList, DEFAULT_MAIN_REACTION, DEFAULT_REACTION_SET, isSingleEmoji, MAX_REACTION_SET } from "../../src/client/reaction-set.ts";
 
 export const SETTING_KEY_PREFIX = "setting.";
 
@@ -50,7 +49,30 @@ export const SETTING_CATEGORIES = Object.freeze([
 
 export const SETTING_TYPES = Object.freeze({ BOOL: "bool", INT: "int", FLOAT: "float", STRING: "string", ENUM: "enum" });
 
-const setting = (fields) => Object.freeze({ public: false, ...fields });
+// One registry row. min/max only on numbers, maxLength/format on text,
+// choices on enums; public rows ride the page shell (see SETTINGS).
+export interface SettingEntry {
+  readonly key: string;
+  readonly category: string;
+  readonly type: string;
+  readonly default: unknown;
+  readonly labelKey: string;
+  readonly descriptionKey: string;
+  readonly public: boolean;
+  readonly min?: number;
+  readonly max?: number;
+  readonly maxLength?: number;
+  readonly format?: string;
+  readonly choices?: readonly unknown[];
+}
+// The effective value of one setting and whether the owner changed it.
+export interface SettingState { readonly value: unknown; readonly changed: boolean }
+export type SettingStates = Map<string, SettingState>;
+// Only D1 is read; tests and health probes pass partial envs (or none).
+export type SettingsEnv = { readonly FORUM_DB?: D1Database | undefined } | null | undefined;
+
+const setting = (fields: Omit<SettingEntry, "public"> & { readonly public?: boolean }): SettingEntry =>
+  Object.freeze({ public: false, ...fields });
 
 // public: the effective value rides the page shell (meta site-settings) and
 // GET /api/site, so it must never hold anything private.
@@ -411,15 +433,15 @@ export const SETTINGS = Object.freeze([
 ]);
 
 const BY_KEY = new Map(SETTINGS.map((entry) => [entry.key, entry]));
-export const settingByKey = (key) => BY_KEY.get(key) ?? null;
-export const storedKey = (key) => SETTING_KEY_PREFIX + key;
+export const settingByKey = (key: string): SettingEntry | null => BY_KEY.get(key) ?? null;
+export const storedKey = (key: string): string => SETTING_KEY_PREFIX + key;
 
 // eslint-disable-next-line no-control-regex -- matching control characters is the point
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f]/;
 
 // cleanValue(entry, value) -> the normalised value, or throws HttpError 400
 // with a message the owner can act on. Used for writes and stored reads.
-export function cleanValue(entry, value) {
+export function cleanValue(entry: SettingEntry, value: unknown): unknown {
   switch (entry.type) {
     case SETTING_TYPES.BOOL:
       if (typeof value !== "boolean") throw new HttpError(400, "send true or false for that setting.");
@@ -428,7 +450,7 @@ export function cleanValue(entry, value) {
       if (typeof value !== "number" || !Number.isInteger(value)) {
         throw new HttpError(400, "send a whole number for that setting.");
       }
-      if (value < entry.min || value > entry.max) {
+      if (value < (entry.min ?? -Infinity) || value > (entry.max ?? Infinity)) {
         throw new HttpError(400, `pick a number from ${entry.min} to ${entry.max}.`);
       }
       return value;
@@ -437,19 +459,19 @@ export function cleanValue(entry, value) {
       if (typeof value !== "number" || !Number.isFinite(value)) {
         throw new HttpError(400, "send a number for that setting.");
       }
-      if (value < entry.min || value > entry.max) {
+      if (value < (entry.min ?? -Infinity) || value > (entry.max ?? Infinity)) {
         throw new HttpError(400, `pick a number from ${entry.min} to ${entry.max}.`);
       }
       return value;
     }
     case SETTING_TYPES.ENUM:
-      if (!entry.choices.includes(value)) throw new HttpError(400, "pick one of the listed choices.");
+      if (!(entry.choices ?? []).includes(value)) throw new HttpError(400, "pick one of the listed choices.");
       return value;
     case SETTING_TYPES.STRING: {
       if (typeof value !== "string") throw new HttpError(400, "send that setting as text.");
       const text = value.trim();
       if (CONTROL_CHARACTERS.test(text)) throw new HttpError(400, "keep that setting to one line of plain text.");
-      if (text.length > entry.maxLength) {
+      if (text.length > (entry.maxLength ?? Infinity)) {
         throw new HttpError(400, `keep that setting to ${entry.maxLength} characters or fewer.`);
       }
       if (entry.format === "username-list") return cleanReservedList(text);
@@ -458,7 +480,7 @@ export function cleanValue(entry, value) {
         try {
           return cleanEmojiList(text);
         } catch (error) {
-          throw new HttpError(400, error?.message === "too-many"
+          throw new HttpError(400, error instanceof Error && error.message === "too-many"
             ? `keep the reaction set to ${MAX_REACTION_SET} emoji or fewer.`
             : "only emoji go in the reaction set, separated by spaces.");
         }
@@ -477,10 +499,10 @@ export function cleanValue(entry, value) {
 }
 
 // Stored text <-> value. Booleans and numbers are stored as JSON text.
-export const encodeValue = (entry, value) =>
+export const encodeValue = (entry: SettingEntry, value: unknown): unknown =>
   (entry.type === SETTING_TYPES.STRING || entry.type === SETTING_TYPES.ENUM ? value : JSON.stringify(value));
 
-function decodeValue(entry, raw) {
+function decodeValue(entry: SettingEntry, raw: string): unknown {
   try {
     const value = entry.type === SETTING_TYPES.STRING || entry.type === SETTING_TYPES.ENUM ? raw : JSON.parse(raw);
     return cleanValue(entry, value);
@@ -497,12 +519,12 @@ export const FAIL_CLOSED_ON_READ_ERROR = Object.freeze({ login_required: true, i
 // The owner's stored rows, decoded. A failed read logs and falls back to the
 // defaults, like the modules do, except the access switches above, which
 // fail closed. No D1 at all (tests, health probes) is plain defaults.
-export async function readSettingRows(env) {
-  const rows = new Map();
+export async function readSettingRows(env: SettingsEnv): Promise<Map<string, unknown>> {
+  const rows = new Map<string, unknown>();
   if (!env?.FORUM_DB) return rows;
   try {
     const { results } = await env.FORUM_DB
-      .prepare("SELECT key, value FROM site_settings WHERE key LIKE 'setting.%'").all();
+      .prepare("SELECT key, value FROM site_settings WHERE key LIKE 'setting.%'").all<{ key: unknown; value: unknown }>();
     for (const row of results || []) {
       const entry = settingByKey(String(row.key).slice(SETTING_KEY_PREFIX.length));
       if (!entry) continue;
@@ -517,38 +539,48 @@ export async function readSettingRows(env) {
 }
 
 // resolveSettings(rows) -> Map<key, { value, changed }>
-export function resolveSettings(rows = new Map()) {
-  return new Map(SETTINGS.map((entry) => (rows.has(entry.key)
+export function resolveSettings(rows: ReadonlyMap<string, unknown> = new Map()): SettingStates {
+  return new Map(SETTINGS.map((entry): [string, SettingState] => (rows.has(entry.key)
     ? [entry.key, { value: rows.get(entry.key), changed: true }]
     : [entry.key, { value: entry.default, changed: false }])));
 }
 
 // Per-request cache: one D1 read per request, however many callers ask.
-const requestCache = new WeakMap();
+const requestCache = new WeakMap<Request, Promise<SettingStates>>();
 
-export function settingStates(env, request = null) {
+export function settingStates(env: SettingsEnv, request: Request | null = null): Promise<SettingStates> {
   const key = request && typeof request === "object" ? request : null;
-  if (key && requestCache.has(key)) return requestCache.get(key);
+  const cached = key ? requestCache.get(key) : undefined;
+  if (cached) return cached;
   const pending = readSettingRows(env).then(resolveSettings);
   if (key) requestCache.set(key, pending);
   return pending;
 }
 
-export function forgetSettingStates(request) {
+export function forgetSettingStates(request: Request | null | undefined): void {
   if (request && typeof request === "object") requestCache.delete(request);
 }
 
-export async function getSetting(env, key, request: Request | null = null) {
+export async function getSetting(env: SettingsEnv, key: string, request: Request | null = null): Promise<unknown> {
   if (!BY_KEY.has(key)) throw new Error("Unknown setting: " + key);
-  return (await settingStates(env, request)).get(key).value;
+  return (await settingStates(env, request)).get(key)?.value;
+}
+
+// getNumberSetting(env, key, request) -> an INT/FLOAT setting's value. Stored
+// values pass cleanValue and every numeric default is a number, so anything
+// else means the key isn't a numeric setting: a bug, not bad data.
+export async function getNumberSetting(env: SettingsEnv, key: string, request: Request | null = null): Promise<number> {
+  const value = await getSetting(env, key, request);
+  if (typeof value !== "number") throw new Error("Not a numeric setting: " + key);
+  return value;
 }
 
 // The public settings that differ from their default: { key: value }. The
 // page shell and GET /api/site carry this; the client falls back to the
 // registry default it mirrors (public/js/site-settings.js).
-export async function publicSettings(env, request: Request | null = null) {
+export async function publicSettings(env: SettingsEnv, request: Request | null = null): Promise<Record<string, unknown>> {
   const states = await settingStates(env, request);
   return Object.fromEntries(SETTINGS
-    .filter((entry) => entry.public && states.get(entry.key).changed)
-    .map((entry) => [entry.key, states.get(entry.key).value]));
+    .filter((entry) => entry.public && states.get(entry.key)?.changed)
+    .map((entry) => [entry.key, states.get(entry.key)?.value]));
 }

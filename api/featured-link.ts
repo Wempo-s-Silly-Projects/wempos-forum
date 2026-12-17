@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Link posts routes (Discourse-parity A11):
 //   PUT    /api/posts/:id/featured-link  { url }  set or replace
 //   DELETE /api/posts/:id/featured-link           remove
@@ -32,18 +31,18 @@ import { nowSeconds } from "./core/crypto.ts";
 import { postById } from "./core/shapers.ts";
 import { canViewPost } from "./core/visibility.ts";
 import { FEATURED_LINK_PREFIX } from "./core/featured-link.ts";
-import { safeFeaturedLink } from "../public/js/featured-link-url.js";
+import { safeFeaturedLink } from "../src/client/featured-link-url.ts";
 
 export const FEATURED_LINK_ROUTE = /^\/api\/posts\/(\d+)\/featured-link$/;
 
-async function guardedRoot(request, env, postId) {
+async function guardedRoot(request: Request, env: Env, postId: number): Promise<void> {
   const session = await requireUser(request, env);
   const viewer = session.user;
   // The same gate as a post edit (a ban or an unread warning stops it).
   await assertCanPublish(env, viewer.id);
   await rateLimit(request, env, "write", "featured-link:" + viewer.id);
   const row = await postById(env, postId, viewer.id);
-  if (!(await canViewPost(env, row, viewer))) throw new HttpError(404, ERROR_CODES.thread_not_found);
+  if (!row || !(await canViewPost(env, row, viewer))) throw new HttpError(404, ERROR_CODES.thread_not_found);
   if (row.parent_id !== null) throw new HttpError(400, "only a post can have a link, not a reply.");
   const isStaff = viewer.role === "owner" || viewer.role === "admin";
   if (!isStaff && Number(row.author_id) !== Number(viewer.id)) {

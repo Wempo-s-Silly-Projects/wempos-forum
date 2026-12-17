@@ -45,10 +45,10 @@ import { postById } from "./core/shapers.ts";
 import { canViewPost } from "./core/visibility.ts";
 import { applyWordFilter } from "./filter.ts";
 import { ensureFilterWords, filterWords } from "./filterstore.ts";
-import { modelLanguage } from "../public/js/translate-languages.js";
+import { modelLanguage } from "../src/client/translate-languages.ts";
 import { cachedGatewayOptions } from "./ai/gateway.ts";
 
-export { TRANSLATION_LANGUAGES, modelLanguage } from "../public/js/translate-languages.js";
+export { TRANSLATION_LANGUAGES, modelLanguage } from "../src/client/translate-languages.ts";
 
 export const TRANSLATION_MODEL = "@cf/meta/m2m100-1.2b";
 // AI Gateway keeps an identical translation for 6 hours, so the same text in

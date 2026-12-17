@@ -28,7 +28,7 @@
     "lint:css": "stylelint --allow-empty-input 'public/**/*.css' 'plugins/*/assets/**/*.css' 'themes/**/*.css'",
     "lint:css:fix": "stylelint --fix --allow-empty-input 'public/**/*.css' 'plugins/*/assets/**/*.css' 'themes/**/*.css'",
     "lint:licenses": "node scripts/run-licensee.mjs",
-    "typecheck": "wrangler types --check && tsc -p . && tsc -p tsconfig.client.json",
+    "typecheck": "wrangler types --check && tsc -b tsconfig.client.json && tsc -p .",
     "build:client": "node scripts/build-client.mjs",
     "types:worker": "wrangler types",
     "check": "pnpm run lint && pnpm run typecheck && pnpm test",

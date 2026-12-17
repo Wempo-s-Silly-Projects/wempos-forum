@@ -39,7 +39,7 @@ import { nowSeconds } from "./core/crypto.ts";
 import { ERROR_CODES } from "./core/error-codes.ts";
 import { HttpError, json, rateLimit } from "./core/http.ts";
 import { isModuleOn } from "./core/modules.ts";
-import { getSetting } from "./core/site-settings.ts";
+import { getNumberSetting, getSetting } from "./core/site-settings.ts";
 import { notifyStatement } from "./notifications.ts";
 
 export const WELCOME_MODULE = "welcome";
@@ -68,7 +68,7 @@ async function readWelcome(request: Request, env: Env) {
   // A broken session read is a guest view, never an error.
   const viewer = await readSession(request, env).then((session) => session?.user ?? null, () => null);
   if (viewer) {
-    const days = await getSetting(env, "welcome_banner_new_member_days", request);
+    const days = await getNumberSetting(env, "welcome_banner_new_member_days", request);
     if (!isNewMember(await joinedAt(env, viewer.id), days)) return none;
   }
   const text = String(await getSetting(env, "welcome_banner_text", request) ?? "");

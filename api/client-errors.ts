@@ -25,7 +25,7 @@
 import { assertSameOrigin, requireStaff } from "./core/auth.ts";
 import { json, rateLimit, readLimitedBody } from "./core/http.ts";
 import { utcDay } from "./analytics.ts";
-import { ROUTE_NAMES } from "../public/js/router.js";
+import { ROUTE_NAMES } from "../src/client/router.ts";
 
 const ROUTES = new Set(ROUTE_NAMES.filter((name) => name !== "not-found"));
 const KINDS = new Set(["route-render", "window-error", "unhandled-rejection"]);

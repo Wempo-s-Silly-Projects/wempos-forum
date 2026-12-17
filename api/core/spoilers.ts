@@ -18,10 +18,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Server-side spoiler masking (wave 2026-11-21-17). The worker imports the
 // client's own mask so every output path — MCP tools, markdown renderings,
 // feed snippets, notification previews — hides exactly
 // what the post page renders hidden. Mask only at OUTPUT; stored text is
 // never changed.
-export { maskSpoilers, maskedExcerpt } from "../../public/js/markdown.js";
+export { maskSpoilers, maskedExcerpt } from "../../src/client/markdown.ts";

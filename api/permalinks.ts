@@ -44,7 +44,7 @@ import { HttpError, json, rateLimit, readJson, requireMutationApplied } from "./
 import { loginGate } from "./core/login-required.ts";
 import { isModuleOn } from "./core/modules.ts";
 import { canViewPost } from "./core/visibility.ts";
-import { routeForPath } from "../public/js/router.js";
+import { routeForPath } from "../src/client/router.ts";
 
 export const PERMALINKS_MODULE = "permalinks";
 export const PERMALINK_PREFIX = "permalink.";

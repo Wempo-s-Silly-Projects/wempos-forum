@@ -30,8 +30,11 @@ import { join } from "node:path";
 import { makeEnv } from "./helpers/d1.mjs";
 import { call, forgeSession, now, seedPost, seedUser, sha256 } from "./helpers/seed.mjs";
 import { makeFakeDocument, findByClass } from "./helpers/fake-dom.mjs";
-import { maskSpoilers, maskedExcerpt } from "../public/js/markdown.js";
+import { maskedExcerpt } from "../public/js/markdown.js";
 import { maskSpoilers as serverMask, maskedExcerpt as serverExcerpt } from "../api/core/spoilers.ts";
+// The one source both sides run: the server re-exports it, and public/js is
+// its exact build (tests/client-build.test.mjs).
+import { maskSpoilers as sourceMask, maskedExcerpt as sourceExcerpt } from "../src/client/markdown.ts";
 import { renderEditHistoryPanel } from "../public/js/render.js";
 import { threadExcerpt } from "../public/js/profile-extras.js";
 import { notificationPreview } from "../public/js/notifications.js";
@@ -124,8 +127,10 @@ test("masking is output-only: the stored bodies are untouched", () => {
 // ---- the one shared mask ---------------------------------------------------
 
 test("server and client share ONE mask implementation", () => {
-  assert.equal(serverMask, maskSpoilers);
-  assert.equal(serverExcerpt, maskedExcerpt);
+  assert.equal(serverMask, sourceMask);
+  assert.equal(serverExcerpt, sourceExcerpt);
+  assert.match(readFileSync("api/core/spoilers.ts", "utf8"),
+    /export \{ maskSpoilers, maskedExcerpt \} from "\.\.\/\.\.\/src\/client\/markdown\.ts";/);
 });
 
 test("maskedExcerpt masks BEFORE it cuts", () => {

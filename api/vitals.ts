@@ -34,7 +34,7 @@
 import { assertSameOrigin, requireStaff } from "./core/auth.ts";
 import { json, rateLimit, readLimitedBody } from "./core/http.ts";
 import { utcDay } from "./analytics.ts";
-import { ROUTE_NAMES } from "../public/js/router.js";
+import { ROUTE_NAMES } from "../src/client/router.ts";
 import {
   VITALS_BUCKET_COUNT, VITALS_MAX_BODY_BYTES, VITALS_METRICS, VITALS_METRIC_MAX, VITALS_RETENTION_DAYS,
   VITALS_RETENTION_DELETE_LIMIT, VITALS_THRESHOLDS, VITALS_WINDOWS, vitalsBucketEdges,

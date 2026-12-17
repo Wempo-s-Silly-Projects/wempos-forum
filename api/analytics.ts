@@ -37,7 +37,7 @@ import { requireStaff } from "./core/auth.ts";
 import { HttpError, json } from "./core/http.ts";
 import { isModuleOn } from "./core/modules.ts";
 import { configuredOrigin } from "./core/site.ts";
-import { routeForPath } from "../public/js/router.js";
+import { routeForPath } from "../src/client/router.ts";
 
 export const REFERRER_HOST_CAP = 200;
 export const RETENTION_DAYS = 90;

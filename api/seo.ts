@@ -47,7 +47,7 @@ import { boardHead } from "./boards.ts";
 import { POST_ROW_SQL, publicReplyCountSql, titleOf } from "./discovery.ts";
 import { feedPath } from "./feeds.ts";
 import { findTagBySlug } from "./tags.ts";
-import { routeForPath } from "../public/js/router.js";
+import { routeForPath } from "../src/client/router.ts";
 
 const DESCRIPTION_MAX = 150;
 // v5.96.0 B1/B2: the opening text served in the page body, and the shortest
