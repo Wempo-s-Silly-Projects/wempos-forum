@@ -18,22 +18,27 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
+import { defineConfig, globalIgnores } from 'eslint/config';
 import js from '@eslint/js';
 import globals from 'globals';
 
-export default [
-  {
-    ignores: [
-      'public/js/vendor/**',
-      'anubis/build/**',
-      'node_modules/**',
-      '.wrangler/**',
-      'docs/**',
-    ],
-  },
+// defineConfig() + globalIgnores() follow the ESLint 10 configuration-files
+// docs (https://eslint.org/docs/latest/use/configure/configuration-files).
+// ecmaVersion already turns on the matching ES globals, so the worker block
+// doesn't add globals.es2021. sourceType stays 'module' for every file
+// (.pnpmfile.cjs included, which declares its CommonJS globals itself).
+export default defineConfig([
+  globalIgnores([
+    'public/js/vendor/**',
+    'anubis/build/**',
+    'node_modules/**',
+    '.wrangler/**',
+    'docs/**',
+  ]),
   js.configs.recommended,
   {
     languageOptions: { ecmaVersion: 2023, sourceType: 'module' },
+    linterOptions: { reportUnusedInlineConfigs: 'warn' },
   },
   {
     files: ['public/js/**/*.{js,mjs}'],
@@ -49,10 +54,10 @@ export default [
   },
   {
     files: ['worker.mjs', 'constants.mjs', 'api/**/*.{js,mjs}'],
-    languageOptions: { globals: { ...globals.serviceworker, ...globals.es2021 } },
+    languageOptions: { globals: { ...globals.serviceworker } },
   },
   {
     files: ['tests/**/*.{js,mjs}', 'scripts/**/*.{js,mjs}', '*.config.{js,mjs}'],
     languageOptions: { globals: { ...globals.node } },
   },
-];
+]);
