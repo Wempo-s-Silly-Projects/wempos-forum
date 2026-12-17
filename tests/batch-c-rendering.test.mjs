@@ -55,7 +55,7 @@ const VENDOR = {
   "public/js/vendor/purify.min.js": "a13be6d8a4a810f42894a3112b219d642e403146100afee22d923a0ae9476d64",
   "public/js/vendor/katex/katex.min.js": "fa140498b8cfc8302cbe5e7cb1bdbc1f952bc38b3fa258ede09e73edbf9a74bc",
   "public/js/vendor/katex/katex.min.css": "00e0b094171b07f58422075f469b4feac2b2f7bce1aeec943c08da4d697f4dcf",
-  "public/js/vendor/mermaid.min.js": "336df803d87a38b70a01e736e666c8f7601d2ce42f5e47c8fafe5d721074b9a3",
+  "public/js/vendor/mermaid.min.js": "bf855332d909c8a5ec994c173e012110dea009ff1fc5d562cd736a76d4971bc5",
   "public/js/vendor/svg-pan-zoom.min.js": "9c8fc41b3359e699990766dd7a943595d234a80c880a90dfc14b920a273b99d8",
   "public/js/vendor/ansi_up.js": "554a7d9ca4f3721db1f14941f92dc75b254f57d4b7bffeb84eea1174aa160780",
   "public/js/vendor/json-formatter.umd.js": "817ad56e15fd25e2605b05df0aebc3da29f0b4f7d94bfe6cce4dcf0e071809b5",
@@ -125,8 +125,8 @@ test("no vendored renderer needs eval: no eval( or new Function anywhere in them
     assert.doesNotMatch(source, /[^\w$.]eval\(/, path);
     assert.doesNotMatch(source, /new Function\(/, path);
   }
-  // Mermaid's only Function() is lodash's global fallback, reached only when
-  // `self` is missing (never in a browser page).
+  // Any Function("return this") left in Mermaid must be a global fallback
+  // reached only when `self` is missing (never in a browser page); 13.0.0 has none.
   const mermaid = read("public/js/vendor/mermaid.min.js");
   const hits = [...mermaid.matchAll(/.{0,40}Function\("return this"\)/g)];
   for (const m of hits) assert.match(m[0], /self/);
@@ -308,6 +308,47 @@ test("mermaidSvgParts: style elements leave the fragment as text, scripts never 
   assert.equal(svg.querySelector("style"), null);
   assert.equal(rect.style.cssText, "stroke:blue");
   assert.equal(mermaidSvgParts({ sanitize: () => new FakeNode("fragment") }, "x"), null, "no svg: no diagram");
+});
+
+// Mermaid 13 renders without a DOM, so the real vendored bundle runs here
+// with our exact config. Hostile labels, links, click callbacks and an
+// %%{init}%% downgrade attempt must all come out as inert SVG text.
+async function realMermaid(theme) {
+  const sandbox = { console: { ...console, warn() {}, error() {} }, TextEncoder, TextDecoder, URL, setTimeout, clearTimeout,
+    queueMicrotask, structuredClone };
+  sandbox.globalThis = sandbox;
+  sandbox.self = sandbox;
+  vm.runInNewContext(read("public/js/vendor/mermaid.min.js"), sandbox);
+  sandbox.mermaid.initialize({ ...JSON.parse(JSON.stringify(MERMAID_CONFIG)), theme });
+  return sandbox.mermaid;
+}
+
+test("real Mermaid under MERMAID_CONFIG: hostile labels, links and directives stay inert", async () => {
+  const mermaid = await realMermaid("default");
+  const source = [
+    '%%{init: {"securityLevel":"loose","htmlLabels":true,"themeCSS":"*{background:url(//evil.example)}"}}%%',
+    "flowchart LR",
+    `  A["<img src=x onerror=alert(1)><script>alert(2)</script>"] -->|"<svg onload=alert(3)>"| B["<a href='javascript:alert(4)'>x</a>"]`,
+    '  click A "javascript:alert(5)"',
+    "  click B call alert(6)",
+  ].join("\n");
+  const { svg } = await mermaid.render("hostile", source);
+  assert.match(svg, /^<svg[\s>]/);
+  assert.doesNotMatch(svg, /<script/i);
+  assert.doesNotMatch(svg, /<[^>]*\son\w+\s*=/i, "no event-handler attribute on any element");
+  assert.doesNotMatch(svg, /javascript:/i);
+  assert.doesNotMatch(svg, /<foreignObject/i, "no HTML labels");
+  assert.doesNotMatch(svg, /<(img|a|iframe)[\s>]/i);
+  assert.doesNotMatch(svg, /evil\.example/, "themeCSS from a directive never lands");
+  assert.match(svg, /&lt;svg onload=alert\(3\)&gt;/, "the label survives as escaped text");
+});
+
+test("real Mermaid: the dark theme still changes the diagram's colours", async () => {
+  const light = await (await realMermaid("default")).render("light", "flowchart LR\n  A --> B");
+  const dark = await (await realMermaid("dark")).render("dark", "flowchart LR\n  A --> B");
+  const background = (svg) => svg.svg.match(/--mermaid-mainBkg,(#[0-9a-f]+)/i)?.[1];
+  assert.ok(background(light) && background(dark));
+  assert.notEqual(background(light), background(dark));
 });
 
 // ---------------------------------------------------------------- ansi

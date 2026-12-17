@@ -42,8 +42,13 @@ const UUID_GIF = "33333333-3333-4333-8333-333333333333";
 // Minimal ZIP reader: walks the central directory (client-zip stores files
 // uncompressed) and returns { name: Uint8Array }.
 function readZip(bytes) {
+  return Object.fromEntries(readZipEntries(bytes));
+}
+
+// The same walk, in archive order, keeping duplicate names: [[name, bytes]].
+function readZipEntries(bytes) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const files = {};
+  const files = [];
   for (let offset = 0; offset + 46 <= bytes.length; offset += 1) {
     if (view.getUint32(offset, true) !== 0x02014b50) continue;
     const nameLength = view.getUint16(offset + 28, true);
@@ -67,7 +72,7 @@ function readZip(bytes) {
       extra += 4 + length;
     }
     const dataStart = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
-    files[name] = bytes.subarray(dataStart, dataStart + size);
+    files.push([name, bytes.subarray(dataStart, dataStart + size)]);
     offset += 45 + nameLength + extraLength + commentLength;
   }
   return files;
@@ -189,6 +194,25 @@ test("downloadMyData saves a ZIP holding the JSON and the member's own images, s
   assert.ok(!names.some((name) => name.includes(UUID_B)), "a 404 image is left out, not faked");
   assert.deepEqual(JSON.parse(new TextDecoder().decode(files["data.json"])), exportData);
   assert.deepEqual([...files["images/avatar.png"]], [137, 80, 78, 71]);
+});
+
+test("the vendored client-zip round-trips Unicode, nested and duplicate names byte for byte", async () => {
+  const { downloadZip } = await import("../public/js/vendor/client-zip.js");
+  const binary = Uint8Array.from({ length: 70000 }, (_, index) => (index * 31) % 256);
+  const inputs = [
+    { name: "data.json", input: JSON.stringify({ body: "héllo 🌸 مرحبا 日本語" }) },
+    { name: "images/uploads/ünïcødé 🐱.png", input: new Blob([binary], { type: "image/png" }) },
+    { name: "a/b/c/deep.txt", input: "nested" },
+    { name: "dup.txt", input: "first" },
+    { name: "dup.txt", input: new TextEncoder().encode("second") },
+  ];
+  const entries = readZipEntries(new Uint8Array(await downloadZip(inputs).arrayBuffer()));
+  assert.deepEqual(entries.map(([name]) => name), inputs.map(({ name }) => name), "every entry, in order, names intact");
+  const text = (bytes) => new TextDecoder().decode(bytes);
+  assert.deepEqual(JSON.parse(text(entries[0][1])), { body: "héllo 🌸 مرحبا 日本語" });
+  assert.deepEqual(entries[1][1], binary, "binary contents match the original");
+  assert.equal(text(entries[2][1]), "nested");
+  assert.deepEqual([text(entries[3][1]), text(entries[4][1])], ["first", "second"], "duplicates are both kept");
 });
 
 test("the ZIP is built on the vendored client-zip and the feed action reports missing images", () => {
