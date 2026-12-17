@@ -53,7 +53,7 @@ import { siteName } from "./branding.ts";
 import { PROFILE_HEADER_STYLES } from "../constants.ts";
 import { unlistedFilterSql } from "./core/unlisted.ts";
 import { agentCard } from "./a2a.ts";
-import { edgeCachedText } from "./core/edge-cache.ts";
+import { edgeCachedGuestText } from "./core/edge-cache.ts";
 import { MCP_PROTOCOL_VERSIONS } from "./mcp.ts";
 
 const README_URL = "https://github.com/Wempo-s-Silly-Projects/wempos-forum#readme";
@@ -405,7 +405,7 @@ export async function markdownResponse(request: Request, env: Env, path: string)
   const origin = siteOrigin(env, request);
   const hint = agentSearchEnabled(env) ? agentSearchFrontMatter(origin) : "";
   // Anonymous renderings: edge-cached so crawler bursts don't each hit D1.
-  const cached = (build: () => Promise<string | null>) => edgeCachedText(request, "/md" + path, build);
+  const cached = (build: () => Promise<string | null>) => edgeCachedGuestText(request, env, "/md" + path, build);
   if (target.kind === "home") return markdownReply(request, hint + await cached(() => homeMarkdown(env, origin)), 200, path);
   if (target.kind === "board") {
     if (!BOARD_VALUES.includes(target.board)) return markdownReply(request, NOT_FOUND_MARKDOWN, 404);
@@ -841,7 +841,7 @@ const DOCUMENT_ROUTES: Record<string, DocumentRoute> = {
   "/.well-known/agent-skills/index.json": (request) => jsonDoc(request, AGENT_SKILLS_INDEX, "application/json"),
   [AGENT_SKILL_PATH]: (request) => respond(request, AGENT_SKILL_MD, MARKDOWN_TYPE),
   "/sitemap.xml": async (request, env, origin) => forumDb(env)
-    ? respond(request, await edgeCachedText(request, "/sitemap.xml", () => buildSitemap(env, origin)),
+    ? respond(request, await edgeCachedGuestText(request, env, "/sitemap.xml", () => buildSitemap(env, origin)),
       "application/xml; charset=utf-8", { cache: FEED_CACHE })
     : noDatabase(request),
 };
