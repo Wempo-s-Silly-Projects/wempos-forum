@@ -30,6 +30,7 @@
 // target's board, the target root's last_activity_at is bumped, a solved mark
 // pointing at the moved reply is cleared, the search index is resynced, and
 // the move is logged to mod_staff_events with before/after parents.
+import { forumDb } from "./core/forum-db.ts";
 import { assertNotBanned, requireStaff } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
@@ -51,7 +52,7 @@ export async function handleMoveRoutes(request: Request, env: Env, url: URL): Pr
   const body = ((await readJson(request)) ?? {}) as { replyId?: unknown; rootId?: unknown; reason?: unknown };
   if (!isId(body.replyId) || !isId(body.rootId)) throw new HttpError(400, "send a reply id and the post to move it under.");
   const reason = typeof body.reason === "string" ? body.reason.normalize("NFC").trim().substring(0, 500) : "";
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   const reply = await db.prepare(
     "SELECT r.id, r.parent_id, p.parent_id AS grand_id FROM posts r JOIN posts p ON p.id = r.parent_id " +
     "WHERE r.id = ? AND r.parent_id IS NOT NULL AND r.staged_at IS NULL LIMIT 1",

@@ -29,6 +29,7 @@
 // actioned, and the action is logged to mod_staff_events. Staff authors' posts
 // and non-public rows are skipped (counted, never touched).
 import { assertNotBanned, requireStaff } from "./core/auth.ts";
+import { forumDb } from "./core/forum-db.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
 import { postHoldStatement } from "./cases.ts";
@@ -57,7 +58,7 @@ export async function handleBulkRoutes(request: Request, env: Env, url: URL): Pr
   const ids = parseBulkIds(body.ids);
   if (!ids) throw new HttpError(400, `send between 1 and ${BULK_MAX} post ids.`);
   const reason = typeof body.reason === "string" ? body.reason.normalize("NFC").trim().substring(0, 500) : "";
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   const { results = [] } = await db.prepare(
     `SELECT p.id FROM posts p JOIN users u ON u.id = p.author_id WHERE p.id IN (${marks(ids.length)}) ` +
     "AND p.visibility = 'public' AND p.staged_at IS NULL AND u.role = 'member'",

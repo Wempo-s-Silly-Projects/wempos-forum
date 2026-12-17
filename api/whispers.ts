@@ -29,6 +29,7 @@
 //   DELETE /api/whispers/<id>
 // 50 whispers per thread, the cap decided inside the INSERT. Writes and
 // deletes are logged to mod_staff_events (the mod log).
+import { forumDb, type ForumDb } from "./core/forum-db.ts";
 import { assertNotBanned, requireStaff } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
@@ -46,7 +47,7 @@ export function parseWhisperBody(raw: unknown): string | null {
   return body && body.length <= MAX_WHISPER_CHARS ? body : null;
 }
 
-const rootExists = async (db: D1Database, id: number): Promise<boolean> =>
+const rootExists = async (db: ForumDb, id: number): Promise<boolean> =>
   (await db.prepare("SELECT 1 AS one FROM posts WHERE id = ? AND parent_id IS NULL LIMIT 1").bind(id).first()) !== null;
 
 async function readWhispers(request: Request, env: Env, url: URL): Promise<Response> {
@@ -55,7 +56,7 @@ async function readWhispers(request: Request, env: Env, url: URL): Promise<Respo
   const raw = url.searchParams.get("root") ?? "";
   const rootId = /^[0-9]{1,12}$/.test(raw) ? Number(raw) : 0;
   if (!rootId) throw new HttpError(400, "send the post to read whispers for.");
-  const { results = [] } = await env.FORUM_DB.prepare(
+  const { results = [] } = await forumDb(env).prepare(
     "SELECT w.id, w.body, w.created_at, u.username, u.role FROM whispers w LEFT JOIN users u ON u.id = w.author_id " +
     "WHERE w.root_id = ? ORDER BY w.id LIMIT ?",
   ).bind(rootId, MAX_WHISPERS_PER_THREAD).all<Record<string, unknown>>();
@@ -77,16 +78,16 @@ async function addWhisper(request: Request, env: Env): Promise<Response> {
   const input = ((await readJson(request)) ?? {}) as { rootId?: unknown; body?: unknown };
   const body = parseWhisperBody(input.body);
   if (body === null) throw new HttpError(400, `a whisper needs some text, up to ${MAX_WHISPER_CHARS} characters.`);
-  if (typeof input.rootId !== "number" || !Number.isSafeInteger(input.rootId) || input.rootId < 1 || !(await rootExists(env.FORUM_DB, input.rootId))) {
+  if (typeof input.rootId !== "number" || !Number.isSafeInteger(input.rootId) || input.rootId < 1 || !(await rootExists(forumDb(env), input.rootId))) {
     throw new HttpError(404, "couldn't find that post.");
   }
   const now = nowSeconds();
-  const done = await env.FORUM_DB.prepare(
+  const done = await forumDb(env).prepare(
     "INSERT INTO whispers (root_id, author_id, body, created_at) SELECT ?, ?, ?, ? " +
     "WHERE (SELECT count(*) FROM whispers WHERE root_id = ?) < ?",
   ).bind(input.rootId, me, body, now, input.rootId, MAX_WHISPERS_PER_THREAD).run();
   if (Number(done.meta?.changes) !== 1) throw new HttpError(409, `this thread already has ${MAX_WHISPERS_PER_THREAD} whispers.`);
-  await env.FORUM_DB.prepare(
+  await forumDb(env).prepare(
     "INSERT INTO mod_staff_events (actor_id, action, reason, before_json, after_json, created_at) VALUES (?, 'whisper', NULL, NULL, ?, ?)",
   ).bind(me, JSON.stringify({ rootId: input.rootId, whisperId: Number(done.meta?.last_row_id) || null }), now).run();
   return json({ ok: true, id: Number(done.meta?.last_row_id) || null }, 201);
@@ -97,11 +98,11 @@ async function deleteWhisper(request: Request, env: Env, id: number): Promise<Re
   const me = Number(session.user.id);
   await assertNotBanned(env, me);
   await rateLimit(request, env, "write", "whisper:" + me);
-  const row = await env.FORUM_DB.prepare("SELECT root_id FROM whispers WHERE id = ?").bind(id).first<{ root_id: number }>();
+  const row = await forumDb(env).prepare("SELECT root_id FROM whispers WHERE id = ?").bind(id).first<{ root_id: number }>();
   if (!row) throw new HttpError(404, "couldn't find that whisper.");
-  await env.FORUM_DB.batch([
-    env.FORUM_DB.prepare("DELETE FROM whispers WHERE id = ?").bind(id),
-    env.FORUM_DB.prepare(
+  await forumDb(env).batch([
+    forumDb(env).prepare("DELETE FROM whispers WHERE id = ?").bind(id),
+    forumDb(env).prepare(
       "INSERT INTO mod_staff_events (actor_id, action, reason, before_json, after_json, created_at) VALUES (?, 'whisper_delete', NULL, ?, NULL, ?)",
     ).bind(me, JSON.stringify({ rootId: Number(row.root_id), whisperId: id }), nowSeconds()),
   ]);

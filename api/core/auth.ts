@@ -401,7 +401,7 @@ const SILENCE_MODULE_ID = "user-silence";
 
 /** The publishing gate's silence check. Throws 403 while a silence is active. */
 export async function assertNotSilenced(env: Pick<Env, "FORUM_DB">, userId: number | string): Promise<void> {
-  const row = await env.FORUM_DB.prepare(
+  const row = await forumDb(env).prepare(
     "SELECT expires_at FROM user_silences WHERE user_id = ? AND revoked_at IS NULL AND expires_at > ? LIMIT 1",
   ).bind(userId, nowSeconds()).first<{ expires_at: number }>();
   if (!row) return;

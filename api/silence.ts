@@ -29,6 +29,7 @@
 // called from assertCanPublish: ONE indexed row lookup, and the module flag is
 // only consulted when a row is found. The 403 names the end date, not the
 // reason (case contents stay between staff and the member).
+import { forumDb } from "./core/forum-db.ts";
 import { assertNotBanned, requireStaff } from "./core/auth.ts";
 export { assertNotSilenced } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
@@ -54,7 +55,7 @@ export function parseSilenceReason(raw: unknown): string | null {
 async function listSilences(request: Request, env: Env): Promise<Response> {
   await requireStaff(request, env, false);
   await rateLimit(request, env, "read");
-  const { results = [] } = await env.FORUM_DB.prepare(
+  const { results = [] } = await forumDb(env).prepare(
     "SELECT s.user_id, s.reason, s.created_at, s.expires_at, u.username, c.username AS by_name " +
     "FROM user_silences s JOIN users u ON u.id = s.user_id LEFT JOIN users c ON c.id = s.created_by " +
     "WHERE s.revoked_at IS NULL AND s.expires_at > ? ORDER BY s.expires_at DESC LIMIT ?",
@@ -81,12 +82,12 @@ async function createSilence(request: Request, env: Env): Promise<Response> {
   if (hours === null) throw new HttpError(400, `pick a length between 1 and ${MAX_SILENCE_HOURS} hours.`);
   if (reason === null) throw new HttpError(400, `give a reason, up to ${MAX_SILENCE_REASON} characters.`);
   const name = typeof input.username === "string" ? input.username.trim() : "";
-  const target = name ? await env.FORUM_DB.prepare("SELECT id, role FROM users WHERE username = ? COLLATE NOCASE LIMIT 1").bind(name).first<{ id: number; role: string }>() : null;
+  const target = name ? await forumDb(env).prepare("SELECT id, role FROM users WHERE username = ? COLLATE NOCASE LIMIT 1").bind(name).first<{ id: number; role: string }>() : null;
   if (!target) throw new HttpError(404, "couldn't find that member.");
   if (Number(target.id) === me || target.role !== "member") throw new HttpError(403, "admins and the owner can't be silenced.");
   const now = nowSeconds();
   const expires = now + hours * 3600;
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   // One active silence per member, decided inside the INSERT.
   const [inserted] = await db.batch([
     db.prepare(
@@ -107,11 +108,11 @@ async function liftSilence(request: Request, env: Env, userId: number): Promise<
   await assertNotBanned(env, me);
   await rateLimit(request, env, "write", "silence:" + me);
   const now = nowSeconds();
-  const done = await env.FORUM_DB.prepare(
+  const done = await forumDb(env).prepare(
     "UPDATE user_silences SET revoked_at = ?, revoked_by = ? WHERE user_id = ? AND revoked_at IS NULL AND expires_at > ?",
   ).bind(now, me, userId, now).run();
   if (!Number(done.meta?.changes)) throw new HttpError(404, "that member isn't silenced.");
-  await env.FORUM_DB.prepare(
+  await forumDb(env).prepare(
     "INSERT INTO mod_staff_events (actor_id, action, reason, before_json, after_json, created_at) VALUES (?, 'unsilence', NULL, ?, NULL, ?)",
   ).bind(me, JSON.stringify({ userId }), now).run();
   return json({ ok: true });
