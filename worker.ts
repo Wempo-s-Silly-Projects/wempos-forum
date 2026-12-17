@@ -24,6 +24,7 @@ import { sealLegacyTotpSecrets } from "./api/core/totp-secret-box.ts";
 import { STATIC_HTML_PAGES } from "./constants.ts";
 import { dispatch, errorReply } from "./api/core/http-base.ts";
 import { codedErrorReply } from "./api/core/error-codes.ts";
+import { negotiateApiError } from "./api/core/problem-details.ts";
 import { handleAuthRoutes } from "./api/session.ts";
 import { handlePostRoutes } from "./api/posts.ts";
 import { handleProfileRoutes } from "./api/profiles.ts";
@@ -505,13 +506,13 @@ export default {
     if (url.pathname.startsWith("/api/")) {
       try {
         const maintenance = await maintenanceApiResponse(request, env, url.pathname);
-        if (maintenance) return maintenance;
+        if (maintenance) return negotiateApiError(request, maintenance);
         const refused = await anubisCheck(request, env);
-        if (refused) return refused;
+        if (refused) return negotiateApiError(request, refused);
         await requireLoginForApi(request, env, url.pathname);
-        return await privateWhenLoginRequired(await routeApi(request, env, ctx), request, env);
+        return await negotiateApiError(request, await privateWhenLoginRequired(await routeApi(request, env, ctx), request, env));
       } catch (error) {
-        return codedErrorReply(error, "forum request failed:");
+        return negotiateApiError(request, codedErrorReply(error, "forum request failed:"));
       }
     }
     const maintenanceSurface = await maintenancePublicResponse(request, env, url.pathname);
