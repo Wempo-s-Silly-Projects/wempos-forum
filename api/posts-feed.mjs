@@ -405,6 +405,9 @@ export async function listReplies(env, postId, viewer, showAll = false, before =
   };
 }
 
+// The only query params the guest feed reads (mine=1 needs a session).
+const GUEST_FEED_PARAMS = ["board", "before", "sort", "unanswered"];
+
 export async function handlePostFeedRoute(request, env, url, path, method) {
   if (path === "/api/posts" && method === "GET") {
     const session = await readSession(request, env);
@@ -467,7 +470,7 @@ export async function handlePostFeedRoute(request, env, url, path, method) {
     // members always build their own (blocks, own private posts, admin view).
     const feed = viewer
       ? await buildFeed()
-      : await edgeCachedJson(request, env, guestQueryKey("/api/posts", url.searchParams), buildFeed);
+      : await edgeCachedJson(request, env, guestQueryKey("/api/posts", url.searchParams, GUEST_FEED_PARAMS), buildFeed);
     return json(feed);
   }
   return null;

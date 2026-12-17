@@ -37,6 +37,14 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 - The rough read-time estimate on threads (the reading progress bar stays).
 
+## [5.97.15] - 2026-12-17
+
+### Fixed
+
+- The signed-out feed cache ignores links with extra junk on the end
+  (`?x=...`), so they share the normal cached page instead of each one
+  reading the database.
+
 ## [5.97.14] - 2026-12-17
 
 ### Changed

@@ -88,9 +88,16 @@ export async function guestCacheGeneration(db) {
   }
 }
 
-// A stable key for a query string: same params in any order -> same key.
-export function guestQueryKey(path, params) {
-  const sorted = [...params.entries()].sort(([a, av], [b, bv]) => (a < b ? -1 : a > b ? 1 : av < bv ? -1 : av > bv ? 1 : 0));
-  const search = new URLSearchParams(sorted).toString();
+// A stable key for a guest read: only the params that change the output go
+// in, one value each (what URLSearchParams.get, and so the handler, reads),
+// in a fixed order. Anything else (?x=random) is ignored, so junk params
+// can't split the cache or force a D1 build per request.
+export function guestQueryKey(path, params, allowed) {
+  const kept = new URLSearchParams();
+  for (const name of [...allowed].sort()) {
+    const value = params.get(name);
+    if (value !== null && value !== "") kept.set(name, value);
+  }
+  const search = kept.toString();
   return search ? path + "?" + search : path;
 }
