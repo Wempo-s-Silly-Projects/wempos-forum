@@ -1517,6 +1517,8 @@
   "modules.desc.wemposclaude": "Respondas kiam etikedita. Etikedita teksto iras al Cloudflare Workers AI.",
   "modules.label.wempogpt": "Asistanto WempoGPT",
   "modules.desc.wempogpt": "Respondas kiam etikedita en la publika babilejo aŭ en privata DM. Nur tiu konversacio estas uzata kiel kunteksto.",
+  "modules.label.clefSorter": "Unua ordigo per Clef-flash",
+  "modules.desc.clefSorter": "Clef-flash kviete ordigas novajn afiŝojn kaj mesaĝojn pro ebla spamo aŭ misuzo kaj sendas la certajn trovojn al la vico de AutoMod. Ĝi neniam agas mem.",
   "modules.label.translate": "Aŭtomate traduki afiŝojn",
   "modules.desc.translate": "Afiŝoj en alia lingvo aperas en via, kun butono por la originalo. La teksto iras al Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] en afiŝo fariĝas markobutonoj.",

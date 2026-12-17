@@ -107,6 +107,7 @@ const SEEDS = {
   ai_dm_replies: ({ a }) => [`INSERT INTO ai_dm_replies (source_kind, source_id, agent_key, requester_id, day) VALUES ('chat', 1, 'wempogpt', ?, 1)`, [a]],
   // The wemposclaude module (0097): alice tagged the bot on bob's root.
   wemposclaude_replies: ({ a, p }) => [`INSERT INTO wemposclaude_replies (source_kind, source_id, requester_id, day) VALUES ('post', ?, ?, 1)`, [p.bob, a]],
+  clef_sorts: ({ a, p, t }) => [`INSERT INTO clef_sorts (source_kind, source_id, author_id, day, verdict, fine, spam, abuse, created_at) VALUES ('post', ?, ?, 1, 'fine', 0.98, 0.01, 0.01, ?)`, [p.alice, a, t]],
 };
 
 function usersFkColumns(sqlite) {

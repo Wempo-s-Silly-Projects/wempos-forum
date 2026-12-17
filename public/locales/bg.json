@@ -1517,6 +1517,8 @@
   "modules.desc.wemposclaude": "Отговаря, когато бъде отбелязан. Текстът с отбелязване отива към Cloudflare Workers AI.",
   "modules.label.wempogpt": "Асистент WempoGPT",
   "modules.desc.wempogpt": "Отговаря, когато бъде отбелязан в общия чат или в личен DM. Като контекст се използва само този разговор.",
+  "modules.label.clefSorter": "Първично сортиране с Clef-flash",
+  "modules.desc.clefSorter": "Clef-flash тихо сортира новите публикации и съобщения за възможен спам или обиди и изпраща сигурните случаи в опашката на AutoMod. Никога не действа сам.",
   "modules.label.translate": "Автоматичен превод на публикациите",
   "modules.desc.translate": "Публикациите на друг език се показват на твоя, с бутон за оригинала. Текстът отива към Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] в публикация стават квадратчета за отметка.",

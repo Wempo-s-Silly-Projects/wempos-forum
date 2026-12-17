@@ -1517,6 +1517,8 @@
   "modules.desc.wemposclaude": "Etiketlendiğinde yanıt verir. Etiketli metin Cloudflare Workers AI'ye gider.",
   "modules.label.wempogpt": "WempoGPT asistanı",
   "modules.desc.wempogpt": "Herkese açık sohbette veya özel bir DM'de etiketlendiğinde yanıt verir. Bağlam olarak yalnızca o konuşma kullanılır.",
+  "modules.label.clefSorter": "Clef-flash ön ayıklama",
+  "modules.desc.clefSorter": "Clef-flash yeni gönderileri ve mesajları olası spam veya taciz için sessizce ayıklar, emin olduklarını AutoMod kuyruğuna gönderir. Asla kendi başına işlem yapmaz.",
   "modules.label.translate": "Gönderileri otomatik çevir",
   "modules.desc.translate": "Başka dildeki gönderiler senin dilinde görünür, orijinali için bir düğme de olur. Metin Cloudflare Workers AI'a gider.",
   "modules.desc.checklist": "[ ] / [x] bir gönderide onay kutularına dönüşür.",

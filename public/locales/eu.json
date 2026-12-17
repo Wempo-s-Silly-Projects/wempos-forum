@@ -1517,6 +1517,8 @@
   "modules.desc.wemposclaude": "Aipatzen dutenean erantzuten du. Aipamena duen testua Cloudflare Workers AI-ra doa.",
   "modules.label.wempogpt": "WempoGPT laguntzailea",
   "modules.desc.wempogpt": "Txat publikoan edo DM pribatu batean aipatzen dutenean erantzuten du. Elkarrizketa hori bakarrik erabiltzen da testuinguru gisa.",
+  "modules.label.clefSorter": "Clef-flash bidezko lehen sailkapena",
+  "modules.desc.clefSorter": "Clef-flashek isilean sailkatzen ditu argitalpen eta mezu berriak spama edo irainak izan daitezkeen begiratzeko, eta kasu argiak AutoModen ilarara bidaltzen ditu. Ez du inoiz ezer egiten bere kabuz.",
   "modules.label.translate": "Itzuli argitalpenak automatikoki",
   "modules.desc.translate": "Beste hizkuntza batean dauden argitalpenak zurean agertzen dira, jatorrizkoa ikusteko botoi batekin. Testua Cloudflare Workers AI-ra doa.",
   "modules.desc.checklist": "[ ] / [x] argitalpen batean kontrol-lauki bihurtzen dira.",

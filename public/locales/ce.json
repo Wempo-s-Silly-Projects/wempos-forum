@@ -1517,6 +1517,8 @@
   "modules.desc.wemposclaude": "Цуьнан цӀе яьккхича жоп ло. И текст Cloudflare Workers AI-не дуьгу.",
   "modules.label.wempogpt": "WempoGPT гӀоьнча",
   "modules.desc.wempogpt": "Юкъараллин чатехь я долахь долчу DM-хь цуьнан цӀе яьккхича жоп ло. Контекст санна оцу къамелах бен пайда ца оьцу.",
+  "modules.label.clefSorter": "Clef-flash хьалхара харжар",
+  "modules.desc.clefSorter": "Clef-flash керла язъярш а, хаамаш а спам я сийсазбар хиларе хьаьжжина тийна хоьржу, тешаме долу AutoMod-н могӀане дохуьйту. Ша цкъа а цхьа а гӀуллакх ца до.",
   "modules.label.translate": "Хаамаш автоматически гочдар",
   "modules.desc.translate": "Кхечу маттахь йолу хаамаш хьан маттахь гойту, оригиналан кнопка а йолуш. Текст Cloudflare Workers AI-не дӀадоьду.",
   "modules.desc.checklist": "[ ] / [x] постехь билгалдаккха кегий яьшканаш хуьлу.",

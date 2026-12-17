@@ -1517,6 +1517,8 @@
   "modules.desc.wemposclaude": "Svarer når den blir tagget. Tagget tekst sendes til Cloudflare Workers AI.",
   "modules.label.wempogpt": "WempoGPT-assistent",
   "modules.desc.wempogpt": "Svarer når den blir tagget i den åpne chatten eller en privat DM. Bare den samtalen brukes som kontekst.",
+  "modules.label.clefSorter": "Førstesortering med Clef-flash",
+  "modules.desc.clefSorter": "Clef-flash sorterer stille nye innlegg og meldinger for mulig spam eller misbruk og sender sikre treff til AutoMod-køen. Den gjør aldri noe på egen hånd.",
   "modules.label.translate": "Oversett innlegg automatisk",
   "modules.desc.translate": "Innlegg på et annet språk vises på ditt, med en knapp for originalen. Teksten sendes til Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] i et innlegg blir avkrysningsbokser.",

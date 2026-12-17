@@ -1517,6 +1517,8 @@
   "modules.desc.wemposclaude": "Sumasagot kapag na-tag. Ipinapadala ang na-tag na teksto sa Cloudflare Workers AI.",
   "modules.label.wempogpt": "WempoGPT na assistant",
   "modules.desc.wempogpt": "Sumasagot kapag na-tag sa pampublikong usapan o sa pribadong DM. Ang usapang iyon lang ang ginagamit bilang konteksto.",
+  "modules.label.clefSorter": "Unang pag-uuri gamit ang Clef-flash",
+  "modules.desc.clefSorter": "Tahimik na sinusuri ng Clef-flash ang mga bagong post at mensahe kung spam o pang-aabuso ang mga ito, at ipinapadala ang mga siguradong tama sa pila ng AutoMod. Hindi ito kumikilos nang mag-isa.",
   "modules.label.translate": "Awtomatikong isalin ang mga post",
   "modules.desc.translate": "Ang mga post sa ibang wika ay lalabas sa wika mo, may button para sa orihinal. Ipinapadala ang teksto sa Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] sa post ay nagiging checkbox.",

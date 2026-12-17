@@ -1517,6 +1517,8 @@
   "modules.desc.wemposclaude": "Trả lời khi được gắn thẻ. Văn bản gắn thẻ được gửi tới Cloudflare Workers AI.",
   "modules.label.wempogpt": "Trợ lý WempoGPT",
   "modules.desc.wempogpt": "Trả lời khi được gắn thẻ trong chat công khai hoặc DM riêng. Chỉ cuộc trò chuyện đó được dùng làm ngữ cảnh.",
+  "modules.label.clefSorter": "Lọc sơ bộ bằng Clef-flash",
+  "modules.desc.clefSorter": "Clef-flash lặng lẽ phân loại bài viết và tin nhắn mới để tìm spam hoặc lạm dụng, rồi gửi những trường hợp chắc chắn vào hàng đợi AutoMod. Nó không bao giờ tự hành động.",
   "modules.label.translate": "Tự động dịch bài viết",
   "modules.desc.translate": "Bài viết bằng ngôn ngữ khác sẽ hiện bằng ngôn ngữ của bạn, kèm nút xem bản gốc. Văn bản được gửi tới Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] trong bài viết thành ô đánh dấu.",

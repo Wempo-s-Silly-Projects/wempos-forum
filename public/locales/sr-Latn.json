@@ -1517,6 +1517,8 @@
   "modules.desc.wemposclaude": "Odgovara kada ga označite. Označeni tekst ide u Cloudflare Workers AI.",
   "modules.label.wempogpt": "WempoGPT asistent",
   "modules.desc.wempogpt": "Odgovara kada ga označite u javnom četu ili privatnoj poruci. Kao kontekst koristi se samo razgovor u koji je pozvan.",
+  "modules.label.clefSorter": "Prvo razvrstavanje uz Clef-flash",
+  "modules.desc.clefSorter": "Clef-flash tiho razvrstava nove objave i poruke zbog mogućeg spama ili zlostavljanja i šalje sigurne nalaze u red AutoMod-a. Nikad ne deluje sam.",
   "modules.label.translate": "Automatski prevodi objave",
   "modules.desc.translate": "Objave na drugom jeziku prikazuju se na tvom, uz dugme za original. Tekst ide na Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] u objavi postaju polja za potvrdu.",

@@ -1517,6 +1517,8 @@
   "modules.desc.wemposclaude": "Respont a ra pa vez merket. An destenn merket a ya da Cloudflare Workers AI.",
   "modules.label.wempogpt": "Skoazeller WempoGPT",
   "modules.desc.wempogpt": "Respont a ra pa vez merket er gaozeadenn foran pe en un DM prevez. N'eo implijet nemet ar gaozeadenn-se evel kendestenn.",
+  "modules.label.clefSorter": "Rummañ kentañ gant Clef-flash",
+  "modules.desc.clefSorter": "Clef-flash a rumm sioul ar c'hemennadennoù hag ar c'hannadoù nevez evit spam pe gwallgomzoù, hag a gas ar re sur da lostennad AutoMod. Ne ra netra e-unan biskoazh.",
   "modules.label.translate": "Treiñ an embannadurioù ent emgefreek",
   "modules.desc.translate": "An embannadurioù en ur yezh all a ziskouezer en da hini, gant ur bouton evit an orin. Ar skrid a ya da Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] en ur gemennadenn a ya da logoù da askañ.",

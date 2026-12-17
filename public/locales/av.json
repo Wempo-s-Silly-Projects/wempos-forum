@@ -1517,6 +1517,8 @@
   "modules.desc.wemposclaude": "ЦӀар бахъараб мехалъ жаваб кьола. Текст Cloudflare Workers AI-йде ине.",
   "modules.label.wempogpt": "WempoGPT кумекчи",
   "modules.desc.wempogpt": "Киназего чат яги хасаб DM-алда цӀар бахъараб мехалъ жаваб кьола. Гьеб гара-чӀвари гурони хӀалтӀизабулеб гьечӀо.",
+  "modules.label.clefSorter": "Clef-flash тӀоцебесеб бикьи",
+  "modules.desc.clefSorter": "Clef-flash цӀияб хъвай-хъвагӀи кагътал спам яги рекъехълъи бугони хал гьабула, битӀараб AutoMod-алде битӀула. Жибго жоялъул щибниги гьабуларо.",
   "modules.label.translate": "Хъвай-хъвагӀаби жидедаго буссинари",
   "modules.desc.translate": "Цогидал мацӀалъ хъвараб хъвай-хъвагӀи дур мацӀалъ бихьизабула. ХъвагӀи Cloudflare Workers AI-йиве ина.",
   "modules.desc.checklist": "[ ] / [x] посталда галочкаби лъола.",

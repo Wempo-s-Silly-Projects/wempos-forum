@@ -1517,6 +1517,8 @@
   "modules.desc.wemposclaude": "Hujibu unapoitaja. Maandishi yanayoitaja hutumwa kwa Cloudflare Workers AI.",
   "modules.label.wempogpt": "Msaidizi WempoGPT",
   "modules.desc.wempogpt": "Hujibu unapoitaja kwenye mazungumzo ya umma au DM ya faragha. Mazungumzo hayo pekee ndiyo hutumika kama muktadha.",
+  "modules.label.clefSorter": "Upangaji wa awali wa Clef-flash",
+  "modules.desc.clefSorter": "Clef-flash hupanga kimya kimya machapisho na jumbe mpya kutafuta barua taka au matusi, na hutuma matokeo yenye uhakika kwenye foleni ya AutoMod. Haichukui hatua yenyewe kamwe.",
   "modules.label.translate": "Tafsiri machapisho kiotomatiki",
   "modules.desc.translate": "Machapisho ya lugha nyingine yanaonekana kwa lugha yako, pamoja na kitufe cha asili. Maandishi yanaenda kwa Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] kwenye chapisho huwa visanduku vya kuweka alama.",

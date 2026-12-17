@@ -1517,6 +1517,8 @@
   "modules.desc.wemposclaude": "עונה כשמתייגים אותו. הטקסט המתויג נשלח אל Cloudflare Workers AI.",
   "modules.label.wempogpt": "העוזר WempoGPT",
   "modules.desc.wempogpt": "עונה כשמתייגים אותו בצ׳אט הציבורי או בהודעה פרטית. רק השיחה הזו משמשת כהקשר.",
+  "modules.label.clefSorter": "מיון ראשוני עם Clef-flash",
+  "modules.desc.clefSorter": "Clef-flash ממיין בשקט פוסטים והודעות חדשים לאיתור ספאם או פגיעה, ושולח את המקרים הוודאיים לתור של AutoMod. הוא אף פעם לא פועל בעצמו.",
   "modules.label.translate": "תרגום אוטומטי של פוסטים",
   "modules.desc.translate": "פוסטים בשפה אחרת מוצגים בשפה שלך, עם כפתור למקור. הטקסט נשלח ל-Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] בפוסט הופכים לתיבות סימון.",

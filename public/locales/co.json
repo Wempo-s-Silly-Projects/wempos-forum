@@ -1517,6 +1517,8 @@
   "modules.desc.wemposclaude": "Risponde quandu hè etichettatu. U testu etichettatu và à Cloudflare Workers AI.",
   "modules.label.wempogpt": "Assistente WempoGPT",
   "modules.desc.wempogpt": "Risponde quandu hè etichettatu in a chjachjarata publica o in un DM privatu. Solu quella cunversazione hè aduprata cum'è cuntestu.",
+  "modules.label.clefSorter": "Prima cernita cù Clef-flash",
+  "modules.desc.clefSorter": "Clef-flash cerne in silenziu i novi messaghji per spam o abusi pussibuli è manda i casi sicuri à a fila d'AutoMod. Ùn face mai nunda da per ellu.",
   "modules.label.translate": "Traduce i messaghji autumaticamente",
   "modules.desc.translate": "I messaghji in un'altra lingua si mostranu in a toia, cù un buttone per l'uriginale. U testu và à Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] in un messaghju diventanu casette.",

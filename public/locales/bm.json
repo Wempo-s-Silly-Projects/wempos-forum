@@ -1517,6 +1517,8 @@
   "modules.desc.wemposclaude": "A bɛ jaabi di ni i y'a tɔgɔ fɔ. O sɛbɛn bɛ taa Cloudflare Workers AI fɛ.",
   "modules.label.wempogpt": "WempoGPT dɛmɛbaga",
   "modules.desc.wempogpt": "A bɛ jaabi di ni i y'a tɔgɔ fɔ jamana baro la walima DM gundolen kɔnɔ. O baro dɔrɔn de bɛ kɛ a sinsin ye.",
+  "modules.label.clefSorter": "Clef-flash fɔlɔ sugandili",
+  "modules.desc.clefSorter": "Clef-flash bɛ cikan kura ni bataki kuraw lajɛ dɔɔnin dɔɔnin ka spam walima nimisaya ɲini, ka a dalen ninnu ci AutoMod ka sira la. A tɛ fɛn si kɛ a yɛrɛ ma.",
   "modules.label.translate": "Sɛbɛnw bayɛlɛmani ka kɛ a yɛrɛ ma",
   "modules.desc.translate": "Sɛbɛn minnu bɛ kan wɛrɛ la, olu bɛ jira i ka kan na, butɔn bɛ yen ka fɔlɔ ta jira. Sɛbɛn bɛ taa Cloudflare Workers AI fɛ.",
   "modules.desc.checklist": "[ ] / [x] bɛ kɛ taamasiyɛn kɛsuw ye.",

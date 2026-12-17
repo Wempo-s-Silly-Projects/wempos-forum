@@ -1517,6 +1517,8 @@
   "modules.desc.wemposclaude": "Odpovie, keď ho označíte. Označený text ide do Cloudflare Workers AI.",
   "modules.label.wempogpt": "Asistent WempoGPT",
   "modules.desc.wempogpt": "Odpovie, keď ho označíte vo verejnom chate alebo v súkromnej DM. Ako kontext sa použije len tá konverzácia.",
+  "modules.label.clefSorter": "Predtriedenie cez Clef-flash",
+  "modules.desc.clefSorter": "Clef-flash potichu triedi nové príspevky a správy kvôli možnému spamu alebo urážkam a isté prípady posiela do frontu AutoModu. Sám nikdy nič neurobí.",
   "modules.label.translate": "Automaticky prekladať príspevky",
   "modules.desc.translate": "Príspevky v inom jazyku sa zobrazia v tvojom, s tlačidlom na originál. Text ide do Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] sa v príspevku zmenia na zaškrtávacie políčka.",

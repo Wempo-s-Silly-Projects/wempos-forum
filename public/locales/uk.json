@@ -1517,6 +1517,8 @@
   "modules.desc.wemposclaude": "Відповідає, коли його позначають. Текст із позначкою надсилається в Cloudflare Workers AI.",
   "modules.label.wempogpt": "Асистент WempoGPT",
   "modules.desc.wempogpt": "Відповідає, коли його позначають у загальному чаті або в особистому DM. Як контекст використовується лише ця розмова.",
+  "modules.label.clefSorter": "Первинне сортування Clef-flash",
+  "modules.desc.clefSorter": "Clef-flash тихо перевіряє нові дописи й повідомлення на спам чи образи та надсилає впевнені знахідки в чергу AutoMod. Сам він ніколи нічого не робить.",
   "modules.label.translate": "Автоматично перекладати дописи",
   "modules.desc.translate": "Дописи іншою мовою показуються твоєю, з кнопкою для оригіналу. Текст надсилається до Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] у дописі стають прапорцями.",

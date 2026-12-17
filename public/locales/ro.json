@@ -1517,6 +1517,8 @@
   "modules.desc.wemposclaude": "Răspunde când este etichetat. Textul care îl etichetează merge la Cloudflare Workers AI.",
   "modules.label.wempogpt": "Asistentul WempoGPT",
   "modules.desc.wempogpt": "Răspunde când este etichetat în chatul public sau într-un DM privat. Doar acea conversație este folosită drept context.",
+  "modules.label.clefSorter": "Sortare inițială cu Clef-flash",
+  "modules.desc.clefSorter": "Clef-flash sortează discret postările și mesajele noi pentru spam sau abuz posibil și trimite cazurile sigure în coada AutoMod. Nu acționează niciodată singur.",
   "modules.label.translate": "Tradu postările automat",
   "modules.desc.translate": "Postările în altă limbă apar în limba ta, cu un buton pentru original. Textul ajunge la Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] într-o postare devin casete de bifat.",

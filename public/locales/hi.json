@@ -1517,6 +1517,8 @@
   "modules.desc.wemposclaude": "टैग करने पर जवाब देता है। टैग किया गया टेक्स्ट Cloudflare Workers AI को जाता है।",
   "modules.label.wempogpt": "WempoGPT सहायक",
   "modules.desc.wempogpt": "सार्वजनिक चैट या निजी DM में टैग करने पर जवाब देता है। संदर्भ के लिए सिर्फ़ उसी बातचीत का इस्तेमाल होता है।",
+  "modules.label.clefSorter": "Clef-flash पहली छंटाई",
+  "modules.desc.clefSorter": "Clef-flash नई पोस्ट और मैसेज को चुपचाप स्पैम या दुर्व्यवहार के लिए छांटता है और पक्के नतीजे AutoMod कतार में भेजता है। यह खुद कभी कोई कार्रवाई नहीं करता।",
   "modules.label.translate": "पोस्ट अपने-आप अनुवाद करें",
   "modules.desc.translate": "दूसरी भाषा की पोस्ट तुम्हारी भाषा में दिखती हैं, मूल देखने के लिए एक बटन के साथ। टेक्स्ट Cloudflare Workers AI को भेजा जाता है।",
   "modules.desc.checklist": "[ ] / [x] पोस्ट में चेकबॉक्स बन जाते हैं।",

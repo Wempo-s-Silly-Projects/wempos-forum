@@ -1517,6 +1517,8 @@
   "modules.desc.wemposclaude": "Vastaa, kun se mainitaan. Maininnan sisältävä teksti lähetetään Cloudflare Workers AI:lle.",
   "modules.label.wempogpt": "WempoGPT-avustaja",
   "modules.desc.wempogpt": "Vastaa, kun se mainitaan julkisessa chatissa tai yksityisessä DM:ssä. Kontekstina käytetään vain sitä keskustelua.",
+  "modules.label.clefSorter": "Clef-flash-esilajittelu",
+  "modules.desc.clefSorter": "Clef-flash lajittelee uudet viestit ja kirjoitukset hiljaa mahdollisen roskapostin tai häirinnän varalta ja lähettää varmat osumat AutoModin jonoon. Se ei koskaan toimi itse.",
   "modules.label.translate": "Käännä viestit automaattisesti",
   "modules.desc.translate": "Muunkieliset viestit näytetään sinun kielelläsi, ja alkuperäiselle on oma painike. Teksti menee Cloudflare Workers AI:lle.",
   "modules.desc.checklist": "[ ] / [x] viestissä muuttuvat valintaruuduiksi.",

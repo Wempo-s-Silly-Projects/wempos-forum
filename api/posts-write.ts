@@ -49,6 +49,7 @@ import { canViewPost } from "./core/visibility.ts";
 import { syncSearchPosts } from "./search-index.ts";
 import { scheduleWemposClaude } from "./wemposclaude.ts";
 import { scheduleWemposClaudeAutoModReview } from "./automod.ts";
+import { scheduleClefSort } from "./ai/clef-sorter.ts";
 import { scheduleScreenPost } from "./screened-urls.ts";
 import { scheduleAutoNotice } from "./post-notices.ts";
 
@@ -379,6 +380,7 @@ export async function handlePostCreateRoute(request, env, url, path, method) {
     // wemposclaude module: a tag answers detached, after the write.
     scheduleWemposClaude(env, request, { kind: "post", id: postId, body: message });
     scheduleWemposClaudeAutoModReview(env, request, { kind: "post", id: postId });
+    scheduleClefSort(env, request, { kind: "post", id: postId });
     scheduleScreenPost(env, request, { postId, body: message });
     await scheduleAutoNotice(env, request, { postId, authorId: session.user.id });
     return json({ id: postId }, 201);

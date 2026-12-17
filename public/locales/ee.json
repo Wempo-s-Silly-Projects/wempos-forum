@@ -1517,6 +1517,8 @@
   "modules.desc.wemposclaude": "Eɖoa nya ŋu ne woyɔe. Nya si me woyɔe le yina Cloudflare Workers AI.",
   "modules.label.wempogpt": "WempoGPT kpeɖeŋutɔ",
   "modules.desc.wempogpt": "Eɖoa nya ŋu ne woyɔe le dzeɖoɖo si ame sia ame kpɔna alo DM si nye ɣaɣla me. Dzeɖoɖo ma ɖeɖe koe wòzãna.",
+  "modules.label.clefSorter": "Clef-flash ƒe gbãtɔ ɖeɖe ɖe vovo",
+  "modules.desc.clefSorter": "Clef-flash dzroa nyatakaka kple gbedasi yeyeawo me kpoo be spam alo ŋukpenanya le eme hã, eye wòɖoa esiwo le kɔkɔe la ɖe AutoMod ƒe ƒlɔ me. Mewɔa naneke le eɖokui si o.",
   "modules.label.translate": "Ɖe nuŋɔŋlɔwo gɔme le eɖokui si",
   "modules.desc.translate": "Nuŋɔŋlɔ siwo le gbe bubu me la dzena le wò gbe me, kple atsyɔ̃ aɖe na gbãtɔ. Nuŋɔŋlɔa yina Cloudflare Workers AI gbɔ.",
   "modules.desc.checklist": "[ ] / [x] le nyatakaka me zua aɖaka siwo wodea dzesi.",

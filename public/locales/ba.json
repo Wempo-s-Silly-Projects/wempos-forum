@@ -1517,6 +1517,8 @@
   "modules.desc.wemposclaude": "Билдәләгәндә яуап бирә. Билдәләнгән текст Cloudflare Workers AI-ға ебәрелә.",
   "modules.label.wempogpt": "WempoGPT ярҙамсыһы",
   "modules.desc.wempogpt": "Дөйөм чатта йәки шәхси DM-да билдәләгәндә яуап бирә. Контекст итеп шул һөйләшеү генә ҡулланыла.",
+  "modules.label.clefSorter": "Clef-flash беренсе һайлау",
+  "modules.desc.clefSorter": "Clef-flash яңы яҙмаларҙы һәм хәбәрҙәрне спам йәки мыҫҡыл булыуына тыныс ҡына тикшерә, ышаныслыларын AutoMod сиратына ебәрә. Үҙе бер ҡасан да сара күрмәй.",
   "modules.label.translate": "Яҙмаларҙы автоматик тәржемә итеү",
   "modules.desc.translate": "Башҡа телдәге яҙмалар һинең телдә күренә, төп нөхсә өсөн төймә бар. Текст Cloudflare Workers AI-ға ебәрелә.",
   "modules.desc.checklist": "[ ] / [x] постта билдә ҡуйыу шаҡмаҡтарына әйләнә.",

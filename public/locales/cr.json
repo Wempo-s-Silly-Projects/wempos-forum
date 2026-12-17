@@ -1517,6 +1517,8 @@
   "modules.desc.wemposclaude": "ᓇᐢᑵᐘᓯᐦᑕᒼ ᐃᐢᐲ ᑳᐑᐦᐃᑯᐟ᙮ ᒪᓯᓇᐦᐃᑫᐏᐣ ᑳᐑᐦᐃᑯᐟ ᐃᑐᐦᑌᐤ Cloudflare Workers AI ᐃᓯ᙮",
   "modules.label.wempogpt": "WempoGPT ᐑᒋᐦᐃᐍᐤ",
   "modules.desc.wempogpt": "ᓇᐢᑵᐘᓯᐦᑕᒼ ᐃᐢᐲ ᑳᐑᐦᐃᑯᐟ ᒥᓯᐁᑲᓇᑲ ᐲᑭᐢᒁᑐᐏᓇ ᑭᒋ ᑲᐦᑭᒥᑲᐣ DM ᐃᐦᑕ᙮ ᐊᐘ ᐲᑭᐢᒁᑐᐏᐣ ᐯᔭᑯ ᐋᐸᒋᐦᑖᐤ᙮",
+  "modules.label.clefSorter": "Clef-flash ᓂᑕᐘᐢ ᐸᐦᑯᓀᐤ",
+  "modules.desc.clefSorter": "Clef-flash ᑳᒥᓵᐢ ᐋᐸᒋᐦᑖᐤ ᐅᐡᑭ ᒪᓯᓇᐦᐃᑫᐏᓇ ᓇᓇᑐᐚᐸᐦᑕᐦᒃ spam ᐋᐱ ᒪᒋ ᐱᑯᐢᑫᐏᐣ, ᑫᑯᐢ ᑕᐯ ᐁᑭᐢᑫᔨᐦᑕᐦᒃ AutoMod ᐃᐦᑕ ᐃᓯᑕᐢᑕᐤ᙮ ᓇᒨᔭ ᐐᓇ ᑫᑳᐟ ᐃᑐᑕᒼ᙮",
   "modules.label.translate": "ᐊᐢᑕᓯᓇᐦᐃᑫᐏᓇ ᑭᔭᐦᑌ ᐊᔭᐦᑎᐢᑵᐘᐣ",
   "modules.desc.translate": "ᒪᓯᓇᐦᐃᑫᐏᓇ ᑯᑕᑭᔭᐤ ᐃᔨᓂᐏ ᐲᑭᐢᑵᐏᐣ ᑭᐢᑵᐘᓂᒥᐦᐠ ᐁ ᐋᐸᒋᐦᑖᑭᐟ᙮ ᒪᓯᓇᐦᐃᑫᐏᐣ ᐃᑐᐦᑌᐤ Cloudflare Workers AI ᐃᓯ᙮",
   "modules.desc.checklist": "[ ] / [x] ᐊᓴᐋᐧᐱᑲᓂᐢᐊ᙮",
