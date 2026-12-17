@@ -42,6 +42,7 @@ import { maskedExcerpt } from "../core/spoilers.ts";
 import { isModuleOn } from "../core/modules.ts";
 import { executionContextFor } from "../search-index.ts";
 import { aiReviewEligible, loadAiReviewTarget } from "../automod.ts";
+import { gatewayOptions } from "./gateway.ts";
 
 export const CLEF_MODEL = "@cf/cloudflare/clef-flash";
 export const CLEF_SORTER_DAILY_CAP = 300;
@@ -63,7 +64,7 @@ const KIND_TARGET: Readonly<Record<SourceKind, string>> = Object.freeze({ post: 
 // Only what the sorter touches: tests pass a fake, the Worker passes Env.
 export interface ClefEnv {
   AUTOMOD_ENABLED?: string;
-  AI?: { run(model: string, input: unknown): Promise<unknown> };
+  AI?: { run(model: string, input: unknown, options?: AiOptions): Promise<unknown> };
   FORUM_DB: D1Database;
 }
 export interface ClefSource { kind?: string; id?: unknown }
@@ -155,7 +156,7 @@ export async function runClefSort(env: ClefEnv, request: Request | null, source:
     .bind(kind, id, authorId, day, at, day, CLEF_SORTER_DAILY_CAP).run();
   if (Number(claim?.meta?.changes) !== 1) return "capped-or-seen";
 
-  const sorted = parseClefAnswer(await env.AI.run(CLEF_MODEL, buildClefInput(kind, row.body)));
+  const sorted = parseClefAnswer(await env.AI.run(CLEF_MODEL, buildClefInput(kind, row.body), gatewayOptions()));
   if (!sorted) return "unreadable";
   await env.FORUM_DB.prepare(RECORD_SQL).bind(
     sorted.verdict, sorted.fine, sorted.spam, sorted.abuse, sorted.inputTokens, CLEF_SORTER_VERSION, kind, id,

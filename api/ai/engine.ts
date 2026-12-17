@@ -22,6 +22,7 @@
 // Shared in-Worker AI execution boundary. Consumers choose a named profile;
 // callers cannot supply model IDs, bindings, tools, or arbitrary run options.
 // All model calls stay on the existing Workers AI binding in this Worker.
+import { gatewayOptions } from "./gateway.ts";
 import {
   WEMPOSCLAUDE_MAX_INPUT_CHARS,
   WEMPOSCLAUDE_MAX_TOKENS,
@@ -119,7 +120,7 @@ export async function runAiProfile(env, name, messages) {
     messages: cleanMessages,
     max_tokens: profile.maxTokens,
     temperature: profile.temperature,
-  });
+  }, gatewayOptions());
 }
 
 export function aiProfileConfig(name) {
