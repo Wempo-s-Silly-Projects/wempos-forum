@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Fast edit (Discourse-parity A24, Discourse's enable_fast_edit; opt-in
 // module "fast-edit"): select a bit of your own post, press Edit, and type
 // what it should say instead. Only the selected text changes, and only when
@@ -35,7 +34,14 @@ export const fastEditOn = (doc = globalThis.document) => siteModuleOptedIn(FAST_
 
 // Where the selection sits in the raw body, or null when it can't be found
 // exactly once (or holds a masked spoiler we can't map back).
-export function planFastEdit(rawBody, selected) {
+/** Where the picked text sits in the raw body. */
+export interface FastEditPlan {
+  start: number;
+  end: number;
+  text: string;
+}
+
+export function planFastEdit(rawBody: unknown, selected: unknown): FastEditPlan | null {
   const body = String(rawBody ?? "");
   const needle = String(selected ?? "").trim();
   if (!needle || needle.includes(SPOILER_MASK)) return null;
@@ -44,11 +50,11 @@ export function planFastEdit(rawBody, selected) {
   return { start, end: start + needle.length, text: needle };
 }
 
-export const applyFastEdit = (rawBody, plan, replacement) =>
+export const applyFastEdit = (rawBody: unknown, plan: FastEditPlan, replacement: unknown): string =>
   String(rawBody).slice(0, plan.start) + String(replacement) + String(rawBody).slice(plan.end);
 
 // The new body, or null when the member cancels or changes nothing.
-export function askFastEdit(win, rawBody, plan) {
+export function askFastEdit(win: Pick<Window, "prompt">, rawBody: unknown, plan: FastEditPlan): string | null {
   const answer = win.prompt(t("fastEdit.prompt"), plan.text);
   if (answer === null || answer === plan.text) return null;
   return applyFastEdit(rawBody, plan, answer);

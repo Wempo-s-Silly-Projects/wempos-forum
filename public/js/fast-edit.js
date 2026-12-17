@@ -34,7 +34,14 @@ export const fastEditOn = (doc = globalThis.document) => siteModuleOptedIn(FAST_
 
 // Where the selection sits in the raw body, or null when it can't be found
 // exactly once (or holds a masked spoiler we can't map back).
-export function planFastEdit(rawBody, selected) {
+/** Where the picked text sits in the raw body. */
+                               
+                
+              
+               
+ 
+
+export function planFastEdit(rawBody         , selected         )                      {
   const body = String(rawBody ?? "");
   const needle = String(selected ?? "").trim();
   if (!needle || needle.includes(SPOILER_MASK)) return null;
@@ -43,11 +50,11 @@ export function planFastEdit(rawBody, selected) {
   return { start, end: start + needle.length, text: needle };
 }
 
-export const applyFastEdit = (rawBody, plan, replacement) =>
+export const applyFastEdit = (rawBody         , plan              , replacement         )         =>
   String(rawBody).slice(0, plan.start) + String(replacement) + String(rawBody).slice(plan.end);
 
 // The new body, or null when the member cancels or changes nothing.
-export function askFastEdit(win, rawBody, plan) {
+export function askFastEdit(win                        , rawBody         , plan              )                {
   const answer = win.prompt(t("fastEdit.prompt"), plan.text);
   if (answer === null || answer === plan.text) return null;
   return applyFastEdit(rawBody, plan, answer);

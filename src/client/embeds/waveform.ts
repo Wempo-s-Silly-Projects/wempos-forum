@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Embeds (v5.76): a clickable waveform over same-origin audio. WaveSurfer
 // decodes the file itself in the browser (Web Audio) and drives the same
 // <audio> element Plyr skins, so seeking on either stays in sync. The strip
@@ -32,9 +31,16 @@ const FALLBACK_WAVE = "#52606f";
 const FALLBACK_PROGRESS = "#397357";
 
 // Canvas colours cannot be var(); read the themed custom properties.
-function waveColors(container) {
+import type { VendorLoader } from "./loader.ts";
+
+/** The bit of wavesurfer.js the embed calls. */
+interface WaveSurferLib {
+  create?: (options: Record<string, unknown>) => unknown;
+}
+
+function waveColors(container: Element): { waveColor: string; progressColor: string; cursorColor: string } {
   const style = typeof globalThis.getComputedStyle === "function" ? globalThis.getComputedStyle(container) : null;
-  const read = (name, fallback) => style?.getPropertyValue?.(name)?.trim() || fallback;
+  const read = (name: string, fallback: string): string => style?.getPropertyValue?.(name)?.trim() || fallback;
   return {
     waveColor: read("--embed-wave", FALLBACK_WAVE),
     progressColor: read("--embed-wave-progress", FALLBACK_PROGRESS),
@@ -42,9 +48,14 @@ function waveColors(container) {
   };
 }
 
-export function attachWaveform(container, media, embed, ctx) {
+export function attachWaveform(
+  container: HTMLElement,
+  media: HTMLMediaElement,
+  embed: { url: string },
+  ctx: { loader: VendorLoader },
+): void {
   container.setAttribute("aria-hidden", "true");
-  ctx.loader.import(WAVESURFER_SRC).then(({ default: WaveSurfer }) => {
+  (ctx.loader.import(WAVESURFER_SRC) as Promise<{ default?: WaveSurferLib }>).then(({ default: WaveSurfer }) => {
     if (!WaveSurfer || typeof WaveSurfer.create !== "function") throw new TypeError(WAVESURFER_SRC);
     WaveSurfer.create({
       container,

@@ -28,12 +28,29 @@ import { t } from "./i18n.js";
 
 export const STAFF_ROLES = Object.freeze(["owner", "admin"]);
 
-const named = (member) => typeof member?.username === "string" && member.username !== "";
+/** Someone in the who's-online list, as the API sends them. */
+                               
+                     
+                
+ 
 
-export function groupRoster(online) {
-  const list = Array.isArray(online) ? online.filter(named) : [];
-  const staff = list.filter((member) => STAFF_ROLES.includes(member.role));
-  const members = list.filter((member) => !STAFF_ROLES.includes(member.role));
+/** A member with a usable name. */
+                                                       
+
+/** One roster heading and the names under it. */
+                              
+              
+                
+                         
+ 
+
+const named = (member                                 )                        =>
+  typeof member?.username === "string" && member.username !== "";
+
+export function groupRoster(online         )                {
+  const list                = Array.isArray(online) ? online.filter(named) : [];
+  const staff = list.filter((member) => STAFF_ROLES.includes(member.role ?? ""));
+  const members = list.filter((member) => !STAFF_ROLES.includes(member.role ?? ""));
   return [
     { key: "staff", label: t("online.staff", { count: staff.length }), members: staff },
     { key: "members", label: t("online.members", { count: members.length }), members },
@@ -42,7 +59,13 @@ export function groupRoster(online) {
 
 // Fills listEl with each group's heading and up to nameMax names in total
 // (staff first); one "+N more" line covers whatever the cap left out.
-export function paintRosterGroups(document, listEl, online, nameMax, profileHref) {
+export function paintRosterGroups(
+  document          ,
+  listEl         ,
+  online         ,
+  nameMax        ,
+  profileHref                              ,
+)       {
   listEl.replaceChildren();
   let room = nameMax;
   let hidden = 0;
