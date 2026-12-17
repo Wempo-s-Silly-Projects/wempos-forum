@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // RSS 2.0 feeds and /llms.txt (v5.34.0), served ahead of the SPA assets:
 //   GET /feed.xml              latest public topics, every board
 //   GET /c/<board>/feed.xml    the same for one board (unknown board -> 404)
@@ -57,12 +56,12 @@ const DESCRIPTION_MAX = 300;
 const XML_FORBIDDEN = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g;
 const BOARD_FEED = /^\/c\/([a-z0-9-]+)\/feed\.xml$/;
 
-const xmlText = (value) => xmlEscape(String(value ?? "").replace(XML_FORBIDDEN, ""));
+const xmlText = (value: unknown): string => xmlEscape(String(value ?? "").replace(XML_FORBIDDEN, ""));
 
 // feedPath(board) -> the feed's path ("/feed.xml" or "/c/<board>/feed.xml").
-export const feedPath = (board) => (board ? "/c/" + board + "/feed.xml" : "/feed.xml");
+export const feedPath = (board: string | null | undefined): string => (board ? "/c/" + board + "/feed.xml" : "/feed.xml");
 
-function baseHeaders(contentType, cache) {
+function baseHeaders(contentType: string, cache: string): Headers {
   const headers = securityHeaders(new Headers());
   headers.set("Content-Type", contentType);
   headers.set("Cache-Control", cache);
@@ -70,7 +69,7 @@ function baseHeaders(contentType, cache) {
   return headers;
 }
 
-function plain(request, status, body, cache = "public, max-age=60") {
+function plain(request: Request, status: number, body: string, cache = "public, max-age=60"): Response {
   const isHead = request.method.toUpperCase() === "HEAD";
   return new Response(isHead ? null : body, { status, headers: baseHeaders(TEXT_TYPE, cache) });
 }
@@ -78,15 +77,15 @@ function plain(request, status, body, cache = "public, max-age=60") {
 // A weak validator over the exact bytes: a matching If-None-Match gets a 304
 // with no body, like any conditional GET. fresh (L3) does the RFC 9110
 // comparison: weak match, list values, "*", and a no-cache reload never 304s.
-function cachedDocument(request, documentText, contentType, cache) {
+function cachedDocument(request: Request, documentText: string, contentType: string, cache: string) {
   return conditionalResponse(request, documentText, baseHeaders(contentType, cache));
 }
 
-const flatExcerpt = (body) => maskedExcerpt(maskSpoilers(String(body)).replace(/\s+/g, " ").trim(), DESCRIPTION_MAX);
-const rfc822 = (seconds) => new Date(Number(seconds) * 1000).toUTCString();
+const flatExcerpt = (body: unknown): string => maskedExcerpt(maskSpoilers(String(body)).replace(/\s+/g, " ").trim(), DESCRIPTION_MAX);
+const rfc822 = (seconds: unknown): string => new Date(Number(seconds) * 1000).toUTCString();
 
-function itemXml(row, origin) {
-  const link = origin + "/posts/" + row.id;
+function itemXml(row: Record<string, unknown>, origin: string): string {
+  const link = origin + "/posts/" + String(row.id);
   return "<item>" +
     "<title>" + xmlText(titleOf(row)) + "</title>" +
     "<link>" + xmlText(link) + "</link>" +
@@ -98,13 +97,13 @@ function itemXml(row, origin) {
     "</item>";
 }
 
-async function publicRoots(env, board) {
+async function publicRoots(env: Env, board: string | null | undefined): Promise<Record<string, unknown>[]> {
   const statement = env.FORUM_DB.prepare(feedSql(Boolean(board)));
   const bound = board ? statement.bind(board, FEED_PAGE_SIZE) : statement.bind(FEED_PAGE_SIZE);
-  return (await bound.all()).results || [];
+  return (await bound.all<Record<string, unknown>>()).results || [];
 }
 
-export async function buildFeed(env, origin, board) {
+export async function buildFeed(env: Env, origin: string, board: string | null | undefined): Promise<string> {
   const [rows, branding] = await Promise.all([publicRoots(env, board), readBranding(env)]);
   const title = board ? branding.name + " — " + board : branding.name;
   const pageUrl = board ? origin + "/c/" + board : origin + "/";
@@ -120,7 +119,9 @@ export async function buildFeed(env, origin, board) {
     "</channel>\n</rss>\n";
 }
 
-export function llmsText(origin, branding, source, agentSearch = false) {
+export function llmsText(
+  origin: string, branding: { readonly name: string; readonly tagline: string }, source: string, agentSearch = false,
+): string {
   const boards = BOARD_VALUES.map((slug) => "- [" + slug + "](" + origin + "/c/" + slug + "): RSS " +
     origin + feedPath(slug)).join("\n");
   return "# " + branding.name + "\n\n" +
@@ -149,7 +150,7 @@ export function llmsText(origin, branding, source, agentSearch = false) {
 }
 
 // Answers a feed or llms.txt request, or null to fall through. GET/HEAD only.
-export async function handleFeeds(request, env, path) {
+export async function handleFeeds(request: Request, env: Env, path: string) {
   const method = request.method.toUpperCase();
   if (method !== "GET" && method !== "HEAD") return null;
   const origin = siteOrigin(env, request);

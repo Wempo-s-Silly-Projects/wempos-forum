@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Post notices (Discourse-parity A9), rebuilt for this forum (no Discourse
 // code). Off by default (the "post-notices" module).
 //   - Automatic: a member's very first post gets a "new_user" notice; a post
@@ -47,10 +46,14 @@ export const MAX_NOTICE_TEXT = 400;
 const ADMIN_ROUTE = /^\/api\/admin\/post-notices\/([0-9]{1,15})$/;
 const DAY = 86400;
 
-const decode = (value) => {
+// What a notice row's JSON holds, and the shaped post it is attached to.
+interface NoticeData { type: string; text?: unknown; lastPostedAt?: unknown; at?: number }
+interface NoticePost { id?: unknown; createdAt?: unknown; author?: { readonly id?: unknown } | null; notice?: unknown }
+
+const decode = (value: unknown): NoticeData | null => {
   try {
     const data = JSON.parse(String(value));
-    return data && POST_NOTICE_TYPES.includes(data.type) ? data : null;
+    return data && (POST_NOTICE_TYPES as readonly unknown[]).includes(data.type) ? data : null;
   } catch {
     return null;
   }
@@ -59,11 +62,14 @@ const decode = (value) => {
 // noticeFor(data, post, viewer, now, oldDays) -> the payload a viewer sees,
 // or null. Custom notices always show; automatic ones only to signed-in
 // non-authors, and only while the post is at most oldDays old.
-export function noticeFor(data, post, viewer, now, oldDays) {
+export function noticeFor(
+  data: NoticeData | null | undefined, post: NoticePost | null | undefined,
+  viewer: { readonly id?: unknown } | null | undefined, now: number, oldDays: unknown,
+) {
   if (!data) return null;
   if (data.type === "custom") return { type: "custom", text: String(data.text ?? "") };
   if (!viewer || Number(viewer.id) === Number(post?.author?.id)) return null;
-  const created = Date.parse(post?.createdAt ?? "") / 1000;
+  const created = Date.parse(String(post?.createdAt ?? "")) / 1000;
   if (!Number.isFinite(created) || now - created > Number(oldDays) * DAY) return null;
   if (data.type === "returning_user") {
     return { type: "returning_user", lastPostedAt: data.lastPostedAt ? new Date(Number(data.lastPostedAt) * 1000).toISOString() : null };
@@ -73,13 +79,15 @@ export function noticeFor(data, post, viewer, now, oldDays) {
 
 // attachPostNotices(env, viewer, posts): adds `notice` to each post that has
 // one for this viewer. One bounded read; a no-op while the module is off.
-export async function attachPostNotices(env, viewer, posts) {
+export async function attachPostNotices<T extends NoticePost>(
+  env: Env, viewer: { readonly id?: unknown } | null | undefined, posts: T[] | null | undefined,
+): Promise<T[] | null | undefined> {
   const list = (posts || []).filter((post) => Number.isSafeInteger(Number(post?.id)));
   if (!list.length || !(await isModuleOn(env, POST_NOTICES_MODULE))) return posts;
   const keys = list.map((post) => POST_NOTICE_PREFIX + Number(post.id));
   const { results = [] } = await env.FORUM_DB.prepare(
     "SELECT key, value FROM site_settings WHERE key IN (SELECT value FROM json_each(?)) LIMIT ?",
-  ).bind(JSON.stringify(keys), keys.length).all();
+  ).bind(JSON.stringify(keys), keys.length).all<Record<string, unknown>>();
   if (!results.length) return posts;
   const byKey = new Map(results.map((row) => [String(row.key), decode(row.value)]));
   const oldDays = await getSetting(env, "old_post_notice_days");
@@ -93,7 +101,9 @@ export async function attachPostNotices(env, viewer, posts) {
 
 // recordAutoNotice(env, { postId, authorId }): new_user or returning_user,
 // from the author's previous post (if any). Never overwrites a notice.
-export async function recordAutoNotice(env, { postId, authorId }) {
+export async function recordAutoNotice(
+  env: Env, { postId, authorId }: { postId: unknown; authorId: unknown },
+): Promise<string | null> {
   if (!(await isModuleOn(env, POST_NOTICES_MODULE))) return null;
   const db = env.FORUM_DB;
   const previous = await db.prepare(
@@ -103,7 +113,7 @@ export async function recordAutoNotice(env, { postId, authorId }) {
       viewablePostSql("p.id"),
   ).bind(authorId, postId).first();
   const last = previous?.last === null || previous?.last === undefined ? null : Number(previous.last);
-  let data = null;
+  let data: NoticeData | null = null;
   if (last === null) {
     data = { type: "new_user", at: nowSeconds() };
   } else {
@@ -112,30 +122,32 @@ export async function recordAutoNotice(env, { postId, authorId }) {
   }
   if (!data) return null;
   await db.prepare("INSERT OR IGNORE INTO site_settings (key, value, updated_at) VALUES (?, ?, ?)")
-    .bind(POST_NOTICE_PREFIX + postId, JSON.stringify(data), data.at).run();
+    .bind(POST_NOTICE_PREFIX + String(postId), JSON.stringify(data), data.at).run();
   return data.type;
 }
 
 // scheduleAutoNotice: detached and best-effort; never fails the write.
 // Schedules nothing at all while the module is off (the switch read is
 // cached per request).
-export async function scheduleAutoNotice(env, request, source) {
+export async function scheduleAutoNotice(
+  env: Env, request: Request | null, source: { postId: unknown; authorId: unknown },
+): Promise<Promise<string | null> | null> {
   try {
     if (!(await isModuleOn(env, POST_NOTICES_MODULE, request))) return null;
     const task = recordAutoNotice(env, source).catch((error) => {
-      console.error("post notice failed", source?.postId, error?.message ?? error);
+      console.error("post notice failed", source?.postId, error instanceof Error ? error.message : error);
       return null;
     });
     executionContextFor(request)?.waitUntil?.(task);
     return task;
   } catch (error) {
-    console.error("post notice could not be scheduled", error?.message ?? error);
+    console.error("post notice could not be scheduled", error instanceof Error ? error.message : error);
     return null;
   }
 }
 
 // cleanNoticeText(raw) -> trimmed single-paragraph text, or throws 400.
-export function cleanNoticeText(raw) {
+export function cleanNoticeText(raw: unknown): string {
   // eslint-disable-next-line no-control-regex -- refusing control characters is the point
   const text = typeof raw === "string" ? raw.replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim() : "";
   if (!text) throw new HttpError(400, "write something for the notice.");
@@ -143,7 +155,9 @@ export function cleanNoticeText(raw) {
   return text;
 }
 
-export async function handlePostNoticeRoutes(request, env, url, path, method) {
+export async function handlePostNoticeRoutes(
+  request: Request, env: Env, url: URL, path: string, method: string,
+): Promise<Response | null> {
   const match = path.match(ADMIN_ROUTE);
   if (!match) return null;
   if (method !== "PUT" && method !== "DELETE") throw new HttpError(405, ERROR_CODES.method_not_supported);

@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Profile wall (v4.0, owner's ask): one flat wall per member profile. Anyone
 // signed in can post; the profile OWNER may pin/unpin wall posts and can do
 // NOTHING else to them (no edit, no delete, no replies — the owner's explicit
@@ -28,6 +27,7 @@
 // actively banned authors vanish at read time — read-time only, so an unban
 // restores the wall without any write.
 import { assertCanPublish, readSession, requireUser } from "./core/auth.ts";
+import type { RouteHandler } from "./core/http-base.ts";
 import { blockPairExists } from "./core/blocks.ts";
 import { profileHiddenFrom } from "./core/hidden-profile.ts";
 import { nowSeconds } from "./core/crypto.ts";
@@ -52,7 +52,7 @@ const WALL_SELECT =
   "u.username AS author_username, u.role AS author_role " +
   "FROM wall_posts w JOIN users u ON u.id = w.author_id ";
 
-function publicWallPost(row) {
+function publicWallPost(row: Record<string, unknown>) {
   return {
     id: Number(row.id),
     body: row.body,
@@ -61,7 +61,7 @@ function publicWallPost(row) {
     author: {
       id: Number(row.author_id),
       username: row.author_username,
-      role: row.author_role ? publicRole(row.author_role) : null,
+      role: row.author_role ? publicRole(String(row.author_role)) : null,
     },
   };
 }
@@ -69,7 +69,7 @@ function publicWallPost(row) {
 // GET /api/users/:id/wall — public. Pinned posts first (newest pin wins),
 // then unpinned newest-first. Block pairs (v4.4) refuse the read both ways
 // ("they can't see your profile" covers the wall), except staff.
-async function handleWallReadRoute(request, env, url, path, method) {
+async function handleWallReadRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   const match = path.match(/^\/api\/users\/([0-9]{1,15})\/wall$/);
   if (!match || method !== "GET") return null;
   const ownerId = Number(match[1]);
@@ -94,14 +94,14 @@ async function handleWallReadRoute(request, env, url, path, method) {
     authorBlockFilter +
     " ORDER BY (w.pinned_at IS NOT NULL) DESC, w.pinned_at DESC, w.id DESC " +
     "LIMIT " + WALL_PAGE_LIMIT,
-  ).bind(...(authorBlockFilter ? [ownerId, viewer.id, viewer.id] : [ownerId])).all()).results || [];
+  ).bind(...(authorBlockFilter && viewer ? [ownerId, viewer.id, viewer.id] : [ownerId])).all<Record<string, unknown>>()).results || [];
   return json({ wall: rows.map(publicWallPost) });
 }
 
 // POST /api/users/:id/wall — signed-in members only (the wall owner included;
 // writing on your own wall is fine). Word filter, 280-char cap, then a
 // background text auto-mod score that never blocks the response.
-async function handleWallCreateRoute(request, env, url, path, method) {
+async function handleWallCreateRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   const match = path.match(/^\/api\/users\/([0-9]{1,15})\/wall$/);
   if (!match || method !== "POST") return null;
   const ownerId = Number(match[1]);
@@ -132,14 +132,16 @@ async function handleWallCreateRoute(request, env, url, path, method) {
   const wallPostId = Number(result.meta?.last_row_id);
   const row = await env.FORUM_DB.prepare(
     WALL_SELECT + "WHERE w.id = ? LIMIT 1",
-  ).bind(wallPostId).first();
+  ).bind(wallPostId).first<Record<string, unknown>>();
+  // Read back right after its own insert; a miss is a server fault (500).
+  if (!row) throw new Error("the new wall post could not be read back");
   return json({ wallPost: publicWallPost(row) }, 201);
 }
 
 // POST/DELETE /api/wall/:id/pin — the wall OWNER's only power over the posts
 // on their wall. Pinning one post never unpins the others (pinned sort first
 // by pin time); DELETE restores it to the normal newest-first flow.
-async function handleWallPinRoute(request, env, url, path, method) {
+async function handleWallPinRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   const match = path.match(/^\/api\/wall\/([0-9]{1,15})\/pin$/);
   if (!match) return null;
   if (method !== "POST" && method !== "DELETE") return null;
@@ -168,8 +170,10 @@ async function handleWallPinRoute(request, env, url, path, method) {
   return json({ pinned: false });
 }
 
-export async function handleWallRoutes(request, env, url, path, method, ctx) {
-  const handlers = [handleWallReadRoute, handleWallCreateRoute, handleWallPinRoute];
+export async function handleWallRoutes(
+  request: Request, env: Env, url: URL, path: string, method: string, ctx: ExecutionContext,
+): Promise<Response | null> {
+  const handlers: readonly RouteHandler[] = [handleWallReadRoute, handleWallCreateRoute, handleWallPinRoute];
   for (const handler of handlers) {
     const response = await handler(request, env, url, path, method, ctx);
     if (response) return response;

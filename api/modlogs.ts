@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // The desk's chat + DM logs (v3.1), lifted verbatim out of api/chat.ts and
 // api/dms.mjs when the site's standalone chat page and DM panel retired (the
 // site routes went out; the tables and their moderation stay).
@@ -43,7 +42,7 @@ const CHAT_ADMIN_SELECT =
   "CAST(strftime('%s','now') AS INTEGER))) AS author_banned " +
   "FROM chat_messages c JOIN users u ON u.id = c.user_id ";
 
-function publicChatMessage(row) {
+function publicChatMessage(row: Record<string, unknown>) {
   return {
     id: Number(row.id),
     body: row.body,
@@ -52,12 +51,12 @@ function publicChatMessage(row) {
       id: Number(row.author_id),
       username: row.author_username,
       // Mapped public role ('owner'/'admin'), null for members.
-      role: row.author_role ? publicRole(row.author_role) : null,
+      role: row.author_role ? publicRole(String(row.author_role)) : null,
     },
   };
 }
 
-function publicDmMessage(row) {
+function publicDmMessage(row: Record<string, unknown>) {
   return {
     id: Number(row.id),
     threadId: Number(row.thread_id),
@@ -66,14 +65,14 @@ function publicDmMessage(row) {
     author: {
       id: Number(row.author_id),
       username: row.author_username,
-      role: row.author_role ? publicRole(row.author_role) : null,
+      role: row.author_role ? publicRole(String(row.author_role)) : null,
     },
   };
 }
 
 // Staff cleanup: any chat message, any author. The deletion is immediate and
 // permanent (chat is ephemeral by nature — no archive copy, unlike posts).
-async function handleChatDeleteRoute(request, env, url, path, method) {
+async function handleChatDeleteRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   const match = path.match(/^\/api\/chat\/([0-9]{1,15})$/);
   if (!match) return null;
   if (method !== "DELETE") throw new HttpError(405, "that method isn't supported.");
@@ -89,7 +88,7 @@ async function handleChatDeleteRoute(request, env, url, path, method) {
 // DM message deletion: the author's own message, or any message for staff —
 // the same author/staff split as post deletion. Permanent (DMs are not
 // archived).
-async function handleDmMessageDeleteRoute(request, env, url, path, method) {
+async function handleDmMessageDeleteRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   const match = path.match(/^\/api\/dm-messages\/([0-9]{1,15})$/);
   if (!match) return null;
   if (method !== "DELETE") throw new HttpError(405, "that method isn't supported.");
@@ -111,7 +110,7 @@ async function handleDmMessageDeleteRoute(request, env, url, path, method) {
 // The desk's chat log (v3.1): the FULL stream, unfiltered — including
 // messages by actively banned members, which the public read hid. Staff
 // review everything and can delete in place (the same DELETE route).
-async function handleAdminChatRoute(request, env, url, path, method) {
+async function handleAdminChatRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   if (path !== "/api/admin/chat" || method !== "GET") return null;
   const session = await requireStaff(request, env, false);
   await assertNotBanned(env, session.user.id);
@@ -135,14 +134,14 @@ async function handleAdminChatRoute(request, env, url, path, method) {
       ...publicChatMessage(row),
       authorBanned: Number(row.author_banned) === 1,
     })),
-    nextBefore: hasMore && page.length ? Number(page[page.length - 1].id) : null,
+    nextBefore: hasMore && page.length ? Number(page[page.length - 1]?.id) : null,
   });
 }
 
 // The desk's DM log (v3.1): the FULL stream, newest first — every message with
 // both participants named and the author's active-ban state, unfiltered by
 // the read-time ban filter. Same review-and-delete posture as the chat log.
-async function handleAdminDmLogRoute(request, env, url, path, method) {
+async function handleAdminDmLogRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   if (path !== "/api/admin/dms" || method !== "GET") return null;
   await requireStaff(request, env, false);
   const beforeRaw = url.searchParams.get("before");
@@ -175,11 +174,13 @@ async function handleAdminDmLogRoute(request, env, url, path, method) {
       between: [row.user_a_name, row.user_b_name],
       authorBanned: Number(row.author_banned) === 1,
     })),
-    nextBefore: hasMore && page.length ? Number(page[page.length - 1].id) : null,
+    nextBefore: hasMore && page.length ? Number(page[page.length - 1]?.id) : null,
   });
 }
 
-export async function handleModLogRoutes(request, env, url, path, method) {
+export async function handleModLogRoutes(
+  request: Request, env: Env, url: URL, path: string, method: string,
+): Promise<Response | null> {
   const remove = await handleChatDeleteRoute(request, env, url, path, method);
   if (remove) return remove;
   const dmRemove = await handleDmMessageDeleteRoute(request, env, url, path, method);

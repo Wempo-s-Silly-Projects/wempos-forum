@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Credential relay for Wempo Accounts. Accounts shares this worker's D1
 // (users table) but never holds PASSWORD_PEPPER or sees a password hash, so
 // it delegates credential work here over its FORUM_WORKER service binding:
@@ -46,7 +45,7 @@ const DUMMY_HASH = "000000000000000000000000000000000000000000000000000000000000
 
 // The worker-to-worker gate: a present-but-unmatched token answers 403 with
 // the same copy an absent token gets, so probing tells an attacker nothing.
-async function requireRelayToken(request, env) {
+async function requireRelayToken(request: Request, env: Env) {
   const expected = env.RELAY_TOKEN;
 
   if (!expected || typeof expected !== "string") {
@@ -60,7 +59,9 @@ async function requireRelayToken(request, env) {
   }
 }
 
-export async function handleRelayRoutes(request, env, url, path, method) {
+export async function handleRelayRoutes(
+  request: Request, env: Env, url: URL, path: string, method: string,
+): Promise<Response | null> {
   if (path === "/api/relay/password-verify" && method === "POST") {
     await requireRelayToken(request, env);
     const body = await readJson(request);
