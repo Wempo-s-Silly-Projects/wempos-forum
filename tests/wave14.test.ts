@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 2026-11-21-14: community traditions — an image-first gallery on the
 // showcase board. (The Question of the Day half was removed; see
 // tests/qotd-removed.test.ts.) The route obeys the visibility law: hidden,
@@ -26,23 +25,25 @@
 import { test, before, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
-import { makeEnv } from "./helpers/d1.ts";
-import { call, forgeSession, now, seedBan, seedPost, seedUser } from "./helpers/seed.ts";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
+import { call, forgeSession, now, seedBan, seedPost, seedUser, type ForgedSession } from "./helpers/seed.ts";
 import { createShowcaseGallery } from "#client/traditions.js";
 import { findByClass, countByClass, makeFakeDocument } from "./helpers/fake-dom.ts";
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+type Name = "author" | "reader" | "staff" | "other";
+type Tile = { id: number; body: string; authorName: string; createdAt: string; image: { id: string; version: string; mime: string } };
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const fakeDocument = makeFakeDocument();
 
-let env;
-let db;
-const u = {};
-const s = {};
+let env: TestEnv;
+let db: TestEnv["__sqlite"];
+const u = {} as Record<Name, number>;
+const s = {} as Record<Name, ForgedSession>;
 
 before(async () => {
   env = makeEnv();
   db = env.__sqlite;
-  for (const name of ["author", "reader", "staff", "other"]) {
+  for (const name of ["author", "reader", "staff", "other"] as const) {
     // Stored role "moderator" = public admin (api/core/roles.ts).
     u[name] = await seedUser(db, { username: name, role: name === "staff" ? "admin" : name === "reader" ? "member" : "moderator" });
     s[name] = forgeSession(db, u[name]);
@@ -57,12 +58,12 @@ beforeEach(() => {
   db.prepare("DELETE FROM posts").run();
 });
 
-const block = (blocker, blocked) =>
+const block = (blocker: Name, blocked: Name) =>
   db.prepare("INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?)").run(u[blocker], u[blocked], now());
-const gallery = async (who) => (await call(env, "/api/traditions/showcase", who ? { session: s[who] } : {})).json();
+const gallery = async (who: Name | null) => (await call(env, "/api/traditions/showcase", who ? { session: s[who] } : {})).json() as Promise<{ items: Tile[] }>;
 
 let attachmentSeq = 0;
-const seedImage = (postId, { status = "approved", hash } = {}) => {
+const seedImage = (postId: number, { status = "approved", hash }: { status?: string; hash?: string } = {}) => {
   attachmentSeq += 1;
   const id = "00000000-0000-4000-8000-" + String(attachmentSeq).padStart(12, "0");
   const imageHash = hash ?? "hash-" + attachmentSeq;
@@ -93,10 +94,10 @@ test("gallery: showcase roots with an approved image, newest first, first image 
   seedImage(reply);
   const body = await gallery(null);
   assert.deepEqual(body.items.map((item) => item.id), [b, a]);
-  assert.deepEqual(body.items[0].image, { id: coverB, version: "v1", mime: "image/png" });
-  assert.equal(body.items[1].image.id, coverA);
-  assert.equal(body.items[1].authorName, "author");
-  assert.deepEqual(Object.keys(body.items[0]).sort(), ["authorName", "body", "createdAt", "id", "image"]);
+  assert.deepEqual(body.items[0]?.image, { id: coverB, version: "v1", mime: "image/png" });
+  assert.equal(body.items[1]?.image.id, coverA);
+  assert.equal(body.items[1]?.authorName, "author");
+  assert.deepEqual(Object.keys(body.items[0] ?? assert.fail("tile")).sort(), ["authorName", "body", "createdAt", "id", "image"]);
   assert.doesNotMatch(JSON.stringify(body), /password|salt|email|ip_/i);
 });
 
@@ -112,7 +113,7 @@ test("gallery: hidden roots never show — not to guests, members, staff or the 
   seedImage(visible);
   const hidden = seedPost(db, { authorId: u.author, body: "hidden", board: "showcase", visibility: "hidden" });
   seedImage(hidden);
-  for (const who of [null, "reader", "staff", "author"]) {
+  for (const who of [null, "reader", "staff", "author"] as const) {
     assert.deepEqual((await gallery(who)).items.map((item) => item.id), [visible], String(who));
   }
 });
@@ -157,7 +158,7 @@ test("traditions routes: GET only", async () => {
 test("showcase gallery: one tile per item with a lazy versioned image; empty state otherwise", () => {
   const grid = createShowcaseGallery(fakeDocument, [
     { id: 3, body: "a drawing", authorName: "amy", createdAt: "2026-01-01T00:00:00.000Z", image: { id: "abc", version: "v 1" } },
-  ]);
+  ] as never);
   assert.equal(countByClass(grid, "gallery-tile"), 1);
   const tile = findByClass(grid, "gallery-tile");
   assert.equal(tile.href ?? tile.attributes.href, "/posts/3");
