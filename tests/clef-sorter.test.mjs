@@ -109,15 +109,17 @@ test("confident spam files one AutoMod report and stores the probabilities", asy
   assert.equal(row.sorter_version, CLEF_SORTER_VERSION);
 });
 
-test("abuse needs the stricter 0.95 line (owner-side advice: context, sarcasm, quotes)", async () => {
+test("abuse reports at 0.90 (sample run: real abuse scored 0.936-0.949), and not below", async () => {
   assert.equal(CLEF_REPORT_THRESHOLDS.spam, 0.9);
-  assert.equal(CLEF_REPORT_THRESHOLDS.abuse, 0.95);
+  assert.equal(CLEF_REPORT_THRESHOLDS.abuse, 0.9);
   switchOn("clef-sorter", "wempogpt");
-  useModel(answer({ fine: 0.08, spam: 0.0, abuse: 0.92 }));
-  const postId = seedPost(db, { authorId: member, body: "you absolute walnut" });
-  assert.equal(await runClefSort(env, null, { kind: "post", id: postId }), "sorted");
-  assert.equal(sortRow(postId).verdict, "abuse");
-  assert.equal(reports(postId).length, 0);
+  useModel(answer({ fine: 0.0298, spam: 0.0256, abuse: 0.9446 }));
+  const caught = seedPost(db, { authorId: member, body: "you are a disgusting waste of space" });
+  assert.equal(await runClefSort(env, null, { kind: "post", id: caught }), "reported");
+  useModel(answer({ fine: 0.5859, spam: 0.0213, abuse: 0.3928 }));
+  const quoted = seedPost(db, { authorId: member, body: "someone called me a \"worthless idiot\", is that allowed?" });
+  assert.equal(await runClefSort(env, null, { kind: "post", id: quoted }), "sorted");
+  assert.equal(reports(quoted).length, 0);
 });
 
 test("abuse is reported for chatroom messages as a lobby target", async () => {

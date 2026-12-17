@@ -26,7 +26,7 @@
 // police. Here it sorts content into fine / spam / abuse.
 //
 // Report-only, like every AI moderation path here: a confident spam/abuse
-// verdict (spam >= 0.90, abuse >= 0.95) files ONE AutoMod 'report' row for admins (the same log the desk
+// verdict (spam or abuse >= 0.90) files ONE AutoMod 'report' row for admins (the same log the desk
 // reads). It never hides, bans, warns or replies. Every verdict and its
 // probabilities land in clef_sorts so the threshold can be tuned on beta.
 //
@@ -46,11 +46,12 @@ import { aiReviewEligible, loadAiReviewTarget } from "../automod.ts";
 export const CLEF_MODEL = "@cf/cloudflare/clef-flash";
 export const CLEF_SORTER_DAILY_CAP = 300;
 export const CLEF_MAX_INPUT_CHARS = 4000;
-// Abuse is held to a stricter line than spam: context, sarcasm, quoting and
-// plain disagreement make it easier to get wrong (ChatGPT review 12-17).
-// These are raw model probabilities, not calibrated confidence: retune them
-// against what admins actually confirm.
-export const CLEF_REPORT_THRESHOLDS: Readonly<Record<"spam" | "abuse", number>> = Object.freeze({ spam: 0.9, abuse: 0.95 });
+// Raw model probabilities, not calibrated confidence: retune against what
+// admins actually confirm (clef_sorts keeps every score). Abuse started at
+// 0.95 (ChatGPT review 12-17) but in the 12-17 sample run every clear abuse
+// case scored 0.936-0.949 while the fine cases (sarcasm, a quoted insult)
+// topped out at 0.39, so 0.95 would have reported nothing: both sit at 0.90.
+export const CLEF_REPORT_THRESHOLDS: Readonly<Record<"spam" | "abuse", number>> = Object.freeze({ spam: 0.9, abuse: 0.9 });
 // Bump when the model, question or criteria change, so clef_sorts rows from
 // different setups can be told apart when tuning.
 export const CLEF_SORTER_VERSION = "clef-flash/v1";
