@@ -285,6 +285,14 @@ export const MODULES: readonly ModuleEntry[] = Object.freeze([
     descriptionKey: "modules.desc.boardWatch", default: MODULE_OFF, client: true, optIn: true,
     paths: Object.freeze(["/api/board-watch"]),
   }),
+  // Custom menu links (Discourse-parity G4; Discourse's custom sidebar
+  // sections): community links the admins keep for everyone plus each
+  // member's own, in the Browse / More menus (api/sidebar-links.ts).
+  entry({
+    id: "custom-sidebar-sections", category: "basic", labelKey: "modules.label.sidebarLinks",
+    descriptionKey: "modules.desc.sidebarLinks", default: MODULE_OFF, client: true, optIn: true,
+    paths: Object.freeze(["/api/sidebar-links", "/api/sidebar-links/"]),
+  }),
   // Discourse's user summary page (D6, core in Discourse): a summary section
   // on each profile (api/user-summary.ts, public/js/user-summary.js): counts,
   // likes given/received, top posts and replies, top boards. Public face only.
