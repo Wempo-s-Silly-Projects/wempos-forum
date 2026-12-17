@@ -81,6 +81,8 @@ const LIST_BODY_CHARS = 500;
 const MAX_REPLIES = 100;
 const MAX_BODY_BYTES = 65536;
 const MAX_BATCH = 20;
+// serialize-error readme: deep nesting can overflow the stack; cap it.
+const SERIALIZE_ERROR_MAX_DEPTH = 5;
 
 const RPC_PARSE_ERROR = -32700;
 const RPC_INVALID_REQUEST = -32600;
@@ -352,7 +354,7 @@ async function dispatch(message, env, ctx) {
   try {
     return await routeMethod(id, message.method, params, env, ctx);
   } catch (error) {
-    console.error("mcp: internal error", message.method, serializeError(error));
+    console.error("mcp: internal error", message.method, serializeError(error, { maxDepth: SERIALIZE_ERROR_MAX_DEPTH }));
     return rpcError(id, RPC_INTERNAL_ERROR, "Internal error.");
   }
 }

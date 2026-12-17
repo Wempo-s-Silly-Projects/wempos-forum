@@ -292,10 +292,14 @@ export function sanitizeImage(bytes) {
 // this is the gate. file-type reports an animated PNG as image/apng — the
 // same PNG container, so it maps back to image/png.
 const FILE_TYPE_ALIASES = Object.freeze({ "image/apng": "image/png" });
+// file-type readme: set a finite maxBufferSize for untrusted input (CWE-789),
+// so a forged length field can't ask for a huge read buffer. 16 MiB sits above
+// every upload cap (attachments are 10 MiB), so an honest image never hits it.
+const FILE_TYPE_MAX_BUFFER_BYTES = 16 * 1024 * 1024;
 
 async function detectedMime(bytes) {
   try {
-    const detected = await fileTypeFromBuffer(bytes);
+    const detected = await fileTypeFromBuffer(bytes, { maxBufferSize: FILE_TYPE_MAX_BUFFER_BYTES });
     if (!detected) return null;
     return FILE_TYPE_ALIASES[detected.mime] ?? detected.mime;
   } catch {
