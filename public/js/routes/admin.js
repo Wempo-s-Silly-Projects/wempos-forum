@@ -80,6 +80,7 @@ import { SIDEBAR_LINKS_MODULE, SIDEBAR_LINKS_PATH, createCommunityLinksPanel } f
 import { SHARED_DRAFTS_MODULE, SHARED_DRAFTS_PATH, createSharedDraftsPanel } from "../shared-drafts.js";
 import { BULK_MODULE, MOVE_MODULE, SILENCE_MODULE, SILENCE_PATH, createBulkPanel, createMovePanel, createSilencePanel } from "../staff-tools.js";
 import { planNoticeEdit } from "../post-notices.js";
+import { MOVE_BOARD_PATH, createBoardMovesPanel } from "../move-board.js";
 
 // The signed-in staff member the desk renders for (session.user).
                                                                                                   
@@ -161,6 +162,7 @@ const DESK_SECTIONS                         = [
   { slug: "silence", labelKey: "modules.label.silence", module: SILENCE_MODULE },
   { slug: "bulk-actions", labelKey: "modules.label.bulkActions", module: BULK_MODULE },
   { slug: "move-reply", labelKey: "modules.label.movePosts", module: MOVE_MODULE },
+  { slug: "board-moves", labelKey: "admin.section.boardMoves" },
   // Customise text (site-texts, Discourse G2): owner only, only while it's on.
   { slug: "site-texts", labelKey: "admin.section.siteTexts", ownerOnly: true, module: SITE_TEXTS_MODULE },
   // "About me" fields (Discourse D7 user fields): owner only, only while it's on.
@@ -237,6 +239,11 @@ const DESK_BUILDERS                              = {
     ledeKey: "modules.desc.bulkActions",
     load: () => Promise.resolve(null),
     build: () => createBulkPanel(document, api),
+  }),
+  "board-moves": desk({
+    ledeKey: "admin.lede.boardMoves",
+    load: () => api(MOVE_BOARD_PATH),
+    build: (data) => createBoardMovesPanel(data, document),
   }),
   "move-reply": desk({
     ledeKey: "modules.desc.movePosts",

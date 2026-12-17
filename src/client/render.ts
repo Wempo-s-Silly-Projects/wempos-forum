@@ -18,6 +18,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
+import { createMoveBoardControl } from "./move-board.ts";
 import { attachmentUrl } from "./attachments.ts";
 import { prefersReducedMotion } from "./focus-utils.ts";
 import { GIF_MIME, stillGifToggle } from "./still-gif.ts";
@@ -833,6 +834,10 @@ export const createPostCard = (post: RenderPost, document: Document, currentUser
     lockButton.dataset.action = isLocked ? "thread-unlock" : "thread-lock";
     lockButton.dataset.postId = String(post.id);
     actions.append(lockButton);
+    // Move to another board (quiet boards): staff re-home a root post; only
+    // the board changes, the author gets a friendly bell, the desk logs it.
+    const moveBoard = createMoveBoardControl(document, post);
+    if (moveBoard) actions.append(moveBoard);
     // Banner (opt-in module, Discourse "make banner"): one root post at a
     // time; the server re-checks staff and that the post is public.
     if (siteModuleOptedIn(BANNER_MODULE, document)) {
