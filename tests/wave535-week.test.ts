@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // v5.35 — engagement: the new-member "New 👋" chip (the "This week" page
 // and the staff pick of the week that shipped with it were removed
 // 2026-12-15, and so was the home "Newest members" list).
@@ -27,8 +26,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { makeAssets, makeEnv } from "./helpers/d1.ts";
-import { call, forgeSession, now, seedBan, seedPost, seedUser } from "./helpers/seed.ts";
+import { makeAssets, makeEnv, type TestEnv } from "./helpers/d1.ts";
+import { call, forgeSession, now, seedBan, seedPost, seedUser, type ForgedSession } from "./helpers/seed.ts";
 
 const DAY = 86400;
 const SHELL = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
@@ -36,26 +35,31 @@ const shellAssets = () => makeAssets(() => new Response(SHELL, {
   status: 200, headers: { "Content-Type": "text/html; charset=utf-8" },
 }));
 
+const NAMES = ["alice", "bob", "viewer", "zzbanned", "zzexpired", "zzblocker", "zzblocked"] as const;
+type Name = (typeof NAMES)[number] | "boss";
+type PostJson = { id: number; body: string; author: { isNew: boolean } };
+const got = <K, V>(map: Map<K, V>, key: K): V => map.get(key) ?? assert.fail("missing " + String(key));
+
 async function world() {
   const env = makeEnv({ ASSETS: shellAssets() });
   const db = env.__sqlite;
-  const id = {};
-  for (const name of ["alice", "bob", "viewer", "zzbanned", "zzexpired", "zzblocker", "zzblocked"]) {
+  const id = {} as Record<Name, number>;
+  for (const name of NAMES) {
     id[name] = await seedUser(db, { username: name });
   }
   id.boss = await seedUser(db, { username: "boss", role: "admin" });
   seedBan(db, id.zzbanned);
   seedBan(db, id.zzexpired, -3600);
   db.prepare("INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?)").run(id.zzblocker, id.zzblocked, now());
-  const session = (name) => forgeSession(db, id[name]);
+  const session = (name: Name) => forgeSession(db, id[name]);
   return { env, db, id, session };
 }
 
-const ageUser = (db, userId, seconds) => db.prepare("UPDATE users SET created_at = ? WHERE id = ?").run(now() - seconds, userId);
-const getJson = async (env, path, session) => {
+const ageUser = (db: TestEnv["__sqlite"], userId: number, seconds: number) => db.prepare("UPDATE users SET created_at = ? WHERE id = ?").run(now() - seconds, userId);
+const getJson = async <T>(env: TestEnv, path: string, session?: ForgedSession): Promise<T> => {
   const res = await call(env, path, session ? { session } : {});
   assert.equal(res.status, 200, path);
-  return res.json();
+  return (await res.json()) as T;
 };
 
 // ---- migration 0065 -----------------------------------------------------------
@@ -82,18 +86,18 @@ test("New chip: an author younger than 7 days is new on feed, detail and replies
   const old = seedPost(w.db, { authorId: w.id.bob, body: "old root" });
   seedPost(w.db, { authorId: w.id.alice, body: "young reply", parentId: old });
   seedPost(w.db, { authorId: w.id.bob, body: "old reply", parentId: young });
-  const feed = await getJson(w.env, "/api/posts");
-  const byId = new Map(feed.posts.map((post) => [post.id, post]));
-  assert.equal(byId.get(young).author.isNew, true);
-  assert.equal(byId.get(old).author.isNew, false);
-  assert.equal((await getJson(w.env, "/api/posts/" + young)).author.isNew, true);
-  assert.equal((await getJson(w.env, "/api/posts/" + old)).author.isNew, false);
-  const replies = (await getJson(w.env, "/api/posts/" + old + "/replies")).replies;
+  const feed = await getJson<{ posts: PostJson[] }>(w.env, "/api/posts");
+  const byId = new Map(feed.posts.map((post): [number, PostJson] => [post.id, post]));
+  assert.equal(got(byId, young).author.isNew, true);
+  assert.equal(got(byId, old).author.isNew, false);
+  assert.equal((await getJson<PostJson>(w.env, "/api/posts/" + young)).author.isNew, true);
+  assert.equal((await getJson<PostJson>(w.env, "/api/posts/" + old)).author.isNew, false);
+  const replies = (await getJson<{ replies: PostJson[] }>(w.env, "/api/posts/" + old + "/replies")).replies;
   assert.deepEqual(replies.map((reply) => [reply.body, reply.author.isNew]), [["young reply", true]]);
-  const underYoung = (await getJson(w.env, "/api/posts/" + young + "/replies")).replies;
+  const underYoung = (await getJson<{ replies: PostJson[] }>(w.env, "/api/posts/" + young + "/replies")).replies;
   assert.deepEqual(underYoung.map((reply) => [reply.body, reply.author.isNew]), [["old reply", false]]);
   // The join time itself never rides the author object.
-  assert.deepEqual(Object.keys(byId.get(young).author).sort(),
+  assert.deepEqual(Object.keys(got(byId, young).author).sort(),
     ["avatarUrl", "cakeday", "earlyV2", "flair", "id", "isNew", "profileAccent", "role", "username"]);
 });
 
@@ -115,12 +119,12 @@ test("staff picks are gone: no pick route, no desk log, no staffPick on the gall
   const w = await world();
   const boss = w.session("boss");
   const build = seedPost(w.db, { authorId: w.id.alice, body: "build", board: "showcase" });
-  for (const [path, method] of [["/api/admin/threads/" + build + "/staff-pick", "POST"],
+  for (const [path = "", method = "GET"] of [["/api/admin/threads/" + build + "/staff-pick", "POST"],
     ["/api/admin/threads/" + build + "/staff-pick", "DELETE"], ["/api/admin/staff-picks", "GET"]]) {
     const response = await call(w.env, path, { method, session: boss });
     assert.equal(response.status, 404, method + " " + path);
   }
-  assert.equal("staffPick" in await getJson(w.env, "/api/traditions/showcase"), false);
-  assert.equal("staffPick" in await getJson(w.env, "/api/posts/" + build), false);
-  assert.equal(w.db.prepare("SELECT COUNT(*) AS n FROM featured_posts").get().n, 0);
+  assert.equal("staffPick" in await getJson<object>(w.env, "/api/traditions/showcase"), false);
+  assert.equal("staffPick" in await getJson<object>(w.env, "/api/posts/" + build), false);
+  assert.equal((w.db.prepare("SELECT COUNT(*) AS n FROM featured_posts").get() as { n: number }).n, 0);
 });

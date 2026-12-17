@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // v5.60 (POLISH, feature freeze): an a11y + performance pass over the pages
 // v5.55-v5.58 reorganized (thread More/Staff, settings hub, header Browse and
 // Account menus, the phone bar). Each fix is pinned here, RED first:
@@ -34,7 +33,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
+import { asFake, FakeNode, makeFakeDocument, toDom } from "./helpers/fake-dom.ts";
+import { setGlobal } from "./helpers/globals.ts";
 import { bestOf } from "./helpers/timing.ts";
 
 const accountActions = new FakeNode("nav");
@@ -42,41 +42,42 @@ const mobileBar = new FakeNode("nav");
 const counts = { nodes: 0, listeners: 0 };
 const baseDocument = makeFakeDocument();
 const originalAdd = FakeNode.prototype.addEventListener;
-FakeNode.prototype.addEventListener = function countedAdd(...args) {
+FakeNode.prototype.addEventListener = function countedAdd(this: FakeNode, ...args: Parameters<FakeNode["addEventListener"]>) {
   counts.listeners += 1;
   return originalAdd.apply(this, args);
 };
-globalThis.document = {
+setGlobal("document", {
   ...baseDocument,
-  createElement: (tag) => { counts.nodes += 1; return baseDocument.createElement(tag); },
-  createElementNS: (ns, tag) => { counts.nodes += 1; return baseDocument.createElementNS(ns, tag); },
-  querySelector: (selector) => {
+  createElement: (tag: string) => { counts.nodes += 1; return baseDocument.createElement(tag); },
+  createElementNS: (ns: string, tag: string) => { counts.nodes += 1; return baseDocument.createElementNS(ns, tag); },
+  querySelector: (selector: string) => {
     if (selector === "#account-actions") return accountActions;
     if (selector === ".mobile-bar") return mobileBar;
     return new FakeNode("div");
   },
   querySelectorAll: () => [],
-};
-globalThis.location = { origin: "https://wempos-forum.com", pathname: "/", search: "" };
-globalThis.window = { location: globalThis.location };
+});
+const fakeLocation = { origin: "https://wempos-forum.com", pathname: "/", search: "" };
+setGlobal("location", fakeLocation);
+setGlobal("window", { location: fakeLocation });
 
 const { renderAccountNavigation } = await import("#client/routes/account-nav.js");
 const { LOCALES } = await import("#client/i18n.js");
 const { createSettingsSignIn } = await import("#client/settings-groups.js");
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const GUEST = null;
 const MEMBER = { id: 3, username: "alice", role: "member" };
 const STAFF = { id: 1, username: "boss", role: "admin" };
-const ROLES = [["guest", GUEST], ["member", MEMBER], ["staff", STAFF]];
+const ROLES: ["guest" | "member" | "staff", typeof MEMBER | null][] = [["guest", GUEST], ["member", MEMBER], ["staff", STAFF]];
 let unreadSeed = 100;
 // A distinct unread count forces a fresh build (the perf memo keys on it).
-const freshRender = (user) => renderAccountNavigation(user, (unreadSeed += 1));
-const moreOf = () => mobileBar.children[mobileBar.children.length - 1];
-const panelOf = (wrap) => wrap.querySelector(".nav-menu-panel");
-const toggleOf = (wrap) => wrap.querySelector(".nav-menu-toggle");
-const hrefOf = (node) => node.getAttribute?.("href") ?? node.href;
-const optionValues = (root) => Array.from(root.querySelectorAll("option")).map((option) => option.value);
+const freshRender = (user: typeof MEMBER | null) => renderAccountNavigation(user, (unreadSeed += 1));
+const moreOf = () => asFake(mobileBar.children[mobileBar.children.length - 1] ?? assert.fail("More menu"));
+const panelOf = (wrap: FakeNode | null | undefined) => (wrap ?? assert.fail("menu wrap")).querySelector(".nav-menu-panel") ?? assert.fail("menu panel");
+const toggleOf = (wrap: FakeNode | null | undefined) => (wrap ?? assert.fail("menu wrap")).querySelector(".nav-menu-toggle") ?? assert.fail("menu toggle");
+const hrefOf = (node: FakeNode) => String(node.getAttribute("href") ?? node.href);
+const optionValues = (root: FakeNode) => Array.from(root.querySelectorAll("option")).map((option) => option.value);
 
 // ------------------------------------------------ 1. phone language picker
 
@@ -87,18 +88,18 @@ test("phone bar: More holds the same language picker the header has, for every r
     const phonePicker = panelOf(moreOf()).querySelector("label.language-picker");
     assert.ok(headerPicker, `${label}: header picker`);
     assert.ok(phonePicker, `${label}: phone picker in More`);
-    const select = phonePicker.querySelector("select");
+    const select = phonePicker.querySelector("select") ?? assert.fail("phone picker select");
     assert.equal(select.name, "language");
     assert.equal(select.title, "language.label", "the existing label, no new string");
     assert.deepEqual(optionValues(select), LOCALES.map((locale) => locale.code));
     assert.deepEqual(optionValues(select), optionValues(headerPicker));
     assert.equal((select.listeners.change ?? []).length, 1, "wired by createLanguagePicker itself");
     // It sits last, in its own labelled group, after Browse (and Account).
-    const groups = Array.from(panelOf(moreOf()).children);
-    const last = groups[groups.length - 1];
+    const groups = Array.from(panelOf(moreOf()).children, asFake);
+    const last = groups[groups.length - 1] ?? assert.fail("last group");
     assert.equal(last.getAttribute("role"), "group");
     assert.ok(last.contains(phonePicker));
-    const heading = last.querySelector("span.nav-group-label");
+    const heading = last.querySelector("span.nav-group-label") ?? assert.fail("group heading");
     assert.equal(last.getAttribute("aria-labelledby"), heading.id);
     assert.equal(heading.textContent, "language.label");
   }
@@ -113,7 +114,7 @@ test("account-nav reuses createLanguagePicker for the phone bar (no second picke
 // --------------------------------------------- 2. aria-current inside menus
 
 test("a menu entry for the current page reads aria-current=page, in Browse and the phone More", () => {
-  globalThis.location.pathname = "/leaderboard";
+  fakeLocation.pathname = "/leaderboard";
   try {
     freshRender(MEMBER);
     for (const panel of [panelOf(accountActions.querySelector(".nav-browse")), panelOf(moreOf())]) {
@@ -122,7 +123,7 @@ test("a menu entry for the current page reads aria-current=page, in Browse and t
       assert.deepEqual(current.map(hrefOf), ["/leaderboard"]);
     }
   } finally {
-    globalThis.location.pathname = "/";
+    fakeLocation.pathname = "/";
   }
   freshRender(MEMBER);
   assert.equal(accountActions.querySelectorAll("a[aria-current]").length, 0, "home: no menu entry is current");
@@ -132,7 +133,7 @@ test("a menu entry for the current page reads aria-current=page, in Browse and t
 
 test("an open nav menu closes when focus moves outside it, and stays open while focus is inside", () => {
   freshRender(STAFF);
-  const menus = [accountActions.querySelector(".nav-browse"), accountActions.querySelector(".nav-account"), moreOf()];
+  const menus = [accountActions.querySelector(".nav-browse"), accountActions.querySelector(".nav-account"), moreOf()].map((found) => found ?? assert.fail("nav menu"));
   const outside = new FakeNode("a");
   for (const menu of menus) {
     const toggle = toggleOf(menu);
@@ -151,27 +152,29 @@ test("an open nav menu closes when focus moves outside it, and stays open while 
 
 // ------------------------------------------- 4. contrast and target sizes
 
-const channel = (hex, at) => parseInt(hex.slice(at, at + 2), 16) / 255;
-const linear = (c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
-const luminance = (hex) => {
-  const [r, g, b] = [1, 3, 5].map((at) => linear(channel(hex, at)));
+const first = (pattern: RegExp, text: string): string => pattern.exec(text)?.[1] ?? assert.fail("no match for " + pattern);
+
+const channel = (hex: string, at: number) => parseInt(hex.slice(at, at + 2), 16) / 255;
+const linear = (c: number) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+const luminance = (hex: string) => {
+  const [r = 0, g = 0, b = 0] = [1, 3, 5].map((at) => linear(channel(hex, at)));
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
-const contrast = (a, b) => {
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+const contrast = (a: string, b: string) => {
+  const [hi = 0, lo = 0] = [luminance(a), luminance(b)].sort((x, y) => y - x);
   return (hi + 0.05) / (lo + 0.05);
 };
 
 test("nav menu panels: the edge reads >= 3:1 against the panel in light, dark and high contrast", () => {
   const css = read("public/styles.css");
-  const rule = /\.nav-menu-panel \{([^}]*)\}/.exec(css)[1];
-  const token = /border:\s*2px solid var\(--([\w-]+)\)/.exec(rule)[1];
+  const rule = first(/\.nav-menu-panel \{([^}]*)\}/, css);
+  const token = first(/border:\s*2px solid var\(--([\w-]+)\)/, rule);
   const blocks = [
     /:root \{([^}]*)\}/, /:root\[data-theme="dark"\] \{([^}]*)\}/,
     /:root\.high-contrast \{([^}]*)\}/, /:root\.high-contrast\[data-theme="dark"\] \{([^}]*)\}/,
-  ].map((pattern) => pattern.exec(css)[1]);
+  ].map((pattern) => first(pattern, css));
   for (const block of blocks) {
-    const value = (name) => new RegExp(`--${name}:\\s*(#[0-9a-fA-F]{6})`).exec(block)[1];
+    const value = (name: string) => first(new RegExp(`--${name}:\\s*(#[0-9a-fA-F]{6})`), block);
     const ratio = contrast(value(token), value("paper"));
     assert.ok(ratio >= 3, `--${token} on --paper: ${ratio.toFixed(2)}`);
   }
@@ -197,7 +200,7 @@ test("styles added since v5.55 add no motion (reduced motion stays respected)", 
 // ------------------------------------------------ 5. settings guest prompt
 
 test("guest settings prompt: the page outline starts at h1", () => {
-  const prompt = createSettingsSignIn(makeFakeDocument(), "https://accounts.example/sign-in");
+  const prompt = asFake(createSettingsSignIn(toDom(makeFakeDocument()), "https://accounts.example/sign-in"));
   assert.equal(prompt.querySelector("h1")?.textContent, "settings.title");
   assert.equal(prompt.querySelector("h2"), null);
 });
@@ -221,7 +224,7 @@ test("perf: re-rendering the nav with unchanged inputs creates no nodes and no l
 
 test("perf: any input change (user, unread, page, open menu, replaced header) still rebuilds", () => {
   renderAccountNavigation(MEMBER, 7);
-  const built = () => accountActions.children[0];
+  const built = () => asFake(accountActions.children[0]);
   let before = built();
   renderAccountNavigation(MEMBER, 8);
   assert.notEqual(built(), before, "unread changed");
@@ -229,12 +232,12 @@ test("perf: any input change (user, unread, page, open menu, replaced header) st
   renderAccountNavigation(STAFF, 8);
   assert.notEqual(built(), before, "user changed");
   before = built();
-  globalThis.location.search = "?settings";
+  fakeLocation.search = "?settings";
   try {
     renderAccountNavigation(STAFF, 8);
     assert.notEqual(built(), before, "page changed");
   } finally {
-    globalThis.location.search = "";
+    fakeLocation.search = "";
   }
   renderAccountNavigation(STAFF, 8);
   before = built();

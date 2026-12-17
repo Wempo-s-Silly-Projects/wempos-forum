@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // invite_only (Discourse-parity E2): off by default; while on, sign-up needs
 // a staff-made code. Pins GHSA-6wj5-4ph2-c7qg (a code can't be spent more
 // times than it allows, even in parallel), GHSA-x8w7-rwmr-w278 (a code never
@@ -26,24 +25,26 @@
 // staff-only code desk.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makeEnv } from "./helpers/d1.ts";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedBan, seedUser } from "./helpers/seed.ts";
 import { INVITE_CODE_PREFIX } from "../api/invite-codes.ts";
 import { settingsForVisitor } from "../api/core/login-required.ts";
 
 let counter = 0;
-async function person(env, role = "member") {
+async function person(env: TestEnv, role = "member") {
   counter += 1;
   const id = await seedUser(env.__sqlite, { username: "io" + role.slice(0, 3) + counter, role });
   return { id, session: forgeSession(env.__sqlite, id) };
 }
 
+type Person = Awaited<ReturnType<typeof person>>;
+type Codes = { codes: { id: string; left: number; by: string }[] };
 const PASSWORD = "correct-horse-battery";
-const listCodes = (env, who) => call(env, "/api/admin/invite-codes", { session: who.session });
-const setSetting = (env, owner, key, value) =>
+const listCodes = (env: TestEnv, who: Person) => call(env, "/api/admin/invite-codes", { session: who.session });
+const setSetting = (env: TestEnv, owner: Person, key: string, value: unknown) =>
   call(env, "/api/admin/settings", { method: "PUT", session: owner.session, body: { key, value } });
 
-async function setup({ on = true } = {}) {
+async function setup({ on = true }: { on?: boolean } = {}) {
   const env = makeEnv({ CAPTCHA: "off" });
   const owner = await person(env, "admin");
   const staff = await person(env, "moderator");
@@ -52,13 +53,13 @@ async function setup({ on = true } = {}) {
   return { env, owner, staff, member };
 }
 
-const register = (env, username, inviteCode) => call(env, "/api/auth/register", {
+const register = (env: TestEnv, username: string, inviteCode?: unknown) => call(env, "/api/auth/register", {
   method: "POST", session: forgeSession(env.__sqlite, null),
   body: { username, password: PASSWORD, consent: { agree: true }, ...(inviteCode === undefined ? {} : { inviteCode }) },
 });
-const makeCode = async (env, who, body = {}) => call(env, "/api/admin/invite-codes", { method: "POST", session: who?.session, body });
-const left = (env) => env.__sqlite.prepare("SELECT value FROM site_settings WHERE key LIKE 'invite_code.%'").all()
-  .map((row) => JSON.parse(row.value).left);
+const makeCode = async (env: TestEnv, who: Person | null, body: Record<string, unknown> = {}) => call(env, "/api/admin/invite-codes", { method: "POST", session: who?.session ?? null, body });
+const left = (env: TestEnv) => (env.__sqlite.prepare("SELECT value FROM site_settings WHERE key LIKE 'invite_code.%'").all() as { value: string }[])
+  .map((row) => (JSON.parse(row.value) as { left: number }).left);
 
 test("off by default: anyone can sign up without a code", async () => {
   const { env } = await setup({ on: false });
@@ -71,7 +72,7 @@ test("on: no code, a junk code or an unknown code can't sign up", async () => {
     const response = await register(env, "nocode" + counter++, code);
     assert.equal(response.status, 403, String(code));
   }
-  assert.equal(env.__sqlite.prepare("SELECT COUNT(*) AS n FROM users WHERE username_key LIKE 'nocode%'").get().n, 0);
+  assert.equal((env.__sqlite.prepare("SELECT COUNT(*) AS n FROM users WHERE username_key LIKE 'nocode%'").get() as { n: number }).n, 0);
 });
 
 test("only staff make, list and revoke codes; the code itself is never stored", async () => {
@@ -84,16 +85,16 @@ test("only staff make, list and revoke codes; the code itself is never stored", 
   assert.notEqual((await makeCode(env, banned)).status, 201);
   const made = await makeCode(env, staff, { uses: 2, days: 3 });
   assert.equal(made.status, 201);
-  const { code } = await made.json();
+  const { code } = (await made.json()) as { code: string };
   assert.match(code, /^[A-Za-z0-9_-]{16,64}$/);
   const raw = env.__sqlite.prepare("SELECT key, value FROM site_settings WHERE key LIKE 'invite_code.%'").all();
   assert.equal(raw.length, 1);
   assert.ok(!JSON.stringify(raw).includes(code), "only the hash is stored");
-  const list = await (await listCodes(env, staff)).json();
+  const list = (await (await listCodes(env, staff)).json()) as Codes;
   assert.equal(list.codes.length, 1);
-  assert.equal(list.codes[0].left, 2);
+  assert.equal(list.codes[0]?.left, 2);
   assert.ok(!JSON.stringify(list).includes(code));
-  const gone = await call(env, "/api/admin/invite-codes/" + list.codes[0].id, { method: "DELETE", session: staff.session });
+  const gone = await call(env, "/api/admin/invite-codes/" + (list.codes[0] ?? assert.fail("a code")).id, { method: "DELETE", session: staff.session });
   assert.equal(gone.status, 200);
   assert.equal((await register(env, "afterrevoke", code)).status, 403);
 });
@@ -107,18 +108,18 @@ test("bounded fields (GHSA-cvp5): uses 1-50, days 1-30, whole numbers only", asy
 
 test("a code signs up exactly as many people as it allows, then stops", async () => {
   const { env, staff } = await setup();
-  const { code } = await (await makeCode(env, staff, { uses: 2 })).json();
+  const { code } = (await (await makeCode(env, staff, { uses: 2 })).json()) as { code: string };
   assert.equal((await register(env, "first1", code)).status, 201);
   assert.equal((await register(env, "second2", code)).status, 201);
   assert.equal((await register(env, "third3", code)).status, 403);
   assert.deepEqual(left(env), [0]);
-  const row = env.__sqlite.prepare("SELECT role FROM users WHERE username_key = 'first1'").get();
+  const row = env.__sqlite.prepare("SELECT role FROM users WHERE username_key = 'first1'").get() as { role: string };
   assert.equal(row.role, "member", "a code grants nothing beyond a member account");
 });
 
 test("parallel sign-ups can't overspend the last use (GHSA-6wj5)", async () => {
   const { env, staff } = await setup();
-  const { code } = await (await makeCode(env, staff, { uses: 1 })).json();
+  const { code } = (await (await makeCode(env, staff, { uses: 1 })).json()) as { code: string };
   const results = await Promise.all(["race1", "race2", "race3", "race4"].map((name) => register(env, name, code)));
   assert.equal(results.filter((response) => response.status === 201).length, 1);
   assert.deepEqual(left(env), [0]);
@@ -126,8 +127,8 @@ test("parallel sign-ups can't overspend the last use (GHSA-6wj5)", async () => {
 
 test("a taken username gives the use back; a code can't reach an existing account (GHSA-x8w7)", async () => {
   const { env, staff, member } = await setup();
-  const { code } = await (await makeCode(env, staff, { uses: 1 })).json();
-  const taken = env.__sqlite.prepare("SELECT username FROM users WHERE id = ?").get(member.id).username;
+  const { code } = (await (await makeCode(env, staff, { uses: 1 })).json()) as { code: string };
+  const taken = (env.__sqlite.prepare("SELECT username FROM users WHERE id = ?").get(member.id) as { username: string }).username;
   const clash = await register(env, taken, code);
   assert.equal(clash.status, 409);
   assert.ok(!clash.headers.get("Set-Cookie")?.includes("wempo_session="), "no session for the existing account");
@@ -137,10 +138,10 @@ test("a taken username gives the use back; a code can't reach an existing accoun
 
 test("an expired code doesn't work", async () => {
   const { env, staff } = await setup();
-  const { code } = await (await makeCode(env, staff, { uses: 5, days: 1 })).json();
+  const { code } = (await (await makeCode(env, staff, { uses: 5, days: 1 })).json()) as { code: string };
   env.__sqlite.prepare("UPDATE site_settings SET value = json_set(value, '$.expires', 1) WHERE key LIKE ?").run(INVITE_CODE_PREFIX + "%");
   assert.equal((await register(env, "toolate", code)).status, 403);
-  const list = await (await listCodes(env, staff)).json();
+  const list = (await (await listCodes(env, staff)).json()) as Codes;
   assert.equal(list.codes.length, 0, "expired codes drop off the list");
 });
 
@@ -154,31 +155,32 @@ test("guests on a login_required site still learn invite_only, and nothing else"
 });
 
 test("desk panel: lists codes, shows a new code once as text, revokes", async () => {
-  const { makeFakeDocument } = await import("./helpers/fake-dom.ts");
+  const { asFake, makeFakeDocument, toDom } = await import("./helpers/fake-dom.ts");
   const { createInviteCodesPanel } = await import("#client/desk/invite-codes.js");
   const document = makeFakeDocument();
-  const calls = [];
+  const calls: [string, string, unknown][] = [];
   let codes = [{ id: "a".repeat(64), left: 3, expiresAt: "2027-01-01T00:00:00.000Z" }];
-  const request = async (path, options = {}) => {
+  const request = async (path: string, options: { method?: string; body?: unknown } = {}) => {
     calls.push([options.method || "GET", path, options.body]);
     if (options.method === "POST") return { code: "<b>Code_123456789012</b>" };
     if (options.method === "DELETE") { codes = []; return { ok: true }; }
     return { codes };
   };
-  const panel = createInviteCodesPanel(document, request, "https://forum.test");
+  const panel = createInviteCodesPanel(toDom(document), request, "https://forum.test");
   await panel.ready;
-  const list = panel.querySelector(".invite-codes-list");
+  const fakePanel = asFake(panel);
+  const list = fakePanel.querySelector(".invite-codes-list") ?? assert.fail("codes list");
   assert.equal(list.children.length, 1);
-  const make = panel.querySelector(".invite-codes-form").querySelector("button");
+  const make = (fakePanel.querySelector(".invite-codes-form") ?? assert.fail("codes form")).querySelector("button") ?? assert.fail("make button");
   make.dispatch("click");
   await new Promise((resolve) => setTimeout(resolve, 0));
-  const fresh = panel.querySelector(".invite-codes-fresh");
+  const fresh = fakePanel.querySelector(".invite-codes-fresh") ?? assert.fail("fresh code line");
   // No locale table loads here, so t() answers with the key; what matters is
   // that the line is one text node, never parsed markup.
   assert.ok(fresh.textContent.length > 0, "the new code is shown");
   assert.equal(fresh.children.length, 0, "painted as plain text");
-  assert.deepEqual(calls.find((entry) => entry[0] === "POST")[2], { uses: 1, days: 1 });
-  list.querySelector("button").dispatch("click");
+  assert.deepEqual(calls.find((entry) => entry[0] === "POST")?.[2], { uses: 1, days: 1 });
+  (list.querySelector("button") ?? assert.fail("revoke button")).dispatch("click");
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.ok(calls.some((entry) => entry[0] === "DELETE" && entry[1].endsWith("a".repeat(64))));
 });
@@ -194,16 +196,16 @@ test("codes die with their issuer's admin role or a ban", async () => {
   assert.equal(bannedCode.status, 201);
   const kept = await makeCode(env, owner, { uses: 5 });
 
-  const before = await (await listCodes(env, owner)).json();
+  const before = (await (await listCodes(env, owner)).json()) as Codes;
   assert.equal(before.codes.length, 3);
   assert.ok(before.codes.every((code) => typeof code.by === "string" && code.by.length > 0));
 
   env.__sqlite.prepare("UPDATE users SET role = 'member' WHERE id = ?").run(staff.id);
   seedBan(env.__sqlite, banned.id);
 
-  assert.notEqual((await register(env, "iodemoted1", (await demoted.json()).code)).status, 201);
-  assert.notEqual((await register(env, "iobanned1", (await bannedCode.json()).code)).status, 201);
-  assert.equal((await register(env, "iokept1", (await kept.json()).code)).status, 201);
-  const after = await (await listCodes(env, owner)).json();
+  assert.notEqual((await register(env, "iodemoted1", ((await demoted.json()) as { code: string }).code)).status, 201);
+  assert.notEqual((await register(env, "iobanned1", ((await bannedCode.json()) as { code: string }).code)).status, 201);
+  assert.equal((await register(env, "iokept1", ((await kept.json()) as { code: string }).code)).status, 201);
+  const after = (await (await listCodes(env, owner)).json()) as Codes;
   assert.equal(after.codes.length, 1, "only the owner's code is still live");
 });

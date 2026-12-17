@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 5.36 F1: search date range (`since`) and sort (`sort`) on /api/search.
 // since ∈ {any, week, month, year} keeps roots and replies created inside
 // the window (a bound cutoff); sort ∈ {relevant, new} — relevant is the
@@ -35,12 +34,12 @@ const DAY = 86400;
 async function seedWorld() {
   const env = makeEnv();
   const db = env.__sqlite;
-  const id = {};
-  for (const name of ["viewer", "alice", "banned", "blocked"]) id[name] = await seedUser(db, { username: name });
+  const id = {} as Record<"viewer" | "alice" | "banned" | "blocked", number>;
+  for (const name of ["viewer", "alice", "banned", "blocked"] as const) id[name] = await seedUser(db, { username: name });
   const at = now();
-  const age = (postId, days) => db.prepare("UPDATE posts SET created_at = ?, last_activity_at = ? WHERE id = ?")
+  const age = (postId: number, days: number) => db.prepare("UPDATE posts SET created_at = ?, last_activity_at = ? WHERE id = ?")
     .run(at - days * DAY, at - days * DAY, postId);
-  const post = {};
+  const post = {} as Record<"fresh" | "tenDays" | "twoMonths" | "twoYears" | "backdated" | "reply" | "freshReply", number>;
   post.fresh = seedPost(db, { authorId: id.alice, body: "zzfind FRESHTXT" });
   post.tenDays = seedPost(db, { authorId: id.alice, body: "zzfind TENDAYSTXT" });
   age(post.tenDays, 10);
@@ -64,12 +63,14 @@ async function seedWorld() {
   return { env, db, id, post, session: forgeSession(db, id.viewer) };
 }
 
-const bodies = (list) => list.map((row) => row.body);
+type World = Awaited<ReturnType<typeof seedWorld>>;
+type SearchJson = { posts: { body: string }[]; replies: { body: string }[] };
+const bodies = (list: { body: string }[]) => list.map((row) => row.body);
 
-async function search(w, query) {
+async function search(w: World, query: string) {
   const res = await call(w.env, "/api/search?q=zzfind&in=replies" + query, { session: w.session });
   assert.equal(res.status, 200, query);
-  return res.json();
+  return (await res.json()) as SearchJson;
 }
 
 test("since/sort: unknown values are a 400; absent params keep the classic answer", async () => {
@@ -117,7 +118,7 @@ test("filters never widen visibility: hidden, banned and block-paired stay out u
   const w = await seedWorld();
   for (const since of ["any", "week", "month", "year"]) {
     for (const sort of ["relevant", "new"]) {
-      for (const session of [w.session, undefined]) {
+      for (const session of [w.session, null]) {
         const res = await call(w.env, "/api/search?q=zzfind&in=replies&since=" + since + "&sort=" + sort, { session });
         assert.equal(res.status, 200);
         const text = await res.text();
