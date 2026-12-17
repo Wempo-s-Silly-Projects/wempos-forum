@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Moderation v4: cases. One case per moderation action, with a short public
 // id, one or more infractions (each with its saved content), and one outcome:
 // removal, warning, ban or permanent_ban. A ban outcome also writes a `bans`
@@ -55,9 +54,68 @@ export const LADDER = Object.freeze([
   [5, "ban", 3 * 24],
   [3, "ban", 24],
   [1, "warning", null],
-]);
+] as const);
 
-export function suggestOutcome(points) {
+type Row = Readonly<Record<string, unknown>>;
+type Body = Readonly<Record<string, unknown>>;
+// One validated infraction. contentKind is rewritten by contentPlan once the
+// row shows whether a post id is really a post or a reply.
+export type Infraction = {
+  readonly reason: string;
+  readonly severity: string;
+  readonly points: number;
+  readonly details: string | null;
+  contentKind: string | null;
+  readonly contentId: number | null;
+  readonly field: string | null;
+};
+type ContentPlan = {
+  readonly snapshot: string | null;
+  readonly statements: D1PreparedStatement[];
+  readonly removed: boolean;
+  readonly postId?: number;
+};
+type BanInput = {
+  readonly targetId: unknown;
+  readonly publicId: unknown;
+  readonly actorId: unknown;
+  readonly reason: string;
+  readonly expiresAt: number | null;
+  readonly ipBan: boolean;
+  readonly now: number;
+};
+type EventInput = {
+  readonly publicId: unknown;
+  readonly actorId: unknown;
+  readonly actorKind: string;
+  readonly action: string;
+  readonly reason?: unknown;
+  readonly before?: unknown;
+  readonly after?: unknown;
+  readonly now: number;
+};
+export type OpenCaseInput = {
+  readonly targetId: unknown;
+  readonly actor: { readonly kind: string; readonly id: unknown };
+  readonly outcome: string;
+  readonly infractions: readonly Infraction[];
+  readonly hours?: number | null;
+  readonly status?: string;
+  readonly suggestedHours?: number | null;
+  readonly moderatorNote?: string | null;
+  readonly staffNote?: string | null;
+  readonly ipBan?: boolean;
+  readonly removeContent?: boolean;
+};
+type AmendInput = {
+  readonly actorId: unknown;
+  readonly outcome?: unknown;
+  readonly hours?: unknown;
+  readonly reason: unknown;
+  readonly confirm?: boolean;
+};
+
+export function suggestOutcome(points: number): { outcome: string; hours: number | null } {
   for (const [min, outcome, hours] of LADDER) {
     if (points >= min) return { outcome, hours };
   }
@@ -67,7 +125,7 @@ export function suggestOutcome(points) {
 // Points that count: infractions in ACTIVE cases created in the last 90
 // days. Overturned cases count zero; a pending_review case counts zero until
 // staff confirm it (then it counts from its original created_at).
-export async function activePoints(db, userId, now) {
+export async function activePoints(db: D1Database, userId: unknown, now: number): Promise<number> {
   const row = await db.prepare(
     "SELECT ifnull(sum(i.points), 0) AS points FROM mod_infractions i JOIN mod_cases c ON c.id = i.case_id " +
       "WHERE c.user_id = ? AND c.status = 'active' AND c.created_at > ?",
@@ -86,7 +144,7 @@ export async function activePoints(db, userId, now) {
 export const HOLDER_KINDS = Object.freeze(["case", "staff", "automod", "wemposclaude", "legacy"]);
 
 // A hold statement for a post or reply, decided by the row itself.
-export function postHoldStatement(db, postId, holderKind, holderId, now) {
+export function postHoldStatement(db: D1Database, postId: unknown, holderKind: string, holderId: unknown, now: number) {
   return db.prepare(
     "INSERT OR IGNORE INTO mod_holds (target_kind, target_id, target_field, holder_kind, holder_id, created_at) " +
       "SELECT CASE WHEN parent_id IS NULL THEN 'post' ELSE 'reply' END, id, NULL, ?, ?, ? " +
@@ -95,7 +153,7 @@ export function postHoldStatement(db, postId, holderKind, holderId, now) {
 }
 
 // Live holds on one post or reply, oldest first.
-export async function liveHoldsForPost(db, postId) {
+export async function liveHoldsForPost(db: D1Database, postId: unknown) {
   const rows = (await db.prepare(
     "SELECT h.id, h.holder_kind, h.holder_id, h.created_at, u.username " +
       "FROM mod_holds h LEFT JOIN users u ON h.holder_kind = 'staff' AND u.id = h.holder_id " +
@@ -110,14 +168,14 @@ export async function liveHoldsForPost(db, postId) {
   }));
 }
 
-export function releaseHoldStatement(db, holdId, actorId, reason, now) {
+export function releaseHoldStatement(db: D1Database, holdId: unknown, actorId: unknown, reason: unknown, now: number) {
   return db.prepare(
     "UPDATE mod_holds SET released_at = ?, released_by = ?, release_reason = ? WHERE id = ? AND released_at IS NULL",
   ).bind(now, actorId, reason, holdId);
 }
 
 // Make a post public again only when no live hold remains on it.
-export function restoreIfUnheldStatement(db, postId) {
+export function restoreIfUnheldStatement(db: D1Database, postId: unknown) {
   return db.prepare(
     "UPDATE posts SET visibility = 'public' WHERE id = ? AND visibility = 'hidden' AND staged_at IS NULL " +
       "AND NOT EXISTS (SELECT 1 FROM mod_holds h WHERE h.target_kind IN ('post', 'reply') " +
@@ -142,9 +200,9 @@ const USER_MOD_ROUTE = /^\/api\/admin\/users\/([0-9]{1,15})\/moderation$/;
 const LIST_LIMIT = 100;
 const EVENT_LIMIT = 200;
 
-const iso = (seconds) => (seconds === null || seconds === undefined ? null : new Date(Number(seconds) * 1000).toISOString());
-const num = (value) => (value === null || value === undefined ? null : Number(value));
-const isStaffRole = (stored) => ["owner", "admin"].includes(publicRole(stored));
+const iso = (seconds: unknown) => (seconds === null || seconds === undefined ? null : new Date(Number(seconds) * 1000).toISOString());
+const num = (value: unknown) => (value === null || value === undefined ? null : Number(value));
+const isStaffRole = (stored: unknown) => ["owner", "admin"].includes(publicRole(String(stored ?? "")));
 
 export function newPublicId() {
   const bytes = crypto.getRandomValues(new Uint8Array(5));
@@ -153,7 +211,7 @@ export function newPublicId() {
 
 const caseIdSql = "(SELECT id FROM mod_cases WHERE public_id = ?)";
 
-function optionalNote(value, field, env) {
+function optionalNote(value: unknown, field: string, env: Env): string | null {
   if (value === undefined || value === null || value === "") return null;
   if (typeof value !== "string") throw new HttpError(400, "enter a valid " + field + ".");
   const trimmed = value.trim();
@@ -162,7 +220,7 @@ function optionalNote(value, field, env) {
   return applyWordFilter(trimmed, filterWords(env));
 }
 
-function readHours(raw, max) {
+function readHours(raw: unknown, max: number): number {
   const hours = typeof raw === "number" ? raw : Number(raw);
   if (!Number.isInteger(hours) || hours < 1 || hours > max) {
     throw new HttpError(400, `Choose a ban length between 1 and ${max} hours.`);
@@ -170,42 +228,45 @@ function readHours(raw, max) {
   return hours;
 }
 
-export function readInfractions(raw, env) {
+export function readInfractions(raw: unknown, env: Env): Infraction[] {
   if (!Array.isArray(raw) || raw.length < 1 || raw.length > MAX_INFRACTIONS) {
     throw new HttpError(400, `Add between 1 and ${MAX_INFRACTIONS} infractions.`);
   }
-  return raw.map((item) => {
-    if (!item || typeof item !== "object") throw new HttpError(400, "each infraction needs a reason and a severity.");
-    if (!CASE_REASONS.includes(item.reason)) throw new HttpError(400, "pick a valid infraction reason.");
-    if (!SEVERITIES.includes(item.severity)) throw new HttpError(400, "pick light, moderate or severe.");
-    let details = null;
+  return (raw as readonly unknown[]).map((rawItem): Infraction => {
+    if (!rawItem || typeof rawItem !== "object") throw new HttpError(400, "each infraction needs a reason and a severity.");
+    const item = rawItem as Body;
+    if (!CASE_REASONS.includes(item.reason as string)) throw new HttpError(400, "pick a valid infraction reason.");
+    if (!SEVERITIES.includes(item.severity as string)) throw new HttpError(400, "pick light, moderate or severe.");
+    let details: string | null = null;
     if (item.details !== undefined && item.details !== null && String(item.details).trim() !== "") {
       if (typeof item.details !== "string") throw new HttpError(400, "those details don't look right.");
       details = applyWordFilter(item.details.trim().slice(0, DETAILS_MAX), filterWords(env));
     }
     if (item.reason === "other" && !details) throw new HttpError(400, "explain the infraction when the reason is Other.");
-    let contentKind = null;
-    let contentId = null;
-    let field = null;
+    let contentKind: string | null = null;
+    let contentId: number | null = null;
+    let field: string | null = null;
     if (item.contentKind !== undefined && item.contentKind !== null) {
-      if (!CONTENT_KINDS.has(item.contentKind)) throw new HttpError(400, "pick a valid content type.");
-      if (!Number.isSafeInteger(item.contentId) || item.contentId < 1) throw new HttpError(400, "that content id doesn't look right.");
+      if (typeof item.contentKind !== "string" || !CONTENT_KINDS.has(item.contentKind)) throw new HttpError(400, "pick a valid content type.");
+      if (typeof item.contentId !== "number" || !Number.isSafeInteger(item.contentId) || item.contentId < 1) throw new HttpError(400, "that content id doesn't look right.");
       contentKind = item.contentKind;
       contentId = item.contentId;
       if (contentKind === "profile") {
-        field = item.field === undefined ? "bio" : item.field;
-        if (!PROFILE_FIELDS.has(field)) throw new HttpError(400, "choose bio, status or custom_css.");
+        const rawField = item.field === undefined ? "bio" : item.field;
+        if (typeof rawField !== "string" || !PROFILE_FIELDS.has(rawField)) throw new HttpError(400, "choose bio, status or custom_css.");
+        field = rawField;
       }
     }
-    return { reason: item.reason, severity: item.severity, points: SEVERITY_POINTS[item.severity], details, contentKind, contentId, field };
+    const severity = item.severity as keyof typeof SEVERITY_POINTS;
+    return { reason: item.reason as string, severity, points: SEVERITY_POINTS[severity], details, contentKind, contentId, field };
   });
 }
 
-const snapshot = (text) => (typeof text === "string" ? text.slice(0, SNAPSHOT_MAX) : null);
+const snapshot = (text: unknown) => (typeof text === "string" ? text.slice(0, SNAPSHOT_MAX) : null);
 
 // Read one infraction's content (it must belong to the target) and, when
 // the case removes content, the statements that remove it plus its effect.
-async function contentPlan(db, inf, targetId, publicId, remove, now) {
+async function contentPlan(db: D1Database, inf: Infraction, targetId: number, publicId: unknown, remove: boolean, now: number): Promise<ContentPlan> {
   if (!inf.contentKind) return { snapshot: null, statements: [], removed: false };
   const kind = inf.contentKind;
   if (kind === "post" || kind === "reply") {
@@ -304,7 +365,7 @@ function activeBanSql() {
 
 // The statements that put a case's ban in force (a fresh bans row with
 // case_id, the case's ban_id, its effect row, sessions dropped, opt-in IP rows).
-function banStatements(db, { targetId, publicId, actorId, reason, expiresAt, ipBan, now }) {
+function banStatements(db: D1Database, { targetId, publicId, actorId, reason, expiresAt, ipBan, now }: BanInput): D1PreparedStatement[] {
   const banIdSql = `(SELECT id FROM bans WHERE case_id = ${caseIdSql} ORDER BY id DESC LIMIT 1)`;
   const statements = [
     db.prepare(
@@ -335,15 +396,18 @@ function banStatements(db, { targetId, publicId, actorId, reason, expiresAt, ipB
   return statements;
 }
 
-function banReason(source, infractions, moderatorNote, publicId) {
+function banReason(
+  source: unknown, infractions: readonly { readonly details?: unknown; readonly reason?: unknown }[],
+  moderatorNote: unknown, publicId: unknown,
+): string {
   const base = moderatorNote || infractions.map((inf) => inf.details || inf.reason).join("; ");
   const prefix = source === "automod" ? "AutoMod: " : "";
   // The case id rides on mod_cases.ban_id / bans.case_id, not in the text.
   void publicId;
-  return (prefix + base).slice(0, 500);
+  return (prefix + String(base)).slice(0, 500);
 }
 
-function eventStatement(db, { publicId, actorId, actorKind, action, reason = null, before = null, after = null, now }) {
+function eventStatement(db: D1Database, { publicId, actorId, actorKind, action, reason = null, before = null, after = null, now }: EventInput) {
   return db.prepare(
     "INSERT INTO mod_case_events (case_id, actor_id, actor_kind, action, reason, before_json, after_json, created_at) " +
       `VALUES (${caseIdSql}, ?, ?, ?, ?, ?, ?, ?)`,
@@ -357,7 +421,7 @@ const NOTICE_LABEL = {
 };
 
 // Open a case. actor = { kind: 'staff' | 'automod', id }. Returns the case.
-export async function openCase(env, request, input) {
+export async function openCase(env: Env, request: Request | null, input: OpenCaseInput): Promise<Record<string, unknown>> {
   const db = env.FORUM_DB;
   const now = nowSeconds();
   const { targetId, actor, outcome, infractions } = input;
@@ -376,7 +440,7 @@ export async function openCase(env, request, input) {
     const active = await db.prepare(activeBanSql() + " LIMIT 1").bind(targetId, now).first();
     if (active) throw new HttpError(409, "this member is already banned.");
   }
-  const expiresAt = outcome === "ban" ? now + input.hours * 3600 : null;
+  const expiresAt = outcome === "ban" ? now + Number(input.hours) * 3600 : null;
   const points = infractions.reduce((sum, inf) => sum + inf.points, 0);
   let publicId = newPublicId();
   for (let tries = 0; tries < 5; tries += 1) {
@@ -384,12 +448,12 @@ export async function openCase(env, request, input) {
     if (!clash) break;
     publicId = newPublicId();
   }
-  const plans = [];
+  const plans: ContentPlan[] = [];
   for (const inf of infractions) plans.push(await contentPlan(db, inf, Number(targetId), publicId, remove, now));
   const removedAny = plans.some((plan) => plan.removed);
   if (outcome === "removal" && !removedAny) throw new HttpError(409, "that content was already removed.");
   const actorId = actor.kind === "staff" ? Number(actor.id) : null;
-  const statements = [
+  const statements: D1PreparedStatement[] = [
     db.prepare(
       "INSERT INTO mod_cases (public_id, user_id, created_by, source, outcome, removed_content, expires_at, suggested_hours, " +
         "moderator_note, staff_note, points, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -400,8 +464,8 @@ export async function openCase(env, request, input) {
     statements.push(db.prepare(
       "INSERT INTO mod_infractions (case_id, reason, severity, points, content_kind, content_id, details, content_snapshot) " +
         `VALUES (${caseIdSql}, ?, ?, ?, ?, ?, ?, ?)`,
-    ).bind(publicId, inf.reason, inf.severity, inf.points, inf.contentKind, inf.contentId, inf.details, plans[index].snapshot));
-    statements.push(...plans[index].statements);
+    ).bind(publicId, inf.reason, inf.severity, inf.points, inf.contentKind, inf.contentId, inf.details, plans[index]?.snapshot ?? null));
+    statements.push(...(plans[index]?.statements ?? []));
   });
   if (isBan) {
     statements.push(...banStatements(db, {
@@ -413,7 +477,8 @@ export async function openCase(env, request, input) {
     publicId, actorId, actorKind: actor.kind, action: "open", now,
     after: { outcome, status, hours: input.hours ?? null, points, suggestedHours: input.suggestedHours ?? null },
   }));
-  if (NOTICE_LABEL[outcome]) statements.push(notifyStatement(db, Number(targetId), NOTICE_LABEL[outcome]));
+  const noticeLabel = Object.hasOwn(NOTICE_LABEL, outcome) ? NOTICE_LABEL[outcome as keyof typeof NOTICE_LABEL] : undefined;
+  if (noticeLabel) statements.push(notifyStatement(db, Number(targetId), noticeLabel));
   await db.batch(statements);
   if (isBan) {
     const row = await db.prepare("SELECT ban_id FROM mod_cases WHERE public_id = ?").bind(publicId).first();
@@ -422,19 +487,19 @@ export async function openCase(env, request, input) {
       throw new HttpError(409, "this member is already banned.");
     }
   }
-  const hiddenPosts = plans.filter((plan) => plan.postId).map((plan) => plan.postId);
+  const hiddenPosts = plans.flatMap((plan) => (plan.postId ? [plan.postId] : []));
   if (hiddenPosts.length && request) syncSearchPosts(env, request, hiddenPosts);
   return loadCase(db, publicId, { staff: true });
 }
 
-async function caseRow(db, publicId) {
-  if (!PUBLIC_ID.test(publicId)) throw new HttpError(404, "couldn't find that case.");
+async function caseRow(db: D1Database, publicId: unknown): Promise<Row> {
+  if (!PUBLIC_ID.test(String(publicId))) throw new HttpError(404, "couldn't find that case.");
   const row = await db.prepare("SELECT * FROM mod_cases WHERE public_id = ? LIMIT 1").bind(publicId).first();
   if (!row) throw new HttpError(404, "couldn't find that case.");
   return row;
 }
 
-function shapeEffect(row) {
+function shapeEffect(row: Row) {
   return {
     kind: row.kind,
     targetId: Number(row.target_id),
@@ -444,7 +509,7 @@ function shapeEffect(row) {
   };
 }
 
-export async function loadCase(db, publicId, { staff }) {
+export async function loadCase(db: D1Database, publicId: unknown, { staff }: { readonly staff: boolean }): Promise<Record<string, unknown>> {
   const row = await caseRow(db, publicId);
   const [infractions, effects, appeal, events, user] = await Promise.all([
     db.prepare("SELECT * FROM mod_infractions WHERE case_id = ? ORDER BY id").bind(row.id).all(),
@@ -458,7 +523,7 @@ export async function loadCase(db, publicId, { staff }) {
       : Promise.resolve({ results: [] }),
     db.prepare("SELECT id, username FROM users WHERE id = ?").bind(row.user_id).first(),
   ]);
-  const shaped = {
+  const shaped: Record<string, unknown> = {
     id: row.public_id,
     user: user ? { id: Number(user.id), username: user.username } : null,
     source: row.source,
@@ -492,8 +557,8 @@ export async function loadCase(db, publicId, { staff }) {
       actor: ev.actor_kind === "automod" ? "AutoMod" : ev.username || null,
       actorKind: ev.actor_kind,
       reason: ev.reason,
-      before: ev.before_json ? JSON.parse(ev.before_json) : null,
-      after: ev.after_json ? JSON.parse(ev.after_json) : null,
+      before: ev.before_json ? JSON.parse(String(ev.before_json)) : null,
+      after: ev.after_json ? JSON.parse(String(ev.after_json)) : null,
       createdAt: iso(ev.created_at),
     }));
   } else {
@@ -516,23 +581,23 @@ export async function overturnCase(
   if (row.status === "overturned") throw new HttpError(409, "this case was already overturned.");
   const effects = (await db.prepare("SELECT * FROM mod_case_effects WHERE case_id = ? AND reverted_at IS NULL ORDER BY id")
     .bind(row.id).all()).results || [];
-  const statements = [
+  const statements: D1PreparedStatement[] = [
     db.prepare(
       "UPDATE mod_cases SET status = 'overturned', overturned_at = ?, overturned_by = ?, overturn_reason = ? " +
         "WHERE id = ? AND status <> 'overturned'",
     ).bind(now, actorId, String(reason).slice(0, 500), row.id),
   ];
-  const restoredPosts = [];
-  const skipped = [];
+  const restoredPosts: number[] = [];
+  const skipped: { kind: unknown; targetId: number; reason: string }[] = [];
   for (const effect of effects) {
     const effectId = Number(effect.id);
-    const mark = (skip) => statements.push(db.prepare(
+    const mark = (skip: string | null) => statements.push(db.prepare(
       "UPDATE mod_case_effects SET reverted_at = ?, revert_skipped_reason = ? WHERE id = ?",
     ).bind(now, skip, effectId));
     if (effect.kind === "ban") {
       statements.push(db.prepare(
         "UPDATE bans SET revoked_at = ?, revoked_by = ?, revocation_reason = ? WHERE id = ? AND revoked_at IS NULL",
-      ).bind(now, actorId, ("Case overturned: " + reason).slice(0, 500), effect.target_id));
+      ).bind(now, actorId, ("Case overturned: " + String(reason)).slice(0, 500), effect.target_id));
       mark(null);
     } else if (effect.kind === "ip_ban") {
       // Only this ban's rows; an IP another live ban covers keeps its own row.
@@ -613,7 +678,7 @@ export async function overturnCase(
 }
 
 // Amend any active (or pending) case: outcome and/or ban length, reason required.
-export async function amendCase(env, publicId, { actorId, outcome, hours, reason, confirm = false }) {
+export async function amendCase(env: Env, publicId: unknown, { actorId, outcome, hours, reason, confirm = false }: AmendInput) {
   const db = env.FORUM_DB;
   const now = nowSeconds();
   const row = await caseRow(db, publicId);
@@ -621,11 +686,11 @@ export async function amendCase(env, publicId, { actorId, outcome, hours, reason
   if (confirm && row.status !== "pending_review") throw new HttpError(409, "this case isn't waiting for review.");
   if (!confirm && row.status !== "active") throw new HttpError(409, "confirm this case before changing it.");
   const nextOutcome = outcome ?? row.outcome;
-  if (!CASE_OUTCOMES.includes(nextOutcome)) throw new HttpError(400, "pick removal, warning, ban or permanent ban.");
+  if (!CASE_OUTCOMES.includes(nextOutcome as string)) throw new HttpError(400, "pick removal, warning, ban or permanent ban.");
   if (nextOutcome === "removal" && Number(row.removed_content) !== 1) {
     throw new HttpError(400, "a removal needs removed content. pick another outcome.");
   }
-  let nextExpires = null;
+  let nextExpires: number | null = null;
   if (nextOutcome === "ban") {
     const lengthHours = hours ?? (confirm && row.suggested_hours ? Number(row.suggested_hours) : null);
     if (lengthHours === null) {
@@ -638,7 +703,7 @@ export async function amendCase(env, publicId, { actorId, outcome, hours, reason
   }
   const wasBan = row.outcome === "ban" || row.outcome === "permanent_ban";
   const isBan = nextOutcome === "ban" || nextOutcome === "permanent_ban";
-  const statements = [
+  const statements: D1PreparedStatement[] = [
     db.prepare(
       "UPDATE mod_cases SET outcome = ?, expires_at = ?, status = 'active', " +
         "acknowledged_at = CASE WHEN ? = 'warning' AND outcome <> 'warning' THEN NULL ELSE acknowledged_at END " +
@@ -683,7 +748,7 @@ export async function amendCase(env, publicId, { actorId, outcome, hours, reason
 // ---- staff routes ----------------------------------------------------------
 
 // The desk names a member by username; API callers may pass userId.
-async function readTarget(db, body) {
+async function readTarget(db: D1Database, body: Body | null | undefined): Promise<number> {
   if (typeof body?.username === "string" && body.username.trim()) {
     const row = await db.prepare("SELECT id FROM users WHERE username = ? COLLATE NOCASE LIMIT 1")
       .bind(body.username.trim()).first();
@@ -695,14 +760,14 @@ async function readTarget(db, body) {
   return targetId;
 }
 
-async function handleOpenRoute(request, env) {
+async function handleOpenRoute(request: Request, env: Env) {
   const session = await requireStaff(request, env);
   await assertNotBanned(env, session.user.id);
   await rateLimit(request, env, "write", String(session.user.id));
   const body = await readJson(request);
   const targetId = await readTarget(env.FORUM_DB, body);
   const outcome = body.outcome;
-  if (!CASE_OUTCOMES.includes(outcome)) throw new HttpError(400, "pick removal, warning, ban or permanent ban.");
+  if (typeof outcome !== "string" || !CASE_OUTCOMES.includes(outcome)) throw new HttpError(400, "pick removal, warning, ban or permanent ban.");
   const infractions = readInfractions(body.infractions, env);
   const hours = outcome === "ban" ? readHours(body.hours, MAX_BAN_HOURS) : null;
   const moderatorNote = optionalNote(body.moderatorNote, "moderator note", env);
@@ -724,7 +789,7 @@ async function handleOpenRoute(request, env) {
   return json({ case: shaped, suggestion }, 201);
 }
 
-async function handleListRoute(request, env, url) {
+async function handleListRoute(request: Request, env: Env, url: URL) {
   await requireStaff(request, env, false);
   const status = url.searchParams.get("status") || "pending_review";
   if (!["active", "pending_review", "overturned"].includes(status)) throw new HttpError(400, "choose a valid case status.");
@@ -747,14 +812,14 @@ async function handleListRoute(request, env, url) {
   });
 }
 
-function readReason(body, label = "reason") {
+function readReason(body: Body | null | undefined, label = "reason") {
   return requiredText(body?.reason, label, 500);
 }
 
-async function handleCaseRoute(request, env, path, method) {
+async function handleCaseRoute(request: Request, env: Env, path: string, method: string) {
   const match = path.match(CASE_ROUTE);
   if (!match) return null;
-  const publicId = match[1];
+  const publicId = match[1] ?? "";
   const action = match[2];
   const db = env.FORUM_DB;
   if (!action && method === "GET") {
@@ -796,7 +861,7 @@ async function handleCaseRoute(request, env, path, method) {
   return json({ case: shaped });
 }
 
-async function handleUserModerationRoute(request, env, path, method) {
+async function handleUserModerationRoute(request: Request, env: Env, path: string, method: string) {
   const match = path.match(USER_MOD_ROUTE);
   const byName = path === "/api/admin/moderation/member";
   if ((!match && !byName) || method !== "GET") return null;
@@ -818,10 +883,10 @@ async function handleUserModerationRoute(request, env, path, method) {
         "ORDER BY id DESC LIMIT 100",
     ).bind(userId).all(),
   ]);
-  const timeline = [];
+  const timeline: Record<string, unknown>[] = [];
   for (const row of cases.results || []) timeline.push(await loadCase(db, row.public_id, { staff: true }));
   return json({
-    user: { id: Number(user.id), username: user.username, role: publicRole(user.role) },
+    user: { id: Number(user.id), username: user.username, role: publicRole(String(user.role ?? "")) },
     activePoints: points,
     ladder: LADDER.map(([min, outcome, hours]) => ({ min, outcome, hours })),
     cases: timeline,
@@ -838,7 +903,7 @@ async function handleUserModerationRoute(request, env, path, method) {
   });
 }
 
-async function handleEventsRoute(request, env) {
+async function handleEventsRoute(request: Request, env: Env) {
   await requireStaff(request, env, false);
   const rows = (await env.FORUM_DB.prepare(
     "SELECT e.action, e.actor_kind, e.reason, e.before_json, e.after_json, e.created_at, c.public_id, u.username AS actor, t.username AS target " +
@@ -853,8 +918,8 @@ async function handleEventsRoute(request, env) {
       actorKind: row.actor_kind,
       target: row.target || null,
       reason: row.reason,
-      before: row.before_json ? JSON.parse(row.before_json) : null,
-      after: row.after_json ? JSON.parse(row.after_json) : null,
+      before: row.before_json ? JSON.parse(String(row.before_json)) : null,
+      after: row.after_json ? JSON.parse(String(row.after_json)) : null,
       createdAt: iso(row.created_at),
     })),
   });
@@ -862,21 +927,21 @@ async function handleEventsRoute(request, env) {
 
 // ---- member routes ---------------------------------------------------------
 
-async function memberCases(db, userId) {
+async function memberCases(db: D1Database, userId: unknown): Promise<Record<string, unknown>[]> {
   const rows = (await db.prepare("SELECT public_id FROM mod_cases WHERE user_id = ? ORDER BY created_at DESC LIMIT 100")
     .bind(userId).all()).results || [];
-  const cases = [];
+  const cases: Record<string, unknown>[] = [];
   for (const row of rows) cases.push(await loadCase(db, row.public_id, { staff: false }));
   return cases;
 }
 
-async function memberCaseRow(db, publicId, userId) {
+async function memberCaseRow(db: D1Database, publicId: unknown, userId: unknown): Promise<Row> {
   const row = await caseRow(db, publicId);
   if (Number(row.user_id) !== Number(userId)) throw new HttpError(404, "couldn't find that case.");
   return row;
 }
 
-async function handleMemberRoutes(request, env, path, method) {
+async function handleMemberRoutes(request: Request, env: Env, path: string, method: string) {
   const db = env.FORUM_DB;
   if (path === "/api/me/cases" && method === "GET") {
     const session = await requireSignedInRead(request, env);
@@ -928,7 +993,7 @@ async function handleMemberRoutes(request, env, path, method) {
   return json({ appeal: { status: "pending" } }, 201);
 }
 
-export async function handleCaseRoutes(request, env, url, path, method) {
+export async function handleCaseRoutes(request: Request, env: Env, url: URL, path: string, method: string) {
   if (path === "/api/admin/cases") {
     if (method === "POST") return handleOpenRoute(request, env);
     if (method === "GET") return handleListRoute(request, env, url);

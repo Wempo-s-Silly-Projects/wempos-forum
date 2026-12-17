@@ -312,6 +312,8 @@ function automodInfraction(body: Readonly<Record<string, unknown>>, parsed: Pars
   const [infraction] = readInfractions([{
     reason: category, severity, details: category === "other" ? parsed.reason.slice(0, 500) : null, ...content,
   }], env);
+  // One raw infraction in, exactly one validated infraction out.
+  if (!infraction) throw new TypeError("readInfractions returned no infraction");
   return infraction;
 }
 
