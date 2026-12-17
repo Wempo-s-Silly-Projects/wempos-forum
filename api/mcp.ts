@@ -518,20 +518,27 @@ async function getPost(env, args, viewer, origin) {
 
 // Direct replies plus level-2 replies (replies to a direct reply). The target
 // post is already gated; l1 is each reply's parent (the target itself, or the
-// intermediate reply) and must pass the same law in SQL.
+// intermediate reply) and must pass the same law in SQL. Two UNION ALL halves
+// so each walks idx_posts_parent_replies (an OR across p/l1 scanned all posts).
+// Binds: postId, block binds, postId, block binds, limit.
+export function mcpRepliesSql(replyBlocks, parentBlocks) {
+  const select =
+    "SELECT p.id AS id, p.author_id AS author_id, p.parent_id AS parent_id, p.body AS body, " +
+    "p.visibility AS visibility, p.created_at AS created_at, p.board AS board, " +
+    "u.username AS author_username FROM posts p JOIN users u ON u.id = p.author_id " +
+    "JOIN posts l1 ON l1.id = p.parent_id WHERE ";
+  const lawful = " AND p.visibility = 'public' AND " + banFilterSql("p") + " " +
+    "AND l1.visibility = 'public' AND " + banFilterSql("l1") + " " + replyBlocks + parentBlocks;
+  return select + "p.parent_id = ?" + lawful + " UNION ALL " + select + "l1.parent_id = ?" + lawful +
+    " ORDER BY id ASC LIMIT ?";
+}
+
 async function publicReplies(env, postId, viewer, origin) {
   const replyBlocks = viewerBlockFilterSql(viewer, "p.author_id");
   const parentBlocks = viewerBlockFilterSql(viewer, "l1.author_id");
   const blockBinds = replyBlocks ? [viewer.id, viewer.id, viewer.id, viewer.id] : [];
-  const sql =
-    "SELECT p.id, p.author_id, p.parent_id, p.body, p.visibility, p.created_at, p.board, " +
-    "u.username AS author_username FROM posts p JOIN users u ON u.id = p.author_id " +
-    "JOIN posts l1 ON l1.id = p.parent_id " +
-    "WHERE (p.parent_id = ? OR l1.parent_id = ?) " +
-    "AND p.visibility = 'public' AND " + banFilterSql("p") + " " +
-    "AND l1.visibility = 'public' AND " + banFilterSql("l1") + " " +
-    replyBlocks + parentBlocks + " ORDER BY p.id ASC LIMIT ?";
-  const result = await env.FORUM_DB.prepare(sql).bind(postId, postId, ...blockBinds, MAX_REPLIES).all();
+  const result = await env.FORUM_DB.prepare(mcpRepliesSql(replyBlocks, parentBlocks))
+    .bind(postId, ...blockBinds, postId, ...blockBinds, MAX_REPLIES).all();
   return (result.results || []).map((row) => ({ ...shapePost(row, null, origin), parent_id: Number(row.parent_id) }));
 }
 

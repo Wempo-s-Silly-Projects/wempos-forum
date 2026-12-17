@@ -41,6 +41,7 @@ import { BOARD_VALUES } from "./boards.ts";
 import { readBranding } from "./branding.ts";
 import { agentSearchEnabled, feedSql, titleOf, xmlEscape } from "./discovery.ts";
 import { conditionalResponse } from "./core/conditional.ts";
+import { edgeCachedText } from "./core/edge-cache.ts";
 import { securityHeaders } from "./core/http.ts";
 import { siteOrigin } from "./core/site.ts";
 import { sourceUrl } from "./core/source-url.ts";
@@ -160,5 +161,6 @@ export async function handleFeeds(request, env, path) {
   const board = boardMatch ? boardMatch[1] : null;
   if (board && !BOARD_VALUES.includes(board)) return plain(request, 404, "couldn't find that.\n");
   if (!env.FORUM_DB) return plain(request, 503, "The forum database is not configured.\n", "no-store");
-  return cachedDocument(request, await buildFeed(env, origin, board), RSS_TYPE, FEED_CACHE);
+  const feed = await edgeCachedText(request, path, () => buildFeed(env, origin, board));
+  return cachedDocument(request, feed, RSS_TYPE, FEED_CACHE);
 }
