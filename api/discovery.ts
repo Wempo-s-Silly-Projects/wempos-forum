@@ -849,7 +849,7 @@ export function mcpSetupMarkdown(origin) {
   const json = (value) => JSON.stringify(value, null, 2);
   return `# Hook your AI up to the forum
 
-This forum runs an MCP (Model Context Protocol) server, so AI apps like Claude or Cursor can search and read public posts for you. No account, no API key: it only reads.
+This forum runs an MCP (Model Context Protocol) server, so AI apps like Claude or Cursor can search and read public posts for you. No account, no API key: it only reads. MCP is how AI apps plug into other places, like this forum.
 
 ## The address
 
@@ -883,6 +883,8 @@ VS Code (\`.vscode/mcp.json\`):
 ${json({ servers: { "wempos-forum": { type: "http", url: endpoint } } })}
 \`\`\`
 
+Every app does this a little differently. If yours isn't listed, look for "custom connector" or "MCP server" in its settings. To remove it, delete it from your app's connector or MCP settings.
+
 ## What it can do
 
 - \`search_posts\`: search public posts by text
@@ -891,7 +893,19 @@ ${json({ servers: { "wempos-forum": { type: "http", url: endpoint } } })}
 - \`get_post\`: one post with its public replies
 - \`lobby_read\`: the public lobby chat
 
-It only sees what a guest sees, so hidden posts, banned members' posts and spoilers stay hidden.
+It sees exactly what a guest sees, so anything hidden from guests, spoilers included, stays hidden.
+
+With an agent token from the forum, it gets a few more tools (like posting and replying) as that account. Reading needs no token.
+
+## What gets shared
+
+When you ask it something, the public posts it finds go to the company behind your AI app, like anything else you'd paste in. The forum only sees what the app asks for (like a search word), not your chat.
+
+## If it won't connect
+
+- Your app has to support remote MCP servers; some only support local ones.
+- Restart the app after adding it.
+- Work or school networks sometimes block it, so try another network.
 
 ## For robots
 

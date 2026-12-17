@@ -79,6 +79,9 @@ test("markdown twin: agents asking for text/markdown get the setup guide with th
   for (const path of ["/.well-known/mcp/server-card.json", "/.well-known/agent-card.json", "/llms.txt"]) {
     assert.ok(text.includes(path), path);
   }
+  for (const heading of ["## What gets shared", "## If it won't connect"]) assert.ok(text.includes(heading), heading);
+  assert.ok(text.includes("anything hidden from guests, spoilers included, stays hidden"));
+  assert.doesNotMatch(text, /banned/i);
 });
 
 test("the page lists exactly the tools a guest gets from tools/list", async () => {
@@ -119,6 +122,12 @@ test("view: built from text nodes, every string is a real en.json key, links use
   assert.ok(keys.length >= 20);
   for (const key of keys) assert.equal(typeof EN[key], "string", key);
   assert.equal(typeof EN["app.pageMcpSetup"], "string");
+  const texts = nodes.map((node) => node.textContent);
+  const order = ["mcpSetup.whatIsMcp", "mcpSetup.appsDiffer", "mcpSetup.remove", "mcpSetup.agentTokens",
+    "mcpSetup.privacyTitle", "mcpSetup.privacy", "mcpSetup.troubleTitle", "mcpSetup.trouble1", "mcpSetup.trouble2", "mcpSetup.trouble3"]
+    .map((key) => texts.indexOf(key));
+  assert.ok(order.every((at, i) => at >= 0 && (i === 0 || at > order[i - 1])), String(order));
+  assert.equal(nodes.filter((node) => node.tagName === "UL" && node.className.includes("mcp-setup-trouble")).length, 1);
   assert.doesNotMatch(SOURCE, /innerHTML|outerHTML|insertAdjacentHTML/);
 });
 

@@ -89,6 +89,8 @@ function setupSection(document: Document, section: Element, endpoint: string): v
   codeBlock(document, section, snippets.cursor);
   add(document, section, "p", t("mcpSetup.configFile", { app: "VS Code", file: ".vscode/mcp.json" })); // i18n-ignore: product name
   codeBlock(document, section, snippets.vscode);
+  add(document, section, "p", t("mcpSetup.appsDiffer"));
+  add(document, section, "p", t("mcpSetup.remove"));
 }
 
 function toolsSection(document: Document, section: Element): void {
@@ -101,6 +103,17 @@ function toolsSection(document: Document, section: Element): void {
     add(document, row, "span", t(key));
   }
   add(document, section, "p", t("mcpSetup.publicOnly"), "muted");
+  add(document, section, "p", t("mcpSetup.agentTokens"), "muted");
+}
+
+const TROUBLE_KEYS = Object.freeze(["mcpSetup.trouble1", "mcpSetup.trouble2", "mcpSetup.trouble3"]);
+
+function helpSections(document: Document, section: Element): void {
+  add(document, section, "h3", t("mcpSetup.privacyTitle"));
+  add(document, section, "p", t("mcpSetup.privacy"));
+  add(document, section, "h3", t("mcpSetup.troubleTitle"));
+  const list = add(document, section, "ul", undefined, "mcp-setup-trouble");
+  for (const key of TROUBLE_KEYS) add(document, list, "li", t(key));
 }
 
 function robotsSection(document: Document, section: Element, origin: string): void {
@@ -123,6 +136,7 @@ export function createMcpSetupPage(document: Document, origin: unknown): HTMLEle
   section.className = "panel mcp-setup-page";
   add(document, section, "h2", t("mcpSetup.title"), "page-heading");
   add(document, section, "p", t("mcpSetup.intro"), "page-lede");
+  add(document, section, "p", t("mcpSetup.whatIsMcp"));
   add(document, section, "h3", t("mcpSetup.addressTitle"));
   add(document, section, "p", t("mcpSetup.addressHelp"));
   codeBlock(document, section, endpoint);
@@ -131,6 +145,7 @@ export function createMcpSetupPage(document: Document, origin: unknown): HTMLEle
   add(document, section, "h3", t("mcpSetup.examplesTitle"));
   const examples = add(document, section, "ul", undefined, "mcp-setup-examples");
   for (const key of EXAMPLE_KEYS) add(document, examples, "li", t(key));
+  helpSections(document, section);
   robotsSection(document, section, String(origin));
   return section;
 }
