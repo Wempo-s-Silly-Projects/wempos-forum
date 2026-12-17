@@ -2,14 +2,17 @@ name: Pull Request Labeler
 
 # Applies .github/labeler.yml. Adapted from Discourse's labeler workflow
 # (https://github.com/discourse/discourse, GPL-2.0-or-later).
-# pull_request_target runs in the base repo so it can label fork PRs; it never
-# checks out or runs the PR's code, and its token can only change labels.
+# Runs on pull_request: GitHub now restricts pull_request_target on public
+# repos by default, and we don't loosen that policy. The catch: a PR from a
+# fork gets a read-only token, so its labels are added by hand. PRs from
+# branches in this repo are labelled as before. It never runs the PR's code.
 on:
-  - pull_request_target
+  pull_request:
+    types: [opened, synchronize, reopened]
 
 permissions:
   contents: read
-  pull-requests: write # labels only; this job never checks out PR code
+  pull-requests: write # labels only; nothing is checked out or pushed
   issues: write # Needed for labeler to add labels to PRs: https://github.com/orgs/community/discussions/156181
 
 concurrency:
@@ -18,6 +21,8 @@ concurrency:
 
 jobs:
   triage:
+    # Fork PRs get a read-only token; skip instead of failing red.
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
