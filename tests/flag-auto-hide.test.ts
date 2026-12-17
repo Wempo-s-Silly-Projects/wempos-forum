@@ -18,34 +18,34 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Auto-hide after flags (Discourse-parity F3, module hide-post-sensitivity):
 // off by default; enough distinct, settled, unbanned reporters hide a member's
 // post with an automod hold (holder -1) and a bell; dismissing the last open
 // report releases that hold and restores the post only if nothing else holds it.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makeEnv } from "./helpers/d1.ts";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedPost, seedUser } from "./helpers/seed.ts";
 import { FLAG_HIDDEN_LABEL, FLAG_HIDE_MODULE, FLAG_HOLD_ID, flaggersNeeded } from "../api/flag-auto-hide.ts";
 
 const DAY = 86400;
 let counter = 0;
-async function person(env, role = "member", { fresh = false } = {}) {
+async function person(env: TestEnv, role = "member", { fresh = false }: { fresh?: boolean } = {}) {
   counter += 1;
   const id = await seedUser(env.__sqlite, { username: "fh" + role.slice(0, 3) + counter, role });
   if (!fresh) env.__sqlite.prepare("UPDATE users SET created_at = created_at - ? WHERE id = ?").run(2 * DAY, id);
   return { id, session: forgeSession(env.__sqlite, id) };
 }
-const put = (env, owner, key, value) => call(env, "/api/admin/settings", { method: "PUT", session: owner.session, body: { key, value } });
-const report = (env, who, postId) => call(env, `/api/posts/${postId}/reports`, { method: "POST", session: who.session, body: { reason: "spammy" } });
-const resolve = (env, staff, reportId, action = "dismiss") => call(env, `/api/admin/reports/${reportId}/resolve`, { method: "POST", session: staff.session, body: { action } });
-const visibility = (env, id) => env.__sqlite.prepare("SELECT visibility FROM posts WHERE id = ?").get(id).visibility;
-const liveHolds = (env, id) => env.__sqlite.prepare("SELECT holder_kind, holder_id FROM mod_holds WHERE target_id = ? AND released_at IS NULL ORDER BY id").all(id).map((r) => ({ ...r }));
-const bells = (env, userId) => env.__sqlite.prepare("SELECT target_post_id, label FROM notifications WHERE user_id = ? AND label = ?").all(userId, FLAG_HIDDEN_LABEL).map((r) => ({ ...r }));
-const openReports = (env, postId) => env.__sqlite.prepare("SELECT id FROM reports WHERE post_id = ? AND status = 'open' ORDER BY id").all(postId).map((r) => r.id);
+type Person = Awaited<ReturnType<typeof person>>;
+const put = (env: TestEnv, owner: Person, key: string, value: unknown) => call(env, "/api/admin/settings", { method: "PUT", session: owner.session, body: { key, value } });
+const report = (env: TestEnv, who: Person, postId: number) => call(env, `/api/posts/${postId}/reports`, { method: "POST", session: who.session, body: { reason: "spammy" } });
+const resolve = (env: TestEnv, staff: Person, reportId: number, action = "dismiss") => call(env, `/api/admin/reports/${reportId}/resolve`, { method: "POST", session: staff.session, body: { action } });
+const visibility = (env: TestEnv, id: number) => (env.__sqlite.prepare("SELECT visibility FROM posts WHERE id = ?").get(id) as { visibility: string }).visibility;
+const liveHolds = (env: TestEnv, id: number) => env.__sqlite.prepare("SELECT holder_kind, holder_id FROM mod_holds WHERE target_id = ? AND released_at IS NULL ORDER BY id").all(id).map((r) => ({ ...r }));
+const bells = (env: TestEnv, userId: number) => env.__sqlite.prepare("SELECT target_post_id, label FROM notifications WHERE user_id = ? AND label = ?").all(userId, FLAG_HIDDEN_LABEL).map((r) => ({ ...r }));
+const openReports = (env: TestEnv, postId: number) => env.__sqlite.prepare("SELECT id FROM reports WHERE post_id = ? AND status = 'open' ORDER BY id").all(postId).map((r) => Number(r["id"]));
 
-async function setup({ on = true, sensitivity = null } = {}) {
+async function setup({ on = true, sensitivity = null }: { on?: boolean; sensitivity?: string | null } = {}) {
   const env = makeEnv({ CAPTCHA: "off" });
   const owner = await person(env, "admin");
   const staff = await person(env, "moderator");
@@ -55,7 +55,7 @@ async function setup({ on = true, sensitivity = null } = {}) {
   const postId = seedPost(env.__sqlite, { authorId: author.id, body: "buy my stuff" });
   return { env, owner, staff, author, postId };
 }
-async function flagBy(env, postId, n, opts) {
+async function flagBy(env: TestEnv, postId: number, n: number, opts?: { fresh?: boolean }) {
   for (let i = 0; i < n; i += 1) assert.equal((await report(env, await person(env, "member", opts), postId)).status, 201);
 }
 
@@ -107,7 +107,7 @@ test("day-old accounts and banned reporters don't count", async () => {
   await flagBy(env, postId, 2);
   assert.equal(visibility(env, postId), "public");
   // Ban one settled reporter after the fact: still short of three.
-  const [, , , last] = env.__sqlite.prepare("SELECT reporter_id FROM reports WHERE post_id = ? ORDER BY id").all(postId);
+  const last = (env.__sqlite.prepare("SELECT reporter_id FROM reports WHERE post_id = ? ORDER BY id").all(postId) as { reporter_id: number }[])[3] ?? assert.fail("a fourth reporter");
   env.__sqlite.prepare("INSERT INTO bans (user_id, reason, created_at) VALUES (?, 'x', 0)").run(last.reporter_id);
   await flagBy(env, postId, 1);
   assert.equal(visibility(env, postId), "public");
@@ -126,7 +126,7 @@ test("admin and owner posts are never auto-hidden", async () => {
 test("dismissing the last open report restores the post", async () => {
   const { env, postId, staff } = await setup({ sensitivity: "high" });
   await flagBy(env, postId, 2);
-  const [first, second] = openReports(env, postId);
+  const [first = 0, second = 0] = openReports(env, postId);
   assert.equal((await resolve(env, staff, first)).status, 200);
   assert.equal(visibility(env, postId), "hidden", "one report is still open");
   assert.equal((await resolve(env, staff, second)).status, 200);
