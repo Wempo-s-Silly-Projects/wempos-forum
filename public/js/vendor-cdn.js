@@ -59,11 +59,11 @@ export const SELF_HOSTED_VENDOR = Object.freeze(["core-js.js", "plyr.svg", "pris
 
 export const VENDOR_PINS = Object.freeze([
   ["ansi_up.js", "ansi_up@6.0.6/ansi_up.js", "sha384-UqO5igYqtn31vMYkehbRHvHt4IjXnVP23CXozLpc755+milvKv//67GdhmweFyEF", "MIT"],
-  ["auto-animate.js", "@formkit/auto-animate@0.10.3/index.mjs", "sha384-BN/oIso+vBcAV/YFcFCaiAtmVR/uB9CuPP+rPJvk5IU+R0DoSguzjKr0Nbk2mbEN", "MIT"],
+  ["auto-animate.js", "@formkit/auto-animate@0.11.0/index.mjs", "sha384-lgp4h2GMw5FR5Pd6sQ5U0Hr8yoOeb8YcjTwYdvLZFQ2lRR5OvKCA1UBkHR88Ysj6", "MIT"],
   ["bidi.js", "bidi-js@1.1.0/dist/bidi.mjs", "sha384-r5TNx/2kBQ5P5Kxri6VzIW2NzcH0dpMpFaU4g6OVZj8fWNja7SXBrkpiTePFdVpO", "MIT"],
   ["browser-image-compression.mjs", "browser-image-compression@2.0.2/dist/browser-image-compression.mjs", "sha384-V6+Yi25UbnX320LeJ7icQIu8QiRj5Nh89e3MlSW/6G/HFIAfhyLEOOy12dlXsUq/", "MIT"],
   ["canvas-txt.js", "canvas-txt@5.0.2/dist/index.js", "sha384-7Tmlu7teD2zOFbvDHIUez50umB1ZFMOpac774xM//rIN1/rdnIevGigiQQoBEhtF", "MIT"],
-  ["client-zip.js", "client-zip@2.5.1/index.js", "sha384-N2b5Iwe+/N/0a3k+gkP3At3IgaLXhiOFfUuBoCNJnpbprct+Qb3ciMKwqmbkcB1L", "MIT"],
+  ["client-zip.js", "client-zip@2.6.0/index.js", "sha384-tycddHNg6cyDPFh0X/+fHbHUyxWXVTGT2scLHg/tfRuJufAF2jWGJAAEwmtOFEQb", "MIT"],
   ["colord-a11y.mjs", "colord@2.14.1/plugins/a11y.mjs", "sha384-iK3ezprd8VYN/1nKy6gMEA2FdknZUVN03zsEnUdjBF5Py/PDGLJSzRPBQ1l/GgHW", "MIT"],
   ["colord.mjs", "colord@2.14.1/index.mjs", "sha384-WHQt7HGhiFa6Z1RHEkRiqSGypFFXxG9vSBX4pf1nh0oifZRkcjSTrAk0A7eMtnex", "MIT"],
   ["coloris.min.css", "@melloware/coloris@0.26.0/dist/coloris.min.css", "sha384-DY3umZptOgjUNshBFbvu1+3RVFPoD1/CgGcc1yyJ77/aFOJ7jtN4BORnz/D/xF0n", "MIT"],
@@ -113,7 +113,7 @@ export const VENDOR_PINS = Object.freeze([
   ["katex/katex.min.js", "katex@0.19.1/dist/katex.min.js", "sha384-a1WQdjRj162i159OYq041X6I4K8NenkrI09LlPmiHg0YOb7CR+wJOraXwK9abpnE", "MIT"],
   ["lottie_light.min.js", "lottie-web@5.13.0/build/player/lottie_light.min.js", "sha384-Gr3FGWSrOz4fzm9bvrWwhuQH87JMUCLlOTaHhpddbnlHHWCZPxMeQ3KUPsomzIii", "MIT"],
   ["matter.min.js", "matter-js@0.20.0/build/matter.min.js", "sha384-ZRKYEXtLBVeqs9z1WxyeKutCqnkqolS/r1EUWuoUpG4ZKbnRAIXnHhHdnNuiB6CL", "MIT"],
-  ["mermaid.min.js", "mermaid@12.3.0/dist/mermaid.min.js", "sha384-HHW54r639fK42Ip0coGF3mz8oSiGn0eEoWNTLs75X7H63pLSDBa0Tqs0RwGmLlXE", "MIT"],
+  ["mermaid.min.js", "mermaid@13.0.0/dist/mermaid.min.js", "sha384-TxQHtmX41zT7+Usuq2Lc2q3Scx8O5jnvSSzQp9Gc4i6ikEsihcZ8gi3eLehP3b5F", "MIT"],
   ["minidenticons.js", "minidenticons@4.2.1/minidenticons.js", "sha384-BH2lO7xa7heN2Q1h4goJgo4DRT744++4acM5okyZrSrFAB82NVJZxapvYnIJ1NwF", "MIT"],
   ["minisearch.js", "minisearch@7.2.0/dist/es/index.js", "sha384-73HZTDlk7Y+UQIKw2IbvMYEHyfu9QsDMUO3RA4L+Gfjl2p/nCUJxmKvGNx9jf+Z+", "MIT"],
   ["model-viewer.min.js", "@google/model-viewer@4.4.0/dist/model-viewer.min.js", "sha384-wjsPzEO+lXOf7d9csIDfAQpPt2OKuUU3m0K9qsdKIuzX4N8czSF6hdh23eAbZa3p", "Apache-2.0 AND BSD-3-Clause AND MIT"],

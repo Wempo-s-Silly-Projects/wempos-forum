@@ -18,7 +18,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// Batch K vendoring: idb-keyval 6.3.0 (Apache-2.0), client-zip 2.5.1 (MIT)
+// Batch K vendoring: idb-keyval 6.3.0 (Apache-2.0), client-zip 2.6.0 (MIT)
 // and nanoevents 10.0.0 (MIT) ship byte for byte from their npm tarballs
 // under public/js/vendor/, each pinned by sha256, licensed in REUSE.toml,
 // self-contained (no bare or remote imports) and served same-origin.
@@ -34,7 +34,7 @@ const read = (path) => readFileSync(new URL(path, ROOT), "utf8");
 const VENDORED = [
   { file: "public/js/vendor/idb-keyval.js", sha256: "480f1d31a40b5720fbaaee44c1a21d83392c6cf9516672007813a1824483a058",
     license: "Apache-2.0", holder: "Jake Archibald" },
-  { file: "public/js/vendor/client-zip.js", sha256: "28c957c53d8e5290951d4b45ccff8ab8c9c37219da08b9d537bbdd595a75706d",
+  { file: "public/js/vendor/client-zip.js", sha256: "eee40269d2e98954ce2e50e760e7af09639f725dc3fa224b3e2870aa7dcfb8c2",
     license: "MIT", holder: "David Junger" },
   { file: "public/js/vendor/nanoevents.js", sha256: "6699494a9ef0674ca92b1b3252bfcedb09522e145d988ef66f262a9ac2994c52",
     license: "MIT", holder: "Andrey Sitnik" },

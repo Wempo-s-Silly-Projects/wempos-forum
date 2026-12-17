@@ -109,7 +109,7 @@ committed or deployed. (`pnpm vendor:fetch` runs it on its own.)
 |---|---|---|---|
 | [@floating-ui/core](https://www.jsdelivr.com/package/npm/@floating-ui/core?version=1.8.0) | 1.8.0 | MIT | `floating-ui.core.umd.min.js` |
 | [@floating-ui/dom](https://www.jsdelivr.com/package/npm/@floating-ui/dom?version=1.8.0) | 1.8.0 | MIT | `floating-ui.dom.umd.min.js` |
-| [@formkit/auto-animate](https://www.jsdelivr.com/package/npm/@formkit/auto-animate?version=0.10.3) | 0.10.3 | MIT | `auto-animate.js` |
+| [@formkit/auto-animate](https://www.jsdelivr.com/package/npm/@formkit/auto-animate?version=0.11.0) | 0.11.0 | MIT | `auto-animate.js` |
 | [@google/model-viewer](https://www.jsdelivr.com/package/npm/@google/model-viewer?version=4.4.0) | 4.4.0 | Apache-2.0 AND BSD-3-Clause AND MIT | `model-viewer.min.js` |
 | [@melloware/coloris](https://www.jsdelivr.com/package/npm/@melloware/coloris?version=0.26.0) | 0.26.0 | MIT | `coloris.min.css` |
 | [@melloware/coloris](https://www.jsdelivr.com/package/npm/@melloware/coloris?version=0.26.0) | 0.26.0 | MIT | `coloris.min.js` |
@@ -122,7 +122,7 @@ committed or deployed. (`pnpm vendor:fetch` runs it on its own.)
 | [browser-image-compression](https://www.jsdelivr.com/package/npm/browser-image-compression?version=2.0.2) | 2.0.2 | MIT | `browser-image-compression.mjs` |
 | [canvas-confetti](https://www.jsdelivr.com/package/npm/canvas-confetti?version=1.9.4) | 1.9.4 | ISC | `confetti.browser.js` |
 | [canvas-txt](https://www.jsdelivr.com/package/npm/canvas-txt?version=5.0.2) | 5.0.2 | MIT | `canvas-txt.js` |
-| [client-zip](https://www.jsdelivr.com/package/npm/client-zip?version=2.5.1) | 2.5.1 | MIT | `client-zip.js` |
+| [client-zip](https://www.jsdelivr.com/package/npm/client-zip?version=2.6.0) | 2.6.0 | MIT | `client-zip.js` |
 | [colord](https://www.jsdelivr.com/package/npm/colord?version=2.14.1) | 2.14.1 | MIT | `colord-a11y.mjs`, `colord.mjs` |
 | [countup.js](https://www.jsdelivr.com/package/npm/countup.js?version=2.10.1) | 2.10.1 | MIT | `countUp.js` |
 | [cropperjs](https://www.jsdelivr.com/package/npm/cropperjs?version=2.3.1) | 2.3.1 | MIT | `cropper.esm.js` |
@@ -140,7 +140,7 @@ committed or deployed. (`pnpm vendor:fetch` runs it on its own.)
 | [katex](https://www.jsdelivr.com/package/npm/katex?version=0.19.1) | 0.19.1 | MIT | `katex/` (22 files) |
 | [lottie-web](https://www.jsdelivr.com/package/npm/lottie-web?version=5.13.0) | 5.13.0 | MIT | `lottie_light.min.js` |
 | [matter-js](https://www.jsdelivr.com/package/npm/matter-js?version=0.20.0) | 0.20.0 | MIT | `matter.min.js` |
-| [mermaid](https://www.jsdelivr.com/package/npm/mermaid?version=12.3.0) | 12.3.0 | MIT | `mermaid.min.js` |
+| [mermaid](https://www.jsdelivr.com/package/npm/mermaid?version=13.0.0) | 13.0.0 | MIT | `mermaid.min.js` |
 | [minidenticons](https://www.jsdelivr.com/package/npm/minidenticons?version=4.2.1) | 4.2.1 | MIT | `minidenticons.js` |
 | [minisearch](https://www.jsdelivr.com/package/npm/minisearch?version=7.2.0) | 7.2.0 | MIT | `minisearch.js` |
 | [nanoevents](https://www.jsdelivr.com/package/npm/nanoevents?version=10.0.0) | 10.0.0 | MIT | `nanoevents.js` |
