@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Lobby reply (wave 2026-11-21-6): a Reply button on another member's Lobby
 // row prefills "@name " into the send box, keeping whatever was already
 // typed. Pure and DOM-free so node tests can import it; the existing
@@ -29,7 +28,7 @@ export const REPLY_BODY_MAX = 500;
 
 // The draft with the mention leading it: unchanged when the mention is
 // already there or the name is missing, clipped to the send cap.
-export const withReplyMention = (draft, username) => {
+export const withReplyMention = (draft: unknown, username: unknown): string => {
   const current = typeof draft === "string" ? draft : "";
   const name = typeof username === "string" ? username.trim() : "";
   if (!name) return current;

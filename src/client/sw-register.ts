@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Batch K: registers /sw.js versioned by the deploy's build stamp (the
 // app-build meta the worker writes into every page), so a new deploy means
 // a new worker URL, a fresh install and the old static cache dropped. No
@@ -27,10 +26,10 @@
 
 export const SW_PATH = "/sw.js";
 
-export const serviceWorkerUrl = (build) => `${SW_PATH}?build=${encodeURIComponent(build)}`;
+export const serviceWorkerUrl = (build: string): string => `${SW_PATH}?build=${encodeURIComponent(build)}`;
 
 export async function registerServiceWorker({ nav = globalThis.navigator, doc = globalThis.document } = {}) {
-  const build = doc?.querySelector?.('meta[name="app-build"]')?.content || "";
+  const build = doc?.querySelector?.<HTMLMetaElement>('meta[name="app-build"]')?.content || "";
   if (!build || typeof nav?.serviceWorker?.register !== "function") return null;
   try {
     return await nav.serviceWorker.register(serviceWorkerUrl(build), { scope: "/" });

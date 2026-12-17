@@ -28,7 +28,7 @@ export const REPLY_BODY_MAX = 500;
 
 // The draft with the mention leading it: unchanged when the mention is
 // already there or the name is missing, clipped to the send cap.
-export const withReplyMention = (draft, username) => {
+export const withReplyMention = (draft         , username         )         => {
   const current = typeof draft === "string" ? draft : "";
   const name = typeof username === "string" ? username.trim() : "";
   if (!name) return current;

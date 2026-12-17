@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Featured link URL check (Discourse-parity A11), shared by the server
 // (before saving) and the browser (before painting). No imports, so the
 // Worker can load it.
@@ -33,7 +32,7 @@ export const FEATURED_LINK_MAX = 500;
 const URL_CONTROL = /[\u0000-\u0020\u007f\\]/;
 
 // The link to store or paint, or "" when it isn't one.
-export function safeFeaturedLink(raw) {
+export function safeFeaturedLink(raw: unknown): string {
   if (typeof raw !== "string") return "";
   const text = raw.trim();
   if (!text || text.length > FEATURED_LINK_MAX || URL_CONTROL.test(text)) return "";
@@ -49,7 +48,7 @@ export function safeFeaturedLink(raw) {
 }
 
 // What the chip says: the host (punycode for look-alike names), no "www.".
-export function featuredLinkHost(href) {
+export function featuredLinkHost(href: string): string {
   try {
     return new URL(href).hostname.replace(/^www\./, "");
   } catch {

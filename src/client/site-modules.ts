@@ -18,14 +18,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Browser side of per-deployment modules (docs/modules.md). The worker stamps
 // the ids of the browser-side modules the owner (or the server) switched off
 // into <meta name="site-modules-off" content="chat,embeds">. No meta means
 // nothing is off: today's behaviour. Nothing here fetches or stores.
 export const SITE_MODULES_OFF_META = "site-modules-off";
 
-export function offSiteModules(doc = globalThis.document) {
+export function offSiteModules(doc: Document | undefined = globalThis.document): Set<string> {
   try {
     const content = doc?.querySelector?.(`meta[name="${SITE_MODULES_OFF_META}"]`)?.getAttribute("content") ?? "";
     return new Set(String(content).split(",").map((id) => id.trim()).filter(Boolean));
@@ -34,13 +33,13 @@ export function offSiteModules(doc = globalThis.document) {
   }
 }
 
-export const siteModuleOn = (id, doc = globalThis.document) => !offSiteModules(doc).has(id);
+export const siteModuleOn = (id: string, doc: Document | undefined = globalThis.document): boolean => !offSiteModules(doc).has(id);
 
 // Default-off modules (the Discourse-parity ones) are on only when the worker
 // names them in <meta name="site-modules-on">; no meta means off.
 export const SITE_MODULES_ON_META = "site-modules-on";
 
-export function siteModuleOptedIn(id, doc = globalThis.document) {
+export function siteModuleOptedIn(id: string, doc: Document | undefined = globalThis.document): boolean {
   try {
     const content = doc?.querySelector?.(`meta[name="${SITE_MODULES_ON_META}"]`)?.getAttribute("content") ?? "";
     return String(content).split(",").map((entry) => entry.trim()).includes(id);

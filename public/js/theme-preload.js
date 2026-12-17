@@ -46,7 +46,7 @@ if (storedTextSize === "default") delete document.documentElement.dataset.textSi
 // paint, like the text size. Normal spacing and links-as-styled need no
 // attribute; data-contrast always records the mode (default Auto).
 {
-  const readPref = (key) => {
+  const readPref = (key        )                => {
     try {
       return localStorage.getItem(key);
     } catch {
@@ -88,7 +88,7 @@ if (storedTextSize === "default") delete document.documentElement.dataset.textSi
   } catch {
     // No media queries: Auto means off.
   }
-  const paintContrast = (deviceWantsMore) => {
+  const paintContrast = (deviceWantsMore         )       => {
     const stored = readPref("forum-contrast");
     const mode = stored === "on" || stored === "off" ? stored : "auto";
     document.documentElement.dataset.contrast = mode;

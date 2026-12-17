@@ -18,10 +18,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Trusted bot accounts (MCP agent writes, api/core/agent-auth.ts): the
 // renderer chips these usernames with a "Bot" badge so readers can tell an
 // agent's posts from a member's. Exact, case-sensitive stored usernames.
 export const BOT_USERNAMES = Object.freeze(["WemposClaude"]);
 
-export const isBotUsername = (username) => BOT_USERNAMES.includes(username);
+export const isBotUsername = (username: unknown): boolean =>
+  typeof username === "string" && BOT_USERNAMES.includes(username);

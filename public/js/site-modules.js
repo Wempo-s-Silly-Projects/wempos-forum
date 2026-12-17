@@ -24,7 +24,7 @@
 // nothing is off: today's behaviour. Nothing here fetches or stores.
 export const SITE_MODULES_OFF_META = "site-modules-off";
 
-export function offSiteModules(doc = globalThis.document) {
+export function offSiteModules(doc                       = globalThis.document)              {
   try {
     const content = doc?.querySelector?.(`meta[name="${SITE_MODULES_OFF_META}"]`)?.getAttribute("content") ?? "";
     return new Set(String(content).split(",").map((id) => id.trim()).filter(Boolean));
@@ -33,13 +33,13 @@ export function offSiteModules(doc = globalThis.document) {
   }
 }
 
-export const siteModuleOn = (id, doc = globalThis.document) => !offSiteModules(doc).has(id);
+export const siteModuleOn = (id        , doc                       = globalThis.document)          => !offSiteModules(doc).has(id);
 
 // Default-off modules (the Discourse-parity ones) are on only when the worker
 // names them in <meta name="site-modules-on">; no meta means off.
 export const SITE_MODULES_ON_META = "site-modules-on";
 
-export function siteModuleOptedIn(id, doc = globalThis.document) {
+export function siteModuleOptedIn(id        , doc                       = globalThis.document)          {
   try {
     const content = doc?.querySelector?.(`meta[name="${SITE_MODULES_ON_META}"]`)?.getAttribute("content") ?? "";
     return String(content).split(",").map((entry) => entry.trim()).includes(id);
