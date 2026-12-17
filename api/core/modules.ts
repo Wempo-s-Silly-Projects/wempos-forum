@@ -203,6 +203,16 @@ export const MODULES = Object.freeze([
     descriptionKey: "modules.desc.postTimers", default: MODULE_OFF, client: true, optIn: true,
     paths: Object.freeze(["/api/post-timers", "/api/admin/post-timers"]),
   }),
+  // Discourse's discourse-reactions plugin (C5): emoji reactions on posts and
+  // replies from the admin's reaction set (settings
+  // discourse_reactions_enabled_reactions and _reaction_for_like; migration
+  // 0109; api/post-emoji-reactions.ts, public/js/emoji-reactions.js). One per
+  // member per post, next to like/dislike, which stay as they are.
+  entry({
+    id: "discourse-reactions", category: "posting", labelKey: "modules.label.emojiReactions",
+    descriptionKey: "modules.desc.emojiReactions", default: MODULE_OFF, client: true, optIn: true,
+    paths: Object.freeze(["/api/post-reactions"]),
+  }),
   // Discourse's discourse-cakeday plugin (C9): a 🎂 on join anniversaries
   // (public/js/cakeday.js; the post payload carries author.cakeday).
   entry({

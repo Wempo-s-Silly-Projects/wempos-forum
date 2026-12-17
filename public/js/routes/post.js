@@ -56,6 +56,7 @@ import { startReadingProgress } from "../reading-progress.js";
 import { createShareButton, shareMenuOffersCopyLink } from "../share.js";
 import { createSlowModeForm, createSlowModeNote, slowModePath } from "../slow-mode.js";
 import { loadPostTimers } from "../post-timers.js";
+import { attachEmojiReactions } from "../emoji-reactions.js";
 import { canReplyToThread, createThreadLockNote, createThreadLockReason, stripReplyControls, threadLockPath } from "../thread-lock.js";
 import { createTagChips, createTagEditor, postTagsPath } from "../tags.js";
 import { createThreadOutline } from "../thread-outline.js";
@@ -179,6 +180,8 @@ async function renderPostRoute(route, context, version) {
     addText(document, main, "p", t("post.noReplies"), "empty-state");
   }
   bindPostKeys(main, [rootCard, replyList]);
+  // Emoji reactions (C5, module discourse-reactions): one read, not awaited.
+  attachEmojiReactions([rootCard, ...(replyList?.children ?? [])], document, viewer).catch(() => {});
   // "New since your last visit" (wave 2026-11-21): local read marks only.
   applyCatchUp(document, post.id, post.replies, replyList, { accountId: state.currentUser?.id });
   if (post.repliesNextBefore) {
@@ -354,12 +357,15 @@ async function loadOlderReplies(button) {
   const replyList = main.querySelector('.replies-list[data-replies-for="' + postId + '"]');
   if (!replyList) throw new Error(t("post.replyListGone"));
   const fragment = document.createDocumentFragment();
+  const olderCards = [];
   for (const reply of older.replies) {
     const card = createPostCard(reply, document, state.currentUser);
     anchorReplyCard(document, card, postId);
     organizePostActions(document, card);
+    olderCards.push(card);
     fragment.append(card);
   }
+  attachEmojiReactions(olderCards, document, state.currentUser).catch(() => {});
   replyList.prepend(fragment);
   if (replyList.dataset.locked === "true") stripReplyControls(replyList);
   markThreadStarterReplies(document, replyList, older.replies, Number(replyList.dataset.starterId));

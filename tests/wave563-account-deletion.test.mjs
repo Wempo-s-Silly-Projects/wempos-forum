@@ -108,6 +108,8 @@ const SEEDS = {
   // The wemposclaude module (0097): alice tagged the bot on bob's root.
   wemposclaude_replies: ({ a, p }) => [`INSERT INTO wemposclaude_replies (source_kind, source_id, requester_id, day) VALUES ('post', ?, ?, 1)`, [p.bob, a]],
   clef_sorts: ({ a, p, t }) => [`INSERT INTO clef_sorts (source_kind, source_id, author_id, day, verdict, fine, spam, abuse, created_at) VALUES ('post', ?, ?, 1, 'fine', 0.98, 0.01, 0.01, ?)`, [p.alice, a, t]],
+  // The discourse-reactions module (0109): alice reacted to bob's root.
+  post_emoji_reactions: ({ a, p, t }) => [`INSERT INTO post_emoji_reactions (post_id, user_id, emoji, created_at) VALUES (?, ?, '🎉', ?)`, [p.bob, a, t]],
 };
 
 function usersFkColumns(sqlite) {

@@ -5286,6 +5286,13 @@ form[data-form] .form-field textarea[name="body"] {
 .post-timers label { display: block; margin-top: 0.5rem; }
 .post-timers-presets { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.25rem 0 0.5rem; }
 
+/* Emoji reactions (Discourse-parity C5): a row of emoji under each card. */
+.emoji-reactions { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-block: 0.25rem; }
+.emoji-reaction { padding-inline: 0.5rem; border: 1px solid transparent; border-radius: 999px; font-variant-numeric: tabular-nums; }
+.emoji-reaction[aria-pressed="true"] { border-color: currentColor; font-weight: 700; }
+.emoji-reaction-frozen { opacity: 0.6; }
+.main-reaction { display: inline-block; line-height: 1; }
+
 /* Link posts (Discourse-parity A11): the post's outside link as a host chip. */
 .featured-link {
   display: inline-block;
