@@ -30,13 +30,15 @@ import { addText, createInput } from "../forms.js";
 import { state } from "../state.js";
 import { t } from "../i18n.js";
 
-async function submitAppealDecision(form) {
-  await api("/api/admin/appeals/" + encodeURIComponent(form.dataset.appealId) + "/" + form.dataset.decision, { method: "POST" });
-  await state.renderRoute(state.activeRoute);
+                                          
+
+async function submitAppealDecision(form                 )                {
+  await api("/api/admin/appeals/" + encodeURIComponent(String(form.dataset.appealId)) + "/" + form.dataset.decision, { method: "POST" });
+  await state.renderRoute?.(state.activeRoute);
   setMessage(form.dataset.decision === "approve" ? t("appeals.approved") : t("appeals.denied"));
 }
 
-async function submitBanAppealForm(form, text) {
+async function submitBanAppealForm(form                 , text           )                {
   // The ban screen has no session, so there is no CSRF token — the same-origin
   // header is the guard, and the username + password (the identity proof)
   // travel in the body.
@@ -51,7 +53,7 @@ async function submitBanAppealForm(form, text) {
     });
   } catch (error) {
     // A 2FA account needs its code too: show the field, then the server's message.
-    if (error && error.totpRequired === true && !codeField) {
+    if (error && (error                              ).totpRequired === true && !codeField) {
       const input = createInput(document, {
         id: "ban-appeal-code", name: "code", label: t("twofa.codeOrBackup"),
         autoComplete: "one-time-code", required: true, minLength: 6, maxLength: 16,
@@ -70,6 +72,6 @@ async function submitBanAppealForm(form, text) {
 }
 
 export const FORM_HANDLERS = {
-  "admin-appeal": (form) => submitAppealDecision(form),
-  "ban-appeal": (form, text) => submitBanAppealForm(form, text),
+  "admin-appeal": (form                 ) => submitAppealDecision(form),
+  "ban-appeal": (form                 , text           ) => submitBanAppealForm(form, text),
 };

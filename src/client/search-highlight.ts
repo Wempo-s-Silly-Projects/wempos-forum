@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // v4.21 search highlighting: the searched words light up in reply results and
 // member names. The server matches with instr(lower(body), lower(q)), so the
 // client mirrors it with toLowerCase. Pure splitter + a DOM builder that only
@@ -27,13 +26,15 @@
 // Splits text into [{ text, hit }] runs around case-insensitive matches. When
 // lowercasing changes the length (e.g. "İ"), offsets would drift, so the text
 // comes back whole and unhighlighted rather than marked in the wrong place.
-export function highlightParts(text, query) {
+export interface HighlightPart { text: string; hit: boolean }
+
+export function highlightParts(text: unknown, query: unknown): HighlightPart[] {
   const value = String(text ?? "");
   if (!value) return [];
   const needle = String(query ?? "").trim().toLowerCase();
   const haystack = value.toLowerCase();
   if (!needle || haystack.length !== value.length) return [{ text: value, hit: false }];
-  const parts = [];
+  const parts: HighlightPart[] = [];
   let cursor = 0;
   let at = haystack.indexOf(needle);
   while (at !== -1) {
@@ -48,15 +49,15 @@ export function highlightParts(text, query) {
 
 // Several terms (the search module's full-text results): each term splits
 // the still-unmarked runs further; empty runs are dropped.
-export function highlightTerms(text, terms) {
-  let parts = [{ text: String(text ?? ""), hit: false }];
+export function highlightTerms(text: unknown, terms: Iterable<unknown>): HighlightPart[] {
+  let parts: HighlightPart[] = [{ text: String(text ?? ""), hit: false }];
   for (const term of terms) {
     parts = parts.flatMap((part) => (part.hit ? [part] : highlightParts(part.text, term)));
   }
   return parts.filter((part) => part.text !== "");
 }
 
-export function appendHighlighted(document, parent, text, query) {
+export function appendHighlighted<P extends ParentNode>(document: Document, parent: P, text: unknown, query: unknown): P {
   for (const part of highlightParts(text, query)) {
     if (!part.hit) {
       parent.append(document.createTextNode(part.text));

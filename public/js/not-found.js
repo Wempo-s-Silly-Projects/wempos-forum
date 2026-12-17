@@ -29,7 +29,7 @@ const MIN_WORD_LENGTH = 2;
 const MAX_WORDS = 5;
 const MAX_QUERY_LENGTH = 60;
 
-const decodePath = (pathname) => {
+const decodePath = (pathname        )         => {
   try {
     return decodeURIComponent(pathname);
   } catch (error) {
@@ -38,21 +38,23 @@ const decodePath = (pathname) => {
   }
 };
 
-export function notFoundQuery(pathname) {
+export function notFoundQuery(pathname         )         {
   const words = decodePath(String(pathname ?? ""))
     .split(/[^\p{L}\p{N}]+/u)
     .filter((word) => word.length >= MIN_WORD_LENGTH && !NOISE_WORDS.has(word.toLowerCase()));
   return words.slice(0, MAX_WORDS).join(" ").slice(0, MAX_QUERY_LENGTH).trim();
 }
 
-const makeLink = (doc, href, text) => {
+const makeLink = (doc          , href        , text        )                    => {
   const link = doc.createElement("a");
   link.setAttribute("href", href);
   link.textContent = text;
   return link;
 };
 
-export function buildNotFoundLinks(doc, translate, pathname) {
+                                                                                   
+
+export function buildNotFoundLinks(doc          , translate           , pathname         )                       {
   const wrap = doc.createElement("p");
   wrap.className = "not-found-links";
   wrap.append(makeLink(doc, "/", translate("app.notFoundHome")));

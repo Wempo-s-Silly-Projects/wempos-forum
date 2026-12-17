@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Lazy route modules (v5.84 load order). The router used to import every
 // route module up front, so a plain post page also downloaded the staff
 // desk, two-factor, appeals and reports code. Now each module is imported the
@@ -70,7 +69,10 @@ export const ROUTE_OWNERS = Object.freeze({
   "full-search": "full-search",
 });
 
-const owners = (table) => Object.freeze(Object.fromEntries(
+export interface RouteModule { FORM_HANDLERS?: Readonly<Record<string, unknown>>; ACTIONS?: Readonly<Record<string, unknown>> }
+type RouteLoaders = Readonly<Record<string, () => Promise<object>>>;
+
+const owners = (table: Readonly<Record<string, readonly string[]>>): Readonly<Record<string, string>> => Object.freeze(Object.fromEntries(
   Object.entries(table).flatMap(([key, names]) => names.map((name) => [name, key])),
 ));
 
@@ -113,33 +115,33 @@ export const FORM_OWNERS = owners({
   twofa: ["totp-setup", "totp-confirm", "totp-disable", "totp-backups-generate"],
 });
 
-const pending = new Map();
-const ready = new Map();
+const pending = new Map<string, Promise<RouteModule>>();
+const ready = new Map<string, RouteModule>();
 
 // One import per module per page. A failed import (offline, a deploy in
 // between) is forgotten, so the next navigation or click tries again.
-export function loadRouteModule(key, loaders = ROUTE_MODULE_LOADERS) {
+export function loadRouteModule(key: string, loaders: RouteLoaders = ROUTE_MODULE_LOADERS): Promise<RouteModule> {
   const loader = loaders[key];
   if (!loader) return Promise.reject(new Error(String(key)));
   if (!pending.has(key)) {
-    const promise = loader().then((module) => {
+    const promise = loader().then((module: RouteModule) => {
       ready.set(key, module);
       return module;
     });
     promise.catch(() => pending.delete(key));
     pending.set(key, promise);
   }
-  return pending.get(key);
+  return pending.get(key) as Promise<RouteModule>;
 }
 
 // The module if it has already loaded, else null (no import is started).
-export function loadedRouteModule(key) {
+export function loadedRouteModule(key: string): RouteModule | null {
   return ready.get(key) ?? null;
 }
 
 // The handler a lazy module registers for this action/form name, loading the
 // module first when needed; null when no lazy module owns the name.
-export async function lazyHandler(kind, name, loaders = ROUTE_MODULE_LOADERS) {
+export async function lazyHandler(kind: string, name: string, loaders: RouteLoaders = ROUTE_MODULE_LOADERS): Promise<unknown> {
   const table = kind === "form" ? FORM_OWNERS : ACTION_OWNERS;
   const key = Object.hasOwn(table, name) ? table[name] : null;
   if (!key) return null;

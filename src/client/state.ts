@@ -25,7 +25,16 @@
 // itself so submit handlers can re-render the active route) — a `let` cannot
 // be re-exported, so the values ride as properties. app.js writes through the
 // same bag; state.js is a leaf module, so no import cycle appears.
-export const state = {
+export interface AppRoute { name: string; [param: string]: unknown }
+export interface AppState {
+  router: unknown;
+  currentUser: { readonly [field: string]: unknown } | null;
+  activeRoute: AppRoute;
+  renderVersion: number;
+  renderRoute: ((route: AppRoute) => Promise<unknown>) | null;
+  unreadNotifications: number;
+}
+export const state: AppState = {
   router: null,
   currentUser: null,
   activeRoute: { name: "home" },

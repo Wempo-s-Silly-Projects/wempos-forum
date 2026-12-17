@@ -30,7 +30,7 @@ export const COPIED_STATUS_MS = 2000;
 const POST_ID_PATTERN = /^[0-9]{1,15}$/;
 
 // The absolute permalink, or null when the id is not a plain positive number.
-export function postPermalink(origin, postId) {
+export function postPermalink(origin         , postId         )                {
   const id = String(postId ?? "");
   if (!POST_ID_PATTERN.test(id)) return null;
   return String(origin ?? "") + "/posts/" + id;
@@ -41,7 +41,17 @@ const defaultOrigin = () => globalThis.location?.origin ?? "";
 
 // The status lives BESIDE the labelled button (a button's children are
 // presentational) and is mounted empty, so screen readers announce the change.
-function showStatus(button, status, copied, schedule) {
+                                                              
+
+                                  
+                  
+                                                  
+                      
+                                   
+                    
+ 
+
+function showStatus(button             , status             , copied         , schedule          )       {
   button.dataset.copied = String(copied);
   status.textContent = copied ? t("render.linkCopied") : t("render.copyLinkFailed");
   schedule(() => {
@@ -52,13 +62,13 @@ function showStatus(button, status, copied, schedule) {
 // Returns a wrapper: the icon button plus its polite status. `link` and
 // `labelKey` let a caller copy a prebuilt link (wave 5.25: a reply's
 // /posts/<thread>#reply-<id>) under its own label; a null link copies nothing.
-export function createCopyLinkButton(document, postId, {
+export function createCopyLinkButton(document          , postId         , {
   origin = defaultOrigin(),
   clipboard = defaultClipboard(),
   schedule = setTimeout,
   link = undefined,
   labelKey = "render.copyLink",
-} = {}) {
+}                  = {})                  {
   const wrap = document.createElement("span");
   wrap.className = "copy-link-wrap";
   const button = document.createElement("button");

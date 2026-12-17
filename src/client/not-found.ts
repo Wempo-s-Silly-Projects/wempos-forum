@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Not-found rescue (v5.2): the 404 view offers a way out — back to the home
 // feed, and a search for the words in the address that missed (so
 // /c/gamedev-tips offers a search for "gamedev tips"). Page-view only: no
@@ -30,7 +29,7 @@ const MIN_WORD_LENGTH = 2;
 const MAX_WORDS = 5;
 const MAX_QUERY_LENGTH = 60;
 
-const decodePath = (pathname) => {
+const decodePath = (pathname: string): string => {
   try {
     return decodeURIComponent(pathname);
   } catch (error) {
@@ -39,21 +38,23 @@ const decodePath = (pathname) => {
   }
 };
 
-export function notFoundQuery(pathname) {
+export function notFoundQuery(pathname: unknown): string {
   const words = decodePath(String(pathname ?? ""))
     .split(/[^\p{L}\p{N}]+/u)
     .filter((word) => word.length >= MIN_WORD_LENGTH && !NOISE_WORDS.has(word.toLowerCase()));
   return words.slice(0, MAX_WORDS).join(" ").slice(0, MAX_QUERY_LENGTH).trim();
 }
 
-const makeLink = (doc, href, text) => {
+const makeLink = (doc: Document, href: string, text: string): HTMLAnchorElement => {
   const link = doc.createElement("a");
   link.setAttribute("href", href);
   link.textContent = text;
   return link;
 };
 
-export function buildNotFoundLinks(doc, translate, pathname) {
+type Translate = (key: string, vars?: Readonly<Record<string, unknown>>) => string;
+
+export function buildNotFoundLinks(doc: Document, translate: Translate, pathname: unknown): HTMLParagraphElement {
   const wrap = doc.createElement("p");
   wrap.className = "not-found-links";
   wrap.append(makeLink(doc, "/", translate("app.notFoundHome")));

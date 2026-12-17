@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 
 // Copy link (wave 2026-11-21-4 F2): a quiet icon button on every post and
 // reply card that copies the card's absolute /posts/<id> link, so sharing a
@@ -31,7 +30,7 @@ export const COPIED_STATUS_MS = 2000;
 const POST_ID_PATTERN = /^[0-9]{1,15}$/;
 
 // The absolute permalink, or null when the id is not a plain positive number.
-export function postPermalink(origin, postId) {
+export function postPermalink(origin: unknown, postId: unknown): string | null {
   const id = String(postId ?? "");
   if (!POST_ID_PATTERN.test(id)) return null;
   return String(origin ?? "") + "/posts/" + id;
@@ -42,7 +41,17 @@ const defaultOrigin = () => globalThis.location?.origin ?? "";
 
 // The status lives BESIDE the labelled button (a button's children are
 // presentational) and is mounted empty, so screen readers announce the change.
-function showStatus(button, status, copied, schedule) {
+type Schedule = (callback: () => void, ms: number) => unknown;
+
+export interface CopyLinkOptions {
+  origin?: string;
+  clipboard?: Pick<Clipboard, "writeText"> | null;
+  schedule?: Schedule;
+  link?: string | null | undefined;
+  labelKey?: string;
+}
+
+function showStatus(button: HTMLElement, status: HTMLElement, copied: boolean, schedule: Schedule): void {
   button.dataset.copied = String(copied);
   status.textContent = copied ? t("render.linkCopied") : t("render.copyLinkFailed");
   schedule(() => {
@@ -53,13 +62,13 @@ function showStatus(button, status, copied, schedule) {
 // Returns a wrapper: the icon button plus its polite status. `link` and
 // `labelKey` let a caller copy a prebuilt link (wave 5.25: a reply's
 // /posts/<thread>#reply-<id>) under its own label; a null link copies nothing.
-export function createCopyLinkButton(document, postId, {
+export function createCopyLinkButton(document: Document, postId: unknown, {
   origin = defaultOrigin(),
   clipboard = defaultClipboard(),
   schedule = setTimeout,
   link = undefined,
   labelKey = "render.copyLink",
-} = {}) {
+}: CopyLinkOptions = {}): HTMLSpanElement {
   const wrap = document.createElement("span");
   wrap.className = "copy-link-wrap";
   const button = document.createElement("button");

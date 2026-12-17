@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Browser side of the site settings (docs/site-settings.md). The worker
 // stamps the PUBLIC settings the owner changed into
 // <meta name="site-settings" content='{"global_notice":"..."}'>. No meta (or
@@ -62,7 +61,7 @@ export const PUBLIC_SETTING_DEFAULTS = Object.freeze({
 // picked a size; "" for normal or anything unknown. Lives here because
 // worker.ts already shares this file (text-size.js imports i18n).
 const SITE_DEFAULT_SIZES = Object.freeze({ larger: "large", largest: "larger" });
-export const textSizeAttribute = (setting) => (Object.hasOwn(SITE_DEFAULT_SIZES, setting) ? SITE_DEFAULT_SIZES[setting] : "");
+export const textSizeAttribute = (setting: string): string => (Object.hasOwn(SITE_DEFAULT_SIZES, setting) ? SITE_DEFAULT_SIZES[setting as keyof typeof SITE_DEFAULT_SIZES] : "");
 
 // Legal links (Discourse-parity G16): tos_url, privacy_policy_url, faq_url.
 // safeLegalUrl(raw) -> the link to use, or "" when it isn't one: an https://
@@ -71,7 +70,7 @@ export const textSizeAttribute = (setting) => (Object.hasOwn(SITE_DEFAULT_SIZES,
 // same check before saving and the footer runs it again before painting.
 // eslint-disable-next-line no-control-regex -- matching control characters is the point
 const URL_CONTROL = /[\u0000-\u0020\u007f\\]/;
-export function safeLegalUrl(raw) {
+export function safeLegalUrl(raw: unknown): string {
   if (typeof raw !== "string") return "";
   const text = raw.trim();
   if (!text || URL_CONTROL.test(text)) return "";
@@ -92,7 +91,7 @@ export const LEGAL_LINKS = Object.freeze([
 
 // paintLegalLinks(doc, label) adds " · terms · privacy · faq" (only the ones
 // set) to the footer line; label(key) translates. Safe to call again.
-export function paintLegalLinks(doc = globalThis.document, label = (key) => key) {
+export function paintLegalLinks(doc: Document = globalThis.document, label: (key: string) => string = (key) => key): HTMLSpanElement | null {
   const line = doc?.querySelector?.(".site-footer")?.querySelector?.("p");
   if (!line) return null;
   const old = line.querySelector(".legal-links");
@@ -116,21 +115,25 @@ export function paintLegalLinks(doc = globalThis.document, label = (key) => key)
   return holder;
 }
 
-export function readSiteSettings(doc = globalThis.document) {
+export function readSiteSettings(doc: Document | undefined = globalThis.document): Record<string, unknown> {
   try {
     const raw = doc?.querySelector?.(`meta[name="${SITE_SETTINGS_META}"]`)?.getAttribute("content");
-    const parsed = raw ? JSON.parse(raw) : {};
-    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+    const parsed: unknown = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed as Record<string, unknown> : {};
   } catch {
     return {};
   }
 }
 
-export function siteSetting(key, doc = globalThis.document) {
+type Widen<T> = T extends string ? string : T extends number ? number : T extends boolean ? boolean : T;
+export type PublicSettings = { [K in keyof typeof PUBLIC_SETTING_DEFAULTS]: Widen<(typeof PUBLIC_SETTING_DEFAULTS)[K]> };
+export type PublicSettingKey = keyof PublicSettings;
+
+export function siteSetting<K extends PublicSettingKey>(key: K, doc: Document | undefined = globalThis.document): PublicSettings[K] {
   if (!Object.hasOwn(PUBLIC_SETTING_DEFAULTS, key)) throw new RangeError(`site-settings:unknown:${key}`);
   const stored = readSiteSettings(doc);
-  const fallback = PUBLIC_SETTING_DEFAULTS[key];
-  return Object.hasOwn(stored, key) && typeof stored[key] === typeof fallback ? stored[key] : fallback;
+  const fallback = PUBLIC_SETTING_DEFAULTS[key] as PublicSettings[K];
+  return Object.hasOwn(stored, key) && typeof stored[key] === typeof fallback ? stored[key] as PublicSettings[K] : fallback;
 }
 
 // Discourse's global notice (A3): the owner's one line, on top of every page,
@@ -140,11 +143,11 @@ export function siteSetting(key, doc = globalThis.document) {
 // page load, so this only covers in-app navigation.
 export const GUEST_ROUTES = Object.freeze(["signin", "setup", "join"]);
 
-export function guestMustSignIn(routeName, session, doc = globalThis.document) {
+export function guestMustSignIn(routeName: string, session: { user?: unknown } | null | undefined, doc: Document | undefined = globalThis.document): boolean {
   return siteSetting("login_required", doc) === true && !session?.user && !GUEST_ROUTES.includes(routeName);
 }
 
-export function paintGlobalNotice(doc = globalThis.document) {
+export function paintGlobalNotice(doc: Document = globalThis.document): HTMLDivElement | null {
   const text = siteSetting("global_notice", doc).trim();
   const old = doc?.querySelector?.(".global-notice");
   if (old) old.remove();

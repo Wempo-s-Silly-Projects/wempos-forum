@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Batch I item 3: deterministic fallback avatars. A member with no uploaded
 // avatar gets a minidenticons (MIT, vendored verbatim) 5x5 symmetric glyph
 // derived from the username alone: no network, no stored image, the same
@@ -30,16 +29,16 @@ const IDENTICON_SATURATION = 55;
 const IDENTICON_LIGHTNESS = 45;
 const SVG_DATA_PREFIX = "data:image/svg+xml;charset=utf-8,";
 
-export function identiconSvg(username) {
+export function identiconSvg(username: unknown): string {
   return minidenticon(String(username ?? ""), IDENTICON_SATURATION, IDENTICON_LIGHTNESS);
 }
 
-export function identiconDataUrl(username) {
+export function identiconDataUrl(username: unknown): string {
   return SVG_DATA_PREFIX + encodeURIComponent(identiconSvg(username));
 }
 
 // The uploaded avatar when there is one, otherwise the identicon.
-export function avatarSource(avatarUrl, username) {
+export function avatarSource(avatarUrl: unknown, username: unknown): string {
   return typeof avatarUrl === "string" && avatarUrl ? avatarUrl : identiconDataUrl(username);
 }
 
@@ -47,7 +46,7 @@ export function avatarSource(avatarUrl, username) {
 // span.avatar-crowned and the crown itself is a stylesheet ::after (no markup,
 // no inline style), so the CSP stays pure. Only the server-mapped public role
 // "owner" gets one; everyone else's <img> comes back untouched.
-export function crownOwnerAvatar(doc, image, role) {
+export function crownOwnerAvatar(doc: Document, image: Element, role: unknown): Element {
   if (role !== "owner") return image;
   const wrapper = doc.createElement("span");
   wrapper.className = "avatar-crowned";

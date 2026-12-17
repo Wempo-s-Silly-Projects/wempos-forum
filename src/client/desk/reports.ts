@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // v4.0 plan 5 (spec step 6), task 1: the moderation desk's report queue (ban/promote forms ride the cards) section
 // builders — bodies moved verbatim out of ../admin.js (now dissolved).
 import { createForm, createInput, addText } from "../forms.ts";
@@ -27,7 +26,16 @@ import { createHideRecentForm, createMemberPeekToggle } from "./member-tools.ts"
 import { createClaimControl } from "./staff-tools.ts";
 import { t } from "../i18n.ts";
 
-const createReportQueue = (reports, document, currentUser = null) => {
+interface ReportMember { id: unknown; username: string }
+interface QueueReport {
+  id: unknown;
+  reason: string;
+  reporter: { username: string };
+  post: { id: unknown; body: string; author: ReportMember };
+}
+interface ProfileReport { id: unknown; profileUsername: string; profileUserId: unknown; reporter: string; reason: string }
+
+const createReportQueue = (reports: readonly QueueReport[], document: Document, currentUser: { role?: unknown } | null = null) => {
   const list = document.createElement("div");
   list.className = "report-list";
   if (!reports.length) {
@@ -35,7 +43,7 @@ const createReportQueue = (reports, document, currentUser = null) => {
     return list;
   }
   // Wave 5.13 F3: open reports per post, so a pile-up reads at a glance.
-  const openPerPost = new Map();
+  const openPerPost = new Map<unknown, number>();
   for (const report of reports) {
     openPerPost.set(report.post.id, (openPerPost.get(report.post.id) || 0) + 1);
   }
@@ -47,7 +55,7 @@ const createReportQueue = (reports, document, currentUser = null) => {
     addText(document, card, "p", t("desk.reports.reportedBy", { username: report.reporter.username, reason: report.reason }));
     // v5.43: who is handling it (Claim / Release).
     card.append(createClaimControl(document, report));
-    const openCount = openPerPost.get(report.post.id);
+    const openCount = openPerPost.get(report.post.id) ?? 0;
     if (openCount > 1) {
       const repeat = addText(document, card, "p", t("desk.reports.repeat", { count: openCount }), "report-repeat");
       repeat.dataset.count = String(openCount);
@@ -58,7 +66,7 @@ const createReportQueue = (reports, document, currentUser = null) => {
     card.append(postLink);
     const actions = document.createElement("div");
     actions.className = "form-actions";
-    for (const [action, label] of [["dismiss", t("desk.reports.dismiss")], ["hide_post", t("desk.reports.hidePost")]]) {
+    for (const [action, label] of [["dismiss", t("desk.reports.dismiss")], ["hide_post", t("desk.reports.hidePost")]] as const) {
       const form = document.createElement("form");
       form.dataset.form = "admin-resolve";
       form.dataset.reportId = String(report.id);
@@ -109,8 +117,8 @@ const createReportQueue = (reports, document, currentUser = null) => {
 // queues became one Reports tab). Ban affordance (v3.0.2): the same admin-ban
 // form as the post-report queue lets the mod act on the reported member here;
 // the generic data-form="admin-ban" submit handler picks it up unchanged.
-const createProfileReportQueue = (reports, document) => {
-  const node = (tagName, className, text) => {
+const createProfileReportQueue = (reports: readonly ProfileReport[], document: Document) => {
+  const node = <K extends keyof HTMLElementTagNameMap>(tagName: K, className: string, text?: string): HTMLElementTagNameMap[K] => {
     const made = document.createElement(tagName);
     made.className = className;
     if (text !== undefined) made.textContent = text;

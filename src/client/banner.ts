@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Banner (Discourse-parity A3, docs/modules.md): the bar under the header
 // that shows the post staff made the site banner (api/banner.ts). Opt-in
 // module "banner", off by default. Plain text only (textContent), never
@@ -32,21 +31,24 @@ import { siteModuleOptedIn } from "./site-modules.ts";
 export const BANNER_MODULE = "banner";
 export const BANNER_DISMISS_KEY = "wempo:banner-dismissed";
 
-let current = null; // { postId, author, excerpt } | null
+export interface BannerData { postId: unknown; author?: unknown; excerpt: string }
+type BannerStorage = Pick<Storage, "getItem" | "setItem"> | null | undefined;
+
+let current: BannerData | null = null;
 
 export const bannerPostId = () => current?.postId ?? null;
 
-function safeStorage(storage) {
+function safeStorage(storage: BannerStorage): BannerStorage {
   try { return storage ?? globalThis.localStorage ?? null; } catch { return null; }
 }
 
-function dismissedId(storage) {
+function dismissedId(storage: BannerStorage): string | null {
   try { return storage?.getItem(BANNER_DISMISS_KEY) ?? null; } catch { return null; }
 }
 
 // paintBanner(doc, banner, storage) -> the bar, or null when there is none,
 // it was dismissed, or the page has no header.
-export function paintBanner(doc, banner, storage) {
+export function paintBanner(doc: Document, banner: BannerData | null, storage?: BannerStorage): HTMLElement | null {
   doc?.querySelector?.(".site-banner")?.remove();
   const header = doc?.querySelector?.(".site-header");
   const store = safeStorage(storage);
@@ -77,14 +79,20 @@ export function paintBanner(doc, banner, storage) {
 // loadBanner({ doc, fetcher, storage }) -> the banner this viewer may see.
 // Off module, guests on a login-required forum (403) and network trouble
 // all mean no banner.
-export async function loadBanner({ doc = globalThis.document, fetcher = api, storage } = {}) {
+interface LoadBannerOptions {
+  doc?: Document;
+  fetcher?: (path: string) => Promise<unknown>;
+  storage?: BannerStorage;
+}
+
+export async function loadBanner({ doc = globalThis.document, fetcher = api, storage }: LoadBannerOptions = {}): Promise<BannerData | null> {
   if (!siteModuleOptedIn(BANNER_MODULE, doc)) {
     current = null;
     paintBanner(doc, null, storage);
     return null;
   }
   try {
-    current = (await fetcher("/api/banner"))?.banner ?? null;
+    current = ((await fetcher("/api/banner")) as { banner?: BannerData | null } | null)?.banner ?? null;
   } catch {
     current = null;
   }

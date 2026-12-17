@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // v4.0 plan 4 Task 7: the appeals concern — the desk's approve/deny submits
 // and the session-less ban appeal from the ban screen (the /appeals route
 // itself went away with the auto-mod removal in v4.2; ban appeals file from
@@ -31,13 +30,15 @@ import { addText, createInput } from "../forms.ts";
 import { state } from "../state.ts";
 import { t } from "../i18n.ts";
 
-async function submitAppealDecision(form) {
-  await api("/api/admin/appeals/" + encodeURIComponent(form.dataset.appealId) + "/" + form.dataset.decision, { method: "POST" });
-  await state.renderRoute(state.activeRoute);
+type FieldText = (name: string) => string;
+
+async function submitAppealDecision(form: HTMLFormElement): Promise<void> {
+  await api("/api/admin/appeals/" + encodeURIComponent(String(form.dataset.appealId)) + "/" + form.dataset.decision, { method: "POST" });
+  await state.renderRoute?.(state.activeRoute);
   setMessage(form.dataset.decision === "approve" ? t("appeals.approved") : t("appeals.denied"));
 }
 
-async function submitBanAppealForm(form, text) {
+async function submitBanAppealForm(form: HTMLFormElement, text: FieldText): Promise<void> {
   // The ban screen has no session, so there is no CSRF token — the same-origin
   // header is the guard, and the username + password (the identity proof)
   // travel in the body.
@@ -52,7 +53,7 @@ async function submitBanAppealForm(form, text) {
     });
   } catch (error) {
     // A 2FA account needs its code too: show the field, then the server's message.
-    if (error && error.totpRequired === true && !codeField) {
+    if (error && (error as { totpRequired?: unknown }).totpRequired === true && !codeField) {
       const input = createInput(document, {
         id: "ban-appeal-code", name: "code", label: t("twofa.codeOrBackup"),
         autoComplete: "one-time-code", required: true, minLength: 6, maxLength: 16,
@@ -71,6 +72,6 @@ async function submitBanAppealForm(form, text) {
 }
 
 export const FORM_HANDLERS = {
-  "admin-appeal": (form) => submitAppealDecision(form),
-  "ban-appeal": (form, text) => submitBanAppealForm(form, text),
+  "admin-appeal": (form: HTMLFormElement) => submitAppealDecision(form),
+  "ban-appeal": (form: HTMLFormElement, text: FieldText) => submitBanAppealForm(form, text),
 };
