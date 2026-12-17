@@ -24,27 +24,52 @@
 // last few matches, and delete entries (api/screened-urls.ts). This is
 // monitoring, not enforcement: posts always stay up. Everything is
 // textContent.
-import { api } from "../api.js";
+import { api, fieldOf } from "../api.js";
+                                            
 import { t } from "../i18n.js";
 
 const PATH = "/api/admin/screened-urls";
 
-function node(document, tag, value, className) {
+                                                                             
+// The panel's first load, for the settings page to await.
+                                                    
+                        
+ 
+const errorText = (error         , fallback        )         => String(fieldOf(error, "message") || fallback);
+                         
+                          
+               
+                              
+                     
+ 
+                         
+              
+                   
+                    
+                   
+ 
+
+function node                                       (
+  document          ,
+  tag   ,
+  value         ,
+  className         ,
+)                           {
   const element = document.createElement(tag);
   if (className) element.className = className;
   if (value !== undefined) element.textContent = value;
   return element;
 }
 
-function field(document, label, control) {
+function field(document          , label        , control         )                   {
   const wrap = node(document, "label", undefined, "permalinks-field");
   wrap.append(node(document, "span", label), control);
   return wrap;
 }
 
-const actionLabel = (action) => (action === "flag" ? t("screenedUrls.actionFlag") : t("screenedUrls.actionWatch"));
+const actionLabel = (action         )         => (action === "flag" ? t("screenedUrls.actionFlag") : t("screenedUrls.actionWatch"));
 
-function matchItem(document, match) {
+function matchItem(document          , match               )                {
   const item = node(document, "li");
   const link = node(document, "a", "#" + match.postId);
   link.href = "/posts/" + match.postId;
@@ -55,8 +80,8 @@ function matchItem(document, match) {
 }
 
 // createScreenedUrlsPanel(document, request) -> the panel; it loads itself.
-export function createScreenedUrlsPanel(document, request = api) {
-  const panel = node(document, "div", undefined, "permalinks screened-urls");
+export function createScreenedUrlsPanel(document          , request               = api)             {
+  const panel             = node(document, "div", undefined, "permalinks screened-urls");
   panel.append(node(document, "h4", t("modules.label.screenedUrls")), node(document, "p", t("screenedUrls.note"), "muted"));
   const url = document.createElement("input");
   Object.assign(url, { type: "text", maxLength: 300, placeholder: "spam.example" }); // i18n-ignore: example domain
@@ -75,9 +100,10 @@ export function createScreenedUrlsPanel(document, request = api) {
   form.append(field(document, t("screenedUrls.url"), url), field(document, t("screenedUrls.action"), action), add);
   panel.append(form, status, list);
 
-  async function refresh() {
+  async function refresh()                {
     const data = await request(PATH);
-    const entries = Array.isArray(data?.entries) ? data.entries : [];
+    const found = fieldOf(data, "entries");
+    const entries                           = Array.isArray(found) ? found : [];
     if (!entries.length) {
       list.replaceChildren(node(document, "li", t("screenedUrls.none"), "muted"));
       return;
@@ -93,14 +119,14 @@ export function createScreenedUrlsPanel(document, request = api) {
         try {
           await request(PATH + "?url=" + encodeURIComponent(entry.url), { method: "DELETE" });
         } catch (error) {
-          status.textContent = error?.message || t("permalinks.failed");
+          status.textContent = errorText(error, t("permalinks.failed"));
         }
         await refresh();
       });
       item.append(remove);
       if (Array.isArray(entry.recent) && entry.recent.length) {
         const recent = node(document, "ul", undefined, "screened-urls-recent");
-        recent.append(...entry.recent.map((match) => matchItem(document, match)));
+        recent.append(...entry.recent.map((match               ) => matchItem(document, match)));
         item.append(recent);
       }
       return item;
@@ -116,7 +142,7 @@ export function createScreenedUrlsPanel(document, request = api) {
       status.textContent = t("screenedUrls.saved");
       await refresh();
     } catch (error) {
-      status.textContent = error?.message || t("permalinks.failed");
+      status.textContent = errorText(error, t("permalinks.failed"));
     } finally {
       add.disabled = false;
     }

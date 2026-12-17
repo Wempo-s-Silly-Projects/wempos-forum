@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Sign-up consent, split by country (2026-12-17; server side and sources in
 // api/core/signup-consent.ts). Most people get one "i agree" box. Countries
 // whose law wants each item agreed to separately (KR, CN) get an "agree to
@@ -26,18 +25,23 @@
 // server's guess from the connection and the picker lets people correct it.
 // Required boxes carry `required`, so the browser blocks the submit button
 // until they're ticked; the server checks again.
-import { api } from "./api.ts";
+import { api, fieldOf } from "./api.ts";
 import { currentLocale, t } from "./i18n.ts";
 import { safeLegalUrl, siteSetting } from "./site-settings.ts";
 
 // Fallback until GET /api/auth/consent answers (the server list wins).
-let itemizedCountries = ["CN", "KR"];
+let itemizedCountries: string[] = ["CN", "KR"];
 const ITEMS = Object.freeze([
   Object.freeze({ key: "terms", labelKey: "consent.terms", link: "tos_url" }),
   Object.freeze({ key: "privacy", labelKey: "consent.privacy", link: "privacy_policy_url" }),
   Object.freeze({ key: "overseas", labelKey: "consent.overseas", link: "privacy_policy_url" }),
 ]);
 const LINK_TEXT = Object.freeze({ tos_url: "consent.readTerms", privacy_policy_url: "consent.readPolicy" });
+type LegalLink = keyof typeof LINK_TEXT;
+type ConsentMode = "itemized" | "combined";
+export type SignupConsent =
+  | { country: string; terms: boolean; privacy: boolean; overseas: boolean }
+  | { country: string; agree: boolean };
 
 // ISO 3166-1 alpha-2, the codes Cloudflare's cf.country uses.
 const COUNTRY_CODES = (
@@ -51,19 +55,19 @@ const COUNTRY_CODES = (
   "XK YE YT ZA ZM ZW"
 ).split(" ");
 
-function countryNamer() {
+function countryNamer(): (code: string) => string {
   try {
     const names = new Intl.DisplayNames([currentLocale(), "en"], { type: "region" });
-    return (code) => names.of(code) || code;
+    return (code: string) => names.of(code) || code;
   } catch {
-    return (code) => code;
+    return (code: string) => code;
   }
 }
 
-export const consentModeFor = (country, list = itemizedCountries) =>
+export const consentModeFor = (country: string, list: readonly string[] = itemizedCountries): ConsentMode =>
   (list.includes(country) ? "itemized" : "combined");
 
-function checkbox(document, { name, required = false }) {
+function checkbox(document: Document, { name, required = false }: { name: string; required?: boolean }): HTMLInputElement {
   const input = document.createElement("input");
   input.type = "checkbox";
   input.name = name;
@@ -72,7 +76,7 @@ function checkbox(document, { name, required = false }) {
   return input;
 }
 
-function readLink(document, settingKey) {
+function readLink(document: Document, settingKey: LegalLink): HTMLAnchorElement | null {
   const href = safeLegalUrl(siteSetting(settingKey));
   if (!href) return null;
   const link = document.createElement("a");
@@ -83,7 +87,7 @@ function readLink(document, settingKey) {
   return link;
 }
 
-function row(document, input, text, link) {
+function row(document: Document, input: HTMLInputElement, text: string, link?: HTMLAnchorElement | null): HTMLDivElement {
   const wrapper = document.createElement("div");
   wrapper.className = "consent-row";
   const label = document.createElement("label");
@@ -94,10 +98,10 @@ function row(document, input, text, link) {
   return wrapper;
 }
 
-function combinedBoxes(document) {
+function combinedBoxes(document: Document): HTMLDivElement[] {
   const box = checkbox(document, { name: "agree", required: true });
   const links = document.createElement("span");
-  for (const key of ["tos_url", "privacy_policy_url"]) {
+  for (const key of ["tos_url", "privacy_policy_url"] as const) {
     const link = readLink(document, key);
     if (link) links.append(document.createTextNode(" "), link);
   }
@@ -106,7 +110,7 @@ function combinedBoxes(document) {
   return [wrapper];
 }
 
-function itemizedBoxes(document) {
+function itemizedBoxes(document: Document): HTMLDivElement[] {
   const all = checkbox(document, { name: "agreeAll" });
   const items = ITEMS.map((item) => ({ item, input: checkbox(document, { name: item.key, required: true }) }));
   all.addEventListener("change", () => {
@@ -124,7 +128,7 @@ function itemizedBoxes(document) {
 }
 
 // The fieldset the sign-up form appends before its submit button.
-export function signupConsentSection(document) {
+export function signupConsentSection(document: Document): HTMLFieldSetElement {
   const fieldset = document.createElement("fieldset");
   fieldset.className = "signup-consent";
   const legend = document.createElement("legend");
@@ -170,10 +174,12 @@ export function signupConsentSection(document) {
   paint();
 
   api("/api/auth/consent").then((reply) => {
-    if (Array.isArray(reply?.itemizedCountries)) itemizedCountries = reply.itemizedCountries.slice();
+    const countries = fieldOf(reply, "itemizedCountries");
+    if (Array.isArray(countries)) itemizedCountries = countries.slice();
     // Only fill in the guess if the person hasn't picked a country already.
-    if (!select.value && typeof reply?.country === "string" && COUNTRY_CODES.includes(reply.country)) {
-      select.value = reply.country;
+    const guess = fieldOf(reply, "country");
+    if (!select.value && typeof guess === "string" && COUNTRY_CODES.includes(guess)) {
+      select.value = guess;
     }
     paint();
   }).catch(() => {
@@ -184,9 +190,9 @@ export function signupConsentSection(document) {
 }
 
 // The consent block for POST /api/auth/register.
-export function readSignupConsentForm(form) {
-  const country = form.querySelector("#signup-consent-country")?.value || "";
-  const ticked = (name) => form.querySelector(`#signup-consent-${name}`)?.checked === true;
+export function readSignupConsentForm(form: ParentNode): SignupConsent {
+  const country = form.querySelector<HTMLSelectElement>("#signup-consent-country")?.value || "";
+  const ticked = (name: string): boolean => form.querySelector<HTMLInputElement>(`#signup-consent-${name}`)?.checked === true;
   if (consentModeFor(country) === "itemized") {
     return { country, terms: ticked("terms"), privacy: ticked("privacy"), overseas: ticked("overseas") };
   }

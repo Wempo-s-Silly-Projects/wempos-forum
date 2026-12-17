@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Reading comfort (wave 5.27 F1): line spacing and always-underline links,
 // stored in this browser only, exactly like the reader text size
 // (text-size.js): a "forum-" device-preference key that survives sign-out,
@@ -26,8 +25,14 @@
 // theme-preload.js.
 import { t } from "./i18n.ts";
 
+// Device-preference storage: reads need getItem, the pickers also write.
+type PrefReader = Pick<Storage, "getItem"> | null | undefined;
+type PrefStore = Pick<Storage, "getItem" | "setItem"> | null | undefined;
+
 export const LINE_SPACING_STORAGE_KEY = "forum-line-spacing";
-export const LINE_SPACINGS = Object.freeze(["default", "relaxed", "spacious"]);
+export const LINE_SPACINGS = Object.freeze(["default", "relaxed", "spacious"] as const);
+export type LineSpacing = typeof LINE_SPACINGS[number];
+const isLineSpacing = (value: unknown): value is LineSpacing => (LINE_SPACINGS as readonly unknown[]).includes(value);
 const LINE_SPACING_LABEL_KEYS = Object.freeze({
   default: "readingComfort.lineSpacingDefault",
   relaxed: "readingComfort.lineSpacingRelaxed",
@@ -50,16 +55,18 @@ export const EASY_READING_CLASS = "easy-reading";
 // serif, and then no font file downloads (the Comic Neue preload is only
 // added by theme-preload.js for "default"). Painted as data-font on <html>.
 export const FONT_STORAGE_KEY = "forum-font";
-export const FONTS = Object.freeze(["default", "standard"]);
+export const FONTS = Object.freeze(["default", "standard"] as const);
+export type ForumFont = typeof FONTS[number];
+const isFont = (value: unknown): value is ForumFont => (FONTS as readonly unknown[]).includes(value);
 const FONT_LABEL_KEYS = Object.freeze({
   default: "readingComfort.fontDefault",
   standard: "readingComfort.fontStandard",
 });
 const FONT_PICKER_ID = "font-pref";
 
-export const normalizeFont = (value) => (FONTS.includes(value) ? value : "default");
+export const normalizeFont = (value: unknown): ForumFont => (isFont(value) ? value : "default");
 
-export function readFont(storage) {
+export function readFont(storage: PrefReader): ForumFont {
   try {
     return normalizeFont(storage?.getItem(FONT_STORAGE_KEY) ?? null);
   } catch {
@@ -67,13 +74,13 @@ export function readFont(storage) {
   }
 }
 
-export function applyFont(doc, font) {
+export function applyFont(doc: Document, font: unknown): void {
   doc.documentElement.dataset.font = normalizeFont(font);
 }
 
-export const normalizeLineSpacing = (value) => (LINE_SPACINGS.includes(value) ? value : "default");
+export const normalizeLineSpacing = (value: unknown): LineSpacing => (isLineSpacing(value) ? value : "default");
 
-export function readLineSpacing(storage) {
+export function readLineSpacing(storage: PrefReader): LineSpacing {
   try {
     return normalizeLineSpacing(storage?.getItem(LINE_SPACING_STORAGE_KEY) ?? null);
   } catch {
@@ -81,11 +88,11 @@ export function readLineSpacing(storage) {
   }
 }
 
-export function applyLineSpacing(doc, spacing) {
+export function applyLineSpacing(doc: Document, spacing: unknown): void {
   doc.documentElement.dataset.lineSpacing = normalizeLineSpacing(spacing);
 }
 
-export function readLinkUnderline(storage) {
+export function readLinkUnderline(storage: PrefReader): boolean {
   try {
     return storage?.getItem(LINK_UNDERLINE_STORAGE_KEY) === LINK_UNDERLINE_ON;
   } catch {
@@ -93,11 +100,11 @@ export function readLinkUnderline(storage) {
   }
 }
 
-export function applyLinkUnderline(doc, on) {
+export function applyLinkUnderline(doc: Document, on: unknown): void {
   doc.documentElement.dataset.linkUnderline = on ? LINK_UNDERLINE_ON : LINK_UNDERLINE_OFF;
 }
 
-const storeQuietly = (storage, key, value) => {
+const storeQuietly = (storage: PrefStore, key: string, value: string): void => {
   try {
     storage?.setItem(key, value);
   } catch {
@@ -105,7 +112,7 @@ const storeQuietly = (storage, key, value) => {
   }
 };
 
-export function createLineSpacingPicker(doc, storage) {
+export function createLineSpacingPicker(doc: Document, storage: PrefStore): HTMLLabelElement {
   const wrapper = doc.createElement("label");
   wrapper.className = "line-spacing-pref";
   wrapper.setAttribute("for", LINE_SPACING_PICKER_ID);
@@ -128,7 +135,7 @@ export function createLineSpacingPicker(doc, storage) {
   return wrapper;
 }
 
-export function createFontPicker(doc, storage) {
+export function createFontPicker(doc: Document, storage: PrefStore): HTMLLabelElement {
   const wrapper = doc.createElement("label");
   wrapper.className = "font-pref";
   wrapper.setAttribute("for", FONT_PICKER_ID);
@@ -151,7 +158,7 @@ export function createFontPicker(doc, storage) {
   return wrapper;
 }
 
-export function createLinkUnderlineToggle(doc, storage) {
+export function createLinkUnderlineToggle(doc: Document, storage: PrefStore): HTMLLabelElement {
   const wrapper = doc.createElement("label");
   wrapper.className = "link-underline-pref";
   const box = doc.createElement("input");
@@ -166,7 +173,7 @@ export function createLinkUnderlineToggle(doc, storage) {
   return wrapper;
 }
 
-export function readEasyReading(storage) {
+export function readEasyReading(storage: PrefReader): boolean {
   try {
     return storage?.getItem(EASY_READING_STORAGE_KEY) === LINK_UNDERLINE_ON;
   } catch {
@@ -174,11 +181,11 @@ export function readEasyReading(storage) {
   }
 }
 
-export function applyEasyReading(doc, on) {
+export function applyEasyReading(doc: Document, on: unknown): void {
   doc.documentElement.classList.toggle(EASY_READING_CLASS, Boolean(on));
 }
 
-export function createEasyReadingToggle(doc, storage) {
+export function createEasyReadingToggle(doc: Document, storage: PrefStore): HTMLLabelElement {
   const wrapper = doc.createElement("label");
   wrapper.className = "easy-reading-pref";
   const box = doc.createElement("input");
