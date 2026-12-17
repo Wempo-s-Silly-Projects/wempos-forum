@@ -296,6 +296,13 @@ export const MODULES: readonly ModuleEntry[] = Object.freeze([
     descriptionKey: "modules.desc.wikiPosts", default: MODULE_OFF, client: true, optIn: true,
     paths: Object.freeze(["/api/wiki-posts"]),
   }),
+  // Discourse's bookmark reminders (A29): "remind me about this" on a saved
+  // post; the minute cron sends one notification when it's due (0110).
+  entry({
+    id: "bookmark-reminders", category: "posting", labelKey: "modules.label.bookmarkReminders",
+    descriptionKey: "modules.desc.bookmarkReminders", default: MODULE_OFF, client: true, optIn: true,
+    paths: Object.freeze(["/api/bookmark-reminders"]),
+  }),
   // Discourse's discourse-cakeday plugin (C9): a 🎂 on join anniversaries
   // (public/js/cakeday.js; the post payload carries author.cakeday).
   entry({

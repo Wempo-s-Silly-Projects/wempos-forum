@@ -87,6 +87,8 @@ const followThreadLabel = (label) => label.startsWith(FOLLOW_THREAD_PREFIX)
 const WELCOME_PREFIX = "welcome:";
 // api/solved.ts SOLVED_NOTIFICATION_LABEL.
 const SOLVED_LABEL = "solved:answer";
+// api/bookmark-reminders.ts BOOKMARK_REMINDER_LABEL.
+const BOOKMARK_REMINDER_LABEL = "bookmark:reminder";
 const storedLabel = (label, targetPostId) => {
   // Illegal-content reports (F9): receipts and outcomes, translated here.
   const dsa = dsaNotificationLabel(label);
@@ -96,6 +98,8 @@ const storedLabel = (label, targetPostId) => {
   }
   // Solved (C1): "your reply was picked as the answer", stored as a code.
   if (label === SOLVED_LABEL) return t("solved.notification");
+  // Bookmark reminders (A29): "you asked to be reminded about this post".
+  if (label === BOOKMARK_REMINDER_LABEL) return t("bookmarkReminder.notification");
   return followThreadLabel(label);
 };
 

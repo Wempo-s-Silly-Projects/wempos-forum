@@ -99,7 +99,7 @@ const insertSqlFor = (kind: string): InsertSql => {
   return sql;
 };
 
-const PRUNE_NOTIFICATIONS_SQL =
+export const PRUNE_NOTIFICATIONS_SQL =
   "DELETE FROM notifications WHERE user_id = ? AND id NOT IN (" +
     "SELECT id FROM notifications WHERE user_id = ? ORDER BY id DESC LIMIT " + NOTIFICATIONS_PER_USER + ")";
 

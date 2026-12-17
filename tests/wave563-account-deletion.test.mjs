@@ -110,6 +110,7 @@ const SEEDS = {
   clef_sorts: ({ a, p, t }) => [`INSERT INTO clef_sorts (source_kind, source_id, author_id, day, verdict, fine, spam, abuse, created_at) VALUES ('post', ?, ?, 1, 'fine', 0.98, 0.01, 0.01, ?)`, [p.alice, a, t]],
   // The discourse-reactions module (0109): alice reacted to bob's root.
   post_emoji_reactions: ({ a, p, t }) => [`INSERT INTO post_emoji_reactions (post_id, user_id, emoji, created_at) VALUES (?, ?, '🎉', ?)`, [p.bob, a, t]],
+  bookmark_reminders: ({ a, p, t }) => [`INSERT INTO bookmark_reminders (user_id, post_id, remind_at, set_at) VALUES (?, ?, ?, ?)`, [a, p.bob, t + 3600, t]],
 };
 
 function usersFkColumns(sqlite) {

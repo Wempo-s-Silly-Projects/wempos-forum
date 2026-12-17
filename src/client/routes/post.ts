@@ -60,6 +60,7 @@ import { loadPostTimers } from "../post-timers.ts";
 import { attachEmojiReactions } from "../emoji-reactions.ts";
 import { attachSolvedControls } from "../solved.ts";
 import { attachWikiControls } from "../wiki-posts.ts";
+import { attachBookmarkReminders } from "../bookmark-reminders.ts";
 import { canReplyToThread, createThreadLockNote, createThreadLockReason, stripReplyControls, threadLockPath } from "../thread-lock.ts";
 import { createTagChips, createTagEditor, postTagsPath } from "../tags.ts";
 import { createThreadOutline } from "../thread-outline.ts";
@@ -189,6 +190,7 @@ async function renderPostRoute(route, context, version) {
   attachSolvedControls(rootCard, replyList?.children ?? [], document).catch(() => {});
   // Wiki posts (A6, module wiki-posts): chips, edit and make/stop wiki buttons.
   attachWikiControls([rootCard, ...(replyList?.children ?? [])], document).catch(() => {});
+  attachBookmarkReminders([rootCard, ...(replyList?.children ?? [])], document).catch(() => {});
   // "New since your last visit" (wave 2026-11-21): local read marks only.
   applyCatchUp(document, post.id, post.replies, replyList, { accountId: state.currentUser?.id });
   if (post.repliesNextBefore) {
@@ -374,6 +376,7 @@ async function loadOlderReplies(button) {
   }
   attachEmojiReactions(olderCards, document, state.currentUser).catch(() => {});
   attachWikiControls(olderCards, document).catch(() => {});
+  attachBookmarkReminders(olderCards, document).catch(() => {});
   replyList.prepend(fragment);
   const rootCard = main.querySelector(`article[data-post-id="${postId}"]`);
   if (rootCard) attachSolvedControls(rootCard, replyList.children, document).catch(() => {});

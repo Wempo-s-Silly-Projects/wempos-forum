@@ -5328,6 +5328,9 @@ form[data-form] .form-field textarea[name="body"] {
 .wiki-edit, .wiki-toggle { margin-inline-start: 0.4rem; }
 .wiki-status { margin-block: 0.3rem 0; font-size: 0.9em; }
 .wiki-status:empty { display: none; }
+.bookmark-reminder { margin-inline-start: 0.4rem; max-inline-size: 11rem; font: inherit; font-size: 0.9em; }
+.bookmark-reminder-status { margin-block: 0.3rem 0; font-size: 0.9em; }
+.bookmark-reminder-status:empty { display: none; }
 .user-summary { margin-block: 1rem; padding-block: 0.75rem; padding-inline: 1rem; border: 1px solid var(--line); border-radius: 12px; }
 .user-summary-title { margin-block: 0 0.5rem; font-size: 1.1rem; }
 .user-summary-stats { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; margin-block: 0 0.75rem; }
