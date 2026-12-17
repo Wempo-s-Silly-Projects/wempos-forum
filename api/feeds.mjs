@@ -44,6 +44,7 @@ import { securityHeaders } from "./core/http.mjs";
 import { siteOrigin } from "./core/site.mjs";
 import { sourceUrl } from "./core/source-url.mjs";
 import { maskSpoilers, maskedExcerpt } from "./core/spoilers.mjs";
+import { edgeCachedText } from "./core/edge-cache.mjs";
 
 const RSS_TYPE = "application/rss+xml; charset=utf-8";
 const TEXT_TYPE = "text/plain; charset=utf-8";
@@ -158,5 +159,6 @@ export async function handleFeeds(request, env, path) {
   const board = boardMatch ? boardMatch[1] : null;
   if (board && !BOARD_VALUES.includes(board)) return plain(request, 404, "Not found.\n");
   if (!env.FORUM_DB) return plain(request, 503, "The forum database is not configured.\n", "no-store");
-  return cachedDocument(request, await buildFeed(env, origin, board), RSS_TYPE, FEED_CACHE);
+  const feed = await edgeCachedText(request, path, () => buildFeed(env, origin, board));
+  return cachedDocument(request, feed, RSS_TYPE, FEED_CACHE);
 }

@@ -68,7 +68,8 @@ const PROFILE_SQL =
 // a block-paired parent — drop out (2 binds per filter, before the id).
 function replyCountStatement(db, viewer, id) {
   const blocks = viewerBlockFilterSql(viewer, "rc.author_id") + viewerBlockFilterSql(viewer, "rl.author_id");
-  const binds = blocks ? [viewer.id, viewer.id, viewer.id, viewer.id] : [];
+  // publicReplyCountSql places the filter in both of its halves: binds twice.
+  const binds = blocks ? Array(8).fill(viewer.id) : [];
   return db.prepare("SELECT " + publicReplyCountSql(blocks) + " AS reply_count FROM posts p WHERE p.id = ? LIMIT 1")
     .bind(...binds, id);
 }

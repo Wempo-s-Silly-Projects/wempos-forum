@@ -44,7 +44,8 @@ const isoFromSeconds = (seconds) => new Date(Number(seconds) * 1000).toISOString
 
 function replyTallySql(viewer) {
   const blocks = viewerBlockFilterSql(viewer, "rc.author_id") + viewerBlockFilterSql(viewer, "rl.author_id");
-  return { sql: publicReplyCountSql(blocks), values: blocks ? [viewer.id, viewer.id, viewer.id, viewer.id] : [] };
+  // publicReplyCountSql places the filter in both of its halves: binds twice.
+  return { sql: publicReplyCountSql(blocks), values: blocks ? Array(8).fill(viewer.id) : [] };
 }
 
 async function weekThreads(env, viewer, since) {

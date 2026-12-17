@@ -37,6 +37,17 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 - The rough read-time estimate on threads (the reading progress bar stays).
 
+## [5.97.13] - 2026-12-17
+
+### Fixed
+
+- Reply counts and reply lists no longer read the whole posts table every
+  time. One busy minute of feed and markdown requests used up the database's
+  free daily reads on 12-17; each count now looks up only that post's own
+  replies.
+- The markdown pages, RSS feeds and sitemap are kept at Cloudflare's edge for
+  5 minutes, so a burst of crawler requests doesn't each go to the database.
+
 ## [5.97.12] - 2026-12-17
 
 ### Changed

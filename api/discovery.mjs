@@ -49,6 +49,7 @@ import { maskSpoilers, maskedExcerpt } from "./core/spoilers.mjs";
 import { accountsOrigin, siteOrigin } from "./core/site.mjs";
 import { siteName } from "./branding.mjs";
 import { PROFILE_HEADER_STYLES } from "../constants.mjs";
+import { edgeCachedText } from "./core/edge-cache.mjs";
 
 const README_URL = "https://github.com/Wempo-s-Silly-Projects/wempos-forum#readme";
 const DEFAULT_VERSION = "4.4.0";
@@ -93,20 +94,33 @@ const PUBLIC_ROOT_WHERE =
 // Public replies under one target (bound twice, both slots = target id):
 // direct children, plus grandchildren whose middle post is itself public and
 // unbanned. The target's own chain is checked by canViewPost before this runs.
-const PUBLIC_REPLIES_SQL =
-  "SELECT r.id, r.parent_id, r.body, r.created_at, r.edited_at, u.username AS author_username " +
-  "FROM posts r JOIN users u ON u.id = r.author_id LEFT JOIN posts l1 ON l1.id = r.parent_id " +
-  "WHERE (r.parent_id = ? OR (l1.parent_id = ? AND l1.visibility = 'public' AND " + banFilterSql("l1") + ")) " +
-  "AND r.visibility = 'public' AND " + banFilterSql("r") + " " +
-  "ORDER BY r.created_at ASC, r.id ASC LIMIT " + MARKDOWN_REPLY_LIMIT;
+// Two UNION ALL halves, not `r.parent_id = ? OR l1.parent_id = ?`: an OR
+// across two joined tables can't use idx_posts_parent_replies and read the
+// whole posts table on every call (12-17 D1 free-tier outage).
+const REPLY_COLUMNS = "SELECT r.id AS id, r.parent_id AS parent_id, r.body AS body, r.created_at AS created_at, " +
+  "r.edited_at AS edited_at, u.username AS author_username ";
+const PUBLIC_REPLY_WHERE = "r.visibility = 'public' AND " + banFilterSql("r");
+const PUBLIC_MIDDLE_WHERE = "l1.visibility = 'public' AND " + banFilterSql("l1");
+export const PUBLIC_REPLIES_SQL =
+  REPLY_COLUMNS + "FROM posts r JOIN users u ON u.id = r.author_id " +
+  "WHERE r.parent_id = ? AND " + PUBLIC_REPLY_WHERE + " " +
+  "UNION ALL " +
+  REPLY_COLUMNS + "FROM posts l1 JOIN posts r ON r.parent_id = l1.id JOIN users u ON u.id = r.author_id " +
+  "WHERE l1.parent_id = ? AND " + PUBLIC_MIDDLE_WHERE + " AND " + PUBLIC_REPLY_WHERE + " " +
+  "ORDER BY created_at ASC, id ASC LIMIT " + MARKDOWN_REPLY_LIMIT;
 
-// Same reply visibility as above, counted per root for the feed listings.
-// `extraWhere` (v5.32) appends a caller's own predicate on rc (the counted
-// reply) / rl (its parent) — the page head adds the viewer's block filter.
+// Same reply visibility as above, counted per root for the feed listings:
+// direct replies + grandchildren under a public, unbanned middle reply, each
+// half driven by idx_posts_parent_replies. `extraWhere` (v5.32) appends a
+// caller's own predicate on rc (the counted reply) / rl (its parent) — the
+// page head adds the viewer's block filter. It is placed in BOTH halves, so
+// a caller binds its values twice (see seo.ts / tags.ts).
 export function publicReplyCountSql(extraWhere = "") {
-  return "(SELECT COUNT(*) FROM posts rc LEFT JOIN posts rl ON rl.id = rc.parent_id " +
-    "WHERE (rc.parent_id = p.id OR (rl.parent_id = p.id AND rl.visibility = 'public' AND " + banFilterSql("rl") + ")) " +
-    "AND rc.visibility = 'public' AND " + banFilterSql("rc") + extraWhere + ")";
+  const replyOk = "rc.visibility = 'public' AND " + banFilterSql("rc") + extraWhere;
+  return "((SELECT COUNT(*) FROM posts rc JOIN posts rl ON rl.id = rc.parent_id " +
+    "WHERE rc.parent_id = p.id AND rl.id = p.id AND " + replyOk + ") + " +
+    "(SELECT COUNT(*) FROM posts rl JOIN posts rc ON rc.parent_id = rl.id " +
+    "WHERE rl.parent_id = p.id AND rl.visibility = 'public' AND " + banFilterSql("rl") + " AND " + replyOk + "))";
 }
 
 export const PUBLIC_REPLY_COUNT_SQL = publicReplyCountSql();
@@ -378,12 +392,14 @@ export async function markdownResponse(request, env, path) {
   if (!env.FORUM_DB) return noDatabase(request);
   const origin = siteOrigin(env, request);
   const hint = agentSearchEnabled(env) ? agentSearchFrontMatter(origin) : "";
-  if (target.kind === "home") return markdownReply(request, hint + await homeMarkdown(env, origin), 200, path);
+  // Anonymous renderings: edge-cached so crawler bursts don't each hit D1.
+  const cached = (build) => edgeCachedText(request, "/md" + path, build);
+  if (target.kind === "home") return markdownReply(request, hint + await cached(() => homeMarkdown(env, origin)), 200, path);
   if (target.kind === "board") {
     if (!BOARD_VALUES.includes(target.board)) return markdownReply(request, NOT_FOUND_MARKDOWN, 404);
-    return markdownReply(request, hint + await boardMarkdown(env, target.board, origin));
+    return markdownReply(request, hint + await cached(() => boardMarkdown(env, target.board, origin)));
   }
-  const body = await postMarkdown(env, target.id, origin);
+  const body = await cached(() => postMarkdown(env, target.id, origin));
   return body === null ? markdownReply(request, NOT_FOUND_MARKDOWN, 404) : markdownReply(request, hint + body);
 }
 
@@ -809,7 +825,8 @@ const DOCUMENT_ROUTES = {
   "/.well-known/agent-skills/index.json": (request) => jsonDoc(request, AGENT_SKILLS_INDEX, "application/json"),
   [AGENT_SKILL_PATH]: (request) => respond(request, AGENT_SKILL_MD, MARKDOWN_TYPE),
   "/sitemap.xml": async (request, env, origin) => env.FORUM_DB
-    ? respond(request, await buildSitemap(env, origin), "application/xml; charset=utf-8", { cache: FEED_CACHE })
+    ? respond(request, await edgeCachedText(request, "/sitemap.xml", () => buildSitemap(env, origin)),
+      "application/xml; charset=utf-8", { cache: FEED_CACHE })
     : noDatabase(request),
 };
 
