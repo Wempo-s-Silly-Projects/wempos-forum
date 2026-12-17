@@ -29,7 +29,8 @@ import { makeEnv } from "./helpers/d1.ts";
 import type { TestEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedPost, seedUser } from "./helpers/seed.ts";
 import type { ForgedSession } from "./helpers/seed.ts";
-import { createBoardMovesPanel, createMoveBoardControl, moveBoardFromLabel, moveTargets, readBoardMoves } from "#client/move-board.js";
+import { createBoardMovesPanel, createMoveBoardControl, moveBoardFromLabel, moveTargets, readBoardMoves, readBoardStats } from "#client/move-board.js";
+import { QUIET_BOARDS_BASELINE, QUIET_BOARDS_SINCE } from "../api/move-board.ts";
 import { FakeNode, findByClass, makeFakeDocument, toDom } from "./helpers/fake-dom.ts";
 
 const PATH = "/api/admin/move-board";
@@ -120,6 +121,25 @@ test("move-board: no bell when an admin moves their own post", async () => {
   assert.equal(one<{ n: number }>(w, "SELECT COUNT(*) n FROM notifications WHERE label LIKE 'move:board:%'").n, 0);
 });
 
+test("quiet-boards scoreboard: counts NEW public topics per board since the baseline, keeps Dec 17 totals", async () => {
+  const w = await world();
+  const db = w.env.__sqlite;
+  const old = seedPost(db, { authorId: w.authorId, body: "before the export", board: "help" });
+  db.prepare("UPDATE posts SET created_at = ? WHERE id = ?").run(QUIET_BOARDS_SINCE - 1, old);
+  const hidden = seedPost(db, { authorId: w.authorId, body: "spam", board: "showcase" });
+  db.prepare("UPDATE posts SET visibility = 'hidden' WHERE id = ?").run(hidden);
+  seedPost(db, { authorId: w.authorId, body: "my game", board: "game-dev" });
+  const res = await call(w.env, PATH, { session: w.admin });
+  assert.equal(res.status, 200);
+  const data = await res.json<{ since: number; boards: { board: string; newPosts: number; baseline: number }[] }>();
+  assert.equal(data.since, QUIET_BOARDS_SINCE);
+  const by = Object.fromEntries(data.boards.map((row) => [row.board, row.newPosts]));
+  // general: root + other (replies don't count); help: only the old one, so 0; hidden showcase doesn't count.
+  assert.deepEqual(by, { general: 2, suggestions: 0, "game-dev": 1, showcase: 0, help: 0, updates: 0, polls: 0 });
+  assert.deepEqual(Object.fromEntries(data.boards.map((row) => [row.board, row.baseline])), { ...QUIET_BOARDS_BASELINE });
+  assert.equal(QUIET_BOARDS_BASELINE.general, 459);
+});
+
 test("move-board client: targets skip the current and admin-only boards; labels parse", () => {
   assert.deepEqual(moveTargets("general"), ["game-dev", "showcase", "help", "suggestions"]);
   assert.ok(!moveTargets("help").includes("help"));
@@ -149,6 +169,13 @@ test("move-board client: desk panel lists moves as post links, empty state other
   const link = panel.querySelector("a") as FakeNode;
   assert.equal(link.href, "/posts/9");
   assert.ok(link.textContent);
+  const stats = createBoardMovesPanel({ moves: [], since: 1797526800, boards: [{ board: "help", newPosts: 3, baseline: 0 }, { board: "nope", newPosts: 1 }] }, toDom(makeFakeDocument())) as unknown as FakeNode;
+  assert.equal(readBoardStats({ boards: [{ board: "help", newPosts: 3, baseline: 0 }, { board: "nope" }] }).length, 1);
+  const table = findByClass(stats, "board-stats") as FakeNode;
+  assert.ok(table, "scoreboard shows");
+  assert.equal(table.querySelectorAll("tr").length, 2, "header + one board row");
+  assert.deepEqual(Array.from(table.querySelectorAll("td"), (cell) => cell.textContent), ["3", "0"]);
+  assert.equal(findByClass(createBoardMovesPanel({ moves: [] }, toDom(makeFakeDocument())) as unknown as FakeNode, "board-stats"), null, "no stats, no table");
   const empty = createBoardMovesPanel({ moves: [] }, toDom(makeFakeDocument())) as unknown as FakeNode;
   assert.equal(empty.querySelector("a"), null);
   assert.ok(empty.textContent);
@@ -161,5 +188,5 @@ test("move-board wiring: worker route, post control, bell text, desk page, keys"
   assert.match(read("src/client/routes/admin.ts"), /\{ slug: "board-moves", labelKey: "admin\.section\.boardMoves" \}/);
   const en = JSON.parse(read("public/locales/en.json")) as Record<string, string>;
   assert.equal(en["moveBoard.notification"], "an admin moved your post to {board} so people looking there can find it more easily! 💚");
-  for (const key of ["moveBoard.summary", "moveBoard.logEmpty", "moveBoard.logLine", "admin.section.boardMoves", "admin.lede.boardMoves"]) assert.ok(en[key], key);
+  for (const key of ["quietStats.title", "quietStats.new", "quietStats.before", "moveBoard.summary", "moveBoard.logEmpty", "moveBoard.logLine", "admin.section.boardMoves", "admin.lede.boardMoves"]) assert.ok(en[key], key);
 });

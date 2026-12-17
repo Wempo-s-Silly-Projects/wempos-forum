@@ -23,7 +23,8 @@
 // re-home one so people browsing the right board find it. Staff only, always
 // on (our own tool, not a Discourse-parity module):
 //   POST /api/admin/move-board { postId, board, reason? } -> { ok, postId, from, to }
-//   GET  /api/admin/move-board                       -> { moves: [{ id, postId, from, to, actor, at }] }
+//   GET  /api/admin/move-board                       -> { moves: [{ id, postId, from, to, actor, at }],
+//                                                        since, boards: [{ board, newPosts, baseline }] }
 // Only the board changes. The post keeps its id, author, timestamps, replies
 // (the whole reply tree follows it), reactions, attachments, bookmarks and
 // notifications, all of which hang off post ids. Members' posts never go
@@ -42,6 +43,14 @@ import { syncSearchPosts } from "./search-index.ts";
 export const MOVE_BOARD_PATH = "/api/admin/move-board";
 export const MOVE_BOARD_LABEL_PREFIX = "move:board:";
 export const MOVE_BOARD_HISTORY = 20;
+// Quiet-boards scoreboard (batch 4). Success is NEW topics per board after the
+// Dec 17 prod export, not totals, so the GET counts public root posts created
+// since then and sends the export's per-board topic totals alongside for
+// history. Aggregates only. Runs only when an admin opens the desk page.
+export const QUIET_BOARDS_SINCE = 1797526800; // 2026-12-17 17:00 UTC, when the baseline export was taken
+export const QUIET_BOARDS_BASELINE: Readonly<Record<string, number>> = Object.freeze({
+  general: 459, "game-dev": 0, showcase: 1, help: 0, suggestions: 9, updates: 7, polls: 1,
+});
 
 const isId = (value: unknown): value is number => typeof value === "number" && Number.isSafeInteger(value) && value >= 1;
 
@@ -113,5 +122,11 @@ async function listMoves(request: Request, env: Env): Promise<Response> {
     const after = JSON.parse(row.after_json) as { postId?: number; board?: string };
     return { id: row.id, postId: Number(after.postId), from: String(before.board ?? ""), to: String(after.board ?? ""), actor: row.username, at: row.created_at };
   });
-  return json({ moves });
+  const counts = await forumDb(env).prepare(
+    "SELECT COALESCE(board, 'general') AS board, COUNT(*) AS n FROM posts WHERE parent_id IS NULL " +
+    "AND staged_at IS NULL AND visibility = 'public' AND created_at >= ? GROUP BY COALESCE(board, 'general') LIMIT 50",
+  ).bind(QUIET_BOARDS_SINCE).all<{ board: string; n: number }>();
+  const fresh = new Map((counts.results ?? []).map((row) => [row.board, Number(row.n) || 0]));
+  const boards = BOARD_VALUES.map((board) => ({ board, newPosts: fresh.get(board) ?? 0, baseline: QUIET_BOARDS_BASELINE[board] ?? 0 }));
+  return json({ moves, since: QUIET_BOARDS_SINCE, boards });
 }

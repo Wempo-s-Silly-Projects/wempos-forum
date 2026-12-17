@@ -102,11 +102,61 @@ export function readBoardMoves(data         )                  {
   });
 }
 
-/** Desk page: the latest board moves, newest first (who, which post, from, to, when). */
+                                                                                    
+
+/** The scoreboard rows: new public posts per board since the Dec 17 baseline, and that day's totals. */
+export function readBoardStats(data         )                  {
+  const list = fieldOf(data, "boards");
+  return (Array.isArray(list) ? list : []).flatMap((row         )                  => {
+    const board = fieldOf(row, "board");
+    if (typeof board !== "string" || !BOARDS.some((known) => known.slug === board)) return [];
+    return [{ board, newPosts: Number(fieldOf(row, "newPosts")) || 0, baseline: Number(fieldOf(row, "baseline")) || 0 }];
+  });
+}
+
+function createBoardStats(data         , document          )                     {
+  const rows = readBoardStats(data);
+  const since = Number(fieldOf(data, "since"));
+  if (!rows.length || !Number.isFinite(since) || since <= 0) return null;
+  const date = new Intl.DateTimeFormat(currentLocale(), { dateStyle: "medium" }).format(new Date(since * 1000));
+  const table = document.createElement("table");
+  table.className = "board-stats";
+  const caption = document.createElement("caption");
+  caption.textContent = t("quietStats.title", { date });
+  const head = document.createElement("tr");
+  for (const label of [t("nav.boards"), t("quietStats.new"), t("quietStats.before", { date })]) {
+    const cell = document.createElement("th");
+    cell.scope = "col";
+    cell.textContent = label;
+    head.append(cell);
+  }
+  const body = document.createElement("tbody");
+  const number = new Intl.NumberFormat(currentLocale());
+  for (const row of rows) {
+    const line = document.createElement("tr");
+    const name = document.createElement("th");
+    name.scope = "row";
+    name.textContent = boardLabel(row.board);
+    const fresh = document.createElement("td");
+    fresh.textContent = number.format(row.newPosts);
+    const before = document.createElement("td");
+    before.textContent = number.format(row.baseline);
+    line.append(name, fresh, before);
+    body.append(line);
+  }
+  const thead = document.createElement("thead");
+  thead.append(head);
+  table.append(caption, thead, body);
+  return table;
+}
+
+/** Desk page: the quiet-boards scoreboard, then the latest board moves, newest first (who, which post, from, to, when). */
 export function createBoardMovesPanel(data         , document          )              {
   const moves = readBoardMoves(data);
   const box = document.createElement("div");
   box.className = "board-moves";
+  const stats = createBoardStats(data, document);
+  if (stats) box.append(stats);
   if (!moves.length) {
     const empty = document.createElement("p");
     empty.className = "empty-state";
