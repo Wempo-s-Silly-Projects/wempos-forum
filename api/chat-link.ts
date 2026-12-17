@@ -30,7 +30,12 @@
 //
 // Trust model: the chat made `state` for one signed-in chat account and only
 // finishes for that same account, so a link somebody else sends you can't
-// attach your forum account to their chat account. The code goes to the
+// attach your forum account to their chat account. That check lives in Wempo
+// Chat (src/accounts.mjs finishForumLink deletes the state only WHERE
+// account_id is the browser's own chat account) and its test "forum link:
+// start, come back with a code" pins it ("someone else can't spend alice's
+// state"). A cross-site GET here is fine because of it: keep it if you touch
+// either side. The code goes to the
 // member's own browser, lives a minute, works once, and is useless without
 // env.CHAT_LINK_TOKEN (a secret on BOTH workers, never in git; the
 // constant-time compare below is the whole auth for redeem). Only ids and
