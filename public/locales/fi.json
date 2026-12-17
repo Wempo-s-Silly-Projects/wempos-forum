@@ -956,6 +956,7 @@
   "security.passkeySignIn": "Kirjaudu pääsyavaimella",
   "security.passkeyUnsupported": "Tämä selain ei voi käyttää pääsyavaimia.",
   "security.passkeysIntro": "Kirjaudu laitteesi näytön lukituksella tai suojausavaimella salasanan sijaan.",
+  "security.passkeysResetNote": "Huomaa: salasanan vaihtaminen tai uloskirjautuminen kaikkialta poistaa kaikki pääsyavaimesi, joten sinun täytyy lisätä ne sen jälkeen uudelleen.",
   "security.passkeysTitle": "Pääsyavaimet",
   "security.qrLabel": "QR-koodi todennussovellustasi varten",
   "security.strength0": "Erittäin heikko",

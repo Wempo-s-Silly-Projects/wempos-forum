@@ -956,6 +956,7 @@
   "security.passkeySignIn": "Fa passkey kɔ mu",
   "security.passkeyUnsupported": "Saa browser yi ntumi mfa passkeys nni dwuma.",
   "security.passkeysIntro": "Fa wo mfiri no screen lock anaa ahobammɔ safoa kɔ mu sen sɛ wobɛfa password.",
+  "security.passkeysResetNote": "Hwɛ yie: sɛ wosesa wo password anaa wofi baabiara a, wo passkeys nyinaa bɛyi afi hɔ, enti wobɛsan de wɔn aka ho akyiri yi.",
   "security.passkeysTitle": "Passkeys",
   "security.qrLabel": "QR koodu ma wo nhwehwɛmu app no",
   "security.strength0": "Ɛyɛ mmerɛw yiye",

@@ -73,6 +73,9 @@ async function refreshList(panel) {
 export function renderPasskeySettings(container) {
   const panel = createPanel(t("security.passkeysTitle"), t("security.passkeysIntro"));
   panel.dataset.passkeyPanel = "ready";
+  // A password change or sign-out-everywhere deletes passkeys (api/profiles.ts,
+  // api/account-security.ts), so say so before anyone relies on one.
+  panel.append(element("p", "form-note passkey-reset-note", t("security.passkeysResetNote")));
   if (!browserSupportsWebAuthn()) {
     panel.append(element("p", "form-note", t("security.passkeyUnsupported")));
     container.append(panel);

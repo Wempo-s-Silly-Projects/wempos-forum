@@ -956,6 +956,7 @@
   "security.passkeySignIn": "Omgelmi gans alhwedh-tremena",
   "security.passkeyUnsupported": "Ny yll an peurell ma devnydhya alhwedhow-tremena.",
   "security.passkeysIntro": "Omgelm gans prenn skrin dha dhyvis po alhwedh diogeledh yn le ger-tremena.",
+  "security.passkeysResetNote": "Darbari: chanjya dha ger-tremena po omdenna yn pub le a dhilea oll dha alhwedhow-tremena, ytho res vydh dhis aga keworra arta wosa.",
   "security.passkeysTitle": "Alhwedhow-tremena",
   "security.qrLabel": "Kod QR rag dha app dilysa",
   "security.strength0": "Gwann dres eghen",

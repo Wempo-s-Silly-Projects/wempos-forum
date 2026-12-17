@@ -956,6 +956,7 @@
   "security.passkeySignIn": "Mag-sign in gamit ang passkey",
   "security.passkeyUnsupported": "Hindi kayang gumamit ng passkey ng browser na ito.",
   "security.passkeysIntro": "Mag-sign in gamit ang screen lock ng iyong device o isang security key sa halip na password.",
+  "security.passkeysResetNote": "Paalala: kapag pinalitan mo ang password o nag-sign out ka kahit saan, mabubura ang lahat ng passkey mo, kaya kailangan mo silang idagdag ulit pagkatapos.",
   "security.passkeysTitle": "Mga passkey",
   "security.qrLabel": "QR code para sa iyong authenticator app",
   "security.strength0": "Napakahina",

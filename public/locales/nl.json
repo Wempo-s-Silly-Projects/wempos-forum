@@ -956,6 +956,7 @@
   "security.passkeySignIn": "Inloggen met een passkey",
   "security.passkeyUnsupported": "Deze browser kan geen passkeys gebruiken.",
   "security.passkeysIntro": "Log in met de schermvergrendeling van je apparaat of een beveiligingssleutel in plaats van een wachtwoord.",
+  "security.passkeysResetNote": "Let op: je wachtwoord wijzigen of overal uitloggen verwijdert al je toegangssleutels, dus je moet ze daarna opnieuw toevoegen.",
   "security.passkeysTitle": "Passkeys",
   "security.qrLabel": "QR-code voor je authenticatie-app",
   "security.strength0": "Zeer zwak",

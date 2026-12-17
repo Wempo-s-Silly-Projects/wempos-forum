@@ -956,6 +956,7 @@
   "security.passkeySignIn": "Cunnettesi cù una chjave d'accessu",
   "security.passkeyUnsupported": "Stu navigatore ùn pò micca aduprà e chjave d'accessu.",
   "security.passkeysIntro": "Cunnettitevi cù u bloccu di screnu di u vostru apparechju o una chjave di sicurezza invece di una parolla d'ordine.",
+  "security.passkeysResetNote": "Attenzione: cambià a parolla d'ordine o scunnettassi da per tuttu caccia tutte e vostre chjave d'accessu, dunque l'averete da aghjunghje torna dopu.",
   "security.passkeysTitle": "Chjave d'accessu",
   "security.qrLabel": "Codice QR per a vostra appiecazione d'autenticazione",
   "security.strength0": "Assai debule",

@@ -956,6 +956,7 @@
   "security.passkeySignIn": "Meld aan met 'n toegangsleutel",
   "security.passkeyUnsupported": "Hierdie blaaier kan nie toegangsleutels gebruik nie.",
   "security.passkeysIntro": "Meld aan met jou toestel se skermslot of 'n sekuriteitsleutel in plaas van 'n wagwoord.",
+  "security.passkeysResetNote": "Let op: as jy jou wagwoord verander of oral afmeld, word al jou wagwoordsleutels verwyder, dus sal jy hulle daarna weer moet byvoeg.",
   "security.passkeysTitle": "Toegangsleutels",
   "security.qrLabel": "QR-kode vir jou stawingsprogram",
   "security.strength0": "Baie swak",

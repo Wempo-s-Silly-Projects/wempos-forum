@@ -956,6 +956,7 @@
   "security.passkeySignIn": "पासकी से साइन इन करें",
   "security.passkeyUnsupported": "यह ब्राउज़र पासकी का उपयोग नहीं कर सकता।",
   "security.passkeysIntro": "पासवर्ड की जगह अपने डिवाइस के स्क्रीन लॉक या सिक्योरिटी की से साइन इन करें।",
+  "security.passkeysResetNote": "ध्यान दें: पासवर्ड बदलने या हर जगह से साइन आउट करने पर आपकी सारी पासकी हट जाती हैं, इसलिए बाद में उन्हें फिर से जोड़ना होगा।",
   "security.passkeysTitle": "पासकी",
   "security.qrLabel": "आपके ऑथेंटिकेटर ऐप के लिए QR कोड",
   "security.strength0": "बहुत कमज़ोर",

@@ -956,6 +956,7 @@
   "security.passkeySignIn": "تسجيل الدخول بمفتاح مرور",
   "security.passkeyUnsupported": "لا يمكن لهذا المتصفح استخدام مفاتيح المرور.",
   "security.passkeysIntro": "سجّل الدخول بقفل شاشة جهازك أو بمفتاح أمان بدلًا من كلمة المرور.",
+  "security.passkeysResetNote": "تنبيه: تغيير كلمة المرور أو تسجيل الخروج من كل مكان يحذف كل مفاتيح المرور، فستحتاج إلى إضافتها من جديد بعد ذلك.",
   "security.passkeysTitle": "مفاتيح المرور",
   "security.qrLabel": "رمز QR لتطبيق المصادقة لديك",
   "security.strength0": "ضعيفة جدًا",

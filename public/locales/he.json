@@ -956,6 +956,7 @@
   "security.passkeySignIn": "התחברות עם מפתח גישה",
   "security.passkeyUnsupported": "הדפדפן הזה לא יכול להשתמש במפתחות גישה.",
   "security.passkeysIntro": "אפשר להתחבר עם נעילת המסך של המכשיר או מפתח אבטחה במקום סיסמה.",
+  "security.passkeysResetNote": "שימו לב: שינוי הסיסמה או התנתקות מכל מקום מוחקים את כל מפתחות הגישה שלכם, כך שתצטרכו להוסיף אותם מחדש אחר כך.",
   "security.passkeysTitle": "מפתחות גישה",
   "security.qrLabel": "קוד QR לאפליקציית האימות שלך",
   "security.strength0": "חלשה מאוד",

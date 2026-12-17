@@ -956,6 +956,7 @@
   "security.passkeySignIn": "Culmo furtittet culus",
   "security.passkeyUnsupported": "A browser culmo furtitte kee taamita ma duudda.",
   "security.passkeysIntro": "Sirrih maqaanah ku qalabih ifo kaltaasa hinnay dacayrih furtitteh culta.",
+  "security.passkeysResetNote": "Ixxiga: sirrih qangaltoh taqabbaltem hinnay inkih addal yewqe tekkem, kulli maqaanah ku tamaqqe, tohuk lakal qusbah osissa.",
   "security.passkeysTitle": "Culmo furtitte",
   "security.qrLabel": "Ku ashcaabu abti app QR koodu",
   "security.strength0": "Kaxxa daalu",

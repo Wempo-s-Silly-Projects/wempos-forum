@@ -956,6 +956,7 @@
   "security.passkeySignIn": "Logi sisse pääsuvõtmega",
   "security.passkeyUnsupported": "See brauser ei saa pääsuvõtmeid kasutada.",
   "security.passkeysIntro": "Logi parooli asemel sisse oma seadme ekraanilukuga või turvavõtmega.",
+  "security.passkeysResetNote": "NB: parooli muutmine või kõikjalt väljalogimine eemaldab kõik sinu pääsuvõtmed, nii et pead need hiljem uuesti lisama.",
   "security.passkeysTitle": "Pääsuvõtmed",
   "security.qrLabel": "QR-kood sinu autentimisrakenduse jaoks",
   "security.strength0": "Väga nõrk",

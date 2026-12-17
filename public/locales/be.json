@@ -956,6 +956,7 @@
   "security.passkeySignIn": "Увайсці з ключом доступу",
   "security.passkeyUnsupported": "Гэты браўзер не падтрымлівае ключы доступу.",
   "security.passkeysIntro": "Уваходзьце праз блакіроўку экрана прылады або ключ бяспекі замест пароля.",
+  "security.passkeysResetNote": "Увага: змена пароля або выхад з усіх прылад выдаляе ўсе вашы ключы доступу, таму пасля іх давядзецца дадаць зноў.",
   "security.passkeysTitle": "Ключы доступу",
   "security.qrLabel": "QR-код для праграмы аўтэнтыфікацыі",
   "security.strength0": "Вельмі слабы",

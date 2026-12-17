@@ -956,6 +956,7 @@
   "security.passkeySignIn": "Hasi saioa sarbide-gako batekin",
   "security.passkeyUnsupported": "Arakatzaile honek ezin ditu sarbide-gakoak erabili.",
   "security.passkeysIntro": "Hasi saioa gailuaren pantaila-blokeoarekin edo segurtasun-gako batekin, pasahitzik gabe.",
+  "security.passkeysResetNote": "Kontuz: pasahitza aldatzeak edo leku guztietan saioa ixteak sarbide-gako guztiak kentzen ditu, beraz gero berriro gehitu beharko dituzu.",
   "security.passkeysTitle": "Sarbide-gakoak",
   "security.qrLabel": "Zure autentifikazio-aplikaziorako QR kodea",
   "security.strength0": "Oso ahula",

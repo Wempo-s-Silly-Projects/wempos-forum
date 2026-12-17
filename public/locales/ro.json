@@ -956,6 +956,7 @@
   "security.passkeySignIn": "Conectează-te cu o cheie de acces",
   "security.passkeyUnsupported": "Acest browser nu poate folosi chei de acces.",
   "security.passkeysIntro": "Conectează-te cu blocarea ecranului dispozitivului sau cu o cheie de securitate în loc de parolă.",
+  "security.passkeysResetNote": "Atenție: schimbarea parolei sau deconectarea de peste tot șterge toate cheile de acces, așa că va trebui să le adaugi din nou după aceea.",
   "security.passkeysTitle": "Chei de acces",
   "security.qrLabel": "Cod QR pentru aplicația ta de autentificare",
   "security.strength0": "Foarte slabă",

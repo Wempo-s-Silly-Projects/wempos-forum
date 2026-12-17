@@ -956,6 +956,7 @@
   "security.passkeySignIn": "Iniciar sessão com uma chave de acesso",
   "security.passkeyUnsupported": "Este navegador não consegue usar chaves de acesso.",
   "security.passkeysIntro": "Inicie sessão com o bloqueio de ecrã do seu dispositivo ou uma chave de segurança em vez de uma palavra-passe.",
+  "security.passkeysResetNote": "Atenção: alterar a palavra-passe ou terminar sessão em todo o lado remove todas as suas chaves de acesso, por isso terá de as adicionar novamente depois.",
   "security.passkeysTitle": "Chaves de acesso",
   "security.qrLabel": "Código QR para a sua aplicação de autenticação",
   "security.strength0": "Muito fraca",

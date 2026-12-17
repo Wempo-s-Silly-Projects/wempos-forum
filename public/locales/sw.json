@@ -956,6 +956,7 @@
   "security.passkeySignIn": "Ingia kwa ufunguo wa siri",
   "security.passkeyUnsupported": "Kivinjari hiki hakiwezi kutumia funguo za siri.",
   "security.passkeysIntro": "Ingia kwa kufuli ya skrini ya kifaa chako au ufunguo wa usalama badala ya nenosiri.",
+  "security.passkeysResetNote": "Tahadhari: kubadilisha nenosiri au kutoka kila mahali huondoa funguo zako zote za siri, kwa hivyo utahitaji kuziongeza tena baadaye.",
   "security.passkeysTitle": "Funguo za siri",
   "security.qrLabel": "Msimbo wa QR kwa programu yako ya uthibitishaji",
   "security.strength0": "Dhaifu sana",

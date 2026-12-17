@@ -956,6 +956,7 @@
   "security.passkeySignIn": "Masuk dengan kunci sandi",
   "security.passkeyUnsupported": "Browser ini tidak dapat menggunakan kunci sandi.",
   "security.passkeysIntro": "Masuk dengan kunci layar perangkat atau kunci keamanan, bukan kata sandi.",
+  "security.passkeysResetNote": "Perhatian: mengganti kata sandi atau keluar dari semua perangkat akan menghapus semua passkey kamu, jadi kamu perlu menambahkannya lagi setelahnya.",
   "security.passkeysTitle": "Kunci sandi",
   "security.qrLabel": "Kode QR untuk aplikasi autentikator Anda",
   "security.strength0": "Sangat lemah",

@@ -956,6 +956,7 @@
   "security.passkeySignIn": "Mit Passkey anmelden",
   "security.passkeyUnsupported": "Dieser Browser kann keine Passkeys verwenden.",
   "security.passkeysIntro": "Melde dich mit der Bildschirmsperre deines Geräts oder einem Sicherheitsschlüssel statt mit einem Passwort an.",
+  "security.passkeysResetNote": "Achtung: Wenn du dein Passwort änderst oder dich überall abmeldest, werden alle deine Passkeys entfernt, du musst sie danach also neu hinzufügen.",
   "security.passkeysTitle": "Passkeys",
   "security.qrLabel": "QR-Code für deine Authentifizierungs-App",
   "security.strength0": "Sehr schwach",

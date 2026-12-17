@@ -956,6 +956,7 @@
   "security.passkeySignIn": "በመግቢያ ቁልፍ ግባ",
   "security.passkeyUnsupported": "ይህ አሳሽ የመግቢያ ቁልፎችን መጠቀም አይችልም።",
   "security.passkeysIntro": "ከይለፍ ቃል ይልቅ በመሣሪያዎ የማያ ገጽ መቆለፊያ ወይም በደህንነት ቁልፍ ይግቡ።",
+  "security.passkeysResetNote": "ማሳሰቢያ፦ የይለፍ ቃልዎን መቀየር ወይም ከሁሉም ቦታ መውጣት ሁሉንም የይለፍ ቁልፎችዎን ያስወግዳል፣ ስለዚህ ከዚያ በኋላ እንደገና ማከል ይኖርብዎታል።",
   "security.passkeysTitle": "የመግቢያ ቁልፎች",
   "security.qrLabel": "ለማረጋገጫ መተግበሪያዎ የQR ኮድ",
   "security.strength0": "በጣም ደካማ",

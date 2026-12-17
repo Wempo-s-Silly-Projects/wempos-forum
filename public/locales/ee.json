@@ -956,6 +956,7 @@
   "security.passkeySignIn": "Ge ɖe eme kple passkey",
   "security.passkeyUnsupported": "Nyatakakadzrala sia mate ŋu azã passkeywo o.",
   "security.passkeysIntro": "Ge ɖe eme kple wò mɔ̃ ƒe ŋkekpɔ ƒe xexe alo dedienɔnɔ ƒe safui ɖe nyagbe ɣaɣla teƒe.",
+  "security.passkeysResetNote": "Ŋlɔ eŋu ɖe susu me: ne èɖɔ wò nyagbe ɣaɣla li alo do go le afisiafi la, wò passkey siwo katã le asiwò la ɖe ɖa, eya ta ele be nàgagbugbɔ wo ade eme emegbe.",
   "security.passkeysTitle": "Passkeywo",
   "security.qrLabel": "QR kɔde na wò authenticator dɔwɔnu",
   "security.strength0": "Gbɔdzɔ ŋutɔ",

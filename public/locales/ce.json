@@ -956,6 +956,7 @@
   "security.passkeySignIn": "ЧугӀоьнан догӀанца чугӀо",
   "security.passkeyUnsupported": "Хӏокху браузерна чугӀоьнан догӀанаш лело ца хаьа.",
   "security.passkeysIntro": "Паролан метта гӀирсан экран дӀакъовлар я кхерамзаллин догӀа лелош чугӀо.",
+  "security.passkeysResetNote": "Тидаме: пароль хийцар я массо меттигера арадалар хьан массо passkey-ш дӀайоху, цундела тӀаьхьа уьш юха тӀетоха деза.",
   "security.passkeysTitle": "ЧугӀоьнан догӀанаш",
   "security.qrLabel": "Бакъдар тӀечӀгӀоярна программин QR-код",
   "security.strength0": "ЧогӀа гӀийла",

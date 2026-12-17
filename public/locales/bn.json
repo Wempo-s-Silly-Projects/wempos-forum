@@ -956,6 +956,7 @@
   "security.passkeySignIn": "পাসকি দিয়ে সাইন ইন করুন",
   "security.passkeyUnsupported": "এই ব্রাউজার পাসকি ব্যবহার করতে পারে না।",
   "security.passkeysIntro": "পাসওয়ার্ডের বদলে ডিভাইসের স্ক্রিন লক বা সিকিউরিটি কি দিয়ে সাইন ইন করুন।",
+  "security.passkeysResetNote": "খেয়াল রাখুন: পাসওয়ার্ড বদলালে বা সব জায়গা থেকে সাইন আউট করলে আপনার সব পাসকি মুছে যায়, তাই পরে সেগুলো আবার যোগ করতে হবে।",
   "security.passkeysTitle": "পাসকি",
   "security.qrLabel": "আপনার অথেন্টিকেটর অ্যাপের জন্য QR কোড",
   "security.strength0": "খুব দুর্বল",

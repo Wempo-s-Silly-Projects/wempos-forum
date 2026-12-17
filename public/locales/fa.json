@@ -956,6 +956,7 @@
   "security.passkeySignIn": "ورود با کلید عبور",
   "security.passkeyUnsupported": "این مرورگر نمی‌تواند از کلیدهای عبور استفاده کند.",
   "security.passkeysIntro": "به‌جای گذرواژه با قفل صفحهٔ دستگاه یا یک کلید امنیتی وارد شوید.",
+  "security.passkeysResetNote": "توجه: تغییر گذرواژه یا خروج از همه‌جا همهٔ کلیدهای عبورتان را حذف می‌کند، پس بعدش باید دوباره اضافه‌شان کنید.",
   "security.passkeysTitle": "کلیدهای عبور",
   "security.qrLabel": "کد QR برای برنامهٔ احراز هویت شما",
   "security.strength0": "خیلی ضعیف",

@@ -956,6 +956,7 @@
   "security.passkeySignIn": "Log ind med en adgangsnøgle",
   "security.passkeyUnsupported": "Denne browser kan ikke bruge adgangsnøgler.",
   "security.passkeysIntro": "Log ind med din enheds skærmlås eller en sikkerhedsnøgle i stedet for en adgangskode.",
+  "security.passkeysResetNote": "Bemærk: hvis du skifter adgangskode eller logger ud overalt, fjernes alle dine adgangsnøgler, så du skal tilføje dem igen bagefter.",
   "security.passkeysTitle": "Adgangsnøgler",
   "security.qrLabel": "QR-kode til din godkendelsesapp",
   "security.strength0": "Meget svag",

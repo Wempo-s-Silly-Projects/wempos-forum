@@ -956,6 +956,7 @@
   "security.passkeySignIn": "Se connecter avec une clé d'accès",
   "security.passkeyUnsupported": "Ce navigateur ne peut pas utiliser les clés d'accès.",
   "security.passkeysIntro": "Connectez-vous avec le verrouillage d'écran de votre appareil ou une clé de sécurité plutôt qu'avec un mot de passe.",
+  "security.passkeysResetNote": "Attention : changer votre mot de passe ou vous déconnecter partout supprime toutes vos clés d'accès, il faudra donc les ajouter à nouveau ensuite.",
   "security.passkeysTitle": "Clés d'accès",
   "security.qrLabel": "Code QR pour votre application d'authentification",
   "security.strength0": "Très faible",

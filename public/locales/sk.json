@@ -956,6 +956,7 @@
   "security.passkeySignIn": "Prihlásiť sa prístupovým kľúčom",
   "security.passkeyUnsupported": "Tento prehliadač nevie používať prístupové kľúče.",
   "security.passkeysIntro": "Prihláste sa zámkou obrazovky zariadenia alebo bezpečnostným kľúčom namiesto hesla.",
+  "security.passkeysResetNote": "Pozor: zmena hesla alebo odhlásenie všade odstráni všetky vaše prístupové kľúče, takže ich potom budete musieť pridať znova.",
   "security.passkeysTitle": "Prístupové kľúče",
   "security.qrLabel": "QR kód pre vašu overovaciu aplikáciu",
   "security.strength0": "Veľmi slabé",

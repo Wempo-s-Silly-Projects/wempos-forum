@@ -956,6 +956,7 @@
   "security.passkeySignIn": "Prijava pristupnim ključem",
   "security.passkeyUnsupported": "Ovaj preglednik ne može koristiti pristupne ključeve.",
   "security.passkeysIntro": "Prijavite se zaključavanjem zaslona uređaja ili sigurnosnim ključem umjesto lozinkom.",
+  "security.passkeysResetNote": "Pažnja: promjena lozinke ili odjava sa svih uređaja briše sve vaše pristupne ključeve, pa ćete ih poslije morati ponovno dodati.",
   "security.passkeysTitle": "Pristupni ključevi",
   "security.qrLabel": "QR kod za vašu aplikaciju za autentifikaciju",
   "security.strength0": "Vrlo slaba",

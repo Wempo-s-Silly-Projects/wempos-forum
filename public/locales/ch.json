@@ -956,6 +956,7 @@
   "security.passkeySignIn": "Hålom yan un passkey",
   "security.passkeyUnsupported": "I browser ti siña ha usa i passkeys.",
   "security.passkeysIntro": "Hålom yan i screen lock i aparåton-mu pat i security key, ti nisisita i password.",
+  "security.passkeysResetNote": "Tuñgo': yanggen un tulaika i password-mu pat un sign out gi todu, todu i passkeys-mu siempre ma na'suha, pues debi di un na'lå'la' ta'lo despues.",
   "security.passkeysTitle": "Passkeys",
   "security.qrLabel": "QR code para i aplikasion autentikasion-mu",
   "security.strength0": "Dangkulo na dudo'",

@@ -956,6 +956,7 @@
   "security.passkeySignIn": "Inicia la sessió amb una clau d'accés",
   "security.passkeyUnsupported": "Aquest navegador no pot fer servir claus d'accés.",
   "security.passkeysIntro": "Inicia la sessió amb el bloqueig de pantalla del dispositiu o una clau de seguretat en lloc d'una contrasenya.",
+  "security.passkeysResetNote": "Compte: canviar la contrasenya o tancar la sessió a tot arreu elimina totes les claus d'accés, així que les hauràs de tornar a afegir després.",
   "security.passkeysTitle": "Claus d'accés",
   "security.qrLabel": "Codi QR per a la teva aplicació d'autenticació",
   "security.strength0": "Molt feble",

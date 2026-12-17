@@ -956,6 +956,7 @@
   "security.passkeySignIn": "Mantañ llavempi mantaña",
   "security.passkeyUnsupported": "Aka navegadorax janiw mantañ llaves apnaqkaspati.",
   "security.passkeysIntro": "Imantat arun lantix dispositivoman pantalla llavepampi jan ukax seguridad llavempi mantam.",
+  "security.passkeysResetNote": "Amtam: contraseña mayjt'ayasma jan ukax taqi chiqat mistsunsma ukhaxa, taqi passkeys ukanakamax chhaqtaniwa, ukat wasitat yapxatañamawa.",
   "security.passkeysTitle": "Mantañ llaves",
   "security.qrLabel": "Chiqapar uñt'ayir app ukatak QR código",
   "security.strength0": "Wali jan ch'amani",

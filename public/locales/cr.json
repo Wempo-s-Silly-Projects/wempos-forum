@@ -956,6 +956,7 @@
   "security.passkeySignIn": "ᐲᐦᑐᑵ ᐲᐦᑐᑵᐏᐋᐱᐦᑯᓂᑲᐣ ᐅᐦᒋ",
   "security.passkeyUnsupported": "ᐆᒪ ᑭᑖᐸᐦᒋᑲᐣ ᓇᒨᔭ ᑲᑮᐋᐸᒋᐦᑖᐤ ᐲᐦᑐᑵᐏᐋᐱᐦᑯᓂᑲᓇ᙮",
   "security.passkeysIntro": "ᐲᐦᑐᑵ ᑭᑖᐸᒋᐦᒋᑲᐣ ᐅᑖᐱᐦᑯᓂᑲᐣ ᐅᐦᒋ ᐊᐦᐴ ᑲᓇᐍᔨᐦᒋᑫᐏᐋᐱᐦᑯᓂᑲᐣ ᐅᐦᒋ, ᓇᒨᔭ ᑮᒨᒋᐲᑭᐢᑵᐏᐣ᙮",
+  "security.passkeysResetNote": "ᑲᓇᐌᔨᐦᑕᒧᐣ᙮ ᑭᔑᐱᔨᐦᑕᐦᐠ ᑭᑮᒨᒋᐲᑭᐢᑵᐏᐣ ᑳᐃᐦᑮ ᑳᐦᑭᔭᐤ ᐅᑖᐦᑭᒥᐣ ᑳᐦᑭᔭᐤ passkeys ᑕᐃᐢᐸᐦᐄᑲᓄᐊ, ᑭᐢᐱᐣ ᑕᐊᐦᑲᐤ ᑭᑕᑮᐊᐦᑕᐣ᙮",
   "security.passkeysTitle": "ᐲᐦᑐᑵᐏᐋᐱᐦᑯᓂᑲᓇ",
   "security.qrLabel": "QR ᑭᐢᑭᓇᐚᒋᐦᒋᑲᐣ ᑭᑖᐸᒋᐦᒋᑲᐣ ᐅᐦᒋ ᑳᑭᐢᑭᓇᐚᒋᐦᒋᑫᐟ",
   "security.strength0": "ᓇᒹᐨ ᒥᐢᑕᐦᐃ ᒪᐢᑲᐚᐤ",
