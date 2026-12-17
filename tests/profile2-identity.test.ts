@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Batch I items 2-6: profiles and identity on vendored FLOSS libraries.
 //   2. colord + a11y: WCAG contrast warnings for member colours (both themes),
 //      with a suggested fix; Coloris as the colour picker.
@@ -46,8 +45,8 @@ import {
 } from "#client/profile-header.js";
 
 const ROOT = new URL("../", import.meta.url);
-const read = (path) => readFileSync(new URL(path, ROOT), "utf8");
-const sha256 = (path) => createHash("sha256").update(readFileSync(new URL(path, ROOT))).digest("hex");
+const read = (path: string) => readFileSync(new URL(path, ROOT), "utf8");
+const sha256 = (path: string) => createHash("sha256").update(readFileSync(new URL(path, ROOT))).digest("hex");
 
 // ---------------------------------------------------------------- vendor pins
 
@@ -127,26 +126,26 @@ test("contrast maths follows WCAG 2 relative luminance", () => {
 });
 
 test("an accent is checked against both themes, with a fix that passes the failing one", () => {
-  const yellow = accentContrastReport("#ffff00");
+  const yellow = accentContrastReport("#ffff00") ?? assert.fail("a report");
   assert.equal(yellow.light.ok, false);
   assert.equal(yellow.dark.ok, true);
   assert.equal(yellow.failing, "light");
-  assert.ok(contrastRatio(yellow.suggestion, THEME_SURFACES.light) >= PROFILE_CONTRAST_MIN);
-  const navy = accentContrastReport("#1a1a40");
+  assert.ok(contrastRatio(yellow.suggestion ?? assert.fail("a suggestion"), THEME_SURFACES.light) >= PROFILE_CONTRAST_MIN);
+  const navy = accentContrastReport("#1a1a40") ?? assert.fail("a report");
   assert.equal(navy.light.ok, true);
   assert.equal(navy.dark.ok, false);
   assert.equal(navy.failing, "dark");
-  assert.ok(contrastRatio(navy.suggestion, THEME_SURFACES.dark) >= PROFILE_CONTRAST_MIN);
+  assert.ok(contrastRatio(navy.suggestion ?? assert.fail("a suggestion"), THEME_SURFACES.dark) >= PROFILE_CONTRAST_MIN);
   assert.equal(accentContrastReport("not a colour"), null);
   assert.equal(accentContrastReport(""), null);
 });
 
 test("a banner colour is checked against its white text", () => {
-  const pale = bannerContrastReport("#f0f0f0");
+  const pale = bannerContrastReport("#f0f0f0") ?? assert.fail("a report");
   assert.equal(pale.ok, false);
-  assert.ok(contrastRatio(pale.suggestion, "#ffffff") >= PROFILE_CONTRAST_MIN);
-  assert.equal(bannerContrastReport("#2d6543").ok, true);
-  assert.equal(bannerContrastReport("#2d6543").suggestion, null);
+  assert.ok(contrastRatio(pale.suggestion ?? assert.fail("a suggestion"), "#ffffff") >= PROFILE_CONTRAST_MIN);
+  assert.equal(bannerContrastReport("#2d6543")?.ok, true);
+  assert.equal(bannerContrastReport("#2d6543")?.suggestion, null);
 });
 
 test("suggestContrastFix returns the colour itself when it already passes", () => {
@@ -157,18 +156,21 @@ test("suggestContrastFix returns the colour itself when it already passes", () =
 
 // cropperjs 2.x: the crop comes from <cropper-selection>.$toCanvas(), which
 // resolves a canvas and calls beforeDraw(context, canvas) before drawing.
-function fakeSelection(calls, fills) {
+interface CropRequest { width: number; height: number; beforeDraw?: (context: FakeContext, canvas: FakeCanvas) => void }
+interface FakeCanvas { width: number; height: number; toBlob(done: (blob: unknown) => void, type: string, quality?: number): void }
+interface FakeContext { fillStyle?: string; imageSmoothingQuality?: string; fillRect(...rect: number[]): void }
+function fakeSelection(calls: CropRequest[], fills: unknown[]) {
   return {
-    async $toCanvas(options) {
+    async $toCanvas(options: CropRequest) {
       calls.push(options);
-      const canvas = {
+      const canvas: FakeCanvas = {
         width: options.width,
         height: options.height,
         toBlob(done, type, quality) {
           done({ type, size: 1234, quality, width: canvas.width, height: canvas.height });
         },
       };
-      const context = { fillRect: (...rect) => fills.push({ style: context.fillStyle, rect }) };
+      const context: FakeContext = { fillRect: (...rect: number[]) => fills.push({ style: context.fillStyle, rect }) };
       options.beforeDraw?.(context, canvas);
       assert.equal(context.imageSmoothingQuality, "high");
       return canvas;
@@ -179,11 +181,11 @@ function fakeSelection(calls, fills) {
 test("the crop canvas is a square of AVATAR_CROP_SIZE and the blob keeps a safe type", async () => {
   assert.equal(AVATAR_CROP_SIZE, constants.AVATAR_CROP_SIZE);
   assert.equal(AVATAR_CROP_SIZE, 512);
-  const calls = [];
-  const fills = [];
-  const blob = await cropToBlob(fakeSelection(calls, fills), "image/jpeg");
-  assert.equal(calls[0].width, 512);
-  assert.equal(calls[0].height, 512);
+  const calls: CropRequest[] = [];
+  const fills: unknown[] = [];
+  const blob = (await cropToBlob(fakeSelection(calls, fills), "image/jpeg")) as Blob & { width: number; height: number };
+  assert.equal(calls[0]?.width, 512);
+  assert.equal(calls[0]?.height, 512);
   assert.equal(blob.width, 512);
   assert.equal(blob.height, 512);
   assert.equal(blob.type, "image/jpeg");
@@ -195,7 +197,7 @@ test("the crop canvas is a square of AVATAR_CROP_SIZE and the blob keeps a safe 
 
 test("transparent PNG and WebP crops keep their alpha (no backdrop fill)", async () => {
   for (const type of ["image/png", "image/webp"]) {
-    const fills = [];
+    const fills: unknown[] = [];
     const blob = await cropToBlob(fakeSelection([], fills), type);
     assert.equal(blob.type, type);
     assert.deepEqual(fills, [], type);
@@ -242,7 +244,7 @@ test("header styles: the client list mirrors constants.ts", () => {
 });
 
 test("pickTint prefers the Vibrant swatch, then the muted ones", () => {
-  const swatch = (hex) => ({ hex, getHex: () => hex });
+  const swatch = (hex: string) => ({ hex, getHex: () => hex });
   assert.equal(pickTint({ Vibrant: swatch("#aa3300"), Muted: swatch("#556677") }), "#aa3300");
   assert.equal(pickTint({ Vibrant: null, Muted: swatch("#556677") }), "#556677");
   assert.equal(pickTint({}), "");
@@ -263,17 +265,17 @@ test("the tint runs only when chosen, never over a member colour, and only on sa
 // a palette tints the heading; a failed load or an unreadable image leaves it plain.
 test("applyProfileHeader tints from a v4 palette and falls back to plain on any failure", async () => {
   const heading = () => {
-    const classes = new Set();
-    const props = new Map();
+    const classes = new Set<string>();
+    const props = new Map<string, string>();
     return {
       classes, props, isConnected: true,
-      classList: { add: (...names) => names.forEach((name) => classes.add(name)) },
-      style: { setProperty: (name, value) => props.set(name, value) },
+      classList: { add: (...names: string[]) => names.forEach((name) => classes.add(name)) },
+      style: { setProperty: (name: string, value: string) => props.set(name, value) },
       ownerDocument: { defaultView: { location: { origin: "https://wempos-forum.com" } } },
     };
   };
   const profile = { profileHeader: "tint", bannerColor: "", avatarUrl: "/api/users/1/avatar" };
-  const vibrant = (getPalette) => ({ from: (src) => (assert.equal(src, profile.avatarUrl), { getPalette }) });
+  const vibrant = (getPalette: () => Promise<unknown>) => ({ from: (src: string) => (assert.equal(src, profile.avatarUrl), { getPalette }) }) as never;
 
   const tinted = heading();
   const palette = { Vibrant: { hex: "#AA3300" }, Muted: { hex: "#556677" } };
@@ -307,7 +309,7 @@ test("header patterns are zero-image, static CSS (nothing to animate under reduc
   for (const key of ["dots", "stripes", "grid"]) {
     const rule = styles.match(new RegExp("\\.profile-header-" + key + "\\s*\\{([^}]*)\\}"));
     assert.ok(rule, "a rule for " + key);
-    assert.doesNotMatch(rule[1], /url\(|animation/);
+    assert.doesNotMatch(rule[1] ?? "", /url\(|animation/);
   }
 });
 
@@ -320,27 +322,27 @@ test("migration 0084 is CREATE-only with a users FK that cascades", () => {
   assert.match(sql, /CREATE TABLE IF NOT EXISTS profile_header_styles/);
   assert.doesNotMatch(sql.replace(/ON DELETE CASCADE/g, ""), /\b(DROP|ALTER|INSERT|UPDATE|DELETE|REPLACE)\b/i);
   const env = makeEnv();
-  const fks = env.__sqlite.prepare("PRAGMA foreign_key_list(profile_header_styles)").all();
-  assert.equal(fks[0].table, "users");
-  assert.equal(fks[0].on_delete, "CASCADE");
+  const fks = env.__sqlite.prepare("PRAGMA foreign_key_list(profile_header_styles)").all() as { table: string; on_delete: string }[];
+  assert.equal(fks[0]?.table, "users");
+  assert.equal(fks[0]?.on_delete, "CASCADE");
 });
 
 test("PUT /api/me/profile-header stores a listed style, clears on empty, refuses others", async () => {
   const env = makeEnv();
   const id = await seedUser(env.__sqlite, { username: "alice" });
   const session = forgeSession(env.__sqlite, id);
-  const put = (style) => call(env, "/api/me/profile-header", { method: "PUT", body: { style }, session });
+  const put = (style: unknown) => call(env, "/api/me/profile-header", { method: "PUT", body: { style }, session });
   const ok = await put("dots");
   assert.equal(ok.status, 200);
   assert.deepEqual(await ok.json(), { style: "dots" });
-  const profile = await (await call(env, "/api/users/alice")).json();
+  const profile = (await (await call(env, "/api/users/alice")).json()) as { profileHeader: string };
   assert.equal(profile.profileHeader, "dots");
   assert.equal((await put("<script>")).status, 400);
   assert.equal((await put(42)).status, 400);
   assert.equal((await put("")).status, 200);
   const row = env.__sqlite.prepare("SELECT * FROM profile_header_styles WHERE user_id = ?").get(id);
   assert.equal(row, undefined);
-  assert.equal((await (await call(env, "/api/users/alice")).json()).profileHeader, "");
+  assert.equal(((await (await call(env, "/api/users/alice")).json()) as { profileHeader: string }).profileHeader, "");
 });
 
 test("PUT /api/me/profile-header needs a signed-in member", async () => {

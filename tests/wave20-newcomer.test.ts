@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 2026-11-21-20: newcomer cards. Pure helpers (scoping, wipe, the 7-day
 // window), the fake-DOM render + dismiss/focus flow, the session's additive
 // joinedAt, and static pins for the home mount and the sign-out wipe.
@@ -36,22 +35,24 @@ import { call, forgeSession, seedUser } from "./helpers/seed.ts";
 
 const NOW = Date.parse("2026-11-21T20:00:00Z");
 const DAY_MS = 24 * 60 * 60 * 1000;
-const daysAgo = (days) => new Date(NOW - days * DAY_MS).toISOString();
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const daysAgo = (days: number) => new Date(NOW - days * DAY_MS).toISOString();
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const need = <T>(value: T | null | undefined, what: string): T => value ?? assert.fail(what);
 
-const memoryStorage = (seed = {}) => {
+
+const memoryStorage = (seed: Record<string, string> = {}) => {
   const map = new Map(Object.entries(seed));
   return {
     get length() { return map.size; },
-    key: (index) => [...map.keys()][index] ?? null,
-    getItem: (key) => (map.has(key) ? map.get(key) : null),
-    setItem: (key, value) => { map.set(key, String(value)); },
-    removeItem: (key) => { map.delete(key); },
+    key: (index: number) => [...map.keys()][index] ?? null,
+    getItem: (key: string) => map.get(key) ?? null,
+    setItem: (key: string, value: unknown) => { map.set(key, String(value)); },
+    removeItem: (key: string) => { map.delete(key); },
     dump: () => Object.fromEntries(map),
   };
 };
 const blockedStorage = {
-  get length() { throw new Error("blocked"); },
+  get length(): number { throw new Error("blocked"); },
   key() { throw new Error("blocked"); },
   getItem() { throw new Error("blocked"); },
   setItem() { throw new Error("blocked"); },
@@ -123,15 +124,15 @@ test("render: one labelled card at a time; dismiss swaps in the next and moves f
   const user = { id: 5, username: "Newbie", joinedAt: daysAgo(0.2) };
   renderNewcomerCards(document, slot, user, { storage, now: NOW });
 
-  const welcome = slot.firstElementChild;
+  const welcome = need(slot.firstElementChild, "welcome card");
   assert.equal(welcome.tagName, "SECTION");
   assert.equal(welcome.dataset.card, WELCOME_CARD);
-  const heading = welcome.querySelector(".newcomer-title");
+  const heading = need(welcome.querySelector(".newcomer-title"), "heading");
   assert.equal(welcome.getAttribute("aria-labelledby"), heading.id);
   const links = [...welcome.querySelectorAll(".newcomer-link")];
   assert.deepEqual(links.map((link) => link.href), ["/c/general", "/c/showcase", "/rules"]);
   assert.ok(links.every((link) => link.hasAttribute("data-app-link")));
-  const dismiss = welcome.querySelector(".newcomer-dismiss");
+  const dismiss = need(welcome.querySelector(".newcomer-dismiss"), "dismiss button");
   assert.equal(dismiss.type, "button");
   assert.ok(dismiss.getAttribute("aria-label"));
   assert.equal(heading.ownerFocused, undefined, "first paint never steals focus");
@@ -140,17 +141,17 @@ test("render: one labelled card at a time; dismiss swaps in the next and moves f
   // the day; the tips card comes the next day and still swaps in focus-safe.
   await dismiss.fire("click");
   assert.deepEqual(Object.keys(readDismissed(storage, 5)), [WELCOME_CARD]);
-  assert.equal(slot.firstElementChild.className, "newcomer-done");
+  assert.equal(need(slot.firstElementChild, "done note").className, "newcomer-done");
   const tomorrow = NOW + DAY_MS;
   const tipsSlot = new FakeNode("div");
   renderNewcomerCards(document, tipsSlot, user, { storage, now: tomorrow });
-  const tips = tipsSlot.firstElementChild;
+  const tips = need(tipsSlot.firstElementChild, "tips card");
   assert.equal(tipsSlot.children.length, 1);
   assert.equal(tips.dataset.card, TIPS_CARD);
-  assert.equal(tips.querySelector(".newcomer-tips").children.length, 4);
+  assert.equal(need(tips.querySelector(".newcomer-tips"), "tips list").children.length, 4);
 
-  await tips.querySelector(".newcomer-dismiss").fire("click");
-  const done = tipsSlot.firstElementChild;
+  await need(tips.querySelector(".newcomer-dismiss"), "dismiss button").fire("click");
+  const done = need(tipsSlot.firstElementChild, "done note");
   assert.equal(done.className, "newcomer-done");
   assert.equal(done.getAttribute("role"), "status");
   assert.equal(done.ownerFocused, true);
@@ -165,7 +166,7 @@ test("render: an older account sees only the tips card; a guest sees nothing", (
   const document = makeFakeDocument();
   const slot = new FakeNode("div");
   renderNewcomerCards(document, slot, { id: 9, username: "Vet", joinedAt: daysAgo(400) }, { storage: memoryStorage(), now: NOW });
-  assert.equal(slot.firstElementChild.dataset.card, TIPS_CARD);
+  assert.equal(need(slot.firstElementChild, "tips card").dataset.card, TIPS_CARD);
   const guestSlot = new FakeNode("div");
   renderNewcomerCards(document, guestSlot, null, { storage: memoryStorage(), now: NOW });
   assert.equal(guestSlot.children.length, 0);
@@ -175,8 +176,8 @@ test("render: blocked storage still shows the card and dismiss still works in-se
   const document = makeFakeDocument();
   const slot = new FakeNode("div");
   renderNewcomerCards(document, slot, { id: 3, username: "Priv", joinedAt: daysAgo(90) }, { storage: blockedStorage, now: NOW });
-  await slot.querySelector(".newcomer-dismiss").fire("click");
-  assert.equal(slot.firstElementChild.className, "newcomer-done");
+  await need(slot.querySelector(".newcomer-dismiss"), "dismiss button").fire("click");
+  assert.equal(need(slot.firstElementChild, "done note").className, "newcomer-done");
 });
 
 test("GET /api/session carries the member's own joinedAt (additive, ISO)", async () => {
@@ -186,9 +187,10 @@ test("GET /api/session carries the member's own joinedAt (additive, ISO)", async
   const session = forgeSession(db, id);
   const response = await call(env, "/api/session", { session });
   assert.equal(response.status, 200);
-  const { user } = await response.json();
+  const { user } = (await response.json()) as { user: { id: number; joinedAt: string } };
   assert.equal(user.id, id);
-  const stored = db.prepare("SELECT created_at FROM users WHERE id = ?").get(id).created_at;
+  const row = db.prepare("SELECT created_at FROM users WHERE id = ?").get(id) as { created_at: number } | undefined;
+  const stored = row?.created_at ?? assert.fail("created_at row");
   assert.equal(user.joinedAt, new Date(stored * 1000).toISOString());
 });
 
