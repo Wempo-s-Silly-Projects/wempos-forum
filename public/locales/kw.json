@@ -2258,5 +2258,10 @@
   "mcpSetup.serverCard": "karten servell MCP",
   "mcpSetup.agentCard": "karten aswonnyas A2A",
   "mcpSetup.skills": "menegva sgilyow aswonnysi",
-  "mcpSetup.llms": "gidyans tekst plen rag IA"
+  "mcpSetup.llms": "gidyans tekst plen rag IA",
+  "maintenance.movingTitle": "{siteName} a wra gwaya dha data dhe chi nowydh :3",
+  "maintenance.movingBody": "yth esov vy ow kwaya postow, akontow ha data yn war dhe'gan provier data nowydh. {siteName} a vydh dhe-war-lerg a-verr spys :3",
+  "maintenance.checkBack": "dewgh arta a-verr spys.",
+  "maintenance.upkeepTitle": "yth eson ni ow kul gwith :(",
+  "maintenance.upkeepBody": "nyns yw an wiasva kavadow lemmyn hag ni ow kul taklow gwell. ni a dhe arta a-verr spys :3"
 }

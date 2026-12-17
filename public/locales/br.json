@@ -2258,5 +2258,10 @@
   "mcpSetup.serverCard": "kartenn ar servijer MCP",
   "mcpSetup.agentCard": "kartenn an ajant A2A",
   "mcpSetup.skills": "roll barregezhioù an ajanted",
-  "mcpSetup.llms": "ur sturlevr testenn eeun evit an IA"
+  "mcpSetup.llms": "ur sturlevr testenn eeun evit an IA",
+  "maintenance.movingTitle": "{siteName} a zilec'h da roadennoù d'un ti nevez flamm :3",
+  "maintenance.movingBody": "emaon o tilec'hiañ gant evezh an embannadennoù, ar c'hontoù hag ar roadennoù war-zu hor pourchaser roadennoù nevez. {siteName} a vo distro a-benn nebeut :3",
+  "maintenance.checkBack": "distro a-benn nebeut.",
+  "maintenance.upkeepTitle": "serret omp evit ar gwiriañ :(",
+  "maintenance.upkeepBody": "al lec'hienn n'eo ket hegerz evit poent dre ma vezomp o lakaat an traoù da vezañ dispar. distro e vimp buan :3"
 }

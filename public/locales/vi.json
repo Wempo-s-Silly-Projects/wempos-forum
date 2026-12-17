@@ -2258,5 +2258,10 @@
   "mcpSetup.serverCard": "thẻ máy chủ MCP",
   "mcpSetup.agentCard": "thẻ agent A2A",
   "mcpSetup.skills": "danh mục kỹ năng agent",
-  "mcpSetup.llms": "hướng dẫn dạng văn bản thuần cho AI"
+  "mcpSetup.llms": "hướng dẫn dạng văn bản thuần cho AI",
+  "maintenance.movingTitle": "{siteName} đang chuyển dữ liệu của bạn sang một ngôi nhà mới toanh :3",
+  "maintenance.movingBody": "mình đang cẩn thận chuyển bài viết, tài khoản và dữ liệu sang nhà cung cấp dữ liệu mới. {siteName} sẽ quay lại ngay thôi :3",
+  "maintenance.checkBack": "ghé lại sớm nhé.",
+  "maintenance.upkeepTitle": "tụi mình đang bảo trì :(",
+  "maintenance.upkeepBody": "trang tạm thời không dùng được trong lúc tụi mình làm mọi thứ xịn hơn nữa. sẽ quay lại sớm :3"
 }

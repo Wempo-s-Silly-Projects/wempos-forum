@@ -2258,5 +2258,10 @@
   "mcpSetup.serverCard": "MCP serverih kardi",
   "mcpSetup.agentCard": "A2A wakiilih kardi",
   "mcpSetup.skills": "wakiilih dudda faxxinta",
-  "mcpSetup.llms": "AI kah gacmah maxcooca qilsa"
+  "mcpSetup.llms": "AI kah gacmah maxcooca qilsa",
+  "maintenance.movingTitle": "{siteName} ku daatá haaraw buxa fan guddusak yan :3",
+  "maintenance.movingBody": "posti, akkaawunti kee daatá haaraw daatá xiinissa fan qilsaanah guddusak an. {siteName} sohdih gacta :3",
+  "maintenance.checkBack": "sohdih gaccaa.",
+  "maintenance.upkeepTitle": "maintenanceh duddaak sinaay :(",
+  "maintenance.upkeepBody": "website wak tatre siinitak ma yan, gaba haanam faxna. sohdih gacna :3"
 }

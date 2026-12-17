@@ -2258,5 +2258,10 @@
   "mcpSetup.serverCard": "karta e serverit MCP",
   "mcpSetup.agentCard": "karta e agjentit A2A",
   "mcpSetup.skills": "indeksi i aftësive të agjentëve",
-  "mcpSetup.llms": "një udhëzues me tekst të thjeshtë për AI"
+  "mcpSetup.llms": "një udhëzues me tekst të thjeshtë për AI",
+  "maintenance.movingTitle": "{siteName} po t'i zhvendos të dhënat në një shtëpi krejt të re :3",
+  "maintenance.movingBody": "po i zhvendos me kujdes postimet, llogaritë dhe të dhënat te ofruesi ynë i ri i të dhënave. {siteName} kthehet së shpejti :3",
+  "maintenance.checkBack": "kthehu së shpejti.",
+  "maintenance.upkeepTitle": "jemi në mirëmbajtje :(",
+  "maintenance.upkeepBody": "faqja s'është e disponueshme përkohësisht ndërsa i bëjmë gjërat edhe më të lezetshme. kthehemi së shpejti :3"
 }

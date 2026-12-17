@@ -2258,5 +2258,10 @@
   "mcpSetup.serverCard": "MCP سرور کارڈ",
   "mcpSetup.agentCard": "A2A ایجنٹ کارڈ",
   "mcpSetup.skills": "ایجنٹ مہارتوں کی فہرست",
-  "mcpSetup.llms": "AI کے لیے سادہ متن کی گائیڈ"
+  "mcpSetup.llms": "AI کے لیے سادہ متن کی گائیڈ",
+  "maintenance.movingTitle": "{siteName} تمہارا ڈیٹا بالکل نئے گھر میں لے جا رہا ہے :3",
+  "maintenance.movingBody": "میں پوسٹس، اکاؤنٹس اور ڈیٹا کو احتیاط سے ہمارے نئے ڈیٹا فراہم کنندہ کے پاس لے جا رہا ہوں۔ {siteName} تھوڑی دیر میں واپس آ جائے گا :3",
+  "maintenance.checkBack": "جلد دوبارہ دیکھنا۔",
+  "maintenance.upkeepTitle": "ہم مینٹیننس کے لیے بند ہیں :(",
+  "maintenance.upkeepBody": "ہم چیزوں کو مزید زبردست بنا رہے ہیں اس لیے سائٹ عارضی طور پر دستیاب نہیں۔ جلد واپس آئیں گے :3"
 }

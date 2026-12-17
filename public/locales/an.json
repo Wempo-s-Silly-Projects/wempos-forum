@@ -2258,5 +2258,10 @@
   "mcpSetup.serverCard": "tarcheta d'o servidor MCP",
   "mcpSetup.agentCard": "tarcheta d'achent A2A",
   "mcpSetup.skills": "indiz de skills d'achents",
-  "mcpSetup.llms": "una guía en texto plano pa la IA"
+  "mcpSetup.llms": "una guía en texto plano pa la IA",
+  "maintenance.movingTitle": "{siteName} ye pasando os tuyos datos ta una casa nueva :3",
+  "maintenance.movingBody": "soi pasando con cuidau publicacions, cuentas y datos ta o nuestro nuevo proveyedor de datos. {siteName} tornará luego :3",
+  "maintenance.checkBack": "torna-te-ne luego.",
+  "maintenance.upkeepTitle": "somos en mantenimiento :(",
+  "maintenance.upkeepBody": "o puesto no ye disponible por agora mientres fémos as cosas encara mas chulas. tornaremos luego :3"
 }

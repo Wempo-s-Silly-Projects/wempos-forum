@@ -2258,5 +2258,10 @@
   "mcpSetup.serverCard": "kartica MCP servera",
   "mcpSetup.agentCard": "kartica A2A agenta",
   "mcpSetup.skills": "indeks vještina agenata",
-  "mcpSetup.llms": "tekstualni vodič za AI"
+  "mcpSetup.llms": "tekstualni vodič za AI",
+  "maintenance.movingTitle": "{siteName} seli tvoje podatke u potpuno novi dom :3",
+  "maintenance.movingBody": "pažljivo selim objave, račune i podatke kod našeg novog pružaoca podataka. {siteName} se vraća uskoro :3",
+  "maintenance.checkBack": "svrati opet uskoro.",
+  "maintenance.upkeepTitle": "na održavanju smo :(",
+  "maintenance.upkeepBody": "stranica je privremeno nedostupna dok stvari činimo još boljim. vraćamo se uskoro :3"
 }

@@ -2258,5 +2258,10 @@
   "mcpSetup.serverCard": "MCP চাৰ্ভাৰ কাৰ্ড",
   "mcpSetup.agentCard": "A2A এজেণ্ট কাৰ্ড",
   "mcpSetup.skills": "এজেণ্টৰ দক্ষতাৰ সূচী",
-  "mcpSetup.llms": "AI-ৰ বাবে সাধাৰণ লেখাৰ নিৰ্দেশিকা"
+  "mcpSetup.llms": "AI-ৰ বাবে সাধাৰণ লেখাৰ নিৰ্দেশিকা",
+  "maintenance.movingTitle": "{siteName}-এ তোমাৰ ডাটা এটা নতুন ঘৰলৈ নিছে :3",
+  "maintenance.movingBody": "মই পোষ্ট, একাউণ্ট আৰু ডাটা সাৱধানে আমাৰ নতুন ডাটা প্ৰদানকাৰীলৈ নিছোঁ। {siteName} অলপ পিছতে উভতি আহিব :3",
+  "maintenance.checkBack": "অলপ পিছত আকৌ চাবা।",
+  "maintenance.upkeepTitle": "আমি মেইনটেনেন্সৰ বাবে বন্ধ :(",
+  "maintenance.upkeepBody": "আমি বস্তুবোৰ আৰু ভাল কৰি থকাৰ বাবে চাইটটো অস্থায়ীভাৱে উপলব্ধ নহয়। সোনকালে উভতি আহিম :3"
 }

@@ -2258,5 +2258,10 @@
   "mcpSetup.serverCard": "MCP ᐊᐱᒋᐦᒋᑲᐣ ᒪᓯᓇᐦᐃᑲᓂᔅ",
   "mcpSetup.agentCard": "A2A ᐊᐱᒋᐦᒋᑫᐤ ᒪᓯᓇᐦᐃᑲᓂᔅ",
   "mcpSetup.skills": "ᐊᐱᒋᐦᒋᑫᐤ ᑭᐢᑫᔨᐦᑕᒧᐏᓇ ᐊᑕᓯᓇᐦᐃᑲᐣ",
-  "mcpSetup.llms": "ᐱᓯᐢᑫᓂᑕᑯᐦᐠ ᒪᓯᓇᐦᐃᑲᐣ ᐅᐦᒋ AI"
+  "mcpSetup.llms": "ᐱᓯᐢᑫᓂᑕᑯᐦᐠ ᒪᓯᓇᐦᐃᑲᐣ ᐅᐦᒋ AI",
+  "maintenance.movingTitle": "{siteName} ᐊᑕᐧᐸᐣ ᑭᑕᐦᑕᐃᓯᓇᐦᐃᑫᐏᓇ ᐅᔅᑭ ᐋᐧᑲᐦᐃᑲᐣ ᐃᑘ :3",
+  "maintenance.movingBody": "ᓂᐸᐢᑕᐃᓴᐣ ᐊᔨᑕᐧ, ᐊᐦᑲᐅᐣᐟᐢ, ᐁᑿ ᑕᐟᐊ ᐅᔅᑭ ᐊᐱᓯᐢ ᐁᐦᑕᐱᓂᐟ ᐃᑘ. {siteName} ᑲᐦᑭᐸᑭ ᑳᐧᐦᒋᐸᔨᐤ :3",
+  "maintenance.checkBack": "ᑳᐧᐦᒋ ᐋᐸᒋ ᐊᐸᐢᑭ.",
+  "maintenance.upkeepTitle": "ᓂᐸᑭᐢᑕᐦᐊᑯᓈᐣ ᓇᐦᑳᐧᐸᔨᐦᒋᑫᐏᐣ ᐊᐱ :(",
+  "maintenance.upkeepBody": "ᐁᐃᑕᑲᐧ ᓇᐣᑕᐁᐧᐣ ᑲᑳᐧᐦᑭᑕᐱᐏᓂᐢ ᐃᑘ, ᓂᑭᑲᑫᐧᐦᑯᐣ ᐊᔨᑕᐧ. ᐋᐸᒋ ᓂᑲᐦᑭᐸᑭᐣ :3"
 }

@@ -2258,5 +2258,10 @@
   "mcpSetup.serverCard": "MCP-serveri kaart",
   "mcpSetup.agentCard": "A2A agendi kaart",
   "mcpSetup.skills": "agendioskuste register",
-  "mcpSetup.llms": "lihttekstis juhend tehisarule"
+  "mcpSetup.llms": "lihttekstis juhend tehisarule",
+  "maintenance.movingTitle": "{siteName} kolib sinu andmed uhiuude koju :3",
+  "maintenance.movingBody": "kolin postitusi, kontosid ja andmeid ettevaatlikult meie uue andmeteenuse pakkuja juurde. {siteName} on varsti tagasi :3",
+  "maintenance.checkBack": "vaata varsti uuesti.",
+  "maintenance.upkeepTitle": "meil on hooldus :(",
+  "maintenance.upkeepBody": "leht ei ole ajutiselt saadaval, sest teeme asju veel ägedamaks. oleme varsti tagasi :3"
 }

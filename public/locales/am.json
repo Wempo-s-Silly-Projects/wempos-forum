@@ -2258,5 +2258,10 @@
   "mcpSetup.serverCard": "የMCP አገልጋይ ካርድ",
   "mcpSetup.agentCard": "የA2A ወኪል ካርድ",
   "mcpSetup.skills": "የወኪል ችሎታዎች ማውጫ",
-  "mcpSetup.llms": "ለAI ቀላል የጽሑፍ መመሪያ"
+  "mcpSetup.llms": "ለAI ቀላል የጽሑፍ መመሪያ",
+  "maintenance.movingTitle": "{siteName} ዳታህን ወደ አዲስ ቤት እያዛወረ ነው :3",
+  "maintenance.movingBody": "ፖስቶችን፣ አካውንቶችን እና ዳታን በጥንቃቄ ወደ አዲሱ የዳታ አቅራቢያችን እያዛወርኩ ነው። {siteName} በቅርቡ ይመለሳል :3",
+  "maintenance.checkBack": "በቅርቡ ተመልሰህ ተመልከት።",
+  "maintenance.upkeepTitle": "ለጥገና ተዘግተናል :(",
+  "maintenance.upkeepBody": "ነገሮችን የበለጠ አሪፍ እያደረግን ስለሆነ ጣቢያው ለጊዜው አይገኝም። በቅርቡ እንመለሳለን :3"
 }

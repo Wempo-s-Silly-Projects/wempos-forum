@@ -2258,5 +2258,10 @@
   "mcpSetup.serverCard": "MCP server card",
   "mcpSetup.agentCard": "A2A agent card",
   "mcpSetup.skills": "agent skills index",
-  "mcpSetup.llms": "a plain-text guide for AI"
+  "mcpSetup.llms": "a plain-text guide for AI",
+  "maintenance.movingTitle": "{siteName} is moving your data to a fresh new home:3",
+  "maintenance.movingBody": "i'm carefully moving posts, accounts, and data to our new data provider. {siteName} will be back shortly:3",
+  "maintenance.checkBack": "Check back soon.",
+  "maintenance.upkeepTitle": "we're down for maintenance:(",
+  "maintenance.upkeepBody": "the site is temporarily unavailable as we are making things more awesome. we'll be back soon:3"
 }

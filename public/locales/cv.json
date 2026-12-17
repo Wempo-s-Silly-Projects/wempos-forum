@@ -2258,5 +2258,10 @@
   "mcpSetup.serverCard": "MCP-сервер карточки",
   "mcpSetup.agentCard": "A2A агент карточки",
   "mcpSetup.skills": "агент пултарулӑхӗсен каталогӗ",
-  "mcpSetup.llms": "ИИ валли ахаль текстлӑ ертӳҫӗ"
+  "mcpSetup.llms": "ИИ валли ахаль текстлӑ ертӳҫӗ",
+  "maintenance.movingTitle": "{siteName} санӑн даннӑйсене ҫӗнӗ килне куҫарать :3",
+  "maintenance.movingBody": "эпӗ посчӗсене, аккаунчӗсене тата даннӑйсене асӑрхануллӑн ҫӗнӗ провайдера куҫаратӑп. {siteName} часах таврӑнать :3",
+  "maintenance.checkBack": "часах тепӗр хут кӗрсе пӑх.",
+  "maintenance.upkeepTitle": "техника ӗҫӗсем пыраҫҫӗ :(",
+  "maintenance.upkeepBody": "эпир япаласене тата лайӑхрах тунӑ май сайт вӑхӑтлӑха ӗҫлемест. часах таврӑнатпӑр :3"
 }

@@ -2258,5 +2258,10 @@
   "mcpSetup.serverCard": "MCP servidor tarjeta",
   "mcpSetup.agentCard": "A2A agente tarjeta",
   "mcpSetup.skills": "agentenakan yatiñanakap índice",
-  "mcpSetup.llms": "AI ukatak qillqat irpiri"
+  "mcpSetup.llms": "AI ukatak qillqat irpiri",
+  "maintenance.movingTitle": "{siteName} ukax datosamxa machaq utaruw apaski :3",
+  "maintenance.movingBody": "nayax postanaka, cuentanaka, datos ukanak suma amuyumpiw machaq datos churirimaru apaskta. {siteName} ukax jichhakiw kutt'anini :3",
+  "maintenance.checkBack": "jichhakiw kutt'anim.",
+  "maintenance.upkeepTitle": "askichañatakiw jist'antatätanxa :(",
+  "maintenance.upkeepBody": "sitio ukax jichhax janiw utjkiti, juk'amp suma lurañkamaxa. jichhakiw kutt'anipxä :3"
 }

@@ -2258,5 +2258,10 @@
   "mcpSetup.serverCard": "MCP-palvelinkortti",
   "mcpSetup.agentCard": "A2A-agenttikortti",
   "mcpSetup.skills": "agenttitaitojen hakemisto",
-  "mcpSetup.llms": "tekoälylle tarkoitettu tekstiopas"
+  "mcpSetup.llms": "tekoälylle tarkoitettu tekstiopas",
+  "maintenance.movingTitle": "{siteName} muuttaa tietosi upouuteen kotiin :3",
+  "maintenance.movingBody": "siirrän julkaisuja, tilejä ja dataa varovasti uudelle datapalveluntarjoajallemme. {siteName} palaa ihan kohta :3",
+  "maintenance.checkBack": "kurkkaa pian uudestaan.",
+  "maintenance.upkeepTitle": "huoltokatko päällä :(",
+  "maintenance.upkeepBody": "sivu on tilapäisesti poissa käytöstä, kun teemme asioista vielä mahtavampia. palaamme pian :3"
 }

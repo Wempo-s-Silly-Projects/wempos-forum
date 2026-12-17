@@ -2258,5 +2258,10 @@
   "mcpSetup.serverCard": "kad blong MCP seva",
   "mcpSetup.agentCard": "kad blong A2A eijen",
   "mcpSetup.skills": "lis blong ol save blong eijen",
-  "mcpSetup.llms": "wan gaed long plen toktok blong AI"
+  "mcpSetup.llms": "wan gaed long plen toktok blong AI",
+  "maintenance.movingTitle": "{siteName} i stap muvum data blong yu i go long wan niu haos :3",
+  "maintenance.movingBody": "mi stap muvum ol post, akaon mo data i go long niu data provaeda blong mifala, mi stap lukaot gud. {siteName} bae i kambak kwiktaem :3",
+  "maintenance.checkBack": "kam luk bakegen kwiktaem.",
+  "maintenance.upkeepTitle": "mifala i stap mekem maintenens :(",
+  "maintenance.upkeepBody": "sait i no stap smol taem from mifala i stap mekem ol samting i kam moa gud. bae mifala i kambak kwiktaem :3"
 }

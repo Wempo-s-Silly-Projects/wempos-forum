@@ -2258,5 +2258,10 @@
   "mcpSetup.serverCard": "kartu server MCP",
   "mcpSetup.agentCard": "kartu agen A2A",
   "mcpSetup.skills": "indeks skill agen",
-  "mcpSetup.llms": "panduan teks biasa untuk AI"
+  "mcpSetup.llms": "panduan teks biasa untuk AI",
+  "maintenance.movingTitle": "{siteName} lagi memindahkan datamu ke rumah baru :3",
+  "maintenance.movingBody": "aku lagi hati-hati memindahkan postingan, akun, dan data ke penyedia data baru kami. {siteName} bakal balik sebentar lagi :3",
+  "maintenance.checkBack": "cek lagi nanti ya.",
+  "maintenance.upkeepTitle": "kami lagi maintenance :(",
+  "maintenance.upkeepBody": "situsnya lagi nggak bisa diakses sementara karena kami bikin semuanya makin keren. kami balik sebentar lagi :3"
 }

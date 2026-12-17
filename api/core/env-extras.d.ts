@@ -37,7 +37,8 @@ interface ForumEnvExtras {
   readonly AGENT_SEARCH?: string | undefined;
   readonly EXPERIMENTS?: string | undefined;
   readonly OG_IMAGE_URL?: string | undefined;
-  // Manual maintenance switch ("on"/"true"), set as a dashboard variable.
+  // Manual maintenance switch, set as a dashboard variable: "on"/"true" shows
+  // the upkeep scene, "moving" the database-move scene (Blaxel carrying boxes).
   readonly MAINTENANCE_MODE?: string | undefined;
   readonly SOURCE_URL?: string | undefined;
   // Turso (libSQL) database for the 5.x to 6.x move off D1; unset = D1.

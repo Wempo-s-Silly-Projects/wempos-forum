@@ -2258,5 +2258,10 @@
   "mcpSetup.serverCard": "MCP sunucu kartı",
   "mcpSetup.agentCard": "A2A ajan kartı",
   "mcpSetup.skills": "ajan becerileri dizini",
-  "mcpSetup.llms": "yapay zekâ için düz metin rehber"
+  "mcpSetup.llms": "yapay zekâ için düz metin rehber",
+  "maintenance.movingTitle": "{siteName} verilerini yepyeni bir eve taşıyor :3",
+  "maintenance.movingBody": "gönderileri, hesapları ve verileri dikkatlice yeni veri sağlayıcımıza taşıyorum. {siteName} birazdan geri dönecek :3",
+  "maintenance.checkBack": "birazdan tekrar bak.",
+  "maintenance.upkeepTitle": "bakımdayız :(",
+  "maintenance.upkeepBody": "her şeyi daha da harika yaparken site geçici olarak kullanılamıyor. yakında döneceğiz :3"
 }

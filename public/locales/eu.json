@@ -2258,5 +2258,10 @@
   "mcpSetup.serverCard": "MCP zerbitzariaren txartela",
   "mcpSetup.agentCard": "A2A agentearen txartela",
   "mcpSetup.skills": "agenteen gaitasunen aurkibidea",
-  "mcpSetup.llms": "AArentzako testu arrunteko gida"
+  "mcpSetup.llms": "AArentzako testu arrunteko gida",
+  "maintenance.movingTitle": "{siteName} zure datuak etxe berri-berri batera eramaten ari da :3",
+  "maintenance.movingBody": "argitalpenak, kontuak eta datuak kontu handiz eramaten ari naiz gure datu-hornitzaile berrira. {siteName} laster itzuliko da :3",
+  "maintenance.checkBack": "itzuli laster.",
+  "maintenance.upkeepTitle": "mantentze-lanetan gaude :(",
+  "maintenance.upkeepBody": "gunea ez dago erabilgarri une batez, gauzak are hobeak egiten ari garelako. laster itzuliko gara :3"
 }

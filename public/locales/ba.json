@@ -2258,5 +2258,10 @@
   "mcpSetup.serverCard": "MCP-сервер карточкаһы",
   "mcpSetup.agentCard": "A2A агент карточкаһы",
   "mcpSetup.skills": "агент оҫталыҡтары каталогы",
-  "mcpSetup.llms": "ЯИ өсөн ябай текстлы ҡулланма"
+  "mcpSetup.llms": "ЯИ өсөн ябай текстлы ҡулланма",
+  "maintenance.movingTitle": "{siteName} һинең мәғлүмәттәреңде яңы йортҡа күсерә :3",
+  "maintenance.movingBody": "мин посттарҙы, аккаунттарҙы һәм мәғлүмәттәрҙе һаҡ ҡына яңы мәғлүмәт провайдерыбыҙға күсерәм. {siteName} тиҙҙән ҡайтасаҡ :3",
+  "maintenance.checkBack": "тиҙҙән ҡабат ҡара.",
+  "maintenance.upkeepTitle": "беҙ техник эштәр өсөн ябыҡ :(",
+  "maintenance.upkeepBody": "беҙ әйберҙәрҙе тағы ла шәберәк эшләгәндә сайт ваҡытлыса эшләмәй. тиҙҙән ҡайтабыҙ :3"
 }

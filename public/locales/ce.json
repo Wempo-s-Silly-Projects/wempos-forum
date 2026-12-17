@@ -2258,5 +2258,10 @@
   "mcpSetup.serverCard": "MCP-серверан карточка",
   "mcpSetup.agentCard": "A2A агентан карточка",
   "mcpSetup.skills": "агентийн хьуьнарийн каталог",
-  "mcpSetup.llms": "ИИ-на атта текстан куьйгалла"
+  "mcpSetup.llms": "ИИ-на атта текстан куьйгалла",
+  "maintenance.movingTitle": "{siteName} хьан хаамаш керлачу цӀа чу дӀакхуьйцуш ду :3",
+  "maintenance.movingBody": "ас посташ, аккаунташ а, хаамаш а ларамаза тхан керлачу хаамийн провайдере дӀакхуьйцуш ду. {siteName} кестта юхаверзар ду :3",
+  "maintenance.checkBack": "кестта юха хьажа.",
+  "maintenance.upkeepTitle": "тхо техникин белхаш бохуш ду :(",
+  "maintenance.upkeepBody": "сайт цхьа хан йоцуш ду, тхо хӀуманаш кхин а дика дохуш ду. кестта юхаверзар ду :3"
 }

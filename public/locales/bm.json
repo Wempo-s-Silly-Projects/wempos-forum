@@ -2258,5 +2258,10 @@
   "mcpSetup.serverCard": "MCP sɛriwɛri karti",
   "mcpSetup.agentCard": "A2A ciden karti",
   "mcpSetup.skills": "cidenw ka seko lisiti",
-  "mcpSetup.llms": "AI ka kalansɛbɛn nɔgɔman"
+  "mcpSetup.llms": "AI ka kalansɛbɛn nɔgɔman",
+  "maintenance.movingTitle": "{siteName} bɛ i ka kunnafoniw taa so kura la :3",
+  "maintenance.movingBody": "n bɛ posts, kɔnti ani kunnafoniw taa ni hakili ye ka taa an ka kunnafoni dibaga kura la. {siteName} bɛ na segin joona :3",
+  "maintenance.checkBack": "segin ka na flɛ joona.",
+  "maintenance.upkeepTitle": "an bɛ baara la ka a labɛn :(",
+  "maintenance.upkeepBody": "site tɛ sɔrɔ sisan, an bɛ fɛnw ka ɲɛ ka tɛmɛ. an bɛ na segin joona :3"
 }

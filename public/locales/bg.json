@@ -2258,5 +2258,10 @@
   "mcpSetup.serverCard": "карта на MCP сървъра",
   "mcpSetup.agentCard": "карта на агента A2A",
   "mcpSetup.skills": "индекс на агентски умения",
-  "mcpSetup.llms": "текстово ръководство за ИИ"
+  "mcpSetup.llms": "текстово ръководство за ИИ",
+  "maintenance.movingTitle": "{siteName} мести данните ти в чисто нов дом :3",
+  "maintenance.movingBody": "внимателно местя публикации, акаунти и данни към новия ни доставчик на данни. {siteName} ще се върне съвсем скоро :3",
+  "maintenance.checkBack": "провери пак скоро.",
+  "maintenance.upkeepTitle": "спрели сме за поддръжка :(",
+  "maintenance.upkeepBody": "сайтът временно не работи, докато правим нещата още по-яки. връщаме се скоро :3"
 }
