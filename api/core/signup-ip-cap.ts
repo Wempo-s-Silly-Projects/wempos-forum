@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // New accounts per network (Discourse-parity E6, Discourse's
 // max_new_accounts_per_registration_ip). Off while the setting is 0.
 // Discourse keeps each account's registration IP; this forum never stores an
@@ -36,7 +35,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 // takeSignupSlot(env, request) -> null when the cap is off, the row key when
 // this sign-up fits under it, or false when the network is at the cap. The
 // check-and-count is one statement, so racing sign-ups can't overshoot.
-export async function takeSignupSlot(env, request) {
+export async function takeSignupSlot(env: Env, request: Request): Promise<string | false | null> {
   const cap = await getSetting(env, "max_new_accounts_per_registration_ip", request);
   if (!cap) return null;
   const day = today();
@@ -52,7 +51,7 @@ export async function takeSignupSlot(env, request) {
 }
 
 // Gives the slot back when the account couldn't be made after all.
-export async function giveSignupSlotBack(env, key) {
+export async function giveSignupSlotBack(env: Env, key: string | false | null | undefined): Promise<void> {
   if (!key) return;
   await env.FORUM_DB.prepare(
     "UPDATE site_settings SET value = CAST(MAX(CAST(value AS INTEGER) - 1, 0) AS TEXT) WHERE key = ?",

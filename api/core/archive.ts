@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // v4.0 final sweep (spec step 8): the accountability-archive statement moves
 // out of shared.mjs into its own core leaf — its only consumers are the
 // posts-write and account-deletion batches in api/posts-write.ts and
@@ -39,8 +38,9 @@ import { publicChainSql } from "./visibility.ts";
 // thread, and an account wipe deletes the member's ban rows.
 
 export function archivePostRowsStatement(
-  db, whereSql, binds, reason, deletedAt, deletedByUserId = null, deletedByName = null,
-) {
+  db: D1Database, whereSql: string, binds: readonly unknown[], reason: string, deletedAt: number,
+  deletedByUserId: number | string | null = null, deletedByName: string | null = null,
+): D1PreparedStatement {
   // deleted_at is stored as INTEGER epoch seconds (post_archive.deleted_at)
   // and every caller passes nowSeconds() — a number. A refactor-era guard
   // here demanded a string, which 500s every author deletion before the
