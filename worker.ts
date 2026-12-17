@@ -91,6 +91,7 @@ import { handlePostNoticeRoutes } from "./api/post-notices.ts";
 import { handleDsaReportRoutes } from "./api/dsa-reports.ts";
 import { handleCannedReplyRoutes } from "./api/canned-replies.ts";
 import { handleBoardTemplateRoutes } from "./api/board-templates.ts";
+import { handlePostTimerRoutes, runDuePostTimers } from "./api/post-timers.ts";
 import { handleComposerMessageRoutes } from "./api/composer-messages.ts";
 import { handleUnlistRoutes } from "./api/unlist.ts";
 import { handlePinOptionsRoutes } from "./api/pin-options.ts";
@@ -140,7 +141,7 @@ function notFound(request, env, url, path) {
   throw new HttpError(404, "not found");
 }
 
-const API_HANDLERS = [handleAuthRoutes, handlePostRoutes, handleProfileRoutes, handleModerationRoutes, handleNotificationsRoutes, handleSubscriptionsRoutes, handleThreadMuteRoutes, handlePollRoutes, handleBookmarkRoutes, handleAttachmentRoutes, handleGifRoutes, handleLeaderboardRoutes, handleRulesRoutes, handleAppealRoutes, handleWallRoutes, handleModLogRoutes, handleBlockRoutes, handleTotpRoutes, handleAccountSecurityRoutes, handleAccountsRoutes, handleAccountsV2Routes, handleFilterAdminRoutes, handleRelayRoutes, handleChatLinkRoutes, handleChatRoutes, handleDmGroupRoutes, handleConversationSearchRoutes, handleDmImageRoutes, handleTraditionRoutes, handleExportRoutes, handleAutoModRoutes, handleCaseRoutes, handleDmReportRoutes, handleBrandingRoutes, handleSaturdayFoolsRoutes, handleAnalyticsRoutes, handleVitalsRoutes, handleClientErrorRoutes, handleMaintenanceRoutes, handleInviteRoutes, handleBookmarkFolderRoutes, handleFollowRoutes, handleAdminToolRoutes, handleDmReactionRoutes, handleTagRoutes, handleThreadLockRoutes, handlePasskeyRoutes, handleLinkPreviewRoutes, handleModuleRoutes, handleSiteSettingsRoutes, handleFullSearchRoutes, handlePostTranslationRoutes, handleBannerRoutes, handleWelcomeRoutes, handleUnlistRoutes, handlePinOptionsRoutes, handleFeaturedLinkRoutes, handleSuggestedTopicsRoutes, handleInviteCodeRoutes, handleExperimentRoutes, handleAboutRoutes, handlePermalinkRoutes, handleComposerMessageRoutes, handleScreenedUrlRoutes, handlePostNoticeRoutes, handleDsaReportRoutes, handleCannedReplyRoutes, handleBoardTemplateRoutes];
+const API_HANDLERS = [handleAuthRoutes, handlePostRoutes, handleProfileRoutes, handleModerationRoutes, handleNotificationsRoutes, handleSubscriptionsRoutes, handleThreadMuteRoutes, handlePollRoutes, handleBookmarkRoutes, handleAttachmentRoutes, handleGifRoutes, handleLeaderboardRoutes, handleRulesRoutes, handleAppealRoutes, handleWallRoutes, handleModLogRoutes, handleBlockRoutes, handleTotpRoutes, handleAccountSecurityRoutes, handleAccountsRoutes, handleAccountsV2Routes, handleFilterAdminRoutes, handleRelayRoutes, handleChatLinkRoutes, handleChatRoutes, handleDmGroupRoutes, handleConversationSearchRoutes, handleDmImageRoutes, handleTraditionRoutes, handleExportRoutes, handleAutoModRoutes, handleCaseRoutes, handleDmReportRoutes, handleBrandingRoutes, handleSaturdayFoolsRoutes, handleAnalyticsRoutes, handleVitalsRoutes, handleClientErrorRoutes, handleMaintenanceRoutes, handleInviteRoutes, handleBookmarkFolderRoutes, handleFollowRoutes, handleAdminToolRoutes, handleDmReactionRoutes, handleTagRoutes, handleThreadLockRoutes, handlePasskeyRoutes, handleLinkPreviewRoutes, handleModuleRoutes, handleSiteSettingsRoutes, handleFullSearchRoutes, handlePostTranslationRoutes, handleBannerRoutes, handleWelcomeRoutes, handleUnlistRoutes, handlePinOptionsRoutes, handleFeaturedLinkRoutes, handleSuggestedTopicsRoutes, handleInviteCodeRoutes, handleExperimentRoutes, handleAboutRoutes, handlePermalinkRoutes, handleComposerMessageRoutes, handleScreenedUrlRoutes, handlePostNoticeRoutes, handleDsaReportRoutes, handleCannedReplyRoutes, handleBoardTemplateRoutes, handlePostTimerRoutes];
 const answerApiRoute = dispatch(API_HANDLERS, notFound);
 
 function shellMetas(env, branding, fools = "", offModules = [], settings = {}, optInModules = []) {
@@ -406,6 +407,16 @@ export default {
       await recordMaintenanceHealth(env, healthy);
     } catch (error) {
       console.error("automatic maintenance monitor could not update state:", error instanceof Error ? error.name : "unknown");
+    }
+    // Post timers (A5): due close/open timers fire on the minute tick (one
+    // settings read and nothing else while the module is off).
+    if (_controller?.cron === "* * * * *") {
+      try {
+        const timers = await runDuePostTimers(env);
+        if (timers.fired || timers.skipped) console.info("post timers", timers);
+      } catch (error) {
+        console.error("post timers sweep failed:", error instanceof Error ? error.message : "unknown");
+      }
     }
     // The every-minute cron runs a bounded sweep during the nightly UTC
     // window. The separate 03:17 cron remains available for other scheduled

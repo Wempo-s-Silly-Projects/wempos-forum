@@ -195,6 +195,14 @@ export const MODULES = Object.freeze([
     descriptionKey: "modules.desc.boardTemplates", default: MODULE_OFF, client: true, optIn: true,
     paths: Object.freeze(["/api/board-templates", "/api/admin/board-templates"]),
   }),
+  // Discourse's topic timers (A5, core in Discourse): admins schedule a post
+  // to close (lock) or open (unlock) later; the every-minute cron fires them
+  // (api/post-timers.ts, public/js/post-timers.js). Close/open only in v1.
+  entry({
+    id: "topic-timers", category: "posting", labelKey: "modules.label.postTimers",
+    descriptionKey: "modules.desc.postTimers", default: MODULE_OFF, client: true, optIn: true,
+    paths: Object.freeze(["/api/post-timers", "/api/admin/post-timers"]),
+  }),
   // Discourse's discourse-cakeday plugin (C9): a 🎂 on join anniversaries
   // (public/js/cakeday.js; the post payload carries author.cakeday).
   entry({
