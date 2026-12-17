@@ -354,6 +354,13 @@ export const MODULES: readonly ModuleEntry[] = Object.freeze([
     descriptionKey: "modules.desc.siteTexts", default: MODULE_OFF, client: true, optIn: true,
     paths: Object.freeze(["/api/site-texts", "/api/admin/site-texts"]),
   }),
+  // Discourse watched words (F6): admin word lists that block, hold for
+  // approval, flag, replace or link (api/watched-words.ts).
+  entry({
+    id: "watched-words", category: "spam", labelKey: "modules.label.watchedWords",
+    descriptionKey: "modules.desc.watchedWords", default: MODULE_OFF, client: true, optIn: true,
+    paths: Object.freeze(["/api/admin/watched-words"]),
+  }),
   // Discourse hide_post_sensitivity (F3): enough distinct flaggers hide a
   // post until staff look (api/flag-auto-hide.ts; server-side only).
   entry({

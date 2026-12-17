@@ -73,6 +73,7 @@ import { createMemberApprovalsPanel, MEMBER_APPROVAL_MODULE, MEMBER_APPROVALS_PA
 import { createPostApprovalsPanel, POST_APPROVAL_MODULE, POST_APPROVALS_PATH } from "../desk/post-approvals.ts";
 import { ASSIGN_MODULE, ASSIGNMENTS_PATH, createAssignmentsPanel } from "../desk/assignments.ts";
 import { SITE_TEXTS_MODULE, SITE_TEXTS_ADMIN_PATH, createSiteTextsPanel } from "../desk/site-texts.ts";
+import { WATCHED_WORDS_MODULE, WATCHED_WORDS_PATH, createWatchedWordsPanel } from "../desk/watched-words.ts";
 import { planNoticeEdit } from "../post-notices.ts";
 
 // The signed-in staff member the desk renders for (session.user).
@@ -144,6 +145,8 @@ const DESK_SECTIONS: readonly DeskSection[] = [
   { slug: "tags", labelKey: "admin.section.tags" },
   { slug: "rules", labelKey: "admin.section.rules" },
   { slug: "filter", labelKey: "admin.section.filter" },
+  // Watched words (Discourse F6): staff, only while the module is on.
+  { slug: "watched-words", labelKey: "admin.section.watchedWords", module: WATCHED_WORDS_MODULE },
   { slug: "branding", labelKey: "admin.section.branding" },
   // Customise text (site-texts, Discourse G2): owner only, only while it's on.
   { slug: "site-texts", labelKey: "admin.section.siteTexts", ownerOnly: true, module: SITE_TEXTS_MODULE },
@@ -194,6 +197,11 @@ const DESK_BUILDERS: Record<string, DeskBuilder> = {
     ledeKey: "admin.lede.assigned",
     load: () => api(ASSIGNMENTS_PATH),
     build: (data) => createAssignmentsPanel(data, document, api),
+  }),
+  "watched-words": desk({
+    ledeKey: "admin.lede.watchedWords",
+    load: () => api(WATCHED_WORDS_PATH),
+    build: (data) => createWatchedWordsPanel(data, document, api),
   }),
   "site-texts": desk({
     ledeKey: "admin.lede.siteTexts",

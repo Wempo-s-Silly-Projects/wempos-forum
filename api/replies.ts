@@ -28,6 +28,7 @@
 // the Task-5 ruling places it there since both create routes consume it).
 import { THREAD_REPLY_INSERT_SQL, THREAD_REPLY_INSERT_STAGED_SQL } from "../constants.ts";
 import { heldPostResponse, queueHeldPostStatement, shouldHoldPost } from "./post-approvals.ts";
+import { applyWatchedWords, flagWatchedPost } from "./watched-words.ts";
 import { insertAttachments, MAX_ATTACHMENT_FILES, readComposedBody } from "./attachments.ts";
 import { applyWordFilter } from "./filter.ts";
 import { filterWords } from "./filterstore.ts";
@@ -124,7 +125,11 @@ export async function handleReplyCreateRoute(request: Request, env: Env, url: UR
     if (files.length + gifIds.length > MAX_ATTACHMENT_FILES) {
       throw new HttpError(400, "attach up to " + MAX_ATTACHMENT_FILES + " images and GIFs.");
     }
-    const message = applyWordFilter(requiredText(normalizeBodyText(fields.body), "reply", MAX_COMPOSER_BODY_CHARS), filterWords(env));
+    // Watched words (F6) run on the raw text, before the word filter masks it.
+    const watched = await applyWatchedWords(env, request, session.user,
+      requiredText(normalizeBodyText(fields.body), "reply", MAX_COMPOSER_BODY_CHARS),
+      { canHold: true, maxChars: MAX_COMPOSER_BODY_CHARS });
+    const message = applyWordFilter(watched.body, filterWords(env));
     const idempotencyFingerprint = idempotencyKey
       ? await postCreationFingerprint({ kind: "reply", targetId, message, files, gifEntries })
       : null;
@@ -186,7 +191,7 @@ export async function handleReplyCreateRoute(request: Request, env: Env, url: UR
     // Post approval (F1): a held reply is written hidden (the staged SQL
     // takes visibility as a bind; staged_at stays NULL without attachments)
     // with its pending row in the same batch.
-    const held = await shouldHoldPost(env, request, session.user);
+    const held = watched.hold || await shouldHoldPost(env, request, session.user);
     const baseSql = hasAttachments || held ? THREAD_REPLY_INSERT_STAGED_SQL : THREAD_REPLY_INSERT_SQL;
     const baseValues = hasAttachments || held
       ? [session.user.id, targetId, message, "hidden", now, now, threadBoard, idempotencyKey, idempotencyFingerprint, hasAttachments ? now : null, targetId, session.user.id, now, idempotencyKey, session.user.id, idempotencyKey]
@@ -213,6 +218,7 @@ export async function handleReplyCreateRoute(request: Request, env: Env, url: UR
       throw new HttpError(409, "this post isn't public anymore, or your account can't post right now.");
     }
     const replyId = Number(results[0]?.meta.last_row_id);
+    await flagWatchedPost(env, replyId, session.user.id, watched.flagged);
     // L3 (v5.59): the bump runs only once the INSERT has landed, bound to the
     // new reply row, so a refused reply never moves the thread. Staged
     // (attachment) replies bump when they publish instead. Best-effort (L8).

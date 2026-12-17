@@ -34,6 +34,7 @@ import {
 import type { ComposedFile, GifEntry } from "./attachments.ts";
 import { applyWordFilter } from "./filter.ts";
 import { filterWords } from "./filterstore.ts";
+import { applyWatchedWords, flagWatchedPost } from "./watched-words.ts";
 import { boardField, isStaffOnlyBoard } from "./boards.ts";
 import { mentionFanOutStatements } from "./mentions.ts";
 import { followerFanOutStatements } from "./follows.ts";
@@ -317,7 +318,11 @@ export async function handlePostCreateRoute(request: Request, env: Env, url: URL
     if (files.length + gifIds.length > MAX_ATTACHMENT_FILES) {
       throw new HttpError(400, "attach up to " + MAX_ATTACHMENT_FILES + " images and GIFs.");
     }
-    const message = applyWordFilter(requiredText(normalizeBodyText(fields.body), "post", MAX_COMPOSER_BODY_CHARS), filterWords(env));
+    // Watched words (F6) run on the raw text, before the word filter masks it.
+    const watched = await applyWatchedWords(env, request, session.user,
+      requiredText(normalizeBodyText(fields.body), "post", MAX_COMPOSER_BODY_CHARS),
+      { canHold: true, maxChars: MAX_COMPOSER_BODY_CHARS });
+    const message = applyWordFilter(watched.body, filterWords(env));
     // The board rides the same fields object in both wire formats (JSON field
     // or multipart text part); absent/empty defaults to 'general', unknown
     // values 400 before any insert.
@@ -353,7 +358,7 @@ export async function handlePostCreateRoute(request: Request, env: Env, url: URL
     // the bind list preserves the established root-post bind order.
     // Post approval (F1): a held post is written hidden, with its pending
     // row in the same batch (api/post-approvals.ts).
-    const held = await shouldHoldPost(env, request, session.user);
+    const held = watched.hold || await shouldHoldPost(env, request, session.user);
     const visibilitySql = hasAttachments || held ? "'hidden'" : "'public'";
     let result;
     try {
@@ -382,6 +387,7 @@ export async function handlePostCreateRoute(request: Request, env: Env, url: URL
     } else {
       await insertAttachments(db, postId, session.user.id, files, gifEntries);
     }
+    await flagWatchedPost(env, postId, session.user.id, watched.flagged);
     // A held post waits for staff: no pings, no search sync, no AI hooks.
     if (held) return heldPostResponse(postId);
     try {
@@ -458,16 +464,17 @@ export async function handlePostEditRoute(request: Request, env: Env, url: URL, 
     }
     if (!wikiEdit) await assertEditWindow(env, request, post);
     const body = await readJson(request);
-    const message = applyWordFilter(
+    const watched = await applyWatchedWords(env, request, session.user,
       requiredText(normalizeBodyText(body.body), "post", MAX_COMPOSER_BODY_CHARS),
-      filterWords(env),
-    );
+      { canHold: false, maxChars: MAX_COMPOSER_BODY_CHARS });
+    const message = applyWordFilter(watched.body, filterWords(env));
     // New-member limits (F4) hold on edits too: the editor is the one limited.
     await assertNewUserLimits(env, request, session.user, { body: message });
     // Discourse editing_grace_period (A22): a small fix right after posting,
     // before anyone answered, replaces the body without a history row.
     // Only the author gets the quiet edit: anyone else always leaves a history row.
     if (isAuthor && await tryQuietEdit(env, request, post, session.user.id, message)) {
+      await flagWatchedPost(env, postId, post.author_id, watched.flagged);
       syncSearchPosts(env, request, [postId]);
       scheduleScreenPost(env, request, { postId, body: message });
       scheduleAutoModReviewAfterEdit(env, request, postId, session.user.id);
@@ -498,6 +505,7 @@ export async function handlePostEditRoute(request: Request, env: Env, url: URL, 
         ).bind(message, editedAt, postId, session.user.id),
     ]);
     if (Number(results[1]?.meta?.changes) !== 1) throw new HttpError(404, "couldn't find that post.");
+    await flagWatchedPost(env, postId, post.author_id, watched.flagged);
     syncSearchPosts(env, request, [postId]);
     scheduleScreenPost(env, request, { postId, body: message });
     scheduleAutoModReviewAfterEdit(env, request, postId, session.user.id);

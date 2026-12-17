@@ -5351,6 +5351,13 @@ form[data-form] .form-field textarea[name="body"] {
 .assignment-row { border-block-end: 1px solid var(--border, currentColor); padding-block: 0.5rem; }
 .assignment-meta, .assignment-preview { margin: 0.2rem 0; }
 /* Customise text (site-texts, Discourse G2): the owner's wording editor. */
+/* Watched words desk section (Discourse F6). */
+.watched-words-panel { display: grid; gap: 0.75rem; }
+.watched-words-form { align-items: end; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.watched-words-field { display: grid; gap: 0.25rem; }
+.watched-words-group h4 { margin-block: 0.5rem 0.25rem; }
+.watched-words-group ul { list-style: none; margin: 0; padding: 0; }
+.watched-words-group li { align-items: center; display: flex; flex-wrap: wrap; gap: 0.5rem; padding-block: 0.25rem; }
 .site-texts-panel { display: grid; gap: 0.75rem; }
 .site-texts-results, .site-texts-changed ul { list-style: none; margin: 0; padding: 0; }
 .site-text-row { border-block-end: 1px solid var(--border, currentColor); display: grid; gap: 0.35rem; padding-block: 0.5rem; }

@@ -191,6 +191,7 @@ const NOT_A_SPOILER_SURFACE = new Map([
   ["api/cases.ts:SNAPSHOT_MAX", "moderation case evidence clamp on write (staff and the author only, not a preview)"],
   ["api/mod-tools.ts:500", "moderator's typed release reason, not a post body"],
   ["public/js/markup-extras.js:mark", "checklist tick splices the author's whole body back together to save it, never a preview"],
+  ["api/watched-words.ts:offset", "watched-word link swap checks whether a match sits inside a URL or link, never shown"],
 ]);
 
 const EXCERPT_LINE = /\b(?:body|snippet|preview|excerpt|reply_body|message|text|firstLine|flat)\b[^\n;]*\.slice\(0,\s*([A-Z_0-9]+)/i;
