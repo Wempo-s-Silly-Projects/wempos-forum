@@ -98,7 +98,7 @@ test("thread page: the slow-mode form is built only for staff, the tag editor on
   assert.equal((post.match(/createSlowModeForm\(/g) || []).length, 1);
   assert.match(post, /if \(!canEdit\) return null;\s*return createTagEditor\(/);
   assert.match(post,
-    /const canEdit = Boolean\(viewer\) && \(isStaffViewer \|\| Number\(post\.author\?\.id\) === Number\(viewer\.id\)\);\s*const \[own, all\]/);
+    /const canEdit = (?:Boolean\(viewer\)|viewer != null) && \(isStaffViewer \|\| Number\(post\.author\?\.id\) === Number\(viewer\.id\)\);\s*const \[own, all\]/);
 });
 
 test("no client module touched in v5.53-v5.56 has an HTML sink", () => {

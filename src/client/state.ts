@@ -31,7 +31,7 @@ export interface AppRouter {
 }
 export interface AppState {
   router: AppRouter | null;
-  currentUser: { readonly [field: string]: unknown } | null;
+  currentUser: { readonly id?: number | string; readonly [field: string]: unknown } | null;
   activeRoute: AppRoute;
   renderVersion: number;
   renderRoute: ((route: AppRoute) => Promise<unknown>) | null;

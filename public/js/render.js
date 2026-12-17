@@ -360,7 +360,7 @@ function stampTime(node, iso) {
   node.setAttribute("title", formatFullTime(iso, currentLocale()));
 }
 
-export const createPostCard = (post, document, currentUser = null) => {
+export const createPostCard = (post, document, currentUser          = null) => {
   const article = createElement(document, "article", "post-card");
   article.dataset.postId = String(post.id);
   // Raw body rides as a plain JS property (never markup — the same convention
@@ -820,7 +820,7 @@ export function appendPostList(container, posts, document, currentUser = null,
 // expand/collapse mechanics and the fetch; this only builds the wrapper the
 // cascade CSS targets, reusing the existing grouping class .sub-replies and
 // adding the new .cascade-replies treatment.
-export const createSubReplyContainer = (postId, replies, document, currentUser = null) => {
+export const createSubReplyContainer = (postId, replies, document, currentUser          = null) => {
   const container = createElement(document, "div", "sub-replies cascade-replies");
   container.dataset.subRepliesFor = String(postId);
   if (!replies.length) {

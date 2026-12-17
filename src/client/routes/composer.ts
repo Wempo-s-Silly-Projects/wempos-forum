@@ -66,8 +66,8 @@ let activePollComposerForm = null;
 // so the payload picks the board up in the same wire format the rest of the
 // body uses. boardChoices (categories v3.1): the home composer renders a
 // category <select> instead — submitNewPost reads its value the same way.
-function createComposer(name, label, buttonLabel, postID = null,
-  _captchaKind, board = null, boardChoices = null) {
+function createComposer(name, label, buttonLabel, postID: unknown = null,
+  _captchaKind?: unknown, board: unknown = null, boardChoices: unknown = null) {
   const panel = createPanel(board === "suggestions"
     ? t("composer.shareSuggestion")
     : name === "post-create" ? t("composer.startConversation") : t("common.reply"));
