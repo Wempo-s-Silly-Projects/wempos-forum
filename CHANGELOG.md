@@ -37,6 +37,21 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 - The rough read-time estimate on threads (the reading progress bar stays).
 
+## [5.97.9] - 2026-12-17
+
+### Fixed
+
+- AI agents that land on the CAPTCHA page now find their way: the challenge
+  page carries the same discovery `Link` header as the home page, and asking it
+  for Markdown (`Accept: text/markdown`) sends them to the Markdown version of
+  the page they wanted. Nobody skips the CAPTCHA.
+
+### Changed
+
+- `robots.txt`, `sitemap.xml` and the Markdown pages send content-hash ETags,
+  so a crawler re-checking an unchanged page gets a tiny 304 instead of the
+  whole page.
+
 ## [5.97.8] - 2026-12-17
 
 ### Added
