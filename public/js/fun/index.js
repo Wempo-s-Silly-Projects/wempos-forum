@@ -31,6 +31,14 @@ import { chimeForUnread } from "./sounds.js";
 import { installEasterEggs } from "./eggs.js";
 import { ensureFunStyles, importVendorModule, loadVendor } from "./loader.js";
 import { FUN_KEYS, readFunSettings } from "./settings.js";
+                                                 
+                                                  
+                                         
+                                            
+
+                                                                    
+                                                                                        
+const userIdOf = (id         )                         => (typeof id === "string" || typeof id === "number" ? id : null);
 
 export { createFunExtrasPanel, clearAllFunExtras } from "./settings.js";
 export { createSketchButton } from "./sketch.js";
@@ -43,28 +51,28 @@ const browserStorage = () => {
   }
 };
 
-export const defaultFunEnv = () => ({
+export const defaultFunEnv = ()         => ({
   doc: globalThis.document,
   win: globalThis,
   storage: browserStorage(),
   load: loadVendor,
   importModule: importVendorModule,
-  userId: state.currentUser?.id ?? null,
+  userId: userIdOf(state.currentUser?.id),
 });
 
 // Every view effect, each isolated: one failing never blocks the others.
-export async function enhanceFunView(root, env = defaultFunEnv()) {
+export async function enhanceFunView(root                               , env         = defaultFunEnv())                {
   const settings = readFunSettings(env.storage);
   if (!FUN_KEYS.some((key) => settings[key])) return;
   ensureFunStyles(env.doc);
-  const effects = [celebrateMilestone, decorateBadges, typeHeroHeadline];
-  await Promise.all(effects.map((effect) => Promise.resolve().then(() => effect(root, env)).catch(() => null)));
+  const effects                       = [celebrateMilestone, decorateBadges, typeHeroHeadline];
+  await Promise.all(effects.map((effect) => Promise.resolve().then(()                   => effect(root, env)).catch(() => null)));
 }
 
 // Feeds unread counts one at a time; the first only seeds (a page load is
 // not a new notification), later rises go to chime(previous, next).
-export function createUnreadWatcher(chime) {
-  let previous = null;
+export function createUnreadWatcher(chime                                                                         )                           {
+  let previous                = null;
   return (count) => {
     const next = Number(count) || 0;
     const before = previous;
@@ -74,10 +82,10 @@ export function createUnreadWatcher(chime) {
 }
 
 const watchUnread = createUnreadWatcher((previous, next) => chimeForUnread(previous, next, defaultFunEnv()));
-export const noteUnreadCount = (count) => watchUnread(count);
+export const noteUnreadCount = (count         )       => watchUnread(count);
 
 let eggsInstalled = false;
-export function startFunExtras(env = defaultFunEnv()) {
+export function startFunExtras(env         = defaultFunEnv())       {
   if (eggsInstalled || !env.doc) return;
   eggsInstalled = true;
   installEasterEggs(env);

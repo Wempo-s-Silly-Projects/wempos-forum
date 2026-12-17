@@ -31,17 +31,20 @@ import { siteModuleOptedIn } from "./site-modules.js";
 export const WELCOME_MODULE = "welcome";
 export const WELCOME_DISMISS_KEY = "wempo:welcome-banner-dismissed";
 
-function safeStorage(storage) {
+                                                               
+                                                                              
+
+function safeStorage(storage                )                 {
   try { return storage ?? globalThis.localStorage ?? null; } catch { return null; }
 }
 
-function dismissed(store) {
+function dismissed(store                )                {
   try { return store?.getItem(WELCOME_DISMISS_KEY) ?? null; } catch { return null; }
 }
 
 // welcomeText(banner) -> what the banner says: staff text when set, else our
 // own line (with the member's name for members).
-export function welcomeText(banner) {
+export function welcomeText(banner                                )         {
   const custom = typeof banner?.text === "string" ? banner.text.trim() : "";
   if (custom) return custom;
   const name = typeof banner?.name === "string" ? banner.name : "";
@@ -50,7 +53,7 @@ export function welcomeText(banner) {
 
 // paintWelcomeBanner(doc, slot, banner, storage) -> the banner, or null when
 // there is none or this text was dismissed.
-export function paintWelcomeBanner(doc, slot, banner, storage) {
+export function paintWelcomeBanner(doc          , slot                               , banner                    , storage                 )                     {
   slot?.querySelector?.(".welcome-banner")?.remove();
   const store = safeStorage(storage);
   if (!banner || !slot) return null;
@@ -78,11 +81,18 @@ export function paintWelcomeBanner(doc, slot, banner, storage) {
 // loadWelcomeBanner({ doc, slot, fetcher, storage }) -> the banner this
 // viewer gets. Off module, a 403 on a login-required forum and network
 // trouble all mean no banner.
-export async function loadWelcomeBanner({ doc = globalThis.document, slot, fetcher = api, storage } = {}) {
+                              
+                 
+                           
+                                               
+                           
+ 
+
+export async function loadWelcomeBanner({ doc = globalThis.document, slot, fetcher = api, storage }                     = {})                              {
   if (!siteModuleOptedIn(WELCOME_MODULE, doc)) return null;
-  let banner;
+  let banner                    ;
   try {
-    banner = (await fetcher("/api/welcome"))?.banner ?? null;
+    banner = ((await fetcher("/api/welcome"))                                          )?.banner ?? null;
   } catch {
     banner = null;
   }

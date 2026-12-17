@@ -27,7 +27,7 @@ import { t } from "./i18n.js";
 const ID_PREFIX = "settings-";
 const FILTER_INPUT_ID = "settings-filter-input";
 
-function slugFor(text, index, taken) {
+function slugFor(text         , index        , taken             )         {
   const base = String(text ?? "").toLowerCase().normalize("NFKD")
     .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
   // Headings in non-Latin scripts slug to nothing: fall back to the position.
@@ -38,7 +38,7 @@ function slugFor(text, index, taken) {
   return id;
 }
 
-export function filterSettingsPanels(panels, query) {
+export function filterSettingsPanels(panels                       , query         )         {
   const needle = String(query ?? "").trim().toLocaleLowerCase();
   let shown = 0;
   for (const panel of panels) {
@@ -51,8 +51,8 @@ export function filterSettingsPanels(panels, query) {
 
 // A stable id per section, and a focusable heading, so a section can be
 // linked to and focused.
-export function addSectionAnchors(panels) {
-  const taken = new Set();
+export function addSectionAnchors(panels                                                      )       {
+  const taken = new Set        ();
   panels.forEach((panel, index) => {
     const heading = panel.querySelector("h2");
     panel.id = slugFor(heading ? heading.textContent : "", index, taken);
@@ -60,7 +60,7 @@ export function addSectionAnchors(panels) {
   });
 }
 
-export function createSettingsFilter(doc, panels) {
+export function createSettingsFilter(doc          , panels                       )                 {
   const wrapper = doc.createElement("div");
   wrapper.className = "settings-filter";
   const label = doc.createElement("label");

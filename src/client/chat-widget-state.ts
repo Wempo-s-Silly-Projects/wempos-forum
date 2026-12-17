@@ -18,14 +18,50 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Chat widget shared state (wave 2026-11-21-5 split): the panel's live values
 // that the widget's feature modules (lobby, thread list, composer) all read
 // and write, as one mutable property bag — the public/js/state.js idiom, since
 // a `let` cannot be re-exported — plus the tiny DOM helpers they share.
 import { NO_NEW_MARKER } from "./chat-new-divider.ts";
 
-export const ui = {
+export interface ChatUi {
+  badge: HTMLElement | null;
+  threadListEl: HTMLElement | null;
+  conversationEl: HTMLElement | null;
+  threads: unknown[];
+  groups: unknown[];
+  groupsCursor: unknown;
+  olderGroups: unknown[];
+  olderGroupsCursor: unknown;
+  dmUnread: unknown;
+  listFilter: string;
+  listUnreadOnly: boolean;
+  filterStatusEl: HTMLElement | null;
+  activeThread: unknown;
+  conversation: unknown;
+  open: boolean;
+  composerEl: HTMLElement | null;
+  sendButton: HTMLElement | null;
+  newChatFormEl: HTMLElement | null;
+  listSideEl: HTMLElement | null;
+  lobbyEl: HTMLElement | null;
+  lobbyOnlineEl: HTMLElement | null;
+  lobbyMessagesEl: HTMLElement | null;
+  lobbyAvailable: boolean;
+  lobbyLog: unknown[];
+  lobbyLastId: number;
+  widgetUser: unknown;
+  gifLibrary: unknown;
+  dmGifPicker: unknown;
+  effectsOn: boolean;
+  lastPainted: { key: string | null; maxId: number };
+  newSince: unknown;
+  chatSearch: unknown;
+  searchHit: unknown;
+}
+interface ConversationRef { kind?: unknown; id?: unknown }
+
+export const ui: ChatUi = {
   badge: null,
   threadListEl: null,
   conversationEl: null,
@@ -81,11 +117,11 @@ export const ui = {
   searchHit: null,
 };
 
-export const kindOf = (conversation) => (conversation?.kind === "group" ? "group" : "dm");
-export const conversationKey = (conversation) => `${kindOf(conversation)}:${conversation?.id ?? ""}`;
-export const sameConversation = (a, b) => Boolean(a && b) && conversationKey(a) === conversationKey(b);
+export const kindOf = (conversation: ConversationRef | null | undefined): "group" | "dm" => (conversation?.kind === "group" ? "group" : "dm");
+export const conversationKey = (conversation: ConversationRef | null | undefined): string => `${kindOf(conversation)}:${conversation?.id ?? ""}`;
+export const sameConversation = (a: ConversationRef | null | undefined, b: ConversationRef | null | undefined): boolean => Boolean(a && b) && conversationKey(a) === conversationKey(b);
 
-export const el = (tagName, className, text) => {
+export const el = <K extends keyof HTMLElementTagNameMap>(tagName: K, className?: string, text?: string): HTMLElementTagNameMap[K] => {
   const node = document.createElement(tagName);
   if (className) node.className = className;
   if (text !== undefined) node.textContent = text;
@@ -95,7 +131,7 @@ export const el = (tagName, className, text) => {
 // DM polish: the initial-circle avatar the DM rail and the conversation's
 // theirs rows ride. Role seats are colored from the forum's role-badge tokens
 // when the payload carries one.
-export const buildAvatar = (other) => {
+export const buildAvatar = (other: { username?: unknown; role?: unknown } | null | undefined): HTMLSpanElement => {
   const username = typeof other?.username === "string" ? other.username : "?";
   const circle = el("span", "chat-widget-avatar", username.charAt(0).toUpperCase() || "?");
   circle.setAttribute("aria-hidden", "true");

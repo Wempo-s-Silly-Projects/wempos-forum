@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 import { pinVendorElement } from "../vendor-cdn.ts";
 
 // Lazy loader for the fun extras' vendored libraries (public/js/vendor/,
@@ -37,9 +36,11 @@ export const FUN_VENDOR = Object.freeze({
   signaturePad: Object.freeze({ src: "/js/vendor/signature_pad.umd.min.js", global: "SignaturePad" }),
 });
 export const ZZFX_MODULE = "/js/vendor/zzfx.js";
+export type FunVendorName = keyof typeof FUN_VENDOR;
+export type FunVendorLoader = (name: string) => Promise<unknown>;
 
-function appendScript(doc, src) {
-  return new Promise((resolve, reject) => {
+function appendScript(doc: Document, src: string): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
     const script = pinVendorElement(doc.createElement("script"), "src", src);
     script.addEventListener("load", () => resolve(), { once: true });
     script.addEventListener("error", () => reject(new Error(src)), { once: true });
@@ -48,35 +49,35 @@ function appendScript(doc, src) {
 }
 
 // A loader bound to one document and global object: name -> Promise<library>.
-export function createVendorLoader(doc, win) {
-  const pending = new Map();
+export function createVendorLoader(doc: Document, win: typeof globalThis): FunVendorLoader {
+  const pending = new Map<string, Promise<unknown>>();
   return (name) => {
-    const entry = FUN_VENDOR[name];
+    const entry: { src: string; global: string } | undefined = FUN_VENDOR[name as FunVendorName];
     if (!entry) return Promise.reject(new Error(String(name)));
     if (!pending.has(name)) {
       pending.set(name, appendScript(doc, entry.src).then(() => {
-        const library = win[entry.global];
+        const library: unknown = Reflect.get(win, entry.global);
         if (!library) throw new Error(entry.global);
         return library;
       }));
     }
-    return pending.get(name);
+    return pending.get(name) as Promise<unknown>;
   };
 }
 
-let defaultLoader = null;
-export function loadVendor(name) {
+let defaultLoader: FunVendorLoader | null = null;
+export function loadVendor(name: string): Promise<unknown> {
   defaultLoader ??= createVendorLoader(globalThis.document, globalThis);
   return defaultLoader(name);
 }
 
-export const importVendorModule = (src) => import(src);
+export const importVendorModule = <T = unknown>(src: string): Promise<T> => import(src);
 
 // The extras' own stylesheet (public/fun.css: layout, keyframes, the
 // reduced-motion stills), linked once per document, only by an enabled extra.
 export const FUN_STYLESHEET = "/fun.css";
-const styledDocs = new WeakSet();
-export function ensureFunStyles(doc) {
+const styledDocs = new WeakSet<Document>();
+export function ensureFunStyles(doc: Document | null | undefined): void {
   if (!doc?.head || styledDocs.has(doc)) return;
   styledDocs.add(doc);
   const link = doc.createElement("link");

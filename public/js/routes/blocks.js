@@ -29,15 +29,18 @@ import { confirmDialog, createPanel, element, openConfirmDialog, setMessage } fr
 import { state } from "../state.js";
 import { t } from "../i18n.js";
 
-export async function renderBlockedSettings(account, session) {
+                                                                            
+                                                                  
+
+export async function renderBlockedSettings(account             , session              )                {
   const panel = createPanel(t("blocks.title"),
     t("blocks.description"));
   const list = element("div", "blocked-list");
   panel.append(list);
   account.append(panel);
-  let data;
+  let data                        ;
   try {
-    data = await api("/api/me/blocks");
+    data = await api                        ("/api/me/blocks");
   } catch {
     list.append(element("p", "empty-state", t("blocks.loadError")));
     return;
@@ -66,12 +69,12 @@ export async function renderBlockedSettings(account, session) {
 }
 
 // The fetch races renders; a stale answer must not clobber the current one.
-function versionCurrent(session) {
+function versionCurrent(session              )          {
   return Boolean(session && state.currentUser &&
     session.user.id === state.currentUser.id);
 }
 
-async function unblock(button) {
+async function unblock(button             )                {
   const userId = Number(button.dataset.userId);
   const username = button.dataset.username || t("blocks.thisMember");
   openConfirmDialog(
@@ -80,13 +83,13 @@ async function unblock(button) {
     "unblock",
     async () => {
       await api(`/api/users/${userId}/block`, { method: "DELETE" });
-      confirmDialog.close();
+      confirmDialog?.close();
       setMessage(t("blocks.unblocked", { username }));
-      await state.renderRoute(state.activeRoute);
+      await state.renderRoute?.(state.activeRoute);
     },
   );
 }
 
 export const ACTIONS = {
-  "unblock-user": (button) => unblock(button),
+  "unblock-user": (button             ) => unblock(button),
 };
