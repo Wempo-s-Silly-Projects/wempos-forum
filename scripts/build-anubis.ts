@@ -20,8 +20,8 @@
 
 // Builds stock Anubis for the Worker: "wine, but Go to Workers".
 //
-//   node scripts/build-anubis.mjs             build (deploys run this first)
-//   node scripts/build-anubis.mjs --optional  `pnpm dev`: without Go, write
+//   node scripts/build-anubis.ts             build (deploys run this first)
+//   node scripts/build-anubis.ts --optional  `pnpm dev`: without Go, write
 //                                             placeholders instead of failing
 //
 // It downloads upstream's own release source (the tarball with vendored
@@ -60,8 +60,8 @@ const OVERLAY = Object.freeze({
   "stores.go": "lib/store/all/all.go",
 });
 
-const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
-const go = (args, options = {}) => execFileSync("go", args, { stdio: ["ignore", "pipe", "inherit"], encoding: "utf8", ...options });
+const sha256 = (bytes: string | Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
+const go = (args: readonly string[], options: { cwd?: string; env?: NodeJS.ProcessEnv } = {}): string => execFileSync("go", args, { stdio: ["ignore", "pipe", "inherit"], encoding: "utf8", ...options });
 
 function hasGo() {
   try {

@@ -48,7 +48,7 @@ devices. These limits are stated in
 4. **Worker ↔ outbound internet.** Cloudflare Turnstile is retired
    (v5.80.0) and ALTCHA was removed (Dec 2026); the CAPTCHA is stock Anubis,
    compiled to WebAssembly and run in a Durable Object of the worker
-   (`scripts/build-anubis.mjs`, `api/core/anubis.ts`), which makes no
+   (`scripts/build-anubis.ts`, `api/core/anubis.ts`), which makes no
    outbound request. The worker's outbound requests are now: (a) `GET /api/link-preview`
    (`api/link-preview.ts`), only for a signed-in member who clicks "Show link
    preview"; it resolves the host over DNS-over-HTTPS at a fixed endpoint and

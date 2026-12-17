@@ -28,7 +28,7 @@ For the bigger picture read [docs/architecture.md](docs/architecture.md).
 | `public/js/vendor-cdn.js` | The pinned jsDelivr browser libraries (version + SRI hash + licence per file); `public/js/vendor/` is a git-ignored cache of them for tests, plus three self-hosted files. See [docs/vendor-libraries.md](docs/vendor-libraries.md). |
 | `public/locales/*.json` | 65 translation tables; `en.json` is the source. |
 | `public/styles.css`, `public/responsive.css` | All styling. |
-| `anubis/` | The CAPTCHA: stock Anubis's policy file and the three Go shim files `scripts/build-anubis.mjs` adds when it compiles upstream to WebAssembly (`anubis/build/`, git-ignored). The Worker's side is `api/core/anubis.ts`. |
+| `anubis/` | The CAPTCHA: stock Anubis's policy file and the three Go shim files `scripts/build-anubis.ts` adds when it compiles upstream to WebAssembly (`anubis/build/`, git-ignored). The Worker's side is `api/core/anubis.ts`. |
 | `migrations/` | Numbered D1 migrations, applied in order. Never edit one that has shipped; add a new one, numbered one above the highest file here. |
 | `tests/` | `node --test` suite, one file per feature or wave. Helpers live in `tests/helpers/`. |
 | `docs/` | Human docs. `docs/archive/drafts/` holds feature slates. `docs/sql/` holds one-off repair scripts (not migrations). |
@@ -121,7 +121,7 @@ pnpm dev           # http://localhost:8787, fully local, no Cloudflare login
   (`scripts/migrate-local.ts`; search is skipped when `wrangler.toml` has no
   `SEARCH_DB` binding). Rerun it after pulling new migrations.
 - `pnpm dev` builds stock Anubis to WebAssembly when Go is installed
-  (`scripts/build-anubis.mjs --optional`; without Go it writes placeholders
+  (`scripts/build-anubis.ts --optional`; without Go it writes placeholders
   and there is no CAPTCHA), then runs
   `wrangler dev --local --infer-origin-from-routes=false`. The
   Workers AI binding is remote-only, so it is unavailable locally; everything

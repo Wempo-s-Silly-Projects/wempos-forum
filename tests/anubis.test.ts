@@ -181,12 +181,12 @@ test("the Durable Object class is exported, and the policy is upstream's default
   assert.equal(typeof AnubisRuntime, "function");
   assert.match(read("wrangler.toml"), /^\[\[durable_objects\.bindings\]\]\nname = "ANUBIS"\nclass_name = "AnubisRuntime"$/m);
   assert.match(read("anubis/botPolicies.yaml"), /^ {2}DENY: 403$/m);
-  assert.match(read("scripts/build-anubis.mjs"), /^const VERSION = "[0-9.]+";\nconst SHA256 = "[0-9a-f]{64}";$/m, "upstream's release, pinned by checksum");
+  assert.match(read("scripts/build-anubis.ts"), /^const VERSION = "[0-9.]+";\nconst SHA256 = "[0-9a-f]{64}";$/m, "upstream's release, pinned by checksum");
 });
 
-// The real thing: upstream's program, compiled by scripts/build-anubis.mjs,
+// The real thing: upstream's program, compiled by scripts/build-anubis.ts,
 // answering through the bridge. Skipped where it has not been built (CI's
-// test job has no build step); `node scripts/build-anubis.mjs` builds it.
+// test job has no build step); `node scripts/build-anubis.ts` builds it.
 // It runs in a child process because a Go program never lets Node exit.
 const WASM = new URL("../anubis/build/anubis.wasm", import.meta.url);
 const built = existsSync(WASM) && statSync(WASM).size > 1_000_000;

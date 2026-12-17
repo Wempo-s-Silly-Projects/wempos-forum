@@ -32,7 +32,7 @@ captcha:
           - anubis/**/*
           - api/core/anubis.ts
           - api/core/captcha.ts
-          - scripts/build-anubis.mjs
+          - scripts/build-anubis.ts
 
 migrations:
   - changed-files:

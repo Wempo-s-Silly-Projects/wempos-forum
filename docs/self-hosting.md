@@ -106,7 +106,7 @@ a Durable Object). think Wine, but from Go to Workers. the forum doesn't
 reimplement any of it, there is nothing else to host, and it works on the
 Workers Free plan. rate limits are always on as well.
 
-`pnpm run deploy` builds it first (`scripts/build-anubis.mjs`), so **the
+`pnpm run deploy` builds it first (`scripts/build-anubis.ts`), so **the
 machine that deploys needs [Go](https://go.dev/dl/)** (Cloudflare's Workers
 builds has it). the script downloads upstream's release source, checks its
 SHA-256, and compiles it. no upstream file is edited; three small files in
@@ -171,7 +171,7 @@ how it works:
   runs with no CAPTCHA.
 
 **upgrading Anubis:** change `VERSION` and `SHA256` in
-`scripts/build-anubis.mjs`, copy the new release's `data/botPolicies.yaml`
+`scripts/build-anubis.ts`, copy the new release's `data/botPolicies.yaml`
 over `anubis/botPolicies.yaml` (keep the header and `DENY: 403`), and deploy.
 
 Anubis is free software by Xe Iaso / Techaro (MIT licence). the compiled

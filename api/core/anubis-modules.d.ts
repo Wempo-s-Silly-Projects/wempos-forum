@@ -19,7 +19,7 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // Types for the Anubis build outputs that api/core/anubis.ts imports.
-// scripts/build-anubis.mjs writes anubis/build/ (git-ignored), and wrangler
+// scripts/build-anubis.ts writes anubis/build/ (git-ignored), and wrangler
 // bundles .wasm as a compiled module and .yaml as text (wrangler.toml rules).
 
 declare module "*.wasm" {

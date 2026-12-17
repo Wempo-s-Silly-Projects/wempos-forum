@@ -20,7 +20,7 @@
 /migrations-search/             @ItsWempo
 
 # Deploy and release scripts (`pnpm run deploy` builds Anubis first)
-/scripts/build-anubis.mjs       @ItsWempo
+/scripts/build-anubis.ts       @ItsWempo
 /scripts/migrate-local.ts      @ItsWempo
 /scripts/release-notes.ts      @ItsWempo
 /scripts/vendor-fetch.ts       @ItsWempo

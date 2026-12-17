@@ -15,8 +15,8 @@
   "packageManager": "pnpm@12.29.0",
   "scripts": {
     "setup:local": "node scripts/setup-local.ts",
-    "dev": "node scripts/build-anubis.mjs --optional && wrangler dev --local --infer-origin-from-routes=false",
-    "deploy": "node scripts/build-anubis.mjs && wrangler deploy --keep-vars --var COMMIT_SHA:$(git rev-parse --short HEAD)",
+    "dev": "node scripts/build-anubis.ts --optional && wrangler dev --local --infer-origin-from-routes=false",
+    "deploy": "node scripts/build-anubis.ts && wrangler deploy --keep-vars --var COMMIT_SHA:$(git rev-parse --short HEAD)",
     "db:migrate:local": "node scripts/migrate-local.ts",
     "db:migrate:remote": "wrangler d1 migrations apply ${D1_DATABASE:-wempo-forum-data} --remote",
     "test": "node scripts/vendor-fetch.ts && node --test",
@@ -40,7 +40,7 @@
     "twemoji:build": "node scripts/emoji/build.ts",
     "forumfont:build": "node scripts/forum-font/build.ts",
     "emoji:data": "node scripts/emoji-data.ts",
-    "preview:beta": "node scripts/build-anubis.mjs && wrangler preview --env beta --var COMMIT_SHA:$(git rev-parse --short HEAD)"
+    "preview:beta": "node scripts/build-anubis.ts && wrangler preview --env beta --var COMMIT_SHA:$(git rev-parse --short HEAD)"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

@@ -10,7 +10,7 @@ brew "git"
 brew "node"
 brew "pnpm"
 
-# Optional: builds the Anubis CAPTCHA to WebAssembly (scripts/build-anubis.mjs)
+# Optional: builds the Anubis CAPTCHA to WebAssembly (scripts/build-anubis.ts)
 brew "go"
 
 # Optional: the licence check CI runs (`reuse lint`)

@@ -71,10 +71,11 @@ phase lands on `main` (beta) by itself and the tests stay green the whole way.
    the types). Each not-yet-typed file starts with `// @ts-nocheck` and is
    listed in `tests/typescript-nocheck-tests.json`; `TESTS_NOCHECK_CAP` in
    `tests/typescript-nocheck.test.ts` only goes down. Step 6b (done): every
-   script in `scripts/` is typed `.ts` with no `@ts-nocheck`, except
-   `scripts/build-anubis.mjs`, which `pnpm run deploy` runs on Workers
-   Builds and stays plain JS until that Node version is confirmed to strip
-   types. Scripts that need the vendor pins import `src/client/vendor-cdn.ts`.
+   script in `scripts/` is typed `.ts` with no `@ts-nocheck`, including
+   `scripts/build-anubis.ts`, which `pnpm run deploy` runs on Workers Builds
+   (Node 24.22.1 there, checked in the build logs 2026-12-17, strips types
+   natively). Scripts that need the vendor pins import
+   `src/client/vendor-cdn.ts`.
    Next: 6c types the tests, riskiest first (security and build/deploy
    checks).
 7. **Finish:** zero `@ts-nocheck`, type-aware lint rules, docs updated.

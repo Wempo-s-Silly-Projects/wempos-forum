@@ -22,7 +22,7 @@
 // and make it stock Anubis ... a go porter, wine but go to workers". The
 // forum no longer reimplements any of it. Upstream's own Go program
 // (TecharoHQ/anubis, MIT, (c) 2025 Xe Iaso; version pinned in
-// scripts/build-anubis.mjs) is compiled to WebAssembly from upstream's
+// scripts/build-anubis.ts) is compiled to WebAssembly from upstream's
 // release source and runs inside a Durable Object of this Worker, on the
 // free plan. It runs in the subrequest-authentication mode its docs describe
 // (TARGET=" "), and this Worker plays the part nginx plays in upstream's
@@ -294,7 +294,7 @@ export class AnubisRuntime {
   }
 
   async boot(): Promise<AnubisSend> {
-    // Built by scripts/build-anubis.mjs (git-ignored): upstream compiled to
+    // Built by scripts/build-anubis.ts (git-ignored): upstream compiled to
     // WebAssembly, and Go's JavaScript glue, which defines globalThis.Go.
     await import("../../anubis/build/wasm_exec.js");
     const [{ default: module }, { default: policy }] = await Promise.all([

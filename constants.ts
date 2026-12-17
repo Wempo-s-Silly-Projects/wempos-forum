@@ -101,7 +101,7 @@ export const SEARCH_USERS_SQL =
   "WHERE (instr(username_key, ?) > 0 OR instr(lower(bio), ?) > 0) ORDER BY username_key LIMIT 20";
 
 // The CAPTCHA (owner order, Dec 16): stock upstream Anubis, compiled to
-// WebAssembly (api/core/anubis.ts, scripts/build-anubis.mjs), is the only
+// WebAssembly (api/core/anubis.ts, scripts/build-anubis.ts), is the only
 // check; "off" is for local dev and self-hosting. Any other value (the retired "altcha"
 // included) means anubis.
 export const CAPTCHA_MODES = Object.freeze({ ANUBIS: "anubis", OFF: "off" });
