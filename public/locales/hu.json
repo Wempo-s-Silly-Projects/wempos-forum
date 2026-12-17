@@ -956,6 +956,7 @@
   "security.passkeySignIn": "Bejelentkezés azonosítókulccsal",
   "security.passkeyUnsupported": "Ez a böngésző nem tud azonosítókulcsot használni.",
   "security.passkeysIntro": "Jelentkezz be az eszközöd képernyőzárával vagy biztonsági kulccsal jelszó helyett.",
+  "security.passkeysResetNote": "Figyelem: a jelszó módosítása vagy a mindenhonnan való kijelentkezés törli az összes azonosítókulcsodat, így utána újra hozzá kell adnod őket.",
   "security.passkeysTitle": "Azonosítókulcsok",
   "security.qrLabel": "QR-kód a hitelesítő alkalmazásodhoz",
   "security.strength0": "Nagyon gyenge",

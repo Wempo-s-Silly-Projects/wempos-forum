@@ -956,6 +956,7 @@
   "security.passkeySignIn": "Logga in med en nyckel",
   "security.passkeyUnsupported": "Den här webbläsaren kan inte använda nycklar.",
   "security.passkeysIntro": "Logga in med enhetens skärmlås eller en säkerhetsnyckel i stället för ett lösenord.",
+  "security.passkeysResetNote": "Obs: att byta lösenord eller logga ut överallt tar bort alla dina nycklar, så du behöver lägga till dem igen efteråt.",
   "security.passkeysTitle": "Nycklar",
   "security.qrLabel": "QR-kod för din autentiseringsapp",
   "security.strength0": "Mycket svagt",

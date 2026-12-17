@@ -956,6 +956,7 @@
   "security.passkeySignIn": "パスキーでサインイン",
   "security.passkeyUnsupported": "このブラウザではパスキーを使えません。",
   "security.passkeysIntro": "パスワードの代わりに、デバイスの画面ロックやセキュリティキーでサインインできます。",
+  "security.passkeysResetNote": "ご注意: パスワードを変更するか、すべての場所からサインアウトすると、パスキーはすべて削除されます。その後、もう一度追加してください。",
   "security.passkeysTitle": "パスキー",
   "security.qrLabel": "認証アプリ用のQRコード",
   "security.strength0": "非常に弱い",

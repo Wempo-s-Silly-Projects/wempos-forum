@@ -36,6 +36,7 @@ import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson, requiredText } from "./core/http.ts";
 import { verifyPassword } from "./core/passwords.ts";
 import { userByUsernameKey } from "./core/shapers.ts";
+import { codeAnswer, verifyCodeAnswer } from "./twofa.ts";
 // Timing-equalizer dummies for the username-or-password mismatch case,
 // mirroring session.mjs's login flow (a missing account still pays the full
 // PBKDF2 cost so response timing never reveals whether the name exists).
@@ -201,9 +202,10 @@ async function handleBanAppealRoute(request, env, url, path, method) {
   if (password.length < 1 || password.length > 128) {
     throw new HttpError(400, "type the account's password to appeal.");
   }
-  // Login-tier limit keyed by the claimed account, checked BEFORE the password
-  // work (review finding): a brute-forcer pays the binding before any PBKDF2.
-  await rateLimit(request, env, "appeal", "account:" + username.toLowerCase());
+  // The LOGIN counter for this account, checked BEFORE the password work: a
+  // guess here and a guess at sign-in spend the same budget, so the appeal
+  // form is no second password oracle (security audit 2026-12-17).
+  await rateLimit(request, env, "login", "account:" + username.toLowerCase());
   const appealText = applyWordFilter(
     requiredText(body.body, "appeal", MAX_APPEAL_BODY_CHARS),
     filterWords(env),
@@ -215,13 +217,32 @@ async function handleBanAppealRoute(request, env, url, path, method) {
     user ? user.password_hash : DUMMY_HASH,
     env.PASSWORD_PEPPER,
   );
-  if (!user || !valid) throw new HttpError(401, "that username or password isn't right.");
+  const wrong = new HttpError(401, "that username or password isn't right.");
+  if (!user || !valid) throw wrong;
   const now = nowSeconds();
   const ban = await db.prepare(
     "SELECT id, case_id FROM bans WHERE user_id = ? AND revoked_at IS NULL " +
       "AND (expires_at IS NULL OR expires_at > ?) ORDER BY id DESC LIMIT 1",
   ).bind(user.id, now).first();
-  if (!ban) throw new HttpError(400, "that account doesn't have an active ban to appeal.");
+  // No active ban answers exactly like a wrong password, so this route can't
+  // tell a right password from a wrong one.
+  if (!ban) throw wrong;
+  // Two-factor, as at sign-in: a 2FA account also proves the second factor
+  // (authenticator code or an unburned backup code) before its one appeal.
+  const totp = await db.prepare(
+    "SELECT u.totp_secret, a.algorithm FROM users u LEFT JOIN totp_algorithms a ON a.user_id = u.id " +
+      "WHERE u.id = ? AND u.totp_enabled = 1 AND u.totp_secret IS NOT NULL LIMIT 1",
+  ).bind(user.id).first();
+  if (totp) {
+    const code = codeAnswer(body.code);
+    const needCode = "type the 6-digit code from your authenticator app, or a backup code.";
+    if (!code) throw new HttpError(401, needCode, {}, { error: needCode, totpRequired: true });
+    if (!(await verifyCodeAnswer(db, user.id, totp.totp_secret, code, totp.algorithm))) {
+      throw new HttpError(401, "that code isn't right, so nothing was changed.", {}, {
+        error: "that code isn't right, so nothing was changed.", totpRequired: true,
+      });
+    }
+  }
   // One appeal per ban, and one per case: a case amended away from a ban and
   // back has a new ban row but is still the same case.
   const existing = await db.prepare(

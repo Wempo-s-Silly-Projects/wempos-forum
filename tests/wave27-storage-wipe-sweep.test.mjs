@@ -49,6 +49,7 @@ const DEVICE_PREF_FILES = new Map([
   ["welcome-banner.js", "which welcome banner text this browser dismissed (guests dismiss it too; no account data; Discourse-parity D11)"],
   ["appearance-reset.js", "corners, text size and tab-title count back to defaults (wave 5.7)"],
   ["global-keys.js", "single-key shortcuts on/off (Batch J)"],
+  ["sso.js", "a 10-minute 'this tab started Accounts sign-in' mark (sessionStorage, set before anyone is signed in; login-CSRF guard, no account data)"],
   ["api.js", "Anubis reload-guard timestamp in sessionStorage (tab-scoped, no account data; v5.84)"],
   ["fun/saturday-fools.js", "the local date the Saturday Fools banner was closed (hides the note only; no account data; v5.86)"],
 ]);

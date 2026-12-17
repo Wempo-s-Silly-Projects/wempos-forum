@@ -31,9 +31,9 @@ const UNIFONT = "https://ftp.gnu.org/gnu/unifont/unifont-18.0.02";
 
 // Pinned inputs. The build refuses a file whose sha256 doesn't match.
 export const UCD_FILES = Object.freeze({
-  "UnicodeData.txt": `${UCD}/UnicodeData.txt`,
-  "Blocks.txt": `${UCD}/Blocks.txt`,
-  "DerivedCoreProperties.txt": `${UCD}/DerivedCoreProperties.txt`,
+  "UnicodeData.txt": { url: `${UCD}/UnicodeData.txt`, sha256: "0736451de439ae7baf1425136617da495e09ee5afbe6e394374db7009ea08950" },
+  "Blocks.txt": { url: `${UCD}/Blocks.txt`, sha256: "a58f8d322f3c5e254f9f97b1cbf76a454a7e02de6ac35619a5e4f27aaabfd553" },
+  "DerivedCoreProperties.txt": { url: `${UCD}/DerivedCoreProperties.txt`, sha256: "09c928886a178fcafd93c29e4bd59073a058e5a100b716d425cb563ab50f68c9" },
 });
 
 export const SOURCES = Object.freeze({

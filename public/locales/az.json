@@ -956,6 +956,7 @@
   "security.passkeySignIn": "Giriş açarı ilə daxil ol",
   "security.passkeyUnsupported": "Bu brauzer giriş açarlarından istifadə edə bilmir.",
   "security.passkeysIntro": "Parol əvəzinə cihazınızın ekran kilidi və ya təhlükəsizlik açarı ilə daxil olun.",
+  "security.passkeysResetNote": "Diqqət: parolu dəyişmək və ya hər yerdən çıxmaq bütün açar keçidlərinizi silir, ona görə sonra onları yenidən əlavə etməli olacaqsınız.",
   "security.passkeysTitle": "Giriş açarları",
   "security.qrLabel": "Autentifikasiya tətbiqiniz üçün QR kod",
   "security.strength0": "Çox zəif",

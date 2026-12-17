@@ -181,3 +181,28 @@ test("desk panel: lists codes, shows a new code once as text, revokes", async ()
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.ok(calls.some((entry) => entry[0] === "DELETE" && entry[1].endsWith("a".repeat(64))));
 });
+
+// Security audit #19: a code stops working once its issuer is no longer an
+// admin, or is banned; the desk shows who made each code.
+test("codes die with their issuer's admin role or a ban", async () => {
+  const { env, owner, staff } = await setup();
+  const demoted = await makeCode(env, staff, { uses: 5 });
+  assert.equal(demoted.status, 201);
+  const banned = await person(env, "moderator");
+  const bannedCode = await makeCode(env, banned, { uses: 5 });
+  assert.equal(bannedCode.status, 201);
+  const kept = await makeCode(env, owner, { uses: 5 });
+
+  const before = await (await listCodes(env, owner)).json();
+  assert.equal(before.codes.length, 3);
+  assert.ok(before.codes.every((code) => typeof code.by === "string" && code.by.length > 0));
+
+  env.__sqlite.prepare("UPDATE users SET role = 'member' WHERE id = ?").run(staff.id);
+  seedBan(env.__sqlite, banned.id);
+
+  assert.notEqual((await register(env, "iodemoted1", (await demoted.json()).code)).status, 201);
+  assert.notEqual((await register(env, "iobanned1", (await bannedCode.json()).code)).status, 201);
+  assert.equal((await register(env, "iokept1", (await kept.json()).code)).status, 201);
+  const after = await (await listCodes(env, owner)).json();
+  assert.equal(after.codes.length, 1, "only the owner's code is still live");
+});

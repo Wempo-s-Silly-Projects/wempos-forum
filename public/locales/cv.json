@@ -956,6 +956,7 @@
   "security.passkeySignIn": "Кӗмелли уҫӑпа кӗресси",
   "security.passkeyUnsupported": "Ку браузер кӗмелли уҫӑсемпе усӑ кураймасть.",
   "security.passkeysIntro": "Пароль вырӑнне хатӗрӗн экран питӗрӗвӗпе е хӑрушсӑрлӑх уҫҫипе кӗрӗр.",
+  "security.passkeysResetNote": "Асӑрхӑр: пароле улӑштарни е пур ҫӗртен тухни санӑн пур passkey-сене те хурать, ҫавӑнпа кайран вӗсене ҫӗнӗрен хушма тивет.",
   "security.passkeysTitle": "Кӗмелли уҫӑсем",
   "security.qrLabel": "Аутентификаци приложенийӗ валли QR-код",
   "security.strength0": "Питӗ хавшак",

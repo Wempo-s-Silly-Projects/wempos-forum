@@ -34,7 +34,7 @@ import { clearAllMutes } from "../public/js/chat-mutes.js";
 import { clearAllDrafts } from "../public/js/drafts.js";
 import { clearAllRecents } from "../public/js/gallery-picks.js";
 import { clearAllNewcomer } from "../public/js/newcomer.js";
-import { redeemReturnTicket } from "../public/js/sso.js";
+import { markSsoStarted, redeemReturnTicket } from "../public/js/sso.js";
 
 const DEVICE_PREFS = {
   "forum-theme": "dark",
@@ -84,8 +84,11 @@ test("a failed or timed-out SSO redeem (and a failed session probe) never touche
   const win = {
     location: { search: "?wt=" + "a".repeat(64), pathname: "/", hash: "", origin: "https://wempos-forum.com" },
     history: { replaceState() {} },
+    // The tab's own SSO mark lives in sessionStorage, apart from the device prefs.
+    sessionStorage: spyStorage({}),
   };
   for (const failure of [new TypeError("Failed to fetch"), Object.assign(new Error("Ticket expired."), { status: 401 }), new DOMException("aborted", "AbortError")]) {
+    markSsoStarted(win);
     const api = async () => { throw failure; };
     const stopped = await redeemReturnTicket(win, api, { onRefused() {}, onBanned() {}, setCsrfToken() {} });
     assert.equal(stopped, true, "the refusal stops the boot into its card");

@@ -956,6 +956,7 @@
   "security.passkeySignIn": "Logg på med en tilgangsnøkkel",
   "security.passkeyUnsupported": "Denne nettleseren kan ikke bruke tilgangsnøkler.",
   "security.passkeysIntro": "Logg på med skjermlåsen på enheten din eller en sikkerhetsnøkkel i stedet for et passord.",
+  "security.passkeysResetNote": "Obs: å endre passordet eller logge ut overalt fjerner alle tilgangsnøklene dine, så du må legge dem til på nytt etterpå.",
   "security.passkeysTitle": "Tilgangsnøkler",
   "security.qrLabel": "QR-kode for autentiseringsappen din",
   "security.strength0": "Svært svakt",

@@ -956,6 +956,7 @@
   "security.passkeySignIn": "پاس کی سے سائن ان کریں",
   "security.passkeyUnsupported": "یہ براؤزر پاس کیز استعمال نہیں کر سکتا۔",
   "security.passkeysIntro": "پاس ورڈ کے بجائے اپنے آلے کے اسکرین لاک یا سیکیورٹی کی سے سائن ان کریں۔",
+  "security.passkeysResetNote": "دھیان دیں: پاس ورڈ بدلنے یا ہر جگہ سے سائن آؤٹ کرنے سے آپ کی تمام پاس کیز ہٹ جاتی ہیں، اس لیے بعد میں انہیں دوبارہ شامل کرنا ہوگا۔",
   "security.passkeysTitle": "پاس کیز",
   "security.qrLabel": "آپ کی تصدیقی ایپ کے لیے QR کوڈ",
   "security.strength0": "بہت کمزور",

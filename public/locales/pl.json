@@ -956,6 +956,7 @@
   "security.passkeySignIn": "Zaloguj się kluczem dostępu",
   "security.passkeyUnsupported": "Ta przeglądarka nie obsługuje kluczy dostępu.",
   "security.passkeysIntro": "Loguj się blokadą ekranu urządzenia lub kluczem bezpieczeństwa zamiast hasłem.",
+  "security.passkeysResetNote": "Uwaga: zmiana hasła lub wylogowanie się wszędzie usuwa wszystkie Twoje klucze dostępu, więc potem trzeba będzie dodać je ponownie.",
   "security.passkeysTitle": "Klucze dostępu",
   "security.qrLabel": "Kod QR dla Twojej aplikacji uwierzytelniającej",
   "security.strength0": "Bardzo słabe",

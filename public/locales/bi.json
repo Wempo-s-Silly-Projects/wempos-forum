@@ -956,6 +956,7 @@
   "security.passkeySignIn": "Saen in wetem paski",
   "security.passkeyUnsupported": "Brausa ia i no save yusum paski.",
   "security.passkeysIntro": "Saen in wetem skrin lok blong divaes blong yu o wan sekiuriti ki, i no paswod.",
+  "security.passkeysResetNote": "Lukaot: sapos yu jenisim paswod blong yu o yu saen aot long evri ples, olgeta paskii blong yu bambae oli lus, ale yu mas putum olgeta bakegen afta.",
   "security.passkeysTitle": "Paskis",
   "security.qrLabel": "QR kod blong app we i jekem yu",
   "security.strength0": "Wik tumas",

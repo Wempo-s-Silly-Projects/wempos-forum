@@ -956,6 +956,7 @@
   "security.passkeySignIn": "Ensaluti per pasŝlosilo",
   "security.passkeyUnsupported": "Ĉi tiu retumilo ne povas uzi pasŝlosilojn.",
   "security.passkeysIntro": "Ensalutu per la ekranŝlosilo de via aparato aŭ sekureca ŝlosilo anstataŭ pasvorto.",
+  "security.passkeysResetNote": "Atentu: ŝanĝi vian pasvorton aŭ elsaluti ĉie forigas ĉiujn viajn ŝlosilojn, do vi devos aldoni ilin denove poste.",
   "security.passkeysTitle": "Pasŝlosiloj",
   "security.qrLabel": "QR-kodo por via aŭtentiga aplikaĵo",
   "security.strength0": "Tre malforta",

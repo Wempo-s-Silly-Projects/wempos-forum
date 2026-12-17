@@ -956,6 +956,7 @@
   "security.passkeySignIn": "sign in with a passkey",
   "security.passkeyUnsupported": "this browser can't use passkeys :(",
   "security.passkeysIntro": "sign in with your device's screen lock or a security key instead of a password.",
+  "security.passkeysResetNote": "heads up: changing your password or signing out everywhere removes all your passkeys, so you'll add them again after.",
   "security.passkeysTitle": "passkeys",
   "security.qrLabel": "QR code for your authenticator app",
   "security.strength0": "very weak",

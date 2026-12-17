@@ -105,7 +105,7 @@ import { rememberExecutionContext } from "./api/search-index.ts";
 import { gateModulePath, offClientModuleIds, optInClientModuleIds } from "./api/core/modules.ts";
 import { publicSettings } from "./api/core/site-settings.ts";
 import {
-  GUEST_ROUTES, loginGate, loginRequiredAgentResponse, requireLoginForApi, settingsForVisitor,
+  GUEST_ROUTES, loginGate, loginRequiredAgentResponse, privateWhenLoginRequired, requireLoginForApi, settingsForVisitor,
 } from "./api/core/login-required.ts";
 import { attributeEscape, withPageHead } from "./api/seo.ts";
 import { accountsOrigin, configuredOrigin } from "./api/core/site.ts";
@@ -252,7 +252,10 @@ async function maintenanceApiResponse(request, env, path) {
   if (MAINTENANCE_API_EXEMPT.has(path) || !(await maintenanceEnabled(env))) return null;
   let session = null;
   try { session = await readSession(request, env); } catch { /* fail closed for this request */ }
-  if (["owner", "admin"].includes(session?.user?.role)) return null;
+  // Owner only, the same rule as maintenance sign-in
+  // (assertMaintenanceLoginAllowed): an admin's existing session gets the
+  // maintenance answer too (security audit 2026-12-17).
+  if (session?.user?.role === "owner") return null;
   if (MAINTENANCE_AUTH_EXEMPT.has(path) || (path === "/api/session" && !session?.user)) return null;
   return json(
     { error: "the forum is temporarily unavailable for maintenance", code: "maintenance_mode" },
@@ -269,7 +272,10 @@ async function maintenancePublicResponse(request, env, path) {
   if (!isAgentSurface || !(await maintenanceEnabled(env))) return null;
   let session = null;
   try { session = await readSession(request, env); } catch { /* fail closed for this request */ }
-  if (["owner", "admin"].includes(session?.user?.role)) return null;
+  // Owner only, the same rule as maintenance sign-in
+  // (assertMaintenanceLoginAllowed): an admin's existing session gets the
+  // maintenance answer too (security audit 2026-12-17).
+  if (session?.user?.role === "owner") return null;
   return json(
     { error: "the forum is temporarily unavailable for maintenance", code: "maintenance_mode" },
     503,
@@ -435,7 +441,7 @@ export default {
         const refused = await anubisCheck(request, env);
         if (refused) return refused;
         await requireLoginForApi(request, env, url.pathname);
-        return await routeApi(request, env, ctx);
+        return await privateWhenLoginRequired(await routeApi(request, env, ctx), request, env);
       } catch (error) {
         return codedErrorReply(error, "forum request failed:");
       }
@@ -462,9 +468,9 @@ export default {
     }
     try {
       const feed = await handleFeeds(request, env, url.pathname);
-      if (feed) return feed;
+      if (feed) return await privateWhenLoginRequired(feed, request, env);
       const discovery = await handleDiscovery(request, env, url.pathname);
-      if (discovery) return discovery;
+      if (discovery) return await privateWhenLoginRequired(discovery, request, env);
     } catch (error) {
       return errorReply(error, "discovery request failed:");
     }

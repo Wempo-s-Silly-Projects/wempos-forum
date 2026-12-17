@@ -956,6 +956,7 @@
   "security.passkeySignIn": "Dentrar con una clau d'acceso",
   "security.passkeyUnsupported": "Iste navegador no puede fer servir claus d'acceso.",
   "security.passkeysIntro": "Dentra con o bloqueyo de pantalla d'o tuyo dispositivo u una clau de seguranza en cuenta d'una clau.",
+  "security.passkeysResetNote": "Ten cuenta: si cambias a tuya clau u salles de totas partes, se borran todas as tuyas claus d'acceso, asinas que habrás de tornar a adhibir-las.",
   "security.passkeysTitle": "Claus d'acceso",
   "security.qrLabel": "Codigo QR ta la tuya aplicación d'autenticación",
   "security.strength0": "Muit feble",

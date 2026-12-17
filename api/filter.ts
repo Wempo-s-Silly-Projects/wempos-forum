@@ -265,6 +265,73 @@ function hasCatastrophicQuantifiers(pattern) {
   return false;
 }
 
+// Overlapping alternation (security audit): a quantified group whose branches
+// can match the same text — (a|ab)+, (\w|\d)+ — backtracks exponentially with
+// no inner quantifier at all. A quantified alternation passes only when every
+// branch is one distinct plain character, like the (u|c)+ the docs show.
+function hasOverlappingQuantifiedAlternation(pattern) {
+  const groups = [];
+  for (let i = 0; i < pattern.length; i++) {
+    const ch = pattern[i];
+    if (ch === "\\") { i += 1; continue; }
+    if (ch === "[") {
+      i += 1;
+      while (i < pattern.length && pattern[i] !== "]") {
+        if (pattern[i] === "\\") i += 1;
+        i += 1;
+      }
+      continue;
+    }
+    if (ch === "(") { groups.push({ start: i + 1, depth: groups.length }); continue; }
+    if (ch === ")" && groups.length > 0) {
+      const group = groups.pop();
+      const rest = pattern.slice(i + 1);
+      const quantified = rest[0] === "+" || rest[0] === "*" || /^\{[0-9]+,\}/.test(rest);
+      if (!quantified) continue;
+      const branches = topLevelBranches(pattern.slice(group.start, i).replace(/^\?(?::|=|!|<=|<!|<[A-Za-z_][A-Za-z0-9_]*>)/, ""));
+      if (branches.length < 2) continue;
+      const single = branches.every((branch) => /^[^\\.[\]()|?*+{}^$]$/u.test(branch));
+      if (!single || new Set(branches.map((branch) => branch.toLowerCase())).size !== branches.length) return true;
+    }
+  }
+  return false;
+}
+
+function topLevelBranches(body) {
+  const branches = [];
+  let depth = 0;
+  let current = "";
+  for (let i = 0; i < body.length; i++) {
+    const ch = body[i];
+    if (ch === "\\") { current += ch + (body[i + 1] ?? ""); i += 1; continue; }
+    if (ch === "[") {
+      let end = i + 1;
+      while (end < body.length && body[end] !== "]") end += body[end] === "\\" ? 2 : 1;
+      current += body.slice(i, end + 1);
+      i = end;
+      continue;
+    }
+    if (ch === "(") depth += 1;
+    if (ch === ")") depth -= 1;
+    if (ch === "|" && depth === 0) { branches.push(current); current = ""; continue; }
+    current += ch;
+  }
+  branches.push(current);
+  return branches;
+}
+
+// Polynomial runs (security audit): every extra unbounded quantifier on a
+// wide atom (., \w \W \d \D \S, a negated class) multiplies the work on a
+// failed match, so at most MAX_WIDE_QUANTIFIERS of them; and the same atom
+// quantified twice in a row (\s*\s*, a+a+) is refused outright.
+const MAX_WIDE_QUANTIFIERS = 2;
+const WIDE_QUANTIFIED = /(?:\.|\\[wWdDS]|\[\^(?:\\.|[^\]])*\])(?:[+*]|\{[0-9]+,\})/g;
+const REPEATED_QUANTIFIED = /(\\.|\.|\[(?:\\.|[^\]])*\]|[^\\()[\]|?*+{}^$])[+*]\1[+*]/u;
+
+function hasPolynomialRun(pattern) {
+  return (pattern.match(WIDE_QUANTIFIED) || []).length > MAX_WIDE_QUANTIFIERS || REPEATED_QUANTIFIED.test(pattern);
+}
+
 function unboundedQuantifierCount(pattern) {
   return (pattern.match(/[+*]|\{[0-9]+,\}/g) || []).length;
 }
@@ -275,6 +342,13 @@ function forceUnicodeAstral(pattern) {
   return braced !== pattern ? { pattern: braced, astral: true } : { pattern, astral: false };
 }
 
+// isPatternTooSlow(pattern) -> true when any complexity guard refuses it.
+export function isPatternTooSlow(pattern) {
+  return hasCatastrophicQuantifiers(pattern) ||
+    unboundedQuantifierCount(pattern) > MAX_PATTERN_QUANTIFIERS ||
+    hasOverlappingQuantifiedAlternation(pattern) || hasPolynomialRun(pattern);
+}
+
 function compilePatternRegex(body, ownerFlags) {
   try {
     let flags = (ownerFlags || "").replace(/g/g, "");
@@ -283,8 +357,7 @@ function compilePatternRegex(body, ownerFlags) {
     if (astral && !flags.includes("u")) flags += "u";
     // Complexity guards (see the block comment above them): a refused pattern
     // returns null so the entry degrades to its literal form below.
-    if (hasCatastrophicQuantifiers(pattern)) return null;
-    if (unboundedQuantifierCount(pattern) > MAX_PATTERN_QUANTIFIERS) return null;
+    if (isPatternTooSlow(pattern)) return null;
     return new RegExp(pattern, flags + "g");
   } catch {
     return null;

@@ -68,6 +68,9 @@ export function createInviteCodesPanel(document, request = api, origin = globalT
       const item = node(document, "li");
       const date = new Date(code.expiresAt).toLocaleDateString();
       item.append(node(document, "span", t("inviteCodes.row", { left: code.left, date })));
+      // Who made it (a username, not prose): codes stop when that person
+      // stops being an admin, so it helps to know whose they are.
+      if (code.by) item.append(" ", node(document, "span", "@" + code.by, "muted"));
       const revoke = node(document, "button", t("inviteCodes.revoke"), "button-link");
       revoke.type = "button";
       revoke.dataset.codeId = code.id;

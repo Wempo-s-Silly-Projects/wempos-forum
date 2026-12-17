@@ -956,6 +956,7 @@
   "security.passkeySignIn": "Kevreañ gant un alc'hwez tremen",
   "security.passkeyUnsupported": "N'hall ket ar merdeer-mañ implijout alc'hwezioù tremen.",
   "security.passkeysIntro": "Kevreit gant prenn skramm ho trevnad pe un alc'hwez surentez e-lec'h ur ger-tremen.",
+  "security.passkeysResetNote": "Diwallit: cheñch ho ker-tremen pe digevreañ e pep lec'h a zilam hoc'h holl alc'hwezioù-tremen, ret e vo deoc'h o ouzhpennañ en-dro goude.",
   "security.passkeysTitle": "Alc'hwezioù tremen",
   "security.qrLabel": "Kod QR evit hoc'h arload dilesadur",
   "security.strength0": "Gwan-tre",

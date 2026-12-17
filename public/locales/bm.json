@@ -956,6 +956,7 @@
   "security.passkeySignIn": "Don ni donni kile ye",
   "security.passkeyUnsupported": "Nin wɛbu yɔrɔ tɛ se ka donni kilew labaara.",
   "security.passkeysIntro": "Donn'i ka minɛn ɲɛkɔrɔ datugulan walima lakanani kile ye, gundodaɲɛ nɔ na.",
+  "security.passkeysResetNote": "Hakili to a la: ni i ye i ka gundodaɲɛ yɛlɛma walima ka bɔ yɔrɔ bɛɛ la, i ka passkey bɛɛ bɛ bɔ yen, o la i ka kan k'u fara a kan tugun o kɔfɛ.",
   "security.passkeysTitle": "Donni kilew",
   "security.qrLabel": "QR kodi i ka lajɛli porogaramu kama",
   "security.strength0": "A barika dɔgɔ kosɛbɛ",

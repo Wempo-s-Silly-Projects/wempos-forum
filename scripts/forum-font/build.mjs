@@ -46,10 +46,12 @@ const SLICE = 2500; // max characters per fallback slice
 // Uses the cached copy when it has one. A fresh download is checked against
 // its pinned sha256 before it is cached, so a bad one never sticks around.
 async function download(name, url, sha256) {
+  // No pin, no download: every input is checked, never just the fonts.
+  if (!/^[0-9a-f]{64}$/.test(sha256 ?? "")) throw new Error(`${name}: no sha256 pin in data.mjs`);
   const file = path.join(CACHE, name);
   const check = (bytes) => {
     const got = createHash("sha256").update(bytes).digest("hex");
-    if (sha256 && got !== sha256) throw new Error(`${name}: sha256 ${got}, pinned ${sha256}`);
+    if (got !== sha256) throw new Error(`${name}: sha256 ${got}, pinned ${sha256}`);
     return bytes;
   };
   try {
@@ -109,7 +111,7 @@ const fontFace = ({ family, file, cps, weight = 400, style = "normal", ranges })
 async function main() {
   await mkdir(CACHE, { recursive: true });
   const ucd = {};
-  for (const [name, url] of Object.entries(UCD_FILES)) ucd[name] = (await download(name, url)).bytes.toString("utf8");
+  for (const [name, { url, sha256 }] of Object.entries(UCD_FILES)) ucd[name] = (await download(name, url, sha256)).bytes.toString("utf8");
   const src = {};
   for (const [key, { url, sha256 }] of Object.entries(SOURCES)) src[key] = (await download(path.basename(url), url, sha256)).file;
 

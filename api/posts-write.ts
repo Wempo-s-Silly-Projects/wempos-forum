@@ -48,7 +48,7 @@ import { assertEditWindow, tryQuietEdit } from "./core/edit-rules.ts";
 import { canViewPost } from "./core/visibility.ts";
 import { syncSearchPosts } from "./search-index.ts";
 import { scheduleWemposClaude } from "./wemposclaude.ts";
-import { scheduleWemposClaudeAutoModReview } from "./automod.ts";
+import { scheduleAutoModReviewAfterEdit, scheduleWemposClaudeAutoModReview } from "./automod.ts";
 import { scheduleClefSort } from "./ai/clef-sorter.ts";
 import { scheduleScreenPost } from "./screened-urls.ts";
 import { scheduleAutoNotice } from "./post-notices.ts";
@@ -426,6 +426,7 @@ export async function handlePostEditRoute(request, env, url, path, method) {
     if (await tryQuietEdit(env, request, post, session.user.id, message)) {
       syncSearchPosts(env, request, [postId]);
       scheduleScreenPost(env, request, { postId, body: message });
+      scheduleAutoModReviewAfterEdit(env, request, postId, session.user.id);
       return json({ id: postId, editedAt: post.edited_at ? new Date(Number(post.edited_at) * 1000).toISOString() : null });
     }
     const editedAt = nowSeconds();
@@ -450,6 +451,7 @@ export async function handlePostEditRoute(request, env, url, path, method) {
     if (Number(results[1]?.meta?.changes) !== 1) throw new HttpError(404, "couldn't find that post.");
     syncSearchPosts(env, request, [postId]);
     scheduleScreenPost(env, request, { postId, body: message });
+    scheduleAutoModReviewAfterEdit(env, request, postId, session.user.id);
     return json({ id: postId, editedAt: new Date(editedAt * 1000).toISOString() });
   }
   return null;

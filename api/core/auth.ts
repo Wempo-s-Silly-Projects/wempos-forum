@@ -111,17 +111,11 @@ function setCookie(request, token, maxAge = SESSION_TTL_SECONDS) {
 }
 
 export async function readSession(request, env) {
-  // __Host- wave: the prefixed name is read first; the legacy bare name is
-  // accepted for one transitional window, and a legacy hit that resolves a
-  // live row self-migrates — migrateCookies re-issues the SAME token under
-  // the prefixed name plus clears the legacy cookie, no session rewrite.
-  // The fallback comes out on the named cleanup row once legacy reads stop.
-  let token = cookieValue(request, "__Host-wempo_session");
-  let legacyCookie = false;
-  if (!token) {
-    token = cookieValue(request, "wempo_session");
-    legacyCookie = Boolean(token);
-  }
+  // Only the __Host- cookie counts. The old bare wempo_session fallback is
+  // gone (security audit 2026-12-17): a sibling subdomain can set a bare
+  // cookie, so honouring it let one plant a session (login CSRF). __Host-
+  // cookies can only come from this exact origin.
+  const token = cookieValue(request, "__Host-wempo_session");
   if (!token || !/^[A-Za-z0-9_-]{40,50}$/.test(token)) return null;
   const tokenHash = await sha256Hex(token);
   const row = await env.FORUM_DB.prepare(
@@ -151,14 +145,7 @@ export async function readSession(request, env) {
       joinedAt: row.created_at ? new Date(Number(row.created_at) * 1000).toISOString() : null,
     };
   }
-  const session = { tokenHash: row.token_hash, csrfToken: row.csrf_token, expiresAt: Number(row.expires_at), user };
-  if (legacyCookie) {
-    session.migrateCookies = [
-      sessionCookie("__Host-wempo_session", token, Math.max(Number(row.expires_at) - nowSeconds(), 0)),
-      sessionCookie("wempo_session", "", 0),
-    ];
-  }
-  return session;
+  return { tokenHash: row.token_hash, csrfToken: row.csrf_token, expiresAt: Number(row.expires_at), user };
 }
 
 export async function createSession(request, env, userId = null, oldTokenHash = null, requireUnbanned = false) {

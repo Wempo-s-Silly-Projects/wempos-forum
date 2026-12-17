@@ -380,8 +380,14 @@ function decodeValue(entry, raw) {
   }
 }
 
-// The owner's stored rows, decoded. A failed read (or no D1) logs and falls
-// back to the defaults, like the modules do.
+// Access switches that must not quietly open up when D1 hiccups: a failed
+// read treats them as on (a guest sees the sign-in page for a moment rather
+// than the whole forum).
+export const FAIL_CLOSED_ON_READ_ERROR = Object.freeze({ login_required: true, invite_only: true });
+
+// The owner's stored rows, decoded. A failed read logs and falls back to the
+// defaults, like the modules do, except the access switches above, which
+// fail closed. No D1 at all (tests, health probes) is plain defaults.
 export async function readSettingRows(env) {
   const rows = new Map();
   if (!env?.FORUM_DB) return rows;
@@ -395,7 +401,8 @@ export async function readSettingRows(env) {
       if (value !== undefined) rows.set(entry.key, value);
     }
   } catch (error) {
-    console.error("Could not read the site settings; using the defaults:", error);
+    console.error("Could not read the site settings; using the defaults (access switches closed):", error);
+    for (const [key, value] of Object.entries(FAIL_CLOSED_ON_READ_ERROR)) rows.set(key, value);
   }
   return rows;
 }

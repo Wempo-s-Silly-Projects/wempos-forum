@@ -956,6 +956,7 @@
   "security.passkeySignIn": "使用通行金鑰登入",
   "security.passkeyUnsupported": "此瀏覽器無法使用通行金鑰。",
   "security.passkeysIntro": "使用裝置的螢幕鎖定或安全金鑰登入，不必輸入密碼。",
+  "security.passkeysResetNote": "注意：變更密碼或在所有裝置上登出會刪除你所有的密碼金鑰，之後需要重新新增。",
   "security.passkeysTitle": "通行金鑰",
   "security.qrLabel": "用於驗證器應用程式的 QR 碼",
   "security.strength0": "非常弱",

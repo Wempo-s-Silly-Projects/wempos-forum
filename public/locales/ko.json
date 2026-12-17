@@ -956,6 +956,7 @@
   "security.passkeySignIn": "패스키로 로그인",
   "security.passkeyUnsupported": "이 브라우저에서는 패스키를 사용할 수 없습니다.",
   "security.passkeysIntro": "비밀번호 대신 기기의 화면 잠금이나 보안 키로 로그인하세요.",
+  "security.passkeysResetNote": "참고: 비밀번호를 바꾸거나 모든 곳에서 로그아웃하면 패스키가 모두 삭제되니, 그 뒤에 다시 추가해야 해요.",
   "security.passkeysTitle": "패스키",
   "security.qrLabel": "인증 앱용 QR 코드",
   "security.strength0": "매우 약함",

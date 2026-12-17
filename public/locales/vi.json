@@ -956,6 +956,7 @@
   "security.passkeySignIn": "Đăng nhập bằng khóa truy cập",
   "security.passkeyUnsupported": "Trình duyệt này không dùng được khóa truy cập.",
   "security.passkeysIntro": "Đăng nhập bằng khóa màn hình của thiết bị hoặc khóa bảo mật thay cho mật khẩu.",
+  "security.passkeysResetNote": "Lưu ý: đổi mật khẩu hoặc đăng xuất khỏi mọi nơi sẽ xóa tất cả khóa truy cập của bạn, nên sau đó bạn cần thêm lại.",
   "security.passkeysTitle": "Khóa truy cập",
   "security.qrLabel": "Mã QR cho ứng dụng xác thực của bạn",
   "security.strength0": "Rất yếu",

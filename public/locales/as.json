@@ -956,6 +956,7 @@
   "security.passkeySignIn": "পাছকীৰে ছাইন ইন কৰক",
   "security.passkeyUnsupported": "এই ব্ৰাউজাৰে পাছকী ব্যৱহাৰ কৰিব নোৱাৰে।",
   "security.passkeysIntro": "পাছৱৰ্ডৰ সলনি আপোনাৰ ডিভাইচৰ স্ক্ৰীণ লক বা সুৰক্ষা চাবিৰে ছাইন ইন কৰক।",
+  "security.passkeysResetNote": "মন কৰিব: পাছৱৰ্ড সলনি কৰিলে বা সকলোতে ছাইন আউট কৰিলে আপোনাৰ সকলো পাছকি আঁতৰি যাব, গতিকে পিছত সেইবোৰ পুনৰ যোগ কৰিব লাগিব।",
   "security.passkeysTitle": "পাছকী",
   "security.qrLabel": "আপোনাৰ প্ৰমাণীকৰণ এপৰ বাবে QR ক'ড",
   "security.strength0": "অতি দুৰ্বল",

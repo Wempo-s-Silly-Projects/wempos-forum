@@ -29,7 +29,7 @@ import { api, setCsrfToken } from "../api.js";
 import { createPanel, element, main, setMessage } from "../dom.js";
 import { state } from "../state.js";
 import { t } from "../i18n.js";
-import { FORUM_SIGN_IN_PATH, SSO_TOTP_CHALLENGE_KEY, wempoAccountsOrigin, wempoAccountsSignInUrl } from "../sso.js";
+import { FORUM_SIGN_IN_PATH, SSO_TOTP_CHALLENGE_KEY, markSsoStarted, wempoAccountsOrigin, wempoAccountsSignInUrl } from "../sso.js";
 import { passkeySignInButton } from "../passkeys.js";
 import { attachStrengthMeter } from "../password-strength.js";
 import { siteSetting } from "../site-settings.js";
@@ -127,6 +127,7 @@ function employeeLink() {
   const note = element("p", "muted employee-sign-in");
   const link = element("a", "", t("auth.employeeLink"));
   link.href = wempoAccountsSignInUrl(location.origin);
+  link.addEventListener("click", () => markSsoStarted(window));
   note.append(link);
   return note;
 }

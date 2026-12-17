@@ -25,7 +25,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { makeEnv } from "./helpers/d1.mjs";
 import { ORIGIN, call, seedUser } from "./helpers/seed.mjs";
-import { FORUM_SIGN_IN_PATH, SSO_TOTP_CHALLENGE_KEY, redeemReturnTicket } from "../public/js/sso.js";
+import { FORUM_SIGN_IN_PATH, SSO_TOTP_CHALLENGE_KEY, markSsoStarted, redeemReturnTicket } from "../public/js/sso.js";
 
 const CODE = "a".repeat(64);
 
@@ -92,13 +92,45 @@ test("client: a TOTP answer moves to /signin with the challenge in history state
   const win = {
     location: { search: "?wt=" + CODE, pathname: "/", hash: "" },
     history: { replaceState: (state, _title, url) => states.push({ state, url }) },
+    sessionStorage: memoryStorage(),
   };
+  markSsoStarted(win);
   const api = async (path) => (path === "/api/session" ? { csrfToken: "c" } : { totpRequired: true, challenge: "chal-123" });
   const stopped = await redeemReturnTicket(win, api, { setCsrfToken() {} });
   assert.equal(stopped, false, "the router mounts and renders /signin");
   const last = states.at(-1);
   assert.equal(last.url, FORUM_SIGN_IN_PATH);
   assert.equal(last.state[SSO_TOTP_CHALLENGE_KEY], "chal-123");
+});
+
+function memoryStorage() {
+  const map = new Map();
+  return { getItem: (k) => (map.has(k) ? map.get(k) : null), setItem: (k, v) => { map.set(k, String(v)); } };
+}
+
+test("client: a ?wt ticket this tab never asked for is ignored (no request, boot carries on)", async () => {
+  const calls = [];
+  const win = {
+    location: { search: "?wt=" + CODE, pathname: "/", hash: "" },
+    history: { replaceState() {} },
+    sessionStorage: memoryStorage(),
+  };
+  const api = async (path) => { calls.push(path); return {}; };
+  assert.equal(await redeemReturnTicket(win, api, {}), false);
+  assert.deepEqual(calls, []);
+  // A mark is spent by one arrival and expires: a second planted ticket is ignored too.
+  markSsoStarted(win);
+  win.location.search = "?wt=" + CODE;
+  await redeemReturnTicket(win, api, {});
+  assert.ok(calls.includes("/api/auth/sso/redeem"));
+  calls.length = 0;
+  win.location.search = "?wt=" + CODE;
+  await redeemReturnTicket(win, api, {});
+  assert.deepEqual(calls, []);
+  win.sessionStorage.setItem("wempo-sso-started", String(Date.now() - 11 * 60 * 1000));
+  win.location.search = "?wt=" + CODE;
+  await redeemReturnTicket(win, api, {});
+  assert.deepEqual(calls, [], "an old mark has expired");
 });
 
 void ORIGIN;

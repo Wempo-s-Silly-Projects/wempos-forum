@@ -354,10 +354,18 @@ test("a database failure degrades to the generic head, never a broken page", asy
   const original = console.error;
   console.error = () => {};
   try {
+    // A failed settings read keeps login_required on (fail closed, security
+    // audit), so a post page sends the visitor to sign in, uncached...
     const p = await fetchPage(broken, `/posts/${postId}`);
-    assert.equal(p.response.status, 200);
+    assert.equal(p.response.status, 302);
+    assert.equal(p.response.headers.get("Location"), "/signin");
+    assert.equal(p.response.headers.get("Cache-Control"), "no-store");
     assert.ok(!p.html.includes(LEAK));
-    assert.equal(one(p.titles, "title"), GENERIC_TITLE);
+    // ...and the sign-in page itself still renders with the generic head.
+    const signin = await fetchPage(broken, "/signin");
+    assert.equal(signin.response.status, 200);
+    assert.ok(!signin.html.includes(LEAK));
+    assert.equal(one(signin.titles, "title"), GENERIC_TITLE);
   } finally {
     console.error = original;
   }

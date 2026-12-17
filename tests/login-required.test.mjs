@@ -182,3 +182,23 @@ test("on: an MCP agent with a valid bearer token still gets in; a bad token does
   assert.notEqual((await ask("Bearer " + token)).status, 403);
   assert.equal((await ask("Bearer nope-" + "y".repeat(40))).status, 403);
 });
+
+// Security audit #30: while the switch is on, a member's copy of a feed or
+// the sitemap must not be cacheable by a shared cache a guest could hit.
+test("on: a member's feed and sitemap are private and vary on Cookie", async () => {
+  const { env, member } = await setup();
+  for (const path of ["/feed.xml", "/sitemap.xml"]) {
+    const reply = await call(env, path, { session: member });
+    assert.equal(reply.status, 200, path);
+    const cache = reply.headers.get("Cache-Control") || "";
+    assert.match(cache, /\bprivate\b/, path);
+    assert.doesNotMatch(cache, /\bpublic\b|s-maxage/, path);
+    assert.match(reply.headers.get("Vary") || "", /Cookie/i, path);
+  }
+});
+
+test("off: feeds keep their public cache headers", async () => {
+  const { env } = await setup({ on: false });
+  const reply = await page(env, "/feed.xml");
+  assert.match(reply.headers.get("Cache-Control") || "", /\bpublic\b/);
+});

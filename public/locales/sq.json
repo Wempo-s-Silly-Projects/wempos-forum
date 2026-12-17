@@ -956,6 +956,7 @@
   "security.passkeySignIn": "Hyr me një çelës hyrjeje",
   "security.passkeyUnsupported": "Ky shfletues nuk mund të përdorë çelësa hyrjeje.",
   "security.passkeysIntro": "Hyr me kyçjen e ekranit të pajisjes ose me një çelës sigurie në vend të fjalëkalimit.",
+  "security.passkeysResetNote": "Kujdes: ndryshimi i fjalëkalimit ose dalja kudo heq të gjithë çelësat e kalimit, ndaj do t'i shtosh përsëri më pas.",
   "security.passkeysTitle": "Çelësa hyrjeje",
   "security.qrLabel": "Kod QR për aplikacionin tënd të vërtetimit",
   "security.strength0": "Shumë i dobët",

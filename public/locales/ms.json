@@ -956,6 +956,7 @@
   "security.passkeySignIn": "Log masuk dengan kunci laluan",
   "security.passkeyUnsupported": "Pelayar ini tidak boleh menggunakan kunci laluan.",
   "security.passkeysIntro": "Log masuk dengan kunci skrin peranti atau kunci keselamatan, bukan kata laluan.",
+  "security.passkeysResetNote": "Ambil perhatian: menukar kata laluan atau log keluar di semua tempat akan membuang semua kunci laluan anda, jadi anda perlu menambahnya semula selepas itu.",
   "security.passkeysTitle": "Kunci laluan",
   "security.qrLabel": "Kod QR untuk aplikasi pengesah anda",
   "security.strength0": "Sangat lemah",

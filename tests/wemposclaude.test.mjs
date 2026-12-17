@@ -40,7 +40,7 @@ import {
 import { MODULE_OFF, moduleById, resolveModules } from "../api/core/modules.ts";
 import { buildWemposClaudeMessages, runWemposClaude } from "../api/wemposclaude.ts";
 import { aiProfileConfig, askOtherAgent, runAiProfile } from "../api/ai/engine.ts";
-import { runWemposClaudeAutoModReview } from "../api/automod.ts";
+import { AUTOMOD_EDIT_REVIEWS_PER_AUTHOR_DAY, runWemposClaudeAutoModReview, scheduleAutoModReviewAfterEdit } from "../api/automod.ts";
 
 const DAY = 86400;
 
@@ -445,4 +445,23 @@ test("WemposClaude AutoMod masks spoilers before sending public content to Worke
   const modelInput = ai.calls[0].input.messages[1].content;
   assert.doesNotMatch(modelInput, /hidden spoiler text/);
   assert.match(modelInput, /▒/);
+});
+
+// Security audit #22: editing a reviewed post gets it reviewed again, but one
+// author can't burn the forum-wide AutoMod budget by edit spam.
+test("WemposClaude AutoMod re-reviews an edited post, a few times a day per author", async () => {
+  const review = JSON.stringify({ decision: "allow", confidence: 0.99, category: "none", reason: "ok" });
+  const { env, db, ai, aliceId } = await setup({ ai: fakeAi(review) });
+  env.AUTOMOD_ENABLED = "true";
+  const postId = seedPost(db, { authorId: aliceId, body: "a clean first draft" });
+  assert.equal(await runWemposClaudeAutoModReview(env, null, { kind: "post", id: postId }), "clear-or-uncertain");
+  assert.equal(ai.calls.length, 1);
+  assert.equal(await scheduleAutoModReviewAfterEdit(env, null, postId, aliceId), "clear-or-uncertain");
+  assert.equal(ai.calls.length, 2, "the edit was reviewed");
+
+  const today = Math.floor(now() / DAY);
+  const filler = db.prepare("INSERT INTO wemposclaude_replies (source_kind, source_id, requester_id, day) VALUES ('post', ?, ?, ?)");
+  for (let i = 0; i < AUTOMOD_EDIT_REVIEWS_PER_AUTHOR_DAY; i += 1) filler.run(-(700000 + i), aliceId, today);
+  assert.equal(await scheduleAutoModReviewAfterEdit(env, null, postId, aliceId), "capped-or-seen");
+  assert.equal(ai.calls.length, 2, "past the per-author bound, no more edit reviews today");
 });

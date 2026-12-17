@@ -956,6 +956,7 @@
   "security.passkeySignIn": "使用通行密钥登录",
   "security.passkeyUnsupported": "此浏览器无法使用通行密钥。",
   "security.passkeysIntro": "使用设备的屏幕锁或安全密钥登录，无需密码。",
+  "security.passkeysResetNote": "注意：修改密码或在所有设备上退出登录会删除你所有的通行密钥，之后需要重新添加。",
   "security.passkeysTitle": "通行密钥",
   "security.qrLabel": "用于身份验证器应用的二维码",
   "security.strength0": "非常弱",
