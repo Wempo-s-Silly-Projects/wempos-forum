@@ -48,9 +48,9 @@ export interface ChatUi {
   lobbyOnlineEl: HTMLElement | null;
   lobbyMessagesEl: HTMLElement | null;
   lobbyAvailable: boolean;
-  lobbyLog: unknown[];
+  lobbyLog: LobbyMessage[];
   lobbyLastId: number;
-  widgetUser: unknown;
+  widgetUser: WidgetUser | null;
   gifLibrary: unknown;
   dmGifPicker: unknown;
   effectsOn: boolean;
@@ -60,6 +60,16 @@ export interface ChatUi {
   searchHit: unknown;
 }
 interface ConversationRef { kind?: unknown; id?: unknown }
+/** The signed-in member as GET /api/session reports them. */
+export interface WidgetUser { id?: unknown; role?: string; username?: string }
+export const isWidgetUser = (value: unknown): value is WidgetUser => typeof value === "object" && value !== null;
+/** One Lobby room message (GET/POST /api/chat). */
+export interface LobbyMessage {
+  id: number | string;
+  body: string;
+  createdAt: string;
+  author: { id?: unknown; username: string; role?: string };
+}
 
 export const ui: ChatUi = {
   badge: null,

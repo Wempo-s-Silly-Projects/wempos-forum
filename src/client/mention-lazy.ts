@@ -26,7 +26,7 @@
 
 /** The lazily imported picker: only the entry point is used here. */
 interface MentionPickerModule {
-  attachMentionPicker(textarea: HTMLTextAreaElement, document: Document): unknown;
+  attachMentionPicker(textarea: HTMLTextAreaElement | HTMLInputElement, document: Document): unknown;
 }
 
 let loading: Promise<MentionPickerModule> | null = null;
@@ -39,7 +39,7 @@ export function loadMentionPicker(importPicker: () => Promise<MentionPickerModul
   return loading;
 }
 
-export function attachMentionPicker(textarea: HTMLTextAreaElement | null | undefined, document: Document | null | undefined, load: () => Promise<MentionPickerModule> = () => loadMentionPicker()): void {
+export function attachMentionPicker(textarea: HTMLTextAreaElement | HTMLInputElement | null | undefined, document: Document | null | undefined, load: () => Promise<MentionPickerModule> = () => loadMentionPicker()): void {
   if (!textarea || !document) return;
   let attached = false;
   const attach = () => {

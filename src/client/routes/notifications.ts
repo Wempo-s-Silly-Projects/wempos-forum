@@ -25,7 +25,7 @@ import { api } from "../api.ts";
 import { addHeading, element, mainContent, setMessage } from "../dom.ts";
 import { addText } from "../forms.ts";
 import { state } from "../state.ts";
-import { renderNotificationsPage, updateBell } from "../notifications.ts";
+import { renderNotificationsPage, updateBell, type NotificationRow } from "../notifications.ts";
 // The §4b door-swap: the guest gate's sign-in prompt is the Accounts handoff.
 import { FORUM_SIGN_IN_PATH } from "../sso.ts";
 import { t } from "../i18n.ts";
@@ -44,7 +44,7 @@ async function renderNotificationsRoute(context: NotificationsContext, version: 
     main.append(signIn);
     return;
   }
-  const data = await api<{ notifications: unknown }>("/api/me/notifications");
+  const data = await api<{ notifications?: NotificationRow[] | null }>("/api/me/notifications");
   if (version !== state.renderVersion) return;
   renderNotificationsPage(main, data.notifications);
 }

@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Lookalike links (batch L item 2): an external link whose host is an IDN
 // homograph — letters from scripts that should not mix in one label, a
 // label made only of Cyrillic/Greek letters that look Latin, or Latin
@@ -35,7 +34,7 @@ const SCRIPTS = Object.freeze([
   "Latin", "Cyrillic", "Greek", "Armenian", "Georgian", "Hebrew", "Arabic", "Thai", "Lao", "Khmer", // i18n-ignore
   "Devanagari", "Bengali", "Tamil", "Telugu", "Gujarati", "Gurmukhi", "Kannada", "Malayalam", "Sinhala", // i18n-ignore
   "Ethiopic", "Cherokee", "Han", "Hiragana", "Katakana", "Hangul", "Bopomofo", "Tibetan", "Myanmar", // i18n-ignore
-].map((name) => [name, new RegExp(`\\p{Script=${name}}`, "u")])); // i18n-ignore
+].map((name) => [name, new RegExp(`\\p{Script=${name}}`, "u")] as const)); // i18n-ignore
 
 // Script sets that legitimately share one label (CJK writing systems, with
 // or without Latin); anything else mixing two scripts is suspicious.
@@ -55,16 +54,33 @@ const LATIN_IMPOSTORS = new Set(Array.from("ɑɡıȷɩʟɪᴀᴄᴅᴇᴊᴋᴍ�
 
 const LETTER = /\p{L}/u;
 
-function scriptOf(character) {
+export type LinkReason = "malformed" | "mixed-script" | "whole-script-lookalike" | "latin-lookalike";
+
+export interface HostAnalysis {
+  ascii: string;
+  unicode: string;
+  suspicious: boolean;
+  reasons: LinkReason[];
+}
+
+export interface LinkWarningOptions {
+  open?: ((href: string) => void) | undefined;
+  onClose?: (() => void) | undefined;
+}
+
+const isElement = (value: unknown): value is Element =>
+  typeof value === "object" && value !== null && "closest" in value;
+
+function scriptOf(character: string): string | null {
   for (const [name, pattern] of SCRIPTS) if (pattern.test(character)) return name;
   return LETTER.test(character) ? "Other" : null; // i18n-ignore
 }
 
-function labelVerdict(label) {
+function labelVerdict(label: string): LinkReason | null {
   const letters = Array.from(label).filter((character) => LETTER.test(character));
   if (!letters.length) return null;
   const scripts = new Set(letters.map(scriptOf));
-  if (scripts.size > 1 && !ALLOWED_MIXES.some((allowed) => [...scripts].every((name) => allowed.has(name)))) {
+  if (scripts.size > 1 && !ALLOWED_MIXES.some((allowed) => [...scripts].every((name) => name !== null && allowed.has(name)))) {
     return "mixed-script";
   }
   if ((scripts.has("Cyrillic") || scripts.has("Greek")) && letters.every((character) => LATIN_LOOKALIKES.has(character))) { // i18n-ignore
@@ -76,34 +92,41 @@ function labelVerdict(label) {
 
 // { ascii, unicode, suspicious, reasons } for one hostname (as the URL
 // parser gives it: lowercase, punycode).
-export function analyzeHost(host) {
+export function analyzeHost(host: unknown): HostAnalysis {
   const ascii = String(host ?? "").toLowerCase();
   let unicode = ascii;
   try {
     unicode = toUnicode(ascii);
   } catch {
-    return { ascii, unicode, suspicious: true, reasons: ["malformed"] };
+    return { ascii, unicode, suspicious: true, reasons: ["malformed" as const] };
   }
-  const reasons = unicode.split(".").map(labelVerdict).filter(Boolean);
+  const reasons = unicode.split(".").map(labelVerdict).filter((reason): reason is LinkReason => reason !== null);
   return { ascii, unicode, suspicious: reasons.length > 0, reasons };
 }
 
 // The registered domain (eTLD+1) from the vendored tldts list, loaded only
 // when a warning is actually shown.
-export async function registrableDomain(host) {
+export async function registrableDomain(host: unknown): Promise<string> {
   try {
-    const { getDomain } = await import(TLDTS_SRC);
-    return getDomain(String(host ?? "")) || "";
+    const getDomain: unknown = Reflect.get(Object(await import(TLDTS_SRC)), "getDomain");
+    if (typeof getDomain !== "function") return "";
+    const domain: unknown = getDomain(String(host ?? ""));
+    return typeof domain === "string" ? domain : "";
   } catch {
     return "";
   }
 }
 
-const defaultOpen = (href) => {
+const defaultOpen = (href: string): void => {
   globalThis.open?.(href, "_blank", "noopener,noreferrer");
 };
 
-function element(document, tag, className, text) {
+function element<K extends keyof HTMLElementTagNameMap>(
+  document: Document,
+  tag: K,
+  className?: string,
+  text?: string,
+): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
   if (className) node.className = className;
   if (text !== undefined) node.textContent = text;
@@ -112,7 +135,12 @@ function element(document, tag, className, text) {
 
 // The interstitial for one link. Go back (focused first) and Escape close
 // it; Continue opens the original href in a new tab without an opener.
-export function createLinkWarning(document, href, analysis, { open = defaultOpen, onClose = () => {} } = {}) {
+export function createLinkWarning(
+  document: Document,
+  href: string,
+  analysis: HostAnalysis,
+  { open = defaultOpen, onClose = () => {} }: LinkWarningOptions = {},
+): HTMLDivElement {
   const warning = element(document, "div", "link-warning");
   warning.setAttribute("role", "alertdialog");
   warning.setAttribute("aria-modal", "true");
@@ -148,7 +176,7 @@ export function createLinkWarning(document, href, analysis, { open = defaultOpen
   return warning;
 }
 
-function externalHref(anchor, currentHost) {
+function externalHref(anchor: Element | null | undefined, currentHost: string): URL | null {
   const raw = anchor?.getAttribute?.("href") ?? "";
   if (!/^https?:\/\//i.test(raw)) return null;
   try {
@@ -161,9 +189,14 @@ function externalHref(anchor, currentHost) {
 
 // Click/auxclick handler body: true (and the default prevented) when the
 // link was held back for the warning.
-export function interceptSuspiciousLink(event, document, options = {}) {
+export function interceptSuspiciousLink(
+  event: Event,
+  document: Document,
+  options: LinkWarningOptions & { currentHost?: string } = {},
+): boolean {
   const currentHost = options.currentHost ?? globalThis.location?.host ?? "";
-  const anchor = event?.target?.closest?.("a[href]");
+  const target = event?.target;
+  const anchor = isElement(target) ? target.closest?.<HTMLElement>("a[href]") : null;
   const url = externalHref(anchor, currentHost);
   if (!url) return false;
   const analysis = analyzeHost(url.hostname);
@@ -172,20 +205,20 @@ export function interceptSuspiciousLink(event, document, options = {}) {
   event.stopPropagation?.();
   const warning = createLinkWarning(document, url.href, analysis, {
     open: options.open,
-    onClose: () => anchor.focus?.(),
+    onClose: () => anchor?.focus?.(),
   });
   document.body?.append(warning);
-  warning.querySelector?.(".link-warning-back")?.focus?.();
+  warning.querySelector?.<HTMLElement>(".link-warning-back")?.focus?.();
   return true;
 }
 
-const guarded = new WeakSet();
+const guarded = new WeakSet<Document>();
 
 // One capturing listener per document for plain and middle clicks.
-export function installLinkGuard(document) {
+export function installLinkGuard(document: Document | null | undefined): void {
   if (!document || typeof document.addEventListener !== "function" || guarded.has(document)) return;
   guarded.add(document);
-  const handler = (event) => {
+  const handler = (event: MouseEvent): void => {
     if (event.type === "auxclick" && event.button !== 1) return;
     interceptSuspiciousLink(event, document);
   };

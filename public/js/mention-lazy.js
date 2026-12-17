@@ -26,7 +26,7 @@
 
 /** The lazily imported picker: only the entry point is used here. */
                                
-                                                                                  
+                                                                                                     
  
 
 let loading                                      = null;
@@ -39,7 +39,7 @@ export function loadMentionPicker(importPicker                                  
   return loading;
 }
 
-export function attachMentionPicker(textarea                                        , document                             , load                                     = () => loadMentionPicker())       {
+export function attachMentionPicker(textarea                                                           , document                             , load                                     = () => loadMentionPicker())       {
   if (!textarea || !document) return;
   let attached = false;
   const attach = () => {

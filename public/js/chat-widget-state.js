@@ -48,9 +48,9 @@ import { NO_NEW_MARKER } from "./chat-new-divider.js";
                                     
                                       
                           
+                           
                       
-                      
-                      
+                                
                       
                        
                      
@@ -60,6 +60,16 @@ import { NO_NEW_MARKER } from "./chat-new-divider.js";
                      
  
                                                           
+/** The signed-in member as GET /api/session reports them. */
+                                                                              
+export const isWidgetUser = (value         )                      => typeof value === "object" && value !== null;
+/** One Lobby room message (GET/POST /api/chat). */
+                               
+                      
+               
+                    
+                                                            
+ 
 
 export const ui         = {
   badge: null,
