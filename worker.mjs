@@ -77,6 +77,7 @@ import { handleFollowRoutes } from "./api/follows.mjs";
 import { handleDmReactionRoutes } from "./api/dm-reactions.mjs";
 import { handleTagRoutes } from "./api/tags.mjs";
 import { handleMcp } from "./api/mcp.mjs";
+import { handleA2a } from "./api/a2a.mjs";
 import { handleLinkPreviewRoutes } from "./api/link-preview.mjs";
 import { handleModuleRoutes } from "./api/modules.mjs";
 import { handleSiteSettingsRoutes } from "./api/site-settings.mjs";
@@ -249,12 +250,12 @@ async function maintenanceApiResponse(request, env, path) {
 
 
 async function maintenancePublicResponse(request, env, path) {
-  const isAgentSurface = path === "/mcp" || path === "/feed.xml" || path === "/llms.txt" ||
+  const isAgentSurface = path === "/mcp" || path === "/a2a" || path === "/feed.xml" || path === "/llms.txt" ||
     /^\/c\/[a-z0-9-]+\/feed\.xml$/.test(path);
   if (!isAgentSurface || !(await maintenanceEnabled(env))) return null;
   let session = null;
   try { session = await readSession(request, env); } catch { /* fail closed for this request */ }
-  if (["owner"], ["admin"].includes(session?.user?.role)) return null;
+  if (["owner", "admin"].includes(session?.user?.role)) return null;
   return json(
     { error: "the forum is temporarily unavailable for maintenance", code: "maintenance_mode" },
     503,
@@ -320,7 +321,7 @@ async function maintenanceResponse(request, env) {
       { "Retry-After": "300" },
     );
   }
-  if (!isAsset && url.pathname === "/mcp") {
+  if (!isAsset && (url.pathname === "/mcp" || url.pathname === "/a2a")) {
     return json(
       {
         jsonrpc: "2.0",
@@ -428,6 +429,13 @@ export default {
         return await handleMcp(request, env);
       } catch (error) {
         return errorReply(error, "MCP request failed:");
+      }
+    }
+    if (url.pathname === "/a2a") {
+      try {
+        return await handleA2a(request, env);
+      } catch (error) {
+        return errorReply(error, "A2A request failed:");
       }
     }
     try {

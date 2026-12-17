@@ -86,10 +86,10 @@ export async function requireLoginForApi(request, env, path) {
   if (await loginGate(request, env)) throw refusal();
 }
 
-// For /mcp, feeds, llms.txt, sitemap.xml and markdown-for-agents: a plain
+// For /mcp, /a2a, feeds, llms.txt, sitemap.xml and markdown-for-agents: a plain
 // 403 the agent can read, or null.
 export async function loginRequiredAgentResponse(request, env, path, markdown) {
-  const agentSurface = path === "/mcp" || path === "/feed.xml" || path === "/llms.txt" ||
+  const agentSurface = path === "/mcp" || path === "/a2a" || path === "/feed.xml" || path === "/llms.txt" ||
     path === "/sitemap.xml" || /^\/c\/[a-z0-9-]+\/feed\.xml$/.test(path) || markdown;
   if (!agentSurface || !(await loginGate(request, env))) return null;
   // An agent with a valid bearer token acts as a forum member on /mcp.
