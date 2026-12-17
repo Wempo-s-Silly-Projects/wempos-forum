@@ -106,7 +106,7 @@ export function arrangeGallery                      (gifs         , recents     
 }
 
 // Sign-out wipe: every account's recents go.
-export function clearAllRecents(storage = browserStorage()) {
+export function clearAllRecents(storage                                                        = browserStorage()) {
   try {
     if (!storage) return;
     const keys = [];
