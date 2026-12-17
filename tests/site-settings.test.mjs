@@ -105,7 +105,8 @@ test("stored rows: valid ones win, garbage and unknown keys fall back to the def
   env.__sqlite.prepare("UPDATE site_settings SET value = ? WHERE key = ?").run("hello", storedKey("global_notice"));
   assert.deepEqual(resolveSettings(await readSettingRows(env)).get("global_notice"), { value: "hello", changed: true });
   const broken = { FORUM_DB: { prepare() { throw new Error("no table"); } } };
-  assert.equal((await readSettingRows(broken)).size, 0);
+  // A broken read keeps only the access switches, closed (security audit primitive).
+  assert.deepEqual(Object.fromEntries(await readSettingRows(broken)), { login_required: true, invite_only: true });
 });
 
 // ------------------------------------------------------------------ owner API
