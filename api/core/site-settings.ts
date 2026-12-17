@@ -321,6 +321,12 @@ export const SETTINGS = Object.freeze([
     key: "newuser_max_replies_per_topic", category: "spam", type: SETTING_TYPES.INT, default: 3, min: 1, max: 1000,
     labelKey: "siteSettings.label.newuserMaxReplies", descriptionKey: "siteSettings.desc.newuserMaxReplies",
   }),
+  // Discourse approve_post_count (F1, the approve-post-count module): how
+  // many public posts a member needs before new ones skip the admin queue.
+  setting({
+    key: "approve_post_count", category: "spam", type: SETTING_TYPES.INT, default: 1, min: 1, max: 100,
+    labelKey: "siteSettings.label.approvePostCount", descriptionKey: "siteSettings.desc.approvePostCount",
+  }),
   // Discourse reviewable_claiming (F8): how report claiming works on the
   // desk queue. disabled = no claim buttons and claims refused; optional =
   // claim if you like (this forum's behaviour since v5.43, so it's the

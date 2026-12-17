@@ -40,6 +40,9 @@ import { followerFanOutStatements } from "./follows.ts";
 import { archivePostRowsStatement } from "./core/archive.ts";
 import { assertCanPublish, assertNotBanned, readSession, requireUser } from "./core/auth.ts";
 import { isAdminOrOwner } from "./core/roles.ts";
+import {
+  PUBLISH_VISIBILITY_SQL, heldPostResponse, isPendingApproval, queueHeldPostStatement, shouldHoldPost,
+} from "./post-approvals.ts";
 import { nowSeconds, sha256Hex } from "./core/crypto.ts";
 import { HttpError, isMultipartRequest, json, rateLimit, readJson, requireMutationApplied, requiredText } from "./core/http.ts";
 import { normalizeBodyText } from "./core/text.ts";
@@ -163,6 +166,12 @@ export async function replayIdempotentPost(db, authorId, key, fingerprint) {
     }
   }
 
+  // Post approval (F1): a retry of a post that is waiting for staff gets the
+  // same 202 the first try got, not a "still processing" 409.
+  if (existing.visibility === "hidden" && (existing.staged_at === null || existing.staged_at === undefined) &&
+      await isPendingApproval(db, existing.id)) {
+    return heldPostResponse(Number(existing.id));
+  }
   if (existing.visibility !== "public") {
     throw new HttpError(409, "your post is still being processed. try again in a sec.");
   }
@@ -220,7 +229,8 @@ export async function persistStagedPostAttachments(
     // runs: an early return here would strand every staged post hidden.
     const attachmentIds = await insertAttachments(db, postId, authorId, files, gifEntries);
     const publish = db.prepare(
-      "UPDATE posts SET visibility = 'public', staged_at = NULL WHERE id = ? AND author_id = ? AND visibility = 'hidden' " +
+      // Post approval (F1): a post with a pending approval row stays hidden.
+      "UPDATE posts SET visibility = " + PUBLISH_VISIBILITY_SQL + ", staged_at = NULL WHERE id = ? AND author_id = ? AND visibility = 'hidden' " +
       "AND staged_at IS NOT NULL " +
       "AND (parent_id IS NULL OR EXISTS (" +
       "SELECT 1 FROM posts target WHERE target.id = posts.parent_id AND target.visibility = 'public' AND (" +
@@ -332,10 +342,16 @@ export async function handlePostCreateRoute(request, env, url, path, method) {
     const hasAttachments = files.length > 0 || gifEntries.length > 0;
     // Both values are fixed server-owned SQL literals; keeping visibility out of
     // the bind list preserves the established root-post bind order.
-    const visibilitySql = hasAttachments ? "'hidden'" : "'public'";
+    // Post approval (F1): a held post is written hidden, with its pending
+    // row in the same batch (api/post-approvals.ts).
+    const held = await shouldHoldPost(env, request, session.user);
+    const visibilitySql = hasAttachments || held ? "'hidden'" : "'public'";
     let result;
     try {
-      result = await db.prepare(rootPostInsertSql(visibilitySql)).bind(session.user.id, message, now, now, board, idempotencyKey, idempotencyFingerprint, hasAttachments ? now : null, session.user.id, now, idempotencyKey, session.user.id, idempotencyKey).run();
+      const insert = db.prepare(rootPostInsertSql(visibilitySql)).bind(session.user.id, message, now, now, board, idempotencyKey, idempotencyFingerprint, hasAttachments ? now : null, session.user.id, now, idempotencyKey, session.user.id, idempotencyKey);
+      result = held
+        ? (await db.batch([insert, queueHeldPostStatement(db, session.user.id, now)]))[0]
+        : await insert.run();
     } catch (error) {
       await throwIfArchivedIdempotencyKey(db, session.user.id, idempotencyKey);
       const replay = await replayIdempotentPost(db, session.user.id, idempotencyKey, idempotencyFingerprint);
@@ -357,6 +373,8 @@ export async function handlePostCreateRoute(request, env, url, path, method) {
     } else {
       await insertAttachments(db, postId, session.user.id, files, gifEntries);
     }
+    // A held post waits for staff: no pings, no search sync, no AI hooks.
+    if (held) return heldPostResponse(postId);
     try {
       // Mentions (C2): @username tokens in the FILTERED body notify their
       // members, best-effort — a failed mention never fails the post. There

@@ -89,6 +89,8 @@ const WELCOME_PREFIX = "welcome:";
 const SOLVED_LABEL = "solved:answer";
 // api/bookmark-reminders.ts BOOKMARK_REMINDER_LABEL.
 const BOOKMARK_REMINDER_LABEL = "bookmark:reminder";
+// api/post-approvals.ts POST_APPROVED_LABEL.
+const POST_APPROVED_LABEL = "approval:post";
 const storedLabel = (label, targetPostId) => {
   // Illegal-content reports (F9): receipts and outcomes, translated here.
   const dsa = dsaNotificationLabel(label);
@@ -100,6 +102,8 @@ const storedLabel = (label, targetPostId) => {
   if (label === SOLVED_LABEL) return t("solved.notification");
   // Bookmark reminders (A29): "you asked to be reminded about this post".
   if (label === BOOKMARK_REMINDER_LABEL) return t("bookmarkReminder.notification");
+  // Post approval (F1): "an admin approved your post".
+  if (label === POST_APPROVED_LABEL) return t("postApprovals.notification");
   return followThreadLabel(label);
 };
 

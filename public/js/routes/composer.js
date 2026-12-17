@@ -295,6 +295,13 @@ async function submitNewPost(form, text) {
       pollFailed = true;
     }
   }
+  // Post approval (F1): a held post isn't visible to its author yet, so stay
+  // on the feed and say it's waiting for an admin.
+  if (post.held) {
+    state.router.navigate("/");
+    setMessage(t("composer.postHeld"));
+    return;
+  }
   state.router.navigate("/posts/" + post.id);
   setMessage(pollFailed ? t("composer.postLivePollFailed") : t("composer.postLive"));
 }
@@ -314,8 +321,9 @@ async function submitReplyForm(form, text) {
     files: preparedFiles,
     gifs,
   });
+  let created;
   try {
-    await api("/api/posts/" + postId + "/replies", {
+    created = await api("/api/posts/" + postId + "/replies", {
       method: "POST",
       body: submission.body,
       idempotencyKey,
@@ -329,7 +337,8 @@ async function submitReplyForm(form, text) {
   // Reply-to-reply composers remember the thread root (declared above) so the
   // rerender lands back on the conversation, not on the level-1 reply's page.
   await state.renderRoute({ name: "post", id: Number(threadId) });
-  setMessage(t("composer.replyAdded"));
+  // Post approval (F1): a held reply waits for an admin before it shows up.
+  setMessage(t(created?.held ? "composer.replyHeld" : "composer.replyAdded"));
 }
 
 function gifPickerDialog() {

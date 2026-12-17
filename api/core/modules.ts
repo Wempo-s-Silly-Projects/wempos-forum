@@ -325,6 +325,14 @@ export const MODULES: readonly ModuleEntry[] = Object.freeze([
     descriptionKey: "modules.desc.mustApproveUsers", default: MODULE_OFF, client: true, optIn: true,
     paths: Object.freeze(["/api/admin/member-approvals", "/api/admin/member-approvals/"]),
   }),
+  // Discourse approve_post_count (F1): a new member's first posts wait for
+  // an admin (api/post-approvals.ts, migration 0113; the hold is decided in
+  // the post and reply create routes).
+  entry({
+    id: "approve-post-count", category: "spam", labelKey: "modules.label.approvePostCount",
+    descriptionKey: "modules.desc.approvePostCount", default: MODULE_OFF, client: true, optIn: true,
+    paths: Object.freeze(["/api/admin/post-approvals", "/api/admin/post-approvals/"]),
+  }),
   // Discourse's discourse-cakeday plugin (C9): a 🎂 on join anniversaries
   // (public/js/cakeday.js; the post payload carries author.cakeday).
   entry({
