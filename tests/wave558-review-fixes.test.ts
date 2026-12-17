@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // v5.58: the thread page's duplicate entry points (ia-map §5.1, §5.2) and the
 // two LOW findings of the v5.57 review (docs/security-reviews/
 // 2026-11-22-v5.53-v5.56.md): L4 flat settings headings, L5 focus lost after
@@ -26,10 +25,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
+import { FakeNode, asFake, makeFakeDocument, toDom } from "./helpers/fake-dom.ts";
 
-globalThis.speechSynthesis ??= { speak() {}, cancel() {}, getVoices: () => [] };
-globalThis.SpeechSynthesisUtterance ??= function Utterance() {};
+Reflect.set(globalThis, "speechSynthesis", Reflect.get(globalThis, "speechSynthesis") ?? { speak() {}, cancel() {}, getVoices: () => [] });
+Reflect.set(globalThis, "SpeechSynthesisUtterance", Reflect.get(globalThis, "SpeechSynthesisUtterance") ?? function Utterance() {});
 
 const { createPostCard } = await import("#client/render.js");
 const { createShareButton, shareMenuOffersCopyLink } = await import("#client/share.js");
@@ -40,12 +39,16 @@ const {
 const { buildSettingsHub } = await import("#client/settings-groups.js");
 const { t } = await import("#client/i18n.js");
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const need = <T>(value: T | null | undefined, what: string): T => value ?? assert.fail(what);
 const doc = makeFakeDocument();
-const OWNER = { id: 1, username: "boss", role: "owner" };
-const MEMBER = { id: 3, username: "bob", role: null };
+interface Member { id: number; username: string; role: string | null }
+const OWNER: Member = { id: 1, username: "boss", role: "owner" };
+const MEMBER: Member = { id: 3, username: "bob", role: null };
+const cardFor = (post: ReturnType<typeof rootPost>, viewer: Member | null): FakeNode => asFake(createPostCard(post, doc, viewer));
+const q = (root: FakeNode, selector: string): FakeNode => need(root.querySelector(selector), selector);
 
-function rootPost(overrides = {}) {
+function rootPost(overrides: Record<string, unknown> = {}) {
   return {
     id: 12, body: "thread root", parent: null, visibility: "public", board: "showcase",
     createdAt: "2026-11-22T10:00:00.000Z", author: { id: 9, username: "alice", role: null, avatarUrl: null },
@@ -55,10 +58,10 @@ function rootPost(overrides = {}) {
   };
 }
 
-const nameOf = (node) => String(node.getAttribute("aria-label") || node.textContent).trim();
-const named = (root, name) => Array.from(root.querySelectorAll("button, a")).filter((node) => nameOf(node) === name);
-const share = (navigator) => createShareButton(doc, rootPost(), MEMBER,
-  { origin: "https://wempos-forum.com", navigator, storage: null, clipboard: null });
+const nameOf = (node: FakeNode) => String(node.getAttribute("aria-label") || node.textContent).trim();
+const named = (root: FakeNode, name: string) => Array.from(root.querySelectorAll("button, a")).filter((node) => nameOf(node) === name);
+const share = (navigator: unknown) => createShareButton(doc, rootPost(), MEMBER,
+  { origin: "https://wempos-forum.com", navigator: navigator as never, storage: null, clipboard: null });
 
 // ------------------------------------------------------- duplicate copy link
 
@@ -70,39 +73,39 @@ test("shareMenuOffersCopyLink: the Share menu (with its Copy link) is the path o
 
 test("thread page: one visible Copy link — inside Share when its menu has one, else inside More", () => {
   // No device share sheet: Share opens its own menu, which has Copy link.
-  const withMenu = createPostCard(rootPost(), doc, MEMBER);
+  const withMenu = cardFor(rootPost(), MEMBER);
   const menuShare = share({});
-  organizeThreadActions(doc, withMenu, {
+  organizeThreadActions(doc, toDom(withMenu), {
     postId: 12, share: menuShare, currentPath: "/posts/12", shareHasCopyLink: shareMenuOffersCopyLink({}),
   });
   const copies = named(withMenu, t("render.copyLink"));
   assert.equal(copies.length, 1, "one Copy link");
-  assert.ok(withMenu.querySelector(".share-menu").contains(copies[0]), "the one inside Share");
+  assert.ok(q(withMenu, ".share-menu").contains(need(copies[0], "copy link")), "the one inside Share");
   assert.equal(withMenu.querySelector(".copy-link-wrap"), null);
 
   // A device share sheet: Share never shows its menu, so More keeps Copy link.
-  const withSheet = createPostCard(rootPost(), doc, MEMBER);
-  organizeThreadActions(doc, withSheet, {
+  const withSheet = cardFor(rootPost(), MEMBER);
+  organizeThreadActions(doc, toDom(withSheet), {
     postId: 12, share: share({ share() {} }), currentPath: "/posts/12", shareHasCopyLink: false,
   });
-  const more = withSheet.querySelector(".thread-more-panel");
+  const more = q(withSheet, ".thread-more-panel");
   assert.equal(named(more, t("render.copyLink")).length, 1, "Copy link stays in More");
 
   // No Share at all (staff viewer): More keeps Copy link.
-  const staff = createPostCard(rootPost(), doc, OWNER);
-  organizeThreadActions(doc, staff, { postId: 12, share: null, currentPath: "/posts/12", shareHasCopyLink: false });
-  assert.equal(named(staff.querySelector(".thread-more-panel"), t("render.copyLink")).length, 1);
+  const staff = cardFor(rootPost(), OWNER);
+  organizeThreadActions(doc, toDom(staff), { postId: 12, share: null, currentPath: "/posts/12", shareHasCopyLink: false });
+  assert.equal(named(q(staff, ".thread-more-panel"), t("render.copyLink")).length, 1);
 });
 
 test("thread page: the Open post link that points at this very page is hidden here only", () => {
-  const card = createPostCard(rootPost(), doc, MEMBER);
-  organizeThreadActions(doc, card, { postId: 12, currentPath: "/posts/12", shareHasCopyLink: false });
+  const card = cardFor(rootPost(), MEMBER);
+  organizeThreadActions(doc, toDom(card), { postId: 12, currentPath: "/posts/12", shareHasCopyLink: false });
   assert.equal(named(card, t("render.openPost")).length, 0);
   // Anywhere else (a feed card, another page) the link stays.
-  const elsewhere = createPostCard(rootPost(), doc, MEMBER);
-  organizeThreadActions(doc, elsewhere, { postId: 12, currentPath: "/posts/99", shareHasCopyLink: false });
+  const elsewhere = cardFor(rootPost(), MEMBER);
+  organizeThreadActions(doc, toDom(elsewhere), { postId: 12, currentPath: "/posts/99", shareHasCopyLink: false });
   assert.equal(named(elsewhere, t("render.openPost")).length, 1);
-  assert.equal(named(createPostCard(rootPost(), doc, MEMBER), t("render.openPost")).length, 1, "feed card unchanged");
+  assert.equal(named(cardFor(rootPost(), MEMBER), t("render.openPost")).length, 1, "feed card unchanged");
 });
 
 test("post.js passes the page path and the Share copy-link state", () => {
@@ -114,68 +117,68 @@ test("post.js passes the page path and the Share copy-link state", () => {
 // ------------------------------------------------------------------- L5
 
 // A page document whose getElementById searches the current card.
-const pageWith = (holder) => ({
+const pageWith = (holder: { card: FakeNode }) => ({
   ...makeFakeDocument(),
-  getElementById: (id) => holder.card.querySelectorAll("div").values().find((node) => node.id === id) ?? null,
+  getElementById: (id: string) => Array.from(holder.card.querySelectorAll("div")).find((node) => node.id === id) ?? null,
 });
-const buttonWith = (root, action) => Array.from(root.querySelectorAll("button")).find((node) => node.dataset.action === action);
-const openMore = (card) => card.querySelector(".thread-more-toggle").dispatch("click");
+const buttonWith = (root: FakeNode, action: string) => Array.from(root.querySelectorAll("button")).find((node) => node.dataset.action === action);
+const openMore = (card: FakeNode) => q(card, ".thread-more-toggle").dispatch("click");
 
 test("L5: after an in-More action re-renders the page, More reopens and the same control has focus", () => {
-  const holder = { card: createPostCard(rootPost(), doc, MEMBER) };
-  organizeThreadActions(doc, holder.card, { postId: 12 });
+  const holder = { card: cardFor(rootPost(), MEMBER) };
+  organizeThreadActions(doc, toDom(holder.card), { postId: 12 });
   openMore(holder.card);
-  const snapshot = captureMoreFocus(buttonWith(holder.card, "toggle-bookmark"));
+  const snapshot = captureMoreFocus(toDom(buttonWith(holder.card, "toggle-bookmark")));
   assert.ok(snapshot, "a control inside More is remembered");
   // The action re-renders the route: a brand-new card, More closed.
-  holder.card = createPostCard(rootPost({ viewerBookmarked: true }), doc, MEMBER);
-  organizeThreadActions(doc, holder.card, { postId: 12 });
-  assert.equal(holder.card.querySelector(".thread-more-panel").hidden, true);
-  restoreMoreFocus(pageWith(holder), snapshot);
-  const toggle = holder.card.querySelector(".thread-more-toggle");
+  holder.card = cardFor(rootPost({ viewerBookmarked: true }), MEMBER);
+  organizeThreadActions(doc, toDom(holder.card), { postId: 12 });
+  assert.equal(q(holder.card, ".thread-more-panel").hidden, true);
+  restoreMoreFocus(toDom(pageWith(holder)), snapshot);
+  const toggle = q(holder.card, ".thread-more-toggle");
   assert.equal(toggle.getAttribute("aria-expanded"), "true");
-  assert.equal(holder.card.querySelector(".thread-more-panel").hidden, false);
-  assert.equal(buttonWith(holder.card, "toggle-bookmark").ownerFocused, true, "focus on the acted-on control");
+  assert.equal(q(holder.card, ".thread-more-panel").hidden, false);
+  assert.equal(need(buttonWith(holder.card, "toggle-bookmark"), "bookmark button").ownerFocused, true, "focus on the acted-on control");
 });
 
 test("L5: inside the Staff submenu both menus reopen; a control that is gone hands focus to More", () => {
-  const holder = { card: createPostCard(rootPost(), doc, OWNER) };
-  organizeThreadActions(doc, holder.card, { postId: 12, staffForms: [createSlowModeForm(doc, 12, null)] });
-  const snapshot = captureMoreFocus(buttonWith(holder.card, "thread-pin"));
+  const holder = { card: cardFor(rootPost(), OWNER) };
+  organizeThreadActions(doc, toDom(holder.card), { postId: 12, staffForms: [createSlowModeForm(doc, 12, null)] });
+  const snapshot = captureMoreFocus(toDom(buttonWith(holder.card, "thread-pin")));
   // After pinning, the button is Unpin: same slot, different action.
-  holder.card = createPostCard(rootPost({ pinnedAt: "2026-11-22T11:00:00.000Z" }), doc, OWNER);
-  organizeThreadActions(doc, holder.card, { postId: 12, staffForms: [createSlowModeForm(doc, 12, null)] });
-  restoreMoreFocus(pageWith(holder), snapshot);
-  assert.equal(holder.card.querySelector(".thread-more-panel").hidden, false);
-  assert.equal(holder.card.querySelector(".thread-staff-panel").hidden, false);
-  assert.equal(holder.card.querySelector(".thread-staff-toggle").getAttribute("aria-expanded"), "true");
+  holder.card = cardFor(rootPost({ pinnedAt: "2026-11-22T11:00:00.000Z" }), OWNER);
+  organizeThreadActions(doc, toDom(holder.card), { postId: 12, staffForms: [createSlowModeForm(doc, 12, null)] });
+  restoreMoreFocus(toDom(pageWith(holder)), snapshot);
+  assert.equal(q(holder.card, ".thread-more-panel").hidden, false);
+  assert.equal(q(holder.card, ".thread-staff-panel").hidden, false);
+  assert.equal(q(holder.card, ".thread-staff-toggle").getAttribute("aria-expanded"), "true");
   const focused = Array.from(holder.card.querySelectorAll("button")).filter((node) => node.ownerFocused);
   assert.deepEqual(focused.map((node) => node.dataset.action), ["thread-unpin"], "Pin became Unpin: focus follows");
 
   // The acted-on control no longer exists (a guest-shaped card has no Save
   // post): focus goes back to the More button, with More open.
-  const gone = { card: createPostCard(rootPost(), doc, MEMBER) };
-  organizeThreadActions(doc, gone.card, { postId: 12 });
-  const lost = captureMoreFocus(buttonWith(gone.card, "toggle-bookmark"));
-  gone.card = createPostCard(rootPost(), doc, null);
-  organizeThreadActions(doc, gone.card, { postId: 12 });
-  restoreMoreFocus(pageWith(gone), lost);
-  assert.equal(gone.card.querySelector(".thread-more-toggle").ownerFocused, true);
-  assert.equal(gone.card.querySelector(".thread-more-panel").hidden, false);
+  const gone = { card: cardFor(rootPost(), MEMBER) };
+  organizeThreadActions(doc, toDom(gone.card), { postId: 12 });
+  const lost = captureMoreFocus(toDom(buttonWith(gone.card, "toggle-bookmark")));
+  gone.card = cardFor(rootPost(), null);
+  organizeThreadActions(doc, toDom(gone.card), { postId: 12 });
+  restoreMoreFocus(toDom(pageWith(gone)), lost);
+  assert.equal(q(gone.card, ".thread-more-toggle").ownerFocused, true);
+  assert.equal(q(gone.card, ".thread-more-panel").hidden, false);
 });
 
 test("L5: an action that does not re-render (a dialog opens) leaves focus alone", () => {
-  const holder = { card: createPostCard(rootPost(), doc, MEMBER) };
-  organizeThreadActions(doc, holder.card, { postId: 12 });
+  const holder = { card: cardFor(rootPost(), MEMBER) };
+  organizeThreadActions(doc, toDom(holder.card), { postId: 12 });
   openMore(holder.card);
-  const report = buttonWith(holder.card, "report");
-  const snapshot = captureMoreFocus(report);
-  restoreMoreFocus(pageWith(holder), snapshot);
+  const report = need(buttonWith(holder.card, "report"), "report button");
+  const snapshot = captureMoreFocus(toDom(report));
+  restoreMoreFocus(toDom(pageWith(holder)), snapshot);
   assert.equal(report.ownerFocused, undefined, "no focus steal from the dialog");
-  assert.equal(holder.card.querySelector(".thread-more-toggle").ownerFocused, undefined);
+  assert.equal(q(holder.card, ".thread-more-toggle").ownerFocused, undefined);
   // A control outside More is not tracked at all.
-  assert.equal(captureMoreFocus(buttonWith(holder.card, "reaction")), null);
-  assert.doesNotThrow(() => restoreMoreFocus(pageWith(holder), null));
+  assert.equal(captureMoreFocus(toDom(buttonWith(holder.card, "reaction"))), null);
+  assert.doesNotThrow(() => restoreMoreFocus(toDom(pageWith(holder)), null));
 });
 
 test("L5: the page's click handler remembers and restores around every action", () => {
@@ -187,7 +190,7 @@ test("L5: the page's click handler remembers and restores around every action", 
 
 // ------------------------------------------------------------------- L4
 
-const makePanel = (title) => {
+const makePanel = (title: string) => {
   const panel = new FakeNode("section");
   panel.className = "panel";
   const heading = new FakeNode("h2");
@@ -205,7 +208,7 @@ test("L4: in the settings hub, panel headings sit one level below their group he
     assert.equal(heading.getAttribute("aria-level"), null, "group heading keeps its native level 2");
   }
   for (const panel of panels) {
-    const heading = panel.querySelector("h2");
+    const heading = need(panel.querySelector("h2"), "panel heading");
     // Still an H2 element: twofa.js and account-security.js keep finding it.
     assert.equal(heading.tagName, "H2");
     assert.equal(heading.getAttribute("aria-level"), "3", heading.textContent);
