@@ -1909,7 +1909,7 @@
   "siteSettings.desc.welcomeBannerNewMemberDays": "členové vidí banner tolik dní po připojení. 0 ho ukazuje jen hostům.",
   "siteSettings.desc.sendWelcomeMessage": "noví členové hned po připojení dostanou do upozornění jednu uvítací poznámku.",
   "siteSettings.desc.welcomeMessageText": "jeden řádek prostého textu pro uvítací poznámku. nech prázdné pro vestavěnou.",
-  "siteSettings.desc.translationUseGemma": "Automaticky překládat příspěvky přes Gemma 4 místo m2m100. Lépe si poradí s méně rozšířenými jazyky.",
+  "siteSettings.desc.translationUseGemma": "Automaticky překládat příspěvky přes Gemma 4 místo m2m100.",
   "siteSettings.label.typographer": "hezká interpunkce",
   "siteSettings.label.loginRequired": "vyžadováno přihlášení",
   "siteSettings.label.inviteOnly": "jen na pozvánku",

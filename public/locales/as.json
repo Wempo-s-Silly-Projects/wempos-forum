@@ -1909,7 +1909,7 @@
   "siteSettings.desc.welcomeBannerNewMemberDays": "যোগ দিয়াৰ পিছত সদস্যই ইমান দিনলৈ বেনাৰ দেখে। 0 হ'লে কেৱল অতিথিয়ে দেখে।",
   "siteSettings.desc.sendWelcomeMessage": "নতুন সদস্যই যোগ দিয়াৰ পিছতে জাননীত এটা আদৰণি টোকা পায়।",
   "siteSettings.desc.welcomeMessageText": "আদৰণি টোকাৰ বাবে এশাৰী সাধাৰণ লিখনি। নিজাটো ব্যৱহাৰ কৰিবলৈ খালী ৰাখক।",
-  "siteSettings.desc.translationUseGemma": "m2m100 ৰ সলনি Gemma 4 ৰে পোষ্টসমূহ স্বয়ংক্ৰিয়ভাৱে অনুবাদ কৰক। কম প্ৰচলিত ভাষাৰ বাবে ই বেছি ভাল।",
+  "siteSettings.desc.translationUseGemma": "m2m100 ৰ সলনি Gemma 4 ৰে পোষ্টসমূহ স্বয়ংক্ৰিয়ভাৱে অনুবাদ কৰক।",
   "siteSettings.label.typographer": "ধুনীয়া যতিচিহ্ন",
   "siteSettings.label.loginRequired": "ছাইন ইন বাধ্যতামূলক",
   "siteSettings.label.inviteOnly": "কেৱল আমন্ত্ৰণত",

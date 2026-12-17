@@ -1909,7 +1909,7 @@
   "siteSettings.desc.welcomeBannerNewMemberDays": "leden zien de banner zoveel dagen nadat ze lid werden. 0 toont hem alleen aan gasten.",
   "siteSettings.desc.sendWelcomeMessage": "nieuwe leden krijgen direct na het lid worden één welkomstnotitie in hun meldingen.",
   "siteSettings.desc.welcomeMessageText": "één regel platte tekst voor de welkomstnotitie. laat leeg voor de ingebouwde.",
-  "siteSettings.desc.translationUseGemma": "Berichten automatisch vertalen met Gemma 4 in plaats van m2m100. Werkt beter met minder gangbare talen.",
+  "siteSettings.desc.translationUseGemma": "Berichten automatisch vertalen met Gemma 4 in plaats van m2m100.",
   "siteSettings.label.typographer": "mooie leestekens",
   "siteSettings.label.loginRequired": "inloggen verplicht",
   "siteSettings.label.inviteOnly": "alleen op uitnodiging",

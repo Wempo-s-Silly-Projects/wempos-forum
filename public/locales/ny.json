@@ -1909,7 +1909,7 @@
   "siteSettings.desc.welcomeBannerNewMemberDays": "mamembala amaona chikwangwani masiku amenewa atalowa. 0 chimaonetsa kwa alendo okha.",
   "siteSettings.desc.sendWelcomeMessage": "mamembala atsopano amalandira kalata imodzi yolandira m'zidziwitso zawo atangolowa.",
   "siteSettings.desc.welcomeMessageText": "mzere umodzi wa mawu wamba wa kalata yolandira. siya chopanda kanthu kuti ugwiritse ntchito yomwe ilipo.",
-  "siteSettings.desc.translationUseGemma": "Masulirani zolemba zokha ndi Gemma 4 m'malo mwa m2m100. Imagwira bwino ntchito pa zilankhulo zosadziwika kwambiri.",
+  "siteSettings.desc.translationUseGemma": "Masulirani zolemba zokha ndi Gemma 4 m'malo mwa m2m100.",
   "siteSettings.label.typographer": "zizindikiro zokongola",
   "siteSettings.label.loginRequired": "muyenera kulowa",
   "siteSettings.label.inviteOnly": "oitanidwa okha",

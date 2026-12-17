@@ -1909,7 +1909,7 @@
   "siteSettings.desc.welcomeBannerNewMemberDays": "nakikita ng mga miyembro ang banner nang ganitong karaming araw matapos sumali. ang 0 ay para sa mga bisita lang.",
   "siteSettings.desc.sendWelcomeMessage": "may isang tala ng pagbati sa notifications ng mga bagong miyembro pagkasali nila.",
   "siteSettings.desc.welcomeMessageText": "isang linya ng simpleng text para sa tala ng pagbati. iwanang blangko para gamitin ang default.",
-  "siteSettings.desc.translationUseGemma": "Awtomatikong isalin ang mga post gamit ang Gemma 4 sa halip na m2m100. Mas magaling ito sa mga wikang hindi gaanong karaniwan.",
+  "siteSettings.desc.translationUseGemma": "Awtomatikong isalin ang mga post gamit ang Gemma 4 sa halip na m2m100.",
   "siteSettings.label.typographer": "magandang bantas",
   "siteSettings.label.loginRequired": "kailangang mag-sign in",
   "siteSettings.label.inviteOnly": "imbitasyon lang",

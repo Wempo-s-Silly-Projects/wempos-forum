@@ -1909,7 +1909,7 @@
   "siteSettings.desc.welcomeBannerNewMemberDays": "os membros veem a faixa durante estes dias depois de entrarem. 0 mostra-a só a visitantes.",
   "siteSettings.desc.sendWelcomeMessage": "os membros novos recebem uma nota de boas-vindas nas notificações logo depois de entrarem.",
   "siteSettings.desc.welcomeMessageText": "uma linha de texto simples para a nota de boas-vindas. deixa vazio para usar a de origem.",
-  "siteSettings.desc.translationUseGemma": "Traduz publicações automaticamente com o Gemma 4 em vez do m2m100. Ele se sai melhor com idiomas menos comuns.",
+  "siteSettings.desc.translationUseGemma": "Traduz publicações automaticamente com o Gemma 4 em vez do m2m100.",
   "siteSettings.label.typographer": "pontuação bonita",
   "siteSettings.label.loginRequired": "é preciso entrar",
   "siteSettings.label.inviteOnly": "só com convite",

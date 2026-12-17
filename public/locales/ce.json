@@ -1909,7 +1909,7 @@
   "siteSettings.desc.welcomeBannerNewMemberDays": "декъашхоша тӀетаьллачул тӀаьхьа и мел дийнахь баннер го. 0 хьешашна бен ца гойту.",
   "siteSettings.desc.sendWelcomeMessage": "керла декъашхошна тӀетаьлча сихха шайн хаамашкахь цхьа марша догӀийла билгалдаккхар кхочу.",
   "siteSettings.desc.welcomeMessageText": "марша догӀийла билгалдаккхарна цхьа могӀа текст. кечйинарг лело даьсса дита.",
-  "siteSettings.desc.translationUseGemma": "Хаамаш автоматически гочдар m2m100 метта Gemma 4 гӀоьнца. Кӏезиг баьшначу маттанашца дика болх бо цо.",
+  "siteSettings.desc.translationUseGemma": "Хаамаш автоматически гочдар m2m100 метта Gemma 4 гӀоьнца.",
   "siteSettings.label.typographer": "хаза хьаьркаш",
   "siteSettings.label.loginRequired": "чувалар оьшу",
   "siteSettings.label.inviteOnly": "кхайкхаршца бен",

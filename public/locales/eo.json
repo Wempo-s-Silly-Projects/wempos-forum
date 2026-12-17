@@ -1909,7 +1909,7 @@
   "siteSettings.desc.welcomeBannerNewMemberDays": "membroj vidas la standardon tiom da tagoj post aliĝo. 0 montras ĝin nur al gastoj.",
   "siteSettings.desc.sendWelcomeMessage": "novaj membroj ricevas unu bonvenan noton en siaj sciigoj tuj post aliĝo.",
   "siteSettings.desc.welcomeMessageText": "unu linio de simpla teksto por la bonvena noto. lasu ĝin malplena por uzi la enkonstruitan.",
-  "siteSettings.desc.translationUseGemma": "Aŭtomate traduki afiŝojn per Gemma 4 anstataŭ m2m100. Ĝi pli bone traktas malpli oftajn lingvojn.",
+  "siteSettings.desc.translationUseGemma": "Aŭtomate traduki afiŝojn per Gemma 4 anstataŭ m2m100.",
   "siteSettings.label.typographer": "bela interpunkcio",
   "siteSettings.label.loginRequired": "ensaluto necesas",
   "siteSettings.label.inviteOnly": "nur per invito",

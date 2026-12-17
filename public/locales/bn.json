@@ -1909,7 +1909,7 @@
   "siteSettings.desc.welcomeBannerNewMemberDays": "যোগ দেওয়ার পর সদস্যরা এত দিন ব্যানার দেখে। 0 দিলে শুধু অতিথিরা দেখে।",
   "siteSettings.desc.sendWelcomeMessage": "নতুন সদস্যরা যোগ দেওয়ার পরপরই নোটিফিকেশনে একটা স্বাগত নোট পায়।",
   "siteSettings.desc.welcomeMessageText": "স্বাগত নোটের জন্য এক লাইনের সাধারণ লেখা। নিজস্বটা ব্যবহার করতে খালি রাখো।",
-  "siteSettings.desc.translationUseGemma": "m2m100-এর বদলে Gemma 4 দিয়ে পোস্ট স্বয়ংক্রিয়ভাবে অনুবাদ করো। কম প্রচলিত ভাষায় এটা ভালো কাজ করে।",
+  "siteSettings.desc.translationUseGemma": "m2m100-এর বদলে Gemma 4 দিয়ে পোস্ট স্বয়ংক্রিয়ভাবে অনুবাদ করো।",
   "siteSettings.label.typographer": "সুন্দর যতিচিহ্ন",
   "siteSettings.label.loginRequired": "সাইন ইন আবশ্যক",
   "siteSettings.label.inviteOnly": "শুধু আমন্ত্রণে",

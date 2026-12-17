@@ -1909,7 +1909,7 @@
   "siteSettings.desc.welcomeBannerNewMemberDays": "メンバーは参加してからこの日数のあいだバナーが見えるよ。0 ならゲストだけに表示。",
   "siteSettings.desc.sendWelcomeMessage": "新しいメンバーは参加してすぐ、お知らせにウェルカムのメモが1件届くよ。",
   "siteSettings.desc.welcomeMessageText": "ウェルカムのメモに出す1行のテキスト。空のままなら組み込みのを使うよ。",
-  "siteSettings.desc.translationUseGemma": "投稿の自動翻訳に m2m100 ではなく Gemma 4 を使うよ。あまり使われない言語に強いよ。",
+  "siteSettings.desc.translationUseGemma": "投稿の自動翻訳に m2m100 ではなく Gemma 4 を使うよ。",
   "siteSettings.label.typographer": "きれいな句読点",
   "siteSettings.label.loginRequired": "ログイン必須",
   "siteSettings.label.inviteOnly": "招待制",

@@ -1909,7 +1909,7 @@
   "siteSettings.desc.welcomeBannerNewMemberDays": "անդամները բանները տեսնում են միանալուց հետո այսքան օր։ 0-ն այն ցույց է տալիս միայն հյուրերին։",
   "siteSettings.desc.sendWelcomeMessage": "նոր անդամները միանալուց անմիջապես հետո ծանուցումներում ստանում են մեկ ողջույնի նշում։",
   "siteSettings.desc.welcomeMessageText": "մեկ տող պարզ տեքստ ողջույնի նշման համար։ թող դատարկ՝ ներկառուցվածն օգտագործելու համար։",
-  "siteSettings.desc.translationUseGemma": "Ինքնաշխատ թարգմանել գրառումները Gemma 4-ով՝ m2m100-ի փոխարեն։ Ավելի լավ է աշխատում քիչ տարածված լեզուների հետ։",
+  "siteSettings.desc.translationUseGemma": "Ինքնաշխատ թարգմանել գրառումները Gemma 4-ով՝ m2m100-ի փոխարեն։",
   "siteSettings.label.typographer": "գեղեցիկ կետադրություն",
   "siteSettings.label.loginRequired": "մուտքը պարտադիր է",
   "siteSettings.label.inviteOnly": "միայն հրավերով",

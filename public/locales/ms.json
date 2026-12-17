@@ -1909,7 +1909,7 @@
   "siteSettings.desc.welcomeBannerNewMemberDays": "ahli nampak sepanduk selama sekian hari selepas menyertai. 0 hanya menunjukkannya kepada tetamu.",
   "siteSettings.desc.sendWelcomeMessage": "ahli baharu terus dapat satu nota alu-aluan dalam pemberitahuan mereka selepas menyertai.",
   "siteSettings.desc.welcomeMessageText": "satu baris teks biasa untuk nota alu-aluan. biarkan kosong untuk guna yang terbina.",
-  "siteSettings.desc.translationUseGemma": "Terjemah siaran secara automatik dengan Gemma 4, bukan m2m100. Ia lebih bagus untuk bahasa yang kurang biasa.",
+  "siteSettings.desc.translationUseGemma": "Terjemah siaran secara automatik dengan Gemma 4, bukan m2m100.",
   "siteSettings.label.typographer": "tanda baca cantik",
   "siteSettings.label.loginRequired": "perlu log masuk",
   "siteSettings.label.inviteOnly": "jemputan sahaja",

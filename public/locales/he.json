@@ -1909,7 +1909,7 @@
   "siteSettings.desc.welcomeBannerNewMemberDays": "חברים רואים את הבאנר במשך מספר הימים הזה אחרי ההצטרפות. 0 מציג אותו רק לאורחים.",
   "siteSettings.desc.sendWelcomeMessage": "חברים חדשים מקבלים הודעת ברוכים הבאים אחת בהתראות מיד אחרי ההצטרפות.",
   "siteSettings.desc.welcomeMessageText": "שורה אחת של טקסט פשוט להודעת ברוכים הבאים. השאירו ריק כדי להשתמש בהודעה המובנית.",
-  "siteSettings.desc.translationUseGemma": "תרגום אוטומטי של פוסטים עם Gemma 4 במקום m2m100. הוא מסתדר טוב יותר עם שפות פחות נפוצות.",
+  "siteSettings.desc.translationUseGemma": "תרגום אוטומטי של פוסטים עם Gemma 4 במקום m2m100.",
   "siteSettings.label.typographer": "פיסוק יפה",
   "siteSettings.label.loginRequired": "נדרשת התחברות",
   "siteSettings.label.inviteOnly": "בהזמנה בלבד",

@@ -1909,7 +1909,7 @@
   "siteSettings.desc.welcomeBannerNewMemberDays": "i membri vedenu u banderone per tanti ghjorni dopu ch'elli si sò uniti. 0 u mostra solu à l'invitati.",
   "siteSettings.desc.sendWelcomeMessage": "i membri novi ricevenu una nota di benvenuta in e so notificazioni ghjustu dopu ch'elli si sò uniti.",
   "siteSettings.desc.welcomeMessageText": "una linea di testu simplice per a nota di benvenuta. lasciatela viota per aduprà quella di basa.",
-  "siteSettings.desc.translationUseGemma": "Traduce i messaghji autumaticamente cù Gemma 4 invece di m2m100. Và megliu cù e lingue menu sparte.",
+  "siteSettings.desc.translationUseGemma": "Traduce i messaghji autumaticamente cù Gemma 4 invece di m2m100.",
   "siteSettings.label.typographer": "puntuazione bella",
   "siteSettings.label.loginRequired": "ci vole à cunnettesi",
   "siteSettings.label.inviteOnly": "solu cù invitu",

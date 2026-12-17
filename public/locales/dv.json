@@ -1909,7 +1909,7 @@
   "siteSettings.desc.welcomeBannerNewMemberDays": "ގުޅުނުތާ މިހާ ދުވަހު މެމްބަރުންނަށް ބެނަރު ފެނޭ. 0 އަކީ މެހެމާނުންނަށް އެކަނި.",
   "siteSettings.desc.sendWelcomeMessage": "އައު މެމްބަރުން ގުޅުނު ވަގުތާ އެކު ނޯޓިފިކޭޝަންތަކުގައި މަރުޙަބާ ނޯޓެއް ލިބޭ.",
   "siteSettings.desc.welcomeMessageText": "މަރުޙަބާ ނޯޓަށް އެއް ލައިނުގެ ލިޔުމެއް. އޮތް އެއްޗެއް ބޭނުންކުރަން ހުސްކޮށް ބަހައްޓާ.",
-  "siteSettings.desc.translationUseGemma": "m2m100 ގެ ބަދަލުގައި Gemma 4 ބޭނުންކޮށްގެން ޕޯސްޓްތައް އޮޓޮމެޓިކުކޮށް ތަރުޖަމާކުރުން. ކުޑަކޮށް ބޭނުންކުރާ ބަސްބަހަށް މިއީ ރަނގަޅު.",
+  "siteSettings.desc.translationUseGemma": "m2m100 ގެ ބަދަލުގައި Gemma 4 ބޭނުންކޮށްގެން ޕޯސްޓްތައް އޮޓޮމެޓިކުކޮށް ތަރުޖަމާކުރުން.",
   "siteSettings.label.typographer": "ރީތި ޕަންކްޗުއޭޝަން",
   "siteSettings.label.loginRequired": "ސައިން އިން ވުން ލާޒިމް",
   "siteSettings.label.inviteOnly": "ދަޢުވަތުން އެކަނި",

@@ -1909,7 +1909,7 @@
   "siteSettings.desc.welcomeBannerNewMemberDays": "a tagok ennyi napig látják a sávot a csatlakozás után. a 0 csak vendégeknek mutatja.",
   "siteSettings.desc.sendWelcomeMessage": "az új tagok a csatlakozás után rögtön kapnak egy üdvözlő jegyzetet az értesítéseik közé.",
   "siteSettings.desc.welcomeMessageText": "egy sor sima szöveg az üdvözlő jegyzethez. hagyd üresen a beépítetthez.",
-  "siteSettings.desc.translationUseGemma": "Bejegyzések automatikus fordítása Gemma 4-gyel az m2m100 helyett. Jobban boldogul a ritkább nyelvekkel.",
+  "siteSettings.desc.translationUseGemma": "Bejegyzések automatikus fordítása Gemma 4-gyel az m2m100 helyett.",
   "siteSettings.label.typographer": "szép írásjelek",
   "siteSettings.label.loginRequired": "bejelentkezés kötelező",
   "siteSettings.label.inviteOnly": "csak meghívóval",

@@ -1909,7 +1909,7 @@
   "siteSettings.desc.welcomeBannerNewMemberDays": "алагалараан ашьҭахь абри амшқәа рыла абаннер рбоит. 0 зныҟа аҭаацәа рзы ауп.",
   "siteSettings.desc.sendWelcomeMessage": "ауаа ҿыцқәа ианалалалак инаркны рыбжьагаҿы адыррабжьара ацҳамҭа рыҭоуп.",
   "siteSettings.desc.welcomeMessageText": "адыррабжьара ацҳамҭа азы цәаҳәак атекст. иацәыԥхьаӡа иҟоу ақәыргылара аныҟоу иҭацәны иаанышьыжь.",
-  "siteSettings.desc.translationUseGemma": "Ашәҟәқәа автоматла еиҭагатәуп m2m100 аҭыԥан Gemma 4 ала. Ихәыҷу абызшәақәа рзы еиӷьуп.",
+  "siteSettings.desc.translationUseGemma": "Ашәҟәқәа автоматла еиҭагатәуп m2m100 аҭыԥан Gemma 4 ала.",
   "siteSettings.label.typographer": "ихаҭәаау анбанқәа",
   "siteSettings.label.loginRequired": "анагӡара ахьтәуп",
   "siteSettings.label.inviteOnly": "ааԥхьара мацара",

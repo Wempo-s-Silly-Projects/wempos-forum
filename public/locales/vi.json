@@ -1909,7 +1909,7 @@
   "siteSettings.desc.welcomeBannerNewMemberDays": "thành viên thấy biểu ngữ trong ngần ấy ngày sau khi tham gia. 0 chỉ hiện cho khách.",
   "siteSettings.desc.sendWelcomeMessage": "thành viên mới nhận một ghi chú chào mừng trong thông báo ngay sau khi tham gia.",
   "siteSettings.desc.welcomeMessageText": "một dòng chữ thường cho ghi chú chào mừng. để trống để dùng nội dung có sẵn.",
-  "siteSettings.desc.translationUseGemma": "Tự động dịch bài viết bằng Gemma 4 thay vì m2m100. Nó dịch tốt hơn với các ngôn ngữ ít phổ biến.",
+  "siteSettings.desc.translationUseGemma": "Tự động dịch bài viết bằng Gemma 4 thay vì m2m100.",
   "siteSettings.label.typographer": "dấu câu đẹp",
   "siteSettings.label.loginRequired": "bắt buộc đăng nhập",
   "siteSettings.label.inviteOnly": "chỉ theo lời mời",

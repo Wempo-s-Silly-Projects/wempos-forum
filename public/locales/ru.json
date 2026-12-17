@@ -1909,7 +1909,7 @@
   "siteSettings.desc.welcomeBannerNewMemberDays": "участники видят баннер столько дней после того, как присоединились. 0 показывает его только гостям.",
   "siteSettings.desc.sendWelcomeMessage": "новые участники сразу после того, как присоединились, получают в уведомлениях одну заметку приветствия.",
   "siteSettings.desc.welcomeMessageText": "одна строка простого текста для заметки приветствия. оставь пустой для встроенной.",
-  "siteSettings.desc.translationUseGemma": "Автоматически переводить посты через Gemma 4 вместо m2m100. Она лучше справляется с редкими языками.",
+  "siteSettings.desc.translationUseGemma": "Автоматически переводить посты через Gemma 4 вместо m2m100.",
   "siteSettings.label.typographer": "красивая пунктуация",
   "siteSettings.label.loginRequired": "нужен вход",
   "siteSettings.label.inviteOnly": "только по приглашениям",

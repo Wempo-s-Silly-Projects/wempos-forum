@@ -1909,7 +1909,7 @@
   "siteSettings.desc.welcomeBannerNewMemberDays": "os miembros veyen a pancarta entre istos días dimpués d'achuntar-se. 0 la amuestra nomás a convidaus.",
   "siteSettings.desc.sendWelcomeMessage": "os miembros nuevos reciben una nota de bienvenida en as suyas notificacions chusto dimpués d'achuntar-se.",
   "siteSettings.desc.welcomeMessageText": "una linia de texto simple pa la nota de bienvenida. deixa-la vueda pa fer servir a d'o foro.",
-  "siteSettings.desc.translationUseGemma": "Traduz as publicacions automaticament con Gemma 4 en cuenta de m2m100. Va millor con as luengas menos comuns.",
+  "siteSettings.desc.translationUseGemma": "Traduz as publicacions automaticament con Gemma 4 en cuenta de m2m100.",
   "siteSettings.label.typographer": "puntuación polida",
   "siteSettings.label.loginRequired": "cal dentrar",
   "siteSettings.label.inviteOnly": "nomás con invitación",

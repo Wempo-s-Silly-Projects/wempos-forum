@@ -1909,7 +1909,7 @@
   "siteSettings.desc.welcomeBannerNewMemberDays": "i membro ha li'e' i banner esti na ha'åni dispues di humålom. 0 ha nana'i para bisita ha'.",
   "siteSettings.desc.sendWelcomeMessage": "i nuebu na membro ha resibi un nota dinanggi gi notifikasion-ñiha despues di humålom.",
   "siteSettings.desc.welcomeMessageText": "un linia na tinige' para i nota dinanggi. påra båsio para un usa i esta gaige.",
-  "siteSettings.desc.translationUseGemma": "Tradusi i tinige' siha otomatikamente yan i Gemma 4, ti i m2m100. Mas maolek gi lengguahi siha ni ti meggai na ma'usa.",
+  "siteSettings.desc.translationUseGemma": "Tradusi i tinige' siha otomatikamente yan i Gemma 4, ti i m2m100.",
   "siteSettings.label.typographer": "bunitu na senyas",
   "siteSettings.label.loginRequired": "nisisariu i sign in",
   "siteSettings.label.inviteOnly": "invitasion ha'",

@@ -1909,7 +1909,7 @@
   "siteSettings.desc.welcomeBannerNewMemberDays": "medlemmer ser banneret så mange dager etter at de ble med. 0 viser det bare for gjester.",
   "siteSettings.desc.sendWelcomeMessage": "nye medlemmer får én velkomstnotis i varslene sine rett etter at de ble med.",
   "siteSettings.desc.welcomeMessageText": "én linje ren tekst til velkomstnotisen. la den stå tom for å bruke den innebygde.",
-  "siteSettings.desc.translationUseGemma": "Oversett innlegg automatisk med Gemma 4 i stedet for m2m100. Den er bedre på mindre utbredte språk.",
+  "siteSettings.desc.translationUseGemma": "Oversett innlegg automatisk med Gemma 4 i stedet for m2m100.",
   "siteSettings.label.typographer": "pen tegnsetting",
   "siteSettings.label.loginRequired": "innlogging kreves",
   "siteSettings.label.inviteOnly": "kun med invitasjon",

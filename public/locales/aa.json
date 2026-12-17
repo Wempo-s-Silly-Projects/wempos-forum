@@ -1909,7 +1909,7 @@
   "siteSettings.desc.welcomeBannerNewMemberDays": "qaadoh ugutak lakal tah ayro banner yablen. 0 marti dumaak yaybulle.",
   "siteSettings.desc.sendWelcomeMessage": "haaya qaadoh tu inkih yan maraak gexsittak lakal salaamat farmo bell addal geyan.",
   "siteSettings.desc.welcomeMessageText": "salaamat farmoh teyni maqaane qangaro. bannoysam taysem gine salaamat yayseeneh.",
-  "siteSettings.desc.translationUseGemma": "Qangaxa afat elle gacisiy, m2m100 kak Gemma 4 lih. Mangum maaqaanih afat elle meqe.",
+  "siteSettings.desc.translationUseGemma": "Qangaxa afat elle gacisiy, m2m100 kak Gemma 4 lih.",
   "siteSettings.label.typographer": "qaxuuk calaamaati",
   "siteSettings.label.loginRequired": "seenit gexxa fanaxxa",
   "siteSettings.label.inviteOnly": "xayyaqqe qeebal",

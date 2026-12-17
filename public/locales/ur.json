@@ -1909,7 +1909,7 @@
   "siteSettings.desc.welcomeBannerNewMemberDays": "شامل ہونے کے بعد ارکان اتنے دن بینر دیکھتے ہیں۔ 0 ہو تو صرف مہمان دیکھتے ہیں۔",
   "siteSettings.desc.sendWelcomeMessage": "نئے ارکان شامل ہوتے ہی اپنی اطلاعات میں ایک خوش آمدید نوٹ پاتے ہیں۔",
   "siteSettings.desc.welcomeMessageText": "خوش آمدید نوٹ کے لیے سادہ متن کی ایک لائن۔ اپنا والا استعمال کرنے کے لیے خالی چھوڑ دو۔",
-  "siteSettings.desc.translationUseGemma": "پوسٹس کا خودکار ترجمہ m2m100 کی بجائے Gemma 4 سے کریں۔ کم عام زبانوں میں یہ بہتر ہے۔",
+  "siteSettings.desc.translationUseGemma": "پوسٹس کا خودکار ترجمہ m2m100 کی بجائے Gemma 4 سے کریں۔",
   "siteSettings.label.typographer": "خوبصورت اوقاف",
   "siteSettings.label.loginRequired": "سائن ان ضروری ہے",
   "siteSettings.label.inviteOnly": "صرف دعوت سے",

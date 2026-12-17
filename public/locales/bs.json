@@ -1909,7 +1909,7 @@
   "siteSettings.desc.welcomeBannerNewMemberDays": "članovi vide baner ovoliko dana nakon pridruživanja. 0 ga prikazuje samo gostima.",
   "siteSettings.desc.sendWelcomeMessage": "novi članovi dobiju jednu bilješku dobrodošlice u obavještenjima odmah nakon pridruživanja.",
   "siteSettings.desc.welcomeMessageText": "jedan red običnog teksta za bilješku dobrodošlice. ostavi prazno za ugrađenu.",
-  "siteSettings.desc.translationUseGemma": "Automatski prevodi objave uz Gemma 4 umjesto m2m100. Bolje radi s manje raširenim jezicima.",
+  "siteSettings.desc.translationUseGemma": "Automatski prevodi objave uz Gemma 4 umjesto m2m100.",
   "siteSettings.label.typographer": "lijepa interpunkcija",
   "siteSettings.label.loginRequired": "prijava je obavezna",
   "siteSettings.label.inviteOnly": "samo uz pozivnicu",

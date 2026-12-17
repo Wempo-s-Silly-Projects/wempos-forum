@@ -1909,7 +1909,7 @@
   "siteSettings.desc.welcomeBannerNewMemberDays": "lede sien die banier vir soveel dae nadat hulle aangesluit het. 0 wys dit net vir gaste.",
   "siteSettings.desc.sendWelcomeMessage": "nuwe lede kry een welkom-nota in hul kennisgewings net nadat hulle aangesluit het.",
   "siteSettings.desc.welcomeMessageText": "een reël gewone teks vir die welkom-nota. laat dit leeg vir die ingeboude een.",
-  "siteSettings.desc.translationUseGemma": "Vertaal plasings outomaties met Gemma 4 in plaas van m2m100. Dit werk beter met minder algemene tale.",
+  "siteSettings.desc.translationUseGemma": "Vertaal plasings outomaties met Gemma 4 in plaas van m2m100.",
   "siteSettings.label.typographer": "mooi leestekens",
   "siteSettings.label.loginRequired": "aanmelding vereis",
   "siteSettings.label.inviteOnly": "slegs op uitnodiging",

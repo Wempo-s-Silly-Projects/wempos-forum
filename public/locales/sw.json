@@ -1909,7 +1909,7 @@
   "siteSettings.desc.welcomeBannerNewMemberDays": "wanachama huona bango kwa siku hizi baada ya kujiunga. 0 huonyesha kwa wageni tu.",
   "siteSettings.desc.sendWelcomeMessage": "wanachama wapya hupata dokezo moja la karibu kwenye arifa zao mara tu baada ya kujiunga.",
   "siteSettings.desc.welcomeMessageText": "mstari mmoja wa maandishi ya kawaida kwa dokezo la karibu. liache tupu ili kutumia lililopo.",
-  "siteSettings.desc.translationUseGemma": "Tafsiri machapisho kiotomatiki kwa Gemma 4 badala ya m2m100. Inafanya vizuri zaidi na lugha zisizo za kawaida.",
+  "siteSettings.desc.translationUseGemma": "Tafsiri machapisho kiotomatiki kwa Gemma 4 badala ya m2m100.",
   "siteSettings.label.typographer": "alama nzuri za uakifishaji",
   "siteSettings.label.loginRequired": "lazima uingie",
   "siteSettings.label.inviteOnly": "kwa mwaliko tu",

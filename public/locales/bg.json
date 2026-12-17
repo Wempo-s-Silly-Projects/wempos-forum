@@ -1909,7 +1909,7 @@
   "siteSettings.desc.welcomeBannerNewMemberDays": "членовете виждат банера толкова дни след като се присъединят. 0 го показва само на гости.",
   "siteSettings.desc.sendWelcomeMessage": "новите членове получават една бележка за добре дошли в известията си веднага след като се присъединят.",
   "siteSettings.desc.welcomeMessageText": "един ред обикновен текст за бележката. остави празно за вградената.",
-  "siteSettings.desc.translationUseGemma": "Автоматичен превод на публикациите с Gemma 4 вместо m2m100. Справя се по-добре с по-рядко срещаните езици.",
+  "siteSettings.desc.translationUseGemma": "Автоматичен превод на публикациите с Gemma 4 вместо m2m100.",
   "siteSettings.label.typographer": "хубава пунктуация",
   "siteSettings.label.loginRequired": "нужен е вход",
   "siteSettings.label.inviteOnly": "само с покана",

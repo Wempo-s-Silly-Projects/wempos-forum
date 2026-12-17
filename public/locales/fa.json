@@ -1909,7 +1909,7 @@
   "siteSettings.desc.welcomeBannerNewMemberDays": "اعضا تا این تعداد روز بعد از عضویت بنر را می‌بینند. 0 فقط به مهمان‌ها نشان می‌دهد.",
   "siteSettings.desc.sendWelcomeMessage": "اعضای تازه درست بعد از عضویت یک یادداشت خوش‌آمد در اعلان‌هایشان می‌گیرند.",
   "siteSettings.desc.welcomeMessageText": "یک خط متن ساده برای یادداشت خوش‌آمد. برای متن پیش‌فرض خالی بگذار.",
-  "siteSettings.desc.translationUseGemma": "پست‌ها را به‌جای m2m100 با Gemma 4 خودکار ترجمه کن. با زبان‌های کمتر رایج بهتر کار می‌کند.",
+  "siteSettings.desc.translationUseGemma": "پست‌ها را به‌جای m2m100 با Gemma 4 خودکار ترجمه کن.",
   "siteSettings.label.typographer": "نشانه‌گذاری قشنگ",
   "siteSettings.label.loginRequired": "ورود لازم است",
   "siteSettings.label.inviteOnly": "فقط با دعوت",

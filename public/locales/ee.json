@@ -1909,7 +1909,7 @@
   "siteSettings.desc.welcomeBannerNewMemberDays": "ha-limwo kpɔa banner la ŋkeke siawo le wova megbe. 0 fiae na amedzrowo ko.",
   "siteSettings.desc.sendWelcomeMessage": "ha-lim yeyewo xɔa woezɔ nuŋlɔɖi ɖeka le woƒe gbedasiwo me enumake ne wova.",
   "siteSettings.desc.welcomeMessageText": "nuŋlɔɖi fli ɖeka na woezɔ nuŋlɔɖi la. gblẽe ƒuƒlu be nàzã esi li xoxo.",
-  "siteSettings.desc.translationUseGemma": "Ɖe nuŋɔŋlɔwo gɔme le eɖokui si kple Gemma 4 le m2m100 teƒe. Ewɔa dɔ nyuie wu le gbe siwo womeƒoa nu le o geɖe me.",
+  "siteSettings.desc.translationUseGemma": "Ɖe nuŋɔŋlɔwo gɔme le eɖokui si kple Gemma 4 le m2m100 teƒe.",
   "siteSettings.label.typographer": "dzesi nyuiwo",
   "siteSettings.label.loginRequired": "ele be nàge ɖe eme",
   "siteSettings.label.inviteOnly": "kpekpeɖeŋu ko",

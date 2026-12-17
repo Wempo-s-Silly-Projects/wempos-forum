@@ -1909,7 +1909,7 @@
   "siteSettings.desc.welcomeBannerNewMemberDays": "członkowie widzą baner przez tyle dni po dołączeniu. 0 pokazuje go tylko gościom.",
   "siteSettings.desc.sendWelcomeMessage": "nowi członkowie zaraz po dołączeniu dostają jedną notatkę powitalną w powiadomieniach.",
   "siteSettings.desc.welcomeMessageText": "jedna linijka zwykłego tekstu na notatkę powitalną. zostaw puste, żeby użyć wbudowanej.",
-  "siteSettings.desc.translationUseGemma": "Automatycznie tłumacz posty przez Gemma 4 zamiast m2m100. Lepiej radzi sobie z rzadszymi językami.",
+  "siteSettings.desc.translationUseGemma": "Automatycznie tłumacz posty przez Gemma 4 zamiast m2m100.",
   "siteSettings.label.typographer": "ładna interpunkcja",
   "siteSettings.label.loginRequired": "wymagane logowanie",
   "siteSettings.label.inviteOnly": "tylko z zaproszeniem",

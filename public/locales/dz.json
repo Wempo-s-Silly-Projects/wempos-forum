@@ -1909,7 +1909,7 @@
   "siteSettings.desc.welcomeBannerNewMemberDays": "འཐུས་མི་ཚུ་གིས་མཉམ་འབྲེལ་འབད་ཞིནམ་ལས་ ཉིནམ་འདི་ཅིག་གི་རིང་ བེ་ནར་མཐོངམ་ཨིན། 0 འདི་མགྲོན་པོ་རྐྱངམ་ཅིག་ལུ་སྟོན།",
   "siteSettings.desc.sendWelcomeMessage": "འཐུས་མི་གསརཔ་ཚུ་གིས་མཉམ་འབྲེལ་འབད་ཞིནམ་ལས་ དེ་འཕྲལ་ལས་བརྡ་བསྐུལ་ནང་ བྱོན་པ་ལེགས་སོ་ཟིན་བྲིས་གཅིག་ཐོབ་ཨིན།",
   "siteSettings.desc.welcomeMessageText": "བྱོན་པ་ལེགས་སོ་ཟིན་བྲིས་ཀྱི་དོན་ལུ་ཡིག་ཐིག་གཅིག ནང་སྒྲིག་ཅན་ལག་ལེན་འཐབ་ནི་ལུ་སྟོངམ་བཞག",
-  "siteSettings.desc.translationUseGemma": "བཙུགས་ཡིག་ཚུ་ m2m100 གི་ཚབ་ལུ་ Gemma 4 གིས་ རང་བཞིན་གྱིས་ སྐད་བསྒྱུར་འབད། སྐད་ཡིག་ཉུང་ཀུ་ཚུ་ལུ་ ལེགས་ཤོམ་འབདཝ་ཨིན།",
+  "siteSettings.desc.translationUseGemma": "བཙུགས་ཡིག་ཚུ་ m2m100 གི་ཚབ་ལུ་ Gemma 4 གིས་ རང་བཞིན་གྱིས་ སྐད་བསྒྱུར་འབད།",
   "siteSettings.label.typographer": "ཚེག་རྟགས་མཛེས་ཤོམ།",
   "siteSettings.label.loginRequired": "ནང་འཛུལ་དགོཔ་ཨིན།",
   "siteSettings.label.inviteOnly": "མགྲོན་འབོད་ཁོ་ན།",

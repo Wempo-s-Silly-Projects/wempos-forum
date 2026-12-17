@@ -1909,7 +1909,7 @@
   "siteSettings.desc.welcomeBannerNewMemberDays": "жубаялдасан хадуб гьалдасан къоял баннер бихьула. 0 гьалбадерие гурони бихьизабуларо.",
   "siteSettings.desc.sendWelcomeMessage": "цӀиял гӀадамазе жубаялдасан хадуб гьанжелъагоян цо салам хабар щвезе буго.",
   "siteSettings.desc.welcomeMessageText": "салам хабаралъе цо мухъ текст. рагьараб тун тела гӀадатияб хӀалтӀизабизе.",
-  "siteSettings.desc.translationUseGemma": "Хъвай-хъвагӀаби m2m100 гуребги Gemma 4 алъул кумекалдалъун жидедаго буссинари. ЦӀакъ кӀвахӀал мацӀазе лъикӀаб буго.",
+  "siteSettings.desc.translationUseGemma": "Хъвай-хъвагӀаби m2m100 гуребги Gemma 4 алъул кумекалдалъун жидедаго буссинари.",
   "siteSettings.label.typographer": "берцинал тамгаби",
   "siteSettings.label.loginRequired": "жаниб лъугьин тӀалаб буго",
   "siteSettings.label.inviteOnly": "ахӀиялда гурхӀун",

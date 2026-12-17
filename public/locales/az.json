@@ -1909,7 +1909,7 @@
   "siteSettings.desc.welcomeBannerNewMemberDays": "üzvlər qoşulduqdan sonra bu qədər gün banneri görür. 0 onu yalnız qonaqlara göstərir.",
   "siteSettings.desc.sendWelcomeMessage": "yeni üzvlər qoşulan kimi bildirişlərində bir xoş gəldin qeydi alır.",
   "siteSettings.desc.welcomeMessageText": "xoş gəldin qeydi üçün bir sətir sadə mətn. hazırını istifadə etmək üçün boş burax.",
-  "siteSettings.desc.translationUseGemma": "Yazıları m2m100 əvəzinə Gemma 4 ilə avtomatik tərcümə et. Az yayılmış dillərdə daha yaxşı işləyir.",
+  "siteSettings.desc.translationUseGemma": "Yazıları m2m100 əvəzinə Gemma 4 ilə avtomatik tərcümə et.",
   "siteSettings.label.typographer": "gözəl durğu işarələri",
   "siteSettings.label.loginRequired": "giriş tələb olunur",
   "siteSettings.label.inviteOnly": "yalnız dəvətlə",

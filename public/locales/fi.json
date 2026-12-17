@@ -1909,7 +1909,7 @@
   "siteSettings.desc.welcomeBannerNewMemberDays": "jäsenet näkevät bannerin näin monta päivää liittymisen jälkeen. 0 näyttää sen vain vieraille.",
   "siteSettings.desc.sendWelcomeMessage": "uudet jäsenet saavat heti liittymisen jälkeen yhden tervetuliaisviestin ilmoituksiinsa.",
   "siteSettings.desc.welcomeMessageText": "yksi rivi pelkkää tekstiä tervetuliaisviestiin. jätä tyhjäksi, niin käytetään valmista.",
-  "siteSettings.desc.translationUseGemma": "Käännä viestit automaattisesti Gemma 4:llä m2m100:n sijaan. Se pärjää paremmin harvinaisemmilla kielillä.",
+  "siteSettings.desc.translationUseGemma": "Käännä viestit automaattisesti Gemma 4:llä m2m100:n sijaan.",
   "siteSettings.label.typographer": "hieno välimerkitys",
   "siteSettings.label.loginRequired": "kirjautuminen vaaditaan",
   "siteSettings.label.inviteOnly": "vain kutsulla",

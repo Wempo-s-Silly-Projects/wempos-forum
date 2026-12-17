@@ -1909,7 +1909,7 @@
   "siteSettings.desc.welcomeBannerNewMemberDays": "يرى الأعضاء اللافتة لهذا العدد من الأيام بعد الانضمام. 0 يظهرها للزوار فقط.",
   "siteSettings.desc.sendWelcomeMessage": "يحصل الأعضاء الجدد على ملاحظة ترحيب واحدة في إشعاراتهم مباشرة بعد الانضمام.",
   "siteSettings.desc.welcomeMessageText": "سطر واحد من نص عادي لملاحظة الترحيب. اتركه فارغًا لاستخدام النص المدمج.",
-  "siteSettings.desc.translationUseGemma": "ترجم المنشورات تلقائيًا باستخدام Gemma 4 بدلًا من m2m100. يعمل أفضل مع اللغات الأقل انتشارًا.",
+  "siteSettings.desc.translationUseGemma": "ترجم المنشورات تلقائيًا باستخدام Gemma 4 بدلًا من m2m100.",
   "siteSettings.label.typographer": "ترقيم أنيق",
   "siteSettings.label.loginRequired": "تسجيل الدخول مطلوب",
   "siteSettings.label.inviteOnly": "بالدعوة فقط",

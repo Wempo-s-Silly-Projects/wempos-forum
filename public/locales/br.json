@@ -1909,7 +1909,7 @@
   "siteSettings.desc.welcomeBannerNewMemberDays": "an izili a wel ar banniel e-pad kement a zevezhioù goude bezañ deuet e-barzh. 0 a ziskouez anezhañ d'an daveidi hepken.",
   "siteSettings.desc.sendWelcomeMessage": "an izili nevez a resev un notenn degemer en o c'hemennoù kerkent ha ma vezont deuet e-barzh.",
   "siteSettings.desc.welcomeMessageText": "ul linenn destenn eeun evit an notenn degemer. lez anezhi goullo evit implijout an hini diazez.",
-  "siteSettings.desc.translationUseGemma": "Treiñ an embannadurioù ent emgefreek gant Gemma 4 e-lec'h m2m100. Gwelloc'h eo gant ar yezhoù nebeutoc'h komzet.",
+  "siteSettings.desc.translationUseGemma": "Treiñ an embannadurioù ent emgefreek gant Gemma 4 e-lec'h m2m100.",
   "siteSettings.label.typographer": "poentaouiñ brav",
   "siteSettings.label.loginRequired": "ret eo kevreañ",
   "siteSettings.label.inviteOnly": "gant pedadenn hepken",

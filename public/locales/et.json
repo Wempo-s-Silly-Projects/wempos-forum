@@ -1909,7 +1909,7 @@
   "siteSettings.desc.welcomeBannerNewMemberDays": "liikmed näevad bännerit nii mitu päeva pärast liitumist. 0 näitab seda ainult külalistele.",
   "siteSettings.desc.sendWelcomeMessage": "uued liikmed saavad kohe pärast liitumist oma teavitustesse ühe tervitusmärke.",
   "siteSettings.desc.welcomeMessageText": "üks rida lihtteksti tervitusmärke jaoks. jäta tühjaks, et kasutada sisseehitatut.",
-  "siteSettings.desc.translationUseGemma": "Tõlgi postitused automaatselt Gemma 4-ga, mitte m2m100-ga. Saab vähem levinud keeltega paremini hakkama.",
+  "siteSettings.desc.translationUseGemma": "Tõlgi postitused automaatselt Gemma 4-ga, mitte m2m100-ga.",
   "siteSettings.label.typographer": "ilus kirjavahemärgistus",
   "siteSettings.label.loginRequired": "sisselogimine nõutud",
   "siteSettings.label.inviteOnly": "ainult kutsega",

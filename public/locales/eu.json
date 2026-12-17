@@ -1909,7 +1909,7 @@
   "siteSettings.desc.welcomeBannerNewMemberDays": "kideek banerra ikusten dute sartu ondorengo hainbeste egunetan. 0k gonbidatuei bakarrik erakusten die.",
   "siteSettings.desc.sendWelcomeMessage": "kide berriek ongietorri ohar bat jasotzen dute jakinarazpenetan sartu bezain laster.",
   "siteSettings.desc.welcomeMessageText": "lerro bat testu soil ongietorri oharrarentzat. utzi hutsik barnekoa erabiltzeko.",
-  "siteSettings.desc.translationUseGemma": "Itzuli argitalpenak automatikoki Gemma 4rekin, m2m100 erabili beharrean. Hobeto moldatzen da hizkuntza ez hain ohikoekin.",
+  "siteSettings.desc.translationUseGemma": "Itzuli argitalpenak automatikoki Gemma 4rekin, m2m100 erabili beharrean.",
   "siteSettings.label.typographer": "puntuazio polita",
   "siteSettings.label.loginRequired": "saioa hasi behar da",
   "siteSettings.label.inviteOnly": "gonbidapenez soilik",

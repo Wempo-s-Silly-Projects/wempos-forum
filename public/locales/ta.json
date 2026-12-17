@@ -1909,7 +1909,7 @@
   "siteSettings.desc.welcomeBannerNewMemberDays": "சேர்ந்த பிறகு இத்தனை நாட்கள் உறுப்பினர்கள் பேனரைப் பார்ப்பார்கள். 0 என்றால் விருந்தினர்களுக்கு மட்டும்.",
   "siteSettings.desc.sendWelcomeMessage": "புதிய உறுப்பினர்கள் சேர்ந்தவுடனே அறிவிப்புகளில் ஒரு வரவேற்புக் குறிப்பைப் பெறுவார்கள்.",
   "siteSettings.desc.welcomeMessageText": "வரவேற்புக் குறிப்புக்கு ஒரு வரி எளிய உரை. உள்ளமைந்ததைப் பயன்படுத்த காலியாக விடுங்கள்.",
-  "siteSettings.desc.translationUseGemma": "m2m100-க்குப் பதிலாக Gemma 4 மூலம் இடுகைகளைத் தானாக மொழிபெயர். அதிகம் பேசப்படாத மொழிகளில் இது சிறந்தது.",
+  "siteSettings.desc.translationUseGemma": "m2m100-க்குப் பதிலாக Gemma 4 மூலம் இடுகைகளைத் தானாக மொழிபெயர்.",
   "siteSettings.label.typographer": "அழகான நிறுத்தக்குறிகள்",
   "siteSettings.label.loginRequired": "உள்நுழைவு அவசியம்",
   "siteSettings.label.inviteOnly": "அழைப்பின் மூலம் மட்டும்",

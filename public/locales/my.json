@@ -1909,7 +1909,7 @@
   "siteSettings.desc.welcomeBannerNewMemberDays": "ဝင်ပြီးနောက် ဤရက်အရေအတွက်အထိ ဘန်နာကို မြင်ရသည်။ 0 ဆိုလျှင် ဧည့်သည်များသာ မြင်ရသည်။",
   "siteSettings.desc.sendWelcomeMessage": "အဖွဲ့ဝင်သစ်များ ဝင်ပြီးချင်း အသိပေးချက်ထဲတွင် ကြိုဆိုစာ တစ်စောင် ရရှိသည်။",
   "siteSettings.desc.welcomeMessageText": "ကြိုဆိုစာအတွက် စာကြောင်းတစ်ကြောင်း။ မူလကို သုံးရန် ဗလာထားပါ။",
-  "siteSettings.desc.translationUseGemma": "ပို့စ်များကို m2m100 အစား Gemma 4 ဖြင့် အလိုအလျောက် ဘာသာပြန်ရန်။ အသုံးနည်းသော ဘာသာစကားများတွင် ပိုကောင်းသည်။",
+  "siteSettings.desc.translationUseGemma": "ပို့စ်များကို m2m100 အစား Gemma 4 ဖြင့် အလိုအလျောက် ဘာသာပြန်ရန်။",
   "siteSettings.label.typographer": "လှပတဲ့ သတ်ပုံအမှတ်အသား",
   "siteSettings.label.loginRequired": "ဝင်ရောက်ရန် လိုအပ်သည်",
   "siteSettings.label.inviteOnly": "ဖိတ်ကြားမှသာ",

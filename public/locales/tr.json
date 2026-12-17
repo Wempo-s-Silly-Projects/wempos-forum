@@ -1909,7 +1909,7 @@
   "siteSettings.desc.welcomeBannerNewMemberDays": "üyeler katıldıktan sonra bu kadar gün afişi görür. 0 sadece misafirlere gösterir.",
   "siteSettings.desc.sendWelcomeMessage": "yeni üyeler katılır katılmaz bildirimlerinde bir karşılama notu alır.",
   "siteSettings.desc.welcomeMessageText": "karşılama notu için tek satır düz metin. yerleşik olanı kullanmak için boş bırak.",
-  "siteSettings.desc.translationUseGemma": "Gönderileri m2m100 yerine Gemma 4 ile otomatik çevir. Daha az yaygın dillerde daha iyi iş çıkarır.",
+  "siteSettings.desc.translationUseGemma": "Gönderileri m2m100 yerine Gemma 4 ile otomatik çevir.",
   "siteSettings.label.typographer": "şık noktalama",
   "siteSettings.label.loginRequired": "giriş zorunlu",
   "siteSettings.label.inviteOnly": "yalnızca davetle",

@@ -1909,7 +1909,7 @@
   "siteSettings.desc.welcomeBannerNewMemberDays": "les membres voient la bannière pendant ce nombre de jours après leur inscription. 0 l'affiche seulement aux invités.",
   "siteSettings.desc.sendWelcomeMessage": "les nouveaux membres reçoivent une note de bienvenue dans leurs notifications juste après leur inscription.",
   "siteSettings.desc.welcomeMessageText": "une ligne de texte simple pour la note de bienvenue. laisse vide pour utiliser celle intégrée.",
-  "siteSettings.desc.translationUseGemma": "Traduire les messages automatiquement avec Gemma 4 au lieu de m2m100. Il s'en sort mieux avec les langues moins courantes.",
+  "siteSettings.desc.translationUseGemma": "Traduire les messages automatiquement avec Gemma 4 au lieu de m2m100.",
   "siteSettings.label.typographer": "jolie ponctuation",
   "siteSettings.label.loginRequired": "connexion obligatoire",
   "siteSettings.label.inviteOnly": "sur invitation seulement",

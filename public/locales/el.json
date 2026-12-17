@@ -1909,7 +1909,7 @@
   "siteSettings.desc.welcomeBannerNewMemberDays": "τα μέλη βλέπουν το banner για τόσες μέρες αφού γραφτούν. το 0 το δείχνει μόνο σε επισκέπτες.",
   "siteSettings.desc.sendWelcomeMessage": "τα νέα μέλη παίρνουν μία σημείωση καλωσορίσματος στις ειδοποιήσεις τους αμέσως μόλις γραφτούν.",
   "siteSettings.desc.welcomeMessageText": "μία γραμμή απλού κειμένου για τη σημείωση καλωσορίσματος. άφησέ το κενό για την ενσωματωμένη.",
-  "siteSettings.desc.translationUseGemma": "Αυτόματη μετάφραση αναρτήσεων με Gemma 4 αντί για m2m100. Τα πάει καλύτερα με λιγότερο διαδεδομένες γλώσσες.",
+  "siteSettings.desc.translationUseGemma": "Αυτόματη μετάφραση αναρτήσεων με Gemma 4 αντί για m2m100.",
   "siteSettings.label.typographer": "όμορφη στίξη",
   "siteSettings.label.loginRequired": "απαιτείται σύνδεση",
   "siteSettings.label.inviteOnly": "μόνο με πρόσκληση",

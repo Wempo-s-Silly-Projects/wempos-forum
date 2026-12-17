@@ -1909,7 +1909,7 @@
   "siteSettings.desc.welcomeBannerNewMemberDays": "anggota melihat banner selama sekian hari setelah bergabung. 0 hanya menampilkannya ke tamu.",
   "siteSettings.desc.sendWelcomeMessage": "anggota baru langsung dapat satu catatan sambutan di notifikasi mereka setelah bergabung.",
   "siteSettings.desc.welcomeMessageText": "satu baris teks biasa untuk catatan sambutan. biarkan kosong untuk memakai bawaan.",
-  "siteSettings.desc.translationUseGemma": "Terjemahkan postingan otomatis dengan Gemma 4, bukan m2m100. Lebih bagus untuk bahasa yang kurang umum.",
+  "siteSettings.desc.translationUseGemma": "Terjemahkan postingan otomatis dengan Gemma 4, bukan m2m100.",
   "siteSettings.label.typographer": "tanda baca cantik",
   "siteSettings.label.loginRequired": "wajib masuk",
   "siteSettings.label.inviteOnly": "hanya dengan undangan",

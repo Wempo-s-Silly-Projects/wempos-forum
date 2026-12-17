@@ -1909,7 +1909,7 @@
   "siteSettings.desc.welcomeBannerNewMemberDays": "membrii văd bannerul atâtea zile după ce se alătură. 0 îl arată doar vizitatorilor.",
   "siteSettings.desc.sendWelcomeMessage": "membrii noi primesc o notă de bun venit în notificări imediat după ce se alătură.",
   "siteSettings.desc.welcomeMessageText": "un rând de text simplu pentru nota de bun venit. lasă-l gol ca să folosești nota inclusă.",
-  "siteSettings.desc.translationUseGemma": "Tradu postările automat cu Gemma 4 în loc de m2m100. Se descurcă mai bine cu limbile mai puțin răspândite.",
+  "siteSettings.desc.translationUseGemma": "Tradu postările automat cu Gemma 4 în loc de m2m100.",
   "siteSettings.label.typographer": "punctuație frumoasă",
   "siteSettings.label.loginRequired": "autentificare obligatorie",
   "siteSettings.label.inviteOnly": "doar cu invitație",

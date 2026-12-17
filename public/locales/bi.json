@@ -1909,7 +1909,7 @@
   "siteSettings.desc.welcomeBannerNewMemberDays": "ol memba oli luk banner blong namba dei ia afta we oli joen. 0 i soem long ol visita nomo.",
   "siteSettings.desc.sendWelcomeMessage": "ol niu memba oli kasem wan welkam not long ol notifikesen blong olgeta stret afta we oli joen.",
   "siteSettings.desc.welcomeMessageText": "wan laen tekis nomo blong welkam not. livim i emti blong yusum hemia we i stap finis.",
-  "siteSettings.desc.translationUseGemma": "Tanislatem ol pos otomatik wetem Gemma 4, i no m2m100. Hem i moa gud long ol lanwis we i no plante man i toktok.",
+  "siteSettings.desc.translationUseGemma": "Tanislatem ol pos otomatik wetem Gemma 4, i no m2m100.",
   "siteSettings.label.typographer": "naes saen blong raet",
   "siteSettings.label.loginRequired": "yu mas sign in",
   "siteSettings.label.inviteOnly": "invitesen nomo",

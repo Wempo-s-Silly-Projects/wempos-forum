@@ -1909,7 +1909,7 @@
   "siteSettings.desc.welcomeBannerNewMemberDays": "mɔgɔw bɛ banner ye o don hakɛ kɔnɔ u donni kɔ. 0 b'a jira dunanw dɔrɔn na.",
   "siteSettings.desc.sendWelcomeMessage": "mɔgɔ kuraw bɛ bisimila sɛbɛnni kelen sɔrɔ u ka kunnafoniw kɔnɔ u donni kɔfɛ yen.",
   "siteSettings.desc.welcomeMessageText": "sɛbɛn nɔrɔ kelen bisimila sɛbɛnni kama. a to lankolon ka min bɛ yen kɔrɔlen ta.",
-  "siteSettings.desc.translationUseGemma": "Sɛbɛnw bayɛlɛmani ka kɛ a yɛrɛ ma ni Gemma 4 ye, m2m100 nɔ na. A ka fisa kan minnu tɛ fɔ kosɛbɛ olu la.",
+  "siteSettings.desc.translationUseGemma": "Sɛbɛnw bayɛlɛmani ka kɛ a yɛrɛ ma ni Gemma 4 ye, m2m100 nɔ na.",
   "siteSettings.label.typographer": "taamasiyɛn cɛnimanw",
   "siteSettings.label.loginRequired": "donni ka kan",
   "siteSettings.label.inviteOnly": "weleli dɔrɔn",

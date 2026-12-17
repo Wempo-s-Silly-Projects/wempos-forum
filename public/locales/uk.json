@@ -1909,7 +1909,7 @@
   "siteSettings.desc.welcomeBannerNewMemberDays": "учасники бачать банер стільки днів після приєднання. 0 показує його лише гостям.",
   "siteSettings.desc.sendWelcomeMessage": "нові учасники одразу після приєднання отримують у сповіщеннях одну нотатку привітання.",
   "siteSettings.desc.welcomeMessageText": "один рядок простого тексту для нотатки привітання. залиш порожнім для вбудованої.",
-  "siteSettings.desc.translationUseGemma": "Автоматично перекладати дописи через Gemma 4 замість m2m100. Вона краще дає раду з рідшими мовами.",
+  "siteSettings.desc.translationUseGemma": "Автоматично перекладати дописи через Gemma 4 замість m2m100.",
   "siteSettings.label.typographer": "гарна пунктуація",
   "siteSettings.label.loginRequired": "потрібен вхід",
   "siteSettings.label.inviteOnly": "лише за запрошеннями",

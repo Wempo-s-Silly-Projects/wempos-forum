@@ -1909,7 +1909,7 @@
   "siteSettings.desc.welcomeBannerNewMemberDays": "जुड़ने के बाद सदस्य इतने दिन तक बैनर देखते हैं। 0 होने पर सिर्फ़ मेहमान देखते हैं।",
   "siteSettings.desc.sendWelcomeMessage": "नए सदस्यों को जुड़ते ही उनकी सूचनाओं में एक स्वागत नोट मिलता है।",
   "siteSettings.desc.welcomeMessageText": "स्वागत नोट के लिए एक लाइन का सादा टेक्स्ट। बिल्ट-इन वाले के लिए खाली छोड़ दो।",
-  "siteSettings.desc.translationUseGemma": "m2m100 की जगह Gemma 4 से पोस्ट अपने-आप अनुवाद करें। कम आम भाषाओं में यह बेहतर है।",
+  "siteSettings.desc.translationUseGemma": "m2m100 की जगह Gemma 4 से पोस्ट अपने-आप अनुवाद करें।",
   "siteSettings.label.typographer": "सुंदर विराम चिह्न",
   "siteSettings.label.loginRequired": "साइन इन ज़रूरी",
   "siteSettings.label.inviteOnly": "सिर्फ़ न्योते से",

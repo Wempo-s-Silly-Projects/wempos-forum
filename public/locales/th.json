@@ -1909,7 +1909,7 @@
   "siteSettings.desc.welcomeBannerNewMemberDays": "สมาชิกจะเห็นแบนเนอร์เป็นจำนวนวันนี้หลังเข้าร่วม 0 คือแสดงให้แขกเท่านั้น",
   "siteSettings.desc.sendWelcomeMessage": "สมาชิกใหม่จะได้รับโน้ตต้อนรับหนึ่งรายการในการแจ้งเตือนทันทีหลังเข้าร่วม",
   "siteSettings.desc.welcomeMessageText": "ข้อความธรรมดาหนึ่งบรรทัดสำหรับโน้ตต้อนรับ เว้นว่างไว้เพื่อใช้แบบที่มีให้",
-  "siteSettings.desc.translationUseGemma": "แปลโพสต์อัตโนมัติด้วย Gemma 4 แทน m2m100 ใช้กับภาษาที่ไม่ค่อยแพร่หลายได้ดีกว่า",
+  "siteSettings.desc.translationUseGemma": "แปลโพสต์อัตโนมัติด้วย Gemma 4 แทน m2m100",
   "siteSettings.label.typographer": "เครื่องหมายวรรคตอนสวย ๆ",
   "siteSettings.label.loginRequired": "ต้องเข้าสู่ระบบ",
   "siteSettings.label.inviteOnly": "เฉพาะคำเชิญ",

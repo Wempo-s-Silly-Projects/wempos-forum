@@ -1909,7 +1909,7 @@
   "siteSettings.desc.welcomeBannerNewMemberDays": "els membres veuen el bàner durant aquests dies després d'unir-se. 0 el mostra només als convidats.",
   "siteSettings.desc.sendWelcomeMessage": "els membres nous reben una nota de benvinguda a les notificacions just després d'unir-se.",
   "siteSettings.desc.welcomeMessageText": "una línia de text pla per a la nota de benvinguda. deixa-la buida per fer servir la de sèrie.",
-  "siteSettings.desc.translationUseGemma": "Tradueix les publicacions automàticament amb Gemma 4 en lloc de m2m100. Funciona millor amb les llengües menys habituals.",
+  "siteSettings.desc.translationUseGemma": "Tradueix les publicacions automàticament amb Gemma 4 en lloc de m2m100.",
   "siteSettings.label.typographer": "puntuació bonica",
   "siteSettings.label.loginRequired": "cal iniciar sessió",
   "siteSettings.label.inviteOnly": "només amb invitació",

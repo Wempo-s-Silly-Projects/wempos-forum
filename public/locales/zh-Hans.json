@@ -1909,7 +1909,7 @@
   "siteSettings.desc.welcomeBannerNewMemberDays": "成员加入后这么多天内能看到横幅。0 表示只给访客看。",
   "siteSettings.desc.sendWelcomeMessage": "新成员一加入就会在通知里收到一条欢迎消息。",
   "siteSettings.desc.welcomeMessageText": "欢迎消息的一行纯文本。留空就用自带的。",
-  "siteSettings.desc.translationUseGemma": "用 Gemma 4 代替 m2m100 自动翻译帖子。对较少见的语言效果更好。",
+  "siteSettings.desc.translationUseGemma": "用 Gemma 4 代替 m2m100 自动翻译帖子。",
   "siteSettings.label.typographer": "漂亮的标点",
   "siteSettings.label.loginRequired": "必须登录",
   "siteSettings.label.inviteOnly": "仅限邀请",

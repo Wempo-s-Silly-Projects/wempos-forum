@@ -1909,7 +1909,7 @@
   "siteSettings.desc.welcomeBannerNewMemberDays": "멤버는 가입한 뒤 이 일수 동안 배너를 봐요. 0이면 손님에게만 보여요.",
   "siteSettings.desc.sendWelcomeMessage": "새 멤버는 가입하자마자 알림에 환영 메모를 하나 받아요.",
   "siteSettings.desc.welcomeMessageText": "환영 메모에 쓸 한 줄짜리 일반 텍스트. 비워 두면 기본 문구를 써요.",
-  "siteSettings.desc.translationUseGemma": "게시물 자동 번역에 m2m100 대신 Gemma 4를 써요. 덜 쓰이는 언어에 더 강해요.",
+  "siteSettings.desc.translationUseGemma": "게시물 자동 번역에 m2m100 대신 Gemma 4를 써요.",
   "siteSettings.label.typographer": "예쁜 문장 부호",
   "siteSettings.label.loginRequired": "로그인 필수",
   "siteSettings.label.inviteOnly": "초대 전용",

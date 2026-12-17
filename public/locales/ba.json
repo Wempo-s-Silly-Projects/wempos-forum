@@ -1909,7 +1909,7 @@
   "siteSettings.desc.welcomeBannerNewMemberDays": "ағзалар ҡушылғандан һуң ошонса көн баннерҙы күрә. 0 уны ҡунаҡтарға ғына күрһәтә.",
   "siteSettings.desc.sendWelcomeMessage": "яңы ағзалар ҡушылыу менән белдереүҙәрендә бер сәләмләү яҙмаһы ала.",
   "siteSettings.desc.welcomeMessageText": "сәләмләү яҙмаһы өсөн бер юл ябай текст. әҙерен ҡулланыу өсөн буш ҡалдыр.",
-  "siteSettings.desc.translationUseGemma": "Яҙмаларҙы m2m100 урынына Gemma 4 менән автоматик тәржемә итеү. Һирәк телдәр менән яҡшыраҡ эшләй.",
+  "siteSettings.desc.translationUseGemma": "Яҙмаларҙы m2m100 урынына Gemma 4 менән автоматик тәржемә итеү.",
   "siteSettings.label.typographer": "матур тыныш билдәләре",
   "siteSettings.label.loginRequired": "инеү кәрәк",
   "siteSettings.label.inviteOnly": "саҡырыу буйынса ғына",

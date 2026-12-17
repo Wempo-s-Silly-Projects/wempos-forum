@@ -1909,7 +1909,7 @@
   "siteSettings.desc.welcomeBannerNewMemberDays": "አባላት ከተቀላቀሉ በኋላ ለዚህ ያህል ቀናት ባነሩን ያያሉ። 0 ለእንግዶች ብቻ ያሳያል።",
   "siteSettings.desc.sendWelcomeMessage": "አዲስ አባላት ከተቀላቀሉ ወዲያው በማሳወቂያዎቻቸው ውስጥ አንድ የእንኳን ደህና መጡ ማስታወሻ ያገኛሉ።",
   "siteSettings.desc.welcomeMessageText": "ለእንኳን ደህና መጡ ማስታወሻው አንድ መስመር ተራ ጽሑፍ። አብሮ የተሰራውን ለመጠቀም ባዶ ተወው።",
-  "siteSettings.desc.translationUseGemma": "ልጥፎችን ከm2m100 ይልቅ በGemma 4 በራስ-ሰር ተርጉም። ብዙም ባልተለመዱ ቋንቋዎች የተሻለ ነው።",
+  "siteSettings.desc.translationUseGemma": "ልጥፎችን ከm2m100 ይልቅ በGemma 4 በራስ-ሰር ተርጉም።",
   "siteSettings.label.typographer": "ቆንጆ ሥርዓተ ነጥብ",
   "siteSettings.label.loginRequired": "መግባት ያስፈልጋል",
   "siteSettings.label.inviteOnly": "በግብዣ ብቻ",

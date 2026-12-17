@@ -1909,7 +1909,7 @@
   "siteSettings.desc.welcomeBannerNewMemberDays": "members see the banner for this many days after joining. 0 shows it to guests only.",
   "siteSettings.desc.sendWelcomeMessage": "new members get one welcome note in their notifications right after they join.",
   "siteSettings.desc.welcomeMessageText": "one line of plain text for the welcome note. leave it empty to use the built-in one.",
-  "siteSettings.desc.translationUseGemma": "auto-translate posts with Gemma 4 instead of m2m100. it's better with less common languages.",
+  "siteSettings.desc.translationUseGemma": "auto-translate posts with Gemma 4 instead of m2m100.",
   "siteSettings.label.typographer": "fancy punctuation",
   "siteSettings.label.loginRequired": "sign-in required",
   "siteSettings.label.inviteOnly": "invite only",
