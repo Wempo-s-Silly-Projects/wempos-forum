@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Batch H: a small formatting toolbar above the composer textarea (in place
 // of EasyMDE, which would swap the textarea for its own editor and break the
 // live preview, drafts and the mention picker). It is a WAI-ARIA toolbar: one
@@ -33,32 +32,37 @@ import { vendorIcon } from "./icons.ts";
 import { createEmojiToggle, emojiPickerOn } from "./emoji-picker.ts";
 import { createCannedRepliesToggle } from "./canned-replies.ts";
 
-const SHORTCUTS = new Map(FORMAT_KINDS.filter((entry) => entry.key).map((entry) => [entry.key, entry.kind]));
+interface FormatEntry { kind: string; icon: string; labelKey: string; key?: string }
+
+const SHORTCUTS = new Map<string, string>(FORMAT_KINDS.filter((entry) => entry.key).map((entry: FormatEntry): [string, string] => [entry.key ?? "", entry.kind]));
 
 // The formatting kind a textarea keydown asks for, or null.
-export function shortcutFormat(event) {
+export function shortcutFormat(event: KeyboardEvent | null | undefined): string | null {
   if (!event || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return null;
   if (isImeComposing(event)) return null;
   return SHORTCUTS.get(String(event.key ?? "").toLowerCase()) ?? null;
 }
 
 // Only the toolbar's own buttons rove.
-const toolButtons = (toolbar) => Array.from(toolbar.children).filter((node) => node.tagName === "BUTTON");
+const toolButtons = (toolbar: HTMLElement): HTMLButtonElement[] =>
+  Array.from(toolbar.children).filter((node): node is HTMLButtonElement => node.tagName === "BUTTON");
 
-function moveFocus(toolbar, event) {
+function moveFocus(toolbar: HTMLElement, event: KeyboardEvent): void {
   const buttons = toolButtons(toolbar);
-  const index = buttons.indexOf(event.target);
+  const index = buttons.indexOf(event.target as HTMLButtonElement);
   if (index === -1) return;
   const last = buttons.length - 1;
-  const next = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: last }[event.key];
+  const moves: Readonly<Record<string, number>> = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: last };
+  const next = moves[event.key];
   if (next === undefined) return;
   event.preventDefault();
   const target = buttons[(next + buttons.length) % buttons.length];
+  if (!target) return;
   for (const button of buttons) button.tabIndex = button === target ? 0 : -1;
   target.focus();
 }
 
-function formatButton(document, entry, field) {
+function formatButton(document: Document, entry: FormatEntry, field: HTMLTextAreaElement | null | undefined): HTMLButtonElement {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "composer-tool";
@@ -74,13 +78,16 @@ function formatButton(document, entry, field) {
   return button;
 }
 
-export function createComposerToolbar(field, document, { emoji = true, cannedReplies = false } = {}) {
+export function createComposerToolbar(
+  field: HTMLTextAreaElement | null | undefined, document: Document,
+  { emoji = true, cannedReplies = false }: { emoji?: boolean; cannedReplies?: boolean } = {},
+): HTMLDivElement {
   const toolbar = document.createElement("div");
   toolbar.className = "composer-toolbar";
   toolbar.setAttribute("role", "toolbar");
   toolbar.setAttribute("aria-label", t("composer.toolbarLabel"));
   if (field?.id) toolbar.setAttribute("aria-controls", field.id);
-  const buttons = FORMAT_KINDS.map((entry) => formatButton(document, entry, field));
+  const buttons: HTMLElement[] = FORMAT_KINDS.map((entry: FormatEntry) => formatButton(document, entry, field));
   // Emoji picker module (on by default): the 🙂 button rides last.
   if (emoji && field && emojiPickerOn(document)) buttons.push(createEmojiToggle(document, field));
   // Canned replies (C6): only when the caller says this viewer may use them.

@@ -28,7 +28,12 @@ import { t } from "./i18n.js";
 import { threadExcerpt } from "./profile-extras.js";
 import { freezeInPlace, GIF_MIME } from "./still-gif.js";
 
-const make = (document, tag, className, text) => {
+                                                                                       
+                                                                                                            
+
+const make =                                        (
+  document          , tag   , className        , text         ,
+)                           => {
   const node = document.createElement(tag);
   node.className = className;
   if (text !== undefined) node.textContent = text;
@@ -38,7 +43,7 @@ const make = (document, tag, className, text) => {
 // A tile's cover image. Under reduced motion a GIF cover shows its still
 // first frame; the tile is a link, so no play/pause button nests inside it —
 // the post itself carries the toggle.
-function createGalleryImage(document, image, title) {
+function createGalleryImage(document          , image              , title        )                   {
   const node = make(document, "img", "gallery-image");
   node.src = attachmentUrl(image);
   node.alt = t("traditions.galleryAlt", { title });
@@ -46,11 +51,11 @@ function createGalleryImage(document, image, title) {
   return node;
 }
 
-function freezeGalleryGif(document, node, image) {
+function freezeGalleryGif(document          , node                  , image                                 )       {
   if (image?.mime === GIF_MIME && prefersReducedMotion()) freezeInPlace(document, node, { stillClass: "gallery-image" });
 }
 
-function createGalleryTile(document, item) {
+function createGalleryTile(document          , item             )                    {
   const tile = make(document, "a", "gallery-tile");
   tile.href = "/posts/" + Number(item.id);
   tile.setAttribute("data-app-link", "");
@@ -62,7 +67,7 @@ function createGalleryTile(document, item) {
   return tile;
 }
 
-export function createShowcaseGallery(document, items) {
+export function createShowcaseGallery(document          , items                        )                 {
   const grid = make(document, "div", "showcase-gallery");
   if (!items.length) {
     grid.append(make(document, "p", "empty-state", t("traditions.galleryEmpty")));

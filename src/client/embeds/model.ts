@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Embeds (v5.76): a same-origin .glb/.gltf as an interactive 3D viewer,
 // click-to-load. Before the press the post holds one button; the ~1 MB
 // vendored <model-viewer> bundle and the model itself load only after it.
@@ -28,6 +27,10 @@
 // to decode instead of calling out. No auto-rotate, no interaction-prompt
 // animation, no AR (which would hand off to a vendor app).
 import { t } from "../i18n.ts";
+import type { VendorLoader } from "./loader.ts";
+
+interface ModelEmbed { url: string; name: string }
+interface ModelContext { label?: string; loader: Pick<VendorLoader, "import"> }
 
 export const MODEL_VIEWER_SRC = "/js/vendor/model-viewer.min.js";
 const MODEL_VIEWER_DECODERS = "/js/vendor/model-viewer-decoders/";
@@ -42,7 +45,9 @@ export function modelViewerConfig() {
   };
 }
 
-const element = (document, tag, className, text) => {
+const element = <K extends keyof HTMLElementTagNameMap>(
+  document: Document, tag: K, className: string, text?: string,
+): HTMLElementTagNameMap[K] => {
   const node = document.createElement(tag);
   if (className) node.className = className;
   if (text !== undefined) node.textContent = text;
@@ -51,12 +56,13 @@ const element = (document, tag, className, text) => {
 
 // The config must be in place before the bundle evaluates (it reads
 // self.ModelViewerElement once, at load).
-function configureViewer() {
+function configureViewer(): void {
   if (globalThis.customElements?.get?.(MODEL_VIEWER_TAG)) return;
-  globalThis.ModelViewerElement = { ...(globalThis.ModelViewerElement ?? {}), ...modelViewerConfig() };
+  const current: unknown = Reflect.get(globalThis, "ModelViewerElement");
+  Reflect.set(globalThis, "ModelViewerElement", { ...(current && typeof current === "object" ? current : {}), ...modelViewerConfig() });
 }
 
-function createViewer(document, embed, name) {
+function createViewer(document: Document, embed: ModelEmbed, name: string): HTMLElement {
   const viewer = document.createElement(MODEL_VIEWER_TAG);
   viewer.className = "embed-model-viewer";
   viewer.setAttribute("src", embed.url);
@@ -68,7 +74,7 @@ function createViewer(document, embed, name) {
   return viewer;
 }
 
-export function createModelEmbed(document, embed, ctx) {
+export function createModelEmbed(document: Document, embed: ModelEmbed, ctx: ModelContext): HTMLElement {
   const name = ctx.label || embed.name;
   const figure = element(document, "figure", "embed embed-model");
   const stage = element(document, "div", "embed-model-stage");

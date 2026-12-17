@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 import { t } from "./i18n.ts";
 import { siteModuleOptedIn } from "./site-modules.ts";
 import { siteSetting } from "./site-settings.ts";
@@ -30,18 +29,20 @@ import { TOP_MENU_MODULE, homepageView, topMenuItems } from "./top-menu.ts";
 // chips are shareable and the back button works. The Unanswered chip was
 // removed on the owner's call (Nov 21); the server's `unanswered=1` filter
 // remains but nothing in the UI links to it.
-const VIEW_QUERY = Object.freeze({ new: "sort=new" });
+const VIEW_QUERY: Readonly<Record<string, string>> = Object.freeze({ new: "sort=new" });
 
 // The /api/posts query fragment for a view; "" for the default view.
-export function feedViewQuery(view) {
-  return Object.hasOwn(VIEW_QUERY, view) ? VIEW_QUERY[view] : "";
+export function feedViewQuery(view: string | null | undefined): string {
+  return typeof view === "string" && Object.hasOwn(VIEW_QUERY, view) ? VIEW_QUERY[view] ?? "" : "";
 }
 
 // Top menu (Discourse-parity G5): null while the module is off (the chips
 // stay Active + Newest); else { items, home } from top_menu and
 // default_homepage. Category feeds only take the two feed views and always
 // open on Active, like Discourse's category pages.
-export function topMenuFor(doc, signedIn, isHome) {
+export interface FeedMenu { items: string[]; home: string }
+
+export function topMenuFor(doc: Document | undefined, signedIn: boolean, isHome: boolean): FeedMenu | null {
   if (!siteModuleOptedIn(TOP_MENU_MODULE, doc)) return null;
   const raw = siteSetting("top_menu", doc);
   const items = topMenuItems(raw, signedIn).filter((item) => isHome || item === "latest" || item === "new");
@@ -50,19 +51,19 @@ export function topMenuFor(doc, signedIn, isHome) {
 
 // The view a feed opens on: the one in the URL, else the menu's home page.
 // "latest" means the default order, so it maps to undefined.
-export function effectiveFeedView(view, menu) {
+export function effectiveFeedView(view: string | null | undefined, menu: FeedMenu | null | undefined): string | undefined {
   const chosen = view || (menu?.home === "new" ? "new" : undefined);
   return chosen === "latest" ? undefined : chosen;
 }
 
-function chipLabel(item) {
+function chipLabel(item: string): string {
   if (item === "new") return t("feed.viewNewest");
   if (item === "bookmarks") return t("nav.savedPosts");
   if (item === "posted") return t("feed.myPosts");
   return t("feed.viewActive");
 }
 
-function chipHref(item, basePath, home) {
+function chipHref(item: string, basePath: string, home: string | undefined): string {
   if (item === "bookmarks") return "/bookmarks";
   if (item === "posted") return "/mine";
   if (item === "new") return basePath + "?view=new";
@@ -71,7 +72,9 @@ function chipHref(item, basePath, home) {
 
 // basePath is "/" or "/c/<slug>"; activeView is undefined, "latest" or "new";
 // menu is topMenuFor's answer (null keeps the classic Active + Newest pair).
-export function createFeedViews(document, basePath, activeView, menu = null) {
+export function createFeedViews(
+  document: Document, basePath: string, activeView: string | null | undefined, menu: FeedMenu | null = null,
+): HTMLElement {
   const nav = document.createElement("nav");
   nav.className = "feed-views";
   nav.setAttribute("aria-label", t("feed.viewLabel"));
@@ -90,6 +93,6 @@ export function createFeedViews(document, basePath, activeView, menu = null) {
 }
 
 // The empty-state line for a view; undefined keeps the caller's default.
-export function feedViewEmptyText() {
+export function feedViewEmptyText(): undefined {
   return undefined;
 }

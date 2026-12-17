@@ -18,16 +18,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // About page (Discourse-parity D12): paints GET /api/about — the blurb, the
 // staff list and the public numbers. Text only (textContent), no markup from
 // the server. The route lives in routes/pages.js; this module only builds
 // nodes so it can be tested without the page shell.
 import { t } from "./i18n.ts";
 
-const ROLE_KEYS = Object.freeze({ owner: "profile.roleOwner", admin: "profile.roleAdmin" });
+const ROLE_KEYS: Readonly<Record<string, string>> = Object.freeze({ owner: "profile.roleOwner", admin: "profile.roleAdmin" });
 
-function add(document, parent, tagName, text, className = "") {
+interface StaffEntry { username?: unknown; role?: unknown }
+export interface AboutData { name?: unknown; description?: unknown; staff?: unknown; stats?: Record<string, unknown> | null }
+
+function add<K extends keyof HTMLElementTagNameMap>(
+  document: Document, parent: Element, tagName: K, text?: string, className = "",
+): HTMLElementTagNameMap[K] {
   const node = document.createElement(tagName);
   if (className) node.className = className;
   if (text !== undefined) node.textContent = text;
@@ -35,23 +39,23 @@ function add(document, parent, tagName, text, className = "") {
   return node;
 }
 
-function staffList(document, staff) {
+function staffList(document: Document, staff: readonly StaffEntry[]): HTMLUListElement {
   const list = document.createElement("ul");
   list.className = "about-staff";
   for (const person of staff) {
     const row = add(document, list, "li", undefined, "about-staff-row");
     const link = add(document, row, "a", String(person.username ?? ""), "about-staff-name");
     link.setAttribute("href", "/users/" + encodeURIComponent(String(person.username ?? "")));
-    const roleKey = Object.hasOwn(ROLE_KEYS, person.role) ? ROLE_KEYS[person.role] : null;
+    const roleKey = typeof person.role === "string" && Object.hasOwn(ROLE_KEYS, person.role) ? ROLE_KEYS[person.role] : null;
     if (roleKey) add(document, row, "span", t(roleKey), "about-staff-role muted");
   }
   return list;
 }
 
-function statsList(document, stats) {
+function statsList(document: Document, stats: Record<string, unknown>): HTMLUListElement {
   const list = document.createElement("ul");
   list.className = "about-stats";
-  const count = (value) => String(Number(value) || 0);
+  const count = (value: unknown): string => String(Number(value) || 0);
   add(document, list, "li", t("about.statPosts", { total: count(stats.topics), week: count(stats.topicsWeek) }));
   add(document, list, "li", t("about.statReplies", { total: count(stats.replies), week: count(stats.repliesWeek) }));
   add(document, list, "li", t("about.statMembers", { total: count(stats.members) }));
@@ -59,14 +63,14 @@ function statsList(document, stats) {
 }
 
 // createAboutPage(document, data) -> a <section> for main.
-export function createAboutPage(document, data = {}) {
+export function createAboutPage(document: Document, data: AboutData = {}): HTMLElement {
   const section = document.createElement("section");
   section.className = "about-page";
   add(document, section, "h2", t("about.title", { name: String(data.name ?? "") }));
   const description = String(data.description ?? "").trim();
   if (description) add(document, section, "p", description, "about-description");
   add(document, section, "h3", t("about.staffTitle"));
-  const staff = Array.isArray(data.staff) ? data.staff : [];
+  const staff: readonly StaffEntry[] = Array.isArray(data.staff) ? data.staff : [];
   if (staff.length) section.append(staffList(document, staff));
   else add(document, section, "p", t("about.staffNone"), "empty-state");
   add(document, section, "h3", t("about.statsTitle"));

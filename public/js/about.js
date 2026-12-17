@@ -24,9 +24,14 @@
 // nodes so it can be tested without the page shell.
 import { t } from "./i18n.js";
 
-const ROLE_KEYS = Object.freeze({ owner: "profile.roleOwner", admin: "profile.roleAdmin" });
+const ROLE_KEYS                                   = Object.freeze({ owner: "profile.roleOwner", admin: "profile.roleAdmin" });
 
-function add(document, parent, tagName, text, className = "") {
+                                                           
+                                                                                                                             
+
+function add                                       (
+  document          , parent         , tagName   , text         , className = "",
+)                           {
   const node = document.createElement(tagName);
   if (className) node.className = className;
   if (text !== undefined) node.textContent = text;
@@ -34,23 +39,23 @@ function add(document, parent, tagName, text, className = "") {
   return node;
 }
 
-function staffList(document, staff) {
+function staffList(document          , staff                       )                   {
   const list = document.createElement("ul");
   list.className = "about-staff";
   for (const person of staff) {
     const row = add(document, list, "li", undefined, "about-staff-row");
     const link = add(document, row, "a", String(person.username ?? ""), "about-staff-name");
     link.setAttribute("href", "/users/" + encodeURIComponent(String(person.username ?? "")));
-    const roleKey = Object.hasOwn(ROLE_KEYS, person.role) ? ROLE_KEYS[person.role] : null;
+    const roleKey = typeof person.role === "string" && Object.hasOwn(ROLE_KEYS, person.role) ? ROLE_KEYS[person.role] : null;
     if (roleKey) add(document, row, "span", t(roleKey), "about-staff-role muted");
   }
   return list;
 }
 
-function statsList(document, stats) {
+function statsList(document          , stats                         )                   {
   const list = document.createElement("ul");
   list.className = "about-stats";
-  const count = (value) => String(Number(value) || 0);
+  const count = (value         )         => String(Number(value) || 0);
   add(document, list, "li", t("about.statPosts", { total: count(stats.topics), week: count(stats.topicsWeek) }));
   add(document, list, "li", t("about.statReplies", { total: count(stats.replies), week: count(stats.repliesWeek) }));
   add(document, list, "li", t("about.statMembers", { total: count(stats.members) }));
@@ -58,14 +63,14 @@ function statsList(document, stats) {
 }
 
 // createAboutPage(document, data) -> a <section> for main.
-export function createAboutPage(document, data = {}) {
+export function createAboutPage(document          , data            = {})              {
   const section = document.createElement("section");
   section.className = "about-page";
   add(document, section, "h2", t("about.title", { name: String(data.name ?? "") }));
   const description = String(data.description ?? "").trim();
   if (description) add(document, section, "p", description, "about-description");
   add(document, section, "h3", t("about.staffTitle"));
-  const staff = Array.isArray(data.staff) ? data.staff : [];
+  const staff                        = Array.isArray(data.staff) ? data.staff : [];
   if (staff.length) section.append(staffList(document, staff));
   else add(document, section, "p", t("about.staffNone"), "empty-state");
   add(document, section, "h3", t("about.statsTitle"));
