@@ -49,7 +49,7 @@ function knownExperiment(env, id) {
   return experiment;
 }
 
-async function myArms(request, env) {
+async function myArms(request: Request, env: Env) {
   const session = await readSession(request, env);
   const userId = session?.user?.id ?? null;
   return json({ arms: await armsForUser(env, userId) }, 200, NO_STORE);
@@ -98,7 +98,7 @@ async function describe(env, experiment) {
   };
 }
 
-async function listExperiments(request, env) {
+async function listExperiments(request: Request, env: Env) {
   await requireAdmin(request, env, false);
   const experiments = [];
   for (const experiment of experimentsFor(env)) experiments.push(await describe(env, experiment));
@@ -139,7 +139,9 @@ async function updateExperiment(request, env, experiment) {
   return json({ experiment: await describe(env, experiment) });
 }
 
-export async function handleExperimentRoutes(request, env, url, path, method) {
+export async function handleExperimentRoutes(
+  request: Request, env: Env, url: URL, path: string, method: string,
+): Promise<Response | null> {
   if (path === "/api/experiments") {
     if (method === "GET") return myArms(request, env);
     throw new HttpError(405, ERROR_CODES.method_not_supported);

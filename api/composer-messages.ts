@@ -127,7 +127,9 @@ export async function findComposerMessage(env, viewer, postId, request = null) {
   return null;
 }
 
-export async function handleComposerMessageRoutes(request, env, url, path, method) {
+export async function handleComposerMessageRoutes(
+  request: Request, env: Env, url: URL, path: string, method: string,
+): Promise<Response | null> {
   if (path !== PATH) return null;
   if (method !== "GET") throw new HttpError(405, ERROR_CODES.method_not_supported);
   const session = await requireSignedInRead(request, env);

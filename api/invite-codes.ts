@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Invite codes for invite_only (Discourse-parity E2, owner ask 2026-12-16):
 // Discourse's invite_only site setting, rebuilt for this forum (no Discourse
 // code). While invite_only is on, POST /api/auth/register needs a code that
@@ -54,8 +53,8 @@ const CODE_PATTERN = /^[A-Za-z0-9_-]{16,64}$/;
 const ID_PATTERN = /^[0-9a-f]{64}$/;
 const DAY = 24 * 60 * 60;
 
-const keyFor = async (code) => INVITE_CODE_PREFIX + await sha256Hex(code);
-const isCode = (value) => typeof value === "string" && CODE_PATTERN.test(value);
+const keyFor = async (code: string): Promise<string> => INVITE_CODE_PREFIX + await sha256Hex(code);
+const isCode = (value: unknown): value is string => typeof value === "string" && CODE_PATTERN.test(value);
 
 // A code only works while whoever made it is still an admin (moderator or
 // admin role in the DB) with no active ban: demoting or banning the issuer
@@ -71,46 +70,46 @@ const LIVE_SQL =
   "AND json_extract(value, '$.left') > 0 AND json_extract(value, '$.expires') > ?1 " + ISSUER_OK;
 
 // takeInviteUse(env, code) -> the row key when one use was taken, else null.
-export async function takeInviteUse(env, code) {
+export async function takeInviteUse(env: Env, code: unknown): Promise<string | null> {
   if (!isCode(code)) return null;
   const key = await keyFor(code);
   const result = await env.FORUM_DB.prepare(
     "UPDATE site_settings SET value = json_set(value, '$.left', json_extract(value, '$.left') - 1) " +
       "WHERE key = ?2 AND json_extract(value, '$.left') > 0 AND json_extract(value, '$.expires') > ?1 " + ISSUER_OK,
   ).bind(nowSeconds(), key).run();
-  return Number(result.meta?.changes) === 1 ? key : null;
+  return Number(result.meta.changes) === 1 ? key : null;
 }
 
 // giveInviteUseBack(env, key): the sign-up failed after the use was taken
 // (say, the username was taken), so the code keeps that use.
-export async function giveInviteUseBack(env, key) {
+export async function giveInviteUseBack(env: Env, key: string): Promise<void> {
   await env.FORUM_DB.prepare(
     "UPDATE site_settings SET value = json_set(value, '$.left', json_extract(value, '$.left') + 1) WHERE key = ?",
   ).bind(key).run();
 }
 
-function boundedInt(value, max, label) {
+function boundedInt(value: unknown, max: number, label: string): number {
   if (value === undefined) return 1;
-  if (!Number.isInteger(value) || value < 1 || value > max) {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 1 || value > max) {
     throw new HttpError(400, `pick ${label} from 1 to ${max}.`);
   }
   return value;
 }
 
-async function staffWriter(request, env) {
+async function staffWriter(request: Request, env: Env) {
   const session = await requireStaff(request, env);
   await assertNotBanned(env, session.user.id);
   await rateLimit(request, env, "write", "invite-codes:" + session.user.id);
   return session.user;
 }
 
-async function listCodes(request, env) {
+async function listCodes(request: Request, env: Env) {
   await requireStaff(request, env, false);
   const rows = (await env.FORUM_DB.prepare(
     "SELECT live.key, live.value, users.username AS by_username FROM (" + LIVE_SQL + ") AS live " +
       "LEFT JOIN users ON users.id = json_extract(live.value, '$.by') " +
       "ORDER BY live.updated_at DESC LIMIT " + INVITE_CODE_LIMIT,
-  ).bind(nowSeconds(), INVITE_CODE_PREFIX).all()).results || [];
+  ).bind(nowSeconds(), INVITE_CODE_PREFIX).all<{ key: string; value: string; by_username: unknown }>()).results || [];
   const codes = rows.map((row) => {
     const data = JSON.parse(row.value);
     return {
@@ -123,7 +122,7 @@ async function listCodes(request, env) {
   return json({ codes }, 200, { "Cache-Control": "no-store" });
 }
 
-async function createCode(request, env) {
+async function createCode(request: Request, env: Env) {
   const user = await staffWriter(request, env);
   const body = await readJson(request);
   const fields = body && typeof body === "object" && !Array.isArray(body) ? body : {};
@@ -140,13 +139,15 @@ async function createCode(request, env) {
   return json({ code, uses, expiresAt: new Date((now + days * DAY) * 1000).toISOString() }, 201);
 }
 
-async function revokeCode(request, env, id) {
+async function revokeCode(request: Request, env: Env, id: string): Promise<Response> {
   await staffWriter(request, env);
   await env.FORUM_DB.prepare("DELETE FROM site_settings WHERE key = ?").bind(INVITE_CODE_PREFIX + id).run();
   return json({ ok: true });
 }
 
-export async function handleInviteCodeRoutes(request, env, url, path, method) {
+export async function handleInviteCodeRoutes(
+  request: Request, env: Env, url: URL, path: string, method: string,
+): Promise<Response | null> {
   if (path === "/api/admin/invite-codes") {
     if (method === "GET") return listCodes(request, env);
     if (method === "POST") return createCode(request, env);
@@ -154,7 +155,8 @@ export async function handleInviteCodeRoutes(request, env, url, path, method) {
   }
   const match = path.match(/^\/api\/admin\/invite-codes\/([^/]+)$/);
   if (!match) return null;
-  if (!ID_PATTERN.test(match[1])) throw new HttpError(404, "couldn't find that.");
-  if (method === "DELETE") return revokeCode(request, env, match[1]);
+  const id = match[1] ?? "";
+  if (!ID_PATTERN.test(id)) throw new HttpError(404, "couldn't find that.");
+  if (method === "DELETE") return revokeCode(request, env, id);
   throw new HttpError(405, ERROR_CODES.method_not_supported);
 }

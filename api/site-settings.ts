@@ -96,7 +96,7 @@ function settingRow(entry, state) {
   return row;
 }
 
-async function settingsPayload(env, request) {
+async function settingsPayload(env: Env, request: Request) {
   const [modules, settings] = await Promise.all([moduleStates(env, request), settingStates(env, request)]);
   const rows = [
     ...MODULES.map((module) => moduleRow(module, modules.get(module.id))),
@@ -109,7 +109,7 @@ async function settingsPayload(env, request) {
   };
 }
 
-async function readAdminSettings(request, env) {
+async function readAdminSettings(request: Request, env: Env) {
   await requireAdmin(request, env, false);
   await rateLimit(request, env, "read");
   return json(await settingsPayload(env, request), 200, { "Cache-Control": "no-store" });
@@ -154,7 +154,7 @@ async function settingWrite(env, request, entry, reset, value, userId) {
     .bind(storedKey(entry.key), encodeValue(entry, clean), nowSeconds(), userId).run());
 }
 
-async function saveAdminSetting(request, env) {
+async function saveAdminSetting(request: Request, env: Env) {
   const session = await requireAdmin(request, env);
   await rateLimit(request, env, "write");
   const { module, entry, reset, value } = parseChange(await readJson(request));
@@ -165,7 +165,9 @@ async function saveAdminSetting(request, env) {
   return json({ saved: true, ...(await settingsPayload(env, request)) });
 }
 
-export async function handleSiteSettingsRoutes(request, env, url, path, method) {
+export async function handleSiteSettingsRoutes(
+  request: Request, env: Env, url: URL, path: string, method: string,
+): Promise<Response | null> {
   if (path !== "/api/admin/settings") return null;
   if (method === "GET") return readAdminSettings(request, env);
   if (method === "PUT") return saveAdminSetting(request, env);

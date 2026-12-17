@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Custom status (v5.38.0 F2, migration 0066). Opt-in: no row = no status.
 // PUT /api/me/status sets text (<= 60 characters after trim) and/or one
 // allowlisted emoji with an expiry from a fixed list; DELETE clears it. Both
@@ -49,15 +48,15 @@ const EMOJI_CORE = /\p{Extended_Pictographic}|[\u{1F1E6}-\u{1F1FF}]{2}/u;
 // Wave 5.41 L1: also the bidi embedding/override (U+202A-202E) and isolate
 // (U+2066-2069) controls, which can render the line reversed — text the word
 // filter never saw in that order. The plain marks (U+200E/200F) stay allowed.
-const isControlChar = (ch) => {
-  const code = ch.codePointAt(0);
+const isControlChar = (ch: string): boolean => {
+  const code = ch.codePointAt(0) ?? 0;
   return code < 0x20 || (code >= 0x7f && code <= 0x9f) || code === 0x2028 || code === 0x2029 ||
     (code >= 0x202a && code <= 0x202e) || (code >= 0x2066 && code <= 0x2069);
 };
 const segmenter = new Intl.Segmenter("en", { granularity: "grapheme" });
 
 // "" = none; the trimmed emoji when valid; null = invalid. Pure.
-export function normalizeStatusEmoji(value) {
+export function normalizeStatusEmoji(value: unknown): string | null {
   if (value === undefined || value === null) return "";
   if (typeof value !== "string") return null;
   const emoji = value.trim();
@@ -67,7 +66,7 @@ export function normalizeStatusEmoji(value) {
 }
 
 // "" = none; the trimmed text when valid; null = invalid. Pure.
-export function normalizeStatusText(value) {
+export function normalizeStatusText(value: unknown): string | null {
   if (value === undefined || value === null) return "";
   if (typeof value !== "string") return null;
   const text = value.trim();
@@ -79,7 +78,7 @@ export function normalizeStatusText(value) {
 // Unix seconds when the status stops showing; null = never; undefined =
 // unknown expiry. "today" ends at the member's next local midnight, from the
 // browser's getTimezoneOffset() minutes (UTC minus local).
-export function statusExpiresAt(expiry, nowSec, tzOffsetMinutes = 0) {
+export function statusExpiresAt(expiry: unknown, nowSec: number, tzOffsetMinutes = 0): number | null | undefined {
   if (expiry === "never") return null;
   if (expiry === "1h") return nowSec + HOUR;
   if (expiry === "4h") return nowSec + 4 * HOUR;
@@ -92,9 +91,9 @@ export function statusExpiresAt(expiry, nowSec, tzOffsetMinutes = 0) {
   return undefined;
 }
 
-function tzOffsetFrom(value) {
+function tzOffsetFrom(value: unknown): number {
   if (value === undefined || value === null) return 0;
-  if (!Number.isInteger(value) || Math.abs(value) > MAX_TZ_OFFSET_MINUTES) {
+  if (typeof value !== "number" || !Number.isInteger(value) || Math.abs(value) > MAX_TZ_OFFSET_MINUTES) {
     throw new HttpError(400, "that time zone doesn't look right.");
   }
   return value;
@@ -103,7 +102,7 @@ function tzOffsetFrom(value) {
 // The member's live status, or null: expired rows and actively banned
 // members are filtered in SQL; a word added to the filter after the save is
 // masked at read.
-export async function readStatus(env, userId) {
+export async function readStatus(env: Env, userId: unknown) {
   const row = await env.FORUM_DB.prepare(
     "SELECT s.text, s.emoji, s.expires_at FROM user_status s WHERE s.user_id = ? " +
     "AND (s.expires_at IS NULL OR s.expires_at > ?) AND NOT " + ACTIVE_BAN_SQL("s.user_id") + " LIMIT 1",
@@ -118,7 +117,7 @@ export async function readStatus(env, userId) {
   };
 }
 
-function parseStatusBody(env, body) {
+function parseStatusBody(env: Env, body: Record<string, unknown> | null) {
   const text = normalizeStatusText(body?.text);
   if (text === null) throw new HttpError(400, "a status can be up to " + STATUS_TEXT_MAX + " characters on one line.");
   const emoji = normalizeStatusEmoji(body?.emoji);
@@ -133,7 +132,9 @@ function parseStatusBody(env, body) {
   return { text, emoji, expiry: body.expiry, tzOffset: tzOffsetFrom(body?.tzOffset) };
 }
 
-export async function handleStatusRoutes(request, env, url, path, method) {
+export async function handleStatusRoutes(
+  request: Request, env: Env, url: URL, path: string, method: string,
+): Promise<Response | null> {
   if (path !== "/api/me/status" || (method !== "PUT" && method !== "DELETE")) return null;
   const session = await requireUser(request, env);
   const userId = Number(session.user.id);
@@ -153,6 +154,6 @@ export async function handleStatusRoutes(request, env, url, path, method) {
     "expires_at = excluded.expires_at, updated_at = excluded.updated_at",
   ).bind(userId, text, emoji, expiresAt, at).run();
   return json({
-    status: { text, emoji, expiresAt: expiresAt === null ? null : new Date(expiresAt * 1000).toISOString() },
+    status: { text, emoji, expiresAt: expiresAt === null || expiresAt === undefined ? null : new Date(expiresAt * 1000).toISOString() },
   });
 }

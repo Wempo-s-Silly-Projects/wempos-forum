@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Reactions on 1:1 DM messages (v5.44.0, migration 0070):
 //   PUT    /api/dm/messages/:id/reaction { value } — set or switch (one per member);
 //   DELETE /api/dm/messages/:id/reaction            — remove (idempotent).
@@ -53,10 +52,10 @@ const UPSERT_SQL =
   "INSERT INTO dm_message_reactions (message_id, user_id, emoji, created_at) VALUES (?, ?, ?, ?) " +
   "ON CONFLICT(message_id, user_id) DO UPDATE SET emoji = excluded.emoji, created_at = excluded.created_at";
 
-async function participantMessage(env, messageId, viewerId) {
+async function participantMessage(env: Env, messageId: number, viewerId: number) {
   const row = await env.FORUM_DB.prepare(MESSAGE_SQL).bind(messageId).first();
   const isParticipant = row && (Number(row.user_a) === viewerId || Number(row.user_b) === viewerId);
-  if (!isParticipant) throw new HttpError(404, NOT_FOUND);
+  if (!row || !isParticipant) throw new HttpError(404, NOT_FOUND);
   const otherId = Number(row.user_a) === viewerId ? Number(row.user_b) : Number(row.user_a);
   if (await blockPairExists(env, viewerId, otherId)) throw new HttpError(403, UNAVAILABLE);
   return row;
@@ -80,7 +79,7 @@ export async function handleDmReactionRoutes(
     return json({ ok: true, mine: null });
   }
   const { value } = await readJson(request);
-  if (!REACTION_VALUES.includes(value)) throw new HttpError(400, "pick like or dislike.");
+  if (!isReaction(value)) throw new HttpError(400, "pick like or dislike.");
   await env.FORUM_DB.prepare(UPSERT_SQL).bind(messageId, viewerId, value, nowSeconds()).run();
   return json({ ok: true, mine: value });
 }
@@ -89,8 +88,15 @@ export async function handleDmReactionRoutes(
 // thread. Binds: viewer (mine), thread, low, high, then — only when the other
 // participant is hidden from the viewer (banned or block-paired) — the viewer
 // again, keeping just the viewer's own reactions. Returns id → shape.
-export async function dmReactionsForPage(db, { threadId, viewerId, messageIds, otherHidden }) {
-  const shapes = new Map(messageIds.map((id) => [Number(id), { like: 0, dislike: 0, mine: null }]));
+type Reaction = (typeof REACTION_VALUES)[number];
+interface ReactionShape { like: number; dislike: number; mine: Reaction | null }
+const isReaction = (value: unknown): value is Reaction =>
+  typeof value === "string" && REACTION_VALUES.includes(value as Reaction);
+
+export async function dmReactionsForPage(db: D1Database, { threadId, viewerId, messageIds, otherHidden }: {
+  threadId: unknown; viewerId: unknown; messageIds: readonly number[]; otherHidden: boolean;
+}): Promise<Map<number, ReactionShape>> {
+  const shapes = new Map<number, ReactionShape>(messageIds.map((id) => [Number(id), { like: 0, dislike: 0, mine: null }]));
   if (!messageIds.length) return shapes;
   const low = Math.min(...messageIds);
   const high = Math.max(...messageIds);
@@ -100,14 +106,15 @@ export async function dmReactionsForPage(db, { threadId, viewerId, messageIds, o
     "WHERE m.thread_id = ? AND r.message_id BETWEEN ? AND ? AND NOT " + ACTIVE_BAN_SQL("r.user_id") +
     (otherHidden ? " AND r.user_id = ?" : "") +
     " GROUP BY r.message_id, r.emoji",
-  ).bind(viewerId, threadId, low, high, ...(otherHidden ? [viewerId] : [])).all()).results || [];
+  ).bind(viewerId, threadId, low, high, ...(otherHidden ? [viewerId] : [])).all<Record<string, unknown>>()).results || [];
   for (const row of rows) {
     const shape = shapes.get(Number(row.message_id));
-    if (!shape || !REACTION_VALUES.includes(row.emoji)) continue;
+    const emoji = row.emoji;
+    if (!shape || !isReaction(emoji)) continue;
     shapes.set(Number(row.message_id), {
       ...shape,
-      [row.emoji]: Number(row.n),
-      mine: Number(row.mine) ? row.emoji : shape.mine,
+      [emoji]: Number(row.n),
+      mine: Number(row.mine) ? emoji : shape.mine,
     });
   }
   return shapes;

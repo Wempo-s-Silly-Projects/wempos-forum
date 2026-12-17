@@ -120,7 +120,9 @@ async function readLock(env, postId) {
   });
 }
 
-export async function handleThreadLockRoutes(request, env, url, path, method) {
+export async function handleThreadLockRoutes(
+  request: Request, env: Env, url: URL, path: string, method: string,
+): Promise<Response | null> {
   const match = path.match(LOCK_ROUTE);
   if (!match) return null;
   const postId = Number(match[1]);

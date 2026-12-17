@@ -101,7 +101,9 @@ async function clearForMe(request, env, postId) {
   return json({ ok: true, postId, pinned: false });
 }
 
-export async function handlePinOptionsRoutes(request, env, url, path, method) {
+export async function handlePinOptionsRoutes(
+  request: Request, env: Env, url: URL, path: string, method: string,
+): Promise<Response | null> {
   const staff = path.match(PIN_OPTIONS_ROUTE);
   if (staff) {
     if (method !== "PUT") throw new HttpError(405, ERROR_CODES.method_not_supported);
