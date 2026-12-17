@@ -109,6 +109,26 @@ test("the cakeday chip drops on a hidden author's posts", async () => {
   assert.equal(await cake(), false);
 });
 
+test("member search: a hidden profile is not matched on its bio, its bio is blank to others, and by= finds nothing", async () => {
+  const { env, owner, shy, other } = await setup();
+  seedPost(env.__sqlite, { authorId: shy.id, title: "shy topic", body: "shy body" });
+  assert.equal((await choose(env, shy, true)).status, 200);
+  const search = async (viewer, query) =>
+    (await call(env, "/api/search?" + query, { session: viewer.session })).json();
+  for (const viewer of [other, guest(env)]) {
+    const byBio = await search(viewer, "q=secret");
+    assert.equal(byBio.users.some((u) => u.id === shy.id), false, "matched on a hidden bio");
+    const byName = (await search(viewer, "q=" + shy.username)).users.find((u) => u.id === shy.id);
+    assert.ok(byName, "the name still matches");
+    assert.equal(byName.bio, "");
+    assert.deepEqual((await search(viewer, "q=shy&by=" + shy.username)).posts, []);
+  }
+  for (const viewer of [owner, shy]) {
+    const byName = (await search(viewer, "q=" + shy.username)).users.find((u) => u.id === shy.id);
+    assert.equal(byName.bio, "secret bio");
+  }
+});
+
 test("turning the setting off shows the profile again; the choice is kept", async () => {
   const { env, owner, shy, other } = await setup();
   await choose(env, shy, true);

@@ -143,6 +143,10 @@ async function handleWallPinRoute(request, env, url, path, method) {
   if (!match) return null;
   if (method !== "POST" && method !== "DELETE") return null;
   const session = await requireUser(request, env);
+  // Same gates as the sibling wall write: a banned member can't pin, and
+  // pin flips share the "write" rate limit.
+  await assertCanPublish(env, session.user.id);
+  await rateLimit(request, env, "write");
   const wallPostId = Number(match[1]);
   const row = await env.FORUM_DB.prepare(
     "SELECT id, owner_id FROM wall_posts WHERE id = ? LIMIT 1",

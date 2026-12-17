@@ -203,7 +203,10 @@ async function handleNotesRoute(request, env, path, method) {
   if (!match) return null;
   const memberId = Number(match[1]);
   if (method === "GET") {
-    await requireStaff(request, env, false);
+    const session = await requireStaff(request, env, false);
+    // Notes are about a member, for the other staff: an admin can't read the
+    // notes written about themselves.
+    if (Number(session.user.id) === memberId) throw new HttpError(403, "only admins can do that.");
     return listNotes(env, memberId);
   }
   if (method !== "POST") throw new HttpError(405, "that method isn't supported.");

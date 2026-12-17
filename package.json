@@ -52,6 +52,7 @@
     "stylelint": "^18.2.0",
     "stylelint-config-recommended": "^19.1.0",
     "typescript": "7.0.2",
+    "typescript-eslint": "8.75.0",
     "wrangler": "^4.173.1"
   },
   "dependencies": {

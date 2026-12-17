@@ -29,7 +29,7 @@
 // Each hit carries only id, author, time and a spoiler-masked excerpt around
 // the match. The query is read-only: it is never logged or kept.
 import { requireSignedInRead } from "./core/auth.mjs";
-import { HttpError, json } from "./core/http.mjs";
+import { HttpError, json, rateLimit } from "./core/http.mjs";
 import { maskSpoilers, maskedExcerpt } from "./core/spoilers.mjs";
 import { DM_VISIBLE_MESSAGE_SQL, isoTime } from "./chat.mjs";
 import { VISIBLE_GROUP_MESSAGE_SQL, loadGroupForMember } from "./dm-groups.mjs";
@@ -97,6 +97,9 @@ const shapeHit = (query) => (row) => ({
 async function threadSearch(request, env, url, threadId) {
   const session = await requireSignedInRead(request, env);
   const viewerId = session.user.id;
+  // Each search is a LIKE scan of the whole conversation: rate limit it
+  // like the composer-messages read.
+  await rateLimit(request, env, "read", "conversation-search:" + viewerId);
   const query = readQuery(url);
   const thread = await env.FORUM_DB.prepare(
     "SELECT id FROM dm_threads WHERE id = ? AND (user_a = ? OR user_b = ?) LIMIT 1",
@@ -110,6 +113,9 @@ async function threadSearch(request, env, url, threadId) {
 async function groupSearch(request, env, url, groupId) {
   const session = await requireSignedInRead(request, env);
   const viewerId = session.user.id;
+  // Each search is a LIKE scan of the whole conversation: rate limit it
+  // like the composer-messages read.
+  await rateLimit(request, env, "read", "conversation-search:" + viewerId);
   const query = readQuery(url);
   const group = await loadGroupForMember(env, groupId, viewerId);
   const rows = (await env.FORUM_DB.prepare(GROUP_SEARCH_SQL)

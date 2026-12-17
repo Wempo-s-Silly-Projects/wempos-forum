@@ -30,6 +30,7 @@
 //   2. folders the forum retired get their ignored leftovers cleaned up;
 //   3. pnpm run inside a standalone Discourse-style plugin (one with its own
 //      pnpm-lock.yaml) re-runs itself with --ignore-workspace.
+// It also holds one readPackage rewrite (TS6_API_USERS below).
 
 
 const fs = require("node:fs");
@@ -109,4 +110,34 @@ if (standalonePluginName(process.cwd()) && !process.argv.includes("--ignore-work
   reexecWithoutWorkspace(process.argv);
 }
 
-module.exports = {};
+// typescript-eslint parses .ts files with the TypeScript compiler API and
+// supports TypeScript <6.1 only, while the forum type-checks with TypeScript 7
+// (docs/typescript.md). pnpm overrides don't reach peer dependencies, so these
+// packages get the official TypeScript 6 API package (`@typescript/typescript6`)
+// as a real `typescript` dependency instead of the root's TypeScript 7.
+// Drop this once typescript-eslint supports TypeScript 7.
+const TS6_API = "npm:@typescript/typescript6@6.0.2";
+const TS6_API_USERS = new Set(["typescript-eslint", "ts-api-utils"]);
+
+function usesTs6Api(name) {
+  return TS6_API_USERS.has(name) || name.startsWith("@typescript-eslint/");
+}
+
+function readPackage(pkg) {
+  if (!usesTs6Api(pkg.name)) return pkg;
+  const hasTsPeer = pkg.peerDependencies && "typescript" in pkg.peerDependencies;
+  const hasTsDep = pkg.dependencies && "typescript" in pkg.dependencies;
+  if (!hasTsPeer && !hasTsDep) return pkg;
+  const peerDependencies = { ...pkg.peerDependencies };
+  delete peerDependencies.typescript;
+  const peerDependenciesMeta = { ...pkg.peerDependenciesMeta };
+  delete peerDependenciesMeta.typescript;
+  return {
+    ...pkg,
+    peerDependencies,
+    peerDependenciesMeta,
+    dependencies: { ...pkg.dependencies, typescript: TS6_API },
+  };
+}
+
+module.exports = { hooks: { readPackage } };

@@ -113,3 +113,15 @@ test("session-revoke-all: a string userId is rejected with 400 and deletes nothi
   }
   assert.equal(env.__sqlite.prepare("SELECT COUNT(*) AS n FROM sessions").get().n, before);
 });
+
+test("password-set: a new password ends every forum session of that member, and only theirs", async () => {
+  forgeSession(env.__sqlite, bobId);
+  forgeSession(env.__sqlite, bobId);
+  forgeSession(env.__sqlite, aliceId);
+  const count = (id) => env.__sqlite.prepare("SELECT COUNT(*) AS n FROM sessions WHERE user_id = ?").get(id).n;
+  const aliceBefore = count(aliceId);
+  const response = await relay(ROUTES[1], { username: "Bob", password: "yet another new password" });
+  assert.equal(response.status, 200);
+  assert.equal(count(bobId), 0);
+  assert.equal(count(aliceId), aliceBefore);
+});

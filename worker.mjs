@@ -224,6 +224,11 @@ const MAINTENANCE_API_EXEMPT = new Set([
   "/api/client-errors",
   "/api/vitals",
   "/api/version",
+  // Wempo Accounts' sign out everywhere and password reset: relay-token
+  // gated, they end sessions and never start one, so maintenance mustn't
+  // block them.
+  "/api/relay/session-revoke-all",
+  "/api/relay/password-set",
 ]);
 
 const MAINTENANCE_AUTH_EXEMPT = new Set([
