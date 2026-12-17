@@ -41,6 +41,7 @@ import { blockFilterSql } from "./core/blocks.mjs";
 import { ACTIVE_BAN_SQL } from "./core/visibility.mjs";
 import { accountsV2Status, readAccountVersion } from "./core/accounts-v2.mjs";
 import { getSetting } from "./core/site-settings.mjs";
+import { applyDefaultHideProfile } from "./core/hidden-profile.mjs";
 import { giveInviteUseBack, takeInviteUse } from "./invite-codes.mjs";
 import { sendWelcomeMessage } from "./welcome.mjs";
 
@@ -274,6 +275,8 @@ async function handleRegistrationRoute(request, env, url, path, method) {
     }
     // Welcome message (Discourse-parity D11): one notification, never fatal.
     await sendWelcomeMessage(env, user.id, request);
+    // Discourse default_hide_profile (G15): never fatal either.
+    await applyDefaultHideProfile(env, user.id, request);
     const session = await createSession(request, env, Number(user.id), guest.tokenHash, true);
     if (!session) throw new HttpError(403, "this account is banned right now.");
     return json({ user: publicUser(user), csrfToken: session.csrfToken }, 201, { "Set-Cookie": session.setCookie });

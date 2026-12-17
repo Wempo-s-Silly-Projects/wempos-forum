@@ -46,6 +46,14 @@ export function readTextSize(storage) {
   }
 }
 
+function hasSavedSize(storage) {
+  try {
+    return (storage?.getItem(TEXT_SIZE_STORAGE_KEY) ?? null) !== null;
+  } catch {
+    return false;
+  }
+}
+
 export function applyTextSize(doc, size) {
   doc.documentElement.dataset.textSize = normalizeTextSize(size);
 }
@@ -64,7 +72,8 @@ export function createTextSizePicker(doc, storage) {
     option.textContent = t(LABEL_KEYS[size]);
     select.append(option);
   }
-  select.value = readTextSize(storage);
+  // Nothing saved yet: show the size the page is using (the site default).
+  select.value = hasSavedSize(storage) ? readTextSize(storage) : normalizeTextSize(doc.documentElement?.dataset?.textSize);
   select.addEventListener("change", () => {
     const size = normalizeTextSize(select.value);
     try {

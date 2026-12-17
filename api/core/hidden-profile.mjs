@@ -75,6 +75,20 @@ async function readChoice(env, userId) {
 // GET/PUT /api/me/hide-profile. GET says whether hiding is allowed and the
 // member's choice; PUT { hidden: true|false } stores it (signed in, CSRF,
 // write-rate-limited). Banned members may still hide.
+// Discourse default_hide_profile (G15): a new member starts with the same
+// row the Hide my profile toggle writes. Never fatal: a failed write just
+// means the profile starts shown, and the member can still hide it.
+export async function applyDefaultHideProfile(env, userId, request = null) {
+  try {
+    if (!(await getSetting(env, "default_hide_profile", request))) return false;
+    await env.FORUM_DB.prepare("INSERT OR IGNORE INTO site_settings (key, value, updated_at) VALUES (?, ?, ?)")
+      .bind(HIDE_PROFILE_PREFIX + Number(userId), String(nowSeconds()), nowSeconds()).run();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function handleHideProfileRoutes(request, env, url, path, method) {
   if (path !== HIDE_PROFILE_PATH || (method !== "GET" && method !== "PUT")) return null;
   // Reads skip the CSRF check like every signed-in GET; the write keeps it.

@@ -48,7 +48,15 @@ export const PUBLIC_SETTING_DEFAULTS = Object.freeze({
   password_unique_characters: 0,
   top_menu: "latest|new|unread|hot|categories",
   default_homepage: "",
+  default_text_size: "normal",
 });
+
+// Discourse-parity G15: default_text_size (Discourse's names) -> the
+// data-text-size value the worker stamps on <html> for devices that never
+// picked a size; "" for normal or anything unknown. Lives here because
+// worker.mjs already shares this file (text-size.js imports i18n).
+const SITE_DEFAULT_SIZES = Object.freeze({ larger: "large", largest: "larger" });
+export const textSizeAttribute = (setting) => (Object.hasOwn(SITE_DEFAULT_SIZES, setting) ? SITE_DEFAULT_SIZES[setting] : "");
 
 // Legal links (Discourse-parity G16): tos_url, privacy_policy_url, faq_url.
 // safeLegalUrl(raw) -> the link to use, or "" when it isn't one: an https://
