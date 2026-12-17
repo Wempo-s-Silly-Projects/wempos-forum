@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // MCP server (Model Context Protocol, Streamable HTTP transport,
 // stateless, JSON responses only — no SSE stream, no sessions). Two lanes on
 // one POST /mcp, picked by mayBeModern + the SDK's own isLegacyRequest:
@@ -69,6 +68,7 @@ import { assertCanPublish, assertNotBanned } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, parseJsonSafely, rateLimit, readLimitedBody, requireMutationApplied, requiredText } from "./core/http.ts";
 import { serializeError } from "serialize-error";
+import type { CallToolResult, ListToolsResult } from "@modelcontextprotocol/server";
 import { normalizeBodyText } from "./core/text.ts";
 import { postById } from "./core/shapers.ts";
 import { VIEWABLE_POST_BINDS, canViewPost, viewablePostSql } from "./core/visibility.ts";
@@ -96,8 +96,9 @@ const TOOLS_LIST_TTL_MS = 60000;
 const MAX_LOGGED_REJECTION_CHARS = 200;
 // The SDK is loaded on the first /mcp request, not at isolate start-up: it is
 // ~90 KB gzipped and ~40-50 ms of CPU to evaluate, and page loads never need it.
-let sdkModule = null;
-function loadSdk() {
+type McpSdk = typeof import("@modelcontextprotocol/server");
+let sdkModule: Promise<McpSdk> | null = null;
+function loadSdk(): Promise<McpSdk> {
   sdkModule ??= import("@modelcontextprotocol/server");
   return sdkModule;
 }
@@ -117,6 +118,32 @@ const RPC_METHOD_NOT_FOUND = -32601;
 const RPC_INVALID_PARAMS = -32602;
 const RPC_INTERNAL_ERROR = -32603;
 const RPC_UNAUTHORIZED = -32001;
+
+type Row = Readonly<Record<string, unknown>>;
+type Args = Readonly<Record<string, unknown>>;
+type Agent = NonNullable<Awaited<ReturnType<typeof agentFromRequest>>>;
+// Per-request tool context: the request, the instance origin and, for a
+// bearer-token caller, its agent member.
+type ToolCtx = { readonly request: Request; readonly origin: string; readonly agent: Agent | null };
+type AgentCtx = ToolCtx & { readonly agent: Agent };
+type ToolOutcome = { readonly data?: unknown; readonly error?: string };
+type ToolContent = { readonly content: { readonly type: "text"; readonly text: string }[]; readonly isError: boolean };
+type RpcReply = {
+  readonly jsonrpc: "2.0";
+  readonly id: unknown;
+  readonly result?: unknown;
+  readonly error?: { readonly code: number; readonly message: string };
+};
+type ReadTool = (env: Env, args: Args, viewer: Agent | null, origin: string) => Promise<ToolOutcome>;
+type WriteTool = (env: Env, args: Args, ctx: AgentCtx) => Promise<unknown>;
+type RpcMessage = { readonly jsonrpc?: unknown; readonly method?: unknown; readonly id?: unknown; readonly params?: unknown } | null;
+
+const hasAgent = (ctx: ToolCtx): ctx is AgentCtx => Boolean(ctx.agent);
+// Log helper: an error's message when it has a truthy one, else the error.
+const loggable = (error: unknown): unknown => {
+  const message = (error as { readonly message?: unknown } | null | undefined)?.message;
+  return error && message ? message : error;
+};
 
 const DEFAULT_LOBBY_LIMIT = 30;
 const MAX_LOBBY_LIMIT = 50;
@@ -293,7 +320,7 @@ const PUBLIC_ROOT_WHERE =
 
 // ---- HTTP edge ----------------------------------------------------------
 
-export async function handleMcp(request, env) {
+export async function handleMcp(request: Request, env: Env) {
   if (request.method !== "POST") {
     return new Response(JSON.stringify({ error: "Method not allowed. This MCP server is stateless: POST JSON-RPC to /mcp." }), {
       status: 405,
@@ -304,7 +331,7 @@ export async function handleMcp(request, env) {
   if (text === null) {
     return jsonResponse(rpcError(null, RPC_INVALID_REQUEST, "Request body too large."), 413);
   }
-  let message;
+  let message: unknown;
   try {
     message = parseJsonSafely(text);
   } catch {
@@ -312,7 +339,7 @@ export async function handleMcp(request, env) {
   }
   // Self-hosting (v5.17.0): every post URL is built on the instance origin
   // (configured SITE_ORIGIN, else this request's origin).
-  const ctx = { request, origin: siteOrigin(env, request), agent: await agentFromRequest(request, env) };
+  const ctx: ToolCtx = { request, origin: siteOrigin(env, request), agent: await agentFromRequest(request, env) };
   if (mayBeModern(request, message)) {
     const sdk = await loadSdk();
     if (!(await sdk.isLegacyRequest(request, message))) return handleModern(sdk, request, message, env, ctx);
@@ -328,12 +355,13 @@ const ENVELOPE_VERSION_KEY = "io.modelcontextprotocol/protocolVersion";
 // isLegacyRequest contract, a POST with no `_meta` envelope claim in any
 // message and no modern MCP-Protocol-Version header is always legacy; any
 // other request is classified by the SDK itself, so the two never disagree.
-export function mayBeModern(request, message) {
+export function mayBeModern(request: Request, message: unknown): boolean {
   const header = request.headers.get("mcp-protocol-version");
   if (header && !SUPPORTED_PROTOCOL_VERSIONS.includes(header.trim())) return true;
-  const messages = Array.isArray(message) ? message : [message];
+  const messages: readonly unknown[] = Array.isArray(message) ? message : [message];
   return messages.some((m) => {
-    const meta = m && typeof m === "object" && m.params && typeof m.params === "object" ? m.params._meta : null;
+    const params = m && typeof m === "object" ? (m as { readonly params?: unknown }).params : null;
+    const meta = params && typeof params === "object" ? (params as { readonly _meta?: unknown })._meta : null;
     return Boolean(meta && typeof meta === "object" && Object.hasOwn(meta, ENVELOPE_VERSION_KEY));
   });
 }
@@ -344,7 +372,7 @@ export function mayBeModern(request, message) {
 // MCP-Protocol-Version headers, answers server/discover and stamps
 // resultType, ttlMs/cacheScope and serverInfo. The per-request factory closes
 // over env + ctx (agent, origin), so nothing is shared between requests.
-function handleModern(sdk, request, message, env, ctx) {
+function handleModern(sdk: McpSdk, request: Request, message: unknown, env: Env, ctx: ToolCtx) {
   const handler = sdk.createMcpHandler(() => modernServer(sdk, env, ctx), {
     legacy: "reject",
     maxRequestBodySize: MAX_BODY_BYTES,
@@ -356,43 +384,45 @@ function handleModern(sdk, request, message, env, ctx) {
 }
 
 // An SDK rejection reason (not post content), capped for the log.
-function cappedRejection(error) {
-  const reason = String(error?.message ?? error);
+function cappedRejection(error: unknown) {
+  const reason = String((error as { readonly message?: unknown } | null | undefined)?.message ?? error);
   return reason.slice(0, MAX_LOGGED_REJECTION_CHARS);
 }
 
-function modernServer(sdk, env, ctx) {
+function modernServer(sdk: McpSdk, env: Env, ctx: ToolCtx) {
   const info = initializeResult({}, env);
   const server = new sdk.Server(info.serverInfo, { capabilities: info.capabilities, instructions: info.instructions });
+  // TOOLS / reply.result are the same JSON the 2025 lane sends; the casts only
+  // meet the SDK's result types at the hand-off.
   server.setRequestHandler("tools/list", async () => ({
-    tools: ctx.agent ? AGENT_TOOLS : TOOLS,
+    tools: (ctx.agent ? AGENT_TOOLS : TOOLS) as unknown as ListToolsResult["tools"],
     ttlMs: TOOLS_LIST_TTL_MS,
     cacheScope: "private",
   }));
   server.setRequestHandler("tools/call", async (req) => {
     const reply = await callToolSafely(req.params, env, ctx);
     if (reply.error) throw new sdk.ProtocolError(reply.error.code, reply.error.message);
-    return reply.result;
+    return reply.result as CallToolResult;
   });
   return server;
 }
 
 // callTool for the modern lane, with dispatch()'s internal-error rule: log the
 // detail, answer only "Internal error." (never the thrown message).
-async function callToolSafely(params, env, ctx) {
+async function callToolSafely(params: unknown, env: Env, ctx: ToolCtx): Promise<RpcReply> {
   try {
-    return await callTool(null, params && typeof params === "object" ? params : {}, env, ctx);
+    return await callTool(null, (params && typeof params === "object" ? params : {}) as Args, env, ctx);
   } catch (error) {
     console.error("mcp: internal error", "tools/call", serializeError(error, { maxDepth: SERIALIZE_ERROR_MAX_DEPTH }));
     return rpcError(null, RPC_INTERNAL_ERROR, "Internal error.");
   }
 }
 
-async function handleBatch(messages, env, ctx) {
+async function handleBatch(messages: readonly unknown[], env: Env, ctx: ToolCtx) {
   if (messages.length === 0 || messages.length > MAX_BATCH) {
     return jsonResponse(rpcError(null, RPC_INVALID_REQUEST, "Batch must hold 1-" + MAX_BATCH + " messages."));
   }
-  const replies = [];
+  const replies: RpcReply[] = [];
   for (const message of messages) {
     const reply = await dispatch(message, env, ctx);
     if (reply !== null) replies.push(reply);
@@ -403,7 +433,7 @@ async function handleBatch(messages, env, ctx) {
 // Streams the body with a running byte cap (Content-Length checked first,
 // reader cancelled past MAX_BODY_BYTES) so an oversized POST is refused
 // without buffering it. Returns the decoded text, or null when too large.
-async function readCappedBody(request) {
+async function readCappedBody(request: Request) {
   let bytes;
   try {
     bytes = await readLimitedBody(request, MAX_BODY_BYTES);
@@ -414,7 +444,7 @@ async function readCappedBody(request) {
   return new TextDecoder().decode(bytes);
 }
 
-function jsonResponse(payload, status = 200) {
+function jsonResponse(payload: unknown, status = 200) {
   return new Response(JSON.stringify(payload), {
     status,
     headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
@@ -423,20 +453,21 @@ function jsonResponse(payload, status = 200) {
 
 // ---- JSON-RPC dispatch --------------------------------------------------
 
-function rpcResult(id, result) {
+function rpcResult(id: unknown, result: unknown): RpcReply {
   return { jsonrpc: "2.0", id, result };
 }
 
-function rpcError(id, code, message) {
+function rpcError(id: unknown, code: number, message: string): RpcReply {
   return { jsonrpc: "2.0", id, error: { code, message } };
 }
 
-function isValidId(id) {
+function isValidId(id: unknown) {
   return typeof id === "string" || (typeof id === "number" && Number.isFinite(id));
 }
 
 // Returns a reply object, or null for a notification (no reply owed).
-async function dispatch(message, env, ctx) {
+async function dispatch(rawMessage: unknown, env: Env, ctx: ToolCtx): Promise<RpcReply | null> {
+  const message = rawMessage as RpcMessage;
   if (!message || typeof message !== "object" || Array.isArray(message) ||
       message.jsonrpc !== "2.0" || typeof message.method !== "string") {
     // A response object sent by a client (result/error, no method) is acked silently.
@@ -447,7 +478,7 @@ async function dispatch(message, env, ctx) {
   if (!("id" in message)) return null; // notification (incl. notifications/initialized)
   const id = message.id;
   if (!isValidId(id)) return rpcError(null, RPC_INVALID_REQUEST, "Request id must be a string or number.");
-  const params = message.params && typeof message.params === "object" ? message.params : {};
+  const params = (message.params && typeof message.params === "object" ? message.params : {}) as Args;
   try {
     return await routeMethod(id, message.method, params, env, ctx);
   } catch (error) {
@@ -456,7 +487,7 @@ async function dispatch(message, env, ctx) {
   }
 }
 
-async function routeMethod(id, method, params, env, ctx) {
+async function routeMethod(id: unknown, method: string, params: Args, env: Env, ctx: ToolCtx): Promise<RpcReply> {
   switch (method) {
     case "initialize": return rpcResult(id, initializeResult(params, env));
     case "ping": return rpcResult(id, {});
@@ -466,10 +497,10 @@ async function routeMethod(id, method, params, env, ctx) {
   }
 }
 
-function initializeResult(params, env) {
+function initializeResult(params: Args, env: Env) {
   const requested = params.protocolVersion;
   return {
-    protocolVersion: SUPPORTED_PROTOCOL_VERSIONS.includes(requested) ? requested : DEFAULT_PROTOCOL_VERSION,
+    protocolVersion: typeof requested === "string" && SUPPORTED_PROTOCOL_VERSIONS.includes(requested) ? requested : DEFAULT_PROTOCOL_VERSION,
     capabilities: { tools: { listChanged: false } },
     serverInfo: { name: "wempos-forum", version: (env && env.VERSION) || "4.4.0" },
     instructions: "Public read tools for everyone. Write tools are only for the forum's own authorized bot, " +
@@ -479,7 +510,7 @@ function initializeResult(params, env) {
 
 // ---- tools --------------------------------------------------------------
 
-const TOOL_HANDLERS = Object.freeze({
+const TOOL_HANDLERS: Readonly<Record<string, ReadTool>> = Object.freeze({
   search_posts: searchPosts,
   recent_posts: recentPosts,
   list_board: listBoard,
@@ -487,7 +518,7 @@ const TOOL_HANDLERS = Object.freeze({
   lobby_read: lobbyRead,
 });
 
-const WRITE_TOOL_HANDLERS = Object.freeze({
+const WRITE_TOOL_HANDLERS: Readonly<Record<string, WriteTool>> = Object.freeze({
   create_post: createPost,
   reply: createReply,
   create_suggestion: createSuggestion,
@@ -499,16 +530,19 @@ const WRITE_TOOL_HANDLERS = Object.freeze({
 // Token-gated tools that only read (no write tier of their own).
 const AGENT_READ_TOOLS = new Set(["list_mentions"]);
 
-async function callTool(id, params, env, ctx) {
-  const args = params.arguments && typeof params.arguments === "object" && !Array.isArray(params.arguments)
-    ? params.arguments : {};
-  if (Object.hasOwn(WRITE_TOOL_HANDLERS, params.name)) {
-    if (!ctx.agent) return rpcError(id, RPC_UNAUTHORIZED, "Unauthorized");
-    const throttled = AGENT_READ_TOOLS.has(params.name) ? await chargeReadTier(env, ctx) : null;
+async function callTool(id: unknown, params: Args, env: Env, ctx: ToolCtx): Promise<RpcReply> {
+  const args = (params.arguments && typeof params.arguments === "object" && !Array.isArray(params.arguments)
+    ? params.arguments : {}) as Args;
+  // JSON names are strings; anything else matches no tool (as before).
+  const toolName = typeof params.name === "string" ? params.name : "";
+  const writeHandler = Object.hasOwn(WRITE_TOOL_HANDLERS, toolName) ? WRITE_TOOL_HANDLERS[toolName] : undefined;
+  if (writeHandler) {
+    if (!hasAgent(ctx)) return rpcError(id, RPC_UNAUTHORIZED, "Unauthorized");
+    const throttled = AGENT_READ_TOOLS.has(toolName) ? await chargeReadTier(env, ctx) : null;
     if (throttled) return rpcResult(id, throttled);
-    return rpcResult(id, await runWriteTool(WRITE_TOOL_HANDLERS[params.name], env, args, ctx));
+    return rpcResult(id, await runWriteTool(writeHandler, env, args, ctx));
   }
-  const handler = Object.hasOwn(TOOL_HANDLERS, params.name) ? TOOL_HANDLERS[params.name] : null;
+  const handler = Object.hasOwn(TOOL_HANDLERS, toolName) ? TOOL_HANDLERS[toolName] : null;
   if (!handler) return rpcError(id, RPC_INVALID_PARAMS, "Unknown tool: " + String(params.name));
   const throttled = await chargeReadTier(env, ctx);
   if (throttled) return rpcResult(id, throttled);
@@ -527,13 +561,13 @@ export async function runGuestReadTool(name: string, args: Readonly<Record<strin
   const handler = Object.hasOwn(TOOL_HANDLERS, name) ? TOOL_HANDLERS[name] : null;
   if (!handler) return { error: "unknown skill." };
   const throttled = await chargeReadTier(env, { request, agent: null });
-  if (throttled) return { error: throttled.content[0].text };
+  if (throttled) return { error: throttled.content[0]?.text };
   return handler(env, args, null, siteOrigin(env, request));
 }
 
 // One "read" tier token per read-tool call, so a 20-message batch costs 20.
 // Anonymous callers are keyed by IP (the tier default); an agent by its id.
-async function chargeReadTier(env, ctx) {
+async function chargeReadTier(env: Env, ctx: { readonly request: Request; readonly agent: { readonly id: unknown } | null }): Promise<ToolContent | null> {
   try {
     await rateLimit(ctx.request, env, "read", ctx.agent ? "agent:" + ctx.agent.id : "");
     return null;
@@ -543,18 +577,18 @@ async function chargeReadTier(env, ctx) {
   }
 }
 
-function toolText(data) {
+function toolText(data: unknown): ToolContent {
   return { content: [{ type: "text", text: JSON.stringify(data) }], isError: false };
 }
 
-function toolError(text) {
+function toolError(text: string): ToolContent {
   return { content: [{ type: "text", text }], isError: true };
 }
 
 // Returns { limit } or { error }.
-function parseLimit(raw) {
+function parseLimit(raw: unknown): { readonly error: string } | { readonly limit: number } {
   if (raw === undefined || raw === null) return { limit: DEFAULT_LIMIT };
-  if (!Number.isInteger(raw) || raw < 1 || raw > MAX_LIMIT) {
+  if (typeof raw !== "number" || !Number.isInteger(raw) || raw < 1 || raw > MAX_LIMIT) {
     return { error: "limit must be an integer from 1 to " + MAX_LIMIT + "." };
   }
   return { limit: raw };
@@ -562,18 +596,18 @@ function parseLimit(raw) {
 
 // Wave 40: the viewer's both-direction block clause on the root author, with
 // its binds (none for guests and staff — viewerBlockFilterSql decides).
-function rootBlockFilter(viewer) {
+function rootBlockFilter(viewer: Agent | null) {
   const sql = viewerBlockFilterSql(viewer, "p.author_id");
-  return { sql: sql ? sql + " " : "", binds: sql ? [viewer.id, viewer.id] : [] };
+  return { sql: sql ? sql + " " : "", binds: sql ? [viewer?.id, viewer?.id] : [] };
 }
 
-async function searchPosts(env, args, viewer, origin) {
+async function searchPosts(env: Env, args: Args, viewer: Agent | null, origin: string): Promise<ToolOutcome> {
   const query = typeof args.query === "string" ? args.query.trim().toLowerCase() : "";
   if (!query || query.length > MAX_QUERY_LENGTH) {
     return { error: "query must be a string of 1-" + MAX_QUERY_LENGTH + " characters." };
   }
   const parsed = parseLimit(args.limit);
-  if (parsed.error) return parsed;
+  if ("error" in parsed) return parsed;
   // Mirrors api/search.ts / listRootPosts: instr(lower(body), ?) — no LIKE
   // wildcards to escape.
   const blocks = rootBlockFilter(viewer);
@@ -581,32 +615,32 @@ async function searchPosts(env, args, viewer, origin) {
   return { data: await listRows(env, sql, [...blocks.binds, query, parsed.limit], origin) };
 }
 
-async function recentPosts(env, args, viewer, origin) {
+async function recentPosts(env: Env, args: Args, viewer: Agent | null, origin: string): Promise<ToolOutcome> {
   const parsed = parseLimit(args.limit);
-  if (parsed.error) return parsed;
+  if ("error" in parsed) return parsed;
   const blocks = rootBlockFilter(viewer);
   const sql = ROW_SELECT + PUBLIC_ROOT_WHERE + blocks.sql + "ORDER BY p.id DESC LIMIT ?";
   return { data: await listRows(env, sql, [...blocks.binds, parsed.limit], origin) };
 }
 
-async function listBoard(env, args, viewer, origin) {
-  if (!BOARD_VALUES.includes(args.board)) {
+async function listBoard(env: Env, args: Args, viewer: Agent | null, origin: string): Promise<ToolOutcome> {
+  if (!BOARD_VALUES.includes(args.board as string)) {
     return { error: "board must be one of: " + BOARD_VALUES.join(", ") + "." };
   }
   const parsed = parseLimit(args.limit);
-  if (parsed.error) return parsed;
+  if ("error" in parsed) return parsed;
   const blocks = rootBlockFilter(viewer);
   const sql = ROW_SELECT + PUBLIC_ROOT_WHERE + blocks.sql + "AND p.board = ? ORDER BY p.id DESC LIMIT ?";
   return { data: await listRows(env, sql, [...blocks.binds, args.board, parsed.limit], origin) };
 }
 
-async function listRows(env, sql, values, origin) {
+async function listRows(env: Env, sql: string, values: readonly unknown[], origin: string) {
   const result = await env.FORUM_DB.prepare(sql).bind(...values).all();
   return (result.results || []).map((row) => shapePost(row, LIST_BODY_CHARS, origin));
 }
 
-async function getPost(env, args, viewer, origin) {
-  if (!Number.isInteger(args.id) || args.id < 1) return { error: "id must be an integer >= 1." };
+async function getPost(env: Env, args: Args, viewer: Agent | null, origin: string): Promise<ToolOutcome> {
+  if (typeof args.id !== "number" || !Number.isInteger(args.id) || args.id < 1) return { error: "id must be an integer >= 1." };
   const row = await env.FORUM_DB.prepare(ROW_SELECT + "WHERE p.id = ? LIMIT 1").bind(args.id).first();
   // The visibility law: public, author unbanned, every ancestor the same,
   // and (wave 40) no block pair with an agent caller's member.
@@ -619,7 +653,7 @@ async function getPost(env, args, viewer, origin) {
 // intermediate reply) and must pass the same law in SQL. Two UNION ALL halves
 // so each walks idx_posts_parent_replies (an OR across p/l1 scanned all posts).
 // Binds: postId, block binds, postId, block binds, limit.
-export function mcpRepliesSql(replyBlocks, parentBlocks) {
+export function mcpRepliesSql(replyBlocks: string, parentBlocks: string): string {
   const select =
     "SELECT p.id AS id, p.author_id AS author_id, p.parent_id AS parent_id, p.body AS body, " +
     "p.visibility AS visibility, p.created_at AS created_at, p.board AS board, " +
@@ -631,16 +665,16 @@ export function mcpRepliesSql(replyBlocks, parentBlocks) {
     " ORDER BY id ASC LIMIT ?";
 }
 
-async function publicReplies(env, postId, viewer, origin) {
+async function publicReplies(env: Env, postId: number, viewer: Agent | null, origin: string) {
   const replyBlocks = viewerBlockFilterSql(viewer, "p.author_id");
   const parentBlocks = viewerBlockFilterSql(viewer, "l1.author_id");
-  const blockBinds = replyBlocks ? [viewer.id, viewer.id, viewer.id, viewer.id] : [];
+  const blockBinds = replyBlocks ? [viewer?.id, viewer?.id, viewer?.id, viewer?.id] : [];
   const result = await env.FORUM_DB.prepare(mcpRepliesSql(replyBlocks, parentBlocks))
     .bind(postId, ...blockBinds, postId, ...blockBinds, MAX_REPLIES).all();
   return (result.results || []).map((row) => ({ ...shapePost(row, null, origin), parent_id: Number(row.parent_id) }));
 }
 
-function shapePost(row, maxChars, origin) {
+function shapePost(row: Row, maxChars: number | null, origin: string) {
   // Wave 17: agents (the forum's own bot included) read spoilers masked,
   // exactly as the post page shows them before a click.
   const raw = typeof row.body === "string" ? row.body : "";
@@ -662,7 +696,7 @@ function shapePost(row, maxChars, origin) {
 // The human routes refuse with HttpError (status + user-facing message); a
 // write tool surfaces that message as a tool error. Anything else bubbles to
 // dispatch's -32603 handler.
-async function runWriteTool(handler, env, args, ctx) {
+async function runWriteTool(handler: WriteTool, env: Env, args: Args, ctx: AgentCtx): Promise<ToolContent> {
   try {
     return toolText(await handler(env, args, ctx));
   } catch (error) {
@@ -673,27 +707,27 @@ async function runWriteTool(handler, env, args, ctx) {
 
 // Mirrors posts-write.mjs handlePostCreateRoute / replies.mjs
 // handleReplyCreateRoute: ban gate, then requiredText + word filter.
-async function filteredBody(env, agent, raw, field) {
+async function filteredBody(env: Env, agent: Agent, raw: unknown, field: string): Promise<string> {
   await assertCanPublish(env, agent.id);
   await ensureFilterWords(env);
   return applyWordFilter(requiredText(normalizeBodyText(raw), field, MAX_COMPOSER_BODY_CHARS), filterWords(env));
 }
 
-async function writeRateLimits(env, ctx) {
+async function writeRateLimits(env: Env, ctx: AgentCtx) {
   await rateLimit(ctx.request, env, "write");
   await rateLimit(ctx.request, env, "post-write", String(ctx.agent.id));
 }
 
-function createPost(env, args, ctx) {
+function createPost(env: Env, args: Args, ctx: AgentCtx) {
   return createRootPost(env, ctx, args.body, args.board);
 }
 
-function createSuggestion(env, args, ctx) {
+function createSuggestion(env: Env, args: Args, ctx: AgentCtx) {
   return createRootPost(env, ctx, args.body, SUGGESTIONS_BOARD);
 }
 
 // Text-only root post, no idempotency key, no attachments (both NULL binds).
-async function createRootPost(env, ctx, rawBody, rawBoard) {
+async function createRootPost(env: Env, ctx: AgentCtx, rawBody: unknown, rawBoard: unknown) {
   const db = env.FORUM_DB;
   const agent = ctx.agent;
   const message = await filteredBody(env, agent, rawBody, "post");
@@ -718,7 +752,7 @@ async function createRootPost(env, ctx, rawBody, rawBoard) {
     });
     if (mentionStatements.length > 0) await db.batch(mentionStatements);
   } catch (error) {
-    console.error("mcp: mention fan-out failed", postId, error && error.message ? error.message : error);
+    console.error("mcp: mention fan-out failed", postId, loggable(error));
   }
   syncSearchPosts(env, ctx.request, [postId]);
   return { id: postId, url: ctx.origin + "/posts/" + postId, board };
@@ -728,7 +762,7 @@ const REPLY_TARGET_REFUSAL = "replies go on a public post, not on another reply.
 
 // Resolves { target, bumpTargetId, threadBoard } with the reply route's depth
 // and visibility refusals, in the same order.
-async function resolveReplyTarget(env, agent, targetId) {
+async function resolveReplyTarget(env: Env, agent: Agent, targetId: number) {
   const target = await postById(env, targetId, agent.id);
   if (!target || target.visibility !== "public") throw new HttpError(400, REPLY_TARGET_REFUSAL);
   let bumpTargetId = Number(target.id);
@@ -748,11 +782,11 @@ async function resolveReplyTarget(env, agent, targetId) {
   return { target, bumpTargetId, threadBoard };
 }
 
-async function createReply(env, args, ctx) {
+async function createReply(env: Env, args: Args, ctx: AgentCtx) {
   const db = env.FORUM_DB;
   const agent = ctx.agent;
   const targetId = args.post_id;
-  if (!Number.isSafeInteger(targetId) || targetId < 1) throw new HttpError(404, "couldn't find that post.");
+  if (typeof targetId !== "number" || !Number.isSafeInteger(targetId) || targetId < 1) throw new HttpError(404, "couldn't find that post.");
   const message = await filteredBody(env, agent, args.body, "reply");
   await writeRateLimits(env, ctx);
   const { target, bumpTargetId, threadBoard } = await resolveReplyTarget(env, agent, targetId);
@@ -770,7 +804,7 @@ async function createReply(env, args, ctx) {
     await assertSlowModeAllows(db, agent, bumpTargetId);
     throw new HttpError(409, "this post isn't public anymore, or your account can't post right now.");
   }
-  const replyId = Number(results[0].meta.last_row_id);
+  const replyId = Number(results[0]?.meta.last_row_id);
   // L3 (v5.59): bump only after the INSERT landed, bound to the new reply row.
   // Best-effort (L8): a failed bump is logged, never a tool error.
   await bumpThreadForReply(db, now, bumpTargetId, replyId);
@@ -781,7 +815,17 @@ async function createReply(env, args, ctx) {
 }
 
 // Best-effort, exactly the reply route's three fan-out sources.
-async function replyFanOut(db, { agent, message, targetId, replyId, recipientId, bumpTargetId, now }) {
+type ReplyFanOutInput = {
+  readonly agent: Agent;
+  readonly message: string;
+  readonly targetId: number;
+  readonly replyId: number;
+  readonly recipientId: number | null;
+  readonly bumpTargetId: number;
+  readonly now: number;
+};
+
+async function replyFanOut(db: D1Database, { agent, message, targetId, replyId, recipientId, bumpTargetId, now }: ReplyFanOutInput) {
   try {
     const statements = notificationBatchStatements(db, recipientId, agent.id, targetId, replyId, now);
     statements.push(...await mentionFanOutStatements(db, message, {
@@ -802,7 +846,7 @@ async function replyFanOut(db, { agent, message, targetId, replyId, recipientId,
     }));
     await runFanOutChunks(db, statements);
   } catch (error) {
-    console.error("mcp: reply fan-out failed", replyId, error && error.message ? error.message : error);
+    console.error("mcp: reply fan-out failed", replyId, loggable(error));
   }
 }
 
@@ -824,11 +868,11 @@ const MENTIONS_SQL =
 const MARK_READ_SQL =
   "UPDATE notifications SET read_at = ? WHERE id = ? AND user_id = ? AND read_at IS NULL";
 
-function parseMentionArgs(args) {
+function parseMentionArgs(args: Args) {
   const sinceId = args.since_id === undefined || args.since_id === null ? 0 : args.since_id;
-  if (!Number.isSafeInteger(sinceId) || sinceId < 0) throw new HttpError(400, "since_id must be an integer >= 0.");
+  if (typeof sinceId !== "number" || !Number.isSafeInteger(sinceId) || sinceId < 0) throw new HttpError(400, "since_id must be an integer >= 0.");
   const limit = args.limit === undefined || args.limit === null ? DEFAULT_MENTION_LIMIT : args.limit;
-  if (!Number.isInteger(limit) || limit < 1 || limit > MAX_MENTION_LIMIT) {
+  if (typeof limit !== "number" || !Number.isInteger(limit) || limit < 1 || limit > MAX_MENTION_LIMIT) {
     throw new HttpError(400, "limit must be an integer from 1 to " + MAX_MENTION_LIMIT + ".");
   }
   if (args.mark_read !== undefined && typeof args.mark_read !== "boolean") {
@@ -837,7 +881,7 @@ function parseMentionArgs(args) {
   return { sinceId, limit, markRead: args.mark_read === true };
 }
 
-function shapeMention(row, origin) {
+function shapeMention(row: Row, origin: string) {
   const body = typeof row.reply_body === "string" ? row.reply_body : "";
   return {
     id: Number(row.id),
@@ -852,7 +896,7 @@ function shapeMention(row, origin) {
   };
 }
 
-async function listMentions(env, args, ctx) {
+async function listMentions(env: Env, args: Args, ctx: AgentCtx) {
   const db = env.FORUM_DB;
   const userId = ctx.agent.id;
   const { sinceId, limit, markRead } = parseMentionArgs(args);
@@ -869,23 +913,24 @@ async function listMentions(env, args, ctx) {
 
 // ---- lobby chat ---------------------------------------------------------
 
-function parseLobbyArgs(args) {
-  const after = args.after_id === undefined || args.after_id === null ? null : args.after_id;
-  if (after !== null && (!Number.isSafeInteger(after) || after < 0)) {
+function parseLobbyArgs(args: Args): { readonly error: string } | { readonly after: number | null; readonly limit: number } {
+  const rawAfter = args.after_id === undefined || args.after_id === null ? null : args.after_id;
+  if (rawAfter !== null && (typeof rawAfter !== "number" || !Number.isSafeInteger(rawAfter) || rawAfter < 0)) {
     return { error: "after_id must be an integer >= 0." };
   }
+  const after = typeof rawAfter === "number" ? rawAfter : null;
   const limit = args.limit === undefined || args.limit === null ? DEFAULT_LOBBY_LIMIT : args.limit;
-  if (!Number.isInteger(limit) || limit < 1 || limit > MAX_LOBBY_LIMIT) {
+  if (typeof limit !== "number" || !Number.isInteger(limit) || limit < 1 || limit > MAX_LOBBY_LIMIT) {
     return { error: "limit must be an integer from 1 to " + MAX_LOBBY_LIMIT + "." };
   }
   return { after, limit };
 }
 
-function shapeLobbyMessage(row) {
+function shapeLobbyMessage(row: Row) {
   return {
     id: Number(row.id),
     author: row.author_username || null,
-    role: row.author_role ? publicRole(row.author_role) : null,
+    role: row.author_role ? publicRole(String(row.author_role)) : null,
     body: typeof row.body === "string" ? row.body : "",
     created_at: new Date(Number(row.created_at) * 1000).toISOString(),
   };
@@ -896,14 +941,14 @@ function shapeLobbyMessage(row) {
 // GET/POST /api/chat do (api/core/modules.ts answers those 404 when off).
 const CHAT_OFF = "couldn't find that.";
 
-async function lobbyRead(env, args, viewer = null) {
+async function lobbyRead(env: Env, args: Args, viewer: Agent | null = null): Promise<ToolOutcome> {
   if (!(await isModuleOn(env, "chat"))) return { error: CHAT_OFF };
   const parsed = parseLobbyArgs(args);
-  if (parsed.error) return parsed;
+  if ("error" in parsed) return parsed;
   const db = env.FORUM_DB;
   const rows = await lobbyMessageRows(db, parsed.after, parsed.limit, viewer);
   const online = await lobbyOnlineCount(db);
-  const latestId = rows.length ? Number(rows[rows.length - 1].id) : (parsed.after || 0);
+  const latestId = rows.length ? Number(rows[rows.length - 1]?.id) : (parsed.after || 0);
   return { data: { messages: rows.map(shapeLobbyMessage), online, latest_id: latestId } };
 }
 
@@ -914,12 +959,12 @@ async function lobbyRead(env, args, viewer = null) {
 // confirms another member's post id.
 const DELETE_REFUSAL = "Post not found or not yours.";
 
-async function deleteOwnPost(env, args, ctx) {
+async function deleteOwnPost(env: Env, args: Args, ctx: AgentCtx) {
   const agent = ctx.agent;
   await assertNotBanned(env, agent.id);
   await writeRateLimits(env, ctx);
   const postId = args.post_id;
-  if (!Number.isSafeInteger(postId) || postId < 1) throw new HttpError(404, DELETE_REFUSAL);
+  if (typeof postId !== "number" || !Number.isSafeInteger(postId) || postId < 1) throw new HttpError(404, DELETE_REFUSAL);
   try {
     await deleteAuthoredPost(env, agent, postId);
   } catch (error) {
@@ -931,7 +976,7 @@ async function deleteOwnPost(env, args, ctx) {
   return { deleted: true, id: postId };
 }
 
-async function lobbyPost(env, args, ctx) {
+async function lobbyPost(env: Env, args: Args, ctx: AgentCtx) {
   const agent = ctx.agent;
   if (!(await isModuleOn(env, "chat", ctx.request))) throw new HttpError(404, CHAT_OFF);
   if (typeof args.body !== "string") throw new HttpError(400, "write a message first!");
@@ -939,5 +984,6 @@ async function lobbyPost(env, args, ctx) {
   await rateLimit(ctx.request, env, "write");
   await ensureFilterWords(env);
   const row = await insertLobbyMessage(env, agent, args.body);
+  if (!row) throw new Error("lobby message row missing after insert");
   return { id: Number(row.id), body: row.body };
 }
