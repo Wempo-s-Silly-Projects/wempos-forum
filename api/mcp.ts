@@ -349,9 +349,15 @@ function handleModern(sdk, request, message, env, ctx) {
     maxRequestBodySize: MAX_BODY_BYTES,
     // Rejections can quote client-sent text (e.g. a bogus version): log a
     // capped message only, never the whole error.
-    onerror: (error) => console.error("mcp: modern request rejected", String(error?.message ?? error).slice(0, MAX_LOGGED_REJECTION_CHARS)),
+    onerror: (error) => console.error("mcp: modern request rejected", cappedRejection(error)),
   });
   return handler.fetch(request, { parsedBody: message });
+}
+
+// An SDK rejection reason (not post content), capped for the log.
+function cappedRejection(error) {
+  const reason = String(error?.message ?? error);
+  return reason.slice(0, MAX_LOGGED_REJECTION_CHARS);
 }
 
 function modernServer(sdk, env, ctx) {
