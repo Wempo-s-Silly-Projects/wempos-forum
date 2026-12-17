@@ -334,19 +334,6 @@ async function signedIn(request, env) {
   }
 }
 
-// The home page shell for agents and scanners: a GET/HEAD of / that is not a
-// browser page load (no Sec-Fetch-Mode: navigate, which every current browser
-// sends) skips the check, so agents see the discovery Link header on / instead
-// of a challenge page. The shell is the public index.html with no forum
-// content; everything it loads from /api is still checked, and browsers keep
-// the challenge (an unchecked / would leave a new visitor's /api calls refused
-// until the one-a-minute reload in public/js/api.js). Spoofing the header
-// only earns the same static shell. Responses on / carry Vary: Sec-Fetch-Mode.
-function agentHomeShell(request, url) {
-  if (url.pathname !== "/" || (request.method !== "GET" && request.method !== "HEAD")) return false;
-  return request.headers.get("Sec-Fetch-Mode") !== "navigate";
-}
-
 // anubisCheck(request, env) -> null to serve the request, or the Response
 // that replaces it. 200 from Anubis's check passes. 401 means "this visitor
 // needs a challenge": a page is sent to Anubis's challenge with a 307, as in
@@ -357,7 +344,6 @@ export async function anubisCheck(request, env) {
   if (!captchaConfigured(env)) return null;
   const url = new URL(request.url);
   if (UNCHECKED_PREFIXES.some((prefix) => url.pathname.startsWith(prefix))) return null;
-  if (agentHomeShell(request, url)) return null;
   const api = url.pathname.startsWith("/api/");
   if (api && await signedIn(request, env)) return null;
   const verdict = await ask(request, env, ANUBIS_CHECK_PATH);

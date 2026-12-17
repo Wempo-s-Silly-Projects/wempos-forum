@@ -204,11 +204,7 @@ export function withDiscoveryHeaders(response, path) {
   if (!markdownTarget(path)) return response;
   const headers = new Headers(response.headers);
   headers.append("Vary", "Accept");
-  if (path === "/") {
-    headers.append("Link", DISCOVERY_LINK_HEADER);
-    // Agents get / without the Anubis check, browsers do not (anubis.mjs).
-    headers.append("Vary", "Sec-Fetch-Mode");
-  }
+  if (path === "/") headers.append("Link", DISCOVERY_LINK_HEADER);
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 
