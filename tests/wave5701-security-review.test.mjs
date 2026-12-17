@@ -111,7 +111,7 @@ test("the locale loader encodes the code and every surface paints strings as tex
   assert.doesNotMatch(source, /innerHTML|outerHTML|insertAdjacentHTML|document\.write/);
   assert.match(source, /fetch\(`\/locales\/\$\{encodeURIComponent\(code\)\}\.json`/);
   assert.match(source, /option\.textContent = locale\.name;/);
-  assert.match(source, /node\.textContent = t\(node\.dataset\.i18n\);/);
+  assert.match(source, /node\.textContent = t\(node\.dataset\.i18n(?: \?\? "")?\);/);
   // The plural fallback added no storage, network or account-scoped key.
   const plural = source.slice(source.indexOf("function pluralRulesFor"), source.indexOf("export function createTranslator"));
   assert.ok(plural.length > 0);

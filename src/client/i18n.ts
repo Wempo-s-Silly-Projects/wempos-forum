@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 import { takeEarly } from "./early-fetch.ts";
 // Wave i18n (v4.6.0): the forum's own translations, no third-party service.
 // Strings live in /locales/<code>.json (flat dotted keys, en.json is the
@@ -31,6 +30,25 @@ export const STORAGE_KEY = "wempo-locale";
 const PLURAL_ONE = "one";
 const PLURAL_OTHER = "other";
 const EXTRA_PLURALS = new Set(["few", "many"]);
+
+/** A loaded string table (en.json and friends): key -> template. */
+export type Messages = Readonly<Record<string, unknown>>;
+/** {placeholder} values for t()/tn(). */
+export type Vars = Readonly<Record<string, unknown>>;
+export interface Brand {
+  siteName: string;
+  tagline: string;
+  footer: string;
+}
+export interface Translator {
+  locale: string;
+  t(key: string, vars?: Vars): string;
+  tn(key: string, count: number, vars?: Vars): string;
+}
+
+function isMessages(value: unknown): value is Messages {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
 
 // Native names so a member can find their language whatever is showing now.
 export const LOCALES = Object.freeze([
@@ -115,27 +133,29 @@ const TRADITIONAL_CHINESE = new Set(["zh-hant", "zh-tw", "zh-hk", "zh-mo"]);
 // Browser tags that name a shipped language by another code (Norwegian, Tagalog).
 const LEGACY_CODES = new Map([["iw", "he"], ["in", "id"], ["no", "nb"], ["nn", "nb"], ["tl", "fil"]]);
 
-export function localeDir(code) {
+export function localeDir(code: unknown): string {
   return BY_CODE.get(String(code).toLowerCase())?.dir ?? "ltr";
 }
 
-function matchTag(tag) {
+function matchTag(tag: unknown): string | null {
   const lower = String(tag || "").trim().toLowerCase().replace(/_/g, "-");
   if (!lower) return null;
-  if (BY_CODE.has(lower)) return BY_CODE.get(lower).code;
+  const exact = BY_CODE.get(lower);
+  if (exact) return exact.code;
   const parts = lower.split("-");
-  if (parts[0] === "zh") {
+  const head = parts[0] ?? "";
+  if (head === "zh") {
     const traditional = parts.some((part, index) => index > 0 && TRADITIONAL_CHINESE.has(`zh-${part}`));
     return traditional ? "zh-Hant" : "zh-Hans";
   }
   // Serbian: Cyrillic (sr) by default, the Latin bundle for any -Latn tag.
-  if (parts[0] === "sr") return parts.includes("latn") ? "sr-Latn" : "sr";
-  const base = LEGACY_CODES.get(parts[0]) ?? parts[0];
+  if (head === "sr") return parts.includes("latn") ? "sr-Latn" : "sr";
+  const base = LEGACY_CODES.get(head) ?? head;
   return BY_CODE.get(base)?.code ?? null;
 }
 
 // Stored choice first, then the browser's preference list, then English.
-export function detectLocale(stored, preferred = []) {
+export function detectLocale(stored: unknown, preferred: readonly unknown[] = []): string {
   const storedMatch = matchTag(stored);
   if (storedMatch) return storedMatch;
   for (const tag of Array.isArray(preferred) ? preferred : []) {
@@ -145,9 +165,9 @@ export function detectLocale(stored, preferred = []) {
   return DEFAULT_LOCALE;
 }
 
-export function interpolate(template, vars) {
+export function interpolate(template: string, vars?: Vars | null): string {
   if (!vars || typeof vars !== "object") return template;
-  return template.replace(/\{(\w+)\}/g, (whole, name) =>
+  return template.replace(/\{(\w+)\}/g, (whole: string, name: string) =>
     Object.hasOwn(vars, name) ? String(vars[name]) : whole);
 }
 
@@ -160,8 +180,8 @@ const BRAND_METAS = Object.freeze({ siteName: "site-name", tagline: "site-taglin
 
 // readBrand(doc) -> { siteName, tagline, footer } from the stamped metas
 // (attribute values only; every surface paints them with textContent).
-export function readBrand(doc) {
-  const read = (name) => {
+export function readBrand(doc: Document | null | undefined): Brand {
+  const read = (name: string) => {
     const value = doc?.querySelector?.(`meta[name="${name}"]`)?.getAttribute?.("content");
     return typeof value === "string" ? value.trim() : "";
   };
@@ -173,8 +193,8 @@ export function readBrand(doc) {
 }
 
 // Owner-saved tagline/footer: { key: text } painted as-is (no placeholders).
-function brandOverrides(siteName, brand) {
-  const overrides = {};
+function brandOverrides(siteName: string, brand: Partial<Brand>): Record<string, string> {
+  const overrides: Record<string, string> = {};
   if (brand.tagline) {
     const heading = `${siteName}: ${brand.tagline}`;
     overrides["shell.tagline"] = heading;
@@ -191,11 +211,11 @@ function brandOverrides(siteName, brand) {
 // which is CLDR's rule for ab and the one/other split pinned for aa (CLDR has
 // no aa entry). Dates and numbers for those codes still fall back to the
 // runtime default, which only changes formatting, not the words.
-function pluralRulesFor(locale) {
-  const language = String(locale).split("-")[0].toLowerCase();
+function pluralRulesFor(locale: string): Intl.PluralRules {
+  const language = (String(locale).split("-")[0] ?? "").toLowerCase();
   try {
     const rules = new Intl.PluralRules(locale);
-    if (rules.resolvedOptions().locale.split("-")[0].toLowerCase() === language) return rules;
+    if ((rules.resolvedOptions().locale.split("-")[0] ?? "").toLowerCase() === language) return rules;
   } catch {
     // An invalid tag falls through to English rules.
   }
@@ -205,29 +225,40 @@ function pluralRulesFor(locale) {
 // key.one / key.other come in pairs in every locale. A locale may also carry
 // key.few / key.many (Slavic counts); those are read from the active table
 // only, never from the English fallback, and a missing one falls to key.other.
-function pluralTemplate(category, key, messages, lookup) {
-  if (EXTRA_PLURALS.has(category) && typeof messages[`${key}.${category}`] === "string") {
-    return messages[`${key}.${category}`];
-  }
+function pluralTemplate(
+  category: string,
+  key: string,
+  messages: Messages,
+  lookup: (key: string) => string | null,
+): string {
+  const extra = EXTRA_PLURALS.has(category) ? messages[`${key}.${category}`] : undefined;
+  if (typeof extra === "string") return extra;
   const form = category === PLURAL_ONE ? PLURAL_ONE : PLURAL_OTHER;
   return lookup(`${key}.${form}`) ?? lookup(`${key}.${PLURAL_OTHER}`) ?? key;
 }
 
 // Pure translator: messages for the active locale, English as the fallback.
 // Intl.PluralRules picks the plural form (see pluralTemplate).
-export function createTranslator(locale, messages = {}, fallback = {}, brand = {}) {
+export function createTranslator(
+  locale: string,
+  messages: Messages = {},
+  fallback: Messages = {},
+  brand: Partial<Brand> = {},
+): Translator {
   const siteName = typeof brand.siteName === "string" && brand.siteName ? brand.siteName : DEFAULT_SITE_NAME;
   const overrides = brandOverrides(siteName, brand);
   const rules = pluralRulesFor(locale);
-  const lookup = (key) => {
-    if (typeof messages[key] === "string") return messages[key];
-    if (typeof fallback[key] === "string") return fallback[key];
+  const lookup = (key: string): string | null => {
+    const own = messages[key];
+    if (typeof own === "string") return own;
+    const english = fallback[key];
+    if (typeof english === "string") return english;
     return null;
   };
-  const t = (key, vars) => (Object.hasOwn(overrides, key)
-    ? overrides[key]
+  const t = (key: string, vars?: Vars): string => (Object.hasOwn(overrides, key)
+    ? overrides[key] ?? key
     : interpolate(lookup(key) ?? key, { siteName, ...vars }));
-  const tn = (key, count, vars = {}) => {
+  const tn = (key: string, count: number, vars: Vars = {}): string => {
     const category = rules.select(Number(count));
     const template = pluralTemplate(category, key, messages, lookup);
     return interpolate(template, { siteName, ...vars, count });
@@ -236,13 +267,13 @@ export function createTranslator(locale, messages = {}, fallback = {}, brand = {
 }
 
 let active = createTranslator(DEFAULT_LOCALE);
-let readyPromise = null;
+let readyPromise: Promise<string> | null = null;
 
-export const t = (key, vars) => active.t(key, vars);
-export const tn = (key, count, vars) => active.tn(key, count, vars);
-export const currentLocale = () => active.locale;
+export const t = (key: string, vars?: Vars): string => active.t(key, vars);
+export const tn = (key: string, count: number, vars?: Vars): string => active.tn(key, count, vars);
+export const currentLocale = (): string => active.locale;
 
-async function fetchMessages(code) {
+async function fetchMessages(code: string): Promise<Messages> {
   try {
     const path = `/locales/${encodeURIComponent(code)}.json`;
     // Started by early-fetch.js while the rest of the page loaded.
@@ -251,15 +282,15 @@ async function fetchMessages(code) {
       credentials: "same-origin",
     });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const body = await response.json();
-    return body && typeof body === "object" && !Array.isArray(body) ? body : {};
+    const body: unknown = await response.json();
+    return isMessages(body) ? body : {};
   } catch (error) {
     console.error(`Could not load the ${code} translations:`, error);
     return {};
   }
 }
 
-function readStoredLocale() {
+function readStoredLocale(): string | null {
   try {
     return localStorage.getItem(STORAGE_KEY);
   } catch {
@@ -267,7 +298,7 @@ function readStoredLocale() {
   }
 }
 
-export function applyDocumentLocale(doc, code) {
+export function applyDocumentLocale(doc: Document, code: string): void {
   doc.documentElement.lang = code;
   doc.documentElement.dir = localeDir(code);
 }
@@ -275,18 +306,19 @@ export function applyDocumentLocale(doc, code) {
 const STATIC_ATTRIBUTES = ["aria-label", "placeholder", "title", "alt"];
 
 // index.html marks its copy with data-i18n (text) and data-i18n-<attribute>.
-export function translateStatic(root) {
-  for (const node of root.querySelectorAll("[data-i18n]")) {
-    node.textContent = t(node.dataset.i18n);
+export function translateStatic(root: ParentNode): void {
+  // The selectors guarantee the attribute is there.
+  for (const node of root.querySelectorAll<HTMLElement>("[data-i18n]")) {
+    node.textContent = t(node.dataset.i18n ?? "");
   }
   for (const attribute of STATIC_ATTRIBUTES) {
     for (const node of root.querySelectorAll(`[data-i18n-${attribute}]`)) {
-      node.setAttribute(attribute, t(node.getAttribute(`data-i18n-${attribute}`)));
+      node.setAttribute(attribute, t(node.getAttribute(`data-i18n-${attribute}`) ?? ""));
     }
   }
 }
 
-async function init() {
+async function init(): Promise<string> {
   const code = detectLocale(readStoredLocale(), navigator.languages ?? [navigator.language]);
   const [fallback, messages] = await Promise.all([
     fetchMessages(DEFAULT_LOCALE),
@@ -299,12 +331,12 @@ async function init() {
 }
 
 // Every self-mounting surface awaits this once; init runs a single time.
-export function i18nReady() {
+export function i18nReady(): Promise<string> {
   readyPromise ??= init();
   return readyPromise;
 }
 
-export function setLocale(code) {
+export function setLocale(code: unknown): void {
   const match = matchTag(code) ?? DEFAULT_LOCALE;
   try {
     localStorage.setItem(STORAGE_KEY, match);
@@ -316,7 +348,7 @@ export function setLocale(code) {
 }
 
 // The header's language menu: native names, current language selected.
-export function createLanguagePicker(doc) {
+export function createLanguagePicker(doc: Document): HTMLLabelElement {
   const label = doc.createElement("label");
   label.className = "language-picker";
   const caption = doc.createElement("span");
