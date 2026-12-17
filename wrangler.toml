@@ -384,6 +384,147 @@ period = 60
 # staff too, signs in on beta with the forum's own /signin. So beta has no
 # ACCOUNTS_WORKER binding and no ACCOUNTS_ORIGIN.
 
+# ---------------------------------------------------------------------------
+# WORKER PREVIEWS (trial, 2026-12-17). Each git branch gets its own Preview
+# URL under the BETA Worker: `pnpm run preview:beta` runs
+# `wrangler preview --env beta`. Docs:
+# https://developers.cloudflare.com/workers/previews/compare-workflows/#wrangler-environments
+# URL: <branch-slug>-wempos-forum-beta.<subdomain>.workers.dev (noindex).
+# Previews share beta's D1 and R2 (same rows as beta.wempos-forum.com) but get
+# their own Durable Object namespace each, so Anubis state is per branch.
+# Rules (tests/worker-previews.test.mjs):
+# - prod's top level never gets a `previews` block, so a run without
+#   `--env beta` fails in CI instead of uploading under wempos-forum;
+# - only beta resources here, never prod's; no service bindings;
+# - no SITE_ORIGIN / ADMIN_ORIGIN: a Preview answers on its own host and the
+#   desk stays at /admin. Crons don't run in Previews.
+# Secrets come from the Preview base config (`wrangler preview secret`).
+[env.beta.previews.vars]
+CAPTCHA = "anubis"
+EMOJI_SET = "twemoji"
+RELAY_WORKER_NAME = "wempos-forum-beta"
+CHAT_ORIGIN = "https://chat.wempos-forum.com"
+# Off in Previews: they'd spend the shared free D1 writes / Workers AI quota.
+ANALYTICS_ENABLED = "false"
+AUTOMOD_ENABLED = "false"
+SATURDAY_FOOLS = "on"
+VERSION = "6.0 Alpha 2 (preview)"
+
+[[env.beta.previews.durable_objects.bindings]]
+name = "ANUBIS"
+class_name = "AnubisRuntime"
+
+[[env.beta.previews.d1_databases]]
+binding = "FORUM_DB"
+database_name = "wempo-forum-data-beta"
+database_id = "f823b616-2352-4e14-8298-d98e64097574"
+migrations_dir = "migrations"
+
+[[env.beta.previews.d1_databases]]
+binding = "SEARCH_DB"
+database_name = "wempo-forum-search-beta"
+database_id = "f5cb9645-e8bb-475b-bb23-5642f6b00ee9"
+migrations_dir = "migrations-search"
+
+[env.beta.previews.ai]
+binding = "AI"
+
+[[env.beta.previews.r2_buckets]]
+binding = "MEDIA"
+bucket_name = "wempos-forum-r2"
+
+# Own namespaces (144xxx) so branch testing never eats beta's or prod's limits.
+[[env.beta.previews.ratelimits]]
+name = "READ_RATE_LIMITER"
+namespace_id = "614202610144001"
+[env.beta.previews.ratelimits.simple]
+limit = 180
+period = 60
+
+[[env.beta.previews.ratelimits]]
+name = "WRITE_RATE_LIMITER"
+namespace_id = "614202610144002"
+[env.beta.previews.ratelimits.simple]
+limit = 45
+period = 60
+
+[[env.beta.previews.ratelimits]]
+name = "GUEST_SESSION_RATE_LIMITER"
+namespace_id = "614202610144003"
+[env.beta.previews.ratelimits.simple]
+limit = 120
+period = 60
+
+[[env.beta.previews.ratelimits]]
+name = "REGISTER_RATE_LIMITER"
+namespace_id = "614202610144004"
+[env.beta.previews.ratelimits.simple]
+limit = 5
+period = 60
+
+[[env.beta.previews.ratelimits]]
+name = "LOGIN_RATE_LIMITER"
+namespace_id = "614202610144005"
+[env.beta.previews.ratelimits.simple]
+limit = 10
+period = 60
+
+[[env.beta.previews.ratelimits]]
+name = "SETUP_RATE_LIMITER"
+namespace_id = "614202610144006"
+[env.beta.previews.ratelimits.simple]
+limit = 5
+period = 60
+
+[[env.beta.previews.ratelimits]]
+name = "POST_WRITE_RATE_LIMITER"
+namespace_id = "614202610144007"
+[env.beta.previews.ratelimits.simple]
+limit = 20
+period = 60
+
+[[env.beta.previews.ratelimits]]
+name = "PASSWORD_CHANGE_RATE_LIMITER"
+namespace_id = "614202610144008"
+[env.beta.previews.ratelimits.simple]
+limit = 6
+period = 60
+
+[[env.beta.previews.ratelimits]]
+name = "REPORT_RATE_LIMITER"
+namespace_id = "614202610144009"
+[env.beta.previews.ratelimits.simple]
+limit = 5
+period = 60
+
+[[env.beta.previews.ratelimits]]
+name = "AVATAR_UPLOAD_RATE_LIMITER"
+namespace_id = "614202610144010"
+[env.beta.previews.ratelimits.simple]
+limit = 5
+period = 60
+
+[[env.beta.previews.ratelimits]]
+name = "REACTION_RATE_LIMITER"
+namespace_id = "614202610144011"
+[env.beta.previews.ratelimits.simple]
+limit = 30
+period = 60
+
+[[env.beta.previews.ratelimits]]
+name = "TOTP_RATE_LIMITER"
+namespace_id = "614202610144013"
+[env.beta.previews.ratelimits.simple]
+limit = 10
+period = 60
+
+[[env.beta.previews.ratelimits]]
+name = "IMAGE_UPLOAD_RATE_LIMITER"
+namespace_id = "614202610144012"
+[env.beta.previews.ratelimits.simple]
+limit = 5
+period = 60
+
 # Named preview environment: uses its own D1 database and rate-limit
 # namespaces. It deliberately does not declare production's SEARCH_DB,
 # Workers AI, Accounts service binding, or production feature flags.
