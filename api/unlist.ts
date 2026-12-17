@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Unlist / relist (Discourse-parity A2): staff only, roots only. See
 // api/core/unlisted.ts for what "unlisted" hides and the advisories
 // (GHSA-qf99-xpx6-hgxp: only staff may unlist).
@@ -30,7 +29,7 @@ import { UNLISTED_PREFIX } from "./core/unlisted.ts";
 
 export const UNLIST_ROUTE = /^\/api\/admin\/threads\/(\d+)\/unlist$/;
 
-async function guardedRoot(request, env, postId) {
+async function guardedRoot(request: Request, env: Env, postId: number): Promise<void> {
   const session = await requireStaff(request, env);
   await assertNotBanned(env, session.user.id);
   await rateLimit(request, env, "write", "unlist:" + session.user.id);
@@ -39,7 +38,7 @@ async function guardedRoot(request, env, postId) {
   if (row.parent_id !== null) throw new HttpError(400, "only a post can be unlisted, not a reply.");
 }
 
-async function unlist(request, env, postId) {
+async function unlist(request: Request, env: Env, postId: number): Promise<Response> {
   await guardedRoot(request, env, postId);
   const result = await env.FORUM_DB.prepare(
     "INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?) " +
@@ -49,13 +48,15 @@ async function unlist(request, env, postId) {
   return json({ ok: true, postId, unlisted: true });
 }
 
-async function relist(request, env, postId) {
+async function relist(request: Request, env: Env, postId: number): Promise<Response> {
   await guardedRoot(request, env, postId);
   await env.FORUM_DB.prepare("DELETE FROM site_settings WHERE key = ?").bind(UNLISTED_PREFIX + postId).run();
   return json({ ok: true, postId, unlisted: false });
 }
 
-export async function handleUnlistRoutes(request, env, url, path, method) {
+export async function handleUnlistRoutes(
+  request: Request, env: Env, url: URL, path: string, method: string,
+): Promise<Response | null> {
   const match = path.match(UNLIST_ROUTE);
   if (!match) return null;
   const postId = Number(match[1]);

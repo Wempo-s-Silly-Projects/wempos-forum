@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Pinned thread on a profile (v5.38.0 F1, migration 0066). One pin per
 // member; PUT /api/me/profile-pin { postId } pins (re-pin replaces), DELETE
 // unpins. Writes are signed in + CSRF (requireUser), not banned, rate limited.
@@ -34,7 +33,7 @@ import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
 import { banFilterSql } from "./posts-feed.ts";
 
-export async function readPinnedThread(env, userId) {
+export async function readPinnedThread(env: Pick<Env, "FORUM_DB">, userId: unknown) {
   const row = await env.FORUM_DB.prepare(
     "SELECT p.id, p.body, p.board, p.created_at FROM profile_pins pin JOIN posts p ON p.id = pin.post_id " +
     "WHERE pin.user_id = ? AND p.author_id = pin.user_id AND p.parent_id IS NULL AND p.visibility = 'public' AND " +
@@ -49,13 +48,13 @@ export async function readPinnedThread(env, userId) {
   };
 }
 
-function postIdFrom(body) {
+function postIdFrom(body: Record<string, unknown> | null | undefined): number {
   const postId = body?.postId;
-  if (!Number.isSafeInteger(postId) || postId < 1) throw new HttpError(400, "pick one of your posts to pin.");
+  if (typeof postId !== "number" || !Number.isSafeInteger(postId) || postId < 1) throw new HttpError(400, "pick one of your posts to pin.");
   return postId;
 }
 
-async function assertPinnable(env, userId, postId) {
+async function assertPinnable(env: Env, userId: number, postId: number): Promise<void> {
   const post = await env.FORUM_DB.prepare(
     "SELECT author_id, parent_id, visibility FROM posts WHERE id = ? LIMIT 1",
   ).bind(postId).first();
@@ -66,7 +65,9 @@ async function assertPinnable(env, userId, postId) {
   if (post.visibility !== "public") throw new HttpError(400, "only a public post can be pinned.");
 }
 
-export async function handleProfilePinRoutes(request, env, url, path, method) {
+export async function handleProfilePinRoutes(
+  request: Request, env: Env, url: URL, path: string, method: string,
+): Promise<Response | null> {
   if (path !== "/api/me/profile-pin" || (method !== "PUT" && method !== "DELETE")) return null;
   const session = await requireUser(request, env);
   const userId = Number(session.user.id);
