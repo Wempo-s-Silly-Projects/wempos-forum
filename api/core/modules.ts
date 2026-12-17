@@ -287,6 +287,15 @@ export const MODULES: readonly ModuleEntry[] = Object.freeze([
     descriptionKey: "modules.desc.userDirectory", default: MODULE_OFF, client: true, optIn: true,
     paths: Object.freeze(["/api/user-directory"]),
   }),
+  // Discourse's wiki posts (A6, core in Discourse): staff, or an author when
+  // self_wiki_allowed_groups allows, mark a post as a wiki; then whoever
+  // edit_wiki_post_allowed_groups names can edit it (api/wiki-posts.ts; the
+  // edit runs through PATCH /api/posts/:id). Flags live in site_settings.
+  entry({
+    id: "wiki-posts", category: "posting", labelKey: "modules.label.wikiPosts",
+    descriptionKey: "modules.desc.wikiPosts", default: MODULE_OFF, client: true, optIn: true,
+    paths: Object.freeze(["/api/wiki-posts"]),
+  }),
   // Discourse's discourse-cakeday plugin (C9): a 🎂 on join anniversaries
   // (public/js/cakeday.js; the post payload carries author.cakeday).
   entry({

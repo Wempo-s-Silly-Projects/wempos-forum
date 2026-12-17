@@ -51,6 +51,8 @@ export const PUBLIC_SETTING_DEFAULTS = Object.freeze({
   default_homepage: "",
   default_text_size: "normal",
   canned_replies_groups: "staff",
+  edit_wiki_post_allowed_groups: "members",
+  self_wiki_allowed_groups: "staff",
   discourse_reactions_enabled_reactions: "❤️ 👍 😆 😮 👏 🎊 🤗",
   discourse_reactions_reaction_for_like: "❤️",
 });

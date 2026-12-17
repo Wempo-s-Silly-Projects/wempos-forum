@@ -254,6 +254,21 @@ export const SETTINGS = Object.freeze([
     choices: Object.freeze(["staff", "members"]), default: "staff",
     labelKey: "siteSettings.label.cannedRepliesGroups", descriptionKey: "siteSettings.desc.cannedRepliesGroups", public: true,
   }),
+  // Discourse edit_wiki_post_allowed_groups and self_wiki_allowed_groups (A6,
+  // the wiki-posts module): who may edit a wiki post (members by default,
+  // Discourse's trust level 1) and who may turn their own post into a wiki
+  // (staff by default: there is no trust level 3 here). Staff can always do
+  // both. Public so posts can show the buttons; api/wiki-posts.ts checks again.
+  setting({
+    key: "edit_wiki_post_allowed_groups", category: "posting", type: SETTING_TYPES.ENUM,
+    choices: Object.freeze(["members", "staff"]), default: "members",
+    labelKey: "siteSettings.label.editWikiGroups", descriptionKey: "siteSettings.desc.editWikiGroups", public: true,
+  }),
+  setting({
+    key: "self_wiki_allowed_groups", category: "posting", type: SETTING_TYPES.ENUM,
+    choices: Object.freeze(["staff", "members"]), default: "staff",
+    labelKey: "siteSettings.label.selfWikiGroups", descriptionKey: "siteSettings.desc.selfWikiGroups", public: true,
+  }),
   // Discourse discourse_reactions_enabled_reactions and
   // discourse_reactions_reaction_for_like (C5, the discourse-reactions
   // module): the emoji people can react with (Unicode only, up to 10,

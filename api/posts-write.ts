@@ -45,6 +45,7 @@ import { HttpError, isMultipartRequest, json, rateLimit, readJson, requireMutati
 import { normalizeBodyText } from "./core/text.ts";
 import { postById } from "./core/shapers.ts";
 import { assertEditWindow, tryQuietEdit } from "./core/edit-rules.ts";
+import { canEditWiki, WIKI_EDIT_GUARD_SQL } from "./wiki-posts.ts";
 import { canViewPost } from "./core/visibility.ts";
 import { syncSearchPosts } from "./search-index.ts";
 import { scheduleWemposClaude } from "./wemposclaude.ts";
@@ -418,10 +419,15 @@ export async function handlePostEditRoute(request, env, url, path, method) {
     if (!Number.isSafeInteger(postId) || postId < 1) throw new HttpError(404, "couldn't find that post.");
     const post = await postById(env, postId, session.user.id);
     if (!post) throw new HttpError(404, "couldn't find that post.");
-    if (Number(post.author_id) !== session.user.id) {
+    // Wiki posts (A6, module wiki-posts): a wiki can be edited by whoever
+    // edit_wiki_post_allowed_groups names, and (like Discourse) a wiki edit
+    // skips the edit window. Everyone else stays author-only.
+    const isAuthor = Number(post.author_id) === session.user.id;
+    const wikiEdit = await canEditWiki(env, request, post, session.user);
+    if (!isAuthor && !wikiEdit) {
       throw new HttpError(403, "only the author can edit this post.");
     }
-    await assertEditWindow(env, request, post);
+    if (!wikiEdit) await assertEditWindow(env, request, post);
     const body = await readJson(request);
     const message = applyWordFilter(
       requiredText(normalizeBodyText(body.body), "post", MAX_COMPOSER_BODY_CHARS),
@@ -429,7 +435,8 @@ export async function handlePostEditRoute(request, env, url, path, method) {
     );
     // Discourse editing_grace_period (A22): a small fix right after posting,
     // before anyone answered, replaces the body without a history row.
-    if (await tryQuietEdit(env, request, post, session.user.id, message)) {
+    // Only the author gets the quiet edit: anyone else always leaves a history row.
+    if (isAuthor && await tryQuietEdit(env, request, post, session.user.id, message)) {
       syncSearchPosts(env, request, [postId]);
       scheduleScreenPost(env, request, { postId, body: message });
       scheduleAutoModReviewAfterEdit(env, request, postId, session.user.id);
@@ -450,9 +457,14 @@ export async function handlePostEditRoute(request, env, url, path, method) {
       db.prepare(
         "INSERT INTO post_edits (post_id, editor_id, body, edited_at) VALUES (?, ?, ?, ?)",
       ).bind(postId, session.user.id, replacedBody, becameCurrentAt),
-      db.prepare(
-        "UPDATE posts SET body = ?, edited_at = ? WHERE id = ? AND author_id = ?",
-      ).bind(message, editedAt, postId, session.user.id),
+      // A wiki edit re-checks the flag and the post's public state at write time.
+      wikiEdit
+        ? db.prepare(
+          "UPDATE posts SET body = ?, edited_at = ? WHERE id = ? AND author_id = ? AND " + WIKI_EDIT_GUARD_SQL,
+        ).bind(message, editedAt, postId, Number(post.author_id))
+        : db.prepare(
+          "UPDATE posts SET body = ?, edited_at = ? WHERE id = ? AND author_id = ?",
+        ).bind(message, editedAt, postId, session.user.id),
     ]);
     if (Number(results[1]?.meta?.changes) !== 1) throw new HttpError(404, "couldn't find that post.");
     syncSearchPosts(env, request, [postId]);

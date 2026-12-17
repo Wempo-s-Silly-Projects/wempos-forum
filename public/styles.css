@@ -5324,6 +5324,10 @@ form[data-form] .form-field textarea[name="body"] {
 .solved-button { margin-inline-start: 0.4rem; }
 .solved-status { margin-block: 0.3rem 0; font-size: 0.9em; }
 .solved-status:empty { display: none; }
+.wiki-badge { display: inline-block; margin-inline-start: 0.4rem; padding-inline: 0.45rem; border-radius: 999px; background: var(--line); color: inherit; font-size: 0.8em; font-weight: 700; }
+.wiki-edit, .wiki-toggle { margin-inline-start: 0.4rem; }
+.wiki-status { margin-block: 0.3rem 0; font-size: 0.9em; }
+.wiki-status:empty { display: none; }
 .user-summary { margin-block: 1rem; padding-block: 0.75rem; padding-inline: 1rem; border: 1px solid var(--line); border-radius: 12px; }
 .user-summary-title { margin-block: 0 0.5rem; font-size: 1.1rem; }
 .user-summary-stats { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; margin-block: 0 0.75rem; }
