@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Experiment results (ChatGPT review adopted 2026-12-16, Wempo delegated the
 // call). Aggregate only: every number here is a count or a rate per group,
 // and nothing about a single member leaves this file.
@@ -39,7 +38,7 @@
 //                      second half of the run so far (novelty check)
 // Overall: enough (both groups reached MIN_EXPOSED_PER_ARM) and overlap
 // (the engagement intervals overlap, so no clear difference yet).
-import { ARMS, EXPERIMENT_SEEN_PREFIX, readTally, runMarkerKeyer } from "./experiments.ts";
+import { ARMS, EXPERIMENT_SEEN_PREFIX, readTally, runMarkerKeyer, type Arm } from "./experiments.ts";
 import { nowSeconds } from "./crypto.ts";
 
 export const MIN_EXPOSED_PER_ARM = 100;
@@ -50,7 +49,13 @@ const DAY = 86400;
 const Z95 = 1.96;
 
 // wilson(successes, total) -> { rate, low, high } or null with no data.
-export function wilson(successes, total) {
+type Interval = { rate: number; low: number; high: number };
+type Exposure = { arm: Arm; at: number };
+type Activity = { posts: number; reactions: number; last: number };
+
+const isArm = (value: unknown): value is Arm => ARMS.some((arm) => arm === value);
+
+export function wilson(successes: number, total: number): Interval | null {
   if (!(total > 0)) return null;
   const p = successes / total;
   const z2 = Z95 * Z95;
@@ -59,29 +64,35 @@ export function wilson(successes, total) {
   return { rate: p, low: Math.max(0, centre - margin), high: Math.min(1, centre + margin) };
 }
 
-const ratio = (part, whole) => (whole > 0 ? part / whole : null);
+const ratio = (part: number, whole: number): number | null => (whole > 0 ? part / whole : null);
 
 const blankArm = () => ({
   exposed: 0, contributors: 0, active: 0, posts: 0, reactions: 0,
   returnEligible: 0, returned: 0, earlyExposed: 0, earlyContributors: 0, lateExposed: 0, lateContributors: 0,
 });
 
-async function readExposures(env, id) {
+type ArmBucket = ReturnType<typeof blankArm>;
+
+async function readExposures(
+  env: Pick<Env, "FORUM_DB">, id: string,
+): Promise<{ exposures: Map<string, Exposure>; capped: boolean }> {
   const prefix = EXPERIMENT_SEEN_PREFIX + id + ".";
   const { results: rows = [] } = await env.FORUM_DB.prepare(
     "SELECT key, value FROM site_settings WHERE substr(key, 1, ?) = ? LIMIT " + SEEN_ROW_CAP,
-  ).bind(prefix.length, prefix).all();
-  const exposures = new Map();
+  ).bind(prefix.length, prefix).all<{ key: string; value: string }>();
+  const exposures = new Map<string, Exposure>();
   for (const row of rows) {
     try {
-      const { arm, at } = JSON.parse(row.value);
-      if (ARMS.includes(arm) && Number.isInteger(at)) exposures.set(row.key, { arm, at });
+      const { arm, at }: { arm?: unknown; at?: unknown } = JSON.parse(row.value);
+      if (isArm(arm) && typeof at === "number" && Number.isInteger(at)) exposures.set(row.key, { arm, at });
     } catch { /* a broken marker just doesn't count */ }
   }
   return { exposures, capped: rows.length >= SEEN_ROW_CAP };
 }
 
-async function readActivity(env, started) {
+async function readActivity(
+  env: Pick<Env, "FORUM_DB">, started: number,
+): Promise<{ members: Map<number, Activity>; capped: boolean }> {
   const [posts, reactions] = await Promise.all([
     env.FORUM_DB.prepare(
       "SELECT author_id AS id, COUNT(*) AS posts, MAX(created_at) AS last FROM posts " +
@@ -92,10 +103,14 @@ async function readActivity(env, started) {
         "WHERE created_at >= ? GROUP BY user_id LIMIT " + RESULTS_MEMBER_CAP,
     ).bind(started).all(),
   ]);
-  const members = new Map();
-  const member = (userId) => {
-    if (!members.has(userId)) members.set(userId, { posts: 0, reactions: 0, last: 0 });
-    return members.get(userId);
+  const members = new Map<number, Activity>();
+  const member = (userId: number): Activity => {
+    let entry = members.get(userId);
+    if (!entry) {
+      entry = { posts: 0, reactions: 0, last: 0 };
+      members.set(userId, entry);
+    }
+    return entry;
   };
   for (const row of posts.results || []) {
     const entry = member(Number(row.id));
@@ -111,7 +126,9 @@ async function readActivity(env, started) {
   return { members, capped };
 }
 
-function countExposures(arms, exposures, midpoint, now) {
+function countExposures(
+  arms: Record<Arm, ArmBucket>, exposures: Map<string, Exposure>, midpoint: number, now: number,
+): void {
   for (const { arm, at } of exposures.values()) {
     const bucket = arms[arm];
     bucket.exposed += 1;
@@ -121,7 +138,9 @@ function countExposures(arms, exposures, midpoint, now) {
   }
 }
 
-function countMember(bucket, exposure, activity, midpoint, now) {
+function countMember(
+  bucket: ArmBucket, exposure: Exposure, activity: Activity, midpoint: number, now: number,
+): void {
   bucket.active += 1;
   bucket.reactions += activity.reactions;
   if (activity.posts > 0) {
@@ -133,7 +152,7 @@ function countMember(bucket, exposure, activity, midpoint, now) {
   if (exposure.at <= now - DAY && activity.last >= exposure.at + DAY) bucket.returned += 1;
 }
 
-function summarise(bucket) {
+function summarise(bucket: ArmBucket) {
   return {
     exposed: bucket.exposed,
     contributors: bucket.contributors,
@@ -146,11 +165,11 @@ function summarise(bucket) {
   };
 }
 
-const overlapping = (one, two) => !one || !two || (one.low <= two.high && two.low <= one.high);
+const overlapping = (one: Interval | null, two: Interval | null): boolean => !one || !two || (one.low <= two.high && two.low <= one.high);
 
 // results(env, id, state, now) -> { arms: {a, b}, enough, overlap, capped, votes }
-export async function results(env, id, state, now = nowSeconds()) {
-  const arms = { a: blankArm(), b: blankArm() };
+export async function results(env: Env, id: string, state: { readonly started: number | null }, now: number = nowSeconds()) {
+  const arms: Record<Arm, ArmBucket> = { a: blankArm(), b: blankArm() };
   if (state.started === null) {
     return { arms: { a: summarise(arms.a), b: summarise(arms.b) }, enough: false, overlap: true, capped: false, votes: await readTally(env, id, null) };
   }

@@ -52,7 +52,9 @@ async function guardedRoot(request, env, postId) {
   if (!isStaff && Number(row.locked) === 1) throw new HttpError(403, "this post is locked, so its link can't change.");
 }
 
-export async function handleFeaturedLinkRoutes(request, env, url, path, method) {
+export async function handleFeaturedLinkRoutes(
+  request: Request, env: Env, url: URL, path: string, method: string,
+): Promise<Response | null> {
   const match = path.match(FEATURED_LINK_ROUTE);
   if (!match) return null;
   const postId = Number(match[1]);

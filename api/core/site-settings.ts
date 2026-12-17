@@ -38,6 +38,7 @@ import { cleanReservedList } from "./username-rules.ts";
 import { HttpError } from "./http.ts";
 import { safeLegalUrl } from "../../public/js/site-settings.js";
 import { cleanTopMenu } from "../../public/js/top-menu.js";
+import { cleanEmojiList, DEFAULT_MAIN_REACTION, DEFAULT_REACTION_SET, isSingleEmoji, MAX_REACTION_SET } from "../../public/js/reaction-set.js";
 
 export const SETTING_KEY_PREFIX = "setting.";
 
@@ -253,6 +254,21 @@ export const SETTINGS = Object.freeze([
     choices: Object.freeze(["staff", "members"]), default: "staff",
     labelKey: "siteSettings.label.cannedRepliesGroups", descriptionKey: "siteSettings.desc.cannedRepliesGroups", public: true,
   }),
+  // Discourse discourse_reactions_enabled_reactions and
+  // discourse_reactions_reaction_for_like (C5, the discourse-reactions
+  // module): the emoji people can react with (Unicode only, up to 10,
+  // public/js/reaction-set.js), and the one shown on the one-click like.
+  // Public so posts can draw the picker; the server checks the set again.
+  setting({
+    key: "discourse_reactions_enabled_reactions", category: "posting", type: SETTING_TYPES.STRING, format: "emoji-list",
+    default: DEFAULT_REACTION_SET, maxLength: 200,
+    labelKey: "siteSettings.label.reactionSet", descriptionKey: "siteSettings.desc.reactionSet", public: true,
+  }),
+  setting({
+    key: "discourse_reactions_reaction_for_like", category: "posting", type: SETTING_TYPES.STRING, format: "emoji",
+    default: DEFAULT_MAIN_REACTION, maxLength: 32,
+    labelKey: "siteSettings.label.mainReaction", descriptionKey: "siteSettings.desc.mainReaction", public: true,
+  }),
   // Discourse reviewable_claiming (F8): how report claiming works on the
   // desk queue. disabled = no claim buttons and claims refused; optional =
   // claim if you like (this forum's behaviour since v5.43, so it's the
@@ -355,6 +371,16 @@ export function cleanValue(entry, value) {
       }
       if (entry.format === "username-list") return cleanReservedList(text);
       if (entry.format === "top-menu") return cleanTopMenu(text);
+      if (entry.format === "emoji-list") {
+        try {
+          return cleanEmojiList(text);
+        } catch (error) {
+          throw new HttpError(400, error?.message === "too-many"
+            ? `keep the reaction set to ${MAX_REACTION_SET} emoji or fewer.`
+            : "only emoji go in the reaction set, separated by spaces.");
+        }
+      }
+      if (entry.format === "emoji" && !isSingleEmoji(text)) throw new HttpError(400, "pick one emoji for that.");
       if (entry.format === "url" && text) {
         const link = safeLegalUrl(text);
         if (!link) throw new HttpError(400, "that needs to be an https:// link or a path on this site, like /terms.");

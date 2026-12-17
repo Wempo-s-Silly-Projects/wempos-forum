@@ -5296,6 +5296,25 @@ form[data-form] .form-field textarea[name="body"] {
 .post-timers label { display: block; margin-top: 0.5rem; }
 .post-timers-presets { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.25rem 0 0.5rem; }
 
+/* Emoji reactions (Discourse-parity C5): a row of emoji under each card. */
+.emoji-reactions { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-block: 0.25rem; }
+.emoji-reaction { padding-inline: 0.5rem; border: 1px solid transparent; border-radius: 999px; font-variant-numeric: tabular-nums; }
+.emoji-reaction[aria-pressed="true"] { border-color: currentColor; font-weight: 700; }
+.emoji-reaction-frozen { opacity: 0.6; }
+.main-reaction { display: inline-block; line-height: 1; }
+
+/* User cards (Discourse-parity D5): a small card under a post's author line. */
+.user-card { margin-block: 0.25rem 0.5rem; padding: 0.75rem; max-inline-size: 22rem; border: 1px solid var(--border, currentColor); border-radius: 0.5rem; background: var(--surface, Canvas); }
+.user-card:focus { outline: 2px solid currentColor; outline-offset: 2px; }
+.user-card-head { display: flex; align-items: center; gap: 0.5rem; }
+.user-card-avatar { inline-size: 3rem; block-size: 3rem; border-radius: 50%; }
+.user-card-names { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; flex: 1 1 auto; min-inline-size: 0; overflow-wrap: anywhere; }
+.user-card-close { margin-inline-start: auto; }
+.user-card-bio { margin-block: 0.5rem 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.user-card-facts { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; margin-block: 0.5rem 0; opacity: 0.8; }
+.user-card-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-block-start: 0.5rem; }
+.user-card-note, .user-card-status { margin-block: 0.5rem 0; }
+
 /* Link posts (Discourse-parity A11): the post's outside link as a host chip. */
 .featured-link {
   display: inline-block;

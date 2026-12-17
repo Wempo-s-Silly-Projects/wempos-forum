@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Suggested posts (Discourse-parity A14, Discourse's "suggested topics",
 // module "suggested-topics"): under a post, a few other posts to read next.
 //   GET /api/posts/:id/suggested
@@ -28,7 +27,7 @@
 // blocks both ways), and the post it hangs off must be one the viewer can
 // read (404 otherwise), so it can't leak a title the feed wouldn't show
 // (GHSA-824f-66wh-xx3g, GHSA-32v2-x274-vfhr). 404 while the module is off.
-import { readSession } from "./core/auth.ts";
+import { readSession, type SessionUser } from "./core/auth.ts";
 import { ERROR_CODES } from "./core/error-codes.ts";
 import { HttpError, json } from "./core/http.ts";
 import { nowSeconds } from "./core/crypto.ts";
@@ -45,7 +44,7 @@ const DAY_SECONDS = 86400;
 export const SUGGESTED_EXCERPT_CHARS = 140;
 
 // Only what a feed card already shows: no body, no counts.
-const slim = (row) => {
+const slim = (row: Record<string, unknown>) => {
   const post = publicPost(row, 0);
   return {
     id: post.id, board: post.board, lastActivityAt: post.lastActivityAt ?? null,
@@ -54,12 +53,15 @@ const slim = (row) => {
   };
 };
 
-export async function listSuggested(env, viewer, root, { count, maxDaysOld, now = nowSeconds() }) {
+export async function listSuggested(
+  env: Env, viewer: SessionUser | null, root: { id: number; board: unknown },
+  { count, maxDaysOld, now = nowSeconds() }: { count: number; maxDaysOld: number; now?: number },
+): Promise<ReturnType<typeof slim>[]> {
   if (!(count > 0)) return [];
   const viewerId = viewer ? viewer.id : null;
   let sql = POST_SELECT + "WHERE p.parent_id IS NULL AND p.visibility = 'public' AND " +
     banFilterSql("p") + unlistedFilterSql("p.id", viewer) + " AND p.id != ? ";
-  const values = [viewerId || -1, root.id];
+  const values: unknown[] = [viewerId || -1, root.id];
   const blockClause = viewerBlockFilterSql(viewer, "p.author_id");
   if (blockClause) {
     sql += blockClause;
@@ -71,11 +73,13 @@ export async function listSuggested(env, viewer, root, { count, maxDaysOld, now 
   }
   sql += "ORDER BY (p.board = ?) DESC, p.last_activity_at DESC, p.id DESC LIMIT " + Math.min(Math.trunc(count), 25);
   values.push(String(root.board ?? ""));
-  const result = await env.FORUM_DB.prepare(sql).bind(...values).all();
+  const result = await env.FORUM_DB.prepare(sql).bind(...values).all<Record<string, unknown>>();
   return (result.results || []).map(slim);
 }
 
-export async function handleSuggestedTopicsRoutes(request, env, url, path, method) {
+export async function handleSuggestedTopicsRoutes(
+  request: Request, env: Env, url: URL, path: string, method: string,
+): Promise<Response | null> {
   const match = path.match(SUGGESTED_ROUTE);
   if (!match) return null;
   if (method !== "GET") throw new HttpError(405, ERROR_CODES.method_not_supported);
@@ -84,7 +88,7 @@ export async function handleSuggestedTopicsRoutes(request, env, url, path, metho
   const session = await readSession(request, env);
   const viewer = session && session.user ? session.user : null;
   const row = await postById(env, postId, viewer ? viewer.id : null);
-  if (!(await canViewPost(env, row, viewer))) throw new HttpError(404, ERROR_CODES.thread_not_found);
+  if (!row || !(await canViewPost(env, row, viewer))) throw new HttpError(404, ERROR_CODES.thread_not_found);
   const [count, maxDaysOld] = await Promise.all([
     getSetting(env, "suggested_topics", request),
     getSetting(env, "suggested_topics_max_days_old", request),

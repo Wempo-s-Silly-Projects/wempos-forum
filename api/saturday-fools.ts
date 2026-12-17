@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Saturday Fools (owner order, Nov 22): the per-deployment switch and the
 // owner's site-wide off switch. The shell carries <meta name="saturday-fools"
 // content="on"> only when env SATURDAY_FOOLS is exactly "on" AND the owner has
@@ -32,14 +31,17 @@ import { requireAdmin } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
 
+// Structural, so the shell and tests can pass a partial env.
+type FoolsEnv = { readonly SATURDAY_FOOLS?: unknown; readonly FORUM_DB?: D1Database | undefined };
+
 // The deployment's mode: "on" only for exactly "on".
-export function saturdayFoolsMode(env) {
+export function saturdayFoolsMode(env: FoolsEnv | null | undefined): string {
   return env?.SATURDAY_FOOLS === SATURDAY_FOOLS_MODES.ON ? SATURDAY_FOOLS_MODES.ON : DEFAULT_SATURDAY_FOOLS;
 }
 
 // True when the owner forced it off. A failed read logs and reads as forced
 // off: a settings hiccup never turns a gag on.
-export async function readFoolsForcedOff(env) {
+export async function readFoolsForcedOff(env: FoolsEnv | null | undefined): Promise<boolean> {
   if (!env?.FORUM_DB) return false;
   try {
     const row = await env.FORUM_DB.prepare("SELECT value FROM site_settings WHERE key = ? LIMIT 1")
@@ -53,18 +55,18 @@ export async function readFoolsForcedOff(env) {
 
 // The shell meta value: "on" or "" (no meta). The env check comes first, so a
 // deployment with it off never queries D1 for it.
-export async function saturdayFoolsMeta(env) {
+export async function saturdayFoolsMeta(env: FoolsEnv | null | undefined): Promise<string> {
   if (saturdayFoolsMode(env) !== SATURDAY_FOOLS_MODES.ON) return "";
   return (await readFoolsForcedOff(env)) ? "" : SATURDAY_FOOLS_MODES.ON;
 }
 
-async function foolsState(env) {
+async function foolsState(env: FoolsEnv) {
   const forcedOff = await readFoolsForcedOff(env);
   const mode = saturdayFoolsMode(env);
   return { mode, forcedOff, active: mode === SATURDAY_FOOLS_MODES.ON && !forcedOff };
 }
 
-async function saveFoolsSwitch(request, env) {
+async function saveFoolsSwitch(request: Request, env: Env): Promise<Response> {
   await requireAdmin(request, env);
   await rateLimit(request, env, "write");
   const body = await readJson(request);
@@ -78,7 +80,9 @@ async function saveFoolsSwitch(request, env) {
   return json({ saved: true, ...(await foolsState(env)) });
 }
 
-export async function handleSaturdayFoolsRoutes(request, env, url, path, method) {
+export async function handleSaturdayFoolsRoutes(
+  request: Request, env: Env, url: URL, path: string, method: string,
+): Promise<Response | null> {
   if (path !== "/api/admin/saturday-fools") return null;
   if (method === "GET") {
     await requireAdmin(request, env, false);

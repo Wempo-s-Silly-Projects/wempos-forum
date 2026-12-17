@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // All-time leaderboard (v2.5 weekly → permanent, owner's call): the top ten
 // contributors ever — threads started (×2), replies written, and reactions
 // RECEIVED on their content; the score is transparent addition. Currently
@@ -31,7 +30,9 @@ import { ACTIVE_BAN_SQL, publicChainSql } from "./core/visibility.ts";
 
 const LEADERBOARD_SIZE = 10;
 
-export async function handleLeaderboardRoutes(request, env, url, path, method) {
+export async function handleLeaderboardRoutes(
+  request: Request, env: Env, url: URL, path: string, method: string,
+): Promise<Response | null> {
   if (path !== "/api/leaderboard" || method !== "GET") return null;
   const session = await readSession(request, env);
   // Wave 40: only what a guest could see counts — public posts, and
@@ -54,7 +55,7 @@ export async function handleLeaderboardRoutes(request, env, url, path, method) {
     "AND NOT " + ACTIVE_BAN_SQL("u.id") + blocks +
     ") WHERE threads + replies + reactions_received > 0 " +
     "ORDER BY 2 * threads + replies + reactions_received DESC, username_key ASC LIMIT " + LEADERBOARD_SIZE,
-  ).bind(...(blocks ? [viewer.id, viewer.id] : [])).all();
+  ).bind(...(blocks && viewer ? [viewer.id, viewer.id] : [])).all();
   return json({
     allTime: {
       leaderboard: (result.results || []).map((row) => ({

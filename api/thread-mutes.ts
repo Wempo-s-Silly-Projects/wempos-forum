@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Mute a thread (v5.46.0, migration 0071): PUT/DELETE /api/posts/:id/mute.
 // A member mutes a thread ROOT they can see; every notification fan-out that
 // originates in that thread then skips them inside its own INSERT…SELECT
@@ -44,12 +43,12 @@ const notFound = () => new HttpError(404, "couldn't find that post.");
 
 // The thread detail's viewerMuted: true only for a member who muted this
 // root. The caller adds the field for signed-in viewers on roots only.
-export async function threadMuteFlagForViewer(db, viewerId, postId) {
+export async function threadMuteFlagForViewer(db: D1Database, viewerId: unknown, postId: unknown): Promise<boolean> {
   const row = await db.prepare(MUTE_EXISTS_SQL).bind(Number(viewerId), Number(postId)).first();
   return Boolean(row);
 }
 
-async function muteGate(request, env, rawId) {
+async function muteGate(request: Request, env: Env, rawId: string | undefined) {
   const session = await requireUser(request, env);
   const userId = Number(session.user.id);
   await assertNotBanned(env, userId);
@@ -64,7 +63,9 @@ async function muteGate(request, env, rawId) {
   return { userId, postId };
 }
 
-export async function handleThreadMuteRoutes(request, env, url, path, method) {
+export async function handleThreadMuteRoutes(
+  request: Request, env: Env, url: URL, path: string, method: string,
+): Promise<Response | null> {
   const match = path.match(MUTE_PATH);
   if (!match) return null;
   if (method !== "PUT" && method !== "DELETE") throw new HttpError(405, "that method isn't supported.");
