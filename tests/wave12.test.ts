@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 2026-11-21-12: the three wave-11 review LOWs (pins never touch an
 // unscoped key, read aloud never queues two posts, J/K under Caps Lock) and
 // two member features — fold a reply, and jump back to the first post.
@@ -30,16 +29,16 @@ import { postKeyStep } from "#client/post-keys.js";
 import { createFirstPostJump, LATEST_JUMP_MIN_REPLIES } from "#client/latest-reply.js";
 import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const fakeDocument = makeFakeDocument();
 
 const memoryStorage = () => {
-  const data = new Map();
+  const data = new Map<string, string>();
   return {
-    getItem: (key) => (data.has(key) ? data.get(key) : null),
-    setItem: (key, value) => { data.set(key, String(value)); },
-    removeItem: (key) => { data.delete(key); },
-    key: (index) => [...data.keys()][index] ?? null,
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: unknown) => { data.set(key, String(value)); },
+    removeItem: (key: string) => { data.delete(key); },
+    key: (index: number) => [...data.keys()][index] ?? null,
     get length() { return data.size; },
     data,
   };
@@ -68,7 +67,7 @@ test("pins: the chat header offers no pin toggle until the account id is known",
 
 // --- F1c: J/K under Caps Lock -----------------------------------------------------
 
-const keyEvent = (key, extra = {}) => ({
+const keyEvent = (key: string | undefined, extra: Readonly<Record<string, unknown>> = {}) => ({
   key, target: new FakeNode("button"), defaultPrevented: false, preventDefault() {}, ...extra,
 });
 

@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 5.5 F1: caps guard — a quiet "that reads as shouting" note under the
 // composer with a one-click sentence-case fix and an Undo.
 import { test } from "node:test";
@@ -29,16 +28,16 @@ import {
 } from "#client/caps-guard.js";
 import { FakeNode, findByClass, makeFakeDocument } from "./helpers/fake-dom.ts";
 
-const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 
 const makeField = (value = "") => {
   const field = new FakeNode("textarea");
   field.value = value;
   field.inputEvents = 0;
-  field.dispatchEvent = (event) => { field.inputEvents += 1; field.dispatch(event.type, event); };
+  field.dispatchEvent = (event: { type: string }) => { field.inputEvents = Number(field.inputEvents) + 1; field.dispatch(event.type, event); };
   return field;
 };
-const type = (field, value) => { field.value = value; field.dispatch("input"); };
+const type = (field: FakeNode, value: string) => { field.value = value; field.dispatch("input"); };
 const mount = (value = "") => {
   const field = makeField(value);
   const guard = createCapsGuard(field, makeFakeDocument());
@@ -99,7 +98,7 @@ test("createCapsGuard: a restored loud draft shows the note on mount", () => {
 test("Lower the caps rewrites the text, fires input once, and offers Undo", () => {
   const { field, guard, fix, undo } = mount();
   type(field, "THIS IS A VERY LOUD POST. PLEASE READ");
-  const before = field.inputEvents;
+  const before = Number(field.inputEvents);
   fix.dispatch("click");
   assert.equal(field.value, "This is a very loud post. Please read");
   assert.equal(field.inputEvents, before + 1, "draft autosave + counter hear the change");

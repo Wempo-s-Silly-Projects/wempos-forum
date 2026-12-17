@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 2026-11-21-38 F2: each row on the Notifications page says when it
 // arrived ("5 min. ago") in a <time datetime> stamp, localized by
 // Intl.RelativeTimeFormat (no new strings). A grouped row shows its newest
@@ -31,12 +30,12 @@ import { currentLocale, t } from "#client/i18n.js";
 import { formatRelative } from "#client/reltime.js";
 import { notificationItemView, renderNotificationsPage } from "#client/notifications.js";
 
-const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 // Mid-minute offsets, so the minute rounding cannot flip between the render
 // and the expectation computed a few ms later.
-const agoIso = (minutes) => new Date(Date.now() - (minutes * 60 + 10) * 1000).toISOString();
+const agoIso = (minutes: number) => new Date(Date.now() - (minutes * 60 + 10) * 1000).toISOString();
 
-const render = (items) => {
+const render = (items: Parameters<typeof renderNotificationsPage>[1]) => {
   const main = new FakeNode("main");
   main.ownerDocument = makeFakeDocument();
   return renderNotificationsPage(main, items);

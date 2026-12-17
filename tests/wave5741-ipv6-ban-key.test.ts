@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // v5.74.1: IPv6 bans key on the /64 prefix (ipaddr.js), so a banned member
 // cannot walk out of a ban by rotating their IPv6 interface address. IPv4
 // hashes stay byte-identical to the v3.1 formula, and the ban gate still
@@ -28,8 +27,10 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { assertNetworkNotBanned, requestIpHash, requestIpHashCandidates } from "../api/core/auth.ts";
 
-const reqFor = (ip) => new Request("https://forum.test/", ip === undefined ? {} : { headers: { "CF-Connecting-IP": ip } });
-const legacy = (raw) => createHash("sha256").update("wempo-forum-ip:" + raw).digest("hex");
+// The ban gate reads only FORUM_DB; tests hand it a one-method fake.
+const authEnv = (FORUM_DB: unknown) => ({ FORUM_DB }) as unknown as Parameters<typeof assertNetworkNotBanned>[1];
+const reqFor = (ip?: string) => new Request("https://forum.test/", ip === undefined ? {} : { headers: { "CF-Connecting-IP": ip } });
+const legacy = (raw: string) => createHash("sha256").update("wempo-forum-ip:" + raw).digest("hex");
 const env = {};
 
 test("two addresses inside one IPv6 /64 hash the same", async () => {
@@ -73,16 +74,16 @@ test("IPv6 ban candidates include the legacy full-address hash; IPv4 has one", a
 
 test("the ban gate refuses a legacy full-address IPv6 ban row", async () => {
   const banned = legacy("2001:db8:1:2::1");
-  const FORUM_DB = { prepare: (sql) => ({ bind: (...args) => ({ first: async () => {
+  const FORUM_DB = { prepare: (sql: string) => ({ bind: (...args: unknown[]) => ({ first: async () => {
     assert.match(sql, /ip_hash IN \(/);
     return args.includes(banned) ? { 1: 1 } : null;
   } }) }) };
-  await assert.rejects(assertNetworkNotBanned(reqFor("2001:db8:1:2::1"), { FORUM_DB }), /network is banned/);
-  await assert.doesNotReject(assertNetworkNotBanned(reqFor("2001:db8:7:7::1"), { FORUM_DB }));
+  await assert.rejects(assertNetworkNotBanned(reqFor("2001:db8:1:2::1"), authEnv(FORUM_DB)), /network is banned/);
+  await assert.doesNotReject(assertNetworkNotBanned(reqFor("2001:db8:7:7::1"), authEnv(FORUM_DB)));
 });
 
 test("a /64-keyed ban row refuses a rotated address in the same /64", async () => {
   const banned = await requestIpHash(reqFor("2001:db8:1:2::1"), env);
-  const FORUM_DB = { prepare: () => ({ bind: (...args) => ({ first: async () => (args.includes(banned) ? { 1: 1 } : null) }) }) };
-  await assert.rejects(assertNetworkNotBanned(reqFor("2001:db8:1:2:dead:beef:0:1"), { FORUM_DB }), /network is banned/);
+  const FORUM_DB = { prepare: () => ({ bind: (...args: unknown[]) => ({ first: async () => (args.includes(banned) ? { 1: 1 } : null) }) }) };
+  await assert.rejects(assertNetworkNotBanned(reqFor("2001:db8:1:2:dead:beef:0:1"), authEnv(FORUM_DB)), /network is banned/);
 });

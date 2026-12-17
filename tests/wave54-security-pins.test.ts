@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 
 // Wave 5.4 security review of v4.45.0..v5.3.0 (docs/archive/drafts/security-review-5.4.md):
 // regression pins for the honest-404 path (routeForPath runs on the worker
@@ -37,7 +36,7 @@ import worker from "../worker.ts";
 
 const PUBLIC_DIR = new URL("../public/", import.meta.url).pathname;
 const SHELL = readFileSync(join(PUBLIC_DIR, "index.html"), "utf8");
-const TYPES = { ".json": "application/json", ".js": "text/javascript", ".css": "text/css" };
+const TYPES: Readonly<Record<string, string>> = { ".json": "application/json", ".js": "text/javascript", ".css": "text/css" };
 
 // The ASSETS binding as configured (not_found_handling = SPA): a real file
 // with its own type, any other path index.html with 200.
@@ -55,7 +54,7 @@ const realisticAssets = () => makeAssets((request) => {
   return new Response(request.method === "HEAD" ? null : SHELL, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8" } });
 });
 
-const get = (path) => call(makeEnv({ ASSETS: realisticAssets() }), path);
+const get = (path: string) => call(makeEnv({ ASSETS: realisticAssets() }), path);
 
 // F1 (LOW): BOARD_BY_SLUG is a plain object, so /c/constructor matched the
 // inherited Object.prototype.constructor — a 200 shell and a category view
@@ -85,7 +84,7 @@ for (const path of [
     assert.equal(response.status, 404);
     assert.equal(response.headers.get("Location"), null);
     assert.equal(response.headers.get("Cache-Control"), "no-store");
-    assert.match(response.headers.get("Content-Type"), /text\/html/);
+    assert.match(response.headers.get("Content-Type") ?? "", /text\/html/);
   });
 }
 
@@ -107,7 +106,7 @@ for (const path of ["/?view=unanswered", "/c/general?view=unanswered", "/posts/1
 for (const [path, status] of [["/nope", 404], ["/rules", 200]]) {
   test(`HEAD ${path} answers ${status} like GET`, async () => {
     const env = makeEnv({ ASSETS: realisticAssets() });
-    const response = await worker.fetch(new Request("https://wempos-forum.com" + path, { method: "HEAD" }), env, { waitUntil() {} });
+    const response = await worker.fetch(new Request("https://wempos-forum.com" + path, { method: "HEAD" }), env, { waitUntil() {} } as unknown as ExecutionContext);
     assert.equal(response.status, status);
   });
 }
@@ -115,7 +114,7 @@ for (const [path, status] of [["/nope", 404], ["/rules", 200]]) {
 // Locale bundles: every value is plain text (rendered via textContent) — no
 // tags, entities, script URLs or bidi overrides that could flip a layout.
 const LOCALE_DIR = join(PUBLIC_DIR, "locales");
-const flatten = (object, prefix = "") => Object.entries(object).flatMap(([key, value]) =>
+const flatten = (object: object, prefix = ""): [string, unknown][] => Object.entries(object).flatMap(([key, value]) =>
   value && typeof value === "object" ? flatten(value, prefix + key + ".") : [[prefix + key, value]]);
 const UNSAFE_TEXT = /[<>]|&#?\w+;|javascript:|data:|vbscript:|[‪-‮⁦-⁩]/i;
 

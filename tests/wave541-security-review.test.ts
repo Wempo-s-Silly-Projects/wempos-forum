@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 5.41 security review of 0007c10..6a3cd5b (v5.37-v5.40), see
 // docs/security-reviews/2026-11-22-v5.37-v5.40.md.
 //   L1  a status line refuses bidi override/embedding/isolate controls
@@ -31,14 +30,15 @@
 // from a concurrent request) and require the write itself to refuse.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makeEnv } from "./helpers/d1.ts";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
+import type { DatabaseSync, SQLInputValue } from "node:sqlite";
 import { call, forgeSession, now, seedUser } from "./helpers/seed.ts";
 import { FOLDERS_MAX } from "../api/bookmark-folders.ts";
 import { FOLLOWING_MAX } from "../api/follows.ts";
 import { normalizeStatusText } from "../api/user-status.ts";
 
 const FOLDERS = "/api/me/bookmark-folders";
-const count = (db, sql, ...args) => db.prepare("SELECT COUNT(*) AS n FROM " + sql).get(...args).n;
+const count = (db: DatabaseSync, sql: string, ...args: SQLInputValue[]) => db.prepare("SELECT COUNT(*) AS n FROM " + sql).get(...args)?.n;
 
 async function world() {
   const env = makeEnv();
@@ -50,17 +50,17 @@ async function world() {
 
 // Any cap read matching `pattern` answers n = 0, as a read that ran before a
 // concurrent request's write would. Every other statement runs for real.
-function staleCapRead(env, pattern) {
+function staleCapRead(env: TestEnv, pattern: RegExp) {
   const real = env.FORUM_DB.prepare.bind(env.FORUM_DB);
-  env.FORUM_DB.prepare = (sql) => (pattern.test(sql)
+  env.FORUM_DB.prepare = ((sql: string) => (pattern.test(sql)
     ? { bind: () => ({ first: async () => ({ n: 0 }) }) }
-    : real(sql));
+    : real(sql))) as typeof env.FORUM_DB.prepare;
 }
 
 test("L1: bidi override, embedding and isolate controls are refused in a status", async () => {
   const w = await world();
   for (const ch of ["‪", "‫", "‬", "‭", "‮", "⁦", "⁧", "⁨", "⁩"]) {
-    assert.equal(normalizeStatusText("hi " + ch + "there"), null, "U+" + ch.codePointAt(0).toString(16));
+    assert.equal(normalizeStatusText("hi " + ch + "there"), null, "U+" + ch.codePointAt(0)?.toString(16));
   }
   const res = await call(w.env, "/api/me/status", {
     method: "PUT", body: { text: "‮drowdab", expiry: "never" }, session: w.session,
@@ -114,7 +114,7 @@ test("L3: the folder cap holds inside the write even when the cap read is stale"
 
 test("L3: a duplicate name is still a 409 and a new folder still a 201", async () => {
   const w = await world();
-  const make = (name) => call(w.env, FOLDERS, { method: "POST", body: { name }, session: w.session });
+  const make = (name: string) => call(w.env, FOLDERS, { method: "POST", body: { name }, session: w.session });
   assert.equal((await make("Recipes")).status, 201);
   assert.equal((await make("Recipes")).status, 409);
   assert.equal(count(w.db, "bookmark_folders WHERE user_id = ?", w.alice), 1);

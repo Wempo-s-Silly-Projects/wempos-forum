@@ -18,14 +18,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 2026-11-21-36 client pins (F1 saved-posts board chips removed
 // 2026-12-15): F2 poll dialog duplicate warning + live preview, F3 Who's Online
 // grouped by role. Plus the routing, locale parity and no-storage pins.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
-import { makeFakeDocument, findByClass, countByClass } from "./helpers/fake-dom.ts";
+import { asFake, makeFakeDocument, findByClass, countByClass, toDom } from "./helpers/fake-dom.ts";
 import { t } from "#client/i18n.js";
 import {
   attachPollHelpers, createPollPreview, duplicatePollSlots, refreshPollHelpers,
@@ -34,7 +33,7 @@ import { groupRoster, paintRosterGroups } from "#client/who-online-groups.js";
 import { makeEnv } from "./helpers/d1.ts";
 import { call, now, seedUser } from "./helpers/seed.ts";
 
-const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const NEW_KEYS = [
   "composer.pollDuplicate", "composer.pollPreview",
   "composer.pollPreviewEmpty", "online.staff", "online.members",
@@ -61,7 +60,7 @@ test("poll helpers: the preview shows question + non-blank options, or a hint wh
   assert.deepEqual([...full.querySelectorAll(".poll-preview-option")].map((n) => n.textContent), ["Yes", "No"]);
 });
 
-function fakePollDialog(document) {
+function fakePollDialog(document: ReturnType<typeof makeFakeDocument>) {
   const dialog = document.createElement("dialog");
   const form = document.createElement("form");
   const question = document.createElement("input");
@@ -84,18 +83,20 @@ function fakePollDialog(document) {
 test("poll helpers: attach adds one warning + preview after the note and repaints on input", () => {
   const document = makeFakeDocument();
   const dialog = fakePollDialog(document);
-  const option = (slot) => dialog.querySelector("[id=poll-option-" + slot + "]");
+  const option = (slot: number) => asFake(dialog.querySelector("[id=poll-option-" + slot + "]"));
   assert.equal(attachPollHelpers(dialog, document), false);
   attachPollHelpers(dialog, document);
   assert.equal(countByClass(dialog, "poll-duplicate"), 1);
   assert.equal(countByClass(dialog, "poll-preview-slot"), 1);
   const form = dialog.children[0];
+  assert.ok(form);
   const order = [...form.children].map((n) => n.id || n.className);
   assert.deepEqual(order.slice(-4), ["poll-options-note", "poll-duplicate", "poll-preview-slot", "form-actions"]);
   const warning = findByClass(dialog, "poll-duplicate");
+  assert.ok(warning);
   assert.equal(warning.hidden, true);
   assert.equal(warning.getAttribute("role"), "alert");
-  dialog.querySelector("[id=poll-question]").value = "Best snack?";
+  asFake(dialog.querySelector("[id=poll-question]")).value = "Best snack?";
   option(1).value = "Chips";
   option(2).value = "chips ";
   dialog.dispatch("input", {});
@@ -103,7 +104,7 @@ test("poll helpers: attach adds one warning + preview after the note and repaint
   assert.equal(option(1).getAttribute("aria-invalid"), "true");
   assert.equal(option(2).getAttribute("aria-invalid"), "true");
   assert.equal(option(3).getAttribute("aria-invalid"), null);
-  assert.equal(findByClass(dialog, "poll-preview-question").textContent, "Best snack?");
+  assert.equal(findByClass(dialog, "poll-preview-question")?.textContent, "Best snack?");
   option(2).value = "Pretzels";
   assert.equal(refreshPollHelpers(dialog, document), false);
   assert.equal(warning.hidden, true);
@@ -130,9 +131,9 @@ test("who's online: staff (owner/admin) first, members after, each with a count"
     { id: 5, username: "m2", role: "member" },
   ]);
   assert.deepEqual(groups.map((g) => g.key), ["staff", "members"]);
-  assert.deepEqual(groups[0].members.map((m) => m.username), ["own", "adm"]);
-  assert.equal(groups[0].label, t("online.staff", { count: 2 }));
-  assert.equal(groups[1].label, t("online.members", { count: 2 }));
+  assert.deepEqual(groups[0]?.members.map((m) => m.username), ["own", "adm"]);
+  assert.equal(groups[0]?.label, t("online.staff", { count: 2 }));
+  assert.equal(groups[1]?.label, t("online.members", { count: 2 }));
   assert.deepEqual(groupRoster([{ username: "x", role: "member" }]).map((g) => g.key), ["members"]);
   assert.deepEqual(groupRoster(null), []);
 });
@@ -144,13 +145,13 @@ test("who's online: the name cap spans the card, staff first, one +N more line",
     ...Array.from({ length: 4 }, (_, i) => ({ username: "m" + i, role: "member" })),
     { username: "boss", role: "owner" },
   ];
-  paintRosterGroups(document, list, online, 3, (name) => "/users/" + name);
+  paintRosterGroups(document, toDom(list), online, 3, (name) => "/users/" + name);
   const names = [...list.querySelectorAll(".who-online-name")].map((n) => n.textContent);
   assert.deepEqual(names, ["boss", "m0", "m1"]);
-  assert.equal(findByClass(list, "who-online-more").textContent, t("online.more", { count: 2 }));
+  assert.equal(findByClass(list, "who-online-more")?.textContent, t("online.more", { count: 2 }));
   const headings = [...list.querySelectorAll(".who-online-group-heading")].map((n) => n.textContent);
   assert.deepEqual(headings, [t("online.staff", { count: 1 }), t("online.members", { count: 4 })]);
-  assert.equal(list.querySelector(".who-online-name").href, "/users/boss");
+  assert.equal(list.querySelector(".who-online-name")?.href, "/users/boss");
 });
 
 test("who's online: grouping happens on the server's roster only (no fetch, no storage)", () => {
@@ -169,12 +170,12 @@ test("who's online: an invisible owner never reaches the roster, so Staff can't 
   presence.run(ghost, now(), 1);
   presence.run(shown, now(), 0);
   presence.run(member, now(), 0);
-  const roster = (await (await call(env, "/api/presence")).json()).online;
+  const roster = ((await (await call(env, "/api/presence")).json()) as { online: Parameters<typeof groupRoster>[0] }).online;
   const groups = groupRoster(roster);
   assert.deepEqual(groups.map((g) => [g.key, g.members.map((m) => m.username)]), [
     ["staff", ["shownadmin"]], ["members", ["plainmember"]],
   ]);
-  assert.equal(groups[0].label, t("online.staff", { count: 1 }));
+  assert.equal(groups[0]?.label, t("online.staff", { count: 1 }));
 });
 
 // ---- shared pins --------------------------------------------------------

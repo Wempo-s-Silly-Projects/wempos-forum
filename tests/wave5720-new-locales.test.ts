@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 5.72 (v5.72.0): Bislama (Latin), Bosnian (Latin), Breton (Latin with
 // c'h/ñ), Burmese (Myanmar script), Chamorro (Latin with å/ñ), Chechen
 // (Cyrillic with palochka), Chichewa (Latin with ŵ) and Chuvash (Cyrillic with
@@ -45,7 +44,7 @@ const PLACEHOLDER = /\{(\w+)\}/g;
 const MAX_ENGLISH_SHARE = 0.08;
 // Bosnian shares much with Croatian and Serbian; a straight copy of either would not.
 const MAX_NEIGHBOUR_SHARE = 0.8;
-const span = (from, to) => `${String.fromCodePoint(from)}-${String.fromCodePoint(to)}`;
+const span = (from: number, to: number) => `${String.fromCodePoint(from)}-${String.fromCodePoint(to)}`;
 // C0 controls, DEL, zero-width marks, line/paragraph separators, bidi
 // embeddings/isolates and the BOM.
 const INVISIBLE = new RegExp(
@@ -63,7 +62,7 @@ const ZAWGYI_RANGE = new RegExp(`[${span(0x1060, 0x109f)}]`, "u");
 const E_VOWEL_FIRST = new RegExp(
   `(?:^|[^${span(0x1000, 0x102a)}${span(0x103b, 0x103f)}${span(0x1050, 0x1055)}])${String.fromCodePoint(0x1031)}`, "u");
 // CLDR plurals.xml categories for codes the runtime lacks.
-const PINNED_CATEGORIES = Object.freeze({ bi: ["one", "other"], ch: ["one", "other"] });
+const PINNED_CATEGORIES: Readonly<Record<string, readonly string[]>> = Object.freeze({ bi: ["one", "other"], ch: ["one", "other"] });
 const NEW_LOCALES = Object.freeze([
   { code: "bi", name: "Bislama", tags: ["bi", "bi-VU", "bi_VU"], script: /\bblong\b/u,
     categories: ["one", "other"], intl: false },
@@ -83,14 +82,14 @@ const NEW_LOCALES = Object.freeze([
     categories: ["one", "other", "zero"], intl: true },
 ]);
 
-const readLocale = (code) => JSON.parse(readFileSync(new URL(`${code}.json`, LOCALE_DIR), "utf8"));
-const placeholders = (value) => [...value.matchAll(PLACEHOLDER)].map((match) => match[1]).sort();
+const readLocale = (code: string) => JSON.parse(readFileSync(new URL(`${code}.json`, LOCALE_DIR), "utf8"));
+const placeholders = (value: string) => [...value.matchAll(PLACEHOLDER)].map((match) => match[1]).sort();
 const en = readLocale(DEFAULT_LOCALE);
 const enKeys = Object.keys(en);
 const sample = { "x.n.one": "one {count}", "x.n.other": "other {count}" };
-const tnForms = (code, counts) => {
+const tnForms = (code: string, counts: readonly number[]) => {
   const { tn } = createTranslator(code, sample, sample);
-  return counts.map((n) => tn("x.n", n));
+  return counts.map((n: number) => tn("x.n", n));
 };
 
 test("the picker lists 74 languages, each new one by its endonym, left to right", () => {

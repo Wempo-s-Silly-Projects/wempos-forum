@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // v5.71.2: owner-chosen polyfill (Nov 22 13:33, "use polyfill just in case …
 // for people who can't update"; option "Override CSP" picked 13:35). The
 // cdnjs polyfill service loads as a classic script before the module graph,
@@ -35,12 +34,13 @@ import { secureResponse, securityHeaders } from "../api/core/http.ts";
 import { VENDOR_CDN_SOURCE, VENDOR_IMPORT_MAP_HASH } from "../constants.ts";
 import { cspHosts } from "./helpers/csp.ts";
 
-const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const POLYFILL_ORIGIN = "https://cdnjs.cloudflare.com";
-const scriptSrc = (csp) => (csp.match(/script-src ([^;]+);/) ?? [])[1] ?? "";
+const scriptSrc = (csp: string) => (csp.match(/script-src ([^;]+);/) ?? [])[1] ?? "";
 
 test("the HTML leg's CSP allows no cdnjs source and still forbids inline and eval", () => {
   const csp = secureResponse(new Response("x")).headers.get("Content-Security-Policy");
+  assert.ok(csp);
   const sources = scriptSrc(csp).split(/\s+/);
   // 2026-12-13: the import map's exact hash and jsDelivr's /npm/ path only.
   assert.deepEqual(sources, ["'self'", "'" + VENDOR_IMPORT_MAP_HASH + "'", VENDOR_CDN_SOURCE]);
@@ -51,16 +51,17 @@ test("the HTML leg's CSP allows no cdnjs source and still forbids inline and eva
 
 test("non-HTML responses: no cdnjs and (Batch F) no Turnstile origin on JSON, feeds, images", () => {
   const csp = securityHeaders(new Headers()).get("Content-Security-Policy");
+  assert.ok(csp);
   assert.equal(cspHosts(csp).has("cdnjs.cloudflare.com"), false);
   assert.equal(cspHosts(csp).has("challenges.cloudflare.com"), false);
 });
 
 test("index.html loads the polyfill gate once, same-origin, before every module script", () => {
   const html = read("public/index.html");
-  const tags = html.match(/<script\b[^>]*>/gi) ?? [];
+  const tags: string[] = html.match(/<script\b[^>]*>/gi) ?? [];
   // Exact origin of the src attribute, not a substring (CodeQL
   // js/incomplete-url-substring-sanitization).
-  const srcOrigin = (tag) => {
+  const srcOrigin = (tag: string) => {
     const src = (tag.match(/\bsrc="([^"]+)"/) ?? [])[1];
     return src ? new URL(src, "https://wempos-forum.com").origin : null;
   };
@@ -68,9 +69,9 @@ test("index.html loads the polyfill gate once, same-origin, before every module 
   assert.doesNotMatch(html, /cdnjs/);
   const polyfill = tags.filter((tag) => /polyfill/.test(tag));
   assert.deepEqual(polyfill, ['<script src="/js/polyfill-loader.js">'], "exactly one same-origin gate tag");
-  assert.doesNotMatch(polyfill[0], /\b(async|defer|type="module")\b/, "classic blocking script so it runs before modules");
+  assert.doesNotMatch(polyfill[0] ?? "", /\b(async|defer|type="module")\b/, "classic blocking script so it runs before modules");
   const firstModule = tags.findIndex((tag) => /type="module"/.test(tag));
-  assert.ok(tags.indexOf(polyfill[0]) < firstModule, "polyfill gate precedes the first module script");
+  assert.ok(tags.indexOf(polyfill[0] ?? "") < firstModule, "polyfill gate precedes the first module script");
   const external = tags.filter((tag) => srcOrigin(tag) !== null && srcOrigin(tag) !== "https://wempos-forum.com");
   assert.deepEqual(external, [], "no external script tag in the shell (vendor modules ride the import map)");
   const importMap = tags.findIndex((tag) => tag === '<script type="importmap">');

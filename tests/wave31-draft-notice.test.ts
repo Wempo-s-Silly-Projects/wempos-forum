@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 2026-11-21-31 F2: a restored composer draft says so ("Restored your
 // unsent draft (saved 5m ago)") with a Discard draft button that clears the
 // box and the stored draft after a confirm. Client-only: it reads the
@@ -30,21 +29,21 @@ import { FakeNode, makeFakeDocument, findByClass } from "./helpers/fake-dom.ts";
 import { DRAFT_PREFIX, attachDraftAutosave, draftKey, loadDraft, loadDraftEntry, saveDraft } from "#client/drafts.js";
 import { createDraftNotice } from "#client/draft-notice.js";
 
-const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const NEW_KEYS = ["drafts.restored", "drafts.discard", "drafts.discardConfirm"];
 
 function memoryStorage() {
-  const map = new Map();
+  const map = new Map<string, string>();
   return {
     get length() { return map.size; },
-    key: (index) => [...map.keys()][index] ?? null,
-    getItem: (key) => (map.has(key) ? map.get(key) : null),
-    setItem: (key, value) => map.set(key, String(value)),
-    removeItem: (key) => map.delete(key),
+    key: (index: number) => [...map.keys()][index] ?? null,
+    getItem: (key: string) => map.get(key) ?? null,
+    setItem: (key: string, value: unknown) => map.set(key, String(value)),
+    removeItem: (key: string) => map.delete(key),
   };
 }
 
-function composer(storage, key) {
+function composer(storage: ReturnType<typeof memoryStorage>, key: string) {
   const form = new FakeNode("form");
   form.dataset = {};
   const textarea = new FakeNode("textarea");
@@ -70,6 +69,7 @@ test("attachDraftAutosave reports a restore with its savedAt, and null otherwise
   assert.equal(composer(storage, key).restored, null, "nothing saved");
   saveDraft(storage, key, "unsent words");
   const { textarea, restored } = composer(storage, key);
+  assert.ok(restored);
   assert.equal(textarea.value, "unsent words");
   assert.ok(Number.isFinite(restored.savedAt));
 });
@@ -80,6 +80,7 @@ test("the notice names the restore and Discard clears box + stored draft after c
   const key = draftKey("reply", 9, null, 4);
   saveDraft(storage, key, "unsent words");
   const { form, textarea, restored } = composer(storage, key);
+  assert.ok(restored);
   let asked = 0;
   const notice = createDraftNotice(document, {
     form, textarea, savedAt: restored.savedAt, storage, confirmDiscard: () => { asked += 1; return true; },
@@ -103,6 +104,7 @@ test("declining the confirm keeps the draft", () => {
   const key = draftKey("post-create", null, null, 4);
   saveDraft(storage, key, "keep me");
   const { form, textarea, restored } = composer(storage, key);
+  assert.ok(restored);
   const notice = createDraftNotice(document, {
     form, textarea, savedAt: restored.savedAt, storage, confirmDiscard: () => false,
   });

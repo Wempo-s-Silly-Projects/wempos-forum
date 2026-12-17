@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 2026-11-21-27 F2 (v4.32): "Unread only" on the chat list. A checkbox
 // beside the quick filter narrows the loaded DM and group rows to the ones
 // with unread messages. Page-view only: nothing stored, nothing sent, reset
@@ -29,7 +28,7 @@ import { readFileSync } from "node:fs";
 import { onlyUnread } from "#client/chat-filter.js";
 import { LOCALES } from "#client/i18n.js";
 
-const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const NEW_KEYS = ["chat.unreadOnly", "chat.noUnreadChats"];
 
 const ROWS = [

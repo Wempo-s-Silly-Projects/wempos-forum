@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // v5.35 client: the "New 👋" chip and the showcase gallery. (The /week page, the home "Newest members" list and the
 // staff picks that shipped with them were removed 2026-12-15; the tests below
 // pin that they stay gone.)
@@ -28,9 +27,9 @@ import { readFileSync } from "node:fs";
 import { routeForPath } from "#client/router.js";
 import { createPostCard } from "#client/render.js";
 import { createShowcaseGallery } from "#client/traditions.js";
-import { countByClass, makeFakeDocument } from "./helpers/fake-dom.ts";
+import { asFake, countByClass, makeFakeDocument, type FakeNode } from "./helpers/fake-dom.ts";
 
-const source = (path) => readFileSync(new URL("../public/js/" + path, import.meta.url), "utf8");
+const source = (path: string) => readFileSync(new URL("../public/js/" + path, import.meta.url), "utf8");
 
 test("/week is gone: no route, so the worker answers an honest 404", () => {
   assert.deepEqual(routeForPath("/week"), { name: "not-found" });
@@ -38,10 +37,10 @@ test("/week is gone: no route, so the worker answers an honest 404", () => {
 });
 
 test("New chip: a new author's card carries it, an older author's does not", () => {
-  const card = (isNew) => createPostCard({
+  const card = (isNew: boolean | undefined) => asFake(createPostCard({
     id: 5, body: "hi", createdAt: "2026-11-21T00:00:00Z", visibility: "public",
-    author: { id: 2, username: "ann", role: null, isNew },
-  }, makeFakeDocument(), null);
+    author: { id: 2, username: "ann", role: null, ...(isNew === undefined ? {} : { isNew }) },
+  }, makeFakeDocument(), null));
   assert.equal(countByClass(card(true), "role-badge-new"), 1);
   assert.equal(countByClass(card(false), "role-badge-new"), 0);
   assert.equal(countByClass(card(undefined), "role-badge-new"), 0);
@@ -50,13 +49,13 @@ test("New chip: a new author's card carries it, an older author's does not", () 
 test("no staff-pick control: staff on a public showcase root get no pick button", () => {
   const post = { id: 9, body: "b", createdAt: "2026-11-21T00:00:00Z", visibility: "public",
     board: "showcase", parent: null, author: { id: 2, username: "ann", role: null } };
-  const actionsOf = (node, out = []) => {
+  const actionsOf = (node: FakeNode, out: string[] = []): string[] => {
     if (node.dataset?.action) out.push(node.dataset.action);
-    for (const child of node.childNodes || []) actionsOf(child, out);
+    for (const child of node.childNodes || []) actionsOf(child as FakeNode, out);
     return out;
   };
   const staff = { id: 1, username: "boss", role: "owner" };
-  assert.ok(!actionsOf(createPostCard(post, makeFakeDocument(), staff)).some((a) => a.startsWith("staff-")));
+  assert.ok(!actionsOf(asFake(createPostCard(post, makeFakeDocument(), staff))).some((a) => a.startsWith("staff-")));
 });
 
 test("the showcase gallery shows every item once, with no staff-pick tile", () => {

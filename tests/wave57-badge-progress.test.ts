@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 5.7 F1: "Next badge" on your own profile. Display-only, computed from
 // the counts the profile payload already carries; visitors never see it.
 import { test } from "node:test";
@@ -30,7 +29,7 @@ import {
 import { interpolate, t } from "#client/i18n.js";
 import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
 
-const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 
 test("tiers keep the v2.5 thresholds and labels, lowest first", () => {
   assert.deepEqual(BADGE_TIERS.map((tier) => [tier.min, tier.key]), [
@@ -72,6 +71,7 @@ test("createNextBadge paints the line and a progress bar with the same label", (
   assert.equal(interpolate(en["profile.nextBadge"], { badge: en["profile.badgeBig"], done: 42, goal: 100 }),
     "next badge: big forumer (42 of 100)");
   const [label, bar] = node.children;
+  assert.ok(label instanceof FakeNode && bar instanceof FakeNode);
   assert.equal(label.tagName, "SPAN");
   assert.equal(label.textContent, text);
   assert.equal(bar.tagName, "PROGRESS");

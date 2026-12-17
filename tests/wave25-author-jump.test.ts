@@ -18,22 +18,21 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 2026-11-21-25 F3: "Next reply from the author" steps through the thread
 // starter's top-level replies in page order and wraps around. Shown only when
 // a loaded reply came from the starter; read from the page at click time.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
+import { FakeNode, asFake, makeFakeDocument, toDom } from "./helpers/fake-dom.ts";
 import { createNextAuthorReplyJump } from "#client/latest-reply.js";
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const fakeDocument = makeFakeDocument();
 const LOCALES = ["ar", "de", "es", "fr", "he", "hi", "id", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr", "uk", "vi", "zh-Hans", "zh-Hant",
   "bg", "bn", "ca", "cs", "da", "el", "fa", "fi", "fil", "hr", "hu", "ms", "nb", "ro", "sk", "sr", "sv", "sw", "ta", "ur"];
 
-function card(byStarter, nested = null) {
+function card(byStarter: boolean, nested: FakeNode | null = null) {
   const article = new FakeNode("article");
   article.className = "post-card";
   const header = new FakeNode("header");
@@ -51,15 +50,15 @@ function card(byStarter, nested = null) {
   return article;
 }
 
-const click = (button) => button.dispatch("click", { preventDefault() {} });
+const click = (button: unknown) => asFake(button).dispatch("click", { preventDefault() {} });
 const replies = [{ id: 2, parent: 1, author: { id: 5 } }, { id: 3, parent: 1, author: { id: 6 } }];
 
 test("author jump: hidden without a starter reply, a list or a starter id", () => {
   const list = new FakeNode("div");
-  assert.equal(createNextAuthorReplyJump(fakeDocument, list, replies, null), null);
-  assert.equal(createNextAuthorReplyJump(fakeDocument, list, replies, 9), null);
+  assert.equal(createNextAuthorReplyJump(fakeDocument, toDom(list), replies, null), null);
+  assert.equal(createNextAuthorReplyJump(fakeDocument, toDom(list), replies, 9), null);
   assert.equal(createNextAuthorReplyJump(fakeDocument, null, replies, 5), null);
-  assert.equal(createNextAuthorReplyJump(fakeDocument, list, null, 5), null);
+  assert.equal(createNextAuthorReplyJump(fakeDocument, toDom(list), null, 5), null);
 });
 
 test("author jump: steps through the starter's replies in order, then wraps", () => {
@@ -67,7 +66,7 @@ test("author jump: steps through the starter's replies in order, then wraps", ()
   const first = card(true);
   const second = card(true);
   list.append(card(false), first, card(false), second);
-  const button = createNextAuthorReplyJump(fakeDocument, list, replies, 5);
+  const button = createNextAuthorReplyJump(fakeDocument, toDom(list), replies, 5);
   assert.equal(button.type, "button");
   assert.ok(button.textContent.length > 0);
   click(button);
@@ -85,7 +84,7 @@ test("author jump: a starter chip on a nested sub-reply does not count for its p
   const parent = card(false, card(true));
   const own = card(true);
   list.append(parent, own);
-  const button = createNextAuthorReplyJump(fakeDocument, list, replies, 5);
+  const button = createNextAuthorReplyJump(fakeDocument, toDom(list), replies, 5);
   click(button);
   assert.equal(own.ownerFocused, true);
   assert.notEqual(parent.ownerFocused, true);
@@ -95,7 +94,7 @@ test("author jump: cards are read at click time (older replies prepended later)"
   const list = new FakeNode("div");
   const later = card(true);
   list.append(later);
-  const button = createNextAuthorReplyJump(fakeDocument, list, replies, 5);
+  const button = createNextAuthorReplyJump(fakeDocument, toDom(list), replies, 5);
   click(button);
   assert.equal(later.ownerFocused, true);
   const older = card(true);
@@ -108,7 +107,7 @@ test("author jump: no starter card on the page does nothing", () => {
   const list = new FakeNode("div");
   const other = card(false);
   list.append(other);
-  const button = createNextAuthorReplyJump(fakeDocument, list, replies, 5);
+  const button = createNextAuthorReplyJump(fakeDocument, toDom(list), replies, 5);
   click(button);
   assert.notEqual(other.ownerFocused, true);
 });

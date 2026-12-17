@@ -31,6 +31,7 @@
 // need a second, reversed seam; resolved at implementation, recorded in the
 // plan-2 ledger). This keeps the posts-feed → replies edge one-directional.
 import { attachPostNotices } from "./post-notices.ts";
+import { edgeCachedJson, guestQueryKey } from "./core/edge-cache.ts";
 import { attachmentRowsForView } from "./attachments.ts";
 import { bookmarkFlagForViewer, withBookmarkFlags } from "./bookmarks.ts";
 import { subscriberFlagForViewer, withSubscriptionFlags } from "./subscriptions.ts";
@@ -471,8 +472,9 @@ export async function handlePostFeedRoute(request: Request, env: Env, url: URL, 
     // My posts (v2.5): `mine=1` filters the feed to the SESSION's own roots —
     // identity comes from the session only, never a spoofable param. Guests
     // asking for a private view are refused before any database work.
-    const feed = await listRootPosts(
-      env, session && session.user ? session.user : null,
+    const viewer = session && session.user ? session.user : null;
+    const buildFeed = () => listRootPosts(
+      env, viewer,
       mineOnly
         ? { before, authorId: Number(session?.user?.id) }
         : {
@@ -485,6 +487,11 @@ export async function handlePostFeedRoute(request: Request, env: Env, url: URL, 
           ...(discovery.unanswered ? { unanswered: true } : {}),
         },
     );
+    // Guests (and agents) share one cached page per query string for 60 s;
+    // members always build their own (blocks, own private posts, admin view).
+    const feed = viewer
+      ? await buildFeed()
+      : await edgeCachedJson(request, env, guestQueryKey("/api/posts", url.searchParams), buildFeed);
     return json(feed);
   }
   return null;
@@ -586,6 +593,46 @@ async function viewerFlags(env: Env, row: Row, viewer: Viewer) {
   return { subscribed, viewerBookmarked, viewerMuted, poll };
 }
 
+// Everything in a detail read after the post row itself, as plain JSON so a
+// guest's copy can sit in the edge cache. `post` is only read (its id, author
+// and date feed the notice check); the notice comes back as a field.
+interface DetailTail {
+  replies: unknown[];
+  repliesNextBefore: number | null;
+  attachments: unknown[];
+  subscribed: unknown;
+  viewerBookmarked?: unknown;
+  viewerMuted?: unknown;
+  poll?: unknown;
+  notice?: unknown;
+}
+
+async function detailTail(
+  env: Env, row: Row, viewer: Viewer, showAll: boolean, detailDepth: number,
+  post: Readonly<Record<string, unknown>>,
+): Promise<DetailTail> {
+  // Perf: the replies page and the viewer flags are independent reads, so
+  // they are issued together.
+  const [replyPage, flags] = await Promise.all([
+    repliesWithCounts(env, row, viewer, showAll, detailDepth),
+    viewerFlags(env, row, viewer),
+  ]);
+  // Post notices (A9): the post and its replies, one bounded read. A copy of
+  // the post takes the notice so the caller's object is left alone.
+  const postCopy: Record<string, unknown> = { ...post };
+  await attachPostNotices(env, viewer, [postCopy, ...(replyPage.replies || [])] as never[]);
+  return {
+    replies: replyPage.replies,
+    repliesNextBefore: replyPage.nextBefore,
+    attachments: replyPage.attachments.get(Number(row.id)) || [],
+    subscribed: flags.subscribed,
+    ...(flags.viewerBookmarked !== undefined ? { viewerBookmarked: flags.viewerBookmarked } : {}),
+    ...(flags.viewerMuted !== undefined ? { viewerMuted: flags.viewerMuted } : {}),
+    ...(flags.poll ? { poll: flags.poll } : {}),
+    ...(postCopy.notice ? { notice: postCopy.notice } : {}),
+  };
+}
+
 export async function handlePostDetailRoute(request: Request, env: Env, url: URL, path: string, method: string, ctx: ExecutionContext) {
   const postMatch = path.match(/^\/api\/posts\/([0-9]+)$/);
   if (postMatch && method === "GET") {
@@ -612,21 +659,23 @@ export async function handlePostDetailRoute(request: Request, env: Env, url: URL
     // level-1 reply; its direct replies are one level deeper.
     const detailDepth = row.parent_id ? 1 : 0;
     const post: Record<string, unknown> & ReturnType<typeof publicPost> = publicPost(row, detailDepth);
-    // Perf: the replies page and the viewer flags are independent reads, so
-    // they are issued together; the payload keys keep their order below.
-    const [replyPage, flags] = await Promise.all([
-      repliesWithCounts(env, row, viewer, showAll, detailDepth),
-      viewerFlags(env, row, viewer),
-    ]);
-    post.replies = replyPage.replies;
-    post.repliesNextBefore = replyPage.nextBefore;
-    post.attachments = replyPage.attachments.get(Number(row.id)) || [];
-    post.subscribed = flags.subscribed;
-    if (flags.viewerBookmarked !== undefined) post.viewerBookmarked = flags.viewerBookmarked;
-    if (flags.viewerMuted !== undefined) post.viewerMuted = flags.viewerMuted;
-    if (flags.poll) post.poll = flags.poll;
-    // Post notices (A9): the post and its replies, one bounded read.
-    await attachPostNotices(env, viewer, [post, ...(replyPage.replies || [])]);
+    // Guests share one cached tail per post (60 s, per colo): replies,
+    // counts, poll and notices are the D1-heavy part. The post row, the
+    // can-view check and the view counter above stay live on every request,
+    // so a hidden or deleted root is gone for guests at once. Members never
+    // touch the cache (their tail carries bookmark/mute flags).
+    const tail = viewer
+      ? await detailTail(env, row, viewer, showAll, detailDepth, post)
+      : await edgeCachedJson(request, env, "/api/posts/" + postId + "/tail",
+        () => detailTail(env, row, null, false, detailDepth, post));
+    post.replies = tail.replies;
+    post.repliesNextBefore = tail.repliesNextBefore;
+    post.attachments = tail.attachments;
+    post.subscribed = tail.subscribed;
+    if (tail.viewerBookmarked !== undefined) post.viewerBookmarked = tail.viewerBookmarked;
+    if (tail.viewerMuted !== undefined) post.viewerMuted = tail.viewerMuted;
+    if (tail.poll) post.poll = tail.poll;
+    if (tail.notice) post.notice = tail.notice;
     return json(post);
   }
   return null;

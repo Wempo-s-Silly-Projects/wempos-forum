@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // v5.70.1 security review of v5.67-v5.70 (docs/security-reviews/security-review-v5.67-v5.70.md):
 // regression pins for the eight new locale bundles (af sq az eu ab aa am ak),
 // the plural-rules fallback, the locale loader and picker, the PATCH /api/me
@@ -33,12 +32,12 @@ import { call } from "./helpers/seed.ts";
 import { LOCALES, createTranslator, detectLocale, localeDir } from "#client/i18n.js";
 import { SOCIAL_PLATFORMS, SOCIAL_SELECT_COLUMNS } from "../api/core/shapers.ts";
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const NEW_CODES = ["af", "sq", "az", "eu", "ab", "aa", "am", "ak"];
 const EN = JSON.parse(read("public/locales/en.json"));
-const bundle = (code) => JSON.parse(read(`public/locales/${code}.json`));
-const placeholders = (text) => (text.match(/\{\{?\s*[\w.]+\s*\}?\}/g) || []).sort();
-const braces = (text) => [...text].filter((char) => char === "{" || char === "}").length;
+const bundle = (code: string) => JSON.parse(read(`public/locales/${code}.json`));
+const placeholders = (text: string) => (text.match(/\{\{?\s*[\w.]+\s*\}?\}/g) || []).sort();
+const braces = (text: string) => [...text].filter((char) => char === "{" || char === "}").length;
 
 // Markup, entities, script schemes; C0/C1 controls (tab/newline aside),
 // zero-width and bidi marks/embeddings/overrides/isolates, word joiner and
@@ -52,11 +51,13 @@ test("each new locale is registered once, left to right, with a bundle", () => {
   for (const code of NEW_CODES) {
     const entries = LOCALES.filter((locale) => locale.code === code);
     assert.equal(entries.length, 1, code);
-    assert.equal(entries[0].dir, "ltr", code);
+    const [entry] = entries;
+    assert.ok(entry, code);
+    assert.equal(entry.dir, "ltr", code);
     assert.equal(localeDir(code), "ltr", code);
-    assert.ok(entries[0].name.length > 0, code);
-    assert.doesNotMatch(entries[0].name, UNSAFE_MARKUP, code);
-    assert.doesNotMatch(entries[0].name, UNSAFE_CHARS, code);
+    assert.ok(entry.name.length > 0, code);
+    assert.doesNotMatch(entry.name, UNSAFE_MARKUP, code);
+    assert.doesNotMatch(entry.name, UNSAFE_CHARS, code);
   }
 });
 
@@ -182,9 +183,9 @@ test("v5.70 font stack names local fonts only: no third-party web font fetch", (
   assert.match(css, /--forum-font: "Forum Emoji", "Comic Neue", [^;]*"Forum Last Resort", cursive;/);
   assert.doesNotMatch(css, /@font-face|@import|url\(\s*["']?(?:https?:)?\/\//i);
   const forum = read("public/fonts/forum/forum-font.css");
-  for (const [, u] of forum.matchAll(/url\(([^)]+)\)/g)) assert.match(u, /^"\.\/[a-z0-9-]+\.woff2"$/);
+  for (const [, u] of forum.matchAll(/url\(([^)]+)\)/g)) assert.match(u ?? "", /^"\.\/[a-z0-9-]+\.woff2"$/);
   const emoji = read("public/fonts/twemoji/twemoji.css");
   const urls = [...emoji.matchAll(/url\(([^)]+)\)/g)].map(([, u]) => u);
   assert.ok(urls.length > 0);
-  for (const u of urls) assert.match(u, /^"\/fonts\/twemoji\/[a-z0-9-]+\.woff2"$/);
+  for (const u of urls) assert.match(u ?? "", /^"\/fonts\/twemoji\/[a-z0-9-]+\.woff2"$/);
 });

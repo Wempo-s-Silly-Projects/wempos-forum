@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // v5.61 security review of v5.57-v5.60 (docs/security-reviews/
 // 2026-11-22-v5.57-v5.60.md). L7: the v5.60 nav reuse keyed on the unread
 // count it was BUILT with, but "Mark all read" edits the built bell in place
@@ -31,6 +30,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
+import { setGlobal } from "./helpers/globals.ts";
 
 const accountActions = new FakeNode("nav");
 const mobileBar = new FakeNode("nav");
@@ -39,10 +39,10 @@ const baseDocument = makeFakeDocument();
 const bellOf = () => Array.from(accountActions.children).find((node) => node.id === "notification-bell") ?? null;
 const badgeOf = () => bellOf()?.querySelector(".notification-badge") ?? null;
 
-globalThis.document = {
+setGlobal("document", {
   ...baseDocument,
   title: "Wempo's Forum",
-  querySelector: (selector) => {
+  querySelector: (selector: string) => {
     if (selector === "#account-actions") return accountActions;
     if (selector === ".mobile-bar") return mobileBar;
     // updateBell() looks the live bell up by id; route it to the real node.
@@ -51,28 +51,29 @@ globalThis.document = {
     return new FakeNode("div");
   },
   querySelectorAll: () => [],
-};
-globalThis.location = { origin: "https://wempos-forum.com", pathname: "/notifications", search: "" };
-globalThis.window = { location: globalThis.location };
+});
+const location = { origin: "https://wempos-forum.com", pathname: "/notifications", search: "" };
+setGlobal("location", location);
+setGlobal("window", { location });
 
 const { renderAccountNavigation } = await import("#client/routes/account-nav.js");
 const { updateBell } = await import("#client/notifications.js");
 
 const MEMBER = { id: 3, username: "alice", role: "member" };
 const STAFF = { id: 1, username: "boss", role: "admin" };
-const hrefOf = (node) => node.getAttribute?.("href") ?? node.href;
+const hrefOf = (node: FakeNode) => node.getAttribute?.("href") ?? node.href;
 const allHrefs = () => [accountActions, mobileBar]
   .flatMap((root) => Array.from(root.querySelectorAll("a")).map(hrefOf));
 
 test("L7: after Mark all read edits the bell in place, an equal unread count from the session still repaints the dot", () => {
   renderAccountNavigation(MEMBER, 1);
-  assert.equal(badgeOf().hidden, false, "built with one unread: dot shown");
+  assert.equal(badgeOf()?.hidden, false, "built with one unread: dot shown");
   updateBell(0); // markAllNotificationsRead's local update
-  assert.equal(badgeOf().hidden, true);
+  assert.equal(badgeOf()?.hidden, true);
   // A new notification arrived between read-all and the re-render's session read.
   renderAccountNavigation(MEMBER, 1);
-  assert.equal(badgeOf().hidden, false, "the session says one unread: the dot must show");
-  assert.equal(bellOf().getAttribute("aria-label"), "bell.labelUnread");
+  assert.equal(badgeOf()?.hidden, false, "the session says one unread: the dot must show");
+  assert.equal(bellOf()?.getAttribute("aria-label"), "bell.labelUnread");
 });
 
 test("L7: the reuse still holds when nothing touched the bell (v5.60 perf kept)", () => {

@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // REUSE 3.3 + versioning policy (v5.21.0): the license text lives under
 // LICENSES/ byte-identical to LICENSE.txt, REUSE.toml covers the files that
 // cannot carry a comment header (and the vendored ones, unedited), CI runs
@@ -29,8 +28,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 
-const url = (path) => new URL("../" + path, import.meta.url);
-const read = (path) => readFileSync(url(path), "utf8");
+const url = (path: string) => new URL("../" + path, import.meta.url);
+const read = (path: string) => readFileSync(url(path), "utf8");
 
 test("LICENSES/AGPL-3.0-or-later.txt is byte-identical to LICENSE.txt", () => {
   assert.ok(existsSync(url("LICENSES/AGPL-3.0-or-later.txt")));
@@ -63,5 +62,5 @@ test("CONTRIBUTING.md declares the SemVer public API; README and CHANGELOG link 
     assert.match(section, needle);
   }
   assert.match(read("README.md"), /CONTRIBUTING\.md#versioning/);
-  assert.match(read("CHANGELOG.md").split("\n## [")[0], /CONTRIBUTING\.md#versioning/);
+  assert.match(read("CHANGELOG.md").split("\n## [")[0] ?? "", /CONTRIBUTING\.md#versioning/);
 });

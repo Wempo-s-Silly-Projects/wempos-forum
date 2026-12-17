@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 5.2 F2: the 404 view offers a way out — back to the home feed, and a
 // search for the words in the missed address. Page-view only.
 
@@ -28,8 +27,8 @@ import { readFileSync, readdirSync } from "node:fs";
 import { makeFakeDocument } from "./helpers/fake-dom.ts";
 import { buildNotFoundLinks, notFoundQuery } from "#client/not-found.js";
 
-const translate = (key, vars) => (vars ? `${key}:${vars.query}` : key);
-const links = (root) => [...root.children];
+const translate = (key: string, vars?: Readonly<Record<string, unknown>>) => (vars ? `${key}:${String(vars.query)}` : key);
+const links = (root: ReturnType<typeof buildNotFoundLinks>) => [...root.children];
 
 test("notFoundQuery turns the missed address into search words", () => {
   assert.equal(notFoundQuery("/c/gamedev-tips"), "gamedev tips");
@@ -74,7 +73,7 @@ test("markup-shaped words are painted as text, never parsed", () => {
 
 test("the not-found view appends the rescue links", () => {
   const source = readFileSync(new URL("../public/js/app.js", import.meta.url), "utf8");
-  const body = source.match(/function renderNotFoundRoute\(\) \{([\s\S]*?)\n\}/)[1];
+  const body = source.match(/function renderNotFoundRoute\(\) \{([\s\S]*?)\n\}/)?.[1] ?? "";
   assert.match(body, /buildNotFoundLinks\(document, t, location\.pathname\)/);
 });
 

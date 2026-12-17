@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 5.68 (v5.68.0): four more interface languages, all Latin script and
 // left-to-right. Pins each bundle (same keys in the same order as en.json,
 // identical {placeholders}, real translations, CLDR plural forms), the picker
@@ -40,8 +39,8 @@ const NEW_LOCALES = Object.freeze([
   { code: "eu", name: "Euskara", tags: ["eu", "eu-ES", "eu-FR"] },
 ]);
 
-const readLocale = (code) => JSON.parse(readFileSync(new URL(`${code}.json`, LOCALE_DIR), "utf8"));
-const placeholders = (value) => [...value.matchAll(PLACEHOLDER)].map((match) => match[1]).sort();
+const readLocale = (code: string) => JSON.parse(readFileSync(new URL(`${code}.json`, LOCALE_DIR), "utf8"));
+const placeholders = (value: string) => [...value.matchAll(PLACEHOLDER)].map((match) => match[1]).sort();
 const en = readLocale(DEFAULT_LOCALE);
 const enKeys = Object.keys(en);
 
