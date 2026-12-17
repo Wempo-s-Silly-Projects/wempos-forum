@@ -33,7 +33,9 @@ const COLUMNS = Object.freeze([
   { label: "ux.lbScore", numeric: true },
 ]);
 
-function headerRow(document) {
+                                                                                                                                   
+
+function headerRow(document          )                      {
   const row = document.createElement("tr");
   for (const column of COLUMNS) {
     const cell = document.createElement("th");
@@ -45,7 +47,7 @@ function headerRow(document) {
   return row;
 }
 
-function numberCell(document, className, value, locale) {
+function numberCell(document          , className        , value         , locale        )                       {
   const cell = document.createElement("td");
   cell.className = className;
   const number = Number(value) || 0;
@@ -54,7 +56,7 @@ function numberCell(document, className, value, locale) {
   return cell;
 }
 
-function bodyRow(document, entry, index, locale) {
+function bodyRow(document          , entry                  , index        , locale        )                      {
   const row = document.createElement("tr");
   row.className = "leaderboard-row";
   const rank = numberCell(document, "leaderboard-rank", index + 1, locale);
@@ -76,7 +78,7 @@ function bodyRow(document, entry, index, locale) {
   return row;
 }
 
-export function createLeaderboardTable(document, rows, { locale = currentLocale() } = {}) {
+export function createLeaderboardTable(document          , rows                             , { locale = currentLocale() }                      = {})                   {
   const table = document.createElement("table");
   table.className = "leaderboard-table";
   table.setAttribute("aria-label", t("pages.leaderboardTitle"));

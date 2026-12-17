@@ -29,10 +29,15 @@ import { createVendorLoader } from "./loader.js";
 import { createYouTubeFacade } from "./youtube.js";
 import { createMediaPlayer } from "./media.js";
 import { createModelEmbed } from "./model.js";
+                                           
+                                                
+
+                                                                                                             
+                                                                                                        
 
 const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)"; // i18n-ignore
 
-function prefersReducedMotion() {
+function prefersReducedMotion()          {
   try {
     return Boolean(globalThis.matchMedia?.(REDUCED_MOTION_QUERY)?.matches);
   } catch {
@@ -40,20 +45,20 @@ function prefersReducedMotion() {
   }
 }
 
-function buildFigure(document, embed, ctx) {
+function buildFigure(document          , embed       , ctx              )       {
   if (embed.kind === "youtube") return createYouTubeFacade(document, embed, ctx);
   if (embed.kind === "model") return createModelEmbed(document, embed, ctx);
   return createMediaPlayer(document, embed, ctx);
 }
 
-export function createEmbed(document, text, options = {}) {
+export function createEmbed(document          , text         , options               = {})                        {
   const link = standaloneLink(text);
   if (!link) return null;
   const origin = options.origin ?? globalThis.location?.origin ?? null;
   const embed = classifyEmbed(link.url, origin);
   if (!embed) return null;
   try {
-    const ctx = {
+    const ctx               = {
       origin,
       label: link.label,
       reducedMotion: options.reducedMotion ?? prefersReducedMotion(),
@@ -75,7 +80,7 @@ export function createEmbed(document, text, options = {}) {
 // ordinary paragraph). No embeddable run: null, and the caller renders the
 // paragraph exactly as before. render.js reaches this through lazy.js
 // (v5.84), so the players load only for a post that holds one.
-export function embedParagraph(document, text, renderText, options = {}) {
+export function embedParagraph(document          , text         , renderText                       , options               = {})                {
   const runs = paragraphRuns(text);
   const embeds = runs.map((run) => createEmbed(document, run, options));
   if (!embeds.some(Boolean)) return null;

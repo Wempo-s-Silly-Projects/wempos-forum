@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Batch F: a password-strength meter on new-password fields, estimated by
 // the vendored zxcvbn-ts (MIT; dictionaries: common + English). Advisory
 // only — it adds no rule beyond the existing minimum — and it runs entirely
@@ -37,10 +36,16 @@ export const ZXCVBN_SCRIPTS = Object.freeze([
 
 const TYPING_PAUSE_MS = 200;
 const VERDICT_KEYS = ["security.strength0", "security.strength1", "security.strength2", "security.strength3", "security.strength4"];
-const factories = new WeakMap();
-let loading = null;
+interface ZxcvbnChecker { check(password: string): { score: number } }
+interface ZxcvbnGlobals {
+  core: { ZxcvbnFactory: new (options: { translations: unknown; graphs: unknown; dictionary: object }) => ZxcvbnChecker };
+  "language-common": { adjacencyGraphs: unknown; dictionary: object };
+  "language-en": { translations: unknown; dictionary: object };
+}
+const factories = new WeakMap<ZxcvbnGlobals, ZxcvbnChecker>();
+let loading: Promise<ZxcvbnGlobals> | null = null;
 
-function factoryFor(globals) {
+function factoryFor(globals: ZxcvbnGlobals): ZxcvbnChecker {
   let factory = factories.get(globals);
   if (!factory) {
     const common = globals["language-common"];
@@ -56,26 +61,26 @@ function factoryFor(globals) {
 }
 
 // 0 (too guessable) … 4 (very unguessable); empty is 0.
-export function scorePassword(globals, password) {
+export function scorePassword(globals: ZxcvbnGlobals, password: string): number {
   if (!password) return 0;
   return factoryFor(globals).check(password).score;
 }
 
 // Injects the three bundles in order, once per page.
-function loadZxcvbn(document) {
+function loadZxcvbn(document: Document): Promise<ZxcvbnGlobals> {
   if (!loading) {
-    loading = ZXCVBN_SCRIPTS.reduce((previous, src) => previous.then(() => new Promise((resolve, reject) => {
+    loading = ZXCVBN_SCRIPTS.reduce((previous, src) => previous.then(() => new Promise<void>((resolve, reject) => {
       const script = pinVendorElement(document.createElement("script"), "src", src);
-      script.onload = resolve;
+      script.onload = () => resolve();
       script.onerror = () => reject(new Error(src));
       document.head.append(script);
-    })), Promise.resolve()).then(() => globalThis.zxcvbnts);
+    })), Promise.resolve()).then(() => Reflect.get(globalThis, "zxcvbnts") as ZxcvbnGlobals);
     loading.catch(() => { loading = null; });
   }
   return loading;
 }
 
-export function attachStrengthMeter(document, input) {
+export function attachStrengthMeter(document: Document, input: HTMLInputElement): HTMLDivElement {
   const wrapper = document.createElement("div");
   wrapper.className = "strength-meter";
   const meter = document.createElement("meter");
@@ -91,7 +96,7 @@ export function attachStrengthMeter(document, input) {
   verdict.setAttribute("aria-live", "polite");
   wrapper.append(meter, verdict);
   (input.closest("label") ?? input).after(wrapper);
-  let timer = null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   input.addEventListener("input", () => {
     clearTimeout(timer);
     timer = setTimeout(async () => {
@@ -105,7 +110,7 @@ export function attachStrengthMeter(document, input) {
         const score = scorePassword(await loadZxcvbn(document), password);
         if (input.value !== password) return;
         meter.value = score;
-        verdict.textContent = t(VERDICT_KEYS[score]);
+        verdict.textContent = t(VERDICT_KEYS[score] ?? "");
       } catch {
         verdict.textContent = "";
       }

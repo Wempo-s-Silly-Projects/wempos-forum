@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Reading progress bar (wave 5.26 F2, client-only). A thin decorative bar
 // fixed at the top of thread pages (aria-hidden: it repeats what the scroll
 // position already says). Its width is how far the thread content has been
@@ -33,24 +32,24 @@ export const PROGRESS_CLASS = "reading-progress";
 export const PROGRESS_STILL_CLASS = "reading-progress-still";
 const PERCENT = 100;
 
-let activeStop = null;
+let activeStop: (() => void) | null = null;
 
 // Percent scrolled through `rect` (the content's viewport rect), clamped to
 // 0-100; null when the content fits the viewport (nothing to track).
-export function readingProgress(rect, viewportHeight) {
+export function readingProgress(rect: { height?: unknown; top?: unknown } | null | undefined, viewportHeight: unknown): number | null {
   const scrollable = Number(rect?.height) - Number(viewportHeight);
   if (!(scrollable > 0)) return null;
-  const percent = (-Number(rect.top) / scrollable) * PERCENT;
+  const percent = (-Number(rect?.top) / scrollable) * PERCENT;
   return Math.min(PERCENT, Math.max(0, Math.round(percent * 100) / 100));
 }
 
-export function stopReadingProgress() {
+export function stopReadingProgress(): void {
   activeStop?.();
 }
 
-export function startReadingProgress(doc, win, content, {
+export function startReadingProgress(doc: Document, win: Window & typeof globalThis, content: Element | null | undefined, {
   reducedMotion = prefersReducedMotion(win),
-} = {}) {
+}: { reducedMotion?: boolean } = {}): (() => void) | null {
   stopReadingProgress();
   if (!doc?.body || !win?.addEventListener || !content?.getBoundingClientRect) return null;
   const bar = doc.createElement("div");
@@ -59,7 +58,7 @@ export function startReadingProgress(doc, win, content, {
   bar.setAttribute("aria-hidden", "true");
   doc.body.append(bar);
 
-  let frame = null;
+  let frame: number | null = null;
   const update = () => {
     frame = null;
     const percent = readingProgress(content.getBoundingClientRect(), win.innerHeight);
@@ -69,7 +68,7 @@ export function startReadingProgress(doc, win, content, {
   const onChange = () => {
     if (frame === null) frame = win.requestAnimationFrame(update);
   };
-  const listenerOptions = { passive: true };
+  const listenerOptions: AddEventListenerOptions = { passive: true };
   win.addEventListener("scroll", onChange, listenerOptions);
   win.addEventListener("resize", onChange, listenerOptions);
   update();

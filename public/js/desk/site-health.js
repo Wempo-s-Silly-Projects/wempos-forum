@@ -32,15 +32,20 @@ const BAND_KEYS = Object.freeze({
 });
 
 // CLS is unitless; every other metric is milliseconds, in the reader's locale.
-function formatValue(metric, value) {
+                                                                                
+                                                                                                                
+const bandKey = (band         )                     =>
+  (typeof band === "string" && Object.hasOwn(BAND_KEYS, band) ? BAND_KEYS[band                          ] : undefined);
+
+function formatValue(metric        , value        )         {
   const locale = currentLocale();
   if (metric === "CLS") return new Intl.NumberFormat(locale, { maximumFractionDigits: 3 }).format(value);
   return new Intl.NumberFormat(locale, { style: "unit", unit: "millisecond", maximumFractionDigits: 0 }).format(value);
 }
 
-function createWindowCell(document, metric, summary) {
+function createWindowCell(document          , metric        , summary                                  )                       {
   const cell = document.createElement("td");
-  if (!summary || summary.p75 === null || summary.p75 === undefined || !BAND_KEYS[summary.band]) {
+  if (!summary || summary.p75 === null || summary.p75 === undefined || !bandKey(summary.band)) {
     cell.className = "health-cell health-none";
     cell.textContent = t("desk.health.noData");
     return cell;
@@ -51,7 +56,7 @@ function createWindowCell(document, metric, summary) {
   value.textContent = formatValue(metric, summary.p75);
   const band = document.createElement("span");
   band.className = "health-band";
-  band.textContent = t(BAND_KEYS[summary.band]);
+  band.textContent = t(bandKey(summary.band) ?? "");
   const samples = document.createElement("span");
   samples.className = "health-samples muted";
   samples.textContent = t("desk.health.samples", { count: Number(summary.count || 0).toLocaleString(currentLocale()) });
@@ -59,7 +64,7 @@ function createWindowCell(document, metric, summary) {
   return cell;
 }
 
-function createHealthTable(document, rows) {
+function createHealthTable(document          , rows                      )                   {
   const table = document.createElement("table");
   table.className = "visits-table health-table";
   const caption = document.createElement("caption");
@@ -89,11 +94,11 @@ function createHealthTable(document, rows) {
   return table;
 }
 
-export function createSiteHealthPanel(data, document) {
+export function createSiteHealthPanel(data                                                   , document          )                 {
   const panel = document.createElement("div");
   panel.className = "visits-panel health-panel";
   addText(document, panel, "p", t("desk.health.privacyNote", { days: data.retentionDays ?? 90 }), "muted");
-  const rows = Array.isArray(data.rows) ? data.rows : [];
+  const rows              = Array.isArray(data.rows) ? data.rows : [];
   if (!rows.length) {
     addText(document, panel, "p", t("desk.health.empty"), "empty-state");
     return panel;

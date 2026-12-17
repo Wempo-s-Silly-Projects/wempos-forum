@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Easter eggs (Batch M #7), behind one "Easter eggs" switch: typing the
 // Konami code anywhere outside a text field opens a Matter.js gravity toy
 // (forum-coloured balls tumbling in a box) with a fairy-dust cursor trail
@@ -29,6 +28,7 @@
 import { t } from "../i18n.ts";
 import { ensureFunStyles } from "./loader.ts";
 import { isFunOn, prefersReducedMotion } from "./settings.ts";
+import type { FunStorage } from "./settings.ts";
 
 // Mirrors constants.ts (pinned equal by tests/batch-m-fun.test.mjs).
 export const FUN_GRAVITY_BODIES_MAX = 24;
@@ -41,13 +41,32 @@ const WALL = 20;
 const BALL_COLORS = Object.freeze(["#e8a33d", "#5b8def", "#e25d7a", "#4fb39a", "#9a6fd8"]);
 const ESCAPE = "Escape";
 
-const isTypingTarget = (target) => {
-  const tag = String(target?.tagName ?? "").toUpperCase();
-  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target?.isContentEditable === true;
+export interface EggsEnv {
+  readonly doc: Document;
+  readonly win?: typeof globalThis;
+  readonly storage?: FunStorage | null;
+  readonly load: (name: string) => Promise<unknown>;
+  readonly start?: () => unknown;
+}
+interface MatterLib {
+  Bodies: { rectangle(...args: unknown[]): unknown; circle(...args: unknown[]): unknown };
+  Composite: { add(world: unknown, bodies: unknown[]): void; clear(world: unknown, keepStatic: boolean): void };
+  Engine: { create(): { world: unknown }; clear(engine: unknown): void };
+  Render: { create(options: unknown): unknown; run(render: unknown): void; stop(render: unknown): void };
+  Runner: { create(): unknown; run(runner: unknown, engine: unknown): void; stop(runner: unknown): void };
+}
+interface CursorEffectsLib {
+  fairyDustCursor(options: { colors: readonly string[] }): { destroy?: () => void } | null | undefined;
+}
+
+const isTypingTarget = (target: EventTarget | null): boolean => {
+  const node = target as { tagName?: unknown; isContentEditable?: unknown } | null;
+  const tag = String(node?.tagName ?? "").toUpperCase();
+  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || node?.isContentEditable === true;
 };
 
 // A matcher fed one key at a time; true when the last keys spell KONAMI.
-export function konamiMatcher() {
+export function konamiMatcher(): (key: string) => boolean {
   let position = 0;
   return (key) => {
     const expected = KONAMI[position];
@@ -60,7 +79,7 @@ export function konamiMatcher() {
   };
 }
 
-function createToyOverlay(doc) {
+function createToyOverlay(doc: Document): { overlay: HTMLElement; canvas: HTMLCanvasElement; close: HTMLButtonElement } {
   const overlay = doc.createElement("section");
   overlay.className = "fun-toy";
   overlay.setAttribute("aria-label", t("fun.toyTitle"));
@@ -77,7 +96,7 @@ function createToyOverlay(doc) {
   return { overlay, canvas, close };
 }
 
-function buildWorld(Matter, canvas) {
+function buildWorld(Matter: MatterLib, canvas: HTMLCanvasElement): () => void {
   const { Bodies, Composite, Engine, Render, Runner } = Matter;
   const engine = Engine.create();
   const render = Render.create({
@@ -106,16 +125,16 @@ function buildWorld(Matter, canvas) {
 }
 
 // Opens the toy; resolves to a stop() that removes every trace.
-export async function startParty(env) {
+export async function startParty(env: EggsEnv): Promise<() => void> {
   const { doc } = env;
   const [Matter, cursorEffects] = await Promise.all([env.load("matter"), env.load("cursorEffects")]);
   ensureFunStyles(doc);
   const { overlay, canvas, close } = createToyOverlay(doc);
   doc.body.append(overlay);
-  const stopWorld = buildWorld(Matter, canvas);
-  const trail = cursorEffects.fairyDustCursor({ colors: BALL_COLORS });
+  const stopWorld = buildWorld(Matter as MatterLib, canvas);
+  const trail = (cursorEffects as CursorEffectsLib).fairyDustCursor({ colors: BALL_COLORS });
   let stopped = false;
-  const onKey = (event) => { if (event.key === ESCAPE) stop(); };
+  const onKey = (event: KeyboardEvent) => { if (event.key === ESCAPE) stop(); };
   function stop() {
     if (stopped) return;
     stopped = true;
@@ -131,11 +150,11 @@ export async function startParty(env) {
 }
 
 // Installs the one Konami listener; returns its remover.
-export function installEasterEggs(env) {
+export function installEasterEggs(env: EggsEnv): () => void {
   const matches = konamiMatcher();
-  let running = null;
+  let running: Promise<unknown> | null = null;
   const start = env.start ?? (() => startParty(env));
-  const onKey = (event) => {
+  const onKey = (event: KeyboardEvent) => {
     if (isTypingTarget(event.target) || typeof event.key !== "string") return;
     if (!matches(event.key) || running || env.doc.body?.querySelector?.(".fun-toy")) return;
     if (!isFunOn("easterEggs", env.storage) || prefersReducedMotion(env.win)) return;

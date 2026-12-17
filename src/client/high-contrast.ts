@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // High contrast (wave 5.27 F2): Auto / On / Off, stored in this browser only
 // like the reader text size. Auto follows the device's
 // "(prefers-contrast: more)"; On forces it; Off turns it off even when the
@@ -29,7 +28,11 @@
 import { t } from "./i18n.ts";
 
 export const CONTRAST_STORAGE_KEY = "forum-contrast";
-export const CONTRAST_MODES = Object.freeze(["auto", "on", "off"]);
+export type ContrastMode = "auto" | "on" | "off";
+type ContrastStorage = Pick<Storage, "getItem" | "setItem"> | null | undefined;
+type MediaWin = Pick<Window, "matchMedia"> | null | undefined;
+export const CONTRAST_MODES: readonly ContrastMode[] = Object.freeze(["auto", "on", "off"] as const);
+const isContrastMode = (value: unknown): value is ContrastMode => CONTRAST_MODES.some((mode) => mode === value);
 export const HIGH_CONTRAST_CLASS = "high-contrast";
 const MORE_CONTRAST_QUERY = "(prefers-contrast: more)"; // i18n-ignore
 const LABEL_KEYS = Object.freeze({
@@ -39,9 +42,9 @@ const LABEL_KEYS = Object.freeze({
 });
 const PICKER_ID = "contrast-pref";
 
-export const normalizeContrast = (value) => (CONTRAST_MODES.includes(value) ? value : "auto");
+export const normalizeContrast = (value: unknown): ContrastMode => (isContrastMode(value) ? value : "auto");
 
-export function readContrast(storage) {
+export function readContrast(storage: ContrastStorage): ContrastMode {
   try {
     return normalizeContrast(storage?.getItem(CONTRAST_STORAGE_KEY) ?? null);
   } catch {
@@ -49,7 +52,7 @@ export function readContrast(storage) {
   }
 }
 
-export function prefersMoreContrast(win) {
+export function prefersMoreContrast(win: MediaWin): boolean {
   try {
     return Boolean(win?.matchMedia?.(MORE_CONTRAST_QUERY)?.matches);
   } catch {
@@ -57,20 +60,20 @@ export function prefersMoreContrast(win) {
   }
 }
 
-export function isHighContrast(mode, win) {
+export function isHighContrast(mode: unknown, win: MediaWin): boolean {
   const normalized = normalizeContrast(mode);
   if (normalized === "on") return true;
   if (normalized === "off") return false;
   return prefersMoreContrast(win);
 }
 
-export function applyContrast(doc, mode, win) {
+export function applyContrast(doc: Document, mode: unknown, win: MediaWin): void {
   const root = doc.documentElement;
   root.dataset.contrast = normalizeContrast(mode);
   root.classList.toggle(HIGH_CONTRAST_CLASS, isHighContrast(mode, win));
 }
 
-export function createContrastPicker(doc, storage, win) {
+export function createContrastPicker(doc: Document, storage: ContrastStorage, win: MediaWin): HTMLLabelElement {
   const wrapper = doc.createElement("label");
   wrapper.className = "contrast-pref";
   wrapper.setAttribute("for", PICKER_ID);
