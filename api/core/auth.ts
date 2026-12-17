@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // v4.0 core leaf: session and identity machinery — cookie sessions (only
 // SHA-256 token hashes are stored), CSRF + same-origin enforcement, the
 // role gates, active-ban and banned-network checks, and the keyed IP hash.
@@ -31,6 +30,50 @@ import { HttpError } from "./http.ts";
 import { publicRole } from "./roles.ts";
 
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30;
+
+// PASSWORD_PEPPER is a secret, so the generated Env doesn't list it.
+type IpHashEnv = Readonly<Partial<Env>> & { readonly PASSWORD_PEPPER?: string | undefined };
+export type AuthEnv = Pick<Env, "FORUM_DB"> & IpHashEnv;
+
+export interface SessionUser {
+  id: number;
+  username: string;
+  role: string;
+  bio: string;
+  avatarStatus: string | null;
+  avatarUrl: string | null;
+  totpEnabled: boolean;
+  joinedAt: string | null;
+}
+export interface Session {
+  tokenHash: string;
+  csrfToken: string;
+  expiresAt: number;
+  user: SessionUser | null;
+}
+export type SignedInSession = Session & { user: SessionUser };
+
+// The readSession SELECT, column for column (users columns are NULL when the
+// session is a guest's: LEFT JOIN).
+interface SessionRow {
+  token_hash: string;
+  user_id: number | null;
+  csrf_token: string;
+  expires_at: number;
+  username: string | null;
+  role: string | null;
+  bio: string | null;
+  avatar_status: string | null;
+  avatar_mime: string | null;
+  avatar_updated_at: number | null;
+  avatar_version: number | null;
+  totp_enabled: number | null;
+  created_at: number | null;
+}
+
+function hasUser(session: Session): session is SignedInSession {
+  return Boolean(session.user);
+}
 
 // IP bans (v3.1): the caller's network identity. CF-Connecting-IP is the
 // visitor IP behind Cloudflare; it is NEVER stored raw — the hash is keyed
@@ -45,11 +88,11 @@ const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30;
 // existing IPv4 rows keep matching. Unparseable input folds to "unknown".
 const IPV6_BAN_PREFIX_HEXTETS = 4; // 4 × 16 bits = /64
 
-function rawRequestIp(request) {
+function rawRequestIp(request: Request): string {
   return request.headers.get("CF-Connecting-IP") || "unknown";
 }
 
-export function networkKey(rawIp) {
+export function networkKey(rawIp: string): string {
   if (!ipaddr.isValid(rawIp)) return "unknown";
   const address = ipaddr.process(rawIp); // folds ::ffff:a.b.c.d to IPv4
   if (address.kind() === "ipv4") return address.toString();
@@ -57,22 +100,22 @@ export function networkKey(rawIp) {
   return "v6/64:" + prefix;
 }
 
-export async function requestIpHash(request, env) {
+export async function requestIpHash(request: Request, env: IpHashEnv): Promise<string> {
   return hashIpKey(networkKey(rawRequestIp(request)), env);
 }
 
 // Ban-gate lookup set: the network-key hash plus, during the v5.74.1
 // transition, the legacy full-address hash so pre-v5.74.1 IPv6 ban rows keep
 // refusing. Deduped (IPv4 keys equal their legacy form).
-export async function requestIpHashCandidates(request, env) {
+export async function requestIpHashCandidates(request: Request, env: IpHashEnv): Promise<string[]> {
   const raw = rawRequestIp(request);
   const keys = [...new Set([networkKey(raw), raw])];
   return Promise.all(keys.map((key) => hashIpKey(key, env)));
 }
 
-async function hashIpKey(key, env) {
+async function hashIpKey(key: string, env: IpHashEnv): Promise<string> {
   const data = new TextEncoder().encode("wempo-forum-ip:" + key);
-  let digest;
+  let digest: ArrayBuffer;
   if (env.PASSWORD_PEPPER) {
     const key = await crypto.subtle.importKey(
       "raw", new TextEncoder().encode(env.PASSWORD_PEPPER),
@@ -87,7 +130,7 @@ async function hashIpKey(key, env) {
 
 // Session creation from a banned network is refused — the ban-evasion teeth.
 // Checked BEFORE credential verification so the response carries no oracle.
-export async function assertNetworkNotBanned(request, env) {
+export async function assertNetworkNotBanned(request: Request, env: AuthEnv): Promise<void> {
   const ipHashes = await requestIpHashCandidates(request, env);
   // Join bans for the ACTIVE predicate: an expired or revoked ban clears its
   // own rows on unban/appeal-approval, but the join keeps the gate correct
@@ -106,11 +149,11 @@ export async function assertNetworkNotBanned(request, env) {
 // unconditional (the prefix contract requires Secure; browsers treat
 // http://localhost as trustworthy, so the wrangler dev flow survives). The
 // request parameter stays for caller-shape stability.
-function setCookie(request, token, maxAge = SESSION_TTL_SECONDS) {
+function setCookie(request: Request, token: string, maxAge: number = SESSION_TTL_SECONDS): string {
   return sessionCookie("__Host-wempo_session", token, maxAge);
 }
 
-export async function readSession(request, env) {
+export async function readSession(request: Request, env: Pick<Env, "FORUM_DB">): Promise<Session | null> {
   // Only the __Host- cookie counts. The old bare wempo_session fallback is
   // gone (security audit 2026-12-17): a sibling subdomain can set a bare
   // cookie, so honouring it let one plant a session (login CSRF). __Host-
@@ -124,15 +167,15 @@ export async function readSession(request, env) {
       "u.totp_enabled, u.created_at " +
       "FROM sessions s LEFT JOIN users u ON u.id = s.user_id " +
       "WHERE s.token_hash = ? AND s.expires_at > ? LIMIT 1",
-  ).bind(tokenHash, nowSeconds()).first();
+  ).bind(tokenHash, nowSeconds()).first<SessionRow>();
   if (!row) return null;
 
-  let user = null;
+  let user: SessionUser | null = null;
   if (row.user_id !== null && row.username !== null) {
     user = {
       id: Number(row.user_id),
       username: row.username,
-      role: publicRole(row.role),
+      role: publicRole(row.role ?? ""),
       bio: row.bio || "",
       avatarStatus: row.avatar_status || null,
       avatarUrl: row.avatar_mime ? "/api/avatars/" + row.user_id + "?v=" + row.avatar_version : null,
@@ -148,7 +191,13 @@ export async function readSession(request, env) {
   return { tokenHash: row.token_hash, csrfToken: row.csrf_token, expiresAt: Number(row.expires_at), user };
 }
 
-export async function createSession(request, env, userId = null, oldTokenHash = null, requireUnbanned = false) {
+export async function createSession(
+  request: Request,
+  env: AuthEnv,
+  userId: number | string | null = null,
+  oldTokenHash: string | null = null,
+  requireUnbanned: boolean = false,
+): Promise<{ tokenHash: string; csrfToken: string; setCookie: string } | null> {
   // IP bans (v3.1): remember which network each member signed in from —
   // keyed hash only, best-effort (a tracking failure never blocks sign-in).
   if (userId !== null) {
@@ -172,7 +221,7 @@ export async function createSession(request, env, userId = null, oldTokenHash = 
   // conditional on that guest row still existing. D1 serializes batches, so
   // two tabs racing login/SSO/TOTP cannot both rotate the same guest cookie.
   // The loser gets 409 rather than a second Set-Cookie overwriting the winner.
-  let insert;
+  let insert: D1PreparedStatement;
   if (oldTokenHash) {
     const guestPredicate =
       "EXISTS (SELECT 1 FROM sessions WHERE token_hash = ? AND user_id IS NULL AND expires_at > ?)";
@@ -226,7 +275,7 @@ export async function createSession(request, env, userId = null, oldTokenHash = 
 // routes (the Accounts relay, MCP) never call this.
 const ALLOWED_FETCH_SITES = new Set(["same-origin", "none"]);
 
-export function assertSameOrigin(request) {
+export function assertSameOrigin(request: Request): void {
   const fetchSite = request.headers.get("Sec-Fetch-Site");
   if (fetchSite !== null && !ALLOWED_FETCH_SITES.has(fetchSite.trim().toLowerCase())) {
     throw new HttpError(403, "this request got blocked because we couldn't check where it came from. reload the page and try again.");
@@ -238,7 +287,7 @@ export function assertSameOrigin(request) {
   }
 }
 
-export async function requireCsrf(request, env) {
+export async function requireCsrf(request: Request, env: Pick<Env, "FORUM_DB">): Promise<Session> {
   assertSameOrigin(request);
   const session = await readSession(request, env);
   if (!session) throw new HttpError(401, "your session ran out. reload the page and sign in again.");
@@ -249,15 +298,15 @@ export async function requireCsrf(request, env) {
   return session;
 }
 
-export async function requireUser(request, env) {
+export async function requireUser(request: Request, env: Pick<Env, "FORUM_DB">): Promise<SignedInSession> {
   const session = await requireCsrf(request, env);
-  if (!session.user) throw new HttpError(401, "sign in to do that!");
+  if (!hasUser(session)) throw new HttpError(401, "sign in to do that!");
   return session;
 }
 
-export async function requireSignedInRead(request, env) {
+export async function requireSignedInRead(request: Request, env: Pick<Env, "FORUM_DB">): Promise<SignedInSession> {
   const session = await readSession(request, env);
-  if (!session || !session.user) throw new HttpError(401, "sign in to do that!");
+  if (!session || !hasUser(session)) throw new HttpError(401, "sign in to do that!");
   return session;
 }
 
@@ -268,7 +317,9 @@ export async function requireSignedInRead(request, env) {
 // through requireUser (same-origin + CSRF); read-only requests skip that.
 // Roles are read at request time, so demotions take effect on the next
 // readSession without any session invalidation.
-export async function requireStaff(request, env, mutating = true) {
+export async function requireStaff(
+  request: Request, env: Pick<Env, "FORUM_DB">, mutating: boolean = true,
+): Promise<SignedInSession> {
   const session = mutating
     ? await requireUser(request, env)
     : await requireSignedInRead(request, env);
@@ -279,7 +330,9 @@ export async function requireStaff(request, env, mutating = true) {
 }
 
 // Strictly owner-only gate (promote/demote, first-owner-style operations).
-export async function requireAdmin(request, env, mutating = true) {
+export async function requireAdmin(
+  request: Request, env: Pick<Env, "FORUM_DB">, mutating: boolean = true,
+): Promise<SignedInSession> {
   const session = mutating
     ? await requireUser(request, env)
     : await requireSignedInRead(request, env);
@@ -287,7 +340,7 @@ export async function requireAdmin(request, env, mutating = true) {
   return session;
 }
 
-export async function assertNotBanned(env, userId) {
+export async function assertNotBanned(env: Pick<Env, "FORUM_DB">, userId: number | string): Promise<void> {
   const activeBan = await env.FORUM_DB.prepare(
     "SELECT id FROM bans WHERE user_id = ? AND revoked_at IS NULL " +
       "AND (expires_at IS NULL OR expires_at > ?) LIMIT 1",
@@ -303,7 +356,7 @@ export async function assertNotBanned(env, userId) {
 export const WARNING_UNACKNOWLEDGED_MESSAGE =
   "you've got a warning to read first. open it and tap \"i understand\" to keep posting.";
 
-export async function assertNoUnackedWarning(env, userId) {
+export async function assertNoUnackedWarning(env: Pick<Env, "FORUM_DB">, userId: number | string): Promise<void> {
   const warning = await env.FORUM_DB.prepare(
     "SELECT public_id FROM mod_cases WHERE user_id = ? AND outcome = 'warning' AND status = 'active' " +
       "AND acknowledged_at IS NULL LIMIT 1",
@@ -312,7 +365,7 @@ export async function assertNoUnackedWarning(env, userId) {
 }
 
 // The publishing gate: not banned AND no unread warning.
-export async function assertCanPublish(env, userId) {
+export async function assertCanPublish(env: Pick<Env, "FORUM_DB">, userId: number | string): Promise<void> {
   await assertNotBanned(env, userId);
   await assertNoUnackedWarning(env, userId);
 }
