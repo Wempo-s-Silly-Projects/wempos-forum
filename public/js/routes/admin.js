@@ -63,6 +63,7 @@ import { createCasesPanel, createReleaseHoldsForm } from "../desk/cases.js";
 import { threadLockPath } from "../thread-lock.js";
 import { askPinOptions, pinOptionsOn } from "../pin-options.js";
 import { focusPageHeading } from "../focus-utils.js";
+import { planNoticeEdit } from "../post-notices.js";
 
 // The desk (v4.2 redesign): /admin is a section-routed panel — a sidebar rail
 // of dedicated pages (each loading exactly one desk payload) plus a dashboard
@@ -680,6 +681,17 @@ export const ACTIONS = {
       await api("/api/admin/threads/" + button.dataset.postId + "/unlist", { method: "DELETE" });
       await state.renderRoute(state.activeRoute);
       setMessage(t("unlist.relisted"));
+    },
+    // Post notices (A9, opt-in): write, change or clear (empty answer) the
+    // custom notice on any post; the server re-checks staff.
+    "post-notice-edit": async (button) => {
+      const current = button.dataset.noticeText || "";
+      const next = planNoticeEdit(current, window.prompt(t("postNotices.prompt"), current));
+      if (next === null) return;
+      const path = "/api/admin/post-notices/" + button.dataset.postId;
+      await api(path, next ? { method: "PUT", body: { text: next } } : { method: "DELETE" });
+      await state.renderRoute(state.activeRoute);
+      setMessage(t(next ? "postNotices.saved" : "postNotices.cleared"));
     },
     "thread-unlock": async (button) => {
       await api(threadLockPath(button.dataset.postId), { method: "DELETE" });

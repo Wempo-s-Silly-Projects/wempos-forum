@@ -50,6 +50,7 @@ import { addPreviewButtons } from "./link-preview.js";
 import { installLinkGuard } from "./link-safety.js";
 import { BANNER_MODULE, bannerPostId } from "./banner.js";
 import { siteModuleOptedIn } from "./site-modules.js";
+import { createPostNotice, createPostNoticeButton, postNoticesOn } from "./post-notices.js";
 import { createPinClearButton } from "./pin-options.js";
 import { createFeaturedLinkButton, createFeaturedLinkChip } from "./featured-link.js";
 import { cakedayOn, createCakedayBadge } from "./cakeday.js";
@@ -470,6 +471,9 @@ export const createPostCard = (post, document, currentUser = null) => {
       post.suggestionStatus === "resolved" ? t("render.resolved") : t("render.declined")));
   }
   article.append(header);
+  // Post notices (A9, opt-in): the server only sends one this viewer may see.
+  const notice = createPostNotice(document, post);
+  if (notice) article.append(notice);
 
   // Wave 32: long bodies fold on feed cards only (the feed decorates its
   // cards with latestReplies; the thread page never does).
@@ -595,6 +599,10 @@ export const createPostCard = (post, document, currentUser = null) => {
     report.setAttribute("title", reportLabel);
     report.append(createIcon(document, "flag"));
     actions.append(report);
+  }
+  // Post notice control (A9, opt-in): staff, any post; the server re-checks.
+  if (currentUser && (currentUser.role === "owner" || currentUser.role === "admin") && postNoticesOn(document)) {
+    actions.append(createPostNoticeButton(document, post));
   }
   // Edit affordance (v2.4): author-only by session identity. The renderer sees
   // the session user object (app.js passes session.user), so the id comparison

@@ -56,6 +56,7 @@ import { syncSearchPosts } from "./search-index.mjs";
 import { scheduleWemposClaude } from "./wemposclaude.mjs";
 import { scheduleWemposClaudeAutoModReview } from "./automod.mjs";
 import { scheduleScreenPost } from "./screened-urls.mjs";
+import { attachPostNotices, scheduleAutoNotice } from "./post-notices.mjs";
 import { assertSlowModeAllows, withSlowModeGuard } from "./admin-tools.mjs";
 import { assertThreadUnlocked } from "./thread-locks.mjs";
 
@@ -93,6 +94,7 @@ export async function handleRepliesReadRoute(request, env, url, path, method) {
         viewer,
       })
       : page.replies;
+    await attachPostNotices(env, viewer, replies);
     return json({ replies, nextBefore: page.nextBefore });
   }
   return null;
@@ -255,6 +257,7 @@ export async function handleReplyCreateRoute(request, env, url, path, method) {
     scheduleWemposClaude(env, request, { kind: "post", id: replyId, body: message });
     scheduleWemposClaudeAutoModReview(env, request, { kind: "post", id: replyId });
     scheduleScreenPost(env, request, { postId: replyId, body: message });
+    await scheduleAutoNotice(env, request, { postId: replyId, authorId: session.user.id });
     return json({ id: replyId }, 201);
   }
   return null;

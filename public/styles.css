@@ -5139,6 +5139,8 @@ form[data-form] .form-field textarea[name="body"] {
 .permalinks-list { list-style: none; padding: 0; margin: 0.4rem 0 0; }
 .permalinks-list li { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; overflow-wrap: anywhere; }
 .screened-urls-recent { flex-basis: 100%; margin: 0.2rem 0 0; padding-inline-start: 1.1rem; font-size: 0.9em; }
+/* Post notices (A9, opt-in): a quiet note above the body. */
+.post-notice { margin: 0.4rem 0; padding: 0.35rem 0.6rem; border-inline-start: 0.2rem solid var(--coral); font-size: 0.92em; }
 .invite-codes-field { display: flex; flex-direction: column; gap: 0.2rem; }
 .invite-codes-field input { width: 5rem; }
 .invite-codes-fresh { overflow-wrap: anywhere; }

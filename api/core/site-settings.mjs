@@ -231,6 +231,18 @@ export const SETTINGS = Object.freeze([
     key: "faq_url", category: "basic", type: SETTING_TYPES.STRING, format: "url", default: "", maxLength: 500,
     labelKey: "siteSettings.label.faqUrl", descriptionKey: "siteSettings.desc.faqUrl", public: true,
   }),
+  // Discourse old_post_notice_days / returning_users_days (A9, the
+  // post-notices module): automatic notices stop showing on posts older
+  // than old_post_notice_days; returning_users_days is the gap that makes
+  // a post a "returning member" one (0 = never). Discourse's names/defaults.
+  setting({
+    key: "old_post_notice_days", category: "posting", type: SETTING_TYPES.INT, default: 14, min: 0, max: 36500,
+    labelKey: "siteSettings.label.oldPostNoticeDays", descriptionKey: "siteSettings.desc.oldPostNoticeDays",
+  }),
+  setting({
+    key: "returning_users_days", category: "posting", type: SETTING_TYPES.INT, default: 120, min: 0, max: 36500,
+    labelKey: "siteSettings.label.returningUsersDays", descriptionKey: "siteSettings.desc.returningUsersDays",
+  }),
   // Discourse reviewable_claiming (F8): how report claiming works on the
   // desk queue. disabled = no claim buttons and claims refused; optional =
   // claim if you like (this forum's behaviour since v5.43, so it's the

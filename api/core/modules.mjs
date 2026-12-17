@@ -245,6 +245,15 @@ export const MODULES = Object.freeze([
     descriptionKey: "modules.desc.screenedUrls", default: MODULE_OFF,
     paths: Object.freeze(["/api/admin/screened-urls"]),
   }),
+  // Post notices (Discourse-parity A9): "first post" / "returning member"
+  // notices on new posts, plus admin-written notices on any post
+  // (api/post-notices.mjs). The client gets the switch for the admin
+  // notice button. Off by default.
+  entry({
+    id: "post-notices", category: "posting", labelKey: "modules.label.postNotices",
+    descriptionKey: "modules.desc.postNotices", default: MODULE_OFF, client: true, optIn: true,
+    paths: Object.freeze(["/api/admin/post-notices/"]),
+  }),
   // Composer nudges (Discourse-parity A25, Discourse's composer messages):
   // "get a room", "don't feed the trolls" and "dominating the conversation"
   // hints above the reply box (api/composer-messages.mjs). Off by default.

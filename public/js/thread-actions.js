@@ -40,7 +40,7 @@ const CHIP_CLASSES = Object.freeze(["view-count", "reply-count"]);
 const FOLLOWING_CLASSES = Object.freeze(["subscribe-toggle", "thread-mute-toggle", "bookmark-toggle"]);
 const STAFF_ACTIONS = Object.freeze(new Set([
   "thread-pin", "thread-unpin", "thread-lock", "thread-unlock", "suggestion-status",
-  "banner-set", "banner-clear", "thread-unlist", "thread-relist",
+  "banner-set", "banner-clear", "thread-unlist", "thread-relist", "post-notice-edit",
 ]));
 
 // Paired toggles: after Pin the same slot reads Unpin (L5 focus follows it).

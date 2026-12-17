@@ -30,6 +30,7 @@
 // attachmentRowsForView — and hosting it in the reply-write module would
 // need a second, reversed seam; resolved at implementation, recorded in the
 // plan-2 ledger). This keeps the posts-feed → replies edge one-directional.
+import { attachPostNotices } from "./post-notices.mjs";
 import { attachmentRowsForView } from "./attachments.mjs";
 import { bookmarkFlagForViewer, withBookmarkFlags } from "./bookmarks.mjs";
 import { subscriberFlagForViewer, withSubscriptionFlags } from "./subscriptions.mjs";
@@ -606,6 +607,8 @@ export async function handlePostDetailRoute(request, env, url, path, method, ctx
     if (flags.viewerBookmarked !== undefined) post.viewerBookmarked = flags.viewerBookmarked;
     if (flags.viewerMuted !== undefined) post.viewerMuted = flags.viewerMuted;
     if (flags.poll) post.poll = flags.poll;
+    // Post notices (A9): the post and its replies, one bounded read.
+    await attachPostNotices(env, viewer, [post, ...(post.replies || [])]);
     return json(post);
   }
   return null;
