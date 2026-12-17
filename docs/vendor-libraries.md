@@ -109,7 +109,7 @@ committed or deployed. (`pnpm vendor:fetch` runs it on its own.)
 |---|---|---|---|
 | [@floating-ui/core](https://www.jsdelivr.com/package/npm/@floating-ui/core?version=1.8.0) | 1.8.0 | MIT | `floating-ui.core.umd.min.js` |
 | [@floating-ui/dom](https://www.jsdelivr.com/package/npm/@floating-ui/dom?version=1.8.0) | 1.8.0 | MIT | `floating-ui.dom.umd.min.js` |
-| [@formkit/auto-animate](https://www.jsdelivr.com/package/npm/@formkit/auto-animate?version=0.10.3) | 0.10.3 | MIT | `auto-animate.js` |
+| [@formkit/auto-animate](https://www.jsdelivr.com/package/npm/@formkit/auto-animate?version=0.11.0) | 0.11.0 | MIT | `auto-animate.js` |
 | [@google/model-viewer](https://www.jsdelivr.com/package/npm/@google/model-viewer?version=4.4.0) | 4.4.0 | Apache-2.0 AND BSD-3-Clause AND MIT | `model-viewer.min.js` |
 | [@melloware/coloris](https://www.jsdelivr.com/package/npm/@melloware/coloris?version=0.26.0) | 0.26.0 | MIT | `coloris.min.css` |
 | [@melloware/coloris](https://www.jsdelivr.com/package/npm/@melloware/coloris?version=0.26.0) | 0.26.0 | MIT | `coloris.min.js` |

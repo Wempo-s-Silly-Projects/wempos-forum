@@ -59,7 +59,7 @@ export const SELF_HOSTED_VENDOR = Object.freeze(["core-js.js", "plyr.svg", "pris
 
 export const VENDOR_PINS = Object.freeze([
   ["ansi_up.js", "ansi_up@6.0.6/ansi_up.js", "sha384-UqO5igYqtn31vMYkehbRHvHt4IjXnVP23CXozLpc755+milvKv//67GdhmweFyEF", "MIT"],
-  ["auto-animate.js", "@formkit/auto-animate@0.10.3/index.mjs", "sha384-BN/oIso+vBcAV/YFcFCaiAtmVR/uB9CuPP+rPJvk5IU+R0DoSguzjKr0Nbk2mbEN", "MIT"],
+  ["auto-animate.js", "@formkit/auto-animate@0.11.0/index.mjs", "sha384-lgp4h2GMw5FR5Pd6sQ5U0Hr8yoOeb8YcjTwYdvLZFQ2lRR5OvKCA1UBkHR88Ysj6", "MIT"],
   ["bidi.js", "bidi-js@1.1.0/dist/bidi.mjs", "sha384-r5TNx/2kBQ5P5Kxri6VzIW2NzcH0dpMpFaU4g6OVZj8fWNja7SXBrkpiTePFdVpO", "MIT"],
   ["browser-image-compression.mjs", "browser-image-compression@2.0.2/dist/browser-image-compression.mjs", "sha384-V6+Yi25UbnX320LeJ7icQIu8QiRj5Nh89e3MlSW/6G/HFIAfhyLEOOy12dlXsUq/", "MIT"],
   ["canvas-txt.js", "canvas-txt@5.0.2/dist/index.js", "sha384-7Tmlu7teD2zOFbvDHIUez50umB1ZFMOpac774xM//rIN1/rdnIevGigiQQoBEhtF", "MIT"],

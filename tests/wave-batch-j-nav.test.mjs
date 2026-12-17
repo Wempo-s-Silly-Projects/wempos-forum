@@ -58,7 +58,7 @@ const VENDOR = Object.freeze({
   "nprogress.js": ["6b9611076ec2701c0115c4f9105fdfdc4e2fcc8ab21eb491f3bf27b1e358c3ae", "Rico Sta. Cruz"],
   "floating-ui.core.umd.min.js": ["65940d866a6b6d831394a4bbed99ed0a39330bac98b643386d9a2f87a1a1d5da", "Floating UI contributors"],
   "floating-ui.dom.umd.min.js": ["61a46f943c4e99379eaf073447811aec7e8b8f120d2f646316e01b7694bc90a3", "Floating UI contributors"],
-  "auto-animate.js": ["41024903a09f83f932e0eeabb99d35f84672a639b96908683ec918e95cef0c5e", "FormKit Inc."],
+  "auto-animate.js": ["57dd68037ee8c10178a9ba71e534a45ccce1c81ab4c61545a48283803d9f73e8", "FormKit Inc."],
   "tablesort.min.js": ["76ff3402ae0ec0020d2e1473244bbc990f06b731360e9383da376e64e08d229f", "Tristen Brown"],
   "tablesort.number.min.js": ["95337b98c23049d07abb41fcac5d374e46efcb3cd65f116b703003f3b8aa2d73", "Tristen Brown"],
   "countUp.js": ["eedb44a852b00d53064b187f0dff231dc16714d83740e082773dca61460ac46b", "Jamie Perkins"],
@@ -276,6 +276,24 @@ test("AutoAnimate runs once per reply list, poll and notification list; never un
   fresh.append(list);
   animateLists(fresh, { autoAnimate: (node) => none.push(node), win: noMotion });
   assert.deepEqual(none, []);
+});
+
+test("auto-animate: our options never override reduced motion, and the vendored build never moves focus", () => {
+  const options = [];
+  const root = new FakeNode("main");
+  const list = new FakeNode("div");
+  list.className = "replies-list";
+  root.append(list);
+  animateLists(root, { autoAnimate: (_node, config) => options.push(config), win: motionOk });
+  assert.equal(options.length, 1);
+  assert.equal(options[0].disrespectUserMotionPreference, undefined);
+  const source = read("public/js/vendor/auto-animate.js");
+  // Its own second gate: a reduce preference leaves the parent unanimated.
+  assert.match(source, /matchMedia\("\(prefers-reduced-motion: reduce\)"\)/);
+  assert.match(source, /!config\.disrespectUserMotionPreference/);
+  // Fast add/remove only compensates window scroll for the leaving element;
+  // nothing in it focuses or scrolls an element into view.
+  assert.doesNotMatch(source, /\.focus\(|scrollIntoView|\.blur\(/);
 });
 
 // ---------------------------------------------------------------- tables
