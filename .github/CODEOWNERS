@@ -1,0 +1,27 @@
+# Code owners (https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners).
+# Changes to these paths ask Wempo for review: they decide what runs in CI,
+# what gets installed, what ships and what touches the database.
+
+# CI and GitHub settings files
+/.github/                       @ItsWempo
+
+# Package manager and supply-chain config
+/package.json                   @ItsWempo
+/pnpm-lock.yaml                 @ItsWempo
+/pnpm-workspace.yaml            @ItsWempo
+/.pnpmfile.cjs                  @ItsWempo
+
+# Cloudflare Worker config (beta on main, production on release)
+/wrangler.toml                  @ItsWempo
+/wrangler.example.toml          @ItsWempo
+
+# Database migrations
+/migrations/                    @ItsWempo
+/migrations-search/             @ItsWempo
+
+# Deploy and release scripts (`pnpm run deploy` builds Anubis first)
+/scripts/build-anubis.mjs       @ItsWempo
+/scripts/migrate-local.mjs      @ItsWempo
+/scripts/release-notes.mjs      @ItsWempo
+/scripts/vendor-fetch.mjs       @ItsWempo
+/scripts/vendor-importmap.mjs   @ItsWempo

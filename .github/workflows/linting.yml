@@ -39,6 +39,13 @@ jobs:
       - name: pnpm install
         run: pnpm install --frozen-lockfile --config.trust-lockfile=false
 
+      - name: pnpm matches package.json packageManager
+        run: |
+          want=$(node -p "require('./package.json').packageManager.replace(/^pnpm@/, '')")
+          have=$(pnpm --version)
+          echo "packageManager pnpm@$want, running pnpm@$have"
+          test "$want" = "$have"
+
       - name: ESLint
         if: ${{ !cancelled() }}
         run: pnpm lint:js
