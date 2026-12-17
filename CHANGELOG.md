@@ -88,6 +88,129 @@ The live version is shown at <https://wempos-forum.com/api/version>.
   Your keyboard's own emoji picker still works everywhere. Its library
   (picmo) and the emoji data it loaded from jsDelivr are gone too.
 
+## [5.97.7] - 2026-12-16
+
+### Changed
+
+- The forum's text font is now Comic Neue, a free Comic Sans lookalike
+  (self-hosted, SIL OFL 1.1). Greek and Cyrillic letters Comic Neue doesn't
+  have come from Comic Relief.
+- Anything in Unicode 18.0 that your device has no font for still shows up:
+  Noto fonts cover a few historic scripts (Egyptian hieroglyphs, cuneiform,
+  Anatolian hieroglyphs, Bamum, Tangut), GNU Unifont covers most of the rest,
+  and the Unicode Last Resort font draws a labelled box for whatever is left.
+  Each piece only downloads when a page actually uses those characters.
+- Badges next to a name on a post (owner, new, you) wrap onto the next line
+  on narrow screens instead of breaking mid-word.
+
+### Added
+
+- **Settings > Appearance > Font**: **Default (Comic Neue)** or
+  **Standard**, which uses your device's own font and downloads no extra
+  fonts. Saved in this browser; **Reset appearance** puts it back to default.
+
+## [5.97.6] - 2026-12-16
+
+### Fixed
+
+- The forum went down for the rest of the day (Cloudflare error 1027) once a
+  daily crawler pushed it past the free plan's 100k requests. Static files
+  (scripts, styles, translations, icons, fonts) are now served straight from
+  Cloudflare's edge instead of through the Worker, so a page load costs a
+  handful of Worker requests instead of about 150. They keep the same
+  security headers through `public/_headers`.
+- The "new version" check now runs every 5 minutes instead of every minute,
+  skips tabs you aren't looking at, and stops once the reload banner shows.
+  Moving between pages no longer re-asks for the version (one answer is kept
+  for a minute) or the setup status (kept once setup is done).
+
+## [5.97.5] - 2026-12-16
+
+### Added
+
+- Emoji look the same everywhere now: the forum shows Twemoji (Twitter's
+  emoji art, from the maintained [ez-me fork](https://github.com/ez-me/twemoji-fork))
+  instead of whatever your device has. It covers every emoji up to Unicode
+  18.0; the brand-new ones Twemoji hasn't drawn yet (🫫 🫹 🫺 🫌 🫝 🛙 🪋 🪌 🪍)
+  are drawn in the same style by us. Flags for US states, Quebec, Catalonia,
+  Valencia and Belgian, German and Dutch regions show too. All self-hosted:
+  no outside requests. Self-hosters can set `EMOJI_SET = "system"` to keep
+  device emoji.
+- Pride flags in posts: write `:trans_flag:`, `:lesbian_flag:`,
+  `:progress_pride_flag:` and friends (39 flags from
+  [twemoji-flags](https://github.com/b3yc0d3/twemoji-flags)).
+- The footer credits the emoji and flag artwork.
+
+## [5.97.4] - 2026-12-16
+
+### Fixed
+
+- The colour picker for your profile's banner and accent colours crashed as
+  soon as it loaded, so you could only type a hex code. It opens again.
+- The home page's typing animation no longer trips the site's security
+  policy on every visit (it was blocked and logged an error).
+- Signed-out pages no longer ask the server for your messages just to find
+  out you're signed out (it showed up as a 401 error in the console).
+
+## [5.97.3] - 2026-12-16
+
+### Fixed
+
+- The CAPTCHA pass no longer breaks when your IP address changes mid-visit
+  (phones switching networks, privacy relays). It is now tied to your
+  browser instead, so a copied pass cookie only works in the same browser.
+- Right after an update, some labels (like the CAPTCHA and WempoGPT module
+  switches) showed raw keys such as `modules.label.captcha` until a reload.
+  Translations are now always checked for a fresh copy, like scripts.
+
+## [5.97.2] - 2026-12-16
+
+### Added
+
+- **WempoGPT**, an assistant that answers when it is mentioned in the public
+  Chatroom or a private DM. It ships switched off; an owner turns it on in
+  the module switches.
+- **WemposClaude** runs on the same new AI engine, and AI AutoMod can read
+  new posts, replies and chat. AI AutoMod only files reports for admins to
+  look at. It never hides, removes or bans by itself, and it has its own
+  daily cap. It also ships switched off.
+
+### Changed
+
+- The human check is called the **CAPTCHA** now, and it is stock Anubis
+  compiled to WebAssembly and run inside the forum's own Worker. The
+  separate Anubis server is no longer needed. The setting is `CAPTCHA`
+  (`anubis` or `off`) in place of `HUMAN_CHECK`.
+- The CAPTCHA runs once in front of pages and signed-out API calls. Forms
+  (sign-in, new post, reply) no longer carry their own check.
+- Deploys build Anubis first, so the build machine needs Go.
+- **Settings** opens as tabs: profile, account, security, two-factor,
+  appearance, fun stuff, notifications, people and moderation. Desktop has a
+  tab list on the left; phones get a scrolling row that keeps the open tab
+  in view. The open tab is in the address, so `/?settings=security` links
+  straight to it. The old jump list is gone.
+- Pages load faster: the first reads start before the app's code arrives,
+  the boot modules are fetched in one wave, the footer and the typed home
+  headline no longer shift the page, and a post's page reads its first post
+  alongside the forum's branding.
+
+### Removed
+
+- ALTCHA, its challenge endpoint and its vendored library. Migration
+  `0103_drop_altcha_spent` drops the table it used.
+
+### Migrations
+
+- `0099_ai_dm_replies` and `0103_drop_altcha_spent`. The numbers match the
+  development branch, so they will not run twice later.
+
+## [5.97.1] - 2026-12-16
+
+### Changed
+
+- The tips card on the home page is called **Tricks to try** now. The tips
+  aren't new anymore, so "New" came off the heading in every language.
+
 ## [5.97.0]
 
 ### Added
