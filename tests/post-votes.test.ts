@@ -18,28 +18,30 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Post voting (Discourse-parity C3, module discourse-post-voting):
 // api/post-votes.ts and the help-board vote bar in public/js/post-votes.js.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makeEnv } from "./helpers/d1.ts";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedBan, seedPost, seedUser } from "./helpers/seed.ts";
 import { MAX_VOTE_LIST, parseDirection, withinUndoWindow } from "../api/post-votes.ts";
 
 let counter = 0;
-async function person(env, role = "member") {
+async function person(env: TestEnv, role = "member") {
   counter += 1;
   const id = await seedUser(env.__sqlite, { username: "pv" + role.slice(0, 3) + counter, role });
   return { id, session: forgeSession(env.__sqlite, id) };
 }
+type Person = Awaited<ReturnType<typeof person>>;
+type VotesJson = { mine: Record<number, number>; votable: number[]; scores: Record<number, number>; own: number[] };
 const ROUTE = "/api/post-votes";
-const vote = (env, who, post, direction) =>
-  call(env, `${ROUTE}?post=${post}`, { method: "PUT", session: who?.session, body: { direction } });
-const undo = (env, who, post) => call(env, `${ROUTE}?post=${post}`, { method: "DELETE", session: who.session });
-const read = async (env, who, ids) => (await call(env, `${ROUTE}?posts=${ids.join(",")}`, { session: who?.session })).json();
-const setting = (env, admin, key, value) =>
+const vote = (env: TestEnv, who: Person | null, post: number, direction: unknown) =>
+  call(env, `${ROUTE}?post=${post}`, { method: "PUT", session: who?.session ?? null, body: { direction } });
+const undo = (env: TestEnv, who: Person, post: number) => call(env, `${ROUTE}?post=${post}`, { method: "DELETE", session: who.session });
+const read = async (env: TestEnv, who: Person | null, ids: number[]) =>
+  (await (await call(env, `${ROUTE}?posts=${ids.join(",")}`, { session: who?.session ?? null })).json()) as VotesJson;
+const setting = (env: TestEnv, admin: Person, key: string, value: unknown) =>
   call(env, "/api/admin/settings", { method: "PUT", session: admin.session, body: { key, value } });
 
 async function setup({ on = true } = {}) {
@@ -91,7 +93,7 @@ test("you can't vote on your own post", async () => {
   const { env, bob, question } = await setup();
   const response = await vote(env, bob, question, "up");
   assert.equal(response.status, 403);
-  assert.equal(env.__sqlite.prepare("SELECT COUNT(*) AS n FROM post_votes").get().n, 0);
+  assert.equal((env.__sqlite.prepare("SELECT COUNT(*) AS n FROM post_votes").get() as { n: number }).n, 0);
   assert.deepEqual((await read(env, bob, [question])).own, [question], "the page knows to skip the buttons");
 });
 
@@ -132,7 +134,7 @@ test("guests read scores but can't vote", async () => {
   await vote(env, ann, question, "up");
   assert.deepEqual(await read(env, null, [question]), { scores: { [question]: 1 }, mine: {}, votable: [question], own: [], canVote: false });
   assert.ok([401, 403].includes((await vote(env, null, question, "up")).status), "signed out");
-  assert.equal(env.__sqlite.prepare("SELECT COUNT(*) AS n FROM post_votes").get().n, 1);
+  assert.equal((env.__sqlite.prepare("SELECT COUNT(*) AS n FROM post_votes").get() as { n: number }).n, 1);
 });
 
 test("bad input is a clear 400", async () => {
@@ -149,13 +151,13 @@ test("bad input is a clear 400", async () => {
 });
 
 // ---- client: public/js/post-votes.js ----
-import { makeFakeDocument } from "./helpers/fake-dom.ts";
+import { asFake, makeFakeDocument, type FakeDocument, type FakeNode } from "./helpers/fake-dom.ts";
 import { attachPostVotes, emptyVoteState, mergeVoteState, sortRepliesByVotes } from "#client/post-votes.js";
 
-const docWith = (on) => makeFakeDocument({
-  querySelector: (selector) => (selector === 'meta[name="site-modules-on"]' && on ? { getAttribute: () => "other, discourse-post-voting" } : null),
+const docWith = (on: boolean) => makeFakeDocument({
+  querySelector: (selector: string) => (selector === 'meta[name="site-modules-on"]' && on ? { getAttribute: () => "other, discourse-post-voting" } : null),
 });
-function card(doc, id) {
+function card(doc: FakeDocument, id: number) {
   const node = doc.createElement("article");
   node.dataset.postId = String(id);
   const actions = doc.createElement("div");
@@ -163,9 +165,11 @@ function card(doc, id) {
   node.append(actions);
   return node;
 }
-const bar = (node) => node.querySelector(".post-votes");
-const score = (node) => node.querySelector(".post-vote-score").textContent;
-const ids = (list) => Array.from(list.children).map((node) => Number(node.dataset.postId));
+const bar = (node: FakeNode) => node.querySelector(".post-votes");
+const press = (node: FakeNode | null | undefined) =>
+  (node?.listeners.click?.[0] ?? assert.fail("a click listener"))({ preventDefault: () => undefined });
+const score = (node: FakeNode) => node.querySelector(".post-vote-score")?.textContent;
+const ids = (list: FakeNode) => Array.from(list.children).map((node) => Number(asFake(node).dataset.postId));
 
 test("client: mergeVoteState keeps only well-formed entries", () => {
   const state = mergeVoteState(emptyVoteState(), {
@@ -183,55 +187,56 @@ test("client: bars, own posts, vote/flip/undo requests and the sort toggle", asy
   const doc = docWith(true);
   const root = card(doc, 1);
   const list = doc.createElement("div");
-  const [a, b, c, d] = [2, 3, 4, 5].map((id) => card(doc, id));
+  const [a, b, c, d] = [2, 3, 4, 5].map((id) => card(doc, id)) as [FakeNode, FakeNode, FakeNode, FakeNode];
   list.append(a, b, c, d);
   const holder = doc.createElement("main");
   holder.append(list);
-  const calls = [];
-  const request = async (path, init) => {
+  const calls: [string, string, unknown][] = [];
+  const request = async (path: string, init?: { method?: string; body?: unknown }) => {
     calls.push([path, init?.method ?? "GET", init?.body]);
     if (!init) return { scores: { 1: 0, 2: 1, 3: 5, 5: 2 }, mine: { 3: 1 }, votable: [1, 2, 3, 5], own: [2], canVote: true };
     if (init.method === "DELETE") return { ok: true, score: 4, mine: 0 };
-    return { ok: true, score: init.body.direction === "up" ? 1 : -1, mine: init.body.direction === "up" ? 1 : -1 };
+    const direction = (init.body as { direction: string }).direction;
+    return { ok: true, score: direction === "up" ? 1 : -1, mine: direction === "up" ? 1 : -1 };
   };
-  const state = await attachPostVotes(root, list.children, list, doc, { request });
+  const state = (await attachPostVotes(root, list.children, list, doc, { request })) ?? assert.fail("a vote state");
   assert.deepEqual(calls, [["/api/post-votes?posts=1,2,3,4,5", "GET", undefined]]);
   assert.equal(bar(c), null, "not votable: no bar");
   assert.equal(a.querySelectorAll("button").length, 0, "own post: score only");
   assert.equal(score(a), "1");
-  const [up, down] = Array.from(root.querySelectorAll("button"));
+  const [up = assert.fail("an up button"), down] = Array.from(root.querySelectorAll("button"));
   assert.equal(up.getAttribute("aria-pressed"), "false");
-  up.listeners.click[0]();
+  press(up);
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.deepEqual(calls.at(-1), ["/api/post-votes?post=1", "PUT", { direction: "up" }]);
   assert.equal(score(root), "1");
-  assert.equal(root.querySelector(".post-vote-up").getAttribute("aria-pressed"), "true");
+  assert.equal(root.querySelector(".post-vote-up")?.getAttribute("aria-pressed"), "true");
   assert.ok(down);
-  b.querySelector(".post-vote-up").listeners.click[0]();
+  press(b.querySelector(".post-vote-up"));
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.deepEqual(calls.at(-1), ["/api/post-votes?post=3", "DELETE", undefined], "pressing my own vote takes it back");
   assert.equal(score(b), "4");
   assert.equal(state.mine.has(3), false);
   const toggle = holder.querySelector(".post-votes-sort");
   assert.ok(toggle, "two or more votable replies: the sort toggle");
-  toggle.listeners.click[0]();
+  press(toggle);
   assert.deepEqual(ids(list), [3, 5, 2, 4], "by score, unvotable last");
   assert.equal(toggle.getAttribute("aria-pressed"), "true");
-  toggle.listeners.click[0]();
+  press(toggle);
   assert.deepEqual(ids(list), [2, 3, 4, 5], "page order back");
 });
 
 test("client: a failed vote says so; guests get scores only; off means no reads", async () => {
   const doc = docWith(true);
   const root = card(doc, 9);
-  const failing = async (path, init) => {
+  const failing = async (path: string, init?: { method?: string; body?: unknown }) => {
     if (!init) return { scores: { 9: 2 }, mine: {}, votable: [9], own: [], canVote: true };
     throw new Error("409");
   };
   await attachPostVotes(root, [], null, doc, { request: failing });
-  root.querySelector(".post-vote-down").listeners.click[0]();
+  press(root.querySelector(".post-vote-down"));
   await new Promise((resolve) => setTimeout(resolve, 0));
-  assert.notEqual(root.querySelector(".post-votes-status").textContent, "");
+  assert.notEqual(root.querySelector(".post-votes-status")?.textContent, "");
   assert.equal(score(root), "2");
   const guest = card(doc, 9);
   await attachPostVotes(guest, [], null, doc, { request: async () => ({ scores: { 9: 2 }, votable: [9], canVote: false }) });

@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Media libraries lane (L1): is-animated decides which uploads skip the
 // canvas, exifr refuses a photo that would still leave the browser with GPS
 // coordinates, and screenfull gives the image viewer a full-screen toggle.
@@ -32,32 +31,32 @@ import { carriesLocation, isAnimatedImage, prepareImageUpload } from "#client/up
 import { vendorLicense } from "#client/vendor-cdn.js";
 
 const ROOT = new URL("../", import.meta.url);
-const read = (path) => readFileSync(new URL(path, ROOT), "utf8");
-const sha256 = (path) => createHash("sha256").update(readFileSync(new URL(path, ROOT))).digest("hex");
+const read = (path: string) => readFileSync(new URL(path, ROOT), "utf8");
+const sha256 = (path: string) => createHash("sha256").update(readFileSync(new URL(path, ROOT))).digest("hex");
 
-const concat = (...parts) => {
+const concat = (...parts: Uint8Array[]) => {
   const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
   let at = 0;
   for (const part of parts) { out.set(part, at); at += part.length; }
   return out;
 };
-const ascii = (text) => Uint8Array.from([...text].map((c) => c.charCodeAt(0)));
-const u32be = (n) => Uint8Array.from([n >>> 24, (n >>> 16) & 255, (n >>> 8) & 255, n & 255]);
-const u16be = (n) => Uint8Array.from([n >>> 8, n & 255]);
-const u16le = (n) => Uint8Array.from([n & 255, n >>> 8]);
-const u24le = (n) => Uint8Array.from([n & 255, (n >>> 8) & 255, (n >>> 16) & 255]);
-const u32le = (n) => Uint8Array.from([n & 255, (n >>> 8) & 255, (n >>> 16) & 255, n >>> 24]);
-const file = (bytes, name, type) => new File([bytes], name, { type });
+const ascii = (text: string) => Uint8Array.from([...text].map((c) => c.charCodeAt(0)));
+const u32be = (n: number) => Uint8Array.from([n >>> 24, (n >>> 16) & 255, (n >>> 8) & 255, n & 255]);
+const u16be = (n: number) => Uint8Array.from([n >>> 8, n & 255]);
+const u16le = (n: number) => Uint8Array.from([n & 255, n >>> 8]);
+const u24le = (n: number) => Uint8Array.from([n & 255, (n >>> 8) & 255, (n >>> 16) & 255]);
+const u32le = (n: number) => Uint8Array.from([n & 255, (n >>> 8) & 255, (n >>> 16) & 255, n >>> 24]);
+const file = (bytes: Uint8Array | string, name: string, type: string) => new File([bytes], name, { type });
 
-const pngChunk = (type, data) => concat(u32be(data.length), ascii(type), data, new Uint8Array(4));
+const pngChunk = (type: string, data: Uint8Array) => concat(u32be(data.length), ascii(type), data, new Uint8Array(4));
 const PNG_SIGNATURE = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-const ihdr = (width, height) => pngChunk("IHDR", concat(u32be(width), u32be(height), Uint8Array.from([8, 6, 0, 0, 0])));
-const png = (width, height) => concat(PNG_SIGNATURE, ihdr(width, height),
+const ihdr = (width: number, height: number) => pngChunk("IHDR", concat(u32be(width), u32be(height), Uint8Array.from([8, 6, 0, 0, 0])));
+const png = (width: number, height: number) => concat(PNG_SIGNATURE, ihdr(width, height),
   pngChunk("IDAT", Uint8Array.from([0])), pngChunk("IEND", new Uint8Array(0)));
 // A real APNG shape: acTL, then fcTL + IDAT (frame 1), then fcTL + fdAT
 // (frame 2). `padding` grows the first frame so the second frame sits far
 // past any small header read.
-const apng = (width, height, { padding = 0 } = {}) => concat(PNG_SIGNATURE, ihdr(width, height),
+const apng = (width: number, height: number, { padding = 0 }: { padding?: number } = {}) => concat(PNG_SIGNATURE, ihdr(width, height),
   pngChunk("acTL", concat(u32be(2), u32be(0))),
   pngChunk("fcTL", new Uint8Array(26)),
   pngChunk("IDAT", new Uint8Array(1 + padding)),
@@ -65,14 +64,14 @@ const apng = (width, height, { padding = 0 } = {}) => concat(PNG_SIGNATURE, ihdr
   pngChunk("fdAT", new Uint8Array(5)),
   pngChunk("IEND", new Uint8Array(0)));
 // acTL alone, with no second frame: not an animation.
-const fakeApng = (width, height) => concat(PNG_SIGNATURE, ihdr(width, height),
+const fakeApng = (width: number, height: number) => concat(PNG_SIGNATURE, ihdr(width, height),
   pngChunk("acTL", concat(u32be(1), u32be(0))), pngChunk("IDAT", Uint8Array.from([0])), pngChunk("IEND", new Uint8Array(0)));
-const webp = (width, height, { animated = false } = {}) => {
+const webp = (width: number, height: number, { animated = false }: { animated?: boolean } = {}) => {
   const vp8x = concat(ascii("VP8X"), u32le(10), Uint8Array.from([animated ? 0x02 : 0, 0, 0, 0]),
     u24le(width - 1), u24le(height - 1));
   return concat(ascii("RIFF"), u32le(4 + vp8x.length), ascii("WEBP"), vp8x);
 };
-const gif = (width, height) => concat(
+const gif = (width: number, height: number) => concat(
   ascii("GIF89a"), u16le(width), u16le(height), Uint8Array.from([0, 0, 0]),
   Uint8Array.from([0x2c]), u16le(0), u16le(0), u16le(width), u16le(height), Uint8Array.from([0]),
   Uint8Array.from([2, 2, 0x4c, 0x01, 0]),
@@ -81,8 +80,8 @@ const gif = (width, height) => concat(
 // Counts compressor calls: a throwing stub would be swallowed by the
 // fallback-to-original path and prove nothing.
 const countingCompress = () => {
-  const calls = [];
-  const compress = async (input) => { calls.push(input); return new File([png(1, 1)], "x", { type: "image/png" }); };
+  const calls: unknown[] = [];
+  const compress = async (input: unknown) => { calls.push(input); return new File([png(1, 1)], "x", { type: "image/png" }); };
   return { calls, compress };
 };
 
@@ -140,8 +139,8 @@ test("is-animated 3.0.22 is vendored verbatim (src/), pinned MIT", () => {
 
 // A real big-endian TIFF/EXIF block: IFD0 points at a GPS IFD holding
 // latitude 51 deg 30' N and longitude 0 deg 7' W as rationals.
-const ifdEntry = (tag, type, count, value) => concat(u16be(tag), u16be(type), u32be(count), value);
-const rational = (numerator, denominator) => concat(u32be(numerator), u32be(denominator));
+const ifdEntry = (tag: number, type: number, count: number, value: Uint8Array) => concat(u16be(tag), u16be(type), u32be(count), value);
+const rational = (numerator: number, denominator: number) => concat(u32be(numerator), u32be(denominator));
 const GPS_IFD_AT = 26;
 const GPS_DATA_AT = GPS_IFD_AT + 2 + 4 * 12 + 4;
 const tiffWithGps = () => concat(
@@ -156,7 +155,7 @@ const tiffWithGps = () => concat(
   rational(51, 1), rational(30, 1), rational(0, 1),
   rational(0, 1), rational(7, 1), rational(0, 1),
 );
-const jpegSegment = (marker, data) => concat(Uint8Array.from([0xff, marker]), u16be(data.length + 2), data);
+const jpegSegment = (marker: number, data: Uint8Array) => concat(Uint8Array.from([0xff, marker]), u16be(data.length + 2), data);
 const jpeg = ({ gps = false } = {}) => concat(
   Uint8Array.from([0xff, 0xd8]),
   ...(gps ? [jpegSegment(0xe1, concat(ascii("Exif\0\0"), tiffWithGps()))] : []),
@@ -165,7 +164,7 @@ const jpeg = ({ gps = false } = {}) => concat(
   Uint8Array.from([0x12, 0x34, 0xff, 0xd9]),
 );
 const noCanvas = async () => { throw new Error("no canvas"); };
-const locationKept = (name) => (error) => error.message === t("attachments.locationKept", { name });
+const locationKept = (name: string) => (error: unknown) => (error as Error).message === t("attachments.locationKept", { name });
 
 test("exifr: the vendored parser finds GPS coordinates in a real EXIF block", async () => {
   assert.equal(await carriesLocation(jpeg({ gps: true })), true);
@@ -210,11 +209,11 @@ const { attachFullscreenToggle } = await import("#client/lightbox.js");
 const { openLightbox } = await import("#client/lightbox.js");
 
 const fakeScreenfull = ({ enabled = true, refuse = false } = {}) => {
-  const handlers = [];
+  const handlers: (() => void)[] = [];
   const state = {
-    isEnabled: enabled, isFullscreen: false, element: undefined, requests: [], exits: 0,
-    on(event, handler) { if (event === "change") handlers.push(handler); },
-    async request(element) {
+    isEnabled: enabled, isFullscreen: false, element: undefined as unknown, requests: [] as unknown[], exits: 0,
+    on(event: string, handler: () => void) { if (event === "change") handlers.push(handler); },
+    async request(element: unknown) {
       if (refuse) throw new TypeError("denied");
       state.requests.push(element);
       Object.assign(state, { isFullscreen: true, element });
@@ -239,7 +238,7 @@ test("screenfull: the toggle puts the viewer dialog in full screen and back", as
   const { dialog, button } = viewer();
   const library = fakeScreenfull();
   let loads = 0;
-  attachFullscreenToggle(dialog, button, async () => { loads += 1; return library; });
+  attachFullscreenToggle(dialog, button, async () => { loads += 1; return library as never; });
   assert.equal(loads, 0, "nothing is imported until the first press");
   assert.equal(button.getAttribute("aria-pressed"), "false");
   await button.fire("click");
@@ -255,7 +254,7 @@ test("screenfull: the toggle puts the viewer dialog in full screen and back", as
 test("screenfull: closing the viewer leaves full screen", async () => {
   const { dialog, button } = viewer();
   const library = fakeScreenfull();
-  attachFullscreenToggle(dialog, button, async () => library);
+  attachFullscreenToggle(dialog, button, async () => library as never);
   await button.fire("click");
   dialog.dispatch("close");
   assert.equal(library.exits, 1);
@@ -264,7 +263,7 @@ test("screenfull: closing the viewer leaves full screen", async () => {
 
 test("screenfull: no full-screen support (or a failed load) hides the button", async () => {
   const unsupported = viewer();
-  attachFullscreenToggle(unsupported.dialog, unsupported.button, async () => fakeScreenfull({ enabled: false }));
+  attachFullscreenToggle(unsupported.dialog, unsupported.button, async () => fakeScreenfull({ enabled: false }) as never);
   await unsupported.button.fire("click");
   assert.equal(unsupported.button.hidden, true);
   const broken = viewer();
@@ -275,7 +274,7 @@ test("screenfull: no full-screen support (or a failed load) hides the button", a
 
 test("screenfull: a refused request leaves the viewer windowed", async () => {
   const { dialog, button } = viewer();
-  attachFullscreenToggle(dialog, button, async () => fakeScreenfull({ refuse: true }));
+  attachFullscreenToggle(dialog, button, async () => fakeScreenfull({ refuse: true }) as never);
   await button.fire("click");
   assert.equal(button.getAttribute("aria-pressed"), "false");
   assert.notEqual(button.hidden, true);

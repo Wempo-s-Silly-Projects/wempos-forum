@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Discourse-parity markup (public/js/markup-extras.js, docs/markup.md): the
 // four opt-in modules and the typographer setting, their parsers, the
 // rendered DOM, the shell's site-modules-on meta, and the safety rules taken
@@ -27,52 +26,58 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import worker from "../worker.ts";
-import { makeEnv } from "./helpers/d1.ts";
-import { call, forgeSession, seedPost, seedUser } from "./helpers/seed.ts";
-import { makeFakeDocument } from "./helpers/fake-dom.ts";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
+import { call, forgeSession, seedPost, seedUser, type ForgedSession } from "./helpers/seed.ts";
+import { asFake, makeFakeDocument, toDom, type FakeDocument, type FakeNode } from "./helpers/fake-dom.ts";
 import { MODULES, MODULE_OFF } from "../api/core/modules.ts";
 import { SETTINGS } from "../api/core/site-settings.ts";
 import { siteModuleOptedIn } from "#client/site-modules.js";
 import {
   MARKUP_MODULE_IDS, MAX_DETAILS_DEPTH, checklistMarks, extractFootnoteDefs, markupFlags, parseLocalDate,
-  splitDetails, toggleChecklistMark, typographer, validTimeZone,
+  splitDetails, toggleChecklistMark, typographer, validTimeZone, type MarkupSegment,
 } from "#client/markup-extras.js";
 import { renderBodyBlocks } from "#client/render.js";
 
 const ROOT = new URL("../", import.meta.url);
-const read = (path) => readFileSync(new URL(path, ROOT), "utf8");
+const read = (path: string) => readFileSync(new URL(path, ROOT), "utf8");
 const en = JSON.parse(read("public/locales/en.json"));
 const IDS = Object.values(MARKUP_MODULE_IDS);
 
-async function owner(env) {
+async function owner(env: TestEnv) {
   const id = await seedUser(env.__sqlite, { username: "o" + Math.floor(Math.random() * 1e9), role: "admin" });
   return forgeSession(env.__sqlite, id);
 }
-const put = (env, session, body) => call(env, "/api/admin/settings", { method: "PUT", session, body });
-const shell = async (env) => (await worker.fetch(new Request("https://wempos-forum.com/"), env, {})).text();
+const put = (env: TestEnv, session: ForgedSession, body: unknown) => call(env, "/api/admin/settings", { method: "PUT", session, body });
+const shell = async (env: TestEnv) => (await worker.fetch(new Request("https://wempos-forum.com/"), env, {} as unknown as ExecutionContext)).text();
 
 // A fake document whose shell says which opt-in modules are on, plus settings.
-function pageWith(on = IDS, settings = {}) {
-  const metas = { "site-modules-on": on === null ? null : on.join(","), "site-settings": JSON.stringify(settings) };
+function pageWith(on: readonly string[] | null = IDS, settings: Record<string, unknown> = {}) {
+  const metas: Record<string, string | null> = { "site-modules-on": on === null ? null : on.join(","), "site-settings": JSON.stringify(settings) };
   return makeFakeDocument({
-    querySelector: (selector) => {
+    querySelector: (selector: string) => {
       const name = /^meta\[name="([^"]+)"\]$/.exec(selector)?.[1];
-      return name && metas[name] != null ? { getAttribute: () => metas[name] } : null;
+      return name && metas[name] != null ? { getAttribute: () => metas[name] ?? null } : null;
     },
   });
 }
 
-function render(body, doc = pageWith(), options = {}) {
+function render(body: string, doc: FakeDocument = pageWith(), options: object = {}) {
   const article = doc.createElement("article");
-  renderBodyBlocks({ body }, doc, article, options);
+  renderBodyBlocks({ body }, doc, toDom(article), options as never);
   return article;
 }
+const detailsAt = (segments: readonly MarkupSegment[], index: number) => {
+  const segment = segments[index];
+  return segment?.kind === "details" ? segment : assert.fail("no details segment at " + index);
+};
+const dateAt = (date: string, attrs: string) => (parseLocalDate(date, attrs) ?? assert.fail("a local date")).at;
+const at = <T>(items: readonly T[], index: number): T => items[index] ?? assert.fail("nothing at " + index);
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-const all = (root, tag) => {
-  const out = [];
-  const walk = (node) => {
-    for (const child of Array.from(node.childNodes ?? [])) {
+const all = (root: FakeNode, tag: string) => {
+  const out: FakeNode[] = [];
+  const walk = (node: FakeNode) => {
+    for (const child of Array.from(node.childNodes ?? []).map(asFake)) {
       if (String(child.tagName ?? "").toUpperCase() === tag) out.push(child);
       walk(child);
     }
@@ -94,7 +99,7 @@ test("registry: the four markup modules use Discourse's plugin names, start off 
     assert.equal(typeof en[module.labelKey], "string");
     assert.equal(typeof en[module.descriptionKey], "string");
   }
-  const typographerSetting = SETTINGS.find((entry) => entry.key === "enable_markdown_typographer");
+  const typographerSetting = SETTINGS.find((entry) => entry.key === "enable_markdown_typographer") ?? assert.fail("the typographer setting");
   assert.equal(typographerSetting.default, false);
   assert.equal(typographerSetting.public, true);
   for (const key of ["markup.detailsSummary", "markup.footnoteLabel", "markup.footnotes", "markup.localDateTitle",
@@ -129,20 +134,20 @@ test("splitDetails: matched pairs only, nesting, fences, depth limit, summary fo
     { kind: "details", summary: "Spoilers ahead", open: false, children: [{ kind: "text", body: "b" }] },
     { kind: "text", body: "c" },
   ]);
-  assert.equal(splitDetails("[details=plain words open]\nx\n[/details]")[0].summary, "plain words");
-  assert.equal(splitDetails("[details=plain words open]\nx\n[/details]")[0].open, true);
-  assert.equal(splitDetails("[details]\nx\n[/details]")[0].summary, "");
+  assert.equal(detailsAt(splitDetails("[details=plain words open]\nx\n[/details]"), 0).summary, "plain words");
+  assert.equal(detailsAt(splitDetails("[details=plain words open]\nx\n[/details]"), 0).open, true);
+  assert.equal(detailsAt(splitDetails("[details]\nx\n[/details]"), 0).summary, "");
   assert.deepEqual(splitDetails("[details=\"x\"]\nno close"), [{ kind: "text", body: "[details=\"x\"]\nno close" }]);
   assert.deepEqual(splitDetails("```\n[details=\"x\"]\n```\n[/details]"),
     [{ kind: "text", body: "```\n[details=\"x\"]\n```\n[/details]" }]);
   const nested = splitDetails("[details=\"a\"]\n[details=\"b\"]\nx\n[/details]\n[/details]");
-  assert.equal(nested[0].children[0].kind, "details");
+  assert.equal(detailsAt(nested, 0).children[0]?.kind, "details");
   const deep = Array.from({ length: MAX_DETAILS_DEPTH + 2 }, () => "[details]").join("\n") + "\nx\n"
     + Array.from({ length: MAX_DETAILS_DEPTH + 2 }, () => "[/details]").join("\n");
   let level = splitDetails(deep);
   let depth = 0;
   while (level.some((segment) => segment.kind === "details")) {
-    level = level.find((segment) => segment.kind === "details").children;
+    level = detailsAt(level, level.findIndex((segment) => segment.kind === "details")).children;
     depth += 1;
   }
   assert.equal(depth, MAX_DETAILS_DEPTH);
@@ -155,12 +160,12 @@ test("extractFootnoteDefs: definition lines leave the body; fenced ones stay", (
 });
 
 test("parseLocalDate: UTC by default, real zones across DST, everything else stays text", () => {
-  assert.equal(new Date(parseLocalDate("2026-12-24", " time=18:00").at).toISOString(), "2026-12-24T18:00:00.000Z");
-  assert.equal(new Date(parseLocalDate("2026-12-24", ' time=18:00 timezone="Europe/Paris"').at).toISOString(),
+  assert.equal(new Date(dateAt("2026-12-24", " time=18:00")).toISOString(), "2026-12-24T18:00:00.000Z");
+  assert.equal(new Date(dateAt("2026-12-24", ' time=18:00 timezone="Europe/Paris"')).toISOString(),
     "2026-12-24T17:00:00.000Z");
-  assert.equal(new Date(parseLocalDate("2026-07-01", " time=12:00:30 timezone=Europe/Paris").at).toISOString(),
+  assert.equal(new Date(dateAt("2026-07-01", " time=12:00:30 timezone=Europe/Paris")).toISOString(),
     "2026-07-01T10:00:30.000Z");
-  assert.equal(new Date(parseLocalDate("2026-07-01", ' time=09:00 timezone="America/New_York"').at).toISOString(),
+  assert.equal(new Date(dateAt("2026-07-01", ' time=09:00 timezone="America/New_York"')).toISOString(),
     "2026-07-01T13:00:00.000Z");
   assert.equal(parseLocalDate("2026-02-30"), null);
   assert.equal(parseLocalDate("2026-12-24", " time=25:00"), null);
@@ -192,31 +197,31 @@ test("render: details becomes <details>/<summary> with the body inside, summary 
   const [details] = all(article, "DETAILS");
   assert.ok(details);
   assert.equal(details.open, true);
-  const [summary] = all(details, "SUMMARY");
+  const [summary = assert.fail("a summary")] = all(details, "SUMMARY");
   assert.equal(summary.textContent, "<img src=x onerror=alert(1)>");
   assert.equal(all(article, "IMG").length, 0);
   assert.ok(details.textContent.includes("inside"));
-  assert.equal(all(render("[details]\nx\n[/details]"), "SUMMARY")[0].textContent, "markup.detailsSummary");
+  assert.equal(all(render("[details]\nx\n[/details]"), "SUMMARY")[0]?.textContent, "markup.detailsSummary");
 });
 
 test("render: footnotes number in order, open in place and list under the post; unknown refs stay text", () => {
   const article = render("one^[first note] two[^n] three[^n] four[^missing]\n\n[^n]: named note");
   const buttons = all(article, "BUTTON").filter((button) => button.className === "footnote-button");
   assert.deepEqual(buttons.map((button) => button.textContent), ["1", "2", "2"]);
-  const inline = buttons[0].parentNode.childNodes[1];
+  const inline = asFake(at(buttons, 0).parentNode?.childNodes[1]);
   assert.equal(inline.hidden, true);
-  buttons[0].dispatch("click");
+  at(buttons, 0).dispatch("click");
   assert.equal(inline.hidden, false);
-  assert.equal(buttons[0].getAttribute("aria-expanded"), "true");
-  const [list] = all(article, "OL").filter((node) => node.className === "md-footnotes");
-  assert.deepEqual(Array.from(list.childNodes).map((item) => item.textContent), ["first note", "named note"]);
+  assert.equal(at(buttons, 0).getAttribute("aria-expanded"), "true");
+  const [list = assert.fail("the footnote list")] = all(article, "OL").filter((node) => node.className === "md-footnotes");
+  assert.deepEqual(Array.from(list.childNodes).map((item) => asFake(item).textContent), ["first note", "named note"]);
   assert.ok(article.textContent.includes("[^missing]"));
   assert.ok(!article.textContent.includes("[^n]: named note"));
 });
 
 test("render: local dates become <time> with an ISO datetime; bad ones stay as typed", () => {
   const article = render('meet [date=2026-12-24 time=18:00 timezone="Europe/Paris"] or [date=2026-13-01]');
-  const [time] = all(article, "TIME");
+  const [time = assert.fail("a time element")] = all(article, "TIME");
   assert.equal(time.getAttribute("datetime"), "2026-12-24T17:00:00.000Z");
   assert.ok(time.textContent.length > 0);
   assert.ok(article.textContent.includes("[date=2026-13-01]"));
@@ -227,15 +232,16 @@ test("render: checklists become disabled checkboxes; [X] is the permanent kind",
   const boxes = all(article, "INPUT");
   assert.deepEqual(boxes.map((box) => box.checked), [false, true, true, false]);
   assert.ok(boxes.every((box) => box.disabled && box.type === "checkbox"));
-  assert.ok(boxes[2].className.includes("is-permanent"));
-  assert.equal(boxes[0].getAttribute("aria-label"), "markup.checkTodo");
+  assert.ok(at(boxes, 2).className.includes("is-permanent"));
+  assert.equal(at(boxes, 0).getAttribute("aria-label"), "markup.checkTodo");
 });
 
 test("checklistMarks: reading-order offsets, skipping code, links, details lines and footnote definitions", () => {
   const body = "- [ ] a\n`[ ]` [x](https://x.test)\n```\n[ ]\n```\n[details=\"[ ]\"]\n[x] b [X]\n[/details]\n[^1]: [ ]";
   const marks = checklistMarks(body);
   assert.deepEqual(marks.map((mark) => mark.mark), ["", "x", "X"]);
-  assert.equal(body.slice(marks[1].at, marks[1].at + marks[1].length), "[x]");
+  const second = marks[1] ?? assert.fail("a second mark");
+  assert.equal(body.slice(second.at, second.at + second.length), "[x]");
 });
 
 test("toggleChecklistMark: flips only when the mark still matches; [X] never moves", () => {
@@ -247,26 +253,26 @@ test("toggleChecklistMark: flips only when the mark still matches; [X] never mov
 });
 
 test("render: the author can tick; each tick saves the whole body through PATCH /api/posts/:id", async () => {
-  const calls = [];
-  const request = async (path, options) => { calls.push([path, options]); };
+  const calls: [string, { method: string; body: { body: string } }][] = [];
+  const request = async (path: string, options: { method: string; body: { body: string } }) => { calls.push([path, options]); };
   const body = "- [ ] milk\n- [x] eggs\n- [X] bread";
   const boxes = all(render(body, pageWith(), { checklist: { postId: 7, body, request } }), "INPUT");
   assert.deepEqual(boxes.map((box) => box.disabled), [false, false, true]);
-  boxes[0].checked = true;
-  boxes[0].dispatch("change");
+  at(boxes, 0).checked = true;
+  at(boxes, 0).dispatch("change");
   await tick();
   assert.deepEqual(calls[0], ["/api/posts/7", { method: "PATCH", body: { body: "- [x] milk\n- [x] eggs\n- [X] bread" } }]);
-  assert.equal(boxes[0].getAttribute("aria-label"), "markup.checkDone");
-  boxes[1].checked = false;
-  boxes[1].dispatch("change");
+  assert.equal(at(boxes, 0).getAttribute("aria-label"), "markup.checkDone");
+  at(boxes, 1).checked = false;
+  at(boxes, 1).dispatch("change");
   await tick();
-  assert.equal(calls[1][1].body.body, "- [x] milk\n- [ ] eggs\n- [X] bread", "builds on the saved body");
+  assert.equal(calls[1]?.[1].body.body, "- [x] milk\n- [ ] eggs\n- [X] bread", "builds on the saved body");
 });
 
 test("render: a refused save puts the box back; strangers and odd markup stay read-only", async () => {
   const body = "[ ] one";
   const failing = async () => { throw new Error("403"); };
-  const [box] = all(render(body, pageWith(), { checklist: { postId: 1, body, request: failing } }), "INPUT");
+  const [box = assert.fail("a checkbox")] = all(render(body, pageWith(), { checklist: { postId: 1, body, request: failing } }), "INPUT");
   box.checked = true;
   box.dispatch("change");
   await tick();
@@ -284,13 +290,13 @@ test("server: only the author's PATCH can change the body ticking relies on", as
   const authorId = await seedUser(env.__sqlite, { username: "author" + Date.now() });
   const strangerId = await seedUser(env.__sqlite, { username: "stranger" + Date.now() });
   const postId = await seedPost(env.__sqlite, { authorId, body: "[ ] task" });
-  const patch = (userId) => call(env, "/api/posts/" + postId, {
+  const patch = (userId: number) => call(env, "/api/posts/" + postId, {
     method: "PATCH", session: forgeSession(env.__sqlite, userId), body: { body: "[x] task" },
   });
   assert.ok((await patch(strangerId)).status >= 400);
-  assert.equal(env.__sqlite.prepare("SELECT body FROM posts WHERE id = ?").get(postId).body, "[ ] task");
+  assert.equal((env.__sqlite.prepare("SELECT body FROM posts WHERE id = ?").get(postId) as { body: string }).body, "[ ] task");
   assert.equal((await patch(authorId)).status, 200);
-  assert.equal(env.__sqlite.prepare("SELECT body FROM posts WHERE id = ?").get(postId).body, "[x] task");
+  assert.equal((env.__sqlite.prepare("SELECT body FROM posts WHERE id = ?").get(postId) as { body: string }).body, "[x] task");
 });
 
 test("render: code, inline code and links are never touched; typographer only when its setting is on", () => {
@@ -298,7 +304,7 @@ test("render: code, inline code and links are never touched; typographer only wh
   const off = render(body);
   assert.ok(off.textContent.includes("\"q\""));
   const article = render(body, pageWith(IDS, { enable_markdown_typographer: true }));
-  const [pre] = all(article, "PRE");
+  const [pre = assert.fail("a pre block")] = all(article, "PRE");
   assert.ok(pre.textContent.includes("[ ] ^[x] \"q\""));
   const codes = all(article, "CODE").filter((node) => node.parentNode?.tagName !== "PRE");
   assert.ok(codes.some((code) => code.textContent === "[ ] \"q\""));
