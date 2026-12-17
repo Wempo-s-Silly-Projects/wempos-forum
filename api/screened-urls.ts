@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Screened links (Discourse-parity F7, Discourse's "Screened URLs" log),
 // rebuilt for this forum (no Discourse code). Staff list links or whole
 // domains they've seen spammers use. After a new post, reply or edit, the
@@ -55,12 +54,12 @@ const HOST = /^[a-z0-9-]+(\.[a-z0-9-]+)+(:[0-9]{1,5})?$/;
 const LINK = /\bhttps?:\/\/[^\s<>()"'[\]{}`|^]+/gi;
 const HAS_LINK = /\bhttps?:\/\//i;
 
-const stripHost = (host) => host.toLowerCase().replace(/^www\./, "");
+const stripHost = (host: string): string => host.toLowerCase().replace(/^www\./, "");
 
 // cleanEntry(raw) -> "domain.example" or "domain.example/some/path"
 // (no scheme, lowercase host without www., no trailing slash, no query or
 // fragment), or null.
-export function cleanEntry(raw) {
+export function cleanEntry(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
   let entry = raw.trim();
   if (!entry || entry.length > MAX_SCREENED_URL || UNSAFE.test(entry) || /[?#@]/.test(entry)) return null;
@@ -72,11 +71,11 @@ export function cleanEntry(raw) {
 }
 
 // linksIn(body) -> normalised "host/path" strings for each http(s) link.
-export function linksIn(body) {
-  const found = new Set();
+export function linksIn(body: unknown): string[] {
+  const found = new Set<string>();
   for (const match of String(body ?? "").matchAll(LINK)) {
     if (found.size >= MAX_LINKS_CHECKED) break;
-    let link;
+    let link: URL;
     try { link = new URL(match[0].replace(/[.,;:!?*_~]+$/, "")); } catch { continue; }
     const host = stripHost(link.host);
     if (!HOST.test(host)) continue;
@@ -87,15 +86,27 @@ export function linksIn(body) {
 
 // entryMatches(entry, link): a bare domain covers itself and its
 // subdomains; an entry with a path covers that page and anything under it.
-export function entryMatches(entry, link) {
+export function entryMatches(entry: string, link: string): boolean {
   if (!entry.includes("/")) {
-    const host = link.split("/")[0].replace(/:[0-9]+$/, "");
+    const host = (link.split("/")[0] ?? "").replace(/:[0-9]+$/, "");
     return host === entry || host.endsWith("." + entry);
   }
   return link === entry || link.startsWith(entry + "/");
 }
 
-const decode = (value) => {
+interface ScreenedData {
+  readonly action: string;
+  readonly matches?: unknown;
+  readonly lastMatchAt?: unknown;
+  readonly createdAt?: unknown;
+  readonly recent?: unknown;
+}
+interface ScreenedEntry {
+  readonly url: string;
+  readonly data: ScreenedData;
+}
+
+const decode = (value: unknown): ScreenedData | null => {
   try {
     const data = JSON.parse(String(value));
     return data && SCREENED_ACTIONS.includes(data.action) ? data : null;
@@ -104,16 +115,16 @@ const decode = (value) => {
   }
 };
 
-async function listEntries(env) {
+async function listEntries(env: Env) {
   const { results = [] } = await env.FORUM_DB.prepare(
     "SELECT key, value FROM site_settings WHERE substr(key, 1, ?) = ? ORDER BY key LIMIT ?",
   ).bind(SCREENED_URL_PREFIX.length, SCREENED_URL_PREFIX, MAX_SCREENED_URLS).all();
   return results
     .map((row) => ({ url: String(row.key).slice(SCREENED_URL_PREFIX.length), data: decode(row.value) }))
-    .filter((entry) => entry.data);
+    .filter((entry): entry is ScreenedEntry => Boolean(entry.data));
 }
 
-const shape = (entry) => ({
+const shape = (entry: ScreenedEntry) => ({
   url: entry.url,
   action: entry.data.action,
   matches: Number(entry.data.matches) || 0,
@@ -128,20 +139,20 @@ const shape = (entry) => ({
   })),
 });
 
-async function staffWrite(request, env) {
+async function staffWrite(request: Request, env: Env) {
   const session = await requireStaff(request, env);
   await assertNotBanned(env, session.user.id);
   await rateLimit(request, env, "write", "screened-urls:" + session.user.id);
   return session;
 }
 
-async function createEntry(request, env) {
+async function createEntry(request: Request, env: Env) {
   await staffWrite(request, env);
   const body = await readJson(request);
   const url = cleanEntry(body?.url);
   if (!url) throw new HttpError(400, "send a link or a domain, like spam.example or spam.example/page.");
   const action = body?.action ?? "watch";
-  if (!SCREENED_ACTIONS.includes(action)) throw new HttpError(400, "pick watch or flag.");
+  if (typeof action !== "string" || !SCREENED_ACTIONS.includes(action)) throw new HttpError(400, "pick watch or flag.");
   const existing = await listEntries(env);
   if (existing.length >= MAX_SCREENED_URLS) throw new HttpError(400, `that's the most screened links (${MAX_SCREENED_URLS}). delete some first.`);
   if (existing.some((entry) => entry.url === url)) throw new HttpError(409, "that link is already on the list.");
@@ -153,7 +164,7 @@ async function createEntry(request, env) {
   return json({ ok: true, entry: shape({ url, data }) }, 201);
 }
 
-async function deleteEntry(request, env, url) {
+async function deleteEntry(request: Request, env: Env, url: URL) {
   await staffWrite(request, env);
   const entry = cleanEntry(url.searchParams.get("url") ?? "");
   if (!entry) throw new HttpError(400, "send the link to delete.");
@@ -161,7 +172,7 @@ async function deleteEntry(request, env, url) {
   return json({ ok: true });
 }
 
-export async function handleScreenedUrlRoutes(request, env, url, path, method) {
+export async function handleScreenedUrlRoutes(request: Request, env: Env, url: URL, path: string, method: string) {
   if (path !== ADMIN_PATH) return null;
   if (method === "GET") {
     await requireStaff(request, env, false);
@@ -177,7 +188,9 @@ export async function handleScreenedUrlRoutes(request, env, url, path, method) {
 // log (link, post, author, time, whether a report was filed). Only "flag"
 // entries can file a report, one per post (deduped), and never for staff
 // authors; a "watch" match never turns into a report.
-export async function screenPost(env, { postId, body }) {
+export async function screenPost(
+  env: Env, { postId, body }: { readonly postId: unknown; readonly body: unknown },
+): Promise<{ matched: string[]; flagged: boolean }> {
   const none = { matched: [], flagged: false };
   const links = linksIn(body);
   if (!links.length || !(await isModuleOn(env, SCREENED_URLS_MODULE))) return none;
@@ -193,7 +206,7 @@ export async function screenPost(env, { postId, body }) {
   const authorId = author ? Number(author.id) : null;
   const flags = hits.filter((entry) => entry.data.action === "flag");
   let flagged = false;
-  if (flags.length && author && !["owner", "admin"].includes(publicRole(author.role))) {
+  if (flags.length && author && !["owner", "admin"].includes(publicRole(String(author.role ?? "")))) {
     const reason = ("Screened link: " + flags.map((entry) => entry.url).join(", ")).slice(0, 480);
     const logged = await db.prepare(
       "INSERT INTO automod_actions (actor, action, target_type, target_id, target_user_id, reason, created_at) " +
@@ -214,7 +227,9 @@ export async function screenPost(env, { postId, body }) {
 }
 
 // scheduleScreenPost: detached and best-effort; never fails the write.
-export function scheduleScreenPost(env, request, source) {
+export function scheduleScreenPost(
+  env: Env, request: Request, source: { readonly postId: unknown; readonly body: unknown },
+): Promise<{ matched: string[]; flagged: boolean } | null> | null {
   try {
     if (!HAS_LINK.test(String(source?.body ?? ""))) return null;
     const task = screenPost(env, source).catch((error) => {
@@ -224,7 +239,7 @@ export function scheduleScreenPost(env, request, source) {
     executionContextFor(request)?.waitUntil?.(task);
     return task;
   } catch (error) {
-    console.error("screened link check could not be scheduled", error?.message ?? error);
+    console.error("screened link check could not be scheduled", (error as { readonly message?: unknown } | null)?.message ?? error);
     return null;
   }
 }

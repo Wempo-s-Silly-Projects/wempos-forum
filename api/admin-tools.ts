@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Staff tools (v5.43.0, migration 0069). Staff only:
 //   GET    /api/admin/members/:id/notes          — notes about a member, newest first;
 //   POST   /api/admin/members/:id/notes          — add one ({ body }, ≤ 500 chars);
@@ -35,7 +34,7 @@
 // profile_reports and dm_reports are separate tables with their own queues.
 // assertSlowModeAllows is the reply-time check shared by the web reply route
 // and the MCP reply tool.
-import { assertNotBanned, requireStaff } from "./core/auth.ts";
+import { assertNotBanned, requireStaff, type SignedInSession } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson, requiredText } from "./core/http.ts";
 import { getSetting } from "./core/site-settings.ts";
@@ -50,10 +49,10 @@ const NOTE_ROUTE = /^\/api\/admin\/members\/([0-9]{1,15})\/notes\/([0-9]{1,15})$
 const CLAIM_ROUTE = /^\/api\/admin\/reports\/([0-9]{1,15})\/claim$/;
 const SLOW_MODE_ROUTE = /^\/api\/admin\/threads\/([0-9]{1,15})\/slowmode$/;
 
-const iso = (seconds) => new Date(Number(seconds) * 1000).toISOString();
-const isStaffRole = (user) => user?.role === "owner" || user?.role === "admin";
+const iso = (seconds: unknown): string => new Date(Number(seconds) * 1000).toISOString();
+const isStaffRole = (user: { readonly role?: unknown } | null | undefined): boolean => user?.role === "owner" || user?.role === "admin";
 
-async function staffWrite(request, env) {
+async function staffWrite(request: Request, env: Env) {
   const session = await requireStaff(request, env);
   await assertNotBanned(env, session.user.id);
   await rateLimit(request, env, "write", String(session.user.id));
@@ -75,7 +74,9 @@ export const SLOW_MODE_CHECK_SQL =
 
 // Staff are exempt (no query at all). Refused at elapsed < seconds; allowed
 // from elapsed = seconds on.
-export async function assertSlowModeAllows(db, user, rootId) {
+type SlowModeUser = { readonly id?: unknown; readonly role?: unknown };
+
+export async function assertSlowModeAllows(db: D1Database, user: SlowModeUser, rootId: unknown): Promise<void> {
   if (isStaffRole(user)) return;
   const hit = await db.prepare(SLOW_MODE_CHECK_SQL).bind(Number(rootId), Number(user.id), nowSeconds()).first();
   if (hit) throw new HttpError(429, SLOW_MODE_REFUSAL);
@@ -87,15 +88,17 @@ export async function assertSlowModeAllows(db, user, rootId) {
 export const SLOW_MODE_INSERT_GUARD_SQL = " AND NOT EXISTS (" + SLOW_MODE_CHECK_SQL + ")";
 
 // Staff skip the guard (no extra binds), as they skip the early check.
-export function withSlowModeGuard(sql, values, user, rootId, now) {
+export function withSlowModeGuard(
+  sql: string, values: readonly unknown[], user: SlowModeUser, rootId: unknown, now: number,
+): [string, readonly unknown[]] {
   if (isStaffRole(user)) return [sql, values];
   return [sql + SLOW_MODE_INSERT_GUARD_SQL, [...values, Number(rootId), Number(user.id), now]];
 }
 
-async function setSlowMode(request, env, postId, session) {
+async function setSlowMode(request: Request, env: Env, postId: number, session: SignedInSession): Promise<Response> {
   const body = await readJson(request);
   const seconds = body.seconds;
-  if (!Number.isInteger(seconds) || !SLOW_MODE_CHOICES.includes(seconds)) {
+  if (typeof seconds !== "number" || !Number.isInteger(seconds) || !SLOW_MODE_CHOICES.includes(seconds)) {
     throw new HttpError(400, "pick 30 seconds, 1 minute, 5 minutes or 15 minutes.");
   }
   const db = env.FORUM_DB;
@@ -111,13 +114,13 @@ async function setSlowMode(request, env, postId, session) {
   return json({ ok: true, slowModeSeconds: seconds });
 }
 
-async function clearSlowMode(env, postId) {
+async function clearSlowMode(env: Env, postId: number): Promise<Response> {
   const removed = await env.FORUM_DB.prepare("DELETE FROM thread_slowmode WHERE post_id = ?").bind(postId).run();
   if (Number(removed.meta?.changes) < 1) throw new HttpError(409, "slow mode isn't on for this post.");
   return json({ ok: true, slowModeSeconds: null });
 }
 
-async function handleSlowModeRoute(request, env, path, method) {
+async function handleSlowModeRoute(request: Request, env: Env, path: string, method: string) {
   const match = path.match(SLOW_MODE_ROUTE);
   if (!match) return null;
   if (method !== "PUT" && method !== "DELETE") throw new HttpError(405, "that method isn't supported.");
@@ -128,7 +131,7 @@ async function handleSlowModeRoute(request, env, path, method) {
 
 // ---------------------------------------------------------------- report claims
 
-async function claimReport(env, reportId, staffId) {
+async function claimReport(env: Env, reportId: number, staffId: number): Promise<Response> {
   const db = env.FORUM_DB;
   const inserted = await db.prepare(
     "INSERT INTO report_claims (report_id, staff_id, claimed_at) " +
@@ -144,13 +147,13 @@ async function claimReport(env, reportId, staffId) {
   throw new HttpError(409, "another admin already claimed this report.");
 }
 
-async function releaseReport(env, reportId) {
+async function releaseReport(env: Env, reportId: number): Promise<Response> {
   const removed = await env.FORUM_DB.prepare("DELETE FROM report_claims WHERE report_id = ?").bind(reportId).run();
   if (Number(removed.meta?.changes) < 1) throw new HttpError(409, "this report isn't claimed.");
   return json({ ok: true, claimed: false });
 }
 
-async function handleClaimRoute(request, env, path, method) {
+async function handleClaimRoute(request: Request, env: Env, path: string, method: string) {
   const match = path.match(CLAIM_ROUTE);
   if (!match) return null;
   if (method !== "POST" && method !== "DELETE") throw new HttpError(405, "that method isn't supported.");
@@ -166,14 +169,14 @@ async function handleClaimRoute(request, env, path, method) {
 
 // ---------------------------------------------------------------- staff notes
 
-const shapeNote = (row) => ({
+const shapeNote = (row: Readonly<Record<string, unknown>>) => ({
   id: Number(row.id),
   body: row.body,
   createdAt: iso(row.created_at),
   author: { id: Number(row.author_id), username: row.author_username ?? null },
 });
 
-async function listNotes(env, memberId) {
+async function listNotes(env: Env, memberId: number): Promise<Response> {
   const db = env.FORUM_DB;
   const member = await db.prepare("SELECT id, username FROM users WHERE id = ? LIMIT 1").bind(memberId).first();
   if (!member) throw new HttpError(404, "couldn't find that member.");
@@ -185,7 +188,7 @@ async function listNotes(env, memberId) {
   return json({ member: { id: Number(member.id), username: member.username }, notes: rows.map(shapeNote) });
 }
 
-async function addNote(request, env, memberId, session) {
+async function addNote(request: Request, env: Env, memberId: number, session: SignedInSession): Promise<Response> {
   const body = await readJson(request);
   const text = requiredText(body.body, "note", MEMBER_NOTE_MAX);
   const at = nowSeconds();
@@ -199,7 +202,7 @@ async function addNote(request, env, memberId, session) {
   return json({ ok: true, note }, 201);
 }
 
-async function handleNotesRoute(request, env, path, method) {
+async function handleNotesRoute(request: Request, env: Env, path: string, method: string) {
   const match = path.match(NOTES_ROUTE);
   if (!match) return null;
   const memberId = Number(match[1]);
@@ -215,7 +218,7 @@ async function handleNotesRoute(request, env, path, method) {
   return addNote(request, env, memberId, session);
 }
 
-async function handleNoteRoute(request, env, path, method) {
+async function handleNoteRoute(request: Request, env: Env, path: string, method: string) {
   const match = path.match(NOTE_ROUTE);
   if (!match) return null;
   if (method !== "DELETE") throw new HttpError(405, "that method isn't supported.");
@@ -226,7 +229,7 @@ async function handleNoteRoute(request, env, path, method) {
   return json({ ok: true });
 }
 
-export async function handleAdminToolRoutes(request, env, url, path, method) {
+export async function handleAdminToolRoutes(request: Request, env: Env, url: URL, path: string, method: string) {
   return (await handleNotesRoute(request, env, path, method))
     ?? (await handleNoteRoute(request, env, path, method))
     ?? (await handleClaimRoute(request, env, path, method))

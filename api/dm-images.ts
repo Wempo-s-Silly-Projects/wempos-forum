@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Pictures in DMs (v4.7, migration 0044). Intake is the attachment
 // pipeline's: the 10 MiB per-image cap, the magic-byte sniff (the client's
 // declared type is never trusted), sanitizeImage's metadata/appended-payload
@@ -30,7 +29,8 @@
 // answers only signed-in members of the image's own conversation; every
 // other case (outsider, removed member, block pair with the uploader, banned
 // uploader, revoked hash, unknown id) is the same 404.
-import { assertCanPublish, requireSignedInRead, requireUser } from "./core/auth.ts";
+import { assertCanPublish, requireSignedInRead, requireUser, type SignedInSession } from "./core/auth.ts";
+import type { RouteHandler } from "./core/http-base.ts";
 import { blockPairExists } from "./core/blocks.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readLimitedBody } from "./core/http.ts";
@@ -50,7 +50,7 @@ const GROUP_IMAGES_ROUTE = /^\/api\/dm\/groups\/([0-9]{1,15})\/images$/;
 const IMAGE_ROUTE = /^\/api\/dm\/images\/([0-9a-f-]{36})$/;
 const NOT_FOUND = "Image not found.";
 
-async function readUploadForm(request) {
+async function readUploadForm(request: Request) {
   const declaredLength = Number(request.headers.get("Content-Length") || 0);
   if (declaredLength > MAX_DM_IMAGE_REQUEST_BYTES) throw new HttpError(413, "that upload is too big.");
   try {
@@ -66,7 +66,7 @@ async function readUploadForm(request) {
 }
 
 // The validated image: { mime, bytes, hash } or a 400/413.
-async function readDmImage(request, env) {
+async function readDmImage(request: Request, env: Env) {
   const form = await readUploadForm(request);
   const file = form.get(IMAGE_FIELD);
   if (!file || typeof file === "string") throw new HttpError(400, "pick an image first!");
@@ -85,7 +85,12 @@ async function readDmImage(request, env) {
 }
 
 // The image row + its chunk rows, bound to exactly one conversation.
-function imageStatements(db, imageId, uploaderId, conversation, image, now) {
+type DmImage = Awaited<ReturnType<typeof readDmImage>>;
+
+function imageStatements(
+  db: D1Database, imageId: string, uploaderId: number,
+  conversation: { readonly threadId?: number; readonly groupId?: number }, image: DmImage, now: number,
+): D1PreparedStatement[] {
   const statements = [db.prepare(
     "INSERT INTO dm_images (id, uploader_id, thread_id, group_id, mime, hash, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
   ).bind(imageId, uploaderId, conversation.threadId ?? null, conversation.groupId ?? null, image.mime, image.hash, now)];
@@ -98,7 +103,7 @@ function imageStatements(db, imageId, uploaderId, conversation, image, now) {
   return statements;
 }
 
-function createdMessage(session, messageId, body, now) {
+function createdMessage(session: SignedInSession, messageId: number, body: string, now: number): Response {
   return json({
     message: {
       id: messageId,
@@ -113,7 +118,7 @@ function createdMessage(session, messageId, body, now) {
 
 // POST /api/dm/threads/:id/images — the 1:1 send's gates (participant, ban,
 // rate, block pair), then image + message + the other side's unread bump.
-async function handleThreadImageRoute(request, env, url, path, method) {
+async function handleThreadImageRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   const match = path.match(THREAD_IMAGES_ROUTE);
   if (!match || method !== "POST") return null;
   const session = await requireUser(request, env);
@@ -145,12 +150,12 @@ async function handleThreadImageRoute(request, env, url, path, method) {
       .bind(Number(thread.id)),
   );
   const results = await db.batch(statements);
-  return createdMessage(session, Number(results[messageIndex].meta?.last_row_id), body, now);
+  return createdMessage(session, Number(results[messageIndex]?.meta?.last_row_id), body, now);
 }
 
 // POST /api/dm/groups/:id/images — the group send's gates, then image +
 // message + every other member's unread bump.
-async function handleGroupImageRoute(request, env, url, path, method) {
+async function handleGroupImageRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   const match = path.match(GROUP_IMAGES_ROUTE);
   if (!match || method !== "POST") return null;
   const session = await requireUser(request, env);
@@ -167,12 +172,12 @@ async function handleGroupImageRoute(request, env, url, path, method) {
   const messageIndex = statements.length;
   statements.push(...groupMessageStatements(db, Number(group.id), viewerId, body, now));
   const results = await db.batch(statements);
-  return createdMessage(session, Number(results[messageIndex].meta?.last_row_id), body, now);
+  return createdMessage(session, Number(results[messageIndex]?.meta?.last_row_id), body, now);
 }
 
 // GET /api/dm/images/:id — membership, ban, block and revocation all live in
 // the one SELECT; a miss on any of them is the same 404.
-async function handleImageServeRoute(request, env, url, path, method) {
+async function handleImageServeRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   const match = path.match(IMAGE_ROUTE);
   if (!match) return null;
   if (method !== "GET") throw new HttpError(405, "that method isn't supported.");
@@ -206,9 +211,9 @@ async function handleImageServeRoute(request, env, url, path, method) {
   return response;
 }
 
-export async function handleDmImageRoutes(request, env, url, path, method, ctx) {
+export async function handleDmImageRoutes(request: Request, env: Env, url: URL, path: string, method: string, ctx: ExecutionContext) {
   if (!path.startsWith("/api/dm/")) return null;
-  const handlers = [handleThreadImageRoute, handleGroupImageRoute, handleImageServeRoute];
+  const handlers: readonly RouteHandler[] = [handleThreadImageRoute, handleGroupImageRoute, handleImageServeRoute];
   for (const handler of handlers) {
     const response = await handler(request, env, url, path, method, ctx);
     if (response) return response;

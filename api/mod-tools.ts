@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Moderator quality-of-life (wave 2026-11-21-9). Three staff-only routes:
 //   GET  /api/admin/users/:id/recent-posts  — the "recent activity" peek on a
 //        report card: the member's newest posts in every visibility (the same
@@ -50,10 +49,10 @@ const ACTIVE_BAN_SQL =
   "EXISTS (SELECT 1 FROM bans b WHERE b.user_id = ? AND b.revoked_at IS NULL " +
   "AND (b.expires_at IS NULL OR b.expires_at > CAST(strftime('%s','now') AS INTEGER)))";
 
-const isPositiveId = (value) => Number.isSafeInteger(value) && value >= 1;
-const placeholders = (count) => new Array(count).fill("?").join(", ");
+const isPositiveId = (value: unknown): value is number => typeof value === "number" && Number.isSafeInteger(value) && value >= 1;
+const placeholders = (count: number): string => new Array(count).fill("?").join(", ");
 
-async function memberById(db, rawId) {
+async function memberById(db: D1Database, rawId: unknown): Promise<Record<string, unknown>> {
   const id = Number(rawId);
   if (!isPositiveId(id)) throw new HttpError(404, "couldn't find that member.");
   const member = await db.prepare("SELECT id, username, role FROM users WHERE id = ? LIMIT 1").bind(id).first();
@@ -61,7 +60,7 @@ async function memberById(db, rawId) {
   return member;
 }
 
-function shapePeekPost(row) {
+function shapePeekPost(row: Readonly<Record<string, unknown>>) {
   const isReply = row.parent_id !== null && row.parent_id !== undefined;
   return {
     id: Number(row.id),
@@ -73,7 +72,7 @@ function shapePeekPost(row) {
   };
 }
 
-async function handlePeekRoute(request, env, path, method) {
+async function handlePeekRoute(request: Request, env: Env, path: string, method: string) {
   const match = path.match(PEEK_ROUTE);
   if (!match || method !== "GET") return null;
   await requireStaff(request, env, false);
@@ -92,16 +91,16 @@ async function handlePeekRoute(request, env, path, method) {
     ).bind(member.id, member.id).first(),
   ]);
   return json({
-    member: { id: Number(member.id), username: member.username, role: publicRole(member.role) },
+    member: { id: Number(member.id), username: member.username, role: publicRole(String(member.role ?? "")) },
     posts: (posts.results || []).map(shapePeekPost),
     publicCount: Number(summary?.public_count) || 0,
     activeBan: Number(summary?.active_ban) === 1,
   });
 }
 
-function readCount(body) {
+function readCount(body: Readonly<Record<string, unknown>> | null | undefined): number {
   const count = body?.count;
-  if (!Number.isInteger(count) || count < 1 || count > HIDE_RECENT_MAX) {
+  if (typeof count !== "number" || !Number.isInteger(count) || count < 1 || count > HIDE_RECENT_MAX) {
     throw new HttpError(400, `Choose between 1 and ${HIDE_RECENT_MAX} posts.`);
   }
   return count;
@@ -111,7 +110,9 @@ function readCount(body) {
 // posts among ids and close their open reports as actioned. Shared by the
 // hide-recent route and AutoMod (resolverId null); the Restore route below
 // reverses either. Returns how many posts actually went hidden.
-export async function hidePostsBatch(db, ids, authorId, resolverId) {
+export async function hidePostsBatch(
+  db: D1Database, ids: readonly number[], authorId: unknown, resolverId: number | null,
+): Promise<number> {
   const inList = placeholders(ids.length);
   // The visibility guard keeps a concurrent hide from being double-counted.
   const results = await db.batch([
@@ -132,7 +133,7 @@ export async function hidePostsBatch(db, ids, authorId, resolverId) {
   return Number(results[0]?.meta?.changes) || 0;
 }
 
-async function handleHideRecentRoute(request, env, path, method) {
+async function handleHideRecentRoute(request: Request, env: Env, path: string, method: string) {
   const match = path.match(HIDE_RECENT_ROUTE);
   if (!match || method !== "POST") return null;
   const session = await requireStaff(request, env);
@@ -141,7 +142,7 @@ async function handleHideRecentRoute(request, env, path, method) {
   const db = env.FORUM_DB;
   const target = await memberById(db, match[1]);
   // Same guard as bans: never the owner, never yourself.
-  if (publicRole(target.role) === "owner" || Number(target.id) === Number(session.user.id)) {
+  if (publicRole(String(target.role ?? "")) === "owner" || Number(target.id) === Number(session.user.id)) {
     throw new HttpError(403, "that account's posts can't be hidden here.");
   }
   const count = readCount(await readJson(request));
@@ -157,7 +158,7 @@ async function handleHideRecentRoute(request, env, path, method) {
   return json({ ok: true, hidden, postIds: ids });
 }
 
-function readIds(body) {
+function readIds(body: Readonly<Record<string, unknown>> | null | undefined): number[] {
   const ids = body?.ids;
   if (!Array.isArray(ids) || !ids.length || ids.length > RESTORE_MAX || !ids.every(isPositiveId)) {
     throw new HttpError(400, `Send between 1 and ${RESTORE_MAX} post ids.`);
@@ -171,7 +172,7 @@ function readIds(body) {
 // when ticked individually in `release` with a reason, logged before/after.
 // A case hold is never released here (overturn or appeal only). A post comes
 // back only when no live hold remains on it.
-async function handleRestoreRoute(request, env, path, method) {
+async function handleRestoreRoute(request: Request, env: Env, path: string, method: string) {
   if (path !== RESTORE_ROUTE || method !== "POST") return null;
   const session = await requireStaff(request, env);
   await assertNotBanned(env, session.user.id);
@@ -229,7 +230,7 @@ async function handleRestoreRoute(request, env, path, method) {
   return json({ ok: true, restored, stillHeld });
 }
 
-export async function handleModToolRoutes(request, env, url, path, method) {
+export async function handleModToolRoutes(request: Request, env: Env, url: URL, path: string, method: string) {
   return (await handlePeekRoute(request, env, path, method))
     ?? (await handleHideRecentRoute(request, env, path, method))
     ?? (await handleRestoreRoute(request, env, path, method));

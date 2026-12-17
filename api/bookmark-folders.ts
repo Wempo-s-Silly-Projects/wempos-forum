@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Bookmark folders (v5.39.0 F1, migration 0067): a member's PRIVATE named
 // folders for saved posts, built on the bookmarks list (api/bookmarks.ts),
 // which stays exactly as it was.
@@ -34,7 +33,7 @@
 // included — is a 404 that says nothing about it. Contents show only posts
 // the owner still has bookmarked and that pass the bookmarks list's own
 // visibility rule (public, unbanned, visible ancestors, no block pair).
-import { assertNotBanned, requireSignedInRead, requireUser } from "./core/auth.ts";
+import { assertNotBanned, requireSignedInRead, requireUser, type SessionUser } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
 import { postById, POST_SELECT, publicPost } from "./core/shapers.ts";
@@ -51,7 +50,7 @@ const CONTROL_CHARS = /\p{Cc}/u;
 
 const folderNotFound = () => new HttpError(404, "couldn't find that folder.");
 
-export function folderNameFrom(raw) {
+export function folderNameFrom(raw: unknown): string {
   if (typeof raw !== "string") throw new HttpError(400, "folder names are 1 to 40 characters.");
   const name = raw.trim();
   const length = [...name].length;
@@ -61,19 +60,19 @@ export function folderNameFrom(raw) {
   return name;
 }
 
-const publicFolder = (row) => ({
+const publicFolder = (row: Readonly<Record<string, unknown>>) => ({
   id: Number(row.id),
   name: String(row.name),
   createdAt: new Date(Number(row.created_at) * 1000).toISOString(),
 });
 
-const idFrom = (raw) => {
+const idFrom = (raw: unknown): number => {
   const id = Number(raw);
   if (!Number.isSafeInteger(id) || id < 1) throw folderNotFound();
   return id;
 };
 
-async function ownFolder(env, userId, folderId) {
+async function ownFolder(env: Env, userId: unknown, folderId: unknown): Promise<Record<string, unknown>> {
   const row = await env.FORUM_DB.prepare(
     "SELECT id, name, created_at FROM bookmark_folders WHERE id = ? AND user_id = ? LIMIT 1",
   ).bind(folderId, userId).first();
@@ -81,7 +80,7 @@ async function ownFolder(env, userId, folderId) {
   return row;
 }
 
-async function writer(request, env) {
+async function writer(request: Request, env: Env) {
   const session = await requireUser(request, env);
   const userId = Number(session.user.id);
   await assertNotBanned(env, userId);
@@ -89,17 +88,18 @@ async function writer(request, env) {
   return session.user;
 }
 
-const isUniqueClash = (error) => /UNIQUE constraint failed/i.test(String(error?.message || error));
+const isUniqueClash = (error: unknown): boolean =>
+  /UNIQUE constraint failed/i.test(String((error as { readonly message?: unknown } | null | undefined)?.message || error));
 const duplicateName = () => new HttpError(409, "you already have a folder with that name.");
 
-async function listFolders(env, userId) {
+async function listFolders(env: Env, userId: unknown): Promise<Response> {
   const rows = (await env.FORUM_DB.prepare(
     "SELECT id, name, created_at FROM bookmark_folders WHERE user_id = ? ORDER BY name COLLATE NOCASE, id LIMIT " + FOLDERS_MAX,
   ).bind(userId).all()).results || [];
   return json({ folders: rows.map(publicFolder) });
 }
 
-async function createFolder(request, env) {
+async function createFolder(request: Request, env: Env) {
   const user = await writer(request, env);
   const name = folderNameFrom((await readJson(request))?.name);
   const total = await env.FORUM_DB.prepare("SELECT COUNT(*) AS n FROM bookmark_folders WHERE user_id = ?")
@@ -122,7 +122,7 @@ async function createFolder(request, env) {
   return json({ folder: publicFolder(folder) }, 201);
 }
 
-async function renameFolder(request, env, folderId) {
+async function renameFolder(request: Request, env: Env, folderId: number): Promise<Response> {
   const user = await writer(request, env);
   const name = folderNameFrom((await readJson(request))?.name);
   await ownFolder(env, user.id, folderId);
@@ -136,7 +136,7 @@ async function renameFolder(request, env, folderId) {
   return json({ folder: publicFolder(await ownFolder(env, user.id, folderId)) });
 }
 
-async function deleteFolder(request, env, folderId) {
+async function deleteFolder(request: Request, env: Env, folderId: number): Promise<Response> {
   const user = await writer(request, env);
   const result = await env.FORUM_DB.prepare("DELETE FROM bookmark_folders WHERE id = ? AND user_id = ?")
     .bind(folderId, user.id).run();
@@ -145,20 +145,20 @@ async function deleteFolder(request, env, folderId) {
 }
 
 // Add: the post must be one the member has bookmarked and can still see.
-async function addItem(env, user, folderId, postId) {
+async function addItem(env: Env, user: SessionUser, folderId: number, postId: number): Promise<Response> {
   const saved = await env.FORUM_DB.prepare(
     "SELECT 1 AS hit FROM bookmarks WHERE user_id = ? AND post_id = ? LIMIT 1",
   ).bind(user.id, postId).first();
   if (!saved) throw new HttpError(404, "couldn't find that post.");
   const post = await postById(env, postId, user.id);
-  if (!(await canViewPost(env, post, user))) throw new HttpError(404, "couldn't find that post.");
+  if (!post || !(await canViewPost(env, post, user))) throw new HttpError(404, "couldn't find that post.");
   await env.FORUM_DB.prepare(
     "INSERT INTO bookmark_folder_items (folder_id, post_id, added_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING",
   ).bind(folderId, postId, nowSeconds()).run();
   return json({ ok: true, inFolder: true });
 }
 
-async function itemRoute(request, env, method, folderId, rawPostId) {
+async function itemRoute(request: Request, env: Env, method: string, folderId: number, rawPostId: string): Promise<Response> {
   if (method !== "PUT" && method !== "DELETE") throw new HttpError(405, "that method isn't supported.");
   const user = await writer(request, env);
   await ownFolder(env, user.id, folderId);
@@ -170,7 +170,7 @@ async function itemRoute(request, env, method, folderId, rawPostId) {
   return json({ ok: true, inFolder: false });
 }
 
-function cursorFrom(url) {
+function cursorFrom(url: URL) {
   const raw = url.searchParams.get("before");
   if (raw === null) return null;
   const match = /^([0-9]{1,10})_([0-9]{1,10})$/.exec(raw);
@@ -181,14 +181,14 @@ function cursorFrom(url) {
 // Contents: newest added first, FEED_PAGE_SIZE per page on the composite
 // (added_at, post id) cursor. Binds: viewer reaction, saved-by owner, folder,
 // the six block binds, and three cursor binds at most — well under 100.
-async function folderItems(request, env, url, folderId) {
+async function folderItems(request: Request, env: Env, url: URL, folderId: number): Promise<Response> {
   const user = (await requireSignedInRead(request, env)).user;
   const folder = await ownFolder(env, user.id, folderId);
   const before = cursorFrom(url);
   const filter = visibleSavedFilter(user);
   let sql = POST_SELECT + "JOIN bookmark_folder_items fi ON fi.post_id = p.id " +
     "JOIN bookmarks b ON b.post_id = p.id AND b.user_id = ? WHERE fi.folder_id = ?" + filter.sql;
-  const values = [user.id, user.id, folderId, ...filter.values];
+  const values: unknown[] = [user.id, user.id, folderId, ...filter.values];
   if (before) {
     sql += "AND (fi.added_at < ? OR (fi.added_at = ? AND p.id < ?)) ";
     values.push(before.seconds, before.seconds, before.id);
@@ -196,9 +196,9 @@ async function folderItems(request, env, url, folderId) {
   sql += "ORDER BY fi.added_at DESC, p.id DESC LIMIT " + (FEED_PAGE_SIZE + 1);
   const rows = (await env.FORUM_DB.prepare(sql).bind(...values).all()).results || [];
   const shown = rows.slice(0, FEED_PAGE_SIZE);
-  let nextBefore = null;
+  let nextBefore: string | null = null;
   if (rows.length > FEED_PAGE_SIZE && shown.length) {
-    const boundaryId = Number(shown[shown.length - 1].id);
+    const boundaryId = Number(shown[shown.length - 1]?.id);
     const stamp = await env.FORUM_DB.prepare(
       "SELECT added_at FROM bookmark_folder_items WHERE folder_id = ? AND post_id = ? LIMIT 1",
     ).bind(folderId, boundaryId).first();
@@ -213,7 +213,7 @@ async function folderItems(request, env, url, folderId) {
   });
 }
 
-export async function handleBookmarkFolderRoutes(request, env, url, path, method) {
+export async function handleBookmarkFolderRoutes(request: Request, env: Env, url: URL, path: string, method: string) {
   if (path === BASE) {
     if (method === "GET") return listFolders(env, (await requireSignedInRead(request, env)).user.id);
     if (method === "POST") return createFolder(request, env);
@@ -221,7 +221,7 @@ export async function handleBookmarkFolderRoutes(request, env, url, path, method
   }
   if (!path.startsWith(BASE + "/")) return null;
   const parts = path.slice(BASE.length + 1).split("/");
-  const folderId = idFrom(/^[0-9]{1,15}$/.test(parts[0]) ? parts[0] : "");
+  const folderId = idFrom(/^[0-9]{1,15}$/.test(parts[0] ?? "") ? parts[0] : "");
   if (parts.length === 1) {
     if (method === "PATCH") return renameFolder(request, env, folderId);
     if (method === "DELETE") return deleteFolder(request, env, folderId);
@@ -231,8 +231,8 @@ export async function handleBookmarkFolderRoutes(request, env, url, path, method
     if (method !== "GET") throw new HttpError(405, "that method isn't supported.");
     return folderItems(request, env, url, folderId);
   }
-  if (parts.length === 3 && parts[1] === "items" && /^[0-9]{1,15}$/.test(parts[2])) {
-    return itemRoute(request, env, method, folderId, parts[2]);
+  if (parts.length === 3 && parts[1] === "items" && /^[0-9]{1,15}$/.test(parts[2] ?? "")) {
+    return itemRoute(request, env, method, folderId, parts[2] ?? "");
   }
   throw folderNotFound();
 }
