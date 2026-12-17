@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // v4.0 core leaf: payload shapers — the SQL select template every post read
 // shares, the user/post JSON projections, username validation, socials, and
 // the profile-color normalization family (pure validation/mapping — publicUser
@@ -89,7 +88,10 @@ export const POST_SELECT =
 export const VIEW_INCREMENT_SQL =
   "UPDATE posts SET view_count = view_count + 1 WHERE id = ? RETURNING view_count";
 
-export function isValidUsername(value) {
+type Row = Readonly<Record<string, unknown>>;
+type Palette = Readonly<Record<string, string>>;
+
+export function isValidUsername(value: unknown): value is string {
   return typeof value === "string" && /^[A-Za-z0-9_]{3,24}$/.test(value);
 }
 
@@ -133,7 +135,7 @@ export const SOCIAL_PLATFORMS = [
 
 // One input normalization before validation: a pasted cashtag keeps its
 // leading "$"; exactly one is dropped (the stored value is the bare tag).
-export function normalizeSocialHandle(key, value) {
+export function normalizeSocialHandle(key: string, value: unknown): unknown {
   if (key === "cashapp" && typeof value === "string" && value.startsWith("$")) return value.slice(1);
   return value;
 }
@@ -144,8 +146,8 @@ export const SOCIAL_SELECT_COLUMNS =
 // Sparse socials map for read responses: only platforms holding a non-empty
 // handle are present. Rows from SQL predating the social columns (e.g. the
 // search projection) normalize to the empty map.
-export function socialsFromRow(row) {
-  const socials = {};
+export function socialsFromRow(row: Row): Record<string, string> {
+  const socials: Record<string, string> = {};
   for (const platform of SOCIAL_PLATFORMS) {
     const value = row[platform.column];
     if (typeof value === "string" && value.length > 0) socials[platform.key] = value;
@@ -161,11 +163,11 @@ const USER_ROW_SELECT =
   "avatar_status, avatar_mime, avatar_updated_at, avatar_version " +
   "FROM users";
 
-export async function userByUsernameKey(env, key) {
+export async function userByUsernameKey(env: Pick<Env, "FORUM_DB">, key: string): Promise<Record<string, unknown> | null> {
   return env.FORUM_DB.prepare(USER_ROW_SELECT + " WHERE username_key = ? LIMIT 1").bind(key).first();
 }
 
-export async function userById(env, id) {
+export async function userById(env: Pick<Env, "FORUM_DB">, id: unknown): Promise<Record<string, unknown> | null> {
   return env.FORUM_DB.prepare(USER_ROW_SELECT + " WHERE id = ? LIMIT 1").bind(Number(id)).first();
 }
 
@@ -180,11 +182,11 @@ export async function userById(env, id) {
 // per-key CSS (the banner variants, e.g. darker gold for white text).
 const HEX_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
 
-export function isValidHexColor(value) {
+export function isValidHexColor(value: unknown): value is string {
   return typeof value === "string" && HEX_COLOR_PATTERN.test(value);
 }
 
-export const PROFILE_BANNER_COLORS = {
+export const PROFILE_BANNER_COLORS: Palette = {
   "": "",
   green: "#397357",
   rust: "#b05334",
@@ -193,7 +195,7 @@ export const PROFILE_BANNER_COLORS = {
   plum: "#7c5480",
 };
 
-export const PROFILE_ACCENTS = {
+export const PROFILE_ACCENTS: Palette = {
   "": "",
   forest: "#3f8a63",
   coral: "#d05f4c",
@@ -206,36 +208,36 @@ export const PROFILE_ACCENTS = {
 
 // Write-side: "" clears, a legacy palette key converts to its hex, anything
 // else must be #rrggbb (lowercased for storage). Returns null to REJECT.
-export function normalizeProfileColorInput(value, palette) {
+export function normalizeProfileColorInput(value: unknown, palette: Palette): string | null {
   if (typeof value !== "string") return null;
   const raw = value.trim();
   if (!raw) return "";
-  if (Object.prototype.hasOwnProperty.call(palette, raw)) return palette[raw];
+  if (Object.prototype.hasOwnProperty.call(palette, raw)) return palette[raw] ?? null;
   return isValidHexColor(raw) ? raw.toLowerCase() : null;
 }
 
 // Read-side: stored hex passes through lowercased, a legacy key maps to its
 // hex, and anything else (pre-migration junk) normalizes to "".
-export function normalizeProfileColor(value, palette) {
+export function normalizeProfileColor(value: unknown, palette: Palette): string {
   const raw = typeof value === "string" ? value : "";
   if (!raw) return "";
   if (Object.prototype.hasOwnProperty.call(palette, raw)) return palette[raw] || "";
   return isValidHexColor(raw) ? raw.toLowerCase() : "";
 }
 
-export function normalizeProfileAccent(value) {
+export function normalizeProfileAccent(value: unknown): string {
   return normalizeProfileColor(value, PROFILE_ACCENTS);
 }
 
-export function normalizeBannerColor(value) {
+export function normalizeBannerColor(value: unknown): string {
   return normalizeProfileColor(value, PROFILE_BANNER_COLORS);
 }
 
-export function publicUser(row) {
+export function publicUser(row: Row) {
   return {
     id: Number(row.id),
     username: row.username,
-    role: publicRole(row.role),
+    role: typeof row.role === "string" ? publicRole(row.role) : null,
     bio: row.bio || "",
     socials: socialsFromRow(row),
     polytoriaUsername: row.polytoria_username || null,
@@ -254,7 +256,7 @@ export function publicUser(row) {
 // 0 = root post, 1 = level-1 reply, 2 = level-2 reply. Routes that know each
 // row's depth pass it in; when omitted the field is left off so clients fall
 // back to their conservative (non-reply) handling.
-export function publicPost(row, publicLevel) {
+export function publicPost(row: Row, publicLevel?: unknown) {
   const post = {
     id: Number(row.id),
     body: row.body,
@@ -290,7 +292,7 @@ export function publicPost(row, publicLevel) {
       profileAccent: normalizeProfileAccent(row.author_accent === undefined ? "" : row.author_accent) || null,
       // Role badges (v3.1): the mapped public role ('owner'/'admin'), null
       // for members so the badge only appears for staff.
-      role: row.author_role ? publicRole(row.author_role) : null,
+      role: typeof row.author_role === "string" && row.author_role ? publicRole(row.author_role) : null,
       // New-member chip (v5.35): true for an account younger than 7 days;
       // projections without the column read false.
       isNew: Number(row.author_is_new) === 1,
@@ -321,11 +323,12 @@ export function publicPost(row, publicLevel) {
       ? null
       : new Date(Number(row.pinned_at) * 1000).toISOString(),
   };
-  if (publicLevel !== undefined) post.publicLevel = publicLevel;
-  return post;
+  return publicLevel !== undefined ? { ...post, publicLevel } : post;
 }
 
-export async function postById(env, postId, viewerId) {
+export async function postById(
+  env: Pick<Env, "FORUM_DB">, postId: unknown, viewerId: unknown,
+): Promise<Record<string, unknown> | null> {
   const row = await env.FORUM_DB.prepare(POST_SELECT + "WHERE p.id = ? LIMIT 1")
     .bind(viewerId || -1, postId).first();
   return row || null;

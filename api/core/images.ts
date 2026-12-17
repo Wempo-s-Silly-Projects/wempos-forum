@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // v4.0 core leaf: image intake sanitization (polyglot / metadata payload
 // defense), magic-byte sniffing, and egress re-verification. Imports the
 // crypto leaf (random tokens), the http leaf (HttpError, securityHeaders) and
@@ -29,11 +28,21 @@ import { imageDimensionsFromData } from "image-dimensions";
 import { randomToken } from "./crypto.ts";
 import { HttpError, securityHeaders } from "./http.ts";
 
-export function createAvatarVersion() {
+type ImageMime = "image/jpeg" | "image/png" | "image/webp" | "image/gif";
+type ByteRange = [start: number, end: number];
+
+// Every caller reads inside a bounds check it has just made (see each
+// parser's loop guard), so the ?? 0 never fires; it only satisfies
+// noUncheckedIndexedAccess. Output bytes are unchanged.
+function byteAt(bytes: Uint8Array, index: number): number {
+  return bytes[index] ?? 0;
+}
+
+export function createAvatarVersion(): string {
   return randomToken(12);
 }
 
-export function blobToUint8Array(value) {
+export function blobToUint8Array(value: unknown): Uint8Array {
   if (value instanceof Uint8Array) return value;
   if (value instanceof ArrayBuffer) return new Uint8Array(value);
   if (ArrayBuffer.isView(value)) {
@@ -43,7 +52,7 @@ export function blobToUint8Array(value) {
   throw new HttpError(500, "stored picture data is invalid.");
 }
 
-export function sniffImageMime(bytes) {
+export function sniffImageMime(bytes: unknown): ImageMime | null {
   if (!(bytes instanceof Uint8Array) || bytes.length < 12) return null;
   if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
   if (
@@ -88,7 +97,7 @@ export function sniffImageMime(bytes) {
 
 // Rebuilds the byte set from the kept [start, end) slices. Returns the
 // original object when nothing was dropped, so clean uploads cost no copy.
-function assembleSanitized(bytes, keep) {
+function assembleSanitized(bytes: Uint8Array, keep: readonly ByteRange[]): Uint8Array {
   let total = 0;
   for (const [start, end] of keep) total += end - start;
   if (total === bytes.length) return bytes;
@@ -107,15 +116,15 @@ function assembleSanitized(bytes, keep) {
 // bytes after IEND (the classic append vector) are truncated away.
 const PNG_DROP_CHUNKS = new Set(["tEXt", "zTXt", "iTXt", "eXIf", "tIME"]);
 
-function sanitizePng(bytes) {
-  const keep = [[0, 8]];
+function sanitizePng(bytes: Uint8Array): Uint8Array | null {
+  const keep: ByteRange[] = [[0, 8]];
   let offset = 8;
   let seenIhdr = false;
   while (offset + 12 <= bytes.length) {
-    const length = bytes[offset] * 2 ** 24 + bytes[offset + 1] * 2 ** 16 +
-      bytes[offset + 2] * 2 ** 8 + bytes[offset + 3];
+    const length = byteAt(bytes, offset) * 2 ** 24 + byteAt(bytes, offset + 1) * 2 ** 16 +
+      byteAt(bytes, offset + 2) * 2 ** 8 + byteAt(bytes, offset + 3);
     if (length > bytes.length - offset - 12) return null;
-    const type = String.fromCharCode(bytes[offset + 4], bytes[offset + 5], bytes[offset + 6], bytes[offset + 7]);
+    const type = String.fromCharCode(byteAt(bytes, offset + 4), byteAt(bytes, offset + 5), byteAt(bytes, offset + 6), byteAt(bytes, offset + 7));
     if (!/^[A-Za-z]{4}$/.test(type)) return null;
     if (type !== "IHDR" && !seenIhdr) return null;
     seenIhdr = true;
@@ -134,11 +143,11 @@ function sanitizePng(bytes) {
 // DHT, DQT, DRI, SOS and entropy data pass through with byte stuffing (FF 00)
 // and restart markers respected; the scan must reach EOI, and bytes after it
 // are truncated. Handles progressive JPEGs (multiple SOS scans).
-function jpegEntropyEnd(bytes, from) {
+function jpegEntropyEnd(bytes: Uint8Array, from: number): number {
   let at = from;
   while (at + 1 < bytes.length) {
     if (bytes[at] === 0xff) {
-      const next = bytes[at + 1];
+      const next = byteAt(bytes, at + 1);
       if (next === 0x00 || (next >= 0xd0 && next <= 0xd7)) {
         at += 2;
         continue;
@@ -150,12 +159,12 @@ function jpegEntropyEnd(bytes, from) {
   return -1; // stream ends without a marker: no EOI anywhere
 }
 
-function sanitizeJpeg(bytes) {
-  const keep = [[0, 2]]; // SOI
+function sanitizeJpeg(bytes: Uint8Array): Uint8Array | null {
+  const keep: ByteRange[] = [[0, 2]]; // SOI
   let offset = 2;
   while (offset + 1 < bytes.length) {
     if (bytes[offset] !== 0xff) return null;
-    const marker = bytes[offset + 1];
+    const marker = byteAt(bytes, offset + 1);
     if (marker === 0xff) {
       offset += 1; // fill bytes before a marker are legal
       continue;
@@ -166,7 +175,7 @@ function sanitizeJpeg(bytes) {
     }
     if (marker === 0xd8 || marker < 0xc0) return null; // second SOI / marker invalid at this position
     if (offset + 4 > bytes.length) return null;
-    const segmentLength = (bytes[offset + 2] << 8) | bytes[offset + 3];
+    const segmentLength = (byteAt(bytes, offset + 2) << 8) | byteAt(bytes, offset + 3);
     if (segmentLength < 2 || offset + 2 + segmentLength > bytes.length) return null;
     if (marker === 0xda) {
       // SOS: keep the header segment, then the entropy-coded scan up to the
@@ -191,10 +200,10 @@ function sanitizeJpeg(bytes) {
 // (0x21 0xFF — the animation loop) survive, as do image descriptors with
 // their color tables and LZW data; the file must reach its trailer (0x3B),
 // and bytes after it are truncated.
-function gifSubBlocksEnd(bytes, from) {
+function gifSubBlocksEnd(bytes: Uint8Array, from: number): number {
   let at = from;
   while (at < bytes.length) {
-    const size = bytes[at];
+    const size = byteAt(bytes, at);
     at += 1;
     if (size === 0) return at;
     at += size;
@@ -202,11 +211,11 @@ function gifSubBlocksEnd(bytes, from) {
   return -1; // sub-block chain never terminated
 }
 
-function sanitizeGif(bytes) {
-  const packed = bytes[10];
+function sanitizeGif(bytes: Uint8Array): Uint8Array | null {
+  const packed = byteAt(bytes, 10);
   const colorTableBytes = (packed & 0x80) ? 3 * 2 ** ((packed & 0x07) + 1) : 0;
   let offset = 13 + colorTableBytes;
-  const keep = [[0, offset]]; // header + logical screen descriptor (+ global color table)
+  const keep: ByteRange[] = [[0, offset]]; // header + logical screen descriptor (+ global color table)
   while (offset < bytes.length) {
     const block = bytes[offset];
     if (block === 0x3b) {
@@ -224,7 +233,7 @@ function sanitizeGif(bytes) {
     }
     if (block === 0x2c) {
       if (offset + 10 > bytes.length) return null;
-      const localTable = (bytes[offset + 9] & 0x80) ? 3 * 2 ** ((bytes[offset + 9] & 0x07) + 1) : 0;
+      const localTable = (byteAt(bytes, offset + 9) & 0x80) ? 3 * 2 ** ((byteAt(bytes, offset + 9) & 0x07) + 1) : 0;
       // Image data = LZW minimum-code-size byte, THEN the sub-block chain —
       // the +1 skips that bare code-size byte before the first size byte.
       const end = gifSubBlocksEnd(bytes, offset + 10 + localTable + 1);
@@ -242,17 +251,17 @@ function sanitizeGif(bytes) {
 // are dropped; frame/animation chunks (VP8, VP8L, VP8X, ANIM/ANMF, ALPH)
 // survive; at least one frame chunk must be present, and bytes past the RIFF
 // end are truncated.
-function sanitizeWebp(bytes) {
-  const riffSize = bytes[4] + bytes[5] * 2 ** 8 + bytes[6] * 2 ** 16 + bytes[7] * 2 ** 24;
+function sanitizeWebp(bytes: Uint8Array): Uint8Array | null {
+  const riffSize = byteAt(bytes, 4) + byteAt(bytes, 5) * 2 ** 8 + byteAt(bytes, 6) * 2 ** 16 + byteAt(bytes, 7) * 2 ** 24;
   const riffEnd = 8 + riffSize;
   if (riffSize < 4 || riffEnd > bytes.length) return null;
-  const keep = [[0, 12]];
+  const keep: ByteRange[] = [[0, 12]];
   let offset = 12;
   let sawFrame = false;
   while (offset + 8 <= riffEnd) {
-    const tag = String.fromCharCode(bytes[offset], bytes[offset + 1], bytes[offset + 2], bytes[offset + 3]);
-    const size = bytes[offset + 4] + bytes[offset + 5] * 2 ** 8 +
-      bytes[offset + 6] * 2 ** 16 + bytes[offset + 7] * 2 ** 24;
+    const tag = String.fromCharCode(byteAt(bytes, offset), byteAt(bytes, offset + 1), byteAt(bytes, offset + 2), byteAt(bytes, offset + 3));
+    const size = byteAt(bytes, offset + 4) + byteAt(bytes, offset + 5) * 2 ** 8 +
+      byteAt(bytes, offset + 6) * 2 ** 16 + byteAt(bytes, offset + 7) * 2 ** 24;
     const total = 8 + size + (size % 2); // RIFF chunks are padded to even sizes
     if (offset + total > riffEnd) return null;
     if (tag === "VP8 " || tag === "VP8L" || tag === "VP8X") sawFrame = true;
@@ -272,7 +281,7 @@ function sanitizeWebp(bytes) {
   return output;
 }
 
-export function sanitizeImage(bytes) {
+export function sanitizeImage(bytes: Uint8Array): { bytes: Uint8Array; mime: ImageMime } | null {
   const mime = sniffImageMime(bytes);
   if (!mime) return null;
   const sanitized = mime === "image/png" ? sanitizePng(bytes)
@@ -292,13 +301,13 @@ export function sanitizeImage(bytes) {
 // the two disagree on is refused. The client's own checks are a courtesy;
 // this is the gate. file-type reports an animated PNG as image/apng — the
 // same PNG container, so it maps back to image/png.
-const FILE_TYPE_ALIASES = Object.freeze({ "image/apng": "image/png" });
+const FILE_TYPE_ALIASES: Readonly<Record<string, string>> = Object.freeze({ "image/apng": "image/png" });
 // file-type readme: set a finite maxBufferSize for untrusted input (CWE-789),
 // so a forged length field can't ask for a huge read buffer. 16 MiB sits above
 // every upload cap (attachments are 10 MiB), so an honest image never hits it.
 const FILE_TYPE_MAX_BUFFER_BYTES = 16 * 1024 * 1024;
 
-async function detectedMime(bytes) {
+async function detectedMime(bytes: Uint8Array): Promise<string | null> {
   try {
     const detected = await fileTypeFromBuffer(bytes, { maxBufferSize: FILE_TYPE_MAX_BUFFER_BYTES });
     if (!detected) return null;
@@ -313,9 +322,9 @@ async function detectedMime(bytes) {
 // Width/height from the header bytes alone (image-dimensions), or null when
 // the header does not carry them. Used for <img width/height> so attachments
 // reserve their box before the bytes arrive (no layout shift).
-export function imageDimensions(bytes) {
+export function imageDimensions(bytes: unknown): { width: number; height: number } | null {
   if (!(bytes instanceof Uint8Array) || bytes.length === 0) return null;
-  let size;
+  let size: ReturnType<typeof imageDimensionsFromData>;
   try {
     size = imageDimensionsFromData(bytes);
   } catch {
@@ -328,7 +337,9 @@ export function imageDimensions(bytes) {
 
 // Returns { mime, bytes, width, height } (bytes sanitized; width/height null
 // when the header lacks them) or null when the upload is not an allowed image.
-export async function inspectImageUpload(bytes) {
+export async function inspectImageUpload(
+  bytes: Uint8Array,
+): Promise<{ mime: ImageMime; bytes: Uint8Array; width: number | null; height: number | null } | null> {
   const mime = sniffImageMime(bytes);
   if (!mime) return null;
   if (await detectedMime(bytes) !== mime) return null;
@@ -341,7 +352,11 @@ export async function inspectImageUpload(bytes) {
 // Content-addressed dimensions row (migration 0080). INSERT OR IGNORE: the
 // same clean bytes always have the same size, so the first writer wins.
 // Returns null when there is nothing to record.
-export function imageDimensionsStatement(db, hash, image) {
+export function imageDimensionsStatement(
+  db: D1Database,
+  hash: string,
+  image: { readonly width?: number | null; readonly height?: number | null } | null | undefined,
+): D1PreparedStatement | null {
   if (!image?.width || !image?.height) return null;
   return db.prepare("INSERT OR IGNORE INTO image_dimensions (hash, width, height) VALUES (?, ?, ?)")
     .bind(hash, image.width, image.height);
@@ -354,7 +369,7 @@ export function imageDimensionsStatement(db, hash, image) {
 // Content-Type (never a stored string alone), nosniff so browsers cannot
 // guess the type, and Content-Disposition: inline with a fixed ASCII
 // filename so no execution context is ever inherited from the path.
-export function imageResponse(bytes, claimedMime, cacheControl) {
+export function imageResponse(bytes: Uint8Array, claimedMime: unknown, cacheControl: string): Response | null {
   const sniffed = sniffImageMime(bytes);
   if (!sniffed || sniffed !== claimedMime) return null;
   const headers = securityHeaders();
@@ -375,19 +390,21 @@ export function imageResponse(bytes, claimedMime, cacheControl) {
 // the bytes may (content hash or avatar version). So a cached copy can never
 // outlive a moderation decision. Where there is no Cache API (tests,
 // workers.dev) every call is a miss, and a cache fault is a miss too.
-export async function cachedImageResponse(request, cacheKeyPath, build) {
-  const cache = globalThis.caches?.default;
-  const key = cache ? new Request(new URL(cacheKeyPath, request.url).toString()) : null;
-  if (cache) {
-    try {
-      const hit = await cache.match(key);
-      if (hit) return hit;
-    } catch {
-      // Fall through to D1.
-    }
+export async function cachedImageResponse(
+  request: Request, cacheKeyPath: string, build: () => Promise<Response | null>,
+): Promise<Response | null> {
+  // Workers' default cache; Node (tests) has none unless a test stubs one.
+  const cache: Cache | undefined = typeof caches === "undefined" ? undefined : caches.default;
+  if (!cache) return build();
+  const key = new Request(new URL(cacheKeyPath, request.url).toString());
+  try {
+    const hit = await cache.match(key);
+    if (hit) return hit;
+  } catch {
+    // Fall through to D1.
   }
   const response = await build();
-  if (cache && response && response.status === 200) {
+  if (response && response.status === 200) {
     try {
       await cache.put(key, response.clone());
     } catch {
