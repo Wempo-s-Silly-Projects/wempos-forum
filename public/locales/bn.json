@@ -1999,6 +1999,8 @@
   "errors.warningUnacknowledged": "আগে তোমাকে একটা সতর্কবার্তা পড়তে হবে। এটা খোলো আর পোস্ট চালিয়ে যেতে \"আমি বুঝেছি\" চাপো।",
   "errors.accountsV2Required": "এই ফিচারের জন্য Accounts v2 লাগবে। ব্যবহার করতে সেটিংসে আপনার অ্যাকাউন্ট আপগ্রেড করুন।",
   "errors.accountsV2SamePassword": "বর্তমান পাসওয়ার্ড থেকে আলাদা একটি নতুন পাসওয়ার্ড বেছে নিন।",
+  "errors.watchedWordBlocked": "এখানে এমন একটা শব্দ আছে যা এই ফোরাম অনুমতি দেয় না। ওটা বাদ দিয়ে আবার চেষ্টা করো।",
+  "errors.watchedWordTooLong": "ফোরামের শব্দ বদলের পর এটা একটু বেশি লম্বা হয়ে যায়। একটু ছোট করবে?",
   "banned.caseId": "কেস {id}। আপিল করলে এটা উল্লেখ কোরো।",
   "desk.appeals.kindCase": "কেস আপিল: {id} ({outcome})",
   "desk.cases.actionReason": "কারণ (লগে থাকে)",

@@ -1999,6 +1999,8 @@
   "errors.warningUnacknowledged": "اول باید یک هشدار را بخوانی. بازش کن و برای ادامه‌ی پست گذاشتن روی «فهمیدم» بزن.",
   "errors.accountsV2Required": "این ویژگی به Accounts v2 نیاز دارد. برای استفاده، حسابت را در تنظیمات ارتقا بده.",
   "errors.accountsV2SamePassword": "رمز تازه‌ای انتخاب کن که با رمز فعلی‌ات فرق داشته باشد.",
+  "errors.watchedWordBlocked": "یک کلمه‌ای توشه که این انجمن اجازه نمی‌ده. حذفش کن و دوباره امتحان کن.",
+  "errors.watchedWordTooLong": "با جایگزینی کلمه‌های انجمن یه کم زیادی بلند می‌شه. یه کم کوتاهش می‌کنی؟",
   "banned.caseId": "پرونده‌ی {id}. اگر اعتراض می‌کنی به آن اشاره کن.",
   "desk.appeals.kindCase": "اعتراض به پرونده: {id} ({outcome})",
   "desk.cases.actionReason": "دلیل (ثبت می‌شود)",

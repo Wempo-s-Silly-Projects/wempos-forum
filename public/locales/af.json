@@ -1999,6 +1999,8 @@
   "errors.warningUnacknowledged": "Jy moet eers 'n waarskuwing lees. Maak dit oop en tik \"Ek verstaan\" om aan te hou plaas.",
   "errors.accountsV2Required": "Hierdie funksie het Accounts v2 nodig. Gradeer jou rekening in Instellings op om dit te gebruik.",
   "errors.accountsV2SamePassword": "Kies 'n nuwe wagwoord wat verskil van jou huidige een.",
+  "errors.watchedWordBlocked": "daar's 'n woord in wat hierdie forum nie toelaat nie. haal dit uit en probeer weer.",
+  "errors.watchedWordTooLong": "met die forum se woordvervangings word dit 'n bietjie te lank. kan jy dit effens korter maak?",
   "banned.caseId": "Saak {id}. Noem dit as jy appèl aanteken.",
   "desk.appeals.kindCase": "Appèl teen saak: {id} ({outcome})",
   "desk.cases.actionReason": "Rede (word aangeteken)",

@@ -1999,6 +1999,8 @@
   "errors.warningUnacknowledged": "ᓂᐢᑕᐢ ᐊᔨᒥᐦᑖ ᐊᐧᐦᑕᓯᐧᐣ ᐊᐧᓂᐢ. ᑳᐦᑕᓇ ᒥᓇ ᐸᑭᐢᑲᓇ \"ᓂᓂᐢᑐᑕᐣ\" ᑭᔨᐊᐧᐢ ᐁ ᒪᓯᓇᐦᐃᑫᔭᐣ.",
   "errors.accountsV2Required": "ᐆᒪ ᐱᒧᐦᑌᐦᐃᑫᐏᐣ Accounts v2 ᓇᓂᑌᐧᔭᐦᑕᒻ᙮ ᐅᐢᒋᓇᐦ ᑭᑕᐧᑳᐤᐣᐟ ᐅᑕ ᐃᔑᓇᑯᐦᒋᑫᐏᓇ ᑭᐊᐱᑕᔭᐣ᙮",
   "errors.accountsV2SamePassword": "ᐸᑭᐢᑭᓀᐣ ᐅᐢᒋ ᑲᒥᔭᐦᑕᐦᐃᑫᐏᐣ ᐁᑳ ᐁᐦᑭᓯ ᐊᓄᐦᒡ ᑳᐊᐸᒋᐦᑕᒪᐣ᙮",
+  "errors.watchedWordBlocked": "ᐊᐧᓂᔭᐤ ᐱᑭᐢᑫᐧᐃᐣ ᐁᑳ ᐁ ᐸᑭᑎᓇᒥᐦᐃᑯᐤ ᐆᐦᐃ ᐊᔨᒥᐦᐃᐧᐃᐣ᙮ ᐊᐧᐱᓇ ᐁᑯᑕ ᐋᐦᑲᐤ ᑲᑫᒋᐦᑖ᙮",
+  "errors.watchedWordTooLong": "ᐁᑳᐧ ᑭᓂᐚᐤ ᐁᑯᓯ ᐁ ᒪᔨᑳᔭᐦᑭᐧ ᐱᑭᐢᑫᐧᐃᓇ᙮ ᐱᑳᐢ ᒋᑯᐢᑭᓀ?",
   "banned.caseId": "ᐊᑎᐢᑲᐦᐃᑫᐏᐣ {id}. ᐃᑕ ᐆᒪ ᑭᔥᐱᐣ ᑲᑵᒋᒧᔭᐣ.",
   "desk.appeals.kindCase": "ᑲᑵᒋᒧᐏᐣ ᐊᑎᐢᑲᐦᐃᑫᐏᓂᕽ: {id} ({outcome})",
   "desk.cases.actionReason": "ᑖᓀᐦᑭ (ᒪᓯᓇᐦᐃᑲᑌ)",

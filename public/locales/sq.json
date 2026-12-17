@@ -1999,6 +1999,8 @@
   "errors.warningUnacknowledged": "Duhet të lexosh fillimisht një paralajmërim. Hape dhe prek „E kuptoj“ për të vazhduar të postosh.",
   "errors.accountsV2Required": "Kjo veçori kërkon Accounts v2. Përmirëso llogarinë te Cilësimet për ta përdorur.",
   "errors.accountsV2SamePassword": "Zgjidh një fjalëkalim të ri, të ndryshëm nga ai aktual.",
+  "errors.watchedWordBlocked": "aty ka një fjalë që ky forum nuk e lejon. hiqe dhe provo sërish.",
+  "errors.watchedWordTooLong": "me zëvendësimet e fjalëve të forumit del pak i gjatë. e shkurton pak?",
   "banned.caseId": "Rasti {id}. Përmende nëse apelon.",
   "desk.appeals.kindCase": "Apel për rastin: {id} ({outcome})",
   "desk.cases.actionReason": "Arsyeja (regjistrohet)",

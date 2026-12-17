@@ -1999,6 +1999,8 @@
   "errors.warningUnacknowledged": "คุณมีคำเตือนที่ต้องอ่านก่อน เปิดแล้วแตะ \"เข้าใจแล้ว\" เพื่อโพสต์ต่อ",
   "errors.accountsV2Required": "ฟีเจอร์นี้ต้องใช้ Accounts v2 อัปเกรดบัญชีในการตั้งค่าเพื่อใช้งาน",
   "errors.accountsV2SamePassword": "เลือกรหัสผ่านใหม่ที่ไม่ซ้ำกับรหัสปัจจุบัน",
+  "errors.watchedWordBlocked": "มีคำที่ฟอรัมนี้ไม่อนุญาตอยู่ ลบออกแล้วลองใหม่นะ",
+  "errors.watchedWordTooLong": "พอฟอรัมแทนคำแล้วมันยาวไปหน่อย ตัดให้สั้นลงนิดนึงได้ไหม?",
   "banned.caseId": "เคส {id} บอกเลขนี้ถ้าจะอุทธรณ์",
   "desk.appeals.kindCase": "อุทธรณ์เคส: {id} ({outcome})",
   "desk.cases.actionReason": "เหตุผล (บันทึกไว้)",

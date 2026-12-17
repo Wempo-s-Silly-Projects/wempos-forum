@@ -1999,6 +1999,8 @@
   "errors.warningUnacknowledged": "Du må lese en advarsel først. Åpne den og trykk «Jeg forstår» for å fortsette å poste.",
   "errors.accountsV2Required": "Denne funksjonen krever Accounts v2. Oppgrader kontoen din under Innstillinger for å bruke den.",
   "errors.accountsV2SamePassword": "Velg et nytt passord som er forskjellig fra det nåværende.",
+  "errors.watchedWordBlocked": "det står et ord der som forumet ikke tillater. ta det bort og prøv igjen.",
+  "errors.watchedWordTooLong": "med forumets ordbytter blir det litt for langt. kan du korte det ned litt?",
   "banned.caseId": "Sak {id}. Nevn den hvis du klager.",
   "desk.appeals.kindCase": "Klage på sak: {id} ({outcome})",
   "desk.cases.actionReason": "Begrunnelse (logges)",

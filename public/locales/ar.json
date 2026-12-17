@@ -1999,6 +1999,8 @@
   "errors.warningUnacknowledged": "لديك تحذير يجب أن تقرأه أولًا. افتحه واضغط «فهمت» لتواصل النشر.",
   "errors.accountsV2Required": "هذه الميزة تحتاج Accounts v2. رقِّ حسابك من الإعدادات لاستخدامها.",
   "errors.accountsV2SamePassword": "اختر كلمة مرور جديدة مختلفة عن الحالية.",
+  "errors.watchedWordBlocked": "فيه كلمة لا يسمح بها هذا المنتدى. احذفها وحاول مرة أخرى.",
+  "errors.watchedWordTooLong": "مع استبدالات الكلمات في المنتدى يصبح النص أطول قليلًا من اللازم. هل تختصره قليلًا؟",
   "banned.caseId": "القضية {id}. اذكرها إن قدّمت طعنًا.",
   "desk.appeals.kindCase": "طعن في قضية: {id} ({outcome})",
   "desk.cases.actionReason": "السبب (يُسجَّل)",

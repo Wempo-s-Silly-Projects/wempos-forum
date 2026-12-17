@@ -1999,6 +1999,8 @@
   "errors.warningUnacknowledged": "你有一則警告需要先讀。打開它並點「我明白了」，就能繼續發文。",
   "errors.accountsV2Required": "此功能需要 Accounts v2。請到設定升級帳號後使用。",
   "errors.accountsV2SamePassword": "請設定一個與目前密碼不同的新密碼。",
+  "errors.watchedWordBlocked": "裡面有這個論壇不允許的詞。拿掉再試一次吧。",
+  "errors.watchedWordTooLong": "加上論壇的替換詞後有點太長了。能稍微刪短一點嗎？",
   "banned.caseId": "案件 {id}。申訴時請提到它。",
   "desk.appeals.kindCase": "案件申訴：{id}（{outcome}）",
   "desk.cases.actionReason": "原因（會記入紀錄）",

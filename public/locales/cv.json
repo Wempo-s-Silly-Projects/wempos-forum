@@ -1999,6 +1999,8 @@
   "errors.warningUnacknowledged": "Малтан пӗр асӑрхаттарӑва вуламалла. Ӑна уҫӑр та малалла ҫырма «Ӑнлантӑм» тӳмене пусӑр.",
   "errors.accountsV2Required": "Ку функцие Accounts v2 кирлӗ. Усӑ курма Ӗнерлевсенче аккаунта ҫӗнет.",
   "errors.accountsV2SamePassword": "Халиххинчен уйрӑлса тӑракан ҫӗнӗ пароль суйла.",
+  "errors.watchedWordBlocked": "унта ҫак форум ирӗк паман сӑмах пур. ӑна кӑлар та тепре хӑтлан.",
+  "errors.watchedWordTooLong": "форумӑн сӑмах улӑштарӑвӗсемпе кӑшт вӑрӑм тухать. кӑштах кӗскетӗн-и?",
   "banned.caseId": "Ӗҫ {id}. Ҫӑхав ҫырсан ӑна асӑнӑр.",
   "desk.appeals.kindCase": "Ӗҫ тӑрӑх ҫӑхав: {id} ({outcome})",
   "desk.cases.actionReason": "Сӑлтав (журнала ҫырӑнать)",

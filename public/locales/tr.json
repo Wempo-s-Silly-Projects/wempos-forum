@@ -1999,6 +1999,8 @@
   "errors.warningUnacknowledged": "Önce bir uyarıyı okuman gerekiyor. Uyarıyı aç ve paylaşmaya devam etmek için \"Anladım\"a dokun.",
   "errors.accountsV2Required": "Bu özellik Accounts v2 gerektiriyor. Kullanmak için hesabını Ayarlar'dan yükselt.",
   "errors.accountsV2SamePassword": "Mevcut şifrenden farklı yeni bir şifre seç.",
+  "errors.watchedWordBlocked": "bu forumun izin vermediği bir kelime var. onu çıkar ve tekrar dene.",
+  "errors.watchedWordTooLong": "forumun kelime değişiklikleriyle biraz uzun oluyor. biraz kısaltır mısın?",
   "banned.caseId": "Vaka {id}. İtiraz edersen bunu belirt.",
   "desk.appeals.kindCase": "Vaka itirazı: {id} ({outcome})",
   "desk.cases.actionReason": "Sebep (kayda geçer)",

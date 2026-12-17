@@ -1999,6 +1999,8 @@
   "errors.warningUnacknowledged": "Anda ada amaran yang perlu dibaca dulu. Buka dan ketik \"Saya faham\" untuk terus menyiarkan.",
   "errors.accountsV2Required": "Ciri ini perlukan Accounts v2. Naik taraf akaun anda dalam Tetapan untuk menggunakannya.",
   "errors.accountsV2SamePassword": "Pilih kata laluan baharu yang berbeza daripada yang sekarang.",
+  "errors.watchedWordBlocked": "ada perkataan yang forum ini tidak benarkan. buang dan cuba lagi.",
+  "errors.watchedWordTooLong": "dengan penggantian perkataan forum ia jadi panjang sedikit. boleh pendekkan sikit?",
   "banned.caseId": "Kes {id}. Sebut kes ini jika anda merayu.",
   "desk.appeals.kindCase": "Rayuan kes: {id} ({outcome})",
   "desk.cases.actionReason": "Sebab (direkodkan)",

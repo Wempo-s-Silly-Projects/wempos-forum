@@ -1999,6 +1999,8 @@
   "errors.warningUnacknowledged": "Du behöver läsa en varning först. Öppna den och tryck på ”Jag förstår” för att fortsätta posta.",
   "errors.accountsV2Required": "Den här funktionen kräver Accounts v2. Uppgradera ditt konto i Inställningar för att använda den.",
   "errors.accountsV2SamePassword": "Välj ett nytt lösenord som skiljer sig från ditt nuvarande.",
+  "errors.watchedWordBlocked": "där finns ett ord som forumet inte tillåter. ta bort det och försök igen.",
+  "errors.watchedWordTooLong": "med forumets ordbyten blir det lite för långt. kan du korta ner det lite?",
   "banned.caseId": "Ärende {id}. Nämn det om du överklagar.",
   "desk.appeals.kindCase": "Överklagande av ärende: {id} ({outcome})",
   "desk.cases.actionReason": "Anledning (loggas)",

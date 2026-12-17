@@ -1999,6 +1999,8 @@
   "errors.warningUnacknowledged": "Lehenik abisu bat irakurri behar duzu. Ireki eta sakatu \"Ulertzen dut\" argitaratzen jarraitzeko.",
   "errors.accountsV2Required": "Funtzio honek Accounts v2 behar du. Eguneratu kontua Ezarpenetan erabiltzeko.",
   "errors.accountsV2SamePassword": "Aukeratu oraingoaren desberdina den pasahitz berri bat.",
+  "errors.watchedWordBlocked": "foro honek onartzen ez duen hitz bat dago hor. kendu eta saiatu berriro.",
+  "errors.watchedWordTooLong": "foroaren hitz-aldaketekin luzeegi geratzen da. pixka bat laburtuko duzu?",
   "banned.caseId": "{id} kasua. Aipatu helegitea jartzen baduzu.",
   "desk.appeals.kindCase": "Kasuaren helegitea: {id} ({outcome})",
   "desk.cases.actionReason": "Arrazoia (erregistratzen da)",

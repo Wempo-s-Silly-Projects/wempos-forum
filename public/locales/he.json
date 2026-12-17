@@ -1999,6 +1999,8 @@
   "errors.warningUnacknowledged": "יש לך אזהרה לקרוא קודם. פתחו אותה והקישו על „הבנתי” כדי להמשיך לפרסם.",
   "errors.accountsV2Required": "הפיצ'ר הזה צריך Accounts v2. שדרגו את החשבון בהגדרות כדי להשתמש בו.",
   "errors.accountsV2SamePassword": "בחרו סיסמה חדשה ששונה מהנוכחית.",
+  "errors.watchedWordBlocked": "יש שם מילה שהפורום הזה לא מרשה. תוריד/י אותה ותנסה/י שוב.",
+  "errors.watchedWordTooLong": "עם החלפות המילים של הפורום זה יוצא קצת ארוך. אפשר לקצר טיפה?",
   "banned.caseId": "תיק {id}. ציינו אותו אם אתם מערערים.",
   "desk.appeals.kindCase": "ערעור על תיק: {id} ({outcome})",
   "desk.cases.actionReason": "סיבה (נרשמת ביומן)",

@@ -1999,6 +1999,8 @@
   "errors.warningUnacknowledged": "Nayraqat mä iwxt'a ullañamawa. Jist'aram ukat \"Amuyta\" ukar ch'iqt'am qillqt'askakiñataki.",
   "errors.accountsV2Required": "Aka luräwix Accounts v2 munaraki. Ajustes ukan cuentam machaqar tukuyam.",
   "errors.accountsV2SamePassword": "Jichha chimpumat mayj machaqa chimpu ajllim.",
+  "errors.watchedWordBlocked": "ukan aka foro jan iyawki uka arux utji. apsuma ukat wasitat yant'am.",
+  "errors.watchedWordTooLong": "foro aru mayjt'ayañanakampix mä juk'a jach'aruw tukuyi. mä juk'a jisk'achasmati?",
   "banned.caseId": "Jan walt'awi {id}. Mayiwi lurasma ukhax uk arsum.",
   "desk.appeals.kindCase": "Jan walt'awit mayiwi: {id} ({outcome})",
   "desk.cases.actionReason": "Kunata (qillqatarakiwa)",

@@ -1999,6 +1999,8 @@
   "errors.warningUnacknowledged": "Sul on vaja enne üks hoiatus läbi lugeda. Ava see ja koputa „Sain aru“, et edasi postitada.",
   "errors.accountsV2Required": "See funktsioon vajab Accounts v2-te. Uuenda oma konto seadetes, et seda kasutada.",
   "errors.accountsV2SamePassword": "Vali uus parool, mis erineb praegusest.",
+  "errors.watchedWordBlocked": "seal on sõna, mida see foorum ei luba. võta see ära ja proovi uuesti.",
+  "errors.watchedWordTooLong": "foorumi sõnavahetustega läheb see natuke liiga pikaks. lühendad veidi?",
   "banned.caseId": "Juhtum {id}. Maini seda, kui vaidlustad.",
   "desk.appeals.kindCase": "Juhtumi vaidlustus: {id} ({outcome})",
   "desk.cases.actionReason": "Põhjus (logitakse)",

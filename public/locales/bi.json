@@ -1999,6 +1999,8 @@
   "errors.warningUnacknowledged": "Yu mas ridim wan woning fastaem. Openem mo presem \"Mi andastanem\" blong gohed blong postem.",
   "errors.accountsV2Required": "Samting ia i nidim Accounts v2. Apgreidem akaon blong yu long Setings blong yusum.",
   "errors.accountsV2SamePassword": "Jusum wan niu paswed we i no semmak long hemia we yu gat naoia.",
+  "errors.watchedWordBlocked": "i gat wan tok we foram ia i no letem. tekemaot mo traem bakegen.",
+  "errors.watchedWordTooLong": "wetem ol jenis blong tok blong foram, i kam smol long tumas. yu save katem smol?",
   "banned.caseId": "Kes {id}. Talem samting ia sapos yu mekem apil.",
   "desk.appeals.kindCase": "Apil long kes: {id} ({outcome})",
   "desk.cases.actionReason": "Risen (i go long log)",

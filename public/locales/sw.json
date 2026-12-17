@@ -1999,6 +1999,8 @@
   "errors.warningUnacknowledged": "Una onyo la kusoma kwanza. Lifungue na ugonge \"Nimeelewa\" ili uendelee kuchapisha.",
   "errors.accountsV2Required": "Kipengele hiki kinahitaji Accounts v2. Pandisha akaunti yako kwenye Mipangilio ili ukitumie.",
   "errors.accountsV2SamePassword": "Chagua nenosiri jipya tofauti na la sasa.",
+  "errors.watchedWordBlocked": "kuna neno ambalo jukwaa hili haliruhusu. liondoe kisha ujaribu tena.",
+  "errors.watchedWordTooLong": "kwa mabadiliko ya maneno ya jukwaa inakuwa ndefu kidogo. unaweza kuifupisha kidogo?",
   "banned.caseId": "Kesi {id}. Itaje ukikata rufaa.",
   "desk.appeals.kindCase": "Rufaa ya kesi: {id} ({outcome})",
   "desk.cases.actionReason": "Sababu (inahifadhiwa kwenye kumbukumbu)",

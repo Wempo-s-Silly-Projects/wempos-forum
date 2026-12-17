@@ -1999,6 +1999,8 @@
   "errors.warningUnacknowledged": "पहले तुम्हें एक चेतावनी पढ़नी है। उसे खोलो और पोस्ट करते रहने के लिए \"मैं समझ गया\" पर टैप करो।",
   "errors.accountsV2Required": "इस फ़ीचर के लिए Accounts v2 चाहिए। इसे इस्तेमाल करने के लिए सेटिंग्स में अपना अकाउंट अपग्रेड करें।",
   "errors.accountsV2SamePassword": "ऐसा नया पासवर्ड चुनें जो आपके मौजूदा पासवर्ड से अलग हो।",
+  "errors.watchedWordBlocked": "इसमें एक ऐसा शब्द है जिसकी यह फ़ोरम इजाज़त नहीं देता। उसे हटाओ और फिर से कोशिश करो।",
+  "errors.watchedWordTooLong": "फ़ोरम के शब्द बदलने के बाद यह थोड़ा लंबा हो जाता है। थोड़ा छोटा कर दोगे?",
   "banned.caseId": "केस {id}। अपील करो तो इसका ज़िक्र करना।",
   "desk.appeals.kindCase": "केस अपील: {id} ({outcome})",
   "desk.cases.actionReason": "कारण (लॉग होता है)",

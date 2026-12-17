@@ -1999,6 +1999,8 @@
   "errors.warningUnacknowledged": "Bạn có một cảnh cáo cần đọc trước. Mở nó và chạm \"Tôi hiểu\" để tiếp tục đăng bài.",
   "errors.accountsV2Required": "Tính năng này cần Accounts v2. Nâng cấp tài khoản trong Cài đặt để dùng nhé.",
   "errors.accountsV2SamePassword": "Chọn mật khẩu mới khác với mật khẩu hiện tại.",
+  "errors.watchedWordBlocked": "trong đó có một từ mà diễn đàn này không cho phép. bỏ nó đi rồi thử lại nhé.",
+  "errors.watchedWordTooLong": "khi diễn đàn thay từ vào thì nó hơi dài quá. bạn rút gọn chút được không?",
   "banned.caseId": "Vụ việc {id}. Hãy nhắc đến nó nếu bạn kháng nghị.",
   "desk.appeals.kindCase": "Kháng nghị vụ việc: {id} ({outcome})",
   "desk.cases.actionReason": "Lý do (được ghi lại)",

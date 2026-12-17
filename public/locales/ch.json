@@ -1999,6 +1999,8 @@
   "errors.warningUnacknowledged": "Debi di un taitai fona un abisu. Baba ya pacha \"Hu komprende\" para un kontinua mamublika.",
   "errors.accountsV2Required": "Esti na fiansion nesesita Accounts v2. Na'nuebu i kuentå-mu gi Settings para un usa.",
   "errors.accountsV2SamePassword": "Ayek nuebu na password ni ti parehu yan i på'go.",
+  "errors.watchedWordBlocked": "guaha fino' guini ni ti ma po'lo' ni foro. na'suha ya chagi ta'lo.",
+  "errors.watchedWordTooLong": "anai ma tulaika i fino' siha ni foro, didide' la'olo'. siña un na'dikike'?",
   "banned.caseId": "Kåsu {id}. Sangan yanggen un apela.",
   "desk.appeals.kindCase": "Apelasion gi kåsu: {id} ({outcome})",
   "desk.cases.actionReason": "Rason (ma tuge')",

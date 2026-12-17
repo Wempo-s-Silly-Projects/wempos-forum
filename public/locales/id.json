@@ -1999,6 +1999,8 @@
   "errors.warningUnacknowledged": "Kamu punya peringatan yang harus dibaca dulu. Buka dan ketuk \"Saya mengerti\" supaya bisa posting lagi.",
   "errors.accountsV2Required": "Fitur ini butuh Accounts v2. Tingkatkan akunmu di Pengaturan untuk memakainya.",
   "errors.accountsV2SamePassword": "Pilih kata sandi baru yang berbeda dari yang sekarang.",
+  "errors.watchedWordBlocked": "ada kata yang tidak diizinkan forum ini. hapus dan coba lagi.",
+  "errors.watchedWordTooLong": "dengan penggantian kata dari forum jadinya agak kepanjangan. bisa dipersingkat sedikit?",
   "banned.caseId": "Kasus {id}. Sebutkan kalau kamu banding.",
   "desk.appeals.kindCase": "Banding kasus: {id} ({outcome})",
   "desk.cases.actionReason": "Alasan (dicatat)",

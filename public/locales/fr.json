@@ -1999,6 +1999,8 @@
   "errors.warningUnacknowledged": "Tu as un avertissement à lire d'abord. Ouvre-le et appuie sur « J'ai compris » pour continuer à publier.",
   "errors.accountsV2Required": "Cette fonction nécessite Accounts v2. Mets ton compte à niveau dans les paramètres pour l’utiliser.",
   "errors.accountsV2SamePassword": "Choisis un nouveau mot de passe différent de l’actuel.",
+  "errors.watchedWordBlocked": "il y a un mot que ce forum n'autorise pas. enlève-le et réessaie.",
+  "errors.watchedWordTooLong": "avec les remplacements de mots du forum, c'est un peu trop long. tu peux raccourcir un peu ?",
   "banned.caseId": "Dossier {id}. Mentionne-le si tu fais appel.",
   "desk.appeals.kindCase": "Appel de dossier : {id} ({outcome})",
   "desk.cases.actionReason": "Raison (enregistrée)",

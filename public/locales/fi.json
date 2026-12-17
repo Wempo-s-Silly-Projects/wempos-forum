@@ -1999,6 +1999,8 @@
   "errors.warningUnacknowledged": "Sinun pitää ensin lukea varoitus. Avaa se ja napauta ”Ymmärrän” jatkaaksesi kirjoittamista.",
   "errors.accountsV2Required": "Tämä ominaisuus vaatii Accounts v2:n. Päivitä tilisi Asetuksissa, niin voit käyttää sitä.",
   "errors.accountsV2SamePassword": "Valitse uusi salasana, joka eroaa nykyisestä.",
+  "errors.watchedWordBlocked": "siinä on sana, jota tämä foorumi ei salli. ota se pois ja yritä uudelleen.",
+  "errors.watchedWordTooLong": "foorumin sanavaihdoilla siitä tulee vähän liian pitkä. lyhennätkö vähän?",
   "banned.caseId": "Tapaus {id}. Mainitse se, jos valitat.",
   "desk.appeals.kindCase": "Valitus tapauksesta: {id} ({outcome})",
   "desk.cases.actionReason": "Syy (kirjataan lokiin)",

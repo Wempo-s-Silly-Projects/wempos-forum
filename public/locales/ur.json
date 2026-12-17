@@ -1999,6 +1999,8 @@
   "errors.warningUnacknowledged": "پہلے آپ کو ایک انتباہ پڑھنا ہے۔ اسے کھولیں اور پوسٹ جاری رکھنے کے لیے \"میں سمجھ گیا\" پر ٹیپ کریں۔",
   "errors.accountsV2Required": "اس فیچر کے لیے Accounts v2 چاہیے۔ استعمال کرنے کے لیے سیٹنگز میں اپنا اکاؤنٹ اپ گریڈ کریں۔",
   "errors.accountsV2SamePassword": "ایسا نیا پاس ورڈ چنیں جو موجودہ سے مختلف ہو۔",
+  "errors.watchedWordBlocked": "اس میں ایک ایسا لفظ ہے جس کی یہ فورم اجازت نہیں دیتا۔ اسے نکالیں اور دوبارہ کوشش کریں۔",
+  "errors.watchedWordTooLong": "فورم کے الفاظ بدلنے کے بعد یہ تھوڑا لمبا ہو جاتا ہے۔ تھوڑا چھوٹا کر دیں؟",
   "banned.caseId": "کیس {id}۔ اپیل کریں تو اس کا ذکر کریں۔",
   "desk.appeals.kindCase": "کیس کی اپیل: {id} ({outcome})",
   "desk.cases.actionReason": "وجہ (لاگ میں درج ہوتی ہے)",

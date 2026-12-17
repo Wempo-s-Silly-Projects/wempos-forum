@@ -1999,6 +1999,8 @@
   "errors.warningUnacknowledged": "প্ৰথমে আপুনি এটা সতৰ্কবাণী পঢ়িব লাগিব। সেয়া খুলি পোষ্ট কৰি থাকিবলৈ \"মই বুজিলোঁ\" টিপক।",
   "errors.accountsV2Required": "এই সুবিধাৰ বাবে Accounts v2 লাগে। ব্যৱহাৰ কৰিবলৈ ছেটিংছত একাউণ্ট আপগ্ৰেড কৰক।",
   "errors.accountsV2SamePassword": "বৰ্তমানৰটোৰ পৰা বেলেগ এটা নতুন পাছৱৰ্ড বাছক।",
+  "errors.watchedWordBlocked": "ইয়াত এনে এটা শব্দ আছে যিটো এই ফ'ৰামে অনুমতি নিদিয়ে। সেইটো আঁতৰাই আকৌ চেষ্টা কৰা।",
+  "errors.watchedWordTooLong": "ফ'ৰামৰ শব্দ সলনিৰ পিছত এইটো অলপ দীঘল হৈ যায়। অলপ চুটি কৰিবা নেকি?",
   "banned.caseId": "গোচৰ {id}। আপীল কৰিলে ইয়াৰ উল্লেখ কৰিব।",
   "desk.appeals.kindCase": "গোচৰৰ আপীল: {id} ({outcome})",
   "desk.cases.actionReason": "কাৰণ (লগত থাকে)",

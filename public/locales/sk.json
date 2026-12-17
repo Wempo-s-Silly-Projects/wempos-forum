@@ -1999,6 +1999,8 @@
   "errors.warningUnacknowledged": "Najprv si musíš prečítať upozornenie. Otvor ho a ťukni na „Rozumiem“, aby si mohol ďalej písať.",
   "errors.accountsV2Required": "Táto funkcia potrebuje Accounts v2. Prejdi naň v Nastaveniach a môžeš ju používať.",
   "errors.accountsV2SamePassword": "Vyber nové heslo, ktoré sa líši od súčasného.",
+  "errors.watchedWordBlocked": "je tam slovo, ktoré toto fórum nepovoľuje. daj ho preč a skús to znova.",
+  "errors.watchedWordTooLong": "so zámenami slov na fóre je to trochu pridlhé. skrátiš to trošku?",
   "banned.caseId": "Prípad {id}. Uveď ho, ak sa odvolávaš.",
   "desk.appeals.kindCase": "Odvolanie k prípadu: {id} ({outcome})",
   "desk.cases.actionReason": "Dôvod (zaznamená sa)",

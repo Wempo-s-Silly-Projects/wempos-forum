@@ -1999,6 +1999,8 @@
   "errors.warningUnacknowledged": "Előbb el kell olvasnod egy figyelmeztetést. Nyisd meg, és koppints a „Megértettem” gombra, hogy tovább posztolhass.",
   "errors.accountsV2Required": "Ehhez a funkcióhoz Accounts v2 kell. A használatához válts át a Beállításokban.",
   "errors.accountsV2SamePassword": "Válassz új jelszót, ami eltér a mostanitól.",
+  "errors.watchedWordBlocked": "van benne egy szó, amit ez a fórum nem enged. vedd ki, és próbáld újra.",
+  "errors.watchedWordTooLong": "a fórum szócseréivel kicsit túl hosszú lesz. rövidítesz rajta egy kicsit?",
   "banned.caseId": "{id}. ügy. Említsd meg, ha fellebbezel.",
   "desk.appeals.kindCase": "Fellebbezés ügyben: {id} ({outcome})",
   "desk.cases.actionReason": "Indok (naplózva)",

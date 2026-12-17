@@ -153,7 +153,11 @@ async function markerFor(request: Request, env: Env, postId: number): Promise<{ 
 
 async function markAnswer(request: Request, env: Env, url: URL): Promise<Response> {
   const postId = positiveId(url.searchParams.get("post"), "send the post's id.");
-  const { viewer } = await markerFor(request, env, postId);
+  const { viewer, row } = await markerFor(request, env, postId);
+  // A hidden root (held, flagged away, taken down) can't gain an answer: its
+  // author and staff can still see it, but nobody else should get a "solved"
+  // badge or a notification about it. Unmarking stays allowed.
+  if (row.visibility !== "public") throw new HttpError(400, "answers can't be marked while this post is hidden.");
   const body = (await readJson(request)) as { replyId?: unknown } | null;
   const replyId = positiveId(body?.replyId, "pick a reply to mark as the answer.");
   const reply = await env.FORUM_DB.prepare(POST_SQL).bind(replyId).first<PostRow>();

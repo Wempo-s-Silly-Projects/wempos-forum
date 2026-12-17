@@ -1999,6 +1999,8 @@
   "errors.warningUnacknowledged": "Primero has de leyer un aviso. Ubre-lo y toca «Ya lo entiendo» pa continar publicando.",
   "errors.accountsV2Required": "Ista función amenista Accounts v2. Actualiza a cuenta en Achustes pa usar-la.",
   "errors.accountsV2SamePassword": "Triya una clau nueva diferent d'a actual.",
+  "errors.watchedWordBlocked": "ixo tiene una parola que este foro no permite. quita-la y torna a prebar-lo.",
+  "errors.watchedWordTooLong": "con os cambeos de parolas d'o foro queda un poquet largo. lo retallas un poquet?",
   "banned.caseId": "Caso {id}. Mienta-lo si apelas.",
   "desk.appeals.kindCase": "Apelación d'o caso: {id} ({outcome})",
   "desk.cases.actionReason": "Razón (queda rechistrada)",

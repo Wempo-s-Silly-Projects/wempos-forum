@@ -1999,6 +1999,8 @@
   "errors.warningUnacknowledged": "Прво мораш да прочиташ упозорење. Отвори га и додирни „Разумем“ да би наставио да објављујеш.",
   "errors.accountsV2Required": "Ова функција тражи Accounts v2. Надогради налог у Подешавањима да би је користио.",
   "errors.accountsV2SamePassword": "Изабери нову лозинку која се разликује од тренутне.",
+  "errors.watchedWordBlocked": "ту је реч коју овај форум не дозвољава. уклони је и пробај поново.",
+  "errors.watchedWordTooLong": "са форумским заменама речи испадне мало предугачко. скратиш мало?",
   "banned.caseId": "Случај {id}. Наведи га ако се жалиш.",
   "desk.appeals.kindCase": "Жалба на случај: {id} ({outcome})",
   "desk.cases.actionReason": "Разлог (бележи се)",

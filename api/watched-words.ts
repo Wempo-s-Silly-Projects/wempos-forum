@@ -107,10 +107,35 @@ export function watchedPattern(words: readonly string[]): RegExp | null {
   return new RegExp(BOUNDARY_BEFORE + "(?:" + alternation + ")" + BOUNDARY_AFTER, "giu");
 }
 
+// What block / require_approval / flag match against: NFC (like the saved
+// words) with zero-width characters and soft hyphens taken out, so "z\u200Bap"
+// can't slip a watched "zap" past the list. Only used for matching; the
+// stored body keeps whatever the member typed.
+const INVISIBLE_PATTERN = /[\u00AD\u200B-\u200D\u2060\uFEFF]/g;
+export const matchableText = (text: string): string => text.normalize("NFC").replace(INVISIBLE_PATTERN, "");
+
 export function findWatched(text: string, words: readonly string[]): string[] {
   const pattern = watchedPattern(words);
   if (!pattern) return [];
-  return [...new Set([...text.matchAll(pattern)].map((match) => match[0].toLowerCase()))];
+  return [...new Set([...matchableText(text).matchAll(pattern)].map((match) => match[0].toLowerCase()))];
+}
+
+// Markdown the swaps must never touch: fenced code (an unclosed fence runs to
+// the end), inline code, link destinations, autolinks and bare URLs.
+const PROTECTED_PATTERN = /```[\s\S]*?(?:```|$)|~~~[\s\S]*?(?:~~~|$)|`[^`\n]*`|\]\([^)\n]*\)?|<[^>\s]+>|(?:https?:\/\/|www\.)\S+/gi;
+
+// splitProtected("a `b` c") -> [{ text: "a ", swap: true }, { text: "`b`", swap: false }, { text: " c", swap: true }]
+export function splitProtected(text: string): { text: string; swap: boolean }[] {
+  const parts: { text: string; swap: boolean }[] = [];
+  let last = 0;
+  for (const match of text.matchAll(PROTECTED_PATTERN)) {
+    const start = match.index ?? 0;
+    if (start > last) parts.push({ text: text.slice(last, start), swap: true });
+    parts.push({ text: match[0], swap: false });
+    last = start + match[0].length;
+  }
+  if (last < text.length) parts.push({ text: text.slice(last), swap: true });
+  return parts;
 }
 
 // A link swap never lands inside a URL or an existing markdown link.
@@ -123,7 +148,7 @@ function insideLink(text: string, offset: number): boolean {
   return /:\/\/|\]\(|^\[|www\.|^</i.test(token);
 }
 
-export function swapWatched(text: string, entries: readonly WatchedWord[]): string {
+function swapPlain(text: string, entries: readonly WatchedWord[]): string {
   let out = text;
   for (const action of ["replace", "link"] as const) {
     const table = new Map(entries.filter((entry) => entry.action === action).map((entry) => [entry.word, entry.replacement]));
@@ -137,6 +162,13 @@ export function swapWatched(text: string, entries: readonly WatchedWord[]): stri
     });
   }
   return out;
+}
+
+// replace / link run only on the plain-text parts (see splitProtected), so a
+// swap can't break a URL, a link target or a code sample.
+export function swapWatched(text: string, entries: readonly WatchedWord[]): string {
+  if (!entries.some((entry) => entry.action === "replace" || entry.action === "link")) return text;
+  return splitProtected(text).map((part) => (part.swap ? swapPlain(part.text, entries) : part.text)).join("");
 }
 
 export async function listWatchedWords(db: D1Database): Promise<WatchedWord[]> {
@@ -170,13 +202,15 @@ export async function applyWatchedWords(
   if (!staff) {
     const blocked = findWatched(body, wordsFor("block"));
     if (blocked.length) {
-      throw new HttpError(422, `that has a word this forum doesn't allow ("${blocked[0]}"). take it out and try again.`);
+      // Coded for translated clients; the English text also names the word.
+      throw new HttpError(422, ERROR_CODES.watched_word_blocked, {}, {
+        error: `that has a word this forum doesn't allow ("${blocked[0]}"). take it out and try again.`,
+        code: "watched_word_blocked",
+      });
     }
   }
   const swapped = swapWatched(body, entries);
-  if (swapped.length > options.maxChars) {
-    throw new HttpError(400, "that's a bit too long once the forum's word swaps go in. trim it a little?");
-  }
+  if (swapped.length > options.maxChars) throw new HttpError(400, ERROR_CODES.watched_word_too_long);
   if (staff) return { body: swapped, hold: false, flagged: [] };
   const approval = findWatched(body, wordsFor("require_approval"));
   const hold = approval.length > 0 && options.canHold && await isModuleOn(env, POST_APPROVAL_MODULE, request);

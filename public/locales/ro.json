@@ -1999,6 +1999,8 @@
   "errors.warningUnacknowledged": "Mai întâi trebuie să citești un avertisment. Deschide-l și apasă „Am înțeles” ca să poți posta în continuare.",
   "errors.accountsV2Required": "Funcția asta are nevoie de Accounts v2. Fă upgrade la cont din Setări ca s-o folosești.",
   "errors.accountsV2SamePassword": "Alege o parolă nouă, diferită de cea actuală.",
+  "errors.watchedWordBlocked": "are un cuvânt pe care forumul ăsta nu-l permite. scoate-l și încearcă iar.",
+  "errors.watchedWordTooLong": "cu înlocuirile de cuvinte ale forumului iese cam lung. îl scurtezi puțin?",
   "banned.caseId": "Cazul {id}. Menționează-l dacă faci apel.",
   "desk.appeals.kindCase": "Apel la caz: {id} ({outcome})",
   "desk.cases.actionReason": "Motiv (se înregistrează)",

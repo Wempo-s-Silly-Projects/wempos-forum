@@ -1999,6 +1999,8 @@
   "errors.warningUnacknowledged": "መጀመሪያ ማንበብ ያለብህ ማስጠንቀቂያ አለ። ክፈተውና መለጠፍ ለመቀጠል \"ገብቶኛል\" የሚለውን ንካ።",
   "errors.accountsV2Required": "ይህ ባህሪ Accounts v2 ያስፈልገዋል። ለመጠቀም በቅንብሮች ውስጥ መለያህን አሻሽል።",
   "errors.accountsV2SamePassword": "ከአሁኑ የተለየ አዲስ የይለፍ ቃል ምረጥ።",
+  "errors.watchedWordBlocked": "ይህ መድረክ የማይፈቅደው ቃል አለበት። ቃሉን አውጥተህ እንደገና ሞክር።",
+  "errors.watchedWordTooLong": "በመድረኩ የቃል ለውጦች ትንሽ ይረዝማል። ትንሽ ታሳጥረዋለህ?",
   "banned.caseId": "ጉዳይ {id}። ይግባኝ ካልክ ጥቀሰው።",
   "desk.appeals.kindCase": "የጉዳይ ይግባኝ፦ {id} ({outcome})",
   "desk.cases.actionReason": "ምክንያት (ይመዘገባል)",

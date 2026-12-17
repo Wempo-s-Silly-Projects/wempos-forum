@@ -1999,6 +1999,8 @@
   "errors.warningUnacknowledged": "Du musst zuerst eine Verwarnung lesen. Öffne sie und tippe auf „Verstanden“, um weiter zu posten.",
   "errors.accountsV2Required": "Diese Funktion braucht Accounts v2. Upgrade dein Konto in den Einstellungen, um sie zu nutzen.",
   "errors.accountsV2SamePassword": "Wähl ein neues Passwort, das sich von deinem aktuellen unterscheidet.",
+  "errors.watchedWordBlocked": "da ist ein wort drin, das dieses forum nicht erlaubt. nimm es raus und versuch's nochmal.",
+  "errors.watchedWordTooLong": "mit den wortersetzungen des forums wird das etwas zu lang. kürzt du es ein bisschen?",
   "banned.caseId": "Fall {id}. Nenn ihn, wenn du Einspruch einlegst.",
   "desk.appeals.kindCase": "Einspruch zu Fall: {id} ({outcome})",
   "desk.cases.actionReason": "Grund (wird protokolliert)",

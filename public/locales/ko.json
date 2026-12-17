@@ -1999,6 +1999,8 @@
   "errors.warningUnacknowledged": "먼저 읽어야 할 경고가 있어요. 열어서 \"이해했어요\"를 누르면 다시 글을 쓸 수 있어요.",
   "errors.accountsV2Required": "이 기능은 Accounts v2가 필요해요. 설정에서 계정을 업그레이드하세요.",
   "errors.accountsV2SamePassword": "지금 비밀번호와 다른 새 비밀번호를 정해 주세요.",
+  "errors.watchedWordBlocked": "이 포럼에서 허용하지 않는 단어가 들어 있어요. 빼고 다시 해 보세요.",
+  "errors.watchedWordTooLong": "포럼의 단어 바꾸기가 들어가면 조금 길어져요. 살짝 줄여 줄래요?",
   "banned.caseId": "케이스 {id}. 이의를 제기할 때 알려 주세요.",
   "desk.appeals.kindCase": "케이스 이의 제기: {id} ({outcome})",
   "desk.cases.actionReason": "사유 (기록에 남아요)",

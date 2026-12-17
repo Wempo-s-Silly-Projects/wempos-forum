@@ -1999,6 +1999,8 @@
   "errors.warningUnacknowledged": "Muyenera kuwerenga chenjezo kaye. Litsegulani ndipo dinani \"Ndamva\" kuti mupitirize kulemba.",
   "errors.accountsV2Required": "Chinthu ichi chikufuna Accounts v2. Konzani akaunti yanu mu Zokonda kuti muchigwiritse ntchito.",
   "errors.accountsV2SamePassword": "Sankhani chinsinsi chatsopano chosiyana ndi chomwe muli nacho.",
+  "errors.watchedWordBlocked": "muli mawu amene forum iyi siimalola. achotseni ndipo yesaninso.",
+  "errors.watchedWordTooLong": "ndi kusintha kwa mawu kwa forum zikutalika pang'ono. mungafupikitse pang'ono?",
   "banned.caseId": "Mlandu {id}. Utchuleni ngati mupempha.",
   "desk.appeals.kindCase": "Pempho pa mlandu: {id} ({outcome})",
   "desk.cases.actionReason": "Chifukwa (chimalembedwa)",

@@ -1999,6 +1999,8 @@
   "errors.warningUnacknowledged": "I ka kan ka lasɔmini dɔ kalan fɔlɔ. A da ka \"N y'a faamu\" digi walasa ka to ka bila.",
   "errors.accountsV2Required": "Nin fɛn mago bɛ Accounts v2 la. I ka jatebɔsɛbɛn yɛlɛma Labɛnw kɔnɔ walasa k'a kɛ.",
   "errors.accountsV2SamePassword": "Tɛmɛsira kura sugandi min tɛ i ta sisan ye.",
+  "errors.watchedWordBlocked": "kuma dɔ b'a la, forum nin tɛ min sɔn. a bɔ a la ka a lajɛ tugun.",
+  "errors.watchedWordTooLong": "ni forum ye kumaw falen, a bɛ jan dɔɔnin. i bɛ se k'a surunya dɔɔnin wa?",
   "banned.caseId": "Ko {id}. N'i ye kɔseginɲinini kɛ, i k'a fɔ.",
   "desk.appeals.kindCase": "Ko kɔseginɲinini: {id} ({outcome})",
   "desk.cases.actionReason": "Kun (a bɛ sɛbɛn)",

@@ -1999,6 +1999,8 @@
   "errors.warningUnacknowledged": "先に読まなきゃいけない警告があるよ。開いて「わかりました」をタップすると、また投稿できるよ。",
   "errors.accountsV2Required": "この機能には Accounts v2 が必要です。設定からアカウントをアップグレードしてください。",
   "errors.accountsV2SamePassword": "今のパスワードとは違う新しいパスワードを選んでください。",
+  "errors.watchedWordBlocked": "このフォーラムで使えない言葉が入ってるよ。消してからもう一回試してね。",
+  "errors.watchedWordTooLong": "フォーラムの言葉の置き換えを入れるとちょっと長すぎるみたい。少し短くしてくれる？",
   "banned.caseId": "ケース {id}。異議を申し立てるときはこれを伝えてね。",
   "desk.appeals.kindCase": "ケースへの異議: {id}（{outcome}）",
   "desk.cases.actionReason": "理由（ログに残ります）",

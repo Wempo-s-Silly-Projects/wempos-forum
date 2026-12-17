@@ -1999,6 +1999,8 @@
   "errors.warningUnacknowledged": "Prima devi leggere un avvertimento. Aprilo e tocca «Ho capito» per continuare a pubblicare.",
   "errors.accountsV2Required": "Questa funzione richiede Accounts v2. Aggiorna il tuo account nelle Impostazioni per usarla.",
   "errors.accountsV2SamePassword": "Scegli una nuova password diversa da quella attuale.",
+  "errors.watchedWordBlocked": "c'è una parola che questo forum non permette. toglila e riprova.",
+  "errors.watchedWordTooLong": "con le sostituzioni di parole del forum diventa un po' troppo lungo. lo accorci un pochino?",
   "banned.caseId": "Caso {id}. Citalo se fai ricorso.",
   "desk.appeals.kindCase": "Ricorso sul caso: {id} ({outcome})",
   "desk.cases.actionReason": "Motivo (registrato)",

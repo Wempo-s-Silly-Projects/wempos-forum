@@ -1999,6 +1999,8 @@
   "errors.warningUnacknowledged": "Ele be nàxlẽ nuxlɔ̃ame aɖe gbã. Ʋui eye nàzi \"Mese egɔme\" dzi be nàyi edzi aɖo nuwo ɖe go.",
   "errors.accountsV2Required": "Nu sia hiã Accounts v2. Ɖɔ wò akɔnta yeye le Ɖoɖowo me be nàzãe.",
   "errors.accountsV2SamePassword": "Tia nyagbe ɣaɣla yeye si to vovo na esi le asiwò fifia.",
+  "errors.watchedWordBlocked": "nya aɖe le eme si forum sia meɖe mɔ ɖo o. ɖee ɖa eye nàgadze agbagba.",
+  "errors.watchedWordTooLong": "ne forum la ɖɔli nyawo la, edidina vie. àte ŋu aɖe edzi vie a?",
   "banned.caseId": "Nya {id}. Yɔe ne èle kukuɖeɖe wɔm.",
   "desk.appeals.kindCase": "Kukuɖeɖe le nya ŋu: {id} ({outcome})",
   "desk.cases.actionReason": "Susu (woŋlɔ ɖi)",

@@ -1999,6 +1999,8 @@
   "errors.warningUnacknowledged": "Res yw dhis redya gwarnyans kyns oll. Ygor ev ha tava \"My a gonvedh\" rag pesya ow tyllo.",
   "errors.accountsV2Required": "An gwrians ma a'n jeves edhom a Accounts v2. Gwellhewgh agas akont yn Settyansow rag y usya.",
   "errors.accountsV2SamePassword": "Dewisewgh ger-tremena nowydh dihaval dhe'n huni a-lemmyn.",
+  "errors.watchedWordBlocked": "yma ger na wra an forum ma alowa ynno. kemmer ev yn-mes ha assay arta.",
+  "errors.watchedWordTooLong": "re hir yw unnweyth gans keschanjyow geryow an forum. berrha nebes?",
   "banned.caseId": "Kas {id}. Kampoll ev mar kwrydh apel.",
   "desk.appeals.kindCase": "Apel war gas: {id} ({outcome})",
   "desk.cases.actionReason": "Acheson (yw kovskrifys)",

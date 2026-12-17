@@ -1999,6 +1999,8 @@
   "errors.warningUnacknowledged": "Хьалха цхьа дӏахьедар еша деза хьан. Иза схьайелла, тӏаьхьа а яздан «Кхеташ ду» тӏетаӀа.",
   "errors.accountsV2Required": "Хӏокху функцина Accounts v2 оьшу. Лелон Нисдарш чохь аккаунт керла яккха.",
   "errors.accountsV2SamePassword": "ХӀинцалерчух тера доцу керла пароль харжа.",
+  "errors.watchedWordBlocked": "цигахь хӏокху форумо магийна доцу дош ду. и дӏадаккха а дина, юха а хьажа.",
+  "errors.watchedWordTooLong": "форуман дешнаш хийцарца иштта цкъа деха хуьлу. кӏеззиг доцдийр дуй ахь?",
   "banned.caseId": "Гӏуллакх {id}. Апелляци еш хьайна иза хьахаде.",
   "desk.appeals.kindCase": "Гӏуллакхан апелляци: {id} ({outcome})",
   "desk.cases.actionReason": "Бахьана (журнала йозуш ду)",

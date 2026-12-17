@@ -1999,6 +1999,8 @@
   "errors.warningUnacknowledged": "Първо трябва да прочетеш предупреждение. Отвори го и натисни „Разбрах“, за да продължиш да публикуваш.",
   "errors.accountsV2Required": "Тази функция изисква Accounts v2. Надградете профила си в Настройки, за да я ползвате.",
   "errors.accountsV2SamePassword": "Изберете нова парола, различна от сегашната.",
+  "errors.watchedWordBlocked": "има дума, която този форум не позволява. махни я и опитай пак.",
+  "errors.watchedWordTooLong": "със замените на думи във форума става малко дълго. ще го съкратиш ли малко?",
   "banned.caseId": "Случай {id}. Спомени го, ако обжалваш.",
   "desk.appeals.kindCase": "Обжалване на случай: {id} ({outcome})",
   "desk.cases.actionReason": "Причина (записва се)",

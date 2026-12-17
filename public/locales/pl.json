@@ -1999,6 +1999,8 @@
   "errors.warningUnacknowledged": "Najpierw musisz przeczytać ostrzeżenie. Otwórz je i stuknij „Rozumiem”, żeby dalej publikować.",
   "errors.accountsV2Required": "Ta funkcja wymaga Accounts v2. Zaktualizuj konto w Ustawieniach, żeby z niej korzystać.",
   "errors.accountsV2SamePassword": "Wybierz nowe hasło, inne niż obecne.",
+  "errors.watchedWordBlocked": "jest tu słowo, na które to forum nie pozwala. usuń je i spróbuj jeszcze raz.",
+  "errors.watchedWordTooLong": "po zamianach słów na forum robi się trochę za długie. skrócisz troszkę?",
   "banned.caseId": "Sprawa {id}. Podaj ją, jeśli się odwołujesz.",
   "desk.appeals.kindCase": "Odwołanie od sprawy: {id} ({outcome})",
   "desk.cases.actionReason": "Powód (zapisywany w dzienniku)",

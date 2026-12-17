@@ -1999,6 +1999,8 @@
   "errors.warningUnacknowledged": "Je moet eerst een waarschuwing lezen. Open hem en tik op ‘Begrepen’ om verder te posten.",
   "errors.accountsV2Required": "Deze functie heeft Accounts v2 nodig. Upgrade je account in Instellingen om hem te gebruiken.",
   "errors.accountsV2SamePassword": "Kies een nieuw wachtwoord dat anders is dan je huidige.",
+  "errors.watchedWordBlocked": "daar staat een woord in dat dit forum niet toestaat. haal het weg en probeer het opnieuw.",
+  "errors.watchedWordTooLong": "met de woordvervangingen van het forum wordt het net te lang. kun je het wat inkorten?",
   "banned.caseId": "Zaak {id}. Noem hem als je bezwaar maakt.",
   "desk.appeals.kindCase": "Bezwaar tegen zaak: {id} ({outcome})",
   "desk.cases.actionReason": "Reden (wordt gelogd)",

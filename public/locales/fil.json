@@ -1999,6 +1999,8 @@
   "errors.warningUnacknowledged": "May babala kang kailangang basahin muna. Buksan ito at i-tap ang \"Naiintindihan ko\" para makapag-post ulit.",
   "errors.accountsV2Required": "Kailangan ng feature na ito ang Accounts v2. I-upgrade ang account mo sa Settings para magamit ito.",
   "errors.accountsV2SamePassword": "Pumili ng bagong password na iba sa kasalukuyan mo.",
+  "errors.watchedWordBlocked": "may salitang hindi pinapayagan ng forum na ito. alisin mo at subukan ulit.",
+  "errors.watchedWordTooLong": "medyo humahaba ito dahil sa mga palit-salita ng forum. paikliin mo nang kaunti?",
   "banned.caseId": "Kaso {id}. Banggitin ito kung mag-aapela ka.",
   "desk.appeals.kindCase": "Apela sa kaso: {id} ({outcome})",
   "desk.cases.actionReason": "Dahilan (itatala)",

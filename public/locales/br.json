@@ -1999,6 +1999,8 @@
   "errors.warningUnacknowledged": "Ret eo dit lenn ur c'hemenn diwall da gentañ. Digor anezhañ ha stok war « Kompren a ran » evit kenderc'hel da embann.",
   "errors.accountsV2Required": "Accounts v2 a zo ezhomm evit an arc'hweladur-mañ. Hizivait ho kont en Arventennoù evit e implijout.",
   "errors.accountsV2SamePassword": "Dibabit ur ger-tremen nevez disheñvel diouzh an hini a vremañ.",
+  "errors.watchedWordBlocked": "ur ger n'eo ket aotreet gant ar forom-mañ zo e-barzh. lam anezhañ ha klask en-dro.",
+  "errors.watchedWordTooLong": "un tammig re hir eo gant cheñchamantoù gerioù ar forom. berraat anezhañ un tammig ?",
   "banned.caseId": "Afer {id}. Meneg anezhi mar galvez.",
   "desk.appeals.kindCase": "Galv a-enep an afer: {id} ({outcome})",
   "desk.cases.actionReason": "Abeg (enrollet)",

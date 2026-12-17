@@ -1999,6 +1999,8 @@
   "errors.warningUnacknowledged": "Naharal akriyuh tan cakkuumu tiya taniih. Fakih, \"Ab ayyaaxiseh\" tiqqissinuk fixxaasa sugtam xaaqissoy.",
   "errors.accountsV2Required": "Tama boodah Accounts v2 faxxa. Settings addal ku akkaawunti sugeenimi.",
   "errors.accountsV2SamePassword": "Ku ellecabo fiiraasmik baxxaqqa fiiraasmisa doorit.",
+  "errors.watchedWordBlocked": "tah foorum hayyamseenim qangal tan. tet kal kaadu qagitak gabbat.",
+  "errors.watchedWordTooLong": "foorumih qangal korosah lakal xer cate. tiyya ayrol uxxusak?",
   "banned.caseId": "Caagiidi {id}. Gaxsa tabbixeek tet yaabis.",
   "desk.appeals.kindCase": "Caagiida gaxsa: {id} ({outcome})",
   "desk.cases.actionReason": "Sabab (diwaanal yuktubeh)",

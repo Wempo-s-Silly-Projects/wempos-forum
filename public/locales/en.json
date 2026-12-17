@@ -1999,6 +1999,8 @@
   "errors.warningUnacknowledged": "you've got a warning to read first. open it and tap \"i understand\" to keep posting.",
   "errors.accountsV2Required": "this needs Accounts v2. upgrade your account in settings to use it!",
   "errors.accountsV2SamePassword": "pick a new password that's different from your current one.",
+  "errors.watchedWordBlocked": "that has a word this forum doesn't allow. take it out and try again.",
+  "errors.watchedWordTooLong": "that's a bit too long once the forum's word swaps go in. trim it a little?",
   "banned.caseId": "case {id}. mention it if you appeal!",
   "desk.appeals.kindCase": "case appeal: {id} ({outcome})",
   "desk.cases.actionReason": "reason (logged)",

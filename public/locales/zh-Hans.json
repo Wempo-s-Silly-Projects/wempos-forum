@@ -1999,6 +1999,8 @@
   "errors.warningUnacknowledged": "你有一条警告需要先读。打开它并点“我明白了”，就能继续发帖。",
   "errors.accountsV2Required": "此功能需要 Accounts v2。请在设置中升级账号后使用。",
   "errors.accountsV2SamePassword": "请设置一个与当前密码不同的新密码。",
+  "errors.watchedWordBlocked": "里面有这个论坛不允许的词。去掉再试一次吧。",
+  "errors.watchedWordTooLong": "加上论坛的替换词后有点太长了。能稍微删短一点吗？",
   "banned.caseId": "案例 {id}。申诉时请提到它。",
   "desk.appeals.kindCase": "案例申诉：{id}（{outcome}）",
   "desk.cases.actionReason": "原因（会记入日志）",

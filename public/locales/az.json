@@ -1999,6 +1999,8 @@
   "errors.warningUnacknowledged": "Əvvəlcə bir xəbərdarlığı oxumalısan. Onu aç və paylaşmağa davam etmək üçün \"Başa düşdüm\" düyməsinə toxun.",
   "errors.accountsV2Required": "Bu funksiya Accounts v2 tələb edir. İstifadə etmək üçün Parametrlərdə hesabını yenilə.",
   "errors.accountsV2SamePassword": "Hazırkından fərqli yeni şifrə seç.",
+  "errors.watchedWordBlocked": "orada bu forumun icazə vermədiyi bir söz var. onu çıxar və yenidən cəhd et.",
+  "errors.watchedWordTooLong": "forumun söz dəyişiklikləri ilə bir az uzun olur. bir az qısaldarsan?",
   "banned.caseId": "İş {id}. Apellyasiya etsən, onu qeyd et.",
   "desk.appeals.kindCase": "İş üzrə apellyasiya: {id} ({outcome})",
   "desk.cases.actionReason": "Səbəb (jurnala yazılır)",

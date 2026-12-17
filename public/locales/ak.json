@@ -1999,6 +1999,8 @@
   "errors.warningUnacknowledged": "Ɛsɛ sɛ wokenkan kɔkɔbɔ bi kan. Bue na mia \"Mate ase\" so na woatumi akɔ so de nsɛm akɔ so.",
   "errors.accountsV2Required": "Saa adeɛ yi hia Accounts v2. Kɔ Nhyehyɛe mu na ma w'akawnt nkɔ soro.",
   "errors.accountsV2SamePassword": "Paw ahintasɛm foforo a ɛnte sɛ deɛ wowɔ seesei.",
+  "errors.watchedWordBlocked": "asɛm bi wɔ mu a fɔram yi mma kwan. yi fi mu na san sɔ hwɛ.",
+  "errors.watchedWordTooLong": "sɛ fɔram no sesa nsɛmfua no a, ɛyɛ tenten kakra. wobɛtwa so kakra?",
   "banned.caseId": "Asɛm {id}. Ka ho asɛm sɛ wobɛsrɛ adesrɛ a.",
   "desk.appeals.kindCase": "Asɛm ho adesrɛ: {id} ({outcome})",
   "desk.cases.actionReason": "Ntease (wɔkyerɛw to hɔ)",

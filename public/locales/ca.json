@@ -1999,6 +1999,8 @@
   "errors.warningUnacknowledged": "Primer has de llegir un avís. Obre'l i toca «Ho entenc» per continuar publicant.",
   "errors.accountsV2Required": "Aquesta funció necessita Accounts v2. Actualitza el compte a Configuració per fer-la servir.",
   "errors.accountsV2SamePassword": "Tria una contrasenya nova que sigui diferent de l'actual.",
+  "errors.watchedWordBlocked": "això té una paraula que aquest fòrum no permet. treu-la i torna-ho a provar.",
+  "errors.watchedWordTooLong": "amb els canvis de paraules del fòrum queda una mica llarg. ho escurces una mica?",
   "banned.caseId": "Cas {id}. Esmenta'l si recorres.",
   "desk.appeals.kindCase": "Recurs del cas: {id} ({outcome})",
   "desk.cases.actionReason": "Motiu (queda registrat)",

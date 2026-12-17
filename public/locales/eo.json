@@ -1999,6 +1999,8 @@
   "errors.warningUnacknowledged": "Vi unue devas legi averton. Malfermu ĝin kaj tuŝetu „Mi komprenas“ por daŭre afiŝi.",
   "errors.accountsV2Required": "Ĉi tiu funkcio bezonas Accounts v2. Ĝisdatigu vian konton en Agordoj por uzi ĝin.",
   "errors.accountsV2SamePassword": "Elektu novan pasvorton, kiu malsamas ol la nuna.",
+  "errors.watchedWordBlocked": "tio enhavas vorton, kiun ĉi tiu forumo ne permesas. forigu ĝin kaj reprovu.",
+  "errors.watchedWordTooLong": "kun la vortanstataŭigoj de la forumo tio iĝas iom tro longa. ĉu vi mallongigos iomete?",
   "banned.caseId": "Kazo {id}. Mencii ĝin, se vi apelacias.",
   "desk.appeals.kindCase": "Apelacio pri kazo: {id} ({outcome})",
   "desk.cases.actionReason": "Kialo (protokolata)",

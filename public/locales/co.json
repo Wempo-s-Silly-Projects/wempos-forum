@@ -1999,6 +1999,8 @@
   "errors.warningUnacknowledged": "Prima ci vole à leghje un avertimentu. Apre lu è tocca « Aghju capitu » per cuntinuà à publicà.",
   "errors.accountsV2Required": "Sta funzione hà bisognu d'Accounts v2. Aggiurnate u vostru contu in i Parametri per aduprala.",
   "errors.accountsV2SamePassword": "Sciglite una parolla d'intrata nova, sfarente di quella d'avà.",
+  "errors.watchedWordBlocked": "ci hè una parolla chì stu forum ùn permette micca. cacciala è torna à pruvà.",
+  "errors.watchedWordTooLong": "cù i cambiamenti di parolle di u forum hè un pocu troppu longu. u accurtesci un pocu?",
   "banned.caseId": "Casu {id}. Mintuvalu s'è tù fai appellu.",
   "desk.appeals.kindCase": "Appellu nant'à u casu: {id} ({outcome})",
   "desk.cases.actionReason": "Ragione (arregistrata)",

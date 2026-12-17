@@ -1999,6 +1999,8 @@
   "errors.warningUnacknowledged": "Раԥхьаӡа иаԥхьатәуп агәаҽанияратә ҳәамҭа. Иаат, нас «Исҭахәеит» ақәыӷәӷәа ажәа аҭаҩра иацныҵкраны.",
   "errors.accountsV2Required": "Ари афункциа Accounts v2 аҭахуп. Ахархәаразы Архиарақәа рҿы уаккаунт ирҿыц.",
   "errors.accountsV2SamePassword": "Уажәтәи иалаҟоу ажәамаӡа ҿыц алх.",
+  "errors.watchedWordBlocked": "ари афорум иаднамкыло ажәа ахьгылоуп. иалх, нас еиҭах уҽаԥш.",
+  "errors.watchedWordTooLong": "афорум ажәақәа рыԥсахра иахҟьаны иаҵанакуеит. маҷк иркьаҿу?",
   "banned.caseId": "Ауснагәа {id}. Апеллиациа уҟаҵозар, иазгәаҭа.",
   "desk.appeals.kindCase": "Ауснагәа апеллиациа: {id} ({outcome})",
   "desk.cases.actionReason": "Амзыз (ажурнал иҭаҩуп)",
