@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Route progress bar (Batch J): the vendored NProgress (MIT) draws a thin
 // bar along the top of the page while a route fetches its data. It is
 // decorative (the status bar and page title already announce the page), the
@@ -32,8 +31,15 @@ const BAR_SPEED_MS = 200;
 
 const loadNProgress = () => loadVendorScripts(globalThis.document, [NPROGRESS_SRC], () => globalThis.NProgress);
 
-export function createRouteProgress({ load = loadNProgress, win = globalThis } = {}) {
-  let ready = null;
+type NProgressLib = NonNullable<typeof globalThis.NProgress>;
+
+export interface RouteProgressOptions {
+  readonly load?: () => Promise<NProgressLib>;
+  readonly win?: typeof globalThis;
+}
+
+export function createRouteProgress({ load = loadNProgress, win = globalThis }: RouteProgressOptions = {}): { start(): Promise<void>; done(): Promise<void> } {
+  let ready: Promise<NProgressLib> | null = null;
   const library = () => {
     ready ??= load().then((nprogress) => {
       const still = prefersReducedMotion(win);

@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // v4.3: the desk's word-filter section builder. The filter list lives in D1
 // (api/filterstore.ts) and is edited from here — a full-list editor (save
 // replaces the whole list) plus a bulk-add box that appends pasted entries
@@ -28,7 +27,15 @@
 import { createForm, createTextarea, addText } from "../forms.ts";
 import { currentLocale, t, tn } from "../i18n.ts";
 
-export function createFilterEditor(data, document) {
+/** The word filter as /api/admin/filter sends it. */
+export interface FilterData {
+  readonly source: string;
+  readonly totalEntries: number;
+  readonly updatedAt?: string | number | null;
+  readonly words: string;
+}
+
+export function createFilterEditor(data: FilterData, document: Document): HTMLDivElement {
   const section = document.createElement("div");
   section.className = "filter-editor";
   const sourceNote = data.source === "database"

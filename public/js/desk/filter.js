@@ -27,7 +27,15 @@
 import { createForm, createTextarea, addText } from "../forms.js";
 import { currentLocale, t, tn } from "../i18n.js";
 
-export function createFilterEditor(data, document) {
+/** The word filter as /api/admin/filter sends it. */
+                             
+                          
+                                
+                                              
+                         
+ 
+
+export function createFilterEditor(data            , document          )                 {
   const section = document.createElement("div");
   section.className = "filter-editor";
   const sourceNote = data.source === "database"

@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // v4.0 plan 5 (spec step 6), task 1: the moderation desk's appeals section
 // builders — bodies moved verbatim out of ../admin.js (now dissolved).
 import { addText } from "../forms.ts";
@@ -29,7 +28,21 @@ import { outcomeLabel } from "../mod-notices.ts";
 // decision pair; decided ones show their outcome. Appeals are BAN appeals
 // since the auto-mod removal (v4.2) — every card shows the ban reason so the
 // desk can judge the appeal, not just read it.
-function createAppealQueue(appeals, document) {
+/** One appeal row as /api/admin/appeals sends it. */
+export interface Appeal {
+  readonly id: number;
+  readonly username: string;
+  readonly kind: string;
+  readonly caseId?: number | null;
+  readonly caseOutcome?: string | null;
+  readonly banReason?: string | null;
+  readonly body: string;
+  readonly status: string;
+  readonly createdAt: string | number;
+  readonly decidedAt?: string | number | null;
+}
+
+function createAppealQueue(appeals: readonly Appeal[], document: Document): HTMLDivElement {
   const list = document.createElement("div");
   list.className = "appeal-list";
   if (!appeals.length) {
@@ -60,7 +73,7 @@ function createAppealQueue(appeals, document) {
       for (const [decision, label, className] of [
         ["approve", t("desk.appeals.approveButton"), "button button-primary"],
         ["deny", t("desk.appeals.denyButton"), "button button-danger"],
-      ]) {
+      ] as const) {
         const form = document.createElement("form");
         form.dataset.form = "admin-appeal";
         form.dataset.appealId = String(appeal.id);

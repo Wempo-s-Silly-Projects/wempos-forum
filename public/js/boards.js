@@ -70,11 +70,11 @@ export const BOARDS = [
 
 export const BOARD_BY_SLUG = Object.fromEntries(BOARDS.map((board) => [board.slug, board]));
 
-export const boardLabel = (slug) => BOARD_BY_SLUG[slug]?.label || t("boards.generalLabel");
+export const boardLabel = (slug        )         => BOARD_BY_SLUG[slug]?.label || t("boards.generalLabel");
 
 // The composer's category picker: every category the given session member may
 // start a topic in (staff-only categories appear for staff alone).
-export const composerBoardChoices = (user) => BOARDS
+export const composerBoardChoices = (user                                     )                                     => BOARDS
   .filter((board) => !board.staffOnly ||
     (user && (user.role === "owner" || user.role === "admin")))
   .map((board) => ({ value: board.slug, label: board.label }));
