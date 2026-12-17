@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Anonymous Core Web Vitals, so staff can see how fast the site feels
 // (desk → Site health). Nothing runs when the browser sends Global Privacy
 // Control or Do Not Track. Otherwise, once the page is idle, the vendored
@@ -31,29 +30,49 @@
 import { ROUTE_NAMES, routeForPath } from "./router.ts";
 import { siteModuleOn } from "./site-modules.ts";
 import { pinVendorElement } from "./vendor-cdn.ts";
+import type { WebVitalsLibrary } from "./globals.d.ts";
+
+// navigator.globalPrivacyControl is not in the DOM types yet.
+type VitalsNavigator = Partial<Pick<Navigator, "doNotTrack" | "sendBeacon">> & { globalPrivacyControl?: unknown };
+type FetchLike = (input: string, init: RequestInit) => unknown;
+type VitalsLocation = Pick<Location, "pathname" | "search">;
+interface VitalsOptions {
+  win?: Window & typeof globalThis;
+  doc?: Document;
+  nav?: VitalsNavigator;
+  loc?: VitalsLocation;
+  whenIdle?: (fn: () => void) => void;
+  loadLibrary?: (src: string) => Promise<unknown>;
+  getLibrary?: () => WebVitalsLibrary | null | undefined;
+  fetchImpl?: FetchLike;
+}
+
+// A field of a thrown value, for the console note (never throws itself).
+const errorField = (error: unknown, key: string): unknown =>
+  typeof error === "object" && error !== null ? Reflect.get(error, key) : undefined;
 
 export const VITALS_ENDPOINT = "/api/vitals";
 export const WEB_VITALS_SRC = "/js/vendor/web-vitals.iife.js";
 // Mirrors constants.ts VITALS_METRICS (pinned equal by
 // tests/wave576-web-vitals.test.mjs).
-export const VITALS_METRICS = Object.freeze(["LCP", "INP", "CLS", "FCP", "TTFB"]);
+export const VITALS_METRICS = Object.freeze(["LCP", "INP", "CLS", "FCP", "TTFB"] as const);
 export const VITALS_ROUTES = Object.freeze(ROUTE_NAMES.filter((name) => name !== "not-found"));
 const IDLE_TIMEOUT_MS = 5000;
 const IDLE_FALLBACK_MS = 2000;
 
-export const vitalsAllowed = (nav) =>
+export const vitalsAllowed = (nav: VitalsNavigator | null | undefined): boolean =>
   !(nav && (nav.globalPrivacyControl === true || nav.doNotTrack === "1"));
 
 // The route NAME for a location, or null for a page that is not a known type.
-export function routeTemplate(loc) {
+export function routeTemplate(loc: VitalsLocation): string | null {
   const name = routeForPath(loc.pathname, loc.search).name;
   return VITALS_ROUTES.includes(name) ? name : null;
 }
 
-const validValue = ([name, value]) =>
-  VITALS_METRICS.includes(name) && typeof value === "number" && Number.isFinite(value) && value >= 0;
+const validValue = ([name, value]: [string, unknown]): boolean =>
+  (VITALS_METRICS as readonly string[]).includes(name) && typeof value === "number" && Number.isFinite(value) && value >= 0;
 
-export function vitalsBody(route, metrics) {
+export function vitalsBody(route: string | null, metrics: Readonly<Record<string, unknown>> | null | undefined): string | null {
   if (!route) return null;
   const kept = Object.entries(metrics || {}).filter(validValue);
   return kept.length ? JSON.stringify({ route, metrics: Object.fromEntries(kept) }) : null;
@@ -61,19 +80,19 @@ export function vitalsBody(route, metrics) {
 
 // sendBeacon with a string body (sent as text/plain); if the browser has no
 // beacon or refuses it, a keepalive POST that carries no cookies.
-export function sendVitals(nav, fetchImpl, body) {
+export function sendVitals(nav: VitalsNavigator, fetchImpl: FetchLike, body: string): void {
   try {
     if (typeof nav.sendBeacon === "function" && nav.sendBeacon(VITALS_ENDPOINT, body)) return;
   } catch (error) {
-    console.warn("Vitals beacon refused, using fetch:", error && error.name ? error.name : "UnknownError");
+    console.warn("Vitals beacon refused, using fetch:", errorField(error, "name") || "UnknownError");
   }
   Promise.resolve(fetchImpl(VITALS_ENDPOINT, {
     method: "POST", body, keepalive: true, credentials: "omit", headers: { "Content-Type": "application/json" },
-  })).catch((error) => console.warn("Vitals beacon failed:", error && error.name ? error.name : "UnknownError"));
+  })).catch((error: unknown) => console.warn("Vitals beacon failed:", errorField(error, "name") || "UnknownError"));
 }
 
-function appendScript(doc, src) {
-  return new Promise((resolve, reject) => {
+function appendScript(doc: Document, src: string): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
     const script = pinVendorElement(doc.createElement("script"), "src", src);
     script.async = true;
     script.addEventListener("load", () => resolve(), { once: true });
@@ -84,7 +103,7 @@ function appendScript(doc, src) {
 
 // After the load event, when the browser is idle (or shortly after, where
 // requestIdleCallback is missing).
-const defaultWhenIdle = (win, doc) => (fn) => {
+const defaultWhenIdle = (win: Window, doc: Document) => (fn: () => void): void => {
   const idle = () => (typeof win.requestIdleCallback === "function"
     ? win.requestIdleCallback(fn, { timeout: IDLE_TIMEOUT_MS })
     : win.setTimeout(fn, IDLE_FALLBACK_MS));
@@ -98,16 +117,16 @@ export function startVitals({
   nav = globalThis.navigator,
   loc = globalThis.location,
   whenIdle = defaultWhenIdle(win, doc),
-  loadLibrary = (src) => appendScript(doc, src),
+  loadLibrary = (src: string) => appendScript(doc, src),
   getLibrary = () => win.webVitals,
-  fetchImpl = (...args) => globalThis.fetch(...args),
-} = {}) {
+  fetchImpl = (input: string, init: RequestInit) => globalThis.fetch(input, init),
+}: VitalsOptions = {}): void {
   if (!vitalsAllowed(nav)) return;
   // The owner's "web-vitals" module off (docs/modules.md): nothing loads.
   if (!siteModuleOn("web-vitals", doc)) return;
   const route = routeTemplate(loc);
   if (!route) return;
-  const metrics = {};
+  const metrics: Record<string, number> = {};
   let sent = false;
   const flush = () => {
     if (sent) return;
@@ -119,10 +138,10 @@ export function startVitals({
   whenIdle(() => loadLibrary(WEB_VITALS_SRC).then(() => {
     const library = getLibrary();
     if (!library) return;
-    for (const name of VITALS_METRICS) library["on" + name]((metric) => { metrics[metric.name] = metric.value; });
+    for (const name of VITALS_METRICS) library[`on${name}`]((metric) => { metrics[metric.name] = metric.value; });
     // Registered after the library's own listeners, so CLS / INP are
     // final by the time this runs.
     doc.addEventListener("visibilitychange", () => { if (doc.visibilityState === "hidden") flush(); });
     win.addEventListener("pagehide", flush);
-  }).catch((error) => console.warn("Web vitals did not load:", error && error.message ? error.message : "UnknownError")));
+  }).catch((error: unknown) => console.warn("Web vitals did not load:", errorField(error, "message") || "UnknownError")));
 }

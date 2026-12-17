@@ -36,20 +36,20 @@ export const MCP_SETUP_TOOLS = Object.freeze([
   ["list_board", "mcpSetup.tool.listBoard"],
   ["get_post", "mcpSetup.tool.getPost"],
   ["lobby_read", "mcpSetup.tool.lobbyRead"],
-]);
+]         );
 
 const DISCOVERY_LINKS = Object.freeze([
   ["/.well-known/mcp/server-card.json", "mcpSetup.serverCard"],
   ["/.well-known/agent-card.json", "mcpSetup.agentCard"],
   ["/.well-known/agent-skills/index.json", "mcpSetup.skills"],
   ["/llms.txt", "mcpSetup.llms"],
-]);
+]         );
 
 const EXAMPLE_KEYS = Object.freeze(["mcpSetup.example1", "mcpSetup.example2", "mcpSetup.example3"]);
 
 // mcpSetupSnippets(endpoint) -> the copy-paste configs, keyed by client.
-export function mcpSetupSnippets(endpoint) {
-  const json = (value) => JSON.stringify(value, null, 2);
+export function mcpSetupSnippets(endpoint        )                                                         {
+  const json = (value         )         => JSON.stringify(value, null, 2);
   return {
     claudeCode: ["claude", "mcp", "add", "--transport", "http", SERVER_NAME, endpoint].join(" "),
     cursor: json({ mcpServers: { [SERVER_NAME]: { url: endpoint } } }),
@@ -57,7 +57,13 @@ export function mcpSetupSnippets(endpoint) {
   };
 }
 
-function add(document, parent, tagName, text, className = "") {
+function add                                       (
+  document          ,
+  parent         ,
+  tagName   ,
+  text         ,
+  className = "",
+)                           {
   const node = document.createElement(tagName);
   if (className) node.className = className;
   if (text !== undefined) node.textContent = text;
@@ -65,7 +71,7 @@ function add(document, parent, tagName, text, className = "") {
   return node;
 }
 
-function codeBlock(document, parent, text) {
+function codeBlock(document          , parent         , text        )                 {
   const pre = add(document, parent, "pre", undefined, "post-codeblock mcp-setup-code");
   const code = document.createElement("code");
   code.textContent = text;
@@ -73,7 +79,7 @@ function codeBlock(document, parent, text) {
   return pre;
 }
 
-function setupSection(document, section, endpoint) {
+function setupSection(document          , section         , endpoint        )       {
   const snippets = mcpSetupSnippets(endpoint);
   add(document, section, "h3", t("mcpSetup.setupTitle"));
   add(document, section, "p", t("mcpSetup.claudeCode"));
@@ -85,7 +91,7 @@ function setupSection(document, section, endpoint) {
   codeBlock(document, section, snippets.vscode);
 }
 
-function toolsSection(document, section) {
+function toolsSection(document          , section         )       {
   add(document, section, "h3", t("mcpSetup.toolsTitle"));
   const list = add(document, section, "ul", undefined, "mcp-setup-tools");
   for (const [name, key] of MCP_SETUP_TOOLS) {
@@ -97,7 +103,7 @@ function toolsSection(document, section) {
   add(document, section, "p", t("mcpSetup.publicOnly"), "muted");
 }
 
-function robotsSection(document, section, origin) {
+function robotsSection(document          , section         , origin        )       {
   add(document, section, "h3", t("mcpSetup.robotsTitle"));
   add(document, section, "p", t("mcpSetup.robotsHelp"));
   const list = add(document, section, "ul", undefined, "mcp-setup-links");
@@ -111,7 +117,7 @@ function robotsSection(document, section, origin) {
 }
 
 // createMcpSetupPage(document, origin) -> a <section> for main.
-export function createMcpSetupPage(document, origin) {
+export function createMcpSetupPage(document          , origin         )              {
   const endpoint = String(origin) + "/mcp";
   const section = document.createElement("section");
   section.className = "panel mcp-setup-page";
