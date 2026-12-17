@@ -36,6 +36,8 @@ import { t } from "./i18n.js";
                                  
                               
                              
+                                 
+                               
  
 
                                                      
@@ -69,7 +71,7 @@ export function createForm(document          , name        , fields             
 
 export const createInput = (document          , {
   id, name = id, label, type = "text", autoComplete, required = false,
-  minLength, maxLength, accept, description, value,
+  minLength, maxLength, accept, description, value, inputMode, pattern,
 }              )                 => {
   const wrapper = document.createElement("div");
   wrapper.className = "form-field";
@@ -85,6 +87,8 @@ export const createInput = (document          , {
   if (minLength !== undefined) input.minLength = minLength;
   if (maxLength !== undefined) input.maxLength = maxLength;
   if (accept) input.accept = accept;
+  if (inputMode) input.inputMode = inputMode;
+  if (pattern) input.pattern = pattern;
   // Optional prefill (the ban-appeal username). A property assignment only —
   // prefilled values can never parse as markup.
   if (value !== undefined) input.value = value;

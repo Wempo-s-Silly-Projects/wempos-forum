@@ -31,7 +31,8 @@ import {
   addHeading,
   createPanel,
   element,
-  main,
+  mainContent,
+  need,
   setMessage,
 } from "../dom.js";
 import { state } from "../state.js";
@@ -49,6 +50,11 @@ import { createComposer } from "./composer.js";
 // the Accounts handoff — the join panel they used to point at is gone.
 import { FORUM_SIGN_IN_PATH } from "../sso.js";
 import { appendPostList } from "../render.js";
+                                                             
+                                            
+                                                       
+                                                                            
+                                                          
 import { maskSpoilers } from "../markdown.js";
 import { appendHighlighted } from "../search-highlight.js";
 import { createSearchFilters, searchApiPath } from "../search-filters.js";
@@ -85,7 +91,66 @@ import { createFeedEnd, reachedFeedEnd } from "../feed-end.js";
 import { createSavedSearch } from "../saved-search.js";
 
 // The saved list's API path for one page (the cursor is optional).
-const savedListPath = (before) => "/api/me/bookmarks" + (before ? "?before=" + encodeURIComponent(before) : "");
+// A feed page as /api/posts and the saved lists return it.
+                    
+                               
+                                
+ 
+                     
+                                   
+                                
+ 
+                      
+                               
+                               
+                                
+ 
+                       
+                            
+                          
+                              
+ 
+                      
+                            
+                               
+ 
+                         
+                                   
+                               
+                               
+ 
+                    
+                                 
+                          
+ 
+                                         
+                                
+                            
+                          
+                                                
+                                    
+ 
+                       
+                                 
+ 
+                       
+                                
+                                   
+                                     
+ 
+                                      
+                         
+                          
+                          
+                           
+ 
+                                                                                           
+                                                        
+                                                     
+                                                                        
+ 
+
+const savedListPath = (before         ) => "/api/me/bookmarks" + (before ? "?before=" + encodeURIComponent(before) : "");
 
 // Suggestions board (v2.4.1): the /suggestions route reuses the feed UI, so
 // its composer tags root posts with board=suggestions (form dataset flag read
@@ -94,6 +159,7 @@ const SUGGESTIONS_BOARD = "suggestions";
 const suggestionsEmptyText = () => t("feed.suggestionsEmpty");
 
 function renderIntroduction() {
+  const main = mainContent();
   const intro = element("section", "personal-intro");
   addHeading(intro, t("feed.introTitle"), 1);
   addText(document, intro, "p", homepageIntro(), "personal-intro-copy");
@@ -106,7 +172,8 @@ function renderIntroduction() {
   main.append(intro);
 }
 
-function renderHomeContent(session, data, route) {
+function renderHomeContent(session             , data          , route           ) {
+  const main = mainContent();
   if (session.user && route.name === "home") {
     // Newcomer cards (wave 2026-11-21-20): welcome for new accounts, then the
     // tips card; each dismissible, remembered in this browser only.
@@ -146,7 +213,12 @@ function renderHomeContent(session, data, route) {
   if (route.view) older.dataset.view = route.view;
   main.append(older);
 }
-function renderAccountSettings(session, createFunExtrasPanel = null, appendProfile = null) {
+function renderAccountSettings(
+  session                                           ,
+  createFunExtrasPanel                  = null,
+  appendProfile                         = null,
+) {
+  const main = mainContent();
   // v5.56 hub: the settings are their own view (/?settings), no longer a
   // collapsed <details> under the home feed; the panels below are built
   // exactly as before, then moved into four groups (settings-groups.js).
@@ -270,12 +342,12 @@ function renderAccountSettings(session, createFunExtrasPanel = null, appendProfi
   // open tab rides in the address (/?settings=security) so a reload or a
   // link lands on it; typing in the filter shows matches from every tab, and
   // picking a tab clears the filter.
-  const panels = Array.from(account.children).filter((node) => node.matches("section.panel"));
+  const panels = (Array.from(account.children)                 ).filter((node) => node.matches("section.panel"));
   const groups = buildSettingsHub(document, account, panels);
   const grouped = groupedSettingsPanels(groups);
   addSectionAnchors(grouped);
   const filter = createSettingsFilter(document, grouped);
-  const filterInput = filter.querySelector("input");
+  const filterInput = need(filter.querySelector("input"), "settings filter input");
   const tabs = createSettingsTabs(document, groups, {
     initial: new URLSearchParams(window.location.search).get("settings"),
     onSelect: (key) => {
@@ -294,11 +366,11 @@ function renderAccountSettings(session, createFunExtrasPanel = null, appendProfi
 
 // 2026-12-16: the profile panels need your profile and the profile module's
 // glue; if either fails to load, the rest of the settings still render.
-async function loadProfileSettings(username) {
+async function loadProfileSettings(username        )                                  {
   try {
     const [profile, profileModule] = await Promise.all([
       api(`/api/users/${encodeURIComponent(username)}`),
-      loadRouteModule("profile"),
+      loadRouteModule("profile")                                  ,
     ]);
     return (container) => profileModule.appendProfileSettings(container, profile);
   } catch {
@@ -308,7 +380,8 @@ async function loadProfileSettings(username) {
 
 // Account settings hub (v5.56): /?settings. Guests get a sign-in prompt,
 // like /mine and /bookmarks.
-async function renderSettingsRoute(context, version) {
+async function renderSettingsRoute(context             , version        ) {
+  const main = mainContent();
   if (version !== state.renderVersion) return;
   if (!context.session.user) {
     main.append(createSettingsSignIn(document, FORUM_SIGN_IN_PATH));
@@ -320,10 +393,11 @@ async function renderSettingsRoute(context, version) {
   const fun = await loadFunExtras().catch(() => null);
   const profileSettings = await profilePending;
   if (version !== state.renderVersion) return;
-  renderAccountSettings(context.session, fun?.createFunExtrasPanel ?? null, profileSettings);
+  renderAccountSettings({ user: context.session.user }, (fun?.createFunExtrasPanel ?? null)                   , profileSettings);
 }
 
-function renderHome(session, setupRequired, setupConfigured, data, route) {
+function renderHome(session             , setupRequired         , setupConfigured         , data          , route           ) {
+  const main = mainContent();
   if (route.name === "home") {
     // Welcome banner (Discourse-parity D11): guests and new members only;
     // the server decides, the slot stays empty otherwise.
@@ -343,14 +417,14 @@ function renderHome(session, setupRequired, setupConfigured, data, route) {
 // active button is marked aria-pressed + the shared highlight class; the mark
 // comes from wherever the latest truth came from (the heartbeat's echo on
 // visit, the write response after a click).
-const presenceInvisibleMark = (choice, toggles) => {
+const presenceInvisibleMark = (choice        , toggles                       ) => {
   for (const toggle of toggles) {
     toggle.setAttribute("aria-pressed",
       String(toggle.dataset.invisible === String(choice)));
   }
 };
 
-function renderInvisibleToggle(account) {
+function renderInvisibleToggle(account             ) {
   const panel = createPanel(t("feed.presenceTitle"), t("feed.presenceNote"));
   const toggles = element("div", "presence-toggle");
   const visibleButton = element("button", "button button-secondary presence-invisible-toggle",
@@ -368,12 +442,12 @@ function renderInvisibleToggle(account) {
   account.append(panel);
   // The read arm: the flag-less heartbeat carries the stored flag back. On
   // failure the pair stays unmarked — the click still works, nothing breaks.
-  api("/api/presence", { method: "POST", body: {} })
+  api                         ("/api/presence", { method: "POST", body: {} })
     .then((data) => presenceInvisibleMark(data.invisible ? 1 : 0,
-      account.querySelectorAll(".presence-invisible-toggle")))
+      account.querySelectorAll             (".presence-invisible-toggle")))
     .catch(() => {});
 }
-function renderSearchResults(container, results, query = "") {
+function renderSearchResults(container             , results               , query = "") {
   // Deep reply results (v2.5): a Replies section under the Posts one.
   if (Array.isArray(results.replies)) {
     addHeading(container, t("feed.repliesTitle"), 2);
@@ -389,7 +463,7 @@ function renderSearchResults(container, results, query = "") {
         // Mask first, then highlight: a search hit never reveals a spoiler.
         appendHighlighted(document, bodyBlock, maskSpoilers(reply.body), query);
         const link = element("a", "button button-quiet", t("feed.openThread"));
-        link.href = "/posts/" + reply.threadId;
+        link.href = "/posts/" + String(reply.threadId);
         link.setAttribute("data-app-link", "");
         miniCard.append(bodyBlock, link);
         replyList.append(miniCard);
@@ -416,21 +490,21 @@ function renderSearchResults(container, results, query = "") {
   addHeading(container, t("feed.postsTitle"), 2);
   appendPostList(container, results.posts, document, state.currentUser);
 }
-const withView = (route, view) => {
-  const next = { ...route };
+const withView = (route           , view                           )            => {
+  const next                                                     = { ...route };
   delete next.view;
   return view ? { ...next, view } : next;
 };
-async function renderHomeRoute(givenRoute, context, version) {
+async function renderHomeRoute(givenRoute           , context             , version        ) {
   // Top menu (G5): a bare "/" opens on default_homepage's view.
   const route = givenRoute.name === "home"
     ? withView(givenRoute, effectiveFeedView(givenRoute.view, topMenuFor(document, Boolean(context.session?.user), true)))
     : givenRoute;
-  const data = route.name === "search"
+  const data = (route.name === "search"
     ? { search: await api(searchApiPath(route)) }
-    : { feed: await api("/api/posts" + (feedViewQuery(route.view) ? "?" + feedViewQuery(route.view) : "")) };
+    : { feed: await api("/api/posts" + (feedViewQuery(route.view) ? "?" + feedViewQuery(route.view) : "")) })                       ;
   if (version !== state.renderVersion) return;
-  renderHome(context.session, context.setupRequired, context.setupConfigured, data, route);
+  renderHome(context.session, Boolean(context.setupRequired), Boolean(context.setupConfigured), data, route);
 }
 
 // Suggestions board route (v2.4.1): the existing feed UI, pointed at
@@ -441,7 +515,7 @@ async function renderHomeRoute(givenRoute, context, version) {
 // My posts (v2.5): the tab pair above the composer — anchors styled as tabs;
 // the active tab is aria-selected (the owner's "right above the start a
 // conversation box" placement, not a top-bar item).
-function renderFeedTabs(active) {
+function renderFeedTabs(active        ) {
   const tabs = element("div", "feed-tabs");
   // Categories (v3.1, tab style): the tab row above the composer is the
   // category navigation — Recent activity (every category mixed, 10 at a
@@ -449,9 +523,9 @@ function renderFeedTabs(active) {
   // slug on category pages ("all" home, "mine" on /mine, where no tab is
   // lit); a slug match highlights that category's tab. Trim list #16: My
   // posts left this row; the header and phone bar link /mine already.
-  const spec = [
+  const spec                                         = [
     ["/", t("feed.recentActivity"), active === "all"],
-    ...BOARDS.map((board) => ["/c/" + board.slug, board.label, active === board.slug]),
+    ...BOARDS.map((board) => ["/c/" + board.slug, board.label, active === board.slug]         ),
   ];
   for (const [href, label, isActive] of spec) {
     const tab = element("a", "feed-tab", label);
@@ -462,7 +536,8 @@ function renderFeedTabs(active) {
   }
   return tabs;
 }
-async function renderMineRoute(context, version) {
+async function renderMineRoute(context             , version        ) {
+  const main = mainContent();
   if (!context.session.user) {
     // A hand-typed /mine URL while signed out: a sign-in prompt, not an error.
     addHeading(main, t("feed.myPosts"), 2);
@@ -472,7 +547,7 @@ async function renderMineRoute(context, version) {
     main.append(signIn);
     return;
   }
-  const data = { feed: await api("/api/posts?mine=1") };
+  const data = { feed: await api          ("/api/posts?mine=1") };
   if (version !== state.renderVersion) return;
   main.append(renderFeedTabs("mine"));
   main.append(createComposer("post-create", t("feed.composerLabel"), t("feed.postMessage")));
@@ -492,14 +567,15 @@ async function renderMineRoute(context, version) {
 // Updates), and the board's feed. Suggestions keeps its score sort
 // server-side and carries the resolved/declined chips + staff status
 // controls through the post payloads.
-async function renderCategoryRoute(route, context, version) {
-  const board = BOARD_BY_SLUG[route.board];
+async function renderCategoryRoute(route           , context             , version        ) {
+  const main = mainContent();
+  const board = need(BOARD_BY_SLUG[route.board ?? ""] ?? null, "category");
   // api() returns the parsed body UNWRAPPED ({posts, nextBefore}), so the
   // route wraps it in the exact { feed: ... } shape renderHomeRoute builds —
   // the feed routes stay structurally identical, and the shared
   // data.feed.* reads below are correct.
   const viewQuery = feedViewQuery(route.view);
-  const data = { feed: await api("/api/posts?board=" + encodeURIComponent(board.slug) +
+  const data = { feed: await api          ("/api/posts?board=" + encodeURIComponent(board.slug) +
     (viewQuery ? "&" + viewQuery : "")) };
   if (version !== state.renderVersion) return;
   main.append(renderFeedTabs(board.slug));
@@ -535,13 +611,14 @@ async function renderCategoryRoute(route, context, version) {
 }
 
 async function renderShowcaseGallery() {
+  const main = mainContent();
   const panel = createPanel(t("traditions.galleryTitle"));
   panel.classList.add("showcase-gallery-panel");
   main.append(panel);
   const version = state.renderVersion;
-  let data;
+  let data                                        ;
   try {
-    data = await api("/api/traditions/showcase");
+    data = await api                     ("/api/traditions/showcase");
   } catch {
     if (version === state.renderVersion) panel.append(element("p", "empty-state", t("traditions.galleryLoadFailed")));
     return;
@@ -552,7 +629,8 @@ async function renderShowcaseGallery() {
 
 // Bookmarks (C4): the private "Saved" page — the member's own saved list.
 // Guests get a sign-in prompt (the API 401s the private list regardless).
-function appendOlderSaved(nextBefore, folder) {
+function appendOlderSaved(nextBefore         , folder          ) {
+  const main = mainContent();
   const older = element("button", "button button-secondary", t("feed.loadOlderSaved"));
   older.type = "button";
   older.dataset.action = "load-more-bookmarks";
@@ -563,22 +641,24 @@ function appendOlderSaved(nextBefore, folder) {
 // v5.39.0 bookmark folders: the member's folders ride every /bookmarks render
 // (a failed read just shows no folder controls); the page keeps them for the
 // per-card controls on load-more pages.
-let savedFolders = [];
-const loadSavedFolders = () => api(FOLDERS_PATH).then((data) => (Array.isArray(data?.folders) ? data.folders : []), () => []);
-function decorateSaved(folderId) {
+let savedFolders                = [];
+const loadSavedFolders = ()                         => api                       (FOLDERS_PATH).then((data) => (Array.isArray(data?.folders) ? data.folders                  : []), () => []);
+function decorateSaved(folderId                                    ) {
+  const main = mainContent();
   decorateSavedCards(main, document, {
     folders: savedFolders, activeFolderId: folderId || null,
     onAdd: folderAdder({ folders: savedFolders, setMessage }),
   });
 }
 // The folder chips row; "All saved" leads back to the whole list.
-function createSavedFilterRow(folders, folderId) {
+function createSavedFilterRow(folders               , folderId                                    ) {
   const row = element("div", "saved-filters");
   row.append(createFolderFilter(document, folders, folderId));
   return row;
 }
-async function renderFolderRoute(route, version) {
-  const [data, folders] = await Promise.all([api(folderItemsPath(route.folder)), loadSavedFolders()]);
+async function renderFolderRoute(route           , version        ) {
+  const main = mainContent();
+  const [data, folders] = await Promise.all([api            (folderItemsPath(route.folder)), loadSavedFolders()]);
   if (version !== state.renderVersion) return;
   savedFolders = folders;
   addHeading(main, data.folder.name, 2);
@@ -589,7 +669,8 @@ async function renderFolderRoute(route, version) {
   decorateSaved(route.folder);
   if (data.nextBefore) appendOlderSaved(data.nextBefore, route.folder);
 }
-async function renderBookmarksRoute(route, context, version) {
+async function renderBookmarksRoute(route                              , context             , version        ) {
+  const main = mainContent();
   if (!context.session.user) {
     addHeading(main, t("feed.savedTitle"), 2);
     addText(document, main, "p", t("feed.signInSaved"), "muted");
@@ -602,7 +683,7 @@ async function renderBookmarksRoute(route, context, version) {
     await renderFolderRoute(route, version);
     return;
   }
-  const [data, folders] = await Promise.all([api(savedListPath()), loadSavedFolders()]);
+  const [data, folders] = await Promise.all([api           (savedListPath()), loadSavedFolders()]);
   if (version !== state.renderVersion) return;
   savedFolders = folders;
   addHeading(main, t("feed.savedTitle"), 2);
@@ -618,7 +699,8 @@ async function renderBookmarksRoute(route, context, version) {
   if (!data.nextBefore || data.bookmarks.length !== 20) return;
   appendOlderSaved(data.nextBefore);
 }
-async function loadMorePosts(button) {
+async function loadMorePosts(button                   ) {
+  const main = mainContent();
   // Board-aware (v2.4.1): the suggestions route's button carries dataset.board
   // and adds the board param; the home button keeps the original URL shape.
   // The emitted cursor is board-native (score_id for suggestions), so pages
@@ -627,7 +709,7 @@ async function loadMorePosts(button) {
   const mine = button.dataset.mine;
   const view = button.dataset.view;
   const viewQuery = feedViewQuery(view);
-  const older = await api("/api/posts?before=" + button.dataset.before +
+  const older = await api          ("/api/posts?before=" + button.dataset.before +
     (board ? "&board=" + board : "") + (mine ? "&mine=" + mine : "") +
     (viewQuery ? "&" + viewQuery : ""));
   if (older.posts.length) appendPostList(main, older.posts, document, state.currentUser,
@@ -655,7 +737,7 @@ async function loadMorePosts(button) {
 // Task 9: the card actions that ride every feed surface (reactions, the
 // bookmark/subscribe toggles, suggestion status) moved here from app.js —
 // the route re-render refetches fresh state, never trusting the echo.
-async function submitReaction(button) {
+async function submitReaction(button                   ) {
   // Stateful toggle: an "active" button carries the viewer's own reaction, so
   // clicking it retracts (DELETE); otherwise it sets the value (PUT).
   if (button.dataset.state === "active") {
@@ -666,84 +748,84 @@ async function submitReaction(button) {
       body: { value: button.dataset.value },
     });
   }
-  await state.renderRoute(state.activeRoute);
+  await state.renderRoute?.(state.activeRoute);
 }
 
 export const ACTIONS = {
-  "load-more": (button) => loadMorePosts(button),
-  reaction: (button) => submitReaction(button),
-  "toggle-bookmark": async (button) => {
+  "load-more": (button                   ) => loadMorePosts(button),
+  reaction: (button                   ) => submitReaction(button),
+  "toggle-bookmark": async (button                   ) => {
     // Bookmarks (C4): both directions are idempotent server-side; the
     // route re-render refetches the payload's fresh state.
     const bookmarked = button.dataset.bookmarked === "1";
     await api("/api/posts/" + button.dataset.postId + "/bookmark", {
       method: bookmarked ? "DELETE" : "PUT",
     });
-    await state.renderRoute(state.activeRoute);
+    await state.renderRoute?.(state.activeRoute);
     setMessage(bookmarked ? t("feed.bookmarkRemoved") : t("feed.bookmarkSaved"));
   },
-  "toggle-subscribe": async (button) => {
+  "toggle-subscribe": async (button                   ) => {
     const subscribed = button.dataset.subscribed === "1";
     await api("/api/posts/" + button.dataset.postId + "/subscribe", {
       method: subscribed ? "DELETE" : "POST",
     });
-    await state.renderRoute(state.activeRoute);
+    await state.renderRoute?.(state.activeRoute);
     setMessage(subscribed ? t("feed.unsubscribed") : t("feed.subscribed"));
   },
   // Mute a thread (v5.46.0): idempotent both ways server-side; the re-render
   // refetches viewerMuted rather than trusting the click.
   // Pin options (A4): unpin this post for me; re-render so the card drops
   // back into the feed's normal order.
-  "pin-clear": async (button) => {
+  "pin-clear": async (button                   ) => {
     await api("/api/threads/" + button.dataset.postId + "/pin-clear", { method: "POST" });
-    await state.renderRoute(state.activeRoute);
+    await state.renderRoute?.(state.activeRoute);
     setMessage(t("pinOptions.cleared"));
   },
   // Link posts (A11): one prompt; a blank answer removes the link.
-  "featured-link-edit": async (button) => {
+  "featured-link-edit": async (button                   ) => {
     const answer = askFeaturedLink(window, button.dataset.featuredLink || "");
     if (!answer) return;
-    if (answer.error) return setMessage(answer.error, true);
+    if ("error" in answer) return setMessage(answer.error, true);
     const path = "/api/posts/" + button.dataset.postId + "/featured-link";
-    await api(path, answer.clear ? { method: "DELETE" } : { method: "PUT", body: { url: answer.url } });
-    await state.renderRoute(state.activeRoute);
-    setMessage(answer.clear ? t("featuredLink.removed") : t("featuredLink.saved"));
+    await api(path, "clear" in answer ? { method: "DELETE" } : { method: "PUT", body: { url: answer.url } });
+    await state.renderRoute?.(state.activeRoute);
+    setMessage("clear" in answer ? t("featuredLink.removed") : t("featuredLink.saved"));
   },
-  "toggle-thread-mute": async (button) => {
+  "toggle-thread-mute": async (button                   ) => {
     const muted = button.dataset.muted === "1";
     await api("/api/posts/" + button.dataset.postId + "/mute", {
       method: muted ? "DELETE" : "PUT",
     });
-    await state.renderRoute(state.activeRoute);
+    await state.renderRoute?.(state.activeRoute);
     setMessage(muted ? t("feed.threadUnmuted") : t("feed.threadMuted"));
   },
   // Suggestion status (v3.1): staff flip resolved/declined/open; the
   // route re-render refetches the payload so the chip and buttons come
   // back from the server, never from the echo.
-  "suggestion-status": async (button) => {
+  "suggestion-status": async (button                   ) => {
     await api("/api/posts/" + button.dataset.postId + "/suggestion-status", {
       method: "POST",
       body: { status: button.dataset.status },
     });
-    await state.renderRoute(state.activeRoute);
+    await state.renderRoute?.(state.activeRoute);
     setMessage(button.dataset.status === "open"
       ? t("feed.suggestionReopened")
       : button.dataset.status === "declined"
         ? t("feed.suggestionDeclined")
         : t("feed.suggestionResolved"));
   },
-  "presence-invisible": async (button) => {
+  "presence-invisible": async (button                   ) => {
     // One handler for both arms (dataset.invisible picks 0/1 as a boolean per
     // the chat.mjs contract); the response's stored flag, never the echo
     // click, marks the pair — every toggle on the page, in case two render.
-    const data = await api("/api/presence", {
+    const data = await api                         ("/api/presence", {
       method: "POST",
       body: { invisible: button.dataset.invisible === "1" },
     });
     presenceInvisibleMark(data.invisible ? 1 : 0,
-      document.querySelectorAll(".presence-invisible-toggle"));
+      document.querySelectorAll             (".presence-invisible-toggle"));
   },
-  "download-my-data": async (button) => {
+  "download-my-data": async (button                   ) => {
     button.disabled = true;
     setMessage(t("settings.dataPreparing"));
     try {
@@ -755,17 +837,18 @@ export const ACTIONS = {
       button.disabled = false;
     }
   },
-  "load-more-bookmarks": async (button) => {
+  "load-more-bookmarks": async (button                   ) => {
+  const main = mainContent();
     const folder = Number(button.dataset.folder) || null;
     if (folder) {
-      const page = await api(folderItemsPath(folder, button.dataset.before));
+      const page = await api            (folderItemsPath(folder, button.dataset.before));
       appendPostList(main, page.posts, document, state.currentUser, t("folders.empty"));
       decorateSaved(folder);
       button.remove();
       if (page.nextBefore) appendOlderSaved(page.nextBefore, folder);
       return;
     }
-    const older = await api(savedListPath(button.dataset.before));
+    const older = await api           (savedListPath(button.dataset.before));
     appendPostList(main, older.bookmarks, document, state.currentUser,
       t("feed.bookmarksEmpty"));
     decorateSaved(null);

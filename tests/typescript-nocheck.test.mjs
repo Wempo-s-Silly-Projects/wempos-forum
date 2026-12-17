@@ -32,8 +32,8 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
-const NOCHECK_CAP = 15;
-const CLIENT_NOCHECK_CAP = 90;
+const NOCHECK_CAP = 3;
+const CLIENT_NOCHECK_CAP = 0;
 const CLIENT_DIR = "src/client/";
 const manifest = JSON.parse(readFileSync(new URL("typescript-nocheck.json", import.meta.url), "utf8"));
 const clientManifest = JSON.parse(readFileSync(new URL("typescript-nocheck-client.json", import.meta.url), "utf8"));

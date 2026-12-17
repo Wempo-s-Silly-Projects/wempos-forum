@@ -25,11 +25,62 @@
 // line. Group names show only here: members never see which group they're
 // in. Everything is textContent.
 import { api } from "../api.js";
+                                            
 import { t } from "../i18n.js";
 
 const PATH = "/api/admin/experiments";
 
-function node(document, tag, value, className) {
+                  
+               
+              
+               
+ 
+
+                     
+                   
+                             
+                             
+                                      
+                                     
+                        
+                       
+ 
+
+                 
+              
+                
+ 
+
+                     
+
+                             
+                                         
+                                      
+                   
+                   
+                    
+ 
+
+                             
+             
+                   
+                         
+                  
+               
+                                     
+                 
+                             
+ 
+
+                                  
+                 
+                       
+                        
+ 
+
+                                                                                         
+
+function node                                       (document          , tag   , value         , className         )                           {
   const element = document.createElement(tag);
   if (className) element.className = className;
   if (value !== undefined) element.textContent = value;
@@ -37,13 +88,13 @@ function node(document, tag, value, className) {
 }
 
 const DASH = "–";
-const pct = (value) => `${Math.round(value * 100)}%`;
+const pct = (value        )         => `${Math.round(value * 100)}%`;
 // A Wilson result as "12% (8–17%)"; a dash with no data yet.
-const rate = (wilson) => (wilson ? `${pct(wilson.rate)} (${Math.round(wilson.low * 100)}–${pct(wilson.high)})` : DASH);
-const shortRate = (wilson) => (wilson ? pct(wilson.rate) : DASH);
-const amount = (value) => (value === null || value === undefined ? DASH : value.toFixed(1));
+const rate = (wilson                           )         => (wilson ? `${pct(wilson.rate)} (${Math.round(wilson.low * 100)}–${pct(wilson.high)})` : DASH);
+const shortRate = (wilson                           )         => (wilson ? pct(wilson.rate) : DASH);
+const amount = (value                           )         => (value === null || value === undefined ? DASH : value.toFixed(1));
 
-function armLines(arm, votes) {
+function armLines(arm           , votes       )           {
   return [
     t("experiments.reach", { seen: arm.exposed, rate: rate(arm.engagement), back: rate(arm.returnRate) }),
     t("experiments.depth", {
@@ -53,12 +104,12 @@ function armLines(arm, votes) {
   ];
 }
 
-function verdict(results, minExposed) {
+function verdict(results                   , minExposed        )         {
   if (!results.enough) return t("experiments.tooFew", { min: minExposed });
   return t(results.overlap ? "experiments.overlap" : "experiments.apart");
 }
 
-function statusText(experiment) {
+function statusText(experiment            )         {
   if (!experiment.ready) return t("experiments.notReady");
   if (experiment.on && experiment.startedAt) {
     return t("experiments.since", { date: new Date(experiment.startedAt).toLocaleDateString() });
@@ -66,12 +117,12 @@ function statusText(experiment) {
   return t("slowMode.off");
 }
 
-function ownerControls(document, experiment, request, rerender) {
+function ownerControls(document          , experiment            , request                   , rerender                            )              {
   const form = node(document, "div", undefined, "experiment-controls");
   const switchLabel = node(document, "label", undefined, "experiment-switch");
   const toggle = document.createElement("input");
   toggle.type = "checkbox";
-  toggle.checked = experiment.on;
+  toggle.checked = experiment.on === true;
   toggle.disabled = !experiment.ready;
   switchLabel.append(toggle, node(document, "span", t("experiments.run")));
   const shareLabel = node(document, "label", undefined, "experiment-share");
@@ -83,10 +134,10 @@ function ownerControls(document, experiment, request, rerender) {
   const restart = node(document, "button", t("experiments.restart"), "button-link");
   restart.type = "button";
   restart.disabled = !experiment.on;
-  const send = async (body, button) => {
+  const send = async (body                                   , button                   ) => {
     button.disabled = true;
     try {
-      const out = await request(PATH + "/" + experiment.id, { method: "PUT", body });
+      const out = await request                                    (PATH + "/" + experiment.id, { method: "PUT", body });
       if (out?.experiment) rerender(out.experiment);
     } finally {
       button.disabled = false;
@@ -98,13 +149,13 @@ function ownerControls(document, experiment, request, rerender) {
   return form;
 }
 
-function experimentCard(document, experiment, owner, request, minExposed) {
+function experimentCard(document          , experiment            , owner         , request                   , minExposed        )              {
   const card = node(document, "section", undefined, "experiment-card");
   card.dataset.experimentId = experiment.id;
-  const paint = (current) => {
+  const paint = (current            )       => {
     const { arms, votes, capped } = current.results;
     const results = node(document, "ul", undefined, "experiment-results");
-    for (const [labelKey, arm] of [["experiments.groupA", "a"], ["experiments.groupB", "b"]]) {
+    for (const [labelKey, arm] of [["experiments.groupA", "a"], ["experiments.groupB", "b"]]         ) {
       const item = node(document, "li");
       item.append(node(document, "strong", t(labelKey)));
       for (const line of armLines(arms[arm], votes[arm])) item.append(node(document, "div", line));
@@ -125,11 +176,11 @@ function experimentCard(document, experiment, owner, request, minExposed) {
 }
 
 // createExperimentsPanel(data, document, user, request) -> the desk body.
-export function createExperimentsPanel(data, document, user, request = api) {
+export function createExperimentsPanel(data                                    , document          , user                                       , request                    = api)              {
   const panel = node(document, "div", undefined, "experiments");
   if (!data?.live) panel.append(node(document, "p", t("experiments.notLive"), "notice"));
   const owner = user?.role === "owner";
-  const experiments = Array.isArray(data?.experiments) ? data.experiments : [];
+  const experiments                        = Array.isArray(data?.experiments) ? data.experiments : [];
   if (!experiments.length) panel.append(node(document, "p", t("experiments.none"), "muted"));
   for (const experiment of experiments) {
     panel.append(experimentCard(document, experiment, owner, request, Number(data?.minExposed) || 0));
@@ -137,4 +188,4 @@ export function createExperimentsPanel(data, document, user, request = api) {
   return panel;
 }
 
-export const experimentsPath = () => PATH;
+export const experimentsPath = ()         => PATH;

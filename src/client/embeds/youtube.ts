@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Embeds (v5.76): the YouTube facade. Until the reader presses play the post
 // holds only local markup: a button with the link's own title text and a
 // plain "Open on YouTube" link (navigation only, nothing fetched). No
@@ -30,11 +29,14 @@
 // hosts on hover, both before any click.
 import { t } from "../i18n.ts";
 import { YOUTUBE_EMBED_ORIGIN } from "./classify.ts";
+import type { YouTubeEmbed } from "./classify.ts";
+
+type YouTubeVideo = Pick<YouTubeEmbed, "id" | "start">;
 
 const FRAME_ALLOW = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"; // i18n-ignore
 const FRAME_REFERRER_POLICY = "strict-origin-when-cross-origin";
 
-export function youtubeEmbedSrc({ id, start }, { reducedMotion = false } = {}) {
+export function youtubeEmbedSrc({ id, start }: YouTubeVideo, { reducedMotion = false }: { reducedMotion?: boolean } = {}): string {
   const params = new URLSearchParams();
   if (!reducedMotion) params.set("autoplay", "1");
   if (start > 0) params.set("start", String(start));
@@ -42,21 +44,23 @@ export function youtubeEmbedSrc({ id, start }, { reducedMotion = false } = {}) {
   return `${YOUTUBE_EMBED_ORIGIN}/embed/${encodeURIComponent(id)}${query ? "?" + query : ""}`;
 }
 
-export function youtubeWatchUrl({ id, start }) {
+export function youtubeWatchUrl({ id, start }: YouTubeVideo): string {
   const url = new URL("https://www.youtube.com/watch");
   url.searchParams.set("v", id);
   if (start > 0) url.searchParams.set("t", String(start));
   return url.href;
 }
 
-const element = (document, tag, className, text) => {
+const element = <K extends keyof HTMLElementTagNameMap>(
+  document: Document, tag: K, className: string, text?: string,
+): HTMLElementTagNameMap[K] => {
   const node = document.createElement(tag);
   if (className) node.className = className;
   if (text !== undefined) node.textContent = text;
   return node;
 };
 
-function createFrame(document, embed, title, reducedMotion) {
+function createFrame(document: Document, embed: YouTubeVideo, title: string, reducedMotion: boolean): HTMLIFrameElement {
   const frame = element(document, "iframe", "embed-youtube-frame");
   frame.setAttribute("src", youtubeEmbedSrc(embed, { reducedMotion }));
   frame.setAttribute("title", title);
@@ -66,7 +70,10 @@ function createFrame(document, embed, title, reducedMotion) {
   return frame;
 }
 
-export function createYouTubeFacade(document, embed, { label = "", reducedMotion = false } = {}) {
+export function createYouTubeFacade(
+  document: Document, embed: YouTubeVideo,
+  { label = "", reducedMotion = false }: { label?: string; reducedMotion?: boolean } = {},
+): HTMLElement {
   const title = label || t("embed.youtubeTitle");
   const figure = element(document, "figure", "embed embed-youtube");
   const stage = element(document, "div", "embed-youtube-stage");

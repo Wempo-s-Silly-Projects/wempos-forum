@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // login_required (Discourse-parity E1, owner ask 2026-12-16): Discourse's
 // setting of the same name, off by default. While it is on, a visitor who is
 // not signed in sees only the sign-in page. Rebuilt for this forum (no
@@ -55,24 +54,26 @@ const GUEST_API_PATHS = new Set([
 ]);
 const GUEST_API_PREFIXES = ["/api/auth/", "/api/relay/", "/api/chat-link/", "/api/automod/"];
 
-export const guestApiAllowed = (path) =>
+export const guestApiAllowed = (path: string): boolean =>
   GUEST_API_PATHS.has(path) || GUEST_API_PREFIXES.some((prefix) => path.startsWith(prefix));
 
 // Pages a guest may still open (router.js route names): one list, shared
 // with the browser's in-app check.
-export { GUEST_ROUTES } from "../../public/js/site-settings.js";
+export { GUEST_ROUTES } from "../../src/client/site-settings.ts";
 
 // loginGate(request, env) -> null when the setting is off or someone is
 // signed in, else { guest: true }. Cached per request through the setting
 // cache; a broken session read counts as a guest (fail closed).
-const gateCache = new WeakMap();
-export function loginGate(request, env) {
-  if (gateCache.has(request)) return gateCache.get(request);
+type GateEnv = Env | null | undefined;
+const gateCache = new WeakMap<Request, Promise<{ guest: true } | null>>();
+export function loginGate(request: Request, env: GateEnv): Promise<{ guest: true } | null> {
+  const cached = gateCache.get(request);
+  if (cached) return cached;
   const pending = (async () => {
     if (!env?.FORUM_DB || !(await getSetting(env, LOGIN_REQUIRED_SETTING, request))) return null;
     let session = null;
     try { session = await readSession(request, env); } catch { /* fail closed: a guest */ }
-    return session?.user ? null : { guest: true };
+    return session?.user ? null : { guest: true as const };
   })();
   gateCache.set(request, pending);
   return pending;
@@ -83,7 +84,7 @@ export function loginGate(request, env) {
 // s-maxage) and varies on Cookie: a member's feed, sitemap, markdown or image
 // must never sit in a shared cache where a guest could pick it up. A failed
 // setting read counts as on (fail closed: private costs only a cache hit).
-export async function privateWhenLoginRequired(response, request, env) {
+export async function privateWhenLoginRequired(response: Response, request: Request, env: GateEnv): Promise<Response> {
   const cache = response?.headers?.get("Cache-Control") || "";
   if (!/\bpublic\b/i.test(cache)) return response;
   let on = true;
@@ -101,19 +102,21 @@ const refusal = () => new HttpError(403, ERROR_CODES.sign_in_required, { "Cache-
 
 // For /api/*: throws the coded 403 when a guest asks for anything but the
 // sign-in endpoints.
-export async function requireLoginForApi(request, env, path) {
+export async function requireLoginForApi(request: Request, env: GateEnv, path: string): Promise<void> {
   if (guestApiAllowed(path)) return;
   if (await loginGate(request, env)) throw refusal();
 }
 
 // For /mcp, /a2a, feeds, llms.txt, sitemap.xml and markdown-for-agents: a plain
 // 403 the agent can read, or null.
-export async function loginRequiredAgentResponse(request, env, path, markdown) {
+export async function loginRequiredAgentResponse(
+  request: Request, env: GateEnv, path: string, markdown: unknown,
+): Promise<Response | null> {
   const agentSurface = path === "/mcp" || path === "/a2a" || path === "/feed.xml" || path === "/llms.txt" ||
     path === "/sitemap.xml" || /^\/c\/[a-z0-9-]+\/feed\.xml$/.test(path) || markdown;
   if (!agentSurface || !(await loginGate(request, env))) return null;
   // An agent with a valid bearer token acts as a forum member on /mcp.
-  if (path === "/mcp" && await agentFromRequest(request, env).catch(() => null)) return null;
+  if (path === "/mcp" && env && await agentFromRequest(request, env).catch(() => null)) return null;
   return json(
     { error: ERROR_CODES.sign_in_required, code: "sign_in_required" },
     403,
@@ -131,13 +134,15 @@ const GUEST_VISIBLE_LINKS = ["tos_url", "privacy_policy_url"];
 // The sign-up rules too: the form reads them for its length checks, and the
 // server already spells them out in its refusals, so they hide nothing.
 const GUEST_VISIBLE_RULES = ["min_username_length", "max_username_length", "min_password_length", "password_unique_characters"];
-export async function settingsForVisitor(request, env, settings) {
+export async function settingsForVisitor(
+  request: Request, env: GateEnv, settings: Record<string, unknown> | null | undefined,
+): Promise<Record<string, unknown> | null | undefined> {
   if (!(await loginGate(request, env))) return settings;
   const links = Object.fromEntries(GUEST_VISIBLE_LINKS
     .filter((key) => typeof settings?.[key] === "string" && settings[key])
-    .map((key) => [key, settings[key]]));
+    .map((key) => [key, settings?.[key]]));
   const rules = Object.fromEntries(GUEST_VISIBLE_RULES
     .filter((key) => Number.isFinite(settings?.[key]))
-    .map((key) => [key, settings[key]]));
+    .map((key) => [key, settings?.[key]]));
   return { [LOGIN_REQUIRED_SETTING]: true, ...(settings?.invite_only === true ? { invite_only: true } : {}), ...links, ...rules };
 }

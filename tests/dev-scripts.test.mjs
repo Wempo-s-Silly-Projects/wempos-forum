@@ -116,7 +116,7 @@ test("package scripts expose the local-dev flow", () => {
   // docs/typescript.md: the generated Worker types must match wrangler.toml
   // before tsc (TypeScript 7, strict, no emit) runs; the browser source in
   // src/client has its own project with the DOM types.
-  assert.equal(scripts.typecheck, "wrangler types --check && tsc -p . && tsc -p tsconfig.client.json");
+  assert.equal(scripts.typecheck, "wrangler types --check && tsc -b tsconfig.client.json && tsc -p .");
   assert.equal(scripts["build:client"], "node scripts/build-client.mjs");
   assert.equal(scripts["types:worker"], "wrangler types");
   assert.equal(scripts.test, "node scripts/vendor-fetch.mjs && node --test");

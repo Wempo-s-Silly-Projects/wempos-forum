@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 export const PBKDF2_ITERATIONS = 100000;
 
 export const BROWSER_FLOOR = Object.freeze({
@@ -176,7 +175,7 @@ const VITALS_CLS_EDGES = Object.freeze([
   0.3, 0.35, 0.4, 0.5, 0.6, 0.75, 1, 1.5, 2, 3,
 ]);
 export const VITALS_BUCKET_COUNT = VITALS_MS_EDGES.length + 1;
-export const vitalsBucketEdges = (metric) => (metric === "CLS" ? VITALS_CLS_EDGES : VITALS_MS_EDGES);
+export const vitalsBucketEdges = (metric: unknown): readonly number[] => (metric === "CLS" ? VITALS_CLS_EDGES : VITALS_MS_EDGES);
 export const VITALS_MAX_BODY_BYTES = 512;
 export const VITALS_RETENTION_DAYS = 90;
 export const VITALS_RETENTION_DELETE_LIMIT = 100;

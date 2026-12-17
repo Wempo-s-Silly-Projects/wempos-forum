@@ -32,11 +32,13 @@ export const CHAT_WIDGET_IDLE_TIMEOUT_MS = 2000;
 // Without requestIdleCallback: one tick after the page's own scripts.
 export const CHAT_WIDGET_FALLBACK_DELAY_MS = 200;
 
-let loading                          = null;
+                                                                                  
+
+let loading                                   = null;
 
 // Imports the widget once; a failed import is forgotten so a later call
 // (the next idle slot or a profile Chat press) retries.
-export function loadChatWidget(importWidget                         = () => import("./chat-widget.js"))                   {
+export function loadChatWidget(importWidget                                  = () => import("./chat-widget.js"))                            {
   if (!loading) {
     loading = importWidget();
     loading.catch(() => { loading = null; });

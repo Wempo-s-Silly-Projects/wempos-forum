@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Per-post "More" (⋯) menu (v5.95, owner plan items 1 and 6): feed cards and
 // replies keep Like, Reply and Quote in sight; copy link, read aloud, quote
 // card, bookmark, subscribe, mute, report, edit and delete move, unchanged,
@@ -39,20 +38,46 @@ const CHECKBOX_CLASSES = Object.freeze(["bookmark-toggle", "subscribe-toggle", "
 // Worded controls get an icon so every row of the menu reads the same way.
 const ADDED_ICONS = Object.freeze({ "quote-card-action": "message-square-quote", "thread-mute-toggle": "bell-off" });
 
-let menuSerial = 0;
-let openMenu = null;
+// A control in a card's action row (fake DOMs in tests may omit dataset).
+type MenuNode = Element & { dataset?: DOMStringMap };
 
-const classesOf = (node) => String(node?.className ?? "").split(/\s+/);
-const hasClass = (node, names) => classesOf(node).some((name) => names.includes(name));
-const isMoved = (node) => hasClass(node, MOVED_CLASSES) || MOVED_ACTIONS.has(node.dataset?.action);
-const buttonOf = (node) => (node.tagName === "BUTTON" ? node : node.querySelector("button"));
-const actionRowOf = (card) => Array.from(card?.children ?? []).find((node) => hasClass(node, ["post-actions"])) ?? null;
-const menuItems = (menu) => Array.from(menu.querySelectorAll("button"))
+interface MenuController {
+  open(index: number): void;
+  close(returnFocus: boolean): void;
+}
+
+// Keys on the toggle that open the menu, and the item each one focuses.
+const OPEN_KEYS: Readonly<Record<string, number>> = Object.freeze({ Enter: 0, " ": 0, ArrowDown: 0, ArrowUp: -1 });
+
+let menuSerial = 0;
+let openMenu: MenuController | null = null;
+
+const classesOf = (node: MenuNode | null | undefined): string[] => String(node?.className ?? "").split(/\s+/);
+const hasClass = (node: MenuNode | null | undefined, names: readonly string[]): boolean =>
+  classesOf(node).some((name) => names.includes(name));
+const isRiskyAction = (node: MenuNode): boolean => {
+  const action = node.dataset?.action;
+  return action !== undefined && MOVED_ACTIONS.has(action);
+};
+const isMoved = (node: MenuNode): boolean => hasClass(node, MOVED_CLASSES) || isRiskyAction(node);
+const isButtonNode = (node: Element): node is HTMLButtonElement => node.tagName === "BUTTON";
+const buttonOf = (node: MenuNode): HTMLButtonElement | null => (isButtonNode(node) ? node : node.querySelector("button"));
+const actionRowOf = (card: Element | null | undefined): Element | null =>
+  Array.from(card?.children ?? []).find((node) => hasClass(node, ["post-actions"])) ?? null;
+const menuItems = (menu: ParentNode): HTMLButtonElement[] => Array.from(menu.querySelectorAll("button"))
   .filter((node) => String(node.getAttribute("role") ?? "").startsWith("menuitem") && !node.disabled);
 
-function itemFrom(event) {
-  let node = event.target;
-  while (node && node.getAttribute) {
+interface AttributeNode {
+  getAttribute(name: string): string | null;
+  parentNode: unknown;
+}
+
+const isAttributeNode = (node: unknown): node is AttributeNode =>
+  typeof node === "object" && node !== null && typeof Reflect.get(node, "getAttribute") === "function";
+
+function itemFrom(event: Event): AttributeNode | null {
+  let node: unknown = event.target;
+  while (isAttributeNode(node)) {
     if (String(node.getAttribute("role") ?? "").startsWith("menuitem")) return node;
     node = node.parentNode;
   }
@@ -62,7 +87,7 @@ function itemFrom(event) {
 // One menu row: the control itself (or its wrapper with role="none"); a
 // wrapper's live status leaves the menu so it is still announced once the
 // menu closes.
-function addItem(document, wrap, menu, node) {
+function addItem(document: Document, wrap: HTMLElement, menu: HTMLElement, node: MenuNode): void {
   const button = buttonOf(node);
   if (!button) return;
   if (node !== button) {
@@ -79,11 +104,11 @@ function addItem(document, wrap, menu, node) {
   }
   button.tabIndex = -1;
   const added = Object.entries(ADDED_ICONS).find(([name]) => hasClass(node, [name]));
-  if (added) button.replaceChildren(vendorIcon(document, added[1]), document.createTextNode(button.textContent));
+  if (added) button.replaceChildren(vendorIcon(document, added[1]), document.createTextNode(button.textContent ?? ""));
   menu.append(node);
 }
 
-function createMenuButton(document) {
+function createMenuButton(document: Document): { wrap: HTMLDivElement; menu: HTMLDivElement } {
   menuSerial += 1;
   const id = "post-more-" + menuSerial;
   const wrap = document.createElement("div");
@@ -109,13 +134,14 @@ function createMenuButton(document) {
   return { wrap, menu };
 }
 
-function wireMenu(document, wrap, toggle, menu) {
+function wireMenu(document: Document, wrap: HTMLElement, toggle: HTMLButtonElement, menu: HTMLElement): void {
   const isOpen = () => toggle.getAttribute("aria-expanded") === "true";
-  const onOutside = (event) => {
-    if (!wrap.contains(event.target)) controller.close(false);
+  const onOutside = (event: MouseEvent) => {
+    // Every click target in a document is a Node.
+    if (!wrap.contains(event.target as Node | null)) controller.close(false);
   };
-  const controller = {
-    open(index) {
+  const controller: MenuController = {
+    open(index: number) {
       if (openMenu && openMenu !== controller) openMenu.close(false);
       openMenu = controller;
       menu.hidden = false;
@@ -124,7 +150,7 @@ function wireMenu(document, wrap, toggle, menu) {
       const list = menuItems(menu);
       list.at(index)?.focus();
     },
-    close(returnFocus) {
+    close(returnFocus: boolean) {
       menu.hidden = true;
       toggle.setAttribute("aria-expanded", "false");
       document.removeEventListener?.("click", onOutside);
@@ -132,8 +158,8 @@ function wireMenu(document, wrap, toggle, menu) {
       if (returnFocus) toggle.focus();
     },
   };
-  toggle.addEventListener("keydown", (event) => {
-    const index = { Enter: 0, " ": 0, ArrowDown: 0, ArrowUp: -1 }[event.key];
+  toggle.addEventListener("keydown", (event: KeyboardEvent) => {
+    const index = OPEN_KEYS[event.key];
     if (index !== undefined) {
       event.preventDefault();
       controller.open(index);
@@ -144,23 +170,24 @@ function wireMenu(document, wrap, toggle, menu) {
     }
   });
   // detail 0 = the click a key press synthesizes after keydown already opened.
-  toggle.addEventListener("click", (event) => {
+  toggle.addEventListener("click", (event: MouseEvent) => {
     if (isOpen() && event.detail === 0) return;
     if (isOpen()) controller.close(false);
     else controller.open(0);
   });
-  menu.addEventListener("keydown", (event) => roveOrClose(event, menu, controller));
+  menu.addEventListener("keydown", (event: KeyboardEvent) => roveOrClose(event, menu, controller));
   // Choosing an item closes the menu first; the page's click handler then
   // runs the action, and any dialog it opens hands focus back to More.
-  menu.addEventListener("click", (event) => {
+  menu.addEventListener("click", (event: MouseEvent) => {
     if (itemFrom(event)) controller.close(true);
   });
-  wrap.addEventListener("focusout", (event) => {
-    if (isOpen() && event.relatedTarget && !wrap.contains(event.relatedTarget)) controller.close(false);
+  wrap.addEventListener("focusout", (event: FocusEvent) => {
+    // A focus target is always a Node.
+    if (isOpen() && event.relatedTarget && !wrap.contains(event.relatedTarget as Node)) controller.close(false);
   });
 }
 
-function roveOrClose(event, menu, controller) {
+function roveOrClose(event: KeyboardEvent, menu: HTMLElement, controller: MenuController): void {
   if (event.key === "Escape") {
     event.preventDefault();
     event.stopPropagation();
@@ -172,24 +199,26 @@ function roveOrClose(event, menu, controller) {
     return;
   }
   const list = menuItems(menu);
-  const index = list.indexOf(itemFrom(event));
-  const next = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: list.length - 1 }[event.key];
+  const item = itemFrom(event);
+  const index = list.findIndex((button) => button === item);
+  const steps: Readonly<Record<string, number>> = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: list.length - 1 };
+  const next = steps[event.key];
   if (next === undefined || !list.length) return;
   event.preventDefault();
-  list[(next + list.length) % list.length].focus();
+  list[(next + list.length) % list.length]?.focus();
 }
 
 // organizePostActions(document, card) moves the card's secondary controls
 // into a ⋯ menu at the end of its action row. Returns the menu wrapper, or
 // null when the card has nothing to move.
-export function organizePostActions(document, card) {
+export function organizePostActions(document: Document, card: Element | null | undefined): HTMLDivElement | null {
   const row = actionRowOf(card);
   if (!row) return null;
   const moved = Array.from(row.children).filter(isMoved);
   if (!moved.length) return null;
   const { wrap, menu } = createMenuButton(document);
   // Everyday items first; report, edit and delete sit below a divider.
-  const isRisky = (node) => MOVED_ACTIONS.has(node.dataset?.action);
+  const isRisky = isRiskyAction;
   const everyday = moved.filter((node) => !isRisky(node));
   const risky = moved.filter(isRisky);
   for (const node of everyday) addItem(document, wrap, menu, node);

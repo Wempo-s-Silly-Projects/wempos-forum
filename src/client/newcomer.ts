@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 import { t } from "./i18n.ts";
 import { jumpToNode } from "./focus-utils.ts";
 import { createTourButton } from "./newcomer-tour.ts";
@@ -43,7 +42,50 @@ export const WELCOME_CARD = "welcome";
 // A new tip set gets a new id, so the card comes back once for everyone.
 export const TIPS_CARD = "tips-2026-11-21";
 
-export const newcomerKey = (accountId) => NEWCOMER_STORAGE_KEY + ":u" + accountId;
+type DismissMap = Record<string, unknown>;
+type DismissRead = Pick<Storage, "getItem">;
+type DismissStorage = Pick<Storage, "getItem" | "setItem">;
+type WipeStorage = Pick<Storage, "length" | "key" | "removeItem">;
+
+export interface OnboardingFacts {
+  postCount?: unknown;
+  profileDefault?: unknown;
+  startHereId?: unknown;
+}
+
+export interface OnboardingCard {
+  id: string;
+  from: number;
+  until: number;
+  when: (facts: OnboardingFacts, modulesOff: ReadonlySet<string>) => boolean;
+}
+
+export interface NewcomerUser {
+  id?: unknown;
+  username?: unknown;
+  joinedAt?: unknown;
+  onboarding?: unknown;
+  invitedBy?: unknown;
+}
+
+interface CardSpec {
+  title: string;
+  nodes: Node[];
+  dismissLabel: string;
+}
+
+interface CardOptions {
+  modulesOff?: ReadonlySet<string>;
+  dismissed?: Readonly<DismissMap>;
+}
+
+interface RenderOptions {
+  storage?: (DismissStorage & Partial<WipeStorage>) | null;
+  now?: number;
+  modulesOff?: ReadonlySet<string>;
+}
+
+export const newcomerKey = (accountId: unknown): string => NEWCOMER_STORAGE_KEY + ":u" + String(accountId);
 
 // The dismiss-map entry that turns the onboarding cards off (Settings).
 export const ONBOARDING_OFF = "onboarding-off";
@@ -53,29 +95,29 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 // Each card owns the account days [from, until); `when` reads the session's
 // onboarding facts (and the modules this forum has off) and never guesses
 // (a missing fact skips the card).
-export const ONBOARDING_CARDS = Object.freeze([
+export const ONBOARDING_CARDS: readonly OnboardingCard[] = Object.freeze([
   Object.freeze({ id: WELCOME_CARD, from: 0, until: 1, when: () => true }),
-  Object.freeze({ id: "onboard-say-hi", from: 1, until: 3, when: (facts) => facts.postCount === 0 }),
-  Object.freeze({ id: "onboard-profile", from: 3, until: 5, when: (facts) => facts.profileDefault === true }),
-  Object.freeze({ id: "onboard-stuck", from: 5, until: 8, when: (facts) => facts.postCount === 0 }),
+  Object.freeze({ id: "onboard-say-hi", from: 1, until: 3, when: (facts: OnboardingFacts) => facts.postCount === 0 }),
+  Object.freeze({ id: "onboard-profile", from: 3, until: 5, when: (facts: OnboardingFacts) => facts.profileDefault === true }),
+  Object.freeze({ id: "onboard-stuck", from: 5, until: 8, when: (facts: OnboardingFacts) => facts.postCount === 0 }),
   // Polls and chat are the whole card, so with both off there is nothing to show.
   Object.freeze({
     id: "onboard-things", from: 8, until: ONBOARDING_DAYS,
-    when: (facts, modulesOff) => !(modulesOff.has("polls") && modulesOff.has("chat")),
+    when: (_facts: OnboardingFacts, modulesOff: ReadonlySet<string>) => !(modulesOff.has("polls") && modulesOff.has("chat")),
   }),
 ]);
 
 // The account day `at` falls on (0 = the day they joined; negative before
 // it), or null.
-export function accountDay(joinedAt, at) {
-  const joined = Date.parse(joinedAt ?? "");
+export function accountDay(joinedAt: unknown, at: number): number | null {
+  const joined = Date.parse(String(joinedAt ?? ""));
   if (!Number.isFinite(joined) || !Number.isFinite(at)) return null;
   return Math.floor((at - joined) / DAY_MS);
 }
 
-const isPlainObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+const isPlainObject = (value: unknown): value is DismissMap => value !== null && typeof value === "object" && !Array.isArray(value);
 
-const browserStorage = () => {
+const browserStorage = (): Storage | null => {
   try {
     return globalThis.localStorage ?? null;
   } catch {
@@ -83,10 +125,10 @@ const browserStorage = () => {
   }
 };
 
-export function readDismissed(storage, accountId) {
+export function readDismissed(storage: DismissRead | null | undefined, accountId: unknown): DismissMap {
   try {
     const raw = storage ? storage.getItem(newcomerKey(accountId)) : null;
-    const parsed = raw ? JSON.parse(raw) : null;
+    const parsed: unknown = raw ? JSON.parse(raw) : null;
     return isPlainObject(parsed) ? parsed : {};
   } catch {
     return {};
@@ -94,7 +136,9 @@ export function readDismissed(storage, accountId) {
 }
 
 // Returns a NEW map with the card stamped dismissed, and stores it.
-export function dismissCard(storage, accountId, cardId, now = Date.now()) {
+export function dismissCard(
+  storage: DismissStorage | null | undefined, accountId: unknown, cardId: string, now = Date.now(),
+): DismissMap {
   const next = { ...readDismissed(storage, accountId), [cardId]: now };
   try {
     storage?.setItem(newcomerKey(accountId), JSON.stringify(next));
@@ -105,10 +149,10 @@ export function dismissCard(storage, accountId, cardId, now = Date.now()) {
 }
 
 // Sign-out wipe: every account's dismissals go, other keys stay.
-export function clearAllNewcomer(storage = browserStorage()) {
+export function clearAllNewcomer(storage: WipeStorage | null = browserStorage()): void {
   try {
     if (!storage) return;
-    const keys = [];
+    const keys: string[] = [];
     for (let index = 0; index < storage.length; index += 1) {
       const key = storage.key(index);
       if (typeof key === "string" && key.startsWith(NEWCOMER_STORAGE_KEY + ":")) keys.push(key);
@@ -121,13 +165,15 @@ export function clearAllNewcomer(storage = browserStorage()) {
 
 // True when the account was made less than 7 days ago. A missing or broken
 // date counts as not new (no welcome rather than a wrong one).
-export function isNewAccount(joinedAt, now = Date.now()) {
-  const joined = Date.parse(joinedAt ?? "");
+export function isNewAccount(joinedAt: unknown, now = Date.now()): boolean {
+  const joined = Date.parse(String(joinedAt ?? ""));
   return Number.isFinite(joined) && now - joined < NEWCOMER_WINDOW_MS;
 }
 
 // The card to show this member now (at most one), as a list.
-export function pendingCards(user, dismissed, now = Date.now(), modulesOff = new Set()) {
+export function pendingCards(
+  user: NewcomerUser | null | undefined, dismissed: unknown, now = Date.now(), modulesOff: ReadonlySet<string> = new Set<string>(),
+): string[] {
   if (!user || !Number.isFinite(Number(user.id))) return [];
   const seen = isPlainObject(dismissed) ? dismissed : {};
   const tips = TIPS_CARD in seen ? [] : [TIPS_CARD];
@@ -138,7 +184,7 @@ export function pendingCards(user, dismissed, now = Date.now(), modulesOff = new
   const dismissedToday = Object.entries(seen)
     .some(([id, at]) => id !== ONBOARDING_OFF && accountDay(user.joinedAt, Number(at)) === day);
   if (dismissedToday) return [];
-  const facts = isPlainObject(user.onboarding) ? user.onboarding : {};
+  const facts: OnboardingFacts = isPlainObject(user.onboarding) ? user.onboarding : {};
   const today = ONBOARDING_OFF in seen ? null
     : ONBOARDING_CARDS.find((card) => day >= card.from && day < card.until);
   if (today && !(today.id in seen) && today.when(facts, modulesOff)) return [today.id];
@@ -146,12 +192,14 @@ export function pendingCards(user, dismissed, now = Date.now(), modulesOff = new
 }
 
 // Settings -> Notifications: on unless the member turned the cards off.
-export function onboardingEnabled(storage, accountId) {
+export function onboardingEnabled(storage: DismissRead | null | undefined, accountId: unknown): boolean {
   return !(ONBOARDING_OFF in readDismissed(storage, accountId));
 }
 
 // Returns a NEW map with the switch applied, and stores it.
-export function setOnboardingEnabled(storage, accountId, enabled, now = Date.now()) {
+export function setOnboardingEnabled(
+  storage: DismissStorage | null | undefined, accountId: unknown, enabled: unknown, now = Date.now(),
+): DismissMap {
   const rest = Object.fromEntries(Object.entries(readDismissed(storage, accountId))
     .filter(([id]) => id !== ONBOARDING_OFF));
   const next = enabled ? rest : { ...rest, [ONBOARDING_OFF]: now };
@@ -163,7 +211,9 @@ export function setOnboardingEnabled(storage, accountId, enabled, now = Date.now
   return next;
 }
 
-export function createOnboardingPanel(document, user, { storage = browserStorage() } = {}) {
+export function createOnboardingPanel(
+  document: Document, user: NewcomerUser, { storage = browserStorage() }: { storage?: DismissStorage | null } = {},
+): HTMLElement {
   const panel = document.createElement("section");
   panel.className = "panel onboarding-panel";
   const heading = textNode(document, "h2", "", t("newcomer.onboardSettingTitle"));
@@ -178,21 +228,23 @@ export function createOnboardingPanel(document, user, { storage = browserStorage
   return panel;
 }
 
-const STARTER_LINKS = [
+const STARTER_LINKS: ReadonlyArray<readonly [string, string]> = [
   ["/c/general", "newcomer.linkGeneral"],
   ["/c/showcase", "newcomer.linkShowcase"],
   ["/rules", "newcomer.linkRules"],
 ];
 const TIP_KEYS = ["newcomer.tipSpoilers", "newcomer.tipShortcut", "newcomer.tipPostKeys", "newcomer.tipPinnedChats"];
 
-const textNode = (document, tag, className, text) => {
+const textNode = <K extends keyof HTMLElementTagNameMap>(
+  document: Document, tag: K, className: string, text: string,
+): HTMLElementTagNameMap[K] => {
   const node = document.createElement(tag);
   node.className = className;
   node.textContent = text;
   return node;
 };
 
-const linkItem = (document, href, text) => {
+const linkItem = (document: Document, href: string, text: string): HTMLLIElement => {
   const item = document.createElement("li");
   const link = textNode(document, "a", "newcomer-link", text);
   link.href = href;
@@ -203,14 +255,14 @@ const linkItem = (document, href, text) => {
 
 // Day 0's first link: the pinned Start-here thread when the server found one
 // the member may see, else General.
-function starterLinks(user) {
-  const startHere = Number(user.onboarding?.startHereId);
+function starterLinks(user: NewcomerUser): ReadonlyArray<readonly [string, string]> {
+  const startHere = Number(isPlainObject(user.onboarding) ? user.onboarding.startHereId : undefined);
   return Number.isSafeInteger(startHere) && startHere > 0
     ? [["/posts/" + startHere, "newcomer.onboardStartHere"], ...STARTER_LINKS.slice(1)]
     : STARTER_LINKS;
 }
 
-function welcomeBody(document, user) {
+function welcomeBody(document: Document, user: NewcomerUser): CardSpec {
   const list = document.createElement("ul");
   list.className = "newcomer-links";
   for (const [href, key] of starterLinks(user)) {
@@ -234,16 +286,19 @@ function welcomeBody(document, user) {
 }
 
 // Days 1, 3 and 5: a line of copy and one link.
-const ONE_LINK_CARDS = Object.freeze({
+type OneLinkBuilder = (user: NewcomerUser) => readonly [string, string, string, string];
+const ONE_LINK_CARDS: Readonly<Record<string, OneLinkBuilder>> = Object.freeze<Record<string, OneLinkBuilder>>({
   "onboard-say-hi": () => ["newcomer.onboardSayHiTitle", "newcomer.onboardSayHiBody",
     "/c/general", t("newcomer.linkGeneral")],
-  "onboard-profile": (user) => ["newcomer.onboardProfileTitle", "newcomer.onboardProfileBody",
-    "/users/" + encodeURIComponent(user.username ?? ""), t("newcomer.onboardProfileLink")],
+  "onboard-profile": (user: NewcomerUser) => ["newcomer.onboardProfileTitle", "newcomer.onboardProfileBody",
+    "/users/" + encodeURIComponent(String(user.username ?? "")), t("newcomer.onboardProfileLink")],
   "onboard-stuck": () => ["newcomer.onboardStuckTitle", "newcomer.onboardStuckBody", "/c/help", t("boards.helpLabel")],
 });
 
-function oneLinkBody(document, cardId, user) {
-  const [titleKey, bodyKey, href, linkText] = ONE_LINK_CARDS[cardId](user);
+function oneLinkBody(document: Document, cardId: string, user: NewcomerUser): CardSpec {
+  const build = ONE_LINK_CARDS[cardId];
+  if (!build) return tipsBody(document);
+  const [titleKey, bodyKey, href, linkText] = build(user);
   const list = document.createElement("ul");
   list.className = "newcomer-links";
   list.append(linkItem(document, href, linkText));
@@ -256,7 +311,7 @@ function oneLinkBody(document, cardId, user) {
 
 // Day 8: polls and the chat lobby (each module only while it is on for this
 // forum).
-function thingsBody(document, modulesOff) {
+function thingsBody(document: Document, modulesOff: ReadonlySet<string>): CardSpec {
   const list = document.createElement("ul");
   list.className = "newcomer-tips";
   if (!modulesOff.has("polls")) list.append(linkItem(document, "/c/polls", t("newcomer.onboardThingsPolls")));
@@ -264,21 +319,21 @@ function thingsBody(document, modulesOff) {
     const item = document.createElement("li");
     const chat = textNode(document, "button", "button button-quiet newcomer-chat", t("newcomer.onboardThingsChat"));
     chat.type = "button";
-    chat.addEventListener("click", () => document.querySelector(".chat-widget-launcher")?.click());
+    chat.addEventListener("click", () => document.querySelector<HTMLElement>(".chat-widget-launcher")?.click());
     item.append(chat);
     list.append(item);
   }
   return { title: t("newcomer.onboardThingsTitle"), nodes: [list], dismissLabel: t("newcomer.hideOnboard") };
 }
 
-function cardSpec(document, cardId, user, modulesOff) {
+function cardSpec(document: Document, cardId: string, user: NewcomerUser, modulesOff: ReadonlySet<string>): CardSpec {
   if (cardId === WELCOME_CARD) return welcomeBody(document, user);
   if (cardId in ONE_LINK_CARDS) return oneLinkBody(document, cardId, user);
   if (cardId === "onboard-things") return thingsBody(document, modulesOff);
   return tipsBody(document);
 }
 
-function tipsBody(document) {
+function tipsBody(document: Document): CardSpec {
   const list = document.createElement("ul");
   list.className = "newcomer-tips";
   for (const key of TIP_KEYS) list.append(textNode(document, "li", "", t(key)));
@@ -292,13 +347,16 @@ function tipsBody(document) {
 // One card: a labelled region with its heading, body and a "Got it" button.
 // The first onboarding card a member sees (whichever day that is) says how
 // to turn the cards off; it names the real Settings and Notifications labels.
-const offHint = (document) => textNode(document, "p", "newcomer-off-hint muted", t("newcomer.onboardOffHint", {
+const offHint = (document: Document): HTMLParagraphElement => textNode(document, "p", "newcomer-off-hint muted", t("newcomer.onboardOffHint", {
   settings: t("common.settings"), notifications: t("settingsGroups.notifications"),
 }));
-const isOnboardingCard = (cardId) => ONBOARDING_CARDS.some((card) => card.id === cardId);
-const sawOnboarding = (dismissed) => ONBOARDING_CARDS.some((card) => card.id in dismissed);
+const isOnboardingCard = (cardId: string): boolean => ONBOARDING_CARDS.some((card) => card.id === cardId);
+const sawOnboarding = (dismissed: Readonly<DismissMap>): boolean => ONBOARDING_CARDS.some((card) => card.id in dismissed);
 
-export function createNewcomerCard(document, cardId, user, onDismiss, { modulesOff = new Set(), dismissed = {} } = {}) {
+export function createNewcomerCard(
+  document: Document, cardId: string, user: NewcomerUser, onDismiss: (cardId: string) => void,
+  { modulesOff = new Set<string>(), dismissed = {} }: CardOptions = {},
+): HTMLElement {
   const spec = cardSpec(document, cardId, user, modulesOff);
   const hint = isOnboardingCard(cardId) && !sawOnboarding(dismissed) ? [offHint(document)] : [];
   const card = document.createElement("section");
@@ -319,16 +377,17 @@ export function createNewcomerCard(document, cardId, user, onDismiss, { modulesO
 // Mounts the first pending card into `slot`. Dismissing it records the choice
 // and swaps in the next card with focus on its heading; after the last one a
 // short status line keeps focus off <body> and tells screen readers it's done.
-export function renderNewcomerCards(document, slot, user, {
+export function renderNewcomerCards(document: Document, slot: HTMLElement | null | undefined, user: NewcomerUser | null | undefined, {
   storage = browserStorage(), now = Date.now(), modulesOff = offSiteModules(document),
-} = {}) {
+}: RenderOptions = {}): void {
   if (!slot || !user) return;
-  const mount = (cardId, moveFocus, dismissed) => {
-    const card = createNewcomerCard(document, cardId, user, (dismissedId) => {
+  const mount = (cardId: string, moveFocus: boolean, dismissed: Readonly<DismissMap>): void => {
+    const card = createNewcomerCard(document, cardId, user, (dismissedId: string) => {
       const nowDismissed = dismissCard(storage, user.id, dismissedId, now);
       const next = pendingCards(user, nowDismissed, now, modulesOff);
-      if (next.length) {
-        mount(next[0], true, nowDismissed);
+      const [nextCard] = next;
+      if (nextCard) {
+        mount(nextCard, true, nowDismissed);
         return;
       }
       const done = textNode(document, "p", "newcomer-done", t("newcomer.allSet"));
@@ -337,7 +396,7 @@ export function renderNewcomerCards(document, slot, user, {
       jumpToNode(done, { block: "nearest" });
     }, { modulesOff, dismissed });
     slot.replaceChildren(card);
-    if (moveFocus) jumpToNode(card.querySelector(".newcomer-title"), { block: "nearest" });
+    if (moveFocus) jumpToNode(card.querySelector<HTMLElement>(".newcomer-title"), { block: "nearest" });
   };
   const dismissed = readDismissed(storage, user.id);
   const first = pendingCards(user, dismissed, now, modulesOff)[0];

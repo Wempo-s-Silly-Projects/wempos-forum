@@ -24,42 +24,93 @@
 // a `let` cannot be re-exported — plus the tiny DOM helpers they share.
 import { NO_NEW_MARKER } from "./chat-new-divider.js";
 
+// One row of the DM list (GET /api/dm/threads): a 1:1 thread or a group.
+                          
+               
+                 
+                   
+                          
+                               
+                                                        
+                 
+                    
+ 
+
+/** One DM message (GET /api/dm/threads/:id, api/chat.ts dmMessageShape). */
+                              
+                      
+                
+                     
+                          
+                 
+                    
+                                                                                 
+                                                                  
+                     
+                 
+ 
+/** GET /api/dm/threads/:id or /api/dm/groups/:id. */
+                                    
+               
+                                  
+                   
+                                       
+                 
+                    
+                      
+ 
+/** The open conversation: the reply, its messages (newest first) and kind. */
+                                                             
+                       
+                          
+ 
+
                          
                             
                                    
                                      
                      
                     
-                        
+                              
                          
-                             
-                    
+                                   
+                          
                      
                           
                                      
-                        
-                        
+                                       
+                                        
                 
-                                 
-                                 
+                                         
+                                       
                                     
                                  
                               
                                     
                                       
                           
+                           
                       
+                                
                       
-                      
-                      
-                       
+                                                                          
                      
                                                      
-                    
-                      
-                     
+                                                               
+                                                        
+                                                 
  
                                                           
+/** The signed-in member as GET /api/session reports them. */
+                                                                              
+export const isWidgetUser = (value         )                      => typeof value === "object" && value !== null;
+/** One Lobby room message (GET/POST /api/chat). */
+                               
+                      
+               
+                    
+                                                            
+ 
 
 export const ui         = {
   badge: null,

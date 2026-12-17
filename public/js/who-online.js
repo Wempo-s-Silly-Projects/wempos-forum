@@ -26,7 +26,7 @@
 // The presence BEACON belongs to this module alone (the chat widget must not
 // double-send it): when a signed-in session exists, one POST /api/presence on
 // boot and every 60s after, sleeping while document.hidden.
-import { api, setCsrfToken } from "./api.js";
+import { api, fieldOf, setCsrfToken } from "./api.js";
 import { i18nReady, t } from "./i18n.js";
 import { paintRosterGroups } from "./who-online-groups.js";
 
@@ -34,18 +34,18 @@ const ROSTER_REFRESH_MS = 60_000;
 const BEACON_INTERVAL_MS = 60_000;
 const ROSTER_NAME_MAX = 12;
 
-let card = null;
-let listEl = null;
-let countEl = null;
+let card                     = null;
+let listEl                     = null;
+let countEl                     = null;
 
-const el = (tagName, className, text) => {
+const el =                                        (tagName   , className        , text         )                           => {
   const node = document.createElement(tagName);
   if (className) node.className = className;
   if (text !== undefined) node.textContent = text;
   return node;
 };
 
-const profileHref = (username) => `/users/${encodeURIComponent(username)}`;
+const profileHref = (username        )         => `/users/${encodeURIComponent(username)}`;
 
 // Session knowledge rides one light probe: the response's user decides beacon
 // eligibility, and the probe's CSRF token feeds the shared api() state (the
@@ -54,23 +54,24 @@ const profileHref = (username) => `/users/${encodeURIComponent(username)}`;
 const probeSession = async () => {
   try {
     const session = await api("/api/session");
-    if (typeof session?.csrfToken === "string" && session.csrfToken) {
-      setCsrfToken(session.csrfToken);
+    const csrfToken = fieldOf(session, "csrfToken");
+    if (typeof csrfToken === "string" && csrfToken) {
+      setCsrfToken(csrfToken);
     }
-    return Boolean(session?.user);
+    return Boolean(fieldOf(session, "user"));
   } catch {
     return false;
   }
 };
 
-const paintRoster = (online) => {
+const paintRoster = (online           )       => {
   if (!card || !listEl || !countEl) return;
   // Wave 36: grouped by role (Staff, Members) with a count on each heading.
   paintRosterGroups(document, listEl, online, ROSTER_NAME_MAX, profileHref);
   countEl.textContent = String(online.length);
   // v5.96.0 (a11y): the visible "Who's Online" + count badge read as one
   // run-on word ("Who's Online0"); the heading's name carries both instead.
-  countEl.parentNode?.setAttribute("aria-label", t("online.headingWithCount", { count: online.length }));
+  countEl.parentElement?.setAttribute("aria-label", t("online.headingWithCount", { count: online.length }));
   card.hidden = false;
 };
 
@@ -79,7 +80,8 @@ const refreshRoster = async () => {
   try {
     const data = await api("/api/presence");
     if (!card) mount();
-    paintRoster(Array.isArray(data?.online) ? data.online : []);
+    const online = fieldOf(data, "online");
+    paintRoster(Array.isArray(online) ? online : []);
   } catch {
     hideRoster();
   }

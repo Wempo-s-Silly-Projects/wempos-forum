@@ -42,7 +42,7 @@ export interface FeaturedLinkPost {
 /** The signed-in member, as far as the edit button cares. */
 export interface FeaturedLinkViewer {
   id?: unknown;
-  role?: string;
+  role?: unknown;
 }
 
 export function createFeaturedLinkChip(doc: Document, post: FeaturedLinkPost): HTMLAnchorElement | null {

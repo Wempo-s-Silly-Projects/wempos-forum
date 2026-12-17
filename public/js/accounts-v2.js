@@ -30,15 +30,24 @@ import { currentLocale, t } from "./i18n.js";
 export const ACCOUNTS_V2_PANEL_ID = "accounts-v2";
 export const ACCOUNTS_V2_BANNER_CLASS = "accounts-v2-banner";
 
+// The server's status (api/core/accounts-v2.ts); read defensively.
+                                   
+                    
+                     
+                           
+                    
+ 
+                                                       
+
 // isLegacyAccount(status) -> true for an account that still needs to
 // upgrade. A missing status (older worker, guest) is never nagged.
-export function isLegacyAccount(status) {
-  return Boolean(status) && Number(status.version) === 1;
+export function isLegacyAccount(status             )                             {
+  return status != null && Number(status.version) === 1;
 }
 
 // daysLeft(deadlineSeconds, nowMs) -> whole days until the deadline, rounded
 // up (so the last afternoon still reads "1"), never below 0.
-export function daysLeft(deadlineSeconds, nowMs = Date.now()) {
+export function daysLeft(deadlineSeconds         , nowMs         = Date.now())         {
   const ms = Number(deadlineSeconds) * 1000 - Number(nowMs);
   if (!Number.isFinite(ms) || ms <= 0) return 0;
   return Math.ceil(ms / 86_400_000);
@@ -47,7 +56,7 @@ export function daysLeft(deadlineSeconds, nowMs = Date.now()) {
 // deadlineDate(deadlineSeconds, locale) -> the last full day to upgrade
 // ("January 31, 2027") in the reader's language: one second before the
 // deadline, shown in US Eastern so every reader sees the same day.
-export function deadlineDate(deadlineSeconds, locale = currentLocale()) {
+export function deadlineDate(deadlineSeconds         , locale         = currentLocale())         {
   const date = new Date(Number(deadlineSeconds) * 1000 - 1000);
   try {
     return new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "America/New_York" }).format(date);
@@ -57,7 +66,7 @@ export function deadlineDate(deadlineSeconds, locale = currentLocale()) {
 }
 
 // bannerText(status, nowMs) -> the banner line, or "" when no banner shows.
-export function bannerText(status, nowMs = Date.now()) {
+export function bannerText(status             , nowMs         = Date.now())         {
   if (!isLegacyAccount(status)) return "";
   const days = daysLeft(status.deadline, nowMs);
   if (status.deadlinePassed || days === 0) return t("accountsV2.bannerLimited");
@@ -69,13 +78,13 @@ export function bannerText(status, nowMs = Date.now()) {
 // it can still be earned), Wempo Chat linking (the one v2-gated route so
 // far), the fresh password that signs other devices out, and v2-first
 // features. 2FA and passkeys work on v1 too, so they're not listed.
-export function createWhatsNew(doc, status) {
+export function createWhatsNew(doc          , status             )                     {
   const details = doc.createElement("details");
   details.className = "accounts-v2-whats-new";
   const summary = doc.createElement("summary");
   summary.textContent = t("accountsV2.whatsNew");
   const list = doc.createElement("ul");
-  const perks = [];
+  const perks                                      = [];
   if (status && !status.deadlinePassed) {
     perks.push(["accounts-v2-perk accounts-v2-perk-badge",
       t("accountsV2.perkBadge", { date: deadlineDate(status.deadline) })]);
@@ -97,7 +106,7 @@ export function createWhatsNew(doc, status) {
 
 // createAccountsV2Banner(doc, status, nowMs) -> the banner element, or null.
 // The upgrade link is a same-origin path, so the SPA router takes it.
-export function createAccountsV2Banner(doc, status, nowMs = Date.now()) {
+export function createAccountsV2Banner(doc          , status             , nowMs         = Date.now())                        {
   const text = bannerText(status, nowMs);
   if (!text) return null;
   const bar = doc.createElement("div");
@@ -120,14 +129,14 @@ export function createAccountsV2Banner(doc, status, nowMs = Date.now()) {
 
 // showAccountsV2Banner(doc, status) — once per page load, at the top of the
 // page (main is replaced on every route, so the banner can't live there).
-export function showAccountsV2Banner(doc, status, nowMs = Date.now()) {
+export function showAccountsV2Banner(doc          , status             , nowMs         = Date.now())                        {
   if (doc.querySelector?.("." + ACCOUNTS_V2_BANNER_CLASS)) return null;
   const bar = createAccountsV2Banner(doc, status, nowMs);
   if (bar) doc.body.prepend(bar);
   return bar;
 }
 
-function passwordField(doc, id, name, label, autoComplete) {
+function passwordField(doc          , id        , name        , label        , autoComplete          )                 {
   const wrapper = doc.createElement("div");
   wrapper.className = "form-field";
   const fieldLabel = doc.createElement("label");
@@ -147,7 +156,7 @@ function passwordField(doc, id, name, label, autoComplete) {
 
 // createAccountsV2Panel(doc, status, nowMs) -> the Settings panel: a done
 // note for v2 accounts, the upgrade form for legacy ones.
-export function createAccountsV2Panel(doc, status, nowMs = Date.now()) {
+export function createAccountsV2Panel(doc          , status             , nowMs         = Date.now())              {
   const panel = doc.createElement("section");
   panel.className = "panel accounts-v2-panel";
   panel.id = ACCOUNTS_V2_PANEL_ID;
@@ -182,7 +191,14 @@ export function createAccountsV2Panel(doc, status, nowMs = Date.now()) {
 
 // The form submit: on success the banner goes away and the caller re-renders
 // so the panel flips to its done note.
-export async function submitAccountsV2Upgrade(text, { rerender, setMessage, doc = globalThis.document } = {}) {
+export async function submitAccountsV2Upgrade(
+  text                          ,
+  { rerender, setMessage, doc = globalThis.document }   
+                             
+                                           
+                          
+    = {},
+)                   {
   const status = await api("/api/me/accounts-v2/upgrade", {
     method: "POST",
     body: { currentPassword: text("currentPassword"), newPassword: text("newPassword") },

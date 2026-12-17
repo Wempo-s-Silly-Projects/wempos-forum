@@ -1,17 +1,5 @@
 [
-  "api/analytics.ts",
-  "api/client-errors.ts",
-  "api/core/login-required.ts",
-  "api/core/site-settings.ts",
-  "api/core/spoilers.ts",
   "api/discovery.ts",
-  "api/featured-link.ts",
-  "api/permalinks.ts",
-  "api/post-translations.ts",
   "api/posts-write.ts",
-  "api/seo.ts",
-  "api/site-settings.ts",
-  "api/vitals.ts",
-  "constants.ts",
   "worker.ts"
 ]

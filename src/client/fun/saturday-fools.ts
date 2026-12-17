@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Saturday Fools (owner order, Nov 22): one silly, purely cosmetic gag on the
 // VISITOR'S local Saturday. fun-gate.js imports this module only when the
 // shell carries <meta name="saturday-fools" content="on"> (env SATURDAY_FOOLS
@@ -41,7 +40,45 @@ export const SATURDAY = 6;
 export const FOOLS_BANNER_CLOSED_KEY = "forum-saturday-fools-banner-closed";
 const DATE_KEY = /^\d{4}-\d{2}-\d{2}$/;
 
-const browserStorage = () => {
+// The timers and listeners the engine needs from the window (globalThis fits).
+export interface FoolsWindow {
+  setTimeout?(handler: () => unknown, ms: number): unknown;
+  clearTimeout?(id: unknown): void;
+  addEventListener?(type: string, listener: () => void): void;
+}
+
+export interface GagContext {
+  win: FoolsWindow | undefined;
+}
+
+type GagRun = (doc: Document | undefined, context: GagContext) => unknown;
+
+// A gag module's shape (docs/saturday-fools.md).
+export interface Gag {
+  id: string;
+  name: string;
+  date: string;
+  apply: GagRun;
+  motion?: boolean;
+  reducedMotionApply?: GagRun;
+  enhance?: (root: unknown, context: GagContext) => unknown;
+}
+
+type FoolsStorage = Pick<Storage, "getItem" | "setItem">;
+
+export interface FoolsEnv {
+  doc?: Document;
+  win?: FoolsWindow;
+  storage?: FoolsStorage | null;
+  now: () => Date;
+  reducedMotion?: () => boolean;
+  gags?: readonly unknown[] | null;
+}
+
+const gagField = (gag: unknown, key: string): unknown =>
+  (typeof gag === "object" && gag !== null ? Reflect.get(gag, key) : undefined);
+
+const browserStorage = (): Storage | null => {
   try {
     return globalThis.localStorage ?? null;
   } catch {
@@ -49,41 +86,42 @@ const browserStorage = () => {
   }
 };
 
-const pad = (value) => String(value).padStart(2, "0");
+const pad = (value: number): string => String(value).padStart(2, "0");
 
 // "YYYY-MM-DD" in the visitor's local time zone.
-export function localDateKey(date) {
+export function localDateKey(date: Date): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-export function isLocalSaturday(date) {
+export function isLocalSaturday(date: Date): boolean {
   return date.getDay() === SATURDAY;
 }
 
-export function foolsMetaOn(doc) {
+export function foolsMetaOn(doc: Pick<ParentNode, "querySelector"> | null | undefined): boolean {
   return doc?.querySelector?.(`meta[name="${FOOLS_META_NAME}"]`)?.getAttribute?.("content") === FOOLS_META_ON;
 }
 
 // A gag module's shape (docs/saturday-fools.md); a malformed one is ignored.
-export function isValidGag(gag) {
-  return Boolean(gag && typeof gag.id === "string" && typeof gag.name === "string"
-    && typeof gag.date === "string" && DATE_KEY.test(gag.date) && typeof gag.apply === "function");
+export function isValidGag(gag: unknown): gag is Gag {
+  const date = gagField(gag, "date");
+  return typeof gagField(gag, "id") === "string" && typeof gagField(gag, "name") === "string"
+    && typeof date === "string" && DATE_KEY.test(date) && typeof gagField(gag, "apply") === "function";
 }
 
 // The gag dated for `date`'s local day, only on a local Saturday; else null.
-export function gagForDate(gags, date) {
+export function gagForDate(gags: readonly unknown[] | null | undefined, date: Date): Gag | null {
   if (!isLocalSaturday(date)) return null;
   const key = localDateKey(date);
-  return (gags ?? []).find((gag) => isValidGag(gag) && gag.date === key) ?? null;
+  return (gags ?? []).find((gag): gag is Gag => isValidGag(gag) && gag.date === key) ?? null;
 }
 
 // Milliseconds from `date` to the next local midnight (at least 1).
-export function msUntilLocalMidnight(date) {
+export function msUntilLocalMidnight(date: Date): number {
   const next = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1);
   return Math.max(1, next.getTime() - date.getTime());
 }
 
-function bannerClosedToday(storage, key) {
+function bannerClosedToday(storage: FoolsStorage | null | undefined, key: string): boolean {
   try {
     return storage?.getItem(FOOLS_BANNER_CLOSED_KEY) === key;
   } catch {
@@ -91,7 +129,7 @@ function bannerClosedToday(storage, key) {
   }
 }
 
-function rememberBannerClosed(storage, key) {
+function rememberBannerClosed(storage: FoolsStorage | null | undefined, key: string): void {
   try {
     storage?.setItem(FOOLS_BANNER_CLOSED_KEY, key);
   } catch {
@@ -102,7 +140,7 @@ function rememberBannerClosed(storage, key) {
 // The informational note: "🃏 Saturday Fools: <gag name>" and a close button.
 // Closing hides the BANNER ONLY, for the rest of the local day; the gag
 // itself keeps running (owner order, 23:13: no member opt-out).
-function createBanner(doc, gag, onClose) {
+function createBanner(doc: Document, gag: Gag, onClose: () => void): HTMLElement {
   const banner = doc.createElement("aside");
   banner.className = "fools-banner";
   banner.setAttribute("role", "note");
@@ -120,12 +158,12 @@ function createBanner(doc, gag, onClose) {
 
 // Picks the function to run: the full gag, its still variant under reduced
 // motion, or nothing (a moving gag without a still variant is skipped).
-export function gagRunner(gag, reducedMotion) {
+export function gagRunner(gag: Gag, reducedMotion: boolean): GagRun | null {
   if (!reducedMotion || !gag.motion) return gag.apply;
   return typeof gag.reducedMotionApply === "function" ? gag.reducedMotionApply : null;
 }
 
-export function defaultFoolsEnv() {
+export function defaultFoolsEnv(): FoolsEnv {
   return {
     doc: globalThis.document,
     win: globalThis,
@@ -139,19 +177,26 @@ export function defaultFoolsEnv() {
 // The controller: refresh() re-decides the active gag (start / stop),
 // enhance(root) lets the active gag touch a freshly rendered view, stop()
 // undoes everything. Each gag call is isolated: a throwing gag is dropped.
-export function createSaturdayFools(env = defaultFoolsEnv()) {
+export interface FoolsController {
+  refresh(): Gag | null;
+  enhance(root: unknown): void;
+  stop(): void;
+  active(): Gag | null;
+}
+
+export function createSaturdayFools(env: FoolsEnv = defaultFoolsEnv()): FoolsController {
   const { doc, win, storage } = env;
-  let current = null;
-  let undo = null;
-  let banner = null;
-  let midnightTimer = null;
+  let current: Gag | null = null;
+  let undo: (() => unknown) | null = null;
+  let banner: HTMLElement | null = null;
+  let midnightTimer: unknown = null;
 
   const clearTimer = () => {
     if (midnightTimer !== null) win?.clearTimeout?.(midnightTimer);
     midnightTimer = null;
   };
 
-  function stop() {
+  function stop(): void {
     clearTimer();
     try {
       undo?.();
@@ -164,23 +209,24 @@ export function createSaturdayFools(env = defaultFoolsEnv()) {
     current = null;
   }
 
-  function showBanner(gag, key) {
+  function showBanner(gag: Gag, key: string): void {
     if (bannerClosedToday(storage, key) || !doc?.body) return;
+    const body = doc.body;
     banner = createBanner(doc, gag, () => {
       rememberBannerClosed(storage, key);
       banner?.remove?.();
       banner = null;
     });
-    doc.body.prepend(banner);
+    body.prepend(banner);
   }
 
-  function start(gag, now) {
+  function start(gag: Gag, now: Date): void {
     current = gag;
     const run = gagRunner(gag, env.reducedMotion?.() === true);
     if (run) {
       try {
         const result = run(doc, { win });
-        undo = typeof result === "function" ? result : null;
+        undo = typeof result === "function" ? () => Reflect.apply(result, undefined, []) : null;
       } catch {
         undo = null;
       }
@@ -189,7 +235,7 @@ export function createSaturdayFools(env = defaultFoolsEnv()) {
     midnightTimer = win?.setTimeout?.(refresh, msUntilLocalMidnight(now)) ?? null;
   }
 
-  function refresh() {
+  function refresh(): Gag | null {
     const now = env.now();
     const gag = foolsMetaOn(doc) ? gagForDate(env.gags, now) : null;
     if (gag === current) return current;
@@ -198,11 +244,12 @@ export function createSaturdayFools(env = defaultFoolsEnv()) {
     return current;
   }
 
-  function enhance(root) {
-    if (!current || typeof current.enhance !== "function") return;
-    if (!gagRunner(current, env.reducedMotion?.() === true)) return;
+  function enhance(root: unknown): void {
+    const gag = current;
+    if (!gag || typeof gag.enhance !== "function") return;
+    if (!gagRunner(gag, env.reducedMotion?.() === true)) return;
     try {
-      current.enhance(root, { win });
+      gag.enhance(root, { win });
     } catch {
       // Isolated: a failing enhance never breaks the page render.
     }
@@ -211,19 +258,20 @@ export function createSaturdayFools(env = defaultFoolsEnv()) {
   return { refresh, enhance, stop, active: () => current };
 }
 
-let controller = null;
+let controller: FoolsController | null = null;
 
 // Called once by fun-gate.js: start, and re-check on visibility / focus so a
 // tab left open past local midnight drops the gag.
-export function startSaturdayFools(env = defaultFoolsEnv()) {
+export function startSaturdayFools(env: FoolsEnv = defaultFoolsEnv()): FoolsController {
   if (controller) return controller;
-  controller = createSaturdayFools(env);
-  controller.refresh();
-  env.doc?.addEventListener?.("visibilitychange", () => controller.refresh());
-  env.win?.addEventListener?.("focus", () => controller.refresh());
-  return controller;
+  const started = createSaturdayFools(env);
+  controller = started;
+  started.refresh();
+  env.doc?.addEventListener?.("visibilitychange", () => started.refresh());
+  env.win?.addEventListener?.("focus", () => started.refresh());
+  return started;
 }
 
-export function enhanceSaturdayFools(root) {
+export function enhanceSaturdayFools(root: unknown): void {
   controller?.enhance(root);
 }

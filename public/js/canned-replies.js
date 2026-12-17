@@ -24,7 +24,8 @@
 // field-edit.js (undoable) and never replaces text already written, so a
 // selection is kept and the reply lands right after it. Search covers
 // titles and bodies. Everything is textContent; nothing is rendered here.
-import { api } from "./api.js";
+import { api, fieldOf } from "./api.js";
+                                           
 import { replaceFieldRange } from "./field-edit.js";
 import { t } from "./i18n.js";
 import { maskSpoilers } from "./markdown.js";
@@ -36,19 +37,33 @@ export const CANNED_PREVIEW_CHARS = 140;
 // Same caps as api/canned-replies.ts.
 export const MAX_CANNED_TITLE = 100;
 export const MAX_CANNED_BODY = 5000;
-export const cannedRepliesOn = (doc = globalThis.document) => siteModuleOptedIn(CANNED_REPLIES_MODULE, doc);
+export const cannedRepliesOn = (doc           = globalThis.document)          => siteModuleOptedIn(CANNED_REPLIES_MODULE, doc);
 
-const isStaff = (user) => user?.role === "owner" || user?.role === "admin";
+                              
+                      
+                
+               
+ 
+
+                            
+                  
+                 
+ 
+
+                                                        
+                                                                                     
+
+const isStaff = (user            )          => user?.role === "owner" || user?.role === "admin";
 
 // cannedRepliesAllowed(user, doc): show the button? The server checks again.
-export function cannedRepliesAllowed(user, doc = globalThis.document) {
+export function cannedRepliesAllowed(user            , doc           = globalThis.document)          {
   if (!user || !cannedRepliesOn(doc)) return false;
   return isStaff(user) || siteSetting("canned_replies_groups", doc) === "members";
 }
 
 // searchCannedReplies(replies, query) -> the replies whose title or body
 // holds every word of the query (case-insensitive), in their given order.
-export function searchCannedReplies(replies, query) {
+export function searchCannedReplies                                               (replies                                 , query         )               {
   const words = String(query ?? "").toLocaleLowerCase().split(/\s+/).filter(Boolean);
   const list = Array.isArray(replies) ? replies : [];
   if (!words.length) return list;
@@ -60,44 +75,48 @@ export function searchCannedReplies(replies, query) {
 
 // previewOf(body) -> one masked line for the picker: spoilers are masked
 // before the cut, so a saved ||spoiler|| never shows its insides here.
-export const previewOf = (body) => {
+export const previewOf = (body         )         => {
   const flat = maskSpoilers(String(body ?? "")).replace(/\s+/g, " ").trim();
   return flat.length > CANNED_PREVIEW_CHARS ? flat.slice(0, CANNED_PREVIEW_CHARS - 1) + "…" : flat;
 };
 
 // insertCannedReply(field, body): right after the selection (or at the
 // caret), never over it. Undoable like every other composer insert.
-export function insertCannedReply(field, body) {
+export function insertCannedReply(field                     , body         )       {
   const value = String(field.value ?? "");
   const end = Number.isInteger(field.selectionEnd) ? field.selectionEnd : value.length;
   replaceFieldRange(field, end, end, String(body ?? ""));
   field.focus?.();
 }
 
-function node(document, tag, value, className) {
+function node                                       (document          , tag   , value         , className         )                           {
   const element = document.createElement(tag);
   if (className) element.className = className;
   if (value !== undefined) element.textContent = value;
   return element;
 }
 
-const itemButtons = (list) => Array.from(list.querySelectorAll("button"));
+const itemButtons = (list            )                      => Array.from(list.querySelectorAll("button"));
 
-function moveIn(list, search, event) {
+function moveIn(list            , search             , event               )       {
   const buttons = itemButtons(list);
   if (!buttons.length) return;
-  const index = buttons.indexOf(event.target);
-  let next = null;
+  const index = buttons.findIndex((button) => button === event.target);
+  let next                = null;
   if (event.key === "ArrowDown") next = index === -1 ? 0 : Math.min(index + 1, buttons.length - 1);
   if (event.key === "ArrowUp") next = index <= 0 ? -1 : index - 1;
   if (next === null) return;
   event.preventDefault();
   if (next === -1) search.focus();
-  else buttons[next].focus();
+  else buttons[next]?.focus();
 }
 
 // createCannedPanel(document, data, onPick) -> the open picker.
-export function createCannedPanel(document, { replies = [], canManage = false } = {}, onPick = () => {}) {
+export function createCannedPanel(
+  document          ,
+  { replies = [], canManage = false }                                                            = {},
+  onPick                                  = () => {},
+)              {
   const panel = node(document, "div", undefined, "canned-replies");
   panel.setAttribute("role", "dialog");
   panel.setAttribute("aria-label", t("modules.label.cannedReplies"));
@@ -109,7 +128,7 @@ export function createCannedPanel(document, { replies = [], canManage = false } 
   const list = node(document, "ul", undefined, "canned-replies-list");
   const status = node(document, "p", "", "canned-replies-empty muted");
   status.setAttribute("role", "status");
-  function paint() {
+  function paint()       {
     if (!replies.length) {
       list.replaceChildren();
       status.textContent = t(canManage ? "cannedReplies.emptyStaff" : "cannedReplies.empty");
@@ -128,7 +147,7 @@ export function createCannedPanel(document, { replies = [], canManage = false } 
     }));
   }
   search.addEventListener("input", paint);
-  panel.addEventListener("keydown", (event) => moveIn(list, search, event));
+  panel.addEventListener("keydown", (event               ) => moveIn(list, search, event));
   paint();
   panel.append(search, status, list);
   return panel;
@@ -139,7 +158,7 @@ let panelCount = 0;
 // The toolbar's canned replies button. Opens below the toolbar; Escape or a
 // click outside closes it. The list is fetched fresh each time it opens; a
 // pick bumps the reply's (private) use count, best-effort.
-export function createCannedRepliesToggle(document, field, { request = api } = {}) {
+export function createCannedRepliesToggle(document          , field                     , { request = api }                              = {})                    {
   const button = node(document, "button", "📋", "composer-tool composer-tool-canned");
   button.type = "button";
   button.setAttribute("aria-label", t("modules.label.cannedReplies"));
@@ -148,15 +167,16 @@ export function createCannedRepliesToggle(document, field, { request = api } = {
   button.title = t("cannedReplies.tooltip");
   panelCount += 1;
   const panelId = "canned-replies-" + panelCount;
-  let panel = null;
-  let pending = null;
-  const onOutside = (event) => {
-    if (panel && !panel.contains(event.target) && event.target !== button) close();
+  let panel                     = null;
+  let pending                = null;
+  const onOutside = (event            ) => {
+    // Every mousedown target in a document is a Node.
+    if (panel && !panel.contains(event.target               ) && event.target !== button) close();
   };
-  const onDocumentKey = (event) => {
+  const onDocumentKey = (event               ) => {
     if (event.key === "Escape" && panel && !event.defaultPrevented) close();
   };
-  function close(refocus = false) {
+  function close(refocus = false)       {
     pending = null;
     panel?.remove();
     panel = null;
@@ -167,26 +187,26 @@ export function createCannedRepliesToggle(document, field, { request = api } = {
     document.removeEventListener?.("keydown", onDocumentKey);
     if (refocus) button.focus?.();
   }
-  const pick = (reply) => {
+  const pick = (reply             ) => {
     close();
     insertCannedReply(field, reply.body);
     request("/api/canned-replies/" + encodeURIComponent(reply.id) + "/use", { method: "POST" }).catch(() => {});
   };
-  function mount(next, focusSelector) {
+  function mount(next             , focusSelector        )       {
     panel = next;
-    panel.id = panelId;
-    panel.addEventListener("keydown", (event) => {
+    next.id = panelId;
+    next.addEventListener("keydown", (event               ) => {
       if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); close(true); }
     });
     const toolbar = button.closest?.(".composer-toolbar");
-    (toolbar ?? button).insertAdjacentElement("afterend", panel);
+    (toolbar ?? button).insertAdjacentElement("afterend", next);
     button.setAttribute("aria-expanded", "true");
     button.setAttribute("aria-controls", panelId);
     document.addEventListener?.("mousedown", onOutside);
     document.addEventListener?.("keydown", onDocumentKey);
-    panel.querySelector(focusSelector)?.focus?.();
+    next.querySelector             (focusSelector)?.focus?.();
   }
-  function failurePanel(message) {
+  function failurePanel(message                    )              {
     const failed = node(document, "div", undefined, "canned-replies canned-replies-failed");
     failed.setAttribute("role", "dialog");
     failed.setAttribute("aria-label", t("modules.label.cannedReplies"));
@@ -198,27 +218,29 @@ export function createCannedRepliesToggle(document, field, { request = api } = {
     failed.append(note, retry);
     return failed;
   }
-  async function open() {
+  async function open()                {
     const token = {};
     pending = token;
     button.setAttribute("aria-busy", "true");
-    let data;
+    let data         ;
     try {
       data = await request("/api/canned-replies");
-    } catch (error) {
+    } catch (error         ) {
       if (pending !== token) return;
       pending = null;
       button.removeAttribute("aria-busy");
-      mount(failurePanel(error?.message), ".canned-replies-retry");
+      const message = fieldOf(error, "message");
+      mount(failurePanel(typeof message === "string" ? message : undefined), ".canned-replies-retry");
       return;
     }
     if (pending !== token) return;
     pending = null;
     button.removeAttribute("aria-busy");
-    const replies = Array.isArray(data?.replies) ? data.replies : [];
-    mount(createCannedPanel(document, { replies, canManage: data?.canManage === true }, pick), ".canned-replies-search");
+    const list          = fieldOf(data, "replies");
+    const replies                         = Array.isArray(list) ? list : [];
+    mount(createCannedPanel(document, { replies, canManage: fieldOf(data, "canManage") === true }, pick), ".canned-replies-search");
   }
-  button.addEventListener("mousedown", (event) => event.preventDefault());
+  button.addEventListener("mousedown", (event            ) => event.preventDefault());
   button.addEventListener("click", async () => {
     if (panel || pending) { close(); return; }
     await open();

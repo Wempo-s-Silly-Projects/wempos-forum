@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // v4.0 plan 4 Task 9: the report-dialog concern — the shared report dialog
 // (posts and profiles both funnel here), its submit, and the dispatch
 // entries (report / close-report / report-profile). Bodies moved verbatim
@@ -28,50 +27,63 @@ import { reportDialog, reportForm, setMessage } from "../dom.ts";
 import { t } from "../i18n.ts";
 import { illegalPayload, prepareIllegalReport, syncIllegalFields } from "../dsa-reports.ts";
 
+type FieldText = (name: string) => string;
+type FieldValues = { get(name: string): unknown };
+interface ReportTarget { type: string; id: string | undefined }
+
+// The dialog, form and title are page singletons: a missing one is a broken
+// page, so throw the same TypeError the old bare property access did.
+function present<T>(node: T | null, name: string): T {
+  if (node == null) throw new TypeError(name + " is missing");
+  return node;
+}
+
 // The dialog opener: a card's Report button passes the button (the post id
 // rides its dataset); the profile button passes a {type, id} pair.
-function openReportDialog(target) {
+function openReportDialog(target: HTMLButtonElement | ReportTarget): void {
   const isButton = target instanceof HTMLButtonElement;
   const targetType = isButton ? "post" : target.type;
   const targetId = isButton ? target.dataset.postId : target.id;
   if (!["post", "profile"].includes(targetType) || !targetId) {
     throw new Error(t("reports.targetGone"));
   }
-  reportForm.dataset.targetType = targetType;
-  reportForm.dataset.targetId = String(targetId);
-  document.querySelector("#report-title").textContent =
+  const form = present(reportForm, "reportForm");
+  form.dataset.targetType = targetType;
+  form.dataset.targetId = String(targetId);
+  present(document.querySelector("#report-title"), "#report-title").textContent =
     targetType === "profile" ? t("reports.titleProfile") : t("reports.titlePost");
   // Illegal-content reports (F9, opt-in): posts only.
   prepareIllegalReport(document, targetType);
-  reportDialog.showModal();
-  reportForm.querySelector("textarea").focus();
+  present(reportDialog, "reportDialog").showModal();
+  present(form.querySelector("textarea"), "textarea").focus();
 }
 
-async function submitReportForm(text, values) {
-  const targetType = reportForm.dataset.targetType || "post";
-  const targetId = encodeURIComponent(reportForm.dataset.targetId || "");
+async function submitReportForm(text: FieldText, values: FieldValues | undefined): Promise<void> {
+  const form = present(reportForm, "reportForm");
+  const targetType = form.dataset.targetType || "post";
+  const targetId = encodeURIComponent(form.dataset.targetId || "");
   const endpoint = targetType === "profile"
     ? "/api/users/" + targetId + "/reports"
     : "/api/posts/" + targetId + "/reports";
   const illegal = targetType === "post" && values ? illegalPayload(values, document) : null;
   await api(endpoint, { method: "POST", body: illegal ? { reason: text("reason"), illegal } : { reason: text("reason") } });
-  reportDialog.close();
-  reportForm.reset();
+  present(reportDialog, "reportDialog").close();
+  form.reset();
   syncIllegalFields(document);
-  delete reportForm.dataset.targetType;
-  delete reportForm.dataset.targetId;
-  document.querySelector("#report-title").textContent = t("reports.titlePost");
+  delete form.dataset.targetType;
+  delete form.dataset.targetId;
+  present(document.querySelector("#report-title"), "#report-title").textContent = t("reports.titlePost");
   setMessage(t("reports.sent"));
 }
 
 // The registration seam: the report form submits through FORM_HANDLERS; the
 // dialog's open/close buttons merge into handleButtonAction's dispatch map.
 export const FORM_HANDLERS = {
-  report: (form, text, values) => submitReportForm(text, values),
+  report: (_form: HTMLFormElement, text: FieldText, values?: FieldValues) => submitReportForm(text, values),
 };
 
 export const ACTIONS = {
-  report: (button) => openReportDialog(button),
-  "close-report": () => reportDialog.close(),
-  "report-profile": (button) => openReportDialog({ type: "profile", id: button.dataset.profileId }),
+  report: (button: HTMLButtonElement) => openReportDialog(button),
+  "close-report": () => present(reportDialog, "reportDialog").close(),
+  "report-profile": (button: HTMLButtonElement) => openReportDialog({ type: "profile", id: button.dataset.profileId }),
 };

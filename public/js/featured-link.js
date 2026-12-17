@@ -42,7 +42,7 @@ export const featuredLinkOn = (doc = globalThis.document) => siteModuleOptedIn(F
 /** The signed-in member, as far as the edit button cares. */
                                      
                
-                
+                 
  
 
 export function createFeaturedLinkChip(doc          , post                  )                           {

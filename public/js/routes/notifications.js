@@ -25,7 +25,7 @@ import { api } from "../api.js";
 import { addHeading, element, mainContent, setMessage } from "../dom.js";
 import { addText } from "../forms.js";
 import { state } from "../state.js";
-import { renderNotificationsPage, updateBell } from "../notifications.js";
+import { renderNotificationsPage, updateBell,                      } from "../notifications.js";
 // The §4b door-swap: the guest gate's sign-in prompt is the Accounts handoff.
 import { FORUM_SIGN_IN_PATH } from "../sso.js";
 import { t } from "../i18n.js";
@@ -44,7 +44,7 @@ async function renderNotificationsRoute(context                      , version  
     main.append(signIn);
     return;
   }
-  const data = await api                            ("/api/me/notifications");
+  const data = await api                                              ("/api/me/notifications");
   if (version !== state.renderVersion) return;
   renderNotificationsPage(main, data.notifications);
 }

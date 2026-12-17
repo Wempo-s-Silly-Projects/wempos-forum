@@ -250,9 +250,9 @@ test("the root card shows Mute thread / Unmute thread for members when the paylo
 
 test("the toggle action PUTs or DELETEs /api/posts/:id/mute through api() and re-renders", () => {
   const feed = read("public/js/routes/feed.js");
-  const handler = feed.match(/"toggle-thread-mute": async \(button\) => \{([\s\S]*?)\n {2}\},/)?.[1] ?? "";
+  const handler = feed.match(/"toggle-thread-mute": async \(button\s*\) => \{([\s\S]*?)\n {2}\},/)?.[1] ?? "";
   assert.match(handler, /api\("\/api\/posts\/" \+ button\.dataset\.postId \+ "\/mute", \{\s*method: muted \? "DELETE" : "PUT",/);
-  assert.match(handler, /state\.renderRoute\(state\.activeRoute\)/);
+  assert.match(handler, /state\.renderRoute(?:\?\.)?\(state\.activeRoute\)/);
   assert.match(handler, /t\("feed\.threadUnmuted"\) : t\("feed\.threadMuted"\)/);
 });
 

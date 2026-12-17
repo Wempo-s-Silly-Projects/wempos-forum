@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Search inside a conversation (wave 5.36): a small search box in the chat
 // header. Two or more characters ask the server (GET …/search?q=); each hit
 // shows author, time and the server's spoiler-masked excerpt, built with text
@@ -27,6 +26,7 @@
 // until it loads, bounded by CHAT_JUMP_MAX_PAGES. Nothing is stored.
 import { t } from "./i18n.ts";
 import { conversationBase } from "./dm-extras.ts";
+import type { ConversationRef } from "./dm-extras.ts";
 import { appendHighlighted } from "./search-highlight.ts";
 import { isImeComposing } from "./focus-utils.ts";
 
@@ -36,13 +36,42 @@ const QUERY_MAX_CHARS = 100;
 const TYPING_DELAY_MS = 300;
 const HIT_CLASS = "chat-widget-message-hit";
 
-export function chatSearchPath(conversation, query) {
+type ChatSearchApi = (path: string) => Promise<unknown>;
+type JumpFn = (id: number) => unknown;
+type TimeFormat = (iso: unknown) => string;
+// One server hit; every field is read defensively.
+interface ChatSearchHit {
+  id?: unknown;
+  authorUsername?: unknown;
+  createdAt?: unknown;
+  maskedExcerpt?: unknown;
+}
+// The search box; runSearch() searches now.
+export interface ChatSearchBox extends HTMLDivElement {
+  runSearch?: () => Promise<void>;
+}
+export interface ChatSearchOptions {
+  conversation: ConversationRef;
+  apiFn: ChatSearchApi;
+  onJump: JumpFn;
+  formatTime?: TimeFormat;
+}
+export interface JumpOptions {
+  getScroll: () => ParentNode | null | undefined;
+  loadOlder: () => Promise<unknown>;
+  maxPages?: number;
+}
+
+const resultsOf = (data: unknown): unknown =>
+  typeof data === "object" && data !== null ? Reflect.get(data, "results") : undefined;
+
+export function chatSearchPath(conversation: ConversationRef, query: unknown): string {
   const params = new URLSearchParams();
   params.set("q", String(query ?? ""));
   return conversationBase(conversation) + "/search?" + params.toString();
 }
 
-function hitButton(document, hit, query, { onJump, formatTime }) {
+function hitButton(document: Document, hit: ChatSearchHit, query: string, { onJump, formatTime }: { onJump: JumpFn; formatTime: TimeFormat }): HTMLButtonElement {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "chat-widget-search-hit";
@@ -64,8 +93,11 @@ function hitButton(document, hit, query, { onJump, formatTime }) {
 }
 
 // The search box for one conversation. `box.runSearch()` searches now.
-export function buildChatSearch(document, { conversation, apiFn, onJump, formatTime = (iso) => String(iso ?? "") }) {
-  const box = document.createElement("div");
+export function buildChatSearch(
+  document: Document,
+  { conversation, apiFn, onJump, formatTime = (iso: unknown) => String(iso ?? "") }: ChatSearchOptions,
+): ChatSearchBox {
+  const box: ChatSearchBox = document.createElement("div");
   box.className = "chat-widget-search";
   const input = document.createElement("input");
   input.type = "search";
@@ -77,9 +109,9 @@ export function buildChatSearch(document, { conversation, apiFn, onJump, formatT
   results.className = "chat-widget-search-results";
   box.append(input, results);
   let latest = 0;
-  let timer = null;
+  let timer: ReturnType<typeof setTimeout> | null = null;
 
-  const runSearch = async () => {
+  const runSearch = async (): Promise<void> => {
     latest += 1;
     const ticket = latest;
     const query = input.value.trim();
@@ -90,7 +122,8 @@ export function buildChatSearch(document, { conversation, apiFn, onJump, formatT
     try {
       const data = await apiFn(chatSearchPath(conversation, query));
       if (ticket !== latest) return;
-      const hits = Array.isArray(data?.results) ? data.results : [];
+      const found = resultsOf(data);
+      const hits: readonly ChatSearchHit[] = Array.isArray(found) ? found : [];
       if (!hits.length) {
         const empty = document.createElement("p");
         empty.className = "chat-widget-search-empty";
@@ -123,17 +156,17 @@ export function buildChatSearch(document, { conversation, apiFn, onJump, formatT
   return box;
 }
 
-const findMessage = (scroll, id) => [...(scroll?.querySelectorAll("[data-message-id]") ?? [])]
+const findMessage = (scroll: ParentNode | null | undefined, id: unknown): Element | null => [...(scroll?.querySelectorAll("[data-message-id]") ?? [])]
   .find((node) => node.getAttribute("data-message-id") === String(id)) ?? null;
 
 // Scrolls to and highlights message `id`; pages older (loadOlder resolves
 // true when it added messages) until it is painted. False when not found.
-export async function jumpToMessage(id, { getScroll, loadOlder, maxPages = CHAT_JUMP_MAX_PAGES }) {
+export async function jumpToMessage(id: unknown, { getScroll, loadOlder, maxPages = CHAT_JUMP_MAX_PAGES }: JumpOptions): Promise<boolean> {
   for (let pages = 0; ; pages += 1) {
     const scroll = getScroll();
     const node = findMessage(scroll, id);
     if (node) {
-      scroll.querySelectorAll("." + HIT_CLASS).forEach((old) => old.classList.remove(HIT_CLASS));
+      scroll?.querySelectorAll("." + HIT_CLASS).forEach((old) => old.classList.remove(HIT_CLASS));
       node.classList.add(HIT_CLASS);
       node.scrollIntoView?.({ block: "center" });
       return true;

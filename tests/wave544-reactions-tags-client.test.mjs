@@ -89,7 +89,7 @@ test("tag index: /tags routes to the index; every tag is a chip, none is the emp
   assert.equal(createTagIndex(doc, undefined).querySelectorAll("a").length, 0);
   // Wiring: the pages module renders it from GET /api/tags; Browse links it.
   const pages = read("public/js/routes/pages.js");
-  assert.match(pages, /async function renderTagsRoute\(context, version\) \{\n\s*const data = await api\("\/api\/tags"\);/);
+  assert.match(pages, /async function renderTagsRoute\(context\s*, version\s*\)\s*\{\n\s*const data = await api\("\/api\/tags"\);/);
   assert.match(read("public/js/route-modules.js"), /tags: "pages",/);
   assert.match(read("public/js/app.js"), /tags: \(\) => renderTagsRoute\(context, version\),/);
   assert.match(read("public/js/nav-items.js"), /id: "tags", href: "\/tags", icon: "tag", labelKey: "nav\.tags"/);

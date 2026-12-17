@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Thread page declutter (v5.55, ORGANIZE #1; map in docs/ia-map.md): the root
 // card keeps Like, Dislike, Share and one "More" button; every other control
 // moves, unchanged, into More's groups (Following, Sharing, This
@@ -30,7 +29,40 @@ import { t } from "./i18n.ts";
 import { createIcon, vendorIcon } from "./icons.ts";
 
 export const PRIMARY_ACTION_LIMIT = 4;
-export const MORE_GROUPS = Object.freeze(["following", "sharing", "post"]);
+export const MORE_GROUPS = Object.freeze(["following", "sharing", "post"] as const);
+type MoreGroup = typeof MORE_GROUPS[number];
+type Slot = "chip" | "primary" | "staff" | "reading" | MoreGroup;
+
+interface DisclosureOptions {
+  kind: string;
+  id: string;
+  label: string;
+  content?: Node[];
+}
+
+interface DuplicateCheck {
+  share: Node | null;
+  shareHasCopyLink: boolean;
+  currentPath: string | null;
+}
+
+export interface OrganizeOptions {
+  postId?: string | number | undefined;
+  share?: HTMLElement | null | undefined;
+  tagEditor?: Node | null | undefined;
+  staffForms?: (HTMLElement | null | undefined)[] | undefined;
+  currentPath?: string | null | undefined;
+  shareHasCopyLink?: boolean | undefined;
+}
+
+export interface MoreSnapshot {
+  panel: Element;
+  moreId: string;
+  staffId: string | null;
+  action: string | null;
+  postId: string | null;
+  status: string | null;
+}
 
 const GROUP_LABEL_KEYS = Object.freeze({
   following: "threadActions.following",
@@ -39,13 +71,13 @@ const GROUP_LABEL_KEYS = Object.freeze({
 });
 const CHIP_CLASSES = Object.freeze(["view-count", "reply-count"]);
 const FOLLOWING_CLASSES = Object.freeze(["subscribe-toggle", "thread-mute-toggle", "bookmark-toggle"]);
-const STAFF_ACTIONS = Object.freeze(new Set([
+const STAFF_ACTIONS: ReadonlySet<string> = Object.freeze(new Set([
   "thread-pin", "thread-unpin", "thread-lock", "thread-unlock", "suggestion-status",
   "banner-set", "banner-clear", "thread-unlist", "thread-relist", "post-notice-edit",
 ]));
 
 // Paired toggles: after Pin the same slot reads Unpin (L5 focus follows it).
-const PAIRED_ACTIONS = Object.freeze({
+const PAIRED_ACTIONS: Readonly<Record<string, string>> = Object.freeze({
   "thread-pin": "thread-unpin", "thread-unpin": "thread-pin",
   "thread-lock": "thread-unlock", "thread-unlock": "thread-lock",
   "banner-set": "banner-clear", "banner-clear": "banner-set",
@@ -58,30 +90,32 @@ const LINK_BASE = "https://wempos-forum.invalid";
 const ADDED_ICONS = Object.freeze([
   ["thread-mute-toggle", vendorIcon, "bell-off"],
   ["quote-card-action", vendorIcon, "message-square-quote"],
-]);
+] as const);
 
-const hasClass = (node, names) => String(node.className ?? "").split(/\s+/).some((name) => names.includes(name));
+const hasClass = (node: Element, names: readonly string[]): boolean => String(node.className ?? "").split(/\s+/).some((name) => names.includes(name));
 
 // "chip" | "primary" | a MORE_GROUPS name | "staff"
-function slotOf(node) {
+function slotOf(node: HTMLElement): Slot {
   if (hasClass(node, CHIP_CLASSES)) return "chip";
   const action = node.dataset?.action;
   if (action === "reaction") return "primary";
-  if (STAFF_ACTIONS.has(action)) return "staff";
+  if (action !== undefined && STAFF_ACTIONS.has(action)) return "staff";
   if (hasClass(node, FOLLOWING_CLASSES)) return "following";
   if (hasClass(node, ["copy-link-wrap"]) || node.tagName === "A") return "sharing";
   return "post";
 }
 
-const actionRowOf = (card) => Array.from(card?.children ?? []).find((node) => hasClass(node, ["post-actions"])) ?? null;
+const childrenOf = (parent: ParentNode | null | undefined): HTMLElement[] => Array.from(parent?.children ?? []) as HTMLElement[];
 
-function setOpen(toggle, panel, open) {
+const actionRowOf = (card: ParentNode | null | undefined): HTMLElement | null => childrenOf(card).find((node) => hasClass(node, ["post-actions"])) ?? null;
+
+function setOpen(toggle: Element, panel: HTMLElement, open: boolean): void {
   toggle.setAttribute("aria-expanded", String(open));
   panel.hidden = !open;
 }
 
 // A disclosure: a real button that shows/hides the panel it controls.
-export function createDisclosure(document, { kind, id, label, content = [] }) {
+export function createDisclosure(document: Document, { kind, id, label, content = [] }: DisclosureOptions): HTMLDivElement {
   const wrap = document.createElement("div");
   wrap.className = `thread-${kind}`;
   const toggle = document.createElement("button");
@@ -106,7 +140,7 @@ export function createDisclosure(document, { kind, id, label, content = [] }) {
   return wrap;
 }
 
-function addIcon(document, node) {
+function addIcon(document: Document, node: HTMLElement): void {
   const button = node.tagName === "BUTTON" ? node : node.querySelector?.("button");
   const match = ADDED_ICONS.find(([name]) => hasClass(node, [name]) || (button && hasClass(button, [name])));
   if (!button || !match || button.querySelector?.("svg, .vicon")) return;
@@ -114,11 +148,11 @@ function addIcon(document, node) {
 }
 
 // Icon first, then the button's own words as a real text node.
-function withIcon(document, button, icon) {
-  button.replaceChildren(icon, document.createTextNode(button.textContent));
+function withIcon(document: Document, button: Element, icon: Node): void {
+  button.replaceChildren(icon, document.createTextNode(button.textContent ?? ""));
 }
 
-function createGroup(document, postId, name, items) {
+function createGroup(document: Document, postId: string | number | undefined, name: MoreGroup, items: HTMLElement[]): HTMLDivElement {
   for (const item of items) addIcon(document, item);
   const group = document.createElement("div");
   group.className = "thread-more-group";
@@ -126,7 +160,7 @@ function createGroup(document, postId, name, items) {
   group.setAttribute("role", "group");
   const heading = document.createElement("span");
   heading.className = "thread-more-group-label";
-  heading.id = `thread-more-${postId}-${name}`;
+  heading.id = `thread-more-${String(postId)}-${name}`;
   heading.textContent = t(GROUP_LABEL_KEYS[name]);
   group.setAttribute("aria-labelledby", heading.id);
   group.append(heading, ...items);
@@ -134,16 +168,16 @@ function createGroup(document, postId, name, items) {
 }
 
 // Tags join the card's header area, just above the action row.
-export function placeInThreadHeader(card, node) {
+export function placeInThreadHeader(card: Element, node: Node | null | undefined): void {
   if (!node) return;
   const row = actionRowOf(card);
   if (row) card.insertBefore(node, row);
   else card.append(node);
 }
 
-const linkPath = (node) => {
+const linkPath = (node: HTMLElement): string => {
   try {
-    return new URL(node.getAttribute?.("href") || node.href || "", LINK_BASE).pathname;
+    return new URL(node.getAttribute?.("href") || String(Reflect.get(node, "href") ?? ""), LINK_BASE).pathname;
   } catch {
     return "";
   }
@@ -153,7 +187,7 @@ const linkPath = (node) => {
 // card's Copy link goes when Share's own menu already offers one (the
 // capability stays, in Share); the Open post link goes when it points at the
 // page it sits on. Elsewhere (feed cards) both stay.
-function isDuplicateEntry(node, { share, shareHasCopyLink, currentPath }) {
+function isDuplicateEntry(node: HTMLElement, { share, shareHasCopyLink, currentPath }: DuplicateCheck): boolean {
   if (hasClass(node, ["copy-link-wrap"])) return Boolean(share) && shareHasCopyLink === true;
   return node.tagName === "A" && Boolean(currentPath) && linkPath(node) === currentPath;
 }
@@ -164,31 +198,31 @@ function isDuplicateEntry(node, { share, shareHasCopyLink, currentPath }) {
 // `tagEditor` (author/staff) sits collapsed under This post; `staffForms`
 // (staff only, e.g. slow mode) join the Staff menu; `currentPath` and
 // `shareHasCopyLink` drop the duplicate entries (isDuplicateEntry).
-export function organizeThreadActions(document, card, {
+export function organizeThreadActions(document: Document, card: Element, {
   postId, share = null, tagEditor = null, staffForms = [], currentPath = null, shareHasCopyLink = false,
-} = {}) {
+}: OrganizeOptions = {}): void {
   const row = actionRowOf(card);
   if (!row) return;
-  const slots = { chip: [], primary: [], staff: [], reading: [], following: [], sharing: [], post: [] };
-  for (const node of Array.from(row.children)) {
+  const slots: Record<Slot, HTMLElement[]> = { chip: [], primary: [], staff: [], reading: [], following: [], sharing: [], post: [] };
+  for (const node of childrenOf(row)) {
     if (!isDuplicateEntry(node, { share, shareHasCopyLink, currentPath })) slots[slotOf(node)].push(node);
   }
   if (tagEditor) {
     const tags = createDisclosure(document, {
       kind: "tags", id: `thread-tags-${postId}`, label: t("threadActions.editTags"), content: [tagEditor],
     });
-    withIcon(document, tags.firstChild, createIcon(document, "tag"));
+    withIcon(document, tags.firstChild as Element, createIcon(document, "tag"));
     slots.post.push(tags);
   }
-  const staffItems = [...slots.staff, ...staffForms.filter(Boolean)];
-  const groups = MORE_GROUPS
+  const staffItems: HTMLElement[] = [...slots.staff, ...staffForms.filter((form): form is HTMLElement => form != null)];
+  const groups: HTMLElement[] = MORE_GROUPS
     .filter((name) => slots[name].length)
     .map((name) => createGroup(document, postId, name, slots[name]));
   if (staffItems.length) {
     const staff = createDisclosure(document, {
       kind: "staff", id: `thread-staff-${postId}`, label: t("threadActions.staff"), content: staffItems,
     });
-    withIcon(document, staff.firstChild, createIcon(document, "shield"));
+    withIcon(document, staff.firstChild as Element, createIcon(document, "shield"));
     groups.push(staff);
   }
   const primary = [...slots.primary, ...(share ? [share] : [])];
@@ -207,37 +241,43 @@ export function organizeThreadActions(document, card, {
 // same control, its paired toggle (Pin -> Unpin), or else the More button.
 // A control outside More, or an action that did not re-render (a dialog
 // opened), is left alone. Page view only: nothing stored or fetched.
-export function captureMoreFocus(control) {
+export function captureMoreFocus(control: Element | null | undefined): MoreSnapshot | null {
   const panel = control?.closest?.(".thread-more-panel");
-  if (!panel?.id) return null;
+  if (!control || !panel?.id) return null;
   return {
     panel,
     moreId: panel.id,
     staffId: control.closest(".thread-staff-panel")?.id ?? null,
-    action: control.dataset?.action ?? null,
-    postId: control.dataset?.postId ?? null,
-    status: control.dataset?.status ?? null,
+    action: datasetOf(control)?.action ?? null,
+    postId: datasetOf(control)?.postId ?? null,
+    status: datasetOf(control)?.status ?? null,
   };
 }
 
-const toggleFor = (panel) => Array.from(panel.parentNode?.children ?? [])
+const datasetOf = (node: Element): DOMStringMap | undefined => {
+  const dataset: unknown = Reflect.get(node, "dataset");
+  return dataset && typeof dataset === "object" ? dataset as DOMStringMap : undefined;
+};
+
+const toggleFor = (panel: Element): HTMLElement | null => childrenOf(panel.parentNode)
   .find((node) => node.tagName === "BUTTON" && node.getAttribute("aria-controls") === panel.id) ?? null;
 
-function reopen(panel) {
+function reopen(panel: HTMLElement): HTMLElement | null {
   const toggle = toggleFor(panel);
   if (toggle) setOpen(toggle, panel, true);
   return toggle;
 }
 
-function findControl(panel, snapshot) {
+function findControl(panel: Element, snapshot: MoreSnapshot): HTMLButtonElement | null {
   const buttons = Array.from(panel.querySelectorAll("button"))
     .filter((node) => (node.dataset?.postId ?? null) === snapshot.postId);
-  const same = (action) => buttons.find((node) => node.dataset?.action === action
+  const same = (action: string): HTMLButtonElement | undefined => buttons.find((node) => node.dataset?.action === action
     && (node.dataset?.status ?? null) === snapshot.status);
-  return (snapshot.action && same(snapshot.action)) || (PAIRED_ACTIONS[snapshot.action] && same(PAIRED_ACTIONS[snapshot.action])) || null;
+  const paired = snapshot.action === null ? undefined : PAIRED_ACTIONS[snapshot.action];
+  return (snapshot.action && same(snapshot.action)) || (paired && same(paired)) || null;
 }
 
-export function restoreMoreFocus(doc, snapshot) {
+export function restoreMoreFocus(doc: Document | null | undefined, snapshot: MoreSnapshot | null): void {
   if (!snapshot) return;
   const panel = doc?.getElementById?.(snapshot.moreId);
   // Same panel: the page did not re-render, so focus never left.

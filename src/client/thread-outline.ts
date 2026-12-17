@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Thread outline (v5.46.0 F2): on a thread with OUTLINE_MIN_REPLIES or more
 // replies, a collapsible "Jump to" list — one entry per reply, in page order,
 // with its author and a relative time. An entry scrolls to and focuses its
@@ -42,9 +41,32 @@ const OPEN_VALUE = "open";
 const LIST_ID = "thread-outline-list";
 const QUICK_ID = "thread-outline-quick";
 
-export const outlineKey = (accountId = null) => (accountId ? OUTLINE_STORAGE_KEY + ":u" + accountId : null);
+type AccountId = number | string | null | undefined;
+type OutlineStorage = Pick<Storage, "getItem" | "setItem" | "removeItem" | "key" | "length"> | null | undefined;
 
-const browserStorage = () => {
+export interface OutlineReply {
+  id?: unknown;
+  author?: { username?: unknown } | null;
+  createdAt?: unknown;
+}
+
+export interface OutlineEntry {
+  id: number;
+  name: string | null;
+  createdAt: string;
+}
+
+export interface OutlineOptions {
+  accountId?: AccountId;
+  storage?: OutlineStorage;
+  now?: number;
+  Observer?: typeof IntersectionObserver | undefined;
+  quickJumps?: readonly (Node | null | undefined | false)[];
+}
+
+export const outlineKey = (accountId: AccountId = null): string | null => (accountId ? OUTLINE_STORAGE_KEY + ":u" + accountId : null);
+
+const browserStorage = (): Storage | null => {
   try {
     return globalThis.localStorage ?? null;
   } catch {
@@ -52,16 +74,20 @@ const browserStorage = () => {
   }
 };
 
-export function readOutlineOpen(storage = browserStorage(), accountId = null) {
+export function readOutlineOpen(storage: OutlineStorage = browserStorage(), accountId: AccountId = null): boolean {
   try {
     const key = outlineKey(accountId);
-    return Boolean(storage && key) && storage.getItem(key) === OPEN_VALUE;
+    return storage != null && key != null && storage.getItem(key) === OPEN_VALUE;
   } catch {
     return false;
   }
 }
 
-export function writeOutlineOpen(storage = browserStorage(), accountId = null, open = false) {
+export function writeOutlineOpen(
+  storage: OutlineStorage = browserStorage(),
+  accountId: AccountId = null,
+  open = false,
+): void {
   const key = outlineKey(accountId);
   if (!key) return;
   try {
@@ -73,10 +99,10 @@ export function writeOutlineOpen(storage = browserStorage(), accountId = null, o
 }
 
 // Sign-out wipe: every account's outline state goes.
-export function clearAllThreadOutline(storage = browserStorage()) {
+export function clearAllThreadOutline(storage: OutlineStorage = browserStorage()): void {
   try {
     if (!storage) return;
-    const keys = [];
+    const keys: string[] = [];
     for (let index = 0; index < storage.length; index += 1) {
       const key = storage.key(index);
       if (typeof key === "string" && key.startsWith(OUTLINE_STORAGE_KEY + ":u")) keys.push(key);
@@ -89,22 +115,25 @@ export function clearAllThreadOutline(storage = browserStorage()) {
 
 // The replies that have a rendered card in `replyList`, in payload (page)
 // order. One pass over the cards, then one over the replies.
-export function outlineEntries(replies, replyList) {
+export function outlineEntries(
+  replies: readonly (OutlineReply | null | undefined)[] | null | undefined,
+  replyList: ParentNode | null | undefined,
+): OutlineEntry[] {
   const list = Array.isArray(replies) ? replies : [];
-  const rendered = new Set();
-  replyList?.querySelectorAll?.("[data-post-id]")?.forEach((card) => {
+  const rendered = new Set<string>();
+  replyList?.querySelectorAll?.("[data-post-id]")?.forEach((card: Element) => {
     rendered.add(String(card.getAttribute("data-post-id")));
   });
   return list
-    .filter((reply) => reply && rendered.has(String(reply.id)))
-    .map((reply) => ({
+    .filter((reply): reply is OutlineReply => reply != null && rendered.has(String(reply.id)))
+    .map((reply): OutlineEntry => ({
       id: Number(reply.id),
       name: typeof reply.author?.username === "string" && reply.author.username ? reply.author.username : null,
       createdAt: typeof reply.createdAt === "string" ? reply.createdAt : "",
     }));
 }
 
-function createEntry(document, entry, now) {
+function createEntry(document: Document, entry: OutlineEntry, now: number): HTMLButtonElement {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "button button-quiet thread-outline-entry";
@@ -120,7 +149,7 @@ function createEntry(document, entry, now) {
   return button;
 }
 
-function setOpen(toggle, parts, open) {
+function setOpen(toggle: HTMLElement, parts: readonly HTMLElement[], open: boolean): void {
   toggle.setAttribute("aria-expanded", String(open));
   for (const part of parts) {
     if (open) part.removeAttribute("hidden");
@@ -129,7 +158,7 @@ function setOpen(toggle, parts, open) {
 }
 
 // Active entry (Batch J): the first reply, in page order, that is on screen.
-export function pickActiveReply(orderedIds, visibleIds) {
+export function pickActiveReply(orderedIds: readonly number[], visibleIds: ReadonlySet<number>): number | null {
   return orderedIds.find((id) => visibleIds.has(id)) ?? null;
 }
 
@@ -138,10 +167,16 @@ const ACTIVE_CLASS = "thread-outline-entry-active";
 // Highlights the outline entry of the reply being read, through
 // IntersectionObserver (no scroll listener). The observer lets go once the
 // outline has left the page (the next route rendered).
-function watchActiveReply(nav, replyList, entries, buttons, Observer) {
+function watchActiveReply(
+  nav: HTMLElement,
+  replyList: ParentNode | null | undefined,
+  entries: readonly OutlineEntry[],
+  buttons: readonly HTMLButtonElement[],
+  Observer: typeof IntersectionObserver | undefined,
+): void {
   if (typeof Observer !== "function") return;
   const order = entries.map((entry) => entry.id);
-  const visible = new Set();
+  const visible = new Set<number>();
   const observer = new Observer((changes) => {
     if (nav.isConnected === false) {
       observer.disconnect();
@@ -167,12 +202,17 @@ function watchActiveReply(nav, replyList, entries, buttons, Observer) {
 // OUTLINE_MIN_REPLIES rendered replies and no quick jumps. The target card is
 // looked up at click time, so a card removed from the page later is a quiet
 // no-op.
-export function createThreadOutline(document, replies, replyList, {
+export function createThreadOutline(
+  document: Document,
+  replies: readonly (OutlineReply | null | undefined)[] | null | undefined,
+  replyList: ParentNode | null | undefined,
+  {
   accountId = null, storage = browserStorage(), now = Date.now(), Observer = globalThis.IntersectionObserver,
   quickJumps = [],
-} = {}) {
+}: OutlineOptions = {},
+): HTMLElement | null {
   const entries = outlineEntries(replies, replyList);
-  const jumps = Array.isArray(quickJumps) ? quickJumps.filter(Boolean) : [];
+  const jumps = Array.isArray(quickJumps) ? quickJumps.filter((jump): jump is Node => Boolean(jump)) : [];
   const listed = entries.length >= OUTLINE_MIN_REPLIES;
   if (!listed && !jumps.length) return null;
   const nav = document.createElement("nav");
@@ -182,7 +222,7 @@ export function createThreadOutline(document, replies, replyList, {
   toggle.type = "button";
   toggle.className = "button button-quiet thread-outline-toggle";
   toggle.textContent = t("outline.toggle");
-  const parts = [];
+  const parts: HTMLElement[] = [];
   if (jumps.length) {
     const quick = document.createElement("div");
     quick.className = "thread-outline-quick";
@@ -190,7 +230,7 @@ export function createThreadOutline(document, replies, replyList, {
     quick.append(...jumps);
     parts.push(quick);
   }
-  const buttons = [];
+  const buttons: HTMLButtonElement[] = [];
   if (listed) {
     const list = document.createElement("ol");
     list.className = "thread-outline-list";
@@ -199,7 +239,7 @@ export function createThreadOutline(document, replies, replyList, {
       const item = document.createElement("li");
       const button = createEntry(document, entry, now);
       button.addEventListener("click", () => {
-        const card = replyList?.querySelector?.('[data-post-id="' + entry.id + '"]');
+        const card = replyList?.querySelector?.<HTMLElement>('[data-post-id="' + entry.id + '"]');
         if (!card) return;
         for (const other of buttons) other.removeAttribute("aria-current");
         button.setAttribute("aria-current", "true");

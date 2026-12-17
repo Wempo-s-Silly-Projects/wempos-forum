@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // v4.0 plan 7 follow-up: the composer concern, its own module -- the composer
 // builder (attachment row, file/gif strips), the create/reply submits with
 // their idempotency keys, and the composer dialogs (gallery picker, polls).
@@ -26,9 +25,11 @@
 // card actions. The FORM_HANDLERS/ACTIONS registries merge into app.js's
 // dispatch maps exactly as feed.js's do.
 import { api } from "../api.ts";
-import { addSubmit, createPanel, element, setMessage } from "../dom.ts";
+import { addSubmit, createPanel, element, need, setMessage } from "../dom.ts";
+import { fieldOf } from "../api.ts";
 import { state } from "../state.ts";
 import { createSelect, createTextarea } from "../forms.ts";
+import type { SelectOptions } from "../forms.ts";
 import {
   COMPOSER_ACCEPT,
   MAX_COMPOSER_FILES,
@@ -38,6 +39,7 @@ import {
 import { prepareImageUpload, prepareImageUploads } from "../upload-prep.ts";
 import { addGifsToComposer, removeGifFromComposer, renderGifThumbs, spareComposerSlots } from "../gifs.ts";
 import { arrangeGallery, readRecents, rememberRecents, writeRecents } from "../gallery-picks.ts";
+import type { GalleryGif } from "../gallery-picks.ts";
 import { prefersReducedMotion } from "../focus-utils.ts";
 import { freezeInPlace } from "../still-gif.ts";
 import { COMPOSER_MAX_CHARS } from "../composer-limits.ts";
@@ -45,6 +47,7 @@ import { attachDraftAutosave, clearFormDraft, draftKey } from "../drafts.ts";
 import { attachMentionPicker } from "../mention-lazy.ts";
 import { t, tn } from "../i18n.ts";
 import { attachPasteAndDrop, confirmPendingFiles, dismissPendingFiles } from "../composer-paste.ts";
+import type { ComposerForm } from "../composer-paste.ts";
 import { funSwitchOn, loadFunExtras } from "../fun-gate.ts";
 import { createDraftNotice } from "../draft-notice.ts";
 import { attachServerDrafts, clearServerDraft, discardServerDraft, serverDraftKey, serverDraftsOn } from "../server-drafts.ts";
@@ -57,8 +60,27 @@ import { vendorIcon } from "../icons.ts";
 import { attachRichPaste } from "../rich-paste.ts";
 import { attachAutogrow } from "../autogrow.ts";
 
-let activeGifComposerForm = null;
-let activePollComposerForm = null;
+type FieldText = (name: string) => string;
+
+interface ComposerPoll {
+  question: string;
+  options: string[];
+  closesIn?: number;
+}
+
+// A composer form plus the plain properties the composer keeps on it.
+interface ComposerDraftForm extends ComposerForm {
+  composerGifs?: string[];
+  composerPoll?: ComposerPoll;
+}
+
+interface CreatedPost {
+  id?: unknown;
+  held?: unknown;
+}
+
+let activeGifComposerForm: ComposerDraftForm | null = null;
+let activePollComposerForm: ComposerDraftForm | null = null;
 
 // Every composer is covered by the Anubis pass cookie the page gate set (no
 // per-form widget; the kind argument — "post"/"reply" — is kept for callers). board (v2.4.1): a category composer carries
@@ -66,8 +88,8 @@ let activePollComposerForm = null;
 // so the payload picks the board up in the same wire format the rest of the
 // body uses. boardChoices (categories v3.1): the home composer renders a
 // category <select> instead — submitNewPost reads its value the same way.
-function createComposer(name, label, buttonLabel, postID = null,
-  _captchaKind, board = null, boardChoices = null) {
+function createComposer(name: string, label: string, buttonLabel: string, postID: unknown = null,
+  _captchaKind?: unknown, board: string | null = null, boardChoices: SelectOptions["options"] | null = null): HTMLElement {
   const panel = createPanel(board === "suggestions"
     ? t("composer.shareSuggestion")
     : name === "post-create" ? t("composer.startConversation") : t("common.reply"));
@@ -90,10 +112,10 @@ function createComposer(name, label, buttonLabel, postID = null,
     rows: 4, maxLength: COMPOSER_MAX_CHARS, required: true, counter: true, submitShortcut: true, formatHelp: true,
   }));
   // Draft autosave (wave 2026-11-21): per composer + thread, local-only.
-  const bodyField = form.querySelector('textarea[name="body"]');
+  const bodyField = need(form.querySelector<HTMLTextAreaElement>('textarea[name="body"]'), "composer body field");
   const restoredDraft = attachDraftAutosave(form, bodyField, draftKey(name, postID, board, state.currentUser?.id));
   // Restored-draft notice + Discard draft (wave 31): only after a restore.
-  const noticeOptions = (savedAt) => ({ form, textarea: bodyField, savedAt, onDiscard: () => discardServerDraft(form) });
+  const noticeOptions = (savedAt: number) => ({ form, textarea: bodyField, savedAt, onDiscard: () => discardServerDraft(form) });
   if (restoredDraft) form.append(createDraftNotice(document, {
     ...noticeOptions(restoredDraft.savedAt),
   }));
@@ -141,7 +163,7 @@ function createComposer(name, label, buttonLabel, postID = null,
 // FormData knows nothing about; submit handlers fold them into the payload.
 // Uploads land in the moderation-pending state, so the note mirrors the
 // avatar uploader's review-first wording.
-function iconAction(icon, label) {
+function iconAction(icon: string, label: string): HTMLButtonElement {
   const button = element("button", "button button-quiet icon-button");
   button.type = "button";
   button.setAttribute("aria-label", label);
@@ -150,7 +172,7 @@ function iconAction(icon, label) {
   return button;
 }
 
-function createComposerAttachmentRow(withPollButton = false) {
+function createComposerAttachmentRow(withPollButton = false): HTMLDivElement {
   const input = document.createElement("input");
   input.type = "file";
   input.accept = COMPOSER_ACCEPT;
@@ -171,7 +193,7 @@ function createComposerAttachmentRow(withPollButton = false) {
   // Polls (C3): the Poll button — root composers only. The dialog stashes a
   // { question, options } draft on the form (composerPoll) and the create
   // submit posts it to /api/posts/:id/poll once the thread exists.
-  const pollBits = [];
+  const pollBits: HTMLButtonElement[] = [];
   if (withPollButton) {
     const pollButton = iconAction("chart-column", t("composer.pollLabel"));
     pollButton.dataset.action = "open-poll-dialog";
@@ -201,8 +223,8 @@ function createComposerAttachmentRow(withPollButton = false) {
   return row;
 }
 
-function renderComposerFileStrip(form) {
-  const strip = form.querySelector('[data-composer-strip]');
+function renderComposerFileStrip(form: ComposerDraftForm): void {
+  const strip = form.querySelector<HTMLElement>('[data-composer-strip]');
   if (!strip) return;
   const files = form.composerFiles ?? [];
   strip.replaceChildren();
@@ -219,16 +241,16 @@ function renderComposerFileStrip(form) {
   }
 }
 
-function renderComposerGifStrip(form) {
-  const gifStrip = form.querySelector('[data-composer-strip="gifs"]');
+function renderComposerGifStrip(form: ComposerDraftForm): void {
+  const gifStrip = form.querySelector<HTMLElement>('[data-composer-strip="gifs"]');
   if (!gifStrip) return;
   const gifs = form.composerGifs ?? [];
   gifStrip.replaceChildren(...renderGifThumbs(document, form).children);
   gifStrip.hidden = gifs.length === 0;
 }
 
-function handleComposerFileSelection(input) {
-  const form = input.closest("form");
+function handleComposerFileSelection(input: HTMLInputElement): void {
+  const form: ComposerDraftForm | null = input.closest("form");
   if (!form) return;
   const { files, notices } = addComposerFiles(form.composerFiles ?? [], input.files);
   form.composerFiles = files;
@@ -238,17 +260,25 @@ function handleComposerFileSelection(input) {
   input.value = "";
 }
 
-function composerSubmissionSignature({ body, files = [], gifs = [], board = null, targetId = null }) {
+interface SubmissionParts {
+  body: string;
+  files?: readonly File[];
+  gifs?: readonly unknown[];
+  board?: string | null;
+  targetId?: number | null;
+}
+
+function composerSubmissionSignature({ body, files = [], gifs = [], board = null, targetId = null }: SubmissionParts): string {
   return JSON.stringify({
     body,
     board: board || null,
     targetId,
     files: files.map((file) => [file.name, file.size, file.type, file.lastModified]),
-    gifs: gifs.map((gif) => String(gif?.id ?? gif?.gifId ?? gif)),
+    gifs: gifs.map((gif) => String(fieldOf(gif, "id") ?? fieldOf(gif, "gifId") ?? gif)),
   });
 }
 
-function composerIdempotencyKey(form, signature) {
+function composerIdempotencyKey(form: HTMLFormElement, signature: string): string | undefined {
   // Keep a key only while the draft is unchanged. Ambiguous/network failures
   // retry with the same key; editing the draft starts a distinct submission.
   if (!form.dataset.idempotencyKey || form.dataset.idempotencySignature !== signature) {
@@ -258,16 +288,17 @@ function composerIdempotencyKey(form, signature) {
   return form.dataset.idempotencyKey;
 }
 
-function clearComposerKeyForChangedSubmission(form, error) {
+function clearComposerKeyForChangedSubmission(form: HTMLFormElement, caught: unknown): never {
+  const error = caught as { status?: unknown; message?: unknown };
   if (error.status === 410 ||
-      (error.status === 409 && /Idempotency-Key was already used for a different submission/i.test(error.message))) {
+      (error.status === 409 && /Idempotency-Key was already used for a different submission/i.test(String(error.message)))) {
     delete form.dataset.idempotencyKey;
     delete form.dataset.idempotencySignature;
   }
-  throw error;
+  throw caught;
 }
 
-async function submitNewPost(form, text) {
+async function submitNewPost(form: ComposerDraftForm, text: FieldText): Promise<void> {
   const body = text("body");
   const files = form.composerFiles ?? [];
   const gifs = form.composerGifs ?? [];
@@ -292,9 +323,9 @@ async function submitNewPost(form, text) {
     gifs,
     board,
   });
-  let post;
+  let post: CreatedPost;
   try {
-    post = await api("/api/posts", { method: "POST", body: submission.body, idempotencyKey });
+    post = await api<CreatedPost>("/api/posts", { method: "POST", body: submission.body, idempotencyKey });
   } catch (error) {
     clearComposerKeyForChangedSubmission(form, error);
   }
@@ -307,7 +338,7 @@ async function submitNewPost(form, text) {
   let pollFailed = false;
   if (form.composerPoll) {
     try {
-      await api("/api/posts/" + post.id + "/poll", {
+      await api("/api/posts/" + String(post.id) + "/poll", {
         method: "POST",
         body: form.composerPoll,
       });
@@ -318,15 +349,15 @@ async function submitNewPost(form, text) {
   // Post approval (F1): a held post isn't visible to its author yet, so stay
   // on the feed and say it's waiting for an admin.
   if (post.held) {
-    state.router.navigate("/");
+    state.router?.navigate("/");
     setMessage(t("composer.postHeld"));
     return;
   }
-  state.router.navigate("/posts/" + post.id);
+  state.router?.navigate("/posts/" + String(post.id));
   setMessage(pollFailed ? t("composer.postLivePollFailed") : t("composer.postLive"));
 }
 
-async function submitReplyForm(form, text) {
+async function submitReplyForm(form: ComposerDraftForm, text: FieldText): Promise<void> {
   const postId = Number(form.dataset.postId);
   const threadId = form.dataset.threadId ?? postId;
   const body = text("body");
@@ -341,9 +372,9 @@ async function submitReplyForm(form, text) {
     files: preparedFiles,
     gifs,
   });
-  let created;
+  let created: CreatedPost;
   try {
-    created = await api("/api/posts/" + postId + "/replies", {
+    created = await api<CreatedPost>("/api/posts/" + postId + "/replies", {
       method: "POST",
       body: submission.body,
       idempotencyKey,
@@ -357,31 +388,31 @@ async function submitReplyForm(form, text) {
   clearServerDraft(form);
   // Reply-to-reply composers remember the thread root (declared above) so the
   // rerender lands back on the conversation, not on the level-1 reply's page.
-  await state.renderRoute({ name: "post", id: Number(threadId) });
+  await state.renderRoute?.({ name: "post", id: Number(threadId) });
   // Post approval (F1): a held reply waits for an admin before it shows up.
-  setMessage(t(created?.held ? "composer.replyHeld" : "composer.replyAdded"));
+  setMessage(t(created.held ? "composer.replyHeld" : "composer.replyAdded"));
 }
 
-function gifPickerDialog() {
-  return document.querySelector("#gif-picker");
+function gifPickerDialog(): HTMLDialogElement | null {
+  return document.querySelector<HTMLDialogElement>("#gif-picker");
 }
 // Wave 21 (F2 recents + F3 sort): the picker paints two grids, the
 // account's "Recently used" row (only ids the approved list still carries)
 // and the rest of the library in the chosen order. Selection spans both
 // grids, so the spare-slot cap and the confirm read every pressed thumb.
-const galleryView = { gifs: [], spare: 0 };
-const selectedGalleryIds = (dialog) =>
-  [...dialog.querySelectorAll('.gif-grid-item[aria-pressed="true"]')].map((node) => node.dataset.gifId);
-function galleryThumb(dialog, gif, pressed) {
+const galleryView: { gifs: GalleryGif[]; spare: number } = { gifs: [], spare: 0 };
+const selectedGalleryIds = (dialog: ParentNode): string[] =>
+  [...dialog.querySelectorAll<HTMLElement>('.gif-grid-item[aria-pressed="true"]')].map((node) => node.dataset.gifId ?? "");
+function galleryThumb(dialog: ParentNode, gif: GalleryGif, pressed: boolean): HTMLButtonElement {
   const thumb = element("button", "gif-grid-item");
   thumb.type = "button";
-  thumb.dataset.gifId = gif.id;
+  thumb.dataset.gifId = String(gif.id);
   // Wave 22 a11y: a plain toggle button (aria-pressed) inside a role=group;
   // role=option ignored aria-pressed, so the selection was never spoken.
   thumb.setAttribute("aria-pressed", pressed ? "true" : "false");
   thumb.title = t("composer.useImage");
   const img = element("img");
-  img.src = gif.url;
+  img.src = String(fieldOf(gif, "url"));
   img.loading = "lazy";
   img.alt = t("composer.libraryImage");
   thumb.append(img);
@@ -396,29 +427,29 @@ function galleryThumb(dialog, gif, pressed) {
   });
   return thumb;
 }
-function paintGallery(dialog, keepSelection) {
-  const pressed = new Set(keepSelection ? selectedGalleryIds(dialog) : []);
-  const sort = dialog.querySelector("#gif-sort")?.value ?? "newest";
+function paintGallery(dialog: ParentNode, keepSelection: boolean): void {
+  const pressed = new Set<unknown>(keepSelection ? selectedGalleryIds(dialog) : []);
+  const sort = dialog.querySelector<HTMLSelectElement>("#gif-sort")?.value ?? "newest";
   const recents = readRecents(undefined, state.currentUser?.id);
   const { recent, rest } = arrangeGallery(galleryView.gifs, recents, sort);
-  const thumbs = (list) => list.map((gif) => galleryThumb(dialog, gif, pressed.has(gif.id)));
-  const recentGrid = dialog.querySelector("#gif-recents");
-  const recentTitle = dialog.querySelector("#gif-recents-title");
+  const thumbs = (list: GalleryGif[]): HTMLButtonElement[] => list.map((gif) => galleryThumb(dialog, gif, pressed.has(gif.id)));
+  const recentGrid = dialog.querySelector<HTMLElement>("#gif-recents");
+  const recentTitle = dialog.querySelector<HTMLElement>("#gif-recents-title");
   recentGrid?.replaceChildren(...thumbs(recent));
   if (recentGrid) recentGrid.hidden = recent.length === 0;
   if (recentTitle) recentTitle.hidden = recent.length === 0;
   dialog.querySelector("#gif-grid")?.replaceChildren(...thumbs(rest));
 }
-async function openGifPicker(button) {
-  const form = button.closest("form");
+async function openGifPicker(button: HTMLElement): Promise<void> {
+  const form: ComposerDraftForm | null = button.closest("form");
   if (!form) return;
   const dialog = gifPickerDialog();
   if (!dialog) return;
   activeGifComposerForm = form;
-  const data = await api("/api/gifs");
+  const data = await api<{ gifs?: unknown }>("/api/gifs");
   galleryView.gifs = Array.isArray(data.gifs) ? data.gifs : [];
   galleryView.spare = spareComposerSlots(form);
-  const sortSelect = dialog.querySelector("#gif-sort");
+  const sortSelect = dialog.querySelector<HTMLSelectElement>("#gif-sort");
   if (sortSelect && !sortSelect.dataset.bound) {
     sortSelect.dataset.bound = "true";
     sortSelect.addEventListener("change", () => paintGallery(dialog, true));
@@ -426,7 +457,7 @@ async function openGifPicker(button) {
   paintGallery(dialog, false);
   dialog.showModal();
 }
-function confirmGifPicker() {
+function confirmGifPicker(): void {
   const dialog = gifPickerDialog();
   if (!dialog) return;
   const form = connectedComposer(activeGifComposerForm);
@@ -442,18 +473,18 @@ function confirmGifPicker() {
   writeRecents(undefined, rememberRecents(readRecents(undefined, accountId), added), accountId);
   renderComposerGifStrip(form);
 }
-async function uploadCommunityGif(input) {
+async function uploadCommunityGif(input: HTMLInputElement): Promise<void> {
   const file = input.files?.[0];
   if (!file) return;
   try {
     const prepared = await prepareImageUpload(file);
     const upload = new FormData();
     upload.append("gif", prepared, prepared.name);
-    const result = await api("/api/gifs", { method: "POST", body: upload });
+    const result = await api<{ id?: unknown; reuse?: unknown; approved?: unknown }>("/api/gifs", { method: "POST", body: upload });
     const form = connectedComposer(activeGifComposerForm);
     // reuse: already in the library; approved: an admin's upload went live.
     if ((result.reuse || result.approved) && form) {
-      const { added } = addGifsToComposer(form, [result.id]);
+      const { added } = addGifsToComposer(form, [String(result.id)]);
       renderComposerGifStrip(form);
       if (added.length) {
         gifPickerDialog()?.close();
@@ -472,17 +503,17 @@ async function uploadCommunityGif(input) {
   }
 }
 
-function connectedComposer(form) {
+function connectedComposer(form: ComposerDraftForm | null): ComposerDraftForm | null {
   return form && form.isConnected ? form : null;
 }
 
 // Poll dialog (C3): open stashes the calling composer; confirm reads the
 // question + up to 4 options (blank slots skipped) and rides the draft on the
 // form as composerPoll until the post's create submit lands the poll.
-const pollDialog = () => document.querySelector("#poll-dialog");
+const pollDialog = (): HTMLDialogElement | null => document.querySelector<HTMLDialogElement>("#poll-dialog");
 
-function openPollDialog(button) {
-  const form = button.closest("form");
+function openPollDialog(button: HTMLElement): void {
+  const form: ComposerDraftForm | null = button.closest("form");
   const dialog = pollDialog();
   if (!form || !dialog) return;
   activePollComposerForm = form;
@@ -490,7 +521,7 @@ function openPollDialog(button) {
   dialog.showModal();
 }
 
-function confirmPollDialog() {
+function confirmPollDialog(): void {
   const dialog = pollDialog();
   const form = connectedComposer(activePollComposerForm);
   if (!form || !dialog) {
@@ -499,9 +530,9 @@ function confirmPollDialog() {
     setMessage(t("composer.pollComposerGone"), true);
     return;
   }
-  const question = dialog.querySelector("#poll-question").value.trim();
+  const question = dialog.querySelector<HTMLInputElement>("#poll-question")?.value.trim() ?? "";
   const options = [1, 2, 3, 4]
-    .map((slot) => dialog.querySelector("#poll-option-" + slot)?.value.trim() ?? "")
+    .map((slot) => dialog.querySelector<HTMLInputElement>("#poll-option-" + slot)?.value.trim() ?? "")
     .filter(Boolean);
   if (!question || options.length < 2 || options.length > 4) {
     setMessage(t("composer.pollInvalid"), true);
@@ -513,27 +544,27 @@ function confirmPollDialog() {
     return;
   }
   // v5.38.0 F3: an optional closing time (seconds from now; "" = none).
-  const closesValue = dialog.querySelector("#poll-closes")?.value ?? "";
+  const closesValue = dialog.querySelector<HTMLSelectElement>("#poll-closes")?.value ?? "";
   form.composerPoll = closesValue === ""
     ? { question, options }
     : { question, options, closesIn: Number(closesValue) };
   activePollComposerForm = null;
-  dialog.querySelector("form").reset();
+  dialog.querySelector("form")?.reset();
   refreshPollHelpers(dialog, document);
   dialog.close();
   setMessage(t("composer.pollAttached"));
 }
 
-function attachComposerImages(button) {
+function attachComposerImages(button: HTMLElement): void {
   // The paperclip button lives inside the composer's form, so `.closest("form")`
   // always resolves the right composer even with several on one page.
   const form = button.closest("form");
-  const input = form?.querySelector('[data-composer-input]');
+  const input = form?.querySelector<HTMLInputElement>('[data-composer-input]');
   if (input) input.click();
 }
 
-function removeComposerFile(button) {
-  const form = button.closest("form");
+function removeComposerFile(button: HTMLElement): void {
+  const form: ComposerDraftForm | null = button.closest("form");
   if (!form) return;
   const files = form.composerFiles ?? [];
   const index = Number(button.dataset.fileIndex);
@@ -545,35 +576,35 @@ function removeComposerFile(button) {
 }
 
 export const FORM_HANDLERS = {
-  "post-create": (form, text) => submitNewPost(form, text),
-  reply: (form, text) => submitReplyForm(form, text),
+  "post-create": (form: ComposerDraftForm, text: FieldText) => submitNewPost(form, text),
+  reply: (form: ComposerDraftForm, text: FieldText) => submitReplyForm(form, text),
 };
 
 // The registration seam: FORM_HANDLERS merges into submitForm's dispatch map;
 // ACTIONS merges into handleButtonAction's dispatch map (only the composer
 // family's entries; the card actions stay in routes/feed.js).
 export const ACTIONS = {
-  "composer-attach": (button) => attachComposerImages(button),
-  "open-gif-picker": (button) => openGifPicker(button),
-  "confirm-gif-picker": (button) => confirmGifPicker(button),
+  "composer-attach": (button: HTMLElement) => attachComposerImages(button),
+  "open-gif-picker": (button: HTMLElement) => openGifPicker(button),
+  "confirm-gif-picker": () => confirmGifPicker(),
   "cancel-gif-picker": () => { activeGifComposerForm = null; gifPickerDialog()?.close(); },
-  "choose-gif-upload": () => document.querySelector("#gif-marketplace-file")?.click(),
-  "remove-composer-file": (button) => removeComposerFile(button),
-  "attach-pending-files": (button) => {
-    const form = button.closest("form");
+  "choose-gif-upload": () => document.querySelector<HTMLElement>("#gif-marketplace-file")?.click(),
+  "remove-composer-file": (button: HTMLElement) => removeComposerFile(button),
+  "attach-pending-files": (button: HTMLElement) => {
+    const form: ComposerDraftForm | null = button.closest("form");
     if (!form) return;
     const notices = confirmPendingFiles(form);
     renderComposerFileStrip(form);
     if (notices.length) setMessage(notices.join(" "), true);
   },
-  "dismiss-pending-files": (button) => dismissPendingFiles(button.closest("form")),
-  "remove-gif": (button) => {
-    const form = button.closest("form");
+  "dismiss-pending-files": (button: HTMLElement) => dismissPendingFiles(button.closest("form")),
+  "remove-gif": (button: HTMLElement) => {
+    const form: ComposerDraftForm | null = button.closest("form");
     if (!form) return;
-    removeGifFromComposer(form, button.dataset.gifId);
+    removeGifFromComposer(form, button.dataset.gifId ?? "");
     renderComposerGifStrip(form);
   },
-  "open-poll-dialog": (button) => openPollDialog(button),
+  "open-poll-dialog": (button: HTMLElement) => openPollDialog(button),
   "confirm-poll-dialog": () => confirmPollDialog(),
   "cancel-poll-dialog": () => { activePollComposerForm = null; pollDialog()?.close(); },
 };

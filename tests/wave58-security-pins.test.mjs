@@ -80,8 +80,8 @@ test("renderRoute turns only a post- or tag-route 404 into not-found; every othe
   const source = read("public/js/app.js");
   const guard = 'if ((route.name !== "post" && route.name !== "tag") || error?.status !== 404 || version !== state.renderVersion) throw error;';
   assert.ok(source.includes(guard), "401/403/500 and every other route rethrow to the error bar");
-  const body = source.match(/async function renderRoute\(route\) \{([\s\S]*?)\n\}/)[1];
-  assert.equal((body.match(/catch \(error\)/g) || []).length, 1, "a single, narrow catch");
+  const body = source.match(/async function renderRoute\(route\s*\)[^{]*\{([\s\S]*?)\n\}/)[1];
+  assert.equal((body.match(/catch \((?:error|caught)\)/g) || []).length, 1, "a single, narrow catch");
 });
 
 test("the only replace navigation is the post-delete hop to a fixed path", () => {

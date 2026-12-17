@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Search the saved posts on the page (L2 wave): a search box on /bookmarks
 // that filters the cards already shown, full text, in this browser only.
 // MiniSearch 7.2.0 (MIT, vendored verbatim as public/js/vendor/minisearch.js)
@@ -30,29 +29,33 @@
 // few dozen cards, so this stays instant). If MiniSearch fails
 // to load, every card simply stays shown.
 import { t } from "./i18n.ts";
+import type MiniSearchClass from "./vendor/minisearch.js";
+
+type MiniSearchCtor = typeof MiniSearchClass;
+type SavedDoc = { id: number; text: string | null };
 
 const INPUT_ID = "saved-search-input";
 const HIDDEN = "hidden";
 const SEARCH_OPTIONS = Object.freeze({ prefix: true, fuzzy: 0.2, combineWith: "AND" });
 
-const loadDefault = () => import("./vendor/minisearch.js").then((module) => module.default);
+const loadDefault = (): Promise<MiniSearchCtor> => import("./vendor/minisearch.js").then((module) => module.default);
 
 // The top-level cards of every post list under root (never a nested card).
-export function savedCards(root) {
+export function savedCards(root: ParentNode | null | undefined): Element[] {
   const lists = Array.from(root?.querySelectorAll?.(".post-list") ?? []);
   return lists.flatMap((list) => Array.from(list.children).filter((node) => node.classList?.contains("post-card")));
 }
 
 // The ids of the docs matching query, or null for a blank query (show all).
-export function matchingIndexes(MiniSearch, docs, query) {
+export function matchingIndexes(MiniSearch: MiniSearchCtor, docs: readonly SavedDoc[], query: unknown): Set<unknown> | null {
   const text = String(query ?? "").trim();
   if (!text) return null;
-  const index = new MiniSearch({ fields: ["text"], searchOptions: SEARCH_OPTIONS });
+  const index = new MiniSearch<SavedDoc>({ fields: ["text"], searchOptions: SEARCH_OPTIONS });
   index.addAll(docs);
   return new Set(index.search(text).map((result) => result.id));
 }
 
-function showMatches(cards, matches, none) {
+function showMatches(cards: Element[], matches: Set<unknown> | null, none: Element): void {
   cards.forEach((card, index) => {
     if (!matches || matches.has(index)) card.removeAttribute(HIDDEN);
     else card.setAttribute(HIDDEN, "");
@@ -61,7 +64,11 @@ function showMatches(cards, matches, none) {
   else none.setAttribute(HIDDEN, "");
 }
 
-export function createSavedSearch(document, root, { loadMiniSearch = loadDefault } = {}) {
+export function createSavedSearch(
+  document: Document,
+  root: ParentNode | null | undefined,
+  { loadMiniSearch = loadDefault }: { loadMiniSearch?: () => Promise<MiniSearchCtor> } = {},
+): HTMLDivElement {
   const box = document.createElement("div");
   box.className = "saved-search";
   const label = document.createElement("label");
@@ -78,7 +85,7 @@ export function createSavedSearch(document, root, { loadMiniSearch = loadDefault
   none.setAttribute("role", "status");
   none.setAttribute(HIDDEN, "");
   none.textContent = t("feed.savedSearchNone");
-  let library = null;
+  let library: Promise<MiniSearchCtor> | null = null;
   input.addEventListener("input", () => {
     library ??= loadMiniSearch();
     const query = input.value;

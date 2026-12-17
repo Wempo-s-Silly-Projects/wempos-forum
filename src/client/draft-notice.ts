@@ -20,7 +20,7 @@
 
 import { t, currentLocale } from "./i18n.ts";
 import { formatRelative } from "./reltime.ts";
-import { clearDraft, draftStorage } from "./drafts.ts";
+import { clearDraft, draftStorage, type DraftStorage } from "./drafts.ts";
 
 // Wave 31: a composer that restored an unsent draft says so — "Restored your
 // unsent draft (saved 5m ago)." — with a Discard draft button. Discard asks
@@ -33,7 +33,7 @@ interface DraftNoticeOptions {
   form?: { dataset?: DOMStringMap } | null;
   textarea: Pick<HTMLTextAreaElement, "value" | "focus"> & { dispatchEvent?: (event: Event) => boolean };
   savedAt: number | string;
-  storage?: unknown;
+  storage?: DraftStorage | null | undefined;
   confirmDiscard?: () => boolean;
   onDiscard?: () => void;
 }

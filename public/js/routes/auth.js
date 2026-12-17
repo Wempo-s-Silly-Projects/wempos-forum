@@ -25,8 +25,8 @@
 // Wempo Accounts is employee-only now: the page keeps one small link to it,
 // and a `?wt` ticket from it still redeems at boot (sso.js, called from app.js).
 import { addText, createForm, createInput } from "../forms.js";
-import { api, setCsrfToken } from "../api.js";
-import { createPanel, element, main, setMessage } from "../dom.js";
+import { api, fieldOf, setCsrfToken } from "../api.js";
+import { createPanel, element, mainContent, setMessage } from "../dom.js";
 import { state } from "../state.js";
 import { t } from "../i18n.js";
 import { FORUM_SIGN_IN_PATH, SSO_TOTP_CHALLENGE_KEY, markSsoStarted, wempoAccountsOrigin, wempoAccountsSignInUrl } from "../sso.js";
@@ -35,22 +35,33 @@ import { attachStrengthMeter } from "../password-strength.js";
 import { siteSetting } from "../site-settings.js";
 import { readSignupConsentForm, signupConsentSection } from "../signup-consent.js";
 
+                                          
+
+                         
+                              
+ 
+
+                        
+                          
+                            
+ 
+
 // The home route's guest rung: a short door panel that sends people to the
 // forum's own sign-in page. A registered passkey signs in right here.
-function doorPanel() {
+function doorPanel()       {
   const panel = createPanel(t("auth.doorTitle"), t("auth.signInBody"));
   const button = element("a", "button button-primary", t("common.signIn"));
   button.href = FORUM_SIGN_IN_PATH;
   panel.append(button);
   const passkey = passkeySignInButton();
   if (passkey) panel.append(passkey);
-  main.append(panel);
+  mainContent().append(panel);
 }
 
 // The 2FA step's single-use challenge, held only between the two forms.
 let pendingChallenge = "";
 
-function signInPanel() {
+function signInPanel()              {
   const panel = createPanel(t("common.signIn"), t("auth.signInBody"));
   panel.append(createForm(document, "signin", [
     createInput(document, {
@@ -67,7 +78,7 @@ function signInPanel() {
   return panel;
 }
 
-function totpPanel() {
+function totpPanel()              {
   const panel = createPanel(t("auth.totpTitle"), t("errors.codeRequired"));
   panel.id = "signin-totp-panel";
   panel.append(createForm(document, "signin-totp", [
@@ -84,12 +95,12 @@ function totpPanel() {
 const INVITE_CODE_PATTERN = /^[A-Za-z0-9_-]{16,64}$/;
 const inviteOnly = () => siteSetting("invite_only") === true;
 
-function inviteFromLink() {
+function inviteFromLink()         {
   const code = new URLSearchParams(location.search).get("invite") || "";
   return INVITE_CODE_PATTERN.test(code) ? code : "";
 }
 
-function signUpPanel() {
+function signUpPanel()              {
   const panel = createPanel(t("auth.signUpTitle"));
   const inviteField = inviteOnly()
     ? [createInput(document, {
@@ -114,14 +125,14 @@ function signUpPanel() {
   // Consent boxes, split by visitor country (signup-consent.js).
   const signUpForm = panel.querySelector('form[data-form="signup"]');
   signUpForm?.querySelector('button[type="submit"]')?.before(signupConsentSection(document));
-  const passwordInput = panel.querySelector("#signup-password");
+  const passwordInput = panel.querySelector                  ("#signup-password");
   if (passwordInput) attachStrengthMeter(document, passwordInput);
   return panel;
 }
 
 // Employees still have Wempo Accounts; everyone else never needs it. A
 // cross-origin link, so the SPA router leaves it alone.
-function employeeLink() {
+function employeeLink()                   {
   // No Accounts origin configured (beta, a self-hosted copy): no link.
   if (!wempoAccountsOrigin()) return "";
   const note = element("p", "muted employee-sign-in");
@@ -132,50 +143,51 @@ function employeeLink() {
   return note;
 }
 
-function renderSignInRoute(context) {
+function renderSignInRoute(context               )       {
   if (context.session.user) {
-    state.router.navigate("/", { replace: true });
+    state.router?.navigate("/", { replace: true });
     return;
   }
   // A Wempo Accounts sign-in for a 2FA member lands here with a challenge
   // (sso.js): show only the code step, and read the challenge once.
-  const ssoChallenge = history.state && typeof history.state[SSO_TOTP_CHALLENGE_KEY] === "string"
-    ? history.state[SSO_TOTP_CHALLENGE_KEY]
-    : "";
+  const stateChallenge = fieldOf(history.state, SSO_TOTP_CHALLENGE_KEY);
+  const ssoChallenge = typeof stateChallenge === "string" ? stateChallenge : "";
   if (ssoChallenge) {
     history.replaceState({}, "", location.pathname);
     pendingChallenge = ssoChallenge;
-    main.append(totpPanel());
+    mainContent().append(totpPanel());
     return;
   }
   pendingChallenge = "";
-  main.append(signInPanel(), signUpPanel(), employeeLink());
+  mainContent().append(signInPanel(), signUpPanel(), employeeLink());
 }
 
 // A signed-in answer: a full load so the header, tabs and session all pick
 // up the new account in one go.
-function finishSignIn(result) {
-  if (result?.csrfToken) setCsrfToken(result.csrfToken);
+function finishSignIn(result         )       {
+  const token = fieldOf(result, "csrfToken");
+  if (token) setCsrfToken(token);
   window.location.assign("/");
 }
 
-async function submitSignIn(form, text) {
+async function submitSignIn(form                 , text           )                {
   const result = await api("/api/auth/login", {
     method: "POST",
     body: { username: text("username"), password: text("password") },
   });
-  if (result?.totpRequired && typeof result.challenge === "string") {
-    pendingChallenge = result.challenge;
+  const challenge = fieldOf(result, "challenge");
+  if (fieldOf(result, "totpRequired") && typeof challenge === "string") {
+    pendingChallenge = challenge;
     setMessage();
     const step = totpPanel();
     form.closest?.(".panel")?.replaceWith(step);
-    step.querySelector("#signin-totp-code")?.focus?.();
+    step.querySelector             ("#signin-totp-code")?.focus?.();
     return;
   }
   finishSignIn(result);
 }
 
-async function submitSignInTotp(form, text) {
+async function submitSignInTotp(_form                 , text           )                {
   const result = await api("/api/auth/totp", {
     method: "POST",
     body: { challenge: pendingChallenge, code: text("code") },
@@ -184,7 +196,7 @@ async function submitSignInTotp(form, text) {
   finishSignIn(result);
 }
 
-async function submitSignUp(form, text) {
+async function submitSignUp(form                 , text           )                {
   const result = await api("/api/auth/register", {
     method: "POST",
     body: {
@@ -195,7 +207,7 @@ async function submitSignUp(form, text) {
   });
   // Member approval (must-approve-users): the account exists but has no
   // session until an admin approves it (202, no cookie). Say so and stay put.
-  if (result?.approval === "pending") {
+  if (fieldOf(result, "approval") === "pending") {
     form.reset?.();
     setMessage(t("auth.pendingApproval"));
     return;
@@ -203,7 +215,7 @@ async function submitSignUp(form, text) {
   finishSignIn(result);
 }
 
-function setupForm() {
+function setupForm()              {
   const panel = createPanel(t("auth.setupTitle"), t("auth.setupIntro"));
   panel.append(createForm(document, "setup", [
     createInput(document, {
@@ -222,39 +234,39 @@ function setupForm() {
   ], t("auth.createOwner")));
   // Batch F: client-only strength meter on the new password; it never
   // sends the password anywhere, no new rule beyond 12.
-  const passwordInput = panel.querySelector("#setup-password");
+  const passwordInput = panel.querySelector                  ("#setup-password");
   if (passwordInput) attachStrengthMeter(document, passwordInput);
   return panel;
 }
 
-function renderSetupLocked() {
+function renderSetupLocked()       {
   const panel = createPanel(
     t("auth.lockedTitle"),
     t("auth.lockedBody"),
   );
-  main.append(panel);
+  mainContent().append(panel);
 }
 
-function renderHomeAccess(session, setupRequired, setupConfigured) {
+function renderHomeAccess(session                    , setupRequired         , setupConfigured         )       {
   if (setupRequired) {
-    if (setupConfigured) main.append(setupForm());
+    if (setupConfigured) mainContent().append(setupForm());
     else renderSetupLocked();
     return;
   }
   if (!session.user) doorPanel();
 }
 
-function renderSetupRoute(context) {
+function renderSetupRoute(context              )       {
   if (context.setupRequired) {
-    if (context.setupConfigured) main.append(setupForm());
+    if (context.setupConfigured) mainContent().append(setupForm());
     else renderSetupLocked();
     return;
   }
-  addText(document, main, "p", t("auth.setupDone"), "empty-state");
+  addText(document, mainContent(), "p", t("auth.setupDone"), "empty-state");
 }
 
-async function submitSetupForm(form, text) {
-  const result = await api("/api/setup", {
+async function submitSetupForm(_form                 , text           )                {
+  const result = await api                         ("/api/setup", {
     method: "POST",
     body: {
       username: text("username"),
@@ -263,7 +275,7 @@ async function submitSetupForm(form, text) {
     },
   });
   setCsrfToken(result.csrfToken);
-  state.router.navigate("/");
+  state.router?.navigate("/");
   setMessage(t("auth.ownerCreated"));
 }
 
@@ -272,10 +284,10 @@ async function submitSetupForm(form, text) {
 // renderHomeAccess stays the home route's access gate (called from feed.js's
 // renderHome until the feed task moves it).
 export const FORM_HANDLERS = {
-  setup: (form, text) => submitSetupForm(form, text),
-  signin: (form, text) => submitSignIn(form, text),
-  "signin-totp": (form, text) => submitSignInTotp(form, text),
-  signup: (form, text) => submitSignUp(form, text),
+  setup: (form                 , text           ) => submitSetupForm(form, text),
+  signin: (form                 , text           ) => submitSignIn(form, text),
+  "signin-totp": (form                 , text           ) => submitSignInTotp(form, text),
+  signup: (form                 , text           ) => submitSignUp(form, text),
 };
 
 export { renderHomeAccess, renderSetupRoute, renderSignInRoute };

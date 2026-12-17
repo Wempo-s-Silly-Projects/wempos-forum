@@ -38,6 +38,12 @@ interface HeadroomInstance {
 
 type HeadroomConstructor = new (element: Element, options: { offset: number; tolerance: number }) => HeadroomInstance;
 
+/** The web-vitals IIFE build (`var webVitals`): one on* registrar per metric. */
+type VitalsMetricName = "LCP" | "INP" | "CLS" | "FCP" | "TTFB";
+type WebVitalsLibrary = {
+  [K in VitalsMetricName as `on${K}`]: (callback: (metric: { name: string; value: number }) => void) => void;
+};
+
 declare global {
   // `var` is how a .d.ts adds a property to globalThis.
   var Prism: { manual?: boolean } | undefined;
@@ -45,6 +51,9 @@ declare global {
   var Headroom: HeadroomConstructor | undefined;
   // driver.js's IIFE build; the tour casts driver() to its own shape.
   var driver: { js?: { driver?: unknown } } | undefined;
+  var webVitals: WebVitalsLibrary | undefined;
+  // Global Privacy Control (not in lib.dom yet).
+  interface Navigator { readonly globalPrivacyControl?: boolean }
 }
 
-export type { HeadroomConstructor, HeadroomInstance, NProgressApi };
+export type { HeadroomConstructor, HeadroomInstance, NProgressApi, VitalsMetricName, WebVitalsLibrary };

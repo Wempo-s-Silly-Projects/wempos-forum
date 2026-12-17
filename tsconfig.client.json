@@ -5,8 +5,21 @@
   // Plan: docs/typescript.md
   "extends": "./tsconfig.json",
   "compilerOptions": {
-    "lib": ["es2024", "dom", "dom.iterable"],
-    "types": []
+    // es2025.intl only for the Intl.DurationFormat types: reltime.ts still
+    // checks the runtime has it before use.
+    "lib": ["es2024", "es2025.intl", "dom", "dom.iterable"],
+    "types": [],
+    // A referenced (composite) project: the Worker imports a few browser
+    // modules (router, site-settings, markdown...) and sees them through these
+    // declarations, so their DOM code is never re-checked without the DOM
+    // types. Declarations only, into the git-ignored .tsbuild/; the shipped
+    // JavaScript still comes from scripts/build-client.mjs.
+    "composite": true,
+    "noEmit": false,
+    "emitDeclarationOnly": true,
+    "rootDir": "src/client",
+    "declarationDir": ".tsbuild/client",
+    "tsBuildInfoFile": ".tsbuild/client.tsbuildinfo"
   },
   "include": ["src/client/**/*.ts"],
   "exclude": []

@@ -18,13 +18,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Notification preferences (v5.40.0 F1): one checkbox per kind in account
 // settings. Checked = notify me. The server stores the muted kinds and
 // enforces them when notifications are created; this panel only reads and
 // saves the list (nothing is kept on the device). Appeal decisions are not
 // listed: they always arrive.
-import { api } from "./api.ts";
+import { api, fieldOf } from "./api.ts";
+import type { ApiOptions } from "./api.ts";
 import { t } from "./i18n.ts";
 
 export const NOTIFICATION_PREFS_PATH = "/api/me/notification-prefs";
@@ -32,7 +32,7 @@ export const NOTIFICATION_PREFS_PATH = "/api/me/notification-prefs";
 export const NOTIFICATION_PREF_KINDS = Object.freeze([
   "reply", "subscription", "mention", "chat_mention", "follow_thread", "invite_joined",
 ]);
-const KIND_LABEL_KEYS = Object.freeze({
+const KIND_LABEL_KEYS: Readonly<Record<string, string>> = Object.freeze({
   reply: "notifPrefs.kindReply",
   subscription: "notifPrefs.kindSubscription",
   mention: "notifPrefs.kindMention",
@@ -41,16 +41,24 @@ const KIND_LABEL_KEYS = Object.freeze({
   invite_joined: "notifPrefs.kindInviteJoined",
 });
 
-const mutedFrom = (boxes) => boxes.filter((box) => !box.checked).map((box) => box.dataset.kind);
+type PrefsSave = (muted: string[], boxes: HTMLInputElement[]) => unknown;
+type PrefsApi = (path: string, options: ApiOptions) => Promise<unknown>;
+
+const mutedFrom = (boxes: HTMLInputElement[]): string[] =>
+  boxes.filter((box) => !box.checked).map((box) => box.dataset.kind ?? "");
 
 // The checkbox list. Kinds the client doesn't know (a newer server) are not
 // painted; `onSave(muted)` gets the unchecked kinds in display order.
-export function createNotificationPrefsList(doc, { kinds, muted }, onSave) {
+export function createNotificationPrefsList(
+  doc: Document,
+  { kinds, muted }: { kinds?: unknown; muted?: unknown },
+  onSave: PrefsSave,
+): HTMLDivElement {
   const list = doc.createElement("div");
   list.className = "notification-prefs-list";
   const mutedSet = new Set(Array.isArray(muted) ? muted : []);
   const shown = NOTIFICATION_PREF_KINDS.filter((kind) => Array.isArray(kinds) && kinds.includes(kind));
-  const boxes = [];
+  const boxes: HTMLInputElement[] = [];
   for (const kind of shown) {
     const label = doc.createElement("label");
     label.className = "notification-pref";
@@ -60,13 +68,13 @@ export function createNotificationPrefsList(doc, { kinds, muted }, onSave) {
     box.checked = !mutedSet.has(kind);
     boxes.push(box);
     box.addEventListener("change", () => onSave(mutedFrom(boxes), boxes));
-    label.append(box, doc.createTextNode(" " + t(KIND_LABEL_KEYS[kind])));
+    label.append(box, doc.createTextNode(" " + t(KIND_LABEL_KEYS[kind] ?? kind)));
     list.append(label);
   }
   return list;
 }
 
-const syncBoxes = (boxes, muted) => {
+const syncBoxes = (boxes: HTMLInputElement[], muted: readonly unknown[]): void => {
   const mutedSet = new Set(muted);
   for (const box of boxes) box.checked = !mutedSet.has(box.dataset.kind);
 };
@@ -74,7 +82,10 @@ const syncBoxes = (boxes, muted) => {
 // The settings panel: loads the member's list, saves on every change, and on
 // a failed save puts the boxes back to the last saved state. `extras` are
 // device-only controls shown under the help line, even if the load fails.
-export async function renderNotificationPrefs(account, { doc = document, apiFn = api, extras = [] } = {}) {
+export async function renderNotificationPrefs(
+  account: Element,
+  { doc = document, apiFn = api, extras = [] }: { doc?: Document; apiFn?: PrefsApi; extras?: Node[] } = {},
+): Promise<void> {
   const panel = doc.createElement("section");
   panel.className = "panel notification-prefs-panel";
   const heading = doc.createElement("h2");
@@ -87,7 +98,7 @@ export async function renderNotificationPrefs(account, { doc = document, apiFn =
   status.setAttribute("role", "status");
   panel.append(heading, help, ...extras);
   account.append(panel);
-  let data;
+  let data: unknown;
   try {
     data = await apiFn(NOTIFICATION_PREFS_PATH, {});
   } catch {
@@ -97,11 +108,13 @@ export async function renderNotificationPrefs(account, { doc = document, apiFn =
     panel.append(failed);
     return;
   }
-  let saved = Array.isArray(data?.muted) ? data.muted : [];
-  const save = async (muted, boxes) => {
+  const loaded = fieldOf(data, "muted");
+  let saved: unknown[] = Array.isArray(loaded) ? loaded : [];
+  const save = async (muted: string[], boxes: HTMLInputElement[]): Promise<void> => {
     try {
       const result = await apiFn(NOTIFICATION_PREFS_PATH, { method: "PUT", body: { muted } });
-      saved = Array.isArray(result?.muted) ? result.muted : muted;
+      const stored = fieldOf(result, "muted");
+      saved = Array.isArray(stored) ? stored : muted;
       syncBoxes(boxes, saved);
       status.textContent = t("notifPrefs.saved");
     } catch {
@@ -109,5 +122,5 @@ export async function renderNotificationPrefs(account, { doc = document, apiFn =
       status.textContent = t("notifPrefs.saveError");
     }
   };
-  panel.append(createNotificationPrefsList(doc, { kinds: data?.kinds, muted: saved }, save), status);
+  panel.append(createNotificationPrefsList(doc, { kinds: fieldOf(data, "kinds"), muted: saved }, save), status);
 }

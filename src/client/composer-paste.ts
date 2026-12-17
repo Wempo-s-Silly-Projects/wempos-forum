@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 import { t, tn } from "./i18n.ts";
 import { addComposerFiles } from "./attachments.ts";
 // Wave 30: paste or drop an image into a post/reply composer. Pasted/dropped
@@ -28,19 +27,30 @@ import { addComposerFiles } from "./attachments.ts";
 // Nothing here touches the network or storage — bytes leave the browser only
 // when the member presses Post, exactly as with the picker.
 
-const typesOf = (transfer) => [...(transfer?.types ?? [])];
-const carriesFiles = (transfer) => typesOf(transfer).includes("Files"); // i18n-ignore
-const carriesText = (transfer) => typesOf(transfer).includes("text/plain");
+// The composer form carries its staged files as expandos.
+export interface ComposerForm extends HTMLFormElement {
+  composerFiles?: File[];
+  pendingComposerFiles?: File[];
+  pendingComposerStrip?: HTMLElement | null;
+}
+
+type NoticeFn = (notices: string[]) => void;
+type Transfer = DataTransfer | null | undefined;
+
+const typesOf = (transfer: Transfer): string[] => [...(transfer?.types ?? [])];
+const carriesFiles = (transfer: Transfer): boolean => typesOf(transfer).includes("Files"); // i18n-ignore
+const carriesText = (transfer: Transfer): boolean => typesOf(transfer).includes("text/plain");
 const DROP_TARGET_CLASS = "composer-drop-target";
 
-const stripOf = (form) => form?.pendingComposerStrip ?? null;
+const stripOf = (form: ComposerForm | null | undefined): HTMLElement | null => form?.pendingComposerStrip ?? null;
 
-function paintPendingStrip(form) {
+function paintPendingStrip(form: ComposerForm): void {
   const strip = stripOf(form);
   if (!strip) return;
   const pending = form.pendingComposerFiles ?? [];
   const note = strip.querySelector(".composer-pending-note");
   strip.hidden = pending.length === 0;
+  if (!note) return;
   note.textContent = pending.length
     ? tn("composer.pendingImages", pending.length, {
       names: pending.map((file) => file.name).join(", "),
@@ -51,7 +61,7 @@ function paintPendingStrip(form) {
 // Stages a paste/drop: the preview runs the real gate against what is already
 // attached, so refusals (wrong type, too big, over the cap) show at once and
 // only files that would really fit wait for the member's confirm.
-function stageFiles(form, picked, onNotice) {
+function stageFiles(form: ComposerForm, picked: Iterable<File>, onNotice: NoticeFn): void {
   const attached = form.composerFiles ?? [];
   const { files, notices } = addComposerFiles(attached, picked);
   form.pendingComposerFiles = files.slice(attached.length);
@@ -59,15 +69,15 @@ function stageFiles(form, picked, onNotice) {
   if (notices.length) onNotice(notices);
 }
 
-const withoutDropClass = (className) =>
+const withoutDropClass = (className: unknown): string =>
   String(className ?? "").split(" ").filter((name) => name && name !== DROP_TARGET_CLASS).join(" ");
 
-function setDropTarget(form, active) {
+function setDropTarget(form: HTMLFormElement, active: boolean): void {
   const base = withoutDropClass(form.className);
   form.className = active ? [base, DROP_TARGET_CLASS].filter(Boolean).join(" ") : base;
 }
 
-function createPendingStrip(document) {
+function createPendingStrip(document: Document): HTMLDivElement {
   const strip = document.createElement("div");
   strip.className = "composer-pending";
   strip.hidden = true;
@@ -90,7 +100,12 @@ function createPendingStrip(document) {
 
 // Wires paste on the textarea and drag/drop on the whole form; returns the
 // pending strip for the caller to place. onNotice receives refusal strings.
-export function attachPasteAndDrop(form, textarea, document, onNotice = () => {}) {
+export function attachPasteAndDrop(
+  form: ComposerForm,
+  textarea: HTMLTextAreaElement,
+  document: Document,
+  onNotice: NoticeFn = () => {},
+): HTMLDivElement {
   const strip = createPendingStrip(document);
   form.pendingComposerStrip = strip;
   textarea.addEventListener("paste", (event) => {
@@ -120,13 +135,13 @@ export function attachPasteAndDrop(form, textarea, document, onNotice = () => {}
 
 // Batch M hook: the opt-in sketch tool (fun/sketch.js) stages its PNG here,
 // exactly like a pasted image.
-export function stagePendingFiles(form, files, onNotice = () => {}) {
+export function stagePendingFiles(form: ComposerForm, files: Iterable<File>, onNotice: NoticeFn = () => {}): void {
   stageFiles(form, files, onNotice);
 }
 
 // Attach: re-run the gate (the attached list may have changed since staging)
 // and return any refusals for the caller's status line.
-export function confirmPendingFiles(form) {
+export function confirmPendingFiles(form: ComposerForm | null | undefined): string[] {
   if (!form) return [];
   const { files, notices } = addComposerFiles(form.composerFiles ?? [], form.pendingComposerFiles ?? []);
   form.composerFiles = files;
@@ -134,7 +149,7 @@ export function confirmPendingFiles(form) {
   return notices;
 }
 
-export function dismissPendingFiles(form) {
+export function dismissPendingFiles(form: ComposerForm | null | undefined): void {
   if (!form) return;
   form.pendingComposerFiles = [];
   paintPendingStrip(form);

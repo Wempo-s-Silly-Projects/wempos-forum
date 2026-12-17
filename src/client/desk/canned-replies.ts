@@ -18,34 +18,44 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Canned replies on the Site settings page (Discourse-parity C6): under the
 // discourse-templates module's switch, staff add, edit and delete the
 // shared saved replies (api/canned-replies.ts). The list is sorted the
 // way the composer picker shows it (most used first); the use counts are
 // shown here only, never to members. Everything is textContent.
-import { api } from "../api.ts";
+import { api, fieldOf } from "../api.ts";
+import type { ApiOptions } from "../api.ts";
 import { t } from "../i18n.ts";
 import { MAX_CANNED_BODY, MAX_CANNED_TITLE } from "../canned-replies.ts";
 
 const PATH = "/api/admin/canned-replies";
 
-function node(document, tag, value, className) {
+interface CannedReply { id: number | string; title: string; body: string; uses?: unknown }
+interface CannedRepliesPanel extends HTMLDivElement { ready?: Promise<void> }
+type CannedRequest = (path: string, options?: ApiOptions) => Promise<unknown>;
+const failureText = (error: unknown): string => {
+  const message = fieldOf(error, "message");
+  return (typeof message === "string" && message) || t("permalinks.failed");
+};
+
+function node<K extends keyof HTMLElementTagNameMap>(
+  document: Document, tag: K, value?: string, className?: string,
+): HTMLElementTagNameMap[K] {
   const element = document.createElement(tag);
   if (className) element.className = className;
   if (value !== undefined) element.textContent = value;
   return element;
 }
 
-function field(document, label, control) {
+function field(document: Document, label: string, control: HTMLElement): HTMLLabelElement {
   const wrap = node(document, "label", undefined, "permalinks-field");
   wrap.append(node(document, "span", label), control);
   return wrap;
 }
 
 // createCannedRepliesPanel(document, request) -> the panel; it loads itself.
-export function createCannedRepliesPanel(document, request = api) {
-  const panel = node(document, "div", undefined, "permalinks canned-replies-admin");
+export function createCannedRepliesPanel(document: Document, request: CannedRequest = api): CannedRepliesPanel {
+  const panel: CannedRepliesPanel = node(document, "div", undefined, "permalinks canned-replies-admin");
   panel.append(node(document, "h4", t("modules.label.cannedReplies")), node(document, "p", t("cannedReplies.adminNote"), "muted"));
   const title = document.createElement("input");
   Object.assign(title, { type: "text", maxLength: MAX_CANNED_TITLE });
@@ -62,9 +72,9 @@ export function createCannedRepliesPanel(document, request = api) {
   const form = node(document, "div", undefined, "permalinks-form canned-replies-form");
   form.append(field(document, t("cannedReplies.replyTitle"), title), field(document, t("cannedReplies.replyBody"), body), save, cancel);
   panel.append(form, status, list);
-  let editing = null;
+  let editing: number | string | null = null;
 
-  function resetForm() {
+  function resetForm(): void {
     editing = null;
     title.value = "";
     body.value = "";
@@ -72,7 +82,7 @@ export function createCannedRepliesPanel(document, request = api) {
     cancel.hidden = true;
   }
 
-  function startEdit(reply) {
+  function startEdit(reply: CannedReply): void {
     editing = reply.id;
     title.value = reply.title;
     body.value = reply.body;
@@ -81,9 +91,10 @@ export function createCannedRepliesPanel(document, request = api) {
     title.focus?.();
   }
 
-  async function refresh() {
+  async function refresh(): Promise<void> {
     const data = await request(PATH);
-    const replies = Array.isArray(data?.replies) ? data.replies : [];
+    const raw = fieldOf(data, "replies");
+    const replies: CannedReply[] = Array.isArray(raw) ? raw : [];
     if (!replies.length) {
       list.replaceChildren(node(document, "li", t("cannedReplies.emptyStaff"), "muted"));
       return;
@@ -101,7 +112,7 @@ export function createCannedRepliesPanel(document, request = api) {
           await request(PATH + "?id=" + encodeURIComponent(reply.id), { method: "DELETE" });
           if (editing === reply.id) resetForm();
         } catch (error) {
-          status.textContent = error?.message || t("permalinks.failed");
+          status.textContent = failureText(error);
         }
         await refresh();
       });
@@ -124,7 +135,7 @@ export function createCannedRepliesPanel(document, request = api) {
       status.textContent = t("cannedReplies.saved");
       await refresh();
     } catch (error) {
-      status.textContent = error?.message || t("permalinks.failed");
+      status.textContent = failureText(error);
     } finally {
       save.disabled = false;
     }

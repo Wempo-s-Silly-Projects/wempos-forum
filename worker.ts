@@ -126,8 +126,8 @@ import { attributeEscape, withPageHead } from "./api/seo.ts";
 import { accountsOrigin, configuredOrigin } from "./api/core/site.ts";
 import { sourceUrl } from "./api/core/source-url.ts";
 import { isAutoMaintenanceActive, recordMaintenanceHealth } from "./api/core/maintenance.ts";
-import { MCP_SETUP_PATH, routeForPath, routeModuleId } from "./public/js/router.js";
-import { textSizeAttribute } from "./public/js/site-settings.js";
+import { MCP_SETUP_PATH, routeForPath, routeModuleId } from "./src/client/router.ts";
+import { textSizeAttribute } from "./src/client/site-settings.ts";
 
 export { canViewPost } from "./api/core/visibility.ts";
 export { isValidUsername } from "./api/core/shapers.ts";

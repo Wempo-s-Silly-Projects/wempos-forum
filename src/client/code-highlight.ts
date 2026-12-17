@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Code highlighting (v5.74, slate 2026-11-22-d): the vendored Prism build
 // (public/js/vendor/prism.js, MIT) loads lazily, same-origin, in manual mode,
 // and only once a rendered body holds a fenced block that names a language.
@@ -48,16 +47,23 @@ const LANGUAGE_NONE = "none";
 // The fence info string, whole: one ASCII word (letters, digits, "_", "-").
 const SAFE_LANGUAGE = /^[\w-]{1,32}$/;
 
+export interface PrismLike {
+  manual?: boolean;
+  languages?: unknown;
+  highlightElement?: (element: Element) => void;
+}
+export interface CodeHighlighter { highlight(codes: Iterable<Element> | null | undefined): void }
+
 // "```js" → "language-js"; anything that is not one safe word (spaces,
 // paths, quotes, markup, 33+ characters, nothing) → "language-none".
-export function codeLanguageClass(info) {
+export function codeLanguageClass(info: unknown): string {
   const name = String(info ?? "").trim();
   return "language-" + (SAFE_LANGUAGE.test(name) ? name.toLowerCase() : LANGUAGE_NONE);
 }
 
 // What renderBodyBlocks does with one fenced block. Plain blocks are not
 // handed to Prism at all, so no untranslated "Plain text" label appears.
-export function codeBlockPlan(info, text) {
+export function codeBlockPlan(info: unknown, text: unknown): { languageClass: string; highlight: boolean; lineNumbers: boolean } {
   const languageClass = codeLanguageClass(info);
   const source = String(text ?? "");
   const highlight = languageClass !== "language-" + LANGUAGE_NONE && source.length <= CODE_HIGHLIGHT_MAX_CHARS;
@@ -66,8 +72,8 @@ export function codeBlockPlan(info, text) {
 }
 
 // One classic script (pinned when it is a jsDelivr file); resolves on load, rejects on error.
-function appendScript(document, src, attributes = {}) {
-  return new Promise((resolve, reject) => {
+function appendScript(document: Document, src: string, attributes: Readonly<Record<string, string>> = {}): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
     const script = pinVendorElement(document.createElement("script"), "src", src);
     for (const [name, value] of Object.entries(attributes)) script.setAttribute(name, value);
     script.addEventListener("load", () => resolve(), { once: true });
@@ -77,10 +83,12 @@ function appendScript(document, src, attributes = {}) {
 }
 
 // The language-<name> on the block (or its <pre>), or "".
-function blockLanguage(code) {
-  for (const node of [code, code?.parentNode]) {
-    const match = /(?:^|\s)language-([\w-]+)/.exec(String(node?.className ?? ""));
-    if (match) return match[1].toLowerCase();
+function blockLanguage(code: Element | null | undefined): string {
+  const nodes: unknown[] = [code, code?.parentNode];
+  for (const node of nodes) {
+    const className: unknown = node && typeof node === "object" ? Reflect.get(node, "className") : undefined;
+    const match = /(?:^|\s)language-([\w-]+)/.exec(String(className ?? ""));
+    if (match?.[1]) return match[1].toLowerCase();
   }
   return "";
 }
@@ -88,13 +96,13 @@ function blockLanguage(code) {
 // False only when Prism's language table is known and lacks the block's
 // language (diff-<name> needs both "diff" and <name>), so the autoloader is
 // never asked for a file that does not exist.
-export function prismKnowsLanguage(prism, code) {
+export function prismKnowsLanguage(prism: PrismLike | null | undefined, code: Element | null | undefined): boolean {
   const languages = prism?.languages;
   if (!languages || typeof languages !== "object") return true;
   const name = blockLanguage(code);
   if (!name || name === LANGUAGE_NONE) return true;
   const needed = name.startsWith("diff-") ? ["diff", name.slice("diff-".length)] : [name];
-  return needed.every((language) => Boolean(languages[language]));
+  return needed.every((language) => Boolean(Reflect.get(languages, language)));
 }
 
 // A highlighter bound to one document. The config script must run before the
@@ -102,26 +110,28 @@ export function prismKnowsLanguage(prism, code) {
 // first has loaded. The load promise is kept, success or failure: Prism is
 // fetched at most once per page, and a failure is not retried (the blocks
 // simply stay plain).
-export function createCodeHighlighter(document, getPrism = () => globalThis.Prism) {
-  let loading = null;
-  const load = () => {
+export function createCodeHighlighter(
+  document: Document, getPrism: () => PrismLike | null | undefined = () => globalThis.Prism,
+): CodeHighlighter {
+  let loading: Promise<void> | null = null;
+  const load = (): Promise<void> => {
     loading ??= appendScript(document, PRISM_CONFIG_SRC)
       .then(() => appendScript(document, PRISM_SRC));
     return loading;
   };
   // A plugin that fails to load still lets the session paint as plain bash.
-  let commandLine = null;
-  const loadCommandLine = () => {
+  let commandLine: Promise<void> | null = null;
+  const loadCommandLine = (): Promise<void> => {
     commandLine ??= load().then(() => appendScript(document, PRISM_COMMAND_LINE_SRC).catch(() => {}));
     return commandLine;
   };
-  const paint = (codes) => {
+  const paint = (codes: readonly Element[]): void => {
     const prism = getPrism();
     if (!prism || typeof prism.highlightElement !== "function") return;
     for (const code of codes) if (prismKnowsLanguage(prism, code)) prism.highlightElement(code);
   };
   return {
-    highlight(codes) {
+    highlight(codes: Iterable<Element> | null | undefined): void {
       const list = Array.from(codes ?? []);
       if (!list.length || typeof document?.head?.append !== "function") return;
       (needsCommandLine(list) ? loadCommandLine() : load()).then(() => paint(list), () => {
@@ -131,11 +141,15 @@ export function createCodeHighlighter(document, getPrism = () => globalThis.Pris
   };
 }
 
-const highlighters = new WeakMap();
+const highlighters = new WeakMap<Document, CodeHighlighter>();
 
 // The app entry point: one highlighter (one load) per document.
-export function highlightCodeBlocks(document, codes) {
+export function highlightCodeBlocks(document: Document | null | undefined, codes: Iterable<Element> | null | undefined): void {
   if (!document || typeof document !== "object") return;
-  if (!highlighters.has(document)) highlighters.set(document, createCodeHighlighter(document));
-  highlighters.get(document).highlight(codes);
+  let highlighter = highlighters.get(document);
+  if (!highlighter) {
+    highlighter = createCodeHighlighter(document);
+    highlighters.set(document, highlighter);
+  }
+  highlighter.highlight(codes);
 }

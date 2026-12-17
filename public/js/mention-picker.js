@@ -36,17 +36,35 @@ export const MENTION_SEARCH_DELAY_MS = 200;
 const MENTION_MAX_QUERY = 100;
 const MENTION_BEFORE_CARET = /(?:^|[^a-zA-Z0-9_])@([a-zA-Z0-9_]+)$/;
 
+                               
+                
+                
+ 
+
+                              
+                   
+ 
+
+                         
+                    
+                
+              
+ 
+
+const isMentionUser = (value         )                       =>
+  typeof value === "object" && value !== null && typeof Reflect.get(value, "username") === "string";
+
 // The mention token that ends at the caret: { start (index of "@"), query
 // (lowercased handle so far) } or null when the caret isn't in one.
-export function mentionQueryAt(text, caret) {
-  const left = String(text ?? "").slice(0, caret);
-  const match = MENTION_BEFORE_CARET.exec(left);
-  if (!match || match[1].length > MENTION_MAX_QUERY) return null;
-  return { start: left.length - match[1].length - 1, query: match[1].toLowerCase() };
+export function mentionQueryAt(text         , caret                )                      {
+  const left = String(text ?? "").slice(0, caret ?? undefined);
+  const handle = MENTION_BEFORE_CARET.exec(left)?.[1];
+  if (handle === undefined || handle.length > MENTION_MAX_QUERY) return null;
+  return { start: left.length - handle.length - 1, query: handle.toLowerCase() };
 }
 
 // Replaces text[start, caret) with "@username " and returns the new caret.
-export function applyMention(text, start, caret, username) {
+export function applyMention(text        , start        , caret        , username        )                                  {
   const inserted = "@" + username + " ";
   return {
     text: text.slice(0, start) + inserted + text.slice(caret),
@@ -59,15 +77,15 @@ export function applyMention(text, start, caret, username) {
 // matches, then other contiguous matches, then scattered ones, each by
 // score; ties alphabetical. Username matches only
 // (bio-only search hits dropped); capped.
-const byName = (a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
-const mentionTier = (key, needle) => (key === needle ? 0 : key.startsWith(needle) ? 1 : key.includes(needle) ? 2 : 3);
+const byName = (a               , b               )         => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
+const mentionTier = (key        , needle        )         => (key === needle ? 0 : key.startsWith(needle) ? 1 : key.includes(needle) ? 2 : 3);
 
-export function rankMentionUsers(users, query) {
+export function rankMentionUsers(users         , query         )                {
   const needle = String(query ?? "").toLowerCase();
-  const named = (Array.isArray(users) ? users : []).filter((user) => typeof user?.username === "string");
+  const named = (Array.isArray(users) ? users : []).filter(isMentionUser);
   if (!needle) return named.slice(0, MAX_MENTION_SUGGESTIONS);
   return fuzzysort.go(needle, named, { key: "username", threshold: 0 })
-    .map((result) => ({ user: result.obj, score: result.score, key: result.obj.username.toLowerCase() }))
+    .map((result)                => ({ user: result.obj, score: result.score, key: result.obj.username.toLowerCase() }))
     .sort((a, b) => mentionTier(a.key, needle) - mentionTier(b.key, needle) || b.score - a.score || byName(a, b))
     .slice(0, MAX_MENTION_SUGGESTIONS)
     .map((entry) => entry.user);
@@ -75,7 +93,7 @@ export function rankMentionUsers(users, query) {
 
 // Puts "@username " over field.value[start, caret) through field-edit.js, so
 // the pick lands on the native undo stack.
-export function insertMention(field, start, caret, username) {
+export function insertMention(field                                         , start        , caret        , username        )       {
   const inserted = "@" + username + " ";
   replaceFieldRange(field, start, caret, inserted);
 }
@@ -83,7 +101,7 @@ export function insertMention(field, start, caret, username) {
 // Wires one composer textarea. State lives in this closure; every async
 // search result is checked against a sequence number so a slow answer never
 // repaints over a newer query.
-export function attachMentionPicker(textarea, document) {
+export function attachMentionPicker(textarea                                                           , document                             )       {
   if (!textarea || !document) return;
   const listId = (textarea.id || "composer") + "-mentions";
   const list = document.createElement("ul");
@@ -99,11 +117,11 @@ export function attachMentionPicker(textarea, document) {
   textarea.setAttribute("aria-haspopup", "listbox");
   textarea.setAttribute("aria-controls", listId);
 
-  let users = [];
+  let users                = [];
   let active = 0;
-  let token = null;
+  let token                      = null;
   let sequence = 0;
-  let timer = null;
+  let timer                                           ;
 
   const close = () => {
     users = [];
@@ -113,11 +131,11 @@ export function attachMentionPicker(textarea, document) {
     textarea.removeAttribute("aria-activedescendant");
   };
 
-  const choose = (index) => {
+  const choose = (index        )       => {
     const user = users[index];
     if (!user || !token) return;
     const { start } = token;
-    const caret = textarea.selectionStart;
+    const caret = textarea.selectionStart ?? textarea.value.length;
     close();
     insertMention(textarea, start, caret, user.username);
     textarea.focus();
@@ -132,7 +150,7 @@ export function attachMentionPicker(textarea, document) {
       option.setAttribute("aria-selected", index === active ? "true" : "false");
       option.textContent = "@" + user.username;
       // mousedown (not click) so the textarea keeps focus and the caret.
-      option.addEventListener("mousedown", (event) => {
+      option.addEventListener("mousedown", (event            ) => {
         event.preventDefault();
         choose(index);
       });
@@ -143,9 +161,9 @@ export function attachMentionPicker(textarea, document) {
     else textarea.removeAttribute("aria-activedescendant");
   };
 
-  const search = async (query, mySequence) => {
+  const search = async (query        , mySequence        )                => {
     try {
-      const data = await api("/api/search?q=" + encodeURIComponent(query));
+      const data = await api                            ("/api/search?q=" + encodeURIComponent(query));
       if (mySequence !== sequence) return;
       users = rankMentionUsers(data?.users, query);
       active = 0;
@@ -169,7 +187,8 @@ export function attachMentionPicker(textarea, document) {
     timer = setTimeout(() => search(found.query, mySequence), MENTION_SEARCH_DELAY_MS);
   });
 
-  textarea.addEventListener("keydown", (event) => {
+  const host              = textarea;
+  host.addEventListener("keydown", (event               ) => {
     if (list.hidden || users.length === 0 || isImeComposing(event)) return;
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();

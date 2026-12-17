@@ -32,11 +32,13 @@ export const CHAT_WIDGET_IDLE_TIMEOUT_MS = 2000;
 // Without requestIdleCallback: one tick after the page's own scripts.
 export const CHAT_WIDGET_FALLBACK_DELAY_MS = 200;
 
-let loading: Promise<unknown> | null = null;
+type ChatWidgetModule = Pick<typeof import("./chat-widget.ts"), "openChatThread">;
+
+let loading: Promise<ChatWidgetModule> | null = null;
 
 // Imports the widget once; a failed import is forgotten so a later call
 // (the next idle slot or a profile Chat press) retries.
-export function loadChatWidget(importWidget: () => Promise<unknown> = () => import("./chat-widget.ts")): Promise<unknown> {
+export function loadChatWidget(importWidget: () => Promise<ChatWidgetModule> = () => import("./chat-widget.ts")): Promise<ChatWidgetModule> {
   if (!loading) {
     loading = importWidget();
     loading.catch(() => { loading = null; });

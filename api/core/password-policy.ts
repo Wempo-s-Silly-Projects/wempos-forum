@@ -24,15 +24,15 @@
 // passwords.mjs (12–128 characters) still applies first; these settings can
 // only make it stricter, and both start at "no change".
 import { HttpError } from "./http.ts";
-import { getSetting } from "./site-settings.ts";
+import { getNumberSetting } from "./site-settings.ts";
 
 // Characters, not UTF-16 units: an emoji counts once.
 const characters = (text: string): string[] => [...text];
 
 export async function assertPasswordPolicy(env: Env, request: Request, password: unknown): Promise<void> {
   const [minimum, unique] = await Promise.all([
-    getSetting(env, "min_password_length", request),
-    getSetting(env, "password_unique_characters", request),
+    getNumberSetting(env, "min_password_length", request),
+    getNumberSetting(env, "password_unique_characters", request),
   ]);
   const chars = characters(String(password ?? ""));
   if (chars.length < minimum) {

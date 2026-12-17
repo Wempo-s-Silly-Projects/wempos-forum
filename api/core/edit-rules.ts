@@ -31,7 +31,7 @@
 // the edit down the normal, recorded path.
 import { HttpError } from "./http.ts";
 import { nowSeconds } from "./crypto.ts";
-import { getSetting } from "./site-settings.ts";
+import { getNumberSetting } from "./site-settings.ts";
 
 // Characters changed between two versions, as an upper bound: strip the
 // shared prefix and suffix, then take the longer of what's left. Code points,
@@ -54,7 +54,7 @@ export function changedCharacters(before: unknown, after: unknown): number {
 export async function assertEditWindow(
   env: Env, request: Request, post: { readonly created_at?: unknown },
 ): Promise<void> {
-  const minutes = await getSetting(env, "post_edit_time_limit", request);
+  const minutes = await getNumberSetting(env, "post_edit_time_limit", request);
   if (minutes > 0 && nowSeconds() - Number(post.created_at) > minutes * 60) {
     throw new HttpError(403, "this post is too old to edit now.");
   }
@@ -70,8 +70,8 @@ export async function tryQuietEdit(
   message: string,
 ): Promise<boolean> {
   const [grace, maxDiff] = await Promise.all([
-    getSetting(env, "editing_grace_period", request),
-    getSetting(env, "editing_grace_period_max_diff", request),
+    getNumberSetting(env, "editing_grace_period", request),
+    getNumberSetting(env, "editing_grace_period_max_diff", request),
   ]);
   if (!grace) return false;
   if (changedCharacters(post.body ?? "", message) > maxDiff) return false;

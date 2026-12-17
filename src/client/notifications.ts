@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Notification bell and the /notifications page (spec §12). Items are built
 // with notificationItemView; clicking one marks it read and navigates to the
 // target thread (handled by app.js's data-action="open-notification"). All DOM
@@ -33,11 +32,39 @@ import { dsaNotificationLabel } from "./dsa-reports.ts";
 
 const SPOILER_MARK = "||";
 
+// A row of GET /api/me/notifications, untrusted until read field by field.
+export interface NotificationRow {
+  id?: unknown;
+  targetPostId?: unknown;
+  read?: unknown;
+  label?: unknown;
+  postPreview?: unknown;
+  createdAt?: unknown;
+}
+
+export interface NotificationGroup {
+  ids: number[];
+  count: number;
+  read: boolean;
+  targetPostId: number | null;
+  preview: string;
+  first: NotificationRow;
+}
+
+export interface NotificationView {
+  id: number;
+  targetPostId: number | null;
+  read: boolean;
+  href: string | null;
+  createdAt: string | null;
+  label: string;
+}
+
 // v4.21: previews pass through maskSpoilers (the v4.20 law). The server cuts
 // bodies at 80 chars, which can leave a spoiler's opener without its closer
 // ("the twist: ||he di") — maskSpoilers cannot pair that, so anything from a
 // leftover "||" on is dropped behind an ellipsis.
-export const notificationPreview = (raw) => {
+export const notificationPreview = (raw: unknown): string => {
   const masked = maskSpoilers(String(raw ?? ""));
   const open = masked.indexOf(SPOILER_MARK);
   if (open === -1) return masked;
@@ -47,9 +74,9 @@ export const notificationPreview = (raw) => {
 // v4.21: label-less reply notifications that share a thread fold into one
 // row, sitting where the newest of them sat. Labelled rows (mentions, appeal
 // outcomes, chat pings) and post-less rows stay their own items. Pure.
-export const groupNotifications = (items) => {
-  const groups = [];
-  const byThread = new Map();
+export const groupNotifications = (items: readonly NotificationRow[] | null | undefined): NotificationGroup[] => {
+  const groups: NotificationGroup[] = [];
+  const byThread = new Map<number, NotificationGroup>();
   for (const entry of items ?? []) {
     const target = Number(entry?.targetPostId);
     const groupable = !entry?.label && target > 0;
@@ -60,7 +87,7 @@ export const groupNotifications = (items) => {
       existing.read = existing.read && Boolean(entry.read);
       continue;
     }
-    const group = {
+    const group: NotificationGroup = {
       ids: [Number(entry?.id)],
       count: 1,
       read: Boolean(entry?.read),
@@ -77,7 +104,7 @@ export const groupNotifications = (items) => {
 // v5.39.0: a followed member's new thread is stored as "New thread from <name>"
 // (api/follows.ts) and painted in the viewer's language.
 const FOLLOW_THREAD_PREFIX = "New thread from ";
-const followThreadLabel = (label) => label.startsWith(FOLLOW_THREAD_PREFIX)
+const followThreadLabel = (label: string): string => label.startsWith(FOLLOW_THREAD_PREFIX)
   ? t("bell.followThread", { username: label.slice(FOLLOW_THREAD_PREFIX.length) })
   : label;
 
@@ -95,7 +122,7 @@ const POST_APPROVED_LABEL = "approval:post";
 const FLAG_HIDDEN_LABEL = "flags:hidden";
 // api/post-assign.ts ASSIGNED_LABEL: an admin handed you a post.
 const ASSIGNED_LABEL = "assign:post";
-const storedLabel = (label, targetPostId) => {
+const storedLabel = (label: string, targetPostId: number | null): string => {
   // Illegal-content reports (F9): receipts and outcomes, translated here.
   const dsa = dsaNotificationLabel(label);
   if (dsa !== null) return dsa;
@@ -116,7 +143,7 @@ const storedLabel = (label, targetPostId) => {
 
 // Pure, DOM-free. Returns { id, targetPostId, read, href, label }. The payload
 // never includes the replier's identity, so the label stays generic.
-export const notificationItemView = (item) => {
+export const notificationItemView = (item: NotificationRow): NotificationView => {
   const preview = notificationPreview(item?.postPreview);
   const rawTarget = Number(item?.targetPostId);
   // NULL = a label-only notification (appeal outcome, chat ping): nothing to
@@ -143,7 +170,7 @@ import { createIcon } from "./icons.ts";
 import { applyTabUnread, pageStorage } from "./tab-unread.ts";
 import { EVENTS, bus } from "./event-bus.ts";
 
-export const createNotificationBell = (unreadCount, document) => {
+export const createNotificationBell = (unreadCount: unknown, document: Document): HTMLAnchorElement => {
   const bell = document.createElement("a");
   bell.id = "notification-bell";
   // icon-button is required: the shared icon sizing/stroke CSS scopes to it.
@@ -166,8 +193,8 @@ export const createNotificationBell = (unreadCount, document) => {
 
 // Refresh the badge in the already-rendered header. A no-op when the bell is
 // not in the DOM (guests, or a page rendered before the header existed).
-export function updateBell(unreadCount) {
-  const badge = document.querySelector("#notification-bell [data-notification-count]");
+export function updateBell(unreadCount: unknown): void {
+  const badge = document.querySelector<HTMLElement>("#notification-bell [data-notification-count]");
   if (!badge) return;
   const count = Number(unreadCount) || 0;
   badge.textContent = ""; // a dot, not a number — the count lives in aria-label
@@ -185,7 +212,7 @@ export function updateBell(unreadCount) {
 // button's data-action in app.js), and the newest items as buttons. Rows carry
 // data-notification-id and their target post id; unread rows add the
 // notification-unread class so styles can highlight them.
-export function renderNotificationsPage(main, items) {
+export function renderNotificationsPage(main: HTMLElement, items: readonly NotificationRow[] | null | undefined): HTMLElement {
   const document = main.ownerDocument;
   const section = document.createElement("section");
   section.className = "panel notifications-panel";
@@ -205,7 +232,7 @@ export function renderNotificationsPage(main, items) {
   // v4.44: Today / Yesterday / Earlier headings (notification-days.js); a
   // group files under its newest reply, and an undated row opens none.
   const now = Date.now();
-  let lastDay = null;
+  let lastDay: string | null = null;
   for (const group of groups) {
     const day = notificationDayKey(notificationItemView(group.first).createdAt, now);
     if (day && day !== lastDay) {
@@ -230,7 +257,7 @@ export function renderNotificationsPage(main, items) {
 // announce as "current", not "unread". The state is now spoken as a
 // visually-hidden "Unread" word at the start of the row's name (the bold +
 // border styling stays for sighted readers).
-function markUnread(document, row) {
+function markUnread(document: Document, row: HTMLElement): void {
   const tag = document.createElement("span");
   tag.className = "visually-hidden";
   tag.textContent = t("bell.unreadTag") + " ";
@@ -241,7 +268,7 @@ function markUnread(document, row) {
 // the end of the row. Intl.RelativeTimeFormat localizes it, so there is no
 // new string; runtimes without it get the locale's date and time. No stamp
 // when the time is missing or does not parse.
-function addTimeStamp(document, row, createdAt) {
+function addTimeStamp(document: Document, row: HTMLElement, createdAt: string | null): void {
   if (!createdAt || !Number.isFinite(new Date(createdAt).getTime())) return;
   const locale = currentLocale();
   const stamp = document.createElement("time");
@@ -251,7 +278,7 @@ function addTimeStamp(document, row, createdAt) {
   row.append(" ", stamp);
 }
 
-function notificationRow(document, item) {
+function notificationRow(document: Document, item: NotificationView): HTMLButtonElement {
   const row = document.createElement("button");
   row.type = "button";
   row.className = "notification-item" + (item.read ? "" : " notification-unread");
@@ -268,7 +295,7 @@ function notificationRow(document, item) {
 
 // One row for several replies in one thread: the click marks the whole
 // thread's reply notifications read (POST read-thread) and opens the thread.
-function threadGroupRow(document, group) {
+function threadGroupRow(document: Document, group: NotificationGroup): HTMLButtonElement {
   const preview = notificationPreview(group.preview);
   const row = document.createElement("button");
   row.type = "button";

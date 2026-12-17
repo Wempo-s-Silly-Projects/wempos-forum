@@ -32,7 +32,7 @@ import {
   confirmDialog,
   createPanel,
   element,
-  main,
+  mainContent,
   openConfirmDialog,
   setMessage,
 } from "../dom.js";
@@ -48,6 +48,7 @@ import {
   renderProfileEditor,
   renderProfileSocials,
 } from "../profile-editor.js";
+                                                       
 import { renderProfileWall } from "../wall.js";
 import { createFollowButton, loadFollowState } from "../follows.js";
 import { loadChatWidget } from "../chat-widget-loader.js";
@@ -60,6 +61,7 @@ import {
   createStatusLine,
   formatJoinedDate,
 } from "../profile-extras.js";
+                                                                         
 import { badgeKeyFor, createNextBadge } from "../badge-progress.js";
 // Batch I: identicon fallback, contrast + Coloris, avatar crop, header style.
 import { avatarSource, crownOwnerAvatar } from "../profile-identity.js";
@@ -69,9 +71,42 @@ import { SETTINGS_PATH } from "../settings-groups.js";
 import { cakedayOn, createCakedayBadge, isCakeday } from "../cakeday.js";
 import { renderUserSummary } from "../user-summary.js";
 
-async function renderProfileRoute(route, context, version) {
-  const profile = await api(`/api/users/${encodeURIComponent(route.username)}`);
+                                          
+
+                              
+               
+                 
+                         
+ 
+
+                          
+                                  
+ 
+
+                                      
+             
+                   
+                 
+                        
+                   
+                      
+                      
+                    
+                           
+                       
+                         
+                      
+                                
+                                      
+                   
+                         
+                      
+ 
+
+async function renderProfileRoute(route                      , context                             , version        )                {
+  const profile = await api         (`/api/users/${encodeURIComponent(route.username)}`);
   if (version !== state.renderVersion) return;
+  const main = mainContent();
   // Blocks (v4.4): a block pair (either direction) refuses the profile —
   // render the plain unavailable strip instead of the surface.
   if (profile.unavailable) {
@@ -93,8 +128,8 @@ async function renderProfileRoute(route, context, version) {
 // Profile theme accent + banner (any hex, v3.0.2): both apply as CSS custom
 // property writes on main (removed at each route switch — see renderRoute).
 
-let activeProfileStyleNode = null;
-function applyProfileTheme(profile) {
+let activeProfileStyleNode                         = null;
+function applyProfileTheme(profile         )       {
   const themeId = Number(profile.id || 0);
   if (activeProfileStyleNode) {
     activeProfileStyleNode.remove();
@@ -115,7 +150,7 @@ function applyProfileTheme(profile) {
 // stylesheet keeps loading — remove the node outright so leaving a profile
 // stops fetching and re-applying its css, and a stale node can never
 // re-attach.)
-export function clearProfileTheme() {
+export function clearProfileTheme()       {
   if (activeProfileStyleNode) {
     activeProfileStyleNode.remove();
     activeProfileStyleNode = null;
@@ -126,9 +161,10 @@ export function clearProfileTheme() {
 // contribution counts — the thresholds graduate as the member posts.
 // Wave 5.7: the thresholds live in badge-progress.js (shared with the
 // own-profile "Next badge" line).
-const profileBadgeFor = (totalContributions) => t(badgeKeyFor(totalContributions));
+const profileBadgeFor = (totalContributions        )         => t(badgeKeyFor(totalContributions));
 
-function renderProfile(profile, session) {
+function renderProfile(profile         , session                )       {
+  const main = mainContent();
   // Custom profile CSS (v2.5): the payload's css is ALREADY scoped (the
   // server's sandbox); it lands as a <style> element with a textContent and
   // the wrapper class the sandbox prefixes to. Removed on the next render (a
@@ -284,7 +320,7 @@ function renderProfile(profile, session) {
 // 2026-12-16: the owner's profile config (bio + socials, colours, header,
 // status, picture), drawn into the settings page's Account group. Saving
 // re-renders the current route, so you stay where you are.
-function appendProfileSettings(container, profile) {
+function appendProfileSettings(container             , profile         )       {
   // Bio (10,000 chars) plus the ten social fields; submission re-fetches the
   // profile instead of trusting the asymmetric PATCH echo.
   renderProfileEditor(container, profile);
@@ -293,11 +329,11 @@ function appendProfileSettings(container, profile) {
   import("../profile-colours.js").then(({ enhanceProfileColours }) => enhanceProfileColours(container), () => {
     // The plain hex fields remain the designed fallback.
   });
-  const headerStyleSelect = container.querySelector("#profile2-header-style");
+  const headerStyleSelect = container.querySelector                   ("#profile2-header-style");
   if (headerStyleSelect) {
     headerStyleSelect.addEventListener("change", async () => {
       await api("/api/me/profile-header", { method: "PUT", body: { style: headerStyleSelect.value } });
-      await state.renderRoute(state.activeRoute);
+      await state.renderRoute?.(state.activeRoute);
     });
   }
   // Custom status (v5.38.0 F2): its own panel and its own route.
@@ -306,11 +342,11 @@ function appendProfileSettings(container, profile) {
   container.append(statusPanel);
   // Any-hex profile color (v3.0.2): the picker's native color input PATCHes
   // on change (profile-editor.js stays DOM-pure; the glue lives here).
-  const accentColorInput = container.querySelector(".accent-color-input");
+  const accentColorInput = container.querySelector                  (".accent-color-input");
   if (accentColorInput) {
     accentColorInput.addEventListener("change", async () => {
       await api("/api/me", { method: "PATCH", body: { profileAccent: accentColorInput.value } });
-      await state.renderRoute(state.activeRoute);
+      await state.renderRoute?.(state.activeRoute);
     });
   }
   const pictures = createPanel(t("profile.pictureTitle"),
@@ -326,7 +362,7 @@ function appendProfileSettings(container, profile) {
   container.append(pictures);
 }
 
-function createEditProfileLink(doc) {
+function createEditProfileLink(doc          )                       {
   const wrapper = doc.createElement("p");
   wrapper.className = "settings-home-link profile-edit-link";
   const link = doc.createElement("a");
@@ -337,14 +373,14 @@ function createEditProfileLink(doc) {
   return wrapper;
 }
 
-async function renderRecentThreads(profile) {
+async function renderRecentThreads(profile         )                {
   const panel = createPanel(t("profile.threadsTitle"));
   panel.classList.add("profile-threads");
-  main.append(panel);
+  mainContent().append(panel);
   const version = state.renderVersion;
   let data;
   try {
-    data = await api(`/api/users/${encodeURIComponent(profile.id)}/threads`);
+    data = await api                       (`/api/users/${encodeURIComponent(profile.id)}/threads`);
   } catch {
     if (version === state.renderVersion) panel.append(element("p", "empty-state", t("profile.threadsLoadFailed")));
     return;
@@ -360,12 +396,12 @@ async function renderRecentThreads(profile) {
 // the owner's own profile and other owners get nothing (server 403s anyway).
 // Handlers re-render the current route, so both the desk and this surface
 // refresh after a role change.
-function appendProfileRoleControls(profile, session, container) {
+function appendProfileRoleControls(profile         , session                , container             )       {
   if (!session.user || session.user.role !== "owner") return;
   if (session.user.id === profile.id || profile.role === "owner") return;
   const [formName, label] = profile.role === "member"
-    ? ["admin-promote", t("profile.promote")]
-    : ["admin-demote", t("profile.demote")];
+    ? ["admin-promote", t("profile.promote")]         
+    : ["admin-demote", t("profile.demote")]         ;
   const form = document.createElement("form");
   form.dataset.form = formName;
   form.dataset.userId = String(profile.id);
@@ -375,15 +411,15 @@ function appendProfileRoleControls(profile, session, container) {
   container.append(form);
 }
 
-async function submitProfileEditorForm(form, text) {
-  const socials = {};
+async function submitProfileEditorForm(form                 , text           )                {
+  const socials                          = {};
   for (const key of SOCIAL_PLATFORM_ORDER) {
     const value = normalizeSocialHandle(key, text(key).trim());
     socials[key] = value === "" ? null : value;
   }
   const invalid = invalidSocialKeys(socials);
   if (invalid.length) {
-    throw new Error(t("profile.invalidHandle", { platform: SOCIAL_LABELS[invalid[0]] }));
+    throw new Error(t("profile.invalidHandle", { platform: SOCIAL_LABELS[invalid[0] ?? ""] }));
   }
   // Pronouns (v5.23.0 F2) have their own route; only a changed value is sent
   // ("" clears). It runs first so an invalid value stops the whole save.
@@ -404,37 +440,40 @@ async function submitProfileEditorForm(form, text) {
       flair: text("flair").trim(),
     },
   });
-  await state.renderRoute(state.activeRoute);
+  await state.renderRoute?.(state.activeRoute);
   setMessage(t("profile.updated"));
 }
 
 const AVATAR_IMAGE_TYPES = Object.freeze(["image/jpeg", "image/png", "image/webp"]);
 
-async function submitAvatarForm(values) {
+async function submitAvatarForm(values          )                {
   // Batch I: frame a square first; a cancelled crop skips the upload.
-  const picked = values.get("avatar");
-  const file = shouldCropAvatar(picked) ? await cropAvatarFile(document, picked) : picked;
+  const entry = values.get("avatar");
+  const picked = typeof entry === "string" ? null : entry;
+  const file = picked && shouldCropAvatar(picked) ? await cropAvatarFile(document, picked) : picked;
   if (!file) return;
   const upload = new FormData();
   // Crop first (Batch I), then the upload safety pipeline: byte-check, strip
   // metadata, shrink toward the 1 MiB profile-picture cap. GIFs are not
   // profile pictures.
-  upload.append("avatar", await prepareImageUpload(file, {
+  // (A cropped square is an unnamed Blob; prepareImageUpload only reads its
+  // name for messages, as before.)
+  upload.append("avatar", await prepareImageUpload(file        , {
     accept: AVATAR_IMAGE_TYPES,
     maxSizeMB: UPLOAD_AVATAR_TARGET_MAX_MB,
     wrongType: () => t("errors.imageTypeUpload"),
   }), picked && picked.name ? picked.name : "avatar");
   await api("/api/me/avatar", { method: "POST", body: upload });
-  await state.renderRoute(state.activeRoute);
+  await state.renderRoute?.(state.activeRoute);
   setMessage(t("profile.pictureUpdated"));
 }
 
-async function submitPasswordForm(text) {
+async function submitPasswordForm(text           )                {
   await api("/api/me/password", {
     method: "PATCH",
     body: { currentPassword: text("currentPassword"), newPassword: text("newPassword") },
   });
-  await state.renderRoute({ name: "home" });
+  await state.renderRoute?.({ name: "home" });
   setMessage(t("profile.passwordChanged"));
 }
 
@@ -445,7 +484,7 @@ async function submitPasswordForm(text) {
 // (DELETE /api/posts/:id) does the actual reparent/cascade work; on success a
 // thread-route deletion of the viewed post navigates home (the conversation no
 // longer exists), every other surface just re-renders its route.
-function openDeletePostDialog(button) {
+function openDeletePostDialog(button             )       {
   const postId = Number(button.dataset.postId);
   const isThreadRoot = button.dataset.deleteScope !== "reply";
   openConfirmDialog(
@@ -457,12 +496,12 @@ function openDeletePostDialog(button) {
     async () => {
       const viewedThreadId = state.activeRoute.name === "post" ? state.activeRoute.id : null;
       await api("/api/posts/" + postId, { method: "DELETE" });
-      confirmDialog.close();
+      confirmDialog?.close();
       if (viewedThreadId === postId) {
         // Replace, not push (wave 5.6 F1): Back must not reopen the gone post.
-        state.router.navigate("/", { replace: true });
+        if (state.router) state.router.navigate("/", { replace: true });
       } else {
-        await state.renderRoute(state.activeRoute);
+        await state.renderRoute?.(state.activeRoute);
       }
       setMessage(t("profile.postDeleted"));
     },
@@ -472,7 +511,7 @@ function openDeletePostDialog(button) {
 // Blocks (v4.4): the confirm dialog spells out the pairing — a block hides
 // BOTH members from each other (this profile becomes unavailable on success,
 // so the route re-render lands on the unavailable strip).
-function openBlockDialog(button) {
+function openBlockDialog(button             )       {
   const userId = Number(button.dataset.profileId);
   const username = button.dataset.username || t("profile.thisMember");
   openConfirmDialog(
@@ -481,8 +520,8 @@ function openBlockDialog(button) {
     "block",
     async () => {
       await api(`/api/users/${userId}/block`, { method: "POST" });
-      confirmDialog.close();
-      await state.renderRoute(state.activeRoute);
+      confirmDialog?.close();
+      await state.renderRoute?.(state.activeRoute);
       setMessage(t("profile.blocked", { name: username }));
     },
   );
@@ -494,7 +533,7 @@ function openBlockDialog(button) {
 // before a single request is sent. On success the client mirrors logout
 // exactly (CSRF token cleared, home as a signed-out guest); the route re-render
 // refetches the session, which is now anonymous.
-function openDeleteAccountDialog() {
+function openDeleteAccountDialog()       {
   openConfirmDialog(
     t("profile.deleteAccountTitle"),
     t("profile.deleteAccountBody"),
@@ -502,8 +541,8 @@ function openDeleteAccountDialog() {
     async () => {
       await api("/api/me/delete", { method: "POST" });
       setCsrfToken("");
-      confirmDialog.close();
-      state.router.navigate("/");
+      confirmDialog?.close();
+      state.router?.navigate("/");
       setMessage(t("profile.accountDeleted"));
     },
   );
@@ -515,11 +554,11 @@ function openDeleteAccountDialog() {
 // is present. The button only mounts for signed-in viewers of another
 // member's profile, so the widget's boot-probe law holds untouched; failures
 // throw and paint the message bar (handleClick's single catch).
-async function openProfileChat(button) {
+async function openProfileChat(button             )                {
   const profileId = Number(button.dataset.profileId);
   const username = button.dataset.username || "";
   const body = Number.isInteger(profileId) && profileId > 0 ? { userId: profileId } : { username };
-  const thread = await api("/api/dm/threads", { method: "POST", body });
+  const thread = await api                  ("/api/dm/threads", { method: "POST", body });
   const threadId = thread?.id;
   if (threadId == null) throw new Error(t("profile.chatFailed"));
   // v5.84: the widget may not have loaded yet (it waits for idle).
@@ -531,18 +570,18 @@ async function openProfileChat(button) {
 // profile-editor.js (renderProfileSocials, glue-testable); open state is a
 // plain `details.open = isOwnProfile` assignment — owner's own profile OPEN,
 // visitors CLOSED.
-function appendProfileSocials(profile, isOwnProfile) {
+function appendProfileSocials(profile         , isOwnProfile         )       {
   const details = renderProfileSocials(document, profile, isOwnProfile);
-  if (details) main.append(details);
+  if (details) mainContent().append(details);
 }
 // The registration seam: profile submits through FORM_HANDLERS; the profile
 // surface's actions merge into handleButtonAction's dispatch map.
 export const FORM_HANDLERS = {
-  "profile-editor": (form, text) => submitProfileEditorForm(form, text),
-  avatar: (form, text, values) => submitAvatarForm(values),
-  password: (form, text) => submitPasswordForm(text),
+  "profile-editor": (form                 , text           ) => submitProfileEditorForm(form, text),
+  avatar: (form                 , text           , values          ) => submitAvatarForm(values),
+  password: (form                 , text           ) => submitPasswordForm(text),
   // v5.38.0 F2: the custom status; "today" ends at the browser's midnight.
-  "profile-status": async (form, text) => {
+  "profile-status": async (form                 , text           ) => {
     await api("/api/me/status", {
       method: "PUT",
       body: {
@@ -552,42 +591,42 @@ export const FORM_HANDLERS = {
         tzOffset: new Date().getTimezoneOffset(),
       },
     });
-    await state.renderRoute(state.activeRoute);
+    await state.renderRoute?.(state.activeRoute);
   },
 };
 
 export const ACTIONS = {
-  "delete-post": (button) => openDeletePostDialog(button),
+  "delete-post": (button             ) => openDeletePostDialog(button),
   "delete-account": () => openDeleteAccountDialog(),
-  "block-user": (button) => openBlockDialog(button),
-  "chat-user": (button) => openProfileChat(button),
+  "block-user": (button             ) => openBlockDialog(button),
+  "chat-user": (button             ) => openProfileChat(button),
   // v5.38.0 F1/F2: pin/unpin a thread on your profile; clear your status.
-  "profile-pin": async (button) => {
+  "profile-pin": async (button             ) => {
     await api("/api/me/profile-pin", { method: "PUT", body: { postId: Number(button.dataset.postId) } });
-    await state.renderRoute(state.activeRoute);
+    await state.renderRoute?.(state.activeRoute);
   },
   "profile-unpin": async () => {
     await api("/api/me/profile-pin", { method: "DELETE" });
-    await state.renderRoute(state.activeRoute);
+    await state.renderRoute?.(state.activeRoute);
   },
   "profile-status-clear": async () => {
     await api("/api/me/status", { method: "DELETE" });
-    await state.renderRoute(state.activeRoute);
+    await state.renderRoute?.(state.activeRoute);
   },
-    "save-profile-css": async (button) => {
+    "save-profile-css": async (button             ) => {
       // Custom CSS (v2.5): POST the textarea's raw css to /api/me/css; it
       // lands pending for a mod. The note is review-first wording.
       const form = button.closest("div");
-      const input = form?.querySelector("[data-css-input]");
+      const input = form?.querySelector                     ("[data-css-input]");
       if (!input) return;
       if (!input.value.trim()) {
         setMessage(t("profile.cssEmpty"), true);
         return;
       }
-      const saved = await api("/api/me/css", { method: "POST", body: input.value });
+      const saved = await api                        ("/api/me/css", { method: "POST", body: input.value });
       // Admins and the owner skip review: their sheet is live, so re-render.
       if (saved?.approved) {
-        await state.renderRoute(state.activeRoute);
+        await state.renderRoute?.(state.activeRoute);
         setMessage(t("profile.cssLive"));
         return;
       }
@@ -595,15 +634,15 @@ export const ACTIONS = {
     },
     "clear-profile-css": async () => {
       await api("/api/me/css", { method: "DELETE" });
-      await state.renderRoute(state.activeRoute);
+      await state.renderRoute?.(state.activeRoute);
       setMessage(t("profile.cssRemoved"));
     },
-    "set-profile-accent": async (button) => {
+    "set-profile-accent": async (button             ) => {
       // Profile colors (any hex, v3.0.2): the swatch's data-accent is the
       // preset's hex ("" = clear). The server re-validates the hex; success
       // re-renders the route.
       await api("/api/me", { method: "PATCH", body: { profileAccent: button.dataset.accent || "" } });
-      await state.renderRoute(state.activeRoute);
+      await state.renderRoute?.(state.activeRoute);
     },
 };
 

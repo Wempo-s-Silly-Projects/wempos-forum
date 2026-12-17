@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Per-page head for crawlers and share previews (v5.31.0). The worker serves
 // one SPA shell for every page; this module replaces the shell's static
 // <title> and <meta name="description"> with the page's own, and adds the
@@ -47,7 +46,26 @@ import { boardHead } from "./boards.ts";
 import { POST_ROW_SQL, publicReplyCountSql, titleOf } from "./discovery.ts";
 import { feedPath } from "./feeds.ts";
 import { findTagBySlug } from "./tags.ts";
-import { routeForPath } from "../public/js/router.js";
+import { routeForPath } from "../src/client/router.ts";
+import type { AppRoute } from "../src/client/state.ts";
+
+type Row = Record<string, unknown>;
+type HeadViewer = { id: number; role: string } | null;
+interface Site { name: string; title: string; description: string }
+interface ThreadText { title: string; excerpt: string }
+interface ThreadRecord { row: Row; counted: { reply_count: unknown } | null }
+interface Feed { title: string; href: string }
+interface StoredBranding { readonly name?: string; readonly tagline?: string }
+export interface PageHead {
+  title: string;
+  description: string;
+  canonical: string;
+  type: string;
+  ld: readonly object[];
+  noindex?: boolean;
+  board?: string;
+  thread?: ThreadText;
+}
 
 const DESCRIPTION_MAX = 150;
 // v5.96.0 B1/B2: the opening text served in the page body, and the shortest
@@ -67,26 +85,26 @@ const PROFILE_SQL =
 // The JSON-LD reply count says what the viewer's feed says (v5.32 L1): for a
 // signed-in viewer, replies by a block-paired author — and sub-replies under
 // a block-paired parent — drop out (2 binds per filter, before the id).
-function replyCountStatement(db, viewer, id) {
+function replyCountStatement(db: D1Database, viewer: HeadViewer, id: number): D1PreparedStatement {
   const blocks = viewerBlockFilterSql(viewer, "rc.author_id") + viewerBlockFilterSql(viewer, "rl.author_id");
   // publicReplyCountSql places the filter in both of its halves: binds twice.
-  const binds = blocks ? Array(8).fill(viewer.id) : [];
+  const binds = blocks ? Array<unknown>(8).fill(viewer?.id) : [];
   return db.prepare("SELECT " + publicReplyCountSql(blocks) + " AS reply_count FROM posts p WHERE p.id = ? LIMIT 1")
     .bind(...binds, id);
 }
 
-export function attributeEscape(value) {
+export function attributeEscape(value: unknown): string {
   return String(value).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
-function attributeUnescape(value) {
+function attributeUnescape(value: unknown): string {
   return String(value).replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 }
 
 // jsonLdBlock(data) -> one <script type="application/ld+json"> data block
 // whose text holds no raw "<" (so no "</script>" or "<!--" can appear).
-export function jsonLdBlock(data) {
+export function jsonLdBlock(data: unknown): string {
   const text = JSON.stringify(data)
     .replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/&/g, "\\u0026")
     .replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
@@ -95,8 +113,8 @@ export function jsonLdBlock(data) {
 
 // ogImageUrl(env, origin) -> OG_IMAGE_URL when it is an http(s) URL, else the
 // forum's own /og-image.png.
-export function ogImageUrl(env, origin) {
-  const raw = env && typeof env.OG_IMAGE_URL === "string" ? env.OG_IMAGE_URL.trim() : "";
+export function ogImageUrl(env: object | null | undefined, origin: string): string {
+  const raw = env && "OG_IMAGE_URL" in env && typeof env.OG_IMAGE_URL === "string" ? env.OG_IMAGE_URL.trim() : "";
   if (raw) {
     try {
       const url = new URL(raw);
@@ -108,13 +126,13 @@ export function ogImageUrl(env, origin) {
   return origin + OG_IMAGE_PATH;
 }
 
-const isoDate = (seconds) => new Date(Number(seconds) * 1000).toISOString();
-const flatExcerpt = (body, max = DESCRIPTION_MAX) =>
+const isoDate = (seconds: unknown): string => new Date(Number(seconds) * 1000).toISOString();
+const flatExcerpt = (body: unknown, max = DESCRIPTION_MAX): string =>
   maskedExcerpt(maskSpoilers(String(body)).replace(/\s+/g, " ").trim(), max);
 
 // B2: a body too short to describe itself (or only its title) gets a
 // sentence naming the thread, its board and the site instead.
-function threadDescription(row, headline, site) {
+function threadDescription(row: Row, headline: string, site: Site): string {
   const excerpt = flatExcerpt(row.body);
   if (excerpt.length >= DESCRIPTION_MIN && excerpt !== headline) return excerpt;
   return `${headline} — a discussion in ${boardHead(row.board).label} on ${site.name}`;
@@ -122,7 +140,7 @@ function threadDescription(row, headline, site) {
 
 // The viewer for the block check only: staff are treated as members so the
 // head is always the public face (canViewPost's staff bypass never applies).
-async function blockViewer(request, env) {
+async function blockViewer(request: Request, env: Env): Promise<HeadViewer> {
   if (!request.headers.get("Cookie")) return null;
   const session = await readSession(request, env);
   return session && session.user ? { id: session.user.id, role: "member" } : null;
@@ -133,25 +151,25 @@ async function blockViewer(request, env) {
 // yes, so a hidden, banned or blocked thread's count never leaves here.
 // Site health 2026-12-16: this read needs no branding, so withPageHead starts
 // it before the branding read settles; null = no visible thread.
-async function threadRecord(request, env, id) {
-  if (!Number.isSafeInteger(id) || id < 1) return null;
+async function threadRecord(request: Request, env: Env, id: unknown): Promise<ThreadRecord | null> {
+  if (typeof id !== "number" || !Number.isSafeInteger(id) || id < 1) return null;
   const [viewer, row] = await Promise.all([
     blockViewer(request, env),
-    env.FORUM_DB.prepare(POST_ROW_SQL).bind(id).first(),
+    env.FORUM_DB.prepare(POST_ROW_SQL).bind(id).first<Row>(),
   ]);
   if (!row) return null;
   const [visible, counted] = await Promise.all([
     canViewPost(env, row, viewer),
-    replyCountStatement(env.FORUM_DB, viewer, id).first(),
+    replyCountStatement(env.FORUM_DB, viewer, id).first<{ reply_count: unknown }>(),
   ]);
   return visible ? { row, counted } : null;
 }
 
 // Shapes a record threadRecord let through (never call it on anything else).
-function threadHead(record, origin, site) {
+function threadHead(record: ThreadRecord | null, origin: string, site: Site): PageHead | null {
   if (!record) return null;
   const { row, counted } = record;
-  const url = origin + "/posts/" + row.id;
+  const url = origin + "/posts/" + String(row.id);
   const headline = titleOf(row);
   const description = threadDescription(row, headline, site);
   const posting = {
@@ -161,7 +179,7 @@ function threadHead(record, origin, site) {
     // The posting's text is the post's own words, never the B2 fallback.
     text: flatExcerpt(row.body),
     url,
-    author: { "@type": "Person", name: row.author_username, url: origin + "/users/" + encodeURIComponent(row.author_username) },
+    author: { "@type": "Person", name: row.author_username, url: origin + "/users/" + encodeURIComponent(String(row.author_username)) },
     datePublished: isoDate(row.created_at),
     ...(row.edited_at ? { dateModified: isoDate(row.edited_at) } : {}),
     interactionStatistic: {
@@ -176,21 +194,23 @@ function threadHead(record, origin, site) {
   return { title: `${headline} — ${site.name}`, description, canonical: url, type: "article", ld: [posting], thread };
 }
 
-async function profileHead(env, viewer, username, origin, site) {
-  const user = await env.FORUM_DB.prepare(PROFILE_SQL).bind(String(username).toLowerCase()).first();
+async function profileHead(env: Env, viewer: HeadViewer, username: unknown, origin: string, site: Site): Promise<PageHead | null> {
+  const user = await env.FORUM_DB.prepare(PROFILE_SQL).bind(String(username).toLowerCase()).first<{ id: unknown; username: unknown }>();
   if (!user) return null;
   if (viewer && viewer.id !== Number(user.id) && (await blockPairExists(env, viewer.id, user.id))) return null;
   return {
     title: `${user.username} — ${site.name}`,
     description: `${user.username}'s profile and recent topics on ${site.name}.`,
-    canonical: origin + "/users/" + encodeURIComponent(user.username),
+    canonical: origin + "/users/" + encodeURIComponent(String(user.username)),
     type: "profile",
     ld: [],
   };
 }
 
 // The record-backed pages (thread, profile); null = show the generic head.
-async function recordHead(request, env, route, origin, site, earlyThread) {
+async function recordHead(
+  request: Request, env: Env, route: AppRoute, origin: string, site: Site, earlyThread: Promise<ThreadRecord | null> | null,
+): Promise<PageHead | null | undefined> {
   if (route.name !== "post" && route.name !== "profile") return undefined;
   if (!env.FORUM_DB) return null;
   try {
@@ -203,7 +223,7 @@ async function recordHead(request, env, route, origin, site, earlyThread) {
   }
 }
 
-function siteBlocks(site, origin, image) {
+function siteBlocks(site: Site, origin: string, image: string): object[] {
   return [
     {
       "@context": SCHEMA_CONTEXT,
@@ -221,17 +241,19 @@ function siteBlocks(site, origin, image) {
   ];
 }
 
-async function pageHead(request, env, url, site, origin, earlyThread) {
+async function pageHead(
+  request: Request, env: Env, url: URL, site: Site, origin: string, earlyThread: Promise<ThreadRecord | null> | null,
+): Promise<PageHead> {
   const route = routeForPath(url.pathname, url.search);
-  const generic = { title: site.title, description: site.description, canonical: origin + url.pathname, type: "website", ld: [] };
+  const generic: PageHead = { title: site.title, description: site.description, canonical: origin + url.pathname, type: "website", ld: [] };
   if (route.name === "not-found") return { ...generic, title: `Not found — ${site.name}`, canonical: "", noindex: true };
   if (route.name === "category") {
     return {
       ...generic,
       title: `${boardHead(route.board).label} — ${site.name}`,
       description: boardHead(route.board).blurb,
-      canonical: origin + "/c/" + route.board,
-      board: route.board,
+      canonical: origin + "/c/" + String(route.board),
+      board: String(route.board),
     };
   }
   // Thread tags (v5.44): a known tag's label (staff-written, word-filtered,
@@ -251,8 +273,8 @@ async function pageHead(request, env, url, site, origin, earlyThread) {
   return record || { ...generic, canonical: "", noindex: true };
 }
 
-function renderHead(head, site, image) {
-  const meta = (attr, key, value) => `<meta ${attr}="${key}" content="${attributeEscape(value)}">`;
+function renderHead(head: PageHead & { feeds: readonly Feed[] }, site: Site, image: string): string {
+  const meta = (attr: string, key: string, value: unknown): string => `<meta ${attr}="${key}" content="${attributeEscape(value)}">`;
   return [
     `<title>${attributeEscape(head.title)}</title>`,
     meta("name", "description", head.description),
@@ -281,7 +303,7 @@ const SHELL_DESCRIPTION = /<meta name="description" content="([^"]*)">/i;
 // thread's own title and opening text (escaped; the SPA replaces <main>).
 const SHELL_TAGLINE = /<h1 class="visually-hidden" data-i18n="shell\.tagline">[\s\S]*?<\/h1>/;
 
-function threadBody(thread) {
+function threadBody(thread: ThreadText): string {
   return `<h1 class="server-thread-title">${attributeEscape(thread.title)}</h1>` +
     `<p class="server-thread-excerpt">${attributeEscape(thread.excerpt)}</p>`;
 }
@@ -289,7 +311,9 @@ function threadBody(thread) {
 // withPageHead(html, request, env, url, storedBranding) -> the shell with its
 // static title + description swapped for this page's head (before </head>).
 // storedBranding may be a promise of it.
-export async function withPageHead(html, request, env, url, brandingOrPromise) {
+export async function withPageHead(
+  html: string, request: Request, env: Env, url: URL, brandingOrPromise: StoredBranding | Promise<StoredBranding>,
+): Promise<string> {
   if (!html.includes("</head>")) return html;
   // A thread page's own read goes out now, alongside the branding read; a
   // failure surfaces (and is caught) where recordHead awaits it.
@@ -310,11 +334,12 @@ export async function withPageHead(html, request, env, url, brandingOrPromise) {
   const origin = siteOrigin(env, request);
   const image = ogImageUrl(env, origin);
   const head = await pageHead(request, env, url, site, origin, earlyThread);
-  const feeds = [{ title: name, href: origin + feedPath(null) },
+  const feeds: Feed[] = [{ title: name, href: origin + feedPath(null) },
     ...(head.board ? [{ title: `${name} — ${head.board}`, href: origin + feedPath(head.board) }] : [])];
   const tags = renderHead({ ...head, feeds, ld: [...siteBlocks(site, origin, image), ...head.ld] }, site, image);
   // Function replacement: a string one would expand $' $` $& $$ in member
   // text and splice the rest of the shell into an attribute (v5.33 M1).
   const withHead = html.replace(SHELL_TITLE, "").replace(SHELL_DESCRIPTION, "").replace("</head>", () => tags + "</head>");
-  return head.thread ? withHead.replace(SHELL_TAGLINE, () => threadBody(head.thread)) : withHead;
+  const thread = head.thread;
+  return thread ? withHead.replace(SHELL_TAGLINE, () => threadBody(thread)) : withHead;
 }

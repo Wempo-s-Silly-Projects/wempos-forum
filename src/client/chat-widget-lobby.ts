@@ -18,12 +18,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Chat widget Lobby tab (wave 2026-11-21-5 split): the public room stream,
 // its online line, the send form, and the staff-only delete.
-import { api } from "./api.ts";
+import { api, fieldOf } from "./api.ts";
 import { currentLocale, t, tn } from "./i18n.ts";
-import { el, ui } from "./chat-widget-state.ts";
+import { el, ui, type LobbyMessage } from "./chat-widget-state.ts";
 import { buildGifPicker, gifToken, messageBodyNode } from "./chat-widget-gifs.ts";
 import { REPLY_BODY_MAX, withReplyMention } from "./lobby-reply.ts";
 import { createQuoteCardButton } from "./quote-card-action.ts";
@@ -35,9 +34,21 @@ const LOBBY_MESSAGE_MAX = REPLY_BODY_MAX;
 let lobbyOnline = 0;
 let lobbyVersion = 0;
 let lobbySendInFlight = false;
-let lobbyInputEl = null;
+let lobbyInputEl: HTMLInputElement | null = null;
 
-const isStaff = () => Boolean(ui.widgetUser && (ui.widgetUser.role === "owner" || ui.widgetUser.role === "admin"));
+const isStaff = (): boolean => Boolean(ui.widgetUser && (ui.widgetUser.role === "owner" || ui.widgetUser.role === "admin"));
+
+// A row worth painting: anything with an id (the old echo-safe check).
+const isLobbyMessage = (value: unknown): value is LobbyMessage => fieldOf(value, "id") != null;
+// The online count and stream page that GET /api/chat answers with.
+const lobbyPage = (data: unknown): { online: number; messages: unknown[]; lastId: number } => {
+  const messages = fieldOf(data, "messages");
+  return {
+    online: Number(fieldOf(data, "online") || 0),
+    messages: Array.isArray(messages) ? messages : [],
+    lastId: Number(fieldOf(data, "lastId") || 0),
+  };
+};
 
 // ----------
 // The Lobby tab: the old /chat page's public stream inside the widget. GET
@@ -49,13 +60,13 @@ const isStaff = () => Boolean(ui.widgetUser && (ui.widgetUser.role === "owner" |
 
 // The background poll should quietly retry on the next interval rather than
 // create unhandled promise rejections during temporary network failures.
-export const pollLobbySafely = () => {
+export const pollLobbySafely = (): void => {
   pollLobby().catch(() => {});
 };
 
 // The Lobby tab's DOM: the online count line, the old stream list, the send
 // form. Built once per panel open.
-export const buildLobby = () => {
+export const buildLobby = (): HTMLDivElement => {
   const host = el("div", "chat-widget-lobby");
   host.hidden = true;
   ui.lobbyOnlineEl = el("p", "chat-online chat-widget-lobby-online");
@@ -88,7 +99,7 @@ export const buildLobby = () => {
 // One stream row, the old renderChatMessage's room arm byte-kin: the author
 // name, the role badge, the absolute timestamp, the filtered body — textContent
 // only — and the staff-only delete control.
-const lobbyMessageRow = (message) => {
+const lobbyMessageRow = (message: LobbyMessage): HTMLDivElement => {
   const row = el("div", "chat-message");
   row.dataset.chatMessageId = String(message.id);
   if (ui.widgetUser && Number(ui.widgetUser.id) === Number(message.author.id)) {
@@ -127,15 +138,16 @@ const lobbyMessageRow = (message) => {
 
 // The boot probe's seed (GET /api/chat at mount): the newest page, the cursor
 // past it, and the online count — painted by paintLobbyLog on each open.
-export const seedLobby = (data) => {
-  ui.lobbyLog = Array.isArray(data?.messages) ? data.messages : [];
-  ui.lobbyLastId = Number(data?.lastId || 0);
-  lobbyOnline = Number(data?.online || 0);
+export const seedLobby = (data: unknown): void => {
+  const page = lobbyPage(data);
+  ui.lobbyLog = page.messages.filter(isLobbyMessage);
+  ui.lobbyLastId = page.lastId;
+  lobbyOnline = page.online;
 };
 
 // Reply (v4.11): prefill "@name " into the send box, keep the typed draft,
 // and put the cursor at the end — the send's own @mention ping does the rest.
-const buildReplyButton = (message) => {
+const buildReplyButton = (message: LobbyMessage): HTMLButtonElement => {
   const reply = el("button", "chat-message-reply", t("chat.reply"));
   reply.type = "button";
   reply.setAttribute("aria-label", t("chat.replyTo", { name: message.author.username }));
@@ -152,7 +164,7 @@ const buildReplyButton = (message) => {
 
 // Paint the whole stream (each panel open re-renders the carried log; the
 // poll's after= cursor and id dedupe keep the next tick from repainting it).
-export const paintLobbyLog = () => {
+export const paintLobbyLog = (): void => {
   if (!ui.lobbyMessagesEl) return;
   ui.lobbyMessagesEl.replaceChildren();
   for (const message of ui.lobbyLog) {
@@ -163,10 +175,10 @@ export const paintLobbyLog = () => {
 };
 
 // Incoming lobby messages: append, deduped by id (the poll's echo-safe arm).
-const appendLobbyMessages = (messages) => {
+const appendLobbyMessages = (messages: readonly unknown[]): void => {
   if (!ui.lobbyMessagesEl || !Array.isArray(messages)) return;
   for (const message of messages) {
-    if (!message || message.id == null) continue;
+    if (!isLobbyMessage(message)) continue;
     if (ui.lobbyLog.some((row) => row.id === message.id)) continue;
     ui.lobbyLog = [...ui.lobbyLog, message];
     ui.lobbyMessagesEl.append(lobbyMessageRow(message));
@@ -175,12 +187,12 @@ const appendLobbyMessages = (messages) => {
   ui.lobbyMessagesEl.scrollTop = ui.lobbyMessagesEl.scrollHeight;
 };
 
-const lobbyOnlineText = () => {
+const lobbyOnlineText = (): string => {
   // The old line ("N online now"); the zero case renders its own quiet note.
   return tn("chat.onlineNow", lobbyOnline);
 };
 
-const pollLobby = async () => {
+const pollLobby = async (): Promise<void> => {
   const requestedVersion = ++lobbyVersion;
   // lobbyLastId 0 = fresh load: the absent param asks the server for the
   // newest page (after=0 would return the OLDEST page instead) — the old
@@ -190,20 +202,21 @@ const pollLobby = async () => {
   );
   if (!ui.open || requestedVersion !== lobbyVersion) return;
   ui.lobbyAvailable = true;
-  lobbyOnline = Number(data?.online || 0);
+  const page = lobbyPage(data);
+  lobbyOnline = page.online;
   if (ui.lobbyOnlineEl) ui.lobbyOnlineEl.textContent = lobbyOnlineText();
-  appendLobbyMessages(Array.isArray(data?.messages) ? data.messages : []);
-  const nextLastId = Number(data?.lastId || 0);
+  appendLobbyMessages(page.messages);
+  const nextLastId = page.lastId;
   if (nextLastId > ui.lobbyLastId) ui.lobbyLastId = nextLastId;
 };
 
 // Room send: POST then append locally (the poll dedupe skips the echo) — the
 // old submitChatMessage's shape, single-flighted for the widget's form.
-const sendLobbyMessage = (input) => sendLobbyBody(String(input?.value ?? "").trim(), input);
+const sendLobbyMessage = (input: HTMLInputElement | null | undefined): Promise<void> => sendLobbyBody(String(input?.value ?? "").trim(), input);
 
 // One lobby send (typed text or a GIF token); clearInput is null for a GIF
 // send so the typed draft survives.
-const sendLobbyBody = async (body, clearInput) => {
+const sendLobbyBody = async (body: string, clearInput: HTMLInputElement | null | undefined): Promise<void> => {
   if (!body || lobbySendInFlight) return;
   lobbySendInFlight = true;
   try {
@@ -211,9 +224,11 @@ const sendLobbyBody = async (body, clearInput) => {
     if (clearInput) clearInput.value = "";
     // A landed send retires the previous refusal's line (wave 5.6 F3).
     ui.lobbyEl?.querySelector(".chat-widget-lobby-error")?.remove();
-    appendLobbyMessages(data?.message ? [data.message] : []);
+    const sent = fieldOf(data, "message");
+    appendLobbyMessages(sent ? [sent] : []);
   } catch (error) {
-    showLobbySendError(error?.message || t("chat.sendFailed"));
+    const reason = fieldOf(error, "message");
+    showLobbySendError((typeof reason === "string" && reason) || t("chat.sendFailed"));
   } finally {
     lobbySendInFlight = false;
   }
@@ -221,7 +236,7 @@ const sendLobbyBody = async (body, clearInput) => {
 
 // The refusal rides the send-error slot idiom: ONE textContent-only line at
 // the form's head, reused per failure, wiped by the panel's re-open.
-const showLobbySendError = (message) => {
+const showLobbySendError = (message: string): void => {
   if (!ui.lobbyEl) return;
   const existing = ui.lobbyEl.querySelector(".chat-widget-lobby-error");
   if (existing) {
@@ -233,7 +248,7 @@ const showLobbySendError = (message) => {
 
 // Staff cleanup, the old deleteChatMessage's shape: the row and the carried
 // log both drop the message (the log is filtered to a new array).
-const deleteLobbyMessage = async (button) => {
+const deleteLobbyMessage = async (button: HTMLButtonElement): Promise<void> => {
   await api("/api/chat/" + button.dataset.chatMessageId, { method: "DELETE" });
   const removedId = Number(button.dataset.chatMessageId);
   ui.lobbyLog = ui.lobbyLog.filter((row) => Number(row.id) !== removedId);

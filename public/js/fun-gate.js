@@ -29,11 +29,16 @@ import { siteModuleOn } from "./site-modules.js";
 import {
   FUN_DEFAULTS, FUN_FALLBACK_STATE, FUN_KEYS, fallbackFor, isStorageObject, rememberFallback,
 } from "./fun-state.js";
+                                                  
 
 // Mirrors fun/settings.js FUN_STORAGE_KEY (pinned equal by
 // tests/lazy-load-graph.test.mjs).
+// Type-only: the real modules still load lazily through import().
+                                                 
+                                                            
+
 export const FUN_GATE_STORAGE_KEY = "forum-fun-extras";
-const browserStorage = () => {
+const browserStorage = ()                 => {
   try {
     return globalThis.localStorage ?? null;
   } catch {
@@ -41,14 +46,14 @@ const browserStorage = () => {
   }
 };
 
-function storedSwitches(storage) {
+function storedSwitches(storage         )              {
   if (!isStorageObject(storage)) return FUN_FALLBACK_STATE.settings;
   if (FUN_FALLBACK_STATE.blocked.has(storage)) return fallbackFor(storage);
   try {
-    const raw = storage.getItem(FUN_GATE_STORAGE_KEY);
-    const parsed = raw ? JSON.parse(raw) : null;
+    const raw = (storage                            ).getItem(FUN_GATE_STORAGE_KEY);
+    const parsed          = raw ? JSON.parse(raw) : null;
     const settings = parsed && typeof parsed === "object" && !Array.isArray(parsed)
-      ? Object.fromEntries(FUN_KEYS.map((key) => [key, parsed[key] === true]))
+      ? Object.fromEntries(FUN_KEYS.map((key) => [key, Reflect.get(parsed, key) === true]))
       : FUN_DEFAULTS;
     rememberFallback(storage, settings);
     return settings;
@@ -59,24 +64,24 @@ function storedSwitches(storage) {
 }
 
 // True when this one switch is on.
-export function funSwitchOn(key, storage = browserStorage()) {
+export function funSwitchOn(key        , storage          = browserStorage())          {
   return storedSwitches(storage)[key] === true;
 }
 
 // True when any switch is on (never while the owner has the "fun" module
 // off, docs/modules.md).
-export function anyFunOn(storage = browserStorage()) {
+export function anyFunOn(storage          = browserStorage())          {
   if (!siteModuleOn("fun")) return false;
   return Object.values(storedSwitches(storage)).some((value) => value === true);
 }
 
-let loading = null;
-let loaded = null;
-let lastUnread = null;
+let loading                            = null;
+let loaded                   = null;
+let lastUnread          = null;
 
 // Imports fun/index.js once; a failed import is forgotten so a later call
 // retries. On load the unread watcher is seeded and the eggs are installed.
-export function loadFunExtras(importFun = () => import("./fun/index.js")) {
+export function loadFunExtras(importFun                           = () => import("./fun/index.js"))                     {
   if (!loading) {
     loading = importFun().then((fun) => {
       if (lastUnread !== null) fun.noteUnreadCount(lastUnread);
@@ -97,16 +102,16 @@ export function loadFunExtras(importFun = () => import("./fun/index.js")) {
 export const FOOLS_META_SELECTOR = 'meta[name="saturday-fools"]';
 export const FOOLS_SATURDAY = 6;
 
-export function saturdayFoolsDue(doc = globalThis.document, now = new Date()) {
+export function saturdayFoolsDue(doc                              = globalThis.document, now       = new Date())          {
   return doc?.querySelector?.(FOOLS_META_SELECTOR)?.getAttribute?.("content") === "on"
     && now.getDay() === FOOLS_SATURDAY;
 }
 
-let foolsLoading = null;
-let fools = null;
+let foolsLoading                              = null;
+let fools                     = null;
 
 // Imports fun/saturday-fools.js once (a failed import is forgotten).
-export function loadSaturdayFools(importFools = () => import("./fun/saturday-fools.js")) {
+export function loadSaturdayFools(importFools                             = () => import("./fun/saturday-fools.js"))                       {
   if (!foolsLoading) {
     foolsLoading = importFools().then((module) => {
       module.startSaturdayFools();
@@ -118,21 +123,24 @@ export function loadSaturdayFools(importFools = () => import("./fun/saturday-foo
   return foolsLoading;
 }
 
-export function checkSaturdayFools(doc = globalThis.document, now = new Date(), importFools = undefined) {
+export function checkSaturdayFools(
+  doc                              = globalThis.document, now       = new Date(),
+  importFools                                           = undefined,
+)                                     {
   if (fools || !saturdayFoolsDue(doc, now)) return null;
   return loadSaturdayFools(importFools).catch(() => null);
 }
 
 // After every route render: nothing to do (and nothing loaded) while every
 // switch is off.
-export function enhanceFunView(root, storage = browserStorage()) {
+export function enhanceFunView(root                               , storage          = browserStorage())                   {
   fools?.enhanceSaturdayFools(root);
   if (loaded) return loaded.enhanceFunView(root);
   if (!anyFunOn(storage)) return Promise.resolve();
   return loadFunExtras().then((fun) => fun.enhanceFunView(root)).catch(() => null);
 }
 
-export function noteUnreadCount(count, storage = browserStorage()) {
+export function noteUnreadCount(count         , storage          = browserStorage())       {
   lastUnread = count;
   if (loaded) return loaded.noteUnreadCount(count);
   if (anyFunOn(storage)) loadFunExtras().catch(() => null);
@@ -140,7 +148,7 @@ export function noteUnreadCount(count, storage = browserStorage()) {
 
 // At boot: load now when a switch is already on; otherwise wait for another
 // tab to turn one on (the settings panel in this tab loads fun/ itself).
-export function startFunExtras(win = globalThis) {
+export function startFunExtras(win                    = globalThis)       {
   const recheckFools = () => checkSaturdayFools(win.document);
   recheckFools();
   win.document?.addEventListener?.("visibilitychange", recheckFools);

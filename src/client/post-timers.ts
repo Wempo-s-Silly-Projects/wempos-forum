@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Post timers on the post page (Discourse-parity A5; the "topic-timers"
 // module, api/post-timers.ts). Everyone sees a neutral notice when a post
 // is scheduled to close or reopen, in their own time zone with the zone
@@ -26,55 +25,69 @@
 // happens, quick presets or an exact date and time, set timer, and cancel
 // timer on each one. Times go to the server as UTC ISO strings. The server
 // re-checks everything; this is display and input. textContent only.
-import { api } from "./api.ts";
+import { api, fieldOf, type ApiOptions } from "./api.ts";
 import { t } from "./i18n.ts";
 import { siteModuleOptedIn } from "./site-modules.ts";
 
 export const POST_TIMERS_MODULE = "topic-timers";
-export const TIMER_KINDS = Object.freeze(["close", "open"]);
+export const TIMER_KINDS = Object.freeze(["close", "open"] as const);
+export type TimerKind = (typeof TIMER_KINDS)[number];
+export interface PostTimer { kind: TimerKind; at: string }
+type TimerRequest = (path: string, options?: ApiOptions) => Promise<unknown>;
+type TimersPanel = HTMLDetailsElement & { ready?: Promise<void> };
 const HOUR = 60 * 60 * 1000;
 export const TIMER_PRESETS = Object.freeze([
   { key: "postTimers.inHour", ms: HOUR },
   { key: "postTimers.inDay", ms: 24 * HOUR },
   { key: "postTimers.inWeek", ms: 7 * 24 * HOUR },
 ]);
-const NOTICE_KEYS = { close: "postTimers.closesOn", open: "postTimers.opensOn" };
-const KIND_KEYS = { close: "postTimers.kindClose", open: "postTimers.kindOpen" };
+const NOTICE_KEYS: Readonly<Record<TimerKind, string>> = { close: "postTimers.closesOn", open: "postTimers.opensOn" };
+const KIND_KEYS: Readonly<Record<TimerKind, string>> = { close: "postTimers.kindClose", open: "postTimers.kindOpen" };
 
-export const postTimersOn = (doc = globalThis.document) => siteModuleOptedIn(POST_TIMERS_MODULE, doc);
+export const postTimersOn = (doc: Document = globalThis.document): boolean => siteModuleOptedIn(POST_TIMERS_MODULE, doc);
 
 const ADMIN = "/api/admin/post-timers";
-const query = (postId, kind) => "?post=" + encodeURIComponent(String(postId)) + (kind ? "&kind=" + encodeURIComponent(kind) : "");
+const query = (postId: unknown, kind?: string): string => "?post=" + encodeURIComponent(String(postId)) + (kind ? "&kind=" + encodeURIComponent(kind) : "");
 
 // formatTimerTime(iso) -> the viewer's local date and time with the zone
 // name (the time could be ambiguous without it).
-export function formatTimerTime(iso, locale = undefined, timeZone = undefined) {
+export function formatTimerTime(
+  iso: string | number | Date,
+  locale: string | undefined = undefined,
+  timeZone: string | undefined = undefined,
+): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
   return new Intl.DateTimeFormat(locale, {
-    year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short", timeZone,
+    year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short",
+    ...(timeZone === undefined ? {} : { timeZone }),
   }).format(date);
 }
 
 // toLocalInput(date) -> "YYYY-MM-DDTHH:MM" for <input type="datetime-local">.
-export function toLocalInput(date) {
-  const pad = (n) => String(n).padStart(2, "0");
+export function toLocalInput(date: Date): string {
+  const pad = (n: number): string => String(n).padStart(2, "0");
   return date.getFullYear() + "-" + pad(date.getMonth() + 1) + "-" + pad(date.getDate()) +
     "T" + pad(date.getHours()) + ":" + pad(date.getMinutes());
 }
 
 // fromLocalInput(value) -> the UTC ISO string, or null for a bad value.
-export function fromLocalInput(value) {
+export function fromLocalInput(value: unknown): string | null {
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(String(value ?? ""))) return null;
-  const date = new Date(value);
+  const date = new Date(String(value));
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }
 
-const validTimers = (timers) => (Array.isArray(timers) ? timers : [])
-  .filter((timer) => TIMER_KINDS.includes(timer?.kind) && typeof timer?.at === "string");
+const isTimer = (timer: unknown): timer is PostTimer =>
+  (TIMER_KINDS as readonly unknown[]).includes(fieldOf(timer, "kind")) && typeof fieldOf(timer, "at") === "string";
+const validTimers = (timers: unknown): PostTimer[] => (Array.isArray(timers) ? timers : []).filter(isTimer);
+const errorText = (error: unknown): string => {
+  const message = fieldOf(error, "message");
+  return (typeof message === "string" && message) || t("permalinks.failed");
+};
 
 // createPostTimerNotices(document, timers) -> <p> notices, soonest first.
-export function createPostTimerNotices(document, timers) {
+export function createPostTimerNotices(document: Document, timers: unknown): HTMLParagraphElement[] {
   return validTimers(timers).map((timer) => {
     const note = document.createElement("p");
     note.className = "post-timer-note";
@@ -84,7 +97,12 @@ export function createPostTimerNotices(document, timers) {
   });
 }
 
-function node(document, tag, text, className) {
+function node<K extends keyof HTMLElementTagNameMap>(
+  document: Document,
+  tag: K,
+  text?: string,
+  className?: string,
+): HTMLElementTagNameMap[K] {
   const element = document.createElement(tag);
   if (className) element.className = className;
   if (text !== undefined) element.textContent = text;
@@ -93,8 +111,12 @@ function node(document, tag, text, className) {
 
 // createPostTimersPanel(document, postId, { request, now }) -> a <details>
 // panel for admins; it loads its own list. panel.ready settles after.
-export function createPostTimersPanel(document, postId, { request = api, now = () => Date.now() } = {}) {
-  const panel = node(document, "details", undefined, "post-timers");
+export function createPostTimersPanel(
+  document: Document,
+  postId: unknown,
+  { request = api, now = () => Date.now() }: { request?: TimerRequest; now?: () => number } = {},
+): TimersPanel {
+  const panel: TimersPanel = node(document, "details", undefined, "post-timers");
   panel.append(node(document, "summary", t("modules.label.postTimers")));
   const list = node(document, "ul", undefined, "post-timers-list");
   const kind = document.createElement("select");
@@ -125,9 +147,9 @@ export function createPostTimersPanel(document, postId, { request = api, now = (
   status.setAttribute("role", "status");
   panel.append(list, kindLabel, kind, whenLabel, when, presets, save, status);
 
-  async function refresh() {
+  async function refresh(): Promise<void> {
     const data = await request(ADMIN + query(postId));
-    const timers = validTimers(data?.timers);
+    const timers = validTimers(fieldOf(data, "timers"));
     if (!timers.length) {
       list.replaceChildren(node(document, "li", t("postTimers.none"), "muted"));
       return;
@@ -142,7 +164,7 @@ export function createPostTimersPanel(document, postId, { request = api, now = (
           await request(ADMIN + query(postId, timer.kind), { method: "DELETE" });
           status.textContent = t("postTimers.cancelled");
         } catch (error) {
-          status.textContent = error?.message || t("permalinks.failed");
+          status.textContent = errorText(error);
         }
         await refresh().catch(() => {});
       });
@@ -166,7 +188,7 @@ export function createPostTimersPanel(document, postId, { request = api, now = (
       when.value = "";
       await refresh();
     } catch (error) {
-      status.textContent = error?.message || t("permalinks.failed");
+      status.textContent = errorText(error);
     } finally {
       save.disabled = false;
     }
@@ -180,10 +202,15 @@ export function createPostTimersPanel(document, postId, { request = api, now = (
 
 // loadPostTimers(document, post, viewer, { request }) -> the nodes to show
 // under the post (notices, plus the admin panel), or [] when off/failed.
-export async function loadPostTimers(document, post, viewer, { request = api, enabled = postTimersOn(document) } = {}) {
+export async function loadPostTimers(
+  document: Document,
+  post: { id?: unknown; parent?: unknown } | null | undefined,
+  viewer: { role?: unknown } | null | undefined,
+  { request = api, enabled = postTimersOn(document) }: { request?: TimerRequest; enabled?: boolean } = {},
+): Promise<HTMLElement[]> {
   if (!enabled || !post || post.parent) return [];
   const data = await request("/api/post-timers" + query(post.id)).catch(() => null);
-  const nodes = createPostTimerNotices(document, data?.timers);
+  const nodes: HTMLElement[] = createPostTimerNotices(document, fieldOf(data, "timers"));
   if (viewer?.role === "owner" || viewer?.role === "admin") nodes.push(createPostTimersPanel(document, post.id, { request }));
   return nodes;
 }

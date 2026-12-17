@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Jump to the latest reply (wave 2026-11-21-9 F3): one button above a long
 // thread's replies. The target is looked up at click time, so it stays right
 // after "Load older replies" repaints the list. No request, no storage.
@@ -28,9 +27,12 @@ import { isThreadStarterReply } from "./thread-starter.ts";
 
 export const LATEST_JUMP_MIN_REPLIES = 3;
 
-const lastReplyCard = (list) => [...list.children].filter((node) => node.matches?.(".post-card")).at(-1) ?? null;
+// Compile-time narrowing only: the tests drive these with fake DOM nodes.
+const isPostCard = (node: Element): node is HTMLElement => Boolean(node.matches?.(".post-card"));
 
-export function createLatestReplyJump(document, replyList, replyCount) {
+const lastReplyCard = (list: Element): HTMLElement | null => [...list.children].filter(isPostCard).at(-1) ?? null;
+
+export function createLatestReplyJump(document: Document, replyList: Element | null | undefined, replyCount: number): HTMLButtonElement | null {
   if (!replyList || replyCount < LATEST_JUMP_MIN_REPLIES) return null;
   const button = document.createElement("button");
   button.type = "button";
@@ -47,7 +49,7 @@ export function createLatestReplyJump(document, replyList, replyCount) {
 // above, placed under a long thread's replies. It moves focus (and the view)
 // to the thread's opening post, so a reader at the bottom can re-read the
 // question without scrolling back up. No request, no storage.
-export function createFirstPostJump(document, rootCard, replyCount) {
+export function createFirstPostJump(document: Document, rootCard: HTMLElement | null | undefined, replyCount: number): HTMLButtonElement | null {
   if (!rootCard || replyCount < LATEST_JUMP_MIN_REPLIES) return null;
   const button = document.createElement("button");
   button.type = "button";
@@ -67,11 +69,11 @@ export function createFirstPostJump(document, rootCard, replyCount) {
 // no storage.
 const YOU_CHIP_SELECTOR = ".role-badge-you";
 
-const myLastReplyCard = (list) => [...list.children]
-  .filter((node) => node.matches?.(".post-card") && node.querySelector?.(YOU_CHIP_SELECTOR))
+const myLastReplyCard = (list: Element): HTMLElement | null => [...list.children]
+  .filter((node): node is HTMLElement => isPostCard(node) && Boolean(node.querySelector?.(YOU_CHIP_SELECTOR)))
   .at(-1) ?? null;
 
-export function createMyReplyJump(document, replyList, replies, viewerId) {
+export function createMyReplyJump(document: Document, replyList: Element | null | undefined, replies: unknown, viewerId: unknown): HTMLButtonElement | null {
   if (!replyList || !viewerId || !Array.isArray(replies)) return null;
   if (!replies.some((reply) => Number(reply?.author?.id) === Number(viewerId))) return null;
   const button = document.createElement("button");
@@ -93,29 +95,30 @@ export function createMyReplyJump(document, replyList, replies, viewerId) {
 // "Load older replies". No request, no storage.
 const STARTER_CHIP_CLASS = "role-badge-op";
 
-const hasOwnStarterChip = (card) => {
+const hasOwnStarterChip = (card: Element): boolean => {
   // The first .post-author in document order is the card's own header row;
   // a nested sub-reply's row comes later.
   const row = card.querySelector?.(".post-author");
-  return Boolean(row) && [...row.children].some((node) => node.matches?.("." + STARTER_CHIP_CLASS));
+  return row != null && [...row.children].some((node) => node.matches?.("." + STARTER_CHIP_CLASS));
 };
 
-const starterReplyCards = (list) => [...list.children]
-  .filter((node) => node.matches?.(".post-card") && hasOwnStarterChip(node));
+const starterReplyCards = (list: Element): HTMLElement[] => [...list.children]
+  .filter((node): node is HTMLElement => isPostCard(node) && hasOwnStarterChip(node));
 
-export function createNextAuthorReplyJump(document, replyList, replies, starterId) {
+export function createNextAuthorReplyJump(document: Document, replyList: Element | null | undefined, replies: unknown, starterId: unknown): HTMLButtonElement | null {
   if (!replyList || !Array.isArray(replies)) return null;
   if (!replies.some((reply) => isThreadStarterReply(reply, starterId))) return null;
   const button = document.createElement("button");
   button.type = "button";
   button.className = "button button-quiet author-reply-jump";
   button.textContent = t("post.nextAuthorReply");
-  let lastCard = null;
+  let lastCard: HTMLElement | null = null;
   button.addEventListener("click", (event) => {
     event.preventDefault?.();
     const cards = starterReplyCards(replyList);
     if (!cards.length) return;
-    const next = cards[cards.indexOf(lastCard) + 1] ?? cards[0];
+    const next = cards[(lastCard ? cards.indexOf(lastCard) : -1) + 1] ?? cards[0];
+    if (!next) return;
     lastCard = next;
     jumpToNode(next, { block: "center" });
   });

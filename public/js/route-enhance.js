@@ -27,11 +27,18 @@ import { prepareTooltips } from "./tooltips.js";
 import { currentLocale } from "./i18n.js";
 import { loadVendorScripts } from "./vendor-load.js";
 
-const quietly = (promise) => promise.catch(() => {});
+                                   
+                                                     
+                        
+                                                                                                           
+                       
+                                                                                    
 
-export function enhanceRoute(root, { win = globalThis } = {}) {
+const quietly =    (promise            )                    => promise.catch(() => {});
+
+export function enhanceRoute(root                               , { win = globalThis }                      = {})                     {
   prepareTooltips(root);
-  const jobs = [];
+  const jobs                     = [];
   if (sortableTables(root).length) {
     jobs.push(quietly(loadTablesort().then((Tablesort) => makeTablesSortable(root, { Tablesort }))));
   }
@@ -55,10 +62,13 @@ const COUNT_ATTRIBUTE = "data-count-up";
 const DONE_ATTRIBUTE = "data-counted";
 const COUNT_SECONDS = 1.2;
 
-export function countUpStats(root, { CountUp, win = globalThis, locale = currentLocale() } = {}) {
+export function countUpStats(
+  root                               ,
+  { CountUp, win = globalThis, locale = currentLocale() }                                                              = {},
+)       {
   if (typeof CountUp !== "function" || prefersReducedMotion(win)) return;
-  const format = (value) => Math.round(value).toLocaleString(locale);
-  root?.querySelectorAll?.("[" + COUNT_ATTRIBUTE + "]")?.forEach((node) => {
+  const format = (value        )         => Math.round(value).toLocaleString(locale);
+  root?.querySelectorAll?.             ("[" + COUNT_ATTRIBUTE + "]")?.forEach((node) => {
     if (node.hasAttribute(DONE_ATTRIBUTE)) return;
     const end = Number(node.getAttribute(COUNT_ATTRIBUTE));
     if (!Number.isFinite(end)) return;
@@ -80,14 +90,15 @@ export const TABLESORT_SOURCES = Object.freeze([
 ]);
 const SORTABLE_WIRED_ATTRIBUTE = "data-sortable";
 
-export const loadTablesort = () => loadVendorScripts(globalThis.document, TABLESORT_SOURCES, () => globalThis.Tablesort);
+export const loadTablesort = ()                         =>
+  loadVendorScripts(globalThis.document, TABLESORT_SOURCES, () => Reflect.get(globalThis, "Tablesort")                             ); // i18n-ignore (global name)
 
-export function sortableTables(root) {
+export function sortableTables(root                               )            {
   return [...(root?.querySelectorAll?.(SORTABLE_TABLE_SELECTOR) ?? [])]
     .filter((table) => !table.hasAttribute(SORTABLE_WIRED_ATTRIBUTE));
 }
 
-export function makeTablesSortable(root, { Tablesort }) {
+export function makeTablesSortable(root                               , { Tablesort }                              )       {
   for (const table of sortableTables(root)) {
     table.setAttribute(SORTABLE_WIRED_ATTRIBUTE, "");
     new Tablesort(table);
@@ -106,14 +117,16 @@ const MOTION_MS = 180;
 
 // The containers under `root` that get motion: reply lists, poll blocks and
 // the parent of the notification rows.
-export function motionTargets(root) {
-  const targets = new Set(root?.querySelectorAll?.(LIST_SELECTOR) ?? []);
-  const item = root?.querySelector?.(ITEM_PARENT_SELECTOR);
+export function motionTargets(root                               )                {
+  const targets = new Set             (root?.querySelectorAll?.             (LIST_SELECTOR) ?? []);
+  const item = root?.querySelector?.             (ITEM_PARENT_SELECTOR);
   if (item?.parentElement) targets.add(item.parentElement);
   return [...targets];
 }
 
-export function animateLists(root, { autoAnimate, win = globalThis } = {}) {
+export function animateLists(
+  root                               , { autoAnimate, win = globalThis }                                                 = {},
+)       {
   if (typeof autoAnimate !== "function" || prefersReducedMotion(win)) return;
   for (const target of motionTargets(root)) {
     if (target.hasAttribute(MOTION_WIRED_ATTRIBUTE)) continue;

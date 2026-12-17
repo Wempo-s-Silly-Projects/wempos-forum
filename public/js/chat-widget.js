@@ -38,12 +38,12 @@
 // panel shell, the tabs and the profile door; the Lobby tab, the thread list,
 // the conversation + composer, the GIF helpers and the shared state live in
 // the chat-widget-*.js modules beside it.
-import { api } from "./api.js";
+import { api, fieldOf } from "./api.js";
 import { createIcon } from "./icons.js";
 import { currentLocale, i18nReady, t } from "./i18n.js";
 import { formatRelative } from "./reltime.js";
 import { buildEffectsToggle, buildNewGroupForm, effectsEnabled } from "./dm-extras.js";
-import { el, ui } from "./chat-widget-state.js";
+import { el, isWidgetUser, ui } from "./chat-widget-state.js";
 import { buildLobby, paintLobbyLog, pollLobbySafely, seedLobby } from "./chat-widget-lobby.js";
 import {
   applyConversations, buildListFilter, buildNewChatForm, loadThreads, paintBadge, paintThreadList, refreshUnread,
@@ -56,14 +56,14 @@ const PANEL_POLL_MS = 5_000;
 const UNREAD_POLL_MS = 30_000;
 const LOBBY_POLL_MS = 15_000;
 
-let launcher = null;
-let panel = null;
-let panelTimer = null;
-let lobbyTimer = null;
+let launcher                           = null;
+let panel                        = null;
+let panelTimer                                        = null;
+let lobbyTimer                                        = null;
 
 // Locale-aware stamp (wave 2026-11-21-3); the keyed short forms below stay
 // only for runtimes without Intl.RelativeTimeFormat.
-export const relativeTime = (iso) => {
+export const relativeTime = (iso        )         => {
   const localized = formatRelative(iso, { locale: currentLocale() });
   if (localized !== null) return localized;
   const then = new Date(iso).getTime();
@@ -135,7 +135,7 @@ const togglePanel = () => {
 const openPanel = async () => {
   if (ui.open) return;
   ui.open = true;
-  launcher.setAttribute("aria-expanded", "true");
+  launcher?.setAttribute("aria-expanded", "true");
   panel = el("div", "chat-widget-panel");
   panel.setAttribute("role", "dialog");
   panel.setAttribute("aria-label", t("chat.title"));
@@ -175,11 +175,11 @@ const openPanel = async () => {
   ui.listSideEl = el("div", "chat-widget-list");
   ui.newChatFormEl = buildNewChatForm();
   const newGroupEl = buildNewGroupForm(
-    (groupId) => openThread({ kind: "group", id: groupId }).then(() => refreshUnread()),
+    (groupId         ) => openThread({ kind: "group", id: groupId }).then(() => refreshUnread()),
     showNewChatError,
   );
   ui.effectsOn = effectsEnabled();
-  const effectsEl = buildEffectsToggle((on) => {
+  const effectsEl = buildEffectsToggle((on         ) => {
     ui.effectsOn = on;
     paintConversation();
   });
@@ -200,7 +200,10 @@ const openPanel = async () => {
   // Session identity (mine rows, the staff delete arm) rides one probe per
   // open; a failure just drops the perks, never the stream.
   ui.widgetUser = await api("/api/session")
-    .then((data) => (data?.user ? data.user : null))
+    .then((data) => {
+      const user = fieldOf(data, "user");
+      return isWidgetUser(user) ? user : null;
+    })
     .catch(() => null);
   // The seeded Lobby history paints here, once identity is known (mine rows,
   // the staff delete arm); the poll below only appends past lobbyLastId.
@@ -230,13 +233,13 @@ const openPanel = async () => {
 
 const closePanel = () => {
   ui.open = false;
-  launcher.setAttribute("aria-expanded", "false");
-  clearInterval(panelTimer);
+  launcher?.setAttribute("aria-expanded", "false");
+  if (panelTimer !== null) clearInterval(panelTimer);
   panelTimer = null;
-  clearInterval(lobbyTimer);
+  if (lobbyTimer !== null) clearInterval(lobbyTimer);
   lobbyTimer = null;
-  const focusWasInside = panel.contains(document.activeElement);
-  panel.remove();
+  const focusWasInside = panel?.contains(document.activeElement) ?? false;
+  panel?.remove();
   if (focusWasInside && launcher) launcher.focus();
   panel = null;
   ui.threadListEl = null;
@@ -261,7 +264,7 @@ const closePanel = () => {
 // The tab switcher: the Lobby stream and the DMs pair are mutually exclusive
 // surfaces inside the panel; the DM rail's own inner state (list vs the open
 // conversation) survives the round trip.
-const showTab = (nextTab) => {
+const showTab = (nextTab        )       => {
   if (nextTab !== "lobby" && nextTab !== "dms") return;
   if (nextTab === "lobby" && !ui.lobbyAvailable) return;
   if (!panel) return;
@@ -280,7 +283,7 @@ const showTab = (nextTab) => {
 // succeeded (idempotent — a signed-out visitor stays inert and the door is
 // a no-op), opens the panel if it is closed, lands the conversation on the
 // returned thread id, and gives the list its row before doing so.
-export const openChatThread = async (threadId) => {
+export const openChatThread = async (threadId         )                => {
   if (!launcher) await boot();
   if (!launcher) return;
   if (!ui.open) await openPanel();
@@ -290,7 +293,7 @@ export const openChatThread = async (threadId) => {
     applyConversations(await loadThreads());
     paintBadge();
   } catch { /* openThread still reads the ui.conversation itself */ }
-  const known = ui.threads.find((row) => row.id === threadId);
+  const known = ui.threads.find((row) => fieldOf(row, "id") === threadId);
   await openThread(known || { id: threadId, kind: "dm" });
 };
 

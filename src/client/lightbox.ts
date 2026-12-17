@@ -18,10 +18,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 import { prefersReducedMotion } from "./focus-utils.ts";
 import { t } from "./i18n.ts";
 import { GIF_MIME, stillGifToggle } from "./still-gif.ts";
+import type { Screenfull } from "./vendor/screenfull.js";
 
 // Image viewer (wave 2026-11-21-21 F1): the native #attachment-lightbox
 // dialog grows a close button, previous/next buttons, an "Image 2 of 3"
@@ -41,12 +41,30 @@ import { GIF_MIME, stillGifToggle } from "./still-gif.ts";
 
 const STRIP_SELECTOR = ".post-attachments";
 const THUMB_SELECTOR = ".attachment-expand";
-const controllers = new WeakMap();
+interface Controls {
+  close: HTMLButtonElement;
+  size: HTMLButtonElement;
+  previous: HTMLButtonElement;
+  next: HTMLButtonElement;
+  counter: HTMLParagraphElement;
+}
+
+interface GifView {
+  clear: () => void;
+  show: (source: HTMLImageElement) => void;
+  isMedia: (node: EventTarget | null) => boolean;
+}
+
+interface Controller {
+  open: (button: HTMLElement) => void;
+}
+
+const controllers = new WeakMap<HTMLDialogElement, Controller>();
 
 // New index for a navigation key, or null when the key is not ours. Ends
 // clamp rather than wrap so the counter never jumps from last to first.
 // Right-to-left pages mirror the arrows (ArrowLeft moves forward).
-export function stepIndex(index, total, key, rtl = false) {
+export function stepIndex(index: number, total: number, key: string, rtl = false): number | null {
   if (total < 2) return null;
   const forward = rtl ? "ArrowLeft" : "ArrowRight";
   const backward = rtl ? "ArrowRight" : "ArrowLeft";
@@ -58,15 +76,15 @@ export function stepIndex(index, total, key, rtl = false) {
 }
 
 // The thumbnails that share the clicked button's strip, in page order.
-export function stripThumbs(button) {
+export function stripThumbs(button: HTMLElement | null | undefined): HTMLElement[] {
   const strip = button?.closest?.(STRIP_SELECTOR);
   if (!strip) return button ? [button] : [];
-  return [...strip.querySelectorAll(THUMB_SELECTOR)];
+  return [...strip.querySelectorAll<HTMLElement>(THUMB_SELECTOR)];
 }
 
-const hasImage = (thumb) => Boolean(thumb?.querySelector?.("img"));
+const hasImage = (thumb: HTMLElement | undefined): boolean => Boolean(thumb?.querySelector?.("img"));
 
-const iconlessButton = (document, className, label, text) => {
+const iconlessButton = (document: Document, className: string, label: string, text: string): HTMLButtonElement => {
   const button = document.createElement("button");
   button.type = "button";
   button.className = className;
@@ -75,7 +93,7 @@ const iconlessButton = (document, className, label, text) => {
   return button;
 };
 
-function buildControls(dialog, document) {
+function buildControls(dialog: HTMLDialogElement, document: Document): Controls {
   const close = iconlessButton(document, "lightbox-close", t("common.close"), "×");
   const previous = iconlessButton(document, "lightbox-step lightbox-previous", t("lightbox.previous"), "‹");
   const next = iconlessButton(document, "lightbox-step lightbox-next", t("lightbox.next"), "›");
@@ -95,19 +113,21 @@ function buildControls(dialog, document) {
 // a fresh <img> mounted beside the shared viewer image, plus chat's
 // play/pause badge. A fresh image per GIF (its src dropped on teardown) means
 // a late load never paints a frame over the next image shown.
-function createGifView(dialog, document, image) {
-  const view = { gif: null, toggle: null };
+const hasClassList = (node: unknown): node is Element => typeof node === "object" && node !== null && "classList" in node;
+
+function createGifView(dialog: HTMLDialogElement, document: Document, image: HTMLImageElement | null): GifView {
+  const view: { gif: HTMLImageElement | null; toggle: HTMLButtonElement | null } = { gif: null, toggle: null };
   const clear = () => {
     if (!view.gif) return;
     view.gif.removeAttribute("src");
     dialog.querySelectorAll(".lightbox-still").forEach((still) => still.remove());
     view.gif.remove();
-    view.toggle.remove();
+    view.toggle?.remove();
     view.gif = null;
     view.toggle = null;
-    image.hidden = false;
+    if (image) image.hidden = false;
   };
-  const show = (source) => {
+  const show = (source: HTMLImageElement): void => {
     if (source.dataset?.mime !== GIF_MIME || !prefersReducedMotion()) return;
     const gif = document.createElement("img");
     gif.className = "lightbox-gif";
@@ -124,24 +144,25 @@ function createGifView(dialog, document, image) {
     dialog.append(toggle);
     view.gif = gif;
     view.toggle = toggle;
-    image.hidden = true;
+    if (image) image.hidden = true;
   };
-  const isMedia = (node) => Boolean(node) && (node === view.gif || node.classList?.contains("lightbox-still") === true);
+  const isMedia = (node: EventTarget | null): boolean => Boolean(node)
+    && (node === view.gif || (hasClassList(node) && node.classList?.contains("lightbox-still") === true));
   return { clear, show, isMedia };
 }
 
-function createController(dialog, document) {
+function createController(dialog: HTMLDialogElement, document: Document): Controller {
   const image = dialog.querySelector("img");
   const controls = buildControls(dialog, document);
   const gifView = createGifView(dialog, document, image);
-  const view = { thumbs: [], index: 0 };
+  const view: { thumbs: HTMLElement[]; index: number } = { thumbs: [], index: 0 };
   const isRtl = () => document.documentElement?.dir === "rtl";
-  const setActualSize = (actual) => {
+  const setActualSize = (actual: boolean): void => {
     dialog.dataset.size = actual ? "actual" : "fit";
     controls.size.setAttribute("aria-pressed", actual ? "true" : "false");
   };
 
-  const show = (index) => {
+  const show = (index: number): void => {
     const thumb = view.thumbs[index];
     const source = thumb?.querySelector("img");
     if (!source || !image) return;
@@ -162,8 +183,9 @@ function createController(dialog, document) {
   // Wave 22 a11y: reaching an end disables the step button that has focus;
   // a disabled control drops focus out of the dialog, so hand it to the
   // opposite step button instead.
-  const keepStepFocus = (from) => {
-    if (from !== controls.previous && from !== controls.next) return;
+  const keepStepFocus = (target: EventTarget | null): void => {
+    const from = target === controls.previous ? controls.previous : target === controls.next ? controls.next : null;
+    if (!from) return;
     if (!from.disabled) return;
     const other = from === controls.next ? controls.previous : controls.next;
     (other.disabled || other.hidden ? controls.close : other).focus();
@@ -205,7 +227,7 @@ function createController(dialog, document) {
   });
 
   return {
-    open(button) {
+    open(button: HTMLElement): void {
       // Wave 24: a thumbnail with no <img> is skipped, and clicking one never
       // reopens the viewer on the previously shown image.
       const thumbs = stripThumbs(button).filter(hasImage);
@@ -222,7 +244,9 @@ function createController(dialog, document) {
   };
 }
 
-export function openLightbox(dialog, button, document = globalThis.document) {
+export function openLightbox(
+  dialog: HTMLDialogElement | null | undefined, button: HTMLElement | null | undefined, document: Document = globalThis.document,
+): void {
   if (!dialog || !button) return;
   let controller = controllers.get(dialog);
   if (!controller) {
@@ -241,20 +265,22 @@ export function openLightbox(dialog, button, document = globalThis.document) {
 // the viewer leaves full screen. Nothing is stored or fetched beyond the
 // one same-origin module.
 
-const loadScreenfull = async () => (await import("./vendor/screenfull.js")).default;
+const loadScreenfull = async (): Promise<Screenfull> => (await import("./vendor/screenfull.js")).default;
 
-function paint(button, active) {
+function paint(button: HTMLElement, active: boolean): void {
   const label = t(active ? "embed.player.exitFullscreen" : "embed.player.enterFullscreen");
   button.setAttribute("aria-pressed", active ? "true" : "false");
   button.setAttribute("aria-label", label);
   button.textContent = label;
 }
 
-export function attachFullscreenToggle(dialog, button, load = loadScreenfull) {
-  let screenfull = null;
-  const isOurs = () => Boolean(screenfull?.isFullscreen) && screenfull.element === dialog;
+export function attachFullscreenToggle(
+  dialog: HTMLElement, button: HTMLElement, load: () => Promise<Screenfull | null | undefined> = loadScreenfull,
+): void {
+  let screenfull: Screenfull | null = null;
+  const isOurs = (): boolean => screenfull !== null && Boolean(screenfull.isFullscreen) && screenfull.element === dialog;
   paint(button, false);
-  const ready = async () => {
+  const ready = async (): Promise<Screenfull | null> => {
     if (screenfull) return screenfull;
     const library = await load();
     if (!library?.isEnabled) return null;
@@ -263,7 +289,7 @@ export function attachFullscreenToggle(dialog, button, load = loadScreenfull) {
     return screenfull;
   };
   button.addEventListener("click", async () => {
-    let library;
+    let library: Screenfull | null;
     try {
       library = await ready();
     } catch {
@@ -281,7 +307,7 @@ export function attachFullscreenToggle(dialog, button, load = loadScreenfull) {
     }
   });
   dialog.addEventListener("close", () => {
-    if (isOurs()) screenfull.exit().catch(() => {});
+    if (isOurs()) screenfull?.exit().catch(() => {});
     paint(button, false);
   });
 }

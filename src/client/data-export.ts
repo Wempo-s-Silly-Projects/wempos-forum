@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Download my data (v4.23): the account settings' "Your data" panel. The
 // export is fetched only when the member presses the button (privacy law:
 // network actions are explicit, never on render), through the one api()
@@ -32,6 +31,21 @@
 // client-zip loads lazily, only when the member asks for the download.
 import { t } from "./i18n.ts";
 import { API_BATCH_CONCURRENCY, createLimit } from "./request-retry.ts";
+import { fieldOf } from "./api.ts";
+import type { ApiOptions } from "./api.ts";
+import type { ZipInput } from "./vendor/client-zip.js";
+
+type ExportApi = (path: string, options?: ApiOptions) => Promise<unknown>;
+type ZipMaker = (files: ZipInput[]) => { blob(): Promise<Blob> };
+interface JsonFile { name: string; input: string }
+export interface ImagePlanItem { path: string; name: string }
+export interface DownloadOptions {
+  api: ExportApi;
+  doc?: Document;
+  urls?: Pick<typeof URL, "createObjectURL" | "revokeObjectURL">;
+  schedule?: (fn: () => void) => unknown;
+  zip?: ZipMaker;
+}
 
 export const EXPORT_PATH = "/api/me/export";
 export const EXPORT_FILE_NAME = "wempos-forum-data.zip";
@@ -39,58 +53,70 @@ export const EXPORT_FILE_NAME = "wempos-forum-data.zip";
 // period before revoking keeps the download from racing the cleanup.
 const REVOKE_DELAY_MS = 1000;
 const UPLOAD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const IMAGE_EXTENSIONS = { "image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp", "image/gif": ".gif" };
+const IMAGE_EXTENSIONS: Readonly<Record<string, string>> = { "image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp", "image/gif": ".gif" };
 const FALLBACK_EXTENSION = ".img";
 
-const jsonFile = (name, value) => ({ name, input: JSON.stringify(value ?? null, null, 2) });
-const isRoot = (post) => post?.parentId === null || post?.parentId === undefined;
+const jsonFile = (name: string, value: unknown): JsonFile => ({ name, input: JSON.stringify(value ?? null, null, 2) });
+const isRoot = (post: unknown): boolean => {
+  const parentId = fieldOf(post, "parentId");
+  return parentId === null || parentId === undefined;
+};
 
 // The ZIP's JSON files: everything in data.json, plus easy-to-read splits.
-export function exportJsonFiles(data) {
-  const posts = Array.isArray(data?.posts) ? data.posts : [];
+export function exportJsonFiles(data: unknown): JsonFile[] {
+  const rawPosts = fieldOf(data, "posts");
+  const posts: unknown[] = Array.isArray(rawPosts) ? rawPosts : [];
+  const directMessages = fieldOf(data, "directMessages");
   return [
     jsonFile("data.json", data),
-    jsonFile("profile.json", { profile: data?.profile ?? null, settings: data?.settings ?? null }),
+    jsonFile("profile.json", { profile: fieldOf(data, "profile") ?? null, settings: fieldOf(data, "settings") ?? null }),
     jsonFile("posts.json", posts.filter(isRoot)),
     jsonFile("replies.json", posts.filter((post) => !isRoot(post))),
-    jsonFile("direct-messages.json", Array.isArray(data?.directMessages) ? data.directMessages : []),
+    jsonFile("direct-messages.json", Array.isArray(directMessages) ? directMessages : []),
   ];
 }
 
 // Which images to fetch: only well-formed upload ids from the member's own
 // list, and their own avatar when they have one. Nothing else is requested.
-export function exportImagePlan(data) {
-  const plan = [];
-  const uploads = Array.isArray(data?.uploads) ? data.uploads : [];
+export function exportImagePlan(data: unknown): ImagePlanItem[] {
+  const plan: ImagePlanItem[] = [];
+  const rawUploads = fieldOf(data, "uploads");
+  const uploads: unknown[] = Array.isArray(rawUploads) ? rawUploads : [];
   for (const upload of uploads) {
-    if (typeof upload?.id !== "string" || !UPLOAD_ID.test(upload.id)) continue;
-    const extension = IMAGE_EXTENSIONS[upload.mime] ?? FALLBACK_EXTENSION;
-    plan.push({ path: `/api/attachments/${upload.id}`, name: `images/uploads/${upload.id}${extension}` });
+    const id = fieldOf(upload, "id");
+    if (typeof id !== "string" || !UPLOAD_ID.test(id)) continue;
+    const extension = IMAGE_EXTENSIONS[String(fieldOf(upload, "mime"))] ?? FALLBACK_EXTENSION;
+    plan.push({ path: `/api/attachments/${id}`, name: `images/uploads/${id}${extension}` });
   }
-  const profile = data?.profile;
-  const hasAvatar = typeof profile?.avatarStatus === "string" && profile.avatarStatus !== "";
-  if (Number.isSafeInteger(profile?.id) && profile.id > 0 && hasAvatar) {
-    plan.push({ path: `/api/avatars/${profile.id}`, name: "images/avatar" });
+  const profile = fieldOf(data, "profile");
+  const avatarStatus = fieldOf(profile, "avatarStatus");
+  const hasAvatar = typeof avatarStatus === "string" && avatarStatus !== "";
+  const profileId = fieldOf(profile, "id");
+  if (typeof profileId === "number" && Number.isSafeInteger(profileId) && profileId > 0 && hasAvatar) {
+    plan.push({ path: `/api/avatars/${profileId}`, name: "images/avatar" });
   }
   return plan;
 }
 
-const withExtension = (name, blob) =>
-  (/\.[a-z]+$/.test(name) ? name : name + (IMAGE_EXTENSIONS[blob?.type] ?? FALLBACK_EXTENSION));
+const withExtension = (name: string, blob: Blob | null | undefined): string =>
+  (/\.[a-z]+$/.test(name) ? name : name + (IMAGE_EXTENSIONS[String(blob?.type)] ?? FALLBACK_EXTENSION));
 
-async function fetchImages(api, plan) {
+async function fetchImages(
+  api: ExportApi, plan: readonly ImagePlanItem[],
+): Promise<{ files: { name: string; input: Blob }[]; missing: number }> {
   const limit = createLimit(API_BATCH_CONCURRENCY);
   const results = await Promise.allSettled(plan.map((item) => limit(() => api(item.path, { as: "blob" }))));
-  const files = [];
+  const files: { name: string; input: Blob }[] = [];
   results.forEach((result, index) => {
-    if (result.status === "fulfilled" && result.value instanceof Blob) {
-      files.push({ name: withExtension(plan[index].name, result.value), input: result.value });
+    const item = plan[index];
+    if (item && result.status === "fulfilled" && result.value instanceof Blob) {
+      files.push({ name: withExtension(item.name, result.value), input: result.value });
     }
   });
   return { files, missing: plan.length - files.length };
 }
 
-export function createDataExportPanel(doc) {
+export function createDataExportPanel(doc: Document): HTMLElement {
   const panel = doc.createElement("section");
   panel.className = "panel data-export-panel";
   const heading = doc.createElement("h2");
@@ -117,10 +143,10 @@ export async function downloadMyData({
   api,
   doc = document,
   urls = URL,
-  schedule = (fn) => setTimeout(fn, REVOKE_DELAY_MS),
+  schedule = (fn: () => void) => setTimeout(fn, REVOKE_DELAY_MS),
   zip,
-}) {
-  const makeZip = zip ?? (await import("./vendor/client-zip.js")).downloadZip;
+}: DownloadOptions): Promise<{ missingImages: number }> {
+  const makeZip: ZipMaker = zip ?? (await import("./vendor/client-zip.js")).downloadZip;
   const data = await api(EXPORT_PATH);
   const images = await fetchImages(api, exportImagePlan(data));
   const blob = await makeZip([...exportJsonFiles(data), ...images.files]).blob();

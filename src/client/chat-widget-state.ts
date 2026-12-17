@@ -24,42 +24,93 @@
 // a `let` cannot be re-exported — plus the tiny DOM helpers they share.
 import { NO_NEW_MARKER } from "./chat-new-divider.ts";
 
+// One row of the DM list (GET /api/dm/threads): a 1:1 thread or a group.
+export interface ChatRow {
+  id?: unknown;
+  kind?: unknown;
+  unread?: unknown;
+  lastMessageAt?: unknown;
+  lastMessagePreview?: unknown;
+  other?: { username?: unknown; role?: unknown } | null;
+  name?: unknown;
+  members?: unknown;
+}
+
+/** One DM message (GET /api/dm/threads/:id, api/chat.ts dmMessageShape). */
+export interface ChatMessage {
+  id: number | string;
+  body?: string;
+  authorId?: unknown;
+  authorUsername?: string;
+  mine?: boolean;
+  createdAt: string;
+  reactions?: { mine?: string | null; like?: unknown; dislike?: unknown } | null;
+  /** Not sent by the API today; buildAvatar falls back to "?". */
+  username?: unknown;
+  role?: unknown;
+}
+/** GET /api/dm/threads/:id or /api/dm/groups/:id. */
+export interface ConversationReply {
+  id?: unknown;
+  messages?: ChatMessage[] | null;
+  unread?: unknown;
+  other?: { username?: string } | null;
+  name?: unknown;
+  members?: unknown;
+  canManage?: unknown;
+}
+/** The open conversation: the reply, its messages (newest first) and kind. */
+export interface OpenConversation extends ConversationReply {
+  kind: "dm" | "group";
+  messages: ChatMessage[];
+}
+
 export interface ChatUi {
   badge: HTMLElement | null;
   threadListEl: HTMLElement | null;
   conversationEl: HTMLElement | null;
-  threads: unknown[];
-  groups: unknown[];
-  groupsCursor: unknown;
-  olderGroups: unknown[];
-  olderGroupsCursor: unknown;
-  dmUnread: unknown;
+  threads: ChatRow[];
+  groups: ChatRow[];
+  groupsCursor: string | null;
+  olderGroups: ChatRow[];
+  olderGroupsCursor: string | null;
+  dmUnread: number | null;
   listFilter: string;
   listUnreadOnly: boolean;
   filterStatusEl: HTMLElement | null;
-  activeThread: unknown;
-  conversation: unknown;
+  activeThread: ConversationRef | null;
+  conversation: OpenConversation | null;
   open: boolean;
-  composerEl: HTMLElement | null;
-  sendButton: HTMLElement | null;
+  composerEl: HTMLTextAreaElement | null;
+  sendButton: HTMLButtonElement | null;
   newChatFormEl: HTMLElement | null;
   listSideEl: HTMLElement | null;
   lobbyEl: HTMLElement | null;
   lobbyOnlineEl: HTMLElement | null;
   lobbyMessagesEl: HTMLElement | null;
   lobbyAvailable: boolean;
-  lobbyLog: unknown[];
+  lobbyLog: LobbyMessage[];
   lobbyLastId: number;
-  widgetUser: unknown;
+  widgetUser: WidgetUser | null;
   gifLibrary: unknown;
-  dmGifPicker: unknown;
+  dmGifPicker: { toggle: HTMLButtonElement; grid: HTMLDivElement } | null;
   effectsOn: boolean;
   lastPainted: { key: string | null; maxId: number };
-  newSince: unknown;
-  chatSearch: unknown;
-  searchHit: unknown;
+  newSince: { key: string | null; id: unknown; count: number };
+  chatSearch: { key: string; node: HTMLElement } | null;
+  searchHit: { key: string; id: unknown } | null;
 }
 interface ConversationRef { kind?: unknown; id?: unknown }
+/** The signed-in member as GET /api/session reports them. */
+export interface WidgetUser { id?: unknown; role?: string; username?: string }
+export const isWidgetUser = (value: unknown): value is WidgetUser => typeof value === "object" && value !== null;
+/** One Lobby room message (GET/POST /api/chat). */
+export interface LobbyMessage {
+  id: number | string;
+  body: string;
+  createdAt: string;
+  author: { id?: unknown; username: string; role?: string };
+}
 
 export const ui: ChatUi = {
   badge: null,

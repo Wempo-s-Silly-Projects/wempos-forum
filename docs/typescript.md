@@ -13,9 +13,16 @@ phase lands on `main` (beta) by itself and the tests stay green the whole way.
 - **Import with the real extension.** Write `import { x } from "./db.ts"`, not
   `./db.js`, because Node loads the file that's named.
 - **`pnpm typecheck`** runs `wrangler types --check` (is
-  `worker-configuration.d.ts` still in step with `wrangler.toml`?) and then
-  `tsc` (TypeScript 7, the native compiler) in strict mode with no emit. CI runs
-  it in the Linting workflow, and `pnpm check` runs it too.
+  `worker-configuration.d.ts` still in step with `wrangler.toml`?), then
+  `tsc -b tsconfig.client.json` (checks the browser code and writes its
+  declarations to the git-ignored `.tsbuild/`), then `tsc -p .` for the Worker
+  (TypeScript 7, the native compiler, strict). CI runs it in the Linting
+  workflow, and `pnpm check` runs it too.
+- **The Worker shares a few browser modules** (router, site-settings,
+  markdown, reaction-set, top-menu, translate-languages, featured-link-url).
+  It imports them from `src/client/*.ts`, and `tsconfig.json` references the
+  client project, so tsc reads their declarations instead of re-checking DOM
+  code without the DOM types. Wrangler's esbuild bundles the `.ts` source.
 - **Changed a binding in `wrangler.toml`?** Run `pnpm types:worker` and commit
   the regenerated `worker-configuration.d.ts`.
 - **Added a secret, or a var that isn't in `wrangler.toml`?** The generated
@@ -48,10 +55,10 @@ phase lands on `main` (beta) by itself and the tests stay green the whole way.
    `polyfill-loader.js`) stay hand-written in `public/js/`, like `sw.js`.
    **The output is committed**, not built on deploy: Workers Builds (prod,
    beta, previews) and the `release` branch ship `public/js` as it is, with no
-   build step, and tests and the Worker keep importing it. So: edit
+   build step, and tests keep importing it. So: edit
    `src/client`, run `pnpm build:client`, commit both. Backports to `release`
    cherry-pick the built `.js`, never the `.ts`.
-5. **Browser typing:** phase 4 moved every browser file over with
+5. **Browser typing (done):** phase 4 moved every browser file over with
    `// @ts-nocheck` (its own list, `tests/typescript-nocheck-client.json`,
    checked with `tsconfig.client.json`: DOM types, no Node); burn it down like
    the server's.

@@ -18,24 +18,30 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Invite codes on the Site settings page (Discourse-parity E2): under the
 // invite_only row, staff make a code (uses, days), see the live ones and
 // revoke them. A new code is shown once, as plain text and a /signin link;
 // only its hash is kept (api/invite-codes.ts). Everything is textContent.
-import { api } from "../api.ts";
+import { api, fieldOf } from "../api.ts";
+import type { ApiOptions } from "../api.ts";
 import { t } from "../i18n.ts";
 
 const PATH = "/api/admin/invite-codes";
 
-function node(document, tag, value, className) {
+interface InviteCode { id: number | string; left: number; expiresAt: string | number; by?: string | null }
+interface InviteCodesPanel extends HTMLDivElement { ready?: Promise<void> }
+type InviteRequest = (path: string, options?: ApiOptions) => Promise<unknown>;
+
+function node<K extends keyof HTMLElementTagNameMap>(
+  document: Document, tag: K, value?: string, className?: string,
+): HTMLElementTagNameMap[K] {
   const element = document.createElement(tag);
   if (className) element.className = className;
   if (value !== undefined) element.textContent = value;
   return element;
 }
 
-function numberField(document, label, max) {
+function numberField(document: Document, label: string, max: number): { wrap: HTMLLabelElement; input: HTMLInputElement } {
   const wrap = node(document, "label", undefined, "invite-codes-field");
   const input = document.createElement("input");
   Object.assign(input, { type: "number", min: "1", max: String(max), step: "1", value: "1" });
@@ -44,8 +50,10 @@ function numberField(document, label, max) {
 }
 
 // createInviteCodesPanel(document, request) -> the panel; it loads itself.
-export function createInviteCodesPanel(document, request = api, origin = globalThis.location?.origin || "") {
-  const panel = node(document, "div", undefined, "invite-codes");
+export function createInviteCodesPanel(
+  document: Document, request: InviteRequest = api, origin: string = globalThis.location?.origin || "",
+): InviteCodesPanel {
+  const panel: InviteCodesPanel = node(document, "div", undefined, "invite-codes");
   panel.append(node(document, "h4", t("inviteCodes.title")));
   const uses = numberField(document, t("inviteCodes.uses"), 50);
   const days = numberField(document, t("inviteCodes.days"), 30);
@@ -58,9 +66,10 @@ export function createInviteCodesPanel(document, request = api, origin = globalT
   form.append(uses.wrap, days.wrap, make);
   panel.append(form, fresh, list);
 
-  async function refresh() {
+  async function refresh(): Promise<void> {
     const data = await request(PATH);
-    const codes = Array.isArray(data?.codes) ? data.codes : [];
+    const raw = fieldOf(data, "codes");
+    const codes: InviteCode[] = Array.isArray(raw) ? raw : [];
     if (!codes.length) {
       list.replaceChildren(node(document, "li", t("inviteCodes.none"), "muted"));
       return;
@@ -74,10 +83,10 @@ export function createInviteCodesPanel(document, request = api, origin = globalT
       if (code.by) item.append(" ", node(document, "span", "@" + code.by, "muted"));
       const revoke = node(document, "button", t("inviteCodes.revoke"), "button-link");
       revoke.type = "button";
-      revoke.dataset.codeId = code.id;
+      revoke.dataset.codeId = String(code.id);
       revoke.addEventListener("click", async () => {
         revoke.disabled = true;
-        await request(PATH + "/" + code.id, { method: "DELETE" });
+        await request(PATH + "/" + String(code.id), { method: "DELETE" });
         await refresh();
       });
       item.append(revoke);
@@ -91,8 +100,9 @@ export function createInviteCodesPanel(document, request = api, origin = globalT
       const made = await request(PATH, {
         method: "POST", body: { uses: Number(uses.input.value), days: Number(days.input.value) },
       });
-      if (made?.code) {
-        fresh.textContent = t("inviteCodes.created", { code: made.code, link: origin + "/signin?invite=" + made.code });
+      const code = fieldOf(made, "code");
+      if (code) {
+        fresh.textContent = t("inviteCodes.created", { code, link: origin + "/signin?invite=" + String(code) });
       }
       await refresh();
     } finally {

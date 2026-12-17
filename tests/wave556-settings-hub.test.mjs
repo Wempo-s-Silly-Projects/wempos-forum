@@ -282,7 +282,7 @@ test("the hub is wired: route renderer, page title, home link, grouped settings"
   assert.match(app, /settings: \(\) => renderSettingsRoute\(context, version\)/);
   assert.match(app, /settings: t\("settings\.title"\)/);
   const feed = read("public/js/routes/feed.js");
-  assert.match(feed, /async function renderSettingsRoute\(context, version\)/);
+  assert.match(feed, /async function renderSettingsRoute\(context\s*, version\s*\)/);
   assert.match(feed, /createSettingsSignIn\(document, FORUM_SIGN_IN_PATH\)/);
   assert.match(feed, /buildSettingsHub\(document, account, panels\)/);
   assert.match(feed, /createSettingsTabs\(document, groups, \{/);

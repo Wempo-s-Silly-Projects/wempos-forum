@@ -20,7 +20,7 @@
 
 import { t, currentLocale } from "./i18n.js";
 import { formatRelative } from "./reltime.js";
-import { clearDraft, draftStorage } from "./drafts.js";
+import { clearDraft, draftStorage,                   } from "./drafts.js";
 
 // Wave 31: a composer that restored an unsent draft says so — "Restored your
 // unsent draft (saved 5m ago)." — with a Discard draft button. Discard asks
@@ -33,7 +33,7 @@ import { clearDraft, draftStorage } from "./drafts.js";
                                            
                                                                                                          
                            
-                    
+                                            
                                  
                          
  

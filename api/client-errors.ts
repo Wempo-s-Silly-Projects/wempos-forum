@@ -18,14 +18,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Anonymous browser exception reporting. The browser sends a bounded message
 // and stack so this Worker can fingerprint it, but only a daily aggregate is
 // retained: route name, error category, one-way fingerprint and count.
 import { assertSameOrigin, requireStaff } from "./core/auth.ts";
 import { json, rateLimit, readLimitedBody } from "./core/http.ts";
 import { utcDay } from "./analytics.ts";
-import { ROUTE_NAMES } from "../public/js/router.js";
+import { ROUTE_NAMES } from "../src/client/router.ts";
 
 const ROUTES = new Set(ROUTE_NAMES.filter((name) => name !== "not-found"));
 const KINDS = new Set(["route-render", "window-error", "unhandled-rejection"]);
@@ -33,14 +32,14 @@ const MAX_BODY_BYTES = 4096;
 const RETENTION_DAYS = 90;
 const RETENTION_DELETE_LIMIT = 5000;
 const CONTENT_TYPES = ["application/json", "text/plain"];
-const plainObject = (value) => value !== null && typeof value === "object" &&
+const plainObject = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" &&
   Object.getPrototypeOf(value) === Object.prototype;
 
-async function readBody(request) {
+async function readBody(request: Request) {
   const type = (request.headers.get("Content-Type") || "").toLowerCase();
   if (!CONTENT_TYPES.some((allowed) => type.startsWith(allowed))) return null;
   try {
-    return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(
+    return JSON.parse(new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(
       await readLimitedBody(request, MAX_BODY_BYTES),
     ));
   } catch {
@@ -48,14 +47,17 @@ async function readBody(request) {
   }
 }
 
-function stripControlCharacters(value) {
+function stripControlCharacters(value: string): string {
   return Array.from(value, (character) => {
-    const code = character.codePointAt(0);
+    const code = character.codePointAt(0) ?? 0;
     return code <= 0x1f || code === 0x7f ? " " : character;
   }).join("");
 }
 
-export function validateClientError(body) {
+// What one browser report becomes once checked (stack and message cleaned).
+export interface ClientError { route: string; kind: string; message: string; stack: string }
+
+export function validateClientError(body: unknown): ClientError | null {
   if (!plainObject(body) ||
       Object.keys(body).sort().join(",") !== "build,kind,message,route,stack") return null;
   if (typeof body.route !== "string" || !ROUTES.has(body.route) ||
@@ -71,7 +73,7 @@ export function validateClientError(body) {
   };
 }
 
-async function fingerprint(message, stack) {
+async function fingerprint(message: string, stack: string): Promise<string> {
   const source = new TextEncoder().encode(message.slice(0, 300) + "\n" + stack.slice(0, 1200));
   const digest = await crypto.subtle.digest("SHA-256", source);
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -82,7 +84,7 @@ const noContent = () => new Response(null, {
   headers: { "Cache-Control": "no-store" },
 });
 
-async function receiveClientError(request, env) {
+async function receiveClientError(request: Request, env: Env) {
   try {
     assertSameOrigin(request);
     await rateLimit(request, env, "vitals");
@@ -102,7 +104,8 @@ async function receiveClientError(request, env) {
       ).bind(day, error.route, error.kind, hash),
     ]);
     console.warn("Client exception received:", error.kind, error.route, hash.slice(0, 12));
-  } catch (error) {
+  } catch (caught) {
+    const error = caught as { status?: unknown; name?: unknown } | null | undefined;
     if (!(error && error.status)) {
       console.error("Client exception beacon dropped:", error && error.name ? error.name : "UnknownError");
     }
@@ -112,7 +115,7 @@ async function receiveClientError(request, env) {
 
 // Scheduled independently of incoming reports, so the 90-day retention
 // window is enforced even when the forum receives no new browser errors.
-export async function pruneClientErrors(env) {
+export async function pruneClientErrors(env: Env) {
   if (!env?.FORUM_DB) return;
   while (true) {
     const result = await env.FORUM_DB.prepare(
@@ -123,7 +126,7 @@ export async function pruneClientErrors(env) {
   }
 }
 
-async function readClientErrors(request, env) {
+async function readClientErrors(request: Request, env: Env) {
   await requireStaff(request, env, false);
   await rateLimit(request, env, "read");
   const db = env.FORUM_DB;
@@ -140,7 +143,9 @@ async function readClientErrors(request, env) {
   return json({ retentionDays: RETENTION_DAYS, rows: totals }, 200, { "Cache-Control": "no-store" });
 }
 
-export async function handleClientErrorRoutes(request, env, url, path, method) {
+export async function handleClientErrorRoutes(
+  request: Request, env: Env, url: URL, path: string, method: string,
+): Promise<Response | null> {
   if (path === "/api/client-errors" && method === "POST") return receiveClientError(request, env);
   if (path === "/api/admin/client-errors" && method === "GET") return readClientErrors(request, env);
   return null;

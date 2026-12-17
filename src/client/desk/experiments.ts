@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Desk > Experiments (A/B, api/experiments.ts). Owner only: every
 // experiment, whether it's running, its split, the switch, the share box,
 // "start over", and aggregate results per group (members who saw it, how
@@ -26,11 +25,62 @@
 // line. Group names show only here: members never see which group they're
 // in. Everything is textContent.
 import { api } from "../api.ts";
+import type { ApiOptions } from "../api.ts";
 import { t } from "../i18n.ts";
 
 const PATH = "/api/admin/experiments";
 
-function node(document, tag, value, className) {
+interface Wilson {
+  rate: number;
+  low: number;
+  high: number;
+}
+
+interface ArmResult {
+  exposed?: number;
+  engagement?: Wilson | null;
+  returnRate?: Wilson | null;
+  postsPerContributor?: number | null;
+  reactionsPerActive?: number | null;
+  early?: Wilson | null;
+  late?: Wilson | null;
+}
+
+interface Votes {
+  up?: number;
+  down?: number;
+}
+
+type Arm = "a" | "b";
+
+interface ExperimentResults {
+  arms: Readonly<Record<Arm, ArmResult>>;
+  votes: Readonly<Record<Arm, Votes>>;
+  capped?: boolean;
+  enough?: boolean;
+  overlap?: boolean;
+}
+
+export interface Experiment {
+  id: string;
+  labelKey: string;
+  descriptionKey: string;
+  ready?: boolean;
+  on?: boolean;
+  startedAt?: string | number | null;
+  share?: number;
+  results: ExperimentResults;
+}
+
+export interface ExperimentsData {
+  live?: boolean;
+  minExposed?: unknown;
+  experiments?: unknown;
+}
+
+type ExperimentRequest = <T = unknown>(path: string, options?: ApiOptions) => Promise<T>;
+
+function node<K extends keyof HTMLElementTagNameMap>(document: Document, tag: K, value?: string, className?: string): HTMLElementTagNameMap[K] {
   const element = document.createElement(tag);
   if (className) element.className = className;
   if (value !== undefined) element.textContent = value;
@@ -38,13 +88,13 @@ function node(document, tag, value, className) {
 }
 
 const DASH = "–";
-const pct = (value) => `${Math.round(value * 100)}%`;
+const pct = (value: number): string => `${Math.round(value * 100)}%`;
 // A Wilson result as "12% (8–17%)"; a dash with no data yet.
-const rate = (wilson) => (wilson ? `${pct(wilson.rate)} (${Math.round(wilson.low * 100)}–${pct(wilson.high)})` : DASH);
-const shortRate = (wilson) => (wilson ? pct(wilson.rate) : DASH);
-const amount = (value) => (value === null || value === undefined ? DASH : value.toFixed(1));
+const rate = (wilson: Wilson | null | undefined): string => (wilson ? `${pct(wilson.rate)} (${Math.round(wilson.low * 100)}–${pct(wilson.high)})` : DASH);
+const shortRate = (wilson: Wilson | null | undefined): string => (wilson ? pct(wilson.rate) : DASH);
+const amount = (value: number | null | undefined): string => (value === null || value === undefined ? DASH : value.toFixed(1));
 
-function armLines(arm, votes) {
+function armLines(arm: ArmResult, votes: Votes): string[] {
   return [
     t("experiments.reach", { seen: arm.exposed, rate: rate(arm.engagement), back: rate(arm.returnRate) }),
     t("experiments.depth", {
@@ -54,12 +104,12 @@ function armLines(arm, votes) {
   ];
 }
 
-function verdict(results, minExposed) {
+function verdict(results: ExperimentResults, minExposed: number): string {
   if (!results.enough) return t("experiments.tooFew", { min: minExposed });
   return t(results.overlap ? "experiments.overlap" : "experiments.apart");
 }
 
-function statusText(experiment) {
+function statusText(experiment: Experiment): string {
   if (!experiment.ready) return t("experiments.notReady");
   if (experiment.on && experiment.startedAt) {
     return t("experiments.since", { date: new Date(experiment.startedAt).toLocaleDateString() });
@@ -67,12 +117,12 @@ function statusText(experiment) {
   return t("slowMode.off");
 }
 
-function ownerControls(document, experiment, request, rerender) {
+function ownerControls(document: Document, experiment: Experiment, request: ExperimentRequest, rerender: (next: Experiment) => void): HTMLElement {
   const form = node(document, "div", undefined, "experiment-controls");
   const switchLabel = node(document, "label", undefined, "experiment-switch");
   const toggle = document.createElement("input");
   toggle.type = "checkbox";
-  toggle.checked = experiment.on;
+  toggle.checked = experiment.on === true;
   toggle.disabled = !experiment.ready;
   switchLabel.append(toggle, node(document, "span", t("experiments.run")));
   const shareLabel = node(document, "label", undefined, "experiment-share");
@@ -84,10 +134,10 @@ function ownerControls(document, experiment, request, rerender) {
   const restart = node(document, "button", t("experiments.restart"), "button-link");
   restart.type = "button";
   restart.disabled = !experiment.on;
-  const send = async (body, button) => {
+  const send = async (body: Readonly<Record<string, unknown>>, button: HTMLButtonElement) => {
     button.disabled = true;
     try {
-      const out = await request(PATH + "/" + experiment.id, { method: "PUT", body });
+      const out = await request<{ experiment?: Experiment } | null>(PATH + "/" + experiment.id, { method: "PUT", body });
       if (out?.experiment) rerender(out.experiment);
     } finally {
       button.disabled = false;
@@ -99,13 +149,13 @@ function ownerControls(document, experiment, request, rerender) {
   return form;
 }
 
-function experimentCard(document, experiment, owner, request, minExposed) {
+function experimentCard(document: Document, experiment: Experiment, owner: boolean, request: ExperimentRequest, minExposed: number): HTMLElement {
   const card = node(document, "section", undefined, "experiment-card");
   card.dataset.experimentId = experiment.id;
-  const paint = (current) => {
+  const paint = (current: Experiment): void => {
     const { arms, votes, capped } = current.results;
     const results = node(document, "ul", undefined, "experiment-results");
-    for (const [labelKey, arm] of [["experiments.groupA", "a"], ["experiments.groupB", "b"]]) {
+    for (const [labelKey, arm] of [["experiments.groupA", "a"], ["experiments.groupB", "b"]] as const) {
       const item = node(document, "li");
       item.append(node(document, "strong", t(labelKey)));
       for (const line of armLines(arms[arm], votes[arm])) item.append(node(document, "div", line));
@@ -126,11 +176,11 @@ function experimentCard(document, experiment, owner, request, minExposed) {
 }
 
 // createExperimentsPanel(data, document, user, request) -> the desk body.
-export function createExperimentsPanel(data, document, user, request = api) {
+export function createExperimentsPanel(data: ExperimentsData | null | undefined, document: Document, user: { role?: unknown } | null | undefined, request: ExperimentRequest = api): HTMLElement {
   const panel = node(document, "div", undefined, "experiments");
   if (!data?.live) panel.append(node(document, "p", t("experiments.notLive"), "notice"));
   const owner = user?.role === "owner";
-  const experiments = Array.isArray(data?.experiments) ? data.experiments : [];
+  const experiments: readonly Experiment[] = Array.isArray(data?.experiments) ? data.experiments : [];
   if (!experiments.length) panel.append(node(document, "p", t("experiments.none"), "muted"));
   for (const experiment of experiments) {
     panel.append(experimentCard(document, experiment, owner, request, Number(data?.minExposed) || 0));
@@ -138,4 +188,4 @@ export function createExperimentsPanel(data, document, user, request = api) {
   return panel;
 }
 
-export const experimentsPath = () => PATH;
+export const experimentsPath = (): string => PATH;

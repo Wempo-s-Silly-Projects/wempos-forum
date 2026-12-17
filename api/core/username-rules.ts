@@ -25,7 +25,7 @@
 // it. Unicode usernames are deliberately not offered: lookalike letters make
 // impersonation too easy.
 import { HttpError } from "./http.ts";
-import { getSetting } from "./site-settings.ts";
+import { getNumberSetting, getSetting } from "./site-settings.ts";
 
 // One reserved entry: letters, numbers, _ and * (any run of characters).
 export const RESERVED_ENTRY = /^[A-Za-z0-9_*]{1,24}$/;
@@ -63,8 +63,8 @@ export function isReserved(username: unknown, list: unknown): boolean {
 
 export async function assertUsernameRules(env: Env, request: Request, username: unknown): Promise<void> {
   const [minimum, maximum, reserved] = await Promise.all([
-    getSetting(env, "min_username_length", request),
-    getSetting(env, "max_username_length", request),
+    getNumberSetting(env, "min_username_length", request),
+    getNumberSetting(env, "max_username_length", request),
     getSetting(env, "reserved_usernames", request),
   ]);
   const length = String(username).length;

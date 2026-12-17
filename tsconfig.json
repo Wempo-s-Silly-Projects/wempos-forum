@@ -27,5 +27,7 @@
     "types": ["node"]
   },
   "include": ["worker-configuration.d.ts", "*.ts", "api/**/*.ts"],
+  // Browser modules the Worker imports are typed by the client project.
+  "references": [{ "path": "./tsconfig.client.json" }],
   "exclude": ["node_modules", "public/js/vendor", "anubis/build"]
 }

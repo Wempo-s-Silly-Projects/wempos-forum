@@ -18,13 +18,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 import { attachmentUrl } from "./attachments.ts";
 import { prefersReducedMotion } from "./focus-utils.ts";
 import { GIF_MIME, stillGifToggle } from "./still-gif.ts";
 import { createIcon, vendorIcon } from "./icons.ts";
 import { organizePostActions } from "./post-more.ts";
 import { maskSpoilers, parseBlocks, parseInline } from "./markdown.ts";
+import type { CodeBlock } from "./markdown.ts";
+import type { ChecklistOptions, MarkupSegment } from "./markup-extras.ts";
+import type { MathItem, MathSegment } from "./math.ts";
+import type { RenderWork } from "./rich-blocks.ts";
+import type { PostNotice } from "./post-notices.ts";
+import type { PollView } from "./polls.ts";
+import type { TimeInput } from "./reltime.ts";
 import {
   anyMarkup, applyInlineMarkup, createDetails, extractFootnoteDefs, markupFlags, splitDetails,
 } from "./markup-extras.ts";
@@ -59,7 +65,75 @@ import { cakedayOn, createCakedayBadge } from "./cakeday.ts";
 import { applyHeat, likeHeat, viewHeat } from "./heat.ts";
 import { attachSolvedBadges } from "./solved.ts";
 
-const createElement = (document, tagName, className, text) => {
+// The post shape the server serializes for cards (feed rows, thread roots,
+// replies). Fields the renderer only compares or passes on stay unknown.
+export interface RenderAuthor {
+  readonly id?: number | string;
+  readonly username: string;
+  readonly avatarUrl?: string | null;
+  readonly profileAccent?: string | null;
+  readonly role?: string | null;
+  readonly isNew?: boolean;
+  readonly cakeday?: boolean;
+  readonly earlyV2?: boolean;
+  readonly flair?: string | null;
+}
+export interface RenderAttachment {
+  readonly id: number | string;
+  readonly version: number | string;
+  readonly mime?: unknown;
+  readonly width?: number | null;
+  readonly height?: number | null;
+  readonly awaiting?: unknown;
+}
+export interface LatestReply {
+  readonly avatarUrl?: string | null;
+  readonly authorUsername?: string | null;
+  readonly snippet?: unknown;
+  readonly createdAt: string;
+}
+export interface RenderPost {
+  readonly id: number;
+  readonly body?: string | null;
+  readonly visibility?: string | null;
+  readonly author?: RenderAuthor | null;
+  readonly parent?: { readonly id: number | string; readonly body?: unknown } | null;
+  readonly publicLevel?: unknown;
+  readonly subReplyCount?: number;
+  readonly createdAt?: string;
+  readonly lastActivityAt?: string | null;
+  readonly editedAt?: unknown;
+  readonly pinnedAt?: unknown;
+  readonly locked?: unknown;
+  readonly unlisted?: unknown;
+  readonly board?: unknown;
+  readonly suggestionStatus?: string | null;
+  readonly latestReplies?: readonly LatestReply[] | null;
+  readonly attachments?: readonly RenderAttachment[] | null;
+  readonly poll?: PollView | null;
+  readonly likeCount?: number | null;
+  readonly dislikeCount?: number | null;
+  readonly replyCount?: unknown;
+  readonly viewCount?: unknown;
+  readonly viewerReaction?: unknown;
+  readonly viewerBookmarked?: unknown;
+  readonly viewerMuted?: unknown;
+  readonly subscribed?: unknown;
+  readonly notice?: PostNotice | null;
+  readonly featuredLink?: unknown;
+}
+// The signed-in member as the renderer sees them (state.currentUser).
+export interface RenderViewer {
+  readonly id?: unknown;
+  readonly role?: unknown;
+}
+// The card keeps the raw body for the inline editor; the edit form keeps the
+// blocks it hid so Cancel can restore them.
+export interface PostCardElement extends HTMLElement { postBody?: string }
+interface EditForm extends HTMLFormElement { editHiddenBlocks?: HTMLElement[] }
+type BodyWork = Required<RenderWork>;
+
+const createElement = <K extends keyof HTMLElementTagNameMap>(document: Document, tagName: K, className?: string | null, text?: string): HTMLElementTagNameMap[K] => {
   const element = document.createElement(tagName);
   if (className) element.className = className;
   if (text !== undefined) element.textContent = text;
@@ -67,7 +141,7 @@ const createElement = (document, tagName, className, text) => {
 };
 
 // v5.95: an icon-only card control, named by aria-label, its name as tooltip.
-const iconControl = (document, icon, label) => {
+const iconControl = (document: Document, icon: string, label: string) => {
   const button = createElement(document, "button", "button button-quiet icon-button");
   button.type = "button";
   button.setAttribute("aria-label", label);
@@ -81,9 +155,12 @@ const iconControl = (document, icon, label) => {
 // only offered when a card is explicitly a level-1 row, so stale or
 // un-upgraded payloads can never surface a button for a level-2 target
 // (server-side forbidden). subReplyCount is only supplied for level-1 rows.
-export const replyAffordances = (post, currentUser = null) => {
+export const replyAffordances = (
+  post: { readonly parent?: unknown; readonly publicLevel?: unknown; readonly subReplyCount?: number },
+  currentUser: unknown = null,
+) => {
   const canReply = Boolean(currentUser) && Boolean(post.parent) && post.publicLevel === 1;
-  const expandCount = post.subReplyCount > 0 ? post.subReplyCount : 0;
+  const expandCount = (post.subReplyCount ?? 0) > 0 ? post.subReplyCount ?? 0 : 0;
   return { canReply, canExpand: expandCount > 0, expandCount };
 };
 
@@ -100,7 +177,7 @@ export const replyAffordances = (post, currentUser = null) => {
 // strip only CSS-caps the rendering, the stored bytes are full-size, so the
 // button's data-action opens #attachment-lightbox (app.js) with the same URL
 // uncapped.
-const renderAttachments = (post, document, article) => {
+const renderAttachments = (post: RenderPost, document: Document, article: Element) => {
   const attachments = Array.isArray(post.attachments) ? post.attachments : [];
   if (!attachments.length) return;
   const strip = createElement(document, "div", "post-attachments");
@@ -117,8 +194,8 @@ const renderAttachments = (post, document, article) => {
     // may never be fetched (v5.96.0, the 4x4 button), so those load eagerly.
     const sized = Number.isSafeInteger(attachment.width) && Number.isSafeInteger(attachment.height);
     if (sized) {
-      image.width = attachment.width;
-      image.height = attachment.height;
+      image.width = attachment.width as number;
+      image.height = attachment.height as number;
     }
     image.loading = sized ? "lazy" : "eager";
     const expand = createElement(document, "button", "attachment-expand attachment-loading");
@@ -180,7 +257,7 @@ const PLAIN_PLAN = Object.freeze({ languageClass: "language-none", highlight: fa
 // A ```console session with "$ " prompts (command-line.js): the prompts come
 // off the text and the Prism command-line plugin draws them; the copy button
 // copies the commands and their output, never the prompts.
-function createCommandLineBlock(document, session) {
+function createCommandLineBlock(document: Document, session: { code: string; output: string }) {
   const pre = createElement(document, "pre", "post-codeblock command-line");
   pre.setAttribute("data-prompt", COMMAND_PROMPT);
   if (session.output) pre.setAttribute("data-output", session.output);
@@ -191,7 +268,7 @@ function createCommandLineBlock(document, session) {
   return { pre, code };
 }
 
-function createCodeBlock(document, block, work) {
+function createCodeBlock(document: Document, block: CodeBlock, work: BodyWork) {
   const text = block.text.join("\n");
   const ansi = isAnsiFence(block.info, text);
   const session = ansi ? null : commandLinePlan(block.info, text);
@@ -219,12 +296,17 @@ function createCodeBlock(document, block, work) {
 
 // options.checklist ({ postId, body }): only for the post's own author, so
 // they can tick its checklist (markup-extras.js); the server still decides.
-export const renderBodyBlocks = (post, document, article, options = {}) => {
-  const highlightable = [];
-  const work = { math: [], mermaid: [], ansi: [] };
+export const renderBodyBlocks = (
+  post: { readonly body?: unknown },
+  document: Document,
+  article: Element,
+  options: { readonly checklist?: ChecklistOptions | null } = {},
+) => {
+  const highlightable: HTMLElement[] = [];
+  const work: BodyWork = { math: [], mermaid: [], ansi: [] };
   const flags = markupFlags(document);
-  const { body, defs } = flags.footnote ? extractFootnoteDefs(post.body) : { body: post.body, defs: new Map() };
-  appendMarkup(document, article, flags.details ? splitDetails(body) : [{ kind: "text", body }], highlightable, work);
+  const { body, defs } = flags.footnote ? extractFootnoteDefs(post.body) : { body: post.body as string, defs: new Map<string, string>() };
+  appendMarkup(document, article, flags.details ? splitDetails(body) : [{ kind: "text" as const, body }], highlightable, work);
   if (anyMarkup(flags)) {
     try {
       applyInlineMarkup(document, article, flags, defs, options.checklist ?? null);
@@ -240,7 +322,9 @@ export const renderBodyBlocks = (post, document, article, options = {}) => {
 
 // [details] segments (markup-extras.js) render into <details>; plain text
 // segments render as blocks.
-function appendMarkup(document, target, segments, highlightable, work) {
+function appendMarkup(
+  document: Document, target: Element, segments: readonly MarkupSegment[], highlightable: HTMLElement[], work: BodyWork,
+) {
   for (const segment of segments) {
     if (segment.kind === "details") {
       const details = createDetails(document, segment);
@@ -252,7 +336,7 @@ function appendMarkup(document, target, segments, highlightable, work) {
   }
 }
 
-function appendBlocks(document, article, body, highlightable, work) {
+function appendBlocks(document: Document, article: Element, body: string, highlightable: HTMLElement[], work: BodyWork) {
   for (const block of parseBlocks(body)) {
     if (block.kind === "code") {
       const { pre, code } = createCodeBlock(document, block, work);
@@ -305,13 +389,13 @@ function appendBlocks(document, article, body, highlightable, work) {
 // as literal text via textContent — no exception escapes here). Batch C:
 // $…$ / $$…$$ runs become math placeholders (raw text until KaTeX loads),
 // queued on `math`; the text between them parses exactly as before.
-function renderInline(document, target, text, math = null) {
+function renderInline(document: Document, target: Element, text: unknown, math: MathItem[] | null = null) {
   try {
-    const segments = math ? splitMath(text) : [{ kind: "text", value: String(text ?? "") }];
+    const segments: MathSegment[] = math ? splitMath(text) : [{ kind: "text", value: String(text ?? "") }];
     for (const segment of segments) {
       if (segment.kind === "math") {
         const node = createMathNode(document, segment);
-        math.push({ node, tex: segment.tex, display: segment.display });
+        math?.push({ node, tex: segment.tex, display: segment.display });
         target.append(node);
         continue;
       }
@@ -328,7 +412,7 @@ function renderInline(document, target, text, math = null) {
 // collapseWhitespace + textContent. Rows render only when the feed decorated
 // the card with previews — data-driven, so payloads without latestReplies
 // (detail route, older profile pages) look exactly like before.
-const renderLatestReplies = (post, document, article) => {
+const renderLatestReplies = (post: RenderPost, document: Document, article: Element) => {
   const latest = Array.isArray(post.latestReplies) ? post.latestReplies.slice(0, 3) : [];
   if (!latest.length) return;
   const container = createElement(document, "div", "preview-replies");
@@ -356,13 +440,13 @@ const renderLatestReplies = (post, document, article) => {
 // Relative stamps (v5.96.0 C2): "2 hours ago" (a short date after a week)
 // as the text, the full date + time (no seconds) as the title; the caller
 // keeps the machine-readable <time datetime>.
-function stampTime(node, iso) {
+function stampTime(node: Element, iso: TimeInput) {
   node.textContent = formatPostTime(iso, { locale: currentLocale() });
   node.setAttribute("title", formatFullTime(iso, currentLocale()));
 }
 
-export const createPostCard = (post, document, currentUser = null) => {
-  const article = createElement(document, "article", "post-card");
+export const createPostCard = (post: RenderPost, document: Document, currentUser: RenderViewer | null = null) => {
+  const article: PostCardElement = createElement(document, "article", "post-card");
   article.dataset.postId = String(post.id);
   // Raw body rides as a plain JS property (never markup — the same convention
   // as the composer's form.composerFiles) so the author's inline edit form can
@@ -432,8 +516,8 @@ export const createPostCard = (post, document, currentUser = null) => {
   const time = createElement(document, "time", "post-time");
   // lastActivityAt (bump activity, spec §4) is exposed machine-readably; the
   // visible label intentionally stays the creation time.
-  time.dateTime = post.lastActivityAt ?? post.createdAt;
-  stampTime(time, post.createdAt);
+  time.dateTime = post.lastActivityAt ?? post.createdAt ?? "";
+  stampTime(time, post.createdAt ?? "");
   // Save as text (wave 5.26 F1) reads the creation time from here.
   time.dataset.createdAt = String(post.createdAt ?? "");
   header.append(author, time);
@@ -487,18 +571,18 @@ export const createPostCard = (post, document, currentUser = null) => {
   // Wave 32: long bodies fold on feed cards only (the feed decorates its
   // cards with latestReplies; the thread page never does).
   // The original body's blocks, for auto-translation to swap against.
-  let bodyNodes = [];
+  let bodyNodes: HTMLElement[] = [];
   const ownBody = currentUser && post.author && Number(currentUser.id) === Number(post.author.id)
-    ? { checklist: { postId: post.id, body: post.body } } : {};
+    ? { checklist: { postId: post.id, body: post.body as string } } : {};
   if (Array.isArray(post.latestReplies) && isLongPost(post.body)) {
     article.append(createFoldedBody(document, post.id, (target) => {
       renderBodyBlocks(post, document, target, ownBody);
-      bodyNodes = Array.from(target.children);
+      bodyNodes = Array.from(target.children) as HTMLElement[];
     }));
   } else {
     const before = article.children.length;
     renderBodyBlocks(post, document, article, ownBody);
-    bodyNodes = Array.from(article.children).slice(before);
+    bodyNodes = (Array.from(article.children) as HTMLElement[]).slice(before);
   }
   // Auto-translation (owner ask 2026-12-15): a post in another language
   // shows in the reader's, with a "Show original" toggle under it.
@@ -523,7 +607,7 @@ export const createPostCard = (post, document, currentUser = null) => {
   for (const [value, label, count] of [
     ["like", t("render.like"), post.likeCount ?? 0],
     ["dislike", t("render.dislike"), post.dislikeCount ?? 0],
-  ]) {
+  ] as const) {
     const button = createElement(document, "button", "button button-quiet reaction-button icon-inline");
     button.type = "button";
     button.dataset.action = "reaction";
@@ -710,7 +794,7 @@ export const createPostCard = (post, document, currentUser = null) => {
     if (!currentUser) quoteButton.disabled = true;
     actions.append(quoteButton);
   }
-  if (post.subReplyCount > 0) {
+  if (post.subReplyCount !== undefined && post.subReplyCount > 0) {
     const expandButton = createElement(
       document,
       "button",
@@ -776,7 +860,7 @@ export const createPostCard = (post, document, currentUser = null) => {
     // suggestions-board roots only. A decided suggestion offers Reopen; an
     // open one offers the decision pair.
     if (post.board === "suggestions") {
-      const choices = post.suggestionStatus
+      const choices: (readonly [string, string])[] = post.suggestionStatus
         ? [["open", t("render.reopen")]]
         : [["resolved", t("render.resolve")], ["declined", t("render.decline")]];
       for (const [status, statusLabel] of choices) {
@@ -794,7 +878,7 @@ export const createPostCard = (post, document, currentUser = null) => {
   return article;
 }
 
-const cardWithMenu = (card, document) => {
+const cardWithMenu = (card: HTMLElement, document: Document) => {
   organizePostActions(document, card);
   return card;
 };
@@ -802,7 +886,7 @@ const cardWithMenu = (card, document) => {
 // emptyText (v2.4.1): the suggestions route passes its own message ("No
 // suggestions yet — be the first!"); every existing caller omits it and keeps
 // the general feed's copy byte-identical.
-export function appendPostList(container, posts, document, currentUser = null,
+export function appendPostList(container: Element, posts: readonly RenderPost[], document: Document, currentUser: RenderViewer | null = null,
   emptyText = t("render.noPosts")) {
   if (!posts.length) {
     container.append(createElement(document, "p", "empty-state", emptyText));
@@ -821,7 +905,7 @@ export function appendPostList(container, posts, document, currentUser = null,
 // expand/collapse mechanics and the fetch; this only builds the wrapper the
 // cascade CSS targets, reusing the existing grouping class .sub-replies and
 // adding the new .cascade-replies treatment.
-export const createSubReplyContainer = (postId, replies, document, currentUser = null) => {
+export const createSubReplyContainer = (postId: unknown, replies: readonly RenderPost[], document: Document, currentUser: RenderViewer | null = null) => {
   const container = createElement(document, "div", "sub-replies cascade-replies");
   container.dataset.subRepliesFor = String(postId);
   if (!replies.length) {
@@ -839,7 +923,7 @@ export const createSubReplyContainer = (postId, replies, document, currentUser =
 // approved default: the editor is session-verified and the server reuses
 // create's filter/limit gates) and no attachment row: edits are text-only in
 // v1, attachments stay exactly as originally posted.
-export const createEditComposer = (post, document) => {
+export const createEditComposer = (post: { readonly id: number | string; readonly body: string }, document: Document): EditForm => {
   const form = createElement(document, "form", "edit-composer");
   form.dataset.form = "post-edit";
   form.dataset.postId = String(post.id);
@@ -869,7 +953,7 @@ export const createEditComposer = (post, document) => {
 const EDIT_BODY_CLASSES = new Set(["post-body", "post-quote", "post-heading", "md-list", "post-body-fold", "post-mermaid",
   "post-translation-note"]);
 const CODE_BLOCK_CLASSES = new Set(["post-codeblock", "code-toolbar"]);
-const isEditBodyBlock = (node) => {
+const isEditBodyBlock = (node: Element) => {
   if (EDIT_BODY_CLASSES.has(node.className)) return true;
   return String(node.className ?? "").split(/\s+/).some((name) => CODE_BLOCK_CLASSES.has(name));
 };
@@ -879,9 +963,9 @@ const isEditBodyBlock = (node) => {
 // already ride article.postBody (createPostCard sets it); without it there is
 // nothing trustworthy to prefill, so the swap is refused rather than reconstructing
 // a draft from lossy rendered text.
-export const openEditForm = (article, document) => {
+export const openEditForm = (article: PostCardElement | null | undefined, document: Document) => {
   if (!article || typeof article.postBody !== "string") return false;
-  const children = [...article.children];
+  const children = [...article.children] as HTMLElement[];
   if (children.some((node) => node.dataset && node.dataset.form === "post-edit")) return false;
   const blocks = children.filter(isEditBodyBlock);
   const form = createEditComposer(
@@ -899,22 +983,22 @@ export const openEditForm = (article, document) => {
 
 // Wave 30: true when an open edit form's text differs from the post's raw
 // body — Cancel then asks before throwing the change away.
-const normalizeLineBreaks = (text) => String(text ?? "").replace(/\r\n?/g, "\n");
+const normalizeLineBreaks = (text: unknown) => String(text ?? "").replace(/\r\n?/g, "\n");
 
-export const editHasUnsavedChanges = (article) => {
+export const editHasUnsavedChanges = (article: PostCardElement | null | undefined) => {
   if (!article || typeof article.postBody !== "string") return false;
-  const form = [...article.children].find(
+  const form = ([...article.children] as HTMLElement[]).find(
     (node) => node.dataset && node.dataset.form === "post-edit",
   );
   const textarea = form?.querySelector("textarea");
   // Wave 31: a textarea reports CR/CRLF as LF, so compare normalized text —
   // a body stored with CRLF is not "changed" until the member types.
-  return Boolean(textarea) && normalizeLineBreaks(textarea.value) !== normalizeLineBreaks(article.postBody);
+  return textarea != null && normalizeLineBreaks(textarea.value) !== normalizeLineBreaks(article.postBody);
 };
 
-export const closeEditForm = (article) => {
+export const closeEditForm = (article: Element | null | undefined) => {
   if (!article) return false;
-  const form = [...article.children].find(
+  const form = ([...article.children] as EditForm[]).find(
     (node) => node.dataset && node.dataset.form === "post-edit",
   );
   if (!form) return false;
@@ -927,7 +1011,7 @@ export const closeEditForm = (article) => {
 // GET /api/posts/:id/edits, newest first, as plain text rows. Bodies are user
 // content — textContent only, never markup. An empty lineage still renders a
 // muted placeholder so the toggle never feels broken.
-export function renderEditHistoryPanel(document, edits) {
+export function renderEditHistoryPanel(document: Document, edits: unknown) {
   const panel = createElement(document, "div", "edit-history-panel");
   const title = createElement(document, "p", "edit-history-title", t("render.earlierVersions"));
   panel.append(title);
@@ -935,7 +1019,7 @@ export function renderEditHistoryPanel(document, edits) {
     panel.append(createElement(document, "p", "edit-history-empty", t("render.noEarlierVersions")));
     return panel;
   }
-  for (const edit of edits) {
+  for (const edit of edits as readonly { readonly editedAt: string; readonly body?: unknown }[]) {
     const entry = createElement(document, "div", "edit-history-entry");
     const time = createElement(document, "time", "edit-history-time");
     time.dateTime = edit.editedAt;
@@ -958,19 +1042,19 @@ export function renderEditHistoryPanel(document, edits) {
 // The blocks renderBodyBlocks appends: the post card's header, buttons and
 // footer keep the reader's own interface language.
 const BODY_BLOCK_CLASSES = ["post-body", "post-heading", "md-list", "post-quote"];
-const bodyBlocks = (article) => Array.from(article.children ?? []).filter((child) =>
+const bodyBlocks = (article: Element) => Array.from(article.children ?? []).filter((child) =>
   String(child.className ?? "").split(/\s+/).some((name) => BODY_BLOCK_CLASSES.includes(name)));
 
-const quietly = (step) => {
+const quietly = (step: () => unknown) => {
   try {
-    const result = step();
+    const result = step() as { catch?: unknown } | null | undefined;
     if (result && typeof result.catch === "function") result.catch(() => {});
   } catch {
     // The body stays exactly as rendered.
   }
 };
 
-export function applyReaderSafety(document, article, body) {
+export function applyReaderSafety(document: Document | null | undefined, article: Element | null | undefined, body: unknown) {
   if (!document || !article) return;
   quietly(() => installLinkGuard(document));
   const blocks = bodyBlocks(article);

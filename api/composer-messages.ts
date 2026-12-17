@@ -45,7 +45,7 @@ import { blockPairExists } from "./core/blocks.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { ERROR_CODES } from "./core/error-codes.ts";
 import { HttpError, json, rateLimit } from "./core/http.ts";
-import { getSetting } from "./core/site-settings.ts";
+import { getNumberSetting } from "./core/site-settings.ts";
 import { ACTIVE_BAN_SQL, canViewPost } from "./core/visibility.ts";
 
 export const COMPOSER_MESSAGES_MODULE = "composer-messages";
@@ -112,7 +112,7 @@ export async function findComposerMessage(
     "SELECT id, author_id, parent_id, visibility FROM posts WHERE id = ? LIMIT 1", postId);
   if (!post || post.parent_id !== null || !(await canViewPost(env, post, viewer))) return null;
   const userId = Number(viewer.id);
-  const setting = (key: string) => getSetting(env, key, request);
+  const setting = (key: string) => getNumberSetting(env, key, request);
   if (Number(post.author_id) === userId) return null;
   if (await trollsNudge(env, post, userId, await setting("dont_feed_the_trolls_threshold"))) return { id: "dont_feed_the_trolls" };
   const posted = await first(env.FORUM_DB, "SELECT COUNT(*) AS n FROM posts WHERE author_id = ?", userId);

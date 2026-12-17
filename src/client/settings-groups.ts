@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // The account settings hub (v5.56, ORGANIZE #2). Settings used to be one
 // collapsed <details> under the home feed stacking 14 panels; it is now its
 // own view of the home page (/?settings), linked from the account menu, with
@@ -30,7 +29,7 @@ import { t } from "./i18n.ts";
 
 export const SETTINGS_PATH = "/?settings";
 // A link straight to one tab, e.g. /?settings=security.
-export const settingsTabPath = (key) => `${SETTINGS_PATH}=${key}`;
+export const settingsTabPath = (key: string): string => `${SETTINGS_PATH}=${key}`;
 
 const FALLBACK_GROUP = "account";
 
@@ -90,16 +89,25 @@ export const SETTINGS_GROUPS = Object.freeze([
   }),
 ]);
 
-const panelTitle = (panel) => panel.querySelector("h2")?.textContent ?? "";
+type SettingsGroupDef = (typeof SETTINGS_GROUPS)[number];
 
-export function settingsGroupFor(panel) {
+export interface SettingsTabs {
+  layout: HTMLDivElement;
+  select(key: string): void;
+  readonly active: string | undefined;
+  showAll(on: unknown): void;
+}
+
+const panelTitle = (panel: ParentNode): string => panel.querySelector("h2")?.textContent ?? "";
+
+export function settingsGroupFor(panel: ParentNode): string {
   const title = panelTitle(panel);
   const group = SETTINGS_GROUPS.find((candidate) =>
     candidate.panelTitleKeys.some((key) => t(key) === title));
   return group?.key ?? FALLBACK_GROUP;
 }
 
-function createGroup(doc, group) {
+function createGroup(doc: Document, group: SettingsGroupDef): HTMLElement {
   const section = doc.createElement("section");
   section.className = "settings-group";
   section.dataset.settingsGroup = group.key;
@@ -117,11 +125,12 @@ function createGroup(doc, group) {
 // groups where the flat stack was. The panels keep their nodes, listeners and
 // ids, so the jump list, the filter and each panel's own async fill still
 // find them under `root`.
-export function buildSettingsHub(doc, root, panels) {
-  const groups = SETTINGS_GROUPS.map((group) => createGroup(doc, group));
-  const byKey = new Map(SETTINGS_GROUPS.map((group, index) => [group.key, groups[index]]));
+export function buildSettingsHub(doc: Document, root: ParentNode, panels: Iterable<HTMLElement>): HTMLElement[] {
+  const pairs = SETTINGS_GROUPS.map((group) => [group.key, createGroup(doc, group)] as const);
+  const groups = pairs.map(([, section]) => section);
+  const byKey = new Map<string, HTMLElement>(pairs);
   for (const panel of panels) {
-    byKey.get(settingsGroupFor(panel)).append(panel);
+    byKey.get(settingsGroupFor(panel))?.append(panel);
     // L4 (v5.57 review): a panel's title reads one level below its group's
     // h2. It stays an H2 element (twofa.js, account-security.js and
     // panelTitle above look for "h2"); aria-level carries the outline.
@@ -136,19 +145,19 @@ export function buildSettingsHub(doc, root, panels) {
 
 // The panels in on-screen order (group by group), for the jump list and the
 // filter.
-export const groupedSettingsPanels = (groups) =>
-  groups.flatMap((group) => Array.from(group.children).filter((node) => node.matches("section.panel")));
+export const groupedSettingsPanels = (groups: readonly Element[]): HTMLElement[] =>
+  groups.flatMap((group) => Array.from(group.children).filter((node): node is HTMLElement => node.matches("section.panel")));
 
-const TAB_KEY_STEPS = Object.freeze({ ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 });
+const TAB_KEY_STEPS: Readonly<Record<string, number>> = Object.freeze({ ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 });
 
-function createTab(doc, group) {
+function createTab(doc: Document, group: HTMLElement): HTMLButtonElement {
   const tab = doc.createElement("button");
   tab.type = "button";
   tab.className = "settings-tab";
   tab.id = "settings-tab-" + group.dataset.settingsGroup;
   tab.setAttribute("role", "tab");
   tab.setAttribute("aria-controls", group.id);
-  tab.textContent = group.querySelector(".settings-group-title").textContent;
+  tab.textContent = group.querySelector(".settings-group-title")?.textContent ?? "";
   return tab;
 }
 
@@ -158,8 +167,12 @@ function createTab(doc, group) {
 // rule so matches from every tab show, and hides a group the filter emptied
 // so no bare heading is left over a blank space. `onSelect(key)` runs when
 // the member picks a tab (not for the opening one).
-export function createSettingsTabs(doc, groups, { initial = null, onSelect = null } = {}) {
-  const keys = groups.map((group) => group.dataset.settingsGroup);
+export function createSettingsTabs(
+  doc: Document,
+  groups: HTMLElement[],
+  { initial = null, onSelect = null }: { initial?: string | null; onSelect?: ((key: string) => void) | null } = {},
+): SettingsTabs {
+  const keys = groups.map((group) => group.dataset.settingsGroup ?? "");
   for (const group of groups) group.id = "settings-pane-" + group.dataset.settingsGroup;
   const tabs = groups.map((group) => createTab(doc, group));
   const list = doc.createElement("div");
@@ -175,14 +188,17 @@ export function createSettingsTabs(doc, groups, { initial = null, onSelect = nul
   layout.className = "settings-layout";
   layout.append(list, panes);
 
-  let active = keys.includes(initial) ? initial : keys[0];
+  let active = initial !== null && keys.includes(initial) ? initial : keys[0];
   let showingAll = false;
   const sync = () => {
     groups.forEach((group, index) => {
       const selected = keys[index] === active;
-      tabs[index].setAttribute("aria-selected", String(selected));
-      tabs[index].tabIndex = selected ? 0 : -1;
-      const hasMatch = Array.from(group.querySelectorAll("section.panel")).some((panel) => !panel.hidden);
+      const tab = tabs[index];
+      if (tab) {
+        tab.setAttribute("aria-selected", String(selected));
+        tab.tabIndex = selected ? 0 : -1;
+      }
+      const hasMatch = Array.from(group.querySelectorAll<HTMLElement>("section.panel")).some((panel) => !panel.hidden);
       group.hidden = showingAll ? !hasMatch : !selected;
     });
   };
@@ -192,11 +208,11 @@ export function createSettingsTabs(doc, groups, { initial = null, onSelect = nul
   const reveal = () => {
     if (!(list.scrollWidth > list.clientWidth) || !list.getBoundingClientRect) return;
     const row = list.getBoundingClientRect();
-    const tab = tabs[keys.indexOf(active)]?.getBoundingClientRect?.();
+    const tab = tabs[active === undefined ? -1 : keys.indexOf(active)]?.getBoundingClientRect?.();
     if (!tab || (tab.left >= row.left && tab.right <= row.right)) return;
     list.scrollLeft += tab.left - row.left - (row.width - tab.width) / 2;
   };
-  const select = (key) => {
+  const select = (key: string): void => {
     active = key;
     showingAll = false;
     onSelect?.(key);
@@ -204,7 +220,7 @@ export function createSettingsTabs(doc, groups, { initial = null, onSelect = nul
     reveal();
   };
   tabs.forEach((tab, index) => {
-    tab.addEventListener("click", () => select(keys[index]));
+    tab.addEventListener("click", () => select(keys[index] ?? ""));
     tab.addEventListener("keydown", (event) => {
       const last = tabs.length - 1;
       const step = TAB_KEY_STEPS[event.key];
@@ -214,8 +230,8 @@ export function createSettingsTabs(doc, groups, { initial = null, onSelect = nul
       else if (event.key === "End") next = last;
       if (next < 0) return;
       event.preventDefault();
-      select(keys[next]);
-      tabs[next].focus();
+      select(keys[next] ?? "");
+      tabs[next]?.focus();
     });
   });
   sync();
@@ -225,14 +241,14 @@ export function createSettingsTabs(doc, groups, { initial = null, onSelect = nul
     layout,
     select,
     get active() { return active; },
-    showAll(on) { showingAll = Boolean(on); sync(); },
+    showAll(on: unknown) { showingAll = Boolean(on); sync(); },
   };
 }
 
 // A guest who opens /?settings: a sign-in prompt, like /mine and /bookmarks.
 // v5.60: its title is the page's h1 (the route clears the shell's h1, and a
 // signed-in member's hub opens at h1 too), so the outline does not start at h2.
-export function createSettingsSignIn(doc, signInHref) {
+export function createSettingsSignIn(doc: Document, signInHref: string): HTMLDivElement {
   const wrapper = doc.createElement("div");
   wrapper.className = "settings-sign-in";
   const heading = doc.createElement("h1");
@@ -250,7 +266,7 @@ export function createSettingsSignIn(doc, signInHref) {
 
 // The old entry point: where the collapsed settings used to sit under the
 // home feed, one in-app link into the hub.
-export function createSettingsLinkPanel(doc) {
+export function createSettingsLinkPanel(doc: Document): HTMLParagraphElement {
   const panel = doc.createElement("p");
   panel.className = "settings-home-link";
   const link = doc.createElement("a");

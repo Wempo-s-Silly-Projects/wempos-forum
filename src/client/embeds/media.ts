@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Embeds (v5.76): same-origin video and audio. The native element renders
 // first (controls, preload="metadata", never autoplay), so the post works
 // even if a vendored script never loads. Plyr then skins it with translated
@@ -29,6 +28,37 @@
 // segment URL off the forum's own origin.
 import { t } from "../i18n.ts";
 import { attachWaveform } from "./waveform.ts";
+import type { FileEmbed } from "./classify.ts";
+import type { VendorLoader } from "./loader.ts";
+
+export interface MediaContext {
+  origin: string | null;
+  label: string;
+  loader: VendorLoader;
+}
+
+type FetchSetup = (context: { url: string }, initParams?: RequestInit) => Request;
+
+export interface HlsConfig {
+  loader: unknown;
+  enableWorker: boolean;
+  autoStartLoad: boolean;
+  lowLatencyMode: boolean;
+  fetchSetup: FetchSetup;
+}
+
+interface HlsPlayer {
+  attachMedia(media: HTMLMediaElement): void;
+  loadSource(url: string): void;
+  startLoad(): void;
+}
+
+interface HlsModule {
+  default?: { new (config: HlsConfig): HlsPlayer; isSupported?: () => boolean };
+  FetchLoader?: unknown;
+}
+
+type PlyrModule = { default?: new (media: HTMLMediaElement, options: ReturnType<typeof plyrOptions>) => unknown };
 
 export const HLS_SRC = "/js/vendor/hls.light.min.mjs";
 export const PLYR_SRC = "/js/vendor/plyr.min.mjs";
@@ -43,7 +73,7 @@ export const HLS_MIME = "application/vnd.apple.mpegurl";
 const VIDEO_CONTROLS = Object.freeze(["play-large", "play", "progress", "current-time", "mute", "volume", "fullscreen"]);
 const AUDIO_CONTROLS = Object.freeze(["play", "progress", "current-time", "mute", "volume"]);
 
-function playerLabels() {
+function playerLabels(): Record<string, string> {
   return {
     play: t("embed.player.play"),
     pause: t("embed.player.pause"),
@@ -57,7 +87,7 @@ function playerLabels() {
   };
 }
 
-export function plyrOptions(kind) {
+export function plyrOptions(kind: string) {
   const isAudio = kind === "audio";
   return {
     iconUrl: PLYR_ICON_URL,
@@ -78,8 +108,8 @@ export function plyrOptions(kind) {
 
 // hls.js fetchSetup: every playlist and segment request is resolved against
 // the forum's origin and refused (thrown) when it lands anywhere else.
-export function sameOriginFetchSetup(origin) {
-  const own = new URL(origin).origin;
+export function sameOriginFetchSetup(origin: string | null | undefined): FetchSetup {
+  const own = new URL(String(origin)).origin;
   return (context, initParams) => {
     const target = new URL(context.url, own);
     if (target.origin !== own) throw new TypeError(target.origin);
@@ -87,7 +117,7 @@ export function sameOriginFetchSetup(origin) {
   };
 }
 
-export function hlsConfig(origin, FetchLoader) {
+export function hlsConfig(origin: string | null | undefined, FetchLoader: unknown): HlsConfig {
   return {
     loader: FetchLoader,
     enableWorker: false,
@@ -97,27 +127,38 @@ export function hlsConfig(origin, FetchLoader) {
   };
 }
 
-const element = (document, tag, className, text) => {
+const element = <K extends keyof HTMLElementTagNameMap>(
+  document: Document,
+  tag: K,
+  className?: string,
+  text?: string,
+): HTMLElementTagNameMap[K] => {
   const node = document.createElement(tag);
   if (className) node.className = className;
   if (text !== undefined) node.textContent = text;
   return node;
 };
 
-function showError(document, figure) {
+function showError(document: Document, figure: HTMLElement): void {
   if (figure.querySelector?.(".embed-error")) return;
   const note = element(document, "p", "embed-error", t("embed.loadFailed"));
   note.setAttribute("role", "status");
   figure.append(note);
 }
 
-function attachHls(document, figure, media, embed, ctx) {
+function attachHls(
+  document: Document,
+  figure: HTMLElement,
+  media: HTMLMediaElement,
+  embed: FileEmbed,
+  ctx: MediaContext,
+): void {
   const native = typeof media.canPlayType === "function" ? media.canPlayType(HLS_MIME) : "";
   if (native) {
     media.setAttribute("src", embed.url);
     return;
   }
-  ctx.loader.import(HLS_SRC).then((module) => {
+  (ctx.loader.import(HLS_SRC) as Promise<HlsModule>).then((module) => {
     const Hls = module.default;
     if (!Hls || typeof Hls.isSupported !== "function" || !Hls.isSupported()) {
       showError(document, figure);
@@ -130,16 +171,16 @@ function attachHls(document, figure, media, embed, ctx) {
   }, () => showError(document, figure));
 }
 
-function skin(media, kind, ctx) {
+function skin(media: HTMLMediaElement, kind: string, ctx: MediaContext): void {
   ctx.loader.stylesheet(PLYR_CSS);
-  ctx.loader.import(PLYR_SRC).then(({ default: Plyr }) => {
+  (ctx.loader.import(PLYR_SRC) as Promise<PlyrModule>).then(({ default: Plyr }) => {
     if (typeof Plyr === "function") new Plyr(media, plyrOptions(kind));
   }, () => {
     // The native controls are the designed fallback.
   });
 }
 
-export function createMediaPlayer(document, embed, ctx) {
+export function createMediaPlayer(document: Document, embed: FileEmbed, ctx: MediaContext): HTMLElement {
   const isAudio = embed.kind === "audio";
   const figure = element(document, "figure", `embed embed-media embed-${embed.kind}`);
   const media = element(document, isAudio ? "audio" : "video", "embed-media-element");

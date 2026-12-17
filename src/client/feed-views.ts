@@ -93,6 +93,7 @@ export function createFeedViews(
 }
 
 // The empty-state line for a view; undefined keeps the caller's default.
-export function feedViewEmptyText(): undefined {
+export function feedViewEmptyText(view?: unknown): undefined {
+  void view; // every view keeps the caller's copy for now
   return undefined;
 }

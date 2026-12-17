@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Private, first-party analytics (v5.30.0). AGGREGATE COUNTS ONLY:
 // page_view_counts holds (UTC day, route NAME, views) and referrer_counts
 // holds (UTC day, referring HOST, views) — migrations/0063. Nothing that
@@ -37,7 +36,7 @@ import { requireStaff } from "./core/auth.ts";
 import { HttpError, json } from "./core/http.ts";
 import { isModuleOn } from "./core/modules.ts";
 import { configuredOrigin } from "./core/site.ts";
-import { routeForPath } from "../public/js/router.js";
+import { routeForPath } from "../src/client/router.ts";
 
 export const REFERRER_HOST_CAP = 200;
 export const RETENTION_DAYS = 90;
@@ -52,22 +51,22 @@ const HOST_PATTERN = /^[a-z0-9.-]+$/;
 // Simple substring list (lower-cased UA). An empty UA is treated as a bot.
 const BOT_MARKERS = ["bot", "crawl", "spider", "preview", "slurp", "headless", "facebookexternalhit"];
 
-export const analyticsEnabled = (env) => Boolean(env) && env.ANALYTICS_ENABLED === "true";
+export const analyticsEnabled = (env: { readonly ANALYTICS_ENABLED?: unknown } | null | undefined): boolean => env != null && env.ANALYTICS_ENABLED === "true";
 
 // UTC YYYY-MM-DD, `offsetDays` days before now.
-export const utcDay = (offsetDays = 0, now = Date.now()) =>
+export const utcDay = (offsetDays = 0, now = Date.now()): string =>
   new Date(now - offsetDays * DAY_MS).toISOString().slice(0, 10);
 
-function looksLikeBot(request) {
+function looksLikeBot(request: Request) {
   const agent = (request.headers.get("User-Agent") || "").toLowerCase();
   return !agent.trim() || BOT_MARKERS.some((marker) => agent.includes(marker));
 }
 
-function optedOut(request) {
+function optedOut(request: Request) {
   return request.headers.get("DNT") === "1" || request.headers.get("Sec-GPC") === "1";
 }
 
-function isPrefetch(request) {
+function isPrefetch(request: Request) {
   const purpose = `${request.headers.get("Sec-Purpose") || ""} ${request.headers.get("Purpose") || ""}`.toLowerCase();
   return purpose.includes("prefetch") || purpose.includes("prerender");
 }
@@ -75,7 +74,7 @@ function isPrefetch(request) {
 // The referring site's HOST only (lower-case, no path/query/port), and only
 // when it is somebody else's site. Anything unparseable or not http(s) is
 // dropped.
-export function referrerHost(request, url, env) {
+export function referrerHost(request: Request, url: URL, env: Env) {
   const raw = request.headers.get("Referer");
   if (!raw) return "";
   let parsed;
@@ -92,8 +91,13 @@ export function referrerHost(request, url, env) {
   return ownHosts.includes(host) ? "" : host;
 }
 
+// One counted page view: the UTC day, the route name and the outside host.
+export interface PageViewPlan { day: string; route: string; referrer: string }
+
 // What to count for this request + response, or null to count nothing.
-export function pageViewPlan(request, env, url, response) {
+export function pageViewPlan(
+  request: Request, env: Env, url: URL, response: Response | null | undefined,
+): PageViewPlan | null {
   if (!analyticsEnabled(env) || !env.FORUM_DB) return null;
   if (request.method.toUpperCase() !== "GET" || isPrefetch(request)) return null;
   if (optedOut(request) || looksLikeBot(request)) return null;
@@ -104,7 +108,7 @@ export function pageViewPlan(request, env, url, response) {
   return { day: utcDay(), route: String(route).slice(0, MAX_ROUTE_LENGTH), referrer: referrerHost(request, url, env) };
 }
 
-export async function recordPageView(env, { day, route, referrer }) {
+export async function recordPageView(env: Env, { day, route, referrer }: PageViewPlan): Promise<void> {
   const statements = [
     env.FORUM_DB.prepare(
       "INSERT INTO page_view_counts (day, route, views) VALUES (?, ?, 1) " +
@@ -126,7 +130,10 @@ export async function recordPageView(env, { day, route, referrer }) {
 
 // Never throws and never delays the response: the write goes to waitUntil,
 // and any failure — planning or writing — becomes a log line.
-export function scheduleCount(ctx, request, env, url, response) {
+export function scheduleCount(
+  ctx: Pick<ExecutionContext, "waitUntil"> | null | undefined,
+  request: Request, env: Env, url: URL, response: Response | null | undefined,
+): void {
   try {
     if (!ctx || typeof ctx.waitUntil !== "function") return;
     const plan = pageViewPlan(request, env, url, response);
@@ -143,15 +150,15 @@ export function scheduleCount(ctx, request, env, url, response) {
   }
 }
 
-function windowDays(url) {
+function windowDays(url: URL): number {
   const raw = url.searchParams.get("days");
   if (raw === null) return DEFAULT_WINDOW;
   if (!Object.hasOwn(ANALYTICS_WINDOWS, raw)) throw new HttpError(400, "pick 7 or 30 days.");
-  return ANALYTICS_WINDOWS[raw];
+  return ANALYTICS_WINDOWS[raw as keyof typeof ANALYTICS_WINDOWS];
 }
 
 // Retention: one bounded batch per read keeps every DELETE small.
-function retentionStatements(db, cutoff) {
+function retentionStatements(db: D1Database, cutoff: string): D1PreparedStatement[] {
   return [
     db.prepare(
       "DELETE FROM page_view_counts WHERE rowid IN " +
@@ -164,7 +171,7 @@ function retentionStatements(db, cutoff) {
   ];
 }
 
-async function readAnalytics(request, env, url) {
+async function readAnalytics(request: Request, env: Env, url: URL) {
   await requireStaff(request, env, false);
   const days = windowDays(url);
   const db = env.FORUM_DB;
@@ -184,7 +191,7 @@ async function readAnalytics(request, env, url) {
       "GROUP BY referrer_host ORDER BY views DESC, referrer_host LIMIT ?",
     ).bind(since, TOP_LIMIT).all(),
   ]);
-  const rows = (result) => (result && result.results) || [];
+  const rows = (result: D1Result<Record<string, unknown>> | null | undefined) => (result && result.results) || [];
   return json({
     days,
     enabled: analyticsEnabled(env),
@@ -195,7 +202,9 @@ async function readAnalytics(request, env, url) {
   });
 }
 
-export async function handleAnalyticsRoutes(request, env, url, path, method) {
+export async function handleAnalyticsRoutes(
+  request: Request, env: Env, url: URL, path: string, method: string,
+): Promise<Response | null> {
   if (path === "/api/admin/analytics" && method === "GET") return readAnalytics(request, env, url);
   return null;
 }

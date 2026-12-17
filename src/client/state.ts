@@ -31,11 +31,14 @@ export interface AppRouter {
 }
 export interface AppState {
   router: AppRouter | null;
-  currentUser: { readonly [field: string]: unknown } | null;
+  currentUser: { readonly id?: number | string; readonly role?: unknown; readonly [field: string]: unknown } | null;
   activeRoute: AppRoute;
   renderVersion: number;
   renderRoute: ((route: AppRoute) => Promise<unknown>) | null;
   unreadNotifications: number;
+  // Once-per-page-load flags app.ts sets after the first session read.
+  modNoticesShown?: boolean;
+  accountsV2BannerShown?: boolean;
 }
 export const state: AppState = {
   router: null,

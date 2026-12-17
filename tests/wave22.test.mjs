@@ -109,8 +109,8 @@ test("focusPageHeading focuses the repainted page's h1 (made focusable)", () => 
 test("mod desk restore and hide-recent re-focus the page heading after the repaint", () => {
   const admin = read("public/js/routes/admin.js");
   assert.match(admin, /import \{ focusPageHeading \} from "\.\.\/focus-utils\.js"/);
-  assert.match(admin, /renderRoute\(state\.activeRoute\);\n\s+focusPageHeading\(main\);\n\s+setMessage\(tn\("admin\.msg\.hidRecent"/);
-  assert.match(admin, /renderRoute\(state\.activeRoute\);\n\s+focusPageHeading\(main\);\n\s+setMessage\(tn\("admin\.msg\.restored"/);
+  assert.match(admin, /renderRoute(?:\?\.)?\(state\.activeRoute\);\n\s+focusPageHeading\(main\);\n\s+setMessage\(tn\("admin\.msg\.hidRecent"/);
+  assert.match(admin, /renderRoute(?:\?\.)?\(state\.activeRoute\);\n\s+focusPageHeading\(main\);\n\s+setMessage\(tn\("admin\.msg\.restored"/);
 });
 
 // --- F1.4 Settings filter: the no-match result is spoken ----------------------------

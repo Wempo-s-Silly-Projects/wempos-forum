@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Site settings routes (docs/site-settings.md, Discourse-parity G1).
 //   GET /api/admin/settings   owner only: every category, every module switch
 //                             and every typed setting with its default,
@@ -29,12 +28,14 @@
 import { requireAdmin } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson, requireMutationApplied } from "./core/http.ts";
+import type { ModuleEntry, ModuleState } from "./core/modules.ts";
 import {
   MODULES, dependentsOf, forgetModuleStates, moduleById, moduleEnvName, moduleStates,
 } from "./core/modules.ts";
 import {
   SETTINGS, SETTING_CATEGORIES, cleanValue, encodeValue, forgetSettingStates, settingByKey, settingStates, storedKey,
 } from "./core/site-settings.ts";
+import type { SettingEntry, SettingState } from "./core/site-settings.ts";
 import { ROLE_OWNER_DB } from "./core/roles.ts";
 import { ACTIVE_BAN_SQL } from "./core/visibility.ts";
 
@@ -58,7 +59,24 @@ const RESET_SETTING_SQL = "DELETE FROM site_settings WHERE key = ? AND " + OWNER
 
 const LOCKED_REASONS = new Set(["env", "setup"]);
 
-function moduleRow(module, state) {
+// What the settings page gets for one typed setting.
+interface SettingRow {
+  key: string; kind: "setting"; category: string; type: string; labelKey: string; descriptionKey: string;
+  default: unknown; value: unknown; changed: boolean; locked: boolean;
+  min?: number | undefined; max?: number | undefined; maxLength?: number; choices?: unknown[];
+}
+// One PUT body, once checked: a module switch or a typed setting.
+interface ParsedChange { module?: ModuleEntry; entry?: SettingEntry; reset: boolean; value: unknown }
+
+// Every module and setting has a state (both maps are built from the full
+// registry); a missing one is a bug, so say which.
+function stateOf<T>(states: ReadonlyMap<string, T>, key: string): T {
+  const state = states.get(key);
+  if (state === undefined) throw new Error("No state for setting " + key);
+  return state;
+}
+
+function moduleRow(module: ModuleEntry, state: ModuleState) {
   return {
     key: module.id,
     kind: "module",
@@ -77,8 +95,8 @@ function moduleRow(module, state) {
   };
 }
 
-function settingRow(entry, state) {
-  const row = {
+function settingRow(entry: SettingEntry, state: SettingState): SettingRow {
+  const row: SettingRow = {
     key: entry.key,
     kind: "setting",
     category: entry.category,
@@ -99,8 +117,8 @@ function settingRow(entry, state) {
 async function settingsPayload(env: Env, request: Request) {
   const [modules, settings] = await Promise.all([moduleStates(env, request), settingStates(env, request)]);
   const rows = [
-    ...MODULES.map((module) => moduleRow(module, modules.get(module.id))),
-    ...SETTINGS.map((entry) => settingRow(entry, settings.get(entry.key))),
+    ...MODULES.map((module) => moduleRow(module, stateOf(modules, module.id))),
+    ...SETTINGS.map((entry) => settingRow(entry, stateOf(settings, entry.key))),
   ];
   const used = new Set(rows.map((row) => row.category));
   return {
@@ -115,7 +133,7 @@ async function readAdminSettings(request: Request, env: Env) {
   return json(await settingsPayload(env, request), 200, { "Cache-Control": "no-store" });
 }
 
-function parseChange(body) {
+function parseChange(body: Record<string, unknown> | null): ParsedChange {
   if (!body || typeof body !== "object" || Array.isArray(body) || typeof body.key !== "string") {
     throw new HttpError(400, "send the setting's key and its new value.");
   }
@@ -128,8 +146,10 @@ function parseChange(body) {
   throw new HttpError(400, "that setting doesn't exist.");
 }
 
-async function moduleWrite(env, request, module, reset, value, userId) {
-  const state = (await moduleStates(env, request)).get(module.id);
+async function moduleWrite(
+  env: Env, request: Request, module: ModuleEntry, reset: boolean, value: unknown, userId: unknown,
+): Promise<void> {
+  const state = stateOf(await moduleStates(env, request), module.id);
   if (module.readOnly || LOCKED_REASONS.has(state.reason)) {
     throw new HttpError(400, "that one is set on the server, so change it there.");
   }
@@ -143,9 +163,11 @@ async function moduleWrite(env, request, module, reset, value, userId) {
     .bind(module.id, value ? 1 : 0, nowSeconds(), userId).run());
 }
 
-async function settingWrite(env, request, entry, reset, value, userId) {
+async function settingWrite(
+  env: Env, request: Request, entry: SettingEntry, reset: boolean, value: unknown, userId: unknown,
+): Promise<void> {
   if (reset) {
-    if (!(await settingStates(env, request)).get(entry.key).changed) return;
+    if (!stateOf(await settingStates(env, request), entry.key).changed) return;
     requireMutationApplied(await env.FORUM_DB.prepare(RESET_SETTING_SQL).bind(storedKey(entry.key), userId).run());
     return;
   }
@@ -159,7 +181,7 @@ async function saveAdminSetting(request: Request, env: Env) {
   await rateLimit(request, env, "write");
   const { module, entry, reset, value } = parseChange(await readJson(request));
   if (module) await moduleWrite(env, request, module, reset, value, session.user.id);
-  else await settingWrite(env, request, entry, reset, value, session.user.id);
+  else if (entry) await settingWrite(env, request, entry, reset, value, session.user.id);
   forgetModuleStates(request);
   forgetSettingStates(request);
   return json({ saved: true, ...(await settingsPayload(env, request)) });
