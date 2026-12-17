@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 5.6 F2 (owner: "it keeps forgetting local storage stuff (like theme
 // and anything else)"). Audit result: NOT reproduced in code. The only
 // storage removals in public/js are the account-scoped clearAll…() families,
@@ -36,6 +35,7 @@ import { clearAllDrafts } from "#client/drafts.js";
 import { clearAllRecents } from "#client/gallery-picks.js";
 import { clearAllNewcomer } from "#client/newcomer.js";
 import { markSsoStarted, redeemReturnTicket } from "#client/sso.js";
+import { setGlobal } from "./helpers/globals.ts";
 
 const DEVICE_PREFS = {
   "forum-theme": "dark",
@@ -47,16 +47,16 @@ const DEVICE_PREFS = {
 };
 
 // A Storage-shaped spy: every removal and clear is recorded.
-const spyStorage = (entries) => {
-  const map = new Map(Object.entries(entries));
-  const removals = [];
+const spyStorage = (entries: Record<string, string>) => {
+  const map = new Map<string, string>(Object.entries(entries));
+  const removals: string[] = [];
   return {
     removals,
     get length() { return map.size; },
-    key: (index) => Array.from(map.keys())[index] ?? null,
-    getItem: (key) => (map.has(key) ? map.get(key) : null),
-    setItem: (key, value) => { map.set(key, String(value)); },
-    removeItem: (key) => { removals.push(key); map.delete(key); },
+    key: (index: number) => Array.from(map.keys())[index] ?? null,
+    getItem: (key: string) => map.get(key) ?? null,
+    setItem: (key: string, value: unknown) => { map.set(key, String(value)); },
+    removeItem: (key: string) => { removals.push(key); map.delete(key); },
     clear: () => { removals.push("*clear*"); map.clear(); },
     snapshot: () => Object.fromEntries(map),
   };
@@ -73,7 +73,7 @@ test("every sign-out family's wipe leaves all device preferences intact", () => 
     "forum-newcomer-dismissed:u7": "1",
   });
   for (const clear of [clearAllCatchUp, clearAllPins, clearAllMutes, clearAllDrafts, clearAllRecents, clearAllNewcomer]) {
-    clear(storage);
+    clear(storage as unknown as Parameters<typeof clear>[0]);
   }
   assert.deepEqual(storage.snapshot(), DEVICE_PREFS);
   assert.equal(storage.removals.includes("*clear*"), false, "no family calls storage.clear()");
@@ -81,7 +81,7 @@ test("every sign-out family's wipe leaves all device preferences intact", () => 
 
 test("a failed or timed-out SSO redeem (and a failed session probe) never touches storage", async () => {
   const storage = spyStorage(DEVICE_PREFS);
-  globalThis.localStorage = storage;
+  setGlobal("localStorage", storage);
   const win = {
     location: { search: "?wt=" + "a".repeat(64), pathname: "/", hash: "", origin: "https://wempos-forum.com" },
     history: { replaceState() {} },
@@ -89,7 +89,7 @@ test("a failed or timed-out SSO redeem (and a failed session probe) never touche
     sessionStorage: spyStorage({}),
   };
   for (const failure of [new TypeError("Failed to fetch"), Object.assign(new Error("Ticket expired."), { status: 401 }), new DOMException("aborted", "AbortError")]) {
-    markSsoStarted(win);
+    markSsoStarted(win as unknown as Parameters<typeof markSsoStarted>[0]);
     const api = async () => { throw failure; };
     const stopped = await redeemReturnTicket(win, api, { onRefused() {}, onBanned() {}, setCsrfToken() {} });
     assert.equal(stopped, true, "the refusal stops the boot into its card");
@@ -97,7 +97,7 @@ test("a failed or timed-out SSO redeem (and a failed session probe) never touche
   }
   assert.deepEqual(storage.removals, []);
   assert.deepEqual(storage.snapshot(), DEVICE_PREFS);
-  delete globalThis.localStorage;
+  Reflect.deleteProperty(globalThis, "localStorage");
 });
 
 // Static sweep: removals live only in the clearAll families (plus drafts.js's
@@ -105,12 +105,12 @@ test("a failed or timed-out SSO redeem (and a failed session probe) never touche
 // logout action's finally. Boot, session probe, SSO, the 401 path, the
 // stale-build reload and the i18n reload carry no removal at all.
 const JS_ROOT = new URL("../public/js/", import.meta.url).pathname;
-const walk = (dir) => readdirSync(dir).flatMap((name) => {
+const walk = (dir: string): string[] => readdirSync(dir).flatMap((name): string[] => {
   const full = join(dir, name);
   if (statSync(full).isDirectory()) return name === "vendor" ? [] : walk(full);
   return name.endsWith(".js") ? [full] : [];
 });
-const sources = new Map(walk(JS_ROOT).map((full) => [relative(JS_ROOT, full), readFileSync(full, "utf8")]));
+const sources = new Map(walk(JS_ROOT).map((full): [string, string] => [relative(JS_ROOT, full), readFileSync(full, "utf8")]));
 const REMOVAL = /\.removeItem\s*\(|(?:local|session)Storage\s*\.\s*clear\s*\(|storage\s*\.\s*clear\s*\(|Clear-Site-Data/;
 // v5.34: + invite.js (the tab's pending invite ref) and share.js (the
 // remembered Mastodon server), both cleared by the sign-out wipe.
@@ -128,16 +128,16 @@ test("storage removals appear only in the account-scoped families", () => {
   const removers = [...sources].filter(([, src]) => REMOVAL.test(src)).map(([path]) => path).sort();
   assert.deepEqual(removers, REMOVAL_FILES);
   for (const path of ["app.js", "api.js", "sso.js", "i18n.js", "theme.js", "theme-preload.js", "text-size.js", "tab-unread.js", "routes/feed.js"]) {
-    assert.doesNotMatch(sources.get(path), REMOVAL, path);
+    assert.doesNotMatch(sources.get(path) ?? "", REMOVAL, path);
   }
 });
 
 test("wipeAccountLocalData runs only from the logout action's finally", () => {
   const callers = [...sources].filter(([, src]) => /wipeAccountLocalData\(\)/.test(src)).map(([path]) => path);
   assert.deepEqual(callers, ["routes/account-nav.js"]);
-  const nav = sources.get("routes/account-nav.js");
+  const nav = sources.get("routes/account-nav.js") ?? "";
   const calls = [...nav.matchAll(/wipeAccountLocalData\(\);/g)];
   assert.equal(calls.length, 1, "one call site");
-  const logout = nav.match(/logout: async \(\) => \{([\s\S]*?)\n {2}\},/)[1];
+  const logout = nav.match(/logout: async \(\) => \{([\s\S]*?)\n {2}\},/)?.[1] ?? "";
   assert.match(logout, /finally \{\s*wipeAccountLocalData\(\);\s*\}/);
 });

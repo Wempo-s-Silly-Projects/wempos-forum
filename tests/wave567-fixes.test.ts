@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // v5.67.0: two v5.66 LOW findings. (#2) PATCH /api/me had no rateLimit;
 // (#4) the register return projection hand-listed 10 of the 27 social columns.
 
@@ -27,21 +26,21 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { SOCIAL_PLATFORMS } from "../api/core/shapers.ts";
-import { makeEnv, makeLimiters } from "./helpers/d1.ts";
-import { call, forgeSession, now, seedUser, sha256 } from "./helpers/seed.ts";
+import { makeEnv, makeLimiters, type TestEnv } from "./helpers/d1.ts";
+import { call, forgeSession, now, seedUser, sha256, type ForgedSession } from "./helpers/seed.ts";
 
 const DAY = 86400;
 
-function bioOf(env, id) {
-  return env.__sqlite.prepare("SELECT bio FROM users WHERE id = ?").get(id).bio;
+function bioOf(env: TestEnv, id: number) {
+  return env.__sqlite.prepare("SELECT bio FROM users WHERE id = ?").get(id)?.bio;
 }
 
-async function member(env) {
+async function member(env: TestEnv) {
   const id = await seedUser(env.__sqlite, { username: "alice" });
   return { id, session: forgeSession(env.__sqlite, id) };
 }
 
-function tableExists(env, name) {
+function tableExists(env: TestEnv, name: string) {
   return Boolean(env.__sqlite.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name));
 }
 
@@ -53,13 +52,13 @@ test("PATCH /api/me answers 429 and writes nothing once the write bucket is exha
   assert.equal(response.status, 429);
   assert.equal(bioOf(env, alice.id), before);
   if (tableExists(env, "automod_profile_edits")) {
-    assert.equal(env.__sqlite.prepare("SELECT COUNT(*) AS n FROM automod_profile_edits").get().n, 0);
+    assert.equal(env.__sqlite.prepare("SELECT COUNT(*) AS n FROM automod_profile_edits").get()?.n, 0);
   }
 });
 
 test("PATCH /api/me consults WRITE_RATE_LIMITER keyed by the member id, and still succeeds under it", async () => {
-  const writeCalls = [];
-  const writeLimiter = { limit: async ({ key }) => { writeCalls.push(key); return { success: true }; } };
+  const writeCalls: string[] = [];
+  const writeLimiter = { limit: async ({ key }: { key: string }) => { writeCalls.push(key); return { success: true }; } };
   const env = makeEnv({ WRITE_RATE_LIMITER: writeLimiter });
   const alice = await member(env);
   const response = await call(env, "/api/me", { method: "PATCH", body: { bio: "hello" }, session: alice.session });
@@ -79,7 +78,7 @@ test("PATCH /api/me source: rateLimit(\"write\") runs after the ban gate and bef
   );
 });
 
-function forgeGuestSession(sqlite) {
+function forgeGuestSession(sqlite: TestEnv["__sqlite"]): ForgedSession {
   const token = randomBytes(33).toString("base64url");
   const csrf = randomBytes(24).toString("base64url");
   sqlite.prepare("INSERT INTO sessions (token_hash, user_id, csrf_token, created_at, expires_at) VALUES (?, NULL, ?, ?, ?)")
@@ -88,13 +87,13 @@ function forgeGuestSession(sqlite) {
 }
 
 // Records every SQL string the handlers prepare, without changing behaviour.
-function captureSql(env) {
-  const seen = [];
+function captureSql(env: TestEnv) {
+  const seen: string[] = [];
   const db = env.FORUM_DB;
   const proxy = new Proxy(db, {
     get(target, prop) {
-      if (prop === "prepare") return (sql) => { seen.push(sql); return target.prepare(sql); };
-      const value = target[prop];
+      if (prop === "prepare") return (sql: string) => { seen.push(sql); return target.prepare(sql); };
+      const value: unknown = Reflect.get(target, prop);
       return typeof value === "function" ? value.bind(target) : value;
     },
   });
@@ -115,11 +114,11 @@ async function registerAndCapture() {
   assert.ok(insertAt >= 0, "register inserted a user");
   const projection = seen.slice(insertAt + 1).find((sql) => RETURN_PROJECTION.test(sql));
   assert.ok(projection, "register re-read the new row");
-  const columns = RETURN_PROJECTION.exec(projection)[1].split(",").map((column) => column.trim());
+  const columns = (RETURN_PROJECTION.exec(projection)?.[1] ?? "").split(",").map((column) => column.trim());
   return { response, columns };
 }
 
-const isSocialColumn = (column) => column.startsWith("social_") || column === "polytoria_username";
+const isSocialColumn = (column: string) => column.startsWith("social_") || column === "polytoria_username";
 
 test("register's return projection selects every SOCIAL_PLATFORMS column (all 27, shared order)", async () => {
   const { columns } = await registerAndCapture();
@@ -137,7 +136,7 @@ test("register's return projection selects no social-shaped column outside SOCIA
 
 test("register response for a brand-new member is unchanged (empty socials, null polytoria)", async () => {
   const { response } = await registerAndCapture();
-  const body = await response.json();
+  const body = (await response.json()) as { user: { username: string; socials?: unknown; polytoriaUsername?: unknown } };
   assert.equal(body.user.username, "newbie");
   assert.deepEqual(body.user.socials ?? {}, {});
   assert.equal(body.user.polytoriaUsername ?? null, null);

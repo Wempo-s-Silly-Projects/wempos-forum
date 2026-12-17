@@ -18,38 +18,37 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Sign-up consent split by visitor country (migration 0107,
 // api/core/signup-consent.ts, public/js/signup-consent.js).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import worker from "../worker.ts";
-import { makeEnv } from "./helpers/d1.ts";
-import { forgeSession, makeRequest } from "./helpers/seed.ts";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
+import { forgeSession, makeRequest, type RequestOptions } from "./helpers/seed.ts";
 import {
   CONSENT_NOTICE_VERSION, consentModeFor, normalizeCountry, readSignupConsent, visitorCountry,
 } from "../api/core/signup-consent.ts";
 import { consentModeFor as clientModeFor } from "#client/signup-consent.js";
 
 let counter = 0;
-function fetchWithCountry(env, path, options, country) {
+function fetchWithCountry(env: TestEnv, path: string, options: RequestOptions, country?: string) {
   const request = makeRequest(path, options);
   if (country !== undefined) Object.defineProperty(request, "cf", { value: { country } });
-  return worker.fetch(request, env, { waitUntil() {} });
+  return worker.fetch(request, env, { waitUntil() {} } as unknown as ExecutionContext);
 }
-function register(env, consent, country) {
+function register(env: TestEnv, consent?: unknown, country?: string) {
   counter += 1;
-  const body = { username: `consent${counter}`, password: "correct-horse-battery" };
+  const body: { username: string; password: string; consent?: unknown } = { username: `consent${counter}`, password: "correct-horse-battery" };
   if (consent !== undefined) body.consent = consent;
   return fetchWithCountry(env, "/api/auth/register", {
     method: "POST", session: forgeSession(env.__sqlite, null),
     headers: { "CF-Connecting-IP": `198.51.100.${counter}` }, body,
   }, country);
 }
-const consentRow = (env) => env.__sqlite.prepare(
+const consentRow = (env: TestEnv) => env.__sqlite.prepare(
   "SELECT c.* FROM signup_consents c JOIN users u ON u.id = c.user_id WHERE u.username = ?",
-).get(`consent${counter}`);
+).get(`consent${counter}`) ?? assert.fail("no consent row");
 const ALL = { terms: true, privacy: true, overseas: true };
 
 test("country helpers: cf.country normalized, XX and T1 aren't countries, KR and CN are itemized", () => {
@@ -84,7 +83,7 @@ test("GET /api/auth/consent answers the guessed country and the itemized list, n
   assert.equal(res.status, 200);
   assert.match(res.headers.get("Cache-Control") || "", /no-store/);
   assert.deepEqual(await res.json(), { country: "KR", itemizedCountries: ["CN", "KR"] });
-  const unknown = await (await fetchWithCountry(env, "/api/auth/consent", {}, "XX")).json();
+  const unknown = (await (await fetchWithCountry(env, "/api/auth/consent", {}, "XX")).json()) as { country?: string };
   assert.equal(unknown.country, "");
 });
 
@@ -92,7 +91,7 @@ test("combined countries: one box is enough, and no box means no account", async
   const env = makeEnv({ CAPTCHA: "off" });
   const missing = await register(env, undefined, "US");
   assert.equal(missing.status, 400);
-  assert.equal((await missing.json()).code, "consent_required");
+  assert.equal(((await missing.json()) as { code?: string }).code, "consent_required");
   assert.equal((await register(env, { agree: false }, "US")).status, 400);
   const ok = await register(env, { country: "US", agree: true }, "US");
   assert.equal(ok.status, 201);
@@ -109,7 +108,7 @@ test("KR and CN: every item has to be ticked separately; one combined box isn't 
     const env = makeEnv({ CAPTCHA: "off" });
     assert.equal((await register(env, { country, agree: true }, country)).status, 400, country);
     assert.equal((await register(env, { country, terms: true, privacy: true }, country)).status, 400, country);
-    assert.equal(env.__sqlite.prepare("SELECT COUNT(*) AS n FROM signup_consents").get().n, 0);
+    assert.equal(env.__sqlite.prepare("SELECT COUNT(*) AS n FROM signup_consents").get()?.n, 0);
     assert.equal((await register(env, { country, ...ALL }, country)).status, 201, country);
     const row = consentRow(env);
     assert.equal(row.mode, "itemized");
@@ -129,10 +128,10 @@ test("the person can correct the guess either way, and the record keeps both", a
 test("Download my data carries the sign-up consent record", async () => {
   const env = makeEnv({ CAPTCHA: "off" });
   assert.equal((await register(env, { country: "KR", ...ALL }, "KR")).status, 201);
-  const userId = env.__sqlite.prepare("SELECT id FROM users WHERE username = ?").get(`consent${counter}`).id;
-  const res = await fetchWithCountry(env, "/api/me/export", { session: forgeSession(env.__sqlite, userId) });
+  const userId = env.__sqlite.prepare("SELECT id FROM users WHERE username = ?").get(`consent${counter}`)?.id;
+  const res = await fetchWithCountry(env, "/api/me/export", { session: forgeSession(env.__sqlite, Number(userId)) });
   assert.equal(res.status, 200);
-  const data = await res.json();
+  const data = (await res.json()) as { signupConsent: { country: string; mode: string; items: string[]; noticeVersion: unknown; agreedAt: string } };
   assert.equal(data.signupConsent.country, "KR");
   assert.equal(data.signupConsent.mode, "itemized");
   assert.deepEqual(data.signupConsent.items, ["terms", "privacy", "overseas"]);
