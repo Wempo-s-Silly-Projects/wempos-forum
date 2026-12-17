@@ -106,6 +106,7 @@
   "app.signInFailedTitle": "Teraz sa nedá prihlásiť",
   "app.siteName": "{siteName}",
   "app.staleBanner": "Fórum sa aktualizovalo, kým bola táto stránka otvorená. Načítaj ju znova pre najnovšiu verziu.",
+  "app.betaBanner": "Toto je beta verzia! Neexistuje žiadna záruka, že čokoľvek bude fungovať",
   "app.startupBody": "Chyba pri štarte prerušila fórum! Obnov stránku, keď sa web aktualizuje.",
   "app.startupHeading": "Fórum sa nepodarilo spustiť:(",
   "app.titleWithPage": "{page} · {siteName}",

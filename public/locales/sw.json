@@ -106,6 +106,7 @@
   "app.signInFailedTitle": "Huwezi kuingia kwa sasa",
   "app.siteName": "{siteName}",
   "app.staleBanner": "Jukwaa lilisasishwa wakati ukurasa huu ukiwa wazi. Pakia upya ili kupata toleo jipya zaidi.",
+  "app.betaBanner": "Hili ni toleo la beta! Hakuna hakikisho kwamba chochote kitafanya kazi",
   "app.startupBody": "Hitilafu ya kuanza imekatiza jukwaa! Onyesha upya baada ya tovuti kusasishwa.",
   "app.startupHeading": "Jukwaa halikuweza kuanza :(",
   "app.titleWithPage": "{page} · {siteName}",

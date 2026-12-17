@@ -106,6 +106,7 @@
   "app.signInFailedTitle": "Ti siña un hålom på'go",
   "app.siteName": "{siteName}",
   "app.staleBanner": "Ma'nuebu i foru kuåntu ha' abierto este na påhina. Ta'lo ma'na'hålom para i nuebu.",
+  "app.betaBanner": "Este i beta na bětsion! Taya' garantia na para u fanmacho'cho' maseha håfa",
   "app.startupBody": "Un problema gi tutuhon ha'atotbiahi i foru! Ta'lo ma'na'hålom despues di ma'nuebu i sitio.",
   "app.startupHeading": "Ti siña ma'tutuhon i foru:(",
   "app.titleWithPage": "{page} · {siteName}",

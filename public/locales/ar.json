@@ -106,6 +106,7 @@
   "app.signInFailedTitle": "تعذّر تسجيل الدخول الآن",
   "app.siteName": "{siteName}",
   "app.staleBanner": "تم تحديث المنتدى أثناء فتح هذه الصفحة. أعد التحميل للحصول على أحدث نسخة.",
+  "app.betaBanner": "هذه نسخة تجريبية! لا يوجد أي ضمان أن أي شيء سيعمل",
   "app.startupBody": "قاطع خطأ في التشغيل المنتدى! حدّث الصفحة بعد تحديث الموقع.",
   "app.startupHeading": "تعذّر تشغيل المنتدى :(",
   "app.titleWithPage": "{page} · {siteName}",

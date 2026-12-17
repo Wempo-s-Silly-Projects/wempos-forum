@@ -106,6 +106,7 @@
   "app.signInFailedTitle": "Most nem lehet bejelentkezni",
   "app.siteName": "{siteName}",
   "app.staleBanner": "A fórum frissült, amíg ez az oldal nyitva volt. Töltsd újra a legfrissebb változathoz.",
+  "app.betaBanner": "Ez egy béta verzió! Semmi sem garantálja, hogy bármi is működni fog",
   "app.startupBody": "Indítási hiba szakította félbe a fórumot! Frissíts, miután az oldal frissült.",
   "app.startupHeading": "A fórum nem tudott elindulni:(",
   "app.titleWithPage": "{page} · {siteName}",

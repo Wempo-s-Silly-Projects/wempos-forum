@@ -106,6 +106,7 @@
   "app.signInFailedTitle": "暂时无法登录",
   "app.siteName": "{siteName}",
   "app.staleBanner": "这个页面打开期间论坛更新了。重新加载即可获取最新版本。",
+  "app.betaBanner": "这是测试版！不保证任何功能都能正常使用",
   "app.startupBody": "启动出错，论坛中断了！等网站更新后再刷新试试。",
   "app.startupHeading": "论坛启动失败 :(",
   "app.titleWithPage": "{page} · {siteName}",

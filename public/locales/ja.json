@@ -106,6 +106,7 @@
   "app.signInFailedTitle": "今はログインできません",
   "app.siteName": "{siteName}",
   "app.staleBanner": "このページを開いている間にフォーラムが更新されました。再読み込みすると最新版になります。",
+  "app.betaBanner": "これはベータ版です！何かが動作する保証はまったくありません",
   "app.startupBody": "起動エラーでフォーラムが止まってしまいました！サイトが更新されたら再読み込みしてください。",
   "app.startupHeading": "フォーラムを起動できませんでした:(",
   "app.titleWithPage": "{page} · {siteName}",

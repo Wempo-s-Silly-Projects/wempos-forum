@@ -106,6 +106,7 @@
   "app.signInFailedTitle": "N'haller ket kevreañ bremañ",
   "app.siteName": "{siteName}",
   "app.staleBanner": "Hizivaet eo bet ar forum keit ha ma oa digor ar bajenn-mañ. Adkargit evit kaout ar stumm nevesañ.",
+  "app.betaBanner": "Ur stumm beta eo! N'eus gwarant ebet e labouro un dra bennak",
   "app.startupBody": "Ur fazi loc'hañ en deus herzet ar forum! Freskait ar bajenn goude m'eo bet hizivaet al lec'hienn.",
   "app.startupHeading": "N'eus ket bet gallet loc'hañ ar forum:(",
   "app.titleWithPage": "{page} · {siteName}",

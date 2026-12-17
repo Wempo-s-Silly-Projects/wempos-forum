@@ -106,6 +106,7 @@
   "app.signInFailedTitle": "Inloggen lukt nu niet",
   "app.siteName": "{siteName}",
   "app.staleBanner": "Het forum is bijgewerkt terwijl deze pagina openstond. Herlaad voor de nieuwste versie.",
+  "app.betaBanner": "Dit is een bètaversie! Er is geen garantie dat iets werkt",
   "app.startupBody": "Een fout bij het opstarten heeft het forum onderbroken! Vernieuw zodra de site is bijgewerkt.",
   "app.startupHeading": "Het forum kon niet starten :(",
   "app.titleWithPage": "{page} · {siteName}",

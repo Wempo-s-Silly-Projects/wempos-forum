@@ -106,6 +106,7 @@
   "app.signInFailedTitle": "Agora no se puede dentrar",
   "app.siteName": "{siteName}",
   "app.staleBanner": "O foro s'ha actualizau mientres ista pachina yera ubierta. Recarga ta tener a versión mas nueva.",
+  "app.betaBanner": "Ista ye una versión beta! No bi ha garantía de que bella cosa funcione",
   "app.startupBody": "Una error d'inicio ha aturau o foro! Refresca quan o puesto s'haiga actualizau.",
   "app.startupHeading": "O foro no ha puesto empecipiar:(",
   "app.titleWithPage": "{page} · {siteName}",

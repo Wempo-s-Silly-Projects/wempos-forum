@@ -106,6 +106,7 @@
   "app.signInFailedTitle": "Ny yllir omgelmi lemmyn",
   "app.siteName": "{siteName}",
   "app.staleBanner": "An forum a veu nowedhys hag an folenn ma ygor. Daskarg rag an versyon nowyttha.",
+  "app.betaBanner": "Hemm yw versyon beta! Nyns eus gwarrant y hwra neppyth oberi",
   "app.startupBody": "Gwall dalleth a astelas an forum! Daskarg wosa an wiasva dhe vos nowedhys.",
   "app.startupHeading": "Ny allas an forum dalleth:(",
   "app.titleWithPage": "{page} · {siteName}",

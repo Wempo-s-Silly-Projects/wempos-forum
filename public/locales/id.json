@@ -106,6 +106,7 @@
   "app.signInFailedTitle": "Belum bisa masuk sekarang",
   "app.siteName": "{siteName}",
   "app.staleBanner": "Forum diperbarui saat halaman ini terbuka. Muat ulang untuk versi terbaru.",
+  "app.betaBanner": "Ini versi beta! Tidak ada jaminan apa pun akan berfungsi",
   "app.startupBody": "Ada error saat memulai forum! Muat ulang setelah situs diperbarui.",
   "app.startupHeading": "Forum gagal dimulai:(",
   "app.titleWithPage": "{page} · {siteName}",

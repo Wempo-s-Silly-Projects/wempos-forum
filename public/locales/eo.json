@@ -106,6 +106,7 @@
   "app.signInFailedTitle": "Ne eblas ensaluti nun",
   "app.siteName": "{siteName}",
   "app.staleBanner": "La forumo estis ĝisdatigita dum ĉi tiu paĝo estis malfermita. Reŝargu por la plej nova versio.",
+  "app.betaBanner": "Ĉi tio estas beta-versio! Ne estas garantio, ke io ajn funkcios",
   "app.startupBody": "Lanĉa eraro interrompis la forumon! Refreŝigu post kiam la retejo estos ĝisdatigita.",
   "app.startupHeading": "La forumo ne povis lanĉiĝi:(",
   "app.titleWithPage": "{page} · {siteName}",

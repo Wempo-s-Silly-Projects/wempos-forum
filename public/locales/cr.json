@@ -106,6 +106,7 @@
   "app.signInFailedTitle": "ᓇᒨᔭ ᑲᐲᐦᑐᒁᐣ ᐊᓄᐦᐨ",
   "app.siteName": "{siteName}",
   "app.staleBanner": "ᒫᒪᐕᐱᐏᐣ ᑮᐅᐢᑮᐦᒋᑳᑌᐤ ᐁᔫᐦᑌᐠ ᐆᒪ᙮ ᑮᐦᑤᒼ ᐯᑖ ᑲᐚᐸᐦᑕᒪᐣ ᐅᐢᑳᔨ᙮",
+  "app.betaBanner": "ᐊᓇᐦᐊ beta ᐃᑘᐏᓇ! ᓇᒪ ᑭᑫᔅᑲᒣᐤ ᑫᑳᐟ ᑕᐊᐸᑎᐠ",
   "app.startupBody": "ᒫᔨᐸᔨᐏᐣ ᑮᓇᑭᓇᒼ ᒫᒪᐕᐱᐏᐣ! ᑮᐦᑤᒼ ᐯᑖ ᑳᐅᐢᑮᐦᒋᑳᑌᐠ᙮",
   "app.startupHeading": "ᒫᒪᐕᐱᐏᐣ ᓇᒨᔭ ᑮᒫᒋᐸᔨᐤ:(",
   "app.titleWithPage": "{page} · {siteName}",

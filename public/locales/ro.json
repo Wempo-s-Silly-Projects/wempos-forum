@@ -106,6 +106,7 @@
   "app.signInFailedTitle": "Nu te poți conecta acum",
   "app.siteName": "{siteName}",
   "app.staleBanner": "Forumul a fost actualizat cât timp pagina era deschisă. Reîncarcă pentru cea mai nouă versiune.",
+  "app.betaBanner": "Aceasta este o versiune beta! Nu există nicio garanție că ceva va funcționa",
   "app.startupBody": "O eroare de pornire a întrerupt forumul! Reîmprospătează după ce site-ul este actualizat.",
   "app.startupHeading": "Forumul nu a putut porni:(",
   "app.titleWithPage": "{page} · {siteName}",

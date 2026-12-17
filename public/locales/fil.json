@@ -106,6 +106,7 @@
   "app.signInFailedTitle": "Hindi makapag-sign in ngayon",
   "app.siteName": "{siteName}",
   "app.staleBanner": "Na-update ang forum habang bukas ang pahinang ito. I-reload para makuha ang pinakabagong bersyon.",
+  "app.betaBanner": "Beta build ito! Walang garantiya na gagana ang kahit ano",
   "app.startupBody": "Naantala ng error sa pagsisimula ang forum! I-refresh pagkatapos ma-update ang site.",
   "app.startupHeading": "Hindi nakapagsimula ang forum:(",
   "app.titleWithPage": "{page} · {siteName}",

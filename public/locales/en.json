@@ -106,6 +106,7 @@
   "app.signInFailedTitle": "sign-in didn't work :(",
   "app.siteName": "{siteName}",
   "app.staleBanner": "the forum got an update while you had this page open. reload to grab the newest version!",
+  "app.betaBanner": "This is a beta build! There is no guarantee anything will work",
   "app.startupBody": "the forum tripped over something while starting up. refresh once the site has been updated, then try again.",
   "app.startupHeading": "the forum couldn't start :(",
   "app.titleWithPage": "{page} · {siteName}",

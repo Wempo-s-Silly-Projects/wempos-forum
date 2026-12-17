@@ -106,6 +106,7 @@
   "app.signInFailedTitle": "Impussibule di cunnettesi avà",
   "app.siteName": "{siteName}",
   "app.staleBanner": "U forum hè statu aghjurnatu mentre sta pagina era aperta. Ricaricate per avè l'ultima versione.",
+  "app.betaBanner": "Què hè una versione beta! Ùn ci hè alcuna garanzia chì qualcosa funziunerà",
   "app.startupBody": "Un sbagliu d'avviu hà interrottu u forum! Rinfriscate dopu chì u situ serà aghjurnatu.",
   "app.startupHeading": "U forum ùn hà micca pussutu avviassi:(",
   "app.titleWithPage": "{page} · {siteName}",

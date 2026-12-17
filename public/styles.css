@@ -2805,6 +2805,39 @@ mark.search-hit {
   text-align: center;
 }
 
+/* Beta warning strip (2026-12-17): only beta.wempos-forum.com paints it
+   (public/js/beta-banner.js). Red with dark-red diagonal stripes that slide
+   sideways; reduced-motion keeps the stripes but stops them moving. */
+.beta-banner {
+  padding: 0.55rem 0.9rem;
+  background-color: #d32f2f;
+  background-image: repeating-linear-gradient(
+    -45deg,
+    #d32f2f 0 18px,
+    #8b0000 18px 36px
+  );
+  background-size: 50.91px 50.91px; /* 36px stripe period / sin(45deg) */
+  animation: beta-banner-slide 1.2s linear infinite;
+  color: #fff;
+  text-align: center;
+  font-size: 0.95rem;
+  border-bottom: 2px solid #5c0000;
+}
+.beta-banner-text {
+  display: inline-block;
+  padding: 0.15rem 0.6rem;
+  border-radius: 6px;
+  background: rgba(60, 0, 0, 0.72);
+  text-shadow: 0 1px 1px #000;
+}
+@keyframes beta-banner-slide {
+  from { background-position: 0 0; }
+  to { background-position: 50.91px 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .beta-banner { animation: none; }
+}
+
 /* Accounts v2 countdown (2026-12-15): same strip shape as the stale-build
    banner, shown once per page load to accounts that haven't upgraded yet. */
 .accounts-v2-banner {
@@ -4292,7 +4325,7 @@ mark.search-hit {
   *, *::before, *::after { background: transparent !important; color: #000 !important; box-shadow: none !important; text-shadow: none !important; }
   body { color: #000 !important; background: #fff !important; }
   .site-header, .mobile-bar, .status-bar, .skip-link, nav, form, button, dialog,
-  .chat-widget-launcher, .chat-widget-panel, .who-online, .post-actions, .reading-progress, #version-tag { display: none !important; }
+  .chat-widget-launcher, .chat-widget-panel, .who-online, .post-actions, .reading-progress, #version-tag, .beta-banner { display: none !important; }
   .site-footer p { visibility: hidden; }
   .site-footer [data-source-link] { visibility: visible; }
   .post-card { break-inside: avoid; border: 1px solid #000; }

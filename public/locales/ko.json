@@ -106,6 +106,7 @@
   "app.signInFailedTitle": "지금은 로그인할 수 없어요",
   "app.siteName": "{siteName}",
   "app.staleBanner": "이 페이지를 열어 둔 사이에 포럼이 업데이트됐어요. 새로고침하면 최신 버전을 볼 수 있어요.",
+  "app.betaBanner": "베타 빌드입니다! 무엇이든 제대로 작동한다는 보장이 없어요",
   "app.startupBody": "시작 오류로 포럼이 멈췄어요! 사이트가 업데이트된 뒤에 새로고침해 주세요.",
   "app.startupHeading": "포럼을 시작할 수 없었어요:(",
   "app.titleWithPage": "{page} · {siteName}",

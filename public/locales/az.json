@@ -106,6 +106,7 @@
   "app.signInFailedTitle": "Hazırda daxil olmaq mümkün deyil",
   "app.siteName": "{siteName}",
   "app.staleBanner": "Bu səhifə açıq olarkən forum yeniləndi. Ən yeni versiya üçün səhifəni yenilə.",
+  "app.betaBanner": "Bu beta versiyadır! Nəyinsə işləyəcəyinə heç bir zəmanət yoxdur",
   "app.startupBody": "Başlanğıc xətası forumu dayandırdı! Sayt yenilənəndən sonra səhifəni yenilə.",
   "app.startupHeading": "Forum başlaya bilmədi:(",
   "app.titleWithPage": "{page} · {siteName}",

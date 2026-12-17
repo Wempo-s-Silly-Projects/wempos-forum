@@ -106,6 +106,7 @@
   "app.signInFailedTitle": "Nie można teraz się zalogować",
   "app.siteName": "{siteName}",
   "app.staleBanner": "Forum zostało zaktualizowane, gdy ta strona była otwarta. Odśwież, żeby mieć najnowszą wersję.",
+  "app.betaBanner": "To jest wersja beta! Nie ma żadnej gwarancji, że cokolwiek zadziała",
   "app.startupBody": "Błąd przy uruchamianiu przerwał działanie forum! Odśwież, gdy strona zostanie zaktualizowana.",
   "app.startupHeading": "Nie udało się uruchomić forum :(",
   "app.titleWithPage": "{page} · {siteName}",

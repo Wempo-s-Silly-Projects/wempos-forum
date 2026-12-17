@@ -106,6 +106,7 @@
   "app.signInFailedTitle": "Du kan ikke logge ind lige nu",
   "app.siteName": "{siteName}",
   "app.staleBanner": "Forummet blev opdateret, mens denne side var åben. Genindlæs for at få den nyeste version.",
+  "app.betaBanner": "Dette er en betaversion! Der er ingen garanti for, at noget virker",
   "app.startupBody": "En opstartsfejl afbrød forummet! Opdatér siden, når sitet er blevet opdateret.",
   "app.startupHeading": "Forummet kunne ikke starte:(",
   "app.titleWithPage": "{page} · {siteName}",
