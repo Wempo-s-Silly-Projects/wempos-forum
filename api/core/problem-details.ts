@@ -75,10 +75,16 @@ function addVaryAccept(headers: Headers): void {
   else if (!vary.split(",").some((part) => part.trim().toLowerCase() === "accept")) headers.set("Vary", `${vary}, Accept`);
 }
 
-function retryAfterSeconds(headers: Headers): number | null {
-  const value = headers.get("Retry-After");
-  if (!value || !/^\d+$/.test(value.trim())) return null;
-  return Number(value.trim());
+// Retry-After is delta-seconds or an HTTP-date (RFC 9110 10.2.3). A date is
+// turned into whole seconds from now, rounded up; a past date or junk gives
+// 0 or null, never a negative delay.
+function retryAfterSeconds(headers: Headers, nowMs: number = Date.now()): number | null {
+  const value = (headers.get("Retry-After") || "").trim();
+  if (!value) return null;
+  if (/^\d+$/.test(value)) return Number(value);
+  const at = Date.parse(value);
+  if (!Number.isFinite(at)) return null;
+  return Math.max(0, Math.ceil((at - nowMs) / 1000));
 }
 
 type JsonObject = Record<string, unknown>;
@@ -114,7 +120,7 @@ export async function negotiateApiError(request: Request, response: Response): P
     status: response.status,
     ...(detail ? { detail } : {}),
     retryable: response.status === 429 || response.status === 503 || retryAfter !== null,
-    ...(retryAfter !== null ? { retryAfter } : {}),
+    ...(retryAfter !== null ? { retry_after: retryAfter } : {}),
   };
   headers.set("Content-Type", `${PROBLEM_JSON}; charset=utf-8`);
   headers.delete("Content-Length");

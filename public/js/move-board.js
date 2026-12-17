@@ -102,7 +102,7 @@ export function readBoardMoves(data         )                  {
   });
 }
 
-                                                                                    
+                                                                                                                      
 
 /** The scoreboard rows: new public posts per board since the Dec 17 baseline, and that day's totals. */
 export function readBoardStats(data         )                  {
@@ -110,7 +110,10 @@ export function readBoardStats(data         )                  {
   return (Array.isArray(list) ? list : []).flatMap((row         )                  => {
     const board = fieldOf(row, "board");
     if (typeof board !== "string" || !BOARDS.some((known) => known.slug === board)) return [];
-    return [{ board, newPosts: Number(fieldOf(row, "newPosts")) || 0, baseline: Number(fieldOf(row, "baseline")) || 0 }];
+    return [{
+      board, newPosts: Number(fieldOf(row, "newPosts")) || 0, authors: Number(fieldOf(row, "authors")) || 0,
+      replies: Number(fieldOf(row, "replies")) || 0, baseline: Number(fieldOf(row, "baseline")) || 0,
+    }];
   });
 }
 
@@ -124,7 +127,7 @@ function createBoardStats(data         , document          )                    
   const caption = document.createElement("caption");
   caption.textContent = t("quietStats.title", { date });
   const head = document.createElement("tr");
-  for (const label of [t("nav.boards"), t("quietStats.new"), t("quietStats.before", { date })]) {
+  for (const label of [t("nav.boards"), t("quietStats.new"), t("feed.peopleTitle"), t("render.replies"), t("quietStats.before", { date })]) {
     const cell = document.createElement("th");
     cell.scope = "col";
     cell.textContent = label;
@@ -137,11 +140,12 @@ function createBoardStats(data         , document          )                    
     const name = document.createElement("th");
     name.scope = "row";
     name.textContent = boardLabel(row.board);
-    const fresh = document.createElement("td");
-    fresh.textContent = number.format(row.newPosts);
-    const before = document.createElement("td");
-    before.textContent = number.format(row.baseline);
-    line.append(name, fresh, before);
+    line.append(name);
+    for (const value of [row.newPosts, row.authors, row.replies, row.baseline]) {
+      const cell = document.createElement("td");
+      cell.textContent = number.format(value);
+      line.append(cell);
+    }
     body.append(line);
   }
   const thead = document.createElement("thead");

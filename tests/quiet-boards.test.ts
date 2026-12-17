@@ -27,7 +27,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { BOARD_HINT_KEYS, BOARD_HINT_MIN_CHARS, createBoardBlurb, createBoardHint, suggestBoard } from "#client/board-hint.js";
 import { BOARDS, createBoardMenuGroup } from "#client/boards.js";
-import { QUIET_BOARD_MAX_POSTS, createQuietBoardIdeas, isQuietBoard } from "#client/quiet-board.js";
+import { QUIET_BOARD_IDEAS, QUIET_BOARD_MAX_POSTS, createQuietBoardIdeas, isQuietBoard, pickQuietBoardIdeas } from "#client/quiet-board.js";
 import { FakeNode, findByClass, makeFakeDocument, toDom } from "./helpers/fake-dom.ts";
 
 const read = (path: string) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
@@ -145,13 +145,23 @@ test("board hint keys and every quiet-board key exist in en.json", () => {
   for (const key of ["boardHint.move", "boardHint.keep", "boardHint.moved", "quietBoard.title"]) assert.ok(en[key], key);
 });
 
-test("quiet-board ideas: three example openers while a member board is near-empty", () => {
+test("quiet-board ideas: two example openers while a member board is near-empty", () => {
   assert.equal(QUIET_BOARD_MAX_POSTS, 5);
   const box = createQuietBoardIdeas(toDom(makeFakeDocument()), "showcase", 0) as unknown as FakeNode;
   assert.ok(box);
   const list = Array.from(box.children).find((child) => child.tagName === "UL" || child.tagName === "ul") as FakeNode;
-  assert.equal(Array.from(list.children).length, 3);
+  assert.equal(Array.from(list.children).length, 2);
   for (const board of ["help", "game-dev", "suggestions", "showcase"]) assert.equal(isQuietBoard(board, 4), true, board);
+});
+
+test("quiet-board ideas: the openers rotate by day through all three", () => {
+  const keys = QUIET_BOARD_IDEAS.help ?? [];
+  assert.equal(keys.length, 3);
+  assert.deepEqual(pickQuietBoardIdeas(keys, 0), [keys[0], keys[1]]);
+  assert.deepEqual(pickQuietBoardIdeas(keys, 1), [keys[1], keys[2]]);
+  assert.deepEqual(pickQuietBoardIdeas(keys, 2), [keys[2], keys[0]]);
+  assert.deepEqual(pickQuietBoardIdeas(keys, 3), pickQuietBoardIdeas(keys, 0));
+  assert.deepEqual(pickQuietBoardIdeas([], 5), []);
 });
 
 test("quiet-board ideas: gone once a board has discussions, and never on general or staff boards", () => {
