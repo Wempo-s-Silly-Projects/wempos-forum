@@ -18,12 +18,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Polls (C3): creation on a thread root (the ROOT's author only), the one
 // changeable vote per member per poll, and the detail payload's poll shape —
 // question, options with counts (ALWAYS visible), total, and the viewer's own
 // option. Polls are display-only: nothing here ever touches feed sorting.
-import { assertCanPublish, assertNotBanned, requireUser } from "./core/auth.ts";
+import { assertCanPublish, assertNotBanned, requireUser, type SessionUser } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson, requiredText } from "./core/http.ts";
 import { postById } from "./core/shapers.ts";
@@ -47,25 +46,25 @@ export const POLL_DEADLINE_AHEAD_SQL =
   "NOT EXISTS (SELECT 1 FROM poll_deadlines d WHERE d.post_id = polls.post_id AND d.closes_at <= ?)";
 
 // undefined = not given; null = clear; else the validated seconds. 400 otherwise.
-export function parseClosesIn(value) {
+export function parseClosesIn(value: unknown): number | null | undefined {
   if (value === undefined) return undefined;
   if (value === null) return null;
-  if (!Number.isSafeInteger(value) || value < POLL_DEADLINE_MIN_SECONDS || value > POLL_DEADLINE_MAX_SECONDS) {
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < POLL_DEADLINE_MIN_SECONDS || value > POLL_DEADLINE_MAX_SECONDS) {
     throw new HttpError(400, "pick a closing time between 1 hour and 30 days from now.");
   }
   return value;
 }
 
 // The poll's deadline in unix seconds, or null.
-export async function readPollDeadline(db, postId) {
+export async function readPollDeadline(db: D1Database, postId: unknown): Promise<number | null> {
   const row = await db.prepare("SELECT closes_at FROM poll_deadlines WHERE post_id = ? LIMIT 1")
     .bind(Number(postId)).first();
   return row ? Number(row.closes_at) : null;
 }
 
-export const deadlinePassed = (closesAt, nowSec) => closesAt !== null && closesAt <= nowSec;
+export const deadlinePassed = (closesAt: number | null, nowSec: number): boolean => closesAt !== null && closesAt <= nowSec;
 
-export function deadlineWriteStatement(db, postId, closesAt) {
+export function deadlineWriteStatement(db: D1Database, postId: unknown, closesAt: number | null): D1PreparedStatement {
   if (closesAt === null) return db.prepare("DELETE FROM poll_deadlines WHERE post_id = ?").bind(Number(postId));
   return db.prepare(
     "INSERT INTO poll_deadlines (post_id, closes_at) VALUES (?, ?) " +
@@ -106,11 +105,11 @@ export {
 // A REPLY never carries a poll — polls ride the root only.
 // Wave 5.13: `closed` rides for everyone; `canManage` (close/reopen voting)
 // is true only when the caller says the viewer is the root author or staff.
-export async function pollPayload(db, postId, viewerId, canManage = false) {
+export async function pollPayload(db: D1Database, postId: number, viewerId: unknown, canManage: unknown = false) {
   const poll = await db.prepare(POLL_BY_POST_SQL).bind(postId).first();
   if (!poll) return null;
   const options = await db.prepare(POLL_OPTION_COUNTS_SQL).bind(postId).all();
-  const rows = (options.results || []).map((row) => ({
+  const rows = (options.results || []).map((row: Readonly<Record<string, unknown>>) => ({
     id: Number(row.id),
     label: row.label,
     count: Number(row.vote_count || 0),
@@ -139,10 +138,10 @@ async function pollForWrite(request: Request, env: Env, path: string) {
   const session = await requireUser(request, env);
   await assertNotBanned(env, session.user.id);
   await rateLimit(request, env, "write", String(session.user.id));
-  const postId = Number(path.match(/^\/api\/posts\/([0-9]+)\/poll$/)[1]);
+  const postId = Number(path.match(/^\/api\/posts\/([0-9]+)\/poll$/)?.[1] ?? "");
   if (!Number.isSafeInteger(postId) || postId < 1) throw new HttpError(404, "couldn't find that post.");
   const post = await postById(env, postId, session.user.id);
-  if (!(await canViewPost(env, post, session.user))) throw new HttpError(404, "couldn't find that post.");
+  if (!post || !(await canViewPost(env, post, session.user))) throw new HttpError(404, "couldn't find that post.");
   const poll = await env.FORUM_DB.prepare(POLL_BY_POST_SQL).bind(postId).first();
   if (!poll) throw new HttpError(404, "that post doesn't have a poll.");
   return { session, post, poll };
@@ -154,21 +153,21 @@ async function pollForWrite(request: Request, env: Env, path: string) {
 const POLL_OPEN_SQL = "EXISTS (SELECT 1 FROM polls WHERE id = ? AND closed_at IS NULL AND " +
   POLL_DEADLINE_AHEAD_SQL + ")";
 
-async function assertPollStillOpen(db, pollId) {
+async function assertPollStillOpen(db: D1Database, pollId: unknown) {
   const open = await db.prepare("SELECT 1 AS open FROM polls WHERE id = ? AND closed_at IS NULL AND " +
     POLL_DEADLINE_AHEAD_SQL + " LIMIT 1").bind(Number(pollId), nowSeconds()).first();
   if (!open) throw new HttpError(409, "this poll is closed.");
 }
 
 // v5.38.0: closed by hand OR past its closing time — one answer for every path.
-async function assertPollOpen(db, poll, postId) {
+async function assertPollOpen(db: D1Database, poll: Readonly<Record<string, unknown>>, postId: unknown) {
   if ((poll.closed_at !== null && poll.closed_at !== undefined) ||
       deadlinePassed(await readPollDeadline(db, postId), nowSeconds())) {
     throw new HttpError(409, "this poll is closed.");
   }
 }
 
-const isStaffRole = (user) => user.role === "owner" || user.role === "admin";
+const isStaffRole = (user: SessionUser): boolean => user.role === "owner" || user.role === "admin";
 
 // F1: close or reopen voting — the thread root's author or staff (public role).
 async function handlePollCloseRoute(request: Request, env: Env, url: URL, path: string, method: string) {
@@ -183,7 +182,7 @@ async function handlePollCloseRoute(request: Request, env: Env, url: URL, path: 
   if (body && Object.hasOwn(body, "closesIn")) {
     const closesIn = parseClosesIn(body.closesIn);
     await assertPollOpen(env.FORUM_DB, poll, post.id);
-    const closesAt = closesIn === null ? null : nowSeconds() + closesIn;
+    const closesAt = closesIn == null ? null : nowSeconds() + closesIn;
     await deadlineWriteStatement(env.FORUM_DB, post.id, closesAt).run();
     return json({ ok: true, closesAt: closesAt === null ? null : new Date(closesAt * 1000).toISOString() });
   }
@@ -218,7 +217,7 @@ async function handlePollCreateRoute(request: Request, env: Env, url: URL, path:
     const postId = Number(match[1]);
     if (!Number.isSafeInteger(postId) || postId < 1) throw new HttpError(404, "couldn't find that post.");
     const post = await postById(env, postId, session.user.id);
-    if (!(await canViewPost(env, post, session.user))) throw new HttpError(404, "couldn't find that post.");
+    if (!post || !(await canViewPost(env, post, session.user))) throw new HttpError(404, "couldn't find that post.");
     // Root-only: a poll lives on the thread root, like boards and pins.
     if (post.parent_id !== null && post.parent_id !== undefined) {
       throw new HttpError(400, "only a post can have a poll, not a reply.");
@@ -283,7 +282,7 @@ async function handlePollVoteRoute(request: Request, env: Env, url: URL, path: s
     const postId = Number(match[1]);
     if (!Number.isSafeInteger(postId) || postId < 1) throw new HttpError(404, "couldn't find that post.");
     const post = await postById(env, postId, session.user.id);
-    if (!(await canViewPost(env, post, session.user))) throw new HttpError(404, "couldn't find that post.");
+    if (!post || !(await canViewPost(env, post, session.user))) throw new HttpError(404, "couldn't find that post.");
     const poll = await db.prepare(POLL_BY_POST_SQL).bind(postId).first();
     if (!poll) throw new HttpError(404, "that post doesn't have a poll.");
     await assertPollOpen(db, poll, postId);

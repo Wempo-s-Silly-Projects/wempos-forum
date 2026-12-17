@@ -1,6 +1,5 @@
 [
   "api/a2a.ts",
-  "api/ai/mention-replies.ts",
   "api/analytics.ts",
   "api/attachments.ts",
   "api/automod.ts",
@@ -18,7 +17,6 @@
   "api/notifications.ts",
   "api/passkeys.ts",
   "api/permalinks.ts",
-  "api/polls.ts",
   "api/post-translations.ts",
   "api/posts-feed.ts",
   "api/posts-write.ts",
