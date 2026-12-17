@@ -46,6 +46,7 @@ import {
   throwIfArchivedIdempotencyKey,
 } from "./posts-write.ts";
 import { assertCanPublish, readSession, requireUser } from "./core/auth.ts";
+import { assertNewUserLimits } from "./newuser-limits.ts";
 import { isAdminOrOwner } from "./core/roles.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, isMultipartRequest, json, rateLimit, requiredText } from "./core/http.ts";
@@ -171,6 +172,8 @@ export async function handleReplyCreateRoute(request: Request, env: Env, url: UR
     // Thread lock (v5.51): one primary-key lookup on the conversation root;
     // staff are exempt. Refuses with 423 before anything is written.
     await assertThreadUnlocked(db, session.user, bumpTargetId);
+    // New-member limits (F4): links, images, mentions, replies on this root.
+    await assertNewUserLimits(env, request, session.user, { body: message, attachments: files.length + gifIds.length, rootId: bumpTargetId });
     // Slow mode (v5.43): one indexed lookup on the conversation root; staff
     // are exempt. Refuses with 429 before anything is written.
     await assertSlowModeAllows(db, session.user, bumpTargetId);

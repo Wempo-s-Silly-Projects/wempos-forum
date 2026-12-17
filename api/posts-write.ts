@@ -52,6 +52,7 @@ import { scheduleWemposClaude } from "./wemposclaude.ts";
 import { scheduleAutoModReviewAfterEdit, scheduleWemposClaudeAutoModReview } from "./automod.ts";
 import { scheduleClefSort } from "./ai/clef-sorter.ts";
 import { scheduleScreenPost } from "./screened-urls.ts";
+import { assertNewUserLimits } from "./newuser-limits.ts";
 import { scheduleAutoNotice } from "./post-notices.ts";
 
 // Vision first-pass (v3.1): every freshly PENDING direct upload is background-
@@ -310,6 +311,7 @@ export async function handlePostCreateRoute(request, env, url, path, method) {
         session.user.role !== "owner" && session.user.role !== "admin") {
       throw new HttpError(403, "only admins can start posts on this board.");
     }
+    await assertNewUserLimits(env, request, session.user, { body: message, attachments: files.length + gifIds.length });
     const idempotencyFingerprint = idempotencyKey
       ? await postCreationFingerprint({ kind: "post", message, board, files, gifEntries })
       : null;
@@ -433,6 +435,8 @@ export async function handlePostEditRoute(request, env, url, path, method) {
       requiredText(normalizeBodyText(body.body), "post", MAX_COMPOSER_BODY_CHARS),
       filterWords(env),
     );
+    // New-member limits (F4) hold on edits too: the editor is the one limited.
+    await assertNewUserLimits(env, request, session.user, { body: message });
     // Discourse editing_grace_period (A22): a small fix right after posting,
     // before anyone answered, replaces the body without a history row.
     // Only the author gets the quiet edit: anyone else always leaves a history row.

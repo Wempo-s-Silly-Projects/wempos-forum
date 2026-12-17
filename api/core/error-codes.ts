@@ -58,6 +58,10 @@ export const ERROR_CODES = Object.freeze({
   // Member approval (E3, api/core/auth.ts createSession).
   account_pending_approval: "your account is waiting for an admin to approve it. check back soon!",
   account_not_approved: "an admin didn't approve this account.",
+  newuser_too_many_links: "new members can't add that many links yet. take a few out and try again.",
+  newuser_too_much_media: "new members can't add that many images yet. take a few out and try again.",
+  newuser_too_many_mentions: "new members can't mention that many people yet. take a few out and try again.",
+  newuser_reply_limit: "new members can only reply a few times on each post for now.",
   sign_in_required: "sign in to do that!",
   session_expired: "your session ran out. reload the page and sign in again.",
   csrf_stale: "your security token is out of date. reload the page and try again.",

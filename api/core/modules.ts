@@ -409,6 +409,14 @@ export const MODULES: readonly ModuleEntry[] = Object.freeze([
     descriptionKey: "modules.desc.screenedUrls", default: MODULE_OFF,
     paths: Object.freeze(["/api/admin/screened-urls"]),
   }),
+  // New-member limits (Discourse-parity F4, Discourse's newuser_max_*):
+  // caps on links, images, mentions and replies per post for accounts
+  // younger than newuser_period_days (api/newuser-limits.ts). Server-side
+  // only. Off by default.
+  entry({
+    id: "newuser-limits", category: "spam", labelKey: "modules.label.newuserLimits",
+    descriptionKey: "modules.desc.newuserLimits", default: MODULE_OFF,
+  }),
   // Illegal-content reports (Discourse-parity F9, Discourse's
   // dsa_reporting_enabled; EU DSA Art. 16): an "it's illegal" reason in the
   // report dialog, sorted first on the desk, with receipts, outcomes and a

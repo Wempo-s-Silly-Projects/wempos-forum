@@ -297,6 +297,30 @@ export const SETTINGS = Object.freeze([
     key: "allow_solved_on_all_topics", category: "posting", type: SETTING_TYPES.BOOL, default: false,
     labelKey: "siteSettings.label.solvedAllTopics", descriptionKey: "siteSettings.desc.solvedAllTopics",
   }),
+  // Discourse newuser_max_* (F4, the newuser-limits module): limits on new
+  // members' posts, replies and edits. There are no trust levels, so "new"
+  // is an account younger than newuser_period_days (0 = nobody is new).
+  // Staff are never limited. api/newuser-limits.ts checks them.
+  setting({
+    key: "newuser_period_days", category: "spam", type: SETTING_TYPES.INT, default: 1, min: 0, max: 365,
+    labelKey: "siteSettings.label.newuserPeriodDays", descriptionKey: "siteSettings.desc.newuserPeriodDays",
+  }),
+  setting({
+    key: "newuser_max_links", category: "spam", type: SETTING_TYPES.INT, default: 2, min: 0, max: 50,
+    labelKey: "siteSettings.label.newuserMaxLinks", descriptionKey: "siteSettings.desc.newuserMaxLinks",
+  }),
+  setting({
+    key: "newuser_max_embedded_media", category: "spam", type: SETTING_TYPES.INT, default: 1, min: 0, max: 50,
+    labelKey: "siteSettings.label.newuserMaxMedia", descriptionKey: "siteSettings.desc.newuserMaxMedia",
+  }),
+  setting({
+    key: "newuser_max_mentions_per_post", category: "spam", type: SETTING_TYPES.INT, default: 2, min: 0, max: 10,
+    labelKey: "siteSettings.label.newuserMaxMentions", descriptionKey: "siteSettings.desc.newuserMaxMentions",
+  }),
+  setting({
+    key: "newuser_max_replies_per_topic", category: "spam", type: SETTING_TYPES.INT, default: 3, min: 1, max: 1000,
+    labelKey: "siteSettings.label.newuserMaxReplies", descriptionKey: "siteSettings.desc.newuserMaxReplies",
+  }),
   // Discourse reviewable_claiming (F8): how report claiming works on the
   // desk queue. disabled = no claim buttons and claims refused; optional =
   // claim if you like (this forum's behaviour since v5.43, so it's the
