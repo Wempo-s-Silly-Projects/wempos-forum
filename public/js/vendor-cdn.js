@@ -114,7 +114,7 @@ export const VENDOR_PINS = Object.freeze([
   ["katex/katex.min.js", "katex@0.19.1/dist/katex.min.js", "sha384-a1WQdjRj162i159OYq041X6I4K8NenkrI09LlPmiHg0YOb7CR+wJOraXwK9abpnE", "MIT"],
   ["lottie_light.min.js", "lottie-web@5.13.0/build/player/lottie_light.min.js", "sha384-Gr3FGWSrOz4fzm9bvrWwhuQH87JMUCLlOTaHhpddbnlHHWCZPxMeQ3KUPsomzIii", "MIT"],
   ["matter.min.js", "matter-js@0.20.0/build/matter.min.js", "sha384-ZRKYEXtLBVeqs9z1WxyeKutCqnkqolS/r1EUWuoUpG4ZKbnRAIXnHhHdnNuiB6CL", "MIT"],
-  ["mermaid.min.js", "mermaid@12.3.0/dist/mermaid.min.js", "sha384-HHW54r639fK42Ip0coGF3mz8oSiGn0eEoWNTLs75X7H63pLSDBa0Tqs0RwGmLlXE", "MIT"],
+  ["mermaid.min.js", "mermaid@13.0.0/dist/mermaid.min.js", "sha384-TxQHtmX41zT7+Usuq2Lc2q3Scx8O5jnvSSzQp9Gc4i6ikEsihcZ8gi3eLehP3b5F", "MIT"],
   ["minidenticons.js", "minidenticons@4.2.1/minidenticons.js", "sha384-BH2lO7xa7heN2Q1h4goJgo4DRT744++4acM5okyZrSrFAB82NVJZxapvYnIJ1NwF", "MIT"],
   ["minisearch.js", "minisearch@7.2.0/dist/es/index.js", "sha384-73HZTDlk7Y+UQIKw2IbvMYEHyfu9QsDMUO3RA4L+Gfjl2p/nCUJxmKvGNx9jf+Z+", "MIT"],
   ["model-viewer.min.js", "@google/model-viewer@4.4.0/dist/model-viewer.min.js", "sha384-wjsPzEO+lXOf7d9csIDfAQpPt2OKuUU3m0K9qsdKIuzX4N8czSF6hdh23eAbZa3p", "Apache-2.0 AND BSD-3-Clause AND MIT"],

@@ -140,7 +140,7 @@ committed or deployed. (`pnpm vendor:fetch` runs it on its own.)
 | [katex](https://www.jsdelivr.com/package/npm/katex?version=0.19.1) | 0.19.1 | MIT | `katex/` (22 files) |
 | [lottie-web](https://www.jsdelivr.com/package/npm/lottie-web?version=5.13.0) | 5.13.0 | MIT | `lottie_light.min.js` |
 | [matter-js](https://www.jsdelivr.com/package/npm/matter-js?version=0.20.0) | 0.20.0 | MIT | `matter.min.js` |
-| [mermaid](https://www.jsdelivr.com/package/npm/mermaid?version=12.3.0) | 12.3.0 | MIT | `mermaid.min.js` |
+| [mermaid](https://www.jsdelivr.com/package/npm/mermaid?version=13.0.0) | 13.0.0 | MIT | `mermaid.min.js` |
 | [minidenticons](https://www.jsdelivr.com/package/npm/minidenticons?version=4.2.1) | 4.2.1 | MIT | `minidenticons.js` |
 | [minisearch](https://www.jsdelivr.com/package/npm/minisearch?version=7.2.0) | 7.2.0 | MIT | `minisearch.js` |
 | [nanoevents](https://www.jsdelivr.com/package/npm/nanoevents?version=10.0.0) | 10.0.0 | MIT | `nanoevents.js` |
