@@ -18,24 +18,34 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // MCP 2026-07-28 (stateless) lane of POST /mcp: the SDK's createMcpHandler.
 // Same laws as the 2025-era lane (tests/mcp.test.ts): visibility, read tier
 // per call, -32001 for token-less writes, token never echoed.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { makeEnv, makeLimiters } from "./helpers/d1.ts";
+import { makeEnv, makeLimiters, type TestEnv } from "./helpers/d1.ts";
 import { call, now, seedPost, seedUser, sha256 } from "./helpers/seed.ts";
 
 const VERSION = "2026-07-28";
 const TOKEN = "agent-token-for-modern-tests-ABCDEFGHIJ0123456789";
 const READ_TOOLS = ["search_posts", "recent_posts", "list_board", "get_post", "lobby_read"];
 const WRITE_TOOLS = ["create_post", "reply", "create_suggestion", "list_mentions", "lobby_post", "delete_own_post"];
-const bodies = [];
-let env;
-let aliceId;
-let publicRoot;
-let hiddenRoot;
+type Rpc = {
+  error?: { code: number };
+  result: {
+    isError?: boolean; supportedVersions: string[]; capabilities: { tools: unknown }; instructions: string;
+    _meta: Record<string, { name: string }>; resultType: string; cacheScope: string; ttlMs: number;
+    tools: { name: string }[]; content: { text: string }[]; protocolVersion: string;
+  };
+};
+type Opts = { token?: string | null; targetEnv?: TestEnv; headers?: Record<string, string>; meta?: Record<string, unknown>; omitHeaders?: boolean };
+type Shape = [unknown, Record<string, string>];
+const need = <T>(value: T | null | undefined, what: string): T => value ?? assert.fail(what);
+const bodies: string[] = [];
+let env: TestEnv;
+let aliceId: number;
+let publicRoot: number;
+let hiddenRoot: number;
 
 before(async () => {
   env = makeEnv({ AGENT_TOKENS: JSON.stringify({ [sha256(TOKEN)]: "WemposClaude" }) });
@@ -59,11 +69,11 @@ const META = Object.freeze({
 
 // A well-formed 2026-07-28 request: envelope in params._meta plus the
 // required Mcp-Method / Mcp-Name / MCP-Protocol-Version headers.
-async function modern(method, params = {}, { token = null, targetEnv = env, headers: extra = {}, meta = META, omitHeaders = false } = {}) {
-  const headers = { "Content-Type": "application/json", Accept: "application/json" };
+async function modern(method: string, params: { name?: string } & Record<string, unknown> = {}, { token = null, targetEnv = env, headers: extra = {}, meta = META, omitHeaders = false }: Opts = {}) {
+  const headers: Record<string, string> = { "Content-Type": "application/json", Accept: "application/json" };
   if (!omitHeaders) {
     headers["Mcp-Method"] = method;
-    headers["MCP-Protocol-Version"] = meta["io.modelcontextprotocol/protocolVersion"];
+    headers["MCP-Protocol-Version"] = String(meta["io.modelcontextprotocol/protocolVersion"]);
     if (params.name) headers["Mcp-Name"] = params.name;
   }
   if (token) headers.Authorization = "Bearer " + token;
@@ -72,21 +82,22 @@ async function modern(method, params = {}, { token = null, targetEnv = env, head
   const response = await call(targetEnv, "/mcp", { method: "POST", body: JSON.stringify(body), headers });
   const text = await response.text();
   bodies.push(text);
-  return { status: response.status, type: response.headers.get("content-type"), text, json: text ? JSON.parse(text) : null };
+  return { status: response.status, type: response.headers.get("content-type"), text, json: (text ? JSON.parse(text) : null) as Rpc };
 }
 
-const tool = (name, args, opts) => modern("tools/call", { name, arguments: args }, opts);
-const toolData = (reply) => JSON.parse(reply.json.result.content[0].text);
-const postCount = () => env.__sqlite.prepare("SELECT COUNT(*) AS n FROM posts").get().n;
+type Reply = Awaited<ReturnType<typeof modern>>;
+const tool = (name: string, args: unknown, opts?: Opts) => modern("tools/call", { name, arguments: args }, opts);
+const toolData = <T = unknown>(reply: Reply) => JSON.parse(need(reply.json.result.content[0], "content").text) as T;
+const postCount = () => (env.__sqlite.prepare("SELECT COUNT(*) AS n FROM posts").get() as { n: number }).n;
 
 test("server/discover advertises 2026-07-28 with serverInfo and instructions, as JSON", async () => {
   const { status, type, json } = await modern("server/discover");
   assert.equal(status, 200);
-  assert.match(type, /^application\/json/);
+  assert.match(type ?? "", /^application\/json/);
   assert.ok(json.result.supportedVersions.includes(VERSION));
   assert.deepEqual(json.result.capabilities.tools, { listChanged: false });
   assert.match(json.result.instructions, /bearer token/);
-  assert.equal(json.result._meta["io.modelcontextprotocol/serverInfo"].name, "wempos-forum");
+  assert.equal(need(json.result._meta["io.modelcontextprotocol/serverInfo"], "serverInfo").name, "wempos-forum");
   assert.equal(json.result.resultType, "complete");
 });
 
@@ -102,18 +113,18 @@ test("tools/list: 5 anonymous, 11 with a valid bearer, private one-minute cache 
 });
 
 test("read tools never surface hidden content on the modern lane", async () => {
-  const recent = toolData(await tool("recent_posts", {}));
+  const recent = toolData<{ id: number }[]>(await tool("recent_posts", {}));
   assert.ok(recent.some((p) => p.id === publicRoot));
   assert.ok(!recent.some((p) => p.id === hiddenRoot));
   const hidden = await tool("get_post", { id: hiddenRoot });
   assert.equal(hidden.json.result.isError, true);
-  const search = toolData(await tool("search_posts", { query: "hidden modern" }));
+  const search = toolData<unknown[]>(await tool("search_posts", { query: "hidden modern" }));
   assert.equal(search.length, 0);
 });
 
 test("every write tool without a token answers -32001 and inserts nothing", async () => {
   const before = postCount();
-  const args = { create_post: { board: "general", body: "x" }, reply: { post_id: publicRoot, body: "x" }, create_suggestion: { body: "x" }, list_mentions: {}, lobby_post: { body: "x" }, delete_own_post: { post_id: publicRoot } };
+  const args: Record<string, unknown> = { create_post: { board: "general", body: "x" }, reply: { post_id: publicRoot, body: "x" }, create_suggestion: { body: "x" }, list_mentions: {}, lobby_post: { body: "x" }, delete_own_post: { post_id: publicRoot } };
   for (const name of WRITE_TOOLS) {
     const { json } = await tool(name, args[name]);
     assert.equal(json.error?.code, -32001, name);
@@ -124,7 +135,7 @@ test("every write tool without a token answers -32001 and inserts nothing", asyn
 test("an agent bearer writes as its user through the modern lane, word filter applies", async () => {
   const reply = await tool("create_post", { board: "general", body: "Modern frobnicate hello" }, { token: TOKEN });
   assert.equal(reply.json.result.isError, false, reply.text);
-  const row = env.__sqlite.prepare("SELECT p.body, u.username FROM posts p JOIN users u ON u.id = p.author_id ORDER BY p.id DESC LIMIT 1").get();
+  const row = env.__sqlite.prepare("SELECT p.body, u.username FROM posts p JOIN users u ON u.id = p.author_id ORDER BY p.id DESC LIMIT 1").get() as { body: string; username: string };
   assert.equal(row.username, "WemposClaude");
   assert.ok(!row.body.includes("frobnicate"));
 });
@@ -148,7 +159,7 @@ test("an exhausted read tier answers a tool error", async () => {
   const { bindings } = makeLimiters(false);
   const reply = await tool("get_post", { id: publicRoot }, { targetEnv: { ...env, ...bindings } });
   assert.equal(reply.json.result.isError, true);
-  assert.match(reply.json.result.content[0].text, /slow down a little/);
+  assert.match(need(reply.json.result.content[0], "content").text, /slow down a little/);
 });
 
 test("missing standard headers are refused with 400 before any tool runs", async () => {
@@ -181,11 +192,11 @@ test("legacy initialize still works next to the modern lane, now also for 2025-1
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-11-25" } }),
   });
   assert.equal(response.status, 200);
-  assert.equal((await response.json()).result.protocolVersion, "2025-11-25");
+  assert.equal(((await response.json()) as Rpc).result.protocolVersion, "2025-11-25");
 });
 
 test("the server card lists 2026-07-28 first, then the 2025-era versions", async () => {
-  const card = await (await call(env, "/.well-known/mcp/server-card.json")).json();
+  const card = (await (await call(env, "/.well-known/mcp/server-card.json")).json()) as { supportedProtocolVersions: string[] };
   assert.equal(card.supportedProtocolVersions[0], VERSION);
   assert.ok(card.supportedProtocolVersions.includes("2025-06-18"));
 });
@@ -193,8 +204,8 @@ test("the server card lists 2026-07-28 first, then the 2025-era versions", async
 test("the no-SDK fast path only skips requests the SDK itself classifies as legacy", async () => {
   const { isLegacyRequest } = await import("@modelcontextprotocol/server");
   const { mayBeModern } = await import("../api/mcp.ts");
-  const req = (headers = {}) => new Request("https://forum.test/mcp", { method: "POST", headers: { "Content-Type": "application/json", ...headers } });
-  const legacyShapes = [
+  const req = (headers: Record<string, string> = {}) => new Request("https://forum.test/mcp", { method: "POST", headers: { "Content-Type": "application/json", ...headers } });
+  const legacyShapes: Shape[] = [
     [{ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18" } }, {}],
     [{ jsonrpc: "2.0", id: 2, method: "tools/list" }, { "MCP-Protocol-Version": "2025-06-18" }],
     [{ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "recent_posts", arguments: {} } }, { "MCP-Protocol-Version": "2025-11-25" }],
@@ -206,7 +217,7 @@ test("the no-SDK fast path only skips requests the SDK itself classifies as lega
     assert.equal(mayBeModern(req(headers), body), false, JSON.stringify(body));
     assert.equal(await isLegacyRequest(req(headers), body), true, JSON.stringify(body));
   }
-  const modernShapes = [
+  const modernShapes: Shape[] = [
     [{ jsonrpc: "2.0", id: 7, method: "tools/list", params: { _meta: META } }, {}],
     [{ jsonrpc: "2.0", id: 8, method: "tools/list" }, { "MCP-Protocol-Version": VERSION }],
     [[{ jsonrpc: "2.0", id: 9, method: "ping" }, { jsonrpc: "2.0", id: 10, method: "tools/list", params: { _meta: META } }], {}],
@@ -215,13 +226,13 @@ test("the no-SDK fast path only skips requests the SDK itself classifies as lega
 });
 
 // Both lanes share callTool, but their adapters could drift: pin parity.
-async function legacy(message, token = null) {
-  const headers = { "Content-Type": "application/json" };
+async function legacy(message: unknown, token: string | null = null) {
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (token) headers.Authorization = "Bearer " + token;
   const response = await call(env, "/mcp", { method: "POST", body: JSON.stringify(message), headers });
   const text = await response.text();
   bodies.push(text);
-  return JSON.parse(text);
+  return JSON.parse(text) as Rpc;
 }
 
 test("both lanes return identical tool definitions, anonymous and with a bearer", async () => {
@@ -233,7 +244,7 @@ test("both lanes return identical tool definitions, anonymous and with a bearer"
 });
 
 test("both lanes answer the same error codes and tool results", async () => {
-  const cases = [
+  const cases: [string, unknown, string | null][] = [
     ["create_post", { board: "general", body: "x" }, null],
     ["no_such_tool", {}, null],
     ["get_post", { id: hiddenRoot }, null],
