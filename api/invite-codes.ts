@@ -57,9 +57,18 @@ const DAY = 24 * 60 * 60;
 const keyFor = async (code) => INVITE_CODE_PREFIX + await sha256Hex(code);
 const isCode = (value) => typeof value === "string" && CODE_PATTERN.test(value);
 
+// A code only works while whoever made it is still an admin (moderator or
+// admin role in the DB) with no active ban: demoting or banning the issuer
+// stops their codes. Binds: now (seconds), right after the expiry check.
+const ISSUER_OK =
+  "AND EXISTS (SELECT 1 FROM users WHERE users.id = json_extract(site_settings.value, '$.by') " +
+  "AND users.role IN ('moderator', 'admin')) " +
+  "AND NOT EXISTS (SELECT 1 FROM bans WHERE bans.user_id = json_extract(site_settings.value, '$.by') " +
+  "AND bans.revoked_at IS NULL AND (bans.expires_at IS NULL OR bans.expires_at > ?1))";
+
 const LIVE_SQL =
-  "SELECT key, value FROM site_settings WHERE substr(key, 1, " + INVITE_CODE_PREFIX.length + ") = ? " +
-  "AND json_extract(value, '$.left') > 0 AND json_extract(value, '$.expires') > ?";
+  "SELECT key, value, updated_at FROM site_settings WHERE substr(key, 1, " + INVITE_CODE_PREFIX.length + ") = ?2 " +
+  "AND json_extract(value, '$.left') > 0 AND json_extract(value, '$.expires') > ?1 " + ISSUER_OK;
 
 // takeInviteUse(env, code) -> the row key when one use was taken, else null.
 export async function takeInviteUse(env, code) {
@@ -67,8 +76,8 @@ export async function takeInviteUse(env, code) {
   const key = await keyFor(code);
   const result = await env.FORUM_DB.prepare(
     "UPDATE site_settings SET value = json_set(value, '$.left', json_extract(value, '$.left') - 1) " +
-      "WHERE key = ? AND json_extract(value, '$.left') > 0 AND json_extract(value, '$.expires') > ?",
-  ).bind(key, nowSeconds()).run();
+      "WHERE key = ?2 AND json_extract(value, '$.left') > 0 AND json_extract(value, '$.expires') > ?1 " + ISSUER_OK,
+  ).bind(nowSeconds(), key).run();
   return Number(result.meta?.changes) === 1 ? key : null;
 }
 
@@ -97,11 +106,19 @@ async function staffWriter(request, env) {
 
 async function listCodes(request, env) {
   await requireStaff(request, env, false);
-  const rows = (await env.FORUM_DB.prepare(LIVE_SQL + " ORDER BY updated_at DESC LIMIT " + INVITE_CODE_LIMIT)
-    .bind(INVITE_CODE_PREFIX, nowSeconds()).all()).results || [];
+  const rows = (await env.FORUM_DB.prepare(
+    "SELECT live.key, live.value, users.username AS by_username FROM (" + LIVE_SQL + ") AS live " +
+      "LEFT JOIN users ON users.id = json_extract(live.value, '$.by') " +
+      "ORDER BY live.updated_at DESC LIMIT " + INVITE_CODE_LIMIT,
+  ).bind(nowSeconds(), INVITE_CODE_PREFIX).all()).results || [];
   const codes = rows.map((row) => {
     const data = JSON.parse(row.value);
-    return { id: row.key.slice(INVITE_CODE_PREFIX.length), left: Number(data.left), expiresAt: new Date(Number(data.expires) * 1000).toISOString() };
+    return {
+      id: row.key.slice(INVITE_CODE_PREFIX.length),
+      left: Number(data.left),
+      expiresAt: new Date(Number(data.expires) * 1000).toISOString(),
+      by: row.by_username ?? null,
+    };
   });
   return json({ codes }, 200, { "Cache-Control": "no-store" });
 }
@@ -113,7 +130,7 @@ async function createCode(request, env) {
   const uses = boundedInt(fields.uses, INVITE_CODE_MAX_USES, "uses");
   const days = boundedInt(fields.days, INVITE_CODE_MAX_DAYS, "days");
   const now = nowSeconds();
-  const live = await env.FORUM_DB.prepare("SELECT COUNT(*) AS n FROM (" + LIVE_SQL + ")").bind(INVITE_CODE_PREFIX, now).first();
+  const live = await env.FORUM_DB.prepare("SELECT COUNT(*) AS n FROM (" + LIVE_SQL + ")").bind(now, INVITE_CODE_PREFIX).first();
   if (Number(live?.n) >= INVITE_CODE_LIMIT) throw new HttpError(409, "that's a lot of invite codes already. revoke a few first.");
   const code = randomToken(16);
   const value = JSON.stringify({ by: Number(user.id), created: now, expires: now + days * DAY, left: uses });
