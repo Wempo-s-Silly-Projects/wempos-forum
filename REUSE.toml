@@ -21,6 +21,7 @@ path = [
   "package.json",
   "pnpm-lock.yaml",
   "pnpm-workspace.yaml",
+  ".node-version",
   "wrangler.toml",
   "wrangler.example.toml",
   "tsconfig.json",
