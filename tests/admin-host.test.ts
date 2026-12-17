@@ -18,13 +18,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // The admin panel on its own host (owner, 2026-12-17): redirects between the
 // forum and admin.<forum>, the sign-in handoff, and the client link helpers.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import worker from "../worker.ts";
-import { makeEnv } from "./helpers/d1.ts";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
+import { toDom } from "./helpers/fake-dom.ts";
 import { forgeSession, now, seedBan, seedUser } from "./helpers/seed.ts";
 import { signTicket } from "../api/admin-host.ts";
 import { deskHref, handoffStartHref, onAdminHost, otherHostUrl } from "#client/admin-host.js";
@@ -32,9 +32,10 @@ import { deskHref, handoffStartHref, onAdminHost, otherHostUrl } from "#client/a
 const FORUM = "https://wempos-forum.com";
 const ADMIN = "https://admin.wempos-forum.com";
 const env = () => makeEnv({ SITE_ORIGIN: FORUM, ADMIN_ORIGIN: ADMIN });
-const fetchAt = (e, url, init) => worker.fetch(new Request(url, init), e, { waitUntil() {} });
-const cookieOf = (response, name) => response.headers.getSetCookie()
-  .map((line) => line.split(";")[0]).find((pair) => pair.startsWith(name + "="));
+const fetchAt = (e: TestEnv, url: string, init?: RequestInit) =>
+  worker.fetch(new Request(url, init), e, { waitUntil() {} } as unknown as ExecutionContext);
+const cookieOf = (response: Response, name: string) => response.headers.getSetCookie()
+  .map((line) => line.split(";")[0]).find((pair) => pair?.startsWith(name + "="));
 
 test("the forum sends /admin pages to the admin host, keeping the path", async () => {
   const response = await fetchAt(env(), FORUM + "/admin/reports?x=1");
@@ -65,15 +66,15 @@ test("without ADMIN_ORIGIN the desk stays at /admin and no handoff exists", asyn
   assert.equal((await fetchAt(e, FORUM + "/admin-handoff/issue?state=" + "a".repeat(32))).headers.get("Location"), null);
 });
 
-async function handoff(e, role, { fetchSite } = {}) {
+async function handoff(e: TestEnv, role: string, { fetchSite }: { fetchSite?: string } = {}) {
   const start = await fetchAt(e, ADMIN + "/admin-handoff/start?next=%2Fadmin%2Freports");
   const state = cookieOf(start, "__Host-wempo_admin_handoff");
   assert.ok(state, "start sets the state cookie");
-  const issueUrl = new URL(start.headers.get("Location"));
+  const issueUrl = new URL(start.headers.get("Location") ?? assert.fail("start has no Location"));
   assert.equal(issueUrl.origin, FORUM);
   const id = await seedUser(e.__sqlite, { username: "Desk" + role, role });
   const session = forgeSession(e.__sqlite, id);
-  const headers = { Cookie: session.cookie };
+  const headers: Record<string, string> = { Cookie: session.cookie };
   if (fetchSite) headers["Sec-Fetch-Site"] = fetchSite;
   const issue = await fetchAt(e, issueUrl.href, { headers });
   return { state, issue, id };
@@ -82,14 +83,14 @@ async function handoff(e, role, { fetchSite } = {}) {
 test("an admin goes through the handoff and gets an admin-host session", async () => {
   const e = env();
   const { state, issue } = await handoff(e, "moderator", { fetchSite: "same-site" });
-  const redeemUrl = issue.headers.get("Location");
+  const redeemUrl = issue.headers.get("Location") ?? assert.fail("issue has no Location");
   assert.ok(redeemUrl.startsWith(ADMIN + "/admin-handoff/redeem?t="), redeemUrl);
   const redeem = await fetchAt(e, redeemUrl, { headers: { Cookie: state } });
   assert.equal(redeem.headers.get("Location"), "/admin/reports");
   const sessionCookie = cookieOf(redeem, "__Host-wempo_session");
   assert.ok(sessionCookie, "the admin host gets its own session");
   assert.equal(cookieOf(redeem, "__Host-wempo_admin_handoff"), "__Host-wempo_admin_handoff=", "the state is cleared");
-  const me = await (await fetchAt(e, ADMIN + "/api/session", { headers: { Cookie: sessionCookie } })).json();
+  const me = (await (await fetchAt(e, ADMIN + "/api/session", { headers: { Cookie: sessionCookie } })).json()) as { user: { username: string; role: string } };
   assert.equal(me.user.username, "Deskmoderator");
   assert.equal(me.user.role, "admin");
 });
@@ -106,7 +107,7 @@ test("members, guests and cross-site trips never get a ticket", async () => {
 test("a ticket only works with its own state cookie, unexpired and unforged", async () => {
   const e = env();
   const { issue } = await handoff(e, "admin");
-  const redeemUrl = issue.headers.get("Location");
+  const redeemUrl = issue.headers.get("Location") ?? assert.fail("issue has no Location");
   const wrong = await fetchAt(e, redeemUrl, { headers: { Cookie: "__Host-wempo_admin_handoff=" + "b".repeat(32) } });
   assert.equal(cookieOf(wrong, "__Host-wempo_session"), undefined);
   const none = await fetchAt(e, redeemUrl);
@@ -118,7 +119,8 @@ test("a ticket only works with its own state cookie, unexpired and unforged", as
   const expired = await signTicket(e, { u: id, s: state, e: now() - 1, n: "/admin" });
   const late = await fetchAt(e, ADMIN + "/admin-handoff/redeem?t=" + encodeURIComponent(expired), { headers: cookie });
   assert.equal(cookieOf(late, "__Host-wempo_session"), undefined);
-  const forged = await signTicket({ PASSWORD_PEPPER: "someone-else" }, { u: id, s: state, e: now() + 60, n: "/admin" });
+  const otherPepper = { PASSWORD_PEPPER: "someone-else" } as unknown as Parameters<typeof signTicket>[0];
+  const forged = await signTicket(otherPepper, { u: id, s: state, e: now() + 60, n: "/admin" });
   const fake = await fetchAt(e, ADMIN + "/admin-handoff/redeem?t=" + encodeURIComponent(forged), { headers: cookie });
   assert.equal(cookieOf(fake, "__Host-wempo_session"), undefined);
   const good = await signTicket(e, { u: id, s: state, e: now() + 60, n: "https://evil.example/" });
@@ -141,11 +143,11 @@ test("a banned admin or a demoted member is refused at redeem", async () => {
   }
 });
 
-function fakeDoc(metas) {
-  return { querySelector: (selector) => {
-    const name = selector.match(/name="([^"]+)"/)[1];
+function fakeDoc(metas: Record<string, string>) {
+  return toDom({ querySelector: (selector: string) => {
+    const name = selector.match(/name="([^"]+)"/)?.[1] ?? "";
     return name in metas ? { content: metas[name] } : null;
-  } };
+  } });
 }
 
 test("client: the desk link points at the admin host; routes bounce to their host", () => {

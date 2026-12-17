@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 5.49 security review of v5.45-v5.48 (docs/security-reviews/
 // 2026-11-22-v5.45-v5.48.md). Pins that lock verified behaviour — the
 // thread-mute root resolution on every reply depth and on label-only rows,
@@ -29,6 +28,7 @@
 // answered 500 instead of a 400.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import type { DatabaseSync } from "node:sqlite";
 import { makeEnv } from "./helpers/d1.ts";
 import { call, forgeSession, now, seedPost, seedUser } from "./helpers/seed.ts";
 import { mutedThreadSql } from "../api/notifications.ts";
@@ -37,12 +37,12 @@ import { mutedThreadSql } from "../api/notifications.ts";
 async function world() {
   const env = makeEnv();
   const db = env.__sqlite;
-  const id = {};
-  for (const name of ["alice", "bob", "carol"]) id[name] = await seedUser(db, { username: name });
-  const session = (name) => forgeSession(db, id[name]);
+  const id = { alice: 0, bob: 0, carol: 0 };
+  for (const name of ["alice", "bob", "carol"] as const) id[name] = await seedUser(db, { username: name });
+  const session = (name: keyof typeof id) => forgeSession(db, id[name]);
   return { env, db, id, session };
 }
-const count = (db, table) => db.prepare("SELECT COUNT(*) AS n FROM " + table).get().n;
+const count = (db: DatabaseSync, table: string) => db.prepare("SELECT COUNT(*) AS n FROM " + table).get()?.n;
 
 test("mutedThreadSql resolves the root for a root, a level-1 and a level-2 reply; a NULL reply_id never mutes", async () => {
   const w = await world();
@@ -51,8 +51,8 @@ test("mutedThreadSql resolves the root for a root, a level-1 and a level-2 reply
   const two = seedPost(w.db, { authorId: w.id.bob, body: "level 2", parentId: one });
   const otherRoot = seedPost(w.db, { authorId: w.id.bob, body: "other" });
   w.db.prepare("INSERT INTO thread_mutes (user_id, post_id, created_at) VALUES (?, ?, ?)").run(w.id.alice, root, now());
-  const muted = (userId, postId) =>
-    Boolean(w.db.prepare("SELECT " + mutedThreadSql("?", "?") + " AS m").get(userId, postId).m);
+  const muted = (userId: number, postId: number | null) =>
+    Boolean(w.db.prepare("SELECT " + mutedThreadSql("?", "?") + " AS m").get(userId, postId)?.m);
   assert.equal(muted(w.id.alice, root), true);
   assert.equal(muted(w.id.alice, one), true);
   assert.equal(muted(w.id.alice, two), true);
@@ -64,7 +64,7 @@ test("mutedThreadSql resolves the root for a root, a level-1 and a level-2 reply
 test("mute: a hidden thread answers the same 404 body as a missing id", async () => {
   const w = await world();
   const hidden = seedPost(w.db, { authorId: w.id.bob, body: "hidden", visibility: "hidden" });
-  const mute = (postId) => call(w.env, "/api/posts/" + postId + "/mute", { method: "PUT", session: w.session("alice") });
+  const mute = (postId: number) => call(w.env, "/api/posts/" + postId + "/mute", { method: "PUT", session: w.session("alice") });
   const a = await mute(hidden);
   const b = await mute(999999);
   assert.equal(a.status, 404);
@@ -77,7 +77,7 @@ test("export: privateNotes and savedSearches are present; there is no thread-mut
   const w = await world();
   const root = seedPost(w.db, { authorId: w.id.bob, body: "root" });
   w.db.prepare("INSERT INTO thread_mutes (user_id, post_id, created_at) VALUES (?, ?, ?)").run(w.id.alice, root, now());
-  const data = await (await call(w.env, "/api/me/export", { session: w.session("alice") })).json();
+  const data = (await (await call(w.env, "/api/me/export", { session: w.session("alice") })).json()) as Record<string, unknown>;
   assert.ok(Array.isArray(data.privateNotes));
   assert.ok(Array.isArray(data.savedSearches));
   assert.equal(Object.hasOwn(data, "threadMutes"), false);

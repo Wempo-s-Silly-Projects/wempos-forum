@@ -49,11 +49,19 @@ export const CLEF_MODEL = "@cf/cloudflare/clef-flash";
 export const CLEF_SORTER_DAILY_CAP = 300;
 export const CLEF_MAX_INPUT_CHARS = 4000;
 // Raw model probabilities, not calibrated confidence: retune against what
-// admins actually confirm (clef_sorts keeps every score). Abuse started at
-// 0.95 (ChatGPT review 12-17) but in the 12-17 sample run every clear abuse
-// case scored 0.936-0.949 while the fine cases (sarcasm, a quoted insult)
-// topped out at 0.39, so 0.95 would have reported nothing: both sit at 0.90.
-export const CLEF_REPORT_THRESHOLDS: Readonly<Record<"spam" | "abuse", number>> = Object.freeze({ spam: 0.9, abuse: 0.9 });
+// admins actually confirm (clef_sorts keeps every score). Tuned on the 60
+// labelled samples in tests/helpers/clef-samples.ts (live run 12-17): real
+// abuse scored 0.926-0.960 and the nearest fine item (a member quoting abuse
+// to ask mods for help) 0.841, so abuse sits at 0.90 (0.95 would miss 8 of
+// 13). Real spam scored 0.924-0.989 against 0.373 for the most spam-like fine
+// item (a member selling their own tablet), so spam sits lower at 0.85 for
+// recall headroom. tests/clef-samples.test.ts pins both against the samples.
+export const CLEF_REPORT_THRESHOLDS: Readonly<Record<"spam" | "abuse", number>> = Object.freeze({ spam: 0.85, abuse: 0.9 });
+
+// The one report rule: the top class is spam or abuse and clears its line.
+export function shouldReport(sorted: Pick<ClefSorted, "verdict" | "fine" | "spam" | "abuse">): boolean {
+  return sorted.verdict !== "fine" && sorted[sorted.verdict] >= CLEF_REPORT_THRESHOLDS[sorted.verdict];
+}
 // Bump when the model, question or criteria change, so clef_sorts rows from
 // different setups can be told apart when tuning.
 export const CLEF_SORTER_VERSION = "clef-flash/v1";
@@ -191,7 +199,7 @@ export async function runClefSort(env: ClefEnv, request: Request | null, source:
   await env.FORUM_DB.prepare(RECORD_SQL).bind(
     sorted.verdict, sorted.fine, sorted.spam, sorted.abuse, sorted.inputTokens, CLEF_SORTER_VERSION, kind, id,
   ).run();
-  if (sorted.verdict === "fine" || sorted[sorted.verdict] < CLEF_REPORT_THRESHOLDS[sorted.verdict as "spam" | "abuse"]) return "sorted";
+  if (!shouldReport(sorted)) return "sorted";
 
   const target = KIND_TARGET[kind];
   const reason = "WempoGPT first pass (Clef-flash): " + sorted.verdict + " " + percent(sorted[sorted.verdict]) +
