@@ -1,6 +1,5 @@
 [
   "api/analytics.ts",
-  "api/attachments.ts",
   "api/automod.ts",
   "api/cases.ts",
   "api/chat.ts",

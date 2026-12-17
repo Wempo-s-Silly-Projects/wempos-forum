@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Attachment intake, serving, and moderation helpers shared by the post and
 // reply creation routes and the admin panel. Files arrive inside multipart/
 // form-data bodies alongside the JSON-era text fields; bytes are D1 BLOBs
@@ -63,13 +62,23 @@ const ATTACHMENT_FIELD = "images";
 // that branch keeps readLimitedBody's counted buffering as the cap. The JSON
 // branch is unchanged.
 // Throws the cap error when one more image/GIF would exceed the 3-item cap.
-function assertAttachmentRoom(alreadyTaken) {
+// One validated upload from readComposedBody, ready for insertAttachments.
+export type ComposedFile = {
+  readonly mime: string; readonly bytes: Uint8Array; readonly hash: string; readonly preApproved: boolean;
+  readonly width: number | null; readonly height: number | null;
+};
+// One approved library GIF, attached by reference.
+export type GifEntry = { readonly id: unknown; readonly hash: unknown; readonly mime: unknown; readonly file: false };
+type ComposeOptions = { readonly replayPostId?: unknown; readonly autoApprove?: boolean };
+type Row = Readonly<Record<string, unknown>>;
+
+function assertAttachmentRoom(alreadyTaken: number): void {
   if (alreadyTaken >= MAX_ATTACHMENT_FILES) {
     throw new HttpError(400, "attach up to " + MAX_ATTACHMENT_FILES + " images and GIFs.");
   }
 }
 
-export async function readComposedBody(request, env, options = {}) {
+export async function readComposedBody(request: Request, env: Env, options: ComposeOptions = {}) {
   if (!isMultipartRequest(request)) {
     // JSON bodies carry library-gif references as an array; the multipart
     // path carries repeatable gifIds text fields — both resolve the same.
@@ -114,8 +123,8 @@ export async function readComposedBody(request, env, options = {}) {
   }
 
   const fields: Record<string, unknown> = {};
-  const files = [];
-  const gifIds = [];
+  const files: ComposedFile[] = [];
+  const gifIds: string[] = [];
   for (const entry of form.entries()) {
     const [name, value] = entry;
     if (name === ATTACHMENT_FIELD) {
@@ -177,9 +186,9 @@ export async function readComposedBody(request, env, options = {}) {
 // Resolves library-gif ids to their approved rows ({ id, hash, mime } each):
 // duplicates collapse, unknown/not-approved ids 400, and the count cap lives
 // with the files' cap in readComposedBody.
-async function gifReferenceEntries(db, gifIds, replayPostId = null) {
-  const entries = [];
-  const seen = new Set();
+async function gifReferenceEntries(db: D1Database, gifIds: readonly string[], replayPostId: unknown = null): Promise<GifEntry[]> {
+  const entries: GifEntry[] = [];
+  const seen = new Set<string>();
   for (const raw of gifIds) {
     const id = String(raw);
     if (!/^([0-9a-f-]{36})$/.test(id)) throw new HttpError(400, "one of the GIFs you picked isn't available.");
@@ -219,7 +228,7 @@ async function gifReferenceEntries(db, gifIds, replayPostId = null) {
 // SHA-256 hex of the validated bytes (v2.5): dedup + auto-approve identity.
 // WebCrypto has no blake3; SHA-256 has no practical collision attack at any
 // scale that matters — the owner picked the algorithm by constraint.
-export async function sha256Hex(bytes) {
+export async function sha256Hex(bytes: BufferSource): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", bytes);
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
@@ -228,7 +237,7 @@ export async function sha256Hex(bytes) {
 // Direct file uploads now store their own chunks; the serving fallback remains
 // for library-GIF reference rows and legacy duplicates created before migration
 // 0020. Returns { mime, id } or null.
-export async function lookupCanonicalByHash(db, hash) {
+export async function lookupCanonicalByHash(db: D1Database, hash: unknown) {
   if (!hash) return null;
   const revoked = await db.prepare(
     "SELECT 1 FROM revoked_attachment_hashes WHERE hash = ? LIMIT 1",
@@ -247,13 +256,13 @@ export async function lookupCanonicalByHash(db, hash) {
   return null;
 }
 
-export async function insertAttachments(db: D1Database, postId: unknown, createdBy: unknown, files: readonly unknown[], gifEntries: readonly unknown[] = []) {
+export async function insertAttachments(db: D1Database, postId: unknown, createdBy: unknown, files: readonly ComposedFile[], gifEntries: readonly GifEntry[] = []) {
   if (files.length === 0 && gifEntries.length === 0) return [];
-  const ids = [];
-  const useStats = [];
-  const referenceInsertIndexes = [];
+  const ids: string[] = [];
+  const useStats: unknown[] = [];
+  const referenceInsertIndexes: number[] = [];
   const now = nowSeconds();
-  const statements = [];
+  const statements: D1PreparedStatement[] = [];
   for (const file of files) {
     const id = crypto.randomUUID();
     ids.push(id);
@@ -311,7 +320,7 @@ export async function insertAttachments(db: D1Database, postId: unknown, created
     // invalid status in that case, tripping the attachments.status CHECK and
     // forcing D1 to roll back the entire batch (including direct-upload chunks).
     // Translate that specific guard failure to a retryable client conflict.
-    if (/CHECK constraint failed: status IN/i.test(String(error?.message || error))) {
+    if (/CHECK constraint failed: status IN/i.test(String((error as { readonly message?: unknown } | null | undefined)?.message || error))) {
       throw new HttpError(409, "one of the GIFs you picked isn't around anymore.");
     }
     throw error;
@@ -339,11 +348,11 @@ export async function insertAttachments(db: D1Database, postId: unknown, created
 // Concatenates an attachment's chunk set in seq order, or returns null when the
 // set is empty ( callers turn that into the shared 404 — a status whose bytes
 // are missing must never serve, fail-safe either way).
-async function assembledChunkBytes(db, attachmentId, kind) {
+async function assembledChunkBytes(db: D1Database, attachmentId: unknown, kind: string): Promise<Uint8Array | null> {
   const result = await db.prepare(
     "SELECT data FROM attachment_chunks WHERE attachment_id = ? AND kind = ? ORDER BY seq",
   ).bind(attachmentId, kind).all();
-  const chunks = (result.results || []).map((row) => blobToUint8Array(row.data));
+  const chunks = (result.results || []).map((row: Row) => blobToUint8Array(row.data));
   if (chunks.length === 0) return null;
   const total = chunks.reduce((sum, chunk) => sum + chunk.length, 0);
   const bytes = new Uint8Array(total);
@@ -366,7 +375,7 @@ async function assembledChunkBytes(db, attachmentId, kind) {
 // existence, much less serves half of one.
 const ATTACHMENT_ID_ROUTE = /^\/api\/attachments\/([0-9a-f-]{36})$/;
 
-async function handleAttachmentServingRoute(request, env, path, method) {
+async function handleAttachmentServingRoute(request: Request, env: Env, path: string, method: string) {
   const attachmentMatch = path.match(ATTACHMENT_ID_ROUTE);
   if (!attachmentMatch) return null;
   if (method !== "GET") throw new HttpError(405, "that method isn't supported.");
@@ -404,7 +413,7 @@ async function handleAttachmentServingRoute(request, env, path, method) {
 
 // An approved attachment's bytes as a public, immutable image Response, or
 // null (the caller's shared 404).
-async function approvedAttachmentResponse(env, row) {
+async function approvedAttachmentResponse(env: Env, row: Row) {
   let bytes = await assembledChunkBytes(env.FORUM_DB, row.id, "approved");
   let mime = row.mime;
   if (!bytes) {
@@ -444,7 +453,7 @@ async function approvedAttachmentResponse(env, row) {
 const ATTACHMENT_MODERATION_ROUTE =
   /^\/api\/admin\/attachments\/([0-9a-f-]{36})\/(approve|reject)$/;
 
-async function handleAttachmentAdminRoutes(request, env, path, method) {
+async function handleAttachmentAdminRoutes(request: Request, env: Env, path: string, method: string) {
   const db = env.FORUM_DB;
   if (path === "/api/admin/attachments" && method === "GET") {
     await requireStaff(request, env, false);
@@ -541,7 +550,7 @@ async function handleAttachmentAdminRoutes(request, env, path, method) {
   return json({ rejected: true, id: attachmentId });
 }
 
-export async function handleAttachmentRoutes(request, env, url, path, method) {
+export async function handleAttachmentRoutes(request: Request, env: Env, url: URL, path: string, method: string) {
   const serving = await handleAttachmentServingRoute(request, env, path, method);
   if (serving) return serving;
   const admin = await handleAttachmentAdminRoutes(request, env, path, method);
@@ -597,8 +606,8 @@ export async function attachmentRowsForView(
       // correctness but must not shuffle between reads).
       "ORDER BY created_at ASC, id ASC",
   ).bind(...ids).all();
-  const isStaff = Boolean(viewer) &&
-    (viewer.role === "owner" || viewer.role === "admin");
+  const isStaff = Boolean(viewer &&
+    (viewer.role === "owner" || viewer.role === "admin"));
   const viewerId = viewer ? Number(viewer.id) : NaN;
   for (const row of result.results || []) {
     if (row.status === "rejected") continue;
