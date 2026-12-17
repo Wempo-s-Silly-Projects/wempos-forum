@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Graphviz diagrams (Discourse-parity B5): off-by-default module; DOT is
 // parsed here and drawn as a Mermaid flowchart (Graphviz itself is EPL-2.0,
 // never loaded). Unreadable DOT stays the plain code block.
@@ -32,7 +31,7 @@ import {
 import { MERMAID_CONFIG, MERMAID_SRC } from "#client/rich-blocks.js";
 import { renderBodyBlocks } from "#client/render.js";
 import { vendorUrl } from "#client/vendor-cdn.js";
-import { FakeNode, findByClass, makeFakeDocument } from "./helpers/fake-dom.ts";
+import { FakeNode, findByClass, makeFakeDocument, toDom } from "./helpers/fake-dom.ts";
 
 const ROOT = new URL("../", import.meta.url);
 const tick = () => new Promise((resolve) => setImmediate(resolve));
@@ -54,9 +53,9 @@ test("parseDot: digraph, attributes, edge chains, subgraph operands and ports", 
   assert.equal(graph.directed, true);
   assert.equal(graph.attrs.rankdir, "LR");
   assert.deepEqual([...graph.nodes.keys()], ["a", "b", "c", "d"]);
-  assert.equal(graph.nodes.get("c").attrs.shape, "box");
+  assert.equal(graph.nodes.get("c")?.attrs.shape, "box");
   assert.deepEqual(graph.edges.map((edge) => edge.from + edge.to), ["ab", "bc", "bd", "ca"]);
-  assert.equal(graph.edges[1].attrs.label, "go");
+  assert.equal(graph.edges[1]?.attrs.label, "go");
   assert.throws(() => parseDot("digraph { a -- b }"), /dot-wrong-edge-operator/);
   assert.throws(() => parseDot("graph { a -> b }"), /dot-wrong-edge-operator/);
   assert.throws(() => parseDot("digraph { a -> b } extra"), /dot-trailing-text/);
@@ -71,7 +70,7 @@ test("dotToMermaid: direction, shapes, clusters, edge styles and labels", () => 
     '  subgraph cluster_one { label="Box"; c; subgraph cluster_two { d } }',
     "}",
   ].join("\n"));
-  const lines = out.split("\n");
+  const lines = (out ?? "").split("\n");
   assert.equal(lines[0], "flowchart LR");
   assert.ok(lines.includes('  n0["Start"]'));
   assert.ok(lines.includes('  n1{"b"}'));
@@ -82,7 +81,7 @@ test("dotToMermaid: direction, shapes, clusters, edge styles and labels", () => 
   assert.ok(lines.includes("  n1 -.-> n2"));
   assert.ok(lines.includes("  n2 <==> n0"));
   assert.ok(lines.includes("  n0 --> n1"), "dir=back flips the arrow");
-  assert.equal(dotToMermaid("graph { a -- b }").split("\n")[3], "  n0 --- n1");
+  assert.equal((dotToMermaid("graph { a -- b }") ?? "").split("\n")[3], "  n0 --- n1");
 });
 
 test("dotToMermaid: unreadable, empty and oversized graphs give null", () => {
@@ -101,13 +100,17 @@ test("mermaidLabel turns every character Mermaid reads into an entity, and flatt
 
 // The real vendored Mermaid (it renders without a DOM) with our exact config.
 async function realMermaid() {
-  const sandbox = { console: { ...console, warn() {}, error() {} }, TextEncoder, TextDecoder, URL, setTimeout, clearTimeout,
+  const sandbox: Record<string, unknown> = { console: { ...console, warn() {}, error() {} }, TextEncoder, TextDecoder, URL, setTimeout, clearTimeout,
     queueMicrotask, structuredClone };
   sandbox.globalThis = sandbox;
   sandbox.self = sandbox;
   vm.runInNewContext(readFileSync(new URL("public/js/vendor/mermaid.min.js", ROOT), "utf8"), sandbox);
-  sandbox.mermaid.initialize({ ...JSON.parse(JSON.stringify(MERMAID_CONFIG)), theme: "default" });
-  return sandbox.mermaid;
+  const mermaid = sandbox.mermaid as {
+    initialize(config: unknown): void;
+    render(id: string, text: string): Promise<{ svg: string }>;
+  };
+  mermaid.initialize({ ...JSON.parse(JSON.stringify(MERMAID_CONFIG)), theme: "default" });
+  return mermaid;
 }
 
 test("real Mermaid draws converted DOT, and hostile DOT labels stay inert text", async () => {
@@ -132,35 +135,36 @@ test("real Mermaid draws converted DOT, and hostile DOT labels stay inert text",
   assert.match(svg, /%%\{init/, "a %%{init}%% label is drawn as text, never read as a directive");
 });
 
-function pageDocument(modulesOn) {
-  const appended = [];
+function pageDocument(modulesOn: string) {
+  const appended: FakeNode[] = [];
   const head = new FakeNode("head");
-  head.append = (...nodes) => {
+  head.append = (...nodes: FakeNode[]) => {
     appended.push(...nodes);
   };
   const document = makeFakeDocument({ head });
-  document.querySelector = (selector) => (selector === 'meta[name="site-modules-on"]'
+  document.querySelector = (selector: string) => (selector === 'meta[name="site-modules-on"]'
     ? { getAttribute: () => modulesOn }
     : null);
   return { document, appended };
 }
-const srcs = (appended) => appended.map((node) => node.getAttribute("src") ?? node.getAttribute("href"));
+const srcs = (appended: FakeNode[]) => appended.map((node) => node.getAttribute("src") ?? node.getAttribute("href"));
 const DOT_POST = { body: "```graphviz\ndigraph { a -> b }\n```" };
 
 test("module on: a ```graphviz block queues Mermaid and keeps the DOT block as the fallback", async () => {
   const { document, appended } = pageDocument("discourse-graphviz");
   const article = document.createElement("article");
-  renderBodyBlocks(DOT_POST, document, article);
+  renderBodyBlocks(DOT_POST, document, toDom(article));
   await tick();
   assert.ok(srcs(appended).includes(vendorUrl(MERMAID_SRC)));
   assert.ok(findByClass(article, "post-codeblock"));
 });
 
 test("module off, or unreadable DOT: just a code block, Mermaid never loads", async () => {
-  for (const [modules, post] of [["", DOT_POST], ["discourse-graphviz", { body: "```dot\nnot a graph\n```" }]]) {
+  const cases: [string, { body: string }][] = [["", DOT_POST], ["discourse-graphviz", { body: "```dot\nnot a graph\n```" }]];
+  for (const [modules, post] of cases) {
     const { document, appended } = pageDocument(modules);
     const article = document.createElement("article");
-    renderBodyBlocks(post, document, article);
+    renderBodyBlocks(post, document, toDom(article));
     await tick();
     assert.ok(!srcs(appended).includes(vendorUrl(MERMAID_SRC)), modules + post.body);
     assert.ok(findByClass(article, "post-codeblock"));

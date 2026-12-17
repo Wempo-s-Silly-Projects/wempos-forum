@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 2026-11-21-22. F1: code-level accessibility pass 2 over the UI shipped
 // v4.13..v4.26 (focus kept after self-hiding/disabling controls and route
 // repaints, async results spoken, states spoken not just styled, toggles
@@ -26,24 +25,25 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { FakeNode, makeFakeDocument, findByClass } from "./helpers/fake-dom.ts";
+import { FakeNode, asFake, makeFakeDocument, findByClass } from "./helpers/fake-dom.ts";
 import { openLightbox } from "#client/lightbox.js";
 import { focusPageHeading } from "#client/focus-utils.js";
 import { createSettingsFilter } from "#client/settings-tools.js";
 import { renderNotificationsPage } from "#client/notifications.js";
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const fakeDocument = makeFakeDocument();
 
-const collect = (root, predicate, out = []) => {
-  if (predicate(root)) out.push(root);
-  for (const child of root.children || []) collect(child, predicate, out);
+const collect = (root: unknown, predicate: (node: FakeNode) => boolean, out: FakeNode[] = []): FakeNode[] => {
+  const node = asFake(root);
+  if (predicate(node)) out.push(node);
+  for (const child of (node.children as Iterable<unknown> | undefined) ?? []) collect(child, predicate, out);
   return out;
 };
 
 // --- F1.2 Lightbox: a step button disabled under focus hands focus on ---------------
 
-const buildStrip = (count) => {
+const buildStrip = (count: number) => {
   const strip = new FakeNode("div");
   strip.className = "post-attachments";
   const thumbs = Array.from({ length: count }, (_, index) => {
@@ -73,6 +73,7 @@ test("lightbox: Next reaching the last image moves focus to Previous", () => {
   openLightbox(dialog, thumbs[0], makeFakeDocument());
   const previous = dialog.querySelector(".lightbox-previous");
   const next = dialog.querySelector(".lightbox-next");
+  assert.ok(previous && next);
   next.dispatch("click");
   assert.equal(next.disabled, true);
   assert.equal(previous.ownerFocused, true);
@@ -84,6 +85,7 @@ test("lightbox: Previous reaching the first image (also by Home key on it) moves
   openLightbox(dialog, thumbs[2], makeFakeDocument());
   const previous = dialog.querySelector(".lightbox-previous");
   const next = dialog.querySelector(".lightbox-next");
+  assert.ok(previous && next);
   next.ownerFocused = false;
   dialog.dispatch("keydown", { key: "Home", target: previous, preventDefault() {} });
   assert.equal(previous.disabled, true);
@@ -136,16 +138,19 @@ test("settings filter announces no matches through a status mounted empty", () =
 // --- F1.5 Notifications: unread is a spoken word, not aria-current -----------------
 
 test("unread notification rows (single and grouped) say Unread; none misuse aria-current", () => {
-  const item = (id, targetPostId, read = false) => ({ id, targetPostId, replyId: id + 100, read, postPreview: "", label: null });
+  const item = (id: number, targetPostId: number, read = false) => ({ id, targetPostId, replyId: id + 100, read, postPreview: "", label: null });
   const main = new FakeNode("main");
   main.ownerDocument = fakeDocument;
   renderNotificationsPage(main, [item(9, 1), item(8, 1), item(7, 2), item(6, 3, true)]);
   const rows = collect(main, (node) => String(node.className || "").includes("notification-item"));
   assert.equal(rows.length, 3);
   for (const row of rows) assert.equal(row.getAttribute("aria-current"), null);
-  const tagOf = (row) => row.children[0]?.className === "visually-hidden" ? row.children[0].textContent : null;
-  assert.match(tagOf(rows[0]), /^bell\.unreadTag /, "grouped unread row");
-  assert.match(tagOf(rows[1]), /^bell\.unreadTag /, "single unread row");
+  const tagOf = (row: FakeNode | undefined) => {
+    const first = row?.children[0] as FakeNode | undefined;
+    return first?.className === "visually-hidden" ? String(first.textContent) : null;
+  };
+  assert.match(String(tagOf(rows[0])), /^bell\.unreadTag /, "grouped unread row");
+  assert.match(String(tagOf(rows[1])), /^bell\.unreadTag /, "single unread row");
   assert.equal(tagOf(rows[2]), null, "read row carries no tag");
 });
 

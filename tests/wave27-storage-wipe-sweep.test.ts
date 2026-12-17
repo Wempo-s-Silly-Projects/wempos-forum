@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 2026-11-21-27 F1 (privacy): static sweep for browser storage. Every
 // public/js module that WRITES storage (setItem) is either a device
 // preference listed below with a reason, or an account-scoped family whose
@@ -55,7 +54,7 @@ const DEVICE_PREF_FILES = new Map([
   ["fun/saturday-fools.js", "the local date the Saturday Fools banner was closed (hides the note only; no account data; v5.86)"],
 ]);
 
-const walk = (dir) => readdirSync(dir).flatMap((name) => {
+const walk = (dir: string): string[] => readdirSync(dir).flatMap((name): string[] => {
   const full = join(dir, name);
   if (statSync(full).isDirectory()) return name === VENDOR_DIR ? [] : walk(full);
   return name.endsWith(".js") ? [full] : [];
@@ -65,7 +64,7 @@ const walk = (dir) => readdirSync(dir).flatMap((name) => {
 // module importing it is a writer and must register its clearAll in the wipe.
 const IDB_WRITE = /from\s*"(?:\.\.?\/)+vendor\/idb-keyval\.js"/;
 
-const sources = new Map(walk(JS_ROOT).map((full) => [relative(JS_ROOT, full), readFileSync(full, "utf8")]));
+const sources = new Map(walk(JS_ROOT).map((full): [string, string] => [relative(JS_ROOT, full), readFileSync(full, "utf8")]));
 const writers = [...sources].filter(([, src]) => STORAGE_WRITE.test(src) || IDB_WRITE.test(src)).map(([path]) => path);
 const idbWriters = [...sources].filter(([, src]) => IDB_WRITE.test(src)).map(([path]) => path);
 
@@ -77,7 +76,7 @@ test("the IndexedDB rule catches idb-keyval importers, and drafts.js is one", ()
   assert.ok(idbWriters.every((path) => !DEVICE_PREF_FILES.has(path)), "IndexedDB stores are account data, never device prefs");
 });
 
-const NAV = sources.get("routes/account-nav.js");
+const NAV = sources.get("routes/account-nav.js") ?? "";
 const wipeBody = NAV.match(/function wipeAccountLocalData\(\)\s*\{([\s\S]*?)\n\}/)?.[1] ?? "";
 // name -> module path (relative to public/js) for every clearAll import. v5.84:
 // a module kept off the boot path (fun/settings.js) is imported on demand as
@@ -85,11 +84,11 @@ const wipeBody = NAV.match(/function wipeAccountLocalData\(\)\s*\{([\s\S]*?)\n\}
 const STATIC_WIPE_IMPORT = /import\s*\{([^}]*)\}\s*from\s*"\.\.\/([^"]+)"/g;
 const LAZY_WIPE_IMPORT = /import\(\s*"\.\.\/([^"]+)"\s*\)\.then\(\(\s*\{([^}]*)\}\s*\)/g;
 const wipeImports = new Map([
-  ...[...NAV.matchAll(STATIC_WIPE_IMPORT)].map(([, names, from]) => [names, from]),
-  ...[...NAV.matchAll(LAZY_WIPE_IMPORT)].map(([, from, names]) => [names, from]),
+  ...[...NAV.matchAll(STATIC_WIPE_IMPORT)].map(([, names = "", from = ""]): [string, string] => [names, from]),
+  ...[...NAV.matchAll(LAZY_WIPE_IMPORT)].map(([, from = "", names = ""]): [string, string] => [names, from]),
 ].flatMap(([names, from]) => names.split(",").map((name) => name.trim())
-  .filter((name) => name.startsWith("clearAll")).map((name) => [name, from])));
-const calledInWipe = (name) => new RegExp("\\b" + name + "\\(\\)").test(wipeBody);
+  .filter((name) => name.startsWith("clearAll")).map((name): [string, string] => [name, from])));
+const calledInWipe = (name: string) => new RegExp("\\b" + name + "\\(\\)").test(wipeBody);
 
 test("the write pattern catches every storage write shape and skips reads", () => {
   for (const write of ['storage.setItem("k", v)', 'localStorage["k"] = v', "sessionStorage.k = v", "localStorage.draft=v"]) {
@@ -108,8 +107,8 @@ test("the wipe function and its imports are where the sweep expects them", () =>
 
 test("every account-scoped storage writer registers a clearAll in the sign-out wipe", () => {
   const unregistered = writers.filter((path) => !DEVICE_PREF_FILES.has(path)).filter((path) => {
-    const exported = [...sources.get(path).matchAll(/export\s+(?:async\s+)?(?:function\s+|const\s+)(clearAll\w+)/g)]
-      .map((match) => match[1]);
+    const exported = [...(sources.get(path) ?? "").matchAll(/export\s+(?:async\s+)?(?:function\s+|const\s+)(clearAll\w+)/g)]
+      .map((match) => match[1] ?? "");
     return !exported.some((name) => wipeImports.get(name) === path && calledInWipe(name));
   });
   assert.deepEqual(unregistered, [],
