@@ -18,30 +18,32 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Post notices (Discourse-parity A9): off-by-default module; automatic
 // new_user / returning_user notices for signed-in non-authors while the post
 // is young; custom notices from staff for everyone; plain text only.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makeEnv } from "./helpers/d1.ts";
-import { call, forgeSession, seedPost, seedUser } from "./helpers/seed.ts";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
+import { call, forgeSession, seedPost, seedUser, type ForgedSession } from "./helpers/seed.ts";
 import { cleanNoticeText, noticeFor, recordAutoNotice } from "../api/post-notices.ts";
 import { makeFakeDocument } from "./helpers/fake-dom.ts";
 import { createPostNotice, createPostNoticeButton, planNoticeEdit } from "#client/post-notices.js";
 
 const DAY = 86400;
 let counter = 0;
-async function person(env, role = "member") {
+interface Person { id: number; session: ForgedSession }
+interface PostDetail { notice?: unknown; replies?: { id: unknown; notice?: unknown }[] }
+async function person(env: TestEnv, role = "member"): Promise<Person> {
   counter += 1;
   const id = await seedUser(env.__sqlite, { username: "pn" + role.slice(0, 3) + counter, role });
   return { id, session: forgeSession(env.__sqlite, id) };
 }
-const ageDays = (env, postId, days) => env.__sqlite
+const ageDays = (env: TestEnv, postId: number, days: number) => env.__sqlite
   .prepare("UPDATE posts SET created_at = created_at - ? WHERE id = ?").run(Math.round(days * DAY), postId);
-const noticeRow = (env, postId) => env.__sqlite
+const noticeRow = (env: TestEnv, postId: number) => env.__sqlite
   .prepare("SELECT value FROM site_settings WHERE key = ?").get("post_notice." + postId);
-const notePath = (postId) => "/api/admin/post-notices/" + postId;
+const noticeValue = (env: TestEnv, postId: number) => String(noticeRow(env, postId)?.value);
+const notePath = (postId: number | string) => "/api/admin/post-notices/" + postId;
 
 async function setup({ on = true } = {}) {
   const env = makeEnv({ CAPTCHA: "off" });
@@ -52,10 +54,10 @@ async function setup({ on = true } = {}) {
   }
   return { env, owner };
 }
-async function detail(env, postId, who = null) {
+async function detail(env: TestEnv, postId: number, who: Person | null = null): Promise<PostDetail> {
   const res = await call(env, "/api/posts/" + postId, who ? { session: who.session } : {});
   assert.equal(res.status, 200);
-  return res.json();
+  return (await res.json()) as PostDetail;
 }
 
 test("noticeFor: custom always shows; automatic only to signed-in non-authors on young posts", () => {
@@ -67,7 +69,7 @@ test("noticeFor: custom always shows; automatic only to signed-in non-authors on
   assert.equal(noticeFor({ type: "new_user" }, post, null, now, 14), null);
   assert.equal(noticeFor({ type: "new_user" }, post, { id: 7 }, now, 14), null);
   assert.equal(noticeFor({ type: "new_user" }, post, viewer, now + 20 * DAY, 14), null);
-  const back = noticeFor({ type: "returning_user", lastPostedAt: now - 200 * DAY }, post, viewer, now, 14);
+  const back = noticeFor({ type: "returning_user", lastPostedAt: now - 200 * DAY }, post, viewer, now, 14) ?? assert.fail("no notice");
   assert.equal(back.type, "returning_user");
   assert.equal(back.lastPostedAt, new Date((now - 200 * DAY) * 1000).toISOString());
   assert.equal(noticeFor(null, post, viewer, now, 14), null);
@@ -95,14 +97,14 @@ test("first post gets new_user; a quick second post gets nothing; a post after a
   const member = await person(env);
   const first = seedPost(env.__sqlite, { authorId: member.id, body: "first!" });
   assert.equal(await recordAutoNotice(env, { postId: first, authorId: member.id }), "new_user");
-  assert.equal(JSON.parse(noticeRow(env, first).value).type, "new_user");
+  assert.equal(JSON.parse(noticeValue(env, first)).type, "new_user");
   const second = seedPost(env.__sqlite, { authorId: member.id, body: "again" });
   assert.equal(await recordAutoNotice(env, { postId: second, authorId: member.id }), null);
   ageDays(env, first, 200);
   ageDays(env, second, 150);
   const third = seedPost(env.__sqlite, { authorId: member.id, body: "i'm back" });
   assert.equal(await recordAutoNotice(env, { postId: third, authorId: member.id }), "returning_user");
-  const data = JSON.parse(noticeRow(env, third).value);
+  const data = JSON.parse(noticeValue(env, third));
   assert.equal(data.type, "returning_user");
   assert.ok(Number(data.lastPostedAt) > 0);
 });
@@ -120,7 +122,7 @@ test("returning_users_days 0 turns welcome-back notices off, and a notice is nev
   const firstPost = seedPost(env.__sqlite, { authorId: lone.id, body: "hello" });
   await call(env, notePath(firstPost), { method: "PUT", session: owner.session, body: { text: "pinned note" } });
   await recordAutoNotice(env, { postId: firstPost, authorId: lone.id });
-  assert.equal(JSON.parse(noticeRow(env, firstPost).value).type, "custom");
+  assert.equal(JSON.parse(noticeValue(env, firstPost)).type, "custom");
 });
 
 test("post page: other members see the automatic notice; the author, guests and old posts don't", async () => {
@@ -188,7 +190,7 @@ test("end to end: a member's first real post gets its new_user notice", async ()
   const member = await person(env);
   const res = await call(env, "/api/posts", { method: "POST", session: member.session, body: { body: "hi everyone!", board: "general" } });
   assert.equal(res.status, 201);
-  const { id } = await res.json();
+  const { id } = (await res.json()) as { id: number };
   await new Promise((resolve) => setTimeout(resolve, 20));
-  assert.equal(JSON.parse(noticeRow(env, Number(id)).value).type, "new_user");
+  assert.equal(JSON.parse(noticeValue(env, Number(id))).type, "new_user");
 });

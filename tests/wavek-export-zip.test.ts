@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Batch K item 3: "Download my data" becomes a ZIP built in the browser with
 // the vendored client-zip — the JSON export split into readable files plus
 // the member's OWN uploaded images (post attachments they uploaded, their
@@ -35,19 +34,19 @@ import { EXPORT_SECTION_CAPS } from "../constants.ts";
 import { API_BATCH_CONCURRENCY } from "#client/request-retry.js";
 import { EXPORT_FILE_NAME, downloadMyData, exportImagePlan, exportJsonFiles } from "#client/data-export.js";
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const UUID_A = "11111111-1111-4111-8111-111111111111";
 const UUID_B = "22222222-2222-4222-8222-222222222222";
 const UUID_GIF = "33333333-3333-4333-8333-333333333333";
 
 // Minimal ZIP reader: walks the central directory (client-zip stores files
 // uncompressed) and returns { name: Uint8Array }.
-function readZip(bytes) {
+function readZip(bytes: Uint8Array) {
   return Object.fromEntries(readZipEntries(bytes));
 }
 
 // The same walk, in archive order, keeping duplicate names: [[name, bytes]].
-function readZipEntries(bytes) {
+function readZipEntries(bytes: Uint8Array) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const files = [];
   for (let offset = 0; offset + 46 <= bytes.length; offset += 1) {
@@ -100,10 +99,10 @@ test("the export lists the caller's own uploads only (no GIF picks, never anothe
   const { env, db, alice, alicePost } = await seedUploads();
   const res = await call(env, "/api/me/export", { session: forgeSession(db, alice) });
   assert.equal(res.status, 200);
-  const data = await res.json();
+  const data = (await res.json()) as { uploads: { id: string; postId: number; mime: string }[]; truncated: { uploads: boolean } };
   assert.deepEqual(data.uploads.map((upload) => upload.id), [UUID_A]);
-  assert.equal(data.uploads[0].postId, alicePost);
-  assert.equal(data.uploads[0].mime, "image/png");
+  assert.equal(data.uploads[0]?.postId, alicePost);
+  assert.equal(data.uploads[0]?.mime, "image/png");
   assert.equal(data.truncated.uploads, false);
   assert.ok(Number.isSafeInteger(EXPORT_SECTION_CAPS.uploads) && EXPORT_SECTION_CAPS.uploads > 0);
 });
@@ -140,15 +139,15 @@ test("exportJsonFiles splits threads, replies, messages and profile out of the f
   const files = Object.fromEntries(exportJsonFiles(data).map((file) => [file.name, JSON.parse(file.input)]));
   assert.deepEqual(Object.keys(files).sort(),
     ["data.json", "direct-messages.json", "posts.json", "profile.json", "replies.json"]);
-  assert.deepEqual(files["posts.json"].map((post) => post.id), [1]);
-  assert.deepEqual(files["replies.json"].map((post) => post.id), [2]);
+  assert.deepEqual(files["posts.json"].map((post: { id: number }) => post.id), [1]);
+  assert.deepEqual(files["replies.json"].map((post: { id: number }) => post.id), [2]);
   assert.deepEqual(files["profile.json"], { profile: data.profile, settings: data.settings });
   assert.deepEqual(files["data.json"], data);
 });
 
 test("downloadMyData saves a ZIP holding the JSON and the member's own images, skipping 404s", async () => {
-  const requested = [];
-  const clicked = [];
+  const requested: string[] = [];
+  const clicked: { href: unknown; download: unknown }[] = [];
   let active = 0;
   let peak = 0;
   const exportData = {
@@ -158,7 +157,7 @@ test("downloadMyData saves a ZIP holding the JSON and the member's own images, s
     uploads: Array.from({ length: 6 }, (_, index) => ({ id: `0000000${index}-0000-4000-8000-000000000000`, mime: "image/png" }))
       .concat({ id: UUID_B, mime: "image/jpeg" }),
   };
-  const api = async (path, options = {}) => {
+  const api = async (path: string, options: { as?: string } = {}) => {
     requested.push(path);
     if (path === "/api/me/export") return exportData;
     assert.equal(options.as, "blob");
@@ -169,15 +168,15 @@ test("downloadMyData saves a ZIP holding the JSON and the member's own images, s
     if (path.endsWith(UUID_B)) throw Object.assign(new Error("couldn't find that attachment."), { status: 404 });
     return new Blob([new Uint8Array([137, 80, 78, 71])], { type: "image/png" });
   };
-  let saved = null;
+  let saved: Blob | null = null;
   const doc = makeFakeDocument({ body: new FakeNode("body") });
   const realCreate = doc.createElement;
-  doc.createElement = (tag) => {
+  Reflect.set(doc, "createElement", (tag: string) => {
     const node = realCreate(tag);
-    if (tag === "a") node.click = () => clicked.push({ href: node.href, download: node.download });
+    if (tag === "a") node.click = () => { clicked.push({ href: node.href, download: node.download }); };
     return node;
-  };
-  const urls = { createObjectURL: (blob) => { saved = blob; return "blob:zip"; }, revokeObjectURL: () => {} };
+  });
+  const urls = { createObjectURL: (blob: Blob) => { saved = blob; return "blob:zip"; }, revokeObjectURL: () => {} };
   const result = await downloadMyData({ api, doc, urls, schedule: (fn) => fn() });
 
   assert.equal(EXPORT_FILE_NAME, "wempos-forum-data.zip");
@@ -187,7 +186,9 @@ test("downloadMyData saves a ZIP holding the JSON and the member's own images, s
   const expected = ["/api/me/export", ...exportData.uploads.map((upload) => `/api/attachments/${upload.id}`), "/api/avatars/7"];
   assert.deepEqual([...requested].sort(), [...expected].sort(), "nothing outside the member's own list is fetched");
 
-  const files = readZip(new Uint8Array(await saved.arrayBuffer()));
+  const zip = saved as Blob | null;
+  assert.ok(zip);
+  const files = readZip(new Uint8Array(await zip.arrayBuffer()));
   const names = Object.keys(files).sort();
   assert.ok(names.includes("data.json") && names.includes("posts.json") && names.includes("direct-messages.json"));
   assert.ok(names.includes("images/avatar.png"), names.join(", "));
@@ -198,7 +199,8 @@ test("downloadMyData saves a ZIP holding the JSON and the member's own images, s
 });
 
 test("the vendored client-zip round-trips Unicode, nested and duplicate names byte for byte", async () => {
-  const { downloadZip } = await import("../public/js/vendor/client-zip.js");
+  const clientZipUrl = "../public/js/vendor/client-zip.js";
+  const { downloadZip } = (await import(clientZipUrl)) as typeof import("../src/client/vendor/client-zip.js");
   const binary = Uint8Array.from({ length: 70000 }, (_, index) => (index * 31) % 256);
   const inputs = [
     { name: "data.json", input: JSON.stringify({ body: "héllo 🌸 مرحبا 日本語" }) },
@@ -209,11 +211,11 @@ test("the vendored client-zip round-trips Unicode, nested and duplicate names by
   ];
   const entries = readZipEntries(new Uint8Array(await downloadZip(inputs).arrayBuffer()));
   assert.deepEqual(entries.map(([name]) => name), inputs.map(({ name }) => name), "every entry, in order, names intact");
-  const text = (bytes) => new TextDecoder().decode(bytes);
-  assert.deepEqual(JSON.parse(text(entries[0][1])), { body: "héllo 🌸 مرحبا 日本語" });
-  assert.deepEqual(entries[1][1], binary, "binary contents match the original");
-  assert.equal(text(entries[2][1]), "nested");
-  assert.deepEqual([text(entries[3][1]), text(entries[4][1])], ["first", "second"], "duplicates are both kept");
+  const text = (bytes: Uint8Array | string | undefined) => (typeof bytes === "string" ? bytes : new TextDecoder().decode(bytes));
+  assert.deepEqual(JSON.parse(text(entries[0]?.[1])), { body: "héllo 🌸 مرحبا 日本語" });
+  assert.deepEqual(entries[1]?.[1], binary, "binary contents match the original");
+  assert.equal(text(entries[2]?.[1]), "nested");
+  assert.deepEqual([text(entries[3]?.[1]), text(entries[4]?.[1])], ["first", "second"], "duplicates are both kept");
 });
 
 test("the ZIP is built on the vendored client-zip and the feed action reports missing images", () => {

@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // CPU profiling (2026-12-17) found image serving was the forum's costliest
 // Worker path: D1 returns BLOBs as number arrays, and one attachment took
 // 224 ms of CPU. Approved image bytes now come from the Workers Cache API.
@@ -30,7 +29,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import worker from "../worker.ts";
 import { cachedImageResponse } from "../api/core/images.ts";
-import { makeEnv } from "./helpers/d1.ts";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
+import { setGlobal } from "./helpers/globals.ts";
 import { call, forgeSession, now, seedPost, seedUser } from "./helpers/seed.ts";
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 1, 2, 3, 4]);
@@ -38,31 +38,32 @@ const PNG_B = new Uint8Array([...PNG.slice(0, 12), 9, 9, 9, 9]);
 
 // A per-test stand-in for caches.default: stores bytes + headers by URL.
 function installFakeCache() {
-  const store = new Map();
+  const store = new Map<string, { bytes: Uint8Array; headers: [string, string][] }>();
   const stats = { hits: 0, puts: 0 };
-  globalThis.caches = {
+  setGlobal("caches", {
     default: {
-      async match(request) {
+      async match(request: Request) {
         const entry = store.get(request.url);
         if (!entry) return undefined;
         stats.hits += 1;
         return new Response(entry.bytes.slice(), { status: 200, headers: entry.headers });
       },
-      async put(request, response) {
+      async put(request: Request, response: Response) {
         stats.puts += 1;
         store.set(request.url, { bytes: new Uint8Array(await response.arrayBuffer()), headers: [...response.headers] });
       },
     },
-  };
-  return { store, stats, remove: () => delete globalThis.caches };
+  });
+  return { store, stats, remove: () => Reflect.deleteProperty(globalThis, "caches") };
 }
 
 // Records every SQL text the handlers prepare, to see whether blobs were read.
-function spySql(env) {
-  const seen = [];
+type Db = TestEnv["__sqlite"];
+function spySql(env: TestEnv) {
+  const seen: string[] = [];
   const db = env.FORUM_DB;
   const prepare = db.prepare.bind(db);
-  db.prepare = (sql) => {
+  db.prepare = (sql: string) => {
     seen.push(sql);
     return prepare(sql);
   };
@@ -81,6 +82,7 @@ test("cachedImageResponse: miss builds and stores, hit skips the build", async (
     const first = await cachedImageResponse(request, "/__edge-cache/x/1", build);
     const second = await cachedImageResponse(request, "/__edge-cache/x/1", build);
     assert.equal(builds, 1);
+    assert.ok(first && second);
     assert.deepEqual(new Uint8Array(await first.arrayBuffer()), PNG);
     assert.deepEqual(new Uint8Array(await second.arrayBuffer()), PNG);
     assert.equal(fake.stats.puts, 1);
@@ -103,19 +105,19 @@ test("cachedImageResponse: a null build is not stored, and no Cache API is a pla
 });
 
 test("cachedImageResponse: a broken cache still serves", async () => {
-  globalThis.caches = { default: { match: async () => { throw new Error("down"); }, put: async () => { throw new Error("down"); } } };
+  setGlobal("caches", { default: { match: async () => { throw new Error("down"); }, put: async () => { throw new Error("down"); } } });
   try {
     const response = await cachedImageResponse(
       new Request("https://wempos-forum.com/x"), "/__edge-cache/y",
       async () => new Response(PNG, { status: 200 }),
     );
-    assert.equal(response.status, 200);
+    assert.equal(response?.status, 200);
   } finally {
-    delete globalThis.caches;
+    Reflect.deleteProperty(globalThis, "caches");
   }
 });
 
-function setAvatar(sqlite, userId, bytes, version) {
+function setAvatar(sqlite: Db, userId: number, bytes: Uint8Array, version: string | number) {
   sqlite.prepare(
     "UPDATE users SET avatar_status = 'approved', avatar_mime = 'image/png', avatar_data = ?, avatar_updated_at = ?, avatar_version = ? WHERE id = ?",
   ).run(bytes, now(), version, userId);
@@ -176,7 +178,7 @@ test("avatars: a pending picture still shows only to its owner, never from the c
   }
 });
 
-function seedApprovedAttachment(sqlite, { authorId, id, hash, bytes }) {
+function seedApprovedAttachment(sqlite: Db, { authorId, id, hash, bytes }: { authorId: number; id: string; hash: string; bytes: Uint8Array }) {
   const postId = seedPost(sqlite, { authorId, body: "pic post" });
   sqlite.prepare(
     "INSERT INTO attachments (id, post_id, created_by, created_at, mime, version, status, hash) VALUES (?, ?, ?, ?, 'image/png', 'v1', 'approved', ?)",
@@ -211,19 +213,19 @@ test("attachments: approved bytes are cached, but a revoked hash is a 404 at onc
   }
 });
 
-function seedOldClientError(sqlite) {
+function seedOldClientError(sqlite: Db) {
   sqlite.prepare(
     "INSERT INTO client_errors_daily (day, route, kind, fingerprint, count) VALUES ('2000-01-01', '/', 'error', 'f', 1)",
   ).run();
 }
-const oldErrorRows = (sqlite) => sqlite.prepare("SELECT COUNT(*) AS n FROM client_errors_daily WHERE day = '2000-01-01'").get().n;
+const oldErrorRows = (sqlite: Db) => sqlite.prepare("SELECT COUNT(*) AS n FROM client_errors_daily WHERE day = '2000-01-01'").get()?.n;
 
 test("cron: the minute tick leaves client-error pruning to the daily run", async () => {
   const env = makeEnv();
   const sqlite = env.__sqlite;
   seedOldClientError(sqlite);
-  await worker.scheduled({ cron: "* * * * *" }, env);
+  await worker.scheduled({ cron: "* * * * *" } as unknown as ScheduledController, env);
   assert.equal(oldErrorRows(sqlite), 1, "minute tick does not prune");
-  await worker.scheduled({ cron: "17 3 * * *" }, env);
+  await worker.scheduled({ cron: "17 3 * * *" } as unknown as ScheduledController, env);
   assert.equal(oldErrorRows(sqlite), 0, "daily run prunes");
 });

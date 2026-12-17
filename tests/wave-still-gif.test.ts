@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Reduced-motion GIFs beyond chat: post image attachments (library GIFs ride
 // posts BY REFERENCE as gifIds and come back as image/gif attachment rows),
 // the composer's selected-gallery chips and the gallery picker show a still
@@ -28,18 +27,19 @@
 import { test, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
+import { FakeNode, asFake, makeFakeDocument } from "./helpers/fake-dom.ts";
+import { setGlobal } from "./helpers/globals.ts";
 
-const drawn = [];
-const makeElement = (tag) => {
+const drawn: { img: unknown; x: number; y: number }[] = [];
+const makeElement = (tag: string) => {
   const node = new FakeNode(tag);
   if (tag.toLowerCase() === "canvas") {
-    node.getContext = (kind) => (kind === "2d" ? { drawImage: (img, x, y) => drawn.push({ img, x, y }) } : null);
+    node.getContext = (kind: string) => (kind === "2d" ? { drawImage: (img: unknown, x: number, y: number) => { drawn.push({ img, x, y }); } } : null);
   }
   return node;
 };
 const doc = makeFakeDocument({ createElement: makeElement });
-globalThis.document = doc;
+setGlobal("document", doc);
 
 const { createPostCard } = await import("#client/render.js");
 const { renderGifThumbs } = await import("#client/gifs.js");
@@ -47,40 +47,41 @@ const { messageBodyNode } = await import("#client/chat-widget-gifs.js");
 const { t } = await import("#client/i18n.js");
 const still = await import("#client/still-gif.js");
 
-const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const GIF_ID = "0123abcd-0123-4567-89ab-0123456789ab";
 
-const setReducedMotion = (reduce) => {
-  globalThis.matchMedia = (query) => ({
+const setReducedMotion = (reduce: boolean) => {
+  setGlobal("matchMedia", (query: string) => ({
     media: query,
     matches: reduce && query === "(prefers-reduced-motion: reduce)",
-  });
+  }));
 };
-const loadImage = (img, width = 120, height = 80) => {
+const q = (node: unknown, selector: string) => asFake(node).querySelector(selector) ?? assert.fail(selector);
+const loadImage = (img: FakeNode, width = 120, height = 80) => {
   img.naturalWidth = width;
   img.naturalHeight = height;
   img.dispatch("load");
 };
-const postWith = (attachments) => createPostCard({
+const postWith = (attachments: object[]) => createPostCard({
   id: 9, body: "look", createdAt: "2026-11-22T00:00:00Z", visibility: "public",
   author: { id: 2, username: "ann", role: null }, attachments,
-}, doc, null);
+} as unknown as Parameters<typeof createPostCard>[0], doc, null);
 const GIF_ROW = { id: 41, status: "approved", mime: "image/gif", version: 3, awaiting: false };
 const PNG_ROW = { id: 42, status: "approved", mime: "image/png", version: 1, awaiting: false };
 
 afterEach(() => {
-  delete globalThis.matchMedia;
+  Reflect.deleteProperty(globalThis, "matchMedia");
   drawn.length = 0;
 });
 
 test("reduced motion: a post's GIF attachment freezes to a canvas inside the expand button, image kept for the lightbox", () => {
   setReducedMotion(true);
   const card = postWith([GIF_ROW]);
-  const expand = card.querySelector("button.attachment-expand");
-  const img = expand.querySelector("img");
+  const expand = q(card, "button.attachment-expand");
+  const img = q(expand, "img");
   assert.ok(img.classList.contains("still-gif-loading"), "hidden until its first frame is captured");
   loadImage(img, 120, 80);
-  const canvas = expand.querySelector("canvas");
+  const canvas = q(expand, "canvas");
   assert.ok(canvas, "a still canvas is shown in the expand button");
   assert.equal(canvas.width, 120);
   assert.equal(canvas.height, 80);
@@ -93,16 +94,16 @@ test("reduced motion: a post's GIF attachment freezes to a canvas inside the exp
 test("reduced motion: the post GIF has a play/pause toggle labelled with the chat GIF key", () => {
   setReducedMotion(true);
   const card = postWith([GIF_ROW]);
-  const toggle = card.querySelector("button.still-gif-toggle");
+  const toggle = q(card, "button.still-gif-toggle");
   assert.ok(toggle, "a toggle sits beside the expand button");
   assert.equal(toggle.type, "button");
   assert.equal(toggle.getAttribute("aria-pressed"), "false");
   assert.equal(toggle.getAttribute("aria-label"), t("chat.gifAlt"));
   toggle.dispatch("click");
   assert.equal(toggle.getAttribute("aria-pressed"), "false", "a click before the frame is captured does nothing");
-  const img = card.querySelector("button.attachment-expand").querySelector("img");
+  const img = q(q(card, "button.attachment-expand"), "img");
   loadImage(img);
-  const canvas = card.querySelector("canvas");
+  const canvas = q(card, "canvas");
   toggle.dispatch("click");
   assert.equal(toggle.getAttribute("aria-pressed"), "true");
   assert.equal(img.hidden, false);
@@ -116,22 +117,22 @@ test("reduced motion: the post GIF has a play/pause toggle labelled with the cha
 test("reduced motion: non-GIF attachments are untouched", () => {
   setReducedMotion(true);
   const card = postWith([PNG_ROW]);
-  const img = card.querySelector("button.attachment-expand").querySelector("img");
+  const img = q(q(card, "button.attachment-expand"), "img");
   assert.equal(img.classList.contains("still-gif-loading"), false);
   loadImage(img);
-  assert.equal(card.querySelector("canvas"), null);
-  assert.equal(card.querySelector("button.still-gif-toggle"), null);
+  assert.equal(asFake(card).querySelector("canvas"), null);
+  assert.equal(asFake(card).querySelector("button.still-gif-toggle"), null);
 });
 
 test("no reduced motion: a post GIF attachment stays the animated image, unchanged", () => {
-  for (const setup of [() => setReducedMotion(false), () => delete globalThis.matchMedia]) {
+  for (const setup of [() => setReducedMotion(false), () => Reflect.deleteProperty(globalThis, "matchMedia")]) {
     setup();
     const card = postWith([GIF_ROW]);
-    const img = card.querySelector("button.attachment-expand").querySelector("img");
+    const img = q(q(card, "button.attachment-expand"), "img");
     assert.equal(img.className, "post-attachment");
     loadImage(img);
-    assert.equal(card.querySelector("canvas"), null);
-    assert.equal(card.querySelector("button.still-gif-toggle"), null);
+    assert.equal(asFake(card).querySelector("canvas"), null);
+    assert.equal(asFake(card).querySelector("button.still-gif-toggle"), null);
     assert.equal(img.hidden, false);
   }
   assert.equal(drawn.length, 0);
@@ -140,10 +141,10 @@ test("no reduced motion: a post GIF attachment stays the animated image, unchang
 test("reduced motion: selected-gallery chips show the still frame, named by the image's alt", () => {
   setReducedMotion(true);
   const wrap = renderGifThumbs(doc, { composerGifs: [GIF_ID] });
-  const chip = wrap.querySelector(".gif-chip");
-  const img = chip.querySelector("img");
+  const chip = q(wrap, ".gif-chip");
+  const img = q(chip, "img");
   loadImage(img, 40, 40);
-  const canvas = chip.querySelector("canvas");
+  const canvas = q(chip, "canvas");
   assert.ok(canvas);
   assert.equal(img.hidden, true);
   assert.equal(canvas.getAttribute("role"), "img");
@@ -154,7 +155,7 @@ test("reduced motion: selected-gallery chips show the still frame, named by the 
 test("no reduced motion: selected-gallery chips stay animated images", () => {
   setReducedMotion(false);
   const wrap = renderGifThumbs(doc, { composerGifs: [GIF_ID] });
-  const img = wrap.querySelector("img");
+  const img = q(wrap, "img");
   loadImage(img);
   assert.equal(wrap.querySelector("canvas"), null);
   assert.equal(img.hidden, false);
@@ -181,9 +182,9 @@ test("cross-origin images are never drawn to a canvas: they stay the plain <img>
 test("chat keeps its behaviour through the shared module", () => {
   setReducedMotion(true);
   const node = messageBodyNode("chat-message-body", `[gif:${GIF_ID}]`);
-  const button = node.querySelector("button.chat-gif-toggle");
+  const button = q(node, "button.chat-gif-toggle");
   assert.ok(button);
-  loadImage(button.querySelector("img"));
+  loadImage(q(button, "img"));
   assert.ok(button.querySelector("canvas.chat-gif"));
   const source = read("public/js/chat-widget-gifs.js");
   assert.match(source, /from "\.\/still-gif\.js"/);
