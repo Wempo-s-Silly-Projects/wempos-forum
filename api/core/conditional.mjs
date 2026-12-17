@@ -28,14 +28,14 @@ import { sha256Hex } from "./crypto.mjs";
 
 const ETAG_HEX_LENGTH = 32;
 
-export async function contentEtag(text) {
-  return 'W/"' + (await sha256Hex(text)).slice(0, ETAG_HEX_LENGTH) + '"';
+export async function contentEtag(documentText) {
+  return 'W/"' + (await sha256Hex(documentText)).slice(0, ETAG_HEX_LENGTH) + '"';
 }
 
-// conditionalResponse(request, text, headers) -> 200 with the body (none for
+// conditionalResponse(request, documentText, headers) -> 200 with the body (none for
 // HEAD) or 304, both carrying the ETag and the caller's headers.
-export async function conditionalResponse(request, text, headers) {
-  const etag = await contentEtag(text);
+export async function conditionalResponse(request, documentText, headers) {
+  const etag = await contentEtag(documentText);
   headers.set("ETag", etag);
   const conditional = {
     "if-none-match": request.headers.get("If-None-Match") || undefined,
@@ -44,5 +44,5 @@ export async function conditionalResponse(request, text, headers) {
   // fresh v2 (release's lockfile) treats a no-cache reload as stale itself.
   if (fresh(conditional, { etag })) return new Response(null, { status: 304, headers });
   const isHead = request.method.toUpperCase() === "HEAD";
-  return new Response(isHead ? null : text, { status: 200, headers });
+  return new Response(isHead ? null : documentText, { status: 200, headers });
 }
