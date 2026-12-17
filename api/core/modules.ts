@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Per-deployment modules (docs/modules.md; parity audit 2026-11-22 §3). One
 // frozen registry of the features an instance can switch off as a whole.
 // Each module resolves, in order:
@@ -44,9 +43,48 @@ export const MODULE_REASONS = Object.freeze({
   ENV: "env", SETUP: "setup", STORED: "stored", DEFAULT: "default", DEP: "dep",
 });
 
-const secretSet = (value) => typeof value === "string" && value.trim() !== "";
+// Only what the registry reads: the flags and bindings named below, and the
+// MODULE_<ID> kill switches by name (envHardOff). Structural, so Env, a
+// feature's own narrower env and test envs all fit.
+export type ModuleEnv = {
+  readonly FORUM_DB?: D1Database | undefined;
+  readonly SEARCH_DB?: unknown;
+  readonly AI?: { readonly run?: unknown } | undefined;
+  readonly CAPTCHA?: unknown;
+  readonly AUTOMOD_ENABLED?: unknown;
+  readonly AUTOMOD_KEY?: unknown;
+  readonly ANALYTICS_ENABLED?: unknown;
+  readonly SATURDAY_FOOLS?: unknown;
+};
+type PathPattern = string | RegExp;
 
-const entry = (fields) => Object.freeze({
+export interface ModuleEntry {
+  readonly id: string;
+  readonly category: string;
+  readonly labelKey: string;
+  readonly descriptionKey: string;
+  readonly default: string;
+  readonly envKill?: string;
+  readonly readOnly: boolean;
+  readonly client: boolean;
+  readonly optIn: boolean;
+  readonly deps: readonly string[];
+  readonly paths: readonly PathPattern[];
+  readonly envAllows?: (env: ModuleEnv) => boolean;
+  readonly setupDone?: (env: ModuleEnv) => boolean;
+}
+type ModuleFields = Pick<ModuleEntry, "id" | "category" | "labelKey" | "descriptionKey" | "default">
+  & Partial<Omit<ModuleEntry, "id" | "category" | "labelKey" | "descriptionKey" | "default">>;
+export interface ModuleState {
+  readonly enabled: boolean;
+  readonly reason: string;
+  readonly stored: boolean | null;
+}
+type ModuleStates = Map<string, ModuleState>;
+
+const secretSet = (value: unknown): boolean => typeof value === "string" && value.trim() !== "";
+
+const entry = (fields: ModuleFields): ModuleEntry => Object.freeze({
   deps: Object.freeze([]), paths: Object.freeze([]), readOnly: false, client: false, optIn: false, ...fields,
 });
 
@@ -60,7 +98,7 @@ const entry = (fields) => Object.freeze({
 // shell's site-modules-off meta so public/js/site-modules.js skips it.
 // optIn: a browser module that runs only when the shell's site-modules-on
 // meta names it (siteModuleOptedIn), so no meta means off.
-export const MODULES = Object.freeze([
+export const MODULES: readonly ModuleEntry[] = Object.freeze([
   entry({
     id: "automod", category: "spam", labelKey: "admin.section.automod", descriptionKey: "modules.desc.automod",
     default: MODULE_ON, envKill: "AUTOMOD_ENABLED",
@@ -343,13 +381,13 @@ export const MODULES = Object.freeze([
 
 const BY_ID = new Map(MODULES.map((module) => [module.id, module]));
 
-export const moduleById = (id) => BY_ID.get(id) ?? null;
-export const moduleEnvName = (id) => MODULE_ENV_PREFIX + id.toUpperCase().replace(/-/g, "_");
+export const moduleById = (id: string): ModuleEntry | null => BY_ID.get(id) ?? null;
+export const moduleEnvName = (id: string): string => MODULE_ENV_PREFIX + id.toUpperCase().replace(/-/g, "_");
 
 // The modules that depend (directly or through another) on `id`.
-export function dependentsOf(id) {
-  const found = new Set();
-  const walk = (target) => {
+export function dependentsOf(id: string): string[] {
+  const found = new Set<string>();
+  const walk = (target: string): void => {
     for (const module of MODULES) {
       if (module.deps.includes(target) && !found.has(module.id)) {
         found.add(module.id);
@@ -361,14 +399,14 @@ export function dependentsOf(id) {
   return [...found];
 }
 
-function envHardOff(module, env) {
-  if (String(env[moduleEnvName(module.id)] ?? "").trim().toLowerCase() === MODULE_OFF) return true;
+function envHardOff(module: ModuleEntry, env: ModuleEnv): boolean {
+  if (String(Reflect.get(env, moduleEnvName(module.id)) ?? "").trim().toLowerCase() === MODULE_OFF) return true;
   return typeof module.envAllows === "function" && !module.envAllows(env);
 }
 
 // Own state, before dependencies: { enabled, reason, stored }.
-function ownState(module, env, rows) {
-  const stored = rows.has(module.id) ? rows.get(module.id) : null;
+function ownState(module: ModuleEntry, env: ModuleEnv, rows: ReadonlyMap<string, boolean>): ModuleState {
+  const stored = rows.get(module.id) ?? null;
   if (envHardOff(module, env)) return { enabled: false, reason: MODULE_REASONS.ENV, stored };
   if (typeof module.setupDone === "function" && !module.setupDone(env)) {
     return { enabled: false, reason: MODULE_REASONS.SETUP, stored };
@@ -378,14 +416,24 @@ function ownState(module, env, rows) {
 }
 
 // resolveModules(env, rows: Map<id, boolean>) -> Map<id, { enabled, reason, stored }>
-export function resolveModules(env, rows = new Map()) {
-  const safeEnv = env || {};
-  const resolved = new Map();
-  const resolve = (module) => {
-    if (resolved.has(module.id)) return resolved.get(module.id);
+// A dep id that isn't registered is a registry bug: fail loudly.
+function registered(id: string): ModuleEntry {
+  const module = BY_ID.get(id);
+  if (!module) throw new Error("Unknown module: " + id);
+  return module;
+}
+
+export function resolveModules(
+  env: ModuleEnv | null | undefined, rows: ReadonlyMap<string, boolean> = new Map(),
+): ModuleStates {
+  const safeEnv: ModuleEnv = env || {};
+  const resolved: ModuleStates = new Map();
+  const resolve = (module: ModuleEntry): ModuleState => {
+    const cached = resolved.get(module.id);
+    if (cached) return cached;
     const own = ownState(module, safeEnv, rows);
-    const depOff = own.enabled && module.deps.some((dep) => !resolve(BY_ID.get(dep)).enabled);
-    const state = depOff ? { ...own, enabled: false, reason: MODULE_REASONS.DEP } : own;
+    const depOff = own.enabled && module.deps.some((dep) => !resolve(registered(dep)).enabled);
+    const state: ModuleState = depOff ? { ...own, enabled: false, reason: MODULE_REASONS.DEP } : own;
     resolved.set(module.id, state);
     return state;
   };
@@ -396,11 +444,12 @@ export function resolveModules(env, rows = new Map()) {
 // The owner's rows from D1. A failed read (or a database still without
 // migration 0095) logs and falls back to the registry defaults: today's
 // behaviour.
-export async function readModuleRows(env) {
-  const rows = new Map();
+export async function readModuleRows(env: ModuleEnv | null | undefined): Promise<Map<string, boolean>> {
+  const rows = new Map<string, boolean>();
   if (!env?.FORUM_DB) return rows;
   try {
-    const { results } = await env.FORUM_DB.prepare("SELECT id, enabled FROM instance_modules").all();
+    const { results } = await env.FORUM_DB.prepare("SELECT id, enabled FROM instance_modules")
+      .all<{ id: string; enabled: number }>();
     for (const row of results || []) {
       if (BY_ID.has(row.id)) rows.set(row.id, Number(row.enabled) === 1);
     }
@@ -411,62 +460,63 @@ export async function readModuleRows(env) {
 }
 
 // Per-request cache: one D1 read per request, however many gates ask.
-const requestCache = new WeakMap();
+const requestCache = new WeakMap<object, Promise<ModuleStates>>();
 
-export function moduleStates(env, request = null) {
+export function moduleStates(env: ModuleEnv | null | undefined, request: Request | null = null): Promise<ModuleStates> {
   const key = request && typeof request === "object" ? request : null;
-  if (key && requestCache.has(key)) return requestCache.get(key);
+  const cached = key ? requestCache.get(key) : undefined;
+  if (cached) return cached;
   const pending = readModuleRows(env).then((rows) => resolveModules(env, rows));
   if (key) requestCache.set(key, pending);
   return pending;
 }
 
 // After a desk write: the same request reads the new state.
-export function forgetModuleStates(request) {
+export function forgetModuleStates(request: Request | null | undefined): void {
   if (request && typeof request === "object") requestCache.delete(request);
 }
 
-export async function isModuleOn(env, id, request = null) {
+export async function isModuleOn(env: ModuleEnv | null | undefined, id: string, request: Request | null = null): Promise<boolean> {
   if (!BY_ID.has(id)) throw new Error("Unknown module: " + id);
-  return (await moduleStates(env, request)).get(id).enabled;
+  return (await moduleStates(env, request)).get(id)?.enabled === true;
 }
 
 // moduleGate(env, id, request): the same 404 AutoMod answers when it is off.
-export async function moduleGate(env, id, request = null) {
+export async function moduleGate(env: ModuleEnv | null | undefined, id: string, request: Request | null = null): Promise<void> {
   if (!(await isModuleOn(env, id, request))) throw new HttpError(404, "couldn't find that.");
 }
 
-const pathMatches = (pattern, path) => {
+const pathMatches = (pattern: PathPattern, path: string): boolean => {
   if (pattern instanceof RegExp) return pattern.test(path);
   return pattern.endsWith("/") ? path.startsWith(pattern) : path === pattern;
 };
 
-export const moduleForPath = (path) =>
+export const moduleForPath = (path: string): string | null =>
   MODULES.find((module) => module.paths.some((pattern) => pathMatches(pattern, path)))?.id ?? null;
 
 // The router's one gate: a path an off module owns answers 404.
-export async function gateModulePath(request, env, path) {
+export async function gateModulePath(request: Request, env: ModuleEnv, path: string): Promise<void> {
   const id = moduleForPath(path);
   if (id) await moduleGate(env, id, request);
 }
 
-export async function onModuleIds(env, request = null) {
+export async function onModuleIds(env: ModuleEnv, request: Request | null = null): Promise<string[]> {
   const states = await moduleStates(env, request);
-  return MODULES.filter((module) => states.get(module.id).enabled).map((module) => module.id);
+  return MODULES.filter((module) => states.get(module.id)?.enabled).map((module) => module.id);
 }
 
 // Browser-side modules that are off (the shell's site-modules-off meta).
-export async function offClientModuleIds(env, request = null) {
+export async function offClientModuleIds(env: ModuleEnv, request: Request | null = null): Promise<string[]> {
   const states = await moduleStates(env, request);
-  return MODULES.filter((module) => module.client && !module.optIn && !states.get(module.id).enabled)
+  return MODULES.filter((module) => module.client && !module.optIn && !states.get(module.id)?.enabled)
     .map((module) => module.id);
 }
 
 // Opt-in browser modules that are ON (the shell's site-modules-on meta). The
 // browser reads a missing meta as "all of these off", so one can never switch
 // itself on where the shell is not stamped.
-export async function optInClientModuleIds(env, request = null) {
+export async function optInClientModuleIds(env: ModuleEnv, request: Request | null = null): Promise<string[]> {
   const states = await moduleStates(env, request);
-  return MODULES.filter((module) => module.client && module.optIn && states.get(module.id).enabled)
+  return MODULES.filter((module) => module.client && module.optIn && states.get(module.id)?.enabled)
     .map((module) => module.id);
 }

@@ -38,7 +38,7 @@
 //                      second half of the run so far (novelty check)
 // Overall: enough (both groups reached MIN_EXPOSED_PER_ARM) and overlap
 // (the engagement intervals overlap, so no clear difference yet).
-import { ARMS, EXPERIMENT_SEEN_PREFIX, readTally, runMarkerKeyer } from "./experiments.ts";
+import { ARMS, EXPERIMENT_SEEN_PREFIX, readTally, runMarkerKeyer, type Arm } from "./experiments.ts";
 import { nowSeconds } from "./crypto.ts";
 
 export const MIN_EXPOSED_PER_ARM = 100;
@@ -49,7 +49,6 @@ const DAY = 86400;
 const Z95 = 1.96;
 
 // wilson(successes, total) -> { rate, low, high } or null with no data.
-type Arm = "a" | "b"; // ARM_A, ARM_B in experiments.ts
 type Interval = { rate: number; low: number; high: number };
 type Exposure = { arm: Arm; at: number };
 type Activity = { posts: number; reactions: number; last: number };

@@ -135,9 +135,7 @@ const percent = (value: number): string => Math.round(value * 100) + "%";
 
 async function clefSorterOn(env: ClefEnv, request: Request | null): Promise<boolean> {
   return env?.AUTOMOD_ENABLED === "true" && typeof env.AI?.run === "function" &&
-    // modules.ts is still @ts-nocheck; its `request = null` default makes tsc
-    // infer null only. It takes any request.
-    Boolean(await isModuleOn(env, "clef-sorter", request as never));
+    Boolean(await isModuleOn(env, "clef-sorter", request));
 }
 
 // Tiny messages ("lol", "ok 👍", ":3") aren't worth a call and are where a
