@@ -421,6 +421,17 @@ async function callTool(id, params, env, ctx) {
   return rpcResult(id, outcome.error ? toolError(outcome.error) : toolText(outcome.data));
 }
 
+// The A2A endpoint (api/a2a.mjs) reads through the same public tools, as a
+// guest (viewer null), charged one read-tier token like an anonymous MCP call.
+// Returns { data } or { error }.
+export async function runGuestReadTool(name, args, request, env) {
+  const handler = Object.hasOwn(TOOL_HANDLERS, name) ? TOOL_HANDLERS[name] : null;
+  if (!handler) return { error: "unknown skill." };
+  const throttled = await chargeReadTier(env, { request, agent: null });
+  if (throttled) return { error: throttled.content[0].text };
+  return handler(env, args, null, siteOrigin(env, request));
+}
+
 // One "read" tier token per read-tool call, so a 20-message batch costs 20.
 // Anonymous callers are keyed by IP (the tier default); an agent by its id.
 async function chargeReadTier(env, ctx) {

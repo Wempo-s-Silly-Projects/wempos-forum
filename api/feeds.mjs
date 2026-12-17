@@ -132,6 +132,7 @@ export function llmsText(origin, branding, source, agentSearch = false) {
     "- Markdown rendering: send `Accept: text/markdown` to " + origin + "/, /c/<board> or /posts/<id>\n" +
     "- OpenAPI description of the public read API: " + origin + "/openapi.json\n" +
     "- MCP endpoint (public read tools): " + origin + "/mcp\n" +
+    "- A2A agent (read-only, JSON-RPC): " + origin + "/a2a (card: " + origin + "/.well-known/agent-card.json)\n" +
     "- How auth works: " + origin + "/auth.md\n" +
     "- Sitemap: " + origin + "/sitemap.xml\n" +
     "- RSS feed of the latest public topics: " + origin + "/feed.xml\n" +
