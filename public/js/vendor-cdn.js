@@ -63,7 +63,7 @@ export const VENDOR_PINS = Object.freeze([
   ["bidi.js", "bidi-js@1.1.0/dist/bidi.mjs", "sha384-r5TNx/2kBQ5P5Kxri6VzIW2NzcH0dpMpFaU4g6OVZj8fWNja7SXBrkpiTePFdVpO", "MIT"],
   ["browser-image-compression.mjs", "browser-image-compression@2.0.2/dist/browser-image-compression.mjs", "sha384-V6+Yi25UbnX320LeJ7icQIu8QiRj5Nh89e3MlSW/6G/HFIAfhyLEOOy12dlXsUq/", "MIT"],
   ["canvas-txt.js", "canvas-txt@5.0.2/dist/index.js", "sha384-7Tmlu7teD2zOFbvDHIUez50umB1ZFMOpac774xM//rIN1/rdnIevGigiQQoBEhtF", "MIT"],
-  ["client-zip.js", "client-zip@2.5.1/index.js", "sha384-N2b5Iwe+/N/0a3k+gkP3At3IgaLXhiOFfUuBoCNJnpbprct+Qb3ciMKwqmbkcB1L", "MIT"],
+  ["client-zip.js", "client-zip@2.6.0/index.js", "sha384-tycddHNg6cyDPFh0X/+fHbHUyxWXVTGT2scLHg/tfRuJufAF2jWGJAAEwmtOFEQb", "MIT"],
   ["colord-a11y.mjs", "colord@2.14.1/plugins/a11y.mjs", "sha384-iK3ezprd8VYN/1nKy6gMEA2FdknZUVN03zsEnUdjBF5Py/PDGLJSzRPBQ1l/GgHW", "MIT"],
   ["colord.mjs", "colord@2.14.1/index.mjs", "sha384-WHQt7HGhiFa6Z1RHEkRiqSGypFFXxG9vSBX4pf1nh0oifZRkcjSTrAk0A7eMtnex", "MIT"],
   ["coloris.min.css", "@melloware/coloris@0.26.0/dist/coloris.min.css", "sha384-DY3umZptOgjUNshBFbvu1+3RVFPoD1/CgGcc1yyJ77/aFOJ7jtN4BORnz/D/xF0n", "MIT"],

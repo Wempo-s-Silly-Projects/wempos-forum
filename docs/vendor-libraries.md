@@ -122,7 +122,7 @@ committed or deployed. (`pnpm vendor:fetch` runs it on its own.)
 | [browser-image-compression](https://www.jsdelivr.com/package/npm/browser-image-compression?version=2.0.2) | 2.0.2 | MIT | `browser-image-compression.mjs` |
 | [canvas-confetti](https://www.jsdelivr.com/package/npm/canvas-confetti?version=1.9.4) | 1.9.4 | ISC | `confetti.browser.js` |
 | [canvas-txt](https://www.jsdelivr.com/package/npm/canvas-txt?version=5.0.2) | 5.0.2 | MIT | `canvas-txt.js` |
-| [client-zip](https://www.jsdelivr.com/package/npm/client-zip?version=2.5.1) | 2.5.1 | MIT | `client-zip.js` |
+| [client-zip](https://www.jsdelivr.com/package/npm/client-zip?version=2.6.0) | 2.6.0 | MIT | `client-zip.js` |
 | [colord](https://www.jsdelivr.com/package/npm/colord?version=2.14.1) | 2.14.1 | MIT | `colord-a11y.mjs`, `colord.mjs` |
 | [countup.js](https://www.jsdelivr.com/package/npm/countup.js?version=2.10.1) | 2.10.1 | MIT | `countUp.js` |
 | [cropperjs](https://www.jsdelivr.com/package/npm/cropperjs?version=1.6.2) | 1.6.2 | MIT | `cropper.esm.js`, `cropper.min.css` |
