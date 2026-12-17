@@ -32,6 +32,7 @@
 import { readSession } from "./core/auth.ts";
 import { blockPairExists } from "./core/blocks.ts";
 import { nowSeconds } from "./core/crypto.ts";
+import { edgeCachedText, EDGE_TEXT_TTL_SECONDS } from "./core/edge-cache.ts";
 import { HttpError, json, rateLimit } from "./core/http.ts";
 import { profileHiddenFrom } from "./core/hidden-profile.ts";
 import { publicRole } from "./core/roles.ts";
@@ -40,6 +41,9 @@ import { publicChainSql } from "./core/visibility.ts";
 const PREFIX = "/api/user-card/";
 const NOT_FOUND = "couldn't find that member.";
 export const BIO_EXCERPT_LENGTH = 200;
+// The public count is capped so one prolific member can't make every card
+// open scan their whole history (the review's HIGH finding, 12-17).
+export const POST_COUNT_CAP = 10000;
 const NO_STORE = { "Cache-Control": "no-store" };
 
 type Viewer = { id: number; role: string } | null;
@@ -85,8 +89,31 @@ async function viewerOf(request: Request, env: Env): Promise<Viewer> {
 const avatarUrl = (row: CardRow): string | null =>
   row.avatar_mime ? "/api/avatars/" + row.id + "?v=" + Number(row.avatar_version ?? 0) : null;
 
-// readUserCard(env, username, viewer) -> the card, or throws 404.
-export async function readUserCard(env: Env, username: string, viewer: Viewer): Promise<UserCard> {
+// Staff and the member themselves see every post they wrote, exact.
+async function exactPostCount(env: Env, id: number): Promise<number> {
+  const row = await env.FORUM_DB.prepare("SELECT COUNT(*) AS n FROM posts WHERE author_id = ?").bind(id).first<{ n: number }>();
+  return Number(row?.n ?? 0);
+}
+
+// Everyone else sees public posts only. That count is the same for every
+// such viewer, so it's cached at the edge for EDGE_TEXT_TTL_SECONDS (a card
+// can lag a few minutes behind a new post or a removal; it's only a number)
+// and the scan stops at POST_COUNT_CAP rows.
+async function publicPostCount(env: Env, request: Request | null, id: number): Promise<number> {
+  const build = async (): Promise<string> => {
+    const row = await env.FORUM_DB.prepare(
+      "SELECT COUNT(*) AS n FROM (SELECT 1 FROM posts pp WHERE pp.author_id = ? AND " + publicChainSql("pp") + " LIMIT ?)",
+    ).bind(id, POST_COUNT_CAP).first<{ n: number }>();
+    return String(Number(row?.n ?? 0));
+  };
+  const text = request ? await edgeCachedText(request, "/user-card-count/" + id, build, EDGE_TEXT_TTL_SECONDS) : await build();
+  const n = Number(text);
+  return Number.isFinite(n) && n >= 0 ? Math.min(n, POST_COUNT_CAP) : 0;
+}
+
+// readUserCard(env, username, viewer, request) -> the card, or throws 404.
+// `request` (when given) lets the public count use the edge cache.
+export async function readUserCard(env: Env, username: string, viewer: Viewer, request: Request | null = null): Promise<UserCard> {
   const row = await env.FORUM_DB.prepare(
     "SELECT id, username, role, bio, created_at, avatar_mime, avatar_version, " +
     "EXISTS (SELECT 1 FROM bans b WHERE b.user_id = users.id AND b.revoked_at IS NULL " +
@@ -100,13 +127,11 @@ export async function readUserCard(env: Env, username: string, viewer: Viewer): 
   if (viewer && !staff && !self && await blockPairExists(env, viewer.id, id)) return minimal("blocked");
   if (await profileHiddenFrom(env, viewer, id)) return minimal("private");
   if (Number(row.banned) === 1 && !staff && !self) return minimal("banned");
-  const publicOnly = staff || self ? "" : " AND " + publicChainSql("pp");
-  const counted = await env.FORUM_DB.prepare("SELECT COUNT(*) AS n FROM posts pp WHERE pp.author_id = ?" + publicOnly)
-    .bind(id).first<{ n: number }>();
+  const postCount = staff || self ? await exactPostCount(env, id) : await publicPostCount(env, request, id);
   return {
     minimal: false, id, username: row.username, avatarUrl: avatarUrl(row), role: publicRole(row.role),
     joinedAt: new Date(Number(row.created_at) * 1000).toISOString(), bio: bioExcerpt(row.bio),
-    postCount: Number(counted?.n ?? 0), self,
+    postCount, self,
   };
 }
 
@@ -114,6 +139,6 @@ export async function handleUserCardRoutes(request: Request, env: Env, url: URL)
   if (!url.pathname.startsWith(PREFIX)) return null;
   if (request.method !== "GET") throw new HttpError(405, "that doesn't work here.");
   await rateLimit(request, env, "read");
-  const card = await readUserCard(env, usernameFrom(url.pathname), await viewerOf(request, env));
+  const card = await readUserCard(env, usernameFrom(url.pathname), await viewerOf(request, env), request);
   return json(card, 200, NO_STORE);
 }

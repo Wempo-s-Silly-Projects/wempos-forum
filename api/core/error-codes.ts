@@ -105,6 +105,9 @@ export const ERROR_CODES = Object.freeze({
   // Accounts v2: a legacy account past the deadline asks for a v2-only feature.
   accounts_v2_required: "this needs Accounts v2. upgrade your account in settings to use it!",
   accounts_v2_same_password: "pick a new password that's different from your current one.",
+  // Watched words (F6): the English reply also names the word (payload).
+  watched_word_blocked: "that has a word this forum doesn't allow. take it out and try again.",
+  watched_word_too_long: "that's a bit too long once the forum's word swaps go in. trim it a little?",
 });
 
 const CODE_BY_MESSAGE: ReadonlyMap<string, string> = new Map(Object.entries(ERROR_CODES).map(([code, message]) => [message, code]));

@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Favicon and tab badge pins: every page links the SVG favicon (plus a PNG
 // fallback), and tab-badge.js draws the unread count on the favicon only
 // while the tab is hidden, restoring the plain icon at zero or on return.
@@ -28,12 +27,13 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { badgeLabel, createTabBadge } from "#client/tab-badge.js";
+import { setGlobal } from "./helpers/globals.ts";
 
 const PUBLIC = join(dirname(fileURLToPath(import.meta.url)), "..", "public");
 const BADGED = "data:image/png;base64,BADGE";
 const PLAIN = ["/icons/icon.svg", "/icons/icon-192.png"];
 
-function htmlFiles(dir) {
+function htmlFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
     const full = join(dir, name);
     if (statSync(full).isDirectory()) return name === "vendor" ? [] : htmlFiles(full);
@@ -67,44 +67,47 @@ test("badgeLabel maps a count to the favicon label, capped at 9+", () => {
 });
 
 // A drawing context that accepts any call or property write.
-const anyContext = () => new Proxy({}, {
+const anyContext = () => new Proxy<Record<string | symbol, unknown>>({}, {
   get: (target, key) => (key in target ? target[key] : () => {}),
   set: (target, key, value) => { target[key] = value; return true; },
 });
 
 function fakeDocument({ canvas = true } = {}) {
-  const listeners = {};
-  const link = (href) => {
-    const attrs = { href };
+  const listeners: Record<string, () => void> = {};
+  const link = (href: string) => {
+    const attrs: Record<string, string> = { href };
     return {
-      getAttribute: (name) => attrs[name] ?? null,
-      setAttribute: (name, value) => { attrs[name] = String(value); },
+      getAttribute: (name: string) => attrs[name] ?? null,
+      setAttribute: (name: string, value: unknown) => { attrs[name] = String(value); },
     };
   };
   const icons = PLAIN.map(link);
   return {
     visibilityState: "visible",
     icons,
-    querySelectorAll: (selector) => (selector === 'link[rel="icon"]' ? icons : []),
-    addEventListener: (type, fn) => { listeners[type] = fn; },
-    fire: (type) => listeners[type]?.(),
-    createElement: (tag) => (tag === "canvas" && canvas
+    querySelectorAll: (selector: string) => (selector === 'link[rel="icon"]' ? icons : []),
+    addEventListener: (type: string, fn: () => void) => { listeners[type] = fn; },
+    fire: (type: string) => listeners[type]?.(),
+    createElement: (tag: string) => (tag === "canvas" && canvas
       ? { width: 0, height: 0, getContext: anyContext, toDataURL: () => BADGED }
       : {}),
   };
 }
 
-const hrefs = (doc) => doc.icons.map((icon) => icon.getAttribute("href"));
+type FakeDoc = ReturnType<typeof fakeDocument>;
+// The fake covers only what tab-badge.js touches.
+const asDoc = (doc: FakeDoc) => doc as unknown as Parameters<typeof createTabBadge>[0];
+const hrefs = (doc: FakeDoc) => doc.icons.map((icon) => icon.getAttribute("href"));
 
 test("a visible tab keeps the plain favicon even with unread items", () => {
   const doc = fakeDocument();
-  createTabBadge(doc).setCount("notifications", 3);
+  createTabBadge(asDoc(doc)).setCount("notifications", 3);
   assert.deepEqual(hrefs(doc), PLAIN);
 });
 
 test("a hidden tab badges the favicon, and a zero count restores the plain icon", () => {
   const doc = fakeDocument();
-  const badge = createTabBadge(doc);
+  const badge = createTabBadge(asDoc(doc));
   doc.visibilityState = "hidden";
   badge.setCount("notifications", 2);
   badge.setCount("dms", 1);
@@ -117,7 +120,7 @@ test("a hidden tab badges the favicon, and a zero count restores the plain icon"
 
 test("returning to the tab restores the plain favicon", () => {
   const doc = fakeDocument();
-  const badge = createTabBadge(doc);
+  const badge = createTabBadge(asDoc(doc));
   doc.visibilityState = "hidden";
   badge.setCount("notifications", 12);
   assert.equal(hrefs(doc)[0], BADGED);
@@ -128,7 +131,7 @@ test("returning to the tab restores the plain favicon", () => {
 
 test("without canvas support the favicon stays plain", () => {
   const doc = fakeDocument({ canvas: false });
-  const badge = createTabBadge(doc);
+  const badge = createTabBadge(asDoc(doc));
   doc.visibilityState = "hidden";
   badge.setCount("notifications", 5);
   assert.deepEqual(hrefs(doc), PLAIN);
@@ -139,7 +142,7 @@ test("without canvas support the favicon stays plain", () => {
 test("a hidden tab stays plain when the tab-unread opt-in or quiet hours say no", () => {
   const doc = fakeDocument();
   let allowed = false;
-  const badge = createTabBadge(doc, { allowed: () => allowed });
+  const badge = createTabBadge(asDoc(doc), { allowed: () => allowed });
   doc.visibilityState = "hidden";
   badge.setCount("notifications", 4);
   assert.deepEqual(hrefs(doc), PLAIN, "opt-in off: no badge");
@@ -157,19 +160,20 @@ test("the page-wide badge is gated on the tab-unread pref (quiet hours are gone)
 test("setTabBadgeCount runs end to end: plain by default, badged once the tab-unread pref is on", async () => {
   const doc = fakeDocument();
   doc.visibilityState = "hidden";
-  const store = new Map();
-  const saved = { document: globalThis.document, localStorage: globalThis.localStorage };
-  globalThis.document = doc;
-  globalThis.localStorage = { getItem: (key) => store.get(key) ?? null, setItem: (key, value) => store.set(key, value) };
+  const store = new Map<string, string>();
+  const saved = { document: Reflect.get(globalThis, "document"), localStorage: Reflect.get(globalThis, "localStorage") };
+  setGlobal("document", doc);
+  setGlobal("localStorage", { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => store.set(key, value) });
   try {
-    const { setTabBadgeCount } = await import("../public/js/tab-badge.js?end-to-end");
+    const fresh = "../public/js/tab-badge.js?end-to-end";
+    const { setTabBadgeCount } = (await import(fresh)) as typeof import("#client/tab-badge.js");
     setTabBadgeCount("notifications", 3);
     assert.deepEqual(hrefs(doc), PLAIN, "opt-in off by default");
     store.set("forum-tab-unread", "on");
     setTabBadgeCount("notifications", 3);
     assert.deepEqual(hrefs(doc), [BADGED, BADGED], "opt-in on");
   } finally {
-    globalThis.document = saved.document;
-    globalThis.localStorage = saved.localStorage;
+    setGlobal("document", saved.document);
+    setGlobal("localStorage", saved.localStorage);
   }
 });

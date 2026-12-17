@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave i18n (v4.6.0): the forum's own translations. Pins the loader, the
 // locale tables (key + placeholder parity, real translations, RTL), and the
 // no-copy sweep (no painted English left in client code or index.html).
@@ -45,9 +44,9 @@ const MAX_ENGLISH_SHARE = 0.08;
 const PLACEHOLDER = /\{(\w+)\}/g;
 const MIN_LOCALES = 40;
 
-const readLocale = (code) => JSON.parse(readFileSync(new URL(`${code}.json`, LOCALE_DIR), "utf8"));
-const placeholders = (value) => [...value.matchAll(PLACEHOLDER)].map((match) => match[1]).sort();
-const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
+const readLocale = (code: string): Record<string, string> => JSON.parse(readFileSync(new URL(`${code}.json`, LOCALE_DIR), "utf8"));
+const placeholders = (value: string) => [...value.matchAll(PLACEHOLDER)].map((match) => match[1]).sort();
+const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((entry): string[] =>
   entry.isDirectory() ? walk(join(dir, entry.name)) : entry.name.endsWith(".js") ? [join(dir, entry.name)] : []);
 // public/js/vendor/** is vendored verbatim (Prism, v5.74) and never edited,
 // so its upstream literals are not ours to translate. vendor-cdn.js is the
@@ -94,7 +93,7 @@ test("tn picks key.one / key.other through Intl.PluralRules and passes count", (
 
 test("tn on the two-form tables: only PluralRules 'one' takes key.one, few/many/two fall to key.other", () => {
   const table = { "x.n.one": "one {count}", "x.n.other": "other {count}" };
-  const pick = (code, n) => createTranslator(code, table, table).tn("x.n", n);
+  const pick = (code: string, n: number) => createTranslator(code, table, table).tn("x.n", n);
   for (const code of ["cs", "sk", "hr", "sr"]) {
     assert.equal(pick(code, 1), "one 1", code);
     assert.equal(pick(code, 3), "other 3", code);
@@ -117,7 +116,7 @@ test("tn honours key.few / key.many when the table has them, else falls back to 
   const table = {
     "x.n.one": "one {count}", "x.n.few": "few {count}", "x.n.many": "many {count}", "x.n.other": "other {count}",
   };
-  const pick = (code, n, messages = table) => createTranslator(code, messages, {}).tn("x.n", n);
+  const pick = (code: string, n: number, messages: Record<string, string> = table) => createTranslator(code, messages, {}).tn("x.n", n);
   assert.equal(pick("be", 1), "one 1");
   assert.equal(pick("be", 3), "few 3");
   assert.equal(pick("be", 22), "few 22");
@@ -158,7 +157,7 @@ test("en.json is a flat table of non-empty strings with paired plural keys", () 
   for (const key of enKeys) {
     assert.match(key, /^[a-z][A-Za-z0-9]*(\.[A-Za-z0-9]+)+$/, key);
     assert.equal(typeof en[key], "string", key);
-    assert.ok(en[key].trim().length > 0, key);
+    assert.ok((en[key] ?? "").trim().length > 0, key);
     if (key.endsWith(".one")) assert.ok(`${key.slice(0, -4)}.other` in en, `${key} lacks .other`);
   }
 });
@@ -170,8 +169,8 @@ for (const { code } of LOCALES.filter((locale) => locale.code !== DEFAULT_LOCALE
     let sameAsEnglish = 0;
     for (const key of enKeys) {
       assert.equal(typeof table[key], "string", `${code} ${key}`);
-      assert.ok(table[key].trim().length > 0, `${code} ${key} is empty`);
-      assert.deepEqual(placeholders(table[key]), placeholders(en[key]), `${code} ${key} placeholders`);
+      assert.ok((table[key] ?? "").trim().length > 0, `${code} ${key} is empty`);
+      assert.deepEqual(placeholders(table[key] ?? ""), placeholders(en[key] ?? ""), `${code} ${key} placeholders`);
       if (table[key] === en[key]) sameAsEnglish += 1;
     }
     assert.ok(sameAsEnglish / enKeys.length <= MAX_ENGLISH_SHARE,
@@ -198,7 +197,7 @@ test("no-copy sweep: no painted English literals left in public/js", () => {
 // Keys built at runtime as a literal prefix plus a code ("modnotice.reason." +
 // camel(reason)). Each prefix lists every code the server can send, so a new
 // reason, outcome, status or severity without a translation fails here.
-const camelKey = (code) => code.replace(/_([a-z])/g, (whole, next) => next.toUpperCase());
+const camelKey = (code: string) => code.replace(/_([a-z])/g, (whole: string, next: string) => next.toUpperCase());
 const DYNAMIC_KEYS = new Map([
   ["desk/cases.js desk.cases.severity.", Object.keys(SEVERITY_POINTS)],
   ["mod-notices.js modnotice.reason.", CASE_REASONS.map(camelKey)],
@@ -212,11 +211,11 @@ test("every literal t()/tn() key used in public/js exists in en.json", () => {
   for (const file of [...clientFiles(), join(JS_DIR, "i18n.js")]) {
     const source = readFileSync(file, "utf8");
     for (const match of source.matchAll(/\btn?\(\s*["']([a-z][\w.]*)["']/g)) {
-      const key = match[1];
+      const key = match[1] ?? "";
       const isPlural = /\btn\(\s*$/.test(source.slice(0, match.index + 3));
       const where = `${file.slice(JS_DIR.length)} ${key}`;
       if (key.endsWith(".") && DYNAMIC_KEYS.has(where)) {
-        for (const code of DYNAMIC_KEYS.get(where)) if (!(key + code in en)) missing.push(where + code);
+        for (const code of DYNAMIC_KEYS.get(where) ?? []) if (!(key + code in en)) missing.push(where + code);
         continue;
       }
       const present = isPlural ? `${key}.other` in en && `${key}.one` in en : key in en;
@@ -242,7 +241,7 @@ test("index.html: every visible string and labelled attribute is keyed for trans
     .replace(/<svg[\s\S]*?<\/svg>/g, "");
   const problems = [];
   for (const match of body.matchAll(/<([a-z][\w-]*)([^>]*)>([^<]*)/g)) {
-    const [, tag, attributes, text] = match;
+    const [, tag = "", attributes = "", text = ""] = match;
     if (/[A-Za-z]{2,}/.test(text) && !/\bdata-i18n="/.test(attributes)) problems.push(`<${tag}> text "${text.trim()}"`);
     for (const attribute of ["aria-label", "placeholder", "title", "alt"]) {
       const value = attributes.match(new RegExp(`\\s${attribute}="([^"]*)"`))?.[1];
@@ -252,7 +251,7 @@ test("index.html: every visible string and labelled attribute is keyed for trans
     }
   }
   assert.deepEqual(problems, []);
-  for (const match of html.matchAll(/data-i18n(?:-[a-z-]+)?="([^"]+)"/g)) assert.ok(match[1] in en, match[1]);
+  for (const match of html.matchAll(/data-i18n(?:-[a-z-]+)?="([^"]+)"/g)) assert.ok((match[1] ?? "") in en, match[1]);
 });
 
 test("each self-mounting surface awaits i18nReady() before painting", () => {

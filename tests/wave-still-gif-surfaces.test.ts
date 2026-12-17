@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Still GIFs under prefers-reduced-motion, beyond post attachments: the image
 // lightbox and the staff GIF queue get the still frame plus the play/pause
 // toggle (chat's GIF label); the showcase gallery tiles are
@@ -28,18 +27,19 @@
 import { test, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
+import { asFake, FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
+import { setGlobal } from "./helpers/globals.ts";
 
-const drawn = [];
-const makeElement = (tag) => {
+const drawn: unknown[] = [];
+const makeElement = (tag: string) => {
   const node = new FakeNode(tag);
   if (tag.toLowerCase() === "canvas") {
-    node.getContext = (kind) => (kind === "2d" ? { drawImage: (img) => drawn.push(img) } : null);
+    node.getContext = (kind: string) => (kind === "2d" ? { drawImage: (img: unknown) => drawn.push(img) } : null);
   }
   return node;
 };
 const doc = makeFakeDocument({ createElement: makeElement });
-globalThis.document = doc;
+setGlobal("document", doc);
 
 const { openLightbox } = await import("#client/lightbox.js");
 const { createGifQueue } = await import("#client/desk/media.js");
@@ -47,25 +47,26 @@ const { createShowcaseGallery } = await import("#client/traditions.js");
 const { createPostCard } = await import("#client/render.js");
 const { t } = await import("#client/i18n.js");
 
-const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 
-const setReducedMotion = (reduce) => {
-  globalThis.matchMedia = (query) => ({ media: query, matches: reduce && query === "(prefers-reduced-motion: reduce)" });
+const setReducedMotion = (reduce: boolean) => {
+  setGlobal("matchMedia", (query: string) => ({ media: query, matches: reduce && query === "(prefers-reduced-motion: reduce)" }));
 };
-const loadImage = (img, width = 64, height = 48) => {
+const loadImage = (found: FakeNode | null, width = 64, height = 48) => {
+  const img = found ?? assert.fail("no image to load");
   img.naturalWidth = width;
   img.naturalHeight = height;
   img.dispatch("load");
 };
 
 afterEach(() => {
-  delete globalThis.matchMedia;
+  Reflect.deleteProperty(globalThis, "matchMedia");
   drawn.length = 0;
 });
 
 // ---- lightbox --------------------------------------------------------------
 
-const buildStrip = (mimes) => {
+const buildStrip = (mimes: string[]) => {
   const strip = new FakeNode("div");
   strip.className = "post-attachments";
   const thumbs = mimes.map((mime, index) => {
@@ -85,25 +86,27 @@ const buildDialog = () => {
   const dialog = new FakeNode("dialog");
   dialog.open = false;
   dialog.showModal = () => { dialog.open = true; };
-  dialog.close = () => { dialog.open = false; dialog.dispatch("close"); };
+  const close = () => { dialog.open = false; dialog.dispatch("close"); };
   dialog.append(new FakeNode("img"));
-  return dialog;
+  return Object.assign(dialog, { close });
 };
 
 test("render.js tags each attachment image with its mime for the lightbox", () => {
-  const card = createPostCard({
+  // `status` rides along as the server sends it; RenderAttachment does not read it.
+  const post = {
     id: 9, body: "x", createdAt: "2026-11-22T00:00:00Z", visibility: "public",
     author: { id: 2, username: "ann", role: null },
     attachments: [{ id: 41, status: "approved", mime: "image/gif", version: 3, awaiting: false }],
-  }, doc, null);
-  assert.equal(card.querySelector("button.attachment-expand").querySelector("img").dataset.mime, "image/gif");
+  };
+  const card = asFake(createPostCard(post, doc, null));
+  assert.equal(card.querySelector("button.attachment-expand")?.querySelector("img")?.dataset.mime, "image/gif");
 });
 
 test("reduced motion: the lightbox shows a GIF's still frame with the play/pause toggle", () => {
   setReducedMotion(true);
   const thumbs = buildStrip(["image/gif"]);
   const dialog = buildDialog();
-  const main = dialog.querySelector("img");
+  const main = dialog.querySelector("img") ?? assert.fail("no shared image");
   openLightbox(dialog, thumbs[0], doc);
   assert.equal(main.hidden, true, "the shared viewer image steps aside");
   const gif = dialog.querySelector("img.lightbox-gif");
@@ -128,16 +131,16 @@ test("reduced motion: stepping from a GIF to a PNG tears the still frame down", 
   setReducedMotion(true);
   const thumbs = buildStrip(["image/gif", "image/png"]);
   const dialog = buildDialog();
-  const main = dialog.querySelector("img");
+  const main = dialog.querySelector("img") ?? assert.fail("no shared image");
   openLightbox(dialog, thumbs[0], doc);
   loadImage(dialog.querySelector("img.lightbox-gif"));
-  dialog.querySelector(".lightbox-next").dispatch("click");
+  (dialog.querySelector(".lightbox-next") ?? assert.fail("no next")).dispatch("click");
   assert.equal(main.hidden, false);
   assert.equal(main.src, "/api/attachments/a1?v=1");
   assert.equal(dialog.querySelector("img.lightbox-gif"), null);
   assert.equal(dialog.querySelector("canvas.lightbox-still"), null);
   assert.equal(dialog.querySelector("button.still-gif-toggle"), null);
-  dialog.querySelector(".lightbox-previous").dispatch("click");
+  (dialog.querySelector(".lightbox-previous") ?? assert.fail("no previous")).dispatch("click");
   assert.equal(dialog.querySelectorAll("button.still-gif-toggle").length, 1, "one toggle, never stacked");
   dialog.close();
   assert.equal(dialog.querySelector("button.still-gif-toggle"), null, "closing clears the GIF view");
@@ -155,11 +158,11 @@ test("reduced motion: a click on the still frame closes the viewer like the imag
 });
 
 test("no reduced motion: the lightbox shows the animated GIF in the shared image, unchanged", () => {
-  for (const setup of [() => setReducedMotion(false), () => delete globalThis.matchMedia]) {
+  for (const setup of [() => setReducedMotion(false), () => Reflect.deleteProperty(globalThis, "matchMedia")]) {
     setup();
     const thumbs = buildStrip(["image/gif"]);
     const dialog = buildDialog();
-    const main = dialog.querySelector("img");
+    const main = dialog.querySelector("img") ?? assert.fail("no shared image");
     openLightbox(dialog, thumbs[0], doc);
     assert.equal(main.src, "/api/attachments/a0?v=1");
     assert.equal(main.hidden, false);
@@ -243,7 +246,7 @@ test("source: every surface reuses the shared still-gif helper; no canvas code o
     ["public/js/lightbox.js", "./still-gif.js"],
     ["public/js/desk/media.js", "../still-gif.js"],
     ["public/js/traditions.js", "./still-gif.js"],
-  ]) {
+  ] as const) {
     const source = read(path);
     assert.ok(source.includes(`from "${from}"`), path);
     assert.doesNotMatch(source, /getContext|innerHTML/, path);

@@ -41,6 +41,7 @@ import { HttpError, json, rateLimit } from "./core/http.ts";
 import { userByUsernameKey } from "./core/shapers.ts";
 import { ACTIVE_BAN_SQL } from "./core/visibility.ts";
 import { mutedKindSql, mutedThreadSql } from "./notifications.ts";
+import { boardMutedSql } from "./board-watch.ts";
 
 export const FOLLOW_FANOUT_CAP = 500;
 export const FOLLOWING_MAX = 200;
@@ -75,6 +76,9 @@ const FANOUT_INSERT_SQL =
   // v5.46.0: a follower who muted this thread (migration 0071) is skipped;
   // the predicate keys on columns, so the binds stay at 5.
   " AND NOT " + mutedThreadSql("e.follower_id", "p.id");
+// Board watch module (A18) on: a follower who muted the post's board is
+// skipped too (no binds added).
+const FANOUT_INSERT_SKIP_MUTED_BOARDS_SQL = FANOUT_INSERT_SQL + " AND NOT " + boardMutedSql("e.follower_id", "p.id");
 
 // Keeps each notified follower's bell at its 50-row cap (the per-recipient
 // prune every other fan-out runs, as one correlated statement). Binds (1).
@@ -85,11 +89,13 @@ const FANOUT_PRUNE_SQL =
 
 // The two statements, spread into one batch by the post-create route.
 export function followerFanOutStatements(
-  db: D1Database, { authorId, postId, username, now }: { authorId: unknown; postId: unknown; username: string; now: number },
+  db: D1Database, { authorId, postId, username, now, skipMutedBoards = false }: {
+    authorId: unknown; postId: unknown; username: string; now: number; skipMutedBoards?: boolean;
+  },
 ): D1PreparedStatement[] {
   const author = Number(authorId);
   return [
-    db.prepare(FANOUT_INSERT_SQL)
+    db.prepare(skipMutedBoards ? FANOUT_INSERT_SKIP_MUTED_BOARDS_SQL : FANOUT_INSERT_SQL)
       .bind(now, followThreadLabel(username), author, Number(postId), author),
     db.prepare(FANOUT_PRUNE_SQL).bind(author),
   ];

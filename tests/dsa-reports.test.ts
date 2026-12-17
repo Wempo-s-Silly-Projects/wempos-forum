@@ -18,20 +18,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Illegal-content reports (Discourse-parity F9): off-by-default module;
 // "it's illegal" reports need the accuracy box, sort first on the desk,
 // hide nothing on their own, notify the reporter (receipt + outcome) and the
 // author only when the post is hidden; the audit list is staff-only.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makeEnv } from "./helpers/d1.ts";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
+import { toDom } from "./helpers/fake-dom.ts";
 import { call, forgeSession, seedPost, seedUser } from "./helpers/seed.ts";
 import { cleanIllegalDetails, hiddenLabel, MAX_LAW_TEXT } from "../api/dsa-reports.ts";
 import { dsaNotificationLabel, illegalPayload, prepareIllegalReport, syncIllegalFields } from "#client/dsa-reports.js";
 
 let counter = 0;
-async function person(env, role = "member") {
+async function person(env: TestEnv, role = "member") {
   counter += 1;
   const id = await seedUser(env.__sqlite, { username: "dsa" + role.slice(0, 3) + counter, role });
   return { id, session: forgeSession(env.__sqlite, id) };
@@ -45,18 +45,19 @@ async function setup({ on = true } = {}) {
   }
   const author = await person(env);
   const reporter = await person(env);
-  const postId = seedPost(env.__sqlite, { authorId: author.id, title: "a post", body: "some words here" });
+  const postId = seedPost(env.__sqlite, { authorId: author.id, body: "some words here" });
   return { env, owner, author, reporter, postId };
 }
-const report = (env, who, postId, body) => call(env, `/api/posts/${postId}/reports`, { method: "POST", session: who.session, body });
-const labels = (env, userId) => env.__sqlite
+type Person = Awaited<ReturnType<typeof person>>;
+const report = (env: TestEnv, who: Person, postId: number, body: unknown) => call(env, `/api/posts/${postId}/reports`, { method: "POST", session: who.session, body });
+const labels = (env: TestEnv, userId: number) => env.__sqlite
   .prepare("SELECT label FROM notifications WHERE user_id = ? ORDER BY id").all(userId).map((row) => row.label);
-const dsaRow = (env, reportId) => {
-  const row = env.__sqlite.prepare("SELECT value FROM site_settings WHERE key = ?").get("dsa_report." + reportId);
-  return row ? JSON.parse(row.value) : null;
+const dsaRow = (env: TestEnv, reportId: unknown) => {
+  const row = env.__sqlite.prepare("SELECT value FROM site_settings WHERE key = ?").get("dsa_report." + String(reportId));
+  return row ? JSON.parse(String(row.value)) : null;
 };
-const lastReportId = (env) => env.__sqlite.prepare("SELECT MAX(id) AS id FROM reports").get().id;
-const resolve = (env, who, reportId, action) => call(env, `/api/admin/reports/${reportId}/resolve`, { method: "POST", session: who.session, body: { action } });
+const lastReportId = (env: TestEnv) => env.__sqlite.prepare("SELECT MAX(id) AS id FROM reports").get()?.id;
+const resolve = (env: TestEnv, who: Person, reportId: unknown, action: string) => call(env, `/api/admin/reports/${String(reportId)}/resolve`, { method: "POST", session: who.session, body: { action } });
 
 test("cleanIllegalDetails needs the box ticked and caps the law text", () => {
   assert.deepEqual(cleanIllegalDetails({ goodFaith: true, law: "  DE\n§ 130 StGB " }), { law: "DE § 130 StGB" });
@@ -69,7 +70,7 @@ test("cleanIllegalDetails needs the box ticked and caps the law text", () => {
 test("an illegal report stores its details, sends a receipt and sorts first without hiding the post", async () => {
   const { env, owner, author, reporter, postId } = await setup();
   const other = await person(env);
-  const otherPost = seedPost(env.__sqlite, { authorId: author.id, title: "older", body: "other words" });
+  const otherPost = seedPost(env.__sqlite, { authorId: author.id, body: "other words" });
   assert.equal((await report(env, other, otherPost, { reason: "ordinary spam" })).status, 201);
   const res = await report(env, reporter, postId, { reason: "this breaks the law", illegal: { goodFaith: true, law: "DE" } });
   assert.equal(res.status, 201);
@@ -81,11 +82,11 @@ test("an illegal report stores its details, sends a receipt and sorts first with
   assert.deepEqual(labels(env, reporter.id), ["dsa:received"]);
   assert.deepEqual(labels(env, author.id), [], "the author hears nothing just because of a report");
   const post = env.__sqlite.prepare("SELECT visibility FROM posts WHERE id = ?").get(postId);
-  assert.equal(post.visibility, "public");
-  const queue = await (await call(env, "/api/admin/reports", { session: owner.session })).json();
-  assert.equal(queue.reports[0].id, id);
-  assert.deepEqual(queue.reports[0].illegal, { law: "DE" });
-  assert.equal(queue.reports[1].illegal, null);
+  assert.equal(post?.visibility, "public");
+  const queue = (await (await call(env, "/api/admin/reports", { session: owner.session })).json()) as { reports: { id: unknown; illegal: unknown }[] };
+  assert.equal(queue.reports[0]?.id, id);
+  assert.deepEqual(queue.reports[0]?.illegal, { law: "DE" });
+  assert.equal(queue.reports[1]?.illegal, null);
 });
 
 test("an illegal report without the confirmation is refused and writes nothing", async () => {
@@ -114,8 +115,8 @@ test("hiding the post records the decision, tells the reporter and tells the aut
   assert.equal(row.decidedBy, owner.id);
   assert.deepEqual(labels(env, reporter.id), ["dsa:received", "dsa:actioned"]);
   assert.deepEqual(labels(env, author.id), [hiddenLabel(postId, "DE")]);
-  const reporterName = env.__sqlite.prepare("SELECT username FROM users WHERE id = ?").get(reporter.id).username;
-  assert.ok(!labels(env, author.id).join(" ").includes(reporterName), "never names the reporter");
+  const reporterName = env.__sqlite.prepare("SELECT username FROM users WHERE id = ?").get(reporter.id)?.username;
+  assert.ok(!labels(env, author.id).join(" ").includes(String(reporterName)), "never names the reporter");
 });
 
 test("dismissing tells the reporter and nobody else", async () => {
@@ -145,7 +146,7 @@ test("the audit list is staff-only and shows each report and decision", async ()
   assert.equal((await call(env, "/api/admin/dsa-reports", {})).status, 401);
   const res = await call(env, "/api/admin/dsa-reports", { session: owner.session });
   assert.equal(res.status, 200);
-  const [entry] = (await res.json()).reports;
+  const entry = ((await res.json()) as { reports: Record<string, unknown>[] }).reports[0] ?? assert.fail("no audit entry");
   assert.equal(entry.reportId, id);
   assert.equal(entry.postId, postId);
   assert.equal(entry.law, "IT");
@@ -156,7 +157,7 @@ test("the audit list is staff-only and shows each report and decision", async ()
 
 // A tiny document stub: just what the dialog helpers touch.
 function stubDocument({ on = true } = {}) {
-  const make = () => ({ hidden: false, checked: false, required: false, textContent: "", onchange: null });
+  const make = () => ({ hidden: false, checked: false, required: false, textContent: "", onchange: null as (() => void) | null });
   const els = {
     "#report-illegal": make(),
     "#report-illegal-toggle": make(),
@@ -165,43 +166,44 @@ function stubDocument({ on = true } = {}) {
     "label[for='report-reason']": make(),
     'meta[name="site-modules-on"]': { getAttribute: () => (on ? "dsa-reporting" : "") },
   };
-  return { els, querySelector: (selector) => els[selector] ?? null };
+  const lookup: Record<string, unknown> = els;
+  return { els, querySelector: (selector: string) => lookup[selector] ?? null };
 }
-const values = (map) => ({ get: (key) => (key in map ? map[key] : null) });
+const values = (map: Record<string, string>) => ({ get: (key: string) => (key in map ? map[key] ?? null : null) });
 
 test("client: the dialog part shows only for posts with the module on and resets each time", () => {
   const doc = stubDocument();
   doc.els["#report-illegal-toggle"].checked = true;
-  prepareIllegalReport(doc, "post");
+  prepareIllegalReport(toDom(doc), "post");
   assert.equal(doc.els["#report-illegal"].hidden, false);
   assert.equal(doc.els["#report-illegal-toggle"].checked, false);
   assert.equal(doc.els["#report-illegal-fields"].hidden, true);
-  prepareIllegalReport(doc, "profile");
+  prepareIllegalReport(toDom(doc), "profile");
   assert.equal(doc.els["#report-illegal"].hidden, true);
   const off = stubDocument({ on: false });
-  prepareIllegalReport(off, "post");
+  prepareIllegalReport(toDom(off), "post");
   assert.equal(off.els["#report-illegal"].hidden, true);
 });
 
 test("client: ticking the toggle opens the fields and makes the confirmation required", () => {
   const doc = stubDocument();
-  prepareIllegalReport(doc, "post");
+  prepareIllegalReport(toDom(doc), "post");
   doc.els["#report-illegal-toggle"].checked = true;
-  doc.els["#report-illegal-toggle"].onchange();
+  doc.els["#report-illegal-toggle"].onchange?.();
   assert.equal(doc.els["#report-illegal-fields"].hidden, false);
   assert.equal(doc.els["#report-good-faith"].required, true);
   doc.els["#report-illegal-toggle"].checked = false;
-  assert.equal(syncIllegalFields(doc), false);
+  assert.equal(syncIllegalFields(toDom(doc)), false);
   assert.equal(doc.els["#report-good-faith"].required, false);
 });
 
 test("client: illegalPayload reads the form only when the part is shown and ticked", () => {
   const doc = stubDocument();
-  assert.deepEqual(illegalPayload(values({ illegal: "on", law: " DE ", goodFaith: "on" }), doc), { law: "DE", goodFaith: true });
-  assert.deepEqual(illegalPayload(values({ illegal: "on" }), doc), { law: "", goodFaith: false });
-  assert.equal(illegalPayload(values({}), doc), null);
+  assert.deepEqual(illegalPayload(values({ illegal: "on", law: " DE ", goodFaith: "on" }), toDom(doc)), { law: "DE", goodFaith: true });
+  assert.deepEqual(illegalPayload(values({ illegal: "on" }), toDom(doc)), { law: "", goodFaith: false });
+  assert.equal(illegalPayload(values({}), toDom(doc)), null);
   doc.els["#report-illegal"].hidden = true;
-  assert.equal(illegalPayload(values({ illegal: "on", goodFaith: "on" }), doc), null);
+  assert.equal(illegalPayload(values({ illegal: "on", goodFaith: "on" }), toDom(doc)), null);
 });
 
 test("client: dsa notification labels map to their keys and leave others alone", () => {

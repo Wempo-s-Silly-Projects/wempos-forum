@@ -18,28 +18,28 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Sign-up rules (Discourse-parity E5/E6): min_password_length,
 // password_unique_characters and max_new_accounts_per_registration_ip. All
 // three start at "no change"; only staff can turn them up; the per-network cap
 // never stores an address.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makeEnv } from "./helpers/d1.ts";
-import { call, forgeSession, seedUser } from "./helpers/seed.ts";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
+import { call, forgeSession, seedUser, type ForgedSession } from "./helpers/seed.ts";
 import { SIGNUP_IP_PREFIX } from "../api/core/signup-ip-cap.ts";
 
 let counter = 0;
-async function person(env, role = "member") {
+interface Person { id: number; session: ForgedSession }
+async function person(env: TestEnv, role = "member"): Promise<Person> {
   counter += 1;
   const id = await seedUser(env.__sqlite, { username: "sr" + role.slice(0, 3) + counter, role });
   return { id, session: forgeSession(env.__sqlite, id) };
 }
 
-const setSetting = (env, who, key, value) =>
+const setSetting = (env: TestEnv, who: Person, key: string, value: unknown) =>
   call(env, "/api/admin/settings", { method: "PUT", session: who.session, body: { key, value } });
 
-async function setup(settings = {}) {
+async function setup(settings: Record<string, unknown> = {}) {
   const env = makeEnv({ CAPTCHA: "off" });
   const owner = await person(env, "admin");
   const member = await person(env);
@@ -50,14 +50,14 @@ async function setup(settings = {}) {
 }
 
 const IP = "203.0.113.7";
-const register = (env, username, password, ip = IP) => call(env, "/api/auth/register", {
+const register = (env: TestEnv, username: string, password: string, ip = IP) => call(env, "/api/auth/register", {
   method: "POST", session: forgeSession(env.__sqlite, null),
   headers: { "CF-Connecting-IP": ip }, body: { username, password, consent: { agree: true } },
 });
-const accountCount = (env, prefix) =>
-  env.__sqlite.prepare("SELECT COUNT(*) AS n FROM users WHERE username_key LIKE ?").get(prefix + "%").n;
-const capRows = (env) =>
-  env.__sqlite.prepare("SELECT key, value FROM site_settings WHERE key LIKE ?").all(SIGNUP_IP_PREFIX + "%");
+const accountCount = (env: TestEnv, prefix: string) =>
+  env.__sqlite.prepare("SELECT COUNT(*) AS n FROM users WHERE username_key LIKE ?").get(prefix + "%")?.n;
+const capRows = (env: TestEnv) =>
+  env.__sqlite.prepare("SELECT key, value FROM site_settings WHERE key LIKE ?").all(SIGNUP_IP_PREFIX + "%") as { key: string; value: string }[];
 
 test("defaults change nothing: a 12-character password signs up, no cap rows", async () => {
   const { env } = await setup();
@@ -80,7 +80,7 @@ test("min_password_length counts characters on sign-up", async () => {
   const { env } = await setup({ min_password_length: 16 });
   const short = await register(env, "shorty", "abcdefghijklmno");
   assert.equal(short.status, 400);
-  assert.match((await short.json()).error, /16 characters/);
+  assert.match(((await short.json()) as { error: string }).error, /16 characters/);
   assert.equal(accountCount(env, "shorty"), 0);
   assert.equal((await register(env, "longy", "abcdefghijklmnop")).status, 201);
 });
@@ -89,7 +89,7 @@ test("password_unique_characters refuses repeats; an emoji counts once", async (
   const { env } = await setup({ password_unique_characters: 5 });
   const repeats = await register(env, "repeaty", "abababababababab");
   assert.equal(repeats.status, 400);
-  assert.match((await repeats.json()).error, /5 different characters/);
+  assert.match(((await repeats.json()) as { error: string }).error, /5 different characters/);
   // 🦊 is two UTF-16 units; counted as units this would pass with 5.
   assert.equal((await register(env, "foxy", "🦊🦊🦊🦊abcabcabcabc")).status, 400);
   assert.equal((await register(env, "foxfrog", "🦊🐸abcabcabcabc")).status, 201);
@@ -97,11 +97,11 @@ test("password_unique_characters refuses repeats; an emoji counts once", async (
 
 test("the same rules apply to change password and the Accounts v2 upgrade", async () => {
   const { env, member } = await setup({ min_password_length: 20, password_unique_characters: 4 });
-  for (const [path, method] of [["/api/me/password", "PATCH"], ["/api/me/accounts-v2/upgrade", "POST"]]) {
+  for (const [path, method] of [["/api/me/password", "PATCH"], ["/api/me/accounts-v2/upgrade", "POST"]] as const) {
     const tooShort = await call(env, path, { method, session: member.session,
       body: { currentPassword: "wrong-but-checked-later", newPassword: "abcdefghijklmnop" } });
     assert.equal(tooShort.status, 400, path);
-    assert.match((await tooShort.json()).error, /20 characters/, path);
+    assert.match(((await tooShort.json()) as { error: string }).error, /20 characters/, path);
     const samey = await call(env, path, { method, session: member.session,
       body: { currentPassword: "wrong-but-checked-later", newPassword: "abcabcabcabcabcabcabc" } });
     assert.equal(samey.status, 400, path);
@@ -114,10 +114,10 @@ test("the same rules apply to change password and the Accounts v2 upgrade", asyn
 
 test("the employee relay's password reset follows the policy too", async () => {
   const { env, member } = await setup({ min_password_length: 20 });
-  env.RELAY_TOKEN = "relay-token-for-tests-0123456789";
-  const username = env.__sqlite.prepare("SELECT username FROM users WHERE id = ?").get(member.id).username;
-  const reset = (password) => call(env, "/api/relay/password-set", {
-    method: "POST", headers: { "X-Relay-Token": env.RELAY_TOKEN }, body: { username, password },
+  Reflect.set(env, "RELAY_TOKEN", "relay-token-for-tests-0123456789");
+  const username = env.__sqlite.prepare("SELECT username FROM users WHERE id = ?").get(member.id)?.username;
+  const reset = (password: string) => call(env, "/api/relay/password-set", {
+    method: "POST", headers: { "X-Relay-Token": String(env.RELAY_TOKEN) }, body: { username, password },
   });
   assert.equal((await reset("abcdefghijklmnop")).status, 400);
   assert.equal((await reset("abcdefghijklmnopqrst")).status, 200);
@@ -129,7 +129,7 @@ test("max_new_accounts_per_registration_ip caps one network per day, others unaf
   assert.equal((await register(env, "captwo", "correct-horse-battery")).status, 201);
   const third = await register(env, "capthree", "correct-horse-battery");
   assert.equal(third.status, 429);
-  assert.match((await third.json()).error, /too many new accounts/);
+  assert.match(((await third.json()) as { error: string }).error, /too many new accounts/);
   assert.equal(accountCount(env, "capthree"), 0);
   assert.equal((await register(env, "capother", "correct-horse-battery", "198.51.100.9")).status, 201);
   // IPv6 counts by /64: a neighbour in the same /64 shares the count.
@@ -144,11 +144,11 @@ test("the cap never stores an address and gives the slot back on a failed sign-u
   assert.equal((await register(env, "dupe", "correct-horse-battery", "192.0.2.50")).status, 201);
   const rowsAfterFirst = capRows(env);
   assert.equal(rowsAfterFirst.length, 1);
-  assert.equal(rowsAfterFirst[0].value, "1");
+  assert.equal(rowsAfterFirst[0]?.value, "1");
   assert.ok(!JSON.stringify(rowsAfterFirst).includes("192.0.2.50"), "no raw address");
   const second = await register(env, "dupe", "correct-horse-battery", "192.0.2.77");
   assert.notEqual(second.status, 201);
-  const other = capRows(env).find((row) => row !== undefined && row.key !== rowsAfterFirst[0].key);
+  const other = capRows(env).find((row) => row !== undefined && row.key !== rowsAfterFirst[0]?.key);
   assert.equal(other?.value, "0", "the failed sign-up's slot came back");
   assert.equal((await register(env, "dupe2", "correct-horse-battery", "192.0.2.77")).status, 201);
 });
@@ -160,7 +160,7 @@ test("earlier days' cap rows are pruned on the next counted sign-up", async () =
   assert.equal((await register(env, "freshday", "correct-horse-battery")).status, 201);
   const keys = capRows(env).map((row) => row.key);
   assert.equal(keys.length, 1);
-  assert.ok(keys[0].startsWith(SIGNUP_IP_PREFIX + new Date().toISOString().slice(0, 10) + "."));
+  assert.ok(keys[0]?.startsWith(SIGNUP_IP_PREFIX + new Date().toISOString().slice(0, 10) + "."));
 });
 
 test("the cap and its rows stay out of the public settings", async () => {

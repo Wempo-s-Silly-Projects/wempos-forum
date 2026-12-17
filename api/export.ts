@@ -157,6 +157,7 @@ const SECTION_READERS: Readonly<Record<string, SectionReader>> = {
   // name, public and private alike: it's their data.
   aboutMe: readAboutMe,
   policies: readPolicies,
+  boardWatches: readBoardWatches,
 };
 
 // A database that hasn't had 0114 yet (production before the migration) has
@@ -192,6 +193,16 @@ async function readPolicies(db: D1Database, id: unknown, cap: number): Promise<S
       "ORDER BY accepted_at DESC, post_id DESC", [id], cap);
   } catch (error) {
     if (/no such table: policy_acceptances/.test(String((error as Error)?.message ?? error))) return { rows: [], truncated: false };
+    throw error;
+  }
+}
+
+// Boards the member watches or muted (0119); a database without it is empty.
+async function readBoardWatches(db: D1Database, id: unknown, cap: number): Promise<SectionResult> {
+  try {
+    return await rowsCapped(db, "SELECT board, level, updated_at FROM board_watches WHERE user_id = ? ORDER BY board", [id], cap);
+  } catch (error) {
+    if (/no such table: board_watches/.test(String((error as Error)?.message ?? error))) return { rows: [], truncated: false };
     throw error;
   }
 }
@@ -251,6 +262,7 @@ const SECTION_SHAPERS: Readonly<Record<string, (row: Row) => unknown>> = {
   }),
   drafts: (row) => ({ key: row.draft_key, body: row.body, savedAt: isoOrNull(row.updated_at) }),
   aboutMe: (row) => ({ field: row.label, value: row.value, updatedAt: isoOrNull(row.updated_at) }),
+  boardWatches: (row) => ({ board: row.board, level: row.level, updatedAt: isoOrNull(row.updated_at) }),
   policies: (row) => ({ postId: Number(row.post_id), version: Number(row.version), acceptedAt: isoOrNull(row.accepted_at) }),
 };
 

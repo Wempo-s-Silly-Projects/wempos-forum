@@ -278,6 +278,13 @@ export const MODULES: readonly ModuleEntry[] = Object.freeze([
     descriptionKey: "modules.desc.policy", default: MODULE_OFF, client: true, optIn: true,
     paths: Object.freeze(["/api/policy", "/api/policy/"]),
   }),
+  // Discourse's per-category notification levels (A18): members watch a
+  // board (every post, or just new posts) or mute it (api/board-watch.ts).
+  entry({
+    id: "category-notification-levels", category: "posting", labelKey: "modules.label.boardWatch",
+    descriptionKey: "modules.desc.boardWatch", default: MODULE_OFF, client: true, optIn: true,
+    paths: Object.freeze(["/api/board-watch"]),
+  }),
   // Discourse's user summary page (D6, core in Discourse): a summary section
   // on each profile (api/user-summary.ts, public/js/user-summary.js): counts,
   // likes given/received, top posts and replies, top boards. Public face only.

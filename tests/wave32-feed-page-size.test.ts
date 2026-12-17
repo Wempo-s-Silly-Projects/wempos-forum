@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 2026-11-21-32 F1 (LOW): the feed's page size is a named constant and
 // the per-page decorator statements stay under D1's 100-bound-parameter
 // ceiling at that size. listRootPosts used to accept an `options.limit` no
@@ -29,30 +28,34 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { makeEnv } from "./helpers/d1.ts";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { call, forgeSession, now, seedPost, seedUser } from "./helpers/seed.ts";
 import { D1_MAX_BOUND_PARAMS, FEED_PAGE_SIZE } from "../constants.ts";
 import { listRootPosts, replyCountsBinds } from "../api/posts-feed.ts";
 
 const EXTRA_ROOTS = 5;
 
-function spyBinds(env) {
+interface Page { posts: unknown[]; threads: unknown[]; nextBefore: string | number | null }
+function spyBinds(env: TestEnv) {
   const real = env.FORUM_DB;
-  const counts = [];
+  const counts: number[] = [];
   const db = {
-    prepare(sql) {
+    prepare(sql: string) {
       const statement = real.prepare(sql);
       const bind = statement.bind.bind(statement);
-      statement.bind = (...values) => {
+      statement.bind = (...values: unknown[]) => {
         counts.push(values.length);
         return bind(...values);
       };
       return statement;
     },
-    batch: (statements) => real.batch(statements),
-    exec: (sql) => real.exec(sql),
+    batch: (statements: D1PreparedStatement[]) => real.batch(statements),
+    exec: (sql: string) => real.exec(sql),
   };
-  return { env: { ...env, FORUM_DB: db }, counts };
+  return { env: { ...env, FORUM_DB: db as unknown as D1Database }, counts };
+}
+function withLimit(options: object) {
+  return { ...options, limit: 60 } as unknown as Parameters<typeof listRootPosts>[2];
 }
 
 async function seedWorstCase() {
@@ -88,7 +91,7 @@ test("a blocking member's full feed page binds < 100 params on every statement",
   const spied = spyBinds(env);
   const res = await call(spied.env, "/api/posts", { session });
   assert.equal(res.status, 200);
-  const body = await res.json();
+  const body = (await res.json()) as Page;
   assert.equal(body.posts.length, FEED_PAGE_SIZE);
   assert.ok(body.nextBefore, "the extra roots page on");
   const worst = Math.max(...spied.counts);
@@ -101,9 +104,9 @@ test("listRootPosts ignores a caller-supplied limit; every branch caps at FEED_P
   const member = { id: viewer, role: "member" };
   const spied = spyBinds(env);
   const feeds = [
-    await listRootPosts(spied.env, member, { byActivity: true, limit: 60 }),
-    await listRootPosts(spied.env, member, { limit: 60 }),
-    await listRootPosts(spied.env, member, { searchTerm: "root", limit: 60 }),
+    await listRootPosts(spied.env, member, withLimit({ byActivity: true })),
+    await listRootPosts(spied.env, member, withLimit({})),
+    await listRootPosts(spied.env, member, withLimit({ searchTerm: "root" })),
   ];
   for (const feed of feeds) assert.equal(feed.posts.length, FEED_PAGE_SIZE);
   assert.ok(Math.max(...spied.counts) < D1_MAX_BOUND_PARAMS);
@@ -114,7 +117,7 @@ test("listRootPosts ignores a caller-supplied limit; every branch caps at FEED_P
 test("discovery variants (unanswered, sort=new) bind < 100 params at a full page", async () => {
   const { env, viewer } = await seedWorstCase();
   const db = env.__sqlite;
-  const author = db.prepare("SELECT id FROM users WHERE username = 'author'").get().id;
+  const author = Number(db.prepare("SELECT id FROM users WHERE username = 'author'").get()?.id);
   for (let i = 0; i < FEED_PAGE_SIZE + EXTRA_ROOTS; i += 1) {
     const root = seedPost(db, { authorId: author, body: "open " + i });
     db.prepare("INSERT INTO bookmarks (user_id, post_id, created_at) VALUES (?, ?, ?)").run(viewer, root, now());
@@ -125,7 +128,7 @@ test("discovery variants (unanswered, sort=new) bind < 100 params at a full page
     const spied = spyBinds(env);
     const res = await call(spied.env, "/api/posts?" + query, { session });
     assert.equal(res.status, 200, query);
-    const body = await res.json();
+    const body = (await res.json()) as Page;
     assert.equal(body.posts.length, FEED_PAGE_SIZE, query);
     const worst = Math.max(...spied.counts);
     assert.ok(worst < D1_MAX_BOUND_PARAMS, query + " worst-case bind count " + worst);
@@ -138,7 +141,7 @@ test("discovery variants (unanswered, sort=new) bind < 100 params at a full page
 test("Suggestions (score sort, both pages, unanswered) bind < 100 params", async () => {
   const { env, viewer } = await seedWorstCase();
   const db = env.__sqlite;
-  const author = db.prepare("SELECT id FROM users WHERE username = 'author'").get().id;
+  const author = Number(db.prepare("SELECT id FROM users WHERE username = 'author'").get()?.id);
   for (let i = 0; i < FEED_PAGE_SIZE + EXTRA_ROOTS; i += 1) {
     const root = seedPost(db, { authorId: author, body: "idea " + i, board: "suggestions" });
     const reply = seedPost(db, { authorId: author, body: "re " + i, parentId: root, board: "suggestions" });
@@ -149,14 +152,14 @@ test("Suggestions (score sort, both pages, unanswered) bind < 100 params", async
   }
   const session = forgeSession(db, viewer);
   const first = await call(env, "/api/posts?board=suggestions", { session });
-  const cursor = (await first.json()).nextBefore;
-  assert.match(cursor, /^-?[0-9]+_[0-9]+$/);
+  const cursor = ((await first.json()) as Page).nextBefore;
+  assert.match(String(cursor), /^-?[0-9]+_[0-9]+$/);
   for (const query of ["board=suggestions", "board=suggestions&before=" + cursor,
     "board=suggestions&unanswered=1"]) {
     const spied = spyBinds(env);
     const res = await call(spied.env, "/api/posts?" + query, { session });
     assert.equal(res.status, 200, query);
-    const body = await res.json();
+    const body = (await res.json()) as Page;
     assert.equal(body.posts.length, FEED_PAGE_SIZE, query);
     const worst = Math.max(...spied.counts);
     assert.ok(worst < D1_MAX_BOUND_PARAMS, query + " worst-case bind count " + worst);
@@ -182,7 +185,7 @@ test("filtered search (since, sort, by, in=replies) binds < 100 params at a full
     const spied = spyBinds(env);
     const res = await call(spied.env, "/api/search?" + query, { session });
     assert.equal(res.status, 200, query);
-    const body = await res.json();
+    const body = (await res.json()) as Page;
     assert.equal(body.posts.length, FEED_PAGE_SIZE, query);
     const worst = Math.max(...spied.counts);
     assert.ok(worst < D1_MAX_BOUND_PARAMS, query + " worst-case bind count " + worst);
@@ -200,17 +203,17 @@ test("/api/tags/:slug/posts binds < 100 params at a full page for a blocking mem
   const tagId = Number(db.prepare("INSERT INTO forum_tags (slug, label, created_by, created_at) VALUES ('pin', 'Pin', ?, ?)")
     .run(viewer, now()).lastInsertRowid);
   for (const row of db.prepare("SELECT id FROM posts WHERE parent_id IS NULL").all()) {
-    db.prepare("INSERT INTO thread_tags (post_id, tag_id) VALUES (?, ?)").run(row.id, tagId);
+    db.prepare("INSERT INTO thread_tags (post_id, tag_id) VALUES (?, ?)").run(Number(row.id), tagId);
   }
   const session = forgeSession(db, viewer);
   const first = await call(env, "/api/tags/pin/posts", { session });
-  const cursor = (await first.json()).nextBefore;
+  const cursor = ((await first.json()) as Page).nextBefore;
   assert.ok(Number.isInteger(cursor), "the extra roots page on");
   for (const path of ["/api/tags/pin/posts", "/api/tags/pin/posts?before=" + cursor]) {
     const spied = spyBinds(env);
     const res = await call(spied.env, path, { session });
     assert.equal(res.status, 200, path);
-    const body = await res.json();
+    const body = (await res.json()) as Page;
     assert.equal(body.threads.length, path.includes("before") ? EXTRA_ROOTS : FEED_PAGE_SIZE, path);
     const worst = Math.max(...spied.counts);
     assert.ok(worst < D1_MAX_BOUND_PARAMS, path + " worst-case bind count " + worst);

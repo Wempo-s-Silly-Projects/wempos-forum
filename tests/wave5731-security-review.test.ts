@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // v5.73.1 security review of v5.71.0-v5.73.0 (docs/security-reviews/security-review-v5.71-v5.73.md).
 // M1 (fixed): the HTML leg's script-src allowed every script on
 // https://cdnjs.cloudflare.com, a public CDN that hosts CSP-bypass gadgets
@@ -39,12 +38,12 @@ import { VENDOR_CDN_SOURCE, VENDOR_IMPORT_MAP_HASH } from "../constants.ts";
 import { LOCALES, detectLocale, localeDir } from "#client/i18n.js";
 import { resolveTheme, THEME_FOLLOW_OS, THEME_STORAGE_KEY } from "#client/theme.js";
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const NEW_CODES = ["an", "hy", "as", "av", "ay", "bm", "ba", "be", "bi", "bs", "br", "my", "ch", "ce", "ny", "cv"];
 const EN = JSON.parse(read("public/locales/en.json"));
-const bundle = (code) => JSON.parse(read(`public/locales/${code}.json`));
-const placeholders = (text) => (text.match(/\{\{?\s*[\w.]+\s*\}?\}/g) || []).sort();
-const braces = (text) => [...text].filter((char) => char === "{" || char === "}").length;
+const bundle = (code: string) => JSON.parse(read(`public/locales/${code}.json`));
+const placeholders = (text: string) => (text.match(/\{\{?\s*[\w.]+\s*\}?\}/g) || []).sort();
+const braces = (text: string) => [...text].filter((char) => char === "{" || char === "}").length;
 // Markup, entities, script schemes; C0/C1 controls (tab/newline aside),
 // Arabic letter mark, zero-width and bidi marks/embeddings/overrides/isolates,
 // word joiner and invisible operators, BOM and soft hyphen. None is expected
@@ -54,11 +53,12 @@ const UNSAFE_MARKUP = /[<>]|&#?\w+;|javascript:|data:|vbscript:/i;
 // eslint-disable-next-line no-control-regex -- matching control characters is the point
 const UNSAFE_CHARS = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u00AD\u061C\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/;
 
-const directives = (csp) => new Map(csp.split(";").map((part) => part.trim()).filter(Boolean)
-  .map((part) => {
-    const [name, ...sources] = part.split(/\s+/);
+const directives = (csp: string | null) => new Map<string, string[]>(String(csp).split(";").map((part) => part.trim()).filter(Boolean)
+  .map((part): [string, string[]] => {
+    const [name = "", ...sources] = part.split(/\s+/);
     return [name, sources];
   }));
+const got = (map: Map<string, string[]>, name: string) => map.get(name) ?? assert.fail(name);
 // Slate 2026-11-22-e closes M1 fully: the polyfill is self-hosted core-js, so
 // the HTML leg's script-src is 'self' alone, no cdnjs path or host at all.
 test("M1: the HTML leg allows no cdnjs source at all (script-src is 'self' only)", () => {
@@ -66,7 +66,7 @@ test("M1: the HTML leg allows no cdnjs source at all (script-src is 'self' only)
   const scriptSrc = directives(csp).get("script-src");
   // 2026-12-13 (owner decision): plus the import map hash and jsDelivr /npm/ only.
   assert.deepEqual(scriptSrc, ["'self'", `'${VENDOR_IMPORT_MAP_HASH}'`, VENDOR_CDN_SOURCE]);
-  assert.doesNotMatch(csp, /cdnjs/);
+  assert.doesNotMatch(String(csp), /cdnjs/);
   // The shell references no cdnjs URL either.
   assert.doesNotMatch(read("public/index.html"), /cdnjs/);
 });
@@ -86,19 +86,19 @@ test("the HTML leg loosens nothing beyond the pinned splices", () => {
   assert.deepEqual([...html.keys()].filter((name) => !added.has(name)), [...vendor.keys()]);
   for (const [name, sources] of vendor) if (!widened.has(name)) assert.deepEqual(html.get(name), sources, name);
   for (const [name, sources] of vendor) {
-    if (widened.has(name)) assert.deepEqual(html.get(name).slice(0, sources.length), sources, name + " only appends");
+    if (widened.has(name)) assert.deepEqual(got(html, name).slice(0, sources.length), sources, name + " only appends");
   }
   assert.deepEqual(html.get("script-src"), ["'self'", `'${VENDOR_IMPORT_MAP_HASH}'`, VENDOR_CDN_SOURCE]);
   // One exact style hash: WaveSurfer's shadow <style> (TypeIt's :before
   // rule hash went with TypeIt, site health 2026-12-17). No unsafe-inline.
-  assert.equal(html.get("style-src").length, 3);
-  assert.match(html.get("style-src")[1], /^'sha256-[A-Za-z0-9+/]+=*'$/);
-  assert.equal(html.get("style-src")[2], VENDOR_CDN_SOURCE);
+  assert.equal(got(html, "style-src").length, 3);
+  assert.match(String(got(html, "style-src")[1]), /^'sha256-[A-Za-z0-9+/]+=*'$/);
+  assert.equal(got(html, "style-src")[2], VENDOR_CDN_SOURCE);
   assert.deepEqual(html.get("font-src"), ["'self'", VENDOR_CDN_SOURCE]);
   assert.deepEqual(html.get("connect-src"), ["'self'", "blob:", VENDOR_CDN_SOURCE]);
   assert.deepEqual(html.get("frame-src"), ["https://www.youtube-nocookie.com"]);
   for (const name of ["default-src", "script-src", "style-src"]) {
-    for (const source of html.get(name)) assert.doesNotMatch(source, /unsafe-|^\*$|^https?:$|^https?:\/\/\*|^data:$|^blob:$/, `${name} ${source}`);
+    for (const source of got(html, name)) assert.doesNotMatch(source, /unsafe-|^\*$|^https?:$|^https?:\/\/\*|^data:$|^blob:$/, `${name} ${source}`);
   }
   for (const sources of html.values()) for (const source of sources) assert.doesNotMatch(source, /unsafe-/, source);
   // JSON (API) responses keep the vendor set untouched.
@@ -131,9 +131,9 @@ test("the nomodule notice: same-origin classic file, static hidden block, plain 
   // Runs without modules: un-hides the block and touches nothing else.
   const notice = new FakeNode("div");
   notice.setAttribute("hidden", "");
-  const asked = [];
+  const asked: string[] = [];
   const document = {
-    getElementById: (id) => {
+    getElementById: (id: string) => {
       asked.push(id);
       return id === "legacy-notice" ? notice : null;
     },
@@ -161,11 +161,12 @@ test("each new locale is registered once, left to right, with a bundle", () => {
   for (const code of NEW_CODES) {
     const entries = LOCALES.filter((locale) => locale.code === code);
     assert.equal(entries.length, 1, code);
-    assert.equal(entries[0].dir, "ltr", code);
+    const entry = entries[0] ?? assert.fail(code);
+    assert.equal(entry.dir, "ltr", code);
     assert.equal(localeDir(code), "ltr", code);
-    assert.ok(entries[0].name.length > 0, code);
-    assert.doesNotMatch(entries[0].name, UNSAFE_MARKUP, code);
-    assert.doesNotMatch(entries[0].name, UNSAFE_CHARS, code);
+    assert.ok(entry.name.length > 0, code);
+    assert.doesNotMatch(entry.name, UNSAFE_MARKUP, code);
+    assert.doesNotMatch(entry.name, UNSAFE_CHARS, code);
   }
   const files = readdirSync(new URL("../public/locales/", import.meta.url)).filter((name) => name.endsWith(".json"));
   assert.deepEqual(files.map((name) => name.slice(0, -5)).sort(), LOCALES.map((locale) => locale.code).sort());

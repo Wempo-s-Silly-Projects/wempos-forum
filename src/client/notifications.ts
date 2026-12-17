@@ -22,6 +22,8 @@
 // with notificationItemView; clicking one marks it read and navigates to the
 // target thread (handled by app.js's data-action="open-notification"). All DOM
 // building is textContent-based.
+import { boardFromLabel } from "./board-watch.ts";
+import { boardLabel } from "./boards.ts";
 import { addText } from "./forms.ts";
 import { currentLocale, t, tn } from "./i18n.ts";
 import { maskSpoilers } from "./markdown.ts";
@@ -136,6 +138,9 @@ const storedLabel = (label: string, targetPostId: number | null): string => {
   // Post approval (F1): "an admin approved your post".
   if (label === POST_APPROVED_LABEL) return t("postApprovals.notification");
   if (label === ASSIGNED_LABEL) return t("assign.notification");
+  // Board watches (A18): "new post in <board>", the board in the viewer's language.
+  const watchedBoard = targetPostId !== null ? boardFromLabel(label) : null;
+  if (watchedBoard !== null) return t("boardWatch.notification", { board: boardLabel(watchedBoard) });
   // Auto-hide after flags (F3): "your post was hidden after several reports".
   if (targetPostId === null && label === FLAG_HIDDEN_LABEL) return t("flagHide.notification");
   return followThreadLabel(label);

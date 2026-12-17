@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Batch L items 2, 4 (client side) and the vendored libraries (item 1, the
 // "Hide strong language" blur, was retired in Dec 2026: its list now lives in
 // the server word filter, see tests/strong-language-filter.test.ts): the
@@ -31,15 +30,17 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import * as constants from "../constants.ts";
-import { toASCII } from "../public/js/vendor/punycode/punycode.es6.js";
 import { analyzeHost, createLinkWarning, interceptSuspiciousLink, registrableDomain } from "#client/link-safety.js";
 import { LANG_DETECT_MIN_CHARS, applyPostLanguage, detectLanguage } from "#client/lang-detect.js";
 import { addPreviewButtons, standaloneLink } from "#client/link-preview.js";
-import { FakeNode, findByClass, makeFakeDocument } from "./helpers/fake-dom.ts";
+import { asFake, FakeNode, findByClass, makeFakeDocument, toDom } from "./helpers/fake-dom.ts";
 import { VENDOR_PINS } from "#client/vendor-cdn.js";
 
+const PUNYCODE = "../public/js/vendor/punycode/punycode.es6.js";
+const { toASCII } = (await import(PUNYCODE)) as typeof import("../src/client/vendor/punycode/punycode.es6.js");
+
 const ROOT = new URL("../", import.meta.url);
-const read = (path) => readFileSync(new URL(path, ROOT), "utf8");
+const read = (path: string) => readFileSync(new URL(path, ROOT), "utf8");
 
 // ---------------------------------------------------------------- vendor
 
@@ -112,19 +113,19 @@ test("registrableDomain uses the vendored tldts (public-suffix aware)", async ()
 
 test("interceptSuspiciousLink: blocks a lookalike external link and shows the real host; lets safe links through", async () => {
   const document = makeFakeDocument({ body: new FakeNode("body") });
-  const opened = [];
-  const make = (href) => {
+  const opened: string[] = [];
+  const make = (href: string) => {
     const anchor = new FakeNode("a");
     anchor.setAttribute("href", href);
     anchor.href = href;
     return anchor;
   };
   let prevented = 0;
-  const event = (target) => ({ target, button: 0, preventDefault() { prevented += 1; } });
+  const event = (target: FakeNode) => toDom({ target, button: 0, preventDefault() { prevented += 1; } });
   const evil = "https://" + toASCII("аpple.com") + "/login";
   assert.equal(interceptSuspiciousLink(event(make(evil)), document, { currentHost: "wempos-forum.com", open: (u) => opened.push(u) }), true);
   assert.equal(prevented, 1);
-  const warning = findByClass(document.body, "link-warning");
+  const warning = findByClass(asFake(document.body), "link-warning");
   assert.ok(warning, "the interstitial is shown");
   assert.match(warning.textContent, /xn--pple-43d\.com/);
   assert.equal(opened.length, 0, "nothing opens until the reader chooses");
@@ -136,7 +137,7 @@ test("interceptSuspiciousLink: blocks a lookalike external link and shows the re
 test("createLinkWarning: Continue opens the original href with noopener; Go back opens nothing", () => {
   const document = makeFakeDocument();
   const href = "https://" + toASCII("gοogle.com") + "/";
-  const opened = [];
+  const opened: string[] = [];
   const warning = createLinkWarning(document, href, analyzeHost(new URL(href).hostname), { open: (u) => opened.push(u) });
   findByClass(warning, "link-warning-back").dispatch("click");
   assert.equal(opened.length, 0);
@@ -172,16 +173,16 @@ test("lang-detect mirrors the constant and detects common languages offline", as
 
 test("applyPostLanguage sets lang on the body element only when confident", async () => {
   const article = new FakeNode("div");
-  await applyPostLanguage(article, "Der schnelle braune Fuchs springt über den faulen Hund, während alle zuschauen.");
+  await applyPostLanguage(toDom(article), "Der schnelle braune Fuchs springt über den faulen Hund, während alle zuschauen.");
   assert.equal(article.getAttribute("lang"), "de");
   const short = new FakeNode("div");
-  await applyPostLanguage(short, "ok!");
+  await applyPostLanguage(toDom(short), "ok!");
   assert.equal(short.getAttribute("lang"), null);
 });
 
 // ---------------------------------------------------------------- link preview card
 
-function linkParagraph(document, href, label = href) {
+function linkParagraph(document: unknown, href: string, label = href) {
   const p = new FakeNode("p");
   p.className = "post-body";
   const anchor = new FakeNode("a");
@@ -194,33 +195,33 @@ function linkParagraph(document, href, label = href) {
 
 test("standaloneLink: only a paragraph that is exactly one external https link", () => {
   const document = makeFakeDocument();
-  assert.ok(standaloneLink(linkParagraph(document, "https://example.com/a"), "wempos-forum.com"));
-  assert.equal(standaloneLink(linkParagraph(document, "http://example.com/a"), "wempos-forum.com"), null);
-  assert.equal(standaloneLink(linkParagraph(document, "/posts/3"), "wempos-forum.com"), null);
-  assert.equal(standaloneLink(linkParagraph(document, "https://wempos-forum.com/posts/3"), "wempos-forum.com"), null);
+  assert.ok(standaloneLink(toDom(linkParagraph(document, "https://example.com/a")), "wempos-forum.com"));
+  assert.equal(standaloneLink(toDom(linkParagraph(document, "http://example.com/a")), "wempos-forum.com"), null);
+  assert.equal(standaloneLink(toDom(linkParagraph(document, "/posts/3")), "wempos-forum.com"), null);
+  assert.equal(standaloneLink(toDom(linkParagraph(document, "https://wempos-forum.com/posts/3")), "wempos-forum.com"), null);
   const mixed = linkParagraph(document, "https://example.com/a");
   mixed.append(document.createTextNode(" and more words"));
-  assert.equal(standaloneLink(mixed, "wempos-forum.com"), null);
+  assert.equal(standaloneLink(toDom(mixed), "wempos-forum.com"), null);
 });
 
 test("addPreviewButtons: nothing is fetched until the reader clicks; the card has no image", async () => {
   const document = makeFakeDocument();
   const article = new FakeNode("article");
   article.append(linkParagraph(document, "https://example.com/a"));
-  const requests = [];
-  const request = async (path) => {
+  const requests: string[] = [];
+  const request = async (path: string) => {
     requests.push(path);
     return { ok: true, preview: { url: "https://example.com/a", host: "example.com", title: "T", description: "D", siteName: "S" } };
   };
-  assert.equal(addPreviewButtons(document, article, { request, currentHost: "wempos-forum.com" }), 1);
+  assert.equal(addPreviewButtons(document, toDom(article), { request, currentHost: "wempos-forum.com" }), 1);
   assert.equal(requests.length, 0, "explicit network action only");
-  await findByClass(article, "link-preview-show").fire("click");
+  await (findByClass(article, "link-preview-show") ?? assert.fail("no preview button")).fire("click");
   assert.deepEqual(requests, ["/api/link-preview?url=" + encodeURIComponent("https://example.com/a")]);
   const card = findByClass(article, "link-preview-card");
   assert.ok(card);
   assert.equal(card.querySelector("img"), null);
   assert.match(card.textContent, /T/);
-  const link = card.querySelector("a");
+  const link = card.querySelector("a") ?? assert.fail("no card link");
   assert.equal(link.getAttribute("rel"), "noopener noreferrer nofollow ugc");
 });
 
@@ -228,8 +229,8 @@ test("addPreviewButtons: a refused preview shows the translated fallback, not an
   const document = makeFakeDocument();
   const article = new FakeNode("article");
   article.append(linkParagraph(document, "https://example.com/b"));
-  addPreviewButtons(document, article, { request: async () => ({ ok: false }), currentHost: "wempos-forum.com" });
-  await findByClass(article, "link-preview-show").fire("click");
+  addPreviewButtons(document, toDom(article), { request: async () => ({ ok: false }), currentHost: "wempos-forum.com" });
+  await (findByClass(article, "link-preview-show") ?? assert.fail("no preview button")).fire("click");
   assert.ok(findByClass(article, "link-preview-unavailable"));
   assert.equal(findByClass(article, "link-preview-card"), null);
 });
@@ -250,7 +251,7 @@ test("every locale carries the safety.* keys as one contiguous block, translated
     const keys = Object.keys(table);
     const safety = keys.filter((key) => key.startsWith("safety."));
     assert.deepEqual([...safety].sort(), [...SAFETY_KEYS].sort(), file);
-    const first = keys.indexOf(safety[0]);
+    const first = keys.indexOf(safety[0] ?? "");
     assert.deepEqual(keys.slice(first, first + safety.length), safety, file + ": contiguous");
     for (const key of SAFETY_KEYS) assert.ok(String(table[key]).trim(), file + " " + key);
     assert.match(table["safety.linkWarningDomain"], /\{domain\}/, file);

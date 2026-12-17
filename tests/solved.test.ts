@@ -230,6 +230,6 @@ test("a hidden post can't be solved by anyone but admins (GHSA-vm2x-9h8x-7jxm le
   assert.equal((await mark(env, cat, post, reply)).status, 404);
   assert.equal((await unmark(env, cat, post)).status, 404);
   assert.equal((await state(env, cat, post)).eligible, false);
-  assert.equal((await mark(env, admin, post, reply)).status, 200);
+  assert.equal((await mark(env, admin, post, reply)).status, 400, "not even admins mark a hidden post (12-17 review)");
   assert.deepEqual(await list(env, [post]), { solved: [] }, "never listed while hidden");
 });
