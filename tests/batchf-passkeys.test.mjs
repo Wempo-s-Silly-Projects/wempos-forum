@@ -260,7 +260,7 @@ test("client: vendored @simplewebauthn/browser drives the ceremonies; sign-in bu
 });
 
 test("a 2FA member must also give a TOTP or backup code to add a passkey", async () => {
-  const { generateTotpSecret, totpAt } = await import("../api/core/totp.mjs");
+  const { generateTotpSecret, totpAt } = await import("../api/core/totp.ts");
   const env = makeEnv();
   const alice = await member(env);
   const secret = generateTotpSecret();
