@@ -34,16 +34,22 @@ export const FEED_END_PAGE_SIZE = 20;
 // An empty first page already shows the feed's empty-state line; an empty
 // Load older page (wave 40: the feed held exactly FEED_END_PAGE_SIZE posts,
 // so a cursor came back) is the end of the feed too.
-export function reachedFeedEnd(page, { olderPage = false } = {}) {
+/** A /api/posts page: its rows and the cursor for the next one. */
+                           
+                           
+                                
+ 
+
+export function reachedFeedEnd(page                             , { olderPage = false }                                   = {})          {
   const posts = page && Array.isArray(page.posts) ? page.posts : [];
   if (!posts.length) return olderPage;
-  return posts.length !== FEED_END_PAGE_SIZE || !page.nextBefore;
+  return posts.length !== FEED_END_PAGE_SIZE || !page?.nextBefore;
 }
 
-const firstHeading = (scope) =>
+const firstHeading = (scope                               )                     =>
   scope?.querySelector?.("h1") ?? scope?.querySelector?.("h2") ?? null;
 
-export function createFeedEnd(document, scope) {
+export function createFeedEnd(document          , scope                               )                 {
   const end = document.createElement("div");
   end.className = "feed-end";
   const text = document.createElement("p");

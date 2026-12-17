@@ -30,7 +30,7 @@ const EMOJI_BODY_MAX_CHARS = 64;
 const EMOJI_GRAPHEME = /^[\p{Extended_Pictographic}\p{Regional_Indicator}\p{Emoji_Modifier}‍️\u{e0020}-\u{e007f}]+$/u;
 const EMOJI_BASE = /[\p{Extended_Pictographic}\p{Regional_Indicator}]/u;
 
-export function isEmojiOnly(body) {
+export function isEmojiOnly(body         )          {
   if (typeof body !== "string") return false;
   const text = body.trim();
   if (!text || text.length > EMOJI_BODY_MAX_CHARS || typeof Intl?.Segmenter !== "function") return false;
@@ -44,7 +44,7 @@ export function isEmojiOnly(body) {
   return count > 0;
 }
 
-export function readEffectsPref(storage) {
+export function readEffectsPref(storage                                             )          {
   try {
     return storage?.getItem(EFFECTS_STORAGE_KEY) === "1";
   } catch {
@@ -52,7 +52,7 @@ export function readEffectsPref(storage) {
   }
 }
 
-export function writeEffectsPref(storage, on) {
+export function writeEffectsPref(storage                                             , on         )       {
   try {
     storage?.setItem(EFFECTS_STORAGE_KEY, on ? "1" : "0");
   } catch {

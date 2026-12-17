@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Copy code (wave 2026-11-21-10 F3): a quiet icon button on every fenced code
 // block in a post, reply, the rules page and the compose preview; it copies
 // the block's raw text exactly as written. Client-only: nothing is sent, and
@@ -31,7 +30,7 @@ const defaultClipboard = () => globalThis.navigator?.clipboard ?? null;
 
 // Resolves true only when the clipboard took the text; any refusal (no secure
 // context, permission denied, missing API) resolves false for the status.
-export async function copyText(clipboard, text) {
+export async function copyText(clipboard: Pick<Clipboard, "writeText"> | null | undefined, text: unknown): Promise<boolean> {
   if (!clipboard || typeof clipboard.writeText !== "function") return false;
   try {
     await clipboard.writeText(String(text ?? ""));
@@ -43,10 +42,15 @@ export async function copyText(clipboard, text) {
 
 // Returns the tool row: the labelled icon button plus its polite status.
 // getText is read at click time, so the copy always matches what is shown.
-export function createCopyCodeButton(document, getText, {
+export interface CopyButtonOptions {
+  readonly clipboard?: Pick<Clipboard, "writeText"> | null;
+  readonly schedule?: (run: () => void, ms: number) => unknown;
+}
+
+export function createCopyCodeButton(document: Document, getText: () => unknown, {
   clipboard = defaultClipboard(),
   schedule = setTimeout,
-} = {}) {
+}: CopyButtonOptions = {}): HTMLSpanElement {
   const tools = document.createElement("span");
   tools.className = "codeblock-tools";
   const button = document.createElement("button");
@@ -60,7 +64,7 @@ export function createCopyCodeButton(document, getText, {
   status.className = "copy-code-status";
   status.setAttribute("role", "status");
   tools.append(status, button);
-  button.addEventListener("click", async (event) => {
+  button.addEventListener("click", async (event: Event) => {
     event.preventDefault();
     const copied = await copyText(clipboard, getText());
     button.dataset.copied = String(copied);

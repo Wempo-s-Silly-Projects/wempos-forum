@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Gallery picker extras (wave 2026-11-21-21 F2 + F3), DOM-free.
 // F2 recents: the last MAX_RECENT_GALLERY library images a member inserted
 // sit in a "Recently used" row at the top of the picker. Local-only and
@@ -36,7 +35,10 @@ export const GALLERY_SORTS = ["newest", "popular"];
 
 const GALLERY_ID_SHAPE = /^[0-9a-f-]{36}$/;
 
-export const recentsKey = (accountId = null) => (accountId ? RECENTS_STORAGE_KEY + ":u" + accountId : null);
+/** The signed-in account's id, or nothing for a guest. */
+type AccountId = string | number | null | undefined;
+
+export const recentsKey = (accountId: AccountId = null): string | null => (accountId ? RECENTS_STORAGE_KEY + ":u" + accountId : null);
 
 const browserStorage = () => {
   try {
@@ -46,10 +48,10 @@ const browserStorage = () => {
   }
 };
 
-const validIds = (list) =>
-  (Array.isArray(list) ? list : []).filter((id) => typeof id === "string" && GALLERY_ID_SHAPE.test(id));
+const validIds = (list: unknown): string[] =>
+  (Array.isArray(list) ? list : []).filter((id): id is string => typeof id === "string" && GALLERY_ID_SHAPE.test(id));
 
-export function readRecents(storage = browserStorage(), accountId = null) {
+export function readRecents(storage: Pick<Storage, "getItem"> | null = browserStorage(), accountId: AccountId = null): string[] {
   try {
     const key = recentsKey(accountId);
     const raw = storage && key ? storage.getItem(key) : null;
@@ -59,7 +61,7 @@ export function readRecents(storage = browserStorage(), accountId = null) {
   }
 }
 
-export function writeRecents(storage = browserStorage(), recents = [], accountId = null) {
+export function writeRecents(storage: Pick<Storage, "setItem"> | null = browserStorage(), recents: unknown = [], accountId: AccountId = null): void {
   const key = recentsKey(accountId);
   if (!key) return;
   try {
@@ -71,7 +73,7 @@ export function writeRecents(storage = browserStorage(), recents = [], accountId
 
 // A NEW list: the just-inserted ids first (in insert order), then the older
 // recents without duplicates, capped.
-export function rememberRecents(recents, insertedIds) {
+export function rememberRecents(recents: unknown, insertedIds: unknown): string[] {
   const fresh = validIds(insertedIds);
   const older = validIds(recents).filter((id) => !fresh.includes(id));
   return [...new Set([...fresh, ...older])].slice(0, MAX_RECENT_GALLERY);
@@ -80,12 +82,21 @@ export function rememberRecents(recents, insertedIds) {
 // Splits the approved list into the recents row (recent order, only ids the
 // server still lists) and the rest (sorted, recents excluded so no image
 // appears twice).
-export function arrangeGallery(gifs, recents = [], sort = "newest") {
-  const list = Array.isArray(gifs) ? gifs : [];
-  const byId = new Map(list.map((gif) => [gif.id, gif]));
+/** A gallery GIF: an id plus how often it has been used. */
+export interface GalleryGif {
+  readonly id?: unknown;
+  readonly useCount?: unknown;
+}
+
+export function arrangeGallery<G extends GalleryGif>(gifs: unknown, recents: unknown = [], sort = "newest"): { recent: G[]; rest: G[] } {
+  const list: readonly G[] = Array.isArray(gifs) ? gifs : [];
+  const byId = new Map<unknown, G>(list.map((gif) => [gif.id, gif]));
   const recentIds = validIds(recents).filter((id) => byId.has(id));
-  const recent = recentIds.map((id) => byId.get(id));
-  const rest = list.filter((gif) => !recentIds.includes(gif.id));
+  const recent = recentIds.flatMap((id) => {
+    const gif = byId.get(id);
+    return gif ? [gif] : [];
+  });
+  const rest = list.filter((gif) => !(typeof gif.id === "string" && recentIds.includes(gif.id)));
   const sorted = sort === "popular"
     ? rest.map((gif, order) => ({ gif, order }))
       .sort((a, b) => (Number(b.gif.useCount) || 0) - (Number(a.gif.useCount) || 0) || a.order - b.order)

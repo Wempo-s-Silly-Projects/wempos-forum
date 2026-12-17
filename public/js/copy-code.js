@@ -30,7 +30,7 @@ const defaultClipboard = () => globalThis.navigator?.clipboard ?? null;
 
 // Resolves true only when the clipboard took the text; any refusal (no secure
 // context, permission denied, missing API) resolves false for the status.
-export async function copyText(clipboard, text) {
+export async function copyText(clipboard                                                 , text         )                   {
   if (!clipboard || typeof clipboard.writeText !== "function") return false;
   try {
     await clipboard.writeText(String(text ?? ""));
@@ -42,10 +42,15 @@ export async function copyText(clipboard, text) {
 
 // Returns the tool row: the labelled icon button plus its polite status.
 // getText is read at click time, so the copy always matches what is shown.
-export function createCopyCodeButton(document, getText, {
+                                    
+                                                           
+                                                               
+ 
+
+export function createCopyCodeButton(document          , getText               , {
   clipboard = defaultClipboard(),
   schedule = setTimeout,
-} = {}) {
+}                    = {})                  {
   const tools = document.createElement("span");
   tools.className = "codeblock-tools";
   const button = document.createElement("button");
@@ -59,7 +64,7 @@ export function createCopyCodeButton(document, getText, {
   status.className = "copy-code-status";
   status.setAttribute("role", "status");
   tools.append(status, button);
-  button.addEventListener("click", async (event) => {
+  button.addEventListener("click", async (event       ) => {
     event.preventDefault();
     const copied = await copyText(clipboard, getText());
     button.dataset.copied = String(copied);

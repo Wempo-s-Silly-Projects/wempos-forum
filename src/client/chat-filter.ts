@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Chat list quick filter (wave 2026-11-21-6): narrows the chat widget's
 // conversation rows by the name each row shows. Local-only — it filters the
 // rows already loaded and sends nothing. Pure and DOM-free for node tests.
@@ -28,8 +27,8 @@ export const FILTER_QUERY_MAX = 40;
 
 // A NEW array of the rows whose label contains the query, case-insensitive;
 // a blank query keeps every row, an over-long one matches nothing.
-export const filterConversations = (rows, query, labelOf) => {
-  const list = Array.isArray(rows) ? rows : [];
+export const filterConversations = <T>(rows: unknown, query: unknown, labelOf: (row: T) => unknown): T[] => {
+  const list: readonly T[] = Array.isArray(rows) ? rows : [];
   const needle = typeof query === "string" ? query.trim().toLocaleLowerCase() : "";
   if (!needle) return [...list];
   if (needle.length > FILTER_QUERY_MAX) return [];
@@ -39,8 +38,8 @@ export const filterConversations = (rows, query, labelOf) => {
 // "Unread only" (wave 2026-11-21-27, v4.32): a NEW array of the rows that
 // carry unread messages when `on`, else a copy of every row. Muted chats
 // stay in (a mute quiets only the launcher badge).
-export const onlyUnread = (rows, on) => {
-  const list = Array.isArray(rows) ? rows : [];
+export const onlyUnread = <T extends { readonly unread?: unknown } | null | undefined>(rows: unknown, on: unknown): T[] => {
+  const list: readonly T[] = Array.isArray(rows) ? rows : [];
   if (!on) return [...list];
   return list.filter((row) => Number(row?.unread) > 0);
 };

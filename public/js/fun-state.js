@@ -23,20 +23,27 @@
 export const FUN_KEYS = Object.freeze(["confetti", "motion", "heroType", "sounds", "easterEggs", "sketch"]);
 export const FUN_DEFAULTS = Object.freeze(Object.fromEntries(FUN_KEYS.map((key) => [key, true])));
 
-export const FUN_FALLBACK_STATE = {
+/** Fun-switch values by key (confetti, motion, ...). */
+                                                            
+
+export const FUN_FALLBACK_STATE   
+                        
+                                          
+                           
+  = {
   settings: { ...FUN_DEFAULTS },
-  byStorage: new WeakMap(),
-  blocked: new WeakSet(),
+  byStorage: new WeakMap                     (),
+  blocked: new WeakSet        (),
 };
 
-export const isStorageObject = (storage) => storage !== null
+export const isStorageObject = (storage         )                    => storage !== null
   && (typeof storage === "object" || typeof storage === "function");
 
-export const fallbackFor = (storage) => isStorageObject(storage)
+export const fallbackFor = (storage         )              => isStorageObject(storage)
   ? FUN_FALLBACK_STATE.byStorage.get(storage) ?? FUN_DEFAULTS
   : FUN_FALLBACK_STATE.settings;
 
-export const rememberFallback = (storage, settings) => {
+export const rememberFallback = (storage         , settings             )       => {
   if (isStorageObject(storage)) FUN_FALLBACK_STATE.byStorage.set(storage, { ...settings });
   else FUN_FALLBACK_STATE.settings = { ...settings };
 };

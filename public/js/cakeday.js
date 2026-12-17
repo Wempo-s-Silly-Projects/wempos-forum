@@ -29,12 +29,12 @@ import { siteModuleOptedIn } from "./site-modules.js";
 
 export const CAKEDAY_MODULE = "discourse-cakeday";
 
-const monthDay = (date) => [date.getUTCMonth(), date.getUTCDate()];
-const isLeapYear = (year) => (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+const monthDay = (date      )                   => [date.getUTCMonth(), date.getUTCDate()];
+const isLeapYear = (year        )          => (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
 
 // True on the UTC anniversary of joinedAt, from the first anniversary on.
 // A 29 February join is celebrated on 1 March in other years (as Discourse does).
-export function isCakeday(joinedAt, now = new Date()) {
+export function isCakeday(joinedAt                                           , now       = new Date())          {
   const joined = new Date(joinedAt ?? "");
   if (!Number.isFinite(joined.getTime())) return false;
   if (now.getUTCFullYear() <= joined.getUTCFullYear()) return false;
@@ -49,7 +49,7 @@ export function cakedayOn(doc = globalThis.document) {
 }
 
 // The 🎂 chip. textContent only; the label is translated.
-export function createCakedayBadge(doc, translate) {
+export function createCakedayBadge(doc          , translate                         )                  {
   const badge = doc.createElement("span");
   badge.className = "role-badge role-badge-cake";
   badge.textContent = "\u{1F382}";

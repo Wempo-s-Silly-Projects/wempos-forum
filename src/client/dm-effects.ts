@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Message effects (v4.7, opt-in, client-only): when a member turns the
 // switch on, a DM made of only 1-3 emoji renders jumbo and a fresh one pops
 // in once. Nothing leaves the device — the preference lives in localStorage
@@ -31,7 +30,7 @@ const EMOJI_BODY_MAX_CHARS = 64;
 const EMOJI_GRAPHEME = /^[\p{Extended_Pictographic}\p{Regional_Indicator}\p{Emoji_Modifier}‍️\u{e0020}-\u{e007f}]+$/u;
 const EMOJI_BASE = /[\p{Extended_Pictographic}\p{Regional_Indicator}]/u;
 
-export function isEmojiOnly(body) {
+export function isEmojiOnly(body: unknown): boolean {
   if (typeof body !== "string") return false;
   const text = body.trim();
   if (!text || text.length > EMOJI_BODY_MAX_CHARS || typeof Intl?.Segmenter !== "function") return false;
@@ -45,7 +44,7 @@ export function isEmojiOnly(body) {
   return count > 0;
 }
 
-export function readEffectsPref(storage) {
+export function readEffectsPref(storage: Pick<Storage, "getItem"> | null | undefined): boolean {
   try {
     return storage?.getItem(EFFECTS_STORAGE_KEY) === "1";
   } catch {
@@ -53,7 +52,7 @@ export function readEffectsPref(storage) {
   }
 }
 
-export function writeEffectsPref(storage, on) {
+export function writeEffectsPref(storage: Pick<Storage, "setItem"> | null | undefined, on: unknown): void {
   try {
     storage?.setItem(EFFECTS_STORAGE_KEY, on ? "1" : "0");
   } catch {

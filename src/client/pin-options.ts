@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Pin options (Discourse-parity A4, opt-in module "pin-options"): staff
 // pin with an end date and a scope; members can unpin a post for
 // themselves. The server side and its advisories: api/core/pin-options.ts.
@@ -33,7 +32,7 @@ const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 // "YYYY-MM-DD" → the epoch second the next local day starts (the pin lasts
 // through the whole chosen day); "" → null (no end); anything else →
 // undefined.
-export function pinUntilSeconds(text) {
+export function pinUntilSeconds(text: unknown): number | null | undefined {
   const value = String(text ?? "").trim();
   if (!value) return null;
   const match = DATE.exec(value);
@@ -56,7 +55,14 @@ export function askPinOptions(win = globalThis.window) {
 }
 
 // "Unpin for me" on a pinned root card, for signed-in members.
-export function createPinClearButton(doc, post, currentUser) {
+/** The bits of a post the pin-clear button reads. */
+export interface PinnablePost {
+  readonly id: unknown;
+  readonly parent?: unknown;
+  readonly pinnedAt?: unknown;
+}
+
+export function createPinClearButton(doc: Document, post: PinnablePost, currentUser: unknown): HTMLButtonElement | null {
   if (!currentUser || post.parent || !post.pinnedAt || !pinOptionsOn(doc)) return null;
   const button = doc.createElement("button");
   button.className = "button button-quiet";
