@@ -23,29 +23,43 @@
 // each report's submission, the law named, the reporter, and the decision
 // with who made it and when (GET /api/admin/dsa-reports). Read-only; the
 // reports themselves are handled on the desk queue. Everything is textContent.
-import { api } from "../api.js";
+import { api, fieldOf } from "../api.js";
 import { t } from "../i18n.js";
 
 const PATH = "/api/admin/dsa-reports";
 
-function node(document, tag, value, className) {
+                            
+                          
+                            
+                      
+                           
+                              
+                           
+                            
+                            
+ 
+                                                                          
+
+function node                                       (
+  document          , tag   , value         , className         ,
+)                           {
   const element = document.createElement(tag);
   if (className) element.className = className;
   if (value !== undefined) element.textContent = value;
   return element;
 }
 
-const when = (iso) => (iso ? new Date(iso).toLocaleString() : "");
-const decisionText = (decision) => {
+const when = (iso                           )         => (iso ? new Date(iso).toLocaleString() : "");
+const decisionText = (decision         )         => {
   if (decision === "action_taken") return t("dsaReports.decisionAction");
   if (decision === "no_action") return t("dsaReports.decisionNone");
   return t("dsaReports.decisionPending");
 };
 
-export function auditRow(document, report) {
+export function auditRow(document          , report           )                {
   const item = node(document, "li");
   const link = node(document, "a", "#" + report.postId);
-  link.href = "/posts/" + report.postId;
+  link.href = "/posts/" + String(report.postId);
   item.append(node(document, "span", t("dsaReports.auditReport", { report: report.reportId }) + " · "), link);
   if (report.law) item.append(node(document, "span", " · "), node(document, "q", report.law));
   item.append(node(document, "span", " · " + t("dsaReports.auditFrom", { reporter: report.reporter ?? "?" }) + " · " + when(report.submittedAt)));
@@ -56,19 +70,21 @@ export function auditRow(document, report) {
 }
 
 // createDsaReportsPanel(document, request) -> the panel; it loads itself.
-export function createDsaReportsPanel(document, request = api) {
-  const panel = node(document, "div", undefined, "permalinks dsa-reports");
+export function createDsaReportsPanel(document          , request                                     = api)                  {
+  const panel                  = node(document, "div", undefined, "permalinks dsa-reports");
   const list = node(document, "ul", undefined, "dsa-reports-list");
   panel.append(node(document, "h4", t("dsaReports.auditTitle")), node(document, "p", t("dsaReports.auditNote"), "muted"), list);
   panel.ready = (async () => {
     try {
       const data = await request(PATH);
-      const reports = Array.isArray(data?.reports) ? data.reports : [];
+      const raw = fieldOf(data, "reports");
+      const reports              = Array.isArray(raw) ? raw : [];
       list.replaceChildren(...(reports.length
         ? reports.map((report) => auditRow(document, report))
         : [node(document, "li", t("dsaReports.auditEmpty"), "muted")]));
     } catch (error) {
-      list.replaceChildren(node(document, "li", error?.message || t("permalinks.failed"), "muted"));
+      const message = fieldOf(error, "message");
+      list.replaceChildren(node(document, "li", typeof message === "string" && message ? message : t("permalinks.failed"), "muted"));
     }
   })();
   return panel;

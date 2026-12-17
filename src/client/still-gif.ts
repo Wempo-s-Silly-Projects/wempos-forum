@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Still GIF frames under prefers-reduced-motion (wave 5.73.1 chat code,
 // shared since the posts/gallery wave). A GIF shows its first frame on a
 // <canvas>; callers decide WHEN (they check prefersReducedMotion()). Only
@@ -30,10 +29,19 @@ export const GIF_MIME = "image/gif";
 const GIF_BADGE_TEXT = "GIF"; // i18n-ignore (format name, as chat's GIF button)
 const DEFAULT_LOADING_CLASS = "still-gif-loading";
 
+export interface FreezeOptions { stillClass?: string; loadingClass?: string | undefined }
+export interface StillToggleOptions {
+  label: string;
+  buttonClass: string;
+  stillClass?: string;
+  loadingClass?: string | undefined;
+  host?: HTMLElement | null;
+}
+
 // Same-origin check on an image URL: a root-relative path, or an absolute URL
 // whose origin is the page's own. Protocol-relative, data: and foreign URLs
 // are not drawn.
-export function isSameOriginImage(src, origin = globalThis.location?.origin) {
+export function isSameOriginImage(src: unknown, origin: string | undefined = globalThis.location?.origin): boolean {
   const text = String(src ?? "");
   if (text.startsWith("/") && !text.startsWith("//")) return true;
   if (!origin) return false;
@@ -46,7 +54,7 @@ export function isSameOriginImage(src, origin = globalThis.location?.origin) {
 
 // The image's current frame on a same-size canvas, or null. A named image
 // (non-empty alt) names its canvas too.
-export function stillFrameOf(doc, img, className = "") {
+export function stillFrameOf(doc: Document, img: HTMLImageElement, className = ""): HTMLCanvasElement | null {
   const canvas = doc.createElement("canvas");
   if (className) canvas.className = className;
   canvas.width = img.naturalWidth;
@@ -68,7 +76,10 @@ export function stillFrameOf(doc, img, className = "") {
 // Hides the image (visibility, so lazy loading still fires) until it loads,
 // then hands its still frame to onStill. False (and nothing done) for a
 // cross-origin image.
-export function freezeWhenLoaded(doc, img, { stillClass = "", loadingClass = DEFAULT_LOADING_CLASS } = {}, onStill) {
+export function freezeWhenLoaded(
+  doc: Document, img: HTMLImageElement, { stillClass = "", loadingClass = DEFAULT_LOADING_CLASS }: FreezeOptions = {},
+  onStill: (still: HTMLCanvasElement) => void,
+): boolean {
   if (!isSameOriginImage(img.src)) return false;
   img.classList.add(loadingClass);
   img.addEventListener("load", () => {
@@ -81,7 +92,7 @@ export function freezeWhenLoaded(doc, img, { stillClass = "", loadingClass = DEF
 
 // Still-only (no toggle): the frame sits just before the image, which is
 // hidden but kept (callers that read img.src keep working).
-export function freezeInPlace(doc, img, options = {}) {
+export function freezeInPlace(doc: Document, img: HTMLImageElement, options: FreezeOptions = {}): boolean {
   return freezeWhenLoaded(doc, img, options, (still) => {
     img.parentNode?.insertBefore(still, img);
     img.hidden = true;
@@ -94,15 +105,18 @@ export function freezeInPlace(doc, img, options = {}) {
 // or shown — and the button is a small "GIF" badge (post attachments, whose
 // host is the lightbox button). Clicks before the frame is captured do
 // nothing. Null for a cross-origin image (the caller keeps the plain <img>).
-export function stillGifToggle(doc, img, { label, buttonClass, stillClass = "", loadingClass = undefined as string | undefined, host = null as HTMLElement | null }) {
+export function stillGifToggle(
+  doc: Document, img: HTMLImageElement, { label, buttonClass, stillClass = "", loadingClass = undefined, host = null }: StillToggleOptions,
+): HTMLButtonElement | null {
   if (!isSameOriginImage(img.src)) return null;
   const button = doc.createElement("button");
   button.type = "button";
   button.className = buttonClass;
   button.setAttribute("aria-pressed", "false");
   button.setAttribute("aria-label", label);
-  let still = null;
-  const show = (playing) => {
+  let still: HTMLCanvasElement | null = null;
+  const show = (playing: boolean): void => {
+    if (!still) return;
     if (!host) {
       button.replaceChildren(playing ? img : still);
       return;

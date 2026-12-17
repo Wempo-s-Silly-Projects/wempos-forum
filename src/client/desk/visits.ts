@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // v5.30.0: the desk's Visits section — private, aggregate-only analytics
 // (api/analytics.ts). It shows visits per day, the most-visited page TYPES
 // and the referring sites for the last 7 or 30 days. Nothing here can name a
@@ -30,13 +29,31 @@ import { currentLocale, t } from "../i18n.ts";
 
 export const VISITS_WINDOWS = [7, 30];
 
-export const visitsUrl = (days) => "/api/admin/analytics?days=" + days;
+export interface VisitRow { views?: unknown; day?: string; route?: string; host?: string }
+export interface VisitsData {
+  enabled?: boolean;
+  days: number;
+  totals: VisitRow[];
+  routes: VisitRow[];
+  referrers: VisitRow[];
+  retentionDays?: number;
+}
+interface CountTable<R> {
+  caption: string;
+  labelHeading: string;
+  rows: readonly R[];
+  labelOf: (row: R) => string;
+}
 
-const formatCount = (value) => Number(value || 0).toLocaleString(currentLocale());
+export const visitsUrl = (days: number): string => "/api/admin/analytics?days=" + days;
+
+const formatCount = (value: unknown): string => Number(value || 0).toLocaleString(currentLocale());
 
 // A two-column table with a proportional bar behind each count (a styled
 // <span> whose width is a percentage — no chart library).
-function createCountTable(document, { caption, labelHeading, rows, labelOf }) {
+function createCountTable<R extends { views?: unknown }>(
+  document: Document, { caption, labelHeading, rows, labelOf }: CountTable<R>,
+): HTMLTableElement {
   const table = document.createElement("table");
   table.className = "visits-table";
   const captionNode = document.createElement("caption");
@@ -51,7 +68,7 @@ function createCountTable(document, { caption, labelHeading, rows, labelOf }) {
     headRow.append(cell);
   }
   // Batch J: the views column sorts numerically (route-enhance.js).
-  headRow.lastElementChild.setAttribute("data-sort-method", "number");
+  headRow.lastElementChild?.setAttribute("data-sort-method", "number");
   head.append(headRow);
   table.append(head);
   const body = document.createElement("tbody");
@@ -77,7 +94,7 @@ function createCountTable(document, { caption, labelHeading, rows, labelOf }) {
   return table;
 }
 
-function renderVisitsBody(document, host, data) {
+function renderVisitsBody(document: Document, host: HTMLElement, data: VisitsData): void {
   host.replaceChildren();
   if (!data.enabled) addText(document, host, "p", t("desk.visits.disabled"), "muted");
   const total = data.totals.reduce((sum, row) => sum + (Number(row.views) || 0), 0);
@@ -89,17 +106,17 @@ function renderVisitsBody(document, host, data) {
   host.append(
     createCountTable(document, {
       caption: t("desk.visits.byDay"), labelHeading: t("desk.visits.dayColumn"),
-      rows: data.totals, labelOf: (row) => row.day,
+      rows: data.totals, labelOf: (row) => row.day ?? "",
     }),
     createCountTable(document, {
       caption: t("desk.visits.topPages"), labelHeading: t("desk.visits.pageColumn"),
-      rows: data.routes, labelOf: (row) => row.route,
+      rows: data.routes, labelOf: (row) => row.route ?? "",
     }),
   );
   if (data.referrers.length) {
     host.append(createCountTable(document, {
       caption: t("desk.visits.topSites"), labelHeading: t("desk.visits.siteColumn"),
-      rows: data.referrers, labelOf: (row) => row.host,
+      rows: data.referrers, labelOf: (row) => row.host ?? "",
     }));
   } else {
     addText(document, host, "p", t("desk.visits.noSites"), "muted");
@@ -107,7 +124,7 @@ function renderVisitsBody(document, host, data) {
 }
 
 // The section: privacy note, a 7 / 30 day switch, then the tables.
-export function createVisitsPanel(data, document) {
+export function createVisitsPanel(data: VisitsData, document: Document): HTMLElement {
   const panel = document.createElement("div");
   panel.className = "visits-panel";
   addText(document, panel, "p", t("desk.visits.privacyNote", { days: data.retentionDays ?? 90 }), "muted");
@@ -125,7 +142,7 @@ export function createVisitsPanel(data, document) {
     button.setAttribute("aria-pressed", String(days === data.days));
     button.addEventListener("click", async () => {
       try {
-        const next = await api(visitsUrl(days));
+        const next = await api<VisitsData>(visitsUrl(days));
         for (const other of buttons) other.setAttribute("aria-pressed", String(other === button));
         renderVisitsBody(document, host, next);
       } catch (error) {

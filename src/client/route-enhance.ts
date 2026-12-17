@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // After-render polish (Batch J): once a route has painted, app.js hands the
 // page here. Each step loads its vendored library only when the page has
 // something for it (a sortable table, a counter, an animated list), and a
@@ -28,11 +27,18 @@ import { prepareTooltips } from "./tooltips.ts";
 import { currentLocale } from "./i18n.ts";
 import { loadVendorScripts } from "./vendor-load.ts";
 
-const quietly = (promise) => promise.catch(() => {});
+type MotionWin = typeof globalThis;
+type TablesortCtor = new (table: Element) => unknown;
+type CountUpCtor = new (
+  target: HTMLElement, end: number, options: { duration: number; formattingFn: (value: number) => string },
+) => { start(): void };
+type AutoAnimate = (element: HTMLElement, options: { duration: number }) => unknown;
 
-export function enhanceRoute(root, { win = globalThis } = {}) {
+const quietly = <T>(promise: Promise<T>): Promise<T | void> => promise.catch(() => {});
+
+export function enhanceRoute(root: ParentNode | null | undefined, { win = globalThis }: { win?: MotionWin } = {}): Promise<unknown[]> {
   prepareTooltips(root);
-  const jobs = [];
+  const jobs: Promise<unknown>[] = [];
   if (sortableTables(root).length) {
     jobs.push(quietly(loadTablesort().then((Tablesort) => makeTablesSortable(root, { Tablesort }))));
   }
@@ -56,10 +62,13 @@ const COUNT_ATTRIBUTE = "data-count-up";
 const DONE_ATTRIBUTE = "data-counted";
 const COUNT_SECONDS = 1.2;
 
-export function countUpStats(root, { CountUp, win = globalThis, locale = currentLocale() } = {}) {
+export function countUpStats(
+  root: ParentNode | null | undefined,
+  { CountUp, win = globalThis, locale = currentLocale() }: { CountUp?: CountUpCtor; win?: MotionWin; locale?: string } = {},
+): void {
   if (typeof CountUp !== "function" || prefersReducedMotion(win)) return;
-  const format = (value) => Math.round(value).toLocaleString(locale);
-  root?.querySelectorAll?.("[" + COUNT_ATTRIBUTE + "]")?.forEach((node) => {
+  const format = (value: number): string => Math.round(value).toLocaleString(locale);
+  root?.querySelectorAll?.<HTMLElement>("[" + COUNT_ATTRIBUTE + "]")?.forEach((node) => {
     if (node.hasAttribute(DONE_ATTRIBUTE)) return;
     const end = Number(node.getAttribute(COUNT_ATTRIBUTE));
     if (!Number.isFinite(end)) return;
@@ -81,14 +90,15 @@ export const TABLESORT_SOURCES = Object.freeze([
 ]);
 const SORTABLE_WIRED_ATTRIBUTE = "data-sortable";
 
-export const loadTablesort = () => loadVendorScripts(globalThis.document, TABLESORT_SOURCES, () => globalThis.Tablesort);
+export const loadTablesort = (): Promise<TablesortCtor> =>
+  loadVendorScripts(globalThis.document, TABLESORT_SOURCES, () => Reflect.get(globalThis, "Tablesort") as TablesortCtor | undefined); // i18n-ignore (global name)
 
-export function sortableTables(root) {
+export function sortableTables(root: ParentNode | null | undefined): Element[] {
   return [...(root?.querySelectorAll?.(SORTABLE_TABLE_SELECTOR) ?? [])]
     .filter((table) => !table.hasAttribute(SORTABLE_WIRED_ATTRIBUTE));
 }
 
-export function makeTablesSortable(root, { Tablesort }) {
+export function makeTablesSortable(root: ParentNode | null | undefined, { Tablesort }: { Tablesort: TablesortCtor }): void {
   for (const table of sortableTables(root)) {
     table.setAttribute(SORTABLE_WIRED_ATTRIBUTE, "");
     new Tablesort(table);
@@ -107,14 +117,16 @@ const MOTION_MS = 180;
 
 // The containers under `root` that get motion: reply lists, poll blocks and
 // the parent of the notification rows.
-export function motionTargets(root) {
-  const targets = new Set(root?.querySelectorAll?.(LIST_SELECTOR) ?? []);
-  const item = root?.querySelector?.(ITEM_PARENT_SELECTOR);
+export function motionTargets(root: ParentNode | null | undefined): HTMLElement[] {
+  const targets = new Set<HTMLElement>(root?.querySelectorAll?.<HTMLElement>(LIST_SELECTOR) ?? []);
+  const item = root?.querySelector?.<HTMLElement>(ITEM_PARENT_SELECTOR);
   if (item?.parentElement) targets.add(item.parentElement);
   return [...targets];
 }
 
-export function animateLists(root, { autoAnimate, win = globalThis } = {}) {
+export function animateLists(
+  root: ParentNode | null | undefined, { autoAnimate, win = globalThis }: { autoAnimate?: AutoAnimate; win?: MotionWin } = {},
+): void {
   if (typeof autoAnimate !== "function" || prefersReducedMotion(win)) return;
   for (const target of motionTargets(root)) {
     if (target.hasAttribute(MOTION_WIRED_ATTRIBUTE)) continue;

@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Batch H: the formatting actions behind the composer toolbar, as pure plans
 // ({ start, end, text, selectStart, selectEnd }: replace value[start, end)
 // with text, then select) so tests own the math. Only markup the post
@@ -44,9 +43,11 @@ export const FORMAT_KINDS = Object.freeze([
 
 const LINK_URL_SLOT = "https://";
 const CODE_FENCE = "```";
-const byKind = new Map(FORMAT_KINDS.map((entry) => [entry.kind, entry]));
+const byKind = new Map(FORMAT_KINDS.map((entry) => [entry.kind, entry] as const));
 
-function planWrap(value, start, end, wrap) {
+interface FormatPlan { start: number; end: number; text: string; selectStart: number; selectEnd: number }
+
+function planWrap(value: string, start: number, end: number, wrap: string): FormatPlan {
   const selected = value.slice(start, end);
   const wrapped = value.slice(start - wrap.length, start) === wrap && value.slice(end, end + wrap.length) === wrap;
   if (wrapped && start >= wrap.length) {
@@ -57,7 +58,7 @@ function planWrap(value, start, end, wrap) {
   return { start, end, text: wrap + selected + wrap, selectStart: inner, selectEnd: inner + selected.length };
 }
 
-function planPrefix(value, start, end, prefix) {
+function planPrefix(value: string, start: number, end: number, prefix: string): FormatPlan {
   const lineStart = value.lastIndexOf("\n", start - 1) + 1;
   const nextBreak = value.indexOf("\n", end);
   const lineEnd = nextBreak === -1 ? value.length : nextBreak;
@@ -65,7 +66,7 @@ function planPrefix(value, start, end, prefix) {
   return { start: lineStart, end: lineEnd, text, selectStart: lineStart, selectEnd: lineStart + text.length };
 }
 
-function planLink(value, start, end) {
+function planLink(value: string, start: number, end: number): FormatPlan {
   const label = value.slice(start, end);
   const text = "[" + label + "](" + LINK_URL_SLOT + ")";
   if (!label) return { start, end, text, selectStart: start + 1, selectEnd: start + 1 };
@@ -73,7 +74,7 @@ function planLink(value, start, end) {
   return { start, end, text, selectStart: urlStart, selectEnd: urlStart + LINK_URL_SLOT.length };
 }
 
-function planCodeBlock(value, start, end) {
+function planCodeBlock(value: string, start: number, end: number): FormatPlan {
   const selected = value.slice(start, end);
   const lead = start > 0 && value[start - 1] !== "\n" ? "\n" : "";
   const trail = end < value.length && value[end] !== "\n" ? "\n" : "";
@@ -83,7 +84,7 @@ function planCodeBlock(value, start, end) {
   return { start, end, text, selectStart: inner, selectEnd: inner + selected.length };
 }
 
-export function planFormat(value, start, end, kind) {
+export function planFormat(value: unknown, start: number, end: number, kind: string): FormatPlan | null {
   const text = String(value ?? "");
   const from = Math.max(0, Math.min(start, end, text.length));
   const to = Math.min(text.length, Math.max(start, end));
@@ -95,11 +96,11 @@ export function planFormat(value, start, end, kind) {
   return planCodeBlock(text, from, to);
 }
 
-export function applyFormat(field, kind) {
+export function applyFormat(field: HTMLTextAreaElement | HTMLInputElement | null | undefined, kind: string): void {
   if (!field) return;
   const value = String(field.value ?? "");
-  const start = Number.isInteger(field.selectionStart) ? field.selectionStart : value.length;
-  const end = Number.isInteger(field.selectionEnd) ? field.selectionEnd : start;
+  const start = typeof field.selectionStart === "number" && Number.isInteger(field.selectionStart) ? field.selectionStart : value.length;
+  const end = typeof field.selectionEnd === "number" && Number.isInteger(field.selectionEnd) ? field.selectionEnd : start;
   const plan = planFormat(value, start, end, kind);
   if (!plan) return;
   replaceFieldRange(field, plan.start, plan.end, plan.text, { start: plan.selectStart, end: plan.selectEnd });

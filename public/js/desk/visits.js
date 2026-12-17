@@ -29,13 +29,31 @@ import { currentLocale, t } from "../i18n.js";
 
 export const VISITS_WINDOWS = [7, 30];
 
-export const visitsUrl = (days) => "/api/admin/analytics?days=" + days;
+                                                                                          
+                             
+                    
+               
+                     
+                     
+                        
+                         
+ 
+                         
+                  
+                       
+                     
+                              
+ 
 
-const formatCount = (value) => Number(value || 0).toLocaleString(currentLocale());
+export const visitsUrl = (days        )         => "/api/admin/analytics?days=" + days;
+
+const formatCount = (value         )         => Number(value || 0).toLocaleString(currentLocale());
 
 // A two-column table with a proportional bar behind each count (a styled
 // <span> whose width is a percentage — no chart library).
-function createCountTable(document, { caption, labelHeading, rows, labelOf }) {
+function createCountTable                               (
+  document          , { caption, labelHeading, rows, labelOf }               ,
+)                   {
   const table = document.createElement("table");
   table.className = "visits-table";
   const captionNode = document.createElement("caption");
@@ -50,7 +68,7 @@ function createCountTable(document, { caption, labelHeading, rows, labelOf }) {
     headRow.append(cell);
   }
   // Batch J: the views column sorts numerically (route-enhance.js).
-  headRow.lastElementChild.setAttribute("data-sort-method", "number");
+  headRow.lastElementChild?.setAttribute("data-sort-method", "number");
   head.append(headRow);
   table.append(head);
   const body = document.createElement("tbody");
@@ -76,7 +94,7 @@ function createCountTable(document, { caption, labelHeading, rows, labelOf }) {
   return table;
 }
 
-function renderVisitsBody(document, host, data) {
+function renderVisitsBody(document          , host             , data            )       {
   host.replaceChildren();
   if (!data.enabled) addText(document, host, "p", t("desk.visits.disabled"), "muted");
   const total = data.totals.reduce((sum, row) => sum + (Number(row.views) || 0), 0);
@@ -88,17 +106,17 @@ function renderVisitsBody(document, host, data) {
   host.append(
     createCountTable(document, {
       caption: t("desk.visits.byDay"), labelHeading: t("desk.visits.dayColumn"),
-      rows: data.totals, labelOf: (row) => row.day,
+      rows: data.totals, labelOf: (row) => row.day ?? "",
     }),
     createCountTable(document, {
       caption: t("desk.visits.topPages"), labelHeading: t("desk.visits.pageColumn"),
-      rows: data.routes, labelOf: (row) => row.route,
+      rows: data.routes, labelOf: (row) => row.route ?? "",
     }),
   );
   if (data.referrers.length) {
     host.append(createCountTable(document, {
       caption: t("desk.visits.topSites"), labelHeading: t("desk.visits.siteColumn"),
-      rows: data.referrers, labelOf: (row) => row.host,
+      rows: data.referrers, labelOf: (row) => row.host ?? "",
     }));
   } else {
     addText(document, host, "p", t("desk.visits.noSites"), "muted");
@@ -106,7 +124,7 @@ function renderVisitsBody(document, host, data) {
 }
 
 // The section: privacy note, a 7 / 30 day switch, then the tables.
-export function createVisitsPanel(data, document) {
+export function createVisitsPanel(data            , document          )              {
   const panel = document.createElement("div");
   panel.className = "visits-panel";
   addText(document, panel, "p", t("desk.visits.privacyNote", { days: data.retentionDays ?? 90 }), "muted");
@@ -124,7 +142,7 @@ export function createVisitsPanel(data, document) {
     button.setAttribute("aria-pressed", String(days === data.days));
     button.addEventListener("click", async () => {
       try {
-        const next = await api(visitsUrl(days));
+        const next = await api            (visitsUrl(days));
         for (const other of buttons) other.setAttribute("aria-pressed", String(other === button));
         renderVisitsBody(document, host, next);
       } catch (error) {
