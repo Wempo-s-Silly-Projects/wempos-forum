@@ -78,6 +78,7 @@ import { USER_FIELDS_MODULE } from "../user-fields.ts";
 import { WATCHED_WORDS_MODULE, WATCHED_WORDS_PATH, createWatchedWordsPanel } from "../desk/watched-words.ts";
 import { SIDEBAR_LINKS_MODULE, SIDEBAR_LINKS_PATH, createCommunityLinksPanel } from "../sidebar-links.ts";
 import { SHARED_DRAFTS_MODULE, SHARED_DRAFTS_PATH, createSharedDraftsPanel } from "../shared-drafts.ts";
+import { BULK_MODULE, MOVE_MODULE, SILENCE_MODULE, SILENCE_PATH, createBulkPanel, createMovePanel, createSilencePanel } from "../staff-tools.ts";
 import { planNoticeEdit } from "../post-notices.ts";
 
 // The signed-in staff member the desk renders for (session.user).
@@ -156,6 +157,10 @@ const DESK_SECTIONS: readonly DeskSection[] = [
   { slug: "sidebar-links", labelKey: "admin.section.sidebarLinks", module: SIDEBAR_LINKS_MODULE },
   // Shared drafts (Discourse A8): staff, only while the module is on.
   { slug: "shared-drafts", labelKey: "admin.section.sharedDrafts", module: SHARED_DRAFTS_MODULE },
+  // Silence, bulk hide, move reply (Discourse F2/A26/A10): staff, only while each module is on.
+  { slug: "silence", labelKey: "modules.label.silence", module: SILENCE_MODULE },
+  { slug: "bulk-actions", labelKey: "modules.label.bulkActions", module: BULK_MODULE },
+  { slug: "move-reply", labelKey: "modules.label.movePosts", module: MOVE_MODULE },
   // Customise text (site-texts, Discourse G2): owner only, only while it's on.
   { slug: "site-texts", labelKey: "admin.section.siteTexts", ownerOnly: true, module: SITE_TEXTS_MODULE },
   // "About me" fields (Discourse D7 user fields): owner only, only while it's on.
@@ -222,6 +227,21 @@ const DESK_BUILDERS: Record<string, DeskBuilder> = {
     ledeKey: "admin.lede.sharedDrafts",
     load: () => api(SHARED_DRAFTS_PATH),
     build: (data) => createSharedDraftsPanel(data, document, api),
+  }),
+  "silence": desk({
+    ledeKey: "modules.desc.silence",
+    load: () => api(SILENCE_PATH),
+    build: (data) => createSilencePanel(data, document, api),
+  }),
+  "bulk-actions": desk({
+    ledeKey: "modules.desc.bulkActions",
+    load: () => Promise.resolve(null),
+    build: () => createBulkPanel(document, api),
+  }),
+  "move-reply": desk({
+    ledeKey: "modules.desc.movePosts",
+    load: () => Promise.resolve(null),
+    build: () => createMovePanel(document, api),
   }),
   "site-texts": desk({
     ledeKey: "admin.lede.siteTexts",

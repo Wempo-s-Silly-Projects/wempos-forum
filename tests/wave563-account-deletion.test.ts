@@ -125,6 +125,9 @@ const SEEDS = {
   // The shared-drafts module (0121): alice wrote a draft (author goes NULL, the draft stays).
   // The user-api-keys module (0122): alice made a key (it goes with her account).
   api_keys: ({ a, t }) => [`INSERT INTO api_keys (user_id, name, token_hash, token_prefix, scopes, created_at) VALUES (?, 'k', '0000000000000000000000000000000000000000000000000000000000000000', 'abcdefgh', 'whoami', ?)`, [a, t]],
+  user_silences: ({ a, t }) => [`INSERT INTO user_silences (user_id, reason, created_by, created_at, expires_at) VALUES (?, 'r', ?, ?, ?)`, [a, a, t, t + 3600]],
+  mod_staff_events: ({ a, t }) => [`INSERT INTO mod_staff_events (actor_id, action, reason, created_at) VALUES (?, 'silence', 'r', ?)`, [a, t]],
+  whispers: ({ a, t }) => [`INSERT INTO whispers (root_id, author_id, body, created_at) VALUES ((SELECT id FROM posts LIMIT 1), ?, 'w', ?)`, [a, t]],
   shared_drafts: ({ a, t }) => [`INSERT INTO shared_drafts (author_id, body, board, created_at, updated_at) VALUES (?, 'draft', NULL, ?, ?)`, [a, t, t]],
   sidebar_links: ({ a, t }) => [`INSERT INTO sidebar_links (user_id, label, href, position, created_at) VALUES (?, 'mine', '/c/general', 1, ?)`, [a, t]],
   board_watches: ({ a, t }) => [`INSERT INTO board_watches (user_id, board, level, updated_at) VALUES (?, 'help', 'mute', ?)`, [a, t]],

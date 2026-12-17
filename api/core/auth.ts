@@ -396,8 +396,23 @@ export async function assertNoUnackedWarning(env: Pick<Env, "FORUM_DB">, userId:
   if (warning) throw new HttpError(403, WARNING_UNACKNOWLEDGED_MESSAGE);
 }
 
-// The publishing gate: not banned AND no unread warning.
+const SILENCE_MODULE_ID = "user-silence";
+
+/** The publishing gate's silence check. Throws 403 while a silence is active. */
+export async function assertNotSilenced(env: Pick<Env, "FORUM_DB">, userId: number | string): Promise<void> {
+  const row = await env.FORUM_DB.prepare(
+    "SELECT expires_at FROM user_silences WHERE user_id = ? AND revoked_at IS NULL AND expires_at > ? LIMIT 1",
+  ).bind(userId, nowSeconds()).first<{ expires_at: number }>();
+  if (!row) return;
+  // A lingering row means nothing while the module is off ("off, it doesn't exist").
+  if (!(await isModuleOn(env, SILENCE_MODULE_ID))) return;
+  const until = new Date(Number(row.expires_at) * 1000).toISOString().slice(0, 16).replace("T", " ") + " utc";
+  throw new HttpError(403, `you're silenced until ${until}. you can still read and react, but you can't post right now.`);
+}
+
+// The publishing gate: not banned, no unread warning, not silenced (F2).
 export async function assertCanPublish(env: Pick<Env, "FORUM_DB">, userId: number | string): Promise<void> {
   await assertNotBanned(env, userId);
   await assertNoUnackedWarning(env, userId);
+  await assertNotSilenced(env, userId);
 }

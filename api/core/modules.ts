@@ -360,6 +360,29 @@ export const MODULES: readonly ModuleEntry[] = Object.freeze([
     descriptionKey: "modules.desc.apiKeys", default: MODULE_OFF, client: true, optIn: true,
     paths: Object.freeze(["/api/api-keys", "/api/api-keys/", "/api/key/"]),
   }),
+  // Four staff tools that sit next to moderation v4 (migration 0123, all admin/owner
+  // only, all logged in the mod log's staff events): silence (can read, can't post),
+  // bulk hide by id, move one reply to another post, and staff-only whispers.
+  entry({
+    id: "user-silence", category: "spam", labelKey: "modules.label.silence",
+    descriptionKey: "modules.desc.silence", default: MODULE_OFF, client: true, optIn: true,
+    paths: Object.freeze(["/api/admin/silence", "/api/admin/silence/"]),
+  }),
+  entry({
+    id: "bulk-actions", category: "spam", labelKey: "modules.label.bulkActions",
+    descriptionKey: "modules.desc.bulkActions", default: MODULE_OFF, client: true, optIn: true,
+    paths: Object.freeze(["/api/admin/bulk-hide"]),
+  }),
+  entry({
+    id: "move-posts", category: "posting", labelKey: "modules.label.movePosts",
+    descriptionKey: "modules.desc.movePosts", default: MODULE_OFF, client: true, optIn: true,
+    paths: Object.freeze(["/api/admin/move-reply"]),
+  }),
+  entry({
+    id: "whispers", category: "posting", labelKey: "modules.label.whispers",
+    descriptionKey: "modules.desc.whispers", default: MODULE_OFF, client: true, optIn: true,
+    paths: Object.freeze(["/api/whispers", "/api/whispers/"]),
+  }),
   // Discourse's discourse-narrative-bot (C14), rebuilt WITHOUT a bot: a
   // getting-started checklist in Settings that ticks itself off from the
   // member's own activity (api/tutorial.ts, src/client/tutorial.ts). No

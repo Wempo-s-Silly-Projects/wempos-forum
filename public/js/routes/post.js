@@ -60,6 +60,7 @@ import { loadPostTimers } from "../post-timers.js";
 import { attachEmojiReactions } from "../emoji-reactions.js";
 import { attachSolvedControls } from "../solved.js";
 import { attachPolicyControls } from "../policy.js";
+import { attachWhispers } from "../staff-tools.js";
 import { attachWikiControls } from "../wiki-posts.js";
 import { attachBookmarkReminders } from "../bookmark-reminders.js";
 import { attachPostVotes } from "../post-votes.js";
@@ -227,6 +228,8 @@ async function renderPostRoute(route                 , context                  
   attachSolvedControls(rootCard, replyList?.children ?? [], document).catch(() => {});
   // Policy posts (C7, module discourse-policy): the accept box under the post.
   attachPolicyControls(rootCard, document).catch(() => {});
+  // Whispers (A7, module whispers): admins only, a note box under the root post.
+  attachWhispers(rootCard, viewer, document).catch(() => {});
   // Wiki posts (A6, module wiki-posts): chips, edit and make/stop wiki buttons.
   attachWikiControls([rootCard, ...(replyList?.children ?? [])], document).catch(() => {});
   attachBookmarkReminders([rootCard, ...(replyList?.children ?? [])], document).catch(() => {});
