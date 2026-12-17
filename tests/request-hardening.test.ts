@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Worker request hardening: safe JSON bodies, length-safe token compares,
 // Sec-Fetch-Site on writes, internal-path redirects, one Content-Type
 // parser, BOM/CRLF body normalisation, and the first-visit locale pick.
@@ -26,8 +25,8 @@ import { test, before } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import worker from "../worker.ts";
-import { makeEnv, TEST_RELAY_TOKEN } from "./helpers/d1.ts";
-import { ORIGIN, call, forgeSession, seedUser } from "./helpers/seed.ts";
+import { makeEnv, TEST_RELAY_TOKEN, type TestEnv } from "./helpers/d1.ts";
+import { ORIGIN, call, forgeSession, seedUser, type ForgedSession } from "./helpers/seed.ts";
 import { equalConstantTime } from "../api/core/crypto.ts";
 import { parseJsonSafely, parseContentType } from "../api/core/http.ts";
 import { normalizeBodyText } from "../api/core/text.ts";
@@ -35,9 +34,9 @@ import { safeInternalPath } from "#client/webmcp.js";
 import { detectLocale } from "#client/i18n.js";
 import { MAX_COMPOSER_BODY_CHARS } from "../api/posts-write.ts";
 
-let env;
-let session;
-let userId;
+let env: TestEnv;
+let session: ForgedSession;
+let userId: number;
 
 before(async () => {
   env = makeEnv();
@@ -46,7 +45,7 @@ before(async () => {
 });
 
 const freshSession = () => forgeSession(env.__sqlite, userId);
-const rawPost = (path, rawBody, headers = {}, s = session) =>
+const rawPost = (path: string, rawBody: unknown, headers: Record<string, string> = {}, s: ForgedSession = session) =>
   call(env, path, { method: "POST", session: s, body: rawBody, headers: { "Content-Type": "application/json", ...headers } });
 
 // ---- 1. JSON bodies --------------------------------------------------------
@@ -55,7 +54,7 @@ test("parseJsonSafely rejects __proto__ keys at any depth", () => {
   assert.throws(() => parseJsonSafely('{"__proto__":{"polluted":true}}'));
   assert.throws(() => parseJsonSafely('{"a":{"b":[{"__proto__":{"polluted":true}}]}}'));
   assert.throws(() => parseJsonSafely('{"a":{"constructor":{"prototype":{"polluted":true}}}}'));
-  assert.equal(({}).polluted, undefined);
+  assert.equal(({} as Record<string, unknown>).polluted, undefined);
 });
 
 test("parseJsonSafely parses ordinary JSON unchanged", () => {
@@ -64,11 +63,11 @@ test("parseJsonSafely parses ordinary JSON unchanged", () => {
 });
 
 test("a prototype-pollution body is refused 400 on a JSON route and stores nothing", async () => {
-  const count = () => env.__sqlite.prepare("SELECT COUNT(*) AS n FROM posts").get().n;
+  const count = () => env.__sqlite.prepare("SELECT COUNT(*) AS n FROM posts").get()?.n;
   const prior = count();
   const response = await rawPost("/api/posts", '{"body":"polluting","board":"general","__proto__":{"polluted":true}}');
   assert.equal(response.status, 400);
-  assert.equal(({}).polluted, undefined);
+  assert.equal(({} as Record<string, unknown>).polluted, undefined);
   assert.equal(count(), prior);
 });
 
@@ -83,9 +82,9 @@ test("MCP refuses a __proto__ JSON-RPC body as a parse error", async () => {
     body: '{"jsonrpc":"2.0","id":1,"method":"tools/list","__proto__":{"polluted":true}}',
     headers: { "Content-Type": "application/json" },
   });
-  const reply = await response.json();
+  const reply = (await response.json()) as { error?: { code: number } };
   assert.equal(reply.error && reply.error.code, -32700);
-  assert.equal(({}).polluted, undefined);
+  assert.equal(({} as Record<string, unknown>).polluted, undefined);
 });
 
 test("request-body routes no longer call a bare JSON.parse", () => {
@@ -116,13 +115,14 @@ test("equalConstantTime has no early return on a length mismatch", () => {
 });
 
 test("equalConstantTime uses crypto.subtle.timingSafeEqual on equal-length buffers when the platform has it", () => {
-  const subtle = globalThis.crypto.subtle;
+  const subtle = (globalThis as unknown as { crypto: { subtle: Record<string, unknown> } }).crypto.subtle;
   const original = subtle.timingSafeEqual;
-  const calls = [];
-  subtle.timingSafeEqual = (x, y) => {
+  type Buf = { byteLength: number; buffer?: ArrayBuffer; byteOffset?: number };
+  const calls: [number, number][] = [];
+  subtle.timingSafeEqual = (x: Buf, y: Buf) => {
     calls.push([x.byteLength, y.byteLength]);
-    const a = new Uint8Array(x.buffer ?? x, x.byteOffset ?? 0, x.byteLength);
-    const b = new Uint8Array(y.buffer ?? y, y.byteOffset ?? 0, y.byteLength);
+    const a = new Uint8Array(x.buffer ?? (x as unknown as ArrayBuffer), x.byteOffset ?? 0, x.byteLength);
+    const b = new Uint8Array(y.buffer ?? (y as unknown as ArrayBuffer), y.byteOffset ?? 0, y.byteLength);
     return a.every((value, index) => value === b[index]);
   };
   try {
@@ -162,7 +162,7 @@ test("Sec-Fetch-Site none does not bypass the Origin check", async () => {
     method: "POST",
     headers: { Cookie: s.cookie, "X-CSRF-Token": s.csrf, "Sec-Fetch-Site": "none", Origin: "https://evil.example" },
   });
-  const response = await worker.fetch(request, env, { waitUntil() {} });
+  const response = await worker.fetch(request, env, { waitUntil() {} } as unknown as ExecutionContext);
   assert.equal(response.status, 403);
 });
 
@@ -191,7 +191,7 @@ test("MCP (bearer/anonymous JSON-RPC) is unaffected by Sec-Fetch-Site", async ()
     headers: { "Content-Type": "application/json", "Sec-Fetch-Site": "cross-site" },
   });
   assert.equal(response.status, 200);
-  assert.ok(Array.isArray((await response.json()).result.tools));
+  assert.ok(Array.isArray(((await response.json()) as { result: { tools: unknown } }).result.tools));
 });
 
 // ---- 4. internal-path redirects -------------------------------------------
@@ -257,8 +257,8 @@ test("a CRLF post body is stored as LF and counted after normalisation", async (
   assert.ok(crlf.length > MAX_COMPOSER_BODY_CHARS);
   const response = await call(env, "/api/posts", { method: "POST", session: freshSession(), body: { body: crlf, board: "general" } });
   assert.equal(response.status, 201, await response.clone().text());
-  const { id } = await response.json();
-  const stored = env.__sqlite.prepare("SELECT body FROM posts WHERE id = ?").get(id).body;
+  const { id } = (await response.json()) as { id: number };
+  const stored = env.__sqlite.prepare("SELECT body FROM posts WHERE id = ?").get(id)?.body as string;
   assert.ok(!stored.includes("\r") && !stored.startsWith("\uFEFF"));
   assert.ok(stored.length <= MAX_COMPOSER_BODY_CHARS);
 });
@@ -273,10 +273,10 @@ test("chat and bio bodies are normalised before storage", async () => {
   const chat = await call(env, "/api/chat", { method: "POST", session: freshSession(), body: { body: "\uFEFFone\r\ntwo" } });
   assert.equal(chat.status, 201);
   const row = env.__sqlite.prepare("SELECT body FROM chat_messages ORDER BY id DESC LIMIT 1").get();
-  assert.equal(row.body, "one\ntwo");
+  assert.equal(row?.body, "one\ntwo");
   const bio = await call(env, "/api/me", { method: "PATCH", session: freshSession(), body: { bio: "\uFEFFhi\r\nthere" } });
   assert.equal(bio.status, 200, await bio.clone().text());
-  assert.equal(env.__sqlite.prepare("SELECT bio FROM users WHERE id = ?").get(userId).bio, "hi\nthere");
+  assert.equal(env.__sqlite.prepare("SELECT bio FROM users WHERE id = ?").get(userId)?.bio, "hi\nthere");
 });
 
 // ---- 7. first-visit locale ------------------------------------------------

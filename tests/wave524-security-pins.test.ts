@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 5.24 security review of v5.19.0..v5.23.0
 // (docs/security-reviews/2026-11-21-v5.20-v5.23.md).
 // S1: pronouns saved before a word joined the filter are masked on the
@@ -31,8 +30,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import worker from "../worker.ts";
-import { makeEnv } from "./helpers/d1.ts";
-import { call, forgeSession, now, seedUser, sha256 } from "./helpers/seed.ts";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
+import { call, forgeSession, now, seedUser, sha256, type ForgedSession } from "./helpers/seed.ts";
 import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
 import { totpAt } from "../api/core/totp.ts";
 import { issueTotpChallenge } from "../api/twofa.ts";
@@ -40,36 +39,39 @@ import { openTotpSecret } from "../api/core/totp-secret-box.ts";
 import { createPronouns } from "#client/profile-extras.js";
 import { paintSourceLink } from "#client/source-link.js";
 
-const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+const ctx = {} as unknown as ExecutionContext;
+const read = (path: string) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const PASSWORD = "correct horse battery";
 const REPO = "https://github.com/Wempo-s-Silly-Projects/wempos-forum";
 
-async function member(env, username = "alice") {
+async function member(env: TestEnv, username = "alice") {
   const id = await seedUser(env.__sqlite, { username, password: PASSWORD });
   return { id, session: forgeSession(env.__sqlite, id) };
 }
 
-const post = (env, path, session, body) => call(env, path, { method: "POST", session, body });
-const userRow = (env, id) =>
-  env.__sqlite.prepare("SELECT totp_enabled, totp_secret, totp_pending_secret FROM users WHERE id = ?").get(id);
-const algorithmOf = (env, id) =>
-  env.__sqlite.prepare("SELECT algorithm FROM totp_algorithms WHERE user_id = ?").get(id)?.algorithm;
+const post = (env: TestEnv, path: string, session: ForgedSession, body: unknown) => call(env, path, { method: "POST", session, body });
+const userRow = (env: TestEnv, id: number) =>
+  env.__sqlite.prepare("SELECT totp_enabled, totp_secret, totp_pending_secret FROM users WHERE id = ?").get(id) as {
+    totp_enabled: number; totp_secret: string | null; totp_pending_secret: string | null;
+  };
+const algorithmOf = (env: TestEnv, id: number) =>
+  (env.__sqlite.prepare("SELECT algorithm FROM totp_algorithms WHERE user_id = ?").get(id) as { algorithm: string } | undefined)?.algorithm;
 
 // Runs `sideEffect` right after the first() of the statement whose SQL starts
 // with `prefix` — a concurrent request committing between a handler's read
 // and its write.
-function afterRead(env, prefix, sideEffect) {
+function afterRead(env: TestEnv, prefix: string, sideEffect: () => void) {
   const realDb = env.FORUM_DB;
   const racing = Object.create(realDb);
   let fired = false;
-  racing.prepare = (sql) => {
+  racing.prepare = (sql: string) => {
     const statement = realDb.prepare(sql);
     if (fired || !sql.startsWith(prefix)) return statement;
     return {
-      bind: (...values) => {
+      bind: (...values: unknown[]) => {
         const bound = statement.bind(...values);
         return {
-          first: async (column) => {
+          first: async (column: string) => {
             const row = await bound.first(column);
             fired = true;
             sideEffect();
@@ -83,7 +85,7 @@ function afterRead(env, prefix, sideEffect) {
   return () => { env.FORUM_DB = realDb; };
 }
 
-async function loginStep(env, userId, code) {
+async function loginStep(env: TestEnv, userId: number, code: string) {
   const guestToken = "g".repeat(44);
   env.__sqlite.prepare(
     "INSERT OR IGNORE INTO sessions (token_hash, user_id, csrf_token, created_at, expires_at) VALUES (?, NULL, ?, ?, ?)",
@@ -104,7 +106,7 @@ test("S1: pronouns saved before a word joined the filter are masked on the profi
   assert.equal(saved.status, 200);
   env.__sqlite.prepare("INSERT INTO site_settings (key, value, updated_at) VALUES ('filtered_words', 'badword', ?)")
     .run(now());
-  const profile = await (await call(env, "/api/users/alice")).json();
+  const profile = (await (await call(env, "/api/users/alice")).json()) as { pronouns: string };
   assert.equal(typeof profile.pronouns, "string");
   assert.doesNotMatch(profile.pronouns, /badword/i);
   assert.match(profile.pronouns, /\/her$/);
@@ -115,8 +117,8 @@ test("S1: pronouns saved before a word joined the filter are masked on the profi
 test("pin: a confirm racing a re-run setup is refused and never promotes the old secret", async () => {
   const env = makeEnv();
   const alice = await member(env);
-  const first = await (await post(env, "/api/me/totp/setup", alice.session,
-    { currentPassword: PASSWORD, algorithm: "SHA256" })).json();
+  const first = (await (await post(env, "/api/me/totp/setup", alice.session,
+    { currentPassword: PASSWORD, algorithm: "SHA256" })).json()) as { secret: string };
   const code = await totpAt(first.secret, now(), 6, "SHA256");
   // Another tab re-runs setup (new secret, SHA1) right after confirm's read.
   const restore = afterRead(env, "SELECT u.totp_pending_secret", () => {
@@ -136,8 +138,8 @@ test("pin: a confirm racing a re-run setup is refused and never promotes the old
 test("pin: a setup racing a completed confirm cannot rewrite the live algorithm", async () => {
   const env = makeEnv();
   const alice = await member(env);
-  const first = await (await post(env, "/api/me/totp/setup", alice.session,
-    { currentPassword: PASSWORD, algorithm: "SHA256" })).json();
+  const first = (await (await post(env, "/api/me/totp/setup", alice.session,
+    { currentPassword: PASSWORD, algorithm: "SHA256" })).json()) as { secret: string };
   // A second setup (SHA1) passes its password/enabled read, then the first
   // tab's confirm commits before the second setup writes.
   const restore = afterRead(env, "SELECT totp_enabled, totp_secret, password_salt", () => {
@@ -159,7 +161,7 @@ test("pin: a setup racing a completed confirm cannot rewrite the live algorithm"
 test("pin: an algorithm in the setup body is refused while 2FA is on (409, row unchanged)", async () => {
   const env = makeEnv();
   const alice = await member(env);
-  const first = await (await post(env, "/api/me/totp/setup", alice.session, { currentPassword: PASSWORD })).json();
+  const first = (await (await post(env, "/api/me/totp/setup", alice.session, { currentPassword: PASSWORD })).json()) as { secret: string };
   await post(env, "/api/me/totp/confirm", alice.session, { code: await totpAt(first.secret, now(), 6) });
   const res = await post(env, "/api/me/totp/setup", alice.session, { currentPassword: PASSWORD, algorithm: "SHA256" });
   assert.equal(res.status, 409);
@@ -171,8 +173,8 @@ test("pin: an algorithm in the setup body is refused while 2FA is on (409, row u
 test("pin: Download my data carries no TOTP secret, pending secret or backup-code hash", async () => {
   const env = makeEnv();
   const alice = await member(env);
-  const first = await (await post(env, "/api/me/totp/setup", alice.session,
-    { currentPassword: PASSWORD, algorithm: "SHA256" })).json();
+  const first = (await (await post(env, "/api/me/totp/setup", alice.session,
+    { currentPassword: PASSWORD, algorithm: "SHA256" })).json()) as { secret: string };
   await post(env, "/api/me/totp/confirm", alice.session, { code: await totpAt(first.secret, now(), 6, "SHA256") });
   env.__sqlite.prepare("UPDATE users SET totp_pending_secret = 'PENDINGSECRETPENDINGSECRET234567' WHERE id = ?")
     .run(alice.id);
@@ -182,7 +184,7 @@ test("pin: Download my data carries no TOTP secret, pending secret or backup-cod
   assert.equal(JSON.parse(text).settings.twoFactorAlgorithm, "SHA256");
   assert.ok(!text.includes(first.secret));
   assert.ok(!text.includes("PENDINGSECRETPENDINGSECRET234567"));
-  for (const hash of hashes) assert.ok(!text.includes(hash));
+  for (const hash of hashes) assert.ok(!text.includes(String(hash)));
   assert.doesNotMatch(text, /"[^"]*secret[^"]*"\s*:/i);
 });
 
@@ -194,13 +196,13 @@ test("pin: a pronouns XSS string is refused by the route; a stored one renders a
   const attack = "<img src=x onerror=alert(1)>";
   const res = await call(env, "/api/me/pronouns", { method: "PUT", body: { pronouns: attack }, session: alice.session });
   assert.equal(res.status, 400);
-  assert.equal((await res.json()).code, "pronouns_invalid");
+  assert.equal(((await res.json()) as { code: string }).code, "pronouns_invalid");
   // A row written around the route (the table only checks length) is still
   // served as a JSON string and painted with textContent.
   const stored = "<svg onload=alert(1)>";
   env.__sqlite.prepare("INSERT INTO profile_pronouns (user_id, pronouns, updated_at) VALUES (?, ?, ?)")
     .run(alice.id, stored, now());
-  const profile = await (await call(env, "/api/users/alice")).json();
+  const profile = (await (await call(env, "/api/users/alice")).json()) as { pronouns: string };
   assert.equal(profile.pronouns, stored);
   const span = createPronouns(makeFakeDocument(), profile.pronouns);
   assert.equal(span.textContent, stored);
@@ -209,7 +211,7 @@ test("pin: a pronouns XSS string is refused by the route; a stored one renders a
 
 // ---- SOURCE_URL: server stamp → client href -----------------------------------
 
-function footerWithMeta(content) {
+function footerWithMeta(content: string) {
   const root = new FakeNode("html");
   const meta = new FakeNode("meta");
   meta.setAttribute("name", "source-url");
@@ -219,13 +221,13 @@ function footerWithMeta(content) {
   link.setAttribute("data-source-link", "");
   link.setAttribute("href", REPO);
   root.appendChild(link);
-  return { doc: makeFakeDocument({ querySelector: (selector) => root.querySelector(selector) }), link };
+  return { doc: makeFakeDocument({ querySelector: (selector: string) => root.querySelector(selector) }), link };
 }
 
 test("pin: a javascript: or http: SOURCE_URL never becomes the footer href", async () => {
   for (const bad of ["javascript:alert(1)", "http://git.example.org/me/forum", "JaVaScRiPt:alert(1)"]) {
     const request = new Request("https://wempos-forum.com/", { headers: { Accept: "text/html" } });
-    const html = await (await worker.fetch(request, makeEnv({ SOURCE_URL: bad, COMMIT_SHA: "abc1234" }), {})).text();
+    const html = await (await worker.fetch(request, makeEnv({ SOURCE_URL: bad, COMMIT_SHA: "abc1234" }), ctx)).text();
     const meta = /<meta name="source-url" content="([^"]*)">/.exec(html)?.[1];
     assert.equal(meta, REPO + "/tree/abc1234", bad);
     // Even a forged meta carrying the bad value is refused by the client.
@@ -237,7 +239,7 @@ test("pin: a javascript: or http: SOURCE_URL never becomes the footer href", asy
 
 // ---- print keeps the AGPL §13 source link -------------------------------------
 
-function printBlock(css) {
+function printBlock(css: string) {
   const open = css.indexOf("{", css.search(/@media\s+print\b/));
   let depth = 0;
   for (let index = open; index < css.length; index += 1) {
@@ -253,7 +255,7 @@ test("pin: no print rule display:none's the footer, its paragraph, links or the 
   const block = printBlock(css);
   assert.notEqual(block, "");
   const guarded = /^(footer|\.site-footer|\.site-footer p|a|\[data-source-link\]|\.site-footer \[data-source-link\]|\*)$/;
-  for (const [, selectorText, body] of block.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+  for (const [, selectorText = "", body = ""] of block.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
     if (!/display\s*:\s*none/.test(body)) continue;
     for (const selector of selectorText.split(",").map((part) => part.trim())) {
       assert.doesNotMatch(selector, guarded, selector + " hides the source link in print");
@@ -269,7 +271,7 @@ test("pin: new CI workflows are read-only, never pull_request_target, every acti
     assert.match(yml, /^permissions:\s*\n\s+contents:\s*read\s*$/m, file + " permissions");
     assert.doesNotMatch(yml, /:\s*write\b/, file + " grants a write scope");
     assert.doesNotMatch(yml, /pull_request_target/, file);
-    for (const [, ref] of yml.matchAll(/uses:\s*(\S+)/g)) {
+    for (const [, ref = ""] of yml.matchAll(/uses:\s*(\S+)/g)) {
       assert.match(ref, /@[0-9a-f]{40}$/, file + ": " + ref);
     }
   }

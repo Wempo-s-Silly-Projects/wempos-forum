@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 5.26 F2: a thin reading progress bar on thread pages. Width tracks
 // scroll progress through the thread content (0-100%), updated once per
 // animation frame from passive scroll/resize listeners; hidden when the
@@ -31,32 +30,33 @@ import {
   PROGRESS_CLASS, PROGRESS_STILL_CLASS,
   readingProgress, startReadingProgress, stopReadingProgress,
 } from "#client/reading-progress.js";
-import { FakeNode, makeFakeDocument, countByClass } from "./helpers/fake-dom.ts";
+import { asFake, FakeNode, makeFakeDocument, countByClass, toDom, type FakeDocument } from "./helpers/fake-dom.ts";
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+type Fn = (...args: unknown[]) => void;
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
 // A window that records listeners (with options) and frame requests.
-function fakeWindow({ innerHeight = 1000, reduced = false } = {}) {
-  const listeners = {};
-  const frames = new Map();
-  const cancelled = [];
+function fakeWindow({ innerHeight = 1000, reduced = false }: { innerHeight?: number; reduced?: boolean } = {}) {
+  const listeners: Record<string, { fn: Fn; options?: { passive?: boolean } | undefined }[]> = {};
+  const frames = new Map<number, Fn>();
+  const cancelled: number[] = [];
   let nextFrame = 1;
   return {
     innerHeight,
     listeners,
     frames,
     cancelled,
-    matchMedia: (query) => ({ matches: reduced && query.includes("reduce") }),
-    addEventListener(type, fn, options) { (listeners[type] ??= []).push({ fn, options }); },
-    removeEventListener(type, fn) { listeners[type] = (listeners[type] ?? []).filter((entry) => entry.fn !== fn); },
-    requestAnimationFrame(fn) { const id = nextFrame++; frames.set(id, fn); return id; },
-    cancelAnimationFrame(id) { cancelled.push(id); frames.delete(id); },
-    fire(type) { for (const { fn } of listeners[type] ?? []) fn({}); },
+    matchMedia: (query: string) => ({ matches: reduced && query.includes("reduce") }),
+    addEventListener(type: string, fn: Fn, options?: { passive?: boolean } | undefined) { (listeners[type] ??= []).push({ fn, options }); },
+    removeEventListener(type: string, fn: Fn) { listeners[type] = (listeners[type] ?? []).filter((entry) => entry.fn !== fn); },
+    requestAnimationFrame(fn: Fn) { const id = nextFrame++; frames.set(id, fn); return id; },
+    cancelAnimationFrame(id: number) { cancelled.push(id); frames.delete(id); },
+    fire(type: string) { for (const { fn } of listeners[type] ?? []) fn({}); },
     runFrames() { const pending = [...frames.values()]; frames.clear(); for (const fn of pending) fn(); },
   };
 }
 
-function setup(rect, windowOptions) {
+function setup(rect: { top: number; height: number }, windowOptions: { innerHeight?: number; reduced?: boolean } = {}) {
   const doc = makeFakeDocument({ body: new FakeNode("body") });
   const win = fakeWindow(windowOptions);
   const content = new FakeNode("main");
@@ -65,7 +65,7 @@ function setup(rect, windowOptions) {
   return { doc, win, content };
 }
 
-const bar = (doc) => doc.body.querySelector("div." + PROGRESS_CLASS);
+const bar = (doc: FakeDocument) => asFake(doc.body).querySelector("div." + PROGRESS_CLASS);
 
 test("readingProgress: 0 at the top, 50 halfway, 100 at the end, clamped; null when content fits", () => {
   assert.equal(readingProgress({ top: 0, height: 2000 }, 1000), 0);
@@ -80,7 +80,7 @@ test("readingProgress: 0 at the top, 50 halfway, 100 at the end, clamped; null w
 
 test("startReadingProgress: aria-hidden bar in body, passive scroll+resize, one frame per burst", () => {
   const { doc, win, content } = setup({ top: 0, height: 3000 });
-  startReadingProgress(doc, win, content);
+  startReadingProgress(toDom(doc), toDom(win), toDom(content));
   try {
     const node = bar(doc);
     assert.ok(node, "bar appended to body");
@@ -89,8 +89,8 @@ test("startReadingProgress: aria-hidden bar in body, passive scroll+resize, one 
     assert.equal(node.hidden, false);
     assert.equal(node.style.width, "0%");
     for (const type of ["scroll", "resize"]) {
-      assert.equal(win.listeners[type].length, 1, type);
-      assert.equal(win.listeners[type][0].options?.passive, true, type + " passive");
+      assert.equal(win.listeners[type]?.length, 1, type);
+      assert.equal(win.listeners[type]?.[0]?.options?.passive, true, type + " passive");
     }
     content.rect = { top: -1000, height: 3000 };
     win.fire("scroll");
@@ -106,13 +106,13 @@ test("startReadingProgress: aria-hidden bar in body, passive scroll+resize, one 
 
 test("startReadingProgress: hidden while the content fits the viewport, shown once it grows", () => {
   const { doc, win, content } = setup({ top: 0, height: 600 });
-  startReadingProgress(doc, win, content);
+  startReadingProgress(toDom(doc), toDom(win), toDom(content));
   try {
-    assert.equal(bar(doc).hidden, true);
+    assert.equal(bar(doc)?.hidden, true);
     content.rect = { top: 0, height: 4000 };
     win.fire("resize");
     win.runFrames();
-    assert.equal(bar(doc).hidden, false);
+    assert.equal(bar(doc)?.hidden, false);
   } finally {
     stopReadingProgress();
   }
@@ -120,25 +120,25 @@ test("startReadingProgress: hidden while the content fits the viewport, shown on
 
 test("stopReadingProgress removes the bar, both listeners and any pending frame", () => {
   const { doc, win, content } = setup({ top: 0, height: 3000 });
-  startReadingProgress(doc, win, content);
+  startReadingProgress(toDom(doc), toDom(win), toDom(content));
   win.fire("scroll");
   assert.equal(win.frames.size, 1);
   stopReadingProgress();
   assert.equal(bar(doc), null);
-  assert.equal(win.listeners.scroll.length, 0);
-  assert.equal(win.listeners.resize.length, 0);
+  assert.equal(win.listeners.scroll?.length, 0);
+  assert.equal(win.listeners.resize?.length, 0);
   assert.equal(win.cancelled.length, 1, "pending frame cancelled");
   stopReadingProgress(); // a second stop is a no-op
 });
 
 test("starting again (a re-render) never stacks bars or listeners", () => {
   const { doc, win, content } = setup({ top: 0, height: 3000 });
-  startReadingProgress(doc, win, content);
-  startReadingProgress(doc, win, content);
+  startReadingProgress(toDom(doc), toDom(win), toDom(content));
+  startReadingProgress(toDom(doc), toDom(win), toDom(content));
   try {
-    assert.equal(countByClass(doc.body, PROGRESS_CLASS), 1);
-    assert.equal(win.listeners.scroll.length, 1);
-    assert.equal(win.listeners.resize.length, 1);
+    assert.equal(countByClass(asFake(doc.body), PROGRESS_CLASS), 1);
+    assert.equal(win.listeners.scroll?.length, 1);
+    assert.equal(win.listeners.resize?.length, 1);
   } finally {
     stopReadingProgress();
   }
@@ -146,12 +146,12 @@ test("starting again (a re-render) never stacks bars or listeners", () => {
 
 test("reduced motion adds the still class (no width transition)", () => {
   const still = setup({ top: 0, height: 3000 }, { reduced: true });
-  startReadingProgress(still.doc, still.win, still.content);
-  assert.ok(bar(still.doc).classList.contains(PROGRESS_STILL_CLASS));
+  startReadingProgress(toDom(still.doc), toDom(still.win), toDom(still.content));
+  assert.ok(bar(still.doc)?.classList.contains(PROGRESS_STILL_CLASS));
   stopReadingProgress();
   const moving = setup({ top: 0, height: 3000 });
-  startReadingProgress(moving.doc, moving.win, moving.content);
-  assert.equal(bar(moving.doc).classList.contains(PROGRESS_STILL_CLASS), false);
+  startReadingProgress(toDom(moving.doc), toDom(moving.win), toDom(moving.content));
+  assert.equal(bar(moving.doc)?.classList.contains(PROGRESS_STILL_CLASS), false);
   stopReadingProgress();
 });
 

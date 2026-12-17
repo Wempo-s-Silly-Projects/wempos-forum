@@ -1,8 +1,6 @@
 [
   "tests/accounts-v2.test.ts",
   "tests/admin-auto-approve.test.ts",
-  "tests/ai-mention-replies.test.ts",
-  "tests/anubis.test.ts",
   "tests/batch-c-rendering.test.ts",
   "tests/batch-h-composer-input.test.ts",
   "tests/batch-m-fun.test.ts",
@@ -35,7 +33,6 @@
   "tests/published-pages.test.ts",
   "tests/quote-card.test.ts",
   "tests/relay.test.ts",
-  "tests/request-hardening.test.ts",
   "tests/saturday-fools.test.ts",
   "tests/search-module.test.ts",
   "tests/site-settings.test.ts",
@@ -61,8 +58,6 @@
   "tests/wave516-security-pins.test.ts",
   "tests/wave518-automod.test.ts",
   "tests/wave520-totp-sha256.test.ts",
-  "tests/wave524-security-pins.test.ts",
-  "tests/wave526-reading-progress.test.ts",
   "tests/wave527-reading-comfort.test.ts",
   "tests/wave530-analytics.test.ts",
   "tests/wave531-seo-head.test.ts",
@@ -94,6 +89,5 @@
   "tests/wave595-icons-more-menu.test.ts",
   "tests/wave9.test.ts",
   "tests/wavek-service-worker.test.ts",
-  "tests/wemposclaude.test.ts",
-  "tests/wiki-posts.test.ts"
+  "tests/wemposclaude.test.ts"
 ]

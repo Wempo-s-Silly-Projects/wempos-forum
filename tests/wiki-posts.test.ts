@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wiki posts (Discourse-parity A6, module wiki-posts): api/wiki-posts.ts, the
 // wiki branch of PATCH /api/posts/:id (api/posts-write.ts) and the post-page
 // controls in public/js/wiki-posts.js.
@@ -27,24 +26,27 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { makeEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedPost, seedUser } from "./helpers/seed.ts";
+import type { TestEnv } from "./helpers/d1.ts";
 import { makeFakeDocument } from "./helpers/fake-dom.ts";
 import { MAX_WIKI_LIST, wikiKey } from "../api/wiki-posts.ts";
 import { attachWikiControls } from "#client/wiki-posts.js";
 
+type Person = Awaited<ReturnType<typeof person>>;
 let counter = 0;
-async function person(env, role = "member") {
+async function person(env: TestEnv, role = "member") {
   counter += 1;
   const id = await seedUser(env.__sqlite, { username: "wk" + role.slice(0, 3) + counter, role });
   return { id, session: forgeSession(env.__sqlite, id) };
 }
 const ROUTE = "/api/wiki-posts";
-const makeWiki = (env, who, post) => call(env, `${ROUTE}?post=${post}`, { method: "PUT", session: who.session });
-const unWiki = (env, who, post) => call(env, `${ROUTE}?post=${post}`, { method: "DELETE", session: who.session });
-const list = async (env, who, ids) => (await call(env, `${ROUTE}?posts=${ids.join(",")}`, who ? { session: who.session } : {})).json();
-const edit = (env, who, post, body) => call(env, `/api/posts/${post}`, { method: "PATCH", session: who.session, body: { body } });
-const setting = (env, admin, key, value) => call(env, "/api/admin/settings", { method: "PUT", session: admin.session, body: { key, value } });
-const bodyOf = (env, post) => ({ ...env.__sqlite.prepare("SELECT body, author_id FROM posts WHERE id = ?").get(post) });
-const history = (env, post) => env.__sqlite.prepare("SELECT editor_id FROM post_edits WHERE post_id = ?").all(post).map((row) => row.editor_id);
+const makeWiki = (env: TestEnv, who: Person, post: number) => call(env, `${ROUTE}?post=${post}`, { method: "PUT", session: who.session });
+const unWiki = (env: TestEnv, who: Person, post: number) => call(env, `${ROUTE}?post=${post}`, { method: "DELETE", session: who.session });
+const list = async (env: TestEnv, who: Person | null, ids: number[]) =>
+  (await call(env, `${ROUTE}?posts=${ids.join(",")}`, who ? { session: who.session } : {})).json() as Promise<{ wiki: number[]; canEdit: number[]; canToggle: number[] }>;
+const edit = (env: TestEnv, who: Person, post: number, body: unknown) => call(env, `/api/posts/${post}`, { method: "PATCH", session: who.session, body: { body } });
+const setting = (env: TestEnv, admin: Person, key: string, value: unknown) => call(env, "/api/admin/settings", { method: "PUT", session: admin.session, body: { key, value } });
+const bodyOf = (env: TestEnv, post: number) => ({ ...env.__sqlite.prepare("SELECT body, author_id FROM posts WHERE id = ?").get(post) });
+const history = (env: TestEnv, post: number) => env.__sqlite.prepare("SELECT editor_id FROM post_edits WHERE post_id = ?").all(post).map((row) => (row as { editor_id: number }).editor_id);
 
 async function setup({ on = true } = {}) {
   const env = makeEnv({ CAPTCHA: "off" });
@@ -135,10 +137,10 @@ test("list limits and bad input", async () => {
   assert.ok([401, 403].includes((await call(env, `${ROUTE}?post=1`, { method: "PUT" })).status), "guests can't toggle");
 });
 
-const docWith = (on) => makeFakeDocument({
-  querySelector: (selector) => (selector === 'meta[name="site-modules-on"]' && on ? { getAttribute: () => "other, wiki-posts" } : null),
+const docWith = (on: boolean) => makeFakeDocument({
+  querySelector: (selector: string) => (selector === 'meta[name="site-modules-on"]' && on ? { getAttribute: () => "other, wiki-posts" } : null),
 });
-function card(doc, id) {
+function card(doc: ReturnType<typeof makeFakeDocument>, id: number) {
   const node = doc.createElement("article");
   node.dataset.postId = String(id);
   const header = doc.createElement("div");
@@ -153,9 +155,9 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 test("client: chip, edit button and toggle; the toggle saves then re-reads", async () => {
   const doc = docWith(true);
   const [a, b, c] = [card(doc, 1), card(doc, 2), card(doc, 3)];
-  const calls = [];
+  const calls: [string, string][] = [];
   let wiki = [1];
-  const request = async (path, options = {}) => {
+  const request = async (path: string, options: { method?: string } = {}) => {
     calls.push([path, options.method ?? "GET"]);
     if (options.method === "PUT") wiki = [...wiki, 2];
     return { wiki, canEdit: wiki, canToggle: [2] };
@@ -164,17 +166,18 @@ test("client: chip, edit button and toggle; the toggle saves then re-reads", asy
   assert.deepEqual(calls, [["/api/wiki-posts?posts=1,2,3", "GET"]]);
   assert.ok(a.querySelector(".wiki-badge"));
   const editButton = a.querySelector(".wiki-edit");
-  assert.equal(editButton.dataset.action, "edit-post");
-  assert.equal(editButton.dataset.postId, "1");
+  assert.equal(editButton?.dataset.action, "edit-post");
+  assert.equal(editButton?.dataset.postId, "1");
   assert.equal(b.querySelector(".wiki-badge"), null);
   assert.equal(c.querySelector(".wiki-toggle"), null);
-  b.querySelector(".wiki-toggle").listeners.click[0]();
+  const toggle = b.querySelector(".wiki-toggle") ?? assert.fail("toggle");
+  (toggle.listeners.click?.[0] ?? assert.fail("click handler"))({ preventDefault() {} });
   await tick();
   await tick();
   assert.deepEqual(calls.slice(1), [["/api/wiki-posts?post=2", "PUT"], ["/api/wiki-posts?posts=2", "GET"]]);
   assert.equal(b.querySelectorAll(".wiki-badge").length, 1);
   assert.equal(b.querySelectorAll(".wiki-toggle").length, 1, "repaint replaces, never duplicates");
-  assert.ok(b.wikiStatus.textContent.length > 0);
+  assert.ok((b.wikiStatus as { textContent: string }).textContent.length > 0);
 });
 
 test("client: off or no cards means no read", async () => {
