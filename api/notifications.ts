@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Notification routes and the insert-batch pieces Task 5 spreads into the
 // reply-insert transaction. Notification rows live in D1 (see
 // migrations/0002_forum_v2.sql) and are recipient-only data throughout.
@@ -49,7 +48,7 @@ const MAX_PREFS_ENTRIES = NOTIFICATION_KINDS.length * 4;
 // "The recipient muted this kind", for an INSERT…SELECT's WHERE. The kind is
 // an allowlist literal (never user text) so the predicate binds nothing;
 // `recipientExpr` is a column or a "?" the caller binds itself. One PK probe.
-export function mutedKindSql(recipientExpr, kind) {
+export function mutedKindSql(recipientExpr: string, kind: string): string {
   if (!NOTIFICATION_KINDS.includes(kind)) throw new Error("Unknown notification kind: " + kind);
   return "EXISTS (SELECT 1 FROM notification_prefs np WHERE np.user_id = " + recipientExpr +
     " AND instr(',' || np.muted || ',', '," + kind + ",') > 0)";
@@ -63,7 +62,7 @@ export function mutedKindSql(recipientExpr, kind) {
 // arguments are columns or a "?" the caller binds itself, each used ONCE, so
 // the predicate adds no binds of its own. Label-only rows (reply_id NULL:
 // chat mentions, invite joins, appeals) match no post and never mute.
-export function mutedThreadSql(recipientExpr, postExpr) {
+export function mutedThreadSql(recipientExpr: string, postExpr: string): string {
   return "EXISTS (SELECT 1 FROM posts mt_p LEFT JOIN posts mt_parent ON mt_parent.id = mt_p.parent_id " +
     "JOIN thread_mutes tm ON tm.user_id = " + recipientExpr +
     " AND tm.post_id = COALESCE(mt_parent.parent_id, mt_parent.id, mt_p.id) WHERE mt_p.id = " + postExpr + ")";
@@ -82,7 +81,7 @@ export function mutedThreadSql(recipientExpr, postExpr) {
 // v5.40.0: plus the recipient's mute for the path's kind, bound once more at
 // the end. v5.46.0: plus the recipient's thread mute (recipient, reply id),
 // bound after it — 9 binds unlabelled, 10 labelled, fixed per statement.
-const insertNotificationSql = (kind, withLabel) =>
+const insertNotificationSql = (kind: string, withLabel: boolean): string =>
   "INSERT INTO notifications (user_id, target_post_id, reply_id, created_at" + (withLabel ? ", label" : "") + ") " +
     "SELECT ?, ?, ?, ?" + (withLabel ? ", ?" : "") + " WHERE NOT EXISTS (" +
     "SELECT 1 FROM notifications WHERE user_id = ? AND reply_id = ? LIMIT 1) AND NOT " + mutedKindSql("?", kind) +
@@ -91,11 +90,13 @@ const insertNotificationSql = (kind, withLabel) =>
 // The labelled variant (fix round C): the only fan-out source that
 // self-describes is the mention scan — "You were mentioned by <username>".
 // Everything else inserts with no label (NULL) and keeps the generic copy.
-const INSERT_SQL_BY_KIND = Object.freeze(Object.fromEntries(NOTIFICATION_KINDS.map((kind) =>
+type InsertSql = { readonly plain: string; readonly labelled: string };
+const INSERT_SQL_BY_KIND: Readonly<Record<string, InsertSql>> = Object.freeze(Object.fromEntries(NOTIFICATION_KINDS.map((kind) =>
   [kind, Object.freeze({ plain: insertNotificationSql(kind, false), labelled: insertNotificationSql(kind, true) })])));
-const insertSqlFor = (kind) => {
-  if (!Object.hasOwn(INSERT_SQL_BY_KIND, kind)) throw new Error("Unknown notification kind: " + kind);
-  return INSERT_SQL_BY_KIND[kind];
+const insertSqlFor = (kind: string): InsertSql => {
+  const sql = Object.hasOwn(INSERT_SQL_BY_KIND, kind) ? INSERT_SQL_BY_KIND[kind] : undefined;
+  if (!sql) throw new Error("Unknown notification kind: " + kind);
+  return sql;
 };
 
 const PRUNE_NOTIFICATIONS_SQL =
@@ -124,15 +125,15 @@ const NOTIFICATION_SELECT =
 // filter adds no binds.
 const CHAT_MENTION_PREFIX = "You were mentioned by ";
 const CHAT_MENTION_SUFFIX = " in chat";
-export const chatMentionLabel = (username) => CHAT_MENTION_PREFIX + username + CHAT_MENTION_SUFFIX;
+export const chatMentionLabel = (username: string): string => CHAT_MENTION_PREFIX + username + CHAT_MENTION_SUFFIX;
 // Wave 5.34: the invite-join row ("Your friend X joined using your invite
 // link") names the new member the same way and drops under the same rule.
 const INVITE_JOIN_PREFIX = "Your friend ";
 const INVITE_JOIN_SUFFIX = " joined using your invite link";
-export const inviteJoinLabel = (username) => INVITE_JOIN_PREFIX + username + INVITE_JOIN_SUFFIX;
+export const inviteJoinLabel = (username: string): string => INVITE_JOIN_PREFIX + username + INVITE_JOIN_SUFFIX;
 // A label-only row that names its actor between `prefix` and `suffix` hides
 // while that actor is actively banned or block-paired with the recipient.
-const labelActorHiddenSql = (prefix, suffix) =>
+const labelActorHiddenSql = (prefix: string, suffix: string): string =>
   "(n.label LIKE '" + prefix + "%" + suffix + "' AND EXISTS (SELECT 1 FROM users au " +
   "WHERE au.username_key = lower(substr(n.label, " + (prefix.length + 1) + ", length(n.label) - " +
   (prefix.length + suffix.length) + ")) AND (" + ACTIVE_BAN_SQL("au.id") +
@@ -147,10 +148,10 @@ const NOTIFICATION_SELECT_FILTERED =
     "(SELECT body FROM posts WHERE id = n.reply_id) AS reply_body " +
   "FROM notifications n WHERE n.user_id = ? AND " + MEMBER_ROW_FILTER +
   " ORDER BY n.id DESC LIMIT " + NOTIFICATIONS_PER_USER;
-const memberBinds = (userId) => [userId, ...Array(VIEWABLE_POST_BINDS).fill(userId)];
-const isStaffRole = (role) => role === "owner" || role === "admin";
+const memberBinds = (userId: unknown): unknown[] => [userId, ...Array(VIEWABLE_POST_BINDS).fill(userId)];
+const isStaffRole = (role: unknown): boolean => role === "owner" || role === "admin";
 
-function publicNotification(row) {
+function publicNotification(row: Readonly<Record<string, unknown>>) {
   const hasTarget = row.target_post_id !== null && row.target_post_id !== undefined;
   return {
     id: Number(row.id),
@@ -169,7 +170,9 @@ function publicNotification(row) {
   };
 }
 
-function notificationBatchStatements(db, recipientId, replyAuthorId, targetPostId, replyId, now) {
+function notificationBatchStatements(
+  db: D1Database, recipientId: unknown, replyAuthorId: unknown, targetPostId: unknown, replyId: unknown, now: unknown,
+): D1PreparedStatement[] {
   if (recipientId === null || Number(recipientId) === Number(replyAuthorId)) return [];
   return [
     db.prepare(insertSqlFor("reply").plain)
@@ -200,8 +203,8 @@ export function fanOutStatements(
   // muted it (an unknown kind is a caller bug and throws).
   const sqlForKind = insertSqlFor(kind);
   const insertSql = hasLabel ? sqlForKind.labelled : sqlForKind.plain;
-  const statements = [];
-  const seen = new Set();
+  const statements: D1PreparedStatement[] = [];
+  const seen = new Set<number>();
   for (const rawId of recipientIds || []) {
     const recipientId = Number(rawId);
     if (!Number.isSafeInteger(recipientId) || recipientId < 1 || seen.has(recipientId)) continue;
@@ -240,14 +243,14 @@ function notifyStatement(db: D1Database, userId: number, label: string, kind: st
 
 // Stored list -> allowlist order, unknown entries dropped (a kind retired in
 // a later version simply stops counting).
-const parseMuted = (stored) => {
+const parseMuted = (stored: unknown): string[] => {
   const entries = new Set(String(stored ?? "").split(","));
   return NOTIFICATION_KINDS.filter((kind) => entries.has(kind));
 };
 
 // PUT body -> the validated list, or a 400. Strict: an array of exact
 // allowlist strings (case and whitespace count), bounded length.
-function validMuted(body) {
+function validMuted(body: Readonly<Record<string, unknown>> | null | undefined): string[] {
   const muted = body?.muted;
   if (!Array.isArray(muted) || muted.length > MAX_PREFS_ENTRIES) {
     throw new HttpError(400, "send the list of notification kinds to mute.");
@@ -260,7 +263,7 @@ function validMuted(body) {
   return NOTIFICATION_KINDS.filter((kind) => muted.includes(kind));
 }
 
-async function readPrefs(env, userId) {
+async function readPrefs(env: Env, userId: unknown) {
   const row = await env.FORUM_DB.prepare("SELECT muted FROM notification_prefs WHERE user_id = ? LIMIT 1")
     .bind(userId).first();
   return { kinds: [...NOTIFICATION_KINDS], muted: parseMuted(row?.muted) };
@@ -268,7 +271,7 @@ async function readPrefs(env, userId) {
 
 // GET/PUT /api/me/notification-prefs: own row only. Writes are signed in +
 // CSRF (requireUser), not banned, and on the write rate limit tier.
-async function handleNotificationPrefsRoute(request, env, method) {
+async function handleNotificationPrefsRoute(request: Request, env: Env, method: string) {
   if (method === "GET") {
     const user = await requireSignedInRead(request, env);
     return json(await readPrefs(env, Number(user.user.id)));
@@ -300,7 +303,7 @@ async function unreadCount(env: Env, userId: unknown, role: string | null = null
   return row ? Number(row.unread) : 0;
 }
 
-async function handleNotificationsRoute(request, env, url, path, method) {
+async function handleNotificationsRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   const db = env.FORUM_DB;
 
   if (path === "/api/me/notification-prefs") return handleNotificationPrefsRoute(request, env, method);
@@ -359,7 +362,7 @@ async function handleNotificationsRoute(request, env, url, path, method) {
   return null;
 }
 
-async function handleNotificationsRoutes(request, env, url, path, method) {
+async function handleNotificationsRoutes(request: Request, env: Env, url: URL, path: string, method: string) {
   return await handleNotificationsRoute(request, env, url, path, method);
 }
 
