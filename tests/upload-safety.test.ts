@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Upload safety + speed pipeline. Client: magic-byte type check before any
 // upload, metadata strip + downscale through the vendored
 // browser-image-compression (never for GIFs or animated PNG/WebP, which stay
@@ -43,27 +42,28 @@ import { makeEnv } from "./helpers/d1.ts";
 import { seedPost, seedUser } from "./helpers/seed.ts";
 
 const ROOT = new URL("../", import.meta.url);
-const read = (path) => readFileSync(new URL(path, ROOT), "utf8");
+const need = <T>(value: T | null | undefined, what: string): T => value ?? assert.fail(what);
+const read = (path: string) => readFileSync(new URL(path, ROOT), "utf8");
 const VENDOR_PATH = "public/js/vendor/browser-image-compression.mjs";
 const VENDOR_SHA256 = "fdb2db089dcd553972e417c3f0735a2e3ae2abaad64cd196bb28477755e692d9";
 
 // ---------------------------------------------------------------- fixtures
 
-const concat = (...parts) => {
+const concat = (...parts: Uint8Array[]) => {
   const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
   let at = 0;
   for (const part of parts) { out.set(part, at); at += part.length; }
   return out;
 };
-const ascii = (text) => Uint8Array.from([...text].map((c) => c.charCodeAt(0)));
-const u32be = (n) => Uint8Array.from([n >>> 24, (n >>> 16) & 255, (n >>> 8) & 255, n & 255]);
-const u16be = (n) => Uint8Array.from([n >>> 8, n & 255]);
-const u16le = (n) => Uint8Array.from([n & 255, n >>> 8]);
-const u24le = (n) => Uint8Array.from([n & 255, (n >>> 8) & 255, (n >>> 16) & 255]);
-const u32le = (n) => Uint8Array.from([n & 255, (n >>> 8) & 255, (n >>> 16) & 255, n >>> 24]);
+const ascii = (text: string) => Uint8Array.from([...text].map((c) => c.charCodeAt(0)));
+const u32be = (n: number) => Uint8Array.from([n >>> 24, (n >>> 16) & 255, (n >>> 8) & 255, n & 255]);
+const u16be = (n: number) => Uint8Array.from([n >>> 8, n & 255]);
+const u16le = (n: number) => Uint8Array.from([n & 255, n >>> 8]);
+const u24le = (n: number) => Uint8Array.from([n & 255, (n >>> 8) & 255, (n >>> 16) & 255]);
+const u32le = (n: number) => Uint8Array.from([n & 255, (n >>> 8) & 255, (n >>> 16) & 255, n >>> 24]);
 
-const pngChunk = (type, data) => concat(u32be(data.length), ascii(type), data, new Uint8Array(4));
-const png = (width, height, { animated = false } = {}) => concat(
+const pngChunk = (type: string, data: Uint8Array) => concat(u32be(data.length), ascii(type), data, new Uint8Array(4));
+const png = (width: number, height: number, { animated = false }: { animated?: boolean } = {}) => concat(
   Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
   pngChunk("IHDR", concat(u32be(width), u32be(height), Uint8Array.from([8, 6, 0, 0, 0]))),
   ...(animated ? [pngChunk("acTL", concat(u32be(2), u32be(0)))] : []),
@@ -71,16 +71,16 @@ const png = (width, height, { animated = false } = {}) => concat(
   pngChunk("IEND", new Uint8Array(0)),
 );
 // A real APNG (acTL, fcTL+IDAT, fcTL+fdAT): what is-animated recognises.
-const apng = (width, height) => concat(
+const apng = (width: number, height: number) => concat(
   Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
   pngChunk("IHDR", concat(u32be(width), u32be(height), Uint8Array.from([8, 6, 0, 0, 0]))),
   pngChunk("acTL", concat(u32be(2), u32be(0))), pngChunk("fcTL", new Uint8Array(26)),
   pngChunk("IDAT", Uint8Array.from([0])), pngChunk("fcTL", new Uint8Array(26)),
   pngChunk("fdAT", new Uint8Array(5)), pngChunk("IEND", new Uint8Array(0)),
 );
-const jpegSegment = (marker, data) => concat(Uint8Array.from([0xff, marker]), u16be(data.length + 2), data);
+const jpegSegment = (marker: number, data: Uint8Array) => concat(Uint8Array.from([0xff, marker]), u16be(data.length + 2), data);
 const GPS_APP1 = jpegSegment(0xe1, concat(ascii("Exif\0\0MM\0*"), ascii("GPSLatitude 51.5007N GPSLongitude 0.1246W")));
-const jpeg = (width, height, { exif = false } = {}) => concat(
+const jpeg = (width: number, height: number, { exif = false }: { exif?: boolean } = {}) => concat(
   Uint8Array.from([0xff, 0xd8]),
   ...(exif ? [GPS_APP1] : []),
   jpegSegment(0xc0, concat(Uint8Array.from([8]), u16be(height), u16be(width), Uint8Array.from([1, 1, 0x11, 0]))),
@@ -88,13 +88,13 @@ const jpeg = (width, height, { exif = false } = {}) => concat(
   Uint8Array.from([0x12, 0x34, 0xff, 0x00, 0x56]),
   Uint8Array.from([0xff, 0xd9]),
 );
-const gif = (width, height) => concat(
+const gif = (width: number, height: number) => concat(
   ascii("GIF89a"), u16le(width), u16le(height), Uint8Array.from([0, 0, 0]),
   Uint8Array.from([0x2c]), u16le(0), u16le(0), u16le(width), u16le(height), Uint8Array.from([0]),
   Uint8Array.from([2, 2, 0x4c, 0x01, 0]),
   Uint8Array.from([0x3b]),
 );
-const webp = (width, height, { animated = false } = {}) => {
+const webp = (width: number, height: number, { animated = false }: { animated?: boolean } = {}) => {
   const vp8x = concat(ascii("VP8X"), u32le(10), Uint8Array.from([animated ? 0x02 : 0, 0, 0, 0]),
     u24le(width - 1), u24le(height - 1));
   return concat(ascii("RIFF"), u32le(4 + vp8x.length), ascii("WEBP"), vp8x);
@@ -103,13 +103,13 @@ const EXE = concat(ascii("MZ"), new Uint8Array(30).fill(0x90), ascii("This progr
 const HTML = ascii("<!doctype html><html><script>alert(1)</script></html>");
 const SVG = ascii('<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"><rect width="1" height="1"/></svg>');
 const PDF = ascii("%PDF-1.7\n1 0 obj<<>>endobj\n%%EOF");
-const hasBytes = (haystack, needle) => Buffer.from(haystack).includes(Buffer.from(needle));
-const file = (bytes, name, type) => new File([bytes], name, { type });
+const hasBytes = (haystack: Uint8Array, needle: Uint8Array) => Buffer.from(haystack).includes(Buffer.from(needle));
+const file = (bytes: Uint8Array, name: string, type: string) => new File([bytes], name, { type });
 
 // ---------------------------------------------------------------- Worker
 
 test("worker: inspectImageUpload accepts only real JPEG/PNG/WebP/GIF bytes", async () => {
-  const accepted = [
+  const accepted: [Uint8Array, string][] = [
     [png(3, 2), "image/png"], [jpeg(4, 5), "image/jpeg"], [gif(6, 7), "image/gif"], [webp(8, 9), "image/webp"],
     [png(3, 2, { animated: true }), "image/png"],
   ];
@@ -118,7 +118,8 @@ test("worker: inspectImageUpload accepts only real JPEG/PNG/WebP/GIF bytes", asy
     assert.ok(result, mime);
     assert.equal(result.mime, mime);
   }
-  for (const [label, bytes] of [["exe", EXE], ["html", HTML], ["svg", SVG], ["pdf", PDF], ["empty", new Uint8Array(0)]]) {
+  const refused: [string, Uint8Array][] = [["exe", EXE], ["html", HTML], ["svg", SVG], ["pdf", PDF], ["empty", new Uint8Array(0)]];
+  for (const [label, bytes] of refused) {
     assert.equal(await inspectImageUpload(bytes), null, label);
   }
 });
@@ -129,7 +130,7 @@ test("worker: inspectImageUpload strips GPS EXIF and reports dimensions", async 
   assert.equal(hasBytes(result.bytes, ascii("GPSLatitude")), false);
   assert.equal(hasBytes(result.bytes, ascii("Exif")), false);
   assert.deepEqual([result.width, result.height], [40, 30]);
-  assert.equal(sanitizeImage(jpeg(1, 1, { exif: true })).bytes.length, jpeg(1, 1).length);
+  assert.equal(need(sanitizeImage(jpeg(1, 1, { exif: true })), "sanitized").bytes.length, jpeg(1, 1).length);
 });
 
 test("worker: imageDimensions reads width/height for PNG, JPEG, GIF and WebP headers", () => {
@@ -141,7 +142,7 @@ test("worker: imageDimensions reads width/height for PNG, JPEG, GIF and WebP hea
   assert.equal(imageDimensions(SVG), null);
 });
 
-const composed = (name, bytes, type) => {
+const composed = (name: string, bytes: Uint8Array, type: string) => {
   const form = new FormData();
   form.append("body", "hello");
   form.append("images", file(bytes, name, type));
@@ -149,12 +150,13 @@ const composed = (name, bytes, type) => {
 };
 
 test("worker: a renamed .exe, .html or .svg posing as a PNG is refused at intake", async () => {
-  for (const [label, bytes] of [["exe", EXE], ["html", HTML], ["svg", SVG]]) {
+  const posing: [string, Uint8Array][] = [["exe", EXE], ["html", HTML], ["svg", SVG]];
+  for (const [label, bytes] of posing) {
     await assert.rejects(readComposedBody(composed("photo.png", bytes, "image/png"), makeEnv()),
-      (error) => error.status === 400, label);
+      (error: unknown) => (error as { status?: number }).status === 400, label);
   }
   await assert.rejects(readComposedBody(composed("vector.svg", SVG, "image/svg+xml"), makeEnv()),
-    (error) => error.status === 400);
+    (error: unknown) => (error as { status?: number }).status === 400);
 });
 
 test("worker: every image intake route runs the authoritative inspection", () => {
@@ -176,10 +178,11 @@ test("worker: attachments carry width/height from intake through the post payloa
   const userId = await seedUser(env.__sqlite, { username: "ann", role: "admin" });
   const postId = seedPost(env.__sqlite, { authorId: userId, body: "hi" });
   const { files } = await readComposedBody(composed("a.png", png(12, 34), "image/png"), env);
-  assert.deepEqual([files[0].width, files[0].height], [12, 34]);
+  const stored = need(files[0], "stored file");
+  assert.deepEqual([stored.width, stored.height], [12, 34]);
   await insertAttachments(env.FORUM_DB, postId, userId, files);
   const rows = await attachmentRowsForView(env.FORUM_DB, [postId], { id: userId, role: "admin" });
-  const [row] = rows.get(postId);
+  const row = need((rows.get(postId) ?? [])[0], "attachment row");
   assert.deepEqual([row.width, row.height], [12, 34]);
 });
 
@@ -208,7 +211,7 @@ test("client: animated PNG/WebP are detected so they skip the canvas", async () 
 
 const neverCompress = () => { throw new Error("compressor must not run"); };
 // The refusal reuses the composer's translated wrong-type notice.
-const wrongType = (name) => (error) => error.message === t("attachments.wrongType", { name });
+const wrongType = (name: string) => (error: unknown) => (error as Error).message === t("attachments.wrongType", { name });
 
 test("client: a GIF passes through byte-identical (same File, no re-encode)", async () => {
   const original = file(gif(5, 5), "party.gif", "image/gif");
@@ -229,17 +232,17 @@ test("client: a renamed .exe/.html/.svg is refused before upload", async () => {
 });
 
 test("client: JPEG with GPS EXIF goes out as the canvas re-encode, metadata never preserved", async () => {
-  const calls = [];
+  const calls: { preserveExif?: unknown; useWebWorker?: unknown; maxWidthOrHeight: number }[] = [];
   const clean = jpeg(40, 30);
-  const compress = async (input, options) => {
+  const compress = async (_input: File, options: { preserveExif?: unknown; useWebWorker?: unknown; maxWidthOrHeight: number }) => {
     calls.push(options);
     return new File([clean], "blob", { type: "image/jpeg" });
   };
   const original = file(jpeg(40, 30, { exif: true }), "trip.jpg", "image/jpeg");
-  const prepared = await prepareImageUpload(original, { compress });
+  const prepared = await prepareImageUpload(original, { compress: compress as never });
   assert.equal(calls.length, 1);
-  assert.equal(calls[0].preserveExif, false);
-  assert.equal(calls[0].useWebWorker, false, "the web-worker mode fetches the library from a CDN");
+  assert.equal(need(calls[0], "call").preserveExif, false);
+  assert.equal(need(calls[0], "call").useWebWorker, false, "the web-worker mode fetches the library from a CDN");
   assert.equal(prepared.name, "trip.jpg");
   assert.equal(prepared.type, "image/jpeg");
   const bytes = new Uint8Array(await prepared.arrayBuffer());
@@ -248,17 +251,17 @@ test("client: JPEG with GPS EXIF goes out as the canvas re-encode, metadata neve
 
 test("client: oversized photos are capped on the longest side and never upscaled", async () => {
   // A stand-in for the library's canvas resize honouring maxWidthOrHeight.
-  const compress = async (input, options) => {
-    const source = imageDimensions(new Uint8Array(await input.arrayBuffer()));
+  const compress = async (input: File, options: { maxWidthOrHeight: number }) => {
+    const source = need(imageDimensions(new Uint8Array(await input.arrayBuffer())), "source size");
     const scale = Math.min(1, options.maxWidthOrHeight / Math.max(source.width, source.height));
     return new File([png(Math.round(source.width * scale), Math.round(source.height * scale))], "x",
       { type: "image/png" });
   };
-  const big = await prepareImageUpload(file(png(8000, 4000), "big.png", "image/png"), { compress });
-  const bigSize = imageDimensions(new Uint8Array(await big.arrayBuffer()));
+  const big = await prepareImageUpload(file(png(8000, 4000), "big.png", "image/png"), { compress: compress as never });
+  const bigSize = need(imageDimensions(new Uint8Array(await big.arrayBuffer())), "big size");
   assert.equal(Math.max(bigSize.width, bigSize.height), UPLOAD_MAX_LONG_SIDE);
   assert.ok(bigSize.width < 8000);
-  const small = await prepareImageUpload(file(png(300, 200), "small.png", "image/png"), { compress });
+  const small = await prepareImageUpload(file(png(300, 200), "small.png", "image/png"), { compress: compress as never });
   assert.deepEqual(imageDimensions(new Uint8Array(await small.arrayBuffer())), { width: 300, height: 200 });
 });
 
@@ -269,11 +272,11 @@ test("client: a compressor failure falls back to the original (the Worker still 
 });
 
 test("client: prepareImageUploads keeps order and refuses the batch on one bad file", async () => {
-  const keep = async (input) => input;
+  const keep = async (input: File) => input;
   const files = [file(gif(1, 1), "1.gif", "image/gif"), file(png(1, 1), "2.png", "image/png")];
-  const prepared = await prepareImageUploads(files, { compress: keep });
+  const prepared = await prepareImageUploads(files, { compress: keep as never });
   assert.deepEqual(prepared.map((entry) => entry.name), ["1.gif", "2.png"]);
-  await assert.rejects(prepareImageUploads([...files, file(EXE, "3.png", "image/png")], { compress: keep }), wrongType("3.png"));
+  await assert.rejects(prepareImageUploads([...files, file(EXE, "3.png", "image/png")], { compress: keep as never }), wrongType("3.png"));
 });
 
 test("caps live in root constants.ts and the client mirrors them", () => {
