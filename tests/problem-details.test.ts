@@ -26,7 +26,7 @@ import { PROBLEM_JSON, negotiateApiError, wantsProblemJson } from "../api/core/p
 
 interface Problem {
   type?: string; title?: string; status?: number; detail?: string; error?: string;
-  retryable?: boolean; retryAfter?: number; banned?: boolean;
+  retryable?: boolean; retry_after?: number; banned?: boolean;
 }
 
 const MISSING = "/api/this-route-does-not-exist";
@@ -57,7 +57,7 @@ test("Accept: application/problem+json gets RFC 9457 members next to the old fie
   assert.equal(body.retryable, false);
 });
 
-test("429 with Retry-After becomes retryable with retryAfter", async () => {
+test("429 with Retry-After becomes retryable with retry_after", async () => {
   const req = new Request("https://x.test/api/a", { headers: { Accept: `${PROBLEM_JSON}, application/json;q=0.9` } });
   const upstream = new Response(JSON.stringify({ error: "slow down", code: "rate_limited" }), {
     status: 429, headers: { "Content-Type": "application/json; charset=utf-8", "Retry-After": "30", Vary: "Cookie" },
@@ -65,7 +65,7 @@ test("429 with Retry-After becomes retryable with retryAfter", async () => {
   const res = await negotiateApiError(req, upstream);
   const body = await res.json<Problem & { code?: string }>();
   assert.equal(body.retryable, true);
-  assert.equal(body.retryAfter, 30);
+  assert.equal(body.retry_after, 30);
   assert.equal(body.code, "rate_limited");
   assert.equal(res.headers.get("Retry-After"), "30");
   assert.equal(res.headers.get("Vary"), "Cookie, Accept");
@@ -99,4 +99,20 @@ test("wantsProblemJson matches the media type, not a substring", () => {
   assert.equal(ask(`${PROBLEM_JSON};q=0`), false, "q=0 means not acceptable");
   assert.equal(ask(`application/json, ${PROBLEM_JSON};q=0.9`), false, "plain JSON ranked higher");
   assert.equal(ask(`application/json;q=0.5, ${PROBLEM_JSON}`), true);
+});
+
+test("Retry-After as an HTTP-date becomes seconds from now, never negative", async () => {
+  const req = new Request("https://x.test/api/a", { headers: { Accept: PROBLEM_JSON } });
+  const reply = (retryAfter: string) => new Response(JSON.stringify({ error: "busy" }), {
+    status: 503, headers: { "Content-Type": "application/json", "Retry-After": retryAfter },
+  });
+  const soon = new Date(Date.now() + 90_000).toUTCString();
+  const future = await (await negotiateApiError(req, reply(soon))).json<Problem>();
+  assert.ok(future.retry_after !== undefined && future.retry_after >= 85 && future.retry_after <= 91, String(future.retry_after));
+  const past = await (await negotiateApiError(req, reply("Wed, 21 Oct 2015 07:28:00 GMT"))).json<Problem>();
+  assert.equal(past.retry_after, 0);
+  const junk = await (await negotiateApiError(req, reply("soon-ish"))).json<Problem>();
+  assert.equal(junk.retry_after, undefined);
+  assert.equal(junk.retryable, true, "503 is retryable even without a known delay");
+  assert.equal(junk.status, 503);
 });
