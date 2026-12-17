@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // v5.58 (ORGANIZE #3, feature freeze): the header's section links fold into
 // one Browse menu, the account links into one Account menu, and the phone
 // bar is drawn from the SAME list (nav-items.js) so the two never drift.
@@ -27,47 +26,50 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
-import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
+import { asFake, FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
+import { setGlobal } from "./helpers/globals.ts";
 
 const accountActions = new FakeNode("nav");
 const mobileBar = new FakeNode("nav");
-globalThis.document = {
+setGlobal("document", {
   ...makeFakeDocument(),
-  querySelector: (selector) => {
+  querySelector: (selector: string) => {
     if (selector === "#account-actions") return accountActions;
     if (selector === ".mobile-bar") return mobileBar;
     return new FakeNode("div");
   },
   querySelectorAll: () => [],
-};
-globalThis.location = { origin: "https://wempos-forum.com", pathname: "/", search: "" };
-globalThis.window = { location: globalThis.location };
+});
+const fakeLocation = { origin: "https://wempos-forum.com", pathname: "/", search: "" };
+setGlobal("location", fakeLocation);
+setGlobal("window", { location: fakeLocation });
 
 const { renderAccountNavigation } = await import("#client/routes/account-nav.js");
 const { NAV_ITEMS, HEADER_ITEM_LIMIT, MOBILE_BAR_LIMIT, navItemsFor } = await import("#client/nav-items.js");
 const { FORUM_SIGN_IN_PATH } = await import("#client/sso.js");
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
-const en = JSON.parse(read("public/locales/en.json"));
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const en = JSON.parse(read("public/locales/en.json")) as Record<string, string>;
 
 const GUEST = null;
 const MEMBER = { id: 3, username: "alice", role: "member" };
 const STAFF = { id: 1, username: "boss", role: "admin" };
-const ROLES = [["guest", GUEST], ["member", MEMBER], ["staff", STAFF]];
+const ROLES: ["guest" | "member" | "staff", typeof MEMBER | null][] = [["guest", GUEST], ["member", MEMBER], ["staff", STAFF]];
 
 // Without a loaded locale t() returns the key; English names come from en.json.
-const english = (name) => en[name] ?? name;
-const accessibleName = (node) => {
+const english = (name: string) => en[name] ?? name;
+const accessibleName = (found: FakeNode | null | undefined) => {
+  const node = found ?? assert.fail("node to name");
   if (node.tagName === "DETAILS") return node.querySelector("summary")?.textContent.trim() ?? "";
   return String(node.getAttribute("aria-label") || node.textContent).trim();
 };
-const hrefOf = (node) => node.getAttribute?.("href") ?? node.href;
-const controlsOf = (root) => Array.from(root.querySelectorAll("a, button, details, select"));
-const namesOf = (root) => controlsOf(root).map(accessibleName).map(english);
+const hrefOf = (node: FakeNode) => String(node.getAttribute("href") ?? node.href);
+const controlsOf = (root: FakeNode) => Array.from(root.querySelectorAll("a, button, details, select"));
+const namesOf = (root: FakeNode) => controlsOf(root).map(accessibleName).map(english);
 
 // A destination: a link's href, an action button's action, or a sheet.
-function destinations(root) {
-  const set = new Set();
+function destinations(root: FakeNode) {
+  const set = new Set<string>();
   for (const node of controlsOf(root)) {
     if (node.tagName === "A") set.add(hrefOf(node));
     else if (node.tagName === "BUTTON" && node.dataset.action) set.add("action:" + node.dataset.action);
@@ -76,11 +78,11 @@ function destinations(root) {
   return set;
 }
 
-const render = (user) => renderAccountNavigation(user, 0);
+const render = (user: typeof MEMBER | null) => renderAccountNavigation(user, 0);
 const headerDestinations = () => new Set(["/", ...destinations(accountActions)]); // "/" is the brand link
-const browseWrap = (root) => root.querySelector(".nav-browse");
-const toggleOf = (wrap) => wrap.querySelector(".nav-menu-toggle");
-const panelOf = (wrap) => wrap.querySelector(".nav-menu-panel");
+const browseWrap = (root: FakeNode) => root.querySelector(".nav-browse");
+const toggleOf = (wrap: FakeNode | null | undefined) => (wrap ?? assert.fail("menu wrap")).querySelector(".nav-menu-toggle") ?? assert.fail("menu toggle");
+const panelOf = (wrap: FakeNode | null | undefined) => (wrap ?? assert.fail("menu wrap")).querySelector(".nav-menu-panel") ?? assert.fail("menu panel");
 const BROWSE_HREFS = ["/suggestions", "/leaderboard", "/rules", "/tags"];
 
 // ----------------------------------------------------------- the header
@@ -134,7 +136,7 @@ test("menus open on click, and Escape closes them and returns focus to the butto
     assert.equal(toggle.getAttribute("aria-expanded"), "true");
     assert.equal(panel.hidden, false);
     let stopped = false;
-    wrap.dispatch("keydown", { key: "Escape", preventDefault() {}, stopPropagation() { stopped = true; } });
+    (wrap ?? assert.fail("wrap")).dispatch("keydown", { key: "Escape", preventDefault() {}, stopPropagation() { stopped = true; } });
     assert.equal(panel.hidden, true);
     assert.equal(toggle.getAttribute("aria-expanded"), "false");
     assert.equal(toggle.ownerFocused, true, "focus back on the menu button");
@@ -164,13 +166,13 @@ test("phone bar: at most five items, the last a More menu holding the same Brows
   for (const [label, user] of ROLES) {
     render(user);
     assert.ok(mobileBar.children.length <= MOBILE_BAR_LIMIT, `${label}: ${mobileBar.children.length}`);
-    const more = mobileBar.children[mobileBar.children.length - 1];
+    const more = asFake(mobileBar.children[mobileBar.children.length - 1]);
     assert.match(more.className, /nav-mobile-more/, label);
     const toggle = toggleOf(more);
     assert.equal(english(accessibleName(toggle)), "more");
     assert.equal(toggle.getAttribute("aria-controls"), panelOf(more).id);
     assert.equal(panelOf(more).hidden, true);
-    const browse = panelOf(more).querySelector(".nav-group-browse");
+    const browse = panelOf(more).querySelector(".nav-group-browse") ?? assert.fail("browse group");
     assert.deepEqual(Array.from(browse.querySelectorAll("a")).map(hrefOf), BROWSE_HREFS);
     // Same labels as the header's Browse menu.
     const headerBrowse = panelOf(browseWrap(accountActions));
@@ -185,7 +187,7 @@ test("phone bar: at most five items, the last a More menu holding the same Brows
 });
 
 test("parity: the phone bar and the header reach the same destinations", () => {
-  for (const [label, user] of [["member", MEMBER], ["staff", STAFF]]) {
+  for (const [label, user] of [["member", MEMBER], ["staff", STAFF]] as const) {
     render(user);
     assert.deepEqual([...destinations(mobileBar)].sort(), [...headerDestinations()].sort(), label);
   }
@@ -217,8 +219,8 @@ test("both renderers draw from the one list in nav-items.js", () => {
   // v5.63 (L9): the only hand-written bar markup is the guest-safe Home + Sign in
   // fallback (pinned in wave563-mobile-bar-fallback); every other item is drawn
   // from the list.
-  let bar = html.match(/<nav class="mobile-bar"[^>]*>([\s\S]*?)<\/nav>/)[1];
-  for (let prev; prev !== bar;) { prev = bar; bar = bar.replace(/<!--[\s\S]*?-->/g, ""); }
+  let bar = html.match(/<nav class="mobile-bar"[^>]*>([\s\S]*?)<\/nav>/)?.[1] ?? "";
+  for (let prev: string | undefined; prev !== bar;) { prev = bar; bar = bar.replace(/<!--[\s\S]*?-->/g, ""); }
   assert.deepEqual([...bar.matchAll(/data-nav-fallback="([^"]+)"/g)].map((m) => m[1]), ["home", "signin"],
     "the bar is drawn from the list, not hand-written, apart from the guest fallback");
   assert.equal((bar.match(/<a\b/g) || []).length, 2);
@@ -231,17 +233,17 @@ test("both renderers draw from the one list in nav-items.js", () => {
 });
 
 test("the phone bar marks the current page and swaps Sign in for Profile", () => {
-  globalThis.location.pathname = "/mine";
+  fakeLocation.pathname = "/mine";
   render(MEMBER);
   const current = Array.from(mobileBar.children).filter((node) => node.getAttribute("aria-current") === "page");
   assert.deepEqual(current.map(hrefOf), ["/mine"]);
-  globalThis.location.pathname = "/users/alice";
+  fakeLocation.pathname = "/users/alice";
   render(MEMBER);
   const profile = Array.from(mobileBar.children).find((node) => node.id === "mobile-profile");
-  assert.equal(profile.getAttribute("aria-current"), "page");
+  assert.equal(profile?.getAttribute("aria-current"), "page");
   render(GUEST);
   assert.ok(Array.from(mobileBar.children).some((node) => node.id === "mobile-signin"));
-  globalThis.location.pathname = "/";
+  fakeLocation.pathname = "/";
 });
 
 // ------------------------------------------- nothing removed (by accessible name)
@@ -263,7 +265,7 @@ test("every former header destination is still in the header, by accessible name
   for (const [label, user] of ROLES) {
     render(user);
     const names = namesOf(accountActions);
-    for (const key of FORMER_HEADER[label]) assert.ok(names.includes(en[key]), `${label}: ${en[key]}`);
+    for (const key of FORMER_HEADER[label]) assert.ok(names.includes(english(key)), `${label}: ${english(key)}`);
     assert.ok(accountActions.querySelector("select"), `${label}: language picker`);
   }
 });
@@ -272,7 +274,7 @@ test("every former phone-bar destination is still on the phone bar, by accessibl
   for (const [label, user] of ROLES) {
     render(user);
     const names = namesOf(mobileBar);
-    for (const key of FORMER_MOBILE[label]) assert.ok(names.includes(en[key]), `${label}: ${en[key]}`);
+    for (const key of FORMER_MOBILE[label]) assert.ok(names.includes(english(key)), `${label}: ${english(key)}`);
   }
 });
 
@@ -286,7 +288,7 @@ test("new menu strings exist in en and all 74 locales, translated", () => {
     for (const key of ["nav.browse", "nav.account", "nav.more"]) {
       assert.equal(typeof table[key], "string", file + " " + key);
       assert.ok(table[key].trim(), file + " " + key);
-      if (file !== "en.json") assert.notEqual(table[key], en[key], file + " " + key + " is translated");
+      if (file !== "en.json") assert.notEqual(table[key], english(key), file + " " + key + " is translated");
     }
   }
 });

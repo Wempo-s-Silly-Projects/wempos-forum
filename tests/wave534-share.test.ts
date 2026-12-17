@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // v5.34 — share button (public/js/share.js) and the invite link client
 // (public/js/invite.js). Share links are plain intent URLs carrying only the
 // canonical thread URL and a spoiler-masked title; no SDK, no pixel, no
@@ -37,23 +36,23 @@ import {
   inviteRefFromSearch, rememberInviteRef,
 } from "#client/invite.js";
 import { routeForPath } from "#client/router.js";
-import { makeFakeDocument, findByClass } from "./helpers/fake-dom.ts";
+import { type FakeNode, makeFakeDocument, findByClass } from "./helpers/fake-dom.ts";
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
-const memoryStorage = (seed = {}) => {
-  const map = new Map(Object.entries(seed));
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const memoryStorage = (seed: Record<string, string> = {}) => {
+  const map = new Map<string, string>(Object.entries(seed));
   return {
     get length() { return map.size; },
-    key: (index) => [...map.keys()][index] ?? null,
-    getItem: (key) => (map.has(key) ? map.get(key) : null),
-    setItem: (key, value) => { map.set(key, String(value)); },
-    removeItem: (key) => { map.delete(key); },
+    key: (index: number) => [...map.keys()][index] ?? null,
+    getItem: (key: string) => map.get(key) ?? null,
+    setItem: (key: string, value: unknown) => { map.set(key, String(value)); },
+    removeItem: (key: string) => { map.delete(key); },
     dump: () => Object.fromEntries(map),
   };
 };
 const ORIGIN = "https://wempos-forum.com";
 const URL_OF = ORIGIN + "/posts/42";
-const allLinks = (node) => [node, ...node.querySelectorAll("a")].filter((n) => n.tagName === "A");
+const allLinks = (node: FakeNode) => [node, ...node.querySelectorAll("a")].filter((n) => n.tagName === "A");
 
 test("intent URLs: fixed https hosts, every value percent-encoded, nothing but the URL and title", () => {
   const title = `Tom & "Jerry" <b>#1</b>? 100%`;
@@ -67,11 +66,11 @@ test("intent URLs: fixed https hosts, every value percent-encoded, nothing but t
     assert.ok(values.includes(URL_OF), href);
     assert.ok(values.includes(title), href);
   }
-  assert.equal(new URL(targets[0].href).origin, "https://x.com");
-  assert.equal(new URL(targets[1].href).origin, "https://bsky.app");
-  assert.equal(new URL(targets[2].href).origin, "https://www.reddit.com");
+  assert.equal(new URL(targets[0]?.href ?? "").origin, "https://x.com");
+  assert.equal(new URL(targets[1]?.href ?? "").origin, "https://bsky.app");
+  assert.equal(new URL(targets[2]?.href ?? "").origin, "https://www.reddit.com");
   const withMasto = shareTargets(URL_OF, title, "mastodon.social");
-  const masto = withMasto.at(-1);
+  const masto = withMasto.at(-1) ?? assert.fail("mastodon target");
   assert.equal(masto.service, "Mastodon");
   assert.equal(new URL(masto.href).origin, "https://mastodon.social");
   assert.equal(new URL(masto.href).pathname, "/share");
@@ -96,12 +95,12 @@ test("the share title masks spoilers before the cut and takes the first non-empt
 test("canShare: public root threads only, never for hidden posts, replies or staff viewers", () => {
   const root = { id: 42, body: "hi", visibility: "public", parent: null };
   assert.equal(canShare(root, null), true);
-  assert.equal(canShare(root, { id: 1, role: null }), true);
+  assert.equal(canShare(root, { id: 1, role: null } as { role: null }), true);
   assert.equal(canShare({ ...root, visibility: "hidden" }, null), false);
   assert.equal(canShare({ ...root, parent: { id: 1 } }, null), false);
   assert.equal(canShare({ ...root, publicLevel: 1 }, null), false);
-  assert.equal(canShare(root, { id: 1, role: "admin" }), false);
-  assert.equal(canShare(root, { id: 1, role: "owner" }), false);
+  assert.equal(canShare(root, { id: 1, role: "admin" } as { role: string }), false);
+  assert.equal(canShare(root, { id: 1, role: "owner" } as { role: string }), false);
   assert.equal(canShare(null, null), false);
   const document = makeFakeDocument();
   assert.equal(createShareButton(document, { ...root, visibility: "hidden" }, null, { origin: ORIGIN }), null);
@@ -109,16 +108,16 @@ test("canShare: public root threads only, never for hidden posts, replies or sta
 
 test("navigator.share is used when present, with the canonical URL and masked title only", async () => {
   const document = makeFakeDocument();
-  const calls = [];
+  const calls: { title: string; url: string }[] = [];
   const wrap = createShareButton(document, { id: 42, body: "Look ||SPOILERX|| here", visibility: "public", parent: null }, null, {
-    origin: ORIGIN, navigator: { share: async (data) => { calls.push(data); } }, storage: memoryStorage(),
+    origin: ORIGIN, navigator: { share: async (data: { title: string; url: string }) => { calls.push(data); } }, storage: memoryStorage(),
   });
   const button = findByClass(wrap, "share-button");
   await button.fire("click");
   assert.equal(calls.length, 1);
-  assert.deepEqual(Object.keys(calls[0]).sort(), ["title", "url"]);
-  assert.equal(calls[0].url, URL_OF);
-  assert.ok(!calls[0].title.includes("SPOILERX"));
+  assert.deepEqual(Object.keys(calls[0] ?? {}).sort(), ["title", "url"]);
+  assert.equal(calls[0]?.url, URL_OF);
+  assert.ok(!calls[0]?.title.includes("SPOILERX"));
   assert.equal(findByClass(wrap, "share-menu").hidden, true, "the fallback menu stays closed");
 });
 
@@ -135,7 +134,7 @@ test("without navigator.share the menu opens with copy + intent links that open 
   const links = allLinks(menu);
   assert.ok(links.length >= 4, "X, Bluesky, Reddit and the stored Mastodon server");
   for (const link of links) {
-    assert.match(link.getAttribute("href"), /^https:\/\//);
+    assert.match(link.getAttribute("href") ?? "", /^https:\/\//);
     assert.equal(link.getAttribute("target"), "_blank");
     assert.equal(link.getAttribute("rel"), "noopener noreferrer");
   }
@@ -177,8 +176,8 @@ test("claimPendingInvite posts the stored ref once and clears it whatever the an
   assert.equal(storage.getItem(INVITE_REF_KEY), "alice");
   rememberInviteRef(storage, "<bad>");
   assert.equal(storage.getItem(INVITE_REF_KEY), "alice", "an invalid ref never overwrites");
-  const calls = [];
-  const api = async (path, options) => { calls.push([path, options]); return { inviter: "alice" }; };
+  const calls: unknown[] = [];
+  const api = async (path: string, options: unknown) => { calls.push([path, options]); return { inviter: "alice" }; };
   assert.equal(await claimPendingInvite(api, storage), "alice");
   assert.deepEqual(calls, [["/api/me/invite", { method: "POST", body: { ref: "alice" } }]]);
   assert.equal(storage.getItem(INVITE_REF_KEY), null);
@@ -194,8 +193,8 @@ test("claimPendingInvite posts the stored ref once and clears it whatever the an
 
 test("the invite panel shows the member's own link and copies it", async () => {
   const document = makeFakeDocument();
-  const written = [];
-  const panel = createInvitePanel(document, ORIGIN, "alice", { clipboard: { writeText: async (v) => { written.push(v); } } });
+  const written: string[] = [];
+  const panel = createInvitePanel(document, ORIGIN, "alice", { clipboard: { writeText: async (v: string) => { written.push(v); } } });
   const field = panel.querySelector("input");
   assert.equal(field.value, ORIGIN + "/join?ref=alice");
   assert.equal(field.hasAttribute("readonly"), true);
@@ -250,7 +249,7 @@ test("v5.35.1: a stored bad host renders no Mastodon link in the menu", async ()
     });
     const links = allLinks(findByClass(wrap, "share-menu"));
     assert.equal(links.length, 3, JSON.stringify(bad));
-    for (const link of links) assert.doesNotMatch(link.getAttribute("href"), /\/share\?/, JSON.stringify(bad));
+    for (const link of links) assert.doesNotMatch(link.getAttribute("href") ?? "", /\/share\?/, JSON.stringify(bad));
   }
 });
 
@@ -261,14 +260,14 @@ test("v5.35.1: valid Mastodon hosts (with or without a port) give the exact http
     "  https://Fosstodon.org/ ": "https://fosstodon.org/share?" + SHARE_TEXT,
   };
   for (const [host, href] of Object.entries(expected)) {
-    assert.equal(shareTargets(URL_OF, "A title", host).at(-1).href, href, host);
+    assert.equal(shareTargets(URL_OF, "A title", host).at(-1)?.href, href, host);
     const document = makeFakeDocument();
     const wrap = createShareButton(document, { id: 42, body: "A title", visibility: "public", parent: null }, null, {
       origin: ORIGIN, navigator: {}, storage: memoryStorage({ [MASTODON_STORAGE_KEY]: host }),
     });
     const links = allLinks(findByClass(wrap, "share-menu"));
     assert.equal(links.length, 4, host);
-    assert.equal(links.at(-1).getAttribute("href"), href, host);
+    assert.equal(links.at(-1)?.getAttribute("href"), href, host);
   }
 });
 
@@ -277,7 +276,7 @@ test("v5.35.1: X, Bluesky and Reddit hrefs always start with their fixed https o
   for (const title of ["A title", "", `javascript:alert(1) "><script>`, "аррle"]) {
     for (const host of ["", "mastodon.social", "javascript:alert(1)"]) {
       const targets = shareTargets(URL_OF, title, host);
-      prefixes.forEach((prefix, index) => assert.ok(targets[index].href.startsWith(prefix), targets[index].href));
+      prefixes.forEach((prefix, index) => assert.ok(targets[index]?.href.startsWith(prefix), targets[index]?.href));
     }
   }
   assert.equal(shareTargets(URL_OF, "A title", "").map((target) => target.href).join(" "),
