@@ -94,7 +94,31 @@ export const setRetrySleep = (sleep       )        => {
 
 const isAbort = (error         )          => fieldOf(error, "name") === "AbortError";
 
-async function sendOnce(path        , { method, body, idempotencyKey, signal, integrity }             )                    {
+// Boot reads several self-mounting modules make at the same moment (app.js,
+// who-online, the chat widget all ask for the session) share one request in
+// flight; every caller gets its own clone of the answer, and the entry goes
+// once it settles, so nothing is cached and a failure is never kept. A write
+// sent meanwhile starts a fresh read, so a session from before a sign-in is
+// never handed to a caller who asked after it (site health 2026-12-17: boot
+// fetched /api/session twice, one more Worker request per page view).
+const SHARED_READS                      = new Set(["/api/session", "/api/setup/status", "/api/version"]);
+const sharedInFlight = new Map                                                                        ();
+let writesSent = 0;
+
+function sendOnce(path        , options             )                    {
+  const { method, signal, integrity } = options;
+  if (!["GET", "HEAD", "OPTIONS"].includes(method.toUpperCase())) writesSent += 1;
+  if (method !== "GET" || integrity || signal || !SHARED_READS.has(path)) return sendFresh(path, options);
+  const pending = sharedInFlight.get(path);
+  if (pending && pending.writes === writesSent) return pending.reply.then((response) => response.clone());
+  const entry = { writes: writesSent, reply: sendFresh(path, options) };
+  sharedInFlight.set(path, entry);
+  const settle = () => { if (sharedInFlight.get(path) === entry) sharedInFlight.delete(path); };
+  entry.reply.then(settle, settle);
+  return entry.reply.then((response) => response.clone());
+}
+
+async function sendFresh(path        , { method, body, idempotencyKey, signal, integrity }             )                    {
   // A boot read early-fetch.js already started (handed out once).
   if (method === "GET" && !integrity && !signal) {
     const early = await takeEarly(path);

@@ -19,16 +19,17 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // Typed home headline (Batch M #5), behind "Typed headline on the home
-// page": TypeIt types the home hero's h1 (as text, never parsed as markup,
-// no cursor), then Splitting.js splits it into letters for one CSS wave.
-// Screen readers get the whole headline at once (aria-label on the h1, the
-// typed copy is aria-hidden). Reduced motion keeps the plain heading and
-// loads nothing. Home hero only.
-// Site health 2026-12-16: emptying the h1 and typing it back collapsed and
-// regrew the intro panel (0.34 of the home page's layout shift). An invisible
-// copy of the full headline now keeps the h1 at its final height, and the
-// typed text sits on top of it. Styles go through the CSSOM so they hold
-// before fun.css arrives.
+// page": the home hero's h1 types itself out letter by letter (as text,
+// never parsed as markup, no cursor), then Splitting.js splits it into
+// letters for one CSS wave. Screen readers get the whole headline at once
+// (aria-label on the h1, the typed copy is aria-hidden). Reduced motion
+// keeps the plain heading and loads nothing. Home hero only.
+// Site health 2026-12-17: the headline is laid out in full from the first
+// frame, typed part then the rest with visibility: hidden, in normal flow,
+// so every word already sits on the line it ends on. Typing only moves the
+// boundary between the two, so no letter ever moves (TypeIt grew the text
+// and words jumped lines as they wrapped: 0.057 of the home page's layout
+// shift). Styles go through the CSSOM so they hold before fun.css arrives.
 import { isFunOn, prefersReducedMotion } from "./settings.js";
                                                 
 
@@ -38,18 +39,14 @@ import { isFunOn, prefersReducedMotion } from "./settings.js";
                                    
                          
                                                     
+                                                                        
+                                                
  
 
-                                                      
-                    
-                
-                  
-                
-                            
-                        
                                                                              
 
-const TYPE_SPEED_MS = 45;
+export const TYPE_SPEED_MS = 45;
+const pause = (ms        )                => new Promise((resolve) => { setTimeout(resolve, ms); });
 
 export async function typeHeroHeadline(root                               , env         )                {
   if (!isFunOn("heroType", env.storage) || prefersReducedMotion(env.win)) return;
@@ -57,36 +54,34 @@ export async function typeHeroHeadline(root                               , env 
   if (!heading || heading.dataset.funTyped) return;
   heading.dataset.funTyped = "true";
   const text = heading.textContent ?? "";
+  // Whole characters, so a typed emoji or accented letter never splits.
+  const letters = Array.from(text);
   try {
-    // The vendor globals have no types of their own: name the bits used here.
-    const [TypeIt, Splitting] = (await Promise.all([env.load("typeIt"), env.load("splitting")]))                             ;
+    // The vendor global has no types of its own: name the bit used here.
+    const Splitting = (await env.load("splitting"))               ;
     const typed = env.doc.createElement("span");
     typed.className = "fun-hero-type";
     typed.setAttribute("aria-hidden", "true");
-    const sizer = env.doc.createElement("span");
-    sizer.className = "fun-hero-sizer";
-    sizer.setAttribute("aria-hidden", "true");
-    sizer.textContent = text;
-    sizer.style.visibility = "hidden";
-    typed.style.position = "absolute";
-    typed.style.inset = "0";
-    heading.style.position = "relative";
+    const rest = env.doc.createElement("span");
+    rest.className = "fun-hero-rest";
+    rest.setAttribute("aria-hidden", "true");
+    rest.style.visibility = "hidden";
+    rest.textContent = text;
     heading.setAttribute("aria-label", text);
-    heading.replaceChildren(sizer, typed);
-    new TypeIt(typed, {
-      strings: [text],
-      html: false,
-      cursor: false,
-      speed: TYPE_SPEED_MS,
-      afterComplete: () => {
-        typed.textContent = text;
-        Splitting({ target: typed, by: "chars" });
-        typed.classList.add("fun-hero-wave");
-      },
-    }).go();
+    heading.replaceChildren(typed, rest);
+    const wait = env.wait ?? pause;
+    for (let shown = 1; shown <= letters.length; shown += 1) {
+      await wait(TYPE_SPEED_MS);
+      // The route moved on: the heading is gone, stop typing into it.
+      if (heading.isConnected === false) return;
+      typed.textContent = letters.slice(0, shown).join("");
+      rest.textContent = letters.slice(shown).join("");
+    }
+    heading.replaceChildren(typed);
+    Splitting({ target: typed, by: "chars" });
+    typed.classList.add("fun-hero-wave");
   } catch {
     heading.textContent = text;
-    heading.style.position = "";
     heading.removeAttribute("aria-label");
   }
 }

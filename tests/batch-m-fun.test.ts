@@ -126,7 +126,6 @@ const VENDORED = {
   "public/js/vendor/confetti.browser.js": "canvas-confetti 1.9.4",
   "public/js/vendor/lottie_light.min.js": "lottie-web 5.13.0",
   "public/js/vendor/vanilla-tilt.min.js": "vanilla-tilt 1.8.1",
-  "public/js/vendor/typeit.umd.js": "typeit 8.8.7",
   "public/js/vendor/splitting.min.js": "splitting 1.1.0",
   "public/js/vendor/zzfx.js": "zzfx",
   "public/js/vendor/cursor-effects.browser.js": "cursor-effects 1.0.18",
@@ -137,7 +136,6 @@ const VENDOR_SHA256 = {
   "public/js/vendor/confetti.browser.js": "49f4bcbc56e7ceb5c3d25d13db1d0da965b6cd1c8a54a707bb055be0685b0a95",
   "public/js/vendor/lottie_light.min.js": "9588432bec30c8ef8200bac4a67d8aaad881047bc2a6c9fa624d90ec96402410",
   "public/js/vendor/vanilla-tilt.min.js": "de6fa8d3f40dbae2726a72f7d1ae46bb0588267af05355bef1d128f737f4a282",
-  "public/js/vendor/typeit.umd.js": "92a942db99594f9d00a807016aaae091c86a3553e98025df6a725ed9f290c468",
   "public/js/vendor/splitting.min.js": "2c57efb96085bbfd54ec98062087affc0b958ecf408ad49ea6cfa6efbba2fb8d",
   "public/js/vendor/zzfx.js": "43f321101a935892c112a291e2e943b4da33159b43fcd4a21f3eae710f4a27ff",
   "public/js/vendor/cursor-effects.browser.js": "19afd3c18b591e805118ab4d5e9e4d3bfe81a6aa3b91c804ccd2361b3def999c",
@@ -159,7 +157,6 @@ test("vendor-cdn.js pins each fun library with its upstream license", () => {
     "public/js/vendor/confetti.browser.js": "ISC",
     "public/js/vendor/lottie_light.min.js": "MIT",
     "public/js/vendor/vanilla-tilt.min.js": "MIT",
-    "public/js/vendor/typeit.umd.js": "GPL-3.0-only",
     "public/js/vendor/splitting.min.js": "MIT",
     "public/js/vendor/zzfx.js": "MIT",
     "public/js/vendor/cursor-effects.browser.js": "MIT",
@@ -414,35 +411,40 @@ test("labels: the staff-pick underline is gone with staff picks, and rough-notat
 
 // ---------------------------------------------------------------- hero
 
-test("hero: TypeIt types the home headline then Splitting splits it; reduced motion keeps plain text", async () => {
-  const typed = [];
-  function TypeIt(element, options) { typed.push({ element, options }); this.go = () => { options.afterComplete?.(); return this; }; }
+test("hero: the headline types itself out with every letter already in place, then Splitting waves it; reduced motion keeps plain text", async () => {
   const splits = [];
   const Splitting = (options) => splits.push(options);
-  const recorder = recordingLoader({ typeIt: TypeIt, splitting: Splitting });
+  const recorder = recordingLoader({ splitting: Splitting });
   const storage = onlyOn("heroType");
   const root = new FakeNode("main");
   const intro = new FakeNode("section");
   intro.className = "personal-intro";
   const h1 = new FakeNode("h1");
-  h1.textContent = "Welcome";
+  h1.textContent = "Hi 👋";
   intro.append(h1);
   root.append(intro);
-  await hero.typeHeroHeadline(root, env({ storage, load: recorder.load }));
-  assert.equal(typed.length, 1);
-  assert.deepEqual(typed[0].options.strings, ["Welcome"]);
-  assert.equal(typed[0].options.html, false, "the headline is typed as text, never parsed as markup");
-  assert.equal(h1.getAttribute("aria-label"), "Welcome", "screen readers get the whole headline at once");
+  // Site health 2026-12-17: the full headline is laid out from the first
+  // frame (typed part, then the rest hidden), so typing never moves a letter.
+  const frames = [];
+  const wait = async (ms) => {
+    assert.equal(ms, hero.TYPE_SPEED_MS);
+    const [typed, rest] = h1.children;
+    frames.push([typed.textContent, rest.textContent, rest.style.visibility]);
+  };
+  await hero.typeHeroHeadline(root, env({ storage, load: recorder.load, wait }));
+  assert.deepEqual(recorder.calls, ["splitting"], "TypeIt is gone; only Splitting loads");
+  assert.deepEqual(frames, [
+    ["", "Hi 👋", "hidden"], ["H", "i 👋", "hidden"], ["Hi", " 👋", "hidden"], ["Hi ", "👋", "hidden"],
+  ], "each step only moves the typed/hidden boundary, one whole character at a time");
+  for (const [typed, rest] of frames) assert.equal(typed + rest, "Hi 👋", "the whole headline is always laid out");
+  assert.equal(h1.getAttribute("aria-label"), "Hi 👋", "screen readers get the whole headline at once");
+  assert.equal(h1.children.length, 1);
+  const [typed] = h1.children;
+  assert.equal(typed.className, "fun-hero-type fun-hero-wave");
+  assert.equal(typed.textContent, "Hi 👋");
+  assert.equal(typed.getAttribute("aria-hidden"), "true");
   assert.equal(splits.length, 1);
-  // Site health 2026-12-16: an invisible full-length copy holds the h1's
-  // height while the typed copy (laid over it) grows, so nothing shifts.
-  const [sizer, overlay] = h1.children;
-  assert.equal(sizer.className, "fun-hero-sizer");
-  assert.equal(sizer.textContent, "Welcome");
-  assert.equal(sizer.style.visibility, "hidden");
-  assert.equal(overlay, typed[0].element);
-  assert.equal(overlay.style.position, "absolute");
-  assert.equal(h1.style.position, "relative");
+  assert.equal(splits[0].target, typed);
 
   const still = recordingLoader();
   const plainRoot = new FakeNode("main");

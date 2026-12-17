@@ -26,8 +26,9 @@
 // The presence BEACON belongs to this module alone (the chat widget must not
 // double-send it): when a signed-in session exists, one POST /api/presence on
 // boot and every 60s after, sleeping while document.hidden.
-import { api, fieldOf, setCsrfToken } from "./api.js";
+import { api, fieldOf } from "./api.js";
 import { i18nReady, t } from "./i18n.js";
+import { sessionKnown, state } from "./state.js";
 import { paintRosterGroups } from "./who-online-groups.js";
 
 const ROSTER_REFRESH_MS = 60_000;
@@ -47,21 +48,13 @@ const el =                                        (tagName   , className        
 
 const profileHref = (username        )         => `/users/${encodeURIComponent(username)}`;
 
-// Session knowledge rides one light probe: the response's user decides beacon
-// eligibility, and the probe's CSRF token feeds the shared api() state (the
-// same module instance app.js boot fills — whoever lands first wins, the
-// token is identical either way).
-const probeSession = async () => {
-  try {
-    const session = await api("/api/session");
-    const csrfToken = fieldOf(session, "csrfToken");
-    if (typeof csrfToken === "string" && csrfToken) {
-      setCsrfToken(csrfToken);
-    }
-    return Boolean(fieldOf(session, "user"));
-  } catch {
-    return false;
-  }
+// Beacon eligibility comes from the app's own session read (it has already
+// stored the CSRF token the beacon's POST needs by the time it marks the
+// session known), like the chat widget. Site health 2026-12-17: this used to
+// fetch /api/session again on every page load, one more Worker request.
+const probeSession = async ()                   => {
+  await sessionKnown();
+  return Boolean(state.currentUser);
 };
 
 const paintRoster = (online           )       => {

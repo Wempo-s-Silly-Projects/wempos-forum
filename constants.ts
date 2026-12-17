@@ -207,14 +207,11 @@ export const JSON_TREE_MIN_LINES = 20;
 export const EMBED_URL_MAX_CHARS = 2048;
 export const YOUTUBE_EMBED_ORIGIN = "https://www.youtube-nocookie.com";
 export const WAVESURFER_STYLE_HASH = "sha256-x/KmdM/SGREoWmRNaCGscEMcg0v66RABBc4c26fxqKA=";
-// TypeIt (the home hero) injects one static `[data-typeit-id]:before` rule,
-// even with cursor: false; pinned to the vendored file by a test.
-export const TYPEIT_STYLE_HASH = "sha256-2r974ry0kHfPgnoD3XF7Xe+Typjx1GMKALEKYLpfi3Q=";
 // The vendor libraries' jsDelivr origin (public/js/vendor-cdn.js), limited to
 // its /npm/ path, and the hash of the inline import map in public/index.html
 // (rewritten by scripts/vendor-importmap.ts, pinned by tests/vendor-cdn.test.ts).
 export const VENDOR_CDN_SOURCE = "https://cdn.jsdelivr.net/npm/";
-export const VENDOR_IMPORT_MAP_HASH = "sha256-rqTpTAMk3o+Bgw2KVf98lHDwHapp8ycmxBM3aLtuJbc=";
+export const VENDOR_IMPORT_MAP_HASH = "sha256-Rzu8DUWX75JKbWMXumsmT5HUDrv2YJ+9JY+6ybNc7sc=";
 
 export const STATIC_HTML_PAGES = Object.freeze(["/offline.html", "/maintenance.html"]);
 

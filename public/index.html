@@ -103,7 +103,6 @@
         "/js/vendor/tinykeys.js": "https://cdn.jsdelivr.net/npm/tinykeys@4.0.1/dist/tinykeys.mjs",
         "/js/vendor/tldts/index.esm.min.js": "https://cdn.jsdelivr.net/npm/tldts@7.6.9/dist/index.esm.min.js",
         "/js/vendor/turndown.js": "https://cdn.jsdelivr.net/npm/turndown@7.2.5/lib/turndown.browser.es.js",
-        "/js/vendor/typeit.umd.js": "https://cdn.jsdelivr.net/npm/typeit@8.8.7/dist/index.umd.js",
         "/js/vendor/vanilla-tilt.min.js": "https://cdn.jsdelivr.net/npm/vanilla-tilt@1.8.1/dist/vanilla-tilt.min.js",
         "/js/vendor/vibrant/color/converter.js": "https://cdn.jsdelivr.net/npm/@vibrant/color@4.0.4/dist/esm/converter.js",
         "/js/vendor/vibrant/color/index.js": "https://cdn.jsdelivr.net/npm/@vibrant/color@4.0.4/dist/esm/index.js",
@@ -218,7 +217,6 @@
         "https://cdn.jsdelivr.net/npm/tinykeys@4.0.1/dist/tinykeys.mjs": "sha384-UbfUyCc14HWE2wy1RWv+W7PsEUauzvmV1+NqdyCxbhGn/Iay40sJnLOeA688rpYd",
         "https://cdn.jsdelivr.net/npm/tldts@7.6.9/dist/index.esm.min.js": "sha384-Bqzz9tTSnPUPYgIYsh04wibqjVb7Ww+YGRCV6gD7xSfmQtWOZJFU4eQZp2aqA2MX",
         "https://cdn.jsdelivr.net/npm/turndown@7.2.5/lib/turndown.browser.es.js": "sha384-1JMk1vWH6WlOjPJeF+OpGNtROjUnT9hTmKLuJdcLEgBE+jhbL8rjPYjIxc0KMl9K",
-        "https://cdn.jsdelivr.net/npm/typeit@8.8.7/dist/index.umd.js": "sha384-2L9OliLp4tUH/cD1PH+CJLEGUabJ8W7Hh9p5R6pewFVqCNOEyYmMJDWX/yBFByV2",
         "https://cdn.jsdelivr.net/npm/vanilla-tilt@1.8.1/dist/vanilla-tilt.min.js": "sha384-0k1dj5tm+KUH/4vkNk/i90XsjDA8Ltmt+ybcrFoH4t0dgv/WZsPpVBnkhcroX8UL",
         "https://cdn.jsdelivr.net/npm/@vibrant/color@4.0.4/dist/esm/converter.js": "sha384-FrMMXRVEPM/zJXuMY1FKbdRJPzlZMRQ0yBEYviVHCQqu6w8PO+lkeF2JwFagDSFV",
         "https://cdn.jsdelivr.net/npm/@vibrant/color@4.0.4/dist/esm/index.js": "sha384-Q6rEmXaL4nA0u+W1mtja4kv2mzcgbsMMikMVQOGR/t1fvEp0VKr9tmk+3o3HcWAj",
@@ -250,20 +248,25 @@
     }
     </script>
     <script src="/js/theme-preload.js"></script>
+    <!-- Slate 2026-11-22-e: self-hosted core-js in place of the
+         third-party polyfill service. Classic blocking script ahead of the modules; it
+         loads /js/vendor/core-js.js only when a built-in we use is missing.
+         Site health 2026-12-17: it sits above the stylesheets now. A classic
+         script below a stylesheet waits for that stylesheet, which stalled
+         the parse (and every module after it) until all the CSS had loaded. -->
+    <script src="/js/polyfill-loader.js"></script>
+    <!-- Boot reads (strings, session, setup status, build stamp) start here,
+         while app.js's module graph is still arriving (public/js/early-fetch.js).
+         `async` so they leave the moment this small file arrives instead of
+         after the whole parse (on a throttled phone that was ~400 ms). -->
+    <script type="module" async src="/js/early-fetch.js"></script>
     <link rel="stylesheet" href="/fonts/forum/forum-font.css">
     <link rel="stylesheet" href="/styles.css">
     <link rel="stylesheet" href="/responsive.css">
     <link rel="stylesheet" href="/emoji.css">
-    <!-- Slate 2026-11-22-e: self-hosted core-js in place of the
-         third-party polyfill service. Classic blocking script ahead of the modules; it
-         loads /js/vendor/core-js.js only when a built-in we use is missing. -->
-    <script src="/js/polyfill-loader.js"></script>
     <!-- v5.73 (B3): browsers that cannot run ES modules skip every module
          below and run only this plain ES5 file, which shows #legacy-notice. -->
     <script nomodule src="/js/legacy-notice.js"></script>
-    <!-- Boot reads (strings, session, setup status, build stamp) start here,
-         while app.js's module graph is still arriving (public/js/early-fetch.js). -->
-    <script type="module" src="/js/early-fetch.js"></script>
     <script type="module" src="/js/app.js"></script>
     <!-- Chat widget + Who's Online roster: two self-mounting client modules
          (each gates itself on its own boot probe, so no app.js wiring is
@@ -409,6 +412,7 @@
     <link rel="modulepreload" href="/js/draft-notice.js">
     <link rel="modulepreload" href="/js/drafts.js">
     <link rel="modulepreload" href="/js/dsa-reports.js">
+    <link rel="modulepreload" href="/js/early-fetch.js">
     <link rel="modulepreload" href="/js/embeds/lazy.js">
     <link rel="modulepreload" href="/js/emoji-picker.js">
     <link rel="modulepreload" href="/js/featured-link-url.js">

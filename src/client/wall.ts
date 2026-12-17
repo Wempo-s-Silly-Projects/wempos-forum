@@ -53,8 +53,20 @@ export function renderWallBody(document: Document, text: unknown): HTMLDivElemen
 }
 
 // Builds the wall panel and fills it from the API (the caller does not
-// await — the profile render never blocks on the wall fetch).
-export async function renderProfileWall(profile: { id: string | number }): Promise<void> {
+// await — the profile render never blocks on the wall fetch). The read
+// starts at once; the panel goes on the page after `above` settles (the
+// profile's recent-threads panel), so that panel filling in later never
+// moves the wall (layout shift). Nothing lands if the route moved on.
+export async function renderProfileWall(
+  profile: { id: string | number },
+  above: Promise<unknown> = Promise.resolve(),
+): Promise<void> {
+  const version = state.renderVersion;
+  const wallRead = api<{ wall: readonly WallPost[] }>("/api/users/" + encodeURIComponent(profile.id) + "/wall");
+  // Handled below; this keeps an early failure from showing as unhandled.
+  wallRead.catch(() => {});
+  await above.catch(() => {});
+  if (version !== state.renderVersion) return;
   const panel = createPanel(t("wall.title"), t("wall.intro"));
   panel.classList.add("profile-wall");
   mainContent().append(panel);
@@ -76,7 +88,7 @@ export async function renderProfileWall(profile: { id: string | number }): Promi
   }
   let data: { wall: readonly WallPost[] };
   try {
-    data = await api<{ wall: readonly WallPost[] }>("/api/users/" + encodeURIComponent(profile.id) + "/wall");
+    data = await wallRead;
   } catch {
     panel.append(element("p", "empty-state", t("wall.loadFailed")));
     return;

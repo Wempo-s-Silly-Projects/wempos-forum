@@ -22,7 +22,6 @@
 // found as the owner. Each test reproduces the fault before its fix.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import * as constants from "../constants.ts";
 import { forumDocumentSecurityHeaders } from "../api/core/http.ts";
@@ -68,22 +67,15 @@ test("the colour picker is initialised before it is configured", async () => {
 
 // ---------------------------------------------------------------- TypeIt CSP
 
-// TypeIt injects one static <style> (even with cursor: false); without its
-// hash the document CSP blocked it and logged a violation on every home load.
-const typeItStyleHash = () => {
-  const source = read("public/js/vendor/typeit.umd.js");
-  const attribute = source.match(/const s="([a-z-]+)"/)?.[1];
-  assert.equal(attribute, "data-typeit-id", "the vendored TypeIt still keys its style on data-typeit-id");
-  const body = source.match(/o=`\[\$\{s\}\]([^`$]*)`/)?.[1];
-  assert.ok(body, "the vendored TypeIt still injects its one static :before style");
-  return "sha256-" + createHash("sha256").update(`[${attribute}]${body}`).digest("base64");
-};
-
-test("TYPEIT_STYLE_HASH is the CSP hash of TypeIt's static style and style-src admits it", () => {
-  assert.equal(constants.TYPEIT_STYLE_HASH, typeItStyleHash());
+// TypeIt injected one static <style>, so its hash rode style-src. Site
+// health 2026-12-17 replaced TypeIt (the typed headline is first-party now),
+// so that exception is gone again: WaveSurfer's shadow style is the only one.
+test("style-src no longer admits TypeIt's style: WaveSurfer's hash is the only inline-style exception", () => {
+  assert.equal(Reflect.get(constants, "TYPEIT_STYLE_HASH"), undefined);
   const csp = forumDocumentSecurityHeaders().get("Content-Security-Policy");
   const styleSrc = (csp ?? "").split(";").map((part) => part.trim()).find((part) => part.startsWith("style-src "));
-  assert.ok((styleSrc ?? "").split(/\s+/).includes(`'${constants.TYPEIT_STYLE_HASH}'`), styleSrc);
+  const hashes = (styleSrc ?? "").split(/\s+/).filter((source) => source.startsWith("'sha256-"));
+  assert.deepEqual(hashes, [`'${constants.WAVESURFER_STYLE_HASH}'`], styleSrc);
 });
 
 // ---------------------------------------------------------------- guest chat probe
