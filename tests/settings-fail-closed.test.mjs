@@ -17,6 +17,7 @@
 // see <https://www.gnu.org/licenses/>.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
+
 // Security audit primitive: a failed site_settings read must not switch
 // login_required / invite_only off.
 import { test } from "node:test";
