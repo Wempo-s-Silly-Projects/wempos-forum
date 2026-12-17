@@ -105,9 +105,11 @@ test("move-board: author gets a bell, the move is audited and listed for the des
   assert.equal(event.action, "move");
   assert.equal(event.reason, "question");
   assert.deepEqual(JSON.parse(event.before_json), { postId: w.root, board: "general" });
-  assert.deepEqual(JSON.parse(event.after_json), { postId: w.root, board: "help" });
+  assert.deepEqual(JSON.parse(event.after_json), { postId: w.root, board: "help", original: "general" });
   // Back again: a second bell, a second log row, newest first.
   assert.equal((await post(w, w.admin, { postId: w.root, board: "showcase" })).status, 200);
+  const second = one<{ after_json: string }>(w, "SELECT after_json FROM mod_staff_events ORDER BY id DESC LIMIT 1");
+  assert.deepEqual(JSON.parse(second.after_json), { postId: w.root, board: "showcase", original: "general" }, "original board survives a second move");
   const list = await call(w.env, PATH, { session: w.admin });
   assert.equal(list.status, 200);
   const { moves } = await list.json<{ moves: { postId: number; from: string; to: string; actor: string }[] }>();
@@ -129,13 +131,22 @@ test("quiet-boards scoreboard: counts NEW public topics per board since the base
   const hidden = seedPost(db, { authorId: w.authorId, body: "spam", board: "showcase" });
   db.prepare("UPDATE posts SET visibility = 'hidden' WHERE id = ?").run(hidden);
   seedPost(db, { authorId: w.authorId, body: "my game", board: "game-dev" });
+  const memberId = await seedUser(db, { username: "mbsecond" });
+  const second = seedPost(db, { authorId: memberId, body: "my other game", board: "game-dev" });
+  seedPost(db, { authorId: w.authorId, body: "cool!", parentId: second });
+  // An admin moves a general post into help: it still counts for general, where it was posted.
+  assert.equal((await post(w, w.admin, { postId: w.other, board: "help" })).status, 200);
   const res = await call(w.env, PATH, { session: w.admin });
   assert.equal(res.status, 200);
-  const data = await res.json<{ since: number; boards: { board: string; newPosts: number; baseline: number }[] }>();
+  const data = await res.json<{ since: number; boards: { board: string; newPosts: number; authors: number; replies: number; baseline: number }[] }>();
   assert.equal(data.since, QUIET_BOARDS_SINCE);
-  const by = Object.fromEntries(data.boards.map((row) => [row.board, row.newPosts]));
-  // general: root + other (replies don't count); help: only the old one, so 0; hidden showcase doesn't count.
-  assert.deepEqual(by, { general: 2, suggestions: 0, "game-dev": 1, showcase: 0, help: 0, updates: 0, polls: 0 });
+  const pick = (field: "newPosts" | "authors" | "replies") => Object.fromEntries(data.boards.map((row) => [row.board, row[field]]));
+  // general: root + other (moved, still general); replies don't count as topics; old help post and hidden showcase don't count.
+  assert.deepEqual(pick("newPosts"), { general: 2, suggestions: 0, "game-dev": 2, showcase: 0, help: 0, updates: 0, polls: 0 });
+  assert.equal(pick("authors")["game-dev"], 2, "two different people");
+  assert.equal(pick("authors").general, 1);
+  assert.equal(pick("replies")["game-dev"], 1);
+  assert.equal(pick("replies").general, 1, "direct public replies under new topics");
   assert.deepEqual(Object.fromEntries(data.boards.map((row) => [row.board, row.baseline])), { ...QUIET_BOARDS_BASELINE });
   assert.equal(QUIET_BOARDS_BASELINE.general, 459);
 });
@@ -169,12 +180,12 @@ test("move-board client: desk panel lists moves as post links, empty state other
   const link = panel.querySelector("a") as FakeNode;
   assert.equal(link.href, "/posts/9");
   assert.ok(link.textContent);
-  const stats = createBoardMovesPanel({ moves: [], since: 1797526800, boards: [{ board: "help", newPosts: 3, baseline: 0 }, { board: "nope", newPosts: 1 }] }, toDom(makeFakeDocument())) as unknown as FakeNode;
+  const stats = createBoardMovesPanel({ moves: [], since: 1797526800, boards: [{ board: "help", newPosts: 3, authors: 2, replies: 5, baseline: 0 }, { board: "nope", newPosts: 1 }] }, toDom(makeFakeDocument())) as unknown as FakeNode;
   assert.equal(readBoardStats({ boards: [{ board: "help", newPosts: 3, baseline: 0 }, { board: "nope" }] }).length, 1);
   const table = findByClass(stats, "board-stats") as FakeNode;
   assert.ok(table, "scoreboard shows");
   assert.equal(table.querySelectorAll("tr").length, 2, "header + one board row");
-  assert.deepEqual(Array.from(table.querySelectorAll("td"), (cell) => cell.textContent), ["3", "0"]);
+  assert.deepEqual(Array.from(table.querySelectorAll("td"), (cell) => cell.textContent), ["3", "2", "5", "0"]);
   assert.equal(findByClass(createBoardMovesPanel({ moves: [] }, toDom(makeFakeDocument())) as unknown as FakeNode, "board-stats"), null, "no stats, no table");
   const empty = createBoardMovesPanel({ moves: [] }, toDom(makeFakeDocument())) as unknown as FakeNode;
   assert.equal(empty.querySelector("a"), null);

@@ -24,11 +24,22 @@ import { t } from "./i18n.js";
 // ideas & suggestions have almost nothing in them, so a fresh board page can
 // feel like a dead end. While a board is still quiet (fewer than
 // QUIET_BOARD_MAX_POSTS posts on its first page), a small box under the list
-// shows three example openers in the forum's own voice, so starting a post
+// shows two example openers in the forum's own voice (rotating daily through
+// the board's three, so it doesn't feel frozen), so starting a post
 // there feels normal. Once the board has real discussions the box goes away
 // on its own. Examples only: nothing is posted, stored or requested.
 
 export const QUIET_BOARD_MAX_POSTS = 5;
+export const QUIET_BOARD_SHOWN = 2;
+const DAY_MS = 86_400_000;
+
+// The openers shown on a given day: QUIET_BOARD_SHOWN of the board's keys,
+// starting at a different one each day.
+export function pickQuietBoardIdeas(keys                   , day        )           {
+  if (!keys.length) return [];
+  const start = ((Math.trunc(day) % keys.length) + keys.length) % keys.length;
+  return Array.from({ length: Math.min(QUIET_BOARD_SHOWN, keys.length) }, (_, i) => keys[(start + i) % keys.length]          );
+}
 export const QUIET_BOARD_IDEAS                                              = Object.freeze({
   showcase: ["quietBoard.showcase1", "quietBoard.showcase2", "quietBoard.showcase3"],
   suggestions: ["quietBoard.suggestions1", "quietBoard.suggestions2", "quietBoard.suggestions3"],
@@ -41,7 +52,7 @@ export const isQuietBoard = (board        , postCount        )          =>
 
 // createQuietBoardIdeas(document, board, postCount) -> the box, or null when
 // the board isn't one of the quiet ones or already has discussions.
-export function createQuietBoardIdeas(document          , board        , postCount        )                     {
+export function createQuietBoardIdeas(document          , board        , postCount        , day         = Math.floor(Date.now() / DAY_MS))                     {
   if (!isQuietBoard(board, postCount)) return null;
   const box = document.createElement("aside");
   box.className = "quiet-board-ideas";
@@ -49,7 +60,7 @@ export function createQuietBoardIdeas(document          , board        , postCou
   heading.className = "quiet-board-ideas-title";
   heading.textContent = t("quietBoard.title");
   const list = document.createElement("ul");
-  for (const key of QUIET_BOARD_IDEAS[board] ?? []) {
+  for (const key of pickQuietBoardIdeas(QUIET_BOARD_IDEAS[board] ?? [], day)) {
     const item = document.createElement("li");
     item.textContent = t(key);
     list.append(item);

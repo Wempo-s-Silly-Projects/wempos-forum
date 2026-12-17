@@ -24,7 +24,7 @@
 // on (our own tool, not a Discourse-parity module):
 //   POST /api/admin/move-board { postId, board, reason? } -> { ok, postId, from, to }
 //   GET  /api/admin/move-board                       -> { moves: [{ id, postId, from, to, actor, at }],
-//                                                        since, boards: [{ board, newPosts, baseline }] }
+//                                                        since, boards: [{ board, newPosts, authors, replies, baseline }] }
 // Only the board changes. The post keeps its id, author, timestamps, replies
 // (the whole reply tree follows it), reactions, attachments, bookmarks and
 // notifications, all of which hang off post ids. Members' posts never go
@@ -82,6 +82,12 @@ async function moveBoard(request: Request, env: Env): Promise<Response> {
   if (!post) throw new HttpError(404, "couldn't find that post.");
   const from = post.board || "general";
   if (from === to) throw new HttpError(409, "it's already on that board.");
+  // Where the post was first made: the `from` of its earliest move, else now's.
+  const first = await db.prepare(
+    "SELECT json_extract(before_json, '$.board') AS board FROM mod_staff_events WHERE action = 'move' " +
+    "AND json_valid(after_json) AND json_extract(after_json, '$.postId') = ? ORDER BY id LIMIT 1",
+  ).bind(post.id).first<{ board: string | null }>();
+  const original = typeof first?.board === "string" && first.board ? first.board : from;
   const now = nowSeconds();
   const [moved] = await db.batch([
     // The root first, guarded on the board we read, so two admins can't both
@@ -97,7 +103,7 @@ async function moveBoard(request: Request, env: Env): Promise<Response> {
   const writes = [
     db.prepare(
       "INSERT INTO mod_staff_events (actor_id, action, reason, before_json, after_json, created_at) VALUES (?, 'move', ?, ?, ?, ?)",
-    ).bind(me, reason || null, JSON.stringify({ postId: post.id, board: from }), JSON.stringify({ postId: post.id, board: to }), now),
+    ).bind(me, reason || null, JSON.stringify({ postId: post.id, board: from }), JSON.stringify({ postId: post.id, board: to, original }), now),
   ];
   // The author's bell; nothing for your own post.
   if (post.author_id !== null && Number(post.author_id) !== me) {
@@ -122,11 +128,23 @@ async function listMoves(request: Request, env: Env): Promise<Response> {
     const after = JSON.parse(row.after_json) as { postId?: number; board?: string };
     return { id: row.id, postId: Number(after.postId), from: String(before.board ?? ""), to: String(after.board ?? ""), actor: row.username, at: row.created_at };
   });
+  // Each new topic counts on the board it was POSTED in (the `from` of its
+  // first move, else its board now), so admin moves never make a quiet board
+  // look busier. Plus distinct authors and public replies under those topics:
+  // five posts from five people beat fifteen from one.
   const counts = await forumDb(env).prepare(
-    "SELECT COALESCE(board, 'general') AS board, COUNT(*) AS n FROM posts WHERE parent_id IS NULL " +
-    "AND staged_at IS NULL AND visibility = 'public' AND created_at >= ? GROUP BY COALESCE(board, 'general') LIMIT 50",
-  ).bind(QUIET_BOARDS_SINCE).all<{ board: string; n: number }>();
-  const fresh = new Map((counts.results ?? []).map((row) => [row.board, Number(row.n) || 0]));
-  const boards = BOARD_VALUES.map((board) => ({ board, newPosts: fresh.get(board) ?? 0, baseline: QUIET_BOARDS_BASELINE[board] ?? 0 }));
+    "WITH roots AS (SELECT p.id, p.author_id, COALESCE((SELECT json_extract(e.before_json, '$.board') FROM mod_staff_events e " +
+    "WHERE e.action = 'move' AND json_valid(e.after_json) AND json_extract(e.after_json, '$.postId') = p.id ORDER BY e.id LIMIT 1), " +
+    "p.board, 'general') AS board FROM posts p WHERE p.parent_id IS NULL AND p.staged_at IS NULL AND p.visibility = 'public' " +
+    "AND p.created_at >= ? LIMIT 5000) " +
+    "SELECT r.board, COUNT(*) AS n, COUNT(DISTINCT r.author_id) AS authors, " +
+    "(SELECT COUNT(*) FROM posts c WHERE c.visibility = 'public' AND c.parent_id IN (SELECT id FROM roots x WHERE x.board = r.board)) AS replies " +
+    "FROM roots r GROUP BY r.board LIMIT 50",
+  ).bind(QUIET_BOARDS_SINCE).all<{ board: string; n: number; authors: number; replies: number }>();
+  const fresh = new Map((counts.results ?? []).map((row) => [row.board, row]));
+  const boards = BOARD_VALUES.map((board) => {
+    const row = fresh.get(board);
+    return { board, newPosts: Number(row?.n) || 0, authors: Number(row?.authors) || 0, replies: Number(row?.replies) || 0, baseline: QUIET_BOARDS_BASELINE[board] ?? 0 };
+  });
   return json({ moves, since: QUIET_BOARDS_SINCE, boards });
 }
