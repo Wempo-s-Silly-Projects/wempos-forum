@@ -78,6 +78,25 @@ export function loginGate(request, env) {
   return pending;
 }
 
+// privateWhenLoginRequired(response, request, env) -> the same response, but
+// while login_required is on anything marked `public` becomes `private` (no
+// s-maxage) and varies on Cookie: a member's feed, sitemap, markdown or image
+// must never sit in a shared cache where a guest could pick it up. A failed
+// setting read counts as on (fail closed: private costs only a cache hit).
+export async function privateWhenLoginRequired(response, request, env) {
+  const cache = response?.headers?.get("Cache-Control") || "";
+  if (!/\bpublic\b/i.test(cache)) return response;
+  let on = true;
+  try { on = Boolean(env?.FORUM_DB) && Boolean(await getSetting(env, LOGIN_REQUIRED_SETTING, request)); } catch { /* fail closed */ }
+  if (!on) return response;
+  const copy = new Response(response.body, response);
+  const kept = cache.split(",").map((part) => part.trim())
+    .filter((part) => part && !/^(public|s-maxage=\d+)$/i.test(part));
+  copy.headers.set("Cache-Control", ["private", ...kept].join(", "));
+  copy.headers.append("Vary", "Cookie");
+  return copy;
+}
+
 const refusal = () => new HttpError(403, ERROR_CODES.sign_in_required, { "Cache-Control": "no-store" });
 
 // For /api/*: throws the coded 403 when a guest asks for anything but the

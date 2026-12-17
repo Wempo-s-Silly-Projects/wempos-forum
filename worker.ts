@@ -104,7 +104,7 @@ import { rememberExecutionContext } from "./api/search-index.ts";
 import { gateModulePath, offClientModuleIds, optInClientModuleIds } from "./api/core/modules.ts";
 import { publicSettings } from "./api/core/site-settings.ts";
 import {
-  GUEST_ROUTES, loginGate, loginRequiredAgentResponse, requireLoginForApi, settingsForVisitor,
+  GUEST_ROUTES, loginGate, loginRequiredAgentResponse, privateWhenLoginRequired, requireLoginForApi, settingsForVisitor,
 } from "./api/core/login-required.ts";
 import { attributeEscape, withPageHead } from "./api/seo.ts";
 import { accountsOrigin, configuredOrigin } from "./api/core/site.ts";
@@ -440,7 +440,7 @@ export default {
         const refused = await anubisCheck(request, env);
         if (refused) return refused;
         await requireLoginForApi(request, env, url.pathname);
-        return await routeApi(request, env, ctx);
+        return await privateWhenLoginRequired(await routeApi(request, env, ctx), request, env);
       } catch (error) {
         return codedErrorReply(error, "forum request failed:");
       }
@@ -467,9 +467,9 @@ export default {
     }
     try {
       const feed = await handleFeeds(request, env, url.pathname);
-      if (feed) return feed;
+      if (feed) return await privateWhenLoginRequired(feed, request, env);
       const discovery = await handleDiscovery(request, env, url.pathname);
-      if (discovery) return discovery;
+      if (discovery) return await privateWhenLoginRequired(discovery, request, env);
     } catch (error) {
       return errorReply(error, "discovery request failed:");
     }
