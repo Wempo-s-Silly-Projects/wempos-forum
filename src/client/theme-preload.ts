@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Apply a saved theme before styles.css paints. This same-origin script is
 // allowed by the forum's strict script-src Content Security Policy.
 let storedTheme = null;
@@ -47,7 +46,7 @@ if (storedTextSize === "default") delete document.documentElement.dataset.textSi
 // paint, like the text size. Normal spacing and links-as-styled need no
 // attribute; data-contrast always records the mode (default Auto).
 {
-  const readPref = (key) => {
+  const readPref = (key: string): string | null => {
     try {
       return localStorage.getItem(key);
     } catch {
@@ -89,7 +88,7 @@ if (storedTextSize === "default") delete document.documentElement.dataset.textSi
   } catch {
     // No media queries: Auto means off.
   }
-  const paintContrast = (deviceWantsMore) => {
+  const paintContrast = (deviceWantsMore: boolean): void => {
     const stored = readPref("forum-contrast");
     const mode = stored === "on" || stored === "off" ? stored : "auto";
     document.documentElement.dataset.contrast = mode;

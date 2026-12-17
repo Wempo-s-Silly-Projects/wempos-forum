@@ -26,10 +26,10 @@
 
 export const SW_PATH = "/sw.js";
 
-export const serviceWorkerUrl = (build) => `${SW_PATH}?build=${encodeURIComponent(build)}`;
+export const serviceWorkerUrl = (build        )         => `${SW_PATH}?build=${encodeURIComponent(build)}`;
 
 export async function registerServiceWorker({ nav = globalThis.navigator, doc = globalThis.document } = {}) {
-  const build = doc?.querySelector?.('meta[name="app-build"]')?.content || "";
+  const build = doc?.querySelector?.                 ('meta[name="app-build"]')?.content || "";
   if (!build || typeof nav?.serviceWorker?.register !== "function") return null;
   try {
     return await nav.serviceWorker.register(serviceWorkerUrl(build), { scope: "/" });

@@ -64,7 +64,7 @@ export const FLAG_NAMES = Object.freeze(new Set([
   "transfem_flag",
 ]));
 
-export const flagSrc = (name) => `/img/twemoji-flags/${name}.svg`;
+export const flagSrc = (name        )         => `/img/twemoji-flags/${name}.svg`;
 
 // More Twemoji-style emoji from MOREmoji by alleZSoyez
 // (https://moremoji.allezsoyez.com/, a derivative of Twemoji, graphics CC-BY
@@ -94,7 +94,7 @@ export const FORUM_EMOJI = Object.freeze(new Set([
 
 // Every ":name:" shortcode the forum draws, and its picture; null leaves the
 // text as it is.
-export function shortcodeSrc(name) {
+export function shortcodeSrc(name        )                {
   if (FLAG_NAMES.has(name)) return flagSrc(name);
   if (MOREMOJI_FACES.has(name) || MOREMOJI_FLAGS.has(name)) return `/img/moremoji/${name}.svg`;
   if (FORUM_EMOJI.has(name)) return `/img/forum-emoji/${name}.svg`;

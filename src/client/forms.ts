@@ -18,11 +18,44 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 import { charsLeftLabel, counterBand } from "./composer-limits.ts";
 import { t } from "./i18n.ts";
 
-export function createForm(document, name, fields, submitLabel) {
+interface FieldOptions {
+  id: string;
+  name?: string;
+  label: string;
+  required?: boolean;
+  description?: string | undefined;
+}
+
+export interface InputOptions extends FieldOptions {
+  type?: string;
+  autoComplete?: AutoFill | undefined;
+  minLength?: number | undefined;
+  maxLength?: number | undefined;
+  accept?: string | undefined;
+  value?: string | undefined;
+}
+
+export interface SelectOptions extends FieldOptions {
+  options: ReadonlyArray<{ readonly value: string; readonly label: string }>;
+}
+
+export interface TextareaOptions extends FieldOptions {
+  rows?: number;
+  maxLength?: number | undefined;
+  counter?: boolean;
+  value?: string | undefined;
+  submitShortcut?: boolean;
+  formatHelp?: boolean;
+}
+
+export interface CheckboxOptions extends FieldOptions {
+  checked?: boolean;
+}
+
+export function createForm(document: Document, name: string, fields: Iterable<Node>, submitLabel: string): HTMLFormElement {
   const form = document.createElement("form");
   form.dataset.form = name;
   for (const field of fields) form.append(field);
@@ -34,10 +67,10 @@ export function createForm(document, name, fields, submitLabel) {
   return form;
 }
 
-export const createInput = (document, {
+export const createInput = (document: Document, {
   id, name = id, label, type = "text", autoComplete, required = false,
   minLength, maxLength, accept, description, value,
-}) => {
+}: InputOptions): HTMLDivElement => {
   const wrapper = document.createElement("div");
   wrapper.className = "form-field";
   const inputLabel = document.createElement("label");
@@ -69,7 +102,7 @@ export const createInput = (document, {
 
 // A labeled fixed-choice <select> — same wrapper/label/help shape as
 // createInput so forms read uniformly (the ban dialog's duration picker).
-export const createSelect = (document, { id, name = id, label, options, required = false, description }) => {
+export const createSelect = (document: Document, { id, name = id, label, options, required = false, description }: SelectOptions): HTMLDivElement => {
   const wrapper = document.createElement("div");
   wrapper.className = "form-field";
   const inputLabel = document.createElement("label");
@@ -100,7 +133,13 @@ export const createSelect = (document, { id, name = id, label, options, required
 // Wave 30: the visible count updates per keystroke but is NOT a live region;
 // a visually hidden role=status announcer speaks only when the band changes
 // into "near" (last 10%) or "full", and goes quiet again below it.
-function createCharCounter(document, id, textarea, maxLength, value) {
+function createCharCounter(
+  document: Document,
+  id: string,
+  textarea: HTMLTextAreaElement,
+  maxLength: number,
+  value: string | undefined,
+): [HTMLDivElement, HTMLSpanElement] {
   const counterElement = document.createElement("div");
   counterElement.dataset.charCounter = id;
   const announcer = document.createElement("span");
@@ -108,7 +147,7 @@ function createCharCounter(document, id, textarea, maxLength, value) {
   announcer.dataset.charAnnouncer = id;
   announcer.setAttribute("role", "status");
   let band = counterBand(maxLength, value ?? "");
-  const paint = (text) => {
+  const paint = (text: string) => {
     counterElement.textContent = charsLeftLabel(maxLength, text);
     counterElement.className = band === "ok" ? "char-counter" : "char-counter char-counter-near";
   };
@@ -122,10 +161,10 @@ function createCharCounter(document, id, textarea, maxLength, value) {
   return [counterElement, announcer];
 }
 
-export function createTextarea(document, {
+export function createTextarea(document: Document, {
   id, name = id, label, rows = 3, maxLength, required = false, description, counter = false, value,
   submitShortcut = false, formatHelp = false,
-}) {
+}: TextareaOptions): HTMLDivElement {
   const wrapper = document.createElement("div");
   wrapper.className = "form-field";
   const textareaLabel = document.createElement("label");
@@ -163,7 +202,7 @@ export function createTextarea(document, {
 
 // A labeled checkbox — the label WRAPS the input so the whole row is the
 // click target (a11y for free), with an optional help line like createInput.
-export const createCheckbox = (document, { id, name = id, label, checked = false, description }) => {
+export const createCheckbox = (document: Document, { id, name = id, label, checked = false, description }: CheckboxOptions): HTMLDivElement => {
   const wrapper = document.createElement("div");
   wrapper.className = "form-field form-field-checkbox";
   const labelElement = document.createElement("label");
@@ -186,7 +225,11 @@ export const createCheckbox = (document, { id, name = id, label, checked = false
   return wrapper;
 }
 
-export function addText(document, parent, tagName, text, className = "") {
+export function addText<K extends keyof HTMLElementTagNameMap>(
+  document: Document, parent: ParentNode, tagName: K, text: string | null, className?: string,
+): HTMLElementTagNameMap[K];
+export function addText(document: Document, parent: ParentNode, tagName: string, text: string | null, className?: string): HTMLElement;
+export function addText(document: Document, parent: ParentNode, tagName: string, text: string | null, className = ""): HTMLElement {
   const element = document.createElement(tagName);
   if (className) element.className = className;
   element.textContent = text;
@@ -206,7 +249,7 @@ export const SUBMIT_SHORTCUT_KEYS = "Control+Enter Meta+Enter"; // i18n-ignore
 
 // IME users confirm a candidate with Enter, so a composing keystroke is never
 // a send; Shift/Alt combos are left to the platform.
-export function isSubmitShortcut(event) {
+export function isSubmitShortcut(event: Partial<KeyboardEvent> | null | undefined): boolean {
   if (!event || event.key !== "Enter" || event.isComposing) return false;
   if (event.shiftKey || event.altKey) return false;
   return Boolean(event.ctrlKey || event.metaKey);
@@ -214,7 +257,7 @@ export function isSubmitShortcut(event) {
 
 // Wires the shortcut onto one textarea and returns the muted hint line for
 // the caller to place under it.
-export function attachSubmitShortcut(document, textarea) {
+export function attachSubmitShortcut(document: Document, textarea: HTMLTextAreaElement): HTMLElement {
   textarea.setAttribute("aria-keyshortcuts", SUBMIT_SHORTCUT_KEYS);
   textarea.addEventListener("keydown", (event) => {
     if (!isSubmitShortcut(event)) return;
@@ -237,7 +280,7 @@ export function attachSubmitShortcut(document, textarea) {
 // starts closed so the composer stays compact. createElement/textContent only.
 
 // [syntax shown, label key] in the order a member is likeliest to need them.
-export const FORMAT_ROWS = [
+export const FORMAT_ROWS: ReadonlyArray<readonly [syntax: string, key: string]> = [
   ["**…**", "format.bold"],
   ["*…*", "format.italic"],
   ["~~…~~", "format.strike"],
@@ -251,7 +294,7 @@ export const FORMAT_ROWS = [
   ["```", "format.codeBlock"],
 ];
 
-export function createFormatHelp(document) {
+export function createFormatHelp(document: Document): HTMLDetailsElement {
   const details = document.createElement("details");
   details.className = "format-help";
   const summary = document.createElement("summary");

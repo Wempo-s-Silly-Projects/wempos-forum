@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Chat widget loader (v5.84 load order). index.html loads this instead of
 // chat-widget.js, so the widget's ~14 modules no longer compete with the
 // page itself. The widget is imported once the page is idle (with a short
@@ -33,11 +32,11 @@ export const CHAT_WIDGET_IDLE_TIMEOUT_MS = 2000;
 // Without requestIdleCallback: one tick after the page's own scripts.
 export const CHAT_WIDGET_FALLBACK_DELAY_MS = 200;
 
-let loading = null;
+let loading: Promise<unknown> | null = null;
 
 // Imports the widget once; a failed import is forgotten so a later call
 // (the next idle slot or a profile Chat press) retries.
-export function loadChatWidget(importWidget = () => import("./chat-widget.ts")) {
+export function loadChatWidget(importWidget: () => Promise<unknown> = () => import("./chat-widget.ts")): Promise<unknown> {
   if (!loading) {
     loading = importWidget();
     loading.catch(() => { loading = null; });

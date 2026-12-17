@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Pride flags in Twemoji's style, from b3yc0d3/twemoji-flags v1.3.0
 // (graphics CC-BY 4.0, credited in the footer). Most of these aren't Unicode
 // emoji, so posts write them as shortcodes: ":trans_flag:" shows
@@ -65,7 +64,7 @@ export const FLAG_NAMES = Object.freeze(new Set([
   "transfem_flag",
 ]));
 
-export const flagSrc = (name) => `/img/twemoji-flags/${name}.svg`;
+export const flagSrc = (name: string): string => `/img/twemoji-flags/${name}.svg`;
 
 // More Twemoji-style emoji from MOREmoji by alleZSoyez
 // (https://moremoji.allezsoyez.com/, a derivative of Twemoji, graphics CC-BY
@@ -95,7 +94,7 @@ export const FORUM_EMOJI = Object.freeze(new Set([
 
 // Every ":name:" shortcode the forum draws, and its picture; null leaves the
 // text as it is.
-export function shortcodeSrc(name) {
+export function shortcodeSrc(name: string): string | null {
   if (FLAG_NAMES.has(name)) return flagSrc(name);
   if (MOREMOJI_FACES.has(name) || MOREMOJI_FLAGS.has(name)) return `/img/moremoji/${name}.svg`;
   if (FORUM_EMOJI.has(name)) return `/img/forum-emoji/${name}.svg`;

@@ -18,14 +18,44 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 import { t } from "./i18n.ts";
 import { API_RETRY_ATTEMPTS, createLimit, isRetryableMethod, withRetry } from "./request-retry.ts";
 import { vendorPin } from "./vendor-cdn.ts";
 import { takeEarly } from "./early-fetch.ts";
+import type { Vars } from "./i18n.ts";
 let csrfToken = "";
 
-export const setCsrfToken = (token) => {
+/** An Error from api(): the HTTP status plus the JSON body's extra fields. */
+export type ApiError = Error & { status?: number; readonly [field: string]: unknown };
+
+export interface ApiOptions {
+  method?: string;
+  body?: unknown;
+  idempotencyKey?: string | undefined;
+  idempotent?: boolean;
+  signal?: AbortSignal | null | undefined;
+  as?: "blob";
+  retry?: boolean | undefined;
+}
+
+interface SendOptions {
+  method: string;
+  body?: unknown;
+  idempotencyKey?: unknown;
+  idempotent?: boolean;
+  signal?: AbortSignal | null | undefined;
+  retry?: boolean | undefined;
+  integrity?: string | undefined;
+}
+
+type Translate = (key: string, vars?: Vars) => string;
+type Sleep = (ms: number) => Promise<unknown>;
+
+// One field of a JSON answer or thrown value, without trusting its shape.
+const fieldOf = (value: unknown, key: string): unknown =>
+  typeof value === "object" && value !== null ? Reflect.get(value, key) : undefined;
+
+export const setCsrfToken = (token: unknown): void => {
   csrfToken = typeof token === "string" ? token : "";
 };
 
@@ -33,17 +63,19 @@ export const setCsrfToken = (token) => {
 // paints the member's own language via errors.<camelCaseCode> (locale keys
 // are camelCase); unknown codes fall back to the server's English text, and
 // an empty body to the generic status line.
-export const errorKeyFor = (code) =>
-  `errors.${code.replace(/_([a-z0-9])/g, (whole, next) => next.toUpperCase())}`;
+export const errorKeyFor = (code: string): string =>
+  `errors.${code.replace(/_([a-z0-9])/g, (whole: string, next: string) => next.toUpperCase())}`;
 
-export function errorMessageFor(result, status, translate = t) {
-  const code = typeof result?.code === "string" ? result.code : "";
+export function errorMessageFor(result: unknown, status: number, translate: Translate = t): string {
+  const rawCode = fieldOf(result, "code");
+  const code = typeof rawCode === "string" ? rawCode : "";
   if (/^[a-z][a-z0-9_]*$/.test(code)) {
     const key = errorKeyFor(code);
     const translated = translate(key);
     if (translated && translated !== key) return translated;
   }
-  if (typeof result?.error === "string" && result.error) return result.error;
+  const message = fieldOf(result, "error");
+  if (typeof message === "string" && message) return message;
   return translate("api.requestFailed", { status });
 }
 
@@ -52,22 +84,22 @@ export function errorMessageFor(result, status, translate = t) {
 // network error or a 5xx; a plain POST is sent exactly once. `retry: false`
 // opts out; an aborted request is never retried. The last 5xx answer falls
 // through to the normal error handling below.
-let retrySleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-export const setRetrySleep = (sleep) => {
+let retrySleep: Sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+export const setRetrySleep = (sleep: Sleep): Sleep => {
   const previous = retrySleep;
   retrySleep = sleep;
   return previous;
 };
 
-const isAbort = (error) => error?.name === "AbortError";
+const isAbort = (error: unknown): boolean => fieldOf(error, "name") === "AbortError";
 
-async function sendOnce(path, { method, body, idempotencyKey, signal, integrity }) {
+async function sendOnce(path: string, { method, body, idempotencyKey, signal, integrity }: SendOptions): Promise<Response> {
   // A boot read early-fetch.js already started (handed out once).
   if (method === "GET" && !integrity && !signal) {
     const early = await takeEarly(path);
     if (early) return early;
   }
-  const headers = { Accept: "application/json" };
+  const headers: Record<string, string> = { Accept: "application/json" };
   const mutating = !["GET", "HEAD", "OPTIONS"].includes(method.toUpperCase());
   if (body !== undefined && !(body instanceof FormData)) {
     headers["Content-Type"] = "application/json";
@@ -81,21 +113,22 @@ async function sendOnce(path, { method, body, idempotencyKey, signal, integrity 
     // match its SRI hash; everything else is a same-origin forum request.
     credentials: integrity ? "omit" : "same-origin",
     ...(integrity ? { integrity } : {}),
-    signal,
-    body: body === undefined ? undefined :
+    // null and a missing value mean the same to fetch(): no signal, no body.
+    signal: signal ?? null,
+    body: body === undefined ? null :
       body instanceof FormData ? body : JSON.stringify(body),
   });
 }
 
-async function fetchWithRetry(path, options) {
+async function fetchWithRetry(path: string, options: SendOptions): Promise<Response> {
   const canRetry = options.retry !== false && isRetryableMethod(options.method, options);
   const attempts = canRetry ? API_RETRY_ATTEMPTS : 0;
   return withRetry(async (index) => {
-    let response;
+    let response: Response;
     try {
       response = await sendOnce(path, options);
     } catch (error) {
-      if (!isAbort(error)) error.retryable = true;
+      if (!isAbort(error) && typeof error === "object" && error !== null) Reflect.set(error, "retryable", true);
       throw error;
     }
     if (response.status >= 500 && index < attempts) {
@@ -104,7 +137,7 @@ async function fetchWithRetry(path, options) {
     return response;
   }, {
     attempts,
-    shouldRetry: (error) => error?.retryable === true && !isAbort(error),
+    shouldRetry: (error) => fieldOf(error, "retryable") === true && !isAbort(error),
     sleep: (ms) => retrySleep(ms),
     signal: options.signal,
   });
@@ -119,9 +152,14 @@ export const CAPTCHA_REQUIRED_ERROR = "captcha required"; // i18n-ignore: protoc
 const CAPTCHA_RELOAD_KEY = "wempo:anubis-reload-at";
 const CAPTCHA_RELOAD_GAP_MS = 60_000;
 
-export function shouldReloadForCAPTCHA(status, result, storage, now = Date.now()) {
+export function shouldReloadForCAPTCHA(
+  status: number,
+  result: unknown,
+  storage: Pick<Storage, "getItem" | "setItem">,
+  now: number = Date.now(),
+): boolean {
   if (!result) return false;
-  if (status !== 401 || result.error !== CAPTCHA_REQUIRED_ERROR) return false;
+  if (status !== 401 || fieldOf(result, "error") !== CAPTCHA_REQUIRED_ERROR) return false;
   try {
     const raw = storage.getItem(CAPTCHA_RELOAD_KEY);
     if (raw !== null && now - Number(raw) < CAPTCHA_RELOAD_GAP_MS) return false;
@@ -132,13 +170,17 @@ export function shouldReloadForCAPTCHA(status, result, storage, now = Date.now()
   return true;
 }
 
-const sessionStore = () => {
+const sessionStore = (): Storage | null => {
   try { return globalThis.sessionStorage; } catch { return null; }
 };
 
-export const api = async (path, {
+// The JSON answer is the server's: T names the shape a caller expects (it is
+// not checked here), and a 204 answers null. `as: "blob"` returns the Blob.
+export async function api(path: string, options: ApiOptions & { as: "blob" }): Promise<Blob>;
+export async function api<T = unknown>(path: string, options?: ApiOptions): Promise<T>;
+export async function api(path: string, {
   method = "GET", body, idempotencyKey, idempotent = false, signal, as, retry,
-} = {}) => {
+}: ApiOptions = {}): Promise<unknown> {
   // GETs of a pinned vendor file go to their pinned
   // jsDelivr copy with its integrity (public/js/vendor-cdn.js).
   const pin = method === "GET" ? vendorPin(path) : null;
@@ -147,7 +189,7 @@ export const api = async (path, {
   });
   if (as === "blob" && response.ok) return response.blob();
   if (response.status === 204) return null;
-  let result;
+  let result: unknown;
   try {
     result = await response.json();
   } catch {
@@ -156,33 +198,31 @@ export const api = async (path, {
         ? t("api.invalidResponse", { status: response.status })
         : t("api.requestFailed", { status: response.status }),
     );
-    error.status = response.status;
-    throw error;
+    throw Object.assign(error, { status: response.status });
   }
   if (!response.ok) {
     const store = sessionStore();
     if (store && globalThis.location && shouldReloadForCAPTCHA(response.status, result, store)) {
       globalThis.location.reload();
     }
-    const error = new Error(errorMessageFor(result, response.status));
-    error.status = response.status;
+    const error = Object.assign(new Error(errorMessageFor(result, response.status)), { status: response.status });
     // Copy the JSON body's extra fields onto the error (banned/reason/expiresAt
     // for the login ban screen, but additive for every response). "error" is
     // already the message, "message" would overwrite Error.message, and
     // "status" stays the HTTP status — all three are skipped.
     if (result && typeof result === "object") {
       for (const [key, value] of Object.entries(result)) {
-        if (key !== "error" && key !== "message" && key !== "status") error[key] = value;
+        if (key !== "error" && key !== "message" && key !== "status") Reflect.set(error, key, value);
       }
     }
     throw error;
   }
   return result;
-};
+}
 
 // Batched reads through one shared limiter (API_BATCH_CONCURRENCY at once):
 // `requests` is a list of [path, options] pairs; the answer is the
 // Promise.allSettled list in the same order.
 const batchLimit = createLimit();
-export const apiBatch = (requests) =>
+export const apiBatch = (requests: ReadonlyArray<readonly [string, ApiOptions?]>): Promise<PromiseSettledResult<unknown>[]> =>
   Promise.allSettled(requests.map(([path, options]) => batchLimit(() => api(path, options))));

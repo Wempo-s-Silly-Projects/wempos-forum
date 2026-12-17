@@ -61,7 +61,7 @@ export const VENDOR_PATH = "/js/vendor/";
 
 export const SELF_HOSTED_VENDOR = Object.freeze(["core-js.js", "plyr.svg", "prism.js"]);
 
-export const VENDOR_PINS = Object.freeze([
+export const VENDOR_PINS = Object.freeze(([
   ["ansi_up.js", "ansi_up@6.0.6/ansi_up.js", "sha384-UqO5igYqtn31vMYkehbRHvHt4IjXnVP23CXozLpc755+milvKv//67GdhmweFyEF", "MIT"],
   ["auto-animate.js", "@formkit/auto-animate@0.11.0/index.mjs", "sha384-lgp4h2GMw5FR5Pd6sQ5U0Hr8yoOeb8YcjTwYdvLZFQ2lRR5OvKCA1UBkHR88Ysj6", "MIT"],
   ["bidi.js", "bidi-js@1.1.0/dist/bidi.mjs", "sha384-r5TNx/2kBQ5P5Kxri6VzIW2NzcH0dpMpFaU4g6OVZj8fWNja7SXBrkpiTePFdVpO", "MIT"],
@@ -191,7 +191,7 @@ export const VENDOR_PINS = Object.freeze([
   ["zxcvbn-ts/language-common.js", "@zxcvbn-ts/language-common@4.2.0/dist/zxcvbn-ts.js", "sha384-nD7SZFHjTpCHbjwaWu3C+/xepQnNKNDgOBgj8fFfRmGk1bOYqVucxxAkQTXpGOtw", "MIT AND ODC-By-1.0 AND CC-BY-4.0"],
   ["zxcvbn-ts/language-en.js", "@zxcvbn-ts/language-en@4.1.2/dist/zxcvbn-ts.js", "sha384-Lnk2I6AHeqDi+LYjblWTCKHvdA3616L8NjiQdr6bm3cnCOaQxx0wCR5UwE9X72BL", "MIT AND ODC-By-1.0 AND CC-BY-4.0"],
   ["zzfx.js", "zzfx@1.4.0/ZzFX.js", "sha384-7omgSSUFk2Nuv2eU4MnH5VjEOOFJJNaylmF/hBspk72oz0B/EgZneqe/nNTpuoxw", "MIT"],
-].map((row) => Object.freeze(row)));
+]         ).map((row) => Object.freeze(row)));
 
 const PINS = new Map(VENDOR_PINS.map(([path, spec, integrity]) => [
   VENDOR_PATH + path,
@@ -201,7 +201,7 @@ const PINS = new Map(VENDOR_PINS.map(([path, spec, integrity]) => [
 const LICENSES = new Map(VENDOR_PINS.map(([path, , , license]) => [VENDOR_PATH + path, license]));
 
 // "./vendor/x.js", "/js/vendor/x.js" and "js/vendor/x.js" all name one file.
-function vendorKey(path) {
+function vendorKey(path         )         {
   const text = String(path ?? "");
   if (text.startsWith("./vendor/")) return VENDOR_PATH + text.slice("./vendor/".length);
   if (text.startsWith("js/vendor/")) return "/" + text;
@@ -210,22 +210,27 @@ function vendorKey(path) {
 }
 
 // { url, integrity } for a pinned file; null for a self-hosted or unknown one.
-export function vendorPin(path) {
+                            
+                       
+                             
+ 
+
+export function vendorPin(path         )                   {
   return PINS.get(vendorKey(path)) ?? null;
 }
 
 // The SPDX licence expression of a pinned file, or null.
-export function vendorLicense(path) {
+export function vendorLicense(path         )                {
   return LICENSES.get(vendorKey(path)) ?? null;
 }
 
-export function vendorUrl(path) {
+export function vendorUrl(path        )         {
   return vendorPin(path)?.url ?? path;
 }
 
 // Points a <script src> or <link href> at the pinned copy with its SRI hash.
 // A self-hosted file keeps its same-origin path and needs neither.
-export function pinVendorElement(element, attribute, path) {
+export function pinVendorElement                   (element   , attribute        , path        )    {
   const pin = vendorPin(path);
   if (!pin) {
     element.setAttribute(attribute, path);
@@ -240,9 +245,9 @@ export function pinVendorElement(element, attribute, path) {
 // The import map index.html carries: every pinned script remapped from its
 // /js/vendor/ path (and from its bare specifier, when the row names one),
 // with its integrity keyed by the jsDelivr URL.
-export function vendorImportMap() {
-  const imports = {};
-  const integrity = {};
+export function vendorImportMap()                                                                         {
+  const imports                         = {};
+  const integrity                         = {};
   for (const [path, spec, hash, , bare] of VENDOR_PINS) {
     if (!/\.m?js$/.test(path)) continue;
     imports[VENDOR_PATH + path] = VENDOR_CDN_BASE + spec;

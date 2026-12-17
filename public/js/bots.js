@@ -23,4 +23,5 @@
 // agent's posts from a member's. Exact, case-sensitive stored usernames.
 export const BOT_USERNAMES = Object.freeze(["WemposClaude"]);
 
-export const isBotUsername = (username) => BOT_USERNAMES.includes(username);
+export const isBotUsername = (username         )          =>
+  typeof username === "string" && BOT_USERNAMES.includes(username);

@@ -27,7 +27,7 @@ import { t } from "./i18n.js";
 
 export const BETA_HOST = "beta.wempos-forum.com";
 
-export const isBetaHost = (host) => String(host ?? "").toLowerCase() === BETA_HOST;
+export const isBetaHost = (host         )          => String(host ?? "").toLowerCase() === BETA_HOST;
 
 // paintBetaBanner(doc, host) -> the strip, or null off beta.
 export function paintBetaBanner(doc = globalThis.document, host = globalThis.location?.hostname) {

@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Beta warning (owner ask 2026-12-17): beta.wempos-forum.com is built from
 // main and can break at any time, so every page there wears a red strip with
 // dark-red diagonal stripes sliding across it. It keys on the hostname, so
@@ -28,7 +27,7 @@ import { t } from "./i18n.ts";
 
 export const BETA_HOST = "beta.wempos-forum.com";
 
-export const isBetaHost = (host) => String(host ?? "").toLowerCase() === BETA_HOST;
+export const isBetaHost = (host: unknown): boolean => String(host ?? "").toLowerCase() === BETA_HOST;
 
 // paintBetaBanner(doc, host) -> the strip, or null off beta.
 export function paintBetaBanner(doc = globalThis.document, host = globalThis.location?.hostname) {

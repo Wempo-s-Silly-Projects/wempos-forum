@@ -24,11 +24,11 @@
 // the page under the reader, so the click is handled here: no navigation,
 // focus moves to <main> (tabindex -1 keeps it focusable without adding a tab
 // stop). Page-view only: no storage, no network.
-export function wireSkipLink(doc) {
+export function wireSkipLink(doc          )          {
   const link = doc.querySelector("a.skip-link");
-  const target = doc.querySelector("main");
+  const target = doc.querySelector             ("main");
   if (!link || !target) return false;
-  link.addEventListener("click", (event) => {
+  link.addEventListener("click", (event       ) => {
     event.preventDefault();
     if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
     target.focus();

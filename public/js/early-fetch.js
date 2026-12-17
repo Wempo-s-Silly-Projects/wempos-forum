@@ -29,11 +29,12 @@
 // session read is left to the normal path then.
 
 const LOCALE_CODE = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})?$/;
-const started = new Map();
+const started = new Map                                  ();
 
-const fetchJson = (path) => fetch(path, { headers: { Accept: "application/json" }, credentials: "same-origin" });
+                                                     
+const fetchJson            = (path) => fetch(path, { headers: { Accept: "application/json" }, credentials: "same-origin" });
 
-export function startEarly(paths, fetchImpl = fetchJson) {
+export function startEarly(paths                  , fetchImpl            = fetchJson)       {
   for (const path of paths) {
     if (started.has(path)) continue;
     // A failed early read resolves to null: the caller then fetches itself.
@@ -42,14 +43,14 @@ export function startEarly(paths, fetchImpl = fetchJson) {
 }
 
 // The early Response promise for this exact path, once; null otherwise.
-export function takeEarly(path) {
+export function takeEarly(path        )                                  {
   const pending = started.get(path);
   if (!pending) return null;
   started.delete(path);
   return pending;
 }
 
-export function bootPaths(loc, storedLocale) {
+export function bootPaths(loc                                                 , storedLocale         )           {
   const paths = ["/locales/en.json", "/api/setup/status", "/api/version"];
   if (typeof storedLocale === "string" && storedLocale !== "en" && LOCALE_CODE.test(storedLocale)) {
     paths.push(`/locales/${encodeURIComponent(storedLocale)}.json`);
@@ -59,7 +60,7 @@ export function bootPaths(loc, storedLocale) {
   return paths;
 }
 
-function readStoredLocale() {
+function readStoredLocale()                {
   try { return globalThis.localStorage?.getItem("wempo-locale") ?? null; } catch { return null; }
 }
 
