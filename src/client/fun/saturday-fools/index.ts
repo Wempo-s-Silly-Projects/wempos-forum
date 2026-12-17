@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Saturday Fools gag index (docs/saturday-fools.md). One import line and one
 // list entry per dated gag, each tagged "saturday-fools:<date>". A gag lives
 // for exactly one local Saturday and is stripped the next day: delete its
