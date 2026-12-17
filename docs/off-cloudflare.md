@@ -298,6 +298,32 @@ rules for every run of this test:
   the clean-machine build, restore and smoke checks become a scheduled CI
   job, so reproducibility is checked every time, not just by hand.
 
+### restore is its own test
+
+a fresh install that comes up proves nothing about backups. so restoring
+is tested **separately from deploying**: one job builds and starts an empty
+forum, a different job takes a backup of a seeded forum, wipes a second
+machine, restores onto it, and then checks the data. a deployment test that
+passes while the restore test fails is still a failing milestone.
+
+### what the CI job checks (later)
+
+once the images and the Postgres driver exist, a scheduled CI workflow
+proves each of these on a clean runner:
+
+- sign-in works and the session survives a restart
+- creating a post, then reading it back
+- uploading an attachment, then fetching it
+- database backup, then restore into an empty database
+- foreign-key and data-integrity checks after a restore (no orphans, row
+  counts and checksums match)
+- background jobs run and notifications are delivered
+- restarting every service loses no state
+
+**CI uses disposable test data only.** seeded fake members and posts, made
+fresh on every run. never production credentials, never a real export,
+never live user data. the prod export stays on Wempo's machines.
+
 the quarterly exit tests above are rehearsals for this one, and the same
 rules apply to them.
 
