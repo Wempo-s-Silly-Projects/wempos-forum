@@ -310,6 +310,13 @@ export const MODULES: readonly ModuleEntry[] = Object.freeze([
     descriptionKey: "modules.desc.postVoting", default: MODULE_OFF, client: true, optIn: true,
     paths: Object.freeze(["/api/post-votes"]),
   }),
+  // Discourse's enable_page_publishing (A27): staff give a public post its
+  // own reading page at /pub/<slug> (api/published-pages.ts; no table).
+  entry({
+    id: "page-publishing", category: "posting", labelKey: "modules.label.pagePublishing",
+    descriptionKey: "modules.desc.pagePublishing", default: MODULE_OFF, client: true, optIn: true,
+    paths: Object.freeze(["/api/published-pages", "/api/published-pages/"]),
+  }),
   // Discourse's discourse-cakeday plugin (C9): a 🎂 on join anniversaries
   // (public/js/cakeday.js; the post payload carries author.cakeday).
   entry({

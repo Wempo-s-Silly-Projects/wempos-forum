@@ -37,6 +37,7 @@ import { HASHTAGS_MODULE } from "../markdown.js";
 import { createAboutPage } from "../about.js";
 import { createMcpSetupPage } from "../mcp-setup.js";
 import { USER_DIRECTORY_MODULE, createAllMembersLink, createUserDirectory, directoryApiPath, directoryPagePath } from "../user-directory.js";
+import { createPublishedPage, publishedPageApiPath, readPublishedPage } from "../published-pages.js";
 
 async function renderRulesRoute(context, version) {
   const data = await api("/api/rules");
@@ -58,6 +59,15 @@ async function renderAboutRoute(context, version) {
   const data = await api("/api/about");
   if (version !== state.renderVersion) return;
   main.append(createAboutPage(document, data));
+}
+
+// Published page (/pub/<slug>, A27). The server checks the post is still
+// public on every read; a 404 there becomes the usual not-found page.
+async function renderPublishedPageRoute(route, version) {
+  const page = readPublishedPage(await api(publishedPageApiPath(route.slug)));
+  if (version !== state.renderVersion) return;
+  if (!page) throw new Error(t("publishedPage.failed"));
+  main.append(createPublishedPage(document, page, renderBodyBlocks));
 }
 
 // Member directory (/users, D4). The route carries the clean query; the
@@ -147,4 +157,4 @@ export const ACTIONS = {
     "load-more-tag": (button) => loadMoreTag(button),
 };
 
-export { renderRulesRoute, renderAboutRoute, renderUsersRoute, renderMcpSetupRoute, renderLeaderboardRoute, renderTagsRoute, renderTagRoute };
+export { renderRulesRoute, renderAboutRoute, renderUsersRoute, renderPublishedPageRoute, renderMcpSetupRoute, renderLeaderboardRoute, renderTagsRoute, renderTagRoute };

@@ -58,7 +58,7 @@ export const searchFilters = (params) => {
 export const ROUTE_NAMES = Object.freeze([
   "setup", "home", "admin", "notifications", "bookmarks", "category", "mine", "leaderboard",
   "rules", "join", "tags", "tag", "signin", "post", "profile", "search", "settings", "full-search",
-  "about", "mcp-setup", "users", "not-found",
+  "about", "mcp-setup", "users", "published-page", "not-found",
 ]);
 
 // Page routes a module owns: route name → module id (docs/modules.md). While
@@ -67,7 +67,8 @@ export const ROUTE_NAMES = Object.freeze([
 // classic /?q= page) is core; "full-search" (/search) is the search module,
 // and /about is the about module (Discourse-parity D12).
 // /users is the member directory module (D4).
-export const MODULE_ROUTES = Object.freeze({ "full-search": "search", about: "about", users: "user-directory" });
+// /pub/<slug> is a published page (A27, module page-publishing).
+export const MODULE_ROUTES = Object.freeze({ "full-search": "search", about: "about", users: "user-directory", "published-page": "page-publishing" });
 export const routeModuleId = (name) => (Object.hasOwn(MODULE_ROUTES, name) ? MODULE_ROUTES[name] : null);
 
 export const MCP_SETUP_PATH = "/.well-known/mcp-setup";
@@ -164,6 +165,10 @@ export const routeForPath = (pathname, search = "") => {
   // ([a-z0-9-]{2,24}), anything else is a 404 like any unknown path.
   const tag = pathname.match(/^\/tag\/([a-z0-9-]{2,24})$/);
   if (tag) return { name: "tag", slug: tag[1] };
+  // Published pages (A27): /pub/<slug>, the server's slug shape (3-100
+  // lowercase letters, digits and single dashes).
+  const published = pathname.match(/^\/pub\/([a-z0-9]+(?:-[a-z0-9]+)*)$/);
+  if (published?.[1] && published[1].length >= 3 && published[1].length <= 100) return { name: "published-page", slug: published[1] };
   const post = pathname.match(/^\/posts\/(\d+)$/);
   if (post) return { name: "post", id: Number(post[1]) };
   const user = pathname.match(/^\/users\/([^/]+)$/);

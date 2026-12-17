@@ -61,6 +61,7 @@ import { attachSolvedControls } from "../solved.js";
 import { attachWikiControls } from "../wiki-posts.js";
 import { attachBookmarkReminders } from "../bookmark-reminders.js";
 import { attachPostVotes } from "../post-votes.js";
+import { attachPagePublishing } from "../published-pages.js";
 import { canReplyToThread, createThreadLockNote, createThreadLockReason, stripReplyControls, threadLockPath } from "../thread-lock.js";
 import { createTagChips, createTagEditor, postTagsPath } from "../tags.js";
 import { createThreadOutline } from "../thread-outline.js";
@@ -193,6 +194,8 @@ async function renderPostRoute(route, context, version) {
   attachBookmarkReminders([rootCard, ...(replyList?.children ?? [])], document).catch(() => {});
   // Post voting (C3, module discourse-post-voting): vote bars + sort toggle.
   attachPostVotes(rootCard, replyList?.children ?? [], replyList, document).catch(() => {});
+  // Published pages (A27, module page-publishing): the page link + staff box.
+  attachPagePublishing(rootCard, document, { title: String(post.body ?? "").split("\n").find((line) => line.trim()) ?? "" }).catch(() => {});
   // "New since your last visit" (wave 2026-11-21): local read marks only.
   applyCatchUp(document, post.id, post.replies, replyList, { accountId: state.currentUser?.id });
   if (post.repliesNextBefore) {

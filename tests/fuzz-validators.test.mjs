@@ -41,7 +41,7 @@ const USERNAME_PATTERN = /^[A-Za-z0-9_]{3,24}$/;
 
 const ROUTE_NAMES = new Set([
   "setup", "home", "admin", "notifications", "bookmarks", "category", "archive",
-  "mine", "leaderboard", "rules", "not-found", "post", "profile", "search", "users",
+  "mine", "leaderboard", "rules", "not-found", "post", "profile", "search", "users", "published-page",
 ]);
 
 // Strings that lean on the characters each parser cares about.
