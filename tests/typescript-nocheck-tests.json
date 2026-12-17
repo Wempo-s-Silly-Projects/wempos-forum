@@ -16,14 +16,12 @@
   "tests/modules.test.ts",
   "tests/post-translations.test.ts",
   "tests/quote-card.test.ts",
-  "tests/relay.test.ts",
   "tests/saturday-fools.test.ts",
   "tests/search-module.test.ts",
   "tests/site-settings.test.ts",
   "tests/upload-safety.test.ts",
   "tests/visibility.test.ts",
   "tests/wave-batch-j-nav.test.ts",
-  "tests/wave-l2-libs.test.ts",
   "tests/wave13.test.ts",
   "tests/wave14.test.ts",
   "tests/wave40-cross-route-visibility.test.ts",
@@ -42,12 +40,10 @@
   "tests/wave539-folders-follows.test.ts",
   "tests/wave546-thread-mutes.test.ts",
   "tests/wave555-thread-actions.test.ts",
-  "tests/wave556-settings-hub.test.ts",
   "tests/wave563-account-deletion.test.ts",
   "tests/wave574-prism.test.ts",
   "tests/wave576-embeds.test.ts",
   "tests/wave576-web-vitals.test.ts",
   "tests/wave595-icons-more-menu.test.ts",
-  "tests/wave9.test.ts",
-  "tests/wavek-service-worker.test.ts"
+  "tests/wave9.test.ts"
 ]
