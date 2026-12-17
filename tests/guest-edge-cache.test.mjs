@@ -1,0 +1,177 @@
+// Copyright 2026 ItsWempo
+//
+// This file is part of Wempo's Forum.
+//
+// Wempo's Forum is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the
+// GNU Affero General Public License along with this program.  If not,
+// see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 ItsWempo
+
+// Guest edge cache (12-17, after the D1 5M rows/day outage): guest feed
+// pages and thread reply trees come from caches.default for 60 s, keyed by
+// a generation that D1 triggers (migration 0116) bump on any hide, removal,
+// edit, ban or unlist. These tests pin both sides: guests stop hitting D1
+// for repeat reads, and moderation still takes content away at once.
+import assert from "node:assert/strict";
+import test from "node:test";
+import { guestQueryKey } from "../api/core/edge-cache.mjs";
+import { makeEnv } from "./helpers/d1.mjs";
+import { call, forgeSession, seedBan, seedPost, seedUser } from "./helpers/seed.mjs";
+
+
+function installFakeCache() {
+  const store = new Map();
+  const stats = { hits: 0, puts: 0 };
+  globalThis.caches = {
+    default: {
+      async match(request) {
+        const entry = store.get(request.url);
+        if (!entry) return undefined;
+        stats.hits += 1;
+        return new Response(entry.body, { headers: entry.headers });
+      },
+      async put(request, response) {
+        stats.puts += 1;
+        store.set(request.url, { body: await response.text(), headers: [...response.headers] });
+      },
+    },
+  };
+  return { store, stats, remove: () => { delete globalThis.caches; } };
+}
+
+// Counts the posts queries the handlers prepare (the D1-heavy part).
+function spyPostReads(env) {
+  const seen = [];
+  const db = env.FORUM_DB;
+  const prepare = db.prepare.bind(db);
+  db.prepare = (sql) => {
+    seen.push(sql);
+    return prepare(sql);
+  };
+  return () => seen.filter((sql) => /FROM posts/.test(sql)).length;
+}
+
+async function seedThread(env) {
+  const sqlite = env.__sqlite;
+  const authorId = await seedUser(sqlite, { username: "cache_author" });
+  const replierId = await seedUser(sqlite, { username: "cache_replier" });
+  const rootId = seedPost(sqlite, { authorId, body: "root post for caching" });
+  const replyId = seedPost(sqlite, { authorId: replierId, body: "a reply guests see", parentId: rootId });
+  return { sqlite, authorId, replierId, rootId, replyId };
+}
+
+test("guest feed: a repeat read comes from the edge cache, not D1", async () => {
+  const fake = installFakeCache();
+  try {
+    const env = makeEnv();
+    await seedThread(env);
+    const postReads = spyPostReads(env);
+    const first = await call(env, "/api/posts");
+    assert.equal(first.status, 200);
+    const readsAfterFirst = postReads();
+    assert.ok(readsAfterFirst > 0);
+    const second = await call(env, "/api/posts");
+    assert.equal(second.status, 200);
+    assert.deepEqual(await second.json(), await first.json());
+    assert.equal(postReads(), readsAfterFirst, "second guest read skips the posts queries");
+    assert.equal(fake.stats.hits, 1);
+  } finally {
+    fake.remove();
+  }
+});
+
+test("member feed: never read from or written to the guest cache", async () => {
+  const fake = installFakeCache();
+  try {
+    const env = makeEnv();
+    const { sqlite, authorId } = await seedThread(env);
+    const session = forgeSession(sqlite, authorId);
+    await call(env, "/api/posts", { session });
+    await call(env, "/api/posts", { session });
+    assert.equal(fake.stats.puts, 0);
+    assert.equal(fake.stats.hits, 0);
+  } finally {
+    fake.remove();
+  }
+});
+
+test("guest detail: hiding a reply or banning its author drops it at once", async () => {
+  const fake = installFakeCache();
+  try {
+    const env = makeEnv();
+    const { sqlite, rootId, replyId, replierId } = await seedThread(env);
+    const replyIds = async () => {
+      const response = await call(env, `/api/posts/${rootId}`);
+      assert.equal(response.status, 200);
+      const body = await response.json();
+      return body.replies.map((reply) => reply.id);
+    };
+    assert.deepEqual(await replyIds(), [replyId]);
+    assert.deepEqual(await replyIds(), [replyId]);
+    assert.equal(fake.stats.hits, 1, "second read used the cached tail");
+
+    sqlite.prepare("UPDATE posts SET visibility = 'hidden' WHERE id = ?").run(replyId);
+    assert.deepEqual(await replyIds(), [], "hidden reply is gone without waiting for the TTL");
+
+    sqlite.prepare("UPDATE posts SET visibility = 'public' WHERE id = ?").run(replyId);
+    assert.deepEqual(await replyIds(), [replyId]);
+    seedBan(sqlite, replierId);
+    assert.deepEqual(await replyIds(), [], "a ban hides the author's reply at once");
+  } finally {
+    fake.remove();
+  }
+});
+
+test("guest detail: a hidden root 404s at once and view counts keep going up", async () => {
+  const fake = installFakeCache();
+  try {
+    const env = makeEnv();
+    const { sqlite, rootId } = await seedThread(env);
+    const views = async () => {
+      const response = await call(env, `/api/posts/${rootId}`);
+      assert.equal(response.status, 200);
+      return Number((await response.json()).viewCount);
+    };
+    const first = await views();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const second = await views();
+    assert.ok(second > first, "the view counter still runs on cached reads");
+    sqlite.prepare("UPDATE posts SET visibility = 'hidden' WHERE id = ?").run(rootId);
+    assert.equal((await call(env, `/api/posts/${rootId}`)).status, 404);
+  } finally {
+    fake.remove();
+  }
+});
+
+test("guest cache: no generation table means no cache, never stale", async () => {
+  const fake = installFakeCache();
+  try {
+    const env = makeEnv();
+    await seedThread(env);
+    env.__sqlite.exec("DROP TABLE guest_cache_gen");
+    assert.equal((await call(env, "/api/posts")).status, 200);
+    assert.equal((await call(env, "/api/posts")).status, 200);
+    assert.equal(fake.stats.puts, 0);
+  } finally {
+    fake.remove();
+  }
+});
+
+test("guestQueryKey: the same params in any order share one key", () => {
+  assert.equal(
+    guestQueryKey("/api/posts", new URLSearchParams("sort=new&board=general")),
+    guestQueryKey("/api/posts", new URLSearchParams("board=general&sort=new")),
+  );
+  assert.equal(guestQueryKey("/api/posts", new URLSearchParams("")), "/api/posts");
+});

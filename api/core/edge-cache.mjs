@@ -25,11 +25,16 @@
 // wraps it per request, so ETag/304 and HEAD behave as before.
 
 export const EDGE_TEXT_TTL_SECONDS = 300;
+// Guest JSON (feed pages, thread reply trees) changes more often than a
+// sitemap, so it keeps a short window, the same as Discourse's anonymous
+// cache. A burst of guest/agent reads still costs D1 one build per colo
+// per minute instead of one per request.
+export const EDGE_GUEST_JSON_TTL_SECONDS = 60;
 const KEY_PREFIX = "/__edge-text";
 
 // `key` must name every input of `build` (path, board, Accept variant).
 // `build` may return null (not found); null is not cached.
-export async function edgeCachedText(request, key, build) {
+export async function edgeCachedText(request, key, build, ttlSeconds = EDGE_TEXT_TTL_SECONDS) {
   // `caches` is the Workers global; absent in Node tests unless faked.
   const cache = typeof caches === "undefined" ? undefined : caches.default;
   if (!cache) return build();
@@ -44,11 +49,48 @@ export async function edgeCachedText(request, key, build) {
   if (typeof body === "string") {
     try {
       await cache.put(cacheKey, new Response(body, {
-        headers: { "Cache-Control": "public, max-age=" + EDGE_TEXT_TTL_SECONDS, "Content-Type": "text/plain; charset=utf-8" },
+        headers: { "Cache-Control": "public, max-age=" + ttlSeconds, "Content-Type": "text/plain; charset=utf-8" },
       }));
     } catch {
       // Serving matters more than caching.
     }
   }
   return body;
+}
+
+// Guest-only JSON cache. NEVER call this for a signed-in viewer: the key has
+// no viewer in it, so whatever is cached here is what every guest gets.
+// The generation (migration 0116) goes into the key: any hide, removal,
+// edit, ban or unlist bumps it through D1 triggers, so moderation takes a
+// cached page out of every colo at once. One PK read per guest request.
+// If it can't be read (table missing before the migration), skip the cache
+// rather than risk serving something a moderator just took down.
+export async function edgeCachedJson(request, env, key, build, ttlSeconds = EDGE_GUEST_JSON_TTL_SECONDS) {
+  const generation = await guestCacheGeneration(env.FORUM_DB);
+  if (generation === null) return build();
+  let built;
+  let didBuild = false;
+  const text = await edgeCachedText(request, "/json/g" + generation + key, async () => {
+    built = await build();
+    didBuild = true;
+    return JSON.stringify(built);
+  }, ttlSeconds);
+  return didBuild ? built : JSON.parse(text);
+}
+
+export async function guestCacheGeneration(db) {
+  try {
+    const row = await db.prepare("SELECT gen FROM guest_cache_gen WHERE id = 1").first();
+    const gen = Number(row?.gen);
+    return row && Number.isSafeInteger(gen) ? gen : null;
+  } catch {
+    return null;
+  }
+}
+
+// A stable key for a query string: same params in any order -> same key.
+export function guestQueryKey(path, params) {
+  const sorted = [...params.entries()].sort(([a, av], [b, bv]) => (a < b ? -1 : a > b ? 1 : av < bv ? -1 : av > bv ? 1 : 0));
+  const search = new URLSearchParams(sorted).toString();
+  return search ? path + "?" + search : path;
 }

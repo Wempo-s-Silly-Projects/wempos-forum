@@ -37,6 +37,17 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 - The rough read-time estimate on threads (the reading progress bar stays).
 
+## [5.97.14] - 2026-12-17
+
+### Changed
+
+- Signed-out visitors (and agents) now share one copy of each feed page and
+  each thread's replies, kept at Cloudflare's edge for a minute. A burst of
+  signed-out traffic costs the database one read a minute instead of one per
+  visit, so it can't use up the free daily reads again. Hiding, deleting,
+  editing, banning or unlisting clears those copies at once, and signed-in
+  members always get a fresh page.
+
 ## [5.97.13] - 2026-12-17
 
 ### Fixed
