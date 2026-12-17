@@ -24,32 +24,35 @@
 // same until staff set them. Pure: the caller passes the thresholds in.
 import { siteSetting } from "./site-settings.js";
 
-const LEVELS = ["low", "medium", "high"];
+const LEVELS = ["low", "medium", "high"]         ;
+                                                     
+                                                                
 
 // heatLevel(5, [1, 0, 4]) -> "high". The highest level whose threshold is
 // on (> 0) and reached wins; "" when none is.
-export function heatLevel(value, thresholds) {
+export function heatLevel(value         , thresholds                   )            {
   const number = Number(value);
   if (!Number.isFinite(number)) return "";
-  let level = "";
+  let level            = "";
   thresholds.forEach((threshold, index) => {
-    if (threshold > 0 && number >= threshold) level = LEVELS[index];
+    if (threshold > 0 && number >= threshold) level = LEVELS[index] ?? "";
   });
   return level;
 }
 
-const read = (prefix, doc) => LEVELS.map((level) => siteSetting(prefix + level, doc));
+const read = (prefix            , doc                      )           =>
+  LEVELS.map((level) => siteSetting(`${prefix}${level}`         , doc));
 
-export function viewHeat(viewCount, doc = globalThis.document) {
+export function viewHeat(viewCount         , doc                       = globalThis.document)            {
   return heatLevel(viewCount, read("topic_views_heat_", doc));
 }
 
 // Likes per post: the root's likes over the thread's posts (root + replies).
-export function likeHeat(likeCount, replyCount, doc = globalThis.document) {
+export function likeHeat(likeCount         , replyCount         , doc                       = globalThis.document)            {
   const posts = 1 + Math.max(0, Number(replyCount) || 0);
   return heatLevel((Number(likeCount) || 0) / posts, read("topic_post_like_heat_", doc));
 }
 
-export function applyHeat(element, level) {
+export function applyHeat(element         , level        )       {
   if (level) element.classList.add("heat-" + level);
 }

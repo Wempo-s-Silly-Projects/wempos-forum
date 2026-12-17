@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Math in post bodies (Batch C): $…$ inline and $$…$$ display runs render
 // with the vendored KaTeX (public/js/vendor/katex/, MIT), loaded only when a
 // body holds math. Until it loads, or if it fails, the run stays the exact
@@ -44,11 +43,31 @@ export const KATEX_OPTIONS = Object.freeze({
 });
 
 const SPOILER_MARK = "||";
-const isSpace = (ch) => ch === undefined || /\s/.test(ch);
-const isDigit = (ch) => ch !== undefined && ch >= "0" && ch <= "9";
-const usable = (tex) => tex.trim() !== "" && tex.length <= MATH_MAX_CHARS && !tex.includes(SPOILER_MARK);
+export type MathSegment =
+  | { kind: "text"; value: string }
+  | { kind: "math"; tex: string; display: boolean; raw: string };
 
-function matchDisplay(value, at) {
+interface KatexLike {
+  render(tex: string, node: HTMLElement, options: object): void;
+}
+
+export interface MathItem {
+  node: HTMLElement;
+  tex: string;
+  display?: unknown;
+}
+
+const isSpace = (ch: string | undefined): boolean => ch === undefined || /\s/.test(ch);
+const isDigit = (ch: string | undefined): boolean => ch !== undefined && ch >= "0" && ch <= "9";
+const usable = (tex: string): boolean => tex.trim() !== "" && tex.length <= MATH_MAX_CHARS && !tex.includes(SPOILER_MARK);
+
+interface MathMatch {
+  tex: string;
+  display: boolean;
+  end: number;
+}
+
+function matchDisplay(value: string, at: number): MathMatch | null {
   const close = value.indexOf("$$", at + 2);
   if (close === -1) return null;
   const tex = value.slice(at + 2, close);
@@ -58,7 +77,7 @@ function matchDisplay(value, at) {
 // Inline: the opener is followed by a non-space, the closer is preceded by
 // a non-space and not followed by a digit ("$5 and $10" stays text), and
 // the run stays on one line.
-function matchInline(value, at) {
+function matchInline(value: string, at: number): MathMatch | null {
   if (isSpace(value[at + 1]) || value[at + 1] === "$") return null;
   let close = value.indexOf("$", at + 1);
   while (close !== -1 && close - at - 1 <= MATH_MAX_CHARS) {
@@ -75,10 +94,10 @@ function matchInline(value, at) {
 // One inline run → [{kind:"text", value} | {kind:"math", tex, display, raw}].
 // Inline `code`, backslash escapes and spoiler interiors are skipped, so
 // the markdown inline parser still sees them exactly as before.
-export function splitMath(text) {
+export function splitMath(text: unknown): MathSegment[] {
   const value = String(text ?? "");
   if (!value.includes("$")) return [{ kind: "text", value }];
-  const segments = [];
+  const segments: MathSegment[] = [];
   let textStart = 0;
   let spoilers = 0;
   let i = 0;
@@ -117,31 +136,35 @@ export function splitMath(text) {
 }
 
 // The placeholder: the raw source as text, until KaTeX replaces it.
-export function createMathNode(document, segment) {
+export function createMathNode(document: Document, segment: { display: boolean; raw: string }): HTMLSpanElement {
   const node = document.createElement("span");
   node.className = segment.display ? "math-display" : "math-inline";
   node.textContent = segment.raw;
   return node;
 }
 
-export function loadKatex(document) {
+export function loadKatex(document: Document): Promise<KatexLike> {
   loadStylesheetOnce(document, KATEX_CSS).catch(() => {
     // Unstyled math is still readable; nothing to undo.
   });
-  return loadScriptOnce(document, KATEX_SRC, () => globalThis.katex);
+  return loadScriptOnce(document, KATEX_SRC, () => Reflect.get(globalThis, "katex"));
 }
 
 // Renders every queued placeholder; returns the nodes KaTeX filled. A run
 // KaTeX throws on keeps its raw text.
-export async function typesetMath(document, items, { loadKatex: load = () => loadKatex(document) } = {}) {
+export async function typesetMath(
+  document: Document,
+  items: readonly MathItem[] | null | undefined,
+  { loadKatex: load = () => loadKatex(document) }: { loadKatex?: () => Promise<KatexLike> } = {},
+): Promise<HTMLElement[]> {
   if (!items?.length) return [];
-  let katex;
+  let katex: KatexLike;
   try {
     katex = await load();
   } catch {
     return [];
   }
-  const rendered = [];
+  const rendered: HTMLElement[] = [];
   for (const { node, tex, display } of items) {
     const raw = node.textContent;
     try {

@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 import { t } from "./i18n.ts";
 // Inline SVG icon kit (v2.4.1): single-stroke geometric icons drawn via
 // createElementNS — CSP-safe (no library, no innerHTML) and token-colored
@@ -27,7 +26,7 @@ import { t } from "./i18n.ts";
 // Glue tests inject a createElementNS-recording document stub.
 const SVG_NS = "http://www.w3.org/2000/svg";
 
-const ICON_PATHS = {
+const ICON_PATHS: Readonly<Record<string, readonly string[]>> = {
   // door + arrow: log out
   logout: ["M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4", "M16 17l5-5-5-5", "M21 12H9"],
   bell: ["M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9", "M13.7 21a2 2 0 0 1-3.4 0"],
@@ -83,7 +82,7 @@ const ICON_PATHS = {
   tag: ["M12.6 2.6A2 2 0 0 0 11.2 2H4a2 2 0 0 0-2 2v7.2a2 2 0 0 0 .6 1.4l8.7 8.7a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4z", "M7.5 7.5h.01"],
 };
 
-const iconAria = (name) => ({
+const iconAria = (name: string): string | undefined => ({
   logout: t("icons.logout"),
   bell: t("icons.bell"),
   person: t("icons.profile"),
@@ -92,14 +91,14 @@ const iconAria = (name) => ({
   lightbulb: t("icons.suggestions"),
   bookmarks: t("icons.save"),
   trophy: t("icons.leaderboard"),
-})[name];
+} as Readonly<Record<string, string>>)[name];
 
 export const ICON_NAMES = Object.keys(ICON_PATHS);
 
 // A 24×24 stroke icon; stroke uses currentColor so CSS tokens (ink) apply in
 // every theme. `name` must not be interpolated from user input — callers pass
 // ICON_NAMES keys only.
-export function createIcon(document, name) {
+export function createIcon(document: Document, name: string): SVGSVGElement {
   const paths = ICON_PATHS[name];
   if (!paths) throw new Error("No such icon: " + name); // i18n-ignore
   const svg = document.createElementNS(SVG_NS, "svg");
@@ -124,7 +123,7 @@ export const VENDOR_ICON_NAMES = Object.freeze([
   "paperclip", "images", "chart-column", "message-square-quote", "bell-off",
 ]);
 
-export function vendorIcon(document, name) {
+export function vendorIcon(document: Document, name: string): HTMLSpanElement {
   if (!VENDOR_ICON_NAMES.includes(name)) throw new Error("No such icon: " + name); // i18n-ignore
   const icon = document.createElement("span");
   icon.className = "vicon vicon-" + name;
@@ -134,10 +133,28 @@ export function vendorIcon(document, name) {
 
 // An icon-only button inheriting the quiet-button look. The actionable label
 // lives in aria-label (from iconAria or the caller), never as visible text.
-export function iconButton(document, name, { className, ariaLabel, dataset, tagName } = {}) {
-  const element = document.createElement(tagName || "button");
-  if (tagName === "a") element.href = dataset?.href || "#";
-  element.type = tagName === "a" ? undefined : "button";
+export interface IconButtonOptions {
+  className?: string | undefined;
+  ariaLabel?: string | undefined;
+  dataset?: Readonly<Record<string, string>> | undefined;
+  tagName?: "a" | "button" | undefined;
+}
+
+export function iconButton(
+  document: Document,
+  name: string,
+  { className, ariaLabel, dataset, tagName }: IconButtonOptions = {},
+): HTMLAnchorElement | HTMLButtonElement {
+  let element: HTMLAnchorElement | HTMLButtonElement;
+  if (tagName === "a") {
+    const link = document.createElement("a");
+    link.href = dataset?.href || "#";
+    element = link;
+  } else {
+    const button = document.createElement("button");
+    button.type = "button";
+    element = button;
+  }
   element.className = className || "icon-button";
   const label = ariaLabel || iconAria(name);
   if (label) {

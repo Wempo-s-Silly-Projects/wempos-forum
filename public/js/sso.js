@@ -35,6 +35,8 @@
 // Accounts v2 (2026-12-15): members and staff sign in on the forum itself, at
 // this path. Wempo Accounts is employee-only now; its handoff below stays for
 // the "Wempo employee?" link and for tickets already in flight.
+                                           
+
 export const FORUM_SIGN_IN_PATH = "/signin";
 
 // The query-string parameter the Accounts worker redirects back with.
@@ -43,8 +45,8 @@ export const SSO_TICKET_PARAM = "wt";
 // The exact Accounts origin every auth link targets. Self-hosting (v5.17.0):
 // it is the instance's ACCOUNTS_ORIGIN, which the worker stamps into the HTML
 // shell as <meta name="accounts-origin">; read per call (no DOM = none set).
-export function wempoAccountsOrigin() {
-  const meta = globalThis.document?.querySelector?.('meta[name="accounts-origin"]');
+export function wempoAccountsOrigin()         {
+  const meta = globalThis.document?.querySelector?.                 ('meta[name="accounts-origin"]');
   return typeof meta?.content === "string" ? meta.content : "";
 }
 
@@ -52,7 +54,7 @@ export function wempoAccountsOrigin() {
 // parameter carries the EXACT ORIGIN and nothing more (no query string, no
 // path): the Accounts side exact-match checks it, so this page can never
 // widen what it sends.
-export function wempoAccountsSignInUrl(origin) {
+export function wempoAccountsSignInUrl(origin                           )         {
   return wempoAccountsOrigin() + "/?return=" + encodeURIComponent(origin || "");
 }
 
@@ -60,7 +62,7 @@ export function wempoAccountsSignInUrl(origin) {
 // the browser here so the Accounts session clears too. NO return parameter,
 // on purpose — with one, the Accounts arrival auto-issues a fresh ticket and
 // bounces the member straight back signed in.
-export function wempoAccountsSignOutUrl() {
+export function wempoAccountsSignOutUrl()         {
   return wempoAccountsOrigin() + "/?signout=1";
 }
 
@@ -69,7 +71,7 @@ export function wempoAccountsSignOutUrl() {
 // ticket and the door treats ?wt as absent. Uppercase hex normalizes
 // (the redeem endpoint tolerates it either way); a malformed search never
 // throws.
-export function ssoTicketFromSearch(search) {
+export function ssoTicketFromSearch(search                           )         {
   let value;
   try {
     value = new URLSearchParams(search || "").get(SSO_TICKET_PARAM);
@@ -83,7 +85,7 @@ export function ssoTicketFromSearch(search) {
 // without touching the path or a hash fragment and without a history entry,
 // so the one-time code can never be re-posted by a later render, a reload,
 // or the back button. Returns whether anything was removed.
-export function clearTicketParam(win) {
+export function clearTicketParam(win                                      )          {
   const params = new URLSearchParams(win.location.search || "");
   if (!params.has(SSO_TICKET_PARAM)) return false;
   params.delete(SSO_TICKET_PARAM);
@@ -129,7 +131,7 @@ export function markSsoStarted(win = globalThis) {
   try { win.sessionStorage.setItem(SSO_STARTED_KEY, String(Date.now())); } catch { /* storage off: SSO just won't redeem */ }
 }
 
-function spendSsoStarted(win) {
+function spendSsoStarted(win                                )          {
   try {
     const started = Number(win.sessionStorage.getItem(SSO_STARTED_KEY) || 0);
     win.sessionStorage.setItem(SSO_STARTED_KEY, "0");
@@ -143,7 +145,22 @@ function spendSsoStarted(win) {
 // history.state key for a redeem's pending TOTP challenge (see below).
 export const SSO_TOTP_CHALLENGE_KEY = "ssoTotpChallenge";
 
-export async function redeemReturnTicket(win, api, { onBanned, onRefused, setCsrfToken } = {}) {
+                                                                       
+
+                                
+                                      
+                                       
+                                         
+ 
+
+const fieldOf = (value         , key        )          =>
+  value !== null && typeof value === "object" ? Reflect.get(value, key) : undefined;
+
+export async function redeemReturnTicket(
+  win                                                         ,
+  api        ,
+  { onBanned, onRefused, setCsrfToken }                = {},
+)                   {
   const ticket = ssoTicketFromSearch(win.location.search);
   clearTicketParam(win);
   if (!ticket) return false;
@@ -155,14 +172,15 @@ export async function redeemReturnTicket(win, api, { onBanned, onRefused, setCsr
   // carries X-CSRF-Token. Without this every redeem 401s. A failed probe
   // reads as "no known member" — the redeem itself then answers the truth,
   // and its own refusal path decides.
-  let session = null;
+  let session          = null;
   try {
     session = await api("/api/session");
   } catch { /* fall through to the redeem */ }
-  if (setCsrfToken && session && typeof session.csrfToken === "string") {
-    setCsrfToken(session.csrfToken);
+  const csrfToken = fieldOf(session, "csrfToken");
+  if (setCsrfToken && typeof csrfToken === "string") {
+    setCsrfToken(csrfToken);
   }
-  if (session && session.user) return false;
+  if (fieldOf(session, "user")) return false;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), SSO_REDEEM_TIMEOUT_MS);
   try {
@@ -174,8 +192,9 @@ export async function redeemReturnTicket(win, api, { onBanned, onRefused, setCsr
     // 2FA members get a TOTP challenge instead of a session: hand it to the
     // /signin page in this history entry's state (never stored) and let the
     // router show the code step there.
-    if (result && result.totpRequired === true && typeof result.challenge === "string") {
-      win.history.replaceState({ [SSO_TOTP_CHALLENGE_KEY]: result.challenge }, "", FORUM_SIGN_IN_PATH);
+    const challenge = fieldOf(result, "challenge");
+    if (fieldOf(result, "totpRequired") === true && typeof challenge === "string") {
+      win.history.replaceState({ [SSO_TOTP_CHALLENGE_KEY]: challenge }, "", FORUM_SIGN_IN_PATH);
       return false;
     }
     // Session minted on the forum (cookie set); boot mounts and the router's
@@ -191,7 +210,7 @@ export async function redeemReturnTicket(win, api, { onBanned, onRefused, setCsr
     // static can't-sign-in card via onRefused, whose Accounts link is manual
     // — a person, not a redirect loop, chooses the retry). Returning true
     // ALWAYS here stops the boot: the router must not mount over a refusal.
-    if (error && error.banned === true) {
+    if (fieldOf(error, "banned") === true) {
       if (onBanned) onBanned(error);
     } else if (onRefused) {
       onRefused(error);

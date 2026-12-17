@@ -30,16 +30,16 @@ import { t } from "./i18n.js";
 
 const LOW_BACKUP_CODES = 3;
 
-export function backupCodesLeftText(count) {
+export function backupCodesLeftText(count        )         {
   return t("account.backupLeft", { count });
 }
 
-function backupLevel(count) {
+function backupLevel(count        )                        {
   if (count <= 0) return "none";
   return count <= LOW_BACKUP_CODES ? "low" : "ok";
 }
 
-export function fillBackupCodesLeft(panel, count, document = globalThis.document) {
+export function fillBackupCodesLeft(panel                , count        , document           = globalThis.document)       {
   if (!panel) return;
   for (const stale of [...panel.querySelectorAll(".backup-codes-left")]) stale.remove();
   const level = backupLevel(count);
@@ -75,7 +75,7 @@ export function createSessionsPanel(document = globalThis.document) {
   return panel;
 }
 
-export function fillSessionsPanel(panel, otherSessions) {
+export function fillSessionsPanel(panel                            , otherSessions         )       {
   const count = panel?.querySelector(".sessions-count");
   const button = panel?.querySelector("button");
   if (!count || !button) return;
@@ -88,10 +88,16 @@ export function fillSessionsPanel(panel, otherSessions) {
 
 // Mounted by the settings renderer right after the two-factor section. A
 // failed read leaves the panels without counts; nothing else breaks.
-export function renderAccountSecurity(account, document = globalThis.document) {
+                          
+                          
+                        
+                          
+ 
+
+export function renderAccountSecurity(account         , document           = globalThis.document)       {
   const panel = createSessionsPanel(document);
   account.append(panel);
-  api("/api/me/security")
+  api                ("/api/me/security")
     .then((data) => {
       fillSessionsPanel(panel, data.otherSessions);
       if (data.totpEnabled) {
@@ -101,11 +107,11 @@ export function renderAccountSecurity(account, document = globalThis.document) {
     .catch(() => {});
 }
 
-async function signOutOthers(button) {
+async function signOutOthers(button                   )                {
   const panel = button.closest(".sessions-panel");
   button.disabled = true;
   try {
-    const result = await api("/api/me/sessions/sign-out-others", { method: "POST", body: {} });
+    const result = await api                         ("/api/me/sessions/sign-out-others", { method: "POST", body: {} });
     fillSessionsPanel(panel, 0);
     const count = panel?.querySelector(".sessions-count");
     if (count) count.textContent = t("account.sessionsDone", { count: Number(result.signedOut) || 0 });
@@ -115,5 +121,5 @@ async function signOutOthers(button) {
 }
 
 export const ACTIONS = {
-  "sessions-sign-out-others": (button) => signOutOthers(button),
+  "sessions-sign-out-others": (button                   ) => signOutOthers(button),
 };

@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Theme preference for the forum: a manual choice stored in localStorage
 // under "forum-theme" ("dark" | "light") always beats the OS preference;
 // with no valid manual choice the OS `prefers-color-scheme` decides.
@@ -29,12 +28,12 @@ export const THEME_STORAGE_KEY = "forum-theme";
 // Stored when the chosen look matches the OS: not dark/light, so the OS decides.
 export const THEME_FOLLOW_OS = "system";
 
-export function resolveTheme(preference, prefersDark) {
+export function resolveTheme(preference: string | null | undefined, prefersDark: boolean): "dark" | "light" {
   if (preference === "dark" || preference === "light") return preference;
   return prefersDark ? "dark" : "light";
 }
 
-function readPreference(storage) {
+function readPreference(storage: Pick<Storage, "getItem">): string | null {
   try {
     return storage.getItem(THEME_STORAGE_KEY);
   } catch {
@@ -43,7 +42,7 @@ function readPreference(storage) {
   }
 }
 
-function readOsPreference(doc) {
+function readOsPreference(doc: Document): boolean {
   const view = doc.defaultView;
   return view !== null && !!view.matchMedia("(prefers-color-scheme: dark)").matches; // i18n-ignore
 }
@@ -54,7 +53,7 @@ import { EVENTS, bus } from "./event-bus.ts";
 
 // Corners (v2.5): "round" is the default; the account-settings checkbox
 // flips the appearance pref. Same client-side persistence as the theme.
-export function applyCornerPreference(doc, storage) {
+export function applyCornerPreference(doc: Document, storage: Pick<Storage, "getItem">): void {
   let corners;
   try {
     corners = storage.getItem("forum-corners") === "square" ? "square" : "round";
@@ -64,7 +63,7 @@ export function applyCornerPreference(doc, storage) {
   doc.documentElement.dataset.corners = corners;
 }
 
-export function initTheme(doc, storage) {
+export function initTheme(doc: Document, storage: Pick<Storage, "getItem" | "setItem">): void {
   const root = doc.documentElement;
 
   // Browser chrome (v4.0): the phone's address/status bar follows the
@@ -72,17 +71,17 @@ export function initTheme(doc, storage) {
   // light-OS phone must not paint the chrome light. The two media-scoped
   // <meta theme-color> tags in index.html carry the colors; rewriting their
   // content keeps one source of truth.
-  const BROWSER_CHROME_COLORS = { light: "#f7efdc", dark: "#131b27" };
-  const applyBrowserChromeColor = (theme) => {
+  const BROWSER_CHROME_COLORS: Readonly<Record<string, string>> = { light: "#f7efdc", dark: "#131b27" };
+  const applyBrowserChromeColor = (theme: string): void => {
     const color = BROWSER_CHROME_COLORS[theme];
     if (!color) return;
-    for (const meta of doc.querySelectorAll('meta[name="theme-color"]')) {
+    for (const meta of doc.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
       meta.content = color;
     }
   };
 
-  const announceNextMode = (theme) => {
-    const toggle = doc.querySelector("#theme-toggle");
+  const announceNextMode = (theme: string): void => {
+    const toggle = doc.querySelector<HTMLElement>("#theme-toggle");
     if (toggle) {
       // The label announces the action the NEXT click performs; the icon
       // reflects the CURRENT mode — sun in light, moon in dark (owner spec).
@@ -100,7 +99,7 @@ export function initTheme(doc, storage) {
   announceNextMode(theme);
   applyBrowserChromeColor(theme);
 
-  const show = (next) => {
+  const show = (next: string): void => {
     root.dataset.theme = next;
     announceNextMode(next);
     applyBrowserChromeColor(next);

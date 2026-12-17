@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Wave 2026-11-21-36 F2 — Poll dialog polish. While a member types a poll:
 // options that say the same thing (same text ignoring case and outer spaces —
 // the server's own duplicate rule) are flagged with aria-invalid and one
@@ -29,11 +28,11 @@ import { t } from "./i18n.ts";
 
 export const POLL_SLOTS = [1, 2, 3, 4];
 
-export const pollOptionKey = (label) => String(label ?? "").trim().toLowerCase();
+export const pollOptionKey = (label: unknown): string => String(label ?? "").trim().toLowerCase();
 
 // 0-based indices of every non-blank label whose key appears more than once.
-export function duplicatePollSlots(labels) {
-  const seen = new Map();
+export function duplicatePollSlots(labels: readonly unknown[]): Set<number> {
+  const seen = new Map<string, number[]>();
   labels.forEach((label, index) => {
     const key = pollOptionKey(label);
     if (!key) return;
@@ -42,16 +41,16 @@ export function duplicatePollSlots(labels) {
   return new Set([...seen.values()].filter((slots) => slots.length > 1).flat());
 }
 
-const field = (dialog, id) => dialog.querySelector("[id=" + id + "]");
+const field = (dialog: ParentNode, id: string) => dialog.querySelector<HTMLInputElement>("[id=" + id + "]");
 
-export function readPollDraft(dialog) {
+export function readPollDraft(dialog: ParentNode): { question: string; labels: string[] } {
   return {
     question: String(field(dialog, "poll-question")?.value ?? "").trim(),
     labels: POLL_SLOTS.map((slot) => String(field(dialog, "poll-option-" + slot)?.value ?? "").trim()),
   };
 }
 
-export function createPollPreview(document, question, labels) {
+export function createPollPreview(document: Document, question: string, labels: readonly string[]): HTMLDivElement {
   const preview = document.createElement("div");
   preview.className = "poll-preview";
   const title = document.createElement("p");
@@ -83,7 +82,7 @@ export function createPollPreview(document, question, labels) {
 
 // Paints the warning, the aria-invalid marks and the preview from the
 // dialog's current values; answers whether any duplicate is showing.
-export function refreshPollHelpers(dialog, document) {
+export function refreshPollHelpers(dialog: ParentNode, document: Document): boolean {
   const { question, labels } = readPollDraft(dialog);
   const duplicates = duplicatePollSlots(labels);
   POLL_SLOTS.forEach((slot, index) => {
@@ -92,7 +91,7 @@ export function refreshPollHelpers(dialog, document) {
     if (duplicates.has(index)) input.setAttribute("aria-invalid", "true");
     else input.removeAttribute("aria-invalid");
   });
-  const warning = dialog.querySelector(".poll-duplicate");
+  const warning = dialog.querySelector<HTMLElement>(".poll-duplicate");
   if (warning) warning.hidden = duplicates.size === 0;
   const slot = dialog.querySelector(".poll-preview-slot");
   if (slot) slot.replaceChildren(createPollPreview(document, question, labels));
@@ -101,7 +100,7 @@ export function refreshPollHelpers(dialog, document) {
 
 // Adds the warning line and the preview slot once (after the options note)
 // and repaints on every input; safe to call on every open.
-export function attachPollHelpers(dialog, document) {
+export function attachPollHelpers(dialog: HTMLElement, document: Document): boolean {
   if (!dialog.querySelector(".poll-preview-slot")) {
     const warning = document.createElement("p");
     warning.className = "poll-duplicate";

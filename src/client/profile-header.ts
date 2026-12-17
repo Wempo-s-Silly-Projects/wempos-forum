@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Batch I items 5 + 6: the profile header decoration the member picks
 // (PUT /api/me/profile-header; "" = plain).
 //   - "tint": node-vibrant (MIT, pinned on jsDelivr, loaded lazily only when a
@@ -35,19 +34,31 @@ export const PROFILE_HEADER_STYLES = Object.freeze(["", "tint", "dots", "stripes
 const PATTERN_STYLES = new Set(["dots", "stripes", "grid"]);
 const TINT_PROPERTY = "--profile-header-tint";
 // node-vibrant's swatch names, most saturated first.
-const swatchesInOrder = (palette) => [
+type SwatchLike = { readonly hex?: unknown; getHex?: () => unknown } | null | undefined;
+type PaletteLike = Readonly<Record<string, SwatchLike>>;
+interface VibrantLike {
+  from(src: string): { getPalette(): Promise<PaletteLike> };
+}
+
+export interface ProfileHeaderInfo {
+  readonly profileHeader?: unknown;
+  readonly bannerColor?: unknown;
+  readonly avatarUrl?: unknown;
+}
+
+const swatchesInOrder = (palette: PaletteLike): SwatchLike[] => [
   palette.Vibrant, palette.Muted, palette.DarkVibrant, palette.DarkMuted, palette.LightVibrant, palette.LightMuted,
 ];
 
-export const headerClassFor = (style) => (PATTERN_STYLES.has(style) ? "profile-header-" + style : "");
+export const headerClassFor = (style: unknown): string => (typeof style === "string" && PATTERN_STYLES.has(style) ? "profile-header-" + style : "");
 
-const swatchHex = (swatch) => {
+const swatchHex = (swatch: SwatchLike): string => {
   if (!swatch) return "";
   const hex = typeof swatch.getHex === "function" ? swatch.getHex() : swatch.hex;
   return typeof hex === "string" && /^#[0-9a-f]{6}$/i.test(hex) ? hex.toLowerCase() : "";
 };
 
-export function pickTint(palette) {
+export function pickTint(palette: PaletteLike | null | undefined): string {
   if (!palette || typeof palette !== "object") return "";
   for (const swatch of swatchesInOrder(palette)) {
     const hex = swatchHex(swatch);
@@ -56,7 +67,7 @@ export function pickTint(palette) {
   return "";
 }
 
-const isSameOrigin = (url, origin) => {
+const isSameOrigin = (url: string, origin: string): boolean => {
   try {
     return new URL(url, origin).origin === origin;
   } catch {
@@ -64,18 +75,18 @@ const isSameOrigin = (url, origin) => {
   }
 };
 
-export function canTintHeader(profile, origin) {
+export function canTintHeader(profile: ProfileHeaderInfo | null | undefined, origin: string): boolean {
   return Boolean(profile && profile.profileHeader === "tint" && !profile.bannerColor &&
     typeof profile.avatarUrl === "string" && profile.avatarUrl && isSameOrigin(profile.avatarUrl, origin));
 }
 
-let vibrantLoading = null;
+let vibrantLoading: Promise<VibrantLike> | null = null;
 
 // node-vibrant 4's browser entry is an ES module that imports its @vibrant/*
 // parts by package name; the import map (vendor-cdn.js) pins every one of them.
 // It runs on this thread, like 3.x did: the worker pipeline is a separate entry
 // we never load, and the avatar is downsampled (quality 5) before quantising.
-function loadVibrant() {
+function loadVibrant(): Promise<VibrantLike> {
   vibrantLoading ??= import("./vendor/node-vibrant/browser.js").then((module) => module.Vibrant);
   vibrantLoading.catch(() => { vibrantLoading = null; });
   return vibrantLoading;
@@ -83,14 +94,19 @@ function loadVibrant() {
 
 // Decorates one profile heading. The tint is best-effort: any failure leaves
 // the plain heading, which is the designed fallback.
-export function applyProfileHeader(heading, profile, { load = loadVibrant } = {}) {
+export function applyProfileHeader(
+  heading: HTMLElement,
+  profile: ProfileHeaderInfo | null | undefined,
+  { load = loadVibrant }: { load?: (doc: Document) => Promise<VibrantLike> } = {},
+): Promise<string> {
   const document = heading.ownerDocument;
   const patternClass = headerClassFor(profile?.profileHeader);
   if (patternClass) heading.classList.add("profile-header-pattern", patternClass);
   const origin = document.defaultView?.location?.origin ?? "";
-  if (!canTintHeader(profile, origin)) return Promise.resolve("");
+  const avatarUrl = profile?.avatarUrl;
+  if (!canTintHeader(profile, origin) || typeof avatarUrl !== "string") return Promise.resolve("");
   return load(document)
-    .then((Vibrant) => Vibrant.from(profile.avatarUrl).getPalette())
+    .then((Vibrant) => Vibrant.from(avatarUrl).getPalette())
     .then((palette) => {
       const tint = pickTint(palette);
       if (tint && heading.isConnected !== false) {

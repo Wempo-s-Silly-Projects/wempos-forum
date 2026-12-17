@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Recent searches (wave 5.36): the last MAX_RECENT_SEARCHES forum searches a
 // member ran, shown as chips when the header search box is focused and
 // empty. Local only — this browser's localStorage, never sent anywhere —
@@ -32,9 +31,17 @@ export const RECENT_SEARCHES_KEY = "forum-recent-searches";
 export const MAX_RECENT_SEARCHES = 8;
 const MAX_QUERY_CHARS = 100;
 
-const recentKey = (accountId) => (accountId ? RECENT_SEARCHES_KEY + ":u" + accountId : null);
+type RecentStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
-const browserStorage = () => {
+export interface RecentSearchOptions {
+  storage?: RecentStorage | null;
+  getAccountId?: () => unknown;
+  navigate: (path: string) => void;
+}
+
+const recentKey = (accountId: unknown): string | null => (accountId ? RECENT_SEARCHES_KEY + ":u" + accountId : null);
+
+const browserStorage = (): Storage | null => {
   try {
     return globalThis.localStorage ?? null;
   } catch {
@@ -42,11 +49,11 @@ const browserStorage = () => {
   }
 };
 
-const cleanQuery = (query) => (typeof query === "string" ? query.trim() : "");
-const validQueries = (list) => (Array.isArray(list) ? list : [])
+const cleanQuery = (query: unknown): string => (typeof query === "string" ? query.trim() : "");
+const validQueries = (list: unknown): string[] => (Array.isArray(list) ? list : [])
   .map(cleanQuery).filter((query) => query && query.length <= MAX_QUERY_CHARS);
 
-export function readRecentSearches(storage = browserStorage(), accountId = null) {
+export function readRecentSearches(storage: RecentStorage | null = browserStorage(), accountId: unknown = null): string[] {
   try {
     const key = recentKey(accountId);
     const raw = storage && key ? storage.getItem(key) : null;
@@ -58,7 +65,7 @@ export function readRecentSearches(storage = browserStorage(), accountId = null)
 
 // Puts the query first (dropping any case-insensitive duplicate), caps the
 // list, stores it, and returns the NEW list. Guests store nothing.
-export function rememberSearch(storage = browserStorage(), accountId = null, query = "") {
+export function rememberSearch(storage: RecentStorage | null = browserStorage(), accountId: unknown = null, query: unknown = ""): string[] {
   const key = recentKey(accountId);
   const fresh = cleanQuery(query);
   if (!key) return [];
@@ -74,7 +81,7 @@ export function rememberSearch(storage = browserStorage(), accountId = null, que
   return next;
 }
 
-export function clearRecentSearches(storage = browserStorage(), accountId = null) {
+export function clearRecentSearches(storage: RecentStorage | null = browserStorage(), accountId: unknown = null): void {
   const key = recentKey(accountId);
   try {
     if (storage && key) storage.removeItem(key);
@@ -84,10 +91,10 @@ export function clearRecentSearches(storage = browserStorage(), accountId = null
 }
 
 // Sign-out wipe: every account's recent searches go.
-export function clearAllRecentSearches(storage = browserStorage()) {
+export function clearAllRecentSearches(storage: Pick<Storage, "length" | "key" | "removeItem"> | null = browserStorage()): void {
   try {
     if (!storage) return;
-    const keys = [];
+    const keys: string[] = [];
     for (let index = 0; index < storage.length; index += 1) {
       const key = storage.key(index);
       if (typeof key === "string" && key.startsWith(RECENT_SEARCHES_KEY + ":")) keys.push(key);
@@ -99,7 +106,11 @@ export function clearAllRecentSearches(storage = browserStorage()) {
 }
 
 // The chip panel under the header search box. Returns the panel node.
-export function attachRecentSearches(document, input, { storage = browserStorage(), getAccountId, navigate }) {
+export function attachRecentSearches(
+  document: Document,
+  input: HTMLInputElement,
+  { storage = browserStorage(), getAccountId, navigate }: RecentSearchOptions,
+): HTMLDivElement {
   const accountId = () => (typeof getAccountId === "function" ? getAccountId() : null);
   const panel = document.createElement("div");
   panel.className = "recent-searches";
@@ -148,10 +159,11 @@ export function attachRecentSearches(document, input, { storage = browserStorage
   input.addEventListener("input", show);
   input.addEventListener("keydown", (event) => { if (event.key === "Escape") hide(); });
   const form = input.closest?.("form") ?? null;
-  const container = form?.parentNode ?? form ?? input.parentNode;
+  // The box's form (or its parent) is always an element in the forum's markup.
+  const container = (form?.parentNode ?? form ?? input.parentNode) as HTMLElement | null;
   container?.append(panel);
   container?.addEventListener?.("focusout", (event) => {
-    if (!event.relatedTarget || !container.contains(event.relatedTarget)) hide();
+    if (!event.relatedTarget || !container.contains(event.relatedTarget as Node | null)) hide();
   });
   return panel;
 }
