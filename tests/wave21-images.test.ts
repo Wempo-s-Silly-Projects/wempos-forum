@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 2026-11-21-21: images & gallery. F1 the lightbox viewer (step keys,
 // counter, controls, focus return) driven through fake-dom; F2/F3 the pure
 // gallery recents + sort helpers (scoping, visibility filter, wipe); static
@@ -33,17 +32,17 @@ import {
 } from "#client/gallery-picks.js";
 import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
-const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
-const memoryStorage = (seed = {}) => {
+const memoryStorage = (seed: Record<string, string> = {}) => {
   const map = new Map(Object.entries(seed));
   return {
     get length() { return map.size; },
-    key: (index) => [...map.keys()][index] ?? null,
-    getItem: (key) => (map.has(key) ? map.get(key) : null),
-    setItem: (key, value) => { map.set(key, String(value)); },
-    removeItem: (key) => { map.delete(key); },
+    key: (index: number) => [...map.keys()][index] ?? null,
+    getItem: (key: string) => map.get(key) ?? null,
+    setItem: (key: string, value: unknown) => { map.set(key, String(value)); },
+    removeItem: (key: string) => { map.delete(key); },
     dump: () => Object.fromEntries(map),
   };
 };
@@ -72,7 +71,7 @@ test("stepIndex: right-to-left pages mirror the arrows", () => {
   assert.equal(stepIndex(1, 3, "ArrowRight", true), 0);
 });
 
-const buildStrip = (count) => {
+const buildStrip = (count: number) => {
   const article = new FakeNode("article");
   const strip = new FakeNode("div");
   strip.className = "post-attachments";
@@ -89,10 +88,11 @@ const buildStrip = (count) => {
   article.append(strip);
   return { strip, thumbs };
 };
+const q = (node: FakeNode, selector: string) => node.querySelector(selector) ?? assert.fail("no " + selector);
 const buildDialog = () => {
   const dialog = new FakeNode("dialog");
   dialog.open = false;
-  dialog.showModal = () => { dialog.open = true; dialog.modalCalls = (dialog.modalCalls ?? 0) + 1; };
+  dialog.showModal = () => { dialog.open = true; dialog.modalCalls = Number(dialog.modalCalls ?? 0) + 1; };
   dialog.close = () => { dialog.open = false; dialog.dispatch("close"); };
   dialog.append(new FakeNode("img"));
   return dialog;
@@ -109,24 +109,24 @@ test("lightbox: opens on the clicked image with controls, counter and a modal di
   const { thumbs } = buildStrip(3);
   const dialog = buildDialog();
   openLightbox(dialog, thumbs[1], makeFakeDocument());
-  const image = dialog.querySelector("img");
+  const image = q(dialog, "img");
   assert.equal(dialog.open, true);
   assert.equal(image.src, "/api/attachments/a1?v=1");
-  const counter = dialog.querySelector(".lightbox-counter");
+  const counter = q(dialog, ".lightbox-counter");
   assert.equal(counter.hidden, false);
   assert.ok(counter.textContent, "counter is filled (t() key without a loaded table)");
   assert.equal(counter.getAttribute("aria-live"), "polite");
-  assert.ok(dialog.querySelector(".lightbox-close").ownerFocused, "focus starts on the close button");
-  assert.ok(dialog.querySelector(".lightbox-previous").getAttribute("aria-label"));
+  assert.ok(q(dialog, ".lightbox-close").ownerFocused, "focus starts on the close button");
+  assert.ok(q(dialog, ".lightbox-previous").getAttribute("aria-label"));
 });
 
 test("lightbox: arrow keys and the step buttons walk the strip; ends disable", () => {
   const { thumbs } = buildStrip(3);
   const dialog = buildDialog();
   openLightbox(dialog, thumbs[0], makeFakeDocument());
-  const image = dialog.querySelector("img");
-  const previous = dialog.querySelector(".lightbox-previous");
-  const next = dialog.querySelector(".lightbox-next");
+  const image = q(dialog, "img");
+  const previous = q(dialog, ".lightbox-previous");
+  const next = q(dialog, ".lightbox-next");
   assert.equal(previous.disabled, true);
   let prevented = false;
   dialog.dispatch("keydown", { key: "ArrowRight", preventDefault() { prevented = true; } });
@@ -146,25 +146,25 @@ test("lightbox: closing returns focus to the LAST-viewed thumbnail", () => {
   const dialog = buildDialog();
   openLightbox(dialog, thumbs[0], makeFakeDocument());
   dialog.dispatch("keydown", { key: "End", preventDefault() {} });
-  dialog.querySelector(".lightbox-close").dispatch("click");
+  q(dialog, ".lightbox-close").dispatch("click");
   assert.equal(dialog.open, false);
-  assert.ok(thumbs[2].ownerFocused);
-  assert.ok(!thumbs[0].ownerFocused);
+  assert.ok(thumbs[2]?.ownerFocused);
+  assert.ok(!thumbs[0]?.ownerFocused);
 });
 
 test("lightbox: backdrop/image clicks close; counter clicks do not; one image hides the steps", () => {
   const { thumbs } = buildStrip(1);
   const dialog = buildDialog();
   openLightbox(dialog, thumbs[0], makeFakeDocument());
-  assert.equal(dialog.querySelector(".lightbox-next").hidden, true);
-  assert.equal(dialog.querySelector(".lightbox-counter").hidden, true);
-  dialog.dispatch("click", { target: dialog.querySelector(".lightbox-counter") });
+  assert.equal(q(dialog, ".lightbox-next").hidden, true);
+  assert.equal(q(dialog, ".lightbox-counter").hidden, true);
+  dialog.dispatch("click", { target: q(dialog, ".lightbox-counter") });
   assert.equal(dialog.open, true);
   dialog.dispatch("click", { target: dialog });
   assert.equal(dialog.open, false);
   openLightbox(dialog, thumbs[0], makeFakeDocument());
   assert.equal(dialog.querySelectorAll(".lightbox-close").length, 1, "controls are built once");
-  dialog.dispatch("click", { target: dialog.querySelector("img") });
+  dialog.dispatch("click", { target: q(dialog, "img") });
   assert.equal(dialog.open, false);
 });
 
@@ -191,10 +191,10 @@ test("recents: account-scoped round trip; junk and bad shapes dropped; blocked s
   assert.deepEqual(readRecents(storage, 8), []);
   assert.deepEqual(readRecents(memoryStorage({ [RECENTS_STORAGE_KEY + ":u7"]: "{bad" }), 7), []);
   writeRecents(storage, [id(3)], 8);
-  assert.deepEqual(JSON.parse(storage.dump()[RECENTS_STORAGE_KEY + ":u8"]), [id(3)]);
+  assert.deepEqual(JSON.parse(storage.dump()[RECENTS_STORAGE_KEY + ":u8"] ?? "null"), [id(3)]);
   assert.deepEqual(readRecents(blockedStorage, 7), []);
   assert.doesNotThrow(() => writeRecents(blockedStorage, [id(1)], 7));
-  assert.doesNotThrow(() => clearAllRecents(blockedStorage));
+  assert.doesNotThrow(() => clearAllRecents(blockedStorage as unknown as Parameters<typeof clearAllRecents>[0]));
 });
 
 test("rememberRecents: newest first, deduped, capped, input untouched", () => {
