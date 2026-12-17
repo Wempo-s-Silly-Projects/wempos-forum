@@ -29,7 +29,7 @@ interface __BaseEnv_Env {
 	ANALYTICS_ENABLED?: "true";
 	AUTOMOD_ENABLED?: "true";
 	SATURDAY_FOOLS?: "on";
-	VERSION: "6.0 Alpha 2" | "4.4.0-preview";
+	VERSION: "6.0 Alpha 3" | "4.4.0-preview";
 	ANUBIS?: DurableObjectNamespace<import("./worker").AnubisRuntime>;
 	ACCOUNTS_ORIGIN?: "https://accounts.wempos-forum.com";
 	ACCOUNTS_WORKER?: Fetcher /* accounts */;
@@ -67,7 +67,7 @@ declare namespace Cloudflare {
 		ANALYTICS_ENABLED: "true";
 		AUTOMOD_ENABLED: "true";
 		SATURDAY_FOOLS: "on";
-		VERSION: "6.0 Alpha 2";
+		VERSION: "6.0 Alpha 3";
 		ANUBIS: DurableObjectNamespace<import("./worker").AnubisRuntime>;
 	}
 	interface PreviewEnv {
