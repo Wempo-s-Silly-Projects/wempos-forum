@@ -224,12 +224,12 @@ test("scheduleClefSort hands the work to waitUntil and never throws", async () =
   assert.equal(scheduleClefSort(env, null, { kind: "post", id: postId }), null);
 });
 
-test("tiny messages are skipped before any write or call, unless they carry a link", async () => {
-  // Under 10 meaningful characters (emoji, :shortcodes: and spaces don't count).
-  for (const text of ["lol", "ok 👍", "💀💀💀💀💀💀💀💀💀💀💀", ":3 :smile: :heart:", "  hi there  "]) {
+test("tiny messages are skipped before any write or call, unless they carry a link or two words", async () => {
+  // Under 10 meaningful characters (emoji, :shortcodes: and spaces don't count) and one word at most.
+  for (const text of ["lol", "ok 👍", "💀💀💀💀💀💀💀💀💀💀💀", ":3 :smile: :heart:", "  lmao!!!  ", "x y z"]) {
     assert.equal(tooShortToSort(text), true, text);
   }
-  for (const text of ["bit.ly/x", "t.me/abc", "https://a.b", "www.x.shop", "this one is long enough"]) {
+  for (const text of ["bit.ly/x", "t.me/abc", "https://a.b", "www.x.shop", "this one is long enough", "kys loser", "die loser", "  hi there  "]) {
     assert.equal(tooShortToSort(text), false, text);
   }
   switchOn("clef-sorter", "wempogpt");
