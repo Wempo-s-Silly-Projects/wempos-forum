@@ -130,7 +130,7 @@ const VENDORED = {
   "public/js/vendor/zzfx.js": "zzfx",
   "public/js/vendor/cursor-effects.browser.js": "cursor-effects 1.0.18",
   "public/js/vendor/matter.min.js": "matter-js 0.20.0",
-  "public/js/vendor/signature_pad.umd.min.js": "signature_pad 5.1.5",
+  "public/js/vendor/signature_pad.umd.min.js": "signature_pad 5.1.9",
 };
 const VENDOR_SHA256 = {
   "public/js/vendor/confetti.browser.js": "49f4bcbc56e7ceb5c3d25d13db1d0da965b6cd1c8a54a707bb055be0685b0a95",
@@ -141,7 +141,7 @@ const VENDOR_SHA256 = {
   "public/js/vendor/zzfx.js": "43f321101a935892c112a291e2e943b4da33159b43fcd4a21f3eae710f4a27ff",
   "public/js/vendor/cursor-effects.browser.js": "19afd3c18b591e805118ab4d5e9e4d3bfe81a6aa3b91c804ccd2361b3def999c",
   "public/js/vendor/matter.min.js": "72d30be0f579eb02ce1e0b6f9d359a4f392e6837e5a26ba8be5dbee7f88e24ae",
-  "public/js/vendor/signature_pad.umd.min.js": "0575208b6221b7ca986de5945a529f7bdd296f997df744445a878617fe4fa6b4",
+  "public/js/vendor/signature_pad.umd.min.js": "21bbf6ce2b1f15184f08eb55493ae4d7071efa2b1cc31847ae6b0bf471c7b253",
 };
 
 // ---------------------------------------------------------------- vendored libraries

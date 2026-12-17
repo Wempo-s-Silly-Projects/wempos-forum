@@ -123,7 +123,7 @@ committed or deployed. (`pnpm vendor:fetch` runs it on its own.)
 | [canvas-confetti](https://www.jsdelivr.com/package/npm/canvas-confetti?version=1.9.4) | 1.9.4 | ISC | `confetti.browser.js` |
 | [canvas-txt](https://www.jsdelivr.com/package/npm/canvas-txt?version=5.0.2) | 5.0.2 | MIT | `canvas-txt.js` |
 | [client-zip](https://www.jsdelivr.com/package/npm/client-zip?version=2.5.1) | 2.5.1 | MIT | `client-zip.js` |
-| [colord](https://www.jsdelivr.com/package/npm/colord?version=2.14.0) | 2.14.0 | MIT | `colord-a11y.mjs`, `colord.mjs` |
+| [colord](https://www.jsdelivr.com/package/npm/colord?version=2.14.1) | 2.14.1 | MIT | `colord-a11y.mjs`, `colord.mjs` |
 | [countup.js](https://www.jsdelivr.com/package/npm/countup.js?version=2.10.1) | 2.10.1 | MIT | `countUp.js` |
 | [cropperjs](https://www.jsdelivr.com/package/npm/cropperjs?version=1.6.2) | 1.6.2 | MIT | `cropper.esm.js`, `cropper.min.css` |
 | [cursor-effects](https://www.jsdelivr.com/package/npm/cursor-effects?version=1.0.18) | 1.0.18 | MIT | `cursor-effects.browser.js` |
@@ -133,7 +133,7 @@ committed or deployed. (`pnpm vendor:fetch` runs it on its own.)
 | [franc-min](https://www.jsdelivr.com/package/npm/franc-min?version=6.2.0) | 6.2.0 | MIT | `franc-min/data.js`, `franc-min/expressions.js` |
 | [fuzzysort](https://www.jsdelivr.com/package/npm/fuzzysort?version=4.0.2) | 4.0.2 | MIT | `fuzzysort.min.js` |
 | [headroom.js](https://www.jsdelivr.com/package/npm/headroom.js?version=0.12.0) | 0.12.0 | MIT | `headroom.js` |
-| [hls.js](https://www.jsdelivr.com/package/npm/hls.js?version=1.7.4) | 1.7.4 | Apache-2.0 | `hls.light.min.mjs` |
+| [hls.js](https://www.jsdelivr.com/package/npm/hls.js?version=1.7.5) | 1.7.5 | Apache-2.0 | `hls.light.min.mjs` |
 | [idb-keyval](https://www.jsdelivr.com/package/npm/idb-keyval?version=6.3.0) | 6.3.0 | Apache-2.0 | `idb-keyval.js` |
 | [is-animated](https://www.jsdelivr.com/package/npm/is-animated?version=3.0.22) | 3.0.22 | MIT | `is-animated/` (5 files) |
 | [json-formatter-js](https://www.jsdelivr.com/package/npm/json-formatter-js?version=2.5.23) | 2.5.23 | MIT | `json-formatter.umd.js` |
@@ -151,7 +151,7 @@ committed or deployed. (`pnpm vendor:fetch` runs it on its own.)
 | [punycode](https://www.jsdelivr.com/package/npm/punycode?version=2.3.1) | 2.3.1 | MIT | `punycode/punycode.es6.js` |
 | [qrcode-generator](https://www.jsdelivr.com/package/npm/qrcode-generator?version=2.0.4) | 2.0.4 | MIT | `qrcode-generator/qrcode.mjs` |
 | [screenfull](https://www.jsdelivr.com/package/npm/screenfull?version=6.0.2) | 6.0.2 | MIT | `screenfull.js` |
-| [signature_pad](https://www.jsdelivr.com/package/npm/signature_pad?version=5.1.5) | 5.1.5 | MIT | `signature_pad.umd.min.js` |
+| [signature_pad](https://www.jsdelivr.com/package/npm/signature_pad?version=5.1.9) | 5.1.9 | MIT | `signature_pad.umd.min.js` |
 | [splitting](https://www.jsdelivr.com/package/npm/splitting?version=1.1.0) | 1.1.0 | MIT | `splitting.min.js` |
 | [svg-pan-zoom](https://www.jsdelivr.com/package/npm/svg-pan-zoom?version=3.6.2) | 3.6.2 | BSD-2-Clause | `svg-pan-zoom.min.js` |
 | [tablesort](https://www.jsdelivr.com/package/npm/tablesort?version=5.7.1) | 5.7.1 | MIT | `tablesort.min.js`, `tablesort.number.min.js` |
@@ -161,6 +161,6 @@ committed or deployed. (`pnpm vendor:fetch` runs it on its own.)
 | [turndown](https://www.jsdelivr.com/package/npm/turndown?version=7.2.5) | 7.2.5 | MIT | `turndown.js` |
 | [typeit](https://www.jsdelivr.com/package/npm/typeit?version=8.8.7) | 8.8.7 | GPL-3.0-only | `typeit.umd.js` |
 | [vanilla-tilt](https://www.jsdelivr.com/package/npm/vanilla-tilt?version=1.8.1) | 1.8.1 | MIT | `vanilla-tilt.min.js` |
-| [wavesurfer.js](https://www.jsdelivr.com/package/npm/wavesurfer.js?version=8.1.0) | 8.1.0 | BSD-3-Clause | `wavesurfer.esm.js` |
+| [wavesurfer.js](https://www.jsdelivr.com/package/npm/wavesurfer.js?version=8.1.2) | 8.1.2 | BSD-3-Clause | `wavesurfer.esm.js` |
 | [web-vitals](https://www.jsdelivr.com/package/npm/web-vitals?version=6.2.3) | 6.2.3 | Apache-2.0 | `web-vitals.iife.js` |
 | [zzfx](https://www.jsdelivr.com/package/npm/zzfx?version=1.4.0) | 1.4.0 | MIT | `zzfx.js` |

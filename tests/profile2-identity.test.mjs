@@ -47,7 +47,7 @@ const sha256 = (path) => createHash("sha256").update(readFileSync(new URL(path, 
 // ---------------------------------------------------------------- vendor pins
 
 const VENDORED = {
-  "public/js/vendor/colord.mjs": "524da27aa84b7ab93818d74f5a4f982549a4435b4de9842e251fff508efe9680",
+  "public/js/vendor/colord.mjs": "6a611b2019de34bd22f86207aec82a6f2ef946ba65553fad5d1fa30b12cc8c45",
   "public/js/vendor/colord-a11y.mjs": "9cddcbce4c7aa8f1900935429dcfa27b1210499eb4a4ba34c8bab1f014a71d50",
   "public/js/vendor/coloris.min.js": "3dd0ceac1a89ecf2840aee1fa4cb9667e49c19498ca17cc379d9deb359961bca",
   "public/js/vendor/coloris.min.css": "b5e003381340500620df07a09b982abbfe1a848f9ca7efc4f3b3d91f89b9d83d",
