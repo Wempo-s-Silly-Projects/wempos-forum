@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 5.8: security review of v5.4.0..v5.7.0 (docs/archive/drafts/security-review-5.8.md).
 // One fix (caps guard lowered an upper-case-scheme link it promised to keep)
 // plus regression pins on the riskiest client surfaces the range added.
@@ -30,7 +29,7 @@ import { replyMatches } from "#client/reply-filter.js";
 import { APPEARANCE_KEYS, resetAppearance } from "#client/appearance-reset.js";
 import { makeFakeDocument } from "./helpers/fake-dom.ts";
 
-const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 
 test("caps guard keeps a link exactly as typed even with an upper-case scheme", () => {
   const url = "HTTPS://EXAMPLE.COM/Path/AbC?Q=1";
@@ -65,14 +64,15 @@ test("appearance reset writes only the seven display device-pref keys and surviv
     "forum-contrast", "forum-corners", "forum-easy-reading", "forum-font", "forum-line-spacing", "forum-link-underline", "forum-text-size",
   ]);
   for (const key of APPEARANCE_KEYS) assert.doesNotMatch(key, /:u\d|theme/);
-  const written = [];
-  const storage = { setItem: (key) => { written.push(key); throw new Error("blocked"); } };
+  const written: string[] = [];
+  const storage = { setItem: (key: string) => { written.push(key); throw new Error("blocked"); } };
   const doc = makeFakeDocument();
-  doc.documentElement = { dataset: {}, classList: { toggle() {} }, style: { setProperty() {}, removeProperty() {} } };
+  const root = { dataset: {} as Record<string, string>, classList: { toggle() {} }, style: { setProperty() {}, removeProperty() {} } };
+  doc.documentElement = root;
   doc.title = "(3) Forum";
   assert.doesNotThrow(() => resetAppearance(doc, storage));
   assert.deepEqual(written.sort(), [...APPEARANCE_KEYS].sort());
-  assert.equal(doc.documentElement.dataset.corners, "round");
+  assert.equal(root.dataset.corners, "round");
 });
 
 // v5.44: an unknown tag (/tag/<slug>, the server's 404) joins the post route
@@ -81,7 +81,7 @@ test("renderRoute turns only a post- or tag-route 404 into not-found; every othe
   const source = read("public/js/app.js");
   const guard = 'if ((route.name !== "post" && route.name !== "tag") || error?.status !== 404 || version !== state.renderVersion) throw error;';
   assert.ok(source.includes(guard), "401/403/500 and every other route rethrow to the error bar");
-  const body = source.match(/async function renderRoute\(route\s*\)[^{]*\{([\s\S]*?)\n\}/)[1];
+  const body = source.match(/async function renderRoute\(route\s*\)[^{]*\{([\s\S]*?)\n\}/)?.[1] ?? "";
   assert.equal((body.match(/catch \((?:error|caught)\)/g) || []).length, 1, "a single, narrow catch");
 });
 
@@ -89,7 +89,7 @@ test("the only replace navigation is the post-delete hop to a fixed path", () =>
   const profile = read("public/js/routes/profile.js");
   const hits = [...read("public/js/routes/profile.js").matchAll(/navigate\(([^)]*)\{ replace: true \}\)/g)];
   assert.equal(hits.length, 1);
-  assert.equal(hits[0][1].trim(), '"/",');
+  assert.equal(hits[0]?.[1]?.trim(), '"/",');
   assert.ok(profile.includes('state.router.navigate("/", { replace: true });'));
 });
 

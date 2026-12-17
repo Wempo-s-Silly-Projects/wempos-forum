@@ -18,24 +18,24 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // v5.96.0 Part C (brand review 2026-11-24): the help board's label is
 // "help & bugs" (slug and URLs unchanged), and post, reply-preview and edit
 // history times read relative ("2 hours ago"), with the full date in title.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
-import { makeFakeDocument } from "./helpers/fake-dom.ts";
+import { asFake, makeFakeDocument } from "./helpers/fake-dom.ts";
+import { defaultGlobal } from "./helpers/globals.ts";
 
-globalThis.speechSynthesis ??= { speak() {}, cancel() {}, getVoices: () => [] };
-globalThis.SpeechSynthesisUtterance ??= function Utterance() {};
+defaultGlobal("speechSynthesis", { speak() {}, cancel() {}, getVoices: () => [] });
+defaultGlobal("SpeechSynthesisUtterance", function Utterance() {});
 
 const { formatPostTime, formatFullTime } = await import("#client/reltime.js");
 const { createPostCard } = await import("#client/render.js");
 const { BOARDS } = await import("#client/boards.js");
 const { BOARD_HEADS } = await import("../api/boards.ts");
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const OLD_LABEL = "Bugs & Troubleshooting & Help";
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -78,7 +78,8 @@ test("C2: cards show the relative time, keep the machine time in datetime and th
     id: 3, body: "hi", parent: null, visibility: "public", board: "general", createdAt: created, lastActivityAt: activity,
     author: { id: 2, username: "amy", role: null }, likeCount: 0, dislikeCount: 0, replyCount: 0, viewCount: 0,
   }, doc);
-  const time = card.querySelector("time.post-time");
+  const time = asFake(card).querySelector("time.post-time");
+  assert.ok(time);
   assert.equal(time.textContent, formatPostTime(created));
   assert.equal(time.dateTime, activity, "datetime keeps the bump time");
   assert.equal(time.getAttribute("title"), formatFullTime(created));

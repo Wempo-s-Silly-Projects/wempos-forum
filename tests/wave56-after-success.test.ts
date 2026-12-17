@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 5.6 F3 (owner: "just more odd stuff"): a successful action must not
 // leave an earlier failure's line on screen, and a form the app has no
 // handler for must not leave a stuck "Saving…" on the status bar.
@@ -26,11 +25,15 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { FakeNode, makeFakeDocument, countByClass } from "./helpers/fake-dom.ts";
+import { setGlobal } from "./helpers/globals.ts";
 
-globalThis.document = { ...makeFakeDocument(), querySelector: () => null, querySelectorAll: () => [] };
-let nextResponse = null;
-globalThis.fetch = async () => nextResponse();
-const json = (status, body) => () => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+setGlobal("document", { ...makeFakeDocument(), querySelector: () => null, querySelectorAll: () => [] });
+let nextResponse: (() => Response) | null = null;
+globalThis.fetch = async () => {
+  if (!nextResponse) throw new Error("test queued no response");
+  return nextResponse();
+};
+const json = (status: number, body: unknown) => () => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
 const { ui } = await import("#client/chat-widget-state.js");
 const { buildLobby } = await import("#client/chat-widget-lobby.js");
@@ -62,7 +65,7 @@ test("a successful lobby send clears the previous send's error line", async () =
 
 test("submitForm only shows Saving… for forms it actually handles", () => {
   const source = readFileSync(new URL("../public/js/app.js", import.meta.url), "utf8");
-  const body = source.match(/async function submitForm\(form\s*\) \{([\s\S]*?)\n\}/)[1];
+  const body = source.match(/async function submitForm\(form\s*\) \{([\s\S]*?)\n\}/)?.[1] ?? "";
   const guard = body.indexOf("if (!handler) return;");
   const saving = body.indexOf('setMessage(t("app.saving"))');
   assert.ok(guard > 0, "a form with no handler (e.g. the chat lobby's) returns early");

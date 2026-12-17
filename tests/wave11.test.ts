@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 2026-11-21-11 F1: an Enter that confirms an IME candidate (Japanese,
 // Chinese, Korean input) must never send a DM or pick a mention.
 import { test } from "node:test";
@@ -26,16 +25,18 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { isImeComposing } from "#client/focus-utils.js";
 
-const source = (path) => readFileSync(new URL("../public/js/" + path, import.meta.url), "utf8");
+// Real key events carry `key` too; the check reads only isComposing/keyCode.
+const imeComposing = (event: { key: string; isComposing?: boolean; keyCode?: number }) => isImeComposing(event);
+const source = (path: string) => readFileSync(new URL("../public/js/" + path, import.meta.url), "utf8");
 
 test("isImeComposing is true mid-composition and on Safari's commit keydown", () => {
-  assert.equal(isImeComposing({ key: "Enter", isComposing: true }), true);
-  assert.equal(isImeComposing({ key: "Enter", isComposing: false, keyCode: 229 }), true);
+  assert.equal(imeComposing({ key: "Enter", isComposing: true }), true);
+  assert.equal(imeComposing({ key: "Enter", isComposing: false, keyCode: 229 }), true);
 });
 
 test("isImeComposing is false for a plain Enter or a missing event", () => {
-  assert.equal(isImeComposing({ key: "Enter", isComposing: false, keyCode: 13 }), false);
-  assert.equal(isImeComposing({ key: "Enter" }), false);
+  assert.equal(imeComposing({ key: "Enter", isComposing: false, keyCode: 13 }), false);
+  assert.equal(imeComposing({ key: "Enter" }), false);
   assert.equal(isImeComposing(null), false);
 });
 
@@ -53,12 +54,12 @@ test("the mention picker's keys stand down during IME composition", () => {
 
 // Wave 2026-11-21-11 F2: a "You" chip on the signed-in member's own cards.
 import { createPostCard } from "#client/render.js";
-import { countByClass, makeFakeDocument } from "./helpers/fake-dom.ts";
+import { asFake, countByClass, makeFakeDocument } from "./helpers/fake-dom.ts";
 
-const card = (authorId, viewer) => createPostCard({
+const card = (authorId: number, viewer: Parameters<typeof createPostCard>[2]) => asFake(createPostCard({
   id: 5, body: "hi", createdAt: "2026-11-21T00:00:00Z", visibility: "public",
   author: { id: authorId, username: "ann", role: null },
-}, makeFakeDocument(), viewer);
+}, makeFakeDocument(), viewer));
 
 test("your own post carries the You chip", () => {
   assert.equal(countByClass(card(7, { id: 7, role: null }), "role-badge-you"), 1);
@@ -69,7 +70,7 @@ test("someone else's post, a guest view, or a removed author carries no You chip
   assert.equal(countByClass(card(7, null), "role-badge-you"), 0);
   const removed = createPostCard({ id: 6, body: "x", createdAt: "2026-11-21T00:00:00Z", author: null },
     makeFakeDocument(), { id: 7 });
-  assert.equal(countByClass(removed, "role-badge-you"), 0);
+  assert.equal(countByClass(asFake(removed), "role-badge-you"), 0);
 });
 
 test("the You chip strings exist in every locale", () => {
