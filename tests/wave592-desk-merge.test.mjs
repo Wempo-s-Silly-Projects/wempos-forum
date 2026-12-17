@@ -75,7 +75,7 @@ const fakeApi = () => {
 };
 
 const deskSlugs = () => [...read("public/js/routes/admin.js")
-  .match(/const DESK_SECTIONS = \[([\s\S]*?)\n\];/)[1]
+  .match(/const DESK_SECTIONS\s*= \[([\s\S]*?)\n\];/)[1]
   .matchAll(/\{ slug: "([\w-]+)"/g)].map((match) => match[1]);
 
 const switchLinks = (nodes) => {
@@ -130,7 +130,7 @@ test("old desk paths redirect to their merged home", () => {
   assert.equal(deskRedirectPath("__proto__"), null, "own keys only");
   assert.ok(Object.isFrozen(LEGACY_DESK_PATHS));
   const admin = read("public/js/routes/admin.js");
-  assert.match(admin, /const redirect = deskRedirectPath\(route\.section\);\n\s+if \(redirect\) \{\n\s+state\.router\.navigate\(redirect, \{ replace: true \}\);\n\s+return;/);
+  assert.match(admin, /const redirect = deskRedirectPath\(route\.section\);\n\s+if \(redirect\) \{\n\s+state\.router(?:\?)?\.navigate\(redirect, \{ replace: true \}\);\n\s+return;/);
 });
 
 test("router: /admin/<slug>?view=<v> carries a bounded view, junk is dropped", () => {

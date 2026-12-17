@@ -451,7 +451,7 @@ test("desk: module switches live on the owner-only Site settings section, lazy (
   const admin = read("public/js/routes/admin.js");
   assert.match(admin, /\{ slug: "settings", labelKey: "admin\.section\.siteSettings", ownerOnly: true \}/);
   // Owner-only sections, and module-gated ones (approvals: must-approve-users) only while opted in.
-  assert.match(admin, /const sectionAllowed = \(section, user\) =>\s+\(!section\.ownerOnly \|\| user\.role === "owner"\) && \(!section\.module \|\| siteModuleOptedIn\(section\.module, document\)\);/);
+  assert.match(admin, /const sectionAllowed = \(section\s*, user\s*\) =>\s+\(!section\.ownerOnly \|\| user\.role === "owner"\) && \(!section\.module \|\| siteModuleOptedIn\(section\.module, document\)\);/);
   assert.match(admin, /\{ slug: "approvals", labelKey: "admin\.section\.approvals", module: MEMBER_APPROVAL_MODULE \}/);
   assert.match(admin, /\{ slug: "held-posts", labelKey: "admin\.section\.heldPosts", module: POST_APPROVAL_MODULE \}/);
   assert.match(admin, /DESK_BUILDERS\[route\.section\] && sectionAllowed\(requested, user\)/);
