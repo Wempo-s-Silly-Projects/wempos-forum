@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 2026-11-21-39 F1 — saved list vs ancestor blocks. canViewPost refuses a
 // reply when the viewer and the PARENT or ROOT author are block-paired (either
 // direction), and POST_SELECT ships the parent's body as `parent.body`. The
@@ -26,12 +25,13 @@
 // ancestor block test, or a blocked member's text leaks through a saved reply.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makeEnv } from "./helpers/d1.ts";
-import { call, forgeSession, now, seedPost, seedUser } from "./helpers/seed.ts";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
+import { call, forgeSession, now, seedPost, seedUser, type ForgedSession } from "./helpers/seed.ts";
+import type { DatabaseSync } from "node:sqlite";
 
-const block = (db, blocker, blocked) =>
+const block = (db: DatabaseSync, blocker: number, blocked: number) =>
   db.prepare("INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?)").run(blocker, blocked, now());
-const save = (db, userId, postId, at) =>
+const save = (db: DatabaseSync, userId: number, postId: number, at: number) =>
   db.prepare("INSERT INTO bookmarks (user_id, post_id, created_at) VALUES (?, ?, ?)").run(userId, postId, at);
 
 async function world() {
@@ -64,12 +64,13 @@ async function world() {
   };
 }
 
-const listBody = async (env, session, query = "") => {
+interface BookmarkList { bookmarks: { id: number }[] }
+const listBody = async (env: TestEnv, session: ForgedSession, query = ""): Promise<BookmarkList> => {
   const res = await call(env, "/api/me/bookmarks" + query, { session });
   assert.equal(res.status, 200);
-  return res.json();
+  return (await res.json()) as BookmarkList;
 };
-const ids = (payload) => payload.bookmarks.map((row) => row.id).sort((a, b) => a - b);
+const ids = (payload: BookmarkList) => payload.bookmarks.map((row) => row.id).sort((a, b) => a - b);
 
 test("saved list: a reply under a block-paired parent/root author never shows (both directions, both depths)", async () => {
   const { env, session, ids: seeded } = await world();

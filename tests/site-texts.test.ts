@@ -18,29 +18,28 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Customise text (Discourse-parity G2, module site-texts): off by default;
 // owner-only writes; plain text only, keeps the original's {placeholders} on
 // the desk; capped at MAX_SITE_TEXTS rows inside the insert; the public GET
 // hands pages the overrides plus the English ones as a fallback.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makeEnv } from "./helpers/d1.ts";
-import { call, forgeSession, seedUser } from "./helpers/seed.ts";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
+import { call, forgeSession, seedUser, type ForgedSession } from "./helpers/seed.ts";
 import { MAX_SITE_TEXTS, SITE_TEXTS_MODULE, parseLocale, parseTextKey, parseTextValue, siteTextKey } from "../api/site-texts.ts";
 import { mergeSiteTexts } from "../src/client/i18n.ts";
 import { placeholderDiff, placeholders, readOverrides, samePlaceholders, searchTexts } from "../src/client/desk/site-texts.ts";
 
 let counter = 0;
-async function person(env, role = "member") {
+async function person(env: TestEnv, role = "member") {
   counter += 1;
   const username = "st" + role.slice(0, 3) + counter;
   const id = await seedUser(env.__sqlite, { username, role });
   return { id, username, session: forgeSession(env.__sqlite, id) };
 }
 const ADMIN = "/api/admin/site-texts";
-const save = (env, who, body) => call(env, ADMIN, { method: "PUT", session: who.session, body });
-const reset = (env, who, locale, key) => call(env, ADMIN + "?locale=" + locale + "&key=" + encodeURIComponent(key), { method: "DELETE", session: who.session });
+const save = (env: TestEnv, who: { session: ForgedSession }, body: unknown) => call(env, ADMIN, { method: "PUT", session: who.session, body });
+const reset = (env: TestEnv, who: { session: ForgedSession }, locale: string, key: string) => call(env, ADMIN + "?locale=" + locale + "&key=" + encodeURIComponent(key), { method: "DELETE", session: who.session });
 
 async function setup({ on = true } = {}) {
   const env = makeEnv({ CAPTCHA: "off" });
@@ -80,13 +79,13 @@ test("save, read back publicly with the english fallback, then reset", async () 
   assert.deepEqual(await es.json(), { locale: "es", texts: { "nav.home": "el porche" }, fallback: { "nav.home": "the porch" } });
   const en = await (await call(env, "/api/site-texts?locale=en")).json();
   assert.deepEqual(en, { locale: "en", texts: { "nav.home": "the porch" }, fallback: { "nav.home": "the porch" } });
-  const junk = await (await call(env, "/api/site-texts?locale=<script>")).json();
+  const junk = (await (await call(env, "/api/site-texts?locale=<script>")).json()) as { locale: string };
   assert.equal(junk.locale, "en");
-  const list = await (await call(env, ADMIN, { session: owner.session })).json();
+  const list = (await (await call(env, ADMIN, { session: owner.session })).json()) as { texts: unknown };
   assert.deepEqual(list.texts, [{ locale: "en", key: "nav.home", value: "the porch" }, { locale: "es", key: "nav.home", value: "el porche" }]);
   assert.equal((await reset(env, owner, "es", "nav.home")).status, 200);
   assert.equal((await reset(env, owner, "es", "nav.home")).status, 404);
-  assert.deepEqual((await (await call(env, "/api/site-texts?locale=es")).json()).texts, {});
+  assert.deepEqual(((await (await call(env, "/api/site-texts?locale=es")).json()) as { texts: unknown }).texts, {});
 });
 
 test("bad languages, names and values are refused", async () => {
@@ -115,9 +114,9 @@ test("the cap is enforced inside the insert; editing an existing one still works
   for (let i = 0; i < MAX_SITE_TEXTS; i += 1) insert.run(siteTextKey("en", "k" + i), "v");
   const full = await save(env, owner, { locale: "en", key: "nav.home", value: "one too many" });
   assert.equal(full.status, 409);
-  assert.match((await full.json()).error, /500/);
+  assert.match(((await full.json()) as { error: string }).error, /500/);
   assert.equal((await save(env, owner, { locale: "en", key: "k7", value: "still editable" })).status, 200);
-  assert.equal(env.__sqlite.prepare("SELECT value FROM site_settings WHERE key = ?").get(siteTextKey("en", "k7")).value, "still editable");
+  assert.equal(env.__sqlite.prepare("SELECT value FROM site_settings WHERE key = ?").get(siteTextKey("en", "k7"))?.value, "still editable");
 });
 
 test("client: overrides lay over the built-in strings without touching them", () => {

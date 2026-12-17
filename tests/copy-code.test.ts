@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Copy code (wave 2026-11-21-10 F3): the button copies the fenced block's raw
 // text, announces success/failure in a polite status beside it, and rides
 // every fenced code block renderBodyBlocks paints.
@@ -28,26 +27,27 @@ import { readFileSync } from "node:fs";
 import { copyText, createCopyCodeButton } from "#client/copy-code.js";
 import { renderBodyBlocks } from "#client/render.js";
 import { t } from "#client/i18n.js";
-import { makeFakeDocument, findByClass } from "./helpers/fake-dom.ts";
+import { makeFakeDocument, findByClass, toDom } from "./helpers/fake-dom.ts";
 
 const fakeDocument = makeFakeDocument();
-const locale = (code) => JSON.parse(readFileSync(new URL(`../public/locales/${code}.json`, import.meta.url), "utf8"));
+const locale = (code: string) => JSON.parse(readFileSync(new URL(`../public/locales/${code}.json`, import.meta.url), "utf8"));
 
 test("copyText resolves true on a write, false on refusal or a missing clipboard", async () => {
-  const written = [];
-  assert.equal(await copyText({ writeText: async (text) => { written.push(text); } }, "a\n  b"), true);
+  const written: string[] = [];
+  assert.equal(await copyText({ writeText: async (text: string) => { written.push(text); } }, "a\n  b"), true);
   assert.deepEqual(written, ["a\n  b"], "whitespace and newlines survive verbatim");
   assert.equal(await copyText({ writeText: async () => { throw new Error("denied"); } }, "x"), false);
   assert.equal(await copyText(null, "x"), false);
+  // @ts-expect-error -- a clipboard without writeText (old or locked-down browsers)
   assert.equal(await copyText({}, "x"), false);
 });
 
 test("the copy button copies the text at click time and announces it, then clears", async () => {
-  const written = [];
-  const timers = [];
+  const written: string[] = [];
+  const timers: [() => void, number][] = [];
   let current = "first";
   const tools = createCopyCodeButton(fakeDocument, () => current, {
-    clipboard: { writeText: async (text) => { written.push(text); } },
+    clipboard: { writeText: async (text: string) => { written.push(text); } },
     schedule: (fn, ms) => timers.push([fn, ms]),
   });
   const button = findByClass(tools, "copy-code");
@@ -62,8 +62,8 @@ test("the copy button copies the text at click time and announces it, then clear
   assert.deepEqual(written, ["second"]);
   assert.equal(status.textContent, t("render.codeCopied"));
   assert.equal(button.dataset.copied, "true");
-  assert.equal(timers[0][1], 2000);
-  timers[0][0]();
+  assert.equal(timers[0]?.[1], 2000);
+  timers[0]?.[0]();
   assert.equal(status.textContent, "");
 });
 
@@ -79,13 +79,13 @@ test("a refused clipboard shows the failure status instead", async () => {
 
 test("renderBodyBlocks gives every fenced code block a copy button; the code text is untouched", () => {
   const article = fakeDocument.createElement("article");
-  renderBodyBlocks({ body: "hi\n```\nconst a = 1;\n  return a;\n```\nbye" }, fakeDocument, article);
+  renderBodyBlocks({ body: "hi\n```\nconst a = 1;\n  return a;\n```\nbye" }, fakeDocument, toDom(article));
   const pre = findByClass(article, "post-codeblock");
   assert.ok(pre, "the pre stays a direct block of the card (edit swap hides it by class)");
   assert.ok(Array.from(article.children).includes(pre));
   assert.ok(findByClass(pre, "copy-code"));
   const code = Array.from(pre.children).find((node) => node.tagName?.toLowerCase() === "code");
-  assert.equal(code.textContent, "const a = 1;\n  return a;");
+  assert.equal(code?.textContent, "const a = 1;\n  return a;");
 });
 
 test("copy-code strings ship in English and are translated in every locale", () => {

@@ -18,18 +18,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // reviewable_claiming (Discourse-parity F8): disabled refuses new claims
 // (old ones can still be released), optional keeps the v5.43 behaviour,
 // required lets only the claim holder resolve a report.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makeEnv } from "./helpers/d1.ts";
-import { call, forgeSession, now, seedPost, seedUser } from "./helpers/seed.ts";
-import { makeFakeDocument } from "./helpers/fake-dom.ts";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
+import { call, forgeSession, now, seedPost, seedUser, type ForgedSession } from "./helpers/seed.ts";
+import { asFake, makeFakeDocument } from "./helpers/fake-dom.ts";
 import { createClaimControl } from "#client/desk/staff-tools.js";
 
-async function world(mode) {
+async function world(mode?: string) {
   const env = makeEnv({ CAPTCHA: "off" });
   const db = env.__sqlite;
   const boss = await seedUser(db, { username: "rcboss", role: "admin" });
@@ -46,13 +45,14 @@ async function world(mode) {
   }
   return { env, db, report, s };
 }
-const claim = (env, session, id, method = "POST") => call(env, "/api/admin/reports/" + id + "/claim", { method, session });
-const resolve = (env, session, id) => call(env, "/api/admin/reports/" + id + "/resolve", { method: "POST", session, body: { action: "dismiss" } });
-const queue = async (env, session) => (await (await call(env, "/api/admin/reports", { session })).json()).reports;
+const claim = (env: TestEnv, session: ForgedSession, id: number, method = "POST") => call(env, "/api/admin/reports/" + id + "/claim", { method, session });
+const resolve = (env: TestEnv, session: ForgedSession, id: number) => call(env, "/api/admin/reports/" + id + "/resolve", { method: "POST", session, body: { action: "dismiss" } });
+const queue = async (env: TestEnv, session: ForgedSession) =>
+  ((await (await call(env, "/api/admin/reports", { session })).json()) as { reports: Record<string, unknown>[] }).reports;
 
 test("default is optional: claim if you like, anyone resolves, the queue says so", async () => {
   const { env, report, s } = await world();
-  assert.equal((await queue(env, s.boss))[0].claiming, "optional");
+  assert.equal((await queue(env, s.boss))[0]?.claiming, "optional");
   assert.equal((await claim(env, s.deputy, report)).status, 200);
   assert.equal((await resolve(env, s.boss, report)).status, 200);
 });
@@ -75,7 +75,7 @@ test("required: only the claim holder can resolve", async () => {
 
 test("the claim control follows the mode", () => {
   const document = makeFakeDocument();
-  const buttons = (report) => Array.from(createClaimControl(document, report).querySelectorAll("button")).map((b) => b.dataset.action);
+  const buttons = (report: Parameters<typeof createClaimControl>[1]) => Array.from(asFake(createClaimControl(document, report)).querySelectorAll("button")).map((b) => b.dataset.action);
   assert.deepEqual(buttons({ id: 1, claiming: "disabled", claim: null }), []);
   assert.deepEqual(buttons({ id: 1, claiming: "disabled", claim: { username: "x" } }), ["report-release"]);
   assert.deepEqual(buttons({ id: 1, claiming: "optional", claim: null }), ["report-claim"]);

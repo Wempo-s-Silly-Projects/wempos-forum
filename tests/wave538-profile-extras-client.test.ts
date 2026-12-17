@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // v5.38.0 client: the status line, the pinned-thread panel, the status form,
 // pin buttons on your own recent threads, and the poll's "Closes in …" line
 // plus the closing-time control. All DOM-pure builders over fake-dom; user
@@ -27,7 +26,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { makeFakeDocument, findByClass, countByClass } from "./helpers/fake-dom.ts";
+import { asFake, makeFakeDocument, findByClass, countByClass, type FakeNode } from "./helpers/fake-dom.ts";
 import { bestOf } from "./helpers/timing.ts";
 import {
   createPinnedThread,
@@ -38,13 +37,14 @@ import {
 import { formatClosesIn, renderPollBlock } from "#client/polls.js";
 import { t } from "#client/i18n.js";
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const doc = makeFakeDocument();
 const THREAD = { id: 7, body: "Hello ||secret|| world", board: "general", createdAt: "2026-11-20T10:00:00.000Z" };
 
 test("status line: nothing for null/empty; emoji + text via textContent", () => {
   assert.equal(createStatusLine(doc, null), null);
   assert.equal(createStatusLine(doc, { text: "", emoji: "" }), null);
+  // @ts-expect-error -- the server also sends expiresAt; the line ignores it
   const line = createStatusLine(doc, { text: "<b>busy</b>", emoji: "🎮", expiresAt: null });
   assert.equal(line.className, "profile-status");
   assert.equal(findByClass(line, "profile-status-emoji").textContent, "🎮");
@@ -79,21 +79,22 @@ test("recent threads: Pin buttons only on your own profile, carrying the thread 
 });
 
 test("status form: text (60), emoji, expiry select with the five allowlisted values, save + clear", () => {
-  const form = createStatusForm(doc, { text: "hi", emoji: "🎮" });
+  const form = asFake(createStatusForm(doc, { text: "hi", emoji: "🎮" }));
   assert.equal(form.dataset.form, "profile-status");
   const inputs = form.querySelectorAll("input");
-  const byName = {};
-  inputs.forEach((input) => { byName[input.name] = input; });
-  assert.equal(byName.statusText.maxLength, 60);
-  assert.equal(byName.statusText.value, "hi");
-  assert.equal(byName.statusEmoji.value, "🎮");
+  const byName: Record<string, FakeNode> = {};
+  [...inputs].forEach((input) => { byName[String(input.name)] = input; });
+  assert.equal(byName.statusText?.maxLength, 60);
+  assert.equal(byName.statusText?.value, "hi");
+  assert.equal(byName.statusEmoji?.value, "🎮");
   const select = form.querySelectorAll("select")[0];
+  assert.ok(select);
   assert.equal(select.name, "statusExpiry");
-  const values = [];
-  select.querySelectorAll("option").forEach((option) => values.push(option.value));
+  const values: unknown[] = [];
+  [...select.querySelectorAll("option")].forEach((option) => values.push(option.value));
   assert.deepEqual(values, ["never", "1h", "4h", "today", "week"]);
   assert.equal(countByClass(form, "status-clear"), 1);
-  assert.equal(findByClass(form, "status-clear").dataset.action, "profile-status-clear");
+  assert.equal(findByClass(form, "status-clear")?.dataset.action, "profile-status-clear");
 });
 
 test("poll: 'Closes …' while open, 'Voting is closed.' after; deadline control for managers only", () => {
@@ -110,8 +111,9 @@ test("poll: 'Closes …' while open, 'Voting is closed.' after; deadline control
   assert.equal(findByClass(closed, "poll-closed").textContent, t("polls.closed"));
   const managed = renderPollBlock({ ...base, closed: false, canManage: true, closesAt: null }, doc, { id: 1 });
   const select = findByClass(managed, "poll-deadline-select");
-  const values = [];
-  select.querySelectorAll("option").forEach((option) => values.push(option.value));
+  assert.ok(select);
+  const values: unknown[] = [];
+  [...asFake(select).querySelectorAll("option")].forEach((option) => values.push(option.value));
   assert.deepEqual(values, ["", "3600", "86400", "604800", "2592000"]);
   assert.equal(findByClass(managed, "poll-deadline-save").dataset.action, "poll-deadline");
   const closedManaged = renderPollBlock({ ...base, closed: true, canManage: true, closesAt: null }, doc, { id: 1 });

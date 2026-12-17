@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 2026-11-21-39 F2 — Day dividers on the Notifications page. Rows (newest
 // first) sit under "Today", "Yesterday" and "Earlier" headings, decided on the
 // member's own calendar day from each row's createdAt (a grouped row uses its
@@ -28,17 +27,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
-import { FakeNode, makeFakeDocument, findByClass } from "./helpers/fake-dom.ts";
+import { FakeNode, asFake, makeFakeDocument, findByClass, toDom } from "./helpers/fake-dom.ts";
 import { t } from "#client/i18n.js";
 import { notificationDayKey } from "#client/notification-days.js";
 import { renderNotificationsPage } from "#client/notifications.js";
 import { applyUnreadOnly } from "#client/notification-filter.js";
 
-const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const NEW_KEYS = ["bell.dayToday", "bell.dayYesterday", "bell.dayEarlier"];
 
 // Local wall-clock instants: day boundaries are the member's own midnight.
-const local = (y, m, d, h, min = 0) => new Date(y, m - 1, d, h, min).toISOString();
+const local = (y: number, m: number, d: number, h: number, min = 0) => new Date(y, m - 1, d, h, min).toISOString();
 const NOW = new Date(2026, 10, 21, 0, 30).getTime(); // 00:30 local, just past midnight
 
 test("notificationDayKey: today / yesterday / earlier on the local calendar", () => {
@@ -57,15 +56,15 @@ test("notificationDayKey: a slightly-future stamp (clock skew) reads as today; j
   }
 });
 
-const render = (items) => {
+const render = (items: Parameters<typeof renderNotificationsPage>[1]) => {
   const main = new FakeNode("main");
   main.ownerDocument = makeFakeDocument();
-  return renderNotificationsPage(main, items);
+  return asFake(renderNotificationsPage(toDom(main), items));
 };
-const ago = (hours) => new Date(Date.now() - hours * 3600 * 1000).toISOString();
-const dayHeadings = (section) => [...section.children]
+const ago = (hours: number) => new Date(Date.now() - hours * 3600 * 1000).toISOString();
+const dayHeadings = (section: FakeNode) => [...section.children]
   .filter((node) => String(node.className).split(" ").includes("notification-day"));
-const order = (section) => [...section.children]
+const order = (section: FakeNode) => [...section.children]
   .map((node) => {
     const classes = String(node.className).split(" ");
     if (classes.includes("notification-day")) return "H:" + node.dataset.day;
@@ -83,16 +82,17 @@ test("render: a heading opens each day bucket once, in row order, translated", (
   ];
   const section = render(items);
   const keys = items.map((item) => notificationDayKey(item.createdAt, Date.now()));
-  const expected = [];
+  const expected: string[] = [];
   keys.forEach((key, index) => {
     if (index === 0 || key !== keys[index - 1]) expected.push("H:" + key);
     expected.push("R");
   });
   assert.deepEqual(order(section), expected);
   const first = dayHeadings(section)[0];
+  assert.ok(first);
   assert.equal(first.tagName, "H2");
   assert.equal(first.textContent, t("bell.dayToday"));
-  assert.ok(dayHeadings(section).every((h) => h.textContent === t(NEW_KEY_FOR[h.dataset.day])));
+  assert.ok(dayHeadings(section).every((h) => h.textContent === t((NEW_KEY_FOR as Readonly<Record<string, string>>)[String(h.dataset.day)] ?? "")));
 });
 const NEW_KEY_FOR = { today: "bell.dayToday", yesterday: "bell.dayYesterday", earlier: "bell.dayEarlier" };
 
@@ -114,6 +114,7 @@ test("unread only: a heading with no unread rows hides, and comes back when swit
   ]);
   const status = findByClass(section, "notifications-unread-empty");
   const [today, earlier] = dayHeadings(section);
+  assert.ok(today && earlier);
   applyUnreadOnly(section, status, true);
   assert.equal(today.hidden, false);
   assert.equal(earlier.hidden, true);
