@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Batch I item 4: a square crop (drag to frame, wheel, pinch or +/- to zoom,
 // arrow keys to nudge) before the avatar upload. Cropper.js 2.x (MIT) is a set
 // of custom elements: we build them with DOM APIs, not its template string.
@@ -42,21 +41,68 @@ const KEY_STEP = 4;
 const KEY_ZOOM = 0.1;
 const RESIZE_HANDLES = ["n-resize", "e-resize", "s-resize", "w-resize", "ne-resize", "nw-resize", "se-resize", "sw-resize"];
 
-export const cropOutputType = (type) => (KEPT_TYPES.has(type) ? type : "image/jpeg");
+export interface Rect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
 
-export function shouldCropAvatar(file) {
+interface ToCanvasOptions {
+  width: number;
+  height: number;
+  beforeDraw(context: CanvasRenderingContext2D, target: HTMLCanvasElement): void;
+}
+
+// The Cropper.js 2.x custom elements we call into (defined by the vendor module).
+interface CropperSelection extends HTMLElement, Rect {
+  $toCanvas(options: ToCanvasOptions): Promise<HTMLCanvasElement | null>;
+  $move(x: number, y: number): unknown;
+  $change(x: number, y: number, width: number, height: number): unknown;
+}
+
+interface CropperImage extends HTMLElement {
+  $zoom(scale: number): unknown;
+  $ready(): Promise<unknown>;
+}
+
+interface CropperParts {
+  canvas: HTMLElement;
+  image: CropperImage;
+  selection: CropperSelection;
+}
+
+interface CropSource {
+  $toCanvas?: unknown;
+}
+
+type CropperLoader = (document: Document) => Promise<unknown>;
+
+const isRect = (value: unknown): value is Rect =>
+  typeof value === "object" && value !== null &&
+  ["x", "y", "width", "height"].every((key) => typeof Reflect.get(value, key) === "number");
+
+const eventRect = (event: Event): Rect | null => {
+  const detail: unknown = Reflect.get(event, "detail");
+  return isRect(detail) ? detail : null;
+};
+
+export const cropOutputType = (type: string): string => (KEPT_TYPES.has(type) ? type : "image/jpeg");
+
+export function shouldCropAvatar(file: { size?: unknown; type?: unknown } | null | undefined): boolean {
   return Boolean(file && Number(file.size) > 0 && typeof file.type === "string" &&
     file.type.startsWith("image/") && file.type !== "image/gif");
 }
 
 // The <cropper-selection>, drawn onto an AVATAR_CROP_SIZE square, as a Blob.
 // JPEG has no alpha, so it gets a white backdrop instead of black.
-export async function cropToBlob(selection, type) {
-  if (!selection || typeof selection.$toCanvas !== "function") throw new Error("crop-selection");
-  const canvas = await selection.$toCanvas({
+export async function cropToBlob(selection: CropSource | null | undefined, type: string): Promise<Blob> {
+  const toCanvas: unknown = selection?.$toCanvas;
+  if (typeof toCanvas !== "function") throw new Error("crop-selection");
+  const canvas: unknown = await Reflect.apply(toCanvas, selection, [{
     width: AVATAR_CROP_SIZE,
     height: AVATAR_CROP_SIZE,
-    beforeDraw(context, target) {
+    beforeDraw(context: CanvasRenderingContext2D, target: HTMLCanvasElement) {
       context.imageSmoothingEnabled = true;
       context.imageSmoothingQuality = "high";
       if (type === "image/jpeg") {
@@ -64,38 +110,41 @@ export async function cropToBlob(selection, type) {
         context.fillRect(0, 0, target.width, target.height);
       }
     },
-  });
-  if (!canvas || typeof canvas.toBlob !== "function") throw new Error("crop-canvas");
-  return new Promise((resolve, reject) => {
-    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("crop-blob"))), type, LOSSY_QUALITY);
+  }]);
+  if (!isCanvas(canvas)) throw new Error("crop-canvas");
+  return new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob((blob: Blob | null) => (blob ? resolve(blob) : reject(new Error("crop-blob"))), type, LOSSY_QUALITY);
   });
 }
 
+const isCanvas = (value: unknown): value is HTMLCanvasElement =>
+  typeof value === "object" && value !== null && typeof Reflect.get(value, "toBlob") === "function";
+
 // True when `inner` (x, y, width, height) lies inside `outer`.
-export function rectContains(outer, inner) {
+export function rectContains(outer: Rect, inner: Rect): boolean {
   return inner.x >= outer.x - EDGE_TOLERANCE && inner.y >= outer.y - EDGE_TOLERANCE &&
     inner.x + inner.width <= outer.x + outer.width + EDGE_TOLERANCE &&
     inner.y + inner.height <= outer.y + outer.height + EDGE_TOLERANCE;
 }
 
 // The largest square centred inside a rect: the starting selection.
-export function centredSquare(rect) {
+export function centredSquare(rect: Rect): Rect {
   const side = Math.min(rect.width, rect.height);
   return { x: rect.x + (rect.width - side) / 2, y: rect.y + (rect.height - side) / 2, width: side, height: side };
 }
 
-let cropperLoading = null;
+let cropperLoading: Promise<unknown> | null = null;
 
-function loadCropper() {
+function loadCropper(): Promise<unknown> {
   // Importing the module defines the cropper-* custom elements.
-  cropperLoading ??= import(CROPPER_SCRIPT).catch((error) => {
+  cropperLoading ??= import(CROPPER_SCRIPT).catch((error: unknown) => {
     cropperLoading = null;
     throw error;
   });
   return cropperLoading;
 }
 
-function el(document, tag, attributes = {}) {
+function el(document: Document, tag: string, attributes: Readonly<Record<string, string>> = {}): HTMLElement {
   const node = document.createElement(tag);
   for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
   return node;
@@ -103,14 +152,15 @@ function el(document, tag, attributes = {}) {
 
 // cropper-canvas > image + shade + a canvas-wide move handle (drag outside
 // the square pans the picture) + a fixed-ratio, movable, resizable square.
-function buildCropper(document, source) {
+// The casts are the vendor boundary: importing Cropper.js defines these tags.
+function buildCropper(document: Document, source: string): CropperParts {
   const canvas = el(document, "cropper-canvas");
-  const image = el(document, "cropper-image", { src: source, alt: "", translatable: "", scalable: "" });
+  const image = el(document, "cropper-image", { src: source, alt: "", translatable: "", scalable: "" }) as CropperImage;
   const shade = el(document, "cropper-shade");
   const pan = el(document, "cropper-handle", { action: "move", plain: "" });
   const selection = el(document, "cropper-selection", {
     "aspect-ratio": "1", "initial-coverage": "1", movable: "", resizable: "", outlined: "",
-  });
+  }) as CropperSelection;
   selection.append(
     el(document, "cropper-grid", { role: "grid", bordered: "", covered: "" }),
     el(document, "cropper-crosshair", { centered: "" }),
@@ -121,7 +171,7 @@ function buildCropper(document, source) {
   return { canvas, image, selection };
 }
 
-function relativeRect(node, canvas) {
+function relativeRect(node: Element, canvas: Element): Rect {
   const box = node.getBoundingClientRect();
   const origin = canvas.getBoundingClientRect();
   return { x: box.left - origin.left, y: box.top - origin.top, width: box.width, height: box.height };
@@ -129,25 +179,28 @@ function relativeRect(node, canvas) {
 
 // Keeps the square on the picture (the old viewMode 1): a selection change
 // must stay inside the picture, and a pan or zoom must keep it covered.
-function bindLimits({ canvas, image, selection }, isLive) {
-  selection.addEventListener("change", (event) => {
-    if (isLive() && !rectContains(relativeRect(image, canvas), event.detail)) event.preventDefault();
+function bindLimits({ canvas, image, selection }: CropperParts, isLive: () => boolean): void {
+  selection.addEventListener("change", (event: Event) => {
+    const next = eventRect(event);
+    if (isLive() && next && !rectContains(relativeRect(image, canvas), next)) event.preventDefault();
   });
-  image.addEventListener("change", (event) => {
-    if (isLive() && !rectContains(event.detail, selection)) event.preventDefault();
+  image.addEventListener("change", (event: Event) => {
+    const next = eventRect(event);
+    if (isLive() && next && !rectContains(next, selection)) event.preventDefault();
   });
 }
 
 // Our own keys, scoped to the dialog: the library's `keyboard` attribute
 // listens on the whole document, is never unbound on disconnect, and deletes
 // the square on Delete/Backspace.
-function bindKeys(dialog, { image, selection }) {
-  dialog.addEventListener("keydown", (event) => {
+function bindKeys(dialog: HTMLElement, { image, selection }: CropperParts): void {
+  dialog.addEventListener("keydown", (event: KeyboardEvent) => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
-    const moves = { ArrowLeft: [-KEY_STEP, 0], ArrowRight: [KEY_STEP, 0], ArrowUp: [0, -KEY_STEP], ArrowDown: [0, KEY_STEP] };
-    if (moves[event.key]) {
+    const moves: Readonly<Record<string, readonly [number, number]>> = { ArrowLeft: [-KEY_STEP, 0], ArrowRight: [KEY_STEP, 0], ArrowUp: [0, -KEY_STEP], ArrowDown: [0, KEY_STEP] };
+    const move = moves[event.key];
+    if (move) {
       event.preventDefault();
-      selection.$move(...moves[event.key]);
+      selection.$move(move[0], move[1]);
     } else if (event.key === "+" || event.key === "=" || event.key === "-") {
       event.preventDefault();
       image.$zoom(event.key === "-" ? -KEY_ZOOM : KEY_ZOOM);
@@ -155,7 +208,7 @@ function bindKeys(dialog, { image, selection }) {
   });
 }
 
-function buildDialog(document) {
+function buildDialog(document: Document) {
   const dialog = document.createElement("dialog");
   dialog.className = "profile2-crop-dialog";
   const title = document.createElement("h2");
@@ -180,7 +233,7 @@ function buildDialog(document) {
 
 // Resolves the cropped Blob, the original file when cropping is unavailable,
 // or null when the member cancels (the upload is then skipped).
-export async function cropAvatarFile(document, file, { load = loadCropper } = {}) {
+export async function cropAvatarFile(document: Document, file: File, { load = loadCropper }: { load?: CropperLoader } = {}): Promise<Blob | null> {
   const urls = document.defaultView?.URL ?? globalThis.URL;
   try {
     await load(document);
@@ -197,9 +250,9 @@ export async function cropAvatarFile(document, file, { load = loadCropper } = {}
   bindKeys(dialog, parts);
   document.body.append(dialog);
   dialog.showModal();
-  return new Promise((resolve) => {
+  return new Promise<Blob | null>((resolve) => {
     let done = false;
-    const finish = (result) => {
+    const finish = (result: Blob | null) => {
       if (done) return;
       done = true;
       live = false;
@@ -208,7 +261,7 @@ export async function cropAvatarFile(document, file, { load = loadCropper } = {}
       resolve(result);
     };
     cancel.addEventListener("click", () => finish(null));
-    dialog.addEventListener("cancel", (event) => {
+    dialog.addEventListener("cancel", (event: Event) => {
       event.preventDefault();
       finish(null);
     });

@@ -26,7 +26,8 @@
 // still shows its count, but as plain text (frozen). The like button wears
 // the main reaction (default ❤️) in place of the thumb; likes themselves are
 // unchanged. One GET per batch of cards; textContent only.
-import { api } from "./api.js";
+import { api, fieldOf } from "./api.js";
+                                           
 import { t } from "./i18n.js";
 import { mainReaction, reactionSet, REACTIONS_MODULE } from "./reaction-set.js";
 import { siteModuleOptedIn } from "./site-modules.js";
@@ -35,13 +36,49 @@ import { siteSetting } from "./site-settings.js";
 const ROUTE = "/api/post-reactions";
 const BATCH = 50;
 
-export const emojiReactionsOn = (doc = globalThis.document) => siteModuleOptedIn(REACTIONS_MODULE, doc);
+                                
+                
+                
+                 
+ 
+
+                              
+                
+                
+                
+                  
+ 
+
+                          
+                                                                        
+ 
+
+                                                                                       
+                                                        
+
+                         
+                            
+                    
+                   
+                    
+ 
+
+// A post card: an element carrying data-post-id.
+const postIdOf = (card         )         => {
+  const id = fieldOf(fieldOf(card, "dataset"), "postId");
+  return typeof id === "string" ? id : "";
+};
+
+const isPostCard = (card         )                      =>
+  postIdOf(card) !== "" && typeof fieldOf(card, "querySelector") === "function";
+
+export const emojiReactionsOn = (doc           = globalThis.document)          => siteModuleOptedIn(REACTIONS_MODULE, doc);
 
 // mergeCounts(set, counts) -> the set in order (with counts, 0 if none),
 // then any frozen emoji that still have reactions.
-export function mergeCounts(set, counts = []) {
+export function mergeCounts(set                   , counts                           = [])                {
   const byEmoji = new Map(counts.map((item) => [item.emoji, item]));
-  const rows = set.map((emoji) => ({ emoji, count: byEmoji.get(emoji)?.count ?? 0, mine: Boolean(byEmoji.get(emoji)?.mine), frozen: false }));
+  const rows                = set.map((emoji) => ({ emoji, count: byEmoji.get(emoji)?.count ?? 0, mine: Boolean(byEmoji.get(emoji)?.mine), frozen: false }));
   for (const item of counts) {
     if (!set.includes(item.emoji) && item.count > 0) rows.push({ emoji: item.emoji, count: item.count, mine: Boolean(item.mine), frozen: true });
   }
@@ -50,7 +87,7 @@ export function mergeCounts(set, counts = []) {
 
 // pick(rows, emoji) -> the rows after the viewer taps emoji: one pick per
 // post, tapping your own pick removes it.
-export function pick(rows, emoji) {
+export function pick(rows                        , emoji        )                {
   const current = rows.find((row) => row.mine)?.emoji ?? null;
   const removing = current === emoji;
   return rows.map((row) => {
@@ -61,7 +98,7 @@ export function pick(rows, emoji) {
   }).filter((row) => !row.frozen || row.count > 0);
 }
 
-function drawBar(document, bar, rows, onPick) {
+function drawBar(document          , bar             , rows                        , onPick        )       {
   const items = rows.map((row) => {
     const label = t(row.frozen ? "emojiReactions.frozen" : "emojiReactions.react", { emoji: row.emoji, count: row.count });
     const text = row.emoji + (row.count ? " " + row.count : "");
@@ -87,8 +124,8 @@ function drawBar(document, bar, rows, onPick) {
 }
 
 // The like button wears the main reaction instead of the thumb icon.
-function dressLikeButton(document, card, emoji) {
-  const like = card.querySelector('button[data-action="reaction"][data-value="like"]');
+function dressLikeButton(document          , card             , emoji        )       {
+  const like = card.querySelector             ('button[data-action="reaction"][data-value="like"]');
   if (!like || like.querySelector(".main-reaction")) return;
   const icon = like.querySelector("svg");
   const face = document.createElement("span");
@@ -99,15 +136,15 @@ function dressLikeButton(document, card, emoji) {
   else like.prepend(face);
 }
 
-function mountCard(document, card, rows, { request, signedIn }) {
-  const postId = card.dataset.postId;
+function mountCard(document          , card             , rows               , { request, signedIn }                                                 )              {
+  const postId = postIdOf(card);
   const bar = document.createElement("div");
   bar.className = "emoji-reactions";
   bar.setAttribute("role", "group");
   bar.setAttribute("aria-label", t("emojiReactions.label"));
   let current = rows;
   let busy = false;
-  const onPick = signedIn ? async (emoji) => {
+  const onPick         = signedIn ? async (emoji        ) => {
     if (busy) return;
     busy = true;
     const before = current;
@@ -134,25 +171,25 @@ function mountCard(document, card, rows, { request, signedIn }) {
 // adds a reaction bar to each card (article[data-post-id]); resolves to the
 // bars. Does nothing while the module is off or the set is empty and no
 // post has reactions.
-export async function attachEmojiReactions(cards, document, viewer, {
+export async function attachEmojiReactions(cards                                                           , document          , viewer         , {
   request = api, enabled = emojiReactionsOn(document),
   setRaw = siteSetting("discourse_reactions_enabled_reactions", document),
   mainRaw = siteSetting("discourse_reactions_reaction_for_like", document),
-} = {}) {
+}                = {})                         {
   if (!enabled) return [];
-  const list = Array.from(cards ?? []).filter((card) => card?.dataset?.postId && !card.querySelector(".emoji-reactions"));
+  const list = Array.from(cards ?? []).filter(isPostCard).filter((card) => !card.querySelector(".emoji-reactions"));
   if (!list.length) return [];
   const set = reactionSet(setRaw);
   const main = mainReaction(mainRaw);
-  const bars = [];
+  const bars                = [];
   for (let start = 0; start < list.length; start += BATCH) {
     const chunk = list.slice(start, start + BATCH);
-    const ids = chunk.map((card) => card.dataset.postId).join(",");
-    const data = await request(ROUTE + "?posts=" + encodeURIComponent(ids)).catch(() => null);
+    const ids = chunk.map(postIdOf).join(",");
+    const data = await request                       (ROUTE + "?posts=" + encodeURIComponent(ids)).catch(() => null);
     if (!data) continue;
     for (const card of chunk) {
       dressLikeButton(document, card, main);
-      const rows = mergeCounts(set, data.reactions?.[card.dataset.postId] ?? []);
+      const rows = mergeCounts(set, data.reactions?.[postIdOf(card)] ?? []);
       if (rows.length) bars.push(mountCard(document, card, rows, { request, signedIn: Boolean(viewer) }));
     }
   }
