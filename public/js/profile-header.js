@@ -18,11 +18,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-import { pinVendorElement } from "./vendor-cdn.js";
-
 // Batch I items 5 + 6: the profile header decoration the member picks
 // (PUT /api/me/profile-header; "" = plain).
-//   - "tint": node-vibrant (MIT, vendored verbatim, loaded lazily only when a
+//   - "tint": node-vibrant (MIT, pinned on jsDelivr, loaded lazily only when a
 //     profile asks for it) reads the palette of the member's OWN avatar and
 //     tints the heading. Same-origin images only (a cross-origin canvas is
 //     tainted anyway), and a member-chosen banner colour always wins.
@@ -34,7 +32,6 @@ import { pinVendorElement } from "./vendor-cdn.js";
 // Mirrors constants.mjs PROFILE_HEADER_STYLES (pinned equal by the tests).
 export const PROFILE_HEADER_STYLES = Object.freeze(["", "tint", "dots", "stripes", "grid"]);
 const PATTERN_STYLES = new Set(["dots", "stripes", "grid"]);
-const VIBRANT_SRC = "/js/vendor/vibrant.min.js";
 const TINT_PROPERTY = "--profile-header-tint";
 // node-vibrant's swatch names, most saturated first.
 const swatchesInOrder = (palette) => [
@@ -73,13 +70,13 @@ export function canTintHeader(profile, origin) {
 
 let vibrantLoading = null;
 
-function loadVibrant(document) {
-  vibrantLoading ??= new Promise((resolve, reject) => {
-    const script = pinVendorElement(document.createElement("script"), "src", VIBRANT_SRC);
-    script.addEventListener("load", () => resolve(document.defaultView?.Vibrant), { once: true });
-    script.addEventListener("error", () => reject(new Error(VIBRANT_SRC)), { once: true });
-    document.head.append(script);
-  });
+// node-vibrant 4's browser entry is an ES module that imports its @vibrant/*
+// parts by package name; the import map (vendor-cdn.js) pins every one of them.
+// It runs on this thread, like 3.x did: the worker pipeline is a separate entry
+// we never load, and the avatar is downsampled (quality 5) before quantising.
+function loadVibrant() {
+  vibrantLoading ??= import("./vendor/node-vibrant/browser.js").then((module) => module.Vibrant);
+  vibrantLoading.catch(() => { vibrantLoading = null; });
   return vibrantLoading;
 }
 
