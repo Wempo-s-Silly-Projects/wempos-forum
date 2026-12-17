@@ -18,31 +18,32 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Post templates (Discourse-parity A12, module topic-templates): the server
 // store and its gates, the composer fill / swap / reset rules, drafts, and
 // the Site settings panel.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makeEnv } from "./helpers/d1.ts";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedUser } from "./helpers/seed.ts";
-import { makeFakeDocument } from "./helpers/fake-dom.ts";
+import { asFake, makeFakeDocument, toDom, type FakeDocument, type FakeNode } from "./helpers/fake-dom.ts";
 import { cleanTemplate, MAX_BOARD_TEMPLATE } from "../api/board-templates.ts";
 import {
-  attachBoardTemplates, composerBoard, templateFor, MAX_BOARD_TEMPLATE as CLIENT_MAX,
+  attachBoardTemplates, composerBoard, templateFor, MAX_BOARD_TEMPLATE as CLIENT_MAX, type BoardTemplateOptions,
 } from "#client/board-templates.js";
 import { attachDraftAutosave } from "#client/drafts.js";
 import { createBoardTemplatesPanel } from "#client/desk/board-templates.js";
 
 let counter = 0;
-async function person(env, role = "member") {
+async function person(env: TestEnv, role = "member") {
   counter += 1;
   const id = await seedUser(env.__sqlite, { username: "bt" + role.slice(0, 3) + counter, role });
   return { id, session: forgeSession(env.__sqlite, id) };
 }
+type Person = Awaited<ReturnType<typeof person>>;
+type Listed = { templates: Record<string, string> };
 const ADMIN = "/api/admin/board-templates";
 const LIST = "/api/board-templates";
-const put = (env, who, board, template) => call(env, ADMIN + "?board=" + board, { method: "PUT", session: who.session, body: { template } });
+const put = (env: TestEnv, who: Person, board: string, template: string) => call(env, ADMIN + "?board=" + board, { method: "PUT", session: who.session, body: { template } });
 
 async function setup({ on = true } = {}) {
   const env = makeEnv({ CAPTCHA: "off" });
@@ -70,19 +71,19 @@ test("admins set, change and clear a board's template; members only read", async
   assert.equal((await put(env, owner, "help", "**what broke?**\r\n\n**steps:**\n1. \u0007\n")).status, 200);
   assert.equal((await put(env, owner, "general", "hey!")).status, 200);
   assert.equal((await put(env, owner, "general", "hey there!")).status, 200, "a second save updates the row");
-  const read = await (await call(env, LIST, { session: member.session })).json();
+  const read = (await (await call(env, LIST, { session: member.session })).json()) as Listed;
   assert.deepEqual(read.templates, { help: "**what broke?**\n\n**steps:**\n1.", general: "hey there!" });
   assert.equal((await put(env, owner, "updates", "site news:")).status, 200);
-  const memberView = await (await call(env, LIST, { session: member.session })).json();
+  const memberView = (await (await call(env, LIST, { session: member.session })).json()) as Listed;
   assert.equal(memberView.templates.updates, undefined, "members don't get staff-only boards' templates");
-  const staffView = await (await call(env, LIST, { session: owner.session })).json();
+  const staffView = (await (await call(env, LIST, { session: owner.session })).json()) as Listed;
   assert.equal(staffView.templates.updates, "site news:");
   assert.equal((await call(env, ADMIN + "?board=updates", { method: "DELETE", session: owner.session })).status, 200);
   assert.equal((await put(env, owner, "general", "  \n ")).status, 200, "blank = no template");
-  const after = await (await call(env, LIST, { session: member.session })).json();
+  const after = (await (await call(env, LIST, { session: member.session })).json()) as Listed;
   assert.deepEqual(Object.keys(after.templates), ["help"]);
   assert.equal((await call(env, ADMIN + "?board=help", { method: "DELETE", session: owner.session })).status, 200);
-  assert.deepEqual((await (await call(env, LIST, { session: member.session })).json()).templates, {});
+  assert.deepEqual(((await (await call(env, LIST, { session: member.session })).json()) as Listed).templates, {});
   assert.equal((await call(env, LIST, {})).status, 401, "signed out reads nothing");
 });
 
@@ -96,10 +97,10 @@ test("cleanTemplate / templateFor: blanks are none, caps match", () => {
   assert.equal(templateFor({ help: 5 }, "help"), "");
 });
 
-function composer(doc, { board = null, choices = null, body = "" } = {}) {
+function composer(doc: FakeDocument, { board = null, choices = null, body = "" }: { board?: string | null; choices?: string | null; body?: string } = {}) {
   const form = doc.createElement("form");
   if (board) form.dataset.board = board;
-  let select = null;
+  let select: FakeNode | null = null;
   if (choices) {
     select = doc.createElement("select");
     select.setAttribute("name", "board");
@@ -113,33 +114,38 @@ function composer(doc, { board = null, choices = null, body = "" } = {}) {
 }
 const TEMPLATES = { help: "what broke?", general: "hi all", showcase: "look!" };
 const request = async () => ({ templates: TEMPLATES });
+const attach = (form: FakeNode, field: FakeNode, doc: FakeDocument, options: BoardTemplateOptions) =>
+  attachBoardTemplates(toDom(form), toDom(field), toDom(doc), options);
+const attachOn = (form: FakeNode, field: FakeNode, doc: FakeDocument, options: BoardTemplateOptions) =>
+  attach(form, field, doc, options) ?? assert.fail("module on: expected hooks");
 
 test("composerBoard: locked board, then the select, then general", () => {
   const doc = makeFakeDocument();
-  assert.equal(composerBoard(composer(doc, { board: "help" }).form), "help");
-  assert.equal(composerBoard(composer(doc, { choices: "showcase" }).form), "showcase");
-  assert.equal(composerBoard(composer(doc).form), "general");
+  assert.equal(composerBoard(toDom(composer(doc, { board: "help" }).form)), "help");
+  assert.equal(composerBoard(toDom(composer(doc, { choices: "showcase" }).form)), "showcase");
+  assert.equal(composerBoard(toDom(composer(doc).form)), "general");
 });
 
 test("fills an empty composer on open and announces it; a draft or typed text wins", async () => {
   const doc = makeFakeDocument();
   const { form, field } = composer(doc, { board: "help" });
-  const hooked = attachBoardTemplates(form, field, doc, { request, enabled: true });
+  const hooked = attachOn(form, field, doc, { request, enabled: true });
   await hooked.ready;
   assert.equal(field.value, "what broke?");
   assert.equal(form.dataset.untouchedText, "what broke?");
-  assert.ok(form.querySelector("p.board-template-status").textContent, "screen readers hear it");
+  assert.ok(form.querySelector("p.board-template-status")?.textContent, "screen readers hear it");
   assert.equal(hooked.reset.hidden, false);
   const typed = composer(doc, { board: "help", body: "my own words" });
-  await attachBoardTemplates(typed.form, typed.field, doc, { request, enabled: true }).ready;
+  await attachOn(typed.form, typed.field, doc, { request, enabled: true }).ready;
   assert.equal(typed.field.value, "my own words");
-  assert.equal(attachBoardTemplates(form, field, doc, { request, enabled: false }), null, "module off: nothing");
+  assert.equal(attach(form, field, doc, { request, enabled: false }), null, "module off: nothing");
 });
 
 test("board switch swaps only untouched text; edits are never overwritten", async () => {
   const doc = makeFakeDocument();
-  const { form, field, select } = composer(doc, { choices: "help" });
-  await attachBoardTemplates(form, field, doc, { request, enabled: true }).ready;
+  const { form, field, select: picked } = composer(doc, { choices: "help" });
+  const select = picked ?? assert.fail("a composer with choices has a select");
+  await attachOn(form, field, doc, { request, enabled: true }).ready;
   assert.equal(field.value, "what broke?");
   select.value = "general";
   await select.fire("change");
@@ -159,7 +165,7 @@ test("reset puts the template back, asking first when the text changed", async (
   const asked = [];
   let answer = false;
   const { form, field } = composer(doc, { board: "help" });
-  const { ready, reset } = attachBoardTemplates(form, field, doc, {
+  const { ready, reset } = attachOn(form, field, doc, {
     request, enabled: true, confirm: (text) => { asked.push(text); return answer; },
   });
   await ready;
@@ -179,19 +185,25 @@ test("reset puts the template back, asking first when the text changed", async (
 test("a load failure leaves the composer alone", async () => {
   const doc = makeFakeDocument();
   const { form, field } = composer(doc, { board: "help" });
-  const { ready, reset } = attachBoardTemplates(form, field, doc, { request: async () => { throw new Error("down"); }, enabled: true });
+  const { ready, reset } = attachOn(form, field, doc, { request: async () => { throw new Error("down"); }, enabled: true });
   await ready;
   assert.equal(field.value, "");
   assert.equal(reset.hidden, true);
 });
 
 test("drafts: an untouched template is not saved as a draft, an edit is", async () => {
-  const saved = new Map();
-  const storage = { getItem: (k) => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, v), removeItem: (k) => saved.delete(k) };
+  const saved = new Map<string, string>();
+  const storage = {
+    length: 0,
+    key: () => null,
+    getItem: (k: string) => saved.get(k) ?? null,
+    setItem: (k: string, v: string) => { saved.set(k, v); },
+    removeItem: (k: string) => { saved.delete(k); },
+  };
   const doc = makeFakeDocument();
   const { form, field } = composer(doc, { board: "help" });
-  attachDraftAutosave(form, field, "draft:test", storage);
-  await attachBoardTemplates(form, field, doc, { request, enabled: true }).ready;
+  attachDraftAutosave(toDom(form), toDom(field), "draft:test", storage);
+  await attachOn(form, field, doc, { request, enabled: true }).ready;
   await field.fire("input");
   await new Promise((resolve) => setTimeout(resolve, 600));
   assert.equal([...saved.keys()].some((k) => String(saved.get(k)).includes("what broke?")), false);
@@ -203,19 +215,19 @@ test("drafts: an untouched template is not saved as a draft, an edit is", async 
 
 test("site settings panel: one box per board, saves through PUT", async () => {
   const doc = makeFakeDocument();
-  const calls = [];
-  const panel = createBoardTemplatesPanel(doc, async (path, options = {}) => {
+  const calls: unknown[][] = [];
+  const panel = createBoardTemplatesPanel(toDom(doc), async (path: string, options: { method?: string; body?: unknown } = {}) => {
     calls.push([path, options.method ?? "GET", options.body]);
-    if (options.method === "PUT") return { ok: true, template: options.body.template.trim() };
+    if (options.method === "PUT") return { ok: true, template: (options.body as { template: string }).template.trim() };
     return { templates: { help: "what broke?" } };
   });
   await panel.ready;
-  const boxes = Array.from(panel.querySelectorAll("textarea"));
+  const boxes = Array.from(asFake(panel).querySelectorAll("textarea"), asFake);
   assert.equal(boxes.length, 7);
-  const help = boxes.find((box) => box.id === "board-template-help");
+  const help = boxes.find((box) => box.id === "board-template-help") ?? assert.fail("help box");
   assert.equal(help.value, "what broke?");
   help.value = " new text ";
-  await help.parentNode.querySelector("button").fire("click");
+  await (help.parentNode?.querySelector("button") ?? assert.fail("save button")).fire("click");
   assert.deepEqual(calls.at(-1), ["/api/admin/board-templates?board=help", "PUT", { template: " new text " }]);
   assert.equal(help.value, "new text");
 });

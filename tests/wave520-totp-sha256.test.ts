@@ -18,15 +18,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // v5.20.0: opt-in SHA-256 TOTP. Existing members (no totp_algorithms row)
 // keep verifying with SHA-1 exactly as before; a member who opts in at setup
 // has the algorithm stored per member, and every verify path rides it.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
-import { makeEnv } from "./helpers/d1.ts";
-import { call, forgeSession, now, seedUser, sha256 } from "./helpers/seed.ts";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
+import { call, forgeSession, now, seedUser, sha256, type ForgedSession } from "./helpers/seed.ts";
 import {
   base32Encode, generateTotpSecret, normalizeTotpAlgorithm, otpauthUri, totpAt, verifyTotpCode,
 } from "../api/core/totp.ts";
@@ -34,7 +33,7 @@ import { issueTotpChallenge } from "../api/twofa.ts";
 
 const ROOT = new URL("../", import.meta.url);
 const PASSWORD = "correct horse battery";
-const ascii = (text) => new TextEncoder().encode(text);
+const ascii = (text: string) => new TextEncoder().encode(text);
 
 // ---- primitives: RFC 6238 Appendix B vectors ---------------------------------
 
@@ -49,7 +48,7 @@ test("RFC 6238 SHA-1 vectors are unchanged with the default algorithm", async ()
 });
 
 test("RFC 6238 SHA-256 vectors", async () => {
-  const vectors = [
+  const vectors: [number, string][] = [
     [59, "46119246"], [1111111109, "68084774"], [1111111111, "67062674"],
     [1234567890, "91819424"], [2000000000, "90698825"], [20000000000, "77737706"],
   ];
@@ -86,31 +85,33 @@ test("otpauthUri carries algorithm=SHA1 by default and SHA256 when chosen", () =
 
 // ---- routes -------------------------------------------------------------------
 
-async function member(env, name = "alice") {
+async function member(env: TestEnv, name = "alice") {
   const id = await seedUser(env.__sqlite, { username: name, password: PASSWORD });
   return { id, session: forgeSession(env.__sqlite, id) };
 }
 
-const post = (env, path, session, body) => call(env, path, { method: "POST", session, body });
-const algorithmRow = (env, id) =>
-  env.__sqlite.prepare("SELECT algorithm FROM totp_algorithms WHERE user_id = ?").get(id);
-const enabled = (env, id) =>
-  Number(env.__sqlite.prepare("SELECT totp_enabled AS e FROM users WHERE id = ?").get(id).e);
+type Member = Awaited<ReturnType<typeof member>>;
+type Setup = { secret: string; otpauth: string };
+const post = (env: TestEnv, path: string, session: ForgedSession, body: unknown) => call(env, path, { method: "POST", session, body });
+const algorithmRow = (env: TestEnv, id: number) =>
+  env.__sqlite.prepare("SELECT algorithm FROM totp_algorithms WHERE user_id = ?").get(id) as { algorithm: string } | undefined;
+const enabled = (env: TestEnv, id: number) =>
+  Number((env.__sqlite.prepare("SELECT totp_enabled AS e FROM users WHERE id = ?").get(id) as { e: number }).e);
 
-async function enroll(env, who, algorithm) {
+async function enroll(env: TestEnv, who: Member, algorithm?: string) {
   const body = algorithm ? { currentPassword: PASSWORD, algorithm } : { currentPassword: PASSWORD };
-  const setup = await (await post(env, "/api/me/totp/setup", who.session, body)).json();
+  const setup = (await (await post(env, "/api/me/totp/setup", who.session, body)).json()) as Setup;
   return setup;
 }
 
 // The pre-v5.20 enrollment shape: secret on users, NO totp_algorithms row.
-function seedLegacyEnrollment(env, id) {
+function seedLegacyEnrollment(env: TestEnv, id: number) {
   const secret = generateTotpSecret();
   env.__sqlite.prepare("UPDATE users SET totp_secret = ?, totp_enabled = 1 WHERE id = ?").run(secret, id);
   return secret;
 }
 
-async function loginStep(env, userId, code) {
+async function loginStep(env: TestEnv, userId: number, code: string) {
   const guestToken = "g".repeat(44);
   env.__sqlite.prepare(
     "INSERT OR IGNORE INTO sessions (token_hash, user_id, csrf_token, created_at, expires_at) VALUES (?, NULL, ?, ?, ?)",
@@ -147,7 +148,7 @@ test("SHA-256 enrollment: URI says SHA256; a SHA-1 code fails setup safely, a SH
   const ok = await post(env, "/api/me/totp/confirm", alice.session, { code: sha256Code });
   assert.equal(ok.status, 200);
   assert.equal(enabled(env, alice.id), 1);
-  assert.equal(algorithmRow(env, alice.id).algorithm, "SHA256");
+  assert.equal(algorithmRow(env, alice.id)?.algorithm, "SHA256");
 });
 
 test("re-running setup with the default after a SHA-256 draft goes back to SHA-1", async () => {
@@ -226,11 +227,11 @@ test("setup cannot change the algorithm of a member whose 2FA is already on", as
 
 test("the algorithm row is wiped with the account: users FK with ON DELETE CASCADE", () => {
   const env = makeEnv();
-  const fks = env.__sqlite.prepare("PRAGMA foreign_key_list(totp_algorithms)").all();
+  const fks = env.__sqlite.prepare("PRAGMA foreign_key_list(totp_algorithms)").all() as { table: string; from: string; on_delete: string }[];
   assert.equal(fks.length, 1);
-  assert.equal(fks[0].table, "users");
-  assert.equal(fks[0].from, "user_id");
-  assert.equal(fks[0].on_delete, "CASCADE");
+  assert.equal(fks[0]?.table, "users");
+  assert.equal(fks[0]?.from, "user_id");
+  assert.equal(fks[0]?.on_delete, "CASCADE");
 });
 
 test("account deletion through /api/me/delete takes the algorithm row with it", async () => {
@@ -238,7 +239,7 @@ test("account deletion through /api/me/delete takes the algorithm row with it", 
   const alice = await member(env);
   const setup = await enroll(env, alice, "SHA256");
   await post(env, "/api/me/totp/confirm", alice.session, { code: await totpAt(setup.secret, now(), 6, "SHA256") });
-  assert.equal(algorithmRow(env, alice.id).algorithm, "SHA256");
+  assert.equal(algorithmRow(env, alice.id)?.algorithm, "SHA256");
   const res = await post(env, "/api/me/delete", alice.session, {});
   assert.equal(res.status, 200);
   assert.equal(algorithmRow(env, alice.id), undefined);
@@ -254,7 +255,7 @@ test("data export names the algorithm, never the secret", async () => {
   assert.equal(data.settings.twoFactorAlgorithm, "SHA256");
   assert.ok(!text.includes(setup.secret));
   const bob = await member(env, "bob");
-  const bobData = await (await call(env, "/api/me/export", { session: bob.session })).json();
+  const bobData = (await (await call(env, "/api/me/export", { session: bob.session })).json()) as { settings: { twoFactorAlgorithm: string | null } };
   assert.equal(bobData.settings.twoFactorAlgorithm, null);
 });
 

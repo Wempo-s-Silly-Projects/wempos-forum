@@ -18,34 +18,42 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // User summary (Discourse-parity D6, module user-summary): counts and lists
 // are the profile's public face for everyone, the gates close it for blocks,
 // hidden profiles and bans, and the browser section paints and links.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makeEnv } from "./helpers/d1.ts";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedBan, seedPost, seedUser } from "./helpers/seed.ts";
-import { makeFakeDocument } from "./helpers/fake-dom.ts";
+import { asFake, makeFakeDocument, toDom } from "./helpers/fake-dom.ts";
 import { SUMMARY_TOP_LIMIT } from "../api/user-summary.ts";
 import { createUserSummary, itemPath, renderUserSummary } from "#client/user-summary.js";
 
 let counter = 0;
-async function person(env, role = "member") {
+async function person(env: TestEnv, role = "member") {
   counter += 1;
   const username = "us" + role.slice(0, 3) + counter;
   const id = await seedUser(env.__sqlite, { username, role });
   return { id, username, session: forgeSession(env.__sqlite, id) };
 }
+type Person = Awaited<ReturnType<typeof person>>;
+type Item = { id: number; rootId: number; likes: number };
+type Summary = {
+  available: boolean;
+  stats: { posts: number; replies: number; likesReceived: number; likesGiven: number };
+  topPosts: Item[];
+  topReplies: Item[];
+  topBoards: { board: string; count: number }[];
+};
 const ROUTE = "/api/user-summary/";
-const read = (env, who, name) => call(env, ROUTE + encodeURIComponent(name), who ? { session: who.session } : {});
-const summary = async (env, who, name) => {
+const read = (env: TestEnv, who: Person | null, name: string) => call(env, ROUTE + encodeURIComponent(name), who ? { session: who.session } : {});
+const summary = async (env: TestEnv, who: Person | null, name: string) => {
   const res = await read(env, who, name);
   assert.equal(res.status, 200);
-  return res.json();
+  return (await res.json()) as Summary;
 };
-const setting = (env, admin, key, value) => call(env, "/api/admin/settings", { method: "PUT", session: admin.session, body: { key, value } });
-const like = (db, userId, postId) =>
+const setting = (env: TestEnv, admin: Person, key: string, value: unknown) => call(env, "/api/admin/settings", { method: "PUT", session: admin.session, body: { key, value } });
+const like = (db: TestEnv["__sqlite"], userId: number, postId: number) =>
   db.prepare("INSERT INTO reactions (post_id, user_id, value, created_at) VALUES (?, ?, 'like', 1)").run(postId, userId);
 
 async function setup({ on = true } = {}) {
@@ -115,8 +123,8 @@ test("a block pair, a hidden profile or a ban closes the summary", async () => {
   assert.equal((await call(env, ROUTE + ann.username, { method: "POST", session: ann.session })).status, 405);
 });
 
-const docWith = (on) => makeFakeDocument({
-  querySelector: (selector) => (selector === 'meta[name="site-modules-on"]' && on ? { getAttribute: () => "other, user-summary" } : null),
+const docWith = (on: boolean) => makeFakeDocument({
+  querySelector: (selector: string) => (selector === 'meta[name="site-modules-on"]' && on ? { getAttribute: () => "other, user-summary" } : null),
 });
 const sample = {
   available: true, id: 1, username: "ann",
@@ -133,32 +141,32 @@ test("client: links go to the post, or the reply's anchor in its post", () => {
 
 test("client: the section paints stats, lists and boards with text only", () => {
   const doc = docWith(true);
-  const section = createUserSummary(doc, sample, "en");
+  const section = asFake(createUserSummary(toDom(doc), sample, "en"));
   assert.deepEqual(Array.from(section.querySelectorAll(".user-summary-stat-value"), (node) => node.textContent), ["3", "2", "9", "4"]);
-  const links = Array.from(section.querySelectorAll(".user-summary-link"));
+  const links = Array.from(section.querySelectorAll(".user-summary-link"), asFake);
   assert.deepEqual(links.map((link) => link.href), ["/posts/5", "/posts/7#reply-9", "/c/help"]);
-  assert.equal(links[0].textContent.includes("secret"), false, "spoilers stay masked");
-  const empty = createUserSummary(doc, { ...sample, topPosts: [], topReplies: [], topBoards: [] }, "en");
+  assert.equal(String(links[0]?.textContent).includes("secret"), false, "spoilers stay masked");
+  const empty = asFake(createUserSummary(toDom(doc), { ...sample, topPosts: [], topReplies: [], topBoards: [] }, "en"));
   assert.equal(empty.querySelectorAll(".empty-state").length, 3);
 });
 
 test("client: render keeps its slot, fills it, and leaves nothing when closed, failed or off", async () => {
   const doc = docWith(true);
   const container = doc.createElement("main");
-  const calls = [];
-  const section = await renderUserSummary(container, { username: "ann b" }, doc, { request: async (path) => { calls.push(path); return sample; } });
+  const calls: string[] = [];
+  const section = await renderUserSummary(toDom(container), { username: "ann b" }, toDom(doc), { request: async (path: string) => { calls.push(path); return sample; } });
   assert.deepEqual(calls, ["/api/user-summary/ann%20b"]);
-  assert.equal(container.querySelector(".user-summary"), section);
+  assert.equal(container.querySelector(".user-summary"), asFake(section));
   assert.equal(container.querySelector(".user-summary-slot"), null);
   for (const request of [async () => ({ available: false }), async () => { throw new Error("nope"); }]) {
     const box = doc.createElement("main");
-    assert.equal(await renderUserSummary(box, { username: "ann" }, doc, { request }), null);
+    assert.equal(await renderUserSummary(toDom(box), { username: "ann" }, toDom(doc), { request }), null);
     assert.equal(box.children.length, 0);
   }
   const stale = doc.createElement("main");
-  assert.equal(await renderUserSummary(stale, { username: "ann" }, doc, { request: async () => sample, isCurrent: () => false }), null);
+  assert.equal(await renderUserSummary(toDom(stale), { username: "ann" }, toDom(doc), { request: async () => sample, isCurrent: () => false }), null);
   assert.equal(stale.children.length, 0);
   let asked = false;
-  assert.equal(await renderUserSummary(doc.createElement("main"), { username: "ann" }, docWith(false), { request: async () => { asked = true; } }), null);
+  assert.equal(await renderUserSummary(toDom(doc.createElement("main")), { username: "ann" }, toDom(docWith(false)), { request: async () => { asked = true; } }), null);
   assert.equal(asked, false);
 });
