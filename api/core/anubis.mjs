@@ -105,6 +105,14 @@ async function signingSeedHex(env) {
   return [...new Uint8Array(bits)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
+function adminHost(env) {
+  try {
+    return env.ADMIN_ORIGIN ? new URL(String(env.ADMIN_ORIGIN)).host : "";
+  } catch {
+    return "";
+  }
+}
+
 function siteHost(env) {
   try {
     return new URL(String(env.SITE_ORIGIN)).host;
@@ -157,8 +165,10 @@ export async function anubisEnv(env) {
   const out = { JWT_RESTRICTION_HEADER: "User-Agent" };
   const seed = await signingSeedHex(env);
   if (seed) out.ED25519_PRIVATE_KEY_HEX = seed;
-  const host = siteHost(env);
-  if (host) out.REDIRECT_DOMAINS = host;
+  // The admin panel's host (api/admin-host.mjs) is this forum too, so a
+  // challenge solved there may send the browser back there.
+  const hosts = [siteHost(env), adminHost(env)].filter(Boolean);
+  if (hosts.length) out.REDIRECT_DOMAINS = hosts.join(",");
   return out;
 }
 

@@ -10,6 +10,8 @@ workers_dev = true
 # --env goes to production, so only the release build may run one.
 routes = [
   { pattern = "wempos-forum.com", custom_domain = true },
+  # The admin panel's own host (owner, 2026-12-17); see api/admin-host.mjs.
+  { pattern = "admin.wempos-forum.com", custom_domain = true },
 ]
 # Workers Logs (free plan, 500 MB/day shared per account; ChatGPT + owner-delegated
 # pick 2026-12-17). Logs must stay structured and never carry secrets, PII or
@@ -40,6 +42,8 @@ mode = "smart"
 
 [vars]
 SITE_ORIGIN = "https://wempos-forum.com"
+# The admin panel lives here (api/admin-host.mjs); the forum links to it.
+ADMIN_ORIGIN = "https://admin.wempos-forum.com"
 
 CAPTCHA = "anubis"
 
@@ -215,10 +219,15 @@ service = "accounts"
 name = "wempos-forum-beta"
 routes = [
   { pattern = "beta.wempos-forum.com", custom_domain = true },
+  # Beta's admin panel host. A Custom Domain gets its own certificate, so the
+  # second-level name works on the Free plan:
+  # https://developers.cloudflare.com/workers/configuration/routing/custom-domains/
+  { pattern = "admin.beta.wempos-forum.com", custom_domain = true },
 ]
 
 [env.beta.vars]
 SITE_ORIGIN = "https://beta.wempos-forum.com"
+ADMIN_ORIGIN = "https://admin.beta.wempos-forum.com"
 
 CAPTCHA = "anubis"
 
