@@ -545,6 +545,12 @@ async function handlePasswordChangeRoute(request, env, url, path, method) {
         "DELETE FROM sessions WHERE user_id = ? AND token_hash != ? AND EXISTS (" +
           "SELECT 1 FROM users WHERE id = ? AND password_salt = ? AND password_hash = ?)",
       ).bind(session.user.id, session.tokenHash, session.user.id, password.salt, password.hash),
+      // Passkeys sign in on their own, so one an intruder added must not
+      // outlive the new password either (security audit 2026-12-17).
+      db.prepare(
+        "DELETE FROM passkeys WHERE user_id = ? AND EXISTS (" +
+          "SELECT 1 FROM users WHERE id = ? AND password_salt = ? AND password_hash = ?)",
+      ).bind(session.user.id, session.user.id, password.salt, password.hash),
     ]);
     requireMutationApplied(results[0]);
     return json({ ok: true });

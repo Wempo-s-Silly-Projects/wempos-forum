@@ -84,6 +84,13 @@ export function renderPasskeySettings(container) {
       id: "passkey-add-password", name: "currentPassword", label: t("twofa.currentPassword"),
       type: "password", maxLength: 128, required: true, autoComplete: "current-password",
     }),
+    // Members with 2FA on also give a code (the server refuses without one).
+    ...(state.currentUser?.totpEnabled
+      ? [createInput(document, {
+        id: "passkey-add-code", name: "code", label: t("twofa.codeOrBackup"),
+        maxLength: 16, minLength: 6, required: true, autoComplete: "one-time-code",
+      })]
+      : []),
     createInput(document, {
       id: "passkey-add-name", name: "name", label: t("security.passkeyName"), maxLength: 64,
     }),
@@ -95,7 +102,10 @@ export function renderPasskeySettings(container) {
 async function submitPasskeyAdd(form, text) {
   const options = await api("/api/me/passkeys/options", {
     method: "POST",
-    body: { currentPassword: text("currentPassword") },
+    body: {
+      currentPassword: text("currentPassword"),
+      ...(state.currentUser?.totpEnabled ? { code: text("code") } : {}),
+    },
   });
   const { startRegistration } = await loadWebAuthn();
   const response = await startRegistration({ optionsJSON: options });

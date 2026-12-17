@@ -54,7 +54,7 @@ const BACKUP_CODE_PATTERN = /^[A-Za-z0-9_-]{8}$/;
 // One answer shape for every code prompt: a 6-digit input rides the TOTP path,
 // an 8-char base64url input rides the backup burn, anything else is simply
 // wrong. Trimmed here so a stray space can't fail an honest paste.
-function codeAnswer(value) {
+export function codeAnswer(value) {
   return typeof value === "string" && value.length <= 128 ? value.trim() : "";
 }
 
@@ -64,7 +64,7 @@ function codeAnswer(value) {
 // AND used_at IS NULL — and 1 changed row is the only accept. Each shape's
 // failure is the same boolean false, so a wrong code can never reveal which
 // family a real code would have belonged to.
-async function verifyCodeAnswer(db, userId, secret, code, algorithm) {
+export async function verifyCodeAnswer(db, userId, secret, code, algorithm) {
   if (isSixDigitCode(code)) {
     const step = await totpMatchStep(secret, code, nowSeconds(), normalizeTotpAlgorithm(algorithm));
     return step !== null && claimTotpStep(db, userId, step);

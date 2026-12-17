@@ -61,9 +61,12 @@ export async function handleAccountSecurityRoutes(request, env, url, path, metho
   if (path === "/api/me/sessions/sign-out-others" && method === "POST") {
     const session = await requireUser(request, env);
     await rateLimit(request, env, "write", String(session.user.id));
-    const result = await db.prepare(
-      "DELETE FROM sessions WHERE user_id = ? AND token_hash != ?",
-    ).bind(session.user.id, session.tokenHash).run();
+    // Passkeys go too: a passkey signs in on its own, so one an intruder
+    // added would otherwise undo the clean-up (security audit 2026-12-17).
+    const [result] = await db.batch([
+      db.prepare("DELETE FROM sessions WHERE user_id = ? AND token_hash != ?").bind(session.user.id, session.tokenHash),
+      db.prepare("DELETE FROM passkeys WHERE user_id = ?").bind(session.user.id),
+    ]);
     return json({ signedOut: Number(result.meta?.changes) || 0 }, 200, NO_STORE);
   }
 

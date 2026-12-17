@@ -46,6 +46,7 @@ import { assertNetworkNotBanned, createSession, requireCsrf, requireSignedInRead
 import { nowSeconds, sha256Hex } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
 import { verifyPassword } from "./core/passwords.ts";
+import { codeAnswer, verifyCodeAnswer } from "./twofa.ts";
 import { assertMaintenanceLoginAllowed } from "./core/maintenance-state.ts";
 import { publicUser, userByUsernameKey } from "./core/shapers.ts";
 import { siteName } from "./branding.ts";
@@ -133,10 +134,25 @@ async function registrationOptions(request, env, url) {
   if (currentPassword.length < 1 || currentPassword.length > 128) {
     throw new HttpError(400, "enter your current password to add a passkey.");
   }
-  const row = await db.prepare("SELECT password_salt, password_hash FROM users WHERE id = ? LIMIT 1")
-    .bind(session.user.id).first();
+  const row = await db.prepare(
+    "SELECT u.password_salt, u.password_hash, u.totp_enabled, u.totp_secret, a.algorithm FROM users u " +
+      "LEFT JOIN totp_algorithms a ON a.user_id = u.id WHERE u.id = ? LIMIT 1",
+  ).bind(session.user.id).first();
   if (!row || !(await verifyPassword(currentPassword, row.password_salt, row.password_hash, env.PASSWORD_PEPPER))) {
     throw new HttpError(401, "your current password isn't right.");
+  }
+  // A passkey signs in on its own, so adding one must clear the same bar as
+  // turning 2FA off: a member with 2FA on also proves the second factor
+  // (authenticator code or an unburned backup code), as backup-code
+  // generation does.
+  if (Number(row.totp_enabled) === 1 && row.totp_secret) {
+    const code = codeAnswer(body.code);
+    if (!code) {
+      throw new HttpError(400, "type the 6-digit code from your authenticator app, or a backup code.");
+    }
+    if (!(await verifyCodeAnswer(db, session.user.id, row.totp_secret, code, row.algorithm))) {
+      throw new HttpError(401, "that code isn't right, so nothing was changed.");
+    }
   }
   const existing = (await db.prepare("SELECT credential_id, transports FROM passkeys WHERE user_id = ?")
     .bind(session.user.id).all()).results ?? [];

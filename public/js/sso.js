@@ -117,6 +117,9 @@ export const SSO_REDEEM_TIMEOUT_MS = 15_000;
 //      own §13 gate answering on the redeem: that member gets the ban
 //      screen (reason + expiry + appeal form), not another Accounts
 //      redirect, or a banned member would ping-pong forever.
+// history.state key for a redeem's pending TOTP challenge (see below).
+export const SSO_TOTP_CHALLENGE_KEY = "ssoTotpChallenge";
+
 export async function redeemReturnTicket(win, api, { onBanned, onRefused, setCsrfToken } = {}) {
   const ticket = ssoTicketFromSearch(win.location.search);
   clearTicketParam(win);
@@ -138,11 +141,18 @@ export async function redeemReturnTicket(win, api, { onBanned, onRefused, setCsr
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), SSO_REDEEM_TIMEOUT_MS);
   try {
-    await api("/api/auth/sso/redeem", {
+    const result = await api("/api/auth/sso/redeem", {
       method: "POST",
       body: { wt: ticket },
       signal: controller.signal,
     });
+    // 2FA members get a TOTP challenge instead of a session: hand it to the
+    // /signin page in this history entry's state (never stored) and let the
+    // router show the code step there.
+    if (result && result.totpRequired === true && typeof result.challenge === "string") {
+      win.history.replaceState({ [SSO_TOTP_CHALLENGE_KEY]: result.challenge }, "", FORUM_SIGN_IN_PATH);
+      return false;
+    }
     // Session minted on the forum (cookie set); boot mounts and the router's
     // first render reads the new session. Nothing else to do here.
     return false;

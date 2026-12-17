@@ -258,3 +258,39 @@ test("client: vendored @simplewebauthn/browser drives the ceremonies; sign-in bu
   assert.match(client, /startAuthentication\(/);
   assert.match(read("public/js/routes/feed.js"), /renderPasskeySettings\(/);
 });
+
+test("a 2FA member must also give a TOTP or backup code to add a passkey", async () => {
+  const { generateTotpSecret, totpAt } = await import("../api/core/totp.mjs");
+  const env = makeEnv();
+  const alice = await member(env);
+  const secret = generateTotpSecret();
+  env.__sqlite.prepare("UPDATE users SET totp_secret = ?, totp_enabled = 1 WHERE id = ?").run(secret, alice.id);
+  assert.equal((await post(env, "/api/me/passkeys/options", alice.session, { currentPassword: PASSWORD })).status, 400);
+  const code = await totpAt(secret, now());
+  const wrong = String((Number(code) + 500000) % 1000000).padStart(6, "0");
+  assert.equal((await post(env, "/api/me/passkeys/options", alice.session, { currentPassword: PASSWORD, code: wrong })).status, 401);
+  const ok = await post(env, "/api/me/passkeys/options", alice.session, { currentPassword: PASSWORD, code });
+  assert.equal(ok.status, 200, await ok.clone().text());
+});
+
+test("a password change and signing out other devices drop the member's passkeys", async () => {
+  const env = makeEnv();
+  const alice = await member(env);
+  const bob = await member(env, "bob");
+  const addPasskey = (id, cred) => env.__sqlite.prepare(
+    "INSERT INTO passkeys (user_id, credential_id, public_key, name, created_at) VALUES (?, ?, 'pk', 'n', 1)",
+  ).run(id, cred);
+  const passkeys = (id) => env.__sqlite.prepare("SELECT COUNT(*) AS n FROM passkeys WHERE user_id = ?").get(id).n;
+  addPasskey(alice.id, "a1");
+  addPasskey(bob.id, "b1");
+  const changed = await call(env, "/api/me/password", {
+    method: "PATCH", session: alice.session,
+    body: { currentPassword: PASSWORD, newPassword: "a brand new long password 42" },
+  });
+  assert.equal(changed.status, 200, await changed.clone().text());
+  assert.equal(passkeys(alice.id), 0);
+  assert.equal(passkeys(bob.id), 1);
+  addPasskey(bob.id, "b2");
+  assert.equal((await post(env, "/api/me/sessions/sign-out-others", bob.session, {})).status, 200);
+  assert.equal(passkeys(bob.id), 0);
+});

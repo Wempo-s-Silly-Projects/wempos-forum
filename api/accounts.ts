@@ -33,6 +33,7 @@ import { assertMaintenanceLoginAllowed } from "./core/maintenance-state.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
 import { publicUser, userById } from "./core/shapers.ts";
+import { issueTotpChallenge } from "./twofa.ts";
 import { relayWorkerName } from "./core/site.ts";
 
 // Anchored both ends (the unanchored-regex advisory lesson): the code is
@@ -134,6 +135,18 @@ export async function handleAccountsRoutes(request, env, url, path, method) {
         // Moderation v4: the case behind the ban, so the ban screen can name it.
         caseId: activeBan.case_public_id || null,
       });
+    }
+
+    // Two-factor, exactly as the login route does it: a member with 2FA on
+    // gets the single-use TOTP challenge and no cookie, and POST
+    // /api/auth/totp finishes sign-in. Wempo Accounts signs in against the
+    // same users row but never checks the forum's TOTP, so the redeem must.
+    const hasTotp = await env.FORUM_DB.prepare(
+      "SELECT 1 FROM users WHERE id = ? AND totp_enabled = 1 AND totp_secret IS NOT NULL LIMIT 1",
+    ).bind(Number(user.id)).first();
+    if (hasTotp) {
+      const challenge = await issueTotpChallenge(env.FORUM_DB, Number(user.id));
+      return json({ totpRequired: true, challenge }, 200);
     }
 
     // The forum's OWN session: same createSession call the login route makes —

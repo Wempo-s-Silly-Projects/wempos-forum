@@ -118,6 +118,10 @@ export async function handleRelayRoutes(request, env, url, path, method) {
       env.FORUM_DB.prepare(
         "DELETE FROM sessions WHERE user_id = (SELECT id FROM users WHERE username_key = ?)",
       ).bind(usernameKey),
+      // ...and every passkey: a passkey signs in on its own.
+      env.FORUM_DB.prepare(
+        "DELETE FROM passkeys WHERE user_id = (SELECT id FROM users WHERE username_key = ?)",
+      ).bind(usernameKey),
     ]);
 
     if (Number(result?.meta?.changes) !== 1) {
@@ -154,9 +158,12 @@ export async function handleRelayRoutes(request, env, url, path, method) {
     // ALWAYS user_id-scoped — the WHERE clause is the whole safety story:
     // guest-shaped sessions carry user_id NULL and `= ?` never matches NULL,
     // so they are untouched by construction (session.mjs's guest discipline).
-    const result = await env.FORUM_DB.prepare(
-      "DELETE FROM sessions WHERE user_id = ?",
-    ).bind(userId).run();
+    // Sign out everywhere also drops passkeys: one an intruder added would
+    // otherwise sign straight back in (security audit 2026-12-17).
+    const [result] = await env.FORUM_DB.batch([
+      env.FORUM_DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(userId),
+      env.FORUM_DB.prepare("DELETE FROM passkeys WHERE user_id = ?").bind(userId),
+    ]);
 
     // Zero rows is the same answer shape as any other count ({ revoked: 0 }):
     // no existence oracle for an unknown/expunged user (the password-verify

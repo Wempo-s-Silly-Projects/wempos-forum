@@ -29,7 +29,7 @@ import { api, setCsrfToken } from "../api.js";
 import { createPanel, element, main, setMessage } from "../dom.js";
 import { state } from "../state.js";
 import { t } from "../i18n.js";
-import { FORUM_SIGN_IN_PATH, wempoAccountsSignInUrl } from "../sso.js";
+import { FORUM_SIGN_IN_PATH, SSO_TOTP_CHALLENGE_KEY, wempoAccountsSignInUrl } from "../sso.js";
 import { passkeySignInButton } from "../passkeys.js";
 import { attachStrengthMeter } from "../password-strength.js";
 import { siteSetting } from "../site-settings.js";
@@ -132,6 +132,17 @@ function employeeLink() {
 function renderSignInRoute(context) {
   if (context.session.user) {
     state.router.navigate("/", { replace: true });
+    return;
+  }
+  // A Wempo Accounts sign-in for a 2FA member lands here with a challenge
+  // (sso.js): show only the code step, and read the challenge once.
+  const ssoChallenge = history.state && typeof history.state[SSO_TOTP_CHALLENGE_KEY] === "string"
+    ? history.state[SSO_TOTP_CHALLENGE_KEY]
+    : "";
+  if (ssoChallenge) {
+    history.replaceState({}, "", location.pathname);
+    pendingChallenge = ssoChallenge;
+    main.append(totpPanel());
     return;
   }
   pendingChallenge = "";

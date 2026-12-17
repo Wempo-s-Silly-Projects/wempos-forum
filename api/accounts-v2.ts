@@ -90,6 +90,11 @@ export async function handleAccountsV2Routes(request, env, url, path, method) {
         "DELETE FROM sessions WHERE user_id = ? AND token_hash != ? AND EXISTS (" +
           "SELECT 1 FROM users WHERE id = ? AND password_salt = ? AND password_hash = ?)",
       ).bind(session.user.id, session.tokenHash, session.user.id, password.salt, password.hash),
+      // A new password also drops passkeys (an intruder's could outlive it).
+      db.prepare(
+        "DELETE FROM passkeys WHERE user_id = ? AND EXISTS (" +
+          "SELECT 1 FROM users WHERE id = ? AND password_salt = ? AND password_hash = ?)",
+      ).bind(session.user.id, session.user.id, password.salt, password.hash),
     ]);
     // Nothing written: either the other upgrade won (settle quietly, same
     // as the already-upgraded answer above) or a ban landed (the shared 403).
