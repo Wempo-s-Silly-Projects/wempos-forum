@@ -18,27 +18,53 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Link preview cards (batch L item 3, client): a paragraph that is nothing
 // but one external https link gets a small "Show link preview" button. Only
 // a click asks the forum (GET /api/link-preview, members only); the forum
 // fetches the page, so the linked site never sees the reader. The card is
 // text only — title, description, site — and never shows a third-party
 // image. A refused or failed preview says so quietly.
-import { api } from "./api.ts";
+import { api, fieldOf } from "./api.ts";
 import { t } from "./i18n.ts";
 import { siteModuleOn } from "./site-modules.ts";
 
 const PREVIEW_PATH = "/api/link-preview?url=";
 const LINK_REL = "noopener noreferrer nofollow ugc"; // i18n-ignore
 
+export interface LinkPreview {
+  url: string;
+  title: string;
+  description?: string;
+  siteName?: string;
+  host: string;
+}
+
+type PreviewRequest = (path: string) => Promise<unknown>;
+
+// The preview from a GET /api/link-preview reply, or null when it was
+// refused or came back without a title.
+function previewFrom(result: unknown): LinkPreview | null {
+  if (!fieldOf(result, "ok")) return null;
+  const preview = fieldOf(result, "preview");
+  const title = fieldOf(preview, "title");
+  if (!title) return null;
+  const text = (key: string): string => {
+    const value = fieldOf(preview, key);
+    return value == null ? "" : String(value);
+  };
+  return { url: text("url"), title: String(title), description: text("description"), siteName: text("siteName"), host: text("host") };
+}
+
 // The anchor when `paragraph` is exactly one external https link (its text
 // is the whole paragraph), else null.
-export function standaloneLink(paragraph, currentHost = globalThis.location?.host ?? "") {
+export function standaloneLink(
+  paragraph: Element | null | undefined,
+  currentHost: string = globalThis.location?.host ?? "",
+): Element | null {
   const elements = Array.from(paragraph?.children ?? []);
-  if (elements.length !== 1 || elements[0].tagName !== "A") return null;
-  const anchor = elements[0];
-  if (String(paragraph.textContent ?? "").trim() !== String(anchor.textContent ?? "").trim()) return null;
+  const [anchor] = elements;
+  if (elements.length !== 1 || anchor?.tagName !== "A") return null;
+  if (String(paragraph?.textContent ?? "").trim() !== String(anchor.textContent ?? "").trim()) return null;
   const href = anchor.getAttribute?.("href") ?? "";
   if (!/^https:\/\//i.test(href)) return null;
   try {
@@ -48,14 +74,19 @@ export function standaloneLink(paragraph, currentHost = globalThis.location?.hos
   }
 }
 
-function element(document, tag, className, text) {
+function element<K extends keyof HTMLElementTagNameMap>(
+  document: Document,
+  tag: K,
+  className: string,
+  text?: string,
+): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
   node.className = className;
   if (text !== undefined) node.textContent = text;
   return node;
 }
 
-export function createPreviewCard(document, preview) {
+export function createPreviewCard(document: Document, preview: LinkPreview): HTMLElement {
   const card = element(document, "aside", "link-preview-card");
   card.setAttribute("aria-label", t("safety.previewLabel"));
   const link = element(document, "a", "link-preview-title", preview.title);
@@ -68,14 +99,15 @@ export function createPreviewCard(document, preview) {
   return card;
 }
 
-function previewButton(document, href, request) {
+function previewButton(document: Document, href: string, request: PreviewRequest): HTMLButtonElement {
   const button = element(document, "button", "link-preview-show", t("safety.previewShow"));
   button.type = "button";
   button.addEventListener("click", async () => {
     button.disabled = true;
     const result = await request(PREVIEW_PATH + encodeURIComponent(href)).catch(() => null);
-    const replacement = result?.ok && result.preview?.title
-      ? createPreviewCard(document, result.preview)
+    const preview = previewFrom(result);
+    const replacement = preview
+      ? createPreviewCard(document, preview)
       : element(document, "p", "link-preview-unavailable muted", t("safety.previewUnavailable"));
     button.replaceWith?.(replacement);
     if (!replacement.parentNode && button.parentNode) {
@@ -89,18 +121,22 @@ function previewButton(document, href, request) {
 // Adds a button after each standalone-link paragraph directly inside
 // `article`; returns how many it added. Nothing is fetched here. None while
 // the owner has the "link-previews" module off (docs/modules.md).
-export function addPreviewButtons(document, article, { request = api, currentHost } = {}) {
+export function addPreviewButtons(
+  document: Document,
+  article: Element | null | undefined,
+  { request = api, currentHost }: { request?: PreviewRequest; currentHost?: string } = {},
+): number {
   if (!siteModuleOn("link-previews")) return 0;
   let count = 0;
   for (const paragraph of Array.from(article?.children ?? [])) {
     if (paragraph.tagName !== "P") continue;
     const anchor = standaloneLink(paragraph, currentHost);
     if (!anchor) continue;
-    const button = previewButton(document, anchor.getAttribute("href"), request);
+    const button = previewButton(document, anchor.getAttribute("href") ?? "", request);
     if (paragraph.nextSibling !== undefined && paragraph.parentNode?.insertBefore) {
       paragraph.parentNode.insertBefore(button, paragraph.nextSibling ?? null);
     } else {
-      article.append(button);
+      article?.append(button);
     }
     count += 1;
   }

@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Desk staff tools (v5.43, api/staff-tools.mjs): the report card's claim
 // control and the staff notes shown inside the member peek. Builders only
 // (createElement/textContent) — note bodies are never parsed as HTML. The
@@ -27,7 +26,20 @@ import { currentLocale, t } from "../i18n.ts";
 
 export const MEMBER_NOTE_MAX = 500;
 
-const positiveId = (value) => {
+export interface ClaimReport {
+  id: unknown;
+  claiming?: string | undefined;
+  claim?: { username?: string | null | undefined } | null | undefined;
+}
+
+export interface MemberNote {
+  id: unknown;
+  body: string;
+  createdAt: string | number;
+  author?: { username?: string | null | undefined } | null | undefined;
+}
+
+const positiveId = (value: unknown): number => {
   const id = Number(value);
   if (typeof value === "string" ? !/^[1-9][0-9]{0,14}$/.test(value) : !Number.isSafeInteger(id) || id < 1) {
     throw new RangeError("bad id");
@@ -35,19 +47,29 @@ const positiveId = (value) => {
   return id;
 };
 
-export const memberNotesPath = (memberId, noteId) => {
+export const memberNotesPath = (memberId: unknown, noteId?: unknown): string => {
   const base = `/api/admin/members/${positiveId(memberId)}/notes`;
   return noteId === undefined ? base : `${base}/${positiveId(noteId)}`;
 };
 
-const text = (document, tag, className, value) => {
+const text = <K extends keyof HTMLElementTagNameMap>(
+  document: Document,
+  tag: K,
+  className: string,
+  value: string,
+): HTMLElementTagNameMap[K] => {
   const node = document.createElement(tag);
   if (className) node.className = className;
   node.textContent = value;
   return node;
 };
 
-const actionButton = (document, action, label, data) => {
+const actionButton = (
+  document: Document,
+  action: string,
+  label: string,
+  data: Readonly<Record<string, string>>,
+): HTMLButtonElement => {
   const button = text(document, "button", "button button-quiet", label);
   button.type = "button";
   button.dataset.action = action;
@@ -58,7 +80,7 @@ const actionButton = (document, action, label, data) => {
 // Claim / Release: any staff member may release anyone's claim.
 // reviewable_claiming (F8): "disabled" shows no buttons unless an old
 // claim needs releasing; "required" adds a hint that a claim comes first.
-export function createClaimControl(document, report) {
+export function createClaimControl(document: Document, report: ClaimReport): HTMLDivElement {
   const wrap = document.createElement("div");
   wrap.className = "report-claim";
   const reportId = String(report.id);
@@ -75,7 +97,7 @@ export function createClaimControl(document, report) {
   return wrap;
 }
 
-function noteItem(document, memberId, note) {
+function noteItem(document: Document, memberId: unknown, note: MemberNote): HTMLLIElement {
   const item = document.createElement("li");
   item.className = "member-note";
   item.append(text(document, "p", "member-note-body", note.body));
@@ -90,7 +112,7 @@ function noteItem(document, memberId, note) {
   return item;
 }
 
-function addNoteForm(document, memberId, username) {
+function addNoteForm(document: Document, memberId: unknown, username: string): HTMLFormElement {
   const form = document.createElement("form");
   form.className = "member-note-form";
   form.dataset.form = "member-note-add";
@@ -110,7 +132,12 @@ function addNoteForm(document, memberId, username) {
 }
 
 // Notes arrive newest first from the server (LIMIT 50); order is kept.
-export function createMemberNotes(document, memberId, username, notes) {
+export function createMemberNotes(
+  document: Document,
+  memberId: unknown,
+  username: string,
+  notes: readonly MemberNote[],
+): HTMLElement {
   const section = document.createElement("section");
   section.className = "member-notes";
   section.dataset.memberId = String(memberId);

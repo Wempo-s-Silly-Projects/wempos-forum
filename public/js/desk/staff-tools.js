@@ -26,7 +26,20 @@ import { currentLocale, t } from "../i18n.js";
 
 export const MEMBER_NOTE_MAX = 500;
 
-const positiveId = (value) => {
+                              
+              
+                                
+                                                                      
+ 
+
+                             
+              
+               
+                             
+                                                                       
+ 
+
+const positiveId = (value         )         => {
   const id = Number(value);
   if (typeof value === "string" ? !/^[1-9][0-9]{0,14}$/.test(value) : !Number.isSafeInteger(id) || id < 1) {
     throw new RangeError("bad id");
@@ -34,19 +47,29 @@ const positiveId = (value) => {
   return id;
 };
 
-export const memberNotesPath = (memberId, noteId) => {
+export const memberNotesPath = (memberId         , noteId          )         => {
   const base = `/api/admin/members/${positiveId(memberId)}/notes`;
   return noteId === undefined ? base : `${base}/${positiveId(noteId)}`;
 };
 
-const text = (document, tag, className, value) => {
+const text =                                        (
+  document          ,
+  tag   ,
+  className        ,
+  value        ,
+)                           => {
   const node = document.createElement(tag);
   if (className) node.className = className;
   node.textContent = value;
   return node;
 };
 
-const actionButton = (document, action, label, data) => {
+const actionButton = (
+  document          ,
+  action        ,
+  label        ,
+  data                                  ,
+)                    => {
   const button = text(document, "button", "button button-quiet", label);
   button.type = "button";
   button.dataset.action = action;
@@ -57,7 +80,7 @@ const actionButton = (document, action, label, data) => {
 // Claim / Release: any staff member may release anyone's claim.
 // reviewable_claiming (F8): "disabled" shows no buttons unless an old
 // claim needs releasing; "required" adds a hint that a claim comes first.
-export function createClaimControl(document, report) {
+export function createClaimControl(document          , report             )                 {
   const wrap = document.createElement("div");
   wrap.className = "report-claim";
   const reportId = String(report.id);
@@ -74,7 +97,7 @@ export function createClaimControl(document, report) {
   return wrap;
 }
 
-function noteItem(document, memberId, note) {
+function noteItem(document          , memberId         , note            )                {
   const item = document.createElement("li");
   item.className = "member-note";
   item.append(text(document, "p", "member-note-body", note.body));
@@ -89,7 +112,7 @@ function noteItem(document, memberId, note) {
   return item;
 }
 
-function addNoteForm(document, memberId, username) {
+function addNoteForm(document          , memberId         , username        )                  {
   const form = document.createElement("form");
   form.className = "member-note-form";
   form.dataset.form = "member-note-add";
@@ -109,7 +132,12 @@ function addNoteForm(document, memberId, username) {
 }
 
 // Notes arrive newest first from the server (LIMIT 50); order is kept.
-export function createMemberNotes(document, memberId, username, notes) {
+export function createMemberNotes(
+  document          ,
+  memberId         ,
+  username        ,
+  notes                       ,
+)              {
   const section = document.createElement("section");
   section.className = "member-notes";
   section.dataset.memberId = String(memberId);
