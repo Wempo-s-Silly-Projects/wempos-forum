@@ -234,7 +234,6 @@ CAPTCHA = "anubis"
 # Colour emoji font: twemoji (default) or system (the reader's own emoji).
 EMOJI_SET = "twemoji"
 
-ACCOUNTS_ORIGIN = "https://accounts.wempos-forum.com"
 RELAY_WORKER_NAME = "wempos-forum-beta"
 
 # Wempo Chat account linking (api/chat-link.ts): the one origin a member's
@@ -378,9 +377,12 @@ namespace_id = "614202610143012"
 limit = 5
 period = 60
 
-[[env.beta.services]]
-binding = "ACCOUNTS_WORKER"
-service = "accounts"
+# No Wempo Accounts on beta (security audit 2026-12-17, owner-approved):
+# Accounts signs in against PRODUCTION's users table, but beta has its own
+# D1, so a redeemed prod user id could open a different beta account, and
+# Accounts' "sign out everywhere" never reaches beta's sessions. Everyone,
+# staff too, signs in on beta with the forum's own /signin. So beta has no
+# ACCOUNTS_WORKER binding and no ACCOUNTS_ORIGIN.
 
 # Named preview environment: uses its own D1 database and rate-limit
 # namespaces. It deliberately does not declare production's SEARCH_DB,
@@ -392,7 +394,6 @@ service = "accounts"
 routes = []
 
 [env.preview.vars]
-ACCOUNTS_ORIGIN = "https://accounts.wempos-forum.com"
 VERSION = "4.4.0-preview"
 
 [env.preview.assets]
