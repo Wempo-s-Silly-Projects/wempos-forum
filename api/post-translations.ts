@@ -51,9 +51,11 @@ import { cachedGatewayOptions } from "./ai/gateway.ts";
 export { TRANSLATION_LANGUAGES, modelLanguage } from "../public/js/translate-languages.js";
 
 export const TRANSLATION_MODEL = "@cf/meta/m2m100-1.2b";
-// AI Gateway keeps an identical translation for a day, so the same text in
-// the same language pair isn't sent to the model twice.
-export const TRANSLATION_GATEWAY_CACHE_TTL = 86400;
+// AI Gateway keeps an identical translation for 6 hours, so the same text in
+// the same language pair isn't sent to the model twice. Kept short because
+// a deleted post's translation can't be purged from the gateway cache early
+// (ChatGPT review, 12-17).
+export const TRANSLATION_GATEWAY_CACHE_TTL = 6 * 60 * 60;
 // Per request: at most this many prose runs go to the model, and at most
 // this many characters in all; anything past either stays as written.
 export const TRANSLATION_MAX_RUNS = 40;

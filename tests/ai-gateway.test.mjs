@@ -58,7 +58,7 @@ test("the AI engine (WempoGPT, WemposClaude, automod) routes through the gateway
   assert.deepEqual(ai.calls[0].options, gatewayOptions());
 });
 
-test("translations route through the gateway, logging off, cached for a day per language pair", async () => {
+test("translations route through the gateway, logging off, cached for 6 hours per language pair", async () => {
   const ai = recordingAi((input) => ({ translated_text: "[" + input.target_lang + "]" + input.text }));
   const env = makeEnv({ AI: ai });
   await translateBody(env, "Hola a todos, ¿cómo están hoy?", "spanish", "english");
@@ -71,7 +71,7 @@ test("translations route through the gateway, logging off, cached for a day per 
     const expected = await cachedGatewayOptions([TRANSLATION_MODEL, "spanish", "english", call.input.text], TRANSLATION_GATEWAY_CACHE_TTL);
     assert.equal(call.options.gateway.cacheKey, expected.gateway.cacheKey);
   }
-  assert.equal(TRANSLATION_GATEWAY_CACHE_TTL, 86400);
+  assert.equal(TRANSLATION_GATEWAY_CACHE_TTL, 21600);
 });
 
 test("guard: every Workers AI call in api/ passes gateway options (no ungated or logged calls)", async () => {
