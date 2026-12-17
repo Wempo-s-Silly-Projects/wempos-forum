@@ -42,7 +42,11 @@ phase lands on `main` (beta) by itself and the tests stay green the whole way.
    in one mechanical commit with no behaviour change. A file that doesn't pass
    strict yet starts with `// @ts-nocheck`, and a ratchet test makes sure that
    list only shrinks.
-3. **Type the server:** burn down the `@ts-nocheck` list, core first.
+3. **Type the server (done):** the `@ts-nocheck` list is empty (cap 0).
+   Browser modules the Worker shares come from `src/client/*.ts` through the
+   project reference. Optional Env keys that wrangler can't see go in
+   `api/core/env-extras.d.ts`, and an untyped npm package gets a small ambient
+   declaration in `api/core/` (see `escape-html.d.ts`).
 4. **Browser build (done):** the browser source is `src/client/**/*.ts`, and
    `pnpm build:client` (`scripts/build-client.mjs`) turns each file into
    `public/js/**/*.js` at the same path (transpile only, no bundler). It uses

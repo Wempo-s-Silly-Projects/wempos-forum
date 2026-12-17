@@ -195,9 +195,7 @@ export function scheduleClefSort(env: ClefEnv, request: Request | null, source: 
       console.error("clef sort failed", source?.kind, source?.id, error instanceof Error ? error.message : error);
       return "failed" as const;
     });
-    // search-index.ts is still @ts-nocheck, so its parameter type is inferred
-    // too narrowly; it accepts any request (or null).
-    executionContextFor(request as never)?.waitUntil?.(task);
+    executionContextFor(request)?.waitUntil?.(task);
     return task;
   } catch (error) {
     console.error("clef sort could not be scheduled", error instanceof Error ? error.message : error);

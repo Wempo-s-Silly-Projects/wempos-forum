@@ -473,9 +473,7 @@ export default {
     if (canonicalOrigin && url.hostname.endsWith(".workers.dev") && url.origin !== canonicalOrigin) {
       return Response.redirect(`${canonicalOrigin}${url.pathname}${url.search}`, 301);
     }
-    // MAINTENANCE_MODE is an optional dashboard variable, so wrangler types leave it out of Env.
-    const manualMaintenance = (env as { readonly MAINTENANCE_MODE?: unknown }).MAINTENANCE_MODE;
-    if (manualMaintenance === "on" || manualMaintenance === "true" || await isAutoMaintenanceActive(env)) {
+    if (env.MAINTENANCE_MODE === "on" || env.MAINTENANCE_MODE === "true" || await isAutoMaintenanceActive(env)) {
       return maintenanceResponse(request, env);
     }
     const otherHost = adminHostRouting(request, env, url);

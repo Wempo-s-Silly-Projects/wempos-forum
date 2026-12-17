@@ -113,8 +113,8 @@ export function jsonLdBlock(data: unknown): string {
 
 // ogImageUrl(env, origin) -> OG_IMAGE_URL when it is an http(s) URL, else the
 // forum's own /og-image.png.
-export function ogImageUrl(env: object | null | undefined, origin: string): string {
-  const raw = env && "OG_IMAGE_URL" in env && typeof env.OG_IMAGE_URL === "string" ? env.OG_IMAGE_URL.trim() : "";
+export function ogImageUrl(env: Pick<Env, "OG_IMAGE_URL"> | null | undefined, origin: string): string {
+  const raw = env && typeof env.OG_IMAGE_URL === "string" ? env.OG_IMAGE_URL.trim() : "";
   if (raw) {
     try {
       const url = new URL(raw);
