@@ -18,22 +18,21 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 2026-11-21-8: F1 realistic fake-DOM collections (real browser bugs the
 // array-backed fakes hid), F2 accessibility LOWs, F3 forum-side unique.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
+import { FakeNode, makeFakeDocument, toDom } from "./helpers/fake-dom.ts";
 import { closeEditForm, openEditForm } from "#client/render.js";
 import { attachMentionPicker } from "#client/mention-picker.js";
 import {
   adjacentPost, bindPostKeys, createPostKeysHint, isTypingTarget, postKeyStep,
 } from "#client/post-keys.js";
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const fakeDocument = makeFakeDocument();
-const el = (tag, className) => Object.assign(new FakeNode(tag), { className });
+const el = (tag: string, className: string) => Object.assign(new FakeNode(tag), { className });
 
 // --- F1: the fake behaves like the browser ------------------------------------
 
@@ -42,13 +41,13 @@ test("fake DOM collections are array-like, not arrays (HTMLCollection / NodeList
   root.append(el("p", "a"), el("p", "b"));
   assert.equal(Array.isArray(root.children), false);
   assert.equal(root.children.length, 2);
-  assert.equal(root.children[1].className, "b");
-  assert.equal(typeof root.children.find, "undefined", "HTMLCollection has no find");
+  assert.equal(root.children[1]?.className, "b");
+  assert.equal(typeof Reflect.get(root.children, "find"), "undefined", "HTMLCollection has no find");
   assert.equal(typeof root.children.forEach, "undefined", "HTMLCollection has no forEach");
   const list = root.querySelectorAll("p");
   assert.equal(typeof list.forEach, "function", "NodeList has forEach");
-  assert.equal(typeof list.map, "undefined", "NodeList has no map");
-  assert.equal(typeof list.filter, "undefined", "NodeList has no filter");
+  assert.equal(typeof Reflect.get(list, "map"), "undefined", "NodeList has no map");
+  assert.equal(typeof Reflect.get(list, "filter"), "undefined", "NodeList has no filter");
   assert.deepEqual([...root.children].map((node) => node.className), ["a", "b"]);
 });
 
@@ -62,12 +61,12 @@ test("BUG(render.js:570): editing a post hides its markdown lists along with the
   const actions = el("div", "post-actions");
   article.append(body, list, actions);
 
-  assert.equal(openEditForm(article, fakeDocument), true);
+  assert.equal(openEditForm(toDom(article), fakeDocument), true);
   assert.equal(body.hidden, true);
   assert.equal(list.hidden, true, "the list stayed visible under the edit form");
   assert.equal(actions.hidden, false, "the action row is not a body block");
 
-  assert.equal(closeEditForm(article), true);
+  assert.equal(closeEditForm(toDom(article)), true);
   assert.equal(list.hidden, false, "cancel restores the list");
 });
 
@@ -99,7 +98,7 @@ test("mention textarea: ARIA 1.2 textbox popup — haspopup/controls/activedesce
   textarea.id = "reply-body";
   form.append(textarea);
   attachMentionPicker(textarea, fakeDocument);
-  const list = form.children[1];
+  const list = form.children[1] as FakeNode;
   assert.equal(list.getAttribute("role"), "listbox");
   assert.equal(list.id, "reply-body-mentions");
   assert.equal(list.hidden, true);
@@ -116,7 +115,7 @@ test("mention textarea: ARIA 1.2 textbox popup — haspopup/controls/activedesce
 
 // --- F3: J/K keyboard post navigation -----------------------------------------------
 
-const keyEvent = (key, target, extra = {}) => ({
+const keyEvent = (key: string, target: unknown, extra: Record<string, unknown> = {}) => ({
   key, target, defaultPrevented: false, prevented: false,
   preventDefault() { this.prevented = true; }, ...extra,
 });
@@ -160,7 +159,7 @@ test("bindPostKeys: J/K from inside the thread move focus between root, replies 
   replyList.append(first, subContainer, second);
   const composer = el("textarea", "composer");
   main.append(rootCard, replyList, composer);
-  bindPostKeys(main, [rootCard, replyList, null]);
+  bindPostKeys(main, [toDom(rootCard), toDom(replyList), null]);
 
   const reaction = el("button", "reaction");
   first.append(reaction);

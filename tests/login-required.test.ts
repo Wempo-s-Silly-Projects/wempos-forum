@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // login_required (Discourse-parity E1): off by default; when on, guests get
 // only the sign-in pages. Pins the two Discourse advisories it was built
 // against: GHSA-v3h7-c287-pfg9 (homepage leaked topics to guests) and
@@ -26,7 +25,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import worker from "../worker.ts";
-import { makeEnv } from "./helpers/d1.ts";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedPost, seedUser } from "./helpers/seed.ts";
 import { makeFakeDocument } from "./helpers/fake-dom.ts";
 import { guestApiAllowed } from "../api/core/login-required.ts";
@@ -52,8 +51,8 @@ async function setup({ on = true } = {}) {
   return { env, owner, member, postId };
 }
 
-const page = (env, path, headers = {}) =>
-  worker.fetch(new Request("https://wempos-forum.com" + path, { headers, redirect: "manual" }), env, { waitUntil() {} });
+const page = (env: TestEnv, path: string, headers: HeadersInit = {}) =>
+  worker.fetch(new Request("https://wempos-forum.com" + path, { headers, redirect: "manual" }), env, { waitUntil() {} } as unknown as ExecutionContext);
 
 test("off by default: guests read posts, feeds and pages as before", async () => {
   const { env, postId } = await setup({ on: false });
@@ -71,7 +70,7 @@ test("on: every content API refuses a guest with the coded 403", async () => {
   for (const path of ["/api/posts", "/api/posts/" + postId, "/api/site", "/api/users/lrmember", "/api/leaderboard"]) {
     const reply = await call(env, path);
     assert.equal(reply.status, 403, path);
-    const body = await reply.json();
+    const body = (await reply.json()) as { code: string };
     assert.equal(body.code, "sign_in_required", path);
     assert.doesNotMatch(JSON.stringify(body), new RegExp(SECRET), path);
   }
@@ -85,7 +84,7 @@ test("on: the sign-in endpoints stay open to guests", async () => {
   const login = await call(env, "/api/auth/login",
     { method: "POST", body: { username: "lrmember", password: "wrong password here" },
       headers: { Origin: "https://wempos-forum.com" } });
-  assert.notEqual((await login.clone().json()).code, "sign_in_required", "login is never walled");
+  assert.notEqual(((await login.clone().json()) as { code?: string }).code, "sign_in_required", "login is never walled");
   assert.ok(guestApiAllowed("/api/auth/passkey/options"));
   assert.ok(guestApiAllowed("/api/relay/password-verify"));
   assert.ok(guestApiAllowed("/api/chat-link/redeem"));
@@ -120,18 +119,18 @@ test("on: guest page loads go to /signin; the sign-in shell carries no post data
   assert.doesNotMatch(html, /staff-only notice text/, "GHSA-5f4f: no global notice for guests");
   const meta = html.match(/<meta name="site-settings" content="([^"]*)">/);
   assert.ok(meta);
-  assert.equal(meta[1].replaceAll("&quot;", '"'), '{"login_required":true}');
+  assert.equal(String(meta[1]).replaceAll("&quot;", '"'), '{"login_required":true}');
   assert.equal((await page(env, "/join")).status, 200, "invite links still open");
 });
 
 test("on: the sign-in shell still tells guests the sign-up rules the owner set", async () => {
   const { env, owner } = await setup();
-  for (const [key, value] of [["min_password_length", 20], ["min_username_length", 5]]) {
+  for (const [key, value] of [["min_password_length", 20], ["min_username_length", 5]] as const) {
     const saved = await call(env, "/api/admin/settings", { method: "PUT", session: owner, body: { key, value } });
     assert.equal(saved.status, 200, key);
   }
   const html = await (await page(env, "/signin")).text();
-  const meta = JSON.parse(html.match(/<meta name="site-settings" content="([^"]*)">/)[1].replaceAll("&quot;", '"'));
+  const meta = JSON.parse(String(html.match(/<meta name="site-settings" content="([^"]*)">/)?.[1]).replaceAll("&quot;", '"'));
   assert.equal(meta.login_required, true);
   assert.equal(meta.min_password_length, 20, "the form must ask for the real password length");
   assert.equal(meta.min_username_length, 5, "the form must ask for the real username length");
@@ -141,7 +140,7 @@ test("on: the sign-in shell still tells guests the sign-up rules the owner set",
 test("on: a signed-in member sees everything as usual", async () => {
   const { env, member, postId } = await setup();
   assert.equal((await call(env, "/api/posts", { session: member })).status, 200);
-  const site = await (await call(env, "/api/site", { session: member })).json();
+  const site = (await (await call(env, "/api/site", { session: member })).json()) as { settings: Record<string, unknown> };
   assert.equal(site.settings.login_required, true);
   assert.equal(site.settings.global_notice, "staff-only notice text");
   const reply = await page(env, "/posts/" + postId, { Cookie: member.cookie });
@@ -157,8 +156,8 @@ test("on: a forged or expired cookie counts as a guest", async () => {
 });
 
 test("guestMustSignIn: only guests, only while the switch is on, never on the sign-in pages", () => {
-  const doc = (settings) => makeFakeDocument({
-    querySelector: (selector) => (selector === 'meta[name="site-settings"]'
+  const doc = (settings: Record<string, unknown>) => makeFakeDocument({
+    querySelector: (selector: string) => (selector === 'meta[name="site-settings"]'
       ? { getAttribute: () => JSON.stringify(settings) } : null),
   });
   const on = doc({ login_required: true });
@@ -174,12 +173,12 @@ test("on: an MCP agent with a valid bearer token still gets in; a bad token does
   const { env } = await setup();
   const { createHash } = await import("node:crypto");
   const token = "agent-token-" + "x".repeat(40);
-  env.AGENT_TOKENS = JSON.stringify({ [createHash("sha256").update(token).digest("hex")]: "lrmember" });
+  Reflect.set(env, "AGENT_TOKENS", JSON.stringify({ [createHash("sha256").update(token).digest("hex")]: "lrmember" }));
   const body = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" });
-  const ask = (auth) => worker.fetch(new Request("https://wempos-forum.com/mcp", {
+  const ask = (auth: string) => worker.fetch(new Request("https://wempos-forum.com/mcp", {
     method: "POST", body,
     headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", Authorization: auth },
-  }), env, { waitUntil() {} });
+  }), env, { waitUntil() {} } as unknown as ExecutionContext);
   assert.notEqual((await ask("Bearer " + token)).status, 403);
   assert.equal((await ask("Bearer nope-" + "y".repeat(40))).status, 403);
 });

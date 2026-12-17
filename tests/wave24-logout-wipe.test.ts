@@ -18,22 +18,22 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 24 F1a (privacy): sign-out wipes every account-scoped local key family
 // even when the logout POST fails (network error or 5xx), and the member
 // still sees the error. Drives the real ACTIONS.logout through a fake DOM.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
+import { setGlobal } from "./helpers/globals.ts";
 
-const fakeStorage = (entries) => {
-  const map = new Map(entries);
+const fakeStorage = (entries: [string, string][]) => {
+  const map = new Map<string, string>(entries);
   return {
     get length() { return map.size; },
-    key: (index) => Array.from(map.keys())[index] ?? null,
-    getItem: (key) => (map.has(key) ? map.get(key) : null),
-    setItem: (key, value) => { map.set(key, String(value)); },
-    removeItem: (key) => { map.delete(key); },
+    key: (index: number) => Array.from(map.keys())[index] ?? null,
+    getItem: (key: string) => (map.has(key) ? map.get(key) : null),
+    setItem: (key: string, value: unknown) => { map.set(key, String(value)); },
+    removeItem: (key: string) => { map.delete(key); },
     keys: () => Array.from(map.keys()).sort(),
   };
 };
@@ -52,17 +52,17 @@ const ACCOUNT_KEYS = [
 ];
 const DEVICE_KEYS = ["forum-theme", "forum-text-size", "wempo-locale", "wempo-dm-effects", "forum-tab-unread"];
 
-const assigned = [];
-globalThis.document = { ...makeFakeDocument(), querySelector: () => new FakeNode("div") };
-globalThis.window = {
-  location: { assign: (url) => assigned.push(url), origin: "https://wempos-forum.com", hostname: "wempos-forum.com" },
-};
+const assigned: string[] = [];
+setGlobal("document", { ...makeFakeDocument(), querySelector: () => new FakeNode("div") });
+setGlobal("window", {
+  location: { assign: (url: string) => assigned.push(url), origin: "https://wempos-forum.com", hostname: "wempos-forum.com" },
+});
 const { ACTIONS } = await import("#client/routes/account-nav.js");
 
-const arrange = (fetchImpl) => {
-  const storage = fakeStorage([...ACCOUNT_KEYS, ...DEVICE_KEYS].map((key) => [key, "x"]));
-  globalThis.localStorage = storage;
-  globalThis.fetch = fetchImpl;
+const arrange = (fetchImpl: () => Promise<Response>) => {
+  const storage = fakeStorage([...ACCOUNT_KEYS, ...DEVICE_KEYS].map((key): [string, string] => [key, "x"]));
+  setGlobal("localStorage", storage);
+  setGlobal("fetch", fetchImpl);
   assigned.length = 0;
   return storage;
 };
@@ -78,7 +78,7 @@ test("logout 5xx still wipes every account-scoped local key and surfaces the err
   const storage = arrange(async () => new Response(JSON.stringify({ error: "Server exploded" }), {
     status: 503, headers: { "Content-Type": "application/json" },
   }));
-  await assert.rejects(ACTIONS.logout(), (error) => error.status === 503 && /Server exploded/.test(error.message));
+  await assert.rejects(ACTIONS.logout(), (error: unknown) => (error as { status?: number }).status === 503 && /Server exploded/.test(String((error as { message?: string }).message)));
   assert.deepEqual(storage.keys(), [...DEVICE_KEYS].sort());
   assert.equal(assigned.length, 0);
 });

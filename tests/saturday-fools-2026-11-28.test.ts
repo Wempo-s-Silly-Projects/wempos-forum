@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Saturday Fools 2026-11-28 "Yell Saturday" (April Fools version). Stripped
 // with its module on Sunday 2026-11-29 (docs/saturday-fools.md).
 import { test } from "node:test";
@@ -30,16 +29,16 @@ import { GAGS } from "#client/fun/saturday-fools/index.js";
 import { gagForDate, gagRunner } from "#client/fun/saturday-fools.js";
 
 const ROOT = new URL("../", import.meta.url);
-const read = (path) => readFileSync(new URL(path, ROOT), "utf8");
+const read = (path: string) => readFileSync(new URL(path, ROOT), "utf8");
 const KEYS = ["fools.20261128.name", "fools.20261128.yell"];
 
 function page() {
   const html = new FakeNode("html");
-  const props = {};
-  html.style = { props, setProperty: (k, v) => { props[k] = v; }, removeProperty: (k) => { delete props[k]; } };
+  const props: Record<string, string> = {};
+  Reflect.set(html, "style", { props, setProperty: (k: string, v: string) => { props[k] = v; }, removeProperty: (k: string) => { Reflect.deleteProperty(props, k); } });
   const body = new FakeNode("body");
   html.append(body);
-  const form = (name, label) => {
+  const form = (name: string, label: string) => {
     const node = new FakeNode("form");
     node.setAttribute("data-form", name);
     const button = new FakeNode("button");
@@ -52,7 +51,7 @@ function page() {
   };
   const doc = makeFakeDocument({
     documentElement: html, body,
-    querySelector: (s) => html.querySelector(s), querySelectorAll: (s) => html.querySelectorAll(s),
+    querySelector: (s: string) => html.querySelector(s), querySelectorAll: (s: string) => html.querySelectorAll(s),
   });
   return { doc, html, props, form };
 }
@@ -72,7 +71,7 @@ test("the Post/Reply buttons keep their accessible name and real text; other for
   const ban = form("admin-ban", "Ban");
   const undo = yell.apply(doc);
   assert.ok(html.classList.contains(YELL_ROOT_CLASS));
-  assert.match(props[YELL_LABEL_VAR], /^".+"$/, "the word reaches CSS as a quoted string via the CSSOM");
+  assert.match(String(props[YELL_LABEL_VAR]), /^".+"$/, "the word reaches CSS as a quoted string via the CSSOM");
   assert.equal(post.button.getAttribute("aria-label"), "Start conversation");
   assert.equal(reply.button.getAttribute("aria-label"), "Reply");
   assert.equal(post.button.textContent, "Start conversation", "the DOM label is unchanged");
