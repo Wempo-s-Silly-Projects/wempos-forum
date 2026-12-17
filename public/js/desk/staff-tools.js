@@ -55,10 +55,16 @@ const actionButton = (document, action, label, data) => {
 };
 
 // Claim / Release: any staff member may release anyone's claim.
+// reviewable_claiming (F8): "disabled" shows no buttons unless an old
+// claim needs releasing; "required" adds a hint that a claim comes first.
 export function createClaimControl(document, report) {
   const wrap = document.createElement("div");
   wrap.className = "report-claim";
   const reportId = String(report.id);
+  if (report.claiming === "disabled" && !report.claim) return wrap;
+  if (report.claiming === "required" && !report.claim) {
+    wrap.append(text(document, "p", "report-claim-hint", t("desk.claim.required")));
+  }
   if (report.claim) {
     wrap.append(text(document, "p", "report-claimed-by", t("desk.claim.claimedBy", { username: report.claim.username ?? "" })));
     wrap.append(actionButton(document, "report-release", t("desk.claim.release"), { reportId }));

@@ -231,6 +231,16 @@ export const SETTINGS = Object.freeze([
     key: "faq_url", category: "basic", type: SETTING_TYPES.STRING, format: "url", default: "", maxLength: 500,
     labelKey: "siteSettings.label.faqUrl", descriptionKey: "siteSettings.desc.faqUrl", public: true,
   }),
+  // Discourse reviewable_claiming (F8): how report claiming works on the
+  // desk queue. disabled = no claim buttons and claims refused; optional =
+  // claim if you like (this forum's behaviour since v5.43, so it's the
+  // default here, where Discourse defaults to disabled); required = a
+  // report can only be resolved by the admin holding its claim.
+  setting({
+    key: "reviewable_claiming", category: "spam", type: SETTING_TYPES.ENUM,
+    choices: Object.freeze(["disabled", "optional", "required"]), default: "optional",
+    labelKey: "siteSettings.label.reviewableClaiming", descriptionKey: "siteSettings.desc.reviewableClaiming",
+  }),
   // Discourse top_menu / default_homepage (G5, the top-menu module): the
   // order of the feed chips and what a bare "/" shows. Same names and
   // defaults as Discourse's; items with no page here are kept but skipped

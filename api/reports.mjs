@@ -31,6 +31,7 @@ import { assertNotBanned, requireStaff, requireUser } from "./core/auth.mjs";
 import { nowSeconds } from "./core/crypto.mjs";
 import { HttpError, json, rateLimit, readJson, requireMutationApplied, requiredText } from "./core/http.mjs";
 import { postById } from "./core/shapers.mjs";
+import { getSetting } from "./core/site-settings.mjs";
 import { canViewPost } from "./core/visibility.mjs";
 import { syncSearchPosts } from "./search-index.mjs";
 
@@ -72,6 +73,7 @@ async function handleReportQueueRoute(request, env, url, path, method) {
   const db = env.FORUM_DB;
   if (path === "/api/admin/reports" && method === "GET") {
     await requireStaff(request, env, false);
+    const claiming = await getSetting(env, "reviewable_claiming", request);
     const result = await db.prepare(
       "SELECT r.id, r.reason, r.created_at, reporter.username AS reporter_username, " +
         "p.id AS post_id, p.body AS post_body, p.visibility AS post_visibility, author.id AS author_id, author.username AS author_username, " +
@@ -97,6 +99,8 @@ async function handleReportQueueRoute(request, env, url, path, method) {
           hidden: row.post_visibility !== "public",
           author: { id: Number(row.author_id), username: row.author_username },
         },
+        // reviewable_claiming (F8): the desk hides or requires claiming.
+        claiming,
         claim: row.claim_staff_id === null || row.claim_staff_id === undefined
           ? null
           : {
@@ -166,6 +170,14 @@ async function handleReportResolveRoute(request, env, url, path, method) {
     "SELECT id, post_id FROM reports WHERE id = ? AND status = 'open' LIMIT 1",
   ).bind(reportId).first();
   if (!report) throw new HttpError(404, "couldn't find that open report.");
+  // reviewable_claiming (F8): "required" means only the admin holding the
+  // claim can resolve it.
+  if ((await getSetting(env, "reviewable_claiming", request)) === "required") {
+    const claim = await db.prepare("SELECT staff_id FROM report_claims WHERE report_id = ? LIMIT 1").bind(reportId).first();
+    if (!claim || Number(claim.staff_id) !== Number(session.user.id)) {
+      throw new HttpError(409, "claim this report first, so nobody doubles up.");
+    }
+  }
 
   const now = nowSeconds();
   if (body.action === "hide_post") {

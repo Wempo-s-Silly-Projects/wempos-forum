@@ -37,6 +37,7 @@
 import { assertNotBanned, requireStaff } from "./core/auth.mjs";
 import { nowSeconds } from "./core/crypto.mjs";
 import { HttpError, json, rateLimit, readJson, requiredText } from "./core/http.mjs";
+import { getSetting } from "./core/site-settings.mjs";
 
 export const MEMBER_NOTE_MAX = 500;
 export const MEMBER_NOTES_LIMIT = 50;
@@ -154,6 +155,11 @@ async function handleClaimRoute(request, env, path, method) {
   if (method !== "POST" && method !== "DELETE") throw new HttpError(405, "that method isn't supported.");
   const session = await staffWrite(request, env);
   const reportId = Number(match[1]);
+  // reviewable_claiming (F8): "disabled" refuses new claims; releasing an
+  // old one still works so nothing gets stuck.
+  if (method === "POST" && (await getSetting(env, "reviewable_claiming", request)) === "disabled") {
+    throw new HttpError(409, "report claiming is turned off.");
+  }
   return method === "POST" ? claimReport(env, reportId, Number(session.user.id)) : releaseReport(env, reportId);
 }
 
