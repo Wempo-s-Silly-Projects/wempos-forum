@@ -185,12 +185,23 @@ const BRAZIL_STATES = "ac al am ap ba ce df es go ma mg ms mt pa pb pe pi pr rj 
 export const BRAZIL_FLAGS = Object.freeze(BRAZIL_STATES.split(" ")
   .map((uf) => ({ ...tagFlag(`br${uf}`), file: `br-${uf}.svg` })));
 
+// Drops <!-- comments --> again and again until none are left: one pass
+// over "<!<!-- -->-- x -->" would leave a fresh "<!--" behind.
+function withoutComments(text) {
+  let out = text;
+  let before;
+  do {
+    before = out;
+    out = out.replace(/<!--[\s\S]*?-->/g, "");
+  } while (out !== before);
+  return out;
+}
+
 // Those SVGs are 36x26 Sketch exports: centre them in Twemoji's 36x36 box,
 // turn their rounded-corner masks into clip paths (nanoemoji can't do masks)
 // and drop ids nothing points at (Sketch repeats them, which picosvg rejects).
 export function constituentFlagSvg(raw) {
-  const body = raw
-    .replace(/<\?xml[^>]*>/, "").replace(/<!--[\s\S]*?-->/g, "")
+  const body = withoutComments(raw.replace(/<\?xml[^>]*>/, ""))
     .replace(/<title>[\s\S]*?<\/title>/g, "").replace(/<desc>[\s\S]*?<\/desc>/g, "")
     .replace(/<mask\b([^>]*)>/g, (_, attrs) => `<clipPath${(attrs.match(/\sid="[^"]*"/) || [""])[0]}>`)
     .replace(/<\/mask>/g, "</clipPath>")

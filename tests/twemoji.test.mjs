@@ -152,7 +152,7 @@ test("the Twemoji set is same-origin, credited and keeps text characters plain",
   }
   assert.match(css, /font-family: "Forum Emoji";/);
   assert.match(css, /CC-BY 4\.0/);
-  assert.match(css, /https:\/\/github\.com\/ez-me\/twemoji-fork/);
+  assert.ok(css.includes("https://github.com/ez-me/twemoji-fork"));
   assert.match(css, /\[data-emoji-credit\]\[hidden\] \{ display: inline; \}/);
   const cps = rangeSet(css);
   for (const cp of [0x23, 0x2a, 0x30, 0xa9, 0xae, 0x2122]) assert.ok(!cps.has(cp), cp.toString(16));
@@ -179,7 +179,7 @@ test("constituent flags add Belgian, German and Dutch regions without repeating 
   assert.equal(saba.file, "NL-BQ2.svg");
   assert.deepEqual(saba.cps, [0x1f3f4, 0xe006e, 0xe006c, 0xe0062, 0xe0071, 0xe0032, 0xe007f]);
   const css = read("public/fonts/twemoji/twemoji.css");
-  assert.match(css, /https:\/\/github\.com\/lrenhrda\/twemoji-constituent-flags/);
+  assert.ok(css.includes("https://github.com/lrenhrda/twemoji-constituent-flags"));
   const cps = rangeSet(css.split("/* Flags:")[1]);
   for (const e of CONSTITUENT_FLAGS) for (const cp of e.cps) assert.ok(cps.has(cp), `${e.name} ${cp.toString(16)}`);
 });
@@ -191,7 +191,7 @@ test("Brazilian state flags add all 27 units without clashing with other flag se
   const sp = BRAZIL_FLAGS.find((e) => e.file === "br-sp.svg");
   assert.deepEqual(sp.cps, [0x1f3f4, 0xe0062, 0xe0072, 0xe0073, 0xe0070, 0xe007f]);
   const css = read("public/fonts/twemoji/twemoji.css");
-  assert.match(css, /https:\/\/github\.com\/vincent-caetano\/tweemoji-brazil-state-flags/);
+  assert.ok(css.includes("https://github.com/vincent-caetano/tweemoji-brazil-state-flags"));
   const cps = rangeSet(css.split("/* Flags:")[1]);
   for (const e of BRAZIL_FLAGS) for (const cp of e.cps) assert.ok(cps.has(cp), `${e.file} ${cp.toString(16)}`);
   assert.match(read("public/index.html"),

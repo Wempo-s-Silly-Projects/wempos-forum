@@ -54,7 +54,17 @@ function walk(url, out = []) {
 }
 
 // Comments and the generated import map would make every pin look used.
-const stripNoise = (text) => text
+// Runs until nothing changes, so a removal can't splice a new comment together.
+const stripNoise = (text) => {
+  let out = text;
+  let before;
+  do {
+    before = out;
+    out = stripNoiseOnce(out);
+  } while (out !== before);
+  return out;
+};
+const stripNoiseOnce = (text) => text
   .replace(/<script type="importmap">[\s\S]*?<\/script>/g, "")
   .replace(/<!--[\s\S]*?-->/g, "")
   .replace(/^\s*\/\*[\s\S]*?\*\//gm, "")
