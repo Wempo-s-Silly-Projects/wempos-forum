@@ -69,7 +69,10 @@ export const ROUTE_OWNERS = Object.freeze({
   "full-search": "full-search",
 });
 
-const owners = (table) => Object.freeze(Object.fromEntries(
+                                                                                                                               
+                                                                    
+
+const owners = (table                                             )                                   => Object.freeze(Object.fromEntries(
   Object.entries(table).flatMap(([key, names]) => names.map((name) => [name, key])),
 ));
 
@@ -112,33 +115,33 @@ export const FORM_OWNERS = owners({
   twofa: ["totp-setup", "totp-confirm", "totp-disable", "totp-backups-generate"],
 });
 
-const pending = new Map();
-const ready = new Map();
+const pending = new Map                              ();
+const ready = new Map                     ();
 
 // One import per module per page. A failed import (offline, a deploy in
 // between) is forgotten, so the next navigation or click tries again.
-export function loadRouteModule(key, loaders = ROUTE_MODULE_LOADERS) {
+export function loadRouteModule(key        , loaders               = ROUTE_MODULE_LOADERS)                       {
   const loader = loaders[key];
   if (!loader) return Promise.reject(new Error(String(key)));
   if (!pending.has(key)) {
-    const promise = loader().then((module) => {
+    const promise = loader().then((module             ) => {
       ready.set(key, module);
       return module;
     });
     promise.catch(() => pending.delete(key));
     pending.set(key, promise);
   }
-  return pending.get(key);
+  return pending.get(key)                        ;
 }
 
 // The module if it has already loaded, else null (no import is started).
-export function loadedRouteModule(key) {
+export function loadedRouteModule(key        )                     {
   return ready.get(key) ?? null;
 }
 
 // The handler a lazy module registers for this action/form name, loading the
 // module first when needed; null when no lazy module owns the name.
-export async function lazyHandler(kind, name, loaders = ROUTE_MODULE_LOADERS) {
+export async function lazyHandler(kind        , name        , loaders               = ROUTE_MODULE_LOADERS)                   {
   const table = kind === "form" ? FORM_OWNERS : ACTION_OWNERS;
   const key = Object.hasOwn(table, name) ? table[name] : null;
   if (!key) return null;

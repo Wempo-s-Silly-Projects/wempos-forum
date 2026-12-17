@@ -28,10 +28,12 @@ import { siteModuleOptedIn } from "./site-modules.js";
 
 export const COMPOSER_MESSAGES_MODULE = "composer-messages";
 export const composerMessagesOn = (doc = globalThis.document) => siteModuleOptedIn(COMPOSER_MESSAGES_MODULE, doc);
-export const composerMessagesPath = (postId) => "/api/composer-messages?postId=" + Number(postId);
+export const composerMessagesPath = (postId         )         => "/api/composer-messages?postId=" + Number(postId);
 
 // messageText(message) -> the hint's text, or "" for anything unknown.
-export function messageText(message) {
+                                                                     
+
+export function messageText(message                                    )         {
   if (message?.id === "dont_feed_the_trolls") return t("composerMessages.dontFeedTheTrolls");
   if (message?.id === "dominating_topic") return t("composerMessages.dominatingTopic");
   if (message?.id === "get_a_room" && typeof message.username === "string" && message.username) {
@@ -41,11 +43,11 @@ export function messageText(message) {
 }
 
 // createComposerMessage(doc, message) -> the notice element, or null.
-export function createComposerMessage(doc, message) {
+export function createComposerMessage(doc          , message                                    )                        {
   const text = messageText(message);
   if (!text) return null;
   const box = doc.createElement("div");
-  box.className = "composer-message" + (message.id === "dont_feed_the_trolls" ? " composer-message-urgent" : "");
+  box.className = "composer-message" + (message?.id === "dont_feed_the_trolls" ? " composer-message-urgent" : "");
   box.setAttribute("role", "status");
   const body = doc.createElement("p");
   body.textContent = text;
@@ -60,19 +62,26 @@ export function createComposerMessage(doc, message) {
 
 // attachComposerMessages({ panel, postId }) -> a promise for tests; the
 // read starts on the first "input" in the panel's textarea and runs once.
-export function attachComposerMessages({ panel, postId, doc = globalThis.document, fetcher = api }) {
+                         
+                                       
+                  
+                 
+                                               
+ 
+
+export function attachComposerMessages({ panel, postId, doc = globalThis.document, fetcher = api }               )                       {
   const field = panel?.querySelector("textarea");
   if (!field) return null;
   let asked = false;
-  let settle;
-  const done = new Promise((resolve) => { settle = resolve; });
+  let settle             = () => undefined;
+  const done = new Promise      ((resolve) => { settle = resolve; });
   field.addEventListener("input", async () => {
     if (asked) return;
     asked = true;
     try {
-      const answer = await fetcher(composerMessagesPath(postId));
+      const answer = (await fetcher(composerMessagesPath(postId)))                                               ;
       const notice = createComposerMessage(doc, answer?.message);
-      const form = panel.querySelector("form");
+      const form = panel?.querySelector("form");
       if (notice && form) form.before(notice);
     } catch {
       // A failed read just means no hint.

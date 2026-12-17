@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 
 // Reader text size (wave 2026-11-21-4 F3): a per-browser choice of Default,
 // Large or Larger text. styles.css sizes everything in rem, so one
@@ -28,7 +27,10 @@
 import { t } from "./i18n.ts";
 
 export const TEXT_SIZE_STORAGE_KEY = "forum-text-size";
-export const TEXT_SIZES = Object.freeze(["default", "large", "larger"]);
+export type TextSize = "default" | "large" | "larger";
+type SizeStorage = Pick<Storage, "getItem" | "setItem"> | null | undefined;
+export const TEXT_SIZES: readonly TextSize[] = Object.freeze(["default", "large", "larger"] as const);
+const isTextSize = (value: unknown): value is TextSize => TEXT_SIZES.some((size) => size === value);
 const LABEL_KEYS = Object.freeze({
   default: "feed.textSizeDefault",
   large: "feed.textSizeLarge",
@@ -37,9 +39,9 @@ const LABEL_KEYS = Object.freeze({
 const PICKER_ID = "text-size-pref";
 
 
-export const normalizeTextSize = (value) => (TEXT_SIZES.includes(value) ? value : "default");
+export const normalizeTextSize = (value: unknown): TextSize => (isTextSize(value) ? value : "default");
 
-export function readTextSize(storage) {
+export function readTextSize(storage: SizeStorage): TextSize {
   try {
     return normalizeTextSize(storage?.getItem(TEXT_SIZE_STORAGE_KEY) ?? null);
   } catch {
@@ -47,7 +49,7 @@ export function readTextSize(storage) {
   }
 }
 
-function hasSavedSize(storage) {
+function hasSavedSize(storage: SizeStorage): boolean {
   try {
     return (storage?.getItem(TEXT_SIZE_STORAGE_KEY) ?? null) !== null;
   } catch {
@@ -55,12 +57,12 @@ function hasSavedSize(storage) {
   }
 }
 
-export function applyTextSize(doc, size) {
+export function applyTextSize(doc: Document, size: unknown): void {
   doc.documentElement.dataset.textSize = normalizeTextSize(size);
 }
 
 // A labelled <select> for the account settings' Appearance panel.
-export function createTextSizePicker(doc, storage) {
+export function createTextSizePicker(doc: Document, storage: SizeStorage): HTMLLabelElement {
   const wrapper = doc.createElement("label");
   wrapper.className = "text-size-pref";
   wrapper.setAttribute("for", PICKER_ID);

@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Batch K: bridges the in-page bus to the browser's native BroadcastChannel,
 // so sign-out, the theme and unread counts follow across this browser's
 // open tabs. Local only: BroadcastChannel never leaves the device. Heard
@@ -27,12 +26,18 @@
 import { EVENTS } from "./event-bus.ts";
 
 export const TAB_SYNC_CHANNEL = "wempos-forum-sync";
-const UNREAD_SOURCES = new Set(["notifications", "dms"]);
-const THEMES = new Set(["light", "dark"]);
+const UNREAD_SOURCES = new Set<unknown>(["notifications", "dms"]);
+const THEMES = new Set<unknown>(["light", "dark"]);
 
-const isCount = (value) => Number.isSafeInteger(value) && value >= 0;
+const isCount = (value: unknown): value is number => typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 
-function relay(bus, lastUnread, data) {
+export interface TabBus {
+  emit(event: string, ...args: unknown[]): void;
+  on(event: string, callback: (...args: never[]) => void): () => void;
+}
+interface SyncData { type?: unknown; theme?: unknown; source?: unknown; count?: unknown }
+
+function relay(bus: TabBus, lastUnread: Map<unknown, number>, data: SyncData | null | undefined): void {
   if (!data || typeof data !== "object") return;
   if (data.type === "signout") bus.emit(EVENTS.remoteSignout);
   else if (data.type === "theme" && THEMES.has(data.theme)) bus.emit(EVENTS.remoteTheme, data.theme);
@@ -43,16 +48,18 @@ function relay(bus, lastUnread, data) {
 }
 
 // Returns { close } or null when BroadcastChannel is missing or refused.
-export function createTabSync({ bus, Channel = globalThis.BroadcastChannel } = {}) {
+interface TabSyncOptions { bus: TabBus; Channel?: typeof BroadcastChannel }
+
+export function createTabSync({ bus, Channel = globalThis.BroadcastChannel }: TabSyncOptions = {} as TabSyncOptions): { close(): void } | null {
   if (typeof Channel !== "function") return null;
-  let channel;
+  let channel: BroadcastChannel;
   try {
     channel = new Channel(TAB_SYNC_CHANNEL);
   } catch {
     return null;
   }
-  const lastUnread = new Map();
-  const post = (message) => {
+  const lastUnread = new Map<unknown, number>();
+  const post = (message: unknown): void => {
     try {
       channel.postMessage(message);
     } catch {
@@ -61,10 +68,10 @@ export function createTabSync({ bus, Channel = globalThis.BroadcastChannel } = {
   };
   const unsubscribe = [
     bus.on(EVENTS.signout, () => post({ type: "signout" })),
-    bus.on(EVENTS.theme, (theme) => {
+    bus.on(EVENTS.theme, (theme: unknown) => {
       if (THEMES.has(theme)) post({ type: "theme", theme });
     }),
-    bus.on(EVENTS.unread, (source, count) => {
+    bus.on(EVENTS.unread, (source: unknown, count: unknown) => {
       if (!UNREAD_SOURCES.has(source) || !isCount(count) || lastUnread.get(source) === count) return;
       lastUnread.set(source, count);
       post({ type: "unread", source, count });

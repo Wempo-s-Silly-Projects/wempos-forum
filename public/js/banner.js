@@ -31,21 +31,24 @@ import { siteModuleOptedIn } from "./site-modules.js";
 export const BANNER_MODULE = "banner";
 export const BANNER_DISMISS_KEY = "wempo:banner-dismissed";
 
-let current = null; // { postId, author, excerpt } | null
+                                                                                  
+                                                                             
+
+let current                    = null;
 
 export const bannerPostId = () => current?.postId ?? null;
 
-function safeStorage(storage) {
+function safeStorage(storage               )                {
   try { return storage ?? globalThis.localStorage ?? null; } catch { return null; }
 }
 
-function dismissedId(storage) {
+function dismissedId(storage               )                {
   try { return storage?.getItem(BANNER_DISMISS_KEY) ?? null; } catch { return null; }
 }
 
 // paintBanner(doc, banner, storage) -> the bar, or null when there is none,
 // it was dismissed, or the page has no header.
-export function paintBanner(doc, banner, storage) {
+export function paintBanner(doc          , banner                   , storage                )                     {
   doc?.querySelector?.(".site-banner")?.remove();
   const header = doc?.querySelector?.(".site-header");
   const store = safeStorage(storage);
@@ -76,14 +79,20 @@ export function paintBanner(doc, banner, storage) {
 // loadBanner({ doc, fetcher, storage }) -> the banner this viewer may see.
 // Off module, guests on a login-required forum (403) and network trouble
 // all mean no banner.
-export async function loadBanner({ doc = globalThis.document, fetcher = api, storage } = {}) {
+                             
+                 
+                                               
+                          
+ 
+
+export async function loadBanner({ doc = globalThis.document, fetcher = api, storage }                    = {})                             {
   if (!siteModuleOptedIn(BANNER_MODULE, doc)) {
     current = null;
     paintBanner(doc, null, storage);
     return null;
   }
   try {
-    current = (await fetcher("/api/banner"))?.banner ?? null;
+    current = ((await fetcher("/api/banner"))                                         )?.banner ?? null;
   } catch {
     current = null;
   }
