@@ -15,6 +15,10 @@ updateNotifier: false
 strictPeerDependencies: true
 # Every package with an install script must be listed in allowBuilds.
 strictDepBuilds: true
+# Only our own package.json may pull from git or tarball URLs; every
+# transitive dependency has to come from the registry. pnpm 11+ defaults
+# this on; pinned so a config change can't quietly turn it off.
+blockExoticSubdeps: true
 # Each entry needs a reason; tests/pnpm-policy.test.ts fails without one.
 allowBuilds:
   esbuild: true # downloads its platform binary; wrangler bundles the Worker with it
