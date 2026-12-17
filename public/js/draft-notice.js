@@ -28,17 +28,26 @@ import { clearDraft, draftStorage } from "./drafts.js";
 // stays armed so new typing saves as before. Local-only: it reads the
 // existing draft key on the form and makes no request.
 
-const askDiscard = () =>
+/** What the restored-draft notice needs from the composer. */
+                              
+                                           
+                                                                                                         
+                           
+                    
+                                 
+ 
+
+const askDiscard = ()          =>
   (typeof globalThis.confirm === "function" ? globalThis.confirm(t("drafts.discardConfirm")) : true);
 
-function savedWhen(savedAt) {
+function savedWhen(savedAt                 )         {
   const relative = formatRelative(savedAt, { locale: currentLocale() });
   return relative || new Date(savedAt).toLocaleString(currentLocale());
 }
 
-export function createDraftNotice(document, {
+export function createDraftNotice(document          , {
   form, textarea, savedAt, storage = draftStorage(), confirmDiscard = askDiscard,
-}) {
+}                    )                 {
   const notice = document.createElement("div");
   notice.className = "draft-notice";
   const text = document.createElement("span");

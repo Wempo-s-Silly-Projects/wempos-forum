@@ -302,7 +302,7 @@ function saveBlob(document, urlApi, blob, fileName) {
 }
 
 export function openQuoteCardDialog(document, item, {
-  opener = null, origin = globalThis.location?.origin ?? "", loadImage,
+  opener = null as HTMLElement | null, origin = globalThis.location?.origin ?? "", loadImage,
   createCanvas = () => document.createElement("canvas"), navigator: nav = globalThis.navigator,
   ClipboardItem: ClipboardItemCtor = globalThis.ClipboardItem, URL: urlApi = globalThis.URL,
 } = {}) {

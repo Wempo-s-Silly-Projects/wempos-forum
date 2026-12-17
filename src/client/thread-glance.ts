@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 import { t, tn } from "./i18n.ts";
 import { jumpToNode } from "./focus-utils.ts";
 // Thread at a glance (wave 2026-11-21 F4): a compact strip above a thread's
@@ -29,15 +28,29 @@ import { jumpToNode } from "./focus-utils.ts";
 
 export const TOP_REPLY_MIN_LIKES = 2;
 
-export function summarizeThread(root, replies) {
+/** The parts of a post or reply the glance strip reads. */
+export interface GlancePost {
+  id?: unknown;
+  likeCount?: unknown;
+  author?: { username?: string } | null;
+}
+
+/** What summarizeThread hands the strip. */
+export interface ThreadSummary {
+  participants: number;
+  replyCount: number;
+  topReply: GlancePost | null;
+}
+
+export function summarizeThread(root: GlancePost | null | undefined, replies: GlancePost[] | null | undefined): ThreadSummary {
   const list = Array.isArray(replies) ? replies : [];
   const posts = [root, ...list].filter(Boolean);
   const names = new Set(posts
     .map((post) => post?.author?.username)
-    .filter((name) => typeof name === "string" && name)
+    .filter((name): name is string => typeof name === "string" && name !== "")
     .map((name) => name.toLowerCase()));
   // Strictly greater keeps the earliest reply on a tie (replies arrive oldest first).
-  const topReply = list.reduce((best, reply) => {
+  const topReply = list.reduce<GlancePost | null>((best, reply) => {
     const likes = Number(reply?.likeCount) || 0;
     if (likes < TOP_REPLY_MIN_LIKES) return best;
     return !best || likes > (Number(best.likeCount) || 0) ? reply : best;
@@ -51,7 +64,7 @@ export function summarizeThread(root, replies) {
 
 // The strip itself. The top-reply button looks the card up at click time, so
 // it keeps working after "Load older replies" repaints the list.
-export function createThreadGlance(document, summary, scope) {
+export function createThreadGlance(document: Document, summary: ThreadSummary, scope: ParentNode | null | undefined): HTMLDivElement {
   const strip = document.createElement("div");
   strip.className = "thread-glance";
   strip.setAttribute("role", "group");
@@ -68,7 +81,7 @@ export function createThreadGlance(document, summary, scope) {
       name: summary.topReply.author?.username ?? t("glance.aMember"),
     });
     jump.addEventListener("click", () => {
-      const card = scope?.querySelector('[data-post-id="' + Number(summary.topReply.id) + '"]');
+      const card = scope?.querySelector<HTMLElement>('[data-post-id="' + Number(summary.topReply?.id) + '"]');
       if (!card) return;
       jumpToNode(card, { block: "center" });
       card.classList.add("post-spotlight");

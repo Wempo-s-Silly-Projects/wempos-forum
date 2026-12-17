@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Saturday Fools 2026-11-28 (April Fools version): "Yell Saturday". The
 // submit buttons of the new-post and reply composers READ "Yell!" for the
 // day. Purely visual and static (no motion, so reduced motion sees the same
@@ -38,13 +37,13 @@ const COMPOSER_FORMS = 'form[data-form="post-create"],form[data-form="reply"]';
 const SUBMIT = 'button[type="submit"]';
 
 // The composer submit buttons under `root` get their accessible name pinned.
-function pinLabels(root) {
+function pinLabels(root: ParentNode | null | undefined): void {
   for (const form of root?.querySelectorAll?.(COMPOSER_FORMS) ?? []) {
     for (const button of form.querySelectorAll(SUBMIT)) preserveAccessibleName(button);
   }
 }
 
-function yell(doc) {
+function yell(doc: Document): () => void {
   const html = doc.documentElement;
   html.classList.add(YELL_ROOT_CLASS);
   setCssVar(html, YELL_LABEL_VAR, cssString(t("fools.20261128.yell")));
@@ -61,7 +60,7 @@ export default Object.freeze({
   date: "2026-11-28",
   name: "fools.20261128.name",
   motion: false,
-  apply: (doc) => yell(doc),
+  apply: (doc: Document) => yell(doc),
   // After each route render: buttons painted since apply get pinned too.
-  enhance: (root) => pinLabels(root),
+  enhance: (root: ParentNode) => pinLabels(root),
 });

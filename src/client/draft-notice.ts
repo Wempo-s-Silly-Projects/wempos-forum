@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 import { t, currentLocale } from "./i18n.ts";
 import { formatRelative } from "./reltime.ts";
 import { clearDraft, draftStorage } from "./drafts.ts";
@@ -29,17 +28,26 @@ import { clearDraft, draftStorage } from "./drafts.ts";
 // stays armed so new typing saves as before. Local-only: it reads the
 // existing draft key on the form and makes no request.
 
-const askDiscard = () =>
+/** What the restored-draft notice needs from the composer. */
+interface DraftNoticeOptions {
+  form?: { dataset?: DOMStringMap } | null;
+  textarea: Pick<HTMLTextAreaElement, "value" | "focus"> & { dispatchEvent?: (event: Event) => boolean };
+  savedAt: number | string;
+  storage?: unknown;
+  confirmDiscard?: () => boolean;
+}
+
+const askDiscard = (): boolean =>
   (typeof globalThis.confirm === "function" ? globalThis.confirm(t("drafts.discardConfirm")) : true);
 
-function savedWhen(savedAt) {
+function savedWhen(savedAt: number | string): string {
   const relative = formatRelative(savedAt, { locale: currentLocale() });
   return relative || new Date(savedAt).toLocaleString(currentLocale());
 }
 
-export function createDraftNotice(document, {
+export function createDraftNotice(document: Document, {
   form, textarea, savedAt, storage = draftStorage(), confirmDiscard = askDiscard,
-}) {
+}: DraftNoticeOptions): HTMLDivElement {
   const notice = document.createElement("div");
   notice.className = "draft-notice";
   const text = document.createElement("span");

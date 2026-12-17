@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Hiding header (Batch J): on small screens the site header sticks to the
 // top, slides away while the reader scrolls down and comes back on the
 // first scroll up, with the vendored Headroom.js (MIT). It never hides while
@@ -34,7 +33,12 @@ export const HEADROOM_SRC = "/js/vendor/headroom.js";
 const SCROLL_OFFSET_PX = 120;
 const SCROLL_TOLERANCE_PX = 8;
 
-export function initHeadroom(header, { Headroom, win = globalThis } = {}) {
+type HeadroomCtor = NonNullable<typeof globalThis.Headroom>;
+
+export function initHeadroom(
+  header: HTMLElement | null | undefined,
+  { Headroom, win = globalThis }: { Headroom?: HeadroomCtor | null | undefined; win?: typeof globalThis } = {},
+): InstanceType<HeadroomCtor> | null {
   if (!header || typeof Headroom !== "function") return null;
   if (win?.matchMedia?.(HEADROOM_QUERY)?.matches !== true) return null;
   if (prefersReducedMotion(win)) header.classList.add("headroom-still");
@@ -44,15 +48,18 @@ export function initHeadroom(header, { Headroom, win = globalThis } = {}) {
     headroom.pin();
     headroom.freeze();
   });
-  header.addEventListener("focusout", (event) => {
-    if (event.relatedTarget && header.contains?.(event.relatedTarget)) return;
+  header.addEventListener("focusout", (event: FocusEvent) => {
+    if (event.relatedTarget && header.contains?.(event.relatedTarget as Node)) return;
     headroom.unfreeze();
   });
   return headroom;
 }
 
-export async function initHeaderHeadroom(document, { win = globalThis } = {}) {
-  const header = document.querySelector(".site-header");
+export async function initHeaderHeadroom(
+  document: Document,
+  { win = globalThis }: { win?: typeof globalThis } = {},
+): Promise<InstanceType<HeadroomCtor> | null> {
+  const header = document.querySelector<HTMLElement>(".site-header");
   if (!header || win?.matchMedia?.(HEADROOM_QUERY)?.matches !== true) return null;
   try {
     const Headroom = await loadVendorScripts(document, [HEADROOM_SRC], () => globalThis.Headroom);

@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Batch O: the "Quote card" action on post/reply cards and lobby messages.
 // Small and eager (render.js and the chat lobby seat it); the drawing code in
 // quote-card.js loads only when a reader actually presses the button. The
@@ -31,19 +30,43 @@ import { t } from "./i18n.ts";
 const STAFF_ROLES = Object.freeze(["owner", "admin"]);
 const GIF_ONLY = /^\[gif:[0-9a-f-]{36}\]$/;
 
-export function canQuoteCard(item, viewer) {
+/** A post or reply author, as the quote card reads them. */
+interface QuoteAuthor {
+  id?: unknown;
+  username?: unknown;
+  displayName?: string;
+  avatarUrl?: string | null;
+}
+
+/** The parts of a post or reply the quote card reads. */
+export interface QuoteItem {
+  body?: unknown;
+  visibility?: string;
+  author?: QuoteAuthor | null;
+}
+
+/** A post that passed canQuoteCard: it has a named author. */
+type QuotableItem = QuoteItem & { author: QuoteAuthor & { username: string } };
+
+/** The signed-in member, as far as the quote card cares. */
+export interface QuoteViewer {
+  id?: unknown;
+  role?: string;
+}
+
+export function canQuoteCard(item: QuoteItem | null | undefined, viewer: QuoteViewer | null | undefined): item is QuotableItem {
   const author = item?.author;
   if (!author || typeof author.username !== "string" || author.username === "") return false;
   if (item.visibility !== undefined && item.visibility !== "public") return false;
   const body = String(item.body ?? "").trim();
   if (body === "" || GIF_ONLY.test(body)) return false;
-  const staffViewer = Boolean(viewer && STAFF_ROLES.includes(viewer.role));
+  const staffViewer = viewer != null && STAFF_ROLES.includes(viewer.role ?? "");
   return !staffViewer || Number(viewer.id) === Number(author.id);
 }
 
 // The card's own copy of what it needs, taken when the button is built so a
 // later edit or re-render cannot change what was offered.
-const snapshotOf = (item) => Object.freeze({
+const snapshotOf = (item: QuotableItem) => Object.freeze({
   body: String(item.body ?? ""),
   username: item.author.username,
   displayName: item.author.displayName || item.author.username,
@@ -52,7 +75,12 @@ const snapshotOf = (item) => Object.freeze({
 
 const loadQuoteCard = () => import("./quote-card.ts");
 
-export function createQuoteCardButton(document, item, viewer, { load = loadQuoteCard } = {}) {
+export function createQuoteCardButton(
+  document: Document,
+  item: QuoteItem | null | undefined,
+  viewer: QuoteViewer | null | undefined,
+  { load = loadQuoteCard }: { load?: typeof loadQuoteCard } = {},
+): HTMLButtonElement | null {
   if (!canQuoteCard(item, viewer)) return null;
   const snapshot = snapshotOf(item);
   const button = document.createElement("button");

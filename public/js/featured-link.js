@@ -31,7 +31,21 @@ export const featuredLinkOn = (doc = globalThis.document) => siteModuleOptedIn(F
 
 // The chip: <a href rel target>host</a>, or null. The href is checked again
 // here even though the server only stores checked links.
-export function createFeaturedLinkChip(doc, post) {
+/** The parts of a post the featured-link chip and button read. */
+                                   
+               
+                   
+                         
+                                   
+ 
+
+/** The signed-in member, as far as the edit button cares. */
+                                     
+               
+                
+ 
+
+export function createFeaturedLinkChip(doc          , post                  )                           {
   if (post.parent || !featuredLinkOn(doc)) return null;
   const href = safeFeaturedLink(post.featuredLink);
   const host = href ? featuredLinkHost(href) : "";
@@ -47,7 +61,7 @@ export function createFeaturedLinkChip(doc, post) {
 }
 
 // "add a link" / "change link" for the author or staff, roots only.
-export function createFeaturedLinkButton(doc, post, currentUser) {
+export function createFeaturedLinkButton(doc          , post                  , currentUser                                       )                           {
   if (!currentUser || post.parent || !featuredLinkOn(doc)) return null;
   const isStaff = currentUser.role === "owner" || currentUser.role === "admin";
   if (!isStaff && Number(currentUser.id) !== Number(post.author?.id)) return null;
@@ -63,7 +77,7 @@ export function createFeaturedLinkButton(doc, post, currentUser) {
 
 // The prompt: { url } to save, { clear: true } for a blank answer, null on
 // Cancel, { error } for something that isn't a link.
-export function askFeaturedLink(win, current = "") {
+export function askFeaturedLink(win                        , current = "")                                                               {
   const text = win.prompt(t("featuredLink.prompt"), current);
   if (text === null) return null;
   if (!text.trim()) return { clear: true };

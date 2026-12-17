@@ -18,14 +18,32 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // v5.18: the desk's AutoMod log and DM-report queue. Builders return nodes
 // (createElement/textContent only); clicks ride the desk's data-action
 // delegation in ../routes/admin.js ("post-restore", "resolve-dm-report").
 import { addText } from "../forms.ts";
 import { currentLocale, t } from "../i18n.ts";
 
-function automodHead(entry) {
+/** One AutoMod log row from the desk payload. */
+interface AutoModEntry {
+  action?: string;
+  target?: { username?: string } | null;
+  banHours?: number | null;
+  reason: string;
+  createdAt: string | number;
+  stillHidden?: boolean;
+  targetId?: number | string;
+}
+
+/** One open DM report. */
+interface DmReport {
+  id: number | string;
+  reporter: string;
+  other: string;
+  reason: string;
+}
+
+function automodHead(entry: AutoModEntry): string {
   const user = entry.target?.username || "?";
   if (entry.action === "hide") return t("admin.automodHid", { user });
   if (entry.action === "ban") return t("admin.automodBanned", { user, hours: entry.banHours ?? "" });
@@ -34,7 +52,7 @@ function automodHead(entry) {
 
 // One card per AutoMod action: what it did, its reason, when — and, for a
 // hide still in force, the same Restore button the Hidden page uses.
-function createAutoModLog(actions, document) {
+function createAutoModLog(actions: readonly AutoModEntry[], document: Document): HTMLDivElement {
   const container = document.createElement("div");
   container.className = "automod-log";
   if (!actions.length) {
@@ -63,7 +81,7 @@ function createAutoModLog(actions, document) {
 
 // Open DM reports: who reported which conversation and why. Staff read the
 // conversation in the DM log, then resolve here.
-function createDmReportQueue(reports, document) {
+function createDmReportQueue(reports: readonly DmReport[], document: Document): HTMLDivElement {
   const container = document.createElement("div");
   container.className = "dm-report-queue";
   if (!reports.length) {

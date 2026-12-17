@@ -37,13 +37,13 @@ const COMPOSER_FORMS = 'form[data-form="post-create"],form[data-form="reply"]';
 const SUBMIT = 'button[type="submit"]';
 
 // The composer submit buttons under `root` get their accessible name pinned.
-function pinLabels(root) {
+function pinLabels(root                               )       {
   for (const form of root?.querySelectorAll?.(COMPOSER_FORMS) ?? []) {
     for (const button of form.querySelectorAll(SUBMIT)) preserveAccessibleName(button);
   }
 }
 
-function yell(doc) {
+function yell(doc          )             {
   const html = doc.documentElement;
   html.classList.add(YELL_ROOT_CLASS);
   setCssVar(html, YELL_LABEL_VAR, cssString(t("fools.20261128.yell")));
@@ -60,7 +60,7 @@ export default Object.freeze({
   date: "2026-11-28",
   name: "fools.20261128.name",
   motion: false,
-  apply: (doc) => yell(doc),
+  apply: (doc          ) => yell(doc),
   // After each route render: buttons painted since apply get pinned too.
-  enhance: (root) => pinLabels(root),
+  enhance: (root            ) => pinLabels(root),
 });
