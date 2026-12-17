@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // The forum font (Comic Neue) and its Unicode fallback chain: every Unicode
 // 18 character must land on one of our fonts or on a block we leave to the
 // reader's device, and the fallbacks must keep out of those blocks.
@@ -27,23 +26,24 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
 import vm from "node:vm";
-import { FAMILIES, FORUM_FONT_STACK, parseRanges } from "../scripts/forum-font/data.ts";
+import { FAMILIES, FORUM_FONT_STACK, parseRanges, type CodepointRange } from "../scripts/forum-font/data.ts";
 import { FONT_STORAGE_KEY, createFontPicker, readFont } from "#client/reading-comfort.js";
 import { APPEARANCE_DEFAULTS, resetAppearance } from "#client/appearance-reset.js";
-import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
+import { asFake, FakeNode, makeFakeDocument, toDom } from "./helpers/fake-dom.ts";
 
 const dir = new URL("../public/fonts/forum/", import.meta.url);
 const css = readFileSync(new URL("forum-font.css", dir), "utf8");
 const coverage = JSON.parse(readFileSync(new URL("../scripts/forum-font/unicode-coverage.json", import.meta.url), "utf8"));
-const faces = [...css.matchAll(/@font-face \{([^}]*)\}/g)].map(([, body]) => ({
-  family: body.match(/font-family: "([^"]+)"/)[1],
-  file: body.match(/url\("\.\/([^"]+)"\)/)[1],
-  ranges: parseRanges(body.match(/unicode-range: ([^;]+);/)[1]),
+const grab = (text: string, pattern: RegExp): string => pattern.exec(text)?.[1] ?? assert.fail("no match for " + pattern);
+const faces = [...css.matchAll(/@font-face \{([^}]*)\}/g)].map(([, body = ""]) => ({
+  family: grab(body, /font-family: "([^"]+)"/),
+  file: grab(body, /url\("\.\/([^"]+)"\)/),
+  ranges: parseRanges(grab(body, /unicode-range: ([^;]+);/)),
 }));
-const inRanges = (ranges, cp) => ranges.some(([a, b]) => cp >= a && cp <= b);
-const expand = (ranges) => ranges.flatMap(([a, b]) => Array.from({ length: b - a + 1 }, (_, i) => a + i));
+const inRanges = (ranges: CodepointRange[], cp: number) => ranges.some(([a, b]) => cp >= a && cp <= b);
+const expand = (ranges: CodepointRange[]) => ranges.flatMap(([a, b]) => Array.from({ length: b - a + 1 }, (_, i) => a + i));
 const device = parseRanges(coverage.device);
-const fallbackFamilies = new Set([FAMILIES.historic, FAMILIES.unifont, FAMILIES.lastResort]);
+const fallbackFamilies = new Set<string>([FAMILIES.historic, FAMILIES.unifont, FAMILIES.lastResort]);
 
 test("forum-font.css carries the licence header and credits the OFL fonts", () => {
   // Split so REUSE does not read this line as a licence tag.
@@ -56,7 +56,7 @@ test("forum-font.css carries the licence header and credits the OFL fonts", () =
 });
 
 test("every face points at a real woff2 file and uses a known family", () => {
-  const known = new Set(Object.values(FAMILIES));
+  const known = new Set<string>(Object.values(FAMILIES));
   assert.ok(faces.length > 10);
   for (const face of faces) {
     assert.ok(known.has(face.family), face.family);
@@ -112,25 +112,25 @@ test("styles.css uses the one forum font stack everywhere", () => {
 
 // --- the font setting: Default (Comic Neue) / Standard ------------------------
 
-const memoryStorage = (seed = {}) => {
+const memoryStorage = (seed: Record<string, string> = {}) => {
   const data = new Map(Object.entries(seed));
-  return { getItem: (k) => (data.has(k) ? data.get(k) : null), setItem: (k, v) => { data.set(k, String(v)); }, data };
+  return { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: unknown) => { data.set(k, String(v)); }, data };
 };
 
 test("the font picker is a labelled select that stores and paints the choice", async () => {
   const doc = makeFakeDocument({ documentElement: new FakeNode("html") });
   const storage = memoryStorage();
-  const picker = createFontPicker(doc, storage);
-  const select = Array.from(picker.children).find((c) => c.tagName === "SELECT");
+  const picker = asFake(createFontPicker(toDom(doc), storage));
+  const select = Array.from(picker.children, asFake).find((c) => c.tagName === "SELECT") ?? assert.fail("no select");
   assert.equal(picker.tagName, "LABEL");
   assert.equal(picker.getAttribute("for"), select.id);
-  assert.deepEqual(Array.from(select.children).map((o) => o.value), ["default", "standard"]);
-  assert.ok(Array.from(select.children).every((o) => o.textContent.trim().length > 0));
+  assert.deepEqual(Array.from(select.children, asFake).map((o) => o.value), ["default", "standard"]);
+  assert.ok(Array.from(select.children, asFake).every((o) => o.textContent.trim().length > 0));
   assert.equal(select.value, "default");
   select.value = "standard";
   await select.fire("change");
   assert.equal(storage.data.get(FONT_STORAGE_KEY), "standard");
-  assert.equal(doc.documentElement.dataset.font, "standard");
+  assert.equal(asFake(doc.documentElement).dataset.font, "standard");
   assert.equal(readFont(memoryStorage({ [FONT_STORAGE_KEY]: "wingdings" })), "default");
   assert.equal(readFont({ getItem() { throw new Error("blocked"); } }), "default");
 });
@@ -139,18 +139,19 @@ test("Reset appearance puts the font back to Comic Neue", () => {
   const doc = makeFakeDocument({ documentElement: new FakeNode("html") });
   const storage = memoryStorage({ [FONT_STORAGE_KEY]: "standard" });
   assert.equal(APPEARANCE_DEFAULTS[FONT_STORAGE_KEY], "default");
-  resetAppearance(doc, storage, { matchMedia: () => ({ matches: false }) });
+  resetAppearance(toDom(doc), storage, toDom({ matchMedia: () => ({ matches: false }) }));
   assert.equal(storage.data.get(FONT_STORAGE_KEY), "default");
-  assert.equal(doc.documentElement.dataset.font, "default");
+  assert.equal(asFake(doc.documentElement).dataset.font, "default");
 });
 
 test("theme-preload adds the Comic Neue preload only for the default font", () => {
-  const run = (stored) => {
+  type HeadNode = { tagName: string; href?: string; as?: string };
+  const run = (stored: Record<string, string>) => {
     const root = new FakeNode("html");
-    const head = { children: [], append(node) { this.children.push(node); } };
+    const head = { children: [] as HeadNode[], append(node: HeadNode) { this.children.push(node); } };
     const context = {
       localStorage: memoryStorage(stored),
-      document: { documentElement: root, head, createElement: (tag) => ({ tagName: tag }) },
+      document: { documentElement: root, head, createElement: (tag: string): HeadNode => ({ tagName: tag }) },
       matchMedia: () => ({ matches: false, addEventListener() {} }),
     };
     vm.runInNewContext(readFileSync(new URL("../public/js/theme-preload.js", import.meta.url), "utf8"), context);
@@ -159,8 +160,8 @@ test("theme-preload adds the Comic Neue preload only for the default font", () =
   const plain = run({});
   assert.equal(plain.root.dataset.font, undefined);
   assert.equal(plain.head.children.length, 1);
-  assert.equal(plain.head.children[0].href, "/fonts/forum/comic-neue-regular.woff2");
-  assert.equal(plain.head.children[0].as, "font");
+  assert.equal(plain.head.children[0]?.href, "/fonts/forum/comic-neue-regular.woff2");
+  assert.equal(plain.head.children[0]?.as, "font");
   const standard = run({ [FONT_STORAGE_KEY]: "standard" });
   assert.equal(standard.root.dataset.font, "standard");
   assert.equal(standard.head.children.length, 0, "standard downloads no font");
@@ -168,7 +169,7 @@ test("theme-preload adds the Comic Neue preload only for the default font", () =
 
 test("the standard font is a system sans-serif stack with no forum font in it", () => {
   const styles = readFileSync(new URL("../public/styles.css", import.meta.url), "utf8");
-  const stack = styles.match(/:root\[data-font="standard"\] \{\s*--forum-font: ([^;]+);/)[1];
+  const stack = grab(styles, /:root\[data-font="standard"\] \{\s*--forum-font: ([^;]+);/);
   assert.match(stack, /^"Forum Emoji", system-ui, .*sans-serif$/);
   for (const family of Object.values(FAMILIES)) assert.ok(!stack.includes(family), family);
   // Code stays monospace whatever the font setting.

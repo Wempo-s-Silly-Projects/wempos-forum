@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // v5.30.0: private, first-party analytics. AGGREGATE COUNTS ONLY: one row per
 // (UTC day, page type) and one per (UTC day, referring host). No IP, no user
 // id, no user agent, no cookie, no per-visit row. DNT / Sec-GPC / bots / HEAD
@@ -28,11 +27,14 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import worker from "../worker.ts";
-import { makeEnv } from "./helpers/d1.ts";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedUser } from "./helpers/seed.ts";
 
 const ROOT = new URL("../", import.meta.url);
-const source = (path) => readFileSync(new URL(path, ROOT), "utf8");
+type RouteRow = { day: string; route: string; views: number };
+type RefRow = { day: string; referrer_host: string; views: number };
+type AdminData = { days: number; enabled: boolean; totals: { day: string; views: number }[]; routes: unknown[]; referrers: unknown[] };
+const source = (path: string) => readFileSync(new URL(path, ROOT), "utf8");
 const MIGRATION = "migrations/0063_page_view_counts.sql";
 const BROWSER = "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0";
 const REFERRER_HOST_CAP = 200;
@@ -40,14 +42,14 @@ const RETENTION_DAYS = 90;
 const RETENTION_DELETE_LIMIT = 500;
 
 const today = () => new Date().toISOString().slice(0, 10);
-const daysAgo = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
+const daysAgo = (n: number) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
 const analyticsEnv = (overrides = {}) => makeEnv({ ANALYTICS_ENABLED: "true", ...overrides });
 
 // Drives the real worker with a ctx that collects waitUntil work, then waits
 // for it — so the counter's writes are visible to the assertions.
-async function visit(env, path, { method = "GET", headers = {} } = {}) {
-  const pending = [];
-  const ctx = { waitUntil: (promise) => pending.push(promise) };
+async function visit(env: TestEnv, path: string, { method = "GET", headers = {} }: { method?: string; headers?: Record<string, string> } = {}) {
+  const pending: Promise<unknown>[] = [];
+  const ctx = { waitUntil: (promise: Promise<unknown>) => { pending.push(promise); } } as unknown as ExecutionContext;
   const response = await worker.fetch(
     new Request("https://wempos-forum.com" + path, { method, headers: { "User-Agent": BROWSER, ...headers } }),
     env,
@@ -57,11 +59,11 @@ async function visit(env, path, { method = "GET", headers = {} } = {}) {
   return { response, settled };
 }
 
-const routeRows = (env) => env.__sqlite.prepare("SELECT day, route, views FROM page_view_counts ORDER BY route").all();
-const referrerRows = (env) => env.__sqlite.prepare("SELECT day, referrer_host, views FROM referrer_counts ORDER BY referrer_host").all();
-const totalViews = (env) => routeRows(env).reduce((sum, row) => sum + row.views, 0);
+const routeRows = (env: TestEnv) => env.__sqlite.prepare("SELECT day, route, views FROM page_view_counts ORDER BY route").all() as RouteRow[];
+const referrerRows = (env: TestEnv) => env.__sqlite.prepare("SELECT day, referrer_host, views FROM referrer_counts ORDER BY referrer_host").all() as RefRow[];
+const totalViews = (env: TestEnv) => routeRows(env).reduce((sum, row) => sum + row.views, 0);
 
-async function signedIn(env, role) {
+async function signedIn(env: TestEnv, role: string) {
   const id = await seedUser(env.__sqlite, { username: "A" + role + Math.floor(Math.random() * 1e6), role });
   return forgeSession(env.__sqlite, id);
 }
@@ -72,7 +74,7 @@ test("migration 0063 is CREATE-only and stores no personal fields", () => {
   const sql = source(MIGRATION);
   assert.doesNotMatch(sql.replace(/--.*$/gm, ""), /\b(ALTER|DROP|INSERT|UPDATE|DELETE)\b/i);
   const env = makeEnv();
-  const columns = (table) => env.__sqlite.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name).sort();
+  const columns = (table: string) => (env.__sqlite.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name).sort();
   assert.deepEqual(columns("page_view_counts"), ["day", "route", "views"]);
   assert.deepEqual(columns("referrer_counts"), ["day", "referrer_host", "views"]);
   for (const name of [...columns("page_view_counts"), ...columns("referrer_counts")]) {
@@ -153,18 +155,18 @@ test("distinct referrer hosts per day are capped; a known host keeps counting", 
   const rows = referrerRows(env);
   assert.equal(rows.length, REFERRER_HOST_CAP);
   assert.ok(!rows.some((r) => r.referrer_host === "brand-new.example.com"));
-  assert.equal(rows.find((r) => r.referrer_host === "h7.example.net").views, 2);
+  assert.equal((rows.find((r) => r.referrer_host === "h7.example.net") ?? assert.fail("h7 row")).views, 2);
 });
 
 // ---- never breaks the page ----------------------------------------------------
 
 // A database whose analytics statements always throw; every other query
 // (branding, sessions) passes through to the real fake.
-function failingAnalyticsDb(db) {
+function failingAnalyticsDb(db: TestEnv["FORUM_DB"]) {
   return new Proxy(db, {
     get(target, prop) {
       if (prop !== "prepare") return Reflect.get(target, prop);
-      return (sql) => {
+      return (sql: string) => {
         if (/page_view_counts|referrer_counts/.test(sql)) throw new Error("simulated D1 outage");
         return target.prepare(sql);
       };
@@ -176,7 +178,7 @@ test("a counting failure never breaks the shell response", async () => {
   const base = analyticsEnv();
   const env = { ...base, FORUM_DB: failingAnalyticsDb(base.FORUM_DB) };
   const originalError = console.error;
-  const logged = [];
+  const logged: string[] = [];
   console.error = (...args) => logged.push(args.join(" "));
   try {
     const { response, settled } = await visit(env, "/posts/1", { headers: { Referer: "https://a.example.org/" } });
@@ -185,7 +187,7 @@ test("a counting failure never breaks the shell response", async () => {
     assert.ok(settled.length >= 1, "counting was scheduled on waitUntil");
     assert.ok(settled.every((s) => s.status === "fulfilled"), "the waitUntil promise swallows the error");
     assert.ok(logged.some((line) => /analytics/i.test(line)), "the failure is logged");
-    const noCtx = await worker.fetch(new Request("https://wempos-forum.com/", { headers: { "User-Agent": BROWSER } }), env, {});
+    const noCtx = await worker.fetch(new Request("https://wempos-forum.com/", { headers: { "User-Agent": BROWSER } }), env, {} as unknown as ExecutionContext);
     assert.equal(noCtx.status, 200);
   } finally {
     console.error = originalError;
@@ -213,7 +215,7 @@ test("GET /api/admin/analytics: anon 401, member 403, staff 200 with aggregates"
   for (const role of ["admin", "moderator"]) {
     const response = await call(env, "/api/admin/analytics?days=30", { session: await signedIn(env, role) });
     assert.equal(response.status, 200, role);
-    const data = await response.json();
+    const data = (await response.json()) as AdminData;
     assert.equal(data.days, 30);
     assert.equal(data.enabled, true);
     assert.deepEqual(data.totals, [{ day: today(), views: 2 }]);
@@ -225,7 +227,7 @@ test("GET /api/admin/analytics: anon 401, member 403, staff 200 with aggregates"
 test("enabled reports the switch so the desk can say counting is off", async () => {
   const env = makeEnv();
   const id = await seedUser(env.__sqlite, { username: "Offowner", role: "admin" });
-  const data = await (await call(env, "/api/admin/analytics", { session: forgeSession(env.__sqlite, id) })).json();
+  const data = (await (await call(env, "/api/admin/analytics", { session: forgeSession(env.__sqlite, id) })).json()) as AdminData;
   assert.equal(data.enabled, false);
   assert.deepEqual([data.totals, data.routes, data.referrers], [[], [], []]);
 });
@@ -235,10 +237,10 @@ test("days must be 7 or 30 (default 7); older rows fall outside the window", asy
   const session = await signedIn(env, "admin");
   env.__sqlite.prepare("INSERT INTO page_view_counts (day, route, views) VALUES (?, 'home', 5), (?, 'home', 3)")
     .run(daysAgo(10), today());
-  const week = await (await call(env, "/api/admin/analytics", { session })).json();
+  const week = (await (await call(env, "/api/admin/analytics", { session })).json()) as AdminData;
   assert.equal(week.days, 7);
   assert.deepEqual(week.totals, [{ day: today(), views: 3 }]);
-  const month = await (await call(env, "/api/admin/analytics?days=30", { session })).json();
+  const month = (await (await call(env, "/api/admin/analytics?days=30", { session })).json()) as AdminData;
   assert.equal(month.totals.length, 2);
   for (const bad of ["9", "abc", "-7", "7.0", "3000"]) {
     assert.equal((await call(env, "/api/admin/analytics?days=" + bad, { session })).status, 400, bad);
@@ -256,12 +258,12 @@ test("retention: rows older than 90 days are deleted on read, in bounded batches
   }
   old.run(daysAgo(RETENTION_DAYS - 1), "keep");
   assert.equal((await call(env, "/api/admin/analytics", { session })).status, 200);
-  const count = (table) => env.__sqlite.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n;
+  const count = (table: string) => (env.__sqlite.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n;
   assert.equal(count("page_view_counts"), 100 + 1, "one bounded batch per read");
   assert.equal(count("referrer_counts"), 100);
   await call(env, "/api/admin/analytics", { session });
   assert.equal(count("page_view_counts"), 1);
-  assert.equal(env.__sqlite.prepare("SELECT route FROM page_view_counts").get().route, "keep");
+  assert.equal((env.__sqlite.prepare("SELECT route FROM page_view_counts").get() as { route: string }).route, "keep");
   assert.match(source("api/analytics.ts"), /DELETE FROM page_view_counts[\s\S]*?LIMIT/);
 });
 

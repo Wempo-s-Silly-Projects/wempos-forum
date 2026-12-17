@@ -18,39 +18,40 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Bookmark reminders (Discourse-parity A29, module bookmark-reminders):
 // api/bookmark-reminders.ts (routes + the minute cron sweep) and the
 // post-page picker in public/js/bookmark-reminders.js.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makeEnv } from "./helpers/d1.ts";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedPost, seedUser } from "./helpers/seed.ts";
-import { makeFakeDocument } from "./helpers/fake-dom.ts";
+import { asFake, makeFakeDocument, toDom, type FakeDocument, type FakeNode } from "./helpers/fake-dom.ts";
 import {
   BOOKMARK_REMINDER_LABEL, MAX_REMINDER_LIST, MAX_PENDING_REMINDERS, runDueBookmarkReminders,
 } from "../api/bookmark-reminders.ts";
 import { attachBookmarkReminders, presetTime } from "#client/bookmark-reminders.js";
 
 let counter = 0;
-async function person(env, role = "member") {
+async function person(env: TestEnv, role = "member") {
   counter += 1;
   const id = await seedUser(env.__sqlite, { username: "bm" + role.slice(0, 3) + counter, role });
   return { id, session: forgeSession(env.__sqlite, id) };
 }
+type Person = Awaited<ReturnType<typeof person>>;
+type Call = [string, string, unknown];
 const ROUTE = "/api/bookmark-reminders";
 const nowSec = () => Math.floor(Date.now() / 1000);
-const save = (env, who, post) => call(env, `/api/posts/${post}/bookmark`, { method: "PUT", session: who.session });
-const unsave = (env, who, post) => call(env, `/api/posts/${post}/bookmark`, { method: "DELETE", session: who.session });
-const remind = (env, who, post, at) => call(env, `${ROUTE}?post=${post}`, { method: "PUT", session: who.session, body: { at } });
-const clear = (env, who, post) => call(env, `${ROUTE}?post=${post}`, { method: "DELETE", session: who.session });
-const list = async (env, who, ids) => (await call(env, `${ROUTE}?posts=${ids.join(",")}`, { session: who.session })).json();
-const setting = (env, admin, key, value) => call(env, "/api/admin/settings", { method: "PUT", session: admin.session, body: { key, value } });
-const pings = (env, user) => env.__sqlite.prepare(
+const save = (env: TestEnv, who: Person, post: number) => call(env, `/api/posts/${post}/bookmark`, { method: "PUT", session: who.session });
+const unsave = (env: TestEnv, who: Person, post: number) => call(env, `/api/posts/${post}/bookmark`, { method: "DELETE", session: who.session });
+const remind = (env: TestEnv, who: Person, post: number, at: number | string) => call(env, `${ROUTE}?post=${post}`, { method: "PUT", session: who.session, body: { at } });
+const clear = (env: TestEnv, who: Person, post: number) => call(env, `${ROUTE}?post=${post}`, { method: "DELETE", session: who.session });
+const list = async (env: TestEnv, who: Person, ids: number[]) => (await call(env, `${ROUTE}?posts=${ids.join(",")}`, { session: who.session })).json();
+const setting = (env: TestEnv, admin: Person, key: string, value: unknown) => call(env, "/api/admin/settings", { method: "PUT", session: admin.session, body: { key, value } });
+const pings = (env: TestEnv, user: number) => env.__sqlite.prepare(
   "SELECT target_post_id, reply_id, label FROM notifications WHERE user_id = ? AND label = ?",
 ).all(user, BOOKMARK_REMINDER_LABEL).map((row) => ({ ...row }));
-const pending = (env) => env.__sqlite.prepare("SELECT COUNT(*) AS n FROM bookmark_reminders").get().n;
+const pending = (env: TestEnv) => (env.__sqlite.prepare("SELECT COUNT(*) AS n FROM bookmark_reminders").get() as { n: number }).n;
 
 async function setup({ on = true } = {}) {
   const env = makeEnv({ CAPTCHA: "off" });
@@ -80,7 +81,7 @@ test("set, list, move and clear a reminder on a saved post", async () => {
   const at = nowSec() + 3600;
   const response = await remind(env, ann, post, at);
   assert.equal(response.status, 200);
-  assert.equal((await response.json()).at, new Date(at * 1000).toISOString());
+  assert.equal(((await response.json()) as { at: string }).at, new Date(at * 1000).toISOString());
   assert.deepEqual(await list(env, ann, [post]), { reminders: { [post]: new Date(at * 1000).toISOString() } });
   assert.equal((await remind(env, ann, post, at + 60)).status, 200, "setting again moves it");
   assert.equal(pending(env), 1);
@@ -140,10 +141,10 @@ test("no reminders on posts you can't see; list limits and bad input", async () 
   assert.ok(MAX_PENDING_REMINDERS >= 50);
 });
 
-const docWith = (on) => makeFakeDocument({
-  querySelector: (selector) => (selector === 'meta[name="site-modules-on"]' && on ? { getAttribute: () => "other, bookmark-reminders" } : null),
+const docWith = (on: boolean) => makeFakeDocument({
+  querySelector: (selector: string) => (selector === 'meta[name="site-modules-on"]' && on ? { getAttribute: () => "other, bookmark-reminders" } : null),
 });
-function card(doc, id, saved) {
+function card(doc: FakeDocument, id: number, saved: boolean) {
   const node = doc.createElement("article");
   node.dataset.postId = String(id);
   const actions = doc.createElement("div");
@@ -155,6 +156,9 @@ function card(doc, id, saved) {
   node.append(actions);
   return node;
 }
+const fireChange = (node: FakeNode) => {
+  (node.listeners.change?.[0] ?? assert.fail("no change listener"))({ preventDefault: () => undefined });
+};
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 test("client presets: +3h, tomorrow 9:00 and a week out at 9:00, local time", () => {
@@ -167,41 +171,41 @@ test("client presets: +3h, tomorrow 9:00 and a week out at 9:00, local time", ()
 test("client: pickers on saved cards only; picking saves, clearing deletes", async () => {
   const doc = docWith(true);
   const [a, b] = [card(doc, 1, true), card(doc, 2, false)];
-  const calls = [];
-  const request = async (path, options = {}) => {
+  const calls: Call[] = [];
+  const request = async (path: string, options: { method?: string; body?: unknown } = {}) => {
     calls.push([path, options.method ?? "GET", options.body]);
     if (options.method === "PUT") return { ok: true, at: "2026-12-18T09:00:00.000Z" };
     if (options.method === "DELETE") return { ok: true, at: null };
     return { reminders: {} };
   };
-  await attachBookmarkReminders([a, b], doc, { request });
+  await attachBookmarkReminders([a, b], toDom(doc), { request });
   assert.deepEqual(calls, [["/api/bookmark-reminders?posts=1", "GET", undefined]]);
   assert.equal(b.querySelector(".bookmark-reminder"), null);
-  const picker = a.querySelector(".bookmark-reminder");
+  const picker = a.querySelector(".bookmark-reminder") ?? assert.fail("picker");
   assert.equal(picker.children.length, 4, "placeholder + 3 presets, no clear yet");
   picker.value = "tomorrow";
-  picker.listeners.change[0]();
+  fireChange(picker);
   await tick();
   await tick();
-  assert.equal(calls[1][0], "/api/bookmark-reminders?post=1");
-  assert.equal(calls[1][1], "PUT");
-  assert.ok(Number.isSafeInteger(calls[1][2].at));
+  assert.equal(calls[1]?.[0], "/api/bookmark-reminders?post=1");
+  assert.equal(calls[1]?.[1], "PUT");
+  assert.ok(Number.isSafeInteger((calls[1]?.[2] as { at: number }).at));
   assert.equal(a.querySelectorAll(".bookmark-reminder").length, 1, "repaint replaces, never duplicates");
-  const again = a.querySelector(".bookmark-reminder");
+  const again = a.querySelector(".bookmark-reminder") ?? assert.fail("repainted picker");
   assert.equal(again.children.length, 5, "clear shows once a reminder is set");
-  assert.ok(a.reminderStatus.textContent.length > 0);
+  assert.ok(asFake(a.reminderStatus).textContent.length > 0);
   again.value = "clear";
-  again.listeners.change[0]();
+  fireChange(again);
   await tick();
   await tick();
-  assert.deepEqual(calls[2].slice(0, 2), ["/api/bookmark-reminders?post=1", "DELETE"]);
-  assert.equal(a.querySelector(".bookmark-reminder").children.length, 4);
+  assert.deepEqual(calls[2]?.slice(0, 2), ["/api/bookmark-reminders?post=1", "DELETE"]);
+  assert.equal((a.querySelector(".bookmark-reminder") ?? assert.fail("picker")).children.length, 4);
 });
 
 test("client: off, or nothing saved, means no read", async () => {
   let reads = 0;
   const request = async () => { reads += 1; return {}; };
-  assert.equal(await attachBookmarkReminders([card(docWith(false), 1, true)], docWith(false), { request }), null);
-  assert.equal(await attachBookmarkReminders([card(docWith(true), 1, false)], docWith(true), { request }), null);
+  assert.equal(await attachBookmarkReminders([card(docWith(false), 1, true)], toDom(docWith(false)), { request }), null);
+  assert.equal(await attachBookmarkReminders([card(docWith(true), 1, false)], toDom(docWith(true)), { request }), null);
   assert.equal(reads, 0);
 });
