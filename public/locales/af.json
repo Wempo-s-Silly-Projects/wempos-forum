@@ -106,6 +106,7 @@
   "app.signInFailedTitle": "Kan nie nou aanmeld nie",
   "app.siteName": "{siteName}",
   "app.staleBanner": "Die forum is bygewerk terwyl hierdie bladsy oop was. Herlaai vir die nuutste weergawe.",
+  "app.betaBanner": "Dit is 'n beta-weergawe! Daar is geen waarborg dat enigiets sal werk nie",
   "app.startupBody": "'n Opstartfout het die forum onderbreek! Verfris nadat die werf bygewerk is.",
   "app.startupHeading": "Die forum kon nie begin nie:(",
   "app.titleWithPage": "{page} · {siteName}",

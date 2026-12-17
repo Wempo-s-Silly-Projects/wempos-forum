@@ -106,6 +106,7 @@
   "app.signInFailedTitle": "Ara mateix no es pot iniciar la sessió",
   "app.siteName": "{siteName}",
   "app.staleBanner": "El fòrum s'ha actualitzat mentre aquesta pàgina era oberta. Torna-la a carregar per veure la versió més nova.",
+  "app.betaBanner": "Això és una versió beta! No hi ha cap garantia que res funcioni",
   "app.startupBody": "Un error d'arrencada ha interromput el fòrum! Actualitza la pàgina quan el lloc s'hagi actualitzat.",
   "app.startupHeading": "El fòrum no ha pogut arrencar :(",
   "app.titleWithPage": "{page} · {siteName}",

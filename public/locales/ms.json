@@ -106,6 +106,7 @@
   "app.signInFailedTitle": "Tidak dapat log masuk sekarang",
   "app.siteName": "{siteName}",
   "app.staleBanner": "Forum telah dikemas kini semasa halaman ini terbuka. Muat semula untuk versi terbaharu.",
+  "app.betaBanner": "Ini versi beta! Tiada jaminan apa-apa akan berfungsi",
   "app.startupBody": "Ralat permulaan mengganggu forum! Segarkan semula selepas laman dikemas kini.",
   "app.startupHeading": "Forum tidak dapat dimulakan:(",
   "app.titleWithPage": "{page} · {siteName}",

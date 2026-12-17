@@ -106,6 +106,7 @@
   "app.signInFailedTitle": "Nuk mund të hysh tani",
   "app.siteName": "{siteName}",
   "app.staleBanner": "Forumi u përditësua ndërsa kjo faqe ishte e hapur. Ringarko për versionin më të ri.",
+  "app.betaBanner": "Ky është një version beta! Nuk ka asnjë garanci që diçka do të funksionojë",
   "app.startupBody": "Një gabim gjatë nisjes e ndërpreu forumin! Rifresko pasi të përditësohet faqja.",
   "app.startupHeading": "Forumi nuk mundi të niset:(",
   "app.titleWithPage": "{page} · {siteName}",

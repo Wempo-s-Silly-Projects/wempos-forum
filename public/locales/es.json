@@ -106,6 +106,7 @@
   "app.signInFailedTitle": "No se puede iniciar sesión ahora",
   "app.siteName": "{siteName}",
   "app.staleBanner": "El foro se actualizó mientras tenías esta página abierta. Recarga para ver la versión más nueva.",
+  "app.betaBanner": "¡Esta es una versión beta! No hay ninguna garantía de que algo funcione",
   "app.startupBody": "¡Un error de arranque interrumpió el foro! Actualiza la página cuando el sitio se haya actualizado.",
   "app.startupHeading": "El foro no pudo arrancar :(",
   "app.titleWithPage": "{page} · {siteName}",

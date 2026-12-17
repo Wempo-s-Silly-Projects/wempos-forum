@@ -122,3 +122,31 @@ test("a plugin without its own lockfile stays in the workspace", (t) => {
 
   assert.doesNotMatch(out, /ignore-workspace/);
 });
+
+// docs/typescript.md: typescript-eslint supports TypeScript <6.1 only, so its
+// packages get the TypeScript 6 API package while the root `tsc` stays 7.
+function readPackageVia(root, pkg) {
+  const script = `const { hooks } = require(${JSON.stringify(join(root, ".pnpmfile.cjs"))});
+process.stdout.write(JSON.stringify(hooks.readPackage(${JSON.stringify(pkg)})));`;
+  return JSON.parse(execFileSync(process.execPath, ["-e", script], { cwd: root, encoding: "utf8" }));
+}
+
+test("typescript-eslint packages get the TypeScript 6 API instead of a typescript peer", (t) => {
+  const root = scratchCheckout(t);
+  const out = readPackageVia(root, {
+    name: "@typescript-eslint/typescript-estree",
+    dependencies: { debug: "^4" },
+    peerDependencies: { typescript: ">=4.8.4 <6.1.0" },
+    peerDependenciesMeta: { typescript: { optional: true } },
+  });
+  assert.equal(out.dependencies.typescript, "npm:@typescript/typescript6@6.0.2");
+  assert.equal(out.dependencies.debug, "^4");
+  assert.equal("typescript" in out.peerDependencies, false);
+  assert.equal("typescript" in out.peerDependenciesMeta, false);
+});
+
+test("packages outside typescript-eslint keep their typescript peer", (t) => {
+  const root = scratchCheckout(t);
+  const pkg = { name: "some-tool", peerDependencies: { typescript: "*" } };
+  assert.deepEqual(readPackageVia(root, pkg), pkg);
+});

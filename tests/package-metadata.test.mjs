@@ -32,7 +32,8 @@ test("package metadata permits publication and declares the supported runtime", 
   assert.equal(pkg.private, false, "the package must not be marked private");
   assert.equal(pkg.license, "AGPL-3.0-or-later");
   assert.equal(pkg.type, "module");
-  assert.equal(pkg.engines?.node, ">=22");
+  // 22.18 is the first Node that strips TypeScript types by default.
+  assert.equal(pkg.engines?.node, ">=22.18");
   assert.equal(pkg.scripts?.test, "node scripts/vendor-fetch.mjs && node --test");
 });
 

@@ -99,7 +99,7 @@ export async function applyUserBan(db, { targetId, modId, reason, expiresAt, ipB
   return Number(results[1]?.meta?.last_row_id);
 }
 
-export async function createUserBan(db, targetId, modId, request, env) {
+export async function createUserBan(db, targetId, modId, request, env, actorRole = "admin") {
   const body = await readJson(request);
   const reason = applyWordFilter(requiredText(body.reason, "ban reason", 500), filterWords(env));
   const now = nowSeconds();
@@ -119,7 +119,10 @@ export async function createUserBan(db, targetId, modId, request, env) {
     }
     expiresAt = candidate;
   }
-  await applyUserBan(db, { targetId, modId, reason, expiresAt, ipBan: body.ipBan === true || body.ipBan === "true" });
+  const ipBan = body.ipBan === true || body.ipBan === "true";
+  // IP bans stay owner-only, as on the case route (api/cases.mjs).
+  if (ipBan && actorRole !== "owner") throw new HttpError(403, "only the owner can do that.");
+  await applyUserBan(db, { targetId, modId, reason, expiresAt, ipBan });
   return json({ ok: true, expiresAt }, 201);
 }
 
@@ -170,7 +173,11 @@ async function handleBanMutationRoute(request, env, url, path, method) {
   if (publicRole(target.role) === "owner" || targetId === session.user.id) {
     throw new HttpError(403, "owner accounts can't be banned here.");
   }
-  if (method === "POST") return createUserBan(db, targetId, session.user.id, request, env);
+  // Like the case route: an admin is demoted before they can be banned.
+  if (method === "POST" && publicRole(target.role) === "admin") {
+    throw new HttpError(403, "admins and the owner can't be the target of a case. demote them first.");
+  }
+  if (method === "POST") return createUserBan(db, targetId, session.user.id, request, env, session.user.role);
   return revokeUserBan(db, targetId, session.user.id, request, env);
 }
 

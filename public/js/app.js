@@ -98,6 +98,7 @@ import { paintSourceLink } from "./source-link.js";
 import { siteModuleOn } from "./site-modules.js";
 import { guestMustSignIn, paintGlobalNotice, paintLegalLinks } from "./site-settings.js";
 import { loadBanner } from "./banner.js";
+import { paintBetaBanner } from "./beta-banner.js";
 import { attachRecentSearches } from "./recent-searches.js";
 import { wireSkipLink } from "./skip-link.js";
 import { registerServiceWorker } from "./sw-register.js";
@@ -594,6 +595,8 @@ async function boot() {
   paintSourceLink(document);
   paintGlobalNotice(document);
   await i18nReady();
+  // Beta builds wear the red striped warning strip (hostname check, beta only).
+  paintBetaBanner(document);
   // Legal links (G16): the footer's terms / privacy / faq, when set.
   paintLegalLinks(document, (key) => t(key));
   // Banner (opt-in module): one GET once translations are ready.

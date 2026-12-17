@@ -22,6 +22,7 @@
 // (through the feed module's listRootPosts), and deep reply-text search.
 // Moved verbatim from api/posts.mjs.
 import { SEARCH_USERS_SQL } from "../constants.mjs";
+import { hiddenProfileSql, profileHiddenFrom } from "./core/hidden-profile.mjs";
 import { banFilterSql, listRootPosts } from "./posts-feed.mjs";
 import { readSession } from "./core/auth.mjs";
 import { HttpError, json } from "./core/http.mjs";
@@ -29,6 +30,14 @@ import { publicPost, publicUser, userByUsernameKey } from "./core/shapers.mjs";
 import { viewerBlockFilterSql } from "./core/blocks.mjs";
 import { ACTIVE_BAN_SQL, canViewPost } from "./core/visibility.mjs";
 import { unlistedFilterSql } from "./core/unlisted.mjs";
+
+// Member search with hidden profiles (api/core/hidden-profile.mjs) taken
+// into account: a hidden profile is never matched on its bio, and the row
+// says whether it is hidden so the route can blank the bio.
+const HIDDEN_PROFILE_ROW = hiddenProfileSql("users.id");
+const MEMBER_SEARCH_SQL = SEARCH_USERS_SQL
+  .replace(" FROM users ", ", " + HIDDEN_PROFILE_ROW + " AS profile_hidden FROM users ")
+  .replace("instr(lower(bio), ?) > 0", "(instr(lower(bio), ?) > 0 AND NOT " + HIDDEN_PROFILE_ROW + ")");
 
 // Wave 5.36: the date-range windows (seconds) and the two sort orders.
 // "any" and "relevant" are the defaults (the classic answer, unchanged).
@@ -82,14 +91,17 @@ export async function handleSearchRoute(request, env, url, path, method) {
       // An unknown name answers an EMPTY result — search treats it as no
       // matches, never an error (it also feeds the People panel).
       authorId = author ? Number(author.id) : -1;
+      // A hidden profile's posts don't list by name either (its profile's
+      // recent posts are empty too): same answer as an unknown name.
+      if (author && await profileHiddenFrom(env, viewer, author.id)) authorId = -1;
     }
     // Blocks (v4.4): block-paired members don't surface in each other's
     // member results — the profile read would be refused anyway. The clause
     // rides BEFORE SEARCH_USERS_SQL's ORDER BY/LIMIT suffix.
     const userBlockFilter = viewerBlockFilterSql(viewer, "id");
     const usersSql = userBlockFilter
-      ? SEARCH_USERS_SQL.replace(" ORDER BY username_key", " " + userBlockFilter.trim() + " ORDER BY username_key")
-      : SEARCH_USERS_SQL;
+      ? MEMBER_SEARCH_SQL.replace(" ORDER BY username_key", " " + userBlockFilter.trim() + " ORDER BY username_key")
+      : MEMBER_SEARCH_SQL;
     const users = await db.prepare(usersSql)
       .bind(...(userBlockFilter ? [query, query, viewer.id, viewer.id] : [query, query])).all();
     const posts = await listRootPosts(env, viewer, {
@@ -97,7 +109,13 @@ export async function handleSearchRoute(request, env, url, path, method) {
       sinceSeconds: filters.sinceSeconds, sortNew: filters.sortNew,
     });
     const payload = {
-      users: (users.results || []).map(publicUser),
+      // A member who hid their profile keeps their bio from everyone but
+      // staff and themselves, as on the profile page (profileHiddenFrom).
+      users: (users.results || []).map((row) => {
+        const shaped = publicUser(row);
+        const seesHidden = viewer && (viewer.role === "owner" || viewer.role === "admin" || Number(viewer.id) === Number(row.id));
+        return Number(row.profile_hidden) === 1 && !seesHidden ? { ...shaped, bio: "" } : shaped;
+      }),
       posts: posts.posts,
     };
     if (inRaw === "replies") {

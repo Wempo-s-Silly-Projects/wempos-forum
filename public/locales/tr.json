@@ -106,6 +106,7 @@
   "app.signInFailedTitle": "Şu anda giriş yapılamıyor",
   "app.siteName": "{siteName}",
   "app.staleBanner": "Bu sayfa açıkken forum güncellendi. En yeni sürüm için sayfayı yenile.",
+  "app.betaBanner": "Bu bir beta sürümü! Herhangi bir şeyin çalışacağının garantisi yok",
   "app.startupBody": "Bir başlatma hatası forumu durdurdu! Site güncellendikten sonra sayfayı yenile.",
   "app.startupHeading": "Forum başlatılamadı:(",
   "app.titleWithPage": "{page} · {siteName}",

@@ -24,7 +24,7 @@
 // The post's author or staff, root posts only. Authors can't change a
 // locked post's link; banned members can't change anything. 404 while the
 // "featured-link" module is off (its path).
-import { assertNotBanned, requireUser } from "./core/auth.mjs";
+import { assertCanPublish, requireUser } from "./core/auth.mjs";
 import { ERROR_CODES } from "./core/error-codes.mjs";
 import { HttpError, json, rateLimit, readJson, requireMutationApplied } from "./core/http.mjs";
 import { nowSeconds } from "./core/crypto.mjs";
@@ -38,7 +38,8 @@ export const FEATURED_LINK_ROUTE = /^\/api\/posts\/(\d+)\/featured-link$/;
 async function guardedRoot(request, env, postId) {
   const session = await requireUser(request, env);
   const viewer = session.user;
-  await assertNotBanned(env, viewer.id);
+  // The same gate as a post edit (a ban or an unread warning stops it).
+  await assertCanPublish(env, viewer.id);
   await rateLimit(request, env, "write", "featured-link:" + viewer.id);
   const row = await postById(env, postId, viewer.id);
   if (!(await canViewPost(env, row, viewer))) throw new HttpError(404, ERROR_CODES.thread_not_found);

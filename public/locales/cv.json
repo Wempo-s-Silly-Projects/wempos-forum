@@ -106,6 +106,7 @@
   "app.signInFailedTitle": "Халӗ кӗме май ҫук",
   "app.siteName": "{siteName}",
   "app.staleBanner": "Ку страница уҫӑ чухне форума ҫӗнетрӗҫ. Ҫӗнӗ верси валли каллех тиев.",
+  "app.betaBanner": "Ку бета-верси! Мӗн те пулин ӗҫлессине никам та шантармасть",
   "app.startupBody": "Форум пуҫланнӑ чухне йӑнӑш пулчӗ! Сайта ҫӗнетсен каллех тиев.",
   "app.startupHeading": "Форум пуҫланаймарӗ:(",
   "app.titleWithPage": "{page} · {siteName}",

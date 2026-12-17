@@ -106,6 +106,7 @@
   "app.signInFailedTitle": "Kirjautuminen ei onnistu juuri nyt",
   "app.siteName": "{siteName}",
   "app.staleBanner": "Foorumi päivitettiin, kun tämä sivu oli auki. Lataa uudelleen saadaksesi uusimman version.",
+  "app.betaBanner": "Tämä on beetaversio! Ei ole mitään takuuta, että mikään toimii",
   "app.startupBody": "Käynnistysvirhe keskeytti foorumin! Päivitä sivu, kun sivusto on päivitetty.",
   "app.startupHeading": "Foorumi ei käynnistynyt:(",
   "app.titleWithPage": "{page} · {siteName}",

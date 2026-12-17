@@ -106,6 +106,7 @@
   "app.signInFailedTitle": "Away culuh maduddumtam",
   "app.siteName": "{siteName}",
   "app.staleBanner": "Ta safha fakimte waqdi foorum qusbime. Qusba muxxo geytoh qagitak culsis.",
+  "app.betaBanner": "Tah beta buildi! Aynim taamittam xiqqa iyya caddo maleh",
   "app.startupBody": "Naharsih dirab foorum yeerecceye! Site qusbimek lakal qagitak culsis.",
   "app.startupHeading": "Foorum naharuh maduddumne:(",
   "app.titleWithPage": "{page} · {siteName}",

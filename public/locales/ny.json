@@ -106,6 +106,7 @@
   "app.signInFailedTitle": "Simungalowe pakali pano",
   "app.siteName": "{siteName}",
   "app.staleBanner": "Bwalo lasinthidwa pamene tsambali linali lotseguka. Tsegulaninso kuti muone zatsopano.",
+  "app.betaBanner": "Iyi ndi mtundu wa beta! Palibe chitsimikizo kuti chilichonse chigwira ntchito",
   "app.startupBody": "Cholakwika choyambira chasokoneza bwalo! Tsegulaninso tsambalo likasinthidwa.",
   "app.startupHeading": "Bwalo silinathe kuyamba:(",
   "app.titleWithPage": "{page} · {siteName}",

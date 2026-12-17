@@ -106,6 +106,7 @@
   "app.signInFailedTitle": "አሁን መግባት አይቻልም",
   "app.siteName": "{siteName}",
   "app.staleBanner": "ይህ ገጽ ክፍት ሆኖ ሳለ መድረኩ ተዘምኗል። አዲሱን ስሪት ለማግኘት እንደገና ይጫኑ።",
+  "app.betaBanner": "ይህ የቤታ ስሪት ነው! ማንኛውም ነገር እንደሚሰራ ዋስትና የለም",
   "app.startupBody": "የመነሻ ስህተት መድረኩን አቋርጦታል! ጣቢያው ከተዘመነ በኋላ ያድሱ።",
   "app.startupHeading": "መድረኩ መጀመር አልቻለም:(",
   "app.titleWithPage": "{page} · {siteName}",

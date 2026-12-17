@@ -106,6 +106,7 @@
   "app.signInFailedTitle": "Anmelden gerade nicht möglich",
   "app.siteName": "{siteName}",
   "app.staleBanner": "Das Forum wurde aktualisiert, während diese Seite offen war. Lade neu für die neueste Version.",
+  "app.betaBanner": "Das ist eine Beta-Version! Es gibt keine Garantie, dass irgendwas funktioniert",
   "app.startupBody": "Ein Fehler beim Start hat das Forum unterbrochen! Lade neu, sobald die Seite aktualisiert wurde.",
   "app.startupHeading": "Das Forum konnte nicht starten :(",
   "app.titleWithPage": "{page} · {siteName}",

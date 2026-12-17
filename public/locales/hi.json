@@ -106,6 +106,7 @@
   "app.signInFailedTitle": "अभी साइन इन नहीं हो पा रहा",
   "app.siteName": "{siteName}",
   "app.staleBanner": "यह पेज खुला रहते हुए फ़ोरम अपडेट हो गया। नया वर्ज़न पाने के लिए रीलोड करें।",
+  "app.betaBanner": "यह एक बीटा बिल्ड है! कुछ भी काम करेगा, इसकी कोई गारंटी नहीं है",
   "app.startupBody": "स्टार्टअप में एक एरर की वजह से फ़ोरम रुक गया! साइट अपडेट होने के बाद रीफ़्रेश करें।",
   "app.startupHeading": "फ़ोरम शुरू नहीं हो पाया :(",
   "app.titleWithPage": "{page} · {siteName}",

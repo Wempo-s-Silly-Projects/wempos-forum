@@ -106,6 +106,7 @@
   "app.signInFailedTitle": "Jichhax janiw mantañjamäkiti",
   "app.siteName": "{siteName}",
   "app.staleBanner": "Aka laphi jist'aratäkipanw forox machaqar tukuyatäna. Machaq versión uñjañatakix wasitat apsuma.",
+  "app.betaBanner": "Akax mä beta versión ukawa! Janiw kunas irnaqañapatakix garantía utjkiti",
   "app.startupBody": "Qalltawi pantjasiwa forox sayt'ayatawa! Machaqar tukuyatäkipan wasitat apsuma.",
   "app.startupHeading": "Forox janiw qalltañjamäkänti:(",
   "app.titleWithPage": "{page} · {siteName}",

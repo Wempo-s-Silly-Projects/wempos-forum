@@ -106,6 +106,7 @@
   "app.signInFailedTitle": "I tɛ se ka don sisan",
   "app.siteName": "{siteName}",
   "app.staleBanner": "Forumu kurayara ka ɲɛ in to dayɛlɛlen. A lakura walasa ka a kura sɔrɔ.",
+  "app.betaBanner": "Nin ye beta ye! Sabati si tɛ ko foyi bɛna baara kɛ",
   "app.startupBody": "Daminɛ fili dɔ ye forumu bali! A lakura ni siti kurayara.",
   "app.startupHeading": "Forumu ma se ka daminɛ:(",
   "app.titleWithPage": "{page} · {siteName}",

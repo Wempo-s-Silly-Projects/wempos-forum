@@ -106,6 +106,7 @@
   "app.signInFailedTitle": "Hiện chưa đăng nhập được",
   "app.siteName": "{siteName}",
   "app.staleBanner": "Diễn đàn đã được cập nhật trong lúc trang này đang mở. Tải lại để dùng phiên bản mới nhất.",
+  "app.betaBanner": "Đây là bản beta! Không có gì đảm bảo bất cứ thứ gì sẽ hoạt động",
   "app.startupBody": "Một lỗi khởi động đã làm gián đoạn diễn đàn! Hãy làm mới sau khi trang được cập nhật.",
   "app.startupHeading": "Diễn đàn không khởi động được:(",
   "app.titleWithPage": "{page} · {siteName}",

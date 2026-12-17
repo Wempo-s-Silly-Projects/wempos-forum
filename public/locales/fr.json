@@ -106,6 +106,7 @@
   "app.signInFailedTitle": "Connexion impossible pour le moment",
   "app.siteName": "{siteName}",
   "app.staleBanner": "Le forum a été mis à jour pendant que cette page était ouverte. Recharge pour avoir la dernière version.",
+  "app.betaBanner": "Ceci est une version bêta ! Rien ne garantit que quoi que ce soit fonctionne",
   "app.startupBody": "Une erreur au démarrage a interrompu le forum ! Actualise une fois le site mis à jour.",
   "app.startupHeading": "Le forum n’a pas pu démarrer :(",
   "app.titleWithPage": "{page} · {siteName}",

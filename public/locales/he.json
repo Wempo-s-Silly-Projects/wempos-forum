@@ -106,6 +106,7 @@
   "app.signInFailedTitle": "אי אפשר להתחבר כרגע",
   "app.siteName": "{siteName}",
   "app.staleBanner": "הפורום עודכן בזמן שהדף הזה היה פתוח. רעננו כדי לקבל את הגרסה החדשה.",
+  "app.betaBanner": "זוהי גרסת בטא! אין שום הבטחה שמשהו יעבוד",
   "app.startupBody": "שגיאת הפעלה עצרה את הפורום! רעננו אחרי שהאתר יתעדכן.",
   "app.startupHeading": "הפורום לא הצליח לעלות :(",
   "app.titleWithPage": "{page} · {siteName}",

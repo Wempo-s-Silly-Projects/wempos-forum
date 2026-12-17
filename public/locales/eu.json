@@ -106,6 +106,7 @@
   "app.signInFailedTitle": "Ezin da saioa hasi orain",
   "app.siteName": "{siteName}",
   "app.staleBanner": "Foroa eguneratu egin da orri hau irekita zegoen bitartean. Birkargatu bertsio berriena izateko.",
+  "app.betaBanner": "Hau beta bertsio bat da! Ez dago inolako bermerik ezer ibiliko denik",
   "app.startupBody": "Abioko errore batek foroa eten du! Freskatu gunea eguneratu ondoren.",
   "app.startupHeading": "Foroa ezin izan da abiarazi:(",
   "app.titleWithPage": "{page} · {siteName}",

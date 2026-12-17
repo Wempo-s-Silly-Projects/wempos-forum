@@ -106,6 +106,7 @@
   "app.signInFailedTitle": "Praegu ei saa sisse logida",
   "app.siteName": "{siteName}",
   "app.staleBanner": "Foorumit uuendati sel ajal, kui see leht oli avatud. Uusima versiooni saamiseks laadi leht uuesti.",
+  "app.betaBanner": "See on beetaversioon! Pole mingit garantiid, et miski töötab",
   "app.startupBody": "Käivitusviga katkestas foorumi töö! Värskenda lehte pärast saidi uuendamist.",
   "app.startupHeading": "Foorumit ei õnnestunud käivitada:(",
   "app.titleWithPage": "{page} · {siteName}",

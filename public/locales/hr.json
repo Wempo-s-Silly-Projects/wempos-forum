@@ -106,6 +106,7 @@
   "app.signInFailedTitle": "Trenutačno se ne možeš prijaviti",
   "app.siteName": "{siteName}",
   "app.staleBanner": "Forum je ažuriran dok je ova stranica bila otvorena. Osvježi je za najnoviju verziju.",
+  "app.betaBanner": "Ovo je beta verzija! Nema jamstva da će išta raditi",
   "app.startupBody": "Pogreška pri pokretanju prekinula je forum! Osvježi stranicu kad se web-mjesto ažurira.",
   "app.startupHeading": "Forum se nije mogao pokrenuti:(",
   "app.titleWithPage": "{page} · {siteName}",
