@@ -59,6 +59,7 @@ import { maskSpoilers } from "../markdown.js";
 import { appendHighlighted } from "../search-highlight.js";
 import { createSearchFilters, searchApiPath } from "../search-filters.js";
 import { BOARDS, BOARD_BY_SLUG, composerBoardChoices } from "../boards.js";
+import { createQuietBoardIdeas } from "../quiet-board.js";
 import { homepageInterests, homepageIntro } from "../home-intro.js";
 import { askFeaturedLink } from "../featured-link.js";
 import { loadWelcomeBanner } from "../welcome-banner.js";
@@ -614,6 +615,12 @@ async function renderCategoryRoute(route           , context             , versi
     board.slug === SUGGESTIONS_BOARD
       ? suggestionsEmptyText()
       : (feedViewEmptyText(route.view) || t("feed.categoryEmpty", { board: board.label })));
+  // Quiet-board ideas: example openers while a board is still near-empty,
+  // for members who can post there (default view only).
+  if (user && !board.staffOnly && !route.view) {
+    const ideas = createQuietBoardIdeas(document, board.slug, data.feed.posts.length);
+    if (ideas) main.append(ideas);
+  }
   // Suggestion rank (wave 34): each card shows its place in the vote order.
   if (board.slug === SUGGESTIONS_BOARD) numberSuggestionCards(document, main);
   if (!data.feed.nextBefore) return;

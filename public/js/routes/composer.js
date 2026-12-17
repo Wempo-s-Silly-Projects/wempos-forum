@@ -29,6 +29,7 @@ import { addSubmit, createPanel, element, need, setMessage } from "../dom.js";
 import { fieldOf } from "../api.js";
 import { state } from "../state.js";
 import { createSelect, createTextarea } from "../forms.js";
+import { createBoardHint } from "../board-hint.js";
                                                  
 import {
   COMPOSER_ACCEPT,
@@ -97,13 +98,12 @@ function createComposer(name        , label        , buttonLabel        , postID
   form.dataset.form = name;
   if (postID !== null) form.dataset.postId = String(postID);
   if (board) form.dataset.board = board;
-  if (boardChoices) {
-    form.append(createSelect(document, {
-      id: `${name}-${postID ?? "new"}-board`, name: "board",
-      label: t("composer.category"),
-      options: boardChoices,
-    }));
-  }
+  const boardPicker = boardChoices ? createSelect(document, {
+    id: `${name}-${postID ?? "new"}-board`, name: "board",
+    label: t("composer.category"),
+    options: boardChoices,
+  }) : null;
+  if (boardPicker) form.append(boardPicker);
   // The reply-to-reply mini composer shares the "reply" form name with the
   // detail route's root composer, so the textarea id carries the target id to
   // keep label/for pairs unique in the document.
@@ -145,6 +145,10 @@ function createComposer(name        , label        , buttonLabel        , postID
   attachAutogrow(bodyField);
   // @mention autocomplete (wave 2026-11-21): suggestions from /api/search.
   attachMentionPicker(bodyField, document);
+  // Board hint (quiet boards): "this fits help & bugs better?" under the
+  // home composer's picker, one tap to move, never automatic.
+  const boardSelect = form.querySelector                   ('select[name="board"]');
+  if (boardPicker && boardSelect) boardPicker.after(createBoardHint(boardSelect, bodyField, document));
   // Caps guard (wave 5.5 F1): a shouting note + one-click fix, local only.
   form.append(createCapsGuard(bodyField, document));
   // Paste / drop an image (wave 30): staged as pending until Attach.
