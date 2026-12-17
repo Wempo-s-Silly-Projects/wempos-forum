@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Filter store (v4.3): the word-filter list lives in D1 (site_settings key
 // "filtered_words") and is edited from the admin desk — a full-list editor and
 // a bulk-add box. The FILTERED_WORDS secret keeps serving as the fallback
@@ -56,7 +55,7 @@ const CACHE_TTL_MS = 30_000;
 // empty one) the D1 value wins.
 const cache = { loaded: false, raw: "", at: 0 };
 
-export async function ensureFilterWords(env) {
+export async function ensureFilterWords(env: Env) {
   if (cache.loaded && Date.now() - cache.at < CACHE_TTL_MS) return;
   try {
     const row = await env.FORUM_DB.prepare(
@@ -91,7 +90,7 @@ const BUILTIN_LISTS = [badWordsEn, badWordsEs, badWordsFr, badWordsDe, badWordsP
 const SPACELESS_LISTS = new Set(["ch"]);
 const WORD_CHAR = "[\\p{L}\\p{N}]";
 
-function builtinEntry(word, spaceless) {
+function builtinEntry(word: unknown, spaceless: boolean): string | null {
   let entry = String(word ?? "").trim().toLowerCase();
   if (!entry) return null;
   if (!spaceless && !entry.includes("*") && /^[a-z0-9 _+'.-]+$/.test(entry)) {
@@ -110,30 +109,30 @@ function builtinEntry(word, spaceless) {
 }
 
 export const BUILTIN_FILTER_WORDS = [...new Set(BUILTIN_LISTS.flatMap((list) =>
-  (Array.isArray(list?.words) ? list.words : []).map((word) => builtinEntry(word, SPACELESS_LISTS.has(list.id))),
+  (Array.isArray(list?.words) ? list.words : []).map((word: unknown) => builtinEntry(word, SPACELESS_LISTS.has(list.id))),
 ).filter(Boolean))].join("\n");
 
 // The owner's own list: the desk's D1 row once it exists, otherwise the
 // secret. This is what the desk editor shows and saves, and what usernames'
 // stricter substring check runs (the built-in list's short words would
 // otherwise refuse names like "Cassandra").
-export function deskFilterWords(env) {
+export function deskFilterWords(env: Env) {
   return cache.loaded ? cache.raw : (env.FILTERED_WORDS ?? "");
 }
 
 // The effective list every masking call uses: the owner's list plus the
 // built-in strong-language list. The joined string is stable per desk list,
 // so the filter's compile cache still hits.
-export function filterWords(env) {
+export function filterWords(env: Env) {
   const desk = deskFilterWords(env).trimEnd();
   return desk ? desk + "\n" + BUILTIN_FILTER_WORDS : BUILTIN_FILTER_WORDS;
 }
 
-export function filterWordsSource(env) {
+export function filterWordsSource(env: Env) {
   return cache.loaded ? "database" : (env.FILTERED_WORDS ? "secret" : "none");
 }
 
-async function saveFilterWords(env, raw) {
+async function saveFilterWords(env: Env, raw: string): Promise<void> {
   await env.FORUM_DB.prepare(
     "INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?) " +
     "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
@@ -143,13 +142,13 @@ async function saveFilterWords(env, raw) {
   cache.at = Date.now();
 }
 
-function filterUpdatedAt(row) {
+function filterUpdatedAt(row: Readonly<Record<string, unknown>> | null | undefined): string | null {
   return row && Number.isFinite(Number(row.updated_at))
     ? new Date(Number(row.updated_at) * 1000).toISOString()
     : null;
 }
 
-export async function handleFilterAdminRoutes(request, env, url, path, method) {
+export async function handleFilterAdminRoutes(request: Request, env: Env, url: URL, path: string, method: string) {
   if (path !== "/api/admin/filter" && path !== "/api/admin/filter/entries") return null;
 
   if (method === "GET" && path === "/api/admin/filter") {
@@ -235,16 +234,18 @@ export async function handleFilterAdminRoutes(request, env, url, path, method) {
 
 // Body decoding shared by the two write routes: JSON object payloads carry the
 // fields; a bare string body is treated as { words } / { entries } directly.
-async function readJsonBody(request, maximum) {
+type FilterBody = { readonly words?: unknown; readonly entries?: unknown };
+
+async function readJsonBody(request: Request, maximum: number): Promise<FilterBody> {
   const raw = new TextDecoder().decode(await readLimitedBody(request, maximum));
   try {
     const parsed = parseJsonSafely(raw);
-    return parsed && typeof parsed === "object" ? parsed : { words: raw, entries: raw };
+    return parsed && typeof parsed === "object" ? (parsed as FilterBody) : { words: raw, entries: raw };
   } catch {
     return { words: raw, entries: raw };
   }
 }
 
-function splitFilterWordsCount(raw) {
+function splitFilterWordsCount(raw: string): number {
   return splitFilterEntries(raw).filter((entry) => entry.trim()).length;
 }

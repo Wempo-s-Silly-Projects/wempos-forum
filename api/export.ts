@@ -228,7 +228,7 @@ export async function buildExport(env, userId) {
   };
 }
 
-export async function handleExportRoutes(request, env, url, path, method) {
+export async function handleExportRoutes(request: Request, env: Env, url: URL, path: string, method: string) {
   if (path !== "/api/me/export" || method !== "GET") return null;
   const { user } = await requireSignedInRead(request, env);
   // Heavy read: the shared write tier, keyed per member (not per network).

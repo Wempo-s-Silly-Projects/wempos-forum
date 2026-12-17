@@ -250,7 +250,7 @@ async function storePreview(db, url, preview, now) {
   ]);
 }
 
-export async function handleLinkPreviewRoutes(request, env, url, path, method) {
+export async function handleLinkPreviewRoutes(request: Request, env: Env, url: URL, path: string, method: string) {
   if (path !== LINK_PREVIEW_PATH) return null;
   if (method !== "GET") throw new HttpError(405, "that method isn't supported.");
   const session = await requireSignedInRead(request, env);

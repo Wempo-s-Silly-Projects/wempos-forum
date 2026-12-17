@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // v4.0 plan 3, Task 2: the avatar topic module — one lifecycle, one file.
 // Intake lives here (upload + limits, from profiles.mjs), serving lives here
 // (handleAvatarReadRoute), and the moderation queue lives
@@ -43,7 +42,7 @@ export const MAX_AVATAR_REQUEST_BYTES = MAX_AVATAR_BYTES + 64 * 1024;
 // the candidate even when an approved avatar is still serving publicly —
 // uncacheable; everyone else sees the approved avatar or 404. The session is
 // only consulted when a pending set exists, so guest 404s never read sessions.
-async function handleAvatarReadRoute(request, env, url, path, method) {
+async function handleAvatarReadRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   const db = env.FORUM_DB;
   const avatarMatch = path.match(/^\/api\/avatars\/([0-9]+)$/);
   if (avatarMatch) {
@@ -74,7 +73,7 @@ async function handleAvatarReadRoute(request, env, url, path, method) {
 
     if (row.avatar_mime && row.has_avatar) {
       const response = await cachedImageResponse(
-        request, `/__edge-cache/avatars/${userId}/${encodeURIComponent(String(row.avatar_version || "none"))}/${encodeURIComponent(row.avatar_mime)}`,
+        request, `/__edge-cache/avatars/${userId}/${encodeURIComponent(String(row.avatar_version || "none"))}/${encodeURIComponent(String(row.avatar_mime))}`,
         async () => {
           const approved = await db.prepare("SELECT avatar_data FROM users WHERE id = ? LIMIT 1").bind(userId).first();
           return approved && approved.avatar_data
@@ -90,7 +89,7 @@ async function handleAvatarReadRoute(request, env, url, path, method) {
   return null;
 }
 
-async function handleAvatarUploadRoute(request, env, url, path, method) {
+async function handleAvatarUploadRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   const db = env.FORUM_DB;
   if (path === "/api/me/avatar" && method === "POST") {
     const session = await requireUser(request, env);
@@ -156,7 +155,7 @@ async function handleAvatarUploadRoute(request, env, url, path, method) {
 }
 
 // Pending avatar moderation queue: oldest uploads first, capped at 100.
-async function handleAvatarQueueRoute(request, env, url, path, method) {
+async function handleAvatarQueueRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   const db = env.FORUM_DB;
   if (path === "/api/admin/avatars" && method === "GET") {
     await requireStaff(request, env, false);
@@ -181,7 +180,9 @@ async function handleAvatarQueueRoute(request, env, url, path, method) {
   return null;
 }
 
-export async function resolveAvatarPending(db, userId, approve, pendingVersion = null) {
+export async function resolveAvatarPending(
+  db: D1Database, userId: unknown, approve: boolean, pendingVersion: string | null = null,
+): Promise<void> {
   if (approve) {
     // Copy the pending set into the approved set and clear pending in one
     // statement — SQLite evaluates every RHS against the pre-update row, so
@@ -226,7 +227,7 @@ export async function resolveAvatarPending(db, userId, approve, pendingVersion =
   }
 }
 
-async function handleAvatarModerationRoute(request, env, url, path, method) {
+async function handleAvatarModerationRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   const match = path.match(/^\/api\/admin\/avatars\/([0-9]+)\/(approve|reject)$/);
   if (!match || method !== "POST") return null;
 

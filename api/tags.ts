@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Thread tags (v5.44.0, migration 0070):
 //   GET    /api/tags                — every tag (public), by label;
 //   POST   /api/admin/tags          — staff: { slug, label } (≤ TAG_TOTAL_MAX tags);
@@ -60,16 +59,18 @@ const TAG_POSTS_ROUTE = /^\/api\/tags\/([^/]+)\/posts$/;
 const CURSOR_PATTERN = /^[0-9]{1,15}$/;
 const TAG_COLUMNS = "t.id, t.slug, t.label";
 
-const isStaff = (viewer) => Boolean(viewer && (viewer.role === "owner" || viewer.role === "admin"));
-const iso = (seconds) => new Date(Number(seconds) * 1000).toISOString();
-const shapeTag = (row) => ({ id: Number(row.id), slug: String(row.slug), label: String(row.label) });
+type Viewer = { readonly id?: unknown; readonly role?: unknown } | null | undefined;
 
-async function readViewer(request, env) {
+const isStaff = (viewer: Viewer): boolean => Boolean(viewer && (viewer.role === "owner" || viewer.role === "admin"));
+const iso = (seconds: unknown): string => new Date(Number(seconds) * 1000).toISOString();
+const shapeTag = (row: Readonly<Record<string, unknown>>) => ({ id: Number(row.id), slug: String(row.slug), label: String(row.label) });
+
+async function readViewer(request: Request, env: Env) {
   const session = await readSession(request, env);
   return session && session.user ? session.user : null;
 }
 
-async function memberWrite(request, env, staff = false) {
+async function memberWrite(request: Request, env: Env, staff = false) {
   const session = staff ? await requireStaff(request, env) : await requireUser(request, env);
   await assertCanPublish(env, session.user.id);
   await rateLimit(request, env, "write", String(session.user.id));
@@ -78,7 +79,7 @@ async function memberWrite(request, env, staff = false) {
 
 // ---------------------------------------------------------------- staff CRUD
 
-function readNewTag(env, body) {
+function readNewTag(env: Env, body: Readonly<Record<string, unknown>>): { slug: string; label: string } {
   const slug = typeof body.slug === "string" ? body.slug : "";
   const label = typeof body.label === "string" ? body.label.trim() : "";
   if (!TAG_SLUG_PATTERN.test(slug)) {
@@ -96,7 +97,7 @@ function readNewTag(env, body) {
 
 // The cap rides the INSERT itself (one statement, no read-then-write race);
 // a duplicate slug is DO NOTHING. 0 changes = which of the two, then 409.
-async function createTag(request, env) {
+async function createTag(request: Request, env: Env) {
   const session = await memberWrite(request, env, true);
   const { slug, label } = readNewTag(env, await readJson(request));
   const db = env.FORUM_DB;
@@ -113,14 +114,14 @@ async function createTag(request, env) {
   return json({ tag: { id, slug, label } }, 201);
 }
 
-async function deleteTag(request, env, tagId) {
+async function deleteTag(request: Request, env: Env, tagId: number): Promise<Response> {
   await memberWrite(request, env, true);
   const removed = await env.FORUM_DB.prepare("DELETE FROM forum_tags WHERE id = ?").bind(tagId).run();
   if (Number(removed.meta?.changes) !== 1) throw new HttpError(404, "tag not found.");
   return json({ ok: true });
 }
 
-async function listTags(env) {
+async function listTags(env: Env) {
   const rows = (await env.FORUM_DB.prepare(
     "SELECT " + TAG_COLUMNS + " FROM forum_tags t ORDER BY t.label COLLATE NOCASE, t.id LIMIT " + TAG_TOTAL_MAX,
   ).all()).results || [];
@@ -129,7 +130,7 @@ async function listTags(env) {
 
 // ---------------------------------------------------------------- a thread's tags
 
-async function threadTags(db, postId) {
+async function threadTags(db: D1Database, postId: number) {
   const rows = (await db.prepare(
     "SELECT " + TAG_COLUMNS + " FROM thread_tags tt JOIN forum_tags t ON t.id = tt.tag_id " +
     "WHERE tt.post_id = ? ORDER BY t.label COLLATE NOCASE, t.id LIMIT " + THREAD_TAG_MAX,
@@ -137,15 +138,15 @@ async function threadTags(db, postId) {
   return rows.map(shapeTag);
 }
 
-async function viewablePost(env, postId, viewer) {
+async function viewablePost(env: Env, postId: number, viewer: Viewer): Promise<Record<string, unknown>> {
   const post = await env.FORUM_DB.prepare(
     "SELECT id, parent_id, author_id, visibility FROM posts WHERE id = ? LIMIT 1",
   ).bind(postId).first();
-  if (!(await canViewPost(env, post, viewer))) throw new HttpError(404, "couldn't find that post.");
+  if (!post || !(await canViewPost(env, post, viewer))) throw new HttpError(404, "couldn't find that post.");
   return post;
 }
 
-function readTagIds(body) {
+function readTagIds(body: Readonly<Record<string, unknown>>): number[] {
   const ids = body.tagIds;
   const valid = Array.isArray(ids) && ids.every((id) => Number.isSafeInteger(id) && id > 0);
   if (!valid || new Set(ids).size !== ids.length) throw new HttpError(400, "choose tags from the list.");
@@ -153,7 +154,7 @@ function readTagIds(body) {
   return ids;
 }
 
-async function setThreadTags(request, env, postId) {
+async function setThreadTags(request: Request, env: Env, postId: number): Promise<Response> {
   const session = await memberWrite(request, env);
   const viewer = session.user;
   const post = await viewablePost(env, postId, viewer);
@@ -180,7 +181,7 @@ async function setThreadTags(request, env, postId) {
   return json({ tags: await threadTags(db, postId) });
 }
 
-async function handlePostTagsRoute(request, env, path, method) {
+async function handlePostTagsRoute(request: Request, env: Env, path: string, method: string) {
   const match = path.match(POST_TAGS_ROUTE);
   if (!match) return null;
   const postId = Number(match[1]);
@@ -193,32 +194,32 @@ async function handlePostTagsRoute(request, env, path, method) {
 // ---------------------------------------------------------------- the tag listing
 
 // The visibility law for the listing, with its binds in text order.
-function listingVisibilitySql(viewer) {
+function listingVisibilitySql(viewer: Viewer): { sql: string; values: unknown[] } {
   const member = viewer && !isStaff(viewer);
   const blockClause = viewerBlockFilterSql(viewer, "p.author_id");
   return {
     sql: "p.parent_id IS NULL AND p.visibility = 'public' AND " + banFilterSql("p") +
       unlistedFilterSql("p.id", viewer) + (member ? " AND " + viewablePostSql("p.id") : "") + blockClause + " ",
     values: [
-      ...(member ? Array(VIEWABLE_POST_BINDS).fill(viewer.id) : []),
-      ...(blockClause ? [viewer.id, viewer.id] : []),
+      ...(member && viewer ? Array(VIEWABLE_POST_BINDS).fill(viewer.id) : []),
+      ...(blockClause && viewer ? [viewer.id, viewer.id] : []),
     ],
   };
 }
 
-function replyTallySql(viewer) {
+function replyTallySql(viewer: Viewer): { sql: string; values: unknown[] } {
   const blocks = viewerBlockFilterSql(viewer, "rc.author_id") + viewerBlockFilterSql(viewer, "rl.author_id");
   // publicReplyCountSql places the filter in both of its halves: binds twice.
-  return { sql: publicReplyCountSql(blocks), values: blocks ? Array(8).fill(viewer.id) : [] };
+  return { sql: publicReplyCountSql(blocks), values: blocks && viewer ? Array(8).fill(viewer.id) : [] };
 }
 
-export async function findTagBySlug(db, slug) {
+export async function findTagBySlug(db: D1Database, slug: unknown) {
   if (typeof slug !== "string" || !TAG_SLUG_PATTERN.test(slug)) return null;
   const row = await db.prepare("SELECT " + TAG_COLUMNS + " FROM forum_tags t WHERE t.slug = ? LIMIT 1").bind(slug).first();
   return row ? shapeTag(row) : null;
 }
 
-async function tagListing(request, env, url, slug) {
+async function tagListing(request: Request, env: Env, url: URL, slug: string): Promise<Response> {
   const tag = await findTagBySlug(env.FORUM_DB, slug);
   if (!tag) throw new HttpError(404, "tag not found.");
   const beforeRaw = url.searchParams.get("before");
@@ -243,10 +244,10 @@ async function tagListing(request, env, url, slug) {
     lastActivityAt: iso(row.last_activity_at ?? row.created_at),
   }));
   const hasMore = rows.length > FEED_PAGE_SIZE;
-  return json({ tag, threads, nextBefore: hasMore && threads.length ? threads[threads.length - 1].id : null });
+  return json({ tag, threads, nextBefore: hasMore && threads.length ? threads[threads.length - 1]?.id ?? null : null });
 }
 
-export async function handleTagRoutes(request, env, url, path, method) {
+export async function handleTagRoutes(request: Request, env: Env, url: URL, path: string, method: string) {
   if (path === "/api/tags") {
     if (method !== "GET") throw new HttpError(405, "that method isn't supported.");
     return listTags(env);
@@ -263,7 +264,7 @@ export async function handleTagRoutes(request, env, url, path, method) {
   const listing = path.match(TAG_POSTS_ROUTE);
   if (listing) {
     if (method !== "GET") throw new HttpError(405, "that method isn't supported.");
-    return tagListing(request, env, url, listing[1]);
+    return tagListing(request, env, url, listing[1] ?? "");
   }
   return handlePostTagsRoute(request, env, path, method);
 }
