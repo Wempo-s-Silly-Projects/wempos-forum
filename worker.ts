@@ -19,6 +19,7 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 import { HttpError, json, secureResponse, securityHeaders, unconditional } from "./api/core/http.ts";
+import { sealLegacyTotpSecrets } from "./api/core/totp-secret-box.ts";
 import { STATIC_HTML_PAGES } from "./constants.ts";
 import { dispatch, errorReply } from "./api/core/http-base.ts";
 import { codedErrorReply } from "./api/core/error-codes.ts";
@@ -429,6 +430,13 @@ export default {
         await pruneClientErrors(env);
       } catch (error) {
         console.error("scheduled client-error retention cleanup failed:", error);
+      }
+      // 2FA secrets at rest: seal any legacy plain seed nobody used since.
+      try {
+        const totp = await sealLegacyTotpSecrets(env);
+        if (totp.sealed) console.info("sealed legacy 2FA secrets", totp);
+      } catch (error) {
+        console.error("2FA secret sealing sweep failed:", error instanceof Error ? error.name : "unknown");
       }
     }
     try {

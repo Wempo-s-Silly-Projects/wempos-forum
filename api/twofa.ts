@@ -37,6 +37,7 @@ import { verifyPassword } from "./core/passwords.ts";
 import { publicUser, userByUsernameKey } from "./core/shapers.ts";
 import { generateTotpSecret, normalizeTotpAlgorithm, otpauthUri, totpMatchStep, verifyTotpCode } from "./core/totp.ts";
 import { assertMaintenanceLoginAllowed } from "./core/maintenance-state.ts";
+import { revealTotpSecret, sealTotpSecret } from "./core/totp-secret-box.ts";
 import { siteName } from "./branding.ts";
 
 // Backup codes (v4.8.1): the Discord-style single-use sign-in codes used
@@ -67,6 +68,9 @@ export async function verifyCodeAnswer(
   db: D1Database, userId: unknown, secret: unknown, code: string, algorithm: unknown,
 ): Promise<boolean> {
   if (isSixDigitCode(code)) {
+    // No usable seed (e.g. a sealed box that will not open) is a wrong code,
+    // never a 500.
+    if (typeof secret !== "string" || secret === "") return false;
     const step = await totpMatchStep(secret, code, nowSeconds(), normalizeTotpAlgorithm(algorithm));
     return step !== null && claimTotpStep(db, userId, step);
   }
@@ -156,7 +160,8 @@ async function handleTotpRoutes(request: Request, env: Env, url: URL, path: stri
     const algorithm = normalizeTotpAlgorithm(body.algorithm);
     const secret = generateTotpSecret();
     await db.batch([
-      db.prepare("UPDATE users SET totp_pending_secret = ? WHERE id = ?").bind(secret, session.user.id),
+      db.prepare("UPDATE users SET totp_pending_secret = ? WHERE id = ?")
+        .bind(await sealTotpSecret(env, session.user.id, secret), session.user.id),
       db.prepare(
         "INSERT INTO totp_algorithms (user_id, algorithm, created_at) " +
           "SELECT id, ?, ? FROM users WHERE id = ? AND totp_enabled = 0 " +
@@ -184,7 +189,10 @@ async function handleTotpRoutes(request: Request, env: Env, url: URL, path: stri
     ).bind(session.user.id).first();
     if (!row) throw new HttpError(400, "start the two-factor setup first — there is no pending secret.");
     const algorithm = normalizeTotpAlgorithm(row.algorithm);
-    if (!(await verifyTotpCode(row.totp_pending_secret, code, nowSeconds(), algorithm))) {
+    // The pending seed is sealed at rest; a legacy plain one is sealed here
+    // first, and the promote below matches on whatever the row now holds.
+    const pending = await revealTotpSecret(env, session.user.id, "totp_pending_secret", row.totp_pending_secret);
+    if (!pending.secret || !(await verifyTotpCode(pending.secret, code, nowSeconds(), algorithm))) {
       throw new HttpError(401, "that code isn't right, so nothing was changed.");
     }
     // Promote only the secret the code was verified against: a setup re-run
@@ -192,7 +200,7 @@ async function handleTotpRoutes(request: Request, env: Env, url: URL, path: stri
     const result = await db.prepare(
       "UPDATE users SET totp_secret = totp_pending_secret, totp_pending_secret = NULL, totp_enabled = 1 " +
         "WHERE id = ? AND totp_enabled = 0 AND totp_pending_secret = ?",
-    ).bind(session.user.id, row.totp_pending_secret).run();
+    ).bind(session.user.id, pending.stored).run();
     if (Number(result.meta?.changes) !== 1) {
       throw new HttpError(409, "two-factor setup already finished in another tab.");
     }
@@ -219,7 +227,8 @@ async function handleTotpRoutes(request: Request, env: Env, url: URL, path: stri
         "WHERE u.id = ? AND u.totp_enabled = 1 AND u.totp_secret IS NOT NULL LIMIT 1",
     ).bind(session.user.id).first();
     if (!row) throw new HttpError(409, "two-factor authentication isn't on.");
-    if (!(await verifyCodeAnswer(db, session.user.id, row.totp_secret, code, row.algorithm))) {
+    const liveSecret = (await revealTotpSecret(env, session.user.id, "totp_secret", row.totp_secret)).secret;
+    if (!(await verifyCodeAnswer(db, session.user.id, liveSecret, code, row.algorithm))) {
       throw new HttpError(401, "that code isn't right, so nothing was changed.");
     }
     await db.batch([
@@ -260,7 +269,8 @@ async function handleTotpRoutes(request: Request, env: Env, url: URL, path: stri
       if (!code) {
         throw new HttpError(400, "type the 6-digit code from your authenticator app, or a backup code.");
       }
-      if (!(await verifyCodeAnswer(db, session.user.id, row.totp_secret, code, row.algorithm))) {
+      const liveSecret = (await revealTotpSecret(env, session.user.id, "totp_secret", row.totp_secret)).secret;
+      if (!(await verifyCodeAnswer(db, session.user.id, liveSecret, code, row.algorithm))) {
         throw new HttpError(401, "that code isn't right, so nothing was changed.");
       }
     }
@@ -330,7 +340,8 @@ async function handleTotpRoutes(request: Request, env: Env, url: URL, path: stri
       throw new HttpError(401, "this verification ran out. sign in again.");
     }
     await assertMaintenanceLoginAllowed(env, userId);
-    if (!(await verifyCodeAnswer(db, userId, keyRow.totp_secret, code, keyRow.algorithm))) {
+    const liveSecret = (await revealTotpSecret(env, userId, "totp_secret", keyRow.totp_secret)).secret;
+    if (!(await verifyCodeAnswer(db, userId, liveSecret, code, keyRow.algorithm))) {
       throw new HttpError(401, "that code isn't right.");
     }
     // Consume at the LAST step, gated on the delete's own changes count: a
