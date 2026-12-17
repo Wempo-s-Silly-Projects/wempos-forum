@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Permalinks (Discourse-parity G6): Discourse's admin permalinks, rebuilt for
 // this forum (no Discourse code). Staff map an old path (from a site that
 // moved here) to a post, a path on this forum or an https link; a visit to
@@ -54,9 +53,16 @@ export const MAX_PERMALINK_URL = 500;
 const ADMIN_PATH = "/api/admin/permalinks";
 // eslint-disable-next-line no-control-regex -- refusing control characters is the point
 const UNSAFE = /[\s\u0000-\u001f\u007f\\]/;
+const TARGET_KINDS: readonly unknown[] = ["post", "path", "url"];
+
+export type PermalinkTarget =
+  | { kind: "post"; value: number }
+  | { kind: "path"; value: string }
+  | { kind: "url"; value: string };
+export interface PermalinkEntry { from: string; to: PermalinkTarget }
 
 // cleanPath(raw) -> "/a/b" (no trailing slash, no query or fragment), or null.
-export function cleanPath(raw) {
+export function cleanPath(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
   let path = raw.trim();
   if (!path || path.length > MAX_PERMALINK_PATH || UNSAFE.test(path) || /[?#]/.test(path)) return null;
@@ -66,11 +72,11 @@ export function cleanPath(raw) {
   return path || null;
 }
 
-const isPage = (path) => routeForPath(path, "").name !== "not-found";
-const isReserved = (path) => path === "/" || path === "/mcp" || path.startsWith("/api/") || path === "/api";
+const isPage = (path: string): boolean => routeForPath(path, "").name !== "not-found";
+const isReserved = (path: string): boolean => path === "/" || path === "/mcp" || path.startsWith("/api/") || path === "/api";
 
 // cleanSource(raw) -> a path that is no page here, or throws 400.
-export function cleanSource(raw) {
+export function cleanSource(raw: unknown): string {
   const path = cleanPath(raw);
   if (!path) throw new HttpError(400, "send the old path, like /t/old-topic/123 (no ? or # part).");
   if (isReserved(path) || isPage(path)) throw new HttpError(400, "that path is already a page here, so it can't redirect.");
@@ -78,7 +84,7 @@ export function cleanSource(raw) {
 }
 
 // cleanLink(raw) -> a normalised https URL without credentials, or null.
-export function cleanLink(raw) {
+export function cleanLink(raw: unknown): string | null {
   if (typeof raw !== "string" || raw.length > MAX_PERMALINK_URL || UNSAFE.test(raw.trim())) return null;
   let link;
   try { link = new URL(raw.trim()); } catch { return null; }
@@ -87,51 +93,51 @@ export function cleanLink(raw) {
 }
 
 // cleanTarget(body) -> { kind: "post" | "path" | "url", value }, or throws 400.
-function cleanTarget(body) {
+function cleanTarget(body: Record<string, unknown> | null | undefined): PermalinkTarget {
   const kinds = ["postId", "path", "url"].filter((key) => body?.[key] !== undefined && body[key] !== null && body[key] !== "");
   if (kinds.length !== 1) throw new HttpError(400, "pick one place to send people: a post, a path or a link.");
   if (kinds[0] === "postId") {
-    const id = body.postId;
-    if (!Number.isSafeInteger(id) || id < 1) throw new HttpError(400, "send the post's id as a number.");
+    const id = body?.postId;
+    if (typeof id !== "number" || !Number.isSafeInteger(id) || id < 1) throw new HttpError(400, "send the post's id as a number.");
     return { kind: "post", value: id };
   }
   if (kinds[0] === "path") {
-    const path = cleanPath(body.path);
+    const path = cleanPath(body?.path);
     if (!path || path.startsWith("/api/")) throw new HttpError(400, "send a path on this forum, like /boards/general.");
     return { kind: "path", value: path };
   }
-  const link = cleanLink(body.url);
+  const link = cleanLink(body?.url);
   if (!link) throw new HttpError(400, "links have to start with https:// (no username or password in them).");
   return { kind: "url", value: link };
 }
 
-const decode = (value) => {
+const decode = (value: unknown): PermalinkTarget | null => {
   try {
-    const target = JSON.parse(String(value));
-    return target && ["post", "path", "url"].includes(target.kind) ? target : null;
+    const target = JSON.parse(String(value)) as { kind?: unknown } | null;
+    return target && TARGET_KINDS.includes(target.kind) ? (target as PermalinkTarget) : null;
   } catch {
     return null;
   }
 };
 
-async function readPermalink(env, source) {
+async function readPermalink(env: Env, source: string): Promise<PermalinkTarget | null> {
   const row = await env.FORUM_DB.prepare("SELECT value FROM site_settings WHERE key = ? LIMIT 1")
-    .bind(PERMALINK_PREFIX + source).first();
+    .bind(PERMALINK_PREFIX + source).first<{ value: unknown }>();
   return row ? decode(row.value) : null;
 }
 
-async function listPermalinks(env) {
+async function listPermalinks(env: Env): Promise<PermalinkEntry[]> {
   const { results = [] } = await env.FORUM_DB.prepare(
     "SELECT key, value FROM site_settings WHERE substr(key, 1, ?) = ? ORDER BY key LIMIT ?",
-  ).bind(PERMALINK_PREFIX.length, PERMALINK_PREFIX, MAX_PERMALINKS).all();
+  ).bind(PERMALINK_PREFIX.length, PERMALINK_PREFIX, MAX_PERMALINKS).all<{ key: unknown; value: unknown }>();
   return results
     .map((row) => ({ from: String(row.key).slice(PERMALINK_PREFIX.length), to: decode(row.value) }))
-    .filter((entry) => entry.to);
+    .filter((entry): entry is PermalinkEntry => entry.to !== null);
 }
 
 // Loop guard: a path target can't be a source, and a new source can't be
 // where an existing path target already points.
-function assertNoLoop(existing, source, target) {
+function assertNoLoop(existing: readonly PermalinkEntry[], source: string, target: PermalinkTarget): void {
   if (target.kind !== "path") return;
   if (target.value === source) throw new HttpError(400, "a permalink can't point at itself.");
   if (existing.some((entry) => entry.from === target.value)) {
@@ -139,7 +145,7 @@ function assertNoLoop(existing, source, target) {
   }
 }
 
-async function createPermalink(request, env) {
+async function createPermalink(request: Request, env: Env) {
   const session = await requireStaff(request, env);
   await assertNotBanned(env, session.user.id);
   await rateLimit(request, env, "write", "permalinks:" + session.user.id);
@@ -154,7 +160,7 @@ async function createPermalink(request, env) {
   }
   assertNoLoop(existing, source, target);
   if (target.kind === "post") {
-    const post = await env.FORUM_DB.prepare("SELECT id, parent_id FROM posts WHERE id = ? LIMIT 1").bind(target.value).first();
+    const post = await env.FORUM_DB.prepare("SELECT id, parent_id FROM posts WHERE id = ? LIMIT 1").bind(target.value).first<{ id: unknown; parent_id: unknown }>();
     if (!post) throw new HttpError(404, ERROR_CODES.thread_not_found);
     if (post.parent_id !== null) throw new HttpError(400, "point at the post itself, not a reply.");
   }
@@ -165,7 +171,7 @@ async function createPermalink(request, env) {
   return json({ ok: true, permalink: { from: source, to: target } }, 201);
 }
 
-async function deletePermalink(request, env, url) {
+async function deletePermalink(request: Request, env: Env, url: URL) {
   const session = await requireStaff(request, env);
   await assertNotBanned(env, session.user.id);
   await rateLimit(request, env, "write", "permalinks:" + session.user.id);
@@ -175,7 +181,7 @@ async function deletePermalink(request, env, url) {
   return json({ ok: true });
 }
 
-export async function handlePermalinkRoutes(request, env, url, path, method) {
+export async function handlePermalinkRoutes(request: Request, env: Env, url: URL, path: string, method: string) {
   if (path !== ADMIN_PATH) return null;
   if (method === "GET") {
     await requireStaff(request, env, false);
@@ -188,7 +194,7 @@ export async function handlePermalinkRoutes(request, env, url, path, method) {
 
 // withQuery(target, search) -> target with the visitor's query kept; keys
 // the target already sets win.
-export function withQuery(target, search, origin) {
+export function withQuery(target: string, search: string, origin: string): string {
   const merged = new URL(target, origin);
   for (const [key, value] of new URLSearchParams(search)) {
     if (!merged.searchParams.has(key)) merged.searchParams.append(key, value);
@@ -196,7 +202,7 @@ export function withQuery(target, search, origin) {
   return merged.origin === origin ? merged.pathname + merged.search + merged.hash : merged.href;
 }
 
-async function locationFor(request, env, target) {
+async function locationFor(request: Request, env: Env, target: PermalinkTarget): Promise<string | null> {
   if (target.kind === "url" || target.kind === "path") return target.value;
   const post = await env.FORUM_DB.prepare(
     "SELECT id, author_id, parent_id, visibility FROM posts WHERE id = ? LIMIT 1",
@@ -208,7 +214,7 @@ async function locationFor(request, env, target) {
 
 // permalinkRedirect(request, env, url) -> a 301, or null to carry on to the
 // normal (404) page. Never throws: a broken lookup is just a 404.
-export async function permalinkRedirect(request, env, url) {
+export async function permalinkRedirect(request: Request, env: Env, url: URL) {
   if (request.method !== "GET" && request.method !== "HEAD") return null;
   const source = cleanPath(url.pathname);
   if (!source || isReserved(source) || isPage(source)) return null;

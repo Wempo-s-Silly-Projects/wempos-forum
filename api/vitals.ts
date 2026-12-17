@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Anonymous Core Web Vitals. POST /api/vitals takes one small JSON beacon per
 // page view — { route, metrics: { LCP, INP, CLS, FCP, TTFB } } — and adds each
 // value to today's histogram for (route NAME, metric) in web_vitals_daily
@@ -48,25 +47,31 @@ const READ_ROW_LIMIT = 1000;
 // Column names come only from this fixed list, never from input.
 const BUCKET_COLUMNS = Object.freeze(Array.from({ length: VITALS_BUCKET_COUNT }, (_, i) => "b" + i));
 
-const isPlainObject = (value) =>
+type VitalsMetric = keyof typeof VITALS_METRIC_MAX;
+type VitalsRow = Record<string, unknown>;
+export interface VitalsBeacon { route: string; metrics: [string, number][] }
+
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && Object.getPrototypeOf(value) === Object.prototype;
 
-const validMetric = ([name, value]) =>
-  VITALS_METRICS.includes(name) && typeof value === "number" && Number.isFinite(value) &&
-  value >= 0 && value <= VITALS_METRIC_MAX[name];
+const validMetric = (entry: [string, unknown]): entry is [string, number] => {
+  const [name, value] = entry;
+  return (VITALS_METRICS as readonly string[]).includes(name) && typeof value === "number" && Number.isFinite(value) &&
+  value >= 0 && value <= VITALS_METRIC_MAX[name as VitalsMetric];
+};
 
 // The whole beacon or nothing: exactly { route, metrics }, a known route
 // name, 1..5 known metrics, each a finite number in [0, cap].
-export function validateVitalsBeacon(body) {
+export function validateVitalsBeacon(body: unknown): VitalsBeacon | null {
   if (!isPlainObject(body) || Object.keys(body).sort().join() !== BEACON_KEYS) return null;
   const { route, metrics } = body;
-  if (typeof route !== "string" || !VITALS_ROUTES.includes(route) || !isPlainObject(metrics)) return null;
+  if (typeof route !== "string" || !(VITALS_ROUTES as readonly string[]).includes(route) || !isPlainObject(metrics)) return null;
   const entries = Object.entries(metrics);
   if (entries.length === 0 || entries.length > VITALS_METRICS.length) return null;
   return entries.every(validMetric) ? { route, metrics: entries } : null;
 }
 
-export function bucketIndex(metric, value) {
+export function bucketIndex(metric: unknown, value: number): number {
   const edges = vitalsBucketEdges(metric);
   const index = edges.findIndex((edge) => value <= edge);
   return index === -1 ? edges.length : index;
@@ -74,7 +79,7 @@ export function bucketIndex(metric, value) {
 
 // The upper edge of the bucket holding the 75th-percentile sample (the
 // metric's cap for the overflow bucket); null with no samples.
-export function p75FromBuckets(metric, buckets) {
+export function p75FromBuckets(metric: unknown, buckets: readonly unknown[]): number | null {
   const counts = buckets.map((value) => Number(value) || 0);
   const total = counts.reduce((sum, value) => sum + value, 0);
   if (total === 0) return null;
@@ -82,24 +87,25 @@ export function p75FromBuckets(metric, buckets) {
   const edges = vitalsBucketEdges(metric);
   let seen = 0;
   for (let i = 0; i < counts.length; i += 1) {
-    seen += counts[i];
-    if (seen >= target) return i < edges.length ? edges[i] : VITALS_METRIC_MAX[metric];
+    seen += counts[i] ?? 0;
+    if (seen >= target) return edges[i] ?? VITALS_METRIC_MAX[metric as VitalsMetric];
   }
-  return VITALS_METRIC_MAX[metric];
+  return VITALS_METRIC_MAX[metric as VitalsMetric];
 }
 
-export function vitalsBand(metric, value) {
+export function vitalsBand(metric: unknown, value: number | null | undefined): "good" | "needs-improvement" | "poor" | null {
   if (value === null || value === undefined) return null;
-  const [good, poor] = VITALS_THRESHOLDS[metric];
+  const [good, poor] = VITALS_THRESHOLDS[metric as VitalsMetric];
+  if (good === undefined || poor === undefined) return null;
   if (value <= good) return "good";
   return value <= poor ? "needs-improvement" : "poor";
 }
 
-const pruneStatement = (db) => db.prepare(
+const pruneStatement = (db: D1Database): D1PreparedStatement => db.prepare(
   "DELETE FROM web_vitals_daily WHERE rowid IN (SELECT rowid FROM web_vitals_daily WHERE day < ? LIMIT ?)",
 ).bind(utcDay(VITALS_RETENTION_DAYS), VITALS_RETENTION_DELETE_LIMIT);
 
-function upsertStatement(db, day, route, metric, value) {
+function upsertStatement(db: D1Database, day: string, route: string, metric: string, value: number): D1PreparedStatement {
   const column = BUCKET_COLUMNS[bucketIndex(metric, value)];
   return db.prepare(
     `INSERT INTO web_vitals_daily (day, route, metric, count, ${column}) VALUES (?, ?, ?, 1, 1) ` +
@@ -109,18 +115,18 @@ function upsertStatement(db, day, route, metric, value) {
 
 // sendBeacon posts a string as text/plain (a JSON Blob type is refused by
 // some browsers), so both types are read as JSON; anything else is dropped.
-async function readBeaconBody(request) {
+async function readBeaconBody(request: Request) {
   const type = (request.headers.get("Content-Type") || "").toLowerCase();
   if (!BEACON_TYPES.some((allowed) => type.startsWith(allowed))) return null;
   const bytes = await readLimitedBody(request, VITALS_MAX_BODY_BYTES);
   try {
-    return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+    return JSON.parse(new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(bytes));
   } catch {
     return null;
   }
 }
 
-async function recordBeacon(request, env) {
+async function recordBeacon(request: Request, env: Env) {
   assertSameOrigin(request);
   await rateLimit(request, env, "vitals");
   const beacon = validateVitalsBeacon(await readBeaconBody(request));
@@ -135,10 +141,11 @@ async function recordBeacon(request, env) {
 
 const noContent = () => new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
 
-async function receiveBeacon(request, env) {
+async function receiveBeacon(request: Request, env: Env) {
   try {
     await recordBeacon(request, env);
-  } catch (error) {
+  } catch (caught) {
+    const error = caught as { status?: unknown; name?: unknown } | null | undefined;
     // Expected drops (bad origin, limiter, body, JSON) are HttpErrors;
     // anything else is logged by name only, and the sender still gets 204.
     if (!(error && error.status)) {
@@ -148,29 +155,29 @@ async function receiveBeacon(request, env) {
   return noContent();
 }
 
-function windowSummary(metric, row) {
+function windowSummary(metric: unknown, row: VitalsRow | undefined) {
   if (!row) return { p75: null, band: null, count: 0 };
   const p75 = p75FromBuckets(metric, BUCKET_COLUMNS.map((column) => row[column]));
   return { p75, band: vitalsBand(metric, p75), count: Number(row.count) || 0 };
 }
 
-const windowQuery = (db, days) => db.prepare(
+const windowQuery = (db: D1Database, days: number): D1PreparedStatement => db.prepare(
   `SELECT route, metric, SUM(count) AS count, ${BUCKET_COLUMNS.map((c) => `SUM(${c}) AS ${c}`).join(", ")} ` +
   "FROM web_vitals_daily WHERE day >= ? GROUP BY route, metric ORDER BY route, metric LIMIT ?",
 ).bind(utcDay(days - 1), READ_ROW_LIMIT);
 
-async function readSiteHealth(request, env) {
+async function readSiteHealth(request: Request, env: Env) {
   await requireStaff(request, env, false);
   const db = env.FORUM_DB;
   await pruneStatement(db).run();
   const [week, month] = await Promise.all([
-    windowQuery(db, VITALS_WINDOWS.week).all(),
-    windowQuery(db, VITALS_WINDOWS.month).all(),
+    windowQuery(db, VITALS_WINDOWS.week).all<VitalsRow>(),
+    windowQuery(db, VITALS_WINDOWS.month).all<VitalsRow>(),
   ]);
-  const key = (row) => row.route + "\u0000" + row.metric;
+  const key = (row: VitalsRow): string => String(row.route) + "\u0000" + String(row.metric);
   const weekRows = new Map((week.results || []).map((row) => [key(row), row]));
   const rows = (month.results || [])
-    .filter((row) => VITALS_METRICS.includes(row.metric))
+    .filter((row) => (VITALS_METRICS as readonly unknown[]).includes(row.metric))
     .map((row) => ({
       route: String(row.route),
       metric: String(row.metric),
@@ -180,7 +187,7 @@ async function readSiteHealth(request, env) {
   return json({ retentionDays: VITALS_RETENTION_DAYS, windows: VITALS_WINDOWS, rows });
 }
 
-export async function handleVitalsRoutes(request, env, url, path, method) {
+export async function handleVitalsRoutes(request: Request, env: Env, url: URL, path: string, method: string) {
   if (path === "/api/vitals" && method === "POST") return receiveBeacon(request, env);
   if (path === "/api/admin/site-health" && method === "GET") return readSiteHealth(request, env);
   return null;

@@ -1,8 +1,6 @@
 [
   "api/discovery.ts",
-  "api/permalinks.ts",
   "api/posts-write.ts",
   "api/seo.ts",
-  "api/vitals.ts",
   "worker.ts"
 ]
