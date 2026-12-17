@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Link to a specific reply (wave 5.25 F1, client-only). Each top-level reply
 // on the thread page carries id="reply-<id>", and its copy-link button copies
 // /posts/<thread>#reply-<id>. When the page's hash names a reply that is
@@ -26,7 +25,7 @@
 // view and briefly highlighted; anything else is a no-op. Nothing is fetched or stored, so no
 // reply the page did not already show can be revealed. The hash is checked
 // against REPLY_HASH_PATTERN and never handed to a selector.
-import { createCopyLinkButton, postPermalink } from "./copy-link.ts";
+import { createCopyLinkButton, postPermalink, type CopyLinkOptions } from "./copy-link.ts";
 import { jumpToNode, prefersReducedMotion } from "./focus-utils.ts";
 
 export const REPLY_HASH_PATTERN = /^#reply-([0-9]{1,15})$/;
@@ -37,30 +36,40 @@ const REPLY_ID_PATTERN = /^[0-9]{1,15}$/;
 const ANCHOR_PREFIX = "reply-";
 const CARD_SELECTOR = "article.post-card";
 
-export function replyAnchorId(replyId) {
+export interface HighlightOptions {
+  reducedMotion?: boolean;
+  schedule?: (callback: () => void, ms: number) => unknown;
+}
+
+export function replyAnchorId(replyId: unknown): string | null {
   const id = String(replyId ?? "");
   return REPLY_ID_PATTERN.test(id) ? ANCHOR_PREFIX + id : null;
 }
 
 // The absolute link to one reply, or null when either id is not plain digits.
-export function replyPermalink(origin, threadId, replyId) {
+export function replyPermalink(origin: unknown, threadId: unknown, replyId: unknown): string | null {
   const base = postPermalink(origin, threadId);
   const anchor = replyAnchorId(replyId);
   return base && anchor ? base + "#" + anchor : null;
 }
 
 // The reply id from a "#reply-<digits>" hash, or null for anything else.
-export function parseReplyHash(hash) {
+export function parseReplyHash(hash: unknown): string | null {
   const match = REPLY_HASH_PATTERN.exec(typeof hash === "string" ? hash : "");
-  return match ? match[1] : null;
+  return match ? match[1] ?? null : null;
 }
 
 // Gives a reply card its anchor id and swaps its generic copy-link button
 // for one that copies the reply's own link (one link button per card).
-export function anchorReplyCard(document, card, threadId, options = {}) {
+export function anchorReplyCard(
+  document: Document,
+  card: HTMLElement | null | undefined,
+  threadId: unknown,
+  options: CopyLinkOptions = {},
+): void {
   const replyId = card?.dataset?.postId;
   const anchor = replyAnchorId(replyId);
-  if (!anchor) return;
+  if (!anchor || !card) return;
   card.id = anchor;
   const button = createCopyLinkButton(document, replyId, {
     ...options,
@@ -69,7 +78,7 @@ export function anchorReplyCard(document, card, threadId, options = {}) {
   });
   const actions = card.querySelector(".post-actions");
   const generic = actions?.querySelector(".copy-link-wrap");
-  if (generic) {
+  if (actions && generic) {
     actions.insertBefore(button, generic);
     generic.remove();
   } else if (actions) {
@@ -79,18 +88,18 @@ export function anchorReplyCard(document, card, threadId, options = {}) {
 
 // Hidden by a collapsed group ([hidden]) or by the reply filter
 // ([data-filtered-out]) on the card or any ancestor.
-const isShown = (card) => !card.closest("[hidden],[data-filtered-out]");
+const isShown = (card: Element): boolean => !card.closest("[hidden],[data-filtered-out]");
 
 // Scrolls to and highlights the reply the hash names, when it is on the page.
 // Returns the card, or null when nothing matched (a no-op).
-export function highlightReplyFromHash(root, hash, {
+export function highlightReplyFromHash(root: ParentNode | null | undefined, hash: unknown, {
   reducedMotion = prefersReducedMotion(),
   schedule = setTimeout,
-} = {}) {
+}: HighlightOptions = {}): HTMLElement | null {
   const replyId = parseReplyHash(hash);
   if (!replyId || !root?.querySelectorAll) return null;
   const anchor = ANCHOR_PREFIX + replyId;
-  const card = [...root.querySelectorAll(CARD_SELECTOR)].find((node) => node.id === anchor) ?? null;
+  const card = [...root.querySelectorAll<HTMLElement>(CARD_SELECTOR)].find((node) => node.id === anchor) ?? null;
   if (!card || !isShown(card)) return null;
   jumpToNode(card, { block: "center", reducedMotion });
   card.classList.add(REPLY_HIGHLIGHT_CLASS);
@@ -102,9 +111,13 @@ export function highlightReplyFromHash(root, hash, {
 }
 
 // One hashchange listener per window, re-checking whatever page is current.
-const boundWindows = new WeakSet();
+const boundWindows = new WeakSet<Window>();
 
-export function bindReplyHashChange(win, getRoot, options = {}) {
+export function bindReplyHashChange(
+  win: Window | null | undefined,
+  getRoot: () => ParentNode | null | undefined,
+  options: HighlightOptions = {},
+): void {
   if (!win?.addEventListener || boundWindows.has(win)) return;
   boundWindows.add(win);
   win.addEventListener("hashchange", () => {

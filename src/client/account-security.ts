@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Wave 5.14: the account settings' security counts. F1 "Backup codes left"
 // fills a note into the two-factor Backup codes panel; F2 "Signed-in devices"
 // shows how many OTHER forum sessions this account holds and offers "Sign out
@@ -31,16 +30,16 @@ import { t } from "./i18n.ts";
 
 const LOW_BACKUP_CODES = 3;
 
-export function backupCodesLeftText(count) {
+export function backupCodesLeftText(count: number): string {
   return t("account.backupLeft", { count });
 }
 
-function backupLevel(count) {
+function backupLevel(count: number): "none" | "low" | "ok" {
   if (count <= 0) return "none";
   return count <= LOW_BACKUP_CODES ? "low" : "ok";
 }
 
-export function fillBackupCodesLeft(panel, count, document = globalThis.document) {
+export function fillBackupCodesLeft(panel: Element | null, count: number, document: Document = globalThis.document): void {
   if (!panel) return;
   for (const stale of [...panel.querySelectorAll(".backup-codes-left")]) stale.remove();
   const level = backupLevel(count);
@@ -76,7 +75,7 @@ export function createSessionsPanel(document = globalThis.document) {
   return panel;
 }
 
-export function fillSessionsPanel(panel, otherSessions) {
+export function fillSessionsPanel(panel: Element | null | undefined, otherSessions: unknown): void {
   const count = panel?.querySelector(".sessions-count");
   const button = panel?.querySelector("button");
   if (!count || !button) return;
@@ -89,10 +88,16 @@ export function fillSessionsPanel(panel, otherSessions) {
 
 // Mounted by the settings renderer right after the two-factor section. A
 // failed read leaves the panels without counts; nothing else breaks.
-export function renderAccountSecurity(account, document = globalThis.document) {
+interface SecurityStatus {
+  otherSessions?: unknown;
+  totpEnabled?: unknown;
+  backupCodesLeft: number;
+}
+
+export function renderAccountSecurity(account: Element, document: Document = globalThis.document): void {
   const panel = createSessionsPanel(document);
   account.append(panel);
-  api("/api/me/security")
+  api<SecurityStatus>("/api/me/security")
     .then((data) => {
       fillSessionsPanel(panel, data.otherSessions);
       if (data.totpEnabled) {
@@ -102,11 +107,11 @@ export function renderAccountSecurity(account, document = globalThis.document) {
     .catch(() => {});
 }
 
-async function signOutOthers(button) {
+async function signOutOthers(button: HTMLButtonElement): Promise<void> {
   const panel = button.closest(".sessions-panel");
   button.disabled = true;
   try {
-    const result = await api("/api/me/sessions/sign-out-others", { method: "POST", body: {} });
+    const result = await api<{ signedOut?: unknown }>("/api/me/sessions/sign-out-others", { method: "POST", body: {} });
     fillSessionsPanel(panel, 0);
     const count = panel?.querySelector(".sessions-count");
     if (count) count.textContent = t("account.sessionsDone", { count: Number(result.signedOut) || 0 });
@@ -116,5 +121,5 @@ async function signOutOthers(button) {
 }
 
 export const ACTIONS = {
-  "sessions-sign-out-others": (button) => signOutOthers(button),
+  "sessions-sign-out-others": (button: HTMLButtonElement) => signOutOthers(button),
 };

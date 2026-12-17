@@ -27,14 +27,22 @@
 // drafts, counters and previews still see it (that one edit has no undo).
 import { insertTextIntoField } from "./vendor/text-field-edit.js";
 
-const spliceByValue = (field, start, end, text) => {
+                                                            
+
+const spliceByValue = (field               , start        , end        , text        )       => {
   const value = String(field.value ?? "");
   field.value = value.slice(0, start) + text + value.slice(end);
 };
 
 // Replaces field.value[start, end) with text; an optional { start, end }
 // selection is applied afterwards (otherwise the caret follows the text).
-export function replaceFieldRange(field, start, end, text, selection = null) {
+export function replaceFieldRange(
+  field                                  ,
+  start        ,
+  end        ,
+  text         ,
+  selection                                        = null,
+)       {
   if (!field) return;
   const inserted = String(text ?? "");
   if (typeof field.setSelectionRange !== "function") {
@@ -58,10 +66,10 @@ export function replaceFieldRange(field, start, end, text, selection = null) {
   else field.setSelectionRange(start + inserted.length, start + inserted.length);
 }
 
-export function insertAtCaret(field, text) {
+export function insertAtCaret(field                                  , text         )       {
   if (!field) return;
   const value = String(field.value ?? "");
-  const start = Number.isInteger(field.selectionStart) ? field.selectionStart : value.length;
-  const end = Number.isInteger(field.selectionEnd) ? field.selectionEnd : start;
+  const start = typeof field.selectionStart === "number" && Number.isInteger(field.selectionStart) ? field.selectionStart : value.length;
+  const end = typeof field.selectionEnd === "number" && Number.isInteger(field.selectionEnd) ? field.selectionEnd : start;
   replaceFieldRange(field, start, end, text);
 }

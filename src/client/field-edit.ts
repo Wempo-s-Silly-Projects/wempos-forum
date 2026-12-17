@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Batch H: the one way composer and chat code edits a text field. Every
 // programmatic insertion (formatting, mentions, quotes, emoji, pasted HTML)
 // goes through the vendored text-field-edit, which types via the browser's
@@ -28,14 +27,22 @@
 // drafts, counters and previews still see it (that one edit has no undo).
 import { insertTextIntoField } from "./vendor/text-field-edit.js";
 
-const spliceByValue = (field, start, end, text) => {
+type EditableField = HTMLInputElement | HTMLTextAreaElement;
+
+const spliceByValue = (field: EditableField, start: number, end: number, text: string): void => {
   const value = String(field.value ?? "");
   field.value = value.slice(0, start) + text + value.slice(end);
 };
 
 // Replaces field.value[start, end) with text; an optional { start, end }
 // selection is applied afterwards (otherwise the caret follows the text).
-export function replaceFieldRange(field, start, end, text, selection = null) {
+export function replaceFieldRange(
+  field: EditableField | null | undefined,
+  start: number,
+  end: number,
+  text: unknown,
+  selection: { start: number; end: number } | null = null,
+): void {
   if (!field) return;
   const inserted = String(text ?? "");
   if (typeof field.setSelectionRange !== "function") {
@@ -59,10 +66,10 @@ export function replaceFieldRange(field, start, end, text, selection = null) {
   else field.setSelectionRange(start + inserted.length, start + inserted.length);
 }
 
-export function insertAtCaret(field, text) {
+export function insertAtCaret(field: EditableField | null | undefined, text: unknown): void {
   if (!field) return;
   const value = String(field.value ?? "");
-  const start = Number.isInteger(field.selectionStart) ? field.selectionStart : value.length;
-  const end = Number.isInteger(field.selectionEnd) ? field.selectionEnd : start;
+  const start = typeof field.selectionStart === "number" && Number.isInteger(field.selectionStart) ? field.selectionStart : value.length;
+  const end = typeof field.selectionEnd === "number" && Number.isInteger(field.selectionEnd) ? field.selectionEnd : start;
   replaceFieldRange(field, start, end, text);
 }
