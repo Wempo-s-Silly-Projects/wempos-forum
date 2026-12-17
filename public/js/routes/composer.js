@@ -29,7 +29,7 @@ import { addSubmit, createPanel, element, need, setMessage } from "../dom.js";
 import { fieldOf } from "../api.js";
 import { state } from "../state.js";
 import { createSelect, createTextarea } from "../forms.js";
-import { createBoardHint } from "../board-hint.js";
+import { createBoardBlurb, createBoardHint } from "../board-hint.js";
                                                  
 import {
   COMPOSER_ACCEPT,
@@ -145,10 +145,10 @@ function createComposer(name        , label        , buttonLabel        , postID
   attachAutogrow(bodyField);
   // @mention autocomplete (wave 2026-11-21): suggestions from /api/search.
   attachMentionPicker(bodyField, document);
-  // Board hint (quiet boards): "this fits help & bugs better?" under the
-  // home composer's picker, one tap to move, never automatic.
+  // Board blurb + hint (quiet boards): what the picked board is for, then
+  // "this fits help & bugs better?" with one tap to move, never automatic.
   const boardSelect = form.querySelector                   ('select[name="board"]');
-  if (boardPicker && boardSelect) boardPicker.after(createBoardHint(boardSelect, bodyField, document));
+  if (boardPicker && boardSelect) boardPicker.after(createBoardBlurb(boardSelect, document), createBoardHint(boardSelect, bodyField, document));
   // Caps guard (wave 5.5 F1): a shouting note + one-click fix, local only.
   form.append(createCapsGuard(bodyField, document));
   // Paste / drop an image (wave 30): staged as pending until Attach.

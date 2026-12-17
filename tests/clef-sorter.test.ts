@@ -30,7 +30,7 @@ import { makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { now, seedPost, seedUser } from "./helpers/seed.ts";
 import {
   CLEF_MODEL, CLEF_SORTER_DAILY_CAP, CLEF_MAX_INPUT_CHARS, CLEF_REPORT_THRESHOLDS, CLEF_SORTER_VERSION,
-  hasQuotedText, runClefSort, scheduleClefSort, tooShortToSort,
+  hasQuotedText, ownWords, runClefSort, scheduleClefSort, tooShortToSort,
 } from "../api/ai/clef-sorter.ts";
 
 type AiInput = {
@@ -249,17 +249,68 @@ test("tiny messages are skipped before any write or call, unless they carry a li
   assert.equal(sortRow(postId), undefined);
 });
 
-test("a report on a post with quoted text says so, and the text is still scored", async () => {
+// The fake model calls quoted abuse abusive, and anything else fine.
+function useQuoteAwareModel() {
+  const ai = { run: async (model: string, input: AiCall["input"]) => {
+    calls.push({ model, input });
+    const text = String((input as { state?: { text?: unknown } }).state?.text ?? "");
+    return /worthless/.test(text) ? answer({ fine: 0.05, spam: 0.01, abuse: 0.94 }) : answer({ fine: 0.95, spam: 0.03, abuse: 0.02 });
+  } };
+  env.AI = ai as never;
+}
+const reportRow = (id: number) => db.prepare(
+  "SELECT target_user_id, reason FROM automod_actions WHERE action = 'report' AND target_id = ?").get(id);
+
+test("quoted text is found and swapped out of the author's own words", () => {
   assert.equal(hasQuotedText('they said "you are worthless" to me'), true);
   assert.equal(hasQuotedText("\u201cgo away\u201d is what I got"), true);
   assert.equal(hasQuotedText("> you are worthless\nis this allowed?"), true);
   assert.equal(hasQuotedText("you are worthless, leave"), false);
+  assert.equal(ownWords('they said "you are worthless" to me'), "they said [quoted text] to me");
+  assert.equal(ownWords("> you are worthless\nis this allowed?"), "[quoted text]\nis this allowed?");
+});
+
+test("quoting abuse to report it never lands on the quoter's record, but admins still see it", async () => {
   switchOn("clef-sorter", "wempogpt");
-  useModel(answer({ fine: 0.05, spam: 0.01, abuse: 0.94 }));
-  const quotedPost = seedPost(db, { authorId: member, body: 'someone DMed me "you are worthless, leave the forum" and I want it gone' });
-  assert.equal(await runClefSort(env, null, { kind: "post", id: quotedPost }), "reported");
-  assert.match(String(reports(quotedPost)[0]?.reason), /contains quoted text, check who said it$/);
-  const plainPost = seedPost(db, { authorId: member, body: "you are worthless, leave the forum and never come back" });
-  assert.equal(await runClefSort(env, null, { kind: "post", id: plainPost }), "reported");
-  assert.doesNotMatch(String(reports(plainPost)[0]?.reason), /quoted/);
+  useQuoteAwareModel();
+  const reporter = seedPost(db, { authorId: member, body: 'mods, someone DMed me "you are worthless, leave the forum" and I want it gone' });
+  assert.equal(await runClefSort(env, null, { kind: "post", id: reporter }), "reported");
+  assert.equal(calls.length, 2, "own words, then the full text");
+  assert.match(String(calls[0]?.input.state.text), /\[quoted text\]/);
+  const row = reportRow(reporter);
+  assert.equal(row?.target_user_id, null);
+  assert.match(String(row?.reason), /quoted material scored abuse 94%.*not added to the author's record/);
+  const stored = sortRow(reporter);
+  assert.equal(stored?.verdict, "fine", "clef_sorts keeps the author's own words");
+  assert.equal(stored?.sorter_version, CLEF_SORTER_VERSION);
+});
+
+test("abuse in the author's own words is reported on the author, quotes or not", async () => {
+  switchOn("clef-sorter", "wempogpt");
+  useQuoteAwareModel();
+  const own = seedPost(db, { authorId: member, body: 'you are worthless, and as you said "leave me alone" so leave' });
+  assert.equal(await runClefSort(env, null, { kind: "post", id: own }), "reported");
+  assert.equal(calls.length, 1, "own words were enough");
+  assert.equal(reportRow(own)?.target_user_id, member);
+  assert.match(String(reportRow(own)?.reason), /abuse 94%.*also contains quoted text$/);
+  calls.length = 0;
+  const plain = seedPost(db, { authorId: member, body: "you are worthless, leave the forum and never come back" });
+  assert.equal(await runClefSort(env, null, { kind: "post", id: plain }), "reported");
+  assert.equal(calls.length, 1);
+  assert.equal(reportRow(plain)?.target_user_id, member);
+  assert.doesNotMatch(String(reportRow(plain)?.reason), /quoted/);
+});
+
+test("wrapping abuse in quote marks doesn't dodge the sorter", async () => {
+  switchOn("clef-sorter", "wempogpt");
+  useQuoteAwareModel();
+  const dodge = seedPost(db, { authorId: member, body: '"you are worthless, just leave" lol' });
+  assert.equal(await runClefSort(env, null, { kind: "post", id: dodge }), "reported");
+  assert.equal(calls.length, 1, "no own words worth a call, so only the full text");
+  assert.equal(reportRow(dodge)?.target_user_id, null);
+  const mixed = seedPost(db, { authorId: member, body: 'just saying "you are worthless" haha, you know what I mean right' });
+  calls.length = 0;
+  assert.equal(await runClefSort(env, null, { kind: "post", id: mixed }), "reported");
+  assert.equal(calls.length, 2);
+  assert.match(String(reportRow(mixed)?.reason), /quoted material scored abuse/);
 });

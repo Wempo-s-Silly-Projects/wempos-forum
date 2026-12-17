@@ -28,6 +28,7 @@ import { clearAllShare } from "../share.ts";
 import { clearAllInvite } from "../invite.ts";
 import { api, setCsrfToken } from "../api.ts";
 import { accountActions } from "../dom.ts";
+import { createBoardMenuGroup } from "../boards.ts";
 import { createIcon, iconButton } from "../icons.ts";
 import { createLanguagePicker, t } from "../i18n.ts";
 import { clearAllDrafts } from "../drafts.ts";
@@ -223,6 +224,7 @@ function renderHeader(role: NavRole, user: NavUser | null, unreadNotifications: 
     toggleClass: "button button-secondary",
     content: [
       ...items.filter((entry) => entry.header === "browse").map((entry) => createMenuEntry(entry, user)),
+      createBoardMenuGroup(document, "header"),
       ...createMenuLinkGroups(document, "header"),
     ],
   });
@@ -274,6 +276,7 @@ function renderMobileBar(role: NavRole, user: NavUser | null): void {
   ];
   const groups = sections.filter(([, entries]) => entries.length)
     .map(([name, entries]) => createMenuGroup(name, "mobile", entries, user));
+  groups.push(createBoardMenuGroup(document, "mobile"));
   groups.push(...createMenuLinkGroups(document, "mobile"));
   groups.push(createMenuGroup("language", "mobile", [], user, [createLanguagePicker(document)]));
   const label = document.createElement("span");

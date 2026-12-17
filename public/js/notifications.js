@@ -23,6 +23,7 @@
 // target thread (handled by app.js's data-action="open-notification"). All DOM
 // building is textContent-based.
 import { boardFromLabel } from "./board-watch.js";
+import { moveBoardFromLabel } from "./move-board.js";
 import { boardLabel } from "./boards.js";
 import { addText } from "./forms.js";
 import { currentLocale, t, tn } from "./i18n.js";
@@ -138,6 +139,10 @@ const storedLabel = (label        , targetPostId               )         => {
   // Post approval (F1): "an admin approved your post".
   if (label === POST_APPROVED_LABEL) return t("postApprovals.notification");
   if (label === ASSIGNED_LABEL) return t("assign.notification");
+  // Board move (quiet boards): "moved your post to <board> so people looking
+  // there can find it more easily! 💚", the board in the viewer's language.
+  const movedTo = targetPostId !== null ? moveBoardFromLabel(label) : null;
+  if (movedTo !== null) return t("moveBoard.notification", { board: boardLabel(movedTo) });
   // Board watches (A18): "new post in <board>", the board in the viewer's language.
   const watchedBoard = targetPostId !== null ? boardFromLabel(label) : null;
   if (watchedBoard !== null) return t("boardWatch.notification", { board: boardLabel(watchedBoard) });

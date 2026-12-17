@@ -28,6 +28,7 @@ import { clearAllShare } from "../share.js";
 import { clearAllInvite } from "../invite.js";
 import { api, setCsrfToken } from "../api.js";
 import { accountActions } from "../dom.js";
+import { createBoardMenuGroup } from "../boards.js";
 import { createIcon, iconButton } from "../icons.js";
 import { createLanguagePicker, t } from "../i18n.js";
 import { clearAllDrafts } from "../drafts.js";
@@ -223,6 +224,7 @@ function renderHeader(role         , user                , unreadNotifications  
     toggleClass: "button button-secondary",
     content: [
       ...items.filter((entry) => entry.header === "browse").map((entry) => createMenuEntry(entry, user)),
+      createBoardMenuGroup(document, "header"),
       ...createMenuLinkGroups(document, "header"),
     ],
   });
@@ -274,6 +276,7 @@ function renderMobileBar(role         , user                )       {
   ];
   const groups = sections.filter(([, entries]) => entries.length)
     .map(([name, entries]) => createMenuGroup(name, "mobile", entries, user));
+  groups.push(createBoardMenuGroup(document, "mobile"));
   groups.push(...createMenuLinkGroups(document, "mobile"));
   groups.push(createMenuGroup("language", "mobile", [], user, [createLanguagePicker(document)]));
   const label = document.createElement("span");
