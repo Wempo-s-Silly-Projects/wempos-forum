@@ -139,7 +139,7 @@ test("referrer: a Unicode IDN host is normalised to punycode by the URL parser",
 test("AutoMod: key compared over SHA-256 digests with a full XOR sweep; bans clamp to 24h", () => {
   const code = source("api/automod.ts");
   assert.match(code, /crypto\.subtle\.digest\("SHA-256"/);
-  assert.match(code, /diff \|= a\[i\] \^ b\[i\]/);
+  assert.match(code, /diff \|= \(a\[i\] \?\? 0\) \^ \(b\[i\] \?\? 0\)/);
   assert.doesNotMatch(code, /match\[1\] === |=== env\.AUTOMOD_KEY/);
   assert.equal(AUTOMOD_MAX_BAN_HOURS, 24);
   assert.match(code, /Math\.min\(Math\.floor\(hours\), AUTOMOD_MAX_BAN_HOURS\)/);

@@ -1,6 +1,5 @@
 [
   "api/analytics.ts",
-  "api/automod.ts",
   "api/cases.ts",
   "api/client-errors.ts",
   "api/core/login-required.ts",

@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // AutoMod (v5.18): the accountless server-to-server surface a local AutoMod
 // runner polls. Off unless env.AUTOMOD_ENABLED is exactly "true" AND the
 // AUTOMOD_KEY secret is set — otherwise every /api/automod/* path answers 404.
@@ -70,42 +69,64 @@ const SEVERITY_LEVELS = new Set(["light", "moderate", "severe"]);
 // Stored role literals (api/core/roles.ts): never interpolate user input.
 const NOT_STAFF_SQL = `u.role NOT IN ('${ROLE_OWNER_DB}', '${ROLE_ADMIN_DB}')`;
 
-export function automodEnabled(env) {
+type Row = Readonly<Record<string, unknown>>;
+type Cursor = Record<string, number>;
+type QueueItem = Readonly<Record<string, unknown>>;
+type Source = {
+  readonly key: string;
+  readonly sql: string;
+  readonly seq?: (row: Row) => number;
+  readonly shape: (row: Row) => QueueItem;
+};
+type DbEnv = { readonly FORUM_DB: D1Database };
+// What a review caller hands over; checked before anything trusts it.
+export type AutoModReviewSource = { readonly kind?: unknown; readonly id?: unknown } | null | undefined;
+type AiReview = { readonly decision: string; readonly confidence: number; readonly category: string; readonly reason: string };
+type AiReviewRaw = { readonly decision?: unknown; readonly confidence?: unknown; readonly category?: unknown; readonly reason?: unknown };
+type AiModelOutput = {
+  readonly response?: unknown;
+  readonly choices?: readonly { readonly message?: { readonly content?: unknown } }[];
+} | null | undefined;
+type Outcome = Readonly<Record<string, unknown>>;
+
+const errorMessage = (error: unknown): unknown => (error as { readonly message?: unknown } | null | undefined)?.message ?? error;
+
+export function automodEnabled(env: Env) {
   return env.AUTOMOD_ENABLED === "true" &&
     typeof env.AUTOMOD_KEY === "string" && env.AUTOMOD_KEY.trim() !== "";
 }
 
-async function digest(text) {
+async function digest(text: string) {
   return new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
 }
 
 // Constant-time: both sides hash to 32 bytes, then a full XOR sweep.
-async function keyMatches(presented, expected) {
+async function keyMatches(presented: string, expected: string) {
   const [a, b] = await Promise.all([digest(presented), digest(expected)]);
   let diff = 0;
-  for (let i = 0; i < a.length; i += 1) diff |= a[i] ^ b[i];
+  for (let i = 0; i < a.length; i += 1) diff |= (a[i] ?? 0) ^ (b[i] ?? 0);
   return diff === 0;
 }
 
-async function requireAutoModKey(request, env) {
+async function requireAutoModKey(request: Request, env: Env) {
   const match = (request.headers.get("Authorization") || "").match(BEARER);
-  if (!match || !(await keyMatches(match[1], env.AUTOMOD_KEY.trim()))) {
+  if (!match || !(await keyMatches(String(match[1]), String(env.AUTOMOD_KEY ?? "").trim()))) {
     throw new HttpError(401, "AutoMod authorization failed.");
   }
 }
 
-const iso = (seconds) => new Date(Number(seconds) * 1000).toISOString();
-const author = (row) => ({ id: Number(row.author_id), username: row.username, role: publicRole(row.role) });
-const isStaffRole = (stored) => ["owner", "admin"].includes(publicRole(stored));
+const iso = (seconds: unknown) => new Date(Number(seconds) * 1000).toISOString();
+const author = (row: Row) => ({ id: Number(row.author_id), username: row.username, role: publicRole(String(row.role ?? "")) });
+const isStaffRole = (stored: unknown) => ["owner", "admin"].includes(publicRole(String(stored ?? "")));
 
 // One statement per source, each `id > ?` ascending with a bound LIMIT
 // (2 binds each); the DM context read binds one id per reported thread.
-const SOURCES = [
+const SOURCES: readonly Source[] = [
   {
     key: "p",
     sql: "SELECT p.id, p.parent_id, p.body, p.board, p.visibility, p.created_at, u.id AS author_id, u.username, u.role " +
       `FROM posts p JOIN users u ON u.id = p.author_id WHERE p.id > ? AND ${NOT_STAFF_SQL} ORDER BY p.id LIMIT ?`,
-    shape: (row) => ({
+    shape: (row: Row) => ({
       type: row.parent_id === null || row.parent_id === undefined ? "post" : "reply",
       id: Number(row.id),
       parentId: row.parent_id === null || row.parent_id === undefined ? null : Number(row.parent_id),
@@ -118,20 +139,20 @@ const SOURCES = [
     key: "l",
     sql: "SELECT c.id, c.body, c.created_at, u.id AS author_id, u.username, u.role " +
       `FROM chat_messages c JOIN users u ON u.id = c.user_id WHERE c.id > ? AND ${NOT_STAFF_SQL} ORDER BY c.id LIMIT ?`,
-    shape: (row) => ({ type: "lobby", id: Number(row.id), body: row.body }),
+    shape: (row: Row) => ({ type: "lobby", id: Number(row.id), body: row.body }),
   },
   {
     key: "w",
     sql: "SELECT w.id, w.owner_id, w.body, w.created_at, u.id AS author_id, u.username, u.role " +
       `FROM wall_posts w JOIN users u ON u.id = w.author_id WHERE w.id > ? AND ${NOT_STAFF_SQL} ORDER BY w.id LIMIT ?`,
-    shape: (row) => ({ type: "wall", id: Number(row.id), wallOwnerId: Number(row.owner_id), body: row.body }),
+    shape: (row: Row) => ({ type: "wall", id: Number(row.id), wallOwnerId: Number(row.owner_id), body: row.body }),
   },
   {
     key: "u",
     sql: "SELECT e.id AS seq, e.created_at, u.id AS author_id, u.username, u.role, u.bio, u.flair, u.banner_text " +
       `FROM automod_profile_edits e JOIN users u ON u.id = e.user_id WHERE e.id > ? AND ${NOT_STAFF_SQL} ORDER BY e.id LIMIT ?`,
-    seq: (row) => Number(row.seq),
-    shape: (row) => ({
+    seq: (row: Row) => Number(row.seq),
+    shape: (row: Row) => ({
       type: "profile",
       id: Number(row.author_id),
       body: [row.bio, row.flair, row.banner_text].filter((part) => typeof part === "string" && part.trim()).join("\n"),
@@ -141,7 +162,7 @@ const SOURCES = [
     key: "d",
     sql: "SELECT r.id, r.thread_id, r.reason, r.created_at, u.id AS author_id, u.username, u.role " +
       "FROM dm_reports r JOIN users u ON u.id = r.reporter_id WHERE r.id > ? ORDER BY r.id LIMIT ?",
-    shape: (row) => ({ type: "dm", id: Number(row.id), threadId: Number(row.thread_id), reason: row.reason, messages: [] }),
+    shape: (row: Row) => ({ type: "dm", id: Number(row.id), threadId: Number(row.thread_id), reason: row.reason, messages: [] }),
   },
 ];
 
@@ -149,9 +170,9 @@ const TAIL_SQL = "SELECT (SELECT COALESCE(MAX(id), 0) FROM posts) AS p, " +
   "(SELECT COALESCE(MAX(id), 0) FROM chat_messages) AS l, (SELECT COALESCE(MAX(id), 0) FROM wall_posts) AS w, " +
   "(SELECT COALESCE(MAX(id), 0) FROM automod_profile_edits) AS u, (SELECT COALESCE(MAX(id), 0) FROM dm_reports) AS d";
 
-const formatCursor = (cursor) => SOURCES.map(({ key }) => key + cursor[key]).join(".");
+const formatCursor = (cursor: Readonly<Cursor>) => SOURCES.map(({ key }) => key + cursor[key]).join(".");
 
-function parseQueueParams(url) {
+function parseQueueParams(url: URL) {
   const rawLimit = url.searchParams.get("limit");
   let limit = AUTOMOD_QUEUE_MAX;
   if (rawLimit !== null) {
@@ -168,27 +189,34 @@ function parseQueueParams(url) {
 
 // k-way merge by created_at: each source's included items stay a prefix of
 // its id-ascending rows, so per-source cursors never skip an item.
-function mergeSources(lists, limit, cursor) {
+function mergeSources(lists: readonly (readonly Row[])[], limit: number, cursor: Readonly<Cursor>) {
   const heads = lists.map(() => 0);
-  const next = { ...cursor };
-  const picked = [];
+  const next: Cursor = { ...cursor };
+  const picked: QueueItem[] = [];
   while (picked.length < limit) {
     let best = -1;
+    let bestAt = 0;
     lists.forEach((rows, index) => {
-      if (heads[index] >= rows.length) return;
-      if (best === -1 || Number(rows[heads[index]].created_at) < Number(lists[best][heads[best]].created_at)) best = index;
+      const head = rows[heads[index] ?? 0];
+      if (!head) return;
+      const at = Number(head.created_at);
+      if (best === -1 || at < bestAt) {
+        best = index;
+        bestAt = at;
+      }
     });
     if (best === -1) break;
     const source = SOURCES[best];
-    const row = lists[best][heads[best]];
-    heads[best] += 1;
+    const row = lists[best]?.[heads[best] ?? 0];
+    if (!source || !row) break;
+    heads[best] = (heads[best] ?? 0) + 1;
     next[source.key] = source.seq ? source.seq(row) : Number(row.id);
     picked.push({ ...source.shape(row), author: author(row), createdAt: iso(row.created_at) });
   }
   return { picked, next };
 }
 
-async function attachDmContext(db, items) {
+async function attachDmContext(db: D1Database, items: readonly QueueItem[]) {
   const dmItems = items.filter((item) => item.type === "dm");
   const threadIds = [...new Set(dmItems.map((item) => item.threadId))];
   if (!threadIds.length) return items;
@@ -207,7 +235,7 @@ async function attachDmContext(db, items) {
   }));
 }
 
-async function handleQueue(request, env, url) {
+async function handleQueue(request: Request, env: Env, url: URL) {
   await rateLimit(request, env, "read", "automod");
   const db = env.FORUM_DB;
   const { limit, cursor } = parseQueueParams(url);
@@ -216,10 +244,13 @@ async function handleQueue(request, env, url) {
     const start = Object.fromEntries(SOURCES.map(({ key }) => [key, Number(tail?.[key]) || 0]));
     return json({ items: [], cursor: formatCursor(start) });
   }
-  const results = await db.batch(SOURCES.map(({ key, sql }) => db.prepare(sql).bind(cursor[key], limit)));
+  const results = await db.batch<Row>(SOURCES.map(({ key, sql }) => db.prepare(sql).bind(cursor[key], limit)));
   const { picked, next } = mergeSources(results.map((result) => result.results || []), limit, cursor);
   return json({ items: await attachDmContext(db, picked), cursor: formatCursor(next) });
 }
+
+type TargetKind = keyof typeof TARGET_SQL;
+const isTargetKind = (value: string): value is TargetKind => Object.hasOwn(TARGET_SQL, value);
 
 const TARGET_SQL = {
   post: "SELECT p.id, p.author_id AS user_id, u.role FROM posts p JOIN users u ON u.id = p.author_id WHERE p.id = ? LIMIT 1",
@@ -231,17 +262,24 @@ const TARGET_SQL = {
     "WHERE m.id = ? AND EXISTS (SELECT 1 FROM dm_reports r WHERE r.thread_id = m.thread_id) LIMIT 1",
 };
 
-function readAction(body) {
+function readAction(body: Readonly<Record<string, unknown>>) {
   const rawType = typeof body?.type === "string" ? body.type : "";
   if (!TARGET_TYPES.has(rawType)) throw new HttpError(400, "choose a valid target type.");
-  if (!ACTIONS.has(body.action)) throw new HttpError(400, "choose hide, ban, warn or report.");
+  const action = typeof body.action === "string" ? body.action : "";
+  if (!ACTIONS.has(action)) throw new HttpError(400, "choose hide, ban, warn or report.");
   const id = body.id;
-  if (!Number.isSafeInteger(id) || id < 1) throw new HttpError(400, "that target id is invalid.");
+  if (typeof id !== "number" || !Number.isSafeInteger(id) || id < 1) throw new HttpError(400, "that target id is invalid.");
   const reason = requiredText(body.reason, "reason", AUTOMOD_REASON_MAX);
-  return { type: rawType === "reply" ? "post" : rawType, rawType, id, action: body.action, reason };
+  const type = rawType === "reply" ? "post" : rawType;
+  // TARGET_TYPES holds TARGET_SQL's keys plus "reply" (mapped to "post" above).
+  if (!isTargetKind(type)) throw new HttpError(400, "choose a valid target type.");
+  return { type, rawType, id, action, reason };
 }
 
-function readBanHours(raw) {
+type ParsedAction = ReturnType<typeof readAction>;
+type LogEntry = ParsedAction & { readonly userId: number; readonly banId?: unknown; readonly banHours?: number };
+
+function readBanHours(raw: unknown) {
   const hours = typeof raw === "number" ? raw : NaN;
   if (!Number.isFinite(hours) || hours < 1) throw new HttpError(400, "ban hours have to be a positive number.");
   // Clamp, never refuse: an over-long request gets the capped ban now, and
@@ -249,7 +287,7 @@ function readBanHours(raw) {
   return { enforced: Math.min(Math.floor(hours), AUTOMOD_MAX_BAN_HOURS), requested: Math.floor(hours) };
 }
 
-function logStatement(db, entry) {
+function logStatement(db: D1Database, entry: LogEntry) {
   return db.prepare(
     "INSERT INTO automod_actions (actor, action, target_type, target_id, target_user_id, reason, ban_id, ban_hours, created_at) " +
       "VALUES ('AutoMod', ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -263,9 +301,9 @@ function logStatement(db, entry) {
 // infraction's details (trimmed to 500) and the moderator note. Missing
 // severity comes from ban_hours (none -> light, <= 24h -> moderate, longer
 // -> severe).
-function automodInfraction(body, parsed, env, hours) {
-  const category = CATEGORIES.has(body.category) ? body.category : "other";
-  const severity = SEVERITY_LEVELS.has(body.severity)
+function automodInfraction(body: Readonly<Record<string, unknown>>, parsed: ParsedAction, env: Env, hours: number | null) {
+  const category = typeof body.category === "string" && CATEGORIES.has(body.category) ? body.category : "other";
+  const severity = typeof body.severity === "string" && SEVERITY_LEVELS.has(body.severity)
     ? body.severity
     : hours === null ? "light" : hours <= AUTOMOD_MAX_BAN_HOURS ? "moderate" : "severe";
   const content = parsed.action === "hide"
@@ -277,16 +315,16 @@ function automodInfraction(body, parsed, env, hours) {
   return infraction;
 }
 
-const moderatorNoteFor = (env, parsed) => applyWordFilter(parsed.reason, filterWords(env)).slice(0, 1000);
+const moderatorNoteFor = (env: Env, parsed: ParsedAction) => applyWordFilter(parsed.reason, filterWords(env)).slice(0, 1000);
 
-async function alreadyRemovedByAutoMod(db, postId) {
+async function alreadyRemovedByAutoMod(db: D1Database, postId: number) {
   return db.prepare(
     "SELECT 1 FROM mod_infractions i JOIN mod_cases c ON c.id = i.case_id WHERE c.source = 'automod' " +
       "AND c.status <> 'overturned' AND i.content_kind IN ('post', 'reply') AND i.content_id = ? LIMIT 1",
   ).bind(postId).first();
 }
 
-async function runHide(db, env, request, target, parsed, body) {
+async function runHide(db: D1Database, env: Env, request: Request, target: Row, parsed: ParsedAction, body: Readonly<Record<string, unknown>>): Promise<Outcome> {
   if (parsed.type !== "post") throw new HttpError(400, "only posts and replies can be hidden.");
   if (await alreadyRemovedByAutoMod(db, parsed.id)) return { already: true };
   const post = await db.prepare("SELECT visibility, staged_at FROM posts WHERE id = ?").bind(parsed.id).first();
@@ -305,10 +343,11 @@ async function runHide(db, env, request, target, parsed, body) {
   return { caseId: kase.id };
 }
 
-async function runBan(db, env, request, target, parsed, body) {
+async function runBan(db: D1Database, env: Env, request: Request, target: Row, parsed: ParsedAction, body: Readonly<Record<string, unknown>>): Promise<Outcome> {
   const { enforced: banHours, requested } = readBanHours(body.ban_hours);
-  const suggested = Number.isInteger(body.suggested_hours) && body.suggested_hours > requested
-    ? Math.min(body.suggested_hours, 366 * 24) : Math.min(requested, 366 * 24);
+  const rawSuggested = body.suggested_hours;
+  const suggested = typeof rawSuggested === "number" && Number.isInteger(rawSuggested) && rawSuggested > requested
+    ? Math.min(rawSuggested, 366 * 24) : Math.min(requested, 366 * 24);
   const longer = suggested > AUTOMOD_MAX_BAN_HOURS;
   const userId = Number(target.user_id);
   let kase;
@@ -330,7 +369,7 @@ async function runBan(db, env, request, target, parsed, body) {
   return { banHours, caseId: kase.id, pendingReview: longer, ...(longer ? { suggestedHours: suggested } : {}) };
 }
 
-async function runWarn(db, env, request, target, parsed, body) {
+async function runWarn(db: D1Database, env: Env, request: Request, target: Row, parsed: ParsedAction, body: Readonly<Record<string, unknown>>): Promise<Outcome> {
   const userId = Number(target.user_id);
   const open = await db.prepare(
     "SELECT 1 FROM mod_cases WHERE user_id = ? AND source = 'automod' AND outcome = 'warning' AND status = 'active' " +
@@ -344,7 +383,7 @@ async function runWarn(db, env, request, target, parsed, body) {
   return { caseId: kase.id };
 }
 
-async function runReport(db, target, request) {
+async function runReport(db: D1Database, target: Row, request: ParsedAction): Promise<Outcome> {
   const result = await db.prepare(
     "INSERT INTO automod_actions (actor, action, target_type, target_id, target_user_id, reason, created_at) " +
       "SELECT 'AutoMod', 'report', ?, ?, ?, ?, ? WHERE NOT EXISTS (" +
@@ -353,7 +392,7 @@ async function runReport(db, target, request) {
   return Number(result.meta?.changes) === 1 ? {} : { already: true };
 }
 
-async function handleAction(request, env) {
+async function handleAction(request: Request, env: Env) {
   await rateLimit(request, env, "write", "automod");
   const body = await readJson(request);
   const parsed = readAction(body);
@@ -361,7 +400,7 @@ async function handleAction(request, env) {
   const target = await db.prepare(TARGET_SQL[parsed.type]).bind(parsed.id).first();
   if (!target) throw new HttpError(404, "couldn't find that target.");
   if (isStaffRole(target.role)) throw new HttpError(403, "AutoMod never acts on admins or the owner.");
-  let outcome;
+  let outcome: Outcome;
   if (parsed.action === "hide") outcome = await runHide(db, env, request, target, parsed, body);
   else if (parsed.action === "ban") outcome = await runBan(db, env, request, target, parsed, body);
   else if (parsed.action === "warn") outcome = await runWarn(db, env, request, target, parsed, body);
@@ -371,7 +410,7 @@ async function handleAction(request, env) {
 
 // The desk's AutoMod log (staff): newest first, with whether each hide is
 // still in force and whether the target still has an active ban.
-async function handleAdminLog(request, env) {
+async function handleAdminLog(request: Request, env: Env) {
   await requireStaff(request, env, false);
   const rows = (await env.FORUM_DB.prepare(
     "SELECT a.id, a.actor, a.action, a.target_type, a.target_id, a.target_user_id, a.reason, a.ban_hours, a.created_at, " +
@@ -426,23 +465,24 @@ const AI_REVIEW_SYSTEM =
   "You cannot hide content, ban anyone, or take an action. Return ONLY JSON: " +
   "{\"decision\":\"allow\"|\"review\",\"confidence\":0-1,\"category\":\"spam|harassment|threat|personal_information|none\",\"reason\":\"short neutral reason\"}.";
 
-function parseAiReview(result) {
-  const raw = typeof result === "string" ? result : result?.response ?? result?.choices?.[0]?.message?.content ?? "";
+function parseAiReview(result: unknown): AiReview | null {
+  const view = result as AiModelOutput;
+  const raw = typeof result === "string" ? result : view?.response ?? view?.choices?.[0]?.message?.content ?? "";
   if (typeof raw !== "string") return null;
   const match = raw.match(/\{[\s\S]*\}/);
   if (!match) return null;
   try {
-    const value = JSON.parse(match[0]);
-    if (!value || !["allow", "review"].includes(value.decision) ||
+    const value = JSON.parse(match[0]) as AiReviewRaw | null;
+    if (!value || !["allow", "review"].includes(value.decision as string) ||
       typeof value.confidence !== "number" || !(value.confidence >= 0 && value.confidence <= 1) ||
       typeof value.category !== "string" || typeof value.reason !== "string") return null;
-    return value;
+    return value as AiReview;
   } catch {
     return null;
   }
 }
 
-export async function loadAiReviewTarget(env, kind, id) {
+export async function loadAiReviewTarget(env: DbEnv, kind: unknown, id: unknown): Promise<Row | null> {
   if (kind === "post") {
     return env.FORUM_DB.prepare(
       "SELECT p.id, p.body, p.author_id, u.username, u.role, " +
@@ -464,10 +504,10 @@ export async function loadAiReviewTarget(env, kind, id) {
 // staff and the AI bots are never reviewed, and only what an anonymous
 // reader can see (row, parent and root public; no active ban on any of
 // their authors) is eligible: the visibility law.
-export function aiReviewEligible(row) {
-  return Boolean(row) && !isStaffRole(row.role) &&
+export function aiReviewEligible(row: Row | null | undefined): row is Row {
+  return Boolean(row && !isStaffRole(row.role) &&
     !AI_AGENT_USERNAMES.has(String(row.username ?? "").toLowerCase()) &&
-    Number(row.publicly_visible) === 1;
+    Number(row.publicly_visible) === 1);
 }
 
 // Internal AutoMod review is a WemposClaude responsibility, not a second
@@ -475,10 +515,10 @@ export function aiReviewEligible(row) {
 // high-confidence findings; staff retain the decision to hide or ban.
 // DMs are deliberately absent here: only the existing member-report flow
 // makes DM context eligible for review.
-export async function runWemposClaudeAutoModReview(env, request, source) {
+export async function runWemposClaudeAutoModReview(env: Env, request: Request | null, source: AutoModReviewSource) {
   const id = Number(source?.id);
   const kind = source?.kind;
-  if (!Number.isSafeInteger(id) || id < 1 || !["post", "chat"].includes(kind)) return "not-eligible";
+  if (!Number.isSafeInteger(id) || id < 1 || !["post", "chat"].includes(kind as string)) return "not-eligible";
   if (env?.AUTOMOD_ENABLED !== "true" || typeof env.AI?.run !== "function" ||
     !(await isModuleOn(env, "wemposclaude", request))) return "off";
   const row = await loadAiReviewTarget(env, kind, id);
@@ -500,7 +540,7 @@ export async function runWemposClaudeAutoModReview(env, request, source) {
   }
 }
 
-async function reviewClaimedTarget(env, kind, id, row, authorId) {
+async function reviewClaimedTarget(env: Env, kind: unknown, id: number, row: Row, authorId: number) {
   const excerpt = maskedExcerpt(String(row.body ?? ""), WEMPOSCLAUDE_MAX_INPUT_CHARS)
     .replace(/</g, "‹").replace(/>/g, "›");
   const result = await runAiProfile(env, "wemposclaude-automod", [
@@ -539,7 +579,7 @@ const AI_REVIEW_RETIRE_SQL =
   "WHERE source_kind = 'post' AND source_id = ?2 AND " +
   "(SELECT COUNT(*) FROM wemposclaude_replies WHERE requester_id = ?3 AND day = ?4 AND source_id < 0) < ?5";
 
-export function scheduleAutoModReviewAfterEdit(env, request, postId, authorId) {
+export function scheduleAutoModReviewAfterEdit(env: Env, request: Request | null, postId: unknown, authorId: unknown) {
   try {
     if (env?.AUTOMOD_ENABLED !== "true" || typeof env.AI?.run !== "function") return null;
     const now = nowSeconds();
@@ -547,29 +587,29 @@ export function scheduleAutoModReviewAfterEdit(env, request, postId, authorId) {
       .bind(2 ** 51, -Number(postId), Number(authorId), Math.floor(now / 86400),
         AUTOMOD_EDIT_REVIEWS_PER_AUTHOR_DAY).run()
       .then(() => runWemposClaudeAutoModReview(env, request, { kind: "post", id: postId }))
-      .catch((error) => {
-        console.error("wemposclaude automod edit review failed", postId, error?.message ?? error);
+      .catch((error: unknown) => {
+        console.error("wemposclaude automod edit review failed", postId, errorMessage(error));
         return "failed";
       });
     executionContextFor(request)?.waitUntil?.(task);
     return task;
   } catch (error) {
-    console.error("wemposclaude automod edit review could not be scheduled", error?.message ?? error);
+    console.error("wemposclaude automod edit review could not be scheduled", errorMessage(error));
     return null;
   }
 }
 
-export function scheduleWemposClaudeAutoModReview(env, request, source) {
+export function scheduleWemposClaudeAutoModReview(env: Env, request: Request | null, source: AutoModReviewSource) {
   try {
     if (env?.AUTOMOD_ENABLED !== "true" || typeof env.AI?.run !== "function") return null;
-    const task = runWemposClaudeAutoModReview(env, request, source).catch((error) => {
-      console.error("wemposclaude automod review failed", source?.kind, source?.id, error?.message ?? error);
+    const task = runWemposClaudeAutoModReview(env, request, source).catch((error: unknown) => {
+      console.error("wemposclaude automod review failed", source?.kind, source?.id, errorMessage(error));
       return "failed";
     });
     executionContextFor(request)?.waitUntil?.(task);
     return task;
   } catch (error) {
-    console.error("wemposclaude automod review could not be scheduled", error?.message ?? error);
+    console.error("wemposclaude automod review could not be scheduled", errorMessage(error));
     return null;
   }
 }
@@ -579,7 +619,7 @@ export function scheduleWemposClaudeAutoModReview(env, request, source) {
 // claim marker makes each source idempotent. Only posts/replies an anonymous
 // reader can see (publicChainSql) and Chatroom messages by members without an
 // active ban are eligible; DMs and group DMs never enter this query.
-export async function runWemposClaudeNightlyAutoMod(env) {
+export async function runWemposClaudeNightlyAutoMod(env: Env) {
   if (env?.AUTOMOD_ENABLED !== "true" || typeof env.AI?.run !== "function" ||
     !(await isModuleOn(env, "wemposclaude"))) {
     return { attempted: 0, reported: 0, failed: 0, candidates: 0 };
@@ -635,7 +675,7 @@ export async function runWemposClaudeNightlyAutoMod(env) {
       if (status === "reported") reported += 1;
     } catch (error) {
       failed += 1;
-      console.error("wemposclaude nightly automod review failed", source.kind, source.id, error?.message ?? error);
+      console.error("wemposclaude nightly automod review failed", source.kind, source.id, errorMessage(error));
     }
   }
   return { attempted, reported, failed, candidates: candidates.length };
@@ -643,13 +683,13 @@ export async function runWemposClaudeNightlyAutoMod(env) {
 
 // Profile edits feed the queue's profile source — recorded only while
 // AutoMod is switched on (no collection while it is off).
-export async function recordProfileEdit(env, userId) {
+export async function recordProfileEdit(env: Env, userId: unknown) {
   if (!automodEnabled(env)) return;
   await env.FORUM_DB.prepare("INSERT INTO automod_profile_edits (user_id, created_at) VALUES (?, ?)")
     .bind(userId, nowSeconds()).run();
 }
 
-export async function handleAutoModRoutes(request, env, url, path, method) {
+export async function handleAutoModRoutes(request: Request, env: Env, url: URL, path: string, method: string) {
   if (path === "/api/admin/automod" && method === "GET") return handleAdminLog(request, env);
   if (path !== "/api/automod" && !path.startsWith("/api/automod/")) return null;
   if (!automodEnabled(env)) throw new HttpError(404, "couldn't find that.");
