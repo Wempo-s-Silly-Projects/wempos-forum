@@ -527,6 +527,38 @@ async function reviewClaimedTarget(env, kind, id, row, authorId) {
   return Number(logged?.meta?.changes) === 1 ? "reported" : "already-reported";
 }
 
+// An edit can turn a clean post into one that needs a look, so the post's old
+// review marker is retired (moved to a random negative id in [2^51, 2^52),
+// clear of real ids and the retry range; it keeps its day, so the daily cap
+// still counts it) and a fresh review is scheduled. One
+// author can only do this a few times a day, so edit spam can't use up the
+// forum-wide AutoMod budget.
+export const AUTOMOD_EDIT_REVIEWS_PER_AUTHOR_DAY = 5;
+const AI_REVIEW_RETIRE_SQL =
+  "UPDATE OR IGNORE wemposclaude_replies SET source_id = -(?1 + abs(random() % ?1)) " +
+  "WHERE source_kind = 'post' AND source_id = ?2 AND " +
+  "(SELECT COUNT(*) FROM wemposclaude_replies WHERE requester_id = ?3 AND day = ?4 AND source_id < 0) < ?5";
+
+export function scheduleAutoModReviewAfterEdit(env, request, postId, authorId) {
+  try {
+    if (env?.AUTOMOD_ENABLED !== "true" || typeof env.AI?.run !== "function") return null;
+    const now = nowSeconds();
+    const task = env.FORUM_DB.prepare(AI_REVIEW_RETIRE_SQL)
+      .bind(2 ** 51, -Number(postId), Number(authorId), Math.floor(now / 86400),
+        AUTOMOD_EDIT_REVIEWS_PER_AUTHOR_DAY).run()
+      .then(() => runWemposClaudeAutoModReview(env, request, { kind: "post", id: postId }))
+      .catch((error) => {
+        console.error("wemposclaude automod edit review failed", postId, error?.message ?? error);
+        return "failed";
+      });
+    executionContextFor(request)?.waitUntil?.(task);
+    return task;
+  } catch (error) {
+    console.error("wemposclaude automod edit review could not be scheduled", error?.message ?? error);
+    return null;
+  }
+}
+
 export function scheduleWemposClaudeAutoModReview(env, request, source) {
   try {
     if (env?.AUTOMOD_ENABLED !== "true" || typeof env.AI?.run !== "function") return null;
