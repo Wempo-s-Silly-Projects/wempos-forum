@@ -34,17 +34,32 @@ const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 // Reads are always safe to repeat. A write is retried only when the caller
 // says it is idempotent: an Idempotency-Key the server dedupes on, or an
 // explicit `idempotent: true`. A plain POST is never repeated blindly.
-export function isRetryableMethod(method, { idempotent = false, idempotencyKey } = {}) {
+                             
+                       
+                           
+ 
+
+                               
+                    
+                                           
+                                          
+                                          
+ 
+
+export function isRetryableMethod(method         , { idempotent = false, idempotencyKey }             = {})          {
   if (SAFE_METHODS.has(String(method).toUpperCase())) return true;
   if (idempotent === true) return true;
   return typeof idempotencyKey === "string" && idempotencyKey !== "";
 }
 
-export const backoffDelay = (attempt) => API_RETRY_BASE_DELAY_MS * API_RETRY_FACTOR ** attempt;
+export const backoffDelay = (attempt        )         => API_RETRY_BASE_DELAY_MS * API_RETRY_FACTOR ** attempt;
 
 // Runs `attempt(index)` until it succeeds, `shouldRetry(error)` says no, or
 // the budget is spent; waits backoffDelay(index) between tries.
-export async function withRetry(attempt, { attempts = API_RETRY_ATTEMPTS, shouldRetry, sleep, signal } = {}) {
+export async function withRetry   (
+  attempt                               ,
+  { attempts = API_RETRY_ATTEMPTS, shouldRetry, sleep, signal }              ,
+)             {
   for (let index = 0; ; index += 1) {
     try {
       return await attempt(index);
@@ -57,14 +72,24 @@ export async function withRetry(attempt, { attempts = API_RETRY_ATTEMPTS, should
 
 // limit(fn) runs fn when fewer than `concurrency` limited jobs are running,
 // and resolves or rejects with its result. Order of results is the caller's.
-export function createLimit(concurrency = API_BATCH_CONCURRENCY) {
+                    
+                    
+                                    
+                                    
+ 
+
+                                                                    
+
+export function createLimit(concurrency         = API_BATCH_CONCURRENCY)        {
   const size = Number.isSafeInteger(concurrency) && concurrency > 0 ? concurrency : 1;
-  const waiting = [];
+  const waiting             = [];
   let active = 0;
   const next = () => {
     if (active >= size || waiting.length === 0) return;
+    const job = waiting.shift();
+    if (!job) return;
     active += 1;
-    const { fn, resolve, reject } = waiting.shift();
+    const { fn, resolve, reject } = job;
     Promise.resolve()
       .then(fn)
       .then(resolve, reject)
@@ -73,8 +98,9 @@ export function createLimit(concurrency = API_BATCH_CONCURRENCY) {
         next();
       });
   };
-  return (fn) => new Promise((resolve, reject) => {
-    waiting.push({ fn, resolve, reject });
+  return     (fn                          ) => new Promise   ((resolve, reject) => {
+    // Each job's own promise settles with whatever its fn gave back.
+    waiting.push({ fn, resolve: resolve                            , reject });
     next();
   });
 }

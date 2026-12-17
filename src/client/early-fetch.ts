@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Boot reads, started early. index.html loads this module (no imports) next
 // to app.js, so the reads every first paint waits on (the English strings,
 // the session, setup status, the build stamp) go out as soon as the page is
@@ -30,11 +29,12 @@
 // session read is left to the normal path then.
 
 const LOCALE_CODE = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})?$/;
-const started = new Map();
+const started = new Map<string, Promise<Response | null>>();
 
-const fetchJson = (path) => fetch(path, { headers: { Accept: "application/json" }, credentials: "same-origin" });
+type FetchJson = (path: string) => Promise<Response>;
+const fetchJson: FetchJson = (path) => fetch(path, { headers: { Accept: "application/json" }, credentials: "same-origin" });
 
-export function startEarly(paths, fetchImpl = fetchJson) {
+export function startEarly(paths: Iterable<string>, fetchImpl: FetchJson = fetchJson): void {
   for (const path of paths) {
     if (started.has(path)) continue;
     // A failed early read resolves to null: the caller then fetches itself.
@@ -43,14 +43,14 @@ export function startEarly(paths, fetchImpl = fetchJson) {
 }
 
 // The early Response promise for this exact path, once; null otherwise.
-export function takeEarly(path) {
+export function takeEarly(path: string): Promise<Response | null> | null {
   const pending = started.get(path);
   if (!pending) return null;
   started.delete(path);
   return pending;
 }
 
-export function bootPaths(loc, storedLocale) {
+export function bootPaths(loc: { readonly search?: string } | null | undefined, storedLocale: unknown): string[] {
   const paths = ["/locales/en.json", "/api/setup/status", "/api/version"];
   if (typeof storedLocale === "string" && storedLocale !== "en" && LOCALE_CODE.test(storedLocale)) {
     paths.push(`/locales/${encodeURIComponent(storedLocale)}.json`);
@@ -60,7 +60,7 @@ export function bootPaths(loc, storedLocale) {
   return paths;
 }
 
-function readStoredLocale() {
+function readStoredLocale(): string | null {
   try { return globalThis.localStorage?.getItem("wempo-locale") ?? null; } catch { return null; }
 }
 
