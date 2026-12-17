@@ -33,7 +33,12 @@ export const HEADROOM_SRC = "/js/vendor/headroom.js";
 const SCROLL_OFFSET_PX = 120;
 const SCROLL_TOLERANCE_PX = 8;
 
-export function initHeadroom(header, { Headroom, win = globalThis } = {}) {
+                                                            
+
+export function initHeadroom(
+  header                                ,
+  { Headroom, win = globalThis }                                                                          = {},
+)                                    {
   if (!header || typeof Headroom !== "function") return null;
   if (win?.matchMedia?.(HEADROOM_QUERY)?.matches !== true) return null;
   if (prefersReducedMotion(win)) header.classList.add("headroom-still");
@@ -43,15 +48,18 @@ export function initHeadroom(header, { Headroom, win = globalThis } = {}) {
     headroom.pin();
     headroom.freeze();
   });
-  header.addEventListener("focusout", (event) => {
-    if (event.relatedTarget && header.contains?.(event.relatedTarget)) return;
+  header.addEventListener("focusout", (event            ) => {
+    if (event.relatedTarget && header.contains?.(event.relatedTarget        )) return;
     headroom.unfreeze();
   });
   return headroom;
 }
 
-export async function initHeaderHeadroom(document, { win = globalThis } = {}) {
-  const header = document.querySelector(".site-header");
+export async function initHeaderHeadroom(
+  document          ,
+  { win = globalThis }                              = {},
+)                                             {
+  const header = document.querySelector             (".site-header");
   if (!header || win?.matchMedia?.(HEADROOM_QUERY)?.matches !== true) return null;
   try {
     const Headroom = await loadVendorScripts(document, [HEADROOM_SRC], () => globalThis.Headroom);

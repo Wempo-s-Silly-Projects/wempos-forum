@@ -28,8 +28,12 @@ export const VERSION_PROBE_MAX_AGE_MS = 60_000;
  * @param {{ api: (path: string) => Promise<unknown>, now?: () => number, maxAgeMs?: number }} options
  * @returns {() => Promise<unknown>}
  */
-export function createVersionProbe({ api, now = Date.now, maxAgeMs = VERSION_PROBE_MAX_AGE_MS }) {
-  let cached = null;
+export function createVersionProbe({ api, now = Date.now, maxAgeMs = VERSION_PROBE_MAX_AGE_MS }   
+                                          
+                     
+                    
+ )                         {
+  let cached                                                 = null;
   return () => {
     if (cached && now() - cached.at < maxAgeMs) return cached.reply;
     const reply = api("/api/version");
@@ -42,12 +46,16 @@ export function createVersionProbe({ api, now = Date.now, maxAgeMs = VERSION_PRO
 
 // A tab's module map belongs to the build that loaded its HTML. Before a
 // lazy route import, make sure the server has not moved to another build.
-export async function reloadIfStaleBuild({ api, servedBuild, reload }) {
+export async function reloadIfStaleBuild({ api, servedBuild, reload }   
+                                                    
+                              
+                               
+ )                   {
   if (!servedBuild || typeof api !== "function" || typeof reload !== "function") return false;
 
-  let info;
+  let info                                                            ;
   try {
-    info = await api("/api/version");
+    info = (await api("/api/version"))               ;
   } catch {
     // A transient version-probe failure must not strand an otherwise usable
     // route; the existing session/setup reads still report their own errors.

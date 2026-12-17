@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Muted chats (wave 2026-11-21-26, v4.31): a member mutes a DM or group so
 // its unread messages stop counting toward the chat launcher's badge. The
 // conversation still lists, still shows its own unread styling when opened,
@@ -33,7 +32,17 @@ export const MAX_MUTED_CHATS = 50;
 
 const MUTE_KEY_SHAPE = /^(dm|group):[0-9]{1,15}$/;
 
-export const mutesKey = (accountId = null) => (accountId ? MUTES_STORAGE_KEY + ":u" + accountId : null);
+type AccountId = number | string | null;
+type MuteRead = Pick<Storage, "getItem">;
+type MuteWrite = Pick<Storage, "setItem">;
+type MuteWipe = Pick<Storage, "length" | "key" | "removeItem">;
+
+/** A conversation row as the badge counter reads it. */
+export interface UnreadRow {
+  unread?: unknown;
+}
+
+export const mutesKey = (accountId: AccountId = null): string | null => (accountId ? MUTES_STORAGE_KEY + ":u" + accountId : null);
 
 const browserStorage = () => {
   try {
@@ -43,19 +52,19 @@ const browserStorage = () => {
   }
 };
 
-export function readMutes(storage = browserStorage(), accountId = null) {
+export function readMutes(storage: MuteRead | null = browserStorage(), accountId: AccountId = null): string[] {
   try {
     const key = mutesKey(accountId);
     const raw = storage && key ? storage.getItem(key) : null;
     const parsed = raw ? JSON.parse(raw) : [];
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter((entry) => typeof entry === "string" && MUTE_KEY_SHAPE.test(entry)).slice(0, MAX_MUTED_CHATS);
+    return parsed.filter((entry: unknown): entry is string => typeof entry === "string" && MUTE_KEY_SHAPE.test(entry)).slice(0, MAX_MUTED_CHATS);
   } catch {
     return [];
   }
 }
 
-export function writeMutes(storage = browserStorage(), mutes = [], accountId = null) {
+export function writeMutes(storage: MuteWrite | null = browserStorage(), mutes: readonly string[] = [], accountId: AccountId = null): void {
   const key = mutesKey(accountId);
   if (!key) return;
   try {
@@ -65,11 +74,11 @@ export function writeMutes(storage = browserStorage(), mutes = [], accountId = n
   }
 }
 
-export const isMuted = (mutes, key) => Array.isArray(mutes) && mutes.includes(key);
+export const isMuted = (mutes: unknown, key: string): boolean => Array.isArray(mutes) && mutes.includes(key);
 
 // Returns a NEW list with the key added or removed; a full list refuses an
 // add by returning the SAME list, so callers can tell.
-export function toggleMute(mutes, key) {
+export function toggleMute(mutes: string[], key: string): string[] {
   const current = Array.isArray(mutes) ? mutes : [];
   if (current.includes(key)) return current.filter((muted) => muted !== key);
   if (current.length >= MAX_MUTED_CHATS) return mutes;
@@ -80,16 +89,21 @@ export function toggleMute(mutes, key) {
 // loaded rows' sum) minus the unread of the loaded rows that are muted —
 // never below zero. A muted chat on a group page not yet loaded still counts
 // until that page loads (the server total cannot be split without it).
-export function unmutedUnreadTotal({ serverTotal = null, rows = [], mutes = [], keyOf }) {
+export function unmutedUnreadTotal<R extends UnreadRow>({ serverTotal = null, rows = [], mutes = [], keyOf }: {
+  serverTotal?: number | null;
+  rows?: R[];
+  mutes?: readonly string[];
+  keyOf: (row: R) => string;
+}): number {
   const list = Array.isArray(rows) ? rows : [];
-  const unreadOf = (row) => Number(row?.unread) || 0;
+  const unreadOf = (row: R): number => Number(row?.unread) || 0;
   const total = serverTotal ?? list.reduce((sum, row) => sum + unreadOf(row), 0);
   const muted = list.filter((row) => isMuted(mutes, keyOf(row))).reduce((sum, row) => sum + unreadOf(row), 0);
   return Math.max(0, total - muted);
 }
 
 // Sign-out wipe: every account's mutes go.
-export function clearAllMutes(storage = browserStorage()) {
+export function clearAllMutes(storage: MuteWipe | null = browserStorage()): void {
   try {
     if (!storage) return;
     const keys = [];

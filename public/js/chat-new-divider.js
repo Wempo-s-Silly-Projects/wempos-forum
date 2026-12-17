@@ -29,20 +29,26 @@ export const NO_NEW_MARKER = Object.freeze({ key: null, id: null, count: 0 });
 // messages: newest-first (the API's order). The unread ones are the newest
 // `unread` messages written by someone else; the line goes above the oldest
 // of them. More unread than the loaded page clamps to the oldest loaded.
-export const firstUnreadId = (messages, unread) => {
+/** The parts of a chat message the divider reads. */
+                                 
+                 
+                              
+ 
+
+export const firstUnreadId = (messages         , unread         )                         => {
   const count = Number(unread);
   if (!Number.isInteger(count) || count <= 0 || !Array.isArray(messages)) return null;
-  const theirs = messages.filter((message) => message && !message.mine);
+  const theirs = (messages                                         ).filter((message) => message && !message.mine);
   if (!theirs.length) return null;
-  return theirs[Math.min(count, theirs.length) - 1].id ?? null;
+  return theirs[Math.min(count, theirs.length) - 1]?.id ?? null;
 };
 
-export const newMarkerFor = (key, data) => {
+export const newMarkerFor = (key        , data                                                             ) => {
   const id = firstUnreadId(data?.messages, data?.unread);
-  return id === null ? NO_NEW_MARKER : { key, id, count: Number(data.unread) };
+  return id === null ? NO_NEW_MARKER : { key, id, count: Number(data?.unread) };
 };
 
-export const buildNewDivider = (document, count) => {
+export const buildNewDivider = (document          , count        )                 => {
   const divider = document.createElement("div");
   divider.className = "chat-widget-new-divider";
   divider.setAttribute("role", "separator");

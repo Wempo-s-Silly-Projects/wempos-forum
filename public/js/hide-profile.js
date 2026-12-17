@@ -22,13 +22,28 @@
 // shows while staff allow hiding (allow_users_to_hide_profile). The checkbox
 // stays disabled until the server says what's stored, and the server's
 // answer, never the click, sets it after a change.
-import { api } from "./api.js";
+import { api,                 } from "./api.js";
 import { t } from "./i18n.js";
 import { siteSetting } from "./site-settings.js";
 
 export const HIDE_PROFILE_PATH = "/api/me/hide-profile";
 
-export function createHideProfilePanel(doc) {
+/** What GET/PUT /api/me/hide-profile answer. */
+                            
+                   
+                    
+ 
+
+/** The panel's live controls. */
+                                   
+                     
+                        
+                      
+ 
+
+                                                                                                   
+
+export function createHideProfilePanel(doc          )                   {
   const panel = doc.createElement("section");
   panel.className = "panel hide-profile-panel";
   const heading = doc.createElement("h2");
@@ -52,8 +67,11 @@ export function createHideProfilePanel(doc) {
 
 // Wires the panel to the server. `request` is the api() wrapper (swappable
 // in tests). Resolves once the stored choice is painted.
-export async function wireHideProfile({ box, status }, request = api) {
-  const paint = (data) => {
+export async function wireHideProfile(
+  { box, status }                                          ,
+  request                     = api,
+)                {
+  const paint = (data                                     )       => {
     box.checked = data?.hidden === true;
     box.disabled = data?.allowed !== true && data?.hidden !== true;
   };
@@ -76,7 +94,7 @@ export async function wireHideProfile({ box, status }, request = api) {
   }
 }
 
-export function renderHideProfileSettings(account, doc = document) {
+export function renderHideProfileSettings(account            , doc           = document)                          {
   if (!siteSetting("allow_users_to_hide_profile", doc)) return null;
   const parts = createHideProfilePanel(doc);
   account.append(parts.panel);

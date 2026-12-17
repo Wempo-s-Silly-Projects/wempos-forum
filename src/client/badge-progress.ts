@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Next badge (wave 5.7 F1): the milestone badges (v2.5) graduate as a member
 // posts; on their OWN profile a line says which badge is next and how far
 // along they are, with a progress bar. Display-only: the counts already ride
@@ -35,24 +34,24 @@ export const BADGE_TIERS = Object.freeze([
   Object.freeze({ min: 10000, key: "profile.badgeFamous" }),
 ]);
 
-const normaliseTotal = (value) => {
+const normaliseTotal = (value: unknown): number => {
   const total = Number(value);
   return Number.isSafeInteger(total) && total > 0 ? total : 0;
 };
 
-export function badgeKeyFor(totalContributions) {
+export function badgeKeyFor(totalContributions: unknown): string {
   const total = normaliseTotal(totalContributions);
-  return BADGE_TIERS.reduce((key, tier) => (total >= tier.min ? tier.key : key), BADGE_TIERS[0].key);
+  return BADGE_TIERS.reduce((key, tier) => (total >= tier.min ? tier.key : key), BADGE_TIERS[0]?.key ?? "");
 }
 
 // { key, done, goal } for the next tier, or null at the top badge.
-export function nextBadgeProgress(totalContributions) {
+export function nextBadgeProgress(totalContributions: unknown): { key: string; done: number; goal: number } | null {
   const total = normaliseTotal(totalContributions);
   const next = BADGE_TIERS.find((tier) => tier.min > total);
   return next ? { key: next.key, done: total, goal: next.min } : null;
 }
 
-export function createNextBadge(doc, totalContributions) {
+export function createNextBadge(doc: Document, totalContributions: unknown): HTMLParagraphElement {
   const line = doc.createElement("p");
   line.className = "profile-next-badge";
   // Batch M: the badge held now, for the opt-in milestone confetti (fun/).

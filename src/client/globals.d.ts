@@ -28,10 +28,23 @@ interface NProgressApi {
   done(force?: boolean): NProgressApi;
 }
 
+/** The bits of headroom.js the mobile header calls. */
+interface HeadroomInstance {
+  init(): void;
+  pin(): void;
+  freeze(): void;
+  unfreeze(): void;
+}
+
+type HeadroomConstructor = new (element: Element, options: { offset: number; tolerance: number }) => HeadroomInstance;
+
 declare global {
   // `var` is how a .d.ts adds a property to globalThis.
   var Prism: { manual?: boolean } | undefined;
   var NProgress: NProgressApi | undefined;
+  var Headroom: HeadroomConstructor | undefined;
+  // driver.js's IIFE build; the tour casts driver() to its own shape.
+  var driver: { js?: { driver?: unknown } } | undefined;
 }
 
-export type { NProgressApi };
+export type { HeadroomConstructor, HeadroomInstance, NProgressApi };

@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Top menu (Discourse-parity G5, opt-in module "top-menu"): Discourse's
 // top_menu ("latest|new|unread|hot|categories") and default_homepage, mapped
 // onto this forum's feed chips. Pure helpers, no imports, so the server's
@@ -40,9 +39,9 @@ const MAX_ITEMS = 20;
 
 // cleanTopMenu(raw) -> the text to store: lowercase item names joined by
 // "|", duplicates and junk dropped, at most 20.
-export function cleanTopMenu(raw) {
+export function cleanTopMenu(raw: unknown): string {
   if (typeof raw !== "string") return "";
-  const seen = [];
+  const seen: string[] = [];
   for (const part of raw.toLowerCase().split("|")) {
     const item = part.trim();
     if (ITEM_SHAPE.test(item) && !seen.includes(item)) seen.push(item);
@@ -53,7 +52,7 @@ export function cleanTopMenu(raw) {
 
 // topMenuItems(raw, signedIn) -> the chips to show, in order. Never empty:
 // a menu with nothing this forum has falls back to Active + Newest.
-export function topMenuItems(raw, signedIn) {
+export function topMenuItems(raw: unknown, signedIn: boolean): string[] {
   const known = cleanTopMenu(raw).split("|").filter((item) => TOP_MENU_ITEMS.includes(item));
   const shown = known.filter((item) => signedIn || !MEMBER_ONLY_ITEMS.includes(item));
   return shown.some((item) => HOMEPAGE_VIEWS.includes(item)) ? shown : [...DEFAULT_ITEMS, ...shown];
@@ -62,8 +61,8 @@ export function topMenuItems(raw, signedIn) {
 // homepageView(raw, homepage) -> "latest" or "new": default_homepage when it
 // names a feed view, else the first feed view in top_menu, else Active.
 // Like Discourse, a members-only choice never becomes the home page here.
-export function homepageView(raw, homepage) {
-  if (HOMEPAGE_VIEWS.includes(homepage)) return homepage;
+export function homepageView(raw: unknown, homepage: unknown): string {
+  if (typeof homepage === "string" && HOMEPAGE_VIEWS.includes(homepage)) return homepage;
   const first = cleanTopMenu(raw).split("|").find((item) => HOMEPAGE_VIEWS.includes(item));
   return first || "latest";
 }

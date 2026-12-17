@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // "Unread only" on the Notifications page (wave 2026-11-21-37, v4.42): a
 // checkbox that hides read rows in place, the bell's twin of the chat list's
 // v4.32 filter. Page-view only: nothing stored, nothing sent, and it resets on
@@ -29,15 +28,15 @@ import { syncDayHeadings } from "./notification-days.ts";
 const ROW_SELECTOR = ".notification-item";
 const UNREAD_CLASS = "notification-unread";
 
-const isUnreadRow = (row) => String(row.className ?? "").split(" ").includes(UNREAD_CLASS);
+const isUnreadRow = (row: Element): boolean => String(row.className ?? "").split(" ").includes(UNREAD_CLASS);
 
 // Hides the section's read rows when `on` (shows every row when off) and
 // reveals the "No unread notifications." line when nothing is left showing.
-export function applyUnreadOnly(section, status, on) {
-  const rows = [...section.querySelectorAll(ROW_SELECTOR)];
+export function applyUnreadOnly(section: ParentNode, status: HTMLElement, on: unknown): void {
+  const rows = [...section.querySelectorAll<HTMLElement>(ROW_SELECTOR)];
   for (const row of rows) row.hidden = Boolean(on) && !isUnreadRow(row);
   // v4.44: a day heading with nothing left showing under it hides too.
-  syncDayHeadings(section, (node) => rows.includes(node));
+  syncDayHeadings(section, (node: HTMLElement) => rows.includes(node));
   const empty = Boolean(on) && !rows.some(isUnreadRow);
   status.textContent = empty ? t("bell.noUnread") : "";
   status.hidden = !empty;
@@ -46,7 +45,7 @@ export function applyUnreadOnly(section, status, on) {
 // The labelled checkbox plus its empty-state line (role=status, so the empty
 // result is announced). The change handler reads the section's rows at that
 // moment, so the toggle can be built before the rows are appended.
-export function createUnreadOnlyToggle(document, section) {
+export function createUnreadOnlyToggle(document: Document, section: ParentNode): HTMLDivElement {
   const wrap = document.createElement("div");
   wrap.className = "notifications-filter";
   const label = document.createElement("label");

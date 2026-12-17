@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Wave 5.9 F1: the "New messages" line in an open DM or group chat. A fresh
 // open reads the conversation payload's own unread count and remembers which
 // message was the first one the reader had not seen; the 5s silent repaint
@@ -30,20 +29,26 @@ export const NO_NEW_MARKER = Object.freeze({ key: null, id: null, count: 0 });
 // messages: newest-first (the API's order). The unread ones are the newest
 // `unread` messages written by someone else; the line goes above the oldest
 // of them. More unread than the loaded page clamps to the oldest loaded.
-export const firstUnreadId = (messages, unread) => {
+/** The parts of a chat message the divider reads. */
+export interface DividerMessage {
+  mine?: boolean;
+  id?: number | string | null;
+}
+
+export const firstUnreadId = (messages: unknown, unread: unknown): number | string | null => {
   const count = Number(unread);
   if (!Number.isInteger(count) || count <= 0 || !Array.isArray(messages)) return null;
-  const theirs = messages.filter((message) => message && !message.mine);
+  const theirs = (messages as (DividerMessage | null | undefined)[]).filter((message) => message && !message.mine);
   if (!theirs.length) return null;
-  return theirs[Math.min(count, theirs.length) - 1].id ?? null;
+  return theirs[Math.min(count, theirs.length) - 1]?.id ?? null;
 };
 
-export const newMarkerFor = (key, data) => {
+export const newMarkerFor = (key: string, data: { messages?: unknown; unread?: unknown } | null | undefined) => {
   const id = firstUnreadId(data?.messages, data?.unread);
-  return id === null ? NO_NEW_MARKER : { key, id, count: Number(data.unread) };
+  return id === null ? NO_NEW_MARKER : { key, id, count: Number(data?.unread) };
 };
 
-export const buildNewDivider = (document, count) => {
+export const buildNewDivider = (document: Document, count: number): HTMLDivElement => {
   const divider = document.createElement("div");
   divider.className = "chat-widget-new-divider";
   divider.setAttribute("role", "separator");

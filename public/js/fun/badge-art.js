@@ -23,7 +23,7 @@
 // lottie_light SVG build, no eval) that plays once, and that badge card tilts
 // gently under a fine pointer (vanilla-tilt). Reduced motion shows the
 // star's first frame and never tilts; touch screens never tilt.
-import { isFunOn, prefersReducedMotion } from "./settings.js";
+import {                  isFunOn, prefersReducedMotion } from "./settings.js";
 
 const FINE_POINTER = "(pointer: fine)"; // i18n-ignore
 const TILT = Object.freeze({ max: 8, speed: 400, scale: 1.03, glare: false, gyroscope: false });
@@ -56,24 +56,48 @@ export const BADGE_STAR_ANIMATION = Object.freeze({
   }],
 });
 
-async function playStar(container, env, still) {
-  const lottie = await env.load("lottie");
+/** What the badge art needs from the page: storage, window, document, vendor loader. */
+                              
+                                       
+                                   
+                         
+                                                    
+ 
+
+/** The bit of lottie-web the star calls. */
+                     
+                          
+                       
+                    
+                  
+                      
+                           
+                                                             
+ 
+
+/** The bit of vanilla-tilt the card calls. */
+                          
+                                                         
+ 
+
+async function playStar(container             , env             , still         )                {
+  const lottie = (await env.load("lottie"))             ;
   const animation = lottie.loadAnimation({
     container, renderer: "svg", loop: false, autoplay: !still, animationData: BADGE_STAR_ANIMATION,
   });
   if (still) animation.goToAndStop(0, true);
 }
 
-async function tilt(card, env) {
-  const VanillaTilt = await env.load("vanillaTilt");
+async function tilt(card             , env             )                {
+  const VanillaTilt = (await env.load("vanillaTilt"))                  ;
   VanillaTilt.init(card, TILT);
 }
 
-export async function decorateBadges(root, env) {
+export async function decorateBadges(root                               , env             )                {
   if (!isFunOn("motion", env.storage)) return;
   const still = prefersReducedMotion(env.win);
   const fine = env.win?.matchMedia?.(FINE_POINTER)?.matches === true;
-  for (const line of root?.querySelectorAll?.(".profile-next-badge") ?? []) {
+  for (const line of root?.querySelectorAll?.             (".profile-next-badge") ?? []) {
     if (line.dataset.funDecorated) continue;
     line.dataset.funDecorated = "true";
     const art = env.doc.createElement("span");

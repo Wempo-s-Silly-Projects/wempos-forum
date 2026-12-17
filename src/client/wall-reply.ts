@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Wave 5.9 F3: Reply on a wall post. The button puts "@name " at the start of
 // the wall box and focuses it with the cursor at the end; nothing is sent
 // until the member posts. Not shown to guests or on the viewer's own posts
@@ -26,14 +25,27 @@
 import { t } from "./i18n.ts";
 
 // Never doubles the same mention; respects the box's cap.
-export const mentionPrefill = (value, username, max = Infinity) => {
+/** The composer box the wall reply fills; tests pass a plain object. */
+interface WallReplyBox {
+  value: string;
+  focus(): void;
+  dispatchEvent?: (event: Event) => boolean;
+  setSelectionRange?: (start: number, end: number) => void;
+}
+
+export const mentionPrefill = (value: unknown, username: string, max = Infinity): string => {
   const mention = "@" + username + " ";
   const typed = String(value ?? "").trimStart();
   const next = typed.startsWith(mention) ? typed : mention + typed;
   return next.slice(0, max);
 };
 
-export const createWallReplyButton = (document, username, findBox, max) => {
+export const createWallReplyButton = (
+  document: Document,
+  username: string,
+  findBox: () => WallReplyBox | null | undefined,
+  max?: number,
+): HTMLButtonElement => {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "button button-quiet wall-reply";

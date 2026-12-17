@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Pinned chats (wave 2026-11-21-5 F3): a member pins up to MAX_PINNED_CHATS
 // conversations (1:1 or group) so they sit at the top of the chat widget's
 // list. Opt-in and local-only — the pins live in this browser under the
@@ -33,7 +32,12 @@ export const MAX_PINNED_CHATS = 5;
 
 const PIN_KEY_SHAPE = /^(dm|group):[0-9]{1,15}$/;
 
-export const pinsKey = (accountId = null) => (accountId ? PINS_STORAGE_KEY + ":u" + accountId : null);
+type AccountId = number | string | null;
+type PinRead = Pick<Storage, "getItem">;
+type PinWrite = Pick<Storage, "setItem">;
+type PinWipe = Pick<Storage, "length" | "key" | "removeItem">;
+
+export const pinsKey = (accountId: AccountId = null): string | null => (accountId ? PINS_STORAGE_KEY + ":u" + accountId : null);
 
 const browserStorage = () => {
   try {
@@ -43,19 +47,19 @@ const browserStorage = () => {
   }
 };
 
-export function readPins(storage = browserStorage(), accountId = null) {
+export function readPins(storage: PinRead | null = browserStorage(), accountId: AccountId = null): string[] {
   try {
     const key = pinsKey(accountId);
     const raw = storage && key ? storage.getItem(key) : null;
     const parsed = raw ? JSON.parse(raw) : [];
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter((key) => typeof key === "string" && PIN_KEY_SHAPE.test(key)).slice(0, MAX_PINNED_CHATS);
+    return parsed.filter((key: unknown): key is string => typeof key === "string" && PIN_KEY_SHAPE.test(key)).slice(0, MAX_PINNED_CHATS);
   } catch {
     return [];
   }
 }
 
-export function writePins(storage = browserStorage(), pins = [], accountId = null) {
+export function writePins(storage: PinWrite | null = browserStorage(), pins: readonly string[] = [], accountId: AccountId = null): void {
   const key = pinsKey(accountId);
   if (!key) return;
   try {
@@ -65,11 +69,11 @@ export function writePins(storage = browserStorage(), pins = [], accountId = nul
   }
 }
 
-export const isPinned = (pins, key) => Array.isArray(pins) && pins.includes(key);
+export const isPinned = (pins: unknown, key: string): boolean => Array.isArray(pins) && pins.includes(key);
 
 // Returns a NEW list with the key added (at the end) or removed; a full list
 // refuses an add by returning the SAME list, so callers can tell.
-export function togglePin(pins, key) {
+export function togglePin(pins: string[], key: string): string[] {
   const current = Array.isArray(pins) ? pins : [];
   if (current.includes(key)) return current.filter((pinned) => pinned !== key);
   if (current.length >= MAX_PINNED_CHATS) return pins;
@@ -77,7 +81,7 @@ export function togglePin(pins, key) {
 }
 
 // Pinned rows first (in the rows' own order), then the rest — a new array.
-export function sortPinnedFirst(rows, pins, keyOf) {
+export function sortPinnedFirst<R>(rows: R[] | null | undefined, pins: unknown, keyOf: (row: R) => string): R[] {
   const list = Array.isArray(rows) ? rows : [];
   const pinned = list.filter((row) => isPinned(pins, keyOf(row)));
   const rest = list.filter((row) => !isPinned(pins, keyOf(row)));
@@ -85,7 +89,7 @@ export function sortPinnedFirst(rows, pins, keyOf) {
 }
 
 // Sign-out wipe: every account's pins (and any pre-wave-12 unscoped key) go.
-export function clearAllPins(storage = browserStorage()) {
+export function clearAllPins(storage: PinWipe | null = browserStorage()): void {
   try {
     if (!storage) return;
     const keys = [];

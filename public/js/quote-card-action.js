@@ -30,19 +30,43 @@ import { t } from "./i18n.js";
 const STAFF_ROLES = Object.freeze(["owner", "admin"]);
 const GIF_ONLY = /^\[gif:[0-9a-f-]{36}\]$/;
 
-export function canQuoteCard(item, viewer) {
+/** A post or reply author, as the quote card reads them. */
+                       
+               
+                     
+                       
+                            
+ 
+
+/** The parts of a post or reply the quote card reads. */
+                            
+                 
+                      
+                              
+ 
+
+/** A post that passed canQuoteCard: it has a named author. */
+                                                                               
+
+/** The signed-in member, as far as the quote card cares. */
+                              
+               
+                
+ 
+
+export function canQuoteCard(item                              , viewer                                )                       {
   const author = item?.author;
   if (!author || typeof author.username !== "string" || author.username === "") return false;
   if (item.visibility !== undefined && item.visibility !== "public") return false;
   const body = String(item.body ?? "").trim();
   if (body === "" || GIF_ONLY.test(body)) return false;
-  const staffViewer = Boolean(viewer && STAFF_ROLES.includes(viewer.role));
+  const staffViewer = viewer != null && STAFF_ROLES.includes(viewer.role ?? "");
   return !staffViewer || Number(viewer.id) === Number(author.id);
 }
 
 // The card's own copy of what it needs, taken when the button is built so a
 // later edit or re-render cannot change what was offered.
-const snapshotOf = (item) => Object.freeze({
+const snapshotOf = (item              ) => Object.freeze({
   body: String(item.body ?? ""),
   username: item.author.username,
   displayName: item.author.displayName || item.author.username,
@@ -51,7 +75,12 @@ const snapshotOf = (item) => Object.freeze({
 
 const loadQuoteCard = () => import("./quote-card.js");
 
-export function createQuoteCardButton(document, item, viewer, { load = loadQuoteCard } = {}) {
+export function createQuoteCardButton(
+  document          ,
+  item                              ,
+  viewer                                ,
+  { load = loadQuoteCard }                                  = {},
+)                           {
   if (!canQuoteCard(item, viewer)) return null;
   const snapshot = snapshotOf(item);
   const button = document.createElement("button");

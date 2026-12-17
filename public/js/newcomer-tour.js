@@ -41,23 +41,52 @@ export const TOUR_STEPS = Object.freeze([
   Object.freeze({ selector: "#theme-toggle", key: "newcomer.tourTheme" }),
 ]);
 
-const HTML_ESCAPES = Object.freeze({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" });
+/** One stop on the tour, in driver.js's step shape. */
+                      
+                   
+                                   
+ 
 
-export const escapeHtml = (text) => String(text ?? "").replace(/[&<>"']/g, (char) => HTML_ESCAPES[char]);
+/** A running driver.js tour. */
+                             
+                
+ 
 
-const loadDefault = () => loadVendorScripts(globalThis.document, [DRIVER_SCRIPT_SRC], () => globalThis.driver?.js?.driver);
+/** driver.js's driver() factory, as far as the tour calls it. */
+                                      
+                      
+                   
+                        
+                      
+                       
+                      
+                      
+                      
+                 
 
-export function tourSteps(document, translate = t) {
+/** Hooks for tests: a fake driver loader and window. */
+                              
+                                            
+                          
+ 
+
+const HTML_ESCAPES                                   = Object.freeze({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" });
+
+export const escapeHtml = (text         )         => String(text ?? "").replace(/[&<>"']/g, (char) => HTML_ESCAPES[char] ?? char);
+
+const loadDefault = () => loadVendorScripts(globalThis.document, [DRIVER_SCRIPT_SRC], () => globalThis.driver?.js?.driver                             );
+
+export function tourSteps(document          , translate                          = t)               {
   return TOUR_STEPS
     .map(({ selector, key }) => ({ element: document.querySelector(selector), key }))
-    .filter((step) => step.element)
+    .filter((step)                                             => step.element !== null)
     .map(({ element, key }) => ({ element, popover: { description: escapeHtml(translate(key)) } }));
 }
 
 // Once per document (the link's href is the pinned jsDelivr URL, so it is
 // remembered here rather than looked up by its /js/vendor/ path).
 const styledDocuments = new WeakSet();
-function ensureStylesheet(document) {
+function ensureStylesheet(document          )       {
   if (styledDocuments.has(document)) return;
   styledDocuments.add(document);
   const link = document.createElement("link");
@@ -67,7 +96,7 @@ function ensureStylesheet(document) {
 }
 
 // Resolves with the running tour, or null when there is nothing to show.
-export async function startTour(document, { loadDriver = loadDefault, win = globalThis } = {}) {
+export async function startTour(document          , { loadDriver = loadDefault, win = globalThis }              = {})                             {
   const steps = tourSteps(document);
   if (!steps.length) return null;
   ensureStylesheet(document);
@@ -86,7 +115,7 @@ export async function startTour(document, { loadDriver = loadDefault, win = glob
   return tour;
 }
 
-export function createTourButton(document, options = {}) {
+export function createTourButton(document          , options              = {})                    {
   const button = document.createElement("button");
   button.setAttribute("type", "button");
   button.className = "button button-secondary newcomer-tour";

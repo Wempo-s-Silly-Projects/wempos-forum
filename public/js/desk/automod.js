@@ -24,7 +24,26 @@
 import { addText } from "../forms.js";
 import { currentLocale, t } from "../i18n.js";
 
-function automodHead(entry) {
+/** One AutoMod log row from the desk payload. */
+                        
+                  
+                                        
+                           
+                 
+                             
+                        
+                             
+ 
+
+/** One open DM report. */
+                    
+                      
+                   
+                
+                 
+ 
+
+function automodHead(entry              )         {
   const user = entry.target?.username || "?";
   if (entry.action === "hide") return t("admin.automodHid", { user });
   if (entry.action === "ban") return t("admin.automodBanned", { user, hours: entry.banHours ?? "" });
@@ -33,7 +52,7 @@ function automodHead(entry) {
 
 // One card per AutoMod action: what it did, its reason, when — and, for a
 // hide still in force, the same Restore button the Hidden page uses.
-function createAutoModLog(actions, document) {
+function createAutoModLog(actions                         , document          )                 {
   const container = document.createElement("div");
   container.className = "automod-log";
   if (!actions.length) {
@@ -62,7 +81,7 @@ function createAutoModLog(actions, document) {
 
 // Open DM reports: who reported which conversation and why. Staff read the
 // conversation in the DM log, then resolve here.
-function createDmReportQueue(reports, document) {
+function createDmReportQueue(reports                     , document          )                 {
   const container = document.createElement("div");
   container.className = "dm-report-queue";
   if (!reports.length) {

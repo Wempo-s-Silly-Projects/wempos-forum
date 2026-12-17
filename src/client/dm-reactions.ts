@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // DM message reactions (v5.44, api/dm-reactions.ts): the like/dislike pair
 // under a 1:1 DM bubble. A pure builder — the composer passes onToggle,
 // which does the PUT/DELETE and the repaint. Pressing your own reaction asks
@@ -27,17 +26,32 @@
 import { t } from "./i18n.ts";
 import { createIcon } from "./icons.ts";
 
-const VALUES = [["like", "thumbUp", "render.like"], ["dislike", "thumbDown", "render.dislike"]];
+const VALUES = [["like", "thumbUp", "render.like"], ["dislike", "thumbDown", "render.dislike"]] as const;
 
-export const dmReactionPath = (messageId) => {
+/** Reaction counts and the reader's own pick, as the thread read sends them. */
+interface DmReactionCounts {
+  mine?: string | null;
+  like?: unknown;
+  dislike?: unknown;
+}
+
+/** The parts of a DM the reaction row reads. */
+export interface DmReactionMessage {
+  id: number | string;
+  reactions?: DmReactionCounts | null;
+}
+
+export type DmReactionToggle = (messageId: number, value: "like" | "dislike" | null) => void;
+
+export const dmReactionPath = (messageId: unknown): string => {
   const id = Number(messageId);
   const ok = typeof messageId === "string" ? /^[1-9][0-9]{0,14}$/.test(messageId) : Number.isSafeInteger(id) && id > 0;
   if (!ok) throw new RangeError("bad id");
   return new URL(`/api/dm/messages/${id}/reaction`, "https://wempos-forum.invalid").pathname;
 };
 
-export function buildDmReactions(document, message, onToggle) {
-  const reactions = message.reactions || {};
+export function buildDmReactions(document: Document, message: DmReactionMessage, onToggle: DmReactionToggle): HTMLDivElement {
+  const reactions: DmReactionCounts = message.reactions || {};
   const wrap = document.createElement("div");
   wrap.className = "dm-reactions";
   wrap.setAttribute("role", "group");

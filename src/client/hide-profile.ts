@@ -18,18 +18,32 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Hide my profile (Discourse-parity D8): the account settings switch. It only
 // shows while staff allow hiding (allow_users_to_hide_profile). The checkbox
 // stays disabled until the server says what's stored, and the server's
 // answer, never the click, sets it after a change.
-import { api } from "./api.ts";
+import { api, type ApiOptions } from "./api.ts";
 import { t } from "./i18n.ts";
 import { siteSetting } from "./site-settings.ts";
 
 export const HIDE_PROFILE_PATH = "/api/me/hide-profile";
 
-export function createHideProfilePanel(doc) {
+/** What GET/PUT /api/me/hide-profile answer. */
+interface HideProfileState {
+  hidden?: boolean;
+  allowed?: boolean;
+}
+
+/** The panel's live controls. */
+export interface HideProfileParts {
+  panel: HTMLElement;
+  box: HTMLInputElement;
+  status: HTMLElement;
+}
+
+type HideProfileRequest = (path: string, options?: ApiOptions) => Promise<HideProfileState | null>;
+
+export function createHideProfilePanel(doc: Document): HideProfileParts {
   const panel = doc.createElement("section");
   panel.className = "panel hide-profile-panel";
   const heading = doc.createElement("h2");
@@ -53,8 +67,11 @@ export function createHideProfilePanel(doc) {
 
 // Wires the panel to the server. `request` is the api() wrapper (swappable
 // in tests). Resolves once the stored choice is painted.
-export async function wireHideProfile({ box, status }, request = api) {
-  const paint = (data) => {
+export async function wireHideProfile(
+  { box, status }: Pick<HideProfileParts, "box" | "status">,
+  request: HideProfileRequest = api,
+): Promise<void> {
+  const paint = (data: HideProfileState | null | undefined): void => {
     box.checked = data?.hidden === true;
     box.disabled = data?.allowed !== true && data?.hidden !== true;
   };
@@ -77,7 +94,7 @@ export async function wireHideProfile({ box, status }, request = api) {
   }
 }
 
-export function renderHideProfileSettings(account, doc = document) {
+export function renderHideProfileSettings(account: ParentNode, doc: Document = document): HideProfileParts | null {
   if (!siteSetting("allow_users_to_hide_profile", doc)) return null;
   const parts = createHideProfilePanel(doc);
   account.append(parts.panel);
