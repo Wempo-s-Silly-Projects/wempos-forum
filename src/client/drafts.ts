@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Composer draft autosave (wave 2026-11-21 F1): whatever a member types in a
 // post or reply composer is kept in localStorage per composer + thread, so a
 // refresh, crash or wandering off never loses it. Local-only — nothing leaves
@@ -44,13 +43,45 @@ export const DRAFT_HYDRATE_TIMEOUT_MS = 1500;
 const DRAFT_IDB_NAME = "wempos-forum-drafts";
 const DRAFT_IDB_STORE = "drafts";
 
+/** The slice of Storage the draft helpers touch. */
+export type DraftStorage = Pick<Storage, "length" | "key" | "getItem" | "setItem" | "removeItem">;
+
+export interface DraftStore extends DraftStorage {
+  readonly [IS_DRAFT_STORE]: true;
+  clearAll(): Promise<void>;
+  hydrate(): Promise<void>;
+}
+
+/** An IndexedDB adapter: each call returns a promise. */
+export interface DraftIdb {
+  entries(): Promise<[IDBValidKey, unknown][]>;
+  set(key: string, value: string): Promise<void>;
+  del(key: string): Promise<void>;
+  clear(): Promise<void>;
+}
+
+export interface DraftEntry {
+  body: string;
+  savedAt: number;
+}
+
+type MaybeStorage = DraftStorage | null | undefined;
+
+const fieldOf = (value: unknown, key: string): unknown =>
+  typeof value === "object" && value !== null ? Reflect.get(value, key) : undefined;
+
 // The optional account id scopes a draft to the member who typed it, so a
 // shared browser never restores one member's unsent text for another.
-export const draftKey = (formName, postId, board = null, accountId = null) =>
+export const draftKey = (
+  formName: string,
+  postId: unknown,
+  board: unknown = null,
+  accountId: unknown = null,
+): string =>
   DRAFT_PREFIX + (accountId ? "u" + accountId + ":" : "") +
   formName + ":" + (postId ?? "new") + (board ? ":" + board : "");
 
-export function clearDraft(storage, key) {
+export function clearDraft(storage: MaybeStorage, key: string): void {
   try {
     storage?.removeItem(key);
   } catch {
@@ -61,18 +92,21 @@ export function clearDraft(storage, key) {
 // Sign-out wipe: every forum draft in this browser goes, other keys stay.
 // An IndexedDB draft store wipes itself (see clearAll below); the returned
 // promise resolves when IndexedDB is done.
-export function clearAllDrafts(storage = browserStorage()) {
-  if (storage?.[IS_DRAFT_STORE]) return storage.clearAll();
+export function clearAllDrafts(storage: MaybeStorage = browserStorage()): Promise<void> {
+  if (isDraftStore(storage)) return storage.clearAll();
   removeDraftKeys(storage);
   return Promise.resolve();
 }
 
-const IS_DRAFT_STORE = Symbol();
+const IS_DRAFT_STORE: unique symbol = Symbol();
 
-function removeDraftKeys(storage) {
+const isDraftStore = (storage: MaybeStorage): storage is DraftStore =>
+  storage != null && IS_DRAFT_STORE in storage && Boolean(Reflect.get(storage, IS_DRAFT_STORE));
+
+function removeDraftKeys(storage: MaybeStorage): void {
   try {
     if (!storage) return;
-    const keys = [];
+    const keys: string[] = [];
     for (let index = 0; index < storage.length; index += 1) {
       const key = storage.key(index);
       if (typeof key === "string" && key.startsWith(DRAFT_PREFIX)) keys.push(key);
@@ -83,26 +117,26 @@ function removeDraftKeys(storage) {
   }
 }
 
-const ignore = () => {};
+const ignore = (): void => {};
 
 // A Storage-shaped mirror over an IndexedDB adapter ({ entries, set, del,
 // clear }, each returning a promise). Reads hit the in-memory map; writes
 // update it at once and go through to IndexedDB in the background, so a
 // failing IndexedDB costs persistence, never the composer.
-export function createDraftStore({ idb, legacy = null }) {
-  const cache = new Map();
+export function createDraftStore({ idb, legacy = null }: { idb: DraftIdb; legacy?: MaybeStorage }): DraftStore {
+  const cache = new Map<string, string>();
   return {
-    [IS_DRAFT_STORE]: true,
+    [IS_DRAFT_STORE]: true as const,
     get length() {
       return cache.size;
     },
-    key: (index) => [...cache.keys()][index] ?? null,
-    getItem: (key) => (cache.has(key) ? cache.get(key) : null),
-    setItem(key, value) {
+    key: (index: number) => [...cache.keys()][index] ?? null,
+    getItem: (key: string) => cache.get(key) ?? null,
+    setItem(key: string, value: string) {
       cache.set(key, String(value));
       idb.set(key, String(value)).catch(ignore);
     },
-    removeItem(key) {
+    removeItem(key: string) {
       cache.delete(key);
       idb.del(key).catch(ignore);
     },
@@ -129,8 +163,8 @@ export function createDraftStore({ idb, legacy = null }) {
 
 // One-time move: each localStorage draft not already in IndexedDB is copied
 // across, then removed from localStorage (only after the copy succeeded).
-async function migrateLegacy(legacy, cache, idb) {
-  const keys = [];
+async function migrateLegacy(legacy: MaybeStorage, cache: Map<string, string>, idb: DraftIdb): Promise<void> {
+  const keys: string[] = [];
   try {
     if (!legacy) return;
     for (let index = 0; index < legacy.length; index += 1) {
@@ -154,7 +188,7 @@ async function migrateLegacy(legacy, cache, idb) {
   }
 }
 
-export function saveDraft(storage, key, body, now = Date.now()) {
+export function saveDraft(storage: MaybeStorage, key: string, body: unknown, now = Date.now()): void {
   if (typeof body !== "string" || !body.trim()) {
     clearDraft(storage, key);
     return;
@@ -166,35 +200,37 @@ export function saveDraft(storage, key, body, now = Date.now()) {
   }
 }
 
-export function loadDraft(storage, key, now = Date.now()) {
+export function loadDraft(storage: MaybeStorage, key: string, now = Date.now()): string | null {
   return loadDraftEntry(storage, key, now)?.body ?? null;
 }
 
 // Wave 31: the body plus when it was saved, for the "draft restored" notice.
-export function loadDraftEntry(storage, key, now = Date.now()) {
-  let raw;
+export function loadDraftEntry(storage: MaybeStorage, key: string, now = Date.now()): DraftEntry | null {
+  let raw: string | null;
   try {
     raw = storage ? storage.getItem(key) : null;
   } catch {
     return null;
   }
   if (!raw) return null;
-  let draft;
+  let draft: unknown;
   try {
     draft = JSON.parse(raw);
   } catch {
     return null;
   }
-  if (!draft || typeof draft.body !== "string" || !Number.isFinite(draft.savedAt)) return null;
-  const age = now - draft.savedAt;
+  const body = fieldOf(draft, "body");
+  const savedAt = fieldOf(draft, "savedAt");
+  if (typeof body !== "string" || typeof savedAt !== "number" || !Number.isFinite(savedAt)) return null;
+  const age = now - savedAt;
   if (age > DRAFT_MAX_AGE_MS || age < -DRAFT_FUTURE_SKEW_MS) {
     clearDraft(storage, key);
     return null;
   }
-  return { body: draft.body, savedAt: draft.savedAt };
+  return { body, savedAt };
 }
 
-const localStorageOrNull = () => {
+const localStorageOrNull = (): Storage | null => {
   try {
     return globalThis.localStorage ?? null;
   } catch {
@@ -202,14 +238,14 @@ const localStorageOrNull = () => {
   }
 };
 
-function idbAdapter() {
+function idbAdapter(): DraftIdb | null {
   try {
     if (typeof globalThis.indexedDB === "undefined" || !globalThis.indexedDB) return null;
     const store = createStore(DRAFT_IDB_NAME, DRAFT_IDB_STORE);
     return {
       entries: () => entries(store),
-      set: (key, value) => set(key, value, store),
-      del: (key) => del(key, store),
+      set: (key: string, value: string) => set(key, value, store),
+      del: (key: string) => del(key, store),
       clear: () => clear(store),
     };
   } catch {
@@ -226,27 +262,32 @@ if (draftStore) {
   ]);
 }
 
-const browserStorage = () => draftStore ?? localStorageOrNull();
+const browserStorage = (): MaybeStorage => draftStore ?? localStorageOrNull();
 
 // The storage every draft helper defaults to (the IndexedDB mirror, or
 // localStorage without IndexedDB) — draft-notice.js discards through it.
-export const draftStorage = () => browserStorage();
+export const draftStorage = (): MaybeStorage => browserStorage();
 
 // Wires one composer form: restores a saved draft into the empty textarea and
 // saves (debounced) on every input. The key rides on the form's dataset so the
 // submit handlers can clear it without recomputing it. Returns { savedAt }
 // when a draft was restored into the box (wave 31 notice), otherwise null.
-export function attachDraftAutosave(form, textarea, key, storage = browserStorage()) {
+export function attachDraftAutosave(
+  form: HTMLElement | null | undefined,
+  textarea: HTMLTextAreaElement | null | undefined,
+  key: string,
+  storage: MaybeStorage = browserStorage(),
+): { savedAt: number } | null {
   if (!form || !textarea) return null;
   form.dataset.draftKey = key;
   const saved = loadDraftEntry(storage, key);
-  let restored = null;
+  let restored: { savedAt: number } | null = null;
   if (saved && !textarea.value) {
     textarea.value = saved.body;
     textarea.dispatchEvent(new Event("input", { bubbles: true }));
     restored = { savedAt: saved.savedAt };
   }
-  let timer = null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   textarea.addEventListener("input", () => {
     clearTimeout(timer);
     timer = setTimeout(() => {
@@ -262,7 +303,7 @@ export function attachDraftAutosave(form, textarea, key, storage = browserStorag
 
 // Clears the stored draft AND disarms the form's key, so a debounced save
 // still pending from the last keystroke can't write the sent text back.
-export function clearFormDraft(form, storage = browserStorage()) {
+export function clearFormDraft(form: HTMLElement | null | undefined, storage: MaybeStorage = browserStorage()): void {
   const key = form?.dataset?.draftKey;
   if (!key) return;
   delete form.dataset.draftKey;

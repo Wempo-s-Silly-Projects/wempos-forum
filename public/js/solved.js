@@ -23,7 +23,7 @@
 // the chip, a "see the answer" jump, the answer's own label, and (for the
 // post's author and admins) a "mark as answer" / "unmark answer" button on
 // each direct reply. All text goes in with textContent.
-import { api } from "./api.js";
+import { api, fieldOf,                 } from "./api.js";
 import { t } from "./i18n.js";
 import { siteModuleOptedIn } from "./site-modules.js";
 
@@ -31,12 +31,30 @@ export const SOLVED_MODULE = "discourse-solved";
 export const SOLVED_LIST_CHUNK = 50;
 const ROUTE = "/api/solved";
 
-export const solvedOn = (doc = globalThis.document) => siteModuleOptedIn(SOLVED_MODULE, doc);
+/** A post card, plus the nodes this module added to it (a plain JS property). */
+                                                 
+                           
+                             
+ 
 
-const isCard = (node) => Boolean(node?.dataset?.postId);
-const headerOf = (card) => card.querySelector(".post-header") ?? card;
+/** GET /api/solved?post= (api/solved.ts). */
+                              
+                     
+                   
+                     
+                    
+ 
 
-export function createSolvedBadge(doc) {
+                                                                                     
+                                                                          
+
+export const solvedOn = (doc           = globalThis.document)          => siteModuleOptedIn(SOLVED_MODULE, doc);
+
+const isCard = (node         )                     => Boolean(fieldOf(fieldOf(node, "dataset"), "postId"));
+const isButton = (node             )                            => node.tagName?.toLowerCase() === "button";
+const headerOf = (card            )          => card.querySelector(".post-header") ?? card;
+
+export function createSolvedBadge(doc          )                  {
   const badge = doc.createElement("span");
   badge.className = "solved-badge";
   badge.textContent = t("solved.badge");
@@ -44,30 +62,31 @@ export function createSolvedBadge(doc) {
 }
 
 // Lists: one read per 50 cards; a failed read just leaves the chips off.
-export async function attachSolvedBadges(nodes, doc, { request = api } = {}) {
+export async function attachSolvedBadges(nodes          , doc          , { request = api }                              = {})                {
   if (!solvedOn(doc)) return;
-  const cards = Array.from(nodes ?? []).filter((card) => isCard(card) && !card.querySelector(".solved-badge"));
+  const cards = Array.from(nodes ?? []).filter((card)                     => isCard(card) && !card.querySelector(".solved-badge"));
   for (let start = 0; start < cards.length; start += SOLVED_LIST_CHUNK) {
     const chunk = cards.slice(start, start + SOLVED_LIST_CHUNK);
     const data = await request(ROUTE + "?posts=" + chunk.map((card) => card.dataset.postId).join(","));
-    const solved = new Set((data?.solved ?? []).map(String));
-    for (const card of chunk) if (solved.has(card.dataset.postId)) headerOf(card).append(createSolvedBadge(doc));
+    const list = fieldOf(data, "solved");
+    const solved = new Set((Array.isArray(list) ? list : []).map(String));
+    for (const card of chunk) if (solved.has(card.dataset.postId ?? "")) headerOf(card).append(createSolvedBadge(doc));
   }
 }
 
 // Every node this module added to a card rides on card.solvedUi (a plain JS
 // property), so a repaint removes exactly those and nothing else.
-const track = (card, node) => {
+const track =                        (card            , node   )    => {
   (card.solvedUi ??= []).push(node);
   return node;
 };
-const clearUi = (card) => {
+const clearUi = (card            )       => {
   for (const node of card.solvedUi ?? []) node.remove();
   card.solvedUi = [];
   card.classList.remove("solved-answer");
 };
 
-function makeButton(doc, label, onClick) {
+function makeButton(doc          , label        , onClick            )                    {
   const button = doc.createElement("button");
   button.type = "button";
   button.className = "button button-secondary solved-button";
@@ -76,7 +95,13 @@ function makeButton(doc, label, onClick) {
   return button;
 }
 
-export function paintSolved(rootCard, replyCards, doc, state, { request = api } = {}) {
+export function paintSolved(
+  rootCard            ,
+  replyCards          ,
+  doc          ,
+  state             ,
+  { request = api }                              = {},
+)       {
   const cards = Array.from(replyCards ?? []).filter(isCard);
   for (const card of [rootCard, ...cards]) clearUi(card);
   if (!rootCard.solvedStatus) {
@@ -104,18 +129,18 @@ export function paintSolved(rootCard, replyCards, doc, state, { request = api } 
   for (const card of cards) {
     const isAnswer = card === answerCard;
     const button = makeButton(doc, isAnswer ? t("solved.unmark") : t("solved.mark"), async () => {
-      for (const other of cards) for (const node of other.solvedUi ?? []) if (node.tagName?.toLowerCase() === "button") node.disabled = true;
+      for (const other of cards) for (const node of other.solvedUi ?? []) if (isButton(node)) node.disabled = true;
       try {
-        const path = ROUTE + "?post=" + encodeURIComponent(rootCard.dataset.postId);
+        const path = ROUTE + "?post=" + encodeURIComponent(rootCard.dataset.postId ?? "");
         const result = isAnswer
           ? await request(path, { method: "DELETE" })
           : await request(path, { method: "PUT", body: { replyId: Number(card.dataset.postId) } });
-        const answerId = result?.answerId ?? null;
+        const answerId = fieldOf(result, "answerId") ?? null;
         paintSolved(rootCard, cards, doc, { ...state, solved: answerId !== null, answerId }, { request });
-        rootCard.solvedStatus.textContent = answerId ? t("solved.saved") : t("solved.cleared");
+        if (rootCard.solvedStatus) rootCard.solvedStatus.textContent = answerId ? t("solved.saved") : t("solved.cleared");
       } catch {
         paintSolved(rootCard, cards, doc, state, { request });
-        rootCard.solvedStatus.textContent = t("solved.failed");
+        if (rootCard.solvedStatus) rootCard.solvedStatus.textContent = t("solved.failed");
       }
     });
     track(card, button);
@@ -126,9 +151,14 @@ export function paintSolved(rootCard, replyCards, doc, state, { request = api } 
 }
 
 // The post page: one read, then paint. Resolves to the state (or null).
-export async function attachSolvedControls(rootCard, replyCards, doc, { request = api } = {}) {
+export async function attachSolvedControls(
+  rootCard                                ,
+  replyCards          ,
+  doc          ,
+  { request = api }                              = {},
+)                              {
   if (!solvedOn(doc) || !isCard(rootCard)) return null;
-  const state = await request(ROUTE + "?post=" + encodeURIComponent(rootCard.dataset.postId));
+  const state = await request                    (ROUTE + "?post=" + encodeURIComponent(rootCard.dataset.postId ?? ""));
   if (!state?.eligible) return null;
   paintSolved(rootCard, replyCards, doc, state, { request });
   return state;

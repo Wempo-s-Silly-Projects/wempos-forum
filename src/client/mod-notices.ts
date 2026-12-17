@@ -18,29 +18,50 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Moderation v4, member side: the warning notice (with "I understand"), the
 // removal notice, and "My moderation history" in account settings. Loaded
 // lazily by app.js once a member is signed in, and by the settings route.
 // Everything is painted with textContent; requests go through api().
-import { api } from "./api.ts";
+import { api, type ApiOptions } from "./api.ts";
 import { addText, createForm, createTextarea } from "./forms.ts";
 import { currentLocale, t } from "./i18n.ts";
 
 const MOUNT_ID = "mod-notices";
 const APPEAL_MAX = 1000;
 
-const when = (iso) => (iso ? new Date(iso).toLocaleString(currentLocale()) : "");
-// Locale keys are camelCase; the API's codes are snake_case.
-const camel = (code) => String(code).replace(/_([a-z])/g, (whole, next) => next.toUpperCase());
+interface Infraction { reason?: unknown; snapshot?: string | null }
 
-export const reasonLabel = (reason) => t("modnotice.reason." + camel(reason));
-export const outcomeLabel = (outcome) => t("modnotice.outcome." + camel(outcome));
-export const statusLabel = (status) => t("modnotice.status." + camel(status));
-export const reasonList = (infractions) =>
+// One case of GET /api/me/cases (api/cases.ts).
+export interface ModCase {
+  id: number | string;
+  outcome?: string;
+  status?: string;
+  createdAt?: string | null;
+  moderatorNote?: string | null;
+  infractions?: Infraction[] | null;
+  effects?: { skipped?: unknown }[] | null;
+  appeal?: { status?: unknown } | null;
+}
+
+export interface CasesReply {
+  cases?: ModCase[] | null;
+  blockingWarning?: unknown;
+  notices?: unknown[] | null;
+}
+
+type CaseRequest = <T = unknown>(path: string, options?: ApiOptions) => Promise<T>;
+
+const when = (iso: string | null | undefined): string => (iso ? new Date(iso).toLocaleString(currentLocale()) : "");
+// Locale keys are camelCase; the API's codes are snake_case.
+const camel = (code: unknown): string => String(code).replace(/_([a-z])/g, (_whole: string, next: string) => next.toUpperCase());
+
+export const reasonLabel = (reason: unknown): string => t("modnotice.reason." + camel(reason));
+export const outcomeLabel = (outcome: unknown): string => t("modnotice.outcome." + camel(outcome));
+export const statusLabel = (status: unknown): string => t("modnotice.status." + camel(status));
+export const reasonList = (infractions: readonly Infraction[] | null | undefined): string =>
   [...new Set((infractions || []).map((inf) => reasonLabel(inf.reason)))].join(", ");
 
-function button(document, label, className = "button") {
+function button(document: Document, label: string, className = "button"): HTMLButtonElement {
   const node = document.createElement("button");
   node.type = "button";
   node.className = className;
@@ -49,7 +70,12 @@ function button(document, label, className = "button") {
 }
 
 // One appeal form per case (warnings may be appealed before "I understand").
-function appealForm(document, item, request, onDone) {
+function appealForm(
+  document: Document,
+  item: ModCase,
+  request: CaseRequest,
+  onDone: (message: string) => void,
+): HTMLFormElement {
   const form = createForm(document, "case-appeal", [
     createTextarea(document, {
       id: "case-appeal-" + item.id,
@@ -62,7 +88,7 @@ function appealForm(document, item, request, onDone) {
   ], t("modnotice.appeal"));
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    const body = form.querySelector("textarea").value.trim();
+    const body = form.querySelector("textarea")?.value.trim() ?? "";
     if (!body) return;
     await request("/api/me/cases/" + item.id + "/appeal", { method: "POST", body: { body } });
     onDone(t("modnotice.appealSent"));
@@ -70,7 +96,7 @@ function appealForm(document, item, request, onDone) {
   return form;
 }
 
-function appealState(document, item) {
+function appealState(document: Document, item: ModCase): HTMLParagraphElement | null {
   if (!item.appeal) return null;
   const key = item.appeal.status === "pending"
     ? "modnotice.appealPending"
@@ -83,8 +109,8 @@ function appealState(document, item) {
 
 // Body shared by the notices and the history: reasons, the note the mods
 // left, what was removed (or that it can't come back), the appeal state.
-function caseBody(document, item) {
-  const parts = [];
+function caseBody(document: Document, item: ModCase): HTMLElement[] {
+  const parts: HTMLElement[] = [];
   const reasons = reasonList(item.infractions);
   if (reasons) parts.push(Object.assign(document.createElement("p"), { textContent: t("modnotice.reasons", { list: reasons }) }));
   if (item.moderatorNote) {
@@ -105,10 +131,15 @@ function caseBody(document, item) {
   return parts;
 }
 
-function noticeCard(document, item, request, refresh) {
+function noticeCard(
+  document: Document,
+  item: ModCase,
+  request: CaseRequest,
+  refresh: () => Promise<void>,
+): HTMLElement {
   const card = document.createElement("section");
   card.className = "panel mod-notice";
-  card.dataset.caseId = item.id;
+  card.dataset.caseId = String(item.id);
   const warning = item.outcome === "warning";
   card.setAttribute("role", warning ? "alert" : "status");
   addText(document, card, "h2", t(warning ? "modnotice.warningTitle" : "modnotice.removalTitle"));
@@ -136,7 +167,12 @@ function noticeCard(document, item, request, refresh) {
 
 // createModerationNotices(data, document, request, refresh) -> the notices
 // for GET /api/me/cases: the unread warning first, then unseen removals.
-export function createModerationNotices(data, document, request = api, refresh = async () => {}) {
+export function createModerationNotices(
+  data: CasesReply | null | undefined,
+  document: Document,
+  request: CaseRequest = api,
+  refresh: () => Promise<void> = async () => {},
+): HTMLDivElement {
   const wrap = document.createElement("div");
   wrap.className = "mod-notices";
   const cases = Array.isArray(data?.cases) ? data.cases : [];
@@ -149,7 +185,7 @@ export function createModerationNotices(data, document, request = api, refresh =
 }
 
 // Paint (or repaint) the notices above the page. Safe to call often.
-export async function showModerationNotices(document, request = api) {
+export async function showModerationNotices(document: Document, request: CaseRequest = api): Promise<void> {
   const main = document.getElementById("main-content");
   if (!main) return;
   let mount = document.getElementById(MOUNT_ID);
@@ -159,12 +195,16 @@ export async function showModerationNotices(document, request = api) {
     main.before(mount);
   }
   const refresh = () => showModerationNotices(document, request);
-  const data = await request("/api/me/cases");
+  const data = await request<CasesReply | null>("/api/me/cases");
   mount.replaceChildren(createModerationNotices(data, document, request, refresh));
 }
 
 // "My moderation history" for the settings hub: every case, newest first.
-export function createModerationHistory(data, document, request = api) {
+export function createModerationHistory(
+  data: CasesReply | null | undefined,
+  document: Document,
+  request: CaseRequest = api,
+): HTMLElement {
   const section = document.createElement("section");
   section.className = "panel mod-history";
   section.id = "moderation-history";
@@ -184,7 +224,7 @@ export function createModerationHistory(data, document, request = api) {
     if (item.status !== "active") addText(document, row, "p", statusLabel(item.status), "muted");
     row.append(...caseBody(document, item));
     if (item.status === "active" && !item.appeal && item.outcome !== "ban" && item.outcome !== "permanent_ban") {
-      row.append(appealForm(document, item, request, (message) => {
+      row.append(appealForm(document, item, request, (message: string) => {
         row.querySelector("form")?.remove();
         addText(document, row, "p", message, "muted");
       }));
@@ -198,7 +238,10 @@ export function createModerationHistory(data, document, request = api) {
 // 2026-12-16: the panel goes in straight away (a loading line) and fills in
 // when the cases arrive, so the settings hub can file it under its own
 // "moderation" tab; appended late, it used to land outside every tab.
-export function renderModerationHistory(parent, request = api) {
+export function renderModerationHistory(
+  parent: HTMLElement,
+  request: CaseRequest = api,
+): { section: HTMLElement; done: Promise<void> } {
   const document = parent.ownerDocument;
   const section = document.createElement("section");
   section.className = "panel mod-history";
@@ -206,10 +249,10 @@ export function renderModerationHistory(parent, request = api) {
   addText(document, section, "h2", t("modnotice.historyTitle"));
   addText(document, section, "p", t("common.loading"), "muted");
   parent.append(section);
-  const fill = (data) => {
+  const fill = (data: CasesReply | null | undefined): void => {
     const fresh = createModerationHistory(data, document, request);
     const heading = section.querySelector("h2");
-    section.replaceChildren(heading, ...Array.from(fresh.childNodes).slice(1));
+    section.replaceChildren(...(heading ? [heading] : []), ...Array.from(fresh.childNodes).slice(1));
   };
   // Offline or signed out: say so instead of a stuck loading line (an empty
   // history would read as "no cases"); the rest of the settings still render.
@@ -217,6 +260,6 @@ export function renderModerationHistory(parent, request = api) {
     section.querySelector("p")?.remove();
     addText(document, section, "p", t("common.unknownError"), "muted");
   };
-  const done = request("/api/me/cases").then(fill, fail);
+  const done = request<CasesReply | null>("/api/me/cases").then(fill, fail);
   return { section, done };
 }

@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // v4.0.1 + the §4b door-swap: the TOTP two-factor UI — the account settings
 // section (enable/disable, staged secret + confirm code) and the single-use
 // backup codes (v4.8.1). The login's second step is GONE: the password login
@@ -34,10 +33,21 @@ import { createCheckbox, createForm, createInput, addText } from "../forms.ts";
 import { state } from "../state.ts";
 import { t } from "../i18n.ts";
 
+type FieldText = (name: string) => string;
+interface TotpSetup { otpauth: string; secret: string }
+interface TotpState { totpEnabled?: boolean }
+
+const rerender = async (): Promise<void> => {
+  await state.renderRoute?.(state.activeRoute);
+};
+
 // The account settings section. Appended by renderAccountSettings into the
 // settings `details` panel; the panel body swaps between the off and on
 // branches, both rendered fresh from the session's totpEnabled flag.
-export function renderTotpSettings(container, session) {
+export function renderTotpSettings(
+  container: ParentNode,
+  session: { user?: { readonly [field: string]: unknown } | null },
+): void {
   const enabled = Boolean(session.user && session.user.totpEnabled);
   const panel = createPanel(
     t("twofa.title"),
@@ -95,7 +105,7 @@ export function renderTotpSettings(container, session) {
 // Stage two of the backup panel: the generate form itself, introduced by the
 // warn copy — regeneration REPLACES the old set, so the confirm happens
 // before any password is typed.
-function openBackupCodeForm(panel) {
+function openBackupCodeForm(panel: Element): void {
   for (const node of [...panel.children]) {
     if (node.tagName !== "H2" && node.tagName !== "P") node.remove();
   }
@@ -122,7 +132,7 @@ function openBackupCodeForm(panel) {
 // The one look at a new set: a read-only block the member copies or writes
 // down. This is built from the response's codes exactly once — the panel
 // never persists them, and a reload or re-render throws them away.
-function renderBackupCodes(panel, codes) {
+function renderBackupCodes(panel: Element, codes: readonly string[]): void {
   for (const node of [...panel.children]) {
     if (node.tagName !== "H2" && node.tagName !== "P") node.remove();
   }
@@ -131,9 +141,7 @@ function renderBackupCodes(panel, codes) {
   panel.append(block);
   const done = element("button", "button button-quiet", t("common.done"));
   done.type = "button";
-  done.addEventListener("click", async () => {
-    await state.renderRoute(state.activeRoute);
-  });
+  done.addEventListener("click", rerender);
   const actions = element("div", "backup-codes-actions");
   actions.append(done);
   panel.append(actions);
@@ -145,8 +153,8 @@ function renderBackupCodes(panel, codes) {
 // fields for hand entry; the code field proves possession before anything
 // is kept. The setup
 // POST carries the account's current password (server re-proofs it).
-async function submitTotpSetup(form, text) {
-  const result = await api("/api/me/totp/setup", {
+async function submitTotpSetup(form: HTMLFormElement, text: FieldText): Promise<void> {
+  const result = await api<TotpSetup>("/api/me/totp/setup", {
     method: "POST",
     body: {
       currentPassword: text("currentPassword"),
@@ -157,7 +165,7 @@ async function submitTotpSetup(form, text) {
   if (panel) await openSetupStep(panel, result);
 }
 
-async function openSetupStep(panel, result) {
+async function openSetupStep(panel: Element, result: TotpSetup): Promise<void> {
   setMessage(t("twofa.setupMessage"));
   // Swap only the body — the panel's h2 heading and lede stay put.
   for (const node of [...panel.children]) {
@@ -194,47 +202,47 @@ async function openSetupStep(panel, result) {
   ], t("twofa.confirmButton")));
 }
 
-async function submitTotpConfirm(form, text) {
-  const result = await api("/api/me/totp/confirm", {
+async function submitTotpConfirm(_form: HTMLFormElement, text: FieldText): Promise<void> {
+  const result = await api<TotpState>("/api/me/totp/confirm", {
     method: "POST",
     body: { code: text("code") },
   });
-  if (state.currentUser) state.currentUser.totpEnabled = result.totpEnabled;
-  await state.renderRoute(state.activeRoute);
+  if (state.currentUser) Reflect.set(state.currentUser, "totpEnabled", result.totpEnabled);
+  await rerender();
   setMessage(t("twofa.nowOn"));
 }
 
-async function submitTotpDisable(form, text) {
-  const result = await api("/api/me/totp/disable", {
+async function submitTotpDisable(_form: HTMLFormElement, text: FieldText): Promise<void> {
+  const result = await api<TotpState>("/api/me/totp/disable", {
     method: "POST",
     body: { code: text("code").trim() },
   });
-  if (state.currentUser) state.currentUser.totpEnabled = result.totpEnabled;
-  await state.renderRoute(state.activeRoute);
+  if (state.currentUser) Reflect.set(state.currentUser, "totpEnabled", result.totpEnabled);
+  await rerender();
   setMessage(t("twofa.nowOff"));
 }
 
-async function submitBackupGenerate(form, text) {
-  const result = await api("/api/me/totp/backups/generate", {
+async function submitBackupGenerate(form: HTMLFormElement, text: FieldText): Promise<void> {
+  const result = await api<{ codes?: string[] }>("/api/me/totp/backups/generate", {
     method: "POST",
     body: { currentPassword: text("currentPassword"), code: text("code").trim() },
   });
   const panel = form.closest("[data-backup-panel]");
-  if (panel) renderBackupCodes(panel, result.codes);
+  if (panel) renderBackupCodes(panel, result.codes ?? []);
 }
 
 // The registration seam: FORM_HANDLERS merges into submitForm's dispatch
 // map; ACTIONS merges into handleButtonAction's dispatch map.
 export const FORM_HANDLERS = {
-  "totp-setup": (form, text) => submitTotpSetup(form, text),
-  "totp-confirm": (form, text) => submitTotpConfirm(form, text),
-  "totp-disable": (form, text) => submitTotpDisable(form, text),
-  "totp-backups-generate": (form, text) => submitBackupGenerate(form, text),
+  "totp-setup": (form: HTMLFormElement, text: FieldText) => submitTotpSetup(form, text),
+  "totp-confirm": (form: HTMLFormElement, text: FieldText) => submitTotpConfirm(form, text),
+  "totp-disable": (form: HTMLFormElement, text: FieldText) => submitTotpDisable(form, text),
+  "totp-backups-generate": (form: HTMLFormElement, text: FieldText) => submitBackupGenerate(form, text),
 };
 
 export const ACTIONS = {
   // Backup panel stage one → the confirm + generate form (stage two).
-  "backup-generate-ask": (button) => {
+  "backup-generate-ask": (button: HTMLButtonElement) => {
     const panel = button.closest("[data-backup-panel]");
     if (panel) openBackupCodeForm(panel);
   },
