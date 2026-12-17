@@ -203,6 +203,40 @@ export function withDiscoveryHeaders(response, path) {
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 
+// ---- agents bounced to the Anubis challenge -------------------------------
+// An HTML GET of / from a client without an Anubis pass is sent (307) to the
+// challenge page, and that is the "home page" an agent or scanner sees. Two
+// pointers there, neither of which skips the check for anyone:
+// - the challenge page carries the same discovery Link header as /;
+// - a markdown request to it goes (303) to the markdown rendering of the page
+//   it was headed for. Those renderings are answered before Anubis anyway, so
+//   this opens nothing new. Only a same-origin markdown path is ever a target.
+const CHALLENGE_PAGE = "/.within.website/";
+
+export function challengeMarkdownRedirect(request, url) {
+  if (url.pathname !== CHALLENGE_PAGE || (request.method !== "GET" && request.method !== "HEAD")) return null;
+  const redir = url.searchParams.get("redir");
+  if (!redir || !wantsMarkdown(request)) return null;
+  let target;
+  try {
+    target = new URL(redir, url.origin);
+  } catch {
+    return null;
+  }
+  if (target.origin !== url.origin || !markdownTarget(target.pathname)) return null;
+  return new Response(null, {
+    status: 303,
+    headers: { Location: target.pathname, Vary: "Accept", "Cache-Control": "no-store" },
+  });
+}
+
+export function withChallengeLinkHeader(response, path) {
+  if (path !== CHALLENGE_PAGE) return response;
+  const headers = new Headers(response.headers);
+  headers.append("Link", DISCOVERY_LINK_HEADER);
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
+
 // ---- markdown rendering --------------------------------------------------
 
 function mdInline(text) {

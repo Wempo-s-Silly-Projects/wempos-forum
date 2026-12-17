@@ -74,7 +74,9 @@ import { handleVitalsRoutes } from "./api/vitals.mjs";
 import { handleClientErrorRoutes, pruneClientErrors } from "./api/client-errors.mjs";
 import { handleMaintenanceRoutes, maintenanceEnabled } from "./api/maintenance.mjs";
 import { readSession } from "./api/core/auth.mjs";
-import { handleDiscovery, withDiscoveryHeaders } from "./api/discovery.mjs";
+import {
+  challengeMarkdownRedirect, handleDiscovery, withChallengeLinkHeader, withDiscoveryHeaders,
+} from "./api/discovery.mjs";
 import { handleFeeds } from "./api/feeds.mjs";
 import { handleInviteRoutes } from "./api/invites.mjs";
 import { handleWeekRoutes } from "./api/week.mjs";
@@ -496,8 +498,10 @@ export default {
     // The CAPTCHA (CAPTCHA=anubis, the default): /.within.website/** is
     // Anubis's own, served from the Durable Object, and page navigations pass
     // the check first; each answers null (carry on) or its own response.
+    const toMarkdown = challengeMarkdownRedirect(request, url);
+    if (toMarkdown) return toMarkdown;
     const anubisPage = await anubisProxy(request, env);
-    if (anubisPage) return anubisPage;
+    if (anubisPage) return withChallengeLinkHeader(anubisPage, url.pathname);
     const gated = await anubisCheck(request, env);
     if (gated) return gated;
     if (!env.ASSETS) return json({ error: "Static assets are not configured." }, 503);

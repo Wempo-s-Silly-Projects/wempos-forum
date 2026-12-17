@@ -97,6 +97,26 @@ test("a 401 from the check sends a page to Anubis's own challenge with a 307, as
   assert.equal(response.headers.get("Cache-Control"), "no-store");
 });
 
+test("an agent bounced to the challenge finds the discovery Link header and its markdown, without skipping the check", async () => {
+  const fake = checkAnswers(401);
+  const env = envWith(fake);
+  const challenge = "/.within.website/?redir=" + encodeURIComponent(ORIGIN + "/");
+  const htmlHop = await worker.fetch(new Request(ORIGIN + challenge, { headers: { Accept: "text/html" } }), env, {});
+  assert.equal(htmlHop.status, 200, "the challenge page itself is Anubis's");
+  assert.match(htmlHop.headers.get("Link") || "", /rel="api-catalog"/, "and points agents at the discovery documents");
+  for (const method of ["GET", "HEAD"]) {
+    const mdHop = await worker.fetch(new Request(ORIGIN + challenge, { method, headers: { Accept: "text/markdown" } }), env, {});
+    assert.equal(mdHop.status, 303, method + ": markdown asked of the challenge goes to the page's markdown");
+    assert.equal(mdHop.headers.get("Location"), "/");
+  }
+  for (const redir of ["https://evil.example/", ORIGIN + "/settings", "//evil.example/", "javascript:alert(1)", ""]) {
+    const hop = await worker.fetch(new Request(ORIGIN + "/.within.website/?redir=" + encodeURIComponent(redir), { headers: { Accept: "text/markdown" } }), env, {});
+    assert.notEqual(hop.status, 303, "no redirect for " + JSON.stringify(redir));
+  }
+  const home = await worker.fetch(page("/"), env, {});
+  assert.equal(home.status, 307, "/ as HTML is still checked, whatever the client sends");
+});
+
 test("a 403 from the check is Anubis's deny, passed on untouched", async () => {
   const response = await worker.fetch(page("/t/12"), envWith(checkAnswers(403, "<title>Oh noes!</title>")), {});
   assert.equal(response.status, 403);
