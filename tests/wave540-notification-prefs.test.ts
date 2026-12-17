@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // v5.40.0 F1: per-kind notification preferences (migration 0068). A member
 // mutes kinds from a FIXED allowlist; every notification-creating path skips
 // a muted recipient inside its own INSERT…SELECT (fixed binds, no per-
@@ -26,28 +25,33 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { makeEnv, makeLimiters } from "./helpers/d1.ts";
+import type { SQLInputValue } from "node:sqlite";
+import { makeEnv, makeLimiters, type TestEnv } from "./helpers/d1.ts";
 import { call, forgeSession, now, seedBan, seedPost, seedUser } from "./helpers/seed.ts";
 import { D1_MAX_BOUND_PARAMS } from "../constants.ts";
 import { NOTIFICATION_KINDS } from "../api/notifications.ts";
 import { followThreadLabel } from "../api/follows.ts";
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const PREFS = "/api/me/notification-prefs";
 const MIGRATION = "migrations/0068_notification_prefs.sql";
+
+type Name = "alice" | "bob" | "carol" | "dave" | "boss";
+type Db = TestEnv["__sqlite"];
 
 async function world() {
   const env = makeEnv();
   const db = env.__sqlite;
-  const id = {};
-  for (const name of ["alice", "bob", "carol", "dave"]) id[name] = await seedUser(db, { username: name });
+  const id = {} as Record<Name, number>;
+  for (const name of ["alice", "bob", "carol", "dave"] as const) id[name] = await seedUser(db, { username: name });
   id.boss = await seedUser(db, { username: "boss", role: "admin" });
-  const session = (name) => forgeSession(db, id[name]);
+  const session = (name: Name) => forgeSession(db, id[name]);
   return { env, db, id, session };
 }
-const count = (db, sql, ...args) => db.prepare("SELECT COUNT(*) AS n FROM " + sql).get(...args).n;
-const mute = (w, name, muted) => call(w.env, PREFS, { method: "PUT", body: { muted }, session: w.session(name) });
-const rowsFor = (w, userId) => count(w.db, "notifications WHERE user_id = ?", userId);
+type World = Awaited<ReturnType<typeof world>>;
+const count = (db: Db, sql: string, ...args: SQLInputValue[]) => (db.prepare("SELECT COUNT(*) AS n FROM " + sql).get(...args) as { n: number }).n;
+const mute = (w: World, name: Name, muted: unknown) => call(w.env, PREFS, { method: "PUT", body: { muted }, session: w.session(name) });
+const rowsFor = (w: World, userId: number) => count(w.db, "notifications WHERE user_id = ?", userId);
 
 // ---- allowlist + migration ---------------------------------------------------
 
@@ -70,9 +74,9 @@ test("migration 0068 is CREATE-only, keyed on the member, and cascades on accoun
   // pre-existing gc_messages BUG pinned in wave520/wave523); stub them like
   // the wave538/wave539 cascade tests so a users DELETE can run here.
   w.db.exec("CREATE TABLE IF NOT EXISTS gc_messages (id INTEGER PRIMARY KEY); CREATE TABLE IF NOT EXISTS gc_channels (id INTEGER PRIMARY KEY)");
-  const fks = w.db.prepare("PRAGMA foreign_key_list(notification_prefs)").all();
+  const fks = w.db.prepare("PRAGMA foreign_key_list(notification_prefs)").all() as { on_delete: string }[];
   assert.equal(fks.length, 1);
-  assert.equal(fks[0].on_delete, "CASCADE");
+  assert.equal(fks[0]?.on_delete, "CASCADE");
   assert.equal((await mute(w, "alice", ["reply"])).status, 200);
   assert.equal((await mute(w, "bob", ["mention"])).status, 200);
   assert.equal(count(w.db, "notification_prefs"), 2);
@@ -126,15 +130,15 @@ test("PUT validation: unknown kinds, safety notices and bad shapes are 400; vali
   assert.equal(count(w.db, "notification_prefs"), 0);
   const ok = await mute(w, "alice", ["mention", "reply", "mention"]);
   assert.equal(ok.status, 200);
-  assert.deepEqual((await ok.json()).muted, ["reply", "mention"]);
-  assert.equal(w.db.prepare("SELECT muted FROM notification_prefs WHERE user_id = ?").get(w.id.alice).muted, "reply,mention");
-  const back = await (await call(w.env, PREFS, { session: w.session("alice") })).json();
+  assert.deepEqual(((await ok.json()) as { muted: string[] }).muted, ["reply", "mention"]);
+  assert.equal((w.db.prepare("SELECT muted FROM notification_prefs WHERE user_id = ?").get(w.id.alice) as { muted: string }).muted, "reply,mention");
+  const back = (await (await call(w.env, PREFS, { session: w.session("alice") })).json()) as { muted: string[] };
   assert.deepEqual(back.muted, ["reply", "mention"]);
-  assert.deepEqual((await (await mute(w, "alice", [])).json()).muted, []);
+  assert.deepEqual(((await (await mute(w, "alice", [])).json()) as { muted: string[] }).muted, [] as string[]);
   assert.equal(count(w.db, "notification_prefs"), 1, "an upsert, not a second row");
   // Own row only: bob's read never shows alice's choice.
   await mute(w, "alice", ["reply"]);
-  assert.deepEqual((await (await call(w.env, PREFS, { session: w.session("bob") })).json()).muted, []);
+  assert.deepEqual(((await (await call(w.env, PREFS, { session: w.session("bob") })).json()) as { muted: string[] }).muted, [] as string[]);
 });
 
 // ---- enforcement per kind ----------------------------------------------------
@@ -154,7 +158,7 @@ test("reply: a muted post author gets no reply row; unmuting restores future row
 test("subscription: a muted subscriber is skipped, an unmuted one still notified", async () => {
   const w = await world();
   const root = seedPost(w.db, { authorId: w.id.alice, body: "root" });
-  for (const name of ["carol", "dave"]) {
+  for (const name of ["carol", "dave"] as const) {
     const sub = await call(w.env, "/api/posts/" + root + "/subscribe", { method: "POST", session: w.session(name) });
     assert.ok(sub.status < 300, String(sub.status));
   }
@@ -181,7 +185,7 @@ test("mention: muted in posts and replies; the chat mention is its own kind", as
 
 test("follow_thread: muted followers drop inside the fan-out and do not use up the cap", async () => {
   const w = await world();
-  for (const name of ["bob", "carol"]) {
+  for (const name of ["bob", "carol"] as const) {
     w.db.prepare("INSERT INTO user_follows (follower_id, followee_id, created_at) VALUES (?, ?, ?)").run(w.id[name], w.id.alice, now());
   }
   await mute(w, "bob", ["follow_thread"]);
@@ -198,7 +202,7 @@ test("invite_joined: a muted inviter gets no join ping; the invite itself still 
   const newbie = await seedUser(w.db, { username: "newbie" });
   const res = await call(w.env, "/api/me/invite", { method: "POST", body: { ref: "alice" }, session: forgeSession(w.db, newbie) });
   assert.equal(res.status, 200);
-  assert.equal((await res.json()).inviter, "alice");
+  assert.equal(((await res.json()) as { inviter: string }).inviter, "alice");
   assert.equal(count(w.db, "invites WHERE inviter_id = ?", w.id.alice), 1);
   assert.equal(rowsFor(w, w.id.alice), 0);
 });
@@ -207,7 +211,7 @@ test("safety notices: an appeal outcome reaches a member who muted every kind", 
   const w = await world();
   await mute(w, "alice", [...NOTIFICATION_KINDS]);
   w.db.prepare("INSERT INTO appeals (user_id, kind, body, created_at) VALUES (?, 'ban', 'please', ?)").run(w.id.alice, now());
-  const appealId = w.db.prepare("SELECT id FROM appeals WHERE user_id = ?").get(w.id.alice).id;
+  const appealId = (w.db.prepare("SELECT id FROM appeals WHERE user_id = ?").get(w.id.alice) as { id: number }).id;
   const res = await call(w.env, "/api/admin/appeals/" + appealId + "/deny", { method: "POST", session: w.session("boss") });
   assert.equal(res.status, 200);
   assert.equal(rowsFor(w, w.id.alice), 1);
@@ -216,11 +220,11 @@ test("safety notices: an appeal outcome reaches a member who muted every kind", 
 test("binds stay fixed and under D1_MAX_BOUND_PARAMS; no per-recipient prefs read", async () => {
   const w = await world();
   const root = seedPost(w.db, { authorId: w.id.alice, body: "root" });
-  for (const name of ["carol", "dave"]) await call(w.env, "/api/posts/" + root + "/subscribe", { method: "POST", session: w.session(name) });
+  for (const name of ["carol", "dave"] as const) await call(w.env, "/api/posts/" + root + "/subscribe", { method: "POST", session: w.session(name) });
   await mute(w, "carol", ["subscription"]);
   const realPrepare = w.env.FORUM_DB.prepare.bind(w.env.FORUM_DB);
   let maxBinds = 0;
-  const prefsReads = [];
+  const prefsReads: string[] = [];
   w.env.FORUM_DB.prepare = (sql) => {
     const statement = realPrepare(sql);
     if (/notification_prefs/.test(sql) && !/^\s*INSERT INTO notifications/i.test(sql)) prefsReads.push(sql);

@@ -18,31 +18,34 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Solved (Discourse-parity C1, module discourse-solved): who may mark, where,
 // one answer per post, hidden answers clearing and staying cleared, the
 // public list read, the notification, and the client badges and buttons.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makeEnv } from "./helpers/d1.ts";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedBan, seedPost, seedUser } from "./helpers/seed.ts";
-import { makeFakeDocument } from "./helpers/fake-dom.ts";
+import { makeFakeDocument, toDom, type FakeDocument, type FakeNode } from "./helpers/fake-dom.ts";
 import { clearSolvedForReply, decodeAnswer, MAX_SOLVED_LIST, SOLVED_NOTIFICATION_LABEL } from "../api/solved.ts";
 import { attachSolvedBadges, attachSolvedControls } from "#client/solved.js";
 
 let counter = 0;
-async function person(env, role = "member") {
+async function person(env: TestEnv, role = "member") {
   counter += 1;
   const id = await seedUser(env.__sqlite, { username: "sv" + role.slice(0, 3) + counter, role });
   return { id, session: forgeSession(env.__sqlite, id) };
 }
 const ROUTE = "/api/solved";
-const mark = (env, who, post, replyId) => call(env, `${ROUTE}?post=${post}`, { method: "PUT", session: who.session, body: { replyId } });
-const unmark = (env, who, post) => call(env, `${ROUTE}?post=${post}`, { method: "DELETE", session: who.session });
-const state = async (env, who, post) => (await call(env, `${ROUTE}?post=${post}`, who ? { session: who.session } : {})).json();
-const list = async (env, ids) => (await call(env, `${ROUTE}?posts=${ids.join(",")}`)).json();
-const setting = (env, admin, key, value) => call(env, "/api/admin/settings", { method: "PUT", session: admin.session, body: { key, value } });
-const notes = (env, userId) => env.__sqlite.prepare("SELECT label, reply_id FROM notifications WHERE user_id = ?").all(userId).map((row) => ({ ...row }));
+type Person = Awaited<ReturnType<typeof person>>;
+interface SolvedState { eligible: boolean; canMark: boolean; solved: boolean; answerId: number | null }
+const need = <T>(value: T | null | undefined, what: string): T => value ?? assert.fail(what);
+const press = (node: FakeNode) => { node.listeners["click"]?.[0]?.({ preventDefault: () => undefined }); };
+const mark = (env: TestEnv, who: Person, post: number, replyId: unknown) => call(env, `${ROUTE}?post=${post}`, { method: "PUT", session: who.session, body: { replyId } });
+const unmark = (env: TestEnv, who: Person, post: number) => call(env, `${ROUTE}?post=${post}`, { method: "DELETE", session: who.session });
+const state = async (env: TestEnv, who: Person | null, post: number) => (await (await call(env, `${ROUTE}?post=${post}`, who ? { session: who.session } : {})).json()) as SolvedState;
+const list = async (env: TestEnv, ids: number[]) => (await (await call(env, `${ROUTE}?posts=${ids.join(",")}`)).json()) as { solved: number[] };
+const setting = (env: TestEnv, admin: Person, key: string, value: unknown) => call(env, "/api/admin/settings", { method: "PUT", session: admin.session, body: { key, value } });
+const notes = (env: TestEnv, userId: number) => (env.__sqlite.prepare("SELECT label, reply_id FROM notifications WHERE user_id = ?").all(userId) as { label: string; reply_id: number }[]).map((row) => ({ ...row }));
 
 async function setup({ on = true, board = "help" } = {}) {
   const env = makeEnv({ CAPTCHA: "off" });
@@ -75,7 +78,7 @@ test("the post's author marks, switches and unmarks; the answer's author is told
   assert.equal(notes(env, cat.id).length, 1);
   assert.equal((await unmark(env, ann, post)).status, 200);
   assert.equal((await state(env, ann, post)).solved, false);
-  const stored = env.__sqlite.prepare("SELECT COUNT(*) AS n FROM site_settings WHERE key LIKE 'solved.%'").get().n;
+  const stored = (env.__sqlite.prepare("SELECT COUNT(*) AS n FROM site_settings WHERE key LIKE 'solved.%'").get() as { n: number }).n;
   assert.equal(stored, 0);
 });
 
@@ -132,7 +135,7 @@ test("a hidden answer clears on read, and restoring it doesn't bring the mark ba
   // The lazy clear on read removes the row itself.
   env.__sqlite.prepare("DELETE FROM posts WHERE id = ?").run(reply);
   assert.equal((await state(env, ann, post)).solved, false);
-  assert.equal(env.__sqlite.prepare("SELECT COUNT(*) AS n FROM site_settings WHERE key = ?").get("solved." + post).n, 0);
+  assert.equal((env.__sqlite.prepare("SELECT COUNT(*) AS n FROM site_settings WHERE key = ?").get("solved." + post) as { n: number }).n, 0);
 });
 
 test("the list read is public posts only, and takes up to 50 ids", async () => {
@@ -150,10 +153,10 @@ test("the list read is public posts only, and takes up to 50 ids", async () => {
   assert.equal(decodeAnswer(JSON.stringify({ answer: 1, author: 2, by: 3 })), null);
 });
 
-const docWith = (on) => makeFakeDocument({
-  querySelector: (selector) => (selector === 'meta[name="site-modules-on"]' && on ? { getAttribute: () => "other, discourse-solved" } : null),
+const docWith = (on: boolean) => makeFakeDocument({
+  querySelector: (selector: string) => (selector === 'meta[name="site-modules-on"]' && on ? { getAttribute: () => "other, discourse-solved" } : null),
 });
-function card(doc, id) {
+function card(doc: FakeDocument, id: number): FakeNode {
   const node = doc.createElement("article");
   node.dataset.postId = String(id);
   const header = doc.createElement("div");
@@ -168,15 +171,15 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 test("client: list badges go on solved cards only, one read per 50, never twice", async () => {
   const doc = docWith(true);
   const cards = Array.from({ length: 51 }, (_, i) => card(doc, i + 1));
-  const calls = [];
-  const request = async (path) => { calls.push(path); return { solved: [2, 51] }; };
-  await attachSolvedBadges(cards, docWith(false), { request });
+  const calls: string[] = [];
+  const request = async (path: string) => { calls.push(path); return { solved: [2, 51] }; };
+  await attachSolvedBadges(toDom(cards), toDom(docWith(false)), { request: request as never });
   assert.equal(calls.length, 0, "off: no read");
-  await attachSolvedBadges(cards, doc, { request });
+  await attachSolvedBadges(toDom(cards), toDom(doc), { request: request as never });
   assert.equal(calls.length, 2);
   assert.deepEqual(cards.filter((c) => c.querySelector(".solved-badge")).map((c) => c.dataset.postId), ["2", "51"]);
-  await attachSolvedBadges(cards, doc, { request });
-  assert.equal(cards[1].querySelectorAll(".solved-badge").length, 1);
+  await attachSolvedBadges(toDom(cards), toDom(doc), { request: request as never });
+  assert.equal(cards[1]?.querySelectorAll(".solved-badge").length, 1);
 });
 
 test("client: post page paints the answer, marks, and rolls back on failure", async () => {
@@ -184,43 +187,43 @@ test("client: post page paints the answer, marks, and rolls back on failure", as
   const root = card(doc, 10);
   const a = card(doc, 11);
   const b = card(doc, 12);
-  const calls = [];
+  const calls: [string, string, unknown][] = [];
   let fail = false;
-  const request = async (path, options = {}) => {
+  const request = async (path: string, options: { method?: string; body?: { replyId: number } } = {}) => {
     calls.push([path, options.method ?? "GET", options.body]);
     if (fail) throw new Error("nope");
     if (!options.method) return { eligible: true, canMark: true, solved: true, answerId: 11 };
-    return { ok: true, answerId: options.method === "PUT" ? options.body.replyId : null };
+    return { ok: true, answerId: options.method === "PUT" ? options.body?.replyId : null };
   };
-  await attachSolvedControls(root, [a, b], doc, { request });
+  await attachSolvedControls(toDom(root), toDom([a, b]), toDom(doc), { request: request as never });
   assert.ok(root.querySelector(".solved-badge"));
   assert.ok(a.classList.contains("solved-answer"));
-  assert.equal(a.querySelector(".solved-answer-label").textContent.length > 0, true);
-  const [unmarkButton] = a.querySelectorAll(".solved-button");
-  const [markButton] = b.querySelectorAll(".solved-button");
+  assert.equal((need(a.querySelector(".solved-answer-label"), "label").textContent ?? "").length > 0, true);
+  const unmarkButton = need(Array.from(a.querySelectorAll(".solved-button"))[0], "unmark button");
+  const markButton = need(Array.from(b.querySelectorAll(".solved-button"))[0], "mark button");
   assert.notEqual(unmarkButton.textContent, markButton.textContent);
-  markButton.listeners.click[0]();
+  press(markButton);
   await tick();
   assert.deepEqual(calls.at(-1), ["/api/solved?post=10", "PUT", { replyId: 12 }]);
   assert.ok(b.classList.contains("solved-answer"));
   assert.ok(!a.classList.contains("solved-answer"));
   assert.equal(root.querySelectorAll(".solved-badge").length, 1);
   fail = true;
-  b.querySelectorAll(".solved-button")[0].listeners.click[0]();
+  press(need(Array.from(b.querySelectorAll(".solved-button"))[0], "button"));
   await tick();
-  assert.equal(calls.at(-1)[1], "DELETE");
+  assert.equal(calls.at(-1)?.[1], "DELETE");
   assert.ok(b.classList.contains("solved-answer"), "rolled back");
-  assert.ok(root.solvedStatus.textContent.length > 0);
-  assert.equal(await attachSolvedControls(root, [a, b], docWith(false), { request }), null);
+  assert.ok((root as unknown as { solvedStatus: { textContent: string } }).solvedStatus.textContent.length > 0);
+  assert.equal(await attachSolvedControls(toDom(root), toDom([a, b]), toDom(docWith(false)), { request: request as never }), null);
 });
 
 test("client: no buttons for readers who can't mark, nothing for ineligible posts", async () => {
   const doc = docWith(true);
   const root = card(doc, 20);
   const a = card(doc, 21);
-  await attachSolvedControls(root, [a], doc, { request: async () => ({ eligible: true, canMark: false, solved: false, answerId: null }) });
+  await attachSolvedControls(toDom(root), toDom([a]), toDom(doc), { request: (async () => ({ eligible: true, canMark: false, solved: false, answerId: null })) as never });
   assert.equal(a.querySelectorAll(".solved-button").length, 0);
-  assert.equal(await attachSolvedControls(root, [a], doc, { request: async () => ({ eligible: false }) }), null);
+  assert.equal(await attachSolvedControls(toDom(root), toDom([a]), toDom(doc), { request: (async () => ({ eligible: false })) as never }), null);
 });
 
 test("a hidden post can't be solved by anyone but admins (GHSA-vm2x-9h8x-7jxm lesson)", async () => {
