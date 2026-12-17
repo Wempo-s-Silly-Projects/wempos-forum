@@ -46,7 +46,7 @@ const queryString = (query: FilterQuery): string => {
 export const filterPagePath = (query: FilterQuery): string => FILTER_PATH + queryString(query);
 export const filterApiPath = (query: FilterQuery): string => "/api/list-filter" + queryString(query);
 
-export interface FilterRowView { id: unknown; board: string; author: string; excerpt: string; createdAt: string; replies: number }
+export interface FilterRowView { id: unknown; board: string; author: string; excerpt: string; createdAt: string; replies: number; likes?: number }
 
 /** The reply, read field by field: rows, hasMore, ignored tokens. */
 export function readFilterReply(data: unknown): { rows: FilterRowView[]; hasMore: boolean; ignored: string[] } {
@@ -57,13 +57,14 @@ export function readFilterReply(data: unknown): { rows: FilterRowView[]; hasMore
       id, board: String(fieldOf(row, "board") ?? "general"), author: String(fieldOf(row, "author") ?? ""),
       excerpt: String(fieldOf(row, "excerpt") ?? ""), createdAt: String(fieldOf(row, "createdAt") ?? ""),
       replies: Number(fieldOf(row, "replies")) || 0,
+      ...(typeof fieldOf(row, "likes") === "number" ? { likes: Number(fieldOf(row, "likes")) } : {}),
     }] : [];
   });
   const ignored = fieldOf(data, "ignored");
   return { rows, hasMore: fieldOf(data, "hasMore") === true, ignored: Array.isArray(ignored) ? ignored.map(String) : [] };
 }
 
-function appLink(document: Document, href: string, label: string, className: string): HTMLAnchorElement {
+export function appLink(document: Document, href: string, label: string, className: string): HTMLAnchorElement {
   const link = document.createElement("a");
   link.className = className;
   link.setAttribute("href", href);
@@ -112,21 +113,31 @@ export function createFilterPage(document: Document, query: FilterQuery, data: u
     note.textContent = t("filter.ignored", { terms: reply.ignored.join(" ") });
     page.append(note);
   }
+  page.append(createResultList(document, reply.rows, locale));
+  if (reply.hasMore) {
+    page.append(appLink(document, filterPagePath({ q: query.q, page: query.page + 1 }), t("userDirectory.next"), "user-directory-next"));
+  }
+  return page;
+}
+
+/** One list of post rows (the /filter and /top pages share it); a row with a `likes` count shows it. */
+export function createResultList(document: Document, rows: FilterRowView[], locale?: string): HTMLElement {
   const list = document.createElement("ul");
   list.className = "user-summary-list";
-  if (!reply.rows.length) {
+  if (!rows.length) {
     const empty = document.createElement("li");
     empty.className = "empty-state";
     empty.textContent = t("userSummary.empty");
     list.append(empty);
   }
-  for (const row of reply.rows) {
+  for (const row of rows) {
     const item = document.createElement("li");
     item.className = "user-summary-item";
     item.append(appLink(document, threadPath(row.id), threadExcerpt(row.excerpt) || t("profile.threadUntitled"), "user-summary-link"));
     const meta = document.createElement("span");
     meta.className = "user-summary-count";
-    meta.textContent = boardLabel(row.board) + " · " + row.author + " · " + row.replies;
+    meta.textContent = boardLabel(row.board) + " · " + row.author + " · " + row.replies
+      + (row.likes === undefined ? "" : " · " + t("userSummary.likesReceived") + " " + row.likes);
     const when = document.createElement("time");
     when.className = "user-summary-time";
     when.dateTime = row.createdAt;
@@ -134,9 +145,5 @@ export function createFilterPage(document: Document, query: FilterQuery, data: u
     item.append(meta, when);
     list.append(item);
   }
-  page.append(list);
-  if (reply.hasMore) {
-    page.append(appLink(document, filterPagePath({ q: query.q, page: query.page + 1 }), t("userDirectory.next"), "user-directory-next"));
-  }
-  return page;
+  return list;
 }

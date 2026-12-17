@@ -38,6 +38,7 @@ import { createAboutPage } from "../about.ts";
 import { createMcpSetupPage } from "../mcp-setup.ts";
 import { USER_DIRECTORY_MODULE, createAllMembersLink, createUserDirectory, directoryApiPath, directoryPagePath } from "../user-directory.ts";
 import { cleanFilterQuery, createFilterPage, filterApiPath, filterPagePath } from "../list-filter.ts";
+import { cleanTopPeriod, createTopPage, topApiPath } from "../top-lists.ts";
 import { createPublishedPage, publishedPageApiPath, readPublishedPage } from "../published-pages.ts";
 import type { AboutData } from "../about.ts";
 
@@ -113,6 +114,16 @@ async function renderFilterRoute(route: { query?: unknown; page?: unknown }, con
   const main = mainContent();
   addHeading(main, t("app.pageFilter"), 2);
   main.append(createFilterPage(document, query, data, currentLocale()));
+}
+
+// Top lists (/top, A16): the worker already 404s the page while the module is off.
+async function renderTopRoute(route: { period?: unknown; page?: unknown }, context: unknown, version: number): Promise<void> {
+  const query = { period: cleanTopPeriod(route.period), page: Number(route.page) || 0 };
+  const data = await api<unknown>(topApiPath(query));
+  if (version !== state.renderVersion) return;
+  const main = mainContent();
+  addHeading(main, t("app.pageTop"), 2);
+  main.append(createTopPage(document, query, data, currentLocale()));
 }
 
 // MCP setup (/.well-known/mcp-setup): static, nothing to fetch.
@@ -215,4 +226,4 @@ export const ACTIONS = {
     "load-more-tag": (button: HTMLElement) => loadMoreTag(button),
 };
 
-export { renderRulesRoute, renderAboutRoute, renderUsersRoute, renderFilterRoute, renderPublishedPageRoute, renderMcpSetupRoute, renderLeaderboardRoute, renderTagsRoute, renderTagRoute };
+export { renderRulesRoute, renderAboutRoute, renderUsersRoute, renderFilterRoute, renderTopRoute, renderPublishedPageRoute, renderMcpSetupRoute, renderLeaderboardRoute, renderTagsRoute, renderTagRoute };

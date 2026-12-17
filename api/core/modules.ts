@@ -336,6 +336,14 @@ export const MODULES: readonly ModuleEntry[] = Object.freeze([
     descriptionKey: "modules.desc.listFilter", default: MODULE_OFF, client: true, optIn: true,
     paths: Object.freeze(["/api/list-filter"]),
   }),
+  // Discourse's /top (A16): the most liked root posts of the past day, month,
+  // year or all time at /top (api/top-lists.ts, src/client/top-lists.ts). No
+  // weekly tab on purpose. Bounded to the newest 300 root posts per window.
+  entry({
+    id: "top-lists", category: "posting", labelKey: "modules.label.topLists",
+    descriptionKey: "modules.desc.topLists", default: MODULE_OFF, client: true, optIn: true,
+    paths: Object.freeze(["/api/top-lists"]),
+  }),
   // Discourse's wiki posts (A6, core in Discourse): staff, or an author when
   // self_wiki_allowed_groups allows, mark a post as a wiki; then whoever
   // edit_wiki_post_allowed_groups names can edit it (api/wiki-posts.ts; the
