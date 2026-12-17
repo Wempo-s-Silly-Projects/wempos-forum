@@ -46,7 +46,7 @@ export function rememberExecutionContext(request: Request, ctx: ExecutionContext
 
 // The ExecutionContext registered for this request (or null). Other detached,
 // best-effort work (the wemposclaude module) hands its task to the same one.
-export function executionContextFor(request: Request) {
+export function executionContextFor(request: Request | null | undefined): ExecutionContext | null {
   return request && typeof request === "object" ? executionContexts.get(request) ?? null : null;
 }
 

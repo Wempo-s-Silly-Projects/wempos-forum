@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Illegal-content reports (Discourse-parity F9; EU Digital Services Act,
 // Art. 16 notices). Rebuilt for this forum (no Discourse code); off by
 // default (module "dsa-reporting", Discourse's dsa_reporting_enabled).
@@ -51,39 +50,46 @@ export const DSA_LABELS = Object.freeze({
   hidden: "dsa:hidden:",
 });
 const DECISIONS = Object.freeze({ hide_post: "action_taken", dismiss: "no_action" });
+type Decision = keyof typeof DECISIONS;
+const isDecision = (action: unknown): action is Decision =>
+  typeof action === "string" && Object.hasOwn(DECISIONS, action);
+// The audit row's JSON: always a law string, plus what was recorded.
+interface DsaData { law: string; [field: string]: unknown }
 
 // SQL fragment for the queue: joins a report's details row as `d`.
 export const DSA_JOIN_SQL = "LEFT JOIN site_settings d ON d.key = 'dsa_report.' || r.id";
 
-const flatten = (raw) => (typeof raw === "string"
+const flatten = (raw: unknown): string => (typeof raw === "string"
   // eslint-disable-next-line no-control-regex -- refusing control characters is the point
   ? raw.replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim()
   : "");
 
 // cleanIllegalDetails(raw) -> { law } or throws 400. The accuracy box must
 // be ticked (true, not just truthy); the law/country text is optional.
-export function cleanIllegalDetails(raw) {
+export function cleanIllegalDetails(raw: unknown): { law: string } {
   if (!raw || typeof raw !== "object") throw new HttpError(400, "fill in the illegal-content details.");
-  if (raw.goodFaith !== true) throw new HttpError(400, "tick the confirmation box to send an illegal-content report.");
-  const law = flatten(raw.law);
+  if (Reflect.get(raw, "goodFaith") !== true) throw new HttpError(400, "tick the confirmation box to send an illegal-content report.");
+  const law = flatten(Reflect.get(raw, "law"));
   if (law.length > MAX_LAW_TEXT) throw new HttpError(400, `keep the law or country under ${MAX_LAW_TEXT} characters.`);
   return { law };
 }
 
 // The details a create request carries, or null when it isn't an illegal
 // report or the module is off (then it's an ordinary report).
-export async function illegalDetailsFrom(env, body, request = null) {
+export async function illegalDetailsFrom(
+  env: Env, body: Record<string, unknown> | null | undefined, request: Request | null = null,
+): Promise<{ law: string } | null> {
   if (body?.illegal === undefined || body?.illegal === null) return null;
   if (!(await isModuleOn(env, DSA_MODULE, request))) return null;
   return cleanIllegalDetails(body.illegal);
 }
 
-const readRow = async (env, reportId) => {
+const readRow = async (env: Env, reportId: unknown): Promise<DsaData | null> => {
   const row = await env.FORUM_DB.prepare("SELECT value FROM site_settings WHERE key = ? LIMIT 1")
     .bind(DSA_PREFIX + Number(reportId)).first();
   return row ? parseRow(row.value) : null;
 };
-const parseRow = (value) => {
+const parseRow = (value: unknown): DsaData | null => {
   try {
     const data = JSON.parse(String(value));
     return data && typeof data === "object" && typeof data.law === "string" ? data : null;
@@ -93,7 +99,10 @@ const parseRow = (value) => {
 };
 
 // After the report row exists: the details/audit row and the reporter's receipt.
-export async function recordIllegalReport(env, { reportId, postId, reporterId }, details) {
+export async function recordIllegalReport(
+  env: Env, { reportId, postId, reporterId }: { reportId: unknown; postId: unknown; reporterId: unknown },
+  details: { law: string },
+): Promise<void> {
   const at = nowSeconds();
   const data = { law: details.law, goodFaith: true, at, postId: Number(postId) };
   await env.FORUM_DB.batch([
@@ -104,20 +113,22 @@ export async function recordIllegalReport(env, { reportId, postId, reporterId },
 }
 
 // The queue payload's `illegal` field from the joined row's value, or null.
-export function illegalFromRow(value) {
+export function illegalFromRow(value: unknown): { law: string } | null {
   if (value === null || value === undefined) return null;
   const data = parseRow(value);
   return data ? { law: data.law } : null;
 }
 
 // The author's notice label: which post, and the law when one was named.
-export const hiddenLabel = (postId, law) => (DSA_LABELS.hidden + Number(postId) + ":" + String(law ?? "")).slice(0, 200);
+export const hiddenLabel = (postId: unknown, law: unknown): string => (DSA_LABELS.hidden + Number(postId) + ":" + String(law ?? "")).slice(0, 200);
 
 // After a resolve: record the decision on the audit row, tell the reporter,
 // and, when the post was hidden, tell its author. Safety notices (no
 // mutable kind), so they always land. Never reveals the reporter.
-export async function finishIllegalReport(env, report, action, staffId, authorId) {
-  if (!report || !DECISIONS[action]) return false;
+export async function finishIllegalReport(
+  env: Env, report: Record<string, unknown> | null | undefined, action: unknown, staffId: unknown, authorId: unknown,
+): Promise<boolean> {
+  if (!report || !isDecision(action)) return false;
   const data = await readRow(env, report.id);
   if (!data) return false;
   const now = nowSeconds();
@@ -135,7 +146,9 @@ export async function finishIllegalReport(env, report, action, staffId, authorId
 }
 
 // GET /api/admin/dsa-reports: the staff-only audit trail, newest first.
-export async function handleDsaReportRoutes(request, env, url, path, method) {
+export async function handleDsaReportRoutes(
+  request: Request, env: Env, url: URL, path: string, method: string,
+): Promise<Response | null> {
   if (path !== "/api/admin/dsa-reports") return null;
   if (method !== "GET") throw new HttpError(405, "that method isn't supported here.");
   await requireStaff(request, env, false);
@@ -145,11 +158,11 @@ export async function handleDsaReportRoutes(request, env, url, path, method) {
       "JOIN users reporter ON reporter.id = r.reporter_id " +
       "LEFT JOIN users decider ON decider.id = r.resolved_by " +
       "WHERE d.key LIKE 'dsa\\_report.%' ESCAPE '\\' ORDER BY r.created_at DESC LIMIT 100",
-  ).all();
-  const iso = (seconds) => (Number(seconds) > 0 ? new Date(Number(seconds) * 1000).toISOString() : null);
+  ).all<Record<string, unknown>>();
+  const iso = (seconds: unknown) => (Number(seconds) > 0 ? new Date(Number(seconds) * 1000).toISOString() : null);
   return json({
     reports: results.map((row) => {
-      const data = parseRow(row.value) || {};
+      const data: Readonly<Record<string, unknown>> = parseRow(row.value) || {};
       return {
         reportId: Number(String(row.key).slice(DSA_PREFIX.length)),
         postId: Number(data.postId) || null,

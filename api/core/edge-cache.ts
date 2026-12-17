@@ -29,11 +29,11 @@ const KEY_PREFIX = "/__edge-text";
 
 // `key` must name every input of `build` (path, board, Accept variant).
 // `build` may return null (not found); null is not cached.
-export async function edgeCachedText(
+export async function edgeCachedText<T extends string | null>(
   request: Request,
   key: string,
-  build: () => Promise<string | null>,
-): Promise<string | null> {
+  build: () => Promise<T>,
+): Promise<T | string> {
   // `caches` is the Workers global; absent in Node tests unless faked.
   const cache = typeof caches === "undefined" ? undefined : caches.default;
   if (!cache) return build();
