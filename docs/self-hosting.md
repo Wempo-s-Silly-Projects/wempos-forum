@@ -302,6 +302,13 @@ with spoilers masked, and every result is checked against your main database
 before anyone sees it. you can delete the search database and rebuild it at
 any time.
 
+## moving off Cloudflare entirely
+
+this page is about running the forum on Cloudflare. the long-term plan is
+that the main forum also runs on a FLOSS stack with no Cloudflare tie. that
+plan (dependency register, target stack, D1 to PostgreSQL, phases) lives in
+[off-cloudflare.md](off-cloudflare.md).
+
 ## sharing your source code
 
 the forum is licensed under the GNU Affero General Public License, version 3

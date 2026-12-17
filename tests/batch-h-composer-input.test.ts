@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Batch H: the post composer and chat input. Pins the vendored libraries
 // (text-field-edit, turndown, fuzzysort)
 // byte for byte with their REUSE licensing; the native-undo insertion route
@@ -39,24 +38,44 @@ import {
 } from "#client/rich-paste.js";
 import { MAX_MENTION_SUGGESTIONS, insertMention, rankMentionUsers } from "#client/mention-picker.js";
 import { COMPOSER_AUTOGROW_MAX_PX, attachAutogrow } from "#client/autogrow.js";
-import { makeFakeDocument } from "./helpers/fake-dom.ts";
+import { asFake, makeFakeDocument, toDom } from "./helpers/fake-dom.ts";
 import { MiniDOMParser } from "./helpers/mini-html.ts";
 import { vendorLicense } from "#client/vendor-cdn.js";
 
 const ROOT = new URL("../", import.meta.url);
-const read = (path) => readFileSync(new URL(path, ROOT), "utf8");
-const sha256 = (path) => createHash("sha256").update(readFileSync(new URL(path, ROOT))).digest("hex");
-globalThis.HTMLElement ??= class {};
+const need = <T>(value: T | null | undefined, what: string): T => value ?? assert.fail(what);
+const plan = (...args: Parameters<typeof planFormat>) => planFormat(...args) ?? assert.fail("plan");
+const TURNDOWN = "../public/js/vendor/turndown.js";
+const read = (path: string) => readFileSync(new URL(path, ROOT), "utf8");
+const sha256 = (path: string) => createHash("sha256").update(readFileSync(new URL(path, ROOT))).digest("hex");
+Reflect.set(globalThis, "HTMLElement", Reflect.get(globalThis, "HTMLElement") ?? class {});
+
+type FieldEvent = { type: string; [key: string]: unknown };
+type Listener = (event: FieldEvent) => unknown;
+type DocLike = { activeElement: Field | null };
+type EditingDoc = DocLike & {
+  calls: string[];
+  undoStack: { value: string; start: number; end: number }[];
+  execCommand(command: string, ui?: unknown, text?: unknown): boolean;
+};
+type Field = {
+  id: string; value: string; selectionStart: number; selectionEnd: number; ownerDocument: DocLike;
+  listeners: Record<string, Listener[]>; inputs: number; style: Record<string, string>; scrollHeight?: number;
+  focus(): void; blur(): void; setSelectionRange(from: number, to: number): void;
+  setRangeText(text: string, from: number, to: number): void;
+  addEventListener(type: string, listener: Listener): void; dispatchEvent(event: FieldEvent): boolean;
+  insertAdjacentElement(): void;
+};
 
 // A document that behaves like the browser's editing host: insertText edits
 // the focused field and pushes onto a native undo stack; "undo" pops it.
-function makeEditingDocument(base = {}) {
-  const doc = {
+function makeEditingDocument(base: Record<string, unknown> = {}) {
+  const doc: EditingDoc = {
     ...base,
     activeElement: null,
     calls: [],
     undoStack: [],
-    execCommand(command, _ui, text) {
+    execCommand(command: string, _ui?: unknown, text?: unknown) {
       doc.calls.push(command);
       const field = doc.activeElement;
       if (!field) return false;
@@ -83,8 +102,8 @@ function makeEditingDocument(base = {}) {
   return doc;
 }
 
-function makeField(doc, value = "", start = value.length, end = start) {
-  const field = {
+function makeField(doc: DocLike, value = "", start = value.length, end = start) {
+  const field: Field = {
     id: "body-field",
     value,
     selectionStart: start,
@@ -95,14 +114,14 @@ function makeField(doc, value = "", start = value.length, end = start) {
     style: {},
     focus() { doc.activeElement = field; },
     blur() { if (doc.activeElement === field) doc.activeElement = null; },
-    setSelectionRange(from, to) { field.selectionStart = from; field.selectionEnd = to; },
-    setRangeText(text, from, to) {
+    setSelectionRange(from: number, to: number) { field.selectionStart = from; field.selectionEnd = to; },
+    setRangeText(text: string, from: number, to: number) {
       field.value = field.value.slice(0, from) + text + field.value.slice(to);
       field.selectionStart = from + text.length;
       field.selectionEnd = field.selectionStart;
     },
-    addEventListener(type, listener) { (field.listeners[type] ??= []).push(listener); },
-    dispatchEvent(event) {
+    addEventListener(type: string, listener: Listener) { (field.listeners[type] ??= []).push(listener); },
+    dispatchEvent(event: FieldEvent) {
       if (event.type === "input") field.inputs += 1;
       for (const listener of field.listeners[event.type] ?? []) listener(event);
       return true;
@@ -162,30 +181,30 @@ test("insertAtCaret replaces the selection; without execCommand it splices and s
 // ------------------------------------------------------------- formatting
 
 test("planFormat wraps bold, keeps the inner selection, and toggles back off", () => {
-  const on = planFormat("make it loud", 8, 12, "bold");
+  const on = plan("make it loud", 8, 12, "bold");
   assert.deepEqual(on, { start: 8, end: 12, text: "**loud**", selectStart: 10, selectEnd: 14 });
-  const off = planFormat("make it **loud**", 10, 14, "bold");
+  const off = plan("make it **loud**", 10, 14, "bold");
   assert.deepEqual(off, { start: 8, end: 16, text: "loud", selectStart: 8, selectEnd: 12 });
 });
 
 test("planFormat spoiler with no selection drops the caret between the markers", () => {
-  assert.deepEqual(planFormat("ab", 1, 1, "spoiler"), { start: 1, end: 1, text: "||||", selectStart: 3, selectEnd: 3 });
+  assert.deepEqual(plan("ab", 1, 1, "spoiler"), { start: 1, end: 1, text: "||||", selectStart: 3, selectEnd: 3 });
 });
 
 test("planFormat prefixes every selected line for quote, list and heading", () => {
   const value = "intro\none\ntwo";
-  assert.equal(planFormat(value, 7, 13, "quote").text, "> one\n> two");
-  assert.equal(planFormat(value, 7, 13, "quote").start, 6);
-  assert.equal(planFormat(value, 8, 8, "list").text, "- one");
-  assert.equal(planFormat("title", 0, 0, "heading").text, "# title");
+  assert.equal(plan(value, 7, 13, "quote").text, "> one\n> two");
+  assert.equal(plan(value, 7, 13, "quote").start, 6);
+  assert.equal(plan(value, 8, 8, "list").text, "- one");
+  assert.equal(plan("title", 0, 0, "heading").text, "# title");
 });
 
 test("planFormat link selects the URL slot; code block lands on its own lines", () => {
-  const link = planFormat("see docs", 4, 8, "link");
+  const link = plan("see docs", 4, 8, "link");
   assert.equal(link.text, "[docs](https://)");
   assert.equal("see " + link.text.slice(0, 0), "see ");
   assert.deepEqual([link.selectStart, link.selectEnd], [11, 19]);
-  const block = planFormat("ab", 1, 1, "codeBlock");
+  const block = plan("ab", 1, 1, "codeBlock");
   assert.equal(block.text, "\n```\n\n```\n");
 });
 
@@ -212,28 +231,29 @@ test("applyFormat routes through the native undo path", () => {
 test("the toolbar is an accessible roving-tabindex toolbar; a button click formats with undo", () => {
   const doc = makeEditingDocument(makeFakeDocument());
   const field = makeField(doc, "word", 0, 4);
-  const toolbar = createComposerToolbar(field, doc);
+  const toolbar = asFake(createComposerToolbar(toDom(field), toDom(doc)));
   assert.equal(toolbar.getAttribute("role"), "toolbar");
   assert.equal(toolbar.getAttribute("aria-label"), "composer.toolbarLabel");
   assert.equal(toolbar.getAttribute("aria-controls"), "body-field");
   const buttons = Array.from(toolbar.querySelectorAll("button"));
   // The emoji picker module (on by default) adds its 🙂 button last.
   assert.equal(buttons.length, FORMAT_KINDS.length + 1);
-  assert.ok(buttons.at(-1).className.includes("composer-tool-emoji"));
+  assert.ok(String(need(buttons.at(-1), "last button").className).includes("composer-tool-emoji"));
   assert.deepEqual(buttons.map((button) => button.tabIndex), [0, ...Array(buttons.length - 1).fill(-1)]);
   assert.ok(buttons.every((button) => button.type === "button" && button.getAttribute("aria-label")));
-  const bold = buttons.find((button) => button.dataset.format === "bold");
+  const bold = need(buttons.find((button) => button.dataset.format === "bold"), "bold");
+  const nth = (index: number) => need(buttons[index], "button " + index);
   bold.dispatch("click");
   assert.equal(field.value, "**word**");
   doc.execCommand("undo");
   assert.equal(field.value, "word");
   // Arrow keys move focus along the toolbar.
   let prevented = false;
-  buttons[0].focus();
-  toolbar.dispatch("keydown", { key: "ArrowRight", target: buttons[0], preventDefault: () => { prevented = true; } });
+  nth(0).focus();
+  toolbar.dispatch("keydown", { key: "ArrowRight", target: nth(0), preventDefault: () => { prevented = true; } });
   assert.ok(prevented);
-  assert.equal(buttons[1].tabIndex, 0);
-  assert.equal(buttons[0].tabIndex, -1);
+  assert.equal(nth(1).tabIndex, 0);
+  assert.equal(nth(0).tabIndex, -1);
 });
 
 test("Ctrl/Cmd+B, I and K format from the textarea; plain keys and Shift combos do not", () => {
@@ -254,11 +274,11 @@ test("Ctrl/Cmd+B, I and K format from the textarea; plain keys and Shift combos 
 
 // ------------------------------------------------------------- rich paste
 
-let toMarkdown;
-async function htmlToMarkdown(html) {
+let toMarkdown: ((html: string) => string) | undefined;
+async function htmlToMarkdown(html: string) {
   if (!toMarkdown) {
-    globalThis.window = { DOMParser: MiniDOMParser };
-    const { default: TurndownService } = await import("../public/js/vendor/turndown.js");
+    Reflect.set(globalThis, "window", { DOMParser: MiniDOMParser });
+    const { default: TurndownService } = (await import(TURNDOWN)) as { default: never };
     toMarkdown = createHtmlToMarkdown(TurndownService);
   }
   return toMarkdown(html);
@@ -293,11 +313,11 @@ test("safeLinkHref keeps http(s), mailto and site paths only", () => {
   }
 });
 
-const clipboard = (types, files = []) => ({
+const clipboard = (types: Record<string, string>, files: { name: string }[] = []) => ({
   types: Object.keys(types),
   files,
-  getData: (type) => types[type] ?? "",
-});
+  getData: (type: string) => types[type] ?? "",
+}) as never;
 
 test("only rich HTML converts: plain text, files and oversized HTML keep the default paste", () => {
   assert.equal(richHtmlFrom(clipboard({ "text/plain": "hi" })), null);
@@ -315,8 +335,8 @@ test("a rich paste is converted lazily and inserted at the caret through the und
   const handle = attachRichPaste(field, {
     loadTurndown: async () => {
       loads += 1;
-      globalThis.window = { DOMParser: MiniDOMParser };
-      return (await import("../public/js/vendor/turndown.js")).default;
+      Reflect.set(globalThis, "window", { DOMParser: MiniDOMParser });
+      return ((await import(TURNDOWN)) as { default: never }).default;
     },
   });
   let prevented = false;
@@ -326,7 +346,7 @@ test("a rich paste is converted lazily and inserted at the caret through the und
   assert.deepEqual(doc.calls, ["insertText"]);
   await handle({ clipboardData: clipboard({ "text/plain": "plain" }), preventDefault: () => assert.fail("plain text keeps the default") });
   assert.equal(loads, 1, "turndown loads only for a rich paste");
-  assert.ok(field.listeners.paste?.length, "the handler is registered on the field");
+  assert.ok(field.listeners["paste"]?.length, "the handler is registered on the field");
 });
 
 test("a failed conversion falls back to the plain-text flavour", async () => {
@@ -368,7 +388,7 @@ test("autogrow is CSS field-sizing first, with a capped JS fallback only when un
   const doc = { activeElement: null };
   const native = makeField(doc);
   attachAutogrow(native, { supports: () => true });
-  assert.equal(native.listeners.input, undefined);
+  assert.equal(native.listeners["input"], undefined);
   const fallback = makeField(doc);
   fallback.scrollHeight = 900;
   attachAutogrow(fallback, { supports: () => false });
@@ -422,7 +442,7 @@ test("the new composer.* strings exist, non-empty, in every locale as one contig
     const messages = JSON.parse(text);
     const keys = Object.keys(messages);
     for (const key of NEW_KEYS) assert.ok(typeof messages[key] === "string" && messages[key].trim(), file + " " + key);
-    const at = keys.indexOf(NEW_KEYS[0]);
+    const at = keys.indexOf(NEW_KEYS[0] ?? "");
     assert.deepEqual(keys.slice(at, at + NEW_KEYS.length), NEW_KEYS, file + " keeps the block contiguous");
   }
 });
