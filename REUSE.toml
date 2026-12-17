@@ -25,6 +25,7 @@ path = [
   "wrangler.example.toml",
   ".dev.vars.example",
   ".gitignore",
+  ".worktreeinclude",
   ".gitattributes",
   ".ignore",
   ".npmrc",
