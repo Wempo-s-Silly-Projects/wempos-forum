@@ -560,7 +560,9 @@ export async function handleAttachmentRoutes(request, env, url, path, method) {
 // for everyone. Returns a Map<postId, Array<
 // { id, status, mime, version, awaiting }>>; ids without visible rows are
 // simply absent — callers serialize an empty array, never null/undefined.
-export async function attachmentRowsForView(db, postIds, viewer) {
+export async function attachmentRowsForView(
+  db: D1Database, postIds: readonly unknown[], viewer: { readonly id?: unknown; readonly role?: unknown } | null | undefined,
+): Promise<Map<unknown, Record<string, unknown>[]>> {
   const byPost = new Map();
   if (!Array.isArray(postIds) || postIds.length === 0) return byPost;
   const ids = [...new Set(postIds.map(Number))];

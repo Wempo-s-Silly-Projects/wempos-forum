@@ -14,7 +14,6 @@
   "api/mcp.ts",
   "api/permalinks.ts",
   "api/post-translations.ts",
-  "api/posts-feed.ts",
   "api/posts-write.ts",
   "api/profiles.ts",
   "api/seo.ts",
