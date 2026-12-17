@@ -29,7 +29,10 @@
 // session read is left to the normal path then.
 
 const LOCALE_CODE = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})?$/;
-const started = new Map<string, Promise<Response | null>>();
+// An answer nobody took in this long is dropped, so a page that never asked
+// for it (say "/" turned into the setup page) can't hand it out stale later.
+export const EARLY_TTL_MS = 15_000;
+const started = new Map<string, { readonly at: number; readonly reply: Promise<Response | null> }>();
 
 type FetchJson = (path: string) => Promise<Response>;
 const fetchJson: FetchJson = (path) => fetch(path, { headers: { Accept: "application/json" }, credentials: "same-origin" });
@@ -38,7 +41,7 @@ export function startEarly(paths: Iterable<string>, fetchImpl: FetchJson = fetch
   for (const path of paths) {
     if (started.has(path)) continue;
     // A failed early read resolves to null: the caller then fetches itself.
-    started.set(path, Promise.resolve().then(() => fetchImpl(path)).catch(() => null));
+    started.set(path, { at: Date.now(), reply: Promise.resolve().then(() => fetchImpl(path)).catch(() => null) });
   }
 }
 
@@ -47,7 +50,7 @@ export function takeEarly(path: string): Promise<Response | null> | null {
   const pending = started.get(path);
   if (!pending) return null;
   started.delete(path);
-  return pending;
+  return Date.now() - pending.at > EARLY_TTL_MS ? null : pending.reply;
 }
 
 export function bootPaths(loc: { readonly search?: string } | null | undefined, storedLocale: unknown): string[] {
@@ -60,10 +63,38 @@ export function bootPaths(loc: { readonly search?: string } | null | undefined, 
   return paths;
 }
 
+// Home feed (site health round 3, 2026-12-17): on "/" the feed read is the
+// LCP's last wait, so it starts here too. The path must be exactly the one
+// renderHomeRoute asks for (router.ts withFeedView + feed-views.ts), or the
+// early read is a wasted D1 read: search, ?settings, a sign-in ticket and the
+// top-menu module (its default_homepage can pick the view) are left alone.
+interface MetaDoc { readonly querySelector?: (selector: string) => { getAttribute(name: string): string | null } | null }
+export function homeFeedPath(
+  loc: { readonly pathname?: string; readonly search?: string } | null | undefined, doc: MetaDoc | null | undefined,
+): string | null {
+  if (loc?.pathname !== "/") return null;
+  const params = new URLSearchParams(loc.search || "");
+  if (params.has("wt") || params.has("settings") || (params.get("q")?.trim() ?? "")) return null;
+  const view = params.get("view");
+  if (view === "new") return "/api/posts?sort=new";
+  if (view === "latest") return "/api/posts";
+  const modulesOn = doc?.querySelector?.('meta[name="site-modules-on"]')?.getAttribute("content") ?? "";
+  return modulesOn.split(",").map((id) => id.trim()).includes("top-menu") ? null : "/api/posts";
+}
+
 function readStoredLocale(): string | null {
   try { return globalThis.localStorage?.getItem("wempo-locale") ?? null; } catch { return null; }
 }
 
 if (typeof globalThis.document !== "undefined" && typeof globalThis.fetch === "function") {
   startEarly(bootPaths(globalThis.location, readStoredLocale()));
+  // The worker stamps its metas just before </head>, below this script, so
+  // the feed waits for the parse to end. readyState turns "interactive"
+  // before deferred modules (app.js) run, so api() still finds it.
+  const startFeed = () => {
+    const path = homeFeedPath(globalThis.location, globalThis.document);
+    if (path) startEarly([path]);
+  };
+  if (globalThis.document.readyState === "loading") globalThis.document.addEventListener("readystatechange", startFeed, { once: true });
+  else startFeed();
 }

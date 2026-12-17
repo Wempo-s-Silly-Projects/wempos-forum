@@ -81,7 +81,18 @@ async function handleAvatarReadRoute(request: Request, env: Env, url: URL, path:
             : null;
         },
       );
-      if (response) return response;
+      if (response) {
+        // The page links "/api/avatars/<id>?v=<version>" and every upload mints
+        // a new version, so a request that names the CURRENT version can be
+        // kept for good (site health 2026-12-17: returning visitors refetched
+        // every avatar hourly). No ?v= or an old one keeps the 1 h cache.
+        if (row.avatar_version && url.searchParams.get("v") === String(row.avatar_version)) {
+          const kept = new Response(response.body, response);
+          kept.headers.set("Cache-Control", "public, max-age=31536000, immutable");
+          return kept;
+        }
+        return response;
+      }
     }
 
     throw new HttpError(404, "couldn't find that picture.");

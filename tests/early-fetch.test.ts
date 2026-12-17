@@ -23,7 +23,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { bootPaths, startEarly, takeEarly } from "#client/early-fetch.js";
+import { EARLY_TTL_MS, bootPaths, homeFeedPath, startEarly, takeEarly } from "#client/early-fetch.js";
 
 test("boot paths: strings, setup status, build stamp and session", () => {
   assert.deepEqual(bootPaths({ search: "" }, null),
@@ -75,4 +75,33 @@ test("api() and the string loader both take the early answer first", () => {
   const i18n = readFileSync(new URL("../public/js/i18n.js", import.meta.url), "utf8");
   assert.match(api, /takeEarly\(path\)/);
   assert.match(i18n, /takeEarly\(path\)/);
+});
+
+const docWith = (modulesOn: string) => ({
+  querySelector: () => ({ getAttribute: () => modulesOn }),
+});
+
+test("home feed: only a plain home page starts the exact read renderHomeRoute will ask for", () => {
+  const home = (search: string) => homeFeedPath({ pathname: "/", search }, docWith(""));
+  assert.equal(home(""), "/api/posts");
+  assert.equal(home("?view=new"), "/api/posts?sort=new");
+  assert.equal(home("?view=latest"), "/api/posts");
+  assert.equal(home("?view=junk"), "/api/posts");
+  assert.equal(home("?q=cats"), null);
+  assert.equal(home("?settings"), null);
+  assert.equal(home("?wt=abc"), null);
+  assert.equal(homeFeedPath({ pathname: "/c/general", search: "" }, docWith("")), null);
+  assert.equal(homeFeedPath({ pathname: "/", search: "" }, null), "/api/posts");
+});
+
+test("home feed: with the top-menu module on, a bare / is left to the app (default_homepage picks the view)", () => {
+  assert.equal(homeFeedPath({ pathname: "/", search: "" }, docWith("wiki, top-menu")), null);
+  assert.equal(homeFeedPath({ pathname: "/", search: "?view=new" }, docWith("top-menu")), "/api/posts?sort=new");
+});
+
+test("an early answer nobody took within the TTL is dropped", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: 1_000 });
+  startEarly(["/early/old"], () => Promise.resolve({} as unknown as Response));
+  t.mock.timers.tick(EARLY_TTL_MS + 1);
+  assert.equal(takeEarly("/early/old"), null);
 });
