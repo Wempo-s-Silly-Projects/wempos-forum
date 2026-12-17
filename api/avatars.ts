@@ -28,7 +28,9 @@ import { assertCanPublish, assertNotBanned, readSession, requireStaff, requireUs
 import { isAdminOrOwner } from "./core/roles.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, isMultipartRequest, json, rateLimit, readJson, readLimitedBody, requireMutationApplied } from "./core/http.ts";
-import { blobToUint8Array, createAvatarVersion, imageResponse, inspectImageUpload, sniffImageMime } from "./core/images.ts";
+import {
+  blobToUint8Array, cachedImageResponse, createAvatarVersion, imageResponse, inspectImageUpload, sniffImageMime,
+} from "./core/images.ts";
 
 export const MAX_AVATAR_BYTES = 1024 * 1024;
 export const MAX_AVATAR_REQUEST_BYTES = MAX_AVATAR_BYTES + 64 * 1024;
@@ -48,23 +50,38 @@ async function handleAvatarReadRoute(request, env, url, path, method) {
     if (method !== "GET") throw new HttpError(405, "that method isn't supported.");
     const userId = Number(avatarMatch[1]);
     if (!Number.isSafeInteger(userId) || userId < 1) throw new HttpError(404, "couldn't find that picture.");
+    // Metadata first, without the blobs: D1 returns a BLOB as an array of
+    // numbers, which is CPU-heavy to build, so bytes are read only when they
+    // are about to be served (and approved ones come from the edge cache).
     const row = await db.prepare(
-      "SELECT avatar_status, avatar_mime, avatar_data, pending_avatar_mime, pending_avatar_data FROM users WHERE id = ? LIMIT 1",
+      "SELECT avatar_mime, avatar_version, avatar_data IS NOT NULL AS has_avatar, " +
+      "pending_avatar_mime, pending_avatar_data IS NOT NULL AS has_pending FROM users WHERE id = ? LIMIT 1",
     ).bind(userId).first();
     if (!row) throw new HttpError(404, "couldn't find that picture.");
 
-    if (row.pending_avatar_mime && row.pending_avatar_data) {
+    if (row.pending_avatar_mime && row.has_pending) {
       const session = await readSession(request, env);
       const viewer = session && session.user;
       const isStaff = viewer && (viewer.role === "owner" || viewer.role === "admin");
       if (viewer && (viewer.id === userId || isStaff)) {
-        const response = imageResponse(blobToUint8Array(row.pending_avatar_data), row.pending_avatar_mime, "no-store");
+        const pending = await db.prepare("SELECT pending_avatar_data FROM users WHERE id = ? LIMIT 1").bind(userId).first();
+        const response = pending && pending.pending_avatar_data
+          ? imageResponse(blobToUint8Array(pending.pending_avatar_data), row.pending_avatar_mime, "no-store")
+          : null;
         if (response) return response;
       }
     }
 
-    if (row.avatar_mime && row.avatar_data) {
-      const response = imageResponse(blobToUint8Array(row.avatar_data), row.avatar_mime, "public, max-age=3600");
+    if (row.avatar_mime && row.has_avatar) {
+      const response = await cachedImageResponse(
+        request, `/__edge-cache/avatars/${userId}/${encodeURIComponent(String(row.avatar_version || "none"))}/${encodeURIComponent(row.avatar_mime)}`,
+        async () => {
+          const approved = await db.prepare("SELECT avatar_data FROM users WHERE id = ? LIMIT 1").bind(userId).first();
+          return approved && approved.avatar_data
+            ? imageResponse(blobToUint8Array(approved.avatar_data), row.avatar_mime, "public, max-age=3600")
+            : null;
+        },
+      );
       if (response) return response;
     }
 
