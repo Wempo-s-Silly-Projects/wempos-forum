@@ -27,6 +27,7 @@ import { SESSION_INSERT_IF_UNBANNED_SQL } from "../../constants.ts";
 import { cookieValue, sessionCookie } from "./cookies.ts";
 import { equalConstantTime, nowSeconds, randomToken, sha256Hex } from "./crypto.ts";
 import { HttpError } from "./http.ts";
+import { isModuleOn } from "./modules.ts";
 import { publicRole } from "./roles.ts";
 
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30;
@@ -191,6 +192,36 @@ export async function readSession(request: Request, env: Pick<Env, "FORUM_DB">):
   return { tokenHash: row.token_hash, csrfToken: row.csrf_token, expiresAt: Number(row.expires_at), user };
 }
 
+// Member approval (Discourse-parity E3, module must-approve-users; migration
+// 0112, api/member-approval.ts). Discourse's two advisories here
+// (GHSA-p63q-jp48-h8xh, GHSA-x7jh-mx5q-6f9q) were invite and SSO sign-ins
+// that skipped the check, so it lives in createSession: every signed-in
+// session (password, 2FA, passkey, Accounts SSO, admin-host handoff, sign-up)
+// is minted there. The table is only read while the module is on, so a
+// database still without 0112 is untouched with the module off.
+export const MEMBER_APPROVAL_MODULE = "must-approve-users";
+export const PENDING_APPROVAL_MESSAGE = "your account is waiting for an admin to approve it. check back soon!";
+export const NOT_APPROVED_MESSAGE = "an admin didn't approve this account.";
+export type ApprovalHold = "pending" | "rejected";
+
+export async function approvalHold(
+  env: AuthEnv, userId: number | string, request: Request | null = null,
+): Promise<ApprovalHold | null> {
+  if (!(await isModuleOn(env, MEMBER_APPROVAL_MODULE, request))) return null;
+  const row = await env.FORUM_DB.prepare("SELECT status FROM user_approvals WHERE user_id = ? LIMIT 1")
+    .bind(Number(userId)).first<{ status: string }>();
+  return row?.status === "pending" || row?.status === "rejected" ? row.status : null;
+}
+
+export async function assertApproved(env: AuthEnv, userId: number | string, request: Request | null = null): Promise<void> {
+  const hold = await approvalHold(env, userId, request);
+  if (!hold) return;
+  const message = hold === "pending" ? PENDING_APPROVAL_MESSAGE : NOT_APPROVED_MESSAGE;
+  // A payload reply skips codedErrorReply's code, so name it here for t().
+  const code = hold === "pending" ? "account_pending_approval" : "account_not_approved";
+  throw new HttpError(403, message, {}, { error: message, code, approval: hold });
+}
+
 export async function createSession(
   request: Request,
   env: AuthEnv,
@@ -198,6 +229,7 @@ export async function createSession(
   oldTokenHash: string | null = null,
   requireUnbanned: boolean = false,
 ): Promise<{ tokenHash: string; csrfToken: string; setCookie: string } | null> {
+  if (userId !== null) await assertApproved(env, userId, request);
   // IP bans (v3.1): remember which network each member signed in from —
   // keyed hash only, best-effort (a tracking failure never blocks sign-in).
   if (userId !== null) {

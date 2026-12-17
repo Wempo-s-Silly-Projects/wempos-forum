@@ -317,6 +317,14 @@ export const MODULES: readonly ModuleEntry[] = Object.freeze([
     descriptionKey: "modules.desc.pagePublishing", default: MODULE_OFF, client: true, optIn: true,
     paths: Object.freeze(["/api/published-pages", "/api/published-pages/"]),
   }),
+  // Discourse must_approve_users (E3): new sign-ups wait for an admin before
+  // they can sign in (api/member-approval.ts, migration 0112; the hold itself
+  // is in createSession, api/core/auth.ts).
+  entry({
+    id: "must-approve-users", category: "users", labelKey: "modules.label.mustApproveUsers",
+    descriptionKey: "modules.desc.mustApproveUsers", default: MODULE_OFF, client: true, optIn: true,
+    paths: Object.freeze(["/api/admin/member-approvals", "/api/admin/member-approvals/"]),
+  }),
   // Discourse's discourse-cakeday plugin (C9): a 🎂 on join anniversaries
   // (public/js/cakeday.js; the post payload carries author.cakeday).
   entry({

@@ -24,7 +24,11 @@
 import { unreadCount } from "./notifications.ts";
 import { applyWordFilter, containsFilteredWord, normalizeUsernameForFilter } from "./filter.ts";
 import { deskFilterWords, filterWords } from "./filterstore.ts";
-import { createSession, assertNetworkNotBanned, readSession, requireCsrf, requireUser, type SessionUser } from "./core/auth.ts";
+import {
+  createSession, assertNetworkNotBanned, MEMBER_APPROVAL_MODULE, PENDING_APPROVAL_MESSAGE, readSession, requireCsrf,
+  requireUser, type SessionUser,
+} from "./core/auth.ts";
+import { isModuleOn } from "./core/modules.ts";
 import { assertMaintenanceLoginAllowed } from "./core/maintenance-state.ts";
 import { sessionCookie } from "./core/cookies.ts";
 import { equalConstantTime, nowSeconds, sha256Hex } from "./core/crypto.ts";
@@ -88,7 +92,9 @@ async function setupRequired(env: Env) {
 // sign-ups) is born v2; only rows that predate migration 0102 are legacy.
 type NewCredentials = { readonly username: string; readonly usernameKey: string; readonly password: string };
 
-async function storeUser(env: Env, credentials: NewCredentials, role = "member"): Promise<Readonly<Record<string, unknown>>> {
+async function storeUser(
+  env: Env, credentials: NewCredentials, role = "member", holdForApproval = false,
+): Promise<Readonly<Record<string, unknown>>> {
   // role arrives in the PUBLIC vocabulary; users.role stores the frozen
   // pre-rename values, so translate on the way in (v3.1 rename).
   const storedRole = role === "owner" ? ROLE_OWNER_DB : role === "admin" ? ROLE_ADMIN_DB : role;
@@ -110,7 +116,23 @@ async function storeUser(env: Env, credentials: NewCredentials, role = "member")
         "INSERT INTO users (username, username_key, password_salt, password_hash, role, bio, created_at, " +
           "account_version, accounts_v2_at) VALUES (?, ?, ?, ?, ?, '', ?, 2, ?)",
       ).bind(credentials.username, credentials.usernameKey, password.salt, password.hash, storedRole, now, now);
-    const result = await insert.run();
+    // Member approval (E3): the pending row rides the same batch as the
+    // account, so there is never an unapproved account without its hold.
+    // The owner's first-time setup is never held.
+    let result: D1Result;
+    if (holdForApproval && role !== "owner") {
+      const [made] = await env.FORUM_DB.batch([
+        insert,
+        env.FORUM_DB.prepare(
+          "INSERT INTO user_approvals (user_id, status, created_at) " +
+            "SELECT id, 'pending', ? FROM users WHERE username_key = ?",
+        ).bind(now, credentials.usernameKey),
+      ]);
+      if (!made) throw new Error("the new account batch returned no result");
+      result = made;
+    } else {
+      result = await insert.run();
+    }
     if (role === "owner" && Number(result.meta?.changes) !== 1) {
       throw new HttpError(409, "First-time setup has already been completed.");
     }
@@ -266,12 +288,15 @@ async function handleRegistrationRoute(request: Request, env: Env, url: URL, pat
     // atomically; given back if the account can't be made after all.
     let inviteKey = null;
     let user;
+    // must_approve_users (E3): an invite code doesn't skip approval
+    // (Discourse GHSA-p63q-jp48-h8xh was exactly that).
+    const holdForApproval = await isModuleOn(env, MEMBER_APPROVAL_MODULE, request);
     try {
       if (await getSetting(env, "invite_only", request)) {
         inviteKey = await takeInviteUse(env, body.inviteCode);
         if (!inviteKey) throw new HttpError(403, "you need a working invite code to join right now.");
       }
-      user = await storeUser(env, credentials, "member");
+      user = await storeUser(env, credentials, "member", holdForApproval);
       await storeSignupConsent(env, Number(user.id), consent);
     } catch (error) {
       if (inviteKey) await giveInviteUseBack(env, inviteKey);
@@ -282,6 +307,10 @@ async function handleRegistrationRoute(request: Request, env: Env, url: URL, pat
     await sendWelcomeMessage(env, Number(user.id), request);
     // Discourse default_hide_profile (G15): never fatal either.
     await applyDefaultHideProfile(env, Number(user.id), request);
+    // Held for approval: the account exists, but no signed-in session yet.
+    if (holdForApproval) {
+      return json({ user: null, approval: "pending", message: PENDING_APPROVAL_MESSAGE }, 202);
+    }
     const session = await createSession(request, env, Number(user.id), guest.tokenHash, true);
     if (!session) throw new HttpError(403, "this account is banned right now.");
     return json({ user: publicUser(user), csrfToken: session.csrfToken }, 201, { "Set-Cookie": session.setCookie });

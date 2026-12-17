@@ -64,6 +64,8 @@ import { createCasesPanel, createReleaseHoldsForm } from "../desk/cases.js";
 import { threadLockPath } from "../thread-lock.js";
 import { askPinOptions, pinOptionsOn } from "../pin-options.js";
 import { focusPageHeading } from "../focus-utils.js";
+import { siteModuleOptedIn } from "../site-modules.js";
+import { createMemberApprovalsPanel, MEMBER_APPROVAL_MODULE, MEMBER_APPROVALS_PATH } from "../desk/member-approvals.js";
 import { planNoticeEdit } from "../post-notices.js";
 
 // The desk (v4.2 redesign): /admin is a section-routed panel — a sidebar rail
@@ -77,6 +79,8 @@ const DESK_SECTIONS = [
   { slug: "dashboard", labelKey: "admin.section.dashboard" },
   { slug: "reports", labelKey: "admin.section.allReports" },
   { slug: "appeals", labelKey: "admin.section.appeals" },
+  // Member approval (must-approve-users, Discourse E3): only while it's on.
+  { slug: "approvals", labelKey: "admin.section.approvals", module: MEMBER_APPROVAL_MODULE },
   { slug: "cases", labelKey: "admin.section.cases" },
   { slug: "media", labelKey: "admin.section.media" },
   { slug: "css", labelKey: "admin.section.css" },
@@ -97,7 +101,8 @@ const DESK_SECTIONS = [
 ];
 
 // The rail and the routes an owner (stored 'admin') or an admin may open.
-const sectionAllowed = (section, user) => !section.ownerOnly || user.role === "owner";
+const sectionAllowed = (section, user) =>
+  (!section.ownerOnly || user.role === "owner") && (!section.module || siteModuleOptedIn(section.module, document));
 
 // slug → { lede, load(view), build() }. Every build() appends the section's
 // body to `main` after the shell; each loads only what it renders.
@@ -119,6 +124,11 @@ const DESK_BUILDERS = {
       return { pending: pending.cases, events: events.events };
     },
     build: (data, user) => createCasesPanel(data, document, api, user),
+  },
+  "approvals": {
+    ledeKey: "admin.lede.approvals",
+    load: () => api(MEMBER_APPROVALS_PATH),
+    build: (data) => createMemberApprovalsPanel(data, document, api),
   },
   "appeals": {
     ledeKey: "admin.lede.appeals",

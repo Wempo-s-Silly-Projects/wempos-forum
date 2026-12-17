@@ -55,6 +55,9 @@ export const ERROR_CODES = Object.freeze({
   image_type_unsupported: "only JPEG, PNG and WebP images work here.",
   rate_limited: "whoa, slow down a little! wait a sec and try again.",
   consent_required: "you need to tick everything marked required to join.",
+  // Member approval (E3, api/core/auth.ts createSession).
+  account_pending_approval: "your account is waiting for an admin to approve it. check back soon!",
+  account_not_approved: "an admin didn't approve this account.",
   sign_in_required: "sign in to do that!",
   session_expired: "your session ran out. reload the page and sign in again.",
   csrf_stale: "your security token is out of date. reload the page and try again.",

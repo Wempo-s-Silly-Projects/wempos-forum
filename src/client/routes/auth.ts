@@ -186,14 +186,22 @@ async function submitSignInTotp(form, text) {
 }
 
 async function submitSignUp(form, text) {
-  finishSignIn(await api("/api/auth/register", {
+  const result = await api("/api/auth/register", {
     method: "POST",
     body: {
       username: text("username"), password: text("password"),
       ...(inviteOnly() ? { inviteCode: text("inviteCode") } : {}),
       consent: readSignupConsentForm(form),
     },
-  }));
+  });
+  // Member approval (must-approve-users): the account exists but has no
+  // session until an admin approves it (202, no cookie). Say so and stay put.
+  if (result?.approval === "pending") {
+    form.reset?.();
+    setMessage(t("auth.pendingApproval"));
+    return;
+  }
+  finishSignIn(result);
 }
 
 function setupForm() {

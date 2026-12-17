@@ -112,6 +112,7 @@ const SEEDS = {
   post_emoji_reactions: ({ a, p, t }) => [`INSERT INTO post_emoji_reactions (post_id, user_id, emoji, created_at) VALUES (?, ?, '🎉', ?)`, [p.bob, a, t]],
   bookmark_reminders: ({ a, p, t }) => [`INSERT INTO bookmark_reminders (user_id, post_id, remind_at, set_at) VALUES (?, ?, ?, ?)`, [a, p.bob, t + 3600, t]],
   post_votes: ({ a, p, t }) => [`INSERT INTO post_votes (post_id, user_id, direction, created_at) VALUES (?, ?, ?, ?)`, [p.bob, a, 1, t]],
+  user_approvals: ({ a, t }) => [`INSERT INTO user_approvals (user_id, status, created_at) VALUES (?, ?, ?)`, [a, 'approved', t]],
 };
 
 function usersFkColumns(sqlite) {
