@@ -110,8 +110,8 @@ test("confident spam files one AutoMod report and stores the probabilities", asy
   assert.equal(row.sorter_version, CLEF_SORTER_VERSION);
 });
 
-test("abuse reports at 0.90 (sample run: real abuse scored 0.936-0.949), and not below", async () => {
-  assert.equal(CLEF_REPORT_THRESHOLDS.spam, 0.9);
+test("abuse reports at 0.90, spam at 0.85 (tuned on tests/helpers/clef-samples.ts), and not below", async () => {
+  assert.equal(CLEF_REPORT_THRESHOLDS.spam, 0.85);
   assert.equal(CLEF_REPORT_THRESHOLDS.abuse, 0.9);
   switchOn("clef-sorter", "wempogpt");
   useModel(answer({ fine: 0.0298, spam: 0.0256, abuse: 0.9446 }));
