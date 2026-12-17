@@ -29,6 +29,7 @@ import {
   WEMPOSCLAUDE_DAILY_MEMBER_CAP, DM_IMAGE_TOKEN_PATTERN,
 } from "../../constants.ts";
 import { runAiProfile } from "./engine.ts";
+import { aiRestingUntil, isAiResting } from "./quota.ts";
 import { executionContextFor } from "../search-index.ts";
 import { isModuleOn } from "../core/modules.ts";
 import { blockPairExists } from "../core/blocks.ts";
@@ -277,6 +278,8 @@ async function runOne(env: Env, request: Request, kind: Kind, id: number, agent:
   if (!bot) return "no-agent";
   const source = await loadPrivateSource(env, kind, id, bot);
   if (!source) return "not-visible";
+  // Free AI quota spent or blocked: skip before claiming, so the caps stay intact.
+  if (await aiRestingUntil(env)) return "resting";
   if (!await claimReply(env, request, agent, kind, source)) return "capped";
   const history = await conversationHistory(env.FORUM_DB, kind, source, bot.id);
   const result = await runAiProfile(env, agent.profile, modelMessages(agent, history));
@@ -305,6 +308,10 @@ export async function runAiMentionReplies(env: Env, request: Request, source: Me
     try {
       results.push({ agent: agent.key, status: await runOne(env, request, kind, id, agent) });
     } catch (error) {
+      if (isAiResting(error)) {
+        results.push({ agent: agent.key, status: "resting" });
+        continue;
+      }
       console.error("AI mention reply failed", agent.key, kind, id, errorMessage(error));
       results.push({ agent: agent.key, status: "failed" });
     }

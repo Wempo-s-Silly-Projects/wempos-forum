@@ -190,7 +190,7 @@ test("an unreadable model answer is kept as a spent call with no verdict", async
 
 test("a model error keeps the claim (counts toward the cap, no retry loop)", async () => {
   switchOn("clef-sorter", "wempogpt");
-  env.AI = { run: async () => { calls.push(1); throw new Error("3036: daily neuron limit"); } };
+  env.AI = { run: async () => { calls.push(1); throw new Error("network down"); } };
   const postId = seedPost(db, { authorId: member, body: "hi everyone, new here" });
   await assert.rejects(runClefSort(env, null, { kind: "post", id: postId }));
   assert.ok(sortRow(postId));
