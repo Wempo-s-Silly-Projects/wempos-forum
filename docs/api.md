@@ -33,15 +33,17 @@ Errors answer JSON like `{"error": "couldn't find that.", "code": "..."}`
 `Accept: application/problem+json` (ranked at least as high as
 `application/json`) to get an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)
 problem document instead. It adds `type` (`about:blank`), `title` (the HTTP
-status phrase), `status`, `detail` and `retryable`, plus `retryAfter` in
-seconds when the server sent `Retry-After`. The old fields (`error`, `code`
+status phrase), `status`, `detail` and `retryable`, plus `retry_after` in
+seconds when the server sent `Retry-After` (the same name Cloudflare's own
+error pages use). `retryable` and `retry_after` are separate: an error can
+be retryable with no known delay, so check `retryable` first. The old fields (`error`, `code`
 and any others) stay in it as extension members. Error responses say
 `Vary: Accept`.
 
 ```json
 {"error": "slow down", "code": "rate_limited",
  "type": "about:blank", "title": "Too Many Requests", "status": 429,
- "detail": "slow down", "retryable": true, "retryAfter": 30}
+ "detail": "slow down", "retryable": true, "retry_after": 30}
 ```
 
 ```sh
