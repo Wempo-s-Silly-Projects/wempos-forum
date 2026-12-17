@@ -31,19 +31,19 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import * as constants from "../constants.ts";
-import { vendorLicense, vendorPin } from "../public/js/vendor-cdn.js";
+import { vendorLicense, vendorPin } from "#client/vendor-cdn.js";
 import { makeEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedUser } from "./helpers/seed.ts";
-import { avatarSource, identiconDataUrl, identiconSvg } from "../public/js/profile-identity.js";
+import { avatarSource, identiconDataUrl, identiconSvg } from "#client/profile-identity.js";
 import {
   PROFILE_CONTRAST_MIN, THEME_SURFACES, accentContrastReport, bannerContrastReport, contrastRatio, suggestContrastFix,
-} from "../public/js/profile-colours.js";
+} from "#client/profile-colours.js";
 import {
   AVATAR_CROP_SIZE, centredSquare, cropOutputType, cropToBlob, rectContains, shouldCropAvatar,
-} from "../public/js/avatar-crop.js";
+} from "#client/avatar-crop.js";
 import {
   PROFILE_HEADER_STYLES, applyProfileHeader, canTintHeader, headerClassFor, pickTint,
-} from "../public/js/profile-header.js";
+} from "#client/profile-header.js";
 
 const ROOT = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, ROOT), "utf8");

@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 2026-11-21-35 F1 — restored drafts read a timestamp from localStorage,
 // which is member-editable and can be corrupted. A savedAt in the future
 // (clock jump, hand-edited storage) used to dodge the 7-day expiry forever,
@@ -26,22 +25,25 @@
 // notice. Both now read as no draft and the stale key is cleared.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DRAFT_MAX_AGE_MS, loadDraftEntry } from "../public/js/drafts.js";
+import { DRAFT_MAX_AGE_MS, loadDraftEntry } from "#client/drafts.js";
+import type { DraftStorage } from "#client/drafts.js";
 
 const NOW = Date.UTC(2026, 10, 21, 12, 0, 0);
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-function memoryStorage(entries = {}) {
+// Only the three Storage methods drafts.js calls are faked, so it is cast once.
+function memoryStorage(entries: Readonly<Record<string, string>> = {}): DraftStorage & { map: Map<string, string> } {
   const map = new Map(Object.entries(entries));
-  return {
+  const storage = {
     map,
-    getItem: (key) => (map.has(key) ? map.get(key) : null),
-    setItem: (key, value) => map.set(key, String(value)),
-    removeItem: (key) => map.delete(key),
+    getItem: (key: string) => (map.has(key) ? map.get(key) : null),
+    setItem: (key: string, value: unknown) => map.set(key, String(value)),
+    removeItem: (key: string) => map.delete(key),
   };
+  return storage as unknown as DraftStorage & { map: Map<string, string> };
 }
 
-const stored = (savedAt) => JSON.stringify({ body: "half-written", savedAt });
+const stored = (savedAt: unknown) => JSON.stringify({ body: "half-written", savedAt });
 
 test("draft clock: a savedAt days in the future is dropped and cleared", () => {
   const storage = memoryStorage({ k: stored(NOW + 30 * DAY_MS) });

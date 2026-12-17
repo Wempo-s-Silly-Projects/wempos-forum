@@ -33,9 +33,9 @@ import {
   createThreadLockReason,
   stripReplyControls,
   threadLockPath,
-} from "../public/js/thread-lock.js";
-import { createPostCard } from "../public/js/render.js";
-import { t } from "../public/js/i18n.js";
+} from "#client/thread-lock.js";
+import { createPostCard } from "#client/render.js";
+import { t } from "#client/i18n.js";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const doc = makeFakeDocument();

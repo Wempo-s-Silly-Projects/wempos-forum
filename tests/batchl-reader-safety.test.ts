@@ -32,11 +32,11 @@ import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import * as constants from "../constants.ts";
 import { toASCII } from "../public/js/vendor/punycode/punycode.es6.js";
-import { analyzeHost, createLinkWarning, interceptSuspiciousLink, registrableDomain } from "../public/js/link-safety.js";
-import { LANG_DETECT_MIN_CHARS, applyPostLanguage, detectLanguage } from "../public/js/lang-detect.js";
-import { addPreviewButtons, standaloneLink } from "../public/js/link-preview.js";
+import { analyzeHost, createLinkWarning, interceptSuspiciousLink, registrableDomain } from "#client/link-safety.js";
+import { LANG_DETECT_MIN_CHARS, applyPostLanguage, detectLanguage } from "#client/lang-detect.js";
+import { addPreviewButtons, standaloneLink } from "#client/link-preview.js";
 import { FakeNode, findByClass, makeFakeDocument } from "./helpers/fake-dom.ts";
-import { VENDOR_PINS } from "../public/js/vendor-cdn.js";
+import { VENDOR_PINS } from "#client/vendor-cdn.js";
 
 const ROOT = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, ROOT), "utf8");

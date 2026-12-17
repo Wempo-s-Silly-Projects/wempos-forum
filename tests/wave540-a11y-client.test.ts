@@ -30,11 +30,11 @@ import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
 import { NOTIFICATION_KINDS } from "../api/notifications.ts";
 import {
   NOTIFICATION_PREFS_PATH, NOTIFICATION_PREF_KINDS, createNotificationPrefsList, renderNotificationPrefs,
-} from "../public/js/notification-prefs.js";
-import { wireSkipLink } from "../public/js/skip-link.js";
+} from "#client/notification-prefs.js";
+import { wireSkipLink } from "#client/skip-link.js";
 import {
   EASY_READING_CLASS, EASY_READING_STORAGE_KEY, applyEasyReading, createEasyReadingToggle, readEasyReading,
-} from "../public/js/reading-comfort.js";
+} from "#client/reading-comfort.js";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const memoryStorage = (seed = {}) => {

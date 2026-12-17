@@ -41,11 +41,11 @@ const makeElement = (tag) => {
 const doc = makeFakeDocument({ createElement: makeElement });
 globalThis.document = doc;
 
-const { openLightbox } = await import("../public/js/lightbox.js");
-const { createGifQueue } = await import("../public/js/desk/media.js");
-const { createShowcaseGallery } = await import("../public/js/traditions.js");
-const { createPostCard } = await import("../public/js/render.js");
-const { t } = await import("../public/js/i18n.js");
+const { openLightbox } = await import("#client/lightbox.js");
+const { createGifQueue } = await import("#client/desk/media.js");
+const { createShowcaseGallery } = await import("#client/traditions.js");
+const { createPostCard } = await import("#client/render.js");
+const { t } = await import("#client/i18n.js");
 
 const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 

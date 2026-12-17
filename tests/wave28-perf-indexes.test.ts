@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 2026-11-21-28 F1 (query plans): every chat poll (/api/chat) sums the
 // viewer's DM unread counters and /api/dm/threads lists the viewer's 1:1
 // threads, both with `user_a = ? OR user_b = ?`. The UNIQUE(user_a, user_b)
@@ -29,6 +28,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import type { SQLInputValue } from "node:sqlite";
 import { makeEnv, MIGRATIONS_DIR } from "./helpers/d1.ts";
 import { call, forgeSession, seedUser } from "./helpers/seed.ts";
 
@@ -44,7 +44,7 @@ async function captureDmThreadSql() {
   const session = forgeSession(db, viewer);
   const proto = Object.getPrototypeOf(env.FORUM_DB.prepare("SELECT 1"));
   const original = proto.execute;
-  const captured = [];
+  const captured: { sql: string; params: SQLInputValue[] }[] = [];
   proto.execute = function capture() {
     if (/FROM dm_threads/i.test(this.sql) && /user_b = \?/.test(this.sql) && /\bOR\b/.test(this.sql)) {
       captured.push({ sql: this.sql, params: this.params });
@@ -75,14 +75,14 @@ test("dm_threads gains an index led by user_b", () => {
   const row = db.prepare("SELECT tbl_name, sql FROM sqlite_master WHERE type = 'index' AND name = ?").get(INDEX_NAME);
   assert.ok(row, INDEX_NAME + " exists after migrations");
   assert.equal(row.tbl_name, "dm_threads");
-  assert.match(row.sql, /ON dm_threads\(user_b\)/);
+  assert.match(String(row.sql), /ON dm_threads\(user_b\)/);
 });
 
 test("chat-poll unread sum and DM thread list search dm_threads instead of scanning it", async () => {
   const { db, captured } = await captureDmThreadSql();
   assert.ok(captured.length >= 2, "captured the unread sum and the thread list");
   for (const { sql, params } of captured) {
-    const plan = db.prepare("EXPLAIN QUERY PLAN " + sql).all(...params).map((row) => row.detail);
+    const plan = db.prepare("EXPLAIN QUERY PLAN " + sql).all(...params).map((row) => String(row.detail));
     assert.ok(!plan.some((detail) => /^SCAN (t|dm_threads)\b/.test(detail)), "no full scan: " + plan.join(" | "));
     assert.ok(plan.some((detail) => detail.includes("USING INDEX " + INDEX_NAME)), "user_b arm uses the index: " + plan.join(" | "));
   }

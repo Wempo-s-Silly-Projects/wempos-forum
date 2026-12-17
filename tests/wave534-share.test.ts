@@ -31,12 +31,12 @@ import { readFileSync } from "node:fs";
 import {
   MASTODON_STORAGE_KEY, canShare, clearAllShare, createShareButton, normalizeMastodonHost,
   shareTargets, shareTitle,
-} from "../public/js/share.js";
+} from "#client/share.js";
 import {
   INVITE_REF_KEY, claimPendingInvite, clearAllInvite, createInvitePanel, inviteLink,
   inviteRefFromSearch, rememberInviteRef,
-} from "../public/js/invite.js";
-import { routeForPath } from "../public/js/router.js";
+} from "#client/invite.js";
+import { routeForPath } from "#client/router.js";
 import { makeFakeDocument, findByClass } from "./helpers/fake-dom.ts";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");

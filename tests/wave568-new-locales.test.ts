@@ -27,7 +27,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import { DEFAULT_LOCALE, LOCALES, createTranslator, detectLocale, localeDir } from "../public/js/i18n.js";
+import { DEFAULT_LOCALE, LOCALES, createTranslator, detectLocale, localeDir } from "#client/i18n.js";
 
 const LOCALE_DIR = new URL("../public/locales/", import.meta.url);
 const PLACEHOLDER = /\{(\w+)\}/g;

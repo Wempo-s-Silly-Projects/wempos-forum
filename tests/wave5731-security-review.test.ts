@@ -36,8 +36,8 @@ import { call } from "./helpers/seed.ts";
 import { FakeNode } from "./helpers/fake-dom.ts";
 import { json, secureResponse, securityHeaders } from "../api/core/http.ts";
 import { VENDOR_CDN_SOURCE, VENDOR_IMPORT_MAP_HASH } from "../constants.ts";
-import { LOCALES, detectLocale, localeDir } from "../public/js/i18n.js";
-import { resolveTheme, THEME_FOLLOW_OS, THEME_STORAGE_KEY } from "../public/js/theme.js";
+import { LOCALES, detectLocale, localeDir } from "#client/i18n.js";
+import { resolveTheme, THEME_FOLLOW_OS, THEME_STORAGE_KEY } from "#client/theme.js";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const NEW_CODES = ["an", "hy", "as", "av", "ay", "bm", "ba", "be", "bi", "bs", "br", "my", "ch", "ce", "ny", "cv"];

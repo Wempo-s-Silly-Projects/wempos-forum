@@ -25,7 +25,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { FakeNode, FakeText } from "./helpers/fake-dom.ts";
-import { selectedQuoteText } from "../public/js/quote-selection.js";
+import { selectedQuoteText } from "#client/quote-selection.js";
 
 const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const MASK = "▒▒▒";

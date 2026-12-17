@@ -29,8 +29,8 @@ import { makeEnv, makeLimiters } from "./helpers/d1.ts";
 import { call, forgeSession, now, seedPost, seedUser } from "./helpers/seed.ts";
 import { FakeNode, makeFakeDocument, findByClass } from "./helpers/fake-dom.ts";
 import { EXPORT_SECTION_CAPS } from "../constants.ts";
-import { createDataExportPanel, downloadMyData, EXPORT_FILE_NAME } from "../public/js/data-export.js";
-import { addSectionAnchors, filterSettingsPanels, createSettingsFilter } from "../public/js/settings-tools.js";
+import { createDataExportPanel, downloadMyData, EXPORT_FILE_NAME } from "#client/data-export.js";
+import { addSectionAnchors, filterSettingsPanels, createSettingsFilter } from "#client/settings-tools.js";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const fakeDocument = makeFakeDocument();

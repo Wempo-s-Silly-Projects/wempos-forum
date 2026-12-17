@@ -25,9 +25,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { toSentenceCase, isShouting } from "../public/js/caps-guard.js";
-import { replyMatches } from "../public/js/reply-filter.js";
-import { APPEARANCE_KEYS, resetAppearance } from "../public/js/appearance-reset.js";
+import { toSentenceCase, isShouting } from "#client/caps-guard.js";
+import { replyMatches } from "#client/reply-filter.js";
+import { APPEARANCE_KEYS, resetAppearance } from "#client/appearance-reset.js";
 import { makeFakeDocument } from "./helpers/fake-dom.ts";
 
 const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");

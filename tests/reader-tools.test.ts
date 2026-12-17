@@ -25,10 +25,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { COPIED_STATUS_MS, createCopyLinkButton, postPermalink } from "../public/js/copy-link.js";
+import { COPIED_STATUS_MS, createCopyLinkButton, postPermalink } from "#client/copy-link.js";
 import {
   TEXT_SIZES, TEXT_SIZE_STORAGE_KEY, applyTextSize, createTextSizePicker, normalizeTextSize, readTextSize,
-} from "../public/js/text-size.js";
+} from "#client/text-size.js";
 
 import { makeFakeDocument, findByClass } from "./helpers/fake-dom.ts";
 

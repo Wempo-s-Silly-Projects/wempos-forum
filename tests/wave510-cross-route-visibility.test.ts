@@ -1121,11 +1121,11 @@ globalThis.document ??= {
 };
 globalThis.location ??= { origin: "https://wempos-forum.com", pathname: "/", search: "" };
 globalThis.window ??= { location: globalThis.location };
-const { createPostCard } = await import("../public/js/render.js");
-const { organizeThreadActions } = await import("../public/js/thread-actions.js");
-const { navItemsFor, navRoleOf } = await import("../public/js/nav-items.js");
-const { renderAccountNavigation } = await import("../public/js/routes/account-nav.js");
-const { SETTINGS_GROUPS, createSettingsSignIn } = await import("../public/js/settings-groups.js");
+const { createPostCard } = await import("#client/render.js");
+const { organizeThreadActions } = await import("#client/thread-actions.js");
+const { navItemsFor, navRoleOf } = await import("#client/nav-items.js");
+const { renderAccountNavigation } = await import("#client/routes/account-nav.js");
+const { SETTINGS_GROUPS, createSettingsSignIn } = await import("#client/settings-groups.js");
 
 const CLIENT_STAFF_ACTIONS = Object.freeze([
   "thread-pin", "thread-unpin", "thread-lock", "thread-unlock", "suggestion-status",

@@ -25,7 +25,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   TOP_REPLY_MIN_LIKES, summarizeThread,
-} from "../public/js/thread-glance.js";
+} from "#client/thread-glance.js";
 
 const post = (id, user, body, likeCount = 0) => ({ id, author: { username: user }, body, likeCount });
 

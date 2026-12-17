@@ -23,7 +23,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import { maskSpoilers, parseInline, revealSpoiler } from "../public/js/markdown.js";
+import { maskSpoilers, parseInline, revealSpoiler } from "#client/markdown.js";
 
 import { makeFakeDocument } from "./helpers/fake-dom.ts";
 

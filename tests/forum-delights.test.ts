@@ -27,7 +27,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   isThreadStarterReply, markThreadStarterReplies, threadStarterId,
-} from "../public/js/thread-starter.js";
+} from "#client/thread-starter.js";
 
 import { FakeNode, makeFakeDocument, findByClass, countByClass } from "./helpers/fake-dom.ts";
 

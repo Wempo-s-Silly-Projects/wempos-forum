@@ -26,11 +26,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { openLightbox, stepIndex, stripThumbs } from "../public/js/lightbox.js";
+import { openLightbox, stepIndex, stripThumbs } from "#client/lightbox.js";
 import {
   MAX_RECENT_GALLERY, RECENTS_STORAGE_KEY, arrangeGallery, clearAllRecents,
   readRecents, recentsKey, rememberRecents, writeRecents,
-} from "../public/js/gallery-picks.js";
+} from "#client/gallery-picks.js";
 import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");

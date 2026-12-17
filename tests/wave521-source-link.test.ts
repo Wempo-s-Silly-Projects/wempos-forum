@@ -31,7 +31,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import worker from "../worker.ts";
 import { makeEnv } from "./helpers/d1.ts";
 import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
-import { DEFAULT_SOURCE_URL, paintSourceLink, readSourceUrl, safeSourceUrl } from "../public/js/source-link.js";
+import { DEFAULT_SOURCE_URL, paintSourceLink, readSourceUrl, safeSourceUrl } from "#client/source-link.js";
 import { DEFAULT_SOURCE_REPO, sourceUrl } from "../api/core/source-url.ts";
 
 const REPO = "https://github.com/Wempo-s-Silly-Projects/wempos-forum";

@@ -43,9 +43,9 @@ globalThis.document = {
 globalThis.location = { origin: "https://wempos-forum.com", pathname: "/", search: "" };
 globalThis.window = { location: globalThis.location };
 
-const { renderAccountNavigation } = await import("../public/js/routes/account-nav.js");
-const { NAV_ITEMS, HEADER_ITEM_LIMIT, MOBILE_BAR_LIMIT, navItemsFor } = await import("../public/js/nav-items.js");
-const { FORUM_SIGN_IN_PATH } = await import("../public/js/sso.js");
+const { renderAccountNavigation } = await import("#client/routes/account-nav.js");
+const { NAV_ITEMS, HEADER_ITEM_LIMIT, MOBILE_BAR_LIMIT, navItemsFor } = await import("#client/nav-items.js");
+const { FORUM_SIGN_IN_PATH } = await import("#client/sso.js");
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const en = JSON.parse(read("public/locales/en.json"));

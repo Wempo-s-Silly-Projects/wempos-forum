@@ -60,9 +60,9 @@ globalThis.document = {
 globalThis.location = { origin: "https://wempos-forum.com", pathname: "/", search: "" };
 globalThis.window = { location: globalThis.location };
 
-const { renderAccountNavigation } = await import("../public/js/routes/account-nav.js");
-const { LOCALES } = await import("../public/js/i18n.js");
-const { createSettingsSignIn } = await import("../public/js/settings-groups.js");
+const { renderAccountNavigation } = await import("#client/routes/account-nav.js");
+const { LOCALES } = await import("#client/i18n.js");
+const { createSettingsSignIn } = await import("#client/settings-groups.js");
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const GUEST = null;

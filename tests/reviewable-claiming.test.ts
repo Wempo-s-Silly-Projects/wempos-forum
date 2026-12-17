@@ -27,7 +27,7 @@ import assert from "node:assert/strict";
 import { makeEnv } from "./helpers/d1.ts";
 import { call, forgeSession, now, seedPost, seedUser } from "./helpers/seed.ts";
 import { makeFakeDocument } from "./helpers/fake-dom.ts";
-import { createClaimControl } from "../public/js/desk/staff-tools.js";
+import { createClaimControl } from "#client/desk/staff-tools.js";
 
 async function world(mode) {
   const env = makeEnv({ CAPTCHA: "off" });

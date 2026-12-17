@@ -31,14 +31,14 @@ import { readFileSync } from "node:fs";
 import { buildGraph, moduleEntries, modulePreloads } from "../scripts/import-graph.ts";
 import {
   ACTION_OWNERS, FORM_OWNERS, ROUTE_MODULE_LOADERS, ROUTE_OWNERS, lazyHandler, loadRouteModule,
-} from "../public/js/route-modules.js";
-import * as funGate from "../public/js/fun-gate.js";
-import { FUN_STORAGE_KEY, FUN_KEYS } from "../public/js/fun/settings.js";
+} from "#client/route-modules.js";
+import * as funGate from "#client/fun-gate.js";
+import { FUN_STORAGE_KEY, FUN_KEYS } from "#client/fun/settings.js";
 import {
   CHAT_WIDGET_FALLBACK_DELAY_MS, CHAT_WIDGET_IDLE_TIMEOUT_MS, loadChatWidget, scheduleChatWidget,
-} from "../public/js/chat-widget-loader.js";
-import { attachMentionPicker } from "../public/js/mention-lazy.js";
-import { embedParagraph } from "../public/js/embeds/lazy.js";
+} from "#client/chat-widget-loader.js";
+import { attachMentionPicker } from "#client/mention-lazy.js";
+import { embedParagraph } from "#client/embeds/lazy.js";
 import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
 
 const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");

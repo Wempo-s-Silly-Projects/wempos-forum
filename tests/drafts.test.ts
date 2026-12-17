@@ -25,7 +25,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   DRAFT_MAX_AGE_MS, clearAllDrafts, clearDraft, clearFormDraft, draftKey, loadDraft, saveDraft,
-} from "../public/js/drafts.js";
+} from "#client/drafts.js";
 
 const memoryStorage = () => {
   const data = new Map();

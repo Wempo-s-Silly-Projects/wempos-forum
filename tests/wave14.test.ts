@@ -28,7 +28,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { makeEnv } from "./helpers/d1.ts";
 import { call, forgeSession, now, seedBan, seedPost, seedUser } from "./helpers/seed.ts";
-import { createShowcaseGallery } from "../public/js/traditions.js";
+import { createShowcaseGallery } from "#client/traditions.js";
 import { findByClass, countByClass, makeFakeDocument } from "./helpers/fake-dom.ts";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");

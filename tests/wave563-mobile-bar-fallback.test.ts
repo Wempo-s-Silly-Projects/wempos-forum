@@ -27,7 +27,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { NAV_ITEMS } from "../public/js/nav-items.js";
+import { NAV_ITEMS } from "#client/nav-items.js";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const html = read("public/index.html");

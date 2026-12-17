@@ -38,12 +38,12 @@ globalThis.document = {
 globalThis.location = { origin: "https://wempos-forum.com", pathname: "/", search: "" };
 globalThis.window = { location: globalThis.location };
 
-const { routeForPath } = await import("../public/js/router.js");
+const { routeForPath } = await import("#client/router.js");
 const {
   SETTINGS_PATH, SETTINGS_GROUPS, settingsGroupFor, settingsTabPath, buildSettingsHub,
   createSettingsTabs, createSettingsSignIn, createSettingsLinkPanel, groupedSettingsPanels,
-} = await import("../public/js/settings-groups.js");
-const { renderAccountNavigation } = await import("../public/js/routes/account-nav.js");
+} = await import("#client/settings-groups.js");
+const { renderAccountNavigation } = await import("#client/routes/account-nav.js");
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const doc = makeFakeDocument();

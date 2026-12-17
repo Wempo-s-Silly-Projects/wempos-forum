@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 5.22 fuzz lane: fast-check (fixed seed, bounded runs) throws junk
 // bodies and query strings at the JSON body reader and at real handlers
 // through the test harness. Properties: never an unhandled throw, never a
@@ -28,6 +27,7 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import fc from "fast-check";
 import { HttpError, MAX_JSON_BYTES, readJson } from "../api/core/http.ts";
+import type { DatabaseSync } from "node:sqlite";
 import { makeEnv } from "./helpers/d1.ts";
 import { call, forgeSession, now, seedPost, seedUser, sha256 } from "./helpers/seed.ts";
 
@@ -36,7 +36,7 @@ const DAY = 86400;
 
 // A signed-out visitor's session (user_id NULL): what the boot GET mints, and
 // what login/register's requireCsrf demands.
-function forgeGuestSession(sqlite) {
+function forgeGuestSession(sqlite: DatabaseSync) {
   const token = randomBytes(33).toString("base64url");
   const csrf = randomBytes(24).toString("base64url");
   sqlite.prepare("INSERT INTO sessions (token_hash, user_id, csrf_token, created_at, expires_at) VALUES (?, NULL, ?, ?, ?)")
@@ -68,14 +68,14 @@ const contentTypeish = fc.oneof(
   fc.string({ maxLength: 40 }),
 );
 
-function bodyRequest(bytes, contentType, declaredLength) {
+function bodyRequest(bytes: BodyInit | null, contentType?: string, declaredLength?: number) {
   const headers = new Headers();
   if (contentType) headers.set("Content-Type", contentType);
   if (declaredLength !== undefined) headers.set("Content-Length", String(declaredLength));
   return new Request("https://wempos-forum.com/api/x", { method: "POST", headers, body: bytes });
 }
 
-async function assertNo500(response, allowed, label) {
+async function assertNo500(response: Response, allowed: readonly number[], label: string) {
   const text = await response.text();
   assert.notEqual(response.status, 500, label + " → 500: " + text);
   assert.ok(allowed.includes(response.status), label + " → unexpected " + response.status + ": " + text);

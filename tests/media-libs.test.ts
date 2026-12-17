@@ -27,9 +27,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { t } from "../public/js/i18n.js";
-import { carriesLocation, isAnimatedImage, prepareImageUpload } from "../public/js/upload-prep.js";
-import { vendorLicense } from "../public/js/vendor-cdn.js";
+import { t } from "#client/i18n.js";
+import { carriesLocation, isAnimatedImage, prepareImageUpload } from "#client/upload-prep.js";
+import { vendorLicense } from "#client/vendor-cdn.js";
 
 const ROOT = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, ROOT), "utf8");
@@ -206,8 +206,8 @@ test("exifr: lite build vendored verbatim, imported lazily, pinned MIT", () => {
 // ------------------------------------------------------------ screenfull
 
 const { FakeNode, makeFakeDocument } = await import("./helpers/fake-dom.ts");
-const { attachFullscreenToggle } = await import("../public/js/lightbox.js");
-const { openLightbox } = await import("../public/js/lightbox.js");
+const { attachFullscreenToggle } = await import("#client/lightbox.js");
+const { openLightbox } = await import("#client/lightbox.js");
 
 const fakeScreenfull = ({ enabled = true, refuse = false } = {}) => {
   const handlers = [];

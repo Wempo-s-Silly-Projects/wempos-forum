@@ -27,8 +27,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { FakeNode, makeFakeDocument, findByClass } from "./helpers/fake-dom.ts";
-import { DRAFT_PREFIX, attachDraftAutosave, draftKey, loadDraft, loadDraftEntry, saveDraft } from "../public/js/drafts.js";
-import { createDraftNotice } from "../public/js/draft-notice.js";
+import { DRAFT_PREFIX, attachDraftAutosave, draftKey, loadDraft, loadDraftEntry, saveDraft } from "#client/drafts.js";
+import { createDraftNotice } from "#client/draft-notice.js";
 
 const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const NEW_KEYS = ["drafts.restored", "drafts.discard", "drafts.discardConfirm"];

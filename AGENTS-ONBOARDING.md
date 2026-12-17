@@ -97,7 +97,8 @@ Helpers in `tests/helpers/`:
   session), `makeRequest` and `call(env, path, options)` to drive the real
   worker handlers.
 - `fake-dom.ts` — a small DOM for testing `public/js` modules without a
-  browser.
+  browser. Import those modules as `#client/<name>.js`: it runs the shipped
+  `public/js` file and types it from `src/client` (docs/typescript.md).
 - `timing.ts`, `markdown-fuzz.ts`, `string-literals.ts` — timing pins,
   fuzz inputs, and the literal scanner used by the i18n tests.
 

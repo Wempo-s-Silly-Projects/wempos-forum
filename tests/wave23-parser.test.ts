@@ -18,14 +18,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 2026-11-21-23 F1: an independent property check of the v4.24 inline
 // parser (forward-cached finders). Seeded adversarial bodies — nested and
 // overlapping markers, unterminated runs, links of every scheme, mentions,
 // surrogates/RTL marks, capped 4750-char posts — must keep four properties.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { maskSpoilers, parseBlocks, parseInline } from "../public/js/markdown.js";
+import { maskSpoilers, parseBlocks, parseInline } from "#client/markdown.js";
 import { makeFakeDocument } from "./helpers/fake-dom.ts";
 import {
   BODY_CAP, PATHOLOGICAL_UNITS, checkConservation, generateBody, inlineRunsOf, makeRng,
@@ -43,7 +42,7 @@ const bodies = [
   ...Array.from({ length: BODY_COUNT }, () => generateBody(rng)),
   ...PATHOLOGICAL_UNITS.map(pathologicalBody),
 ];
-const runsOf = (body) => [body, ...inlineRunsOf(parseBlocks(body))];
+const runsOf = (body: string) => [body, ...inlineRunsOf(parseBlocks(body))];
 
 test("the generator reaches capped bodies and spoilers", () => {
   assert.ok(bodies.filter((body) => body.length === BODY_CAP).length > 100);
@@ -71,11 +70,11 @@ test("maskSpoilers never shows a character the post page renders inside a spoile
 });
 
 test("parse and mask grow linearly on every pathological unit", () => {
-  const parse = (body) => parseInline(doc, body);
+  const parse = (body: string) => parseInline(doc, body);
   for (const unit of PATHOLOGICAL_UNITS) {
     const small = pathologicalBody(unit, Math.floor(BODY_CAP / GROWTH_FACTOR));
     const large = pathologicalBody(unit);
-    for (const [name, fn] of [["parseInline", parse], ["maskSpoilers", maskSpoilers]]) {
+    for (const [name, fn] of [["parseInline", parse], ["maskSpoilers", maskSpoilers]] as [string, (input: string) => unknown][]) {
       const { ratio } = growthRatio(fn, small, large);
       assert.ok(ratio < LINEAR_GROWTH_CEILING, `${name} on ${JSON.stringify(unit)}: 4x input cost ${ratio.toFixed(1)}x`);
     }
@@ -85,7 +84,7 @@ test("parse and mask grow linearly on every pathological unit", () => {
 test("parse and mask stay under 5 ms on every capped body", () => {
   // Best of N, stopping once a run is under budget: the budget still has to
   // be met by a real run, but one preempted run can no longer fail the pin.
-  const best = (work) => bestOf(work, TIMING_TRIES, TIME_BUDGET_MS);
+  const best = (work: () => void) => bestOf(work, TIMING_TRIES, TIME_BUDGET_MS);
   const capped = bodies.filter((body) => body.length === BODY_CAP);
   for (const body of capped.slice(0, 50)) parseInline(doc, body); // warm the JIT
   let worst = 0;

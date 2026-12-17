@@ -28,10 +28,10 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import {
   GRAPHVIZ_MAX_ITEMS, dotToMermaid, isGraphvizFence, mermaidLabel, parseDot, tokenize,
-} from "../public/js/graphviz.js";
-import { MERMAID_CONFIG, MERMAID_SRC } from "../public/js/rich-blocks.js";
-import { renderBodyBlocks } from "../public/js/render.js";
-import { vendorUrl } from "../public/js/vendor-cdn.js";
+} from "#client/graphviz.js";
+import { MERMAID_CONFIG, MERMAID_SRC } from "#client/rich-blocks.js";
+import { renderBodyBlocks } from "#client/render.js";
+import { vendorUrl } from "#client/vendor-cdn.js";
 import { FakeNode, findByClass, makeFakeDocument } from "./helpers/fake-dom.ts";
 
 const ROOT = new URL("../", import.meta.url);

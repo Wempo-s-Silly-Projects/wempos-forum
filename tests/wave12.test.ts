@@ -25,9 +25,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { PINS_STORAGE_KEY, pinsKey, readPins, writePins } from "../public/js/chat-pins.js";
-import { postKeyStep } from "../public/js/post-keys.js";
-import { createFirstPostJump, LATEST_JUMP_MIN_REPLIES } from "../public/js/latest-reply.js";
+import { PINS_STORAGE_KEY, pinsKey, readPins, writePins } from "#client/chat-pins.js";
+import { postKeyStep } from "#client/post-keys.js";
+import { createFirstPostJump, LATEST_JUMP_MIN_REPLIES } from "#client/latest-reply.js";
 import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");

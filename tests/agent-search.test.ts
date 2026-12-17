@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Cloudflare Search for Agents hint (2026-12-16): with AGENT_SEARCH="on" the
 // Worker-made markdown pages and llms.txt point agents at /.well-known/search,
 // the same front matter Cloudflare's own Markdown for Agents adds. Off by
@@ -28,6 +27,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { makeEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedPost, seedUser } from "./helpers/seed.ts";
+import type { RequestOptions } from "./helpers/seed.ts";
 
 const ORIGIN = "https://wempos-forum.com";
 const MD = { headers: { Accept: "text/markdown" } };
@@ -57,7 +57,7 @@ test("agent search hint is off unless AGENT_SEARCH is exactly \"on\"", async () 
 test("AGENT_SEARCH=on puts the front matter on home, board and post markdown", async () => {
   const { env, postId } = await seeded({ AGENT_SEARCH: "on" });
   const boardRow = env.__sqlite.prepare("SELECT board FROM posts WHERE id = ?").get(postId);
-  for (const path of ["/", "/c/" + boardRow.board, "/posts/" + postId]) {
+  for (const path of ["/", "/c/" + boardRow?.board, "/posts/" + postId]) {
     const response = await call(env, path, MD);
     assert.equal(response.status, 200, path);
     const body = await response.text();
@@ -89,7 +89,7 @@ test("login_required still refuses guests the hinted pages", async () => {
   const session = forgeSession(env.__sqlite, ownerId);
   const saved = await call(env, "/api/admin/settings", { method: "PUT", session, body: { key: "login_required", value: true } });
   assert.equal(saved.status, 200);
-  for (const [path, options] of [["/", MD], ["/posts/" + postId, MD], ["/llms.txt", {}]]) {
+  for (const [path, options] of [["/", MD], ["/posts/" + postId, MD], ["/llms.txt", {}]] as [string, RequestOptions][]) {
     const response = await call(env, path, options);
     assert.notEqual(response.status, 200, path);
     assert.ok(!(await response.text()).includes("/.well-known/search"), path);

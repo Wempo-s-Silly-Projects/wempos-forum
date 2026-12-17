@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 5.6 F4: J/K post navigation must step over replies the page is not
 // showing — top-level replies the wave 5.5 reply filter set aside
 // ([data-filtered-out], display:none in styles.css) and cards inside a
@@ -27,9 +26,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { FakeNode } from "./helpers/fake-dom.ts";
-import { bindPostKeys } from "../public/js/post-keys.js";
+import { bindPostKeys } from "#client/post-keys.js";
 
-const card = (id) => {
+const card = (id: number) => {
   const node = new FakeNode("article");
   node.className = "post-card";
   node.dataset.postId = String(id);
@@ -57,16 +56,17 @@ const arrangeThread = () => {
   collapsed.append(s1);
   list.append(r1, r2, filteredGroup, r3, collapsed, r4);
   main.append(root, list);
-  bindPostKeys(main, [root, list]);
+  // The fake nodes stand in for the DOM nodes bindPostKeys types.
+  bindPostKeys(main, [root, list] as unknown as EventTarget[]);
   return { root, list, r1, r2, f1, r3, s1, r4 };
 };
 
-const press = (container, from, key) => {
+const press = (container: FakeNode, from: FakeNode, key: string) => {
   let prevented = false;
   container.dispatch("keydown", { key, target: from, preventDefault() { prevented = true; } });
   return prevented;
 };
-const focused = (cards) => cards.filter((node) => node.ownerFocused);
+const focused = (cards: readonly FakeNode[]) => cards.filter((node) => node.ownerFocused);
 
 test("J skips filtered-out replies and their sub-reply group", () => {
   const { list, r1, r2, f1, r3 } = arrangeThread();

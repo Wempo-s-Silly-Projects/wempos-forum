@@ -31,7 +31,7 @@ import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import worker, { AnubisRuntime } from "../worker.ts";
 import { ANUBIS_API_CHALLENGE_ERROR, ANUBIS_CHECK_PATH, anubisEnv, anubisRequestParts } from "../api/core/anubis.ts";
-import { CAPTCHA_REQUIRED_ERROR, shouldReloadForCAPTCHA } from "../public/js/api.js";
+import { CAPTCHA_REQUIRED_ERROR, shouldReloadForCAPTCHA } from "#client/api.js";
 import { makeEnv } from "./helpers/d1.ts";
 import { forgeSession, makeRequest, seedUser } from "./helpers/seed.ts";
 

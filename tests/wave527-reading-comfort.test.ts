@@ -31,18 +31,18 @@ import {
   LINE_SPACINGS, LINE_SPACING_STORAGE_KEY, LINK_UNDERLINE_STORAGE_KEY,
   applyLineSpacing, applyLinkUnderline, createLineSpacingPicker, createLinkUnderlineToggle,
   normalizeLineSpacing, readLineSpacing, readLinkUnderline,
-} from "../public/js/reading-comfort.js";
+} from "#client/reading-comfort.js";
 import {
   CONTRAST_MODES, CONTRAST_STORAGE_KEY, HIGH_CONTRAST_CLASS, applyContrast, createContrastPicker,
   isHighContrast, normalizeContrast, prefersMoreContrast, readContrast,
-} from "../public/js/high-contrast.js";
-import { TEXT_SIZE_STORAGE_KEY } from "../public/js/text-size.js";
-import { clearAllCatchUp } from "../public/js/catch-up.js";
-import { clearAllPins } from "../public/js/chat-pins.js";
-import { clearAllMutes } from "../public/js/chat-mutes.js";
-import { clearAllDrafts } from "../public/js/drafts.js";
-import { clearAllRecents } from "../public/js/gallery-picks.js";
-import { clearAllNewcomer } from "../public/js/newcomer.js";
+} from "#client/high-contrast.js";
+import { TEXT_SIZE_STORAGE_KEY } from "#client/text-size.js";
+import { clearAllCatchUp } from "#client/catch-up.js";
+import { clearAllPins } from "#client/chat-pins.js";
+import { clearAllMutes } from "#client/chat-mutes.js";
+import { clearAllDrafts } from "#client/drafts.js";
+import { clearAllRecents } from "#client/gallery-picks.js";
+import { clearAllNewcomer } from "#client/newcomer.js";
 import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");

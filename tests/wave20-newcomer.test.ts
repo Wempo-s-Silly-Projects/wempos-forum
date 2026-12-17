@@ -29,7 +29,7 @@ import {
   NEWCOMER_STORAGE_KEY, NEWCOMER_WINDOW_MS, TIPS_CARD, WELCOME_CARD,
   clearAllNewcomer, dismissCard, isNewAccount, newcomerKey, pendingCards,
   readDismissed, renderNewcomerCards,
-} from "../public/js/newcomer.js";
+} from "#client/newcomer.js";
 import { makeFakeDocument, FakeNode } from "./helpers/fake-dom.ts";
 import { makeEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedUser } from "./helpers/seed.ts";

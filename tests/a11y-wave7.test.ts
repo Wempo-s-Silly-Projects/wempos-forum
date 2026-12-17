@@ -27,8 +27,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   focusSelector, jumpToNode, prefersReducedMotion, restoreFocus,
-} from "../public/js/focus-utils.js";
-import { createCopyLinkButton } from "../public/js/copy-link.js";
+} from "#client/focus-utils.js";
+import { createCopyLinkButton } from "#client/copy-link.js";
 
 import { FakeNode, makeFakeDocument, findByClass } from "./helpers/fake-dom.ts";
 

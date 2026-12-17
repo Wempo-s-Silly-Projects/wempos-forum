@@ -35,11 +35,11 @@ import {
   decorateSavedCards,
   folderItemsPath,
   normalizeFolderName,
-} from "../public/js/bookmark-folders.js";
-import { createFollowButton, createFollowingList, followPath, setFollowState } from "../public/js/follows.js";
-import { notificationItemView } from "../public/js/notifications.js";
-import { routeForPath } from "../public/js/router.js";
-import { t } from "../public/js/i18n.js";
+} from "#client/bookmark-folders.js";
+import { createFollowButton, createFollowingList, followPath, setFollowState } from "#client/follows.js";
+import { notificationItemView } from "#client/notifications.js";
+import { routeForPath } from "#client/router.js";
+import { t } from "#client/i18n.js";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const doc = makeFakeDocument();

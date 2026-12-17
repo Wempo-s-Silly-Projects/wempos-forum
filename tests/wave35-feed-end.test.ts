@@ -28,8 +28,8 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { makeFakeDocument, findByClass } from "./helpers/fake-dom.ts";
 import { FEED_PAGE_SIZE } from "../constants.ts";
-import { t } from "../public/js/i18n.js";
-import { FEED_END_PAGE_SIZE, createFeedEnd, reachedFeedEnd } from "../public/js/feed-end.js";
+import { t } from "#client/i18n.js";
+import { FEED_END_PAGE_SIZE, createFeedEnd, reachedFeedEnd } from "#client/feed-end.js";
 
 const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const NEW_KEYS = ["feed.endOfFeed", "feed.backToTop"];

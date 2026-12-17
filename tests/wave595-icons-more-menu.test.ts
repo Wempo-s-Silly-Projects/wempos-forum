@@ -30,12 +30,12 @@ import { makeFakeDocument } from "./helpers/fake-dom.ts";
 globalThis.speechSynthesis ??= { speak() {}, cancel() {}, getVoices: () => [] };
 globalThis.SpeechSynthesisUtterance ??= function Utterance() {};
 
-const { createPostCard, appendPostList, createSubReplyContainer } = await import("../public/js/render.js");
-const { VENDOR_ICON_NAMES, vendorIcon } = await import("../public/js/icons.js");
-const { organizePostActions, MOVED_ACTION_LABEL } = await import("../public/js/post-more.js");
-const { createComposerToolbar } = await import("../public/js/composer-toolbar.js");
-const { FORMAT_KINDS } = await import("../public/js/composer-format.js");
-const { t } = await import("../public/js/i18n.js");
+const { createPostCard, appendPostList, createSubReplyContainer } = await import("#client/render.js");
+const { VENDOR_ICON_NAMES, vendorIcon } = await import("#client/icons.js");
+const { organizePostActions, MOVED_ACTION_LABEL } = await import("#client/post-more.js");
+const { createComposerToolbar } = await import("#client/composer-toolbar.js");
+const { FORMAT_KINDS } = await import("#client/composer-format.js");
+const { t } = await import("#client/i18n.js");
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const doc = makeFakeDocument();

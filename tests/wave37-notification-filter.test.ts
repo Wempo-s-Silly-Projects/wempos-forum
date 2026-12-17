@@ -25,8 +25,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { FakeNode, makeFakeDocument, findByClass } from "./helpers/fake-dom.ts";
-import { t } from "../public/js/i18n.js";
-import { applyUnreadOnly, createUnreadOnlyToggle } from "../public/js/notification-filter.js";
+import { t } from "#client/i18n.js";
+import { applyUnreadOnly, createUnreadOnlyToggle } from "#client/notification-filter.js";
 
 const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const NEW_KEYS = ["bell.unreadOnly", "bell.noUnread"];

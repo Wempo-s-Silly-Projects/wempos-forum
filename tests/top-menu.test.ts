@@ -27,8 +27,8 @@ import assert from "node:assert/strict";
 import { makeEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedUser } from "./helpers/seed.ts";
 import { makeFakeDocument } from "./helpers/fake-dom.ts";
-import { cleanTopMenu, homepageView, topMenuItems } from "../public/js/top-menu.js";
-import { createFeedViews, effectiveFeedView, topMenuFor } from "../public/js/feed-views.js";
+import { cleanTopMenu, homepageView, topMenuItems } from "#client/top-menu.js";
+import { createFeedViews, effectiveFeedView, topMenuFor } from "#client/feed-views.js";
 
 const DISCOURSE_DEFAULT = "latest|new|unread|hot|categories";
 

@@ -28,10 +28,10 @@ import { readFileSync } from "node:fs";
 import {
   MAX_MUTED_CHATS, MUTES_STORAGE_KEY, clearAllMutes, isMuted, mutesKey, readMutes, toggleMute,
   unmutedUnreadTotal, writeMutes,
-} from "../public/js/chat-mutes.js";
-import { buildGroupRename } from "../public/js/dm-extras.js";
+} from "#client/chat-mutes.js";
+import { buildGroupRename } from "#client/dm-extras.js";
 import { DM_GROUP_NAME_MAX_CHARS } from "../constants.ts";
-import { t, LOCALES } from "../public/js/i18n.js";
+import { t, LOCALES } from "#client/i18n.js";
 import { findByClass, makeFakeDocument } from "./helpers/fake-dom.ts";
 
 const memoryStorage = () => {

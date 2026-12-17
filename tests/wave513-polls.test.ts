@@ -27,9 +27,9 @@ import { readFileSync } from "node:fs";
 import { makeEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedBan, seedPost, seedUser } from "./helpers/seed.ts";
 import { makeFakeDocument, countByClass } from "./helpers/fake-dom.ts";
-import { renderPollBlock } from "../public/js/polls.js";
-import { createReportQueue } from "../public/js/desk/reports.js";
-import { t } from "../public/js/i18n.js";
+import { renderPollBlock } from "#client/polls.js";
+import { createReportQueue } from "#client/desk/reports.js";
+import { t } from "#client/i18n.js";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const fakeDocument = makeFakeDocument();

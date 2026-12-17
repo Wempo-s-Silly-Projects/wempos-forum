@@ -32,7 +32,7 @@ import { call, forgeSession, seedPost, seedUser } from "./helpers/seed.ts";
 import { POST_SELECT } from "../api/core/shapers.ts";
 import { effectivePinnedSql, withEffectivePin } from "../api/core/pin-options.ts";
 import { cleanPinUntil } from "../api/pin-options.ts";
-import { pinUntilSeconds } from "../public/js/pin-options.js";
+import { pinUntilSeconds } from "#client/pin-options.js";
 
 let counter = 0;
 async function person(env, role = "member") {

@@ -28,8 +28,8 @@ import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
 import vm from "node:vm";
 import { FAMILIES, FORUM_FONT_STACK, parseRanges } from "../scripts/forum-font/data.ts";
-import { FONT_STORAGE_KEY, createFontPicker, readFont } from "../public/js/reading-comfort.js";
-import { APPEARANCE_DEFAULTS, resetAppearance } from "../public/js/appearance-reset.js";
+import { FONT_STORAGE_KEY, createFontPicker, readFont } from "#client/reading-comfort.js";
+import { APPEARANCE_DEFAULTS, resetAppearance } from "#client/appearance-reset.js";
 import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
 
 const dir = new URL("../public/fonts/forum/", import.meta.url);

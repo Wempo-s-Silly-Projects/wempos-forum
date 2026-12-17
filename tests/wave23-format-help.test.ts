@@ -25,10 +25,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { FORMAT_ROWS, createFormatHelp } from "../public/js/forms.js";
-import { createTextarea } from "../public/js/forms.js";
-import { parseBlocks, parseInline } from "../public/js/markdown.js";
-import { t, LOCALES } from "../public/js/i18n.js";
+import { FORMAT_ROWS, createFormatHelp } from "#client/forms.js";
+import { createTextarea } from "#client/forms.js";
+import { parseBlocks, parseInline } from "#client/markdown.js";
+import { t, LOCALES } from "#client/i18n.js";
 import { makeFakeDocument } from "./helpers/fake-dom.ts";
 
 const doc = makeFakeDocument();

@@ -25,9 +25,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { copyText, createCopyCodeButton } from "../public/js/copy-code.js";
-import { renderBodyBlocks } from "../public/js/render.js";
-import { t } from "../public/js/i18n.js";
+import { copyText, createCopyCodeButton } from "#client/copy-code.js";
+import { renderBodyBlocks } from "#client/render.js";
+import { t } from "#client/i18n.js";
 import { makeFakeDocument, findByClass } from "./helpers/fake-dom.ts";
 
 const fakeDocument = makeFakeDocument();

@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Dec 2026: the "Hide strong language" reader setting is gone and its whole
 // bad-words-next list (nine languages) sits in the server word filter for
 // everyone. Built-in entries mask with "#" like the owner's own entries, match
@@ -28,10 +27,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { applyWordFilter } from "../api/filter.ts";
 import { BUILTIN_FILTER_WORDS, deskFilterWords, filterWords } from "../api/filterstore.ts";
-import { makeEnv } from "./helpers/d1.ts";
+import { asEnv, makeEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedUser } from "./helpers/seed.ts";
 
-const mask = (text, env = {}) => applyWordFilter(text, filterWords(env));
+const mask = (text: string, env: Readonly<Record<string, unknown>> = {}) => applyWordFilter(text, filterWords(asEnv(env)));
 
 test("every language's list is in, and every built-in pattern stays under the filter's complexity guards", () => {
   const entries = BUILTIN_FILTER_WORDS.split("\n");
@@ -62,8 +61,8 @@ test("whole words only: innocent carriers stay untouched", () => {
 test("the owner's list still applies alongside, and the desk only ever sees the owner's list", () => {
   const env = { FILTERED_WORDS: "badword" };
   assert.equal(mask("badword and fuck", env), "####### and ####");
-  assert.equal(deskFilterWords(env), "badword");
-  assert.equal(deskFilterWords({}), "");
+  assert.equal(deskFilterWords(asEnv(env)), "badword");
+  assert.equal(deskFilterWords(asEnv()), "");
 });
 
 test("a post body is stored masked; the desk editor never lists the built-in words", async () => {
@@ -72,11 +71,11 @@ test("a post body is stored masked; the desk editor never lists the built-in wor
   const member = await seedUser(db, { username: "plainmember" });
   const res = await call(env, "/api/posts", { method: "POST", body: { body: "this is fucking great", board: "general" }, session: forgeSession(db, member) });
   assert.equal(res.status, 201);
-  const stored = db.prepare("SELECT body FROM posts ORDER BY id DESC LIMIT 1").get().body;
+  const stored = db.prepare("SELECT body FROM posts ORDER BY id DESC LIMIT 1").get()?.body;
   assert.equal(stored, "this is ####### great");
 
   const boss = await seedUser(db, { username: "deskboss", role: "admin" });
-  const desk = await (await call(env, "/api/admin/filter", { session: forgeSession(db, boss) })).json();
+  const desk = await (await call(env, "/api/admin/filter", { session: forgeSession(db, boss) })).json<{ words?: unknown; totalEntries?: unknown }>();
   assert.equal(desk.words, "");
   assert.equal(desk.totalEntries, 0);
 });

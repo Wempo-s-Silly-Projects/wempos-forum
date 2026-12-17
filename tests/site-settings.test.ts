@@ -35,8 +35,8 @@ import {
 } from "../api/core/site-settings.ts";
 import {
   PUBLIC_SETTING_DEFAULTS, paintGlobalNotice, readSiteSettings, siteSetting,
-} from "../public/js/site-settings.js";
-import { createSettingsPanel } from "../public/js/desk/settings.js";
+} from "#client/site-settings.js";
+import { createSettingsPanel } from "#client/desk/settings.js";
 
 const ROOT = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, ROOT), "utf8");

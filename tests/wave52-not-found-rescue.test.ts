@@ -26,7 +26,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { makeFakeDocument } from "./helpers/fake-dom.ts";
-import { buildNotFoundLinks, notFoundQuery } from "../public/js/not-found.js";
+import { buildNotFoundLinks, notFoundQuery } from "#client/not-found.js";
 
 const translate = (key, vars) => (vars ? `${key}:${vars.query}` : key);
 const links = (root) => [...root.children];

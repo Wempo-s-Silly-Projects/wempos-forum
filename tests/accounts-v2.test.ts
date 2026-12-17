@@ -27,7 +27,7 @@ import { randomBytes } from "node:crypto";
 import { makeEnv } from "./helpers/d1.ts";
 import { call, forgeSession, now, seedPost, seedUser, sha256 } from "./helpers/seed.ts";
 import { countByClass, makeFakeDocument, findByClass } from "./helpers/fake-dom.ts";
-import { createPostCard } from "../public/js/render.js";
+import { createPostCard } from "#client/render.js";
 import {
   ACCOUNTS_V2_DEADLINE,
   accountsV2Status,
@@ -40,7 +40,7 @@ import {
   createWhatsNew,
   daysLeft,
   isLegacyAccount,
-} from "../public/js/accounts-v2.js";
+} from "#client/accounts-v2.js";
 
 const OLD_PASSWORD = "old-password-1234";
 const NEW_PASSWORD = "brand-new-password-5678";
@@ -236,8 +236,8 @@ test("settings panel: upgrade form for legacy, done note for v2", () => {
 // --- sign-in on the forum itself ---------------------------------------------
 
 test("/signin is a real page owned by the auth module, with its three forms", async () => {
-  const { routeForPath } = await import("../public/js/router.js");
-  const { ROUTE_OWNERS, FORM_OWNERS } = await import("../public/js/route-modules.js");
+  const { routeForPath } = await import("#client/router.js");
+  const { ROUTE_OWNERS, FORM_OWNERS } = await import("#client/route-modules.js");
   assert.deepEqual(routeForPath("/signin", ""), { name: "signin" });
   assert.equal(ROUTE_OWNERS.signin, "auth");
   for (const form of ["signin", "signin-totp", "signup"]) assert.equal(FORM_OWNERS[form], "auth", form);

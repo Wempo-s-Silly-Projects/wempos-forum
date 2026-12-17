@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { toSnapshot } from "../scripts/pnpm-dependency-snapshot.ts";
@@ -48,9 +47,9 @@ test("direct, indirect, runtime and development are told apart", () => {
   assert.deepEqual(resolved["pkg:npm/escape-html@1.0.3"], {
     package_url: "pkg:npm/escape-html@1.0.3", relationship: "direct", scope: "runtime", dependencies: [],
   });
-  assert.equal(resolved["pkg:npm/eslint@10.17.0"].scope, "development");
-  assert.deepEqual(resolved["pkg:npm/eslint@10.17.0"].dependencies, ["pkg:npm/ajv@6.12.6"]);
-  assert.equal(resolved["pkg:npm/ajv@6.12.6"].relationship, "indirect");
+  assert.equal(resolved["pkg:npm/eslint@10.17.0"]?.scope, "development");
+  assert.deepEqual(resolved["pkg:npm/eslint@10.17.0"]?.dependencies, ["pkg:npm/ajv@6.12.6"]);
+  assert.equal(resolved["pkg:npm/ajv@6.12.6"]?.relationship, "indirect");
 });
 
 test("components without a purl are skipped", () => {

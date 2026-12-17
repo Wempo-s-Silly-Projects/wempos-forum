@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 2026-11-21-38. The speed pins in wave19/wave23 now assert growth
 // shape (4x input -> < 8x cost) instead of trusting one millisecond reading.
 // This file proves that check has teeth on this machine: a known quadratic
@@ -30,15 +29,15 @@ import { GROWTH_FACTOR, LINEAR_GROWTH_CEILING, TIMING_TRIES, bestOf, growthRatio
 
 const LARGE = 4750; // MAX_COMPOSER_BODY_CHARS (api/posts-write.ts)
 const SMALL = Math.floor(LARGE / GROWTH_FACTOR);
-const text = (length) => "a*`[~|".repeat(length).slice(0, length);
+const text = (length: number) => "a*`[~|".repeat(length).slice(0, length);
 
-const linearScan = (s) => {
+const linearScan = (s: string) => {
   let hash = 0;
   for (let i = 0; i < s.length; i += 1) hash = (hash * 31 + s.charCodeAt(i)) | 0;
   return hash;
 };
 // Re-reads the prefix for every character: the shape of the pre-v4.22 mask.
-const quadraticScan = (s) => {
+const quadraticScan = (s: string) => {
   let hash = 0;
   for (let i = 0; i < s.length; i += 1) {
     for (let j = 0; j <= i; j += 1) hash = (hash + s.charCodeAt(j)) | 0;

@@ -26,7 +26,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { makeEnv } from "./helpers/d1.ts";
 import { ORIGIN, call, seedUser } from "./helpers/seed.ts";
-import { FORUM_SIGN_IN_PATH, SSO_TOTP_CHALLENGE_KEY, markSsoStarted, redeemReturnTicket } from "../public/js/sso.js";
+import { FORUM_SIGN_IN_PATH, SSO_TOTP_CHALLENGE_KEY, markSsoStarted, redeemReturnTicket } from "#client/sso.js";
 
 const CODE = "a".repeat(64);
 

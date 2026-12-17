@@ -38,7 +38,7 @@ import { ORIGIN, call, forgeSession, seedUser, sha256 } from "./helpers/seed.ts"
 import { bestOf } from "./helpers/timing.ts";
 import { secureResponse } from "../api/core/http.ts";
 import { VENDOR_CDN_SOURCE, VENDOR_IMPORT_MAP_HASH } from "../constants.ts";
-import { VENDOR_PINS, vendorLicense, vendorPin } from "../public/js/vendor-cdn.js";
+import { VENDOR_PINS, vendorLicense, vendorPin } from "#client/vendor-cdn.js";
 import { matchExpression, parseSearchCursor, searchTerms } from "../api/full-search.ts";
 import { buildWemposClaudeMessages, runWemposClaude } from "../api/wemposclaude.ts";
 

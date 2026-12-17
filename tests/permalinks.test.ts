@@ -30,7 +30,7 @@ import { makeAssets, makeEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedBan, seedPost, seedUser } from "./helpers/seed.ts";
 import { cleanLink, cleanPath, withQuery } from "../api/permalinks.ts";
 import { makeFakeDocument } from "./helpers/fake-dom.ts";
-import { bodyFor, createPermalinksPanel, targetText } from "../public/js/desk/permalinks.js";
+import { bodyFor, createPermalinksPanel, targetText } from "#client/desk/permalinks.js";
 
 const SHELL = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
 const assets = () => makeAssets((request) => {

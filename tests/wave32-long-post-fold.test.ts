@@ -28,8 +28,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { countByClass, findByClass, makeFakeDocument } from "./helpers/fake-dom.ts";
-import { closeEditForm, createPostCard, openEditForm } from "../public/js/render.js";
-import { LONG_POST_CHARS, LONG_POST_LINES, isLongPost } from "../public/js/long-post.js";
+import { closeEditForm, createPostCard, openEditForm } from "#client/render.js";
+import { LONG_POST_CHARS, LONG_POST_LINES, isLongPost } from "#client/long-post.js";
 
 const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const NEW_KEYS = ["longPost.showMore", "longPost.showLess"];

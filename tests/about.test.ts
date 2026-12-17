@@ -29,8 +29,8 @@ import assert from "node:assert/strict";
 import worker from "../worker.ts";
 import { makeAssets, makeEnv } from "./helpers/d1.ts";
 import { ORIGIN, call, forgeSession, now, seedBan, seedPost, seedUser } from "./helpers/seed.ts";
-import { routeForPath, routeModuleId } from "../public/js/router.js";
-import { ROUTE_OWNERS } from "../public/js/route-modules.js";
+import { routeForPath, routeModuleId } from "#client/router.js";
+import { ROUTE_OWNERS } from "#client/route-modules.js";
 
 const shellAssets = () => makeAssets(async () => new Response(
   "<!doctype html><html><head><title>t</title></head><body>shell</body></html>",
@@ -153,7 +153,7 @@ test("router: /about is the about route, owned by the about module, painted by p
 
 test("painter: text only, staff link to profiles, empty states", async () => {
   const { makeFakeDocument } = await import("./helpers/fake-dom.ts");
-  const { createAboutPage } = await import("../public/js/about.js");
+  const { createAboutPage } = await import("#client/about.js");
   const document = makeFakeDocument();
   const page = createAboutPage(document, {
     name: "<b>forum</b>",

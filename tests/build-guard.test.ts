@@ -22,8 +22,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { createVersionProbe, reloadIfStaleBuild } from "../public/js/build-guard.js";
-import { prepareRouteModule } from "../public/js/route-preparation.js";
+import { createVersionProbe, reloadIfStaleBuild } from "#client/build-guard.js";
+import { prepareRouteModule } from "#client/route-preparation.js";
 
 test("matching build stamps do not reload", async () => {
   let reloads = 0;

@@ -30,9 +30,9 @@ import { GROWTH_FACTOR, LINEAR_GROWTH_CEILING, growthRatio } from "./helpers/tim
 import {
   OUTLINE_MIN_REPLIES, OUTLINE_STORAGE_KEY, clearAllThreadOutline, createThreadOutline,
   outlineEntries, outlineKey, readOutlineOpen, writeOutlineOpen,
-} from "../public/js/thread-outline.js";
-import { createPostCard } from "../public/js/render.js";
-import { t } from "../public/js/i18n.js";
+} from "#client/thread-outline.js";
+import { createPostCard } from "#client/render.js";
+import { t } from "#client/i18n.js";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const NOW = Date.parse("2026-11-22T12:00:00Z");

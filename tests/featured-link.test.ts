@@ -29,8 +29,8 @@ import assert from "node:assert/strict";
 import { makeEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedPost, seedUser } from "./helpers/seed.ts";
 import { makeFakeDocument } from "./helpers/fake-dom.ts";
-import { FEATURED_LINK_MAX, featuredLinkHost, safeFeaturedLink } from "../public/js/featured-link-url.js";
-import { askFeaturedLink, createFeaturedLinkButton, createFeaturedLinkChip } from "../public/js/featured-link.js";
+import { FEATURED_LINK_MAX, featuredLinkHost, safeFeaturedLink } from "#client/featured-link-url.js";
+import { askFeaturedLink, createFeaturedLinkButton, createFeaturedLinkChip } from "#client/featured-link.js";
 
 let counter = 0;
 async function person(env, role = "member") {

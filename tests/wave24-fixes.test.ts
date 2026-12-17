@@ -28,9 +28,9 @@ import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
 
 globalThis.document = { ...makeFakeDocument(), querySelector: () => new FakeNode("div") };
 globalThis.window ??= { location: { assign() {}, origin: "https://wempos-forum.com", hostname: "wempos-forum.com" } };
-const { maskSpoilers } = await import("../public/js/markdown.js");
-const { renderWallBody } = await import("../public/js/wall.js");
-const { openLightbox } = await import("../public/js/lightbox.js");
+const { maskSpoilers } = await import("#client/markdown.js");
+const { renderWallBody } = await import("#client/wall.js");
+const { openLightbox } = await import("#client/lightbox.js");
 
 const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const collect = (node, className, out = []) => {

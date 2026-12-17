@@ -24,7 +24,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { bootPaths, startEarly, takeEarly } from "../public/js/early-fetch.js";
+import { bootPaths, startEarly, takeEarly } from "#client/early-fetch.js";
 
 test("boot paths: strings, setup status, build stamp and session", () => {
   assert.deepEqual(bootPaths({ search: "" }, null),

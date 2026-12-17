@@ -33,10 +33,10 @@ import {
   translationUsageKey, translateBody, translationPieces,
 } from "../api/post-translations.ts";
 import { settingByKey } from "../api/core/site-settings.ts";
-import { modelLanguage } from "../public/js/translate-languages.js";
-import { applyTranslation, attachAutoTranslate, fetchTranslation, languageName } from "../public/js/post-translate.js";
+import { modelLanguage } from "#client/translate-languages.js";
+import { applyTranslation, attachAutoTranslate, fetchTranslation, languageName } from "#client/post-translate.js";
 import { resolveModules } from "../api/core/modules.ts";
-import { t } from "../public/js/i18n.js";
+import { t } from "#client/i18n.js";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 

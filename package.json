@@ -6,6 +6,12 @@
   "author": "ItsWempo",
   "license": "AGPL-3.0-or-later",
   "type": "module",
+  "imports": {
+    "#client/*.js": {
+      "types": "./src/client/*.ts",
+      "default": "./public/js/*.js"
+    }
+  },
   "engines": {
     "node": ">=22.18",
     "npm": "please-use-pnpm",

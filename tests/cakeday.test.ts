@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Cakeday (Discourse-parity C9): module "discourse-cakeday", off by default.
 // Posts carry a server boolean (the join time stays on the server); the
 // profile checks its already-public join date with the same UTC rule.
@@ -27,7 +26,7 @@ import assert from "node:assert/strict";
 import { makeEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedPost, seedUser } from "./helpers/seed.ts";
 import { makeFakeDocument } from "./helpers/fake-dom.ts";
-import { CAKEDAY_MODULE, cakedayOn, createCakedayBadge, isCakeday } from "../public/js/cakeday.js";
+import { CAKEDAY_MODULE, cakedayOn, createCakedayBadge, isCakeday } from "#client/cakeday.js";
 
 const DAY = 86400;
 
@@ -68,14 +67,15 @@ test("posts carry author.cakeday from SQL, never the join time", async () => {
   // Same UTC date last year (on a real 29 February, last year has none: skip).
   if (today.getUTCMonth() === 1 && today.getUTCDate() === 29) return;
   const lastYear = Math.floor(Date.UTC(today.getUTCFullYear() - 1, today.getUTCMonth(), today.getUTCDate(), 0, 30) / 1000);
-  const setJoined = (id, at) => env.__sqlite.prepare("UPDATE users SET created_at = ? WHERE id = ?").run(at, id);
+  const setJoined = (id: number, at: number) => env.__sqlite.prepare("UPDATE users SET created_at = ? WHERE id = ?").run(at, id);
   setJoined(veteran, lastYear);
   setJoined(fresh, nowSec - 3 * DAY);
   const vPost = seedPost(env.__sqlite, { authorId: veteran, body: "it me, a veteran" });
   const fPost = seedPost(env.__sqlite, { authorId: fresh, body: "hi i'm new" });
   const session = forgeSession(env.__sqlite, viewer);
-  const vBody = await (await call(env, "/api/posts/" + vPost, { session })).json();
-  const fBody = await (await call(env, "/api/posts/" + fPost, { session })).json();
+  type PostBody = { post?: { author: { cakeday?: unknown } }; author: { cakeday?: unknown } };
+  const vBody = await (await call(env, "/api/posts/" + vPost, { session })).json<PostBody>();
+  const fBody = await (await call(env, "/api/posts/" + fPost, { session })).json<PostBody>();
   const vAuthor = (vBody.post ?? vBody).author;
   const fAuthor = (fBody.post ?? fBody).author;
   assert.equal(vAuthor.cakeday, true);

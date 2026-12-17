@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Site health 2026-12-16: a thread page's head read goes out alongside the
 // branding read instead of after it, and still answers only for a thread
 // canViewPost lets through.
@@ -26,15 +25,16 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { withPageHead } from "../api/seo.ts";
 import { makeEnv } from "./helpers/d1.ts";
+import type { TestEnv } from "./helpers/d1.ts";
 import { seedPost, seedUser } from "./helpers/seed.ts";
 
 const SHELL = '<html><head><title>x</title><meta name="description" content="d"></head>' +
   '<body><h1 class="visually-hidden" data-i18n="shell.tagline">t</h1></body></html>';
 
-function watchPrepare(env) {
-  const seen = [];
+function watchPrepare(env: TestEnv): string[] {
+  const seen: string[] = [];
   const prepare = env.FORUM_DB.prepare.bind(env.FORUM_DB);
-  env.FORUM_DB.prepare = (sql) => { seen.push(sql); return prepare(sql); };
+  env.FORUM_DB.prepare = (sql: string) => { seen.push(sql); return prepare(sql); };
   return seen;
 }
 
@@ -43,8 +43,9 @@ test("the post row read starts before the branding read settles", async () => {
   const authorId = await seedUser(env.__sqlite, { username: "speedy" });
   const postId = seedPost(env.__sqlite, { authorId, body: "Fast heads\n\nthe body of a quick thread" });
   const seen = watchPrepare(env);
-  let settle;
-  const branding = new Promise((resolve) => { settle = resolve; });
+  type Branding = { readonly name?: string; readonly tagline?: string };
+  let settle: (value: Branding) => void = () => {};
+  const branding = new Promise<Branding>((resolve) => { settle = resolve; });
   const pending = withPageHead(SHELL, new Request("https://forum.example/posts/" + postId), env,
     new URL("https://forum.example/posts/" + postId), branding);
   await new Promise((resolve) => setTimeout(resolve, 0));

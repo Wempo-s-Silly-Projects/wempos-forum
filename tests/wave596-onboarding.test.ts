@@ -31,8 +31,8 @@ import { readFileSync, readdirSync } from "node:fs";
 import {
   ONBOARDING_OFF, TIPS_CARD, WELCOME_CARD, createOnboardingPanel, newcomerKey, pendingCards,
   readDismissed, renderNewcomerCards, setOnboardingEnabled,
-} from "../public/js/newcomer.js";
-import { SETTINGS_GROUPS } from "../public/js/settings-groups.js";
+} from "#client/newcomer.js";
+import { SETTINGS_GROUPS } from "#client/settings-groups.js";
 import { makeFakeDocument, FakeNode } from "./helpers/fake-dom.ts";
 import { makeEnv } from "./helpers/d1.ts";
 import { call, forgeSession, now, seedBan, seedPost, seedUser } from "./helpers/seed.ts";

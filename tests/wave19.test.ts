@@ -24,7 +24,7 @@
 // marker-heavy bodies, and a masked excerpt must never split an emoji.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { maskSpoilers, maskedExcerpt } from "../public/js/markdown.js";
+import { maskSpoilers, maskedExcerpt } from "#client/markdown.js";
 import { GROWTH_FACTOR, LINEAR_GROWTH_CEILING, TIMING_TRIES, bestOf, growthRatio } from "./helpers/timing.ts";
 
 const BODY_CAP = 4750; // MAX_COMPOSER_BODY_CHARS (api/posts-write.ts)
@@ -72,9 +72,9 @@ test("maskedExcerpt never cuts a surrogate pair in half", () => {
 // F2: Ctrl+Enter / Cmd+Enter posts from the forum composers.
 import { readFileSync } from "node:fs";
 import { FakeNode, makeFakeDocument, findByClass } from "./helpers/fake-dom.ts";
-import { attachSubmitShortcut, isSubmitShortcut, SUBMIT_SHORTCUT_KEYS } from "../public/js/forms.js";
-import { createTextarea } from "../public/js/forms.js";
-import { t } from "../public/js/i18n.js";
+import { attachSubmitShortcut, isSubmitShortcut, SUBMIT_SHORTCUT_KEYS } from "#client/forms.js";
+import { createTextarea } from "#client/forms.js";
+import { t } from "#client/i18n.js";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const fakeDocument = makeFakeDocument();

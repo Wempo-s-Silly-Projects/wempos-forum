@@ -32,8 +32,8 @@ import { makeEnv } from "./helpers/d1.ts";
 import { call, forgeSession, now, seedPost, seedUser } from "./helpers/seed.ts";
 import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
 import { EXPORT_SECTION_CAPS } from "../constants.ts";
-import { API_BATCH_CONCURRENCY } from "../public/js/request-retry.js";
-import { EXPORT_FILE_NAME, downloadMyData, exportImagePlan, exportJsonFiles } from "../public/js/data-export.js";
+import { API_BATCH_CONCURRENCY } from "#client/request-retry.js";
+import { EXPORT_FILE_NAME, downloadMyData, exportImagePlan, exportJsonFiles } from "#client/data-export.js";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const UUID_A = "11111111-1111-4111-8111-111111111111";

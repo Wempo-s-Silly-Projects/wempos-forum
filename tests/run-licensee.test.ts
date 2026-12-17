@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -41,10 +40,10 @@ test("dropStoreFolders keeps real packages and drops pnpm store folders", () => 
 
 test("formatIssue names the package, version and licence", () => {
   assert.equal(
-    formatIssue({ name: "left-pad", version: "1.0.0", license: "WTFPL" }),
+    formatIssue({ name: "left-pad", version: "1.0.0", license: "WTFPL", approved: false }),
     "left-pad@1.0.0\n  NOT APPROVED\n  Terms: WTFPL",
   );
-  assert.match(formatIssue({ name: "x", version: "1.0.0" }), /Terms: none listed/);
+  assert.match(formatIssue({ name: "x", version: "1.0.0", approved: false }), /Terms: none listed/);
 });
 
 test("workspacePackageDirs adds plugins and themes that have a package.json", () => {

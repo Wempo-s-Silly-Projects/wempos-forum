@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // v5.71.1: fixed popups cap their width against the viewport with 100%, not
 // 100vw. 100vw includes a classic scrollbar, so a 100vw cap can overflow by
 // the scrollbar width; a fixed box resolves % against the viewport without
@@ -30,11 +29,11 @@ import { readFileSync } from "node:fs";
 
 const css = readFileSync(new URL("../public/styles.css", import.meta.url), "utf8");
 
-const ruleBody = (selector) => {
+const ruleBody = (selector: string): string => {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const match = css.match(new RegExp("(?:^|\\n)" + escaped + "\\s*\\{([^}]*)\\}"));
   assert.ok(match, "rule not found: " + selector);
-  return match[1];
+  return match?.[1] ?? "";
 };
 
 for (const selector of [".attachment-lightbox", ".chat-widget-panel", ".who-online"]) {

@@ -28,8 +28,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { anchorReplyCard, bindReplyHashChange, highlightReplyFromHash } from "../public/js/reply-anchor.js";
-import { createPostCard } from "../public/js/render.js";
+import { anchorReplyCard, bindReplyHashChange, highlightReplyFromHash } from "#client/reply-anchor.js";
+import { createPostCard } from "#client/render.js";
 import { makeFakeDocument } from "./helpers/fake-dom.ts";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");

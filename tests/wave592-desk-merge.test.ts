@@ -42,9 +42,9 @@ import {
   loadMedia,
   loadReports,
   loadSiteHealth,
-} from "../public/js/desk/merged-sections.js";
-import { createProfileReportQueue } from "../public/js/desk/reports.js";
-import { routeForPath } from "../public/js/router.js";
+} from "#client/desk/merged-sections.js";
+import { createProfileReportQueue } from "#client/desk/reports.js";
+import { routeForPath } from "#client/router.js";
 
 const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const LOCALE_DIR = new URL("../public/locales/", import.meta.url);

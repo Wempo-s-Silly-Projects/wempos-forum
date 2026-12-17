@@ -31,8 +31,8 @@ import { ORIGIN, call, forgeSession, seedUser } from "./helpers/seed.ts";
 import { equalConstantTime } from "../api/core/crypto.ts";
 import { parseJsonSafely, parseContentType } from "../api/core/http.ts";
 import { normalizeBodyText } from "../api/core/text.ts";
-import { safeInternalPath } from "../public/js/webmcp.js";
-import { detectLocale } from "../public/js/i18n.js";
+import { safeInternalPath } from "#client/webmcp.js";
+import { detectLocale } from "#client/i18n.js";
 import { MAX_COMPOSER_BODY_CHARS } from "../api/posts-write.ts";
 
 let env;

@@ -26,7 +26,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   CAPS_GUARD_MIN_LETTERS, CAPS_GUARD_RATIO, createCapsGuard, isShouting, toSentenceCase,
-} from "../public/js/caps-guard.js";
+} from "#client/caps-guard.js";
 import { FakeNode, findByClass, makeFakeDocument } from "./helpers/fake-dom.ts";
 
 const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");

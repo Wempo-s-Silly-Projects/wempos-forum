@@ -32,17 +32,17 @@ import vm from "node:vm";
 import MiniSearch from "../public/js/vendor/minisearch.js";
 import {
   COMMAND_LINE_LANGUAGE, COMMAND_LINE_MAX_CHARS, COMMAND_PROMPT, commandLinePlan, lineRanges, needsCommandLine,
-} from "../public/js/command-line.js";
-import { CODE_HIGHLIGHT_MAX_CHARS, PRISM_COMMAND_LINE_SRC, PRISM_SRC, createCodeHighlighter } from "../public/js/code-highlight.js";
-import { renderBodyBlocks } from "../public/js/render.js";
-import { createSavedSearch, matchingIndexes, savedCards } from "../public/js/saved-search.js";
+} from "#client/command-line.js";
+import { CODE_HIGHLIGHT_MAX_CHARS, PRISM_COMMAND_LINE_SRC, PRISM_SRC, createCodeHighlighter } from "#client/code-highlight.js";
+import { renderBodyBlocks } from "#client/render.js";
+import { createSavedSearch, matchingIndexes, savedCards } from "#client/saved-search.js";
 import {
   DRIVER_SCRIPT_SRC, DRIVER_STYLE_HREF, TOUR_STEPS, createTourButton, escapeHtml, startTour, tourSteps,
-} from "../public/js/newcomer-tour.js";
-import { createNewcomerCard, WELCOME_CARD } from "../public/js/newcomer.js";
-import { t } from "../public/js/i18n.js";
+} from "#client/newcomer-tour.js";
+import { createNewcomerCard, WELCOME_CARD } from "#client/newcomer.js";
+import { t } from "#client/i18n.js";
 import { FakeNode, findByClass, makeFakeDocument } from "./helpers/fake-dom.ts";
-import { vendorLicense, vendorPin, vendorUrl } from "../public/js/vendor-cdn.js";
+import { vendorLicense, vendorPin, vendorUrl } from "#client/vendor-cdn.js";
 
 const ROOT = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, ROOT), "utf8");

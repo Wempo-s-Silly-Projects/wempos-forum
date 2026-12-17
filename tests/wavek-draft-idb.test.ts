@@ -30,7 +30,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   DRAFT_HYDRATE_TIMEOUT_MS, DRAFT_PREFIX, clearAllDrafts, createDraftStore, draftKey, loadDraftEntry, saveDraft,
-} from "../public/js/drafts.js";
+} from "#client/drafts.js";
 import * as constants from "../constants.ts";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");

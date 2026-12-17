@@ -30,7 +30,7 @@ import { forgeSession, makeRequest } from "./helpers/seed.ts";
 import {
   CONSENT_NOTICE_VERSION, consentModeFor, normalizeCountry, readSignupConsent, visitorCountry,
 } from "../api/core/signup-consent.ts";
-import { consentModeFor as clientModeFor } from "../public/js/signup-consent.js";
+import { consentModeFor as clientModeFor } from "#client/signup-consent.js";
 
 let counter = 0;
 function fetchWithCountry(env, path, options, country) {

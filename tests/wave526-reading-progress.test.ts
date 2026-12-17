@@ -30,7 +30,7 @@ import { readFileSync } from "node:fs";
 import {
   PROGRESS_CLASS, PROGRESS_STILL_CLASS,
   readingProgress, startReadingProgress, stopReadingProgress,
-} from "../public/js/reading-progress.js";
+} from "#client/reading-progress.js";
 import { FakeNode, makeFakeDocument, countByClass } from "./helpers/fake-dom.ts";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");

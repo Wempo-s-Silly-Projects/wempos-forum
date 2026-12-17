@@ -26,11 +26,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { makeFakeDocument, findByClass, countByClass } from "./helpers/fake-dom.ts";
-import { t } from "../public/js/i18n.js";
+import { t } from "#client/i18n.js";
 import {
   attachPollHelpers, createPollPreview, duplicatePollSlots, refreshPollHelpers,
-} from "../public/js/poll-preview.js";
-import { groupRoster, paintRosterGroups } from "../public/js/who-online-groups.js";
+} from "#client/poll-preview.js";
+import { groupRoster, paintRosterGroups } from "#client/who-online-groups.js";
 import { makeEnv } from "./helpers/d1.ts";
 import { call, now, seedUser } from "./helpers/seed.ts";
 

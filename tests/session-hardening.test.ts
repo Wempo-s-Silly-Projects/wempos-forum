@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Session hardening (security audit 2026-12-17): only the __Host- cookie
 // signs anyone in, and maintenance mode lets only the owner's existing
 // session through, matching maintenance sign-in.
@@ -36,9 +35,9 @@ test("a bare wempo_session cookie (no __Host- prefix) is not a session", async (
   const real = forgeSession(env.__sqlite, id);
   const token = real.cookie.split("=")[1];
   const reply = await call(env, "/api/session", { headers: { Cookie: "wempo_session=" + token } });
-  const body = await reply.json();
+  const body = await reply.json<{ user: unknown }>();
   assert.equal(body.user, null);
-  const ok = await (await call(env, "/api/session", { headers: { Cookie: real.cookie } })).json();
+  const ok = await (await call(env, "/api/session", { headers: { Cookie: real.cookie } })).json<{ user: { username: string } }>();
   assert.equal(ok.user.username, "legacy");
 });
 
@@ -50,7 +49,7 @@ test("maintenance: an admin's existing session gets 503 on the API; the owner's 
   await setMaintenanceCache(true);
   const asAdmin = await call(env, "/api/notifications", { session: admin });
   assert.equal(asAdmin.status, 503);
-  assert.equal((await asAdmin.json()).code, "maintenance_mode");
+  assert.equal((await asAdmin.json<{ code?: unknown }>()).code, "maintenance_mode");
   const asOwner = await call(env, "/api/notifications", { session: owner });
   assert.notEqual(asOwner.status, 503);
   await setMaintenanceCache(false);

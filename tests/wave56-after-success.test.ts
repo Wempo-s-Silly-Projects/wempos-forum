@@ -32,8 +32,8 @@ let nextResponse = null;
 globalThis.fetch = async () => nextResponse();
 const json = (status, body) => () => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
-const { ui } = await import("../public/js/chat-widget-state.js");
-const { buildLobby } = await import("../public/js/chat-widget-lobby.js");
+const { ui } = await import("#client/chat-widget-state.js");
+const { buildLobby } = await import("#client/chat-widget-lobby.js");
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 

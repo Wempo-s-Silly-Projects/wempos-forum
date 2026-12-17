@@ -29,8 +29,8 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { makeFakeDocument, findByClass, countByClass } from "./helpers/fake-dom.ts";
 import { bestOf } from "./helpers/timing.ts";
-import { routeForPath } from "../public/js/router.js";
-import { buildDmReactions, dmReactionPath } from "../public/js/dm-reactions.js";
+import { routeForPath } from "#client/router.js";
+import { buildDmReactions, dmReactionPath } from "#client/dm-reactions.js";
 import {
   THREAD_TAG_MAX as CLIENT_THREAD_MAX,
   TAG_TOTAL_MAX as CLIENT_TOTAL_MAX,
@@ -42,9 +42,9 @@ import {
   postTagsPath,
   tagListingPath,
   tagPagePath,
-} from "../public/js/tags.js";
+} from "#client/tags.js";
 import { TAG_TOTAL_MAX, THREAD_TAG_MAX } from "../api/tags.ts";
-import { t, tn } from "../public/js/i18n.js";
+import { t, tn } from "#client/i18n.js";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const doc = makeFakeDocument();

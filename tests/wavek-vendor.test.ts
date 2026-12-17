@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Batch K vendoring: idb-keyval 6.3.0 (Apache-2.0), client-zip 2.6.0 (MIT)
 // and nanoevents 10.0.0 (MIT) ship byte for byte from their npm tarballs
 // under public/js/vendor/, each pinned by sha256, licensed in REUSE.toml,
@@ -27,10 +26,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { vendorLicense } from "../public/js/vendor-cdn.js";
+import { vendorLicense } from "#client/vendor-cdn.js";
 
 const ROOT = new URL("../", import.meta.url);
-const read = (path) => readFileSync(new URL(path, ROOT), "utf8");
+const read = (path: string) => readFileSync(new URL(path, ROOT), "utf8");
 
 const VENDORED = [
   { file: "public/js/vendor/idb-keyval.js", sha256: "480f1d31a40b5720fbaaee44c1a21d83392c6cf9516672007813a1824483a058",

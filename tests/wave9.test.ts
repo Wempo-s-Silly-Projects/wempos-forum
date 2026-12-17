@@ -27,9 +27,9 @@ import { readFileSync } from "node:fs";
 import { makeEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedBan, seedPost, seedUser } from "./helpers/seed.ts";
 import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
-import { createMemberPeek, createHideRecentForm, HIDE_RECENT_MAX } from "../public/js/desk/member-tools.js";
-import { createReportQueue } from "../public/js/desk/reports.js";
-import { createLatestReplyJump, LATEST_JUMP_MIN_REPLIES } from "../public/js/latest-reply.js";
+import { createMemberPeek, createHideRecentForm, HIDE_RECENT_MAX } from "#client/desk/member-tools.js";
+import { createReportQueue } from "#client/desk/reports.js";
+import { createLatestReplyJump, LATEST_JUMP_MIN_REPLIES } from "#client/latest-reply.js";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const fakeDocument = makeFakeDocument();

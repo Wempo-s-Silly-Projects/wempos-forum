@@ -29,8 +29,8 @@ import { readFileSync } from "node:fs";
 import { makeAssets, makeEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedUser } from "./helpers/seed.ts";
 import { makeFakeDocument } from "./helpers/fake-dom.ts";
-import { textSizeAttribute } from "../public/js/site-settings.js";
-import { TEXT_SIZE_STORAGE_KEY, createTextSizePicker } from "../public/js/text-size.js";
+import { textSizeAttribute } from "#client/site-settings.js";
+import { TEXT_SIZE_STORAGE_KEY, createTextSizePicker } from "#client/text-size.js";
 
 const SHELL = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
 const now = () => Math.floor(Date.now() / 1000);

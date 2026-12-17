@@ -30,9 +30,9 @@ import { call, forgeSession, now, seedPost, seedUser } from "./helpers/seed.ts";
 import { FakeNode, makeFakeDocument, findByClass, countByClass } from "./helpers/fake-dom.ts";
 import {
   groupNotifications, notificationPreview, renderNotificationsPage,
-} from "../public/js/notifications.js";
-import { renderPollBlock } from "../public/js/polls.js";
-import { appendHighlighted, highlightParts } from "../public/js/search-highlight.js";
+} from "#client/notifications.js";
+import { renderPollBlock } from "#client/polls.js";
+import { appendHighlighted, highlightParts } from "#client/search-highlight.js";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const fakeDocument = makeFakeDocument();

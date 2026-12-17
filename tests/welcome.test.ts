@@ -31,8 +31,8 @@ import { makeEnv } from "./helpers/d1.ts";
 import { call, forgeSession, now, seedUser } from "./helpers/seed.ts";
 import { makeFakeDocument } from "./helpers/fake-dom.ts";
 import { isNewMember } from "../api/welcome.ts";
-import { notificationItemView } from "../public/js/notifications.js";
-import { WELCOME_DISMISS_KEY, loadWelcomeBanner, paintWelcomeBanner, welcomeText } from "../public/js/welcome-banner.js";
+import { notificationItemView } from "#client/notifications.js";
+import { WELCOME_DISMISS_KEY, loadWelcomeBanner, paintWelcomeBanner, welcomeText } from "#client/welcome-banner.js";
 
 const DAY = 24 * 60 * 60;
 let counter = 0;

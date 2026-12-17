@@ -27,9 +27,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { FakeNode, makeFakeDocument, findByClass, countByClass } from "./helpers/fake-dom.ts";
-import { currentLocale, t } from "../public/js/i18n.js";
-import { formatRelative } from "../public/js/reltime.js";
-import { notificationItemView, renderNotificationsPage } from "../public/js/notifications.js";
+import { currentLocale, t } from "#client/i18n.js";
+import { formatRelative } from "#client/reltime.js";
+import { notificationItemView, renderNotificationsPage } from "#client/notifications.js";
 
 const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 // Mid-minute offsets, so the minute rounding cannot flip between the render

@@ -32,12 +32,12 @@ import { call, forgeSession, seedPost, seedUser } from "./helpers/seed.ts";
 import { makeFakeDocument } from "./helpers/fake-dom.ts";
 import { MODULES, MODULE_OFF } from "../api/core/modules.ts";
 import { SETTINGS } from "../api/core/site-settings.ts";
-import { siteModuleOptedIn } from "../public/js/site-modules.js";
+import { siteModuleOptedIn } from "#client/site-modules.js";
 import {
   MARKUP_MODULE_IDS, MAX_DETAILS_DEPTH, checklistMarks, extractFootnoteDefs, markupFlags, parseLocalDate,
   splitDetails, toggleChecklistMark, typographer, validTimeZone,
-} from "../public/js/markup-extras.js";
-import { renderBodyBlocks } from "../public/js/render.js";
+} from "#client/markup-extras.js";
+import { renderBodyBlocks } from "#client/render.js";
 
 const ROOT = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, ROOT), "utf8");

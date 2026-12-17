@@ -25,11 +25,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
-import { closeEditForm, openEditForm } from "../public/js/render.js";
-import { attachMentionPicker } from "../public/js/mention-picker.js";
+import { closeEditForm, openEditForm } from "#client/render.js";
+import { attachMentionPicker } from "#client/mention-picker.js";
 import {
   adjacentPost, bindPostKeys, createPostKeysHint, isTypingTarget, postKeyStep,
-} from "../public/js/post-keys.js";
+} from "#client/post-keys.js";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const fakeDocument = makeFakeDocument();

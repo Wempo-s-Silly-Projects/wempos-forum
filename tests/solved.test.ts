@@ -28,7 +28,7 @@ import { makeEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedBan, seedPost, seedUser } from "./helpers/seed.ts";
 import { makeFakeDocument } from "./helpers/fake-dom.ts";
 import { clearSolvedForReply, decodeAnswer, MAX_SOLVED_LIST, SOLVED_NOTIFICATION_LABEL } from "../api/solved.ts";
-import { attachSolvedBadges, attachSolvedControls } from "../public/js/solved.js";
+import { attachSolvedBadges, attachSolvedControls } from "#client/solved.js";
 
 let counter = 0;
 async function person(env, role = "member") {

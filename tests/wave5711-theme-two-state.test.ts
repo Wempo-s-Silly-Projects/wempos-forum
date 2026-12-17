@@ -26,7 +26,7 @@
 // keeps device prefs out of every storage removal).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { initTheme, resolveTheme, THEME_STORAGE_KEY } from "../public/js/theme.js";
+import { initTheme, resolveTheme, THEME_STORAGE_KEY } from "#client/theme.js";
 import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
 
 // theme.js may touch the global document; give it an empty one.

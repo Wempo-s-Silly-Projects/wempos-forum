@@ -26,11 +26,11 @@
 // leave the spoiler's text bare in excerpts, previews and read-aloud.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { maskSpoilers } from "../public/js/markdown.js";
-import { threadExcerpt } from "../public/js/profile-extras.js";
+import { maskSpoilers } from "#client/markdown.js";
+import { threadExcerpt } from "#client/profile-extras.js";
 import { readFileSync } from "node:fs";
 import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
-import { createMyReplyJump } from "../public/js/latest-reply.js";
+import { createMyReplyJump } from "#client/latest-reply.js";
 
 const LEAKY_BODIES = [
   "run `a || b` first. Ending: ||he dies||",

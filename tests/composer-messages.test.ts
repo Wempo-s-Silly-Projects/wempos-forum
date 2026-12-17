@@ -28,7 +28,7 @@ import { makeEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedBan, seedPost, seedUser } from "./helpers/seed.ts";
 import { makeFakeDocument } from "./helpers/fake-dom.ts";
 import { findComposerMessage } from "../api/composer-messages.ts";
-import { attachComposerMessages, composerMessagesPath, createComposerMessage, messageText } from "../public/js/composer-messages.js";
+import { attachComposerMessages, composerMessagesPath, createComposerMessage, messageText } from "#client/composer-messages.js";
 
 let counter = 0;
 async function person(env, role = "member") {

@@ -37,13 +37,13 @@ import {
   QUOTE_CARD_FONT_MAX, QUOTE_CARD_FONT_MIN, QUOTE_CARD_HEIGHT, QUOTE_CARD_LAYOUT, QUOTE_CARD_MAX_CHARS,
   QUOTE_CARD_THEMES, QUOTE_CARD_WIDTH, fitQuoteText, isDrawableAvatar, openQuoteCardDialog, quoteCardFileName,
   quoteCardText, renderQuoteCard, textDirection,
-} from "../public/js/quote-card.js";
-import { canQuoteCard, createQuoteCardButton } from "../public/js/quote-card-action.js";
-import { SPOILER_MASK } from "../public/js/markdown.js";
-import { createPostCard } from "../public/js/render.js";
-import { t } from "../public/js/i18n.js";
+} from "#client/quote-card.js";
+import { canQuoteCard, createQuoteCardButton } from "#client/quote-card-action.js";
+import { SPOILER_MASK } from "#client/markdown.js";
+import { createPostCard } from "#client/render.js";
+import { t } from "#client/i18n.js";
 import { FakeNode, countByClass, findByClass, makeFakeDocument } from "./helpers/fake-dom.ts";
-import { vendorLicense } from "../public/js/vendor-cdn.js";
+import { vendorLicense } from "#client/vendor-cdn.js";
 
 const ROOT = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, ROOT), "utf8");

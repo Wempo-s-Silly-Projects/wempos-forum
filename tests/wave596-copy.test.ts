@@ -30,9 +30,9 @@ import { makeFakeDocument } from "./helpers/fake-dom.ts";
 globalThis.speechSynthesis ??= { speak() {}, cancel() {}, getVoices: () => [] };
 globalThis.SpeechSynthesisUtterance ??= function Utterance() {};
 
-const { formatPostTime, formatFullTime } = await import("../public/js/reltime.js");
-const { createPostCard } = await import("../public/js/render.js");
-const { BOARDS } = await import("../public/js/boards.js");
+const { formatPostTime, formatFullTime } = await import("#client/reltime.js");
+const { createPostCard } = await import("#client/render.js");
+const { BOARDS } = await import("#client/boards.js");
 const { BOARD_HEADS } = await import("../api/boards.ts");
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");

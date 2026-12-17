@@ -41,11 +41,11 @@ const makeElement = (tag) => {
 const doc = makeFakeDocument({ createElement: makeElement });
 globalThis.document = doc;
 
-const { createPostCard } = await import("../public/js/render.js");
-const { renderGifThumbs } = await import("../public/js/gifs.js");
-const { messageBodyNode } = await import("../public/js/chat-widget-gifs.js");
-const { t } = await import("../public/js/i18n.js");
-const still = await import("../public/js/still-gif.js");
+const { createPostCard } = await import("#client/render.js");
+const { renderGifThumbs } = await import("#client/gifs.js");
+const { messageBodyNode } = await import("#client/chat-widget-gifs.js");
+const { t } = await import("#client/i18n.js");
+const still = await import("#client/still-gif.js");
 
 const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const GIF_ID = "0123abcd-0123-4567-89ab-0123456789ab";

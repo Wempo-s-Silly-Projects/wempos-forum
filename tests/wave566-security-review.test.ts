@@ -35,7 +35,7 @@ import {
   SOCIAL_PATTERNS,
   buildSocialLinks,
   socialInputPattern,
-} from "../public/js/profile-editor.js";
+} from "#client/profile-editor.js";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const KEYS = SOCIAL_PLATFORMS.map((platform) => platform.key);

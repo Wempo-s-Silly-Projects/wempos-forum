@@ -76,8 +76,16 @@ phase lands on `main` (beta) by itself and the tests stay green the whole way.
    (Node 24.22.1 there, checked in the build logs 2026-12-17, strips types
    natively). Scripts that need the vendor pins import
    `src/client/vendor-cdn.ts`.
-   Next: 6c types the tests, riskiest first (security and build/deploy
-   checks).
+   Step 6c (in progress): the shared helpers in `tests/helpers/` are typed
+   (`makeEnv()` returns `TestEnv`, `asEnv()` builds a partial env), then the
+   tests come off the list, smallest and security checks first. Tests
+   import browser modules as `#client/<name>.js` (package.json `imports`):
+   Node loads the shipped `public/js/<name>.js`, and tsc reads the types
+   from `src/client/<name>.ts` through the `types` condition. The
+   vendored files and cache-busting `?query` imports keep their
+   `../public/js/` paths. `tests/helpers/node-url.d.ts` lets `fs` take the
+   global `URL` (the Workers types declare their own, so node's overloads
+   reject `readFileSync(new URL(...))` otherwise).
 7. **Finish:** zero `@ts-nocheck`, type-aware lint rules, docs updated.
 
 ## Guard rails

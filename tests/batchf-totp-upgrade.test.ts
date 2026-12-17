@@ -31,7 +31,7 @@ import { makeEnv, makeLimiters } from "./helpers/d1.ts";
 import { call, forgeSession, now, seedUser, sha256 } from "./helpers/seed.ts";
 import { generateTotpSecret, totpAt, totpMatchStep, TOTP_STEP } from "../api/core/totp.ts";
 import { issueTotpChallenge, normalizeBackupCode } from "../api/twofa.ts";
-import { qrMatrix } from "../public/js/totp-qr.js";
+import { qrMatrix } from "#client/totp-qr.js";
 
 const ROOT = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, ROOT), "utf8");

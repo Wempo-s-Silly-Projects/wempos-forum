@@ -30,7 +30,7 @@ import { makeEnv } from "./helpers/d1.ts";
 import { call, forgeSession, now, seedBan, seedPost, seedUser } from "./helpers/seed.ts";
 import { makeFakeDocument } from "./helpers/fake-dom.ts";
 import { BANNER_EXCERPT_CHARS, BANNER_KEY } from "../api/banner.ts";
-import { BANNER_DISMISS_KEY, bannerPostId, loadBanner, paintBanner } from "../public/js/banner.js";
+import { BANNER_DISMISS_KEY, bannerPostId, loadBanner, paintBanner } from "#client/banner.js";
 
 let counter = 0;
 async function person(env, role = "member") {

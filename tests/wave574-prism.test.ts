@@ -35,9 +35,9 @@ import * as constants from "../constants.ts";
 import {
   CODE_HIGHLIGHT_MAX_CHARS, CODE_LINE_NUMBERS_MIN_LINES, PRISM_CONFIG_SRC, PRISM_SRC,
   codeBlockPlan, codeLanguageClass, createCodeHighlighter, prismKnowsLanguage,
-} from "../public/js/code-highlight.js";
-import { createCopyCodeButton } from "../public/js/copy-code.js";
-import { renderBodyBlocks } from "../public/js/render.js";
+} from "#client/code-highlight.js";
+import { createCopyCodeButton } from "#client/copy-code.js";
+import { renderBodyBlocks } from "#client/render.js";
 import { secureResponse } from "../api/core/http.ts";
 import { FakeNode, findByClass, makeFakeDocument } from "./helpers/fake-dom.ts";
 

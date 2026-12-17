@@ -29,7 +29,7 @@ import { makeEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedUser } from "./helpers/seed.ts";
 import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
 import { settingsForVisitor } from "../api/core/login-required.ts";
-import { PUBLIC_SETTING_DEFAULTS, paintLegalLinks, safeLegalUrl } from "../public/js/site-settings.js";
+import { PUBLIC_SETTING_DEFAULTS, paintLegalLinks, safeLegalUrl } from "#client/site-settings.js";
 
 test("safeLegalUrl: https and same-site paths only", () => {
   assert.equal(safeLegalUrl("https://example.com/terms"), "https://example.com/terms");

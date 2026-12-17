@@ -27,7 +27,7 @@ import worker from "../worker.ts";
 import { makeEnv } from "./helpers/d1.ts";
 import { forgeSession, now, seedBan, seedUser } from "./helpers/seed.ts";
 import { signTicket } from "../api/admin-host.ts";
-import { deskHref, handoffStartHref, onAdminHost, otherHostUrl } from "../public/js/admin-host.js";
+import { deskHref, handoffStartHref, onAdminHost, otherHostUrl } from "#client/admin-host.js";
 
 const FORUM = "https://wempos-forum.com";
 const ADMIN = "https://admin.wempos-forum.com";

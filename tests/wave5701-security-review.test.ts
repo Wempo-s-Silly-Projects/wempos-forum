@@ -30,7 +30,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { makeAssets, makeEnv } from "./helpers/d1.ts";
 import { call } from "./helpers/seed.ts";
-import { LOCALES, createTranslator, detectLocale, localeDir } from "../public/js/i18n.js";
+import { LOCALES, createTranslator, detectLocale, localeDir } from "#client/i18n.js";
 import { SOCIAL_PLATFORMS, SOCIAL_SELECT_COLUMNS } from "../api/core/shapers.ts";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");

@@ -34,8 +34,8 @@ import * as constants from "../constants.ts";
 import { forumDocumentSecurityHeaders } from "../api/core/http.ts";
 import {
   SELF_HOSTED_VENDOR, VENDOR_CDN_BASE, VENDOR_PINS, pinVendorElement, vendorImportMap, vendorPin, vendorUrl,
-} from "../public/js/vendor-cdn.js";
-import { api } from "../public/js/api.js";
+} from "#client/vendor-cdn.js";
+import { api } from "#client/api.js";
 import { IMPORT_MAP_PATTERN, importMapHash, importMapText } from "../scripts/vendor-importmap.ts";
 import { parseSpec } from "../scripts/vendor-fetch.ts";
 

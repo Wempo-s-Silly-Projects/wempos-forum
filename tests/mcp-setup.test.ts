@@ -31,9 +31,9 @@ import worker from "../worker.ts";
 import { makeAssets, makeEnv } from "./helpers/d1.ts";
 import { ORIGIN, call, forgeSession, seedUser } from "./helpers/seed.ts";
 import { makeFakeDocument } from "./helpers/fake-dom.ts";
-import { MCP_SETUP_PATH, routeForPath, routeModuleId } from "../public/js/router.js";
-import { ROUTE_OWNERS } from "../public/js/route-modules.js";
-import { MCP_SETUP_TOOLS, createMcpSetupPage, mcpSetupSnippets } from "../public/js/mcp-setup.js";
+import { MCP_SETUP_PATH, routeForPath, routeModuleId } from "#client/router.js";
+import { ROUTE_OWNERS } from "#client/route-modules.js";
+import { MCP_SETUP_TOOLS, createMcpSetupPage, mcpSetupSnippets } from "#client/mcp-setup.js";
 
 const EN = JSON.parse(readFileSync(new URL("../public/locales/en.json", import.meta.url), "utf8"));
 const SOURCE = readFileSync(new URL("../public/js/mcp-setup.js", import.meta.url), "utf8");

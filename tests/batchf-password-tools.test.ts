@@ -29,8 +29,8 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import vm from "node:vm";
 import { BATCHF_VENDOR_PINS } from "./helpers/batchf-vendor-pins.ts";
-import { ZXCVBN_SCRIPTS, scorePassword } from "../public/js/password-strength.js";
-import { VENDOR_PINS } from "../public/js/vendor-cdn.js";
+import { ZXCVBN_SCRIPTS, scorePassword } from "#client/password-strength.js";
+import { VENDOR_PINS } from "#client/vendor-cdn.js";
 
 const ROOT = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, ROOT), "utf8");

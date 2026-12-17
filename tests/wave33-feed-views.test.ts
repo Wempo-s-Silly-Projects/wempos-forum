@@ -27,8 +27,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { makeFakeDocument } from "./helpers/fake-dom.ts";
-import { FEED_VIEWS, routeForPath } from "../public/js/router.js";
-import { createFeedViews, feedViewEmptyText, feedViewQuery } from "../public/js/feed-views.js";
+import { FEED_VIEWS, routeForPath } from "#client/router.js";
+import { createFeedViews, feedViewEmptyText, feedViewQuery } from "#client/feed-views.js";
 
 const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const NEW_KEYS = ["feed.viewLabel", "feed.viewActive", "feed.viewNewest", "feed.viewUnanswered", "feed.unansweredEmpty"];

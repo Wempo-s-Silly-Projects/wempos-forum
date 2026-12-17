@@ -30,9 +30,9 @@ import { makeFakeDocument } from "./helpers/fake-dom.ts";
 import { cleanTemplate, MAX_BOARD_TEMPLATE } from "../api/board-templates.ts";
 import {
   attachBoardTemplates, composerBoard, templateFor, MAX_BOARD_TEMPLATE as CLIENT_MAX,
-} from "../public/js/board-templates.js";
-import { attachDraftAutosave } from "../public/js/drafts.js";
-import { createBoardTemplatesPanel } from "../public/js/desk/board-templates.js";
+} from "#client/board-templates.js";
+import { attachDraftAutosave } from "#client/drafts.js";
+import { createBoardTemplatesPanel } from "#client/desk/board-templates.js";
 
 let counter = 0;
 async function person(env, role = "member") {

@@ -27,7 +27,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { badgeLabel, createTabBadge } from "../public/js/tab-badge.js";
+import { badgeLabel, createTabBadge } from "#client/tab-badge.js";
 
 const PUBLIC = join(dirname(fileURLToPath(import.meta.url)), "..", "public");
 const BADGED = "data:image/png;base64,BADGE";

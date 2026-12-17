@@ -25,9 +25,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
-import yell, { YELL_LABEL_VAR, YELL_ROOT_CLASS } from "../public/js/fun/saturday-fools/2026-11-28-yell.js";
-import { GAGS } from "../public/js/fun/saturday-fools/index.js";
-import { gagForDate, gagRunner } from "../public/js/fun/saturday-fools.js";
+import yell, { YELL_LABEL_VAR, YELL_ROOT_CLASS } from "#client/fun/saturday-fools/2026-11-28-yell.js";
+import { GAGS } from "#client/fun/saturday-fools/index.js";
+import { gagForDate, gagRunner } from "#client/fun/saturday-fools.js";
 
 const ROOT = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, ROOT), "utf8");

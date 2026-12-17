@@ -29,7 +29,7 @@ import assert from "node:assert/strict";
 import { makeEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedPost, seedUser } from "./helpers/seed.ts";
 import { makeFakeDocument } from "./helpers/fake-dom.ts";
-import { createHideProfilePanel, wireHideProfile, HIDE_PROFILE_PATH } from "../public/js/hide-profile.js";
+import { createHideProfilePanel, wireHideProfile, HIDE_PROFILE_PATH } from "#client/hide-profile.js";
 
 let counter = 0;
 async function person(env, role = "member") {

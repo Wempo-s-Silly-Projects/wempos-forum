@@ -25,8 +25,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { NO_NEW_MARKER, buildNewDivider, firstUnreadId, newMarkerFor } from "../public/js/chat-new-divider.js";
-import { tn } from "../public/js/i18n.js";
+import { NO_NEW_MARKER, buildNewDivider, firstUnreadId, newMarkerFor } from "#client/chat-new-divider.js";
+import { tn } from "#client/i18n.js";
 import { makeFakeDocument } from "./helpers/fake-dom.ts";
 
 const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");

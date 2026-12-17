@@ -18,16 +18,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Security audit primitive: a failed site_settings read must not switch
 // login_required / invite_only off.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { getSetting } from "../api/core/site-settings.ts";
 
+// Only the one call getSetting makes is faked, so the shape is cast.
 const brokenEnv = {
   FORUM_DB: { prepare() { return { all: async () => { throw new Error("D1 is having a moment"); } }; } },
-};
+} as unknown as Parameters<typeof getSetting>[0];
 
 test("a failed settings read keeps the access switches closed", async () => {
   const quiet = console.error;

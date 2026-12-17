@@ -31,9 +31,9 @@ import { CASE_OUTCOMES } from "../api/cases.ts";
 import {
   DEFAULT_LOCALE, LOCALES, applyDocumentLocale, createTranslator, detectLocale,
   interpolate, localeDir,
-} from "../public/js/i18n.js";
+} from "#client/i18n.js";
 import { findCopy } from "./helpers/string-literals.ts";
-import { GROUP_ORDER } from "../public/js/emoji-picker.js";
+import { GROUP_ORDER } from "#client/emoji-picker.js";
 
 const ROOT = new URL("../", import.meta.url);
 const LOCALE_DIR = new URL("public/locales/", ROOT);

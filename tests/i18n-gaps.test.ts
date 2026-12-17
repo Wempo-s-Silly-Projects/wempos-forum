@@ -26,9 +26,9 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { HttpError } from "../api/core/http.ts";
 import { ERROR_CODES, codedErrorReply, errorCodeFor } from "../api/core/error-codes.ts";
-import { errorKeyFor, errorMessageFor } from "../public/js/api.js";
-import { formatDuration, formatRelative } from "../public/js/reltime.js";
-import { formatBanCountdown } from "../public/js/banned.js";
+import { errorKeyFor, errorMessageFor } from "#client/api.js";
+import { formatDuration, formatRelative } from "#client/reltime.js";
+import { formatBanCountdown } from "#client/banned.js";
 import { makeEnv, makeLimiters } from "./helpers/d1.ts";
 import { call, forgeSession, seedUser } from "./helpers/seed.ts";
 

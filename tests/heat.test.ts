@@ -28,8 +28,8 @@ import assert from "node:assert/strict";
 import { makeEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedUser } from "./helpers/seed.ts";
 import { makeFakeDocument } from "./helpers/fake-dom.ts";
-import { applyHeat, heatLevel, likeHeat, viewHeat } from "../public/js/heat.js";
-import { PUBLIC_SETTING_DEFAULTS } from "../public/js/site-settings.js";
+import { applyHeat, heatLevel, likeHeat, viewHeat } from "#client/heat.js";
+import { PUBLIC_SETTING_DEFAULTS } from "#client/site-settings.js";
 
 const KEYS = ["topic_views_heat_low", "topic_views_heat_medium", "topic_views_heat_high",
   "topic_post_like_heat_low", "topic_post_like_heat_medium", "topic_post_like_heat_high"];

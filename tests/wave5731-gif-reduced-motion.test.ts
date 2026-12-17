@@ -41,9 +41,9 @@ const makeElement = (tag) => {
 };
 globalThis.document = makeFakeDocument({ createElement: makeElement });
 
-const { messageBodyNode, buildGifPicker } = await import("../public/js/chat-widget-gifs.js");
-const { ui } = await import("../public/js/chat-widget-state.js");
-const { t } = await import("../public/js/i18n.js");
+const { messageBodyNode, buildGifPicker } = await import("#client/chat-widget-gifs.js");
+const { ui } = await import("#client/chat-widget-state.js");
+const { t } = await import("#client/i18n.js");
 
 const GIF_ID = "0123abcd-0123-4567-89ab-0123456789ab";
 const GIF_BODY = `[gif:${GIF_ID}]`;

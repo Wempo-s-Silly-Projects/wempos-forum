@@ -150,7 +150,7 @@ test("bad input is a clear 400", async () => {
 
 // ---- client: public/js/post-votes.js ----
 import { makeFakeDocument } from "./helpers/fake-dom.ts";
-import { attachPostVotes, emptyVoteState, mergeVoteState, sortRepliesByVotes } from "../public/js/post-votes.js";
+import { attachPostVotes, emptyVoteState, mergeVoteState, sortRepliesByVotes } from "#client/post-votes.js";
 
 const docWith = (on) => makeFakeDocument({
   querySelector: (selector) => (selector === 'meta[name="site-modules-on"]' && on ? { getAttribute: () => "other, discourse-post-voting" } : null),

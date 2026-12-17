@@ -31,23 +31,23 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import * as constants from "../constants.ts";
 import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
-import { vendorLicense, vendorPin, vendorUrl } from "../public/js/vendor-cdn.js";
+import { vendorLicense, vendorPin, vendorUrl } from "#client/vendor-cdn.js";
 
 const ROOT = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, ROOT), "utf8");
 const sha256 = (path) => createHash("sha256").update(readFileSync(new URL(path, ROOT))).digest("hex");
 
-const settings = await import("../public/js/fun/settings.js");
-const loader = await import("../public/js/fun/loader.js");
-const confetti = await import("../public/js/fun/confetti.js");
-const badgeArt = await import("../public/js/fun/badge-art.js");
-const hero = await import("../public/js/fun/hero.js");
-const sounds = await import("../public/js/fun/sounds.js");
-const eggs = await import("../public/js/fun/eggs.js");
-const sketch = await import("../public/js/fun/sketch.js");
-const fun = await import("../public/js/fun/index.js");
-const { createNextBadge } = await import("../public/js/badge-progress.js");
-const { SETTINGS_GROUPS } = await import("../public/js/settings-groups.js");
+const settings = await import("#client/fun/settings.js");
+const loader = await import("#client/fun/loader.js");
+const confetti = await import("#client/fun/confetti.js");
+const badgeArt = await import("#client/fun/badge-art.js");
+const hero = await import("#client/fun/hero.js");
+const sounds = await import("#client/fun/sounds.js");
+const eggs = await import("#client/fun/eggs.js");
+const sketch = await import("#client/fun/sketch.js");
+const fun = await import("#client/fun/index.js");
+const { createNextBadge } = await import("#client/badge-progress.js");
+const { SETTINGS_GROUPS } = await import("#client/settings-groups.js");
 
 // ---------------------------------------------------------------- helpers
 
@@ -256,7 +256,7 @@ test("writeFunSetting stores one key without mutating the previous settings obje
   assert.equal(blocked.sounds, false);
   assert.equal(settings.readFunSettings(blockedStorage).sounds, false,
     "an opt-out survives failed reads and writes for the rest of this page");
-  const gate = await import("../public/js/fun-gate.js");
+  const gate = await import("#client/fun-gate.js");
   assert.equal(gate.funSwitchOn("sounds", blockedStorage), false,
     "the lazy-load gate sees the same page-local opt-out as the settings panel");
 });

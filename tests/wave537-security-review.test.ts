@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 5.37 — security review of 20fd747..0007c10 (v5.33–v5.36)
 // (docs/security-reviews/2026-11-22-v5.33-v5.36.md). RED-first fix:
 //   L1: the client claimed a pending invite BEFORE it stored the session's
@@ -34,7 +33,7 @@ import { makeEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedPost, seedUser } from "./helpers/seed.ts";
 
 const ROOT = new URL("../", import.meta.url);
-const source = (path) => readFileSync(new URL(path, ROOT), "utf8");
+const source = (path: string) => readFileSync(new URL(path, ROOT), "utf8");
 
 // ---- L1: invite claim before the CSRF token --------------------------------
 
@@ -64,7 +63,7 @@ test("L1: a claim without X-CSRF-Token is refused (why the order matters)", asyn
     method: "POST", body: { ref: "inviter537" }, session: { ...session, csrf: "" },
   });
   assert.equal(res.status, 403);
-  assert.equal(env.__sqlite.prepare("SELECT COUNT(*) AS n FROM invites").get().n, 0);
+  assert.equal(env.__sqlite.prepare("SELECT COUNT(*) AS n FROM invites").get()?.n, 0);
 });
 
 // ---- pins: feeds are one cookie-free public document ------------------------

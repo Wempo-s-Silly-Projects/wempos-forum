@@ -25,7 +25,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { LOCALES, detectLocale } from "../public/js/i18n.js";
+import { LOCALES, detectLocale } from "#client/i18n.js";
 import { strayLatin, toCyrillic, toLatin } from "./helpers/serbian-script.ts";
 
 const readLocale = (code) => JSON.parse(readFileSync(new URL(`../public/locales/${code}.json`, import.meta.url), "utf8"));

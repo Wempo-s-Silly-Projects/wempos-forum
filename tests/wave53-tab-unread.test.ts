@@ -27,8 +27,8 @@ import { readFileSync, readdirSync } from "node:fs";
 import {
   TAB_UNREAD_CAP, TAB_UNREAD_STORAGE_KEY, applyTabUnread, createTabUnreadToggle, normaliseTabCount,
   readTabUnread, stripUnreadPrefix, titleWithUnread,
-} from "../public/js/tab-unread.js";
-import { t } from "../public/js/i18n.js";
+} from "#client/tab-unread.js";
+import { t } from "#client/i18n.js";
 import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
 
 const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");

@@ -27,17 +27,17 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { FakeNode, findByClass, makeFakeDocument } from "./helpers/fake-dom.ts";
-import { routeForPath } from "../public/js/router.js";
+import { routeForPath } from "#client/router.js";
 import {
   SEARCH_SINCE, SEARCH_SORTS, createSearchFilters, searchApiPath, searchPagePath,
-} from "../public/js/search-filters.js";
+} from "#client/search-filters.js";
 import {
   MAX_RECENT_SEARCHES, RECENT_SEARCHES_KEY, attachRecentSearches, clearAllRecentSearches,
   clearRecentSearches, readRecentSearches, rememberSearch,
-} from "../public/js/recent-searches.js";
+} from "#client/recent-searches.js";
 import {
   CHAT_JUMP_MAX_PAGES, buildChatSearch, chatSearchPath, jumpToMessage,
-} from "../public/js/chat-search.js";
+} from "#client/chat-search.js";
 
 const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const NEW_KEYS = ["search.sinceLabel", "search.sinceAny", "search.sinceWeek", "search.sinceMonth", "search.sinceYear",

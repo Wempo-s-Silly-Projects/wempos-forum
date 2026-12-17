@@ -30,8 +30,8 @@ import { readFileSync, readdirSync } from "node:fs";
 import { extname, join } from "node:path";
 import { makeAssets, makeEnv } from "./helpers/d1.ts";
 import { call } from "./helpers/seed.ts";
-import { routeForPath } from "../public/js/router.js";
-import { BOARDS } from "../public/js/boards.js";
+import { routeForPath } from "#client/router.js";
+import { BOARDS } from "#client/boards.js";
 
 const PUBLIC_DIR = new URL("../public/", import.meta.url).pathname;
 const SHELL = readFileSync(join(PUBLIC_DIR, "index.html"), "utf8");

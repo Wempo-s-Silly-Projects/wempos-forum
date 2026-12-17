@@ -33,7 +33,7 @@ import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
 import {
   MODULES, MODULE_OFF, MODULE_ON, dependentsOf, isModuleOn, moduleEnvName, moduleForPath, resolveModules,
 } from "../api/core/modules.ts";
-import { offSiteModules, siteModuleOn } from "../public/js/site-modules.js";
+import { offSiteModules, siteModuleOn } from "#client/site-modules.js";
 import { buildGraph, moduleEntries, modulePreloads } from "../scripts/import-graph.ts";
 
 const ROOT = new URL("../", import.meta.url);
@@ -413,11 +413,11 @@ async function withDocument(doc, fn) {
 }
 
 test("browser gates: fun, embeds, link previews, chat widget and vitals skip when off", async () => {
-  const { anyFunOn } = await import("../public/js/fun-gate.js");
-  const { embedParagraph } = await import("../public/js/embeds/lazy.js");
-  const { addPreviewButtons } = await import("../public/js/link-preview.js");
-  const { scheduleChatWidget } = await import("../public/js/chat-widget-loader.js");
-  const { startVitals } = await import("../public/js/vitals.js");
+  const { anyFunOn } = await import("#client/fun-gate.js");
+  const { embedParagraph } = await import("#client/embeds/lazy.js");
+  const { addPreviewButtons } = await import("#client/link-preview.js");
+  const { scheduleChatWidget } = await import("#client/chat-widget-loader.js");
+  const { startVitals } = await import("#client/vitals.js");
   const storage = { getItem: () => JSON.stringify({ sketch: true }) };
   const fakeDoc = makeFakeDocument();
   const render = (run) => { const node = new FakeNode("a"); node.textContent = String(run); return node; };

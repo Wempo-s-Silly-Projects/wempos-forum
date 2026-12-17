@@ -36,8 +36,8 @@ import { call, forgeSession, now, seedUser, sha256 } from "./helpers/seed.ts";
 import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
 import { totpAt } from "../api/core/totp.ts";
 import { issueTotpChallenge } from "../api/twofa.ts";
-import { createPronouns } from "../public/js/profile-extras.js";
-import { paintSourceLink } from "../public/js/source-link.js";
+import { createPronouns } from "#client/profile-extras.js";
+import { paintSourceLink } from "#client/source-link.js";
 
 const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const PASSWORD = "correct horse battery";

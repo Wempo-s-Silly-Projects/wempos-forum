@@ -31,17 +31,17 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import * as constants from "../constants.ts";
-import { insertAtCaret, replaceFieldRange } from "../public/js/field-edit.js";
-import { FORMAT_KINDS, applyFormat, planFormat } from "../public/js/composer-format.js";
-import { createComposerToolbar, shortcutFormat } from "../public/js/composer-toolbar.js";
+import { insertAtCaret, replaceFieldRange } from "#client/field-edit.js";
+import { FORMAT_KINDS, applyFormat, planFormat } from "#client/composer-format.js";
+import { createComposerToolbar, shortcutFormat } from "#client/composer-toolbar.js";
 import {
   RICH_PASTE_MAX_HTML_CHARS, attachRichPaste, createHtmlToMarkdown, richHtmlFrom, safeLinkHref,
-} from "../public/js/rich-paste.js";
-import { MAX_MENTION_SUGGESTIONS, insertMention, rankMentionUsers } from "../public/js/mention-picker.js";
-import { COMPOSER_AUTOGROW_MAX_PX, attachAutogrow } from "../public/js/autogrow.js";
+} from "#client/rich-paste.js";
+import { MAX_MENTION_SUGGESTIONS, insertMention, rankMentionUsers } from "#client/mention-picker.js";
+import { COMPOSER_AUTOGROW_MAX_PX, attachAutogrow } from "#client/autogrow.js";
 import { makeFakeDocument } from "./helpers/fake-dom.ts";
 import { MiniDOMParser } from "./helpers/mini-html.ts";
-import { vendorLicense } from "../public/js/vendor-cdn.js";
+import { vendorLicense } from "#client/vendor-cdn.js";
 
 const ROOT = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, ROOT), "utf8");
@@ -400,7 +400,7 @@ test("the chat inputs get autogrow, mentions and undo-safe reply prefill", () =>
 });
 
 test("quotes prefill through the undo path", async () => {
-  const { prefillQuote } = await import("../public/js/quotes.js");
+  const { prefillQuote } = await import("#client/quotes.js");
   const doc = makeEditingDocument();
   const field = makeField(doc, "mine", 4, 4);
   prefillQuote(field, "ann", "said this");

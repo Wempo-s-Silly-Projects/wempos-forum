@@ -55,8 +55,8 @@ globalThis.document = {
 globalThis.location = { origin: "https://wempos-forum.com", pathname: "/notifications", search: "" };
 globalThis.window = { location: globalThis.location };
 
-const { renderAccountNavigation } = await import("../public/js/routes/account-nav.js");
-const { updateBell } = await import("../public/js/notifications.js");
+const { renderAccountNavigation } = await import("#client/routes/account-nav.js");
+const { updateBell } = await import("#client/notifications.js");
 
 const MEMBER = { id: 3, username: "alice", role: "member" };
 const STAFF = { id: 1, username: "boss", role: "admin" };

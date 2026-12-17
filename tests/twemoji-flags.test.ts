@@ -24,8 +24,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
-import { FLAG_NAMES, FORUM_EMOJI, MOREMOJI_FACES, MOREMOJI_FLAGS, flagSrc, shortcodeSrc } from "../public/js/twemoji-flags.js";
-import { parseInline, maskSpoilers } from "../public/js/markdown.js";
+import { FLAG_NAMES, FORUM_EMOJI, MOREMOJI_FACES, MOREMOJI_FLAGS, flagSrc, shortcodeSrc } from "#client/twemoji-flags.js";
+import { parseInline, maskSpoilers } from "#client/markdown.js";
 import { makeFakeDocument } from "./helpers/fake-dom.ts";
 
 const DIR = new URL("../public/img/twemoji-flags/", import.meta.url);

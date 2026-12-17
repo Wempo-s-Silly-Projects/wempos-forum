@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Edge-served static files skip the Worker (run_worker_first exclusions keep
 // them off the free plan's daily request cap), so public/_headers has to carry
 // the same security headers the Worker adds everywhere else.
@@ -30,9 +29,9 @@ import { securityHeaders } from "../api/core/http-base.ts";
 const HEADERS_FILE = readFileSync(new URL("../public/_headers", import.meta.url), "utf8");
 const WRANGLER = readFileSync(new URL("../wrangler.toml", import.meta.url), "utf8");
 
-function parseHeaders(text) {
-  const rules = new Map();
-  let current = null;
+function parseHeaders(text: string) {
+  const rules = new Map<string, Map<string, string>>();
+  let current: Map<string, string> | null = null;
   for (const line of text.split("\n")) {
     if (!line.trim() || line.trimStart().startsWith("#")) continue;
     if (!/^\s/.test(line)) {
@@ -41,6 +40,7 @@ function parseHeaders(text) {
       continue;
     }
     const at = line.indexOf(":");
+    if (!current) throw new Error("_headers: header line before any path: " + line);
     current.set(line.slice(0, at).trim().toLowerCase(), line.slice(at + 1).trim());
   }
   return rules;

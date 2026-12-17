@@ -28,8 +28,8 @@ import { readFileSync } from "node:fs";
 import { DM_GROUP_LIST_LIMIT } from "../constants.ts";
 import { makeEnv } from "./helpers/d1.ts";
 import { call, forgeSession, now, seedUser } from "./helpers/seed.ts";
-import { REPLY_BODY_MAX, withReplyMention } from "../public/js/lobby-reply.js";
-import { FILTER_QUERY_MAX, filterConversations } from "../public/js/chat-filter.js";
+import { REPLY_BODY_MAX, withReplyMention } from "#client/lobby-reply.js";
+import { FILTER_QUERY_MAX, filterConversations } from "#client/chat-filter.js";
 
 const source = (path) => readFileSync(new URL("../public/js/" + path, import.meta.url), "utf8");
 

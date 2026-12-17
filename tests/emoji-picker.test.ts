@@ -25,13 +25,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { makeFakeDocument } from "./helpers/fake-dom.ts";
-import { EMOJI_GROUPS, EMOJI_VERSION } from "../public/js/emoji-data.js";
+import { EMOJI_GROUPS, EMOJI_VERSION } from "#client/emoji-data.js";
 import {
   EMOJI_PICKER_MODULE, GROUP_ORDER, TONES, applyTone, createEmojiToggle, emojiName, emojiPickerOn,
   customEntries, parseGroup, prideEntries, readRecent, readTone, searchEmoji,
-} from "../public/js/emoji-picker.js";
-import { createComposerToolbar } from "../public/js/composer-toolbar.js";
-import { FLAG_NAMES, FORUM_EMOJI, MOREMOJI_FACES, MOREMOJI_FLAGS } from "../public/js/twemoji-flags.js";
+} from "#client/emoji-picker.js";
+import { createComposerToolbar } from "#client/composer-toolbar.js";
+import { FLAG_NAMES, FORUM_EMOJI, MOREMOJI_FACES, MOREMOJI_FLAGS } from "#client/twemoji-flags.js";
 import { toned } from "../scripts/emoji-data.ts";
 import { MODULES } from "../api/core/modules.ts";
 

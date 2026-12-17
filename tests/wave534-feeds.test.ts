@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // v5.34 — RSS 2.0 feeds (/feed.xml, /c/<board>/feed.xml) and /llms.txt.
 // Feeds carry exactly the anonymous feed's visibility (public roots by an
 // author with no active ban), page by FEED_PAGE_SIZE, mask spoilers in the
@@ -50,16 +49,16 @@ async function world() {
   return { env, db, alice, publicRoot };
 }
 
-const items = (xml) => xml.match(/<item>/g) || [];
+const items = (xml: string) => xml.match(/<item>/g) || [];
 
 test("/feed.xml is RSS 2.0 of public topics with the right type, cache and ETag", async () => {
   const w = await world();
   const res = await call(w.env, "/feed.xml");
   assert.equal(res.status, 200);
-  assert.match(res.headers.get("Content-Type"), RSS_TYPE);
-  assert.match(res.headers.get("Cache-Control"), /max-age=\d+/);
+  assert.match(String(res.headers.get("Content-Type")), RSS_TYPE);
+  assert.match(String(res.headers.get("Cache-Control")), /max-age=\d+/);
   const etag = res.headers.get("ETag");
-  assert.match(etag, /^W\/"[0-9a-f]{16,}"$/);
+  assert.match(String(etag), /^W\/"[0-9a-f]{16,}"$/);
   const xml = await res.text();
   assert.match(xml, /^<\?xml version="1\.0" encoding="UTF-8"\?>\n<rss version="2\.0"/);
   assert.match(xml, /<atom:link href="https:\/\/wempos-forum\.com\/feed\.xml" rel="self" type="application\/rss\+xml"\/>/);
@@ -69,10 +68,10 @@ test("/feed.xml is RSS 2.0 of public topics with the right type, cache and ETag"
   assert.match(xml, /<pubDate>[A-Z][a-z]{2}, \d{2} [A-Z][a-z]{2} \d{4} \d{2}:\d{2}:\d{2} GMT<\/pubDate>/);
   for (const ok of ["FEEDOKTXT", "SHOWCASEOKTXT", "EXPIREDOKTXT"]) assert.ok(xml.includes(ok), ok);
   for (const bad of ["HIDDENROOTTXT", "UNDERHIDDENTXT", "BANNEDTXT", "REPLYTXT", "zzbanned"]) assert.ok(!xml.includes(bad), bad);
-  const again = await call(w.env, "/feed.xml", { headers: { "If-None-Match": etag } });
+  const again = await call(w.env, "/feed.xml", { headers: { "If-None-Match": String(etag) } });
   assert.equal(again.status, 304);
   assert.equal(await again.text(), "");
-  const reload = await call(w.env, "/feed.xml", { headers: { "If-None-Match": etag, "Cache-Control": "no-cache" } });
+  const reload = await call(w.env, "/feed.xml", { headers: { "If-None-Match": String(etag), "Cache-Control": "no-cache" } });
   assert.equal(reload.status, 200, "a no-cache reload never 304s");
 });
 

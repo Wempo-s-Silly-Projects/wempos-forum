@@ -26,7 +26,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   REPLY_FILTER_MIN_REPLIES, createReplyFilter, refreshReplyFilter, replyMatches,
-} from "../public/js/reply-filter.js";
+} from "#client/reply-filter.js";
 import { FakeNode, findByClass, makeFakeDocument } from "./helpers/fake-dom.ts";
 
 const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");

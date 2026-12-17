@@ -18,11 +18,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // .pnpmfile.cjs runs its housekeeping when pnpm loads it. Each test copies it
 // into a scratch folder laid out like a forum checkout and loads it there.
 
 import { test } from "node:test";
+import type { TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -32,14 +32,14 @@ import { fileURLToPath } from "node:url";
 
 const PNPMFILE = join(dirname(fileURLToPath(import.meta.url)), "..", ".pnpmfile.cjs");
 
-function scratchCheckout(t) {
+function scratchCheckout(t: TestContext) {
   const root = mkdtempSync(join(tmpdir(), "pnpmfile-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   copyFileSync(PNPMFILE, join(root, ".pnpmfile.cjs"));
   return root;
 }
 
-function loadPnpmfile(root, cwd = root, argv = []) {
+function loadPnpmfile(root: string, cwd = root, argv: readonly string[] = []) {
   const script = `process.argv.push(...${JSON.stringify(argv)}); require(${JSON.stringify(join(root, ".pnpmfile.cjs"))});`;
   return execFileSync(process.execPath, ["-e", script], { cwd, encoding: "utf8" });
 }
@@ -126,7 +126,12 @@ test("a plugin without its own lockfile stays in the workspace", (t) => {
 
 // docs/typescript.md: typescript-eslint supports TypeScript <6.1 only, so its
 // packages get the TypeScript 6 API package while the root `tsc` stays 7.
-function readPackageVia(root, pkg) {
+interface PackageManifest {
+  dependencies: Record<string, string>;
+  peerDependencies: Record<string, string>;
+  peerDependenciesMeta: Record<string, unknown>;
+}
+function readPackageVia(root: string, pkg: unknown): PackageManifest {
   const script = `const { hooks } = require(${JSON.stringify(join(root, ".pnpmfile.cjs"))});
 process.stdout.write(JSON.stringify(hooks.readPackage(${JSON.stringify(pkg)})));`;
   return JSON.parse(execFileSync(process.execPath, ["-e", script], { cwd: root, encoding: "utf8" }));

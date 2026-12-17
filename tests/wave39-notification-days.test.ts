@@ -29,10 +29,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { FakeNode, makeFakeDocument, findByClass } from "./helpers/fake-dom.ts";
-import { t } from "../public/js/i18n.js";
-import { notificationDayKey } from "../public/js/notification-days.js";
-import { renderNotificationsPage } from "../public/js/notifications.js";
-import { applyUnreadOnly } from "../public/js/notification-filter.js";
+import { t } from "#client/i18n.js";
+import { notificationDayKey } from "#client/notification-days.js";
+import { renderNotificationsPage } from "#client/notifications.js";
+import { applyUnreadOnly } from "#client/notification-filter.js";
 
 const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const NEW_KEYS = ["bell.dayToday", "bell.dayYesterday", "bell.dayEarlier"];

@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // 2026-12-15, Wempo: "Remove newest members". The home page's "Newest
 // members" list is gone, and with it GET /api/members/newest and the home
 // highlights box it was the last thing in. These pins keep it from creeping
@@ -29,7 +28,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { makeEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedUser } from "./helpers/seed.ts";
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
 test("newest members removed: GET /api/members/newest is not a route any more", async () => {
   const env = makeEnv();

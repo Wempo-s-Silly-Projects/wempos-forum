@@ -25,8 +25,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { makeFakeDocument } from "./helpers/fake-dom.ts";
-import { t } from "../public/js/i18n.js";
-import { BETA_HOST, isBetaHost, paintBetaBanner } from "../public/js/beta-banner.js";
+import { t } from "#client/i18n.js";
+import { BETA_HOST, isBetaHost, paintBetaBanner } from "#client/beta-banner.js";
 
 function docWithBody() {
   const doc = makeFakeDocument();

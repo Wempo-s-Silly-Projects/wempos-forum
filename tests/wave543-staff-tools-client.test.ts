@@ -28,16 +28,16 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { makeFakeDocument, findByClass, countByClass } from "./helpers/fake-dom.ts";
 import { bestOf } from "./helpers/timing.ts";
-import { createClaimControl, createMemberNotes, memberNotesPath } from "../public/js/desk/staff-tools.js";
+import { createClaimControl, createMemberNotes, memberNotesPath } from "#client/desk/staff-tools.js";
 import {
   SLOW_MODE_CHOICES,
   createSlowModeForm,
   createSlowModeNote,
   formatSlowModeDuration,
   slowModePath,
-} from "../public/js/slow-mode.js";
+} from "#client/slow-mode.js";
 import { SLOW_MODE_CHOICES as SERVER_CHOICES } from "../api/admin-tools.ts";
-import { currentLocale, t } from "../public/js/i18n.js";
+import { currentLocale, t } from "#client/i18n.js";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const doc = makeFakeDocument();

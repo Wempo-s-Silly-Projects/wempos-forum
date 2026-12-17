@@ -31,14 +31,14 @@ import { join } from "node:path";
 import { makeEnv } from "./helpers/d1.ts";
 import { call, forgeSession, now, seedPost, seedUser, sha256 } from "./helpers/seed.ts";
 import { makeFakeDocument, findByClass } from "./helpers/fake-dom.ts";
-import { maskedExcerpt } from "../public/js/markdown.js";
+import { maskedExcerpt } from "#client/markdown.js";
 import { maskSpoilers as serverMask, maskedExcerpt as serverExcerpt } from "../api/core/spoilers.ts";
 // The one source both sides run: the server re-exports it, and public/js is
 // its exact build (tests/client-build.test.ts).
 import { maskSpoilers as sourceMask, maskedExcerpt as sourceExcerpt } from "../src/client/markdown.ts";
-import { renderEditHistoryPanel } from "../public/js/render.js";
-import { threadExcerpt } from "../public/js/profile-extras.js";
-import { notificationPreview } from "../public/js/notifications.js";
+import { renderEditHistoryPanel } from "#client/render.js";
+import { threadExcerpt } from "#client/profile-extras.js";
+import { notificationPreview } from "#client/notifications.js";
 
 const ROOT = new URL("../", import.meta.url).pathname;
 const read = (path) => readFileSync(join(ROOT, path), "utf8");

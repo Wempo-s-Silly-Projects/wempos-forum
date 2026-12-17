@@ -28,8 +28,8 @@ import { makeEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedBan, seedPost, seedUser } from "./helpers/seed.ts";
 import { makeFakeDocument } from "./helpers/fake-dom.ts";
 import { MAX_POSTS_PER_READ, postIds } from "../api/post-emoji-reactions.ts";
-import { cleanEmojiList, isSingleEmoji, mainReaction, reactionSet, DEFAULT_REACTION_SET } from "../public/js/reaction-set.js";
-import { attachEmojiReactions, mergeCounts, pick } from "../public/js/emoji-reactions.js";
+import { cleanEmojiList, isSingleEmoji, mainReaction, reactionSet, DEFAULT_REACTION_SET } from "#client/reaction-set.js";
+import { attachEmojiReactions, mergeCounts, pick } from "#client/emoji-reactions.js";
 
 let counter = 0;
 async function person(env, role = "member") {

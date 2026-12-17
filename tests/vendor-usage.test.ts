@@ -33,7 +33,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { posix } from "node:path";
-import { SELF_HOSTED_VENDOR, VENDOR_PINS } from "../public/js/vendor-cdn.js";
+import { SELF_HOSTED_VENDOR, VENDOR_PINS } from "#client/vendor-cdn.js";
 
 const ROOT = new URL("../", import.meta.url);
 const VENDOR_DIR = new URL("public/js/vendor/", ROOT);

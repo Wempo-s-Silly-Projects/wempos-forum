@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 5.22 fuzz lane: property tests (fast-check, fixed seed, bounded runs)
 // that throw random and malformed input at the pure validators. Properties:
 // never throws, only ever answers the documented shapes, and the URL helpers
@@ -27,13 +26,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fc from "fast-check";
 import { isValidUsername } from "../api/core/shapers.ts";
-import { routeForPath } from "../public/js/router.js";
+import { routeForPath } from "#client/router.js";
 import {
   base32Encode, normalizeTotpAlgorithm, verifyTotpCode, totpAt,
 } from "../api/core/totp.ts";
 import { httpsUrlOrEmpty, sourceUrl } from "../api/core/source-url.ts";
-import { safeSourceUrl, DEFAULT_SOURCE_URL } from "../public/js/source-link.js";
-import { maskedExcerpt, maskSpoilers } from "../public/js/markdown.js";
+import { safeSourceUrl, DEFAULT_SOURCE_URL } from "#client/source-link.js";
+import { maskedExcerpt, maskSpoilers } from "#client/markdown.js";
 
 // Fixed seed: a failure reproduces exactly. numRuns stays small (machine-load
 // law: the whole fuzz set must add well under 15 s to `pnpm test`).
@@ -79,9 +78,9 @@ const searchish = fc.oneof(
   fc.constantFrom("?view=new", "?view=unanswered", "?board=constructor", "?q=%", "?q=%%%"),
 );
 
-function assertHttpsOrFallback(value, fallback) {
+function assertHttpsOrFallback(value: unknown, fallback: string) {
   assert.equal(typeof value, "string");
-  if (value === fallback) return;
+  if (typeof value !== "string" || value === fallback) return;
   const parsed = new URL(value);
   assert.equal(parsed.protocol, "https:", value);
   assert.ok(value.startsWith("https://"), value);
@@ -104,7 +103,7 @@ test("fuzz routeForPath: any path/search → a known route object, never a throw
     assert.ok(ROUTE_NAMES.has(route.name), JSON.stringify(route));
     if (route.name === "post") assert.ok(Number.isFinite(route.id) || route.id === Infinity);
     if (route.name === "profile") assert.equal(typeof route.username, "string");
-    if (route.name === "search") assert.ok(route.query.length > 0);
+    if (route.name === "search") assert.ok(typeof route.query === "string" && route.query.length > 0);
   }), FUZZ);
 });
 
@@ -163,7 +162,8 @@ test("fuzz sourceUrl: any env → '' or a credential-free https:// URL", () => {
     }, { requiredKeys: [] }),
   );
   fc.assert(fc.property(envish, (env) => {
-    assertHttpsOrFallback(sourceUrl(env), "");
+    // Fuzzing on purpose with values outside the declared env shape.
+    assertHttpsOrFallback(sourceUrl(env as Parameters<typeof sourceUrl>[0]), "");
   }), FUZZ);
 });
 

@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Honest validators for crawlers (2026-12-17, after Cloudflare's crawl-waste
 // study): Worker-built discovery documents and markdown renderings carry an
 // ETag hashed from the exact body, so it only changes when the content does,
@@ -26,6 +25,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { makeEnv } from "./helpers/d1.ts";
+import type { TestEnv } from "./helpers/d1.ts";
 import { call, seedPost, seedUser } from "./helpers/seed.ts";
 
 const MD = { Accept: "text/markdown" };
@@ -37,17 +37,17 @@ async function seeded() {
   return { env, authorId, postId };
 }
 
-async function revalidates(env, path, headers = {}) {
+async function revalidates(env: TestEnv, path: string, headers: Readonly<Record<string, string>> = {}) {
   const first = await call(env, path, { headers });
   assert.equal(first.status, 200, path);
   const etag = first.headers.get("ETag");
   assert.match(etag || "", /^W\/"[0-9a-f]{32}"$/, path + " has a content-hash ETag");
-  const again = await call(env, path, { headers: { ...headers, "If-None-Match": etag } });
+  const again = await call(env, path, { headers: { ...headers, "If-None-Match": String(etag) } });
   assert.equal(again.status, 304, path + " answers a matching If-None-Match with 304");
   assert.equal(await again.text(), "", path + " 304 has no body");
   assert.equal(again.headers.get("ETag"), etag);
   assert.match(again.headers.get("Cache-Control") || "", /^public/, path + " 304 keeps its cache policy");
-  const reload = await call(env, path, { headers: { ...headers, "If-None-Match": etag, "Cache-Control": "no-cache" } });
+  const reload = await call(env, path, { headers: { ...headers, "If-None-Match": String(etag), "Cache-Control": "no-cache" } });
   assert.equal(reload.status, 200, path + " a no-cache reload never 304s");
   return etag;
 }
@@ -68,7 +68,7 @@ test("the ETag follows the content, not the time it was built", async () => {
   seedPost(env.__sqlite, { authorId, body: "a brand new thread" });
   const after = (await call(env, "/sitemap.xml")).headers.get("ETag");
   assert.notEqual(after, before, "new content, new ETag");
-  const stale = await call(env, "/sitemap.xml", { headers: { "If-None-Match": before } });
+  const stale = await call(env, "/sitemap.xml", { headers: { "If-None-Match": String(before) } });
   assert.equal(stale.status, 200, "an old ETag gets the new body");
 });
 

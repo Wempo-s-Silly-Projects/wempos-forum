@@ -28,7 +28,7 @@ import { makeEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedBan, seedPost, seedUser } from "./helpers/seed.ts";
 import { makeFakeDocument } from "./helpers/fake-dom.ts";
 import { SUMMARY_TOP_LIMIT } from "../api/user-summary.ts";
-import { createUserSummary, itemPath, renderUserSummary } from "../public/js/user-summary.js";
+import { createUserSummary, itemPath, renderUserSummary } from "#client/user-summary.js";
 
 let counter = 0;
 async function person(env, role = "member") {

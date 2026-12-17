@@ -33,9 +33,9 @@ import {
   fillBackupCodesLeft,
   createSessionsPanel,
   fillSessionsPanel,
-} from "../public/js/account-security.js";
-import { openLightbox } from "../public/js/lightbox.js";
-import { t } from "../public/js/i18n.js";
+} from "#client/account-security.js";
+import { openLightbox } from "#client/lightbox.js";
+import { t } from "#client/i18n.js";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const fakeDocument = makeFakeDocument();

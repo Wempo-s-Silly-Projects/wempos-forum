@@ -24,8 +24,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { hashtagAt, hashtagTarget, parseInline } from "../public/js/markdown.js";
-import { BOARD_BY_SLUG } from "../public/js/boards.js";
+import { hashtagAt, hashtagTarget, parseInline } from "#client/markdown.js";
+import { BOARD_BY_SLUG } from "#client/boards.js";
 import { makeFakeDocument } from "./helpers/fake-dom.ts";
 
 const docWith = (on) => makeFakeDocument({

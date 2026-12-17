@@ -18,14 +18,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 2026-11-21 F3: "New since your last visit" — local read marks per thread.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   CATCH_UP_MAX_THREADS, lastSeenFor, newReplyIds, readSeenMap, recordSeen, writeSeenMap,
-} from "../public/js/catch-up.js";
+} from "#client/catch-up.js";
 
 test("newReplyIds returns only replies above the mark; first visit marks nothing", () => {
   const replies = [{ id: 5 }, { id: 9 }, { id: 12 }];

@@ -25,17 +25,17 @@ import { readFileSync } from "node:fs";
 import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
 import {
   COMPOSER_ACCEPT, MAX_COMPOSER_FILE_BYTES, addComposerFiles, isComposerImageType,
-} from "../public/js/attachments.js";
+} from "#client/attachments.js";
 import {
   attachPasteAndDrop, confirmPendingFiles, dismissPendingFiles,
-} from "../public/js/composer-paste.js";
+} from "#client/composer-paste.js";
 import {
   COMPOSER_MAX_CHARS, counterBand, nearLimitThreshold,
-} from "../public/js/composer-limits.js";
-import { createTextarea } from "../public/js/forms.js";
-import { createEditComposer, editHasUnsavedChanges } from "../public/js/render.js";
+} from "#client/composer-limits.js";
+import { createTextarea } from "#client/forms.js";
+import { createEditComposer, editHasUnsavedChanges } from "#client/render.js";
 import { MAX_COMPOSER_BODY_CHARS } from "../api/posts-write.ts";
-import { LOCALES } from "../public/js/i18n.js";
+import { LOCALES } from "#client/i18n.js";
 
 // fake-dom does not mirror dataset into [data-*] selectors, so walk it.
 const byData = (root, key, value) => {

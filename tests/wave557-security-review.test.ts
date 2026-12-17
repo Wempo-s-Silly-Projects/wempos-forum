@@ -39,9 +39,9 @@ import { D1_MAX_BOUND_PARAMS, REPLY_BUMP_SQL } from "../constants.ts";
 globalThis.speechSynthesis ??= { speak() {}, cancel() {}, getVoices: () => [] };
 globalThis.SpeechSynthesisUtterance ??= function Utterance() {};
 
-const { createPostCard } = await import("../public/js/render.js");
-const { createSlowModeForm } = await import("../public/js/slow-mode.js");
-const { organizeThreadActions } = await import("../public/js/thread-actions.js");
+const { createPostCard } = await import("#client/render.js");
+const { createSlowModeForm } = await import("#client/slow-mode.js");
+const { organizeThreadActions } = await import("#client/thread-actions.js");
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const doc = makeFakeDocument();

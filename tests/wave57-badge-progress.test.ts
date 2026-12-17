@@ -26,8 +26,8 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import {
   BADGE_TIERS, badgeKeyFor, createNextBadge, nextBadgeProgress,
-} from "../public/js/badge-progress.js";
-import { interpolate, t } from "../public/js/i18n.js";
+} from "#client/badge-progress.js";
+import { interpolate, t } from "#client/i18n.js";
 import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
 
 const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");

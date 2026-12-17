@@ -28,7 +28,7 @@ import { makeEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedBan, seedPost, seedUser } from "./helpers/seed.ts";
 import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
 import { BIO_EXCERPT_LENGTH, bioExcerpt } from "../api/user-cards.ts";
-import { CARD_TTL_MS, cardCache, closeUserCard, openUserCard, renderUserCard, userCardClick } from "../public/js/user-card.js";
+import { CARD_TTL_MS, cardCache, closeUserCard, openUserCard, renderUserCard, userCardClick } from "#client/user-card.js";
 
 let counter = 0;
 async function person(env, role = "member", extra = {}) {

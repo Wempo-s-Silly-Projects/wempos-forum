@@ -41,10 +41,10 @@ import {
 import { moduleForPath } from "../api/core/modules.ts";
 import { assemblePage, matchExpression, searchExcerpt, searchTerms } from "../api/full-search.ts";
 import { syncSearchPosts } from "../api/search-index.ts";
-import { ROUTE_MODULE_LOADERS, ROUTE_OWNERS } from "../public/js/route-modules.js";
-import { routeForPath, routeModuleId } from "../public/js/router.js";
-import { fullSearchPagePath } from "../public/js/search-filters.js";
-import { highlightTerms } from "../public/js/search-highlight.js";
+import { ROUTE_MODULE_LOADERS, ROUTE_OWNERS } from "#client/route-modules.js";
+import { routeForPath, routeModuleId } from "#client/router.js";
+import { fullSearchPagePath } from "#client/search-filters.js";
+import { highlightTerms } from "#client/search-highlight.js";
 
 const ROOT = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, ROOT), "utf8");

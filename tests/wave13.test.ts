@@ -28,7 +28,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { makeEnv } from "./helpers/d1.ts";
 import { call, forgeSession, now, seedBan, seedPost, seedUser } from "./helpers/seed.ts";
-import { createRecentThreads, formatJoinedDate, threadExcerpt, THREAD_EXCERPT_MAX } from "../public/js/profile-extras.js";
+import { createRecentThreads, formatJoinedDate, threadExcerpt, THREAD_EXCERPT_MAX } from "#client/profile-extras.js";
 import { findByClass, countByClass, makeFakeDocument } from "./helpers/fake-dom.ts";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");

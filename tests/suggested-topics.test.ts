@@ -28,7 +28,7 @@ import assert from "node:assert/strict";
 import { makeEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedBan, seedPost, seedUser } from "./helpers/seed.ts";
 import { makeFakeDocument } from "./helpers/fake-dom.ts";
-import { createSuggestedList } from "../public/js/suggested-topics.js";
+import { createSuggestedList } from "#client/suggested-topics.js";
 
 let counter = 0;
 async function person(env, role = "member") {

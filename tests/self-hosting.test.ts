@@ -30,7 +30,7 @@ import assert from "node:assert/strict";
 import worker from "../worker.ts";
 import { makeEnv } from "./helpers/d1.ts";
 import { forgeSession, makeRequest, seedPost, seedUser } from "./helpers/seed.ts";
-import { wempoAccountsSignInUrl, wempoAccountsSignOutUrl } from "../public/js/sso.js";
+import { wempoAccountsSignInUrl, wempoAccountsSignOutUrl } from "#client/sso.js";
 
 const OWNER_ORIGIN = "https://wempos-forum.com";
 // The owner's host must never leak into a self-hosted copy. Checked by

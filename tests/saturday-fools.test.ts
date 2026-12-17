@@ -34,15 +34,15 @@ import { call, forgeSession, seedUser } from "./helpers/seed.ts";
 import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
 import { DEFAULT_SATURDAY_FOOLS, SATURDAY_FOOLS_OFF_SETTING } from "../constants.ts";
 import { saturdayFoolsMeta, saturdayFoolsMode } from "../api/saturday-fools.ts";
-import { checkSaturdayFools, saturdayFoolsDue } from "../public/js/fun-gate.js";
+import { checkSaturdayFools, saturdayFoolsDue } from "#client/fun-gate.js";
 import {
   FOOLS_BANNER_CLOSED_KEY, createSaturdayFools, gagForDate, gagRunner, isLocalSaturday, isValidGag,
   localDateKey, msUntilLocalMidnight,
-} from "../public/js/fun/saturday-fools.js";
-import { GAGS } from "../public/js/fun/saturday-fools/index.js";
-import { preserveAccessibleName, restoreAccessibleNames, cssString } from "../public/js/fun/saturday-fools/helpers.js";
-import { FOOLS_SAVE_FORM, isOwner } from "../public/js/desk/saturday-fools.js";
-import { FORM_OWNERS } from "../public/js/route-modules.js";
+} from "#client/fun/saturday-fools.js";
+import { GAGS } from "#client/fun/saturday-fools/index.js";
+import { preserveAccessibleName, restoreAccessibleNames, cssString } from "#client/fun/saturday-fools/helpers.js";
+import { FOOLS_SAVE_FORM, isOwner } from "#client/desk/saturday-fools.js";
+import { FORM_OWNERS } from "#client/route-modules.js";
 
 const ROOT = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, ROOT), "utf8");

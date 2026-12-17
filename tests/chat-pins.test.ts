@@ -27,7 +27,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   MAX_PINNED_CHATS, PINS_STORAGE_KEY, clearAllPins, isPinned, pinsKey, readPins, sortPinnedFirst, togglePin, writePins,
-} from "../public/js/chat-pins.js";
+} from "#client/chat-pins.js";
 
 const memoryStorage = () => {
   const data = new Map();

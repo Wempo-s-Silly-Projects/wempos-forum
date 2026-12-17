@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Security audit #12: the SessionStart hook installs claude-setup from one
 // pinned, checked commit, never whatever its main branch holds today.
 import { test } from "node:test";

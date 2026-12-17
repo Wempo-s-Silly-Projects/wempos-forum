@@ -28,7 +28,7 @@ import { makeEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedPost, seedUser } from "./helpers/seed.ts";
 import { cleanNoticeText, noticeFor, recordAutoNotice } from "../api/post-notices.ts";
 import { makeFakeDocument } from "./helpers/fake-dom.ts";
-import { createPostNotice, createPostNoticeButton, planNoticeEdit } from "../public/js/post-notices.js";
+import { createPostNotice, createPostNoticeButton, planNoticeEdit } from "#client/post-notices.js";
 
 const DAY = 86400;
 let counter = 0;

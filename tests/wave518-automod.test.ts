@@ -389,7 +389,7 @@ test("staff DM report desk lists open reports and resolves them", async () => {
 // Client pins: the member-facing DM report and the desk's two new sections.
 import { readFileSync } from "node:fs";
 import { findByClass, makeFakeDocument } from "./helpers/fake-dom.ts";
-import { createAutoModLog, createDmReportQueue } from "../public/js/desk/automod.js";
+import { createAutoModLog, createDmReportQueue } from "#client/desk/automod.js";
 
 const read = (file) => readFileSync(new URL("../" + file, import.meta.url), "utf8");
 

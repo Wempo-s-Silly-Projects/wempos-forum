@@ -29,7 +29,7 @@ import { makeEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedPost, seedUser } from "./helpers/seed.ts";
 import { cleanEntry, entryMatches, linksIn, screenPost } from "../api/screened-urls.ts";
 import { makeFakeDocument } from "./helpers/fake-dom.ts";
-import { createScreenedUrlsPanel } from "../public/js/desk/screened-urls.js";
+import { createScreenedUrlsPanel } from "#client/desk/screened-urls.js";
 
 let counter = 0;
 async function person(env, role = "member") {

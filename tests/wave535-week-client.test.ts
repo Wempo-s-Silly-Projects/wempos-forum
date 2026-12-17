@@ -25,9 +25,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { routeForPath } from "../public/js/router.js";
-import { createPostCard } from "../public/js/render.js";
-import { createShowcaseGallery } from "../public/js/traditions.js";
+import { routeForPath } from "#client/router.js";
+import { createPostCard } from "#client/render.js";
+import { createShowcaseGallery } from "#client/traditions.js";
 import { countByClass, makeFakeDocument } from "./helpers/fake-dom.ts";
 
 const source = (path) => readFileSync(new URL("../public/js/" + path, import.meta.url), "utf8");

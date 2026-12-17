@@ -31,7 +31,7 @@ import {
 } from "../api/post-timers.ts";
 import {
   createPostTimerNotices, createPostTimersPanel, fromLocalInput, loadPostTimers, toLocalInput,
-} from "../public/js/post-timers.js";
+} from "#client/post-timers.js";
 
 let counter = 0;
 async function person(env, role = "member") {

@@ -96,11 +96,11 @@ globalThis.fetch = async (path, init = {}) => {
   return json(200, { replies: [] });
 };
 
-const { startRouter } = await import("../public/js/router.js");
-const { state } = await import("../public/js/state.js");
-const { api } = await import("../public/js/api.js");
-const { getConfirmHandler, statusMessage, errorMessage } = await import("../public/js/dom.js");
-const { ACTIONS } = await import("../public/js/routes/profile.js");
+const { startRouter } = await import("#client/router.js");
+const { state } = await import("#client/state.js");
+const { api } = await import("#client/api.js");
+const { getConfirmHandler, statusMessage, errorMessage } = await import("#client/dom.js");
+const { ACTIONS } = await import("#client/routes/profile.js");
 
 // The route renderer stands in for app.js's renderRoute: it fetches exactly
 // what the real post/search/feed renderers fetch first, and a throw becomes

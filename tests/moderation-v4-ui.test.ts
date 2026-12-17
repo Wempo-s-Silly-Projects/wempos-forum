@@ -26,9 +26,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
 import { readFileSync } from "node:fs";
-import { createModerationHistory, createModerationNotices } from "../public/js/mod-notices.js";
-import { createCaseDetail, createCasesPanel, createReleaseHoldsForm } from "../public/js/desk/cases.js";
-import { renderBannedScreen } from "../public/js/banned.js";
+import { createModerationHistory, createModerationNotices } from "#client/mod-notices.js";
+import { createCaseDetail, createCasesPanel, createReleaseHoldsForm } from "#client/desk/cases.js";
+import { renderBannedScreen } from "#client/banned.js";
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 const recorder = (reply = {}) => {

@@ -35,16 +35,16 @@ import { FakeNode, makeFakeDocument, findByClass } from "./helpers/fake-dom.ts";
 import {
   GLOBAL_KEY_BINDINGS, GLOBAL_SHORTCUT_ROWS, bindGlobalKeys, createShortcutHelp, ignoreGlobalKey,
   readGlobalKeysOn, writeGlobalKeysOn,
-} from "../public/js/global-keys.js";
-import { createRouteProgress } from "../public/js/route-progress.js";
-import { TOOLTIP_SELECTOR, hideTooltip, prepareTooltipTrigger, showTooltip } from "../public/js/tooltips.js";
-import { createThreadOutline, pickActiveReply } from "../public/js/thread-outline.js";
-import { animateLists, motionTargets } from "../public/js/route-enhance.js";
-import { SORTABLE_TABLE_SELECTOR, makeTablesSortable } from "../public/js/route-enhance.js";
-import { countUpStats } from "../public/js/route-enhance.js";
-import { HEADROOM_QUERY, initHeadroom } from "../public/js/header-headroom.js";
-import { createLeaderboardTable } from "../public/js/leaderboard-table.js";
-import { vendorLicense } from "../public/js/vendor-cdn.js";
+} from "#client/global-keys.js";
+import { createRouteProgress } from "#client/route-progress.js";
+import { TOOLTIP_SELECTOR, hideTooltip, prepareTooltipTrigger, showTooltip } from "#client/tooltips.js";
+import { createThreadOutline, pickActiveReply } from "#client/thread-outline.js";
+import { animateLists, motionTargets } from "#client/route-enhance.js";
+import { SORTABLE_TABLE_SELECTOR, makeTablesSortable } from "#client/route-enhance.js";
+import { countUpStats } from "#client/route-enhance.js";
+import { HEADROOM_QUERY, initHeadroom } from "#client/header-headroom.js";
+import { createLeaderboardTable } from "#client/leaderboard-table.js";
+import { vendorLicense } from "#client/vendor-cdn.js";
 
 const ROOT = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, ROOT), "utf8");

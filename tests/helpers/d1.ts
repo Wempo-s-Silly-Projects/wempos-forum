@@ -231,6 +231,9 @@ export function makeAssets(handler?: (request: Request) => Response | Promise<Re
   };
 }
 
+// A hand-built env for unit tests that touch only a few bindings.
+export const asEnv = (bindings: Readonly<Record<string, unknown>> = {}): Env => bindings as unknown as Env;
+
 export function makeEnv(overrides: Readonly<Record<string, unknown>> = {}): TestEnv {
   const schema = overrides.FORUM_DB ? null : loadSchema();
   const { bindings } = makeLimiters();

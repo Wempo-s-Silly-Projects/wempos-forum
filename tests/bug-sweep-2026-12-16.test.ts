@@ -28,8 +28,8 @@ import { readFileSync } from "node:fs";
 import * as constants from "../constants.ts";
 import { forumDocumentSecurityHeaders } from "../api/core/http.ts";
 import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
-import { enhanceProfileColours } from "../public/js/profile-colours.js";
-import { markSessionKnown, sessionKnown, state } from "../public/js/state.js";
+import { enhanceProfileColours } from "#client/profile-colours.js";
+import { markSessionKnown, sessionKnown, state } from "#client/state.js";
 
 const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 

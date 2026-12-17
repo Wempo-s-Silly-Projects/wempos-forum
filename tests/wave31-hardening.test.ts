@@ -38,7 +38,7 @@ import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
 import { MAX_ATTACHMENT_FILES, readComposedBody } from "../api/attachments.ts";
 import { banFilterSql, replyCountsBinds, replyCountsSql } from "../api/posts-feed.ts";
 import { viewerBlockFilterSql } from "../api/core/blocks.ts";
-import { createEditComposer, editHasUnsavedChanges } from "../public/js/render.js";
+import { createEditComposer, editHasUnsavedChanges } from "#client/render.js";
 
 const D1_MAX_BOUND_PARAMS = 100;
 const FEED_MAX_PAGE = 20;

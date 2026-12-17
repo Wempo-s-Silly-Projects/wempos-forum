@@ -26,8 +26,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { makeFakeDocument } from "./helpers/fake-dom.ts";
-import { numberSuggestionCards } from "../public/js/suggestion-rank.js";
-import { t } from "../public/js/i18n.js";
+import { numberSuggestionCards } from "#client/suggestion-rank.js";
+import { t } from "#client/i18n.js";
 
 const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const LOCALES = ["ar", "de", "es", "fr", "he", "hi", "id", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr", "uk", "vi", "zh-Hans", "zh-Hant",

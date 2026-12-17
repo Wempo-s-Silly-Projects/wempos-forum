@@ -29,8 +29,8 @@ import { readFileSync } from "node:fs";
 import {
   REPLY_HASH_PATTERN, REPLY_HIGHLIGHT_CLASS, REPLY_HIGHLIGHT_FADE_CLASS, REPLY_HIGHLIGHT_MS,
   anchorReplyCard, bindReplyHashChange, highlightReplyFromHash, parseReplyHash, replyAnchorId, replyPermalink,
-} from "../public/js/reply-anchor.js";
-import { createPostCard } from "../public/js/render.js";
+} from "#client/reply-anchor.js";
+import { createPostCard } from "#client/render.js";
 import { makeFakeDocument, findByClass, countByClass } from "./helpers/fake-dom.ts";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");

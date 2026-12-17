@@ -34,9 +34,9 @@ import {
   createRecentThreads,
   createStatusForm,
   createStatusLine,
-} from "../public/js/profile-extras.js";
-import { formatClosesIn, renderPollBlock } from "../public/js/polls.js";
-import { t } from "../public/js/i18n.js";
+} from "#client/profile-extras.js";
+import { formatClosesIn, renderPollBlock } from "#client/polls.js";
+import { t } from "#client/i18n.js";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const doc = makeFakeDocument();

@@ -31,7 +31,7 @@ import { makeFakeDocument } from "./helpers/fake-dom.ts";
 import {
   BOOKMARK_REMINDER_LABEL, MAX_REMINDER_LIST, MAX_PENDING_REMINDERS, runDueBookmarkReminders,
 } from "../api/bookmark-reminders.ts";
-import { attachBookmarkReminders, presetTime } from "../public/js/bookmark-reminders.js";
+import { attachBookmarkReminders, presetTime } from "#client/bookmark-reminders.js";
 
 let counter = 0;
 async function person(env, role = "member") {

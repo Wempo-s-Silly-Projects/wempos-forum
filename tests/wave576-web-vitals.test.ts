@@ -36,16 +36,16 @@ import { makeEnv } from "./helpers/d1.ts";
 import { forgeSession, seedUser } from "./helpers/seed.ts";
 import { FakeNode, findByClass, makeFakeDocument } from "./helpers/fake-dom.ts";
 import { secureResponse } from "../api/core/http.ts";
-import { ROUTE_NAMES, routeForPath } from "../public/js/router.js";
+import { ROUTE_NAMES, routeForPath } from "#client/router.js";
 import {
   bucketIndex, p75FromBuckets, vitalsBand, validateVitalsBeacon,
 } from "../api/vitals.ts";
 import {
   VITALS_ENDPOINT, VITALS_METRICS, VITALS_ROUTES, WEB_VITALS_SRC,
   routeTemplate, sendVitals, startVitals, vitalsAllowed, vitalsBody,
-} from "../public/js/vitals.js";
-import { createSiteHealthPanel } from "../public/js/desk/site-health.js";
-import { vendorLicense, vendorUrl } from "../public/js/vendor-cdn.js";
+} from "#client/vitals.js";
+import { createSiteHealthPanel } from "#client/desk/site-health.js";
+import { vendorLicense, vendorUrl } from "#client/vendor-cdn.js";
 
 const ROOT = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, ROOT), "utf8");

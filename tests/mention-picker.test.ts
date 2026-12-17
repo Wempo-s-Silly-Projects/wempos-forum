@@ -25,7 +25,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   MAX_MENTION_SUGGESTIONS, applyMention, mentionQueryAt, rankMentionUsers,
-} from "../public/js/mention-picker.js";
+} from "#client/mention-picker.js";
 
 test("mentionQueryAt finds the token ending at the caret", () => {
   assert.deepEqual(mentionQueryAt("hi @ItsW", 8), { start: 3, query: "itsw" });

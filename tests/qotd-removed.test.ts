@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // 2026-12-15, Wempo: "Remove qotd". The Question of the Day is gone: no
 // GET /api/traditions/qotd, no "Today's question" on home, no QOTD chip on
 // thread cards, no onboarding line for it. Nothing was stored for it (it was
@@ -29,10 +28,10 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { makeEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedPost, seedUser } from "./helpers/seed.ts";
-import * as traditions from "../public/js/traditions.js";
-import { pendingCards } from "../public/js/newcomer.js";
+import * as traditions from "#client/traditions.js";
+import { pendingCards } from "#client/newcomer.js";
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
 test("qotd removed: GET /api/traditions/qotd is not a route any more", async () => {
   const env = makeEnv();
@@ -49,8 +48,9 @@ test("qotd removed: GET /api/traditions/qotd is not a route any more", async () 
 });
 
 test("qotd removed: no client code builds or fetches it", () => {
-  assert.equal(traditions.isQotdBody, undefined);
-  assert.equal(traditions.createQotdBanner, undefined);
+  // Looked up by name: these exports are gone, so the types no longer know them.
+  assert.equal(Reflect.get(traditions, "isQotdBody"), undefined);
+  assert.equal(Reflect.get(traditions, "createQotdBanner"), undefined);
   for (const path of ["public/js/routes/feed.js", "public/js/render.js", "public/js/newcomer.js",
     "public/styles.css", "api/traditions.ts"]) {
     assert.doesNotMatch(read(path).replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, ""), /qotd/i, path);

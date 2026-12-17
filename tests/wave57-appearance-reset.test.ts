@@ -30,19 +30,19 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import {
   APPEARANCE_DEFAULTS, APPEARANCE_KEYS, createAppearanceReset, resetAppearance,
-} from "../public/js/appearance-reset.js";
-import { TEXT_SIZE_STORAGE_KEY } from "../public/js/text-size.js";
+} from "#client/appearance-reset.js";
+import { TEXT_SIZE_STORAGE_KEY } from "#client/text-size.js";
 import {
   EASY_READING_CLASS, EASY_READING_STORAGE_KEY, LINE_SPACING_STORAGE_KEY, LINK_UNDERLINE_STORAGE_KEY,
-} from "../public/js/reading-comfort.js";
-import { CONTRAST_STORAGE_KEY, HIGH_CONTRAST_CLASS } from "../public/js/high-contrast.js";
-import { TAB_UNREAD_STORAGE_KEY } from "../public/js/tab-unread.js";
+} from "#client/reading-comfort.js";
+import { CONTRAST_STORAGE_KEY, HIGH_CONTRAST_CLASS } from "#client/high-contrast.js";
+import { TAB_UNREAD_STORAGE_KEY } from "#client/tab-unread.js";
 // The retired "Hide strong language" device key (Dec 2026: the server word
 // filter covers it now). A stale value in an old browser is not a display
 // choice, so Reset appearance still leaves it alone.
 const STRONG_LANGUAGE_STORAGE_KEY = "forum-hide-strong-language";
-import { THEME_STORAGE_KEY } from "../public/js/theme.js";
-import { t } from "../public/js/i18n.js";
+import { THEME_STORAGE_KEY } from "#client/theme.js";
+import { t } from "#client/i18n.js";
 import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
 
 const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");

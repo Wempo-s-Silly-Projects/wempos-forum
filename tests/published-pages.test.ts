@@ -136,7 +136,7 @@ test("unpublish takes the page down; helpers reject junk", async () => {
 import { makeFakeDocument } from "./helpers/fake-dom.ts";
 import {
   attachPagePublishing, createPublishedPage, isSlug, paintPublishControls, publishedPageApiPath, readPublishedPage, suggestSlug,
-} from "../public/js/published-pages.js";
+} from "#client/published-pages.js";
 
 const pageDoc = (on) => makeFakeDocument({
   querySelector: (selector) => (selector === 'meta[name="site-modules-on"]' && on ? { getAttribute: () => "page-publishing" } : null),

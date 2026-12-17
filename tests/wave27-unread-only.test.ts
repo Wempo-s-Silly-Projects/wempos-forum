@@ -26,8 +26,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { onlyUnread } from "../public/js/chat-filter.js";
-import { LOCALES } from "../public/js/i18n.js";
+import { onlyUnread } from "#client/chat-filter.js";
+import { LOCALES } from "#client/i18n.js";
 
 const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const NEW_KEYS = ["chat.unreadOnly", "chat.noUnreadChats"];

@@ -30,9 +30,9 @@ import { makeFakeDocument } from "./helpers/fake-dom.ts";
 globalThis.speechSynthesis ??= { speak() {}, cancel() {}, getVoices: () => [] };
 globalThis.SpeechSynthesisUtterance ??= function Utterance() {};
 
-const { createPostCard } = await import("../public/js/render.js");
-const { organizePostActions } = await import("../public/js/post-more.js");
-const { PROFILE_ACCENT_PRESETS } = await import("../public/js/profile-editor.js");
+const { createPostCard } = await import("#client/render.js");
+const { organizePostActions } = await import("#client/post-more.js");
+const { PROFILE_ACCENT_PRESETS } = await import("#client/profile-editor.js");
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const CSS = read("public/styles.css");

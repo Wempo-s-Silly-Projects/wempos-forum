@@ -29,13 +29,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
-import { clearAllCatchUp } from "../public/js/catch-up.js";
-import { clearAllPins } from "../public/js/chat-pins.js";
-import { clearAllMutes } from "../public/js/chat-mutes.js";
-import { clearAllDrafts } from "../public/js/drafts.js";
-import { clearAllRecents } from "../public/js/gallery-picks.js";
-import { clearAllNewcomer } from "../public/js/newcomer.js";
-import { markSsoStarted, redeemReturnTicket } from "../public/js/sso.js";
+import { clearAllCatchUp } from "#client/catch-up.js";
+import { clearAllPins } from "#client/chat-pins.js";
+import { clearAllMutes } from "#client/chat-mutes.js";
+import { clearAllDrafts } from "#client/drafts.js";
+import { clearAllRecents } from "#client/gallery-picks.js";
+import { clearAllNewcomer } from "#client/newcomer.js";
+import { markSsoStarted, redeemReturnTicket } from "#client/sso.js";
 
 const DEVICE_PREFS = {
   "forum-theme": "dark",

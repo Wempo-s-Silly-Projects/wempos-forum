@@ -35,7 +35,7 @@ import {
 } from "../api/branding.ts";
 import {
   DEFAULT_SITE_NAME, LOCALES, createTranslator, readBrand, translateStatic,
-} from "../public/js/i18n.js";
+} from "#client/i18n.js";
 
 const ROOT = new URL("../", import.meta.url);
 const LOCALE_DIR = new URL("public/locales/", ROOT);

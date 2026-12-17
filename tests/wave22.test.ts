@@ -27,10 +27,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { FakeNode, makeFakeDocument, findByClass } from "./helpers/fake-dom.ts";
-import { openLightbox } from "../public/js/lightbox.js";
-import { focusPageHeading } from "../public/js/focus-utils.js";
-import { createSettingsFilter } from "../public/js/settings-tools.js";
-import { renderNotificationsPage } from "../public/js/notifications.js";
+import { openLightbox } from "#client/lightbox.js";
+import { focusPageHeading } from "#client/focus-utils.js";
+import { createSettingsFilter } from "#client/settings-tools.js";
+import { renderNotificationsPage } from "#client/notifications.js";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const fakeDocument = makeFakeDocument();

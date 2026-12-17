@@ -57,7 +57,7 @@ globalThis.document = { ...makeFakeDocument(), querySelector: () => new FakeNode
 globalThis.window = {
   location: { assign: (url) => assigned.push(url), origin: "https://wempos-forum.com", hostname: "wempos-forum.com" },
 };
-const { ACTIONS } = await import("../public/js/routes/account-nav.js");
+const { ACTIONS } = await import("#client/routes/account-nav.js");
 
 const arrange = (fetchImpl) => {
   const storage = fakeStorage([...ACCOUNT_KEYS, ...DEVICE_KEYS].map((key) => [key, "x"]));

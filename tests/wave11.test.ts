@@ -24,7 +24,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { isImeComposing } from "../public/js/focus-utils.js";
+import { isImeComposing } from "#client/focus-utils.js";
 
 const source = (path) => readFileSync(new URL("../public/js/" + path, import.meta.url), "utf8");
 
@@ -52,7 +52,7 @@ test("the mention picker's keys stand down during IME composition", () => {
 });
 
 // Wave 2026-11-21-11 F2: a "You" chip on the signed-in member's own cards.
-import { createPostCard } from "../public/js/render.js";
+import { createPostCard } from "#client/render.js";
 import { countByClass, makeFakeDocument } from "./helpers/fake-dom.ts";
 
 const card = (authorId, viewer) => createPostCard({

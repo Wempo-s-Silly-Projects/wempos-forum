@@ -28,7 +28,7 @@ import assert from "node:assert/strict";
 import { makeEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedPost, seedUser } from "./helpers/seed.ts";
 import { cleanIllegalDetails, hiddenLabel, MAX_LAW_TEXT } from "../api/dsa-reports.ts";
-import { dsaNotificationLabel, illegalPayload, prepareIllegalReport, syncIllegalFields } from "../public/js/dsa-reports.js";
+import { dsaNotificationLabel, illegalPayload, prepareIllegalReport, syncIllegalFields } from "#client/dsa-reports.js";
 
 let counter = 0;
 async function person(env, role = "member") {

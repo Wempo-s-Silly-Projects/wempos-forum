@@ -35,18 +35,18 @@ import * as constants from "../constants.ts";
 import { secureResponse, securityHeaders } from "../api/core/http.ts";
 import {
   EMBED_URL_MAX_CHARS, YOUTUBE_EMBED_ORIGIN, classifyEmbed, parseStartSeconds, standaloneLink,
-} from "../public/js/embeds/classify.js";
-import { createEmbed } from "../public/js/embeds/embeds.js";
-import { youtubeEmbedSrc } from "../public/js/embeds/youtube.js";
+} from "#client/embeds/classify.js";
+import { createEmbed } from "#client/embeds/embeds.js";
+import { youtubeEmbedSrc } from "#client/embeds/youtube.js";
 import {
   HLS_SRC, PLYR_CSS, PLYR_ICON_URL, PLYR_SRC, hlsConfig, plyrOptions, sameOriginFetchSetup,
-} from "../public/js/embeds/media.js";
-import { WAVESURFER_SRC } from "../public/js/embeds/waveform.js";
-import { MODEL_VIEWER_SRC, modelViewerConfig } from "../public/js/embeds/model.js";
-import { renderBodyBlocks } from "../public/js/render.js";
-import { t } from "../public/js/i18n.js";
+} from "#client/embeds/media.js";
+import { WAVESURFER_SRC } from "#client/embeds/waveform.js";
+import { MODEL_VIEWER_SRC, modelViewerConfig } from "#client/embeds/model.js";
+import { renderBodyBlocks } from "#client/render.js";
+import { t } from "#client/i18n.js";
 import { FakeNode, findByClass, makeFakeDocument } from "./helpers/fake-dom.ts";
-import { vendorLicense } from "../public/js/vendor-cdn.js";
+import { vendorLicense } from "#client/vendor-cdn.js";
 
 const ROOT = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, ROOT), "utf8");

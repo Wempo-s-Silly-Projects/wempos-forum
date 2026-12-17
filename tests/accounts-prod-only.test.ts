@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wempo Accounts is production-only (security audit 2026-12-17): it signs in
 // against prod's users table, so beta (own D1) and preview must not redeem
 // its tickets or link to it. Production keeps both.
@@ -29,7 +28,7 @@ import { readFileSync } from "node:fs";
 const toml = readFileSync(new URL("../wrangler.toml", import.meta.url), "utf8");
 
 // The text of one [env.<name>...] family, up to the next env family.
-function envBlock(name) {
+function envBlock(name: string) {
   const lines = toml.split("\n");
   const start = lines.findIndex((line) => line.trim() === `[env.${name}]`);
   assert.ok(start >= 0, name);

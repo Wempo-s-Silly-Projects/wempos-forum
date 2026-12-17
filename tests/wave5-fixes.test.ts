@@ -31,7 +31,7 @@ import { makeEnv } from "./helpers/d1.ts";
 import { call, forgeSession, now, seedBan, seedUser } from "./helpers/seed.ts";
 import {
   CATCH_UP_STORAGE_KEY, catchUpKey, clearAllCatchUp, readSeenMap, recordSeen, writeSeenMap,
-} from "../public/js/catch-up.js";
+} from "#client/catch-up.js";
 
 let env;
 let db;

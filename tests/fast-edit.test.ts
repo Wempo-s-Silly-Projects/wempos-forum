@@ -25,8 +25,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { applyFastEdit, askFastEdit, planFastEdit } from "../public/js/fast-edit.js";
-import { SPOILER_MASK } from "../public/js/markdown.js";
+import { applyFastEdit, askFastEdit, planFastEdit } from "#client/fast-edit.js";
+import { SPOILER_MASK } from "#client/markdown.js";
 
 test("planFastEdit only maps a selection found exactly once", () => {
   const body = "hello **world**, the cat sat on the mat";

@@ -32,9 +32,9 @@ import { cleanBody, cleanTitle, MAX_CANNED_BODY, MAX_CANNED_TITLE } from "../api
 import {
   cannedRepliesAllowed, createCannedPanel, createCannedRepliesToggle, insertCannedReply, previewOf, searchCannedReplies,
   MAX_CANNED_BODY as CLIENT_MAX_BODY, MAX_CANNED_TITLE as CLIENT_MAX_TITLE,
-} from "../public/js/canned-replies.js";
-import { createComposerToolbar } from "../public/js/composer-toolbar.js";
-import { createCannedRepliesPanel } from "../public/js/desk/canned-replies.js";
+} from "#client/canned-replies.js";
+import { createComposerToolbar } from "#client/composer-toolbar.js";
+import { createCannedRepliesPanel } from "#client/desk/canned-replies.js";
 
 let counter = 0;
 async function person(env, role = "member") {

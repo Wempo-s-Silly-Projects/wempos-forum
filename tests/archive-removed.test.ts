@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // The public "Deleted posts" archive page is gone (owner call, 2026-12-15):
 // no /archive route, no nav entry, no GET /api/archive. The post_archive
 // table and the rows a deletion writes into it stay — they back the
@@ -29,8 +28,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { makeEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedPost, seedUser } from "./helpers/seed.ts";
-import { routeForPath, ROUTE_NAMES } from "../public/js/router.js";
-import { NAV_ITEMS } from "../public/js/nav-items.js";
+import { routeForPath, ROUTE_NAMES } from "#client/router.js";
+import { NAV_ITEMS } from "#client/nav-items.js";
 
 test("the archive page and its API are gone", async () => {
   const env = makeEnv();
@@ -49,6 +48,6 @@ test("deleting a post still records it in post_archive", async () => {
   const res = await call(env, "/api/posts/" + postId, { method: "DELETE", session: forgeSession(db, alice) });
   assert.equal(res.status, 200);
   const row = db.prepare("SELECT body, deleted_because FROM post_archive WHERE original_post_id = ?").get(postId);
-  assert.equal(row.body, "ARCHIVEKEEPTXT");
-  assert.equal(row.deleted_because, "post-delete");
+  assert.equal(row?.body, "ARCHIVEKEEPTXT");
+  assert.equal(row?.deleted_because, "post-delete");
 });

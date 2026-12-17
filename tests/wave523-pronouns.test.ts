@@ -31,7 +31,7 @@ import { makeEnv, makeLimiters } from "./helpers/d1.ts";
 import { call, forgeSession, now, seedBan, seedUser } from "./helpers/seed.ts";
 import { makeFakeDocument } from "./helpers/fake-dom.ts";
 import { normalizePronouns, PRONOUNS_PATTERN } from "../api/pronouns.ts";
-import { createPronouns } from "../public/js/profile-extras.js";
+import { createPronouns } from "#client/profile-extras.js";
 
 const ROOT = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, ROOT), "utf8");
@@ -280,7 +280,7 @@ test("the profile header shows pronouns next to the name; the editor offers the 
 });
 
 test("the new strings exist in en and every locale", async () => {
-  const { LOCALES } = await import("../public/js/i18n.js");
+  const { LOCALES } = await import("#client/i18n.js");
   const keys = ["profileEditor.pronouns", "profileEditor.pronounsHelp", "errors.pronounsInvalid", "errors.pronounsNotAllowed"];
   const english = JSON.parse(read("public/locales/en.json"));
   assert.equal(english["profileEditor.pronounsHelp"], "optional! letters, spaces, / and - only, up to 24 characters.");

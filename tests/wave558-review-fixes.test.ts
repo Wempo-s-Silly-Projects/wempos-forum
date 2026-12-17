@@ -31,14 +31,14 @@ import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
 globalThis.speechSynthesis ??= { speak() {}, cancel() {}, getVoices: () => [] };
 globalThis.SpeechSynthesisUtterance ??= function Utterance() {};
 
-const { createPostCard } = await import("../public/js/render.js");
-const { createShareButton, shareMenuOffersCopyLink } = await import("../public/js/share.js");
-const { createSlowModeForm } = await import("../public/js/slow-mode.js");
+const { createPostCard } = await import("#client/render.js");
+const { createShareButton, shareMenuOffersCopyLink } = await import("#client/share.js");
+const { createSlowModeForm } = await import("#client/slow-mode.js");
 const {
   organizeThreadActions, captureMoreFocus, restoreMoreFocus,
-} = await import("../public/js/thread-actions.js");
-const { buildSettingsHub } = await import("../public/js/settings-groups.js");
-const { t } = await import("../public/js/i18n.js");
+} = await import("#client/thread-actions.js");
+const { buildSettingsHub } = await import("#client/settings-groups.js");
+const { t } = await import("#client/i18n.js");
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const doc = makeFakeDocument();

@@ -31,14 +31,14 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import * as constants from "../constants.ts";
-import { vendorLicense, vendorPin } from "../public/js/vendor-cdn.js";
+import { vendorLicense, vendorPin } from "#client/vendor-cdn.js";
 import { imageDimensions, inspectImageUpload, sanitizeImage } from "../api/core/images.ts";
 import { attachmentRowsForView, insertAttachments, readComposedBody } from "../api/attachments.ts";
 import {
   UPLOAD_AVATAR_TARGET_MAX_MB, UPLOAD_MAX_LONG_SIDE, UPLOAD_TARGET_MAX_MB, isAnimatedImage, prepareImageUpload,
   prepareImageUploads, sniffUploadType,
-} from "../public/js/upload-prep.js";
-import { t } from "../public/js/i18n.js";
+} from "#client/upload-prep.js";
+import { t } from "#client/i18n.js";
 import { makeEnv } from "./helpers/d1.ts";
 import { seedPost, seedUser } from "./helpers/seed.ts";
 

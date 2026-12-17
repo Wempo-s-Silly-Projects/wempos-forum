@@ -24,8 +24,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { createWallReplyButton, mentionPrefill } from "../public/js/wall-reply.js";
-import { t } from "../public/js/i18n.js";
+import { createWallReplyButton, mentionPrefill } from "#client/wall-reply.js";
+import { t } from "#client/i18n.js";
 import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
 
 const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");

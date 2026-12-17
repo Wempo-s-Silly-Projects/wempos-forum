@@ -29,8 +29,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createNanoEvents } from "../public/js/vendor/nanoevents.js";
-import { EVENTS, bus } from "../public/js/event-bus.js";
-import { TAB_SYNC_CHANNEL, createTabSync } from "../public/js/tab-sync.js";
+import { EVENTS, bus } from "#client/event-bus.js";
+import { TAB_SYNC_CHANNEL, createTabSync } from "#client/tab-sync.js";
 import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -162,7 +162,7 @@ test("logout announces the sign-out on the bus after the local wipe", async () =
   };
   globalThis.localStorage = { length: 0, key: () => null, getItem: () => null, setItem() {}, removeItem() {} };
   globalThis.fetch = async () => new Response(null, { status: 204 });
-  const { ACTIONS } = await import("../public/js/routes/account-nav.js");
+  const { ACTIONS } = await import("#client/routes/account-nav.js");
   let announced = 0;
   const off = bus.on(EVENTS.signout, () => { announced += 1; });
   await ACTIONS.logout();

@@ -31,17 +31,17 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import vm from "node:vm";
 import * as constants from "../constants.ts";
 import { secureResponse, securityHeaders } from "../api/core/http.ts";
-import { renderBodyBlocks } from "../public/js/render.js";
-import { vendorLicense, vendorUrl } from "../public/js/vendor-cdn.js";
-import { KATEX_CSS, KATEX_OPTIONS, KATEX_SRC, MATH_MAX_CHARS, splitMath, typesetMath } from "../public/js/math.js";
+import { renderBodyBlocks } from "#client/render.js";
+import { vendorLicense, vendorUrl } from "#client/vendor-cdn.js";
+import { KATEX_CSS, KATEX_OPTIONS, KATEX_SRC, MATH_MAX_CHARS, splitMath, typesetMath } from "#client/math.js";
 import {
   ANSI_PURIFY_CONFIG, INPLACE_PURIFY_CONFIG, PURIFY_SRC, SVG_PURIFY_CONFIG, moveInlineStyles, purifyInPlace,
-} from "../public/js/sanitize.js";
+} from "#client/sanitize.js";
 import {
   JSON_FORMATTER_SRC, JSON_TREE_MIN_LINES, MERMAID_CONFIG, MERMAID_MAX_CHARS, MERMAID_PAN_MIN_WIDTH,
   MERMAID_SRC, SVG_PAN_ZOOM_SRC, ansiToSafeHtml, enhanceRenderedBody, hardenTreeLinks, isAnsiFence, isMermaidFence,
   jsonTreePlan, mermaidSvgParts,
-} from "../public/js/rich-blocks.js";
+} from "#client/rich-blocks.js";
 import { FakeNode, findByClass, makeFakeDocument } from "./helpers/fake-dom.ts";
 
 const ROOT = new URL("../", import.meta.url);
@@ -572,7 +572,7 @@ test("every new render.* string exists in en.json and every other locale", () =>
 });
 
 test("edit then cancel hides the diagram with the body and never reveals its hidden source", async () => {
-  const { openEditForm, closeEditForm } = await import("../public/js/render.js");
+  const { openEditForm, closeEditForm } = await import("#client/render.js");
   const document = makeFakeDocument();
   const article = document.createElement("article");
   article.postBody = "x";

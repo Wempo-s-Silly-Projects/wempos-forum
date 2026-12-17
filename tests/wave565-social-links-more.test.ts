@@ -40,7 +40,7 @@ import {
   SOCIAL_LABELS,
   SOCIAL_PATTERNS,
   SOCIAL_PLATFORM_ORDER,
-} from "../public/js/profile-editor.js";
+} from "#client/profile-editor.js";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const MIGRATION = "migrations/0077_social_links_more.sql";

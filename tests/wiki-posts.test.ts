@@ -29,7 +29,7 @@ import { makeEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedPost, seedUser } from "./helpers/seed.ts";
 import { makeFakeDocument } from "./helpers/fake-dom.ts";
 import { MAX_WIKI_LIST, wikiKey } from "../api/wiki-posts.ts";
-import { attachWikiControls } from "../public/js/wiki-posts.js";
+import { attachWikiControls } from "#client/wiki-posts.js";
 
 let counter = 0;
 async function person(env, role = "member") {

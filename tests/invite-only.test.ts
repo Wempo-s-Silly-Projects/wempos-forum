@@ -155,7 +155,7 @@ test("guests on a login_required site still learn invite_only, and nothing else"
 
 test("desk panel: lists codes, shows a new code once as text, revokes", async () => {
   const { makeFakeDocument } = await import("./helpers/fake-dom.ts");
-  const { createInviteCodesPanel } = await import("../public/js/desk/invite-codes.js");
+  const { createInviteCodesPanel } = await import("#client/desk/invite-codes.js");
   const document = makeFakeDocument();
   const calls = [];
   let codes = [{ id: "a".repeat(64), left: 3, expiresAt: "2027-01-01T00:00:00.000Z" }];

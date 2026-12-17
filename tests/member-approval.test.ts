@@ -187,7 +187,7 @@ test("bad routes and decisions are 404/405; parseDecision only knows the two", a
 
 // ---- client: the desk's approvals panel (src/client/desk/member-approvals.ts)
 import { makeFakeDocument } from "./helpers/fake-dom.ts";
-import { createMemberApprovalsPanel, decisionPath, readQueue } from "../public/js/desk/member-approvals.js";
+import { createMemberApprovalsPanel, decisionPath, readQueue } from "#client/desk/member-approvals.js";
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 const entry = (id, username) => ({ id, username, createdAt: "2026-12-17T00:00:00.000Z", decidedAt: null });
