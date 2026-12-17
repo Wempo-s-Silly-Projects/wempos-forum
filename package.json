@@ -38,7 +38,8 @@
     "modulepreload": "node scripts/modulepreloads.mjs",
     "twemoji:build": "node scripts/emoji/build.mjs",
     "forumfont:build": "node scripts/forum-font/build.mjs",
-    "emoji:data": "node scripts/emoji-data.mjs"
+    "emoji:data": "node scripts/emoji-data.mjs",
+    "preview:beta": "node scripts/build-anubis.mjs && wrangler preview --env beta --var COMMIT_SHA:$(git rev-parse --short HEAD)"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
