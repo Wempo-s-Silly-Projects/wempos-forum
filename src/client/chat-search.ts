@@ -26,6 +26,7 @@
 // until it loads, bounded by CHAT_JUMP_MAX_PAGES. Nothing is stored.
 import { t } from "./i18n.ts";
 import { conversationBase } from "./dm-extras.ts";
+import type { ConversationRef } from "./dm-extras.ts";
 import { appendHighlighted } from "./search-highlight.ts";
 import { isImeComposing } from "./focus-utils.ts";
 
@@ -50,7 +51,7 @@ export interface ChatSearchBox extends HTMLDivElement {
   runSearch?: () => Promise<void>;
 }
 export interface ChatSearchOptions {
-  conversation: unknown;
+  conversation: ConversationRef;
   apiFn: ChatSearchApi;
   onJump: JumpFn;
   formatTime?: TimeFormat;
@@ -64,7 +65,7 @@ export interface JumpOptions {
 const resultsOf = (data: unknown): unknown =>
   typeof data === "object" && data !== null ? Reflect.get(data, "results") : undefined;
 
-export function chatSearchPath(conversation: unknown, query: unknown): string {
+export function chatSearchPath(conversation: ConversationRef, query: unknown): string {
   const params = new URLSearchParams();
   params.set("q", String(query ?? ""));
   return conversationBase(conversation) + "/search?" + params.toString();

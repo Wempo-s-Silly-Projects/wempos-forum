@@ -18,14 +18,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // DM extras (v4.7): the group-DM and DM-image pieces of the chat widget,
 // kept out of chat-widget.js so that file stays focused. Builders return
 // nodes (createElement/textContent only) and every request rides the one
 // api() wrapper. Images render lazily from the members-only
 // /api/dm/images/:id route; a message whose whole body is `[img:<uuid>]` is
 // an image (only the upload routes can write that shape).
-import { api } from "./api.ts";
+import { api, fieldOf } from "./api.ts";
 import { t, tn } from "./i18n.ts";
 import { readEffectsPref, writeEffectsPref } from "./dm-effects.ts";
 import { prepareImageUpload } from "./upload-prep.ts";
@@ -34,14 +33,40 @@ const IMAGE_TOKEN = /^\[img:([0-9a-f-]{36})\]$/;
 const IMAGE_ACCEPT = "image/jpeg,image/png,image/webp,image/gif";
 const GROUP_TITLE_MAX_NAMES = 3;
 
-const el = (tagName, className, text) => {
+export interface ConversationRef {
+  kind?: unknown;
+  id?: unknown;
+}
+
+export interface GroupMember {
+  id?: unknown;
+  username?: string;
+}
+
+export interface GroupLike {
+  id?: unknown;
+  name?: unknown;
+  members?: unknown;
+  canManage?: unknown;
+}
+
+export interface GroupManageOptions {
+  viewerId?: unknown;
+  onChange: () => unknown;
+  onLeft: () => unknown;
+  onError: (message: string) => void;
+}
+
+const failureText = (error: unknown, fallback: string): string => String(fieldOf(error, "message") || fallback);
+
+const el = <K extends keyof HTMLElementTagNameMap>(tagName: K, className?: string, text?: string): HTMLElementTagNameMap[K] => {
   const node = document.createElement(tagName);
   if (className) node.className = className;
   if (text !== undefined) node.textContent = text;
   return node;
 };
 
-const safeStorage = () => {
+const safeStorage = (): Storage | null => {
   try {
     return window.localStorage;
   } catch {
@@ -49,20 +74,21 @@ const safeStorage = () => {
   }
 };
 
-export const conversationBase = (conversation) => (conversation?.kind === "group"
-  ? `/api/dm/groups/${encodeURIComponent(conversation.id)}`
-  : `/api/dm/threads/${encodeURIComponent(conversation.id)}`);
+export const conversationBase = (conversation: ConversationRef): string => (conversation?.kind === "group"
+  ? `/api/dm/groups/${encodeURIComponent(String(conversation.id))}`
+  : `/api/dm/threads/${encodeURIComponent(String(conversation.id))}`);
 
-export const imageIdOf = (body) => {
+export const imageIdOf = (body: unknown): string | null => {
   const match = typeof body === "string" ? body.trim().match(IMAGE_TOKEN) : null;
-  return match ? match[1] : null;
+  return match?.[1] ?? null;
 };
 
 // A group's label: its name, else the first few member names (the viewer
 // left out when known).
-export const groupTitle = (group, viewerId) => {
+export const groupTitle = (group: GroupLike | null | undefined, viewerId: unknown): string => {
   if (typeof group?.name === "string" && group.name.trim()) return group.name.trim();
-  const names = (Array.isArray(group?.members) ? group.members : [])
+  const members: GroupMember[] = Array.isArray(group?.members) ? group.members : [];
+  const names = members
     .filter((member) => Number(member.id) !== Number(viewerId))
     .map((member) => member.username);
   const shown = names.slice(0, GROUP_TITLE_MAX_NAMES).join(", ");
@@ -71,7 +97,7 @@ export const groupTitle = (group, viewerId) => {
 
 // Fills a message body node with the lazy image; a failed load (removed,
 // revoked, blocked) falls back to one quiet line.
-export const fillImageBody = (node, imageId, authorName) => {
+export const fillImageBody = (node: HTMLElement, imageId: string, authorName: unknown): HTMLElement => {
   node.classList.add("chat-dm-image-body");
   const img = el("img", "chat-dm-image");
   img.src = "/api/dm/images/" + encodeURIComponent(imageId);
@@ -88,7 +114,7 @@ export const fillImageBody = (node, imageId, authorName) => {
 
 // The image button: a hidden file input behind a real button; a pick hands
 // the File to onFile and resets the input so the same file can go again.
-export const buildImageButton = (onFile) => {
+export const buildImageButton = (onFile: (file: File) => void): HTMLSpanElement => {
   const wrap = el("span", "chat-widget-image-wrap");
   const input = el("input", "chat-widget-image-input");
   input.type = "file";
@@ -98,8 +124,9 @@ export const buildImageButton = (onFile) => {
   button.type = "button";
   button.setAttribute("aria-label", t("dm.sendImage"));
   button.title = t("dm.sendImage");
-  button.append(el("span", "", "🖼"));
-  button.firstChild.setAttribute("aria-hidden", "true");
+  const glyph = el("span", "", "🖼");
+  button.append(glyph);
+  glyph.setAttribute("aria-hidden", "true");
   button.addEventListener("click", () => input.click());
   input.addEventListener("change", () => {
     const file = input.files && input.files[0];
@@ -110,7 +137,7 @@ export const buildImageButton = (onFile) => {
   return wrap;
 };
 
-export const uploadDmImage = async (conversation, file) => {
+export const uploadDmImage = async (conversation: ConversationRef, file: File): Promise<unknown> => {
   const form = new FormData();
   // Upload safety pipeline: byte-check, strip metadata, shrink photos.
   form.append("image", await prepareImageUpload(file));
@@ -119,7 +146,7 @@ export const uploadDmImage = async (conversation, file) => {
 
 // The New-group strip: a native <details> holding the usernames list and the
 // optional name. onCreated receives the new group's id.
-export const buildNewGroupForm = (onCreated, onError) => {
+export const buildNewGroupForm = (onCreated: (id: unknown) => unknown, onError: (message: string) => void): HTMLDetailsElement => {
   const details = el("details", "chat-widget-new-group");
   details.append(el("summary", "chat-widget-new-group-summary", t("dm.newGroup")));
   const form = el("form", "chat-widget-new-group-form");
@@ -145,13 +172,13 @@ export const buildNewGroupForm = (onCreated, onError) => {
     inFlight = true;
     submit.disabled = true;
     try {
-      const data = await api("/api/dm/groups", { method: "POST", body: { usernames, name: name.value } });
+      const data = await api<{ id?: unknown }>("/api/dm/groups", { method: "POST", body: { usernames, name: name.value } });
       members.value = "";
       name.value = "";
       details.open = false;
       await onCreated(data.id);
     } catch (error) {
-      onError(error?.message || t("dm.groupFailed"));
+      onError(failureText(error, t("dm.groupFailed")));
     } finally {
       inFlight = false;
       submit.disabled = false;
@@ -164,17 +191,17 @@ export const buildNewGroupForm = (onCreated, onError) => {
 // The group strip above the messages: member count + names, the creator's
 // add/remove controls, and Leave for everyone. onChange re-reads the group;
 // onLeft returns to the list.
-export const buildGroupManage = (group, { viewerId, onChange, onLeft, onError }) => {
+export const buildGroupManage = (group: GroupLike, { viewerId, onChange, onLeft, onError }: GroupManageOptions): HTMLDetailsElement => {
   const base = conversationBase({ kind: "group", id: group.id });
   const strip = el("details", "chat-widget-group-manage");
-  const members = Array.isArray(group.members) ? group.members : [];
+  const members: GroupMember[] = Array.isArray(group.members) ? group.members : [];
   strip.append(el("summary", "chat-widget-group-count", tn("dm.membersCount", members.length)));
   const list = el("ul", "chat-widget-group-members");
-  const run = async (action) => {
+  const run = async (action: () => Promise<void>): Promise<void> => {
     try {
       await action();
     } catch (error) {
-      onError(error?.message || t("dm.manageFailed"));
+      onError(failureText(error, t("dm.manageFailed")));
     }
   };
   for (const member of members) {
@@ -184,7 +211,7 @@ export const buildGroupManage = (group, { viewerId, onChange, onLeft, onError })
       remove.type = "button";
       remove.setAttribute("aria-label", t("dm.removeMember", { name: member.username }));
       remove.addEventListener("click", () => run(async () => {
-        await api(`${base}/members/${encodeURIComponent(member.id)}`, { method: "DELETE" });
+        await api(`${base}/members/${encodeURIComponent(String(member.id))}`, { method: "DELETE" });
         await onChange();
       }));
       item.append(remove);
@@ -195,7 +222,7 @@ export const buildGroupManage = (group, { viewerId, onChange, onLeft, onError })
   if (group.canManage) {
     // v4.31: the creator renames (PATCH; "" clears back to the member names).
     strip.append(buildGroupRename(document, group, {
-      onSave: (name) => run(async () => {
+      onSave: (name: string) => run(async () => {
         await api(base, { method: "PATCH", body: { name } });
         await onChange();
       }),
@@ -237,7 +264,7 @@ export const buildGroupManage = (group, { viewerId, onChange, onLeft, onError })
 // v5.18 "Report this conversation" (1:1 DMs): a reported conversation is the
 // only kind staff review and AutoMod can read. The reason is typed into a
 // prompt; success relabels the button.
-export const buildDmReport = (conversation, { onError }) => {
+export const buildDmReport = (conversation: ConversationRef, { onError }: { onError: (message: string) => void }): HTMLButtonElement => {
   const button = el("button", "button chat-widget-report", t("dm.reportConversation"));
   button.type = "button";
   button.addEventListener("click", async () => {
@@ -250,16 +277,16 @@ export const buildDmReport = (conversation, { onError }) => {
       button.textContent = t("dm.reportSent");
     } catch (error) {
       button.disabled = false;
-      onError(error?.message || t("dm.manageFailed"));
+      onError(failureText(error, t("dm.manageFailed")));
     }
   });
   return button;
 };
 
 // The opt-in Message effects switch (off by default, this device only).
-export const effectsEnabled = () => readEffectsPref(safeStorage());
+export const effectsEnabled = (): boolean => readEffectsPref(safeStorage());
 
-export const buildEffectsToggle = (onToggle) => {
+export const buildEffectsToggle = (onToggle: (on: boolean) => void): HTMLLabelElement => {
   const label = el("label", "chat-widget-effects");
   label.title = t("dm.effectsHint");
   const box = el("input", "chat-widget-effects-box");
@@ -282,8 +309,10 @@ export const buildEffectsToggle = (onToggle) => {
 
 const GROUP_NAME_MAX_CHARS = 60;
 
-export const buildGroupRename = (doc, group, { onSave }) => {
-  const make = (tagName, className, text) => {
+export const buildGroupRename = (
+  doc: Document, group: GroupLike | null | undefined, { onSave }: { onSave: (name: string) => unknown },
+): HTMLFormElement => {
+  const make = <K extends keyof HTMLElementTagNameMap>(tagName: K, className: string, text?: string): HTMLElementTagNameMap[K] => {
     const node = doc.createElement(tagName);
     node.className = className;
     if (text !== undefined) node.textContent = text;

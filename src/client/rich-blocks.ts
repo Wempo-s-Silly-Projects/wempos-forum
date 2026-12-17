@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Rich fenced blocks (Batch C), each a lazy enhancement over the plain code
 // block render.js already built (the plain block is always the fallback):
 // - ```mermaid → an SVG diagram (vendored Mermaid, securityLevel "strict",
@@ -33,10 +32,65 @@
 // needs 'unsafe-eval' or 'unsafe-inline' (inline styles move to CSSOM).
 import { t } from "./i18n.ts";
 import { typesetMath } from "./math.ts";
+import type { MathItem } from "./math.ts";
 import {
   ANSI_PURIFY_CONFIG, SVG_PURIFY_CONFIG, loadPurify, moveInlineStyles, purifyInPlace, purifyToFragment,
 } from "./sanitize.ts";
+import type { Purify } from "./sanitize.ts";
 import { importModuleOnce, loadScriptOnce } from "./vendor-loader.ts";
+
+type KatexLoader = NonNullable<NonNullable<Parameters<typeof typesetMath>[2]>["loadKatex"]>;
+type JsonFormatterCtor = new (value: unknown, open: number, options: object) => { render(): HTMLElement };
+
+interface AnsiUpInstance {
+  use_classes: boolean;
+  escape_html: boolean;
+  url_allowlist: object;
+  ansi_to_html(text: string): string;
+}
+type AnsiUpCtor = new () => AnsiUpInstance;
+
+interface MermaidLike {
+  initialize(config: object): void;
+  render(id: string, source: string): Promise<{ svg: string }>;
+}
+
+interface PanZoomInstance {
+  zoomIn(): void;
+  zoomOut(): void;
+  reset(): void;
+}
+type PanZoomFn = (svg: SVGSVGElement, options: object) => PanZoomInstance;
+
+interface TreeDeps {
+  loadFormatter: () => Promise<JsonFormatterCtor>;
+  loadPurify: () => Promise<Purify>;
+}
+
+export interface RichDeps {
+  loadKatex: KatexLoader | undefined;
+  loadMermaid: () => Promise<MermaidLike>;
+  loadPanZoom: () => Promise<PanZoomFn>;
+  loadAnsiUp: () => Promise<AnsiUpCtor>;
+  loadPurify: () => Promise<Purify>;
+  attachShadow: (host: HTMLElement) => ShadowRoot | HTMLElement;
+}
+
+export interface CodeItem {
+  code: HTMLElement;
+  source: string;
+}
+
+export interface DiagramItem {
+  pre: HTMLElement;
+  source: string;
+}
+
+export interface RenderWork {
+  math?: MathItem[];
+  mermaid?: DiagramItem[];
+  ansi?: CodeItem[];
+}
 
 // Mirrors constants.ts (pinned equal by tests/batch-c-rendering.test.mjs).
 export const MERMAID_MAX_CHARS = 20000;
@@ -48,7 +102,7 @@ export const SVG_PAN_ZOOM_SRC = "/js/vendor/svg-pan-zoom.min.js";
 export const ANSI_UP_SRC = "/js/vendor/ansi_up.js";
 export const JSON_FORMATTER_SRC = "/js/vendor/json-formatter.umd.js";
 
-const deepFreeze = (value) => {
+const deepFreeze = <T extends object>(value: T): Readonly<T> => {
   for (const inner of Object.values(value)) if (inner && typeof inner === "object") deepFreeze(inner);
   return Object.freeze(value);
 };
@@ -84,31 +138,35 @@ const DIAGRAM_BASE_CSS = ":host{display:block}svg{display:block;max-width:100%;h
 const ESC = "\u001b";
 const ANSI_INFOS = new Set(["ansi", "console"]);
 const SAFE_TREE_URL = /^https?:\/\/[^\s\\]+$/i;
-const lower = (info) => String(info ?? "").trim().toLowerCase();
+const lower = (info: unknown): string => String(info ?? "").trim().toLowerCase();
 
-export const isMermaidFence = (info) => lower(info) === "mermaid";
-export const isAnsiFence = (info, text) => ANSI_INFOS.has(lower(info)) && String(text ?? "").includes(ESC);
+export const isMermaidFence = (info: unknown): boolean => lower(info) === "mermaid";
+export const isAnsiFence = (info: unknown, text: unknown): boolean => ANSI_INFOS.has(lower(info)) && String(text ?? "").includes(ESC);
 
 // A json fence worth a tree: long enough and an object or array.
-export function jsonTreePlan(info, text) {
+export function jsonTreePlan(info: unknown, text: unknown): { value: object } | null {
   const source = String(text ?? "");
   if (lower(info) !== "json" || source.split("\n").length < JSON_TREE_MIN_LINES) return null;
   try {
-    const value = JSON.parse(source);
+    const value: unknown = JSON.parse(source);
     return value !== null && typeof value === "object" ? { value } : null;
   } catch {
     return null;
   }
 }
 
-function createElement(document, tag, className, text) {
+function createElement<K extends keyof HTMLElementTagNameMap>(
+  document: Document, tag: K, className?: string, text?: string,
+): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
   if (className) node.className = className;
   if (text !== undefined) node.textContent = text;
   return node;
 }
 
-function createToggle(document, className, label, onToggle) {
+function createToggle(
+  document: Document, className: string, label: string, onToggle: (next: boolean) => unknown,
+): HTMLButtonElement {
   const button = createElement(document, "button", ["button", "button-quiet", className].join(" "), label);
   button.type = "button";
   button.setAttribute("aria-pressed", "false");
@@ -123,7 +181,7 @@ function createToggle(document, className, label, onToggle) {
 
 // Tree anchors (json-formatter links http(s) string values) open like any
 // external post link; anything else loses its href.
-export function hardenTreeLinks(root) {
+export function hardenTreeLinks(root: ParentNode | null | undefined): void {
   for (const anchor of Array.from(root?.querySelectorAll?.("a") ?? [])) {
     const href = anchor.getAttribute("href") ?? "";
     if (!SAFE_TREE_URL.test(href)) {
@@ -135,18 +193,21 @@ export function hardenTreeLinks(root) {
   }
 }
 
-function defaultTreeDeps(document) {
+function defaultTreeDeps(document: Document): TreeDeps {
   return {
-    loadFormatter: () => loadScriptOnce(document, JSON_FORMATTER_SRC, () => globalThis.JSONFormatter),
+    loadFormatter: () => loadScriptOnce(document, JSON_FORMATTER_SRC,
+      () => Reflect.get(globalThis, "JSONFormatter") as JsonFormatterCtor | undefined), // i18n-ignore (global name)
     loadPurify: () => loadPurify(document),
   };
 }
 
 // The toggle sits in the code block's tool row; the tree is built on first
 // press, then shown in place of the (still copyable) raw text.
-export function createJsonTreeToggle(document, pre, code, value, deps = defaultTreeDeps(document)) {
-  let tree = null;
-  const build = async () => {
+export function createJsonTreeToggle(
+  document: Document, pre: HTMLElement, code: HTMLElement, value: unknown, deps: TreeDeps = defaultTreeDeps(document),
+): HTMLButtonElement {
+  let tree: HTMLDivElement | null = null;
+  const build = async (): Promise<HTMLDivElement> => {
     const [JSONFormatter, purify] = await Promise.all([deps.loadFormatter(), deps.loadPurify()]);
     const formatter = new JSONFormatter(value, 1, {
       hoverPreviewEnabled: false, animateOpen: false, animateClose: false, theme: "",
@@ -159,7 +220,7 @@ export function createJsonTreeToggle(document, pre, code, value, deps = defaultT
     pre.append(wrapper);
     return wrapper;
   };
-  return createToggle(document, "json-tree-toggle", t("render.jsonTree"), async (showTree) => {
+  return createToggle(document, "json-tree-toggle", t("render.jsonTree"), async (showTree: boolean) => {
     if (showTree && !tree) {
       try {
         tree = await build();
@@ -175,7 +236,7 @@ export function createJsonTreeToggle(document, pre, code, value, deps = defaultT
 
 // ---------------------------------------------------------------- ANSI
 
-export function ansiToSafeHtml(AnsiUp, text) {
+export function ansiToSafeHtml(AnsiUp: AnsiUpCtor, text: unknown): string {
   const converter = new AnsiUp();
   converter.use_classes = true;
   converter.escape_html = true;
@@ -183,7 +244,7 @@ export function ansiToSafeHtml(AnsiUp, text) {
   return converter.ansi_to_html(String(text ?? ""));
 }
 
-async function renderAnsiBlocks(items, deps) {
+async function renderAnsiBlocks(items: CodeItem[] | undefined, deps: RichDeps): Promise<void> {
   if (!items?.length) return;
   const [AnsiUp, purify] = await Promise.all([deps.loadAnsiUp(), deps.loadPurify()]);
   for (const { code, source } of items) {
@@ -203,11 +264,11 @@ async function renderAnsiBlocks(items, deps) {
 // Sanitises Mermaid's SVG string into a detached fragment, lifts the
 // <style> text out (it never connects as markup), and moves inline style
 // attributes to CSSOM. Null when no <svg> survives.
-export function mermaidSvgParts(purify, svgMarkup) {
+export function mermaidSvgParts(purify: Purify, svgMarkup: unknown): { svg: SVGSVGElement; css: string } | null {
   const fragment = purifyToFragment(purify, svgMarkup, SVG_PURIFY_CONFIG);
   const svg = fragment?.querySelector?.("svg") ?? null;
   if (!svg) return null;
-  const css = [];
+  const css: string[] = [];
   for (const style of Array.from(svg.querySelectorAll("style"))) {
     css.push(style.textContent ?? "");
     style.remove();
@@ -216,17 +277,17 @@ export function mermaidSvgParts(purify, svgMarkup) {
   return { svg, css: css.join("\n") };
 }
 
-const initialised = new WeakSet();
+const initialised = new WeakSet<MermaidLike>();
 let diagramCount = 0;
 
-function initMermaid(mermaid, document) {
+function initMermaid(mermaid: MermaidLike, document: Document): void {
   if (initialised.has(mermaid)) return;
   initialised.add(mermaid);
   const dark = document?.documentElement?.dataset?.theme === "dark";
   mermaid.initialize({ ...JSON.parse(JSON.stringify(MERMAID_CONFIG)), theme: dark ? "dark" : "default" });
 }
 
-function applyDiagramStyles(root, css) {
+function applyDiagramStyles(root: ShadowRoot | HTMLElement, css: string): void {
   try {
     if (!("adoptedStyleSheets" in root) || typeof globalThis.CSSStyleSheet !== "function") return;
     const sheet = new globalThis.CSSStyleSheet();
@@ -237,16 +298,18 @@ function applyDiagramStyles(root, css) {
   }
 }
 
-const viewBoxWidth = (svg) => Number(String(svg.getAttribute("viewBox") ?? "").trim().split(/[\s,]+/)[2]) || 0;
+const viewBoxWidth = (svg: Element): number => Number(String(svg.getAttribute("viewBox") ?? "").trim().split(/[\s,]+/)[2]) || 0;
 
-async function addPanZoom(document, figure, canvas, svg, deps) {
+async function addPanZoom(
+  document: Document, figure: HTMLElement, canvas: HTMLElement, svg: SVGSVGElement, deps: RichDeps,
+): Promise<void> {
   if (viewBoxWidth(svg) < MERMAID_PAN_MIN_WIDTH) return;
   const svgPanZoom = await deps.loadPanZoom().catch(() => null);
   if (typeof svgPanZoom !== "function") return;
   canvas.className = `${canvas.className} post-mermaid-pan`;
   const instance = svgPanZoom(svg, { ...PAN_ZOOM_OPTIONS });
   const controls = createElement(document, "div", "post-mermaid-zoom");
-  const zoomButton = (label, action) => {
+  const zoomButton = (label: string, action: () => void): HTMLButtonElement => {
     const button = createElement(document, "button", "button button-quiet", label);
     button.type = "button";
     button.addEventListener("click", () => action());
@@ -260,7 +323,9 @@ async function addPanZoom(document, figure, canvas, svg, deps) {
   figure.append(controls);
 }
 
-async function renderDiagram(document, mermaid, purify, { pre, source }, deps) {
+async function renderDiagram(
+  document: Document, mermaid: MermaidLike, purify: Purify, { pre, source }: DiagramItem, deps: RichDeps,
+): Promise<void> {
   diagramCount += 1;
   const { svg: markup } = await mermaid.render("post-mermaid-" + diagramCount, source);
   const parts = mermaidSvgParts(purify, markup);
@@ -272,7 +337,7 @@ async function renderDiagram(document, mermaid, purify, { pre, source }, deps) {
   const root = deps.attachShadow(canvas);
   applyDiagramStyles(root, parts.css);
   root.append(parts.svg);
-  const toggle = createToggle(document, "mermaid-source-toggle", t("render.diagramSource"), (showSource) => {
+  const toggle = createToggle(document, "mermaid-source-toggle", t("render.diagramSource"), (showSource: boolean) => {
     pre.hidden = !showSource;
   });
   figure.append(canvas, toggle);
@@ -281,7 +346,7 @@ async function renderDiagram(document, mermaid, purify, { pre, source }, deps) {
   await addPanZoom(document, figure, canvas, parts.svg, deps);
 }
 
-async function renderMermaidBlocks(document, items, deps) {
+async function renderMermaidBlocks(document: Document, items: DiagramItem[] | undefined, deps: RichDeps): Promise<void> {
   const eligible = (items ?? []).filter(({ source }) => source.trim() !== "" && source.length <= MERMAID_MAX_CHARS);
   if (!eligible.length) return;
   const [mermaid, purify] = await Promise.all([deps.loadMermaid(), deps.loadPurify()]);
@@ -297,18 +362,18 @@ async function renderMermaidBlocks(document, items, deps) {
 
 // ---------------------------------------------------------------- entry
 
-function defaultDeps(document) {
+function defaultDeps(document: Document): RichDeps {
   return {
     loadKatex: undefined,
-    loadMermaid: () => loadScriptOnce(document, MERMAID_SRC, () => globalThis.mermaid),
-    loadPanZoom: () => loadScriptOnce(document, SVG_PAN_ZOOM_SRC, () => globalThis.svgPanZoom),
-    loadAnsiUp: () => importModuleOnce(document, ANSI_UP_SRC).then((module) => module.AnsiUp),
+    loadMermaid: () => loadScriptOnce(document, MERMAID_SRC, () => Reflect.get(globalThis, "mermaid") as MermaidLike | undefined),
+    loadPanZoom: () => loadScriptOnce(document, SVG_PAN_ZOOM_SRC, () => Reflect.get(globalThis, "svgPanZoom") as PanZoomFn | undefined),
+    loadAnsiUp: () => importModuleOnce<{ AnsiUp: AnsiUpCtor }>(document, ANSI_UP_SRC).then((module) => module.AnsiUp),
     loadPurify: () => loadPurify(document),
-    attachShadow: (host) => (typeof host.attachShadow === "function" ? host.attachShadow({ mode: "open" }) : host),
+    attachShadow: (host: HTMLElement) => (typeof host.attachShadow === "function" ? host.attachShadow({ mode: "open" }) : host),
   };
 }
 
-async function renderMath(document, items, deps) {
+async function renderMath(document: Document, items: MathItem[], deps: RichDeps): Promise<void> {
   const options = deps.loadKatex ? { loadKatex: deps.loadKatex } : undefined;
   const rendered = await typesetMath(document, items, options);
   if (!rendered.length) return;
@@ -319,9 +384,11 @@ async function renderMath(document, items, deps) {
 // work: { math: [{node, tex, display}], mermaid: [{pre, source}],
 // ansi: [{code, source}] }. Every loader starts synchronously (before the
 // first await) so the requests go out together; failures stay plain.
-export function enhanceRenderedBody(document, work, deps = {}) {
-  const resolved = { ...defaultDeps(document), ...deps };
-  const tasks = [];
+export function enhanceRenderedBody(
+  document: Document, work: RenderWork | null | undefined, deps: Partial<RichDeps> = {},
+): Promise<PromiseSettledResult<void>[]> {
+  const resolved: RichDeps = { ...defaultDeps(document), ...deps };
+  const tasks: Promise<void>[] = [];
   if (work?.math?.length) tasks.push(renderMath(document, work.math, resolved));
   if (work?.mermaid?.length) tasks.push(renderMermaidBlocks(document, work.mermaid, resolved));
   if (work?.ansi?.length) tasks.push(renderAnsiBlocks(work.ansi, resolved));

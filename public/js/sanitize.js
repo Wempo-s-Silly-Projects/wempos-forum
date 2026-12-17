@@ -85,9 +85,10 @@ export function purifyInPlace(purify                           , node           
 // that arrive as markup, but not CSSOM writes. Library output that relies on
 // inline styles (Mermaid, ansi_up's bold/rgb) is moved across before it is
 // shown, so the page never needs 'unsafe-inline'.
-export function moveInlineStyles(root                                                   )       {
+export function moveInlineStyles(root                                                                )       {
   if (!root) return;
-  const styled = typeof root.querySelectorAll === "function" ? Array.from(root.querySelectorAll             ("[style]")) : [];
+  const styled                               = typeof root.querySelectorAll === "function"
+    ? Array.from(root.querySelectorAll                          ("[style]")) : [];
   if ("hasAttribute" in root && typeof root.hasAttribute === "function" && root.hasAttribute("style")) styled.unshift(root);
   for (const node of styled) {
     const css = node.getAttribute("style") ?? "";

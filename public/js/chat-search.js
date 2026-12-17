@@ -26,6 +26,7 @@
 // until it loads, bounded by CHAT_JUMP_MAX_PAGES. Nothing is stored.
 import { t } from "./i18n.js";
 import { conversationBase } from "./dm-extras.js";
+                                                      
 import { appendHighlighted } from "./search-highlight.js";
 import { isImeComposing } from "./focus-utils.js";
 
@@ -50,7 +51,7 @@ const HIT_CLASS = "chat-widget-message-hit";
                                   
  
                                     
-                        
+                                
                        
                  
                           
@@ -64,7 +65,7 @@ const HIT_CLASS = "chat-widget-message-hit";
 const resultsOf = (data         )          =>
   typeof data === "object" && data !== null ? Reflect.get(data, "results") : undefined;
 
-export function chatSearchPath(conversation         , query         )         {
+export function chatSearchPath(conversation                 , query         )         {
   const params = new URLSearchParams();
   params.set("q", String(query ?? ""));
   return conversationBase(conversation) + "/search?" + params.toString();

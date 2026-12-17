@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Share button (v5.34.0) on a thread's root card. The device share sheet
 // (navigator.share) when the browser has one; otherwise a small menu: Copy
 // link, X, Bluesky, Reddit, and Mastodon on a server the member types in.
@@ -38,12 +37,48 @@ export const MASTODON_STORAGE_KEY = "forum-share-mastodon";
 const TITLE_MAX = 100;
 const HOST_MAX = 253;
 const STATUS_MS = 2000;
-const STAFF_ROLES = ["owner", "admin"];
+const STAFF_ROLES: readonly string[] = ["owner", "admin"];
 // A bare DNS host (at least one dot, labels 1-63 chars, no leading/trailing
 // hyphen) with an optional port. No scheme, path, query, fragment or "@".
 const HOST_PATTERN = /^(?=.{4,253}(?::\d{1,5})?$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}(?::\d{1,5})?$/;
 
-const browserStorage = () => {
+type ShareStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
+type ShareClipboard = Partial<Pick<Clipboard, "writeText">>;
+type ShareNavigator = Partial<Pick<Navigator, "share">>;
+type Schedule = (callback: () => void, ms: number) => unknown;
+
+export interface ShareTarget {
+  service: string;
+  href: string;
+}
+
+export interface SharePost {
+  id: string | number;
+  body?: unknown;
+  visibility?: unknown;
+  parent?: unknown;
+  publicLevel?: unknown;
+}
+
+export interface ShareViewer {
+  role?: unknown;
+}
+
+interface MenuDeps {
+  storage: ShareStorage | null;
+  clipboard: ShareClipboard | null;
+  schedule: Schedule;
+}
+
+export interface ShareDeps {
+  origin?: string;
+  navigator?: ShareNavigator;
+  storage?: ShareStorage | null;
+  clipboard?: ShareClipboard | null;
+  schedule?: Schedule;
+}
+
+const browserStorage = (): Storage | null => {
   try {
     return globalThis.localStorage ?? null;
   } catch {
@@ -53,7 +88,7 @@ const browserStorage = () => {
 
 // normalizeMastodonHost(raw) -> "host[:port]" lowercased, or "" when it is
 // not a bare host. A leading https:// and trailing slashes are forgiven.
-export function normalizeMastodonHost(raw) {
+export function normalizeMastodonHost(raw: unknown): string {
   if (typeof raw !== "string") return "";
   const host = raw.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/+$/, "");
   if (!host || host.length > HOST_MAX) return "";
@@ -61,14 +96,14 @@ export function normalizeMastodonHost(raw) {
 }
 
 // shareTitle(body) -> the first non-empty line, spoilers masked before the cut.
-export function shareTitle(body) {
+export function shareTitle(body: unknown): string {
   const line = maskSpoilers(String(body ?? "")).split("\n").map((part) => part.trim()).find(Boolean) || "";
   return maskedExcerpt(line, TITLE_MAX);
 }
 
 // withParams(base, params) -> base.href with each value set through
 // URL.searchParams, so every byte of the title and URL is percent-encoded.
-const withParams = (base, params) => {
+const withParams = (base: URL, params: Readonly<Record<string, string>>): string => {
   const u = new URL(base.href);
   for (const [key, value] of Object.entries(params)) u.searchParams.set(key, value);
   return u.href;
@@ -78,10 +113,10 @@ const withParams = (base, params) => {
 // must first pass normalizeMastodonHost, then the URL parser must agree it is
 // that exact host on https: anything it rewrote (a port out of range or with
 // a leading zero, an IDN or escape) is refused, never "fixed"; port 0 too.
-function mastodonShareUrl(raw) {
+function mastodonShareUrl(raw: unknown): URL | null {
   const host = normalizeMastodonHost(raw);
   if (!host) return null;
-  let u;
+  let u: URL;
   try {
     u = new URL("https://" + host + "/share");
   } catch {
@@ -92,7 +127,7 @@ function mastodonShareUrl(raw) {
 }
 
 // shareTargets(url, title, mastodonHost) -> [{ service, href }].
-export function shareTargets(url, title, mastodonHost) {
+export function shareTargets(url: string, title: string, mastodonHost: unknown): ShareTarget[] {
   const text = title ? title + " " + url : url;
   const targets = [
     { service: "X", href: withParams(new URL("https://x.com/intent/tweet"), { text: title, url }) },
@@ -106,13 +141,13 @@ export function shareTargets(url, title, mastodonHost) {
 
 // canShare(post, viewer) -> true only for a public root thread and a
 // non-staff viewer.
-export function canShare(post, viewer) {
+export function canShare(post: SharePost | null | undefined, viewer: ShareViewer | null | undefined): boolean {
   if (!post || post.visibility !== "public") return false;
   if (post.parent || Number(post.publicLevel) > 0) return false;
-  return !(viewer && STAFF_ROLES.includes(viewer.role));
+  return !(viewer && typeof viewer.role === "string" && STAFF_ROLES.includes(viewer.role));
 }
 
-function readHost(storage) {
+function readHost(storage: ShareStorage | null | undefined): string {
   try {
     return normalizeMastodonHost(storage?.getItem(MASTODON_STORAGE_KEY) ?? "");
   } catch {
@@ -121,7 +156,7 @@ function readHost(storage) {
 }
 
 // Sign-out wipe: the remembered Mastodon server goes, other keys stay.
-export function clearAllShare(storage = browserStorage()) {
+export function clearAllShare(storage: ShareStorage | null = browserStorage()): void {
   try {
     storage?.removeItem(MASTODON_STORAGE_KEY);
   } catch {
@@ -129,7 +164,9 @@ export function clearAllShare(storage = browserStorage()) {
   }
 }
 
-const node = (document, tag, className, text) => {
+const node = <K extends keyof HTMLElementTagNameMap>(
+  document: Document, tag: K, className?: string, text?: string,
+): HTMLElementTagNameMap[K] => {
   const element = document.createElement(tag);
   if (className) element.className = className;
   if (text !== undefined) element.textContent = text;
@@ -138,8 +175,8 @@ const node = (document, tag, className, text) => {
 
 // intentLink(document, target) -> an <a>, or null when the href does not
 // parse as https. The href written is the parser's own serialization.
-function intentLink(document, target) {
-  let u;
+function intentLink(document: Document, target: ShareTarget): HTMLAnchorElement | null {
+  let u: URL;
   try {
     u = new URL(target.href);
   } catch {
@@ -154,7 +191,9 @@ function intentLink(document, target) {
   return link;
 }
 
-function copyItem(document, url, clipboard, schedule) {
+function copyItem(
+  document: Document, url: string, clipboard: ShareClipboard | null, schedule: Schedule,
+): [HTMLButtonElement, HTMLSpanElement] {
   const item = node(document, "button", "button button-quiet share-copy", t("render.copyLink"));
   item.type = "button";
   const status = node(document, "span", "share-status");
@@ -176,7 +215,7 @@ function copyItem(document, url, clipboard, schedule) {
   return [item, status];
 }
 
-function mastodonForm(document, storage, onSaved) {
+function mastodonForm(document: Document, storage: ShareStorage | null, onSaved: (host: string) => void): HTMLFormElement {
   const form = node(document, "form", "share-mastodon");
   const label = node(document, "label", "share-mastodon-label", t("share.mastodonInstance"));
   const input = node(document, "input", "share-mastodon-input");
@@ -211,30 +250,33 @@ function mastodonForm(document, storage, onSaved) {
   return form;
 }
 
-function fillMenu(document, menu, url, title, host, deps) {
+function fillMenu(document: Document, menu: HTMLElement, url: string, title: string, host: string, deps: MenuDeps): void {
   const links = node(document, "div", "share-links");
-  const items = shareTargets(url, title, host).map((target) => intentLink(document, target)).filter(Boolean);
+  const items = shareTargets(url, title, host).map((target) => intentLink(document, target))
+    .filter((link): link is HTMLAnchorElement => link !== null);
   links.append(...items);
   const form = mastodonForm(document, deps.storage, (saved) => fillMenu(document, menu, url, title, saved, deps));
   menu.replaceChildren(...copyItem(document, url, deps.clipboard, deps.schedule), links, form);
 }
+
+const errorName = (error: unknown): unknown => (error && typeof error === "object" ? Reflect.get(error, "name") : undefined);
 
 // createShareButton(document, post, viewer, deps) -> a wrapper with the
 // Share button and its (closed) fallback menu, or null when the thread may
 // not be shared.
 // v5.58: with no device share sheet, Share opens its own menu, whose first
 // item is Copy link; the thread card then drops its duplicate Copy link.
-export const shareMenuOffersCopyLink = (navigator = globalThis.navigator) =>
+export const shareMenuOffersCopyLink = (navigator: ShareNavigator | null | undefined = globalThis.navigator): boolean =>
   typeof navigator?.share !== "function";
 
-export function createShareButton(document, post, viewer, {
+export function createShareButton(document: Document, post: SharePost | null | undefined, viewer: ShareViewer | null | undefined, {
   origin = globalThis.location?.origin ?? "",
-  navigator = globalThis.navigator ?? {},
+  navigator = globalThis.navigator ?? {} as ShareNavigator,
   storage = browserStorage(),
   clipboard = globalThis.navigator?.clipboard ?? null,
   schedule = setTimeout,
-} = {}) {
-  if (!canShare(post, viewer)) return null;
+}: ShareDeps = {}): HTMLDivElement | null {
+  if (!post || !canShare(post, viewer)) return null;
   const url = postPermalink(origin, post.id);
   if (!url) return null;
   const title = shareTitle(post.body);
@@ -243,7 +285,7 @@ export function createShareButton(document, post, viewer, {
   button.type = "button";
   button.setAttribute("aria-expanded", "false");
   const menu = node(document, "div", "share-menu");
-  menu.id = "share-menu-" + post.id;
+  menu.id = "share-menu-" + String(post.id);
   menu.setAttribute("role", "group");
   menu.setAttribute("aria-label", t("share.menuLabel"));
   menu.hidden = true;
@@ -258,7 +300,7 @@ export function createShareButton(document, post, viewer, {
       } catch (error) {
         // The member closed the sheet: nothing to do. Any other failure
         // falls through to the menu so sharing still works.
-        if (error?.name === "AbortError") return;
+        if (errorName(error) === "AbortError") return;
       }
     }
     menu.hidden = !menu.hidden;

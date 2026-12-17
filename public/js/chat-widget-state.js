@@ -24,16 +24,28 @@
 // a `let` cannot be re-exported — plus the tiny DOM helpers they share.
 import { NO_NEW_MARKER } from "./chat-new-divider.js";
 
+// One row of the DM list (GET /api/dm/threads): a 1:1 thread or a group.
+                          
+               
+                 
+                   
+                          
+                               
+                                                        
+                 
+                    
+ 
+
                          
                             
                                    
                                      
                      
                     
-                        
+                              
                          
-                             
-                    
+                                   
+                          
                      
                           
                                      

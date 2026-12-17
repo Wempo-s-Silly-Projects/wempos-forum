@@ -1,24 +1,19 @@
 [
   "src/client/app.ts",
   "src/client/chat-widget-composer.ts",
-  "src/client/chat-widget-threads.ts",
   "src/client/desk/cases.ts",
-  "src/client/dm-extras.ts",
   "src/client/emoji-picker.ts",
   "src/client/graphviz.ts",
-  "src/client/lightbox.ts",
   "src/client/markdown.ts",
   "src/client/markup-extras.ts",
   "src/client/newcomer.ts",
   "src/client/profile-editor.ts",
   "src/client/quote-card.ts",
   "src/client/render.ts",
-  "src/client/rich-blocks.ts",
   "src/client/routes/account-nav.ts",
   "src/client/routes/admin.ts",
   "src/client/routes/composer.ts",
   "src/client/routes/feed.ts",
   "src/client/routes/post.ts",
-  "src/client/routes/profile.ts",
-  "src/client/share.ts"
+  "src/client/routes/profile.ts"
 ]

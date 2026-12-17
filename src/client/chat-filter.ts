@@ -38,7 +38,7 @@ export const filterConversations = <T>(rows: unknown, query: unknown, labelOf: (
 // "Unread only" (wave 2026-11-21-27, v4.32): a NEW array of the rows that
 // carry unread messages when `on`, else a copy of every row. Muted chats
 // stay in (a mute quiets only the launcher badge).
-export const onlyUnread = <T extends { readonly unread?: unknown } | null | undefined>(rows: unknown, on: unknown): T[] => {
+export const onlyUnread = <T extends { readonly unread?: unknown } | null | undefined>(rows: readonly T[] | null | undefined, on: unknown): T[] => {
   const list: readonly T[] = Array.isArray(rows) ? rows : [];
   if (!on) return [...list];
   return list.filter((row) => Number(row?.unread) > 0);

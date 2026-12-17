@@ -18,11 +18,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Chat widget DM thread list (wave 2026-11-21-5 split): the one-probe list
 // read, the launcher badge and unread refresh, the list rows (1:1 and group),
 // and the New-chat strip above them.
-import { api } from "./api.ts";
+import { api, fieldOf } from "./api.ts";
 import { createIcon } from "./icons.ts";
 import { t } from "./i18n.ts";
 import { readPins, sortPinnedFirst } from "./chat-pins.ts";
@@ -32,20 +31,35 @@ import { EVENTS, bus } from "./event-bus.ts";
 import { FILTER_QUERY_MAX, filterConversations, onlyUnread } from "./chat-filter.ts";
 import { groupTitle, imageIdOf } from "./dm-extras.ts";
 import { buildAvatar, conversationKey, el, kindOf, ui } from "./chat-widget-state.ts";
+import type { ChatRow } from "./chat-widget-state.ts";
 import { GIF_PREVIEW_LABEL, gifIdOf } from "./chat-widget-gifs.ts";
 import { openThread } from "./chat-widget-composer.ts";
 import { openChatThread, relativeTime } from "./chat-widget.ts";
 
 const MESSAGE_PREVIEW_MAX = 60;
 
+interface ThreadsReply {
+  threads?: unknown;
+  groups?: unknown;
+  groupsCursor?: unknown;
+  dmUnread?: unknown;
+}
+
+export interface Conversations {
+  threads: ChatRow[];
+  groups: ChatRow[];
+  groupsCursor: string | null;
+  dmUnread: number | null;
+}
+
 let newChatInFlight = false;
 let olderGroupsInFlight = false;
 
-export const loadThreads = async () => {
-  const data = await api("/api/dm/threads");
+export const loadThreads = async (): Promise<Conversations> => {
+  const data = await api<ThreadsReply | null>("/api/dm/threads");
   return {
     threads: Array.isArray(data?.threads) ? data.threads : [],
-    groups: Array.isArray(data?.groups) ? data.groups.map((group) => ({ ...group, kind: "group" })) : [],
+    groups: Array.isArray(data?.groups) ? data.groups.map((group: ChatRow) => ({ ...group, kind: "group" })) : [],
     groupsCursor: typeof data?.groupsCursor === "string" ? data.groupsCursor : null,
     // v4.11: the server's whole unread total (every page); null on an older
     // server, where the badge falls back to summing the loaded rows.
@@ -54,12 +68,12 @@ export const loadThreads = async () => {
 };
 
 // Fresh first-page rows win; older pages already loaded stay listed after them.
-const mergeOlderGroups = (firstPage) => [
+const mergeOlderGroups = (firstPage: ChatRow[]): ChatRow[] => [
   ...firstPage,
   ...ui.olderGroups.filter((older) => !firstPage.some((group) => group.id === older.id)),
 ];
 
-export const applyConversations = (data) => {
+export const applyConversations = (data: Conversations): void => {
   ui.threads = data.threads;
   ui.groups = mergeOlderGroups(data.groups);
   ui.groupsCursor = data.groupsCursor ?? null;
@@ -69,28 +83,28 @@ export const applyConversations = (data) => {
 // A group the viewer can no longer read (removed, or the group is gone — the
 // server's one 404) drops out of BOTH cached pages, so a stale older-page row
 // never lingers after the 5s first-page refresh.
-export const dropGroup = (groupId) => {
-  const gone = (group) => Number(group.id) === Number(groupId);
+export const dropGroup = (groupId: unknown): void => {
+  const gone = (group: ChatRow): boolean => Number(group.id) === Number(groupId);
   ui.groups = ui.groups.filter((group) => !gone(group));
   ui.olderGroups = ui.olderGroups.filter((group) => !gone(group));
 };
 
 // The next group page: after the last older page loaded, else after page one.
-const nextGroupsCursor = () => (ui.olderGroups.length ? ui.olderGroupsCursor : ui.groupsCursor);
+const nextGroupsCursor = (): string | null => (ui.olderGroups.length ? ui.olderGroupsCursor : ui.groupsCursor);
 
 const loadOlderGroups = async () => {
   const cursor = nextGroupsCursor();
   if (!cursor || olderGroupsInFlight) return;
   olderGroupsInFlight = true;
   try {
-    const data = await api("/api/dm/threads?before=" + encodeURIComponent(cursor));
-    const page = Array.isArray(data?.groups) ? data.groups.map((group) => ({ ...group, kind: "group" })) : [];
+    const data = await api<ThreadsReply | null>("/api/dm/threads?before=" + encodeURIComponent(cursor));
+    const page: ChatRow[] = Array.isArray(data?.groups) ? data.groups.map((group: ChatRow) => ({ ...group, kind: "group" })) : [];
     ui.olderGroups = [...ui.olderGroups, ...page.filter((group) => !ui.olderGroups.some((older) => older.id === group.id))];
     ui.olderGroupsCursor = typeof data?.groupsCursor === "string" ? data.groupsCursor : null;
     ui.groups = mergeOlderGroups(ui.groups.filter((group) => !ui.olderGroups.some((older) => older.id === group.id)));
     paintThreadList();
   } catch (error) {
-    showNewChatError(error?.message || t("chat.chatFailed"));
+    showNewChatError(String(fieldOf(error, "message") || t("chat.chatFailed")));
   } finally {
     olderGroupsInFlight = false;
   }
@@ -105,7 +119,8 @@ export const refreshUnread = async () => {
 // The account the per-member lists (mutes) are keyed on: the panel's own
 // probe once opened, else the app's signed-in user — the badge paints while
 // the panel is still closed.
-const accountId = () => ui.widgetUser?.id ?? state.currentUser?.id ?? null;
+const asAccountId = (value: unknown): string | number | null => (typeof value === "string" || typeof value === "number" ? value : null);
+const accountId = (): string | number | null => asAccountId(ui.widgetUser?.id ?? state.currentUser?.id ?? null);
 
 // v4.31: muted chats (local, per account) stop counting toward the badge.
 export const paintBadge = () => {
@@ -125,7 +140,7 @@ export const paintThreadList = () => {
   if (!ui.threadListEl) return;
   ui.threadListEl.replaceChildren();
   // Pinned chats (v4.10, local-only) float above the activity order.
-  const pins = readPins(undefined, ui.widgetUser?.id);
+  const pins = readPins(undefined, asAccountId(ui.widgetUser?.id));
   const mutes = readMutes(undefined, accountId());
   const allRows = [...ui.threads, ...ui.groups];
   if (allRows.length === 0) {
@@ -145,7 +160,7 @@ export const paintThreadList = () => {
     row.type = "button";
     const label = rowLabel(thread);
     const name = el("span", "chat-widget-thread-name", label);
-    if (thread.unread > 0) name.classList.add("has-unread");
+    if (Number(thread.unread) > 0) name.classList.add("has-unread");
     if (pins.includes(conversationKey(thread))) {
       row.classList.add("is-pinned");
       const mark = el("span", "chat-widget-thread-pin");
@@ -157,8 +172,8 @@ export const paintThreadList = () => {
       name.append(el("span", "chat-widget-thread-muted", t("dm.mutedLabel")));
     }
     const preview = el("span", "chat-widget-thread-preview", previewOf(thread));
-    const time = el("span", "chat-widget-thread-time", thread.lastMessageAt ? relativeTime(thread.lastMessageAt) : "");
-    time.title = thread.lastMessageAt || "";
+    const time = el("span", "chat-widget-thread-time", thread.lastMessageAt ? relativeTime(String(thread.lastMessageAt)) : "");
+    time.title = String(thread.lastMessageAt || "");
     const avatar = buildAvatar(kindOf(thread) === "group" ? { username: label } : thread.other);
     if (kindOf(thread) === "group") avatar.classList.add("is-group");
     row.append(avatar, name, preview, time);
@@ -174,13 +189,13 @@ export const paintThreadList = () => {
 };
 
 // The name a list row shows (and the quick filter matches).
-const rowLabel = (thread) => (kindOf(thread) === "group"
+const rowLabel = (thread: ChatRow): string => (kindOf(thread) === "group"
   ? groupTitle(thread, ui.widgetUser?.id)
-  : thread.other?.username || "unknown");
+  : String(thread.other?.username || "unknown"));
 
 // The quick filter box: mounted once per open OUTSIDE the rows container (the
 // 5s repaint would otherwise wipe what is typed); each keystroke repaints.
-export const buildListFilter = () => {
+export const buildListFilter = (): HTMLDivElement => {
   const input = el("input", "chat-widget-filter");
   input.type = "search";
   input.maxLength = FILTER_QUERY_MAX;
@@ -203,7 +218,7 @@ export const buildListFilter = () => {
 
 // "Unread only" (v4.32): a labelled checkbox beside the filter box; it lives
 // outside the repainted rows, so the 5s refresh keeps its state.
-const buildUnreadOnlyToggle = () => {
+const buildUnreadOnlyToggle = (): HTMLLabelElement => {
   const label = el("label", "chat-widget-unread-only");
   const box = el("input");
   box.type = "checkbox";
@@ -216,10 +231,10 @@ const buildUnreadOnlyToggle = () => {
   return label;
 };
 
-const previewOf = (thread) => {
+const previewOf = (thread: ChatRow): string => {
   const raw = typeof thread.lastMessagePreview === "string" ? thread.lastMessagePreview : "";
   const preview = gifIdOf(raw) ? GIF_PREVIEW_LABEL : imageIdOf(raw) ? t("dm.imagePreview") : raw;
-  if (thread.unread > 0) return preview;
+  if (Number(thread.unread) > 0) return preview;
   const clipped = preview.length > MESSAGE_PREVIEW_MAX
     ? `${preview.slice(0, MESSAGE_PREVIEW_MAX - 1)}…` : preview;
   return clipped || t("chat.noMessages");
@@ -230,7 +245,7 @@ const previewOf = (thread) => {
 // paintThreadList's replaceChildren would otherwise wipe a half-typed
 // username on every 5s poll repaint — so it mounts once per open and only
 // paints its refusal line into the list.
-export const buildNewChatForm = () => {
+export const buildNewChatForm = (): HTMLFormElement => {
   const form = el("form", "chat-widget-new");
   const input = el("input", "chat-widget-new-input");
   input.type = "text";
@@ -248,21 +263,22 @@ export const buildNewChatForm = () => {
   return form;
 };
 
-const createThreadByUsername = async (rawUsername) => {
+const createThreadByUsername = async (rawUsername: string): Promise<void> => {
   const username = rawUsername.trim();
   if (!username || newChatInFlight) return;
-  const newChatButton = ui.newChatFormEl?.querySelector(".chat-widget-new-send");
+  const newChatButton = ui.newChatFormEl?.querySelector<HTMLButtonElement>(".chat-widget-new-send");
   newChatInFlight = true;
   if (newChatButton) newChatButton.disabled = true;
   try {
-    const data = await api("/api/dm/threads", { method: "POST", body: { username } });
+    const data = await api<{ id?: unknown } | null>("/api/dm/threads", { method: "POST", body: { username } });
     if (data?.id == null) throw new Error(t("chat.chatFailed"));
-    if (ui.newChatFormEl) ui.newChatFormEl.querySelector(".chat-widget-new-input").value = "";
+    const usernameInput = ui.newChatFormEl?.querySelector<HTMLInputElement>(".chat-widget-new-input");
+    if (usernameInput) usernameInput.value = "";
     // The door re-reads the list first, so the new row is on it before the
     // conversation opens.
     await openChatThread(data.id);
   } catch (error) {
-    showNewChatError(error?.message || t("chat.chatFailed"));
+    showNewChatError(String(fieldOf(error, "message") || t("chat.chatFailed")));
   } finally {
     newChatInFlight = false;
     if (newChatButton) newChatButton.disabled = false;
@@ -272,7 +288,7 @@ const createThreadByUsername = async (rawUsername) => {
 // The refusal rides the send-error slot idiom: one textContent-only line
 // appended at the list's tail; a second failure rewrites it, and the next
 // repaint wipes it.
-export const showNewChatError = (message) => {
+export const showNewChatError = (message: string): void => {
   if (!ui.threadListEl) return;
   const existing = ui.threadListEl.querySelector(".chat-widget-new-error");
   if (existing) {

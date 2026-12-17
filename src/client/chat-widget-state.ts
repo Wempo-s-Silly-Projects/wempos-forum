@@ -24,16 +24,28 @@
 // a `let` cannot be re-exported — plus the tiny DOM helpers they share.
 import { NO_NEW_MARKER } from "./chat-new-divider.ts";
 
+// One row of the DM list (GET /api/dm/threads): a 1:1 thread or a group.
+export interface ChatRow {
+  id?: unknown;
+  kind?: unknown;
+  unread?: unknown;
+  lastMessageAt?: unknown;
+  lastMessagePreview?: unknown;
+  other?: { username?: unknown; role?: unknown } | null;
+  name?: unknown;
+  members?: unknown;
+}
+
 export interface ChatUi {
   badge: HTMLElement | null;
   threadListEl: HTMLElement | null;
   conversationEl: HTMLElement | null;
-  threads: unknown[];
-  groups: unknown[];
-  groupsCursor: unknown;
-  olderGroups: unknown[];
-  olderGroupsCursor: unknown;
-  dmUnread: unknown;
+  threads: ChatRow[];
+  groups: ChatRow[];
+  groupsCursor: string | null;
+  olderGroups: ChatRow[];
+  olderGroupsCursor: string | null;
+  dmUnread: number | null;
   listFilter: string;
   listUnreadOnly: boolean;
   filterStatusEl: HTMLElement | null;
