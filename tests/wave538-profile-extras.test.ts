@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // v5.38.0 "make it yours" (migration 0066): F1 a pinned thread on your
 // profile, F2 a custom status with an expiry, F3 a poll closing time. Every
 // write is signed in + CSRF + not banned + rate limited; every read re-checks
@@ -27,36 +26,49 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { makeEnv, makeLimiters } from "./helpers/d1.ts";
-import { call, forgeSession, now, seedBan, seedPost, seedUser } from "./helpers/seed.ts";
+import type { DatabaseSync } from "node:sqlite";
+import { makeEnv, makeLimiters, type TestEnv } from "./helpers/d1.ts";
+import { call, type ForgedSession, forgeSession, now, seedBan, seedPost, seedUser } from "./helpers/seed.ts";
 import { normalizeStatusEmoji, statusExpiresAt, STATUS_EXPIRIES } from "../api/user-status.ts";
 import { POLL_DEADLINE_MAX_SECONDS, POLL_DEADLINE_MIN_SECONDS } from "../api/polls.ts";
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+type Pinned = { id: number; body: string; board: string; createdAt: string };
+type Status = { text: string; emoji: string | null; expiresAt: string | null };
+type Body = {
+  pinnedThread: Pinned | null;
+  status: Status | null;
+  poll: { closed: boolean; closesAt: string | null; totalVotes: number };
+};
+const json = async (res: Response) => (await res.json()) as Body;
+const need = <T>(value: T | null | undefined, what = "value"): T => value ?? assert.fail(what);
+const NAMES = ["alice", "bob", "carol"] as const;
+type Name = (typeof NAMES)[number] | "boss";
+type World = Awaited<ReturnType<typeof world>>;
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const MIGRATION = "migrations/0066_profile_extras.sql";
 const HOUR = 3600;
 
 async function world() {
   const env = makeEnv();
   const db = env.__sqlite;
-  const id = {};
-  for (const name of ["alice", "bob", "carol"]) id[name] = await seedUser(db, { username: name });
+  const id = {} as Record<Name, number>;
+  for (const name of NAMES) id[name] = await seedUser(db, { username: name });
   id.boss = await seedUser(db, { username: "boss", role: "admin" });
-  const session = (name) => forgeSession(db, id[name]);
+  const session = (name: Name) => forgeSession(db, id[name]);
   return { env, db, id, session };
 }
 
-const getJson = async (env, path, session) => {
+const getJson = async (env: TestEnv, path: string, session?: ForgedSession) => {
   const res = await call(env, path, session ? { session } : undefined);
   assert.equal(res.status, 200, path);
-  return res.json();
+  return json(res);
 };
-const profile = (w, name, viewer) => getJson(w.env, "/api/users/" + name, viewer ? w.session(viewer) : undefined);
-const pin = (w, session, postId) => call(w.env, "/api/me/profile-pin", { method: "PUT", body: { postId }, session });
-const setStatus = (w, session, body) => call(w.env, "/api/me/status", { method: "PUT", body, session });
-const count = (db, table) => db.prepare("SELECT COUNT(*) AS n FROM " + table).get().n;
+const profile = (w: World, name: string, viewer?: Name) => getJson(w.env, "/api/users/" + name, viewer ? w.session(viewer) : undefined);
+const pin = (w: World, session: ForgedSession, postId: unknown) => call(w.env, "/api/me/profile-pin", { method: "PUT", body: { postId }, session });
+const setStatus = (w: World, session: ForgedSession, body: unknown) => call(w.env, "/api/me/status", { method: "PUT", body, session });
+const count = (db: DatabaseSync, table: string) => Number(db.prepare("SELECT COUNT(*) AS n FROM " + table).get()?.n);
 
-async function withClock(seconds, fn) {
+async function withClock<T>(seconds: number, fn: () => T | Promise<T>): Promise<T> {
   const real = Date.now;
   Date.now = () => seconds * 1000;
   try {
@@ -141,14 +153,14 @@ test("F1: the pin shows on the profile; re-pin replaces; DELETE unpins", async (
   const second = seedPost(w.db, { authorId: w.id.alice, body: "SECONDPIN", board: "showcase" });
   assert.equal((await profile(w, "alice")).pinnedThread, null);
   await pin(w, s, first);
-  const p1 = (await profile(w, "alice")).pinnedThread;
+  const p1 = need((await profile(w, "alice")).pinnedThread, "pin");
   assert.equal(p1.id, first);
   assert.equal(p1.body, "FIRSTPIN");
   assert.equal(p1.board, "general");
   assert.ok(!Number.isNaN(Date.parse(p1.createdAt)));
   await pin(w, s, second);
   assert.equal(count(w.db, "profile_pins"), 1);
-  assert.equal((await profile(w, "alice", "bob")).pinnedThread.id, second);
+  assert.equal((await profile(w, "alice", "bob")).pinnedThread?.id, second);
   const res = await call(w.env, "/api/me/profile-pin", { method: "DELETE", session: s });
   assert.equal(res.status, 200);
   assert.equal((await profile(w, "alice")).pinnedThread, null);
@@ -159,14 +171,14 @@ test("F1 read re-checks: hidden later, author banned, block pair; unban restores
   const root = seedPost(w.db, { authorId: w.id.alice, body: "PINNEDTXT" });
   await pin(w, w.session("alice"), root);
   w.db.prepare("UPDATE posts SET visibility = 'hidden' WHERE id = ?").run(root);
-  for (const viewer of [undefined, "bob", "alice", "boss"]) {
+  for (const viewer of [undefined, "bob", "alice", "boss"] as const) {
     assert.equal((await profile(w, "alice", viewer)).pinnedThread, null, "hidden: " + viewer);
   }
   w.db.prepare("UPDATE posts SET visibility = 'public' WHERE id = ?").run(root);
   seedBan(w.db, w.id.alice);
   assert.equal((await profile(w, "alice")).pinnedThread, null, "banned author");
   w.db.prepare("UPDATE bans SET revoked_at = ? WHERE user_id = ?").run(now(), w.id.alice);
-  assert.equal((await profile(w, "alice")).pinnedThread.id, root, "unban restores");
+  assert.equal((await profile(w, "alice")).pinnedThread?.id, root, "unban restores");
   // A row pointing at someone else's thread (forged/stale) never shows.
   const bobs = seedPost(w.db, { authorId: w.id.bob, body: "NOTALICE" });
   w.db.prepare("UPDATE profile_pins SET post_id = ? WHERE user_id = ?").run(bobs, w.id.alice);
@@ -175,7 +187,7 @@ test("F1 read re-checks: hidden later, author banned, block pair; unban restores
   w.db.prepare("INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?)").run(w.id.alice, w.id.bob, now());
   const blockedSide = await (await call(w.env, "/api/users/alice", { session: w.session("bob") })).text();
   assert.ok(!blockedSide.includes("PINNEDTXT"), "block pair: blocked side");
-  assert.equal((await profile(w, "alice", "boss")).pinnedThread.id, root, "staff keep the public pin");
+  assert.equal((await profile(w, "alice", "boss")).pinnedThread?.id, root, "staff keep the public pin");
   await pin(w, w.session("bob"), seedPost(w.db, { authorId: w.id.bob, body: "BOBPINTXT" }));
   const reverse = await (await call(w.env, "/api/users/bob", { session: w.session("alice") })).text();
   assert.ok(!reverse.includes("BOBPINTXT"), "block pair: blocker side");
@@ -214,10 +226,10 @@ test("F2 auth: no Origin 403, anon 401, banned 403 on PUT and DELETE", async () 
 test("F2 validation: text <= 60 after trim, one allowlisted emoji, expiry allowlist, something to show", async () => {
   const w = await world();
   const s = w.session("alice");
-  const ok = async (body) => assert.equal((await setStatus(w, s, body)).status, 200, JSON.stringify(body));
-  const bad = async (body) => assert.equal((await setStatus(w, s, body)).status, 400, JSON.stringify(body));
+  const ok = async (body: unknown) => assert.equal((await setStatus(w, s, body)).status, 200, JSON.stringify(body));
+  const bad = async (body: unknown) => assert.equal((await setStatus(w, s, body)).status, 400, JSON.stringify(body));
   await ok({ text: "  " + "a".repeat(60) + "  ", expiry: "never" });
-  assert.equal(w.db.prepare("SELECT text FROM user_status").get().text, "a".repeat(60));
+  assert.equal(w.db.prepare("SELECT text FROM user_status").get()?.text, "a".repeat(60));
   await bad({ text: "a".repeat(61), expiry: "never" });
   await bad({ text: "line\nbreak", expiry: "never" });
   await bad({ text: 42, expiry: "never" });
@@ -254,7 +266,7 @@ test("F2 pure helpers: emoji allowlist and expiry math", () => {
 
 test("F2 content filter: a filtered word is refused (the post filter), never stored", async () => {
   const w = await world();
-  w.env.FILTERED_WORDS = "badword"; // the filter source before any desk row exists
+  Reflect.set(w.env, "FILTERED_WORDS", "badword"); // the filter source before any desk row exists
   const res = await setStatus(w, w.session("alice"), { text: "such badword wow", expiry: "never" });
   assert.equal(res.status, 400);
   assert.equal(count(w.db, "user_status"), 0);
@@ -267,14 +279,14 @@ test("F2: shown on the profile; expiry boundary computed at read (fake clock); D
   await withClock(t0, async () => {
     assert.equal((await setStatus(w, s, { text: "STATUSTXT", emoji: "🎮", expiry: "1h" })).status, 200);
   });
-  const shown = (await profile(w, "alice", "bob")).status;
+  const shown = need((await profile(w, "alice", "bob")).status, "status");
   assert.equal(shown.text, "STATUSTXT");
   assert.equal(shown.emoji, "🎮");
-  assert.equal(Date.parse(shown.expiresAt) / 1000, t0 + HOUR);
+  assert.equal(Date.parse(String(shown.expiresAt)) / 1000, t0 + HOUR);
   await withClock(t0 + HOUR - 1, async () => assert.ok((await profile(w, "alice")).status));
   await withClock(t0 + HOUR, async () => assert.equal((await profile(w, "alice")).status, null));
   await setStatus(w, s, { text: "forever", expiry: "never" });
-  assert.equal((await profile(w, "alice")).status.expiresAt, null);
+  assert.equal((await profile(w, "alice")).status?.expiresAt, null);
   assert.equal((await call(w.env, "/api/me/status", { method: "DELETE", session: s })).status, 200);
   assert.equal((await profile(w, "alice")).status, null);
   assert.equal(count(w.db, "user_status"), 0);
@@ -287,29 +299,28 @@ test("F2 read re-checks: banned member never shows a status (staff too); block p
   const blocked = await (await call(w.env, "/api/users/alice", { session: w.session("bob") })).text();
   assert.ok(!blocked.includes("STATUSTXT"));
   seedBan(w.db, w.id.alice);
-  for (const viewer of [undefined, "carol", "boss", "alice"]) {
+  for (const viewer of [undefined, "carol", "boss", "alice"] as const) {
     assert.equal((await profile(w, "alice", viewer)).status, null, "banned: " + viewer);
   }
   w.db.prepare("UPDATE bans SET revoked_at = ? WHERE user_id = ?").run(now(), w.id.alice);
-  assert.equal((await profile(w, "alice", "carol")).status.text, "STATUSTXT");
-  w.env.FILTERED_WORDS = "statustxt"; // a word added after the save
+  assert.equal((await profile(w, "alice", "carol")).status?.text, "STATUSTXT");
+  Reflect.set(w.env, "FILTERED_WORDS", "statustxt"); // a word added after the save
   assert.ok(!(await profile(w, "alice", "carol")).status?.text?.includes("STATUSTXT"));
 });
 
 // ---- F3 poll closing time ---------------------------------------------------
 
 async function pollWorld() {
-  const w = await world();
-  w.thread = seedPost(w.db, { authorId: w.id.alice, body: "poll thread" });
-  const create = await call(w.env, "/api/posts/" + w.thread + "/poll", { method: "POST",
-    body: { question: "Best?", options: ["A", "B"], closesIn: HOUR }, session: w.session("alice") });
-  w.createStatus = create.status;
-  w.options = w.db.prepare("SELECT o.id FROM poll_options o JOIN polls p ON p.id = o.poll_id WHERE p.post_id = ? ORDER BY o.position")
-    .all(w.thread).map((row) => Number(row.id));
-  w.path = "/api/posts/" + w.thread + "/poll";
-  w.vote = (name, option = w.options[0]) => call(w.env, w.path, { method: "PUT", body: { optionId: option }, session: w.session(name) });
-  w.deadline = () => w.db.prepare("SELECT closes_at FROM poll_deadlines WHERE post_id = ?").get(w.thread)?.closes_at ?? null;
-  return w;
+  const base = await world();
+  const thread = seedPost(base.db, { authorId: base.id.alice, body: "poll thread" });
+  const create = await call(base.env, "/api/posts/" + thread + "/poll", { method: "POST",
+    body: { question: "Best?", options: ["A", "B"], closesIn: HOUR }, session: base.session("alice") });
+  const options = base.db.prepare("SELECT o.id FROM poll_options o JOIN polls p ON p.id = o.poll_id WHERE p.post_id = ? ORDER BY o.position")
+    .all(thread).map((row) => Number(row.id));
+  const path = "/api/posts/" + thread + "/poll";
+  const vote = (name: Name, option = options[0]) => call(base.env, path, { method: "PUT", body: { optionId: option }, session: base.session(name) });
+  const deadline = () => base.db.prepare("SELECT closes_at FROM poll_deadlines WHERE post_id = ?").get(thread)?.closes_at ?? null;
+  return { ...base, thread, createStatus: create.status, options, path, vote, deadline };
 }
 
 test("F3 bounds: 1 hour to 30 days", () => {
@@ -328,7 +339,7 @@ test("F3 create: closesIn sets the deadline; out-of-range closesIn is 400 and cr
       body: { question: "Q?", options: ["A", "B"], closesIn }, session: w.session("alice") });
     assert.equal(res.status, 400, String(closesIn));
   }
-  assert.equal(w.db.prepare("SELECT COUNT(*) AS n FROM polls WHERE post_id = ?").get(other).n, 0);
+  assert.equal(w.db.prepare("SELECT COUNT(*) AS n FROM polls WHERE post_id = ?").get(other)?.n, 0);
 });
 
 test("F3 deadline boundary: votes before closes_at land; at/after closes_at refused 409 like a closed poll", async () => {
@@ -338,7 +349,7 @@ test("F3 deadline boundary: votes before closes_at land; at/after closes_at refu
     assert.equal((await w.vote("bob")).status, 200);
     const detail = await getJson(w.env, "/api/posts/" + w.thread);
     assert.equal(detail.poll.closed, false);
-    assert.equal(Date.parse(detail.poll.closesAt) / 1000, t0 + HOUR);
+    assert.equal(Date.parse(String(detail.poll.closesAt)) / 1000, t0 + HOUR);
   });
   await withClock(t0 + HOUR, async () => {
     assert.equal((await w.vote("carol")).status, 409);
@@ -353,7 +364,7 @@ test("F3 deadline boundary: votes before closes_at land; at/after closes_at refu
 test("F3 manage: author or staff set/clear while open; others 403; anon 401; bad values 400; closed 409", async () => {
   const t0 = now();
   const w = await withClock(t0, () => pollWorld());
-  const patch = (name, body) => call(w.env, w.path, { method: "PATCH", body, session: name ? w.session(name) : undefined });
+  const patch = (name: Name | null, body: unknown) => call(w.env, w.path, { method: "PATCH", body, ...(name ? { session: w.session(name) } : {}) });
   assert.equal((await call(w.env, w.path, { method: "PATCH", body: { closesIn: null },
     headers: { Origin: "https://wempos-forum.com", "X-CSRF-Token": "x" } })).status, 401);
   assert.equal((await patch("bob", { closesIn: 2 * HOUR })).status, 403);

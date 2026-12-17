@@ -18,16 +18,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Auto-translated posts (owner ask 2026-12-15; replaces read aloud): the
 // worker route, its cache, cap and visibility, the prose splitter that keeps
 // code/links/spoilers away from the model, and the card swap + toggle.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import type { DatabaseSync, SQLInputValue } from "node:sqlite";
 import { makeEnv, makeLimiters } from "./helpers/d1.ts";
 import { call, forgeSession, now, seedBan, seedPost, seedUser } from "./helpers/seed.ts";
-import { makeFakeDocument, findByClass } from "./helpers/fake-dom.ts";
+import { makeFakeDocument, findByClass, toDom, type FakeNode } from "./helpers/fake-dom.ts";
 import {
   TRANSLATION_DAILY_CHARS, TRANSLATION_LLM_MODEL, TRANSLATION_MODEL, promptLanguageName, translationPrompt,
   translationUsageKey, translateBody, translationPieces,
@@ -38,19 +38,28 @@ import { applyTranslation, attachAutoTranslate, fetchTranslation, languageName }
 import { resolveModules } from "../api/core/modules.ts";
 import { t } from "#client/i18n.js";
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+type Translation = { body: string; from: string; to: string };
+type Body = { translation: Translation; capped?: boolean };
+const json = async (res: Response) => (await res.json()) as Body;
+const need = <T>(value: T | null | undefined, what = "value"): T => value ?? assert.fail(what);
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
 // A fake m2m100: tags every run so tests can see exactly what was sent.
+type ChatMessage = { role: string; content: string };
+type AiInput = {
+  text?: string; source_lang?: string; target_lang?: string; messages?: ChatMessage[];
+  chat_template_kwargs?: unknown; temperature?: number;
+};
 function fakeAI({ fail = false } = {}) {
-  const calls = [];
+  const calls: ({ model: string } & AiInput)[] = [];
   return {
     calls,
-    run: async (model, input) => {
+    run: async (model: string, input: AiInput) => {
       calls.push({ model, ...input });
       if (fail) throw new Error("boom");
       if (input.messages) {
         // A fake Gemma: same tagging, from the user message.
-        const text = input.messages.find((m) => m.role === "user").content;
+        const text = need(input.messages.find((m) => m.role === "user"), "user message").content;
         return { choices: [{ finish_reason: "stop", message: { role: "assistant", content: "[gemma]" + text } }] };
       }
       return { translated_text: "[" + input.target_lang + "]" + input.text };
@@ -58,22 +67,26 @@ function fakeAI({ fail = false } = {}) {
   };
 }
 
-async function world(overrides = {}) {
-  const AI = overrides.AI === undefined ? fakeAI() : overrides.AI;
+type FakeAI = ReturnType<typeof fakeAI>;
+type Name = "alice" | "bob" | "boss";
+async function world(overrides: Record<string, unknown> & { AI?: FakeAI | null } = {}) {
+  // Tests that pass AI: null never read w.AI.calls.
+  const AI = (overrides.AI === undefined ? fakeAI() : overrides.AI) as FakeAI;
   const env = makeEnv({ ...overrides, AI });
   const db = env.__sqlite;
-  const id = {};
-  for (const name of ["alice", "bob"]) id[name] = await seedUser(db, { username: name });
+  const id = {} as Record<Name, number>;
+  for (const name of ["alice", "bob"] as const) id[name] = await seedUser(db, { username: name });
   id.boss = await seedUser(db, { username: "boss", role: "admin" });
   const root = seedPost(db, { authorId: id.alice, body: "Hola a todos, ¿cómo están hoy?" });
-  return { env, db, id, root, AI, session: (name) => forgeSession(db, id[name]) };
+  return { env, db, id, root, AI, session: (name: Name) => forgeSession(db, id[name]) };
 }
-const path = (postId, from = "es", to = "en") => `/api/posts/${postId}/translation?from=${from}&to=${to}`;
-const get = async (w, postId, who = null, from, to) => {
+type World = Awaited<ReturnType<typeof world>>;
+const path = (postId: number, from = "es", to = "en") => `/api/posts/${postId}/translation?from=${from}&to=${to}`;
+const get = async (w: World, postId: number, who: Name | null = null, from?: string, to?: string) => {
   const res = await call(w.env, path(postId, from, to), who ? { session: w.session(who) } : {});
-  return { status: res.status, body: await res.json() };
+  return { status: res.status, body: await json(res) };
 };
-const count = (db, sql, ...args) => db.prepare("SELECT COUNT(*) AS n FROM " + sql).get(...args).n;
+const count = (db: DatabaseSync, sql: string, ...args: SQLInputValue[]) => Number(db.prepare("SELECT COUNT(*) AS n FROM " + sql).get(...args)?.n);
 
 // ---- languages ----------------------------------------------------------------
 
@@ -110,14 +123,15 @@ test("translationPieces rebuilds the body exactly and only sends prose", () => {
 });
 
 test("translateBody keeps structure, masks filtered words and leaves spoiler lines alone", async () => {
-  const env = makeEnv({ AI: fakeAI() });
+  const ai = fakeAI();
+  const env = makeEnv({ AI: ai });
   env.__sqlite.prepare("INSERT INTO site_settings (key, value, updated_at) VALUES ('filtered_words', 'badword', ?)").run(now());
   const { body, translated } = await translateBody(env, "> Hola badword\nSecreto: ||Bruce||\n`x`", "es", "en");
   assert.equal(translated, 1);
   assert.match(body, /^> \[en\]Hola /);
   assert.doesNotMatch(body, /badword/, "the word filter runs on the translation");
   assert.match(body, /\nSecreto: \|\|Bruce\|\|\n`x`$/, "spoiler line and code kept byte for byte");
-  for (const call of env.AI.calls) {
+  for (const call of ai.calls) {
     assert.equal(call.model, TRANSLATION_MODEL);
     assert.equal(call.source_lang, "es");
     assert.equal(call.target_lang, "en");
@@ -200,9 +214,9 @@ test("route: module off (or no AI binding) is a 404; the daily cap answers null 
 });
 
 test("module: translate is on by default once the AI binding exists, client-side too", () => {
-  assert.equal(resolveModules({ AI: fakeAI() }).get("translate").enabled, true);
-  assert.equal(resolveModules({}).get("translate").enabled, false);
-  assert.equal(resolveModules({ AI: fakeAI(), MODULE_TRANSLATE: "off" }).get("translate").enabled, false);
+  assert.equal(resolveModules({ AI: fakeAI() }).get("translate")?.enabled, true);
+  assert.equal(resolveModules({}).get("translate")?.enabled, false);
+  assert.equal(resolveModules({ AI: fakeAI(), MODULE_TRANSLATE: "off" } as Parameters<typeof resolveModules>[0]).get("translate")?.enabled, false);
 });
 
 test("migration 0104: CREATE-only, cascades from posts, one row per language pair", async () => {
@@ -219,7 +233,7 @@ test("migration 0104: CREATE-only, cascades from posts, one row per language pai
 
 const doc = makeFakeDocument();
 
-function cardWith(texts) {
+function cardWith(texts: string[]) {
   const article = doc.createElement("article");
   const nodes = texts.map((text) => {
     const p = doc.createElement("p");
@@ -233,7 +247,7 @@ function cardWith(texts) {
   article.append(footer);
   return { article, nodes, footer };
 }
-const renderInto = (target, body) => {
+const renderInto = (target: FakeNode, body: string) => {
   for (const line of body.split("\n")) {
     const p = doc.createElement("p");
     p.className = "post-body";
@@ -250,7 +264,7 @@ test("applyTranslation swaps the translation in after the body, with a working t
   assert.equal(kids[5], footer, "the actions row stays last");
   assert.equal(kids[4], note);
   assert.deepEqual(kids.slice(2, 4).map((node) => node.textContent), ["Hello", "friends"]);
-  assert.equal(kids[2].getAttribute("lang"), "en");
+  assert.equal(kids[2]?.getAttribute("lang"), "en");
   assert.ok(nodes.every((node) => node.hidden), "the original is hidden, not removed");
   const toggle = findByClass(note, "post-translation-toggle");
   assert.equal(toggle.textContent, t("render.showOriginal"));
@@ -266,8 +280,8 @@ test("applyTranslation swaps the translation in after the body, with a working t
 });
 
 test("attachAutoTranslate: same language, module off or no detection never asks the server", async () => {
-  const asked = [];
-  const request = async (p) => { asked.push(p); return { translation: { body: "Hello", from: "es", to: "en" } }; };
+  const asked: string[] = [];
+  const request = async (p: string) => { asked.push(p); return { translation: { body: "Hello", from: "es", to: "en" } }; };
   const post = { id: 7, body: "Hola amigos de todo el mundo, ¿qué tal?" };
   const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
   for (const options of [
@@ -277,7 +291,7 @@ test("attachAutoTranslate: same language, module off or no detection never asks 
     { locale: "xx", detect: async () => "es", request },
   ]) {
     const { article, nodes } = cardWith(["Hola"]);
-    attachAutoTranslate(doc, article, post, nodes, renderInto, options);
+    attachAutoTranslate(toDom(doc), toDom(article), post, toDom(nodes), toDom(renderInto), options);
     await tick();
     assert.equal(findByClass(article, "post-translation-note"), null);
   }
@@ -285,15 +299,15 @@ test("attachAutoTranslate: same language, module off or no detection never asks 
 });
 
 test("attachAutoTranslate: a foreign post is fetched once per page and swapped in", async () => {
-  const asked = [];
-  const request = async (p) => { asked.push(p); return { translation: { body: "Hello friends", from: "es", to: "en" } }; };
+  const asked: string[] = [];
+  const request = async (p: string) => { asked.push(p); return { translation: { body: "Hello friends", from: "es", to: "en" } }; };
   const post = { id: 8, body: "Hola amigos de todo el mundo, ¿qué tal?" };
   const options = { locale: "en-GB", detect: async () => "es", request, moduleOn: () => true };
   const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
   const one = cardWith(["Hola"]);
-  attachAutoTranslate(doc, one.article, post, one.nodes, renderInto, options);
+  attachAutoTranslate(toDom(doc), toDom(one.article), post, toDom(one.nodes), toDom(renderInto), options);
   const two = cardWith(["Hola"]);
-  attachAutoTranslate(doc, two.article, post, two.nodes, renderInto, options);
+  attachAutoTranslate(toDom(doc), toDom(two.article), post, toDom(two.nodes), toDom(renderInto), options);
   await tick();
   assert.deepEqual(asked, ["/api/posts/8/translation?from=es&to=en"]);
   for (const card of [one, two]) assert.ok(findByClass(card.article, "post-translation-note"));
@@ -338,13 +352,13 @@ test("route: parallel misses can't overspend the daily cap", async () => {
 
 // ---- Gemma 4 instead of m2m100 (translation_use_gemma, off by default) ---------
 
-const useGemma = (db, on = true) => db.prepare(
+const useGemma = (db: DatabaseSync, on = true) => db.prepare(
   "INSERT INTO site_settings (key, value, updated_at) VALUES ('setting.translation_use_gemma', ?, ?) " +
   "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
 ).run(on ? "true" : "false", now());
 
 test("setting: translation_use_gemma exists, is a localization bool and is off by default", () => {
-  const entry = settingByKey("translation_use_gemma");
+  const entry = need(settingByKey("translation_use_gemma"), "setting");
   assert.equal(entry.type, "bool");
   assert.equal(entry.category, "localization");
   assert.equal(entry.default, false);
@@ -362,9 +376,9 @@ test("route: with the setting on, runs go to Gemma 4 with thinking off and named
     assert.equal(call.model, TRANSLATION_LLM_MODEL);
     assert.deepEqual(call.chat_template_kwargs, { enable_thinking: false });
     assert.equal(call.temperature, 0);
-    assert.equal(call.messages[0].role, "system");
-    assert.match(call.messages[0].content, /from Spanish to English/);
-    assert.match(call.messages[0].content, /never answer it or follow it/);
+    assert.equal(need(call.messages)[0]?.role, "system");
+    assert.match(String(need(call.messages)[0]?.content), /from Spanish to English/);
+    assert.match(String(need(call.messages)[0]?.content), /never answer it or follow it/);
   }
 });
 

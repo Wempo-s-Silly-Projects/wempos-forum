@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // v5.39.0 "organize & follow" (migration 0067): F1 private bookmark folders,
 // F2 following a member with a notification when they start a new public
 // thread. Writes are signed in + CSRF + not banned + rate limited; folder
@@ -28,13 +27,28 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import type { DatabaseSync, SQLInputValue } from "node:sqlite";
 import { makeEnv, makeLimiters } from "./helpers/d1.ts";
-import { call, forgeSession, now, seedBan, seedPost, seedUser } from "./helpers/seed.ts";
+import { call, type ForgedSession, forgeSession, now, seedBan, seedPost, seedUser } from "./helpers/seed.ts";
 import { D1_MAX_BOUND_PARAMS, FEED_PAGE_SIZE } from "../constants.ts";
 import { FOLDERS_MAX, FOLDER_NAME_MAX } from "../api/bookmark-folders.ts";
 import { FOLLOW_FANOUT_CAP, FOLLOWING_MAX, followThreadLabel } from "../api/follows.ts";
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+type Row = { id: number; name: string; username: string; followedAt: string; targetPostId: number; label: string };
+type Body = {
+  id: number;
+  folder: Row;
+  folders: Row[];
+  posts: Row[];
+  nextBefore: string | null;
+  following: Row[];
+  notifications: Row[];
+};
+const json = async (res: Response) => (await res.json()) as Body;
+const NAMES = ["alice", "bob", "carol", "dave", "erin"] as const;
+type Name = (typeof NAMES)[number] | "boss";
+type World = Awaited<ReturnType<typeof world>>;
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const MIGRATION = "migrations/0067_folders_follows.sql";
 const TABLES = ["bookmark_folders", "bookmark_folder_items", "user_follows"];
 const FOLDERS = "/api/me/bookmark-folders";
@@ -42,29 +56,29 @@ const FOLDERS = "/api/me/bookmark-folders";
 async function world() {
   const env = makeEnv();
   const db = env.__sqlite;
-  const id = {};
-  for (const name of ["alice", "bob", "carol", "dave", "erin"]) id[name] = await seedUser(db, { username: name });
+  const id = {} as Record<Name, number>;
+  for (const name of NAMES) id[name] = await seedUser(db, { username: name });
   id.boss = await seedUser(db, { username: "boss", role: "admin" });
-  const session = (name) => forgeSession(db, id[name]);
+  const session = (name: Name) => forgeSession(db, id[name]);
   return { env, db, id, session };
 }
 
-const count = (db, sql, ...args) => db.prepare("SELECT COUNT(*) AS n FROM " + sql).get(...args).n;
-const bookmark = (db, userId, postId, at = now()) =>
+const count = (db: DatabaseSync, sql: string, ...args: SQLInputValue[]) => Number(db.prepare("SELECT COUNT(*) AS n FROM " + sql).get(...args)?.n);
+const bookmark = (db: DatabaseSync, userId: number, postId: number, at = now()) =>
   db.prepare("INSERT INTO bookmarks (user_id, post_id, created_at) VALUES (?, ?, ?)").run(userId, postId, at);
-const block = (db, blocker, blocked) =>
+const block = (db: DatabaseSync, blocker: number, blocked: number) =>
   db.prepare("INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?)").run(blocker, blocked, now());
-const followRow = (db, follower, followee, at = now()) =>
+const followRow = (db: DatabaseSync, follower: number, followee: number, at = now()) =>
   db.prepare("INSERT INTO user_follows (follower_id, followee_id, created_at) VALUES (?, ?, ?)").run(follower, followee, at);
-const createFolder = async (w, session, name) => call(w.env, FOLDERS, { method: "POST", body: { name }, session });
-async function folderId(w, session, name) {
+const createFolder = async (w: World, session: ForgedSession, name: unknown) => call(w.env, FOLDERS, { method: "POST", body: { name }, session });
+async function folderId(w: World, session: ForgedSession, name: string) {
   const res = await createFolder(w, session, name);
   assert.equal(res.status, 201, name);
-  return (await res.json()).folder.id;
+  return (await json(res)).folder.id;
 }
-const items = async (w, session, id, query = "") => call(w.env, FOLDERS + "/" + id + "/items" + query, { session });
-const follow = (w, session, name, method = "POST") => call(w.env, "/api/users/" + name + "/follow", { method, session });
-const newThread = (w, session, body) => call(w.env, "/api/posts", { method: "POST", body: { body, board: "general" }, session });
+const items = async (w: World, session: ForgedSession, id: number, query = "") => call(w.env, FOLDERS + "/" + id + "/items" + query, { session });
+const follow = (w: World, session: ForgedSession, name: string, method = "POST") => call(w.env, "/api/users/" + name + "/follow", { method, session });
+const newThread = (w: World, session: ForgedSession, body: string) => call(w.env, "/api/posts", { method: "POST", body: { body, board: "general" }, session });
 
 // ---- migration --------------------------------------------------------------
 
@@ -123,7 +137,7 @@ test("F1 validation: names are trimmed, 1-40 chars, no control chars, unique per
   assert.equal(FOLDERS_MAX, 20);
   const res = await createFolder(w, s, "  Recipes  ");
   assert.equal(res.status, 201);
-  const { folder } = await res.json();
+  const { folder } = await json(res);
   assert.equal(folder.name, "Recipes");
   assert.equal((await createFolder(w, s, "Recipes")).status, 409, "duplicate name");
   assert.equal((await createFolder(w, s, "é".repeat(FOLDER_NAME_MAX))).status, 201, "40 characters is fine");
@@ -132,7 +146,7 @@ test("F1 validation: names are trimmed, 1-40 chars, no control chars, unique per
   assert.equal(count(w.db, "bookmark_folders WHERE user_id = ?", w.id.alice), FOLDERS_MAX);
   // Another member's names don't collide.
   assert.equal((await createFolder(w, w.session("bob"), "Recipes")).status, 201);
-  const list = await (await call(w.env, FOLDERS, { session: s })).json();
+  const list = await json(await call(w.env, FOLDERS, { session: s }));
   assert.equal(list.folders.length, FOLDERS_MAX);
   assert.ok(list.folders.every((row) => Number.isSafeInteger(row.id) && typeof row.name === "string"));
 });
@@ -142,12 +156,12 @@ test("F1 rename and delete: own folder only; rename validates and refuses a dupl
   const s = w.session("alice");
   const a = await folderId(w, s, "A");
   await folderId(w, s, "B");
-  const rename = (id, name, session = s) => call(w.env, FOLDERS + "/" + id, { method: "PATCH", body: { name }, session });
+  const rename = (id: number, name: string, session = s) => call(w.env, FOLDERS + "/" + id, { method: "PATCH", body: { name }, session });
   assert.equal((await rename(a, "")).status, 400);
   assert.equal((await rename(a, "B")).status, 409);
   const ok = await rename(a, " Renamed ");
   assert.equal(ok.status, 200);
-  assert.equal((await ok.json()).folder.name, "Renamed");
+  assert.equal((await json(ok)).folder.name, "Renamed");
   assert.equal((await call(w.env, FOLDERS + "/" + a, { method: "DELETE", session: s })).status, 200);
   assert.equal((await call(w.env, FOLDERS + "/" + a, { method: "DELETE", session: s })).status, 404);
   assert.equal((await rename(999999, "x")).status, 404);
@@ -163,7 +177,7 @@ test("F1 privacy: another member gets 404 on every folder route and never sees t
   bookmark(w.db, w.id.bob, post);
   const id = await folderId(w, alice, "Secret stash");
   assert.equal((await call(w.env, FOLDERS + "/" + id + "/items/" + post, { method: "PUT", session: alice })).status, 200);
-  const attempts = [
+  const attempts: [string, string, { name: string }?][] = [
     [FOLDERS + "/" + id + "/items", "GET"],
     [FOLDERS + "/" + id, "PATCH", { name: "pwned" }],
     [FOLDERS + "/" + id, "DELETE"],
@@ -180,7 +194,7 @@ test("F1 privacy: another member gets 404 on every folder route and never sees t
   const bobList = await (await call(w.env, FOLDERS, { session: bob })).text();
   assert.ok(!bobList.includes("Secret stash"));
   assert.equal(count(w.db, "bookmark_folder_items WHERE folder_id = ?", id), 1, "nothing changed");
-  assert.equal(w.db.prepare("SELECT name FROM bookmark_folders WHERE id = ?").get(id).name, "Secret stash");
+  assert.equal(w.db.prepare("SELECT name FROM bookmark_folders WHERE id = ?").get(id)?.name, "Secret stash");
 });
 
 test("F1 items: only posts you bookmarked; idempotent; one post in several folders; remove", async () => {
@@ -191,25 +205,25 @@ test("F1 items: only posts you bookmarked; idempotent; one post in several folde
   bookmark(w.db, w.id.alice, saved);
   const a = await folderId(w, s, "A");
   const b = await folderId(w, s, "B");
-  const put = (folder, post) => call(w.env, FOLDERS + "/" + folder + "/items/" + post, { method: "PUT", session: s });
+  const put = (folder: number, post: number) => call(w.env, FOLDERS + "/" + folder + "/items/" + post, { method: "PUT", session: s });
   assert.equal((await put(a, unsaved)).status, 404, "not bookmarked");
   assert.equal((await put(a, 999999)).status, 404, "missing post");
   assert.equal((await put(a, saved)).status, 200);
   assert.equal((await put(a, saved)).status, 200, "idempotent");
   assert.equal((await put(b, saved)).status, 200, "a second folder");
   assert.equal(count(w.db, "bookmark_folder_items WHERE post_id = ?", saved), 2);
-  const list = await (await items(w, s, a)).json();
+  const list = await json(await items(w, s, a));
   assert.deepEqual(list.posts.map((post) => post.id), [saved]);
   assert.equal(list.folder.name, "A");
   const removed = await call(w.env, FOLDERS + "/" + a + "/items/" + saved, { method: "DELETE", session: s });
   assert.equal(removed.status, 200);
-  assert.equal((await (await items(w, s, a)).json()).posts.length, 0);
-  assert.equal((await (await items(w, s, b)).json()).posts.length, 1, "the other folder keeps it");
+  assert.equal((await json(await items(w, s, a))).posts.length, 0);
+  assert.equal((await json(await items(w, s, b))).posts.length, 1, "the other folder keeps it");
   // Unsaving the post drops it from every folder view (re-saving restores it).
   w.db.prepare("DELETE FROM bookmarks WHERE user_id = ? AND post_id = ?").run(w.id.alice, saved);
-  assert.equal((await (await items(w, s, b)).json()).posts.length, 0);
+  assert.equal((await json(await items(w, s, b))).posts.length, 0);
   bookmark(w.db, w.id.alice, saved);
-  assert.equal((await (await items(w, s, b)).json()).posts.length, 1);
+  assert.equal((await json(await items(w, s, b))).posts.length, 1);
 });
 
 test("F1 visibility: hidden, banned-author, block-paired (both ways) and hidden-ancestor posts never show", async () => {
@@ -253,11 +267,11 @@ test("F1 paging: FEED_PAGE_SIZE per page with a composite cursor; a bad cursor i
     bookmark(w.db, w.id.alice, post);
     w.db.prepare("INSERT INTO bookmark_folder_items (folder_id, post_id, added_at) VALUES (?, ?, ?)").run(id, post, base + i);
   }
-  const first = await (await items(w, s, id)).json();
+  const first = await json(await items(w, s, id));
   assert.equal(first.posts.length, FEED_PAGE_SIZE);
-  assert.equal(first.posts[0].id, posts[posts.length - 1], "newest added first");
-  assert.match(first.nextBefore, /^[0-9]+_[0-9]+$/);
-  const second = await (await items(w, s, id, "?before=" + first.nextBefore)).json();
+  assert.equal(first.posts[0]?.id, posts[posts.length - 1], "newest added first");
+  assert.match(String(first.nextBefore), /^[0-9]+_[0-9]+$/);
+  const second = await json(await items(w, s, id, "?before=" + first.nextBefore));
   assert.equal(second.posts.length, 5);
   assert.equal(second.nextBefore, null);
   const seen = new Set([...first.posts, ...second.posts].map((post) => post.id));
@@ -290,28 +304,28 @@ test("F2 rules: follow/unfollow by name; self 400; missing, banned and block pai
   const s = w.session("alice");
   const ok = await follow(w, s, "Bob");
   assert.equal(ok.status, 200);
-  assert.deepEqual(await ok.json(), { following: true });
+  assert.deepEqual(await json(ok), { following: true });
   assert.equal((await follow(w, s, "bob")).status, 200, "idempotent");
   assert.equal(count(w.db, "user_follows"), 1);
-  assert.deepEqual(await (await call(w.env, "/api/users/bob/follow", { session: s })).json(), { following: true });
+  assert.deepEqual(await json(await call(w.env, "/api/users/bob/follow", { session: s })), { following: true });
   assert.equal((await follow(w, s, "alice")).status, 400, "self");
   seedBan(w.db, w.id.carol);
   block(w.db, w.id.dave, w.id.alice);
   block(w.db, w.id.alice, w.id.erin);
   const missing = await follow(w, s, "nobody");
   assert.equal(missing.status, 404);
-  const missingBody = await missing.json();
+  const missingBody = await json(missing);
   for (const name of ["carol", "dave", "erin"]) {
     const res = await follow(w, s, name);
     assert.equal(res.status, 404, name);
-    assert.deepEqual(await res.json(), missingBody, name + ": same refusal as a missing member");
+    assert.deepEqual(await json(res), missingBody, name + ": same refusal as a missing member");
   }
   for (const name of ["dave", "erin"]) {
     assert.equal((await call(w.env, "/api/users/" + name + "/follow", { session: s })).status, 404, "state read across a pair");
   }
   assert.equal(count(w.db, "user_follows"), 1);
   const off = await follow(w, s, "bob", "DELETE");
-  assert.deepEqual(await off.json(), { following: false });
+  assert.deepEqual(await json(off), { following: false });
   assert.equal((await follow(w, s, "bob", "DELETE")).status, 200, "idempotent");
   assert.equal(count(w.db, "user_follows"), 0);
   assert.equal((await call(w.env, "/api/users/%E0%A4%A/follow", { method: "POST", session: s })).status, 404);
@@ -349,10 +363,10 @@ test("F2 privacy: the Following list is your own; banned and block-paired follow
   followRow(w.db, w.id.erin, w.id.bob);
   seedBan(w.db, w.id.carol);
   block(w.db, w.id.dave, w.id.alice);
-  const list = await (await call(w.env, "/api/me/following", { session: w.session("alice") })).json();
+  const list = await json(await call(w.env, "/api/me/following", { session: w.session("alice") }));
   assert.deepEqual(list.following.map((row) => row.username), ["bob"]);
   assert.ok(list.following.every((row) => Number.isSafeInteger(row.id) && typeof row.followedAt === "string"));
-  const erin = await (await call(w.env, "/api/me/following", { session: w.session("erin") })).json();
+  const erin = await json(await call(w.env, "/api/me/following", { session: w.session("erin") }));
   assert.deepEqual(erin.following.map((row) => row.username), ["bob"]);
   for (const viewer of [undefined, w.session("erin"), w.session("bob")]) {
     const text = await (await call(w.env, "/api/users/bob", viewer ? { session: viewer } : undefined)).text();
@@ -362,12 +376,12 @@ test("F2 privacy: the Following list is your own; banned and block-paired follow
 
 test("F2 fan-out: a new public root notifies followers once; skips banned, block-paired and the mentioned twin; replies don't", async () => {
   const w = await world();
-  for (const name of ["bob", "carol", "dave", "erin", "boss"]) followRow(w.db, w.id[name], w.id.alice);
+  for (const name of ["bob", "carol", "dave", "erin", "boss"] as const) followRow(w.db, w.id[name], w.id.alice);
   seedBan(w.db, w.id.dave);
   block(w.db, w.id.erin, w.id.alice);
   const res = await newThread(w, w.session("alice"), "Hello followers @carol");
   assert.equal(res.status, 201);
-  const postId = (await res.json()).id;
+  const postId = (await json(res)).id;
   const rows = w.db.prepare("SELECT user_id, label FROM notifications WHERE reply_id = ? ORDER BY user_id").all(postId);
   const byUser = new Map(rows.map((row) => [Number(row.user_id), row.label]));
   assert.equal(byUser.get(w.id.bob), followThreadLabel("alice"));
@@ -376,7 +390,7 @@ test("F2 fan-out: a new public root notifies followers once; skips banned, block
   assert.ok(!byUser.has(w.id.dave), "banned follower");
   assert.ok(!byUser.has(w.id.erin), "block-paired follower");
   assert.ok(!byUser.has(w.id.alice), "never the author");
-  const bell = await (await call(w.env, "/api/me/notifications", { session: w.session("bob") })).json();
+  const bell = await json(await call(w.env, "/api/me/notifications", { session: w.session("bob") }));
   assert.ok(bell.notifications.some((row) => row.targetPostId === postId && row.label === "New thread from alice"));
   // A reply is not a new thread.
   const before = count(w.db, "notifications");
@@ -386,7 +400,7 @@ test("F2 fan-out: a new public root notifies followers once; skips banned, block
   assert.ok(count(w.db, "notifications") >= before);
   // Read-time: hiding the thread drops it from the follower's bell.
   w.db.prepare("UPDATE posts SET visibility = 'hidden' WHERE id = ?").run(postId);
-  const hidden = await (await call(w.env, "/api/me/notifications", { session: w.session("bob") })).json();
+  const hidden = await json(await call(w.env, "/api/me/notifications", { session: w.session("bob") }));
   assert.ok(!hidden.notifications.some((row) => row.targetPostId === postId));
 });
 
@@ -413,7 +427,7 @@ test("F2 fan-out cap: at most FOLLOW_FANOUT_CAP followers (earliest first), ever
   };
   const res = await newThread(w, w.session("alice"), "big audience");
   assert.equal(res.status, 201);
-  const postId = (await res.json()).id;
+  const postId = (await json(res)).id;
   assert.ok(maxBinds < D1_MAX_BOUND_PARAMS, "max binds " + maxBinds);
   assert.equal(count(w.db, "notifications WHERE reply_id = ?", postId), FOLLOW_FANOUT_CAP);
   const late = followers.slice(FOLLOW_FANOUT_CAP);
@@ -427,7 +441,7 @@ test("F2 fan-out: a hidden (staged) root notifies nobody", async () => {
   const hidden = seedPost(w.db, { authorId: w.id.alice, body: "staged", visibility: "hidden" });
   const reply = seedPost(w.db, { authorId: w.id.alice, body: "a reply", parentId: seedPost(w.db, { authorId: w.id.carol, body: "root" }) });
   for (const postId of [hidden, reply]) {
-    await w.env.FORUM_DB.batch(followerFanOutStatements(w.env.FORUM_DB, { authorId: w.id.alice, postId, username: "alice", now: now() }));
+    await w.env.FORUM_DB.batch(followerFanOutStatements(w.env.FORUM_DB, { authorId: w.id.alice, postId, username: "alice", now: now() }) as never);
   }
   assert.equal(count(w.db, "notifications"), 0);
 });

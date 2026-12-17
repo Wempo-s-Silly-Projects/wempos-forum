@@ -18,17 +18,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // v5.95 (owner plan items 1, 4, 6): a vendored Lucide icon set, one "More"
 // (⋯) menu per post card, an icon composer toolbar, and pin/lock icons.
 // Nothing is removed: every moved control keeps its data-action and name.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
-import { makeFakeDocument } from "./helpers/fake-dom.ts";
+import { asFake, makeFakeDocument, toDom, type FakeNode } from "./helpers/fake-dom.ts";
 
-globalThis.speechSynthesis ??= { speak() {}, cancel() {}, getVoices: () => [] };
-globalThis.SpeechSynthesisUtterance ??= function Utterance() {};
+if (Reflect.get(globalThis, "speechSynthesis") === undefined) Reflect.set(globalThis, "speechSynthesis", { speak() {}, cancel() {}, getVoices: () => [] });
+if (Reflect.get(globalThis, "SpeechSynthesisUtterance") === undefined) Reflect.set(globalThis, "SpeechSynthesisUtterance", function Utterance() {});
 
 const { createPostCard, appendPostList, createSubReplyContainer } = await import("#client/render.js");
 const { VENDOR_ICON_NAMES, vendorIcon } = await import("#client/icons.js");
@@ -37,14 +36,16 @@ const { createComposerToolbar } = await import("#client/composer-toolbar.js");
 const { FORMAT_KINDS } = await import("#client/composer-format.js");
 const { t } = await import("#client/i18n.js");
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
-const doc = makeFakeDocument();
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const fakeDoc = makeFakeDocument();
+const doc = toDom(fakeDoc);
+const need = <T>(value: T | null | undefined, what = "value"): T => value ?? assert.fail(what);
 const OWNER = { id: 1, username: "boss", role: "owner" };
 const AUTHOR = { id: 9, username: "alice", role: null };
 const MEMBER = { id: 3, username: "bob", role: null };
 const ICON_DIR = new URL("../public/icons/lucide/", import.meta.url);
 
-function rootPost(overrides = {}) {
+function rootPost(overrides: Record<string, unknown> = {}) {
   return {
     id: 12, body: "thread root", parent: null, visibility: "public", board: "general",
     createdAt: "2026-11-22T10:00:00.000Z", author: { id: 9, username: "alice", role: null, avatarUrl: null },
@@ -53,26 +54,28 @@ function rootPost(overrides = {}) {
     viewerBookmarked: false, ...overrides,
   };
 }
-const replyPost = (overrides = {}) => rootPost({
+const replyPost = (overrides: Record<string, unknown> = {}) => rootPost({
   id: 40, body: "a reply", parent: { id: 12, body: "thread root" }, publicLevel: 1, subscribed: undefined,
   viewerMuted: undefined, ...overrides,
 });
 
-const actionRow = (card) => card.querySelector(".post-actions");
-const more = (card) => card.querySelector(".post-more");
-const trigger = (card) => card.querySelector(".post-more-toggle");
-const menu = (card) => card.querySelector(".post-more-menu");
-const items = (card) => Array.from(menu(card).querySelectorAll("button"));
-const nameOf = (node) => (node.getAttribute("aria-label") || node.textContent).trim();
-const names = (root) => Array.from(root.querySelectorAll("button, a")).map(nameOf).sort();
-const actionsIn = (root) => Array.from(root.querySelectorAll("button")).map((node) => node.dataset.action).filter(Boolean).sort();
-const key = (name, extra = {}) => ({ key: name, preventDefault() {}, stopPropagation() {}, ...extra });
-const resetFocus = (card) => {
+// The client builders are typed for the real DOM; the tests drive them with fake nodes.
+const postCard = (post: unknown, viewer: unknown) => asFake(createPostCard(post as never, doc, viewer as never));
+const actionRow = (card: FakeNode) => need(card.querySelector(".post-actions"), "action row");
+const more = (card: FakeNode) => card.querySelector(".post-more");
+const trigger = (card: FakeNode) => need(card.querySelector(".post-more-toggle"), "More toggle");
+const menu = (card: FakeNode) => need(card.querySelector(".post-more-menu"), "More menu");
+const items = (card: FakeNode) => Array.from(menu(card).querySelectorAll("button"));
+const nameOf = (node: FakeNode) => (node.getAttribute("aria-label") || node.textContent).trim();
+const names = (root: FakeNode) => Array.from(root.querySelectorAll("button, a")).map(nameOf).sort();
+const actionsIn = (root: FakeNode) => Array.from(root.querySelectorAll("button")).map((node) => node.dataset.action).filter(Boolean).sort();
+const key = (name: string, extra: Record<string, unknown> = {}) => ({ key: name, preventDefault() {}, stopPropagation() {}, ...extra });
+const resetFocus = (card: FakeNode) => {
   for (const node of [trigger(card), ...items(card)]) node.ownerFocused = false;
 };
-function organized(post, viewer) {
-  const card = createPostCard(post, doc, viewer);
-  organizePostActions(doc, card);
+function organized(post: unknown, viewer: unknown) {
+  const card = postCard(post, viewer);
+  organizePostActions(doc, toDom(card));
   return card;
 }
 
@@ -103,7 +106,7 @@ test("the Lucide set is vendored verbatim with its upstream LICENSE and a REUSE 
 test("vendorIcon paints a decorative span from a same-origin mask; every icon has a CSS rule", () => {
   const css = read("public/styles.css");
   for (const name of VENDOR_ICON_NAMES) {
-    const icon = vendorIcon(doc, name);
+    const icon = asFake(vendorIcon(doc, name));
     assert.equal(icon.tagName, "SPAN");
     assert.equal(icon.getAttribute("aria-hidden"), "true");
     assert.equal(icon.className, "vicon vicon-" + name);
@@ -123,9 +126,10 @@ test("Reply, Like and Quote stay visible as named icon buttons with tooltips", (
   const row = actionRow(card);
   const visible = Array.from(row.children);
   const like = visible.find((node) => node.dataset.value === "like");
-  const reply = visible.find((node) => node.dataset.action === "reply-to");
-  const quote = visible.find((node) => node.dataset.action === "quote");
-  for (const [label, node, expected] of [["like", like, null], ["reply", reply, t("common.reply")], ["quote", quote, t("render.quote")]]) {
+  const reply = need(visible.find((node) => node.dataset.action === "reply-to"), "reply");
+  const quote = need(visible.find((node) => node.dataset.action === "quote"), "quote");
+  const named: [string, FakeNode | undefined, string | null][] = [["like", like, null], ["reply", reply, t("common.reply")], ["quote", quote, t("render.quote")]];
+  for (const [label, node, expected] of named) {
     assert.ok(node, label + " is in the visible row");
     assert.ok(node.getAttribute("aria-label")?.trim(), label + " has an accessible name");
     assert.ok(String(node.title || node.getAttribute("title") || "").trim(), label + " has a tooltip");
@@ -161,16 +165,16 @@ test("More is a WAI-ARIA menu button, closed by default, holding every moved act
   assert.deepEqual(actionsIn(list), ["delete-post", "edit-post", "report", "toggle-bookmark", "toggle-subscribe",
     "toggle-thread-mute"].sort());
   for (const item of items(card)) {
-    assert.match(item.getAttribute("role"), /^menuitem(checkbox)?$/, nameOf(item));
+    assert.match(String(item.getAttribute("role")), /^menuitem(checkbox)?$/, nameOf(item));
     assert.equal(item.tabIndex, -1, nameOf(item) + " roves");
     assert.ok(nameOf(item), "named");
   }
-  const bookmark = list.querySelector(".bookmark-toggle");
+  const bookmark = need(list.querySelector(".bookmark-toggle"), "bookmark");
   assert.equal(bookmark.getAttribute("role"), "menuitemcheckbox");
   assert.equal(bookmark.getAttribute("aria-checked"), "false");
   // The moved actions are no longer loose in the row.
   for (const node of Array.from(actionRow(card).children)) {
-    assert.ok(!["toggle-bookmark", "edit-post", "delete-post", "report"].includes(node.dataset.action));
+    assert.ok(!["toggle-bookmark", "edit-post", "delete-post", "report"].includes(node.dataset.action ?? ""));
   }
   assert.equal(MOVED_ACTION_LABEL, "threadActions.more");
 });
@@ -184,15 +188,16 @@ test("report lands in More for a member; staff tools stay on the card", () => {
 });
 
 test("nothing is removed: every control keeps its name and data-action after organizing", () => {
-  for (const [label, post, viewer] of [
+  const cases: [string, unknown, unknown][] = [
     ["guest root", rootPost(), null],
     ["member root", rootPost(), MEMBER],
     ["author root", rootPost(), AUTHOR],
     ["owner root", rootPost({ pinnedAt: "2026-11-22T00:00:00Z", locked: true }), OWNER],
     ["member reply", replyPost(), MEMBER],
     ["author reply", replyPost({ author: { id: 3, username: "bob", role: null, avatarUrl: null } }), MEMBER],
-  ]) {
-    const before = createPostCard(post, doc, viewer);
+  ];
+  for (const [label, post, viewer] of cases) {
+    const before = postCard(post, viewer);
     const after = organized(post, viewer);
     const added = more(after) ? [t("threadActions.more")] : [];
     assert.deepEqual(names(after), [...names(before), ...added].sort(), label);
@@ -207,13 +212,13 @@ test("Enter, Space and ArrowDown open on the first item; ArrowUp opens on the la
     trigger(card).dispatch("keydown", key(opener, { preventDefault() { prevented = true; } }));
     assert.equal(menu(card).hidden, false, opener);
     assert.equal(trigger(card).getAttribute("aria-expanded"), "true", opener);
-    assert.equal(items(card)[0].ownerFocused, true, opener + " focuses the first item");
+    assert.equal(items(card)[0]?.ownerFocused, true, opener + " focuses the first item");
     assert.equal(prevented, true, opener + " is handled");
     menu(card).dispatch("keydown", key("Escape"));
   }
   const card = organized(rootPost(), AUTHOR);
   trigger(card).dispatch("keydown", key("ArrowUp"));
-  assert.equal(items(card).at(-1).ownerFocused, true);
+  assert.equal(items(card).at(-1)?.ownerFocused, true);
   menu(card).dispatch("keydown", key("Escape"));
 });
 
@@ -223,16 +228,16 @@ test("Escape closes and returns focus to the trigger; other keys rove the items"
   const list = items(card);
   resetFocus(card);
   menu(card).dispatch("keydown", key("ArrowDown", { target: list[0] }));
-  assert.equal(list[1].ownerFocused, true, "ArrowDown moves to the next item");
+  assert.equal(list[1]?.ownerFocused, true, "ArrowDown moves to the next item");
   resetFocus(card);
   menu(card).dispatch("keydown", key("ArrowUp", { target: list[0] }));
-  assert.equal(list.at(-1).ownerFocused, true, "ArrowUp wraps to the last item");
+  assert.equal(list.at(-1)?.ownerFocused, true, "ArrowUp wraps to the last item");
   resetFocus(card);
   menu(card).dispatch("keydown", key("End", { target: list[0] }));
-  assert.equal(list.at(-1).ownerFocused, true);
+  assert.equal(list.at(-1)?.ownerFocused, true);
   resetFocus(card);
   menu(card).dispatch("keydown", key("Home", { target: list.at(-1) }));
-  assert.equal(list[0].ownerFocused, true);
+  assert.equal(list[0]?.ownerFocused, true);
   resetFocus(card);
   let stopped = false;
   menu(card).dispatch("keydown", key("Escape", { target: list[0], stopPropagation() { stopped = true; } }));
@@ -253,7 +258,7 @@ test("Tab closes the menu; a click toggles it; choosing an item closes it and re
   assert.equal(menu(card).hidden, true);
   trigger(card).dispatch("click", { detail: 1 });
   assert.equal(menu(card).hidden, false);
-  assert.equal(items(card)[0].ownerFocused, true);
+  assert.equal(items(card)[0]?.ownerFocused, true);
   trigger(card).dispatch("click", { detail: 1 });
   assert.equal(menu(card).hidden, true);
   trigger(card).dispatch("click", { detail: 1 });
@@ -277,16 +282,16 @@ test("opening one card's menu closes another's (one open menu at a time)", () =>
 
 test("live status regions stay outside the hidden menu so they are announced", () => {
   const card = organized(rootPost(), AUTHOR);
-  const statuses = Array.from(more(card).querySelectorAll("span")).filter((node) => node.getAttribute("role") === "status");
+  const statuses = Array.from(need(more(card), "More").querySelectorAll("span")).filter((node) => node.getAttribute("role") === "status");
   assert.ok(statuses.length >= 1);
   for (const status of statuses) assert.ok(!menu(card).contains(status), "status outside the menu");
 });
 
 test("lists, sub-reply cascades and thread replies get the menu; the thread root keeps its grouped More", () => {
-  const container = doc.createElement("main");
-  appendPostList(container, [rootPost()], doc, AUTHOR);
+  const container = fakeDoc.createElement("main");
+  appendPostList(toDom(container), [rootPost()] as never, doc, AUTHOR as never);
   assert.ok(container.querySelector(".post-more"), "feed card has More");
-  const cascade = createSubReplyContainer(12, [replyPost({ publicLevel: 2 })], doc, MEMBER);
+  const cascade = asFake(createSubReplyContainer(12, [replyPost({ publicLevel: 2 })] as never, doc, MEMBER as never));
   assert.ok(cascade.querySelector(".post-more"), "sub-reply has More");
   const route = read("public/js/routes/post.js");
   assert.match(route, /import \{ organizePostActions \} from "\.\.\/post-more\.js";/);
@@ -313,9 +318,9 @@ test("the menu drops over the page (no layout shift) and its targets are at leas
 // --- pin and lock ---------------------------------------------------------------
 
 test("staff Pin/Lock controls are named icon buttons; pinned and locked chips are icons", () => {
-  const open = createPostCard(rootPost(), doc, OWNER);
-  const pin = Array.from(open.querySelectorAll("button")).find((node) => node.dataset.action === "thread-pin");
-  const lock = Array.from(open.querySelectorAll("button")).find((node) => node.dataset.action === "thread-lock");
+  const open = postCard(rootPost(), OWNER);
+  const pin = need(Array.from(open.querySelectorAll("button")).find((node) => node.dataset.action === "thread-pin"), "pin");
+  const lock = need(Array.from(open.querySelectorAll("button")).find((node) => node.dataset.action === "thread-lock"), "lock");
   assert.equal(pin.getAttribute("aria-label"), t("render.pin"));
   assert.equal(pin.title, t("render.pin"));
   assert.ok(pin.querySelector(".vicon-pin"));
@@ -324,37 +329,36 @@ test("staff Pin/Lock controls are named icon buttons; pinned and locked chips ar
   assert.ok(lock.querySelector(".vicon-lock"));
   for (const node of [pin, lock]) assert.ok(String(node.className).split(" ").includes("icon-button"));
 
-  const shut = createPostCard(rootPost({ pinnedAt: "2026-11-22T00:00:00Z", locked: true }), doc, OWNER);
-  const unpin = Array.from(shut.querySelectorAll("button")).find((node) => node.dataset.action === "thread-unpin");
-  const unlock = Array.from(shut.querySelectorAll("button")).find((node) => node.dataset.action === "thread-unlock");
+  const shut = postCard(rootPost({ pinnedAt: "2026-11-22T00:00:00Z", locked: true }), OWNER);
+  const unpin = need(Array.from(shut.querySelectorAll("button")).find((node) => node.dataset.action === "thread-unpin"), "unpin");
+  const unlock = need(Array.from(shut.querySelectorAll("button")).find((node) => node.dataset.action === "thread-unlock"), "unlock");
   assert.equal(unpin.getAttribute("aria-label"), t("render.unpin"));
   assert.ok(unpin.querySelector(".vicon-pin-off"));
   assert.equal(unlock.getAttribute("aria-label"), t("threadLock.unlock"));
   assert.ok(unlock.querySelector(".vicon-lock-open"));
 
-  const header = shut.querySelector(".post-header");
-  const pinned = header.querySelector(".post-pinned");
+  const header = need(shut.querySelector(".post-header"), "header");
+  const pinned = need(header.querySelector(".post-pinned"), "pinned chip");
   assert.ok(pinned.querySelector(".vicon-pin"));
-  assert.equal(pinned.querySelector(".visually-hidden").textContent, t("render.pinned"));
-  const locked = header.querySelector(".post-locked");
-  assert.ok(locked, "locked chip");
+  assert.equal(need(pinned.querySelector(".visually-hidden")).textContent, t("render.pinned"));
+  const locked = need(header.querySelector(".post-locked"), "locked chip");
   assert.ok(locked.querySelector(".vicon-lock"));
-  assert.equal(locked.querySelector(".visually-hidden").textContent, t("threadLock.note"));
+  assert.equal(need(locked.querySelector(".visually-hidden")).textContent, t("threadLock.note"));
   assert.equal(locked.title, t("threadLock.note"));
   // A reply never carries a lock chip; an open thread has none.
-  assert.equal(createPostCard(rootPost(), doc, null).querySelector(".post-locked"), null);
-  assert.equal(createPostCard(replyPost({ locked: true }), doc, null).querySelector(".post-locked"), null);
+  assert.equal(postCard(rootPost(), null).querySelector(".post-locked"), null);
+  assert.equal(postCard(replyPost({ locked: true }), null).querySelector(".post-locked"), null);
 });
 
 // --- composer ------------------------------------------------------------------
 
 test("the formatting toolbar shows icons, each with a name and a tooltip", () => {
-  const field = doc.createElement("textarea");
-  const toolbar = createComposerToolbar(field, doc, { emoji: false });
+  const field = fakeDoc.createElement("textarea");
+  const toolbar = asFake(createComposerToolbar(toDom(field), doc, { emoji: false }));
   const buttons = Array.from(toolbar.children).filter((node) => node.tagName === "BUTTON");
   assert.equal(buttons.length, FORMAT_KINDS.length);
   for (const [index, button] of buttons.entries()) {
-    const entry = FORMAT_KINDS[index];
+    const entry = need(FORMAT_KINDS[index], "format kind");
     assert.ok(VENDOR_ICON_NAMES.includes(entry.icon), entry.kind + " icon is vendored");
     assert.ok(button.querySelector(".vicon-" + entry.icon), entry.kind);
     assert.equal(button.getAttribute("aria-label"), t(entry.labelKey));
@@ -392,10 +396,10 @@ test("menu cleanup: a divider keeps report, edit and delete below the everyday i
   const rows = Array.from(menu(card).children).filter((node) => node.getAttribute("role") !== "status");
   const at = rows.findIndex((node) => node.className === "post-more-divider");
   assert.ok(at > 0, "divider after the everyday items");
-  assert.equal(rows[at].getAttribute("role"), "separator");
-  const actionOf = (node) => (node.tagName === "BUTTON" ? node : node.querySelector("button"))?.dataset.action;
+  assert.equal(need(rows[at]).getAttribute("role"), "separator");
+  const actionOf = (node: FakeNode) => (node.tagName === "BUTTON" ? node : node.querySelector("button"))?.dataset.action;
   const risky = new Set(["report", "edit-post", "delete-post"]);
-  assert.ok(rows.slice(0, at).every((node) => !risky.has(actionOf(node))), "nothing risky above it");
-  assert.ok(rows.slice(at + 1).length && rows.slice(at + 1).every((node) => risky.has(actionOf(node))), "only risky below it");
-  assert.ok(!items(card).includes(rows[at]), "the divider is not a menu item");
+  assert.ok(rows.slice(0, at).every((node) => !risky.has(actionOf(node) ?? "")), "nothing risky above it");
+  assert.ok(rows.slice(at + 1).length && rows.slice(at + 1).every((node) => risky.has(actionOf(node) ?? "")), "only risky below it");
+  assert.ok(!items(card).includes(need(rows[at])), "the divider is not a menu item");
 });

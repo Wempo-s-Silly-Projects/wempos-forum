@@ -18,24 +18,35 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 2026-11-21-9: F1 member activity peek (mods), F2 hide a spam run +
 // restore (mods), F3 jump to the latest reply (members). Authz cases first.
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { makeEnv } from "./helpers/d1.ts";
-import { call, forgeSession, seedBan, seedPost, seedUser } from "./helpers/seed.ts";
-import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
+import type { DatabaseSync } from "node:sqlite";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
+import { call, type ForgedSession, forgeSession, seedBan, seedPost, seedUser } from "./helpers/seed.ts";
+import { asFake, FakeNode, makeFakeDocument, toDom } from "./helpers/fake-dom.ts";
 import { createMemberPeek, createHideRecentForm, HIDE_RECENT_MAX } from "#client/desk/member-tools.js";
 import { createReportQueue } from "#client/desk/reports.js";
 import { createLatestReplyJump, LATEST_JUMP_MIN_REPLIES } from "#client/latest-reply.js";
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+type Body = {
+  member: { username: string };
+  posts: { id: number; hidden: boolean }[];
+  hidden: number;
+  postIds: number[];
+  restored: number;
+  publicCount: number;
+  activeBan: boolean;
+};
+const json = async <T = Body>(res: Response) => (await res.json()) as T;
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const fakeDocument = makeFakeDocument();
 
-let env, db, u, s;
-const visibilityOf = (id) => db.prepare("SELECT visibility FROM posts WHERE id = ?").get(id).visibility;
+type Who = "owner" | "mod" | "bannedMod" | "member" | "spammer";
+let env: TestEnv, db: DatabaseSync, u: Record<Who, number>, s: Record<Exclude<Who, "spammer">, ForgedSession>;
+const visibilityOf = (id: number | undefined) => db.prepare("SELECT visibility FROM posts WHERE id = ?").get(id ?? null)?.visibility;
 
 beforeEach(async () => {
   env = makeEnv();
@@ -56,8 +67,8 @@ beforeEach(async () => {
   };
 });
 
-const seedSpamRun = (n) => {
-  const ids = [];
+const seedSpamRun = (n: number) => {
+  const ids: number[] = [];
   for (let i = 0; i < n; i += 1) {
     const id = seedPost(db, { authorId: u.spammer, body: `spam ${i}` });
     db.prepare("UPDATE posts SET created_at = ? WHERE id = ?").run(1_700_000_000 + i, id);
@@ -92,7 +103,7 @@ test("authz: hide-recent without the CSRF token is refused (403) and changes not
     body: JSON.stringify({ count: 1 }),
   });
   const { default: worker } = await import("../worker.ts");
-  const refused = await worker.fetch(bad, env, { waitUntil() {} });
+  const refused = await worker.fetch(bad, env, { waitUntil() {} } as unknown as ExecutionContext);
   assert.equal(refused.status, 403);
   assert.equal(visibilityOf(ids[0]), "public");
 });
@@ -113,22 +124,22 @@ test("authz: hide-recent refuses the owner account and the mod's own account", a
   const self = await call(env, `/api/admin/users/${u.mod}/hide-recent`, { method: "POST", body: { count: 1 }, session: s.mod });
   assert.equal(owner.status, 403);
   assert.equal(self.status, 403);
-  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM posts WHERE visibility = 'hidden'").get().n, 0);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM posts WHERE visibility = 'hidden'").get()?.n, 0);
 });
 
 // --- F1: activity peek -------------------------------------------------------
 
 test("peek: newest first, capped at 10, includes hidden posts flagged, no secrets", async () => {
   const ids = seedSpamRun(12);
-  db.prepare("UPDATE posts SET visibility = 'hidden' WHERE id = ?").run(ids[11]);
+  db.prepare("UPDATE posts SET visibility = 'hidden' WHERE id = ?").run(Number(ids[11]));
   const res = await call(env, `/api/admin/users/${u.spammer}/recent-posts`, { session: s.mod });
   assert.equal(res.status, 200);
-  const data = await res.json();
+  const data = await json(res);
   assert.equal(data.member.username, "Spammer");
   assert.equal(data.posts.length, 10);
-  assert.equal(data.posts[0].id, ids[11]);
-  assert.equal(data.posts[0].hidden, true);
-  assert.equal(data.posts[1].hidden, false);
+  assert.equal(data.posts[0]?.id, ids[11]);
+  assert.equal(data.posts[0]?.hidden, true);
+  assert.equal(data.posts[1]?.hidden, false);
   assert.equal(data.publicCount, 11);
   assert.equal(data.activeBan, false);
   const text = JSON.stringify(data);
@@ -155,21 +166,21 @@ test("hide-recent: validates count (1..50 integer)", async () => {
 test("hide-recent: hides only the newest N public posts and closes their open reports", async () => {
   const ids = seedSpamRun(5);
   db.prepare("INSERT INTO reports (post_id, reporter_id, reason, status, created_at) VALUES (?, ?, 'spam', 'open', 1)")
-    .run(ids[4], u.member);
+    .run(Number(ids[4]), u.member);
   db.prepare("INSERT INTO reports (post_id, reporter_id, reason, status, created_at) VALUES (?, ?, 'old', 'open', 1)")
-    .run(ids[0], u.member);
+    .run(Number(ids[0]), u.member);
   const res = await call(env, `/api/admin/users/${u.spammer}/hide-recent`, { method: "POST", body: { count: 3 }, session: s.mod });
   assert.equal(res.status, 200);
-  const data = await res.json();
+  const data = await json(res);
   assert.equal(data.hidden, 3);
   assert.deepEqual([...data.postIds].sort((a, b) => a - b), [ids[2], ids[3], ids[4]]);
   assert.equal(visibilityOf(ids[0]), "public");
   assert.equal(visibilityOf(ids[1]), "public");
   assert.equal(visibilityOf(ids[4]), "hidden");
-  const closed = db.prepare("SELECT status, resolved_by FROM reports WHERE post_id = ?").get(ids[4]);
+  const closed = db.prepare("SELECT status, resolved_by FROM reports WHERE post_id = ?").get(Number(ids[4])) ?? assert.fail("report");
   assert.equal(closed.status, "actioned");
   assert.equal(closed.resolved_by, u.mod);
-  assert.equal(db.prepare("SELECT status FROM reports WHERE post_id = ?").get(ids[0]).status, "open");
+  assert.equal(db.prepare("SELECT status FROM reports WHERE post_id = ?").get(Number(ids[0]))?.status, "open");
   // Visibility law: the hidden run is gone for anonymous readers.
   assert.equal((await call(env, `/api/posts/${ids[4]}`)).status, 404);
 });
@@ -187,7 +198,7 @@ test("restore: un-hides moderator-hidden posts, skips staged uploads, validates 
   db.prepare("UPDATE posts SET staged_at = 1 WHERE id = ?").run(staged);
   const ok = await call(env, "/api/admin/posts/unhide", { method: "POST", body: { ids: [...ids, staged] }, session: s.mod });
   assert.equal(ok.status, 200);
-  assert.equal((await ok.json()).restored, 2);
+  assert.equal((await json(ok)).restored, 2);
   assert.equal(visibilityOf(ids[0]), "public");
   assert.equal(visibilityOf(staged), "hidden");
   for (const ids2 of [[], "1", [0], [1.5], Array.from({ length: 51 }, (_, i) => i + 1)]) {
@@ -202,20 +213,20 @@ test("hidden desk payload marks staged uploads so Restore is offered only for mo
   const hidden = seedPost(db, { authorId: u.spammer, body: "hid", visibility: "hidden" });
   const staged = seedPost(db, { authorId: u.spammer, body: "stg", visibility: "hidden" });
   db.prepare("UPDATE posts SET staged_at = 1 WHERE id = ?").run(staged);
-  const data = await (await call(env, "/api/admin/hidden", { session: s.mod })).json();
+  const data = await json<{ hidden: { id: number; staged: boolean }[] }>(await call(env, "/api/admin/hidden", { session: s.mod }));
   const byId = Object.fromEntries(data.hidden.map((row) => [row.id, row]));
-  assert.equal(byId[hidden].staged, false);
-  assert.equal(byId[staged].staged, true);
+  assert.equal(byId[hidden]?.staged, false);
+  assert.equal(byId[staged]?.staged, true);
 });
 
 // --- client: desk tools ------------------------------------------------------
 
 test("report card carries the activity peek toggle and the hide-recent form", () => {
-  const list = createReportQueue([{
+  const list = asFake(createReportQueue([{
     id: 7, reason: "spam", reporter: { username: "Member" },
     post: { id: 3, body: "x", author: { id: 42, username: "Spammer" } },
-  }], fakeDocument, { role: "admin" });
-  const byData = (key, value) => [...list.querySelectorAll("button, form")].find((node) => node.dataset[key] === value);
+  }] as never, toDom(fakeDocument), { role: "admin" }));
+  const byData = (key: string, value: string) => [...list.querySelectorAll("button, form")].find((node) => node.dataset[key] === value);
   const peek = byData("action", "member-peek");
   assert.ok(peek);
   assert.equal(peek.dataset.userId, "42");
@@ -227,13 +238,14 @@ test("report card carries the activity peek toggle and the hide-recent form", ()
 });
 
 test("member peek renders bodies as text and flags hidden posts", () => {
-  const node = createMemberPeek(fakeDocument, {
+  const peekData = {
     member: { id: 42, username: "Spammer" }, publicCount: 1, activeBan: false,
     posts: [
       { id: 1, body: "<img src=x onerror=alert(1)>", hidden: false, threadId: 1, createdAt: "2026-11-21T00:00:00Z" },
       { id: 2, body: "gone", hidden: true, threadId: 1, createdAt: "2026-11-21T00:00:00Z" },
     ],
-  });
+  };
+  const node = asFake(createMemberPeek(toDom(fakeDocument), peekData));
   const items = node.querySelectorAll(".member-peek-item");
   assert.equal(items.length, 2);
   assert.ok(node.textContent.includes("<img src=x onerror=alert(1)>"));
@@ -242,13 +254,14 @@ test("member peek renders bodies as text and flags hidden posts", () => {
 });
 
 test("member peek with no posts shows an empty state", () => {
-  const node = createMemberPeek(fakeDocument, { member: { id: 1, username: "Q" }, posts: [], publicCount: 0, activeBan: false });
+  const empty = { member: { id: 1, username: "Q" }, posts: [], publicCount: 0, activeBan: false };
+  const node = asFake(createMemberPeek(toDom(fakeDocument), empty));
   assert.equal(node.querySelectorAll(".empty-state").length, 1);
 });
 
 test("hide-recent form bounds its count input and the submit asks for confirmation first", () => {
-  const form = createHideRecentForm(fakeDocument, 42, "Spammer", 7);
-  const input = form.querySelector("input");
+  const form = asFake(createHideRecentForm(toDom(fakeDocument), 42, "Spammer", 7));
+  const input = form.querySelector("input") ?? assert.fail("input");
   assert.equal(input.max, String(HIDE_RECENT_MAX));
   assert.equal(input.min, "1");
   const admin = read("public/js/routes/admin.js");
@@ -263,15 +276,15 @@ test("hide-recent form bounds its count input and the submit asks for confirmati
 
 test("latest-reply jump: absent below the threshold", () => {
   const list = new FakeNode("div");
-  assert.equal(createLatestReplyJump(fakeDocument, list, LATEST_JUMP_MIN_REPLIES - 1), null);
-  assert.equal(createLatestReplyJump(fakeDocument, null, 10), null);
+  assert.equal(createLatestReplyJump(toDom(fakeDocument), toDom(list), LATEST_JUMP_MIN_REPLIES - 1), null);
+  assert.equal(createLatestReplyJump(toDom(fakeDocument), null, 10), null);
 });
 
 test("latest-reply jump: finds the last reply card at click time", () => {
   const list = new FakeNode("div");
-  const card = (id) => Object.assign(new FakeNode("article"), { className: "post-card" }, { dataset: { postId: String(id) } });
+  const card = (id: number) => Object.assign(new FakeNode("article"), { className: "post-card" }, { dataset: { postId: String(id) } });
   list.append(card(1), card(2), card(3));
-  const button = createLatestReplyJump(fakeDocument, list, 3);
+  const button = asFake(createLatestReplyJump(toDom(fakeDocument), toDom(list), 3) ?? assert.fail("jump button"));
   assert.equal(button.tagName.toLowerCase(), "button");
   assert.equal(button.type, "button");
   const late = card(4);

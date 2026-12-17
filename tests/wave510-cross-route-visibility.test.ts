@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 5.10 — the whole-repo visibility re-audit (docs/archive/drafts/visibility-
 // audit-5.10.md). Extends the wave-40 sweep (kept as-is) with the standard
 // fixture cast — public root, hidden root, reply under hidden, banned author,
@@ -40,11 +39,24 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { accountDeletionStatements } from "../api/profiles.ts";
 import { readFileSync } from "node:fs";
-import { makeEnv } from "./helpers/d1.ts";
-import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
-import { call, forgeSession, now, seedBan, seedPost, seedUser, sha256 } from "./helpers/seed.ts";
+import type { DatabaseSync, SQLInputValue } from "node:sqlite";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
+import { FakeNode, asFake, makeFakeDocument, toDom } from "./helpers/fake-dom.ts";
+import { call, forgeSession, now, seedBan, seedPost, seedUser, sha256, type ForgedSession } from "./helpers/seed.ts";
 
-const TOKENS = { viewer: "w510-viewer-token-0123456789abcdefghijkl", zzblocker: "w510-blocker-token-0123456789abcdefghijk",
+type Name = "viewer" | "alice" | "zzbanned" | "zzexpired" | "zzblocker" | "zzblocked" | "zzghost" | "zzwiped" | "outsider" | "boss";
+type World = {
+  env: TestEnv; db: DatabaseSync; id: Record<Name, number>; folder: Record<string, number>;
+  publicRoot: number; hiddenRoot: number; underHidden: number; bannedRoot: number; bannedReply: number;
+  blockerRoot: number; blockerReply: number; blockedRoot: number; blockedReply: number; countRoot: number;
+  expiredBanRoot: number; pairThread: number; group: number; savedSearch: number;
+};
+type RouteOptions = { guestOnly?: boolean; markdown?: boolean; pairRefuses?: boolean; keepParticipantNames?: boolean; allowNames?: string[] };
+type Body = { result: { isError: boolean; content: { text: string }[] }; threads: { id: number }[]; id: number };
+const json = async (res: Response) => (await res.json()) as Body;
+const need = <T>(value: T | null | undefined, what: string): T => value ?? assert.fail(what);
+
+const TOKENS: Record<string, string> = { viewer: "w510-viewer-token-0123456789abcdefghijkl", zzblocker: "w510-blocker-token-0123456789abcdefghijk",
   zzblocked: "w510-blocked-token-0123456789abcdefghijk" };
 const ALWAYS_FORBIDDEN = ["HIDDENROOTTXT", "UNDERHIDDENTXT", "BANNEDTXT", "DOOMEDREPLYTXT", "WIPEDTXT",
   "HIDDENEDITTXT", "zzbanned", "zzghost", "zzwiped",
@@ -57,7 +69,7 @@ const ALWAYS_FORBIDDEN = ["HIDDENROOTTXT", "UNDERHIDDENTXT", "BANNEDTXT", "DOOME
   // member-facing payload, export, feed, search, MCP read or page head —
   // not even the noted member's own.
   "STAFFNOTETXT"];
-const SIDE_FORBIDDEN = { zzblocker: ["BLOCKEDTXT", "zzblocked"], zzblocked: ["BLOCKERTXT", "zzblocker"] };
+const SIDE_FORBIDDEN: Record<string, string[]> = { zzblocker: ["BLOCKEDTXT", "zzblocked"], zzblocked: ["BLOCKERTXT", "zzblocker"] };
 // Wave 5.42: private data with one owner — forbidden to every other viewer
 // (guest, members, both pair sides, staff) on every route.
 // Wave 5.47: the viewer's private notes about members (migration 0072) —
@@ -67,20 +79,20 @@ const SIDE_FORBIDDEN = { zzblocker: ["BLOCKEDTXT", "zzblocked"], zzblocked: ["BL
 // Wave 5.48: the viewer's saved searches (migration 0073) — name and query
 // — reach no one but the viewer: not other members, not staff, not guests.
 const OWNER_ONLY = { PRIVATEFOLDERTXT: "viewer", PRIVNOTETXT: "viewer", SAVEDSEARCHTXT: "viewer" };
-const ownerOnlyNeedles = (member) => Object.entries(OWNER_ONLY).filter(([, owner]) => owner !== member).map(([needle]) => needle);
+const ownerOnlyNeedles = (member: string | null) => Object.entries(OWNER_ONLY).filter(([, owner]) => owner !== member).map(([needle]) => needle);
 
 async function seedWorld() {
   const env = makeEnv({ AGENT_TOKENS: JSON.stringify(Object.fromEntries(
     Object.entries(TOKENS).map(([name, token]) => [sha256(token), name]))) });
   const db = env.__sqlite;
-  const id = {};
-  for (const name of ["viewer", "alice", "zzbanned", "zzexpired", "zzblocker", "zzblocked", "zzghost", "zzwiped", "outsider"]) {
+  const id = {} as Record<Name, number>;
+  for (const name of ["viewer", "alice", "zzbanned", "zzexpired", "zzblocker", "zzblocked", "zzghost", "zzwiped", "outsider"] as const) {
     id[name] = await seedUser(db, { username: name });
   }
   id.boss = await seedUser(db, { username: "boss", role: "admin" });
   const at = now();
-  const run = (sql, ...args) => Number(db.prepare(sql).run(...args).lastInsertRowid);
-  const w = { env, db, id };
+  const run = (sql: string, ...args: SQLInputValue[]) => Number(db.prepare(sql).run(...args).lastInsertRowid);
+  const w = { env, db, id } as World;
 
   w.publicRoot = seedPost(db, { authorId: id.alice, body: "zzsweep VISIBLEOKTXT public root" });
   w.hiddenRoot = seedPost(db, { authorId: id.alice, body: "zzsweep HIDDENROOTTXT", visibility: "hidden" });
@@ -111,17 +123,17 @@ async function seedWorld() {
   seedBan(db, id.zzexpired, -3600);
   run("INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?)", id.zzblocker, id.zzblocked, at);
 
-  for (const [author, body] of [[id.zzbanned, "BANNEDTXT"], [id.zzblocker, "BLOCKERTXT"], [id.zzblocked, "BLOCKEDTXT"]]) {
+  for (const [author, body] of [[id.zzbanned, "BANNEDTXT"], [id.zzblocker, "BLOCKERTXT"], [id.zzblocked, "BLOCKEDTXT"]] as [number, string][]) {
     run("INSERT INTO wall_posts (owner_id, author_id, body, created_at) VALUES (?, ?, ?, ?)", id.alice, author, body + " wall", at);
     run("INSERT INTO chat_messages (user_id, body, created_at) VALUES (?, ?, ?)", author, body + " lobby", at);
   }
   // Presence: every swept identity online (F3 needs both sides of the pair).
-  for (const [user, invisible] of [[id.zzbanned, 0], [id.zzghost, 1], [id.alice, 0], [id.zzblocker, 0], [id.zzblocked, 0]]) {
+  for (const [user, invisible] of [[id.zzbanned, 0], [id.zzghost, 1], [id.alice, 0], [id.zzblocker, 0], [id.zzblocked, 0]] as [number, number][]) {
     run("INSERT INTO presence (user_id, last_seen, invisible) VALUES (?, ?, ?)", user, at, invisible);
   }
   // F2: lobby @mention bell rows (label-only) naming each swept actor.
-  for (const member of ["viewer", "zzblocker", "zzblocked"]) {
-    for (const actor of ["zzbanned", "zzblocker", "zzblocked", "alice"]) {
+  for (const member of ["viewer", "zzblocker", "zzblocked"] as const) {
+    for (const actor of ["zzbanned", "zzblocker", "zzblocked", "alice"] as const) {
       if (actor === member) continue;
       run("INSERT INTO notifications (user_id, target_post_id, reply_id, created_at, label) VALUES (?, NULL, NULL, ?, ?)",
         id[member], at, "You were mentioned by " + actor + " in chat");
@@ -132,17 +144,17 @@ async function seedWorld() {
   }
   // DMs: the pair's thread; each member with the banned one; a group with a
   // banned member's line (the outsider is in none of them).
-  const thread = (a, b) => run("INSERT INTO dm_threads (user_a, user_b, created_at, unread_a, unread_b) VALUES (?, ?, ?, 1, 1)",
+  const thread = (a: number, b: number) => run("INSERT INTO dm_threads (user_a, user_b, created_at, unread_a, unread_b) VALUES (?, ?, ?, 1, 1)",
     Math.min(a, b), Math.max(a, b), at);
   w.pairThread = thread(id.zzblocker, id.zzblocked);
   run("INSERT INTO dm_messages (thread_id, user_id, body, created_at) VALUES (?, ?, 'BLOCKERTXT dm', ?)", w.pairThread, id.zzblocker, at);
   run("INSERT INTO dm_messages (thread_id, user_id, body, created_at) VALUES (?, ?, 'BLOCKEDTXT dm', ?)", w.pairThread, id.zzblocked, at);
-  for (const member of ["viewer", "zzblocker", "zzblocked"]) {
+  for (const member of ["viewer", "zzblocker", "zzblocked"] as const) {
     const t = thread(id[member], id.zzbanned);
     run("INSERT INTO dm_messages (thread_id, user_id, body, created_at) VALUES (?, ?, 'BANNEDTXT dm', ?)", t, id.zzbanned, at);
   }
   w.group = run("INSERT INTO dm_groups (creator_id, name, created_at) VALUES (?, 'sweep', ?)", id.viewer, at);
-  for (const member of ["viewer", "alice", "zzbanned"]) {
+  for (const member of ["viewer", "alice", "zzbanned"] as const) {
     run("INSERT INTO dm_group_members (group_id, user_id, joined_at, unread) VALUES (?, ?, ?, 1)", w.group, id[member], at);
   }
   run("INSERT INTO dm_group_messages (group_id, user_id, body, created_at) VALUES (?, ?, 'BANNEDTXT group', ?)", w.group, id.zzbanned, at);
@@ -160,18 +172,18 @@ async function seedWorld() {
 // Wave 5.38 (migration 0066): stored pins and statuses that the read must
 // re-check — alice's pin points at her HIDDEN root and her status expired;
 // the banned and block-paired members carry a pin and a live status each.
-function seedProfileExtras(w, at) {
+function seedProfileExtras(w: World, at: number) {
   const { db, id } = w;
-  const run = (sql, ...args) => db.prepare(sql).run(...args);
+  const run = (sql: string, ...args: SQLInputValue[]) => db.prepare(sql).run(...args);
   run("INSERT INTO profile_pins (user_id, post_id, pinned_at) VALUES (?, ?, ?)", id.alice, w.hiddenRoot, at);
   run("INSERT INTO user_status (user_id, text, emoji, expires_at, updated_at) VALUES (?, 'STALESTATUSTXT', '', ?, ?)", id.alice, at - 1, at);
   run("INSERT INTO profile_pins (user_id, post_id, pinned_at) VALUES (?, ?, ?)", id.zzbanned, w.bannedRoot, at);
   run("INSERT INTO profile_pins (user_id, post_id, pinned_at) VALUES (?, ?, ?)", id.zzblocker, w.blockerRoot, at);
   run("INSERT INTO profile_pins (user_id, post_id, pinned_at) VALUES (?, ?, ?)", id.zzblocked, w.blockedRoot, at);
-  w.expiredBanRoot = Number(db.prepare("SELECT id FROM posts WHERE author_id = ? AND parent_id IS NULL LIMIT 1").get(id.zzexpired).id);
+  w.expiredBanRoot = Number(db.prepare("SELECT id FROM posts WHERE author_id = ? AND parent_id IS NULL LIMIT 1").get(id.zzexpired)?.id);
   run("INSERT INTO profile_pins (user_id, post_id, pinned_at) VALUES (?, ?, ?)", id.zzexpired, w.expiredBanRoot, at);
   for (const [user, text] of [[id.zzbanned, "BANNEDTXT status"], [id.zzblocker, "BLOCKERTXT status"],
-    [id.zzblocked, "BLOCKEDTXT status"], [id.zzexpired, "EXPIREDOKTXT status"]]) {
+    [id.zzblocked, "BLOCKEDTXT status"], [id.zzexpired, "EXPIREDOKTXT status"]] as [number, string][]) {
     run("INSERT INTO user_status (user_id, text, emoji, expires_at, updated_at) VALUES (?, ?, '', NULL, ?)", user, text, at);
   }
 }
@@ -181,19 +193,19 @@ function seedProfileExtras(w, at) {
 // hidden root), follows every swept author (raw rows, so the block pair and
 // the ban are already in place) and holds a follow bell row for each of
 // those roots — every read must re-check them.
-function seedFoldersFollows(w, at) {
+function seedFoldersFollows(w: World, at: number) {
   const { db, id } = w;
-  const run = (sql, ...args) => Number(db.prepare(sql).run(...args).lastInsertRowid);
+  const run = (sql: string, ...args: SQLInputValue[]) => Number(db.prepare(sql).run(...args).lastInsertRowid);
   const roots = [w.publicRoot, w.hiddenRoot, w.underHidden, w.bannedRoot, w.blockerRoot, w.blockedRoot];
   const authors = { [w.hiddenRoot]: "alice", [w.bannedRoot]: "zzbanned", [w.blockerRoot]: "zzblocker", [w.blockedRoot]: "zzblocked" };
   w.folder = {};
-  for (const member of ["viewer", "zzblocker", "zzblocked"]) {
+  for (const member of ["viewer", "zzblocker", "zzblocked"] as const) {
     w.folder[member] = run("INSERT INTO bookmark_folders (user_id, name, created_at) VALUES (?, 'sweep folder', ?)", id[member], at);
     for (const post of roots) {
       run("INSERT OR IGNORE INTO bookmarks (user_id, post_id, created_at) VALUES (?, ?, ?)", id[member], post, at);
       run("INSERT INTO bookmark_folder_items (folder_id, post_id, added_at) VALUES (?, ?, ?)", w.folder[member], post, at);
     }
-    for (const author of ["alice", "zzbanned", "zzblocker", "zzblocked"]) {
+    for (const author of ["alice", "zzbanned", "zzblocker", "zzblocked"] as const) {
       if (author === member) continue;
       run("INSERT INTO user_follows (follower_id, followee_id, created_at) VALUES (?, ?, ?)", id[member], id[author], at);
     }
@@ -207,13 +219,13 @@ function seedFoldersFollows(w, at) {
 
 // Wave 5.42: the viewer's private extras — a named folder (PRIVATEFOLDERTXT)
 // and a muted notification kind. Only the viewer may ever read either.
-function seedPrivateExtras(w, at) {
+function seedPrivateExtras(w: World, at: number) {
   const { db, id } = w;
   db.prepare("INSERT INTO bookmark_folders (user_id, name, created_at) VALUES (?, 'PRIVATEFOLDERTXT', ?)").run(id.viewer, at);
   db.prepare("INSERT INTO notification_prefs (user_id, muted, updated_at) VALUES (?, 'mention', ?)").run(id.viewer, at);
   // Wave 5.47: private notes. Bodies carry no username, so the owner's own
   // reads stay clean of the always-forbidden names.
-  for (const [subject, tag] of [["alice", "one"], ["zzblocker", "two"], ["zzbanned", "three"]]) {
+  for (const [subject, tag] of [["alice", "one"], ["zzblocker", "two"], ["zzbanned", "three"]] as [Name, string][]) {
     db.prepare("INSERT INTO private_notes (owner_id, subject_id, body, updated_at) VALUES (?, ?, ?, ?)")
       .run(id.viewer, id[subject], "PRIVNOTETXT " + tag, at);
   }
@@ -234,16 +246,16 @@ function seedPrivateExtras(w, at) {
 // banned author, both block sides; each body carries its root's needle. The
 // TL;DR feature was removed on 2026-12-15 but its rows stay in the database
 // (and in the writer's export), so they stay seeded: no route may leak them.
-function seedSummaries(w, at) {
+function seedSummaries(w: World, at: number) {
   const { db, id } = w;
   for (const [post, writer, body] of [[w.publicRoot, id.alice, "VISIBLESUMTXT"], [w.hiddenRoot, id.alice, "HIDDENROOTTXT tldr"],
     [w.bannedRoot, id.zzbanned, "BANNEDTXT tldr"], [w.blockerRoot, id.zzblocker, "BLOCKERTXT tldr"],
-    [w.blockedRoot, id.zzblocked, "BLOCKEDTXT tldr"]]) {
+    [w.blockedRoot, id.zzblocked, "BLOCKEDTXT tldr"]] as [number, number, string][]) {
     db.prepare("INSERT INTO thread_summaries (post_id, body, updated_by, updated_at) VALUES (?, ?, ?, ?)").run(post, body, writer, at);
   }
 }
 
-function seedTags(w, at) {
+function seedTags(w: World, at: number) {
   const { db, id } = w;
   const tag = Number(db.prepare("INSERT INTO forum_tags (slug, label, created_by, created_at) VALUES ('sweep', 'Sweep', ?, ?)")
     .run(id.boss, at).lastInsertRowid);
@@ -252,14 +264,14 @@ function seedTags(w, at) {
   }
   for (const row of db.prepare("SELECT id, user_id FROM dm_messages WHERE thread_id = ?").all(w.pairThread)) {
     const other = Number(row.user_id) === id.zzblocker ? id.zzblocked : id.zzblocker;
-    db.prepare("INSERT INTO dm_message_reactions (message_id, user_id, emoji, created_at) VALUES (?, ?, 'like', ?)").run(row.id, other, at);
+    db.prepare("INSERT INTO dm_message_reactions (message_id, user_id, emoji, created_at) VALUES (?, ?, 'like', ?)").run(Number(row.id), other, at);
   }
 }
 
 // Wave 5.32: one row in every staff-only store, each carrying STAFFONLYTXT.
-function seedStaffOnly(w, at) {
+function seedStaffOnly(w: World, at: number) {
   const { db, id } = w;
-  const run = (sql, ...args) => db.prepare(sql).run(...args);
+  const run = (sql: string, ...args: SQLInputValue[]) => db.prepare(sql).run(...args);
   run("INSERT INTO reports (post_id, reporter_id, reason, created_at) VALUES (?, ?, 'STAFFONLYTXT report', ?)", w.publicRoot, id.outsider, at);
   run("INSERT INTO profile_reports (profile_user_id, reporter_id, reason, created_at) VALUES (?, ?, 'STAFFONLYTXT profile', ?)", id.alice, id.outsider, at);
   run("INSERT INTO dm_reports (thread_id, reporter_id, reason, created_at) VALUES (?, ?, 'STAFFONLYTXT dm report', ?)", w.pairThread, id.zzblocker, at);
@@ -270,11 +282,11 @@ function seedStaffOnly(w, at) {
   // Wave 5.43: staff notes about the viewer, both pair sides and alice, a
   // claim on the open report (the claimer's name is desk-only) and slow mode
   // on the public root (public by design: the thread page shows it).
-  for (const member of ["viewer", "zzblocker", "zzblocked", "alice"]) {
+  for (const member of ["viewer", "zzblocker", "zzblocked", "alice"] as const) {
     run("INSERT INTO member_notes (member_id, author_id, body, created_at) VALUES (?, ?, ?, ?)",
       id[member], id.boss, "STAFFNOTETXT about " + member, at);
   }
-  const reportId = db.prepare("SELECT id FROM reports WHERE reason = 'STAFFONLYTXT report'").get().id;
+  const reportId = db.prepare("SELECT id FROM reports WHERE reason = 'STAFFONLYTXT report'").get()?.id ?? null;
   run("INSERT INTO report_claims (report_id, staff_id, claimed_at) VALUES (?, ?, ?)", reportId, id.boss, at);
   run("INSERT INTO thread_slowmode (post_id, seconds, set_by, set_at) VALUES (?, 60, ?, ?)", w.publicRoot, id.boss, at);
   // Wave 5.51: a staff lock on the public root. `locked` is public (the
@@ -285,7 +297,7 @@ function seedStaffOnly(w, at) {
 // F1, driven through the real write routes: alice deletes a thread whose
 // root was hidden (a member's public reply rides along into the archive),
 // and the banned member zzwiped deletes their account.
-async function seedArchive(w) {
+async function seedArchive(w: World) {
   const doomed = seedPost(w.db, { authorId: w.id.alice, body: "zzsweep doomed root", visibility: "hidden" });
   seedPost(w.db, { authorId: w.id.outsider, body: "zzsweep DOOMEDREPLYTXT", parentId: doomed });
   seedPost(w.db, { authorId: w.id.zzwiped, body: "zzsweep WIPEDTXT root" });
@@ -303,13 +315,13 @@ async function seedArchive(w) {
   // fleet_boosts still references, so the users DELETE cannot run here.
   const [archive] = accountDeletionStatements(w.env.FORUM_DB, w.id.zzwiped,
     { archiveReason: "account-delete", deletedAt: now(), deletedByName: "zzwiped" });
-  await archive.run();
+  await need(archive, "archive statement").run();
   w.db.prepare("DELETE FROM bans WHERE user_id = ?").run(w.id.zzwiped);
   w.db.prepare("DELETE FROM posts WHERE author_id = ?").run(w.id.zzwiped);
 }
 
-function routes(w, member) {
-  const list = [
+function routes(w: World, member: Name | null) {
+  const list: [string, RouteOptions?][] = [
     ["/api/posts"], ["/api/posts?sort=new"], ["/api/posts?board=suggestions"], ["/api/posts?board=general"],
     ["/api/posts?board=general&sort=new"], ["/api/posts?unanswered=1"],
     ["/api/search?q=zzsweep"], ["/api/search?q=zzsweep&in=replies"], ["/api/search?q=zzsweep&by=zzbanned&in=replies"],
@@ -380,7 +392,7 @@ function routes(w, member) {
   return list;
 }
 
-const MCP_CALLS = (w) => [["recent_posts", {}], ["search_posts", { query: "zzsweep" }], ["list_board", { board: "general" }],
+const MCP_CALLS = (w: World): [string, unknown][] => [["recent_posts", {}], ["search_posts", { query: "zzsweep" }], ["list_board", { board: "general" }],
   ["list_board", { board: "suggestions" }], ["get_post", { id: w.publicRoot }], ["lobby_read", {}],
   // Wave 5.43: an MCP search for the staff-note text.
   ["search_posts", { query: "STAFFNOTETXT" }],
@@ -389,42 +401,57 @@ const MCP_CALLS = (w) => [["recent_posts", {}], ["search_posts", { query: "zzswe
   // Wave 5.48: an MCP search for the saved-search text.
   ["search_posts", { query: "SAVEDSEARCHTXT" }]];
 
-async function fetchText(env, path, { session, markdown, refusable } = {}) {
-  const res = await call(env, path, { session, headers: markdown ? { Accept: "text/markdown" } : {} });
+type FetchOptions = { session?: ForgedSession | undefined; markdown?: boolean | undefined; refusable?: boolean };
+async function fetchText(env: TestEnv, path: string, { session, markdown, refusable }: FetchOptions = {}) {
+  const res = await call(env, path, { ...(session ? { session } : {}), headers: markdown ? { Accept: "text/markdown" } : {} });
   if (refusable && res.status === 403) return res.text();
   assert.equal(res.status, 200, path);
   return res.text();
 }
 
-async function mcpText(env, name, args, token, { refused = false } = {}) {
-  const headers = { "Content-Type": "application/json" };
+async function mcpText(env: TestEnv, name: string, args: unknown, token: string | null | undefined, { refused = false } = {}) {
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (token) headers.Authorization = "Bearer " + token;
   const res = await call(env, "/mcp", { method: "POST", headers,
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }) });
-  const reply = await res.json();
+  const reply = await json(res);
   assert.equal(reply.result.isError, refused, name);
-  return reply.result.content[0].text;
+  return reply.result.content[0]?.text ?? "";
 }
 
-function assertClean(text, forbidden, where) {
+type Named = { username: string };
+type Page = {
+  notifications: { label: string | null; read: boolean }[]; unreadNotifications: number;
+  online: Named[]; onlineMembers: Named[]; allTime: { leaderboard: Named[] };
+  repliesCount: number; locked: boolean; posts: { id: number; replyCount: number }[];
+  blocks: { username: string; ownDirection: boolean }[];
+  pinnedThread: { id: number } | null; status: { text: string } | null; unavailable: boolean;
+  following: Named[]; muted: string[]; privateNotes: { body: string }[]; savedSearches: { name: string }[];
+  viewerMuted?: boolean; messages: { reactions: { like: number } }[]; threads: { id: number }[];
+  user: { username: string } | null; id: number;
+};
+const fetchJson = async (env: TestEnv, path: string, options: FetchOptions = {}): Promise<Page> => JSON.parse(await fetchText(env, path, options)) as Page;
+
+function assertClean(text: string, forbidden: string[], where: string) {
   for (const needle of forbidden) assert.ok(!text.includes(needle), where + " leaks " + needle);
 }
 
 test("wave 5.10 sweep: no hidden, banned, wiped, invisible, or block-paired content or identity on any route", async () => {
   const w = await seedWorld();
-  const viewers = [["guest", null], ["viewer", "viewer"], ["zzblocker", "zzblocker"], ["zzblocked", "zzblocked"]];
+  const viewers = [["guest", null], ["viewer", "viewer"], ["zzblocker", "zzblocker"], ["zzblocked", "zzblocked"]] as [string, Name | null][];
   let swept = 0;
   for (const [label, member] of viewers) {
     const session = member ? forgeSession(w.db, w.id[member]) : undefined;
-    const forbidden = [...ALWAYS_FORBIDDEN, ...(SIDE_FORBIDDEN[member] || []), ...ownerOnlyNeedles(member)];
+    const forbidden = [...ALWAYS_FORBIDDEN, ...(SIDE_FORBIDDEN[member ?? ""] || []), ...ownerOnlyNeedles(member)];
     for (const [path, options = {}] of routes(w, member)) {
       if (options.guestOnly && member) continue;
       // A per-member page refuses the block pair with 403 (wave-40 law); the
       // refusal body is swept too.
-      const refusable = Boolean(options.pairRefuses && SIDE_FORBIDDEN[member]);
+      const refusable = Boolean(options.pairRefuses && SIDE_FORBIDDEN[member ?? ""]);
       const text = await fetchText(w.env, path, { session, markdown: options.markdown, refusable });
       const kept = options.keepParticipantNames ? forbidden.filter((n) => !/^zz(block|banned)/.test(n)) : forbidden;
-      const needles = options.allowNames ? kept.filter((n) => !options.allowNames.includes(n)) : kept;
+      const allow = options.allowNames;
+      const needles = allow ? kept.filter((n) => !allow.includes(n)) : kept;
       assertClean(text, needles, label + " " + path);
       swept++;
     }
@@ -490,21 +517,21 @@ test("wave 5.44 sweep: tags and DM reactions on hidden, banned and block-paired 
   }
   const blocker = forgeSession(w.db, w.id.zzblocker);
   assert.equal((await call(w.env, "/api/posts/" + w.blockedRoot + "/tags", { session: blocker })).status, 404, "pair chips");
-  const listed = (await (await call(w.env, "/api/tags/sweep/posts", { session: outsider })).json()).threads.map((row) => row.id);
+  const listed = (await json(await call(w.env, "/api/tags/sweep/posts", { session: outsider }))).threads.map((row) => row.id);
   assert.ok(listed.includes(w.publicRoot));
   for (const post of [w.hiddenRoot, w.underHidden, w.bannedRoot]) assert.ok(!listed.includes(post), "listed " + post);
-  const pairListed = (await (await call(w.env, "/api/tags/sweep/posts", { session: blocker })).json()).threads.map((row) => row.id);
+  const pairListed = (await json(await call(w.env, "/api/tags/sweep/posts", { session: blocker }))).threads.map((row) => row.id);
   assert.ok(!pairListed.includes(w.blockedRoot), "pair listed");
   // The pair thread's messages and reactions are refused to an outsider (404).
-  const pairMessage = Number(w.db.prepare("SELECT id FROM dm_messages WHERE thread_id = ? LIMIT 1").get(w.pairThread).id);
+  const pairMessage = Number(w.db.prepare("SELECT id FROM dm_messages WHERE thread_id = ? LIMIT 1").get(w.pairThread)?.id);
   const reacted = await call(w.env, "/api/dm/messages/" + pairMessage + "/reaction", { method: "PUT", body: { value: "like" }, session: outsider });
   assert.equal(reacted.status, 404);
   assertClean(await reacted.text(), ["BLOCKERTXT", "BLOCKEDTXT", "zzblock"], "outsider reaction");
   // Either pair side is refused (the block pair) — 403, no write.
-  const before = Number(w.db.prepare("SELECT COUNT(*) AS n FROM dm_message_reactions").get().n);
+  const before = Number(w.db.prepare("SELECT COUNT(*) AS n FROM dm_message_reactions").get()?.n);
   const pairSide = await call(w.env, "/api/dm/messages/" + pairMessage + "/reaction", { method: "PUT", body: { value: "dislike" }, session: blocker });
   assert.equal(pairSide.status, 403);
-  assert.equal(Number(w.db.prepare("SELECT COUNT(*) AS n FROM dm_message_reactions").get().n), before);
+  assert.equal(Number(w.db.prepare("SELECT COUNT(*) AS n FROM dm_message_reactions").get()?.n), before);
 });
 
 test("wave 5.10 sweep: hidden-root reads are 404 and the DM non-member is refused", async () => {
@@ -541,7 +568,7 @@ test("wave 5.10 sweep: positive controls — expired bans, unrelated members, ow
   assert.ok((await fetchText(w.env, "/api/posts/" + w.publicRoot)).includes("EXPIREDOKTXT reply"));
   assert.ok((await fetchText(w.env, "/api/posts/" + w.publicRoot + "/edits")).includes("VISIBLEEDITTXT"));
   // The public archive page is gone; a plain deletion is still recorded in D1.
-  assert.equal(Number(w.db.prepare("SELECT COUNT(*) AS n FROM post_archive WHERE body LIKE '%ARCHIVEOKTXT%'").get().n), 1);
+  assert.equal(Number(w.db.prepare("SELECT COUNT(*) AS n FROM post_archive WHERE body LIKE '%ARCHIVEOKTXT%'").get()?.n), 1);
   const rss = await fetchText(w.env, "/feed.xml");
   for (const needle of ["VISIBLEOKTXT", "EXPIREDOKTXT", "BLOCKERTXT"]) assert.ok(rss.includes(needle), "feed " + needle);
   const presence = await fetchText(w.env, "/api/presence", { session: viewer });
@@ -565,7 +592,7 @@ test("wave 5.10 sweep: positive controls — expired bans, unrelated members, ow
   assert.ok(bossPresence.includes("zzblocker") && bossPresence.includes("zzblocked"));
   // The hidden/banned archive rows still exist for staff in D1.
   const archived = w.db.prepare("SELECT COUNT(*) AS n FROM post_archive WHERE body LIKE '%DOOMEDREPLYTXT%' OR body LIKE '%WIPEDTXT%'").get();
-  assert.equal(Number(archived.n), 3);
+  assert.equal(Number(archived?.n), 3);
 });
 
 // ---- per-fix pins (RED before the wave-5.10 fixes) ----
@@ -574,52 +601,52 @@ test("F1 archive: replies under a deleted hidden root and a banned member's wipe
   const w = await seedWorld();
   const rows = w.db.prepare("SELECT body, visibility FROM post_archive ORDER BY id").all();
   for (const row of rows) {
-    const expected = /DOOMED|WIPED|doomed root/.test(row.body) ? "hidden" : "public";
-    assert.equal(row.visibility, expected, row.body);
+    const expected = /DOOMED|WIPED|doomed root/.test(String(row.body)) ? "hidden" : "public";
+    assert.equal(row.visibility, expected, String(row.body));
   }
 });
 
 test("F2 bell: a lobby @mention row naming a banned or block-paired member drops from the list and the badge", async () => {
   const w = await seedWorld();
-  for (const [member, gone] of [["viewer", ["zzbanned"]], ["zzblocker", ["zzbanned", "zzblocked"]], ["zzblocked", ["zzbanned", "zzblocker"]]]) {
+  for (const [member, gone] of [["viewer", ["zzbanned"]], ["zzblocker", ["zzbanned", "zzblocked"]], ["zzblocked", ["zzbanned", "zzblocker"]]] as [Name, string[]][]) {
     const session = forgeSession(w.db, w.id[member]);
-    const list = JSON.parse(await fetchText(w.env, "/api/me/notifications", { session })).notifications;
+    const list = (await fetchJson(w.env, "/api/me/notifications", { session })).notifications;
     const labels = list.map((row) => row.label).filter(Boolean);
-    for (const actor of gone) assert.ok(!labels.some((label) => label.includes(actor)), member + " sees " + actor);
-    const badge = JSON.parse(await fetchText(w.env, "/api/session", { session })).unreadNotifications;
+    for (const actor of gone) assert.ok(!labels.some((label) => String(label).includes(actor)), member + " sees " + actor);
+    const badge = (await fetchJson(w.env, "/api/session", { session })).unreadNotifications;
     assert.equal(badge, list.filter((row) => !row.read).length, member + " badge matches the list");
   }
 });
 
 test("F3 presence: neither side of a block pair sees the other on /api/presence or the lobby roster", async () => {
   const w = await seedWorld();
-  for (const [member, other] of [["zzblocker", "zzblocked"], ["zzblocked", "zzblocker"]]) {
+  for (const [member, other] of [["zzblocker", "zzblocked"], ["zzblocked", "zzblocker"]] as [Name, Name][]) {
     const session = forgeSession(w.db, w.id[member]);
-    const online = JSON.parse(await fetchText(w.env, "/api/presence", { session })).online.map((row) => row.username);
+    const online = (await fetchJson(w.env, "/api/presence", { session })).online.map((row) => row.username);
     assert.ok(!online.includes(other), member + " presence lists " + other);
     assert.ok(online.includes("alice"));
-    const roster = JSON.parse(await fetchText(w.env, "/api/chat", { session })).onlineMembers.map((row) => row.username);
+    const roster = (await fetchJson(w.env, "/api/chat", { session })).onlineMembers.map((row) => row.username);
     assert.ok(!roster.includes(other), member + " roster lists " + other);
   }
 });
 
 test("F4 counts: replies under a hidden or banned-author root count on neither the leaderboard nor the profile", async () => {
   const w = await seedWorld();
-  const board = JSON.parse(await fetchText(w.env, "/api/leaderboard")).allTime.leaderboard;
+  const board = (await fetchJson(w.env, "/api/leaderboard")).allTime.leaderboard;
   assert.ok(!board.some((row) => row.username === "outsider"), "outsider's only replies are under hidden/banned roots");
   for (const session of [undefined, forgeSession(w.db, w.id.viewer)]) {
-    const profile = JSON.parse(await fetchText(w.env, "/api/users/outsider", { session }));
+    const profile = (await fetchJson(w.env, "/api/users/outsider", { session }));
     assert.equal(profile.repliesCount, 0);
   }
-  const own = JSON.parse(await fetchText(w.env, "/api/users/outsider", { session: forgeSession(w.db, w.id.outsider) }));
+  const own = (await fetchJson(w.env, "/api/users/outsider", { session: forgeSession(w.db, w.id.outsider) }));
   assert.equal(own.repliesCount, 4, "the member's own view keeps the full count");
-  const boss = JSON.parse(await fetchText(w.env, "/api/users/outsider", { session: forgeSession(w.db, w.id.boss) }));
+  const boss = (await fetchJson(w.env, "/api/users/outsider", { session: forgeSession(w.db, w.id.boss) }));
   assert.equal(boss.repliesCount, 4, "staff keep the full count");
 });
 
 // ---- wave 5.32: staff-only stores and the page heads ----
 
-const STAFF_ONLY_GETS = (w) => ["/api/admin/reports", "/api/admin/profile-reports", "/api/admin/dm-reports",
+const STAFF_ONLY_GETS = (w: World) => ["/api/admin/reports", "/api/admin/profile-reports", "/api/admin/dm-reports",
   "/api/admin/appeals", "/api/admin/automod", "/api/automod/queue", "/api/admin/analytics", "/api/admin/hidden",
   "/api/admin/bans", "/api/admin/chat", "/api/admin/dms", "/api/admin/avatars", "/api/admin/attachments",
   "/api/admin/gifs", "/api/admin/css", "/api/admin/filter", "/api/admin/users/search?q=zz",
@@ -631,11 +658,11 @@ const STAFF_ONLY_GETS = (w) => ["/api/admin/reports", "/api/admin/profile-report
 
 test("wave 5.32 sweep: every staff-only read refuses guests and members and leaks nothing", async () => {
   const w = await seedWorld();
-  const members = [["guest", undefined], ...["viewer", "zzblocker", "outsider"].map((name) => [name, forgeSession(w.db, w.id[name])])];
+  const members: [string, ForgedSession | undefined][] = [["guest", undefined], ...(["viewer", "zzblocker", "outsider"] as const).map((name): [string, ForgedSession] => [name, forgeSession(w.db, w.id[name])])];
   let refused = 0;
   for (const path of STAFF_ONLY_GETS(w)) {
     for (const [label, session] of members) {
-      const res = await call(w.env, path, { session });
+      const res = await call(w.env, path, { ...(session ? { session } : {}) });
       // 404 only where the store is off entirely (the AutoMod key route).
       const ok = [401, 403].includes(res.status) || (path.startsWith("/api/automod/") && res.status === 404);
       assert.ok(ok, label + " " + path + " -> " + res.status);
@@ -654,19 +681,19 @@ test("wave 5.32 sweep: every staff-only read refuses guests and members and leak
   // Wave 5.51: staff read the lock reason back on the desk route (positive
   // control), while the public thread payload carries only `locked: true`.
   assert.ok((await fetchText(w.env, "/api/admin/threads/" + w.publicRoot + "/lock", { session: boss })).includes("STAFFONLYTXT lock reason"));
-  assert.equal(JSON.parse(await fetchText(w.env, "/api/posts/" + w.publicRoot)).locked, true);
+  assert.equal((await fetchJson(w.env, "/api/posts/" + w.publicRoot)).locked, true);
 });
 
 test("wave 5.32 sweep: page heads show the thread to who may see it and the generic head otherwise", async () => {
   const w = await seedWorld();
-  const head = (html) => html.slice(0, html.indexOf("</head>"));
+  const head = (html: string) => html.slice(0, html.indexOf("</head>"));
   const guestPublic = head(await fetchText(w.env, "/posts/" + w.publicRoot));
   assert.ok(guestPublic.includes("VISIBLEOKTXT") && guestPublic.includes("DiscussionForumPosting"));
   const viewer = forgeSession(w.db, w.id.viewer);
   assert.ok(head(await fetchText(w.env, "/posts/" + w.blockerRoot, { session: viewer })).includes("BLOCKERTXT"));
   const boss = forgeSession(w.db, w.id.boss);
   for (const [path, session] of [["/posts/" + w.hiddenRoot, boss], ["/posts/" + w.bannedRoot, boss],
-    ["/posts/" + w.blockerRoot, forgeSession(w.db, w.id.zzblocked)], ["/users/zzbanned", undefined]]) {
+    ["/posts/" + w.blockerRoot, forgeSession(w.db, w.id.zzblocked)], ["/users/zzbanned", undefined]] as [string, ForgedSession | undefined][]) {
     const text = head(await fetchText(w.env, path, { session }));
     assert.ok(text.includes('name="robots" content="noindex"'), path + " is the generic noindexed head");
     assert.ok(!text.includes("DiscussionForumPosting"), path + " carries no thread JSON-LD");
@@ -676,14 +703,14 @@ test("wave 5.32 sweep: page heads show the thread to who may see it and the gene
 test("wave 5.32 sweep: every by-id read of a forbidden post refuses, for every viewer and the MCP twin", async () => {
   const w = await seedWorld();
   const always = [w.hiddenRoot, w.underHidden, w.bannedRoot, w.bannedReply];
-  const side = { zzblocker: [w.blockedRoot, w.blockedReply], zzblocked: [w.blockerRoot, w.blockerReply] };
+  const side: Record<string, number[]> = { zzblocker: [w.blockedRoot, w.blockedReply], zzblocked: [w.blockerRoot, w.blockerReply] };
   let refused = 0;
-  for (const member of [null, "viewer", "zzblocker", "zzblocked"]) {
+  for (const member of [null, "viewer", "zzblocker", "zzblocked"] as (Name | null)[]) {
     const session = member ? forgeSession(w.db, w.id[member]) : undefined;
-    const forbidden = [...ALWAYS_FORBIDDEN, ...(SIDE_FORBIDDEN[member] || [])];
-    for (const postId of [...always, ...(side[member] || [])]) {
+    const forbidden = [...ALWAYS_FORBIDDEN, ...(SIDE_FORBIDDEN[member ?? ""] || [])];
+    for (const postId of [...always, ...(side[member ?? ""] || [])]) {
       for (const path of ["/api/posts/" + postId, "/api/posts/" + postId + "/replies", "/api/posts/" + postId + "/edits"]) {
-        const res = await call(w.env, path, { session });
+        const res = await call(w.env, path, { ...(session ? { session } : {}) });
         assert.ok([403, 404].includes(res.status), (member || "guest") + " " + path + " -> " + res.status);
         assertClean(await res.text(), forbidden, (member || "guest") + " " + path);
         refused++;
@@ -704,13 +731,13 @@ test("wave 5.32 sweep: every by-id read of a forbidden post refuses, for every v
 // feed says, for every viewer kind.
 test("L1 head count: the JSON-LD reply count matches the viewer's feed count, block pairs included", async () => {
   const w = await seedWorld();
-  for (const member of [null, "viewer", "zzblocker", "zzblocked"]) {
+  for (const member of [null, "viewer", "zzblocker", "zzblocked"] as (Name | null)[]) {
     const session = member ? forgeSession(w.db, w.id[member]) : undefined;
-    const feed = JSON.parse(await fetchText(w.env, "/api/posts?sort=new", { session })).posts;
+    const feed = (await fetchJson(w.env, "/api/posts?sort=new", { session })).posts;
     const row = feed.find((post) => post.id === w.publicRoot);
     assert.ok(row, "public root in the feed");
     const html = await fetchText(w.env, "/posts/" + w.publicRoot, { session });
-    const counted = Number(html.match(/"userInteractionCount":(\d+)/)[1]);
+    const counted = Number(html.match(/"userInteractionCount":(\d+)/)?.[1]);
     assert.equal(counted, row.replyCount, (member || "guest") + " head count matches the feed");
   }
 });
@@ -718,7 +745,7 @@ test("L1 head count: the JSON-LD reply count matches the viewer's feed count, bl
 // Rows the v5.32 inventory found with no pin (behavior already correct).
 test("wave 5.32 pins: no @mention ping across a block pair; pending avatars stay private; the blocks list labels direction", async () => {
   const w = await seedWorld();
-  const unread = async (member) => JSON.parse(await fetchText(w.env, "/api/me/notifications",
+  const unread = async (member: Name) => (await fetchJson(w.env, "/api/me/notifications",
     { session: forgeSession(w.db, w.id[member]) })).notifications.length;
   const before = { zzblocked: await unread("zzblocked"), alice: await unread("alice") };
   const created = await call(w.env, "/api/posts", { method: "POST", session: forgeSession(w.db, w.id.zzblocker),
@@ -731,12 +758,12 @@ test("wave 5.32 pins: no @mention ping across a block pair; pending avatars stay
   w.db.prepare("UPDATE users SET avatar_status = 'pending', pending_avatar_mime = 'image/png', pending_avatar_data = ?, " +
     "pending_avatar_updated_at = ?, pending_avatar_version = 'v1' WHERE id = ?").run(png, now(), w.id.alice);
   for (const session of [undefined, forgeSession(w.db, w.id.viewer)]) {
-    assert.equal((await call(w.env, "/api/avatars/" + w.id.alice, { session })).status, 404, "pending avatar is private");
+    assert.equal((await call(w.env, "/api/avatars/" + w.id.alice, { ...(session ? { session } : {}) })).status, 404, "pending avatar is private");
   }
   assert.equal((await call(w.env, "/api/avatars/" + w.id.alice, { session: forgeSession(w.db, w.id.alice) })).status, 200);
 
-  for (const [member, other, own] of [["zzblocker", "zzblocked", true], ["zzblocked", "zzblocker", false]]) {
-    const list = JSON.parse(await fetchText(w.env, "/api/me/blocks", { session: forgeSession(w.db, w.id[member]) })).blocks;
+  for (const [member, other, own] of [["zzblocker", "zzblocked", true], ["zzblocked", "zzblocker", false]] as [Name, string, boolean][]) {
+    const list = (await fetchJson(w.env, "/api/me/blocks", { session: forgeSession(w.db, w.id[member]) })).blocks;
     assert.deepEqual(list.map((row) => [row.username, row.ownDirection]), [[other, own]], member);
   }
 });
@@ -746,25 +773,25 @@ test("wave 5.32 pins: no @mention ping across a block pair; pending avatars stay
 test("wave 5.38: the profile's pin and status re-check hidden, banned, expired and block pairs on every read", async () => {
   const w = await seedWorld();
   const viewers = [["guest", undefined], ["viewer", forgeSession(w.db, w.id.viewer)],
-    ["boss", forgeSession(w.db, w.id.boss)], ["self", forgeSession(w.db, w.id.alice)]];
+    ["boss", forgeSession(w.db, w.id.boss)], ["self", forgeSession(w.db, w.id.alice)]] as [string, ForgedSession | undefined][];
   for (const [label, session] of viewers) {
-    const alice = JSON.parse(await fetchText(w.env, "/api/users/alice", { session }));
+    const alice = (await fetchJson(w.env, "/api/users/alice", { session }));
     assert.equal(alice.pinnedThread, null, label + ": a pin on a hidden root never shows (public face, staff too)");
     assert.equal(alice.status, null, label + ": an expired status never shows");
     const banned = await fetchText(w.env, "/api/users/zzbanned", { session });
     assertClean(banned, ["BANNEDTXT"], label + " /api/users/zzbanned");
-    const expired = JSON.parse(await fetchText(w.env, "/api/users/zzexpired", { session }));
+    const expired = (await fetchJson(w.env, "/api/users/zzexpired", { session }));
     assert.equal(expired.pinnedThread?.id, w.expiredBanRoot, label + ": an expired ban keeps the pin");
     assert.equal(expired.status?.text, "EXPIREDOKTXT status", label + ": an expired ban keeps the status");
   }
-  for (const [member, other, needles] of [["zzblocker", "zzblocked", ["BLOCKEDTXT"]], ["zzblocked", "zzblocker", ["BLOCKERTXT"]]]) {
+  for (const [member, other, needles] of [["zzblocker", "zzblocked", ["BLOCKEDTXT"]], ["zzblocked", "zzblocker", ["BLOCKERTXT"]]] as [Name, string, string[]][]) {
     const text = await fetchText(w.env, "/api/users/" + other, { session: forgeSession(w.db, w.id[member]) });
     assertClean(text, needles, member + " -> /api/users/" + other);
     assert.equal(JSON.parse(text).unavailable, true);
   }
   // Positive control: an unrelated member sees both block-pair members' pins and statuses.
   const viewer = forgeSession(w.db, w.id.viewer);
-  const blocker = JSON.parse(await fetchText(w.env, "/api/users/zzblocker", { session: viewer }));
+  const blocker = (await fetchJson(w.env, "/api/users/zzblocker", { session: viewer }));
   assert.equal(blocker.pinnedThread?.id, w.blockerRoot);
   assert.equal(blocker.status?.text, "BLOCKERTXT status");
 });
@@ -777,11 +804,11 @@ test("wave 5.39: folder contents and the Following list re-check hidden, banned 
   const folder = await fetchText(w.env, "/api/me/bookmark-folders/" + w.folder.viewer + "/items", { session: viewer });
   assert.ok(folder.includes("VISIBLEOKTXT"), "control: the public root shows");
   assert.ok(folder.includes("BLOCKERTXT") && folder.includes("BLOCKEDTXT"), "control: unrelated viewer sees both pair members");
-  const following = JSON.parse(await fetchText(w.env, "/api/me/following", { session: viewer })).following.map((row) => row.username);
+  const following = (await fetchJson(w.env, "/api/me/following", { session: viewer })).following.map((row) => row.username);
   assert.deepEqual(following.sort(), ["alice", "zzblocked", "zzblocker"], "the banned followee drops");
-  for (const [member, other] of [["zzblocker", "zzblocked"], ["zzblocked", "zzblocker"]]) {
+  for (const [member, other] of [["zzblocker", "zzblocked"], ["zzblocked", "zzblocker"]] as [Name, Name][]) {
     const session = forgeSession(w.db, w.id[member]);
-    const list = JSON.parse(await fetchText(w.env, "/api/me/following", { session })).following.map((row) => row.username);
+    const list = (await fetchJson(w.env, "/api/me/following", { session })).following.map((row) => row.username);
     assert.deepEqual(list, ["alice"], member + ": the pair partner and the banned member drop");
     // A folder belongs to its owner alone, staff included.
     for (const intruder of [viewer, forgeSession(w.db, w.id.boss)]) {
@@ -800,7 +827,7 @@ test("wave 5.39: a new thread notifies followers except across a block pair or w
   const created = await call(w.env, "/api/posts", { method: "POST", session: forgeSession(w.db, w.id.zzblocked),
     body: { body: "zzsweep fresh thread from the blocked side" } });
   assert.equal(created.status, 201);
-  const postId = (await created.json()).id;
+  const postId = (await json(created)).id;
   const recipients = w.db.prepare("SELECT user_id FROM notifications WHERE reply_id = ?").all(postId).map((row) => Number(row.user_id)).sort((a, b) => a - b);
   assert.deepEqual(recipients, [w.id.viewer, w.id.outsider].sort((a, b) => a - b), "zzblocker (pair) and zzbanned (banned) get nothing");
 });
@@ -815,11 +842,11 @@ test("wave 5.40: a follow_thread mute composes with the ban and block exclusions
   const created = await call(w.env, "/api/posts", { method: "POST", session: forgeSession(w.db, w.id.zzblocked),
     body: { body: "zzsweep 5.40 thread from the blocked side" } });
   assert.equal(created.status, 201);
-  const postId = (await created.json()).id;
+  const postId = (await json(created)).id;
   const recipients = w.db.prepare("SELECT user_id FROM notifications WHERE reply_id = ?").all(postId).map((row) => Number(row.user_id));
   assert.deepEqual(recipients, [w.id.outsider], "viewer muted; zzblocker (pair) and zzbanned (banned) still get nothing");
   assert.equal((await call(w.env, prefs)).status, 401, "guests read nothing");
-  for (const name of ["outsider", "zzblocker", "zzblocked", "boss"]) {
+  for (const name of ["outsider", "zzblocker", "zzblocked", "boss"] as const) {
     const body = await fetchText(w.env, prefs, { session: forgeSession(w.db, w.id[name]) });
     assert.deepEqual(JSON.parse(body).muted, [], name + " never sees the viewer's mutes");
     for (const forbidden of [...ALWAYS_FORBIDDEN, "viewer"]) assert.ok(!body.includes(forbidden), name + ": " + forbidden);
@@ -842,12 +869,12 @@ test("wave 5.42: staff and owner viewers — public faces stay public, private d
   const faceNeedles = ["HIDDENROOTTXT", "UNDERHIDDENTXT", "BANNEDTXT", "WIPEDTXT", "DOOMEDREPLYTXT", "HIDDENEDITTXT",
     "STALESTATUSTXT", "STAFFONLYTXT", "STAFFNOTETXT", ...Object.keys(OWNER_ONLY)];
   let swept = 0;
-  for (const [label, session] of [["owner boss", forgeSession(w.db, w.id.boss)], ["admin deputy", forgeSession(w.db, deputy)]]) {
+  for (const [label, session] of [["owner boss", forgeSession(w.db, w.id.boss)], ["admin deputy", forgeSession(w.db, deputy)]] as [string, ForgedSession][]) {
     for (const path of faces) {
       assertClean(await fetchText(w.env, path, { session }), faceNeedles, label + " " + path);
       swept++;
     }
-    const alice = JSON.parse(await fetchText(w.env, "/api/users/alice", { session }));
+    const alice = (await fetchJson(w.env, "/api/users/alice", { session }));
     assert.equal(alice.pinnedThread, null, label + ": a pin on a hidden root stays off the public face");
     assert.ok(!Object.keys(alice).some((key) => /follow/i.test(key)), label + ": no follower list or count on a profile");
     // Private stores: own rows only, and another member's folder is a 404.
@@ -856,25 +883,25 @@ test("wave 5.42: staff and owner viewers — public faces stay public, private d
       assertClean(text, [...Object.keys(OWNER_ONLY), "sweep folder", "alice", "zzblock"], label + " " + path);
       swept++;
     }
-    assert.deepEqual(JSON.parse(await fetchText(w.env, "/api/me/notification-prefs", { session })).muted, [], label + " prefs");
-    for (const member of ["viewer", "zzblocker", "zzblocked"]) {
-      const res = await call(w.env, "/api/me/bookmark-folders/" + w.folder[member] + "/items", { session });
+    assert.deepEqual((await fetchJson(w.env, "/api/me/notification-prefs", { session })).muted, [], label + " prefs");
+    for (const member of ["viewer", "zzblocker", "zzblocked"] as const) {
+      const res = await call(w.env, "/api/me/bookmark-folders/" + w.folder[member] + "/items", { ...(session ? { session } : {}) });
       assert.equal(res.status, 404, label + " reads " + member + "'s folder");
       assertClean(await res.text(), ["VISIBLEOKTXT", "sweep folder"], label + " folder " + member);
     }
-    assert.deepEqual(JSON.parse(await fetchText(w.env, "/api/users/alice/follow", { session })), { following: false },
+    assert.deepEqual((await fetchJson(w.env, "/api/users/alice/follow", { session })), { following: false },
       label + ": follow state is the caller's own, never the member's followers");
   }
   assert.equal(swept, 2 * (8 + 3)); // 8 faces since /api/traditions/qotd went; no note reads or saved-search list since those features went (2026-12-15)
-  assert.equal(w.db.prepare("SELECT COUNT(*) AS n FROM saved_searches WHERE id = ?").get(w.savedSearch).n, 1);
+  assert.equal(w.db.prepare("SELECT COUNT(*) AS n FROM saved_searches WHERE id = ?").get(w.savedSearch)?.n, 1);
   // The data owner reads every private row back (positive control).
   const viewer = forgeSession(w.db, w.id.viewer);
   assert.ok((await fetchText(w.env, "/api/me/bookmark-folders", { session: viewer })).includes("PRIVATEFOLDERTXT"));
-  assert.deepEqual(JSON.parse(await fetchText(w.env, "/api/me/notification-prefs", { session: viewer })).muted, ["mention"]);
-  assert.deepEqual(JSON.parse(await fetchText(w.env, "/api/users/alice/follow", { session: viewer })), { following: true });
+  assert.deepEqual((await fetchJson(w.env, "/api/me/notification-prefs", { session: viewer })).muted, ["mention"]);
+  assert.deepEqual((await fetchJson(w.env, "/api/users/alice/follow", { session: viewer })), { following: true });
   // Wave 5.47: the private notes feature is gone (2026-12-15), but the stored
   // notes stay, and the owner's data export still carries them.
-  const exported = JSON.parse(await fetchText(w.env, "/api/me/export", { session: viewer }));
+  const exported = (await fetchJson(w.env, "/api/me/export", { session: viewer }));
   assert.deepEqual(exported.privateNotes.map((n) => n.body).sort(), ["PRIVNOTETXT one", "PRIVNOTETXT three", "PRIVNOTETXT two"]);
   // Wave 5.48: saved searches are gone too (2026-12-15); the export still
   // carries the stored row.
@@ -887,15 +914,15 @@ test("wave 5.42: staff and owner viewers — public faces stay public, private d
 test("wave 5.42: the follow-state read refuses the block pair both ways and guests", async () => {
   const w = await seedWorld();
   assert.equal((await call(w.env, "/api/users/alice/follow")).status, 401, "guest");
-  for (const [member, other] of [["zzblocker", "zzblocked"], ["zzblocked", "zzblocker"]]) {
+  for (const [member, other] of [["zzblocker", "zzblocked"], ["zzblocked", "zzblocker"]] as [Name, Name][]) {
     const session = forgeSession(w.db, w.id[member]);
-    const paired = await call(w.env, "/api/users/" + other + "/follow", { session });
-    const missing = await call(w.env, "/api/users/zznobody/follow", { session });
+    const paired = await call(w.env, "/api/users/" + other + "/follow", { ...(session ? { session } : {}) });
+    const missing = await call(w.env, "/api/users/zznobody/follow", { ...(session ? { session } : {}) });
     assert.equal(paired.status, 404, member + " -> " + other);
-    assert.deepEqual(await paired.json(), await missing.json(), member + ": the pair reads exactly like a missing member");
+    assert.deepEqual(await json(paired), await json(missing), member + ": the pair reads exactly like a missing member");
   }
   const viewer = forgeSession(w.db, w.id.viewer);
-  assert.deepEqual(JSON.parse(await fetchText(w.env, "/api/users/zzblocker/follow", { session: viewer })), { following: true });
+  assert.deepEqual((await fetchJson(w.env, "/api/users/zzblocker/follow", { session: viewer })), { following: true });
 });
 
 // ---- wave 5.52: the every-tenth-wave re-audit (v5.43 – v5.51 surfaces) ----
@@ -907,18 +934,18 @@ test("wave 5.42: the follow-state read refuses the block pair both ways and gues
 test("wave 5.52: a thread mute is its owner's alone and gated by the visibility law", async () => {
   const w = await seedWorld();
   const deputy = await seedUser(w.db, { username: "deputy", role: "moderator" });
-  const flag = async (session) => JSON.parse(await fetchText(w.env, "/api/posts/" + w.publicRoot, { session })).viewerMuted;
+  const flag = async (session: ForgedSession | undefined) => (await fetchJson(w.env, "/api/posts/" + w.publicRoot, { session })).viewerMuted;
   assert.equal(await flag(forgeSession(w.db, w.id.viewer)), true, "the owner reads their own mute");
   assert.equal(await flag(undefined), undefined, "guests carry no field");
   for (const [label, userId] of [["zzblocker", w.id.zzblocker], ["zzblocked", w.id.zzblocked], ["outsider", w.id.outsider],
-    ["owner boss", w.id.boss], ["admin deputy", deputy]]) {
+    ["owner boss", w.id.boss], ["admin deputy", deputy]] as [string, number][]) {
     assert.equal(await flag(forgeSession(w.db, userId)), false, label + " never sees the viewer's mute");
   }
-  const muteRows = () => Number(w.db.prepare("SELECT COUNT(*) AS n FROM thread_mutes").get().n);
+  const muteRows = () => Number(w.db.prepare("SELECT COUNT(*) AS n FROM thread_mutes").get()?.n);
   const before = muteRows();
   const outsider = forgeSession(w.db, w.id.outsider);
   for (const [session, post, label] of [[outsider, w.hiddenRoot, "hidden root"], [outsider, w.bannedRoot, "banned root"],
-    [forgeSession(w.db, w.id.zzblocker), w.blockedRoot, "pair root"], [forgeSession(w.db, w.id.zzblocked), w.blockerRoot, "pair root back"]]) {
+    [forgeSession(w.db, w.id.zzblocker), w.blockedRoot, "pair root"], [forgeSession(w.db, w.id.zzblocked), w.blockerRoot, "pair root back"]] as [ForgedSession, number, string][]) {
     const res = await call(w.env, "/api/posts/" + post + "/mute", { method: "PUT", session });
     assert.equal(res.status, 404, label);
     assertClean(await res.text(), [...ALWAYS_FORBIDDEN, "BLOCKERTXT", "BLOCKEDTXT"], label);
@@ -932,7 +959,7 @@ test("wave 5.52: a thread mute is its owner's alone and gated by the visibility 
   const reply = await call(w.env, "/api/posts/" + w.publicRoot + "/replies", { method: "POST",
     session: forgeSession(w.db, w.id.boss), body: { body: "zzsweep 5.52 ping @viewer and @outsider" } });
   assert.equal(reply.status, 201);
-  const replyId = Number((await reply.json()).id);
+  const replyId = Number((await json(reply)).id);
   const recipients = w.db.prepare("SELECT user_id FROM notifications WHERE reply_id = ?").all(replyId).map((row) => Number(row.user_id));
   assert.ok(recipients.includes(w.id.outsider), "control: the unmuted member is pinged");
   assert.ok(!recipients.includes(w.id.viewer), "the muted member is not");
@@ -948,9 +975,9 @@ test("wave 5.52: lock refusals never reveal a hidden or block-paired thread, nor
     w.db.prepare("INSERT INTO thread_locks (post_id, locked_by, reason, locked_at) VALUES (?, ?, 'STAFFONLYTXT hidden lock', ?)")
       .run(post, w.id.boss, now());
   }
-  const posts = () => Number(w.db.prepare("SELECT COUNT(*) AS n FROM posts").get().n);
+  const posts = () => Number(w.db.prepare("SELECT COUNT(*) AS n FROM posts").get()?.n);
   const before = posts();
-  for (const [member, post] of [["outsider", w.hiddenRoot], ["outsider", w.bannedRoot], ["zzblocker", w.blockedRoot]]) {
+  for (const [member, post] of [["outsider", w.hiddenRoot], ["outsider", w.bannedRoot], ["zzblocker", w.blockedRoot]] as [Name, number][]) {
     const res = await call(w.env, "/api/posts/" + post + "/replies", { method: "POST",
       session: forgeSession(w.db, w.id[member]), body: { body: "zzsweep 5.52 locked probe" } });
     assert.notEqual(res.status, 423, member + " learns that " + post + " is locked");
@@ -976,11 +1003,11 @@ test("wave 5.52: lock refusals never reveal a hidden or block-paired thread, nor
 // write. Staff read no 1:1 thread they are not in.
 test("wave 5.52: DM reaction counts drop the other side of a block pair, both ways", async () => {
   const w = await seedWorld();
-  const shapesFor = async (member) => {
-    const thread = JSON.parse(await fetchText(w.env, "/api/dm/threads/" + w.pairThread, { session: forgeSession(w.db, w.id[member]) }));
+  const shapesFor = async (member: Name) => {
+    const thread = (await fetchJson(w.env, "/api/dm/threads/" + w.pairThread, { session: forgeSession(w.db, w.id[member]) }));
     return thread.messages.map((message) => message.reactions);
   };
-  for (const member of ["zzblocker", "zzblocked"]) {
+  for (const member of ["zzblocker", "zzblocked"] as const) {
     const shapes = await shapesFor(member);
     assert.ok(shapes.length >= 1, member + " reads the pair thread");
     for (const shape of shapes) assert.deepEqual(shape, { like: 0, dislike: 0, mine: null }, member + ": the other side's reaction is hidden");
@@ -998,27 +1025,29 @@ test("wave 5.52: DM reaction counts drop the other side of a block pair, both wa
 // against the database row by row — and no other member's private store.
 test("wave 5.52: the data export carries only the caller's own rows in every section", async () => {
   const w = await seedWorld();
-  const one = (sql, ...args) => w.db.prepare(sql).get(...args);
-  const OWNED = {
-    posts: [(row) => row.id, "SELECT author_id AS owner FROM posts WHERE id = ?", "SELECT COUNT(*) AS n FROM posts WHERE author_id = ?"],
-    bookmarks: [(row) => row.postId, null, "SELECT COUNT(*) AS n FROM bookmarks WHERE user_id = ?"],
-    followedThreads: [(row) => row.postId, null, "SELECT COUNT(*) AS n FROM thread_subscriptions WHERE user_id = ?"],
-    blocks: [(row) => row.id, null, "SELECT COUNT(*) AS n FROM blocks WHERE blocker_id = ?"],
-    wallPosts: [(row) => row.id, "SELECT author_id AS owner FROM wall_posts WHERE id = ?", "SELECT COUNT(*) AS n FROM wall_posts WHERE author_id = ?"],
-    dmReactions: [(row) => row.messageId, null, "SELECT COUNT(*) AS n FROM dm_message_reactions WHERE user_id = ?"],
+  const one = (sql: string, ...args: SQLInputValue[]) => w.db.prepare(sql).get(...args);
+  const must = (sql: string, ...args: SQLInputValue[]) => one(sql, ...args) ?? assert.fail(sql);
+  type IdOf = ((row: Record<string, number>) => number) | null;
+  const OWNED: Record<string, [IdOf, string | null, string]> = {
+    posts: [(row) => row["id"] ?? 0, "SELECT author_id AS owner FROM posts WHERE id = ?", "SELECT COUNT(*) AS n FROM posts WHERE author_id = ?"],
+    bookmarks: [(row) => row["postId"] ?? 0, null, "SELECT COUNT(*) AS n FROM bookmarks WHERE user_id = ?"],
+    followedThreads: [(row) => row["postId"] ?? 0, null, "SELECT COUNT(*) AS n FROM thread_subscriptions WHERE user_id = ?"],
+    blocks: [(row) => row["id"] ?? 0, null, "SELECT COUNT(*) AS n FROM blocks WHERE blocker_id = ?"],
+    wallPosts: [(row) => row["id"] ?? 0, "SELECT author_id AS owner FROM wall_posts WHERE id = ?", "SELECT COUNT(*) AS n FROM wall_posts WHERE author_id = ?"],
+    dmReactions: [(row) => row["messageId"] ?? 0, null, "SELECT COUNT(*) AS n FROM dm_message_reactions WHERE user_id = ?"],
     privateNotes: [null, null, "SELECT COUNT(*) AS n FROM private_notes WHERE owner_id = ?"],
     savedSearches: [null, null, "SELECT COUNT(*) AS n FROM saved_searches WHERE owner_id = ?"],
-    threadSummaries: [(row) => row.postId, "SELECT updated_by AS owner FROM thread_summaries WHERE post_id = ?",
+    threadSummaries: [(row) => row["postId"] ?? 0, "SELECT updated_by AS owner FROM thread_summaries WHERE post_id = ?",
       "SELECT COUNT(*) AS n FROM thread_summaries WHERE updated_by = ?"],
   };
-  const KEYED = {
+  const KEYED: Record<string, string> = {
     bookmarks: "SELECT 1 AS hit FROM bookmarks WHERE user_id = ? AND post_id = ?",
     followedThreads: "SELECT 1 AS hit FROM thread_subscriptions WHERE user_id = ? AND post_id = ?",
     blocks: "SELECT 1 AS hit FROM blocks WHERE blocker_id = ? AND blocked_id = ?",
     dmReactions: "SELECT 1 AS hit FROM dm_message_reactions WHERE user_id = ? AND message_id = ?",
   };
   let checked = 0;
-  for (const member of ["viewer", "alice", "zzblocker", "zzblocked", "outsider", "boss"]) {
+  for (const member of ["viewer", "alice", "zzblocker", "zzblocked", "outsider", "boss"] as const) {
     const userId = w.id[member];
     const text = await fetchText(w.env, "/api/me/export", { session: forgeSession(w.db, userId) });
     const data = JSON.parse(text);
@@ -1026,16 +1055,16 @@ test("wave 5.52: the data export carries only the caller's own rows in every sec
     for (const [section, [idOf, ownerSql, countSql]] of Object.entries(OWNED)) {
       const rows = data[section];
       assert.ok(Array.isArray(rows), member + " " + section);
-      assert.equal(rows.length, Number(one(countSql, userId).n), member + " " + section + " row count is the caller's own");
+      assert.equal(rows.length, Number(must(countSql, userId).n), member + " " + section + " row count is the caller's own");
       for (const row of rows) {
-        if (ownerSql) assert.equal(Number(one(ownerSql, idOf(row)).owner), userId, member + " " + section + " " + idOf(row));
-        if (KEYED[section]) assert.ok(one(KEYED[section], userId, idOf(row)), member + " " + section + " " + idOf(row));
+        if (ownerSql) assert.equal(Number(must(ownerSql, (idOf?.(row) ?? null)).owner), userId, member + " " + section + " " + (idOf?.(row) ?? null));
+        if (KEYED[section]) assert.ok(one(KEYED[section], userId, (idOf?.(row) ?? null)), member + " " + section + " " + (idOf?.(row) ?? null));
         checked++;
       }
     }
     for (const message of data.directMessages) {
       const table = message.kind === "direct" ? "dm_messages" : "dm_group_messages";
-      assert.equal(Number(one("SELECT user_id FROM " + table + " WHERE id = ?", message.id).user_id), userId, member + " dm " + message.id);
+      assert.equal(Number(must("SELECT user_id FROM " + table + " WHERE id = ?", message.id).user_id), userId, member + " dm " + message.id);
       checked++;
     }
     assertClean(text, [...ownerOnlyNeedles(member), "STAFFNOTETXT", "STAFFONLYTXT", "STALESTATUSTXT"], member + " export");
@@ -1047,10 +1076,10 @@ test("wave 5.52: the data export carries only the caller's own rows in every sec
 // (403) before anything is written; the claim reaches the desk only.
 test("wave 5.52: v5.43 – v5.51 staff writes refuse guests and members and write nothing", async () => {
   const w = await seedWorld();
-  const reportId = Number(w.db.prepare("SELECT id FROM reports LIMIT 1").get().id);
-  const tagId = Number(w.db.prepare("SELECT id FROM forum_tags LIMIT 1").get().id);
-  const noteId = Number(w.db.prepare("SELECT id FROM member_notes WHERE member_id = ? LIMIT 1").get(w.id.viewer).id);
-  const writes = [
+  const reportId = Number(w.db.prepare("SELECT id FROM reports LIMIT 1").get()?.id);
+  const tagId = Number(w.db.prepare("SELECT id FROM forum_tags LIMIT 1").get()?.id);
+  const noteId = Number(w.db.prepare("SELECT id FROM member_notes WHERE member_id = ? LIMIT 1").get(w.id.viewer)?.id);
+  const writes: [string, string, unknown][] = [
     ["POST", "/api/admin/members/" + w.id.viewer + "/notes", { body: "zzsweep note" }],
     ["DELETE", "/api/admin/members/" + w.id.viewer + "/notes/" + noteId, undefined],
     ["POST", "/api/admin/reports/" + reportId + "/claim", undefined],
@@ -1063,14 +1092,14 @@ test("wave 5.52: v5.43 – v5.51 staff writes refuse guests and members and writ
     ["DELETE", "/api/admin/tags/" + tagId, undefined],
   ];
   const snapshot = () => ["member_notes", "report_claims", "thread_slowmode", "thread_locks", "forum_tags", "thread_tags"]
-    .map((table) => Number(w.db.prepare("SELECT COUNT(*) AS n FROM " + table).get().n)).join(",");
+    .map((table) => Number(w.db.prepare("SELECT COUNT(*) AS n FROM " + table).get()?.n)).join(",");
   const before = snapshot();
   let refused = 0;
   // A guest has no CSRF token, so requireCsrf answers 403 before the 401.
   for (const [label, session, statuses] of [["guest", undefined, [401, 403]], ["viewer", forgeSession(w.db, w.id.viewer), [403]],
-    ["zzblocker", forgeSession(w.db, w.id.zzblocker), [403]]]) {
+    ["zzblocker", forgeSession(w.db, w.id.zzblocker), [403]]] as [string, ForgedSession | undefined, number[]][]) {
     for (const [method, path, body] of writes) {
-      const res = await call(w.env, path, { method, session, body });
+      const res = await call(w.env, path, { method, body, ...(session ? { session } : {}) });
       assert.ok(statuses.includes(res.status), label + " " + method + " " + path + " -> " + res.status);
       assertClean(await res.text(), [...ALWAYS_FORBIDDEN, "boss"], label + " " + method + " " + path);
       refused++;
@@ -1087,10 +1116,10 @@ test("wave 5.52: v5.43 – v5.51 staff writes refuse guests and members and writ
 test("wave 5.52: the tag listing is a public face for staff — hidden and banned stay off", async () => {
   const w = await seedWorld();
   const deputy = await seedUser(w.db, { username: "deputy", role: "moderator" });
-  for (const [label, session] of [["owner boss", forgeSession(w.db, w.id.boss)], ["admin deputy", forgeSession(w.db, deputy)]]) {
+  for (const [label, session] of [["owner boss", forgeSession(w.db, w.id.boss)], ["admin deputy", forgeSession(w.db, deputy)]] as [string, ForgedSession][]) {
     const listing = await fetchText(w.env, "/api/tags/sweep/posts", { session });
     assertClean(listing, ["HIDDENROOTTXT", "UNDERHIDDENTXT", "BANNEDTXT", "STAFFONLYTXT", "STAFFNOTETXT"], label + " listing");
-    const ids = JSON.parse(listing).threads.map((row) => row.id);
+    const ids = (JSON.parse(listing) as Page).threads.map((row) => row.id);
     assert.ok(ids.includes(w.blockerRoot) && ids.includes(w.blockedRoot), label + ": staff skip only the block filter");
     assertClean(await fetchText(w.env, "/tag/sweep", { session }), ["HIDDENROOTTXT", "BANNEDTXT", "STAFFONLYTXT"], label + " head");
   }
@@ -1107,20 +1136,21 @@ test("wave 5.52: the tag listing is a public face for staff — hidden and banne
 const navAccount = new FakeNode("nav");
 const navBar = new FakeNode("nav");
 const navBase = makeFakeDocument();
-globalThis.speechSynthesis ??= { speak() {}, cancel() {}, getVoices: () => [] };
-globalThis.SpeechSynthesisUtterance ??= function Utterance() {};
-globalThis.document ??= {
+const setDefault = (key: string, value: unknown) => { if (Reflect.get(globalThis, key) == null) Reflect.set(globalThis, key, value); };
+setDefault("speechSynthesis", { speak() {}, cancel() {}, getVoices: () => [] });
+setDefault("SpeechSynthesisUtterance", function Utterance() {});
+setDefault("document", {
   ...navBase,
   title: "Wempo's Forum",
-  querySelector: (selector) => {
+  querySelector: (selector: string) => {
     if (selector === "#account-actions") return navAccount;
     if (selector === ".mobile-bar") return navBar;
     return new FakeNode("div");
   },
   querySelectorAll: () => [],
-};
-globalThis.location ??= { origin: "https://wempos-forum.com", pathname: "/", search: "" };
-globalThis.window ??= { location: globalThis.location };
+});
+setDefault("location", { origin: "https://wempos-forum.com", pathname: "/", search: "" });
+setDefault("window", { location: Reflect.get(globalThis, "location") });
 const { createPostCard } = await import("#client/render.js");
 const { organizeThreadActions } = await import("#client/thread-actions.js");
 const { navItemsFor, navRoleOf } = await import("#client/nav-items.js");
@@ -1130,34 +1160,34 @@ const { SETTINGS_GROUPS, createSettingsSignIn } = await import("#client/settings
 const CLIENT_STAFF_ACTIONS = Object.freeze([
   "thread-pin", "thread-unpin", "thread-lock", "thread-unlock", "suggestion-status",
 ]);
-const clientStaffNodes = (root) =>
-  Array.from(root.querySelectorAll("button")).filter((node) => CLIENT_STAFF_ACTIONS.includes(node.dataset?.action));
+const clientStaffNodes = (root: FakeNode) =>
+  Array.from(root.querySelectorAll("button")).filter((node) => CLIENT_STAFF_ACTIONS.includes(node.dataset?.action ?? ""));
 const navHrefs = () => [navAccount, navBar].flatMap((root) =>
   Array.from(root.querySelectorAll("a")).map((node) => node.getAttribute?.("href") ?? node.href));
 const navActions = () => [navAccount, navBar].flatMap((root) =>
   Array.from(root.querySelectorAll("button")).map((node) => node.dataset?.action).filter(Boolean));
-const nodeText = (node) => (node.childNodes ? Array.from(node.childNodes).map(nodeText).join(" ") : String(node.textContent ?? ""));
+const nodeText = (node: FakeNode): string => (node.childNodes ? Array.from(node.childNodes, (child) => nodeText(asFake(child))).join(" ") : String(node.textContent ?? ""));
 
 test("wave 5.62 sweep: thread menus, header + phone bar and the settings hub give staff items to staff only", async () => {
   const w = await seedWorld();
   const deputy = await seedUser(w.db, { username: "deputy", role: "moderator" });
   const viewers = [["guest", null, false], ["viewer", w.id.viewer, false], ["zzblocker", w.id.zzblocker, false],
-    ["zzblocked", w.id.zzblocked, false], ["admin deputy", deputy, true], ["owner boss", w.id.boss, true]];
+    ["zzblocked", w.id.zzblocked, false], ["admin deputy", deputy, true], ["owner boss", w.id.boss, true]] as [string, number | null, boolean][];
   // A public Suggestions root too, so staff also get the status controls.
   const suggestion = seedPost(w.db, { authorId: w.id.alice, body: "zzsweep VISIBLEOKTXT suggestion", board: "suggestions" });
   const roots = [w.publicRoot, suggestion];
   let swept = 0;
   for (const [label, userId, isStaff] of viewers) {
     const session = userId ? forgeSession(w.db, userId) : undefined;
-    const sessionUser = JSON.parse(await fetchText(w.env, "/api/session", { session })).user;
+    const sessionUser = (await fetchJson(w.env, "/api/session", { session })).user;
     assert.equal(Boolean(sessionUser), Boolean(userId), label + " session");
     const member = SIDE_FORBIDDEN[label] ? label : (label === "viewer" ? "viewer" : null);
     const forbidden = [...ALWAYS_FORBIDDEN, ...(SIDE_FORBIDDEN[label] || []), ...ownerOnlyNeedles(member), "STAFFONLYTXT lock reason"];
     for (const rootId of roots) {
-      const post = JSON.parse(await fetchText(w.env, "/api/posts/" + rootId, { session }));
+      const post = (await fetchJson(w.env, "/api/posts/" + rootId, { session }));
       const doc = makeFakeDocument();
-      const card = createPostCard(post, doc, sessionUser);
-      organizeThreadActions(doc, card, { postId: post.id });
+      const card = asFake(createPostCard(post as never, doc, sessionUser as never));
+      organizeThreadActions(doc, toDom(card), { postId: post.id });
       const staffMenu = card.querySelector(".thread-staff");
       if (isStaff) {
         assert.ok(staffMenu, label + " " + rootId + ": the Staff menu");
@@ -1170,7 +1200,7 @@ test("wave 5.62 sweep: thread menus, header + phone bar and the settings hub giv
       swept++;
     }
     // Header and phone bar from the one list: the desk is staff-only on both.
-    const role = navRoleOf(sessionUser);
+    const role = navRoleOf(sessionUser as never);
     for (const surface of ["header", "mobile"]) {
       const ids = navItemsFor(role, surface).map((entry) => entry.id);
       assert.equal(ids.includes("desk"), isStaff, label + " " + surface + " desk entry");
@@ -1192,7 +1222,7 @@ test("wave 5.62 sweep: thread menus, header + phone bar and the settings hub giv
   // Back to a guest and to a member after the owner: nothing staff survives.
   renderAccountNavigation(null, 0);
   assert.ok(!navHrefs().includes("/admin") && !navActions().includes("logout"), "owner -> guest");
-  renderAccountNavigation(JSON.parse(await fetchText(w.env, "/api/session", { session: forgeSession(w.db, w.id.viewer) })).user, 0);
+  renderAccountNavigation((await fetchJson(w.env, "/api/session", { session: forgeSession(w.db, w.id.viewer) })).user, 0);
   assert.ok(!navHrefs().includes("/admin"), "guest -> member");
   // Settings hub: the guest view is a sign-in prompt with no panel; the
   // member hub's groups hold the viewer's own panels only (no desk, staff

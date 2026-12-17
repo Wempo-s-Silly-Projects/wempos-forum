@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // v5.46.0 F1: mute a thread (migration 0071). PUT/DELETE /api/posts/:id/mute
 // on a ROOT the member can see; every notification fan-out that originates in
 // a muted thread skips that member inside its own INSERT…SELECT (no extra
@@ -26,31 +25,38 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import type { DatabaseSync, SQLInputValue } from "node:sqlite";
 import { makeEnv, makeLimiters } from "./helpers/d1.ts";
 import { ORIGIN, call, forgeSession, now, seedPost, seedUser, sha256 } from "./helpers/seed.ts";
 import { D1_MAX_BOUND_PARAMS } from "../constants.ts";
 import { fanOutStatements, mutedThreadSql } from "../api/notifications.ts";
 import { followerFanOutStatements, followThreadLabel } from "../api/follows.ts";
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const MIGRATION = "migrations/0071_thread_mutes.sql";
 const TOKEN = "agent-token-for-thread-mute-tests-0123456789AB";
 
-async function world(overrides = {}) {
+type Body = { viewerMuted?: boolean; result: { isError: boolean } };
+const json = async (res: Response) => (await res.json()) as Body;
+const NAMES = ["alice", "bob", "carol", "dave", "bot"] as const;
+type Name = (typeof NAMES)[number] | "boss";
+
+async function world(overrides: Record<string, unknown> = {}) {
   const env = makeEnv({ AGENT_TOKENS: JSON.stringify({ [sha256(TOKEN)]: "bot" }), ...overrides });
   const db = env.__sqlite;
-  const id = {};
-  for (const name of ["alice", "bob", "carol", "dave", "bot"]) id[name] = await seedUser(db, { username: name });
+  const id = {} as Record<Name, number>;
+  for (const name of NAMES) id[name] = await seedUser(db, { username: name });
   id.boss = await seedUser(db, { username: "boss", role: "admin" });
-  const session = (name) => forgeSession(db, id[name]);
+  const session = (name: Name) => forgeSession(db, id[name]);
   return { env, db, id, session };
 }
-const count = (db, sql, ...args) => db.prepare("SELECT COUNT(*) AS n FROM " + sql).get(...args).n;
-const rowsFor = (w, userId) => count(w.db, "notifications WHERE user_id = ?", userId);
-const mutePath = (postId) => "/api/posts/" + postId + "/mute";
-const mute = (w, name, postId) => call(w.env, mutePath(postId), { method: "PUT", session: w.session(name) });
-const unmute = (w, name, postId) => call(w.env, mutePath(postId), { method: "DELETE", session: w.session(name) });
-const reply = (w, name, postId, body) =>
+type World = Awaited<ReturnType<typeof world>>;
+const count = (db: DatabaseSync, sql: string, ...args: SQLInputValue[]) => Number(db.prepare("SELECT COUNT(*) AS n FROM " + sql).get(...args)?.n);
+const rowsFor = (w: World, userId: number) => count(w.db, "notifications WHERE user_id = ?", userId);
+const mutePath = (postId: number) => "/api/posts/" + postId + "/mute";
+const mute = (w: World, name: Name, postId: number) => call(w.env, mutePath(postId), { method: "PUT", session: w.session(name) });
+const unmute = (w: World, name: Name, postId: number) => call(w.env, mutePath(postId), { method: "DELETE", session: w.session(name) });
+const reply = (w: World, name: Name, postId: number, body: string) =>
   call(w.env, "/api/posts/" + postId + "/replies", { method: "POST", body: { body }, session: w.session(name) });
 
 // ---- migration ---------------------------------------------------------------
@@ -76,7 +82,7 @@ test("cascade: deleting the account or the thread takes the mute rows with it", 
   w.db.exec("CREATE TABLE IF NOT EXISTS gc_messages (id INTEGER PRIMARY KEY); CREATE TABLE IF NOT EXISTS gc_channels (id INTEGER PRIMARY KEY)");
   const keep = seedPost(w.db, { authorId: w.id.bob, body: "bob keeps this" });
   const doomed = seedPost(w.db, { authorId: w.id.bob, body: "bob deletes this" });
-  for (const name of ["alice", "carol"]) {
+  for (const name of ["alice", "carol"] as const) {
     assert.equal((await mute(w, name, keep)).status, 200);
     assert.equal((await mute(w, name, doomed)).status, 200);
   }
@@ -131,7 +137,7 @@ test("roots only (reply 400); invisible thread 404 (missing, hidden, banned auth
   const carolRoot = seedPost(w.db, { authorId: w.id.carol, body: "carol" });
   w.db.prepare("INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?)").run(w.id.carol, w.id.alice, now());
   assert.equal((await mute(w, "alice", carolRoot)).status, 404, "the blockee cannot reach the blocker's thread");
-  assert.equal((await mute(w, "alice", "abc")).status, 404);
+  assert.equal((await mute(w, "alice", "abc" as unknown as number)).status, 404);
   assert.equal(count(w.db, "thread_mutes"), 0);
 });
 
@@ -141,23 +147,23 @@ test("PUT is idempotent, DELETE clears; the thread payload carries viewerMuted f
   const child = seedPost(w.db, { authorId: w.id.carol, body: "child", parentId: root });
   const first = await mute(w, "alice", root);
   assert.equal(first.status, 200);
-  assert.deepEqual(await first.json(), { ok: true, muted: true });
+  assert.deepEqual(await json(first), { ok: true, muted: true });
   assert.equal((await mute(w, "alice", root)).status, 200);
   assert.equal(count(w.db, "thread_mutes WHERE user_id = ? AND post_id = ?", w.id.alice, root), 1);
-  const seen = await (await call(w.env, "/api/posts/" + root, { session: w.session("alice") })).json();
+  const seen = await json(await call(w.env, "/api/posts/" + root, { session: w.session("alice") }));
   assert.equal(seen.viewerMuted, true);
-  const other = await (await call(w.env, "/api/posts/" + root, { session: w.session("carol") })).json();
+  const other = await json(await call(w.env, "/api/posts/" + root, { session: w.session("carol") }));
   assert.equal(other.viewerMuted, false, "another member's payload reads their own state");
-  const guest = await (await call(w.env, "/api/posts/" + root)).json();
+  const guest = await json(await call(w.env, "/api/posts/" + root));
   assert.equal(Object.hasOwn(guest, "viewerMuted"), false, "guests get no field");
-  const replyDetail = await (await call(w.env, "/api/posts/" + child, { session: w.session("alice") })).json();
+  const replyDetail = await json(await call(w.env, "/api/posts/" + child, { session: w.session("alice") }));
   assert.equal(Object.hasOwn(replyDetail, "viewerMuted"), false, "replies carry no mute state");
   const off = await unmute(w, "alice", root);
   assert.equal(off.status, 200);
-  assert.deepEqual(await off.json(), { ok: true, muted: false });
+  assert.deepEqual(await json(off), { ok: true, muted: false });
   assert.equal((await unmute(w, "alice", root)).status, 200);
   assert.equal(count(w.db, "thread_mutes"), 0);
-  const after = await (await call(w.env, "/api/posts/" + root, { session: w.session("alice") })).json();
+  const after = await json(await call(w.env, "/api/posts/" + root, { session: w.session("alice") }));
   assert.equal(after.viewerMuted, false);
 });
 
@@ -189,7 +195,7 @@ test("web reply: a sub-reply to a muted member's level-1 reply resolves to the r
 test("subscription: a muted subscriber is skipped, the others still notified; unmute restores", async () => {
   const w = await world();
   const root = seedPost(w.db, { authorId: w.id.alice, body: "root" });
-  for (const name of ["carol", "dave"]) {
+  for (const name of ["carol", "dave"] as const) {
     assert.ok((await call(w.env, "/api/posts/" + root + "/subscribe", { method: "POST", session: w.session(name) })).status < 300);
   }
   await mute(w, "carol", root);
@@ -223,16 +229,16 @@ test("MCP reply tool: reply, mention and subscription rows all honour the mute",
   const w = await world();
   const root = seedPost(w.db, { authorId: w.id.alice, body: "root" });
   await call(w.env, "/api/posts/" + root + "/subscribe", { method: "POST", session: w.session("dave") });
-  for (const name of ["alice", "carol", "dave"]) await mute(w, name, root);
-  const tool = (body) => call(w.env, "/mcp", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + TOKEN },
+  for (const name of ["alice", "carol", "dave"] as const) await mute(w, name, root);
+  const tool = (body: string) => call(w.env, "/mcp", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + TOKEN },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "reply", arguments: { post_id: root, body } } }) });
   const res = await tool("agent says hi @carol");
   assert.equal(res.status, 200);
-  assert.equal((await res.json()).result.isError, false);
-  for (const name of ["alice", "carol", "dave"]) assert.equal(rowsFor(w, w.id[name]), 0, name);
-  for (const name of ["alice", "carol", "dave"]) await unmute(w, name, root);
+  assert.equal((await json(res)).result.isError, false);
+  for (const name of ["alice", "carol", "dave"] as const) assert.equal(rowsFor(w, w.id[name]), 0, name);
+  for (const name of ["alice", "carol", "dave"] as const) await unmute(w, name, root);
   await tool("again @carol");
-  for (const name of ["alice", "carol", "dave"]) assert.equal(rowsFor(w, w.id[name]), 1, name);
+  for (const name of ["alice", "carol", "dave"] as const) assert.equal(rowsFor(w, w.id[name]), 1, name);
 });
 
 test("post-create paths: mention and follow_thread fan-outs skip a member who muted that root", async () => {
@@ -241,14 +247,14 @@ test("post-create paths: mention and follow_thread fan-outs skip a member who mu
   w.db.prepare("INSERT INTO thread_mutes (user_id, post_id, created_at) VALUES (?, ?, ?)").run(w.id.carol, root, now());
   w.db.prepare("INSERT INTO thread_mutes (user_id, post_id, created_at) VALUES (?, ?, ?)").run(w.id.bob, root, now());
   // bot follows but was not mentioned (a mention row would dedupe its follow row).
-  for (const name of ["bob", "bot"]) {
+  for (const name of ["bob", "bot"] as const) {
     w.db.prepare("INSERT INTO user_follows (follower_id, followee_id, created_at) VALUES (?, ?, ?)").run(w.id[name], w.id.alice, now());
   }
   const db = w.env.FORUM_DB;
-  await db.batch(fanOutStatements(db, [w.id.carol, w.id.dave], { targetPostId: root, replyId: root, now: now(), label: "You were mentioned by alice", kind: "mention" }));
+  await db.batch(fanOutStatements(db, [w.id.carol, w.id.dave], { targetPostId: root, replyId: root, now: now(), label: "You were mentioned by alice", kind: "mention" }) as never);
   assert.equal(rowsFor(w, w.id.carol), 0, "root mention skipped");
   assert.equal(rowsFor(w, w.id.dave), 1);
-  await db.batch(followerFanOutStatements(db, { authorId: w.id.alice, postId: root, username: "alice", now: now() }));
+  await db.batch(followerFanOutStatements(db, { authorId: w.id.alice, postId: root, username: "alice", now: now() }) as never);
   assert.equal(count(w.db, "notifications WHERE label = ? AND user_id = ?", followThreadLabel("alice"), w.id.bob), 0);
   assert.equal(count(w.db, "notifications WHERE label = ? AND user_id = ?", followThreadLabel("alice"), w.id.bot), 1);
 });
@@ -269,16 +275,16 @@ test("the predicate binds nothing and every fan-out statement covers it, under D
   assert.match(read("api/follows.ts"), /FANOUT_INSERT_SQL =[\s\S]{0,700}mutedThreadSql\("e\.follower_id", "p\.id"\)/);
   const w = await world();
   const root = seedPost(w.db, { authorId: w.id.alice, body: "root" });
-  for (const name of ["carol", "dave"]) await call(w.env, "/api/posts/" + root + "/subscribe", { method: "POST", session: w.session(name) });
+  for (const name of ["carol", "dave"] as const) await call(w.env, "/api/posts/" + root + "/subscribe", { method: "POST", session: w.session(name) });
   await mute(w, "carol", root);
   const realPrepare = w.env.FORUM_DB.prepare.bind(w.env.FORUM_DB);
   let maxBinds = 0;
-  const muteReads = [];
-  w.env.FORUM_DB.prepare = (sql) => {
+  const muteReads: string[] = [];
+  w.env.FORUM_DB.prepare = (sql: string) => {
     const statement = realPrepare(sql);
     if (/thread_mutes/.test(sql) && !/^\s*INSERT INTO notifications/i.test(sql)) muteReads.push(sql);
     const realBind = statement.bind.bind(statement);
-    statement.bind = (...values) => { maxBinds = Math.max(maxBinds, values.length); return realBind(...values); };
+    statement.bind = (...values: unknown[]) => { maxBinds = Math.max(maxBinds, values.length); return realBind(...values); };
     return statement;
   };
   assert.equal((await reply(w, "bob", root, "hi @dave")).status, 201);

@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 5.36 client: search filter chips (?since=&sort= in the URL), recent
 // searches (localStorage only, account-scoped, cap 8, dedupe, clear, wiped
 // on sign-out), and the in-conversation search box (results by textContent,
@@ -26,7 +25,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { FakeNode, findByClass, makeFakeDocument } from "./helpers/fake-dom.ts";
+import { asFake, FakeNode, findByClass, makeFakeDocument } from "./helpers/fake-dom.ts";
 import { routeForPath } from "#client/router.js";
 import {
   SEARCH_SINCE, SEARCH_SORTS, createSearchFilters, searchApiPath, searchPagePath,
@@ -39,21 +38,25 @@ import {
   CHAT_JUMP_MAX_PAGES, buildChatSearch, chatSearchPath, jumpToMessage,
 } from "#client/chat-search.js";
 
-const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+const need = <T>(value: T | null | undefined, what = "value"): T => value ?? assert.fail(what);
+const byClass = (root: unknown, name: string) => need(findByClass(asFake(root), name), name);
+const read = (path: string) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const NEW_KEYS = ["search.sinceLabel", "search.sinceAny", "search.sinceWeek", "search.sinceMonth", "search.sinceYear",
   "search.sortLabel", "search.sortRelevant", "search.sortNew", "search.recentTitle", "search.recentClear",
   "chat.searchLabel", "chat.searchPlaceholder", "chat.searchNoMatches"];
 
-function memoryStorage(seed = {}) {
+// Only the Storage members the client touches; cast for the client's Storage parameters.
+function memoryStorage(seed: Record<string, string> = {}) {
   const map = new Map(Object.entries(seed));
-  return {
+  const storage = {
     get length() { return map.size; },
-    key: (index) => [...map.keys()][index] ?? null,
-    getItem: (key) => (map.has(key) ? map.get(key) : null),
-    setItem: (key, value) => { map.set(key, String(value)); },
-    removeItem: (key) => { map.delete(key); },
+    key: (index: number) => [...map.keys()][index] ?? null,
+    getItem: (key: string) => (map.has(key) ? map.get(key) : null),
+    setItem: (key: string, value: unknown) => { map.set(key, String(value)); },
+    removeItem: (key: string) => { map.delete(key); },
     map,
   };
+  return storage as unknown as Storage & { map: Map<string, string> };
 }
 
 const brokenStorage = () => ({
@@ -62,7 +65,7 @@ const brokenStorage = () => ({
   getItem() { throw new Error("SecurityError"); },
   setItem() { throw new Error("QuotaExceededError"); },
   removeItem() { throw new Error("SecurityError"); },
-});
+}) as unknown as Storage;
 
 // ---- F1: filters -----------------------------------------------------------
 
@@ -93,7 +96,9 @@ test("the filter chips are app-link anchors keeping the query and the other filt
   const groups = [...nav.children];
   assert.equal(groups.length, 2);
   for (const group of groups) assert.ok(group.getAttribute("aria-label"));
-  const [since, sort] = groups.map((group) => [...group.children]);
+  const chipGroups = groups.map((group) => [...group.children]);
+  const since = need(chipGroups[0], "since chips");
+  const sort = need(chipGroups[1], "sort chips");
   assert.deepEqual(since.map((chip) => chip.href),
     ["/?q=cats", "/?q=cats&since=week", "/?q=cats&since=month", "/?q=cats&since=year"]);
   assert.deepEqual(sort.map((chip) => chip.href), ["/?q=cats&since=week", "/?q=cats&since=week&sort=new"]);
@@ -156,22 +161,22 @@ test("recent searches: clear one account, wipe all on sign-out, silent on broken
 test("recent searches are registered in the sign-out wipe and the site search remembers locally", () => {
   const nav = read("public/js/routes/account-nav.js");
   assert.match(nav, /import \{ clearAllRecentSearches \} from "\.\.\/recent-searches\.js";/);
-  const wipe = nav.match(/function wipeAccountLocalData\(\)\s*\{([\s\S]*?)\n\}/)[1];
+  const wipe = String(nav.match(/function wipeAccountLocalData\(\)\s*\{([\s\S]*?)\n\}/)?.[1]);
   assert.match(wipe, /clearAllRecentSearches\(\)/);
   assert.match(read("public/js/routes/pages.js"), /rememberSearch\(/);
   assert.doesNotMatch(read("public/js/recent-searches.js"), /api\(|fetch\(|sessionStorage/);
 });
 
-function searchBox(accountId, storage) {
+function searchBox(accountId: number | null, storage: Storage | null) {
   const document = makeFakeDocument();
   const form = new FakeNode("form");
   const input = new FakeNode("input");
   form.append(input);
   const wrap = new FakeNode("search");
   wrap.append(form);
-  const navigated = [];
+  const navigated: string[] = [];
   const panel = attachRecentSearches(document, input, {
-    storage, getAccountId: () => accountId, navigate: (path) => navigated.push(path),
+    storage, getAccountId: () => accountId, navigate: (path: string) => navigated.push(path),
   });
   return { document, input, panel, navigated, wrap };
 }
@@ -192,7 +197,7 @@ test("chips show on focus when the box is empty; a chip searches again; Clear em
   input.value = "";
   input.dispatch("input", {});
   assert.equal(panel.hidden, false);
-  chips[0].dispatch("click", { preventDefault() {} });
+  chips[0]?.dispatch("click", { preventDefault() {} });
   assert.deepEqual(navigated, ["/?q=dogs+%26+co"]);
   assert.equal(readRecentSearches(storage, 4)[0], "dogs & co");
   input.dispatch("focus", {});
@@ -219,54 +224,60 @@ test("chatSearchPath builds the per-conversation route with the URL API", () => 
   assert.equal(chatSearchPath({ kind: "group", id: 9 }, "a&b"), "/api/dm/groups/9/search?q=a%26b");
 });
 
+// Fails loudly if the box has no runSearch (an optional call would pass silently).
+const runSearch = async (box: { runSearch?: () => Promise<void> }) => {
+  assert.ok(box.runSearch, "runSearch");
+  await box.runSearch();
+};
+
 test("the chat search box queries at 2+ chars, paints results by textContent, and jumps on click", async () => {
   const document = makeFakeDocument();
-  const calls = [];
-  const jumps = [];
-  const apiFn = async (path) => {
+  const calls: string[] = [];
+  const jumps: number[] = [];
+  const apiFn = async (path: string) => {
     calls.push(path);
     return { results: [{ id: 41, authorUsername: "bob", createdAt: "2026-11-20T10:00:00.000Z",
       maskedExcerpt: "<img src=x onerror=alert(1)> NEEDLE here" }] };
   };
-  const box = buildChatSearch(document, { conversation: { kind: "group", id: 3 }, apiFn, onJump: (id) => jumps.push(id) });
-  const input = findByClass(box, "chat-widget-search-input");
+  const box = buildChatSearch(document, { conversation: { kind: "group", id: 3 }, apiFn, onJump: (id: number) => jumps.push(id) });
+  const input = byClass(box, "chat-widget-search-input");
   assert.ok(input.getAttribute("aria-label"));
   input.value = "n";
-  await box.runSearch();
+  await runSearch(box);
   assert.deepEqual(calls, [], "one character never queries");
   input.value = "needle";
-  await box.runSearch();
+  await runSearch(box);
   assert.deepEqual(calls, ["/api/dm/groups/3/search?q=needle"]);
-  const results = findByClass(box, "chat-widget-search-results");
-  const hit = findByClass(results, "chat-widget-search-hit");
+  const results = byClass(box, "chat-widget-search-results");
+  const hit = byClass(results, "chat-widget-search-hit");
   assert.ok(hit.textContent.includes("bob"));
   assert.ok(hit.textContent.includes("<img src=x onerror=alert(1)>"), "user text is text, never markup");
   assert.ok(findByClass(hit, "search-hit"), "the match is highlighted");
   hit.dispatch("click", { preventDefault() {} });
   assert.deepEqual(jumps, [41]);
   input.value = "";
-  await box.runSearch();
+  await runSearch(box);
   assert.equal(results.children.length, 0, "clearing the box clears the results");
 });
 
 test("the chat search box says so when nothing matches and stays quiet on errors", async () => {
   const document = makeFakeDocument();
   const empty = buildChatSearch(document, { conversation: { id: 1 }, apiFn: async () => ({ results: [] }), onJump() {} });
-  findByClass(empty, "chat-widget-search-input").value = "zz";
-  await empty.runSearch();
-  assert.ok(findByClass(empty, "chat-widget-search-empty"));
+  byClass(empty, "chat-widget-search-input").value = "zz";
+  await runSearch(empty);
+  assert.ok(findByClass(asFake(empty), "chat-widget-search-empty"));
   const failing = buildChatSearch(document, { conversation: { id: 1 }, apiFn: async () => { throw new Error("x"); }, onJump() {} });
-  findByClass(failing, "chat-widget-search-input").value = "zz";
-  await assert.doesNotReject(failing.runSearch());
+  byClass(failing, "chat-widget-search-input").value = "zz";
+  await assert.doesNotReject(runSearch(failing));
 });
 
-function messageList(ids) {
+function messageList(ids: number[]) {
   const scroll = new FakeNode("div");
   for (const id of ids) {
     const bubble = new FakeNode("div");
     bubble.className = "chat-widget-message";
     bubble.setAttribute("data-message-id", String(id));
-    bubble.scrollIntoView = (options) => { bubble.scrolled = options; };
+    bubble.scrollIntoView = (options: unknown) => { bubble.scrolled = options; };
     scroll.append(bubble);
   }
   return scroll;
@@ -275,7 +286,7 @@ function messageList(ids) {
 test("jumpToMessage highlights a loaded message, else pages older until it loads (bounded)", async () => {
   let scroll = messageList([10, 11, 12]);
   assert.equal(await jumpToMessage(11, { getScroll: () => scroll, loadOlder: async () => false }), true);
-  const target = [...scroll.children][1];
+  const target = need([...scroll.children][1], "message 11");
   assert.ok(target.classList.contains("chat-widget-message-hit"));
   assert.ok(target.scrolled);
   let pages = 0;

@@ -18,14 +18,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // v5.31.0 — SEO + share previews: per-page <title>, description, canonical,
 // Open Graph + Twitter tags, JSON-LD data blocks and noindex, all rendered by
 // the worker on the HTML shell under the visibility law.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { makeAssets, makeEnv } from "./helpers/d1.ts";
+import { makeAssets, makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { call, forgeSession, now, seedBan, seedPost, seedUser } from "./helpers/seed.ts";
 
 const SITE = "https://forum.example";
@@ -33,37 +32,39 @@ const SHELL = readFileSync(new URL("../public/index.html", import.meta.url), "ut
 const shellAssets = () => makeAssets(() => new Response(SHELL, {
   status: 200, headers: { "Content-Type": "text/html; charset=utf-8" },
 }));
-const seoEnv = (overrides = {}) => makeEnv({ ASSETS: shellAssets(), SITE_ORIGIN: SITE, ...overrides });
+const seoEnv = (overrides: Record<string, unknown> = {}) => makeEnv({ ASSETS: shellAssets(), SITE_ORIGIN: SITE, ...overrides });
 
-const decode = (value) => value.replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
-const headOf = (html) => html.slice(0, html.indexOf("</head>"));
-function metas(html, attr) {
-  const found = {};
+const decode = (value: string) => value.replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+const headOf = (html: string) => html.slice(0, html.indexOf("</head>"));
+function metas(html: string, attr: string) {
+  const found: Record<string, string[]> = {};
   for (const [tag] of headOf(html).matchAll(/<meta\b[^>]*>/g)) {
     const key = tag.match(new RegExp(`\\b${attr}="([^"]*)"`));
     const content = tag.match(/\bcontent="([^"]*)"/);
-    if (key && content) (found[key[1]] ??= []).push(decode(content[1]));
+    if (key?.[1] !== undefined && content?.[1] !== undefined) (found[key[1]] ??= []).push(decode(content[1]));
   }
   return found;
 }
-function page(html) {
+function page(html: string) {
   const names = metas(html, "name");
   const props = metas(html, "property");
-  const titles = [...headOf(html).matchAll(/<title>([^<]*)<\/title>/g)].map((m) => decode(m[1]));
-  const canon = [...headOf(html).matchAll(/<link rel="canonical" href="([^"]*)">/g)].map((m) => decode(m[1]));
-  const ld = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
+  const titles = [...headOf(html).matchAll(/<title>([^<]*)<\/title>/g)].map((m) => decode(String(m[1])));
+  const canon = [...headOf(html).matchAll(/<link rel="canonical" href="([^"]*)">/g)].map((m) => decode(String(m[1])));
+  const ld = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(String(m[1])));
   return { names, props, titles, canon, ld, html };
 }
-async function fetchPage(env, path, options) {
+type CallOptions = Parameters<typeof call>[2];
+async function fetchPage(env: TestEnv, path: string, options?: CallOptions) {
   const response = await call(env, path, options);
   return { response, ...page(await response.text()) };
 }
-const one = (list, label) => {
+const one = (list: string[] | undefined, label: string) => {
   assert.ok(Array.isArray(list) && list.length === 1, `exactly one ${label}, got ${JSON.stringify(list)}`);
-  return list[0];
+  return String(list[0]);
 };
 
-async function seedThread(env, body, extra = {}) {
+type ThreadExtra = { username?: string; board?: string; visibility?: string };
+async function seedThread(env: TestEnv, body: string, extra: ThreadExtra = {}) {
   const authorId = await seedUser(env.__sqlite, { username: extra.username || "author1" });
   const postId = seedPost(env.__sqlite, {
     authorId, body, board: extra.board || "general", visibility: extra.visibility || "public",
@@ -72,7 +73,7 @@ async function seedThread(env, body, extra = {}) {
 }
 
 const GENERIC_TITLE = "Wempo's Forum: have fun and meet new people!";
-const GENERIC_DESCRIPTION = decode(SHELL.match(/<meta name="description" content="([^"]*)">/)[1]);
+const GENERIC_DESCRIPTION = decode(String(SHELL.match(/<meta name="description" content="([^"]*)">/)?.[1]));
 
 // ---- per-route head --------------------------------------------------------
 
@@ -86,11 +87,11 @@ test("home: one branded title, one description, canonical = og:url, site-wide JS
   assert.equal(one(p.props["og:type"], "og:type"), "website");
   assert.equal(one(p.props["og:site_name"], "og:site_name"), "Wempo's Forum");
   assert.equal(one(p.props["og:title"], "og:title"), p.titles[0]);
-  assert.equal(one(p.props["og:description"], "og:description"), p.names.description[0]);
+  assert.equal(one(p.props["og:description"], "og:description"), p.names.description?.[0]);
   assert.equal(one(p.props["og:image"], "og:image"), SITE + "/og-image.png");
   assert.equal(one(p.names["twitter:card"], "twitter:card"), "summary_large_image");
   assert.equal(one(p.names["twitter:title"], "twitter:title"), p.titles[0]);
-  assert.equal(one(p.names["twitter:description"], "twitter:description"), p.names.description[0]);
+  assert.equal(one(p.names["twitter:description"], "twitter:description"), p.names.description?.[0]);
   assert.equal(one(p.names["twitter:image"], "twitter:image"), SITE + "/og-image.png");
   assert.equal(p.names.robots, undefined, "home is indexable");
   const types = p.ld.map((block) => block["@type"]).sort();
@@ -106,7 +107,7 @@ test("saved branding names the site in title, og:site_name and JSON-LD", async (
     .run("Cat Club", "Purr & chat");
   const p = await fetchPage(env, "/");
   assert.equal(p.titles[0], "Cat Club: Purr & chat");
-  assert.equal(p.props["og:site_name"][0], "Cat Club");
+  assert.equal(p.props["og:site_name"]?.[0], "Cat Club");
   assert.equal(p.ld.find((block) => block["@type"] === "Organization").name, "Cat Club");
 });
 
@@ -114,9 +115,9 @@ test("category: board title + description, canonical on /c/<board> (also for /su
   const p = await fetchPage(seoEnv(), "/c/game-dev?view=new");
   // v5.96.0 B3: the board's display label and its own description.
   assert.equal(one(p.titles, "title"), "game dev stuff — Wempo's Forum");
-  assert.match(p.names.description[0], /^devlogs, works in progress/);
+  assert.match(String(p.names.description?.[0]), /^devlogs, works in progress/);
   assert.equal(p.canon[0], SITE + "/c/game-dev");
-  assert.equal(p.props["og:url"][0], p.canon[0]);
+  assert.equal(p.props["og:url"]?.[0], p.canon[0]);
   const s = await fetchPage(seoEnv(), "/suggestions");
   assert.equal(s.canon[0], SITE + "/c/suggestions");
 });
@@ -136,9 +137,9 @@ test("thread: title + masked excerpt of the root post, article type, DiscussionF
   assert.ok(!description.includes("secret ending"), "spoiler masked before the cut");
   assert.ok(description.length <= 151, `excerpt capped (${description.length})`);
   assert.equal(p.canon[0], `${SITE}/posts/${postId}`);
-  assert.equal(p.props["og:url"][0], p.canon[0]);
-  assert.equal(p.props["og:type"][0], "article");
-  assert.equal(p.props["og:description"][0], description);
+  assert.equal(p.props["og:url"]?.[0], p.canon[0]);
+  assert.equal(p.props["og:type"]?.[0], "article");
+  assert.equal(p.props["og:description"]?.[0], description);
   const posting = p.ld.find((block) => block["@type"] === "DiscussionForumPosting");
   assert.ok(posting, "DiscussionForumPosting block present");
   assert.equal(posting.url, `${SITE}/posts/${postId}`);
@@ -157,10 +158,10 @@ test("profile: username in title only when the profile is public", async () => {
   await seedUser(env.__sqlite, { username: "Kitty" });
   const p = await fetchPage(env, "/users/kitty");
   assert.equal(one(p.titles, "title"), "Kitty — Wempo's Forum");
-  assert.match(p.names.description[0], /Kitty/);
+  assert.match(String(p.names.description?.[0]), /Kitty/);
   assert.equal(p.canon[0], SITE + "/users/Kitty");
-  assert.equal(p.props["og:type"][0], "profile");
-  assert.equal(p.props["og:url"][0], p.canon[0]);
+  assert.equal(p.props["og:type"]?.[0], "profile");
+  assert.equal(p.props["og:url"]?.[0], p.canon[0]);
 });
 
 test("unknown route: 404 status, noindex, generic not-found title, no canonical", async () => {
@@ -176,7 +177,7 @@ test("unknown route: 404 status, noindex, generic not-found title, no canonical"
 
 const LEAK = "TOPSECRETLEAKWORD";
 
-async function assertGenericThread(env, postId, options) {
+async function assertGenericThread(env: TestEnv, postId: number, options?: CallOptions) {
   const p = await fetchPage(env, `/posts/${postId}`, options);
   assert.equal(p.response.status, 200, "known route keeps its 200");
   assert.ok(!p.html.includes(LEAK), "no content leaks anywhere in the document");
@@ -184,7 +185,7 @@ async function assertGenericThread(env, postId, options) {
   assert.equal(one(p.titles, "title"), GENERIC_TITLE);
   assert.equal(one(p.names.description, "description"), GENERIC_DESCRIPTION);
   assert.equal(one(p.names.robots, "robots"), "noindex");
-  assert.equal(p.props["og:type"][0], "website");
+  assert.equal(p.props["og:type"]?.[0], "website");
   assert.ok(!p.ld.some((block) => block["@type"] === "DiscussionForumPosting"));
   return p;
 }
@@ -202,7 +203,7 @@ test("actively banned author → generic head; expired ban → visible again", a
   await assertGenericThread(env, postId);
   env.__sqlite.prepare("UPDATE bans SET expires_at = ? WHERE user_id = ?").run(now() - 10, authorId);
   const p = await fetchPage(env, `/posts/${postId}`);
-  assert.ok(p.titles[0].includes(LEAK), "an expired ban restores the head with no write");
+  assert.ok(p.titles[0]?.includes(LEAK), "an expired ban restores the head with no write");
 });
 
 test("public reply under a hidden root → generic head", async () => {
@@ -217,7 +218,7 @@ test("deleted / missing thread → the same generic head (no existence oracle)",
   const missing = await fetchPage(env, "/posts/999999");
   const { postId } = await seedThread(env, `x ${LEAK}`, { visibility: "hidden" });
   const hidden = await fetchPage(env, `/posts/${postId}`);
-  const strip = (html) => headOf(html).replace(/\/posts\/\d+/g, "/posts/N");
+  const strip = (html: string) => headOf(html).replace(/\/posts\/\d+/g, "/posts/N");
   assert.equal(strip(missing.html), strip(hidden.html));
 });
 
@@ -248,14 +249,14 @@ test("banned, blocked or missing profile → generic head, noindex", async () =>
     const p = await fetchPage(env, path);
     assert.ok(!headOf(p.html).toLowerCase().includes(LEAK.toLowerCase()), path);
     assert.equal(p.titles[0], GENERIC_TITLE);
-    assert.equal(p.names.robots[0], "noindex");
+    assert.equal(p.names.robots?.[0], "noindex");
   }
   const other = await seedUser(env.__sqlite, { username: "Visible" + LEAK });
   const viewerId = await seedUser(env.__sqlite, { username: "viewer" });
   env.__sqlite.prepare("INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?)").run(other, viewerId, now());
   const p = await fetchPage(env, `/users/visible${LEAK.toLowerCase()}`, { session: forgeSession(env.__sqlite, viewerId) });
-  assert.ok(!p.titles[0].includes(LEAK), "blocked viewer gets the generic title");
-  assert.equal(p.names.robots[0], "noindex");
+  assert.ok(!p.titles[0]?.includes(LEAK), "blocked viewer gets the generic title");
+  assert.equal(p.names.robots?.[0], "noindex");
 });
 
 // ---- escaping --------------------------------------------------------------
@@ -271,7 +272,7 @@ test("attribute values are escaped: quotes, <, > and & never open markup", async
   assert.ok(head.includes("&quot;&gt;&lt;img"), "attribute-escaped form present");
   assert.ok(head.includes("Tom &amp; Jerry"), "ampersand escaped");
   // v5.96.0 B2: a body that is only its title gets the fallback sentence.
-  assert.equal(p.names.description[0], nasty + " — a discussion in general chatter on Wempo's Forum");
+  assert.equal(p.names.description?.[0], nasty + " — a discussion in general chatter on Wempo's Forum");
   assert.equal(p.titles[0], nasty + " — Wempo's Forum");
 });
 
@@ -281,7 +282,7 @@ test("JSON-LD breakout: a post containing </script> cannot close the data block"
   const { postId } = await seedThread(env, body);
   const response = await call(env, `/posts/${postId}`);
   const html = await response.text();
-  const blocks = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+  const blocks = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => String(m[1]));
   assert.equal(blocks.length, 3, "WebSite + Organization + DiscussionForumPosting");
   for (const block of blocks) {
     assert.ok(!block.includes("<"), "no raw < inside a JSON-LD block");
@@ -328,19 +329,19 @@ test("OG_IMAGE_URL override: an http(s) URL replaces og:image, anything else is 
   const custom = "https://cdn.example.org/card.png?v=1&x=\"2\"";
   const p = await fetchPage(seoEnv({ OG_IMAGE_URL: custom }), "/");
   const expected = new URL(custom).href;
-  assert.equal(p.props["og:image"][0], expected);
-  assert.equal(p.names["twitter:image"][0], expected);
+  assert.equal(p.props["og:image"]?.[0], expected);
+  assert.equal(p.names["twitter:image"]?.[0], expected);
   assert.ok(!headOf(p.html).includes('x="2"'), "quote never lands raw in an attribute");
   for (const bad of ["javascript:alert(1)", "not a url", "  ", "data:image/png;base64,AAAA"]) {
     const q = await fetchPage(seoEnv({ OG_IMAGE_URL: bad }), "/");
-    assert.equal(q.props["og:image"][0], SITE + "/og-image.png", bad);
+    assert.equal(q.props["og:image"]?.[0], SITE + "/og-image.png", bad);
   }
 });
 
 test("without SITE_ORIGIN the canonical uses the request origin", async () => {
   const p = await fetchPage(makeEnv({ ASSETS: shellAssets() }), "/c/help");
   assert.equal(p.canon[0], "https://wempos-forum.com/c/help");
-  assert.equal(p.props["og:image"][0], "https://wempos-forum.com/og-image.png");
+  assert.equal(p.props["og:image"]?.[0], "https://wempos-forum.com/og-image.png");
 });
 
 test("wrangler.example.toml documents OG_IMAGE_URL for self-hosters", () => {
@@ -351,7 +352,7 @@ test("wrangler.example.toml documents OG_IMAGE_URL for self-hosters", () => {
 test("a database failure degrades to the generic head, never a broken page", async () => {
   const env = seoEnv();
   const { postId } = await seedThread(env, `x ${LEAK}`);
-  const broken = { ...env, FORUM_DB: { prepare() { throw new Error("db down"); } } };
+  const broken = { ...env, FORUM_DB: { prepare() { throw new Error("db down"); } } } as unknown as TestEnv;
   const original = console.error;
   console.error = () => {};
   try {

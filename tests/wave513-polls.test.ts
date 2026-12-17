@@ -18,25 +18,29 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 5.13: F1 close voting on a poll (author or staff), F2 take back my
 // vote, F3 repeat-report chip on the desk's report queue.
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { makeEnv } from "./helpers/d1.ts";
-import { call, forgeSession, seedBan, seedPost, seedUser } from "./helpers/seed.ts";
-import { makeFakeDocument, countByClass } from "./helpers/fake-dom.ts";
+import type { DatabaseSync } from "node:sqlite";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
+import { call, type ForgedSession, forgeSession, seedBan, seedPost, seedUser } from "./helpers/seed.ts";
+import { asFake, makeFakeDocument, countByClass, toDom } from "./helpers/fake-dom.ts";
 import { renderPollBlock } from "#client/polls.js";
 import { createReportQueue } from "#client/desk/reports.js";
 import { t } from "#client/i18n.js";
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+type Poll = { closed: boolean; canManage: boolean; viewerOption: number | null; totalVotes: number };
+type Body = { poll: Poll; ok: boolean; closed: boolean };
+const json = async (res: Response) => (await res.json()) as Body;
+type Who = "owner" | "mod" | "author" | "member" | "other";
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const fakeDocument = makeFakeDocument();
 
-let env, db, u, s, threadId, optionIds;
+let env: TestEnv, db: DatabaseSync, u: Record<Who, number>, s: Record<Who, ForgedSession>, threadId: number, optionIds: number[];
 
-const seedPoll = (postId) => {
+const seedPoll = (postId: number) => {
   const pollId = Number(db.prepare("INSERT INTO polls (post_id, question, created_at) VALUES (?, ?, ?)")
     .run(postId, "Best?", 1).lastInsertRowid);
   const ids = ["A", "B"].map((label, i) => Number(db.prepare(
@@ -45,9 +49,9 @@ const seedPoll = (postId) => {
   return { pollId, ids };
 };
 const pollPath = () => `/api/posts/${threadId}/poll`;
-const closedAt = () => db.prepare("SELECT closed_at FROM polls WHERE post_id = ?").get(threadId).closed_at;
-const voteCount = (userId) => db.prepare("SELECT COUNT(*) AS n FROM poll_votes WHERE user_id = ?").get(userId).n;
-const detail = async (session) => (await call(env, `/api/posts/${threadId}`, session ? { session } : undefined)).json();
+const closedAt = () => db.prepare("SELECT closed_at FROM polls WHERE post_id = ?").get(threadId)?.closed_at;
+const voteCount = (userId: number) => db.prepare("SELECT COUNT(*) AS n FROM poll_votes WHERE user_id = ?").get(userId)?.n;
+const detail = async (session?: ForgedSession) => json(await call(env, `/api/posts/${threadId}`, session ? { session } : undefined));
 
 beforeEach(async () => {
   env = makeEnv();
@@ -59,7 +63,7 @@ beforeEach(async () => {
     member: await seedUser(db, { username: "Member" }),
     other: await seedUser(db, { username: "Other" }),
   };
-  s = Object.fromEntries(Object.entries(u).map(([key, id]) => [key, forgeSession(db, id)]));
+  s = Object.fromEntries(Object.entries(u).map(([key, id]) => [key, forgeSession(db, id)])) as Record<Who, ForgedSession>;
   threadId = seedPost(db, { authorId: u.author, body: "poll thread" });
   optionIds = seedPoll(threadId).ids;
 });
@@ -86,7 +90,7 @@ test("F1: a hidden thread's poll is 404 to a member, a non-boolean body is 400, 
 test("F1: the author closes voting (votes refused 409), then reopens (votes count again)", async () => {
   const closed = await call(env, pollPath(), { method: "PATCH", body: { closed: true }, session: s.author });
   assert.equal(closed.status, 200);
-  assert.deepEqual(await closed.json(), { ok: true, closed: true });
+  assert.deepEqual(await json(closed), { ok: true, closed: true });
   assert.ok(Number(closedAt()) > 0);
   assert.equal((await call(env, pollPath(), { method: "PUT", body: { optionId: optionIds[0] }, session: s.member })).status, 409);
   const reopened = await call(env, pollPath(), { method: "PATCH", body: { closed: false }, session: s.author });
@@ -126,7 +130,7 @@ test("F1 DOM: the manage button flips between close and reopen; others never see
   assert.equal(openBtn.dataset.action, "poll-close");
   assert.equal(openBtn.dataset.closed, "true");
   const shut = renderPollBlock({ ...base, closed: true, canManage: true }, fakeDocument, { id: 5 });
-  assert.equal(shut.querySelectorAll("button.poll-manage")[0].dataset.closed, "false");
+  assert.equal(shut.querySelectorAll("button.poll-manage")[0]?.dataset.closed, "false");
   assert.equal(countByClass(renderPollBlock({ ...base, closed: false, canManage: false }, fakeDocument, { id: 5 }), "poll-manage"), 0);
   assert.equal(countByClass(renderPollBlock({ ...base, closed: false, canManage: true }, fakeDocument, null), "poll-manage"), 0);
 });
@@ -173,16 +177,16 @@ test("F1/F2 wiring: the thread view sends PATCH and DELETE through api()", () =>
 // --- F3: repeat-report chip ----------------------------------------------------
 
 test("F3 DOM: cards on a post with several open reports carry the count chip; a lone report does not", () => {
-  const report = (id, postId) => ({
+  const report = (id: number, postId: number) => ({
     id, reason: "spam", reporter: { username: "R" + id },
     post: { id: postId, body: "x", author: { id: 42, username: "Spammer" } },
   });
-  const list = createReportQueue([report(1, 3), report(2, 9), report(3, 3)], fakeDocument, { role: "admin" });
+  const list = asFake(createReportQueue([report(1, 3), report(2, 9), report(3, 3)] as never, toDom(fakeDocument), { role: "admin" }));
   const cards = list.querySelectorAll("article.report-card");
-  const chipOf = (card) => card.querySelectorAll(".report-repeat")[0];
+  const chipOf = (card: ReturnType<typeof asFake> | undefined) => card?.querySelectorAll(".report-repeat")[0];
   for (const card of [cards[0], cards[2]]) {
-    assert.equal(chipOf(card).dataset.count, "2");
-    assert.equal(chipOf(card).textContent, t("desk.reports.repeat", { count: 2 }));
+    assert.equal(chipOf(card)?.dataset.count, "2");
+    assert.equal(chipOf(card)?.textContent, t("desk.reports.repeat", { count: 2 }));
   }
   assert.equal(chipOf(cards[1]), undefined);
   const en = JSON.parse(read("public/locales/en.json"));

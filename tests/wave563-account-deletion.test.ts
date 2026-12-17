@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // v5.63 regression: deleting an account through POST /api/me/delete removes
 // every row that names the member, across every table with a users FK, and
 // leaves no orphan (PRAGMA foreign_key_check is empty). The completeness pin
@@ -28,14 +27,21 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { makeEnv } from "./helpers/d1.ts";
+import type { DatabaseSync, SQLInputValue } from "node:sqlite";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { call, forgeSession, now, seedPost, seedUser } from "./helpers/seed.ts";
 
 const ROOT = new URL("../", import.meta.url);
 
+type Posts = { alice: number; bob: number; bob2: number; replyInAlice: number; aliceReply: number };
+type SeedCtx = { a: number; b: number; p: Posts; t: number };
+type Seed = (ctx: SeedCtx) => [string, SQLInputValue[]];
+type FkColumn = { table: string; column: string; onDelete: unknown };
+const json = async (res: Response) => (await res.json()) as { deleted: boolean };
+
 // One INSERT per users-FK table; `a` is the member being deleted, `b` a
 // bystander. Every users column that can hold `a` does.
-const SEEDS = {
+const SEEDS: Record<string, Seed | null> = {
   sessions: null, // forgeSession seeds it
   bans: ({ a, b, t }) => [`INSERT INTO bans (user_id, reason, created_at, created_by, revoked_by) VALUES (?, 'r', ?, ?, ?)`, [b, t, a, a]],
   post_archive: ({ a, t }) => [`INSERT INTO post_archive (original_post_id, author_id, author_name, body, created_at, deleted_at, deleted_because, deleted_by_user_id) VALUES (999, ?, 'alice', 'x', ?, ?, 'post-delete', ?)`, [a, t, t, a]],
@@ -136,21 +142,21 @@ const SEEDS = {
   post_approvals: ({ a, p, t }) => [`INSERT INTO post_approvals (post_id, status, created_at, decided_by, decided_at) VALUES (?, ?, ?, ?, ?)`, [p.bob, 'approved', t, a, t]],
 };
 
-function usersFkColumns(sqlite) {
-  const tables = sqlite.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((row) => row.name);
-  const out = [];
+function usersFkColumns(sqlite: DatabaseSync): FkColumn[] {
+  const tables = sqlite.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((row) => String(row.name));
+  const out: FkColumn[] = [];
   for (const table of tables) {
     for (const fk of sqlite.prepare(`PRAGMA foreign_key_list("${table}")`).all()) {
-      if (fk.table === "users") out.push({ table, column: fk.from, onDelete: fk.on_delete });
+      if (fk.table === "users") out.push({ table, column: String(fk.from), onDelete: fk.on_delete });
     }
   }
   return out;
 }
 
-const count = (sqlite, table, column, id) =>
-  sqlite.prepare(`SELECT COUNT(*) AS n FROM "${table}" WHERE "${column}" = ?`).get(id).n;
+const count = (sqlite: DatabaseSync, table: string, column: string, id: number) =>
+  Number(sqlite.prepare(`SELECT COUNT(*) AS n FROM "${table}" WHERE "${column}" = ?`).get(id)?.n);
 
-function runSeed(sqlite, sql, params) {
+function runSeed(sqlite: DatabaseSync, sql: string, params: SQLInputValue[]) {
   const statements = sql.split(";").map((part) => part.trim()).filter(Boolean);
   let offset = 0;
   for (const statement of statements) {
@@ -160,18 +166,21 @@ function runSeed(sqlite, sql, params) {
   }
 }
 
-async function seedEverything(env) {
+async function seedEverything(env: TestEnv) {
   const sqlite = env.__sqlite;
   const a = await seedUser(sqlite, { username: "alice" });
   const b = await seedUser(sqlite, { username: "bobby" });
   const session = forgeSession(sqlite, a);
-  const p = {
-    alice: seedPost(sqlite, { authorId: a, body: "alice root" }),
-    bob: seedPost(sqlite, { authorId: b, body: "bob root" }),
-    bob2: seedPost(sqlite, { authorId: b, body: "bob second root" }),
+  const alice = seedPost(sqlite, { authorId: a, body: "alice root" });
+  const bob = seedPost(sqlite, { authorId: b, body: "bob root" });
+  const bob2 = seedPost(sqlite, { authorId: b, body: "bob second root" });
+  const p: Posts = {
+    alice,
+    bob,
+    bob2,
+    replyInAlice: seedPost(sqlite, { authorId: b, body: "bob reply in alice thread", parentId: alice }),
+    aliceReply: seedPost(sqlite, { authorId: a, body: "alice reply in bob thread", parentId: bob }),
   };
-  p.replyInAlice = seedPost(sqlite, { authorId: b, body: "bob reply in alice thread", parentId: p.alice });
-  p.aliceReply = seedPost(sqlite, { authorId: a, body: "alice reply in bob thread", parentId: p.bob });
   const t = now();
   for (const seed of Object.values(SEEDS)) {
     if (seed) runSeed(sqlite, ...seed({ a, b, p, t }));
@@ -200,9 +209,9 @@ test("POST /api/me/delete wipes the member from every users-FK table and leaves 
   const { a, b, p, session } = await seedEverything(env);
   const response = await call(env, "/api/me/delete", { method: "POST", body: {}, session });
   assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { deleted: true });
+  assert.deepEqual(await json(response), { deleted: true });
   const sqlite = env.__sqlite;
-  const rows = (sql, ...params) => sqlite.prepare(sql).get(...params).n;
+  const rows = (sql: string, ...params: SQLInputValue[]) => Number(sqlite.prepare(sql).get(...params)?.n);
   assert.equal(rows("SELECT COUNT(*) AS n FROM users WHERE id = ?", a), 0);
   for (const { table, column } of usersFkColumns(sqlite)) {
     assert.equal(count(sqlite, table, column, a), 0, `${table}.${column} still names the deleted member`);
