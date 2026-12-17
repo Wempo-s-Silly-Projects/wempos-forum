@@ -99,7 +99,8 @@ test("text: normalizeBodyText is strip-bom (normalize-newline skipped: leaves lo
 
 // ---- fresh -------------------------------------------------------------
 test("feeds: conditional GET goes through fresh (weak match, list match, star)", async () => {
-  assert.match(source("api/feeds.mjs"), /from "fresh"/);
+  assert.match(source("api/core/conditional.mjs"), /from "fresh"/);
+  assert.match(source("api/feeds.mjs"), /from "\.\/core\/conditional\.mjs"/);
   const env = makeEnv();
   const alice = await seedUser(env.__sqlite, { username: "alice" });
   seedPost(env.__sqlite, { authorId: alice, body: "FRESHTXT" });

@@ -35,12 +35,11 @@
 //
 // llms.txt is static: branding (name/tagline), the boards and the public
 // documents. It never reads a post or a member.
-import fresh from "fresh";
 import { FEED_PAGE_SIZE } from "../constants.mjs";
 import { BOARD_VALUES } from "./boards.mjs";
 import { readBranding } from "./branding.mjs";
 import { agentSearchEnabled, feedSql, titleOf, xmlEscape } from "./discovery.mjs";
-import { sha256Hex } from "./core/crypto.mjs";
+import { conditionalResponse } from "./core/conditional.mjs";
 import { securityHeaders } from "./core/http.mjs";
 import { siteOrigin } from "./core/site.mjs";
 import { sourceUrl } from "./core/source-url.mjs";
@@ -51,7 +50,6 @@ const TEXT_TYPE = "text/plain; charset=utf-8";
 const FEED_CACHE = "public, max-age=60, s-maxage=300";
 const DOC_CACHE = "public, max-age=300, s-maxage=3600";
 const DESCRIPTION_MAX = 300;
-const ETAG_HEX_LENGTH = 32;
 // Characters XML 1.0 forbids outright (C0 controls but tab/LF/CR, U+FFFE/F).
 // eslint-disable-next-line no-control-regex -- matching control characters is the point
 const XML_FORBIDDEN = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g;
@@ -78,17 +76,8 @@ function plain(request, status, body, cache = "public, max-age=60") {
 // A weak validator over the exact bytes: a matching If-None-Match gets a 304
 // with no body, like any conditional GET. fresh (L3) does the RFC 9110
 // comparison: weak match, list values, "*", and a no-cache reload never 304s.
-async function cachedDocument(request, documentText, contentType, cache) {
-  const etag = 'W/"' + (await sha256Hex(documentText)).slice(0, ETAG_HEX_LENGTH) + '"';
-  const headers = baseHeaders(contentType, cache);
-  headers.set("ETag", etag);
-  const conditional = {
-    "if-none-match": request.headers.get("If-None-Match") || undefined,
-    "cache-control": request.headers.get("Cache-Control") || undefined,
-  };
-  if (fresh(conditional, { etag })) return new Response(null, { status: 304, headers });
-  const isHead = request.method.toUpperCase() === "HEAD";
-  return new Response(isHead ? null : documentText, { status: 200, headers });
+function cachedDocument(request, documentText, contentType, cache) {
+  return conditionalResponse(request, documentText, baseHeaders(contentType, cache));
 }
 
 const flatExcerpt = (body) => maskedExcerpt(maskSpoilers(String(body)).replace(/\s+/g, " ").trim(), DESCRIPTION_MAX);
