@@ -21,12 +21,15 @@
 // Test harness: a tiny D1-compatible adapter over node:sqlite (a REAL SQL
 // referee), a migrations loader, and makeEnv() — the env bindings the worker
 // touches (FORUM_DB, the rate-limiter map from constants.ts, secrets, ASSETS).
-import { readdirSync, readFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import type { SQLInputValue, SQLOutputValue } from "node:sqlite";
+import { createClient } from "@libsql/client";
 import { RATE_LIMIT_BINDINGS } from "../../constants.ts";
+import { LibsqlForumDb } from "../../api/core/forum-db-libsql.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 export const MIGRATIONS_DIR = join(ROOT, "migrations");
@@ -189,8 +192,8 @@ export function splitSql(text: string): string[] {
 // Applies migrations/*.sql in order to a fresh in-memory DB. Each file runs
 // in one transaction (so PRAGMA defer_foreign_keys behaves like D1); a
 // statement node:sqlite refuses is skipped and recorded in `skipped`.
-export function loadSchema() {
-  const sqlite = new DatabaseSync(":memory:");
+export function loadSchema(path = ":memory:") {
+  const sqlite = new DatabaseSync(path);
   sqlite.exec("PRAGMA foreign_keys = ON");
   const skipped: SkippedStatement[] = [];
   const files = readdirSync(MIGRATIONS_DIR).filter((name) => name.endsWith(".sql")).sort();
@@ -234,8 +237,29 @@ export function makeAssets(handler?: (request: Request) => Response | Promise<Re
 // A hand-built env for unit tests that touch only a few bindings.
 export const asEnv = (bindings: Readonly<Record<string, unknown>> = {}): Env => bindings as unknown as Env;
 
+// FORUM_TEST_DRIVER=libsql runs the same suite with FORUM_DB served by the
+// libSQL driver (the engine Turso runs) over a temp file; __sqlite still
+// writes the same file, so test setup code doesn't change. Default: the
+// node:sqlite D1 fake.
+const LIBSQL_MODE = process.env.FORUM_TEST_DRIVER === "libsql";
+let libsqlDir: string | null = null;
+let libsqlCount = 0;
+
+function libsqlSchema() {
+  if (libsqlDir === null) {
+    const dir = mkdtempSync(join(tmpdir(), "forum-libsql-"));
+    libsqlDir = dir;
+    process.once("exit", () => rmSync(dir, { recursive: true, force: true }));
+  }
+  libsqlCount += 1;
+  const path = join(libsqlDir, `db-${libsqlCount}.sqlite`);
+  const schema = loadSchema(path);
+  const client = createClient({ url: `file:${path}`, intMode: "number" });
+  return { ...schema, db: new LibsqlForumDb(client) };
+}
+
 export function makeEnv(overrides: Readonly<Record<string, unknown>> = {}): TestEnv {
-  const schema = overrides.FORUM_DB ? null : loadSchema();
+  const schema = overrides.FORUM_DB ? null : LIBSQL_MODE ? libsqlSchema() : loadSchema();
   const { bindings } = makeLimiters();
   const env = {
     FORUM_DB: schema ? schema.db : undefined,

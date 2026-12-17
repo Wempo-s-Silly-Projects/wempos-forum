@@ -65,7 +65,7 @@ export function shouldReport(sorted: Pick<ClefSorted, "verdict" | "fine" | "spam
 }
 // Bump when the model, question or criteria change, so clef_sorts rows from
 // different setups can be told apart when tuning.
-export const CLEF_SORTER_VERSION = "clef-flash/v1";
+export const CLEF_SORTER_VERSION = "clef-flash/v2"; // v2: own words scored apart from quoted text
 const VERDICTS = Object.freeze(["fine", "spam", "abuse"] as const);
 type Verdict = typeof VERDICTS[number];
 type SourceKind = "post" | "chat";
@@ -176,12 +176,38 @@ export function tooShortToSort(text: unknown): boolean {
 const isSourceKind = (kind: unknown): kind is SourceKind => kind === "post" || kind === "chat";
 
 // Members quote abuse to report it (the 12-17 samples scored one at abuse
-// 0.84), so a report on a post with quoted text says so for the admin. The
-// text is still scored as written: stripping quotes would let people dodge.
-const QUOTED = /"[^"\n]{3,}"|\u201c[^\u201d\n]{3,}\u201d|^\s*>/m;
+// 0.84), so quoted material is context for an admin, never pinned on the
+// member who quoted it: the author's own words (quotes swapped for a marker)
+// and the full text are scored separately. Own words over the line -> a
+// normal report on the author. Only the full text over the line -> a report
+// on the post with no member attached, saying it's quoted material. Wrapping
+// abuse in quote marks therefore still reaches the admins (no dodge), it just
+// doesn't land on anyone's record.
+const QUOTED = /"[^"\n]{3,}"|\u201c[^\u201d\n]{3,}\u201d|^[ \t]*>.*$/gm;
+const QUOTE_MARKER = "[quoted text]";
 export function hasQuotedText(text: unknown): boolean {
+  QUOTED.lastIndex = 0;
   return QUOTED.test(String(text ?? ""));
 }
+export function ownWords(text: unknown): string {
+  return String(text ?? "").replace(QUOTED, QUOTE_MARKER);
+}
+
+type AskResult = ClefSorted | "resting" | null;
+async function askClef(env: ClefEnv & { AI: NonNullable<ClefEnv["AI"]> }, kind: SourceKind, body: string): Promise<AskResult> {
+  const input = buildClefInput(kind, body);
+  try {
+    const answer = await guardAiCall(env, () => env.AI.run(CLEF_MODEL, input, gatewayOptions()),
+      (result) => estimateNeurons(CLEF_MODEL, usageTokens(result)?.input ?? tokensForChars(JSON.stringify(input).length), 0));
+    return parseClefAnswer(answer);
+  } catch (error) {
+    if (isAiResting(error)) return "resting";
+    throw error;
+  }
+}
+
+const scoreLine = (sorted: ClefSorted) => sorted.verdict + " " + percent(sorted[sorted.verdict]) +
+  " (fine " + percent(sorted.fine) + ", spam " + percent(sorted.spam) + ", abuse " + percent(sorted.abuse) + ")";
 
 export async function runClefSort(env: ClefEnv, request: Request | null, source: ClefSource): Promise<ClefStatus> {
   const id = Number(source?.id);
@@ -201,29 +227,37 @@ export async function runClefSort(env: ClefEnv, request: Request | null, source:
     .bind(kind, id, authorId, day, at, day, CLEF_SORTER_DAILY_CAP).run();
   if (Number(claim?.meta?.changes) !== 1) return "capped-or-seen";
 
-  const AI = env.AI;
-  const input = buildClefInput(kind, row.body);
-  let answer: unknown;
-  try {
-    answer = await guardAiCall(env, () => AI.run(CLEF_MODEL, input, gatewayOptions()),
-      (result) => estimateNeurons(CLEF_MODEL, usageTokens(result)?.input ?? tokensForChars(JSON.stringify(input).length), 0));
-  } catch (error) {
-    if (isAiResting(error)) return "resting";
-    throw error;
-  }
-  const sorted = parseClefAnswer(answer);
-  if (!sorted) return "unreadable";
+  const aiEnv = { ...env, AI: env.AI };
+  const body = String(row.body ?? "");
+  const quoted = hasQuotedText(body);
+  const own = quoted ? ownWords(body) : body;
+  // Own words first (the whole text when nothing is quoted); a quote-only
+  // post ("\"...\" lol") has no own words worth a call.
+  const ownSorted = quoted && tooShortToSort(own.split(QUOTE_MARKER).join(" ")) ? null : await askClef(aiEnv, kind, own);
+  if (ownSorted === "resting") return "resting";
+  const fullSorted = quoted && !(ownSorted && shouldReport(ownSorted)) ? await askClef(aiEnv, kind, body) : null;
+  if (fullSorted === "resting") return "resting";
+  const stored = ownSorted ?? fullSorted;
+  if (!stored) return "unreadable";
   await forumDb(env).prepare(RECORD_SQL).bind(
-    sorted.verdict, sorted.fine, sorted.spam, sorted.abuse, sorted.inputTokens, CLEF_SORTER_VERSION, kind, id,
+    stored.verdict, stored.fine, stored.spam, stored.abuse, stored.inputTokens, CLEF_SORTER_VERSION, kind, id,
   ).run();
-  if (!shouldReport(sorted)) return "sorted";
 
   const target = KIND_TARGET[kind];
-  const reason = "WempoGPT first pass (Clef-flash): " + sorted.verdict + " " + percent(sorted[sorted.verdict]) +
-    " (fine " + percent(sorted.fine) + ", spam " + percent(sorted.spam) + ", abuse " + percent(sorted.abuse) + ")" +
-    (hasQuotedText(row.body) ? "; contains quoted text, check who said it" : "");
+  let reason: string;
+  let reportedUser: number | null;
+  if (ownSorted && shouldReport(ownSorted)) {
+    reason = "WempoGPT first pass (Clef-flash): " + scoreLine(ownSorted) + (quoted ? "; also contains quoted text" : "");
+    reportedUser = authorId;
+  } else if (fullSorted && shouldReport(fullSorted)) {
+    reason = "WempoGPT first pass (Clef-flash): quoted material scored " + scoreLine(fullSorted) +
+      "; the author's own words didn't, so check who said it (not added to the author's record)";
+    reportedUser = null;
+  } else {
+    return "sorted";
+  }
   const logged = await forumDb(env).prepare(REPORT_SQL)
-    .bind(target, id, authorId, reason, nowSeconds(), target, id).run();
+    .bind(target, id, reportedUser, reason, nowSeconds(), target, id).run();
   return Number(logged?.meta?.changes) === 1 ? "reported" : "already-reported";
 }
 

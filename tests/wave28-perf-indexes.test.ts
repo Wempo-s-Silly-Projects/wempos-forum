@@ -78,7 +78,11 @@ test("dm_threads gains an index led by user_b", () => {
   assert.match(String(row.sql), /ON dm_threads\(user_b\)/);
 });
 
-test("chat-poll unread sum and DM thread list search dm_threads instead of scanning it", async () => {
+// Captures SQL by patching the node:sqlite fake's internals, so it only runs
+// on the default driver (the plan it checks doesn't depend on the driver).
+const ON_FAKE = process.env.FORUM_TEST_DRIVER !== "libsql";
+
+test("chat-poll unread sum and DM thread list search dm_threads instead of scanning it", { skip: !ON_FAKE }, async () => {
   const { db, captured } = await captureDmThreadSql();
   assert.ok(captured.length >= 2, "captured the unread sum and the thread list");
   for (const { sql, params } of captured) {

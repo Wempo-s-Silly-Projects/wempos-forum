@@ -197,38 +197,70 @@ the table below is checked against H1 to H3.
 
 - **done (2026-12):** adapter, this plan, a `deploy/` skeleton, the first
   Postgres driver, tests stay local.
-- **the 5.x → 6.x migration period (started 2026-12-17, Wempo's call):** the
-  rest of the work happens now instead of waiting for 2027: the SQL port,
-  a Postgres set of migrations, the whole suite on Postgres, the data-path
-  drill, rate-limiter / cache / AI ports, a container image, Compose + Caddy
-  + backup config in `deploy/`, and a staging copy with no Cloudflare
-  account. it ends when wempos-forum.com runs 6.x on the new stack.
-- **2028 at the latest:** Cloudflare account access is removable without
-  anything falling over. that's still the hard deadline; it's just not the
-  plan anymore, the plan is sooner.
+- **the 5.x → 6.x migration period (started 2026-12-17, Wempo's call):** one
+  move only, **D1 → Turso** (hosted libSQL, so the same SQLite SQL). the
+  forum keeps running as a Cloudflare Worker and reaches Turso through the
+  `ForumDb` port. it ends when wempos-forum.com runs 6.x reading Turso.
+- **2027:** everything else in the register (runtime, assets, rate limits,
+  cron, AI, Accounts) moves on the original track: a container image,
+  Compose + Caddy + backup config in `deploy/`, a staging copy with no
+  Cloudflare account. Postgres stays the long-term database; the Postgres
+  driver and translator already on main carry on from here.
+- **2028:** Cloudflare account access is removable without anything falling
+  over.
 
 ## the 5.x → 6.x migration period (Wempo, 2026-12-17)
 
-- the move off Cloudflare is the **5.x → 6.x migration period**, and it
-  **starts now**. Wempo can't keep maintaining 5.x while it runs, so 5.x
+- **scope: the database only.** "the only migration is the d1 to a more
+  limitless provider" (Wempo). D1's free plan caps rows read per day (we hit
+  5M on 12-17); the rest stays on Cloudflare for now.
+- it **starts now**. Wempo can't keep maintaining 5.x while it runs, so 5.x
   gets **no more feature or polish releases**. what's on prod stays up as it
-  is. a 5.x patch only happens if Wempo asks for one himself (say prod is
-  down or there's a security hole).
-- the period ends with **6.x running on the new server**, hosted through
-  Coolify. Coolify runs the compose file from `deploy/`; the repo stays the
-  source of truth. every release and the cutover itself still need Wempo's
-  OK in his own words.
-- while the database moves (D1 export → Postgres import → checks from the
-  data path above), the site shows a **maintenance page with an animation of
-  Blaxel** (our mascot; his art is `public/assets/blaxel.png` in
-  wempo-accounts) carrying posts, members, images and the rest over to the
-  new server. Wempo also asked for **a scene for "smiramemce"** during it;
-  what that is still needs confirming with him, so the page has a slot for it.
+  is. a 5.x patch only happens if Wempo asks for one himself (prod down, a
+  security hole). the period ends with **6.x on prod, reading Turso**.
+- every release, the sign-up and the cutover still need Wempo's OK in his
+  own words.
+- **the host doesn't have to be FLOSS, it has to be untethered** (Wempo):
+  a standard format, a full export, and an easy move to another host or to
+  self-hosting. Turso passes: a database exports as a plain SQLite file, and
+  libSQL's server (`sqld`) is open source (MIT), so the same data runs on
+  our own box.
+- why Turso (picked by Wempo on 2026-12-17, limits checked that day on each
+  provider's own page): prod D1 is 164 MB and reads about 1-2M rows on a
+  normal day (~35M a month, up to 7.3M on the worst day). the Worker stays
+  on the free Workers plan, never the paid one.
+
+  | option (free plan) | verdict | why |
+  | --- | --- | --- |
+  | [Turso](https://turso.tech/pricing) | **picked** | 5 GB, 500M rows read and 10M rows written a month, same SQL, so almost no port. catch: going over any monthly quota blocks the databases until the next month, so we guard usage ourselves (below) |
+  | [Aiven](https://aiven.io/docs/platform/concepts/free-plan) Postgres | runner-up | always-on 1 GB, no usage cap, but needs the whole Postgres port first and has no pooler |
+  | [Supabase](https://supabase.com/pricing) Postgres | no | 500 MB, 5 GB egress a month (images live in the DB today), no backups, plus the Postgres port |
+  | [Neon](https://neon.com/pricing) | no | 100 compute-hours a month; our traffic never idles, so ~180 needed |
+  | [Prisma Postgres](https://www.prisma.io/pricing) | no | 200k operations a month, about 3 days of ours |
+  | [Hyperdrive](https://developers.cloudflare.com/workers/platform/pricing/) | n/a | 100k queries a day account-wide on free; prod plus beta peak near that |
+
+- the catches we handle in code:
+  - **monthly cap:** the driver counts rows read and written and the forum
+    sheds optional work (crawler-only pages first) well before the cap.
+  - **subrequests:** on the free Workers plan one request can make 50
+    outbound fetches, and every Turso call over HTTP is one. pages batch
+    their reads, and a test fails if any route goes over the budget.
+  - **migrations:** `wrangler d1 migrations` doesn't reach Turso, so a
+    script applies `migrations/*.sql` and records them by name in the same
+    `d1_migrations` table (NAME-PRESENCE, as before).
+  - **backups:** a nightly `turso db export` style dump to somewhere we
+    control, so Turso is never the only copy.
+- while the database moves (freeze writes → D1 export → import into Turso →
+  row counts, integrity and spot checks from the data path above) the site
+  shows a **maintenance page with an animation of Blaxel** (our mascot; his
+  art is `public/assets/blaxel.png` in wempo-accounts) carrying posts,
+  members, images and the rest over to the new home. it has a second
+  **maintenance scene** (Blaxel doing upkeep with a wrench) for any other
+  planned downtime during the period ("smiramemce" in Wempo's message meant
+  maintenance).
 - how it's built:
-  - one static page (HTML + CSS, tiny script at most), served by the old
-    Worker behind a maintenance switch and by the new Caddy until the import
-    passes, so it shows no matter which side DNS points at. it needs no
-    database.
+  - one static page (HTML + CSS, tiny script at most) behind a maintenance
+    switch in the Worker. it needs no database, so it works mid-move.
   - the animation is CSS on our own art, with a still frame for
     `prefers-reduced-motion`. text says what's happening and that nothing is
     lost. no innerHTML, all locales, AGPL header, Blaxel's art copied in with
