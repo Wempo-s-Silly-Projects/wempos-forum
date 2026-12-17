@@ -35,7 +35,7 @@ export const emojiPickerOn = (doc = globalThis.document) => siteModuleOn(EMOJI_P
 
 export const GROUP_ORDER = Object.freeze(["recent", "smileys", "people", "animals", "food", "travel",
   "activities", "objects", "symbols", "flags", "pride", "custom"]);
-const GROUP_ICONS = Object.freeze({ recent: "🕘", smileys: "😀", people: "👋", animals: "🐻", food: "🍔",
+const GROUP_ICONS                                   = Object.freeze({ recent: "🕘", smileys: "😀", people: "👋", animals: "🐻", food: "🍔",
   travel: "🚗", activities: "⚽", objects: "💡", symbols: "💜", flags: "🏁", pride: "🏳️‍🌈", custom: "✨" });
 // "" is no tone; then light to dark (U+1F3FB..U+1F3FF).
 export const TONES = Object.freeze(["", "\u{1F3FB}", "\u{1F3FC}", "\u{1F3FD}", "\u{1F3FE}", "\u{1F3FF}"]);
@@ -44,32 +44,46 @@ const TONE_KEY = "emoji-picker.tone";
 const RECENT_MAX = 24;
 const SEARCH_MAX = 120;
 
+                             
+               
+               
+                  
+                 
+ 
+                                                                     
+                           
+                                                 
+ 
+                                                         
+                                                                        
+                                                            
+
 // "😀~grinning_face~t|..." -> [{ char, slug, tones }]
-export function parseGroup(packed) {
+export function parseGroup(packed         )               {
   return String(packed || "").split("|").filter(Boolean).map((entry) => {
-    const [char, slug, flag] = entry.split("~");
+    const [char = "", slug = "", flag] = entry.split("~");
     return { char, slug, tones: flag === "t" };
   });
 }
 
 // The tone goes right after the first code point (a VS16 there is dropped),
 // the same rule scripts/emoji-data.mjs checked against Unicode's list.
-export function applyTone(char, tone) {
+export function applyTone(char        , tone                    )         {
   if (!tone) return char;
   const points = Array.from(char);
   const rest = points[1] === "\uFE0F" ? points.slice(2) : points.slice(1);
   return [points[0], tone, ...rest].join("");
 }
 
-const imageEntries = (names) => [...names].sort().map((name) => ({ char: ":" + name + ":", slug: name, flag: true }));
-export const prideEntries = () => imageEntries([...FLAG_NAMES, ...MOREMOJI_FLAGS]);
-export const customEntries = () => [...imageEntries(FORUM_EMOJI), ...imageEntries(MOREMOJI_FACES)];
+const imageEntries = (names                  )               => [...names].sort().map((name) => ({ char: ":" + name + ":", slug: name, flag: true }));
+export const prideEntries = ()               => imageEntries([...FLAG_NAMES, ...MOREMOJI_FLAGS]);
+export const customEntries = ()               => [...imageEntries(FORUM_EMOJI), ...imageEntries(MOREMOJI_FACES)];
 
 // Every word of the query must be in the slug ("red heart" finds red_heart).
-export function searchEmoji(groups, query, limit = SEARCH_MAX) {
+export function searchEmoji(groups             , query         , limit = SEARCH_MAX)               {
   const words = String(query || "").toLowerCase().split(/[\s_:]+/).filter(Boolean);
   if (!words.length) return [];
-  const hits = [];
+  const hits               = [];
   for (const list of groups.values()) {
     for (const entry of list) {
       if (words.every((word) => entry.slug.includes(word))) hits.push(entry);
@@ -79,53 +93,53 @@ export function searchEmoji(groups, query, limit = SEARCH_MAX) {
   return hits;
 }
 
-const storage = () => { try { return globalThis.localStorage ?? null; } catch { return null; } };
-const readStored = (key) => {
+const storage = ()                      => { try { return globalThis.localStorage ?? null; } catch { return null; } };
+const readStored = (key        )          => {
   try { return JSON.parse(storage()?.getItem(key) ?? "null"); } catch { return null; }
 };
-const writeStored = (key, value) => { try { storage()?.setItem(key, JSON.stringify(value)); } catch { /* private mode */ } };
+const writeStored = (key        , value         )       => { try { storage()?.setItem(key, JSON.stringify(value)); } catch { /* private mode */ } };
 
 // Stored values are checked before use: a tone is a whole number 0..5, and
 // recent picks are short slug strings, at most RECENT_MAX of them.
-export function readTone() {
+export function readTone()         {
   const value = readStored(TONE_KEY);
-  return Number.isInteger(value) && value >= 0 && value < TONES.length ? value : 0;
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 && value < TONES.length ? value : 0;
 }
-export function readRecent() {
+export function readRecent()           {
   const value = readStored(RECENT_KEY);
   if (!Array.isArray(value)) return [];
-  return value.filter((slug) => typeof slug === "string" && /^[a-z0-9_]{1,80}$/.test(slug)).slice(0, RECENT_MAX);
+  return value.filter((slug         )                 => typeof slug === "string" && /^[a-z0-9_]{1,80}$/.test(slug)).slice(0, RECENT_MAX);
 }
 
 // Sign-out wipe (routes/account-nav.js): recent picks and the tone choice
 // are this member's, so a shared browser forgets them.
-export function clearAllEmojiPicker() {
+export function clearAllEmojiPicker()       {
   try { storage()?.removeItem(RECENT_KEY); storage()?.removeItem(TONE_KEY); } catch { /* private mode */ }
 }
 
-export function rememberRecent(slug, recent = readRecent()) {
+export function rememberRecent(slug        , recent                    = readRecent())           {
   const next = [slug, ...recent.filter((item) => item !== slug)].slice(0, RECENT_MAX);
   writeStored(RECENT_KEY, next);
   return next;
 }
 
 // What a screen reader says for one emoji: "grinning face", "trans flag".
-export const emojiName = (slug) => String(slug ?? "").replace(/_+/g, " ").trim();
+export const emojiName = (slug         )         => String(slug ?? "").replace(/_+/g, " ").trim();
 
-export const loadEmojiData = () => import("./emoji-data.js");
+export const loadEmojiData              = () => import("./emoji-data.js");
 
-async function buildGroups(load) {
+async function buildGroups(load             )                                     {
   const { EMOJI_GROUPS } = await load();
-  const groups = new Map();
+  const groups = new Map                      ();
   for (const key of GROUP_ORDER) {
     if (key === "recent") continue;
-    const images = { pride: prideEntries, custom: customEntries }[key];
+    const images = key === "pride" ? prideEntries : key === "custom" ? customEntries : null;
     groups.set(key, images ? images() : parseGroup(EMOJI_GROUPS[key]));
   }
   return groups;
 }
 
-function emojiButton(document, entry, tone) {
+function emojiButton(document          , entry            , tone                    )                    {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "emoji-picker-item";
@@ -135,7 +149,7 @@ function emojiButton(document, entry, tone) {
   button.title = ":" + entry.slug + ":";
   if (entry.flag) {
     const img = document.createElement("img");
-    img.src = shortcodeSrc(entry.slug);
+    img.src = shortcodeSrc(entry.slug) ?? "";
     img.alt = "";
     img.width = 24;
     img.height = 24;
@@ -146,7 +160,7 @@ function emojiButton(document, entry, tone) {
   return button;
 }
 
-function section(document, key, entries, tone) {
+function section(document          , key        , entries                       , tone                    )              {
   const wrap = document.createElement("section");
   wrap.className = "emoji-picker-section";
   wrap.dataset.group = key;
@@ -160,7 +174,7 @@ function section(document, key, entries, tone) {
   return wrap;
 }
 
-function toneRow(document, current, onPick) {
+function toneRow(document          , current        , onPick                         )                 {
   const row = document.createElement("div");
   row.className = "emoji-picker-tones";
   row.setAttribute("role", "group");
@@ -181,30 +195,32 @@ function toneRow(document, current, onPick) {
 // Columns in the grid the item sits in: how many share the first row's top
 // edge. Falls back to DEFAULT_COLUMNS where there is no layout (tests).
 const DEFAULT_COLUMNS = 8;
-function columnsOf(item) {
+const topOf = (cell                     )          => (cell ? Reflect.get(cell, "offsetTop") : undefined);
+function columnsOf(item                            )         {
   const cells = Array.from(item?.parentNode?.children ?? []);
-  const top = cells[0]?.offsetTop;
+  const top = topOf(cells[0]);
   if (typeof top !== "number") return DEFAULT_COLUMNS;
-  return Math.max(1, cells.filter((cell) => cell.offsetTop === top).length);
+  return Math.max(1, cells.filter((cell) => topOf(cell) === top).length);
 }
 
 // Roving tabindex: one emoji is in the tab order at a time; arrows, Home and
 // End move it. Enter and Space are the buttons' own.
-const MOVES = { ArrowLeft: -1, ArrowRight: 1 };
-function roveTo(items, index) {
+const MOVES                                   = { ArrowLeft: -1, ArrowRight: 1 };
+function roveTo(items                        , index        )       {
   const target = items[Math.max(0, Math.min(items.length - 1, index))];
   if (!target) return;
   for (const item of items) item.tabIndex = item === target ? 0 : -1;
   target.focus?.();
 }
-function onGridKey(body, event) {
-  const items = Array.from(body.querySelectorAll(".emoji-picker-item"));
-  const at = items.indexOf(event.target);
+function onGridKey(body             , event               )       {
+  const items = Array.from(body.querySelectorAll             (".emoji-picker-item"));
+  const at = items.findIndex((item) => item === event.target);
   if (at < 0) return;
-  let next = null;
-  if (event.key in MOVES) next = at + MOVES[event.key];
-  else if (event.key === "ArrowDown") next = at + columnsOf(event.target);
-  else if (event.key === "ArrowUp") next = at - columnsOf(event.target);
+  const current = items[at];
+  let next                = null;
+  if (event.key in MOVES) next = at + (MOVES[event.key] ?? 0);
+  else if (event.key === "ArrowDown") next = at + columnsOf(current);
+  else if (event.key === "ArrowUp") next = at - columnsOf(current);
   else if (event.key === "Home") next = 0;
   else if (event.key === "End") next = items.length - 1;
   if (next === null) return;
@@ -213,7 +229,7 @@ function onGridKey(body, event) {
 }
 
 // Scroll the picker's own list, never the page.
-function scrollBodyTo(body, target) {
+function scrollBodyTo(body             , target                )       {
   if (!target) return;
   const delta = (target.getBoundingClientRect?.().top ?? 0) - (body.getBoundingClientRect?.().top ?? 0);
   if (typeof body.scrollTop === "number") body.scrollTop += delta;
@@ -221,7 +237,7 @@ function scrollBodyTo(body, target) {
 
 // The panel: search, tones, group jumps, a live status, then every group.
 // `groups` comes from buildGroups; `onPick(text)` inserts and closes.
-export function createEmojiPanel(document, groups, onPick) {
+export function createEmojiPanel(document          , groups             , onPick                        )                 {
   let tone = readTone();
   let recent = readRecent();
   const panel = document.createElement("div");
@@ -241,7 +257,7 @@ export function createEmojiPanel(document, groups, onPick) {
   status.setAttribute("aria-live", "polite");
   const body = document.createElement("div");
   body.className = "emoji-picker-body";
-  const bySlug = new Map([...groups.values()].flat().map((entry) => [entry.slug, entry]));
+  const bySlug = new Map([...groups.values()].flat().map((entry)                       => [entry.slug, entry]));
 
   const paint = () => {
     const query = search.value.trim();
@@ -258,11 +274,11 @@ export function createEmojiPanel(document, groups, onPick) {
       }
     } else {
       status.textContent = "";
-      const recentEntries = recent.map((slug) => bySlug.get(slug)).filter(Boolean);
+      const recentEntries = recent.map((slug) => bySlug.get(slug)).filter((entry)                      => entry !== undefined);
       if (recentEntries.length) body.append(section(document, "recent", recentEntries, TONES[tone]));
       for (const [key, list] of groups) body.append(section(document, key, list, TONES[tone]));
     }
-    const first = body.querySelector(".emoji-picker-item");
+    const first = body.querySelector             (".emoji-picker-item");
     if (first) first.tabIndex = 0;
   };
 
@@ -271,7 +287,7 @@ export function createEmojiPanel(document, groups, onPick) {
     const jump = document.createElement("button");
     jump.type = "button";
     jump.className = "emoji-picker-jump";
-    jump.textContent = GROUP_ICONS[key];
+    jump.textContent = GROUP_ICONS[key] ?? "";
     jump.setAttribute("aria-label", t("emojiPicker.group." + key));
     jump.title = t("emojiPicker.group." + key);
     jump.addEventListener("click", () => {
@@ -289,8 +305,9 @@ export function createEmojiPanel(document, groups, onPick) {
   search.addEventListener("input", paint);
   body.addEventListener("keydown", (event) => onGridKey(body, event));
   body.addEventListener("click", (event) => {
-    const button = event.target?.closest?.(".emoji-picker-item");
-    const entry = button && bySlug.get(button.getAttribute("data-slug"));
+    const target = event.target;
+    const button = hasClosest(target) ? target.closest(".emoji-picker-item") : null;
+    const entry = button ? bySlug.get(button.getAttribute("data-slug") ?? "") : undefined;
     if (!entry) return;
     recent = rememberRecent(entry.slug, recent);
     onPick(entry.flag ? entry.char : (entry.tones ? applyTone(entry.char, TONES[tone]) : entry.char));
@@ -302,12 +319,14 @@ export function createEmojiPanel(document, groups, onPick) {
 
 let panelCount = 0;
 
+const hasClosest = (node         )                  => node != null && typeof Reflect.get(Object(node), "closest") === "function";
+
 // The toolbar's 🙂 button. Opens below the toolbar; Escape (wherever focus
 // is) or a click outside closes it; a pick goes in at the caret through
 // field-edit.js (undoable), which puts focus back in the field. The list
 // loads once, shared; a second click while it loads cancels the open, and a
 // failed load offers a retry.
-export function createEmojiToggle(document, field, { load = loadEmojiData } = {}) {
+export function createEmojiToggle(document          , field               , { load = loadEmojiData }                         = {})                    {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "composer-tool composer-tool-emoji";
@@ -318,16 +337,16 @@ export function createEmojiToggle(document, field, { load = loadEmojiData } = {}
   button.title = t("emojiPicker.open");
   panelCount += 1;
   const panelId = "emoji-picker-" + panelCount;
-  let panel = null;
-  let pending = null;
-  let groupsReady = null;
-  const onOutside = (event) => {
-    if (panel && !panel.contains(event.target) && event.target !== button) close();
+  let panel                     = null;
+  let pending                = null;
+  let groupsReady                                            = null;
+  const onOutside = (event            )       => {
+    if (panel && !panel.contains(event.target               ) && event.target !== button) close();
   };
-  const onDocumentKey = (event) => {
+  const onDocumentKey = (event               )       => {
     if (event.key === "Escape" && panel && !event.defaultPrevented) close();
   };
-  function close(refocus = false) {
+  function close(refocus = false)       {
     pending = null;
     panel?.remove();
     panel = null;
@@ -338,28 +357,28 @@ export function createEmojiToggle(document, field, { load = loadEmojiData } = {}
     document.removeEventListener?.("keydown", onDocumentKey);
     if (refocus) button.focus?.();
   }
-  const insert = (text) => {
+  const insert = (text        )       => {
     const start = field.selectionStart ?? field.value.length;
     const end = field.selectionEnd ?? start;
     close();
     replaceFieldRange(field, start, end, text);
     field.focus?.();
   };
-  function mount(node, focusSelector) {
+  function mount(node             , focusSelector        )       {
     panel = node;
-    panel.id = panelId;
-    panel.addEventListener("keydown", (event) => {
+    node.id = panelId;
+    node.addEventListener("keydown", (event) => {
       if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); close(true); }
     });
     const toolbar = button.closest?.(".composer-toolbar");
-    (toolbar ?? button).insertAdjacentElement("afterend", panel);
+    (toolbar ?? button).insertAdjacentElement("afterend", node);
     button.setAttribute("aria-expanded", "true");
     button.setAttribute("aria-controls", panelId);
     document.addEventListener?.("mousedown", onOutside);
     document.addEventListener?.("keydown", onDocumentKey);
-    panel.querySelector(focusSelector)?.focus?.();
+    node.querySelector             (focusSelector)?.focus?.();
   }
-  function failurePanel() {
+  function failurePanel()                 {
     const node = document.createElement("div");
     node.className = "emoji-picker emoji-picker-failed";
     node.setAttribute("role", "dialog");
@@ -376,13 +395,13 @@ export function createEmojiToggle(document, field, { load = loadEmojiData } = {}
     node.append(note, retry);
     return node;
   }
-  async function open() {
-    const token = {};
+  async function open()                {
+    const token         = {};
     pending = token;
     button.setAttribute("aria-busy", "true");
-    let groups;
+    let groups                           ;
     try {
-      groupsReady ??= buildGroups(load).catch((error) => { groupsReady = null; throw error; });
+      groupsReady ??= buildGroups(load).catch((error         ) => { groupsReady = null; throw error; });
       groups = await groupsReady;
     } catch {
       if (pending !== token) return;

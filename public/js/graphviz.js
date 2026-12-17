@@ -35,14 +35,51 @@ export const GRAPHVIZ_MAX_ITEMS = 500;
 const FENCES = new Set(["graphviz", "dot"]);
 
 export const graphvizOn = (doc = globalThis.document) => siteModuleOptedIn(GRAPHVIZ_MODULE, doc);
-export const isGraphvizFence = (info) => FENCES.has(String(info ?? "").trim().split(/\s+/)[0].toLowerCase());
+export const isGraphvizFence = (info         )          => FENCES.has((String(info ?? "").trim().split(/\s+/)[0] ?? "").toLowerCase());
 
 // ---------------------------------------------------------------- tokens
 
 const PUNCT = new Set(["{", "}", "[", "]", "=", ";", ",", ":"]);
 const ID_CHAR = /[\p{L}\p{N}_.-]/u;
 
-function readQuoted(text, start) {
+                           
+                                        
+                
+ 
+                                              
+                             
+             
+               
+                  
+                   
+                            
+ 
+                          
+             
+               
+                  
+                             
+ 
+                          
+               
+             
+                  
+ 
+                           
+                    
+                  
+                              
+                   
+                         
+ 
+                 
+                 
+                 
+                             
+                        
+ 
+
+function readQuoted(text        , start        )                                 {
   let value = "";
   let i = start + 1;
   while (i < text.length) {
@@ -63,7 +100,7 @@ function readQuoted(text, start) {
   throw new SyntaxError("dot-unclosed-string");
 }
 
-function skipComment(text, i) {
+function skipComment(text        , i        )         {
   if (text.startsWith("//", i)) {
     const end = text.indexOf("\n", i);
     return end === -1 ? text.length : end;
@@ -83,12 +120,12 @@ function skipComment(text, i) {
 
 // tokenize(text) -> [{type: "id"|"str"|"punct"|"edge", value}]; throws on
 // what it can't read (HTML-like <labels> included).
-export function tokenize(text) {
+export function tokenize(text         )             {
   const source = String(text ?? "");
-  const tokens = [];
+  const tokens             = [];
   let i = 0;
   while (i < source.length) {
-    const ch = source[i];
+    const ch = source.charAt(i);
     if (/\s/.test(ch)) {
       i += 1;
       continue;
@@ -116,7 +153,7 @@ export function tokenize(text) {
     }
     if (ID_CHAR.test(ch)) {
       let end = i + 1;
-      while (end < source.length && ID_CHAR.test(source[end]) && !source.startsWith("->", end) && !source.startsWith("--", end)) end += 1;
+      while (end < source.length && ID_CHAR.test(source.charAt(end)) && !source.startsWith("->", end) && !source.startsWith("--", end)) end += 1;
       tokens.push({ type: "id", value: source.slice(i, end) });
       i = end;
       continue;
@@ -129,49 +166,57 @@ export function tokenize(text) {
 // ---------------------------------------------------------------- parser
 
 const KEYWORDS = new Set(["graph", "digraph", "subgraph", "node", "edge", "strict"]);
-const lowerIs = (token, word) => token?.type === "id" && token.value.toLowerCase() === word;
+const lowerIs = (token                      , word        )          => token?.type === "id" && token.value.toLowerCase() === word;
 
 class Parser {
-  constructor(tokens) {
+  tokens            ;
+  at        ;
+  graph          ;
+  constructor(tokens            ) {
     this.tokens = tokens;
     this.at = 0;
-    this.graph = { directed: true, attrs: {}, nodes: new Map(), edges: [], clusters: [] };
+    this.graph = { directed: true, attrs: {}, nodes: new Map                 (), edges: [], clusters: [] };
   }
-  peek(offset = 0) { return this.tokens[this.at + offset]; }
-  next() { return this.tokens[this.at++]; }
-  isPunct(value, offset = 0) { const token = this.peek(offset); return token?.type === "punct" && token.value === value; }
-  expectPunct(value) {
+  peek(offset = 0)                       { return this.tokens[this.at + offset]; }
+  next()           {
+    const token = this.tokens[this.at++];
+    if (!token) throw new SyntaxError("dot-unexpected-end");
+    return token;
+  }
+  isPunct(value        , offset = 0)          { const token = this.peek(offset); return token?.type === "punct" && token.value === value; }
+  expectPunct(value        )       {
     if (!this.isPunct(value)) throw new SyntaxError("dot-expected-" + value);
     this.at += 1;
   }
-  isId(offset = 0) {
+  isId(offset = 0)          {
     const token = this.peek(offset);
-    return token && (token.type === "str" || (token.type === "id" && !KEYWORDS.has(token.value.toLowerCase())));
+    return !!token && (token.type === "str" || (token.type === "id" && !KEYWORDS.has(token.value.toLowerCase())));
   }
-  id() {
+  id()         {
     if (!this.isId()) throw new SyntaxError("dot-expected-name");
     return this.next().value;
   }
-  count() {
+  count()       {
     if (this.graph.nodes.size + this.graph.edges.length > GRAPHVIZ_MAX_ITEMS) throw new SyntaxError("dot-too-big");
   }
 
-  parseGraph() {
+  parseGraph()           {
     if (lowerIs(this.peek(), "strict")) this.at += 1;
-    const kind = this.next();
+    const kind = this.peek();
+    this.at += 1;
     if (lowerIs(kind, "digraph")) this.graph.directed = true;
     else if (lowerIs(kind, "graph")) this.graph.directed = false;
     else throw new SyntaxError("dot-expected-graph");
     if (this.isId()) this.at += 1;
-    const scope = { node: {}, edge: {}, cluster: null };
+    const scope        = { node: {}, edge: {}, cluster: null };
     this.parseBlock(scope);
     if (this.at !== this.tokens.length) throw new SyntaxError("dot-trailing-text");
     return this.graph;
   }
 
   // "[a=b, c=d; …]" lists, possibly several in a row.
-  parseAttrs() {
-    const attrs = {};
+  parseAttrs()           {
+    const attrs           = {};
     while (this.isPunct("[")) {
       this.at += 1;
       while (!this.isPunct("]")) {
@@ -189,7 +234,7 @@ class Parser {
     return attrs;
   }
 
-  parseBlock(scope) {
+  parseBlock(scope       )       {
     this.expectPunct("{");
     while (!this.isPunct("}")) {
       if (this.peek() === undefined) throw new SyntaxError("dot-unclosed-block");
@@ -199,14 +244,14 @@ class Parser {
     this.at += 1;
   }
 
-  parseStatement(scope) {
+  parseStatement(scope       )       {
     const token = this.peek();
-    if (lowerIs(token, "graph") || lowerIs(token, "node") || lowerIs(token, "edge")) {
+    if (token && (lowerIs(token, "graph") || lowerIs(token, "node") || lowerIs(token, "edge"))) {
       this.at += 1;
       const attrs = this.parseAttrs();
       const which = token.value.toLowerCase();
       if (which === "graph") this.applyGraphAttrs(scope, attrs);
-      else Object.assign(scope[which], attrs);
+      else Object.assign(which === "node" ? scope.node : scope.edge, attrs);
       return;
     }
     if (this.isId() && this.isPunct("=", 1)) {
@@ -221,7 +266,7 @@ class Parser {
       for (const name of left) this.touchNode(name, scope, attrs);
       return;
     }
-    const chain = [left];
+    const chain             = [left];
     while (this.peek()?.type === "edge") {
       const op = this.next().value;
       if ((op === "->") !== this.graph.directed) throw new SyntaxError("dot-wrong-edge-operator");
@@ -229,8 +274,8 @@ class Parser {
     }
     const attrs = { ...scope.edge, ...this.parseAttrs() };
     for (let i = 0; i + 1 < chain.length; i += 1) {
-      for (const from of chain[i]) {
-        for (const to of chain[i + 1]) {
+      for (const from of chain[i] ?? []) {
+        for (const to of chain[i + 1] ?? []) {
           this.graph.edges.push({ from, to, attrs });
           this.count();
         }
@@ -238,13 +283,13 @@ class Parser {
     }
   }
 
-  applyGraphAttrs(scope, attrs) {
+  applyGraphAttrs(scope       , attrs          )       {
     if (scope.cluster) Object.assign(scope.cluster.attrs, attrs);
     else Object.assign(this.graph.attrs, attrs);
   }
 
   // A node name (ports dropped) or a subgraph; returns the node names.
-  parseOperand(scope) {
+  parseOperand(scope       )           {
     if (lowerIs(this.peek(), "subgraph") || this.isPunct("{")) return this.parseSubgraph(scope);
     const name = this.id();
     if (this.isPunct(":")) {
@@ -259,22 +304,22 @@ class Parser {
     return [name];
   }
 
-  parseSubgraph(scope) {
+  parseSubgraph(scope       )           {
     let name = "";
     if (lowerIs(this.peek(), "subgraph")) {
       this.at += 1;
       if (this.isId()) name = this.id();
     }
-    const cluster = name.toLowerCase().startsWith("cluster")
+    const cluster                    = name.toLowerCase().startsWith("cluster")
       ? { id: "s" + this.graph.clusters.length, name, attrs: {}, nodes: [], parent: scope.cluster }
       : null;
     if (cluster) this.graph.clusters.push(cluster);
-    const inner = { node: { ...scope.node }, edge: { ...scope.edge }, cluster: cluster ?? scope.cluster, members: new Set() };
+    const inner                                   = { node: { ...scope.node }, edge: { ...scope.edge }, cluster: cluster ?? scope.cluster, members: new Set        () };
     this.parseBlock(inner);
     return [...inner.members];
   }
 
-  touchNode(name, scope, attrs) {
+  touchNode(name        , scope       , attrs          )       {
     let node = this.graph.nodes.get(name);
     if (!node) {
       node = { id: "n" + this.graph.nodes.size, name, attrs: { ...scope.node }, cluster: scope.cluster };
@@ -293,14 +338,14 @@ class Parser {
 }
 
 // parseDot(text) -> { directed, attrs, nodes: Map, edges, clusters }; throws.
-export function parseDot(text) {
+export function parseDot(text         )           {
   return new Parser(tokenize(text)).parseGraph();
 }
 
 // ---------------------------------------------------------------- mermaid
 
-const DIRECTIONS = Object.freeze({ TB: "TD", LR: "LR", BT: "BT", RL: "RL" });
-const SHAPES = Object.freeze({
+const DIRECTIONS                                   = Object.freeze({ TB: "TD", LR: "LR", BT: "BT", RL: "RL" });
+const SHAPES                                                      = Object.freeze({
   box: ["[", "]"], rect: ["[", "]"], rectangle: ["[", "]"], square: ["[", "]"], record: ["[", "]"],
   mrecord: ["(", ")"], plaintext: ["[", "]"], plain: ["[", "]"], none: ["[", "]"], underline: ["[", "]"],
   ellipse: ["([", "])"], oval: ["([", "])"],
@@ -308,14 +353,14 @@ const SHAPES = Object.freeze({
   diamond: ["{", "}"], hexagon: ["{{", "}}"], octagon: ["{{", "}}"],
   cylinder: ["[(", ")]"], parallelogram: ["[/", "/]"], trapezium: ["[/", "\\]"], invtrapezium: ["[\\", "/]"],
 });
-const DEFAULT_SHAPE = SHAPES.ellipse;
+const DEFAULT_SHAPE                            = ["([", "])"];
 
 // Label text inside Mermaid quotes: DOT's \n \l \r line breaks become
 // spaces, and the characters Mermaid would read (quotes, backticks, #, the
 // markdown-string marker, and % so no %% comment or %%{init}%% directive
 // can start inside a label) become its entity codes. It is text either
 // way: the SVG is sanitised and labels never become HTML (htmlLabels off).
-export function mermaidLabel(raw) {
+export function mermaidLabel(raw         )         {
   const text = String(raw ?? "").replace(/\\[nlr]/g, " ").replace(/\p{Cc}+/gu, " ").replace(/\s+/g, " ").trim();
   return text
     .replace(/#/g, "#35;")
@@ -326,16 +371,16 @@ export function mermaidLabel(raw) {
     .replace(/[>]/g, "#gt;");
 }
 
-const nodeLabel = (node) => (node.attrs.label !== undefined && node.attrs.label !== "\\N" ? node.attrs.label : node.name);
+const nodeLabel = (node         )         => (node.attrs.label !== undefined && node.attrs.label !== "\\N" ? node.attrs.label : node.name);
 
-function nodeLine(node) {
+function nodeLine(node         )         {
   const [open, close] = SHAPES[String(node.attrs.shape ?? "").toLowerCase()] ?? DEFAULT_SHAPE;
   return node.id + open + "\"" + mermaidLabel(nodeLabel(node)) + "\"" + close;
 }
 
-function edgeLine(graph, edge) {
-  const from = graph.nodes.get(edge.from).id;
-  const to = graph.nodes.get(edge.to).id;
+function edgeLine(graph          , edge         )         {
+  const from = graph.nodes.get(edge.from)?.id ?? edge.from;
+  const to = graph.nodes.get(edge.to)?.id ?? edge.to;
   const style = String(edge.attrs.style ?? "").toLowerCase();
   const dir = String(edge.attrs.dir ?? (graph.directed ? "forward" : "none")).toLowerCase();
   const head = dir === "forward" || dir === "both";
@@ -350,7 +395,7 @@ function edgeLine(graph, edge) {
   return dir === "back" ? `${to} ${middle} ${from}` : `${from} ${middle} ${to}`;
 }
 
-function clusterLines(graph, cluster, indent) {
+function clusterLines(graph          , cluster            , indent        )           {
   const raw = cluster.attrs.label ?? cluster.name.replace(/^cluster_?/i, "");
   const lines = [indent + "subgraph " + cluster.id + "[\"" + (mermaidLabel(raw) || " ") + "\"]"];
   for (const node of cluster.nodes) lines.push(indent + "  " + nodeLine(node));
@@ -362,7 +407,7 @@ function clusterLines(graph, cluster, indent) {
 }
 
 // graphToMermaid(graph) -> Mermaid flowchart source.
-export function graphToMermaid(graph) {
+export function graphToMermaid(graph          )         {
   const direction = DIRECTIONS[String(graph.attrs.rankdir ?? "TB").toUpperCase()] ?? "TD";
   const lines = ["flowchart " + direction];
   for (const node of graph.nodes.values()) if (!node.cluster) lines.push("  " + nodeLine(node));
@@ -373,7 +418,7 @@ export function graphToMermaid(graph) {
 
 // dotToMermaid(text) -> Mermaid source, or null when the DOT can't be read
 // (the code block then stays as written).
-export function dotToMermaid(text) {
+export function dotToMermaid(text         )                {
   try {
     const graph = parseDot(text);
     return graph.nodes.size ? graphToMermaid(graph) : null;

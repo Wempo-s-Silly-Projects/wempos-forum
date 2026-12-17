@@ -44,6 +44,7 @@ import { createNotificationBell } from "../notifications.js";
 import { createShortcutSheet } from "../shortcut-sheet.js";
 import { createDisclosure } from "../thread-actions.js";
 import { navItemsFor, navRoleOf } from "../nav-items.js";
+                                                        
 // The §4b door-swap: every auth link (header Sign in, mobile guest rung)
 // targets Wempo Accounts with an origin-only return; logout hands the browser
 // to the Accounts sign-out land so the Accounts session clears too.
@@ -54,17 +55,39 @@ const MENU_GROUP_LABEL_KEYS = Object.freeze({
   browse: "nav.browse", account: "nav.account", language: "language.label",
 });
 
-function isValidUser(user) {
-  return Boolean(
-    user &&
-    typeof user === "object" &&
-    typeof user.username === "string" &&
-    user.username.length > 0 &&
-    typeof user.role === "string",
-  );
+                                                        
+                               
+
+                   
+                   
+               
+ 
+
+                          
+               
+                
+                      
+                  
+                                
+                            
+ 
+
+                     
+              
+                         
+                      
+                     
+                       
+                           
+ 
+
+function isValidUser(user         )                  {
+  if (!user || typeof user !== "object") return false;
+  const username          = Reflect.get(user, "username");
+  return typeof username === "string" && username.length > 0 && typeof Reflect.get(user, "role") === "string";
 }
 
-function normaliseUnreadCount(value) {
+function normaliseUnreadCount(value         )         {
   const count = Number(value);
 
   return Number.isSafeInteger(count) && count >= 0
@@ -73,22 +96,22 @@ function normaliseUnreadCount(value) {
 }
 
 // The two session-dependent hrefs; every other item carries its own.
-function hrefOf(entry, user) {
+function hrefOf(entry       , user                )         {
   if (entry.id === "signin") return FORUM_SIGN_IN_PATH;
-  if (entry.id === "profile") return "/users/" + encodeURIComponent(user.username);
+  if (entry.id === "profile") return "/users/" + encodeURIComponent(user?.username ?? "");
   // The admin panel moved to its own host (2026-12-17): a plain link there.
-  if (entry.id === "desk") return deskHref(entry.href);
-  return entry.href;
+  if (entry.id === "desk") return deskHref(entry.href ?? undefined);
+  return entry.href ?? "";
 }
 
-const labelOf = (entry, user) => t(entry.labelKey, { name: user?.username ?? "" });
+const labelOf = (entry       , user                )         => t(entry.labelKey, { name: user?.username ?? "" });
 // The sign-in link is a full page load (it was the Wempo Accounts handoff
 // before Accounts v2); every other link is in-app.
-const isAppLink = (entry) => entry.id !== "signin" && !(entry.id === "desk" && deskHref(entry.href) !== entry.href);
+const isAppLink = (entry       )          => entry.id !== "signin" && !(entry.id === "desk" && deskHref(entry.href ?? undefined) !== entry.href);
 
 // The phone bar's active destination (v4.0): the current route's slot reads
 // aria-current="page" and responsive.css paints it with the green accent bar.
-function isCurrentPage(entry, user) {
+function isCurrentPage(entry       , user                )          {
   const path = location.pathname;
   if (entry.id === "home") return path === "/" && !new URLSearchParams(location.search).has("settings");
   if (entry.id === "profile") return path === hrefOf(entry, user);
@@ -96,19 +119,23 @@ function isCurrentPage(entry, user) {
 }
 
 // A labelled entry inside a menu panel: icon + visible text.
-function createMenuEntry(entry, user) {
+function createMenuEntry(entry       , user                )              {
   if (entry.kind === "sheet") return createShortcutSheet(document);
-  const node = document.createElement(entry.kind === "action" ? "button" : "a");
-  node.className = "button button-quiet nav-menu-item";
+  let node                                       ;
   if (entry.kind === "action") {
-    node.type = "button";
-    node.dataset.action = entry.action;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.action = entry.action;
+    node = button;
   } else {
-    node.href = hrefOf(entry, user);
-    if (isAppLink(entry)) node.setAttribute("data-app-link", "");
+    const link = document.createElement("a");
+    link.href = hrefOf(entry, user);
+    if (isAppLink(entry)) link.setAttribute("data-app-link", "");
     // v5.60: the entry for the page you are on says so, like the bar slots.
-    if (isCurrentPage(entry, user)) node.setAttribute("aria-current", "page");
+    if (isCurrentPage(entry, user)) link.setAttribute("aria-current", "page");
+    node = link;
   }
+  node.className = "button button-quiet nav-menu-item";
   const text = document.createElement("span");
   text.textContent = labelOf(entry, user);
   if (entry.icon) node.append(createIcon(document, entry.icon));
@@ -118,10 +145,11 @@ function createMenuEntry(entry, user) {
 
 // A disclosure menu (thread-actions.js's: a real button with aria-expanded +
 // aria-controls; Escape closes it and returns focus), restyled for the nav.
-function createNavMenu({ kind, label, toggleClass, content, toggleContent = null, ariaLabel = null }) {
+function createNavMenu({ kind, label, toggleClass, content, toggleContent = null, ariaLabel = null }                )                 {
   const menu = createDisclosure(document, { kind, id: `nav-${kind}-panel`, label, content });
   menu.className = `nav-menu nav-${kind}`;
-  const [toggle, panel] = Array.from(menu.children);
+  // createDisclosure always builds [toggle button, panel].
+  const [toggle, panel] = Array.from(menu.children)                              ;
   toggle.className = `${toggleClass} nav-menu-toggle`;
   panel.className = "nav-menu-panel";
   if (toggleContent) toggle.replaceChildren(...toggleContent);
@@ -134,7 +162,7 @@ function createNavMenu({ kind, label, toggleClass, content, toggleContent = null
   // focusout with no new target (a click on nothing focusable) is left to
   // the outside-click handler below.
   menu.addEventListener("focusout", (event) => {
-    const next = event.relatedTarget;
+    const next = event.relatedTarget               ;
     if (!next || menu.contains(next) || toggle.getAttribute("aria-expanded") !== "true") return;
     toggle.setAttribute("aria-expanded", "false");
     panel.hidden = true;
@@ -143,7 +171,9 @@ function createNavMenu({ kind, label, toggleClass, content, toggleContent = null
 }
 
 // `nodes` are ready-built (the language picker); entries are drawn here.
-function createMenuGroup(name, scope, entries, user, nodes = []) {
+function createMenuGroup(
+  name               , scope        , entries                  , user                , nodes         = [],
+)                 {
   const group = document.createElement("div");
   group.className = `nav-group nav-group-${name}`;
   group.setAttribute("role", "group");
@@ -156,7 +186,7 @@ function createMenuGroup(name, scope, entries, user, nodes = []) {
   return group;
 }
 
-function createSectionLink(icon, href, label) {
+function createSectionLink(icon        , href        , label        )              {
   const link = iconButton(document, icon, {
     tagName: "a",
     className: "button button-secondary icon-button",
@@ -169,7 +199,7 @@ function createSectionLink(icon, href, label) {
   return link;
 }
 
-function createHeaderItem(entry, user, unreadNotifications) {
+function createHeaderItem(entry       , user                , unreadNotifications        )              {
   if (entry.id === "notifications") return createNotificationBell(unreadNotifications, document);
   if (entry.id === "signin") {
     const signIn = document.createElement("a");
@@ -178,12 +208,12 @@ function createHeaderItem(entry, user, unreadNotifications) {
     signIn.href = hrefOf(entry, user);
     return signIn;
   }
-  return createSectionLink(entry.icon, hrefOf(entry, user), labelOf(entry, user));
+  return createSectionLink(entry.icon ?? "", hrefOf(entry, user), labelOf(entry, user));
 }
 
 // Desktop header: Browse, the direct links, the Account menu, the language
 // picker (members: 7 items, HEADER_ITEM_LIMIT).
-function renderHeader(role, user, unreadNotifications) {
+function renderHeader(role         , user                , unreadNotifications        )       {
   const items = navItemsFor(role, "header");
   const browse = createNavMenu({
     kind: "browse",
@@ -205,38 +235,39 @@ function renderHeader(role, user, unreadNotifications) {
       content: accountItems.map((entry) => createMenuEntry(entry, user)),
     })]
     : [];
-  accountActions.replaceChildren(browse, ...direct, ...account, createLanguagePicker(document));
+  accountActions?.replaceChildren(browse, ...direct, ...account, createLanguagePicker(document));
 }
 
-function createBarItem(entry, user) {
+function createBarItem(entry       , user                )                    {
   const link = document.createElement("a");
   link.className = "mobile-bar-item";
   link.href = hrefOf(entry, user);
   if (isAppLink(entry)) link.setAttribute("data-app-link", "");
   if (entry.id === "signin") link.id = "mobile-signin";
   if (entry.id === "profile") link.id = "mobile-profile";
-  const label = t(entry.mobileLabelKey);
+  const label = t(entry.mobileLabelKey ?? "");
   link.setAttribute("aria-label", label);
   link.title = label;
   if (isCurrentPage(entry, user)) link.setAttribute("aria-current", "page");
   const text = document.createElement("span");
-  text.textContent = t(entry.shortKey);
-  link.append(createIcon(document, entry.icon), text);
+  text.textContent = t(entry.shortKey ?? "");
+  link.append(createIcon(document, entry.icon ?? ""), text);
   return link;
 }
 
 // Phone bar: its slots, then More (the Browse group, then the Account group,
 // then — v5.60 parity — the header's own language picker, reused as is).
-function renderMobileBar(role, user) {
+function renderMobileBar(role         , user                )       {
   const bar = document.querySelector(".mobile-bar");
   if (!bar) return;
   const items = navItemsFor(role, "mobile");
   const slots = items.filter((entry) => entry.mobile === "bar").map((entry) => createBarItem(entry, user));
   const inMore = items.filter((entry) => entry.mobile === "more");
-  const groups = [
+  const sections                             = [
     ["browse", inMore.filter((entry) => entry.header === "browse")],
     ["account", inMore.filter((entry) => entry.header !== "browse")],
-  ].filter(([, entries]) => entries.length)
+  ];
+  const groups = sections.filter(([, entries]) => entries.length)
     .map(([name, entries]) => createMenuGroup(name, "mobile", entries, user));
   groups.push(createMenuGroup("language", "mobile", [], user, [createLanguagePicker(document)]));
   const label = document.createElement("span");
@@ -258,11 +289,12 @@ function closeMenusOnOutsideClick() {
   outsideClickWired = true;
   document.addEventListener("click", (event) => {
     for (const menu of document.querySelectorAll(".nav-menu")) {
-      if (menu.contains(event.target)) continue;
+      if (menu.contains(event.target               )) continue;
       const toggle = menu.querySelector(".nav-menu-toggle");
       if (toggle?.getAttribute("aria-expanded") !== "true") continue;
       toggle.setAttribute("aria-expanded", "false");
-      menu.querySelector(".nav-menu-panel").hidden = true;
+      const panel = menu.querySelector             (".nav-menu-panel");
+      if (panel) panel.hidden = true;
     }
   });
 }
@@ -273,27 +305,27 @@ function closeMenusOnOutsideClick() {
 // member, unread count and page — and both are still the nodes built last
 // time with every menu closed, the render reuses them. Any difference, or an
 // open menu (which a rebuild closes, as before), rebuilds.
-let lastBuild = null;
+let lastBuild                   = null;
 
-const navKeyOf = (role, user, unread) =>
+const navKeyOf = (role         , user                , unread        )         =>
   JSON.stringify([role, user?.username ?? "", user?.role ?? "", unread, location.pathname, location.search]);
 
-const firstChildOf = (node) => node?.children?.[0] ?? null;
+const firstChildOf = (node                               )                 => node?.children?.[0] ?? null;
 
 // v5.61 (L7): "Mark all read" edits the built bell in place (updateBell), so
 // the unread count in the key can stop describing it; the reuse also needs
 // the bell to still read what it was built to read.
-const bellOf = () => Array.from(accountActions?.children ?? []).find((node) => node.id === "notification-bell") ?? null;
-const bellLabelOf = (bell) => bell?.getAttribute("aria-label") ?? null;
+const bellOf = ()                 => Array.from(accountActions?.children ?? []).find((node) => node.id === "notification-bell") ?? null;
+const bellLabelOf = (bell                            )                => bell?.getAttribute("aria-label") ?? null;
 
-function canReuseNav(key, bar) {
+function canReuseNav(key        , bar                )          {
   if (!lastBuild || lastBuild.key !== key) return false;
   if (firstChildOf(accountActions) !== lastBuild.header || firstChildOf(bar) !== lastBuild.bar) return false;
   if (bellLabelOf(lastBuild.bell) !== lastBuild.bellLabel) return false;
   return !lastBuild.toggles.some((toggle) => toggle.getAttribute("aria-expanded") === "true");
 }
 
-function renderAccountNavigation(user, unreadNotifications = 0) {
+function renderAccountNavigation(user         , unreadNotifications          = 0)       {
   const currentUser = isValidUser(user) ? user : null;
   const role = navRoleOf(currentUser);
   const unread = normaliseUnreadCount(unreadNotifications);
@@ -315,11 +347,11 @@ function renderAccountNavigation(user, unreadNotifications = 0) {
 // searches (wave 5.36) leave with the member. Device preferences (theme, text size, locale, DM effects) stay.
 // Batch K: drafts live in IndexedDB, whose clear is async — the returned
 // promise is kept so sign-out can wait for it before the page navigates away.
-let lastDraftWipe = Promise.resolve();
+let lastDraftWipe                   = Promise.resolve();
 // v5.84: fun/ is not on the boot path, so its badge-marker wipe is imported
 // here; sign-out waits for it like the draft wipe.
-let lastFunWipe = Promise.resolve();
-function wipeAccountLocalData() {
+let lastFunWipe                   = Promise.resolve();
+function wipeAccountLocalData()       {
   clearAllShare();
   clearAllInvite();
   lastDraftWipe = clearAllDrafts();
