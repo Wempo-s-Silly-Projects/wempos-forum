@@ -1,4 +1,3 @@
 [
-  "src/client/routes/admin.ts",
-  "src/client/routes/feed.ts"
+  "src/client/routes/admin.ts"
 ]
