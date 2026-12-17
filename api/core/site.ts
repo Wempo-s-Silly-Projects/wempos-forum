@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Self-hosting (v5.17.0): the instance's public origins come from config, so
 // one codebase serves the owner's forum and anyone else's copy.
 //   SITE_ORIGIN      the canonical public origin (e.g. https://wempos-forum.com).
@@ -32,7 +31,7 @@ const DEFAULT_RELAY_WORKER_NAME = "wempos-forum";
 const WORKER_NAME_PATTERN = /^[a-z0-9][a-z0-9-]{0,62}$/;
 
 // configuredOrigin(value) -> "https://host[:port]" or "" when not a usable origin.
-export function configuredOrigin(value) {
+export function configuredOrigin(value: unknown): string {
   if (typeof value !== "string" || !value.trim()) return "";
   try {
     const url = new URL(value.trim());
@@ -43,17 +42,17 @@ export function configuredOrigin(value) {
 }
 
 // siteOrigin(env, request) -> the configured SITE_ORIGIN, else the request's origin.
-export function siteOrigin(env, request) {
+export function siteOrigin(env: { readonly SITE_ORIGIN?: unknown } | null | undefined, request: Request): string {
   return configuredOrigin(env && env.SITE_ORIGIN) || new URL(request.url).origin;
 }
 
 // accountsOrigin(env) -> the configured ACCOUNTS_ORIGIN, or "" when unset.
-export function accountsOrigin(env) {
+export function accountsOrigin(env: { readonly ACCOUNTS_ORIGIN?: unknown } | null | undefined): string {
   return configuredOrigin(env && env.ACCOUNTS_ORIGIN);
 }
 
 // relayWorkerName(env) -> the slug Accounts binds a ticket to (owner default).
-export function relayWorkerName(env) {
+export function relayWorkerName(env: { readonly RELAY_WORKER_NAME?: unknown } | null | undefined): string {
   const name = env && typeof env.RELAY_WORKER_NAME === "string" ? env.RELAY_WORKER_NAME.trim() : "";
   return WORKER_NAME_PATTERN.test(name) ? name : DEFAULT_RELAY_WORKER_NAME;
 }

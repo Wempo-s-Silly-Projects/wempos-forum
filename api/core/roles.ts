@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Role tiers (v3.1 rename): the PUBLIC vocabulary is member / admin / owner,
 // but users.role stores the PRE-RENAME values — 'moderator' is the admin tier
 // and 'admin' is the owner tier. D1 cannot alter a CHECK constraint short of
@@ -31,15 +30,15 @@
 export const ROLE_OWNER_DB = "admin";
 export const ROLE_ADMIN_DB = "moderator";
 export const ROLE_MEMBER_DB = "member";
-const PUBLIC_ROLE_BY_STORED = { member: "member", moderator: "admin", admin: "owner" };
-export function publicRole(value) {
-  return PUBLIC_ROLE_BY_STORED[value] || value;
+const PUBLIC_ROLE_BY_STORED: Readonly<Record<string, string>> = { member: "member", moderator: "admin", admin: "owner" };
+export function publicRole(value: string): string {
+  return (Object.hasOwn(PUBLIC_ROLE_BY_STORED, value) ? PUBLIC_ROLE_BY_STORED[value] : undefined) || value;
 }
 
 // Auto-approve (2026-12-16 owner ask): an admin or the owner never waits on
 // another admin. Content they submit to a review queue (their avatar, custom
 // CSS, GIF library uploads, post/reply attachments) goes live at intake.
 // Takes a PUBLIC role (session.user.role), never a raw users.role value.
-export function isAdminOrOwner(role) {
+export function isAdminOrOwner(role: unknown): boolean {
   return role === "admin" || role === "owner";
 }

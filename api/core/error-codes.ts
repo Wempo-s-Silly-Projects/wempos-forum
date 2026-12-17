@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Wave 2026-11-21-3 F1a: stable error codes. Route modules keep throwing
 // HttpError with English text (318 sites); this ONE table maps the exact text
 // of member-facing messages to a stable snake_case code. The /api catch in
@@ -101,16 +100,16 @@ export const ERROR_CODES = Object.freeze({
   accounts_v2_same_password: "pick a new password that's different from your current one.",
 });
 
-const CODE_BY_MESSAGE = new Map(Object.entries(ERROR_CODES).map(([code, message]) => [message, code]));
+const CODE_BY_MESSAGE: ReadonlyMap<string, string> = new Map(Object.entries(ERROR_CODES).map(([code, message]) => [message, code]));
 
-export function errorCodeFor(message) {
+export function errorCodeFor(message: unknown): string | null {
   return typeof message === "string" ? CODE_BY_MESSAGE.get(message) ?? null : null;
 }
 
 // Coded HttpErrors answer { error, code } with their own status and headers;
 // payload replies (the ban screen), uncoded messages and crashes go through
 // the vendor classifier unchanged.
-export function codedErrorReply(error, consoleLabel) {
+export function codedErrorReply(error: unknown, consoleLabel?: string): Response {
   if (error instanceof HttpError && !error.payload) {
     const code = errorCodeFor(error.message);
     if (code) return json({ error: error.message, code }, error.status, error.headers);

@@ -20,8 +20,16 @@
 
 // @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // MCP server (Model Context Protocol, Streamable HTTP transport,
-// stateless, JSON responses only — no SSE stream, no sessions). Hand-rolled
-// JSON-RPC 2.0: no SDK, no deps. Exposes PUBLIC forum content only — every
+// stateless, JSON responses only — no SSE stream, no sessions). Two lanes on
+// one POST /mcp, picked by mayBeModern + the SDK's own isLegacyRequest:
+//   - 2026-07-28 (per-request `_meta` envelope, server/discover, no
+//     initialize): the official @modelcontextprotocol/server createMcpHandler
+//     with a low-level Server per request (handleModern below);
+//   - 2025-era and older (initialize handshake, batches, notifications):
+//     the hand-rolled JSON-RPC 2.0 path below, kept because the SDK's legacy
+//     lane answers JSON-only clients with 406 and replies over SSE.
+// Both lanes share TOOLS/AGENT_TOOLS and callTool, so the laws below are one
+// code path. Exposes PUBLIC forum content only — every
 // row passes the visibility law (public + author not actively banned + every
 // ancestor the same): lists are root posts filtered in SQL, get_post gates
 // the post and its ancestors through canViewPost (anonymous viewer), and its
@@ -73,8 +81,25 @@ import { syncSearchPosts } from "./search-index.ts";
 import { isModuleOn } from "./core/modules.ts";
 import { unlistedFilterSql } from "./core/unlisted.ts";
 
-const SUPPORTED_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"];
+// Legacy (2025-era) versions answered by the hand-rolled initialize path below.
+const SUPPORTED_PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 const DEFAULT_PROTOCOL_VERSION = "2025-06-18";
+// The stateless revision (no initialize, no sessions), served by the official
+// SDK's createMcpHandler. Its server/discover answer lists it.
+export const MODERN_PROTOCOL_VERSION = "2026-07-28";
+export const MCP_PROTOCOL_VERSIONS = Object.freeze([MODERN_PROTOCOL_VERSION, ...SUPPORTED_PROTOCOL_VERSIONS]);
+// tools/list changes only on deploy, so modern clients may cache it for an
+// hour. "private": the list differs for an agent bearer token, so shared caches
+// must not reuse it.
+const TOOLS_LIST_TTL_MS = 3600000;
+const MAX_LOGGED_REJECTION_CHARS = 200;
+// The SDK is loaded on the first /mcp request, not at isolate start-up: it is
+// ~90 KB gzipped and ~40-50 ms of CPU to evaluate, and page loads never need it.
+let sdkModule = null;
+function loadSdk() {
+  sdkModule ??= import("@modelcontextprotocol/server");
+  return sdkModule;
+}
 const DEFAULT_LIMIT = 10;
 const MAX_LIMIT = 25;
 const MAX_QUERY_LENGTH = 100;
@@ -287,9 +312,79 @@ export async function handleMcp(request, env) {
   // Self-hosting (v5.17.0): every post URL is built on the instance origin
   // (configured SITE_ORIGIN, else this request's origin).
   const ctx = { request, origin: siteOrigin(env, request), agent: await agentFromRequest(request, env) };
+  if (mayBeModern(request, message)) {
+    const sdk = await loadSdk();
+    if (!(await sdk.isLegacyRequest(request, message))) return handleModern(sdk, request, message, env, ctx);
+  }
   if (Array.isArray(message)) return handleBatch(message, env, ctx);
   const reply = await dispatch(message, env, ctx);
   return reply === null ? new Response(null, { status: 202 }) : jsonResponse(reply);
+}
+
+const ENVELOPE_VERSION_KEY = "io.modelcontextprotocol/protocolVersion";
+
+// Cheap pre-check so 2025-era clients never load the SDK. Per the SDK's
+// isLegacyRequest contract, a POST with no `_meta` envelope claim in any
+// message and no modern MCP-Protocol-Version header is always legacy; any
+// other request is classified by the SDK itself, so the two never disagree.
+export function mayBeModern(request, message) {
+  const header = request.headers.get("mcp-protocol-version");
+  if (header && !SUPPORTED_PROTOCOL_VERSIONS.includes(header.trim())) return true;
+  const messages = Array.isArray(message) ? message : [message];
+  return messages.some((m) => {
+    const meta = m && typeof m === "object" && m.params && typeof m.params === "object" ? m.params._meta : null;
+    return Boolean(meta && typeof meta === "object" && Object.hasOwn(meta, ENVELOPE_VERSION_KEY));
+  });
+}
+
+// ---- 2026-07-28 lane ----------------------------------------------------
+// The body was already read under MAX_BODY_BYTES, so it goes in as parsedBody.
+// The SDK validates the envelope and the Mcp-Method / Mcp-Name /
+// MCP-Protocol-Version headers, answers server/discover and stamps
+// resultType, ttlMs/cacheScope and serverInfo. The per-request factory closes
+// over env + ctx (agent, origin), so nothing is shared between requests.
+function handleModern(sdk, request, message, env, ctx) {
+  const handler = sdk.createMcpHandler(() => modernServer(sdk, env, ctx), {
+    legacy: "reject",
+    maxRequestBodySize: MAX_BODY_BYTES,
+    // Rejections can quote client-sent text (e.g. a bogus version): log a
+    // capped message only, never the whole error.
+    onerror: (error) => console.error("mcp: modern request rejected", cappedRejection(error)),
+  });
+  return handler.fetch(request, { parsedBody: message });
+}
+
+// An SDK rejection reason (not post content), capped for the log.
+function cappedRejection(error) {
+  const reason = String(error?.message ?? error);
+  return reason.slice(0, MAX_LOGGED_REJECTION_CHARS);
+}
+
+function modernServer(sdk, env, ctx) {
+  const info = initializeResult({}, env);
+  const server = new sdk.Server(info.serverInfo, { capabilities: info.capabilities, instructions: info.instructions });
+  server.setRequestHandler("tools/list", async () => ({
+    tools: ctx.agent ? AGENT_TOOLS : TOOLS,
+    ttlMs: TOOLS_LIST_TTL_MS,
+    cacheScope: "private",
+  }));
+  server.setRequestHandler("tools/call", async (req) => {
+    const reply = await callToolSafely(req.params, env, ctx);
+    if (reply.error) throw new sdk.ProtocolError(reply.error.code, reply.error.message);
+    return reply.result;
+  });
+  return server;
+}
+
+// callTool for the modern lane, with dispatch()'s internal-error rule: log the
+// detail, answer only "Internal error." (never the thrown message).
+async function callToolSafely(params, env, ctx) {
+  try {
+    return await callTool(null, params && typeof params === "object" ? params : {}, env, ctx);
+  } catch (error) {
+    console.error("mcp: internal error", "tools/call", serializeError(error, { maxDepth: SERIALIZE_ERROR_MAX_DEPTH }));
+    return rpcError(null, RPC_INTERNAL_ERROR, "Internal error.");
+  }
 }
 
 async function handleBatch(messages, env, ctx) {

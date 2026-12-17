@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Edit rules (Discourse-parity A22): post_edit_time_limit, editing_grace_period
 // and editing_grace_period_max_diff. All start at "no change": no time limit,
 // and every edit keeps the replaced version in the public edit history.
@@ -37,7 +36,7 @@ import { getSetting } from "./site-settings.ts";
 // Characters changed between two versions, as an upper bound: strip the
 // shared prefix and suffix, then take the longer of what's left. Code points,
 // so an emoji counts once.
-export function changedCharacters(before, after) {
+export function changedCharacters(before: unknown, after: unknown): number {
   const a = [...String(before)];
   const b = [...String(after)];
   let start = 0;
@@ -52,7 +51,9 @@ export function changedCharacters(before, after) {
 }
 
 // Throws 403 once the post is past post_edit_time_limit (minutes; 0 = never).
-export async function assertEditWindow(env, request, post) {
+export async function assertEditWindow(
+  env: Env, request: Request, post: { readonly created_at?: unknown },
+): Promise<void> {
   const minutes = await getSetting(env, "post_edit_time_limit", request);
   if (minutes > 0 && nowSeconds() - Number(post.created_at) > minutes * 60) {
     throw new HttpError(403, "this post is too old to edit now.");
@@ -61,7 +62,13 @@ export async function assertEditWindow(env, request, post) {
 
 // Tries a quiet edit (no history row, no "edited" stamp). Returns true when it
 // applied; false means the caller records the edit as usual.
-export async function tryQuietEdit(env, request, post, editorId, message) {
+export async function tryQuietEdit(
+  env: Env,
+  request: Request,
+  post: { readonly id?: unknown; readonly body?: unknown },
+  editorId: number,
+  message: string,
+): Promise<boolean> {
   const [grace, maxDiff] = await Promise.all([
     getSetting(env, "editing_grace_period", request),
     getSetting(env, "editing_grace_period_max_diff", request),

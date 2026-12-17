@@ -18,18 +18,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Shared maintenance-state reader. Kept below auth and route composition so
 // session creation can enforce owner-only sign-in without a circular import.
 import { HttpError } from "./http.ts";
 
 export const MAINTENANCE_SETTING = "maintenance_mode";
 const CACHE_MS = 2000;
-let cachedState = null;
+let cachedState: boolean | null = null;
 let cachedAt = 0;
 let cacheGeneration = 0;
 
-export async function maintenanceEnabled(env) {
+export async function maintenanceEnabled(env: Pick<Env, "FORUM_DB">): Promise<boolean | null> {
   const now = Date.now();
   if (cachedState !== null && now - cachedAt < CACHE_MS) return cachedState;
   const generation = cacheGeneration;
@@ -55,13 +54,13 @@ export async function maintenanceEnabled(env) {
   }
 }
 
-export async function setMaintenanceCache(enabled) {
+export async function setMaintenanceCache(enabled: unknown): Promise<void> {
   cacheGeneration += 1;
   cachedState = enabled === true;
   cachedAt = Date.now();
 }
 
-export async function assertMaintenanceLoginAllowed(env, userId) {
+export async function assertMaintenanceLoginAllowed(env: Pick<Env, "FORUM_DB">, userId: number | string | null): Promise<void> {
   if (userId === null || !(await maintenanceEnabled(env))) return;
   // users.role is the frozen database vocabulary: 'admin' means the public
   // owner role; 'moderator' means a public admin and is intentionally denied.

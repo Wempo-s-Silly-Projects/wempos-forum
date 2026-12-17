@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Password policy (Discourse-parity E5): Discourse's min_password_length and
 // password_unique_characters, applied wherever a member picks a new password
 // (sign-up, change password, the Accounts v2 upgrade). The hard rule in
@@ -28,9 +27,9 @@ import { HttpError } from "./http.ts";
 import { getSetting } from "./site-settings.ts";
 
 // Characters, not UTF-16 units: an emoji counts once.
-const characters = (text) => [...text];
+const characters = (text: string): string[] => [...text];
 
-export async function assertPasswordPolicy(env, request, password) {
+export async function assertPasswordPolicy(env: Env, request: Request, password: unknown): Promise<void> {
   const [minimum, unique] = await Promise.all([
     getSetting(env, "min_password_length", request),
     getSetting(env, "password_unique_characters", request),

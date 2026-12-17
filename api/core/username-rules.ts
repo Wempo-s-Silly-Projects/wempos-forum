@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Username rules for new accounts (Discourse-parity D10): Discourse's
 // min_username_length, max_username_length and reserved_usernames. They only
 // apply when an account is made, so existing names keep working. The hard
@@ -33,7 +32,7 @@ export const RESERVED_ENTRY = /^[A-Za-z0-9_*]{1,24}$/;
 
 // "admin|mod*|*bot" -> ["admin", "mod*", "*bot"], lowercased. Throws 400 on a
 // bad entry so the settings page can say what's wrong.
-export function cleanReservedList(text) {
+export function cleanReservedList(text: unknown): string {
   const entries = String(text).split("|").map((entry) => entry.trim().toLowerCase()).filter(Boolean);
   for (const entry of entries) {
     if (!RESERVED_ENTRY.test(entry) || entry.replaceAll("*", "") === "") {
@@ -45,7 +44,7 @@ export function cleanReservedList(text) {
 
 // Plain glob match, no RegExp: a list of "a*a*a*..." entries can't make a
 // sign-up backtrack. Two pointers, remembering the last * to fall back to.
-function globMatch(pattern, name) {
+function globMatch(pattern: string, name: string): boolean {
   let p = 0, n = 0, star = -1, mark = 0;
   while (n < name.length) {
     if (p < pattern.length && pattern[p] === name[n]) { p += 1; n += 1; }
@@ -57,12 +56,12 @@ function globMatch(pattern, name) {
   return p === pattern.length;
 }
 
-export function isReserved(username, list) {
+export function isReserved(username: unknown, list: unknown): boolean {
   const name = String(username).toLowerCase();
   return String(list).split("|").filter(Boolean).some((entry) => globMatch(entry, name));
 }
 
-export async function assertUsernameRules(env, request, username) {
+export async function assertUsernameRules(env: Env, request: Request, username: unknown): Promise<void> {
   const [minimum, maximum, reserved] = await Promise.all([
     getSetting(env, "min_username_length", request),
     getSetting(env, "max_username_length", request),

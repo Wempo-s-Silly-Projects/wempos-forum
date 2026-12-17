@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // AGPL-3.0 §13 (v5.21.0): the footer's "Source code" link must offer network
 // users the Corresponding Source of the version actually running. The worker
 // stamps it into the shell as <meta name="source-url">: the operator's
@@ -33,7 +32,7 @@ const COMMIT_SHA_PATTERN = /^[0-9a-f]{7,40}$/i;
 // A trimmed, absolute https:// URL without embedded credentials, normalized
 // by the URL parser (so markup characters come back percent-encoded); "" for
 // anything else.
-export function httpsUrlOrEmpty(raw) {
+export function httpsUrlOrEmpty(raw: unknown): string {
   if (typeof raw !== "string" || !raw.trim()) return "";
   try {
     const url = new URL(raw.trim());
@@ -44,7 +43,9 @@ export function httpsUrlOrEmpty(raw) {
   }
 }
 
-export function sourceUrl(env) {
+export function sourceUrl(
+  env: { readonly SOURCE_URL?: unknown; readonly COMMIT_SHA?: unknown } | null | undefined,
+): string {
   const configured = httpsUrlOrEmpty(env?.SOURCE_URL);
   if (configured) return configured;
   const commit = typeof env?.COMMIT_SHA === "string" ? env.COMMIT_SHA.trim() : "";

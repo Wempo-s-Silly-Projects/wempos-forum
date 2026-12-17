@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // v4.0 core leaf: request/response glue — the typed error, JSON responses,
 // the security-header set, rate limiting, bounded
 // body reading, and field validation.
@@ -56,7 +55,7 @@ export { HttpError, MAX_JSON_BYTES, errorReply };
 // the stripped policy.
 const RETIRED_CSP_ORIGIN = " https://challenges.cloudflare.com";
 
-function withoutRetiredOrigin(csp) {
+function withoutRetiredOrigin(csp: string): string {
   return csp
     .split(RETIRED_CSP_ORIGIN).join("")
     .split(";")
@@ -65,14 +64,14 @@ function withoutRetiredOrigin(csp) {
     .join("; ");
 }
 
-export function securityHeaders(headers = new Headers()) {
+export function securityHeaders(headers: HeadersInit = new Headers()): Headers {
   const result = vendorSecurityHeaders(headers);
   const csp = result.get("Content-Security-Policy");
   if (csp) result.set("Content-Security-Policy", withoutRetiredOrigin(csp));
   return result;
 }
 
-export function json(data, status = 200, headers = {}) {
+export function json(data: unknown, status: number = 200, headers: HeadersInit = {}): Response {
   const response = vendorJson(data, status, headers);
   const csp = response.headers.get("Content-Security-Policy");
   if (csp) response.headers.set("Content-Security-Policy", withoutRetiredOrigin(csp));
@@ -96,7 +95,7 @@ export function json(data, status = 200, headers = {}) {
 // thumbnail host; blob: covers hls.js MediaSource and <model-viewer> textures;
 // the style hashes admit exactly WaveSurfer's static shadow <style> and
 // TypeIt's static :before rule (bug sweep 2026-12-16).
-const DOCUMENT_CSP_SPLICES = [
+const DOCUMENT_CSP_SPLICES: ReadonlyArray<readonly [from: string, to: string]> = [
   ["script-src 'self';", "script-src 'self' '" + VENDOR_IMPORT_MAP_HASH + "' " + VENDOR_CDN_SOURCE + ";"],
   ["style-src 'self';", "style-src 'self' '" + WAVESURFER_STYLE_HASH + "' '" + TYPEIT_STYLE_HASH + "' " + VENDOR_CDN_SOURCE + ";"],
   ["img-src 'self' data:;", "img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' " + VENDOR_CDN_SOURCE + ";"],
@@ -104,7 +103,7 @@ const DOCUMENT_CSP_SPLICES = [
   ["object-src 'none';", "frame-src " + YOUTUBE_EMBED_ORIGIN + "; object-src 'none';"],
 ];
 
-export function forumDocumentSecurityHeaders(headers = new Headers()) {
+export function forumDocumentSecurityHeaders(headers: HeadersInit = new Headers()): Headers {
   const result = securityHeaders(headers);
   const csp = result.get("Content-Security-Policy") ?? "";
   // Fail closed: if the vendor policy ever changes shape, keep it as-is
@@ -137,9 +136,14 @@ const UTF8_CHARSETS = new Set(["", "utf-8", "utf8"]);
 // parseContentType(header) -> { type, charset } (both lowercase; charset ""
 // when absent), or null for a missing or malformed header. One parser for
 // every route that branches on the body's media type.
-export function parseContentType(header) {
+export interface ContentType {
+  readonly type: string;
+  readonly charset: string;
+}
+
+export function parseContentType(header: unknown): ContentType | null {
   if (typeof header !== "string" || !header.trim()) return null;
-  let parsed;
+  let parsed: ReturnType<typeof parseMediaType>;
   try {
     parsed = parseMediaType(header);
   } catch {
@@ -151,11 +155,11 @@ export function parseContentType(header) {
   return { type, charset };
 }
 
-export function requestContentType(request) {
+export function requestContentType(request: Request): ContentType | null {
   return parseContentType(request.headers.get("Content-Type"));
 }
 
-export function isMultipartRequest(request) {
+export function isMultipartRequest(request: Request): boolean {
   return requestContentType(request)?.type === "multipart/form-data";
 }
 
@@ -167,7 +171,7 @@ const SAFE_JSON_OPTIONS = Object.freeze({ protoAction: "error", constructorActio
 // JSON or on a "__proto__" key / "constructor.prototype" pair at any depth
 // (secure-json-parse semantics), so request data can never reach an object
 // prototype however a route later copies it.
-export function parseJsonSafely(text) {
+export function parseJsonSafely(text: string): unknown {
   return secureJson.parse(text, null, SAFE_JSON_OPTIONS);
 }
 
@@ -175,22 +179,23 @@ export function parseJsonSafely(text) {
 // vendor helper it replaces, plus: the media type must be exactly
 // application/json with a UTF-8 (or absent) charset — look-alikes such as
 // application/jsonp answer 415 — and the parse refuses prototype keys.
-export async function readJson(request, bytesOverride = MAX_JSON_BYTES) {
+export async function readJson(request: Request, bytesOverride: number = MAX_JSON_BYTES): Promise<Record<string, unknown>> {
   const contentType = requestContentType(request);
   if (!contentType || contentType.type !== JSON_MEDIA_TYPE || !UTF8_CHARSETS.has(contentType.charset)) {
     throw new HttpError(415, "send this form as JSON.");
   }
   const bytes = await readLimitedBody(request, bytesOverride);
-  let value;
+  let value: unknown;
   try {
-    value = parseJsonSafely(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+    value = parseJsonSafely(new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(bytes));
   } catch {
     throw new HttpError(400, "the request body is not valid JSON.");
   }
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new HttpError(400, "the request body must be a JSON object.");
   }
-  return value;
+  // A parsed, non-array JSON object: plain string keys, unknown values.
+  return value as Record<string, unknown>;
 }
 export const requiredText = app.requiredText;
 export const secureResponse = app.secureResponse;
