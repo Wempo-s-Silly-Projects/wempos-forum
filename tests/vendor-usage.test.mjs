@@ -83,7 +83,11 @@ const ALL_VENDOR = [...VENDOR_PINS.map(([path]) => path), ...SELF_HOSTED_VENDOR]
 
 const namedByForum = (path) => forumCode.includes("vendor/" + path) || templates.some((pattern) => pattern.test(path));
 
-// Relative imports and url()s inside a vendor file, resolved against it.
+// A bare specifier a pin row maps (fifth column), to that row's path.
+const BARE = new Map(VENDOR_PINS.filter((row) => row[4]).map(([path, , , , bare]) => [bare, path]));
+
+// Relative imports and url()s inside a vendor file, resolved against it, plus
+// the pinned files its bare-specifier imports map to.
 function vendorReferences(path) {
   const file = new URL(path, VENDOR_DIR);
   if (!/\.(?:m?js|css)$/.test(path) || !existsSync(file)) return [];
@@ -92,9 +96,12 @@ function vendorReferences(path) {
     ...[...text.matchAll(/(?:\bfrom|\bimport)\s*\(?\s*["'](\.{1,2}\/[^"']+)["']/g)].map((match) => match[1]),
     ...[...text.matchAll(/url\(\s*["']?([^"')]+?)["']?\s*\)/g)].map((match) => match[1]),
   ];
+  const bare = [...text.matchAll(/(?:\bfrom|\bimport)\s*\(?\s*["']([^"'.][^"']*)["']/g)]
+    .map((match) => BARE.get(match[1])).filter(Boolean);
   return specs
     .filter((spec) => !/^(?:[a-z]+:|\/|#)/i.test(spec))
-    .map((spec) => posix.normalize(posix.join(posix.dirname(path), spec.replace(/[?#].*$/, ""))));
+    .map((spec) => posix.normalize(posix.join(posix.dirname(path), spec.replace(/[?#].*$/, ""))))
+    .concat(bare);
 }
 
 function usedVendor() {
@@ -130,4 +137,5 @@ test("the usage check itself sees a dead entry, a template import and a nested i
   for (const pattern of templates) assert.ok(VENDOR_PINS.some(([path]) => pattern.test(path)), String(pattern));
   assert.ok(vendorReferences("altcha-lib/v1/index.js").includes("altcha-lib/v1/helpers.js") || !VENDOR_PINS.some(([path]) => path === "altcha-lib/v1/index.js"));
   assert.ok(vendorReferences("katex/katex.min.css").includes("katex/fonts/KaTeX_Main-Regular.woff2"));
+  assert.ok(vendorReferences("node-vibrant/configs/browser.js").includes("vibrant/image-browser/index.js"), "bare specifiers are followed");
 });

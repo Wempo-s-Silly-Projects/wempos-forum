@@ -92,11 +92,53 @@ test("index.html carries exactly the generated import map, ahead of every module
 test("the import map remaps each pinned module and lists its integrity", () => {
   const { imports, integrity } = vendorImportMap();
   const modules = VENDOR_PINS.filter(([path]) => /\.m?js$/.test(path));
-  assert.equal(Object.keys(imports).length, modules.length);
+  const bare = modules.filter((row) => row[4]);
+  assert.equal(Object.keys(imports).length, modules.length + bare.length);
   for (const [path, spec, hash] of modules) {
     assert.equal(imports["/js/vendor/" + path], VENDOR_CDN_BASE + spec);
     assert.equal(integrity[VENDOR_CDN_BASE + spec], hash);
   }
+  for (const [, spec, , , specifier] of bare) assert.equal(imports[specifier], VENDOR_CDN_BASE + spec);
+});
+
+test("a bare-specifier row maps its own package name to that package's file, once", () => {
+  const seen = new Set();
+  for (const [path, spec, , , specifier, ...extra] of VENDOR_PINS) {
+    assert.equal(extra.length, 0, path + " has at most five columns");
+    if (specifier === undefined) continue;
+    assert.ok(/\.m?js$/.test(path), path + " is a module");
+    assert.equal(specifier, parseSpec(spec).name, path + " maps its own package");
+    assert.ok(!seen.has(specifier), specifier + " is mapped once");
+    seen.add(specifier);
+  }
+});
+
+// Every import a bare-specifier package graph makes resolves, through the map,
+// to a pinned file with an integrity entry: nothing loads unchecked.
+test("the import graph of every bare-mapped package is fully pinned", () => {
+  const { imports, integrity } = vendorImportMap();
+  const bySpec = new Map(VENDOR_PINS.map(([path, spec]) => [VENDOR_CDN_BASE + spec, path]));
+  const scoped = new Set(VENDOR_PINS.filter((row) => row[4]).map(([, spec]) => parseSpec(spec).name));
+  const roots = VENDOR_PINS.filter(([, spec]) => scoped.has(parseSpec(spec).name)).map(([, spec]) => VENDOR_CDN_BASE + spec);
+  const node = VENDOR_PINS.find(([, spec]) => spec.startsWith("node-vibrant@"));
+  assert.ok(node, "node-vibrant is pinned");
+  roots.push(VENDOR_CDN_BASE + node[1]);
+  const queue = [...roots];
+  const visited = new Set();
+  while (queue.length) {
+    const url = queue.shift();
+    if (visited.has(url)) continue;
+    visited.add(url);
+    assert.ok(integrity[url], url + " has an integrity entry");
+    const source = readFileSync(new URL("public/js/vendor/" + bySpec.get(url), ROOT), "utf8");
+    for (const [, a, b] of source.matchAll(/(?:import|export)\s*(?:[^'"]*?from\s*)?["']([^"']+)["']|import\(\s*["']([^"']+)["']\s*\)/g)) {
+      const specifier = a ?? b;
+      const target = specifier.startsWith(".") ? new URL(specifier, url).href : imports[specifier];
+      assert.ok(target && bySpec.has(target), `${url} imports ${specifier}, which is pinned`);
+      queue.push(target);
+    }
+  }
+  assert.equal(visited.size, VENDOR_PINS.filter(([, spec]) => /^(?:node-vibrant|@vibrant\/)/.test(spec)).length);
 });
 
 test("CSP: script-src admits the import map by its exact hash and jsDelivr only by its /npm/ path", () => {
