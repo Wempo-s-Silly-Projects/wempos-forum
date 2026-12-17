@@ -860,9 +860,8 @@ textarea {
 .profile2-contrast-note[hidden] { display: none; }
 .profile2-contrast-fix { margin-inline-start: 0.4rem; }
 .profile2-header-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.75rem; }
-.profile2-crop-dialog { max-width: min(92vw, 34rem); }
-.profile2-crop-stage { max-height: 60vh; }
-.profile2-crop-stage img { display: block; max-width: 100%; }
+.profile2-crop-dialog { width: min(92vw, 34rem); max-width: min(92vw, 34rem); }
+.profile2-crop-stage cropper-canvas { display: block; width: 100%; height: min(60vh, 26rem); touch-action: none; }
 .profile2-crop-actions { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 0.75rem; }
 .profile-flair-row { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.2rem 0; }
 .profile-flair, .profile-badge {

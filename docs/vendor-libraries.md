@@ -125,7 +125,7 @@ committed or deployed. (`pnpm vendor:fetch` runs it on its own.)
 | [client-zip](https://www.jsdelivr.com/package/npm/client-zip?version=2.5.1) | 2.5.1 | MIT | `client-zip.js` |
 | [colord](https://www.jsdelivr.com/package/npm/colord?version=2.14.1) | 2.14.1 | MIT | `colord-a11y.mjs`, `colord.mjs` |
 | [countup.js](https://www.jsdelivr.com/package/npm/countup.js?version=2.10.1) | 2.10.1 | MIT | `countUp.js` |
-| [cropperjs](https://www.jsdelivr.com/package/npm/cropperjs?version=1.6.2) | 1.6.2 | MIT | `cropper.esm.js`, `cropper.min.css` |
+| [cropperjs](https://www.jsdelivr.com/package/npm/cropperjs?version=2.3.1) | 2.3.1 | MIT | `cropper.esm.js` |
 | [cursor-effects](https://www.jsdelivr.com/package/npm/cursor-effects?version=1.0.18) | 1.0.18 | MIT | `cursor-effects.browser.js` |
 | [dompurify](https://www.jsdelivr.com/package/npm/dompurify?version=3.5.1) | 3.5.1 | MPL-2.0 OR Apache-2.0 | `purify.min.js` |
 | [driver.js](https://www.jsdelivr.com/package/npm/driver.js?version=1.14.0) | 1.14.0 | MIT | `driver.css`, `driver.js.iife.js` |

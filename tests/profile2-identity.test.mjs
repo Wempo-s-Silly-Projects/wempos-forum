@@ -37,7 +37,9 @@ import { avatarSource, identiconDataUrl, identiconSvg } from "../public/js/profi
 import {
   PROFILE_CONTRAST_MIN, THEME_SURFACES, accentContrastReport, bannerContrastReport, contrastRatio, suggestContrastFix,
 } from "../public/js/profile-colours.js";
-import { AVATAR_CROP_SIZE, cropOutputType, cropToBlob, shouldCropAvatar } from "../public/js/avatar-crop.js";
+import {
+  AVATAR_CROP_SIZE, centredSquare, cropOutputType, cropToBlob, rectContains, shouldCropAvatar,
+} from "../public/js/avatar-crop.js";
 import { PROFILE_HEADER_STYLES, canTintHeader, headerClassFor, pickTint } from "../public/js/profile-header.js";
 
 const ROOT = new URL("../", import.meta.url);
@@ -52,8 +54,7 @@ const VENDORED = {
   "public/js/vendor/coloris.min.js": "b02be341f56cd7a6fbceb5d2d8e6ba7708524e7f08cc47a2f6d38dc29e89f380",
   "public/js/vendor/coloris.min.css": "b5e003381340500620df07a09b982abbfe1a848f9ca7efc4f3b3d91f89b9d83d",
   "public/js/vendor/minidenticons.js": "3808f40f07c6a275b6437753739285eb8f58eba0a917d5873b0bf5a565a272e9",
-  "public/js/vendor/cropper.esm.js": "e72099d275b7e4becb14eac76cc22f596f24292b7d3bbf54b8d7a53c9d7fcc73",
-  "public/js/vendor/cropper.min.css": "23679f552ce73499f817de22b5dcdd9e1e5a1e50cd9d77e34bbd31bf65a85186",
+  "public/js/vendor/cropper.esm.js": "85e8c4c0dcedfc656f9586cc3bb54000e2c147196879208ddd04a06b5d8d8175",
   "public/js/vendor/vibrant.min.js": "6b0711da39e8e242395f4ccbf1ec74be2db3f8a324176e21516f1678f480f473",
 };
 
@@ -151,35 +152,73 @@ test("suggestContrastFix returns the colour itself when it already passes", () =
 
 // ---------------------------------------------------------------- crop
 
+// cropperjs 2.x: the crop comes from <cropper-selection>.$toCanvas(), which
+// resolves a canvas and calls beforeDraw(context, canvas) before drawing.
+function fakeSelection(calls, fills) {
+  return {
+    async $toCanvas(options) {
+      calls.push(options);
+      const canvas = {
+        width: options.width,
+        height: options.height,
+        toBlob(done, type, quality) {
+          done({ type, size: 1234, quality, width: canvas.width, height: canvas.height });
+        },
+      };
+      const context = { fillRect: (...rect) => fills.push({ style: context.fillStyle, rect }) };
+      options.beforeDraw?.(context, canvas);
+      assert.equal(context.imageSmoothingQuality, "high");
+      return canvas;
+    },
+  };
+}
+
 test("the crop canvas is a square of AVATAR_CROP_SIZE and the blob keeps a safe type", async () => {
   assert.equal(AVATAR_CROP_SIZE, constants.AVATAR_CROP_SIZE);
   assert.equal(AVATAR_CROP_SIZE, 512);
   const calls = [];
-  const fakeCropper = {
-    getCroppedCanvas(options) {
-      calls.push(options);
-      return {
-        width: options.width,
-        height: options.height,
-        toBlob(done, type, quality) {
-          done({ type, size: 1234, quality, width: options.width, height: options.height });
-        },
-      };
-    },
-  };
-  const blob = await cropToBlob(fakeCropper, "image/jpeg");
+  const fills = [];
+  const blob = await cropToBlob(fakeSelection(calls, fills), "image/jpeg");
   assert.equal(calls[0].width, 512);
   assert.equal(calls[0].height, 512);
   assert.equal(blob.width, 512);
   assert.equal(blob.height, 512);
   assert.equal(blob.type, "image/jpeg");
+  assert.deepEqual(fills, [{ style: "#fff", rect: [0, 0, 512, 512] }], "JPEG gets a white backdrop");
   assert.equal(cropOutputType("image/png"), "image/png");
   assert.equal(cropOutputType("image/webp"), "image/webp");
   assert.equal(cropOutputType("image/heic"), "image/jpeg");
 });
 
-test("cropToBlob rejects when the canvas cannot be produced", async () => {
-  await assert.rejects(cropToBlob({ getCroppedCanvas: () => null }, "image/png"));
+test("transparent PNG and WebP crops keep their alpha (no backdrop fill)", async () => {
+  for (const type of ["image/png", "image/webp"]) {
+    const fills = [];
+    const blob = await cropToBlob(fakeSelection([], fills), type);
+    assert.equal(blob.type, type);
+    assert.deepEqual(fills, [], type);
+  }
+});
+
+test("cropToBlob rejects when the selection or canvas cannot be produced", async () => {
+  await assert.rejects(cropToBlob(null, "image/png"));
+  await assert.rejects(cropToBlob({ $toCanvas: async () => null }, "image/png"));
+  await assert.rejects(cropToBlob({ $toCanvas: async () => { throw new Error("detached"); } }, "image/png"));
+});
+
+test("the starting square is the largest one centred on the picture, and stays inside it", () => {
+  const wide = { x: 0, y: 40, width: 400, height: 200 };
+  assert.deepEqual(centredSquare(wide), { x: 100, y: 40, width: 200, height: 200 });
+  assert.deepEqual(centredSquare({ x: 10, y: 0, width: 100, height: 300 }), { x: 10, y: 100, width: 100, height: 100 });
+  assert.ok(rectContains(wide, centredSquare(wide)));
+  assert.ok(!rectContains(wide, { x: 300, y: 40, width: 200, height: 200 }), "a square past the edge is refused");
+  assert.ok(rectContains(wide, { x: -0.2, y: 40, width: 200, height: 200 }), "sub-pixel drift is tolerated");
+});
+
+test("avatar-crop builds the v2 elements with DOM APIs and keeps keys scoped to the dialog", () => {
+  const source = read("public/js/avatar-crop.js");
+  assert.doesNotMatch(source, /innerHTML|getCroppedCanvas|cropper\.min\.css/);
+  assert.doesNotMatch(source, /"keyboard"/, "the library keyboard attribute leaks a document listener");
+  assert.match(source, /"aspect-ratio": "1"/);
 });
 
 test("animated GIFs skip the cropper so their animation survives", () => {
