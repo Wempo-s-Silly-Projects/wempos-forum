@@ -236,6 +236,15 @@ export const MODULES = Object.freeze([
     descriptionKey: "modules.desc.permalinks", default: MODULE_OFF,
     paths: Object.freeze(["/api/admin/permalinks"]),
   }),
+  // Screened links (Discourse-parity F7, Discourse's screened URLs): staff
+  // list links or domains spammers use; new posts/replies/edits linking
+  // there are counted or flagged to the AutoMod log, never blocked
+  // (api/screened-urls.mjs). Server-side only. Off by default.
+  entry({
+    id: "screened-urls", category: "spam", labelKey: "modules.label.screenedUrls",
+    descriptionKey: "modules.desc.screenedUrls", default: MODULE_OFF,
+    paths: Object.freeze(["/api/admin/screened-urls"]),
+  }),
   // Composer nudges (Discourse-parity A25, Discourse's composer messages):
   // "get a room", "don't feed the trolls" and "dominating the conversation"
   // hints above the reply box (api/composer-messages.mjs). Off by default.

@@ -48,6 +48,7 @@ import { canViewPost } from "./core/visibility.mjs";
 import { syncSearchPosts } from "./search-index.mjs";
 import { scheduleWemposClaude } from "./wemposclaude.mjs";
 import { scheduleWemposClaudeAutoModReview } from "./automod.mjs";
+import { scheduleScreenPost } from "./screened-urls.mjs";
 
 // Vision first-pass (v3.1): every freshly PENDING direct upload is background-
 // Composer body cap (owner-set): root post AND reply bodies accept at most
@@ -376,6 +377,7 @@ export async function handlePostCreateRoute(request, env, url, path, method) {
     // wemposclaude module: a tag answers detached, after the write.
     scheduleWemposClaude(env, request, { kind: "post", id: postId, body: message });
     scheduleWemposClaudeAutoModReview(env, request, { kind: "post", id: postId });
+    scheduleScreenPost(env, request, { postId, body: message });
     return json({ id: postId }, 201);
   }
   return null;
@@ -418,6 +420,7 @@ export async function handlePostEditRoute(request, env, url, path, method) {
     // before anyone answered, replaces the body without a history row.
     if (await tryQuietEdit(env, request, post, session.user.id, message)) {
       syncSearchPosts(env, request, [postId]);
+      scheduleScreenPost(env, request, { postId, body: message });
       return json({ id: postId, editedAt: post.edited_at ? new Date(Number(post.edited_at) * 1000).toISOString() : null });
     }
     const editedAt = nowSeconds();
@@ -441,6 +444,7 @@ export async function handlePostEditRoute(request, env, url, path, method) {
     ]);
     if (Number(results[1]?.meta?.changes) !== 1) throw new HttpError(404, "couldn't find that post.");
     syncSearchPosts(env, request, [postId]);
+    scheduleScreenPost(env, request, { postId, body: message });
     return json({ id: postId, editedAt: new Date(editedAt * 1000).toISOString() });
   }
   return null;

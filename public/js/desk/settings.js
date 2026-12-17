@@ -28,6 +28,7 @@ import { api } from "../api.js";
 import { t } from "../i18n.js";
 import { createInviteCodesPanel } from "./invite-codes.js";
 import { createPermalinksPanel } from "./permalinks.js";
+import { createScreenedUrlsPanel } from "./screened-urls.js";
 
 const ALL = "all";
 
@@ -118,6 +119,8 @@ function settingRow(document, row, rows, onSave, request = api) {
   if (row.key === "invite_only" && row.value === true) item.append(createInviteCodesPanel(document, request));
   // permalinks (G6): the mappings live right under the switch.
   if (row.key === "permalinks" && row.value === true) item.append(createPermalinksPanel(document, request));
+  // screened links (F7): the list lives right under the switch.
+  if (row.key === "screened-urls" && row.value === true) item.append(createScreenedUrlsPanel(document, request));
   if (row.deps?.length) {
     const list = row.deps.map((key) => labelOf(rows, key)).join(", ");
     item.append(text(document, "p", t("modules.needs", { list }), "desk-module-note"));

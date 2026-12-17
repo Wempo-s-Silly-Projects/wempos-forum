@@ -55,6 +55,7 @@ import { canViewPost } from "./core/visibility.mjs";
 import { syncSearchPosts } from "./search-index.mjs";
 import { scheduleWemposClaude } from "./wemposclaude.mjs";
 import { scheduleWemposClaudeAutoModReview } from "./automod.mjs";
+import { scheduleScreenPost } from "./screened-urls.mjs";
 import { assertSlowModeAllows, withSlowModeGuard } from "./admin-tools.mjs";
 import { assertThreadUnlocked } from "./thread-locks.mjs";
 
@@ -253,6 +254,7 @@ export async function handleReplyCreateRoute(request, env, url, path, method) {
     // wemposclaude module: a tag answers detached, after the write.
     scheduleWemposClaude(env, request, { kind: "post", id: replyId, body: message });
     scheduleWemposClaudeAutoModReview(env, request, { kind: "post", id: replyId });
+    scheduleScreenPost(env, request, { postId: replyId, body: message });
     return json({ id: replyId }, 201);
   }
   return null;
