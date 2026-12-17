@@ -21,7 +21,7 @@
 // The forum's database port. Business logic reaches the database only
 // through forumDb(env), never through the raw Cloudflare binding, so a
 // different engine (libSQL now, PostgreSQL later) can be plugged in at one
-// place. See docs/self-hosting.md for the plan.
+// place. See docs/off-cloudflare.md for the plan.
 //
 // The shape below is the slice of the D1 API the forum really uses. D1 is the
 // default driver and satisfies it as-is, so there is no wrapper at runtime.
