@@ -238,8 +238,12 @@ async function contentPlan(db, inf, targetId, publicId, remove, now) {
       ],
     };
   }
-  if (kind === "lobby" || kind === "wall" || kind === "group_dm") {
-    const table = { lobby: "chat_messages", wall: "wall_posts", group_dm: "dm_group_messages" }[kind];
+  // Privacy rule (same as 1:1 DMs below): a private message is reachable
+  // only through a participant's report. Group DMs have no report path yet,
+  // so a case can't attach one (security audit 2026-12-17).
+  if (kind === "group_dm") throw new HttpError(404, "only reported messages can be attached.");
+  if (kind === "lobby" || kind === "wall") {
+    const table = { lobby: "chat_messages", wall: "wall_posts" }[kind];
     const owner = kind === "wall" ? "author_id" : "user_id";
     const row = await db.prepare(`SELECT id, ${owner} AS owner, body FROM ${table} WHERE id = ? LIMIT 1`).bind(inf.contentId).first();
     if (!row || Number(row.owner) !== targetId) throw new HttpError(404, "that content isn't this member's.");
