@@ -29,7 +29,7 @@ import { readSession } from "./core/auth.ts";
 import { HttpError, json } from "./core/http.ts";
 import { publicPost, publicUser, userByUsernameKey } from "./core/shapers.ts";
 import { viewerBlockFilterSql } from "./core/blocks.ts";
-import { ACTIVE_BAN_SQL, canViewPost } from "./core/visibility.ts";
+import { ACTIVE_BAN_SQL, canViewPosts } from "./core/visibility.ts";
 import { unlistedFilterSql } from "./core/unlisted.ts";
 
 // Member search with hidden profiles (api/core/hidden-profile.ts) taken
@@ -136,10 +136,12 @@ export async function handleSearchRoute(
   return null;
 }
 
-// Deep reply search (v2.5): flat matching-reply rows, each gated through
-// canViewPost in JS after the fetch (one gate per candidate — ≤21 small
-// queries — reusing the EXACT hide/ban/ancestor semantics every other read
-// uses; nothing can leak through search's chain checks).
+// Deep reply search (v2.5): flat matching-reply rows, gated in JS after the
+// fetch with canViewPosts (the batch twin of canViewPost: the EXACT
+// hide/ban/block/ancestor semantics every other read uses, in at most four
+// queries for the whole page; nothing can leak through search's chain
+// checks). Each row links to its thread root (grandparent_id for a level-2
+// reply), read in the same SELECT.
 export async function searchReplies(
   env: Env, viewer: { readonly id?: unknown; readonly role?: unknown } | null | undefined,
   query: string, authorId: number | null, filters: SearchFilters = {},
@@ -154,6 +156,8 @@ export async function searchReplies(
     ACTIVE_BAN_SQL("rx.user_id") + ") AS dislike_count, " +
     "(SELECT rx.value FROM reactions rx WHERE rx.post_id = r.id AND rx.user_id = ?) AS viewer_reaction, " +
     "(SELECT parent.body FROM posts parent WHERE parent.id = r.parent_id) AS parent_body, " +
+    // The thread root to link to: the parent's parent for a level-2 reply.
+    "(SELECT gp.parent_id FROM posts gp WHERE gp.id = r.parent_id) AS grandparent_id, " +
     "r.last_activity_at, " +
     "u.username AS author_username, u.avatar_mime AS author_avatar_mime, " +
     "u.avatar_version AS author_avatar_version " +
@@ -173,22 +177,9 @@ export async function searchReplies(
   // Nuke rule: the bypass never matches (public + unbanned only).
   values.push(-1);
   const result = await forumDb(env).prepare(sql).bind(...values).all();
-  const rows: unknown[] = [];
-  for (const row of (result.results || [])) {
-    if (!(await canViewPost(env, row, viewer))) continue;
-    rows.push({ ...publicPost(row, 1), threadId: await threadRootId(env, row) });
-  }
-  return rows;
-}
-
-// A searched reply's link target: the THREAD root (its parent, or the
-// parent's parent for a level-2 reply) — the detail page the member can open.
-export async function threadRootId(env: Env, row: { readonly parent_id?: unknown }): Promise<number> {
-  const firstParent = await forumDb(env).prepare(
-    "SELECT id, parent_id FROM posts WHERE id = ? LIMIT 1",
-  ).bind(Number(row.parent_id)).first();
-  if (!firstParent || firstParent.parent_id === null || firstParent.parent_id === undefined) {
-    return Number(row.parent_id);
-  }
-  return Number(firstParent.parent_id);
+  const found = result.results || [];
+  const visible = await canViewPosts(env, found, viewer);
+  return found.flatMap((row, index) => (visible[index]
+    ? [{ ...publicPost(row, 1), threadId: row.grandparent_id === null || row.grandparent_id === undefined ? Number(row.parent_id) : Number(row.grandparent_id) }]
+    : []));
 }

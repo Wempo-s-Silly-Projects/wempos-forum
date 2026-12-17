@@ -121,3 +121,31 @@ test("forumDb() picks Turso only when TURSO_DATABASE_URL is set", async () => {
   assert.ok(boundForumDb({ FORUM_DB: d1, TURSO_DATABASE_URL: "https://example.invalid", TURSO_AUTH_TOKEN: "t" }) instanceof LibsqlForumDb);
   assert.equal(boundForumDb({}), null);
 });
+
+test("request views count their own round trips and roll up to the shared client", async () => {
+  const client = createClient({ url: "file::memory:", intMode: "number" });
+  await client.execute(SCHEMA);
+  const shared = new LibsqlForumDb(client);
+  const a = LibsqlForumDb.requestView(shared);
+  const b = LibsqlForumDb.requestView(shared);
+  await a.prepare("INSERT INTO t (name) VALUES (?)").bind("x").run();
+  await a.prepare("SELECT * FROM t").all();
+  await b.batch([b.prepare("INSERT INTO t (name) VALUES (?)").bind("y"), b.prepare("INSERT INTO t (name) VALUES (?)").bind("z")]);
+  assert.equal(a.roundTrips, 2);
+  assert.equal(b.roundTrips, 1, "a batch is one round trip");
+  assert.equal(shared.roundTrips, 3);
+  assert.ok(a instanceof LibsqlForumDb, "views keep the driver's type");
+});
+
+test("config reads are memoised per request and cleared by any write", async () => {
+  const client = createClient({ url: "file::memory:", intMode: "number" });
+  await client.execute("CREATE TABLE site_settings (key TEXT PRIMARY KEY, value TEXT)");
+  const view = LibsqlForumDb.requestView(new LibsqlForumDb(client));
+  const read = () => view.prepare("SELECT value FROM site_settings WHERE key = ?").bind("k").first("value");
+  assert.equal(await read(), null);
+  assert.equal(await read(), null);
+  assert.equal(view.roundTrips, 1, "second identical config read is free");
+  await view.prepare("INSERT INTO site_settings (key, value) VALUES ('k', 'v')").run();
+  assert.equal(await read(), "v", "a write clears the memo");
+  assert.equal(view.roundTrips, 3);
+});

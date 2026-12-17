@@ -83,6 +83,17 @@ export function boundForumDb(
 // connection, so sharing it across requests is safe.
 const tursoByUrl = new Map<string, ForumDb>();
 
+// Called once at the top of each request and cron run. With Turso on, the
+// request gets its own database handle that answers repeated identical reads
+// from memory, which keeps a page under the free plan's 50 fetches. With D1
+// (the default) env comes back unchanged.
+export function withRequestDb<E extends Partial<ForumDbEnv>>(env: E): E {
+  if (!env.FORUM_DB) return env;
+  const shared = forumDb({ FORUM_DB: env.FORUM_DB, TURSO_DATABASE_URL: env.TURSO_DATABASE_URL, TURSO_AUTH_TOKEN: env.TURSO_AUTH_TOKEN });
+  if (!(shared instanceof LibsqlForumDb)) return env;
+  return { ...env, FORUM_DB: LibsqlForumDb.requestView(shared), TURSO_DATABASE_URL: undefined };
+}
+
 // The one place a driver is chosen: Turso when TURSO_DATABASE_URL is set,
 // otherwise the D1 binding.
 export function forumDb(env: ForumDbEnv): ForumDb {

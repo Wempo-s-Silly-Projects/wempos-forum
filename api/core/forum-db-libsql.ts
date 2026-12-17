@@ -73,26 +73,26 @@ function toResult<T>(result: ResultSet): ForumResult<T> {
 }
 
 export class LibsqlStatement implements ForumStatement {
-  readonly client: LibsqlClient;
+  readonly owner: LibsqlForumDb;
   readonly sql: string;
   readonly args: InArgs;
 
-  constructor(client: LibsqlClient, sql: string, args: InArgs = []) {
-    this.client = client;
+  constructor(owner: LibsqlForumDb, sql: string, args: InArgs = []) {
+    this.owner = owner;
     this.sql = sql;
     this.args = args;
   }
 
   bind(...values: unknown[]): LibsqlStatement {
-    return new LibsqlStatement(this.client, this.sql, values.map(toLibsqlValue));
+    return new LibsqlStatement(this.owner, this.sql, values.map(toLibsqlValue));
   }
 
   toInStatement(): InStatement {
     return { sql: this.sql, args: this.args };
   }
 
-  async #execute<T>(): Promise<ForumResult<T>> {
-    return toResult<T>(await this.client.execute(this.toInStatement()));
+  #execute<T>(): Promise<ForumResult<T>> {
+    return this.owner.execute(this).then((result) => toResult<T>(result));
   }
 
   first<T = Row>(): Promise<T | null>;
@@ -114,15 +114,91 @@ export class LibsqlStatement implements ForumStatement {
   }
 }
 
+// Reads whose answer can be reused within one request: plain SELECTs on the
+// config tables only (site settings, module switches), which every route
+// reads several times. Nothing else is memoised, so a re-check read after
+// an await (the race guards) always sees the server.
+const MEMO_READ = /^\s*SELECT\b/i;
+const NOT_MEMO = /\b(INSERT|UPDATE|DELETE|REPLACE|RETURNING|random|randomblob)\b/i;
+const MEMO_TABLES = new Set(["site_settings", "instance_modules"]);
+
+function readsOnlyConfig(sql: string): boolean {
+  const tables = [...sql.matchAll(/\b(?:FROM|JOIN)\s+([A-Za-z_][A-Za-z0-9_]*)/gi)].map((match) => (match[1] ?? "").toLowerCase());
+  return tables.length > 0 && tables.every((table) => MEMO_TABLES.has(table));
+}
+
+function memoKey(statement: LibsqlStatement): string | null {
+  if (!MEMO_READ.test(statement.sql) || NOT_MEMO.test(statement.sql) || !readsOnlyConfig(statement.sql)) return null;
+  const args = Array.isArray(statement.args) ? statement.args : [];
+  const parts = args.map((value) => {
+    if (value instanceof Uint8Array || value instanceof ArrayBuffer) return null;
+    return typeof value === "bigint" ? "n" + value.toString() : JSON.stringify(value);
+  });
+  if (parts.includes(null)) return null;
+  return statement.sql + "\u0000" + parts.join("\u0000");
+}
+
+interface RoundTripStats { roundTrips: number; readonly parent: RoundTripStats | null }
+
 export class LibsqlForumDb implements ForumDb {
   readonly client: LibsqlClient;
+  // Calls made to the server. Over HTTP each one is a fetch, and a Worker on
+  // the free plan gets 50 fetches per request, so tests watch this number.
+  readonly stats: RoundTripStats;
+  // Per-request copies (forRequest) answer a repeated identical read from
+  // memory; any write in the same request empties it. The shared copy keeps
+  // nothing between requests.
+  readonly reads: Map<string, Promise<ResultSet>> | null;
 
-  constructor(client: LibsqlClient) {
+  constructor(client: LibsqlClient, options: { memoReads?: boolean } = {}) {
     this.client = client;
+    this.reads = options.memoReads ? new Map() : null;
+    this.stats = { roundTrips: 0, parent: null };
+  }
+
+  // A per-request view of this handle: same client and round-trip count,
+  // its own memo. Built on the prototype chain so anything patched onto the
+  // shared handle (test spies) still applies.
+  forRequest(): LibsqlForumDb {
+    return LibsqlForumDb.requestView(this);
+  }
+
+  // Static so a wrapped handle (a Proxy around one) stays in the chain.
+  // Its own memo and its own round-trip count, which also adds up into the
+  // handle it was made from.
+  static requestView(db: LibsqlForumDb): LibsqlForumDb {
+    const view = Object.create(db) as LibsqlForumDb;
+    Object.defineProperty(view, "reads", { value: new Map<string, Promise<ResultSet>>() });
+    Object.defineProperty(view, "stats", { value: { roundTrips: 0, parent: db.stats } satisfies RoundTripStats });
+    return view;
+  }
+
+  countTrip(): void {
+    for (let stats: RoundTripStats | null = this.stats; stats; stats = stats.parent) stats.roundTrips += 1;
+  }
+
+  get roundTrips(): number {
+    return this.stats.roundTrips;
+  }
+
+  execute(statement: LibsqlStatement): Promise<ResultSet> {
+    const key = this.reads ? memoKey(statement) : null;
+    if (key === null) {
+      this.reads?.clear();
+      this.countTrip();
+      return this.client.execute(statement.toInStatement());
+    }
+    const cached = this.reads?.get(key);
+    if (cached) return cached;
+    this.countTrip();
+    const pending = this.client.execute(statement.toInStatement());
+    this.reads?.set(key, pending);
+    pending.catch(() => this.reads?.delete(key));
+    return pending;
   }
 
   prepare(sql: string): LibsqlStatement {
-    return new LibsqlStatement(this.client, sql);
+    return new LibsqlStatement(this, sql);
   }
 
   // One request to the server, run as one write transaction.
@@ -131,11 +207,15 @@ export class LibsqlForumDb implements ForumDb {
       if (!(statement instanceof LibsqlStatement)) throw new TypeError("batch() takes statements from this database");
       return statement.toInStatement();
     });
+    this.reads?.clear();
+    this.countTrip();
     const results = await this.client.batch(inStatements, "write");
     return results.map((result) => toResult<T>(result));
   }
 
   async exec(sql: string): Promise<{ count: number; duration: number }> {
+    this.reads?.clear();
+    this.countTrip();
     await this.client.executeMultiple(sql);
     return { count: 1, duration: 0 };
   }

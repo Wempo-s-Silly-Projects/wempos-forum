@@ -83,6 +83,69 @@ export async function canViewPost(
   return true;
 }
 
+// canViewPost for a whole list at once, with the same answer per row, in at
+// most four queries whatever the list length (parents, grandparents, active
+// bans, block pairs) instead of up to seven per row. Lists that gate in JS
+// (deep reply search) use it so a page stays well under the free Workers
+// plan's 50 outbound calls once the database is reached over HTTP (Turso).
+interface AncestorRow extends VisibilityRow { readonly id?: unknown }
+
+const idList = (values: Iterable<unknown>): number[] =>
+  [...new Set([...values].filter((value) => value !== null && value !== undefined).map(Number))];
+
+export async function canViewPosts(
+  env: Env,
+  rows: readonly (VisibilityRow | null | undefined)[],
+  viewer: { readonly id?: unknown; readonly role?: unknown } | null | undefined,
+): Promise<boolean[]> {
+  const isStaff = Boolean(viewer && (viewer.role === "owner" || viewer.role === "admin"));
+  const candidates = rows.map((row) => (row && (row.visibility === "public" || isStaff) ? row : null));
+  const db = forumDb(env);
+  const posts = new Map<number, AncestorRow>();
+  const fetchPosts = async (ids: number[]): Promise<void> => {
+    const missing = ids.filter((id) => !posts.has(id));
+    if (missing.length === 0) return;
+    const result = await db.prepare(
+      "SELECT id, author_id, visibility, parent_id FROM posts WHERE id IN (SELECT value FROM json_each(?))",
+    ).bind(JSON.stringify(missing)).all<AncestorRow>();
+    for (const row of result.results || []) posts.set(Number(row.id), row);
+  };
+  await fetchPosts(idList(candidates.map((row) => row?.parent_id)));
+  await fetchPosts(idList(candidates.map((row) => {
+    const parent = row && row.parent_id !== null && row.parent_id !== undefined ? posts.get(Number(row.parent_id)) : undefined;
+    return parent?.parent_id;
+  })));
+  const authors = idList([...candidates.map((row) => row?.author_id), ...[...posts.values()].map((row) => row.author_id)]);
+  const banned = new Set<number>();
+  if (!isStaff && authors.length > 0) {
+    const result = await db.prepare(
+      "SELECT DISTINCT b.user_id AS id FROM bans b WHERE b.user_id IN (SELECT value FROM json_each(?)) AND b.revoked_at IS NULL " +
+      "AND (b.expires_at IS NULL OR b.expires_at > CAST(strftime('%s','now') AS INTEGER))",
+    ).bind(JSON.stringify(authors)).all();
+    for (const row of result.results || []) banned.add(Number(row.id));
+  }
+  const blocked = new Set<number>();
+  if (!isStaff && viewer && viewer.id && authors.length > 0) {
+    const result = await db.prepare(
+      "SELECT blocked_id AS id FROM blocks WHERE blocker_id = ?1 AND blocked_id IN (SELECT value FROM json_each(?2)) " +
+      "UNION SELECT blocker_id AS id FROM blocks WHERE blocked_id = ?1 AND blocker_id IN (SELECT value FROM json_each(?2))",
+    ).bind(Number(viewer.id), JSON.stringify(authors)).all();
+    for (const row of result.results || []) blocked.add(Number(row.id));
+  }
+  const levelOk = (row: VisibilityRow): boolean =>
+    !banned.has(Number(row.author_id)) && !blocked.has(Number(row.author_id));
+  return candidates.map((row) => {
+    if (!row || !levelOk(row)) return false;
+    let ancestorId = row.parent_id;
+    for (let depth = 0; ancestorId !== null && ancestorId !== undefined && depth < 2; depth++) {
+      const ancestor = posts.get(Number(ancestorId));
+      if (!ancestor || (ancestor.visibility !== "public" && !isStaff) || !levelOk(ancestor)) return false;
+      ancestorId = ancestor.parent_id;
+    }
+    return true;
+  });
+}
+
 // Wave 40 (whole-repo visibility audit): the SQL twins of canViewPost for
 // list reads that cannot loop per row. ACTIVE_BAN_SQL(column) is the active-
 // ban predicate keyed on any user-id column (expired/revoked bans don't

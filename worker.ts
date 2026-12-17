@@ -18,7 +18,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-import { forumDb } from "./api/core/forum-db.ts";
+import { forumDb, withRequestDb } from "./api/core/forum-db.ts";
 import { HttpError, json, secureResponse, securityHeaders, unconditional } from "./api/core/http.ts";
 import { sealLegacyTotpSecrets } from "./api/core/totp-secret-box.ts";
 import { STATIC_HTML_PAGES } from "./constants.ts";
@@ -433,7 +433,8 @@ async function maintenanceResponse(request: Request, env: Env) {
 }
 
 export default {
-  async scheduled(_controller: ScheduledController | null | undefined, env: Env): Promise<void> {
+  async scheduled(_controller: ScheduledController | null | undefined, sharedEnv: Env): Promise<void> {
+    const env = withRequestDb(sharedEnv);
     // client_errors_daily is keyed by UTC day with 90-day retention, so the
     // prune only ever finds work once a day: run it on the daily 03:17 cron,
     // not on all 1,440 minute ticks (each one cost Free-plan CPU, profiled
@@ -491,7 +492,8 @@ export default {
       }
     }
   },
-  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  async fetch(request: Request, sharedEnv: Env, ctx: ExecutionContext): Promise<Response> {
+    const env = withRequestDb(sharedEnv);
     rememberExecutionContext(request, ctx);
     const url = new URL(request.url);
     const canonicalOrigin = configuredOrigin(env && env.SITE_ORIGIN);

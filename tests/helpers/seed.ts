@@ -22,6 +22,8 @@
 // node:sqlite referee; sessions are FORGED the way api/core/auth.ts reads
 // them (sessions.token_hash = sha256(token), cookie __Host-wempo_session).
 import { createHash, randomBytes } from "node:crypto";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { LibsqlForumDb } from "../../api/core/forum-db-libsql.ts";
 import { hashPassword } from "../../api/core/passwords.ts";
 import worker from "../../worker.ts";
 import type { DatabaseSync } from "node:sqlite";
@@ -105,6 +107,37 @@ export function makeRequest(path: string, { method = "GET", body, headers = {}, 
 
 const TEST_CONTEXT = { waitUntil() {} } as unknown as ExecutionContext;
 
-export function call(env: TestEnv, path: string, options?: RequestOptions): Promise<Response> {
-  return worker.fetch(makeRequest(path, options), env, TEST_CONTEXT);
+// With FORUM_TEST_DRIVER=libsql, the most database round trips any request
+// made, per route (ids folded to :id). FORUM_DB_BUDGET_REPORT=<file> writes
+// it as JSON on exit; tests/db-round-trip-budget.test.ts reads the live map.
+export const roundTripsByRoute = new Map<string, number>();
+if (process.env.FORUM_DB_BUDGET_REPORT) {
+  const file = process.env.FORUM_DB_BUDGET_REPORT;
+  process.once("exit", () => {
+    const existing: Record<string, number> = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) as Record<string, number> : {};
+    for (const [route, count] of roundTripsByRoute) existing[route] = Math.max(existing[route] ?? 0, count);
+    writeFileSync(file, JSON.stringify(existing, null, 1));
+  });
+}
+
+export function routeKey(method: string, path: string): string {
+  return method + " " + (path.split("?")[0] ?? path).replace(/\/(?:\d+|[0-9A-F]{10})(?=\/|$)/g, "/:id");
+}
+
+// Workers Free allows 50 subrequests per invocation and every Turso query is
+// one. 40 leaves room for the other fetches a request makes (AI, previews).
+export const DB_ROUND_TRIP_BUDGET = 40;
+
+export async function call(env: TestEnv, path: string, options?: RequestOptions): Promise<Response> {
+  const db = env.FORUM_DB as unknown;
+  if (!(db instanceof LibsqlForumDb)) return worker.fetch(makeRequest(path, options), env, TEST_CONTEXT);
+  // A view of its own, so concurrent calls in one test don't add up.
+  const view = LibsqlForumDb.requestView(db);
+  const response = await worker.fetch(makeRequest(path, options), { ...env, FORUM_DB: view } as unknown as TestEnv, TEST_CONTEXT);
+  const key = routeKey(options?.method ?? "GET", path);
+  roundTripsByRoute.set(key, Math.max(roundTripsByRoute.get(key) ?? 0, view.roundTrips));
+  if (view.roundTrips > DB_ROUND_TRIP_BUDGET) {
+    throw new Error(`${key} made ${view.roundTrips} database calls; the Turso budget is ${DB_ROUND_TRIP_BUDGET} per request`);
+  }
+  return response;
 }
