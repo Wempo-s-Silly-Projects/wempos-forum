@@ -48,6 +48,7 @@ import { navItemsFor, navRoleOf } from "../nav-items.js";
 // targets Wempo Accounts with an origin-only return; logout hands the browser
 // to the Accounts sign-out land so the Accounts session clears too.
 import { FORUM_SIGN_IN_PATH } from "../sso.js";
+import { deskHref } from "../admin-host.js";
 
 const MENU_GROUP_LABEL_KEYS = Object.freeze({
   browse: "nav.browse", account: "nav.account", language: "language.label",
@@ -75,13 +76,15 @@ function normaliseUnreadCount(value) {
 function hrefOf(entry, user) {
   if (entry.id === "signin") return FORUM_SIGN_IN_PATH;
   if (entry.id === "profile") return "/users/" + encodeURIComponent(user.username);
+  // The admin panel moved to its own host (2026-12-17): a plain link there.
+  if (entry.id === "desk") return deskHref(entry.href);
   return entry.href;
 }
 
 const labelOf = (entry, user) => t(entry.labelKey, { name: user?.username ?? "" });
 // The sign-in link is a full page load (it was the Wempo Accounts handoff
 // before Accounts v2); every other link is in-app.
-const isAppLink = (entry) => entry.id !== "signin";
+const isAppLink = (entry) => entry.id !== "signin" && !(entry.id === "desk" && deskHref(entry.href) !== entry.href);
 
 // The phone bar's active destination (v4.0): the current route's slot reads
 // aria-current="page" and responsive.css paints it with the green accent bar.

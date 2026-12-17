@@ -32,6 +32,7 @@ import { handleThreadMuteRoutes } from "./api/thread-mutes.mjs";
 import { handleThreadLockRoutes } from "./api/thread-locks.mjs";
 import { handlePasskeyRoutes } from "./api/passkeys.mjs";
 import { anubisCheck, anubisProxy } from "./api/core/anubis.mjs";
+import { adminHostRouting, adminOrigin, handleAdminHandoff, markAdminHost } from "./api/admin-host.mjs";
 import { handleEmojiStylesheet } from "./api/core/emoji-set.mjs";
 import { handlePollRoutes } from "./api/polls.mjs";
 import { handleBookmarkRoutes } from "./api/bookmarks.mjs";
@@ -142,8 +143,12 @@ const answerApiRoute = dispatch(API_HANDLERS, notFound);
 function shellMetas(env, branding, fools = "", offModules = [], settings = {}, optInModules = []) {
   const build = env.VERSION ? [env.VERSION, env.COMMIT_SHA].filter(Boolean).join("@") : "";
   const accounts = accountsOrigin(env);
+  // The admin panel's own host (api/admin-host.mjs): the desk link and the
+  // router read these two; both are absent when the desk stays at /admin.
+  const admin = adminOrigin(env);
   return [
     ["app-build", build], ["accounts-origin", accounts],
+    ["admin-origin", admin], ["site-origin", admin ? configuredOrigin(env.SITE_ORIGIN) : ""],
     ["site-name", branding.name], ["site-tagline", branding.tagline], ["site-footer", branding.footer],
     ["source-url", sourceUrl(env)], ["saturday-fools", fools], ["site-modules-off", offModules.join(",")],
     ["site-modules-on", optInModules.join(",")],
@@ -412,6 +417,8 @@ export default {
     if (env.MAINTENANCE_MODE === "on" || env.MAINTENANCE_MODE === "true" || await isAutoMaintenanceActive(env)) {
       return maintenanceResponse(request, env);
     }
+    const otherHost = adminHostRouting(request, env, url);
+    if (otherHost) return otherHost;
     if (url.pathname.startsWith("/api/")) {
       try {
         const maintenance = await maintenanceApiResponse(request, env, url.pathname);
@@ -458,12 +465,18 @@ export default {
     if (anubisPage) return withChallengeLinkHeader(anubisPage, url.pathname);
     const gated = await anubisCheck(request, env);
     if (gated) return gated;
+    try {
+      const handoff = await handleAdminHandoff(request, env, url);
+      if (handoff) return secureResponse(handoff);
+    } catch (error) {
+      return errorReply(error, "admin handoff failed:");
+    }
     if (!env.ASSETS) return json({ error: "static assets are not configured." }, 503);
     try {
-      const page = withDiscoveryHeaders(
+      const page = markAdminHost(withDiscoveryHeaders(
         secureResponse(await stampedAssetResponse(honestAssetResponse(await env.ASSETS.fetch(unconditional(request)), url), env, request, url)),
         url.pathname,
-      );
+      ), env, url);
       // Permalinks (G6): only a path that ended up a 404 is looked up.
       if (page.status === 404) {
         const moved = await permalinkRedirect(request, env, url);

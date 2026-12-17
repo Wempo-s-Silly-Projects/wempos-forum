@@ -18,6 +18,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
+import { otherHostUrl } from "./admin-host.js";
 import { api, setCsrfToken } from "./api.js";
 import { i18nReady, t } from "./i18n.js";
 import { createVersionProbe, reloadIfStaleBuild } from "./build-guard.js";
@@ -289,6 +290,13 @@ function installClientErrorReporting() {
 }
 
 async function renderRoute(route) {
+  // The admin panel has its own host (2026-12-17): the desk opens there, and
+  // the admin host sends every other page back to the forum.
+  const elsewhere = otherHostUrl(route.name);
+  if (elsewhere) {
+    location.assign(elsewhere);
+    return;
+  }
   // An off module's page is the not-found page; its module never loads.
   const pageModule = routeModuleId(route.name);
   if (pageModule && !siteModuleOn(pageModule)) return renderRoute({ name: "not-found" });
