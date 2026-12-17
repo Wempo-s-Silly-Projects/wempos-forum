@@ -18,7 +18,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
+// @ts-nocheck
 // Typed home headline (Batch M #5), behind "Typed headline on the home
 // page": TypeIt types the home hero's h1 (as text, never parsed as markup,
 // no cursor), then Splitting.js splits it into letters for one CSS wave.

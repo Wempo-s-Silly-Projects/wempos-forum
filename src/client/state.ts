@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // v4.0 plan 4 Task 2: the boot state app.js's monolith used to hold in its
 // closure scope, as a mutable property bag. Route modules need the same live
 // values the monolith shared freely (who is signed in, which route is active,
@@ -40,7 +39,7 @@ export const state = {
 // Settles once app.js has read the session, so state.currentUser is the
 // signed-in user or null. Late modules (the chat widget) gate on it instead
 // of sending their own request just to find out a guest is signed out.
-let settleSessionKnown;
+let settleSessionKnown: (value?: unknown) => void = () => undefined;
 const sessionKnownPromise = new Promise((resolve) => { settleSessionKnown = resolve; });
 export const sessionKnown = () => sessionKnownPromise;
 export const markSessionKnown = () => settleSessionKnown();

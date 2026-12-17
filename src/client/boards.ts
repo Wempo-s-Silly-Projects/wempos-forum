@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 import { t } from "./i18n.ts";
 // Category set (v3.1, Discourse-style): one list shared by the sidebar, the
 // composer's category picker, and the /c/<slug> routes. The slugs are the
@@ -71,11 +70,11 @@ export const BOARDS = [
 
 export const BOARD_BY_SLUG = Object.fromEntries(BOARDS.map((board) => [board.slug, board]));
 
-export const boardLabel = (slug) => BOARD_BY_SLUG[slug]?.label || t("boards.generalLabel");
+export const boardLabel = (slug: string): string => BOARD_BY_SLUG[slug]?.label || t("boards.generalLabel");
 
 // The composer's category picker: every category the given session member may
 // start a topic in (staff-only categories appear for staff alone).
-export const composerBoardChoices = (user) => BOARDS
+export const composerBoardChoices = (user?: { readonly role?: unknown } | null): { value: string; label: string }[] => BOARDS
   .filter((board) => !board.staffOnly ||
     (user && (user.role === "owner" || user.role === "admin")))
   .map((board) => ({ value: board.slug, label: board.label }));

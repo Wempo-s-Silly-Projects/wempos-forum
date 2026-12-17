@@ -34,7 +34,7 @@ export const SHORTCUT_ROWS = Object.freeze([
   "shortcuts.close",
 ]);
 
-export function createShortcutSheet(document) {
+export function createShortcutSheet(document          )                     {
   const sheet = document.createElement("details");
   sheet.className = "shortcut-sheet";
   const summary = document.createElement("summary");

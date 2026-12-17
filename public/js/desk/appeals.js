@@ -28,7 +28,21 @@ import { outcomeLabel } from "../mod-notices.js";
 // decision pair; decided ones show their outcome. Appeals are BAN appeals
 // since the auto-mod removal (v4.2) — every card shows the ban reason so the
 // desk can judge the appeal, not just read it.
-function createAppealQueue(appeals, document) {
+/** One appeal row as /api/admin/appeals sends it. */
+                         
+                      
+                            
+                        
+                                  
+                                       
+                                     
+                        
+                          
+                                      
+                                              
+ 
+
+function createAppealQueue(appeals                   , document          )                 {
   const list = document.createElement("div");
   list.className = "appeal-list";
   if (!appeals.length) {
@@ -59,7 +73,7 @@ function createAppealQueue(appeals, document) {
       for (const [decision, label, className] of [
         ["approve", t("desk.appeals.approveButton"), "button button-primary"],
         ["deny", t("desk.appeals.denyButton"), "button button-danger"],
-      ]) {
+      ]         ) {
         const form = document.createElement("form");
         form.dataset.form = "admin-appeal";
         form.dataset.appealId = String(appeal.id);

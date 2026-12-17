@@ -31,8 +31,15 @@ const BAR_SPEED_MS = 200;
 
 const loadNProgress = () => loadVendorScripts(globalThis.document, [NPROGRESS_SRC], () => globalThis.NProgress);
 
-export function createRouteProgress({ load = loadNProgress, win = globalThis } = {}) {
-  let ready = null;
+                                                             
+
+                                       
+                                              
+                                   
+ 
+
+export function createRouteProgress({ load = loadNProgress, win = globalThis }                       = {})                                                    {
+  let ready                               = null;
   const library = () => {
     ready ??= load().then((nprogress) => {
       const still = prefersReducedMotion(win);

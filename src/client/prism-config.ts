@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Prism manual mode (v5.74, slate 2026-11-22-d). code-highlight.js loads
 // this classic script before public/js/vendor/prism.js, which reads the flag
 // at start-up: Prism then never highlights the whole page on its own, and

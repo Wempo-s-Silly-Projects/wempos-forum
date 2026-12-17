@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Keyboard shortcuts sheet (wave 2026-11-21-29 F2): a closed-by-default
 // <details> beside the J/K hint on a thread page, listing the shortcuts the
 // forum already has (J/K posts, Ctrl/Cmd+Enter posts, the image viewer's
@@ -35,7 +34,7 @@ export const SHORTCUT_ROWS = Object.freeze([
   "shortcuts.close",
 ]);
 
-export function createShortcutSheet(document) {
+export function createShortcutSheet(document: Document): HTMLDetailsElement {
   const sheet = document.createElement("details");
   sheet.className = "shortcut-sheet";
   const summary = document.createElement("summary");

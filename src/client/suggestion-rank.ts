@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 import { t } from "./i18n.ts";
 
 // Suggestion rank (wave 2026-11-21-34): the Suggestions board lists ideas by
@@ -28,10 +27,10 @@ import { t } from "./i18n.ts";
 // count. The badge leads the author row; screen readers hear "Rank N by
 // votes" from a visually-hidden label instead of the bare "#N". The number
 // is the order on this page view; it touches no storage, makes no request.
-export function numberSuggestionCards(document, container) {
+export function numberSuggestionCards(document: Document, container: ParentNode): void {
   const cards = [...container.querySelectorAll("div.post-list")]
     .flatMap((list) => [...list.children])
-    .filter((node) => String(node.className).split(" ").includes("post-card"));
+    .filter((node): node is HTMLElement => String(node.className).split(" ").includes("post-card"));
   cards.forEach((card, index) => {
     if (card.dataset.suggestionRank) return;
     const author = card.querySelector("div.post-author");
