@@ -32,7 +32,8 @@ import { createLeaderboardTable } from "../leaderboard-table.js";
 import { createLoadMoreTag, createTagIndex, createTagPage, createTagThreadRows, tagListingPath } from "../tags.js";
 import { rememberSearch } from "../recent-searches.js";
 import { fullSearchPagePath, searchPagePath } from "../search-filters.js";
-import { siteModuleOn } from "../site-modules.js";
+import { siteModuleOn, siteModuleOptedIn } from "../site-modules.js";
+import { HASHTAGS_MODULE } from "../markdown.js";
 import { createAboutPage } from "../about.js";
 
 async function renderRulesRoute(context, version) {
@@ -73,8 +74,13 @@ async function renderLeaderboardRoute(context, version) {
 // Thread tags (v5.44): /tag/<slug> — the tagged threads, newest first, for
 // guests too. An unknown tag is the server's 404, painted as the 404 page by
 // app.js.
+// With hashtags on (A20), a #tag nobody has made yet lands on the empty tag
+// page, not the 404: hashtag links are blind (the parser can't know the tags).
 async function renderTagRoute(route, context, version) {
-  const data = await api(tagListingPath(route.slug));
+  const data = await api(tagListingPath(route.slug)).catch((error) => {
+    if (error?.status !== 404 || !siteModuleOptedIn(HASHTAGS_MODULE, document)) throw error;
+    return { tag: { slug: route.slug, label: "#" + route.slug }, threads: [] };
+  });
   if (version !== state.renderVersion) return;
   addHeading(main, t("tags.pageTitle", { label: String(data.tag?.label ?? "") }), 2);
   main.append(createTagPage(document, data));

@@ -27,6 +27,8 @@
 // ever reach an href. No dependencies: the parser is plain string walking.
 import { t } from "./i18n.js";
 import { FLAG_NAMES, MOREMOJI_FLAGS, shortcodeSrc } from "./twemoji-flags.js";
+import { BOARD_BY_SLUG } from "./boards.js";
+import { siteModuleOptedIn } from "./site-modules.js";
 
 const SAFE_PREFIXES = ["http://", "https://", "/"];
 const SPOILER_MARK = "||";
@@ -88,6 +90,52 @@ function mentionHandleAt(value, at) {
   return match ? match[1] : null;
 }
 
+// A hashtag (A20, Discourse's #category / #tag links; the "hashtags" module,
+// off by default) is a "#" after the text start or a char that isn't
+// [A-Za-z0-9_&/#] (so URL fragments, "&#38;" and "##" never match), then a
+// 2-24 char slug of [A-Za-z0-9-] that starts and ends alphanumeric and holds
+// at least one letter ("#123" stays text), then an optional "::tag". A letter
+// or digit of any script right after ends the match ("#café" stays text).
+// The slug folds to lowercase, so it can never escape its href segment: a
+// board slug links /c/<slug>, anything else (or any "::tag") /tag/<slug>.
+// Inline code and fenced blocks are consumed before a "#" is ever seen.
+const HASHTAG_SLUG = /(?=[A-Za-z0-9-]*[A-Za-z])([A-Za-z0-9](?:[A-Za-z0-9-]{0,22}[A-Za-z0-9]))(::tag)?(?![\p{L}\p{N}_])/u.source;
+const HASHTAG_PATTERN = new RegExp("(?:^|[^A-Za-z0-9_&/#])#" + HASHTAG_SLUG, "gu");
+const HASHTAG_AT = new RegExp("#" + HASHTAG_SLUG, "uy");
+const HASHTAG_LOOKBEHIND = 2; // the char HASHTAG_PATTERN consumes before "#" (2 units when astral)
+export const HASHTAGS_MODULE = "hashtags";
+
+// The next hashtag "#" at or after `from`; -1 when there is none. The scan
+// starts two units early so the char before a "#" at `from` still counts.
+function nextHashtagOpen(value, from) {
+  HASHTAG_PATTERN.lastIndex = Math.max(0, from - HASHTAG_LOOKBEHIND);
+  let match;
+  while ((match = HASHTAG_PATTERN.exec(value)) !== null) {
+    const at = match.index + match[0].indexOf("#");
+    if (at >= from) return at;
+    HASHTAG_PATTERN.lastIndex = at + 1;
+  }
+  return -1;
+}
+
+// The hashtag that starts at a "#" position: { slug (lowercase), typed,
+// forceTag, length } or null.
+export function hashtagAt(value, at) {
+  HASHTAG_AT.lastIndex = at;
+  const match = HASHTAG_AT.exec(value);
+  if (!match) return null;
+  return { slug: match[1].toLowerCase(), typed: match[1], forceTag: Boolean(match[2]), length: match[0].length };
+}
+
+// Where a hashtag goes and what its chip says: a board (unless "::tag") gets
+// its translated name, a tag keeps the text as typed.
+export function hashtagTarget(hashtag) {
+  const board = hashtag.forceTag ? null : BOARD_BY_SLUG[hashtag.slug];
+  return board
+    ? { kind: "board", href: "/c/" + hashtag.slug, text: "#" + board.label, label: t("hashtags.boardLink", { name: board.label }) }
+    : { kind: "tag", href: "/tag/" + hashtag.slug, text: "#" + hashtag.typed, label: t("tags.pageTitle", { label: hashtag.slug }) };
+}
+
 // Wave 19: parseInline only ever scans forward, so the next occurrence of a
 // marker at or after `from` stays valid until the scan passes it, and a miss
 // stays a miss. Caching each marker's last answer keeps marker-heavy bodies
@@ -108,7 +156,7 @@ function forwardFinder(search, lookbehind = 0) {
   };
 }
 
-function inlineFinders(value) {
+function inlineFinders(value, hashtags = false) {
   const seek = (needle) => forwardFinder((from) => value.indexOf(needle, from));
   return {
     code: seek("`"),
@@ -121,6 +169,7 @@ function inlineFinders(value) {
     closeParen: seek(")"),
     em: forwardFinder((from) => nextItalicOpen(value, from)),
     mention: forwardFinder((from) => nextMentionOpen(value, from), MENTION_LOOKBEHIND),
+    hashtag: hashtags ? forwardFinder((from) => nextHashtagOpen(value, from), HASHTAG_LOOKBEHIND) : () => -1,
   };
 }
 
@@ -128,7 +177,7 @@ function inlineFinders(value) {
 // `text` is pushed onto it, so maskSpoilers hides exactly what renders hidden.
 export function parseInline(document, text, spoilerRanges = null) {
   const value = String(text ?? "");
-  const find = inlineFinders(value);
+  const find = inlineFinders(value, siteModuleOptedIn(HASHTAGS_MODULE, document));
   const nodes = [];
   let start = 0;
   let index = 0;
@@ -140,7 +189,8 @@ export function parseInline(document, text, spoilerRanges = null) {
     const linkOpen = find.link(index);
     const emOpen = find.em(index);
     const mentionOpen = find.mention(index);
-    const next = pickFirst([codeOpen, boldOpen, strikeOpen, spoilerOpen, emOpen, linkOpen, mentionOpen]);
+    const hashtagOpen = find.hashtag(index);
+    const next = pickFirst([codeOpen, boldOpen, strikeOpen, spoilerOpen, emOpen, linkOpen, mentionOpen, hashtagOpen]);
     if (next === -1 || next >= value.length) break;
     const emitPre = () => {
       if (next > start) pushPlain(document, nodes, value.slice(start, next));
@@ -211,6 +261,21 @@ export function parseInline(document, text, spoilerRanges = null) {
       emitPre();
       nodes.push(makeInline(document, "em", emBody));
       start = index = close + 1;
+      continue;
+    }
+    // Hashtag token (A20): "#board" → /c/<slug>, "#tag" / "#slug::tag" → /tag/<slug>.
+    const hashtag = next === hashtagOpen ? hashtagAt(value, next) : null;
+    if (hashtag) {
+      emitPre();
+      const target = hashtagTarget(hashtag);
+      const anchor = document.createElement("a");
+      anchor.textContent = target.text;
+      anchor.href = target.href;
+      anchor.setAttribute("class", "hashtag");
+      anchor.setAttribute("data-kind", target.kind);
+      anchor.setAttribute("aria-label", target.label);
+      nodes.push(anchor);
+      start = index = next + hashtag.length;
       continue;
     }
     // Mention token (C2): "@handle" → a same-origin /users/<handle> anchor.

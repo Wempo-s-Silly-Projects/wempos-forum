@@ -256,6 +256,13 @@ export const MODULES: readonly ModuleEntry[] = Object.freeze([
     descriptionKey: "modules.desc.userCard", default: MODULE_OFF, client: true, optIn: true,
     paths: Object.freeze(["/api/user-card/"]),
   }),
+  // Discourse's hashtags (A20, core in Discourse): "#board" in a post links
+  // the board as a chip, "#tag" (or "#slug::tag") the tag page. Parsed in the
+  // browser only (public/js/markdown.js); nothing is stored.
+  entry({
+    id: "hashtags", category: "posting", labelKey: "modules.label.hashtags",
+    descriptionKey: "modules.desc.hashtags", default: MODULE_OFF, client: true, optIn: true,
+  }),
   // Discourse's discourse-cakeday plugin (C9): a 🎂 on join anniversaries
   // (public/js/cakeday.js; the post payload carries author.cakeday).
   entry({

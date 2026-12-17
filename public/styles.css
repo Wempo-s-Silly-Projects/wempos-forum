@@ -5304,6 +5304,10 @@ form[data-form] .form-field textarea[name="body"] {
 .user-card-facts { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; margin-block: 0.5rem 0; opacity: 0.8; }
 .user-card-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-block-start: 0.5rem; }
 .user-card-note, .user-card-status { margin-block: 0.5rem 0; }
+/* Hashtags (A20): "#board" chips and "#tag" links inside post text. */
+.hashtag { padding-inline: 0.3rem; border-radius: 999px; background: var(--soft-green); color: var(--green-ink); text-decoration: none; overflow-wrap: anywhere; }
+.hashtag[data-kind="tag"] { background: transparent; text-decoration: underline; padding-inline: 0; }
+.hashtag:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
 
 /* Link posts (Discourse-parity A11): the post's outside link as a host chip. */
 .featured-link {
