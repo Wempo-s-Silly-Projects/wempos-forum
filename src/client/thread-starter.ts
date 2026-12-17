@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Thread-author chip (wave 2026-11-21-7 F2): on a thread page, replies written
 // by the member who started the thread carry a small "Author" chip next to the
 // name, so a reader can follow the original poster's answers at a glance.
@@ -27,23 +26,25 @@ import { t } from "./i18n.ts";
 
 const CHIP_CLASS = "role-badge-op";
 
-function positiveId(value) {
+interface PostRef { id?: unknown; parent?: unknown; author?: { id?: unknown } | null }
+
+function positiveId(value: unknown): number | null {
   const id = Number(value);
   return Number.isInteger(id) && id > 0 ? id : null;
 }
 
 // The root post's author id, or null for a removed account.
-export function threadStarterId(post) {
+export function threadStarterId(post: PostRef | null | undefined): number | null {
   return post?.author ? positiveId(post.author.id) : null;
 }
 
-export function isThreadStarterReply(reply, starterId) {
+export function isThreadStarterReply(reply: PostRef | null | undefined, starterId: unknown): boolean {
   const starter = positiveId(starterId);
   if (!starter || !reply?.parent || !reply.author) return false;
   return positiveId(reply.author.id) === starter;
 }
 
-function createChip(document) {
+function createChip(document: Document): HTMLSpanElement {
   const chip = document.createElement("span");
   chip.className = "role-badge " + CHIP_CLASS;
   chip.textContent = t("render.threadAuthor");
@@ -51,14 +52,14 @@ function createChip(document) {
   return chip;
 }
 
-function hasChip(row) {
+function hasChip(row: Element): boolean {
   if (typeof row.querySelector === "function") return Boolean(row.querySelector("." + CHIP_CLASS));
   return Array.from(row.children ?? []).some((child) => child.className?.split?.(" ").includes(CHIP_CLASS));
 }
 
 // Appends the chip to each starter reply's author row inside `container`.
 // Idempotent: a row that already carries the chip is left alone.
-export function markThreadStarterReplies(document, container, replies, starterId) {
+export function markThreadStarterReplies(document: Document, container: ParentNode | null | undefined, replies: Iterable<PostRef> | null | undefined, starterId: unknown): void {
   if (!container || typeof container.querySelector !== "function") return;
   for (const reply of replies ?? []) {
     if (!isThreadStarterReply(reply, starterId)) continue;

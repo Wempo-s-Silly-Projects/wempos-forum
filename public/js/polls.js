@@ -30,28 +30,40 @@ import { createIcon } from "./icons.js";
 
 // v5.38.0 F3: "in 3 hours" in the reader's language (Intl, no strings), or ""
 // for a missing, unparseable or already passed closing time.
-const RELATIVE_UNITS = [["day", 86400], ["hour", 3600], ["minute", 60]];
-export function formatClosesIn(closesAt, nowMs = Date.now(), locale = DEFAULT_LOCALE) {
+                                                                   
+const RELATIVE_UNITS                          = [["day", 86400], ["hour", 3600], ["minute", 60]];
+export function formatClosesIn(closesAt                           , nowMs         = Date.now(), locale         = DEFAULT_LOCALE)         {
   if (!closesAt) return "";
   const left = (Date.parse(closesAt) - nowMs) / 1000;
   if (!Number.isFinite(left) || left <= 0) return "";
-  let format;
+  let format                         ;
   try {
     format = new Intl.RelativeTimeFormat(locale, { numeric: "always" });
   } catch {
     format = new Intl.RelativeTimeFormat(DEFAULT_LOCALE, { numeric: "always" });
   }
-  const [unit, size] = RELATIVE_UNITS.find(([, seconds]) => left >= seconds) ?? RELATIVE_UNITS.at(-1);
+  const [unit, size] = RELATIVE_UNITS.find(([, seconds]) => left >= seconds) ?? (RELATIVE_UNITS.at(-1)                );
   return format.format(Math.max(1, Math.round(left / size)), unit);
 }
 
 // v5.38.0 F3: closing-time choices (seconds from now; "" clears).
-export const POLL_DEADLINE_CHOICES = [
+export const POLL_DEADLINE_CHOICES                                         = [
   ["", "polls.deadlineNone"], ["3600", "polls.deadlineHour"], ["86400", "polls.deadlineDay"],
   ["604800", "polls.deadlineWeek"], ["2592000", "polls.deadlineMonth"],
 ];
 
-function deadlineControl(document) {
+                                                                    
+                           
+                                
+                   
+                       
+                   
+                         
+                           
+                      
+ 
+
+function deadlineControl(document          )                 {
   const wrap = document.createElement("div");
   wrap.className = "poll-deadline";
   const select = document.createElement("select");
@@ -67,7 +79,7 @@ function deadlineControl(document) {
   return wrap;
 }
 
-export function renderPollBlock(poll, document, currentUser = null) {
+export function renderPollBlock(poll                             , document          , currentUser          = null)                        {
   if (!poll || !Array.isArray(poll.options) || poll.options.length === 0) return null;
   const block = document.createElement("div");
   block.className = "post-poll";
@@ -157,7 +169,7 @@ export function renderPollBlock(poll, document, currentUser = null) {
   return block;
 }
 
-function pollButton(document, action, className, label) {
+function pollButton(document          , action        , className        , label        )                    {
   const button = document.createElement("button");
   button.type = "button";
   button.className = className;

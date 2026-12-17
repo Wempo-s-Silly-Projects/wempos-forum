@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Polls (C3): the pure result-bars builder for the detail view. DOM-in/DOM-out
 // (the render tests drive it through createPostCard with a mock document).
 // Results are ALWAYS visible to everyone; members additionally get one vote
@@ -31,28 +30,40 @@ import { createIcon } from "./icons.ts";
 
 // v5.38.0 F3: "in 3 hours" in the reader's language (Intl, no strings), or ""
 // for a missing, unparseable or already passed closing time.
-const RELATIVE_UNITS = [["day", 86400], ["hour", 3600], ["minute", 60]];
-export function formatClosesIn(closesAt, nowMs = Date.now(), locale = DEFAULT_LOCALE) {
+type RelativeUnit = readonly [Intl.RelativeTimeFormatUnit, number];
+const RELATIVE_UNITS: readonly RelativeUnit[] = [["day", 86400], ["hour", 3600], ["minute", 60]];
+export function formatClosesIn(closesAt: string | null | undefined, nowMs: number = Date.now(), locale: string = DEFAULT_LOCALE): string {
   if (!closesAt) return "";
   const left = (Date.parse(closesAt) - nowMs) / 1000;
   if (!Number.isFinite(left) || left <= 0) return "";
-  let format;
+  let format: Intl.RelativeTimeFormat;
   try {
     format = new Intl.RelativeTimeFormat(locale, { numeric: "always" });
   } catch {
     format = new Intl.RelativeTimeFormat(DEFAULT_LOCALE, { numeric: "always" });
   }
-  const [unit, size] = RELATIVE_UNITS.find(([, seconds]) => left >= seconds) ?? RELATIVE_UNITS.at(-1);
+  const [unit, size] = RELATIVE_UNITS.find(([, seconds]) => left >= seconds) ?? (RELATIVE_UNITS.at(-1) as RelativeUnit);
   return format.format(Math.max(1, Math.round(left / size)), unit);
 }
 
 // v5.38.0 F3: closing-time choices (seconds from now; "" clears).
-export const POLL_DEADLINE_CHOICES = [
+export const POLL_DEADLINE_CHOICES: readonly (readonly [string, string])[] = [
   ["", "polls.deadlineNone"], ["3600", "polls.deadlineHour"], ["86400", "polls.deadlineDay"],
   ["604800", "polls.deadlineWeek"], ["2592000", "polls.deadlineMonth"],
 ];
 
-function deadlineControl(document) {
+interface PollOption { id: unknown; label: string; count?: unknown }
+export interface PollView {
+  options?: PollOption[] | null;
+  question: string;
+  totalVotes?: unknown;
+  closed?: unknown;
+  viewerOption?: unknown;
+  closesAt?: string | null;
+  canManage?: unknown;
+}
+
+function deadlineControl(document: Document): HTMLDivElement {
   const wrap = document.createElement("div");
   wrap.className = "poll-deadline";
   const select = document.createElement("select");
@@ -68,7 +79,7 @@ function deadlineControl(document) {
   return wrap;
 }
 
-export function renderPollBlock(poll, document, currentUser = null) {
+export function renderPollBlock(poll: PollView | null | undefined, document: Document, currentUser: unknown = null): HTMLDivElement | null {
   if (!poll || !Array.isArray(poll.options) || poll.options.length === 0) return null;
   const block = document.createElement("div");
   block.className = "post-poll";
@@ -158,7 +169,7 @@ export function renderPollBlock(poll, document, currentUser = null) {
   return block;
 }
 
-function pollButton(document, action, className, label) {
+function pollButton(document: Document, action: string, className: string, label: string): HTMLButtonElement {
   const button = document.createElement("button");
   button.type = "button";
   button.className = className;

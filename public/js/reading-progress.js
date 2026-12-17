@@ -32,24 +32,24 @@ export const PROGRESS_CLASS = "reading-progress";
 export const PROGRESS_STILL_CLASS = "reading-progress-still";
 const PERCENT = 100;
 
-let activeStop = null;
+let activeStop                      = null;
 
 // Percent scrolled through `rect` (the content's viewport rect), clamped to
 // 0-100; null when the content fits the viewport (nothing to track).
-export function readingProgress(rect, viewportHeight) {
+export function readingProgress(rect                                                        , viewportHeight         )                {
   const scrollable = Number(rect?.height) - Number(viewportHeight);
   if (!(scrollable > 0)) return null;
-  const percent = (-Number(rect.top) / scrollable) * PERCENT;
+  const percent = (-Number(rect?.top) / scrollable) * PERCENT;
   return Math.min(PERCENT, Math.max(0, Math.round(percent * 100) / 100));
 }
 
-export function stopReadingProgress() {
+export function stopReadingProgress()       {
   activeStop?.();
 }
 
-export function startReadingProgress(doc, win, content, {
+export function startReadingProgress(doc          , win                            , content                            , {
   reducedMotion = prefersReducedMotion(win),
-} = {}) {
+}                              = {})                      {
   stopReadingProgress();
   if (!doc?.body || !win?.addEventListener || !content?.getBoundingClientRect) return null;
   const bar = doc.createElement("div");
@@ -58,7 +58,7 @@ export function startReadingProgress(doc, win, content, {
   bar.setAttribute("aria-hidden", "true");
   doc.body.append(bar);
 
-  let frame = null;
+  let frame                = null;
   const update = () => {
     frame = null;
     const percent = readingProgress(content.getBoundingClientRect(), win.innerHeight);
@@ -68,7 +68,7 @@ export function startReadingProgress(doc, win, content, {
   const onChange = () => {
     if (frame === null) frame = win.requestAnimationFrame(update);
   };
-  const listenerOptions = { passive: true };
+  const listenerOptions                          = { passive: true };
   win.addEventListener("scroll", onChange, listenerOptions);
   win.addEventListener("resize", onChange, listenerOptions);
   update();

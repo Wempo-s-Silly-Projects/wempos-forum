@@ -18,10 +18,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 import { BOARD_BY_SLUG } from "./boards.ts";
+import type { AppRoute } from "./state.ts";
 
-export const isPlainLeftClick = (event) =>
+export const isPlainLeftClick = (event: MouseEvent): boolean =>
   event.button === 0 && !event.metaKey && !event.ctrlKey &&
   !event.shiftKey && !event.altKey;
 
@@ -33,9 +33,9 @@ export const isPlainLeftClick = (event) =>
 // Newest the home page; it fetches exactly like the default view.
 export const FEED_VIEWS = ["new", "latest"];
 
-const withFeedView = (route, search) => {
+const withFeedView = (route: AppRoute, search: string): AppRoute => {
   const view = new URLSearchParams(search).get("view");
-  return FEED_VIEWS.includes(view) && route.board !== "suggestions" ? { ...route, view } : route;
+  return view !== null && FEED_VIEWS.includes(view) && route.board !== "suggestions" ? { ...route, view } : route;
 };
 
 // Search filters (wave 5.36): `?since=` and `?sort=` on a search. Only a
@@ -44,12 +44,12 @@ const withFeedView = (route, search) => {
 export const SEARCH_SINCE = Object.freeze(["any", "week", "month", "year"]);
 export const SEARCH_SORTS = Object.freeze(["relevant", "new"]);
 
-export const searchFilters = (params) => {
+export const searchFilters = (params: URLSearchParams): { since?: string; sort?: string } => {
   const since = params.get("since");
   const sort = params.get("sort");
   return {
-    ...(SEARCH_SINCE.includes(since) && since !== SEARCH_SINCE[0] ? { since } : {}),
-    ...(SEARCH_SORTS.includes(sort) && sort !== SEARCH_SORTS[0] ? { sort } : {}),
+    ...(since !== null && SEARCH_SINCE.includes(since) && since !== SEARCH_SINCE[0] ? { since } : {}),
+    ...(sort !== null && SEARCH_SORTS.includes(sort) && sort !== SEARCH_SORTS[0] ? { sort } : {}),
   };
 };
 
@@ -70,7 +70,7 @@ export const ROUTE_NAMES = Object.freeze([
 // /users is the member directory module (D4).
 // /pub/<slug> is a published page (A27, module page-publishing).
 export const MODULE_ROUTES = Object.freeze({ "full-search": "search", about: "about", users: "user-directory", "published-page": "page-publishing" });
-export const routeModuleId = (name) => (Object.hasOwn(MODULE_ROUTES, name) ? MODULE_ROUTES[name] : null);
+export const routeModuleId = (name: string): string | null => (Object.hasOwn(MODULE_ROUTES, name) ? MODULE_ROUTES[name as keyof typeof MODULE_ROUTES] : null);
 
 export const MCP_SETUP_PATH = "/.well-known/mcp-setup";
 
@@ -78,7 +78,7 @@ export const MCP_SETUP_PATH = "/.well-known/mcp-setup";
 // api/user-directory.ts keeps the same lists for the server.
 export const USER_DIRECTORY_ORDERS = Object.freeze(["likes_received", "likes_given", "posts", "replies", "joined"]);
 export const USER_DIRECTORY_PERIODS = Object.freeze(["all", "year", "month", "week"]);
-const directoryRoute = (search) => {
+const directoryRoute = (search: string): AppRoute => {
   const params = new URLSearchParams(search);
   const order = params.get("order") ?? "";
   const period = params.get("period") ?? "";
@@ -93,7 +93,7 @@ const directoryRoute = (search) => {
   };
 };
 
-export const routeForPath = (pathname, search = "") => {
+export const routeForPath = (pathname: string, search = ""): AppRoute => {
   if (pathname === "/setup") return { name: "setup" };
   // The §4b door-swap: the password login/register pages are gone — any stale
   // /login or /register path degrades to the home route (a bare "#/login"
@@ -156,7 +156,7 @@ export const routeForPath = (pathname, search = "") => {
   const category = pathname.match(/^\/c\/([a-z0-9-]+)$/);
   if (category) {
     // Own keys only (v5.4): /c/constructor must not match Object.prototype.
-    return Object.hasOwn(BOARD_BY_SLUG, category[1])
+    return Object.hasOwn(BOARD_BY_SLUG, category[1] ?? "")
       ? withFeedView({ name: "category", board: category[1] }, search)
       : { name: "not-found" };
   }
@@ -175,7 +175,7 @@ export const routeForPath = (pathname, search = "") => {
   const user = pathname.match(/^\/users\/([^/]+)$/);
   if (user) {
     try {
-      return { name: "profile", username: decodeURIComponent(user[1]) };
+      return { name: "profile", username: decodeURIComponent(user[1] ?? "") };
     } catch (error) {
       if (error instanceof URIError) return { name: "not-found" };
       throw error;
@@ -192,7 +192,7 @@ export const routeForPath = (pathname, search = "") => {
   return { name: "not-found" };
 }
 
-export const startRouter = (onRoute) => {
+export const startRouter = (onRoute: (route: AppRoute) => void) => {
   const dispatch = () => onRoute(routeForPath(location.pathname, location.search));
   window.addEventListener("popstate", dispatch);
   dispatch();
@@ -200,7 +200,7 @@ export const startRouter = (onRoute) => {
     // replace (wave 5.6 F1): swap the current entry instead of adding one, so
     // a page that no longer exists (a just-deleted thread) leaves history and
     // Back never asks the server for it again.
-    navigate(path, { replace = false } = {}) {
+    navigate(path: string, { replace = false }: { replace?: boolean } = {}) {
       if (replace) history.replaceState({}, "", path);
       else history.pushState({}, "", path);
       dispatch();

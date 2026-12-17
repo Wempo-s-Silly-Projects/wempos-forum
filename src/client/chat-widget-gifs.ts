@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Chat widget GIFs and message bodies (wave 2026-11-21-5 split): the
 // `[gif:<id>]` token helpers, the approved-library picker both composers seat,
 // and the body node every DM and lobby row paints through.
@@ -38,12 +37,14 @@ const GIF_ID_SHAPE = /^[0-9a-f-]{36}$/;
 const GIF_TOKEN = /^\[gif:([0-9a-f-]{36})\]$/;
 export const GIF_PREVIEW_LABEL = "GIF";
 
-export const gifIdOf = (body) => {
+interface GifRow { id: string; url?: unknown }
+
+export const gifIdOf = (body: unknown): string | null => {
   const match = typeof body === "string" ? body.trim().match(GIF_TOKEN) : null;
-  return match ? match[1] : null;
+  return match ? (match[1] ?? null) : null;
 };
 
-export const gifToken = (gifId) => `[gif:${gifId}]`;
+export const gifToken = (gifId: string): string => `[gif:${gifId}]`;
 
 // Wave 5.73.1: under prefers-reduced-motion a GIF shows its first frame on a
 // <canvas> (the shared still-gif.js). The image is same-origin
@@ -51,13 +52,13 @@ export const gifToken = (gifId) => `[gif:${gifId}]`;
 // toggle button (no new strings: the label is the image's own alt key) that
 // swaps the still canvas and the animated image.
 const CHAT_STILL = { stillClass: "chat-gif", loadingClass: "chat-gif-loading" };
-const reducedMotionGifButton = (img) =>
+const reducedMotionGifButton = (img: HTMLImageElement): HTMLElement =>
   stillGifToggle(document, img, { ...CHAT_STILL, label: t("chat.gifAlt"), buttonClass: "chat-gif-toggle" }) ?? img;
 
 // A message body node: a GIF token becomes a lazy <img> from the library's
 // serving route; anything else (and a token whose image 404s — unknown or
 // unapproved ids) stays plain text. createElement/textContent only.
-export const messageBodyNode = (className, body, { dm = false, authorName = "" } = {}) => {
+export const messageBodyNode = (className: string, body: string | undefined, { dm = false, authorName = "" }: { dm?: boolean; authorName?: string } = {}): HTMLElement => {
   const node = el("p", className);
   const imageId = dm ? imageIdOf(body) : null;
   if (imageId) return fillImageBody(node, imageId, authorName);
@@ -76,7 +77,7 @@ export const messageBodyNode = (className, body, { dm = false, authorName = "" }
   img.addEventListener("error", () => {
     node.classList.remove("chat-gif-body");
     node.replaceChildren();
-    node.textContent = body;
+    node.textContent = body ?? "";
   }, { once: true });
   node.append(prefersReducedMotion() ? reducedMotionGifButton(img) : img);
   return node;
@@ -84,18 +85,20 @@ export const messageBodyNode = (className, body, { dm = false, authorName = "" }
 
 // The approved library (GET /api/gifs, the post composer picker's own list),
 // cached for the panel's lifetime; ids are shape-checked before use.
-const loadGifLibrary = async () => {
-  if (ui.gifLibrary) return ui.gifLibrary;
-  const data = await api("/api/gifs");
-  const rows = Array.isArray(data?.gifs) ? data.gifs : [];
-  ui.gifLibrary = rows.filter((gif) => typeof gif?.id === "string" && GIF_ID_SHAPE.test(gif.id));
-  return ui.gifLibrary;
+const loadGifLibrary = async (): Promise<GifRow[]> => {
+  if (ui.gifLibrary) return ui.gifLibrary as GifRow[];
+  const data = await api<{ gifs?: unknown } | null>("/api/gifs");
+  const gifs = data?.gifs;
+  const rows: unknown[] = Array.isArray(gifs) ? gifs : [];
+  const library = rows.filter((gif): gif is GifRow => typeof (gif as GifRow | null)?.id === "string" && GIF_ID_SHAPE.test((gif as GifRow).id));
+  ui.gifLibrary = library;
+  return library;
 };
 
 // The GIF button + its grid. The caller seats the toggle beside its Send
 // button and the grid inside its composer (CSS floats it above). Picking a
 // GIF closes the grid and hands the id to onPick.
-export const buildGifPicker = (onPick) => {
+export const buildGifPicker = (onPick: (gifId: string) => void): { toggle: HTMLButtonElement; grid: HTMLDivElement } => {
   const toggle = el("button", "chat-widget-gif-button", "GIF");
   toggle.type = "button";
   toggle.setAttribute("aria-label", t("chat.sendGif"));
@@ -108,7 +111,7 @@ export const buildGifPicker = (onPick) => {
     grid.hidden = true;
     toggle.setAttribute("aria-expanded", "false");
   };
-  const paintGrid = (gifs) => {
+  const paintGrid = (gifs: readonly GifRow[]) => {
     grid.replaceChildren();
     if (gifs.length === 0) {
       grid.append(el("p", "chat-widget-gif-note", t("chat.gifsEmpty")));
@@ -125,7 +128,7 @@ export const buildGifPicker = (onPick) => {
       img.loading = "lazy";
       img.decoding = "async";
       if (prefersReducedMotion()) {
-        freezeWhenLoaded(document, img, { loadingClass: CHAT_STILL.loadingClass }, (canvas) => pick.replaceChildren(canvas));
+        freezeWhenLoaded(document, img, { loadingClass: CHAT_STILL.loadingClass }, (canvas: HTMLCanvasElement) => pick.replaceChildren(canvas));
       }
       pick.append(img);
       pick.addEventListener("click", () => {

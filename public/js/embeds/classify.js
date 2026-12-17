@@ -49,24 +49,28 @@ const EXTENSION_KINDS = Object.freeze({
   glb: "model", gltf: "model",
 });
 const EXTENSION = /\.([a-z0-9]{2,5})$/i;
+                                                                               
+                                                                            
+                                                                         
+                                             
 const MARKDOWN_LINK = /^\[([^[\]\n]+)\]\(([^()\s]+)\)$/;
 const BARE_LINK = /^(?:https?:\/\/|\/(?!\/))\S+$/i;
 
 // The one link a paragraph consists of, or null. Images ("![…](…)") and
 // paragraphs with any other text are never candidates.
-export function standaloneLink(text) {
+export function standaloneLink(text         )                                        {
   const value = String(text ?? "").trim();
   if (!value || value.includes("\n") || value.length > EMBED_URL_MAX_CHARS * 2) return null;
   const markdown = MARKDOWN_LINK.exec(value);
-  if (markdown) return { url: markdown[2], label: markdown[1].trim() };
+  if (markdown) return { url: markdown[2] ?? "", label: (markdown[1] ?? "").trim() };
   return BARE_LINK.test(value) ? { url: value, label: "" } : null;
 }
 
 // A body paragraph keeps its blank lines (parseBlocks), so it is cut into
 // blank-line-separated runs; each run is then checked on its own.
-export function paragraphRuns(text) {
-  const runs = [];
-  let current = [];
+export function paragraphRuns(text         )           {
+  const runs           = [];
+  let current           = [];
   for (const line of String(text ?? "").split("\n")) {
     if (line.trim() === "") {
       if (current.length) runs.push(current.join("\n"));
@@ -81,7 +85,7 @@ export function paragraphRuns(text) {
 
 // YouTube's t= / start= value: "90", "1m30s", "1h2m3s". Anything else, or
 // more than a day, is 0 (play from the start).
-export function parseStartSeconds(raw) {
+export function parseStartSeconds(raw         )         {
   const value = String(raw ?? "").trim().toLowerCase();
   const units = value && !START_SECONDS.test(value) ? START_UNITS.exec(value) : null;
   if (value && !START_SECONDS.test(value) && !units) return 0;
@@ -91,13 +95,13 @@ export function parseStartSeconds(raw) {
   return Number.isSafeInteger(seconds) && seconds > 0 && seconds <= SECONDS_PER_DAY ? seconds : 0;
 }
 
-function youtubeId(url, host) {
+function youtubeId(url     , host        )                {
   if (host === "youtu.be") return url.pathname.slice(1).replace(/\/$/, "");
   if (url.pathname === "/watch") return url.searchParams.get("v");
   return YOUTUBE_PATH.exec(url.pathname)?.[1] ?? null;
 }
 
-function youtubeVideo(url) {
+function youtubeVideo(url     )                      {
   const host = url.hostname.toLowerCase();
   if (!YOUTUBE_HOSTS.has(host)) return null;
   const id = youtubeId(url, host);
@@ -105,7 +109,7 @@ function youtubeVideo(url) {
   return { kind: "youtube", id, start: parseStartSeconds(url.searchParams.get("t") ?? url.searchParams.get("start")) };
 }
 
-function fileName(url) {
+function fileName(url     )         {
   const last = url.pathname.split("/").pop() ?? "";
   try {
     return decodeURIComponent(last);
@@ -114,7 +118,7 @@ function fileName(url) {
   }
 }
 
-function originOf(value) {
+function originOf(value                           )                {
   try {
     return value ? new URL(value).origin : null;
   } catch {
@@ -125,11 +129,11 @@ function originOf(value) {
 // { kind: "youtube", id, start } | { kind: "hls"|"video"|"audio"|"model",
 // url, name } | null. origin is the forum's own (location.origin); without
 // one, only YouTube can match.
-export function classifyEmbed(raw, origin) {
+export function classifyEmbed(raw         , origin                           )               {
   const value = String(raw ?? "").trim();
   if (value.length > EMBED_URL_MAX_CHARS || !isSafeLinkUrl(value)) return null;
   const ownOrigin = originOf(origin);
-  let url;
+  let url     ;
   try {
     url = ownOrigin ? new URL(value, ownOrigin) : new URL(value);
   } catch {
@@ -140,6 +144,6 @@ export function classifyEmbed(raw, origin) {
   const video = youtubeVideo(url);
   if (video) return video;
   if (!ownOrigin || url.origin !== ownOrigin) return null;
-  const kind = EXTENSION_KINDS[(EXTENSION.exec(url.pathname)?.[1] ?? "").toLowerCase()];
+  const kind                        = EXTENSION_KINDS[(EXTENSION.exec(url.pathname)?.[1] ?? "").toLowerCase()                                ];
   return kind ? { kind, url: url.href, name: fileName(url) } : null;
 }

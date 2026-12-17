@@ -28,7 +28,11 @@
 import { t } from "./i18n.js";
 
 export const CONTRAST_STORAGE_KEY = "forum-contrast";
-export const CONTRAST_MODES = Object.freeze(["auto", "on", "off"]);
+                                                 
+                                                                               
+                                                              
+export const CONTRAST_MODES                          = Object.freeze(["auto", "on", "off"]         );
+const isContrastMode = (value         )                        => CONTRAST_MODES.some((mode) => mode === value);
 export const HIGH_CONTRAST_CLASS = "high-contrast";
 const MORE_CONTRAST_QUERY = "(prefers-contrast: more)"; // i18n-ignore
 const LABEL_KEYS = Object.freeze({
@@ -38,9 +42,9 @@ const LABEL_KEYS = Object.freeze({
 });
 const PICKER_ID = "contrast-pref";
 
-export const normalizeContrast = (value) => (CONTRAST_MODES.includes(value) ? value : "auto");
+export const normalizeContrast = (value         )               => (isContrastMode(value) ? value : "auto");
 
-export function readContrast(storage) {
+export function readContrast(storage                 )               {
   try {
     return normalizeContrast(storage?.getItem(CONTRAST_STORAGE_KEY) ?? null);
   } catch {
@@ -48,7 +52,7 @@ export function readContrast(storage) {
   }
 }
 
-export function prefersMoreContrast(win) {
+export function prefersMoreContrast(win          )          {
   try {
     return Boolean(win?.matchMedia?.(MORE_CONTRAST_QUERY)?.matches);
   } catch {
@@ -56,20 +60,20 @@ export function prefersMoreContrast(win) {
   }
 }
 
-export function isHighContrast(mode, win) {
+export function isHighContrast(mode         , win          )          {
   const normalized = normalizeContrast(mode);
   if (normalized === "on") return true;
   if (normalized === "off") return false;
   return prefersMoreContrast(win);
 }
 
-export function applyContrast(doc, mode, win) {
+export function applyContrast(doc          , mode         , win          )       {
   const root = doc.documentElement;
   root.dataset.contrast = normalizeContrast(mode);
   root.classList.toggle(HIGH_CONTRAST_CLASS, isHighContrast(mode, win));
 }
 
-export function createContrastPicker(doc, storage, win) {
+export function createContrastPicker(doc          , storage                 , win          )                   {
   const wrapper = doc.createElement("label");
   wrapper.className = "contrast-pref";
   wrapper.setAttribute("for", PICKER_ID);

@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Leaderboard table (Batch J): the all-time leaderboard as a real table, so
 // route-enhance.js can sort it by any column and can tick
 // the scores up. Counts carry data-sort with the raw number (locale
@@ -34,7 +33,9 @@ const COLUMNS = Object.freeze([
   { label: "ux.lbScore", numeric: true },
 ]);
 
-function headerRow(document) {
+interface LeaderboardEntry { username: string; score?: unknown; threads?: unknown; replies?: unknown; reactionsReceived?: unknown }
+
+function headerRow(document: Document): HTMLTableRowElement {
   const row = document.createElement("tr");
   for (const column of COLUMNS) {
     const cell = document.createElement("th");
@@ -46,7 +47,7 @@ function headerRow(document) {
   return row;
 }
 
-function numberCell(document, className, value, locale) {
+function numberCell(document: Document, className: string, value: unknown, locale: string): HTMLTableCellElement {
   const cell = document.createElement("td");
   cell.className = className;
   const number = Number(value) || 0;
@@ -55,7 +56,7 @@ function numberCell(document, className, value, locale) {
   return cell;
 }
 
-function bodyRow(document, entry, index, locale) {
+function bodyRow(document: Document, entry: LeaderboardEntry, index: number, locale: string): HTMLTableRowElement {
   const row = document.createElement("tr");
   row.className = "leaderboard-row";
   const rank = numberCell(document, "leaderboard-rank", index + 1, locale);
@@ -77,7 +78,7 @@ function bodyRow(document, entry, index, locale) {
   return row;
 }
 
-export function createLeaderboardTable(document, rows, { locale = currentLocale() } = {}) {
+export function createLeaderboardTable(document: Document, rows: readonly LeaderboardEntry[], { locale = currentLocale() }: { locale?: string } = {}): HTMLTableElement {
   const table = document.createElement("table");
   table.className = "leaderboard-table";
   table.setAttribute("aria-label", t("pages.leaderboardTitle"));
