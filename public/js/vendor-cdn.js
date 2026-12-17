@@ -124,7 +124,7 @@ export const VENDOR_PINS = Object.freeze([
   ["plyr.min.mjs", "plyr@3.8.5/dist/plyr.min.mjs", "sha384-RZYup73eWO2/CidNVWfK6Gm1umdxVHwktlxNgY4XZ42VTHUXpIoNHpKPHPN7B0aq", "MIT"],
   ["prism-command-line.min.js", "prismjs@1.30.0/plugins/command-line/prism-command-line.min.js", "sha384-K/vQpJPxyIZDo6iKd0MMLPWmfEn4XkfqpDUbDvl2vlPfBszmLmDCpOPh0i5bvHpi", "MIT"],
   ["punycode/punycode.es6.js", "punycode@2.3.1/punycode.es6.js", "sha384-PFc26wvBRRy6a4xfJ9oTzm3i3yklyXvLykadL6eLk0UhW2jVTtV7QfZqtC0AEoEl", "MIT"],
-  ["purify.min.js", "dompurify@3.5.0/dist/purify.min.js", "sha384-DOUwTXbuiiQxlONuue5N42674XXDfjIJ/LTPtJMZ2ZV1Ir4NRQ3OnM/yM505YQAc", "MPL-2.0 OR Apache-2.0"],
+  ["purify.min.js", "dompurify@3.5.1/dist/purify.min.js", "sha384-0wW2WsM7JTc/TTsxe+kNSzU+dvZH64ADzDeTAofsegjyZ0zHFqR13c2PNlRYidAV", "MPL-2.0 OR Apache-2.0"],
   ["qrcode-generator/qrcode.mjs", "qrcode-generator@2.0.4/dist/qrcode.mjs", "sha384-xHtsZTi0cOhTiha4kloGDUR5e5A8ixkKsF1Mmpqq3tkDpAhkA4YOKIDua/Tc0Ecd", "MIT"],
   ["screenfull.js", "screenfull@6.0.2/index.js", "sha384-EKMEd0IdeETu9GGRB11UiL4h2UkGpi9TZjjroyWonqXcdDVZ2/59WCtoY2cMxzwl", "MIT"],
   ["signature_pad.umd.min.js", "signature_pad@5.1.5/dist/signature_pad.umd.min.js", "sha384-uQF/wqZ25wRTMSLxdkgnjM/tifSkibu02bUM2GsUk5i8t/SXexmj/JoGblEi/2di", "MIT"],
