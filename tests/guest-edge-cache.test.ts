@@ -170,10 +170,27 @@ test("guest cache: no generation table means no cache, never stale", async () =>
   }
 });
 
-test("guestQueryKey: the same params in any order share one key", () => {
-  assert.equal(
-    guestQueryKey("/api/posts", new URLSearchParams("sort=new&board=general")),
-    guestQueryKey("/api/posts", new URLSearchParams("board=general&sort=new")),
-  );
-  assert.equal(guestQueryKey("/api/posts", new URLSearchParams("")), "/api/posts");
+test("guestQueryKey: only allowed params, in a fixed order, junk ignored", () => {
+  const allowed = ["board", "before", "sort", "unanswered"];
+  const key = (query: string) => guestQueryKey("/api/posts", new URLSearchParams(query), allowed);
+  assert.equal(key("sort=new&board=general"), key("board=general&sort=new"));
+  assert.equal(key("board=general&x=" + "r".repeat(50)), key("board=general"));
+  assert.equal(key("board=general&board=other"), key("board=general"));
+  assert.equal(key(""), "/api/posts");
+  assert.equal(key("utm_source=a"), "/api/posts");
+});
+
+test("guest feed: random junk params share the cached page", async () => {
+  const fake = installFakeCache();
+  try {
+    const env = makeEnv();
+    await seedThread(env);
+    const postReads = spyPostReads(env);
+    assert.equal((await call(env, "/api/posts?x=1")).status, 200);
+    const reads = postReads();
+    assert.equal((await call(env, "/api/posts?x=2&y=3")).status, 200);
+    assert.equal(postReads(), reads, "junk params hit the same cache entry");
+  } finally {
+    fake.remove();
+  }
 });

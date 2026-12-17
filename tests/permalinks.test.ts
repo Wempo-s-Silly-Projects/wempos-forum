@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Permalinks (Discourse-parity G6): off-by-default module, staff-only
 // mappings, 301 only from paths that are a 404 here, query kept, no loops.
 // Pins Discourse's GHSA-v5jw-rxc6-4cvv (a permalink leaking where a
@@ -26,10 +25,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { makeAssets, makeEnv } from "./helpers/d1.ts";
-import { call, forgeSession, seedBan, seedPost, seedUser } from "./helpers/seed.ts";
+import { makeAssets, makeEnv, type TestEnv } from "./helpers/d1.ts";
+import { call, forgeSession, seedBan, seedPost, seedUser, type ForgedSession } from "./helpers/seed.ts";
 import { cleanLink, cleanPath, withQuery } from "../api/permalinks.ts";
-import { makeFakeDocument } from "./helpers/fake-dom.ts";
+import { FakeNode, asFake, makeFakeDocument } from "./helpers/fake-dom.ts";
 import { bodyFor, createPermalinksPanel, targetText } from "#client/desk/permalinks.js";
 
 const SHELL = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
@@ -39,14 +38,15 @@ const assets = () => makeAssets((request) => {
 });
 
 let counter = 0;
-async function person(env, role = "member") {
+interface Person { session: ForgedSession }
+async function person(env: TestEnv, role = "member") {
   counter += 1;
   const id = await seedUser(env.__sqlite, { username: "pl" + role.slice(0, 3) + counter, role });
   return { id, session: forgeSession(env.__sqlite, id) };
 }
-const setSetting = (env, owner, key, value) =>
+const setSetting = (env: TestEnv, owner: Person, key: string, value: unknown) =>
   call(env, "/api/admin/settings", { method: "PUT", session: owner.session, body: { key, value } });
-const add = (env, who, body) => call(env, "/api/admin/permalinks", { method: "POST", session: who.session, body });
+const add = (env: TestEnv, who: Person, body: unknown) => call(env, "/api/admin/permalinks", { method: "POST", session: who.session, body });
 
 async function setup({ on = true } = {}) {
   const env = makeEnv({ CAPTCHA: "off", ASSETS: assets() });
@@ -76,13 +76,13 @@ test("a path target redirects with 301 and keeps the visitor's query", async () 
   const { env, owner } = await setup();
   const made = await add(env, owner, { from: "t/old-topic/12/", path: "/boards/general" });
   assert.equal(made.status, 201, await made.clone().text());
-  assert.deepEqual((await made.json()).permalink, { from: "/t/old-topic/12", to: { kind: "path", value: "/boards/general" } });
+  assert.deepEqual(((await made.json()) as { permalink: unknown }).permalink, { from: "/t/old-topic/12", to: { kind: "path", value: "/boards/general" } });
   const res = await call(env, "/t/old-topic/12?page=2&sort=old");
   assert.equal(res.status, 301);
   assert.equal(res.headers.get("Location"), "/boards/general?page=2&sort=old");
   assert.equal(res.headers.get("Cache-Control"), "no-store");
   assert.equal((await add(env, owner, { from: "/t/q/1", path: "/about?x=1" })).status, 400);
-  const list = await (await call(env, "/api/admin/permalinks", { session: owner.session })).json();
+  const list = (await (await call(env, "/api/admin/permalinks", { session: owner.session })).json()) as { permalinks: unknown[] };
   assert.equal(list.permalinks.length, 1);
 });
 
@@ -176,28 +176,30 @@ test("desk panel: builds bodies, lists rows as text, posts and refreshes", async
   assert.deepEqual(bodyFor("/o", "path", "/about"), { from: "/o", path: "/about" });
   assert.deepEqual(bodyFor("/o", "url", "https://e.x/"), { from: "/o", url: "https://e.x/" });
   assert.equal(targetText({ kind: "url", value: "<b>x</b>" }), "<b>x</b>");
-  const calls = [];
-  let rows = [{ from: "/old", to: { kind: "url", value: "<img src=x>" } }];
-  const request = async (path, options = {}) => {
+  const calls: [string, string, unknown][] = [];
+  let rows: { from: string; to: { kind: string; value: string } }[] = [{ from: "/old", to: { kind: "url", value: "<img src=x>" } }];
+  const request = async (path: string, options: { method?: string; body?: unknown } = {}) => {
     calls.push([path, options.method || "GET", options.body]);
     if ((options.method || "GET") === "GET") return { permalinks: rows };
-    if (options.method === "POST") rows = [...rows, { from: options.body.from, to: { kind: "path", value: options.body.path } }];
+    const sent = options.body as { from: string; path: string };
+    if (options.method === "POST") rows = [...rows, { from: sent.from, to: { kind: "path", value: sent.path } }];
     return { ok: true };
   };
   const document = makeFakeDocument();
   const panel = createPermalinksPanel(document, request);
   await panel.ready;
-  const list = panel.querySelector(".permalinks-list");
+  const q = (selector: string) => asFake(panel).querySelector(selector) ?? assert.fail(selector);
+  const list = q(".permalinks-list");
   assert.equal(list.children.length, 1);
   assert.match(list.textContent, /<img src=x>/);
   assert.equal(list.querySelector("img"), null);
-  const [from, target] = panel.querySelectorAll("input");
+  const [from, target] = [...asFake(panel).querySelectorAll("input")] as [FakeNode, FakeNode];
   from.value = "/new";
   target.value = "/about";
-  panel.querySelector("select").value = "path";
-  await panel.querySelector(".permalinks-form").querySelector("button").fire("click");
+  q("select").value = "path";
+  await (q(".permalinks-form").querySelector("button") ?? assert.fail("button")).fire("click");
   await new Promise((resolve) => setTimeout(resolve, 0));
   await new Promise((resolve) => setTimeout(resolve, 0));
-  assert.deepEqual(calls.find((entry) => entry[1] === "POST")[2], { from: "/new", path: "/about" });
-  assert.equal(panel.querySelector(".permalinks-list").children.length, 2);
+  assert.deepEqual(calls.find((entry) => entry[1] === "POST")?.[2], { from: "/new", path: "/about" });
+  assert.equal(q(".permalinks-list").children.length, 2);
 });

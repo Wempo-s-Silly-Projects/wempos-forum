@@ -18,29 +18,30 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 2026-11-21 F1: composer draft autosave — pure helpers + wiring pins.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   DRAFT_MAX_AGE_MS, clearAllDrafts, clearDraft, clearFormDraft, draftKey, loadDraft, saveDraft,
+  type DraftStorage,
 } from "#client/drafts.js";
 
-const memoryStorage = () => {
-  const data = new Map();
+type MemoryStorage = DraftStorage & { data: Map<string, string> };
+const memoryStorage = (): MemoryStorage => {
+  const data = new Map<string, string>();
   return {
-    getItem: (key) => (data.has(key) ? data.get(key) : null),
-    setItem: (key, value) => { data.set(key, String(value)); },
-    removeItem: (key) => { data.delete(key); },
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: unknown) => { data.set(key, String(value)); },
+    removeItem: (key: string) => { data.delete(key); },
     data,
-  };
+  } as unknown as MemoryStorage;
 };
 const throwingStorage = {
   getItem() { throw new Error("blocked"); },
   setItem() { throw new Error("blocked"); },
   removeItem() { throw new Error("blocked"); },
-};
+} as unknown as DraftStorage;
 
 test("draftKey scopes by form name and thread id", () => {
   assert.equal(draftKey("reply", 42), "forum-draft:reply:42");
@@ -113,7 +114,7 @@ const listingStorage = () => {
   return {
     ...base,
     get length() { return base.data.size; },
-    key: (index) => [...base.data.keys()][index] ?? null,
+    key: (index: number) => [...base.data.keys()][index] ?? null,
   };
 };
 

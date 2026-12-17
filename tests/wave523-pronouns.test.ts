@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // v5.23.0 F2: optional pronouns on profiles. Opt-in and empty by default (no
 // row = no pronouns). PUT /api/me/pronouns is a signed-in, CSRF-checked,
 // rate-limited write; the value is trimmed and must match
@@ -27,25 +26,26 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { makeEnv, makeLimiters } from "./helpers/d1.ts";
-import { call, forgeSession, now, seedBan, seedUser } from "./helpers/seed.ts";
+import { makeEnv, makeLimiters, type TestEnv } from "./helpers/d1.ts";
+import { call, forgeSession, now, seedBan, seedUser, type ForgedSession } from "./helpers/seed.ts";
 import { makeFakeDocument } from "./helpers/fake-dom.ts";
 import { normalizePronouns, PRONOUNS_PATTERN } from "../api/pronouns.ts";
 import { createPronouns } from "#client/profile-extras.js";
 
 const ROOT = new URL("../", import.meta.url);
-const read = (path) => readFileSync(new URL(path, ROOT), "utf8");
+interface Profile { pronouns?: unknown; unavailable?: boolean; banned?: boolean; bio?: string }
+const read = (path: string) => readFileSync(new URL(path, ROOT), "utf8");
 const MIGRATION = "migrations/0062_profile_pronouns.sql";
 
-async function member(env, username = "alice") {
+async function member(env: TestEnv, username = "alice") {
   const id = await seedUser(env.__sqlite, { username });
   return { id, session: forgeSession(env.__sqlite, id) };
 }
 
-const putPronouns = (env, session, pronouns) =>
+const putPronouns = (env: TestEnv, session: ForgedSession, pronouns: unknown) =>
   call(env, "/api/me/pronouns", { method: "PUT", body: { pronouns }, session });
 
-const pronounsRow = (env, userId) =>
+const pronounsRow = (env: TestEnv, userId: number) =>
   env.__sqlite.prepare("SELECT pronouns, updated_at FROM profile_pronouns WHERE user_id = ?").get(userId);
 
 // ---- migration -----------------------------------------------------------
@@ -62,9 +62,9 @@ test("profile_pronouns rows are wiped with the account: users FK with ON DELETE 
   const env = makeEnv();
   const fks = env.__sqlite.prepare("PRAGMA foreign_key_list(profile_pronouns)").all();
   assert.equal(fks.length, 1);
-  assert.equal(fks[0].table, "users");
-  assert.equal(fks[0].from, "user_id");
-  assert.equal(fks[0].on_delete, "CASCADE");
+  assert.equal(fks[0]?.table, "users");
+  assert.equal(fks[0]?.from, "user_id");
+  assert.equal(fks[0]?.on_delete, "CASCADE");
 });
 
 test("account deletion through /api/me/delete takes the pronouns row with it", async () => {
@@ -109,7 +109,7 @@ test("PUT /api/me/pronouns stores every accepted value trimmed", async () => {
     const response = await putPronouns(env, alice.session, input);
     assert.equal(response.status, 200, JSON.stringify(input));
     assert.deepEqual(await response.json(), { pronouns: expected });
-    assert.equal(pronounsRow(env, alice.id).pronouns, expected);
+    assert.equal(pronounsRow(env, alice.id)?.pronouns, expected);
   }
 });
 
@@ -119,7 +119,7 @@ test("PUT /api/me/pronouns refuses every rejected value with a plain 400 and sto
   for (const input of REJECTED) {
     const response = await putPronouns(env, alice.session, input);
     assert.equal(response.status, 400, JSON.stringify(input));
-    const body = await response.json();
+    const body = (await response.json()) as { code?: string; error?: string };
     assert.equal(body.code, "pronouns_invalid");
     assert.equal(body.error, "pronouns can use letters, spaces, / and - only, up to 24 characters.");
   }
@@ -130,7 +130,7 @@ test("an empty value deletes the row (opt back out)", async () => {
   const env = makeEnv();
   const alice = await member(env);
   await putPronouns(env, alice.session, "she/her");
-  assert.equal(pronounsRow(env, alice.id).pronouns, "she/her");
+  assert.equal(pronounsRow(env, alice.id)?.pronouns, "she/her");
   const response = await putPronouns(env, alice.session, "   ");
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { pronouns: "" });
@@ -144,7 +144,7 @@ test("a filtered word is refused, not masked", async () => {
   const alice = await member(env);
   const response = await putPronouns(env, alice.session, "badword/her");
   assert.equal(response.status, 400);
-  assert.equal((await response.json()).code, "pronouns_not_allowed");
+  assert.equal(((await response.json()) as { code?: string }).code, "pronouns_not_allowed");
   assert.equal(pronounsRow(env, alice.id), undefined);
 });
 
@@ -156,7 +156,7 @@ test("anonymous writes are refused", async () => {
     method: "PUT", body: { pronouns: "she/her" }, headers: { Origin: "https://wempos-forum.com" },
   });
   assert.ok([401, 403].includes(response.status), String(response.status));
-  assert.equal(env.__sqlite.prepare("SELECT COUNT(*) AS n FROM profile_pronouns").get().n, 0);
+  assert.equal(env.__sqlite.prepare("SELECT COUNT(*) AS n FROM profile_pronouns").get()?.n, 0);
 });
 
 test("a write without the CSRF token or from another origin is refused", async () => {
@@ -205,10 +205,10 @@ test("the profile payload carries pronouns, and \"\" when none are set (opt-in)"
   const env = makeEnv();
   const alice = await member(env);
   await member(env, "bob");
-  let profile = await (await call(env, "/api/users/bob")).json();
+  let profile = (await (await call(env, "/api/users/bob")).json()) as Profile;
   assert.equal(profile.pronouns, "");
   await putPronouns(env, alice.session, "she/her");
-  profile = await (await call(env, "/api/users/alice")).json();
+  profile = (await (await call(env, "/api/users/alice")).json()) as Profile;
   assert.equal(profile.pronouns, "she/her");
 });
 
@@ -219,7 +219,7 @@ test("a block pair hides pronouns both ways (the unavailable payload carries non
   await putPronouns(env, alice.session, "she/her");
   env.__sqlite.prepare("INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?)")
     .run(alice.id, bob.id, now());
-  const asBob = await (await call(env, "/api/users/alice", { session: bob.session })).json();
+  const asBob = (await (await call(env, "/api/users/alice", { session: bob.session })).json()) as Profile;
   assert.equal(asBob.unavailable, true);
   assert.equal(asBob.pronouns, undefined);
   assert.doesNotMatch(JSON.stringify(asBob), /she\/her/);
@@ -231,7 +231,7 @@ test("a banned member's pronouns follow the profile's existing rule (shown with 
   await putPronouns(env, alice.session, "she/her");
   env.__sqlite.prepare("UPDATE users SET bio = 'hello' WHERE id = ?").run(alice.id);
   seedBan(env.__sqlite, alice.id);
-  const asGuest = await (await call(env, "/api/users/alice")).json();
+  const asGuest = (await (await call(env, "/api/users/alice")).json()) as Profile;
   assert.equal(asGuest.banned, true);
   assert.equal(asGuest.bio, "hello");
   assert.equal(asGuest.pronouns, "she/her");
@@ -242,10 +242,10 @@ test("a banned member's pronouns follow the profile's existing rule (shown with 
 test("Download my data includes pronouns (null when none are set)", async () => {
   const env = makeEnv();
   const alice = await member(env);
-  let data = await (await call(env, "/api/me/export", { session: alice.session })).json();
+  let data = (await (await call(env, "/api/me/export", { session: alice.session })).json()) as { profile: Profile };
   assert.equal(data.profile.pronouns, null);
   await putPronouns(env, alice.session, "they/them");
-  data = await (await call(env, "/api/me/export", { session: alice.session })).json();
+  data = (await (await call(env, "/api/me/export", { session: alice.session })).json()) as { profile: Profile };
   assert.equal(data.profile.pronouns, "they/them");
 });
 
