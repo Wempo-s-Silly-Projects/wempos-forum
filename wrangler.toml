@@ -24,9 +24,12 @@ head_sampling_rate = 1
 invocation_logs = true
 persist = true
 
+# Traces are sampled at 10%: at 100% prod sent ~0.4 GB/day of traces on top of
+# ~0.35-0.42 GB/day of logs, past the free 0.5 GB/day cap (measured 2026-12-17).
+# Logs stay at 100% because Workers Issues groups errors from them.
 [observability.traces]
 enabled = true
-head_sampling_rate = 1
+head_sampling_rate = 0.1
 persist = true
 
 [observability.issue_detection]
