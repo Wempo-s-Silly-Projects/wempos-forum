@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Project Designer — experience/http
 // The response/error/dispatch vocabulary, extracted from wempos-forum's
 // api/core/http.ts + worker.ts's api chain (GooberCord carries the same
@@ -47,9 +46,13 @@
 // experience/db owns it (deliverable 4).
 
 export class HttpError extends Error {
+  status: number;
+  headers: HeadersInit;
+  payload: unknown;
+
   // `payload` replaces the JSON body when present (the ban-screen login
   // response, which carries reason/expiresAt beyond the error message).
-  constructor(status, message, headers = {}, payload = null) {
+  constructor(status: number, message: string, headers: HeadersInit = {}, payload: unknown = null) {
     super(message);
     this.name = "HttpError";
     this.status = status;
@@ -63,12 +66,12 @@ export const MAX_JSON_BYTES = 16 * 1024;
 // sha256Hex: the same identity-hashing the apps' crypto leaf performs
 // (crypto.subtle digest, hex-encoded). Rate-limiter keys arrive normalized;
 // WebCrypto is global in Workers and Node 18+, so no dependency is needed.
-async function sha256Hex(value) {
+async function sha256Hex(value: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return Array.from(new Uint8Array(digest)).map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-export function securityHeaders(headers = new Headers()) {
+export function securityHeaders(headers: HeadersInit = new Headers()): Headers {
   const result = new Headers(headers);
   result.set("X-Content-Type-Options", "nosniff");
   result.set("Strict-Transport-Security", "max-age=31536000");
@@ -87,7 +90,7 @@ export function securityHeaders(headers = new Headers()) {
   return result;
 }
 
-export function json(data, status = 200, headers = {}) {
+export function json(data: unknown, status: number = 200, headers: HeadersInit = {}): Response {
   const resultHeaders = securityHeaders(new Headers(headers));
   resultHeaders.set("Content-Type", "application/json; charset=utf-8");
   resultHeaders.set("Cache-Control", "no-store");
@@ -98,7 +101,7 @@ export function json(data, status = 200, headers = {}) {
 // passthrough included); anything else is console-logged with the app's label
 // and answers the single shared 500. Extraction note: the original inlined
 // this in worker.ts (apiError); the framework makes it named and shared.
-export function errorReply(error, consoleLabel = "Request failed:") {
+export function errorReply(error: unknown, consoleLabel: string = "Request failed:"): Response {
   if (error instanceof HttpError) {
     return json(error.payload || { error: error.message }, error.status, error.headers);
   }
@@ -111,7 +114,14 @@ export function errorReply(error, consoleLabel = "Request failed:") {
 // to the app's 404 copy. (Original: the handlers-for-loop in worker.ts's
 // routeApi — the array-of-handlers shape is kept EXACTLY so migrating a
 // route file is a one-line import swap, never a rewrite.)
-export function dispatch(handlers, after = null) {
+export type RouteResult = Response | null | undefined;
+export type RouteHandler = (
+  request: Request, env: Env, url: URL, path: string, method: string, ctx: ExecutionContext,
+) => RouteResult | Promise<RouteResult>;
+
+export function dispatch(
+  handlers: readonly RouteHandler[], after: RouteHandler | null = null,
+): (...args: Parameters<RouteHandler>) => Promise<RouteResult> {
   return async (request, env, url, path, method, ctx) => {
     for (const handler of handlers) {
       const response = await handler(request, env, url, path, method, ctx);
@@ -137,18 +147,18 @@ export function dispatch(handlers, after = null) {
 const CONDITIONAL_HEADERS = ["If-None-Match", "If-Modified-Since"];
 const DOCUMENT_SECFETCH_DESTS = new Set(["document", "iframe", "frame"]);
 
-export function isDocumentRequest(request) {
+export function isDocumentRequest(request: Request): boolean {
   const dest = request.headers.get("Sec-Fetch-Dest");
   if (dest) return DOCUMENT_SECFETCH_DESTS.has(dest.toLowerCase());
   // Fallback without sec-fetch-dest (older agents, wrangler dev): an
   // extension-less path (SPA routes, "/") or .html is a document.
   const path = new URL(request.url).pathname;
   if (/\.html?$/i.test(path)) return true;
-  const last = path.split("/").pop();
+  const last = path.split("/").pop() ?? "";
   return last === "" || !last.includes(".");
 }
 
-export function unconditional(request) {
+export function unconditional(request: Request): Request {
   if (!isDocumentRequest(request)) return request;
   const headers = new Headers(request.headers);
   for (const name of CONDITIONAL_HEADERS) headers.delete(name);
@@ -164,15 +174,37 @@ export function unconditional(request) {
 // ({ [scope]: bindingName }), its JSON cap, and — for the static leg — the
 // securityHeaders function its surface answers with. A limiter map without
 // the scope fails the route (503) instead of silently skipping the wall.
+interface RateLimiter {
+  limit(options: { key: string }): Promise<{ success: boolean }>;
+}
+
+function isRateLimiter(value: unknown): value is RateLimiter {
+  return typeof value === "object" && value !== null && "limit" in value && typeof value.limit === "function";
+}
+
+// A thrown value's name for the log line, without trusting its shape.
+function errorName(value: unknown): string {
+  if (typeof value === "object" && value !== null && "name" in value && typeof value.name === "string" && value.name) {
+    return value.name;
+  }
+  return "UnknownError";
+}
+
+export interface HttpOptions {
+  rateLimitBindings?: Readonly<Record<string, string>>;
+  maxJsonBytes?: number;
+  securityHeaders?: (headers: HeadersInit) => Headers;
+}
+
 export function makeHttp({
   rateLimitBindings = {},
   maxJsonBytes = MAX_JSON_BYTES,
   securityHeaders: appSecurityHeaders = securityHeaders,
-} = {}) {
-  async function rateLimit(request, env, scope, actor = "") {
+}: HttpOptions = {}) {
+  async function rateLimit(request: Request, env: object, scope: string, actor: string = ""): Promise<void> {
     const bindingName = rateLimitBindings[scope];
-    const limiter = bindingName ? env[bindingName] : null;
-    if (!limiter || typeof limiter.limit !== "function") {
+    const limiter: unknown = bindingName ? Reflect.get(env, bindingName) : null;
+    if (!isRateLimiter(limiter)) {
       throw new HttpError(503, "rate limiting isn't set up for this endpoint.");
     }
     const ip = request.headers.get("CF-Connecting-IP") || "unknown";
@@ -191,19 +223,22 @@ export function makeHttp({
   // like the original: the route's WHERE clause carries the session's ban
   // gate, so a refused mutation IS "currently banned" from the caller's
   // point of view. The message stays the pair's literal.
-  function requireMutationApplied(result) {
+  function requireMutationApplied<T extends { readonly meta?: { readonly changes?: unknown } } | null | undefined>(
+    result: T,
+  ): T {
     if (Number(result?.meta?.changes) !== 1) {
       throw new HttpError(403, "this account is banned right now.");
     }
     return result;
   }
 
-  async function readLimitedBody(request, maximum) {
+  async function readLimitedBody(request: Request, maximum: number): Promise<Uint8Array> {
     const declared = Number(request.headers.get("Content-Length") || 0);
     if (declared > maximum) throw new HttpError(413, "that upload is too big.");
-    const reader = request.body && request.body.getReader ? request.body.getReader() : null;
+    // Duck-typed: a test double's body may have no stream reader.
+    const reader = typeof request.body?.getReader === "function" ? request.body.getReader() : null;
     if (!reader) return new Uint8Array();
-    const chunks = [];
+    const chunks: Uint8Array[] = [];
     let total = 0;
     while (true) {
       const part = await reader.read();
@@ -215,7 +250,7 @@ export function makeHttp({
         } catch (cancelError) {
           console.warn(
             "Request body cancellation failed:",
-            cancelError && cancelError.name ? cancelError.name : "UnknownError",
+            errorName(cancelError),
           );
         }
         throw new HttpError(413, "that upload is too big.");
@@ -231,25 +266,26 @@ export function makeHttp({
     return output;
   }
 
-  async function readJson(request, bytesOverride = maxJsonBytes) {
+  async function readJson(request: Request, bytesOverride: number = maxJsonBytes): Promise<Record<string, unknown>> {
     const contentType = (request.headers.get("Content-Type") || "").toLowerCase();
     if (!contentType.startsWith("application/json")) {
       throw new HttpError(415, "send this form as JSON.");
     }
     const bytes = await readLimitedBody(request, bytesOverride);
-    let value;
+    let value: unknown;
     try {
-      value = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+      value = JSON.parse(new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(bytes));
     } catch {
       throw new HttpError(400, "the request body is not valid JSON.");
     }
     if (!value || typeof value !== "object" || Array.isArray(value)) {
       throw new HttpError(400, "the request body must be a JSON object.");
     }
-    return value;
+    // A parsed, non-array JSON object: plain string keys, unknown values.
+    return value as Record<string, unknown>;
   }
 
-  function requiredText(value, field, maximum) {
+  function requiredText(value: unknown, field: string, maximum: number): string {
     if (typeof value !== "string") throw new HttpError(400, "enter a valid " + field + ".");
     const result = value.trim();
     if (!result || result.length > maximum) {
@@ -267,7 +303,7 @@ export function makeHttp({
   // secureResponse used. (The build-stamping that often surrounds this call
   // stays app-side: it differs per app — build-meta injection is an app's
   // document, not a framework concern.)
-  function secureResponse(response) {
+  function secureResponse(response: Response): Response {
     return new Response(response.body, {
       status: response.status,
       statusText: response.statusText,

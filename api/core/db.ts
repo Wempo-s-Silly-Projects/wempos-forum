@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Project Designer — experience/db
 // The guarded-SQL vocabulary, extracted from wempos-forum's api/core/
 // (cursors.mjs, blocks.mjs — GC carries gc_-prefixed twins). The house
@@ -44,7 +43,18 @@
 
 // --- cursors (verbatim from forum api/core/cursors.mjs) ---------------------
 
-export function parseActivityCursor(raw) {
+export interface ActivityCursor {
+  readonly rank?: number;
+  readonly seconds: number;
+  readonly id: number;
+}
+export interface ScoreCursor {
+  readonly score: number;
+  readonly id: number;
+}
+type BlockViewer = { readonly id?: unknown; readonly role?: unknown } | null | undefined;
+
+export function parseActivityCursor(raw: unknown): ActivityCursor | null {
   if (typeof raw !== "string") return null;
   const rankedCursor = /^([01])_([0-9]{1,10})_([0-9]{1,10})$/.exec(raw);
   const cursorMatch = /^([0-9]{1,10})_([0-9]{1,10})$/.exec(raw);
@@ -59,7 +69,7 @@ export function parseActivityCursor(raw) {
 
 // The score half is signed — a thread disliked below zero sorts at a
 // negative score, so its cursor can be "-3_12".
-export function parseScoreCursor(raw) {
+export function parseScoreCursor(raw: unknown): ScoreCursor | null {
   if (typeof raw !== "string") return null;
   const cursorMatch = /^(-?[0-9]{1,10})_([0-9]{1,10})$/.exec(raw);
   if (!cursorMatch) return null;
@@ -69,7 +79,9 @@ export function parseScoreCursor(raw) {
 // The cursor's pinned rank mirrors the leading ORDER BY key: unpinned rows
 // (rank 1) sort after the pinned block (rank 0). Row numbers are coerced so
 // emitted cursors are always canonical wire text.
-export function encodeActivityCursor(row) {
+export function encodeActivityCursor(
+  row: { readonly pinned_at?: unknown; readonly last_activity_at?: unknown; readonly id?: unknown },
+): string {
   return (row.pinned_at === null || row.pinned_at === undefined ? "1_" : "0_") +
     Number(row.last_activity_at) + "_" + Number(row.id);
 }
@@ -77,7 +89,9 @@ export function encodeActivityCursor(row) {
 // The score half comes from the row's own like/dislike counts — the
 // identical tally the ORDER BY expression computes, so the emitted cursor
 // always sorts exactly where the row was shown.
-export function encodeScoreCursor(row) {
+export function encodeScoreCursor(
+  row: { readonly like_count?: unknown; readonly dislike_count?: unknown; readonly id?: unknown },
+): string {
   return (Number(row.like_count) - Number(row.dislike_count)) + "_" + Number(row.id);
 }
 
@@ -92,13 +106,20 @@ export function encodeScoreCursor(row) {
 //                roles (the forum's frozen DB literals) must be mapped
 //                public-side BEFORE reaching here, exactly as publicRole
 //                already guarantees at every read path.
+export interface BlockGateOptions {
+  table?: string;
+  blockerColumn?: string;
+  blockedColumn?: string;
+  staffRoles?: readonly string[];
+}
+
 export function makeBlockGate({
   table = "blocks",
   blockerColumn = "blocker_id",
   blockedColumn = "blocked_id",
   staffRoles = ["owner", "admin"],
-} = {}) {
-  async function blockPairExists(env, viewerId, otherId) {
+}: BlockGateOptions = {}) {
+  async function blockPairExists(env: Pick<Env, "FORUM_DB">, viewerId: unknown, otherId: unknown): Promise<boolean> {
     const row = await env.FORUM_DB.prepare(
       `SELECT 1 FROM ${table} WHERE (${blockerColumn} = ?1 AND ${blockedColumn} = ?2) ` +
       `OR (${blockerColumn} = ?2 AND ${blockedColumn} = ?1) LIMIT 1`,
@@ -109,14 +130,14 @@ export function makeBlockGate({
   // List-surface fragment: exclude every author (column) on either side of a
   // block pair with the viewer. Bound twice with the same id — D1's
   // positional binding makes the doubled bind the cheap, safe shape.
-  function blockFilterSql(column) {
+  function blockFilterSql(column: string): string {
     return ` AND ${column} NOT IN (` +
       `SELECT ${blockedColumn} FROM ${table} WHERE ${blockerColumn} = ? ` +
       `UNION SELECT ${blockerColumn} FROM ${table} WHERE ${blockedColumn} = ?)`;
   }
 
   // The full both-direction block list for one member (GET /api/me/blocks).
-  async function blockedIdList(env, viewerId) {
+  async function blockedIdList(env: Pick<Env, "FORUM_DB">, viewerId: unknown): Promise<number[]> {
     const id = Number(viewerId);
     const result = await env.FORUM_DB.prepare(
       `SELECT ${blockedColumn} AS id FROM ${table} WHERE ${blockerColumn} = ?1 ` +
@@ -128,9 +149,9 @@ export function makeBlockGate({
   // Viewer-scoped list clause: empty for guests (nothing to filter) and for
   // staff (their reads bypass, mirroring the detail-read gate). Every caller
   // of blockFilterSql goes through here so desk review can never be blocked.
-  function viewerBlockFilterSql(viewer, column) {
+  function viewerBlockFilterSql(viewer: BlockViewer, column: string): string {
     if (!viewer || !viewer.id) return "";
-    if (staffRoles.includes(viewer.role)) return "";
+    if (typeof viewer.role === "string" && staffRoles.includes(viewer.role)) return "";
     return blockFilterSql(column);
   }
 
