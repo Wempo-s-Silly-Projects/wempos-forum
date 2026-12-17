@@ -59,12 +59,12 @@ export type UserSummary =
 const isStaff = (viewer: Viewer): boolean => viewer?.role === "owner" || viewer?.role === "admin";
 
 // The root of any post (levels 0-2), as SQL over a posts alias.
-const rootIdSql = (alias: string): string =>
+export const rootIdSql = (alias: string): string =>
   "COALESCE((SELECT pr.parent_id FROM posts pr WHERE pr.id = " + alias + ".parent_id), " + alias + ".parent_id, " + alias + ".id)";
 // The public-face clause for a posts alias: public chain (which also drops
 // banned authors at every level) and not unlisted.
-const publicFaceSql = (alias: string): string => publicChainSql(alias) + unlistedFilterSql(rootIdSql(alias));
-const likesOfSql = (alias: string): string =>
+export const publicFaceSql = (alias: string): string => publicChainSql(alias) + unlistedFilterSql(rootIdSql(alias));
+export const likesOfSql = (alias: string): string =>
   "(SELECT COUNT(*) FROM reactions lr WHERE lr.post_id = " + alias + ".id AND lr.value = 'like' AND lr.user_id <> " + alias + ".author_id)";
 
 function usernameFrom(path: string): string {

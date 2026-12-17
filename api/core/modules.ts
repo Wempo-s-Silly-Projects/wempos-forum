@@ -312,6 +312,14 @@ export const MODULES: readonly ModuleEntry[] = Object.freeze([
     descriptionKey: "modules.desc.userSummary", default: MODULE_OFF, client: true, optIn: true,
     paths: Object.freeze(["/api/user-summary/"]),
   }),
+  // Discourse's rewind plugin (C11): a member's own year in review (counts,
+  // busiest month, top board, most-liked post) on their own profile
+  // (api/rewind.ts, src/client/rewind.ts). Signed in, own data only.
+  entry({
+    id: "discourse-rewind", category: "users", labelKey: "modules.label.rewind",
+    descriptionKey: "modules.desc.rewind", default: MODULE_OFF, client: true, optIn: true,
+    paths: Object.freeze(["/api/me/rewind"]),
+  }),
   // Discourse's user directory (D4, core in Discourse, enable_user_directory):
   // /users lists members, sortable by likes, posts, replies and join date
   // (api/user-directory.ts, public/js/user-directory.js). Public face only.

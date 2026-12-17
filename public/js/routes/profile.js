@@ -70,6 +70,7 @@ import { applyProfileHeader } from "../profile-header.js";
 import { SETTINGS_PATH } from "../settings-groups.js";
 import { cakedayOn, createCakedayBadge, isCakeday } from "../cakeday.js";
 import { renderUserSummary } from "../user-summary.js";
+import { renderRewind } from "../rewind.js";
 import { renderProfileFields } from "../user-fields.js";
 
                                           
@@ -312,6 +313,8 @@ function renderProfile(profile         , session                )       {
   const summaryVersion = state.renderVersion;
   renderUserSummary(main, profile, document, { locale: currentLocale(), isCurrent: () => summaryVersion === state.renderVersion })
     .catch(() => {});
+  // Year in review (C11, module discourse-rewind): your own profile only.
+  renderRewind(main, profile, session.user?.id, document, { locale: currentLocale(), isCurrent: () => summaryVersion === state.renderVersion }).catch(() => {});
   // About me (D7, module user-fields): public answers only, own fetch + slot.
   renderProfileFields(main, profile, document, { isCurrent: () => summaryVersion === state.renderVersion }).catch(() => {});
   const threadsSettled = renderRecentThreads(profile);
