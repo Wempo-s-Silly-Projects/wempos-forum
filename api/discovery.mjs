@@ -42,6 +42,7 @@
 import escapeHtml from "escape-html";
 import { BOARD_VALUES } from "./boards.mjs";
 import { banFilterSql } from "./posts-feed.mjs";
+import { conditionalResponse } from "./core/conditional.mjs";
 import { securityHeaders } from "./core/http.mjs";
 import { canViewPost } from "./core/visibility.mjs";
 import { maskSpoilers, maskedExcerpt } from "./core/spoilers.mjs";
@@ -137,11 +138,14 @@ export const POST_ROW_SQL =
 
 // ---- response helpers ----------------------------------------------------
 
+// Successful documents carry a content-hash ETag and answer a matching
+// If-None-Match with 304 (api/core/conditional.mjs); errors carry none.
 function respond(request, body, contentType, { status = 200, cache = DOC_CACHE, extra = {} } = {}) {
   const headers = securityHeaders(new Headers(extra));
   headers.set("Content-Type", contentType);
   headers.set("Cache-Control", cache);
   headers.set("Access-Control-Allow-Origin", "*");
+  if (status === 200) return conditionalResponse(request, body, headers);
   const isHead = request.method.toUpperCase() === "HEAD";
   return new Response(isHead ? null : body, { status, headers });
 }
