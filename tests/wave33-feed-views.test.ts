@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 2026-11-21-33 — feed views on the client: the router carries a
 // validated `view`, the chips are URL anchors, every feed fetch and the
 // load-more button carry the matching server params, and the strings ship in
@@ -30,7 +29,7 @@ import { makeFakeDocument } from "./helpers/fake-dom.ts";
 import { FEED_VIEWS, routeForPath } from "#client/router.js";
 import { createFeedViews, feedViewEmptyText, feedViewQuery } from "#client/feed-views.js";
 
-const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const NEW_KEYS = ["feed.viewLabel", "feed.viewActive", "feed.viewNewest", "feed.viewUnanswered", "feed.unansweredEmpty"];
 const LOCALES = ["ar", "de", "es", "fr", "he", "hi", "id", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr", "uk", "vi", "zh-Hans", "zh-Hant",
   "bg", "bn", "ca", "cs", "da", "el", "fa", "fi", "fil", "hr", "hu", "ms", "nb", "ro", "sk", "sr", "sv", "sw", "ta", "ur"];
@@ -63,7 +62,7 @@ test("feedViewQuery maps views to the server params and nothing else", () => {
 });
 
 test("the chips are two app-link anchors with exactly one current view", () => {
-  for (const [active, currentIndex] of [[undefined, 0], ["new", 1]]) {
+  for (const [active, currentIndex] of [[undefined, 0], ["new", 1]] as const) {
     const nav = createFeedViews(makeFakeDocument(), "/c/help", active);
     assert.equal(nav.tagName.toLowerCase(), "nav");
     assert.ok(nav.getAttribute("aria-label"));

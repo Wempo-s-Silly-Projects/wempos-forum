@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 2026-11-21-37 F3: "Unread only" on the Notifications page. A checkbox
 // hides read rows in place; nothing stored, nothing sent.
 import { test } from "node:test";
@@ -28,16 +27,16 @@ import { FakeNode, makeFakeDocument, findByClass } from "./helpers/fake-dom.ts";
 import { t } from "#client/i18n.js";
 import { applyUnreadOnly, createUnreadOnlyToggle } from "#client/notification-filter.js";
 
-const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const NEW_KEYS = ["bell.unreadOnly", "bell.noUnread"];
 
-const row = (unread) => {
+const row = (unread: boolean) => {
   const node = new FakeNode("button");
   node.className = "notification-item" + (unread ? " notification-unread" : "");
   return node;
 };
 
-const pageWith = (...flags) => {
+const pageWith = (...flags: boolean[]) => {
   const section = new FakeNode("section");
   const rows = flags.map(row);
   section.append(...rows);

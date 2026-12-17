@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // v5.23.0 F1: print-friendly threads. One @media print block in the site
 // stylesheet hides the chrome (header, nav, composer, chat, buttons, footer
 // text, toasts, dialogs), keeps the thread title and every post with its
@@ -30,11 +29,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const ROOT = new URL("../", import.meta.url);
-const read = (path) => readFileSync(new URL(path, ROOT), "utf8");
-const stripComments = (css) => css.replace(/\/\*[\s\S]*?\*\//g, "");
+const read = (path: string) => readFileSync(new URL(path, ROOT), "utf8");
+const stripComments = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, "");
 
 // Returns the body of the first `@media print { ... }` block (brace-matched).
-function printBlock(css) {
+function printBlock(css: string): string | null {
   const start = css.search(/@media\s+print\s*\{/);
   if (start === -1) return null;
   const open = css.indexOf("{", start);
@@ -48,17 +47,17 @@ function printBlock(css) {
 }
 
 // [{ selectors: [...], body }] for the flat rules inside the block.
-function rules(block) {
+function rules(block: string) {
   return [...block.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selectorText, body]) => ({
-    selectors: selectorText.split(",").map((selector) => selector.trim()).filter(Boolean),
-    body: body.trim(),
+    selectors: (selectorText ?? "").split(",").map((selector) => selector.trim()).filter(Boolean),
+    body: (body ?? "").trim(),
   }));
 }
 
 const css = stripComments(read("public/styles.css"));
 const block = printBlock(css);
 
-function declarationsFor(selector) {
+function declarationsFor(selector: string) {
   return rules(block ?? "")
     .filter((rule) => rule.selectors.includes(selector))
     .map((rule) => rule.body)
@@ -67,7 +66,7 @@ function declarationsFor(selector) {
 
 test("the site stylesheet carries exactly one @media print block", () => {
   assert.notEqual(block, null, "no @media print block in public/styles.css");
-  assert.equal(css.match(/@media\s+print\b/g).length, 1);
+  assert.equal(css.match(/@media\s+print\b/g)?.length, 1);
 });
 
 test("print hides the site chrome", () => {

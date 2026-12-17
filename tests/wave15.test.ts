@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 2026-11-21-15 F1: raw-text spoiler masking must hide exactly what the
 // post renderer hides. The renderer parses block by block (list items and
 // quote lines one at a time, code fences never) and lets code/bold/link spans
@@ -29,7 +28,7 @@ import assert from "node:assert/strict";
 import { maskSpoilers } from "#client/markdown.js";
 import { threadExcerpt } from "#client/profile-extras.js";
 import { readFileSync } from "node:fs";
-import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
+import { FakeNode, makeFakeDocument, toDom } from "./helpers/fake-dom.ts";
 import { createMyReplyJump } from "#client/latest-reply.js";
 
 const LEAKY_BODIES = [
@@ -57,10 +56,10 @@ test("maskSpoilers keeps ordinary text and plain spoilers as before", () => {
 
 // --- F2: jump to my reply ---------------------------------------------------------
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const fakeDocument = makeFakeDocument();
 
-const card = (mine) => {
+const card = (mine: boolean) => {
   const article = new FakeNode("article");
   article.className = "post-card";
   article.scrollIntoView = () => {};
@@ -78,10 +77,11 @@ test("my-reply jump: only when the viewer has a loaded reply; focuses their newe
   const newer = card(true);
   list.append(older, card(false), newer, card(false));
   const replies = [{ author: { id: 7 } }, { author: { id: 8 } }];
-  assert.equal(createMyReplyJump(fakeDocument, list, replies, null), null);
-  assert.equal(createMyReplyJump(fakeDocument, list, replies, 9), null);
+  assert.equal(createMyReplyJump(fakeDocument, toDom(list), replies, null), null);
+  assert.equal(createMyReplyJump(fakeDocument, toDom(list), replies, 9), null);
   assert.equal(createMyReplyJump(fakeDocument, null, replies, 7), null);
-  const button = createMyReplyJump(fakeDocument, list, replies, 7);
+  const button = createMyReplyJump(fakeDocument, toDom(list), replies, 7);
+  assert.ok(button);
   assert.equal(button.type, "button");
   assert.ok(button.textContent.length > 0);
   button.dispatch("click", { preventDefault() {} });

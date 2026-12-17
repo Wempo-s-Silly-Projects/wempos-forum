@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // TypeScript suppression manifest (docs/typescript.md). Every file that still
 // starts with `// @ts-nocheck` is listed in typescript-nocheck.json, so the
 // list can only shrink: a file comes off once it passes strict tsc, and a new
@@ -33,16 +32,16 @@ import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
-const ROOT = fileURLToPath(new URL("..", import.meta.url));
+const ROOT = fileURLToPath(new URL("..", import.meta.url).href);
 const NOCHECK_CAP = 0;
 const CLIENT_NOCHECK_CAP = 0;
 const CLIENT_DIR = "src/client/";
-const TESTS_NOCHECK_CAP = 263;
+const TESTS_NOCHECK_CAP = 227;
 const TESTS_DIR = "tests/";
 const manifest = JSON.parse(readFileSync(new URL("typescript-nocheck.json", import.meta.url), "utf8"));
 const clientManifest = JSON.parse(readFileSync(new URL("typescript-nocheck-client.json", import.meta.url), "utf8"));
 const testsManifest = JSON.parse(readFileSync(new URL("typescript-nocheck-tests.json", import.meta.url), "utf8"));
-const inOwnList = (file) => file.startsWith(CLIENT_DIR) || file.startsWith(TESTS_DIR);
+const inOwnList = (file: string) => file.startsWith(CLIENT_DIR) || file.startsWith(TESTS_DIR);
 const tsFiles = execFileSync("git", ["ls-files", "*.ts"], { cwd: ROOT, encoding: "utf8" })
   .split("\n")
   .filter((file) => file && !file.endsWith(".d.ts"));

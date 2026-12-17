@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 2026-11-21-35 F2 — End of feed + Back to top. After Load older brings
 // in a feed's final page, the list closes with "You've reached the end of
 // this feed." and a Back to top button that scrolls to and focuses the
@@ -31,7 +30,7 @@ import { FEED_PAGE_SIZE } from "../constants.ts";
 import { t } from "#client/i18n.js";
 import { FEED_END_PAGE_SIZE, createFeedEnd, reachedFeedEnd } from "#client/feed-end.js";
 
-const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const NEW_KEYS = ["feed.endOfFeed", "feed.backToTop"];
 
 test("feed end: the client page size matches the server's", () => {
@@ -39,7 +38,7 @@ test("feed end: the client page size matches the server's", () => {
 });
 
 test("feed end: only a non-empty final page reaches the end", () => {
-  const posts = (n) => Array.from({ length: n }, (_, id) => ({ id }));
+  const posts = (n: number) => Array.from({ length: n }, (_, id) => ({ id }));
   assert.equal(reachedFeedEnd({ posts: posts(7), nextBefore: null }), true);
   assert.equal(reachedFeedEnd({ posts: posts(FEED_PAGE_SIZE), nextBefore: null }), true);
   assert.equal(reachedFeedEnd({ posts: posts(3), nextBefore: "1_5_9" }), true);

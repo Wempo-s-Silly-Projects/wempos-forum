@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 2026-11-21-19. F1 hardening of the v4.21–v4.23 delta: the shared
 // spoiler mask (server output paths since v4.22) must stay linear on
 // marker-heavy bodies, and a masked excerpt must never split an emoji.
@@ -33,7 +32,7 @@ const BODY_CAP = 4750; // MAX_COMPOSER_BODY_CHARS (api/posts-write.ts)
 const MASK_BUDGET_MS = 30;
 const UNITS = ["*", "`", "[", "*`[~", "[](", "~"];
 
-const fill = (unit, length = BODY_CAP) => ("||a|| " + unit.repeat(length)).slice(0, length);
+const fill = (unit: string, length = BODY_CAP) => ("||a|| " + unit.repeat(length)).slice(0, length);
 
 test("maskSpoilers stays linear on marker-heavy capped bodies", () => {
   // Shape: a 4x longer body may cost ~4x, never ~16x (load-independent).
@@ -76,11 +75,10 @@ import { attachSubmitShortcut, isSubmitShortcut, SUBMIT_SHORTCUT_KEYS } from "#c
 import { createTextarea } from "#client/forms.js";
 import { t } from "#client/i18n.js";
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const fakeDocument = makeFakeDocument();
-const keyEvent = (init) => {
-  const event = { key: "Enter", ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, isComposing: false, ...init };
-  event.prevented = false;
+const keyEvent = (init: Readonly<Record<string, unknown>>) => {
+  const event = { key: "Enter", ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, isComposing: false, ...init, prevented: false, preventDefault: () => {} };
   event.preventDefault = () => { event.prevented = true; };
   return event;
 };
@@ -88,7 +86,7 @@ const composerForm = () => {
   const form = new FakeNode("form");
   form.dataset.form = "post-reply";
   form.submits = 0;
-  form.requestSubmit = () => { form.submits += 1; };
+  form.requestSubmit = () => { form.submits = Number(form.submits) + 1; };
   const field = createTextarea(fakeDocument, {
     id: "reply-1-body", name: "body", label: "Reply", maxLength: 10, counter: true, submitShortcut: true,
   });

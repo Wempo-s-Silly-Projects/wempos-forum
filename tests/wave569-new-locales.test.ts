@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 5.69 (v5.69.0): Abkhaz (Cyrillic), Afar (Latin), Amharic (Ethiopic)
 // and Akan (Latin with ɛ/ɔ), all left to right. Pins each bundle (same keys
 // in the same order as en.json, identical {placeholders}, real translations),
@@ -40,7 +39,7 @@ const PLACEHOLDER = /\{(\w+)\}/g;
 // Same ceiling as tests/i18n.test.ts: brand names may match English, a copy may not.
 const MAX_ENGLISH_SHARE = 0.08;
 // CLDR plurals.xml categories for codes the runtime lacks (aa has no entry).
-const PINNED_CATEGORIES = Object.freeze({ ab: ["one", "other"], aa: ["one", "other"] });
+const PINNED_CATEGORIES: Readonly<Record<string, readonly string[]>> = Object.freeze({ ab: ["one", "other"], aa: ["one", "other"] });
 const NEW_LOCALES = Object.freeze([
   { code: "ab", name: "Аҧсуа", tags: ["ab", "ab-GE", "ab_GE"], script: /[Ѐ-ӿ]/u },
   { code: "aa", name: "Qafar af", tags: ["aa", "aa-ET", "aa-DJ"], script: /[A-Za-z]/u },
@@ -48,8 +47,8 @@ const NEW_LOCALES = Object.freeze([
   { code: "ak", name: "Akan", tags: ["ak", "ak-GH", "ak_GH"], script: /[ɛɔ]/u },
 ]);
 
-const readLocale = (code) => JSON.parse(readFileSync(new URL(`${code}.json`, LOCALE_DIR), "utf8"));
-const placeholders = (value) => [...value.matchAll(PLACEHOLDER)].map((match) => match[1]).sort();
+const readLocale = (code: string) => JSON.parse(readFileSync(new URL(`${code}.json`, LOCALE_DIR), "utf8"));
+const placeholders = (value: string) => [...value.matchAll(PLACEHOLDER)].map((match) => match[1]).sort();
 const en = readLocale(DEFAULT_LOCALE);
 const enKeys = Object.keys(en);
 const sample = { "x.n.one": "one {count}", "x.n.other": "other {count}" };
@@ -152,6 +151,6 @@ test("the base font stack lists system Ethiopic fallbacks, no third-party webfon
   // (2026-12-16, /fonts/forum/) come after them.
   const root = css.match(/:root\s*\{[^}]*?--forum-font:\s*([^;]+);/);
   assert.ok(root, ":root --forum-font");
-  assert.match(root[1], /"Noto Sans Ethiopic", "Kefa", "Nyala", "Ebrima", "Forum Historic"/);
+  assert.match(root[1] ?? "", /"Noto Sans Ethiopic", "Kefa", "Nyala", "Ebrima", "Forum Historic"/);
   assert.doesNotMatch(css, /@font-face|fonts\.googleapis/);
 });

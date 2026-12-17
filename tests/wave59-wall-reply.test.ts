@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 5.9 F3: Reply on a wall post — puts "@name " at the start of the wall
 // box and focuses it. Nothing is sent until the member posts.
 import { test } from "node:test";
@@ -28,7 +27,7 @@ import { createWallReplyButton, mentionPrefill } from "#client/wall-reply.js";
 import { t } from "#client/i18n.js";
 import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
 
-const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 
 test("mentionPrefill puts the mention first and keeps what was typed", () => {
   assert.equal(mentionPrefill("", "ana"), "@ana ");
@@ -49,8 +48,8 @@ test("mentionPrefill respects the cap", () => {
 test("the button fills, focuses and puts the cursor at the end", () => {
   const box = new FakeNode("textarea");
   box.value = "hi";
-  let range = null;
-  box.setSelectionRange = (start, end) => { range = [start, end]; };
+  let range: number[] | null = null;
+  box.setSelectionRange = (start: number, end: number) => { range = [start, end]; };
   const button = createWallReplyButton(makeFakeDocument(), "ana", () => box);
   assert.equal(button.type, "button");
   assert.equal(button.getAttribute("aria-label"), t("wall.replyAria", { name: "ana" }));

@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 2026-11-21-23 F2: the composer's Formatting help. Every row it lists
 // must be markup the renderer really honours, so the help can never promise
 // a format the post page ignores.
@@ -32,14 +31,14 @@ import { t, LOCALES } from "#client/i18n.js";
 import { makeFakeDocument } from "./helpers/fake-dom.ts";
 
 const doc = makeFakeDocument();
-const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
-const sample = (syntax) => syntax.replaceAll("…", "x");
+const read = (path: string) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+const sample = (syntax: string) => syntax.replaceAll("…", "x");
 
-const INLINE = {
+const INLINE: Readonly<Record<string, string>> = {
   "format.bold": "STRONG", "format.italic": "EM", "format.strike": "DEL", "format.code": "CODE",
   "format.spoiler": "SPAN", "format.link": "A", "format.mention": "A",
 };
-const BLOCK = { "format.list": "list", "format.quote": "quote", "format.heading": "heading" };
+const BLOCK: Readonly<Record<string, string>> = { "format.list": "list", "format.quote": "quote", "format.heading": "heading" };
 
 test("every inline row renders as the element it names", () => {
   for (const [syntax, key] of FORMAT_ROWS.filter(([, key]) => key in INLINE)) {
@@ -55,10 +54,10 @@ test("every inline row renders as the element it names", () => {
 
 test("every line-start row and the fence render as their block", () => {
   for (const [syntax, key] of FORMAT_ROWS.filter(([, key]) => key in BLOCK)) {
-    assert.equal(parseBlocks(sample(syntax))[0].kind, BLOCK[key], syntax);
+    assert.equal(parseBlocks(sample(syntax))[0]?.kind, BLOCK[key], syntax);
   }
-  const fence = FORMAT_ROWS.find(([, key]) => key === "format.codeBlock")[0];
-  assert.equal(parseBlocks(`${fence}\nx\n${fence}`)[0].kind, "code");
+  const fence = FORMAT_ROWS.find(([, key]) => key === "format.codeBlock")?.[0];
+  assert.equal(parseBlocks(`${fence}\nx\n${fence}`)[0]?.kind, "code");
   const covered = new Set([...Object.keys(INLINE), ...Object.keys(BLOCK), "format.codeBlock"]);
   assert.deepEqual(FORMAT_ROWS.map(([, key]) => key).filter((key) => !covered.has(key)), []);
 });

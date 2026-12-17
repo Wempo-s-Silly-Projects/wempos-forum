@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 5.7 F3: "Reset appearance" in the account settings' Appearance panel.
 // Writes this browser's display device prefs back to their defaults (never a
 // removal: the wave 5.6 sweep pins device prefs out of every removal); no
@@ -45,12 +44,12 @@ import { THEME_STORAGE_KEY } from "#client/theme.js";
 import { t } from "#client/i18n.js";
 import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
 
-const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
-const memoryStorage = (seed = {}) => {
+const read = (path: string) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+const memoryStorage = (seed: Readonly<Record<string, string>> = {}) => {
   const data = new Map(Object.entries(seed));
   return {
-    getItem: (key) => (data.has(key) ? data.get(key) : null),
-    setItem: (key, value) => { data.set(key, String(value)); },
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: unknown) => { data.set(key, String(value)); },
     data,
   };
 };
@@ -89,8 +88,8 @@ const seeded = () => memoryStorage({
   [THEME_STORAGE_KEY]: "dark",
   "forum-drafts:u7": "{}",
 });
-const assertPageReset = (doc) => {
-  const root = doc.documentElement;
+const assertPageReset = (doc: ReturnType<typeof fakeDoc>) => {
+  const root = doc.documentElement as FakeNode;
   assert.equal(root.dataset.corners, "round");
   assert.equal(root.dataset.textSize, "default");
   assert.equal(root.dataset.lineSpacing, "default");
@@ -105,7 +104,7 @@ test("the seven display keys (font added 2026-12-16), frozen; the theme, tab cou
   assert.deepEqual([...APPEARANCE_KEYS], Object.keys(EXPECTED_DEFAULTS));
   assert.ok(Object.isFrozen(APPEARANCE_KEYS));
   for (const key of [THEME_STORAGE_KEY, TAB_UNREAD_STORAGE_KEY, STRONG_LANGUAGE_STORAGE_KEY]) {
-    assert.ok(!APPEARANCE_KEYS.includes(key), key);
+    assert.ok(!(APPEARANCE_KEYS as readonly string[]).includes(key), key);
   }
   assert.deepEqual({ ...APPEARANCE_DEFAULTS }, EXPECTED_DEFAULTS);
 });
@@ -132,7 +131,7 @@ test("resetAppearance survives blocked or missing storage and still resets the p
   }
 });
 
-const select = (values, value) => {
+const select = (values: readonly string[], value: string) => {
   const node = new FakeNode("select");
   for (const option of values) {
     const item = new FakeNode("option");
@@ -142,7 +141,7 @@ const select = (values, value) => {
   node.value = value;
   return node;
 };
-const checkbox = (checked) => Object.assign(new FakeNode("input"), { type: "checkbox", checked });
+const checkbox = (checked: boolean) => Object.assign(new FakeNode("input"), { type: "checkbox", checked });
 
 test("button + status: clicking resets storage, unticks boxes, picks each select's first option, says so", async () => {
   const doc = fakeDoc();
