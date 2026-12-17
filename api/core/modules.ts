@@ -293,6 +293,17 @@ export const MODULES: readonly ModuleEntry[] = Object.freeze([
     descriptionKey: "modules.desc.sidebarLinks", default: MODULE_OFF, client: true, optIn: true,
     paths: Object.freeze(["/api/sidebar-links", "/api/sidebar-links/"]),
   }),
+  // Points and leaderboards (Discourse-parity C10; Discourse's gamification):
+  // the leaderboard uses the owner's point weights (site settings
+  // gamification_*_points) and gets month / year / all-time tabs. Off, it is
+  // the plain all-time board (api/leaderboard.ts). No weekly board: "this
+  // week" was removed on purpose.
+  entry({
+    id: "discourse-gamification", category: "users", labelKey: "modules.label.gamification",
+    descriptionKey: "modules.desc.gamification", default: MODULE_OFF, client: true, optIn: true,
+    // No paths on purpose: the board exists with the module off, so the
+    // module gate must not 404 it.
+  }),
   // Discourse's user summary page (D6, core in Discourse): a summary section
   // on each profile (api/user-summary.ts, public/js/user-summary.js): counts,
   // likes given/received, top posts and replies, top boards. Public face only.

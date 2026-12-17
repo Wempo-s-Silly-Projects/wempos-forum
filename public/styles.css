@@ -2404,6 +2404,9 @@ mark.search-hit {
 }
 
 /* Leaderboard (Batch J): a sortable table; the score keeps its pill. */
+.leaderboard-periods { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0 0 0.75rem; }
+.leaderboard-period[aria-pressed="true"] { font-weight: 700; text-decoration: underline; }
+.leaderboard-points { margin: 0 0 0.75rem; }
 .leaderboard-table {
   width: 100%;
   margin: 0.6rem 0;

@@ -28,7 +28,7 @@ import { addText } from "../forms.js";
 import { state } from "../state.js";
 import { renderBodyBlocks } from "../render.js";
 import { t, currentLocale } from "../i18n.js";
-import { createLeaderboardTable } from "../leaderboard-table.js";
+import { GAMIFICATION_MODULE, createLeaderboardTable, createPeriodTabs, createPointsLine, leaderboardApiPath, readLeaderboardReply } from "../leaderboard-table.js";
 import { createLoadMoreTag, createTagIndex, createTagPage, createTagThreadRows, tagListingPath } from "../tags.js";
 import { rememberSearch } from "../recent-searches.js";
 import { fullSearchPagePath, searchPagePath } from "../search-filters.js";
@@ -42,7 +42,6 @@ import { createPublishedPage, publishedPageApiPath, readPublishedPage } from "..
 
                                           
                                                                 
-                                                                    
 
                      
                  
@@ -110,17 +109,36 @@ function renderMcpSetupRoute()       {
 }
 
 async function renderLeaderboardRoute(context         , version        )                {
-  const data = await api                                               ("/api/leaderboard");
+  // Points and leaderboards (C10): with the module on there are month / year /
+  // all-time tabs and the owner's point values; off, it is the plain board.
+  const gamified = siteModuleOptedIn(GAMIFICATION_MODULE, document);
+  const first = readLeaderboardReply(await api         (gamified ? leaderboardApiPath("all") : "/api/leaderboard"));
   if (version !== state.renderVersion) return;
   const main = mainContent();
   addHeading(main, t("pages.leaderboardTitle"), 2);
-  const rows = data.allTime.leaderboard;
-  if (!rows.length) {
-    addText(document, main, "p", t("pages.leaderboardEmpty"), "empty-state");
-    return;
+  const paint = (into             , reply                                         )       => {
+    into.replaceChildren();
+    if (reply.weights) into.append(createPointsLine(document, reply.weights));
+    const { rows } = reply;
+    if (!rows.length) {
+      addText(document, into, "p", t("pages.leaderboardEmpty"), "empty-state");
+      return;
+    }
+    // Batch J: a sortable table (route-enhance.js) with counting scores.
+    into.append(createLeaderboardTable(document, rows));
+  };
+  if (!gamified) {
+    paint(main, first);
+  } else {
+    const body = document.createElement("div");
+    body.className = "leaderboard-body";
+    main.append(createPeriodTabs(document, "all", (period) => {
+      api         (leaderboardApiPath(period)).then((data) => {
+        if (version === state.renderVersion) paint(body, readLeaderboardReply(data));
+      }).catch(() => {});
+    }), body);
+    paint(body, first);
   }
-  // Batch J: a sortable table (route-enhance.js) with counting scores.
-  main.append(createLeaderboardTable(document, rows));
   if (siteModuleOptedIn(USER_DIRECTORY_MODULE, document)) main.append(createAllMembersLink(document));
 }
 

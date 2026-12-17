@@ -94,6 +94,21 @@ export const SETTINGS = Object.freeze([
     key: "post_edit_time_limit", category: "posting", type: SETTING_TYPES.INT, default: 0, min: 0, max: 525600,
     labelKey: "siteSettings.label.postEditTimeLimit", descriptionKey: "siteSettings.desc.postEditTimeLimit",
   }),
+  // Discourse gamification point values (C10): what a post, a reply and a
+  // received reaction are worth on the leaderboard once the module is on.
+  // Defaults match the plain board (post 2, reply 1, reaction 1).
+  setting({
+    key: "gamification_thread_points", category: "users", type: SETTING_TYPES.INT, default: 2, min: 0, max: 100,
+    labelKey: "siteSettings.label.gamificationThreadPoints", descriptionKey: "siteSettings.desc.gamificationThreadPoints",
+  }),
+  setting({
+    key: "gamification_reply_points", category: "users", type: SETTING_TYPES.INT, default: 1, min: 0, max: 100,
+    labelKey: "siteSettings.label.gamificationReplyPoints", descriptionKey: "siteSettings.desc.gamificationReplyPoints",
+  }),
+  setting({
+    key: "gamification_reaction_points", category: "users", type: SETTING_TYPES.INT, default: 1, min: 0, max: 100,
+    labelKey: "siteSettings.label.gamificationReactionPoints", descriptionKey: "siteSettings.desc.gamificationReactionPoints",
+  }),
   setting({
     key: "editing_grace_period", category: "posting", type: SETTING_TYPES.INT, default: 0, min: 0, max: 3600,
     labelKey: "siteSettings.label.editingGracePeriod", descriptionKey: "siteSettings.desc.editingGracePeriod",
