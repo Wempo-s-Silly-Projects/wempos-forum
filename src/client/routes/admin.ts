@@ -76,6 +76,7 @@ import { SITE_TEXTS_MODULE, SITE_TEXTS_ADMIN_PATH, createSiteTextsPanel } from "
 import { USER_FIELDS_ADMIN_PATH, createUserFieldsPanel } from "../desk/user-fields.ts";
 import { USER_FIELDS_MODULE } from "../user-fields.ts";
 import { WATCHED_WORDS_MODULE, WATCHED_WORDS_PATH, createWatchedWordsPanel } from "../desk/watched-words.ts";
+import { SIDEBAR_LINKS_MODULE, SIDEBAR_LINKS_PATH, createCommunityLinksPanel } from "../sidebar-links.ts";
 import { planNoticeEdit } from "../post-notices.ts";
 
 // The signed-in staff member the desk renders for (session.user).
@@ -150,6 +151,8 @@ const DESK_SECTIONS: readonly DeskSection[] = [
   // Watched words (Discourse F6): staff, only while the module is on.
   { slug: "watched-words", labelKey: "admin.section.watchedWords", module: WATCHED_WORDS_MODULE },
   { slug: "branding", labelKey: "admin.section.branding" },
+  // Community links (custom menu links, Discourse G4): staff, only while it's on.
+  { slug: "sidebar-links", labelKey: "admin.section.sidebarLinks", module: SIDEBAR_LINKS_MODULE },
   // Customise text (site-texts, Discourse G2): owner only, only while it's on.
   { slug: "site-texts", labelKey: "admin.section.siteTexts", ownerOnly: true, module: SITE_TEXTS_MODULE },
   // "About me" fields (Discourse D7 user fields): owner only, only while it's on.
@@ -206,6 +209,11 @@ const DESK_BUILDERS: Record<string, DeskBuilder> = {
     ledeKey: "admin.lede.watchedWords",
     load: () => api(WATCHED_WORDS_PATH),
     build: (data) => createWatchedWordsPanel(data, document, api),
+  }),
+  "sidebar-links": desk({
+    ledeKey: "admin.lede.sidebarLinks",
+    load: () => api(SIDEBAR_LINKS_PATH),
+    build: (data) => createCommunityLinksPanel(data, document, api),
   }),
   "site-texts": desk({
     ledeKey: "admin.lede.siteTexts",
