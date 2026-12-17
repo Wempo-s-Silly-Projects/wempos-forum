@@ -10,6 +10,9 @@ on:
     #   - "src/**/*.js"
     #   - "src/**/*.jsx"
 
+# Each job asks for exactly the scopes it needs; nothing else gets a token.
+permissions: {}
+
 jobs:
   claude-review:
     # Optional: Filter by PR author
