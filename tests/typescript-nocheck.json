@@ -1,6 +1,5 @@
 [
   "api/discovery.ts",
   "api/posts-write.ts",
-  "api/seo.ts",
   "worker.ts"
 ]
