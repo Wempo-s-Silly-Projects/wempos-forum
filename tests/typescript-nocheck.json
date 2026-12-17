@@ -19,7 +19,6 @@
   "api/post-translations.ts",
   "api/posts-feed.ts",
   "api/posts-write.ts",
-  "api/profile-css.ts",
   "api/profiles.ts",
   "api/seo.ts",
   "api/site-settings.ts",

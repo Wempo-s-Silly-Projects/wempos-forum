@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // The custom-profile-CSS sandbox (v2.5; parser-backed since batch I). Staff
 // approve the TEXT (approved_css); at serve time that text is re-projected
 // through this module before it ever reaches a page:
@@ -93,10 +92,10 @@ export const CUSTOM_CSS_MAX_BYTES = 20 * 1024;
 // quotes are tracked so a comment marker inside a string never opens a
 // comment, and any UNTERMINATED comment or string fails closed (null: the
 // sheet serves nothing) instead of guessing where the browser stops.
-function stripCssComments(text) {
+function stripCssComments(text: string): string | null {
   let out = "";
   let at = 0;
-  let quote = null;
+  let quote: string | null = null;
   while (at < text.length) {
     const ch = text[at];
     if (quote) {
@@ -125,10 +124,10 @@ function stripCssComments(text) {
   return out;
 }
 
-const parseCss = (text, onError) =>
+const parseCss = (text: string, onError: (error: unknown) => void): CssTree.Node =>
   parse(text, { parseValue: true, parseCustomProperty: false, parseAtrulePrelude: true, onParseError: onError });
 
-const hasNodeType = (node, type) => {
+const hasNodeType = (node: CssTree.Node, type: CssTree.Node["type"]): boolean => {
   let found = false;
   walk(node, (inner) => {
     if (inner.type === type) found = true;
@@ -136,9 +135,12 @@ const hasNodeType = (node, type) => {
   return found;
 };
 
-const childrenOf = (node) => (node && node.children ? node.children.toArray() : []);
+const childrenOf = (node: CssTree.Node | null | undefined): CssTree.Node[] => {
+  const list = node && "children" in node ? node.children : null;
+  return list ? list.toArray() : [];
+};
 
-function isSafeValueNode(value) {
+function isSafeValueNode(value: CssTree.Node | null | undefined): boolean {
   if (!value || value.type !== "Value") return false;
   let safe = true;
   walk(value, (node) => {
@@ -150,7 +152,7 @@ function isSafeValueNode(value) {
 }
 
 // One declaration in, its generated text (or null to drop it) out.
-function sanitizeDeclaration(node) {
+function sanitizeDeclaration(node: CssTree.Node): string | null {
   if (node.type !== "Declaration") return null;
   const property = node.property.toLowerCase();
   if (!PROFILE_CSS_PROPERTY_ALLOW.has(property)) return null;
@@ -162,39 +164,40 @@ function sanitizeDeclaration(node) {
 
 // Declarations only: nested rules (CSS nesting: "body & {...}") and any Raw
 // recovery inside a block are dropped.
-function sanitizeBlock(block) {
+function sanitizeBlock(block: CssTree.Node | null | undefined): string {
   return childrenOf(block).map(sanitizeDeclaration).filter(Boolean).join(";");
 }
 
-function scopeSelectorList(prelude) {
+function scopeSelectorList(prelude: CssTree.Node | null | undefined): string[] {
   if (!prelude || prelude.type !== "SelectorList") return [];
   return childrenOf(prelude).flatMap((selector) => {
     const parts = childrenOf(selector);
-    if (!parts.length || parts[0].type === "Combinator") return [];
+    if (!parts.length || parts[0]?.type === "Combinator") return [];
     if (hasNodeType(selector, "Raw") || hasNodeType(selector, "NestingSelector")) return [];
     return ["." + SCOPE_CLASS + " " + generate(selector)];
   });
 }
 
-function sanitizeRule(node) {
+function sanitizeRule(node: CssTree.RuleNode): string {
   const selectors = scopeSelectorList(node.prelude);
   const body = sanitizeBlock(node.block);
   return selectors.length && body ? selectors.join(",") + "{" + body + "}" : "";
 }
 
-function sanitizeKeyframes(node) {
+function sanitizeKeyframes(node: CssTree.AtruleNode): string {
   const names = childrenOf(node.prelude);
-  if (names.length !== 1 || names[0].type !== "Identifier" || !KEYFRAME_NAME.test(names[0].name)) return "";
+  const first = names[0];
+  if (names.length !== 1 || first?.type !== "Identifier" || !KEYFRAME_NAME.test(first.name)) return "";
   const steps = childrenOf(node.block).flatMap((step) => {
     if (step.type !== "Rule" || hasNodeType(step.prelude, "Raw")) return [];
     const selector = generate(step.prelude);
     if (!KEYFRAME_STEP.test(selector)) return [];
     return [selector + "{" + sanitizeBlock(step.block) + "}"];
   });
-  return "@keyframes " + KEYFRAMES_PREFIX + names[0].name + "{" + steps.join("") + "}";
+  return "@keyframes " + KEYFRAMES_PREFIX + first.name + "{" + steps.join("") + "}";
 }
 
-function sanitizeMedia(node) {
+function sanitizeMedia(node: CssTree.AtruleNode): string {
   if (!node.prelude || !node.block || hasNodeType(node.prelude, "Raw")) return "";
   const condition = generate(node.prelude);
   if (!condition.trim() || /[{};\\]/.test(condition)) return "";
@@ -202,7 +205,7 @@ function sanitizeMedia(node) {
   return inner ? "@media " + condition + "{" + inner + "}" : "";
 }
 
-function sanitizeNode(node) {
+function sanitizeNode(node: CssTree.Node): string {
   if (node.type === "Rule") return sanitizeRule(node);
   if (node.type !== "Atrule") return "";
   const name = node.name.toLowerCase();
@@ -211,12 +214,12 @@ function sanitizeNode(node) {
   return ""; // @import, @font-face, @supports, @layer, @namespace... dropped
 }
 
-function sanitizeRuleList(container) {
+function sanitizeRuleList(container: CssTree.Node | null | undefined): string[] {
   return childrenOf(container).map(sanitizeNode).filter(Boolean);
 }
 
 // The finished sheet must stand on its own: zero parse errors, no Raw node.
-function reparsesCleanly(css) {
+function reparsesCleanly(css: string): boolean {
   let clean = true;
   const ast = parseCss(css, () => {
     clean = false;
@@ -224,10 +227,10 @@ function reparsesCleanly(css) {
   return clean && !hasNodeType(ast, "Raw");
 }
 
-export function scopeProfileCss(rawCss) {
+export function scopeProfileCss(rawCss: unknown): string {
   const scanned = stripCssComments(String(rawCss ?? ""));
   if (scanned === null || !scanned.trim()) return "";
-  let ast;
+  let ast: CssTree.Node;
   try {
     ast = parseCss(scanned, () => {
       // Recovery regions surface as Raw nodes, which the walk drops.
