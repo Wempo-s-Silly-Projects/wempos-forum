@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // About page (Discourse-parity D12, Discourse's /about): the forum's blurb,
 // who runs it and a few public numbers. A module, off by default; GET only.
 // Rebuilt for this forum (no Discourse code), with its advisories in mind:
@@ -61,22 +60,24 @@ const STATS_SQL =
   "(SELECT COUNT(*) FROM users u WHERE u.role IN ('member', 'moderator', 'admin') AND NOT " +
   ACTIVE_BAN_SQL("u.id") + ") AS members";
 
-export async function handleAboutRoutes(request, env, url, path, method) {
+export async function handleAboutRoutes(
+  request: Request, env: Env, url: URL, path: string, method: string,
+): Promise<Response | null> {
   if (path !== "/api/about" || method !== "GET") return null;
   const weekAgo = Math.floor(Date.now() / 1000) - WEEK_SECONDS;
   const [name, description, staff, stats] = await Promise.all([
     siteName(env),
     getSetting(env, "site_description", request),
-    env.FORUM_DB.prepare(STAFF_SQL).all(),
+    env.FORUM_DB.prepare(STAFF_SQL).all<Record<string, unknown>>(),
     env.FORUM_DB.prepare(STATS_SQL).bind(weekAgo).first(),
   ]);
   return json({
     name,
     description,
-    staff: (staff.results || []).map((row) => ({
+    staff: (staff.results || []).map((row: Record<string, unknown>) => ({
       id: Number(row.id),
       username: row.username,
-      role: publicRole(row.role),
+      role: publicRole(String(row.role ?? "")),
     })),
     stats: {
       topics: Number(stats?.topics ?? 0),

@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Optional pronouns (v5.23.0 F2). Opt-in and empty by default: a member with
 // no profile_pronouns row has none. PUT /api/me/pronouns is the only write —
 // signed in, CSRF-checked (requireUser), not banned, rate-limited per member
@@ -37,7 +36,7 @@ const PRONOUNS_NOT_ALLOWED = "those pronouns can't be used here.";
 
 // "" = clear (empty, blank or null); the trimmed value when it passes the
 // pattern; null = invalid. Pure, so the validation table tests it directly.
-export function normalizePronouns(value) {
+export function normalizePronouns(value: unknown): string | null {
   if (value === null || value === undefined) return "";
   if (typeof value !== "string") return null;
   const trimmed = value.trim();
@@ -46,7 +45,7 @@ export function normalizePronouns(value) {
 }
 
 // The member's own pronouns, or "" when they never set any.
-export async function readPronouns(db, userId) {
+export async function readPronouns(db: D1Database, userId: unknown): Promise<string> {
   const row = await db.prepare("SELECT pronouns FROM profile_pronouns WHERE user_id = ? LIMIT 1")
     .bind(Number(userId)).first();
   return row ? String(row.pronouns) : "";
@@ -54,7 +53,7 @@ export async function readPronouns(db, userId) {
 
 // Identity text like a social handle: a filtered word is refused, never
 // masked (masked #s would also fail the pattern on the next save).
-function assertNotFiltered(env, pronouns) {
+function assertNotFiltered(env: Env, pronouns: string): void {
   const words = filterWords(env);
   if (applyWordFilter(pronouns, words) !== pronouns ||
       containsFilteredWord(normalizeUsernameForFilter(pronouns), words)) {
@@ -62,7 +61,9 @@ function assertNotFiltered(env, pronouns) {
   }
 }
 
-export async function handlePronounsRoutes(request, env, url, path, method) {
+export async function handlePronounsRoutes(
+  request: Request, env: Env, url: URL, path: string, method: string,
+): Promise<Response | null> {
   if (path !== "/api/me/pronouns" || method !== "PUT") return null;
   const session = await requireUser(request, env);
   const userId = Number(session.user.id);

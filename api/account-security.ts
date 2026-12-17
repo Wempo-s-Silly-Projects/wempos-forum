@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Wave 5.14: the member's own security read + "sign out my other devices".
 // GET /api/me/security answers with COUNTS ONLY — whether two-factor is on,
 // how many unused backup codes remain, and how many other unexpired sessions
@@ -33,7 +32,7 @@ import { json, rateLimit } from "./core/http.ts";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
-async function readSecurityCounts(db, userId, tokenHash) {
+async function readSecurityCounts(db: D1Database, userId: number, tokenHash: string) {
   const row = await db.prepare(
     "SELECT u.totp_enabled AS totp_enabled, " +
       "(SELECT COUNT(*) FROM totp_backup_codes b WHERE b.user_id = u.id AND b.used_at IS NULL) AS codes, " +
@@ -48,7 +47,9 @@ async function readSecurityCounts(db, userId, tokenHash) {
   };
 }
 
-export async function handleAccountSecurityRoutes(request, env, url, path, method) {
+export async function handleAccountSecurityRoutes(
+  request: Request, env: Env, url: URL, path: string, method: string,
+): Promise<Response | null> {
   const db = env.FORUM_DB;
 
   if (path === "/api/me/security" && method === "GET") {
@@ -67,7 +68,7 @@ export async function handleAccountSecurityRoutes(request, env, url, path, metho
       db.prepare("DELETE FROM sessions WHERE user_id = ? AND token_hash != ?").bind(session.user.id, session.tokenHash),
       db.prepare("DELETE FROM passkeys WHERE user_id = ?").bind(session.user.id),
     ]);
-    return json({ signedOut: Number(result.meta?.changes) || 0 }, 200, NO_STORE);
+    return json({ signedOut: Number(result?.meta.changes) || 0 }, 200, NO_STORE);
   }
 
   return null;

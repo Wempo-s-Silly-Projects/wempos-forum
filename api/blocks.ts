@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Member blocks (v4.4): POST/DELETE /api/users/:id/block — the signed-in
 // member records (or removes) their OWN direction of a pair. One row from
 // either direction hides content between the pair everywhere; DELETE always
@@ -33,7 +32,9 @@ import { blockPairExists } from "./core/blocks.ts";
 import { HttpError, json, rateLimit } from "./core/http.ts";
 import { unfollowPairStatement } from "./follows.ts";
 
-export async function handleBlockRoutes(request, env, url, path, method) {
+export async function handleBlockRoutes(
+  request: Request, env: Env, url: URL, path: string, method: string,
+): Promise<Response | null> {
   const db = env.FORUM_DB;
   const match = path.match(/^\/api\/users\/([0-9]{1,15})\/block$/);
   if (match && (method === "POST" || method === "DELETE")) {

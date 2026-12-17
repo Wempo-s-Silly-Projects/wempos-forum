@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Site-wide maintenance control. The single site_settings row is the source
 // of truth; the Worker checks it before dispatching API traffic. This module
 // owns the owner-only switch, not the public maintenance page or its copy.
@@ -35,13 +34,13 @@ export const MAINTENANCE_SETTING = "maintenance_mode";
 // source of truth and the shared reader refreshes its short-lived cache.
 let maintenanceWriteQueue = Promise.resolve();
 
-async function readMaintenanceState(request, env) {
+async function readMaintenanceState(request: Request, env: Env): Promise<Response> {
   await requireAdmin(request, env, false);
   await rateLimit(request, env, "read");
   return json({ enabled: await maintenanceEnabled(env) }, 200, { "Cache-Control": "no-store" });
 }
 
-async function saveMaintenanceState(request, env) {
+async function saveMaintenanceState(request: Request, env: Env): Promise<Response> {
   await requireAdmin(request, env);
   await rateLimit(request, env, "write");
   const body = await readJson(request);
@@ -61,7 +60,9 @@ async function saveMaintenanceState(request, env) {
   return pending;
 }
 
-export async function handleMaintenanceRoutes(request, env, url, path, method) {
+export async function handleMaintenanceRoutes(
+  request: Request, env: Env, url: URL, path: string, method: string,
+): Promise<Response | null> {
   if (path !== "/api/admin/maintenance") return null;
   if (method === "GET") return readMaintenanceState(request, env);
   if (method === "PUT") return saveMaintenanceState(request, env);

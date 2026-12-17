@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Rules page (v2.5): owner-editable site copy — GET /api/rules (public) and
 // POST /api/admin/rules (admin-only; the desk has the editor). The rules'
 // markdown renders via the same safe subset as post bodies; HTML stays
@@ -32,7 +31,9 @@ import { filterWords } from "./filterstore.ts";
 const RULES_KEY = "rules";
 export const RULES_MAX_BYTES = 20 * 1024;
 
-export async function handleRulesRoutes(request, env, url, path, method) {
+export async function handleRulesRoutes(
+  request: Request, env: Env, url: URL, path: string, method: string,
+): Promise<Response | null> {
   if (path !== "/api/rules") return null;
   if (method === "GET") {
     const row = await env.FORUM_DB.prepare(
@@ -56,7 +57,8 @@ export async function handleRulesRoutes(request, env, url, path, method) {
     if (looksJson) {
       try {
         const parsed = parseJsonSafely(rulesText);
-        rulesText = typeof parsed === "string" ? parsed : String(parsed?.rules ?? rulesText);
+        rulesText = typeof parsed === "string" ? parsed
+          : String((parsed && typeof parsed === "object" ? Reflect.get(parsed, "rules") : undefined) ?? rulesText);
       } catch {
         /* a merely-quoted css-like value stays */
       }
