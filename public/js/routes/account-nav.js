@@ -52,6 +52,7 @@ import {
   wempoAccountsSignInUrl,
   wempoAccountsSignOutUrl,
 } from "../sso.js";
+import { deskHref } from "../admin-host.js";
 
 const MENU_GROUP_LABEL_KEYS = Object.freeze({
   browse: "nav.browse", account: "nav.account", language: "language.label",
@@ -79,12 +80,15 @@ function normaliseUnreadCount(value) {
 function hrefOf(entry, user) {
   if (entry.id === "signin") return wempoAccountsSignInUrl(location.origin);
   if (entry.id === "profile") return "/users/" + encodeURIComponent(user.username);
+  // The admin panel moved to its own host (2026-12-17): a plain link there.
+  if (entry.id === "desk") return deskHref(entry.href);
   return entry.href;
 }
 
 const labelOf = (entry, user) => t(entry.labelKey, { name: user?.username ?? "" });
 // The Wempo Accounts handoff is a full page load, every other link is in-app.
-const isAppLink = (entry) => entry.id !== "signin";
+// The desk link leaves for the admin panel's own host when it has one.
+const isAppLink = (entry) => entry.id !== "signin" && !(entry.id === "desk" && deskHref(entry.href) !== entry.href);
 
 // The phone bar's active destination (v4.0): the current route's slot reads
 // aria-current="page" and responsive.css paints it with the green accent bar.

@@ -37,6 +37,17 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 - The rough read-time estimate on threads (the reading progress bar stays).
 
+## [5.97.11] - 2026-12-17
+
+### Changed
+
+- The admin panel moved to its own address, admin.wempos-forum.com. The
+  admin button is now a plain link there, and old /admin links go to the
+  same page on the new address. To sign in there, the admin address sends
+  you through the forum: it checks you're signed in and an admin or the
+  owner, then hands back a one-time code that only works in your browser
+  and lasts a minute. The admin address is kept out of search engines.
+
 ## [5.97.10] - 2026-12-17
 
 ### Added

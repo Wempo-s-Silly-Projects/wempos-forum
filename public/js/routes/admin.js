@@ -28,6 +28,7 @@
 // modules in plan 6 (spec step 6): appeals, bans, chat-log, media,
 // reports — imported below.
 import { api } from "../api.js";
+import { handoffStartHref, onAdminHost } from "../admin-host.js";
 import { addHeading, element, main, setMessage } from "../dom.js";
 import { addText } from "../forms.js";
 import { state } from "../state.js";
@@ -195,6 +196,13 @@ async function renderAdminRoute(route, context, version) {
   if (!staff) {
     addHeading(main, t("admin.staffOnlyTitle"), 1);
     addText(document, main, "p", t("admin.staffOnly"), "muted");
+    // On the admin panel's own host, sign in through the forum (a plain
+    // link: the handoff is a server redirect, never an in-app route).
+    if (onAdminHost()) {
+      const signIn = element("a", "button", t("common.signIn"));
+      signIn.href = handoffStartHref();
+      main.append(signIn);
+    }
     return;
   }
   const requested = DESK_SECTIONS.find((s) => s.slug === route.section);

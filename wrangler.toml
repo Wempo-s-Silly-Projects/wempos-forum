@@ -11,6 +11,8 @@ workers_dev = true
 # worker 301s it to the canonical origin.
 routes = [
   { pattern = "wempos-forum.com", custom_domain = true },
+  # The admin panel's own host (owner, 2026-12-17); see api/admin-host.mjs.
+  { pattern = "admin.wempos-forum.com", custom_domain = true },
 ]
 
 # Smart Placement: Cloudflare can move Worker execution closer to backend
@@ -27,6 +29,8 @@ mode = "smart"
 # this deployment exactly as before (canonical origin + workers.dev 301,
 # Accounts sign-in). See wrangler.example.toml for a fresh copy.
 SITE_ORIGIN = "https://wempos-forum.com"
+# The admin panel lives here (api/admin-host.mjs); the forum links to it.
+ADMIN_ORIGIN = "https://admin.wempos-forum.com"
 # Wempo Chat account linking (api/chat-link.mjs): the one origin a member's
 # browser is sent back to. Needs the CHAT_LINK_TOKEN secret too.
 CHAT_ORIGIN = "https://chat.wempos-forum.com"
@@ -57,7 +61,7 @@ SATURDAY_FOOLS = "on"
 # Production only; preview has no such endpoint.
 AGENT_SEARCH = "on"
 
-VERSION = "5.97.10"
+VERSION = "5.97.11"
 
 # Colour emoji font: twemoji (default) or system (the reader's own emoji).
 EMOJI_SET = "twemoji"
