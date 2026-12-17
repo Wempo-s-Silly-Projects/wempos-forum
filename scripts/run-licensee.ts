@@ -39,15 +39,19 @@ const require = createRequire(import.meta.url);
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const WORKSPACE_DIRS = ["plugins", "themes"];
 
-export function dropStoreFolders(nodes) {
+// The bits of licensee's package tree and results this script reads.
+interface LicenseeNode { package?: { name?: unknown } | null }
+export interface LicenseeResult { name: string; version: string; license?: string | null; approved: boolean }
+
+export function dropStoreFolders<N extends LicenseeNode | null | undefined>(nodes: readonly N[]): N[] {
   return nodes.filter((node) => typeof node?.package?.name === "string" && node.package.name !== "");
 }
 
-export function formatIssue(result) {
+export function formatIssue(result: LicenseeResult): string {
   return `${result.name}@${result.version}\n  NOT APPROVED\n  Terms: ${result.license ?? "none listed"}`;
 }
 
-export function workspacePackageDirs(base) {
+export function workspacePackageDirs(base: string): string[] {
   const dirs = [base];
   for (const group of WORKSPACE_DIRS) {
     const groupDir = join(base, group);
@@ -60,12 +64,12 @@ export function workspacePackageDirs(base) {
   return dirs;
 }
 
-export function checkLicenses(dir, configuration) {
+export function checkLicenses(dir: string, configuration: object): Promise<LicenseeResult[]> {
   const licensee = require("licensee");
   // licensee rewrites configuration.licenses in place, so each run gets its own copy.
   const config = { ...structuredClone(configuration), filterPackages: dropStoreFolders };
   return new Promise((resolve, reject) => {
-    licensee(config, dir, (error, results) => (error ? reject(error) : resolve(results)));
+    licensee(config, dir, (error: unknown, results: LicenseeResult[]) => (error ? reject(error) : resolve(results)));
   });
 }
 
@@ -87,7 +91,7 @@ async function main() {
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   main().catch((error) => {
-    process.stderr.write(`${error.stack ?? error}\n`);
+    process.stderr.write(`${(error instanceof Error ? error.stack : undefined) ?? error}\n`);
     process.exitCode = 1;
   });
 }

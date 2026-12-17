@@ -19,14 +19,14 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
-// The browser build is committed (scripts/build-client.mjs, docs/typescript.md):
+// The browser build is committed (scripts/build-client.ts, docs/typescript.md):
 // every src/client/**/*.ts file has exactly one public/js output, and that
 // output is exactly what the build makes from it today. Edit src/client, then
 // run `pnpm build:client`; a hand edit to public/js fails here.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildSource, checkBuild } from "../scripts/build-client.mjs";
+import { buildSource, checkBuild } from "../scripts/build-client.ts";
 
 test("public/js matches a fresh build of src/client", () => {
   const { sources, stale, missing } = checkBuild();

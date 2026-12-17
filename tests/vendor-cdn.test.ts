@@ -36,8 +36,8 @@ import {
   SELF_HOSTED_VENDOR, VENDOR_CDN_BASE, VENDOR_PINS, pinVendorElement, vendorImportMap, vendorPin, vendorUrl,
 } from "../public/js/vendor-cdn.js";
 import { api } from "../public/js/api.js";
-import { IMPORT_MAP_PATTERN, importMapHash, importMapText } from "../scripts/vendor-importmap.mjs";
-import { parseSpec } from "../scripts/vendor-fetch.mjs";
+import { IMPORT_MAP_PATTERN, importMapHash, importMapText } from "../scripts/vendor-importmap.ts";
+import { parseSpec } from "../scripts/vendor-fetch.ts";
 
 const ROOT = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, ROOT), "utf8");
@@ -57,7 +57,7 @@ test("every pin names an exact package version, a file and a sha384 hash", () =>
   }
 });
 
-test("the local cache (scripts/vendor-fetch.mjs) holds exactly the pinned bytes", () => {
+test("the local cache (scripts/vendor-fetch.ts) holds exactly the pinned bytes", () => {
   for (const [path, , integrity] of VENDOR_PINS) {
     const file = new URL("public/js/vendor/" + path, ROOT);
     assert.ok(existsSync(file), path + " is fetched (pnpm test runs vendor-fetch first)");

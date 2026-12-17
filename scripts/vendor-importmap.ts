@@ -18,7 +18,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// `node scripts/vendor-importmap.mjs`: rewrites the import map in
+// `node scripts/vendor-importmap.ts`: rewrites the import map in
 // public/index.html from public/js/vendor-cdn.js, and the CSP hash that admits
 // it (VENDOR_IMPORT_MAP_HASH in constants.ts). Run it after changing a pin;
 // tests/vendor-cdn.test.ts fails while either is stale.
@@ -26,7 +26,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { vendorImportMap } from "../public/js/vendor-cdn.js";
+import { vendorImportMap } from "../src/client/vendor-cdn.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const INDEX = join(ROOT, "public", "index.html");
@@ -40,7 +40,7 @@ export function importMapText() {
   return "\n    " + json + "\n    ";
 }
 
-export const importMapHash = (text) => "sha256-" + createHash("sha256").update(text, "utf8").digest("base64");
+export const importMapHash = (text: string): string => "sha256-" + createHash("sha256").update(text, "utf8").digest("base64");
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const text = importMapText();

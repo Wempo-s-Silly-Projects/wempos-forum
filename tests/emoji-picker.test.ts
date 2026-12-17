@@ -32,7 +32,7 @@ import {
 } from "../public/js/emoji-picker.js";
 import { createComposerToolbar } from "../public/js/composer-toolbar.js";
 import { FLAG_NAMES, FORUM_EMOJI, MOREMOJI_FACES, MOREMOJI_FLAGS } from "../public/js/twemoji-flags.js";
-import { toned } from "../scripts/emoji-data.mjs";
+import { toned } from "../scripts/emoji-data.ts";
 import { MODULES } from "../api/core/modules.ts";
 
 const TONE_POINTS = /[\u{1F3FB}-\u{1F3FF}]/u;

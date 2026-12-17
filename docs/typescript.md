@@ -48,7 +48,7 @@ phase lands on `main` (beta) by itself and the tests stay green the whole way.
    `api/core/env-extras.d.ts`, and an untyped npm package gets a small ambient
    declaration in `api/core/` (see `escape-html.d.ts`).
 4. **Browser build (done):** the browser source is `src/client/**/*.ts`, and
-   `pnpm build:client` (`scripts/build-client.mjs`) turns each file into
+   `pnpm build:client` (`scripts/build-client.ts`) turns each file into
    `public/js/**/*.js` at the same path (transpile only, no bundler). It uses
    Node's `stripTypeScriptTypes`, which swaps types for spaces, so every line
    and column matches the source and no source maps are needed; it also drops
@@ -70,9 +70,13 @@ phase lands on `main` (beta) by itself and the tests stay green the whole way.
    helper is now `tests/**/*.ts`, run straight by `node --test` (Node strips
    the types). Each not-yet-typed file starts with `// @ts-nocheck` and is
    listed in `tests/typescript-nocheck-tests.json`; `TESTS_NOCHECK_CAP` in
-   `tests/typescript-nocheck.test.ts` only goes down. Next: 6b moves
-   `scripts/` (deploy-path scripts last), then 6c types the tests, riskiest
-   first (security and build/deploy checks).
+   `tests/typescript-nocheck.test.ts` only goes down. Step 6b (done): every
+   script in `scripts/` is typed `.ts` with no `@ts-nocheck`, except
+   `scripts/build-anubis.mjs`, which `pnpm run deploy` runs on Workers
+   Builds and stays plain JS until that Node version is confirmed to strip
+   types. Scripts that need the vendor pins import `src/client/vendor-cdn.ts`.
+   Next: 6c types the tests, riskiest first (security and build/deploy
+   checks).
 7. **Finish:** zero `@ts-nocheck`, type-aware lint rules, docs updated.
 
 ## Guard rails

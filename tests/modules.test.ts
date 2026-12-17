@@ -34,7 +34,7 @@ import {
   MODULES, MODULE_OFF, MODULE_ON, dependentsOf, isModuleOn, moduleEnvName, moduleForPath, resolveModules,
 } from "../api/core/modules.ts";
 import { offSiteModules, siteModuleOn } from "../public/js/site-modules.js";
-import { buildGraph, moduleEntries, modulePreloads } from "../scripts/import-graph.mjs";
+import { buildGraph, moduleEntries, modulePreloads } from "../scripts/import-graph.ts";
 
 const ROOT = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, ROOT), "utf8");

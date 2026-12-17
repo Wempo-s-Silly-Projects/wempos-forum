@@ -21,7 +21,7 @@
 // @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { toSnapshot } from "../scripts/pnpm-dependency-snapshot.mjs";
+import { toSnapshot } from "../scripts/pnpm-dependency-snapshot.ts";
 
 const SBOM = {
   metadata: { component: { "bom-ref": "pkg:npm/wempos-forum@6.0.0" } },

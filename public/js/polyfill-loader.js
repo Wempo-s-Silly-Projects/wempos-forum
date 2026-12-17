@@ -21,7 +21,7 @@
 // Polyfill gate (slate 2026-11-22-e, E1). index.html runs this as a blocking
 // classic script ahead of every module. It checks the built-ins that the
 // self-hosted core-js build (public/js/vendor/core-js.js, rebuilt by
-// scripts/build-core-js.mjs) fills, and only when one is missing does it add
+// scripts/build-core-js.ts) fills, and only when one is missing does it add
 // the build's same-origin <script>. It runs from <head> before the parser
 // reaches the module tags, so the fetch starts ahead of the module graph and
 // async = false keeps it in insertion order. No HTML is written (the client

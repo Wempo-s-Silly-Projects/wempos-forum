@@ -24,13 +24,13 @@
 // Adapted from Discourse's release notes workflow and rake task
 // (https://github.com/discourse/discourse, GPL-2.0-or-later).
 //
-//   node scripts/release-notes.mjs [from] [to]
+//   node scripts/release-notes.ts [from] [to]
 // from defaults to origin/release (what production runs), to to HEAD.
 
 import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 
-export const SECTIONS = [
+export const SECTIONS: readonly (readonly [type: string, title: string])[] = [
   ["feat", "New stuff"],
   ["fix", "Fixes"],
   ["perf", "Faster"],
@@ -42,24 +42,26 @@ export const SECTIONS = [
 ];
 const OTHER = "Other";
 
-export function groupCommits(subjects) {
-  const groups = new Map([...SECTIONS.map(([, title]) => [title, []]), [OTHER, []]]);
+export function groupCommits(subjects: readonly string[]): [string, string[]][] {
+  const groups = new Map<string, string[]>();
+  for (const [, title] of SECTIONS) groups.set(title, []);
+  groups.set(OTHER, []);
   for (const subject of subjects) {
     const match = /^(\w+)(?:\([^)]*\))?!?:\s*(.+)$/.exec(subject);
-    const section = match && SECTIONS.find(([type]) => type === match[1].toLowerCase());
-    groups.get(section ? section[1] : OTHER).push(section ? match[2] : subject);
+    const section = match && SECTIONS.find(([type]) => type === match[1]?.toLowerCase());
+    groups.get(section ? section[1] : OTHER)?.push(section && match?.[2] ? match[2] : subject);
   }
   return [...groups].filter(([, items]) => items.length > 0);
 }
 
-export function formatNotes(groups) {
+export function formatNotes(groups: readonly (readonly [string, readonly string[]])[]): string {
   return groups.map(([title, items]) => `### ${title}\n\n${items.map((item) => `- ${item}`).join("\n")}\n`).join("\n");
 }
 
-function main([from = "origin/release", to = "HEAD"]) {
+function main([from = "origin/release", to = "HEAD"]: readonly string[]): void {
   const log = execFileSync("git", ["log", "--no-merges", "--format=%s", `${from}..${to}`], { encoding: "utf8" });
   const subjects = log.split("\n").filter(Boolean);
   process.stdout.write(subjects.length ? formatNotes(groupCommits(subjects)) : `No commits between ${from} and ${to}.\n`);
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) main(process.argv.slice(2));
+if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) main(process.argv.slice(2));

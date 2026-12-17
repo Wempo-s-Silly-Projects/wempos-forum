@@ -24,7 +24,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { dropStoreFolders, formatIssue, workspacePackageDirs } from "../scripts/run-licensee.mjs";
+import { dropStoreFolders, formatIssue, workspacePackageDirs } from "../scripts/run-licensee.ts";
 
 test("dropStoreFolders keeps real packages and drops pnpm store folders", () => {
   const nodes = [

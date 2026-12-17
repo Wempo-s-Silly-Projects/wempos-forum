@@ -20,7 +20,7 @@
 
 // The forum's text font (Comic Neue, a Comic Sans lookalike from Google
 // Fonts) and the fallback chain that gives every Unicode 18 character a
-// glyph. Shared by scripts/forum-font/build.mjs and
+// glyph. Shared by scripts/forum-font/build.ts and
 // tests/forum-font.test.ts. Every font here is SIL OFL 1.1 (Unifont is dual
 // OFL / GPL-with-font-exception; we use it under the OFL).
 
@@ -93,16 +93,19 @@ export const FORUM_FONT_STACK = [
   '"Forum Last Resort"', "cursive",
 ].join(", ");
 
-export function parseRanges(text) {
+export type CodepointRange = [number, number];
+export interface UnicodeBlock { name: string; start: number; end: number }
+
+export function parseRanges(text: string): CodepointRange[] {
   // "U+0041-005A, U+00C0" -> [[0x41, 0x5a], [0xc0, 0xc0]]
-  return text.split(",").map((part) => part.trim().replace(/^U\+/i, "")).filter(Boolean).map((part) => {
-    const [a, b = a] = part.split("-");
+  return text.split(",").map((part) => part.trim().replace(/^U\+/i, "")).filter(Boolean).map((part): CodepointRange => {
+    const [a = "", b = a] = part.split("-");
     return [parseInt(a, 16), parseInt(b, 16)];
   });
 }
 
-export function toRanges(sortedCodepoints) {
-  const out = [];
+export function toRanges(sortedCodepoints: Iterable<number>): CodepointRange[] {
+  const out: CodepointRange[] = [];
   for (const cp of sortedCodepoints) {
     const last = out.at(-1);
     if (last && cp === last[1] + 1) last[1] = cp;
@@ -111,21 +114,22 @@ export function toRanges(sortedCodepoints) {
   return out;
 }
 
-export function formatRanges(ranges) {
-  const hex = (n) => n.toString(16).toUpperCase().padStart(4, "0");
+export function formatRanges(ranges: readonly (readonly [number, number])[]): string {
+  const hex = (n: number): string => n.toString(16).toUpperCase().padStart(4, "0");
   return ranges.map(([a, b]) => (a === b ? `U+${hex(a)}` : `U+${hex(a)}-${hex(b)}`)).join(", ");
 }
 
 // Unicode data parsers (UnicodeData.txt, Blocks.txt, DerivedCoreProperties.txt).
-export function parseUnicodeData(text) {
-  const categories = new Map();
-  let first = null;
+export function parseUnicodeData(text: string): Map<number, string> {
+  const categories = new Map<number, string>();
+  let first: number | null = null;
   for (const line of text.split("\n")) {
     if (!line) continue;
-    const [code, name, category] = line.split(";");
+    const [code = "", name = "", category = ""] = line.split(";");
     const cp = parseInt(code, 16);
     if (name.endsWith(", First>")) { first = cp; continue; }
     if (name.endsWith(", Last>")) {
+      if (first === null) throw new Error(`UnicodeData.txt: ${name} has no First> line`);
       for (let c = first; c <= cp; c++) categories.set(c, category);
       first = null;
       continue;
@@ -135,21 +139,21 @@ export function parseUnicodeData(text) {
   return categories;
 }
 
-export function parseBlocks(text) {
+export function parseBlocks(text: string): UnicodeBlock[] {
   return text.split("\n").filter((l) => l && !l.startsWith("#")).map((l) => {
-    const [range, name] = l.split(";");
-    const [a, b] = range.split("..").map((h) => parseInt(h, 16));
+    const [range = "", name = ""] = l.split(";");
+    const [a = NaN, b = NaN] = range.split("..").map((h) => parseInt(h, 16));
     return { name: name.trim(), start: a, end: b };
   });
 }
 
-export function parseProperty(text, property) {
-  const set = new Set();
+export function parseProperty(text: string, property: string): Set<number> {
+  const set = new Set<number>();
   for (const line of text.split("\n")) {
-    const body = line.split("#")[0];
+    const body = line.split("#")[0] ?? "";
     const [range, prop] = body.split(";").map((s) => s?.trim());
     if (prop !== property) continue;
-    const [a, b = a] = range.split("..").map((h) => parseInt(h, 16));
+    const [a = NaN, b = a] = (range ?? "").split("..").map((h) => parseInt(h, 16));
     for (let c = a; c <= b; c++) set.add(c);
   }
   return set;
@@ -158,8 +162,8 @@ export function parseProperty(text, property) {
 // Characters that need a glyph: assigned, not a surrogate, private use or
 // control, and not default-ignorable (joiners and variation selectors draw
 // nothing, and claiming them would split emoji sequences).
-export function visibleCharacters(categories, ignorable) {
-  const out = [];
+export function visibleCharacters(categories: ReadonlyMap<number, string>, ignorable: ReadonlySet<number>): number[] {
+  const out: number[] = [];
   for (const [cp, cat] of categories) {
     if (cat === "Cs" || cat === "Co" || cat === "Cc" || ignorable.has(cp)) continue;
     out.push(cp);
@@ -167,10 +171,10 @@ export function visibleCharacters(categories, ignorable) {
   return out.sort((a, b) => a - b);
 }
 
-export function deviceCodepointTest(blocks) {
+export function deviceCodepointTest(blocks: readonly UnicodeBlock[]): (cp: number) => boolean {
   const wanted = new Set(DEVICE_BLOCKS);
   const missing = DEVICE_BLOCKS.filter((n) => !blocks.some((b) => b.name === n));
   if (missing.length) throw new Error(`unknown Unicode blocks: ${missing.join(", ")}`);
-  const ranges = blocks.filter((b) => wanted.has(b.name)).map((b) => [b.start, b.end]);
+  const ranges = blocks.filter((b) => wanted.has(b.name)).map((b): CodepointRange => [b.start, b.end]);
   return (cp) => ranges.some(([a, b]) => cp >= a && cp <= b);
 }

@@ -25,13 +25,13 @@
 // Dynamic `import("…")` edges are listed separately: they are lazy, so they
 // never count toward the boot graph.
 //
-//   node scripts/import-graph.mjs          # summary
-//   node scripts/import-graph.mjs --json   # full graph
+//   node scripts/import-graph.ts          # summary
+//   node scripts/import-graph.ts --json   # full graph
 
 import { readFileSync, existsSync } from "node:fs";
 import { dirname, join, resolve, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { vendorImportMap } from "../public/js/vendor-cdn.js";
+import { vendorImportMap } from "../src/client/vendor-cdn.ts";
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const PUBLIC_DIR = join(ROOT, "public");
@@ -41,48 +41,52 @@ const DYNAMIC_IMPORT = /\bimport\(\s*["']([^"']+)["']\s*\)/g;
 const BLOCK_COMMENT = /\/\*[\s\S]*?\*\//g;
 const LINE_COMMENT = /(^|[^:"'\\])\/\/.*$/gm;
 
-function stripComments(source) {
+function stripComments(source: string): string {
   return source.replace(BLOCK_COMMENT, "").replace(LINE_COMMENT, "$1");
 }
 
-function specifiers(source, pattern) {
-  return [...stripComments(source).matchAll(pattern)].map((match) => match[1]);
+function specifiers(source: string, pattern: RegExp): string[] {
+  return [...stripComments(source).matchAll(pattern)].flatMap((match) => match[1] ?? []);
 }
 
 // "/js/app.js" (site path) → absolute file under public/.
-export function sitePathToFile(sitePath) {
+export function sitePathToFile(sitePath: string): string {
   return join(PUBLIC_DIR, sitePath.replace(/^\//, ""));
 }
 
-function fileToSitePath(file) {
+function fileToSitePath(file: string): string {
   return "/" + relative(PUBLIC_DIR, file).split("\\").join("/");
 }
 
-function resolveSpecifier(fromFile, specifier) {
+function resolveSpecifier(fromFile: string, specifier: string): string {
   return specifier.startsWith("/") ? sitePathToFile(specifier) : resolve(dirname(fromFile), specifier);
 }
 
-export function moduleEntries(html = readFileSync(join(PUBLIC_DIR, "index.html"), "utf8")) {
-  return [...html.matchAll(/<script\s+type="module"\s+src="([^"]+)"/g)].map((match) => match[1]);
+export function moduleEntries(html: string = readFileSync(join(PUBLIC_DIR, "index.html"), "utf8")): string[] {
+  return [...html.matchAll(/<script\s+type="module"\s+src="([^"]+)"/g)].flatMap((match) => match[1] ?? []);
 }
 
 // A hint for a pinned vendor module names its jsDelivr URL; the graph walks
 // the same file through its /js/vendor/ path (the import map's key).
 const VENDOR_PATH_BY_URL = new Map(Object.entries(vendorImportMap().imports).map(([path, url]) => [url, path]));
 
-export function modulePreloads(html = readFileSync(join(PUBLIC_DIR, "index.html"), "utf8")) {
+export function modulePreloads(html: string = readFileSync(join(PUBLIC_DIR, "index.html"), "utf8")): string[] {
   return [...html.matchAll(/<link\s+rel="modulepreload"\s+href="([^"]+)"/g)]
-    .map((match) => VENDOR_PATH_BY_URL.get(match[1]) ?? match[1]);
+    .flatMap((match) => match[1] === undefined ? [] : [VENDOR_PATH_BY_URL.get(match[1]) ?? match[1]]);
 }
 
 // Breadth-first walk; depth = the shortest import chain from an entry, which
 // is the number of round trips the browser needs before it even learns the
 // module exists (without modulepreload hints).
-export function buildGraph(entries = moduleEntries(), preloaded = []) {
-  const depth = new Map();
-  const edges = new Map();
-  const lazy = [];
-  const queue = [];
+export interface GraphModule { path: string; depth: number; exists: boolean }
+export interface LazyEdge { from: string; path: string }
+export interface ImportGraph { count: number; maxDepth: number; modules: GraphModule[]; lazy: LazyEdge[] }
+
+export function buildGraph(entries: readonly string[] = moduleEntries(), preloaded: readonly string[] = []): ImportGraph {
+  const depth = new Map<string, number>();
+  const edges = new Map<string, string[]>();
+  const lazy: LazyEdge[] = [];
+  const queue: string[] = [];
   for (const entry of entries) {
     const file = sitePathToFile(entry);
     if (!depth.has(file)) { depth.set(file, 0); queue.push(file); }
@@ -95,6 +99,7 @@ export function buildGraph(entries = moduleEntries(), preloaded = []) {
   }
   while (queue.length) {
     const file = queue.shift();
+    if (file === undefined) break;
     const source = readFileSync(file, "utf8");
     const children = specifiers(source, STATIC_IMPORT).map((spec) => resolveSpecifier(file, spec));
     edges.set(file, children);
@@ -103,7 +108,7 @@ export function buildGraph(entries = moduleEntries(), preloaded = []) {
     }
     for (const child of children) {
       if (depth.has(child)) continue;
-      depth.set(child, depth.get(file) + 1);
+      depth.set(child, (depth.get(file) ?? 0) + 1);
       queue.push(child);
     }
   }

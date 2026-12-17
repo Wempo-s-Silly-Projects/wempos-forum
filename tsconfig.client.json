@@ -1,7 +1,7 @@
 {
   // Browser code (src/client/**/*.ts): the same strict settings as the Worker,
   // with the DOM types instead of Node and the Workers runtime. tsc only checks
-  // here; scripts/build-client.mjs strips the types into public/js.
+  // here; scripts/build-client.ts strips the types into public/js.
   // Plan: docs/typescript.md
   "extends": "./tsconfig.json",
   "compilerOptions": {
@@ -13,7 +13,7 @@
     // modules (router, site-settings, markdown...) and sees them through these
     // declarations, so their DOM code is never re-checked without the DOM
     // types. Declarations only, into the git-ignored .tsbuild/; the shipped
-    // JavaScript still comes from scripts/build-client.mjs.
+    // JavaScript still comes from scripts/build-client.ts.
     "composite": true,
     "noEmit": false,
     "emitDeclarationOnly": true,

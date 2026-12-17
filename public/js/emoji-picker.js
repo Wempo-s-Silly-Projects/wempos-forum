@@ -67,7 +67,7 @@ export function parseGroup(packed         )               {
 }
 
 // The tone goes right after the first code point (a VS16 there is dropped),
-// the same rule scripts/emoji-data.mjs checked against Unicode's list.
+// the same rule scripts/emoji-data.ts checked against Unicode's list.
 export function applyTone(char        , tone                    )         {
   if (!tone) return char;
   const points = Array.from(char);

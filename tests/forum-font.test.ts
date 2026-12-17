@@ -27,7 +27,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
 import vm from "node:vm";
-import { FAMILIES, FORUM_FONT_STACK, parseRanges } from "../scripts/forum-font/data.mjs";
+import { FAMILIES, FORUM_FONT_STACK, parseRanges } from "../scripts/forum-font/data.ts";
 import { FONT_STORAGE_KEY, createFontPicker, readFont } from "../public/js/reading-comfort.js";
 import { APPEARANCE_DEFAULTS, resetAppearance } from "../public/js/appearance-reset.js";
 import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
@@ -178,7 +178,7 @@ test("the standard font is a system sans-serif stack with no forum font in it", 
 // Security audit #25: every font-build input is pinned by sha256, the Unicode
 // data files included (the build refuses an unpinned download).
 test("every forum-font build input carries a sha256 pin", async () => {
-  const { SOURCES, UCD_FILES } = await import("../scripts/forum-font/data.mjs");
+  const { SOURCES, UCD_FILES } = await import("../scripts/forum-font/data.ts");
   for (const [name, entry] of [...Object.entries(UCD_FILES), ...Object.entries(SOURCES)]) {
     assert.match(String(entry?.sha256 ?? ""), /^[0-9a-f]{64}$/, name);
     assert.match(String(entry?.url ?? ""), /^https:\/\//, name);

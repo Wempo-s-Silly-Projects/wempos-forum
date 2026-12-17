@@ -37,10 +37,13 @@ import { toLatin } from "../tests/helpers/serbian-script.ts";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const LOCALES_DIR = process.env.WEMPO_LOCALES_DIR ? resolve(process.env.WEMPO_LOCALES_DIR) : join(ROOT, "public", "locales");
 
-function parseLocale(text, label) {
+type LocaleTable = Record<string, string>;
+interface ParsedLocale { data: LocaleTable; format: (next: LocaleTable) => string }
+
+function parseLocale(text: string, label: string): ParsedLocale {
   const indent = /^\{\r?\n([ \t]+)"/.exec(text)?.[1] ?? "  ";
   const newline = text.endsWith("\n") ? "\n" : "";
-  const data = JSON.parse(text);
+  const data: unknown = JSON.parse(text);
   if (data === null || typeof data !== "object" || Array.isArray(data)
     || Object.values(data).some((value) => typeof value !== "string")) {
     throw new Error(label + " is not a flat object of string translations");
@@ -48,17 +51,20 @@ function parseLocale(text, label) {
   if (JSON.stringify(data, null, indent) + newline !== text) {
     throw new Error(label + " is not in the standard one-key-per-line layout; refusing to reformat it");
   }
-  return { data, format: (next) => JSON.stringify(next, null, indent) + newline };
+  return { data: data as LocaleTable, format: (next) => JSON.stringify(next, null, indent) + newline };
 }
 
-export function addKey(text, key, value, { after, label = "locale" } = {}) {
+export interface KeyOptions { after?: string | undefined; label?: string }
+
+// key and value come from the command line, so they are checked here.
+export function addKey(text: string, key: unknown, value: unknown, { after, label = "locale" }: KeyOptions = {}): string {
   const { data, format } = parseLocale(text, label);
   if (typeof key !== "string" || key === "") throw new Error("the key must be a non-empty string");
   if (typeof value !== "string" || value === "") throw new Error(label + ": the text for " + key + " must be a non-empty string");
   if (Object.hasOwn(data, key)) throw new Error(label + " already has " + key);
   if (after !== undefined && !Object.hasOwn(data, after)) throw new Error(label + " has no key " + after);
   // Null prototype, so a key such as "__proto__" becomes a real property.
-  const next = Object.create(null);
+  const next: LocaleTable = Object.create(null) as LocaleTable;
   for (const [k, v] of Object.entries(data)) {
     next[k] = v;
     if (k === after) next[key] = value;
@@ -67,31 +73,33 @@ export function addKey(text, key, value, { after, label = "locale" } = {}) {
   return format(next);
 }
 
-export function removeKey(text, key, { label = "locale" } = {}) {
+export function removeKey(text: string, key: string, { label = "locale" }: Pick<KeyOptions, "label"> = {}): string {
   const { data, format } = parseLocale(text, label);
   if (!Object.hasOwn(data, key)) throw new Error(label + " has no key " + key);
   delete data[key];
   return format(data);
 }
 
-function localeFiles(dir) {
+function localeFiles(dir: string): string[] {
   return readdirSync(dir).filter((name) => name.endsWith(".json")).sort().map((name) => join(dir, name));
 }
 
 // A journal makes the multi-file update recoverable if the process stops
 // between renames. The next invocation restores the complete old set before
 // starting another operation, so a half-applied translation never persists.
-function transactionPath(dir) {
+function transactionPath(dir: string): string {
   return dir + ".i18n-key-transaction.json";
 }
 
-export function recoverLocaleTransaction(dir = LOCALES_DIR) {
+interface JournalFile { name?: unknown; original?: unknown }
+
+export function recoverLocaleTransaction(dir = LOCALES_DIR): boolean {
   const journal = transactionPath(dir);
   if (!existsSync(journal)) return false;
-  const transaction = JSON.parse(readFileSync(journal, "utf8"));
-  if (!Array.isArray(transaction.files)) throw new Error("invalid i18n transaction journal");
-  for (const file of transaction.files) {
-    if (typeof file.name !== "string" || basename(file.name) !== file.name
+  const transaction = JSON.parse(readFileSync(journal, "utf8")) as { files?: unknown } | null;
+  if (!Array.isArray(transaction?.files)) throw new Error("invalid i18n transaction journal");
+  for (const file of transaction.files as (JournalFile | null)[]) {
+    if (typeof file?.name !== "string" || basename(file.name) !== file.name
       || !file.name.endsWith(".json") || typeof file.original !== "string") {
       throw new Error("invalid i18n transaction journal entry");
     }
@@ -105,9 +113,9 @@ export function recoverLocaleTransaction(dir = LOCALES_DIR) {
   return true;
 }
 
-export function applyToLocales(transform, dir = LOCALES_DIR) {
+export function applyToLocales(transform: (text: string, locale: string) => string, dir = LOCALES_DIR): number {
   recoverLocaleTransaction(dir);
-  const out = localeFiles(dir).map((path) => {
+  const out = localeFiles(dir).map((path): [string, string, string] => {
     const locale = basename(path, ".json");
     const original = readFileSync(path, "utf8");
     return [path, original, transform(original, locale)];
@@ -130,11 +138,11 @@ export function applyToLocales(transform, dir = LOCALES_DIR) {
   }
 }
 
-function placeholderNames(value) {
-  return [...value.matchAll(/\{(\w+)\}/g)].map((match) => match[1]).sort();
+function placeholderNames(value: string): string[] {
+  return [...value.matchAll(/\{(\w+)\}/g)].flatMap((match) => match[1] ?? []).sort();
 }
 
-export function validateAddInput(key, english, translations, dir = LOCALES_DIR) {
+export function validateAddInput(key: string, english: unknown, translations: unknown, dir = LOCALES_DIR): asserts translations is Record<string, string> {
   if (!/^[a-z][A-Za-z0-9]*(?:\.[A-Za-z0-9]+)+$/.test(key)) {
     throw new Error("the key must use the locale key format (for example, app.newLabel)");
   }
@@ -157,7 +165,7 @@ export function validateAddInput(key, english, translations, dir = LOCALES_DIR) 
   }
 }
 
-function usage() {
+function usage(): never {
   process.stderr.write(
     "usage: pnpm i18n:add <key> \"<English text>\" [--after <key>] [--translations <file.json>]\n"
     + "       pnpm i18n:remove <key>\n");
@@ -167,36 +175,41 @@ function usage() {
 const isCli = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isCli) {
   const [command, ...rest] = process.argv.slice(2);
-  const flags = {};
-  const positional = [];
+  const flags: { after?: string; translations?: string } = {};
+  const positional: string[] = [];
   for (let i = 0; i < rest.length; i += 1) {
-    if (rest[i] === "--after" || rest[i] === "--translations") {
-      if (rest[i + 1] === undefined || rest[i + 1].startsWith("--")) usage();
-      flags[rest[i].slice(2)] = rest[++i];
-    } else positional.push(rest[i]);
+    const arg = rest[i] ?? "";
+    if (arg === "--after" || arg === "--translations") {
+      const value = rest[i + 1];
+      if (value === undefined || value.startsWith("--")) usage();
+      flags[arg === "--after" ? "after" : "translations"] = value;
+      i += 1;
+    } else positional.push(arg);
   }
   try {
     let count;
     if (command === "add" && positional.length === 2) {
-      const [key, english] = positional;
-      const translations = flags.translations ? JSON.parse(readFileSync(resolve(flags.translations), "utf8")) : {};
+      const key = positional[0] ?? "";
+      const english = positional[1] ?? "";
+      const translations: unknown = flags.translations ? JSON.parse(readFileSync(resolve(flags.translations), "utf8")) : {};
       validateAddInput(key, english, translations);
-      const textFor = (locale) => {
+      const textFor = (locale: string): string => {
         if (locale === "en") return english;
         if (locale === "sr-Latn") return toLatin(textFor("sr"));
-        return Object.hasOwn(translations, locale) ? translations[locale] : english;
+        return Object.hasOwn(translations, locale) ? translations[locale] ?? english : english;
       };
       count = applyToLocales((text, locale) => addKey(text, key, textFor(locale),
         { after: flags.after, label: locale + ".json" }));
       process.stdout.write("Added " + key + " to " + count + " locale files.\n");
     } else if (command === "remove" && positional.length === 1) {
-      count = applyToLocales((text, locale) => removeKey(text, positional[0], { label: locale + ".json" }));
-      process.stdout.write("Removed " + positional[0] + " from " + count + " locale files.\n");
+      const key = positional[0] ?? "";
+      count = applyToLocales((text, locale) => removeKey(text, key, { label: locale + ".json" }));
+      process.stdout.write("Removed " + key + " from " + count + " locale files.\n");
     } else {
       usage();
     }
   } catch (error) {
-    process.stderr.write(error.message + "\n");
+    process.stderr.write((error instanceof Error ? error.message : String(error)) + "\n");
     process.exit(1);
   }
 }

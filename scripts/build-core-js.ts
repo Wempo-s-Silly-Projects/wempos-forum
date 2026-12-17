@@ -37,7 +37,7 @@
 //   mkdir -p ~/core-js-build && cd ~/core-js-build
 //   pnpm add core-js-builder@3.51.0
 //   cd <forum checkout>
-//   CORE_JS_BUILDER_DIR=~/core-js-build node scripts/build-core-js.mjs
+//   CORE_JS_BUILDER_DIR=~/core-js-build node scripts/build-core-js.ts
 //
 // Builder call: builder({ modules: CORE_JS_MODULES, targets: BROWSER_FLOOR,
 //   format: "bundle", minify: false,
@@ -56,7 +56,7 @@ import { BROWSER_FLOOR } from "../constants.ts";
 export const CORE_JS_VERSION = "3.51.0";
 export const CORE_JS_MODULES = Object.freeze(["es.array.at", "es.object.has-own"]);
 
-const ROOT = fileURLToPath(new URL("..", import.meta.url));
+const ROOT = fileURLToPath(new URL("..", import.meta.url).href);
 export const CORE_JS_OUTPUT = join(ROOT, "public", "js", "vendor", "core-js.js");
 
 function loadBuilder() {

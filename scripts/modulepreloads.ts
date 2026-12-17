@@ -32,8 +32,10 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { PUBLIC_DIR, buildGraph, moduleEntries } from "./import-graph.mjs";
-import { vendorImportMap } from "../public/js/vendor-cdn.js";
+import { PUBLIC_DIR, buildGraph, moduleEntries } from "./import-graph.ts";
+import { vendorImportMap } from "../src/client/vendor-cdn.ts";
+
+type VendorImportMap = ReturnType<typeof vendorImportMap>;
 
 export const HOT_ROUTE_MODULES = Object.freeze(["/js/routes/feed.js", "/js/routes/post.js", "/js/routes/profile.js"]);
 const INDEX = join(PUBLIC_DIR, "index.html");
@@ -56,11 +58,11 @@ const LAZY_ONLY = Object.freeze([
   /^\/js\/routes\/(?:admin|twofa|appeals|reports|full-search)\.js$/,
   /^\/js\/chat-widget\.js$/,
 ]);
-const lazyOnly = (path) => LAZY_ONLY.some((re) => re.test(path));
-const reachesLazyOnly = (path) => buildGraph([path]).modules.some((module) => lazyOnly(module.path));
+const lazyOnly = (path: string): boolean => LAZY_ONLY.some((re) => re.test(path));
+const reachesLazyOnly = (path: string): boolean => buildGraph([path]).modules.some((module) => lazyOnly(module.path));
 
 // Site paths to hint, shallowest first (what the boot needs soonest).
-export function preloadPaths(html = readFileSync(INDEX, "utf8")) {
+export function preloadPaths(html: string = readFileSync(INDEX, "utf8")): string[] {
   const entries = moduleEntries(html);
   const skip = new Set(HOT_ROUTE_MODULES.filter(reachesLazyOnly));
   return buildGraph([...entries, ...HOT_ROUTE_MODULES]).modules
@@ -68,24 +70,25 @@ export function preloadPaths(html = readFileSync(INDEX, "utf8")) {
     .filter((path) => !entries.includes(path) && !skip.has(path) && !lazyOnly(path));
 }
 
-const attr = (value) => value.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+const attr = (value: string): string => value.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
 
 // A pinned vendor module is hinted at its jsDelivr URL with its SRI hash,
 // the same request the import map makes.
-export function preloadTag(path, map = vendorImportMap()) {
+export function preloadTag(path: string, map: VendorImportMap = vendorImportMap()): string {
   const url = map.imports[path];
   if (!url) return `<link rel="modulepreload" href="${attr(path)}">`;
-  return `<link rel="modulepreload" href="${attr(url)}" integrity="${attr(map.integrity[url])}" crossorigin="anonymous">`;
+  return `<link rel="modulepreload" href="${attr(url)}" integrity="${attr(map.integrity[url] ?? "")}" crossorigin="anonymous">`;
 }
 
-export function renderBlock(html, indent = "    ") {
+export function renderBlock(html: string, indent = "    "): string {
   return [START, ...preloadPaths(html).map((path) => preloadTag(path)), END].join("\n" + indent);
 }
 
-export function updatedHtml(html) {
+export function updatedHtml(html: string): string {
   const match = html.match(BLOCK);
   if (!match) throw new Error(`index.html has no ${START} … ${END} block`);
-  return html.replace(BLOCK, (whole, indent) => indent + renderBlock(html, indent));
+  const indent = match[1] ?? "";
+  return html.replace(BLOCK, () => indent + renderBlock(html, indent));
 }
 
 const isCli = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);

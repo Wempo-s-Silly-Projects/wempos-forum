@@ -51,7 +51,7 @@
 // build and the core-js-builder bundle), plus Plyr's icon sprite, which Plyr inlines with <use> and which
 // browsers refuse to reference across origins.
 //
-// scripts/vendor-fetch.mjs downloads the pinned files from the registry into
+// scripts/vendor-fetch.ts downloads the pinned files from the registry into
 // public/js/vendor/ (git-ignored, never deployed) and checks every hash, so
 // the Node test suite can still import and inspect them.
 

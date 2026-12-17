@@ -24,8 +24,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
-import { isTextDefault, readEmojiList, unicodeRange, TWEMOJI_EXTRA_FLAGS, CONSTITUENT_FLAGS, BRAZIL_FLAGS, constituentFlagSvg, safeSvg } from "../scripts/emoji/build.mjs";
-import { TWEMOJI_EXTRAS } from "../scripts/emoji/twemoji-extra.mjs";
+import { isTextDefault, readEmojiList, unicodeRange, TWEMOJI_EXTRA_FLAGS, CONSTITUENT_FLAGS, BRAZIL_FLAGS, constituentFlagSvg, safeSvg } from "../scripts/emoji/build.ts";
+import { TWEMOJI_EXTRAS } from "../scripts/emoji/twemoji-extra.ts";
 import { emojiSetFor, handleEmojiStylesheet } from "../api/core/emoji-set.ts";
 import { makeEnv, makeAssets } from "./helpers/d1.ts";
 import { call } from "./helpers/seed.ts";
@@ -227,5 +227,5 @@ test("the footer's Twemoji credit only shows when the Twemoji set is on", () => 
 });
 
 test("font builds are reproducible (fixed SOURCE_DATE_EPOCH)", () => {
-  assert.match(read("scripts/emoji/build.mjs"), /SOURCE_DATE_EPOCH: "\d+"/);
+  assert.match(read("scripts/emoji/build.ts"), /SOURCE_DATE_EPOCH: "\d+"/);
 });

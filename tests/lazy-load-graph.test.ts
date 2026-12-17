@@ -22,13 +22,13 @@
 // v5.84 load order: the first load no longer carries the staff desk, the fun
 // extras, the embed players, the mention picker (+ fuzzysort), the profile
 // editor or the chat widget. These pins walk the static import graph
-// (scripts/import-graph.mjs) and check the lazy seams keep every feature
+// (scripts/import-graph.ts) and check the lazy seams keep every feature
 // reachable.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { buildGraph, moduleEntries, modulePreloads } from "../scripts/import-graph.mjs";
+import { buildGraph, moduleEntries, modulePreloads } from "../scripts/import-graph.ts";
 import {
   ACTION_OWNERS, FORM_OWNERS, ROUTE_MODULE_LOADERS, ROUTE_OWNERS, lazyHandler, loadRouteModule,
 } from "../public/js/route-modules.js";

@@ -32,9 +32,11 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 // Read only top-level [[d1_databases]] blocks. The CLI needs each
 // configured database_name, not the binding name, to select migrations_dir.
-export function d1DatabaseNames(toml) {
-  const names = new Map();
-  let current = null;
+interface D1Block { binding?: string; database_name?: string }
+
+export function d1DatabaseNames(toml: string): Map<string, string> {
+  const names = new Map<string, string>();
+  let current: D1Block | null = null;
   const save = () => {
     if (current?.binding && current?.database_name) names.set(current.binding, current.database_name);
     current = null;
@@ -52,18 +54,21 @@ export function d1DatabaseNames(toml) {
     if (!current) continue;
     const binding = /^\s*binding\s*=\s*"([^"]+)"/.exec(line);
     const database = /^\s*database_name\s*=\s*"([^"]+)"/.exec(line);
-    if (binding) current.binding = binding[1];
-    if (database) current.database_name = database[1];
+    if (binding?.[1]) current.binding = binding[1];
+    if (database?.[1]) current.database_name = database[1];
   }
   save();
   return names;
 }
 
-export function hasSearchBinding(toml) {
+export function hasSearchBinding(toml: string): boolean {
   return d1DatabaseNames(toml).has("SEARCH_DB");
 }
 
-export function migrationTargets(env, toml) {
+// process.env, or a plain object in tests: D1_DATABASE / D1_SEARCH_DATABASE.
+export type MigrationEnv = Readonly<Record<string, string | undefined>>;
+
+export function migrationTargets(env: MigrationEnv, toml: string): string[] {
   const names = d1DatabaseNames(toml);
   const forum = names.get("FORUM_DB") || env.D1_DATABASE || "wempo-forum-data";
   const search = names.get("SEARCH_DB");

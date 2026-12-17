@@ -28,7 +28,7 @@
    Brazilian state flags by Vincent Caetano
    (https://github.com/vincent-caetano/tweemoji-brazil-state-flags), CC-BY 4.0.
    Emoji Twemoji doesn't have yet are drawn by the forum in Twemoji style, some
-   adapted from Twemoji art (scripts/emoji/twemoji-extra.mjs, same licence).
+   adapted from Twemoji art (scripts/emoji/twemoji-extra.ts, same licence).
    Compiled to COLRv0 by `pnpm twemoji:build`. */
 /* Shows the footer's Twemoji credit, which stays hidden for the other sets. */
 [data-emoji-credit][hidden] { display: inline; }

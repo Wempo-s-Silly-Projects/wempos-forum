@@ -25,7 +25,7 @@
 // Adapted from Discourse's dependency submission workflow
 // (https://github.com/discourse/discourse, GPL-2.0-or-later).
 //
-//   node scripts/pnpm-dependency-snapshot.mjs sbom.json > snapshot.json
+//   node scripts/pnpm-dependency-snapshot.ts sbom.json > snapshot.json
 // Reads GITHUB_SHA, GITHUB_REF and GITHUB_RUN_ID; MIN_PACKAGES (default 200)
 // guards against submitting a truncated tree.
 
@@ -34,11 +34,25 @@ import { pathToFileURL } from "node:url";
 
 const DEV_PROPERTY = "cdx:npm:package:development";
 
-export function toSnapshot(sbom, { sha, ref, runId, scanned }) {
+// The CycloneDX fields `pnpm sbom` writes that the snapshot needs.
+interface SbomComponent {
+  purl?: string;
+  "bom-ref"?: string;
+  properties?: { name?: string; value?: string }[];
+}
+export interface Sbom {
+  metadata?: { component?: { "bom-ref"?: string } };
+  dependencies?: { ref?: string; dependsOn?: string[] }[];
+  components?: SbomComponent[];
+}
+export interface SnapshotRun { sha: string | undefined; ref: string | undefined; runId: string | number | undefined; scanned: string }
+interface ResolvedDependency { package_url: string; relationship: "direct" | "indirect"; scope: "development" | "runtime"; dependencies: string[] }
+
+export function toSnapshot(sbom: Sbom, { sha, ref, runId, scanned }: SnapshotRun) {
   const rootRef = sbom.metadata?.component?.["bom-ref"];
   const dependsOn = new Map((sbom.dependencies ?? []).map((entry) => [entry.ref, entry.dependsOn ?? []]));
-  const direct = new Set(dependsOn.get(rootRef) ?? []);
-  const resolved = {};
+  const direct = new Set<string | undefined>(dependsOn.get(rootRef) ?? []);
+  const resolved: Record<string, ResolvedDependency> = {};
   for (const component of sbom.components ?? []) {
     if (!component.purl) continue;
     const isDev = (component.properties ?? []).some((p) => p.name === DEV_PROPERTY && p.value === "true");
@@ -62,8 +76,12 @@ export function toSnapshot(sbom, { sha, ref, runId, scanned }) {
   };
 }
 
-function main([sbomPath]) {
-  const sbom = JSON.parse(readFileSync(sbomPath, "utf8"));
+function main([sbomPath]: readonly string[]): void {
+  if (!sbomPath) {
+    console.error("usage: node scripts/pnpm-dependency-snapshot.ts sbom.json");
+    process.exit(1);
+  }
+  const sbom = JSON.parse(readFileSync(sbomPath, "utf8")) as Sbom;
   const snapshot = toSnapshot(sbom, {
     sha: process.env.GITHUB_SHA,
     ref: process.env.GITHUB_REF,
@@ -79,4 +97,4 @@ function main([sbomPath]) {
   process.stdout.write(JSON.stringify(snapshot));
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) main(process.argv.slice(2));
+if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) main(process.argv.slice(2));

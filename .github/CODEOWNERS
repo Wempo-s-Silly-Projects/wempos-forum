@@ -21,7 +21,7 @@
 
 # Deploy and release scripts (`pnpm run deploy` builds Anubis first)
 /scripts/build-anubis.mjs       @ItsWempo
-/scripts/migrate-local.mjs      @ItsWempo
-/scripts/release-notes.mjs      @ItsWempo
-/scripts/vendor-fetch.mjs       @ItsWempo
-/scripts/vendor-importmap.mjs   @ItsWempo
+/scripts/migrate-local.ts      @ItsWempo
+/scripts/release-notes.ts      @ItsWempo
+/scripts/vendor-fetch.ts       @ItsWempo
+/scripts/vendor-importmap.ts   @ItsWempo

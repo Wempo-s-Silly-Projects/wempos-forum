@@ -21,7 +21,7 @@
 // @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { formatNotes, groupCommits } from "../scripts/release-notes.mjs";
+import { formatNotes, groupCommits } from "../scripts/release-notes.ts";
 
 test("commits are grouped by their conventional type, in section order", () => {
   const groups = groupCommits([

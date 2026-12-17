@@ -35,7 +35,7 @@ test("package metadata permits publication and declares the supported runtime", 
   assert.equal(pkg.type, "module");
   // 22.18 is the first Node that strips TypeScript types by default.
   assert.equal(pkg.engines?.node, ">=22.18");
-  assert.equal(pkg.scripts?.test, "node scripts/vendor-fetch.mjs && node --test");
+  assert.equal(pkg.scripts?.test, "node scripts/vendor-fetch.ts && node --test");
 });
 
 test("every declared runtime and development dependency has a matching pnpm lock entry", () => {

@@ -43,7 +43,7 @@ jobs:
       - name: Convert to a dependency snapshot
         env:
           MIN_PACKAGES: 200
-        run: node scripts/pnpm-dependency-snapshot.mjs sbom.json > snapshot.json
+        run: node scripts/pnpm-dependency-snapshot.ts sbom.json > snapshot.json
 
       - name: Submit the snapshot
         env:

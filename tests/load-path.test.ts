@@ -27,8 +27,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { buildGraph, moduleEntries, modulePreloads, sitePathToFile } from "../scripts/import-graph.mjs";
-import { HOT_ROUTE_MODULES, updatedHtml } from "../scripts/modulepreloads.mjs";
+import { buildGraph, moduleEntries, modulePreloads, sitePathToFile } from "../scripts/import-graph.ts";
+import { HOT_ROUTE_MODULES, updatedHtml } from "../scripts/modulepreloads.ts";
 import { readFileSync } from "node:fs";
 
 test("every modulepreload href in index.html exists under public/", () => {

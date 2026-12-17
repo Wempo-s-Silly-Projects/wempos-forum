@@ -55,7 +55,7 @@ export function writeDevVars(path = join(ROOT, ".dev.vars"), text = devVarsText(
     linkSync(temp, path);
     return true;
   } catch (error) {
-    if (error.code === "EEXIST") return false;
+    if ((error as NodeJS.ErrnoException | null)?.code === "EEXIST") return false;
     throw error;
   } finally {
     rmSync(temp, { force: true });
@@ -68,7 +68,7 @@ export function writeDevVars(path = join(ROOT, ".dev.vars"), text = devVarsText(
 export function hasLocalD1State(root = ROOT) {
   const state = join(root, ".wrangler", "state", "v3", "d1");
   if (!existsSync(state)) return false;
-  const visit = (dir) => readdirSync(dir, { withFileTypes: true }).some((entry) => {
+  const visit = (dir: string): boolean => readdirSync(dir, { withFileTypes: true }).some((entry) => {
     const path = join(dir, entry.name);
     return entry.isDirectory() ? visit(path) : /\.sqlite3?$/.test(entry.name);
   });
@@ -89,13 +89,13 @@ if (isCli) {
   try {
     created = ensureDevVars();
   } catch (error) {
-    process.stderr.write(error.message + "\n");
+    process.stderr.write((error instanceof Error ? error.message : String(error)) + "\n");
     process.exit(1);
   }
   process.stdout.write(created
     ? ".dev.vars created with fresh random secrets and CAPTCHA=off.\n"
     : ".dev.vars already exists; left it untouched.\n");
-  const run = spawnSync(process.execPath, [join(ROOT, "scripts", "migrate-local.mjs")], {
+  const run = spawnSync(process.execPath, [join(ROOT, "scripts", "migrate-local.ts")], {
     cwd: ROOT,
     stdio: "inherit",
     shell: false,

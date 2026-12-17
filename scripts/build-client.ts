@@ -33,15 +33,15 @@
 // deploy public/js as it is, with no build step. tests/client-build.test.ts
 // fails when any output is stale, missing or has no source.
 //
-//   node scripts/build-client.mjs          write public/js
-//   node scripts/build-client.mjs --check  only report, exit 1 on drift
+//   node scripts/build-client.ts          write public/js
+//   node scripts/build-client.ts --check  only report, exit 1 on drift
 
 import { stripTypeScriptTypes } from "node:module";
 import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const ROOT = fileURLToPath(new URL("..", import.meta.url));
+export const ROOT = fileURLToPath(new URL("..", import.meta.url).href);
 export const SRC_DIR = join(ROOT, "src", "client");
 export const OUT_DIR = join(ROOT, "public", "js");
 // Third-party files keep their own home and never come from src/client.
@@ -53,7 +53,7 @@ const NOCHECK_LINE = 20;
 // `from "./x.ts"`, `import "./x.ts"` and `import("./x.ts")`: relative only.
 const RELATIVE_TS_SPECIFIER = /(\bfrom\s*|\bimport\s*\(?\s*)(["'])(\.{1,2}\/[^"'\n]*?)\.ts\2/g;
 
-function walk(dir, keep) {
+function walk(dir: string, keep: (name: string) => boolean): string[] {
   return readdirSync(dir).flatMap((name) => {
     const full = join(dir, name);
     if (full === VENDOR_DIR) return [];
@@ -64,13 +64,14 @@ function walk(dir, keep) {
 
 // Node 22-24 print an ExperimentalWarning on the first call; the API is the
 // one Node itself uses for type stripping, so keep the build output quiet.
-function stripTypes(code) {
+function stripTypes(code: string): string {
   const emitWarning = process.emitWarning;
-  process.emitWarning = (warning, ...rest) => {
-    const type = typeof rest[0] === "string" ? rest[0] : rest[0]?.type;
+  process.emitWarning = ((warning: string | Error, ...rest: unknown[]) => {
+    const first = rest[0];
+    const type = typeof first === "string" ? first : (first as { type?: unknown } | null | undefined)?.type;
     if (type === "ExperimentalWarning" && String(warning).includes("stripTypeScriptTypes")) return;
-    emitWarning.call(process, warning, ...rest);
-  };
+    Reflect.apply(emitWarning, process, [warning, ...rest]);
+  }) as typeof process.emitWarning;
   try {
     return stripTypeScriptTypes(code, { mode: "strip" });
   } finally {
@@ -79,22 +80,24 @@ function stripTypes(code) {
 }
 
 /** Turn one src/client .ts file's text into its public/js text. */
-export function buildSource(code) {
+export function buildSource(code: string): string {
   const lines = stripTypes(code).split("\n");
   if (lines[NOCHECK_LINE]?.startsWith("// @ts-nocheck")) lines.splice(NOCHECK_LINE, 1);
   return lines.join("\n").replace(RELATIVE_TS_SPECIFIER, "$1$2$3.js$2");
 }
 
-export function outputPathFor(sourcePath) {
+export function outputPathFor(sourcePath: string): string {
   return join(OUT_DIR, relative(SRC_DIR, sourcePath)).replace(/\.ts$/, ".js");
 }
 
 /** Compare every source with its output; returns repo-relative paths. */
-export function checkBuild() {
+export interface BuildCheck { sources: string[]; stale: string[]; missing: string[]; orphans: string[] }
+
+export function checkBuild(): BuildCheck {
   const sources = walk(SRC_DIR, (name) => name.endsWith(".ts") && !name.endsWith(".d.ts"));
   const expected = new Set(sources.map(outputPathFor));
-  const stale = [];
-  const missing = [];
+  const stale: string[] = [];
+  const missing: string[] = [];
   for (const source of sources) {
     const out = outputPathFor(source);
     let current;
@@ -107,11 +110,11 @@ export function checkBuild() {
     if (current !== buildSource(readFileSync(source, "utf8"))) stale.push(out);
   }
   const orphans = walk(OUT_DIR, (name) => name.endsWith(".js")).filter((out) => !expected.has(out) && !PLAIN_SCRIPTS.has(out));
-  const rel = (list) => list.map((file) => relative(ROOT, file).split(sep).join("/")).sort();
+  const rel = (list: readonly string[]): string[] => list.map((file) => relative(ROOT, file).split(sep).join("/")).sort();
   return { sources, stale: rel(stale), missing: rel(missing), orphans: rel(orphans) };
 }
 
-function main() {
+function main(): void {
   const checkOnly = process.argv.includes("--check");
   const { sources, stale, missing, orphans } = checkBuild();
   if (!checkOnly) {

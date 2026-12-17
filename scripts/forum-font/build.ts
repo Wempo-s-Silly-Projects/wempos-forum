@@ -36,20 +36,27 @@ import { fileURLToPath } from "node:url";
 import {
   FAMILIES, SOURCES, UCD_FILES, UNICODE_VERSION, deviceCodepointTest, formatRanges,
   parseBlocks, parseProperty, parseUnicodeData, toRanges, visibleCharacters,
-} from "./data.mjs";
+} from "./data.ts";
+import type { CodepointRange, UnicodeBlock } from "./data.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const CACHE = path.join(ROOT, "node_modules/.cache/forum-font");
 const OUT = path.join(ROOT, "public/fonts/forum");
 const SLICE = 2500; // max characters per fallback slice
 
+function required<V>(map: ReadonlyMap<string, V>, key: string): V {
+  const value = map.get(key);
+  if (value === undefined) throw new Error(`forum font: nothing loaded for ${key}`);
+  return value;
+}
+
 // Uses the cached copy when it has one. A fresh download is checked against
 // its pinned sha256 before it is cached, so a bad one never sticks around.
-async function download(name, url, sha256) {
+async function download(name: string, url: string, sha256: string | undefined): Promise<{ file: string; bytes: Buffer }> {
   // No pin, no download: every input is checked, never just the fonts.
-  if (!/^[0-9a-f]{64}$/.test(sha256 ?? "")) throw new Error(`${name}: no sha256 pin in data.mjs`);
+  if (!/^[0-9a-f]{64}$/.test(sha256 ?? "")) throw new Error(`${name}: no sha256 pin in data.ts`);
   const file = path.join(CACHE, name);
-  const check = (bytes) => {
+  const check = (bytes: Buffer): Buffer => {
     const got = createHash("sha256").update(bytes).digest("hex");
     if (got !== sha256) throw new Error(`${name}: sha256 ${got}, pinned ${sha256}`);
     return bytes;
@@ -57,7 +64,7 @@ async function download(name, url, sha256) {
   try {
     return { file, bytes: check(await readFile(file)) };
   } catch (error) {
-    if (error.code !== "ENOENT") throw error;
+    if ((error as NodeJS.ErrnoException | null)?.code !== "ENOENT") throw error;
   }
   const res = await fetch(url);
   if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
@@ -66,13 +73,13 @@ async function download(name, url, sha256) {
   return { file, bytes };
 }
 
-function cmaps(files) {
+function cmaps(files: readonly string[]): Record<string, number[]> {
   const py = "import json,sys\nfrom fontTools.ttLib import TTFont\n" +
     "print(json.dumps({f: sorted(TTFont(f, lazy=True).getBestCmap()) for f in sys.argv[1:]}))";
-  return JSON.parse(execFileSync("python3", ["-I", "-c", py, ...files], { maxBuffer: 1 << 30 }));
+  return JSON.parse(execFileSync("python3", ["-I", "-c", py, ...files], { encoding: "utf8", maxBuffer: 1 << 30 }));
 }
 
-function subset(src, out, codepoints) {
+function subset(src: string, out: string, codepoints: Iterable<number>): Promise<Buffer> {
   const list = path.join(CACHE, "unicodes.txt");
   return writeFile(list, formatRanges(toRanges(codepoints)).replaceAll(", ", "\n")).then(() =>
     execFileSync("pyftsubset", [src, `--unicodes-file=${list}`, `--output-file=${out}`, "--flavor=woff2",
@@ -82,15 +89,18 @@ function subset(src, out, codepoints) {
 
 // Splits sorted code points into slices of at most SLICE, cutting at block
 // edges where it can so a page in one script fetches one file.
-function slices(codepoints, blocks) {
-  const byBlock = new Map();
+interface Slice { names: string[]; cps: number[] }
+
+function slices(codepoints: readonly number[], blocks: readonly UnicodeBlock[]): Slice[] {
+  const byBlock = new Map<string, number[]>();
   for (const cp of codepoints) {
     const block = blocks.find((b) => cp >= b.start && cp <= b.end)?.name ?? "unassigned";
-    if (!byBlock.has(block)) byBlock.set(block, []);
-    byBlock.get(block).push(cp);
+    const list = byBlock.get(block) ?? [];
+    byBlock.set(block, list);
+    list.push(cp);
   }
-  const out = [];
-  let cur = { names: [], cps: [] };
+  const out: Slice[] = [];
+  let cur: Slice = { names: [], cps: [] };
   for (const [name, cps] of byBlock) {
     for (let i = 0; i < cps.length; i += SLICE) {
       const part = cps.slice(i, i + SLICE);
@@ -103,54 +113,65 @@ function slices(codepoints, blocks) {
   return out;
 }
 
-const fontFace = ({ family, file, cps, weight = 400, style = "normal", ranges }) =>
+interface FontFace {
+  family: string;
+  file: string;
+  cps: readonly number[];
+  weight?: number;
+  style?: string;
+  ranges?: readonly CodepointRange[];
+}
+
+const fontFace = ({ family, file, cps, weight = 400, style = "normal", ranges }: FontFace): string =>
   `@font-face {\n  font-family: "${family}";\n  font-style: ${style};\n  font-weight: ${weight};\n` +
   `  font-display: swap;\n  src: url("./${file}") format("woff2");\n` +
   `  unicode-range: ${formatRanges(ranges ?? toRanges(cps))};\n}\n`;
 
-async function main() {
+async function main(): Promise<void> {
   await mkdir(CACHE, { recursive: true });
-  const ucd = {};
-  for (const [name, { url, sha256 }] of Object.entries(UCD_FILES)) ucd[name] = (await download(name, url, sha256)).bytes.toString("utf8");
-  const src = {};
-  for (const [key, { url, sha256 }] of Object.entries(SOURCES)) src[key] = (await download(path.basename(url), url, sha256)).file;
+  const ucd = new Map<string, string>();
+  for (const [name, { url, sha256 }] of Object.entries(UCD_FILES)) ucd.set(name, (await download(name, url, sha256)).bytes.toString("utf8"));
+  const src = new Map<string, string>();
+  for (const [key, { url, sha256 }] of Object.entries(SOURCES)) src.set(key, (await download(path.basename(url), url, sha256)).file);
 
-  const categories = parseUnicodeData(ucd["UnicodeData.txt"]);
-  const blocks = parseBlocks(ucd["Blocks.txt"]);
-  const ignorable = parseProperty(ucd["DerivedCoreProperties.txt"], "Default_Ignorable_Code_Point");
+  const categories = parseUnicodeData(required(ucd, "UnicodeData.txt"));
+  const blocks = parseBlocks(required(ucd, "Blocks.txt"));
+  const ignorable = parseProperty(required(ucd, "DerivedCoreProperties.txt"), "Default_Ignorable_Code_Point");
   const isDevice = deviceCodepointTest(blocks);
   const visible = visibleCharacters(categories, ignorable);
   const fallback = visible.filter((cp) => !isDevice(cp));
-  const map = cmaps(Object.values(src));
-  const has = (key) => new Set(map[src[key]]);
+  const map = cmaps([...src.values()]);
+  // The code points a source font draws.
+  const drawn = (key: string): number[] => map[required(src, key)] ?? [];
+  const has = (key: string): Set<number> => new Set(drawn(key));
 
   await rm(OUT, { recursive: true, force: true });
   await mkdir(OUT, { recursive: true });
-  const faces = [];
-  const counts = {};
+  const faces: string[] = [];
+  const counts: { comicNeue?: number; comicRelief?: number; historic?: number; unifont?: number } = {};
 
   // Comic Neue: whole font, four styles.
   for (const [key, style, weight] of [["comicNeueRegular", "normal", 400], ["comicNeueItalic", "italic", 400],
-    ["comicNeueBold", "normal", 700], ["comicNeueBoldItalic", "italic", 700]]) {
+    ["comicNeueBold", "normal", 700], ["comicNeueBoldItalic", "italic", 700]] as const) {
     const file = `comic-neue-${weight === 700 ? "bold" : "regular"}${style === "italic" ? "-italic" : ""}.woff2`;
-    const cps = map[src[key]];
-    await subset(src[key], path.join(OUT, file), cps);
+    const cps = drawn(key);
+    await subset(required(src, key), path.join(OUT, file), cps);
     faces.push(fontFace({ family: FAMILIES.comicNeue, file, cps, weight, style }));
   }
   const neue = has("comicNeueRegular");
   counts.comicNeue = neue.size;
 
   // Comic Relief: only what Comic Neue lacks (Greek, Cyrillic, more Latin).
-  for (const [key, weight] of [["comicReliefRegular", 400], ["comicReliefBold", 700]]) {
-    const cps = map[src[key]].filter((cp) => !neue.has(cp) && !ignorable.has(cp));
+  for (const [key, weight] of [["comicReliefRegular", 400], ["comicReliefBold", 700]] as const) {
+    const cps = drawn(key).filter((cp) => !neue.has(cp) && !ignorable.has(cp));
     const file = `comic-relief-${weight === 700 ? "bold" : "regular"}.woff2`;
-    await subset(src[key], path.join(OUT, file), cps);
+    await subset(required(src, key), path.join(OUT, file), cps);
     faces.push(fontFace({ family: FAMILIES.comicRelief, file, cps, weight }));
     counts.comicRelief = cps.length;
   }
 
   // Historic scripts Unifont can't draw: Noto fonts, sliced.
-  const taken = new Set();
+  const taken = new Set<number>();
   let n = 0;
   for (const key of ["notoEgyptian", "notoCuneiform", "notoAnatolian", "notoBamum", "notoTangut"]) {
     const set = has(key);
@@ -158,7 +179,7 @@ async function main() {
     cps.forEach((cp) => taken.add(cp));
     for (const slice of slices(cps, blocks)) {
       const file = `historic-${String(++n).padStart(2, "0")}.woff2`;
-      await subset(src[key], path.join(OUT, file), slice.cps);
+      await subset(required(src, key), path.join(OUT, file), slice.cps);
       faces.push(`/* ${slice.names.join(", ")} */\n` + fontFace({ family: FAMILIES.historic, file, cps: slice.cps }));
     }
   }
@@ -169,12 +190,12 @@ async function main() {
   const lower = has("unifont");
   const upper = has("unifontUpper");
   let unifontCount = 0;
-  for (const [key, set, plane0] of [["unifont", lower, true], ["unifontUpper", upper, false]]) {
+  for (const [key, set, plane0] of [["unifont", lower, true], ["unifontUpper", upper, false]] as const) {
     const cps = fallback.filter((cp) => (cp <= 0xffff) === plane0 && set.has(cp) && !taken.has(cp));
     unifontCount += cps.length;
     for (const slice of slices(cps, blocks)) {
       const file = `unifont-${String(++n).padStart(2, "0")}.woff2`;
-      await subset(src[key], path.join(OUT, file), slice.cps);
+      await subset(required(src, key), path.join(OUT, file), slice.cps);
       faces.push(`/* ${slice.names.join(", ")} */\n` + fontFace({ family: FAMILIES.unifont, file, cps: slice.cps }));
     }
   }
@@ -182,7 +203,7 @@ async function main() {
 
   // Last Resort: every code point outside the device blocks (unassigned ones
   // too, so characters newer than Unicode 18 still get a labelled box).
-  const lastResort = [];
+  const lastResort: number[] = [];
   for (let cp = 0; cp <= 0x10ffff; cp++) {
     const cat = categories.get(cp);
     if (isDevice(cp) || ignorable.has(cp) || cat === "Cs" || cat === "Co" || cat === "Cc") continue;
@@ -190,7 +211,7 @@ async function main() {
     if ((cp & 0xfffe) === 0xfffe || (cp >= 0xfdd0 && cp <= 0xfdef)) continue; // noncharacters
     lastResort.push(cp);
   }
-  await subset(src.lastResort, path.join(OUT, "last-resort.woff2"), lastResort);
+  await subset(required(src, "lastResort"), path.join(OUT, "last-resort.woff2"), lastResort);
   // Last Resort keeps its whole map in a Unicode-platform format 13 cmap,
   // which browsers' font sanitizer (OTS) ignores, and the subset loses the
   // Windows BMP table, so Chrome rejects the file. Rewrite the map as a
@@ -211,7 +232,7 @@ async function main() {
   const css = `${header}
 /* The forum's text font: Comic Neue, a Comic Sans lookalike (Google Fonts),
    and a fallback chain that gives every Unicode ${UNICODE_VERSION} character a glyph.
-   Built by \`pnpm forumfont:build\` (scripts/forum-font/build.mjs); don't edit
+   Built by \`pnpm forumfont:build\` (scripts/forum-font/build.ts); don't edit
    by hand. All fonts are SIL Open Font License 1.1 (LICENSES/OFL-1.1.txt):
      Comic Neue (c) 2014 The Comic Neue Project Authors
      Comic Relief (c) 2013 The Comic Relief Project Authors (Greek, Cyrillic)
@@ -231,7 +252,7 @@ ${faces.join("\n")}`;
   const deviceRanges = toRanges(visible.filter(isDevice));
   await writeFile(path.join(ROOT, "scripts/forum-font/unicode-coverage.json"), JSON.stringify({
     unicode: UNICODE_VERSION,
-    note: "Derived from the Unicode Character Database by scripts/forum-font/build.mjs.",
+    note: "Derived from the Unicode Character Database by scripts/forum-font/build.ts.",
     visibleCharacters: visible.length,
     visible: formatRanges(toRanges(visible)),
     device: formatRanges(deviceRanges),

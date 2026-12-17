@@ -46,7 +46,7 @@ jobs:
       - name: Write release notes
         run: |
           mkdir -p tmp/notes
-          node scripts/release-notes.mjs "$FROM_REF" "$TO_REF" | tee tmp/notes/release-notes.md
+          node scripts/release-notes.ts "$FROM_REF" "$TO_REF" | tee tmp/notes/release-notes.md
           from_date=$(git show -s --date=format:'%Y-%m-%d' --format=%cd "${FROM_REF}^{commit}")
           to_date=$(git show -s --date=format:'%Y-%m-%d' --format=%cd "${TO_REF}^{commit}")
           {

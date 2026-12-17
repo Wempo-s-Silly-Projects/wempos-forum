@@ -29,9 +29,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
-import { addKey, applyToLocales, removeKey } from "../scripts/i18n-key.mjs";
-import { DEV_SECRETS, devVarsText, ensureDevVars, hasLocalD1State, writeDevVars } from "../scripts/setup-local.mjs";
-import { migrationTargets } from "../scripts/migrate-local.mjs";
+import { addKey, applyToLocales, removeKey } from "../scripts/i18n-key.ts";
+import { DEV_SECRETS, devVarsText, ensureDevVars, hasLocalD1State, writeDevVars } from "../scripts/setup-local.ts";
+import { migrationTargets } from "../scripts/migrate-local.ts";
 import { toLatin } from "./helpers/serbian-script.ts";
 
 const ROOT = new URL("../", import.meta.url);
@@ -111,21 +111,21 @@ test("package scripts expose the local-dev flow", () => {
   const { scripts } = JSON.parse(readFileSync(new URL("package.json", ROOT), "utf8"));
   assert.equal(scripts.dev, "node scripts/build-anubis.mjs --optional && wrangler dev --local --infer-origin-from-routes=false");
   assert.ok(scripts.deploy.startsWith("node scripts/build-anubis.mjs && "), "a deploy builds stock Anubis first");
-  assert.equal(scripts["setup:local"], "node scripts/setup-local.mjs");
-  assert.equal(scripts["db:migrate:local"], "node scripts/migrate-local.mjs");
+  assert.equal(scripts["setup:local"], "node scripts/setup-local.ts");
+  assert.equal(scripts["db:migrate:local"], "node scripts/migrate-local.ts");
   assert.equal(scripts.check, "pnpm run lint && pnpm run typecheck && pnpm test");
   // docs/typescript.md: the generated Worker types must match wrangler.toml
   // before tsc (TypeScript 7, strict, no emit) runs; the browser source in
   // src/client has its own project with the DOM types.
   assert.equal(scripts.typecheck, "wrangler types --check && tsc -b tsconfig.client.json && tsc -p .");
-  assert.equal(scripts["build:client"], "node scripts/build-client.mjs");
+  assert.equal(scripts["build:client"], "node scripts/build-client.ts");
   assert.equal(scripts["types:worker"], "wrangler types");
-  assert.equal(scripts.test, "node scripts/vendor-fetch.mjs && node --test");
-  assert.equal(scripts["test:watch"], "node scripts/vendor-fetch.mjs && node --test --watch");
-  assert.equal(scripts["vendor:fetch"], "node scripts/vendor-fetch.mjs");
-  assert.equal(scripts["vendor:importmap"], "node scripts/vendor-importmap.mjs");
-  assert.equal(scripts["i18n:add"], "node scripts/i18n-key.mjs add");
-  assert.equal(scripts["i18n:remove"], "node scripts/i18n-key.mjs remove");
+  assert.equal(scripts.test, "node scripts/vendor-fetch.ts && node --test");
+  assert.equal(scripts["test:watch"], "node scripts/vendor-fetch.ts && node --test --watch");
+  assert.equal(scripts["vendor:fetch"], "node scripts/vendor-fetch.ts");
+  assert.equal(scripts["vendor:importmap"], "node scripts/vendor-importmap.ts");
+  assert.equal(scripts["i18n:add"], "node scripts/i18n-key.ts add");
+  assert.equal(scripts["i18n:remove"], "node scripts/i18n-key.ts remove");
 });
 
 test("db:migrate:local uses configured database names and skips an unbound search database", () => {
@@ -184,7 +184,7 @@ test("actual i18n CLI adds/removes across locales, derives Serbian Latin, and re
     }
     const translations = join(translationDir, "translations.json");
     writeFileSync(translations, JSON.stringify({ fr: "Bonjour {name}", sr: "Zdravo {name}" }));
-    const script = fileURLToPath(new URL("../scripts/i18n-key.mjs", import.meta.url));
+    const script = fileURLToPath(new URL("../scripts/i18n-key.ts", import.meta.url));
     const env = { ...process.env, WEMPO_LOCALES_DIR: dir };
     const add = spawnSync(process.execPath, [script, "add", "dev.cliProbe", "Hello {name}", "--translations", translations],
       { cwd: fileURLToPath(ROOT), env, encoding: "utf8" });

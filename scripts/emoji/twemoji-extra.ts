@@ -27,27 +27,34 @@
 // Keys are emoji-test.txt sequences. `from` names Twemoji files (as in the
 // fork's assets/svg/, without .svg) the build fetches and hands to draw().
 
-const svg = (...parts) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36">${parts.join("")}</svg>`;
+// One extra: the Twemoji files it starts from (if any) and how to draw it.
+export interface TwemojiExtra {
+  readonly from?: readonly string[];
+  readonly draw: (...sources: string[]) => string;
+}
+type Num = number | string;
+
+const svg = (...parts: string[]): string => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36">${parts.join("")}</svg>`;
 // The drawing inside a Twemoji SVG, without its <svg> wrapper.
-const inner = (src) => src.replace(/^[\s\S]*?<svg\b[^>]*>/, "").replace(/<\/svg>\s*$/, "");
-const recolor = (src, map) => src.replace(/#[0-9A-Fa-f]{6}\b/g, (hex) => map[hex.toUpperCase()] ?? hex);
-const path = (d, fill) => `<path fill="${fill}" d="${d}"/>`;
-const circle = (cx, cy, r, fill) => `<circle fill="${fill}" cx="${cx}" cy="${cy}" r="${r}"/>`;
-const line = (d, stroke, width) =>
+const inner = (src: string): string => src.replace(/^[\s\S]*?<svg\b[^>]*>/, "").replace(/<\/svg>\s*$/, "");
+const recolor = (src: string, map: Readonly<Record<string, string>>): string => src.replace(/#[0-9A-Fa-f]{6}\b/g, (hex) => map[hex.toUpperCase()] ?? hex);
+const path = (d: string, fill: string): string => `<path fill="${fill}" d="${d}"/>`;
+const circle = (cx: Num, cy: Num, r: Num, fill: string): string => `<circle fill="${fill}" cx="${cx}" cy="${cy}" r="${r}"/>`;
+const line = (d: string, stroke: string, width: Num): string =>
   `<path fill="none" stroke="${stroke}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" d="${d}"/>`;
 
 const TONES = ["", "1F3FB", "1F3FC", "1F3FD", "1F3FE", "1F3FF"];
-const toneFile = (base, tone) => (tone ? `${base}-${tone.toLowerCase()}` : base);
-const toned = (base, from, draw) => Object.fromEntries(TONES.map((tone) =>
+const toneFile = (base: string, tone: string): string => (tone ? `${base}-${tone.toLowerCase()}` : base);
+const toned = (base: string, from: string, draw: (src: string) => string): Record<string, TwemojiExtra> => Object.fromEntries(TONES.map((tone) =>
   [tone ? `${base} ${tone}` : base, { from: [toneFile(from, tone)], draw }]));
 
 // 👍 turned on its side: thumb to the left; the right one is its mirror image.
-const leftThumb = (thumbsUp) => svg(`<g transform="rotate(-90 18 18)">${inner(thumbsUp)}</g>`);
-const rightThumb = (thumbsUp) => svg(`<g transform="matrix(-1 0 0 1 36 0)"><g transform="rotate(-90 18 18)">${inner(thumbsUp)}</g></g>`);
+const leftThumb = (thumbsUp: string): string => svg(`<g transform="rotate(-90 18 18)">${inner(thumbsUp)}</g>`);
+const rightThumb = (thumbsUp: string): string => svg(`<g transform="matrix(-1 0 0 1 36 0)"><g transform="rotate(-90 18 18)">${inner(thumbsUp)}</g></g>`);
 
 const FACE = "#FFCC4D", FEATURE = "#664500";
 
-export const TWEMOJI_EXTRAS = Object.freeze({
+export const TWEMOJI_EXTRAS: Readonly<Record<string, TwemojiExtra>> = Object.freeze({
   // 🫫 cracking face: Twemoji's face, wide eyes, a flat mouth and a crack down from the top
   "1FAEB": {
     draw: () => svg(

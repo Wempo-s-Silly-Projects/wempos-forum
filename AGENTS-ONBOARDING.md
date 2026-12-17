@@ -32,7 +32,7 @@ For the bigger picture read [docs/architecture.md](docs/architecture.md).
 | `migrations/` | Numbered D1 migrations, applied in order. Never edit one that has shipped; add a new one, numbered one above the highest file here. |
 | `tests/` | `node --test` suite, one file per feature or wave. Helpers live in `tests/helpers/`. |
 | `docs/` | Human docs. `docs/archive/drafts/` holds feature slates. `docs/sql/` holds one-off repair scripts (not migrations). |
-| `scripts/` | Small maintenance scripts: `setup-local.mjs` (`pnpm setup:local`), `i18n-key.mjs` (`pnpm i18n:add` / `i18n:remove`), `import-graph.mjs`. |
+| `scripts/` | Small maintenance scripts: `setup-local.ts` (`pnpm setup:local`), `i18n-key.ts` (`pnpm i18n:add` / `i18n:remove`), `import-graph.ts`. |
 | `wrangler.toml` | Bindings: D1, rate limiters, assets, the `preview` environment. |
 
 ## Code conventions
@@ -83,7 +83,7 @@ pnpm test:watch                              # re-run tests on save
 node --test tests/chat.test.ts              # one file
 ```
 
-`pnpm test` first runs `scripts/vendor-fetch.mjs`, which fills the git-ignored
+`pnpm test` first runs `scripts/vendor-fetch.ts`, which fills the git-ignored
 `public/js/vendor/` cache from the package registry (checked against
 `public/js/vendor-cdn.js`), so the first run needs network access to
 registry.npmjs.org. Later runs skip files that are already correct.
@@ -118,7 +118,7 @@ pnpm dev           # http://localhost:8787, fully local, no Cloudflare login
   pnpm command.
 - `pnpm run db:migrate:local` applies `migrations/` to `wempo-forum-data` and
   `migrations-search/` to the `SEARCH_DB` database, both local
-  (`scripts/migrate-local.mjs`; search is skipped when `wrangler.toml` has no
+  (`scripts/migrate-local.ts`; search is skipped when `wrangler.toml` has no
   `SEARCH_DB` binding). Rerun it after pulling new migrations.
 - `pnpm dev` builds stock Anubis to WebAssembly when Go is installed
   (`scripts/build-anubis.mjs --optional`; without Go it writes placeholders

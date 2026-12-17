@@ -45,7 +45,7 @@ i18n:
       - any-glob-to-any-file:
           - public/locales/**/*
           - public/js/i18n.js
-          - scripts/i18n-key.mjs
+          - scripts/i18n-key.ts
           - translator.yml
 
 dependencies:

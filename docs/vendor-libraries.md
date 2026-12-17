@@ -88,13 +88,13 @@ another origin, so they stay in the repo and ship with the forum
 | File | Why it stays |
 |---|---|
 | `prism.js` | Prism's custom download build (every language plus 16 plugins); not published anywhere |
-| `core-js.js` | a `core-js-builder` bundle built by `scripts/build-core-js.mjs` |
+| `core-js.js` | a `core-js-builder` bundle built by `scripts/build-core-js.ts` |
 | `plyr.svg` | Plyr draws its icons with `<use>`, which browsers refuse across origins |
 
 ## The local cache (tests)
 
 The Node test suite imports and hashes the library files, so
-`scripts/vendor-fetch.mjs` downloads them from the npm registry into
+`scripts/vendor-fetch.ts` downloads them from the npm registry into
 `public/js/vendor/` before every `pnpm test`. It checks each tarball against
 the registry's own sha512 and each file against its pinned sha384, writes
 nothing it couldn't verify, and makes no requests once the cache is warm. The
