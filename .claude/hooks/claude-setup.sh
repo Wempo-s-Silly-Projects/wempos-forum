@@ -16,6 +16,10 @@
 #
 # It always exits 0, so it can never stop a session from starting.
 repo=https://github.com/Wempo-s-Silly-Projects/claude-setup.git
+# Pinned to one reviewed commit of claude-setup, so a push there can't run
+# new code on everyone who opens this repo. To move it, change the SHA here
+# in a forum commit (after reading what changed in claude-setup).
+pin=a6e6af98551b97ca286d7b94c4f6bba69de036c7
 dest="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
 stamp="$dest/.claude-setup-installed"
 lock="$dest/.claude-setup.lock"
@@ -26,7 +30,10 @@ force=0
 install() {
   src="$(mktemp -d)/claude-setup"
   # Plugins are not bound by the cloud's five minute limit here.
-  git clone --depth 1 "$repo" "$src" \
+  git init -q "$src" \
+    && git -C "$src" fetch -q --depth 1 "$repo" "$pin" \
+    && git -C "$src" checkout -q FETCH_HEAD \
+    && [ "$(git -C "$src" rev-parse HEAD)" = "$pin" ] \
     && CLAUDE_SETUP_PLUGIN_DEADLINE=900 bash "$src/install.sh" --plugins
   rmdir "$lock" 2>/dev/null
 }
