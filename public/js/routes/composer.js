@@ -49,6 +49,7 @@ import { createDraftNotice } from "../draft-notice.js";
 import { attachPollHelpers, duplicatePollSlots, refreshPollHelpers } from "../poll-preview.js";
 import { createCapsGuard } from "../caps-guard.js";
 import { createComposerToolbar } from "../composer-toolbar.js";
+import { cannedRepliesAllowed } from "../canned-replies.js";
 import { vendorIcon } from "../icons.js";
 import { attachRichPaste } from "../rich-paste.js";
 import { attachAutogrow } from "../autogrow.js";
@@ -93,7 +94,8 @@ function createComposer(name, label, buttonLabel, postID = null,
   // Batch H: formatting toolbar (Ctrl/Cmd+B/I/K too, emoji picker inside),
   // rich-HTML paste to Markdown, and a body field that grows with its text.
   // Every insertion goes through field-edit.js, so Ctrl/Cmd+Z undoes it.
-  bodyField.insertAdjacentElement("beforebegin", createComposerToolbar(bodyField, document));
+  bodyField.insertAdjacentElement("beforebegin", createComposerToolbar(bodyField, document,
+    { cannedReplies: cannedRepliesAllowed(state.currentUser, document) }));
   attachRichPaste(bodyField);
   attachAutogrow(bodyField);
   // @mention autocomplete (wave 2026-11-21): suggestions from /api/search.

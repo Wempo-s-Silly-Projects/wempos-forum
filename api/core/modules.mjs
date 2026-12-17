@@ -168,6 +168,15 @@ export const MODULES = Object.freeze([
     id: "discourse-graphviz", category: "posting", labelKey: "modules.label.graphviz",
     descriptionKey: "modules.desc.graphviz", default: MODULE_OFF, client: true, optIn: true,
   }),
+  // Discourse's discourse-templates plugin (C6, once discourse-canned-
+  // replies): a staff-kept library of saved replies, picked from a composer
+  // toolbar button (api/canned-replies.mjs, public/js/canned-replies.js).
+  // Who may use them: the canned_replies_groups setting (staff by default).
+  entry({
+    id: "discourse-templates", category: "posting", labelKey: "modules.label.cannedReplies",
+    descriptionKey: "modules.desc.cannedReplies", default: MODULE_OFF, client: true, optIn: true,
+    paths: Object.freeze(["/api/canned-replies", "/api/canned-replies/", "/api/admin/canned-replies"]),
+  }),
   // Discourse's discourse-cakeday plugin (C9): a 🎂 on join anniversaries
   // (public/js/cakeday.js; the post payload carries author.cakeday).
   entry({

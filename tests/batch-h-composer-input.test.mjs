@@ -384,7 +384,7 @@ test("autogrow is CSS field-sizing first, with a capped JS fallback only when un
 
 test("the composer seats the toolbar, rich paste and autogrow on its body field", () => {
   const source = read("public/js/routes/composer.js");
-  assert.match(source, /createComposerToolbar\(bodyField, document\)/);
+  assert.match(source, /createComposerToolbar\(bodyField, document[,)]/);
   assert.match(source, /attachRichPaste\(bodyField\)/);
   assert.match(source, /attachAutogrow\(bodyField\)/);
 });

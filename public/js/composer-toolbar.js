@@ -30,6 +30,7 @@ import { FORMAT_KINDS, applyFormat } from "./composer-format.js";
 import { isImeComposing } from "./focus-utils.js";
 import { vendorIcon } from "./icons.js";
 import { createEmojiToggle, emojiPickerOn } from "./emoji-picker.js";
+import { createCannedRepliesToggle } from "./canned-replies.js";
 
 const SHORTCUTS = new Map(FORMAT_KINDS.filter((entry) => entry.key).map((entry) => [entry.key, entry.kind]));
 
@@ -72,7 +73,7 @@ function formatButton(document, entry, field) {
   return button;
 }
 
-export function createComposerToolbar(field, document, { emoji = true } = {}) {
+export function createComposerToolbar(field, document, { emoji = true, cannedReplies = false } = {}) {
   const toolbar = document.createElement("div");
   toolbar.className = "composer-toolbar";
   toolbar.setAttribute("role", "toolbar");
@@ -81,6 +82,8 @@ export function createComposerToolbar(field, document, { emoji = true } = {}) {
   const buttons = FORMAT_KINDS.map((entry) => formatButton(document, entry, field));
   // Emoji picker module (on by default): the 🙂 button rides last.
   if (emoji && field && emojiPickerOn(document)) buttons.push(createEmojiToggle(document, field));
+  // Canned replies (C6): only when the caller says this viewer may use them.
+  if (cannedReplies && field) buttons.push(createCannedRepliesToggle(document, field));
   buttons.forEach((button, index) => { button.tabIndex = index === 0 ? 0 : -1; });
   toolbar.append(...buttons);
   toolbar.addEventListener("keydown", (event) => moveFocus(toolbar, event));

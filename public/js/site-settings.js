@@ -49,6 +49,7 @@ export const PUBLIC_SETTING_DEFAULTS = Object.freeze({
   top_menu: "latest|new|unread|hot|categories",
   default_homepage: "",
   default_text_size: "normal",
+  canned_replies_groups: "staff",
 });
 
 // Discourse-parity G15: default_text_size (Discourse's names) -> the

@@ -5239,6 +5239,43 @@ form[data-form] .form-field textarea[name="body"] {
 .emoji-picker-item img { width: 1.4rem; height: 1.4rem; }
 .emoji-picker-empty { margin: 0.5rem 0; font-size: 0.9rem; }
 
+/* Canned replies (Discourse-parity C6): the composer picker and the desk list. */
+.canned-replies {
+  display: grid;
+  gap: 0.4rem;
+  width: min(100%, 28rem);
+  max-height: 22rem;
+  margin-block: 0 0.5rem;
+  padding: 0.5rem;
+  color: var(--ink);
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: var(--button-radius);
+  box-shadow: 0 0.4rem 1.2rem rgb(0 0 0 / 0.18);
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+.canned-replies-search { width: 100%; font: inherit; }
+.canned-replies-empty { margin: 0; font-size: 0.9rem; }
+.canned-replies-empty:empty { display: none; }
+.canned-replies-list { margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.canned-replies-item {
+  display: grid;
+  width: 100%;
+  padding: 0.35rem 0.45rem;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  background: none;
+  border: 0;
+  border-radius: var(--button-radius);
+  cursor: pointer;
+}
+.canned-replies-item:hover,
+.canned-replies-item:focus-visible { background: var(--line); }
+.canned-replies-item span { overflow: hidden; font-size: 0.85rem; white-space: nowrap; text-overflow: ellipsis; }
+.canned-replies-form textarea { width: 100%; font: inherit; }
+.canned-replies-body { max-height: 8rem; margin: 0.25rem 0 0; overflow: auto; font-size: 0.85rem; white-space: pre-wrap; }
+
 /* Link posts (Discourse-parity A11): the post's outside link as a host chip. */
 .featured-link {
   display: inline-block;

@@ -243,6 +243,15 @@ export const SETTINGS = Object.freeze([
     key: "returning_users_days", category: "posting", type: SETTING_TYPES.INT, default: 120, min: 0, max: 36500,
     labelKey: "siteSettings.label.returningUsersDays", descriptionKey: "siteSettings.desc.returningUsersDays",
   }),
+  // Discourse canned_replies_groups (C6, the discourse-templates module):
+  // who may insert canned replies. staff (the default, like Discourse) or
+  // every signed-in member. Only staff ever write them. Public so the
+  // composer can hide the button; the server checks it again.
+  setting({
+    key: "canned_replies_groups", category: "posting", type: SETTING_TYPES.ENUM,
+    choices: Object.freeze(["staff", "members"]), default: "staff",
+    labelKey: "siteSettings.label.cannedRepliesGroups", descriptionKey: "siteSettings.desc.cannedRepliesGroups", public: true,
+  }),
   // Discourse reviewable_claiming (F8): how report claiming works on the
   // desk queue. disabled = no claim buttons and claims refused; optional =
   // claim if you like (this forum's behaviour since v5.43, so it's the
