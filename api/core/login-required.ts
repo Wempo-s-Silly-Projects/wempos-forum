@@ -52,7 +52,7 @@ const GUEST_API_PATHS = new Set([
   "/api/vitals",
   "/api/client-errors",
 ]);
-const GUEST_API_PREFIXES = ["/api/auth/", "/api/relay/", "/api/chat-link/", "/api/automod/"];
+const GUEST_API_PREFIXES = ["/api/auth/", "/api/relay/", "/api/chat-link/", "/api/automod/", "/api/key/"];
 
 export const guestApiAllowed = (path: string): boolean =>
   GUEST_API_PATHS.has(path) || GUEST_API_PREFIXES.some((prefix) => path.startsWith(prefix));

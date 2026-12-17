@@ -352,6 +352,14 @@ export const MODULES: readonly ModuleEntry[] = Object.freeze([
     descriptionKey: "modules.desc.sharedDrafts", default: MODULE_OFF, client: true, optIn: true,
     paths: Object.freeze(["/api/shared-drafts"]),
   }),
+  // Discourse's `api` / `user_api` (G7): a member makes small READ-ONLY keys
+  // (whoami, unread count) in Settings > security; only a SHA-256 digest is
+  // stored (api/api-keys.ts, src/client/api-keys.ts, migration 0122). No write scope.
+  entry({
+    id: "user-api-keys", category: "users", labelKey: "modules.label.apiKeys",
+    descriptionKey: "modules.desc.apiKeys", default: MODULE_OFF, client: true, optIn: true,
+    paths: Object.freeze(["/api/api-keys", "/api/api-keys/", "/api/key/"]),
+  }),
   // Discourse's wiki posts (A6, core in Discourse): staff, or an author when
   // self_wiki_allowed_groups allows, mark a post as a wiki; then whoever
   // edit_wiki_post_allowed_groups names can edit it (api/wiki-posts.ts; the

@@ -55,7 +55,7 @@ export const SETTINGS_GROUPS = Object.freeze([
   Object.freeze({
     key: "security",
     titleKey: "settingsGroups.security",
-    panelTitleKeys: Object.freeze(["feed.changePasswordTitle", "account.sessionsTitle"]),
+    panelTitleKeys: Object.freeze(["feed.changePasswordTitle", "account.sessionsTitle", "apiKeys.title"]),
   }),
   Object.freeze({
     key: "twofactor",

@@ -74,6 +74,7 @@ import { createDataExportPanel, downloadMyData } from "../data-export.ts";
 import { renderHideProfileSettings } from "../hide-profile.ts";
 import { renderAboutMeSettings } from "../user-fields.ts";
 import { renderMyLinksSettings } from "../sidebar-links.ts";
+import { renderApiKeysSettings } from "../api-keys.ts";
 import { addSectionAnchors, createSettingsFilter } from "../settings-tools.ts";
 import { renderModerationHistory } from "../mod-notices.ts";
 import {
@@ -330,6 +331,8 @@ function renderAccountSettings(
   renderAboutMeSettings(account).catch(() => {});
   // My links (custom menu links, G4): lands on the appearance tab by its heading.
   renderMyLinksSettings(account).catch(() => {});
+  // API keys (G7, module user-api-keys): lands on the security tab by its heading.
+  renderApiKeysSettings(account).catch(() => {});
   // Moderation v4: the member's own cases, with appeals (mod-notices.js).
   renderModerationHistory(account);
   // Download my data (v4.23): explicit button; nothing is fetched until the

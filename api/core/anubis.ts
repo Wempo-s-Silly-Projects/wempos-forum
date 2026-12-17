@@ -55,7 +55,11 @@ export const ANUBIS_API_CHALLENGE_ERROR = "captcha required";
 // signedIn): they have already proved who they are. The agent and discovery
 // surfaces (/mcp, feeds, robots.txt, llms.txt, /.well-known/) are answered
 // before worker.ts reaches the check, so they are never asked either.
-const UNCHECKED_PREFIXES = Object.freeze(["/api/automod/", "/api/relay/", "/api/chat-link/"]);
+// /api/key/ (member API keys, G7) is exempt by PATH, like the relays: a script
+// holding a key has no browser to solve a challenge, and the routes answer 401
+// without a valid key, are rate limited per IP before any database read, and
+// only exist while the user-api-keys module is on. No header skips the check.
+const UNCHECKED_PREFIXES = Object.freeze(["/api/automod/", "/api/relay/", "/api/chat-link/", "/api/key/"]);
 
 const RUNTIME_NAME = "anubis";
 const POLICY_PATH = "/etc/anubis/botPolicies.yaml";
