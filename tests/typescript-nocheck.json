@@ -26,7 +26,6 @@
   "api/client-errors.ts",
   "api/composer-messages.ts",
   "api/conversation-search.ts",
-  "api/core/anubis.ts",
   "api/core/login-required.ts",
   "api/core/site-settings.ts",
   "api/core/spoilers.ts",
