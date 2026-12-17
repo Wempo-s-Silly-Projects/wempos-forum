@@ -32,7 +32,7 @@ import { assertNotBanned, requireSignedInRead, requireStaff } from "./core/auth.
 import { nowSeconds } from "./core/crypto.ts";
 import { ERROR_CODES } from "./core/error-codes.ts";
 import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
-import { BOARD_VALUES } from "./boards.ts";
+import { BOARD_VALUES, isStaffOnlyBoard } from "./boards.ts";
 import { cleanBody } from "./canned-replies.ts";
 
 export const BOARD_TEMPLATES_MODULE = "topic-templates";
@@ -101,8 +101,15 @@ async function removeTemplate(env: Env, board: string): Promise<Response> {
 export async function handleBoardTemplateRoutes(request: Request, env: Env, url: URL, path: string, method: string): Promise<Response | null> {
   if (path === LIST_PATH) {
     if (method !== "GET") throw new HttpError(405, ERROR_CODES.method_not_supported);
-    await requireSignedInRead(request, env);
-    return json({ templates: await listBoardTemplates(env) }, 200, NO_STORE);
+    const session = await requireSignedInRead(request, env);
+    const role = session.user?.role;
+    const staff = role === "owner" || role === "admin";
+    // Members only get templates for boards they can start posts in (the
+    // staff-only boards' templates stay with staff; cf. CVE-2026-33514,
+    // where Discourse handed out templates of categories a user couldn't use).
+    const all = await listBoardTemplates(env);
+    const templates = staff ? all : Object.fromEntries(Object.entries(all).filter(([board]) => !isStaffOnlyBoard(board)));
+    return json({ templates }, 200, NO_STORE);
   }
   if (path !== ADMIN_PATH) return null;
   if (method === "GET") {
