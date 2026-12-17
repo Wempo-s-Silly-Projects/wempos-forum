@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // v5.40.0 client side: F1 the notification-preferences settings panel (one
 // checkbox per kind), F2 the skip link + landmarks, F3 easy-reading spacing
 // (WCAG 1.4.12) in Reading comfort.
@@ -26,7 +25,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
-import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
+import { FakeNode, asFake, makeFakeDocument, toDom } from "./helpers/fake-dom.ts";
 import { NOTIFICATION_KINDS } from "../api/notifications.ts";
 import {
   NOTIFICATION_PREFS_PATH, NOTIFICATION_PREF_KINDS, createNotificationPrefsList, renderNotificationPrefs,
@@ -36,18 +35,19 @@ import {
   EASY_READING_CLASS, EASY_READING_STORAGE_KEY, applyEasyReading, createEasyReadingToggle, readEasyReading,
 } from "#client/reading-comfort.js";
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
-const memoryStorage = (seed = {}) => {
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const need = <T>(value: T | null | undefined, what: string): T => value ?? assert.fail(what);
+const memoryStorage = (seed: Record<string, string> = {}) => {
   const data = new Map(Object.entries(seed));
   return {
-    getItem: (key) => (data.has(key) ? data.get(key) : null),
-    setItem: (key, value) => { data.set(key, String(value)); },
-    removeItem: (key) => { data.delete(key); },
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: unknown) => { data.set(key, String(value)); },
+    removeItem: (key: string) => { data.delete(key); },
     data,
   };
 };
 const throwingStorage = { getItem() { throw new Error("blocked"); }, setItem() { throw new Error("blocked"); } };
-const boxesIn = (node) => Array.from(node.querySelectorAll("input")).filter((input) => input.type === "checkbox");
+const boxesIn = (node: FakeNode) => Array.from(node.querySelectorAll("input")).filter((input) => input.type === "checkbox");
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 
 // ---- F1: notification preferences panel --------------------------------------
@@ -59,45 +59,45 @@ test("F1 client kinds mirror the server allowlist exactly", () => {
 
 test("F1 list: one labelled checkbox per kind, checked = notify; a change saves the unchecked kinds", async () => {
   const doc = makeFakeDocument();
-  const saves = [];
-  const list = createNotificationPrefsList(doc, { kinds: [...NOTIFICATION_KINDS], muted: ["mention"] },
-    (muted) => { saves.push(muted); });
+  const saves: string[][] = [];
+  const list = asFake(createNotificationPrefsList(doc, { kinds: [...NOTIFICATION_KINDS], muted: ["mention"] },
+    (muted) => { saves.push(muted); }));
   const boxes = boxesIn(list);
   assert.equal(boxes.length, NOTIFICATION_KINDS.length);
   assert.deepEqual(boxes.map((box) => box.dataset.kind), [...NOTIFICATION_KINDS]);
   assert.deepEqual(boxes.map((box) => box.checked), NOTIFICATION_KINDS.map((kind) => kind !== "mention"));
   for (const label of list.querySelectorAll("label")) assert.ok(label.textContent.trim().length > 0);
-  const reply = boxes.find((box) => box.dataset.kind === "reply");
+  const reply = need(boxes.find((box) => box.dataset.kind === "reply"), "reply box");
   reply.checked = false;
   await reply.fire("change");
   assert.deepEqual(saves.at(-1), ["reply", "mention"]);
   // Unknown kinds from a newer server are not painted.
-  const extra = createNotificationPrefsList(doc, { kinds: [...NOTIFICATION_KINDS, "bogus"], muted: [] }, () => {});
+  const extra = asFake(createNotificationPrefsList(doc, { kinds: [...NOTIFICATION_KINDS, "bogus"], muted: [] }, () => {}));
   assert.equal(boxesIn(extra).length, NOTIFICATION_KINDS.length);
 });
 
 test("F1 panel: loads through api(), PUTs the muted list, shows a failure and puts the box back", async () => {
-  const calls = [];
+  const calls: [string, unknown][] = [];
   let fail = false;
-  const apiFn = async (path, options = {}) => {
+  const apiFn = async (path: string, options: { method?: string; body?: { muted: string[] } } = {}) => {
     calls.push([path, options]);
     if (fail) throw new Error("nope");
-    if (options.method === "PUT") return { kinds: [...NOTIFICATION_KINDS], muted: options.body.muted };
+    if (options.method === "PUT") return { kinds: [...NOTIFICATION_KINDS], muted: options.body?.muted ?? [] };
     return { kinds: [...NOTIFICATION_KINDS], muted: [] };
   };
   const doc = makeFakeDocument();
   const account = new FakeNode("details");
-  await renderNotificationPrefs(account, { doc, apiFn });
+  await renderNotificationPrefs(toDom(account), { doc, apiFn: apiFn as never });
   assert.deepEqual(calls[0], [NOTIFICATION_PREFS_PATH, {}]);
   const boxes = boxesIn(account);
   assert.equal(boxes.length, NOTIFICATION_KINDS.length);
-  const follow = boxes.find((box) => box.dataset.kind === "follow_thread");
+  const follow = need(boxes.find((box) => box.dataset.kind === "follow_thread"), "follow box");
   follow.checked = false;
   await follow.fire("change");
   await tick();
   assert.deepEqual(calls[1], [NOTIFICATION_PREFS_PATH, { method: "PUT", body: { muted: ["follow_thread"] } }]);
   fail = true;
-  const chat = boxes.find((box) => box.dataset.kind === "chat_mention");
+  const chat = need(boxes.find((box) => box.dataset.kind === "chat_mention"), "chat box");
   chat.checked = false;
   await chat.fire("change");
   await tick();
@@ -106,14 +106,14 @@ test("F1 panel: loads through api(), PUTs the muted list, shows a failure and pu
   const status = account.querySelector("[role=status]");
   assert.ok(status && status.textContent.trim().length > 0, "a visible failure line");
   const failedLoad = new FakeNode("details");
-  await renderNotificationPrefs(failedLoad, { doc, apiFn });
+  await renderNotificationPrefs(toDom(failedLoad), { doc, apiFn: apiFn as never });
   assert.equal(boxesIn(failedLoad).length, 0);
   assert.ok(failedLoad.textContent.trim().length > 0, "a load error line");
   // Device-only extras (the tab-title unread switch) show even when the load fails.
   const extra = doc.createElement("label");
   extra.className = "tab-unread-pref";
   const withExtras = new FakeNode("details");
-  await renderNotificationPrefs(withExtras, { doc, apiFn, extras: [extra] });
+  await renderNotificationPrefs(toDom(withExtras), { doc, apiFn: apiFn as never, extras: [toDom(extra)] });
   assert.ok(withExtras.querySelector(".tab-unread-pref"), "extras land in the panel");
 });
 
@@ -164,7 +164,7 @@ function fakePage() {
   main.id = "main-content";
   main.setAttribute("tabindex", "-1");
   body.append(skip, header, main);
-  const doc = makeFakeDocument({ body, querySelector: (selector) => body.querySelector(selector) });
+  const doc = makeFakeDocument({ body, querySelector: (selector: string) => body.querySelector(selector) });
   return { doc, body, skip, main, brand };
 }
 
@@ -202,38 +202,40 @@ test("F3 easy reading: off by default, stored as on/off in this browser, blocked
   assert.equal(readEasyReading(memoryStorage({ [EASY_READING_STORAGE_KEY]: "yes" })), false);
   assert.equal(readEasyReading(throwingStorage), false);
   assert.equal(readEasyReading(null), false);
-  const doc = makeFakeDocument({ documentElement: new FakeNode("html") });
+  const root = new FakeNode("html");
+  const doc = makeFakeDocument({ documentElement: root });
   applyEasyReading(doc, true);
-  assert.equal(doc.documentElement.classList.contains("easy-reading"), true);
+  assert.equal(root.classList.contains("easy-reading"), true);
   applyEasyReading(doc, false);
-  assert.equal(doc.documentElement.classList.contains("easy-reading"), false);
+  assert.equal(root.classList.contains("easy-reading"), false);
 });
 
 test("F3 toggle reflects storage; toggling stores and applies; blocked storage still applies", async () => {
   const storage = memoryStorage({ [EASY_READING_STORAGE_KEY]: "on" });
-  const doc = makeFakeDocument({ documentElement: new FakeNode("html") });
-  const toggle = createEasyReadingToggle(doc, storage);
-  const box = Array.from(toggle.children).find((child) => child.tagName === "INPUT");
+  const root = new FakeNode("html");
+  const doc = makeFakeDocument({ documentElement: root });
+  const toggle = asFake(createEasyReadingToggle(doc, storage));
+  const box = need(Array.from(toggle.children).find((child) => child.tagName === "INPUT"), "checkbox");
   assert.equal(box.type, "checkbox");
   assert.equal(box.checked, true);
   assert.ok(toggle.textContent.trim().length > 0);
   box.checked = false;
   await box.fire("change");
   assert.equal(storage.data.get(EASY_READING_STORAGE_KEY), "off");
-  assert.equal(doc.documentElement.classList.contains("easy-reading"), false);
-  const blocked = createEasyReadingToggle(doc, throwingStorage);
-  const blockedBox = Array.from(blocked.children).find((child) => child.tagName === "INPUT");
+  assert.equal(root.classList.contains("easy-reading"), false);
+  const blocked = asFake(createEasyReadingToggle(doc, throwingStorage));
+  const blockedBox = need(Array.from(blocked.children).find((child) => child.tagName === "INPUT"), "checkbox");
   blockedBox.checked = true;
   await assert.doesNotReject(blockedBox.fire("change"));
-  assert.equal(doc.documentElement.classList.contains("easy-reading"), true);
+  assert.equal(root.classList.contains("easy-reading"), true);
 });
 
 test("F3 theme-preload paints easy reading before first paint, and only for 'on'", () => {
-  const run = (stored) => {
+  const run = (stored: Record<string, string>) => {
     const root = new FakeNode("html");
     vm.runInNewContext(read("public/js/theme-preload.js"), {
       localStorage: memoryStorage(stored), document: { documentElement: root },
-      matchMedia: (query) => ({ matches: false, media: query, addEventListener() {} }),
+      matchMedia: (query: string) => ({ matches: false, media: query, addEventListener() {} }),
     });
     return root;
   };
@@ -246,7 +248,7 @@ test("F3 CSS meets WCAG 1.4.12 minimums; no new font files", () => {
   const css = read("public/styles.css");
   const blocks = [...css.matchAll(/:root\.easy-reading[^{]*\{([^}]*)\}/g)].map((match) => match[1]).join("\n");
   assert.ok(blocks, ":root.easy-reading rules");
-  const value = (prop) => {
+  const value = (prop: string) => {
     const hits = [...blocks.matchAll(new RegExp("(?:^|[;\\s])" + prop + ":\\s*([0-9.]+)(em)?\\s*;", "g"))];
     assert.ok(hits.length, prop);
     return Math.min(...hits.map((hit) => Number(hit[1])));

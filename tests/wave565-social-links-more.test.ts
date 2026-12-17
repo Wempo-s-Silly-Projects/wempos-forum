@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // v5.65.0: 17 more profile social networks (migration 0077). Members enter a
 // HANDLE; the forum builds every URL from a fixed template, so a member-typed
 // URL is never stored or rendered. Same visibility as the old socials (the
@@ -28,7 +27,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { makeEnv } from "./helpers/d1.ts";
 import { call, forgeSession, now, seedBan, seedUser } from "./helpers/seed.ts";
-import { makeFakeDocument } from "./helpers/fake-dom.ts";
+import { asFake, makeFakeDocument, type FakeNode } from "./helpers/fake-dom.ts";
 import { SOCIAL_PLATFORMS } from "../api/core/shapers.ts";
 import {
   buildSocialLinks,
@@ -42,11 +41,11 @@ import {
   SOCIAL_PLATFORM_ORDER,
 } from "#client/profile-editor.js";
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const MIGRATION = "migrations/0077_social_links_more.sql";
 
 // key -> [valid handle, expected URL]
-const NEW = {
+const NEW: Record<string, [string, string]> = {
   facebook: ["zuck.page", "https://www.facebook.com/zuck.page"],
   tumblr: ["staff-blog", "https://staff-blog.tumblr.com"],
   indiegogo: ["my-cool-gadget", "https://www.indiegogo.com/projects/my-cool-gadget"],
@@ -66,8 +65,10 @@ const NEW = {
   spotify: ["0TnOYISbd1XYRBk9myaseg", "https://open.spotify.com/artist/0TnOYISbd1XYRBk9myaseg"],
 };
 const KEYS = Object.keys(NEW);
+const handleOf = (key: string): string => NEW[key]?.[0] ?? assert.fail("no handle for " + key);
+const urlOf = (key: string): string => NEW[key]?.[1] ?? assert.fail("no url for " + key);
 
-const INVALID = {
+const INVALID: Record<string, string[]> = {
   facebook: ["abcd", "a".repeat(51), "has space", "under_score", "https://facebook.com/x"],
   tumblr: ["-edge", "edge-", "a".repeat(33), "dot.ted", "x.tumblr.com"],
   indiegogo: ["Upper", "a".repeat(81), "a/b", "slash/"],
@@ -95,8 +96,7 @@ const HOSTILE = [
 
 test("all 17 networks are server platforms mapped to social_<key> columns", () => {
   for (const key of KEYS) {
-    const platform = SOCIAL_PLATFORMS.find((candidate) => candidate.key === key);
-    assert.ok(platform, key);
+    const platform = SOCIAL_PLATFORMS.find((candidate) => candidate.key === key) ?? assert.fail(key);
     assert.equal(platform.column, "social_" + key);
   }
   assert.equal(SOCIAL_PLATFORMS.length, 27);
@@ -104,8 +104,8 @@ test("all 17 networks are server platforms mapped to social_<key> columns", () =
 
 test("client patterns mirror the server regexes exactly; order and labels cover every key", () => {
   for (const platform of SOCIAL_PLATFORMS) {
-    assert.equal(SOCIAL_PATTERNS[platform.key].source, platform.regex.source, platform.key);
-    assert.equal(SOCIAL_PATTERNS[platform.key].flags, platform.regex.flags, platform.key);
+    assert.equal(SOCIAL_PATTERNS[platform.key]?.source, platform.regex.source, platform.key);
+    assert.equal(SOCIAL_PATTERNS[platform.key]?.flags, platform.regex.flags, platform.key);
     assert.ok(SOCIAL_PLATFORM_ORDER.includes(platform.key), platform.key);
     assert.equal(typeof SOCIAL_LABELS[platform.key], "string");
   }
@@ -116,9 +116,9 @@ test("client patterns mirror the server regexes exactly; order and labels cover 
 
 test("each regex accepts its valid handle and rejects bad, URL and javascript: input", () => {
   for (const key of KEYS) {
-    const regex = SOCIAL_PLATFORMS.find((candidate) => candidate.key === key).regex;
-    assert.ok(regex.test(NEW[key][0]), key + " valid");
-    for (const bad of [...INVALID[key], ...HOSTILE]) {
+    const regex = SOCIAL_PLATFORMS.find((candidate) => candidate.key === key)?.regex ?? assert.fail(key);
+    assert.ok(regex.test(handleOf(key)), key + " valid");
+    for (const bad of [...(INVALID[key] ?? []), ...HOSTILE]) {
       assert.equal(regex.test(bad), false, key + " accepted " + JSON.stringify(bad));
     }
   }
@@ -134,25 +134,25 @@ test("cash app: exactly one leading $ is stripped on input, nothing else is", ()
 // ---- client links ---------------------------------------------------------
 
 test("link building: fixed templates, encoded handles, never a member URL", () => {
-  const socials = Object.fromEntries(KEYS.map((key) => [key, NEW[key][0]]));
+  const socials = Object.fromEntries(KEYS.map((key) => [key, handleOf(key)]));
   const links = buildSocialLinks(socials);
   assert.equal(links.length, 17);
   for (const link of links) {
-    assert.equal(link.url, NEW[link.key][1], link.key);
-    assert.equal(link.text, NEW[link.key][0]);
+    assert.equal(link.url, urlOf(link.key), link.key);
+    assert.equal(link.text, handleOf(link.key));
   }
   // A hostile value that somehow reached the payload never becomes a link:
   // the client re-checks the pattern and falls back to plain text.
   for (const key of KEYS) {
     for (const bad of ["x/../@evil.example?#", "a.evil.example/x?y#z", "javascript:alert(1)"]) {
-      const [link] = buildSocialLinks({ [key]: bad });
+      const [link = assert.fail("a link")] = buildSocialLinks({ [key]: bad });
       assert.equal(link.url, undefined, key + " " + bad);
       assert.equal(link.text, bad);
     }
   }
   // Every built href stays on its fixed https host with the handle encoded.
   for (const link of links) {
-    const parsed = new URL(link.url);
+    const parsed = new URL(link.url ?? assert.fail("a url"));
     assert.equal(parsed.protocol, "https:");
     assert.equal(parsed.search + parsed.hash, "", link.key);
   }
@@ -160,7 +160,7 @@ test("link building: fixed templates, encoded handles, never a member URL", () =
 
 test("invalidSocialKeys flags hostile handles for the new networks; empty clears", () => {
   for (const key of KEYS) {
-    assert.deepEqual(invalidSocialKeys({ [key]: NEW[key][0] }), []);
+    assert.deepEqual(invalidSocialKeys({ [key]: handleOf(key) }), []);
     assert.deepEqual(invalidSocialKeys({ [key]: null }), []);
     assert.deepEqual(invalidSocialKeys({ [key]: "https://evil.example" }), [key]);
     assert.deepEqual(invalidSocialKeys({ [key]: "javascript:alert(1)" }), [key]);
@@ -170,12 +170,12 @@ test("invalidSocialKeys flags hostile handles for the new networks; empty clears
 test("rendered social anchors carry rel=me nofollow noopener ugc", () => {
   const doc = makeFakeDocument();
   const node = renderProfileSocials(doc, { socials: { patreon: "wempo-art", github: "octo" } });
-  const anchors = [];
-  const walk = (n) => {
+  const anchors: FakeNode[] = [];
+  const walk = (n: FakeNode) => {
     if (String(n.tagName).toLowerCase() === "a") anchors.push(n);
     for (const child of n.children ?? []) walk(child);
   };
-  walk(node);
+  walk(asFake(node));
   assert.equal(anchors.length, 2);
   for (const anchor of anchors) assert.equal(anchor.rel, "me nofollow noopener ugc");
 });
@@ -188,7 +188,7 @@ test("payment group: six adjacent keys and a translated muted note under them", 
   // pinned by the locale test below.
   assert.equal(note.textContent, "profileEditor.paymentNote");
   const indexes = PAYMENT_SOCIAL_KEYS.map((key) => SOCIAL_PLATFORM_ORDER.indexOf(key)).sort((a, b) => a - b);
-  assert.equal(indexes.at(-1) - indexes[0], 5, "payment keys sit together");
+  assert.equal((indexes.at(-1) ?? 0) - (indexes[0] ?? 0), 5, "payment keys sit together");
   assert.match(read("public/js/profile-editor.js"), /createPaymentNote\(document\)/);
 });
 
@@ -220,7 +220,7 @@ test("migration 0077 only adds the 17 columns, each with the 120-char CHECK", ()
   }
   const env = makeEnv();
   const db = env.__sqlite;
-  const cols = db.prepare("PRAGMA table_info(users)").all().map((c) => c.name);
+  const cols = (db.prepare("PRAGMA table_info(users)").all() as { name: string }[]).map((c) => c.name);
   for (const key of KEYS) assert.ok(cols.includes("social_" + key), key);
   db.prepare("INSERT INTO users (username, username_key, password_salt, password_hash, role, created_at) VALUES ('m','m','s','h','member',1)").run();
   assert.throws(() => db.prepare("UPDATE users SET social_venmo = ? WHERE username_key = 'm'").run("a".repeat(121)), /CHECK/);
@@ -229,32 +229,36 @@ test("migration 0077 only adds the 17 columns, each with the 120-char CHECK", ()
 
 // ---- server ---------------------------------------------------------------
 
+type Name = "alice" | "bob" | "carol" | "boss";
+
 async function world() {
   const env = makeEnv();
   const db = env.__sqlite;
-  const id = {};
-  for (const name of ["alice", "bob", "carol"]) id[name] = await seedUser(db, { username: name });
+  const id = {} as Record<Name, number>;
+  for (const name of ["alice", "bob", "carol"] as const) id[name] = await seedUser(db, { username: name });
   id.boss = await seedUser(db, { username: "boss", role: "admin" });
-  const session = (name) => forgeSession(db, id[name]);
+  const session = (name: Name) => forgeSession(db, id[name]);
   return { env, db, id, session };
 }
-const patch = (w, name, socials) =>
+type World = Awaited<ReturnType<typeof world>>;
+interface ProfileBody { socials: Record<string, string | undefined>; banned?: boolean }
+const patch = (w: World, name: Name, socials: unknown) =>
   call(w.env, "/api/me", { method: "PATCH", body: { socials }, session: w.session(name) });
-const profile = async (w, name, viewer) => {
+const profile = async (w: World, name: string, viewer?: Name) => {
   const res = await call(w.env, "/api/users/" + name, viewer ? { session: w.session(viewer) } : undefined);
   assert.equal(res.status, 200);
-  return res.json();
+  return (await res.json()) as ProfileBody;
 };
-const ALL = () => ({ github: "octo", ...Object.fromEntries(KEYS.map((key) => [key, NEW[key][0]])) });
-const newColumns = (w, name) =>
-  w.db.prepare("SELECT " + KEYS.map((key) => "social_" + key).join(", ") + " FROM users WHERE id = ?").get(w.id[name]);
+const ALL = () => ({ github: "octo", ...Object.fromEntries(KEYS.map((key) => [key, handleOf(key)])) });
+const newColumns = (w: World, name: Name) =>
+  w.db.prepare("SELECT " + KEYS.map((key) => "social_" + key).join(", ") + " FROM users WHERE id = ?").get(w.id[name]) as Record<string, string | null>;
 
 test("PATCH /api/me saves all 17, the profile returns them, null clears", async () => {
   const w = await world();
   const res = await patch(w, "alice", ALL());
   assert.equal(res.status, 200, await res.clone().text());
   const body = await profile(w, "alice");
-  for (const key of KEYS) assert.equal(body.socials[key], NEW[key][0], key);
+  for (const key of KEYS) assert.equal(body.socials[key], handleOf(key), key);
   const cleared = await patch(w, "alice", Object.fromEntries(KEYS.map((key) => [key, null])));
   assert.equal(cleared.status, 200);
   const after = await profile(w, "alice");
@@ -293,9 +297,9 @@ test("visibility parity: new socials appear exactly where github does (anon, sta
   const block = w.db.prepare("INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?)");
   block.run(w.id.alice, w.id.bob, now());
   block.run(w.id.carol, w.id.alice, now());
-  const check = (body, label) => {
+  const check = (body: ProfileBody, label: string) => {
     const shown = body.socials.github === "octo";
-    for (const key of KEYS) assert.equal(body.socials[key] === NEW[key][0], shown, label + " " + key);
+    for (const key of KEYS) assert.equal(body.socials[key] === handleOf(key), shown, label + " " + key);
     return shown;
   };
   assert.equal(check(await profile(w, "alice"), "anon"), true);
@@ -314,9 +318,9 @@ test("data export carries every new social; the users row going away takes them 
   assert.equal((await patch(w, "alice", ALL())).status, 200);
   const res = await call(w.env, "/api/me/export", { session: w.session("alice") });
   assert.equal(res.status, 200);
-  const data = await res.json();
-  for (const key of KEYS) assert.equal(data.profile.socials[key], NEW[key][0], key);
+  const data = (await res.json()) as { profile: { socials: Record<string, string> } };
+  for (const key of KEYS) assert.equal(data.profile.socials[key], handleOf(key), key);
   w.db.prepare("DELETE FROM sessions WHERE user_id = ?").run(w.id.alice);
   w.db.prepare("DELETE FROM users WHERE id = ?").run(w.id.alice);
-  assert.equal(w.db.prepare("SELECT COUNT(*) AS n FROM users WHERE social_patreon IS NOT NULL").get().n, 0);
+  assert.equal((w.db.prepare("SELECT COUNT(*) AS n FROM users WHERE social_patreon IS NOT NULL").get() as { n: number }).n, 0);
 });
