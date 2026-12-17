@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 2026-11-21-6: the Lobby history paint on open (F1), the two wave-5
 // reviewer LOWs — stale older group pages and the badge's loaded-pages-only
 // count (F2) — and the two features: Lobby reply and the chat list filter.
@@ -26,22 +25,24 @@ import { test, before, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { DM_GROUP_LIST_LIMIT } from "../constants.ts";
-import { makeEnv } from "./helpers/d1.ts";
-import { call, forgeSession, now, seedUser } from "./helpers/seed.ts";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
+import { call, forgeSession, now, seedUser, type ForgedSession } from "./helpers/seed.ts";
 import { REPLY_BODY_MAX, withReplyMention } from "#client/lobby-reply.js";
 import { FILTER_QUERY_MAX, filterConversations } from "#client/chat-filter.js";
 
-const source = (path) => readFileSync(new URL("../public/js/" + path, import.meta.url), "utf8");
+const source = (path: string) => readFileSync(new URL("../public/js/" + path, import.meta.url), "utf8");
 
-let env;
-let db;
-const u = {};
-const s = {};
+const NAMES = ["alice", "bob", "carol"] as const;
+type Name = (typeof NAMES)[number];
+let env: TestEnv;
+let db: TestEnv["__sqlite"];
+const u = {} as Record<Name, number>;
+const s = {} as Record<Name, ForgedSession>;
 
 before(async () => {
   env = makeEnv();
   db = env.__sqlite;
-  for (const name of ["alice", "bob", "carol"]) {
+  for (const name of NAMES) {
     u[name] = await seedUser(db, { username: name });
     s[name] = forgeSession(db, u[name]);
   }
@@ -52,10 +53,10 @@ beforeEach(() => {
   db.prepare("DELETE FROM dm_threads").run();
 });
 
-const getJson = async (path, who) => {
+const getJson = async (path: string, who: Name) => {
   const response = await call(env, path, { session: s[who] });
   assert.equal(response.status, 200, await response.clone().text());
-  return response.json();
+  return response.json() as Promise<{ groups: unknown[]; dmUnread: number }>;
 };
 
 // F1 — the 50 messages seeded at boot paint when the panel opens.
@@ -150,7 +151,7 @@ test("lobby rows carry a Reply button for other members' messages", () => {
 // F4 — the chat list quick filter.
 test("filterConversations matches labels case-insensitively and never mutates", () => {
   const rows = [{ id: 1, name: "Alice" }, { id: 2, name: "bobby" }, { id: 3, name: "Carol" }];
-  const label = (row) => row.name;
+  const label = (row: { id: number; name: string }) => row.name;
   assert.deepEqual(filterConversations(rows, "", label), rows);
   assert.deepEqual(filterConversations(rows, "  ", label), rows);
   assert.deepEqual(filterConversations(rows, "BOB", label).map((row) => row.id), [2]);

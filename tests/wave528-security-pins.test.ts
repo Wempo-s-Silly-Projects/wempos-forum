@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 5.28: security pins for v5.24.0-v5.27.0 (review:
 // docs/security-reviews/2026-11-21-v5.24-v5.27.md). No bug behind these;
 // they hold the properties the review checked so a later change cannot
@@ -34,24 +33,24 @@ import { startReadingProgress, stopReadingProgress } from "#client/reading-progr
 import { createLineSpacingPicker, LINE_SPACING_STORAGE_KEY } from "#client/reading-comfort.js";
 import { createContrastPicker, CONTRAST_STORAGE_KEY } from "#client/high-contrast.js";
 import { createPostCard } from "#client/render.js";
-import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
+import { asFake, FakeNode, makeFakeDocument, toDom } from "./helpers/fake-dom.ts";
 import { makeAssets, makeEnv } from "./helpers/d1.ts";
 import { call, seedPost, seedUser } from "./helpers/seed.ts";
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const ORIGIN = "https://forum.example";
 
-const memoryStorage = (initial = {}) => {
-  const data = new Map(Object.entries(initial));
+const memoryStorage = (initial: Record<string, string> = {}) => {
+  const data = new Map<string, string>(Object.entries(initial));
   return {
     data,
-    getItem: (key) => (data.has(key) ? data.get(key) : null),
-    setItem: (key, value) => data.set(key, String(value)),
-    removeItem: (key) => data.delete(key),
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: unknown) => { data.set(key, String(value)); },
+    removeItem: (key: string) => { data.delete(key); },
   };
 };
 
-const post = (id, body) => ({
+const post = (id: number, body: string) => ({
   id, body, createdAt: "2026-11-21T10:00:00Z", author: { id, username: "user" + id },
   likeCount: 0, dislikeCount: 0, viewCount: 0,
 });
@@ -71,14 +70,14 @@ test("reply hash: selector-shaped, unicode-digit and padded hashes are refused",
 test("reply hash: the hash never reaches a selector; only the fixed card selector is queried", () => {
   const doc = makeFakeDocument({ documentElement: { dataset: {} } });
   const list = doc.createElement("div");
-  const card = createPostCard(post(5, "five"), doc, null);
+  const card = asFake(createPostCard(post(5, "five"), doc, null));
   card.scrollIntoView = () => {};
-  anchorReplyCard(doc, card, 1, { origin: ORIGIN });
+  anchorReplyCard(doc, toDom(card), 1, { origin: ORIGIN });
   list.append(card);
-  const selectors = [];
+  const selectors: string[] = [];
   const realAll = list.querySelectorAll.bind(list);
-  list.querySelectorAll = (selector) => { selectors.push(selector); return realAll(selector); };
-  list.querySelector = (selector) => { selectors.push(selector); throw new Error("querySelector must not be used"); };
+  list.querySelectorAll = (selector: string) => { selectors.push(selector); return realAll(selector); };
+  list.querySelector = (selector: string) => { selectors.push(selector); throw new Error("querySelector must not be used"); };
   for (const hash of ["#reply-5", '#reply-5"],*', "#x"]) {
     highlightReplyFromHash(list, hash, { reducedMotion: true, schedule: () => {} });
   }
@@ -87,9 +86,9 @@ test("reply hash: the hash never reaches a selector; only the fixed card selecto
 
 test("reply anchor: a card whose post id is not plain digits gets no id and no reply link", () => {
   const doc = makeFakeDocument({ documentElement: { dataset: {} } });
-  const card = createPostCard(post(6, "six"), doc, null);
+  const card = asFake(createPostCard(post(6, "six"), doc, null));
   card.dataset.postId = '6" onmouseover="x';
-  anchorReplyCard(doc, card, 1, { origin: ORIGIN });
+  anchorReplyCard(doc, toDom(card), 1, { origin: ORIGIN });
   assert.equal(card.id, "");
   assert.equal(card.attributes.id, undefined);
 });
@@ -115,27 +114,27 @@ test("surviving reading prefs only ever store their fixed values", () => {
 test("theme-preload adds no globals, one media listener, and no eval-like or markup sink", () => {
   const source = read("public/js/theme-preload.js");
   assert.doesNotMatch(source, /\beval\s*\(|new\s+Function|innerHTML|outerHTML|insertAdjacentHTML|document\.write|setTimeout\s*\(\s*["'`]/);
-  const listeners = [];
+  const listeners: [string, unknown][] = [];
   const context = {
     localStorage: memoryStorage({ "forum-contrast": "auto" }),
     document: { documentElement: new FakeNode("html") },
-    matchMedia: () => ({ matches: false, addEventListener: (type, fn) => listeners.push([type, fn]) }),
+    matchMedia: () => ({ matches: false, addEventListener: (type: string, fn: unknown) => listeners.push([type, fn]) }),
   };
   const before = Object.keys(context).sort();
   vm.runInNewContext(source, context);
   assert.deepEqual(Object.keys(context).sort(), before, "no new global properties");
   assert.equal(listeners.length, 1);
-  assert.equal(listeners[0][0], "change");
+  assert.equal(listeners[0]?.[0], "change");
 });
 
 // Since 2026-12-13 (owner decision) the shell carries exactly one inline
 // script: the jsDelivr import map, a JSON data block admitted by its exact CSP
 // hash. Any edit to its body changes the hash, so it fails here and in CSP.
 const IMPORT_MAP_TAG = '<script type="importmap">';
-function withoutImportMap(html) {
+function withoutImportMap(html: string) {
   const maps = [...html.matchAll(/<script type="importmap">([\s\S]*?)<\/script>/g)];
   assert.ok(maps.length <= 1, "at most one import map");
-  for (const [, body] of maps) {
+  for (const [, body = ""] of maps) {
     assert.equal("sha256-" + createHash("sha256").update(body).digest("base64"), VENDOR_IMPORT_MAP_HASH, "import map hash");
     JSON.parse(body);
   }
@@ -164,13 +163,13 @@ test("index.html has no inline script but the hashed import map, and the vendor 
 // is the ONLY inline script allowed in a served document — any other src-less
 // script, an ld+json tag with extra attributes, or an inline handler fails.
 const LD_JSON_TAG = '<script type="application/ld+json">';
-function assertOnlyDataBlockInlineScripts(raw) {
+function assertOnlyDataBlockInlineScripts(raw: string) {
   const html = withoutImportMap(raw);
   for (const [tag] of html.matchAll(/<script\b[^>]*>/gi)) {
     if (tag === LD_JSON_TAG) continue;
     assert.match(tag, /^<script\b[^>]*\bsrc="\/js\/[a-z0-9-]+\.js"[^>]*>$/, tag);
   }
-  for (const [, body] of html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) {
+  for (const [, body = ""] of html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) {
     assert.doesNotMatch(body, /</, "a JSON-LD block never carries a raw <");
     JSON.parse(body);
   }
@@ -206,14 +205,14 @@ test("the inline-script pin still rejects every non-ld+json inline script", () =
     '<script type="importmap">{"imports":{"/js/app.js":"https://evil.example/x.js"}}</script>',
   ];
   for (const html of rejected) {
-    assert.throws(() => assertOnlyDataBlockInlineScripts(`<head>${html}</head>`), undefined, html);
+    assert.throws(() => assertOnlyDataBlockInlineScripts(`<head>${html}</head>`), () => true, html);
   }
 });
 
 // --- CSS: high contrast never unmasks or hides (v5.27) ----------------------------------
 
-const cssRules = (css) => [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)]
-  .map(([, selector, body]) => ({ selector: selector.trim(), body }));
+const cssRules = (css: string) => [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+  .map(([, selector = "", body = ""]) => ({ selector: selector.trim(), body }));
 
 test("high-contrast rules never touch spoilers, the footer or the source link, and hide nothing", () => {
   const rules = cssRules(read("public/styles.css")).filter((rule) => rule.selector.includes("high-contrast"));
@@ -222,7 +221,7 @@ test("high-contrast rules never touch spoilers, the footer or the source link, a
     assert.doesNotMatch(selector, /spoiler|site-footer|source-link/, selector);
     assert.doesNotMatch(body, /display\s*:\s*none|visibility\s*:\s*hidden|opacity\s*:\s*0(?![.\d])/, selector);
   }
-  const spoiler = cssRules(read("public/styles.css")).find((rule) => rule.selector === ".spoiler");
+  const spoiler = cssRules(read("public/styles.css")).find((rule) => rule.selector === ".spoiler") ?? assert.fail("no .spoiler rule");
   assert.match(spoiler.body, /color:\s*transparent/);
 });
 
@@ -237,9 +236,9 @@ test("gitleaks allowlist is exact anchored fixture values only, on the secret, w
   // verbatim Mermaid vendor bundle — no other path, no wildcard.
   const pathBlocks = [...toml.matchAll(/^\s*paths\s*=\s*\[([\s\S]*?)\]/gm)].map(([, body]) => body);
   assert.ok(pathBlocks.length <= 1, "at most one paths allow-list");
-  const pathValues = pathBlocks.flatMap((body) => [...body.matchAll(/'''(.*)'''/g)].map(([, value]) => value));
+  const pathValues = pathBlocks.flatMap((body = "") => [...body.matchAll(/'''(.*)'''/g)].map(([, value = ""]) => value));
   assert.deepEqual(pathValues, pathBlocks.length ? ["^public/js/vendor/mermaid\\.min\\.js$"] : []);
-  const values = [...toml.matchAll(/^\s*'''(.*)'''\s*,?\s*$/gm)].map(([, value]) => value)
+  const values = [...toml.matchAll(/^\s*'''(.*)'''\s*,?\s*$/gm)].map(([, value = ""]) => value)
     .filter((value) => !pathValues.includes(value));
   assert.ok(values.length >= 4);
   // Literal values only: letters, digits, dashes, and backslash-escaped + / = (base64-style
@@ -253,24 +252,25 @@ test("gitleaks allowlist is exact anchored fixture values only, on the secret, w
 // --- listener lifecycle across re-renders (v5.25, v5.26) --------------------------------
 
 test("ten thread renders leave one scroll, one resize, one hashchange listener and one bar", () => {
-  const counts = {};
+  const counts: Record<string, number> = {};
   const win = {
     innerHeight: 500,
     location: { hash: "" },
-    addEventListener: (type) => { counts[type] = (counts[type] ?? 0) + 1; },
-    removeEventListener: (type) => { counts[type] -= 1; },
+    addEventListener: (type: string) => { counts[type] = (counts[type] ?? 0) + 1; },
+    removeEventListener: (type: string) => { counts[type] = (counts[type] ?? 0) - 1; },
     requestAnimationFrame: () => 1,
     cancelAnimationFrame: () => {},
   };
   const doc = makeFakeDocument({ body: new FakeNode("body") });
   const content = { getBoundingClientRect: () => ({ top: 0, height: 2000 }) };
   for (let i = 0; i < 10; i += 1) {
-    startReadingProgress(doc, win, content, { reducedMotion: true });
-    bindReplyHashChange(win, () => null);
+    startReadingProgress(toDom(doc), toDom(win), toDom(content), { reducedMotion: true });
+    bindReplyHashChange(toDom(win), () => null);
   }
   assert.deepEqual(counts, { scroll: 1, resize: 1, hashchange: 1 });
-  assert.equal(doc.body.children.length, 1);
+  const body = asFake(doc.body);
+  assert.equal(body.children.length, 1);
   stopReadingProgress();
   assert.deepEqual(counts, { scroll: 0, resize: 0, hashchange: 1 });
-  assert.equal(doc.body.children.length, 0);
+  assert.equal(body.children.length, 0);
 });
