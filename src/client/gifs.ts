@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Gallery picker (v3.0.1, was the GIF picker): the composer's Gallery button opens a dialog of the
 // APPROVED library; members multi-select up to the composer's spare
 // attachment slots; confirmed picks ride the SAME submission as files
@@ -32,13 +31,19 @@ import { freezeInPlace } from "./still-gif.ts";
 
 export const GIF_PICKER_DIALOG_ID = "gif-picker";
 
-export function spareComposerSlots(form) {
+/** The composer form, with the picks the composer hangs on it. */
+export interface ComposerGifForm {
+  composerFiles?: unknown;
+  composerGifs?: string[];
+}
+
+export function spareComposerSlots(form: ComposerGifForm): number {
   const files = Array.isArray(form.composerFiles) ? form.composerFiles.length : 0;
   const gifs = Array.isArray(form.composerGifs) ? form.composerGifs.length : 0;
   return Math.max(0, MAX_COMPOSER_FILES - files - gifs);
 }
 
-export function addGifsToComposer(form, gifIds) {
+export function addGifsToComposer(form: ComposerGifForm, gifIds: string[]): { added: string[]; overflow: number } {
   const current = Array.isArray(form.composerGifs) ? form.composerGifs : [];
   const spare = spareComposerSlots(form);
   const picked = gifIds.slice(0, spare);
@@ -47,12 +52,12 @@ export function addGifsToComposer(form, gifIds) {
   return { added: picked, overflow };
 }
 
-export function removeGifFromComposer(form, gifId) {
+export function removeGifFromComposer(form: ComposerGifForm, gifId: string): void {
   const current = Array.isArray(form.composerGifs) ? form.composerGifs : [];
   form.composerGifs = current.filter((id) => id !== gifId);
 }
 
-export function renderGifThumbs(document, form) {
+export function renderGifThumbs(document: Document, form: ComposerGifForm): HTMLDivElement {
   const wrap = document.createElement("div");
   wrap.className = "gif-thumbs";
   for (const gifId of Array.isArray(form.composerGifs) ? form.composerGifs : []) {

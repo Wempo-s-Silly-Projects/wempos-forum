@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // v4.0 plan 5 (spec step 6), task 1: the moderation desk's bans + member search (the unban/role surfaces live with them) section
 // builders — bodies moved verbatim out of ../admin.js (now dissolved).
 import { createCheckbox, createForm, createInput, createSelect, addText } from "../forms.ts";
@@ -38,7 +37,25 @@ const banDurationHours = () => [
 // One ban form — reason + duration + the opt-in IP ban — shared by the
 // post-report queue, the profile-report queue, and the member search results,
 // so a reported member can be banned from any desk.
-const createBanForm = (document, userId, username) => {
+/** One member-search hit. */
+interface MemberResult {
+  id: unknown;
+  username: string;
+  role?: string;
+  banned?: boolean;
+  banExpiresAt?: number | null;
+  banReason?: string | null;
+}
+
+/** One active ban. */
+interface ActiveBan {
+  id: unknown;
+  user: { id: unknown; username: string };
+  reason: string;
+  expiresAt?: string | number | null;
+}
+
+const createBanForm = (document: Document, userId: unknown, username: string): HTMLFormElement => {
   const form = createForm(document, "admin-ban", [
     createInput(document, {
       id: `ban-reason-${userId}-${Math.random().toString(36).slice(2, 8)}`,
@@ -68,7 +85,7 @@ const createBanForm = (document, userId, username) => {
 // Find a member (v3.1, Pone's ask): staff search by username with the
 // active-ban state attached. Results render into the results container the
 // submit handler owns, so the desk section is self-contained.
-function createMemberSearch(document) {
+function createMemberSearch(document: Document): HTMLDivElement {
   const section = document.createElement("div");
   section.className = "member-search";
   const form = createForm(document, "admin-member-search", [
@@ -87,7 +104,7 @@ function createMemberSearch(document) {
   return section;
 }
 
-function renderMemberSearchResults(members, document) {
+function renderMemberSearchResults(members: readonly MemberResult[], document: Document): HTMLDivElement {
   const list = document.createElement("div");
   list.className = "member-search-result-list";
   if (!members.length) {
@@ -138,7 +155,7 @@ function renderMemberSearchResults(members, document) {
 
 // The active-bans list (spec §9): one card per ban — reason, expiry, and the
 // unban form. Body moved verbatim out of ../admin.js (spec step 6).
-function createActiveBanList(bans, document) {
+function createActiveBanList(bans: readonly ActiveBan[], document: Document): HTMLDivElement {
   const list = document.createElement("div");
   list.className = "ban-list";
   if (!bans.length) {

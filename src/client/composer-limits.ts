@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 import { t } from "./i18n.ts";
 // Composer body limits, shared by forms.js (live counter wiring) and app.js
 // (the composer textarea's maxLength). DOM-free at import time and at runtime —
@@ -32,17 +31,17 @@ export const COMPOSER_MAX_CHARS = 4750;
 
 // Digit grouping keeps "1,000" legible; a plain replace is locale-independent
 // so node and browser produce byte-identical labels.
-const groupDigits = (value) => String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+const groupDigits = (value: number): string => String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 
 // Label for the composer's live counter: remaining characters for a body whose
 // current value is `value` (null/undefined count as empty). Over-limit values
 // count as nothing left — the textarea's maxLength attribute truncates first,
 // so a negative remaining count can never occur in real use, but the clamp
 // keeps the label sensible if one ever reaches this function.
-const remainingChars = (maxChars, value) =>
+const remainingChars = (maxChars: unknown, value: unknown): number =>
   Math.max(0, Number(maxChars) - String(value ?? "").length);
 
-export function charsLeftLabel(maxChars, value) {
+export function charsLeftLabel(maxChars: unknown, value: unknown): string {
   return t("limits.charsLeft", { remaining: groupDigits(remainingChars(maxChars, value)) });
 }
 
@@ -50,9 +49,9 @@ export function charsLeftLabel(maxChars, value) {
 // once on entering the last 10% ("near") and once on reaching it ("full") —
 // instead of on every keystroke.
 export const NEAR_LIMIT_RATIO = 0.1;
-export const nearLimitThreshold = (maxChars) => Math.ceil(Number(maxChars) * NEAR_LIMIT_RATIO);
+export const nearLimitThreshold = (maxChars: unknown): number => Math.ceil(Number(maxChars) * NEAR_LIMIT_RATIO);
 
-export function counterBand(maxChars, value) {
+export function counterBand(maxChars: unknown, value: unknown): "full" | "near" | "ok" {
   const remaining = remainingChars(maxChars, value);
   if (remaining === 0) return "full";
   return remaining <= nearLimitThreshold(maxChars) ? "near" : "ok";

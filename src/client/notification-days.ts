@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Day dividers on the Notifications page (wave 2026-11-21-39, v4.44): rows
 // arrive newest first and sit under "Today", "Yesterday" and "Earlier"
 // headings, decided on the member's own calendar (local midnight, so DST
@@ -37,7 +36,10 @@ const DAY_LABEL_KEYS = Object.freeze({
 
 // "today" | "yesterday" | "earlier", or null when createdAt is not a parseable
 // date string. `now` is a millisecond timestamp (Date.now() by default).
-export function notificationDayKey(createdAt, now = Date.now()) {
+/** Which day bucket a notification falls in. */
+export type DayKey = keyof typeof DAY_LABEL_KEYS;
+
+export function notificationDayKey(createdAt: unknown, now = Date.now()): DayKey | null {
   if (typeof createdAt !== "string" || !createdAt) return null;
   const at = new Date(createdAt).getTime();
   if (!Number.isFinite(at)) return null;
@@ -49,7 +51,7 @@ export function notificationDayKey(createdAt, now = Date.now()) {
   return "earlier";
 }
 
-export function createDayHeading(document, key) {
+export function createDayHeading(document: Document, key: DayKey): HTMLHeadingElement {
   const heading = document.createElement("h2");
   heading.className = DAY_HEADING_CLASS;
   heading.dataset.day = key;
@@ -59,11 +61,11 @@ export function createDayHeading(document, key) {
 
 // Hides each day heading whose rows (up to the next heading) are all hidden;
 // called after the unread-only toggle sets each row's hidden flag.
-export function syncDayHeadings(section, isRow) {
-  let heading = null;
+export function syncDayHeadings(section: ParentNode, isRow: (node: HTMLElement) => boolean): void {
+  let heading: HTMLElement | null = null;
   let anyShown = false;
   const close = () => { if (heading) heading.hidden = !anyShown; };
-  for (const node of [...section.children]) {
+  for (const node of [...section.children] as HTMLElement[]) {
     if (String(node.className ?? "").split(" ").includes(DAY_HEADING_CLASS)) {
       close();
       heading = node;

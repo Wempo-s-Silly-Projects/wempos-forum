@@ -38,16 +38,19 @@ const COMPOSER_IMAGE_TYPES = Object.freeze(COMPOSER_ACCEPT.split(","));
 // type check lives here beside the size and count caps — every route into the
 // composer (picker, paste, drop) shares one gate. The server still sniffs the
 // bytes; this only spares a doomed round trip.
-export const isComposerImageType = (file) =>
+export const isComposerImageType = (file                                       )          =>
   COMPOSER_IMAGE_TYPES.includes(String(file?.type ?? "").toLowerCase());
 
 // Folds a picker selection into the composer's chosen list. Oversized choices
 // are refused (with a per-file notice) and the 3-file cap is enforced with a
 // notice rather than silently truncating, so the user can free a slot
 // deliberately. Never mutates currentFiles; never throws.
-export function addComposerFiles(currentFiles, pickedFiles) {
+export function addComposerFiles(
+  currentFiles                                   ,
+  pickedFiles                                   ,
+)                                       {
   const files = [...(currentFiles ?? [])];
-  const notices = [];
+  const notices           = [];
   for (const picked of pickedFiles ?? []) {
     if (!isComposerImageType(picked)) {
       notices.push(t("attachments.wrongType", { name: picked.name }));
@@ -75,11 +78,21 @@ export function addComposerFiles(currentFiles, pickedFiles) {
 // - board (v2.4.1): the Suggestions composer tags root posts with their board
 //   (JSON key / multipart text part, only when set). Replies never send one —
 //   the server derives their board from the thread root.
-export function buildComposerBody({ body, files = [], gifs = [], board }) {
+/** A composer post body: JSON when there is nothing to upload, multipart when there is. */
+                          
+                                                                
+                                        
+
+export function buildComposerBody({ body, files = [], gifs = [], board }   
+               
+                 
+                  
+                        
+ )               {
   // GIF references (v2.5): selected library gifs ride EITHER payload shape as
   // gifIds (repeatable fields in the multipart form; an array in JSON).
   if ((!Array.isArray(files) || files.length === 0) && (!Array.isArray(gifs) || gifs.length === 0)) {
-    const payload = { body };
+    const payload                                   = { body };
     if (board) payload.board = board;
     return { multipart: false, body: payload };
   }
@@ -95,5 +108,5 @@ export function buildComposerBody({ body, files = [], gifs = [], board }) {
 // payloads Task 5 serializes. Approved rows are public with a year of
 // immutable cache keyed by version; pending rows serve the author/mod
 // under the same URL shape (private short cache).
-export const attachmentUrl = (attachment) =>
+export const attachmentUrl = (attachment                                                   )         =>
   `/api/attachments/${attachment.id}?v=${encodeURIComponent(attachment.version)}`;

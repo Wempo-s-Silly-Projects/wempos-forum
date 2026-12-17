@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Wave 2026-11-21-36 F3 — Who's Online grouped by role. The roster GET
 // /api/presence returns (already without invisible, stale or banned members —
 // invisible mode is decided entirely on the server) is split into Staff
@@ -29,12 +28,29 @@ import { t } from "./i18n.ts";
 
 export const STAFF_ROLES = Object.freeze(["owner", "admin"]);
 
-const named = (member) => typeof member?.username === "string" && member.username !== "";
+/** Someone in the who's-online list, as the API sends them. */
+export interface OnlineMember {
+  username?: unknown;
+  role?: string;
+}
 
-export function groupRoster(online) {
-  const list = Array.isArray(online) ? online.filter(named) : [];
-  const staff = list.filter((member) => STAFF_ROLES.includes(member.role));
-  const members = list.filter((member) => !STAFF_ROLES.includes(member.role));
+/** A member with a usable name. */
+type NamedMember = OnlineMember & { username: string };
+
+/** One roster heading and the names under it. */
+export interface RosterGroup {
+  key: string;
+  label: string;
+  members: NamedMember[];
+}
+
+const named = (member: OnlineMember | null | undefined): member is NamedMember =>
+  typeof member?.username === "string" && member.username !== "";
+
+export function groupRoster(online: unknown): RosterGroup[] {
+  const list: NamedMember[] = Array.isArray(online) ? online.filter(named) : [];
+  const staff = list.filter((member) => STAFF_ROLES.includes(member.role ?? ""));
+  const members = list.filter((member) => !STAFF_ROLES.includes(member.role ?? ""));
   return [
     { key: "staff", label: t("online.staff", { count: staff.length }), members: staff },
     { key: "members", label: t("online.members", { count: members.length }), members },
@@ -43,7 +59,13 @@ export function groupRoster(online) {
 
 // Fills listEl with each group's heading and up to nameMax names in total
 // (staff first); one "+N more" line covers whatever the cap left out.
-export function paintRosterGroups(document, listEl, online, nameMax, profileHref) {
+export function paintRosterGroups(
+  document: Document,
+  listEl: Element,
+  online: unknown,
+  nameMax: number,
+  profileHref: (username: string) => string,
+): void {
   listEl.replaceChildren();
   let room = nameMax;
   let hidden = 0;

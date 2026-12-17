@@ -31,13 +31,19 @@ import { freezeInPlace } from "./still-gif.js";
 
 export const GIF_PICKER_DIALOG_ID = "gif-picker";
 
-export function spareComposerSlots(form) {
+/** The composer form, with the picks the composer hangs on it. */
+                                  
+                          
+                          
+ 
+
+export function spareComposerSlots(form                 )         {
   const files = Array.isArray(form.composerFiles) ? form.composerFiles.length : 0;
   const gifs = Array.isArray(form.composerGifs) ? form.composerGifs.length : 0;
   return Math.max(0, MAX_COMPOSER_FILES - files - gifs);
 }
 
-export function addGifsToComposer(form, gifIds) {
+export function addGifsToComposer(form                 , gifIds          )                                        {
   const current = Array.isArray(form.composerGifs) ? form.composerGifs : [];
   const spare = spareComposerSlots(form);
   const picked = gifIds.slice(0, spare);
@@ -46,12 +52,12 @@ export function addGifsToComposer(form, gifIds) {
   return { added: picked, overflow };
 }
 
-export function removeGifFromComposer(form, gifId) {
+export function removeGifFromComposer(form                 , gifId        )       {
   const current = Array.isArray(form.composerGifs) ? form.composerGifs : [];
   form.composerGifs = current.filter((id) => id !== gifId);
 }
 
-export function renderGifThumbs(document, form) {
+export function renderGifThumbs(document          , form                 )                 {
   const wrap = document.createElement("div");
   wrap.className = "gif-thumbs";
   for (const gifId of Array.isArray(form.composerGifs) ? form.composerGifs : []) {

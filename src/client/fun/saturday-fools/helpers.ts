@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Saturday Fools framework helpers (docs/saturday-fools.md). These stay when
 // a week's gag is stripped; gag modules import them for the accessibility
 // rules every gag must keep: an unchanged accessible name and a CSP-safe way
@@ -30,7 +29,7 @@ export const FOOLS_LABEL_MARK = "data-fools-label";
 // Pins `el`'s accessible name to its current text before a gag repaints the
 // visible label: aria-label = the real text, only when it has none of its
 // own. Screen readers and voice control keep the real name.
-export function preserveAccessibleName(el) {
+export function preserveAccessibleName(el: Element | null | undefined): boolean {
   if (!el || el.hasAttribute?.("aria-label")) return false;
   const name = String(el.textContent ?? "").trim();
   if (!name) return false;
@@ -40,7 +39,7 @@ export function preserveAccessibleName(el) {
 }
 
 // Undoes preserveAccessibleName for everything under `root`.
-export function restoreAccessibleNames(root) {
+export function restoreAccessibleNames(root: ParentNode | null | undefined): void {
   for (const el of root?.querySelectorAll?.(`[${FOOLS_LABEL_MARK}]`) ?? []) {
     el.removeAttribute("aria-label");
     el.removeAttribute(FOOLS_LABEL_MARK);
@@ -49,7 +48,7 @@ export function restoreAccessibleNames(root) {
 
 // A CSS string literal for `content: var(--x)`: quotes and backslashes
 // escaped, control characters dropped.
-export function cssString(text) {
+export function cssString(text: unknown): string {
   // eslint-disable-next-line no-control-regex -- dropping control characters is the point
   const clean = String(text ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/["\\]/g, "\\$&");
   return `"${clean}"`;
@@ -57,10 +56,10 @@ export function cssString(text) {
 
 // Sets / clears a custom property through the CSSOM (CSP-safe: style-src
 // never sees inline style text).
-export function setCssVar(el, name, value) {
+export function setCssVar(el: ElementCSSInlineStyle | null | undefined, name: string, value: string): void {
   el?.style?.setProperty?.(name, value);
 }
 
-export function clearCssVar(el, name) {
+export function clearCssVar(el: ElementCSSInlineStyle | null | undefined, name: string): void {
   el?.style?.removeProperty?.(name);
 }
