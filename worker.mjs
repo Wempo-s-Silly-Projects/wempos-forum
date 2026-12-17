@@ -418,10 +418,16 @@ async function maintenanceResponse(request, env) {
 
 export default {
   async scheduled(_controller, env) {
-    try {
-      await pruneClientErrors(env);
-    } catch (error) {
-      console.error("Scheduled client-error retention cleanup failed:", error);
+    // client_errors_daily is keyed by UTC day with 90-day retention, so the
+    // prune only ever finds work once a day: run it on the daily 03:17 cron,
+    // not on all 1,440 minute ticks (each one cost Free-plan CPU, profiled
+    // 2026-12-17). A call with no cron name (tests, manual) still prunes.
+    if (_controller?.cron !== "* * * * *") {
+      try {
+        await pruneClientErrors(env);
+      } catch (error) {
+        console.error("Scheduled client-error retention cleanup failed:", error);
+      }
     }
     try {
       const healthy = await applicationHealthCheck(env);

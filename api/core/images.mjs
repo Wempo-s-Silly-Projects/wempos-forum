@@ -360,3 +360,34 @@ export function imageResponse(bytes, claimedMime, cacheControl) {
   headers.set("Content-Length", String(bytes.length));
   return new Response(bytes, { status: 200, headers });
 }
+
+// Edge cache for stored image bytes (the Workers Cache API, per data centre).
+// D1 hands BLOB columns back as plain arrays of numbers, so rebuilding a big
+// image from D1 is expensive: one attachment measured 224 ms of CPU in prod
+// on 2026-12-17, against the Free plan's 10 ms. Callers still run their cheap
+// metadata query (status, revocation, version) on EVERY request and only ask
+// this cache for public, approved bytes, under a key that changes whenever
+// the bytes may (content hash or avatar version). So a cached copy can never
+// outlive a moderation decision. Where there is no Cache API (tests,
+// workers.dev) every call is a miss, and a cache fault is a miss too.
+export async function cachedImageResponse(request, cacheKeyPath, build) {
+  const cache = globalThis.caches?.default;
+  const key = cache ? new Request(new URL(cacheKeyPath, request.url).toString()) : null;
+  if (cache) {
+    try {
+      const hit = await cache.match(key);
+      if (hit) return hit;
+    } catch {
+      // Fall through to D1.
+    }
+  }
+  const response = await build();
+  if (cache && response && response.status === 200) {
+    try {
+      await cache.put(key, response.clone());
+    } catch {
+      // Serving matters more than caching.
+    }
+  }
+  return response;
+}

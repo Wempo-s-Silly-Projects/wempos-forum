@@ -29,7 +29,8 @@ import { assertNotBanned, readSession, requireStaff } from "./core/auth.mjs";
 import { nowSeconds } from "./core/crypto.mjs";
 import { HttpError, isMultipartRequest, json, readLimitedBody, readJson } from "./core/http.mjs";
 import {
-  blobToUint8Array, createAvatarVersion, imageDimensionsStatement, imageResponse, inspectImageUpload, sniffImageMime,
+  blobToUint8Array, cachedImageResponse, createAvatarVersion, imageDimensionsStatement, imageResponse, inspectImageUpload,
+  sniffImageMime,
 } from "./core/images.mjs";
 import { assembledGifBytes, GIF_FIELD } from "./gifs.mjs";
 
@@ -373,31 +374,13 @@ async function handleAttachmentServingRoute(request, env, path, method) {
   if (!row) throw new HttpError(404, "Attachment not found.");
 
   if (row.status === "approved" && row.mime) {
-    let bytes = await assembledChunkBytes(env.FORUM_DB, row.id, "approved");
-    let mime = row.mime;
-    if (!bytes) {
-      // Content-addressed dedup (v2.5): a deduplicated approved row stores no
-      // bytes — its hash resolves the canonical byte-set (an older approved
-      // attachment's chunks or an approved marketplace GIF). A vanished
-      // canonical (its source was deleted later) is a 404 below — fail-safe.
-      const canonical = row.hash
-        ? await lookupCanonicalByHash(env.FORUM_DB, row.hash)
-        : null;
-      if (canonical) {
-        bytes = canonical.table === "gifs"
-          ? await assembledGifBytes(env.FORUM_DB, canonical.id)
-          : await assembledChunkBytes(env.FORUM_DB, canonical.id, "approved");
-        mime = canonical.mime;
-      }
-    }
-    if (bytes) {
-      // Egress re-verification: the bytes' magic signature must still match
-      // the claimed MIME, and the response carries the defensive header set
-      // (sniffed Content-Type, nosniff, Content-Disposition). Mismatch is
-      // fail-safe — the shared 404 below, never a best-guess serve.
-      const response = imageResponse(bytes, mime, "public, max-age=31536000, immutable");
-      if (response) return response;
-    }
+    // Only the bytes come from the edge cache; the row check above (approval
+    // and revocation) runs every time. Keyed by id + content hash.
+    const served = await cachedImageResponse(
+      request, `/__edge-cache/attachments/${row.id}/${row.hash || "none"}`,
+      () => approvedAttachmentResponse(env, row),
+    );
+    if (served) return served;
     throw new HttpError(404, "Attachment not found.");
   }
   if (row.status === "pending") {
@@ -413,6 +396,34 @@ async function handleAttachmentServingRoute(request, env, path, method) {
     }
   }
   throw new HttpError(404, "Attachment not found.");
+}
+
+// An approved attachment's bytes as a public, immutable image Response, or
+// null (the caller's shared 404).
+async function approvedAttachmentResponse(env, row) {
+  let bytes = await assembledChunkBytes(env.FORUM_DB, row.id, "approved");
+  let mime = row.mime;
+  if (!bytes) {
+    // Content-addressed dedup (v2.5): a deduplicated approved row stores no
+    // bytes — its hash resolves the canonical byte-set (an older approved
+    // attachment's chunks or an approved marketplace GIF). A vanished
+    // canonical (its source was deleted later) is a 404 — fail-safe.
+    const canonical = row.hash
+      ? await lookupCanonicalByHash(env.FORUM_DB, row.hash)
+      : null;
+    if (canonical) {
+      bytes = canonical.table === "gifs"
+        ? await assembledGifBytes(env.FORUM_DB, canonical.id)
+        : await assembledChunkBytes(env.FORUM_DB, canonical.id, "approved");
+      mime = canonical.mime;
+    }
+  }
+  if (!bytes) return null;
+  // Egress re-verification: the bytes' magic signature must still match the
+  // claimed MIME, and the response carries the defensive header set (sniffed
+  // Content-Type, nosniff, Content-Disposition). Mismatch is fail-safe — the
+  // shared 404, never a best-guess serve.
+  return imageResponse(bytes, mime, "public, max-age=31536000, immutable");
 }
 
 // mod desk for pending attachments: the oldest-first queue, then the
