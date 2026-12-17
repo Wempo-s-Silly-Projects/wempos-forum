@@ -13,7 +13,6 @@
   "src/client/desk/settings.ts",
   "src/client/dm-extras.ts",
   "src/client/drafts.ts",
-  "src/client/embeds/media.ts",
   "src/client/emoji-picker.ts",
   "src/client/emoji-reactions.ts",
   "src/client/fun/saturday-fools.ts",
@@ -28,7 +27,6 @@
   "src/client/notifications.ts",
   "src/client/post-more.ts",
   "src/client/post-timers.ts",
-  "src/client/post-translate.ts",
   "src/client/profile-editor.ts",
   "src/client/quote-card.ts",
   "src/client/render.ts",
@@ -47,8 +45,5 @@
   "src/client/share.ts",
   "src/client/solved.ts",
   "src/client/tags.ts",
-  "src/client/thread-actions.ts",
-  "src/client/thread-outline.ts",
-  "src/client/upload-prep.ts",
-  "src/client/user-card.ts"
+  "src/client/thread-actions.ts"
 ]

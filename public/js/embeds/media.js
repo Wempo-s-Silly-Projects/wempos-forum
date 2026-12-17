@@ -28,6 +28,37 @@
 // segment URL off the forum's own origin.
 import { t } from "../i18n.js";
 import { attachWaveform } from "./waveform.js";
+                                               
+                                                
+
+                               
+                        
+                
+                       
+ 
+
+                                                                                  
+
+                            
+                  
+                        
+                         
+                          
+                         
+ 
+
+                     
+                                             
+                                
+                    
+ 
+
+                     
+                                                                                
+                        
+ 
+
+                                                                                                                  
 
 export const HLS_SRC = "/js/vendor/hls.light.min.mjs";
 export const PLYR_SRC = "/js/vendor/plyr.min.mjs";
@@ -42,7 +73,7 @@ export const HLS_MIME = "application/vnd.apple.mpegurl";
 const VIDEO_CONTROLS = Object.freeze(["play-large", "play", "progress", "current-time", "mute", "volume", "fullscreen"]);
 const AUDIO_CONTROLS = Object.freeze(["play", "progress", "current-time", "mute", "volume"]);
 
-function playerLabels() {
+function playerLabels()                         {
   return {
     play: t("embed.player.play"),
     pause: t("embed.player.pause"),
@@ -56,7 +87,7 @@ function playerLabels() {
   };
 }
 
-export function plyrOptions(kind) {
+export function plyrOptions(kind        ) {
   const isAudio = kind === "audio";
   return {
     iconUrl: PLYR_ICON_URL,
@@ -77,8 +108,8 @@ export function plyrOptions(kind) {
 
 // hls.js fetchSetup: every playlist and segment request is resolved against
 // the forum's origin and refused (thrown) when it lands anywhere else.
-export function sameOriginFetchSetup(origin) {
-  const own = new URL(origin).origin;
+export function sameOriginFetchSetup(origin                           )             {
+  const own = new URL(String(origin)).origin;
   return (context, initParams) => {
     const target = new URL(context.url, own);
     if (target.origin !== own) throw new TypeError(target.origin);
@@ -86,7 +117,7 @@ export function sameOriginFetchSetup(origin) {
   };
 }
 
-export function hlsConfig(origin, FetchLoader) {
+export function hlsConfig(origin                           , FetchLoader         )            {
   return {
     loader: FetchLoader,
     enableWorker: false,
@@ -96,27 +127,38 @@ export function hlsConfig(origin, FetchLoader) {
   };
 }
 
-const element = (document, tag, className, text) => {
+const element =                                        (
+  document          ,
+  tag   ,
+  className         ,
+  text         ,
+)                           => {
   const node = document.createElement(tag);
   if (className) node.className = className;
   if (text !== undefined) node.textContent = text;
   return node;
 };
 
-function showError(document, figure) {
+function showError(document          , figure             )       {
   if (figure.querySelector?.(".embed-error")) return;
   const note = element(document, "p", "embed-error", t("embed.loadFailed"));
   note.setAttribute("role", "status");
   figure.append(note);
 }
 
-function attachHls(document, figure, media, embed, ctx) {
+function attachHls(
+  document          ,
+  figure             ,
+  media                  ,
+  embed           ,
+  ctx              ,
+)       {
   const native = typeof media.canPlayType === "function" ? media.canPlayType(HLS_MIME) : "";
   if (native) {
     media.setAttribute("src", embed.url);
     return;
   }
-  ctx.loader.import(HLS_SRC).then((module) => {
+  (ctx.loader.import(HLS_SRC)                      ).then((module) => {
     const Hls = module.default;
     if (!Hls || typeof Hls.isSupported !== "function" || !Hls.isSupported()) {
       showError(document, figure);
@@ -129,16 +171,16 @@ function attachHls(document, figure, media, embed, ctx) {
   }, () => showError(document, figure));
 }
 
-function skin(media, kind, ctx) {
+function skin(media                  , kind        , ctx              )       {
   ctx.loader.stylesheet(PLYR_CSS);
-  ctx.loader.import(PLYR_SRC).then(({ default: Plyr }) => {
+  (ctx.loader.import(PLYR_SRC)                       ).then(({ default: Plyr }) => {
     if (typeof Plyr === "function") new Plyr(media, plyrOptions(kind));
   }, () => {
     // The native controls are the designed fallback.
   });
 }
 
-export function createMediaPlayer(document, embed, ctx) {
+export function createMediaPlayer(document          , embed           , ctx              )              {
   const isAudio = embed.kind === "audio";
   const figure = element(document, "figure", `embed embed-media embed-${embed.kind}`);
   const media = element(document, isAudio ? "audio" : "video", "embed-media-element");
