@@ -18,28 +18,28 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Published pages (Discourse-parity A27, module page-publishing):
 // api/published-pages.ts and the /pub/<slug> page in public/js/published-pages.js.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makeEnv } from "./helpers/d1.ts";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedBan, seedPost, seedUser } from "./helpers/seed.ts";
 import { decodePage, parseSlug } from "../api/published-pages.ts";
 
+type Person = Awaited<ReturnType<typeof person>>;
 let counter = 0;
-async function person(env, role = "member") {
+async function person(env: TestEnv, role = "member") {
   counter += 1;
   const id = await seedUser(env.__sqlite, { username: "pp" + role.slice(0, 3) + counter, role });
   return { id, session: forgeSession(env.__sqlite, id) };
 }
 const ROUTE = "/api/published-pages";
-const publish = (env, who, post, slug) => call(env, `${ROUTE}?post=${post}`, { method: "PUT", session: who.session, body: { slug } });
-const unpublish = (env, who, post) => call(env, `${ROUTE}?post=${post}`, { method: "DELETE", session: who.session });
-const page = (env, slug, who = null) => call(env, `${ROUTE}/${slug}`, { session: who?.session });
-const info = async (env, post, who = null) => (await call(env, `${ROUTE}?post=${post}`, { session: who?.session })).json();
-const setting = (env, admin, key, value) =>
+const publish = (env: TestEnv, who: Person, post: number, slug: unknown) => call(env, `${ROUTE}?post=${post}`, { method: "PUT", session: who.session, body: { slug } });
+const unpublish = (env: TestEnv, who: Person, post: number) => call(env, `${ROUTE}?post=${post}`, { method: "DELETE", session: who.session });
+const page = (env: TestEnv, slug: string, who: Person | null = null) => call(env, `${ROUTE}/${slug}`, { session: who?.session ?? null });
+const info = async (env: TestEnv, post: number, who: Person | null = null) => (await call(env, `${ROUTE}?post=${post}`, { session: who?.session ?? null })).json();
+const setting = (env: TestEnv, admin: Person, key: string, value: unknown) =>
   call(env, "/api/admin/settings", { method: "PUT", session: admin.session, body: { key, value } });
 
 async function setup({ on = true } = {}) {
@@ -68,16 +68,16 @@ test("staff publish, guests read the live post at its address", async () => {
   assert.deepEqual(await response.json(), { ok: true, slug: "house-rules" });
   const read = await page(env, "house-rules");
   assert.equal(read.status, 200);
-  const data = (await read.json()).page;
+  const data = ((await read.json()) as { page: { postId: number; slug: string; body: string; title: string; author: { username: string } } }).page;
   assert.equal(data.postId, post);
   assert.equal(data.slug, "house-rules");
   assert.equal(data.body, "our house rules\n\nbe kind, have fun.");
   assert.equal(data.title, "our house rules");
-  assert.equal(data.author.username, env.__sqlite.prepare("SELECT username FROM users WHERE id = ?").get(bob.id).username);
+  assert.equal(data.author.username, env.__sqlite.prepare("SELECT username FROM users WHERE id = ?").get(bob.id)?.username);
   assert.ok(!("by" in data), "who published it isn't sent");
   assert.deepEqual(await info(env, post), { slug: "house-rules", canPublish: false });
   env.__sqlite.prepare("UPDATE posts SET body = ? WHERE id = ?").run("rules v2", post);
-  assert.equal((await (await page(env, "house-rules")).json()).page.body, "rules v2", "always the live post");
+  assert.equal(((await (await page(env, "house-rules")).json()) as { page: { body: string } }).page.body, "rules v2", "always the live post");
 });
 
 test("members can't publish; replies and hidden posts can't get a page", async () => {
@@ -115,7 +115,7 @@ test("addresses: the shape is checked, taken ones refused, moving frees the old 
   assert.equal((await page(env, "house-rules")).status, 404, "the old address is gone");
   assert.equal((await page(env, "rules")).status, 200);
   assert.equal((await publish(env, admin, other, "house-rules")).status, 200, "and free to reuse");
-  assert.equal((await (await page(env, "house-rules")).json()).page.postId, other);
+  assert.equal(((await (await page(env, "house-rules")).json()) as { page: { postId: number } }).page.postId, other);
   assert.equal((await page(env, "%E0%A4%A")).status, 404, "broken encoding");
 });
 
@@ -125,7 +125,7 @@ test("unpublish takes the page down; helpers reject junk", async () => {
   assert.equal((await unpublish(env, ann, post)).status, 403);
   assert.equal((await unpublish(env, admin, post)).status, 200);
   assert.equal((await page(env, "house-rules")).status, 404);
-  assert.equal(env.__sqlite.prepare("SELECT COUNT(*) AS n FROM site_settings WHERE key LIKE 'published_%'").get().n, 0);
+  assert.equal(env.__sqlite.prepare("SELECT COUNT(*) AS n FROM site_settings WHERE key LIKE 'published_%'").get()?.n, 0);
   assert.equal(parseSlug(" ok-slug "), "ok-slug");
   assert.equal(parseSlug(null), null);
   assert.equal(decodePage("{not json"), null);
@@ -133,15 +133,18 @@ test("unpublish takes the page down; helpers reject junk", async () => {
 });
 
 // ---- client: public/js/published-pages.js ----
-import { makeFakeDocument } from "./helpers/fake-dom.ts";
+import { asFake, makeFakeDocument, toDom, type FakeDocument, type FakeNode } from "./helpers/fake-dom.ts";
 import {
   attachPagePublishing, createPublishedPage, isSlug, paintPublishControls, publishedPageApiPath, readPublishedPage, suggestSlug,
 } from "#client/published-pages.js";
+import type { PageRequest } from "#client/published-pages.js";
 
-const pageDoc = (on) => makeFakeDocument({
-  querySelector: (selector) => (selector === 'meta[name="site-modules-on"]' && on ? { getAttribute: () => "page-publishing" } : null),
+const q = (node: FakeNode | null, selector: string) => (node ?? assert.fail("no node for " + selector)).querySelector(selector) ?? assert.fail("missing " + selector);
+const click = (node: FakeNode) => (node.listeners.click?.[0] ?? assert.fail("no click handler"))({ preventDefault() {} });
+const pageDoc = (on: boolean) => makeFakeDocument({
+  querySelector: (selector: string) => (selector === 'meta[name="site-modules-on"]' && on ? { getAttribute: () => "page-publishing" } : null),
 });
-function rootCard(doc, id) {
+function rootCard(doc: FakeDocument, id: number) {
   const node = doc.createElement("article");
   node.dataset.postId = String(id);
   const actions = doc.createElement("div");
@@ -157,7 +160,7 @@ test("client: readPublishedPage, suggestSlug and the path helpers", () => {
   assert.equal(readPublishedPage({ page: { slug: "Bad Slug", postId: 7, body: "" } }), null);
   assert.equal(readPublishedPage({ page: { slug: "fine", postId: -1, body: "" } }), null);
   assert.equal(readPublishedPage(null), null);
-  assert.equal(readPublishedPage({ page: { slug: "fine", postId: 2, body: "b", author: null } }).author, null);
+  assert.equal(readPublishedPage({ page: { slug: "fine", postId: 2, body: "b", author: null } })?.author, null);
   assert.equal(suggestSlug("  Héllo, World! Rules 2027 "), "hello-world-rules-2027");
   assert.equal(suggestSlug("!!"), "");
   assert.equal(suggestSlug("a".repeat(80)).length, 60);
@@ -168,73 +171,73 @@ test("client: readPublishedPage, suggestSlug and the path helpers", () => {
 
 test("client: the reading page has a byline, the rendered body and a discussion link", () => {
   const doc = pageDoc(true);
-  const seen = [];
-  const article = createPublishedPage(doc, { slug: "s-1", postId: 4, title: "t", body: "**hi**", author: "ann", createdAt: "" },
-    (post, _doc, target) => { seen.push(post.body); target.textContent = "rendered"; });
+  const seen: string[] = [];
+  const article = asFake(createPublishedPage(toDom(doc), { slug: "s-1", postId: 4, title: "t", body: "**hi**", author: "ann", createdAt: "" },
+    (post, _doc, target) => { seen.push(post.body); target.textContent = "rendered"; }));
   assert.deepEqual(seen, ["**hi**"]);
-  assert.equal(article.querySelector(".published-page-body").textContent, "rendered");
-  assert.equal(article.querySelector(".published-page-byline").textContent, "publishedPage.byline");
-  assert.equal(article.querySelector(".published-page-discussion").getAttribute("href"), "/posts/4");
-  const anon = createPublishedPage(doc, { slug: "s-1", postId: 4, title: "", body: "", author: null, createdAt: "" }, () => {});
+  assert.equal(article.querySelector(".published-page-body")?.textContent, "rendered");
+  assert.equal(article.querySelector(".published-page-byline")?.textContent, "publishedPage.byline");
+  assert.equal(article.querySelector(".published-page-discussion")?.getAttribute("href"), "/posts/4");
+  const anon = asFake(createPublishedPage(toDom(doc), { slug: "s-1", postId: 4, title: "", body: "", author: null, createdAt: "" }, () => {}));
   assert.equal(anon.querySelector(".published-page-byline"), null);
 });
 
 test("client: staff publish, update and unpublish; bad slugs and failures say so", async () => {
   const doc = pageDoc(true);
   const card = rootCard(doc, 12);
-  const calls = [];
+  const calls: unknown[] = [];
   let fail = false;
-  const request = async (path, init) => {
+  const request: PageRequest = async (path, init) => {
     calls.push([path, init?.method ?? "GET", init?.body]);
     if (fail) throw new Error("409");
     if (!init) return { slug: null, canPublish: true };
-    return init.method === "PUT" ? { slug: init.body.slug } : { ok: true };
+    return init.method === "PUT" ? { slug: (init.body as { slug?: string }).slug } : { ok: true };
   };
-  const box = await attachPagePublishing(card, doc, { request, title: "House Rules" });
+  const box = asFake(await attachPagePublishing(toDom(card), toDom(doc), { request, title: "House Rules" }));
   assert.ok(box);
   assert.deepEqual(calls[0], ["/api/published-pages?post=12", "GET", undefined]);
   assert.equal(box.querySelector(".published-page-link"), null, "no page yet: no link");
-  assert.equal(box.querySelector(".published-page-slug").value, "house-rules");
-  assert.equal(box.querySelector(".published-page-save").textContent, "publishedPage.publish");
-  box.querySelector(".published-page-slug").value = "No Good";
-  box.querySelector(".published-page-save").listeners.click[0]();
-  assert.equal(box.querySelector(".published-page-status").textContent, "publishedPage.badSlug");
+  assert.equal(q(box, ".published-page-slug").value, "house-rules");
+  assert.equal(q(box, ".published-page-save").textContent, "publishedPage.publish");
+  q(box, ".published-page-slug").value = "No Good";
+  click(q(box, ".published-page-save"));
+  assert.equal(q(box, ".published-page-status").textContent, "publishedPage.badSlug");
   assert.equal(calls.length, 1, "a bad slug never reaches the server");
-  box.querySelector(".published-page-slug").value = "rules";
-  box.querySelector(".published-page-save").listeners.click[0]();
+  q(box, ".published-page-slug").value = "rules";
+  click(q(box, ".published-page-save"));
   await tick();
   assert.deepEqual(calls.at(-1), ["/api/published-pages?post=12", "PUT", { slug: "rules" }]);
   const after = card.querySelector(".published-page-controls");
   assert.notEqual(after, box, "repainted");
   assert.equal(card.querySelectorAll(".published-page-controls").length, 1);
-  assert.equal(after.querySelector(".published-page-link").getAttribute("href"), "/pub/rules");
-  assert.equal(after.querySelector(".published-page-save").textContent, "publishedPage.update");
-  assert.equal(after.querySelector(".published-page-status").textContent, "publishedPage.saved");
+  assert.equal(q(after, ".published-page-link").getAttribute("href"), "/pub/rules");
+  assert.equal(q(after, ".published-page-save").textContent, "publishedPage.update");
+  assert.equal(q(after, ".published-page-status").textContent, "publishedPage.saved");
   fail = true;
-  after.querySelector(".published-page-remove").listeners.click[0]();
+  click(q(after, ".published-page-remove"));
   await tick();
-  assert.equal(after.querySelector(".published-page-status").textContent, "publishedPage.failed");
-  assert.equal(after.querySelector(".published-page-remove").disabled, false);
+  assert.equal(q(after, ".published-page-status").textContent, "publishedPage.failed");
+  assert.equal(q(after, ".published-page-remove").disabled, false);
   fail = false;
-  after.querySelector(".published-page-remove").listeners.click[0]();
+  click(q(after, ".published-page-remove"));
   await tick();
   assert.deepEqual(calls.at(-1), ["/api/published-pages?post=12", "DELETE", undefined]);
   const gone = card.querySelector(".published-page-controls");
-  assert.equal(gone.querySelector(".published-page-link"), null);
-  assert.equal(gone.querySelector(".published-page-status").textContent, "publishedPage.removed");
+  assert.equal((gone ?? assert.fail("gone")).querySelector(".published-page-link"), null);
+  assert.equal(q(gone, ".published-page-status").textContent, "publishedPage.removed");
 });
 
 test("client: members see only the link; nothing to show means nothing painted; off means no read", async () => {
   const doc = pageDoc(true);
   const member = rootCard(doc, 3);
-  const box = await attachPagePublishing(member, doc, { request: async () => ({ slug: "faq", canPublish: false }) });
-  assert.equal(box.querySelector(".published-page-link").getAttribute("href"), "/pub/faq");
+  const box = await attachPagePublishing(toDom(member), toDom(doc), { request: async () => ({ slug: "faq", canPublish: false }) });
+  assert.equal(q(box, ".published-page-link").getAttribute("href"), "/pub/faq");
   assert.equal(box.querySelectorAll("button").length, 0);
   assert.equal(box.querySelector("input"), null);
-  assert.equal(await attachPagePublishing(rootCard(doc, 3), doc, { request: async () => ({ slug: "BAD", canPublish: false }) }), null);
-  assert.equal(paintPublishControls(rootCard(doc, 3), doc, { slug: null, canPublish: false }), null);
+  assert.equal(await attachPagePublishing(toDom(rootCard(doc, 3)), toDom(doc), { request: async () => ({ slug: "BAD", canPublish: false }) }), null);
+  assert.equal(paintPublishControls(toDom(rootCard(doc, 3)), toDom(doc), { slug: null, canPublish: false }), null);
   let reads = 0;
   const off = pageDoc(false);
-  assert.equal(await attachPagePublishing(rootCard(off, 3), off, { request: async () => { reads += 1; return {}; } }), null);
+  assert.equal(await attachPagePublishing(toDom(rootCard(off, 3)), toDom(off), { request: async () => { reads += 1; return {}; } }), null);
   assert.equal(reads, 0);
 });
