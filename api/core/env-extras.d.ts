@@ -39,6 +39,8 @@ interface ForumEnvExtras {
   readonly OG_IMAGE_URL?: string | undefined;
   readonly SOURCE_URL?: string | undefined;
   readonly COMMIT_SHA?: string | undefined;
+  // Test-only hook: tests swap the link preview's network fetch for a fake.
+  readonly LINK_PREVIEW_FETCH?: typeof fetch | undefined;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- declaration merge

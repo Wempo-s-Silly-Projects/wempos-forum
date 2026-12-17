@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Download my data (v4.23): GET /api/me/export hands the signed-in member a
 // JSON file of what THEY wrote and set here — nothing more. Every query is
 // keyed on the caller's own id and selects an explicit column list (never
@@ -57,7 +56,11 @@ import { readSignupConsentRecord } from "./core/signup-consent.ts";
 const EXPORT_FORMAT = "wempos-forum-export";
 const EXPORT_FORMAT_VERSION = 1;
 
-const isoOrNull = (seconds) =>
+type Row = Readonly<Record<string, unknown>>;
+type SectionResult = { rows: Row[]; truncated: boolean };
+type SectionReader = (db: D1Database, id: unknown, cap: number) => Promise<SectionResult>;
+
+const isoOrNull = (seconds: unknown): string | null =>
   seconds === null || seconds === undefined ? null : new Date(Number(seconds) * 1000).toISOString();
 
 const PROFILE_COLUMNS = [
@@ -66,17 +69,18 @@ const PROFILE_COLUMNS = [
   "created_at", "totp_enabled", ...SOCIAL_PLATFORMS.map((platform) => platform.column),
 ].join(", ");
 
-async function rowsCapped(db, sql, binds, cap) {
+async function rowsCapped(db: D1Database, sql: string, binds: readonly unknown[], cap: number): Promise<SectionResult> {
   const rows = (await db.prepare(sql + " LIMIT ?").bind(...binds, cap + 1).all()).results || [];
   return { rows: rows.slice(0, cap), truncated: rows.length > cap };
 }
 
-async function readProfile(db, userId) {
+async function readProfile(db: D1Database, userId: unknown) {
   const row = await db.prepare(`SELECT ${PROFILE_COLUMNS} FROM users WHERE id = ? LIMIT 1`).bind(userId).first();
   const presence = await db.prepare("SELECT invisible FROM presence WHERE user_id = ? LIMIT 1").bind(userId).first();
   // v5.20.0: the 2FA algorithm name only (never the secret); no row = SHA1.
   const totpAlgorithm = await db.prepare("SELECT algorithm FROM totp_algorithms WHERE user_id = ? LIMIT 1")
     .bind(userId).first();
+  if (!row) throw new Error("export: the member's own row is missing");
   const twoFactorEnabled = Boolean(Number(row.totp_enabled));
   const profile = {
     id: Number(row.id),
@@ -107,7 +111,7 @@ async function readProfile(db, userId) {
   return { profile, settings };
 }
 
-const SECTION_READERS = {
+const SECTION_READERS: Readonly<Record<string, SectionReader>> = {
   posts: (db, id, cap) => rowsCapped(db,
     "SELECT id, parent_id, board, body, visibility, created_at, edited_at FROM posts " +
     "WHERE author_id = ? ORDER BY id DESC", [id], cap),
@@ -150,7 +154,7 @@ const SECTION_READERS = {
 };
 
 // Both DM stores, caller-authored rows only, merged newest first under one cap.
-async function readAuthoredMessages(db, id, cap) {
+async function readAuthoredMessages(db: D1Database, id: unknown, cap: number): Promise<SectionResult> {
   const direct = await rowsCapped(db,
     "SELECT m.id, m.body, m.created_at, u.username AS with_username FROM dm_messages m " +
     "JOIN dm_threads t ON t.id = m.thread_id " +
@@ -159,9 +163,9 @@ async function readAuthoredMessages(db, id, cap) {
   const group = await rowsCapped(db,
     "SELECT m.id, m.body, m.created_at, g.name AS group_name FROM dm_group_messages m " +
     "LEFT JOIN dm_groups g ON g.id = m.group_id WHERE m.user_id = ? ORDER BY m.id DESC", [id], cap);
-  const merged = [
-    ...direct.rows.map((row) => ({ ...row, kind: "direct" })),
-    ...group.rows.map((row) => ({ ...row, kind: "group" })),
+  const merged: Row[] = [
+    ...direct.rows.map((row): Row => ({ ...row, kind: "direct" })),
+    ...group.rows.map((row): Row => ({ ...row, kind: "group" })),
   ].sort((a, b) => Number(b.created_at) - Number(a.created_at));
   return {
     rows: merged.slice(0, cap),
@@ -169,7 +173,7 @@ async function readAuthoredMessages(db, id, cap) {
   };
 }
 
-const SECTION_SHAPERS = {
+const SECTION_SHAPERS: Readonly<Record<string, (row: Row) => unknown>> = {
   posts: (row) => ({
     id: Number(row.id),
     parentId: row.parent_id === null ? null : Number(row.parent_id),
@@ -204,14 +208,17 @@ const SECTION_SHAPERS = {
   }),
 };
 
-export async function buildExport(env, userId) {
+export async function buildExport(env: Env, userId: number) {
   const db = env.FORUM_DB;
   const { profile, settings } = await readProfile(db, userId);
-  const sections = {};
-  const truncated = {};
+  const sections: Record<string, unknown> = {};
+  const truncated: Record<string, boolean> = {};
   for (const [name, cap] of Object.entries(EXPORT_SECTION_CAPS)) {
-    const result = await SECTION_READERS[name](db, userId, cap);
-    sections[name] = result.rows.map(SECTION_SHAPERS[name]);
+    const reader = SECTION_READERS[name];
+    const shaper = SECTION_SHAPERS[name];
+    if (!reader || !shaper) throw new Error("export section " + name + " has no reader or shaper");
+    const result = await reader(db, userId, cap);
+    sections[name] = result.rows.map(shaper);
     truncated[name] = result.truncated;
   }
   return {

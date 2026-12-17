@@ -334,3 +334,8 @@ test("GET /api/link-preview: other methods are 405", async () => {
   const response = await call(env, "/api/link-preview?url=x", { method: "POST", session, body: {} });
   assert.equal(response.status, 405);
 });
+
+test("parseOpenGraph: only real entity names decode (no inherited object keys)", () => {
+  const parsed = parseOpenGraph("<title>a &constructor; b &toString; c &amp; d</title>");
+  assert.equal(parsed.title, "a &constructor; b &toString; c & d");
+});
