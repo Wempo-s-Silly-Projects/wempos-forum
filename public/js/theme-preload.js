@@ -39,6 +39,9 @@ try {
 if (storedTextSize === "large" || storedTextSize === "larger") {
   document.documentElement.dataset.textSize = storedTextSize;
 }
+// An explicit "default" beats the site's default_text_size (G15), which the
+// worker stamped on <html> for devices that never chose.
+if (storedTextSize === "default") delete document.documentElement.dataset.textSize;
 // Reading comfort + high contrast (wave 5.27): painted here, before first
 // paint, like the text size. Normal spacing and links-as-styled need no
 // attribute; data-contrast always records the mode (default Auto).

@@ -170,6 +170,20 @@ export const SETTINGS = Object.freeze([
     key: "default_hide_presence", category: "users", type: SETTING_TYPES.BOOL, default: false,
     labelKey: "siteSettings.label.defaultHidePresence", descriptionKey: "siteSettings.desc.defaultHidePresence",
   }),
+  // Discourse default_hide_profile / default_text_size (G15): defaults for
+  // members who haven't chosen. default_hide_profile writes a new member's
+  // hide_profile row at sign-up (only matters while allow_users_to_hide_profile
+  // is on); default_text_size is stamped on <html> by the worker for devices
+  // with no saved text size (public/js/text-size.js). Discourse's names and
+  // defaults; its smallest/smaller sizes don't exist here.
+  setting({
+    key: "default_hide_profile", category: "users", type: SETTING_TYPES.BOOL, default: false,
+    labelKey: "siteSettings.label.defaultHideProfile", descriptionKey: "siteSettings.desc.defaultHideProfile",
+  }),
+  setting({
+    key: "default_text_size", category: "users", type: SETTING_TYPES.ENUM, choices: Object.freeze(["normal", "larger", "largest"]),
+    default: "normal", labelKey: "siteSettings.label.defaultTextSize", descriptionKey: "siteSettings.desc.defaultTextSize", public: true,
+  }),
   // Discourse password rules (E5): only ever stricter than the built-in
   // 12-128 characters. Public so the sign-up form can show the rule.
   // Discourse min/max_username_length and reserved_usernames (D10): sign-up
