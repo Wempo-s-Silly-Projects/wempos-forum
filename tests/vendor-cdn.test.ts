@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Vendor libraries on jsDelivr (owner decision 2026-12-13): every file is
 // pinned to an exact version with a sha384 SRI hash, the import map in
 // index.html is exactly the one vendor-cdn.js builds, the CSP admits that
@@ -38,10 +37,11 @@ import {
 import { api } from "#client/api.js";
 import { IMPORT_MAP_PATTERN, importMapHash, importMapText } from "../scripts/vendor-importmap.ts";
 import { parseSpec } from "../scripts/vendor-fetch.ts";
+import { setGlobal } from "./helpers/globals.ts";
 
 const ROOT = new URL("../", import.meta.url);
-const read = (path) => readFileSync(new URL(path, ROOT), "utf8");
-const sri = (bytes) => "sha384-" + createHash("sha384").update(bytes).digest("base64");
+const read = (path: string) => readFileSync(new URL(path, ROOT), "utf8");
+const sri = (bytes: string | Uint8Array) => "sha384-" + createHash("sha384").update(bytes).digest("base64");
 
 test("every pin names an exact package version, a file and a sha384 hash", () => {
   assert.ok(VENDOR_PINS.length > 0);
@@ -99,7 +99,7 @@ test("the import map remaps each pinned module and lists its integrity", () => {
     assert.equal(imports["/js/vendor/" + path], VENDOR_CDN_BASE + spec);
     assert.equal(integrity[VENDOR_CDN_BASE + spec], hash);
   }
-  for (const [, spec, , , specifier] of bare) assert.equal(imports[specifier], VENDOR_CDN_BASE + spec);
+  for (const [, spec, , , specifier] of bare) assert.equal(imports[specifier ?? ""], VENDOR_CDN_BASE + spec);
 });
 
 test("a bare-specifier row maps its own package name to that package's file, once", () => {
@@ -127,13 +127,13 @@ test("the import graph of every bare-mapped package is fully pinned", () => {
   const queue = [...roots];
   const visited = new Set();
   while (queue.length) {
-    const url = queue.shift();
+    const url = queue.shift() ?? assert.fail("empty queue");
     if (visited.has(url)) continue;
     visited.add(url);
     assert.ok(integrity[url], url + " has an integrity entry");
-    const source = readFileSync(new URL("public/js/vendor/" + bySpec.get(url), ROOT), "utf8");
+    const source = readFileSync(new URL("public/js/vendor/" + (bySpec.get(url) ?? assert.fail("unpinned " + url)), ROOT), "utf8");
     for (const [, a, b] of source.matchAll(/(?:import|export)\s*(?:[^'"]*?from\s*)?["']([^"']+)["']|import\(\s*["']([^"']+)["']\s*\)/g)) {
-      const specifier = a ?? b;
+      const specifier = a ?? b ?? assert.fail("no specifier");
       const target = specifier.startsWith(".") ? new URL(specifier, url).href : imports[specifier];
       assert.ok(target && bySpec.has(target), `${url} imports ${specifier}, which is pinned`);
       queue.push(target);
@@ -145,8 +145,8 @@ test("the import graph of every bare-mapped package is fully pinned", () => {
 test("CSP: script-src admits the import map by its exact hash and jsDelivr only by its /npm/ path", () => {
   assert.equal(constants.VENDOR_IMPORT_MAP_HASH, importMapHash(importMapText()));
   assert.equal(constants.VENDOR_CDN_SOURCE, VENDOR_CDN_BASE);
-  const csp = forumDocumentSecurityHeaders(new Headers()).get("Content-Security-Policy");
-  const directive = (name) => (csp.match(new RegExp(`(?:^|; )${name} ([^;]+)`)) ?? [])[1]?.split(/\s+/) ?? [];
+  const csp = forumDocumentSecurityHeaders(new Headers()).get("Content-Security-Policy") ?? assert.fail("no CSP");
+  const directive = (name: string) => (csp.match(new RegExp(`(?:^|; )${name} ([^;]+)`)) ?? [])[1]?.split(/\s+/) ?? [];
   assert.deepEqual(directive("script-src"), ["'self'", `'${constants.VENDOR_IMPORT_MAP_HASH}'`, VENDOR_CDN_BASE]);
   assert.ok(directive("style-src").includes(VENDOR_CDN_BASE));
   assert.deepEqual(directive("font-src"), ["'self'", VENDOR_CDN_BASE]);
@@ -156,22 +156,22 @@ test("CSP: script-src admits the import map by its exact hash and jsDelivr only 
 
 test("the modulepreload hint for a vendor module is the pinned URL with its SRI hash", () => {
   const html = read("public/index.html");
-  const pin = vendorPin("/js/vendor/minidenticons.js");
+  const pin = vendorPin("/js/vendor/minidenticons.js") ?? assert.fail("minidenticons is not pinned");
   assert.ok(html.includes(`<link rel="modulepreload" href="${pin.url}" integrity="${pin.integrity}" crossorigin="anonymous">`));
   assert.doesNotMatch(html, /href="\/js\/vendor\//);
 });
 
-const clientFiles = (dir = new URL("public/js/", ROOT).pathname) => readdirSync(dir, { recursive: true })
+const clientFiles = (dir = new URL("public/js/", ROOT).pathname) => readdirSync(dir, { recursive: true, encoding: "utf8" })
   .filter((name) => /\.m?js$/.test(name) && !name.startsWith("vendor/") && !name.startsWith("vendor\\"))
   .map((name) => join(dir, name));
 
 test("client code names jsDelivr only through vendor-cdn.js, and every /js/vendor/ file it names is pinned or self-hosted", () => {
-  const named = new Set();
+  const named = new Set<string>();
   for (const file of clientFiles()) {
     const source = readFileSync(file, "utf8");
     if (file.endsWith("vendor-cdn.js")) continue;
     assert.ok(!source.includes("cdn.jsdelivr.net"), file);
-    for (const [, path] of source.matchAll(/["'`](?:\.\/|\.\.\/|\/js\/)vendor\/([\w@./-]+\.(?:m?js|css|svg|json))["'`]/g)) named.add(path);
+    for (const [, path = ""] of source.matchAll(/["'`](?:\.\/|\.\.\/|\/js\/)vendor\/([\w@./-]+\.(?:m?js|css|svg|json))["'`]/g)) named.add(path);
   }
   assert.ok(named.size > 40, "the scan finds the vendor references");
   for (const path of named) {
@@ -181,38 +181,39 @@ test("client code names jsDelivr only through vendor-cdn.js, and every /js/vendo
 
 test("pinVendorElement: pinned files get the CDN URL, SRI and an anonymous CORS fetch; self-hosted ones stay put", () => {
   const element = () => {
-    const attributes = new Map();
-    return { attributes, setAttribute: (name, value) => attributes.set(name, value) };
+    const attributes = new Map<string, string>();
+    return { attributes, setAttribute: (name: string, value: string) => attributes.set(name, value) };
   };
-  const script = pinVendorElement(element(), "src", "/js/vendor/nprogress.js");
+  const fakeElement = () => element() as ReturnType<typeof element> & Parameters<typeof pinVendorElement>[0];
+  const script = pinVendorElement(fakeElement(), "src", "/js/vendor/nprogress.js");
   assert.equal(script.attributes.get("src"), vendorUrl("/js/vendor/nprogress.js"));
-  assert.match(script.attributes.get("src"), /^https:\/\/cdn\.jsdelivr\.net\/npm\/nprogress@0\.2\.0\//);
-  assert.equal(script.attributes.get("integrity"), vendorPin("./vendor/nprogress.js").integrity);
+  assert.match(script.attributes.get("src") ?? "", /^https:\/\/cdn\.jsdelivr\.net\/npm\/nprogress@0\.2\.0\//);
+  assert.equal(script.attributes.get("integrity"), vendorPin("./vendor/nprogress.js")?.integrity);
   assert.equal(script.attributes.get("crossorigin"), "anonymous");
-  const prism = pinVendorElement(element(), "src", "/js/vendor/prism.js");
+  const prism = pinVendorElement(fakeElement(), "src", "/js/vendor/prism.js");
   assert.deepEqual([...prism.attributes], [["src", "/js/vendor/prism.js"]]);
 });
 
 test("api() fetches a pinned vendor file from its pinned copy with SRI and no credentials; forum calls are unchanged", async () => {
-  const calls = [];
+  const calls: [unknown, RequestInit | undefined][] = [];
   const original = globalThis.fetch;
-  globalThis.fetch = async (url, options) => {
+  setGlobal("fetch", async (url: unknown, options?: RequestInit) => {
     calls.push([url, options]);
     return new Response("[]", { status: 200, headers: { "Content-Type": "application/json" } });
-  };
+  });
   try {
     await api("/js/vendor/franc-min/data.js");
     await api("/api/ping");
   } finally {
-    globalThis.fetch = original;
+    setGlobal("fetch", original);
   }
-  const pin = vendorPin("/js/vendor/franc-min/data.js");
-  assert.equal(calls[0][0], pin.url);
-  assert.equal(calls[0][1].integrity, pin.integrity);
-  assert.equal(calls[0][1].credentials, "omit");
-  assert.equal(calls[1][0], "/api/ping");
-  assert.equal(calls[1][1].credentials, "same-origin");
-  assert.equal("integrity" in calls[1][1], false);
+  const pin = vendorPin("/js/vendor/franc-min/data.js") ?? assert.fail("franc-min is not pinned");
+  assert.equal(calls[0]?.[0], pin.url);
+  assert.equal(calls[0]?.[1]?.integrity, pin.integrity);
+  assert.equal((calls[0]?.[1] as Record<string, unknown> | undefined)?.credentials, "omit");
+  assert.equal(calls[1]?.[0], "/api/ping");
+  assert.equal((calls[1]?.[1] as Record<string, unknown> | undefined)?.credentials, "same-origin");
+  assert.equal("integrity" in (calls[1]?.[1] ?? assert.fail("no second call")), false);
 });
 
 test("the three formerly unpinned CDN loads are pinned now", () => {

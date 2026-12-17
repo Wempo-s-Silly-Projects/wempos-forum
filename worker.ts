@@ -19,6 +19,7 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 import { HttpError, json, secureResponse, securityHeaders, unconditional } from "./api/core/http.ts";
+import { sealLegacyTotpSecrets } from "./api/core/totp-secret-box.ts";
 import { STATIC_HTML_PAGES } from "./constants.ts";
 import { dispatch, errorReply } from "./api/core/http-base.ts";
 import { codedErrorReply } from "./api/core/error-codes.ts";
@@ -108,6 +109,7 @@ import { handleServerDraftRoutes } from "./api/server-drafts.ts";
 import { handlePostAssignRoutes } from "./api/post-assign.ts";
 import { handleSiteTextRoutes } from "./api/site-texts.ts";
 import { handleUserFieldRoutes } from "./api/user-fields.ts";
+import { handleSidebarLinkRoutes } from "./api/sidebar-links.ts";
 import { handleWatchedWordRoutes } from "./api/watched-words.ts";
 import { handleComposerMessageRoutes } from "./api/composer-messages.ts";
 import { handleUnlistRoutes } from "./api/unlist.ts";
@@ -158,7 +160,7 @@ function notFound(request: Request, env: Env, url: URL, path: string): never {
   throw new HttpError(404, "not found");
 }
 
-const API_HANDLERS = [handleAuthRoutes, handlePostRoutes, handleProfileRoutes, handleModerationRoutes, handleNotificationsRoutes, handleSubscriptionsRoutes, handleThreadMuteRoutes, handlePollRoutes, handleBookmarkRoutes, handleAttachmentRoutes, handleGifRoutes, handleLeaderboardRoutes, handleRulesRoutes, handleAppealRoutes, handleWallRoutes, handleModLogRoutes, handleBlockRoutes, handleTotpRoutes, handleAccountSecurityRoutes, handleAccountsRoutes, handleAccountsV2Routes, handleFilterAdminRoutes, handleRelayRoutes, handleChatLinkRoutes, handleChatRoutes, handleDmGroupRoutes, handleConversationSearchRoutes, handleDmImageRoutes, handleTraditionRoutes, handleExportRoutes, handleAutoModRoutes, handleCaseRoutes, handleDmReportRoutes, handleBrandingRoutes, handleSaturdayFoolsRoutes, handleAnalyticsRoutes, handleVitalsRoutes, handleClientErrorRoutes, handleMaintenanceRoutes, handleInviteRoutes, handleBookmarkFolderRoutes, handleFollowRoutes, handleAdminToolRoutes, handleDmReactionRoutes, handleTagRoutes, handleThreadLockRoutes, handlePasskeyRoutes, handleLinkPreviewRoutes, handleModuleRoutes, handleSiteSettingsRoutes, handleFullSearchRoutes, handlePostTranslationRoutes, handleBannerRoutes, handleWelcomeRoutes, handleUnlistRoutes, handlePinOptionsRoutes, handleFeaturedLinkRoutes, handleSuggestedTopicsRoutes, handleInviteCodeRoutes, handleExperimentRoutes, handleAboutRoutes, handlePermalinkRoutes, handleComposerMessageRoutes, handleScreenedUrlRoutes, handlePostNoticeRoutes, handleDsaReportRoutes, handleCannedReplyRoutes, handleBoardTemplateRoutes, handlePostTimerRoutes, handlePostReactionRoutes, handleUserCardRoutes, handleSolvedRoutes, handleUserSummaryRoutes, handleUserDirectoryRoutes, handleWikiPostRoutes, handleBookmarkReminderRoutes, handlePostVoteRoutes, handlePublishedPageRoutes, handleMemberApprovalRoutes, handlePostApprovalRoutes, handleServerDraftRoutes, handlePostAssignRoutes, handleSiteTextRoutes, handleWatchedWordRoutes, handleUserFieldRoutes, handlePolicyRoutes, handleBoardWatchRoutes];
+const API_HANDLERS = [handleAuthRoutes, handlePostRoutes, handleProfileRoutes, handleModerationRoutes, handleNotificationsRoutes, handleSubscriptionsRoutes, handleThreadMuteRoutes, handlePollRoutes, handleBookmarkRoutes, handleAttachmentRoutes, handleGifRoutes, handleLeaderboardRoutes, handleRulesRoutes, handleAppealRoutes, handleWallRoutes, handleModLogRoutes, handleBlockRoutes, handleTotpRoutes, handleAccountSecurityRoutes, handleAccountsRoutes, handleAccountsV2Routes, handleFilterAdminRoutes, handleRelayRoutes, handleChatLinkRoutes, handleChatRoutes, handleDmGroupRoutes, handleConversationSearchRoutes, handleDmImageRoutes, handleTraditionRoutes, handleExportRoutes, handleAutoModRoutes, handleCaseRoutes, handleDmReportRoutes, handleBrandingRoutes, handleSaturdayFoolsRoutes, handleAnalyticsRoutes, handleVitalsRoutes, handleClientErrorRoutes, handleMaintenanceRoutes, handleInviteRoutes, handleBookmarkFolderRoutes, handleFollowRoutes, handleAdminToolRoutes, handleDmReactionRoutes, handleTagRoutes, handleThreadLockRoutes, handlePasskeyRoutes, handleLinkPreviewRoutes, handleModuleRoutes, handleSiteSettingsRoutes, handleFullSearchRoutes, handlePostTranslationRoutes, handleBannerRoutes, handleWelcomeRoutes, handleUnlistRoutes, handlePinOptionsRoutes, handleFeaturedLinkRoutes, handleSuggestedTopicsRoutes, handleInviteCodeRoutes, handleExperimentRoutes, handleAboutRoutes, handlePermalinkRoutes, handleComposerMessageRoutes, handleScreenedUrlRoutes, handlePostNoticeRoutes, handleDsaReportRoutes, handleCannedReplyRoutes, handleBoardTemplateRoutes, handlePostTimerRoutes, handlePostReactionRoutes, handleUserCardRoutes, handleSolvedRoutes, handleUserSummaryRoutes, handleUserDirectoryRoutes, handleWikiPostRoutes, handleBookmarkReminderRoutes, handlePostVoteRoutes, handlePublishedPageRoutes, handleMemberApprovalRoutes, handlePostApprovalRoutes, handleServerDraftRoutes, handlePostAssignRoutes, handleSiteTextRoutes, handleWatchedWordRoutes, handleUserFieldRoutes, handlePolicyRoutes, handleBoardWatchRoutes, handleSidebarLinkRoutes];
 const answerApiRoute = dispatch(API_HANDLERS, notFound);
 
 interface ShellBranding { readonly name: string; readonly tagline: string; readonly footer: string }
@@ -429,6 +431,13 @@ export default {
         await pruneClientErrors(env);
       } catch (error) {
         console.error("scheduled client-error retention cleanup failed:", error);
+      }
+      // 2FA secrets at rest: seal any legacy plain seed nobody used since.
+      try {
+        const totp = await sealLegacyTotpSecrets(env);
+        if (totp.sealed) console.info("sealed legacy 2FA secrets", totp);
+      } catch (error) {
+        console.error("2FA secret sealing sweep failed:", error instanceof Error ? error.name : "unknown");
       }
     }
     try {

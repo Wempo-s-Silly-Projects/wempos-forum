@@ -36,6 +36,7 @@ import { call, forgeSession, now, seedUser, sha256 } from "./helpers/seed.ts";
 import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
 import { totpAt } from "../api/core/totp.ts";
 import { issueTotpChallenge } from "../api/twofa.ts";
+import { openTotpSecret } from "../api/core/totp-secret-box.ts";
 import { createPronouns } from "#client/profile-extras.js";
 import { paintSourceLink } from "#client/source-link.js";
 
@@ -147,7 +148,8 @@ test("pin: a setup racing a completed confirm cannot rewrite the live algorithm"
   await post(env, "/api/me/totp/setup", alice.session, { currentPassword: PASSWORD, algorithm: "SHA1" });
   restore();
   assert.equal(Number(userRow(env, alice.id).totp_enabled), 1);
-  assert.equal(userRow(env, alice.id).totp_secret, first.secret);
+  // Stored sealed (2FA secrets at rest); the box must hold the FIRST setup's seed.
+  assert.equal(await openTotpSecret(env, alice.id, userRow(env, alice.id).totp_secret), first.secret);
   assert.equal(algorithmOf(env, alice.id), "SHA256");
   // The live enrollment still signs in with its own algorithm, and only it.
   assert.equal((await loginStep(env, alice.id, await totpAt(first.secret, now(), 6, "SHA1"))).status, 401);

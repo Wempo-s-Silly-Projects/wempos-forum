@@ -73,6 +73,7 @@ import { createAppearanceReset } from "../appearance-reset.js";
 import { createDataExportPanel, downloadMyData } from "../data-export.js";
 import { renderHideProfileSettings } from "../hide-profile.js";
 import { renderAboutMeSettings } from "../user-fields.js";
+import { renderMyLinksSettings } from "../sidebar-links.js";
 import { addSectionAnchors, createSettingsFilter } from "../settings-tools.js";
 import { renderModerationHistory } from "../mod-notices.js";
 import {
@@ -327,6 +328,8 @@ function renderAccountSettings(
   renderHideProfileSettings(account);
   // About me (D7, module user-fields): lands on the profile tab by its heading.
   renderAboutMeSettings(account).catch(() => {});
+  // My links (custom menu links, G4): lands on the appearance tab by its heading.
+  renderMyLinksSettings(account).catch(() => {});
   // Moderation v4: the member's own cases, with appeals (mod-notices.js).
   renderModerationHistory(account);
   // Download my data (v4.23): explicit button; nothing is fetched until the

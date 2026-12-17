@@ -48,6 +48,7 @@ import { nowSeconds, sha256Hex } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
 import { verifyPassword } from "./core/passwords.ts";
 import { codeAnswer, verifyCodeAnswer } from "./twofa.ts";
+import { revealTotpSecret } from "./core/totp-secret-box.ts";
 import { assertMaintenanceLoginAllowed } from "./core/maintenance-state.ts";
 import { publicUser, userByUsernameKey } from "./core/shapers.ts";
 import { siteName } from "./branding.ts";
@@ -165,7 +166,8 @@ async function registrationOptions(request: Request, env: Env, url: URL) {
     if (!code) {
       throw new HttpError(400, "type the 6-digit code from your authenticator app, or a backup code.");
     }
-    if (!(await verifyCodeAnswer(db, session.user.id, row.totp_secret, code, row.algorithm))) {
+    const liveSecret = (await revealTotpSecret(env, session.user.id, "totp_secret", row.totp_secret)).secret;
+    if (!(await verifyCodeAnswer(db, session.user.id, liveSecret, code, row.algorithm))) {
       throw new HttpError(401, "that code isn't right, so nothing was changed.");
     }
   }

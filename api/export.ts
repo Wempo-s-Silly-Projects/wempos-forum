@@ -158,6 +158,7 @@ const SECTION_READERS: Readonly<Record<string, SectionReader>> = {
   aboutMe: readAboutMe,
   policies: readPolicies,
   boardWatches: readBoardWatches,
+  menuLinks: readMenuLinks,
 };
 
 // A database that hasn't had 0114 yet (production before the migration) has
@@ -203,6 +204,16 @@ async function readBoardWatches(db: D1Database, id: unknown, cap: number): Promi
     return await rowsCapped(db, "SELECT board, level, updated_at FROM board_watches WHERE user_id = ? ORDER BY board", [id], cap);
   } catch (error) {
     if (/no such table: board_watches/.test(String((error as Error)?.message ?? error))) return { rows: [], truncated: false };
+    throw error;
+  }
+}
+
+// Your own custom menu links (G4, 0120); community links aren't yours.
+async function readMenuLinks(db: D1Database, id: unknown, cap: number): Promise<SectionResult> {
+  try {
+    return await rowsCapped(db, "SELECT label, href, created_at FROM sidebar_links WHERE user_id = ? ORDER BY position, id", [id], cap);
+  } catch (error) {
+    if (/no such table: sidebar_links/.test(String((error as Error)?.message ?? error))) return { rows: [], truncated: false };
     throw error;
   }
 }
@@ -263,6 +274,7 @@ const SECTION_SHAPERS: Readonly<Record<string, (row: Row) => unknown>> = {
   drafts: (row) => ({ key: row.draft_key, body: row.body, savedAt: isoOrNull(row.updated_at) }),
   aboutMe: (row) => ({ field: row.label, value: row.value, updatedAt: isoOrNull(row.updated_at) }),
   boardWatches: (row) => ({ board: row.board, level: row.level, updatedAt: isoOrNull(row.updated_at) }),
+  menuLinks: (row) => ({ label: row.label, href: row.href, createdAt: isoOrNull(row.created_at) }),
   policies: (row) => ({ postId: Number(row.post_id), version: Number(row.version), acceptedAt: isoOrNull(row.accepted_at) }),
 };
 

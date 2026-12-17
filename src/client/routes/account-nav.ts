@@ -50,6 +50,8 @@ import type { NavItem, NavRole } from "../nav-items.ts";
 // to the Accounts sign-out land so the Accounts session clears too.
 import { FORUM_SIGN_IN_PATH } from "../sso.ts";
 import { deskHref } from "../admin-host.ts";
+// Custom menu links (G4, module custom-sidebar-sections): extra groups in Browse / More.
+import { createMenuLinkGroups, ensureMenuLinks, menuLinksVersion } from "../sidebar-links.ts";
 
 const MENU_GROUP_LABEL_KEYS = Object.freeze({
   browse: "nav.browse", account: "nav.account", language: "language.label",
@@ -219,7 +221,10 @@ function renderHeader(role: NavRole, user: NavUser | null, unreadNotifications: 
     kind: "browse",
     label: t("nav.browse"),
     toggleClass: "button button-secondary",
-    content: items.filter((entry) => entry.header === "browse").map((entry) => createMenuEntry(entry, user)),
+    content: [
+      ...items.filter((entry) => entry.header === "browse").map((entry) => createMenuEntry(entry, user)),
+      ...createMenuLinkGroups(document, "header"),
+    ],
   });
   const direct = items
     .filter((entry) => entry.header === "direct")
@@ -269,6 +274,7 @@ function renderMobileBar(role: NavRole, user: NavUser | null): void {
   ];
   const groups = sections.filter(([, entries]) => entries.length)
     .map(([name, entries]) => createMenuGroup(name, "mobile", entries, user));
+  groups.push(...createMenuLinkGroups(document, "mobile"));
   groups.push(createMenuGroup("language", "mobile", [], user, [createLanguagePicker(document)]));
   const label = document.createElement("span");
   label.textContent = t("nav.more");
@@ -308,7 +314,7 @@ function closeMenusOnOutsideClick() {
 let lastBuild: LastBuild | null = null;
 
 const navKeyOf = (role: NavRole, user: NavUser | null, unread: number): string =>
-  JSON.stringify([role, user?.username ?? "", user?.role ?? "", unread, location.pathname, location.search]);
+  JSON.stringify([role, user?.username ?? "", user?.role ?? "", unread, location.pathname, location.search, menuLinksVersion()]);
 
 const firstChildOf = (node: ParentNode | null | undefined): Element | null => node?.children?.[0] ?? null;
 
@@ -325,7 +331,10 @@ function canReuseNav(key: string, bar: Element | null): boolean {
   return !lastBuild.toggles.some((toggle) => toggle.getAttribute("aria-expanded") === "true");
 }
 
+let lastNavArgs: [unknown, unknown] = [null, 0];
+
 function renderAccountNavigation(user: unknown, unreadNotifications: unknown = 0): void {
+  lastNavArgs = [user, unreadNotifications];
   const currentUser = isValidUser(user) ? user : null;
   const role = navRoleOf(currentUser);
   const unread = normaliseUnreadCount(unreadNotifications);
@@ -340,6 +349,9 @@ function renderAccountNavigation(user: unknown, unreadNotifications: unknown = 0
     lastBuild = { key, header: firstChildOf(accountActions), bar: firstChildOf(bar), toggles, bell, bellLabel: bellLabelOf(bell) };
   }
   closeMenusOnOutsideClick();
+  // Loads once per viewer (only while the module is on), then redraws with
+  // whatever the nav was last asked to show.
+  ensureMenuLinks(currentUser ? `u:${currentUser.username}` : "guest", () => renderAccountNavigation(...lastNavArgs));
 }
 
 // Shared-browser privacy: unsent drafts, read marks, chat pins, gallery
