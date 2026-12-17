@@ -22,8 +22,8 @@
 // copy through the markdown subset) and the all-time leaderboard, plus the
 // site-search submit and the rules save action. Bodies moved verbatim out of
 // app.js.
-import { api } from "../api.js";
-import { addHeading, main, setMessage } from "../dom.js";
+import { api, fieldOf } from "../api.js";
+import { addHeading, mainContent, setMessage } from "../dom.js";
 import { addText } from "../forms.js";
 import { state } from "../state.js";
 import { renderBodyBlocks } from "../render.js";
@@ -38,10 +38,33 @@ import { createAboutPage } from "../about.js";
 import { createMcpSetupPage } from "../mcp-setup.js";
 import { USER_DIRECTORY_MODULE, createAllMembersLink, createUserDirectory, directoryApiPath, directoryPagePath } from "../user-directory.js";
 import { createPublishedPage, publishedPageApiPath, readPublishedPage } from "../published-pages.js";
+                                             
 
-async function renderRulesRoute(context, version) {
-  const data = await api("/api/rules");
+                                          
+                                                                
+                                                                    
+
+                     
+                 
+ 
+
+                      
+                  
+                   
+                 
+                  
+ 
+
+                      
+                                                   
+                    
+                       
+ 
+
+async function renderRulesRoute(context         , version        )                {
+  const data = await api                                                               ("/api/rules");
   if (version !== state.renderVersion) return;
+  const main = mainContent();
   addHeading(main, t("pages.rulesTitle"), 2);
   if (!data.rules) {
     addText(document, main, "p", t("pages.rulesEmpty"), "empty-state");
@@ -55,39 +78,41 @@ async function renderRulesRoute(context, version) {
 
 // About page (Discourse-parity D12): only reachable while the about module
 // is on (router.js MODULE_ROUTES); the body is built in about.js.
-async function renderAboutRoute(context, version) {
-  const data = await api("/api/about");
+async function renderAboutRoute(context         , version        )                {
+  const data = await api           ("/api/about");
   if (version !== state.renderVersion) return;
-  main.append(createAboutPage(document, data));
+  mainContent().append(createAboutPage(document, data));
 }
 
 // Published page (/pub/<slug>, A27). The server checks the post is still
 // public on every read; a 404 there becomes the usual not-found page.
-async function renderPublishedPageRoute(route, version) {
-  const page = readPublishedPage(await api(publishedPageApiPath(route.slug)));
+async function renderPublishedPageRoute(route           , version        )                {
+  const page = readPublishedPage(await api(publishedPageApiPath(String(route.slug))));
   if (version !== state.renderVersion) return;
   if (!page) throw new Error(t("publishedPage.failed"));
-  main.append(createPublishedPage(document, page, renderBodyBlocks));
+  mainContent().append(createPublishedPage(document, page, renderBodyBlocks));
 }
 
 // Member directory (/users, D4). The route carries the clean query; the
 // worker already 404s the page while the module is off.
-async function renderUsersRoute(route, context, version) {
+async function renderUsersRoute(route            , context         , version        )                {
   const query = { order: route.order, period: route.period, page: route.page, name: route.query };
-  const data = await api(directoryApiPath(query));
+  const data = await api                (directoryApiPath(query));
   if (version !== state.renderVersion) return;
+  const main = mainContent();
   addHeading(main, t("app.pageUsers"), 2);
   main.append(createUserDirectory(document, data, currentLocale()));
 }
 
 // MCP setup (/.well-known/mcp-setup): static, nothing to fetch.
-function renderMcpSetupRoute() {
-  main.append(createMcpSetupPage(document, location.origin));
+function renderMcpSetupRoute()       {
+  mainContent().append(createMcpSetupPage(document, location.origin));
 }
 
-async function renderLeaderboardRoute(context, version) {
-  const data = await api("/api/leaderboard");
+async function renderLeaderboardRoute(context         , version        )                {
+  const data = await api                                               ("/api/leaderboard");
   if (version !== state.renderVersion) return;
+  const main = mainContent();
   addHeading(main, t("pages.leaderboardTitle"), 2);
   const rows = data.allTime.leaderboard;
   if (!rows.length) {
@@ -104,57 +129,59 @@ async function renderLeaderboardRoute(context, version) {
 // app.js.
 // With hashtags on (A20), a #tag nobody has made yet lands on the empty tag
 // page, not the 404: hashtag links are blind (the parser can't know the tags).
-async function renderTagRoute(route, context, version) {
-  const data = await api(tagListingPath(route.slug)).catch((error) => {
+async function renderTagRoute(route           , context         , version        )                {
+  const data = await api            (tagListingPath(route.slug)).catch((error                                         )             => {
     if (error?.status !== 404 || !siteModuleOptedIn(HASHTAGS_MODULE, document)) throw error;
-    return { tag: { slug: route.slug, label: "#" + route.slug }, threads: [] };
+    return { tag: { slug: route.slug, label: "#" + String(route.slug) }, threads: [] };
   });
   if (version !== state.renderVersion) return;
+  const main = mainContent();
   addHeading(main, t("tags.pageTitle", { label: String(data.tag?.label ?? "") }), 2);
   main.append(createTagPage(document, data));
 }
 
 // The tag index (/tags): every tag, from the same public list the tag picker
 // reads.
-async function renderTagsRoute(context, version) {
+async function renderTagsRoute(context         , version        )                {
   const data = await api("/api/tags");
   if (version !== state.renderVersion) return;
+  const main = mainContent();
   addHeading(main, t("nav.tags"), 2);
-  main.append(createTagIndex(document, data.tags));
+  main.append(createTagIndex(document, fieldOf(data, "tags")));
 }
 
-async function loadMoreTag(button) {
-  const older = await api(tagListingPath(button.dataset.slug, button.dataset.before));
-  const threads = Array.isArray(older.threads) ? older.threads : [];
+async function loadMoreTag(button             )                {
+  const older = await api            (tagListingPath(button.dataset.slug, button.dataset.before));
+  const threads                                            = Array.isArray(older.threads) ? older.threads : [];
   if (threads.length) button.before(createTagThreadRows(document, threads));
   if (older.nextBefore) button.replaceWith(createLoadMoreTag(document, button.dataset.slug, older.nextBefore));
   else button.remove();
 }
 
-async function submitSiteSearch(text) {
+async function submitSiteSearch(text           )                {
   const query = text("q").trim();
   // Wave 5.36: remembered in this browser only (account-scoped, never sent).
   rememberSearch(undefined, state.currentUser?.id ?? null, query);
   // The search module on: the header box opens the full-text page, which
   // links back to the classic people-and-threads search.
-  state.router.navigate(siteModuleOn("search") ? fullSearchPagePath(query) : searchPagePath(query));
+  state.router?.navigate(siteModuleOn("search") ? fullSearchPagePath(query) : searchPagePath(query));
 }
 export const FORM_HANDLERS = {
-  "site-search": (form, text) => submitSiteSearch(text),
-  "user-directory-search": (form, text) => state.router.navigate(directoryPagePath({
+  "site-search": (form                 , text           ) => submitSiteSearch(text),
+  "user-directory-search": (form                 , text           ) => state.router?.navigate(directoryPagePath({
     order: text("order"), period: text("period"), page: 0, name: text("name"),
   })),
 };
 
 export const ACTIONS = {
     "save-forum-rules": async () => {
-      const input = document.querySelector("#rules-input");
+      const input = document.querySelector                     ("#rules-input");
       if (!input) return;
       await api("/api/rules", { method: "POST", body: input.value });
-      state.router.navigate("/rules");
+      state.router?.navigate("/rules");
       setMessage(t("pages.rulesSaved"));
     },
-    "load-more-tag": (button) => loadMoreTag(button),
+    "load-more-tag": (button             ) => loadMoreTag(button),
 };
 
 export { renderRulesRoute, renderAboutRoute, renderUsersRoute, renderPublishedPageRoute, renderMcpSetupRoute, renderLeaderboardRoute, renderTagsRoute, renderTagRoute };

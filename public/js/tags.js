@@ -39,12 +39,38 @@ const TAG_LABEL_MAX = 24;
 const SLUG_PATTERN = /^[a-z0-9-]{2,24}$/;
 const LINK_BASE = "https://wempos-forum.invalid";
 
-const validSlug = (slug) => {
+// A tag row we can show: a valid slug; id and label stay unchecked until used.
+                              
+               
+               
+                  
+ 
+
+                            
+              
+                    
+                  
+                       
+                       
+ 
+
+                              
+                    
+                       
+                                  
+ 
+
+                           
+                                 
+                                           
+ 
+
+const validSlug = (slug         )         => {
   if (typeof slug !== "string" || !SLUG_PATTERN.test(slug)) throw new RangeError("bad slug");
   return slug;
 };
 
-const positiveId = (value) => {
+const positiveId = (value         )         => {
   const id = Number(value);
   if (typeof value === "string" ? !/^[1-9][0-9]{0,14}$/.test(value) : !Number.isSafeInteger(id) || id < 1) {
     throw new RangeError("bad id");
@@ -52,35 +78,38 @@ const positiveId = (value) => {
   return id;
 };
 
-const pathOf = (pathname, params = {}) => {
+const pathOf = (pathname        , params                                    = {})         => {
   const url = new URL(pathname, LINK_BASE);
   for (const [key, value] of Object.entries(params)) url.searchParams.set(key, String(value));
   return url.pathname + url.search;
 };
 
-export const tagPagePath = (slug) => pathOf(`/tag/${validSlug(slug)}`);
-export const tagListingPath = (slug, before) =>
+export const tagPagePath = (slug         )         => pathOf(`/tag/${validSlug(slug)}`);
+export const tagListingPath = (slug         , before          )         =>
   pathOf(`/api/tags/${validSlug(slug)}/posts`, before === undefined || before === null ? {} : { before: positiveId(before) });
-export const postTagsPath = (postId) => pathOf(`/api/posts/${positiveId(postId)}/tags`);
-export const adminTagPath = (tagId) => pathOf(tagId === undefined ? "/api/admin/tags" : `/api/admin/tags/${positiveId(tagId)}`);
+export const postTagsPath = (postId         )         => pathOf(`/api/posts/${positiveId(postId)}/tags`);
+export const adminTagPath = (tagId          )         => pathOf(tagId === undefined ? "/api/admin/tags" : `/api/admin/tags/${positiveId(tagId)}`);
 
-const make = (document, tag, className, text) => {
+const make =                                        (document          , tag   , className         , text         )                           => {
   const node = document.createElement(tag);
   if (className) node.className = className;
   if (text !== undefined) node.textContent = text;
   return node;
 };
 
-const appLink = (document, className, href, text) => {
+const appLink = (document          , className        , href        , text        )                    => {
   const link = make(document, "a", className, text);
   link.href = href;
   link.setAttribute("data-app-link", "");
   return link;
 };
 
-const isShowable = (tag) => tag && typeof tag.slug === "string" && SLUG_PATTERN.test(tag.slug);
+const isShowable = (tag         )                     => {
+  const slug          = typeof tag === "object" && tag !== null ? Reflect.get(tag, "slug") : undefined;
+  return typeof slug === "string" && SLUG_PATTERN.test(slug);
+};
 
-export function createTagChips(document, tags) {
+export function createTagChips(document          , tags         )                          {
   const shown = Array.isArray(tags) ? tags.filter(isShowable) : [];
   if (!shown.length) return null;
   const list = make(document, "ul", "tag-chips");
@@ -95,7 +124,7 @@ export function createTagChips(document, tags) {
 
 // The caller shows this only to the thread's author or staff (the server
 // gates it again). Nothing to pick from = no form.
-export function createTagEditor(document, postId, allTags, selectedIds) {
+export function createTagEditor(document          , postId         , allTags         , selectedIds                                       )                         {
   const tags = Array.isArray(allTags) ? allTags.filter(isShowable) : [];
   if (!tags.length) return null;
   const chosen = new Set((selectedIds || []).map(Number));
@@ -123,13 +152,13 @@ export function createTagEditor(document, postId, allTags, selectedIds) {
   return form;
 }
 
-export function createTagThreadRows(document, threads) {
+export function createTagThreadRows(document          , threads                      )                   {
   const list = make(document, "ol", "tag-threads");
   for (const thread of threads) {
     const row = make(document, "li", "tag-thread");
     row.append(appLink(document, "tag-thread-link", pathOf(`/posts/${positiveId(thread.id)}`),
       threadExcerpt(String(thread.excerpt ?? ""))));
-    const meta = [boardLabel(thread.board), tn("counts.replies", Number(thread.replyCount) || 0)];
+    const meta = [boardLabel(String(thread.board)), tn("counts.replies", Number(thread.replyCount) || 0)];
     if (thread.authorName) meta.unshift(String(thread.authorName));
     row.append(make(document, "span", "tag-thread-meta muted", meta.join(t("counts.separator"))));
     list.append(row);
@@ -137,7 +166,7 @@ export function createTagThreadRows(document, threads) {
   return list;
 }
 
-export function createLoadMoreTag(document, slug, before) {
+export function createLoadMoreTag(document          , slug         , before         )                    {
   const button = make(document, "button", "button button-secondary", t("feed.loadOlderPosts"));
   button.type = "button";
   button.dataset.action = "load-more-tag";
@@ -149,26 +178,26 @@ export function createLoadMoreTag(document, slug, before) {
 // The /tags index: every tag as a chip linking to its page, or the empty
 // state. Tags are staff-made public labels (GET /api/tags), so the index
 // shows nothing a guest could not already reach from a thread.
-export function createTagIndex(document, tags) {
+export function createTagIndex(document          , tags         )                 {
   const page = make(document, "div", "tag-index");
   const chips = createTagChips(document, tags);
   page.append(chips ?? make(document, "p", "empty-state", t("tags.none")));
   return page;
 }
 
-export function createTagPage(document, data) {
+export function createTagPage(document          , data                                )                 {
   const page = make(document, "div", "tag-page");
-  const threads = Array.isArray(data?.threads) ? data.threads : [];
+  const threads                       = Array.isArray(data?.threads) ? data.threads : [];
   if (!threads.length) {
     page.append(make(document, "p", "empty-state", t("tags.empty")));
     return page;
   }
   page.append(createTagThreadRows(document, threads));
-  if (data.nextBefore) page.append(createLoadMoreTag(document, data.tag.slug, data.nextBefore));
+  if (data?.nextBefore) page.append(createLoadMoreTag(document, data.tag?.slug, data.nextBefore));
   return page;
 }
 
-const field = (document, name, labelText, attributes) => {
+const field = (document          , name        , labelText        , attributes                 )                                       => {
   const input = make(document, "input", "tag-manager-input");
   input.name = name;
   input.id = `tag-manager-${name}`;
@@ -181,7 +210,7 @@ const field = (document, name, labelText, attributes) => {
 };
 
 // Staff only (the desk is staff-gated; the server gates every write again).
-export function createTagManager(document, tags) {
+export function createTagManager(document          , tags         )                 {
   const wrap = make(document, "div", "tag-manager");
   const form = make(document, "form", "tag-manager-form");
   form.dataset.form = "tag-create";

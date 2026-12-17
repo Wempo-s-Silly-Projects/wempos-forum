@@ -38,20 +38,46 @@ const CHECKBOX_CLASSES = Object.freeze(["bookmark-toggle", "subscribe-toggle", "
 // Worded controls get an icon so every row of the menu reads the same way.
 const ADDED_ICONS = Object.freeze({ "quote-card-action": "message-square-quote", "thread-mute-toggle": "bell-off" });
 
-let menuSerial = 0;
-let openMenu = null;
+// A control in a card's action row (fake DOMs in tests may omit dataset).
+                                                     
 
-const classesOf = (node) => String(node?.className ?? "").split(/\s+/);
-const hasClass = (node, names) => classesOf(node).some((name) => names.includes(name));
-const isMoved = (node) => hasClass(node, MOVED_CLASSES) || MOVED_ACTIONS.has(node.dataset?.action);
-const buttonOf = (node) => (node.tagName === "BUTTON" ? node : node.querySelector("button"));
-const actionRowOf = (card) => Array.from(card?.children ?? []).find((node) => hasClass(node, ["post-actions"])) ?? null;
-const menuItems = (menu) => Array.from(menu.querySelectorAll("button"))
+                          
+                            
+                                    
+ 
+
+// Keys on the toggle that open the menu, and the item each one focuses.
+const OPEN_KEYS                                   = Object.freeze({ Enter: 0, " ": 0, ArrowDown: 0, ArrowUp: -1 });
+
+let menuSerial = 0;
+let openMenu                        = null;
+
+const classesOf = (node                             )           => String(node?.className ?? "").split(/\s+/);
+const hasClass = (node                             , names                   )          =>
+  classesOf(node).some((name) => names.includes(name));
+const isRiskyAction = (node          )          => {
+  const action = node.dataset?.action;
+  return action !== undefined && MOVED_ACTIONS.has(action);
+};
+const isMoved = (node          )          => hasClass(node, MOVED_CLASSES) || isRiskyAction(node);
+const isButtonNode = (node         )                            => node.tagName === "BUTTON";
+const buttonOf = (node          )                           => (isButtonNode(node) ? node : node.querySelector("button"));
+const actionRowOf = (card                            )                 =>
+  Array.from(card?.children ?? []).find((node) => hasClass(node, ["post-actions"])) ?? null;
+const menuItems = (menu            )                      => Array.from(menu.querySelectorAll("button"))
   .filter((node) => String(node.getAttribute("role") ?? "").startsWith("menuitem") && !node.disabled);
 
-function itemFrom(event) {
-  let node = event.target;
-  while (node && node.getAttribute) {
+                         
+                                            
+                      
+ 
+
+const isAttributeNode = (node         )                        =>
+  typeof node === "object" && node !== null && typeof Reflect.get(node, "getAttribute") === "function";
+
+function itemFrom(event       )                       {
+  let node          = event.target;
+  while (isAttributeNode(node)) {
     if (String(node.getAttribute("role") ?? "").startsWith("menuitem")) return node;
     node = node.parentNode;
   }
@@ -61,7 +87,7 @@ function itemFrom(event) {
 // One menu row: the control itself (or its wrapper with role="none"); a
 // wrapper's live status leaves the menu so it is still announced once the
 // menu closes.
-function addItem(document, wrap, menu, node) {
+function addItem(document          , wrap             , menu             , node          )       {
   const button = buttonOf(node);
   if (!button) return;
   if (node !== button) {
@@ -78,11 +104,11 @@ function addItem(document, wrap, menu, node) {
   }
   button.tabIndex = -1;
   const added = Object.entries(ADDED_ICONS).find(([name]) => hasClass(node, [name]));
-  if (added) button.replaceChildren(vendorIcon(document, added[1]), document.createTextNode(button.textContent));
+  if (added) button.replaceChildren(vendorIcon(document, added[1]), document.createTextNode(button.textContent ?? ""));
   menu.append(node);
 }
 
-function createMenuButton(document) {
+function createMenuButton(document          )                                                 {
   menuSerial += 1;
   const id = "post-more-" + menuSerial;
   const wrap = document.createElement("div");
@@ -108,13 +134,14 @@ function createMenuButton(document) {
   return { wrap, menu };
 }
 
-function wireMenu(document, wrap, toggle, menu) {
+function wireMenu(document          , wrap             , toggle                   , menu             )       {
   const isOpen = () => toggle.getAttribute("aria-expanded") === "true";
-  const onOutside = (event) => {
-    if (!wrap.contains(event.target)) controller.close(false);
+  const onOutside = (event            ) => {
+    // Every click target in a document is a Node.
+    if (!wrap.contains(event.target               )) controller.close(false);
   };
-  const controller = {
-    open(index) {
+  const controller                 = {
+    open(index        ) {
       if (openMenu && openMenu !== controller) openMenu.close(false);
       openMenu = controller;
       menu.hidden = false;
@@ -123,7 +150,7 @@ function wireMenu(document, wrap, toggle, menu) {
       const list = menuItems(menu);
       list.at(index)?.focus();
     },
-    close(returnFocus) {
+    close(returnFocus         ) {
       menu.hidden = true;
       toggle.setAttribute("aria-expanded", "false");
       document.removeEventListener?.("click", onOutside);
@@ -131,8 +158,8 @@ function wireMenu(document, wrap, toggle, menu) {
       if (returnFocus) toggle.focus();
     },
   };
-  toggle.addEventListener("keydown", (event) => {
-    const index = { Enter: 0, " ": 0, ArrowDown: 0, ArrowUp: -1 }[event.key];
+  toggle.addEventListener("keydown", (event               ) => {
+    const index = OPEN_KEYS[event.key];
     if (index !== undefined) {
       event.preventDefault();
       controller.open(index);
@@ -143,23 +170,24 @@ function wireMenu(document, wrap, toggle, menu) {
     }
   });
   // detail 0 = the click a key press synthesizes after keydown already opened.
-  toggle.addEventListener("click", (event) => {
+  toggle.addEventListener("click", (event            ) => {
     if (isOpen() && event.detail === 0) return;
     if (isOpen()) controller.close(false);
     else controller.open(0);
   });
-  menu.addEventListener("keydown", (event) => roveOrClose(event, menu, controller));
+  menu.addEventListener("keydown", (event               ) => roveOrClose(event, menu, controller));
   // Choosing an item closes the menu first; the page's click handler then
   // runs the action, and any dialog it opens hands focus back to More.
-  menu.addEventListener("click", (event) => {
+  menu.addEventListener("click", (event            ) => {
     if (itemFrom(event)) controller.close(true);
   });
-  wrap.addEventListener("focusout", (event) => {
-    if (isOpen() && event.relatedTarget && !wrap.contains(event.relatedTarget)) controller.close(false);
+  wrap.addEventListener("focusout", (event            ) => {
+    // A focus target is always a Node.
+    if (isOpen() && event.relatedTarget && !wrap.contains(event.relatedTarget        )) controller.close(false);
   });
 }
 
-function roveOrClose(event, menu, controller) {
+function roveOrClose(event               , menu             , controller                )       {
   if (event.key === "Escape") {
     event.preventDefault();
     event.stopPropagation();
@@ -171,24 +199,26 @@ function roveOrClose(event, menu, controller) {
     return;
   }
   const list = menuItems(menu);
-  const index = list.indexOf(itemFrom(event));
-  const next = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: list.length - 1 }[event.key];
+  const item = itemFrom(event);
+  const index = list.findIndex((button) => button === item);
+  const steps                                   = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: list.length - 1 };
+  const next = steps[event.key];
   if (next === undefined || !list.length) return;
   event.preventDefault();
-  list[(next + list.length) % list.length].focus();
+  list[(next + list.length) % list.length]?.focus();
 }
 
 // organizePostActions(document, card) moves the card's secondary controls
 // into a ⋯ menu at the end of its action row. Returns the menu wrapper, or
 // null when the card has nothing to move.
-export function organizePostActions(document, card) {
+export function organizePostActions(document          , card                            )                        {
   const row = actionRowOf(card);
   if (!row) return null;
   const moved = Array.from(row.children).filter(isMoved);
   if (!moved.length) return null;
   const { wrap, menu } = createMenuButton(document);
   // Everyday items first; report, edit and delete sit below a divider.
-  const isRisky = (node) => MOVED_ACTIONS.has(node.dataset?.action);
+  const isRisky = isRiskyAction;
   const everyday = moved.filter((node) => !isRisky(node));
   const risky = moved.filter(isRisky);
   for (const node of everyday) addItem(document, wrap, menu, node);
