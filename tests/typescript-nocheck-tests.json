@@ -65,7 +65,6 @@
   "tests/graphviz.test.ts",
   "tests/hashtags.test.ts",
   "tests/heat.test.ts",
-  "tests/helpers/fake-dom.ts",
   "tests/hide-profile.test.ts",
   "tests/i18n-gaps.test.ts",
   "tests/i18n.test.ts",
