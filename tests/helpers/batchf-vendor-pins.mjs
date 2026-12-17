@@ -59,9 +59,9 @@ export const BATCHF_VENDOR_PINS = Object.freeze({
   "public/js/vendor/simplewebauthn-browser/methods/sendSignal.js":
     "3415bef3710e9bf49050d8b52582d63d14006e1e26cb330ac5ee1bb0e095f06a",
   "public/js/vendor/simplewebauthn-browser/methods/startAuthentication.js":
-    "6da059623b16c2b318ef0f0475bd5b42a5073bf9ee63bb65e90b042f45ad8da2",
+    "6568f53064510af4cbd5c8fc770e8d186b8d8943ed7809885e710f66c302c57f",
   "public/js/vendor/simplewebauthn-browser/methods/startRegistration.js":
-    "d3b6a114abbb7a3779977a0ffa6d5ab25777240f3b4f462a6de531ecdb98589f",
+    "a120f682047b2a6395820b9e09be3b84f62443ca50321165622425fae1bb2f9f",
   "public/js/vendor/simplewebauthn-browser/types/index.js":
     "8e609bb71c20b858c77f0e9f90bb1319db8477b13f9f965f1a1e18524bf50881",
   "public/js/vendor/zxcvbn-ts/core.js":

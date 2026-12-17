@@ -59,8 +59,8 @@ const VENDOR = Object.freeze({
   "floating-ui.core.umd.min.js": ["65940d866a6b6d831394a4bbed99ed0a39330bac98b643386d9a2f87a1a1d5da", "Floating UI contributors"],
   "floating-ui.dom.umd.min.js": ["61a46f943c4e99379eaf073447811aec7e8b8f120d2f646316e01b7694bc90a3", "Floating UI contributors"],
   "auto-animate.js": ["41024903a09f83f932e0eeabb99d35f84672a639b96908683ec918e95cef0c5e", "FormKit Inc."],
-  "tablesort.min.js": ["ee99f17ebc985170899a004e9f6bf09e7f60eb4b459b6bfe6683cf0140352c63", "Tristen Brown"],
-  "tablesort.number.min.js": ["e25dad08c53361182db670d0f670e85eea0f57e5d3bad0439831c75e1842096c", "Tristen Brown"],
+  "tablesort.min.js": ["76ff3402ae0ec0020d2e1473244bbc990f06b731360e9383da376e64e08d229f", "Tristen Brown"],
+  "tablesort.number.min.js": ["95337b98c23049d07abb41fcac5d374e46efcb3cd65f116b703003f3b8aa2d73", "Tristen Brown"],
   "countUp.js": ["eedb44a852b00d53064b187f0dff231dc16714d83740e082773dca61460ac46b", "Jamie Perkins"],
   "headroom.js": ["b67bde8acb38e0619356e21ea41329a9b4c51dcf744d7d4842c79c53f8d60030", "Nick Williams"],
 });
