@@ -37,6 +37,7 @@ import {
   openEditForm,
   renderEditHistoryPanel,
 } from "../render.ts";
+import type { RenderPost } from "../render.ts";
 import { createComposer } from "./composer.ts";
 import { t, tn } from "../i18n.ts";
 import { prefillQuote } from "../quotes.ts";
@@ -74,22 +75,9 @@ import { attachComposerMessages, composerMessagesOn } from "../composer-messages
 
 type FieldText = (name: string) => string;
 
-interface PostAuthor {
-  id?: unknown;
-  username?: string;
-}
-
-interface ThreadPost {
-  id: number;
-  parent?: unknown;
-  visibility?: unknown;
-  publicLevel?: unknown;
-  locked?: unknown;
+// A thread row is the card shape render.ts draws, plus the slow-mode note.
+interface ThreadPost extends RenderPost {
   slowModeSeconds?: unknown;
-  body?: unknown;
-  likeCount?: unknown;
-  createdAt?: unknown;
-  author?: PostAuthor | null;
 }
 
 interface PostDetail extends ThreadPost {

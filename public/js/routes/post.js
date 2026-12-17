@@ -37,6 +37,7 @@ import {
   openEditForm,
   renderEditHistoryPanel,
 } from "../render.js";
+                                               
 import { createComposer } from "./composer.js";
 import { t, tn } from "../i18n.js";
 import { prefillQuote } from "../quotes.js";
@@ -74,22 +75,9 @@ import { attachComposerMessages, composerMessagesOn } from "../composer-messages
 
                                           
 
-                      
-               
-                    
- 
-
-                      
-             
-                   
-                       
-                        
-                   
+// A thread row is the card shape render.ts draws, plus the slow-mode note.
+                                         
                             
-                 
-                      
-                      
-                             
  
 
                                          

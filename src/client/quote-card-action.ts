@@ -41,7 +41,7 @@ interface QuoteAuthor {
 /** The parts of a post or reply the quote card reads. */
 export interface QuoteItem {
   body?: unknown;
-  visibility?: string;
+  visibility?: string | null;
   author?: QuoteAuthor | null;
 }
 
@@ -51,7 +51,7 @@ type QuotableItem = QuoteItem & { author: QuoteAuthor & { username: string } };
 /** The signed-in member, as far as the quote card cares. */
 export interface QuoteViewer {
   id?: unknown;
-  role?: string;
+  role?: unknown;
 }
 
 export function canQuoteCard(item: QuoteItem | null | undefined, viewer: QuoteViewer | null | undefined): item is QuotableItem {
@@ -60,7 +60,7 @@ export function canQuoteCard(item: QuoteItem | null | undefined, viewer: QuoteVi
   if (item.visibility !== undefined && item.visibility !== "public") return false;
   const body = String(item.body ?? "").trim();
   if (body === "" || GIF_ONLY.test(body)) return false;
-  const staffViewer = viewer != null && STAFF_ROLES.includes(viewer.role ?? "");
+  const staffViewer = viewer != null && typeof viewer.role === "string" && STAFF_ROLES.includes(viewer.role);
   return !staffViewer || Number(viewer.id) === Number(author.id);
 }
 

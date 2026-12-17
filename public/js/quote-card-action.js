@@ -41,7 +41,7 @@ const GIF_ONLY = /^\[gif:[0-9a-f-]{36}\]$/;
 /** The parts of a post or reply the quote card reads. */
                             
                  
-                      
+                             
                               
  
 
@@ -51,7 +51,7 @@ const GIF_ONLY = /^\[gif:[0-9a-f-]{36}\]$/;
 /** The signed-in member, as far as the quote card cares. */
                               
                
-                
+                 
  
 
 export function canQuoteCard(item                              , viewer                                )                       {
@@ -60,7 +60,7 @@ export function canQuoteCard(item                              , viewer         
   if (item.visibility !== undefined && item.visibility !== "public") return false;
   const body = String(item.body ?? "").trim();
   if (body === "" || GIF_ONLY.test(body)) return false;
-  const staffViewer = viewer != null && STAFF_ROLES.includes(viewer.role ?? "");
+  const staffViewer = viewer != null && typeof viewer.role === "string" && STAFF_ROLES.includes(viewer.role);
   return !staffViewer || Number(viewer.id) === Number(author.id);
 }
 
