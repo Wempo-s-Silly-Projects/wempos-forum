@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // v5.43.0 staff tools (migration 0069): staff notes on members, report
 // claiming, per-thread slow mode. Auth (anon 401, member 403, staff 200),
 // CSRF, validation, the claim race, the slow-mode boundary on every reply
@@ -26,8 +25,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { makeEnv, makeLimiters } from "./helpers/d1.ts";
-import { call, forgeSession, now, seedPost, seedUser, sha256 } from "./helpers/seed.ts";
+import type { SQLInputValue } from "node:sqlite";
+import { makeEnv, makeLimiters, type TestEnv } from "./helpers/d1.ts";
+import { call, forgeSession, now, seedPost, seedUser, sha256, type ForgedSession } from "./helpers/seed.ts";
 import { D1_MAX_BOUND_PARAMS } from "../constants.ts";
 import { MEMBER_NOTE_MAX, MEMBER_NOTES_LIMIT, SLOW_MODE_CHOICES } from "../api/admin-tools.ts";
 import { ERROR_CODES } from "../api/core/error-codes.ts";
@@ -35,7 +35,7 @@ import { ERROR_CODES } from "../api/core/error-codes.ts";
 const AGENT_TOKEN = "w543-agent-token-0123456789abcdefghijklmn";
 const STAFF_AGENT_TOKEN = "w543-staff-agent-token-0123456789abcdefgh";
 
-async function world(overrides = {}) {
+async function world(overrides: Record<string, unknown> = {}) {
   const env = makeEnv({
     AGENT_TOKENS: JSON.stringify({ [sha256(AGENT_TOKEN)]: "bob", [sha256(STAFF_AGENT_TOKEN)]: "deputy" }),
     ...overrides,
@@ -52,21 +52,25 @@ async function world(overrides = {}) {
   const report = Number(db.prepare(
     "INSERT INTO reports (post_id, reporter_id, reason, status, created_at) VALUES (?, ?, 'spam', 'open', ?)",
   ).run(root, id.bob, now()).lastInsertRowid);
-  const session = (name) => forgeSession(db, id[name]);
+  const session = (name: keyof typeof id) => forgeSession(db, id[name]);
   return { env, db, id, root, other, report, session };
 }
 
-const count = (db, sql, ...args) => Number(db.prepare("SELECT COUNT(*) AS n FROM " + sql).get(...args).n);
-const notesPath = (memberId) => "/api/admin/members/" + memberId + "/notes";
-const claimPath = (reportId) => "/api/admin/reports/" + reportId + "/claim";
-const slowPath = (postId) => "/api/admin/threads/" + postId + "/slowmode";
-const removeRows = (db, sql, ...args) => db.prepare("DELETE FROM " + sql).run(...args);
+type Db = TestEnv["__sqlite"];
+type Route = [string, string, Record<string, unknown>?];
+interface NoteList { notes: { body: string; author: { id: number; username: string }; createdAt: string }[] }
+interface ReportList { reports: { claim: { username: string; staffId: number; claimedAt: string } | null }[] }
+const count = (db: Db, sql: string, ...args: SQLInputValue[]) => Number((db.prepare("SELECT COUNT(*) AS n FROM " + sql).get(...args) as { n: number }).n);
+const notesPath = (memberId: number) => "/api/admin/members/" + memberId + "/notes";
+const claimPath = (reportId: number) => "/api/admin/reports/" + reportId + "/claim";
+const slowPath = (postId: number) => "/api/admin/threads/" + postId + "/slowmode";
+const removeRows = (db: Db, sql: string, ...args: SQLInputValue[]) => db.prepare("DELETE FROM " + sql).run(...args);
 // The users row removal cascades into fleet_boosts, which still references the
 // retired GooberCord tables; create stand-ins so the cascade can run here.
-const allowUserDeletes = (db) =>
+const allowUserDeletes = (db: Db) =>
   db.exec("CREATE TABLE IF NOT EXISTS gc_messages (id INTEGER PRIMARY KEY); CREATE TABLE IF NOT EXISTS gc_channels (id INTEGER PRIMARY KEY)");
 
-async function withClock(seconds, work) {
+async function withClock(seconds: number, work: () => Promise<unknown>) {
   const real = Date.now;
   Date.now = () => seconds * 1000;
   try {
@@ -76,29 +80,29 @@ async function withClock(seconds, work) {
   }
 }
 
-function insertReply(db, { authorId, parentId, createdAt, body = "earlier reply" }) {
+function insertReply(db: Db, { authorId, parentId, createdAt, body = "earlier reply" }: { authorId: number; parentId: number; createdAt: number; body?: string }) {
   return Number(db.prepare(
     "INSERT INTO posts (author_id, parent_id, body, visibility, created_at, last_activity_at, board) VALUES (?, ?, ?, 'public', ?, ?, 'general')",
   ).run(authorId, parentId, body, createdAt, createdAt).lastInsertRowid);
 }
 
-async function mcpReply(env, token, postId, body) {
+async function mcpReply(env: TestEnv, token: string, postId: number, body: string) {
   const res = await call(env, "/mcp", {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "reply", arguments: { post_id: postId, body } } }),
   });
-  return (await res.json()).result;
+  return ((await res.json()) as { result: { isError: boolean; content: { text: string }[] } }).result;
 }
 
-const replyPost = (env, postId, body, session) =>
+const replyPost = (env: TestEnv, postId: number, body: string, session: ForgedSession) =>
   call(env, "/api/posts/" + postId + "/replies", { method: "POST", body: { body }, session });
 
 // ---------------------------------------------------------------- auth matrix
 
 test("every staff-tools route: anonymous 401, member 403, staff allowed", async () => {
   const w = await world();
-  const routes = [
+  const routes: Route[] = [
     ["GET", notesPath(w.id.alice)],
     ["POST", notesPath(w.id.alice), { body: "careful with this one" }],
     ["DELETE", notesPath(w.id.alice) + "/1"],
@@ -116,7 +120,7 @@ test("every staff-tools route: anonymous 401, member 403, staff allowed", async 
   assert.equal((await call(w.env, notesPath(w.id.alice), { session: deputy })).status, 200);
   const added = await call(w.env, notesPath(w.id.alice), { method: "POST", body: { body: "careful" }, session: deputy });
   assert.equal(added.status, 201);
-  const noteId = (await added.json()).note.id;
+  const noteId = ((await added.json()) as { note: { id: number } }).note.id;
   assert.equal((await call(w.env, notesPath(w.id.alice) + "/" + noteId, { method: "DELETE", session: deputy })).status, 200);
   assert.equal((await call(w.env, claimPath(w.report), { method: "POST", session: deputy })).status, 200);
   assert.equal((await call(w.env, claimPath(w.report), { method: "DELETE", session: deputy })).status, 200);
@@ -127,7 +131,7 @@ test("every staff-tools route: anonymous 401, member 403, staff allowed", async 
 test("staff writes demand same-origin + X-CSRF-Token; every write is rate limited", async () => {
   const w = await world();
   const boss = w.session("boss");
-  const writes = [
+  const writes: Route[] = [
     ["POST", notesPath(w.id.alice), { body: "note" }],
     ["POST", claimPath(w.report)],
     ["PUT", slowPath(w.root), { seconds: 30 }],
@@ -145,14 +149,15 @@ test("staff writes demand same-origin + X-CSRF-Token; every write is rate limite
   assert.equal(count(w.db, "thread_slowmode"), 0);
   const limited = await world({ ...makeLimiters(false).bindings });
   const lboss = limited.session("boss");
-  for (const [method, path, body] of [
+  const limitedRoutes: Route[] = [
     ["POST", notesPath(limited.id.alice), { body: "note" }],
     ["DELETE", notesPath(limited.id.alice) + "/1"],
     ["POST", claimPath(limited.report)],
     ["DELETE", claimPath(limited.report)],
     ["PUT", slowPath(limited.root), { seconds: 30 }],
     ["DELETE", slowPath(limited.root)],
-  ]) {
+  ];
+  for (const [method, path, body] of limitedRoutes) {
     assert.equal((await call(limited.env, path, { method, body, session: lboss })).status, 429, "limited " + method + " " + path);
   }
 });
@@ -176,13 +181,13 @@ test("notes: validation allowlist, 404s, newest first, capped at the list limit"
     w.db.prepare("INSERT INTO member_notes (member_id, author_id, body, created_at) VALUES (?, ?, ?, ?)")
       .run(w.id.alice, w.id.deputy, "note " + i, at - 1000 + i);
   }
-  const list = await (await call(w.env, notesPath(w.id.alice), { session: boss })).json();
+  const list = (await (await call(w.env, notesPath(w.id.alice), { session: boss })).json()) as NoteList;
   assert.equal(MEMBER_NOTES_LIMIT, 50);
   assert.equal(list.notes.length, MEMBER_NOTES_LIMIT);
   assert.ok(MEMBER_NOTES_LIMIT < D1_MAX_BOUND_PARAMS);
-  assert.equal(list.notes[0].body, "note " + (MEMBER_NOTES_LIMIT + 4), "newest first");
-  assert.deepEqual(list.notes[0].author, { id: w.id.deputy, username: "deputy" });
-  assert.match(list.notes[0].createdAt, /^\d{4}-\d{2}-\d{2}T/);
+  assert.equal(list.notes[0]?.body, "note " + (MEMBER_NOTES_LIMIT + 4), "newest first");
+  assert.deepEqual(list.notes[0]?.author, { id: w.id.deputy, username: "deputy" });
+  assert.match(list.notes[0]?.createdAt ?? "", /^\d{4}-\d{2}-\d{2}T/);
   // Another member's note id is not removable through this member's path.
   const bobNote = Number(w.db.prepare("INSERT INTO member_notes (member_id, author_id, body, created_at) VALUES (?, ?, 'about bob', ?)")
     .run(w.id.bob, w.id.boss, at).lastInsertRowid);
@@ -198,10 +203,10 @@ test("notes: the body is stored trimmed and read back verbatim (no markup proces
   const boss = w.session("boss");
   const raw = "  <img src=x onerror=alert(1)> repeat offender  ";
   const res = await call(w.env, notesPath(w.id.alice), { method: "POST", body: { body: raw }, session: boss });
-  const { note } = await res.json();
+  const { note } = (await res.json()) as { note: { body: string } };
   assert.equal(note.body, raw.trim());
-  const list = await (await call(w.env, notesPath(w.id.alice), { session: boss })).json();
-  assert.equal(list.notes[0].body, raw.trim());
+  const list = (await (await call(w.env, notesPath(w.id.alice), { session: boss })).json()) as NoteList;
+  assert.equal(list.notes[0]?.body, raw.trim());
 });
 
 // ---------------------------------------------------------------- report claims
@@ -216,7 +221,7 @@ test("claim race: concurrent claims by two staff members — exactly one wins, t
   assert.equal(count(w.db, "report_claims WHERE report_id = ?", w.report), 1);
   const winner = a.status === 200 ? "boss" : "deputy";
   const loser = winner === "boss" ? "deputy" : "boss";
-  assert.equal(Number(w.db.prepare("SELECT staff_id FROM report_claims").get().staff_id), w.id[winner]);
+  assert.equal(Number((w.db.prepare("SELECT staff_id FROM report_claims").get() as { staff_id: number }).staff_id), w.id[winner]);
   // The holder claiming again is a no-op success; the other is still refused.
   assert.equal((await call(w.env, claimPath(w.report), { method: "POST", session: w.session(winner) })).status, 200);
   assert.equal((await call(w.env, claimPath(w.report), { method: "POST", session: w.session(loser) })).status, 409);
@@ -229,7 +234,7 @@ test("claim race: concurrent claims by two staff members — exactly one wins, t
 
 test("claim race: eight concurrent claimers on one report — one row, one 200", async () => {
   const w = await world();
-  const staff = [];
+  const staff: ForgedSession[] = [];
   for (let i = 0; i < 8; i++) staff.push(forgeSession(w.db, await seedUser(w.db, { username: "mod" + i, role: "moderator" })));
   const statuses = (await Promise.all(staff.map((session) => call(w.env, claimPath(w.report), { method: "POST", session }))))
     .map((res) => res.status);
@@ -243,13 +248,13 @@ test("claims: only open reports; the desk list shows who holds each claim", asyn
   const boss = w.session("boss");
   assert.equal((await call(w.env, claimPath(999999), { method: "POST", session: boss })).status, 404);
   assert.equal((await call(w.env, "/api/admin/reports/abc/claim", { method: "POST", session: boss })).status, 404);
-  let list = await (await call(w.env, "/api/admin/reports", { session: boss })).json();
-  assert.equal(list.reports[0].claim, null);
+  let list = (await (await call(w.env, "/api/admin/reports", { session: boss })).json()) as ReportList;
+  assert.equal(list.reports[0]?.claim, null);
   assert.equal((await call(w.env, claimPath(w.report), { method: "POST", session: w.session("deputy") })).status, 200);
-  list = await (await call(w.env, "/api/admin/reports", { session: boss })).json();
-  assert.equal(list.reports[0].claim.username, "deputy");
-  assert.equal(list.reports[0].claim.staffId, w.id.deputy);
-  assert.match(list.reports[0].claim.claimedAt, /^\d{4}-\d{2}-\d{2}T/);
+  list = (await (await call(w.env, "/api/admin/reports", { session: boss })).json()) as ReportList;
+  assert.equal(list.reports[0]?.claim?.username, "deputy");
+  assert.equal(list.reports[0]?.claim?.staffId, w.id.deputy);
+  assert.match(list.reports[0]?.claim?.claimedAt ?? "", /^\d{4}-\d{2}-\d{2}T/);
   w.db.prepare("UPDATE reports SET status = 'dismissed' WHERE id = ?").run(w.report);
   removeRows(w.db, "report_claims");
   assert.equal((await call(w.env, claimPath(w.report), { method: "POST", session: boss })).status, 404, "a resolved report cannot be claimed");
@@ -287,13 +292,13 @@ test("slow mode: staff set/clear with a validation allowlist, roots only; the th
   }
   assert.deepEqual([...SLOW_MODE_CHOICES], [30, 60, 300, 900]);
   assert.equal(count(w.db, "thread_slowmode"), 1, "an upsert, not a second row");
-  const thread = await (await call(w.env, "/api/posts/" + w.root, { session: w.session("bob") })).json();
+  const thread = (await (await call(w.env, "/api/posts/" + w.root, { session: w.session("bob") })).json()) as { slowModeSeconds: number | null };
   assert.equal(thread.slowModeSeconds, 900);
-  const guest = await (await call(w.env, "/api/posts/" + w.root)).json();
+  const guest = (await (await call(w.env, "/api/posts/" + w.root)).json()) as { slowModeSeconds: number | null };
   assert.equal(guest.slowModeSeconds, 900);
   assert.ok(!JSON.stringify(guest).includes("set_by") && !("slowModeSetBy" in guest), "who set it never leaves the desk");
   assert.equal((await call(w.env, slowPath(w.root), { method: "DELETE", session: boss })).status, 200);
-  assert.equal((await (await call(w.env, "/api/posts/" + w.root)).json()).slowModeSeconds, null);
+  assert.equal(((await (await call(w.env, "/api/posts/" + w.root)).json()) as { slowModeSeconds: number | null }).slowModeSeconds, null);
 });
 
 test("slow mode boundary on the web reply route: T-1 refused with 429 + slow_mode, T allowed", async () => {
@@ -305,7 +310,7 @@ test("slow mode boundary on the web reply route: T-1 refused with 429 + slow_mod
   await withClock(T, async () => {
     const res = await replyPost(w.env, w.root, "too soon", bob);
     assert.equal(res.status, 429);
-    const payload = await res.json();
+    const payload = (await res.json()) as { code: string; error: string };
     assert.equal(payload.code, "slow_mode");
     assert.equal(payload.error, ERROR_CODES.slow_mode);
   });
@@ -348,7 +353,7 @@ test("slow mode on the MCP reply tool: the same boundary, staff agents exempt", 
   await withClock(T, async () => {
     const refused = await mcpReply(w.env, AGENT_TOKEN, w.root, "agent too soon");
     assert.equal(refused.isError, true);
-    assert.equal(refused.content[0].text, ERROR_CODES.slow_mode);
+    assert.equal(refused.content[0]?.text, ERROR_CODES.slow_mode);
   });
   assert.equal(count(w.db, "posts WHERE body = 'agent too soon'"), 0);
   w.db.prepare("UPDATE posts SET created_at = ? WHERE author_id = ? AND body = 'earlier reply'").run(T - 30, w.id.bob);
@@ -365,7 +370,7 @@ test("slow mode lookup: one statement, bound params only, served by indexes (no 
   assert.ok(source.includes("SLOW_MODE_CHECK_SQL"));
   assert.equal((SLOW_MODE_CHECK_SQL.match(/\?/g) || []).length, 3);
   const w = await world();
-  const plan = w.db.prepare("EXPLAIN QUERY PLAN " + SLOW_MODE_CHECK_SQL).all(w.root, w.id.bob, now())
+  const plan = (w.db.prepare("EXPLAIN QUERY PLAN " + SLOW_MODE_CHECK_SQL).all(w.root, w.id.bob, now()) as { detail: string }[])
     .map((row) => row.detail).join(" | ");
   assert.doesNotMatch(plan, /\bSCAN (p|par|s|posts|thread_slowmode)\b(?! USING)/, plan);
 });
