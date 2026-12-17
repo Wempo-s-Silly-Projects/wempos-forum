@@ -144,6 +144,7 @@ import { attributeEscape, withPageHead } from "./api/seo.ts";
 import { accountsOrigin, configuredOrigin } from "./api/core/site.ts";
 import { sourceUrl } from "./api/core/source-url.ts";
 import { isAutoMaintenanceActive, recordMaintenanceHealth } from "./api/core/maintenance.ts";
+import { GUARD_EVERY_MINUTES, runTursoUsageGuard } from "./api/core/turso-usage.ts";
 import { MCP_SETUP_PATH, routeForPath, routeModuleId } from "./src/client/router.ts";
 import { textSizeAttribute } from "./src/client/site-settings.ts";
 
@@ -474,6 +475,14 @@ export default {
       await recordMaintenanceHealth(env, healthy);
     } catch (error) {
       console.error("automatic maintenance monitor could not update state:", error instanceof Error ? error.name : "unknown");
+    }
+    // Turso usage guard: a Platform API read every 15 minutes, no DB reads.
+    if (_controller?.cron === "* * * * *" && new Date().getUTCMinutes() % GUARD_EVERY_MINUTES === 0) {
+      try {
+        await runTursoUsageGuard(env);
+      } catch (error) {
+        console.error("turso usage guard failed:", error instanceof Error ? error.name : "unknown");
+      }
     }
     // Post timers (A5): due close/open timers fire on the minute tick (one
     // settings read and nothing else while the module is off).

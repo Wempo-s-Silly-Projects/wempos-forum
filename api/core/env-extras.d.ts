@@ -44,6 +44,9 @@ interface ForumEnvExtras {
   // Turso (libSQL) database for the 5.x to 6.x move off D1; unset = D1.
   readonly TURSO_DATABASE_URL?: string | undefined;
   readonly TURSO_AUTH_TOKEN?: string | undefined;
+  // Turso usage guard (api/core/turso-usage.ts): Platform API token (secret) and org slug.
+  readonly TURSO_PLATFORM_TOKEN?: string | undefined;
+  readonly TURSO_ORG?: string | undefined;
   readonly COMMIT_SHA?: string | undefined;
   // Test-only hook: tests swap the link preview's network fetch for a fake.
   readonly LINK_PREVIEW_FETCH?: typeof fetch | undefined;
