@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Stock Anubis (upstream's Go program as WebAssembly) runs in a Durable
 // Object. These tests pin the Worker's side of it, the seam in
 // api/core/anubis.ts, which plays nginx in upstream's subrequest-auth
@@ -36,34 +35,35 @@ import { makeEnv } from "./helpers/d1.ts";
 import { forgeSession, makeRequest, seedUser } from "./helpers/seed.ts";
 
 const ORIGIN = "https://wempos-forum.com";
-const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+const ctx = {} as unknown as ExecutionContext;
+const read = (path: string) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 
 // fakeAnubis(answer) -> { binding, seen }. `answer(request)` gives the
 // program's Response; every request it was sent is kept in `seen`.
-function fakeAnubis(answer) {
-  const seen = [];
+function fakeAnubis(answer: (request: Request) => Response | Promise<Response>) {
+  const seen: Request[] = [];
   const stub = {
-    fetch: async (request) => {
+    fetch: async (request: Request) => {
       seen.push(request);
       return answer(request);
     },
   };
-  return { binding: { getByName: (name) => (assert.equal(name, "anubis"), stub) }, seen };
+  return { binding: { getByName: (name: string) => (assert.equal(name, "anubis"), stub) }, seen };
 }
-const checkAnswers = (status, body = "") => fakeAnubis((request) => (new URL(request.url).pathname === ANUBIS_CHECK_PATH
+const checkAnswers = (status: number, body = "") => fakeAnubis((request) => (new URL(request.url).pathname === ANUBIS_CHECK_PATH
   ? new Response(body, { status, headers: { "Content-Type": "text/html" } })
   : new Response("anubis says hi", { status: 200, headers: { "Set-Cookie": "techaro.lol-anubis-auth=abc; Path=/" } })));
-const envWith = (fake, extra = {}) => makeEnv({ CAPTCHA: "anubis", ANUBIS: fake.binding, ...extra });
-const page = (path, headers = {}) => new Request(ORIGIN + path, {
+const envWith = (fake: ReturnType<typeof fakeAnubis>, extra: Record<string, unknown> = {}) => makeEnv({ CAPTCHA: "anubis", ANUBIS: fake.binding, ...extra });
+const page = (path: string, headers: Record<string, string> = {}) => new Request(ORIGIN + path, {
   headers: { Accept: "text/html", "User-Agent": "Mozilla/5.0", "CF-Connecting-IP": "198.51.100.7", ...headers },
 });
 
 test("a page whose check says 200 is served; Anubis is asked with nginx's forwarding headers", async () => {
   const fake = checkAnswers(200);
-  const response = await worker.fetch(page("/c/general?page=2", { "X-Real-IP": "10.0.0.1", "X-Forwarded-For": "10.0.0.1", Cookie: "a=b" }), envWith(fake), {});
+  const response = await worker.fetch(page("/c/general?page=2", { "X-Real-IP": "10.0.0.1", "X-Forwarded-For": "10.0.0.1", Cookie: "a=b" }), envWith(fake), ctx);
   assert.equal(response.status, 200);
   assert.equal(fake.seen.length, 1);
-  const [asked] = fake.seen;
+  const asked = (fake.seen[0] as Request) as Request;
   assert.equal(new URL(asked.url).pathname, ANUBIS_CHECK_PATH);
   assert.equal(asked.method, "GET");
   assert.equal(asked.headers.get("X-Real-IP"), null, "the visitor's own X-Real-IP is dropped");
@@ -82,17 +82,17 @@ test("a page whose check says 200 is served; Anubis is asked with nginx's forwar
 test("a visitor cannot plant an address in the query or in X-Forwarded-For", async () => {
   const fake = checkAnswers(200);
   const request = new Request(ORIGIN + "/.within.website/?redir=x&anubis-client-address=10.9.9.9", { headers: { "CF-Connecting-IP": "2001:db8::7", "X-Forwarded-For": "10.0.0.1" } });
-  await worker.fetch(request, envWith(fake), {});
-  const [url, pairs] = anubisRequestParts(fake.seen[0]);
+  await worker.fetch(request, envWith(fake), ctx);
+  const [url, pairs] = anubisRequestParts((fake.seen[0] as Request));
   assert.equal(url, "http://wempos-forum.com/.within.website/?redir=x&anubis-client-address=10.9.9.9");
   assert.deepEqual(pairs.find(([name]) => name === "X-Real-IP"), ["X-Real-IP", "2001:db8::7"]);
   const bare = checkAnswers(200);
-  await worker.fetch(new Request(ORIGIN + "/.within.website/?anubis-client-address=10.9.9.9", { headers: { "X-Forwarded-For": "10.0.0.1" } }), envWith(bare), {});
-  assert.deepEqual(anubisRequestParts(bare.seen[0])[1].find(([name]) => name === "X-Real-IP"), ["X-Real-IP", "192.0.2.1"], "no address from Cloudflare: the documentation address, never the visitor's claim");
+  await worker.fetch(new Request(ORIGIN + "/.within.website/?anubis-client-address=10.9.9.9", { headers: { "X-Forwarded-For": "10.0.0.1" } }), envWith(bare), ctx);
+  assert.deepEqual(anubisRequestParts((bare.seen[0] as Request))[1].find(([name]) => name === "X-Real-IP"), ["X-Real-IP", "192.0.2.1"], "no address from Cloudflare: the documentation address, never the visitor's claim");
 });
 
 test("a 401 from the check sends a page to Anubis's own challenge with a 307, as upstream's recipe does", async () => {
-  const response = await worker.fetch(page("/t/12?a=b"), envWith(checkAnswers(401)), {});
+  const response = await worker.fetch(page("/t/12?a=b"), envWith(checkAnswers(401)), ctx);
   assert.equal(response.status, 307);
   assert.equal(response.headers.get("Location"), "/.within.website/?redir=" + encodeURIComponent(ORIGIN + "/t/12?a=b"));
   assert.equal(response.headers.get("Cache-Control"), "no-store");
@@ -102,24 +102,24 @@ test("an agent bounced to the challenge finds the discovery Link header and its 
   const fake = checkAnswers(401);
   const env = envWith(fake);
   const challenge = "/.within.website/?redir=" + encodeURIComponent(ORIGIN + "/");
-  const htmlHop = await worker.fetch(new Request(ORIGIN + challenge, { headers: { Accept: "text/html" } }), env, {});
+  const htmlHop = await worker.fetch(new Request(ORIGIN + challenge, { headers: { Accept: "text/html" } }), env, ctx);
   assert.equal(htmlHop.status, 200, "the challenge page itself is Anubis's");
   assert.match(htmlHop.headers.get("Link") || "", /rel="api-catalog"/, "and points agents at the discovery documents");
   for (const method of ["GET", "HEAD"]) {
-    const mdHop = await worker.fetch(new Request(ORIGIN + challenge, { method, headers: { Accept: "text/markdown" } }), env, {});
+    const mdHop = await worker.fetch(new Request(ORIGIN + challenge, { method, headers: { Accept: "text/markdown" } }), env, ctx);
     assert.equal(mdHop.status, 303, method + ": markdown asked of the challenge goes to the page's markdown");
     assert.equal(mdHop.headers.get("Location"), "/");
   }
   for (const redir of ["https://evil.example/", ORIGIN + "/settings", "//evil.example/", "javascript:alert(1)", ""]) {
-    const hop = await worker.fetch(new Request(ORIGIN + "/.within.website/?redir=" + encodeURIComponent(redir), { headers: { Accept: "text/markdown" } }), env, {});
+    const hop = await worker.fetch(new Request(ORIGIN + "/.within.website/?redir=" + encodeURIComponent(redir), { headers: { Accept: "text/markdown" } }), env, ctx);
     assert.notEqual(hop.status, 303, "no redirect for " + JSON.stringify(redir));
   }
-  const home = await worker.fetch(page("/"), env, {});
+  const home = await worker.fetch(page("/"), env, ctx);
   assert.equal(home.status, 307, "/ as HTML is still checked, whatever the client sends");
 });
 
 test("a 403 from the check is Anubis's deny, passed on untouched", async () => {
-  const response = await worker.fetch(page("/t/12"), envWith(checkAnswers(403, "<title>Oh noes!</title>")), {});
+  const response = await worker.fetch(page("/t/12"), envWith(checkAnswers(403, "<title>Oh noes!</title>")), ctx);
   assert.equal(response.status, 403);
   assert.equal(await response.text(), "<title>Oh noes!</title>");
 });
@@ -127,36 +127,36 @@ test("a 403 from the check is Anubis's deny, passed on untouched", async () => {
 test("/.within.website/ goes to Anubis untouched, body and Set-Cookie included", async () => {
   const fake = checkAnswers(200);
   const request = new Request(ORIGIN + "/.within.website/x/cmd/anubis/api/pass-challenge?id=1", { method: "POST", body: "answer=42", headers: { "CF-Connecting-IP": "198.51.100.7" } });
-  const response = await worker.fetch(request, envWith(fake), {});
+  const response = await worker.fetch(request, envWith(fake), ctx);
   assert.equal(await response.text(), "anubis says hi");
-  assert.match(response.headers.get("Set-Cookie"), /^techaro\.lol-anubis-auth=abc/);
-  assert.equal(fake.seen[0].method, "POST");
-  assert.equal(anubisRequestParts(fake.seen[0])[0], "http://wempos-forum.com/.within.website/x/cmd/anubis/api/pass-challenge?id=1");
-  assert.equal(await fake.seen[0].text(), "answer=42");
+  assert.match(response.headers.get("Set-Cookie") ?? "", /^techaro\.lol-anubis-auth=abc/);
+  assert.equal((fake.seen[0] as Request).method, "POST");
+  assert.equal(anubisRequestParts((fake.seen[0] as Request))[0], "http://wempos-forum.com/.within.website/x/cmd/anubis/api/pass-challenge?id=1");
+  assert.equal(await (fake.seen[0] as Request).text(), "answer=42");
 });
 
 test("/api: a signed-out caller is checked (JSON 401 / 403), a signed-in member is not asked", async () => {
   const fake = checkAnswers(401);
   const env = envWith(fake);
-  const refused = await worker.fetch(makeRequest("/api/posts"), env, {});
+  const refused = await worker.fetch(makeRequest("/api/posts"), env, ctx);
   assert.equal(refused.status, 401);
   assert.deepEqual(await refused.json(), { error: ANUBIS_API_CHALLENGE_ERROR });
   const member = await seedUser(env.__sqlite, { username: "Passed" });
   const session = forgeSession(env.__sqlite, member);
   const before = fake.seen.length;
-  const ok = await worker.fetch(makeRequest("/api/posts", { session }), env, {});
+  const ok = await worker.fetch(makeRequest("/api/posts", { session }), env, ctx);
   assert.equal(ok.status, 200);
   assert.equal(fake.seen.length, before, "no check for a member");
-  const denied = await worker.fetch(makeRequest("/api/posts"), envWith(checkAnswers(403)), {});
+  const denied = await worker.fetch(makeRequest("/api/posts"), envWith(checkAnswers(403)), ctx);
   assert.equal(denied.status, 403);
-  assert.match(denied.headers.get("Content-Type"), /^application\/json/);
+  assert.match(denied.headers.get("Content-Type") ?? "", /^application\/json/);
 });
 
 test("agent and discovery surfaces are answered without asking Anubis", async () => {
   const fake = checkAnswers(401);
   const env = envWith(fake);
   for (const path of ["/robots.txt", "/llms.txt", "/sitemap.xml", "/.well-known/mcp/server-card.json", "/api/automod/queue", "/api/chat-link/x"]) {
-    const response = await worker.fetch(new Request(ORIGIN + path), env, {});
+    const response = await worker.fetch(new Request(ORIGIN + path), env, ctx);
     assert.notEqual(response.status, 307, path);
   }
   assert.equal(fake.seen.length, 0);
@@ -164,16 +164,16 @@ test("agent and discovery surfaces are answered without asking Anubis", async ()
 
 test("fail open: an unreachable or broken Anubis never takes the forum down", async () => {
   const down = fakeAnubis(() => { throw new Error("Anubis is not running"); });
-  assert.equal((await worker.fetch(page("/c/general"), envWith(down), {})).status, 200);
-  assert.equal((await worker.fetch(page("/c/general"), envWith(checkAnswers(500)), {})).status, 200);
-  const proxied = await worker.fetch(page("/.within.website/"), envWith(down), {});
+  assert.equal((await worker.fetch(page("/c/general"), envWith(down), ctx)).status, 200);
+  assert.equal((await worker.fetch(page("/c/general"), envWith(checkAnswers(500)), ctx)).status, 200);
+  const proxied = await worker.fetch(page("/.within.website/"), envWith(down), ctx);
   assert.equal(proxied.status, 503, "its own pages cannot be served without it");
 });
 
 test("no ANUBIS binding, or CAPTCHA=off, means no check and no reserved path", async () => {
   const fake = checkAnswers(401);
-  assert.equal((await worker.fetch(page("/c/general"), makeEnv({ CAPTCHA: "anubis" }), {})).status, 200);
-  assert.equal((await worker.fetch(page("/c/general"), makeEnv({ CAPTCHA: "off", ANUBIS: fake.binding }), {})).status, 200);
+  assert.equal((await worker.fetch(page("/c/general"), makeEnv({ CAPTCHA: "anubis" }), ctx)).status, 200);
+  assert.equal((await worker.fetch(page("/c/general"), makeEnv({ CAPTCHA: "off", ANUBIS: fake.binding }), ctx)).status, 200);
   assert.equal(fake.seen.length, 0);
 });
 
@@ -222,9 +222,9 @@ process.exit(0);
 `;
 
 test("the real upstream program, as WebAssembly, decides the way stock Anubis does", { skip: !built && "anubis/build/anubis.wasm is not built" }, () => {
-  const script = new URL("../anubis/build/real-run.mjs", import.meta.url);
+  const script = fileURLToPath(new URL("../anubis/build/real-run.mjs", import.meta.url) as unknown as string);
   writeFileSync(script, REAL_RUN);
-  const out = JSON.parse(execFileSync(process.execPath, [fileURLToPath(script)], { encoding: "utf8", timeout: 60_000 }).trim().split("\n").pop());
+  const out = JSON.parse(execFileSync(process.execPath, [script], { encoding: "utf8", timeout: 60_000 }).trim().split("\n").pop() ?? "");
   assert.equal(out.tool, 200, "a non-browser tool passes upstream's default policy");
   assert.equal(out.browser, 401, "a browser needs a challenge");
   assert.equal(out.scraper, 403, "a known AI scraper is denied");
@@ -237,8 +237,8 @@ test("the real upstream program, as WebAssembly, decides the way stock Anubis do
 // ---- the client's side: one reload when /api says a challenge is needed ----
 
 const memoryStorage = () => {
-  const map = new Map();
-  return { getItem: (k) => (map.has(k) ? map.get(k) : null), setItem: (k, v) => map.set(k, String(v)) };
+  const map = new Map<string, string>();
+  return { getItem: (k: string) => map.get(k) ?? null, setItem: (k: string, v: unknown) => { map.set(k, String(v)); } };
 };
 
 // Owner's pick, 2026-12-16: stock Anubis ties a pass to the visitor's
@@ -249,7 +249,7 @@ test("a pass is tied to the browser's User-Agent, not the visitor's address", as
   const env = await anubisEnv({ PASSWORD_PEPPER: "p".repeat(40), SITE_ORIGIN: "https://forum.example.org" });
   assert.equal(env.JWT_RESTRICTION_HEADER, "User-Agent");
   assert.equal(env.REDIRECT_DOMAINS, "forum.example.org");
-  assert.match(env.ED25519_PRIVATE_KEY_HEX, /^[0-9a-f]{64}$/);
+  assert.match(env.ED25519_PRIVATE_KEY_HEX ?? "", /^[0-9a-f]{64}$/);
   const bare = await anubisEnv({});
   assert.equal(bare.JWT_RESTRICTION_HEADER, "User-Agent", "set even with no secret or origin");
 });
