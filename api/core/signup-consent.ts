@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Sign-up consent, split by country (2026-12-17). Most visitors tick one
 // combined "i agree to the terms and the privacy policy" box. Where the law
 // wants each item agreed to on its own, sign-up shows separate boxes instead:
@@ -33,8 +32,8 @@
 import { HttpError } from "./http.ts";
 import { nowSeconds } from "./crypto.ts";
 
-export const ITEMIZED_CONSENT_COUNTRIES = Object.freeze(["CN", "KR"]);
-export const ITEMIZED_CONSENT_ITEMS = Object.freeze(["terms", "privacy", "overseas"]);
+export const ITEMIZED_CONSENT_COUNTRIES: readonly string[] = Object.freeze(["CN", "KR"]);
+export const ITEMIZED_CONSENT_ITEMS: readonly string[] = Object.freeze(["terms", "privacy", "overseas"]);
 // Bump when the wording or the items change, so stored records say which
 // version of the boxes someone agreed to.
 export const CONSENT_NOTICE_VERSION = "2026-12-17";
@@ -44,30 +43,43 @@ const COUNTRY_PATTERN = /^[A-Z]{2}$/;
 // Cloudflare's placeholders: XX = unknown, T1 = Tor. Neither is a country.
 const NOT_A_COUNTRY = new Set(["XX", "T1"]);
 
-export function normalizeCountry(value) {
+type ConsentMode = "itemized" | "combined";
+type CountryRequest = { readonly cf?: { readonly country?: unknown } | undefined } | null | undefined;
+export interface SignupConsent {
+  readonly country: string;
+  readonly detectedCountry: string;
+  readonly mode: ConsentMode;
+}
+
+// Parsed JSON body fields: an object's own keys, or nothing.
+function asRecord(value: unknown): Readonly<Record<string, unknown>> {
+  return value !== null && typeof value === "object" ? (value as Record<string, unknown>) : {};
+}
+
+export function normalizeCountry(value: unknown): string {
   if (typeof value !== "string") return "";
   const code = value.trim().toUpperCase();
   return COUNTRY_PATTERN.test(code) && !NOT_A_COUNTRY.has(code) ? code : "";
 }
 
-export function visitorCountry(request) {
+export function visitorCountry(request: CountryRequest): string {
   return normalizeCountry(request?.cf?.country);
 }
 
-export function consentModeFor(country) {
+export function consentModeFor(country: string): ConsentMode {
   return ITEMIZED_CONSENT_COUNTRIES.includes(country) ? "itemized" : "combined";
 }
 
 // Checks the body's consent block and returns the record to store. Throws
 // one 400 for anything missing, so the reply never says which box was empty.
-export function readSignupConsent(body, request) {
-  const consent = body && typeof body.consent === "object" && body.consent !== null ? body.consent : {};
+export function readSignupConsent(body: unknown, request: CountryRequest): SignupConsent {
+  const consent = asRecord(asRecord(body).consent);
   const detected = visitorCountry(request);
   const chosen = typeof consent.country === "string" && consent.country !== ""
     ? normalizeCountry(consent.country)
     : detected;
   const mode = consentModeFor(chosen);
-  const ticked = (key) => consent[key] === true;
+  const ticked = (key: string): boolean => consent[key] === true;
   const agreed = mode === "itemized"
     ? ITEMIZED_CONSENT_ITEMS.every(ticked)
     : ticked("agree");
@@ -75,7 +87,7 @@ export function readSignupConsent(body, request) {
   return { country: chosen, detectedCountry: detected, mode };
 }
 
-export async function storeSignupConsent(env, userId, record) {
+export async function storeSignupConsent(env: Pick<Env, "FORUM_DB">, userId: number | string, record: SignupConsent): Promise<void> {
   await env.FORUM_DB.prepare(
     "INSERT INTO signup_consents (user_id, country, detected_country, mode, items, notice_version, created_at) " +
       "VALUES (?, ?, ?, ?, ?, ?, ?)",
@@ -86,7 +98,7 @@ export async function storeSignupConsent(env, userId, record) {
   ).run();
 }
 
-export async function readSignupConsentRecord(db, userId) {
+export async function readSignupConsentRecord(db: D1Database, userId: number | string) {
   const row = await db.prepare(
     "SELECT country, detected_country, mode, items, notice_version, created_at FROM signup_consents WHERE user_id = ?",
   ).bind(Number(userId)).first();
@@ -102,6 +114,6 @@ export async function readSignupConsentRecord(db, userId) {
 }
 
 // GET /api/auth/consent: what the sign-up form needs to pick its boxes.
-export function consentRegionReply(request) {
+export function consentRegionReply(request: CountryRequest) {
   return { country: visitorCountry(request), itemizedCountries: ITEMIZED_CONSENT_COUNTRIES };
 }

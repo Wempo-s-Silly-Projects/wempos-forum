@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Agent bearer auth (MCP write tools): a trusted bot account presents
 // `Authorization: Bearer <token>`. Only SHA-256 hex digests of tokens live
 // server-side, in the AGENT_TOKENS secret: a JSON object
@@ -46,37 +45,43 @@ const AGENT_USER_BY_NAME_SQL = AGENT_USER_COLUMNS + "WHERE username_key = ? LIMI
 
 // A mapped value: a positive safe-integer id (number or digit string), or a
 // non-empty legacy username string.
-function isMappedValue(value) {
+type MappedValue = number | string;
+type AgentEnv = Pick<Env, "FORUM_DB"> & { readonly AGENT_TOKENS?: unknown };
+
+function isMappedValue(value: unknown): value is MappedValue {
   if (typeof value === "number") return Number.isSafeInteger(value) && value > 0;
   return typeof value === "string" && value !== "";
 }
 
 // Returns a frozen [[digest, value], ...] list, or null when the secret is
 // unset or not the expected shape.
-function parseAgentTokens(raw) {
+function parseAgentTokens(raw: unknown): ReadonlyArray<readonly [string, MappedValue]> | null {
   if (typeof raw !== "string" || raw === "") return null;
-  let parsed;
+  let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
   } catch {
     return null;
   }
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
-  const entries = Object.entries(parsed);
-  const valid = entries.every(([digest, value]) => DIGEST_PATTERN.test(digest) && isMappedValue(value));
-  return valid && entries.length > 0 ? Object.freeze(entries) : null;
+  const entries: Array<readonly [string, MappedValue]> = [];
+  for (const [digest, value] of Object.entries(parsed)) {
+    if (!DIGEST_PATTERN.test(digest) || !isMappedValue(value)) return null;
+    entries.push([digest, value]);
+  }
+  return entries.length > 0 ? Object.freeze(entries) : null;
 }
 
-function bearerToken(request) {
+function bearerToken(request: Request): string | null {
   const header = request.headers.get("Authorization");
   if (!header) return null;
   const match = header.trim().match(BEARER_PATTERN);
-  return match ? match[1] : null;
+  return match?.[1] ?? null;
 }
 
 // Constant-time over the whole list: every key is compared, no early return.
-function matchEntry(entries, digest) {
-  let found = null;
+function matchEntry(entries: ReadonlyArray<readonly [string, MappedValue]>, digest: string): MappedValue | null {
+  let found: MappedValue | null = null;
   for (const [key, value] of entries) {
     if (equalConstantTime(digest, key) && found === null) found = value;
   }
@@ -84,7 +89,7 @@ function matchEntry(entries, digest) {
 }
 
 // Numeric → lookup by id (preferred); otherwise the legacy username form.
-function loadMappedUser(env, value) {
+function loadMappedUser(env: AgentEnv, value: MappedValue): Promise<Record<string, unknown> | null> {
   const asText = String(value);
   if (NUMERIC_ID_PATTERN.test(asText) && Number.isSafeInteger(Number(asText))) {
     return env.FORUM_DB.prepare(AGENT_USER_BY_ID_SQL).bind(Number(asText)).first();
@@ -92,11 +97,11 @@ function loadMappedUser(env, value) {
   return env.FORUM_DB.prepare(AGENT_USER_BY_NAME_SQL).bind(asText.toLowerCase()).first();
 }
 
-function shapeSessionUser(row) {
+function shapeSessionUser(row: Record<string, unknown>) {
   return {
     id: Number(row.id),
     username: row.username,
-    role: publicRole(row.role),
+    role: typeof row.role === "string" ? publicRole(row.role) : null,
     bio: row.bio || "",
     avatarStatus: row.avatar_status || null,
     avatarUrl: row.avatar_mime ? "/api/avatars/" + row.id + "?v=" + row.avatar_version : null,
@@ -104,7 +109,7 @@ function shapeSessionUser(row) {
   };
 }
 
-export async function agentFromRequest(request, env) {
+export async function agentFromRequest(request: Request, env: AgentEnv) {
   const token = bearerToken(request);
   if (!token) return null;
   const entries = parseAgentTokens(env && env.AGENT_TOKENS);

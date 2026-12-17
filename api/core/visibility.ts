@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // v4.0 core leaf: read-time visibility — the single predicate every read
 // path consults. No imports: it is pure SQL over env.FORUM_DB.
 //
@@ -37,7 +36,17 @@
 // doesn't see the blockee's. Staff bypass, like the ban check, so desk
 // review never breaks on a member block.
 import { blockPairExists } from "./blocks.ts";
-export async function canViewPost(env, row, viewer) {
+interface VisibilityRow {
+  readonly visibility?: unknown;
+  readonly author_id?: unknown;
+  readonly parent_id?: unknown;
+}
+
+export async function canViewPost(
+  env: Env,
+  row: VisibilityRow | null | undefined,
+  viewer: { readonly id?: unknown; readonly role?: unknown } | null | undefined,
+): Promise<boolean> {
   if (!row) return false;
   const isStaff = Boolean(viewer && (viewer.role === "owner" || viewer.role === "admin"));
   if (row.visibility !== "public" && !isStaff) return false;
@@ -58,7 +67,7 @@ export async function canViewPost(env, row, viewer) {
   for (let depth = 0; ancestorId !== null && ancestorId !== undefined && depth < 2; depth++) {
     const ancestor = await env.FORUM_DB.prepare(
       "SELECT id, author_id, visibility, parent_id FROM posts WHERE id = ? LIMIT 1",
-    ).bind(Number(ancestorId)).first();
+    ).bind(Number(ancestorId)).first<VisibilityRow>();
     if (!ancestor || (ancestor.visibility !== "public" && !isStaff)) return false;
     const ancestorBanned = await env.FORUM_DB.prepare(
       "SELECT 1 FROM bans b WHERE b.user_id = ? AND b.revoked_at IS NULL " +
@@ -77,12 +86,12 @@ export async function canViewPost(env, row, viewer) {
 // list reads that cannot loop per row. ACTIVE_BAN_SQL(column) is the active-
 // ban predicate keyed on any user-id column (expired/revoked bans don't
 // count); it binds nothing.
-export const ACTIVE_BAN_SQL = (column) =>
+export const ACTIVE_BAN_SQL = (column: string): string =>
   "EXISTS (SELECT 1 FROM bans b WHERE b.user_id = " + column +
   " AND b.revoked_at IS NULL AND (b.expires_at IS NULL OR b.expires_at > " +
   "CAST(strftime('%s','now') AS INTEGER)))";
 
-const viewableLevelSql = (alias) =>
+const viewableLevelSql = (alias: string): string =>
   alias + ".visibility = 'public' AND NOT " + ACTIVE_BAN_SQL(alias + ".author_id") +
   " AND NOT EXISTS (SELECT 1 FROM blocks bk WHERE (bk.blocker_id = ? AND bk.blocked_id = " +
   alias + ".author_id) OR (bk.blocked_id = ? AND bk.blocker_id = " + alias + ".author_id))";
@@ -92,9 +101,9 @@ const viewableLevelSql = (alias) =>
 // no active ban. Public numbers (leaderboard, profile counts) and the
 // archive's deletion-time visibility read through it, so a public reply under
 // a hidden or banned-author root never counts and never archives as public.
-const publicLevelSql = (alias) =>
+const publicLevelSql = (alias: string): string =>
   alias + ".visibility = 'public' AND NOT " + ACTIVE_BAN_SQL(alias + ".author_id");
-export function publicChainSql(alias) {
+export function publicChainSql(alias: string): string {
   return "(" + publicLevelSql(alias) + " AND (" + alias + ".parent_id IS NULL OR EXISTS (SELECT 1 FROM posts pc1 " +
     "WHERE pc1.id = " + alias + ".parent_id AND " + publicLevelSql("pc1") +
     " AND (pc1.parent_id IS NULL OR EXISTS (SELECT 1 FROM posts pc2 WHERE pc2.id = pc1.parent_id AND " +
@@ -107,7 +116,7 @@ export function publicChainSql(alias) {
 // Binds the viewer id VIEWABLE_POST_BINDS times, in text order. Staff callers
 // skip it (their reads bypass, as canViewPost does).
 export const VIEWABLE_POST_BINDS = 6;
-export function viewablePostSql(idExpr) {
+export function viewablePostSql(idExpr: string): string {
   return "EXISTS (SELECT 1 FROM posts vp0 WHERE vp0.id = " + idExpr + " AND " + viewableLevelSql("vp0") +
     " AND (vp0.parent_id IS NULL OR EXISTS (SELECT 1 FROM posts vp1 WHERE vp1.id = vp0.parent_id AND " +
     viewableLevelSql("vp1") +

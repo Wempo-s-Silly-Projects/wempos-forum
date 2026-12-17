@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 const FAILURE_THRESHOLD = 3;
 const RECOVERY_THRESHOLD = 3;
 const CACHE_TTL_MS = 5_000;
@@ -29,12 +28,21 @@ const READ_STATE_SQL = `
   LIMIT 1
 `;
 
-let cachedDatabase = null;
-let cachedState = null;
+interface MaintenanceState {
+  active: boolean;
+  failureStreak: number;
+  successStreak: number;
+  lastCheckedAt: string | null;
+  lastTransitionAt: string | null;
+}
+type MaintenanceEnv = { readonly FORUM_DB?: D1Database } | null | undefined;
+
+let cachedDatabase: D1Database | null = null;
+let cachedState: MaintenanceState | null = null;
 let cachedUntil = 0;
 let cacheGeneration = 0;
 
-function emptyState() {
+function emptyState(): MaintenanceState {
   return {
     active: false,
     failureStreak: 0,
@@ -44,7 +52,7 @@ function emptyState() {
   };
 }
 
-function normaliseState(row) {
+function normaliseState(row: Record<string, unknown> | null): MaintenanceState {
   if (!row) return emptyState();
   return {
     active: Number(row.active) === 1,
@@ -59,12 +67,12 @@ function normaliseState(row) {
   };
 }
 
-async function readState(database) {
+async function readState(database: D1Database): Promise<MaintenanceState> {
   const row = await database.prepare(READ_STATE_SQL).first();
   return normaliseState(row);
 }
 
-export async function isAutoMaintenanceActive(env) {
+export async function isAutoMaintenanceActive(env: MaintenanceEnv): Promise<boolean> {
   const database = env?.FORUM_DB;
   if (!database) return false;
 
@@ -91,7 +99,9 @@ export async function isAutoMaintenanceActive(env) {
   }
 }
 
-export async function recordMaintenanceHealth(env, healthy, now = Date.now()) {
+export async function recordMaintenanceHealth(
+  env: MaintenanceEnv, healthy: unknown, now: number = Date.now(),
+): Promise<MaintenanceState | null> {
   const database = env?.FORUM_DB;
   if (!database) return null;
 

@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Accounts v2 (2026-12-15): the version marker, the migration deadline and
 // the gate for v2-only features. Nothing here deletes or edits an account:
 // a legacy (v1) account keeps its sign-in, posts and profile forever. The
@@ -41,7 +40,7 @@ export const ACCOUNTS_V2_SAME_PASSWORD_MESSAGE =
 
 // accountVersion(row) -> 1 or 2. Rows read before migration 0102 (or a
 // projection that leaves the column out) count as legacy.
-export function accountVersion(value) {
+export function accountVersion(value: unknown): number {
   return Number(value) === ACCOUNT_VERSION_V2 ? ACCOUNT_VERSION_V2 : ACCOUNT_VERSION_LEGACY;
 }
 
@@ -52,12 +51,12 @@ export function accountVersion(value) {
 // v2 stamp accounts_v2_at = created_at at sign-up, so "later than created_at"
 // leaves them out; upgrades on or after the deadline don't count either.
 // Only the boolean ever leaves the server, never the upgrade stamp.
-export function earlyV2Sql(alias) {
+export function earlyV2Sql(alias: string): string {
   return "(" + alias + ".account_version = 2 AND " + alias + ".accounts_v2_at > " + alias + ".created_at AND " +
     alias + ".accounts_v2_at < " + ACCOUNTS_V2_DEADLINE + ")";
 }
 
-export function accountsV2Status(version, now = nowSeconds()) {
+export function accountsV2Status(version: unknown, now: number = nowSeconds()) {
   const upgraded = accountVersion(version) === ACCOUNT_VERSION_V2;
   return {
     version: upgraded ? ACCOUNT_VERSION_V2 : ACCOUNT_VERSION_LEGACY,
@@ -69,7 +68,7 @@ export function accountsV2Status(version, now = nowSeconds()) {
   };
 }
 
-export async function readAccountVersion(env, userId) {
+export async function readAccountVersion(env: Pick<Env, "FORUM_DB">, userId: number | string): Promise<number> {
   const row = await env.FORUM_DB.prepare("SELECT account_version FROM users WHERE id = ? LIMIT 1")
     .bind(Number(userId)).first();
   return accountVersion(row?.account_version);
@@ -81,7 +80,11 @@ export async function readAccountVersion(env, userId) {
 // legacy account gets a 403 with code accounts_v2_required. It fails closed:
 // with no signed-in user it answers the usual 401 at any time, so a route
 // that forgets requireUser can't hand a v2-only feature to a guest.
-export async function requireAccountsV2(env, session, now = nowSeconds()) {
+export async function requireAccountsV2(
+  env: Pick<Env, "FORUM_DB">,
+  session: { readonly user?: { readonly id: number | string } | null } | null | undefined,
+  now: number = nowSeconds(),
+): Promise<void> {
   if (!session?.user) throw new HttpError(401, "sign in to do that!");
   if (now < ACCOUNTS_V2_DEADLINE) return;
   if ((await readAccountVersion(env, session.user.id)) === ACCOUNT_VERSION_V2) return;

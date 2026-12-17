@@ -18,24 +18,23 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // v4.0 core leaf: the crypto primitives everything else bottoms out on —
 // time, hex/base64url codecs, random tokens, SHA-256, constant-time string
 // comparison. Imports nothing (Web Crypto + TextEncoder only); every other
 // core module may import from here, never the reverse.
 const encoder = new TextEncoder();
 
-export function nowSeconds() {
+export function nowSeconds(): number {
   return Math.floor(Date.now() / 1000);
 }
 
-export function hex(bytes) {
+export function hex(bytes: Iterable<number>): string {
   let result = "";
   for (const value of bytes) result += value.toString(16).padStart(2, "0");
   return result;
 }
 
-export function fromHex(value) {
+export function fromHex(value: string): Uint8Array {
   const bytes = new Uint8Array(value.length / 2);
   for (let i = 0; i < bytes.length; i++) {
     bytes[i] = Number.parseInt(value.slice(i * 2, i * 2 + 2), 16);
@@ -43,17 +42,17 @@ export function fromHex(value) {
   return bytes;
 }
 
-function base64Url(bytes) {
+function base64Url(bytes: Iterable<number>): string {
   let binary = "";
   for (const value of bytes) binary += String.fromCharCode(value);
   return btoa(binary).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
 }
 
-export function randomToken(size = 32) {
+export function randomToken(size: number = 32): string {
   return base64Url(crypto.getRandomValues(new Uint8Array(size)));
 }
 
-export async function sha256Hex(value) {
+export async function sha256Hex(value: string): Promise<string> {
   return hex(new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(value))));
 }
 
@@ -62,21 +61,24 @@ export async function sha256Hex(value) {
 // lengths match; the length difference is folded into the result instead of
 // returning early. Workers ship crypto.subtle.timingSafeEqual (equal-length
 // buffers only); node --test falls back to the pure-JS XOR loop.
-function padded(bytes, size) {
+function padded(bytes: Uint8Array, size: number): Uint8Array {
   const result = new Uint8Array(size);
   result.set(bytes);
   return result;
 }
 
-function bytesEqual(left, right) {
-  const native = globalThis.crypto?.subtle?.timingSafeEqual;
-  if (typeof native === "function") return native.call(globalThis.crypto.subtle, left, right);
+// Workers' SubtleCrypto has timingSafeEqual; Node's (tests) doesn't.
+type MaybeTimingSafe = { timingSafeEqual?: (a: ArrayBufferView, b: ArrayBufferView) => boolean };
+
+function bytesEqual(left: Uint8Array, right: Uint8Array): boolean {
+  const subtle: MaybeTimingSafe = crypto.subtle;
+  if (typeof subtle.timingSafeEqual === "function") return subtle.timingSafeEqual(left, right);
   let mismatch = 0;
-  for (let i = 0; i < left.length; i++) mismatch |= left[i] ^ right[i];
+  for (let i = 0; i < left.length; i++) mismatch |= (left[i] ?? 0) ^ (right[i] ?? 0);
   return mismatch === 0;
 }
 
-export function equalConstantTime(a, b) {
+export function equalConstantTime(a: unknown, b: unknown): boolean {
   if (typeof a !== "string" || typeof b !== "string") return false;
   const left = encoder.encode(a);
   const right = encoder.encode(b);

@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Pin options (Discourse-parity A4): Discourse's "pin until a date", "pin
 // in this category only vs globally" and "unpin after reading"
 // (automatically_unpin_topics), rebuilt for this forum (no Discourse code).
@@ -48,7 +47,7 @@ export const PIN_CLEARED_PREFIX = "pin_cleared.";
 // module is on and the pin has lapsed, is board-only on the home feed, or
 // this viewer unpinned it. Bind-free (the viewer id goes in as a checked
 // integer literal) so no call site's bind order changes.
-export function effectivePinnedSql(viewer, onHome) {
+export function effectivePinnedSql(viewer: { readonly id?: unknown } | null | undefined, onHome: unknown): string {
   const now = "CAST(strftime('%s','now') AS INTEGER)";
   const arms = [
     "EXISTS (SELECT 1 FROM site_settings pu WHERE pu.key = '" + PIN_UNTIL_PREFIX + "' || p.id " +
@@ -69,7 +68,7 @@ export function effectivePinnedSql(viewer, onHome) {
 
 // POST_SELECT with its p.pinned_at column swapped for the effective one, so
 // the payload's pinnedAt and the feed cursor agree with the ORDER BY.
-export function withEffectivePin(select, pinnedSql) {
+export function withEffectivePin(select: string, pinnedSql: string): string {
   const column = "p.pinned_at, ";
   const at = select.indexOf(column);
   if (at < 0 || select.indexOf(column, at + 1) >= 0) {
@@ -80,7 +79,7 @@ export function withEffectivePin(select, pinnedSql) {
 
 // Every row a pin leaves behind, dropped on unpin and before a re-pin.
 // substr, not LIKE: the "_" in the prefix would be a LIKE wildcard.
-export async function clearPinRows(db, postId) {
+export async function clearPinRows(db: D1Database, postId: number | string): Promise<void> {
   const cleared = PIN_CLEARED_PREFIX + postId + ".";
   await db.batch([
     db.prepare("DELETE FROM site_settings WHERE key IN (?, ?)")
@@ -90,7 +89,9 @@ export async function clearPinRows(db, postId) {
 }
 
 // "Unpin for me": remember the pinned_at this member dismissed.
-export async function clearPinFor(db, postId, userId, pinnedAt, now) {
+export async function clearPinFor(
+  db: D1Database, postId: number | string, userId: number | string, pinnedAt: unknown, now: number,
+): Promise<D1Result> {
   return db.prepare(
     "INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?) " +
       "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
