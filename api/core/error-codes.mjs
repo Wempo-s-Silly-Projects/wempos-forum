@@ -54,6 +54,7 @@ export const ERROR_CODES = Object.freeze({
   image_type_upload: "upload a JPEG, PNG or WebP image.",
   image_type_unsupported: "only JPEG, PNG and WebP images work here.",
   rate_limited: "whoa, slow down a little! wait a sec and try again.",
+  consent_required: "you need to tick everything marked required to join.",
   sign_in_required: "sign in to do that!",
   session_expired: "your session ran out. reload the page and sign in again.",
   csrf_stale: "your security token is out of date. reload the page and try again.",

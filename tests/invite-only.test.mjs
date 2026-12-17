@@ -53,7 +53,7 @@ async function setup({ on = true } = {}) {
 
 const register = (env, username, inviteCode) => call(env, "/api/auth/register", {
   method: "POST", session: forgeSession(env.__sqlite, null),
-  body: { username, password: PASSWORD, ...(inviteCode === undefined ? {} : { inviteCode }) },
+  body: { username, password: PASSWORD, consent: { agree: true }, ...(inviteCode === undefined ? {} : { inviteCode }) },
 });
 const makeCode = async (env, who, body = {}) => call(env, "/api/admin/invite-codes", { method: "POST", session: who?.session, body });
 const left = (env) => env.__sqlite.prepare("SELECT value FROM site_settings WHERE key LIKE 'invite_code.%'").all()

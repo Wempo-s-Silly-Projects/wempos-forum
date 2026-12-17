@@ -44,6 +44,7 @@ import { getSetting } from "./core/site-settings.mjs";
 import { applyDefaultHideProfile } from "./core/hidden-profile.mjs";
 import { giveInviteUseBack, takeInviteUse } from "./invite-codes.mjs";
 import { sendWelcomeMessage } from "./welcome.mjs";
+import { consentRegionReply, readSignupConsent, storeSignupConsent } from "./core/signup-consent.mjs";
 
 // Onboarding cards (v5.96.0 Part D): for an account's first 9 days (days
 // 0..8) the session carries the few facts the home page's cards decide from:
@@ -230,6 +231,10 @@ async function handleFirstAdminSetupRoute(request, env, url, path, method) {
 }
 
 async function handleRegistrationRoute(request, env, url, path, method) {
+  // Which consent boxes the sign-up form shows (split by country, 0107).
+  if (path === "/api/auth/consent" && method === "GET") {
+    return json(consentRegionReply(request), 200, { "Cache-Control": "private, no-store" });
+  }
   if (path === "/api/auth/register" && method === "POST") {
     const guest = await requireCsrf(request, env);
     await rateLimit(request, env, "register");
@@ -238,6 +243,8 @@ async function handleRegistrationRoute(request, env, url, path, method) {
     await assertNetworkNotBanned(request, env);
     const body = await readJson(request);
     const credentials = validateNewCredentials(body);
+    // Sign-up consent (0107): checked before anything is counted or made.
+    const consent = readSignupConsent(body, request);
     // Usernames must survive the word filter untouched: unlike bios (and post
     // bodies), a username is never worth masking, so ANY alteration (masking,
     // removal, case-insensitive match) rejects registration with a generic
@@ -268,6 +275,7 @@ async function handleRegistrationRoute(request, env, url, path, method) {
         if (!inviteKey) throw new HttpError(403, "you need a working invite code to join right now.");
       }
       user = await storeUser(env, credentials, "member");
+      await storeSignupConsent(env, user.id, consent);
     } catch (error) {
       if (inviteKey) await giveInviteUseBack(env, inviteKey);
       await giveSignupSlotBack(env, signupSlot);

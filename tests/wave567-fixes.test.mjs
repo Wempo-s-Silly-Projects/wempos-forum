@@ -107,7 +107,7 @@ async function registerAndCapture() {
   const guest = forgeGuestSession(base.__sqlite);
   const { seen, env } = captureSql(base);
   const response = await call(env, "/api/auth/register", {
-    method: "POST", body: { username: "newbie", password: "correct-horse-battery" }, session: guest,
+    method: "POST", body: { username: "newbie", password: "correct-horse-battery", consent: { agree: true } }, session: guest,
   });
   assert.equal(response.status, 201, await response.clone().text());
   const insertAt = seen.findIndex((sql) => sql.startsWith("INSERT INTO users"));
