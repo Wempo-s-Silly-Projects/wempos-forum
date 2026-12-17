@@ -135,7 +135,7 @@ export async function pollPayload(db, postId, viewerId, canManage = false) {
 
 // Wave 5.13: the shared gate for the poll writes below — signed-in, not
 // banned, rate-limited, thread viewable (404 otherwise) and carrying a poll.
-async function pollForWrite(request, env, path) {
+async function pollForWrite(request: Request, env: Env, path: string) {
   const session = await requireUser(request, env);
   await assertNotBanned(env, session.user.id);
   await rateLimit(request, env, "write", String(session.user.id));
@@ -171,7 +171,7 @@ async function assertPollOpen(db, poll, postId) {
 const isStaffRole = (user) => user.role === "owner" || user.role === "admin";
 
 // F1: close or reopen voting — the thread root's author or staff (public role).
-async function handlePollCloseRoute(request, env, url, path, method) {
+async function handlePollCloseRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   if (method !== "PATCH" || !/^\/api\/posts\/[0-9]+\/poll$/.test(path)) return null;
   const { session, post, poll } = await pollForWrite(request, env, path);
   if (Number(post.author_id) !== session.user.id && !isStaffRole(session.user)) {
@@ -194,7 +194,7 @@ async function handlePollCloseRoute(request, env, url, path, method) {
 }
 
 // F2: take back my vote — removes only the caller's own row, open polls only.
-async function handlePollUnvoteRoute(request, env, url, path, method) {
+async function handlePollUnvoteRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   if (method !== "DELETE" || !/^\/api\/posts\/[0-9]+\/poll$/.test(path)) return null;
   const { session, post, poll } = await pollForWrite(request, env, path);
   await assertPollOpen(env.FORUM_DB, poll, post.id);
@@ -207,7 +207,7 @@ async function handlePollUnvoteRoute(request, env, url, path, method) {
   return json({ ok: true });
 }
 
-async function handlePollCreateRoute(request, env, url, path, method) {
+async function handlePollCreateRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   const db = env.FORUM_DB;
   const match = path.match(/^\/api\/posts\/([0-9]+)\/poll$/);
   if (match && method === "POST") {
@@ -273,7 +273,7 @@ async function handlePollCreateRoute(request, env, url, path, method) {
   return null;
 }
 
-async function handlePollVoteRoute(request, env, url, path, method) {
+async function handlePollVoteRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   const db = env.FORUM_DB;
   const match = path.match(/^\/api\/posts\/([0-9]+)\/poll$/);
   if (match && method === "PUT") {
@@ -311,7 +311,7 @@ async function handlePollVoteRoute(request, env, url, path, method) {
   return null;
 }
 
-export async function handlePollRoutes(request, env, url, path, method) {
+export async function handlePollRoutes(request: Request, env: Env, url: URL, path: string, method: string) {
   const created = await handlePollCreateRoute(request, env, url, path, method);
   if (created) return created;
   const voted = await handlePollVoteRoute(request, env, url, path, method);

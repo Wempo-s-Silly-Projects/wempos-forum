@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Media gallery (v3.0.1, was the GIF marketplace): a shared library of images
 // (GIF, JPEG, PNG, WebP) members upload once and
 // everyone can use. Moderation mirrors the attachments desk: uploads land
@@ -42,10 +41,10 @@ export const GIF_ID_ROUTE = /^\/api\/gifs\/([0-9a-f-]{36})$/;
 const GIF_ADMIN_ROUTE = /^\/api\/admin\/gifs\/([0-9a-f-]{36})\/(approve|reject)$/;
 const GIF_CHUNK_BYTES = 2_000_000 - 100_000;
 
-export async function handleGifRoutes(request, env, url, path, method, ctx) {
+export async function handleGifRoutes(request: Request, env: Env, url: URL, path: string, method: string) {
   const serving = await handleGifServingRoute(request, env, path, method);
   if (serving) return serving;
-  const upload = await handleGifUploadRoute(request, env, path, method, ctx);
+  const upload = await handleGifUploadRoute(request, env, path, method);
   if (upload) return upload;
   const list = await handleGifListRoute(request, env, path, method);
   if (list) return list;
@@ -57,7 +56,7 @@ export async function handleGifRoutes(request, env, url, path, method, ctx) {
 // Serve: approved gifs are public with immutable versioned caching, exactly
 // like approved attachments; pending ones serve to their uploader and the
 // mods; rejected/unknown are the shared 404.
-export async function handleGifServingRoute(request, env, path, method) {
+export async function handleGifServingRoute(request: Request, env: Env, path: string, method: string) {
   const gifMatch = path.match(GIF_ID_ROUTE);
   if (!gifMatch) return null;
   if (method !== "GET") throw new HttpError(405, "that method isn't supported.");
@@ -96,7 +95,7 @@ export async function handleGifServingRoute(request, env, path, method) {
 // hash-dedup: uploading bytes whose hash already has an APPROVED gif returns
 // that gif (reuse: true) instead of storing anything; anything else lands a
 // pending row with its chunks.
-export async function handleGifUploadRoute(request, env, path, method) {
+export async function handleGifUploadRoute(request: Request, env: Env, path: string, method: string) {
   const db = env.FORUM_DB;
   if (path !== "/api/gifs" || method !== "POST") return null;
   const session = await requireUser(request, env);
@@ -200,15 +199,15 @@ export async function handleGifUploadRoute(request, env, path, method) {
   return json({ id, reuse: false }, 201);
 }
 
-function approvedGifByHash(db, hash) {
+function approvedGifByHash(db: D1Database, hash: string): Promise<Record<string, unknown> | null> {
   return db.prepare(
     "SELECT id FROM gifs WHERE hash = ? AND status = 'approved' " +
       "AND NOT EXISTS (SELECT 1 FROM revoked_attachment_hashes r WHERE r.hash = gifs.hash) LIMIT 1",
   ).bind(hash).first();
 }
 
-function gifChunkInsertStatements(db, id, bytes) {
-  const statements = [];
+function gifChunkInsertStatements(db: D1Database, id: unknown, bytes: Uint8Array): D1PreparedStatement[] {
+  const statements: D1PreparedStatement[] = [];
   for (let seq = 0, offset = 0; offset < bytes.length; seq += 1, offset += GIF_CHUNK_BYTES) {
     statements.push(
       db.prepare("INSERT INTO gif_chunks (gif_id, seq, data) VALUES (?, ?, ?)")
@@ -218,7 +217,7 @@ function gifChunkInsertStatements(db, id, bytes) {
   return statements;
 }
 
-function bytesEqual(left, right) {
+function bytesEqual(left: Uint8Array, right: Uint8Array): boolean {
   if (left.length !== right.length) return false;
   for (let index = 0; index < left.length; index += 1) {
     if (left[index] !== right[index]) return false;
@@ -226,12 +225,12 @@ function bytesEqual(left, right) {
   return true;
 }
 
-function bytesToHex(buffer) {
+function bytesToHex(buffer: ArrayBuffer): string {
   return [...new Uint8Array(buffer)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 // Approved library list (newest first): the picker renders this.
-export async function handleGifListRoute(request, env, path, method) {
+export async function handleGifListRoute(request: Request, env: Env, path: string, method: string) {
   if (path !== "/api/gifs" || method !== "GET") return null;
   const result = await env.FORUM_DB.prepare(
     "SELECT id, version, use_count FROM gifs WHERE status = 'approved' " +
@@ -251,7 +250,7 @@ export async function handleGifListRoute(request, env, path, method) {
 // Concatenates a GIF's chunks in seq order — null when the set is empty
 // (callers turn that into the shared 404, fail-safe). Used by the serve route
 // AND by attachments.mjs's content-addressed resolve (marketplace canonical).
-export async function assembledGifBytes(db, gifId) {
+export async function assembledGifBytes(db: D1Database, gifId: unknown): Promise<Uint8Array | null> {
   const result = await db.prepare(
     "SELECT data FROM gif_chunks WHERE gif_id = ? ORDER BY seq",
   ).bind(gifId).all();
@@ -268,7 +267,7 @@ export async function assembledGifBytes(db, gifId) {
 }
 
 // mod desk for the library: mirrors the attachments queue.
-async function handleGifAdminRoutes(request, env, url, path, method) {
+async function handleGifAdminRoutes(request: Request, env: Env, url: URL, path: string, method: string) {
   const db = env.FORUM_DB;
   if (path === "/api/admin/gifs" && method === "GET") {
     await requireStaff(request, env, false);

@@ -44,7 +44,8 @@ const COUNTRY_PATTERN = /^[A-Z]{2}$/;
 const NOT_A_COUNTRY = new Set(["XX", "T1"]);
 
 type ConsentMode = "itemized" | "combined";
-type CountryRequest = { readonly cf?: { readonly country?: unknown } | undefined } | null | undefined;
+// cf is Cloudflare's per-request metadata; only its country is read here.
+type CountryRequest = { readonly cf?: unknown } | null | undefined;
 export interface SignupConsent {
   readonly country: string;
   readonly detectedCountry: string;
@@ -63,7 +64,8 @@ export function normalizeCountry(value: unknown): string {
 }
 
 export function visitorCountry(request: CountryRequest): string {
-  return normalizeCountry(request?.cf?.country);
+  const cf = request?.cf as { readonly country?: unknown } | null | undefined;
+  return normalizeCountry(cf?.country);
 }
 
 export function consentModeFor(country: string): ConsentMode {

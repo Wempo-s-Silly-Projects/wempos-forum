@@ -288,7 +288,7 @@ async function handleNotificationPrefsRoute(request, env, method) {
 
 // The unread badge: the same rows the list shows (wave 40) — staff count
 // every row, members only the rows MEMBER_ROW_FILTER keeps.
-async function unreadCount(env, userId, role = null) {
+async function unreadCount(env: Env, userId: unknown, role: string | null = null) {
   const row = await (isStaffRole(role)
     ? env.FORUM_DB.prepare(
       "SELECT COUNT(*) AS unread FROM notifications WHERE user_id = ? AND read_at IS NULL",

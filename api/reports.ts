@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // v4.0 plan 3, Task 4: the "who reviews" module — every queue. Post reports
 // (create / queue / resolve), profile reports (create + admin desk — moved
 // here from profiles.mjs so both report families sit together, per the
@@ -37,7 +36,7 @@ import { canViewPost } from "./core/visibility.ts";
 import { DSA_JOIN_SQL, finishIllegalReport, illegalDetailsFrom, illegalFromRow, recordIllegalReport } from "./dsa-reports.ts";
 import { syncSearchPosts } from "./search-index.ts";
 
-async function handleReportCreateRoute(request, env, url, path, method) {
+async function handleReportCreateRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   const db = env.FORUM_DB;
   const reportMatch = path.match(/^\/api\/posts\/([0-9]+)\/reports$/);
   if (reportMatch && method === "POST") {
@@ -47,7 +46,7 @@ async function handleReportCreateRoute(request, env, url, path, method) {
     const postId = Number(reportMatch[1]);
     if (!Number.isSafeInteger(postId) || postId < 1) throw new HttpError(404, "couldn't find that post.");
     const post = await postById(env, postId, session.user.id);
-    if (!(await canViewPost(env, post, session.user))) throw new HttpError(404, "couldn't find that post.");
+    if (!post || !(await canViewPost(env, post, session.user))) throw new HttpError(404, "couldn't find that post.");
     if (Number(post.author_id) === session.user.id) throw new HttpError(400, "you can't report your own post.");
     const body = await readJson(request);
     const reason = applyWordFilter(requiredText(body.reason, "report reason", 500), filterWords(env));
@@ -78,7 +77,7 @@ async function handleReportCreateRoute(request, env, url, path, method) {
   return null;
 }
 
-async function handleReportQueueRoute(request, env, url, path, method) {
+async function handleReportQueueRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   const db = env.FORUM_DB;
   if (path === "/api/admin/reports" && method === "GET") {
     await requireStaff(request, env, false);
@@ -128,7 +127,7 @@ async function handleReportQueueRoute(request, env, url, path, method) {
   return null;
 }
 
-async function hidePostForOpenReport(db, reportId, modId, now) {
+async function hidePostForOpenReport(db: D1Database, reportId: number, modId: number, now: number) {
   const results = await db.batch([
     db.prepare(
       "UPDATE posts SET visibility = 'hidden' WHERE id = (" +
@@ -152,7 +151,7 @@ async function hidePostForOpenReport(db, reportId, modId, now) {
   }
 }
 
-async function dismissOpenReport(db, reportId, modId, now) {
+async function dismissOpenReport(db: D1Database, reportId: number, modId: number, now: number) {
   const [result] = await db.batch([
     db.prepare(
       "UPDATE reports SET status = 'dismissed', resolved_at = ?, resolved_by = ? " +
@@ -166,7 +165,7 @@ async function dismissOpenReport(db, reportId, modId, now) {
   }
 }
 
-async function handleReportResolveRoute(request, env, url, path, method) {
+async function handleReportResolveRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   const match = path.match(/^\/api\/admin\/reports\/([0-9]+)\/resolve$/);
   if (!match || method !== "POST") return null;
 
@@ -214,7 +213,7 @@ async function handleReportResolveRoute(request, env, url, path, method) {
 // an unpin of an unpinned thread into a 409 instead of a silent no-op.
 const THREAD_PIN_ROUTE = /^\/api\/admin\/threads\/([0-9]+)\/(pin|unpin)$/;
 
-async function handleThreadPinRoute(request, env, url, path, method) {
+async function handleThreadPinRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   const db = env.FORUM_DB;
   const match = path.match(THREAD_PIN_ROUTE);
   if (!match || method !== "POST") return null;
@@ -268,7 +267,7 @@ async function handleThreadPinRoute(request, env, url, path, method) {
 // Hidden posts (v3.0.1, the nuke): the mod-only page. Lists every post
 // normal surfaces never carry — a hidden row or ANY row by an actively
 // banned author — bodies included, since mods ARE the only in-app door now.
-async function handleHiddenPostsRoute(request, env, url, path, method) {
+async function handleHiddenPostsRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   const db = env.FORUM_DB;
   if (path !== "/api/admin/hidden" || method !== "GET") return null;
   await requireStaff(request, env, false);
@@ -317,7 +316,7 @@ async function handleHiddenPostsRoute(request, env, url, path, method) {
 // Report-a-profile (v2.5): members report another member's profile surface
 // (bio/flair/banner/custom CSS) — the moderation desk handles the queue
 // (open first, resolve mirrors the post-reports route).
-async function handleProfileReportRoute(request, env, url, path, method) {
+async function handleProfileReportRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   const db = env.FORUM_DB;
   const reportMatch = path.match(/^\/api\/users\/([0-9]+)\/reports$/);
   if (reportMatch && method === "POST") {
@@ -342,12 +341,12 @@ async function handleProfileReportRoute(request, env, url, path, method) {
       ).bind(profileUserId, session.user.id, reason, nowSeconds()),
     ]);
     requireMutationApplied(results[0]);
-    return json({ id: Number(results[0].meta.last_row_id) }, 201);
+    return json({ id: Number(results[0]?.meta.last_row_id) }, 201);
   }
   return null;
 }
 
-async function handleProfileReportAdminRoute(request, env, url, path, method) {
+async function handleProfileReportAdminRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   const db = env.FORUM_DB;
   if (path === "/api/admin/profile-reports" && method === "GET") {
     await requireStaff(request, env, false);

@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // TOTP two-factor sign-in (v4.0.1, backup codes v4.8.1): setup/confirm/
 // disable on the member's own hand, plus the login-step verification.
 // 2FA only — no email fallback; the recovery path is the single-use backup
@@ -54,7 +53,7 @@ const BACKUP_CODE_PATTERN = /^[A-Za-z0-9_-]{8}$/;
 // One answer shape for every code prompt: a 6-digit input rides the TOTP path,
 // an 8-char base64url input rides the backup burn, anything else is simply
 // wrong. Trimmed here so a stray space can't fail an honest paste.
-export function codeAnswer(value) {
+export function codeAnswer(value: unknown): string {
   return typeof value === "string" && value.length <= 128 ? value.trim() : "";
 }
 
@@ -64,7 +63,9 @@ export function codeAnswer(value) {
 // AND used_at IS NULL — and 1 changed row is the only accept. Each shape's
 // failure is the same boolean false, so a wrong code can never reveal which
 // family a real code would have belonged to.
-export async function verifyCodeAnswer(db, userId, secret, code, algorithm) {
+export async function verifyCodeAnswer(
+  db: D1Database, userId: unknown, secret: unknown, code: string, algorithm: unknown,
+): Promise<boolean> {
   if (isSixDigitCode(code)) {
     const step = await totpMatchStep(secret, code, nowSeconds(), normalizeTotpAlgorithm(algorithm));
     return step !== null && claimTotpStep(db, userId, step);
@@ -86,7 +87,7 @@ export async function verifyCodeAnswer(db, userId, secret, code, algorithm) {
 // conditional upsert claims it — the row moves only to a STRICTLY newer step,
 // so a replayed code (same step) or an older in-window code matches zero rows.
 // Confirm (the pending secret) never claims: the first live-secret use does.
-async function claimTotpStep(db, userId, step) {
+async function claimTotpStep(db: D1Database, userId: unknown, step: number): Promise<boolean> {
   const claimed = await db.prepare(
     "INSERT INTO totp_used_steps (user_id, last_step) VALUES (?, ?) " +
       "ON CONFLICT(user_id) DO UPDATE SET last_step = excluded.last_step " +
@@ -98,7 +99,7 @@ async function claimTotpStep(db, userId, step) {
 // Batch F recovery codes: 10 base32 characters shown as two groups of five
 // ("K7QXM-2RTZA"), 50 bits each. Input is forgiving — case, spaces and the
 // hyphen are ignored — and the normalized form is what gets hashed.
-export function normalizeBackupCode(value) {
+export function normalizeBackupCode(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const compact = value.replace(/[\s-]/g, "").toUpperCase();
   return /^[A-Z2-7]{10}$/.test(compact) ? compact : null;
@@ -115,15 +116,15 @@ function mintBackupCode() {
 // verification path rides the dedicated TOTP limiter: keyed per account for
 // setup/confirm/disable, and per account for the login step too (via the
 // challenge's owner after the claim; a per-IP pass bounds spray).
-async function totpLimiter(request, env, actor) {
+async function totpLimiter(request: Request, env: Env, actor: string): Promise<void> {
   await rateLimit(request, env, "totp", actor);
 }
 
-function isSixDigitCode(value) {
+function isSixDigitCode(value: unknown): value is string {
   return typeof value === "string" && /^\d{6}$/.test(value.trim());
 }
 
-async function handleTotpRoutes(request, env, url, path, method) {
+async function handleTotpRoutes(request: Request, env: Env, url: URL, path: string, method: string) {
   const db = env.FORUM_DB;
 
   // Stage a fresh secret. Re-running setup replaces the staged secret — a
@@ -269,11 +270,13 @@ async function handleTotpRoutes(request, env, url, path, method) {
     ];
     for (let index = 0; index < BACKUP_CODE_COUNT; index++) {
       const raw = mintBackupCode();
+      const normalized = normalizeBackupCode(raw);
+      if (!normalized) throw new Error("a minted backup code did not normalize");
       codes.push(raw);
       statements.push(
         db.prepare(
           "INSERT INTO totp_backup_codes (user_id, code_hash, created_at) VALUES (?, ?, ?)",
-        ).bind(session.user.id, await sha256Hex(normalizeBackupCode(raw)), nowSeconds()),
+        ).bind(session.user.id, await sha256Hex(normalized), nowSeconds()),
       );
     }
     await db.batch(statements);
@@ -322,7 +325,7 @@ async function handleTotpRoutes(request, env, url, path, method) {
     if (!keyRow || Number(keyRow.totp_enabled) !== 1 || !keyRow.totp_secret) {
       throw new HttpError(401, "this verification ran out. sign in again.");
     }
-    const user = await userByUsernameKey(env, keyRow.username_key);
+    const user = await userByUsernameKey(env, String(keyRow.username_key));
     if (!user) {
       throw new HttpError(401, "this verification ran out. sign in again.");
     }
@@ -358,7 +361,7 @@ async function handleTotpRoutes(request, env, url, path, method) {
 
 // Minted by the login route (session.mjs) after its password and ban checks:
 // the plaintext token rides the login response, only its SHA-256 is stored.
-export async function issueTotpChallenge(db, userId) {
+export async function issueTotpChallenge(db: D1Database, userId: unknown) {
   const token = randomToken(24);
   const now = nowSeconds();
   await db.prepare(

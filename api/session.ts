@@ -18,14 +18,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Session, credentials, and first-owner setup routes. (The avatar GET reader
 // moved out with the avatar lifecycle in plan 3 — it registers on the
 // profiles group from api/avatars.ts.)
 import { unreadCount } from "./notifications.ts";
 import { applyWordFilter, containsFilteredWord, normalizeUsernameForFilter } from "./filter.ts";
 import { deskFilterWords, filterWords } from "./filterstore.ts";
-import { createSession, assertNetworkNotBanned, readSession, requireCsrf, requireUser } from "./core/auth.ts";
+import { createSession, assertNetworkNotBanned, readSession, requireCsrf, requireUser, type SessionUser } from "./core/auth.ts";
 import { assertMaintenanceLoginAllowed } from "./core/maintenance-state.ts";
 import { sessionCookie } from "./core/cookies.ts";
 import { equalConstantTime, nowSeconds, sha256Hex } from "./core/crypto.ts";
@@ -64,7 +63,7 @@ const ONBOARDING_SQL =
   " ORDER BY p.pinned_at DESC, p.id DESC LIMIT 1) AS start_here_id " +
   "FROM users u WHERE u.id = ? LIMIT 1";
 
-async function onboardingFacts(env, user) {
+async function onboardingFacts(env: Env, user: SessionUser) {
   const joined = Date.parse(user.joinedAt ?? "");
   if (!Number.isFinite(joined) || nowSeconds() - joined / 1000 >= ONBOARDING_WINDOW_SECONDS) return undefined;
   const row = await env.FORUM_DB.prepare(ONBOARDING_SQL).bind(user.id, user.id, user.id).first();
@@ -79,7 +78,7 @@ async function onboardingFacts(env, user) {
 const DUMMY_SALT = "00000000000000000000000000000000";
 const DUMMY_HASH = "0000000000000000000000000000000000000000000000000000000000000000";
 
-async function setupRequired(env) {
+async function setupRequired(env: Env) {
   // Stored vocabulary (v3.1): ROLE_OWNER_DB is the pre-rename 'admin'.
   const row = await env.FORUM_DB.prepare("SELECT id FROM users WHERE role = 'admin' LIMIT 1").first();
   return !row;
@@ -87,7 +86,9 @@ async function setupRequired(env) {
 
 // Accounts v2: every account created from here on (first owner and new
 // sign-ups) is born v2; only rows that predate migration 0102 are legacy.
-async function storeUser(env, credentials, role = "member") {
+type NewCredentials = { readonly username: string; readonly usernameKey: string; readonly password: string };
+
+async function storeUser(env: Env, credentials: NewCredentials, role = "member"): Promise<Readonly<Record<string, unknown>>> {
   // role arrives in the PUBLIC vocabulary; users.role stores the frozen
   // pre-rename values, so translate on the way in (v3.1 rename).
   const storedRole = role === "owner" ? ROLE_OWNER_DB : role === "admin" ? ROLE_ADMIN_DB : role;
@@ -113,12 +114,14 @@ async function storeUser(env, credentials, role = "member") {
     if (role === "owner" && Number(result.meta?.changes) !== 1) {
       throw new HttpError(409, "First-time setup has already been completed.");
     }
-    return await env.FORUM_DB.prepare(
+    const row = await env.FORUM_DB.prepare(
       "SELECT id, username, username_key, password_salt, password_hash, role, bio, " +
         SOCIAL_SELECT_COLUMNS +
         "avatar_status, avatar_mime, avatar_updated_at, avatar_version " +
         "FROM users WHERE id = ? LIMIT 1",
     ).bind(Number(result.meta.last_row_id)).first();
+    if (!row) throw new Error("the new account row could not be read back");
+    return row;
   } catch (error) {
     const existing = await userByUsernameKey(env, credentials.usernameKey);
     if (existing) throw new HttpError(409, "that username's already taken. try another one!");
@@ -126,7 +129,7 @@ async function storeUser(env, credentials, role = "member") {
   }
 }
 
-function validateNewCredentials(body) {
+function validateNewCredentials(body: Readonly<Record<string, unknown>>) {
   const username = typeof body.username === "string" ? body.username.trim() : "";
   if (!isValidUsername(username)) {
     throw new HttpError(400, "username must be 3–24 characters and use only letters, numbers, and underscores.");
@@ -143,7 +146,7 @@ function expiredCookie() {
   return sessionCookie("__Host-wempo_session", "", 0);
 }
 
-async function handleSessionRoute(request, env, url, path, method) {
+async function handleSessionRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   if (path === "/api/session" && method === "GET") {
     const existing = await readSession(request, env);
     if (existing) {
@@ -167,12 +170,13 @@ async function handleSessionRoute(request, env, url, path, method) {
     }
     await rateLimit(request, env, "guest-session");
     const created = await createSession(request, env);
+    if (!created) throw new Error("could not start a guest session");
     return json({ user: null, csrfToken: created.csrfToken }, 200, { "Set-Cookie": created.setCookie });
   }
   return null;
 }
 
-async function handleSetupStatusRoute(request, env, url, path, method) {
+async function handleSetupStatusRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   if (path === "/api/setup/status" && method === "GET") {
     return json({
       required: await setupRequired(env),
@@ -183,7 +187,7 @@ async function handleSetupStatusRoute(request, env, url, path, method) {
   return null;
 }
 
-async function handleFirstAdminSetupRoute(request, env, url, path, method) {
+async function handleFirstAdminSetupRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   if (path === "/api/setup" && method === "POST") {
     const guest = await requireCsrf(request, env);
     await rateLimit(request, env, "setup");
@@ -217,12 +221,13 @@ async function handleFirstAdminSetupRoute(request, env, url, path, method) {
       throw error;
     }
     const session = await createSession(request, env, Number(user.id), guest.tokenHash);
+    if (!session) throw new Error("could not start the owner's session");
     return json({ user: publicUser(user), csrfToken: session.csrfToken }, 201, { "Set-Cookie": session.setCookie });
   }
   return null;
 }
 
-async function handleRegistrationRoute(request, env, url, path, method) {
+async function handleRegistrationRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   // Which consent boxes the sign-up form shows (split by country, 0107).
   if (path === "/api/auth/consent" && method === "GET") {
     return json(consentRegionReply(request), 200, { "Cache-Control": "private, no-store" });
@@ -267,16 +272,16 @@ async function handleRegistrationRoute(request, env, url, path, method) {
         if (!inviteKey) throw new HttpError(403, "you need a working invite code to join right now.");
       }
       user = await storeUser(env, credentials, "member");
-      await storeSignupConsent(env, user.id, consent);
+      await storeSignupConsent(env, Number(user.id), consent);
     } catch (error) {
       if (inviteKey) await giveInviteUseBack(env, inviteKey);
       await giveSignupSlotBack(env, signupSlot);
       throw error;
     }
     // Welcome message (Discourse-parity D11): one notification, never fatal.
-    await sendWelcomeMessage(env, user.id, request);
+    await sendWelcomeMessage(env, Number(user.id), request);
     // Discourse default_hide_profile (G15): never fatal either.
-    await applyDefaultHideProfile(env, user.id, request);
+    await applyDefaultHideProfile(env, Number(user.id), request);
     const session = await createSession(request, env, Number(user.id), guest.tokenHash, true);
     if (!session) throw new HttpError(403, "this account is banned right now.");
     return json({ user: publicUser(user), csrfToken: session.csrfToken }, 201, { "Set-Cookie": session.setCookie });
@@ -284,7 +289,7 @@ async function handleRegistrationRoute(request, env, url, path, method) {
   return null;
 }
 
-async function handleLoginRoute(request, env, url, path, method) {
+async function handleLoginRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   // IP bans (v3.1): sign-in from a banned network is refused up front, before
   // any password work (no oracle, no PBKDF2 burn).
   if (path === "/api/auth/login" && method === "POST") {
@@ -351,14 +356,14 @@ async function handleLoginRoute(request, env, url, path, method) {
   return null;
 }
 
-async function handleLogoutRoute(request, env, url, path, method) {
+async function handleLogoutRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   const db = env.FORUM_DB;
   if (path === "/api/auth/logout" && method === "POST") {
     const session = await requireUser(request, env);
     await db.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(session.tokenHash).run();
     return new Response(null, {
       status: 204,
-      headers: securityHeaders(new Headers({ "Cache-Control": "no-store", "Set-Cookie": expiredCookie(request) })),
+      headers: securityHeaders(new Headers({ "Cache-Control": "no-store", "Set-Cookie": expiredCookie() })),
     });
   }
   return null;
@@ -368,7 +373,7 @@ async function handleLogoutRoute(request, env, url, path, method) {
 // (wrangler [vars] and the deploy script's --var), never from user input, so
 // they are echoed back verbatim; unset vars fall back to empty strings and
 // the frontend renders the corresponding part as nothing.
-async function handleVersionRoute(request, env, url, path, method) {
+async function handleVersionRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   if (path === "/api/version" && method === "GET") {
     return json({
       version: typeof env.VERSION === "string" ? env.VERSION : "",
@@ -378,7 +383,7 @@ async function handleVersionRoute(request, env, url, path, method) {
   return null;
 }
 
-async function handleAuthRoutes(request, env, url, path, method) {
+async function handleAuthRoutes(request: Request, env: Env, url: URL, path: string, method: string) {
   const handlers = [handleSessionRoute, handleSetupStatusRoute, handleVersionRoute, handleFirstAdminSetupRoute, handleRegistrationRoute, handleLoginRoute, handleLogoutRoute];
   for (const handler of handlers) {
     const response = await handler(request, env, url, path, method);
