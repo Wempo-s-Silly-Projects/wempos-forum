@@ -21,6 +21,7 @@
 import { defineConfig, globalIgnores } from 'eslint/config';
 import js from '@eslint/js';
 import globals from 'globals';
+import tseslint from 'typescript-eslint';
 
 // defineConfig() + globalIgnores() follow the ESLint 10 configuration-files
 // docs (https://eslint.org/docs/latest/use/configure/configuration-files).
@@ -34,6 +35,7 @@ export default defineConfig([
     'node_modules/**',
     '.wrangler/**',
     'docs/**',
+    'worker-configuration.d.ts',
   ]),
   js.configs.recommended,
   {
@@ -53,8 +55,20 @@ export default defineConfig([
     languageOptions: { sourceType: 'script', globals: { ...globals.browser } },
   },
   {
-    files: ['worker.mjs', 'constants.mjs', 'api/**/*.{js,mjs}'],
+    files: ['worker.{mjs,ts}', 'constants.{mjs,ts}', 'api/**/*.{js,mjs,ts}'],
     languageOptions: { globals: { ...globals.serviceworker } },
+  },
+  // TypeScript (docs/typescript.md). The parser runs on the TypeScript 6 API
+  // (see .pnpmfile.cjs); tsc itself is TypeScript 7. Type-safety rules start
+  // early: no unexplained `any` and no `!` non-null assertions.
+  {
+    files: ['**/*.ts'],
+    extends: [tseslint.configs.recommended],
+    rules: {
+      '@typescript-eslint/no-explicit-any': 'error',
+      '@typescript-eslint/no-non-null-assertion': 'error',
+      '@typescript-eslint/ban-ts-comment': ['error', { 'ts-nocheck': false, 'ts-expect-error': 'allow-with-description' }],
+    },
   },
   {
     files: ['tests/**/*.{js,mjs}', 'scripts/**/*.{js,mjs}', '*.config.{js,mjs}'],
