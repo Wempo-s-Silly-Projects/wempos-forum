@@ -31,7 +31,7 @@ import { makeEnv } from "./helpers/d1.mjs";
 import { call, forgeSession, now, seedPost, seedUser, sha256 } from "./helpers/seed.mjs";
 import { makeFakeDocument, findByClass } from "./helpers/fake-dom.mjs";
 import { maskSpoilers, maskedExcerpt } from "../public/js/markdown.js";
-import { maskSpoilers as serverMask, maskedExcerpt as serverExcerpt } from "../api/core/spoilers.mjs";
+import { maskSpoilers as serverMask, maskedExcerpt as serverExcerpt } from "../api/core/spoilers.ts";
 import { renderEditHistoryPanel } from "../public/js/render.js";
 import { threadExcerpt } from "../public/js/profile-extras.js";
 import { notificationPreview } from "../public/js/notifications.js";
@@ -164,24 +164,24 @@ test("client raw-text surfaces route through the shared mask", () => {
 
 // Lines that cut body-ish text but are NOT spoiler surfaces, with the reason.
 const NOT_A_SPOILER_SURFACE = new Map([
-  ["api/chat.mjs:LOBBY_CHAT_MAX_CHARS", "stored-length clamp on write (chat never renders spoilers)"],
-  ["api/chat.mjs:DM_PREVIEW_MAX_CHARS", "DM thread-list preview (chat never renders spoilers)"],
-  ["api/dm-groups.mjs:GROUP_PREVIEW_MAX_CHARS", "group DM preview (chat never renders spoilers)"],
-  ["api/dm-groups.mjs:DM_MAX_BODY_CHARS", "stored-length clamp on write"],
-  ["api/wall.mjs:WALL_MAX_CHARS", "stored-length clamp on write"],
+  ["api/chat.ts:LOBBY_CHAT_MAX_CHARS", "stored-length clamp on write (chat never renders spoilers)"],
+  ["api/chat.ts:DM_PREVIEW_MAX_CHARS", "DM thread-list preview (chat never renders spoilers)"],
+  ["api/dm-groups.ts:GROUP_PREVIEW_MAX_CHARS", "group DM preview (chat never renders spoilers)"],
+  ["api/dm-groups.ts:DM_MAX_BODY_CHARS", "stored-length clamp on write"],
+  ["api/wall.ts:WALL_MAX_CHARS", "stored-length clamp on write"],
   ["public/js/chat-widget-threads.js:MESSAGE_PREVIEW_MAX", "chat thread-list preview (chat never renders spoilers)"],
   ["public/js/mention-picker.js:caret", "composer caret arithmetic, not a preview"],
   ["public/js/mention-picker.js:start", "composer caret arithmetic, not a preview"],
   ["public/js/profile-extras.js:THREAD_EXCERPT_MAX", "masked one line above (maskSpoilers before the cut)"],
   ["public/js/quotes.js:limit", "input arrives pre-masked (render.js quoteSnippet)"],
-  ["api/client-errors.mjs:2000", "client error stack clamp (diagnostics, not a post body)"],
-  ["api/client-errors.mjs:1200", "client error message/stack fingerprint (diagnostics, not a post body)"],
+  ["api/client-errors.ts:2000", "client error stack clamp (diagnostics, not a post body)"],
+  ["api/client-errors.ts:1200", "client error message/stack fingerprint (diagnostics, not a post body)"],
   ["public/js/app.js:500", "client error report message clamp (diagnostics, not a post body)"],
-  ["api/client-errors.mjs:2000", "client error report stack clamp (staff-only diagnostics, not a preview)"],
-  ["api/client-errors.mjs:1200", "client error fingerprint input (hashed, never rendered)"],
+  ["api/client-errors.ts:2000", "client error report stack clamp (staff-only diagnostics, not a preview)"],
+  ["api/client-errors.ts:1200", "client error fingerprint input (hashed, never rendered)"],
   ["public/js/app.js:500", "client error report message clamp (staff-only diagnostics, not a preview)"],
-  ["api/cases.mjs:SNAPSHOT_MAX", "moderation case evidence clamp on write (staff and the author only, not a preview)"],
-  ["api/mod-tools.mjs:500", "moderator's typed release reason, not a post body"],
+  ["api/cases.ts:SNAPSHOT_MAX", "moderation case evidence clamp on write (staff and the author only, not a preview)"],
+  ["api/mod-tools.ts:500", "moderator's typed release reason, not a post body"],
   ["public/js/markup-extras.js:mark", "checklist tick splices the author's whole body back together to save it, never a preview"],
 ]);
 
@@ -192,7 +192,7 @@ function sourceFiles(dir) {
     const rel = dir + "/" + name;
     if (name === "vendor") return [];
     if (statSync(join(ROOT, rel)).isDirectory()) return sourceFiles(rel);
-    return /\.m?js$/.test(name) ? [rel] : [];
+    return /\.(m?js|ts)$/.test(name) ? [rel] : [];
   });
 }
 

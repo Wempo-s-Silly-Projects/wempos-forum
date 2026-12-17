@@ -25,7 +25,7 @@
 // filter, 60-char cap, and "" clears it back to the member-list title.
 import { test, before, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { DM_GROUP_NAME_MAX_CHARS } from "../constants.mjs";
+import { DM_GROUP_NAME_MAX_CHARS } from "../constants.ts";
 import { makeEnv } from "./helpers/d1.mjs";
 import { call, forgeSession, now, seedBan, seedUser } from "./helpers/seed.mjs";
 
@@ -43,7 +43,7 @@ before(async () => {
     u[name] = await seedUser(db, { username: name });
     s[name] = forgeSession(db, u[name]);
   }
-  // The filter list the way api/filterstore.mjs loads it (mcp.test.mjs idiom).
+  // The filter list the way api/filterstore.ts loads it (mcp.test.mjs idiom).
   db.prepare("INSERT INTO site_settings (key, value, updated_at) VALUES ('filtered_words', 'badword', ?)").run(now());
 });
 

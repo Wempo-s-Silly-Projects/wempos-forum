@@ -90,7 +90,7 @@ test("authz: hide-recent without the CSRF token is refused (403) and changes not
     headers: { Cookie: s.mod.cookie, Origin: "https://wempos-forum.com", "Content-Type": "application/json" },
     body: JSON.stringify({ count: 1 }),
   });
-  const { default: worker } = await import("../worker.mjs");
+  const { default: worker } = await import("../worker.ts");
   const refused = await worker.fetch(bad, env, { waitUntil() {} });
   assert.equal(refused.status, 403);
   assert.equal(visibilityOf(ids[0]), "public");

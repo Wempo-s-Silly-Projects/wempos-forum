@@ -25,8 +25,8 @@
 // Question of the Day feature.)
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { archivePostRowsStatement } from "../api/core/archive.mjs";
-import { chatMentionLabel } from "../api/notifications.mjs";
+import { archivePostRowsStatement } from "../api/core/archive.ts";
+import { chatMentionLabel } from "../api/notifications.ts";
 import { makeEnv } from "./helpers/d1.mjs";
 import { call, forgeSession, now, seedBan, seedPost, seedUser } from "./helpers/seed.mjs";
 

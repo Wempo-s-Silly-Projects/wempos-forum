@@ -19,7 +19,7 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // Batch F: passkeys in the browser. The vendored @simplewebauthn/browser
-// (MIT) runs the WebAuthn ceremonies; api/passkeys.mjs verifies them. Two
+// (MIT) runs the WebAuthn ceremonies; api/passkeys.ts verifies them. Two
 // surfaces: the account-settings section (list, add with a current-password
 // re-proof, remove) and a "Sign in with a passkey" button on the guest door.
 import { api, setCsrfToken } from "./api.js";

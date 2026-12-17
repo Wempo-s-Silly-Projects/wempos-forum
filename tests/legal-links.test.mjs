@@ -27,7 +27,7 @@ import assert from "node:assert/strict";
 import { makeEnv } from "./helpers/d1.mjs";
 import { call, forgeSession, seedUser } from "./helpers/seed.mjs";
 import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.mjs";
-import { settingsForVisitor } from "../api/core/login-required.mjs";
+import { settingsForVisitor } from "../api/core/login-required.ts";
 import { PUBLIC_SETTING_DEFAULTS, paintLegalLinks, safeLegalUrl } from "../public/js/site-settings.js";
 
 test("safeLegalUrl: https and same-site paths only", () => {

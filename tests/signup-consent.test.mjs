@@ -19,16 +19,16 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // Sign-up consent split by visitor country (migration 0107,
-// api/core/signup-consent.mjs, public/js/signup-consent.js).
+// api/core/signup-consent.ts, public/js/signup-consent.js).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
-import worker from "../worker.mjs";
+import worker from "../worker.ts";
 import { makeEnv } from "./helpers/d1.mjs";
 import { forgeSession, makeRequest } from "./helpers/seed.mjs";
 import {
   CONSENT_NOTICE_VERSION, consentModeFor, normalizeCountry, readSignupConsent, visitorCountry,
-} from "../api/core/signup-consent.mjs";
+} from "../api/core/signup-consent.ts";
 import { consentModeFor as clientModeFor } from "../public/js/signup-consent.js";
 
 let counter = 0;

@@ -23,6 +23,6 @@ metadata:
 - Strict-mode pitfall: every module variable must be declared (an undeclared `lobbyOnline` threw on every poll).
 
 ## Server
-- `api/chat.mjs` — lobby (`/api/chat`), 1:1 DMs (`/api/dm/threads…`), presence; read-time `ACTIVE_BAN_SQL` filters on lobby, DMs and presence. Shared lobby helpers back the MCP lobby tools.
-- `api/dm-groups.mjs` — `/api/dm/groups[/:id[/read|/leave|/members[/:uid]]]`; `api/dm-images.mjs` — thread/group image uploads + `/api/dm/images/:uuid`.
+- `api/chat.ts` — lobby (`/api/chat`), 1:1 DMs (`/api/dm/threads…`), presence; read-time `ACTIVE_BAN_SQL` filters on lobby, DMs and presence. Shared lobby helpers back the MCP lobby tools.
+- `api/dm-groups.ts` — `/api/dm/groups[/:id[/read|/leave|/members[/:uid]]]`; `api/dm-images.ts` — thread/group image uploads + `/api/dm/images/:uuid`.
 - Index: `idx_forum_perf_dm_threads_user_b ON dm_threads(user_b)` (migration 0059) serves the thread list's `user_a OR user_b` lookup.

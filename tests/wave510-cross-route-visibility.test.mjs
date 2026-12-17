@@ -37,7 +37,7 @@
 // other participant's name; per-member pages by name keep the ban banner).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { accountDeletionStatements } from "../api/profiles.mjs";
+import { accountDeletionStatements } from "../api/profiles.ts";
 import { readFileSync } from "node:fs";
 import { makeEnv } from "./helpers/d1.mjs";
 import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.mjs";
@@ -319,7 +319,7 @@ function routes(w, member) {
     ["/sitemap.xml", { guestOnly: true }], ["/", { guestOnly: true, markdown: true }],
     ["/c/general", { guestOnly: true, markdown: true }], ["/c/suggestions", { guestOnly: true, markdown: true }],
     ["/posts/" + w.publicRoot, { guestOnly: true, markdown: true }],
-    // Wave 5.32: the v5.31 page heads + JSON-LD (api/seo.mjs) for every
+    // Wave 5.32: the v5.31 page heads + JSON-LD (api/seo.ts) for every
     // viewer — hidden, banned-author and block-paired threads and profiles
     // must render the generic head; plus the remaining public JSON reads.
     ["/posts/" + w.publicRoot], ["/posts/" + w.hiddenRoot], ["/posts/" + w.bannedRoot],
@@ -697,7 +697,7 @@ test("wave 5.32 sweep: every by-id read of a forbidden post refuses, for every v
   assert.equal(refused, 4 * 4 * 5 + 2 * 2 * 5);
 });
 
-// L1 (wave 5.32): the thread head's JSON-LD reply count (api/seo.mjs) counted
+// L1 (wave 5.32): the thread head's JSON-LD reply count (api/seo.ts) counted
 // block-paired replies — and sub-replies under them — for a signed-in member,
 // while the feed (viewer-aware rollup) hides them. The head must say what the
 // feed says, for every viewer kind.
@@ -834,7 +834,7 @@ test("wave 5.40: a follow_thread mute composes with the ban and block exclusions
 // notification preferences) ever reaches staff.
 test("wave 5.42: staff and owner viewers — public faces stay public, private data stays its owner's", async () => {
   const w = await seedWorld();
-  // DB roles (api/core/roles.mjs): "admin" = the site owner (boss), "moderator" = an admin.
+  // DB roles (api/core/roles.ts): "admin" = the site owner (boss), "moderator" = an admin.
   const deputy = await seedUser(w.db, { username: "deputy", role: "moderator" });
   const faces = ["/feed.xml", "/c/showcase/feed.xml", "/c/general/feed.xml", "/llms.txt", "/sitemap.xml",
     "/api/traditions/showcase", "/api/users/alice", "/users/alice"];

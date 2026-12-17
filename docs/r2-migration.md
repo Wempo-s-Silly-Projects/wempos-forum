@@ -8,15 +8,15 @@ Everything is in D1:
 
 | Content | Where | Size cap |
 |---|---|---|
-| Post and reply attachments | chunked across `attachment_chunks` (`api/attachments.mjs`) | 10 MiB each, up to 3 per post |
-| GIF gallery | chunked across `gif_chunks` (`api/gifs.mjs`) | 10 MiB |
-| Avatars | `users.avatar_data` and `users.pending_avatar_data` (`api/avatars.mjs`) | 1 MiB |
+| Post and reply attachments | chunked across `attachment_chunks` (`api/attachments.ts`) | 10 MiB each, up to 3 per post |
+| GIF gallery | chunked across `gif_chunks` (`api/gifs.ts`) | 10 MiB |
+| Avatars | `users.avatar_data` and `users.pending_avatar_data` (`api/avatars.ts`) | 1 MiB |
 
 D1 limits a single row to about 2 MB, which is why attachments and GIFs are split into chunks. R2 is a better home for large files.
 
 ## Why it can be done in steps
 
-Attachments are content-addressed: each one is looked up by its SHA-256 (`lookupCanonicalByHash` in `api/attachments.mjs`), and a missing file is a normal 404, never a crash. So R2 can become the place the bytes come from while D1 keeps all the metadata (status, hashes, moderation state). Only the byte source changes.
+Attachments are content-addressed: each one is looked up by its SHA-256 (`lookupCanonicalByHash` in `api/attachments.ts`), and a missing file is a normal 404, never a crash. So R2 can become the place the bytes come from while D1 keeps all the metadata (status, hashes, moderation state). Only the byte source changes.
 
 ## Step 0: turn it on
 
@@ -37,16 +37,16 @@ Write a backfill script in `scripts/` that pages through each source and `put`s 
 
 ## Step 2: new uploads go to R2
 
-- Attachments (`insertAttachments` in `api/attachments.mjs`): after the image is sanitized, `put` it to R2 instead of inserting chunks. Keep the `attachments` metadata row exactly as it is, so moderation doesn't change.
-- GIF uploads (`api/gifs.mjs`) and avatar uploads (`api/avatars.mjs`): same idea, with metadata staying in D1.
+- Attachments (`insertAttachments` in `api/attachments.ts`): after the image is sanitized, `put` it to R2 instead of inserting chunks. Keep the `attachments` metadata row exactly as it is, so moderation doesn't change.
+- GIF uploads (`api/gifs.ts`) and avatar uploads (`api/avatars.ts`): same idea, with metadata staying in D1.
 - Everywhere bytes get deleted (post deletion, rejected attachments or avatars, account deletion), also delete the R2 object. A missed delete just leaves an orphaned object, not visible content.
 - Keep the current size caps for this step so it's a storage-only change.
 
 ## Step 3: serve from R2, with D1 as a fallback
 
-- `assembledChunkBytes` (`api/attachments.mjs`) and `assembledGifBytes` (`api/gifs.mjs`): try R2 first, fall back to the D1 chunks, then 404.
-- `handleAvatarReadRoute` (`api/avatars.mjs`): try R2, then the D1 columns.
-- Leave `imageResponse` (`api/core/images.mjs`) alone so the response headers stay the same.
+- `assembledChunkBytes` (`api/attachments.ts`) and `assembledGifBytes` (`api/gifs.ts`): try R2 first, fall back to the D1 chunks, then 404.
+- `handleAvatarReadRoute` (`api/avatars.ts`): try R2, then the D1 columns.
+- Leave `imageResponse` (`api/core/images.ts`) alone so the response headers stay the same.
 
 ## Step 4: clean up
 

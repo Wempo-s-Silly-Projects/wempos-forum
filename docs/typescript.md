@@ -27,7 +27,8 @@ phase lands on `main` (beta) by itself and the tests stay green the whole way.
 
 1. **Toolchain** (done): TypeScript 7, strict `tsconfig.json`, Worker types
    from `wrangler types`, `pnpm typecheck` in CI.
-2. **Server rename:** `api/**`, `worker.mjs` and `constants.mjs` go to `.ts`
+2. **Server rename** (done on main once lint covers `.ts`): `api/**`, `worker`
+   and `constants` go from `.mjs` to `.ts`
    in one mechanical commit with no behaviour change. A file that doesn't pass
    strict yet starts with `// @ts-nocheck`, and a ratchet test makes sure that
    list only shrinks.
@@ -45,8 +46,10 @@ phase lands on `main` (beta) by itself and the tests stay green the whole way.
 - **Suppression manifest.** Every file that still carries `// @ts-nocheck`
   is listed by name. CI fails if the list grows (new files included), and a
   file only comes off the list once it typechecks.
-- **Test discovery.** CI checks how many test files `node --test` ran, so a
-  renamed test can't quietly drop out.
+- **Test discovery** (phase 6, when tests become `.ts`): CI checks how many
+  test files `node --test` ran, so a renamed test can't quietly drop out.
+- **No silent scans.** Tests that walk `api/` by file extension match `.ts`
+  too; phase 2 fixed two that would otherwise have checked nothing.
 - **Browser output check** (phase 4): every source file has exactly one
   output in `public/js/`, with nothing missing, stale or extra. Source maps
   point at the right source, and the importmap and service worker paths still

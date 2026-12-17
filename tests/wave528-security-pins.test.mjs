@@ -27,7 +27,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import { createHash } from "node:crypto";
-import { VENDOR_IMPORT_MAP_HASH } from "../constants.mjs";
+import { VENDOR_IMPORT_MAP_HASH } from "../constants.ts";
 import { anchorReplyCard, bindReplyHashChange, highlightReplyFromHash, parseReplyHash } from "../public/js/reply-anchor.js";
 import { startReadingProgress, stopReadingProgress } from "../public/js/reading-progress.js";
 import { createLineSpacingPicker, LINE_SPACING_STORAGE_KEY } from "../public/js/reading-comfort.js";
@@ -153,7 +153,7 @@ test("index.html has no inline script but the hashed import map, and the vendor 
   assert.doesNotMatch(html, /cdnjs/);
   assert.doesNotMatch(html, /<script\b(?![^>]*\bsrc=)[^>]*>/i);
   assert.doesNotMatch(html, /\son[a-z]+=/i, "no inline event handlers");
-  const http = read("api/core/http-base.mjs");
+  const http = read("api/core/http-base.ts");
   assert.match(http, /script-src 'self' https:\/\/challenges\.cloudflare\.com; style-src 'self';/);
   assert.doesNotMatch(http, /unsafe-inline|unsafe-eval/);
 });

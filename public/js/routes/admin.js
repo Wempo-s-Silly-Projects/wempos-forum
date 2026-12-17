@@ -89,7 +89,7 @@ const DESK_SECTIONS = [
   { slug: "filter", labelKey: "admin.section.filter" },
   { slug: "branding", labelKey: "admin.section.branding" },
   { slug: "site-health", labelKey: "admin.section.siteHealth" },
-  // A/B experiments (api/experiments.mjs): owner only (aggregate results, switches).
+  // A/B experiments (api/experiments.ts): owner only (aggregate results, switches).
   { slug: "experiments", labelKey: "admin.section.experiments", ownerOnly: true },
   // Owner only (docs/site-settings.md): every module switch and typed
   // setting for this forum, Discourse-style. Replaced the Modules page.

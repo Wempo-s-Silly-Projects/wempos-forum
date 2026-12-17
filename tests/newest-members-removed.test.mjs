@@ -43,7 +43,7 @@ test("newest members removed: GET /api/members/newest is not a route any more", 
 test("newest members removed: no module, no home box, no styles", () => {
   assert.equal(existsSync(new URL("../api/newcomers.mjs", import.meta.url)), false);
   assert.equal(existsSync(new URL("../public/js/newest-members.js", import.meta.url)), false);
-  for (const path of ["worker.mjs", "constants.mjs", "api/profiles.mjs", "public/js/routes/feed.js", "public/styles.css", "public/responsive.css"]) {
+  for (const path of ["worker.ts", "constants.ts", "api/profiles.ts", "public/js/routes/feed.js", "public/styles.css", "public/responsive.css"]) {
     assert.doesNotMatch(read(path), /members\/newest|newest-member|NEWEST_MEMBERS|home-highlights|handleNewcomerRoutes/, path);
   }
 });

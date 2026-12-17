@@ -25,7 +25,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { SOCIAL_PLATFORMS } from "../api/core/shapers.mjs";
+import { SOCIAL_PLATFORMS } from "../api/core/shapers.ts";
 import { makeEnv, makeLimiters } from "./helpers/d1.mjs";
 import { call, forgeSession, now, seedUser, sha256 } from "./helpers/seed.mjs";
 
@@ -68,7 +68,7 @@ test("PATCH /api/me consults WRITE_RATE_LIMITER keyed by the member id, and stil
 });
 
 test("PATCH /api/me source: rateLimit(\"write\") runs after the ban gate and before the body is read", () => {
-  const source = readFileSync(new URL("../api/profiles.mjs", import.meta.url), "utf8");
+  const source = readFileSync(new URL("../api/profiles.ts", import.meta.url), "utf8");
   const start = source.indexOf('if (path === "/api/me" && method === "PATCH")');
   assert.ok(start > 0);
   const block = source.slice(start, source.indexOf("readJson(request", start));
@@ -143,7 +143,7 @@ test("register response for a brand-new member is unchanged (empty socials, null
 });
 
 test("session.mjs carries no hand-listed social column; it reuses the shared list", () => {
-  const source = readFileSync(new URL("../api/session.mjs", import.meta.url), "utf8");
+  const source = readFileSync(new URL("../api/session.ts", import.meta.url), "utf8");
   assert.doesNotMatch(source, /"[^"\n]*\bsocial_[a-z]+/);
   assert.match(source, /SOCIAL_SELECT_COLUMNS/);
 });

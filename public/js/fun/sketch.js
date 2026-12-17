@@ -29,7 +29,7 @@ import { stagePendingFiles } from "../composer-paste.js";
 import { ensureFunStyles, loadVendor } from "./loader.js";
 import { isFunOn } from "./settings.js";
 
-// Mirrors constants.mjs (pinned equal by tests/batch-m-fun.test.mjs).
+// Mirrors constants.ts (pinned equal by tests/batch-m-fun.test.mjs).
 export const FUN_SKETCH_SIZE_PX = 480;
 export const SKETCH_FILE_NAME = "sketch.png";
 const PNG = "image/png";

@@ -18,7 +18,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// The search module (api/full-search.mjs, api/search-index.mjs; the index in
+// The search module (api/full-search.ts, api/search-index.ts; the index in
 // its own SEARCH_DB database, migrations-search/): off is gone (404, no page,
 // no UI), including when SEARCH_DB is missing; nothing search-related lives in
 // the shared database's migrations; the visibility law on every result
@@ -30,16 +30,16 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
-import worker from "../worker.mjs";
+import worker from "../worker.ts";
 import { D1Database, makeAssets, makeEnv, makeLimiters } from "./helpers/d1.mjs";
 import { ORIGIN, call, forgeSession, makeRequest, now, seedBan, seedPost, seedUser } from "./helpers/seed.mjs";
 import {
   D1_MAX_BOUND_PARAMS, FEED_PAGE_SIZE, SEARCH_FTS_BACKFILL_BATCH, SEARCH_FTS_CANDIDATES, SEARCH_FTS_MAX_TERMS,
   SEARCH_FTS_QUERY_MAX_CHARS,
-} from "../constants.mjs";
-import { moduleForPath } from "../api/core/modules.mjs";
-import { assemblePage, matchExpression, searchExcerpt, searchTerms } from "../api/full-search.mjs";
-import { syncSearchPosts } from "../api/search-index.mjs";
+} from "../constants.ts";
+import { moduleForPath } from "../api/core/modules.ts";
+import { assemblePage, matchExpression, searchExcerpt, searchTerms } from "../api/full-search.ts";
+import { syncSearchPosts } from "../api/search-index.ts";
 import { ROUTE_MODULE_LOADERS, ROUTE_OWNERS } from "../public/js/route-modules.js";
 import { routeForPath, routeModuleId } from "../public/js/router.js";
 import { fullSearchPagePath } from "../public/js/search-filters.js";
@@ -467,7 +467,7 @@ test("spoilers: the index holds masked text (no spoiler word matches) and excerp
   const stale = await search(env, "axolotl");
   for (const post of stale.body.posts) assert.doesNotMatch(post.excerpt, /butler|secret|plot twist|library|candlestick|sadly/);
   assert.doesNotMatch(searchExcerpt("a ||hidden|| b", ["hidden"]), /hidden/);
-  assert.doesNotMatch(read("api/full-search.mjs").replace(/\/\/.*$/gm, ""), /\b(?:snippet|highlight)\s*\(/);
+  assert.doesNotMatch(read("api/full-search.ts").replace(/\/\/.*$/gm, ""), /\b(?:snippet|highlight)\s*\(/);
 });
 
 test("client: every term is marked with text runs only", () => {

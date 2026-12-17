@@ -20,7 +20,7 @@
 
 import { test, before } from "node:test";
 import assert from "node:assert/strict";
-import { canViewPost } from "../worker.mjs";
+import { canViewPost } from "../worker.ts";
 import { makeEnv } from "./helpers/d1.mjs";
 import { call, seedBan, seedPost, seedUser } from "./helpers/seed.mjs";
 

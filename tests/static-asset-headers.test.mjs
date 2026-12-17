@@ -24,7 +24,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { securityHeaders } from "../api/core/http-base.mjs";
+import { securityHeaders } from "../api/core/http-base.ts";
 
 const HEADERS_FILE = readFileSync(new URL("../public/_headers", import.meta.url), "utf8");
 const WRANGLER = readFileSync(new URL("../wrangler.toml", import.meta.url), "utf8");

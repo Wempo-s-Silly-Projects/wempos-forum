@@ -26,7 +26,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { makeEnv } from "./helpers/d1.mjs";
 import { call, forgeSession, seedBan, seedUser } from "./helpers/seed.mjs";
-import { ACCOUNTS_V2_DEADLINE } from "../api/core/accounts-v2.mjs";
+import { ACCOUNTS_V2_DEADLINE } from "../api/core/accounts-v2.ts";
 
 const CHAT = "https://chat.example";
 const TOKEN = "chat-link-token-for-tests-0123456789";

@@ -76,7 +76,7 @@ function main() {
   const text = readFileSync(source, "utf8");
   const version = /^# Version: ([\d.]+)/m.exec(text)?.[1] ?? "?";
   const groups = parseEmojiTest(text);
-  const header = readFileSync(new URL("../api/about.mjs", import.meta.url), "utf8").split("\n").slice(0, 19).join("\n");
+  const header = readFileSync(new URL("../api/about.ts", import.meta.url), "utf8").split("\n").slice(0, 19).join("\n");
   const body = [...groups].map(([key, list]) => `  ${key}: ${JSON.stringify(list.join("|"))},`).join("\n");
   writeFileSync(new URL("../public/js/emoji-data.js", import.meta.url), `${header}
 

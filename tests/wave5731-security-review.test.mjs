@@ -33,8 +33,8 @@ import vm from "node:vm";
 import { makeAssets, makeEnv } from "./helpers/d1.mjs";
 import { call } from "./helpers/seed.mjs";
 import { FakeNode } from "./helpers/fake-dom.mjs";
-import { json, secureResponse, securityHeaders } from "../api/core/http.mjs";
-import { VENDOR_CDN_SOURCE, VENDOR_IMPORT_MAP_HASH } from "../constants.mjs";
+import { json, secureResponse, securityHeaders } from "../api/core/http.ts";
+import { VENDOR_CDN_SOURCE, VENDOR_IMPORT_MAP_HASH } from "../constants.ts";
 import { LOCALES, detectLocale, localeDir } from "../public/js/i18n.js";
 import { resolveTheme, THEME_FOLLOW_OS, THEME_STORAGE_KEY } from "../public/js/theme.js";
 

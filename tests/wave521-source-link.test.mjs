@@ -27,11 +27,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
-import worker from "../worker.mjs";
+import worker from "../worker.ts";
 import { makeEnv } from "./helpers/d1.mjs";
 import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.mjs";
 import { DEFAULT_SOURCE_URL, paintSourceLink, readSourceUrl, safeSourceUrl } from "../public/js/source-link.js";
-import { DEFAULT_SOURCE_REPO, sourceUrl } from "../api/core/source-url.mjs";
+import { DEFAULT_SOURCE_REPO, sourceUrl } from "../api/core/source-url.ts";
 
 const REPO = "https://github.com/Wempo-s-Silly-Projects/wempos-forum";
 const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");

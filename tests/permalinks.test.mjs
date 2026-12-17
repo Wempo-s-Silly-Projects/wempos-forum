@@ -27,7 +27,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { makeAssets, makeEnv } from "./helpers/d1.mjs";
 import { call, forgeSession, seedBan, seedPost, seedUser } from "./helpers/seed.mjs";
-import { cleanLink, cleanPath, withQuery } from "../api/permalinks.mjs";
+import { cleanLink, cleanPath, withQuery } from "../api/permalinks.ts";
 import { makeFakeDocument } from "./helpers/fake-dom.mjs";
 import { bodyFor, createPermalinksPanel, targetText } from "../public/js/desk/permalinks.js";
 

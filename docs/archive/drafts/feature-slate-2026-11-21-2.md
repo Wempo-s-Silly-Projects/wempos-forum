@@ -12,7 +12,7 @@ locally only; every painted string keyed in `public/locales/*.json` (21 tables).
 
 ## F1 — Group DMs (roadmap)
 New tables `dm_groups`, `dm_group_members` (per-member `unread`),
-`dm_group_messages`. Module `api/dm-groups.mjs`. Caps in `constants.mjs`:
+`dm_group_messages`. Module `api/dm-groups.ts`. Caps in `constants.ts`:
 `DM_GROUP_MAX_MEMBERS = 10` (creator included), `DM_GROUP_NAME_MAX_CHARS = 60`.
 - `POST /api/dm/groups {name?, usernames[]}` — creator + 1..9 others.
 - `GET /api/dm/groups/:id` — members only (non-member and missing are the
@@ -35,7 +35,7 @@ banned/blocked authors hidden, unread bump/zero, last leave deletes.
 ## F2 — Images in DMs (roadmap)
 Tables `dm_images` (bound to exactly one 1:1 thread OR one group) and
 `dm_image_chunks` (D1 BLOBs, ≤1.9 MB per chunk — R2 is not configured).
-Module `api/dm-images.mjs` reuses the attachment intake: the 10 MiB
+Module `api/dm-images.ts` reuses the attachment intake: the 10 MiB
 `MAX_ATTACHMENT_BYTES` cap, `sniffImageMime` + `sanitizeImage` (JPEG/PNG/WebP/
 GIF only, metadata stripped), `sha256Hex` + `revoked_attachment_hashes`
 refusal, the `image-upload` rate limiter, and `imageResponse` egress checks.

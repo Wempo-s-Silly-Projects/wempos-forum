@@ -28,9 +28,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { makeEnv } from "./helpers/d1.mjs";
 import { call, forgeSession, seedPost, seedUser } from "./helpers/seed.mjs";
-import { POST_SELECT } from "../api/core/shapers.mjs";
-import { effectivePinnedSql, withEffectivePin } from "../api/core/pin-options.mjs";
-import { cleanPinUntil } from "../api/pin-options.mjs";
+import { POST_SELECT } from "../api/core/shapers.ts";
+import { effectivePinnedSql, withEffectivePin } from "../api/core/pin-options.ts";
+import { cleanPinUntil } from "../api/pin-options.ts";
 import { pinUntilSeconds } from "../public/js/pin-options.js";
 
 let counter = 0;

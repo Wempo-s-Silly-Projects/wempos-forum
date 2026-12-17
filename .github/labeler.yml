@@ -30,8 +30,8 @@ captcha:
   - changed-files:
       - any-glob-to-any-file:
           - anubis/**/*
-          - api/core/anubis.mjs
-          - api/core/captcha.mjs
+          - api/core/anubis.ts
+          - api/core/captcha.ts
           - scripts/build-anubis.mjs
 
 migrations:

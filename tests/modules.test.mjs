@@ -25,13 +25,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import worker from "../worker.mjs";
+import worker from "../worker.ts";
 import { makeEnv } from "./helpers/d1.mjs";
 import { call, forgeSession, makeRequest, seedBan, seedPost, seedUser } from "./helpers/seed.mjs";
 import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.mjs";
 import {
   MODULES, MODULE_OFF, MODULE_ON, dependentsOf, isModuleOn, moduleEnvName, moduleForPath, resolveModules,
-} from "../api/core/modules.mjs";
+} from "../api/core/modules.ts";
 import { offSiteModules, siteModuleOn } from "../public/js/site-modules.js";
 import { buildGraph, moduleEntries, modulePreloads } from "../scripts/import-graph.mjs";
 

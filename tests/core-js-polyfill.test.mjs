@@ -29,8 +29,8 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import vm from "node:vm";
-import { forumDocumentSecurityHeaders, secureResponse } from "../api/core/http.mjs";
-import { BROWSER_FLOOR, VENDOR_CDN_SOURCE, VENDOR_IMPORT_MAP_HASH } from "../constants.mjs";
+import { forumDocumentSecurityHeaders, secureResponse } from "../api/core/http.ts";
+import { BROWSER_FLOOR, VENDOR_CDN_SOURCE, VENDOR_IMPORT_MAP_HASH } from "../constants.ts";
 import { CORE_JS_MODULES, CORE_JS_VERSION } from "../scripts/build-core-js.mjs";
 
 const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");

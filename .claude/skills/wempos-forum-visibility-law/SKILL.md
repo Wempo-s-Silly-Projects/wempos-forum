@@ -6,7 +6,7 @@ metadata:
   source: local-git-analysis + session (re-verified 2026-11-21 at v5.0.0, wave-40 audit)
 ---
 
-# The visibility law (`api/core/visibility.mjs`)
+# The visibility law (`api/core/visibility.ts`)
 
 A post may be shown to a non-staff viewer only if ALL hold:
 1. `visibility = 'public'` (the other value is `'hidden'`; hidden posts are reachable only via the desk's `GET /api/admin/hidden`).
@@ -17,12 +17,12 @@ Staff (`owner`/`admin`) bypass all four.
 
 ## Helpers
 - Single post: `canViewPost(env, row, viewer)` (`null` = anonymous) — walks ancestors, checks bans + blocks per level.
-- Lists: `ACTIVE_BAN_SQL(column)` (active-ban predicate on any user-id column, binds nothing); `banFilterSql(alias)` (`api/posts-feed.mjs`, on `alias.author_id`); `viewablePostSql(idExpr)` = canViewPost as one EXISTS over post+parent+root for a signed-in non-staff viewer, binding the viewer id `VIEWABLE_POST_BINDS` (6) times in text order; `viewerBlockFilterSql(viewer, col)` / `blockPairExists` (`api/core/blocks.mjs`), no binds for guests/staff.
-- Chat: lobby (`chat_messages.user_id`), DMs and presence (`/api/presence`) apply the same read-time ban filter in `api/chat.mjs`; presence also drops invisible/stale members.
-- Never select `password_hash`, `password_salt`, emails or IP data into a response; shape rows with `publicPost`/`publicUser` (`api/core/shapers.mjs`).
+- Lists: `ACTIVE_BAN_SQL(column)` (active-ban predicate on any user-id column, binds nothing); `banFilterSql(alias)` (`api/posts-feed.ts`, on `alias.author_id`); `viewablePostSql(idExpr)` = canViewPost as one EXISTS over post+parent+root for a signed-in non-staff viewer, binding the viewer id `VIEWABLE_POST_BINDS` (6) times in text order; `viewerBlockFilterSql(viewer, col)` / `blockPairExists` (`api/core/blocks.ts`), no binds for guests/staff.
+- Chat: lobby (`chat_messages.user_id`), DMs and presence (`/api/presence`) apply the same read-time ban filter in `api/chat.ts`; presence also drops invisible/stale members.
+- Never select `password_hash`, `password_salt`, emails or IP data into a response; shape rows with `publicPost`/`publicUser` (`api/core/shapers.ts`).
 - Read-time filtering: an unban restores content with no write — never "fix" by deleting rows.
 
-## Model for a new public read (`handleProfileThreadsRoute` in `api/profiles.mjs`, `api/traditions.mjs`)
+## Model for a new public read (`handleProfileThreadsRoute` in `api/profiles.ts`, `api/traditions.ts`)
 - roots only, `visibility = 'public'` even for staff/author when it is the public face;
 - ban filter + block filter (staff bypass); per-member pages refuse a block pair with 403 both ways;
 - hand-shaped columns (no `SELECT *`), hard `LIMIT`, binds < `D1_MAX_BOUND_PARAMS`;

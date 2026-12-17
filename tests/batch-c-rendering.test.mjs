@@ -28,8 +28,8 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import vm from "node:vm";
-import * as constants from "../constants.mjs";
-import { secureResponse, securityHeaders } from "../api/core/http.mjs";
+import * as constants from "../constants.ts";
+import { secureResponse, securityHeaders } from "../api/core/http.ts";
 import { renderBodyBlocks } from "../public/js/render.js";
 import { vendorLicense, vendorUrl } from "../public/js/vendor-cdn.js";
 import { KATEX_CSS, KATEX_OPTIONS, KATEX_SRC, MATH_MAX_CHARS, splitMath, typesetMath } from "../public/js/math.js";
@@ -89,7 +89,7 @@ test("vendor-cdn.js pins each rendering library with its upstream licence", () =
 
 // ---------------------------------------------------------------- constants
 
-test("the Batch C caps live in root constants.mjs and the client mirrors them exactly", () => {
+test("the Batch C caps live in root constants.ts and the client mirrors them exactly", () => {
   assert.equal(constants.MATH_MAX_CHARS, 2000);
   assert.equal(constants.MERMAID_MAX_CHARS, 20000);
   assert.equal(constants.MERMAID_PAN_MIN_WIDTH, 800);

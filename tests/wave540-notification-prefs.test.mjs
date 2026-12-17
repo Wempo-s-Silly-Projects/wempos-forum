@@ -27,9 +27,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { makeEnv, makeLimiters } from "./helpers/d1.mjs";
 import { call, forgeSession, now, seedBan, seedPost, seedUser } from "./helpers/seed.mjs";
-import { D1_MAX_BOUND_PARAMS } from "../constants.mjs";
-import { NOTIFICATION_KINDS } from "../api/notifications.mjs";
-import { followThreadLabel } from "../api/follows.mjs";
+import { D1_MAX_BOUND_PARAMS } from "../constants.ts";
+import { NOTIFICATION_KINDS } from "../api/notifications.ts";
+import { followThreadLabel } from "../api/follows.ts";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const PREFS = "/api/me/notification-prefs";
@@ -188,7 +188,7 @@ test("follow_thread: muted followers drop inside the fan-out and do not use up t
   assert.equal(res.status, 201);
   assert.equal(count(w.db, "notifications WHERE label = ? AND user_id = ?", followThreadLabel("alice"), w.id.bob), 0);
   assert.equal(count(w.db, "notifications WHERE label = ? AND user_id = ?", followThreadLabel("alice"), w.id.carol), 1);
-  assert.match(read("api/follows.mjs"), /ELIGIBLE_FOLLOWERS_SQL =[\s\S]{0,600}mutedKindSql\("f\.follower_id", "follow_thread"\)/);
+  assert.match(read("api/follows.ts"), /ELIGIBLE_FOLLOWERS_SQL =[\s\S]{0,600}mutedKindSql\("f\.follower_id", "follow_thread"\)/);
 });
 
 test("invite_joined: a muted inviter gets no join ping; the invite itself still records", async () => {

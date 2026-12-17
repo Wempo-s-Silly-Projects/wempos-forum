@@ -20,15 +20,15 @@
 
 // v5.15: the owner's Polls board is staff-only like Updates. Everyone reads
 // and replies; only the owner (stored "admin") and admins (stored
-// "moderator", see api/core/roles.mjs) start topics. Both topic-creating
+// "moderator", see api/core/roles.ts) start topics. Both topic-creating
 // paths — POST /api/posts and the MCP create_post tool — share one gate,
-// isStaffOnlyBoard() in api/boards.mjs.
+// isStaffOnlyBoard() in api/boards.ts.
 import { test, before, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { makeEnv } from "./helpers/d1.mjs";
 import { call, forgeSession, seedPost, seedUser, sha256 } from "./helpers/seed.mjs";
-import { BOARD_VALUES, isStaffOnlyBoard } from "../api/boards.mjs";
-import { ROLE_ADMIN_DB, ROLE_MEMBER_DB, ROLE_OWNER_DB } from "../api/core/roles.mjs";
+import { BOARD_VALUES, isStaffOnlyBoard } from "../api/boards.ts";
+import { ROLE_ADMIN_DB, ROLE_MEMBER_DB, ROLE_OWNER_DB } from "../api/core/roles.ts";
 
 const TOKEN = "staff-only-boards-agent-token-ABCDEFGHIJ0123";
 let env;

@@ -25,7 +25,7 @@
 // still refuses guests (GHSA-v3h7-c287-pfg9, GHSA-rrpc-6h6v-cq9h).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import worker from "../worker.mjs";
+import worker from "../worker.ts";
 import { makeAssets, makeEnv } from "./helpers/d1.mjs";
 import { ORIGIN, call, forgeSession, now, seedBan, seedPost, seedUser } from "./helpers/seed.mjs";
 import { routeForPath, routeModuleId } from "../public/js/router.js";

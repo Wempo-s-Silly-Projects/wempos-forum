@@ -26,7 +26,7 @@
 // behaviour lives in a small first-party module, public/js/request-retry.js.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import * as constants from "../constants.mjs";
+import * as constants from "../constants.ts";
 import { api, apiBatch, setRetrySleep } from "../public/js/api.js";
 import {
   API_BATCH_CONCURRENCY, API_RETRY_ATTEMPTS, API_RETRY_BASE_DELAY_MS, API_RETRY_FACTOR,
@@ -51,7 +51,7 @@ function scriptFetch(steps) {
   return calls;
 }
 
-test("client retry constants mirror constants.mjs", () => {
+test("client retry constants mirror constants.ts", () => {
   assert.equal(API_RETRY_ATTEMPTS, constants.API_RETRY_ATTEMPTS);
   assert.equal(API_RETRY_BASE_DELAY_MS, constants.API_RETRY_BASE_DELAY_MS);
   assert.equal(API_RETRY_FACTOR, constants.API_RETRY_FACTOR);

@@ -18,7 +18,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// The admin panel's own host (api/admin-host.mjs). The worker stamps
+// The admin panel's own host (api/admin-host.ts). The worker stamps
 // <meta name="admin-origin"> and <meta name="site-origin"> into the page when
 // the desk lives on its own host; without them the desk stays at /admin.
 const metaOrigin = (name, doc) => {
@@ -53,7 +53,7 @@ export function otherHostUrl(routeName, loc = globalThis.location, doc = globalT
   return loc.origin === admin ? forum + here : "";
 }
 
-// The admin host's sign-in: a trip through the forum (api/admin-host.mjs).
+// The admin host's sign-in: a trip through the forum (api/admin-host.ts).
 export function handoffStartHref(loc = globalThis.location) {
   return "/admin-handoff/start?next=" + encodeURIComponent(loc?.pathname || "/admin");
 }

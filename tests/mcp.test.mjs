@@ -22,8 +22,8 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { makeEnv, makeLimiters } from "./helpers/d1.mjs";
 import { ORIGIN, call, now, seedPost, seedUser, sha256 } from "./helpers/seed.mjs";
-import worker from "../worker.mjs";
-import { agentFromRequest } from "../api/core/agent-auth.mjs";
+import worker from "../worker.ts";
+import { agentFromRequest } from "../api/core/agent-auth.ts";
 
 const TOKEN = "agent-token-for-tests-ABCDEFGHIJ0123456789";
 const READ_TOOLS = ["search_posts", "recent_posts", "list_board", "get_post", "lobby_read"];
@@ -44,7 +44,7 @@ before(async () => {
   await seedUser(db, { username: "StaffBot", role: "admin" });
   publicRoot = seedPost(db, { authorId: aliceId, body: "A public topic" });
   hiddenRoot = seedPost(db, { authorId: aliceId, body: "A hidden topic", visibility: "hidden" });
-  // The filter list the way api/filterstore.mjs loads it: site_settings "filtered_words".
+  // The filter list the way api/filterstore.ts loads it: site_settings "filtered_words".
   db.prepare("INSERT INTO site_settings (key, value, updated_at) VALUES ('filtered_words', 'frobnicate', ?)").run(now());
 });
 

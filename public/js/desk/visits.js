@@ -19,7 +19,7 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // v5.30.0: the desk's Visits section — private, aggregate-only analytics
-// (api/analytics.mjs). It shows visits per day, the most-visited page TYPES
+// (api/analytics.ts). It shows visits per day, the most-visited page TYPES
 // and the referring sites for the last 7 or 30 days. Nothing here can name a
 // visitor: the server stores only (day, page type) and (day, site) counts.
 // Painted with createElement/textContent only; no storage, no chart library.

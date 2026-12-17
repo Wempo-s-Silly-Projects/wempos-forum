@@ -24,7 +24,7 @@
 // outsiders — all driven through worker.fetch on the real SQLite referee.
 import { test, before, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { DM_GROUP_MAX_MEMBERS } from "../constants.mjs";
+import { DM_GROUP_MAX_MEMBERS } from "../constants.ts";
 import { makeEnv } from "./helpers/d1.mjs";
 import { call, forgeSession, now, seedBan, seedUser } from "./helpers/seed.mjs";
 

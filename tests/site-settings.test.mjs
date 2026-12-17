@@ -24,14 +24,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import worker from "../worker.mjs";
+import worker from "../worker.ts";
 import { makeEnv } from "./helpers/d1.mjs";
 import { call, forgeSession, makeRequest, seedBan, seedUser } from "./helpers/seed.mjs";
 import { makeFakeDocument } from "./helpers/fake-dom.mjs";
-import { MODULES } from "../api/core/modules.mjs";
+import { MODULES } from "../api/core/modules.ts";
 import {
   SETTINGS, SETTING_CATEGORIES, cleanValue, readSettingRows, resolveSettings, storedKey,
-} from "../api/core/site-settings.mjs";
+} from "../api/core/site-settings.ts";
 import {
   PUBLIC_SETTING_DEFAULTS, paintGlobalNotice, readSiteSettings, siteSetting,
 } from "../public/js/site-settings.js";

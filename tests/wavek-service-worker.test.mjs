@@ -27,7 +27,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
-import { secureResponse } from "../api/core/http.mjs";
+import { secureResponse } from "../api/core/http.ts";
 import { SW_PATH, registerServiceWorker, serviceWorkerUrl } from "../public/js/sw-register.js";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");

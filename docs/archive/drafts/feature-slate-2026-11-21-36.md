@@ -1,6 +1,6 @@
 # Feature slate — wave 2026-11-21-36 (v4.41.0) — bookmarks, poll creation, Who's Online
 
-Not shipped before (checked feature-slate-2026-11-21-*.md, api/bookmarks.mjs,
+Not shipped before (checked feature-slate-2026-11-21-*.md, api/bookmarks.ts,
 public/js/routes/composer.js, public/js/who-online.js): no saved-list board
 filter or bulk removal, no client duplicate-option check or poll preview, and
 the roster was one flat list. No follow/friend concept exists, so "online
@@ -36,7 +36,7 @@ friends first" was not built.
 ## F2 — Poll dialog: duplicate-option warning + live preview (client)
 
 `public/js/poll-preview.js`. On every input in `#poll-dialog`: options equal
-after trim + lowercase (the server's rule in api/polls.mjs) get
+after trim + lowercase (the server's rule in api/polls.ts) get
 `aria-invalid="true"` and one `role="alert"` line; a preview shows the
 question and non-blank options as typed. Confirm refuses duplicates before
 the poll is stashed. The server still refuses duplicates (and runs the word

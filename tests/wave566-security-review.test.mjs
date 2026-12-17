@@ -27,9 +27,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { makeEnv } from "./helpers/d1.mjs";
 import { ORIGIN, call, forgeSession, seedUser } from "./helpers/seed.mjs";
-import worker from "../worker.mjs";
-import { D1_MAX_BOUND_PARAMS } from "../constants.mjs";
-import { SOCIAL_PLATFORMS, normalizeSocialHandle } from "../api/core/shapers.mjs";
+import worker from "../worker.ts";
+import { D1_MAX_BOUND_PARAMS } from "../constants.ts";
+import { SOCIAL_PLATFORMS, normalizeSocialHandle } from "../api/core/shapers.ts";
 import {
   SOCIAL_PATTERNS,
   buildSocialLinks,
@@ -192,14 +192,14 @@ test("every social column refuses a 121-char value at the database (0002 + 0077 
 });
 
 test("best-effort bump: the try block wraps only the bump, never the reply INSERT", () => {
-  const source = read("api/posts-write.mjs");
+  const source = read("api/posts-write.ts");
   const fn = source.slice(source.indexOf("export async function bumpThreadForReply"));
   const body = fn.slice(0, fn.indexOf("\n}\n") + 2);
   const tryBlock = body.slice(body.indexOf("try {"), body.indexOf("} catch"));
   assert.match(tryBlock, /REPLY_BUMP_SQL/);
   assert.doesNotMatch(tryBlock, /INSERT|batch\(/);
   assert.match(body, /console\.error\(/, "a failed bump is logged");
-  for (const path of ["api/replies.mjs", "api/mcp.mjs"]) {
+  for (const path of ["api/replies.ts", "api/mcp.ts"]) {
     const src = read(path);
     assert.ok(src.includes("THREAD_REPLY_INSERT_SQL"), path);
     assert.doesNotMatch(src, /try\s*\{[^}]*THREAD_REPLY_INSERT_SQL[^}]*\}\s*catch\s*\([^)]*\)\s*\{\s*console\./, path);

@@ -26,10 +26,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import * as constants from "../constants.mjs";
+import * as constants from "../constants.ts";
 import {
   checkPreviewUrl, fetchPreview, isPublicAddress, parseOpenGraph, resolveHost,
-} from "../api/link-preview.mjs";
+} from "../api/link-preview.ts";
 import { makeEnv, makeLimiters } from "./helpers/d1.mjs";
 import { call, forgeSession, seedBan, seedUser } from "./helpers/seed.mjs";
 
@@ -70,7 +70,7 @@ const redirect = (location, status = 302) => () => new Response(null, { status, 
 
 // ---------------------------------------------------------------- constants
 
-test("caps live in constants.mjs and the route rides its own limiter scope", () => {
+test("caps live in constants.ts and the route rides its own limiter scope", () => {
   assert.equal(constants.LINK_PREVIEW_MAX_REDIRECTS, 3);
   assert.equal(constants.LINK_PREVIEW_TIMEOUT_MS, 5000);
   assert.equal(constants.LINK_PREVIEW_MAX_BYTES, 512 * 1024);

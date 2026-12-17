@@ -109,7 +109,7 @@ async function fetchWithRetry(path, options) {
   });
 }
 
-// Anubis recovery. Mirrors ANUBIS_API_CHALLENGE_ERROR in api/core/anubis.mjs
+// Anubis recovery. Mirrors ANUBIS_API_CHALLENGE_ERROR in api/core/anubis.ts
 // (pinned equal by tests/anubis.test.mjs). A signed-out caller who has no
 // Anubis pass (or whose pass stopped matching, e.g. a new IP) gets this 401
 // from /api; one reload lets Anubis challenge them on the page. The guard

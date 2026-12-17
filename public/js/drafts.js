@@ -38,7 +38,7 @@ export const DRAFT_SAVE_DELAY_MS = 400;
 // edited storage) — it would dodge the expiry forever and can fall outside
 // Date's range ("Invalid Date" in the restored notice), so it reads as none.
 export const DRAFT_FUTURE_SKEW_MS = 24 * 60 * 60 * 1000;
-// Mirrors constants.mjs: boot waits at most this long for IndexedDB drafts.
+// Mirrors constants.ts: boot waits at most this long for IndexedDB drafts.
 export const DRAFT_HYDRATE_TIMEOUT_MS = 1500;
 const DRAFT_IDB_NAME = "wempos-forum-drafts";
 const DRAFT_IDB_STORE = "drafts";

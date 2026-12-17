@@ -23,7 +23,7 @@
 // Escape closes, a click picks. Suggestions come from the existing
 // GET /api/search member results through the one api() wrapper (the server
 // already drops block-paired members). The token rule mirrors the server's
-// MENTION_SCAN_PATTERN (api/mentions.mjs) so what the picker offers is exactly
+// MENTION_SCAN_PATTERN (api/mentions.ts) so what the picker offers is exactly
 // what notifies. Options are built with createElement/textContent only.
 import { api } from "./api.js";
 import { t } from "./i18n.js";

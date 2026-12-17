@@ -134,7 +134,7 @@ how it works:
 
 - **the setup is upstream's
   [subrequest authentication](https://anubis.techaro.lol/docs/admin/configuration/subrequest-auth)
-  recipe**, with the worker in nginx's place (`api/core/anubis.mjs`). before
+  recipe**, with the worker in nginx's place (`api/core/anubis.ts`). before
   it serves a page, the worker asks Anubis's `/.within.website/x/cmd/anubis/api/check`.
   `200` serves the page, `401` sends the visitor to Anubis's own challenge
   page with a `307`, `403` is Anubis's deny page. everything under

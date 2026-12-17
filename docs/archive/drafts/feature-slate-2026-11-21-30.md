@@ -30,7 +30,7 @@ a near-limit announcement and an edit-discard confirm did not.
   (`.char-counter-near`). Applies to every `counter: true` textarea (post,
   reply, edit, wall).
 - `COMPOSER_MAX_CHARS` pinned equal to the server's `MAX_COMPOSER_BODY_CHARS`
-  (api/posts-write.mjs) by test.
+  (api/posts-write.ts) by test.
 
 ## F3 — Edit composer: "Discard your changes?"
 

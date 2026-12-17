@@ -6,14 +6,14 @@ to change something, read [CONTRIBUTING.md](../CONTRIBUTING.md) too.
 ## The big picture
 
 ```
-browser ──▶ Cloudflare Worker (worker.mjs) ──▶ D1 database (FORUM_DB)
+browser ──▶ Cloudflare Worker (worker.ts) ──▶ D1 database (FORUM_DB)
                │                                   ▲
                ├─ /api/*      → api/*.mjs handlers │
                ├─ /mcp, /sitemap.xml, /.well-known/*, markdown for agents
-               ├─ /feed.xml, /c/<board>/feed.xml, /llms.txt (api/feeds.mjs)
+               ├─ /feed.xml, /c/<board>/feed.xml, /llms.txt (api/feeds.ts)
                └─ everything else → static files in public/
-                    (HTML gets its own <head> from api/seo.mjs; a page view
-                     may add one to the private visit totals, api/analytics.mjs)
+                    (HTML gets its own <head> from api/seo.ts; a page view
+                     may add one to the private visit totals, api/analytics.ts)
                                                    │
 Wempo Accounts (separate worker, same database) ───┘
    └─ asks this worker to check passwords over a private service binding
@@ -40,9 +40,9 @@ updated with one atomic SQL statement. An owner can force the page with the
 `off` to return to automatic control. See
 [automatic-maintenance.md](automatic-maintenance.md).
 
-## Server: `worker.mjs` and `api/`
+## Server: `worker.ts` and `api/`
 
-`worker.mjs` is the entry point. For each request it applies rate limits
+`worker.ts` is the entry point. For each request it applies rate limits
 (Workers rate-limit bindings listed in `wrangler.toml`), then hands `/api/*`
 paths to feature handlers, one module per area:
 
@@ -72,7 +72,7 @@ response, dispatch, security-header and rate-limit plumbing.
 Anything that shows posts, replies, people or chat to a non-staff viewer must
 leave out hidden posts, posts by actively banned members, and anything across
 a block (in either direction). That's enforced at read time with the shared
-helpers in `api/core/visibility.mjs` and `api/core/blocks.mjs`, so a ban or
+helpers in `api/core/visibility.ts` and `api/core/blocks.ts`, so a ban or
 hide never edits or deletes the content — lift it and everything comes back.
 
 ### Sign-in
@@ -82,9 +82,9 @@ Members and staff sign in on the forum itself, at `/signin`
 use `POST /api/auth/register`). Wempo Accounts
 (<https://accounts.wempos-forum.com>), a separate worker on the same database,
 is employee-only single sign-on: it never sees password hashes, it asks this
-worker (`api/relay.mjs`) to check or set a password over a private service
+worker (`api/relay.ts`) to check or set a password over a private service
 binding guarded by a shared secret, and sends the employee back with a
-one-time ticket the forum redeems (`api/accounts.mjs`).
+one-time ticket the forum redeems (`api/accounts.ts`).
 
 **Accounts v2 (deadline Feb 1, 2027).** `users.account_version` marks each account: 1 for legacy
 accounts, 2 once upgraded (new sign-ups start at 2). Upgrading is
@@ -92,7 +92,7 @@ accounts, 2 once upgraded (new sign-ups start at 2). Upgrading is
 password, stores a fresh one, flips the account to 2 and signs out other
 devices. Nothing is ever deleted. After the deadline, legacy accounts keep
 everything but can't use features whose routes call `requireAccountsV2`
-(`api/core/accounts-v2.mjs`); they can still upgrade at any time.
+(`api/core/accounts-v2.ts`); they can still upgrade at any time.
 
 ## Browser: `public/`
 

@@ -2,7 +2,7 @@
 
 ## F1 — Hardening review of v4.37–v4.39 (`1110f1f..7d7fc27`)
 
-Scope: `api/posts-feed.mjs` cursor parsers and query params, the feed-views
+Scope: `api/posts-feed.ts` cursor parsers and query params, the feed-views
 client, long-post fold, suggestion rank, draft notice, and a re-check of the
 wave-31 early attachment cap.
 

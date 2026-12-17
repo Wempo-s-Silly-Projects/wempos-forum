@@ -27,12 +27,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import worker from "../worker.mjs";
+import worker from "../worker.ts";
 import { makeEnv } from "./helpers/d1.mjs";
 import { call, forgeSession, seedUser } from "./helpers/seed.mjs";
 import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.mjs";
-import { DEFAULT_SATURDAY_FOOLS, SATURDAY_FOOLS_OFF_SETTING } from "../constants.mjs";
-import { saturdayFoolsMeta, saturdayFoolsMode } from "../api/saturday-fools.mjs";
+import { DEFAULT_SATURDAY_FOOLS, SATURDAY_FOOLS_OFF_SETTING } from "../constants.ts";
+import { saturdayFoolsMeta, saturdayFoolsMode } from "../api/saturday-fools.ts";
 import { checkSaturdayFools, saturdayFoolsDue } from "../public/js/fun-gate.js";
 import {
   FOOLS_BANNER_CLOSED_KEY, createSaturdayFools, gagForDate, gagRunner, isLocalSaturday, isValidGag,

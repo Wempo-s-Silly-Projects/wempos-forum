@@ -25,7 +25,7 @@
 
 export const SITE_SETTINGS_META = "site-settings";
 
-// Mirrors the public entries of SETTINGS in api/core/site-settings.mjs
+// Mirrors the public entries of SETTINGS in api/core/site-settings.ts
 // (pinned equal by tests/site-settings.test.mjs).
 export const PUBLIC_SETTING_DEFAULTS = Object.freeze({
   global_notice: "",
@@ -54,7 +54,7 @@ export const PUBLIC_SETTING_DEFAULTS = Object.freeze({
 // Discourse-parity G15: default_text_size (Discourse's names) -> the
 // data-text-size value the worker stamps on <html> for devices that never
 // picked a size; "" for normal or anything unknown. Lives here because
-// worker.mjs already shares this file (text-size.js imports i18n).
+// worker.ts already shares this file (text-size.js imports i18n).
 const SITE_DEFAULT_SIZES = Object.freeze({ larger: "large", largest: "larger" });
 export const textSizeAttribute = (setting) => (Object.hasOwn(SITE_DEFAULT_SIZES, setting) ? SITE_DEFAULT_SIZES[setting] : "");
 

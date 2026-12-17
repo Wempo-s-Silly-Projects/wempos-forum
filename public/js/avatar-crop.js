@@ -30,7 +30,7 @@
 // and if the cropper or the picked file cannot load, the file uploads as it is.
 import { t } from "./i18n.js";
 
-// Mirrors constants.mjs AVATAR_CROP_SIZE (pinned equal by the tests).
+// Mirrors constants.ts AVATAR_CROP_SIZE (pinned equal by the tests).
 export const AVATAR_CROP_SIZE = 512;
 const CROPPER_SCRIPT = "./vendor/cropper.esm.js";
 const LOSSY_QUALITY = 0.9;

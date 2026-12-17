@@ -114,7 +114,7 @@ test("read-thread answers 405 on GET and 404 on a non-numeric id", async () => {
 });
 
 test("read-thread's UPDATE is bounded and bound (LIMIT + placeholders)", () => {
-  const source = read("api/notifications.mjs");
+  const source = read("api/notifications.ts");
   const block = source.slice(source.indexOf("read-thread"));
   assert.match(block, /target_post_id = \? AND read_at IS NULL AND label IS NULL[^"]*LIMIT/);
 });

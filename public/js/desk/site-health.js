@@ -19,7 +19,7 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // The desk's Site health section: the 75th percentile of each anonymous Core
-// Web Vital per page TYPE over the last 7 and 28 days (api/vitals.mjs), with
+// Web Vital per page TYPE over the last 7 and 28 days (api/vitals.ts), with
 // Google's good / needs improvement / poor band beside each value. A plain
 // table built with createElement/textContent; no storage, no chart library.
 import { addText } from "../forms.js";

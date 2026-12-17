@@ -27,8 +27,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { makeEnv } from "./helpers/d1.mjs";
 import { call, forgeSession, seedBan, seedUser } from "./helpers/seed.mjs";
-import { INVITE_CODE_PREFIX } from "../api/invite-codes.mjs";
-import { settingsForVisitor } from "../api/core/login-required.mjs";
+import { INVITE_CODE_PREFIX } from "../api/invite-codes.ts";
+import { settingsForVisitor } from "../api/core/login-required.ts";
 
 let counter = 0;
 async function person(env, role = "member") {

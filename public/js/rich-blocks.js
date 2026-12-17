@@ -37,7 +37,7 @@ import {
 } from "./sanitize.js";
 import { importModuleOnce, loadScriptOnce } from "./vendor-loader.js";
 
-// Mirrors constants.mjs (pinned equal by tests/batch-c-rendering.test.mjs).
+// Mirrors constants.ts (pinned equal by tests/batch-c-rendering.test.mjs).
 export const MERMAID_MAX_CHARS = 20000;
 export const MERMAID_PAN_MIN_WIDTH = 800;
 export const JSON_TREE_MIN_LINES = 20;

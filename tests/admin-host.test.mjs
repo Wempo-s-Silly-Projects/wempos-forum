@@ -22,10 +22,10 @@
 // forum and admin.<forum>, the sign-in handoff, and the client link helpers.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import worker from "../worker.mjs";
+import worker from "../worker.ts";
 import { makeEnv } from "./helpers/d1.mjs";
 import { forgeSession, now, seedBan, seedUser } from "./helpers/seed.mjs";
-import { signTicket } from "../api/admin-host.mjs";
+import { signTicket } from "../api/admin-host.ts";
 import { deskHref, handoffStartHref, onAdminHost, otherHostUrl } from "../public/js/admin-host.js";
 
 const FORUM = "https://wempos-forum.com";

@@ -22,7 +22,7 @@ member feature. No migration. No new route. No server change.
   (`isImeComposing`, focus-utils.js).
 
 Every claim was grep-checked against en.json labels and the code
-(`api/mod-tools.mjs` PEEK_LIMIT 10 / HIDE_RECENT_MAX 50,
+(`api/mod-tools.ts` PEEK_LIMIT 10 / HIDE_RECENT_MAX 50,
 `public/js/routes/admin.js` per-post restore, `public/js/desk/reports.js`
 dismiss / hide post / ban form).
 

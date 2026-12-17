@@ -26,7 +26,7 @@ import assert from "node:assert/strict";
 import { makeEnv } from "./helpers/d1.mjs";
 import { call, forgeSession, seedBan, seedPost, seedUser } from "./helpers/seed.mjs";
 import { makeFakeDocument } from "./helpers/fake-dom.mjs";
-import { findComposerMessage } from "../api/composer-messages.mjs";
+import { findComposerMessage } from "../api/composer-messages.ts";
 import { attachComposerMessages, composerMessagesPath, createComposerMessage, messageText } from "../public/js/composer-messages.js";
 
 let counter = 0;

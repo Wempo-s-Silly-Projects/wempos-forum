@@ -29,10 +29,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
-import * as constants from "../constants.mjs";
+import * as constants from "../constants.ts";
 import { vendorLicense, vendorPin } from "../public/js/vendor-cdn.js";
-import { imageDimensions, inspectImageUpload, sanitizeImage } from "../api/core/images.mjs";
-import { attachmentRowsForView, insertAttachments, readComposedBody } from "../api/attachments.mjs";
+import { imageDimensions, inspectImageUpload, sanitizeImage } from "../api/core/images.ts";
+import { attachmentRowsForView, insertAttachments, readComposedBody } from "../api/attachments.ts";
 import {
   UPLOAD_AVATAR_TARGET_MAX_MB, UPLOAD_MAX_LONG_SIDE, UPLOAD_TARGET_MAX_MB, isAnimatedImage, prepareImageUpload,
   prepareImageUploads, sniffUploadType,
@@ -157,7 +157,7 @@ test("worker: a renamed .exe, .html or .svg posing as a PNG is refused at intake
 });
 
 test("worker: every image intake route runs the authoritative inspection", () => {
-  for (const path of ["api/attachments.mjs", "api/gifs.mjs", "api/avatars.mjs", "api/dm-images.mjs"]) {
+  for (const path of ["api/attachments.ts", "api/gifs.ts", "api/avatars.ts", "api/dm-images.ts"]) {
     assert.match(read(path), /await inspectImageUpload\(/, path);
   }
 });
@@ -275,7 +275,7 @@ test("client: prepareImageUploads keeps order and refuses the batch on one bad f
   await assert.rejects(prepareImageUploads([...files, file(EXE, "3.png", "image/png")], { compress: keep }), wrongType("3.png"));
 });
 
-test("caps live in root constants.mjs and the client mirrors them", () => {
+test("caps live in root constants.ts and the client mirrors them", () => {
   assert.equal(constants.UPLOAD_MAX_LONG_SIDE, 2560);
   assert.equal(constants.UPLOAD_TARGET_MAX_MB, 2);
   assert.equal(UPLOAD_MAX_LONG_SIDE, constants.UPLOAD_MAX_LONG_SIDE);

@@ -24,8 +24,8 @@
 // a hash an admin revoked still goes to the desk even for admins.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import worker from "../worker.mjs";
-import { isAdminOrOwner, ROLE_ADMIN_DB, ROLE_MEMBER_DB, ROLE_OWNER_DB } from "../api/core/roles.mjs";
+import worker from "../worker.ts";
+import { isAdminOrOwner, ROLE_ADMIN_DB, ROLE_MEMBER_DB, ROLE_OWNER_DB } from "../api/core/roles.ts";
 import { makeEnv } from "./helpers/d1.mjs";
 import { ORIGIN, forgeSession, seedUser } from "./helpers/seed.mjs";
 
@@ -147,7 +147,7 @@ for (const [stored, label, autoApproved] of ROLES) {
 test("admin: a revoked hash still goes to the desk (GIF and attachment)", async () => {
   const { env, session, db } = await actor(ROLE_ADMIN_DB, "admin_revoked");
   const { createHash } = await import("node:crypto");
-  const { inspectImageUpload } = await import("../api/core/images.mjs");
+  const { inspectImageUpload } = await import("../api/core/images.ts");
   for (const seed of [4, 5]) {
     const clean = (await inspectImageUpload(png(seed))).bytes;
     db.prepare("INSERT INTO revoked_attachment_hashes (hash, revoked_at) VALUES (?, ?)")

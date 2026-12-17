@@ -42,7 +42,7 @@ import {
   tagListingPath,
   tagPagePath,
 } from "../public/js/tags.js";
-import { TAG_TOTAL_MAX, THREAD_TAG_MAX } from "../api/tags.mjs";
+import { TAG_TOTAL_MAX, THREAD_TAG_MAX } from "../api/tags.ts";
 import { t, tn } from "../public/js/i18n.js";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");

@@ -18,7 +18,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// DM message reactions (v5.44, api/dm-reactions.mjs): the like/dislike pair
+// DM message reactions (v5.44, api/dm-reactions.ts): the like/dislike pair
 // under a 1:1 DM bubble. A pure builder — the composer passes onToggle,
 // which does the PUT/DELETE and the repaint. Pressing your own reaction asks
 // to remove it (null); pressing the other asks to set it. Counts come from

@@ -27,7 +27,7 @@ import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { makeEnv } from "./helpers/d1.mjs";
 import { call, forgeSession, seedPost, seedUser } from "./helpers/seed.mjs";
-import { POLL_BY_POST_SQL } from "../api/polls.mjs";
+import { POLL_BY_POST_SQL } from "../api/polls.ts";
 
 let env, db, realDb, u, s, threadId, optionIds;
 

@@ -26,7 +26,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.mjs";
-import { NOTIFICATION_KINDS } from "../api/notifications.mjs";
+import { NOTIFICATION_KINDS } from "../api/notifications.ts";
 import {
   NOTIFICATION_PREFS_PATH, NOTIFICATION_PREF_KINDS, createNotificationPrefsList, renderNotificationPrefs,
 } from "../public/js/notification-prefs.js";

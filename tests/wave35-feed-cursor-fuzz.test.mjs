@@ -28,7 +28,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { makeEnv } from "./helpers/d1.mjs";
 import { call, forgeSession, now, seedBan, seedPost, seedUser } from "./helpers/seed.mjs";
-import { D1_MAX_BOUND_PARAMS } from "../constants.mjs";
+import { D1_MAX_BOUND_PARAMS } from "../constants.ts";
 
 const FUZZ_PER_VARIANT = 220;
 const ROOTS_PER_BOARD = 25;

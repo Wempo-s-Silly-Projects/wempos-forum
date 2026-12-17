@@ -21,8 +21,8 @@
 // Wave 5.33 — security review of v5.27.0..v5.31.0
 // (docs/security-reviews/2026-11-21-v5.28-v5.31.md). RED-first fixes:
 //   M1: String.prototype.replace with a STRING replacement expands $' $` $& $$
-//       — member text in the per-page head (api/seo.mjs) and staff branding in
-//       the shell stamp (worker.mjs) could splice the rest of the shell into a
+//       — member text in the per-page head (api/seo.ts) and staff branding in
+//       the shell stamp (worker.ts) could splice the rest of the shell into a
 //       content="..." attribute. Fixed with function replacements.
 //   L1: the admin guide did not say how to revoke a leaked AUTOMOD_KEY.
 // Plus pins for the checks that passed (referrer host parsing, AutoMod key
@@ -30,10 +30,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import worker from "../worker.mjs";
+import worker from "../worker.ts";
 import { makeAssets, makeEnv } from "./helpers/d1.mjs";
 import { call, seedPost, seedUser } from "./helpers/seed.mjs";
-import { AUTOMOD_MAX_BAN_HOURS } from "../api/automod.mjs";
+import { AUTOMOD_MAX_BAN_HOURS } from "../api/automod.ts";
 
 const ROOT = new URL("../", import.meta.url);
 const source = (path) => readFileSync(new URL(path, ROOT), "utf8");
@@ -85,10 +85,10 @@ test("M1: $-patterns in saved branding stay literal in the shell stamp and head"
 });
 
 test("M1: both head insertions use a function replacement (source pin)", () => {
-  assert.match(source("api/seo.mjs"), /\.replace\("<\/head>", \(\) => /);
-  assert.match(source("worker.mjs"), /\.replace\("<\/head>", \(\) => /);
-  assert.doesNotMatch(source("api/seo.mjs"), /\.replace\("<\/head>", [a-z]/);
-  assert.doesNotMatch(source("worker.mjs"), /\.replace\("<\/head>", [a-z]/);
+  assert.match(source("api/seo.ts"), /\.replace\("<\/head>", \(\) => /);
+  assert.match(source("worker.ts"), /\.replace\("<\/head>", \(\) => /);
+  assert.doesNotMatch(source("api/seo.ts"), /\.replace\("<\/head>", [a-z]/);
+  assert.doesNotMatch(source("worker.ts"), /\.replace\("<\/head>", [a-z]/);
 });
 
 // ---- L1: leaked AutoMod key revocation is documented ----------------------
@@ -129,7 +129,7 @@ test("referrer: IDN becomes punycode; port, userinfo, path dropped; IPv6, long, 
 });
 
 test("referrer: a Unicode IDN host is normalised to punycode by the URL parser", async () => {
-  const { referrerHost } = await import("../api/analytics.mjs");
+  const { referrerHost } = await import("../api/analytics.ts");
   const request = new Request("https://wempos-forum.com/", { headers: { Referer: "https://bücher.example/x" } });
   assert.equal(referrerHost(request, new URL("https://wempos-forum.com/"), {}), "xn--bcher-kva.example");
 });
@@ -137,7 +137,7 @@ test("referrer: a Unicode IDN host is normalised to punycode by the URL parser",
 // ---- pins: AutoMod key compare + ban cap ----------------------------------
 
 test("AutoMod: key compared over SHA-256 digests with a full XOR sweep; bans clamp to 24h", () => {
-  const code = source("api/automod.mjs");
+  const code = source("api/automod.ts");
   assert.match(code, /crypto\.subtle\.digest\("SHA-256"/);
   assert.match(code, /diff \|= a\[i\] \^ b\[i\]/);
   assert.doesNotMatch(code, /match\[1\] === |=== env\.AUTOMOD_KEY/);

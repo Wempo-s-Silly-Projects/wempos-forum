@@ -30,7 +30,7 @@
 // The insertion goes through field-edit.js, so Ctrl/Cmd+Z undoes it.
 import { insertAtCaret } from "./field-edit.js";
 
-// Mirrors constants.mjs (pinned equal by tests/batch-h-composer-input.test.mjs).
+// Mirrors constants.ts (pinned equal by tests/batch-h-composer-input.test.mjs).
 export const RICH_PASTE_MAX_HTML_CHARS = 200000;
 
 const DROPPED_TAGS = [

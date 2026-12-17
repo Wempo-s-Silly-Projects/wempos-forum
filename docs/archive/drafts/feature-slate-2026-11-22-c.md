@@ -11,14 +11,14 @@ Source: read-only engagement audit (Nov 22), its 4 HIGH items. Owner approval to
 Law: Defaults law (activity-revealing = OPT-IN, never default-on), FSF privacy posture. Migrations are CREATE-only with a fresh number (next free locally: 0078; verify against the remote ledger with the ritual before naming).
 
 ## C1: Who's Online becomes opt-in
-- **Now:** the first heartbeat inserts `invisible = 0` (`api/chat.mjs` `PRESENCE_KEEP_SQL`), so every member is listed to everyone, guests included; the Invisible toggle is opt-out (`routes/feed.js` `renderInvisibleToggle`).
+- **Now:** the first heartbeat inserts `invisible = 0` (`api/chat.ts` `PRESENCE_KEEP_SQL`), so every member is listed to everyone, guests included; the Invisible toggle is opt-out (`routes/feed.js` `renderInvisibleToggle`).
 - **Change:** a new table `presence_listed (user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, listed_at INTEGER NOT NULL)` (migration 0078, CREATE-only). `PRESENCE_SELECT_SQL` adds `AND EXISTS (SELECT 1 FROM presence_listed l WHERE l.user_id = p.user_id)`. The setting flips from "Invisible" to "Show me in Who's Online" (default off). Turning it on inserts a row; off deletes it. The CSRF, ban and rate-limit write path is reused.
 - `presence.invisible` stays as a legacy column (never dropped); the new rule is the only gate.
 - **OWNER C1a:** existing members. (a) **Reset**: everyone starts hidden until they opt in. Needs no data write and is the default here. (b) **Grandfather**: current visible members stay listed. That needs a one-time `INSERT INTO presence_listed SELECT … WHERE invisible = 0` under the remote ritual.
 - **OWNER C1b:** should signed-out guests see the roster at all? Recommendation: signed-in members only.
 
 ## C2: Leaderboard becomes opt-in
-- **Now:** every member with activity is ranked (`api/leaderboard.mjs`), with no way out.
+- **Now:** every member with activity is ranked (`api/leaderboard.ts`), with no way out.
 - **Change:** a new table `leaderboard_optin (user_id PK, opted_at)` (same migration). The query adds `AND EXISTS (… leaderboard_optin …)` inside the inner SELECT. The existing visibility, ban and block filters stay untouched. New account setting "Include me on the leaderboard" (default off). With 0 opt-ins the page shows an empty-state line.
 - **OWNER C2:** keep the leaderboard in the main nav, or move it under Explore or More?
 

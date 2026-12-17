@@ -6,7 +6,7 @@ thread-glance read time already exists, so it was not reused as F2).
 
 ## F1 — Hardening review of v4.40–v4.43 (`7d7fc27..6f75f56`)
 
-- **MEDIUM, fixed** — `api/bookmarks.mjs` `visibleAncestorSql`: the saved list
+- **MEDIUM, fixed** — `api/bookmarks.ts` `visibleAncestorSql`: the saved list
   and the board removal block-checked only the reply's own author, while
   `canViewPost` also refuses a block pair with the parent/root author.
   POST_SELECT ships `parent.body`, so the block-paired member's text reached
@@ -15,7 +15,7 @@ thread-glance read time already exists, so it was not reused as F2).
   +4 binds for a blocking member (list worst case 12, < 100).
   `tests/wave39-saved-ancestor-blocks.test.mjs` (4; RED 3 before, mutation
   dropping the root-level clause turns it RED).
-- **MEDIUM, fixed** — `api/chat.mjs` `PRESENCE_SELECT_SQL`: the guest-readable
+- **MEDIUM, fixed** — `api/chat.ts` `PRESENCE_SELECT_SQL`: the guest-readable
   Who's Online roster had no ban filter (the heartbeat has no ban gate), so an
   actively-banned member with an open tab stayed listed while
   `lobbyOnlineCount` excluded them; `who-online-groups.js` already documented
@@ -35,7 +35,7 @@ thread-glance read time already exists, so it was not reused as F2).
     filtered words are refused without the early warning (advisory only).
   - `public/js/feed-end.js:33` a final page of exactly 20 with a cursor shows
     no end line; the next (empty) Load older shows the empty state instead.
-  - `api/chat.mjs:205` the heartbeat still writes presence rows for banned
+  - `api/chat.ts:205` the heartbeat still writes presence rows for banned
     members (harmless now that reads filter; a gate would save writes).
 
 ## F2 — Today / Yesterday / Earlier on the Notifications page (unique)

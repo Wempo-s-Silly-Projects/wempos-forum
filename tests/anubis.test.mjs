@@ -20,7 +20,7 @@
 
 // Stock Anubis (upstream's Go program as WebAssembly) runs in a Durable
 // Object. These tests pin the Worker's side of it, the seam in
-// api/core/anubis.mjs, which plays nginx in upstream's subrequest-auth
+// api/core/anubis.ts, which plays nginx in upstream's subrequest-auth
 // recipe. A fake ANUBIS binding stands in for the Durable Object and answers
 // the way stock Anubis does; one test at the end runs the real program.
 import { test } from "node:test";
@@ -28,8 +28,8 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import worker, { AnubisRuntime } from "../worker.mjs";
-import { ANUBIS_API_CHALLENGE_ERROR, ANUBIS_CHECK_PATH, anubisEnv, anubisRequestParts } from "../api/core/anubis.mjs";
+import worker, { AnubisRuntime } from "../worker.ts";
+import { ANUBIS_API_CHALLENGE_ERROR, ANUBIS_CHECK_PATH, anubisEnv, anubisRequestParts } from "../api/core/anubis.ts";
 import { CAPTCHA_REQUIRED_ERROR, shouldReloadForCAPTCHA } from "../public/js/api.js";
 import { makeEnv } from "./helpers/d1.mjs";
 import { forgeSession, makeRequest, seedUser } from "./helpers/seed.mjs";
@@ -195,7 +195,7 @@ import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 const root = new URL("../../", import.meta.url);
 await import(new URL("anubis/build/wasm_exec.js", root));
-const { startAnubis, ANUBIS_CHECK_PATH } = await import(new URL("api/core/anubis.mjs", root));
+const { startAnubis, ANUBIS_CHECK_PATH } = await import(new URL("api/core/anubis.ts", root));
 const log = console.log;
 console.log = () => {};
 const send = await startAnubis({

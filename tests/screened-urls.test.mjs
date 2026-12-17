@@ -26,7 +26,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { makeEnv } from "./helpers/d1.mjs";
 import { call, forgeSession, seedPost, seedUser } from "./helpers/seed.mjs";
-import { cleanEntry, entryMatches, linksIn, screenPost } from "../api/screened-urls.mjs";
+import { cleanEntry, entryMatches, linksIn, screenPost } from "../api/screened-urls.ts";
 import { makeFakeDocument } from "./helpers/fake-dom.mjs";
 import { createScreenedUrlsPanel } from "../public/js/desk/screened-urls.js";
 

@@ -28,8 +28,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { makeEnv } from "./helpers/d1.mjs";
 import { call, forgeSession, now, seedPost, seedUser, sha256 } from "./helpers/seed.mjs";
-import { D1_MAX_BOUND_PARAMS, THREAD_REPLY_INSERT_SQL, THREAD_REPLY_INSERT_STAGED_SQL } from "../constants.mjs";
-import { SLOW_MODE_CHECK_SQL, SLOW_MODE_INSERT_GUARD_SQL } from "../api/admin-tools.mjs";
+import { D1_MAX_BOUND_PARAMS, THREAD_REPLY_INSERT_SQL, THREAD_REPLY_INSERT_STAGED_SQL } from "../constants.ts";
+import { SLOW_MODE_CHECK_SQL, SLOW_MODE_INSERT_GUARD_SQL } from "../api/admin-tools.ts";
 
 const AGENT_TOKEN = "w554-agent-token-0123456789abcdefghijklmn";
 

@@ -29,7 +29,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { makeEnv } from "./helpers/d1.mjs";
 import { call, forgeSession, now, seedUser } from "./helpers/seed.mjs";
 import { makeFakeDocument } from "./helpers/fake-dom.mjs";
-import { isNewMember } from "../api/welcome.mjs";
+import { isNewMember } from "../api/welcome.ts";
 import { notificationItemView } from "../public/js/notifications.js";
 import { WELCOME_DISMISS_KEY, loadWelcomeBanner, paintWelcomeBanner, welcomeText } from "../public/js/welcome-banner.js";
 

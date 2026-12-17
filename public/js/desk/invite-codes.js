@@ -21,7 +21,7 @@
 // Invite codes on the Site settings page (Discourse-parity E2): under the
 // invite_only row, staff make a code (uses, days), see the live ones and
 // revoke them. A new code is shown once, as plain text and a /signin link;
-// only its hash is kept (api/invite-codes.mjs). Everything is textContent.
+// only its hash is kept (api/invite-codes.ts). Everything is textContent.
 import { api } from "../api.js";
 import { t } from "../i18n.js";
 

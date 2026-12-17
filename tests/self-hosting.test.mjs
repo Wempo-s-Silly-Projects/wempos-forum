@@ -26,7 +26,7 @@
 // CAPTCHA (rate limits stay on).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import worker from "../worker.mjs";
+import worker from "../worker.ts";
 import { makeEnv } from "./helpers/d1.mjs";
 import { forgeSession, makeRequest, seedPost, seedUser } from "./helpers/seed.mjs";
 import { wempoAccountsSignInUrl, wempoAccountsSignOutUrl } from "../public/js/sso.js";

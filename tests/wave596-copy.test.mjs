@@ -32,7 +32,7 @@ globalThis.SpeechSynthesisUtterance ??= function Utterance() {};
 const { formatPostTime, formatFullTime } = await import("../public/js/reltime.js");
 const { createPostCard } = await import("../public/js/render.js");
 const { BOARDS } = await import("../public/js/boards.js");
-const { BOARD_HEADS } = await import("../api/boards.mjs");
+const { BOARD_HEADS } = await import("../api/boards.ts");
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const OLD_LABEL = "Bugs & Troubleshooting & Help";

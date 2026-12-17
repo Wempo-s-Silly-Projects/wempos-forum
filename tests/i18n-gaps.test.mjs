@@ -23,8 +23,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
-import { HttpError } from "../api/core/http.mjs";
-import { ERROR_CODES, codedErrorReply, errorCodeFor } from "../api/core/error-codes.mjs";
+import { HttpError } from "../api/core/http.ts";
+import { ERROR_CODES, codedErrorReply, errorCodeFor } from "../api/core/error-codes.ts";
 import { errorKeyFor, errorMessageFor } from "../public/js/api.js";
 import { formatDuration, formatRelative } from "../public/js/reltime.js";
 import { formatBanCountdown } from "../public/js/banned.js";
@@ -34,10 +34,10 @@ import { call, forgeSession, seedUser } from "./helpers/seed.mjs";
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const en = JSON.parse(read("public/locales/en.json"));
 const apiSource = readdirSync(new URL("../api/", import.meta.url))
-  .filter((name) => name.endsWith(".mjs")).map((name) => read(`api/${name}`))
+  .filter((name) => /\.(mjs|ts)$/.test(name)).map((name) => read(`api/${name}`))
   .concat(readdirSync(new URL("../api/core/", import.meta.url))
-    .filter((name) => name.endsWith(".mjs")).map((name) => read(`api/core/${name}`)))
-  .concat(read("api/core/http-base.mjs"))
+    .filter((name) => /\.(mjs|ts)$/.test(name)).map((name) => read(`api/core/${name}`)))
+  .concat(read("api/core/http-base.ts"))
   .join("\n");
 
 // --- F1a: stable error codes -------------------------------------------------
@@ -100,8 +100,8 @@ test("the worker's /api responses carry the code (404 post, 429 limiter)", async
   assert.equal((await response.json()).code, "rate_limited");
 });
 
-test("worker.mjs routes /api errors through codedErrorReply, /mcp keeps the vendor reply", () => {
-  const worker = read("worker.mjs");
+test("worker.ts routes /api errors through codedErrorReply, /mcp keeps the vendor reply", () => {
+  const worker = read("worker.ts");
   assert.match(worker, /return codedErrorReply\(error, "forum request failed:"\)/);
   assert.match(worker, /return errorReply\(error, "MCP request failed:"\)/);
 });

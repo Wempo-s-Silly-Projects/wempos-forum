@@ -29,7 +29,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
-import * as constants from "../constants.mjs";
+import * as constants from "../constants.ts";
 import { toASCII } from "../public/js/vendor/punycode/punycode.es6.js";
 import { analyzeHost, createLinkWarning, interceptSuspiciousLink, registrableDomain } from "../public/js/link-safety.js";
 import { LANG_DETECT_MIN_CHARS, applyPostLanguage, detectLanguage } from "../public/js/lang-detect.js";

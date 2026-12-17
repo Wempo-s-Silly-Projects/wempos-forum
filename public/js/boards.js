@@ -21,7 +21,7 @@
 import { t } from "./i18n.js";
 // Category set (v3.1, Discourse-style): one list shared by the sidebar, the
 // composer's category picker, and the /c/<slug> routes. The slugs are the
-// STORED posts.board values — api/posts.mjs whitelists the identical set
+// STORED posts.board values — api/posts.ts whitelists the identical set
 // server-side, so a slug here can always be sent as-is.
 //
 // staffOnly: the Updates category — everyone reads and replies, but only

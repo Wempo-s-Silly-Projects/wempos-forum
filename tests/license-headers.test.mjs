@@ -32,11 +32,11 @@ function walk(dir) {
     const full = join(dir, name);
     if (EXCLUDED.some((excluded) => full === excluded || full.startsWith(excluded + "/"))) return [];
     if (statSync(full).isDirectory()) return walk(full);
-    return /\.(mjs|js)$/.test(name) ? [full] : [];
+    return /\.(mjs|js|ts)$/.test(name) && !name.endsWith(".d.ts") ? [full] : [];
   });
 }
 
-const serverFiles = [...walk(join(ROOT, "api")), join(ROOT, "worker.mjs")];
+const serverFiles = [...walk(join(ROOT, "api")), join(ROOT, "worker.ts")];
 const clientFiles = walk(join(ROOT, "public", "js"));
 
 const missingHeader = (list) => list.filter((file) => {
@@ -54,11 +54,11 @@ test("the scan finds source files in both trees", () => {
   assert.ok(clientFiles.length > 30, "client files: " + clientFiles.length);
 });
 
-test("api/** and worker.mjs start with the AGPLv3 header", () => {
+test("api/** and worker.ts start with the AGPLv3 header", () => {
   assert.deepEqual(missingHeader(serverFiles), []);
 });
 
-test("api/** and worker.mjs headers carry the 17-line template shape", () => {
+test("api/** and worker.ts headers carry the 17-line template shape", () => {
   assert.deepEqual(badShape(serverFiles), []);
 });
 
@@ -93,13 +93,13 @@ const SPDX_COPYRIGHT = "SPDX-" + "FileCopyrightText: 2026 ItsWempo";
 
 const testFiles = walk(join(ROOT, "tests"));
 const scriptFiles = walk(join(ROOT, "scripts"));
-const rootFiles = readdirSync(ROOT).filter((name) => /\.(mjs|js)$/.test(name)).map((name) => join(ROOT, name));
+const rootFiles = readdirSync(ROOT).filter((name) => /\.(mjs|js|ts)$/.test(name) && !name.endsWith(".d.ts")).map((name) => join(ROOT, name));
 const everyScriptFile = [...serverFiles, ...clientFiles, ...testFiles, ...scriptFiles, ...rootFiles];
 
 test("the SPDX scan covers tests/, scripts/ and the root modules too", () => {
   assert.ok(testFiles.length > 50, "test files: " + testFiles.length);
   assert.ok(scriptFiles.length > 0, "script files: " + scriptFiles.length);
-  assert.ok(rootFiles.some((file) => file.endsWith("worker.mjs")), "root files include worker.mjs");
+  assert.ok(rootFiles.some((file) => file.endsWith("worker.ts")), "root files include worker.ts");
 });
 
 test("tests/, scripts/ and root modules carry the AGPLv3 17-line header too", () => {

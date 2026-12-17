@@ -30,8 +30,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import * as constants from "../constants.mjs";
-import { secureResponse, securityHeaders } from "../api/core/http.mjs";
+import * as constants from "../constants.ts";
+import { secureResponse, securityHeaders } from "../api/core/http.ts";
 import {
   EMBED_URL_MAX_CHARS, YOUTUBE_EMBED_ORIGIN, classifyEmbed, parseStartSeconds, standaloneLink,
 } from "../public/js/embeds/classify.js";
@@ -97,7 +97,7 @@ test("lite-youtube-embed is not vendored (its poster and hover preconnects conta
 
 // ---------------------------------------------------------------- constants
 
-test("embed constants live in constants.mjs and the client mirrors them exactly", () => {
+test("embed constants live in constants.ts and the client mirrors them exactly", () => {
   assert.equal(constants.EMBED_URL_MAX_CHARS, 2048);
   assert.equal(constants.YOUTUBE_EMBED_ORIGIN, "https://www.youtube-nocookie.com");
   assert.equal(EMBED_URL_MAX_CHARS, constants.EMBED_URL_MAX_CHARS);

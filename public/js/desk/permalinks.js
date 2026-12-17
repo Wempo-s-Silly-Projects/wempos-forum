@@ -20,7 +20,7 @@
 
 // Permalinks on the Site settings page (Discourse-parity G6): under the
 // permalinks module's switch, staff map an old path to a post, a path here
-// or an https link, see the list and delete entries (api/permalinks.mjs).
+// or an https link, see the list and delete entries (api/permalinks.ts).
 // Everything is textContent.
 import { api } from "../api.js";
 import { t } from "../i18n.js";

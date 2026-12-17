@@ -25,8 +25,8 @@
 // skip the username substring check.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applyWordFilter } from "../api/filter.mjs";
-import { BUILTIN_FILTER_WORDS, deskFilterWords, filterWords } from "../api/filterstore.mjs";
+import { applyWordFilter } from "../api/filter.ts";
+import { BUILTIN_FILTER_WORDS, deskFilterWords, filterWords } from "../api/filterstore.ts";
 import { makeEnv } from "./helpers/d1.mjs";
 import { call, forgeSession, seedUser } from "./helpers/seed.mjs";
 

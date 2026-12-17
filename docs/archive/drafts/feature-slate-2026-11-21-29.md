@@ -3,7 +3,7 @@
 ## F1 — Feed reply-count rollup, code-side (perf, zero behavior change)
 
 The wave-28 plan pass named the feed's reply-count rollup
-(`replyCountsSql`, api/posts-feed.mjs) the slowest hot statement. Its WHERE
+(`replyCountsSql`, api/posts-feed.ts) the slowest hot statement. Its WHERE
 was `l1.parent_id IS NULL OR l1.parent_id IN (ids)`: the IS NULL arm made it
 join and group EVERY level-1 reply in the table, and the page's ids only
 narrowed the level-2 arm.

@@ -65,7 +65,7 @@ export function isSafeLinkUrl(raw) {
 //   span rides the final text run exactly once.
 // A mention is an "@" preceded by the text start or a non-word character,
 // then a word-only handle — the exact token shape the API's notify scan uses
-// (api/mentions.mjs). Renders as a same-origin /users/<name> anchor. The
+// (api/mentions.ts). Renders as a same-origin /users/<name> anchor. The
 // handle is regex-restricted to [A-Za-z0-9_], so it can never escape its href
 // segment; hrefs stay relative, and internal anchors (unlike links) get no
 // target attribute — they ride the SPA router like profile links.
@@ -394,7 +394,7 @@ export function maskSpoilers(text) {
 
 // A cut-down preview that can never give a spoiler away: mask FIRST, then
 // cut, so a spoiler split by the cut is already ▒▒▒ (wave 17). Shared by the
-// client and the server (api/core/spoilers.mjs) — one implementation.
+// client and the server (api/core/spoilers.ts) — one implementation.
 const ELLIPSIS = "\u2026";
 const HIGH_SURROGATE_MIN = 0xd800;
 const HIGH_SURROGATE_MAX = 0xdbff;

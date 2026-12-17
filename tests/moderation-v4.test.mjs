@@ -25,7 +25,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { makeEnv, splitSql } from "./helpers/d1.mjs";
 import { call, forgeSession, now, seedPost, seedUser } from "./helpers/seed.mjs";
-import { activePoints, suggestOutcome } from "../api/cases.mjs";
+import { activePoints, suggestOutcome } from "../api/cases.ts";
 
 const FAKE_KEY = "fake-automod-key-for-tests-only-0000";
 let env, db, member, other, admin, admin2, staff;
@@ -497,7 +497,7 @@ test("completeness: every blocked surface calls the publishing gate", () => {
   const files = ["posts-write", "replies", "polls", "chat", "dm-groups", "dm-images", "wall", "profiles",
     "profile-pin", "pronouns", "user-status", "avatars", "gifs", "tags", "posts", "mcp"];
   for (const name of files) {
-    const src = readFileSync(new URL(`../api/${name}.mjs`, import.meta.url), "utf8");
+    const src = readFileSync(new URL(`../api/${name}.ts`, import.meta.url), "utf8");
     assert.match(src, /assertCanPublish\(|assertNoUnackedWarning\(/, name);
   }
 });

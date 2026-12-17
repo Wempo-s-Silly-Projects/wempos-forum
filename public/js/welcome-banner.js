@@ -19,7 +19,7 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // Welcome banner (Discourse-parity D11, docs/modules.md): a dismissible
-// banner at the top of home for guests and new members (api/welcome.mjs
+// banner at the top of home for guests and new members (api/welcome.ts
 // decides who). Opt-in module "welcome", off by default. Plain text only:
 // Discourse's GHSA-5mm6-j5vq-6884 painted the member's name as HTML, so here
 // the name goes through t() and textContent, never markup. Dismissing hides

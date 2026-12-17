@@ -33,7 +33,7 @@ import { call, forgeSession, now, seedBan, seedUser } from "./helpers/seed.mjs";
 import { GROWTH_FACTOR, LINEAR_GROWTH_CEILING, growthRatio } from "./helpers/timing.mjs";
 import {
   CONVERSATION_SEARCH_LIMIT, conversationLikePattern, matchExcerpt,
-} from "../api/conversation-search.mjs";
+} from "../api/conversation-search.ts";
 
 async function seedWorld() {
   const env = makeEnv();
@@ -170,7 +170,7 @@ test("LIMIT 50 newest first, binds far under the D1 ceiling", async () => {
 });
 
 test("queries are never logged or stored: the module has no console and no writes", () => {
-  const source = readFileSync(new URL("../api/conversation-search.mjs", import.meta.url), "utf8");
+  const source = readFileSync(new URL("../api/conversation-search.ts", import.meta.url), "utf8");
   assert.doesNotMatch(source, /console\.|INSERT|UPDATE|DELETE|REPLACE INTO/);
   assert.match(source, /LIKE \? ESCAPE '\\\\'/);
 });

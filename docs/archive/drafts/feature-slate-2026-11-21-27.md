@@ -28,7 +28,7 @@ rename route, docs claims. No real defects found.
   page can briefly under-count until the next refresh (floored at 0).
 - **Docs (LOW, fixed)**: the README sign-out list now names muted chats;
   moderation.md says hide-recent closes open reports on the hidden posts
-  only (matches `api/mod-tools.mjs`).
+  only (matches `api/mod-tools.ts`).
 
 ## F2 — "Unread only" on the chat list (members)
 

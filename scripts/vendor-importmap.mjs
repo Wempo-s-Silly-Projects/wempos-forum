@@ -20,7 +20,7 @@
 
 // `node scripts/vendor-importmap.mjs`: rewrites the import map in
 // public/index.html from public/js/vendor-cdn.js, and the CSP hash that admits
-// it (VENDOR_IMPORT_MAP_HASH in constants.mjs). Run it after changing a pin;
+// it (VENDOR_IMPORT_MAP_HASH in constants.ts). Run it after changing a pin;
 // tests/vendor-cdn.test.mjs fails while either is stale.
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -30,7 +30,7 @@ import { vendorImportMap } from "../public/js/vendor-cdn.js";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const INDEX = join(ROOT, "public", "index.html");
-const CONSTANTS = join(ROOT, "constants.mjs");
+const CONSTANTS = join(ROOT, "constants.ts");
 export const IMPORT_MAP_PATTERN = /(<script type="importmap">)([\s\S]*?)(<\/script>)/;
 
 // The exact text between the tags: one entry per line, indented to sit
@@ -49,7 +49,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   writeFileSync(INDEX, html.replace(IMPORT_MAP_PATTERN, (whole, open, body, close) => open + text + close));
   const constants = readFileSync(CONSTANTS, "utf8");
   const next = constants.replace(/export const VENDOR_IMPORT_MAP_HASH = "[^"]*";/, `export const VENDOR_IMPORT_MAP_HASH = "${importMapHash(text)}";`);
-  if (next === constants && !constants.includes(importMapHash(text))) throw new Error("constants.mjs has no VENDOR_IMPORT_MAP_HASH");
+  if (next === constants && !constants.includes(importMapHash(text))) throw new Error("constants.ts has no VENDOR_IMPORT_MAP_HASH");
   writeFileSync(CONSTANTS, next);
   console.log("import map: " + Object.keys(vendorImportMap().imports).length + " modules, " + importMapHash(text));
 }

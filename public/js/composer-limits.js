@@ -25,7 +25,7 @@ import { t } from "./i18n.js";
 // directly (see frontend-glue.test.mjs).
 
 // Owner-set cap for BOTH post and reply bodies, enforced server-side in
-// api/posts.mjs (requiredText, MAX_COMPOSER_BODY_CHARS) and client-side here.
+// api/posts.ts (requiredText, MAX_COMPOSER_BODY_CHARS) and client-side here.
 // Bio (10,000) and search are separate limits and do not use this constant.
 export const COMPOSER_MAX_CHARS = 4750;
 

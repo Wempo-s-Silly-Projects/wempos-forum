@@ -20,7 +20,7 @@
 
 // Pin options (Discourse-parity A4, opt-in module "pin-options"): staff
 // pin with an end date and a scope; members can unpin a post for
-// themselves. The server side and its advisories: api/core/pin-options.mjs.
+// themselves. The server side and its advisories: api/core/pin-options.ts.
 import { t } from "./i18n.js";
 import { siteModuleOptedIn } from "./site-modules.js";
 

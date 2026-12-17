@@ -86,7 +86,7 @@ goal, files changed and test results.
 
 - `api/vendor/` is gone (owner order, 2026-12-16: "remove the vendor there is
   no point for that"). Its two files now live in `api/core/` as normal,
-  app-owned code: `api/core/http-base.mjs` and `api/core/db.mjs`. Edit them
+  app-owned code: `api/core/http-base.ts` and `api/core/db.ts`. Edit them
   like any other file. Only `public/js/vendor/**` (real third-party libraries)
   stays vendored.
 - The old framework byte-parity law was cancelled on 2026-11-18 by owner order

@@ -12,9 +12,9 @@ Shown when the account is under 7 days old (`NEWCOMER_WINDOW_MS`). Heading
 "Welcome in, {name}!", a warm line, three starter links (General to say hi,
 Showcase, house rules) and a nudge to say hello. "Got it" hides it for good.
 
-Server: `readSession` (api/core/auth.mjs) also selects `u.created_at` and the
+Server: `readSession` (api/core/auth.ts) also selects `u.created_at` and the
 session user gains `joinedAt` (ISO, or null). Same value the member's public
-profile already shows (`api/profiles.mjs` joinedAt); only the member's own
+profile already shows (`api/profiles.ts` joinedAt); only the member's own
 `GET /api/session` returns the session user, so nothing new reaches anyone else.
 
 ## F2 — "New tricks to try" tips card

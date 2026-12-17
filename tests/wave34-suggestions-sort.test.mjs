@@ -28,7 +28,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { makeEnv } from "./helpers/d1.mjs";
 import { call, forgeSession, now, seedBan, seedPost, seedUser } from "./helpers/seed.mjs";
-import { FEED_PAGE_SIZE } from "../constants.mjs";
+import { FEED_PAGE_SIZE } from "../constants.ts";
 
 const EXTRA = 7;
 

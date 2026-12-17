@@ -18,7 +18,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// A2A v1.0 JSON-RPC endpoint (api/a2a.mjs): read-only, public, built on the
+// A2A v1.0 JSON-RPC endpoint (api/a2a.ts): read-only, public, built on the
 // MCP read tools so the visibility law and spoiler masking ride along.
 import { test, before } from "node:test";
 import assert from "node:assert/strict";

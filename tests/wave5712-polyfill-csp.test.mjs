@@ -22,16 +22,16 @@
 // for people who can't update"; option "Override CSP" picked 13:35). The
 // cdnjs polyfill service loads as a classic script before the module graph,
 // and only the HTML (static) leg's CSP allows https://cdnjs.cloudflare.com.
-// The allowance rode makeHttp's securityHeaders hook (api/core/http-base.mjs)
-// from api/core/http.mjs.
+// The allowance rode makeHttp's securityHeaders hook (api/core/http-base.ts)
+// from api/core/http.ts.
 // Slate 2026-11-22-e: the cdnjs service is replaced by a self-hosted core-js
 // build behind /js/polyfill-loader.js (tests/core-js-polyfill.test.mjs), so
 // these pins now assert cdnjs is ABSENT from the shell and every CSP.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { secureResponse, securityHeaders } from "../api/core/http.mjs";
-import { VENDOR_CDN_SOURCE, VENDOR_IMPORT_MAP_HASH } from "../constants.mjs";
+import { secureResponse, securityHeaders } from "../api/core/http.ts";
+import { VENDOR_CDN_SOURCE, VENDOR_IMPORT_MAP_HASH } from "../constants.ts";
 import { cspHosts } from "./helpers/csp.mjs";
 
 const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
@@ -77,7 +77,7 @@ test("index.html loads the polyfill gate once, same-origin, before every module 
 });
 
 test("the base http file's CSP still lists Turnstile (the app strips it) and never cdnjs", () => {
-  const vendor = read("api/core/http-base.mjs");
+  const vendor = read("api/core/http-base.ts");
   assert.match(vendor, /script-src 'self' https:\/\/challenges\.cloudflare\.com; style-src 'self';/);
   assert.doesNotMatch(vendor, /cdnjs/);
 });

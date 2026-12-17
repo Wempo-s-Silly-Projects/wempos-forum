@@ -22,7 +22,7 @@
 // inline parser, written independently of the wave-19 self-fuzz. Seeded, so
 // a failing case reproduces from its seed.
 
-export const BODY_CAP = 4750; // MAX_COMPOSER_BODY_CHARS (api/posts-write.mjs)
+export const BODY_CAP = 4750; // MAX_COMPOSER_BODY_CHARS (api/posts-write.ts)
 
 // Secret characters: each occurs at most once per body, so "this char left
 // a rendered spoiler" is an exact test, not a heuristic.

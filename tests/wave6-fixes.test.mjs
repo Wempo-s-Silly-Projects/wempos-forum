@@ -24,7 +24,7 @@
 import { test, before, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { DM_GROUP_LIST_LIMIT } from "../constants.mjs";
+import { DM_GROUP_LIST_LIMIT } from "../constants.ts";
 import { makeEnv } from "./helpers/d1.mjs";
 import { call, forgeSession, now, seedUser } from "./helpers/seed.mjs";
 import { REPLY_BODY_MAX, withReplyMention } from "../public/js/lobby-reply.js";

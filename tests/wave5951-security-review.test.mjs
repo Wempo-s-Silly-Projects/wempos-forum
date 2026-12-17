@@ -35,11 +35,11 @@ import { readFileSync } from "node:fs";
 import { makeEnv } from "./helpers/d1.mjs";
 import { ORIGIN, call, forgeSession, seedUser, sha256 } from "./helpers/seed.mjs";
 import { bestOf } from "./helpers/timing.mjs";
-import { secureResponse } from "../api/core/http.mjs";
-import { VENDOR_CDN_SOURCE, VENDOR_IMPORT_MAP_HASH } from "../constants.mjs";
+import { secureResponse } from "../api/core/http.ts";
+import { VENDOR_CDN_SOURCE, VENDOR_IMPORT_MAP_HASH } from "../constants.ts";
 import { VENDOR_PINS, vendorLicense, vendorPin } from "../public/js/vendor-cdn.js";
-import { matchExpression, parseSearchCursor, searchTerms } from "../api/full-search.mjs";
-import { buildWemposClaudeMessages, runWemposClaude } from "../api/wemposclaude.mjs";
+import { matchExpression, parseSearchCursor, searchTerms } from "../api/full-search.ts";
+import { buildWemposClaudeMessages, runWemposClaude } from "../api/wemposclaude.ts";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
@@ -116,7 +116,7 @@ test("M2 control: with the chat module on, both lobby tools still work", async (
 // Worker never sees a key except the seed it derives for it.
 
 test("Anubis seam: secrets never reach a response or a log", () => {
-  const seam = read("api/core/anubis.mjs");
+  const seam = read("api/core/anubis.ts");
   assert.doesNotMatch(seam, /headers\.get\("X-(?:Real-IP|Forwarded-For|Wempo-Client-Ip)"\)/i);
   assert.doesNotMatch(seam, /(?:JSON\.stringify|console\.\w+)\([^)]*(?:ANUBIS_SECRET|PASSWORD_PEPPER|seed)/);
 });
@@ -214,7 +214,7 @@ test("every vendored file added in v5.83-v5.95 is licensed: REUSE.toml or its ve
 });
 
 test("L2 (noted): no route reads or writes the orphan translate tables of migration 0096", () => {
-  for (const path of ["worker.mjs", "api/mcp.mjs", "api/export.mjs", "api/discovery.mjs", "api/modules.mjs"]) {
+  for (const path of ["worker.ts", "api/mcp.ts", "api/export.ts", "api/discovery.ts", "api/modules.ts"]) {
     assert.doesNotMatch(read(path), /translate_(?:suggestions|votes|glossary)/, path);
   }
 });

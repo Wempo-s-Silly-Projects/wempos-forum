@@ -250,7 +250,7 @@ test("source: every surface reuses the shared still-gif helper; no canvas code o
 });
 
 test("server: gallery images carry their mime", () => {
-  const source = read("api/traditions.mjs");
+  const source = read("api/traditions.ts");
   assert.equal((source.match(/mime: String\(cover\.mime/g) || []).length, 1);
 });
 

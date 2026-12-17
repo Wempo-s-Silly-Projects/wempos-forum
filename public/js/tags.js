@@ -18,7 +18,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// Thread tags (v5.44, api/tags.mjs). Pure DOM builders — the callers
+// Thread tags (v5.44, api/tags.ts). Pure DOM builders — the callers
 // (routes/post.js, routes/pages.js, routes/admin.js) do the fetches and the
 // submits; nothing here touches storage or the network:
 //   createTagChips   — the thread page's chips, each a link to /tag/<slug>;
@@ -32,7 +32,7 @@ import { boardLabel } from "./boards.js";
 import { t, tn } from "./i18n.js";
 import { threadExcerpt } from "./profile-extras.js";
 
-// Mirrors of api/tags.mjs (pinned equal by test).
+// Mirrors of api/tags.ts (pinned equal by test).
 export const THREAD_TAG_MAX = 3;
 export const TAG_TOTAL_MAX = 50;
 const TAG_LABEL_MAX = 24;

@@ -26,7 +26,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { makeEnv } from "./helpers/d1.mjs";
 import { call, forgeSession, seedUser } from "./helpers/seed.mjs";
-import { cleanReservedList, isReserved } from "../api/core/username-rules.mjs";
+import { cleanReservedList, isReserved } from "../api/core/username-rules.ts";
 
 let counter = 0;
 async function person(env, role = "member") {

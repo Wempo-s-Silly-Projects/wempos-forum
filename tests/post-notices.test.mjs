@@ -25,7 +25,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { makeEnv } from "./helpers/d1.mjs";
 import { call, forgeSession, seedPost, seedUser } from "./helpers/seed.mjs";
-import { cleanNoticeText, noticeFor, recordAutoNotice } from "../api/post-notices.mjs";
+import { cleanNoticeText, noticeFor, recordAutoNotice } from "../api/post-notices.ts";
 import { makeFakeDocument } from "./helpers/fake-dom.mjs";
 import { createPostNotice, createPostNoticeButton, planNoticeEdit } from "../public/js/post-notices.js";
 

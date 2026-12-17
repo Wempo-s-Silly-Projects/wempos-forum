@@ -25,7 +25,7 @@
 // branding-driven text: no post text and no member data.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { FEED_PAGE_SIZE } from "../constants.mjs";
+import { FEED_PAGE_SIZE } from "../constants.ts";
 import { makeEnv } from "./helpers/d1.mjs";
 import { call, now, seedBan, seedPost, seedUser } from "./helpers/seed.mjs";
 

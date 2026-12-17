@@ -22,15 +22,15 @@
 // 2026-11-22-v5.49-v5.52.md). Pins that lock verified behaviour: the 423
 // lock refusal never answers before the visibility checks (no oracle on a
 // hidden, banned-author or block-paired thread, web and MCP); the lock
-// reason refuses exactly the shared isRefusedChar set (api/core/text.mjs);
+// reason refuses exactly the shared isRefusedChar set (api/core/text.ts);
 // and the export carries no thread-lock section (O9). The TL;DR pins went
 // with the TL;DR itself (removed 2026-12-15).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { makeEnv } from "./helpers/d1.mjs";
 import { call, forgeSession, now, seedBan, seedPost, seedUser, sha256 } from "./helpers/seed.mjs";
-import { lockReason } from "../api/thread-locks.mjs";
-import { isRefusedChar } from "../api/core/text.mjs";
+import { lockReason } from "../api/thread-locks.ts";
+import { isRefusedChar } from "../api/core/text.ts";
 
 const AGENT_TOKEN = "w553-agent-token-0123456789abcdefghijklmn";
 const REASON_NEEDLE = "W553LOCKREASON";

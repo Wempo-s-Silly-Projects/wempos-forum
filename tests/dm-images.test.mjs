@@ -25,8 +25,8 @@
 import { test, before, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import worker from "../worker.mjs";
-import { MAX_ATTACHMENT_BYTES } from "../api/attachments.mjs";
+import worker from "../worker.ts";
+import { MAX_ATTACHMENT_BYTES } from "../api/attachments.ts";
 import { makeEnv } from "./helpers/d1.mjs";
 import { ORIGIN, call, forgeSession, now, seedBan, seedUser } from "./helpers/seed.mjs";
 

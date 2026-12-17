@@ -32,7 +32,7 @@ import { makeAssets, makeEnv } from "./helpers/d1.mjs";
 import { call } from "./helpers/seed.mjs";
 import { routeForPath } from "../public/js/router.js";
 import { LOCALES } from "../public/js/i18n.js";
-import worker from "../worker.mjs";
+import worker from "../worker.ts";
 
 const PUBLIC_DIR = new URL("../public/", import.meta.url).pathname;
 const SHELL = readFileSync(join(PUBLIC_DIR, "index.html"), "utf8");

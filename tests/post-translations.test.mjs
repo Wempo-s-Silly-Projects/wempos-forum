@@ -29,10 +29,10 @@ import { call, forgeSession, now, seedBan, seedPost, seedUser } from "./helpers/
 import { makeFakeDocument, findByClass } from "./helpers/fake-dom.mjs";
 import {
   TRANSLATION_DAILY_CHARS, TRANSLATION_MODEL, translateBody, translationPieces,
-} from "../api/post-translations.mjs";
+} from "../api/post-translations.ts";
 import { modelLanguage } from "../public/js/translate-languages.js";
 import { applyTranslation, attachAutoTranslate, fetchTranslation, languageName } from "../public/js/post-translate.js";
-import { resolveModules } from "../api/core/modules.mjs";
+import { resolveModules } from "../api/core/modules.ts";
 import { t } from "../public/js/i18n.js";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");

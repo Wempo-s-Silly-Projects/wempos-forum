@@ -30,8 +30,8 @@ import {
   ARM_A, ARM_B, EXPERIMENTS, EXPERIMENT_TALLY_PREFIX, PRODUCTION_ORIGIN, armFor, armsForUser, bucketFor,
   clearRunMarkers, experimentEntry, experimentsLive, readState, readTally, recordExposure, recordVote,
   runMarkerKeyer, writeState,
-} from "../api/core/experiments.mjs";
-import { MIN_EXPOSED_PER_ARM, results, wilson } from "../api/core/experiment-results.mjs";
+} from "../api/core/experiments.ts";
+import { MIN_EXPOSED_PER_ARM, results, wilson } from "../api/core/experiment-results.ts";
 
 const DAY = 86400;
 const ID = "test-ready";

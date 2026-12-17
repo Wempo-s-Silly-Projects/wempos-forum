@@ -30,7 +30,7 @@ import { readFileSync } from "node:fs";
 import {
   DRAFT_HYDRATE_TIMEOUT_MS, DRAFT_PREFIX, clearAllDrafts, createDraftStore, draftKey, loadDraftEntry, saveDraft,
 } from "../public/js/drafts.js";
-import * as constants from "../constants.mjs";
+import * as constants from "../constants.ts";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
@@ -62,7 +62,7 @@ function fakeLocalStorage(seed = []) {
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 const entry = (body, savedAt = Date.now()) => JSON.stringify({ body, savedAt });
 
-test("the hydrate timeout is a named cap mirrored in constants.mjs", () => {
+test("the hydrate timeout is a named cap mirrored in constants.ts", () => {
   assert.equal(DRAFT_HYDRATE_TIMEOUT_MS, constants.DRAFT_HYDRATE_TIMEOUT_MS);
   assert.ok(DRAFT_HYDRATE_TIMEOUT_MS > 0 && DRAFT_HYDRATE_TIMEOUT_MS <= 5000);
 });

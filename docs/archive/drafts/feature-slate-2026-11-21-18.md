@@ -5,14 +5,14 @@ migration. One new read route. Nothing new is stored.
 
 ## F1 — Download my data
 
-`GET /api/me/export` (api/export.mjs, wired in worker.mjs) returns a JSON
+`GET /api/me/export` (api/export.ts, wired in worker.ts) returns a JSON
 attachment (`Content-Disposition: attachment; filename="wempos-forum-data-<id>.json"`,
 `Cache-Control: no-store`) holding the caller's own data only.
 
 - **Auth:** `requireSignedInRead`; anonymous callers get 401. Banned members
   can still export: it is their own data.
 - **Rate limit:** the shared `write` limiter, keyed per member id.
-- **Caps:** `EXPORT_SECTION_CAPS` in constants.mjs (posts 2000, bookmarks
+- **Caps:** `EXPORT_SECTION_CAPS` in constants.ts (posts 2000, bookmarks
   1000, followedThreads 1000, blocks 1000, wallPosts 1000, directMessages
   2000), newest first. A section that hit its cap is flagged in
   `truncated`.

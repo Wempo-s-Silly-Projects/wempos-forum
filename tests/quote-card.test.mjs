@@ -31,7 +31,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import * as constants from "../constants.mjs";
+import * as constants from "../constants.ts";
 import {
   QUOTE_CARD_FONT_MAX, QUOTE_CARD_FONT_MIN, QUOTE_CARD_HEIGHT, QUOTE_CARD_LAYOUT, QUOTE_CARD_MAX_CHARS,
   QUOTE_CARD_THEMES, QUOTE_CARD_WIDTH, fitQuoteText, isDrawableAvatar, openQuoteCardDialog, quoteCardFileName,
@@ -113,7 +113,7 @@ test("the vendor files keep no project header (verbatim) and no runtime CDN is r
 
 // ---------------------------------------------------------------- constants
 
-test("quote card caps live in root constants.mjs and the client mirrors them", () => {
+test("quote card caps live in root constants.ts and the client mirrors them", () => {
   assert.equal(constants.QUOTE_CARD_WIDTH, 1200);
   assert.equal(constants.QUOTE_CARD_HEIGHT, 630);
   assert.equal(constants.QUOTE_CARD_MAX_CHARS, 500);

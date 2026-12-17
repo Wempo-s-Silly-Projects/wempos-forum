@@ -38,7 +38,7 @@ member-list title.
 Why: a group's name was fixed at creation (v4.7); slate 2 deferred rename
 "until asked", and long-lived groups outgrow their first name.
 
-Server: `PATCH /api/dm/groups/:id {name}` in `api/dm-groups.mjs`
+Server: `PATCH /api/dm/groups/:id {name}` in `api/dm-groups.ts`
 (`handleGroupRenameRoute`). `loadManagedGroup` gate: requireUser (CSRF +
 same-origin), membership (outsider = the same 404 as a missing group),
 creator check (403), active-ban refusal, write rate limit. Name intake =

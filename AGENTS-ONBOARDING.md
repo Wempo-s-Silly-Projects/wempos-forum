@@ -19,8 +19,8 @@ For the bigger picture read [docs/architecture.md](docs/architecture.md).
 
 | Path | What's there |
 |---|---|
-| `worker.mjs` | The Worker entry. Routes `/api/*` to the handlers in `api/`, serves `public/` as static assets, and re-exports what tests import. |
-| `constants.mjs` | Shared SQL and constants used by the worker and tests. |
+| `worker.ts` | The Worker entry. Routes `/api/*` to the handlers in `api/`, serves `public/` as static assets, and re-exports what tests import. |
+| `constants.ts` | Shared SQL and constants used by the worker and tests. |
 | `api/*.mjs` | One module per feature area (`posts-feed.mjs`, `replies.mjs`, `chat.mjs`, `notifications.mjs`, `moderation.mjs`, ...). Each exports a `handle…Routes` function. |
 | `api/core/` | Shared leaves: `auth.mjs` (sessions, CSRF), `visibility.mjs`, `http.mjs`, `roles.mjs`, `crypto.mjs`, `passwords.mjs`, `error-codes.mjs`, `http-base.mjs` (errors, dispatch, security headers, rate limits), `db.mjs` (feed cursors, block gate), `shapers.mjs`, `images.mjs`, `spoilers.mjs`, `totp.mjs`. |
 | `public/index.html` | The single page shell. |
@@ -28,7 +28,7 @@ For the bigger picture read [docs/architecture.md](docs/architecture.md).
 | `public/js/vendor-cdn.js` | The pinned jsDelivr browser libraries (version + SRI hash + licence per file); `public/js/vendor/` is a git-ignored cache of them for tests, plus three self-hosted files. See [docs/vendor-libraries.md](docs/vendor-libraries.md). |
 | `public/locales/*.json` | 65 translation tables; `en.json` is the source. |
 | `public/styles.css`, `public/responsive.css` | All styling. |
-| `anubis/` | The CAPTCHA: stock Anubis's policy file and the three Go shim files `scripts/build-anubis.mjs` adds when it compiles upstream to WebAssembly (`anubis/build/`, git-ignored). The Worker's side is `api/core/anubis.mjs`. |
+| `anubis/` | The CAPTCHA: stock Anubis's policy file and the three Go shim files `scripts/build-anubis.mjs` adds when it compiles upstream to WebAssembly (`anubis/build/`, git-ignored). The Worker's side is `api/core/anubis.ts`. |
 | `migrations/` | Numbered D1 migrations, applied in order. Never edit one that has shipped; add a new one, numbered one above the highest file here. |
 | `tests/` | `node --test` suite, one file per feature or wave. Helpers live in `tests/helpers/`. |
 | `docs/` | Human docs. `docs/archive/drafts/` holds feature slates. `docs/sql/` holds one-off repair scripts (not migrations). |
@@ -55,14 +55,14 @@ For the bigger picture read [docs/architecture.md](docs/architecture.md).
 - **The visibility law.** Any query that returns posts, replies, users or chat
   to someone who might not be staff must hide content that is hidden, by an
   actively banned member, or across a block. Use the helpers in
-  `api/core/visibility.mjs` (`canViewPost`, `viewablePostSql`,
-  `ACTIVE_BAN_SQL`) and `api/core/blocks.mjs` rather than writing your own
+  `api/core/visibility.ts` (`canViewPost`, `viewablePostSql`,
+  `ACTIVE_BAN_SQL`) and `api/core/blocks.ts` rather than writing your own
   filter. The `wempos-forum-visibility-law` skill has the full checklist.
 - **Roles.** The database stores `member`, `moderator`, `admin`; the public
-  names are member, admin, owner (`api/core/roles.mjs` maps them). Staff means
+  names are member, admin, owner (`api/core/roles.ts` maps them). Staff means
   admin or owner.
-- **Errors.** Throw `HttpError` from `api/core/http.mjs`; error messages that
-  the client translates have a code in `api/core/error-codes.mjs`.
+- **Errors.** Throw `HttpError` from `api/core/http.ts`; error messages that
+  the client translates have a code in `api/core/error-codes.ts`.
 - **License header** on every new `.js`/`.mjs`/`.css` file (see AGENTS.md).
 - **Commits**: `type: description` (feat, fix, refactor, docs, test, chore,
   perf, ci), with attribution trailer.
@@ -146,7 +146,7 @@ so every clone has them. Invoke the one that matches your task:
 
 | Skill | Use it when |
 |---|---|
-| `wempos-forum-patterns` | Editing `worker.mjs`, `api/*.mjs` or `public/js`; placing tests; writing commits |
+| `wempos-forum-patterns` | Editing `worker.ts`, `api/*.mjs` or `public/js`; placing tests; writing commits |
 | `wempos-forum-test-harness` | Adding or fixing tests, faking D1, forging a session |
 | `wempos-forum-visibility-law` | Writing any query that returns posts/users/chat |
 | `wempos-forum-ritual` | Any remote D1 migration |

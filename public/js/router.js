@@ -53,7 +53,7 @@ export const searchFilters = (params) => {
 };
 
 // Every route NAME routeForPath can return (tests pin the coverage). The
-// anonymous web-vitals beacon (public/js/vitals.js, api/vitals.mjs) uses this
+// anonymous web-vitals beacon (public/js/vitals.js, api/vitals.ts) uses this
 // as its allow-list: a page TYPE, never a path, id or slug.
 export const ROUTE_NAMES = Object.freeze([
   "setup", "home", "admin", "notifications", "bookmarks", "category", "mine", "leaderboard",

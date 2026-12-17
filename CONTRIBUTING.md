@@ -90,8 +90,8 @@ rejection.
   `public/js/api.js`.
 - put user text on the page with `textContent`, never `innerHTML`.
 - anything that shows posts, replies or members to other people has to respect
-  hidden posts, bans and blocks. use the helpers in `api/core/visibility.mjs`
-  and `api/core/blocks.mjs`.
+  hidden posts, bans and blocks. use the helpers in `api/core/visibility.ts`
+  and `api/core/blocks.ts`.
 - database changes go in a **new** numbered file in `migrations/`. never edit
   a migration that has already been released.
 

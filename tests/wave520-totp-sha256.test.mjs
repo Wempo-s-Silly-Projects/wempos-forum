@@ -28,8 +28,8 @@ import { makeEnv } from "./helpers/d1.mjs";
 import { call, forgeSession, now, seedUser, sha256 } from "./helpers/seed.mjs";
 import {
   base32Encode, generateTotpSecret, normalizeTotpAlgorithm, otpauthUri, totpAt, verifyTotpCode,
-} from "../api/core/totp.mjs";
-import { issueTotpChallenge } from "../api/twofa.mjs";
+} from "../api/core/totp.ts";
+import { issueTotpChallenge } from "../api/twofa.ts";
 
 const ROOT = new URL("../", import.meta.url);
 const PASSWORD = "correct horse battery";

@@ -26,7 +26,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { makeEnv } from "./helpers/d1.mjs";
 import { call, forgeSession, seedUser } from "./helpers/seed.mjs";
-import { SIGNUP_IP_PREFIX } from "../api/core/signup-ip-cap.mjs";
+import { SIGNUP_IP_PREFIX } from "../api/core/signup-ip-cap.ts";
 
 let counter = 0;
 async function person(env, role = "member") {

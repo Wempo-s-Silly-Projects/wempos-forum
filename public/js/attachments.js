@@ -24,7 +24,7 @@ import { t, tn } from "./i18n.js";
 // Node 22 (like every browser) ships File and FormData globals.
 
 // Matches the server contract readComposedBody enforces (MAX_ATTACHMENT_FILES /
-// MAX_ATTACHMENT_BYTES in api/attachments.mjs — 10 MiB since attachment bytes
+// MAX_ATTACHMENT_BYTES in api/attachments.ts — 10 MiB since attachment bytes
 // are chunked in D1) so the client can reject bad choices up front instead of
 // discovering them in a 400/413 round trip. The server still validates
 // everything; these are convenience limits only.

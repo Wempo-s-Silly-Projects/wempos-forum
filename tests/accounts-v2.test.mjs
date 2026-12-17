@@ -31,7 +31,7 @@ import {
   ACCOUNTS_V2_DEADLINE,
   accountsV2Status,
   requireAccountsV2,
-} from "../api/core/accounts-v2.mjs";
+} from "../api/core/accounts-v2.ts";
 import {
   bannerText,
   createAccountsV2Banner,
@@ -168,7 +168,7 @@ test("requireAccountsV2 fails closed: no signed-in user never passes, before or 
 });
 
 test("the gate's 403 reaches the client with code accounts_v2_required", async () => {
-  const { codedErrorReply } = await import("../api/core/error-codes.mjs");
+  const { codedErrorReply } = await import("../api/core/error-codes.ts");
   const error = await requireAccountsV2(env, { user: { id: alice } }, ACCOUNTS_V2_DEADLINE).catch((e) => e);
   const res = codedErrorReply(error, "test:");
   assert.equal(res.status, 403);

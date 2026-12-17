@@ -26,7 +26,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import worker from "../worker.mjs";
+import worker from "../worker.ts";
 import { makeEnv } from "./helpers/d1.mjs";
 import { call, forgeSession, seedUser } from "./helpers/seed.mjs";
 
@@ -261,7 +261,7 @@ test("retention: rows older than 90 days are deleted on read, in bounded batches
   await call(env, "/api/admin/analytics", { session });
   assert.equal(count("page_view_counts"), 1);
   assert.equal(env.__sqlite.prepare("SELECT route FROM page_view_counts").get().route, "keep");
-  assert.match(source("api/analytics.mjs"), /DELETE FROM page_view_counts[\s\S]*?LIMIT/);
+  assert.match(source("api/analytics.ts"), /DELETE FROM page_view_counts[\s\S]*?LIMIT/);
 });
 
 // ---- client, config and docs --------------------------------------------------

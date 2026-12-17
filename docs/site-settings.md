@@ -107,7 +107,7 @@ the forum aims to feel familiar if you've run Discourse. so:
 
 ## adding a setting
 
-1. add an entry to `SETTINGS` in `api/core/site-settings.mjs`: `key` (the
+1. add an entry to `SETTINGS` in `api/core/site-settings.ts`: `key` (the
    Discourse name if there is one), `category`, `type`, `default`, limits
    (`min`/`max`, `maxLength` or `choices`), `labelKey`, `descriptionKey`, and
    `public: true` only if the browser needs it and it's safe for everyone;

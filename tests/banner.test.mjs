@@ -28,7 +28,7 @@ import assert from "node:assert/strict";
 import { makeEnv } from "./helpers/d1.mjs";
 import { call, forgeSession, now, seedBan, seedPost, seedUser } from "./helpers/seed.mjs";
 import { makeFakeDocument } from "./helpers/fake-dom.mjs";
-import { BANNER_EXCERPT_CHARS, BANNER_KEY } from "../api/banner.mjs";
+import { BANNER_EXCERPT_CHARS, BANNER_KEY } from "../api/banner.ts";
 import { BANNER_DISMISS_KEY, bannerPostId, loadBanner, paintBanner } from "../public/js/banner.js";
 
 let counter = 0;

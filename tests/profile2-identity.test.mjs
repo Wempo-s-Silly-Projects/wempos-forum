@@ -29,7 +29,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import * as constants from "../constants.mjs";
+import * as constants from "../constants.ts";
 import { vendorLicense, vendorPin } from "../public/js/vendor-cdn.js";
 import { makeEnv } from "./helpers/d1.mjs";
 import { call, forgeSession, seedUser } from "./helpers/seed.mjs";
@@ -76,7 +76,7 @@ test("every vendored profile library is pinned in vendor-cdn.js as MIT", () => {
 test("css-tree is a Worker dependency and the CSP is unchanged by this batch", () => {
   const pkg = JSON.parse(read("package.json"));
   assert.match(pkg.dependencies["css-tree"], /^\^\d+\.\d+\.\d+$/);
-  const vendorHttp = read("api/core/http-base.mjs");
+  const vendorHttp = read("api/core/http-base.ts");
   assert.match(vendorHttp, /style-src 'self';/);
   assert.match(vendorHttp, /img-src 'self' data:;/);
 });
@@ -107,7 +107,7 @@ test("the profile heading and post cards paint the fallback instead of nothing",
 
 // ---------------------------------------------------------------- contrast
 
-test("the contrast floor lives in constants.mjs and the client mirrors it", () => {
+test("the contrast floor lives in constants.ts and the client mirrors it", () => {
   assert.equal(constants.PROFILE_CONTRAST_MIN, 4.5);
   assert.equal(PROFILE_CONTRAST_MIN, constants.PROFILE_CONTRAST_MIN);
   assert.deepEqual(THEME_SURFACES, { light: "#fffaf0", dark: "#1d2836" });
@@ -232,7 +232,7 @@ test("animated GIFs skip the cropper so their animation survives", () => {
 
 // ---------------------------------------------------------------- header tint + pattern
 
-test("header styles: the client list mirrors constants.mjs", () => {
+test("header styles: the client list mirrors constants.ts", () => {
   assert.deepEqual(PROFILE_HEADER_STYLES, constants.PROFILE_HEADER_STYLES);
   assert.deepEqual(constants.PROFILE_HEADER_STYLES, ["", "tint", "dots", "stripes", "grid"]);
   assert.equal(headerClassFor("dots"), "profile-header-dots");

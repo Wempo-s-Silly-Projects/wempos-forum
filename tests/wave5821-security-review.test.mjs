@@ -31,11 +31,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { makeEnv } from "./helpers/d1.mjs";
 import { makeRequest } from "./helpers/seed.mjs";
-import worker from "../worker.mjs";
-import { equalConstantTime } from "../api/core/crypto.mjs";
-import { scopeProfileCss } from "../api/profile-css.mjs";
-import { json, secureResponse, securityHeaders } from "../api/core/http.mjs";
-import { captchaMode } from "../api/core/captcha.mjs";
+import worker from "../worker.ts";
+import { equalConstantTime } from "../api/core/crypto.ts";
+import { scopeProfileCss } from "../api/profile-css.ts";
+import { json, secureResponse, securityHeaders } from "../api/core/http.ts";
+import { captchaMode } from "../api/core/captcha.ts";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const CTX = { waitUntil() {} };
@@ -105,7 +105,7 @@ test("service worker: never answers /api/ or navigations from cache; refuses HTM
 // reads one client header, CF-Connecting-IP, to tell Anubis the address, and
 // drops a visitor's own forwarding headers before it sets them.
 test("Anubis seam: no client header bypasses it; the address comes only from CF-Connecting-IP", () => {
-  const src = read("api/core/anubis.mjs");
+  const src = read("api/core/anubis.ts");
   const headerReads = new Set([...src.matchAll(/headers\.get\("([^"]+)"\)/g)].map(([, name]) => name));
   assert.deepEqual([...headerReads], ["CF-Connecting-IP"], "the address Anubis gets is CF-Connecting-IP and nothing a visitor can set");
   assert.match(src, /for \(const name of FORWARDED_HEADERS\) headers\.delete\(name\);/);
@@ -138,5 +138,5 @@ test("vitals: a cross-origin beacon answers 204 and writes nothing", async () =>
 });
 
 test("export: the new uploads section reads only the caller's own uploads", () => {
-  assert.match(read("api/export.mjs"), /FROM attachments " \+\s*"WHERE created_by = \? AND source_kind <> 'gif'/);
+  assert.match(read("api/export.ts"), /FROM attachments " \+\s*"WHERE created_by = \? AND source_kind <> 'gif'/);
 });

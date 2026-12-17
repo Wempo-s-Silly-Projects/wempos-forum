@@ -20,7 +20,7 @@ Owner approval to draft: Nov 22 15:03 ("2 and 3 and 4", item 4 = write the core-
 - Add `core-js-compat` 3.51.0 (pinned exactly) to the forum devDependencies. Dependencies: browserslist only, no audit findings, no install script.
 - **Remove** from the forum: `core-js`, `core-js-builder`, and the `allowBuilds` entries `core-js: true` and `fsevents: true` (currently uncommitted in the main checkout; owner's call; this slate assumes they are gone by the time E1 merges).
 - Test: a pinned inventory of built-ins the client calls → `compat({ targets: FLOOR, modules: INVENTORY })` → every returned module must be in the vendored build's module list (read from core-js's own banner/summary comment). Adding a new built-in without rebuilding fails CI.
-- `FLOOR` lives once in root `constants.mjs` (`BROWSER_FLOOR`), not re-declared.
+- `FLOOR` lives once in root `constants.ts` (`BROWSER_FLOOR`), not re-declared.
 
 ## E3: blank-page gap notice
 - Make the existing ES5 notice script fire for the "modules but too-old syntax" band too: drop `nomodule`, and show the notice at `DOMContentLoaded` when the app has not set `document.documentElement.dataset.booted` (module scripts run before DOMContentLoaded, so a parse failure leaves the flag unset). No `eval`/`new Function` (CSP forbids it). Same English text plus the existing update link; the notice element stays hidden by default.

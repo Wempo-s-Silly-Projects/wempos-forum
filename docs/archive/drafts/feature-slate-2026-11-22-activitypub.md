@@ -5,11 +5,11 @@ fediverse servers can find, follow and reply to forum threads, categories
 and members, without the forum giving up its defaults law.
 
 Checked against earlier slates: nothing ActivityPub-shaped has shipped. The
-closest pieces are the discovery routes (`api/discovery.mjs`: api-catalog,
+closest pieces are the discovery routes (`api/discovery.ts`: api-catalog,
 MCP server card, sitemap, markdown views), the outbound fetch guard
-(`api/link-preview.mjs:27-110`: `isPublicAddress`, `resolveHost`,
-`readCapped`), server spoiler masking (`api/core/spoilers.mjs`), and the
-visibility SQL (`api/core/visibility.mjs`: `ACTIVE_BAN_SQL`,
+(`api/link-preview.ts:27-110`: `isPublicAddress`, `resolveHost`,
+`readCapped`), server spoiler masking (`api/core/spoilers.ts`), and the
+visibility SQL (`api/core/visibility.ts`: `ACTIVE_BAN_SQL`,
 `viewablePostSql`, `canViewPost`). Repo state: `249bc92`, v5.82.1,
 migration ledger top 0087, 65 locale files.
 
@@ -95,7 +95,7 @@ member turns it on.
 - **Delivery**: creating, editing or deleting a federated post queues one
   `ap_deliveries` row per **distinct shared inbox**, deduplicated, written
   in the same `batch()` as the post write. A **Cron Trigger** (`* * * * *`,
-  new `scheduled()` handler in `worker.mjs`; no Queues, no KV) claims up to
+  new `scheduled()` handler in `worker.ts`; no Queues, no KV) claims up to
   `AP_DELIVERY_BATCH` due rows per run. It sends each with a signature,
   using `ctx.waitUntil` within the subrequest budget, and retries failures
   with exponential backoff (`AP_DELIVERY_BACKOFF_SECONDS`, base 60 s, ×4).
@@ -119,7 +119,7 @@ member turns it on.
   excluded from leaderboard, presence, newest members, search-users and
   member counts.
 - Moderation: the reply is inserted **staged** (`THREAD_REPLY_INSERT_STAGED_SQL`,
-  `constants.mjs:60`) unless the server is on the staff `trusted` list. It
+  `constants.ts:60`) unless the server is on the staff `trusted` list. It
   goes through the existing filters (`filterstore`, automod) before insert.
   Staff approve or remove it from the existing hidden/staged queue, with a
   "From the fediverse" badge.
@@ -139,7 +139,7 @@ member turns it on.
 ### P4 — Likes and boosts
 
 - Inbound `Like` on a federated local post becomes a `like` reaction by the
-  shadow member (`REACTION_VALUES`, `constants.mjs:113`). `Undo(Like)`
+  shadow member (`REACTION_VALUES`, `constants.ts:113`). `Undo(Like)`
   removes it. `Dislike` (Lemmy) becomes `dislike`. Remote reactions count
   only while the shadow member is not banned and the server is not blocked.
   This works the same way as the wave-40 reactor-ban filter.
@@ -183,7 +183,7 @@ member turns it on.
    federated posts and stops their actor (410). Every outbound query joins
    `ACTIVE_BAN_SQL`.
 8. **Spoiler masking**: outbound content passes through `maskSpoilers`
-   (`api/core/spoilers.mjs`). A post with any spoiler gets `summary` =
+   (`api/core/spoilers.ts`). A post with any spoiler gets `summary` =
    site-language "Contains spoilers" and `sensitive: true`, and its spoiler
    spans become "[spoiler — read on the forum]" links. Hidden text never
    leaves the site. Inbound CWs become forum spoilers (P3).
@@ -209,7 +209,7 @@ member turns it on.
   `AP_SIGNATURE_MAX_SKEW_SECONDS`. The keyId owner must equal the activity
   `actor`, and the actor host must match the keyId host. The key is fetched
   through the SSRF guard (`resolveHost` + `isPublicAddress`, reused from
-  `api/link-preview.mjs`, not re-declared) and cached
+  `api/link-preview.ts`, not re-declared) and cached
   `AP_ACTOR_CACHE_SECONDS`. If verification fails, the actor is re-fetched
   once (key rotation), then the request gets 401. RFC 9421 verification is
   added in P2 if the review finds servers that send only 9421.
@@ -217,7 +217,7 @@ member turns it on.
   `"ap-inbox": "WRITE_RATE_LIMITER"` keyed per remote **host**, and
   `"ap-read": "READ_RATE_LIMITER"` for actor/outbox/object GETs. No new
   wrangler binding.
-- **Payload caps** (root `constants.mjs`): inbox body
+- **Payload caps** (root `constants.ts`): inbox body
   `AP_INBOX_MAX_BYTES` (256 KiB, read with `readCapped`), remote actor
   document `AP_ACTOR_MAX_BYTES` (64 KiB), remote note text
   `AP_REMOTE_TEXT_MAX_CHARS` (= composer cap), max `to`/`cc` recipients
@@ -390,7 +390,7 @@ imperative, like the rest of `api/`):
   `security/v1` + a small inline term map), never expanded. This matches
   what Mastodon expects in practice.
 - draft-cavage signing and verifying with WebCrypto (about 80 lines).
-- SSRF-safe fetch reused from `api/link-preview.mjs`.
+- SSRF-safe fetch reused from `api/link-preview.ts`.
 - `secure-json-parse` (already a dependency) for inbound bodies.
 
 No new runtime dependency. Every signature test vector comes from Mastodon's
@@ -399,7 +399,7 @@ date (parity-claim rule).
 
 New files: `api/activitypub/{actors,webfinger,nodeinfo,outbox,objects,
 signatures,keys,inbox,delivery,remote,shadow,policies,render}.mjs` (each
-under 400 lines). `worker.mjs` routing gets a `/ap/` prefix dispatch plus a
+under 400 lines). `worker.ts` routing gets a `/ap/` prefix dispatch plus a
 new `scheduled()` export. `wrangler.toml` gets `[triggers] crons =
 ["* * * * *"]` and `AP_ENABLED = "off"`.
 
@@ -425,7 +425,7 @@ new `scheduled()` export. `wrangler.toml` gets `[triggers] crons =
 | P3 | POST `/api/admin/reports/:id/flag-remote` | staff |
 | P4 | (inbox `Like/Dislike/Announce/Undo`) | — |
 
-MCP: no new tools in P1–P4 (the bot does not federate). `api/mcp.mjs` read
+MCP: no new tools in P1–P4 (the bot does not federate). `api/mcp.ts` read
 tools must hide shadow-member rows exactly as the web feed does. The test
 pins this.
 
@@ -542,7 +542,7 @@ and `reuse lint`.
 - CREATE-only migrations 0088–0091, applied under the NAME-PRESENCE ritual.
 - No KV, no Queues, no new Durable Object. The Anubis DO stays the only
   exception.
-- New caps live in root `constants.mjs` only: `AP_INBOX_MAX_BYTES`,
+- New caps live in root `constants.ts` only: `AP_INBOX_MAX_BYTES`,
   `AP_ACTOR_MAX_BYTES`, `AP_ACTIVITY_MAX_BYTES`, `AP_REMOTE_TEXT_MAX_CHARS`,
   `AP_MAX_RECIPIENTS`, `AP_MAX_JSON_DEPTH`, `AP_SIGNATURE_MAX_SKEW_SECONDS`,
   `AP_ACTOR_CACHE_SECONDS`, `AP_DELIVERY_BATCH`,
