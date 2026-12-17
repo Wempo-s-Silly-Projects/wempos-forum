@@ -30,20 +30,20 @@ every external service the forum leans on today, and what replaces it.
 
 | today | what it does | FLOSS replacement | phase |
 |---|---|---|---|
-| Workers runtime (`worker.ts`) | runs the api and serves pages | the same code on Node (or workerd, which is open source) behind Caddy | 2027 |
-| D1 `FORUM_DB` | the main database, shared with Wempo Accounts | PostgreSQL | adapter now, move 2027-28 |
+| Workers runtime (`worker.ts`) | runs the api and serves pages | the same code on Node (or workerd, which is open source) behind Caddy | migration period |
+| D1 `FORUM_DB` | the main database, shared with Wempo Accounts | PostgreSQL | adapter done, moves in the migration period |
 | D1 `SEARCH_DB` (optional) | full-text search index | PostgreSQL `tsvector`/GIN in the same database | with the DB move |
-| Workers Assets `ASSETS` | the static files in `public/` | Caddy `file_server` | 2027 |
-| Durable Object `AnubisRuntime` | Anubis captcha (compiled to WebAssembly) | stock Anubis as a normal service, or the same WASM in-process | 2027 |
-| `[[ratelimits]]` bindings (12) | per-route rate limits | an in-process or Postgres-backed limiter behind a small `RateLimiter` port | 2027 |
-| Cron trigger (daily 03:17, optional every minute) | maintenance, digests, cleanup | systemd timers calling the same scheduled handler | 2027 |
-| Workers AI + AI Gateway | auto-translate, WempoGPT, WemposClaude, Clef sorter | a replaceable backend behind the AI engine: a local open-weights model (m2m100 and friends) via an OpenAI-compatible server such as vLLM or llama.cpp. AI stays report-only | 2027 |
-| `caches.default` (edge cache) | 5 min cache for guest pages | Caddy cache module or an in-memory cache | 2027 |
-| service binding `ACCOUNTS_WORKER` | sign-in handoff to Wempo Accounts | plain HTTPS call with the same one-time code | 2027 (Accounts moves too) |
-| Wempo Accounts worker + the shared D1 | identity and sign-in | same move: Postgres, same service | 2027-28 |
+| Workers Assets `ASSETS` | the static files in `public/` | Caddy `file_server` | migration period |
+| Durable Object `AnubisRuntime` | Anubis captcha (compiled to WebAssembly) | stock Anubis as a normal service, or the same WASM in-process | migration period |
+| `[[ratelimits]]` bindings (12) | per-route rate limits | an in-process or Postgres-backed limiter behind a small `RateLimiter` port | migration period |
+| Cron trigger (daily 03:17, optional every minute) | maintenance, digests, cleanup | systemd timers calling the same scheduled handler | migration period |
+| Workers AI + AI Gateway | auto-translate, WempoGPT, WemposClaude, Clef sorter | a replaceable backend behind the AI engine: a local open-weights model (m2m100 and friends) via an OpenAI-compatible server such as vLLM or llama.cpp. AI stays report-only | migration period |
+| `caches.default` (edge cache) | 5 min cache for guest pages | Caddy cache module or an in-memory cache | migration period |
+| service binding `ACCOUNTS_WORKER` | sign-in handoff to Wempo Accounts | plain HTTPS call with the same one-time code | migration period (Accounts moves too) |
+| Wempo Accounts worker + the shared D1 | identity and sign-in | same move: Postgres, same service | migration period |
 | R2 (images, not wired up yet) | uploads | S3-compatible object storage: Garage or MinIO | when images land |
-| Workers Builds, Workers Logs, Access | build and release, logs, the old anubis-origin tunnel | CI that builds a container image, journald or Loki for logs | 2027 |
-| Cloudflare DNS and proxy | wempos-forum.com DNS, TLS, DDoS | any DNS host (a FLOSS-friendly registrar), Caddy for TLS | 2028 |
+| Workers Builds, Workers Logs, Access | build and release, logs, the old anubis-origin tunnel | CI that builds a container image, journald or Loki for logs | migration period |
+| Cloudflare DNS and proxy | wempos-forum.com DNS, TLS, DDoS | any DNS host (a FLOSS-friendly registrar), Caddy for TLS | at cutover (6.x) |
 | jsDelivr | pinned, SRI-checked browser libraries | already swappable: `public/js/vendor-cdn.js`; can be vendored back onto our own origin | any time |
 | Tenor (GIF search, `TENOR_API_KEY`) | GIF picker | this is Google's service, so a proprietary tie. swap for a self-hosted or FLOSS GIF source, or drop it | before 2028 |
 | email | **none**: the forum sends no email today | n/a. if we add it, SMTP only (self-hosted or any provider) | n/a |
@@ -195,27 +195,36 @@ the table below is checked against H1 to H3.
 
 ## phases
 
-- **now (2026):** adapter (done), this plan, a `deploy/` skeleton, tests
-  stay local. no behaviour change.
-- **2027:** the Postgres driver and SQL port, rate-limiter / cache / AI
-  ports, a container image, Compose + Caddy + backup config in `deploy/`,
-  and a full staging copy that runs with no Cloudflare account. migrate
-  uploads storage when images land.
-- **2028:** rehearse, then cut over wempos-forum.com. Cloudflare account
-  access is removable without anything falling over.
+- **done (2026-12):** adapter, this plan, a `deploy/` skeleton, the first
+  Postgres driver, tests stay local.
+- **the 5.x → 6.x migration period (started 2026-12-17, Wempo's call):** the
+  rest of the work happens now instead of waiting for 2027: the SQL port,
+  a Postgres set of migrations, the whole suite on Postgres, the data-path
+  drill, rate-limiter / cache / AI ports, a container image, Compose + Caddy
+  + backup config in `deploy/`, and a staging copy with no Cloudflare
+  account. it ends when wempos-forum.com runs 6.x on the new stack.
+- **2028 at the latest:** Cloudflare account access is removable without
+  anything falling over. that's still the hard deadline; it's just not the
+  plan anymore, the plan is sooner.
 
-## the cutover release (Wempo, 2026-12-17)
+## the 5.x → 6.x migration period (Wempo, 2026-12-17)
 
-- the move off Cloudflare ships as a **5.x release, not v6**. v6 is its own
-  thing and isn't tied to the hosting move. the release still needs Wempo's
-  OK in his own words, like every release.
+- the move off Cloudflare is the **5.x → 6.x migration period**, and it
+  **starts now**. Wempo can't keep maintaining 5.x while it runs, so 5.x
+  gets **no more feature or polish releases**. what's on prod stays up as it
+  is. a 5.x patch only happens if Wempo asks for one himself (say prod is
+  down or there's a security hole).
+- the period ends with **6.x running on the new server**, hosted through
+  Coolify. Coolify runs the compose file from `deploy/`; the repo stays the
+  source of truth. every release and the cutover itself still need Wempo's
+  OK in his own words.
 - while the database moves (D1 export → Postgres import → checks from the
   data path above), the site shows a **maintenance page with an animation of
   Blaxel** (our mascot; his art is `public/assets/blaxel.png` in
   wempo-accounts) carrying posts, members, images and the rest over to the
-  new server, which is hosted through Coolify. Coolify runs the compose file
-  from `deploy/`; the repo stays the source of truth.
-- how it gets built (once lean mode ends, Tue 2026-12-22 4 PM ET):
+  new server. Wempo also asked for **a scene for "smiramemce"** during it;
+  what that is still needs confirming with him, so the page has a slot for it.
+- how it's built:
   - one static page (HTML + CSS, tiny script at most), served by the old
     Worker behind a maintenance switch and by the new Caddy until the import
     passes, so it shows no matter which side DNS points at. it needs no
