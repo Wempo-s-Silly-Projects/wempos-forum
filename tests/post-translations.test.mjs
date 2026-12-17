@@ -28,7 +28,7 @@ import { makeEnv, makeLimiters } from "./helpers/d1.mjs";
 import { call, forgeSession, now, seedBan, seedPost, seedUser } from "./helpers/seed.mjs";
 import { makeFakeDocument, findByClass } from "./helpers/fake-dom.mjs";
 import {
-  TRANSLATION_DAILY_CHARS, TRANSLATION_MODEL, translateBody, translationPieces,
+  TRANSLATION_DAILY_CHARS, TRANSLATION_MODEL, translationUsageKey, translateBody, translationPieces,
 } from "../api/post-translations.ts";
 import { modelLanguage } from "../public/js/translate-languages.js";
 import { applyTranslation, attachAutoTranslate, fetchTranslation, languageName } from "../public/js/post-translate.js";
@@ -185,9 +185,8 @@ test("route: module off (or no AI binding) is a 404; the daily cap answers null 
   const noAi = await world({ AI: null });
   assert.equal((await get(noAi, noAi.root)).status, 404);
   const w = await world();
-  const other = seedPost(w.db, { authorId: w.id.bob, body: "otro" });
-  w.db.prepare("INSERT INTO post_translations (post_id, source_lang, target_lang, body_hash, body, created_at) VALUES (?, 'fr', 'en', ?, ?, ?)")
-    .run(other, "0".repeat(64), "x".repeat(TRANSLATION_DAILY_CHARS), now());
+  w.db.prepare("INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?)")
+    .run(translationUsageKey(now()), String(TRANSLATION_DAILY_CHARS), now());
   assert.deepEqual((await get(w, w.root)).body, { translation: null, capped: true });
   assert.equal(w.AI.calls.length, 0);
 });
@@ -314,4 +313,17 @@ test("wiring: render.js attaches it to every card, the edit swap hides the note,
   assert.match(render, /"post-translation-note"\]\);/);
   assert.match(read("public/styles.css"), /\.post-translation-note \{/);
   assert.doesNotMatch(read("public/js/post-translate.js"), /innerHTML|fetch\(/);
+});
+
+// Security audit #21: the budget is reserved before the model runs, so
+// parallel misses that together pass the cap can't all get through.
+test("route: parallel misses can't overspend the daily cap", async () => {
+  const w = await world();
+  const body = "Hola a todos, ¿cómo están hoy?";
+  w.db.prepare("INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?)")
+    .run(translationUsageKey(now()), String(TRANSLATION_DAILY_CHARS - body.length - 1), now());
+  const second = seedPost(w.db, { authorId: w.id.bob, body });
+  const replies = await Promise.all([get(w, w.root), get(w, second)]);
+  assert.deepEqual(replies.map((reply) => Boolean(reply.body.capped)).sort(), [false, true]);
+  assert.equal(new Set(w.AI.calls.map((run) => run.text)).size <= 1, true);
 });

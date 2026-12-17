@@ -73,9 +73,30 @@ const CACHE_UPSERT_SQL =
   "ON CONFLICT (post_id, source_lang, target_lang) DO UPDATE SET " +
   "body_hash = excluded.body_hash, body = excluded.body, created_at = excluded.created_at";
 
-const DAILY_USE_SQL =
-  "SELECT COALESCE(SUM(length(body)), 0) AS used FROM post_translations WHERE created_at >= ?";
+// The day's budget is reserved up front in one counter row per UTC day
+// (site_settings "translate_usage.<day>"), charged with the original's length
+// before the model runs: parallel misses can't all slip under the cap, and
+// overwritten or deleted cache rows don't hand spent characters back.
+export const TRANSLATION_USAGE_PREFIX = "translate_usage.";
+const RESERVE_SQL =
+  "INSERT INTO site_settings (key, value, updated_at) VALUES (?1, CAST(?2 AS TEXT), ?3) " +
+  "ON CONFLICT(key) DO UPDATE SET value = CAST(CAST(site_settings.value AS INTEGER) + ?2 AS TEXT), updated_at = ?3 " +
+  "WHERE CAST(site_settings.value AS INTEGER) + ?2 <= ?4";
+const PRUNE_USAGE_SQL =
+  "DELETE FROM site_settings WHERE substr(key, 1, " + "translate_usage.".length + ") = ?1 AND key <> ?2";
 const DAY_SECONDS = 86400;
+export const translationUsageKey = (seconds) => TRANSLATION_USAGE_PREFIX + Math.floor(seconds / DAY_SECONDS);
+
+// reserveTranslation(env, chars, now) -> true when the chars fit today's cap.
+async function reserveTranslation(env, chars, now) {
+  if (chars > TRANSLATION_DAILY_CHARS) return false;
+  const key = translationUsageKey(now);
+  const [reserved] = await env.FORUM_DB.batch([
+    env.FORUM_DB.prepare(RESERVE_SQL).bind(key, chars, now, TRANSLATION_DAILY_CHARS),
+    env.FORUM_DB.prepare(PRUNE_USAGE_SQL).bind(TRANSLATION_USAGE_PREFIX, key),
+  ]);
+  return Number(reserved?.meta?.changes) === 1;
+}
 
 const notFound = () => new HttpError(404, "couldn't find that post.");
 
@@ -209,8 +230,7 @@ export async function handlePostTranslationRoutes(request, env, url, path, metho
   }
   if (!aiAvailable(env)) throw new HttpError(503, "translation isn't available right now. try again later!");
   const now = nowSeconds();
-  const usage = await env.FORUM_DB.prepare(DAILY_USE_SQL).bind(now - (now % DAY_SECONDS)).first();
-  if (Number(usage?.used ?? 0) >= TRANSLATION_DAILY_CHARS) return json({ translation: null, capped: true });
+  if (!(await reserveTranslation(env, original.length, now))) return json({ translation: null, capped: true });
   const { body, translated } = await translateBody(env, original, from, to);
   if (translated === 0) return json({ translation: null });
   await env.FORUM_DB.prepare(CACHE_UPSERT_SQL).bind(postId, from, to, hash, body, now, postId).run();
