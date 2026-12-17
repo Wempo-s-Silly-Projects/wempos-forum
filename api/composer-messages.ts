@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Composer nudges (Discourse-parity A25): Discourse's composer messages,
 // rebuilt for this forum (no Discourse code). When a member starts typing a
 // reply under a post, the client asks once whether a gentle hint fits:
@@ -41,7 +40,7 @@
 //   - GHSA-c5h6-6gg5-84fh: a composer message as an XSS vector. The answer
 //     is an id plus at most a username, painted with textContent.
 //   - get_a_room never names a member who is banned or blocked either way.
-import { requireSignedInRead } from "./core/auth.ts";
+import { requireSignedInRead, type SessionUser } from "./core/auth.ts";
 import { blockPairExists } from "./core/blocks.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { ERROR_CODES } from "./core/error-codes.ts";
@@ -54,11 +53,13 @@ export const NUDGE_PREFIX = "composer_nudge.";
 export const GET_A_ROOM_MIN_PEOPLE = 5;
 const PATH = "/api/composer-messages";
 
-const first = (db, sql, ...binds) => db.prepare(sql).bind(...binds).first();
+type Row = Record<string, unknown>;
+const first = (db: D1Database, sql: string, ...binds: unknown[]): Promise<Row | null> =>
+  db.prepare(sql).bind(...binds).first<Row>();
 
 // Open reports on the post: is the replier one of the reporters, and how
 // many members reported it.
-async function trollsNudge(env, post, userId, threshold) {
+async function trollsNudge(env: Env, post: Row, userId: number, threshold: number): Promise<boolean> {
   const row = await first(env.FORUM_DB,
     "SELECT COUNT(DISTINCT reporter_id) AS n, MAX(reporter_id = ?) AS mine FROM reports WHERE post_id = ? AND status = 'open'",
     userId, post.id);
@@ -66,16 +67,16 @@ async function trollsNudge(env, post, userId, threshold) {
 }
 
 // The member the replier keeps answering, or null.
-export async function getARoomPartner(env, post, userId, threshold) {
+export async function getARoomPartner(env: Env, post: Row, userId: number, threshold: number): Promise<string | null> {
   const people = await first(env.FORUM_DB,
     "SELECT COUNT(DISTINCT author_id) AS n FROM posts WHERE id = ? OR parent_id = ?", post.id, post.id);
   if (Number(people?.n ?? 0) < GET_A_ROOM_MIN_PEOPLE) return null;
   const { results = [] } = await env.FORUM_DB.prepare(
     "SELECT (SELECT p2.author_id FROM posts p2 WHERE p2.parent_id = r.parent_id AND p2.id < r.id ORDER BY p2.id DESC LIMIT 1) AS before_id " +
     "FROM posts r WHERE r.parent_id = ? AND r.author_id = ? ORDER BY r.id DESC LIMIT ?",
-  ).bind(post.id, userId, threshold).all();
+  ).bind(post.id, userId, threshold).all<{ before_id: unknown }>();
   if (results.length < threshold) return null;
-  const partner = results[0].before_id;
+  const partner = results[0]?.before_id;
   if (partner === null || partner === undefined || Number(partner) === userId) return null;
   if (!results.every((row) => row.before_id === partner)) return null;
   const user = await first(env.FORUM_DB,
@@ -84,7 +85,7 @@ export async function getARoomPartner(env, post, userId, threshold) {
   return String(user.username);
 }
 
-async function dominatingNudge(env, post, userId, minPosts, percent) {
+async function dominatingNudge(env: Env, post: Row, userId: number, minPosts: number, percent: number): Promise<boolean> {
   const row = await first(env.FORUM_DB,
     "SELECT COUNT(*) AS total, SUM(author_id = ?) AS mine FROM posts WHERE parent_id = ?", userId, post.id);
   const total = Number(row?.total ?? 0) + 1;
@@ -92,22 +93,26 @@ async function dominatingNudge(env, post, userId, minPosts, percent) {
   return (Number(row?.mine ?? 0) * 100) / total >= percent;
 }
 
-const nudgeKey = (kind, postId, userId) => NUDGE_PREFIX + kind + "." + postId + "." + userId;
-async function alreadyNudged(env, kind, postId, userId) {
+const nudgeKey = (kind: string, postId: unknown, userId: number): string => NUDGE_PREFIX + kind + "." + postId + "." + userId;
+async function alreadyNudged(env: Env, kind: string, postId: unknown, userId: number): Promise<boolean> {
   return Boolean(await first(env.FORUM_DB, "SELECT 1 AS hit FROM site_settings WHERE key = ? LIMIT 1", nudgeKey(kind, postId, userId)));
 }
-async function markNudged(env, kind, postId, userId) {
+async function markNudged(env: Env, kind: string, postId: unknown, userId: number): Promise<void> {
   await env.FORUM_DB.prepare("INSERT OR IGNORE INTO site_settings (key, value, updated_at) VALUES (?, '1', ?)")
     .bind(nudgeKey(kind, postId, userId), nowSeconds()).run();
 }
 
 // findComposerMessage(env, viewer, postId, request) -> { id, username? } or null.
-export async function findComposerMessage(env, viewer, postId, request = null) {
+export interface ComposerMessage { id: string; username?: string }
+
+export async function findComposerMessage(
+  env: Env, viewer: SessionUser, postId: number, request: Request | null = null,
+): Promise<ComposerMessage | null> {
   const post = await first(env.FORUM_DB,
     "SELECT id, author_id, parent_id, visibility FROM posts WHERE id = ? LIMIT 1", postId);
   if (!post || post.parent_id !== null || !(await canViewPost(env, post, viewer))) return null;
   const userId = Number(viewer.id);
-  const setting = (key) => getSetting(env, key, request);
+  const setting = (key: string) => getSetting(env, key, request);
   if (Number(post.author_id) === userId) return null;
   if (await trollsNudge(env, post, userId, await setting("dont_feed_the_trolls_threshold"))) return { id: "dont_feed_the_trolls" };
   const posted = await first(env.FORUM_DB, "SELECT COUNT(*) AS n FROM posts WHERE author_id = ?", userId);
@@ -127,7 +132,9 @@ export async function findComposerMessage(env, viewer, postId, request = null) {
   return null;
 }
 
-export async function handleComposerMessageRoutes(request, env, url, path, method) {
+export async function handleComposerMessageRoutes(
+  request: Request, env: Env, url: URL, path: string, method: string,
+): Promise<Response | null> {
   if (path !== PATH) return null;
   if (method !== "GET") throw new HttpError(405, ERROR_CODES.method_not_supported);
   const session = await requireSignedInRead(request, env);

@@ -1,0 +1,50 @@
+// Copyright 2026 ItsWempo
+//
+// This file is part of Wempo's Forum.
+//
+// Wempo's Forum is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the
+// GNU Affero General Public License along with this program.  If not,
+// see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 ItsWempo
+
+// Env keys the code reads that the generated worker-configuration.d.ts can't
+// see: secrets (stored as Worker secrets, never in wrangler.toml) and
+// optional vars only some setups provide (COMMIT_SHA is stamped by the
+// package.json deploy script). All optional strings: an unset one is
+// undefined, and every reader already treats it that way. Merged into both
+// Env declarations of the generated file (the global one and
+// Cloudflare.Env). No imports or exports here, so the merge stays global.
+interface ForumEnvExtras {
+  readonly PASSWORD_PEPPER?: string | undefined;
+  readonly AGENT_TOKENS?: string | undefined;
+  readonly ANUBIS_SECRET?: string | undefined;
+  readonly AUTOMOD_KEY?: string | undefined;
+  readonly RELAY_TOKEN?: string | undefined;
+  readonly CHAT_LINK_TOKEN?: string | undefined;
+  readonly SETUP_SECRET?: string | undefined;
+  readonly FILTERED_WORDS?: string | undefined;
+  readonly AGENT_SEARCH?: string | undefined;
+  readonly EXPERIMENTS?: string | undefined;
+  readonly OG_IMAGE_URL?: string | undefined;
+  readonly SOURCE_URL?: string | undefined;
+  readonly COMMIT_SHA?: string | undefined;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- declaration merge
+interface Env extends ForumEnvExtras {}
+
+declare namespace Cloudflare {
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- declaration merge
+  interface Env extends ForumEnvExtras {}
+}

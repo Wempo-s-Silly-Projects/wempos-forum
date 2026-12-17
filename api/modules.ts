@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Module routes (docs/modules.md).
 //   GET /api/site            public: the ids of the modules that are ON and
 //                            the public site settings the owner changed (no
@@ -47,10 +46,12 @@ const SAVE_SQL =
   "ON CONFLICT(id) DO UPDATE SET enabled = excluded.enabled, " +
   "updated_at = excluded.updated_at, updated_by = excluded.updated_by";
 
-async function moduleList(env, request) {
+async function moduleList(env: Env, request: Request) {
   const states = await moduleStates(env, request);
   return MODULES.map((module) => {
     const state = states.get(module.id);
+    // moduleStates covers every registered module.
+    if (!state) throw new Error("no state for module " + module.id);
     return {
       id: module.id,
       labelKey: module.labelKey,
@@ -67,20 +68,20 @@ async function moduleList(env, request) {
   });
 }
 
-async function readSite(request, env) {
+async function readSite(request: Request, env: Env) {
   await rateLimit(request, env, "read");
   const [modules, all] = await Promise.all([onModuleIds(env, request), publicSettings(env, request)]);
   const settings = await settingsForVisitor(request, env, all);
   return json({ modules, settings }, 200, { "Cache-Control": "no-store" });
 }
 
-async function readAdminModules(request, env) {
+async function readAdminModules(request: Request, env: Env) {
   await requireAdmin(request, env, false);
   await rateLimit(request, env, "read");
   return json({ modules: await moduleList(env, request) }, 200, { "Cache-Control": "no-store" });
 }
 
-function parseSave(body) {
+function parseSave(body: Record<string, unknown> | null): { id: string; enabled: boolean } {
   if (!body || typeof body !== "object" || Array.isArray(body)) {
     throw new HttpError(400, "send the module id and whether it is on.");
   }
@@ -91,7 +92,7 @@ function parseSave(body) {
   return { id: module.id, enabled: body.enabled };
 }
 
-async function saveAdminModule(request, env) {
+async function saveAdminModule(request: Request, env: Env) {
   const session = await requireAdmin(request, env);
   await rateLimit(request, env, "write");
   const { id, enabled } = parseSave(await readJson(request));
@@ -102,7 +103,9 @@ async function saveAdminModule(request, env) {
   return json({ saved: true, modules: await moduleList(env, request) });
 }
 
-export async function handleModuleRoutes(request, env, url, path, method) {
+export async function handleModuleRoutes(
+  request: Request, env: Env, url: URL, path: string, method: string,
+): Promise<Response | null> {
   if (path === "/api/site") {
     if (method !== "GET") throw new HttpError(405, "that method isn't supported.");
     return readSite(request, env);

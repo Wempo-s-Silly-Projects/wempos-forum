@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Wave 5.36 F2: search inside one conversation.
 //   GET /api/dm/threads/:id/search?q=  — a 1:1 thread's participants only
 //   GET /api/dm/groups/:id/search?q=   — the group's members only
@@ -57,17 +56,17 @@ const GROUP_SEARCH_SQL =
   "ORDER BY m.id DESC LIMIT " + CONVERSATION_SEARCH_LIMIT;
 
 // "%<q>%" with the escape character, % and _ escaped so each matches itself.
-export function conversationLikePattern(query) {
+export function conversationLikePattern(query: unknown): string {
   return "%" + String(query).replace(/[\\%_]/g, (character) => "\\" + character) + "%";
 }
 
-const isHighSurrogate = (code) => code >= 0xd800 && code <= 0xdbff;
-const isLowSurrogate = (code) => code >= 0xdc00 && code <= 0xdfff;
+const isHighSurrogate = (code: number): boolean => code >= 0xd800 && code <= 0xdbff;
+const isLowSurrogate = (code: number): boolean => code >= 0xdc00 && code <= 0xdfff;
 
 // A window of the MASKED body around the first match (masking first, so a
 // spoiler never leaks; a match hidden inside a spoiler falls back to the
 // opening of the message). Never cuts an emoji's surrogate pair.
-export function matchExcerpt(body, query, max = EXCERPT_MAX_CHARS) {
+export function matchExcerpt(body: unknown, query: unknown, max: number = EXCERPT_MAX_CHARS): string {
   const masked = maskSpoilers(String(body ?? ""));
   if (masked.length <= max) return masked;
   const lower = masked.toLowerCase();
@@ -80,7 +79,7 @@ export function matchExcerpt(body, query, max = EXCERPT_MAX_CHARS) {
   return (start > 0 ? ELLIPSIS : "") + masked.slice(start, end) + (end < masked.length ? ELLIPSIS : "");
 }
 
-function readQuery(url) {
+function readQuery(url: URL) {
   const query = (url.searchParams.get("q") || "").trim();
   if (query.length < QUERY_MIN_CHARS || query.length > QUERY_MAX_CHARS) {
     throw new HttpError(400, "search must be 2–100 characters long.");
@@ -88,14 +87,14 @@ function readQuery(url) {
   return query;
 }
 
-const shapeHit = (query) => (row) => ({
+const shapeHit = (query: string) => (row: Record<string, unknown>) => ({
   id: Number(row.id),
   authorUsername: row.author_username,
   createdAt: isoTime(row.created_at),
   maskedExcerpt: matchExcerpt(row.body, query),
 });
 
-async function threadSearch(request, env, url, threadId) {
+async function threadSearch(request: Request, env: Env, url: URL, threadId: number): Promise<Response> {
   const session = await requireSignedInRead(request, env);
   const viewerId = session.user.id;
   // Each search is a LIKE scan of the whole conversation: rate limit it
@@ -111,7 +110,7 @@ async function threadSearch(request, env, url, threadId) {
   return json({ results: rows.map(shapeHit(query)) });
 }
 
-async function groupSearch(request, env, url, groupId) {
+async function groupSearch(request: Request, env: Env, url: URL, groupId: number): Promise<Response> {
   const session = await requireSignedInRead(request, env);
   const viewerId = session.user.id;
   // Each search is a LIKE scan of the whole conversation: rate limit it
@@ -124,7 +123,9 @@ async function groupSearch(request, env, url, groupId) {
   return json({ results: rows.map(shapeHit(query)) });
 }
 
-export async function handleConversationSearchRoutes(request, env, url, path, method) {
+export async function handleConversationSearchRoutes(
+  request: Request, env: Env, url: URL, path: string, method: string,
+): Promise<Response | null> {
   if (method !== "GET") return null;
   const thread = path.match(THREAD_SEARCH_ROUTE);
   if (thread) return threadSearch(request, env, url, Number(thread[1]));

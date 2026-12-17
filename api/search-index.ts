@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // The search module's index writer (docs/modules.md). The index lives in its
 // own database (binding SEARCH_DB, migrations-search/), never in FORUM_DB.
 //
@@ -41,13 +40,13 @@ const executionContexts = new WeakMap();
 
 // worker.ts registers each request's ExecutionContext so detached index
 // work can be handed to waitUntil without threading ctx through handlers.
-export function rememberExecutionContext(request, ctx) {
+export function rememberExecutionContext(request: Request, ctx: ExecutionContext) {
   if (request && typeof request === "object" && ctx) executionContexts.set(request, ctx);
 }
 
 // The ExecutionContext registered for this request (or null). Other detached,
 // best-effort work (the wemposclaude module) hands its task to the same one.
-export function executionContextFor(request) {
+export function executionContextFor(request: Request) {
   return request && typeof request === "object" ? executionContexts.get(request) ?? null : null;
 }
 
@@ -61,8 +60,10 @@ export const INDEX_INSERT_JSON_SQL =
   "FROM json_each(?)";
 
 // Insert statements for [{ id, body }] rows, spoilers masked, chunked.
-export function indexInsertStatements(searchDb, rows) {
-  const statements = [];
+export function indexInsertStatements(
+  searchDb: D1Database, rows: readonly Record<string, unknown>[],
+): D1PreparedStatement[] {
+  const statements: D1PreparedStatement[] = [];
   for (let at = 0; at < rows.length; at += SEARCH_FTS_INSERT_CHUNK) {
     const pairs = rows.slice(at, at + SEARCH_FTS_INSERT_CHUNK)
       .map((row) => [Number(row.id), maskSpoilers(String(row.body ?? ""))]);
@@ -71,20 +72,24 @@ export function indexInsertStatements(searchDb, rows) {
   return statements;
 }
 
-const cleanIds = (ids) => [...new Set((ids || []).map(Number))]
+const cleanIds = (ids: readonly unknown[] | null | undefined): number[] => [...new Set((ids || []).map(Number))]
   .filter((id) => Number.isSafeInteger(id) && id > 0)
   .slice(0, SEARCH_SYNC_MAX_IDS);
 
-async function reconcile(env, request, ids) {
-  if (!(await isModuleOn(env, "search", request))) return;
-  const visible = (await env.FORUM_DB.prepare(INDEXABLE_BY_IDS_SQL).bind(JSON.stringify(ids)).all()).results || [];
-  const statements = ids.map((id) => env.SEARCH_DB.prepare(INDEX_DELETE_SQL).bind(id));
-  await env.SEARCH_DB.batch([...statements, ...indexInsertStatements(env.SEARCH_DB, visible)]);
+async function reconcile(env: Env, request: Request | null, ids: readonly number[]): Promise<void> {
+  const searchDb = env.SEARCH_DB;
+  if (!searchDb || !(await isModuleOn(env, "search", request))) return;
+  const visible = (await env.FORUM_DB.prepare(INDEXABLE_BY_IDS_SQL).bind(JSON.stringify(ids))
+    .all<Record<string, unknown>>()).results || [];
+  const statements = ids.map((id) => searchDb.prepare(INDEX_DELETE_SQL).bind(id));
+  await searchDb.batch([...statements, ...indexInsertStatements(searchDb, visible)]);
 }
 
 // Fire-and-forget. Returns the detached promise (always resolves) so tests
 // can await it; callers must not await it on the request path.
-export function syncSearchPosts(env, request, ids) {
+export function syncSearchPosts(
+  env: Env | null | undefined, request: Request | null, ids: readonly unknown[] | null | undefined,
+): Promise<void> {
   if (!env || !env.SEARCH_DB) return Promise.resolve();
   const clean = cleanIds(ids);
   if (clean.length === 0) return Promise.resolve();
@@ -98,7 +103,7 @@ export function syncSearchPosts(env, request, ids) {
     return Promise.resolve();
   }
   try {
-    executionContexts.get(request)?.waitUntil?.(task);
+    (request ? executionContexts.get(request) : undefined)?.waitUntil?.(task);
   } catch (error) {
     console.error("Search index sync could not be scheduled:", error);
   }

@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // DM reports (v5.18): "Report this conversation". A participant of a 1:1 DM
 // thread files a report; that report is the ONLY door through which a DM
 // conversation reaches staff review and the AutoMod queue (api/automod.ts).
@@ -36,7 +35,7 @@ const RESOLVE_ROUTE = /^\/api\/admin\/dm-reports\/([0-9]{1,15})\/resolve$/;
 const REPORT_REASON_MAX = 500;
 const DESK_LIMIT = 100;
 
-async function handleReportCreate(request, env, threadId) {
+async function handleReportCreate(request: Request, env: Env, threadId: number): Promise<Response> {
   const session = await requireUser(request, env);
   const viewerId = Number(session.user.id);
   await assertNotBanned(env, viewerId);
@@ -57,7 +56,7 @@ async function handleReportCreate(request, env, threadId) {
   return json({ ok: true }, 201);
 }
 
-async function handleDeskList(request, env) {
+async function handleDeskList(request: Request, env: Env) {
   await requireStaff(request, env, false);
   const rows = (await env.FORUM_DB.prepare(
     "SELECT r.id, r.thread_id, r.reason, r.created_at, rep.username AS reporter, " +
@@ -78,7 +77,7 @@ async function handleDeskList(request, env) {
   });
 }
 
-async function handleDeskResolve(request, env, reportId) {
+async function handleDeskResolve(request: Request, env: Env, reportId: number): Promise<Response> {
   const session = await requireStaff(request, env);
   await assertNotBanned(env, session.user.id);
   const result = await env.FORUM_DB.prepare(
@@ -88,7 +87,9 @@ async function handleDeskResolve(request, env, reportId) {
   return json({ ok: true });
 }
 
-export async function handleDmReportRoutes(request, env, url, path, method) {
+export async function handleDmReportRoutes(
+  request: Request, env: Env, url: URL, path: string, method: string,
+): Promise<Response | null> {
   const report = path.match(REPORT_ROUTE);
   if (report && method === "POST") return handleReportCreate(request, env, Number(report[1]));
   if (path === "/api/admin/dm-reports" && method === "GET") return handleDeskList(request, env);

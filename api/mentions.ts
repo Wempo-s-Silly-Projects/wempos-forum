@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // @mentions (C2): the body scan, user resolution, and the deduped notification
 // fan-out for post + reply creation. The scan runs AFTER the word filter (the
 // masked body is what gets scanned and stored — a filtered token cannot
@@ -41,14 +40,14 @@ export const MAX_MENTIONS_PER_BODY = 10;
 const USER_BY_NAME_SQL = "SELECT id, username FROM users WHERE username_key = ? LIMIT 1";
 
 // Unique, case-folded mention keys in order of appearance, capped at 10.
-export function scanMentions(body) {
+export function scanMentions(body: unknown): string[] {
   const text = typeof body === "string" ? body : "";
-  const names = [];
-  const seen = new Set();
+  const names: string[] = [];
+  const seen = new Set<string>();
   MENTION_SCAN_PATTERN.lastIndex = 0;
-  let match;
+  let match: RegExpExecArray | null;
   while ((match = MENTION_SCAN_PATTERN.exec(text)) !== null) {
-    const key = match[1].toLowerCase();
+    const key = (match[1] ?? "").toLowerCase();
     if (!seen.has(key)) {
       seen.add(key);
       names.push(key);
@@ -64,10 +63,21 @@ export function scanMentions(body) {
 // subscription fan-out's recipients via the INSERT's own NOT EXISTS guard, and
 // block pairs (v4.4): a mention is an interaction channel, so a pair in
 // EITHER direction never receives one).
-export async function mentionFanOutStatements(db, body, {
+export interface MentionFanOut {
+  actorId: unknown;
+  targetPostId?: unknown;
+  replyId?: unknown;
+  now: number;
+  excludeIds?: readonly unknown[] | undefined;
+  actorUsername?: unknown;
+  label?: string | null | undefined;
+  kind?: string | undefined;
+}
+
+export async function mentionFanOutStatements(db: D1Database, body: unknown, {
   actorId, targetPostId = null, replyId = null, now, excludeIds = [], actorUsername,
   label, kind = "mention",
-}) {
+}: MentionFanOut): Promise<D1PreparedStatement[]> {
   const names = scanMentions(body);
   if (names.length === 0) return [];
   const excluded = new Set(
@@ -75,9 +85,9 @@ export async function mentionFanOutStatements(db, body, {
       .filter((id) => id !== null && id !== undefined)
       .map(Number),
   );
-  const recipients = new Set();
+  const recipients = new Set<number>();
   for (const key of names) {
-    let user;
+    let user: Record<string, unknown> | null;
     try {
       user = await db.prepare(USER_BY_NAME_SQL).bind(key).first();
     } catch {

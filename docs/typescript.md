@@ -18,6 +18,9 @@ phase lands on `main` (beta) by itself and the tests stay green the whole way.
   it in the Linting workflow, and `pnpm check` runs it too.
 - **Changed a binding in `wrangler.toml`?** Run `pnpm types:worker` and commit
   the regenerated `worker-configuration.d.ts`.
+- **Added a secret, or a var that isn't in `wrangler.toml`?** The generated
+  file can't see those, so add the key (an optional string) to
+  `api/core/env-extras.d.ts`.
 - **Lint** will parse `.ts` with typescript-eslint once the first `.ts` source
   lands. typescript-eslint doesn't support TypeScript 7 yet, so it'll use the
   official `@typescript/typescript6` compatibility package. Type-checking

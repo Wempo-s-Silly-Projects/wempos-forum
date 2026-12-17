@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Instance branding (v5.19.0, self-hosting part 2): the forum's name, tagline
 // and footer live in site_settings (site_name / site_tagline / site_footer).
 // GET /api/branding is public (the same copy every page shows); staff save it
@@ -41,7 +40,12 @@ export const BRANDING_DEFAULTS = Object.freeze({
 export const BRANDING_LIMITS = Object.freeze({ name: 60, tagline: 120, footer: 200 });
 
 const SETTING_KEYS = Object.freeze({ name: "site_name", tagline: "site_tagline", footer: "site_footer" });
-const FIELDS = Object.keys(SETTING_KEYS);
+type BrandingField = keyof typeof SETTING_KEYS;
+type Branding = Record<BrandingField, string>;
+const FIELDS: readonly BrandingField[] = ["name", "tagline", "footer"];
+// One value per field, in FIELDS order.
+const brandingOf = (pick: (field: BrandingField) => string): Branding =>
+  ({ name: pick("name"), tagline: pick("tagline"), footer: pick("footer") });
 // eslint-disable-next-line no-control-regex -- matching control characters is the point
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f]/;
 const FIELD_LABELS = Object.freeze({ name: "forum name", tagline: "tagline", footer: "footer" });
@@ -49,35 +53,34 @@ const FIELD_LABELS = Object.freeze({ name: "forum name", tagline: "tagline", foo
 // readStoredBranding(env) -> { name, tagline, footer } holding only what the
 // owner saved ("" for anything unset). A failed read logs and falls back to
 // the defaults: a branding hiccup must never take the page down with it.
-export async function readStoredBranding(env) {
-  const stored = { name: "", tagline: "", footer: "" };
+export async function readStoredBranding(env: Env): Promise<Branding> {
+  const stored: Branding = { name: "", tagline: "", footer: "" };
   if (!env || !env.FORUM_DB) return stored;
   try {
     const { results } = await env.FORUM_DB.prepare(
       "SELECT key, value FROM site_settings WHERE key IN (?, ?, ?)",
-    ).bind(SETTING_KEYS.name, SETTING_KEYS.tagline, SETTING_KEYS.footer).all();
+    ).bind(SETTING_KEYS.name, SETTING_KEYS.tagline, SETTING_KEYS.footer).all<{ key: unknown; value: unknown }>();
     const byKey = new Map((results || []).map((row) => [row.key, String(row.value ?? "")]));
-    return Object.fromEntries(FIELDS.map((field) => [field, byKey.get(SETTING_KEYS[field]) || ""]));
+    return brandingOf((field) => byKey.get(SETTING_KEYS[field]) || "");
   } catch (error) {
     console.error("Could not read the forum branding; using the defaults:", error);
     return stored;
   }
 }
 
-const withDefaults = (stored) =>
-  Object.fromEntries(FIELDS.map((field) => [field, stored[field] || BRANDING_DEFAULTS[field]]));
+const withDefaults = (stored: Branding): Branding => brandingOf((field) => stored[field] || BRANDING_DEFAULTS[field]);
 
 // readBranding(env) -> the effective copy: saved values over the defaults.
-export async function readBranding(env) {
+export async function readBranding(env: Env) {
   return withDefaults(await readStoredBranding(env));
 }
 
 // siteName(env) -> the forum's effective name (discovery, the 2FA issuer).
-export async function siteName(env) {
+export async function siteName(env: Env) {
   return (await readBranding(env)).name;
 }
 
-function cleanField(body, field, words) {
+function cleanField(body: Record<string, unknown>, field: BrandingField, words: unknown): string {
   const raw = body[field];
   if (typeof raw !== "string") throw new HttpError(400, `Send the ${FIELD_LABELS[field]} as text.`);
   const value = raw.trim();
@@ -91,7 +94,7 @@ function cleanField(body, field, words) {
 }
 
 // One batch: a value upserts its row, an empty value removes it (default back).
-function brandingWrites(env, values) {
+function brandingWrites(env: Env, values: Branding): D1PreparedStatement[] {
   const at = nowSeconds();
   return FIELDS.map((field) => (values[field]
     ? env.FORUM_DB.prepare(
@@ -101,7 +104,7 @@ function brandingWrites(env, values) {
     : env.FORUM_DB.prepare("DELETE FROM site_settings WHERE key = ?").bind(SETTING_KEYS[field])));
 }
 
-async function saveBranding(request, env) {
+async function saveBranding(request: Request, env: Env) {
   await requireStaff(request, env);
   await rateLimit(request, env, "write");
   const body = await readJson(request);
@@ -109,12 +112,14 @@ async function saveBranding(request, env) {
     throw new HttpError(400, "send the forum name, tagline and footer.");
   }
   const words = filterWords(env);
-  const values = Object.fromEntries(FIELDS.map((field) => [field, cleanField(body, field, words)]));
+  const values = brandingOf((field) => cleanField(body, field, words));
   await env.FORUM_DB.batch(brandingWrites(env, values));
   return json({ saved: true, ...(await readBranding(env)) });
 }
 
-export async function handleBrandingRoutes(request, env, url, path, method) {
+export async function handleBrandingRoutes(
+  request: Request, env: Env, url: URL, path: string, method: string,
+): Promise<Response | null> {
   // `saved` is what the owner stored ("" = default): the desk edits that, so
   // saving an untouched form never pins the English defaults over the
   // translated copy.

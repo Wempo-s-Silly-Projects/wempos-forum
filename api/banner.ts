@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Banner (Discourse-parity A3, owner ask 2026-12-16): Discourse's "make
 // banner" for a topic, rebuilt for this forum (no Discourse code). Staff
 // pick one root post; everyone who can see that post gets a dismissible bar
@@ -48,14 +47,14 @@ const POST_SQL =
   "SELECT p.id, p.author_id, p.parent_id, p.visibility, p.body, u.username " +
   "FROM posts p LEFT JOIN users u ON u.id = p.author_id WHERE p.id = ? LIMIT 1";
 
-async function storedBannerId(env) {
+async function storedBannerId(env: Env) {
   const row = await env.FORUM_DB.prepare("SELECT value FROM site_settings WHERE key = ? LIMIT 1")
     .bind(BANNER_KEY).first();
   const id = Number(row?.value);
   return Number.isSafeInteger(id) && id > 0 ? id : null;
 }
 
-async function readBanner(request, env) {
+async function readBanner(request: Request, env: Env) {
   await rateLimit(request, env, "read");
   const id = await storedBannerId(env);
   const row = id ? await env.FORUM_DB.prepare(POST_SQL).bind(id).first() : null;
@@ -68,13 +67,13 @@ async function readBanner(request, env) {
   return json({ banner }, 200, { "Cache-Control": "no-store" });
 }
 
-function parsePostId(body) {
-  const id = body && typeof body === "object" && !Array.isArray(body) ? body.postId : undefined;
-  if (!Number.isSafeInteger(id) || id < 1) throw new HttpError(400, "send the post's id as a number.");
+function parsePostId(body: unknown): number {
+  const id: unknown = body && typeof body === "object" && !Array.isArray(body) ? Reflect.get(body, "postId") : undefined;
+  if (typeof id !== "number" || !Number.isSafeInteger(id) || id < 1) throw new HttpError(400, "send the post's id as a number.");
   return id;
 }
 
-async function setBanner(request, env) {
+async function setBanner(request: Request, env: Env) {
   const session = await requireStaff(request, env);
   await assertNotBanned(env, session.user.id);
   await rateLimit(request, env, "write", "banner:" + session.user.id);
@@ -94,7 +93,7 @@ async function setBanner(request, env) {
   return json({ ok: true, postId: id });
 }
 
-async function clearBanner(request, env) {
+async function clearBanner(request: Request, env: Env) {
   const session = await requireStaff(request, env);
   await assertNotBanned(env, session.user.id);
   await rateLimit(request, env, "write", "banner:" + session.user.id);
@@ -102,7 +101,9 @@ async function clearBanner(request, env) {
   return json({ ok: true, postId: null });
 }
 
-export async function handleBannerRoutes(request, env, url, path, method) {
+export async function handleBannerRoutes(
+  request: Request, env: Env, url: URL, path: string, method: string,
+): Promise<Response | null> {
   if (path === "/api/banner") {
     if (method !== "GET") throw new HttpError(405, ERROR_CODES.method_not_supported);
     return readBanner(request, env);

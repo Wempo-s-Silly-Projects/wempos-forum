@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Wempo Accounts SSO (the alternate front door): the member signs in at
 // accounts.wempos-forum.com, accounts bounces back with ?wt=<one-time
 // 32-byte-hex code>, and the client POSTs it here. This route trades the code
@@ -50,7 +49,7 @@ const BANNED_MESSAGE = "this account is banned right now.";
 // One hop: binding → accounts → { userId, username, role }. The token rides
 // the header only. !ok / unreachable / unparsable all return null — the
 // caller answers its shared 401 rather than leaking which leg broke.
-async function redeemCode(env, code) {
+async function redeemCode(env: Env, code: string): Promise<{ userId: number; username: string; role: string } | null> {
   const binding = env.ACCOUNTS_WORKER;
   const token = env.RELAY_TOKEN;
   if (!binding || typeof binding.fetch !== "function" || !token || typeof token !== "string") {
@@ -80,17 +79,22 @@ async function redeemCode(env, code) {
   if (!response.ok) return null;
 
   try {
-    const body = await response.json();
+    const body: unknown = await response.json();
     if (!body || typeof body !== "object" || Array.isArray(body)) return null;
-    if (!Number.isSafeInteger(body.userId) || body.userId < 1) return null;
-    if (typeof body.username !== "string" || typeof body.role !== "string") return null;
-    return body;
+    const userId: unknown = Reflect.get(body, "userId");
+    const username: unknown = Reflect.get(body, "username");
+    const role: unknown = Reflect.get(body, "role");
+    if (typeof userId !== "number" || !Number.isSafeInteger(userId) || userId < 1) return null;
+    if (typeof username !== "string" || typeof role !== "string") return null;
+    return { userId, username, role };
   } catch {
     return null;
   }
 }
 
-export async function handleAccountsRoutes(request, env, url, path, method) {
+export async function handleAccountsRoutes(
+  request: Request, env: Env, url: URL, path: string, method: string,
+): Promise<Response | null> {
   if (path === "/api/auth/sso/redeem" && method === "POST") {
     // Login-parity ordering and teeth: the network ban fires before any
     // credential-adjacent work, the redeem rides the guest session's CSRF,

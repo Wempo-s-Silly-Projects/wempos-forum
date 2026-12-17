@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Accounts v2 routes (2026-12-15).
 //   GET  /api/me/accounts-v2          -> { version, deadline, deadlinePassed, limited }
 //   POST /api/me/accounts-v2/upgrade  -> { currentPassword, newPassword } -> status
@@ -44,7 +43,9 @@ import {
 
 const UPGRADE_FIELDS_MESSAGE = "enter your current password and a new password of 12–128 characters.";
 
-export async function handleAccountsV2Routes(request, env, url, path, method) {
+export async function handleAccountsV2Routes(
+  request: Request, env: Env, url: URL, path: string, method: string,
+): Promise<Response | null> {
   if (path === "/api/me/accounts-v2" && method === "GET") {
     const session = await requireSignedInRead(request, env);
     await rateLimit(request, env, "read", String(session.user.id));

@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Linking a Wempo Chat account to a forum account: the forum's half.
 // Wempo Chat is its own app with its own accounts; a member can prove "this
 // forum account is mine" so the chat can show them their old forum chats.
@@ -50,9 +49,9 @@ const STATE_SHAPE = /^[A-Za-z0-9_-]{16,128}$/;
 const CODE_SHAPE = /^[A-Za-z0-9_-]{32,64}$/;
 
 // The one place the browser may be sent: the chat's own origin, from config.
-function chatOrigin(env) {
+function chatOrigin(env: Env) {
   try {
-    const url = new URL(env.CHAT_ORIGIN);
+    const url = new URL(env.CHAT_ORIGIN ?? "");
     if (url.protocol === "https:" && url.origin === env.CHAT_ORIGIN) return url.origin;
   } catch {
     // not set, or not an origin: linking is off
@@ -60,11 +59,11 @@ function chatOrigin(env) {
   throw new HttpError(503, "chat linking is not configured.");
 }
 
-function sendTo(location) {
+function sendTo(location: string): Response {
   return new Response(null, { status: 302, headers: { Location: location, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
 }
 
-async function startLink(request, env, url) {
+async function startLink(request: Request, env: Env, url: URL) {
   const chat = chatOrigin(env);
   const state = url.searchParams.get("state") || "";
   if (!STATE_SHAPE.test(state)) throw new HttpError(400, "that link is not valid.");
@@ -89,7 +88,7 @@ async function startLink(request, env, url) {
 }
 
 // A present-but-wrong token gets the same 403 as no token at all.
-function requireChatLinkToken(request, env) {
+function requireChatLinkToken(request: Request, env: Env) {
   const expected = env.CHAT_LINK_TOKEN;
   if (!expected || typeof expected !== "string") throw new HttpError(503, "chat linking is not configured.");
   if (!equalConstantTime(request.headers.get("X-Chat-Link-Token") || "", expected)) {
@@ -97,7 +96,7 @@ function requireChatLinkToken(request, env) {
   }
 }
 
-async function redeemLink(request, env) {
+async function redeemLink(request: Request, env: Env) {
   requireChatLinkToken(request, env);
   const body = await readJson(request);
   const code = typeof body.code === "string" ? body.code : "";
@@ -114,14 +113,16 @@ async function redeemLink(request, env) {
   const spent = await env.FORUM_DB.prepare("DELETE FROM chat_link_codes WHERE code_hash = ?").bind(codeHash).run();
   if (Number(spent?.meta?.changes) !== 1) throw refused;
   try {
-    await assertNotBanned(env, row.user_id);
+    await assertNotBanned(env, Number(row.user_id));
   } catch {
     throw refused;
   }
   return json({ forumUserId: Number(row.user_id), username: row.username });
 }
 
-export async function handleChatLinkRoutes(request, env, url, path, method) {
+export async function handleChatLinkRoutes(
+  request: Request, env: Env, url: URL, path: string, method: string,
+): Promise<Response | null> {
   if (path === "/api/chat-link/start" && method === "GET") return startLink(request, env, url);
   if (path === "/api/chat-link/redeem" && method === "POST") return redeemLink(request, env);
   return null;

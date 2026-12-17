@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // v4.0 plan 2 composer (Task 7 shaping), final sweep applied: every route
 // has split into boards.mjs, posts-feed.mjs, posts-write.mjs, replies.mjs,
 // search.mjs; the suggestion-status route lives here; this module imports the handlers and
@@ -62,7 +61,7 @@ import {
 // assemble these same twelve from the split modules in this same order.
 const POST_ROUTE_HANDLERS = [handlePostFeedRoute, handleRepliesReadRoute, handlePostDetailRoute, handleReplyCreateRoute, handlePostCreateRoute, handlePostEditRoute, handlePostEditHistoryRoute, handlePostDeleteRoute, handleReactionRoute, handleReactionDeleteRoute, handleSuggestionStatusRoute, handleSearchRoute];
 
-async function handlePostRoutes(request, env, url, path, method, ctx) {
+async function handlePostRoutes(request: Request, env: Env, url: URL, path: string, method: string, ctx: ExecutionContext) {
   const handlers = POST_ROUTE_HANDLERS;
   for (const handler of handlers) {
     const response = await handler(request, env, url, path, method, ctx);
@@ -88,7 +87,9 @@ export {
 // declined, or reopen it. Suggestions-board ROOTS only — replies never carry
 // a status. Reopening is idempotent (an already-open thread stays open);
 // setting a status must apply (a vanished post 404s above).
-export async function handleSuggestionStatusRoute(request, env, url, path, method) {
+export async function handleSuggestionStatusRoute(
+  request: Request, env: Env, url: URL, path: string, method: string,
+): Promise<Response | null> {
   const db = env.FORUM_DB;
   const match = path.match(/^\/api\/posts\/([0-9]+)\/suggestion-status$/);
   if (!match) return null;
