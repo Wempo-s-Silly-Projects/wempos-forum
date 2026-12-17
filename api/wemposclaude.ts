@@ -45,6 +45,7 @@ import {
   WEMPOSCLAUDE_MAX_INPUT_CHARS, WEMPOSCLAUDE_MAX_REPLY_CHARS, WEMPOSCLAUDE_USERNAME,
 } from "../constants.ts";
 import { runAiProfile } from "./ai/engine.ts";
+import { aiRestingUntil, isAiResting } from "./ai/quota.ts";
 import { insertLobbyMessage } from "./chat.ts";
 import { applyWordFilter } from "./filter.ts";
 import { ensureFilterWords, filterWords } from "./filterstore.ts";
@@ -245,6 +246,8 @@ async function attempt(env: Env, request: Request, source: Trigger): Promise<str
   if (!bot) return "no-bot";
   const { row, status } = await loadSource(env, bot, source);
   if (!row) return status ?? "not-visible";
+  // Free AI quota spent or blocked: skip before claiming, so the caps stay intact.
+  if (await aiRestingUntil(env)) return "resting";
   const claimed = await claim(env, request, source.kind, row);
   if (claimed !== "claimed") {
     console.log("wemposclaude: skipped (" + claimed + ")", source.kind, row.id);
@@ -263,6 +266,7 @@ export async function runWemposClaude(env: Env, request: Request, source: Wempos
     return await attempt(env, request, { kind: source?.kind, id });
   } catch (error) {
     if (error instanceof HttpError) return "refused";
+    if (isAiResting(error)) return "resting";
     console.error("wemposclaude: answer failed (the member's write succeeded)", source?.kind, id, errorMessage(error));
     return "failed";
   }

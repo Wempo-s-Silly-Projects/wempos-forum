@@ -43,6 +43,7 @@ import { isModuleOn } from "../core/modules.ts";
 import { executionContextFor } from "../search-index.ts";
 import { aiReviewEligible, loadAiReviewTarget } from "../automod.ts";
 import { gatewayOptions } from "./gateway.ts";
+import { aiRestingUntil, estimateNeurons, guardAiCall, isAiResting, tokensForChars, usageTokens } from "./quota.ts";
 
 export const CLEF_MODEL = "@cf/cloudflare/clef-flash";
 export const CLEF_SORTER_DAILY_CAP = 300;
@@ -64,12 +65,13 @@ const KIND_TARGET: Readonly<Record<SourceKind, string>> = Object.freeze({ post: 
 // Only what the sorter touches: tests pass a fake, the Worker passes Env.
 export interface ClefEnv {
   AUTOMOD_ENABLED?: string;
+  AI_DAILY_NEURON_BUDGET?: string | undefined;
   AI?: { run(model: string, input: unknown, options?: AiOptions): Promise<unknown> };
   FORUM_DB: D1Database;
 }
 export interface ClefSource { kind?: string; id?: unknown }
 export type ClefSorted = Record<Verdict, number> & { verdict: Verdict; inputTokens: number | null };
-export type ClefStatus = "not-eligible" | "too-short" | "off" | "capped-or-seen" | "unreadable" | "sorted" | "reported" |
+export type ClefStatus = "not-eligible" | "too-short" | "off" | "resting" | "capped-or-seen" | "unreadable" | "sorted" | "reported" |
   "already-reported";
 interface ClefResult {
   answers?: { verdict?: { probabilities?: Record<string, unknown> } };
@@ -164,6 +166,9 @@ export async function runClefSort(env: ClefEnv, request: Request | null, source:
   const row = await loadAiReviewTarget(env, kind, id);
   if (!aiReviewEligible(row)) return "not-eligible";
   if (tooShortToSort(row.body)) return "too-short";
+  // Free quota spent or blocked: skip before claiming, so a resting day
+  // doesn't use up the cap.
+  if (await aiRestingUntil(env)) return "resting";
   const authorId = Number(row.author_id);
   const at = nowSeconds();
   const day = Math.floor(at / 86400);
@@ -171,7 +176,17 @@ export async function runClefSort(env: ClefEnv, request: Request | null, source:
     .bind(kind, id, authorId, day, at, day, CLEF_SORTER_DAILY_CAP).run();
   if (Number(claim?.meta?.changes) !== 1) return "capped-or-seen";
 
-  const sorted = parseClefAnswer(await env.AI.run(CLEF_MODEL, buildClefInput(kind, row.body), gatewayOptions()));
+  const AI = env.AI;
+  const input = buildClefInput(kind, row.body);
+  let answer: unknown;
+  try {
+    answer = await guardAiCall(env, () => AI.run(CLEF_MODEL, input, gatewayOptions()),
+      (result) => estimateNeurons(CLEF_MODEL, usageTokens(result)?.input ?? tokensForChars(JSON.stringify(input).length), 0));
+  } catch (error) {
+    if (isAiResting(error)) return "resting";
+    throw error;
+  }
+  const sorted = parseClefAnswer(answer);
   if (!sorted) return "unreadable";
   await env.FORUM_DB.prepare(RECORD_SQL).bind(
     sorted.verdict, sorted.fine, sorted.spam, sorted.abuse, sorted.inputTokens, CLEF_SORTER_VERSION, kind, id,

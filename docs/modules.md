@@ -72,6 +72,25 @@ The list lives in one place: `api/core/modules.ts`.
 "On, once set up" means the module is off until its env switch (and secret,
 if any) is in place, exactly as before modules existed.
 
+### Workers AI free quota
+
+Every AI module (`wempogpt`, `wemposclaude` and its AutoMod review,
+`translate`, `clef-sorter`) shares one guard (`api/ai/quota.ts`) so the
+forum stays inside Cloudflare's free 10,000 neurons a day:
+
+- **Daily budget.** Each call adds an estimate of its neurons (from the
+  Workers AI pricing table and the answer's token counts) to a per-UTC-day
+  counter in `site_settings`. At `AI_DAILY_NEURON_BUDGET` (a `[vars]`
+  number, default `6000`) the forum's AI rests until just after the next
+  00:00 UTC, leaving the rest of the account's allowance for other jobs.
+- **Quota errors.** A `3036` or `4006` answer (out of free neurons; `4006`
+  is undocumented and can outlast the 00:00 UTC reset by hours) pauses all
+  forum AI. One probe runs at the earlier of 00:10 UTC or 3 hours later; a
+  failed probe pauses again. Never a retry loop.
+- **While resting**, nothing breaks: bot replies, AutoMod reviews and Clef
+  sorts are skipped before they use a daily cap slot, and translations keep
+  showing the original post. Logs say `ai quota:` when it starts and stops.
+
 ## How a module decides
 
 Each module is resolved in this order. The first rule that applies wins.

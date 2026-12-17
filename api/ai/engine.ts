@@ -22,6 +22,7 @@
 // callers cannot supply model IDs, bindings, tools, or arbitrary run options.
 // All model calls stay on the existing Workers AI binding in this Worker.
 import { gatewayOptions } from "./gateway.ts";
+import { estimateNeurons, guardAiCall, tokensForChars, usageTokens } from "./quota.ts";
 import {
   WEMPOSCLAUDE_MAX_INPUT_CHARS,
   WEMPOSCLAUDE_MAX_TOKENS,
@@ -65,6 +66,8 @@ export interface AiMessage { role: string; content: string }
 // Structural, like ClefEnv: the generated Ai binding satisfies it.
 export interface AiEnv {
   readonly AI?: { run(model: string, input: unknown, options?: AiOptions): Promise<unknown> } | undefined;
+  readonly FORUM_DB?: D1Database | undefined;
+  readonly AI_DAILY_NEURON_BUDGET?: string | undefined;
 }
 const PROFILES_BY_NAME: Readonly<Record<string, AiProfile>> = PROFILES;
 // Own keys only, so a name like "constructor" is never a profile.
@@ -126,11 +129,19 @@ export async function runAiProfile(env: AiEnv | null | undefined, name: unknown,
     throw new Error("Workers AI is unavailable.");
   }
   const cleanMessages = validateMessages(messages, profile);
-  return env.AI.run(profile.model, {
+  const AI = env.AI;
+  const inputChars = cleanMessages.reduce((sum, message) => sum + message.content.length, 0);
+  // Under the free-quota guard (./quota.ts): refuses with AiRestingError
+  // while the forum's AI rests, and counts the call's neurons.
+  return guardAiCall(env, () => AI.run(profile.model, {
     messages: cleanMessages,
     max_tokens: profile.maxTokens,
     temperature: profile.temperature,
-  }, gatewayOptions());
+  }, gatewayOptions()), (result) => {
+    // No usage in the answer: price the input by size and the full output budget.
+    const usage = usageTokens(result);
+    return estimateNeurons(profile.model, usage?.input ?? tokensForChars(inputChars), usage?.output ?? profile.maxTokens);
+  });
 }
 
 export function aiProfileConfig(name: unknown) {

@@ -44,6 +44,7 @@ import { isModuleOn } from "./core/modules.ts";
 import { ACTIVE_BAN_SQL, publicChainSql } from "./core/visibility.ts";
 import { executionContextFor } from "./search-index.ts";
 import { runAiProfile } from "./ai/engine.ts";
+import { aiRestingUntil, isAiResting } from "./ai/quota.ts";
 import {
   WEMPOGPT_USERNAME, WEMPOSCLAUDE_USERNAME,
   WEMPOSCLAUDE_AUTOMOD_DAILY_CAP, WEMPOSCLAUDE_MAX_INPUT_CHARS,
@@ -525,6 +526,8 @@ export async function runWemposClaudeAutoModReview(env: Env, request: Request | 
     !(await isModuleOn(env, "wemposclaude", request))) return "off";
   const row = await loadAiReviewTarget(env, kind, id);
   if (!aiReviewEligible(row)) return "not-eligible";
+  // Free AI quota spent or blocked: skip before claiming the review slot.
+  if (await aiRestingUntil(env)) return "resting";
   const authorId = Number(row.author_id);
   const day = Math.floor(nowSeconds() / 86400);
   // Negative source ids reserve a separate idempotency namespace in the
@@ -538,6 +541,9 @@ export async function runWemposClaudeAutoModReview(env: Env, request: Request | 
   } catch (error) {
     await env.FORUM_DB.prepare(AI_REVIEW_RETRY_SQL).bind(-(id + AI_REVIEW_RETRY_OFFSET), kind, -id).run()
       .catch(() => {});
+    // Quota hit mid-call: the marker moved to its retry slot above, so the
+    // nightly sweep tries once more; report it as resting, not a failure.
+    if (isAiResting(error)) return "resting";
     throw error;
   }
 }

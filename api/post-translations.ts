@@ -47,6 +47,7 @@ import { applyWordFilter } from "./filter.ts";
 import { ensureFilterWords, filterWords } from "./filterstore.ts";
 import { modelLanguage } from "../src/client/translate-languages.ts";
 import { cachedGatewayOptions } from "./ai/gateway.ts";
+import { aiRestingUntil, chargeAiNeurons, estimateNeurons, guardAiCall, isAiResting, tokensForChars } from "./ai/quota.ts";
 import { getSetting } from "./core/site-settings.ts";
 
 export { TRANSLATION_LANGUAGES, modelLanguage } from "../src/client/translate-languages.ts";
@@ -249,9 +250,12 @@ async function translateRun(
   if (!env.AI) return { text, ok: false };
   try {
     const withAi = env as Env & { AI: Ai };
-    const out = model === TRANSLATION_LLM_MODEL ? await runLlm(withAi, text, from, to) : await runM2m(withAi, text, from, to);
+    // Under the free-quota guard; the whole request is counted once in translateBody.
+    const out = await guardAiCall(env, () => (model === TRANSLATION_LLM_MODEL
+      ? runLlm(withAi, text, from, to) : runM2m(withAi, text, from, to)), () => 0);
     return out ? { text: out, ok: true } : { text, ok: false };
   } catch (caught) {
+    if (isAiResting(caught)) return { text, ok: false };
     const error = caught as { message?: unknown } | null | undefined;
     console.error("translation: model call failed", error?.message ?? error);
     return { text, ok: false };
@@ -272,6 +276,16 @@ export async function translateBody(
     runs.push(piece);
   }
   const answers = await mapLimited(runs, TRANSLATION_CONCURRENCY, (piece) => translateRun(env, piece.text, from, to, model));
+  // One neuron charge for the request (not one D1 write per piece): the
+  // answered pieces, priced by size since m2m100 reports no token counts.
+  let inChars = 0;
+  let outChars = 0;
+  runs.forEach((piece, index) => {
+    if (!answers[index]?.ok) return;
+    inChars += piece.text.length;
+    outChars += answers[index].text.length;
+  });
+  if (inChars > 0) await chargeAiNeurons(env, estimateNeurons(model, tokensForChars(inChars), tokensForChars(outChars)));
   runs.forEach((piece, index) => { piece.text = answers[index]?.text ?? piece.text; });
   // Words the forum filters stay filtered in every language.
   await ensureFilterWords(env);
@@ -312,6 +326,9 @@ export async function handlePostTranslationRoutes(
     return json({ translation: { body: cached.body, from, to } });
   }
   if (!aiAvailable(env)) throw new HttpError(503, "translation isn't available right now. try again later!");
+  // The forum's free AI quota is spent or blocked: keep the original (the
+  // client's fallback) and don't touch the daily character cap.
+  if (await aiRestingUntil(env)) return json({ translation: null, resting: true });
   const now = nowSeconds();
   if (!(await reserveTranslation(env, original.length, now))) return json({ translation: null, capped: true });
   const { body, translated } = await translateBody(env, original, from, to, model);
