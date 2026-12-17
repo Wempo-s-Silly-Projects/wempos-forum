@@ -18,36 +18,39 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Member directory (Discourse-parity D4, module user-directory): the list is
 // the public face, banned members never show, hidden profiles and block
 // pairs drop out for non-staff, and the browser page paints links and paging.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makeEnv } from "./helpers/d1.ts";
+import type { DatabaseSync } from "node:sqlite";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { call, forgeSession, now, seedBan, seedPost, seedUser } from "./helpers/seed.ts";
-import { makeFakeDocument } from "./helpers/fake-dom.ts";
+import { asFake, makeFakeDocument } from "./helpers/fake-dom.ts";
 import { PAGE_SIZE, parseDirectoryQuery } from "../api/user-directory.ts";
 import { routeForPath, routeModuleId } from "#client/router.js";
 import { createAllMembersLink, createUserDirectory, directoryApiPath, directoryPagePath } from "#client/user-directory.js";
 
 let counter = 0;
-async function person(env, role = "member", prefix = "ud") {
+async function person(env: TestEnv, role = "member", prefix = "ud") {
   counter += 1;
   const username = prefix + role.slice(0, 3) + counter;
   const id = await seedUser(env.__sqlite, { username, role });
   return { id, username, session: forgeSession(env.__sqlite, id) };
 }
+type Person = Awaited<ReturnType<typeof person>>;
+interface Member { id: number; username: string; joinedAt: string; [key: string]: unknown }
+interface DirectoryPage { members: Member[]; more: boolean; page: number }
 const PATH = "/api/user-directory";
-const read = (env, who, search = "") => call(env, PATH + search, who ? { session: who.session } : {});
-const directory = async (env, who, search = "") => {
+const read = (env: TestEnv, who: Person | null, search = "") => call(env, PATH + search, who ? { session: who.session } : {});
+const directory = async (env: TestEnv, who: Person | null, search = "") => {
   const res = await read(env, who, search);
   assert.equal(res.status, 200);
-  return res.json();
+  return (await res.json()) as DirectoryPage;
 };
-const names = (data) => data.members.map((member) => member.username);
-const setting = (env, admin, key, value) => call(env, "/api/admin/settings", { method: "PUT", session: admin.session, body: { key, value } });
-const like = (db, userId, postId, at = now()) =>
+const names = (data: DirectoryPage) => data.members.map((member) => member.username);
+const setting = (env: TestEnv, admin: Person, key: string, value: unknown) => call(env, "/api/admin/settings", { method: "PUT", session: admin.session, body: { key, value } });
+const like = (db: DatabaseSync, userId: number, postId: number, at = now()) =>
   db.prepare("INSERT INTO reactions (post_id, user_id, value, created_at) VALUES (?, ?, 'like', ?)").run(postId, userId, at);
 
 async function setup({ on = true } = {}) {
@@ -86,7 +89,7 @@ test("counts are the public face, sorted by the chosen column", async () => {
   like(db, ann.id, bobPost);
   const data = await directory(env, null);
   const annRow = data.members.find((member) => member.id === ann.id);
-  assert.deepEqual({ ...annRow, joinedAt: typeof annRow.joinedAt },
+  assert.deepEqual({ ...annRow, joinedAt: typeof annRow?.joinedAt },
     { id: ann.id, username: ann.username, posts: 2, replies: 0, likesReceived: 3, likesGiven: 1, joinedAt: "string" });
   assert.equal(names(data)[0], ann.username, "most likes received first");
   assert.equal(names(await directory(env, null, "?order=replies"))[0], bob.username);
@@ -153,9 +156,9 @@ test("client: the page paints rows, sort links, ranges and paging with text only
     members: [{ id: 1, username: "ann b", posts: 1200, replies: 3, likesReceived: 9, likesGiven: 4, joinedAt: "2026-12-01T00:00:00.000Z" }],
   };
   const section = createUserDirectory(doc, data, "en");
-  assert.deepEqual(Array.from(section.querySelectorAll(".user-directory-name"), (link) => link.getAttribute("href")), ["/users/ann%20b"]);
-  assert.deepEqual(Array.from(section.querySelectorAll(".user-directory-count"), (cell) => cell.textContent), ["9", "4", "1,200", "3"]);
-  const sorted = Array.from(section.querySelectorAll("th")).filter((cell) => cell.getAttribute("aria-sort") === "descending");
+  assert.deepEqual(Array.from(asFake(section).querySelectorAll(".user-directory-name"), (link) => link.getAttribute("href")), ["/users/ann%20b"]);
+  assert.deepEqual(Array.from(asFake(section).querySelectorAll(".user-directory-count"), (cell) => cell.textContent), ["9", "4", "1,200", "3"]);
+  const sorted = Array.from(asFake(section).querySelectorAll("th")).filter((cell) => cell.getAttribute("aria-sort") === "descending");
   assert.equal(sorted.length, 1);
   assert.equal(Array.from(section.querySelectorAll(".user-directory-period")).length, 4);
   assert.equal(section.querySelector(".user-directory-prev").getAttribute("href"), "/users?order=posts");
