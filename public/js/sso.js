@@ -117,6 +117,29 @@ export const SSO_REDEEM_TIMEOUT_MS = 15_000;
 //      own §13 gate answering on the redeem: that member gets the ban
 //      screen (reason + expiry + appeal form), not another Accounts
 //      redirect, or a banned member would ping-pong forever.
+// Login-CSRF guard (security audit 2026-12-17): a ?wt ticket is redeemed only
+// in a tab that itself went to Wempo Accounts in the last few minutes, so a
+// ticket planted in a link to somebody else is ignored. Every link to the
+// Accounts sign-in calls markSsoStarted on click; the mark is spent (set to
+// "0", never removed) by the next arrival.
+export const SSO_STARTED_KEY = "wempo-sso-started";
+const SSO_STARTED_MAX_AGE_MS = 10 * 60 * 1000;
+
+export function markSsoStarted(win = globalThis) {
+  try { win.sessionStorage.setItem(SSO_STARTED_KEY, String(Date.now())); } catch { /* storage off: SSO just won't redeem */ }
+}
+
+function spendSsoStarted(win) {
+  try {
+    const started = Number(win.sessionStorage.getItem(SSO_STARTED_KEY) || 0);
+    win.sessionStorage.setItem(SSO_STARTED_KEY, "0");
+    const age = Date.now() - started;
+    return started > 0 && age >= 0 && age <= SSO_STARTED_MAX_AGE_MS;
+  } catch {
+    return false;
+  }
+}
+
 // history.state key for a redeem's pending TOTP challenge (see below).
 export const SSO_TOTP_CHALLENGE_KEY = "ssoTotpChallenge";
 
@@ -124,6 +147,8 @@ export async function redeemReturnTicket(win, api, { onBanned, onRefused, setCsr
   const ticket = ssoTicketFromSearch(win.location.search);
   clearTicketParam(win);
   if (!ticket) return false;
+  // A ticket this tab didn't ask for is dropped without a request.
+  if (!spendSsoStarted(win)) return false;
   // The redeem route rides a guest session + CSRF (requireCsrf), so a fresh
   // browser asks for the guest session FIRST — GET /api/session mints (or
   // reuses) it and answers the csrf token, which is stored so the redeem POST

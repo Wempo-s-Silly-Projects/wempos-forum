@@ -59,7 +59,7 @@ import { markSessionKnown, state } from "./state.js";
 state.renderRoute = renderRoute;
 // The §4b door-swap: the boot-level ?wt redemption (before the router
 // mounts) and every Accounts URL ride the pure sso.js helpers.
-import { FORUM_SIGN_IN_PATH, redeemReturnTicket, wempoAccountsSignInUrl } from "./sso.js";
+import { FORUM_SIGN_IN_PATH, markSsoStarted, redeemReturnTicket, wempoAccountsSignInUrl } from "./sso.js";
 // Invite links (v5.34): the /join landing and the one-time claim.
 import { claimPendingInvite, createJoinPage, rememberInviteRef } from "./invite.js";
 // The feed, composer, two-factor, post, profile, pages, appeals,
@@ -578,6 +578,7 @@ function showBootSignInCard() {
   );
   const again = element("a", "button button-secondary sso-entry-button", t("app.signInFailedRetry"));
   again.href = wempoAccountsSignInUrl(location.origin);
+  again.addEventListener("click", () => markSsoStarted(window));
   panel.append(again);
   main.append(panel);
 }

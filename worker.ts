@@ -251,7 +251,10 @@ async function maintenanceApiResponse(request, env, path) {
   if (MAINTENANCE_API_EXEMPT.has(path) || !(await maintenanceEnabled(env))) return null;
   let session = null;
   try { session = await readSession(request, env); } catch { /* fail closed for this request */ }
-  if (["owner", "admin"].includes(session?.user?.role)) return null;
+  // Owner only, the same rule as maintenance sign-in
+  // (assertMaintenanceLoginAllowed): an admin's existing session gets the
+  // maintenance answer too (security audit 2026-12-17).
+  if (session?.user?.role === "owner") return null;
   if (MAINTENANCE_AUTH_EXEMPT.has(path) || (path === "/api/session" && !session?.user)) return null;
   return json(
     { error: "the forum is temporarily unavailable for maintenance", code: "maintenance_mode" },
@@ -268,7 +271,10 @@ async function maintenancePublicResponse(request, env, path) {
   if (!isAgentSurface || !(await maintenanceEnabled(env))) return null;
   let session = null;
   try { session = await readSession(request, env); } catch { /* fail closed for this request */ }
-  if (["owner", "admin"].includes(session?.user?.role)) return null;
+  // Owner only, the same rule as maintenance sign-in
+  // (assertMaintenanceLoginAllowed): an admin's existing session gets the
+  // maintenance answer too (security audit 2026-12-17).
+  if (session?.user?.role === "owner") return null;
   return json(
     { error: "the forum is temporarily unavailable for maintenance", code: "maintenance_mode" },
     503,

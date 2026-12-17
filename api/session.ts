@@ -147,18 +147,9 @@ async function handleSessionRoute(request, env, url, path, method) {
   if (path === "/api/session" && method === "GET") {
     const existing = await readSession(request, env);
     if (existing) {
-      // __Host- wave: a legacy-named cookie self-migrates on the boot GET —
-      // the same token re-issued under the prefixed name plus the legacy
-      // clear, both riding this one response (Headers.append for the pair).
-      const migrateHeaders = () => {
-        const headers = securityHeaders(new Headers());
-        for (const cookie of existing.migrateCookies) headers.append("Set-Cookie", cookie);
-        return headers;
-      };
       // Guest-shaped sessions carry no user and must not report a count.
       if (!existing.user) {
-        return json({ user: existing.user, csrfToken: existing.csrfToken }, 200,
-          existing.migrateCookies ? migrateHeaders() : undefined);
+        return json({ user: existing.user, csrfToken: existing.csrfToken }, 200);
       }
       // Invite links (v5.34): the welcome card's "Invited by @user" line —
       // null unless the inviter is still unbanned and not block-paired.
@@ -172,7 +163,7 @@ async function handleSessionRoute(request, env, url, path, method) {
         },
         csrfToken: existing.csrfToken,
         unreadNotifications: await unreadCount(env, existing.user.id, existing.user.role),
-      }, 200, existing.migrateCookies ? migrateHeaders() : undefined);
+      }, 200);
     }
     await rateLimit(request, env, "guest-session");
     const created = await createSession(request, env);
