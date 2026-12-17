@@ -4,6 +4,13 @@ upload_source_maps = true
 minify = true
 compatibility_date = "2026-10-13"
 workers_dev = true
+# Workers Logs (free plan, 500 MB/day shared per account; ChatGPT + owner-delegated
+# pick 2026-12-17). Logs must stay structured and never carry secrets, PII or
+# whole request bodies. https://developers.cloudflare.com/workers/observability/logs/workers-logs/
+[observability]
+enabled = true
+head_sampling_rate = 1
+
 [placement]
 mode = "smart"
 
