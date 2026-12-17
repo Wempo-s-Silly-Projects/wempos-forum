@@ -18,6 +18,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
+import { type ForumDb } from "./forum-db.ts";
+
 const FAILURE_THRESHOLD = 3;
 const RECOVERY_THRESHOLD = 3;
 const CACHE_TTL_MS = 5_000;
@@ -35,9 +37,9 @@ interface MaintenanceState {
   lastCheckedAt: string | null;
   lastTransitionAt: string | null;
 }
-type MaintenanceEnv = { readonly FORUM_DB?: D1Database } | null | undefined;
+type MaintenanceEnv = { readonly FORUM_DB?: ForumDb } | null | undefined;
 
-let cachedDatabase: D1Database | null = null;
+let cachedDatabase: ForumDb | null = null;
 let cachedState: MaintenanceState | null = null;
 let cachedUntil = 0;
 let cacheGeneration = 0;
@@ -67,7 +69,7 @@ function normaliseState(row: Record<string, unknown> | null): MaintenanceState {
   };
 }
 
-async function readState(database: D1Database): Promise<MaintenanceState> {
+async function readState(database: ForumDb): Promise<MaintenanceState> {
   const row = await database.prepare(READ_STATE_SQL).first();
   return normaliseState(row);
 }

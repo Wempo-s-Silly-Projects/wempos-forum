@@ -32,6 +32,7 @@
 //
 // Visibility: a held post is just a hidden post, so canViewPost and every
 // list predicate already keep it from everyone but staff.
+import { forumDb, type ForumDb, type ForumStatement } from "./core/forum-db.ts";
 import { assertNotBanned, requireStaff } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { ERROR_CODES } from "./core/error-codes.ts";
@@ -58,7 +59,7 @@ export async function shouldHoldPost(env: Env, request: Request | null, user: Ho
   if (!(await isModuleOn(env, POST_APPROVAL_MODULE, request))) return false;
   const needed = Number(await getSetting(env, "approve_post_count", request));
   if (!Number.isFinite(needed) || needed < 1) return false;
-  const row = await env.FORUM_DB.prepare(
+  const row = await forumDb(env).prepare(
     "SELECT COUNT(*) AS n FROM (SELECT 1 FROM posts WHERE author_id = ? AND visibility = 'public' LIMIT ?)",
   ).bind(Number(user.id), needed).first<{ n: number }>();
   return Number(row?.n ?? 0) < needed;
@@ -71,7 +72,7 @@ export const QUEUE_HELD_POST_SQL =
   "INSERT INTO post_approvals (post_id, status, created_at) SELECT id, 'pending', ? FROM posts " +
   "WHERE id = last_insert_rowid() AND author_id = ? AND visibility = 'hidden' AND changes() = 1";
 
-export const queueHeldPostStatement = (db: D1Database, authorId: unknown, now: number): D1PreparedStatement =>
+export const queueHeldPostStatement = (db: ForumDb, authorId: unknown, now: number): ForumStatement =>
   db.prepare(QUEUE_HELD_POST_SQL).bind(now, Number(authorId));
 
 // The staged (attachment) publish keeps a post with a pending row hidden.
@@ -81,7 +82,7 @@ export const PUBLISH_VISIBILITY_SQL =
 
 export const heldPostResponse = (id: number): Response => json({ id, held: true }, 202);
 
-export async function isPendingApproval(db: D1Database, postId: unknown): Promise<boolean> {
+export async function isPendingApproval(db: ForumDb, postId: unknown): Promise<boolean> {
   const row = await db.prepare(
     "SELECT 1 AS held FROM post_approvals WHERE post_id = ? AND status = 'pending' LIMIT 1",
   ).bind(Number(postId)).first();
@@ -129,7 +130,7 @@ export const parsePostDecision = (value: string): PostDecision | null =>
 async function listPostApprovals(request: Request, env: Env): Promise<Response> {
   await requireStaff(request, env, false);
   const [pending, rejected] = await Promise.all(["pending", "rejected"].map((status) =>
-    env.FORUM_DB.prepare(LIST_SQL).bind(status, POST_APPROVAL_LIST_LIMIT).all<PostApprovalRow>()));
+    forumDb(env).prepare(LIST_SQL).bind(status, POST_APPROVAL_LIST_LIMIT).all<PostApprovalRow>()));
   return json({
     pending: (pending?.results ?? []).map(shape),
     rejected: (rejected?.results ?? []).map(shape),
@@ -152,7 +153,7 @@ async function decide(request: Request, env: Env, postId: number, decision: Post
   const session = await requireStaff(request, env);
   await assertNotBanned(env, session.user.id);
   await rateLimit(request, env, "write", "post-approvals:" + session.user.id);
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   const now = nowSeconds();
   const status = DECISIONS[decision];
   const from = decision === "approve" ? "status IN ('pending', 'rejected')" : "status = 'pending'";

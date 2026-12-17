@@ -34,6 +34,7 @@
 // a replayed, expired, or foreign-session challenge matches nothing. Passkeys
 // are discoverable and user-verified (device PIN/biometric), so a passkey
 // sign-in is itself multi-factor and does not ask for the TOTP code.
+import { forumDb, type ForumDb } from "./core/forum-db.ts";
 import {
   generateAuthenticationOptions,
   generateRegistrationOptions,
@@ -114,14 +115,14 @@ function readCeremonyResponse(body: Readonly<Record<string, unknown>> | null | u
   return response as CeremonyResponse;
 }
 
-async function storeChallenge(db: D1Database, challenge: string, purpose: string, sessionHash: unknown, userId: unknown): Promise<void> {
+async function storeChallenge(db: ForumDb, challenge: string, purpose: string, sessionHash: unknown, userId: unknown): Promise<void> {
   await db.prepare("DELETE FROM webauthn_challenges WHERE expires_at <= ?").bind(nowSeconds()).run();
   await db.prepare(
     "INSERT INTO webauthn_challenges (challenge_hash, purpose, session_hash, user_id, expires_at) VALUES (?, ?, ?, ?, ?)",
   ).bind(await sha256Hex(challenge), purpose, sessionHash, userId, nowSeconds() + PASSKEY_CHALLENGE_TTL_SECONDS).run();
 }
 
-async function claimChallenge(db: D1Database, challenge: string, purpose: string, sessionHash: unknown, userId: unknown): Promise<boolean> {
+async function claimChallenge(db: ForumDb, challenge: string, purpose: string, sessionHash: unknown, userId: unknown): Promise<boolean> {
   if (!challenge) return false;
   const userClause = userId === null ? "user_id IS NULL" : "user_id = ?";
   const binds = [await sha256Hex(challenge), purpose, sessionHash, ...(userId === null ? [] : [userId]), nowSeconds()];
@@ -142,7 +143,7 @@ function shapePasskey(row: Readonly<Record<string, unknown>>) {
 }
 
 async function registrationOptions(request: Request, env: Env, url: URL) {
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   const session = await requireUser(request, env);
   await rateLimit(request, env, "totp", "user:" + session.user.id);
   const body = await readJson(request);
@@ -195,7 +196,7 @@ async function registrationOptions(request: Request, env: Env, url: URL) {
 }
 
 async function registrationVerify(request: Request, env: Env, url: URL) {
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   const session = await requireUser(request, env);
   await rateLimit(request, env, "totp", "user:" + session.user.id);
   const body = await readJson(request);
@@ -248,12 +249,12 @@ async function signInOptions(request: Request, env: Env, url: URL) {
   const options = await generateAuthenticationOptions({
     rpID, userVerification: "required", timeout: PASSKEY_CHALLENGE_TTL_SECONDS * 1000,
   });
-  await storeChallenge(env.FORUM_DB, options.challenge, "login", guest.tokenHash, null);
+  await storeChallenge(forumDb(env), options.challenge, "login", guest.tokenHash, null);
   return json(options);
 }
 
 async function signInVerify(request: Request, env: Env, url: URL) {
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   await assertNetworkNotBanned(request, env);
   const guest = await requireCsrf(request, env);
   await rateLimit(request, env, "login");
@@ -307,7 +308,7 @@ export async function handlePasskeyRoutes(request: Request, env: Env, url: URL, 
   if (path === "/api/me/passkeys" && method === "POST") return registrationVerify(request, env, url);
   if (path === "/api/me/passkeys" && method === "GET") {
     const session = await requireSignedInRead(request, env);
-    const rows = (await env.FORUM_DB.prepare(
+    const rows = (await forumDb(env).prepare(
       "SELECT id, name, created_at, last_used_at FROM passkeys WHERE user_id = ? ORDER BY created_at, id",
     ).bind(session.user.id).all()).results ?? [];
     return json({ passkeys: rows.map(shapePasskey) });
@@ -315,7 +316,7 @@ export async function handlePasskeyRoutes(request: Request, env: Env, url: URL, 
   const removeMatch = path.match(/^\/api\/me\/passkeys\/([0-9]{1,12})$/);
   if (removeMatch && method === "DELETE") {
     const session = await requireUser(request, env);
-    const removed = await env.FORUM_DB.prepare("DELETE FROM passkeys WHERE id = ? AND user_id = ?")
+    const removed = await forumDb(env).prepare("DELETE FROM passkeys WHERE id = ? AND user_id = ?")
       .bind(Number(removeMatch[1]), session.user.id).run();
     if (Number(removed.meta?.changes) !== 1) throw new HttpError(404, "couldn't find that.");
     return json({ removed: true });

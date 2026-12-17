@@ -26,13 +26,14 @@
 // caller (the calling session survives); guest rows and other members'
 // sessions are never touched. Forum sessions only: the Wempo Accounts relay,
 // the SSO redeem and the session cookie contract are unchanged.
+import { forumDb, type ForumDb } from "./core/forum-db.ts";
 import { requireSignedInRead, requireUser } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { json, rateLimit } from "./core/http.ts";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
-async function readSecurityCounts(db: D1Database, userId: number, tokenHash: string) {
+async function readSecurityCounts(db: ForumDb, userId: number, tokenHash: string) {
   const row = await db.prepare(
     "SELECT u.totp_enabled AS totp_enabled, " +
       "(SELECT COUNT(*) FROM totp_backup_codes b WHERE b.user_id = u.id AND b.used_at IS NULL) AS codes, " +
@@ -50,7 +51,7 @@ async function readSecurityCounts(db: D1Database, userId: number, tokenHash: str
 export async function handleAccountSecurityRoutes(
   request: Request, env: Env, url: URL, path: string, method: string,
 ): Promise<Response | null> {
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
 
   if (path === "/api/me/security" && method === "GET") {
     const session = await requireSignedInRead(request, env);

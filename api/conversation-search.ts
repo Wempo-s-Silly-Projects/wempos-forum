@@ -28,6 +28,7 @@
 // or block-paired author are excluded with the chat view's own predicates.
 // Each hit carries only id, author, time and a spoiler-masked excerpt around
 // the match. The query is read-only: it is never logged or kept.
+import { forumDb } from "./core/forum-db.ts";
 import { requireSignedInRead } from "./core/auth.ts";
 import { HttpError, json, rateLimit } from "./core/http.ts";
 import { maskSpoilers, maskedExcerpt } from "./core/spoilers.ts";
@@ -101,11 +102,11 @@ async function threadSearch(request: Request, env: Env, url: URL, threadId: numb
   // like the composer-messages read.
   await rateLimit(request, env, "read", "conversation-search:" + viewerId);
   const query = readQuery(url);
-  const thread = await env.FORUM_DB.prepare(
+  const thread = await forumDb(env).prepare(
     "SELECT id FROM dm_threads WHERE id = ? AND (user_a = ? OR user_b = ?) LIMIT 1",
   ).bind(threadId, viewerId, viewerId).first();
   if (!thread) throw new HttpError(404, NOT_AVAILABLE);
-  const rows = (await env.FORUM_DB.prepare(THREAD_SEARCH_SQL)
+  const rows = (await forumDb(env).prepare(THREAD_SEARCH_SQL)
     .bind(threadId, viewerId, viewerId, conversationLikePattern(query)).all()).results || [];
   return json({ results: rows.map(shapeHit(query)) });
 }
@@ -118,7 +119,7 @@ async function groupSearch(request: Request, env: Env, url: URL, groupId: number
   await rateLimit(request, env, "read", "conversation-search:" + viewerId);
   const query = readQuery(url);
   const group = await loadGroupForMember(env, groupId, viewerId);
-  const rows = (await env.FORUM_DB.prepare(GROUP_SEARCH_SQL)
+  const rows = (await forumDb(env).prepare(GROUP_SEARCH_SQL)
     .bind(Number(group.id), viewerId, viewerId, conversationLikePattern(query)).all()).results || [];
   return json({ results: rows.map(shapeHit(query)) });
 }

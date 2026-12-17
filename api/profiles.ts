@@ -23,6 +23,7 @@
 // profile-css.mjs (Task 1 consumes its sandbox here); report routes moved to
 // reports.mjs in Task 4. Everything else — profile read/update, password,
 // account deletion — stays here this plan.
+import { forumDb, type ForumDb } from "./core/forum-db.ts";
 import { PROFILE_HEADER_STYLES } from "../constants.ts";
 import { archivePostRowsStatement } from "./core/archive.ts";
 import { blockPairExists } from "./core/blocks.ts";
@@ -116,7 +117,7 @@ async function handleUserProfileRoute(request: Request, env: Env, url: URL, path
     // public reply under a hidden or banned-author root is not counted either.
     const fullCount = viewerIsStaff || Boolean(viewer && viewer.id === Number(user.id));
     const publicOnly = fullCount ? "" : " AND " + publicChainSql("pp");
-    const counts = await env.FORUM_DB.prepare(
+    const counts = await forumDb(env).prepare(
       "SELECT " +
       "(SELECT COUNT(*) FROM posts pp WHERE pp.author_id = ? AND pp.parent_id IS NULL" + publicOnly + ") AS posts_count, " +
       "(SELECT COUNT(*) FROM posts pp WHERE pp.author_id = ? AND pp.parent_id IS NOT NULL" + publicOnly + ") AS replies_count, " +
@@ -130,7 +131,7 @@ async function handleUserProfileRoute(request: Request, env: Env, url: URL, path
     // active-ban flag and expiry (the same predicate every read path uses) —
     // the reason rides along only for staff, matching member search. Guests
     // and members see the banner, not the moderation detail.
-    const ban = await env.FORUM_DB.prepare(
+    const ban = await forumDb(env).prepare(
       "SELECT reason, expires_at FROM bans WHERE user_id = ? AND revoked_at IS NULL " +
         "AND (expires_at IS NULL OR expires_at > ?) ORDER BY id DESC LIMIT 1",
     ).bind(Number(user.id), nowSeconds()).first();
@@ -159,14 +160,14 @@ async function handleUserProfileRoute(request: Request, env: Env, url: URL, path
       // branch carries them; the block-pair refusal above never does.
       // v5.24.0 S1: masked at read like flair, so a word added to the filter
       // after the save stops showing.
-      pronouns: applyWordFilter(await readPronouns(env.FORUM_DB, user.id), filterWords(env)) || "",
+      pronouns: applyWordFilter(await readPronouns(forumDb(env), user.id), filterWords(env)) || "",
       // v5.38.0: the pinned thread and the custom status ride only this
       // visible-profile branch (never the block-pair refusal above); both
       // re-check visibility, ban and expiry on every read.
       pinnedThread: await readPinnedThread(env, user.id),
       status: await readStatus(env, user.id),
       // Batch I: "" (plain), "tint" or a pattern key; visible profiles only.
-      profileHeader: await readProfileHeader(env.FORUM_DB, user.id),
+      profileHeader: await readProfileHeader(forumDb(env), user.id),
       socials: socialsFromRow(user),
       polytoriaUsername: user.polytoria_username || null,
       avatarUrl: user.avatar_mime ? "/api/avatars/" + user.id + "?v=" + user.avatar_version : null,
@@ -181,7 +182,7 @@ async function handleUserProfileRoute(request: Request, env: Env, url: URL, path
 }
 
 async function handleProfileUpdateRoute(request: Request, env: Env, url: URL, path: string, method: string) {
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   if (path === "/api/me" && method === "PATCH") {
     const session = await requireUser(request, env);
     await assertNotBanned(env, session.user.id);
@@ -377,22 +378,22 @@ async function handleCssSetRoute(request: Request, env: Env, url: URL, path: str
   if (cssText.length > CUSTOM_CSS_MAX_BYTES) {
     throw new HttpError(413, "custom CSS has to be 20 KiB or smaller.");
   }
-  const hasApproved = await env.FORUM_DB.prepare(
+  const hasApproved = await forumDb(env).prepare(
     "SELECT approved_css FROM users WHERE id = ? LIMIT 1",
   ).bind(session.user.id).first();
   // Admins and the owner skip the review queue: the sheet becomes the
   // approved css right away (same columns the desk's approve writes).
   if (isAdminOrOwner(session.user.role)) {
-    await env.FORUM_DB.batch([
-      env.FORUM_DB.prepare(
+    await forumDb(env).batch([
+      forumDb(env).prepare(
         "UPDATE users SET approved_css = ?, pending_css = NULL, pending_css_version = NULL, css_status = 'approved' WHERE id = ?",
       ).bind(cssText, session.user.id),
     ]);
     return json({ pending: null, approved: true, serving: "approved" });
   }
   const submissionVersion = crypto.randomUUID();
-  await env.FORUM_DB.batch([
-    env.FORUM_DB.prepare(
+  await forumDb(env).batch([
+    forumDb(env).prepare(
       "UPDATE users SET pending_css = ?, pending_css_version = ?, css_status = 'pending' WHERE id = ?",
     ).bind(cssText, submissionVersion, session.user.id),
   ]);
@@ -407,8 +408,8 @@ async function handleCssClearRoute(request: Request, env: Env, url: URL, path: s
   const session = await requireUser(request, env);
   await assertNotBanned(env, session.user.id);
   await rateLimit(request, env, "write");
-  await env.FORUM_DB.batch([
-    env.FORUM_DB.prepare(
+  await forumDb(env).batch([
+    forumDb(env).prepare(
       "UPDATE users SET pending_css = NULL, pending_css_version = NULL, approved_css = '', css_status = 'none' WHERE id = ?",
     ).bind(session.user.id),
   ]);
@@ -426,7 +427,7 @@ async function handleCssStylesheetRoute(request: Request, env: Env, url: URL, pa
   if (cssMatch && method === "GET") {
     const userId = Number(cssMatch[1]);
     if (!Number.isSafeInteger(userId) || userId < 1) throw new HttpError(404, "couldn't find that.");
-    const row = await env.FORUM_DB.prepare(
+    const row = await forumDb(env).prepare(
       "SELECT approved_css FROM users WHERE id = ? LIMIT 1",
     ).bind(userId).first();
     // Wave 40: a block pair (either direction) gets the same 404 as no theme,
@@ -455,7 +456,7 @@ async function handleCssStylesheetRoute(request: Request, env: Env, url: URL, pa
 }
 
 async function handleCssAdminRoutes(request: Request, env: Env, url: URL, path: string, method: string) {
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   if (path === "/api/admin/css" && method === "GET") {
     await requireStaff(request, env, false);
     const result = await db.prepare(
@@ -521,7 +522,7 @@ async function handleCssAdminRoutes(request: Request, env: Env, url: URL, path: 
 }
 
 async function handlePasswordChangeRoute(request: Request, env: Env, url: URL, path: string, method: string) {
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   if (path === "/api/me/password" && method === "PATCH") {
     const session = await requireUser(request, env);
     await assertNotBanned(env, session.user.id);
@@ -606,7 +607,7 @@ type AccountDeletionOptions = {
   readonly deletedByName?: string | null;
 };
 
-export function accountDeletionStatements(db: D1Database, userId: number, { archiveReason, deletedAt, deletedByUserId = userId, deletedByName = null }: AccountDeletionOptions = {}) {
+export function accountDeletionStatements(db: ForumDb, userId: number, { archiveReason, deletedAt, deletedByUserId = userId, deletedByName = null }: AccountDeletionOptions = {}) {
   // Accountability archive (v2.4.1): everything that will vanish goes to
   // post_archive FIRST, in the same atomic batch — the account's own posts
   // plus every child and grandchild row (other members' replies inside the
@@ -655,7 +656,7 @@ export function accountDeletionStatements(db: D1Database, userId: number, { arch
 }
 
 async function handleAccountDeleteRoute(request: Request, env: Env, url: URL, path: string, method: string) {
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   if (path === "/api/me/delete" && method === "POST") {
     const session = await requireUser(request, env);
     await rateLimit(request, env, "write");
@@ -722,7 +723,7 @@ export async function handleProfileThreadsRoute(request: Request, env: Env, url:
   const match = path.match(/^\/api\/users\/([0-9]{1,15})\/threads$/);
   if (!match || method !== "GET") return null;
   const authorId = Number(match[1]);
-  const owner = await env.FORUM_DB.prepare("SELECT id FROM users WHERE id = ? LIMIT 1").bind(authorId).first();
+  const owner = await forumDb(env).prepare("SELECT id FROM users WHERE id = ? LIMIT 1").bind(authorId).first();
   if (!owner) throw new HttpError(404, "couldn't find that member.");
   const session = await readSession(request, env);
   const viewer = session && session.user ? session.user : null;
@@ -731,7 +732,7 @@ export async function handleProfileThreadsRoute(request: Request, env: Env, url:
     throw new HttpError(403, "those posts aren't available.");
   }
   if (await profileHiddenFrom(env, viewer, authorId)) return json({ threads: [] });
-  const rows = (await env.FORUM_DB.prepare(
+  const rows = (await forumDb(env).prepare(
     "SELECT p.id, p.body, p.board, p.created_at FROM posts p " +
     "WHERE p.author_id = ? AND p.parent_id IS NULL AND p.visibility = 'public' AND " +
     banFilterSql("p") + unlistedFilterSql("p.id", viewer) + " ORDER BY p.id DESC LIMIT " + PROFILE_THREADS_LIMIT,
@@ -757,7 +758,7 @@ export async function handleProfileThreadsRoute(request: Request, env: Env, url:
 const HEADER_STYLE_INVALID = "Pick one of the listed profile header styles.";
 
 // The stored style, or "" when the member never picked one.
-export async function readProfileHeader(db: D1Database, userId: unknown): Promise<string> {
+export async function readProfileHeader(db: ForumDb, userId: unknown): Promise<string> {
   const row = await db.prepare("SELECT header_style FROM profile_header_styles WHERE user_id = ? LIMIT 1")
     .bind(Number(userId)).first();
   const style = row ? String(row.header_style) : "";
@@ -775,7 +776,7 @@ export async function handleProfileHeaderRoutes(request: Request, env: Env, url:
   if (typeof style !== "string" || !PROFILE_HEADER_STYLES.includes(style)) {
     throw new HttpError(400, HEADER_STYLE_INVALID);
   }
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   if (style === "") {
     await db.prepare("DELETE FROM profile_header_styles WHERE user_id = ?").bind(userId).run();
     return json({ style: "" });

@@ -37,6 +37,7 @@
 // capped at CLEF_MAX_INPUT_CHARS (~1,000 tokens + ~250 for the question), so
 // a call costs at most ~4.5 neurons and the daily cap ~1,350 of the 10,000
 // free daily neurons the forum shares with WemposClaude and translations.
+import { forumDb, type ForumDb } from "../core/forum-db.ts";
 import { nowSeconds } from "../core/crypto.ts";
 import { maskedExcerpt } from "../core/spoilers.ts";
 import { isModuleOn } from "../core/modules.ts";
@@ -75,7 +76,7 @@ export interface ClefEnv {
   AUTOMOD_ENABLED?: string;
   AI_DAILY_NEURON_BUDGET?: string | undefined;
   AI?: { run(model: string, input: unknown, options?: AiOptions): Promise<unknown> };
-  FORUM_DB: D1Database;
+  FORUM_DB: ForumDb;
 }
 export interface ClefSource { kind?: string; id?: unknown }
 export type ClefSorted = Record<Verdict, number> & { verdict: Verdict; inputTokens: number | null };
@@ -180,7 +181,7 @@ export async function runClefSort(env: ClefEnv, request: Request | null, source:
   const authorId = Number(row.author_id);
   const at = nowSeconds();
   const day = Math.floor(at / 86400);
-  const claim = await env.FORUM_DB.prepare(CLAIM_SQL)
+  const claim = await forumDb(env).prepare(CLAIM_SQL)
     .bind(kind, id, authorId, day, at, day, CLEF_SORTER_DAILY_CAP).run();
   if (Number(claim?.meta?.changes) !== 1) return "capped-or-seen";
 
@@ -196,7 +197,7 @@ export async function runClefSort(env: ClefEnv, request: Request | null, source:
   }
   const sorted = parseClefAnswer(answer);
   if (!sorted) return "unreadable";
-  await env.FORUM_DB.prepare(RECORD_SQL).bind(
+  await forumDb(env).prepare(RECORD_SQL).bind(
     sorted.verdict, sorted.fine, sorted.spam, sorted.abuse, sorted.inputTokens, CLEF_SORTER_VERSION, kind, id,
   ).run();
   if (!shouldReport(sorted)) return "sorted";
@@ -204,7 +205,7 @@ export async function runClefSort(env: ClefEnv, request: Request | null, source:
   const target = KIND_TARGET[kind];
   const reason = "WempoGPT first pass (Clef-flash): " + sorted.verdict + " " + percent(sorted[sorted.verdict]) +
     " (fine " + percent(sorted.fine) + ", spam " + percent(sorted.spam) + ", abuse " + percent(sorted.abuse) + ")";
-  const logged = await env.FORUM_DB.prepare(REPORT_SQL)
+  const logged = await forumDb(env).prepare(REPORT_SQL)
     .bind(target, id, authorId, reason, nowSeconds(), target, id).run();
   return Number(logged?.meta?.changes) === 1 ? "reported" : "already-reported";
 }

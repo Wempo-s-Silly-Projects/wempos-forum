@@ -31,6 +31,7 @@
 // Then dependencies: a module whose dependency resolves off is off too.
 // Defaults equal today's behaviour on wempos-forum.com; every NEW
 // (Discourse-parity) module ships with default "off".
+import { boundForumDb, type ForumDb } from "./forum-db.ts";
 import { CAPTCHA_MODES } from "../../constants.ts";
 import { HttpError } from "./http.ts";
 import { captchaMode } from "./captcha.ts";
@@ -47,7 +48,7 @@ export const MODULE_REASONS = Object.freeze({
 // MODULE_<ID> kill switches by name (envHardOff). Structural, so Env, a
 // feature's own narrower env and test envs all fit.
 export type ModuleEnv = {
-  readonly FORUM_DB?: D1Database | undefined;
+  readonly FORUM_DB?: ForumDb | undefined;
   readonly SEARCH_DB?: unknown;
   readonly AI?: { readonly run?: unknown } | undefined;
   readonly CAPTCHA?: unknown;
@@ -682,9 +683,10 @@ export function resolveModules(
 // behaviour.
 export async function readModuleRows(env: ModuleEnv | null | undefined): Promise<Map<string, boolean>> {
   const rows = new Map<string, boolean>();
-  if (!env?.FORUM_DB) return rows;
+  const db = boundForumDb(env);
+  if (!db) return rows;
   try {
-    const { results } = await env.FORUM_DB.prepare("SELECT id, enabled FROM instance_modules")
+    const { results } = await db.prepare("SELECT id, enabled FROM instance_modules")
       .all<{ id: string; enabled: number }>();
     for (const row of results || []) {
       if (BY_ID.has(row.id)) rows.set(row.id, Number(row.enabled) === 1);

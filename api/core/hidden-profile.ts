@@ -37,6 +37,7 @@
 //     stylesheet all check the gate, and the cakeday chip on posts drops.
 // Presence is separate, as in Discourse since 2024 (PR 29632): Who's Online
 // has its own invisible switch, and default_hide_presence sets its default.
+import { forumDb } from "./forum-db.ts";
 import { requireSignedInRead, requireUser } from "./auth.ts";
 import { HttpError, json, rateLimit, readJson } from "./http.ts";
 import { nowSeconds } from "./crypto.ts";
@@ -63,13 +64,13 @@ export function hiddenProfileSql(userIdSql: string): string {
 // themselves always see it.
 export async function profileHiddenFrom(env: Pick<Env, "FORUM_DB">, viewer: ProfileViewer, userId: unknown): Promise<boolean> {
   if (isStaff(viewer) || (viewer && Number(viewer.id) === Number(userId))) return false;
-  const row = await env.FORUM_DB.prepare("SELECT " + hiddenProfileSql("?") + " AS hidden")
+  const row = await forumDb(env).prepare("SELECT " + hiddenProfileSql("?") + " AS hidden")
     .bind(String(Number(userId))).first();
   return Number(row?.hidden) === 1;
 }
 
 async function readChoice(env: Pick<Env, "FORUM_DB">, userId: number): Promise<boolean> {
-  const row = await env.FORUM_DB.prepare("SELECT 1 AS hidden FROM site_settings WHERE key = ? LIMIT 1")
+  const row = await forumDb(env).prepare("SELECT 1 AS hidden FROM site_settings WHERE key = ? LIMIT 1")
     .bind(HIDE_PROFILE_PREFIX + userId).first();
   return Boolean(row);
 }
@@ -85,7 +86,7 @@ export async function applyDefaultHideProfile(
 ): Promise<boolean> {
   try {
     if (!(await getSetting(env, "default_hide_profile", request))) return false;
-    await env.FORUM_DB.prepare("INSERT OR IGNORE INTO site_settings (key, value, updated_at) VALUES (?, ?, ?)")
+    await forumDb(env).prepare("INSERT OR IGNORE INTO site_settings (key, value, updated_at) VALUES (?, ?, ?)")
       .bind(HIDE_PROFILE_PREFIX + Number(userId), String(nowSeconds()), nowSeconds()).run();
     return true;
   } catch {
@@ -107,12 +108,12 @@ export async function handleHideProfileRoutes(
   if (typeof body.hidden !== "boolean") throw new HttpError(400, "send hidden as true or false.");
   if (body.hidden && !allowed) throw new HttpError(403, "hiding profiles isn't turned on here.");
   if (body.hidden) {
-    await env.FORUM_DB.prepare(
+    await forumDb(env).prepare(
       "INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?) " +
         "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
     ).bind(HIDE_PROFILE_PREFIX + userId, String(nowSeconds()), nowSeconds()).run();
   } else {
-    await env.FORUM_DB.prepare("DELETE FROM site_settings WHERE key = ?").bind(HIDE_PROFILE_PREFIX + userId).run();
+    await forumDb(env).prepare("DELETE FROM site_settings WHERE key = ?").bind(HIDE_PROFILE_PREFIX + userId).run();
   }
   return json({ allowed, hidden: body.hidden });
 }

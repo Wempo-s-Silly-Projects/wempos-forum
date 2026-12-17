@@ -31,6 +31,7 @@
 // members never see it. Bodies are plain Markdown text that goes into the
 // composer; nothing here is ever rendered as HTML.
 // Off by default (the "discourse-templates" module).
+import { forumDb } from "./core/forum-db.ts";
 import { assertNotBanned, requireSignedInRead, requireStaff, requireUser } from "./core/auth.ts";
 import { hex, nowSeconds } from "./core/crypto.ts";
 import { ERROR_CODES } from "./core/error-codes.ts";
@@ -80,7 +81,7 @@ const decode = (value: unknown): StoredReply | null => {
 const byUse = (a: CannedReply, b: CannedReply): number => (b.uses - a.uses) || a.title.localeCompare(b.title, undefined, { sensitivity: "base" }) || a.id.localeCompare(b.id);
 
 async function listReplies(env: Env): Promise<CannedReply[]> {
-  const { results = [] } = await env.FORUM_DB.prepare(
+  const { results = [] } = await forumDb(env).prepare(
     "SELECT key, value FROM site_settings WHERE substr(key, 1, ?) = ? ORDER BY key LIMIT ?",
   ).bind(CANNED_REPLY_PREFIX.length, CANNED_REPLY_PREFIX, MAX_CANNED_REPLIES).all<ReplyRow>();
   return results
@@ -138,7 +139,7 @@ async function createReply(request: Request, env: Env): Promise<Response> {
   const now = nowSeconds();
   const id = hex(crypto.getRandomValues(new Uint8Array(6)));
   const data = { ...fields, uses: 0, createdAt: now, updatedAt: now };
-  const result = await env.FORUM_DB.prepare(
+  const result = await forumDb(env).prepare(
     "INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?)",
   ).bind(CANNED_REPLY_PREFIX + id, JSON.stringify(data), now).run();
   requireMutationApplied(result);
@@ -155,12 +156,12 @@ async function updateReply(request: Request, env: Env, url: URL): Promise<Respon
   await staffWrite(request, env);
   const id = idFrom(url);
   const fields = readReply(await readJson(request));
-  const row = await env.FORUM_DB.prepare("SELECT value FROM site_settings WHERE key = ? LIMIT 1").bind(CANNED_REPLY_PREFIX + id).first<{ value: string }>();
+  const row = await forumDb(env).prepare("SELECT value FROM site_settings WHERE key = ? LIMIT 1").bind(CANNED_REPLY_PREFIX + id).first<{ value: string }>();
   const old = row ? decode(row.value) : null;
   if (!old) throw new HttpError(404, "that reply is gone.");
   const now = nowSeconds();
   const data = { ...old, ...fields, updatedAt: now };
-  const result = await env.FORUM_DB.prepare("UPDATE site_settings SET value = ?, updated_at = ? WHERE key = ?")
+  const result = await forumDb(env).prepare("UPDATE site_settings SET value = ?, updated_at = ? WHERE key = ?")
     .bind(JSON.stringify(data), now, CANNED_REPLY_PREFIX + id).run();
   requireMutationApplied(result);
   return json({ ok: true, reply: staffShape({ id, ...data, uses: Math.max(0, Number(data.uses) || 0) }) });
@@ -168,7 +169,7 @@ async function updateReply(request: Request, env: Env, url: URL): Promise<Respon
 
 async function deleteReply(request: Request, env: Env, url: URL): Promise<Response> {
   await staffWrite(request, env);
-  await env.FORUM_DB.prepare("DELETE FROM site_settings WHERE key = ?").bind(CANNED_REPLY_PREFIX + idFrom(url)).run();
+  await forumDb(env).prepare("DELETE FROM site_settings WHERE key = ?").bind(CANNED_REPLY_PREFIX + idFrom(url)).run();
   return json({ ok: true });
 }
 
@@ -180,7 +181,7 @@ async function useReply(request: Request, env: Env, id: string): Promise<Respons
   await assertNotBanned(env, user.id);
   await requireAllowed(request, env, session);
   await rateLimit(request, env, "write", "canned-replies-use:" + user.id);
-  const result = await env.FORUM_DB.prepare(
+  const result = await forumDb(env).prepare(
     "UPDATE site_settings SET value = json_set(value, '$.uses', COALESCE(json_extract(value, '$.uses'), 0) + 1) " +
     "WHERE key = ? AND json_valid(value)",
   ).bind(CANNED_REPLY_PREFIX + id).run();

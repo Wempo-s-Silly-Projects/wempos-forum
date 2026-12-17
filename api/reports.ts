@@ -24,6 +24,7 @@
 // spec's seam), and the two review-desk post actions ruled into this module
 // (thread pin/unpin and the hidden-posts desk page — see the plan's
 // rulings). All bodies moved verbatim from their sources.
+import { forumDb, type ForumDb } from "./core/forum-db.ts";
 import { clearPinRows } from "./core/pin-options.ts";
 import { applyWordFilter } from "./filter.ts";
 import { filterWords } from "./filterstore.ts";
@@ -38,7 +39,7 @@ import { syncSearchPosts } from "./search-index.ts";
 import { autoHideFlaggedPost, releaseFlagHoldStatements } from "./flag-auto-hide.ts";
 
 async function handleReportCreateRoute(request: Request, env: Env, url: URL, path: string, method: string) {
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   const reportMatch = path.match(/^\/api\/posts\/([0-9]+)\/reports$/);
   if (reportMatch && method === "POST") {
     const session = await requireUser(request, env);
@@ -85,7 +86,7 @@ async function handleReportCreateRoute(request: Request, env: Env, url: URL, pat
 }
 
 async function handleReportQueueRoute(request: Request, env: Env, url: URL, path: string, method: string) {
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   if (path === "/api/admin/reports" && method === "GET") {
     await requireStaff(request, env, false);
     const claiming = await getSetting(env, "reviewable_claiming", request);
@@ -134,7 +135,7 @@ async function handleReportQueueRoute(request: Request, env: Env, url: URL, path
   return null;
 }
 
-async function hidePostForOpenReport(db: D1Database, reportId: number, modId: number, now: number) {
+async function hidePostForOpenReport(db: ForumDb, reportId: number, modId: number, now: number) {
   const results = await db.batch([
     db.prepare(
       "UPDATE posts SET visibility = 'hidden' WHERE id = (" +
@@ -158,7 +159,7 @@ async function hidePostForOpenReport(db: D1Database, reportId: number, modId: nu
   }
 }
 
-async function dismissOpenReport(db: D1Database, reportId: number, modId: number, now: number) {
+async function dismissOpenReport(db: ForumDb, reportId: number, modId: number, now: number) {
   const [result] = await db.batch([
     db.prepare(
       "UPDATE reports SET status = 'dismissed', resolved_at = ?, resolved_by = ? " +
@@ -187,7 +188,7 @@ async function handleReportResolveRoute(request: Request, env: Env, url: URL, pa
   if (body.action !== "dismiss" && body.action !== "hide_post") {
     throw new HttpError(400, "pick dismiss or hide post.");
   }
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   const report = await db.prepare(
     "SELECT r.id, r.post_id, r.reporter_id, p.author_id FROM reports r JOIN posts p ON p.id = r.post_id " +
       "WHERE r.id = ? AND r.status = 'open' LIMIT 1",
@@ -225,7 +226,7 @@ async function handleReportResolveRoute(request: Request, env: Env, url: URL, pa
 const THREAD_PIN_ROUTE = /^\/api\/admin\/threads\/([0-9]+)\/(pin|unpin)$/;
 
 async function handleThreadPinRoute(request: Request, env: Env, url: URL, path: string, method: string) {
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   const match = path.match(THREAD_PIN_ROUTE);
   if (!match || method !== "POST") return null;
 
@@ -279,7 +280,7 @@ async function handleThreadPinRoute(request: Request, env: Env, url: URL, path: 
 // normal surfaces never carry — a hidden row or ANY row by an actively
 // banned author — bodies included, since mods ARE the only in-app door now.
 async function handleHiddenPostsRoute(request: Request, env: Env, url: URL, path: string, method: string) {
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   if (path !== "/api/admin/hidden" || method !== "GET") return null;
   await requireStaff(request, env, false);
   const result = await db.prepare(
@@ -328,7 +329,7 @@ async function handleHiddenPostsRoute(request: Request, env: Env, url: URL, path
 // (bio/flair/banner/custom CSS) — the moderation desk handles the queue
 // (open first, resolve mirrors the post-reports route).
 async function handleProfileReportRoute(request: Request, env: Env, url: URL, path: string, method: string) {
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   const reportMatch = path.match(/^\/api\/users\/([0-9]+)\/reports$/);
   if (reportMatch && method === "POST") {
     const session = await requireUser(request, env);
@@ -358,7 +359,7 @@ async function handleProfileReportRoute(request: Request, env: Env, url: URL, pa
 }
 
 async function handleProfileReportAdminRoute(request: Request, env: Env, url: URL, path: string, method: string) {
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   if (path === "/api/admin/profile-reports" && method === "GET") {
     await requireStaff(request, env, false);
     const result = await db.prepare(

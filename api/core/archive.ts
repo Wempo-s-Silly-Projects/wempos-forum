@@ -22,6 +22,7 @@
 // out of shared.mjs into its own core leaf — its only consumers are the
 // posts-write and account-deletion batches in api/posts-write.ts and
 // api/profiles.ts.
+import { type ForumDb, type ForumStatement } from "./forum-db.ts";
 import { publicChainSql } from "./visibility.ts";
 
 // Accountability archive (v2.4.1): builds the INSERT..SELECT that copies the
@@ -38,9 +39,9 @@ import { publicChainSql } from "./visibility.ts";
 // thread, and an account wipe deletes the member's ban rows.
 
 export function archivePostRowsStatement(
-  db: D1Database, whereSql: string, binds: readonly unknown[], reason: string, deletedAt: number,
+  db: ForumDb, whereSql: string, binds: readonly unknown[], reason: string, deletedAt: number,
   deletedByUserId: number | string | null = null, deletedByName: string | null = null,
-): D1PreparedStatement {
+): ForumStatement {
   // deleted_at is stored as INTEGER epoch seconds (post_archive.deleted_at)
   // and every caller passes nowSeconds() — a number. A refactor-era guard
   // here demanded a string, which 500s every author deletion before the

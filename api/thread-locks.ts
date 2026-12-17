@@ -31,6 +31,7 @@
 // with 423 Locked — distinct from the 403 a member gets on a staff route, so
 // the client and agents can tell "locked" from "not allowed". No mod-log
 // helper exists, so the row's locked_by and locked_at are the record.
+import { forumDb, type ForumDb } from "./core/forum-db.ts";
 import { assertNotBanned, requireStaff, type SignedInSession } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
@@ -58,7 +59,7 @@ const isStaffRole = (user: { readonly role?: unknown } | null | undefined): bool
 
 // Staff are exempt (no query). Members get 423 before anything is written.
 export async function assertThreadUnlocked(
-  db: D1Database, user: { readonly role?: unknown } | null | undefined, rootId: unknown,
+  db: ForumDb, user: { readonly role?: unknown } | null | undefined, rootId: unknown,
 ): Promise<void> {
   if (isStaffRole(user)) return;
   const hit = await db.prepare(THREAD_LOCK_CHECK_SQL).bind(Number(rootId)).first();
@@ -83,7 +84,7 @@ export function lockReason(value: unknown): string | null {
   return reason;
 }
 
-async function rootThread(db: D1Database, postId: number) {
+async function rootThread(db: ForumDb, postId: number) {
   const thread = await db.prepare("SELECT id, parent_id FROM posts WHERE id = ? LIMIT 1").bind(postId).first();
   if (!thread) throw new HttpError(404, "that post doesn't seem to exist anymore.");
   if (thread.parent_id !== null && thread.parent_id !== undefined) {
@@ -95,7 +96,7 @@ async function rootThread(db: D1Database, postId: number) {
 async function lockThread(request: Request, env: Env, postId: number, session: SignedInSession): Promise<Response> {
   const body = await readJson(request);
   const reason = lockReason(body.reason);
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   await rootThread(db, postId);
   const result = await db.prepare(LOCK_UPSERT_SQL).bind(postId, Number(session.user.id), reason, nowSeconds(), postId).run();
   if (Number(result.meta.changes) !== 1) throw new HttpError(404, "that post doesn't seem to exist anymore.");
@@ -103,13 +104,13 @@ async function lockThread(request: Request, env: Env, postId: number, session: S
 }
 
 async function unlockThread(env: Env, postId: number): Promise<Response> {
-  const removed = await env.FORUM_DB.prepare("DELETE FROM thread_locks WHERE post_id = ?").bind(postId).run();
+  const removed = await forumDb(env).prepare("DELETE FROM thread_locks WHERE post_id = ?").bind(postId).run();
   if (Number(removed.meta.changes) < 1) throw new HttpError(409, "this post isn't locked.");
   return json({ ok: true, locked: false });
 }
 
 async function readLock(env: Env, postId: number): Promise<Response> {
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   await rootThread(db, postId);
   const row = await db.prepare(LOCK_READ_SQL).bind(postId).first();
   if (!row) return json({ locked: false, reason: null, lockedBy: null, lockedAt: null });

@@ -25,6 +25,7 @@
 //        global: boolean })
 //   POST /api/threads/:id/pin-clear          member: unpin it for me
 // Both answer 404 while the "pin-options" module is off (its paths).
+import { forumDb } from "./core/forum-db.ts";
 import { assertNotBanned, requireStaff, requireUser, type SessionUser } from "./core/auth.ts";
 import { ERROR_CODES } from "./core/error-codes.ts";
 import { HttpError, json, rateLimit, readJson, requireMutationApplied } from "./core/http.ts";
@@ -66,7 +67,7 @@ async function pinWithOptions(request: Request, env: Env, postId: number): Promi
   const now = nowSeconds();
   const until = cleanPinUntil(body?.until, now);
   const global = body?.global !== false;
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   const row = await db.prepare("SELECT id, parent_id FROM posts WHERE id = ? LIMIT 1").bind(postId).first();
   if (!row) throw new HttpError(404, ERROR_CODES.thread_not_found);
   if (row.parent_id !== null) throw new HttpError(400, "only a post can be pinned, not a reply.");
@@ -96,7 +97,7 @@ async function clearForMe(request: Request, env: Env, postId: number): Promise<R
   if (row.parent_id !== null || row.pinned_at === null || row.pinned_at === undefined) {
     throw new HttpError(409, "this post isn't pinned.");
   }
-  await clearPinFor(env.FORUM_DB, postId, viewer.id, Number(row.pinned_at), nowSeconds());
+  await clearPinFor(forumDb(env), postId, viewer.id, Number(row.pinned_at), nowSeconds());
   return json({ ok: true, postId, pinned: false });
 }
 
@@ -127,7 +128,7 @@ export function scheduleAutoUnpin(
   const task = (async () => {
     if (!(await isModuleOn(env, PIN_OPTIONS_MODULE, request))) return;
     if (!(await getSetting(env, "automatically_unpin_topics", request))) return;
-    await clearPinFor(env.FORUM_DB, Number(row.id), viewer.id, Number(row.pinned_at), nowSeconds());
+    await clearPinFor(forumDb(env), Number(row.id), viewer.id, Number(row.pinned_at), nowSeconds());
   })().catch((error) => console.error("Auto-unpin failed (the read itself succeeded):", error));
   try {
     ctx?.waitUntil?.(task);

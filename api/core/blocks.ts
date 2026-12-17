@@ -20,7 +20,7 @@
 
 // v4.4 core leaf: member blocks — the both-direction predicate and the SQL
 // fragments list surfaces use to hide blocked members' rows. Pure SQL over
-// env.FORUM_DB, like visibility.mjs.
+// forumDb(env), like visibility.mjs.
 //
 // Enforcement shape (owner's ask: "you can't see the person's posts when you
 // block that person, and they can't interact with your posts / or see your
@@ -37,7 +37,7 @@
 // spelled here deliberately so the forum twin shows its parameters), the
 // staff-read bypass rides staffRoles (the framework's "owner"/"admin"
 // default matches the original's two-role check exactly), and the D1 binding
-// is env.FORUM_DB — this repo's own name, already what makeBlockGate uses.
+// is forumDb(env) — this repo's own name, already what makeBlockGate uses.
 // Every behavior is the original's: pinned by tests/blocks-module.test.ts.
 import { makeBlockGate } from "./db.ts";
 

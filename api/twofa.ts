@@ -30,6 +30,7 @@
 // v5.20.0: the HMAC algorithm is per member (totp_algorithms, migration
 // 0061) — SHA1 by default and for every member without a row, SHA256 only
 // when chosen at setup; every verify below reads it with the secret.
+import { forumDb, type ForumDb } from "./core/forum-db.ts";
 import { requireCsrf, requireUser, assertNetworkNotBanned, createSession } from "./core/auth.ts";
 import { nowSeconds, randomToken, sha256Hex } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
@@ -65,7 +66,7 @@ export function codeAnswer(value: unknown): string {
 // failure is the same boolean false, so a wrong code can never reveal which
 // family a real code would have belonged to.
 export async function verifyCodeAnswer(
-  db: D1Database, userId: unknown, secret: unknown, code: string, algorithm: unknown,
+  db: ForumDb, userId: unknown, secret: unknown, code: string, algorithm: unknown,
 ): Promise<boolean> {
   if (isSixDigitCode(code)) {
     // No usable seed (e.g. a sealed box that will not open) is a wrong code,
@@ -91,7 +92,7 @@ export async function verifyCodeAnswer(
 // conditional upsert claims it — the row moves only to a STRICTLY newer step,
 // so a replayed code (same step) or an older in-window code matches zero rows.
 // Confirm (the pending secret) never claims: the first live-secret use does.
-async function claimTotpStep(db: D1Database, userId: unknown, step: number): Promise<boolean> {
+async function claimTotpStep(db: ForumDb, userId: unknown, step: number): Promise<boolean> {
   const claimed = await db.prepare(
     "INSERT INTO totp_used_steps (user_id, last_step) VALUES (?, ?) " +
       "ON CONFLICT(user_id) DO UPDATE SET last_step = excluded.last_step " +
@@ -129,7 +130,7 @@ function isSixDigitCode(value: unknown): value is string {
 }
 
 async function handleTotpRoutes(request: Request, env: Env, url: URL, path: string, method: string) {
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
 
   // Stage a fresh secret. Re-running setup replaces the staged secret — a
   // stale draft can never be confirmed into 2FA without a fresh code. The
@@ -372,7 +373,7 @@ async function handleTotpRoutes(request: Request, env: Env, url: URL, path: stri
 
 // Minted by the login route (session.mjs) after its password and ban checks:
 // the plaintext token rides the login response, only its SHA-256 is stored.
-export async function issueTotpChallenge(db: D1Database, userId: unknown) {
+export async function issueTotpChallenge(db: ForumDb, userId: unknown) {
   const token = randomToken(24);
   const now = nowSeconds();
   await db.prepare(

@@ -32,6 +32,7 @@
 // is swallowed to a log line: counting can never slow or break a page.
 //
 // There is no counting API — the only route here is the staff-only read.
+import { forumDb, type ForumDb, type ForumStatement, type ForumResult } from "./core/forum-db.ts";
 import { requireStaff } from "./core/auth.ts";
 import { HttpError, json } from "./core/http.ts";
 import { isModuleOn } from "./core/modules.ts";
@@ -98,7 +99,7 @@ export interface PageViewPlan { day: string; route: string; referrer: string }
 export function pageViewPlan(
   request: Request, env: Env, url: URL, response: Response | null | undefined,
 ): PageViewPlan | null {
-  if (!analyticsEnabled(env) || !env.FORUM_DB) return null;
+  if (!analyticsEnabled(env) || !forumDb(env)) return null;
   if (request.method.toUpperCase() !== "GET" || isPrefetch(request)) return null;
   if (optedOut(request) || looksLikeBot(request)) return null;
   if (!response || response.status !== 200) return null;
@@ -110,7 +111,7 @@ export function pageViewPlan(
 
 export async function recordPageView(env: Env, { day, route, referrer }: PageViewPlan): Promise<void> {
   const statements = [
-    env.FORUM_DB.prepare(
+    forumDb(env).prepare(
       "INSERT INTO page_view_counts (day, route, views) VALUES (?, ?, 1) " +
       "ON CONFLICT(day, route) DO UPDATE SET views = views + 1",
     ).bind(day, route),
@@ -118,14 +119,14 @@ export async function recordPageView(env: Env, { day, route, referrer }: PageVie
   if (referrer) {
     // A host already counted today keeps counting; a new host is added only
     // while the day holds fewer than REFERRER_HOST_CAP distinct hosts.
-    statements.push(env.FORUM_DB.prepare(
+    statements.push(forumDb(env).prepare(
       "INSERT INTO referrer_counts (day, referrer_host, views) SELECT ?, ?, 1 " +
       "WHERE EXISTS (SELECT 1 FROM referrer_counts WHERE day = ? AND referrer_host = ?) " +
       "OR (SELECT COUNT(*) FROM referrer_counts WHERE day = ?) < ? " +
       "ON CONFLICT(day, referrer_host) DO UPDATE SET views = views + 1",
     ).bind(day, referrer, day, referrer, day, REFERRER_HOST_CAP));
   }
-  await env.FORUM_DB.batch(statements);
+  await forumDb(env).batch(statements);
 }
 
 // Never throws and never delays the response: the write goes to waitUntil,
@@ -158,7 +159,7 @@ function windowDays(url: URL): number {
 }
 
 // Retention: one bounded batch per read keeps every DELETE small.
-function retentionStatements(db: D1Database, cutoff: string): D1PreparedStatement[] {
+function retentionStatements(db: ForumDb, cutoff: string): ForumStatement[] {
   return [
     db.prepare(
       "DELETE FROM page_view_counts WHERE rowid IN " +
@@ -174,7 +175,7 @@ function retentionStatements(db: D1Database, cutoff: string): D1PreparedStatemen
 async function readAnalytics(request: Request, env: Env, url: URL) {
   await requireStaff(request, env, false);
   const days = windowDays(url);
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   await db.batch(retentionStatements(db, utcDay(RETENTION_DAYS)));
   const since = utcDay(days - 1);
   const [totals, routes, referrers] = await Promise.all([
@@ -191,7 +192,7 @@ async function readAnalytics(request: Request, env: Env, url: URL) {
       "GROUP BY referrer_host ORDER BY views DESC, referrer_host LIMIT ?",
     ).bind(since, TOP_LIMIT).all(),
   ]);
-  const rows = (result: D1Result<Record<string, unknown>> | null | undefined) => (result && result.results) || [];
+  const rows = (result: ForumResult<Record<string, unknown>> | null | undefined) => (result && result.results) || [];
   return json({
     days,
     enabled: analyticsEnabled(env),

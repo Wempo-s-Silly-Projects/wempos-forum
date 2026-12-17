@@ -31,6 +31,7 @@
 // unbanned ancestors). Bans, unbans and cascades are not mirrored: the read
 // path re-checks the visibility law in FORUM_DB for every candidate, and the
 // owner's rebuild prunes ids that no longer exist.
+import { forumDb, type ForumDb, type ForumStatement } from "./core/forum-db.ts";
 import { SEARCH_FTS_INSERT_CHUNK, SEARCH_SYNC_MAX_IDS } from "../constants.ts";
 import { isModuleOn } from "./core/modules.ts";
 import { maskSpoilers } from "./core/spoilers.ts";
@@ -61,9 +62,9 @@ export const INDEX_INSERT_JSON_SQL =
 
 // Insert statements for [{ id, body }] rows, spoilers masked, chunked.
 export function indexInsertStatements(
-  searchDb: D1Database, rows: readonly Record<string, unknown>[],
-): D1PreparedStatement[] {
-  const statements: D1PreparedStatement[] = [];
+  searchDb: ForumDb, rows: readonly Record<string, unknown>[],
+): ForumStatement[] {
+  const statements: ForumStatement[] = [];
   for (let at = 0; at < rows.length; at += SEARCH_FTS_INSERT_CHUNK) {
     const pairs = rows.slice(at, at + SEARCH_FTS_INSERT_CHUNK)
       .map((row) => [Number(row.id), maskSpoilers(String(row.body ?? ""))]);
@@ -77,9 +78,9 @@ const cleanIds = (ids: readonly unknown[] | null | undefined): number[] => [...n
   .slice(0, SEARCH_SYNC_MAX_IDS);
 
 async function reconcile(env: Env, request: Request | null, ids: readonly number[]): Promise<void> {
-  const searchDb = env.SEARCH_DB;
+  const searchDb: ForumDb | undefined = env.SEARCH_DB;
   if (!searchDb || !(await isModuleOn(env, "search", request))) return;
-  const visible = (await env.FORUM_DB.prepare(INDEXABLE_BY_IDS_SQL).bind(JSON.stringify(ids))
+  const visible = (await forumDb(env).prepare(INDEXABLE_BY_IDS_SQL).bind(JSON.stringify(ids))
     .all<Record<string, unknown>>()).results || [];
   const statements = ids.map((id) => searchDb.prepare(INDEX_DELETE_SQL).bind(id));
   await searchDb.batch([...statements, ...indexInsertStatements(searchDb, visible)]);

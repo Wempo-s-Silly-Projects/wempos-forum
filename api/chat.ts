@@ -27,6 +27,7 @@
 // word-filtered at intake, ban-hidden at read time, block-pair gated both
 // directions, and the unread counters are the canonical thread row's own —
 // a send bumps the OTHER side, a read zeroes the viewer's own.
+import { forumDb, type ForumDb } from "./core/forum-db.ts";
 import { assertCanPublish, assertNoUnackedWarning, assertNotBanned, readSession, requireSignedInRead, requireStaff, requireUser } from "./core/auth.ts";
 import { blockPairExists, viewerBlockFilterSql } from "./core/blocks.ts";
 import { ACTIVE_BAN_SQL } from "./core/visibility.ts";
@@ -95,7 +96,7 @@ function publicChatMessage(row: Row) {
 // `limit` when after is null — re-ordered oldest-first for append rendering.
 // Wave 40: a signed-in non-staff viewer never reads a block-paired member's
 // lines (either direction); guests and staff read every unbanned line.
-async function lobbyMessageRows(db: D1Database, after: number | null, limit: number, viewer: Viewer = null): Promise<Row[]> {
+async function lobbyMessageRows(db: ForumDb, after: number | null, limit: number, viewer: Viewer = null): Promise<Row[]> {
   const blocks = viewerBlockFilterSql(viewer, "c.user_id");
   const blockBinds = blocks ? [viewer?.id, viewer?.id] : [];
   const rows = after === null
@@ -110,7 +111,7 @@ async function lobbyMessageRows(db: D1Database, after: number | null, limit: num
 }
 
 // The visible online count: presence window, invisible excluded, banned excluded.
-async function lobbyOnlineCount(db: D1Database) {
+async function lobbyOnlineCount(db: ForumDb) {
   const onlineRow = await db.prepare(
     "SELECT COUNT(*) AS online FROM presence WHERE invisible = 0 AND last_seen > ? " +
     "AND NOT EXISTS (SELECT 1 FROM bans b WHERE b.user_id = presence.user_id AND b.revoked_at IS NULL " +
@@ -127,20 +128,20 @@ async function insertLobbyMessage(env: Env, user: LobbyAuthor, rawBody: unknown)
     filterWords(env),
   );
   if (!message) throw new HttpError(400, "write a message first!");
-  const result = await env.FORUM_DB.prepare(
+  const result = await forumDb(env).prepare(
     "INSERT INTO chat_messages (user_id, body, created_at) VALUES (?, ?, ?)",
   ).bind(user.id, message, nowSeconds()).run();
-  const row = await env.FORUM_DB.prepare(
+  const row = await forumDb(env).prepare(
     LOBBY_CHAT_SELECT + "WHERE c.id = ? LIMIT 1",
   ).bind(Number(result.meta?.last_row_id)).first();
   try {
-    const mentionStatements = await mentionFanOutStatements(env.FORUM_DB, message, {
+    const mentionStatements = await mentionFanOutStatements(forumDb(env), message, {
       actorId: user.id, now: nowSeconds(),
       actorUsername: user.username,
       label: chatMentionLabel(String(user.username)),
       kind: "chat_mention",
     });
-    if (mentionStatements.length > 0) await env.FORUM_DB.batch(mentionStatements);
+    if (mentionStatements.length > 0) await forumDb(env).batch(mentionStatements);
   } catch {
     // Mentions never fail the send.
   }
@@ -190,7 +191,7 @@ const DM_VISIBLE_UNREAD_SQL =
   "WHERE r.rn <= (CASE WHEN t.user_a = ? THEN t.unread_a ELSE t.unread_b END) " +
   "GROUP BY r.thread_id";
 
-async function visibleDmUnreadMap(db: D1Database, viewerId: unknown): Promise<Map<number, number>> {
+async function visibleDmUnreadMap(db: ForumDb, viewerId: unknown): Promise<Map<number, number>> {
   const rows = (await db.prepare(DM_VISIBLE_UNREAD_SQL).bind(...Array(6).fill(viewerId)).all()).results || [];
   return new Map(rows.map((row: Row): [number, number] => [Number(row.thread_id), Number(row.unread)]));
 }
@@ -266,18 +267,18 @@ async function handlePresenceWriteRoute(request: Request, env: Env, url: URL, pa
   }
   // Wave 40 F2: an actively-banned member keeps no presence row (every read
   // already hides them); the ping answers without writing.
-  const banned = await env.FORUM_DB.prepare(
+  const banned = await forumDb(env).prepare(
     "SELECT 1 AS banned WHERE " + ACTIVE_BAN_SQL("?"),
   ).bind(session.user.id).first();
   if (banned) return json({ ok: true, invisible: invisible ?? 0 });
   if (invisible !== null) {
-    await env.FORUM_DB.prepare(PRESENCE_UPSERT_SQL)
+    await forumDb(env).prepare(PRESENCE_UPSERT_SQL)
       .bind(session.user.id, nowSeconds(), invisible).run();
     return json({ ok: true, invisible });
   }
-  await env.FORUM_DB.prepare(PRESENCE_KEEP_SQL)
+  await forumDb(env).prepare(PRESENCE_KEEP_SQL)
     .bind(session.user.id, nowSeconds()).run();
-  const row = await env.FORUM_DB.prepare(
+  const row = await forumDb(env).prepare(
     "SELECT invisible FROM presence WHERE user_id = ? LIMIT 1",
   ).bind(session.user.id).first();
   if (!row) throw new Error("the presence row could not be read back");
@@ -295,7 +296,7 @@ async function handlePresenceReadRoute(request: Request, env: Env, url: URL, pat
   const viewer = session && session.user ? session.user : null;
   const blocks = viewerBlockFilterSql(viewer, "p.user_id");
   const now = nowSeconds();
-  const rows = (await env.FORUM_DB.prepare(PRESENCE_SELECT_SQL + blocks.trim() + " " + PRESENCE_ORDER_SQL)
+  const rows = (await forumDb(env).prepare(PRESENCE_SELECT_SQL + blocks.trim() + " " + PRESENCE_ORDER_SQL)
     .bind(now - PRESENCE_WINDOW, ...(blocks ? [viewer?.id, viewer?.id] : [])).all()).results || [];
   return json({
     now,
@@ -310,7 +311,7 @@ async function handlePresenceReadRoute(request: Request, env: Env, url: URL, pat
 // is actively banned or block-paired with the viewer (the other member or an
 // invited assistant) counts zero. The lobby read and the thread list both carry it
 // as dmUnread, so the widget badge never depends on which pages are loaded.
-async function viewerDmUnread(db: D1Database, viewerId: unknown): Promise<number> {
+async function viewerDmUnread(db: ForumDb, viewerId: unknown): Promise<number> {
   let total = 0;
   for (const unread of (await visibleDmUnreadMap(db, viewerId)).values()) total += unread;
   return total + await viewerGroupUnread(db, viewerId);
@@ -331,7 +332,7 @@ async function handleThreadListRoute(request: Request, env: Env, url: URL, path:
     const page = await listViewerGroups(env, viewerId, cursor);
     return json({ groups: page.groups, groupsCursor: page.cursor, threads: [] });
   }
-  const rows = (await env.FORUM_DB.prepare(
+  const rows = (await forumDb(env).prepare(
     "SELECT t.id, t.user_a, t.user_b, t.unread_a, t.unread_b, " +
     "u.username AS other_username, u.role AS other_role, " +
     "(SELECT m.body FROM dm_messages m WHERE m.thread_id = t.id AND " + DM_VISIBLE_MESSAGE_SQL +
@@ -347,9 +348,9 @@ async function handleThreadListRoute(request: Request, env: Env, url: URL, path:
   // v4.7: the viewer's group DMs ride the same response (additive key), so
   // the widget's one probe paints both kinds of conversation.
   const page = await listViewerGroups(env, viewerId);
-  const unreadByThread = await visibleDmUnreadMap(env.FORUM_DB, viewerId);
+  const unreadByThread = await visibleDmUnreadMap(forumDb(env), viewerId);
   return json({
-    dmUnread: await viewerDmUnread(env.FORUM_DB, viewerId),
+    dmUnread: await viewerDmUnread(forumDb(env), viewerId),
     groups: page.groups,
     groupsCursor: page.cursor,
     threads: rows.map((row) => {
@@ -387,32 +388,32 @@ async function handleThreadReadRoute(request: Request, env: Env, url: URL, path:
   const statement = DM_MESSAGES_SELECT_SQL + (older ? DM_OLDER_PAGES_SQL : "") +
     DM_MESSAGES_TAIL_SQL;
   const bound = older
-    ? env.FORUM_DB.prepare(statement).bind(threadId, viewerId, viewerId, after)
-    : env.FORUM_DB.prepare(statement).bind(threadId, viewerId, viewerId);
+    ? forumDb(env).prepare(statement).bind(threadId, viewerId, viewerId, after)
+    : forumDb(env).prepare(statement).bind(threadId, viewerId, viewerId);
   const rows = (await bound.all()).results || [];
   // Wave 40: the other member is actively banned or block-paired, so all
   // their messages (and reactions) are hidden. Unread uses the same visible
   // count as the thread list.
   const otherId = otherMember(row, viewerId).id;
-  const otherHidden = await env.FORUM_DB.prepare(
+  const otherHidden = await forumDb(env).prepare(
     "SELECT 1 AS hidden WHERE " + ACTIVE_BAN_SQL("?") + " OR EXISTS (SELECT 1 FROM blocks bk WHERE " +
     "(bk.blocker_id = ? AND bk.blocked_id = ?) OR (bk.blocked_id = ? AND bk.blocker_id = ?))",
   ).bind(otherId, viewerId, otherId, viewerId, otherId).first();
   // v5.44: the page's reactions in one grouped query (participants only —
   // the participant gate above already refused everyone else).
-  const reactions = await dmReactionsForPage(env.FORUM_DB, {
+  const reactions = await dmReactionsForPage(forumDb(env), {
     threadId, viewerId, messageIds: rows.map((message) => Number(message.id)), otherHidden: Boolean(otherHidden),
   });
   return json({
     id: Number(row.id),
     other: otherMember(row, viewerId),
-    unread: (await visibleDmUnreadMap(env.FORUM_DB, viewerId)).get(threadId) ?? 0,
+    unread: (await visibleDmUnreadMap(forumDb(env), viewerId)).get(threadId) ?? 0,
     messages: rows.map((message) => ({ ...dmMessageShape(message, viewerId), reactions: reactions.get(Number(message.id)) })),
   });
 }
 
 function loadThreadRow(env: Env, threadId: unknown): Promise<Row> {
-  return env.FORUM_DB.prepare(
+  return forumDb(env).prepare(
     "SELECT t.id, t.user_a, t.user_b, t.unread_a, t.unread_b, " +
     "ua.username AS a_username, ua.role AS a_role, " +
     "ub.username AS b_username, ub.role AS b_role " +
@@ -444,11 +445,11 @@ async function handleThreadSendRoute(request: Request, env: Env, url: URL, path:
     throw new HttpError(403, "that conversation isn't available.");
   }
   const message = readDmMessageBody(env, (await readJson(request)).body);
-  const result = await env.FORUM_DB.prepare(
+  const result = await forumDb(env).prepare(
     "INSERT INTO dm_messages (thread_id, user_id, body, created_at) VALUES (?, ?, ?, ?)",
   ).bind(threadId, viewerId, message, nowSeconds()).run();
   const bumpColumn = Number(row.user_a) === Number(viewerId) ? "unread_b" : "unread_a";
-  await env.FORUM_DB.prepare(
+  await forumDb(env).prepare(
     "UPDATE dm_threads SET " + bumpColumn + " = " + bumpColumn +
     " + 1 WHERE id = ?",
   ).bind(threadId).run();
@@ -478,7 +479,7 @@ async function handleThreadReadMarkRoute(request: Request, env: Env, url: URL, p
     throw new HttpError(403, "that conversation isn't available.");
   }
   const column = Number(row.user_a) === Number(viewerId) ? "unread_a" : "unread_b";
-  await env.FORUM_DB.prepare(
+  await forumDb(env).prepare(
     "UPDATE dm_threads SET " + column + " = 0 WHERE id = ?",
   ).bind(threadId).run();
   return json({ ok: true });
@@ -500,7 +501,7 @@ async function handleThreadOpenRoute(request: Request, env: Env, url: URL, path:
   const username = typeof body.username === "string" ? body.username.trim().toLowerCase() : "";
   let target;
   if (username) {
-    target = await env.FORUM_DB.prepare(
+    target = await forumDb(env).prepare(
       "SELECT id, username, role FROM users WHERE username_key = ? LIMIT 1",
     ).bind(username).first();
     if (!target) throw new HttpError(400, "that member doesn't exist.");
@@ -515,7 +516,7 @@ async function handleThreadOpenRoute(request: Request, env: Env, url: URL, path:
     throw new HttpError(400, "you can't message yourself, silly.");
   }
   if (!target) {
-    target = await env.FORUM_DB.prepare(
+    target = await forumDb(env).prepare(
       "SELECT id, username, role FROM users WHERE id = ? LIMIT 1",
     ).bind(targetId).first();
     if (!target) throw new HttpError(400, "that member doesn't exist.");
@@ -525,9 +526,9 @@ async function handleThreadOpenRoute(request: Request, env: Env, url: URL, path:
   }
   const userA = Math.min(viewerId, targetId);
   const userB = Math.max(viewerId, targetId);
-  await env.FORUM_DB.prepare(DM_THREAD_OPEN_SQL)
+  await forumDb(env).prepare(DM_THREAD_OPEN_SQL)
     .bind(userA, userB, nowSeconds()).run();
-  const row = await env.FORUM_DB.prepare(DM_THREAD_FIND_SQL)
+  const row = await forumDb(env).prepare(DM_THREAD_FIND_SQL)
     .bind(userA, userB).first();
   if (!row) throw new Error("the conversation row could not be read back");
   return json({
@@ -544,7 +545,7 @@ async function handleThreadOpenRoute(request: Request, env: Env, url: URL, path:
 // zeros. Verbatim the retired handler's shape.
 async function handleLobbyChatReadRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   if (path !== "/api/chat" || method !== "GET") return null;
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   const afterRaw = url.searchParams.get("after");
   let after = null;
   if (afterRaw !== null && afterRaw !== "") {
@@ -619,7 +620,7 @@ async function handleLobbyChatDeleteRoute(request: Request, env: Env, url: URL, 
   const session = await requireStaff(request, env);
   await assertNotBanned(env, session.user.id);
   await rateLimit(request, env, "write");
-  const deleted = await env.FORUM_DB.prepare("DELETE FROM chat_messages WHERE id = ?")
+  const deleted = await forumDb(env).prepare("DELETE FROM chat_messages WHERE id = ?")
     .bind(Number(match[1])).run();
   if (Number(deleted.meta?.changes) !== 1) throw new HttpError(404, "couldn't find that message.");
   return json({ ok: true });

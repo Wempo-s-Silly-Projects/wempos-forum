@@ -29,6 +29,7 @@
 // The country is guessed from Cloudflare's request.cf.country; the form lets
 // the person correct it, and the country they submit decides which boxes
 // apply. No marketing box: the forum collects no email and sends no ads.
+import { forumDb, type ForumDb } from "./forum-db.ts";
 import { HttpError } from "./http.ts";
 import { nowSeconds } from "./crypto.ts";
 
@@ -90,7 +91,7 @@ export function readSignupConsent(body: unknown, request: CountryRequest): Signu
 }
 
 export async function storeSignupConsent(env: Pick<Env, "FORUM_DB">, userId: number | string, record: SignupConsent): Promise<void> {
-  await env.FORUM_DB.prepare(
+  await forumDb(env).prepare(
     "INSERT INTO signup_consents (user_id, country, detected_country, mode, items, notice_version, created_at) " +
       "VALUES (?, ?, ?, ?, ?, ?, ?)",
   ).bind(
@@ -100,7 +101,7 @@ export async function storeSignupConsent(env: Pick<Env, "FORUM_DB">, userId: num
   ).run();
 }
 
-export async function readSignupConsentRecord(db: D1Database, userId: number | string) {
+export async function readSignupConsentRecord(db: ForumDb, userId: number | string) {
   const row = await db.prepare(
     "SELECT country, detected_country, mode, items, notice_version, created_at FROM signup_consents WHERE user_id = ?",
   ).bind(Number(userId)).first();

@@ -29,6 +29,7 @@
 //        (never an author's staged upload, which publishes on its own path).
 // No audit table exists (0039 removed moderation_actions); reports'
 // resolved_by is the record the existing desk keeps, and it is written here.
+import { forumDb, type ForumDb } from "./core/forum-db.ts";
 import { assertNotBanned, requireStaff } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
@@ -52,7 +53,7 @@ const ACTIVE_BAN_SQL =
 const isPositiveId = (value: unknown): value is number => typeof value === "number" && Number.isSafeInteger(value) && value >= 1;
 const placeholders = (count: number): string => new Array(count).fill("?").join(", ");
 
-async function memberById(db: D1Database, rawId: unknown): Promise<Record<string, unknown>> {
+async function memberById(db: ForumDb, rawId: unknown): Promise<Record<string, unknown>> {
   const id = Number(rawId);
   if (!isPositiveId(id)) throw new HttpError(404, "couldn't find that member.");
   const member = await db.prepare("SELECT id, username, role FROM users WHERE id = ? LIMIT 1").bind(id).first();
@@ -76,7 +77,7 @@ async function handlePeekRoute(request: Request, env: Env, path: string, method:
   const match = path.match(PEEK_ROUTE);
   if (!match || method !== "GET") return null;
   await requireStaff(request, env, false);
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   const member = await memberById(db, match[1]);
   const [posts, summary] = await Promise.all([
     db.prepare(
@@ -111,7 +112,7 @@ function readCount(body: Readonly<Record<string, unknown>> | null | undefined): 
 // hide-recent route and AutoMod (resolverId null); the Restore route below
 // reverses either. Returns how many posts actually went hidden.
 export async function hidePostsBatch(
-  db: D1Database, ids: readonly number[], authorId: unknown, resolverId: number | null,
+  db: ForumDb, ids: readonly number[], authorId: unknown, resolverId: number | null,
 ): Promise<number> {
   const inList = placeholders(ids.length);
   // The visibility guard keeps a concurrent hide from being double-counted.
@@ -139,7 +140,7 @@ async function handleHideRecentRoute(request: Request, env: Env, path: string, m
   const session = await requireStaff(request, env);
   await assertNotBanned(env, session.user.id);
   await rateLimit(request, env, "write", String(session.user.id));
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   const target = await memberById(db, match[1]);
   // Same guard as bans: never the owner, never yourself.
   if (publicRole(String(target.role ?? "")) === "owner" || Number(target.id) === Number(session.user.id)) {
@@ -185,7 +186,7 @@ async function handleRestoreRoute(request: Request, env: Env, path: string, meth
   }
   const reason = typeof body?.reason === "string" ? body.reason.trim().slice(0, 500) : "";
   if (release.length && !reason) throw new HttpError(400, "give a reason for releasing someone else's hold.");
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   const now = nowSeconds();
   const me = Number(session.user.id);
   const statements = [];

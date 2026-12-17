@@ -25,6 +25,7 @@
 // limited. The checks run on new posts, new replies AND edits (an edit could
 // otherwise add the links a fresh post wasn't allowed), on the filtered body.
 // Nothing is read unless the module is on.
+import { forumDb } from "./core/forum-db.ts";
 import { HttpError } from "./core/http.ts";
 import { isModuleOn } from "./core/modules.ts";
 import { getSetting } from "./core/site-settings.ts";
@@ -77,7 +78,7 @@ export async function assertNewUserLimits(env: Env, request: Request | null, use
     throw new HttpError(400, "new members can't mention that many people yet. take a few out and try again.");
   }
   if (post.rootId) {
-    const row = await env.FORUM_DB.prepare(
+    const row = await forumDb(env).prepare(
       "SELECT COUNT(*) AS n FROM posts WHERE author_id = ? AND (parent_id = ? OR parent_id IN (SELECT id FROM posts WHERE parent_id = ?))",
     ).bind(user.id, post.rootId, post.rootId).first<{ n: number }>();
     if (Number(row?.n ?? 0) >= await limitOf(env, "newuser_max_replies_per_topic", request)) {

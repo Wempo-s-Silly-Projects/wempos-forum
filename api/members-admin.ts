@@ -21,6 +21,7 @@
 // v4.0 plan 3, Task 5: the "who manages roles" module — promote/demote
 // (owner-only gate) and the member search that feeds the desk's unban flow.
 // Moved verbatim from api/moderation.ts.
+import { forumDb } from "./core/forum-db.ts";
 import { requireAdmin, requireStaff } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, readJson } from "./core/http.ts";
@@ -49,7 +50,7 @@ async function handleRoleChangeRoute(request: Request, env: Env, url: URL, path:
       (typeof body.reason !== "string" || body.reason.length > 500)) {
     throw new HttpError(400, "type a valid reason.");
   }
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   const target = await db.prepare(
     "SELECT id, role FROM users WHERE id = ? LIMIT 1",
   ).bind(targetId).first();
@@ -87,7 +88,7 @@ async function handleMemberSearchRoute(request: Request, env: Env, url: URL, pat
   const query = String(url.searchParams.get("q") || "").trim().toLowerCase();
   if (!query) return json({ members: [] });
   const pattern = "%" + query.replace(/[\\%_]/g, (character) => "\\" + character) + "%";
-  const result = await env.FORUM_DB.prepare(
+  const result = await forumDb(env).prepare(
     "SELECT u.id, u.username, u.role, " +
       "(SELECT b.reason FROM bans b WHERE b.user_id = u.id AND b.revoked_at IS NULL " +
       "AND (b.expires_at IS NULL OR b.expires_at > ?) ORDER BY b.id DESC LIMIT 1) AS ban_reason, " +

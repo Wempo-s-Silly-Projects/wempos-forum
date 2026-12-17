@@ -32,6 +32,7 @@
 // Entries are "screened_url.<entry>" rows in site_settings holding JSON
 // { action, matches, lastMatchAt, createdAt, recent[] } (like permalinks,
 // no table); recent keeps the last few matches, newest first.
+import { forumDb } from "./core/forum-db.ts";
 import { assertNotBanned, requireStaff } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { ERROR_CODES } from "./core/error-codes.ts";
@@ -116,7 +117,7 @@ const decode = (value: unknown): ScreenedData | null => {
 };
 
 async function listEntries(env: Env) {
-  const { results = [] } = await env.FORUM_DB.prepare(
+  const { results = [] } = await forumDb(env).prepare(
     "SELECT key, value FROM site_settings WHERE substr(key, 1, ?) = ? ORDER BY key LIMIT ?",
   ).bind(SCREENED_URL_PREFIX.length, SCREENED_URL_PREFIX, MAX_SCREENED_URLS).all();
   return results
@@ -157,7 +158,7 @@ async function createEntry(request: Request, env: Env) {
   if (existing.length >= MAX_SCREENED_URLS) throw new HttpError(400, `that's the most screened links (${MAX_SCREENED_URLS}). delete some first.`);
   if (existing.some((entry) => entry.url === url)) throw new HttpError(409, "that link is already on the list.");
   const data = { action, matches: 0, lastMatchAt: null, createdAt: nowSeconds() };
-  const result = await env.FORUM_DB.prepare(
+  const result = await forumDb(env).prepare(
     "INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?)",
   ).bind(SCREENED_URL_PREFIX + url, JSON.stringify(data), data.createdAt).run();
   requireMutationApplied(result);
@@ -168,7 +169,7 @@ async function deleteEntry(request: Request, env: Env, url: URL) {
   await staffWrite(request, env);
   const entry = cleanEntry(url.searchParams.get("url") ?? "");
   if (!entry) throw new HttpError(400, "send the link to delete.");
-  await env.FORUM_DB.prepare("DELETE FROM site_settings WHERE key = ?").bind(SCREENED_URL_PREFIX + entry).run();
+  await forumDb(env).prepare("DELETE FROM site_settings WHERE key = ?").bind(SCREENED_URL_PREFIX + entry).run();
   return json({ ok: true });
 }
 
@@ -198,7 +199,7 @@ export async function screenPost(
     .map((entry) => ({ ...entry, link: links.find((link) => entryMatches(entry.url, link)) }))
     .filter((entry) => entry.link);
   if (!hits.length) return none;
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   const now = nowSeconds();
   const author = await db.prepare(
     "SELECT u.id, u.role FROM posts p JOIN users u ON u.id = p.author_id WHERE p.id = ? LIMIT 1",

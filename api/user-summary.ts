@@ -32,6 +32,7 @@
 // (the forum never shows likers), only counts. Discourse's read time, days
 // visited and "most liked by" are left out: we don't track visits, and
 // likers stay private. Off by default (the "user-summary" module 404s it).
+import { forumDb } from "./core/forum-db.ts";
 import { readSession } from "./core/auth.ts";
 import { blockPairExists } from "./core/blocks.ts";
 import { nowSeconds } from "./core/crypto.ts";
@@ -92,7 +93,7 @@ const toItem = (row: TopRow): SummaryItem => ({
 });
 
 async function topItems(env: Env, userId: number, replies: boolean): Promise<SummaryItem[]> {
-  const { results = [] } = await env.FORUM_DB.prepare(
+  const { results = [] } = await forumDb(env).prepare(
     "SELECT * FROM (SELECT p.id, " + rootIdSql("p") + " AS root_id, p.body, p.board, p.created_at, " + likesOfSql("p") + " AS likes " +
     "FROM posts p WHERE p.author_id = ? AND p.parent_id IS " + (replies ? "NOT NULL" : "NULL") + " AND " + publicFaceSql("p") +
     ") WHERE likes > 0 ORDER BY likes DESC, id DESC LIMIT " + SUMMARY_TOP_LIMIT,
@@ -102,7 +103,7 @@ async function topItems(env: Env, userId: number, replies: boolean): Promise<Sum
 
 // readUserSummary(env, username, viewer) -> the summary, or throws 404.
 export async function readUserSummary(env: Env, username: string, viewer: Viewer): Promise<UserSummary> {
-  const row = await env.FORUM_DB.prepare(
+  const row = await forumDb(env).prepare(
     "SELECT id, username, EXISTS (SELECT 1 FROM bans b WHERE b.user_id = users.id AND b.revoked_at IS NULL " +
     "AND (b.expires_at IS NULL OR b.expires_at > ?)) AS banned FROM users WHERE username_key = ? LIMIT 1",
   ).bind(nowSeconds(), username.toLowerCase()).first<{ id: number; username: string; banned: number }>();
@@ -114,7 +115,7 @@ export async function readUserSummary(env: Env, username: string, viewer: Viewer
   if (viewer && !staff && !self && await blockPairExists(env, viewer.id, id)) return closed;
   if (await profileHiddenFrom(env, viewer, id)) return closed;
   if (Number(row.banned) === 1 && !staff && !self) return closed;
-  const counts = await env.FORUM_DB.prepare(
+  const counts = await forumDb(env).prepare(
     "SELECT " +
     "(SELECT COUNT(*) FROM posts p WHERE p.author_id = ? AND p.parent_id IS NULL AND " + publicFaceSql("p") + ") AS posts, " +
     "(SELECT COUNT(*) FROM posts p WHERE p.author_id = ? AND p.parent_id IS NOT NULL AND " + publicFaceSql("p") + ") AS replies, " +
@@ -123,7 +124,7 @@ export async function readUserSummary(env: Env, username: string, viewer: Viewer
     "(SELECT COUNT(*) FROM reactions r JOIN posts p ON p.id = r.post_id WHERE r.user_id = ? AND r.value = 'like' " +
     "AND p.author_id <> r.user_id AND " + publicFaceSql("p") + ") AS likes_given",
   ).bind(id, id, id, id).first<{ posts: number; replies: number; likes_received: number; likes_given: number }>();
-  const { results: boards = [] } = await env.FORUM_DB.prepare(
+  const { results: boards = [] } = await forumDb(env).prepare(
     "SELECT COALESCE(p.board, 'general') AS board, COUNT(*) AS n FROM posts p WHERE p.author_id = ? AND " + publicFaceSql("p") +
     " GROUP BY COALESCE(p.board, 'general') ORDER BY n DESC, board ASC LIMIT " + SUMMARY_TOP_LIMIT,
   ).bind(id).all<{ board: string; n: number }>();

@@ -26,6 +26,7 @@
 // a hit is refused, never masked into storage. Reads (readStatus) drop expired
 // rows and actively banned members in SQL, with "now" bound at read time — no
 // cron. The profile payload, which already refuses block pairs, carries it.
+import { forumDb } from "./core/forum-db.ts";
 import { assertCanPublish, requireUser } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
@@ -103,7 +104,7 @@ function tzOffsetFrom(value: unknown): number {
 // members are filtered in SQL; a word added to the filter after the save is
 // masked at read.
 export async function readStatus(env: Env, userId: unknown) {
-  const row = await env.FORUM_DB.prepare(
+  const row = await forumDb(env).prepare(
     "SELECT s.text, s.emoji, s.expires_at FROM user_status s WHERE s.user_id = ? " +
     "AND (s.expires_at IS NULL OR s.expires_at > ?) AND NOT " + ACTIVE_BAN_SQL("s.user_id") + " LIMIT 1",
   ).bind(Number(userId), nowSeconds()).first();
@@ -140,7 +141,7 @@ export async function handleStatusRoutes(
   const userId = Number(session.user.id);
   await assertCanPublish(env, userId);
   await rateLimit(request, env, "write", String(userId));
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   if (method === "DELETE") {
     await db.prepare("DELETE FROM user_status WHERE user_id = ?").bind(userId).run();
     return json({ ok: true });

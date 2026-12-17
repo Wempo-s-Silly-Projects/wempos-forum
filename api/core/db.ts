@@ -18,6 +18,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
+import { forumDb } from "./forum-db.ts";
+
 // Project Designer — experience/db
 // The guarded-SQL vocabulary, extracted from wempos-forum's api/core/
 // (cursors.mjs, blocks.mjs — GC carries gc_-prefixed twins). The house
@@ -120,7 +122,7 @@ export function makeBlockGate({
   staffRoles = ["owner", "admin"],
 }: BlockGateOptions = {}) {
   async function blockPairExists(env: Pick<Env, "FORUM_DB">, viewerId: unknown, otherId: unknown): Promise<boolean> {
-    const row = await env.FORUM_DB.prepare(
+    const row = await forumDb(env).prepare(
       `SELECT 1 FROM ${table} WHERE (${blockerColumn} = ?1 AND ${blockedColumn} = ?2) ` +
       `OR (${blockerColumn} = ?2 AND ${blockedColumn} = ?1) LIMIT 1`,
     ).bind(Number(viewerId), Number(otherId)).first();
@@ -139,7 +141,7 @@ export function makeBlockGate({
   // The full both-direction block list for one member (GET /api/me/blocks).
   async function blockedIdList(env: Pick<Env, "FORUM_DB">, viewerId: unknown): Promise<number[]> {
     const id = Number(viewerId);
-    const result = await env.FORUM_DB.prepare(
+    const result = await forumDb(env).prepare(
       `SELECT ${blockedColumn} AS id FROM ${table} WHERE ${blockerColumn} = ?1 ` +
       `UNION SELECT ${blockerColumn} AS id FROM ${table} WHERE ${blockedColumn} = ?1`,
     ).bind(id).all();

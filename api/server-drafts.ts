@@ -32,6 +32,7 @@
 // GHSA-7wpp-4pqg-gvp8 (unlimited drafts with very long keys): the key is a
 // short fixed shape, the body is capped at the composer's own limit, and each
 // save prunes old rows and evicts past max_drafts_per_user in the same batch.
+import { forumDb, type ForumDb, type ForumStatement } from "./core/forum-db.ts";
 import { assertNotBanned, requireSignedInRead, requireUser } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { ERROR_CODES } from "./core/error-codes.ts";
@@ -73,14 +74,14 @@ async function readDraft(request: Request, env: Env, key: string): Promise<Respo
   const session = await requireSignedInRead(request, env);
   await rateLimit(request, env, "read");
   const { maxAge } = await draftLimits(env, request);
-  const row = await env.FORUM_DB.prepare(
+  const row = await forumDb(env).prepare(
     "SELECT body, updated_at FROM user_drafts WHERE user_id = ? AND draft_key = ? AND updated_at >= ?",
   ).bind(session.user.id, key, nowSeconds() - maxAge).first<{ body: string; updated_at: number }>();
   const draft = row ? { body: row.body, savedAt: Number(row.updated_at) * 1000 } : null;
   return json({ draft }, 200, NO_STORE);
 }
 
-function deleteStatement(db: D1Database, userId: number, key: string): D1PreparedStatement {
+function deleteStatement(db: ForumDb, userId: number, key: string): ForumStatement {
   return db.prepare("DELETE FROM user_drafts WHERE user_id = ? AND draft_key = ?").bind(userId, key);
 }
 
@@ -91,7 +92,7 @@ async function saveDraft(request: Request, env: Env, key: string): Promise<Respo
   await rateLimit(request, env, "write", "drafts:" + userId);
   const raw = (await readJson(request)).body;
   if (typeof raw !== "string") throw new HttpError(400, "send the draft text.");
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   if (!raw.trim()) {
     await deleteStatement(db, userId, key).run();
     return json({ savedAt: null }, 200, NO_STORE);
@@ -117,7 +118,7 @@ async function saveDraft(request: Request, env: Env, key: string): Promise<Respo
 async function clearDraft(request: Request, env: Env, key: string): Promise<Response> {
   const session = await requireUser(request, env);
   await rateLimit(request, env, "write", "drafts:" + session.user.id);
-  await deleteStatement(env.FORUM_DB, Number(session.user.id), key).run();
+  await deleteStatement(forumDb(env), Number(session.user.id), key).run();
   return json({ ok: true }, 200, NO_STORE);
 }
 

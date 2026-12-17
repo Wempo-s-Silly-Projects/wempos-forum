@@ -31,6 +31,7 @@
 // no banned authors, block pairs hidden from a signed-in non-staff viewer).
 // Guests share an edge-cached copy per period and page. Off by default (the
 // "top-lists" module 404s the API and the /top page).
+import { forumDb } from "./core/forum-db.ts";
 import { readSession } from "./core/auth.ts";
 import { viewerBlockFilterSql } from "./core/blocks.ts";
 import { edgeCachedJson, EDGE_TEXT_TTL_SECONDS } from "./core/edge-cache.ts";
@@ -71,7 +72,7 @@ export async function runTopLists(env: Env, period: TopPeriod, page: number, vie
   const since = WINDOW_SECONDS[period] ? nowSeconds - WINDOW_SECONDS[period] : 0;
   const blocks = viewerBlockFilterSql(viewer, "p.author_id");
   const blockBinds = blocks && viewer ? [viewer.id, viewer.id] : [];
-  const { results = [] } = await env.FORUM_DB.prepare(
+  const { results = [] } = await forumDb(env).prepare(
     "SELECT * FROM (SELECT c.id, c.board, c.username, c.body, c.created_at, " + likesOfSql("c") + " AS likes, " +
     "(SELECT COUNT(*) FROM posts r WHERE r.parent_id = c.id) AS replies FROM (" +
     "SELECT p.id, p.board, p.author_id, u.username, p.body, p.created_at FROM posts p JOIN users u ON u.id = p.author_id " +

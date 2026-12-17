@@ -21,6 +21,7 @@
 // Anonymous browser exception reporting. The browser sends a bounded message
 // and stack so this Worker can fingerprint it, but only a daily aggregate is
 // retained: route name, error category, one-way fingerprint and count.
+import { forumDb } from "./core/forum-db.ts";
 import { assertSameOrigin, requireStaff } from "./core/auth.ts";
 import { json, rateLimit, readLimitedBody } from "./core/http.ts";
 import { utcDay } from "./analytics.ts";
@@ -92,7 +93,7 @@ async function receiveClientError(request: Request, env: Env) {
     if (!error) return noContent();
     const hash = await fingerprint(error.message, error.stack);
     const day = utcDay();
-    const db = env.FORUM_DB;
+    const db = forumDb(env);
     await db.batch([
       db.prepare(
         "DELETE FROM client_errors_daily WHERE rowid IN " +
@@ -118,7 +119,7 @@ async function receiveClientError(request: Request, env: Env) {
 export async function pruneClientErrors(env: Env) {
   if (!env?.FORUM_DB) return;
   while (true) {
-    const result = await env.FORUM_DB.prepare(
+    const result = await forumDb(env).prepare(
       "DELETE FROM client_errors_daily WHERE rowid IN " +
       "(SELECT rowid FROM client_errors_daily WHERE day < ? LIMIT ?)",
     ).bind(utcDay(RETENTION_DAYS - 1), RETENTION_DELETE_LIMIT).run();
@@ -129,7 +130,7 @@ export async function pruneClientErrors(env: Env) {
 async function readClientErrors(request: Request, env: Env) {
   await requireStaff(request, env, false);
   await rateLimit(request, env, "read");
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   const since = utcDay(6);
   const result = await db.prepare(
     "SELECT day, route, kind, SUM(count) AS count, COUNT(*) AS fingerprints " +

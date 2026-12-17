@@ -29,6 +29,7 @@
 // row is cleared on the next read; the restore paths call
 // clearSolvedForReply, so a hidden answer that comes back stays unmarked.
 // Solved never locks anything. Off by default (the "discourse-solved" module).
+import { forumDb, type ForumDb, type ForumStatement } from "./core/forum-db.ts";
 import { assertNotBanned, readSession, requireUser } from "./core/auth.ts";
 import { blockPairExists } from "./core/blocks.ts";
 import { nowSeconds } from "./core/crypto.ts";
@@ -97,27 +98,27 @@ async function readViewer(request: Request, env: Env): Promise<Viewer> {
 
 // The live answer for a post, clearing a row whose answer no longer counts.
 async function liveAnswer(env: Env, postId: number): Promise<StoredAnswer | null> {
-  const row = await env.FORUM_DB.prepare(
+  const row = await forumDb(env).prepare(
     "SELECT s.value, " + ANSWER_ALIVE_SQL("s", "?") + " AS alive FROM site_settings s WHERE s.key = ? LIMIT 1",
   ).bind(postId, solvedKey(postId)).first<{ value: string; alive: number }>();
   if (!row) return null;
   const answer = decodeAnswer(row.value);
   if (answer && Number(row.alive) === 1) return answer;
-  await env.FORUM_DB.prepare("DELETE FROM site_settings WHERE key = ? AND value = ?").bind(solvedKey(postId), row.value).run();
+  await forumDb(env).prepare("DELETE FROM site_settings WHERE key = ? AND value = ?").bind(solvedKey(postId), row.value).run();
   return null;
 }
 
 async function readOne(request: Request, env: Env, url: URL): Promise<Response> {
   const postId = positiveId(url.searchParams.get("post"), "send the post's id.");
   const viewer = await readViewer(request, env);
-  const row = await env.FORUM_DB.prepare(POST_SQL).bind(postId).first<PostRow>();
+  const row = await forumDb(env).prepare(POST_SQL).bind(postId).first<PostRow>();
   if (!row || !(await canViewPost(env, row, viewer)) || !(await solvedAllowedOn(env, row))) {
     return json({ eligible: false, canMark: false, answerId: null }, 200, NO_STORE);
   }
   const answer = await liveAnswer(env, postId);
   let answerId: number | null = null;
   if (answer) {
-    const reply = await env.FORUM_DB.prepare(POST_SQL).bind(answer.answer).first<PostRow>();
+    const reply = await forumDb(env).prepare(POST_SQL).bind(answer.answer).first<PostRow>();
     if (await canViewPost(env, reply, viewer)) answerId = answer.answer;
   }
   // A solved post whose answer this viewer can't see still reads as solved.
@@ -129,7 +130,7 @@ async function readMany(env: Env, raw: string): Promise<Response> {
   const ids = [...new Set(raw.split(",").map((part) => positiveId(part.trim(), "send post ids, separated by commas.")))];
   if (ids.length > MAX_SOLVED_LIST) throw new HttpError(400, "that's too many posts at once.");
   if (!ids.length) return json({ solved: [] }, 200, NO_STORE);
-  const { results = [] } = await env.FORUM_DB.prepare(
+  const { results = [] } = await forumDb(env).prepare(
     "SELECT s.key FROM site_settings s WHERE s.key IN (" + ids.map(() => "?").join(", ") + ") AND " +
     ANSWER_ALIVE_SQL("s", "CAST(substr(s.key, " + (SOLVED_PREFIX.length + 1) + ") AS INTEGER)") +
     " AND EXISTS (SELECT 1 FROM posts rp WHERE rp.id = CAST(substr(s.key, " + (SOLVED_PREFIX.length + 1) + ") AS INTEGER) AND " +
@@ -144,7 +145,7 @@ async function markerFor(request: Request, env: Env, postId: number): Promise<{ 
   const viewer = { id: Number(session.user.id), role: String(session.user.role) };
   await assertNotBanned(env, viewer.id);
   await rateLimit(request, env, "write", "solved:" + viewer.id);
-  const row = await env.FORUM_DB.prepare(POST_SQL).bind(postId).first<PostRow>();
+  const row = await forumDb(env).prepare(POST_SQL).bind(postId).first<PostRow>();
   if (!row || !(await canViewPost(env, row, viewer))) throw new HttpError(404, "that post doesn't seem to exist anymore.");
   if (!(await solvedAllowedOn(env, row))) throw new HttpError(400, "answers can't be marked on this post.");
   if (!canMark(row, viewer)) throw new HttpError(403, "only the post's author or an admin can pick the answer.");
@@ -160,37 +161,37 @@ async function markAnswer(request: Request, env: Env, url: URL): Promise<Respons
   if (row.visibility !== "public") throw new HttpError(400, "answers can't be marked while this post is hidden.");
   const body = (await readJson(request)) as { replyId?: unknown } | null;
   const replyId = positiveId(body?.replyId, "pick a reply to mark as the answer.");
-  const reply = await env.FORUM_DB.prepare(POST_SQL).bind(replyId).first<PostRow>();
+  const reply = await forumDb(env).prepare(POST_SQL).bind(replyId).first<PostRow>();
   if (!reply || reply.parent_id !== postId || reply.visibility !== "public" || !(await canViewPost(env, reply, viewer))) {
     throw new HttpError(400, "only a visible reply to this post can be the answer.");
   }
   const now = nowSeconds();
   const value = JSON.stringify({ answer: replyId, author: Number(reply.author_id), by: viewer.id, at: now });
-  const statements = [env.FORUM_DB.prepare(
+  const statements = [forumDb(env).prepare(
     "INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?) " +
     "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
   ).bind(solvedKey(postId), value, now)];
   const authorId = Number(reply.author_id);
   if (authorId !== viewer.id && !(await blockPairExists(env, authorId, viewer.id))) {
-    statements.push(...fanOutStatements(env.FORUM_DB, [authorId], {
+    statements.push(...fanOutStatements(forumDb(env), [authorId], {
       targetPostId: postId, replyId, now, label: SOLVED_NOTIFICATION_LABEL, kind: "reply",
     }));
   }
-  await env.FORUM_DB.batch(statements);
+  await forumDb(env).batch(statements);
   return json({ ok: true, answerId: replyId });
 }
 
 async function unmarkAnswer(request: Request, env: Env, url: URL): Promise<Response> {
   const postId = positiveId(url.searchParams.get("post"), "send the post's id.");
   await markerFor(request, env, postId);
-  await env.FORUM_DB.prepare("DELETE FROM site_settings WHERE key = ?").bind(solvedKey(postId)).run();
+  await forumDb(env).prepare("DELETE FROM site_settings WHERE key = ?").bind(solvedKey(postId)).run();
   return json({ ok: true, answerId: null });
 }
 
 // Restore paths batch this just BEFORE making a post public again, so an
 // answer that was hidden comes back unmarked. It only fires while the reply
 // is still hidden: releasing a hold on a public answer keeps the mark.
-export function clearSolvedForReply(db: D1Database, replyId: number): D1PreparedStatement {
+export function clearSolvedForReply(db: ForumDb, replyId: number): ForumStatement {
   return db.prepare(
     "DELETE FROM site_settings WHERE substr(key, 1, ?) = ? AND " +
     "CASE WHEN json_valid(value) THEN CAST(json_extract(value, '$.answer') AS INTEGER) END = ? " +

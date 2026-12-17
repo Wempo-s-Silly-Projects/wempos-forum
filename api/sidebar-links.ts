@@ -32,6 +32,7 @@
 //   GET    /api/sidebar-links       -> { community, mine (null signed out), canManageCommunity, max }
 //   POST   /api/sidebar-links       { scope: "community" | "mine", label, href } -> 201 { id }
 //   DELETE /api/sidebar-links/<id>  (your own link, or a community one if you're staff)
+import { forumDb, type ForumDb } from "./core/forum-db.ts";
 import { assertNotBanned, readSession, requireUser } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
@@ -82,7 +83,7 @@ export function parseLinkHref(raw: unknown): string | null {
 export const isLinkScope = (value: unknown): value is LinkScope =>
   typeof value === "string" && (LINK_SCOPES as readonly string[]).includes(value);
 
-async function linksOf(db: D1Database, userId: number | null, cap: number): Promise<SidebarLink[]> {
+async function linksOf(db: ForumDb, userId: number | null, cap: number): Promise<SidebarLink[]> {
   const { results = [] } = await db.prepare(
     "SELECT id, label, href FROM sidebar_links WHERE user_id IS ? ORDER BY position, id LIMIT ?",
   ).bind(userId, cap).all<{ id: number; label: string; href: string }>();
@@ -105,8 +106,8 @@ async function viewerOf(request: Request, env: Env): Promise<{ id: number; role:
 async function readLinks(request: Request, env: Env): Promise<Response> {
   await rateLimit(request, env, "read");
   const viewer = await viewerOf(request, env);
-  const community = await linksOf(env.FORUM_DB, null, MAX_COMMUNITY_LINKS);
-  const mine = viewer ? await linksOf(env.FORUM_DB, viewer.id, MAX_MY_LINKS) : null;
+  const community = await linksOf(forumDb(env), null, MAX_COMMUNITY_LINKS);
+  const mine = viewer ? await linksOf(forumDb(env), viewer.id, MAX_MY_LINKS) : null;
   return json({
     community, mine, canManageCommunity: Boolean(viewer && isAdminOrOwner(viewer.role)),
     max: { community: MAX_COMMUNITY_LINKS, mine: MAX_MY_LINKS },
@@ -138,7 +139,7 @@ async function createLink(request: Request, env: Env): Promise<Response> {
   if (!href) throw new HttpError(400, "the link has to be a forum path like /c/general or an https:// address.");
   const owner = scope === "community" ? null : viewer.id;
   const cap = scope === "community" ? MAX_COMMUNITY_LINKS : MAX_MY_LINKS;
-  const result = await env.FORUM_DB.prepare(CREATE_SQL).bind(owner, label, href, owner, nowSeconds(), owner, cap).run();
+  const result = await forumDb(env).prepare(CREATE_SQL).bind(owner, label, href, owner, nowSeconds(), owner, cap).run();
   if (Number(result?.meta?.changes) !== 1) throw new HttpError(409, `that list is full (${cap} links). remove one first.`);
   return json({ id: Number(result.meta.last_row_id), label, href }, 201, NO_STORE);
 }
@@ -149,7 +150,7 @@ async function deleteLink(request: Request, env: Env, path: string): Promise<Res
   if (!Number.isSafeInteger(id) || id <= 0) throw new HttpError(404, NOT_FOUND);
   // Your own link, or a community link when you're staff. Nobody (staff
   // included) can touch another member's private links.
-  const result = await env.FORUM_DB.prepare(
+  const result = await forumDb(env).prepare(
     "DELETE FROM sidebar_links WHERE id = ? AND (user_id = ? OR (user_id IS NULL AND ? = 1))",
   ).bind(id, viewer.id, isAdminOrOwner(viewer.role) ? 1 : 0).run();
   if (Number(result?.meta?.changes) !== 1) throw new HttpError(404, NOT_FOUND);

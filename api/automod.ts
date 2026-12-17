@@ -33,6 +33,7 @@
 // Every applied action writes automod_actions (actor 'AutoMod' + reason);
 // staff read it at GET /api/admin/automod and reverse hides/bans with the
 // normal Restore and Unban controls.
+import { forumDb, type ForumDb } from "./core/forum-db.ts";
 import { applyWordFilter } from "./filter.ts";
 import { filterWords } from "./filterstore.ts";
 import { openCase, readInfractions } from "./cases.ts";
@@ -79,7 +80,7 @@ type Source = {
   readonly seq?: (row: Row) => number;
   readonly shape: (row: Row) => QueueItem;
 };
-type DbEnv = { readonly FORUM_DB: D1Database };
+type DbEnv = { readonly FORUM_DB: ForumDb };
 // What a review caller hands over; checked before anything trusts it.
 export type AutoModReviewSource = { readonly kind?: unknown; readonly id?: unknown } | null | undefined;
 type AiReview = { readonly decision: string; readonly confidence: number; readonly category: string; readonly reason: string };
@@ -217,7 +218,7 @@ function mergeSources(lists: readonly (readonly Row[])[], limit: number, cursor:
   return { picked, next };
 }
 
-async function attachDmContext(db: D1Database, items: readonly QueueItem[]) {
+async function attachDmContext(db: ForumDb, items: readonly QueueItem[]) {
   const dmItems = items.filter((item) => item.type === "dm");
   const threadIds = [...new Set(dmItems.map((item) => item.threadId))];
   if (!threadIds.length) return items;
@@ -238,7 +239,7 @@ async function attachDmContext(db: D1Database, items: readonly QueueItem[]) {
 
 async function handleQueue(request: Request, env: Env, url: URL) {
   await rateLimit(request, env, "read", "automod");
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   const { limit, cursor } = parseQueueParams(url);
   if (!cursor) {
     const tail = await db.prepare(TAIL_SQL).first();
@@ -288,7 +289,7 @@ function readBanHours(raw: unknown) {
   return { enforced: Math.min(Math.floor(hours), AUTOMOD_MAX_BAN_HOURS), requested: Math.floor(hours) };
 }
 
-function logStatement(db: D1Database, entry: LogEntry) {
+function logStatement(db: ForumDb, entry: LogEntry) {
   return db.prepare(
     "INSERT INTO automod_actions (actor, action, target_type, target_id, target_user_id, reason, ban_id, ban_hours, created_at) " +
       "VALUES ('AutoMod', ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -320,14 +321,14 @@ function automodInfraction(body: Readonly<Record<string, unknown>>, parsed: Pars
 
 const moderatorNoteFor = (env: Env, parsed: ParsedAction) => applyWordFilter(parsed.reason, filterWords(env)).slice(0, 1000);
 
-async function alreadyRemovedByAutoMod(db: D1Database, postId: number) {
+async function alreadyRemovedByAutoMod(db: ForumDb, postId: number) {
   return db.prepare(
     "SELECT 1 FROM mod_infractions i JOIN mod_cases c ON c.id = i.case_id WHERE c.source = 'automod' " +
       "AND c.status <> 'overturned' AND i.content_kind IN ('post', 'reply') AND i.content_id = ? LIMIT 1",
   ).bind(postId).first();
 }
 
-async function runHide(db: D1Database, env: Env, request: Request, target: Row, parsed: ParsedAction, body: Readonly<Record<string, unknown>>): Promise<Outcome> {
+async function runHide(db: ForumDb, env: Env, request: Request, target: Row, parsed: ParsedAction, body: Readonly<Record<string, unknown>>): Promise<Outcome> {
   if (parsed.type !== "post") throw new HttpError(400, "only posts and replies can be hidden.");
   if (await alreadyRemovedByAutoMod(db, parsed.id)) return { already: true };
   const post = await db.prepare("SELECT visibility, staged_at FROM posts WHERE id = ?").bind(parsed.id).first();
@@ -346,7 +347,7 @@ async function runHide(db: D1Database, env: Env, request: Request, target: Row, 
   return { caseId: kase.id };
 }
 
-async function runBan(db: D1Database, env: Env, request: Request, target: Row, parsed: ParsedAction, body: Readonly<Record<string, unknown>>): Promise<Outcome> {
+async function runBan(db: ForumDb, env: Env, request: Request, target: Row, parsed: ParsedAction, body: Readonly<Record<string, unknown>>): Promise<Outcome> {
   const { enforced: banHours, requested } = readBanHours(body.ban_hours);
   const rawSuggested = body.suggested_hours;
   const suggested = typeof rawSuggested === "number" && Number.isInteger(rawSuggested) && rawSuggested > requested
@@ -372,7 +373,7 @@ async function runBan(db: D1Database, env: Env, request: Request, target: Row, p
   return { banHours, caseId: kase.id, pendingReview: longer, ...(longer ? { suggestedHours: suggested } : {}) };
 }
 
-async function runWarn(db: D1Database, env: Env, request: Request, target: Row, parsed: ParsedAction, body: Readonly<Record<string, unknown>>): Promise<Outcome> {
+async function runWarn(db: ForumDb, env: Env, request: Request, target: Row, parsed: ParsedAction, body: Readonly<Record<string, unknown>>): Promise<Outcome> {
   const userId = Number(target.user_id);
   const open = await db.prepare(
     "SELECT 1 FROM mod_cases WHERE user_id = ? AND source = 'automod' AND outcome = 'warning' AND status = 'active' " +
@@ -386,7 +387,7 @@ async function runWarn(db: D1Database, env: Env, request: Request, target: Row, 
   return { caseId: kase.id };
 }
 
-async function runReport(db: D1Database, target: Row, request: ParsedAction): Promise<Outcome> {
+async function runReport(db: ForumDb, target: Row, request: ParsedAction): Promise<Outcome> {
   const result = await db.prepare(
     "INSERT INTO automod_actions (actor, action, target_type, target_id, target_user_id, reason, created_at) " +
       "SELECT 'AutoMod', 'report', ?, ?, ?, ?, ? WHERE NOT EXISTS (" +
@@ -399,7 +400,7 @@ async function handleAction(request: Request, env: Env) {
   await rateLimit(request, env, "write", "automod");
   const body = await readJson(request);
   const parsed = readAction(body);
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   const target = await db.prepare(TARGET_SQL[parsed.type]).bind(parsed.id).first();
   if (!target) throw new HttpError(404, "couldn't find that target.");
   if (isStaffRole(target.role)) throw new HttpError(403, "AutoMod never acts on admins or the owner.");
@@ -415,7 +416,7 @@ async function handleAction(request: Request, env: Env) {
 // still in force and whether the target still has an active ban.
 async function handleAdminLog(request: Request, env: Env) {
   await requireStaff(request, env, false);
-  const rows = (await env.FORUM_DB.prepare(
+  const rows = (await forumDb(env).prepare(
     "SELECT a.id, a.actor, a.action, a.target_type, a.target_id, a.target_user_id, a.reason, a.ban_hours, a.created_at, " +
       "u.username, " +
       "(a.target_type = 'post' AND EXISTS (SELECT 1 FROM posts p WHERE p.id = a.target_id AND p.visibility = 'hidden')) AS still_hidden, " +
@@ -487,14 +488,14 @@ function parseAiReview(result: unknown): AiReview | null {
 
 export async function loadAiReviewTarget(env: DbEnv, kind: unknown, id: unknown): Promise<Row | null> {
   if (kind === "post") {
-    return env.FORUM_DB.prepare(
+    return forumDb(env).prepare(
       "SELECT p.id, p.body, p.author_id, u.username, u.role, " +
       "CASE WHEN " + publicChainSql("p") + " THEN 1 ELSE 0 END AS publicly_visible FROM posts p " +
       "JOIN users u ON u.id = p.author_id WHERE p.id = ? LIMIT 1",
     ).bind(id).first();
   }
   if (kind === "chat") {
-    return env.FORUM_DB.prepare(
+    return forumDb(env).prepare(
       "SELECT c.id, c.body, c.user_id AS author_id, u.username, u.role, " +
       "CASE WHEN " + ACTIVE_BAN_SQL("c.user_id") + " THEN 0 ELSE 1 END AS publicly_visible FROM chat_messages c " +
       "JOIN users u ON u.id = c.user_id WHERE c.id = ? LIMIT 1",
@@ -532,14 +533,14 @@ export async function runWemposClaudeAutoModReview(env: Env, request: Request | 
   const day = Math.floor(nowSeconds() / 86400);
   // Negative source ids reserve a separate idempotency namespace in the
   // existing marker table without colliding with normal tagged replies.
-  const claim = await env.FORUM_DB.prepare(AI_REVIEW_CLAIM_SQL).bind(
+  const claim = await forumDb(env).prepare(AI_REVIEW_CLAIM_SQL).bind(
     kind, -id, authorId, day, day, WEMPOSCLAUDE_AUTOMOD_DAILY_CAP,
   ).run();
   if (Number(claim?.meta?.changes) !== 1) return "capped-or-seen";
   try {
     return await reviewClaimedTarget(env, kind, id, row, authorId);
   } catch (error) {
-    await env.FORUM_DB.prepare(AI_REVIEW_RETRY_SQL).bind(-(id + AI_REVIEW_RETRY_OFFSET), kind, -id).run()
+    await forumDb(env).prepare(AI_REVIEW_RETRY_SQL).bind(-(id + AI_REVIEW_RETRY_OFFSET), kind, -id).run()
       .catch(() => {});
     // Quota hit mid-call: the marker moved to its retry slot above, so the
     // nightly sweep tries once more; report it as resting, not a failure.
@@ -567,7 +568,7 @@ async function reviewClaimedTarget(env: Env, kind: unknown, id: number, row: Row
     filterWords(env),
   ).trim();
   if (!reason) return "empty-reason";
-  const logged = await env.FORUM_DB.prepare(
+  const logged = await forumDb(env).prepare(
     "INSERT INTO automod_actions (actor, action, target_type, target_id, target_user_id, reason, created_at) " +
     "SELECT 'AutoMod', 'report', ?, ?, ?, ?, ? WHERE NOT EXISTS (" +
     "SELECT 1 FROM automod_actions WHERE action = 'report' AND target_type = ? AND target_id = ?)",
@@ -591,7 +592,7 @@ export function scheduleAutoModReviewAfterEdit(env: Env, request: Request | null
   try {
     if (env?.AUTOMOD_ENABLED !== "true" || typeof env.AI?.run !== "function") return null;
     const now = nowSeconds();
-    const task = env.FORUM_DB.prepare(AI_REVIEW_RETIRE_SQL)
+    const task = forumDb(env).prepare(AI_REVIEW_RETIRE_SQL)
       .bind(2 ** 51, -Number(postId), Number(authorId), Math.floor(now / 86400),
         AUTOMOD_EDIT_REVIEWS_PER_AUTHOR_DAY).run()
       .then(() => runWemposClaudeAutoModReview(env, request, { kind: "post", id: postId }))
@@ -634,14 +635,14 @@ export async function runWemposClaudeNightlyAutoMod(env: Env) {
   }
 
   const day = Math.floor(nowSeconds() / 86400);
-  const usage = await env.FORUM_DB.prepare(AI_REVIEW_USAGE_SQL).bind(day).first();
+  const usage = await forumDb(env).prepare(AI_REVIEW_USAGE_SQL).bind(day).first();
   if (Number(usage?.count ?? 0) >= WEMPOSCLAUDE_AUTOMOD_DAILY_CAP) {
     return { attempted: 0, reported: 0, failed: 0, candidates: 0 };
   }
 
   const since = nowSeconds() - AUTOMOD_NIGHTLY_LOOKBACK_SECONDS;
   const [posts, chats] = await Promise.all([
-    env.FORUM_DB.prepare(
+    forumDb(env).prepare(
       "SELECT p.id, p.created_at FROM posts p JOIN users u ON u.id = p.author_id " +
       "WHERE " + publicChainSql("p") + " AND p.created_at >= ? AND " + NOT_STAFF_SQL + " " +
       "AND u.username_key NOT IN (?, ?) " +
@@ -650,7 +651,7 @@ export async function runWemposClaudeNightlyAutoMod(env: Env) {
       "ORDER BY p.created_at ASC, p.id ASC LIMIT ?",
     ).bind(since, WEMPOGPT_USERNAME.toLowerCase(), WEMPOSCLAUDE_USERNAME.toLowerCase(),
       AUTOMOD_NIGHTLY_BATCH_SIZE).all(),
-    env.FORUM_DB.prepare(
+    forumDb(env).prepare(
       "SELECT c.id, c.created_at FROM chat_messages c JOIN users u ON u.id = c.user_id " +
       "WHERE c.created_at >= ? AND NOT " + ACTIVE_BAN_SQL("c.user_id") + " AND " + NOT_STAFF_SQL + " " +
       "AND u.username_key NOT IN (?, ?) " +
@@ -693,7 +694,7 @@ export async function runWemposClaudeNightlyAutoMod(env: Env) {
 // AutoMod is switched on (no collection while it is off).
 export async function recordProfileEdit(env: Env, userId: unknown) {
   if (!automodEnabled(env)) return;
-  await env.FORUM_DB.prepare("INSERT INTO automod_profile_edits (user_id, created_at) VALUES (?, ?)")
+  await forumDb(env).prepare("INSERT INTO automod_profile_edits (user_id, created_at) VALUES (?, ?)")
     .bind(userId, nowSeconds()).run();
 }
 

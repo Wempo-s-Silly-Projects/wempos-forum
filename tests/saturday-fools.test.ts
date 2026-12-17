@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Saturday Fools FRAMEWORK (v5.86): env switch + owner-only off switch, the
 // shell meta, the fun-gate seam, the dated-gag pick on the visitor's local
 // Saturday, midnight auto-off, reduced motion, the close-the-banner-only
@@ -29,9 +28,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import worker from "../worker.ts";
-import { makeEnv } from "./helpers/d1.ts";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedUser } from "./helpers/seed.ts";
-import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
+import { FakeNode, makeFakeDocument, toDom } from "./helpers/fake-dom.ts";
 import { DEFAULT_SATURDAY_FOOLS, SATURDAY_FOOLS_OFF_SETTING } from "../constants.ts";
 import { saturdayFoolsMeta, saturdayFoolsMode } from "../api/saturday-fools.ts";
 import { checkSaturdayFools, saturdayFoolsDue } from "#client/fun-gate.js";
@@ -45,7 +44,8 @@ import { FOOLS_SAVE_FORM, isOwner } from "#client/desk/saturday-fools.js";
 import { FORM_OWNERS } from "#client/route-modules.js";
 
 const ROOT = new URL("../", import.meta.url);
-const read = (path) => readFileSync(new URL(path, ROOT), "utf8");
+const need = <T>(value: T | null | undefined, what: string): T => value ?? assert.fail(what);
+const read = (path: string) => readFileSync(new URL(path, ROOT), "utf8");
 
 // Local-time clocks (the constructor reads the runner's own zone, like a visitor).
 const FRI_2359 = new Date(2026, 10, 27, 23, 59);
@@ -54,7 +54,7 @@ const SAT_2300 = new Date(2026, 10, 28, 23, 0);
 const SUN_0000 = new Date(2026, 10, 29, 0, 0);
 const NEXT_SAT = new Date(2026, 11, 5, 12, 0);
 
-function fakeGag(overrides = {}) {
+function fakeGag(overrides: Record<string, unknown> = {}) {
   const calls = { apply: 0, undo: 0, enhance: 0 };
   const gag = {
     id: "2026-11-28-test", date: "2026-11-28", name: "fools.banner", motion: false,
@@ -66,40 +66,41 @@ function fakeGag(overrides = {}) {
 }
 
 function memoryStorage() {
-  const map = new Map();
-  return { getItem: (k) => map.get(k) ?? null, setItem: (k, v) => map.set(k, String(v)), removeItem: (k) => map.delete(k), map };
+  const map = new Map<string, string>();
+  return { getItem: (k: string) => map.get(k) ?? null, setItem: (k: string, v: unknown) => map.set(k, String(v)), removeItem: (k: string) => map.delete(k), map };
 }
 
-function fakeDoc({ meta = "on" } = {}) {
+function fakeDoc({ meta = "on" }: { meta?: string | null } = {}) {
   const html = new FakeNode("html");
-  const props = {};
-  html.style = { props, setProperty: (k, v) => { props[k] = v; }, removeProperty: (k) => { delete props[k]; } };
+  const props: Record<string, string> = {};
+  Reflect.set(html, "style", { props, setProperty: (k: string, v: string) => { props[k] = v; }, removeProperty: (k: string) => { delete props[k]; } });
   const body = new FakeNode("body");
   html.append(body);
-  const metaNode = meta === null ? null : { getAttribute: (name) => (name === "content" ? meta : null) };
-  return makeFakeDocument({
+  const metaNode = meta === null ? null : { getAttribute: (name: string) => (name === "content" ? meta : null) };
+  const document = makeFakeDocument({
     documentElement: html,
     body,
-    querySelector: (selector) => (selector.includes("saturday-fools") ? metaNode : html.querySelector(selector)),
-    querySelectorAll: (selector) => html.querySelectorAll(selector),
+    querySelector: (selector: string) => (selector.includes("saturday-fools") ? metaNode : html.querySelector(selector)),
+    querySelectorAll: (selector: string) => html.querySelectorAll(selector),
     addEventListener() {},
   });
+  return document as typeof document & { documentElement: FakeNode; body: FakeNode };
 }
 
 function fakeWin() {
-  const timers = [];
-  return { timers, setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; }, clearTimeout: () => {} };
+  const timers: { fn: () => void; ms: number }[] = [];
+  return { timers, setTimeout: (fn: () => void, ms: number) => { timers.push({ fn, ms }); return timers.length; }, clearTimeout: () => {} };
 }
 
-function controller({ gags = [], meta = "on", clock = SAT_0000, reduced = false, storage = memoryStorage() } = {}) {
+function controller({ gags = [], meta = "on", clock = SAT_0000, reduced = false, storage = memoryStorage() }: { gags?: unknown[]; meta?: string | null; clock?: Date; reduced?: boolean; storage?: ReturnType<typeof memoryStorage> } = {}) {
   const doc = fakeDoc({ meta });
   const win = fakeWin();
   let now = clock;
-  const fools = createSaturdayFools({ doc, win, storage, now: () => now, reducedMotion: () => reduced, gags });
-  return { fools, doc, win, storage, setNow: (date) => { now = date; } };
+  const fools = createSaturdayFools({ doc, win, storage, now: () => now, reducedMotion: () => reduced, gags: gags as never });
+  return { fools, doc, win, storage, setNow: (date: Date) => { now = date; } };
 }
 
-const banners = (doc) => doc.body.querySelectorAll(".fools-banner");
+const banners = (doc: { body: FakeNode }) => doc.body.querySelectorAll(".fools-banner");
 
 // ---- per-deployment switch + owner switch (server) ------------------------
 
@@ -113,8 +114,8 @@ test("SATURDAY_FOOLS defaults off; only exactly \"on\" turns it on; production s
   assert.doesNotMatch(read("wrangler.example.toml"), /^SATURDAY_FOOLS = "on"$/m, "self-hosters start with it off");
 });
 
-const shell = async (env) => (await worker.fetch(new Request("https://wempos-forum.com/"), env, {})).text();
-const forceOff = (env, value) => env.__sqlite.prepare(
+const shell = async (env: TestEnv) => (await worker.fetch(new Request("https://wempos-forum.com/"), env, {} as unknown as ExecutionContext)).text();
+const forceOff = (env: TestEnv, value: string) => env.__sqlite.prepare(
   "INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, 0)",
 ).run(SATURDAY_FOOLS_OFF_SETTING, value);
 
@@ -137,13 +138,13 @@ test("a failed switch read counts as forced off (never turns a gag on)", async (
   const quiet = console.error;
   console.error = () => {};
   try {
-    assert.equal(await saturdayFoolsMeta(broken), "");
+    assert.equal(await saturdayFoolsMeta(broken as never), "");
   } finally {
     console.error = quiet;
   }
 });
 
-async function signedIn(env, role) {
+async function signedIn(env: TestEnv, role: string) {
   const id = await seedUser(env.__sqlite, { username: "F" + role + Math.floor(Math.random() * 1e6), role });
   return forgeSession(env.__sqlite, id);
 }
@@ -163,7 +164,7 @@ test("the owner switch is owner-only: owner saves, admins and members get 403", 
   assert.deepEqual(await saved.json(), { saved: true, mode: "on", forcedOff: true, active: false });
   assert.equal(await saturdayFoolsMeta(env), "");
   const back = await call(env, "/api/admin/saturday-fools", { method: "POST", session: owner, body: { forcedOff: false } });
-  assert.equal((await back.json()).active, true);
+  assert.equal(((await back.json()) as { active: boolean }).active, true);
   assert.equal(await saturdayFoolsMeta(env), "on");
   assert.equal((await call(env, "/api/admin/saturday-fools", { method: "POST", session: owner, body: { forcedOff: "yes" } })).status, 400);
   const state = await (await call(env, "/api/admin/saturday-fools", { session: owner })).json();
@@ -208,7 +209,7 @@ test("gagForDate picks the gag dated for today's local Saturday, else nothing", 
 test("ZERO gag modules: the framework does nothing on a Saturday with the meta on", () => {
   const { fools, doc, win } = controller({ gags: [] });
   assert.equal(fools.refresh(), null);
-  fools.enhance(doc.documentElement);
+  fools.enhance(toDom(doc.documentElement));
   assert.equal(banners(doc).length, 0);
   assert.equal(doc.documentElement.className, "");
   assert.equal(win.timers.length, 0);
@@ -222,7 +223,7 @@ test("a dated gag runs on its Saturday with a banner, and not when the meta is o
   assert.equal(banners(live.doc).length, 1);
   live.fools.refresh();
   assert.equal(on.calls.apply, 1, "refresh on the same day does not re-apply");
-  live.fools.enhance(live.doc.documentElement);
+  live.fools.enhance(toDom(live.doc.documentElement));
   assert.equal(on.calls.enhance, 1);
   for (const meta of ["off", "", null]) {
     const off = fakeGag();
@@ -238,10 +239,10 @@ test("auto-off at local midnight: the timer fires, undo runs, the banner goes", 
   const live = controller({ gags: [gag], clock: SAT_2300 });
   live.fools.refresh();
   assert.equal(live.win.timers.length, 1);
-  assert.equal(live.win.timers[0].ms, 60 * 60 * 1000);
+  assert.equal(need(live.win.timers[0], "timer").ms, 60 * 60 * 1000);
   assert.equal(msUntilLocalMidnight(SAT_2300), 60 * 60 * 1000);
   live.setNow(SUN_0000);
-  live.win.timers[0].fn();
+  need(live.win.timers[0], "timer").fn();
   assert.equal(calls.undo, 1);
   assert.equal(live.fools.active(), null);
   assert.equal(banners(live.doc).length, 0);
@@ -256,7 +257,7 @@ test("reduced motion runs the still variant, and skips a moving gag that has non
   const bare = fakeGag({ motion: true });
   const skipped = controller({ gags: [bare.gag], reduced: true });
   skipped.fools.refresh();
-  skipped.fools.enhance(skipped.doc.documentElement);
+  skipped.fools.enhance(toDom(skipped.doc.documentElement));
   assert.equal(bare.calls.apply, 0);
   assert.equal(bare.calls.enhance, 0);
   const calm = fakeGag({ motion: false });
@@ -270,8 +271,8 @@ test("closing the banner hides the banner only (for the day); the gag keeps runn
   const { gag, calls } = fakeGag();
   const live = controller({ gags: [gag], storage });
   live.fools.refresh();
-  const [banner] = banners(live.doc);
-  const close = banner.querySelector("button");
+  const banner = need(Array.from(banners(live.doc))[0], "banner");
+  const close = need(banner.querySelector("button"), "close button");
   assert.equal(close.type, "button", "never a submit button");
   close.dispatch("click");
   assert.equal(banners(live.doc).length, 0);
@@ -299,7 +300,7 @@ test("a throwing gag is isolated: no crash, the page keeps working", () => {
   const boom = fakeGag({ apply: () => { throw new Error("boom"); }, enhance: () => { throw new Error("boom"); } });
   const live = controller({ gags: [boom.gag] });
   assert.doesNotThrow(() => live.fools.refresh());
-  assert.doesNotThrow(() => live.fools.enhance(live.doc.documentElement));
+  assert.doesNotThrow(() => live.fools.enhance(toDom(live.doc.documentElement)));
   assert.doesNotThrow(() => live.fools.stop());
 });
 
@@ -313,7 +314,7 @@ test("the framework never adds listeners to forms or submit buttons", () => {
   form.append(submit);
   live.doc.body.append(form);
   live.fools.refresh();
-  live.fools.enhance(live.doc.documentElement);
+  live.fools.enhance(toDom(live.doc.documentElement));
   assert.deepEqual(form.listeners, {});
   assert.deepEqual(submit.listeners, {});
   assert.doesNotMatch(read("public/js/fun/saturday-fools.js"), /preventDefault|"submit"|requestSubmit/);
@@ -324,12 +325,12 @@ test("the framework never adds listeners to forms or submit buttons", () => {
 test("preserveAccessibleName pins the real label and restore removes only what it set", () => {
   const button = new FakeNode("button");
   button.textContent = " Reply ";
-  assert.equal(preserveAccessibleName(button), true);
+  assert.equal(preserveAccessibleName(toDom(button)), true);
   assert.equal(button.getAttribute("aria-label"), "Reply");
   const labelled = new FakeNode("button");
   labelled.textContent = "Post";
   labelled.setAttribute("aria-label", "Publish post");
-  assert.equal(preserveAccessibleName(labelled), false);
+  assert.equal(preserveAccessibleName(toDom(labelled)), false);
   const root = new FakeNode("div");
   root.append(button, labelled);
   restoreAccessibleNames(root);
@@ -340,7 +341,7 @@ test("preserveAccessibleName pins the real label and restore removes only what i
 
 // ---- the fun-gate seam ---------------------------------------------------------
 
-const metaDoc = (content) => ({ querySelector: (s) => (s.includes("saturday-fools") && content !== null ? { getAttribute: () => content } : null) });
+const metaDoc = (content: string | null) => ({ querySelector: (s: string) => (s.includes("saturday-fools") && content !== null ? { getAttribute: () => content } : null) });
 
 test("fun-gate loads the module only with the meta on AND a local Saturday", async () => {
   assert.equal(saturdayFoolsDue(metaDoc("on"), SAT_0000), true);
@@ -350,12 +351,12 @@ test("fun-gate loads the module only with the meta on AND a local Saturday", asy
   assert.equal(saturdayFoolsDue(metaDoc(null), SAT_0000), false);
   let imports = 0;
   const importer = () => { imports += 1; return Promise.resolve({ startSaturdayFools() {}, enhanceSaturdayFools() {} }); };
-  assert.equal(checkSaturdayFools(metaDoc("off"), SAT_0000, importer), null);
-  assert.equal(checkSaturdayFools(metaDoc("on"), FRI_2359, importer), null);
+  assert.equal(checkSaturdayFools(metaDoc("off"), SAT_0000, importer as never), null);
+  assert.equal(checkSaturdayFools(metaDoc("on"), FRI_2359, importer as never), null);
   assert.equal(imports, 0, "off / not Saturday: nothing is fetched");
-  await checkSaturdayFools(metaDoc("on"), SAT_0000, importer);
+  await checkSaturdayFools(metaDoc("on"), SAT_0000, importer as never);
   assert.equal(imports, 1);
-  assert.equal(checkSaturdayFools(metaDoc("on"), SAT_0000, importer), null, "loaded once");
+  assert.equal(checkSaturdayFools(metaDoc("on"), SAT_0000, importer as never), null, "loaded once");
 });
 
 // ---- the index contract (tolerates zero or many gags) -------------------------
@@ -365,7 +366,7 @@ test("every indexed gag is valid, dated on a Saturday, and strippable by its tag
   const index = read("public/js/fun/saturday-fools/index.js");
   for (const gag of GAGS) {
     assert.ok(isValidGag(gag), gag.id);
-    const [y, m, d] = gag.date.split("-").map(Number);
+    const [y = 0, m = 0, d = 0] = gag.date.split("-").map(Number);
     assert.equal(new Date(y, m - 1, d).getDay(), 6, gag.id + " is dated on a Saturday");
     assert.ok(gag.id.startsWith(gag.date + "-"), gag.id + " starts with its date");
     assert.ok(existsSync(new URL(`public/js/fun/saturday-fools/${gag.id}.js`, ROOT)), gag.id + " module file");

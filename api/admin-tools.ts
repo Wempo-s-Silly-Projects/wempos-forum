@@ -34,6 +34,7 @@
 // profile_reports and dm_reports are separate tables with their own queues.
 // assertSlowModeAllows is the reply-time check shared by the web reply route
 // and the MCP reply tool.
+import { forumDb, type ForumDb } from "./core/forum-db.ts";
 import { assertNotBanned, requireStaff, type SignedInSession } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson, requiredText } from "./core/http.ts";
@@ -76,7 +77,7 @@ export const SLOW_MODE_CHECK_SQL =
 // from elapsed = seconds on.
 type SlowModeUser = { readonly id?: unknown; readonly role?: unknown };
 
-export async function assertSlowModeAllows(db: D1Database, user: SlowModeUser, rootId: unknown): Promise<void> {
+export async function assertSlowModeAllows(db: ForumDb, user: SlowModeUser, rootId: unknown): Promise<void> {
   if (isStaffRole(user)) return;
   const hit = await db.prepare(SLOW_MODE_CHECK_SQL).bind(Number(rootId), Number(user.id), nowSeconds()).first();
   if (hit) throw new HttpError(429, SLOW_MODE_REFUSAL);
@@ -101,7 +102,7 @@ async function setSlowMode(request: Request, env: Env, postId: number, session: 
   if (typeof seconds !== "number" || !Number.isInteger(seconds) || !SLOW_MODE_CHOICES.includes(seconds)) {
     throw new HttpError(400, "pick 30 seconds, 1 minute, 5 minutes or 15 minutes.");
   }
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   const thread = await db.prepare("SELECT id, parent_id FROM posts WHERE id = ? LIMIT 1").bind(postId).first();
   if (!thread) throw new HttpError(404, "that post doesn't seem to exist anymore.");
   if (thread.parent_id !== null && thread.parent_id !== undefined) {
@@ -115,7 +116,7 @@ async function setSlowMode(request: Request, env: Env, postId: number, session: 
 }
 
 async function clearSlowMode(env: Env, postId: number): Promise<Response> {
-  const removed = await env.FORUM_DB.prepare("DELETE FROM thread_slowmode WHERE post_id = ?").bind(postId).run();
+  const removed = await forumDb(env).prepare("DELETE FROM thread_slowmode WHERE post_id = ?").bind(postId).run();
   if (Number(removed.meta?.changes) < 1) throw new HttpError(409, "slow mode isn't on for this post.");
   return json({ ok: true, slowModeSeconds: null });
 }
@@ -132,7 +133,7 @@ async function handleSlowModeRoute(request: Request, env: Env, path: string, met
 // ---------------------------------------------------------------- report claims
 
 async function claimReport(env: Env, reportId: number, staffId: number): Promise<Response> {
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   const inserted = await db.prepare(
     "INSERT INTO report_claims (report_id, staff_id, claimed_at) " +
     "SELECT r.id, ?, ? FROM reports r WHERE r.id = ? AND r.status = 'open' " +
@@ -148,7 +149,7 @@ async function claimReport(env: Env, reportId: number, staffId: number): Promise
 }
 
 async function releaseReport(env: Env, reportId: number): Promise<Response> {
-  const removed = await env.FORUM_DB.prepare("DELETE FROM report_claims WHERE report_id = ?").bind(reportId).run();
+  const removed = await forumDb(env).prepare("DELETE FROM report_claims WHERE report_id = ?").bind(reportId).run();
   if (Number(removed.meta?.changes) < 1) throw new HttpError(409, "this report isn't claimed.");
   return json({ ok: true, claimed: false });
 }
@@ -177,7 +178,7 @@ const shapeNote = (row: Readonly<Record<string, unknown>>) => ({
 });
 
 async function listNotes(env: Env, memberId: number): Promise<Response> {
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   const member = await db.prepare("SELECT id, username FROM users WHERE id = ? LIMIT 1").bind(memberId).first();
   if (!member) throw new HttpError(404, "couldn't find that member.");
   const rows = (await db.prepare(
@@ -193,7 +194,7 @@ async function addNote(request: Request, env: Env, memberId: number, session: Si
   const text = requiredText(body.body, "note", MEMBER_NOTE_MAX);
   const at = nowSeconds();
   const authorId = Number(session.user.id);
-  const result = await env.FORUM_DB.prepare(
+  const result = await forumDb(env).prepare(
     "INSERT INTO member_notes (member_id, author_id, body, created_at) " +
     "SELECT ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ?)",
   ).bind(memberId, authorId, text, at, memberId).run();
@@ -223,7 +224,7 @@ async function handleNoteRoute(request: Request, env: Env, path: string, method:
   if (!match) return null;
   if (method !== "DELETE") throw new HttpError(405, "that method isn't supported.");
   await staffWrite(request, env);
-  const removed = await env.FORUM_DB.prepare("DELETE FROM member_notes WHERE id = ? AND member_id = ?")
+  const removed = await forumDb(env).prepare("DELETE FROM member_notes WHERE id = ? AND member_id = ?")
     .bind(Number(match[2]), Number(match[1])).run();
   if (Number(removed.meta?.changes) < 1) throw new HttpError(404, "couldn't find that note.");
   return json({ ok: true });

@@ -32,6 +32,7 @@
 // migration), and a row only counts while it names the post's real author.
 // Only public posts can be wikis. The edit itself still goes through
 // PATCH /api/posts/:id (api/posts-write.ts), which asks canEditWiki().
+import { forumDb } from "./core/forum-db.ts";
 import { assertNotBanned, readSession, requireUser } from "./core/auth.ts";
 import { viewerBlockFilterSql } from "./core/blocks.ts";
 import { nowSeconds } from "./core/crypto.ts";
@@ -107,7 +108,7 @@ export async function canEditWiki(
   if (!(await isModuleOn(env, WIKI_MODULE, request))) return false;
   const viewer = { id: Number(user.id), role: String(user.role) };
   if (!(await editGroupAllows(env, request, viewer))) return false;
-  const live = await env.FORUM_DB.prepare(
+  const live = await forumDb(env).prepare(
     "SELECT 1 AS ok FROM posts p WHERE p.id = ? AND " + LIVE_WIKI_SQL("p") + " AND " + publicChainSql("p") + " LIMIT 1",
   ).bind(Number(post.id)).first();
   if (!live) return false;
@@ -126,7 +127,7 @@ async function readMany(request: Request, env: Env, raw: string): Promise<Respon
   const blocks = viewerBlockFilterSql(viewer, "p.author_id");
   const binds: unknown[] = [...ids];
   if (blocks && viewer) binds.push(viewer.id, viewer.id);
-  const { results = [] } = await env.FORUM_DB.prepare(
+  const { results = [] } = await forumDb(env).prepare(
     "SELECT p.id, p.author_id, p.created_at, " + LIVE_WIKI_SQL("p") + " AS wiki FROM posts p " +
     "WHERE p.id IN (" + ids.map(() => "?").join(", ") + ") AND " + publicChainSql("p") + blocks,
   ).bind(...binds).all<ListRow>();
@@ -151,7 +152,7 @@ async function setWiki(request: Request, env: Env, url: URL, on: boolean): Promi
   const viewer = { id: Number(session.user.id), role: String(session.user.role) };
   await assertNotBanned(env, viewer.id);
   await rateLimit(request, env, "write", "wiki:" + viewer.id);
-  const row = await env.FORUM_DB.prepare(POST_SQL).bind(postId).first<PostRow>();
+  const row = await forumDb(env).prepare(POST_SQL).bind(postId).first<PostRow>();
   if (!row || row.visibility !== "public" || !(await canViewPost(env, row, viewer))) {
     throw new HttpError(404, "that post doesn't seem to exist anymore.");
   }
@@ -161,12 +162,12 @@ async function setWiki(request: Request, env: Env, url: URL, on: boolean): Promi
   if (!allowed) throw new HttpError(403, "you can't change whether this post is a wiki.");
   if (on) {
     const now = nowSeconds();
-    await env.FORUM_DB.prepare(
+    await forumDb(env).prepare(
       "INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?) " +
       "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
     ).bind(wikiKey(postId), JSON.stringify({ author: Number(row.author_id), by: viewer.id, at: now }), now).run();
   } else {
-    await env.FORUM_DB.prepare("DELETE FROM site_settings WHERE key = ?").bind(wikiKey(postId)).run();
+    await forumDb(env).prepare("DELETE FROM site_settings WHERE key = ?").bind(wikiKey(postId)).run();
   }
   return json({ ok: true, wiki: on });
 }

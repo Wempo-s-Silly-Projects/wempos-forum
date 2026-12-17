@@ -39,6 +39,7 @@
 // env.CHAT_LINK_TOKEN (a secret on BOTH workers, never in git; the
 // constant-time compare below is the whole auth for redeem). Only ids and
 // usernames ever leave: no email, no hash, no session.
+import { forumDb } from "./core/forum-db.ts";
 import { requireAccountsV2 } from "./core/accounts-v2.ts";
 import { assertNotBanned, readSession } from "./core/auth.ts";
 import { equalConstantTime, nowSeconds, randomToken, sha256Hex } from "./core/crypto.ts";
@@ -79,9 +80,9 @@ async function startLink(request: Request, env: Env, url: URL) {
   }
   const code = randomToken(32);
   const now = nowSeconds();
-  await env.FORUM_DB.batch([
-    env.FORUM_DB.prepare("DELETE FROM chat_link_codes WHERE expires_at <= ? OR user_id = ?").bind(now, session.user.id),
-    env.FORUM_DB.prepare("INSERT INTO chat_link_codes (code_hash, state_hash, user_id, expires_at) VALUES (?, ?, ?, ?)")
+  await forumDb(env).batch([
+    forumDb(env).prepare("DELETE FROM chat_link_codes WHERE expires_at <= ? OR user_id = ?").bind(now, session.user.id),
+    forumDb(env).prepare("INSERT INTO chat_link_codes (code_hash, state_hash, user_id, expires_at) VALUES (?, ?, ?, ?)")
       .bind(await sha256Hex(code), await sha256Hex(state), session.user.id, now + CODE_TTL_SECONDS),
   ]);
   return sendTo(chat + "/api/link/forum/callback?code=" + code + "&state=" + state);
@@ -104,13 +105,13 @@ async function redeemLink(request: Request, env: Env) {
   const refused = new HttpError(400, "that code is not valid.");
   if (!CODE_SHAPE.test(code) || !STATE_SHAPE.test(state)) throw refused;
   const codeHash = await sha256Hex(code);
-  const row = await env.FORUM_DB.prepare(
+  const row = await forumDb(env).prepare(
     "SELECT c.user_id, u.username FROM chat_link_codes c JOIN users u ON u.id = c.user_id " +
       "WHERE c.code_hash = ? AND c.state_hash = ? AND c.expires_at > ? LIMIT 1",
   ).bind(codeHash, await sha256Hex(state), nowSeconds()).first();
   if (!row) throw refused;
   // Single use: whoever deletes the row wins; a second redeem finds nothing.
-  const spent = await env.FORUM_DB.prepare("DELETE FROM chat_link_codes WHERE code_hash = ?").bind(codeHash).run();
+  const spent = await forumDb(env).prepare("DELETE FROM chat_link_codes WHERE code_hash = ?").bind(codeHash).run();
   if (Number(spent?.meta?.changes) !== 1) throw refused;
   try {
     await assertNotBanned(env, Number(row.user_id));

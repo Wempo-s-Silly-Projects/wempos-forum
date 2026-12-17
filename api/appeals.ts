@@ -29,6 +29,7 @@
 // revoking by hand, so the read-time unhide semantics for the member's posts
 // come for free. Appeal bodies run the word filter like every other stored
 // member-written text.
+import { forumDb, type ForumDb } from "./core/forum-db.ts";
 import { assertNotBanned, assertSameOrigin, requireStaff } from "./core/auth.ts";
 import { overturnCase } from "./cases.ts";
 import { nowSeconds } from "./core/crypto.ts";
@@ -56,7 +57,7 @@ const APPEAL_QUEUE_LIMIT = 100;
 type AppealRow = Readonly<Record<string, unknown>>;
 
 async function decideAppeal(
-  db: D1Database, appeal: AppealRow, decision: string | undefined, moderatorId: number,
+  db: ForumDb, appeal: AppealRow, decision: string | undefined, moderatorId: number,
   env: Env, request: Request | null = null,
 ): Promise<Response> {
   const now = nowSeconds();
@@ -101,7 +102,7 @@ async function decideAppeal(
 // Moderation v4: a case appeal is decided by a human; approving it IS the
 // case overturn (only that case's effects revert, through the holds rules).
 async function decideCaseAppeal(
-  db: D1Database, appeal: AppealRow, decision: string | undefined, moderatorId: number,
+  db: ForumDb, appeal: AppealRow, decision: string | undefined, moderatorId: number,
   env: Env, request: Request | null, now: number,
 ): Promise<Response> {
   const kase = await db.prepare("SELECT public_id, status FROM mod_cases WHERE id = ?").bind(Number(appeal.case_id)).first();
@@ -133,7 +134,7 @@ async function decideCaseAppeal(
 }
 
 async function handleAppealAdminRoutes(request: Request, env: Env, url: URL, path: string, method: string) {
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   if (path === "/api/admin/appeals" && method === "GET") {
     await requireStaff(request, env, false);
     const result = await db.prepare(
@@ -189,7 +190,7 @@ async function handleAppealAdminRoutes(request: Request, env: Env, url: URL, pat
 // username identifies the member, and the active-ban predicate is the same
 // one every read path uses (revoked_at IS NULL and not yet expired).
 async function handleBanAppealRoute(request: Request, env: Env, url: URL, path: string, method: string) {
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   if (path !== "/api/appeals" || method !== "POST") return null;
   // No session exists for a banned member, so the CSRF token cannot ride one
   // — but the same-origin rule for state-changing requests still applies.

@@ -33,6 +33,7 @@
 // included — is a 404 that says nothing about it. Contents show only posts
 // the owner still has bookmarked and that pass the bookmarks list's own
 // visibility rule (public, unbanned, visible ancestors, no block pair).
+import { forumDb } from "./core/forum-db.ts";
 import { assertNotBanned, requireSignedInRead, requireUser, type SessionUser } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
@@ -73,7 +74,7 @@ const idFrom = (raw: unknown): number => {
 };
 
 async function ownFolder(env: Env, userId: unknown, folderId: unknown): Promise<Record<string, unknown>> {
-  const row = await env.FORUM_DB.prepare(
+  const row = await forumDb(env).prepare(
     "SELECT id, name, created_at FROM bookmark_folders WHERE id = ? AND user_id = ? LIMIT 1",
   ).bind(folderId, userId).first();
   if (!row) throw folderNotFound();
@@ -93,7 +94,7 @@ const isUniqueClash = (error: unknown): boolean =>
 const duplicateName = () => new HttpError(409, "you already have a folder with that name.");
 
 async function listFolders(env: Env, userId: unknown): Promise<Response> {
-  const rows = (await env.FORUM_DB.prepare(
+  const rows = (await forumDb(env).prepare(
     "SELECT id, name, created_at FROM bookmark_folders WHERE user_id = ? ORDER BY name COLLATE NOCASE, id LIMIT " + FOLDERS_MAX,
   ).bind(userId).all()).results || [];
   return json({ folders: rows.map(publicFolder) });
@@ -102,14 +103,14 @@ async function listFolders(env: Env, userId: unknown): Promise<Response> {
 async function createFolder(request: Request, env: Env) {
   const user = await writer(request, env);
   const name = folderNameFrom((await readJson(request))?.name);
-  const total = await env.FORUM_DB.prepare("SELECT COUNT(*) AS n FROM bookmark_folders WHERE user_id = ?")
+  const total = await forumDb(env).prepare("SELECT COUNT(*) AS n FROM bookmark_folders WHERE user_id = ?")
     .bind(user.id).first();
   if (Number(total?.n || 0) >= FOLDERS_MAX) throw new HttpError(400, "you can have up to " + FOLDERS_MAX + " folders.");
   let result;
   try {
     // Wave 5.41 L3: the cap rides the INSERT too, so a request that raced
     // past the read above cannot store a folder beyond FOLDERS_MAX.
-    result = await env.FORUM_DB.prepare(
+    result = await forumDb(env).prepare(
       "INSERT INTO bookmark_folders (user_id, name, created_at) SELECT ?, ?, ? " +
       "WHERE (SELECT COUNT(*) FROM bookmark_folders WHERE user_id = ?) < " + FOLDERS_MAX,
     ).bind(user.id, name, nowSeconds(), user.id).run();
@@ -127,7 +128,7 @@ async function renameFolder(request: Request, env: Env, folderId: number): Promi
   const name = folderNameFrom((await readJson(request))?.name);
   await ownFolder(env, user.id, folderId);
   try {
-    await env.FORUM_DB.prepare("UPDATE bookmark_folders SET name = ? WHERE id = ? AND user_id = ?")
+    await forumDb(env).prepare("UPDATE bookmark_folders SET name = ? WHERE id = ? AND user_id = ?")
       .bind(name, folderId, user.id).run();
   } catch (error) {
     if (isUniqueClash(error)) throw duplicateName();
@@ -138,7 +139,7 @@ async function renameFolder(request: Request, env: Env, folderId: number): Promi
 
 async function deleteFolder(request: Request, env: Env, folderId: number): Promise<Response> {
   const user = await writer(request, env);
-  const result = await env.FORUM_DB.prepare("DELETE FROM bookmark_folders WHERE id = ? AND user_id = ?")
+  const result = await forumDb(env).prepare("DELETE FROM bookmark_folders WHERE id = ? AND user_id = ?")
     .bind(folderId, user.id).run();
   if (Number(result?.meta?.changes) !== 1) throw folderNotFound();
   return json({ ok: true });
@@ -146,13 +147,13 @@ async function deleteFolder(request: Request, env: Env, folderId: number): Promi
 
 // Add: the post must be one the member has bookmarked and can still see.
 async function addItem(env: Env, user: SessionUser, folderId: number, postId: number): Promise<Response> {
-  const saved = await env.FORUM_DB.prepare(
+  const saved = await forumDb(env).prepare(
     "SELECT 1 AS hit FROM bookmarks WHERE user_id = ? AND post_id = ? LIMIT 1",
   ).bind(user.id, postId).first();
   if (!saved) throw new HttpError(404, "couldn't find that post.");
   const post = await postById(env, postId, user.id);
   if (!post || !(await canViewPost(env, post, user))) throw new HttpError(404, "couldn't find that post.");
-  await env.FORUM_DB.prepare(
+  await forumDb(env).prepare(
     "INSERT INTO bookmark_folder_items (folder_id, post_id, added_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING",
   ).bind(folderId, postId, nowSeconds()).run();
   return json({ ok: true, inFolder: true });
@@ -165,7 +166,7 @@ async function itemRoute(request: Request, env: Env, method: string, folderId: n
   const postId = Number(rawPostId);
   if (!Number.isSafeInteger(postId) || postId < 1) throw new HttpError(404, "couldn't find that post.");
   if (method === "PUT") return addItem(env, user, folderId, postId);
-  await env.FORUM_DB.prepare("DELETE FROM bookmark_folder_items WHERE folder_id = ? AND post_id = ?")
+  await forumDb(env).prepare("DELETE FROM bookmark_folder_items WHERE folder_id = ? AND post_id = ?")
     .bind(folderId, postId).run();
   return json({ ok: true, inFolder: false });
 }
@@ -194,18 +195,18 @@ async function folderItems(request: Request, env: Env, url: URL, folderId: numbe
     values.push(before.seconds, before.seconds, before.id);
   }
   sql += "ORDER BY fi.added_at DESC, p.id DESC LIMIT " + (FEED_PAGE_SIZE + 1);
-  const rows = (await env.FORUM_DB.prepare(sql).bind(...values).all()).results || [];
+  const rows = (await forumDb(env).prepare(sql).bind(...values).all()).results || [];
   const shown = rows.slice(0, FEED_PAGE_SIZE);
   let nextBefore: string | null = null;
   if (rows.length > FEED_PAGE_SIZE && shown.length) {
     const boundaryId = Number(shown[shown.length - 1]?.id);
-    const stamp = await env.FORUM_DB.prepare(
+    const stamp = await forumDb(env).prepare(
       "SELECT added_at FROM bookmark_folder_items WHERE folder_id = ? AND post_id = ? LIMIT 1",
     ).bind(folderId, boundaryId).first();
     nextBefore = stamp ? Number(stamp.added_at) + "_" + boundaryId : null;
   }
   const posts = shown.map((row) => ({ ...publicPost(row, undefined), viewerBookmarked: true }));
-  const attachments = await attachmentRowsForView(env.FORUM_DB, posts.map((post) => post.id), user);
+  const attachments = await attachmentRowsForView(forumDb(env), posts.map((post) => post.id), user);
   return json({
     folder: { id: Number(folder.id), name: String(folder.name) },
     posts: posts.map((post) => ({ ...post, attachments: attachments.get(post.id) || [] })),

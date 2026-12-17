@@ -32,6 +32,7 @@
 // grouped query per page; a reaction by an actively banned member, or by
 // the other participant across a block pair, is left out (read time — an
 // unban or unblock restores it with no write). Group DMs are out of scope.
+import { forumDb, type ForumDb } from "./core/forum-db.ts";
 import { REACTION_VALUES } from "../constants.ts";
 import { assertNotBanned, requireUser } from "./core/auth.ts";
 import { blockPairExists } from "./core/blocks.ts";
@@ -53,7 +54,7 @@ const UPSERT_SQL =
   "ON CONFLICT(message_id, user_id) DO UPDATE SET emoji = excluded.emoji, created_at = excluded.created_at";
 
 async function participantMessage(env: Env, messageId: number, viewerId: number) {
-  const row = await env.FORUM_DB.prepare(MESSAGE_SQL).bind(messageId).first();
+  const row = await forumDb(env).prepare(MESSAGE_SQL).bind(messageId).first();
   const isParticipant = row && (Number(row.user_a) === viewerId || Number(row.user_b) === viewerId);
   if (!row || !isParticipant) throw new HttpError(404, NOT_FOUND);
   const otherId = Number(row.user_a) === viewerId ? Number(row.user_b) : Number(row.user_a);
@@ -74,13 +75,13 @@ export async function handleDmReactionRoutes(
   const messageId = Number(match[1]);
   await participantMessage(env, messageId, viewerId);
   if (method === "DELETE") {
-    await env.FORUM_DB.prepare("DELETE FROM dm_message_reactions WHERE message_id = ? AND user_id = ?")
+    await forumDb(env).prepare("DELETE FROM dm_message_reactions WHERE message_id = ? AND user_id = ?")
       .bind(messageId, viewerId).run();
     return json({ ok: true, mine: null });
   }
   const { value } = await readJson(request);
   if (!isReaction(value)) throw new HttpError(400, "pick like or dislike.");
-  await env.FORUM_DB.prepare(UPSERT_SQL).bind(messageId, viewerId, value, nowSeconds()).run();
+  await forumDb(env).prepare(UPSERT_SQL).bind(messageId, viewerId, value, nowSeconds()).run();
   return json({ ok: true, mine: value });
 }
 
@@ -93,7 +94,7 @@ interface ReactionShape { like: number; dislike: number; mine: Reaction | null }
 const isReaction = (value: unknown): value is Reaction =>
   typeof value === "string" && REACTION_VALUES.includes(value as Reaction);
 
-export async function dmReactionsForPage(db: D1Database, { threadId, viewerId, messageIds, otherHidden }: {
+export async function dmReactionsForPage(db: ForumDb, { threadId, viewerId, messageIds, otherHidden }: {
   threadId: unknown; viewerId: unknown; messageIds: readonly number[]; otherHidden: boolean;
 }): Promise<Map<number, ReactionShape>> {
   const shapes = new Map<number, ReactionShape>(messageIds.map((id) => [Number(id), { like: 0, dislike: 0, mine: null }]));

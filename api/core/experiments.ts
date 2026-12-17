@@ -38,6 +38,7 @@
 // Live only on release: EXPERIMENTS=on|off forces it; unset, experiments run
 // only when SITE_ORIGIN is the production origin. On beta every member gets
 // arm "a" and the desk says why.
+import { forumDb } from "./forum-db.ts";
 import { nowSeconds, hex } from "./crypto.ts";
 
 export const PRODUCTION_ORIGIN = "https://wempos-forum.com";
@@ -116,7 +117,7 @@ const clampShare = (value: unknown): number => Math.min(BUCKETS, Math.max(0, Mat
 // readState(env, id) -> { on, share, started } (off with the default share
 // when the owner never touched it).
 export async function readState(env: Pick<Env, "FORUM_DB">, id: string): Promise<ExperimentState> {
-  const row = await env.FORUM_DB.prepare("SELECT value FROM site_settings WHERE key = ?")
+  const row = await forumDb(env).prepare("SELECT value FROM site_settings WHERE key = ?")
     .bind(EXPERIMENT_PREFIX + id).first();
   const data = parseRow(row) || {};
   return {
@@ -130,7 +131,7 @@ export async function writeState(
   env: Pick<Env, "FORUM_DB">, id: string, state: { readonly on: unknown; readonly share: unknown; readonly started: unknown },
 ): Promise<void> {
   const value = JSON.stringify({ on: state.on, share: clampShare(state.share), started: state.started });
-  await env.FORUM_DB.prepare(
+  await forumDb(env).prepare(
     "INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?) " +
       "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
   ).bind(EXPERIMENT_PREFIX + id, value, nowSeconds()).run();
@@ -179,7 +180,7 @@ export async function runMarkerKeyer(
 const emptyTally = (started: number | null): Tally => ({ started, a: { up: 0, down: 0 }, b: { up: 0, down: 0 } });
 
 export async function readTally(env: Pick<Env, "FORUM_DB">, id: string, started: number | null): Promise<Tally> {
-  const row = await env.FORUM_DB.prepare("SELECT value FROM site_settings WHERE key = ?")
+  const row = await forumDb(env).prepare("SELECT value FROM site_settings WHERE key = ?")
     .bind(EXPERIMENT_TALLY_PREFIX + id).first();
   const data = parseRow(row);
   // recordVote below is the only writer, always in the Tally shape.
@@ -193,7 +194,7 @@ export async function recordVote(
 ): Promise<boolean> {
   const marker = await (await runMarkerKeyer(env, "vote", id, state.started))(userId);
   const now = nowSeconds();
-  const inserted = await env.FORUM_DB.prepare(
+  const inserted = await forumDb(env).prepare(
     "INSERT OR IGNORE INTO site_settings (key, value, updated_at) VALUES (?, '1', ?)",
   ).bind(marker, now).run();
   if (Number(inserted.meta?.changes) !== 1) return false;
@@ -201,7 +202,7 @@ export async function recordVote(
   const next = { ...tally, [arm]: { ...tally[arm], [vote]: Number(tally[arm][vote]) + 1 } };
   // One statement: a fresh run's first vote replaces the old run's tally;
   // later votes bump the counter in place, so parallel votes don't race.
-  await env.FORUM_DB.prepare(
+  await forumDb(env).prepare(
     "INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?) " +
       "ON CONFLICT(key) DO UPDATE SET updated_at = excluded.updated_at, value = CASE " +
       "WHEN json_extract(site_settings.value, '$.started') = ? " +
@@ -218,7 +219,7 @@ export async function recordExposure(
 ): Promise<boolean> {
   const marker = await (await runMarkerKeyer(env, "seen", id, state.started))(userId);
   const at = nowSeconds();
-  const inserted = await env.FORUM_DB.prepare(
+  const inserted = await forumDb(env).prepare(
     "INSERT OR IGNORE INTO site_settings (key, value, updated_at) VALUES (?, ?, ?)",
   ).bind(marker, JSON.stringify({ arm, at }), at).run();
   return Number(inserted.meta?.changes) === 1;
@@ -229,6 +230,6 @@ export async function recordExposure(
 export async function clearRunMarkers(env: Pick<Env, "FORUM_DB">, id: string): Promise<void> {
   for (const base of [EXPERIMENT_VOTED_PREFIX, EXPERIMENT_SEEN_PREFIX]) {
     const prefix = base + id + ".";
-    await env.FORUM_DB.prepare("DELETE FROM site_settings WHERE substr(key, 1, ?) = ?").bind(prefix.length, prefix).run();
+    await forumDb(env).prepare("DELETE FROM site_settings WHERE substr(key, 1, ?) = ?").bind(prefix.length, prefix).run();
   }
 }

@@ -36,6 +36,7 @@
 //     path, and guests on a login-required forum are never redirected.
 //   - GHSA-378j-ccw4-4fwh: an open redirect. Link targets are https only,
 //     without credentials, and only staff can save one.
+import { forumDb } from "./core/forum-db.ts";
 import { assertNotBanned, readSession, requireStaff } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { ERROR_CODES } from "./core/error-codes.ts";
@@ -121,13 +122,13 @@ const decode = (value: unknown): PermalinkTarget | null => {
 };
 
 async function readPermalink(env: Env, source: string): Promise<PermalinkTarget | null> {
-  const row = await env.FORUM_DB.prepare("SELECT value FROM site_settings WHERE key = ? LIMIT 1")
+  const row = await forumDb(env).prepare("SELECT value FROM site_settings WHERE key = ? LIMIT 1")
     .bind(PERMALINK_PREFIX + source).first<{ value: unknown }>();
   return row ? decode(row.value) : null;
 }
 
 async function listPermalinks(env: Env): Promise<PermalinkEntry[]> {
-  const { results = [] } = await env.FORUM_DB.prepare(
+  const { results = [] } = await forumDb(env).prepare(
     "SELECT key, value FROM site_settings WHERE substr(key, 1, ?) = ? ORDER BY key LIMIT ?",
   ).bind(PERMALINK_PREFIX.length, PERMALINK_PREFIX, MAX_PERMALINKS).all<{ key: unknown; value: unknown }>();
   return results
@@ -160,11 +161,11 @@ async function createPermalink(request: Request, env: Env) {
   }
   assertNoLoop(existing, source, target);
   if (target.kind === "post") {
-    const post = await env.FORUM_DB.prepare("SELECT id, parent_id FROM posts WHERE id = ? LIMIT 1").bind(target.value).first<{ id: unknown; parent_id: unknown }>();
+    const post = await forumDb(env).prepare("SELECT id, parent_id FROM posts WHERE id = ? LIMIT 1").bind(target.value).first<{ id: unknown; parent_id: unknown }>();
     if (!post) throw new HttpError(404, ERROR_CODES.thread_not_found);
     if (post.parent_id !== null) throw new HttpError(400, "point at the post itself, not a reply.");
   }
-  const result = await env.FORUM_DB.prepare(
+  const result = await forumDb(env).prepare(
     "INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?)",
   ).bind(PERMALINK_PREFIX + source, JSON.stringify(target), nowSeconds()).run();
   requireMutationApplied(result);
@@ -177,7 +178,7 @@ async function deletePermalink(request: Request, env: Env, url: URL) {
   await rateLimit(request, env, "write", "permalinks:" + session.user.id);
   const source = cleanPath(url.searchParams.get("from") ?? "");
   if (!source) throw new HttpError(400, "send the old path to delete.");
-  await env.FORUM_DB.prepare("DELETE FROM site_settings WHERE key = ?").bind(PERMALINK_PREFIX + source).run();
+  await forumDb(env).prepare("DELETE FROM site_settings WHERE key = ?").bind(PERMALINK_PREFIX + source).run();
   return json({ ok: true });
 }
 
@@ -204,7 +205,7 @@ export function withQuery(target: string, search: string, origin: string): strin
 
 async function locationFor(request: Request, env: Env, target: PermalinkTarget): Promise<string | null> {
   if (target.kind === "url" || target.kind === "path") return target.value;
-  const post = await env.FORUM_DB.prepare(
+  const post = await forumDb(env).prepare(
     "SELECT id, author_id, parent_id, visibility FROM posts WHERE id = ? LIMIT 1",
   ).bind(target.value).first();
   if (!post || post.parent_id !== null) return null;

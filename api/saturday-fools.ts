@@ -26,13 +26,14 @@
 // owner-only (requireAdmin: the owner tier, not regular staff). Members have
 // no opt-out (owner order, 23:13). No migration: the switch is one row in the
 // existing site_settings table.
+import { boundForumDb, forumDb, type ForumDb } from "./core/forum-db.ts";
 import { DEFAULT_SATURDAY_FOOLS, SATURDAY_FOOLS_MODES, SATURDAY_FOOLS_OFF_SETTING } from "../constants.ts";
 import { requireAdmin } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
 
 // Structural, so the shell and tests can pass a partial env.
-type FoolsEnv = { readonly SATURDAY_FOOLS?: unknown; readonly FORUM_DB?: D1Database | undefined };
+type FoolsEnv = { readonly SATURDAY_FOOLS?: unknown; readonly FORUM_DB?: ForumDb | undefined };
 
 // The deployment's mode: "on" only for exactly "on".
 export function saturdayFoolsMode(env: FoolsEnv | null | undefined): string {
@@ -42,9 +43,10 @@ export function saturdayFoolsMode(env: FoolsEnv | null | undefined): string {
 // True when the owner forced it off. A failed read logs and reads as forced
 // off: a settings hiccup never turns a gag on.
 export async function readFoolsForcedOff(env: FoolsEnv | null | undefined): Promise<boolean> {
-  if (!env?.FORUM_DB) return false;
+  const db = boundForumDb(env);
+  if (!db) return false;
   try {
-    const row = await env.FORUM_DB.prepare("SELECT value FROM site_settings WHERE key = ? LIMIT 1")
+    const row = await db.prepare("SELECT value FROM site_settings WHERE key = ? LIMIT 1")
       .bind(SATURDAY_FOOLS_OFF_SETTING).first();
     return String(row?.value ?? "") === "1";
   } catch (error) {
@@ -73,7 +75,7 @@ async function saveFoolsSwitch(request: Request, env: Env): Promise<Response> {
   if (!body || typeof body !== "object" || typeof body.forcedOff !== "boolean") {
     throw new HttpError(400, "send forcedOff as true or false.");
   }
-  await env.FORUM_DB.prepare(
+  await forumDb(env).prepare(
     "INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?) " +
     "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
   ).bind(SATURDAY_FOOLS_OFF_SETTING, body.forcedOff ? "1" : "0", nowSeconds()).run();

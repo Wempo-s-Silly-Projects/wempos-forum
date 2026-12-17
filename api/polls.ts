@@ -22,6 +22,7 @@
 // changeable vote per member per poll, and the detail payload's poll shape —
 // question, options with counts (ALWAYS visible), total, and the viewer's own
 // option. Polls are display-only: nothing here ever touches feed sorting.
+import { forumDb, type ForumDb, type ForumStatement } from "./core/forum-db.ts";
 import { assertCanPublish, assertNotBanned, requireUser, type SessionUser } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson, requiredText } from "./core/http.ts";
@@ -56,7 +57,7 @@ export function parseClosesIn(value: unknown): number | null | undefined {
 }
 
 // The poll's deadline in unix seconds, or null.
-export async function readPollDeadline(db: D1Database, postId: unknown): Promise<number | null> {
+export async function readPollDeadline(db: ForumDb, postId: unknown): Promise<number | null> {
   const row = await db.prepare("SELECT closes_at FROM poll_deadlines WHERE post_id = ? LIMIT 1")
     .bind(Number(postId)).first();
   return row ? Number(row.closes_at) : null;
@@ -64,7 +65,7 @@ export async function readPollDeadline(db: D1Database, postId: unknown): Promise
 
 export const deadlinePassed = (closesAt: number | null, nowSec: number): boolean => closesAt !== null && closesAt <= nowSec;
 
-export function deadlineWriteStatement(db: D1Database, postId: unknown, closesAt: number | null): D1PreparedStatement {
+export function deadlineWriteStatement(db: ForumDb, postId: unknown, closesAt: number | null): ForumStatement {
   if (closesAt === null) return db.prepare("DELETE FROM poll_deadlines WHERE post_id = ?").bind(Number(postId));
   return db.prepare(
     "INSERT INTO poll_deadlines (post_id, closes_at) VALUES (?, ?) " +
@@ -105,7 +106,7 @@ export {
 // A REPLY never carries a poll — polls ride the root only.
 // Wave 5.13: `closed` rides for everyone; `canManage` (close/reopen voting)
 // is true only when the caller says the viewer is the root author or staff.
-export async function pollPayload(db: D1Database, postId: number, viewerId: unknown, canManage: unknown = false) {
+export async function pollPayload(db: ForumDb, postId: number, viewerId: unknown, canManage: unknown = false) {
   const poll = await db.prepare(POLL_BY_POST_SQL).bind(postId).first();
   if (!poll) return null;
   const options = await db.prepare(POLL_OPTION_COUNTS_SQL).bind(postId).all();
@@ -142,7 +143,7 @@ async function pollForWrite(request: Request, env: Env, path: string) {
   if (!Number.isSafeInteger(postId) || postId < 1) throw new HttpError(404, "couldn't find that post.");
   const post = await postById(env, postId, session.user.id);
   if (!post || !(await canViewPost(env, post, session.user))) throw new HttpError(404, "couldn't find that post.");
-  const poll = await env.FORUM_DB.prepare(POLL_BY_POST_SQL).bind(postId).first();
+  const poll = await forumDb(env).prepare(POLL_BY_POST_SQL).bind(postId).first();
   if (!poll) throw new HttpError(404, "that post doesn't have a poll.");
   return { session, post, poll };
 }
@@ -153,14 +154,14 @@ async function pollForWrite(request: Request, env: Env, path: string) {
 const POLL_OPEN_SQL = "EXISTS (SELECT 1 FROM polls WHERE id = ? AND closed_at IS NULL AND " +
   POLL_DEADLINE_AHEAD_SQL + ")";
 
-async function assertPollStillOpen(db: D1Database, pollId: unknown) {
+async function assertPollStillOpen(db: ForumDb, pollId: unknown) {
   const open = await db.prepare("SELECT 1 AS open FROM polls WHERE id = ? AND closed_at IS NULL AND " +
     POLL_DEADLINE_AHEAD_SQL + " LIMIT 1").bind(Number(pollId), nowSeconds()).first();
   if (!open) throw new HttpError(409, "this poll is closed.");
 }
 
 // v5.38.0: closed by hand OR past its closing time — one answer for every path.
-async function assertPollOpen(db: D1Database, poll: Readonly<Record<string, unknown>>, postId: unknown) {
+async function assertPollOpen(db: ForumDb, poll: Readonly<Record<string, unknown>>, postId: unknown) {
   if ((poll.closed_at !== null && poll.closed_at !== undefined) ||
       deadlinePassed(await readPollDeadline(db, postId), nowSeconds())) {
     throw new HttpError(409, "this poll is closed.");
@@ -181,13 +182,13 @@ async function handlePollCloseRoute(request: Request, env: Env, url: URL, path: 
   // (null) the closing time — open polls only; the closed flag is untouched.
   if (body && Object.hasOwn(body, "closesIn")) {
     const closesIn = parseClosesIn(body.closesIn);
-    await assertPollOpen(env.FORUM_DB, poll, post.id);
+    await assertPollOpen(forumDb(env), poll, post.id);
     const closesAt = closesIn == null ? null : nowSeconds() + closesIn;
-    await deadlineWriteStatement(env.FORUM_DB, post.id, closesAt).run();
+    await deadlineWriteStatement(forumDb(env), post.id, closesAt).run();
     return json({ ok: true, closesAt: closesAt === null ? null : new Date(closesAt * 1000).toISOString() });
   }
   if (typeof body.closed !== "boolean") throw new HttpError(400, "say whether voting is closed.");
-  await env.FORUM_DB.prepare("UPDATE polls SET closed_at = ? WHERE id = ?")
+  await forumDb(env).prepare("UPDATE polls SET closed_at = ? WHERE id = ?")
     .bind(body.closed ? nowSeconds() : null, Number(poll.id)).run();
   return json({ ok: true, closed: body.closed });
 }
@@ -196,18 +197,18 @@ async function handlePollCloseRoute(request: Request, env: Env, url: URL, path: 
 async function handlePollUnvoteRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   if (method !== "DELETE" || !/^\/api\/posts\/[0-9]+\/poll$/.test(path)) return null;
   const { session, post, poll } = await pollForWrite(request, env, path);
-  await assertPollOpen(env.FORUM_DB, poll, post.id);
+  await assertPollOpen(forumDb(env), poll, post.id);
   // Wave 5.16 S1: the delete re-checks that voting is open, so a close that
   // lands after the read above still wins; zero rows on a now-closed poll = 409.
-  const result = await env.FORUM_DB.prepare(
+  const result = await forumDb(env).prepare(
     "DELETE FROM poll_votes WHERE poll_id = ? AND user_id = ? AND " + POLL_OPEN_SQL,
   ).bind(Number(poll.id), session.user.id, Number(poll.id), nowSeconds()).run();
-  if (!(Number(result.meta?.changes) > 0)) await assertPollStillOpen(env.FORUM_DB, poll.id);
+  if (!(Number(result.meta?.changes) > 0)) await assertPollStillOpen(forumDb(env), poll.id);
   return json({ ok: true });
 }
 
 async function handlePollCreateRoute(request: Request, env: Env, url: URL, path: string, method: string) {
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   const match = path.match(/^\/api\/posts\/([0-9]+)\/poll$/);
   if (match && method === "POST") {
     const session = await requireUser(request, env);
@@ -273,7 +274,7 @@ async function handlePollCreateRoute(request: Request, env: Env, url: URL, path:
 }
 
 async function handlePollVoteRoute(request: Request, env: Env, url: URL, path: string, method: string) {
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   const match = path.match(/^\/api\/posts\/([0-9]+)\/poll$/);
   if (match && method === "PUT") {
     const session = await requireUser(request, env);

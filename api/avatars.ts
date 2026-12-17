@@ -23,6 +23,7 @@
 // (handleAvatarReadRoute), and the moderation queue lives
 // here (queue + resolve + approve/reject routes, from moderation.mjs). All
 // bodies moved verbatim; sources re-import through this module.
+import { forumDb, type ForumDb } from "./core/forum-db.ts";
 import { assertCanPublish, assertNotBanned, readSession, requireStaff, requireUser } from "./core/auth.ts";
 import { isAdminOrOwner } from "./core/roles.ts";
 import { nowSeconds } from "./core/crypto.ts";
@@ -43,7 +44,7 @@ export const MAX_AVATAR_REQUEST_BYTES = MAX_AVATAR_BYTES + 64 * 1024;
 // uncacheable; everyone else sees the approved avatar or 404. The session is
 // only consulted when a pending set exists, so guest 404s never read sessions.
 async function handleAvatarReadRoute(request: Request, env: Env, url: URL, path: string, method: string) {
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   const avatarMatch = path.match(/^\/api\/avatars\/([0-9]+)$/);
   if (avatarMatch) {
     if (method !== "GET") throw new HttpError(405, "that method isn't supported.");
@@ -101,7 +102,7 @@ async function handleAvatarReadRoute(request: Request, env: Env, url: URL, path:
 }
 
 async function handleAvatarUploadRoute(request: Request, env: Env, url: URL, path: string, method: string) {
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   if (path === "/api/me/avatar" && method === "POST") {
     const session = await requireUser(request, env);
     await assertCanPublish(env, session.user.id);
@@ -167,7 +168,7 @@ async function handleAvatarUploadRoute(request: Request, env: Env, url: URL, pat
 
 // Pending avatar moderation queue: oldest uploads first, capped at 100.
 async function handleAvatarQueueRoute(request: Request, env: Env, url: URL, path: string, method: string) {
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   if (path === "/api/admin/avatars" && method === "GET") {
     await requireStaff(request, env, false);
     const result = await db.prepare(
@@ -192,7 +193,7 @@ async function handleAvatarQueueRoute(request: Request, env: Env, url: URL, path
 }
 
 export async function resolveAvatarPending(
-  db: D1Database, userId: unknown, approve: boolean, pendingVersion: string | null = null,
+  db: ForumDb, userId: unknown, approve: boolean, pendingVersion: string | null = null,
 ): Promise<void> {
   if (approve) {
     // Copy the pending set into the approved set and clear pending in one
@@ -248,7 +249,7 @@ async function handleAvatarModerationRoute(request: Request, env: Env, url: URL,
   if (!Number.isSafeInteger(userId) || userId < 1) {
     throw new HttpError(404, "couldn't find that member.");
   }
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   const target = await db.prepare(
     "SELECT id FROM users WHERE id = ? LIMIT 1",
   ).bind(userId).first();

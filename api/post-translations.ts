@@ -37,6 +37,7 @@
 // makes a fresh one; deleting the post takes its translations with it. The
 // cache holds derived text only: no reader identity is stored. A daily cap
 // (TRANSLATION_DAILY_CHARS) keeps it inside the free AI allocation.
+import { forumDb } from "./core/forum-db.ts";
 import { readSession } from "./core/auth.ts";
 import { nowSeconds, sha256Hex } from "./core/crypto.ts";
 import { HttpError, json, rateLimit } from "./core/http.ts";
@@ -116,9 +117,9 @@ export const translationUsageKey = (seconds: number): string => TRANSLATION_USAG
 async function reserveTranslation(env: Env, chars: number, now: number): Promise<boolean> {
   if (chars > TRANSLATION_DAILY_CHARS) return false;
   const key = translationUsageKey(now);
-  const [reserved] = await env.FORUM_DB.batch([
-    env.FORUM_DB.prepare(RESERVE_SQL).bind(key, chars, now, TRANSLATION_DAILY_CHARS),
-    env.FORUM_DB.prepare(PRUNE_USAGE_SQL).bind(TRANSLATION_USAGE_PREFIX, key),
+  const [reserved] = await forumDb(env).batch([
+    forumDb(env).prepare(RESERVE_SQL).bind(key, chars, now, TRANSLATION_DAILY_CHARS),
+    forumDb(env).prepare(PRUNE_USAGE_SQL).bind(TRANSLATION_USAGE_PREFIX, key),
   ]);
   return Number(reserved?.meta?.changes) === 1;
 }
@@ -321,7 +322,7 @@ export async function handlePostTranslationRoutes(
   // The model is part of the hash, so flipping the setting translates afresh;
   // m2m100's hash stays the bare body, keeping the existing cache valid.
   const hash = await sha256Hex(model === TRANSLATION_MODEL ? original : model + "\n" + original);
-  const cached = await env.FORUM_DB.prepare(CACHE_SELECT_SQL).bind(postId, from, to).first();
+  const cached = await forumDb(env).prepare(CACHE_SELECT_SQL).bind(postId, from, to).first();
   if (cached && cached.body_hash === hash) {
     return json({ translation: { body: cached.body, from, to } });
   }
@@ -333,6 +334,6 @@ export async function handlePostTranslationRoutes(
   if (!(await reserveTranslation(env, original.length, now))) return json({ translation: null, capped: true });
   const { body, translated } = await translateBody(env, original, from, to, model);
   if (translated === 0) return json({ translation: null });
-  await env.FORUM_DB.prepare(CACHE_UPSERT_SQL).bind(postId, from, to, hash, body, now, postId).run();
+  await forumDb(env).prepare(CACHE_UPSERT_SQL).bind(postId, from, to, hash, body, now, postId).run();
   return json({ translation: { body, from, to } });
 }

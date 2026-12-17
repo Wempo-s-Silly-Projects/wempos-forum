@@ -35,6 +35,7 @@
 // database read, and the bearer routes are rate limited per IP first, so
 // guessing tokens can't be used to burn read quota. Every failure to
 // authenticate is the same 401, whatever the reason.
+import { forumDb } from "./core/forum-db.ts";
 import { assertNotBanned, requireSignedInRead, requireUser } from "./core/auth.ts";
 import { nowSeconds, randomToken, sha256Hex } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
@@ -86,7 +87,7 @@ const idOf = (path: string): number => {
 async function listKeys(request: Request, env: Env): Promise<Response> {
   const session = await requireSignedInRead(request, env);
   await rateLimit(request, env, "read");
-  const { results = [] } = await env.FORUM_DB.prepare(
+  const { results = [] } = await forumDb(env).prepare(
     "SELECT id, name, token_prefix, scopes, created_at, last_used_at FROM api_keys WHERE user_id = ? ORDER BY id DESC LIMIT ?",
   ).bind(Number(session.user.id), MAX_KEYS_PER_USER).all<{ id: number; name: string; token_prefix: string; scopes: string; created_at: number; last_used_at: number | null }>();
   const keys: ApiKeyRow[] = results.map((row) => ({
@@ -113,7 +114,7 @@ async function createKey(request: Request, env: Env): Promise<Response> {
   const secret = randomToken(32);
   const token = TOKEN_PREFIX + secret;
   const prefix = secret.slice(0, DISPLAY_PREFIX_CHARS);
-  const result = await env.FORUM_DB.prepare(CREATE_SQL)
+  const result = await forumDb(env).prepare(CREATE_SQL)
     .bind(userId, name, await sha256Hex(token), prefix, scopes.join(","), nowSeconds(), userId, MAX_KEYS_PER_USER).run();
   if (Number(result?.meta?.changes) !== 1) throw new HttpError(409, `you already have ${MAX_KEYS_PER_USER} keys. delete one first.`);
   return json({ id: Number(result.meta.last_row_id), token, prefix, scopes }, 201, NO_STORE);
@@ -122,7 +123,7 @@ async function createKey(request: Request, env: Env): Promise<Response> {
 async function deleteKey(request: Request, env: Env, path: string): Promise<Response> {
   const session = await requireUser(request, env);
   await rateLimit(request, env, "write", "api-keys:" + Number(session.user.id));
-  const result = await env.FORUM_DB.prepare("DELETE FROM api_keys WHERE id = ? AND user_id = ?").bind(idOf(path), Number(session.user.id)).run();
+  const result = await forumDb(env).prepare("DELETE FROM api_keys WHERE id = ? AND user_id = ?").bind(idOf(path), Number(session.user.id)).run();
   if (Number(result?.meta?.changes) !== 1) throw new HttpError(404, NOT_FOUND);
   return json({ ok: true }, 200, NO_STORE);
 }
@@ -133,14 +134,14 @@ async function holderOf(request: Request, env: Env): Promise<KeyHolder> {
   await rateLimit(request, env, "read");
   const token = request.headers.get("Authorization")?.trim().match(BEARER)?.[1] ?? "";
   if (!TOKEN_SHAPE.test(token)) throw new HttpError(401, BAD_KEY);
-  const row = await env.FORUM_DB.prepare(
+  const row = await forumDb(env).prepare(
     "SELECT k.id AS key_id, k.user_id, k.scopes, k.last_used_at, u.username, u.role FROM api_keys k JOIN users u ON u.id = k.user_id WHERE k.token_hash = ? LIMIT 1",
   ).bind(await sha256Hex(token)).first<{ key_id: number; user_id: number; scopes: string; last_used_at: number | null; username: string; role: string }>();
   if (!row) throw new HttpError(401, BAD_KEY);
   await assertNotBanned(env, Number(row.user_id));
   const at = nowSeconds();
   if (row.last_used_at === null || Number(row.last_used_at) < at - TOUCH_EVERY_SECONDS) {
-    await env.FORUM_DB.prepare("UPDATE api_keys SET last_used_at = ? WHERE id = ?").bind(at, Number(row.key_id)).run();
+    await forumDb(env).prepare("UPDATE api_keys SET last_used_at = ? WHERE id = ?").bind(at, Number(row.key_id)).run();
   }
   return { keyId: Number(row.key_id), userId: Number(row.user_id), username: String(row.username), role: String(row.role), scopes: splitScopes(row.scopes) };
 }

@@ -36,6 +36,7 @@
 // data block (never executed; CSP script-src does not apply) serialized with
 // JSON.stringify and then <, > and & escaped as \u003c, \u003e, \u0026, so a
 // post containing "</script>" cannot close the block.
+import { forumDb, type ForumDb, type ForumStatement } from "./core/forum-db.ts";
 import { readSession } from "./core/auth.ts";
 import { blockPairExists, viewerBlockFilterSql } from "./core/blocks.ts";
 import { siteOrigin } from "./core/site.ts";
@@ -85,7 +86,7 @@ const PROFILE_SQL =
 // The JSON-LD reply count says what the viewer's feed says (v5.32 L1): for a
 // signed-in viewer, replies by a block-paired author — and sub-replies under
 // a block-paired parent — drop out (2 binds per filter, before the id).
-function replyCountStatement(db: D1Database, viewer: HeadViewer, id: number): D1PreparedStatement {
+function replyCountStatement(db: ForumDb, viewer: HeadViewer, id: number): ForumStatement {
   const blocks = viewerBlockFilterSql(viewer, "rc.author_id") + viewerBlockFilterSql(viewer, "rl.author_id");
   // publicReplyCountSql places the filter in both of its halves: binds twice.
   const binds = blocks ? Array<unknown>(8).fill(viewer?.id) : [];
@@ -155,12 +156,12 @@ async function threadRecord(request: Request, env: Env, id: unknown): Promise<Th
   if (typeof id !== "number" || !Number.isSafeInteger(id) || id < 1) return null;
   const [viewer, row] = await Promise.all([
     blockViewer(request, env),
-    env.FORUM_DB.prepare(POST_ROW_SQL).bind(id).first<Row>(),
+    forumDb(env).prepare(POST_ROW_SQL).bind(id).first<Row>(),
   ]);
   if (!row) return null;
   const [visible, counted] = await Promise.all([
     canViewPost(env, row, viewer),
-    replyCountStatement(env.FORUM_DB, viewer, id).first<{ reply_count: unknown }>(),
+    replyCountStatement(forumDb(env), viewer, id).first<{ reply_count: unknown }>(),
   ]);
   return visible ? { row, counted } : null;
 }
@@ -195,7 +196,7 @@ function threadHead(record: ThreadRecord | null, origin: string, site: Site): Pa
 }
 
 async function profileHead(env: Env, viewer: HeadViewer, username: unknown, origin: string, site: Site): Promise<PageHead | null> {
-  const user = await env.FORUM_DB.prepare(PROFILE_SQL).bind(String(username).toLowerCase()).first<{ id: unknown; username: unknown }>();
+  const user = await forumDb(env).prepare(PROFILE_SQL).bind(String(username).toLowerCase()).first<{ id: unknown; username: unknown }>();
   if (!user) return null;
   if (viewer && viewer.id !== Number(user.id) && (await blockPairExists(env, viewer.id, user.id))) return null;
   return {
@@ -212,7 +213,7 @@ async function recordHead(
   request: Request, env: Env, route: AppRoute, origin: string, site: Site, earlyThread: Promise<ThreadRecord | null> | null,
 ): Promise<PageHead | null | undefined> {
   if (route.name !== "post" && route.name !== "profile") return undefined;
-  if (!env.FORUM_DB) return null;
+  if (!forumDb(env)) return null;
   try {
     return route.name === "post"
       ? threadHead(await (earlyThread ?? threadRecord(request, env, route.id)), origin, site)
@@ -259,7 +260,7 @@ async function pageHead(
   // Thread tags (v5.44): a known tag's label (staff-written, word-filtered,
   // public) names the page; an unknown slug gets the generic noindexed head.
   if (route.name === "tag") {
-    const tag = await findTagBySlug(env.FORUM_DB, route.slug).catch(() => null);
+    const tag = await findTagBySlug(forumDb(env), route.slug).catch(() => null);
     if (!tag) return { ...generic, canonical: "", noindex: true };
     return {
       ...generic,
@@ -318,7 +319,7 @@ export async function withPageHead(
   // A thread page's own read goes out now, alongside the branding read; a
   // failure surfaces (and is caught) where recordHead awaits it.
   const route = routeForPath(url.pathname, url.search);
-  const earlyThread = route.name === "post" && env.FORUM_DB ? threadRecord(request, env, route.id) : null;
+  const earlyThread = route.name === "post" && forumDb(env) ? threadRecord(request, env, route.id) : null;
   earlyThread?.catch(() => {});
   // The caller may hand over the branding read still in flight (perf).
   const storedBranding = await brandingOrPromise;

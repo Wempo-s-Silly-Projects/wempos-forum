@@ -27,6 +27,7 @@
 // notifications.mjs's fanOutStatements — the same dedupe-guarded INSERT +
 // cap-pruning DELETE pair the subscriptions use — so a member is notified at
 // most once per reply no matter how many notification paths reach them.
+import { type ForumDb, type ForumStatement } from "./core/forum-db.ts";
 import { fanOutStatements } from "./notifications.ts";
 
 // The brief's exact token pattern: an "@" preceded by the string start or a
@@ -74,10 +75,10 @@ export interface MentionFanOut {
   kind?: string | undefined;
 }
 
-export async function mentionFanOutStatements(db: D1Database, body: unknown, {
+export async function mentionFanOutStatements(db: ForumDb, body: unknown, {
   actorId, targetPostId = null, replyId = null, now, excludeIds = [], actorUsername,
   label, kind = "mention",
-}: MentionFanOut): Promise<D1PreparedStatement[]> {
+}: MentionFanOut): Promise<ForumStatement[]> {
   const names = scanMentions(body);
   if (names.length === 0) return [];
   const excluded = new Set(

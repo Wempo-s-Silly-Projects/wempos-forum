@@ -34,6 +34,7 @@
 // banned followers, block pairs and anyone already holding a row for the post
 // (an @mention); the bell's read-time filter re-checks the post afterwards,
 // so a later hide, ban or block drops the row with no write.
+import { forumDb, type ForumDb, type ForumStatement } from "./core/forum-db.ts";
 import { assertNotBanned, requireSignedInRead, requireUser } from "./core/auth.ts";
 import { blockPairExists } from "./core/blocks.ts";
 import { nowSeconds } from "./core/crypto.ts";
@@ -89,10 +90,10 @@ const FANOUT_PRUNE_SQL =
 
 // The two statements, spread into one batch by the post-create route.
 export function followerFanOutStatements(
-  db: D1Database, { authorId, postId, username, now, skipMutedBoards = false }: {
+  db: ForumDb, { authorId, postId, username, now, skipMutedBoards = false }: {
     authorId: unknown; postId: unknown; username: string; now: number; skipMutedBoards?: boolean;
   },
-): D1PreparedStatement[] {
+): ForumStatement[] {
   const author = Number(authorId);
   return [
     db.prepare(skipMutedBoards ? FANOUT_INSERT_SKIP_MUTED_BOARDS_SQL : FANOUT_INSERT_SQL)
@@ -102,7 +103,7 @@ export function followerFanOutStatements(
 }
 
 // Block (api/blocks.ts): a new block removes the pair's follows both ways.
-export const unfollowPairStatement = (db: D1Database, a: unknown, b: unknown): D1PreparedStatement => db.prepare(
+export const unfollowPairStatement = (db: ForumDb, a: unknown, b: unknown): ForumStatement => db.prepare(
   "DELETE FROM user_follows WHERE (follower_id = ? AND followee_id = ?) OR (follower_id = ? AND followee_id = ?)",
 ).bind(a, b, b, a);
 
@@ -119,12 +120,12 @@ async function targetFrom(env: Env, rawName: string): Promise<Record<string, unk
 }
 
 async function isActivelyBanned(env: Env, userId: unknown): Promise<boolean> {
-  const row = await env.FORUM_DB.prepare("SELECT " + ACTIVE_BAN_SQL("?") + " AS banned").bind(userId).first();
+  const row = await forumDb(env).prepare("SELECT " + ACTIVE_BAN_SQL("?") + " AS banned").bind(userId).first();
   return Boolean(Number(row?.banned));
 }
 
 async function followState(env: Env, followerId: unknown, followeeId: unknown): Promise<boolean> {
-  const row = await env.FORUM_DB.prepare(
+  const row = await forumDb(env).prepare(
     "SELECT 1 AS hit FROM user_follows WHERE follower_id = ? AND followee_id = ? LIMIT 1",
   ).bind(followerId, followeeId).first();
   return Boolean(row);
@@ -135,14 +136,14 @@ async function follow(env: Env, userId: number, target: Record<string, unknown>)
   if (targetId === userId) throw new HttpError(400, "you can't follow yourself, silly.");
   if ((await isActivelyBanned(env, targetId)) || (await blockPairExists(env, userId, targetId))) throw notFound();
   if (await followState(env, userId, targetId)) return json({ following: true });
-  const total = await env.FORUM_DB.prepare("SELECT COUNT(*) AS n FROM user_follows WHERE follower_id = ?")
+  const total = await forumDb(env).prepare("SELECT COUNT(*) AS n FROM user_follows WHERE follower_id = ?")
     .bind(userId).first();
   if (Number(total?.n || 0) >= FOLLOWING_MAX) {
     throw new HttpError(400, "you can follow up to " + FOLLOWING_MAX + " members.");
   }
   // Wave 5.41 L2: the cap rides the INSERT too, so a request that raced past
   // the read above cannot store a follow beyond FOLLOWING_MAX.
-  const inserted = await env.FORUM_DB.prepare(
+  const inserted = await forumDb(env).prepare(
     "INSERT INTO user_follows (follower_id, followee_id, created_at) SELECT ?, ?, ? " +
     "WHERE (SELECT COUNT(*) FROM user_follows WHERE follower_id = ?) < " + FOLLOWING_MAX + " ON CONFLICT DO NOTHING",
   ).bind(userId, targetId, nowSeconds(), userId).run();
@@ -169,7 +170,7 @@ async function handleFollowRoute(request: Request, env: Env, path: string, metho
   await rateLimit(request, env, "write", String(userId));
   const target = await targetFrom(env, match[1] ?? "");
   if (method === "POST") return follow(env, userId, target);
-  await env.FORUM_DB.prepare("DELETE FROM user_follows WHERE follower_id = ? AND followee_id = ?")
+  await forumDb(env).prepare("DELETE FROM user_follows WHERE follower_id = ? AND followee_id = ?")
     .bind(userId, Number(target.id)).run();
   return json({ following: false });
 }
@@ -178,7 +179,7 @@ async function handleFollowRoute(request: Request, env: Env, path: string, metho
 // followees drop at read time (an unban restores them with no write).
 async function handleFollowingList(request: Request, env: Env) {
   const user = (await requireSignedInRead(request, env)).user;
-  const rows = (await env.FORUM_DB.prepare(
+  const rows = (await forumDb(env).prepare(
     "SELECT u.id, u.username, f.created_at FROM user_follows f JOIN users u ON u.id = f.followee_id " +
     "WHERE f.follower_id = ? AND NOT " + ACTIVE_BAN_SQL("u.id") + " AND NOT " + PAIR_SQL("f.follower_id", "u.id") +
     " ORDER BY f.created_at DESC, u.id DESC LIMIT " + FOLLOWING_MAX,

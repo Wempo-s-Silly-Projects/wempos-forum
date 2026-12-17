@@ -25,6 +25,7 @@
 //   PUT /api/admin/settings   owner only (CSRF): {key, value} saves one value;
 //                             {key, reset: true} puts it back to its default.
 // A module key is the module id; a typed setting key is its registry key.
+import { forumDb } from "./core/forum-db.ts";
 import { requireAdmin } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson, requireMutationApplied } from "./core/http.ts";
@@ -155,11 +156,11 @@ async function moduleWrite(
   }
   if (reset) {
     if (state.stored === null) return;
-    requireMutationApplied(await env.FORUM_DB.prepare(RESET_MODULE_SQL).bind(module.id, userId).run());
+    requireMutationApplied(await forumDb(env).prepare(RESET_MODULE_SQL).bind(module.id, userId).run());
     return;
   }
   if (typeof value !== "boolean") throw new HttpError(400, "send true or false for that setting.");
-  requireMutationApplied(await env.FORUM_DB.prepare(SAVE_MODULE_SQL)
+  requireMutationApplied(await forumDb(env).prepare(SAVE_MODULE_SQL)
     .bind(module.id, value ? 1 : 0, nowSeconds(), userId).run());
 }
 
@@ -168,11 +169,11 @@ async function settingWrite(
 ): Promise<void> {
   if (reset) {
     if (!stateOf(await settingStates(env, request), entry.key).changed) return;
-    requireMutationApplied(await env.FORUM_DB.prepare(RESET_SETTING_SQL).bind(storedKey(entry.key), userId).run());
+    requireMutationApplied(await forumDb(env).prepare(RESET_SETTING_SQL).bind(storedKey(entry.key), userId).run());
     return;
   }
   const clean = cleanValue(entry, value);
-  requireMutationApplied(await env.FORUM_DB.prepare(SAVE_SETTING_SQL)
+  requireMutationApplied(await forumDb(env).prepare(SAVE_SETTING_SQL)
     .bind(storedKey(entry.key), encodeValue(entry, clean), nowSeconds(), userId).run());
 }
 

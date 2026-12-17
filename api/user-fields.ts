@@ -29,6 +29,7 @@
 // profile read sends public fields only, behind the same gates as the profile
 // itself (block pair, hidden profile, active ban), and nothing else in the
 // app reads user_field_values except the member's own export.
+import { forumDb, type ForumDb, type ForumStatement } from "./core/forum-db.ts";
 import { assertNotBanned, readSession, requireAdmin, requireSignedInRead, requireUser } from "./core/auth.ts";
 import { blockPairExists } from "./core/blocks.ts";
 import { nowSeconds } from "./core/crypto.ts";
@@ -105,14 +106,14 @@ function toField(row: FieldRow): UserField | null {
   };
 }
 
-export async function listUserFields(db: D1Database): Promise<UserField[]> {
+export async function listUserFields(db: ForumDb): Promise<UserField[]> {
   const { results = [] } = await db.prepare(
     "SELECT id, label, kind, options, show_on_profile, editable FROM user_fields ORDER BY position, id LIMIT ?",
   ).bind(MAX_USER_FIELDS).all<FieldRow>();
   return results.map(toField).filter((field): field is UserField => field !== null);
 }
 
-async function valuesOf(db: D1Database, userId: number): Promise<Map<number, string>> {
+async function valuesOf(db: ForumDb, userId: number): Promise<Map<number, string>> {
   const { results = [] } = await db.prepare(
     "SELECT field_id, value FROM user_field_values WHERE user_id = ? LIMIT ?",
   ).bind(userId, MAX_USER_FIELDS).all<{ field_id: number; value: string }>();
@@ -136,7 +137,7 @@ async function viewerOf(request: Request, env: Env): Promise<Viewer> {
 // readProfileFields(env, username, viewer) -> the public fields for a profile,
 // behind the profile's own gates, or { available: false }.
 export async function readProfileFields(env: Env, username: string, viewer: Viewer) {
-  const row = await env.FORUM_DB.prepare(
+  const row = await forumDb(env).prepare(
     "SELECT id, EXISTS (SELECT 1 FROM bans b WHERE b.user_id = users.id AND b.revoked_at IS NULL " +
     "AND (b.expires_at IS NULL OR b.expires_at > ?)) AS banned FROM users WHERE username_key = ? LIMIT 1",
   ).bind(nowSeconds(), username.toLowerCase()).first<{ id: number; banned: number }>();
@@ -148,7 +149,7 @@ export async function readProfileFields(env: Env, username: string, viewer: View
   if (viewer && !staff && !self && await blockPairExists(env, viewer.id, id)) return closed;
   if (await profileHiddenFrom(env, viewer, id)) return closed;
   if (Number(row.banned) === 1 && !staff && !self) return closed;
-  const [fields, values] = await Promise.all([listUserFields(env.FORUM_DB), valuesOf(env.FORUM_DB, id)]);
+  const [fields, values] = await Promise.all([listUserFields(forumDb(env)), valuesOf(forumDb(env), id)]);
   const shown = fields.filter((field) => field.showOnProfile)
     .flatMap((field) => {
       const value = values.get(field.id);
@@ -158,7 +159,7 @@ export async function readProfileFields(env: Env, username: string, viewer: View
 }
 
 async function readMine(env: Env, userId: number) {
-  const [fields, values] = await Promise.all([listUserFields(env.FORUM_DB), valuesOf(env.FORUM_DB, userId)]);
+  const [fields, values] = await Promise.all([listUserFields(forumDb(env)), valuesOf(forumDb(env), userId)]);
   const mine: Record<string, string> = {};
   for (const field of fields) {
     const value = values.get(field.id);
@@ -180,9 +181,9 @@ async function saveMine(request: Request, env: Env): Promise<Response> {
   const body = (await readJson(request)) as { values?: unknown } | null;
   const wanted = body?.values;
   if (!wanted || typeof wanted !== "object" || Array.isArray(wanted)) throw new HttpError(400, "send your answers as values.");
-  const [fields, current] = await Promise.all([listUserFields(env.FORUM_DB), valuesOf(env.FORUM_DB, userId)]);
+  const [fields, current] = await Promise.all([listUserFields(forumDb(env)), valuesOf(forumDb(env), userId)]);
   const now = nowSeconds();
-  const statements: D1PreparedStatement[] = [];
+  const statements: ForumStatement[] = [];
   for (const field of fields) {
     if (!Object.hasOwn(wanted, String(field.id))) continue;
     const value = parseValue(field, (wanted as Record<string, unknown>)[String(field.id)]);
@@ -191,10 +192,10 @@ async function saveMine(request: Request, env: Env): Promise<Response> {
     if (value === before) continue;
     if (!field.editable && before) throw new HttpError(403, `"${field.label}" can't be changed once it's filled in.`);
     statements.push(value
-      ? env.FORUM_DB.prepare(UPSERT_VALUE_SQL).bind(userId, field.id, value, now)
-      : env.FORUM_DB.prepare(CLEAR_VALUE_SQL).bind(userId, field.id));
+      ? forumDb(env).prepare(UPSERT_VALUE_SQL).bind(userId, field.id, value, now)
+      : forumDb(env).prepare(CLEAR_VALUE_SQL).bind(userId, field.id));
   }
-  if (statements.length) await env.FORUM_DB.batch(statements);
+  if (statements.length) await forumDb(env).batch(statements);
   return json(await readMine(env, userId), 200, NO_STORE);
 }
 
@@ -220,8 +221,8 @@ async function owner(request: Request, env: Env, mutating: boolean): Promise<num
 }
 
 async function listForOwner(env: Env): Promise<Response> {
-  const fields = await listUserFields(env.FORUM_DB);
-  const { results = [] } = await env.FORUM_DB.prepare(
+  const fields = await listUserFields(forumDb(env));
+  const { results = [] } = await forumDb(env).prepare(
     "SELECT field_id, COUNT(*) AS n FROM user_field_values GROUP BY field_id",
   ).all<{ field_id: number; n: number }>();
   const filled = new Map(results.map((row) => [Number(row.field_id), Number(row.n)]));
@@ -235,7 +236,7 @@ async function createField(request: Request, env: Env): Promise<Response> {
   if (!label || !isKind(body.kind)) throw new HttpError(400, `a field needs a name (1 to ${MAX_LABEL_CHARS} characters) and a type.`);
   const options = parseOptions(body.kind, body.options);
   if (!options) throw new HttpError(400, `a dropdown needs 2 to ${MAX_OPTIONS} different choices, each up to ${MAX_OPTION_CHARS} characters.`);
-  const result = await env.FORUM_DB.prepare(CREATE_SQL).bind(
+  const result = await forumDb(env).prepare(CREATE_SQL).bind(
     label, body.kind, JSON.stringify(options), body.showOnProfile === false ? 0 : 1, body.editable === false ? 0 : 1,
     nowSeconds(), MAX_USER_FIELDS,
   ).run();
@@ -244,7 +245,7 @@ async function createField(request: Request, env: Env): Promise<Response> {
 }
 
 async function fieldById(env: Env, id: number): Promise<UserField> {
-  const row = await env.FORUM_DB.prepare(
+  const row = await forumDb(env).prepare(
     "SELECT id, label, kind, options, show_on_profile, editable FROM user_fields WHERE id = ?",
   ).bind(id).first<FieldRow>();
   const field = row ? toField(row) : null;
@@ -260,7 +261,7 @@ async function updateField(request: Request, env: Env, id: number): Promise<Resp
   const options = body.options === undefined ? field.options : parseOptions(field.kind, body.options);
   if (!label || !options) throw new HttpError(400, "that change doesn't fit the field.");
   const flag = (raw: unknown, fallback: boolean): number => (typeof raw === "boolean" ? raw : fallback) ? 1 : 0;
-  await env.FORUM_DB.prepare(
+  await forumDb(env).prepare(
     "UPDATE user_fields SET label = ?, options = ?, show_on_profile = ?, editable = ? WHERE id = ?",
   ).bind(label, JSON.stringify(options), flag(body.showOnProfile, field.showOnProfile), flag(body.editable, field.editable), id).run();
   return json(await fieldById(env, id), 200, NO_STORE);
@@ -270,9 +271,9 @@ async function deleteField(request: Request, env: Env, id: number): Promise<Resp
   await owner(request, env, true);
   await fieldById(env, id);
   // The values go with the field (the FK cascades too; this keeps it explicit).
-  await env.FORUM_DB.batch([
-    env.FORUM_DB.prepare("DELETE FROM user_field_values WHERE field_id = ?").bind(id),
-    env.FORUM_DB.prepare("DELETE FROM user_fields WHERE id = ?").bind(id),
+  await forumDb(env).batch([
+    forumDb(env).prepare("DELETE FROM user_field_values WHERE field_id = ?").bind(id),
+    forumDb(env).prepare("DELETE FROM user_fields WHERE id = ?").bind(id),
   ]);
   return json({ ok: true }, 200, NO_STORE);
 }
@@ -299,7 +300,7 @@ export async function handleUserFieldRoutes(request: Request, env: Env, url: URL
   if (path === PUBLIC_PATH) {
     if (method !== "GET") throw new HttpError(405, "that doesn't work here.");
     await rateLimit(request, env, "read");
-    const fields = await listUserFields(env.FORUM_DB);
+    const fields = await listUserFields(forumDb(env));
     return json({ fields: fields.map(({ id, label, kind, showOnProfile }) => ({ id, label, kind, showOnProfile })) }, 200, NO_STORE);
   }
   if (path.startsWith(PROFILE_PREFIX)) {

@@ -48,6 +48,7 @@
 //   * The index holds spoiler-masked text, so a word inside a spoiler never
 //     matches; the excerpt is cut from the CURRENT body after spoilers are
 //     masked (maskSpoilers + maskedExcerpt); FTS5's snippet() is never used.
+import { forumDb, type ForumDb } from "./core/forum-db.ts";
 import {
   SEARCH_FTS_BACKFILL_BATCH, SEARCH_FTS_CANDIDATES, SEARCH_FTS_EXCERPT_CHARS, SEARCH_FTS_EXCERPT_LEAD,
   SEARCH_FTS_MAX_TERMS, SEARCH_FTS_QUERY_MAX_CHARS, SEARCH_FTS_TERM_MAX_CHARS, FEED_PAGE_SIZE,
@@ -223,7 +224,7 @@ async function handleFullSearch(request: Request, env: Env, url: URL) {
   const candidates = (await searchDbOf(env).prepare(ranked.sql).bind(...ranked.values).all()).results || [];
   if (candidates.length === 0) return json({ terms, posts: [], nextCursor: null });
   const lookup = visibleRowsQuery(candidates.map((row) => Number(row.id)), viewer);
-  const rows = (await env.FORUM_DB.prepare(lookup.sql).bind(...lookup.values).all()).results || [];
+  const rows = (await forumDb(env).prepare(lookup.sql).bind(...lookup.values).all()).results || [];
   const { page, nextCursor } = assemblePage(candidates, new Map(rows.map((row) => [Number(row.id), row])), sort);
   return json({ terms, posts: page.map((row) => shapeResult(row, terms)), nextCursor });
 }
@@ -241,7 +242,7 @@ export const BACKFILL_CLEAR_RANGE_SQL = "DELETE FROM post_search WHERE rowid > ?
 export const BACKFILL_CLEAR_TAIL_SQL = "DELETE FROM post_search WHERE rowid > ?";
 
 // SEARCH_DB is an optional binding; a missing one fails the request (a 500, as before).
-function searchDbOf(env: Env): D1Database {
+function searchDbOf(env: Env): ForumDb {
   const db = env.SEARCH_DB;
   if (!db) throw new Error("the SEARCH_DB binding is missing");
   return db;
@@ -258,14 +259,14 @@ async function handleBackfill(request: Request, env: Env) {
   const { user } = await requireAdmin(request, env);
   await rateLimit(request, env, "write", String(user.id));
   const after = readAfter(await readJson(request));
-  const ids = (await env.FORUM_DB.prepare(BACKFILL_IDS_SQL).bind(after).all()).results || [];
+  const ids = (await forumDb(env).prepare(BACKFILL_IDS_SQL).bind(after).all()).results || [];
   if (ids.length === 0) {
     await searchDbOf(env).prepare(BACKFILL_CLEAR_TAIL_SQL).bind(after).run();
     return json({ indexed: 0, after, done: true });
   }
   const last = Number(ids[ids.length - 1]?.id);
   const done = ids.length < SEARCH_FTS_BACKFILL_BATCH;
-  const rows = (await env.FORUM_DB.prepare(BACKFILL_ROWS_SQL).bind(after, last).all()).results || [];
+  const rows = (await forumDb(env).prepare(BACKFILL_ROWS_SQL).bind(after, last).all()).results || [];
   const search = searchDbOf(env);
   await search.batch([
     search.prepare(BACKFILL_CLEAR_RANGE_SQL).bind(after, last),

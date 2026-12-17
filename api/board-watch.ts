@@ -28,6 +28,7 @@
 // Muted boards still show in the feed. Every fan-out here only joins in
 // while the module is on (callers check isModuleOn), so the owner's switch
 // and env kill switches both stop it. Off by default.
+import { forumDb, type ForumDb, type ForumStatement } from "./core/forum-db.ts";
 import { assertNotBanned, readSession, requireUser } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { ERROR_CODES } from "./core/error-codes.ts";
@@ -97,8 +98,8 @@ const NEW_POST_PRUNE_SQL =
 
 // The new-post pings, for the post-create route (only while the module is on).
 export function boardWatchNewPostStatements(
-  db: D1Database, { authorId, postId, board, now }: { authorId: unknown; postId: unknown; board: unknown; now: number },
-): D1PreparedStatement[] {
+  db: ForumDb, { authorId, postId, board, now }: { authorId: unknown; postId: unknown; board: unknown; now: number },
+): ForumStatement[] {
   const author = Number(authorId);
   const slug = typeof board === "string" && BOARD_VALUES.includes(board) ? board : "general";
   return [
@@ -109,7 +110,7 @@ export function boardWatchNewPostStatements(
 
 // Members watching every reply in the board a thread root sits in, earliest
 // first, capped; the subscription fan-out merges them in.
-export async function boardReplyWatcherIds(db: D1Database, rootPostId: unknown): Promise<number[]> {
+export async function boardReplyWatcherIds(db: ForumDb, rootPostId: unknown): Promise<number[]> {
   const { results = [] } = await db.prepare(
     "SELECT w.user_id FROM posts rp JOIN board_watches w ON w.board = COALESCE(rp.board, 'general') AND w.level = 'watch' " +
     "WHERE rp.id = ? AND rp.parent_id IS NULL ORDER BY w.updated_at ASC, w.user_id ASC LIMIT " + BOARD_WATCH_REPLY_CAP,
@@ -120,7 +121,7 @@ export async function boardReplyWatcherIds(db: D1Database, rootPostId: unknown):
 async function readLevels(request: Request, env: Env): Promise<Response> {
   const session = await readSession(request, env).catch(() => null);
   if (!session?.user) return json({ signedIn: false, levels: {} }, 200, NO_STORE);
-  const { results = [] } = await env.FORUM_DB.prepare(
+  const { results = [] } = await forumDb(env).prepare(
     "SELECT board, level FROM board_watches WHERE user_id = ? ORDER BY board",
   ).bind(Number(session.user.id)).all<{ board: string; level: string }>();
   const levels: Record<string, string> = {};
@@ -137,9 +138,9 @@ async function saveLevel(request: Request, env: Env): Promise<Response> {
   const board = parseBoard(body?.board);
   const level = parseLevel(body?.level);
   if (level === null) {
-    await env.FORUM_DB.prepare("DELETE FROM board_watches WHERE user_id = ? AND board = ?").bind(userId, board).run();
+    await forumDb(env).prepare("DELETE FROM board_watches WHERE user_id = ? AND board = ?").bind(userId, board).run();
   } else {
-    await env.FORUM_DB.prepare(
+    await forumDb(env).prepare(
       "INSERT INTO board_watches (user_id, board, level, updated_at) VALUES (?, ?, ?, ?) " +
       "ON CONFLICT(user_id, board) DO UPDATE SET level = excluded.level, updated_at = excluded.updated_at",
     ).bind(userId, board, level, nowSeconds()).run();

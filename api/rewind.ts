@@ -29,6 +29,7 @@
 // hidden post. Who liked what is never sent, only counts. Computed live from
 // author-indexed reads with a created_at window: no migration, no counters.
 // Off by default (the module 404s the route).
+import { forumDb } from "./core/forum-db.ts";
 import { assertNotBanned, requireSignedInRead } from "./core/auth.ts";
 import { HttpError, json, rateLimit } from "./core/http.ts";
 import { nowSeconds } from "./core/crypto.ts";
@@ -72,7 +73,7 @@ export async function readRewind(env: Env, userId: number, joinedAt: number, raw
   const from = Date.UTC(year, 0, 1) / 1000;
   const to = Date.UTC(year + 1, 0, 1) / 1000;
   const own = "p.author_id = ? AND p.created_at >= ? AND p.created_at < ? AND " + publicFaceSql("p");
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   const [counts, month, board, top] = await Promise.all([
     db.prepare(
       "SELECT " +
@@ -118,6 +119,6 @@ export async function handleRewindRoutes(request: Request, env: Env, url: URL): 
   const userId = Number(session.user.id);
   await assertNotBanned(env, userId);
   await rateLimit(request, env, "read", "rewind:" + userId);
-  const row = await env.FORUM_DB.prepare("SELECT created_at FROM users WHERE id = ?").bind(userId).first<{ created_at: number }>();
+  const row = await forumDb(env).prepare("SELECT created_at FROM users WHERE id = ?").bind(userId).first<{ created_at: number }>();
   return json(await readRewind(env, userId, Number(row?.created_at ?? nowSeconds()), url.searchParams.get("year")), 200, NO_STORE);
 }

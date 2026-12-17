@@ -25,6 +25,7 @@
 // and migrations/0003_attachments.sql for the pre-chunk history) — D1 caps a
 // single BLOB/row at 2,000,000 bytes, so any attachment above that size is
 // split across rows. R2 is not enabled on this account.
+import { forumDb, type ForumDb, type ForumStatement } from "./core/forum-db.ts";
 import { assertNotBanned, readSession, requireStaff } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, isMultipartRequest, json, readLimitedBody, readJson } from "./core/http.ts";
@@ -90,7 +91,7 @@ export async function readComposedBody(request: Request, env: Env, options: Comp
     if (gifIds.length > MAX_ATTACHMENT_FILES) {
       throw new HttpError(400, "attach up to " + MAX_ATTACHMENT_FILES + " images and GIFs.");
     }
-    const gifEntries = await gifReferenceEntries(env.FORUM_DB, gifIds, options.replayPostId);
+    const gifEntries = await gifReferenceEntries(forumDb(env), gifIds, options.replayPostId);
     return { fields: parsed, files: [], gifIds, gifEntries };
   }
 
@@ -156,7 +157,7 @@ export async function readComposedBody(request: Request, env: Env, options: Comp
       // their own chunks. Hashing the clean bytes means the same image with
       // junk appended dedups to the same canonical hash.
       const hash = await sha256Hex(clean);
-      const canonical = await lookupCanonicalByHash(env.FORUM_DB, hash);
+      const canonical = await lookupCanonicalByHash(forumDb(env), hash);
       // options.autoApprove: the author is an admin or the owner, so the
       // upload skips the review queue (insertAttachments still refuses
       // approval for a revoked hash).
@@ -179,14 +180,14 @@ export async function readComposedBody(request: Request, env: Env, options: Comp
   if (files.length + gifIds.length > MAX_ATTACHMENT_FILES) {
     throw new HttpError(400, "attach up to " + MAX_ATTACHMENT_FILES + " images and GIFs.");
   }
-  const gifEntries = await gifReferenceEntries(env.FORUM_DB, gifIds, options.replayPostId);
+  const gifEntries = await gifReferenceEntries(forumDb(env), gifIds, options.replayPostId);
   return { fields, files, gifIds, gifEntries };
 }
 
 // Resolves library-gif ids to their approved rows ({ id, hash, mime } each):
 // duplicates collapse, unknown/not-approved ids 400, and the count cap lives
 // with the files' cap in readComposedBody.
-async function gifReferenceEntries(db: D1Database, gifIds: readonly string[], replayPostId: unknown = null): Promise<GifEntry[]> {
+async function gifReferenceEntries(db: ForumDb, gifIds: readonly string[], replayPostId: unknown = null): Promise<GifEntry[]> {
   const entries: GifEntry[] = [];
   const seen = new Set<string>();
   for (const raw of gifIds) {
@@ -224,7 +225,7 @@ async function gifReferenceEntries(db: D1Database, gifIds: readonly string[], re
 // validated file, all riding in the same batch. New, unrecognized content is
 // stored as kind='pending'; byte-identical direct uploads approved previously
 // are stored as kind='approved' and own their chunks. Library GIF selections
-// remain by-reference rows to the persistent approved GIF library. `db` is env.FORUM_DB.
+// remain by-reference rows to the persistent approved GIF library. `db` is forumDb(env).
 // SHA-256 hex of the validated bytes (v2.5): dedup + auto-approve identity.
 // WebCrypto has no blake3; SHA-256 has no practical collision attack at any
 // scale that matters — the owner picked the algorithm by constraint.
@@ -237,7 +238,7 @@ export async function sha256Hex(bytes: BufferSource): Promise<string> {
 // Direct file uploads now store their own chunks; the serving fallback remains
 // for library-GIF reference rows and legacy duplicates created before migration
 // 0020. Returns { mime, id } or null.
-export async function lookupCanonicalByHash(db: D1Database, hash: unknown) {
+export async function lookupCanonicalByHash(db: ForumDb, hash: unknown) {
   if (!hash) return null;
   const revoked = await db.prepare(
     "SELECT 1 FROM revoked_attachment_hashes WHERE hash = ? LIMIT 1",
@@ -256,13 +257,13 @@ export async function lookupCanonicalByHash(db: D1Database, hash: unknown) {
   return null;
 }
 
-export async function insertAttachments(db: D1Database, postId: unknown, createdBy: unknown, files: readonly ComposedFile[], gifEntries: readonly GifEntry[] = []) {
+export async function insertAttachments(db: ForumDb, postId: unknown, createdBy: unknown, files: readonly ComposedFile[], gifEntries: readonly GifEntry[] = []) {
   if (files.length === 0 && gifEntries.length === 0) return [];
   const ids: string[] = [];
   const useStats: unknown[] = [];
   const referenceInsertIndexes: number[] = [];
   const now = nowSeconds();
-  const statements: D1PreparedStatement[] = [];
+  const statements: ForumStatement[] = [];
   for (const file of files) {
     const id = crypto.randomUUID();
     ids.push(id);
@@ -348,7 +349,7 @@ export async function insertAttachments(db: D1Database, postId: unknown, created
 // Concatenates an attachment's chunk set in seq order, or returns null when the
 // set is empty ( callers turn that into the shared 404 — a status whose bytes
 // are missing must never serve, fail-safe either way).
-async function assembledChunkBytes(db: D1Database, attachmentId: unknown, kind: string): Promise<Uint8Array | null> {
+async function assembledChunkBytes(db: ForumDb, attachmentId: unknown, kind: string): Promise<Uint8Array | null> {
   const result = await db.prepare(
     "SELECT data FROM attachment_chunks WHERE attachment_id = ? AND kind = ? ORDER BY seq",
   ).bind(attachmentId, kind).all();
@@ -380,7 +381,7 @@ async function handleAttachmentServingRoute(request: Request, env: Env, path: st
   if (!attachmentMatch) return null;
   if (method !== "GET") throw new HttpError(405, "that method isn't supported.");
 
-  const row = await env.FORUM_DB.prepare(
+  const row = await forumDb(env).prepare(
     "SELECT id, status, created_by, mime, hash FROM attachments WHERE id = ? " +
     "AND (status <> 'approved' OR NOT EXISTS (SELECT 1 FROM revoked_attachment_hashes r WHERE r.hash = attachments.hash)) LIMIT 1",
   ).bind(attachmentMatch[1]).first();
@@ -401,7 +402,7 @@ async function handleAttachmentServingRoute(request: Request, env: Env, path: st
     const viewer = session && session.user;
     const isStaff = viewer && (viewer.role === "owner" || viewer.role === "admin");
     if (viewer && (viewer.id === Number(row.created_by) || isStaff)) {
-      const bytes = await assembledChunkBytes(env.FORUM_DB, row.id, "pending");
+      const bytes = await assembledChunkBytes(forumDb(env), row.id, "pending");
       if (bytes) {
         const response = imageResponse(bytes, row.mime, "private, max-age=300");
         if (response) return response;
@@ -414,7 +415,7 @@ async function handleAttachmentServingRoute(request: Request, env: Env, path: st
 // An approved attachment's bytes as a public, immutable image Response, or
 // null (the caller's shared 404).
 async function approvedAttachmentResponse(env: Env, row: Row) {
-  let bytes = await assembledChunkBytes(env.FORUM_DB, row.id, "approved");
+  let bytes = await assembledChunkBytes(forumDb(env), row.id, "approved");
   let mime = row.mime;
   if (!bytes) {
     // Content-addressed dedup (v2.5): a deduplicated approved row stores no
@@ -422,12 +423,12 @@ async function approvedAttachmentResponse(env: Env, row: Row) {
     // attachment's chunks or an approved marketplace GIF). A vanished
     // canonical (its source was deleted later) is a 404 — fail-safe.
     const canonical = row.hash
-      ? await lookupCanonicalByHash(env.FORUM_DB, row.hash)
+      ? await lookupCanonicalByHash(forumDb(env), row.hash)
       : null;
     if (canonical) {
       bytes = canonical.table === "gifs"
-        ? await assembledGifBytes(env.FORUM_DB, canonical.id)
-        : await assembledChunkBytes(env.FORUM_DB, canonical.id, "approved");
+        ? await assembledGifBytes(forumDb(env), canonical.id)
+        : await assembledChunkBytes(forumDb(env), canonical.id, "approved");
       mime = canonical.mime;
     }
   }
@@ -454,7 +455,7 @@ const ATTACHMENT_MODERATION_ROUTE =
   /^\/api\/admin\/attachments\/([0-9a-f-]{36})\/(approve|reject)$/;
 
 async function handleAttachmentAdminRoutes(request: Request, env: Env, path: string, method: string) {
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   if (path === "/api/admin/attachments" && method === "GET") {
     await requireStaff(request, env, false);
     const result = await db.prepare(
@@ -570,7 +571,7 @@ export async function handleAttachmentRoutes(request: Request, env: Env, url: UR
 // { id, status, mime, version, awaiting }>>; ids without visible rows are
 // simply absent — callers serialize an empty array, never null/undefined.
 export async function attachmentRowsForView(
-  db: D1Database, postIds: readonly unknown[], viewer: { readonly id?: unknown; readonly role?: unknown } | null | undefined,
+  db: ForumDb, postIds: readonly unknown[], viewer: { readonly id?: unknown; readonly role?: unknown } | null | undefined,
 ): Promise<Map<unknown, Record<string, unknown>[]>> {
   const byPost = new Map();
   if (!Array.isArray(postIds) || postIds.length === 0) return byPost;

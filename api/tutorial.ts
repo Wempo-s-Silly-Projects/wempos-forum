@@ -28,6 +28,7 @@
 // at the first row: idx_posts_author and idx_bookmarks_user_time cover the
 // posts and bookmarks, and the profile is one users row. "Gave a like" is left
 // out because reactions has no per-user index (that lookup would scan).
+import { forumDb } from "./core/forum-db.ts";
 import { assertNotBanned, requireSignedInRead } from "./core/auth.ts";
 import { HttpError, json, rateLimit } from "./core/http.ts";
 
@@ -44,7 +45,7 @@ export function tutorialState(done: Readonly<Record<TutorialStep, boolean>>): Tu
 }
 
 export async function readTutorial(env: Env, userId: number): Promise<TutorialState> {
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   const [profile, post, reply, bookmark] = await Promise.all([
     db.prepare("SELECT bio, avatar_mime FROM users WHERE id = ?").bind(userId).first<{ bio: string | null; avatar_mime: string | null }>(),
     db.prepare("SELECT 1 AS one FROM posts WHERE author_id = ? AND parent_id IS NULL AND visibility = 'public' LIMIT 1").bind(userId).first(),

@@ -24,6 +24,7 @@
 // on the shared write tier — and an empty value deletes the row. Reads ride
 // the profile payload (api/profiles.ts), which already refuses block pairs,
 // and the Download-my-data export (api/export.ts).
+import { forumDb, type ForumDb } from "./core/forum-db.ts";
 import { assertCanPublish, requireUser } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
@@ -45,7 +46,7 @@ export function normalizePronouns(value: unknown): string | null {
 }
 
 // The member's own pronouns, or "" when they never set any.
-export async function readPronouns(db: D1Database, userId: unknown): Promise<string> {
+export async function readPronouns(db: ForumDb, userId: unknown): Promise<string> {
   const row = await db.prepare("SELECT pronouns FROM profile_pronouns WHERE user_id = ? LIMIT 1")
     .bind(Number(userId)).first();
   return row ? String(row.pronouns) : "";
@@ -72,7 +73,7 @@ export async function handlePronounsRoutes(
   const body = await readJson(request);
   const pronouns = normalizePronouns(body?.pronouns);
   if (pronouns === null) throw new HttpError(400, PRONOUNS_INVALID);
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   if (pronouns === "") {
     await db.prepare("DELETE FROM profile_pronouns WHERE user_id = ?").bind(userId).run();
     return json({ pronouns: "" });

@@ -34,6 +34,7 @@
 // get sealed on first use (revealTotpSecret), and the daily cron seals any
 // dormant ones (sealLegacyTotpSecrets). The Wempo Accounts worker reads the
 // same column and must learn openTotpSecret before this reaches prod.
+import { forumDb } from "./forum-db.ts";
 import { isValidPasswordPepper } from "./passwords.ts";
 
 export const TOTP_BOX_PREFIX = "tsb1.";
@@ -121,7 +122,7 @@ export async function revealTotpSecret(
   if (secret === null || isSealedTotpSecret(stored)) return { secret, stored };
   const box = await sealTotpSecret(env, userId, secret);
   try {
-    const result = await env.FORUM_DB.prepare(
+    const result = await forumDb(env).prepare(
       `UPDATE users SET ${column} = ? WHERE id = ? AND ${column} = ?`,
     ).bind(box, userId, stored).run();
     return { secret, stored: Number(result.meta?.changes) === 1 ? box : stored };
@@ -134,7 +135,7 @@ export async function revealTotpSecret(
 
 // Daily sweep: seals legacy plain secrets nobody has used since this change.
 export async function sealLegacyTotpSecrets(env: DbEnv): Promise<{ sealed: number }> {
-  const { results } = await env.FORUM_DB.prepare(
+  const { results } = await forumDb(env).prepare(
     "SELECT id, totp_secret, totp_pending_secret FROM users " +
       "WHERE (totp_secret IS NOT NULL AND totp_secret NOT LIKE 'tsb1.%') " +
       "OR (totp_pending_secret IS NOT NULL AND totp_pending_secret NOT LIKE 'tsb1.%') LIMIT ?",

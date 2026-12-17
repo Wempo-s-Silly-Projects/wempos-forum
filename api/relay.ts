@@ -36,6 +36,7 @@
 // rate limiters throttle per-username hammering exactly like the forum's own
 // login route. Response bodies never include salt/hash material — only ids,
 // usernames, and roles.
+import { forumDb } from "./core/forum-db.ts";
 import { equalConstantTime } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
 import { hashPassword, isValidPassword, verifyPassword } from "./core/passwords.ts";
@@ -116,15 +117,15 @@ export async function handleRelayRoutes(
     // A new password ends every forum session of the member, in the same
     // batch, like the in-forum password change (api/profiles.ts): a session
     // stolen before the reset must not outlive it.
-    const [result] = await env.FORUM_DB.batch([
-      env.FORUM_DB.prepare(
+    const [result] = await forumDb(env).batch([
+      forumDb(env).prepare(
         "UPDATE users SET password_salt = ?, password_hash = ? WHERE username_key = ?",
       ).bind(hashed.salt, hashed.hash, usernameKey),
-      env.FORUM_DB.prepare(
+      forumDb(env).prepare(
         "DELETE FROM sessions WHERE user_id = (SELECT id FROM users WHERE username_key = ?)",
       ).bind(usernameKey),
       // ...and every passkey: a passkey signs in on its own.
-      env.FORUM_DB.prepare(
+      forumDb(env).prepare(
         "DELETE FROM passkeys WHERE user_id = (SELECT id FROM users WHERE username_key = ?)",
       ).bind(usernameKey),
     ]);
@@ -165,9 +166,9 @@ export async function handleRelayRoutes(
     // so they are untouched by construction (session.mjs's guest discipline).
     // Sign out everywhere also drops passkeys: one an intruder added would
     // otherwise sign straight back in (security audit 2026-12-17).
-    const [result] = await env.FORUM_DB.batch([
-      env.FORUM_DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(userId),
-      env.FORUM_DB.prepare("DELETE FROM passkeys WHERE user_id = ?").bind(userId),
+    const [result] = await forumDb(env).batch([
+      forumDb(env).prepare("DELETE FROM sessions WHERE user_id = ?").bind(userId),
+      forumDb(env).prepare("DELETE FROM passkeys WHERE user_id = ?").bind(userId),
     ]);
 
     // Zero rows is the same answer shape as any other count ({ revoked: 0 }):
@@ -191,7 +192,7 @@ export async function handleRelayRoutes(
     // The strict code-guessing tier the forum's own 2FA step rides.
     await rateLimit(request, env, "totp", "user:" + userId);
 
-    const row = await env.FORUM_DB.prepare(
+    const row = await forumDb(env).prepare(
       "SELECT u.totp_secret, a.algorithm FROM users u LEFT JOIN totp_algorithms a ON a.user_id = u.id " +
         "WHERE u.id = ? AND u.totp_enabled = 1 AND u.totp_secret IS NOT NULL LIMIT 1",
     ).bind(userId).first<{ totp_secret: string; algorithm: string | null }>();
@@ -201,7 +202,7 @@ export async function handleRelayRoutes(
     // this is the forum's own verifier.
     if (!row) return json({ valid: false });
     const { secret } = await revealTotpSecret(env, userId, "totp_secret", row.totp_secret);
-    const valid = await verifyCodeAnswer(env.FORUM_DB, userId, secret, codeAnswer(body.code), row.algorithm);
+    const valid = await verifyCodeAnswer(forumDb(env), userId, secret, codeAnswer(body.code), row.algorithm);
     return json({ valid });
   }
 

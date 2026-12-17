@@ -18,6 +18,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
+import { forumDb, type ForumDb } from "./forum-db.ts";
+
 // Edge cache for anonymous, D1-built text documents (markdown renderings,
 // RSS feeds, sitemap). 12-17: a burst of ~1k agent requests used up the
 // free D1 5M rows/day; with this, each colo builds a document at most once
@@ -73,12 +75,12 @@ export async function edgeCachedText<T extends string | null>(
 // rather than risk serving something a moderator just took down.
 export async function edgeCachedJson<T>(
   request: Request,
-  env: { readonly FORUM_DB: D1Database },
+  env: { readonly FORUM_DB: ForumDb },
   key: string,
   build: () => Promise<T>,
   ttlSeconds: number = EDGE_GUEST_JSON_TTL_SECONDS,
 ): Promise<T> {
-  const generation = await guestCacheGeneration(env.FORUM_DB);
+  const generation = await guestCacheGeneration(forumDb(env));
   if (generation === null) return build();
   let built: T | undefined;
   let didBuild = false;
@@ -104,7 +106,7 @@ export function guestQueryKey(path: string, params: URLSearchParams, allowed: re
   return search ? path + "?" + search : path;
 }
 
-export async function guestCacheGeneration(db: D1Database): Promise<number | null> {
+export async function guestCacheGeneration(db: ForumDb): Promise<number | null> {
   try {
     const row = await db.prepare("SELECT gen FROM guest_cache_gen WHERE id = 1").first<{ gen: unknown }>();
     const gen = Number(row?.gen);

@@ -40,6 +40,7 @@
 // fetched, no secrets in the prompt. The answer rides the bot's ordinary
 // write path: word filter, length caps, slow mode, ban guard in the INSERT;
 // @handles in the answer are defused so it can ping nobody.
+import { forumDb, type ForumDb } from "./core/forum-db.ts";
 import {
   THREAD_REPLY_INSERT_SQL, WEMPOSCLAUDE_DAILY_GLOBAL_CAP, WEMPOSCLAUDE_DAILY_MEMBER_CAP,
   WEMPOSCLAUDE_MAX_INPUT_CHARS, WEMPOSCLAUDE_MAX_REPLY_CHARS, WEMPOSCLAUDE_USERNAME,
@@ -140,14 +141,14 @@ function cleanAnswer(env: Env, raw: string): string {
   return applyWordFilter(defused.slice(0, WEMPOSCLAUDE_MAX_REPLY_CHARS), filterWords(env)).trim();
 }
 
-async function loadBot(db: D1Database): Promise<Bot | null> {
+async function loadBot(db: ForumDb): Promise<Bot | null> {
   const row = await db.prepare(BOT_SQL).bind(BOT_KEY).first();
   if (!row || Number(row.banned)) return null;
   return { id: Number(row.id), username: row.username, role: publicRole(String(row.role ?? "")) };
 }
 
 async function loadSource(env: Env, bot: Bot, { kind, id }: Trigger): Promise<{ row?: Row; status?: string }> {
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   if (kind === "post") {
     const row = await db.prepare(POST_SQL).bind(id).first();
     if (!row) return { status: "not-visible" };
@@ -176,7 +177,7 @@ async function claim(env: Env, request: Request, kind: unknown, row: Row): Promi
     throw error;
   }
   const day = Math.floor(nowSeconds() / DAY_SECONDS);
-  const result = await env.FORUM_DB.prepare(WEMPOSCLAUDE_CLAIM_SQL).bind(
+  const result = await forumDb(env).prepare(WEMPOSCLAUDE_CLAIM_SQL).bind(
     kind, Number(row.id), requester, day, day, day, WEMPOSCLAUDE_DAILY_GLOBAL_CAP,
     day, requester, day, requester, WEMPOSCLAUDE_DAILY_MEMBER_CAP,
   ).run();
@@ -185,7 +186,7 @@ async function claim(env: Env, request: Request, kind: unknown, row: Row): Promi
 
 // Where the answer goes: under the tagged post, or under its level-1 parent
 // when the tagged post is itself a level-2 reply (threads are two deep).
-async function replyPlacement(db: D1Database, row: Row) {
+async function replyPlacement(db: ForumDb, row: Row) {
   if (row.parent_id === null || row.parent_id === undefined) {
     return { parentId: Number(row.id), rootId: Number(row.id), board: row.board };
   }
@@ -201,7 +202,7 @@ async function replyPlacement(db: D1Database, row: Row) {
 // The bot's reply through the ordinary reply guards: lock, slow mode, the
 // INSERT's public-target and ban guards, the bump, the asker's bell row.
 async function postReply(env: Env, request: Request, bot: Bot, row: Row, text: string): Promise<string> {
-  const db = env.FORUM_DB;
+  const db = forumDb(env);
   const placement = await replyPlacement(db, row);
   if (!placement) return "not-visible";
   const { parentId, rootId, board } = placement;
@@ -227,7 +228,7 @@ async function postReply(env: Env, request: Request, bot: Bot, row: Row, text: s
 }
 
 async function answer(env: Env, request: Request, bot: Bot, kind: unknown, row: Row): Promise<string> {
-  const author = await env.FORUM_DB.prepare(USERNAME_SQL).bind(Number(row.author_id)).first();
+  const author = await forumDb(env).prepare(USERNAME_SQL).bind(Number(row.author_id)).first();
   const messages = buildWemposClaudeMessages({ username: author?.username, body: row.body });
   const result = await runAiProfile(env, "wemposclaude", messages);
   await ensureFilterWords(env);
@@ -242,7 +243,7 @@ async function answer(env: Env, request: Request, bot: Bot, kind: unknown, row: 
 
 async function attempt(env: Env, request: Request, source: Trigger): Promise<string> {
   if (!aiAvailable(env) || !(await isModuleOn(env, "wemposclaude", request))) return "off";
-  const bot = await loadBot(env.FORUM_DB);
+  const bot = await loadBot(forumDb(env));
   if (!bot) return "no-bot";
   const { row, status } = await loadSource(env, bot, source);
   if (!row) return status ?? "not-visible";

@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Batch O — "Make it a Quote" card (public/js/quote-card.js, lazy) and its
 // menu hook (public/js/quote-card-action.js). Pins the vendored canvas-txt
 // and bidi-js files byte for byte with their REUSE licensing, the constants
@@ -42,12 +41,13 @@ import { canQuoteCard, createQuoteCardButton } from "#client/quote-card-action.j
 import { SPOILER_MASK } from "#client/markdown.js";
 import { createPostCard } from "#client/render.js";
 import { t } from "#client/i18n.js";
-import { FakeNode, countByClass, findByClass, makeFakeDocument } from "./helpers/fake-dom.ts";
+import { FakeNode, asFake, countByClass, findByClass, makeFakeDocument, toDom } from "./helpers/fake-dom.ts";
 import { vendorLicense } from "#client/vendor-cdn.js";
 
 const ROOT = new URL("../", import.meta.url);
-const read = (path) => readFileSync(new URL(path, ROOT), "utf8");
-const sha256 = (path) => createHash("sha256").update(readFileSync(new URL(path, ROOT))).digest("hex");
+const need = <T>(value: T | null | undefined, what: string): T => value ?? assert.fail(what);
+const read = (path: string) => readFileSync(new URL(path, ROOT), "utf8");
+const sha256 = (path: string) => createHash("sha256").update(readFileSync(new URL(path, ROOT))).digest("hex");
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 const ORIGIN = "https://wempos-forum.com";
 const BOX = { width: 600, height: 360 };
@@ -56,11 +56,16 @@ const BOX = { width: 600, height: 360 };
 // box is 0.8/0.2 of the size, and every paint call is recorded with the
 // context state it ran under.
 function fakeCanvas() {
-  const calls = { fillText: [], drawImage: [], fillRect: [], toBlob: [] };
+  const calls: {
+    fillText: { text: string; x: number; y: number; direction: string; font: string; fill: string }[];
+    drawImage: unknown[][];
+    fillRect: { x: number; y: number; w: number; h: number; fill: string }[];
+    toBlob: (string | undefined)[];
+  } = { fillText: [], drawImage: [], fillRect: [], toBlob: [] };
   const ctx = {
     font: "10px sans-serif", textAlign: "start", textBaseline: "alphabetic", direction: "inherit",
     fillStyle: "#000000", strokeStyle: "#000000", lineWidth: 1, letterSpacing: "0px", globalAlpha: 1,
-    measureText(text) {
+    measureText(text: unknown) {
       const size = Number(/(\d+(?:\.\d+)?)px/.exec(this.font)?.[1] ?? 10);
       return {
         width: Array.from(String(text)).length * size * 0.5,
@@ -68,11 +73,11 @@ function fakeCanvas() {
         fontBoundingBoxAscent: size * 0.8, fontBoundingBoxDescent: size * 0.2,
       };
     },
-    fillText(text, x, y) {
+    fillText(text: string, x: number, y: number) {
       calls.fillText.push({ text, x, y, direction: this.direction, font: this.font, fill: this.fillStyle });
     },
-    fillRect(x, y, w, h) { calls.fillRect.push({ x, y, w, h, fill: this.fillStyle }); },
-    drawImage(...args) { calls.drawImage.push(args); },
+    fillRect(x: number, y: number, w: number, h: number) { calls.fillRect.push({ x, y, w, h, fill: this.fillStyle }); },
+    drawImage(...args: unknown[]) { calls.drawImage.push(args); },
     createLinearGradient() { return { addColorStop() {} }; },
     save() {}, restore() {}, beginPath() {}, closePath() {}, rect() {}, clip() {}, arc() {}, fill() {},
     moveTo() {}, lineTo() {},
@@ -80,8 +85,8 @@ function fakeCanvas() {
   const canvas = {
     width: 0, height: 0,
     getContext: () => ctx,
-    toDataURL: (type) => `data:${type ?? "image/png"};base64,AAAA`,
-    toBlob(callback, type) { calls.toBlob.push(type); callback({ type, size: 4 }); },
+    toDataURL: (type?: string) => `data:${type ?? "image/png"};base64,AAAA`,
+    toBlob(callback: (blob: { type?: string | undefined; size: number }) => void, type?: string) { calls.toBlob.push(type); callback({ type, size: 4 }); },
   };
   return { canvas, ctx, calls };
 }
@@ -131,7 +136,7 @@ test("quote card caps live in root constants.ts and the client mirrors them", ()
 
 test("fit: a short quote keeps the largest size on one line", () => {
   const { ctx } = fakeCanvas();
-  const fit = fitQuoteText(ctx, "Hello there", { ...BOX, direction: "ltr" });
+  const fit = fitQuoteText(toDom(ctx), "Hello there", { ...BOX, direction: "ltr" });
   assert.equal(fit.fontSize, QUOTE_CARD_FONT_MAX);
   assert.equal(fit.layout.lines.length, 1);
   assert.equal(fit.clipped, false);
@@ -141,7 +146,7 @@ test("fit: longer quotes shrink monotonically and every layout fits the box", ()
   const { ctx } = fakeCanvas();
   let previous = Infinity;
   for (const words of [3, 10, 25, 50, 80]) {
-    const fit = fitQuoteText(ctx, "word ".repeat(words).trim(), { ...BOX, direction: "ltr" });
+    const fit = fitQuoteText(toDom(ctx), "word ".repeat(words).trim(), { ...BOX, direction: "ltr" });
     assert.ok(fit.fontSize <= previous, `${words} words: ${fit.fontSize} <= ${previous}`);
     assert.ok(fit.fontSize >= QUOTE_CARD_FONT_MIN && fit.fontSize <= QUOTE_CARD_FONT_MAX);
     assert.ok(fit.layout.height <= BOX.height, `${words} words fit the height`);
@@ -153,16 +158,16 @@ test("fit: longer quotes shrink monotonically and every layout fits the box", ()
 
 test("fit: text too long even at the minimum size is clipped with an ellipsis", () => {
   const { ctx } = fakeCanvas();
-  const fit = fitQuoteText(ctx, "word ".repeat(2000).trim(), { ...BOX, direction: "ltr" });
+  const fit = fitQuoteText(toDom(ctx), "word ".repeat(2000).trim(), { ...BOX, direction: "ltr" });
   assert.equal(fit.fontSize, QUOTE_CARD_FONT_MIN);
   assert.equal(fit.clipped, true);
   assert.ok(fit.layout.height <= BOX.height);
-  assert.ok(fit.layout.lines.at(-1).text.endsWith("…"));
+  assert.ok(need(fit.layout.lines.at(-1), "last line").text.endsWith("…"));
 });
 
 test("fit: an unbroken 300-character word breaks into lines no wider than the box", () => {
   const { ctx } = fakeCanvas();
-  const fit = fitQuoteText(ctx, "x".repeat(300), { ...BOX, direction: "ltr" });
+  const fit = fitQuoteText(toDom(ctx), "x".repeat(300), { ...BOX, direction: "ltr" });
   assert.ok(fit.layout.lines.length > 1);
   for (const line of fit.layout.lines) assert.ok(line.width <= BOX.width);
   assert.equal(fit.layout.lines.map((line) => line.text).join(""), "x".repeat(300));
@@ -209,14 +214,14 @@ test("textDirection: Arabic, Hebrew and Persian are rtl; Latin, digits-first Lat
 test("an RTL quote is painted with ctx.direction = rtl and right-aligned in the text box", async () => {
   const { canvas, calls } = fakeCanvas();
   const body = "مرحبا بالعالم";
-  const result = await renderQuoteCard({ canvas, item: { body, username: "ann" }, origin: ORIGIN });
+  const result = await renderQuoteCard({ canvas: toDom(canvas), item: { body, username: "ann" }, origin: ORIGIN });
   assert.equal(result.direction, "rtl");
   const quoteCalls = calls.fillText.filter((call) => call.text.trim() && body.includes(call.text.trim()));
   assert.ok(quoteCalls.length > 0, "the quote was painted");
   const { textX, textWidth } = QUOTE_CARD_LAYOUT;
   for (const call of quoteCalls) {
     assert.equal(call.direction, "rtl");
-    const size = Number(/(\d+)px/.exec(call.font)[1]);
+    const size = Number(need(/(\d+)px/.exec(call.font), "font size")[1]);
     const right = call.x + Array.from(call.text).length * size * 0.5;
     assert.ok(Math.abs(right - (textX + textWidth)) < 1, "flush with the box's right edge");
   }
@@ -224,7 +229,7 @@ test("an RTL quote is painted with ctx.direction = rtl and right-aligned in the 
 
 test("an LTR quote is painted with ctx.direction = ltr from the box's left edge", async () => {
   const { canvas, calls } = fakeCanvas();
-  const result = await renderQuoteCard({ canvas, item: { body: "Hello world", username: "ann" }, origin: ORIGIN });
+  const result = await renderQuoteCard({ canvas: toDom(canvas), item: { body: "Hello world", username: "ann" }, origin: ORIGIN });
   assert.equal(result.direction, "ltr");
   const call = calls.fillText.find((entry) => entry.text === "Hello world");
   assert.ok(call);
@@ -236,7 +241,7 @@ test("an LTR quote is painted with ctx.direction = ltr from the box's left edge"
 
 test("the card paints the name, the @handle and the site wordmark", async () => {
   const { canvas, calls } = fakeCanvas();
-  await renderQuoteCard({ canvas, item: { body: "hi", username: "ann", displayName: "Ann B" }, origin: ORIGIN });
+  await renderQuoteCard({ canvas: toDom(canvas), item: { body: "hi", username: "ann", displayName: "Ann B" }, origin: ORIGIN });
   const texts = calls.fillText.map((call) => call.text);
   assert.ok(texts.includes("— Ann B"));
   assert.ok(texts.includes("@ann"));
@@ -260,10 +265,10 @@ test("isDrawableAvatar: only same-origin /api/avatars/ URLs may touch the canvas
 test("a cross-origin or missing avatar is never loaded: the fallback avatar is drawn instead", async () => {
   for (const avatarUrl of ["https://evil.example/a.png", null, undefined]) {
     const { canvas, calls } = fakeCanvas();
-    const loads = [];
+    const loads: string[] = [];
     const result = await renderQuoteCard({
       canvas, item: { body: "hi", username: "ann", avatarUrl }, origin: ORIGIN,
-      loadImage: async (url) => { loads.push(url); return {}; },
+      loadImage: async (url: string) => { loads.push(url); return {}; },
     });
     assert.deepEqual(loads, [], String(avatarUrl));
     assert.equal(calls.drawImage.length, 0);
@@ -275,18 +280,18 @@ test("a cross-origin or missing avatar is never loaded: the fallback avatar is d
 test("a same-origin avatar is loaded by its resolved URL and drawn; a failed load falls back", async () => {
   const image = { naturalWidth: 200, naturalHeight: 100 };
   const { canvas, calls } = fakeCanvas();
-  const loads = [];
+  const loads: string[] = [];
   const result = await renderQuoteCard({
     canvas, item: { body: "hi", username: "ann", avatarUrl: "/api/avatars/7?v=3" }, origin: ORIGIN,
-    loadImage: async (url) => { loads.push(url); return image; },
+    loadImage: async (url: string) => { loads.push(url); return image; },
   });
   assert.deepEqual(loads, [`${ORIGIN}/api/avatars/7?v=3`]);
   assert.equal(calls.drawImage.length, 1);
-  assert.equal(calls.drawImage[0][0], image);
+  assert.equal(need(calls.drawImage[0], "draw")[0], image);
   assert.equal(result.avatar, "image");
   const failed = fakeCanvas();
   const fallback = await renderQuoteCard({
-    canvas: failed.canvas, item: { body: "hi", username: "ann", avatarUrl: "/api/avatars/7" }, origin: ORIGIN,
+    canvas: toDom(failed.canvas), item: { body: "hi", username: "ann", avatarUrl: "/api/avatars/7" }, origin: ORIGIN,
     loadImage: async () => { throw new Error("404"); },
   });
   assert.equal(fallback.avatar, "fallback");
@@ -297,7 +302,7 @@ test("a same-origin avatar is loaded by its resolved URL and drawn; a failed loa
 
 const member = { id: 7, role: null };
 const staff = { id: 1, role: "owner" };
-const post = (extra = {}) => ({
+const post = (extra: Record<string, unknown> = {}) => ({
   id: 5, body: "hi there", createdAt: "2026-11-22T00:00:00Z", visibility: "public",
   author: { id: 9, username: "ann", role: null, avatarUrl: "/api/avatars/9?v=1" }, ...extra,
 });
@@ -312,19 +317,19 @@ test("canQuoteCard: only visible public content by a present author, never a sta
   assert.equal(canQuoteCard(post({ body: "[gif:12345678-1234-1234-1234-123456789abc]" }), member), false);
   assert.equal(canQuoteCard(post(), staff), false, "staff can see banned/blocked content the public cannot");
   assert.equal(canQuoteCard(post({ author: { id: 1, username: "own" } }), staff), true, "staff may quote themselves");
-  assert.equal(canQuoteCard({ id: 3, body: "lobby hi", author: { id: 9, username: "ann" } }, member), true,
+  assert.equal(canQuoteCard({ id: 3, body: "lobby hi", author: { id: 9, username: "ann" } } as never, member), true,
     "a chat message the reader is looking at");
   assert.equal(canQuoteCard(null, member), false);
 });
 
 test("render.js hook: the Quote card action rides visible cards only", () => {
   const doc = () => makeFakeDocument();
-  assert.equal(countByClass(createPostCard(post(), doc(), member), "quote-card-action"), 1);
-  assert.equal(countByClass(createPostCard(post({ parent: { id: 2, body: "x" }, publicLevel: 1 }), doc(), member),
-    "quote-card-action"), 1, "replies too");
-  assert.equal(countByClass(createPostCard(post({ visibility: "hidden" }), doc(), staff), "quote-card-action"), 0);
-  assert.equal(countByClass(createPostCard(post(), doc(), staff), "quote-card-action"), 0);
-  assert.equal(countByClass(createPostCard(post({ author: null }), doc(), member), "quote-card-action"), 0);
+  const actions = (card: unknown) => countByClass(asFake(card), "quote-card-action");
+  assert.equal(actions(createPostCard(post() as never, doc(), member)), 1);
+  assert.equal(actions(createPostCard(post({ parent: { id: 2, body: "x" }, publicLevel: 1 }) as never, doc(), member)), 1, "replies too");
+  assert.equal(actions(createPostCard(post({ visibility: "hidden" }) as never, doc(), staff)), 0);
+  assert.equal(actions(createPostCard(post() as never, doc(), staff)), 0);
+  assert.equal(actions(createPostCard(post({ author: null }) as never, doc(), member)), 0);
 });
 
 test("chat lobby hook: each message row asks createQuoteCardButton with the widget's viewer", () => {
@@ -334,7 +339,7 @@ test("chat lobby hook: each message row asks createQuoteCardButton with the widg
 });
 
 test("quote-card.js is lazy: nothing imports it statically; the action module import()s it", () => {
-  const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
+  const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
     entry.isDirectory() ? walk(join(dir, entry.name)) : entry.name.endsWith(".js") ? [join(dir, entry.name)] : []);
   for (const file of walk(new URL("public/js/", ROOT).pathname)) {
     assert.doesNotMatch(readFileSync(file, "utf8"), /from ["']\.{1,2}\/(?:[\w-]+\/)*quote-card\.js["']/, file);
@@ -344,11 +349,11 @@ test("quote-card.js is lazy: nothing imports it statically; the action module im
 });
 
 test("the action button: a real button that lazy-loads the card with a snapshot of the item", async () => {
-  const opened = [];
+  const opened: { snapshot: unknown; options: { opener?: unknown } }[] = [];
   const item = post();
-  const button = createQuoteCardButton(makeFakeDocument(), item, member, {
-    load: async () => ({ openQuoteCardDialog: (document, snapshot, options) => opened.push({ snapshot, options }) }),
-  });
+  const button = asFake(createQuoteCardButton(makeFakeDocument(), item as never, member, {
+    load: (async () => ({ openQuoteCardDialog: (_document: unknown, snapshot: unknown, options: { opener?: unknown }) => opened.push({ snapshot, options }) })) as never,
+  }));
   assert.equal(button.tagName, "BUTTON");
   assert.equal(button.type, "button");
   assert.ok(button.className.split(" ").includes("quote-card-action"));
@@ -358,9 +363,9 @@ test("the action button: a real button that lazy-loads the card with a snapshot 
   button.dispatch("click");
   await tick();
   assert.equal(opened.length, 1);
-  assert.deepEqual(opened[0].snapshot,
+  assert.deepEqual(need(opened[0], "opened").snapshot,
     { body: "hi there", username: "ann", displayName: "ann", avatarUrl: "/api/avatars/9?v=1" });
-  assert.equal(opened[0].options.opener, button);
+  assert.equal(need(opened[0], "opened").options.opener, button);
   assert.equal(createQuoteCardButton(makeFakeDocument(), post({ visibility: "hidden" }), member), null);
 });
 
@@ -368,10 +373,10 @@ test("the action button: a real button that lazy-loads the card with a snapshot 
 
 function dialogHarness({ clipboard = true } = {}) {
   const body = new FakeNode("body");
-  const clicked = [];
+  const clicked: { href: unknown; download: unknown }[] = [];
   const document = makeFakeDocument({
     body,
-    createElement: (tag) => {
+    createElement: (tag: string) => {
       const node = new FakeNode(tag);
       if (tag === "dialog") {
         node.open = false;
@@ -382,17 +387,17 @@ function dialogHarness({ clipboard = true } = {}) {
       return node;
     },
   });
-  const surfaces = [];
-  const createCanvas = () => { const surface = fakeCanvas(); surfaces.push(surface); return surface.canvas; };
-  const writes = [];
-  const revoked = [];
-  const navigator = clipboard ? { clipboard: { write: async (items) => { writes.push(items); } } } : {};
-  class FakeClipboardItem { constructor(data) { this.data = data; } }
+  const surfaces: ReturnType<typeof fakeCanvas>[] = [];
+  const createCanvas = () => { const surface = fakeCanvas(); surfaces.push(surface); return toDom(surface.canvas); };
+  const writes: unknown[][] = [];
+  const revoked: string[] = [];
+  const navigator = clipboard ? { clipboard: { write: async (items: unknown[]) => { writes.push(items); } } } : {};
+  class FakeClipboardItem { data: unknown; constructor(data: unknown) { this.data = data; } }
   const opener = new FakeNode("button");
   const { dialog, ready } = openQuoteCardDialog(document, { body: "Hello world", username: "ann", avatarUrl: null }, {
     opener, origin: ORIGIN, createCanvas, navigator, ClipboardItem: clipboard ? FakeClipboardItem : undefined,
-    URL: { createObjectURL: () => "blob:quote", revokeObjectURL: (url) => revoked.push(url) },
-  });
+    URL: { createObjectURL: () => "blob:quote", revokeObjectURL: (url: string) => revoked.push(url) },
+  } as never);
   return { body, clicked, dialog, ready, surfaces, writes, revoked, opener, FakeClipboardItem };
 }
 
@@ -413,7 +418,7 @@ test("dialog: Download PNG goes through canvas.toBlob and an <a download> click"
   await h.ready;
   findByClass(h.dialog, "quote-card-download").dispatch("click");
   await tick();
-  assert.deepEqual(h.surfaces[0].calls.toBlob, ["image/png"]);
+  assert.deepEqual(need(h.surfaces[0], "surface").calls.toBlob, ["image/png"]);
   assert.deepEqual(h.clicked, [{ href: "blob:quote", download: quoteCardFileName({ username: "ann" }) }]);
   assert.equal(quoteCardFileName({ username: "ann" }), "quote-ann.png");
   assert.equal(quoteCardFileName({ username: "../a b" }), "quote-___a_b.png");
@@ -428,9 +433,11 @@ test("dialog: Copy image writes one image/png ClipboardItem; the button hides wh
   await tick();
   await tick();
   assert.equal(h.writes.length, 1);
-  assert.equal(h.writes[0].length, 1);
-  assert.ok(h.writes[0][0] instanceof h.FakeClipboardItem);
-  assert.deepEqual(Object.keys(h.writes[0][0].data), ["image/png"]);
+    const written = need(h.writes[0], "write");
+  assert.equal(written.length, 1);
+  const item = need(written[0], "item");
+  assert.ok(item instanceof h.FakeClipboardItem);
+  assert.deepEqual(Object.keys((item as { data: object }).data), ["image/png"]);
   const bare = dialogHarness({ clipboard: false });
   await bare.ready;
   assert.equal(findByClass(bare.dialog, "quote-card-copy").hidden, true);
@@ -439,8 +446,8 @@ test("dialog: Copy image writes one image/png ClipboardItem; the button hides wh
 test("dialog: dark by default; the light toggle re-renders with the light palette", async () => {
   const h = dialogHarness();
   await h.ready;
-  const surface = h.surfaces[0];
-  assert.equal(surface.calls.fillRect[0].fill, QUOTE_CARD_THEMES.dark.background);
+  const surface = need(h.surfaces[0], "surface");
+  assert.equal(need(surface.calls.fillRect[0], "rect").fill, QUOTE_CARD_THEMES.dark.background);
   const toggle = findByClass(h.dialog, "quote-card-theme");
   assert.equal(toggle.getAttribute("aria-pressed"), "false");
   const before = surface.calls.fillRect.length;
@@ -448,7 +455,7 @@ test("dialog: dark by default; the light toggle re-renders with the light palett
   await tick();
   await tick();
   assert.equal(toggle.getAttribute("aria-pressed"), "true");
-  assert.equal(surface.calls.fillRect[before].fill, QUOTE_CARD_THEMES.light.background);
+  assert.equal(need(surface.calls.fillRect[before], "rect").fill, QUOTE_CARD_THEMES.light.background);
 });
 
 test("dialog: Escape and Close both close it, remove it, and return focus to the opener", async () => {

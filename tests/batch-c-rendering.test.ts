@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Batch C (post content rendering): vendored KaTeX, Mermaid (+ svg-pan-zoom),
 // ansi_up, json-formatter-js and DOMPurify. Pins the byte-for-byte vendor
 // files and their REUSE licensing, an unchanged CSP (fonts ride default-src
@@ -42,11 +41,11 @@ import {
   MERMAID_SRC, SVG_PAN_ZOOM_SRC, ansiToSafeHtml, enhanceRenderedBody, hardenTreeLinks, isAnsiFence, isMermaidFence,
   jsonTreePlan, mermaidSvgParts,
 } from "#client/rich-blocks.js";
-import { FakeNode, findByClass, makeFakeDocument } from "./helpers/fake-dom.ts";
+import { FakeNode, findByClass, makeFakeDocument, toDom } from "./helpers/fake-dom.ts";
 
 const ROOT = new URL("../", import.meta.url);
-const read = (path) => readFileSync(new URL(path, ROOT), "utf8");
-const sha = (path) => createHash("sha256").update(readFileSync(new URL(path, ROOT))).digest("hex");
+const read = (path: string) => readFileSync(new URL(path, ROOT), "utf8");
+const sha = (path: string) => createHash("sha256").update(readFileSync(new URL(path, ROOT))).digest("hex");
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 const ESC = "\u001b";
 
@@ -104,15 +103,15 @@ test("the Batch C caps live in root constants.ts and the client mirrors them exa
 // ---------------------------------------------------------------- CSP
 
 test("CSP: script-src pinned, no unsafe-eval/inline, KaTeX fonts only from the pinned CDN path", () => {
-  for (const csp of [secureResponse(new Response("x")).headers.get("Content-Security-Policy"),
-    securityHeaders(new Headers()).get("Content-Security-Policy")]) {
+  for (const csp of [secureResponse(new Response("x")).headers.get("Content-Security-Policy") ?? "",
+    (securityHeaders(new Headers()).get("Content-Security-Policy") ?? "")]) {
     assert.doesNotMatch(csp, /unsafe-eval|unsafe-inline|wasm-unsafe-eval/);
     assert.match(csp, /default-src 'self';/);
     // 'self' plus, at most, exact sha256 hashes (v5.79 embeds add WaveSurfer's
     // one static shadow <style>) and jsDelivr's /npm/ path; never 'unsafe-inline'.
     assert.match(csp, /style-src 'self'(?: 'sha256-[A-Za-z0-9+/=]+')*(?: https:\/\/cdn\.jsdelivr\.net\/npm\/)?;/);
   }
-  const html = secureResponse(new Response("x")).headers.get("Content-Security-Policy");
+  const html = secureResponse(new Response("x")).headers.get("Content-Security-Policy") ?? "";
   // KaTeX's fonts come with its stylesheet from the pinned jsDelivr copy.
   assert.match(html, /(?:^|; )font-src 'self' https:\/\/cdn\.jsdelivr\.net\/npm\/;/);
   // 2026-12-13: 'self', the import map's hash and the pinned CDN path only.
@@ -145,7 +144,7 @@ test("splitMath: $…$ inline and $$…$$ display, raw text kept for the fallbac
 });
 
 test("splitMath leaves prices, escapes, inline code, spoilers and oversized runs alone", () => {
-  const plain = (text) => assert.deepEqual(splitMath(text), [{ kind: "text", value: text }], JSON.stringify(text));
+  const plain = (text: string) => assert.deepEqual(splitMath(text), [{ kind: "text", value: text }], JSON.stringify(text));
   plain("costs $5 and $10 today");
   plain("a $ b $ c");
   plain("escaped \\$x$ stays");
@@ -154,13 +153,13 @@ test("splitMath leaves prices, escapes, inline code, spoilers and oversized runs
   plain("$" + "x".repeat(MATH_MAX_CHARS + 1) + "$");
   plain("no math here");
   plain("$$$$");
-  assert.equal(splitMath("$" + "x".repeat(MATH_MAX_CHARS) + "$")[0].kind, "math", "the cap is inclusive");
+  assert.equal(splitMath("$" + "x".repeat(MATH_MAX_CHARS) + "$")[0]?.kind, "math", "the cap is inclusive");
 });
 
 test("markup inside math is never parsed: the placeholder holds the literal source", () => {
   const document = makeFakeDocument();
   const article = document.createElement("article");
-  renderBodyBlocks({ body: "see $<script>alert(1)</script>$ and $<img src=x onerror=alert(1)>$" }, document, article);
+  renderBodyBlocks({ body: "see $<script>alert(1)</script>$ and $<img src=x onerror=alert(1)>$" }, document, toDom(article));
   const math = findByClass(article, "math-inline");
   assert.ok(math);
   assert.equal(math.textContent, "$<script>alert(1)</script>$");
@@ -170,7 +169,7 @@ test("markup inside math is never parsed: the placeholder holds the literal sour
 test("math is never detected inside code fences or inline code", () => {
   const document = makeFakeDocument();
   const article = document.createElement("article");
-  renderBodyBlocks({ body: "```\n$x$\n```\nuse `$y$` here" }, document, article);
+  renderBodyBlocks({ body: "```\n$x$\n```\nuse `$y$` here" }, document, toDom(article));
   assert.equal(findByClass(article, "math-inline"), null);
 });
 
@@ -189,7 +188,7 @@ test("real KaTeX with our options refuses javascript: links, HTML and attribute 
   context.window = context;
   context.self = context;
   vm.runInContext(read("public/js/vendor/katex/katex.min.js"), context);
-  const render = (tex) => context.katex.renderToString(tex, { ...KATEX_OPTIONS });
+  const render = (tex: string) => context.katex.renderToString(tex, { ...KATEX_OPTIONS });
   for (const tex of ["\\href{javascript:alert(1)}{x}", "\\url{javascript:alert(1)}", "\\htmlId{x}{y}",
     "\\htmlData{onclick=alert(1)}{y}", "\\includegraphics{https://evil.example/x.png}"]) {
     const html = render(tex);
@@ -206,9 +205,9 @@ test("typesetMath renders each placeholder with the frozen options and keeps raw
   ok.textContent = "$x$";
   const bad = document.createElement("span");
   bad.textContent = "$$y$$";
-  const calls = [];
+  const calls: { tex: string; options: Record<string, unknown> }[] = [];
   const katex = {
-    render(tex, node, options) {
+    render(tex: string, node: FakeNode, options: Record<string, unknown>) {
       calls.push({ tex, options });
       if (tex === "y") throw new Error("boom");
       node.textContent = "RENDERED";
@@ -218,9 +217,9 @@ test("typesetMath renders each placeholder with the frozen options and keeps raw
     { loadKatex: async () => katex });
   assert.equal(ok.textContent, "RENDERED");
   assert.equal(bad.textContent, "$$y$$");
-  assert.equal(calls[0].options.trust, false);
-  assert.equal(calls[0].options.displayMode, false);
-  assert.equal(calls[1].options.displayMode, true);
+  assert.equal(calls[0]?.options.trust, false);
+  assert.equal(calls[0]?.options.displayMode, false);
+  assert.equal(calls[1]?.options.displayMode, true);
 });
 
 // ---------------------------------------------------------------- DOMPurify
@@ -239,18 +238,18 @@ test("DOMPurify configs only ever tighten: SVG forbids foreignObject/script/link
   }
   for (const config of [SVG_PURIFY_CONFIG, ANSI_PURIFY_CONFIG, INPLACE_PURIFY_CONFIG]) {
     assert.ok(Object.isFrozen(config));
-    assert.equal(config.ALLOW_UNKNOWN_PROTOCOLS ?? false, false);
-    assert.equal(config.SAFE_FOR_TEMPLATES ?? false, false);
+    assert.equal((config as Record<string, unknown>).ALLOW_UNKNOWN_PROTOCOLS ?? false, false);
+    assert.equal((config as Record<string, unknown>).SAFE_FOR_TEMPLATES ?? false, false);
   }
 });
 
 test("purifyInPlace hands DOMPurify the node and the frozen in-place config", () => {
-  const seen = [];
-  const purify = { sanitize: (node, config) => seen.push({ node, config }) };
+  const seen: { node: unknown; config: Record<string, unknown> }[] = [];
+  const purify = { sanitize: (node: unknown, config: Record<string, unknown>) => seen.push({ node, config }) };
   const node = new FakeNode("p");
   purifyInPlace(purify, node);
-  assert.equal(seen[0].node, node);
-  assert.equal(seen[0].config.IN_PLACE, true);
+  assert.equal(seen[0]?.node, node);
+  assert.equal(seen[0]?.config.IN_PLACE, true);
   assert.doesNotThrow(() => purifyInPlace(null, node), "no DOMPurify: nothing to do");
 });
 
@@ -298,12 +297,12 @@ test("mermaidSvgParts: style elements leave the fragment as text, scripts never 
   svg.append(style, rect);
   fragment.append(svg);
   const purify = {
-    sanitize: (html, config) => {
+    sanitize: (_html: string, config: Record<string, unknown>) => {
       assert.equal(config.RETURN_DOM_FRAGMENT, true);
       return fragment;
     },
   };
-  const parts = mermaidSvgParts(purify, "<svg>…</svg>");
+  const parts = mermaidSvgParts(purify, "<svg>…</svg>") ?? assert.fail("parts");
   assert.equal(parts.svg, svg);
   assert.equal(parts.css, "#d1 .node{fill:#eee}");
   assert.equal(svg.querySelector("style"), null);
@@ -314,9 +313,10 @@ test("mermaidSvgParts: style elements leave the fragment as text, scripts never 
 // Mermaid 13 renders without a DOM, so the real vendored bundle runs here
 // with our exact config. Hostile labels, links, click callbacks and an
 // %%{init}%% downgrade attempt must all come out as inert SVG text.
-async function realMermaid(theme) {
+type RealMermaid = { initialize(config: unknown): void; render(id: string, source: string): Promise<{ svg: string }> };
+async function realMermaid(theme: string) {
   const sandbox = { console: { ...console, warn() {}, error() {} }, TextEncoder, TextDecoder, URL, setTimeout, clearTimeout,
-    queueMicrotask, structuredClone };
+    queueMicrotask, structuredClone } as unknown as { [key: string]: unknown; mermaid: RealMermaid };
   sandbox.globalThis = sandbox;
   sandbox.self = sandbox;
   vm.runInNewContext(read("public/js/vendor/mermaid.min.js"), sandbox);
@@ -347,7 +347,7 @@ test("real Mermaid under MERMAID_CONFIG: hostile labels, links and directives st
 test("real Mermaid: the dark theme still changes the diagram's colours", async () => {
   const light = await (await realMermaid("default")).render("light", "flowchart LR\n  A --> B");
   const dark = await (await realMermaid("dark")).render("dark", "flowchart LR\n  A --> B");
-  const background = (svg) => svg.svg.match(/--mermaid-mainBkg,(#[0-9a-f]+)/i)?.[1];
+  const background = (svg: { svg: string }) => svg.svg.match(/--mermaid-mainBkg,(#[0-9a-f]+)/i)?.[1];
   assert.ok(background(light) && background(dark));
   assert.notEqual(background(light), background(dark));
 });
@@ -362,7 +362,7 @@ test("ANSI fences: ansi/console info AND a real escape character", () => {
 });
 
 test("real ansi_up through ansiToSafeHtml: colours as classes, HTML always escaped, no links", async () => {
-  const { AnsiUp } = await import(new URL("public/js/vendor/ansi_up.js", ROOT));
+  const { AnsiUp } = (await import(new URL("public/js/vendor/ansi_up.js", ROOT).href)) as { AnsiUp: never };
   const html = ansiToSafeHtml(AnsiUp, `${ESC}[31m<script>alert(1)</script>${ESC}[0m <img src=x onerror=alert(1)>`
     + `${ESC}]8;;javascript:alert(1)${ESC}\\click${ESC}]8;;${ESC}\\`
     + `${ESC}]8;;https://evil.example/${ESC}\\link${ESC}]8;;${ESC}\\`);
@@ -373,12 +373,12 @@ test("real ansi_up through ansiToSafeHtml: colours as classes, HTML always escap
 
 // ---------------------------------------------------------------- json
 
-const jsonLines = (n) => JSON.stringify(Object.fromEntries(Array.from({ length: n }, (_, i) => [`k${i}`, i])), null, 1);
+const jsonLines = (n: number) => JSON.stringify(Object.fromEntries(Array.from({ length: n }, (_, i) => [`k${i}`, i])), null, 1);
 
 test("jsonTreePlan: json fences of at least JSON_TREE_MIN_LINES valid lines only", () => {
   const long = jsonLines(JSON_TREE_MIN_LINES);
   assert.ok(long.split("\n").length >= JSON_TREE_MIN_LINES);
-  assert.deepEqual(jsonTreePlan("json", long).value.k0, 0);
+  assert.deepEqual(((jsonTreePlan("json", long) ?? assert.fail("plan")).value as Record<string, number>).k0, 0);
   assert.equal(jsonTreePlan("json", '{"a":1}'), null, "short blocks stay plain");
   assert.equal(jsonTreePlan("js", long), null);
   assert.equal(jsonTreePlan("json", "," + long), null, "invalid JSON stays plain");
@@ -389,11 +389,11 @@ test("a long json block gets a tree toggle; the copy button still copies the raw
   const document = makeFakeDocument();
   const article = document.createElement("article");
   const body = "```json\n" + jsonLines(JSON_TREE_MIN_LINES) + "\n```";
-  renderBodyBlocks({ body }, document, article);
+  renderBodyBlocks({ body }, document, toDom(article));
   const toggle = findByClass(article, "json-tree-toggle");
   assert.ok(toggle, "toggle button");
   assert.equal(toggle.getAttribute("aria-pressed"), "false");
-  const code = findByClass(article, "post-codeblock").getElementsByTagName("code")[0];
+  const code = (findByClass(article, "post-codeblock") ?? assert.fail("block")).getElementsByTagName("code")[0] ?? assert.fail("code");
   assert.equal(code.textContent, jsonLines(JSON_TREE_MIN_LINES));
 });
 
@@ -413,20 +413,20 @@ test("hardenTreeLinks: tree anchors open safely; anything not http(s) loses its 
 // ---------------------------------------------------------------- lazy loading
 
 function headDocument() {
-  const appended = [];
+  const appended: FakeNode[] = [];
   const head = new FakeNode("head");
-  head.append = (...nodes) => {
-    appended.push(...nodes);
+  head.append = (...nodes: unknown[]) => {
+    appended.push(...(nodes as FakeNode[]));
   };
   return { document: makeFakeDocument({ head }), appended };
 }
 
-const srcs = (appended) => appended.map((node) => node.getAttribute("src") ?? node.getAttribute("href"));
+const srcs = (appended: FakeNode[]) => appended.map((node) => node.getAttribute("src") ?? node.getAttribute("href"));
 
 test("a plain body loads no Batch C library at all", async () => {
   const { document, appended } = headDocument();
   const article = document.createElement("article");
-  renderBodyBlocks({ body: "hello **world**\n```js\nx\n```" }, document, article);
+  renderBodyBlocks({ body: "hello **world**\n```js\nx\n```" }, document, toDom(article));
   await tick();
   for (const src of [KATEX_SRC, KATEX_CSS, MERMAID_SRC, PURIFY_SRC, SVG_PAN_ZOOM_SRC, JSON_FORMATTER_SRC]) {
     assert.ok(!srcs(appended).includes(src), src);
@@ -436,7 +436,7 @@ test("a plain body loads no Batch C library at all", async () => {
 test("math in a body loads KaTeX (script + same-origin stylesheet) and nothing else", async () => {
   const { document, appended } = headDocument();
   const article = document.createElement("article");
-  renderBodyBlocks({ body: "area $\\pi r^2$" }, document, article);
+  renderBodyBlocks({ body: "area $\\pi r^2$" }, document, toDom(article));
   await tick();
   assert.ok(srcs(appended).includes(vendorUrl(KATEX_SRC)));
   assert.ok(srcs(appended).includes(vendorUrl(KATEX_CSS)));
@@ -444,8 +444,8 @@ test("math in a body loads KaTeX (script + same-origin stylesheet) and nothing e
   // Every one is a pinned jsDelivr file, loaded with its SRI hash.
   for (const node of appended) {
     const src = node.getAttribute("src") ?? node.getAttribute("href");
-    assert.match(src, /^https:\/\/cdn\.jsdelivr\.net\/npm\/[\w@./-]+@\d[\w.-]*\/[\w/.-]+$/);
-    assert.match(node.getAttribute("integrity"), /^sha384-[A-Za-z0-9+/]{64}$/);
+    assert.match(src ?? "", /^https:\/\/cdn\.jsdelivr\.net\/npm\/[\w@./-]+@\d[\w.-]*\/[\w/.-]+$/);
+    assert.match(node.getAttribute("integrity") ?? "", /^sha384-[A-Za-z0-9+/]{64}$/);
     assert.equal(node.getAttribute("crossorigin"), "anonymous");
   }
 });
@@ -453,7 +453,7 @@ test("math in a body loads KaTeX (script + same-origin stylesheet) and nothing e
 test("a mermaid fence loads Mermaid and DOMPurify lazily; the source block stays as the fallback", async () => {
   const { document, appended } = headDocument();
   const article = document.createElement("article");
-  renderBodyBlocks({ body: "```mermaid\ngraph TD; A-->B\n```" }, document, article);
+  renderBodyBlocks({ body: "```mermaid\ngraph TD; A-->B\n```" }, document, toDom(article));
   await tick();
   assert.ok(srcs(appended).includes(vendorUrl(MERMAID_SRC)));
   assert.ok(srcs(appended).includes(vendorUrl(PURIFY_SRC)));
@@ -469,29 +469,29 @@ test("enhanceRenderedBody wires mermaid output through DOMPurify and the strict 
   svg.setAttribute("viewBox", "0 0 100 50");
   const fragment = new FakeNode("fragment");
   fragment.append(svg);
-  const seen = {};
+  const seen: { config?: { securityLevel?: string }; source?: string; purified?: { FORBID_TAGS: string[] } } = {};
   const mermaid = {
-    initialize: (config) => {
+    initialize: (config: { securityLevel?: string }) => {
       seen.config = config;
     },
-    render: async (id, source) => {
+    render: async (_id: string, source: string) => {
       seen.source = source;
       return { svg: "<svg></svg>" };
     },
   };
   const purify = {
-    sanitize: (html, config) => {
+    sanitize: (_html: string, config: { FORBID_TAGS: string[] }) => {
       seen.purified = config;
       return fragment;
     },
   };
   await enhanceRenderedBody(document, { math: [], ansi: [], mermaid: [{ pre, source: "graph TD; A-->B" }] }, {
-    loadMermaid: async () => mermaid, loadPurify: async () => purify, loadPanZoom: async () => null,
+    loadMermaid: async () => mermaid, loadPurify: async () => purify, loadPanZoom: (async () => null) as never,
     attachShadow: (host) => host,
   });
-  assert.equal(seen.config.securityLevel, "strict");
+  assert.equal(seen.config?.securityLevel, "strict");
   assert.equal(seen.source, "graph TD; A-->B");
-  assert.ok(seen.purified.FORBID_TAGS.includes("foreignObject"));
+  assert.ok(seen.purified?.FORBID_TAGS.includes("foreignObject"));
   assert.ok(findByClass(article, "post-mermaid"), "diagram figure inserted");
   assert.equal(pre.hidden, true, "source hidden behind the toggle, not removed");
   assert.ok(findByClass(article, "mermaid-source-toggle"));
@@ -509,7 +509,7 @@ test("a mermaid source over the cap is never handed to Mermaid", async () => {
         return { svg: "" };
       },
     }),
-    loadPurify: async () => ({ sanitize: () => new FakeNode("fragment") }), loadPanZoom: async () => null,
+    loadPurify: async () => ({ sanitize: () => new FakeNode("fragment") }), loadPanZoom: (async () => null) as never,
   });
   assert.equal(rendered, false);
 });
@@ -526,7 +526,7 @@ test("a Mermaid failure leaves the source block visible", async () => {
         throw new Error("parse");
       },
     }),
-    loadPurify: async () => ({ sanitize: () => new FakeNode("fragment") }), loadPanZoom: async () => null,
+    loadPurify: async () => ({ sanitize: () => new FakeNode("fragment") }), loadPanZoom: (async () => null) as never,
   });
   assert.equal(pre.hidden, false);
   assert.equal(findByClass(article, "post-mermaid"), null);
@@ -540,22 +540,22 @@ test("an ANSI fence renders through ansi_up then DOMPurify into the same code el
   const span = new FakeNode("span");
   span.textContent = "red";
   fragment.append(span);
-  let config;
+  let config = undefined as { ALLOWED_TAGS: string[] } | undefined;
   class FakeAnsiUp {
-    ansi_to_html(text) {
+    ansi_to_html(text: string) {
       return `<span class="ansi-red-fg">${text.slice(5)}</span>`;
     }
   }
   await enhanceRenderedBody(document, { math: [], mermaid: [], ansi: [{ code, source: code.textContent }] }, {
-    loadAnsiUp: async () => FakeAnsiUp,
+    loadAnsiUp: (async () => FakeAnsiUp) as never,
     loadPurify: async () => ({
-      sanitize: (html, c) => {
+      sanitize: (_html: string, c: { ALLOWED_TAGS: string[] }) => {
         config = c;
         return fragment;
       },
     }),
   });
-  assert.deepEqual([...config.ALLOWED_TAGS], ["span"]);
+  assert.deepEqual([...(config?.ALLOWED_TAGS ?? [])], ["span"]);
   assert.equal(code.textContent, "red");
 });
 
@@ -583,9 +583,9 @@ test("edit then cancel hides the diagram with the body and never reveals its hid
   pre.className = "post-codeblock";
   pre.hidden = true;
   article.append(figure, pre);
-  assert.equal(openEditForm(article, document), true);
+  assert.equal(openEditForm(toDom(article), document), true);
   assert.equal(figure.hidden, true);
-  closeEditForm(article);
+  closeEditForm(toDom(article));
   assert.equal(figure.hidden, false);
   assert.equal(pre.hidden, true, "the source stays behind its toggle");
 });
