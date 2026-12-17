@@ -18,9 +18,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 import { otherHostUrl } from "./admin-host.ts";
-import { api, setCsrfToken } from "./api.ts";
+import { api, fieldOf, setCsrfToken } from "./api.ts";
 import { i18nReady, t } from "./i18n.ts";
 import { createVersionProbe, reloadIfStaleBuild } from "./build-guard.ts";
 import { prepareRouteModule } from "./route-preparation.ts";
@@ -40,7 +39,8 @@ import {
   createPanel,
   element,
   getConfirmHandler,
-  main,
+  mainContent,
+  need,
   setMessage,
 } from "./dom.ts";
 // v5.84 load order: every route module except the header chrome is
@@ -52,6 +52,9 @@ import {
   loadRouteModule,
   loadedRouteModule,
 } from "./route-modules.ts";
+import type { RouteModule } from "./route-modules.ts";
+import type { AppRoute } from "./state.ts";
+import type { AccountsV2Status } from "./accounts-v2.ts";
 
 // v4.0 plan 4 Task 2: the boot state lives in state.js (route modules read
 // and write the same bag). renderRoute is hoisted, so it can be published
@@ -121,31 +124,88 @@ import { enhanceFunView, noteUnreadCount, startFunExtras } from "./fun-gate.ts";
 
 // One /api/version answer per minute, shared by the route guard, the
 // version tag and the stale-build timer (each ask is a Worker request).
-const versionProbe = createVersionProbe({ api });
+interface VersionInfo { readonly version?: unknown; readonly commit?: unknown }
+const versionProbe = createVersionProbe({ api }) as () => Promise<VersionInfo | null | undefined>;
+
+interface SetupStatus {
+  readonly required?: unknown;
+  readonly secretConfigured?: unknown;
+  readonly passwordSecurityConfigured?: unknown;
+}
+interface SessionUser {
+  readonly id?: number | string;
+  readonly role?: unknown;
+  readonly accountsV2?: AccountsV2Status | null;
+  readonly invitedBy?: string;
+  readonly [field: string]: unknown;
+}
+interface Session {
+  readonly csrfToken?: unknown;
+  readonly user: SessionUser | null;
+  readonly unreadNotifications?: unknown;
+}
+interface RouteContext {
+  readonly session: Session;
+  readonly setupRequired: unknown;
+  readonly setupConfigured: unknown;
+}
+// The render function each ROUTE_OWNERS module exports (route-modules.ts).
+interface RouteViews extends RouteModule {
+  renderSetupRoute(...args: unknown[]): unknown;
+  renderSignInRoute(...args: unknown[]): unknown;
+  renderHomeRoute(...args: unknown[]): unknown;
+  renderSettingsRoute(...args: unknown[]): unknown;
+  renderMineRoute(...args: unknown[]): unknown;
+  renderLeaderboardRoute(...args: unknown[]): unknown;
+  renderRulesRoute(...args: unknown[]): unknown;
+  renderAboutRoute(...args: unknown[]): unknown;
+  renderUsersRoute(...args: unknown[]): unknown;
+  renderPublishedPageRoute(...args: unknown[]): unknown;
+  renderMcpSetupRoute(...args: unknown[]): unknown;
+  renderTagsRoute(...args: unknown[]): unknown;
+  renderTagRoute(...args: unknown[]): unknown;
+  renderCategoryRoute(...args: unknown[]): unknown;
+  renderPostRoute(...args: unknown[]): unknown;
+  renderProfileRoute(...args: unknown[]): unknown;
+  renderAdminRoute(...args: unknown[]): unknown;
+  renderNotificationsRoute(...args: unknown[]): unknown;
+  renderBookmarksRoute(...args: unknown[]): unknown;
+  renderFullSearchRoute(...args: unknown[]): unknown;
+}
+interface ProfileThemeModule extends RouteModule { clearProfileTheme(): void }
+interface ComposerInputs extends RouteModule {
+  handleComposerFileSelection(input: HTMLInputElement): unknown;
+  uploadCommunityGif(input: HTMLInputElement): unknown;
+}
+type FormHandler = (form: HTMLFormElement, text: (name: string) => string, values: FormData) => unknown;
+// Clicks only reach handleButtonAction through button[data-action], so the action is set.
+interface ActionButton extends HTMLButtonElement { readonly dataset: DOMStringMap & { readonly action: string } }
+type ButtonHandler = (button: ActionButton) => unknown;
+type ClientFailure = string | { readonly message?: unknown; readonly stack?: unknown } | null | undefined;
 
 // Once the owner account exists, setup can never be required again, so the
 // tab keeps that answer instead of asking on every route change.
-let finishedSetup = null;
-function readSetupStatus() {
+let finishedSetup: SetupStatus | null = null;
+function readSetupStatus(): Promise<SetupStatus> {
   if (finishedSetup) return Promise.resolve(finishedSetup);
-  return api("/api/setup/status").then((setup) => {
+  return api<SetupStatus>("/api/setup/status").then((setup) => {
     if (setup && setup.required === false) finishedSetup = setup;
     return setup;
   });
 }
 
-async function prepareRouteContext(version) {
+async function prepareRouteContext(version: unknown): Promise<RouteContext | null> {
   const [sessionReply, setup, staleBuild] = await Promise.all([
     api("/api/session"),
     readSetupStatus(),
     reloadIfStaleBuild({
       api: versionProbe,
-      servedBuild: document.querySelector('meta[name="app-build"]')?.content || "",
+      servedBuild: document.querySelector<HTMLMetaElement>('meta[name="app-build"]')?.content || "",
       reload: () => location.reload(),
     }),
   ]);
   if (version !== state.renderVersion || staleBuild) return null;
-  let session = sessionReply;
+  let session = sessionReply as Session;
   // The invite claim below is a mutating POST, so the session's CSRF token
   // is stored first (v5.37 L1: set after it, the first load back from
   // sign-up sent no X-CSRF-Token and the claim was refused).
@@ -179,8 +239,8 @@ async function prepareRouteContext(version) {
   };
 }
 
-function setRouteTitle(route) {
-  const pageNames = {
+function setRouteTitle(route: AppRoute) {
+  const pageNames: Record<string, string> = {
     home: t("app.siteName"),
     search: t("app.pageSearch"),
     settings: t("settings.title"),
@@ -210,17 +270,18 @@ function setRouteTitle(route) {
     ? t("app.siteName")
     : route.name === "category"
       // Categories (v3.1): the title carries the category's display name.
-      ? t("app.titleWithPage", { page: route.board ? boardLabel(route.board) : t("app.pageCategory") })
+      ? t("app.titleWithPage", { page: route.board ? boardLabel(String(route.board)) : t("app.pageCategory") })
       : t("app.titleWithPage", { page: pageNames[route.name] || pageNames.home });
 }
 
 // Invite landing (v5.34): keep the ref for this tab, then either show the
 // sign-up door (signed out) or claim it now and go home (signed in).
-async function renderJoinRoute(route, context) {
+async function renderJoinRoute(route: AppRoute, context: RouteContext) {
+  const main = mainContent();
   rememberInviteRef(undefined, route.ref);
   if (context.session.user) {
     await claimPendingInvite(api);
-    state.router.navigate("/", { replace: true });
+    state.router?.navigate("/", { replace: true });
     return;
   }
   main.append(createJoinPage(document, FORUM_SIGN_IN_PATH));
@@ -230,6 +291,7 @@ function renderNotFoundRoute() {
   // v5.2 (owner order "not found should say 404"): a large 404 above the
   // heading. The numerals are universal, so no string key; aria-hidden keeps
   // the h1 ("Page not found") as what assistive tech announces.
+  const main = mainContent();
   const code = document.createElement("p");
   code.className = "not-found-code";
   code.setAttribute("aria-hidden", "true");
@@ -243,7 +305,7 @@ function renderNotFoundRoute() {
 // Anonymous client exceptions are sent to the same-origin Worker. The
 // server fingerprints the payload and retains only daily aggregates.
 let clientErrorReportingInstalled = false;
-function boundedClientErrorPayload(fields) {
+function boundedClientErrorPayload(fields: { readonly stack: string; readonly [field: string]: unknown }) {
   const encoder = new TextEncoder();
   const stack = Array.from(fields.stack);
   let low = 0;
@@ -257,7 +319,7 @@ function boundedClientErrorPayload(fields) {
   return JSON.stringify({ ...fields, stack: stack.slice(0, low).join("") });
 }
 
-function reportClientError(kind, error, routeName = null) {
+function reportClientError(kind: string, error: ClientFailure, routeName: string | null = null) {
   if (navigator.globalPrivacyControl === true || navigator.doNotTrack === "1") return;
   const route = routeName ?? state.activeRoute?.name;
   const safeRoute = typeof route === "string" && route !== "not-found" ? route : "home";
@@ -267,8 +329,8 @@ function reportClientError(kind, error, routeName = null) {
     route: safeRoute,
     kind,
     message: message.slice(0, 500),
-    stack: typeof error?.stack === "string" ? error.stack.slice(0, 2000) : "",
-    build: document.querySelector('meta[name="app-build"]')?.content || "",
+    stack: typeof error === "object" && typeof error?.stack === "string" ? error.stack.slice(0, 2000) : "",
+    build: document.querySelector<HTMLMetaElement>('meta[name="app-build"]')?.content || "",
   });
   try {
     const body = new Blob([payload], { type: "application/json" });
@@ -294,7 +356,8 @@ function installClientErrorReporting() {
   });
 }
 
-async function renderRoute(route) {
+async function renderRoute(route: AppRoute): Promise<void> {
+  const main = mainContent();
   // The admin panel has its own host (2026-12-17): the desk opens there, and
   // the admin host sends every other page back to the forum.
   const elsewhere = otherHostUrl(route.name);
@@ -326,7 +389,7 @@ async function renderRoute(route) {
   main.classList.remove("profile-theme-scope");
   // v5.84: a profile theme can only be applied once routes/profile.js has
   // loaded; before that there is nothing to clear.
-  loadedRouteModule("profile")?.clearProfileTheme();
+  (loadedRouteModule("profile") as ProfileThemeModule | null)?.clearProfileTheme();
   main.replaceChildren();
   setMessage();
 
@@ -334,7 +397,7 @@ async function renderRoute(route) {
   // before importing a lazy route module: otherwise WebKit can combine an
   // old module already in its module map with a newer route module and fail
   // named-export linking (for example, vendorIcon).
-  const owner = ROUTE_OWNERS[route.name] ?? null;
+  const owner = (ROUTE_OWNERS as Readonly<Record<string, string>>)[route.name] ?? null;
   const prepared = await prepareRouteModule({
     version,
     prepareContext: prepareRouteContext,
@@ -344,7 +407,7 @@ async function renderRoute(route) {
   const { context, view } = prepared;
   // login_required (docs/site-settings.md): a guest only gets the sign-in pages.
   if (version === state.renderVersion && guestMustSignIn(route.name, context.session)) {
-    state.router.navigate("/signin", { replace: true });
+    state.router?.navigate("/signin", { replace: true });
     return;
   }
   if (version !== state.renderVersion) return;
@@ -359,8 +422,8 @@ async function renderRoute(route) {
     renderRulesRoute, renderAboutRoute, renderUsersRoute, renderPublishedPageRoute, renderMcpSetupRoute, renderTagsRoute, renderTagRoute, renderCategoryRoute, renderPostRoute,
     renderProfileRoute, renderAdminRoute, renderNotificationsRoute, renderBookmarksRoute,
     renderFullSearchRoute,
-  } = view ?? {};
-  const renderers = {
+  } = (view ?? {}) as RouteViews;
+  const renderers: Record<string, () => unknown> = {
     setup: () => renderSetupRoute(context),
     signin: () => renderSignInRoute(context),
     home: () => renderHomeRoute(route, context, version),
@@ -388,7 +451,8 @@ async function renderRoute(route) {
   const renderPage = renderers[route.name] || renderNotFoundRoute;
   try {
     await renderPage();
-  } catch (error) {
+  } catch (caught) {
+    const error = caught as { status?: unknown } | null | undefined;
     // A post that no longer exists (deleted, or a stale link/history entry)
     // is a 404 page, not an error bar (wave 5.6 F1).
     // An unknown tag (v5.44) is the same 404 page.
@@ -400,20 +464,20 @@ async function renderRoute(route) {
   if (version === state.renderVersion) enhanceFunView(main);
 }
 
-function readForm(form) {
+function readForm(form: HTMLFormElement) {
   return new FormData(form);
 }
 
-async function submitForm(form) {
+async function submitForm(form: HTMLFormElement) {
   const values = readForm(form);
-  const type = form.dataset.form;
-  const text = (name) => String(values.get(name) ?? "");
+  const type = form.dataset.form ?? "";
+  const text = (name: string) => String(values.get(name) ?? "");
 
-  const handlers = {
+  const handlers: Record<string, unknown> = {
     ...wallFormHandlers,
     ...passkeyFormHandlers,
-    "accounts-v2-upgrade": (form, formText) => submitAccountsV2Upgrade(formText, {
-      rerender: () => state.renderRoute(state.activeRoute),
+    "accounts-v2-upgrade": (_form: HTMLFormElement, formText: (name: string) => string) => submitAccountsV2Upgrade(formText, {
+      rerender: () => state.renderRoute?.(state.activeRoute),
       setMessage,
     }),
   };
@@ -427,24 +491,24 @@ async function submitForm(form) {
   setMessage(t("app.saving"));
   // Route-module handlers take (form, text, values); entries still owned in
   // app.js are zero-arg closures that ignore the arguments — call uniformly.
-  await handler(form, text, values);
+  await (handler as FormHandler)(form, text, values);
 }
 
-function handleInternalNavigation(event) {
+function handleInternalNavigation(event: MouseEvent) {
   if (!isPlainLeftClick(event)) return false;
-  const anchor = event.target.closest("a");
+  const anchor = (event.target as Element).closest("a");
   if (!anchor || anchor.origin !== location.origin || !anchor.pathname.startsWith("/") ||
       anchor.hash || anchor.hasAttribute("download")) return false;
   event.preventDefault();
-  state.router.navigate(anchor.pathname + anchor.search);
+  state.router?.navigate(anchor.pathname + anchor.search);
   return true;
 }
 
-async function handleButtonAction(button) {
+async function handleButtonAction(button: ActionButton) {
   // v5.84: the route modules' actions (feed cards, composer, post, profile,
   // pages, notifications, desk, report dialog, unblock, two-factor) are found
   // through route-modules.js ACTION_OWNERS below, loading the module if needed.
-  const handlers = {
+  const handlers: Record<string, unknown> = {
     // Profile wall actions (v4.0).
     ...wallActions,
     // The header's sign-out lives in routes/account-nav.js.
@@ -456,8 +520,8 @@ async function handleButtonAction(button) {
     // Signed-in devices (wave 5.14) live in account-security.js.
     ...accountSecurityActions,
     "confirm-block": async () => {
-      if (!getConfirmHandler()) return;
       const handler = getConfirmHandler();
+      if (!handler || !confirmBlock) return;
       // Disabled while pending: a double confirm can't fire the destructive
       // request twice while it is in flight. A REQUEST FAILURE keeps the
       // handler armed (the dialog stays open, the error bar carries the
@@ -472,8 +536,8 @@ async function handleButtonAction(button) {
       }
     },
     "confirm-delete": async () => {
-      if (!getConfirmHandler()) return;
       const handler = getConfirmHandler();
+      if (!handler || !confirmDelete) return;
       // Disabled while pending: a double confirm can't fire the destructive
       // request twice while it is in flight. A REQUEST FAILURE keeps the
       // handler armed (the dialog stays open, the error bar carries the
@@ -489,28 +553,29 @@ async function handleButtonAction(button) {
     },
     "confirm-cancel": () => {
       clearConfirmHandler();
-      confirmDialog.close();
+      confirmDialog?.close();
     },
   };
   const handler = handlers[button.dataset.action] ?? await lazyHandler("action", button.dataset.action);
   // Pass the button: handlers written as (button) => {} MUST get it — calling
   // them bare crashes with "reading 'dataset' of undefined" (the live
   // resolve-profile-report/css-desk breakage).
-  if (handler) await handler(button);
+  if (handler) await (handler as ButtonHandler)(button);
 }
 
-async function handleClick(event) {
+async function handleClick(event: MouseEvent) {
   // User cards (D5, opt-in): a post's author name/avatar opens a card instead.
   if (userCardClick(event, { doc: document, viewer: state.currentUser })) return;
   if (handleInternalNavigation(event)) return;
-  const button = event.target.closest("button[data-action]");
+  const button = (event.target as Element).closest<ActionButton>("button[data-action]");
   if (!button) return;
   // L5 (v5.57 review): an action inside the thread's More menu re-renders the
   // page; More reopens and focus returns to the control afterwards.
   const moreFocus = captureMoreFocus(button);
   try {
     await handleButtonAction(button);
-  } catch (error) {
+  } catch (caught) {
+    const error = caught as { message?: string };
     setMessage(error.message, true);
   } finally {
     restoreMoreFocus(document, moreFocus);
@@ -529,10 +594,10 @@ document.addEventListener("change", (event) => {
   // v5.84: a composer input exists only once routes/composer.js has painted
   // it, so this import resolves from the module map at once.
   if (input.dataset.composerInput === "images") {
-    loadRouteModule("composer").then(({ handleComposerFileSelection }) => handleComposerFileSelection(input))
+    loadRouteModule("composer").then((module) => (module as ComposerInputs).handleComposerFileSelection(input))
       .catch((error) => setMessage(error.message, true));
   } else if (input.dataset.composerInput === "gif-marketplace") {
-    loadRouteModule("composer").then(({ uploadCommunityGif }) => uploadCommunityGif(input))
+    loadRouteModule("composer").then((module) => (module as ComposerInputs).uploadCommunityGif(input))
       .catch((error) => setMessage(error.message, true));
   }
 });
@@ -548,7 +613,8 @@ document.addEventListener("submit", async (event) => {
   form.dataset.submitting = "true";
   try {
     await submitForm(form);
-  } catch (error) {
+  } catch (caught) {
+    const error = caught as { message?: string; code?: unknown };
     setMessage(error.message, true);
     // A blocked post because of an unread warning: show the warning.
     if (error && error.code === "warning_unacknowledged") showModNotices();
@@ -569,9 +635,10 @@ function showModNotices() {
 // (whose credentials stay blank; the member fills them in) — instead of
 // bouncing to Accounts, where a banned member would only ping-pong for
 // fresh tickets.
-function showBootBanScreen(error) {
+function showBootBanScreen(error: unknown) {
+  const main = mainContent();
   main.replaceChildren();
-  renderBannedScreen(main, { reason: error.reason, expiresAt: error.expiresAt, caseId: error.caseId });
+  renderBannedScreen(main, { reason: fieldOf(error, "reason"), expiresAt: fieldOf(error, "expiresAt"), caseId: fieldOf(error, "caseId") });
   setMessage();
 }
 
@@ -581,6 +648,7 @@ function showBootBanScreen(error) {
 // land here, and an automatic bounce would loop members cross-origin until a
 // rate limiter parks them; a person clicking the link chooses the retry.
 function showBootSignInCard() {
+  const main = mainContent();
   main.replaceChildren();
   const panel = createPanel(
     t("app.signInFailedTitle"),
@@ -621,7 +689,7 @@ async function boot() {
   // Banner (opt-in module): one GET once translations are ready.
   loadBanner({ doc: document }).catch(() => {});
   try {
-    let storage;
+    let storage: Pick<Storage, "getItem" | "setItem">;
     try { storage = window.localStorage; }
     catch { storage = { getItem: () => null, setItem: () => {} }; }
     initTheme(document, storage);
@@ -651,6 +719,7 @@ async function boot() {
       renderRoute(route).finally(() => routeProgress.done()).catch((error) => {
         reportClientError("route-render", error, route.name);
         setMessage(error.message, true);
+        const main = mainContent();
         main.replaceChildren();
         addHeading(main, t("app.errorHeading"), 1);
         addText(document, main, "p", error.message, "error-copy");
@@ -660,19 +729,20 @@ async function boot() {
     // under GPC / DNT, loaded only once the page is idle (public/js/vitals.js).
     startVitals();
     // Wave 5.36: recent-search chips under the header search box (local only).
-    const searchInput = document.querySelector("#search-query");
+    const searchInput = document.querySelector<HTMLInputElement>("#search-query");
     if (searchInput) {
       attachRecentSearches(document, searchInput, {
         getAccountId: () => state.currentUser?.id ?? null,
-        navigate: (path) => state.router.navigate(path),
+        navigate: (path: string) => state.router?.navigate(path),
       });
     }
-    initGlobalKeys(document, { navigate: (path) => state.router.navigate(path) });
+    initGlobalKeys(document, { navigate: (path: string) => state.router?.navigate(path) });
     initHeaderHeadroom(document);
     initTooltips(document);
   } catch (error) {
-    reportClientError("route-render", error);
+    reportClientError("route-render", error as ClientFailure);
     console.error("Forum startup failed:", error);
+    const main = mainContent();
     main.replaceChildren();
     addHeading(main, t("app.startupHeading"), 1);
     addText(document, main, "p",
@@ -695,14 +765,14 @@ async function fillVersionTag() {
   const version = typeof info?.version === "string" ? info.version.split(".") : [];
   const shortVersion = version.length > 1 ? `v${version[0]}.${version[1]}` : "";
   const commit = typeof info?.commit === "string" ? info.commit : "";
-  document.querySelector("#version-tag").textContent =
+  need(document.querySelector("#version-tag"), "#version-tag").textContent =
     [shortVersion, commit].filter(Boolean).join(" · ");
   // Stale-build notice (v4.3.1): the worker stamped the HTML with the build
   // this page was SERVED with; when the live one differs, this tab's JS is
   // an SPA-era relic and actions can misrender against the newer backend —
   // offer the reload rather than let the tab silently misbehave. No stamp
   // (older HTML, or the worker not yet deployed) never triggers the banner.
-  const served = document.querySelector('meta[name="app-build"]')?.content || "";
+  const served = document.querySelector<HTMLMetaElement>('meta[name="app-build"]')?.content || "";
   const live = [typeof info?.version === "string" ? info.version : "", commit].filter(Boolean).join("@");
   if (served && live && served !== live) showStaleBuildBanner();
   if (!live || staleBuildBannerShown) return;
@@ -719,7 +789,7 @@ async function fillVersionTag() {
       if (now && now !== served) showStaleBuildBanner();
     }).catch(() => { /* transient */ });
   }, STALE_BUILD_POLL_MS);
-  timer.unref?.();
+  (timer as unknown as { unref?: () => void }).unref?.();
 }
 
 // The banner shows once per page load; the reload button is a plain

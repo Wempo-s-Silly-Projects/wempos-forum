@@ -61,7 +61,7 @@ test("a successful lobby send clears the previous send's error line", async () =
 
 test("submitForm only shows Saving… for forms it actually handles", () => {
   const source = readFileSync(new URL("../public/js/app.js", import.meta.url), "utf8");
-  const body = source.match(/async function submitForm\(form\) \{([\s\S]*?)\n\}/)[1];
+  const body = source.match(/async function submitForm\(form\s*\) \{([\s\S]*?)\n\}/)[1];
   const guard = body.indexOf("if (!handler) return;");
   const saving = body.indexOf('setMessage(t("app.saving"))');
   assert.ok(guard > 0, "a form with no handler (e.g. the chat lobby's) returns early");

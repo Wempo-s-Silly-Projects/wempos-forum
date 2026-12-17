@@ -52,6 +52,8 @@ declare global {
   // driver.js's IIFE build; the tour casts driver() to its own shape.
   var driver: { js?: { driver?: unknown } } | undefined;
   var webVitals: WebVitalsLibrary | undefined;
+  // Global Privacy Control (not in lib.dom yet).
+  interface Navigator { readonly globalPrivacyControl?: boolean }
 }
 
 export type { HeadroomConstructor, HeadroomInstance, NProgressApi, VitalsMetricName, WebVitalsLibrary };

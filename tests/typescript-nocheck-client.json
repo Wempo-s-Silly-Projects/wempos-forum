@@ -1,5 +1,4 @@
 [
-  "src/client/app.ts",
   "src/client/render.ts",
   "src/client/routes/admin.ts",
   "src/client/routes/feed.ts"
