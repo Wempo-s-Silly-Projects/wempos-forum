@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Post/reply word filter. The word list is PRIVATE: it comes from the
 // FILTERED_WORDS secret (a comma-separated string; see
 // config/filtered-words-template.txt) and is never imported from a source
@@ -82,7 +81,13 @@
 // character back to an original-character span the same way.
 
 const COMPILE_CACHE_LIMIT = 64;
-const compileCache = new Map();
+type Entry = { readonly skeleton: string; readonly regex: RegExp | null };
+type CompiledFilter = { readonly words: readonly string[]; readonly entries: readonly Entry[]; readonly regexes: readonly RegExp[] };
+// [start, end) of the original characters behind one skeleton letter.
+type Span = readonly [number, number];
+type SpanMap = readonly (Span | null)[];
+
+const compileCache = new Map<string, CompiledFilter>();
 
 // Per-token skeleton length that still gets the per-entry elongation and
 // delete-one-scramble regex passes (review finding): a 4,750-character
@@ -101,7 +106,7 @@ const INVISIBLE_UNITS = new Set(["​", "‌", "‍", "⁠", "﻿", "­"]);
 
 // Latin-lookalike homoglyphs NFKD does not fold (Cyrillic/Greek confusables
 // — the letters Unicode's own confusables registry lists as most abused).
-const HOMOGLYPHS = {
+const HOMOGLYPHS: Readonly<Record<string, string>> = {
   "а": "a", // Cyrillic а
   "е": "e", // е
   "о": "o", // о
@@ -117,7 +122,7 @@ const HOMOGLYPHS = {
 };
 
 // Leet map shared by the skeleton passes and the username normalizer.
-const LEET_UNITS = {
+const LEET_UNITS: Readonly<Record<string, string>> = {
   "@": "a", "$": "s",
   "0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "8": "b", "9": "g",
 };
@@ -126,7 +131,7 @@ const LEET_UNITS = {
 // skeleton (possibly zero, possibly several — NFKD folds ligatures like ﬃ
 // into multiple letters). Anything that is not [a-z] after the fold maps
 // contributes nothing and acts as a soft separator.
-function normalizeUnitForSkeleton(unit) {
+function normalizeUnitForSkeleton(unit: string): string {
   if (INVISIBLE_UNITS.has(unit)) return "";
   let lowered = unit.toLowerCase();
   if (lowered.charCodeAt(0) > 0x7f) {
@@ -154,7 +159,7 @@ function normalizeUnitForSkeleton(unit) {
 // spaces dropped, so a multi-word entry matches its stitched single-token
 // form ("bad word" the entry still catches the natural phrase via the exact
 // pass and "b_a_d word"/"badword" via the skeleton passes).
-function normalizeEntryForSkeleton(entry) {
+function normalizeEntryForSkeleton(entry: unknown): string {
   let out = "";
   for (const unit of String(entry).toLowerCase()) {
     if (/\s/.test(unit)) continue;
@@ -168,7 +173,7 @@ function normalizeEntryForSkeleton(entry) {
 // identical letters matches n-or-more ("apple" matches "apppple" but never
 // "aple" — the run is the word).
 // Letters only, so no regex metacharacters can appear unescaped.
-function elongationPattern(skeleton) {
+function elongationPattern(skeleton: string): RegExp | null {
   let pattern = "";
   let index = 0;
   while (index < skeleton.length) {
@@ -224,11 +229,11 @@ const REGEX_HINT = /\\|\(\?|\[[^\]]*\]|\||\{[\d,]+\}|\^|\$|\.\*/;
 const MAX_PATTERN_QUANTIFIERS = 6;
 const MAX_GLOB_WILDCARDS = 4;
 
-function hasCatastrophicQuantifiers(pattern) {
+function hasCatastrophicQuantifiers(pattern: string): boolean {
   // Walk the pattern tracking each open group and whether its body carries an
   // unbounded quantifier (+, *, or {n,}); closing a group that does, when the
   // closer is ITSELF quantified, is the exponential shape.
-  const groups = [];
+  const groups: { quantified: boolean }[] = [];
   for (let i = 0; i < pattern.length; i++) {
     const ch = pattern[i];
     if (ch === "\\") { i += 1; continue; }
@@ -245,6 +250,7 @@ function hasCatastrophicQuantifiers(pattern) {
     if (ch === "(") { groups.push({ quantified: false }); continue; }
     if (ch === ")" && groups.length > 0) {
       const group = groups.pop();
+      if (!group) continue;
       const rest = pattern.slice(i + 1);
       const closesQuantified = rest[0] === "+" || rest[0] === "*" ||
         /^\{[0-9]+,\}/.test(rest);
@@ -258,7 +264,8 @@ function hasCatastrophicQuantifiers(pattern) {
     }
     if ((ch === "+" || ch === "*" || /^\{[0-9]+,\}/.test(pattern.slice(i))) &&
         groups.length > 0) {
-      groups[groups.length - 1].quantified = true;
+      const innermost = groups[groups.length - 1];
+      if (innermost) innermost.quantified = true;
       if (ch === "{") i = pattern.indexOf("}", i);
     }
   }
@@ -269,8 +276,8 @@ function hasCatastrophicQuantifiers(pattern) {
 // can match the same text — (a|ab)+, (\w|\d)+ — backtracks exponentially with
 // no inner quantifier at all. A quantified alternation passes only when every
 // branch is one distinct plain character, like the (u|c)+ the docs show.
-function hasOverlappingQuantifiedAlternation(pattern) {
-  const groups = [];
+function hasOverlappingQuantifiedAlternation(pattern: string): boolean {
+  const groups: { start: number; depth: number }[] = [];
   for (let i = 0; i < pattern.length; i++) {
     const ch = pattern[i];
     if (ch === "\\") { i += 1; continue; }
@@ -285,6 +292,7 @@ function hasOverlappingQuantifiedAlternation(pattern) {
     if (ch === "(") { groups.push({ start: i + 1, depth: groups.length }); continue; }
     if (ch === ")" && groups.length > 0) {
       const group = groups.pop();
+      if (!group) continue;
       const rest = pattern.slice(i + 1);
       const quantified = rest[0] === "+" || rest[0] === "*" || /^\{[0-9]+,\}/.test(rest);
       if (!quantified) continue;
@@ -297,8 +305,8 @@ function hasOverlappingQuantifiedAlternation(pattern) {
   return false;
 }
 
-function topLevelBranches(body) {
-  const branches = [];
+function topLevelBranches(body: string): string[] {
+  const branches: string[] = [];
   let depth = 0;
   let current = "";
   for (let i = 0; i < body.length; i++) {
@@ -328,28 +336,28 @@ const MAX_WIDE_QUANTIFIERS = 2;
 const WIDE_QUANTIFIED = /(?:\.|\\[wWdDS]|\[\^(?:\\.|[^\]])*\])(?:[+*]|\{[0-9]+,\})/g;
 const REPEATED_QUANTIFIED = /(\\.|\.|\[(?:\\.|[^\]])*\]|[^\\()[\]|?*+{}^$])[+*]\1[+*]/u;
 
-function hasPolynomialRun(pattern) {
+function hasPolynomialRun(pattern: string): boolean {
   return (pattern.match(WIDE_QUANTIFIED) || []).length > MAX_WIDE_QUANTIFIERS || REPEATED_QUANTIFIED.test(pattern);
 }
 
-function unboundedQuantifierCount(pattern) {
+function unboundedQuantifierCount(pattern: string): number {
   return (pattern.match(/[+*]|\{[0-9]+,\}/g) || []).length;
 }
 
-function forceUnicodeAstral(pattern) {
+function forceUnicodeAstral(pattern: string) {
   const braced = pattern.replace(/\\u\{?([0-9A-Fa-f]{5,8})\}?(?![0-9A-Fa-f])/g, "\\u{$1}");
   // \u{...} is only legal with the u flag — add it when the rewrite fired.
   return braced !== pattern ? { pattern: braced, astral: true } : { pattern, astral: false };
 }
 
 // isPatternTooSlow(pattern) -> true when any complexity guard refuses it.
-export function isPatternTooSlow(pattern) {
+export function isPatternTooSlow(pattern: string): boolean {
   return hasCatastrophicQuantifiers(pattern) ||
     unboundedQuantifierCount(pattern) > MAX_PATTERN_QUANTIFIERS ||
     hasOverlappingQuantifiedAlternation(pattern) || hasPolynomialRun(pattern);
 }
 
-function compilePatternRegex(body, ownerFlags) {
+function compilePatternRegex(body: string, ownerFlags?: string): RegExp | null {
   try {
     let flags = (ownerFlags || "").replace(/g/g, "");
     if (!flags.includes("i")) flags += "i";
@@ -364,9 +372,9 @@ function compilePatternRegex(body, ownerFlags) {
   }
 }
 
-function compileRegexEntry(word) {
+function compileRegexEntry(word: string): RegExp | null {
   const match = word.match(/^\/(.+)\/([a-z]*)$/);
-  return match ? compilePatternRegex(match[1], match[2]) : null;
+  return match ? compilePatternRegex(match[1] ?? "", match[2]) : null;
 }
 
 // Glob semantics: * is the wildcard, every other character (including dots,
@@ -374,17 +382,17 @@ function compileRegexEntry(word) {
 // to literal — \* is a real asterisk. The wildcard compiles as \S* rather
 // than .* so a mask never spans whitespace — "*zippet*" must mask "zippet",
 // not the entire sentence it sits in.
-function escapeRegexUnit(unit) {
+function escapeRegexUnit(unit: string): string {
   return unit.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function compileGlobEntry(word) {
+function compileGlobEntry(word: string): RegExp | null {
   if ((word.match(/\*/g) || []).length > MAX_GLOB_WILDCARDS) return null;
   let pattern = "";
   for (let i = 0; i < word.length; i++) {
-    const unit = word[i];
+    const unit = word.charAt(i);
     if (unit === "\\" && i + 1 < word.length) {
-      pattern += escapeRegexUnit(word[i + 1]);
+      pattern += escapeRegexUnit(word.charAt(i + 1));
       i += 1;
       continue;
     }
@@ -399,7 +407,7 @@ function compileGlobEntry(word) {
 // classes like [a, b] must never split a line mid-pattern). A \, escape also
 // keeps a literal comma inside one entry. Exported so the desk's bulk-add can
 // parse pasted text exactly like the filter itself will read it.
-export function splitFilterEntries(wordsRaw) {
+export function splitFilterEntries(wordsRaw: unknown): string[] {
   return String(wordsRaw).split(/[\r\n]+/).flatMap((line) => {
     const candidate = line.trim().replace(/\\,/g, ",")
       .replace(/\\u\{?([0-9A-Fa-f]{5,8})\}?/g, "\\u{$1}");
@@ -409,11 +417,11 @@ export function splitFilterEntries(wordsRaw) {
   });
 }
 
-function compileFilter(wordsRaw) {
-  const words = [];
-  const entries = [];
-  const regexes = [];
-  const seen = new Set();
+function compileFilter(wordsRaw: string): CompiledFilter {
+  const words: string[] = [];
+  const entries: Entry[] = [];
+  const regexes: RegExp[] = [];
+  const seen = new Set<string>();
   for (const entry of splitFilterEntries(wordsRaw)) {
     const trimmed = entry.trim().replace(/\\,/g, ",");
     if (!trimmed) continue;
@@ -439,7 +447,7 @@ function compileFilter(wordsRaw) {
   return { words, entries, regexes };
 }
 
-function compiledFilter(wordsRaw) {
+function compiledFilter(wordsRaw: string): CompiledFilter {
   const cached = compileCache.get(wordsRaw);
   if (cached) return cached;
   const compiled = compileFilter(wordsRaw);
@@ -453,7 +461,7 @@ function compiledFilter(wordsRaw) {
 // punctuation, non-ASCII letters) is a boundary. Plain range comparisons are
 // exact for these ASCII ranges and deliberately treat every non-ASCII unit
 // as a boundary — see tests/filter.test.mjs, which pins that choice.
-function isWordUnit(unit) {
+function isWordUnit(unit: string): boolean {
   return (unit >= "a" && unit <= "z") || (unit >= "A" && unit <= "Z") || (unit >= "0" && unit <= "9");
 }
 
@@ -462,11 +470,11 @@ function isWordUnit(unit) {
 // passes respect — soft separators stitch within a token, real words stay
 // words). spans[i] is the original-character range [start, end) that
 // produced skeleton[i]; a separator position carries null.
-function buildSkeleton(text) {
-  const chars = [];
-  const spans = [];
+function buildSkeleton(text: string): { skeleton: string; spans: SpanMap } {
+  const chars: string[] = [];
+  const spans: (Span | null)[] = [];
   for (let i = 0; i < text.length; i++) {
-    const unit = text[i];
+    const unit = text.charAt(i);
     if (/\s/.test(unit)) {
       chars.push(" ");
       spans.push(null);
@@ -483,10 +491,19 @@ function buildSkeleton(text) {
 }
 
 // Masks every original character from `start` to `end` (exclusive).
-function maskSpan(masked, start, end) {
+function maskSpan(masked: string[], start: number, end: number): void {
   for (let position = start; position < end; position++) {
     masked[position] = "#";
   }
+}
+
+// The span behind skeleton position `at`. Callers only ask for letter
+// positions (never a separator), so a missing span is a bug: throw, the same
+// TypeError the untyped lookup raised.
+function spanAt(spans: SpanMap, at: number): Span {
+  const span = spans[at];
+  if (!span) throw new TypeError("word filter: no span at skeleton position " + at);
+  return span;
 }
 
 // One entry's whole-string match against a skeleton token (or a stitched
@@ -495,7 +512,7 @@ function maskSpan(masked, start, end) {
 // "scrub" — compounds that genuinely should mask are a regex/glob entry's job
 // ("*scrub*", "/bad|word/"). Runs over the SAME skeleton the caller built, so
 // the returned range indexes that string.
-function findEntryRange(haystack, entry) {
+function findEntryRange(haystack: string, entry: Entry): Span | null {
   if (!entry.regex) return null;
   // Cheap exact pre-check before the regex exec (the scramble pass calls this
   // tokens × variants × entries times): a whole-haystack elongation match
@@ -520,7 +537,7 @@ function findEntryRange(haystack, entry) {
 // entry as the whole string). One deletion catches the single-character
 // insertions people actually use ("badsword", "dadrn"); two-character
 // scrambles are a word-list matter.
-function findScrambledRange(haystack, entries) {
+function findScrambledRange(haystack: string, entries: readonly Entry[]): readonly [number, number, number] | null {
   if (haystack.length < 5) return null; // nothing worth deleting from
   for (let deleted = 0; deleted < haystack.length; deleted++) {
     const variant = haystack.slice(0, deleted) + haystack.slice(deleted + 1);
@@ -539,7 +556,7 @@ function findScrambledRange(haystack, entries) {
 
 // The skeleton passes over one token. baseIndex is the token's first
 // position in the full skeleton; spans is the full skeleton's span map.
-function maskTokenMatch(masked, token, entries, spans, baseIndex) {
+function maskTokenMatch(masked: string[], token: string, entries: readonly Entry[], spans: SpanMap, baseIndex: number): void {
   // Oversized tokens (letter-spam, see TOKEN_MATCH_MAX_CHARS) skip the
   // per-entry elongation and scramble execs; no listed entry can reach them
   // and their variant fan-out is the quadratic blow-up being capped.
@@ -547,13 +564,13 @@ function maskTokenMatch(masked, token, entries, spans, baseIndex) {
   for (const entry of entries) {
     const range = findEntryRange(token, entry);
     if (range) {
-      maskSpan(masked, spans[baseIndex + range[0]][0], spans[baseIndex + range[1] - 1][1]);
+      maskSpan(masked, spanAt(spans, baseIndex + range[0])[0], spanAt(spans, baseIndex + range[1] - 1)[1]);
       return;
     }
   }
   const scrambled = findScrambledRange(token, entries);
   if (scrambled) {
-    maskSpan(masked, spans[baseIndex + scrambled[0]][0], spans[baseIndex + scrambled[1] - 1][1]);
+    maskSpan(masked, spanAt(spans, baseIndex + scrambled[0])[0], spanAt(spans, baseIndex + scrambled[1] - 1)[1]);
   }
 }
 
@@ -561,7 +578,7 @@ function maskTokenMatch(masked, token, entries, spans, baseIndex) {
 // stitching, all writing into the shared mask buffer. Regex entries also
 // run over the skeleton here (they ran over the folded original in
 // applyWordFilter).
-function applySkeletonPasses(masked, text, entries, regexes) {
+function applySkeletonPasses(masked: string[], text: string, entries: readonly Entry[], regexes: readonly RegExp[]): void {
   if (entries.length === 0 && regexes.length === 0) return;
   const { skeleton, spans } = buildSkeleton(text);
   if (!skeleton) return;
@@ -583,7 +600,7 @@ function applySkeletonPasses(masked, text, entries, regexes) {
       let to = match.index + match[0].length - 1;
       while (to >= from && (to >= spans.length || spans[to] === null)) to -= 1;
       if (from <= to) {
-        maskSpan(masked, spans[from][0], spans[to][1]);
+        maskSpan(masked, spanAt(spans, from)[0], spanAt(spans, to)[1]);
       }
       if (match.index === pattern.lastIndex) pattern.lastIndex += 1; // no zero-length loops
       match = pattern.exec(skeleton);
@@ -593,7 +610,7 @@ function applySkeletonPasses(masked, text, entries, regexes) {
   // Token walk: [start, end) skeleton indexes of each whitespace-delimited
   // token, in order. Short tokens (≤2 skeleton chars) also feed the
   // stitching runs.
-  const tokens = [];
+  const tokens: { readonly start: number; readonly end: number }[] = [];
   let index = 0;
   while (index < skeleton.length) {
     while (index < skeleton.length && skeleton[index] === " ") index++;
@@ -614,7 +631,7 @@ function applySkeletonPasses(masked, text, entries, regexes) {
   let runStart = 0;
   while (runStart < tokens.length) {
     let runEnd = runStart;
-    while (runEnd < tokens.length && tokens[runEnd].end - tokens[runEnd].start <= 2) runEnd += 1;
+    for (let token = tokens[runEnd]; token && token.end - token.start <= 2; token = tokens[runEnd]) runEnd += 1;
     if (runEnd - runStart >= 2) {
       const run = tokens.slice(runStart, runEnd);
       const stitched = run.map((token) => skeleton.slice(token.start, token.end)).join("");
@@ -630,14 +647,14 @@ function applySkeletonPasses(masked, text, entries, regexes) {
       const prefixLengths = run.map((token) => token.end - token.start);
       const firstMin = Math.max(0, run.length - 64);
       let offset = 0;
-      for (let first = 0; first < firstMin; first++) offset += prefixLengths[first];
+      for (let first = 0; first < firstMin; first++) offset += prefixLengths[first] ?? 0;
       for (let first = firstMin; first < run.length; first++) {
-        if (first > firstMin) offset += prefixLengths[first - 1];
+        if (first > firstMin) offset += prefixLengths[first - 1] ?? 0;
         const suffixLength = stitched.length - offset;
         if (entries.some((entry) =>
           entry.skeleton.length <= suffixLength &&
           findEntryRange(stitched.slice(offset), entry))) {
-          maskSpan(masked, spans[run[first].start][0], spans[run[run.length - 1].end - 1][1]);
+          maskSpan(masked, spanAt(spans, run[first]?.start ?? -1)[0], spanAt(spans, (run[run.length - 1]?.end ?? 0) - 1)[1]);
           break;
         }
       }
@@ -646,7 +663,10 @@ function applySkeletonPasses(masked, text, entries, regexes) {
   }
 }
 
-export function applyWordFilter(text, wordsRaw) {
+// Strings come back filtered; anything else passes through untouched.
+export function applyWordFilter(text: string, wordsRaw: unknown): string;
+export function applyWordFilter<T>(text: T, wordsRaw: unknown): T;
+export function applyWordFilter(text: unknown, wordsRaw: unknown): unknown {
   // Non-string text passes through unchanged by design: in production the
   // only caller hands this the output of requiredText() (always a trimmed,
   // non-empty string), and api/filter.ts deliberately stays a pure module
@@ -660,9 +680,9 @@ export function applyWordFilter(text, wordsRaw) {
   if (compiled.words.length === 0 && compiled.entries.length === 0 &&
       compiled.regexes.length === 0) return text;
   let folded = "";
-  const origIndexMap = [];
+  const origIndexMap: number[] = [];
   for (let i = 0; i < text.length; i++) {
-    const unitFolded = text[i].toLowerCase();
+    const unitFolded = text.charAt(i).toLowerCase();
     folded += unitFolded;
     for (let k = 0; k < unitFolded.length; k++) origIndexMap.push(i);
   }
@@ -671,8 +691,9 @@ export function applyWordFilter(text, wordsRaw) {
   for (const word of compiled.words) {
     let index = folded.indexOf(word);
     while (index !== -1) {
-      const start = origIndexMap[index];
-      const end = origIndexMap[index + word.length - 1] + 1;
+      // folded indexes always map back (origIndexMap has one slot per folded unit).
+      const start = origIndexMap[index] ?? 0;
+      const end = (origIndexMap[index + word.length - 1] ?? 0) + 1;
       // Whole-word check against the ORIGINAL text around the occurrence's
       // original-character span. Checking here (rather than on the folded
       // string) keeps the boundary correct for fold-lengthening characters,
@@ -682,8 +703,8 @@ export function applyWordFilter(text, wordsRaw) {
       // (second folded unit) of a U+0130 'İ' and pass the edge checks as a
       // string-edge match — over-masking only (the safe direction), and
       // unreachable via the curated word-list template.
-      const beforeOk = start === 0 || !isWordUnit(text[start - 1]);
-      const afterOk = end === text.length || !isWordUnit(text[end]);
+      const beforeOk = start === 0 || !isWordUnit(text.charAt(start - 1));
+      const afterOk = end === text.length || !isWordUnit(text.charAt(end));
       if (beforeOk && afterOk) {
         for (let position = start; position < end; position++) {
           masked[position] = "#";
@@ -702,8 +723,8 @@ export function applyWordFilter(text, wordsRaw) {
     pattern.lastIndex = 0;
     let match = pattern.exec(folded);
     while (match) {
-      const start = origIndexMap[match.index];
-      const end = origIndexMap[match.index + match[0].length - 1] + 1;
+      const start = origIndexMap[match.index] ?? 0;
+      const end = (origIndexMap[match.index + match[0].length - 1] ?? 0) + 1;
       maskSpan(masked, start, end);
       if (match.index === pattern.lastIndex) pattern.lastIndex += 1; // no zero-length loops
       match = pattern.exec(folded);
@@ -725,7 +746,7 @@ export function applyWordFilter(text, wordsRaw) {
 // "badwоrd" (Cyrillic о) and "badw​ord" (zero-width) all normalize to the
 // same thing. The companion containsFilteredWord also runs each entry's
 // elongation pattern, so "theapplee" in a handle matches the entry "apple".
-export function normalizeUsernameForFilter(value) {
+export function normalizeUsernameForFilter(value: unknown): string {
   let out = "";
   for (const unit of String(value ?? "").toLowerCase()) {
     if (INVISIBLE_UNITS.has(unit)) continue;
@@ -734,7 +755,7 @@ export function normalizeUsernameForFilter(value) {
   return out;
 }
 
-export function containsFilteredWord(text, wordsRaw) {
+export function containsFilteredWord(text: unknown, wordsRaw: unknown): boolean {
   if (typeof wordsRaw !== "string" || !wordsRaw.trim()) return false;
   const lowered = String(text ?? "").toLowerCase();
   const compiled = compiledFilter(wordsRaw);

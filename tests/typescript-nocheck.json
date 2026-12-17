@@ -7,7 +7,6 @@
   "api/core/spoilers.ts",
   "api/discovery.ts",
   "api/featured-link.ts",
-  "api/filter.ts",
   "api/mcp.ts",
   "api/permalinks.ts",
   "api/post-translations.ts",
