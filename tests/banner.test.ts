@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Banner (Discourse-parity A3): staff-only PUT/DELETE, visibility-checked
 // GET, off-by-default module, plain-text painting. Pins Discourse's
 // GHSA-8v26-9f7h-jc8x (members promoting their own topic), GHSA-5f4f-35fx-gqhq
@@ -26,14 +25,14 @@
 // (HTML in a banner).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makeEnv } from "./helpers/d1.ts";
-import { call, forgeSession, now, seedBan, seedPost, seedUser } from "./helpers/seed.ts";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
+import { call, forgeSession, now, seedBan, seedPost, seedUser, type ForgedSession } from "./helpers/seed.ts";
 import { makeFakeDocument } from "./helpers/fake-dom.ts";
 import { BANNER_EXCERPT_CHARS, BANNER_KEY } from "../api/banner.ts";
 import { BANNER_DISMISS_KEY, bannerPostId, loadBanner, paintBanner } from "#client/banner.js";
 
 let counter = 0;
-async function person(env, role = "member") {
+async function person(env: TestEnv, role = "member") {
   counter += 1;
   const id = await seedUser(env.__sqlite, { username: "bn" + role.slice(0, 3) + counter, role });
   return { id, session: forgeSession(env.__sqlite, id) };
@@ -52,9 +51,10 @@ async function setup({ on = true } = {}) {
   return { env, owner, staff, member, postId };
 }
 
-const setBanner = (env, who, postId) => call(env, "/api/admin/banner", { method: "PUT", session: who?.session, body: { postId } });
-const readBanner = async (env, who) => (await (await call(env, "/api/banner", { session: who?.session })).json()).banner;
-const stored = (env) => env.__sqlite.prepare("SELECT value FROM site_settings WHERE key = ?").get(BANNER_KEY)?.value ?? null;
+const setBanner = (env: TestEnv, who: { session: ForgedSession } | null | undefined, postId: unknown) => call(env, "/api/admin/banner", { method: "PUT", session: who?.session ?? null, body: { postId } });
+const readBanner = async (env: TestEnv, who?: { session: ForgedSession } | null) =>
+  ((await (await call(env, "/api/banner", { session: who?.session ?? null })).json()) as { banner: { postId: unknown; author: string; excerpt: string } }).banner;
+const stored = (env: TestEnv) => env.__sqlite.prepare("SELECT value FROM site_settings WHERE key = ?").get(BANNER_KEY)?.value ?? null;
 
 test("module off by default: both banner routes 404", async () => {
   const { env, staff, postId } = await setup({ on: false });
@@ -150,21 +150,21 @@ test("login_required: guests never get the banner (GHSA-5f4f)", async () => {
 
 // ------------------------------------------------------------------ browser
 
-function page({ modulesOn = "banner" } = {}) {
+function page({ modulesOn = "banner" }: { modulesOn?: string | null } = {}) {
   const doc = makeFakeDocument();
   const body = doc.createElement("body");
   const header = doc.createElement("header");
   header.className = "site-header";
   body.append(header, doc.createElement("main"));
-  doc.querySelector = (selector) => {
+  doc.querySelector = (selector: string) => {
     if (selector === 'meta[name="site-modules-on"]') return modulesOn === null ? null : { getAttribute: () => modulesOn, content: modulesOn };
     return body.querySelector(selector);
   };
   return { doc, body };
 }
 const memoryStorage = () => {
-  const map = new Map();
-  return { getItem: (key) => map.get(key) ?? null, setItem: (key, value) => map.set(key, String(value)) };
+  const map = new Map<string, string>();
+  return { getItem: (key: string) => map.get(key) ?? null, setItem: (key: string, value: unknown) => map.set(key, String(value)) };
 };
 
 test("paintBanner: text only, links to the post, dismiss remembers that banner", () => {

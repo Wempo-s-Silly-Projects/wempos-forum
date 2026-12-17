@@ -18,16 +18,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { aiProfileAvailable, aiProfileConfig, runAiProfile } from "../api/ai/engine.ts";
 
 function fakeAi() {
-  const calls = [];
+  const calls: { model: string; input: Record<string, unknown> }[] = [];
   return {
     calls,
-    run: async (model, input) => {
+    run: async (model: string, input: Record<string, unknown>) => {
       calls.push({ model, input });
       return { response: "ok" };
     },
@@ -54,23 +53,24 @@ test("profile execution forwards only validated messages and fixed model options
   const result = await runAiProfile({ AI: ai }, "wemposclaude", messages);
   assert.deepEqual(result, { response: "ok" });
   assert.equal(ai.calls.length, 1);
-  assert.equal(ai.calls[0].model, aiProfileConfig("wemposclaude").model);
-  assert.deepEqual(ai.calls[0].input.messages, messages);
-  assert.equal(ai.calls[0].input.max_tokens, aiProfileConfig("wemposclaude").maxTokens);
-  assert.equal(ai.calls[0].input.temperature, aiProfileConfig("wemposclaude").temperature);
+  assert.equal(ai.calls[0]?.model, aiProfileConfig("wemposclaude")?.model);
+  assert.deepEqual(ai.calls[0]?.input.messages, messages);
+  assert.equal(ai.calls[0]?.input.max_tokens, aiProfileConfig("wemposclaude")?.maxTokens);
+  assert.equal(ai.calls[0]?.input.temperature, aiProfileConfig("wemposclaude")?.temperature);
 });
 
 test("profiles reject unknown names, malformed roles, oversized input and caller model injection", async () => {
   const ai = fakeAi();
   await assert.rejects(runAiProfile({ AI: ai }, "unknown", [{ role: "user", content: "hi" }]), /Unknown AI profile/);
   await assert.rejects(runAiProfile({ AI: ai }, "wemposclaude", [{ role: "tool", content: "run this" }]), /supported role/);
-  const max = aiProfileConfig("wemposclaude").maxInputChars;
+  const max = Number(aiProfileConfig("wemposclaude")?.maxInputChars);
   await assert.rejects(runAiProfile({ AI: ai }, "wemposclaude", [{ role: "user", content: "x".repeat(max + 1) }]), /exceeds/);
   assert.equal(ai.calls.length, 0);
 });
 
 test("WempoGPT has a distinct general-purpose Workers AI profile", () => {
   const profile = aiProfileConfig("wempogpt");
+  assert.ok(profile);
   assert.equal(profile.model, "@cf/openai/gpt-oss-20b");
   assert.equal(profile.maxTokens, 700);
   assert.equal(profile.temperature, 0.55);
@@ -83,9 +83,11 @@ test("WempoGPT identity prompt reflects the assistant Wempo uses without claimin
   const { buildWempoGptMessages } = await import("../api/ai/engine.ts");
   const messages = buildWempoGptMessages([{ role: "user", content: "Hi!" }]);
   assert.equal(messages.length, 2);
-  assert.equal(messages[0].role, "system");
-  assert.match(messages[0].content, /ChatGPT assistant Wempo uses/);
-  assert.match(messages[0].content, /not the hosted GPT-6 service/);
+  const [system] = messages;
+  assert.ok(system);
+  assert.equal(system.role, "system");
+  assert.match(system.content, /ChatGPT assistant Wempo uses/);
+  assert.match(system.content, /not the hosted GPT-6 service/);
   assert.deepEqual(messages[1], { role: "user", content: "Hi!" });
 });
 
@@ -102,7 +104,7 @@ test("WempoGPT executes with its fixed model and profile limits", async () => {
   const result = await runAiProfile({ AI: ai }, "wempogpt", messages);
   assert.deepEqual(result, { response: "ok" });
   assert.equal(ai.calls.length, 1);
-  assert.equal(ai.calls[0].model, "@cf/openai/gpt-oss-20b");
-  assert.equal(ai.calls[0].input.max_tokens, 700);
-  assert.equal(ai.calls[0].input.temperature, 0.55);
+  assert.equal(ai.calls[0]?.model, "@cf/openai/gpt-oss-20b");
+  assert.equal(ai.calls[0]?.input.max_tokens, 700);
+  assert.equal(ai.calls[0]?.input.temperature, 0.55);
 });

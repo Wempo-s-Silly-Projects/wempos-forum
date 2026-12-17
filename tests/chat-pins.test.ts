@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 2026-11-21-5 F3: pinned chats — a member pins DM or group
 // conversations to the top of the chat widget's list. Local-only, per
 // account, opt-in, capped, and wiped on sign-out with the drafts.
@@ -30,19 +29,20 @@ import {
 } from "#client/chat-pins.js";
 
 const memoryStorage = () => {
-  const data = new Map();
+  const data = new Map<string, string>();
   return {
-    getItem: (key) => (data.has(key) ? data.get(key) : null),
-    setItem: (key, value) => { data.set(key, String(value)); },
-    removeItem: (key) => { data.delete(key); },
-    key: (index) => [...data.keys()][index] ?? null,
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: unknown) => { data.set(key, String(value)); },
+    removeItem: (key: string) => { data.delete(key); },
+    key: (index: number) => [...data.keys()][index] ?? null,
     get length() { return data.size; },
     data,
   };
 };
 const throwing = {
   getItem() { throw new Error("blocked"); }, setItem() { throw new Error("blocked"); },
-  removeItem() { throw new Error("blocked"); }, get length() { throw new Error("blocked"); },
+  removeItem() { throw new Error("blocked"); }, key() { throw new Error("blocked"); },
+  get length(): number { throw new Error("blocked"); },
 };
 
 test("pins are keyed per account and round-trip through storage", () => {
@@ -55,12 +55,12 @@ test("pins are keyed per account and round-trip through storage", () => {
 });
 
 test("togglePin is immutable, adds then removes, and refuses past the cap", () => {
-  const empty = [];
+  const empty: string[] = [];
   const one = togglePin(empty, "dm:1");
   assert.deepEqual(empty, []);
   assert.deepEqual(one, ["dm:1"]);
   assert.deepEqual(togglePin(one, "dm:1"), []);
-  let full = [];
+  let full: string[] = [];
   for (let index = 0; index < MAX_PINNED_CHATS; index += 1) full = togglePin(full, "dm:" + index);
   assert.equal(full.length, MAX_PINNED_CHATS);
   assert.equal(togglePin(full, "dm:99"), full);
@@ -78,11 +78,13 @@ test("sortPinnedFirst floats pinned rows and keeps the activity order otherwise"
 
 test("corrupt, oversized or blocked storage reads as no pins and never throws", () => {
   const storage = memoryStorage();
-  storage.setItem(pinsKey(4), "{nope");
+  const key = pinsKey(4);
+  assert.ok(key);
+  storage.setItem(key, "{nope");
   assert.deepEqual(readPins(storage, 4), []);
-  storage.setItem(pinsKey(4), JSON.stringify(["dm:1", 7, "evil<script>", "group:2"]));
+  storage.setItem(key, JSON.stringify(["dm:1", 7, "evil<script>", "group:2"]));
   assert.deepEqual(readPins(storage, 4), ["dm:1", "group:2"]);
-  storage.setItem(pinsKey(4), JSON.stringify(Array.from({ length: 50 }, (_, index) => "dm:" + index)));
+  storage.setItem(key, JSON.stringify(Array.from({ length: 50 }, (_, index) => "dm:" + index)));
   assert.equal(readPins(storage, 4).length, MAX_PINNED_CHATS);
   assert.deepEqual(readPins(throwing, 4), []);
   assert.doesNotThrow(() => writePins(throwing, ["dm:1"], 4));
@@ -99,7 +101,7 @@ test("clearAllPins wipes every account's pins and leaves other keys", () => {
 });
 
 test("wiring: the list sorts pinned first, the conversation carries the toggle, sign-out wipes", () => {
-  const read = (path) => readFileSync(new URL("../public/js/" + path, import.meta.url), "utf8");
+  const read = (path: string) => readFileSync(new URL("../public/js/" + path, import.meta.url), "utf8");
   assert.match(read("chat-widget-threads.js"), /sortPinnedFirst\(/);
   assert.match(read("chat-widget-composer.js"), /togglePin\(/);
   assert.match(read("chat-widget-composer.js"), /aria-pressed/);

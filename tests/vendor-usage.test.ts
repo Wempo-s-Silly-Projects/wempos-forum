@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // No dead vendors (owner ask, 2026-12-15): every library pinned in
 // public/js/vendor-cdn.js (VENDOR_PINS) and every self-hosted file in
 // public/js/vendor/ (SELF_HOSTED_VENDOR) has to be used by the forum. A file
@@ -41,7 +40,7 @@ const SOURCE_FILE = /\.(?:m?js|ts|html|css)$/;
 
 // The forum's own runtime code: the browser side (minus the vendor folder
 // and the pin table itself) and the Worker.
-function walk(url, out = []) {
+function walk(url: URL, out: URL[] = []): URL[] {
   for (const name of readdirSync(url)) {
     const child = new URL(name, url);
     if (statSync(child).isDirectory()) {
@@ -56,7 +55,7 @@ function walk(url, out = []) {
 
 // Comments and the generated import map would make every pin look used.
 // Runs until nothing changes, so a removal can't splice a new comment together.
-const stripNoise = (text) => {
+const stripNoise = (text: string): string => {
   let out = text;
   let before;
   do {
@@ -65,7 +64,7 @@ const stripNoise = (text) => {
   } while (out !== before);
   return out;
 };
-const stripNoiseOnce = (text) => text
+const stripNoiseOnce = (text: string) => text
   .replace(/<script type="importmap">[\s\S]*?<\/script>/g, "")
   .replace(/<!--[\s\S]*?-->/g, "")
   .replace(/^\s*\/\*[\s\S]*?\*\//gm, "")
@@ -75,30 +74,30 @@ const sources = [...walk(new URL("public/", ROOT)), ...walk(new URL("api/", ROOT
   .map((url) => stripNoise(readFileSync(url, "utf8")));
 const forumCode = sources.join("\n");
 
-const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 // `vendor/x/${id}.mjs` → /^x\/[^/]+\.mjs$/
 const templates = [...forumCode.matchAll(/vendor\/([^`"'\s]*\$\{[^}]*\}[^`"'\s]*)/g)]
-  .map(([, pattern]) => new RegExp("^" + pattern.split(/\$\{[^}]*\}/).map(escape).join("[^/]+") + "$"));
+  .map(([, pattern]) => new RegExp("^" + (pattern ?? "").split(/\$\{[^}]*\}/).map(escape).join("[^/]+") + "$"));
 
 const ALL_VENDOR = [...VENDOR_PINS.map(([path]) => path), ...SELF_HOSTED_VENDOR];
 
-const namedByForum = (path) => forumCode.includes("vendor/" + path) || templates.some((pattern) => pattern.test(path));
+const namedByForum = (path: string) => forumCode.includes("vendor/" + path) || templates.some((pattern) => pattern.test(path));
 
 // A bare specifier a pin row maps (fifth column), to that row's path.
-const BARE = new Map(VENDOR_PINS.filter((row) => row[4]).map(([path, , , , bare]) => [bare, path]));
+const BARE = new Map<string, string>(VENDOR_PINS.flatMap(([path, , , , bare]) => (bare ? [[bare, path] as const] : [])));
 
 // Relative imports and url()s inside a vendor file, resolved against it, plus
 // the pinned files its bare-specifier imports map to.
-function vendorReferences(path) {
+function vendorReferences(path: string): string[] {
   const file = new URL(path, VENDOR_DIR);
   if (!/\.(?:m?js|css)$/.test(path) || !existsSync(file)) return [];
   const text = readFileSync(file, "utf8");
   const specs = [
-    ...[...text.matchAll(/(?:\bfrom|\bimport)\s*\(?\s*["'](\.{1,2}\/[^"']+)["']/g)].map((match) => match[1]),
-    ...[...text.matchAll(/url\(\s*["']?([^"')]+?)["']?\s*\)/g)].map((match) => match[1]),
+    ...[...text.matchAll(/(?:\bfrom|\bimport)\s*\(?\s*["'](\.{1,2}\/[^"']+)["']/g)].map((match) => match[1] ?? ""),
+    ...[...text.matchAll(/url\(\s*["']?([^"')]+?)["']?\s*\)/g)].map((match) => match[1] ?? ""),
   ];
   const bare = [...text.matchAll(/(?:\bfrom|\bimport)\s*\(?\s*["']([^"'.][^"']*)["']/g)]
-    .map((match) => BARE.get(match[1])).filter(Boolean);
+    .flatMap((match) => { const hit = BARE.get(match[1] ?? ""); return hit ? [hit] : []; });
   return specs
     .filter((spec) => !/^(?:[a-z]+:|\/|#)/i.test(spec))
     .map((spec) => posix.normalize(posix.join(posix.dirname(path), spec.replace(/[?#].*$/, ""))))
@@ -109,7 +108,7 @@ function usedVendor() {
   const used = new Set(ALL_VENDOR.filter(namedByForum));
   const queue = [...used];
   while (queue.length) {
-    for (const target of vendorReferences(queue.pop())) {
+    for (const target of vendorReferences(queue.pop() ?? "")) {
       if (ALL_VENDOR.includes(target) && !used.has(target)) {
         used.add(target);
         queue.push(target);
@@ -136,7 +135,7 @@ test("the usage check itself sees a dead entry, a template import and a nested i
   // The one template import (strong-language.js, bad-words-next) went with
   // the Hide strong language setting; any future one must still name a pin.
   for (const pattern of templates) assert.ok(VENDOR_PINS.some(([path]) => pattern.test(path)), String(pattern));
-  assert.ok(vendorReferences("altcha-lib/v1/index.js").includes("altcha-lib/v1/helpers.js") || !VENDOR_PINS.some(([path]) => path === "altcha-lib/v1/index.js"));
+  assert.ok(vendorReferences("altcha-lib/v1/index.js").includes("altcha-lib/v1/helpers.js") || !VENDOR_PINS.some(([path]) => (path as string) === "altcha-lib/v1/index.js"));
   assert.ok(vendorReferences("katex/katex.min.css").includes("katex/fonts/KaTeX_Main-Regular.woff2"));
   assert.ok(vendorReferences("node-vibrant/configs/browser.js").includes("vibrant/image-browser/index.js"), "bare specifiers are followed");
 });

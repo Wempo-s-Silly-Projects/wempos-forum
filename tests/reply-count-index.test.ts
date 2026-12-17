@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // 12-17 prod outage: the reply count / replies SQL joined the reply to its
 // parent and filtered `rc.parent_id = p.id OR rl.parent_id = p.id`. An OR
 // across two joined tables can't use idx_posts_parent_replies, so every root
@@ -28,6 +27,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { loadSchema } from "./helpers/d1.ts";
+import { setGlobal } from "./helpers/globals.ts";
+import type { DatabaseSync, SQLInputValue } from "node:sqlite";
 import { seedBan, seedPost, seedUser } from "./helpers/seed.ts";
 import { feedSql, publicReplyCountSql, PUBLIC_REPLIES_SQL, PUBLIC_REPLY_COUNT_SQL } from "../api/discovery.ts";
 import { banFilterSql } from "../api/posts-feed.ts";
@@ -66,11 +67,11 @@ async function world() {
   return { sqlite, roots };
 }
 
-function fullPostScans(sqlite, sql, binds) {
+function fullPostScans(sqlite: DatabaseSync, sql: string, binds: SQLInputValue[]) {
   const plan = sqlite.prepare("EXPLAIN QUERY PLAN " + sql).all(...binds);
   // "SCAN p USING INDEX ..." walks an index; a bare "SCAN <alias>" over posts
   // is the full-table read this fix removes.
-  return plan.map((row) => row.detail).filter((detail) => /^SCAN (rc|rl|r|l1|c|m)\b(?! USING)/.test(detail));
+  return plan.map((row) => String(row.detail)).filter((detail) => /^SCAN (rc|rl|r|l1|c|m)\b(?! USING)/.test(detail));
 }
 
 test("feed reply count no longer scans posts per root", async () => {
@@ -81,19 +82,19 @@ test("feed reply count no longer scans posts per root", async () => {
 
 test("markdown replies list no longer scans posts", async () => {
   const { sqlite, roots } = await world();
-  assert.deepEqual(fullPostScans(sqlite, PUBLIC_REPLIES_SQL, [roots[3], roots[3]]), []);
+  assert.deepEqual(fullPostScans(sqlite, PUBLIC_REPLIES_SQL, [Number(roots[3]), Number(roots[3])]), []);
 });
 
 test("MCP replies list no longer scans posts", async () => {
   const { sqlite, roots } = await world();
-  assert.deepEqual(fullPostScans(sqlite, mcpRepliesSql("", ""), [roots[3], roots[3], 200]), []);
+  assert.deepEqual(fullPostScans(sqlite, mcpRepliesSql("", ""), [Number(roots[3]), Number(roots[3]), 200]), []);
 });
 
 test("split reply count matches the old OR count for every root", async () => {
   const { sqlite, roots } = await world();
   for (const id of roots) {
-    const oldCount = sqlite.prepare("SELECT " + OLD_COUNT_SQL + " AS n FROM posts p WHERE p.id = ?").get(id).n;
-    const newCount = sqlite.prepare("SELECT " + PUBLIC_REPLY_COUNT_SQL + " AS n FROM posts p WHERE p.id = ?").get(id).n;
+    const oldCount = sqlite.prepare("SELECT " + OLD_COUNT_SQL + " AS n FROM posts p WHERE p.id = ?").get(id)?.n;
+    const newCount = sqlite.prepare("SELECT " + PUBLIC_REPLY_COUNT_SQL + " AS n FROM posts p WHERE p.id = ?").get(id)?.n;
     assert.equal(newCount, oldCount, "root " + id);
   }
 });
@@ -116,12 +117,12 @@ test("anonymous markdown/feed/sitemap documents are edge-cached between requests
   const { makeEnv } = await import("./helpers/d1.ts");
   const { handleDiscovery } = await import("../api/discovery.ts");
   const { handleFeeds } = await import("../api/feeds.ts");
-  const store = new Map();
-  const previous = globalThis.caches;
-  globalThis.caches = { default: {
-    async match(request) { const hit = store.get(request.url); return hit ? hit.clone() : undefined; },
-    async put(request, response) { store.set(request.url, response.clone()); },
-  } };
+  const store = new Map<string, Response>();
+  const previous: unknown = Reflect.get(globalThis, "caches");
+  setGlobal("caches", { default: {
+    async match(request: Request) { const hit = store.get(request.url); return hit ? hit.clone() : undefined; },
+    async put(request: Request, response: Response) { store.set(request.url, response.clone()); },
+  } });
   try {
     const env = makeEnv();
     const alice = await seedUser(env.__sqlite, { username: "alice" });
@@ -130,10 +131,14 @@ test("anonymous markdown/feed/sitemap documents are edge-cached between requests
     const realPrepare = env.FORUM_DB.prepare.bind(env.FORUM_DB);
     env.FORUM_DB.prepare = (sql) => { prepares += 1; return realPrepare(sql); };
     const md = () => new Request("https://forum.test/", { headers: { Accept: "text/markdown" } });
-    const first = await (await handleDiscovery(md(), env, "/")).text();
+    const firstResponse = await handleDiscovery(md(), env, "/");
+    assert.ok(firstResponse);
+    const first = await firstResponse.text();
     const afterFirst = prepares;
     seedPost(env.__sqlite, { authorId: alice, body: "EDGESECOND" });
-    const second = await (await handleDiscovery(md(), env, "/")).text();
+    const secondResponse = await handleDiscovery(md(), env, "/");
+    assert.ok(secondResponse);
+    const second = await secondResponse.text();
     assert.ok(first.includes("EDGEFIRST"));
     assert.equal(second, first, "served from the edge copy, not rebuilt");
     assert.ok(prepares - afterFirst <= 1, "no feed query on the cached hit (branding read only)");
@@ -142,6 +147,6 @@ test("anonymous markdown/feed/sitemap documents are edge-cached between requests
     assert.ok([...store.keys()].some((k) => k.endsWith("/__edge-text/feed.xml")));
     assert.ok([...store.keys()].some((k) => k.endsWith("/__edge-text/sitemap.xml")));
   } finally {
-    globalThis.caches = previous;
+    setGlobal("caches", previous);
   }
 });

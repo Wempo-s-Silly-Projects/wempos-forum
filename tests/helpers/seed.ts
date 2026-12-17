@@ -68,7 +68,8 @@ export function seedBan(sqlite: DatabaseSync, userId: number, expiresIn: number 
 }
 
 export interface ForgedSession { cookie: string; csrf: string }
-export function forgeSession(sqlite: DatabaseSync, userId: number): ForgedSession {
+// userId null forges a guest session (no account), as sign-up and login use.
+export function forgeSession(sqlite: DatabaseSync, userId: number | null): ForgedSession {
   const token = randomBytes(33).toString("base64url"); // 44 chars, matches /^[A-Za-z0-9_-]{40,50}$/
   const csrf = randomBytes(24).toString("base64url");
   sqlite.prepare("INSERT INTO sessions (token_hash, user_id, csrf_token, created_at, expires_at) VALUES (?, ?, ?, ?, ?)")

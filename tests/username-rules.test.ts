@@ -18,25 +18,24 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Username rules for new accounts (Discourse-parity D10): min_username_length,
 // max_username_length and reserved_usernames. Defaults change nothing; only
 // staff can set them; they only bite at sign-up, so existing names keep
 // signing in.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makeEnv } from "./helpers/d1.ts";
-import { call, forgeSession, seedUser } from "./helpers/seed.ts";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
+import { call, forgeSession, seedUser, type ForgedSession } from "./helpers/seed.ts";
 import { cleanReservedList, isReserved } from "../api/core/username-rules.ts";
 
 let counter = 0;
-async function person(env, role = "member") {
+async function person(env: TestEnv, role = "member") {
   counter += 1;
   const id = await seedUser(env.__sqlite, { username: "ur" + role.slice(0, 3) + counter, role });
   return { id, session: forgeSession(env.__sqlite, id) };
 }
 
-const setSetting = (env, who, key, value) =>
+const setSetting = (env: TestEnv, who: { session: ForgedSession }, key: string, value: unknown) =>
   call(env, "/api/admin/settings", { method: "PUT", session: who.session, body: { key, value } });
 
 async function setup(settings = {}) {
@@ -50,11 +49,11 @@ async function setup(settings = {}) {
 }
 
 const PASSWORD = "correct horse battery";
-const register = (env, username) => call(env, "/api/auth/register", {
+const register = (env: TestEnv, username: string) => call(env, "/api/auth/register", {
   method: "POST", session: forgeSession(env.__sqlite, null),
   headers: { "CF-Connecting-IP": "198.51.100.4" }, body: { username, password: PASSWORD, consent: { agree: true } },
 });
-const login = (env, username) => call(env, "/api/auth/login", {
+const login = (env: TestEnv, username: string) => call(env, "/api/auth/login", {
   method: "POST", session: forgeSession(env.__sqlite, null),
   headers: { "CF-Connecting-IP": "198.51.100.4" }, body: { username, password: PASSWORD, consent: { agree: true } },
 });
@@ -70,7 +69,7 @@ test("min and max username length narrow sign-up, with the real limits in the er
   const { env } = await setup({ min_username_length: 5, max_username_length: 8 });
   const short = await register(env, "abcd");
   assert.equal(short.status, 400);
-  assert.match((await short.json()).error, /5–8 characters/);
+  assert.match(((await short.json()) as { error: string }).error, /5–8 characters/);
   assert.equal((await register(env, "abcdefghi")).status, 400);
   assert.equal((await register(env, "abcde")).status, 201);
   assert.equal((await register(env, "abcdefgh")).status, 201);
@@ -87,7 +86,7 @@ test("reserved names, with * and any case, get the generic refusal", async () =>
   for (const name of ["admin", "ADMIN", "moderator", "mod", "helperbot"]) {
     const res = await register(env, name);
     assert.equal(res.status, 400, name);
-    assert.equal((await res.json()).error, "that username isn't allowed.", name);
+    assert.equal(((await res.json()) as { error: string }).error, "that username isn't allowed.", name);
   }
   assert.equal((await register(env, "admins")).status, 201, "an exact entry only matches itself");
   assert.equal((await register(env, "bots")).status, 201);
@@ -112,7 +111,7 @@ test("only staff set the rules; bad values are refused and the list is tidied", 
   }
   assert.equal((await setSetting(env, owner, "reserved_usernames", " Admin | admin|Mod* ")).status, 200);
   const row = env.__sqlite.prepare("SELECT value FROM site_settings WHERE key = ?").get("setting.reserved_usernames");
-  assert.equal(row.value, "admin|mod*");
+  assert.equal(row?.value, "admin|mod*");
 });
 
 test("the matcher stays linear on hostile patterns", () => {
