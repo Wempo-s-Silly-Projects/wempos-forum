@@ -161,6 +161,13 @@ export const MODULES = Object.freeze([
     id: "checklist", category: "posting", labelKey: "modules.label.checklist",
     descriptionKey: "modules.desc.checklist", default: MODULE_OFF, client: true, optIn: true,
   }),
+  // Discourse's discourse-graphviz plugin (B5): ```graphviz / ```dot blocks
+  // become diagrams. Graphviz itself is EPL-2.0, so public/js/graphviz.js
+  // reads DOT and the existing Mermaid renderer draws it. Browser only.
+  entry({
+    id: "discourse-graphviz", category: "posting", labelKey: "modules.label.graphviz",
+    descriptionKey: "modules.desc.graphviz", default: MODULE_OFF, client: true, optIn: true,
+  }),
   // Discourse's discourse-cakeday plugin (C9): a 🎂 on join anniversaries
   // (public/js/cakeday.js; the post payload carries author.cakeday).
   entry({

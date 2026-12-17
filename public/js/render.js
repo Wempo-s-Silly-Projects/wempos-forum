@@ -40,6 +40,7 @@ import { codeBlockPlan, highlightCodeBlocks } from "./code-highlight.js";
 import { COMMAND_LINE_LANGUAGE, COMMAND_PROMPT, commandLinePlan } from "./command-line.js";
 import { createMathNode, splitMath } from "./math.js";
 import { createJsonTreeToggle, enhanceRenderedBody, isAnsiFence, isMermaidFence, jsonTreePlan } from "./rich-blocks.js";
+import { dotToMermaid, graphvizOn, isGraphvizFence } from "./graphviz.js";
 import { embedParagraph } from "./embeds/lazy.js";
 import { attachAutoTranslate } from "./post-translate.js";
 import { createQuoteCardButton } from "./quote-card-action.js";
@@ -204,6 +205,12 @@ function createCodeBlock(document, block, work) {
   if (tree) tools.append(createJsonTreeToggle(document, pre, code, tree.value));
   pre.append(tools, code);
   if (isMermaidFence(block.info)) work.mermaid.push({ pre, source: text });
+  // ```graphviz / ```dot (B5, opt-in): DOT turned into a Mermaid flowchart;
+  // the block keeps the DOT as written (fallback and "show source").
+  if (isGraphvizFence(block.info) && graphvizOn(document)) {
+    const source = dotToMermaid(text);
+    if (source) work.mermaid.push({ pre, source });
+  }
   if (ansi) work.ansi.push({ code, source: text });
   return { pre, code: plan.highlight ? code : null };
 }
