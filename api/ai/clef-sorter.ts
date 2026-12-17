@@ -159,10 +159,18 @@ export const CLEF_MIN_MEANINGFUL = 10;
 const NOISE = /:[a-z0-9_+-]{1,40}:|\u200d|\ufe0f|[\p{Extended_Pictographic}\p{Emoji_Modifier}\s]/giu;
 const LINKISH = /https?:\/\/|www\.|\b[a-z0-9-]+\.[a-z]{2,}\/|\b[a-z0-9-]+\.(?:com|net|org|io|biz|shop|xyz|ru|me|ly|gg|co|app|site|online|link|click)\b/i;
 
+// Two or more real words are always sorted: short abuse ("kys loser") is
+// under 10 characters too. Dry run on the 12-17 prod copy: 62 tiny member
+// texts, 53 single words or symbols (still skipped), 9 multi-word ones (now
+// sorted); the busiest real day had 30 sortable messages, so the extra calls
+// are a few neurons at most.
+const WORD = /\p{L}{2,}/u;
+
 export function tooShortToSort(text: unknown): boolean {
   const value = String(text ?? "");
   if (LINKISH.test(value)) return false;
-  return [...value.replace(NOISE, "")].length < CLEF_MIN_MEANINGFUL;
+  if ([...value.replace(NOISE, "")].length >= CLEF_MIN_MEANINGFUL) return false;
+  return value.replace(/:[a-z0-9_+-]{1,40}:/gi, " ").split(/\s+/).filter((word) => WORD.test(word)).length < 2;
 }
 
 const isSourceKind = (kind: unknown): kind is SourceKind => kind === "post" || kind === "chat";
