@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Follow a member (v5.39.0 F2, migration 0067). POST/DELETE
 // /api/users/:name/follow (signed in + CSRF, not banned, write limiter);
 // GET answers the caller's own state; GET /api/me/following lists the
@@ -47,12 +46,12 @@ export const FOLLOW_FANOUT_CAP = 500;
 export const FOLLOWING_MAX = 200;
 const NOTIFICATIONS_PER_USER = 50;
 const FOLLOW_THREAD_PREFIX = "New thread from ";
-export const followThreadLabel = (username) => FOLLOW_THREAD_PREFIX + username;
+export const followThreadLabel = (username: string): string => FOLLOW_THREAD_PREFIX + username;
 
 const notFound = () => new HttpError(404, "couldn't find that member.");
-const isStaff = (user) => user.role === "owner" || user.role === "admin";
+const isStaff = (user: { readonly role?: unknown }): boolean => user.role === "owner" || user.role === "admin";
 
-const PAIR_SQL = (a, b) =>
+const PAIR_SQL = (a: string, b: string): string =>
   "EXISTS (SELECT 1 FROM blocks bk WHERE (bk.blocker_id = " + a + " AND bk.blocked_id = " + b + ") " +
   "OR (bk.blocker_id = " + b + " AND bk.blocked_id = " + a + "))";
 
@@ -85,7 +84,9 @@ const FANOUT_PRUNE_SQL =
   NOTIFICATIONS_PER_USER + ")";
 
 // The two statements, spread into one batch by the post-create route.
-export function followerFanOutStatements(db, { authorId, postId, username, now }) {
+export function followerFanOutStatements(
+  db: D1Database, { authorId, postId, username, now }: { authorId: unknown; postId: unknown; username: string; now: number },
+): D1PreparedStatement[] {
   const author = Number(authorId);
   return [
     db.prepare(FANOUT_INSERT_SQL)
@@ -95,12 +96,12 @@ export function followerFanOutStatements(db, { authorId, postId, username, now }
 }
 
 // Block (api/blocks.ts): a new block removes the pair's follows both ways.
-export const unfollowPairStatement = (db, a, b) => db.prepare(
+export const unfollowPairStatement = (db: D1Database, a: unknown, b: unknown): D1PreparedStatement => db.prepare(
   "DELETE FROM user_follows WHERE (follower_id = ? AND followee_id = ?) OR (follower_id = ? AND followee_id = ?)",
 ).bind(a, b, b, a);
 
-async function targetFrom(env, rawName) {
-  let username;
+async function targetFrom(env: Env, rawName: string): Promise<Record<string, unknown>> {
+  let username: string;
   try {
     username = decodeURIComponent(rawName);
   } catch {
@@ -111,19 +112,19 @@ async function targetFrom(env, rawName) {
   return user;
 }
 
-async function isActivelyBanned(env, userId) {
+async function isActivelyBanned(env: Env, userId: unknown): Promise<boolean> {
   const row = await env.FORUM_DB.prepare("SELECT " + ACTIVE_BAN_SQL("?") + " AS banned").bind(userId).first();
   return Boolean(Number(row?.banned));
 }
 
-async function followState(env, followerId, followeeId) {
+async function followState(env: Env, followerId: unknown, followeeId: unknown): Promise<boolean> {
   const row = await env.FORUM_DB.prepare(
     "SELECT 1 AS hit FROM user_follows WHERE follower_id = ? AND followee_id = ? LIMIT 1",
   ).bind(followerId, followeeId).first();
   return Boolean(row);
 }
 
-async function follow(env, userId, target) {
+async function follow(env: Env, userId: number, target: Record<string, unknown>): Promise<Response> {
   const targetId = Number(target.id);
   if (targetId === userId) throw new HttpError(400, "you can't follow yourself, silly.");
   if ((await isActivelyBanned(env, targetId)) || (await blockPairExists(env, userId, targetId))) throw notFound();
@@ -145,12 +146,12 @@ async function follow(env, userId, target) {
   return json({ following: true });
 }
 
-async function handleFollowRoute(request, env, path, method) {
+async function handleFollowRoute(request: Request, env: Env, path: string, method: string) {
   const match = path.match(/^\/api\/users\/([^/]+)\/follow$/);
   if (!match) return null;
   if (method === "GET") {
     const viewer = (await requireSignedInRead(request, env)).user;
-    const target = await targetFrom(env, match[1]);
+    const target = await targetFrom(env, match[1] ?? "");
     const targetId = Number(target.id);
     if (!isStaff(viewer) && targetId !== viewer.id && (await blockPairExists(env, viewer.id, targetId))) throw notFound();
     return json({ following: await followState(env, viewer.id, targetId) });
@@ -160,7 +161,7 @@ async function handleFollowRoute(request, env, path, method) {
   const userId = Number(session.user.id);
   await assertNotBanned(env, userId);
   await rateLimit(request, env, "write", String(userId));
-  const target = await targetFrom(env, match[1]);
+  const target = await targetFrom(env, match[1] ?? "");
   if (method === "POST") return follow(env, userId, target);
   await env.FORUM_DB.prepare("DELETE FROM user_follows WHERE follower_id = ? AND followee_id = ?")
     .bind(userId, Number(target.id)).run();
@@ -169,7 +170,7 @@ async function handleFollowRoute(request, env, path, method) {
 
 // The caller's own list: newest first, actively banned and block-paired
 // followees drop at read time (an unban restores them with no write).
-async function handleFollowingList(request, env) {
+async function handleFollowingList(request: Request, env: Env) {
   const user = (await requireSignedInRead(request, env)).user;
   const rows = (await env.FORUM_DB.prepare(
     "SELECT u.id, u.username, f.created_at FROM user_follows f JOIN users u ON u.id = f.followee_id " +
@@ -185,7 +186,9 @@ async function handleFollowingList(request, env) {
   });
 }
 
-export async function handleFollowRoutes(request, env, url, path, method) {
+export async function handleFollowRoutes(
+  request: Request, env: Env, url: URL, path: string, method: string,
+): Promise<Response | null> {
   if (path === "/api/me/following") {
     if (method !== "GET") throw new HttpError(405, "that method isn't supported.");
     return handleFollowingList(request, env);

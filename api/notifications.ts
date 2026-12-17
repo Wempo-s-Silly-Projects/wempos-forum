@@ -184,7 +184,12 @@ function notificationBatchStatements(db, recipientId, replyAuthorId, targetPostI
 // list. Caller-side exclusions (reply author, ordinary target, self-mention)
 // are applied BEFORE this runs; the INSERT's own NOT EXISTS guard remains the
 // last line of defense against duplicate notifications for one (member, reply).
-export function fanOutStatements(db, recipientIds, { targetPostId, replyId, now, label, kind }) {
+export function fanOutStatements(
+  db: D1Database, recipientIds: Iterable<unknown> | null | undefined,
+  { targetPostId, replyId, now, label, kind }: {
+    targetPostId: unknown; replyId: unknown; now: unknown; label?: string | null | undefined; kind: string;
+  },
+): D1PreparedStatement[] {
   const hasLabel = typeof label === "string" && label.length > 0;
   if (hasLabel && label.length > 200) {
     // Labels are server-computed copy (never user text beyond the actor's own

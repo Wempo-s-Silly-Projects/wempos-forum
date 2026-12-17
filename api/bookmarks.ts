@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Bookmarks (C4): PUT/DELETE /api/posts/:id/bookmark (member gates mirroring
 // the reaction/subscribe routes; idempotent in both directions — a missing row
 // is the state the caller wanted) and the PRIVATE list at /api/me/bookmarks —
@@ -42,7 +41,7 @@ const SAVED_PAGE_SIZE = 20;
 // Wave 39: each ancestor's author also passes the viewer's block test (both
 // directions, staff bypass) — canViewPost refuses that chain, and the row's
 // parent.body would otherwise carry the block-paired member's text.
-const visibleAncestorSql = (alias, blockFor) =>
+const visibleAncestorSql = (alias: string, blockFor: (column: string) => string): string =>
   "(" + alias + ".parent_id IS NULL OR EXISTS (SELECT 1 FROM posts pa WHERE pa.id = " + alias +
   ".parent_id AND pa.visibility = 'public' AND " + banFilterSql("pa") + blockFor("pa.author_id") + " AND " +
   "(pa.parent_id IS NULL OR EXISTS (SELECT 1 FROM posts pg WHERE pg.id = pa.parent_id " +
@@ -56,11 +55,11 @@ const ANCESTOR_BLOCK_CLAUSES = 3;
 // The saved rows a member may see. v5.39: bookmark folders
 // (api/bookmark-folders.ts) reuse it unchanged.
 // Returns the SQL tail (starts with " AND") and its bind values.
-export function visibleSavedFilter(user) {
-  const blockFor = (column) => viewerBlockFilterSql(user, column);
+export function visibleSavedFilter(user: { readonly id?: unknown; readonly role?: unknown }): { sql: string; values: unknown[] } {
+  const blockFor = (column: string): string => viewerBlockFilterSql(user, column);
   const blockFilter = blockFor("p.author_id");
   let sql = " AND p.visibility = 'public' AND " + banFilterSql("p") + " AND " + visibleAncestorSql("p", blockFor);
-  const values = blockFilter ? Array(ANCESTOR_BLOCK_CLAUSES * 2).fill(user.id) : [];
+  const values: unknown[] = blockFilter ? Array(ANCESTOR_BLOCK_CLAUSES * 2).fill(user.id) : [];
   sql += blockFilter;
   return { sql: sql + " ", values };
 }
@@ -72,7 +71,9 @@ export const BOOKMARK_EXISTS_SQL =
 // One batched lookup per page (like the attachments decorator): the viewer's
 // saved state for every post id on the page. Guests skip the query entirely —
 // call sites must treat an undefined flag as "not for me".
-export async function withBookmarkFlags(db, viewer, posts) {
+export async function withBookmarkFlags<T extends { readonly id?: unknown }>(
+  db: D1Database, viewer: { readonly id?: unknown } | null | undefined, posts: T[],
+): Promise<T[]> {
   if (!posts.length || !viewer) return posts;
   const ids = [...new Set(posts.map((post) => Number(post.id)))];
   const placeholders = ids.map(() => "?").join(", ");
@@ -83,7 +84,7 @@ export async function withBookmarkFlags(db, viewer, posts) {
   return posts.map((post) => ({ ...post, viewerBookmarked: saved.has(Number(post.id)) }));
 }
 
-export async function bookmarkFlagForViewer(db, viewerId, postId) {
+export async function bookmarkFlagForViewer(db: D1Database, viewerId: unknown, postId: unknown): Promise<boolean> {
   const existing = await db.prepare(BOOKMARK_EXISTS_SQL).bind(viewerId, postId).first();
   return Boolean(existing);
 }
@@ -91,7 +92,7 @@ export async function bookmarkFlagForViewer(db, viewerId, postId) {
 // The private list: POST_SELECT payloads (reply metadata + attachments
 // decorated, exactly like a feed page), newest bookmark first. Hidden/banned
 // rows are skipped — mirroring the feed instead of leaking. Capped at 100.
-async function handleBookmarkListRoute(request, env, url, path, method) {
+async function handleBookmarkListRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   const db = env.FORUM_DB;
   if (path === "/api/me/bookmarks" && method === "GET") {
     const user = (await requireSignedInRead(request, env)).user;
@@ -103,7 +104,7 @@ async function handleBookmarkListRoute(request, env, url, path, method) {
     // don't carry b.created_at; one tiny follow-up read, only when a next page
     // exists).
     const beforeRaw = url.searchParams.get("before");
-    let before = null;
+    let before: { seconds: number; id: number } | null = null;
     if (beforeRaw !== null) {
       const cursorMatch = /^([0-9]{1,10})_([0-9]{1,10})$/.exec(beforeRaw);
       if (!cursorMatch) throw new HttpError(400, "that page link is broken. go back and try again.");
@@ -126,7 +127,7 @@ async function handleBookmarkListRoute(request, env, url, path, method) {
     const shown = rows.slice(0, SAVED_PAGE_SIZE);
     let nextBefore = null;
     if (hasMore && shown.length) {
-      const boundaryId = Number(shown[shown.length - 1].id);
+      const boundaryId = Number(shown[shown.length - 1]?.id);
       const stamp = await db.prepare(
         "SELECT created_at FROM bookmarks WHERE user_id = ? AND post_id = ? LIMIT 1",
       ).bind(user.id, boundaryId).first();
@@ -148,7 +149,7 @@ async function handleBookmarkListRoute(request, env, url, path, method) {
   return null;
 }
 
-async function handleBookmarkToggleRoute(request, env, url, path, method) {
+async function handleBookmarkToggleRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   const db = env.FORUM_DB;
   const match = path.match(/^\/api\/posts\/([0-9]+)\/bookmark$/);
   if (!match) return null;
@@ -181,7 +182,9 @@ async function handleBookmarkToggleRoute(request, env, url, path, method) {
   return json({ ok: true, bookmarked: false });
 }
 
-export async function handleBookmarkRoutes(request, env, url, path, method) {
+export async function handleBookmarkRoutes(
+  request: Request, env: Env, url: URL, path: string, method: string,
+): Promise<Response | null> {
   const listed = await handleBookmarkListRoute(request, env, url, path, method);
   if (listed) return listed;
   const toggled = await handleBookmarkToggleRoute(request, env, url, path, method);

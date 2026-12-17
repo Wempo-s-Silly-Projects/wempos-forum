@@ -504,7 +504,12 @@ export async function loadCase(db, publicId, { staff }) {
 
 // Overturn = full undo of THIS case only. Used by staff overturn, an
 // approved appeal, and the desk's Unban on a case-linked ban.
-export async function overturnCase(env, publicId, { actorId, reason, viaAppeal = null, request = null }) {
+export async function overturnCase(
+  env: Env, publicId: unknown,
+  { actorId, reason, viaAppeal = null, request = null }: {
+    actorId: unknown; reason: unknown; viaAppeal?: unknown; request?: Request | null;
+  },
+) {
   const db = env.FORUM_DB;
   const now = nowSeconds();
   const row = await caseRow(db, publicId);

@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // v4.0 plan 2, Task 6: the search route — member search, post-text search
 // (through the feed module's listRootPosts), and deep reply-text search.
 // Moved verbatim from api/posts.ts.
@@ -54,7 +53,14 @@ export const SEARCH_IN_SCOPES = Object.freeze(["replies"]);
 // Reads ?since= and ?sort=: absent means the default; any present value
 // outside the known set is a 400. Returns { sinceSeconds, sortNew } where
 // sinceSeconds is the bound created_at cutoff (null = no window).
-export function readSearchFilters(params, nowSeconds = Math.floor(Date.now() / 1000)) {
+export interface SearchFilters {
+  readonly sinceSeconds?: number | null;
+  readonly sortNew?: boolean;
+}
+
+export function readSearchFilters(
+  params: URLSearchParams, nowSeconds = Math.floor(Date.now() / 1000),
+): { sinceSeconds: number | null; sortNew: boolean } {
   const since = params.get("since");
   const sort = params.get("sort");
   if (since !== null && !Object.hasOwn(SEARCH_SINCE_WINDOWS, since)) {
@@ -63,11 +69,13 @@ export function readSearchFilters(params, nowSeconds = Math.floor(Date.now() / 1
   if (sort !== null && !SEARCH_SORTS.includes(sort)) {
     throw new HttpError(400, "the sort param must be relevant or new.");
   }
-  const window = since === null ? null : SEARCH_SINCE_WINDOWS[since];
+  const window = since === null ? null : SEARCH_SINCE_WINDOWS[since as keyof typeof SEARCH_SINCE_WINDOWS];
   return { sinceSeconds: window === null ? null : nowSeconds - window, sortNew: sort === "new" };
 }
 
-export async function handleSearchRoute(request, env, url, path, method) {
+export async function handleSearchRoute(
+  request: Request, env: Env, url: URL, path: string, method: string,
+): Promise<Response | null> {
   const db = env.FORUM_DB;
   if (path === "/api/search" && method === "GET") {
     const query = (url.searchParams.get("q") || "").trim().toLowerCase();
@@ -86,7 +94,7 @@ export async function handleSearchRoute(request, env, url, path, method) {
     }
     const session = await readSession(request, env);
     const viewer = session && session.user ? session.user : null;
-    let authorId = null;
+    let authorId: number | null = null;
     if (byRaw !== null) {
       const author = await userByUsernameKey(env, byRaw.trim().toLowerCase());
       // An unknown name answers an EMPTY result — search treats it as no
@@ -104,12 +112,12 @@ export async function handleSearchRoute(request, env, url, path, method) {
       ? MEMBER_SEARCH_SQL.replace(" ORDER BY username_key", " " + userBlockFilter.trim() + " ORDER BY username_key")
       : MEMBER_SEARCH_SQL;
     const users = await db.prepare(usersSql)
-      .bind(...(userBlockFilter ? [query, query, viewer.id, viewer.id] : [query, query])).all();
+      .bind(...(userBlockFilter && viewer ? [query, query, viewer.id, viewer.id] : [query, query])).all();
     const posts = await listRootPosts(env, viewer, {
       searchTerm: query, ...(authorId !== null ? { authorId } : {}),
       sinceSeconds: filters.sinceSeconds, sortNew: filters.sortNew,
     });
-    const payload = {
+    const payload: { users: unknown[]; posts: unknown; replies?: unknown[] } = {
       // A member who hid their profile keeps their bio from everyone but
       // staff and themselves, as on the profile page (profileHiddenFrom).
       users: (users.results || []).map((row) => {
@@ -131,7 +139,10 @@ export async function handleSearchRoute(request, env, url, path, method) {
 // canViewPost in JS after the fetch (one gate per candidate — ≤21 small
 // queries — reusing the EXACT hide/ban/ancestor semantics every other read
 // uses; nothing can leak through search's chain checks).
-export async function searchReplies(env, viewer, query, authorId, filters = {}) {
+export async function searchReplies(
+  env: Env, viewer: { readonly id?: unknown; readonly role?: unknown } | null | undefined,
+  query: string, authorId: number | null, filters: SearchFilters = {},
+): Promise<unknown[]> {
   const sinceSeconds = filters.sinceSeconds ?? null;
   const viewerId = viewer ? viewer.id : null;
   const sql =
@@ -153,7 +164,7 @@ export async function searchReplies(env, viewer, query, authorId, filters = {}) 
     // Unlisted (A2): a reply under an unlisted root stays out of search too.
     unlistedFilterSql("COALESCE((SELECT rp.parent_id FROM posts rp WHERE rp.id = r.parent_id), r.parent_id)", viewer).trim() + " " +
     "ORDER BY " + (filters.sortNew ? "r.created_at DESC, " : "") + "r.id DESC LIMIT 21";
-  const values = [];
+  const values: unknown[] = [];
   values.push(viewerId || -1); // viewer_reaction's subselect first
   values.push(query);
   if (authorId !== null) values.push(authorId);
@@ -161,7 +172,7 @@ export async function searchReplies(env, viewer, query, authorId, filters = {}) 
   // Nuke rule: the bypass never matches (public + unbanned only).
   values.push(-1);
   const result = await env.FORUM_DB.prepare(sql).bind(...values).all();
-  const rows = [];
+  const rows: unknown[] = [];
   for (const row of (result.results || [])) {
     if (!(await canViewPost(env, row, viewer))) continue;
     rows.push({ ...publicPost(row, 1), threadId: await threadRootId(env, row) });
@@ -171,7 +182,7 @@ export async function searchReplies(env, viewer, query, authorId, filters = {}) 
 
 // A searched reply's link target: the THREAD root (its parent, or the
 // parent's parent for a level-2 reply) — the detail page the member can open.
-export async function threadRootId(env, row) {
+export async function threadRootId(env: Env, row: { readonly parent_id?: unknown }): Promise<number> {
   const firstParent = await env.FORUM_DB.prepare(
     "SELECT id, parent_id FROM posts WHERE id = ? LIMIT 1",
   ).bind(Number(row.parent_id)).first();

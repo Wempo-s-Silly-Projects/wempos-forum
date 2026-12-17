@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // The admin panel lives on its own host (owner ask, 2026-12-17: "admin
 // panel- gone moved to admin.wempos-forum.com, button is now a hyperlink to
 // it"). The same Worker answers both hosts; ADMIN_ORIGIN names the admin one.
@@ -60,28 +59,30 @@ const NOINDEX = "noindex, nofollow";
 const encoder = new TextEncoder();
 
 // adminOrigin(env) -> the admin host's origin, or "" when the desk stays put.
-export function adminOrigin(env) {
+export function adminOrigin(env: Env) {
   const admin = configuredOrigin(env && env.ADMIN_ORIGIN);
   const site = configuredOrigin(env && env.SITE_ORIGIN);
   return admin && site && admin !== site ? admin : "";
 }
 
-export function isAdminHost(env, url) {
+export function isAdminHost(env: Env, url: URL) {
   const admin = adminOrigin(env);
   return Boolean(admin) && url.origin === admin;
 }
 
 // A desk path to land on after the handoff; anything else is the overview.
-export function deskPath(value) {
+export function deskPath(value: unknown): string {
   return typeof value === "string" && DESK_PATH_PATTERN.test(value) ? value : "/admin";
 }
 
-const isDeskPath = (pathname) => pathname === "/admin" || pathname.startsWith("/admin/");
+const isDeskPath = (pathname: string): boolean => pathname === "/admin" || pathname.startsWith("/admin/");
 // Page-shaped paths: no file extension, not a dot-folder (Anubis lives at
 // /.within.website/). Files the page shell loads pass through untouched.
-const isPagePath = (pathname) => !pathname.startsWith("/.") && !/\.[A-Za-z0-9]+$/.test(pathname);
+const isPagePath = (pathname: string): boolean => !pathname.startsWith("/.") && !/\.[A-Za-z0-9]+$/.test(pathname);
 
-function redirect(location, extraHeaders = []) {
+type HeaderPair = readonly [string, string];
+
+function redirect(location: string, extraHeaders: readonly HeaderPair[] = []): Response {
   const headers = new Headers({ Location: location, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" });
   for (const [name, value] of extraHeaders) headers.append(name, value);
   return new Response(null, { status: 302, headers });
@@ -89,7 +90,7 @@ function redirect(location, extraHeaders = []) {
 
 // adminHostRouting(request, env, url) -> a Response for page requests that
 // belong on the other host, or null. Runs for non-API paths only.
-export function adminHostRouting(request, env, url) {
+export function adminHostRouting(request: Request, env: Env, url: URL) {
   const admin = adminOrigin(env);
   if (!admin || url.pathname.startsWith("/api/")) return null;
   const site = configuredOrigin(env.SITE_ORIGIN);
@@ -111,14 +112,14 @@ export function adminHostRouting(request, env, url) {
 }
 
 // Every admin-host response is kept out of search indexes.
-export function markAdminHost(response, env, url) {
+export function markAdminHost(response: Response, env: Env, url: URL): Response {
   if (!isAdminHost(env, url)) return response;
   const marked = new Response(response.body, response);
   marked.headers.set("X-Robots-Tag", NOINDEX);
   return marked;
 }
 
-async function ticketKey(env) {
+async function ticketKey(env: Env) {
   const secret = String((env && env.PASSWORD_PEPPER) || "");
   if (!secret) return null;
   const material = await crypto.subtle.importKey("raw", encoder.encode(secret), "HKDF", false, ["deriveKey"]);
@@ -128,13 +129,20 @@ async function ticketKey(env) {
   );
 }
 
-const toBase64Url = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
-function fromBase64Url(text) {
+const toBase64Url = (bytes: Uint8Array): string => btoa(String.fromCharCode(...bytes)).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+function fromBase64Url(text: string): Uint8Array {
   const binary = atob(text.replace(/-/g, "+").replace(/_/g, "/"));
   return Uint8Array.from(binary, (char) => char.charCodeAt(0));
 }
 
-export async function signTicket(env, payload) {
+export interface TicketPayload {
+  readonly u: number;
+  readonly s: string;
+  readonly e: number;
+  readonly n?: unknown;
+}
+
+export async function signTicket(env: Env, payload: TicketPayload): Promise<string> {
   const key = await ticketKey(env);
   if (!key) return "";
   const body = toBase64Url(encoder.encode(JSON.stringify(payload)));
@@ -142,7 +150,7 @@ export async function signTicket(env, payload) {
   return body + "." + toBase64Url(signature);
 }
 
-export async function readTicket(env, ticket) {
+export async function readTicket(env: Env, ticket: unknown): Promise<TicketPayload | null> {
   if (typeof ticket !== "string" || ticket.length > 1024) return null;
   const parts = ticket.split(".");
   if (parts.length !== 2 || !parts[0] || !parts[1]) return null;
@@ -161,13 +169,13 @@ export async function readTicket(env, ticket) {
   }
 }
 
-const isStaffRow = (row) => {
-  const role = row ? publicRole(row.role) : "";
+const isStaffRow = (row: Record<string, unknown> | null): row is Record<string, unknown> => {
+  const role = row ? publicRole(String(row.role ?? "")) : "";
   return role === "owner" || role === "admin";
 };
 
 // Step 1 (admin host).
-function startHandoff(env, url) {
+function startHandoff(env: Env, url: URL) {
   const state = randomToken(24);
   const next = deskPath(url.searchParams.get("next"));
   const issue = configuredOrigin(env.SITE_ORIGIN) + "/admin-handoff/issue?state=" + state + "&next=" + encodeURIComponent(next);
@@ -175,7 +183,7 @@ function startHandoff(env, url) {
 }
 
 // Step 2 (forum host).
-async function issueHandoff(request, env, url) {
+async function issueHandoff(request: Request, env: Env, url: URL) {
   const fetchSite = request.headers.get("Sec-Fetch-Site");
   if (fetchSite !== null && !ALLOWED_FETCH_SITES.has(fetchSite.trim().toLowerCase())) return redirect("/");
   const state = url.searchParams.get("state") || "";
@@ -192,8 +200,8 @@ async function issueHandoff(request, env, url) {
 }
 
 // Step 3 (admin host).
-async function redeemHandoff(request, env, url) {
-  const clearState = ["Set-Cookie", sessionCookie(STATE_COOKIE, "", 0)];
+async function redeemHandoff(request: Request, env: Env, url: URL) {
+  const clearState: HeaderPair = ["Set-Cookie", sessionCookie(STATE_COOKIE, "", 0)];
   const state = cookieValue(request, STATE_COOKIE) || "";
   const payload = await readTicket(env, url.searchParams.get("t"));
   if (!payload || !STATE_PATTERN.test(state) || payload.s !== state) return redirect("/admin", [clearState]);
@@ -205,7 +213,7 @@ async function redeemHandoff(request, env, url) {
 }
 
 // handleAdminHandoff(request, env, url) -> the handoff step's Response, or null.
-export async function handleAdminHandoff(request, env, url) {
+export async function handleAdminHandoff(request: Request, env: Env, url: URL) {
   if (!url.pathname.startsWith("/admin-handoff/") || !adminOrigin(env)) return null;
   if (request.method !== "GET") return null;
   const onAdmin = isAdminHost(env, url);

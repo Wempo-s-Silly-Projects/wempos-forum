@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Thread subscriptions (C1): member follow/unfollow of a ROOT thread, plus the
 // reply fan-out that notifies every subscriber when a reply lands on the root.
 // Routes mirror the reaction routes' gates (requireUser + assertNotBanned +
@@ -60,9 +59,17 @@ export const SUBSCRIPTION_EXISTS_SQL =
 // (already notified through notificationBatchStatements — the same dedupe the
 // mention scan uses). Deduped again per-recipient by the INSERT's own
 // NOT EXISTS guard, so a batch retry can never double-notify.
-export function subscriptionFanOutStatements(db, subscriberIds, {
+export interface SubscriptionFanOutContext {
+  readonly replyAuthorId?: unknown;
+  readonly replyTargetId?: unknown;
+  readonly targetPostId: unknown;
+  readonly replyId: unknown;
+  readonly now: unknown;
+}
+
+export function subscriptionFanOutStatements(db: D1Database, subscriberIds: readonly unknown[], {
   replyAuthorId, replyTargetId, targetPostId, replyId, now,
-}) {
+}: SubscriptionFanOutContext): D1PreparedStatement[] {
   const excluded = new Set(
     [replyAuthorId, replyTargetId]
       .filter((id) => id !== null && id !== undefined)
@@ -81,7 +88,7 @@ export function subscriptionFanOutStatements(db, subscriberIds, {
 // runs each best-effort: a failure inside one chunk (any statement in it)
 // still lets every later chunk deliver. Returns the number of chunks that
 // succeeded — display-only bookkeeping, never thrown to the caller.
-export async function runFanOutChunks(db, statements) {
+export async function runFanOutChunks(db: D1Database, statements: readonly D1PreparedStatement[]): Promise<number> {
   let delivered = 0;
   for (let index = 0; index < statements.length; index += FANOUT_CHUNK_STATEMENTS) {
     try {
@@ -96,7 +103,9 @@ export async function runFanOutChunks(db, statements) {
 
 // Best-effort composition used by the reply-create route: resolves the root's
 // subscribers and returns the READY statements ([] when nobody to notify).
-export async function subscriptionReplyFanOut(db, context) {
+export async function subscriptionReplyFanOut(
+  db: D1Database, context: SubscriptionFanOutContext & { readonly rootPostId: unknown },
+): Promise<D1PreparedStatement[]> {
   const result = await db.prepare(SUBSCRIBERS_SELECT_SQL)
     .bind(context.rootPostId).all();
   let subscriberIds = (result.results || []).map((row) => Number(row.user_id));
@@ -123,7 +132,9 @@ export async function subscriptionReplyFanOut(db, context) {
 // The detail payload's subscribed flag: true only for a member subscribed to
 // this thread root. Replies report false without a query (subscriptions are a
 // root-only dimension, like boards).
-export async function subscriberFlagForViewer(db, viewerId, row) {
+export async function subscriberFlagForViewer(
+  db: D1Database, viewerId: unknown, row: { readonly id?: unknown; readonly parent_id?: unknown },
+): Promise<boolean> {
   if (!viewerId || (row && row.parent_id !== null && row.parent_id !== undefined)) {
     return false;
   }
@@ -137,7 +148,9 @@ export async function subscriberFlagForViewer(db, viewerId, row) {
 // as withBookmarkFlags, so feed cards render the same subscribe toggle the
 // detail view does. Feed rows are roots only, so no parent filter applies;
 // guests and empty pages pass through untouched.
-export async function withSubscriptionFlags(db, viewer, posts) {
+export async function withSubscriptionFlags<T extends { readonly id?: unknown }>(
+  db: D1Database, viewer: { readonly id?: unknown } | null | undefined, posts: T[],
+): Promise<T[]> {
   if (!posts.length || !viewer) return posts;
   const ids = [...new Set(posts.map((post) => Number(post.id)))];
   const placeholders = ids.map(() => "?").join(", ");
@@ -148,7 +161,7 @@ export async function withSubscriptionFlags(db, viewer, posts) {
   return posts.map((post) => ({ ...post, subscribed: subscribed.has(Number(post.id)) }));
 }
 
-async function subscriptionGate(request, env, subscriptionMatch, method) {
+async function subscriptionGate(request: Request, env: Env, subscriptionMatch: RegExpMatchArray | null, method: string) {
   const db = env.FORUM_DB;
   if (!subscriptionMatch) return null;
   if (method !== "POST" && method !== "DELETE") {
@@ -160,7 +173,7 @@ async function subscriptionGate(request, env, subscriptionMatch, method) {
   const postId = Number(subscriptionMatch[1]);
   if (!Number.isSafeInteger(postId) || postId < 1) throw new HttpError(404, "couldn't find that post.");
   const post = await postById(env, postId, session.user.id);
-  if (!(await canViewPost(env, post, session.user))) throw new HttpError(404, "couldn't find that post.");
+  if (!post || !(await canViewPost(env, post, session.user))) throw new HttpError(404, "couldn't find that post.");
   // Root-only dimension (mirrors the board's root-only rule): a reply has no
   // subscription of its own — its thread root does.
   if (post.parent_id !== null && post.parent_id !== undefined) {
@@ -169,7 +182,7 @@ async function subscriptionGate(request, env, subscriptionMatch, method) {
   return { db, session, postId };
 }
 
-async function handleSubscriptionRoutes(request, env, url, path, method) {
+async function handleSubscriptionRoutes(request: Request, env: Env, url: URL, path: string, method: string) {
   const match = path.match(/^\/api\/posts\/([0-9]+)\/subscribe$/);
   if (!match) return null;
   const gate = await subscriptionGate(request, env, match, method);
@@ -192,6 +205,8 @@ async function handleSubscriptionRoutes(request, env, url, path, method) {
   return json({ ok: true, subscribed: false });
 }
 
-export async function handleSubscriptionsRoutes(request, env, url, path, method) {
+export async function handleSubscriptionsRoutes(
+  request: Request, env: Env, url: URL, path: string, method: string,
+): Promise<Response | null> {
   return await handleSubscriptionRoutes(request, env, url, path, method);
 }

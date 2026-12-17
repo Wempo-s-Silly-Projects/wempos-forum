@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // v4.0 plan 3, Task 3: the "who bans" module — active ban list, ban
 // create/revoke (timed-ban durations, opt-in IP bans), and the ban mutation
 // route. Moved verbatim from api/moderation.ts (see the plan-3 rulings: the
@@ -34,7 +33,7 @@ import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, readJson, requiredText } from "./core/http.ts";
 import { publicRole } from "./core/roles.ts";
 
-async function handleBanListRoute(request, env, url, path, method) {
+async function handleBanListRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   const db = env.FORUM_DB;
   if (path === "/api/admin/bans" && method === "GET") {
     await requireStaff(request, env, false);
@@ -61,7 +60,17 @@ async function handleBanListRoute(request, env, url, path, method) {
 // and — opt-in — copy known network hashes to banned_ips. Shared by the mod
 // ban route (createUserBan) and AutoMod (api/automod.ts, modId null), so a
 // mod's normal unban reverses either. Returns the new ban id.
-export async function applyUserBan(db, { targetId, modId, reason, expiresAt, ipBan = false }) {
+export interface UserBanInput {
+  readonly targetId: number;
+  readonly modId: number | null;
+  readonly reason: string;
+  readonly expiresAt: number | null;
+  readonly ipBan?: boolean;
+}
+
+export async function applyUserBan(
+  db: D1Database, { targetId, modId, reason, expiresAt, ipBan = false }: UserBanInput,
+): Promise<number> {
   const now = nowSeconds();
   const results = await db.batch([
     db.prepare(
@@ -100,7 +109,9 @@ export async function applyUserBan(db, { targetId, modId, reason, expiresAt, ipB
   return Number(results[1]?.meta?.last_row_id);
 }
 
-export async function createUserBan(db, targetId, modId, request, env, actorRole = "admin") {
+export async function createUserBan(
+  db: D1Database, targetId: number, modId: number, request: Request, env: Env, actorRole = "admin",
+): Promise<Response> {
   const body = await readJson(request);
   const reason = applyWordFilter(requiredText(body.reason, "ban reason", 500), filterWords(env));
   const now = nowSeconds();
@@ -111,7 +122,7 @@ export async function createUserBan(db, targetId, modId, request, env, actorRole
   // seconds) now rides the body: absent/null = permanent; anything else
   // must be a safe integer more than a minute and less than a year out
   // (the 60-second floor absorbs client clock skew).
-  let expiresAt = null;
+  let expiresAt: number | null = null;
   if (body.expiresAt !== undefined && body.expiresAt !== null && body.expiresAt !== "") {
     const candidate = Number(body.expiresAt);
     if (!Number.isSafeInteger(candidate) || candidate <= now + 60 ||
@@ -127,7 +138,7 @@ export async function createUserBan(db, targetId, modId, request, env, actorRole
   return json({ ok: true, expiresAt }, 201);
 }
 
-async function revokeUserBan(db, targetId, modId, request, env) {
+async function revokeUserBan(db: D1Database, targetId: number, modId: number, request: Request, env: Env): Promise<Response> {
   const body = await readJson(request);
   const reason = applyWordFilter(requiredText(body.reason, "unban reason", 500), filterWords(env));
   const active = await db.prepare(
@@ -158,7 +169,7 @@ async function revokeUserBan(db, targetId, modId, request, env) {
   return json({ ok: true });
 }
 
-async function handleBanMutationRoute(request, env, url, path, method) {
+async function handleBanMutationRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   const match = path.match(/^\/api\/admin\/users\/([0-9]+)\/bans$/);
   if (!match || (method !== "POST" && method !== "DELETE")) return null;
 
@@ -171,11 +182,11 @@ async function handleBanMutationRoute(request, env, url, path, method) {
   ).bind(targetId).first();
   if (!target) throw new HttpError(404, "couldn't find that member.");
   // Raw row → public vocabulary via publicRole (v3.1 rename).
-  if (publicRole(target.role) === "owner" || targetId === session.user.id) {
+  if (publicRole(String(target.role ?? "")) === "owner" || targetId === session.user.id) {
     throw new HttpError(403, "owner accounts can't be banned here.");
   }
   // Like the case route: an admin is demoted before they can be banned.
-  if (method === "POST" && publicRole(target.role) === "admin") {
+  if (method === "POST" && publicRole(String(target.role ?? "")) === "admin") {
     throw new HttpError(403, "admins and the owner can't be the target of a case. demote them first.");
   }
   if (method === "POST") return createUserBan(db, targetId, session.user.id, request, env, session.user.role);
