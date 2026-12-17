@@ -76,7 +76,7 @@ async function getBytes(url) {
 }
 
 async function fetchPackage(name, version) {
-  const metadata = JSON.parse((await getBytes(REGISTRY + name.replace("/", "%2f") + "/" + version)).toString("utf8"));
+  const metadata = JSON.parse((await getBytes(REGISTRY + name.replaceAll("/", "%2f") + "/" + version)).toString("utf8"));
   // Only ever download from the registry itself, whatever the metadata says.
   const tarballUrl = String(metadata.dist?.tarball ?? "");
   if (!tarballUrl.startsWith(REGISTRY)) throw new Error(`${name}@${version}: tarball is not on ${REGISTRY}`);

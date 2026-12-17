@@ -1,9 +1,16 @@
-name = "wempos-forum-beta"
+name = "wempos-forum"
 main = "worker.mjs"
 upload_source_maps = true
 minify = true
 compatibility_date = "2026-12-08"
 workers_dev = true
+# Option A (owner, 2026-12-13 architecture, 2026-12-17 go): the top level is
+# PRODUCTION (release, wempos-forum.com); beta lives under [env.beta] and its
+# Workers Build deploys with `pnpm run deploy -- --env beta`. A deploy without
+# --env goes to production, so only the release build may run one.
+routes = [
+  { pattern = "wempos-forum.com", custom_domain = true },
+]
 # Workers Logs (free plan, 500 MB/day shared per account; ChatGPT + owner-delegated
 # pick 2026-12-17). Logs must stay structured and never carry secrets, PII or
 # whole request bodies. https://developers.cloudflare.com/workers/observability/logs/workers-logs/
@@ -11,11 +18,25 @@ workers_dev = true
 enabled = true
 head_sampling_rate = 1
 
+[observability.logs]
+enabled = true
+head_sampling_rate = 1
+invocation_logs = true
+persist = true
+
+[observability.traces]
+enabled = true
+head_sampling_rate = 1
+persist = true
+
+[observability.issue_detection]
+enabled = true
+
 [placement]
 mode = "smart"
 
 [vars]
-SITE_ORIGIN = "https://beta.wempos-forum.com"
+SITE_ORIGIN = "https://wempos-forum.com"
 
 CAPTCHA = "anubis"
 
@@ -23,7 +44,7 @@ CAPTCHA = "anubis"
 EMOJI_SET = "twemoji"
 
 ACCOUNTS_ORIGIN = "https://accounts.wempos-forum.com"
-RELAY_WORKER_NAME = "wempos-forum-beta"
+RELAY_WORKER_NAME = "wempos-forum"
 
 # Wempo Chat account linking (api/chat-link.mjs): the one origin a member's
 # browser is sent back to. Needs the CHAT_LINK_TOKEN secret too.
@@ -71,22 +92,20 @@ fallthrough = true
 
 [[d1_databases]]
 binding = "FORUM_DB"
-database_name = "wempo-forum-data-beta"
-database_id = "f823b616-2352-4e14-8298-d98e64097574"
+database_name = "wempo-forum-data"
+database_id = "e648d306-2c2b-4ddc-aaf1-cef2e023a88c"
 migrations_dir = "migrations"
 
 [[d1_databases]]
 binding = "SEARCH_DB"
-database_name = "wempo-forum-search-beta"
-database_id = "f5cb9645-e8bb-475b-bb23-5642f6b00ee9"
+database_name = "wempo-forum-search"
+database_id = "ecf80a34-60c5-4151-94c5-b6490cdd7de2"
 migrations_dir = "migrations-search"
 
 [ai]
 binding = "AI"
 
-[[r2_buckets]]
-binding = "MEDIA"
-bucket_name = "wempos-forum-r2"
+# No R2 in production yet (owner: prod stays unbound until R2 Step 0 is approved).
 
 [[ratelimits]]
 name = "READ_RATE_LIMITER"
@@ -182,3 +201,292 @@ period = 60
 [[services]]
 binding = "ACCOUNTS_WORKER"
 service = "accounts"
+
+# ---------------------------------------------------------------------------
+# BETA (beta.wempos-forum.com, built from main by Workers Builds with
+# `pnpm run deploy -- --env beta`). Bindings, vars and routes are not
+# inherited from the top level, so everything beta needs is declared here.
+# Rate limits use their own 143xxx namespaces so beta traffic never counts
+# against production's limits.
+[env.beta]
+name = "wempos-forum-beta"
+routes = [
+  { pattern = "beta.wempos-forum.com", custom_domain = true },
+]
+
+[env.beta.vars]
+SITE_ORIGIN = "https://beta.wempos-forum.com"
+
+CAPTCHA = "anubis"
+
+# Colour emoji font: twemoji (default) or system (the reader's own emoji).
+EMOJI_SET = "twemoji"
+
+ACCOUNTS_ORIGIN = "https://accounts.wempos-forum.com"
+RELAY_WORKER_NAME = "wempos-forum-beta"
+
+# Wempo Chat account linking (api/chat-link.mjs): the one origin a member's
+# browser is sent back to. Needs the CHAT_LINK_TOKEN secret too.
+CHAT_ORIGIN = "https://chat.wempos-forum.com"
+
+ANALYTICS_ENABLED = "true"
+
+AUTOMOD_ENABLED = "true"
+
+SATURDAY_FOOLS = "on"
+
+VERSION = "6.0 Alpha 2"
+
+[env.beta.triggers]
+crons = ["* * * * *", "17 3 * * *"]
+
+[env.beta.assets]
+directory = "./public"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+# Dynamic routes go through the Smart-Placed Worker before SPA fallback.
+# Keep the big static bundles at the edge; the Worker still handles API, pages,
+# feeds, discovery, maintenance and honest 404s.
+# Negative patterns win over "/*", so these never invoke the Worker or count
+# against the free plan's daily request cap. Docs, 2026-12-17:
+# https://developers.cloudflare.com/workers/static-assets/binding/#run_worker_first
+run_worker_first = ["/*", "!/js/*", "!/locales/*", "!/icons/*", "!/styles.css", "!/fun.css", "!/img/*", "!/fonts/*", "!/responsive.css", "!/og-image.*", "!/favicon.ico"]
+
+[[env.beta.durable_objects.bindings]]
+name = "ANUBIS"
+class_name = "AnubisRuntime"
+
+[[env.beta.d1_databases]]
+binding = "FORUM_DB"
+database_name = "wempo-forum-data-beta"
+database_id = "f823b616-2352-4e14-8298-d98e64097574"
+migrations_dir = "migrations"
+
+[[env.beta.d1_databases]]
+binding = "SEARCH_DB"
+database_name = "wempo-forum-search-beta"
+database_id = "f5cb9645-e8bb-475b-bb23-5642f6b00ee9"
+migrations_dir = "migrations-search"
+
+[env.beta.ai]
+binding = "AI"
+
+[[env.beta.r2_buckets]]
+binding = "MEDIA"
+bucket_name = "wempos-forum-r2"
+
+[[env.beta.ratelimits]]
+name = "READ_RATE_LIMITER"
+namespace_id = "614202610143001"
+[env.beta.ratelimits.simple]
+limit = 180
+period = 60
+
+[[env.beta.ratelimits]]
+name = "WRITE_RATE_LIMITER"
+namespace_id = "614202610143002"
+[env.beta.ratelimits.simple]
+limit = 45
+period = 60
+
+[[env.beta.ratelimits]]
+name = "GUEST_SESSION_RATE_LIMITER"
+namespace_id = "614202610143003"
+[env.beta.ratelimits.simple]
+limit = 120
+period = 60
+
+[[env.beta.ratelimits]]
+name = "REGISTER_RATE_LIMITER"
+namespace_id = "614202610143004"
+[env.beta.ratelimits.simple]
+limit = 5
+period = 60
+
+[[env.beta.ratelimits]]
+name = "LOGIN_RATE_LIMITER"
+namespace_id = "614202610143005"
+[env.beta.ratelimits.simple]
+limit = 10
+period = 60
+
+[[env.beta.ratelimits]]
+name = "SETUP_RATE_LIMITER"
+namespace_id = "614202610143006"
+[env.beta.ratelimits.simple]
+limit = 5
+period = 60
+
+[[env.beta.ratelimits]]
+name = "POST_WRITE_RATE_LIMITER"
+namespace_id = "614202610143007"
+[env.beta.ratelimits.simple]
+limit = 20
+period = 60
+
+[[env.beta.ratelimits]]
+name = "PASSWORD_CHANGE_RATE_LIMITER"
+namespace_id = "614202610143008"
+[env.beta.ratelimits.simple]
+limit = 6
+period = 60
+
+[[env.beta.ratelimits]]
+name = "REPORT_RATE_LIMITER"
+namespace_id = "614202610143009"
+[env.beta.ratelimits.simple]
+limit = 5
+period = 60
+
+[[env.beta.ratelimits]]
+name = "AVATAR_UPLOAD_RATE_LIMITER"
+namespace_id = "614202610143010"
+[env.beta.ratelimits.simple]
+limit = 5
+period = 60
+
+[[env.beta.ratelimits]]
+name = "REACTION_RATE_LIMITER"
+namespace_id = "614202610143011"
+[env.beta.ratelimits.simple]
+limit = 30
+period = 60
+
+[[env.beta.ratelimits]]
+name = "TOTP_RATE_LIMITER"
+namespace_id = "614202610143013"
+[env.beta.ratelimits.simple]
+limit = 10
+period = 60
+
+[[env.beta.ratelimits]]
+name = "IMAGE_UPLOAD_RATE_LIMITER"
+namespace_id = "614202610143012"
+[env.beta.ratelimits.simple]
+limit = 5
+period = 60
+
+[[env.beta.services]]
+binding = "ACCOUNTS_WORKER"
+service = "accounts"
+
+# Named preview environment: uses its own D1 database and rate-limit
+# namespaces. It deliberately does not declare production's SEARCH_DB,
+# Workers AI, Accounts service binding, or production feature flags.
+# Add preview-specific bindings only when the feature is deliberately
+# enabled and its dependencies are appropriately isolated.
+[env.preview]
+# Never takes a domain: routes would otherwise be inherited from production.
+routes = []
+
+[env.preview.vars]
+ACCOUNTS_ORIGIN = "https://accounts.wempos-forum.com"
+VERSION = "4.4.0-preview"
+
+[env.preview.assets]
+directory = "./public"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+# Dynamic routes go through the Worker before SPA fallback. The big static
+# bundles stay at the edge so they don't count against the Workers Free
+# 100k/day cap (12-16 outage: a crawler x every JS module counted); their
+# security headers come from public/_headers. The Worker still handles API,
+# pages, /emoji.css, feeds, discovery, maintenance and honest 404s.
+run_worker_first = ["/*", "!/js/*", "!/locales/*", "!/icons/*", "!/styles.css", "!/fonts/*", "!/responsive.css", "!/og-image.*", "!/favicon.ico"]
+
+[[env.preview.d1_databases]]
+binding = "FORUM_DB"
+database_name = "wempo-forum-preview"
+database_id = "22968b39-3535-492d-846c-9624c262c37f"
+migrations_dir = "migrations"
+
+[[env.preview.ratelimits]]
+name = "READ_RATE_LIMITER"
+namespace_id = "614202610142001"
+[env.preview.ratelimits.simple]
+limit = 180
+period = 60
+
+[[env.preview.ratelimits]]
+name = "WRITE_RATE_LIMITER"
+namespace_id = "614202610142002"
+[env.preview.ratelimits.simple]
+limit = 45
+period = 60
+
+[[env.preview.ratelimits]]
+name = "GUEST_SESSION_RATE_LIMITER"
+namespace_id = "614202610142003"
+[env.preview.ratelimits.simple]
+limit = 120
+period = 60
+
+[[env.preview.ratelimits]]
+name = "REGISTER_RATE_LIMITER"
+namespace_id = "614202610142004"
+[env.preview.ratelimits.simple]
+limit = 5
+period = 60
+
+[[env.preview.ratelimits]]
+name = "LOGIN_RATE_LIMITER"
+namespace_id = "614202610142005"
+[env.preview.ratelimits.simple]
+limit = 10
+period = 60
+
+[[env.preview.ratelimits]]
+name = "SETUP_RATE_LIMITER"
+namespace_id = "614202610142006"
+[env.preview.ratelimits.simple]
+limit = 5
+period = 60
+
+[[env.preview.ratelimits]]
+name = "POST_WRITE_RATE_LIMITER"
+namespace_id = "614202610142007"
+[env.preview.ratelimits.simple]
+limit = 20
+period = 60
+
+[[env.preview.ratelimits]]
+name = "PASSWORD_CHANGE_RATE_LIMITER"
+namespace_id = "614202610142008"
+[env.preview.ratelimits.simple]
+limit = 6
+period = 60
+
+[[env.preview.ratelimits]]
+name = "REPORT_RATE_LIMITER"
+namespace_id = "614202610142009"
+[env.preview.ratelimits.simple]
+limit = 5
+period = 60
+
+[[env.preview.ratelimits]]
+name = "AVATAR_UPLOAD_RATE_LIMITER"
+namespace_id = "614202610142010"
+[env.preview.ratelimits.simple]
+limit = 5
+period = 60
+
+[[env.preview.ratelimits]]
+name = "REACTION_RATE_LIMITER"
+namespace_id = "614202610142011"
+[env.preview.ratelimits.simple]
+limit = 30
+period = 60
+
+[[env.preview.ratelimits]]
+name = "IMAGE_UPLOAD_RATE_LIMITER"
+namespace_id = "614202610142012"
+[env.preview.ratelimits.simple]
+limit = 5
+period = 60
+
+[[env.preview.ratelimits]]
+name = "TOTP_RATE_LIMITER"
+namespace_id = "614202610142013"
+[env.preview.ratelimits.simple]
+limit = 10
+period = 60

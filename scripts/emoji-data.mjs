@@ -36,7 +36,7 @@ const GROUPS = new Map([
 const TONES = new Set([0x1f3fb, 0x1f3fc, 0x1f3fd, 0x1f3fe, 0x1f3ff]);
 const VS16 = 0xfe0f;
 
-const slug = (name) => name.replace("#", "hash").replace("*", "asterisk").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+const slug = (name) => name.replaceAll("#", "hash").replaceAll("*", "asterisk").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
   .replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
 
 // The one-tone form: drop a VS16 right after the first code point, then put
