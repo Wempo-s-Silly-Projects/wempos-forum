@@ -1,0 +1,69 @@
+// Copyright 2026 ItsWempo
+//
+// This file is part of Wempo's Forum.
+//
+// Wempo's Forum is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the
+// GNU Affero General Public License along with this program.  If not,
+// see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 ItsWempo
+
+// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
+// Boot reads, started early. index.html loads this module (no imports) next
+// to app.js, so the reads every first paint waits on (the English strings,
+// the session, setup status, the build stamp) go out as soon as the page is
+// parsed instead of after app.js's whole module graph has arrived (site
+// health 2026-12-16: on a throttled phone that was ~3.5 s of dead time).
+// Each early answer is handed out ONCE, to the first api() / i18n read of the
+// same path; anyone after that fetches as before, so nothing is reused stale.
+// A sign-in ticket in the URL (?wt=) changes the session during boot, so the
+// session read is left to the normal path then.
+
+const LOCALE_CODE = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})?$/;
+const started = new Map();
+
+const fetchJson = (path) => fetch(path, { headers: { Accept: "application/json" }, credentials: "same-origin" });
+
+export function startEarly(paths, fetchImpl = fetchJson) {
+  for (const path of paths) {
+    if (started.has(path)) continue;
+    // A failed early read resolves to null: the caller then fetches itself.
+    started.set(path, Promise.resolve().then(() => fetchImpl(path)).catch(() => null));
+  }
+}
+
+// The early Response promise for this exact path, once; null otherwise.
+export function takeEarly(path) {
+  const pending = started.get(path);
+  if (!pending) return null;
+  started.delete(path);
+  return pending;
+}
+
+export function bootPaths(loc, storedLocale) {
+  const paths = ["/locales/en.json", "/api/setup/status", "/api/version"];
+  if (typeof storedLocale === "string" && storedLocale !== "en" && LOCALE_CODE.test(storedLocale)) {
+    paths.push(`/locales/${encodeURIComponent(storedLocale)}.json`);
+  }
+  const params = new URLSearchParams(loc?.search || "");
+  if (!params.has("wt")) paths.push("/api/session");
+  return paths;
+}
+
+function readStoredLocale() {
+  try { return globalThis.localStorage?.getItem("wempo-locale") ?? null; } catch { return null; }
+}
+
+if (typeof globalThis.document !== "undefined" && typeof globalThis.fetch === "function") {
+  startEarly(bootPaths(globalThis.location, readStoredLocale()));
+}

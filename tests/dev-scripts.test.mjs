@@ -114,8 +114,10 @@ test("package scripts expose the local-dev flow", () => {
   assert.equal(scripts["db:migrate:local"], "node scripts/migrate-local.mjs");
   assert.equal(scripts.check, "pnpm run lint && pnpm run typecheck && pnpm test");
   // docs/typescript.md: the generated Worker types must match wrangler.toml
-  // before tsc (TypeScript 7, strict, no emit) runs.
-  assert.equal(scripts.typecheck, "wrangler types --check && tsc -p .");
+  // before tsc (TypeScript 7, strict, no emit) runs; the browser source in
+  // src/client has its own project with the DOM types.
+  assert.equal(scripts.typecheck, "wrangler types --check && tsc -p . && tsc -p tsconfig.client.json");
+  assert.equal(scripts["build:client"], "node scripts/build-client.mjs");
   assert.equal(scripts["types:worker"], "wrangler types");
   assert.equal(scripts.test, "node scripts/vendor-fetch.mjs && node --test");
   assert.equal(scripts["test:watch"], "node scripts/vendor-fetch.mjs && node --test --watch");

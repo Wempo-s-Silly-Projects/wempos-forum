@@ -478,8 +478,8 @@ export function maskedExcerpt(text, max) {
 // and quote/paragraph runs (the pre-existing convention). Blocks keep their
 // RAW text (inline rendering happens at build time).
 export function parseBlocks(body) {
-  // eslint-disable-next-line no-unused-vars -- `at` is destructured only to omit it from the rest copy
-  return scanBlocks(body).map(({ at, ...block }) => block);
+  // Copy each entry without its `at` offset.
+  return scanBlocks(body).map((entry) => Object.fromEntries(Object.entries(entry).filter(([key]) => key !== "at")));
 }
 
 // parseBlocks plus `at`: each text entry's raw offset in the body (internal,

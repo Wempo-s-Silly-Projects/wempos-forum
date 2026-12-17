@@ -21,7 +21,9 @@
 // TypeScript suppression manifest (docs/typescript.md). Every file that still
 // starts with `// @ts-nocheck` is listed in typescript-nocheck.json, so the
 // list can only shrink: a file comes off once it passes strict tsc, and a new
-// file never goes on. NOCHECK_CAP only ever goes down.
+// file never goes on. NOCHECK_CAP only ever goes down. Browser source in
+// src/client has its own list (typescript-nocheck-client.json) and cap, since it
+// joined later (phase 4) with every file suppressed.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -31,7 +33,10 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const NOCHECK_CAP = 15;
+const CLIENT_NOCHECK_CAP = 249;
+const CLIENT_DIR = "src/client/";
 const manifest = JSON.parse(readFileSync(new URL("typescript-nocheck.json", import.meta.url), "utf8"));
+const clientManifest = JSON.parse(readFileSync(new URL("typescript-nocheck-client.json", import.meta.url), "utf8"));
 const tsFiles = execFileSync("git", ["ls-files", "*.ts"], { cwd: ROOT, encoding: "utf8" })
   .split("\n")
   .filter((file) => file && !file.endsWith(".d.ts"));
@@ -43,7 +48,13 @@ test("the @ts-nocheck list never grows", () => {
 });
 
 test("every file with @ts-nocheck is in the manifest, and the other way round", () => {
-  assert.deepEqual([...suppressed].sort(), manifest);
+  assert.deepEqual(suppressed.filter((file) => !file.startsWith(CLIENT_DIR)).sort(), manifest);
+});
+
+test("the browser @ts-nocheck list never grows", () => {
+  assert.ok(clientManifest.length <= CLIENT_NOCHECK_CAP, `${clientManifest.length} suppressed files; the cap is ${CLIENT_NOCHECK_CAP}`);
+  assert.deepEqual([...clientManifest].sort(), clientManifest, "keep typescript-nocheck-client.json sorted");
+  assert.deepEqual(suppressed.filter((file) => file.startsWith(CLIENT_DIR)).sort(), clientManifest);
 });
 
 test("no other way to switch off type checks", () => {

@@ -23,6 +23,13 @@
 # third-party browser libraries don't count toward the language stats.
 pnpm-lock.yaml     linguist-generated=true
 public/js/vendor/** linguist-vendored=true
+# public/js is built from src/client (scripts/build-client.mjs): collapse it in
+# reviews and leave the language stats to the TypeScript source.
+public/js/*.js      linguist-generated=true
+public/js/*/**/*.js linguist-generated=true
+public/js/vendor/**          -linguist-generated
+public/js/legacy-notice.js   -linguist-generated
+public/js/polyfill-loader.js -linguist-generated
 
 # Brewfile is Homebrew's Ruby DSL, so GitHub calls it Ruby and CodeQL's default
 # setup then runs a Ruby scan that fails with "No Ruby code found".

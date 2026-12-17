@@ -1,0 +1,13 @@
+{
+  // Browser code (src/client/**/*.ts): the same strict settings as the Worker,
+  // with the DOM types instead of Node and the Workers runtime. tsc only checks
+  // here; scripts/build-client.mjs strips the types into public/js.
+  // Plan: docs/typescript.md
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["es2024", "dom", "dom.iterable"],
+    "types": []
+  },
+  "include": ["src/client/**/*.ts"],
+  "exclude": []
+}

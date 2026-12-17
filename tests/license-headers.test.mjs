@@ -37,7 +37,7 @@ function walk(dir) {
 }
 
 const serverFiles = [...walk(join(ROOT, "api")), join(ROOT, "worker.ts")];
-const clientFiles = walk(join(ROOT, "public", "js"));
+const clientFiles = walk(join(ROOT, "public", "js")).concat(walk(join(ROOT, "src", "client")));
 
 const missingHeader = (list) => list.filter((file) => {
   const text = readFileSync(file, "utf8");
@@ -62,11 +62,11 @@ test("api/** and worker.ts headers carry the 17-line template shape", () => {
   assert.deepEqual(badShape(serverFiles), []);
 });
 
-test("public/js/** (non-vendor) start with the AGPLv3 header", () => {
+test("public/js/** and src/client/** (non-vendor) start with the AGPLv3 header", () => {
   assert.deepEqual(missingHeader(clientFiles), []);
 });
 
-test("public/js/** (non-vendor) headers carry the 17-line template shape", () => {
+test("public/js/** and src/client/** (non-vendor) headers carry the 17-line template shape", () => {
   assert.deepEqual(badShape(clientFiles), []);
 });
 

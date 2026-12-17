@@ -129,7 +129,7 @@ export function createDraftStore({ idb, legacy = null }) {
 // One-time move: each localStorage draft not already in IndexedDB is copied
 // across, then removed from localStorage (only after the copy succeeded).
 async function migrateLegacy(legacy, cache, idb) {
-  let keys = [];
+  const keys = [];
   try {
     if (!legacy) return;
     for (let index = 0; index < legacy.length; index += 1) {

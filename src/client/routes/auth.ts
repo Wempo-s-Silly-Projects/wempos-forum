@@ -1,0 +1,274 @@
+// Copyright 2026 ItsWempo
+//
+// This file is part of Wempo's Forum.
+//
+// Wempo's Forum is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the
+// GNU Affero General Public License along with this program.  If not,
+// see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 ItsWempo
+
+// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
+// The auth concern: first-owner setup, the home route's guest door, and (since
+// Accounts v2, 2026-12-15) the forum's own sign-in / sign-up page at /signin.
+// Members and staff sign in right here again (POST /api/auth/login, then
+// /api/auth/totp when 2FA is on; POST /api/auth/register for new accounts).
+// Wempo Accounts is employee-only now: the page keeps one small link to it,
+// and a `?wt` ticket from it still redeems at boot (sso.js, called from app.js).
+import { addText, createForm, createInput } from "../forms.ts";
+import { api, setCsrfToken } from "../api.ts";
+import { createPanel, element, main, setMessage } from "../dom.ts";
+import { state } from "../state.ts";
+import { t } from "../i18n.ts";
+import { FORUM_SIGN_IN_PATH, SSO_TOTP_CHALLENGE_KEY, markSsoStarted, wempoAccountsOrigin, wempoAccountsSignInUrl } from "../sso.ts";
+import { passkeySignInButton } from "../passkeys.ts";
+import { attachStrengthMeter } from "../password-strength.ts";
+import { siteSetting } from "../site-settings.ts";
+import { readSignupConsentForm, signupConsentSection } from "../signup-consent.ts";
+
+// The home route's guest rung: a short door panel that sends people to the
+// forum's own sign-in page. A registered passkey signs in right here.
+function doorPanel() {
+  const panel = createPanel(t("auth.doorTitle"), t("auth.signInBody"));
+  const button = element("a", "button button-primary", t("common.signIn"));
+  button.href = FORUM_SIGN_IN_PATH;
+  panel.append(button);
+  const passkey = passkeySignInButton();
+  if (passkey) panel.append(passkey);
+  main.append(panel);
+}
+
+// The 2FA step's single-use challenge, held only between the two forms.
+let pendingChallenge = "";
+
+function signInPanel() {
+  const panel = createPanel(t("common.signIn"), t("auth.signInBody"));
+  panel.append(createForm(document, "signin", [
+    createInput(document, {
+      id: "signin-username", name: "username", label: t("auth.username"),
+      autoComplete: "username", required: true, minLength: 3, maxLength: 24,
+    }),
+    createInput(document, {
+      id: "signin-password", name: "password", label: t("auth.password"),
+      type: "password", autoComplete: "current-password", required: true, maxLength: 128,
+    }),
+  ], t("common.signIn")));
+  const passkey = passkeySignInButton();
+  if (passkey) panel.append(passkey);
+  return panel;
+}
+
+function totpPanel() {
+  const panel = createPanel(t("auth.totpTitle"), t("errors.codeRequired"));
+  panel.id = "signin-totp-panel";
+  panel.append(createForm(document, "signin-totp", [
+    createInput(document, {
+      id: "signin-totp-code", name: "code", label: t("twofa.codeOrBackup"),
+      autoComplete: "one-time-code", required: true, minLength: 6, maxLength: 16,
+    }),
+  ], t("common.signIn")));
+  return panel;
+}
+
+// invite_only (Discourse-parity E2): the code a staff member shared, from
+// the form or a /signin?invite=<code> link. Shape only; the server decides.
+const INVITE_CODE_PATTERN = /^[A-Za-z0-9_-]{16,64}$/;
+const inviteOnly = () => siteSetting("invite_only") === true;
+
+function inviteFromLink() {
+  const code = new URLSearchParams(location.search).get("invite") || "";
+  return INVITE_CODE_PATTERN.test(code) ? code : "";
+}
+
+function signUpPanel() {
+  const panel = createPanel(t("auth.signUpTitle"));
+  const inviteField = inviteOnly()
+    ? [createInput(document, {
+      id: "signup-invite", name: "inviteCode", label: t("auth.inviteCode"),
+      autoComplete: "off", required: true, minLength: 16, maxLength: 64, value: inviteFromLink(),
+      description: t("auth.inviteCodeHelp"),
+    })]
+    : [];
+  panel.append(createForm(document, "signup", [
+    ...inviteField,
+    createInput(document, {
+      id: "signup-username", name: "username", label: t("auth.username"),
+      autoComplete: "username", required: true, minLength: siteSetting("min_username_length"),
+      maxLength: Math.max(siteSetting("min_username_length"), siteSetting("max_username_length")),
+    }),
+    createInput(document, {
+      id: "signup-password", name: "password", label: t("auth.password"),
+      type: "password", autoComplete: "new-password", required: true,
+      minLength: siteSetting("min_password_length"), maxLength: 128,
+    }),
+  ], t("join.signUp")));
+  // Consent boxes, split by visitor country (signup-consent.js).
+  const signUpForm = panel.querySelector('form[data-form="signup"]');
+  signUpForm?.querySelector('button[type="submit"]')?.before(signupConsentSection(document));
+  const passwordInput = panel.querySelector("#signup-password");
+  if (passwordInput) attachStrengthMeter(document, passwordInput);
+  return panel;
+}
+
+// Employees still have Wempo Accounts; everyone else never needs it. A
+// cross-origin link, so the SPA router leaves it alone.
+function employeeLink() {
+  // No Accounts origin configured (beta, a self-hosted copy): no link.
+  if (!wempoAccountsOrigin()) return "";
+  const note = element("p", "muted employee-sign-in");
+  const link = element("a", "", t("auth.employeeLink"));
+  link.href = wempoAccountsSignInUrl(location.origin);
+  link.addEventListener("click", () => markSsoStarted(window));
+  note.append(link);
+  return note;
+}
+
+function renderSignInRoute(context) {
+  if (context.session.user) {
+    state.router.navigate("/", { replace: true });
+    return;
+  }
+  // A Wempo Accounts sign-in for a 2FA member lands here with a challenge
+  // (sso.js): show only the code step, and read the challenge once.
+  const ssoChallenge = history.state && typeof history.state[SSO_TOTP_CHALLENGE_KEY] === "string"
+    ? history.state[SSO_TOTP_CHALLENGE_KEY]
+    : "";
+  if (ssoChallenge) {
+    history.replaceState({}, "", location.pathname);
+    pendingChallenge = ssoChallenge;
+    main.append(totpPanel());
+    return;
+  }
+  pendingChallenge = "";
+  main.append(signInPanel(), signUpPanel(), employeeLink());
+}
+
+// A signed-in answer: a full load so the header, tabs and session all pick
+// up the new account in one go.
+function finishSignIn(result) {
+  if (result?.csrfToken) setCsrfToken(result.csrfToken);
+  window.location.assign("/");
+}
+
+async function submitSignIn(form, text) {
+  const result = await api("/api/auth/login", {
+    method: "POST",
+    body: { username: text("username"), password: text("password") },
+  });
+  if (result?.totpRequired && typeof result.challenge === "string") {
+    pendingChallenge = result.challenge;
+    setMessage();
+    const step = totpPanel();
+    form.closest?.(".panel")?.replaceWith(step);
+    step.querySelector("#signin-totp-code")?.focus?.();
+    return;
+  }
+  finishSignIn(result);
+}
+
+async function submitSignInTotp(form, text) {
+  const result = await api("/api/auth/totp", {
+    method: "POST",
+    body: { challenge: pendingChallenge, code: text("code") },
+  });
+  pendingChallenge = "";
+  finishSignIn(result);
+}
+
+async function submitSignUp(form, text) {
+  finishSignIn(await api("/api/auth/register", {
+    method: "POST",
+    body: {
+      username: text("username"), password: text("password"),
+      ...(inviteOnly() ? { inviteCode: text("inviteCode") } : {}),
+      consent: readSignupConsentForm(form),
+    },
+  }));
+}
+
+function setupForm() {
+  const panel = createPanel(t("auth.setupTitle"), t("auth.setupIntro"));
+  panel.append(createForm(document, "setup", [
+    createInput(document, {
+      id: "setup-username", name: "username", label: t("auth.ownerUsername"),
+      autoComplete: "username", required: true, minLength: 3, maxLength: 24,
+    }),
+    createInput(document, {
+      id: "setup-password", name: "password", label: t("auth.password"),
+      type: "password", autoComplete: "new-password", required: true, minLength: 12, maxLength: 128,
+    }),
+    createInput(document, {
+      id: "setup-key", name: "setupKey", label: t("auth.setupSecret"), type: "password",
+      autoComplete: "off", required: true, minLength: 32, maxLength: 4096,
+      description: t("auth.setupSecretHelp"),
+    }),
+  ], t("auth.createOwner")));
+  // Batch F: client-only strength meter on the new password; it never
+  // sends the password anywhere, no new rule beyond 12.
+  const passwordInput = panel.querySelector("#setup-password");
+  if (passwordInput) attachStrengthMeter(document, passwordInput);
+  return panel;
+}
+
+function renderSetupLocked() {
+  const panel = createPanel(
+    t("auth.lockedTitle"),
+    t("auth.lockedBody"),
+  );
+  main.append(panel);
+}
+
+function renderHomeAccess(session, setupRequired, setupConfigured) {
+  if (setupRequired) {
+    if (setupConfigured) main.append(setupForm());
+    else renderSetupLocked();
+    return;
+  }
+  if (!session.user) doorPanel();
+}
+
+function renderSetupRoute(context) {
+  if (context.setupRequired) {
+    if (context.setupConfigured) main.append(setupForm());
+    else renderSetupLocked();
+    return;
+  }
+  addText(document, main, "p", t("auth.setupDone"), "empty-state");
+}
+
+async function submitSetupForm(form, text) {
+  const result = await api("/api/setup", {
+    method: "POST",
+    body: {
+      username: text("username"),
+      password: text("password"),
+      setupKey: text("setupKey"),
+    },
+  });
+  setCsrfToken(result.csrfToken);
+  state.router.navigate("/");
+  setMessage(t("auth.ownerCreated"));
+}
+
+// The registration seam: FORM_HANDLERS merges into submitForm's dispatch map;
+// renderSetupRoute takes the setup entry of renderRoute's renderer table and
+// renderHomeAccess stays the home route's access gate (called from feed.js's
+// renderHome until the feed task moves it).
+export const FORM_HANDLERS = {
+  setup: (form, text) => submitSetupForm(form, text),
+  signin: (form, text) => submitSignIn(form, text),
+  "signin-totp": (form, text) => submitSignInTotp(form, text),
+  signup: (form, text) => submitSignUp(form, text),
+};
+
+export { renderHomeAccess, renderSetupRoute, renderSignInRoute };

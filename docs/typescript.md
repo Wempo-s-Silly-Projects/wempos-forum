@@ -36,11 +36,25 @@ phase lands on `main` (beta) by itself and the tests stay green the whole way.
    strict yet starts with `// @ts-nocheck`, and a ratchet test makes sure that
    list only shrinks.
 3. **Type the server:** burn down the `@ts-nocheck` list, core first.
-4. **Browser build:** `.ts` source compiles file-for-file into `public/js/`
-   with the same names and URLs (transpile only, no bundler). The importmap,
-   modulepreload list, CSP hashes, service worker and `?v=` cache-buster keep
-   working as they are. `public/js/vendor/**` stays vendored JavaScript.
-5. **Browser rename and typing:** same ratchet as the server.
+4. **Browser build (done):** the browser source is `src/client/**/*.ts`, and
+   `pnpm build:client` (`scripts/build-client.mjs`) turns each file into
+   `public/js/**/*.js` at the same path (transpile only, no bundler). It uses
+   Node's `stripTypeScriptTypes`, which swaps types for spaces, so every line
+   and column matches the source and no source maps are needed; it also drops
+   the `@ts-nocheck` line and turns relative `.ts` imports into `.js`. The
+   importmap, modulepreload list, CSP hashes, service worker and `?v=`
+   cache-buster keep working as they are. `public/js/vendor/**` stays vendored
+   JavaScript, and the two classic ES5 scripts (`legacy-notice.js`,
+   `polyfill-loader.js`) stay hand-written in `public/js/`, like `sw.js`.
+   **The output is committed**, not built on deploy: Workers Builds (prod,
+   beta, previews) and the `release` branch ship `public/js` as it is, with no
+   build step, and tests and the Worker keep importing it. So: edit
+   `src/client`, run `pnpm build:client`, commit both. Backports to `release`
+   cherry-pick the built `.js`, never the `.ts`.
+5. **Browser typing:** phase 4 moved every browser file over with
+   `// @ts-nocheck` (its own list, `tests/typescript-nocheck-client.json`,
+   checked with `tsconfig.client.json`: DOM types, no Node); burn it down like
+   the server's.
 6. **Tests and scripts** move to `.ts`.
 7. **Finish:** zero `@ts-nocheck`, type-aware lint rules, docs updated.
 
@@ -53,10 +67,12 @@ phase lands on `main` (beta) by itself and the tests stay green the whole way.
   test files `node --test` ran, so a renamed test can't quietly drop out.
 - **No silent scans.** Tests that walk `api/` by file extension match `.ts`
   too; phase 2 fixed two that would otherwise have checked nothing.
-- **Browser output check** (phase 4): every source file has exactly one
-  output in `public/js/`, with nothing missing, stale or extra. Source maps
-  point at the right source, and the importmap and service worker paths still
-  resolve. The real-browser smoke tests stay too.
+- **Browser output check** (phase 4, `tests/client-build.test.mjs`): every
+  source file has exactly one output in `public/js/`, with nothing missing,
+  stale or extra, so a hand edit to `public/js` fails the suite. Positions
+  match the source, so there are no source maps to drift; the importmap and
+  service worker tests keep checking their paths. The real-browser smoke tests
+  stay too.
 - **Lint rules for type safety** arrive early: no unexplained `any`, no `!`
   non-null assertions, no unchecked D1 row casts. Types don't validate input,
   so runtime validation at the HTTP and D1 edges stays.

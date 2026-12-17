@@ -37,8 +37,12 @@ For the bigger picture read [docs/architecture.md](docs/architecture.md).
 
 ## Code conventions
 
-- **Vanilla ES modules, no bundler, no build step.** The files in `public/js/`
-  are exactly what the browser runs. No framework and no client-side
+- **Vanilla ES modules, no bundler.** Browser source lives in `src/client/`
+  as TypeScript; `pnpm build:client` strips the types into `public/js/` file
+  for file (same names, same lines), and that committed output is exactly what
+  the browser runs. Edit `src/client`, never `public/js` (a test catches hand
+  edits), except the vendor cache and the two ES5 scripts `legacy-notice.js`
+  and `polyfill-loader.js`. No framework and no client-side
   packages. The Worker uses a few small server-side packages (see
   `package.json`); dev tools are `wrangler`, ESLint and `fast-check`.
 - **One network path on the client.** Every request goes through the `api()`

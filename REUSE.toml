@@ -24,6 +24,7 @@ path = [
   "wrangler.toml",
   "wrangler.example.toml",
   "tsconfig.json",
+  "tsconfig.client.json",
   "worker-configuration.d.ts",
   ".dev.vars.example",
   ".gitignore",

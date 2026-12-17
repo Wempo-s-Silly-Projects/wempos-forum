@@ -234,7 +234,7 @@ async function renderAdminRoute(route, context, version) {
     addText(document, content, "p", t(section.ledeKey), "page-lede");
     const body = section.build(data, user);
     for (const node of Array.isArray(body) ? body : [body]) {
-      node && content.append(node);
+      if (node) content.append(node);
     }
     return;
   }
