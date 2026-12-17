@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // v5.82.1 security review of v5.73.2-v5.82.0 (docs/security-reviews/security-review-v5.74-v5.82.md).
 // L1 (the emoji picker's recents surviving sign-out) went away with the
 // picker itself (removed 2026-12-15). The rest are regression pins for checks that
@@ -38,8 +37,8 @@ import { scopeProfileCss } from "../api/profile-css.ts";
 import { json, secureResponse, securityHeaders } from "../api/core/http.ts";
 import { captchaMode } from "../api/core/captcha.ts";
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
-const CTX = { waitUntil() {} };
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const CTX = { waitUntil() {} } as unknown as ExecutionContext;
 
 // ---- regression pins (pass) -----------------------------------------------
 
@@ -135,7 +134,7 @@ test("vitals: a cross-origin beacon answers 204 and writes nothing", async () =>
     method: "POST", body: { route: "feed", metrics: { LCP: 1000 } }, headers: { Origin: "https://evil.example" },
   }), env, CTX);
   assert.equal(res.status, 204);
-  assert.equal(env.__sqlite.prepare("SELECT COUNT(*) AS n FROM web_vitals_daily").get().n, 0);
+  assert.equal(env.__sqlite.prepare("SELECT COUNT(*) AS n FROM web_vitals_daily").get()?.n, 0);
 });
 
 test("export: the new uploads section reads only the caller's own uploads", () => {

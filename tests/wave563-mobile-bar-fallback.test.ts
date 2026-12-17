@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // v5.63 L9 (docs/security-reviews/2026-11-22-v5.57-v5.60.md): the phone bar
 // is never empty while GET /api/session is in flight. index.html carries a
 // static, guest-safe fallback (Home + Sign in only) that account-nav.js
@@ -29,15 +28,15 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { NAV_ITEMS } from "#client/nav-items.js";
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const html = read("public/index.html");
 const barMatch = html.match(/<nav class="mobile-bar"[^>]*>([\s\S]*?)<\/nav>/);
 // Strip HTML comments until none are left: one pass could leave a re-formed "<!--" behind
 // (CodeQL js/incomplete-multi-character-sanitization).
-const stripComments = (text) => { let out = text; let prev; do { prev = out; out = out.replace(/<!--[\s\S]*?-->/g, ""); } while (out !== prev); return out; };
-const barInner = barMatch ? stripComments(barMatch[1]) : "";
-const anchors = [...barInner.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)].map((m) => ({ attrs: m[1], inner: m[2] }));
-const attr = (attrs, name) => (attrs.match(new RegExp(`\\s${name}="([^"]*)"`)) || [])[1];
+const stripComments = (text: string) => { let out = text; let prev; do { prev = out; out = out.replace(/<!--[\s\S]*?-->/g, ""); } while (out !== prev); return out; };
+const barInner = barMatch ? stripComments(barMatch[1] ?? "") : "";
+const anchors = [...barInner.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)].map((m) => ({ attrs: m[1] ?? "", inner: m[2] ?? "" }));
+const attr = (attrs: string, name: string) => (attrs.match(new RegExp(`\\s${name}="([^"]*)"`)) || [])[1];
 
 test("the static phone bar holds exactly Home and Sign in", () => {
   assert.ok(barMatch, "the mobile-bar landmark exists");

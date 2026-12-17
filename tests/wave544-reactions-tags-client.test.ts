@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // v5.44.0 client: the DM bubble's reaction pair, the thread page's tag chips
 // and tag picker, the /tag/:slug page and the desk's tag manager. DOM-pure
 // builders over fake-dom; tag labels and thread previews land through
@@ -46,12 +45,12 @@ import {
 import { TAG_TOTAL_MAX, THREAD_TAG_MAX } from "../api/tags.ts";
 import { t, tn } from "#client/i18n.js";
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const doc = makeFakeDocument();
 const TAGS = [
   { id: 1, slug: "news", label: "<b>News</b>" },
   { id: 2, slug: "help-me", label: "Help" },
-];
+] as const;
 
 test("caps mirror the server; paths come from validated ids and slugs only", () => {
   assert.equal(CLIENT_THREAD_MAX, THREAD_TAG_MAX);
@@ -177,7 +176,7 @@ test("desk tag manager: a create form with the slug pattern, a delete per tag, t
 });
 
 test("DM reaction pair: like/dislike with counts, aria-pressed on the viewer's own", () => {
-  const calls = [];
+  const calls: unknown[][] = [];
   const pair = buildDmReactions(doc, { id: 9, reactions: { like: 2, dislike: 0, mine: "like" } }, (id, value) => calls.push([id, value]));
   assert.equal(pair.getAttribute("aria-label"), t("dm.reactionsLabel"));
   const [like, dislike] = [...pair.querySelectorAll("button")];
@@ -196,7 +195,7 @@ test("DM reaction pair: like/dislike with counts, aria-pressed on the viewer's o
 });
 
 test("tag page render stays linear at a full page", () => {
-  const rows = (n) => Array.from({ length: n }, (_, i) => ({ id: i + 1, excerpt: "row " + i, board: "general", authorName: "a", replyCount: i }));
+  const rows = (n: number) => Array.from({ length: n }, (_, i) => ({ id: i + 1, excerpt: "row " + i, board: "general", authorName: "a", replyCount: i }));
   const small = bestOf(() => createTagPage(doc, { tag: TAGS[0], threads: rows(5), nextBefore: null }));
   const large = bestOf(() => createTagPage(doc, { tag: TAGS[0], threads: rows(20), nextBefore: 3 }));
   assert.ok(large < Math.max(small, 0.05) * 16, `5 rows ${small}ms, 20 rows ${large}ms`);

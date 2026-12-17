@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // v5.43.0 client: the desk's staff notes (inside the member peek) and report
 // claim control, and the thread page's slow-mode note + staff form. DOM-pure
 // builders over fake-dom; staff and member text lands through textContent
@@ -39,12 +38,12 @@ import {
 import { SLOW_MODE_CHOICES as SERVER_CHOICES } from "../api/admin-tools.ts";
 import { currentLocale, t } from "#client/i18n.js";
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const doc = makeFakeDocument();
 const NOTES = [
   { id: 9, body: "<img src=x onerror=alert(1)> newest", createdAt: "2026-11-22T10:00:00.000Z", author: { id: 1, username: "boss" } },
   { id: 4, body: "older note", createdAt: "2026-11-20T10:00:00.000Z", author: { id: 2, username: "deputy" } },
-];
+] as const;
 
 test("slow mode choices mirror the server allowlist; paths are id-only", () => {
   assert.deepEqual([...SLOW_MODE_CHOICES], [...SERVER_CHOICES]);
@@ -93,7 +92,12 @@ test("claim control: unclaimed offers Claim; claimed names the holder and offers
   assert.equal(claimButton.dataset.reportId, "5");
   assert.equal(claimButton.textContent, t("desk.claim.claim"));
   assert.equal(findByClass(open, "report-claimed-by"), null);
-  const held = createClaimControl(doc, { id: 5, claim: { staffId: 2, username: "<b>deputy</b>", claimedAt: "2026-11-22T10:00:00.000Z" } });
+  // The server sends staffId and claimedAt too; the control reads only the username.
+  const held = createClaimControl(doc, {
+    id: 5,
+    // @ts-expect-error -- extra server fields on purpose
+    claim: { staffId: 2, username: "<b>deputy</b>", claimedAt: "2026-11-22T10:00:00.000Z" },
+  });
   assert.equal(findByClass(held, "report-claimed-by").textContent, t("desk.claim.claimedBy", { username: "<b>deputy</b>" }));
   const release = held.querySelector("button");
   assert.equal(release.dataset.action, "report-release");
@@ -130,7 +134,7 @@ test("member notes: newest first as served, bodies as text, delete per note, add
 });
 
 test("member notes render stays linear at the 50-note cap", () => {
-  const many = (n) => Array.from({ length: n }, (_, i) => ({ ...NOTES[1], id: i + 1 }));
+  const many = (n: number) => Array.from({ length: n }, (_, i) => ({ ...NOTES[1], id: i + 1 }));
   const small = bestOf(() => createMemberNotes(doc, 7, "alice", many(12)));
   const large = bestOf(() => createMemberNotes(doc, 7, "alice", many(50)));
   assert.ok(large < Math.max(small, 0.05) * 16, `12 notes ${small}ms, 50 notes ${large}ms`);

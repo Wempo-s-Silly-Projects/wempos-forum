@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 5.9 F1: the "New messages" line in an open DM or group chat. Picked
 // from the conversation payload's own unread count on a fresh open, kept
 // across the 5s silent repaint, never stored and never sent anywhere.
@@ -29,7 +28,7 @@ import { NO_NEW_MARKER, buildNewDivider, firstUnreadId, newMarkerFor } from "#cl
 import { tn } from "#client/i18n.js";
 import { makeFakeDocument } from "./helpers/fake-dom.ts";
 
-const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 // Newest-first, the API's order.
 const MESSAGES = [
   { id: 9, mine: false }, { id: 8, mine: true }, { id: 7, mine: false },

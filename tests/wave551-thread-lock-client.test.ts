@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // v5.51.0 staff thread lock, client side: the thread page's "locked" note,
 // the composer gate, reply controls stripped for members, the staff
 // Lock/Unlock pair in the existing staff menu (render.js) and its desk
@@ -26,7 +25,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { makeFakeDocument } from "./helpers/fake-dom.ts";
+import { asFake, makeFakeDocument } from "./helpers/fake-dom.ts";
 import {
   canReplyToThread,
   createThreadLockNote,
@@ -37,7 +36,7 @@ import {
 import { createPostCard } from "#client/render.js";
 import { t } from "#client/i18n.js";
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const doc = makeFakeDocument();
 const STAFF = { id: 1, username: "boss", role: "owner" };
 const ADMIN = { id: 2, username: "deputy", role: "admin" };
@@ -103,13 +102,15 @@ test("stripReplyControls removes Reply and Quote buttons only, from a live colle
 });
 
 test("staff menu: root cards offer Lock or Unlock by the payload; members and reply cards never see it", () => {
-  const lockButton = (card) => [...card.querySelectorAll("button")].find((b) => /^thread-(un)?lock$/.test(b.dataset.action || ""));
+  const lockButton = (card: ReturnType<typeof createPostCard>) => [...asFake(card).querySelectorAll("button")].find((b) => /^thread-(un)?lock$/.test(b.dataset.action || ""));
   const open = lockButton(createPostCard(rootPost(), doc, STAFF));
+  assert.ok(open);
   assert.equal(open.dataset.action, "thread-lock");
   assert.equal(open.dataset.postId, "12");
   // v5.95: Lock/Unlock are icon buttons; the exact name moved to aria-label.
   assert.equal(open.getAttribute("aria-label"), t("threadLock.lock"));
   const locked = lockButton(createPostCard(rootPost({ locked: true }), doc, ADMIN));
+  assert.ok(locked);
   assert.equal(locked.dataset.action, "thread-unlock");
   assert.equal(locked.getAttribute("aria-label"), t("threadLock.unlock"));
   assert.equal(lockButton(createPostCard(rootPost({ locked: true }), doc, MEMBER)), undefined);
