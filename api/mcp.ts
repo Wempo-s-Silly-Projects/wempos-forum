@@ -88,10 +88,11 @@ const DEFAULT_PROTOCOL_VERSION = "2025-06-18";
 // SDK's createMcpHandler. Its server/discover answer lists it.
 export const MODERN_PROTOCOL_VERSION = "2026-07-28";
 export const MCP_PROTOCOL_VERSIONS = Object.freeze([MODERN_PROTOCOL_VERSION, ...SUPPORTED_PROTOCOL_VERSIONS]);
-// tools/list changes only on deploy, so modern clients may cache it for an
-// hour. "private": the list differs for an agent bearer token, so shared caches
-// must not reuse it.
-const TOOLS_LIST_TTL_MS = 3600000;
+// tools/list freshness hint for modern clients: a minute, so a revoked agent
+// token stops seeing the write tools quickly (every tools/call re-checks the
+// token anyway; this is not an auth control). "private": the list differs
+// for an agent bearer token, so shared caches must not reuse it.
+const TOOLS_LIST_TTL_MS = 60000;
 const MAX_LOGGED_REJECTION_CHARS = 200;
 // The SDK is loaded on the first /mcp request, not at isolate start-up: it is
 // ~90 KB gzipped and ~40-50 ms of CPU to evaluate, and page loads never need it.

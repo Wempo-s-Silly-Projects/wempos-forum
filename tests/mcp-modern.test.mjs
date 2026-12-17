@@ -89,11 +89,11 @@ test("server/discover advertises 2026-07-28 with serverInfo and instructions, as
   assert.equal(json.result.resultType, "complete");
 });
 
-test("tools/list: 5 anonymous, 11 with a valid bearer, private hour-long cache hint", async () => {
+test("tools/list: 5 anonymous, 11 with a valid bearer, private one-minute cache hint", async () => {
   const anon = (await modern("tools/list")).json.result;
   assert.deepEqual(anon.tools.map((t) => t.name), READ_TOOLS);
   assert.equal(anon.cacheScope, "private");
-  assert.equal(anon.ttlMs, 3600000);
+  assert.equal(anon.ttlMs, 60000);
   const agent = (await modern("tools/list", {}, { token: TOKEN })).json.result;
   assert.deepEqual(agent.tools.map((t) => t.name), [...READ_TOOLS, ...WRITE_TOOLS]);
   const wrong = (await modern("tools/list", {}, { token: TOKEN.replace("A", "B") })).json.result;
@@ -211,4 +211,41 @@ test("the no-SDK fast path only skips requests the SDK itself classifies as lega
     [[{ jsonrpc: "2.0", id: 9, method: "ping" }, { jsonrpc: "2.0", id: 10, method: "tools/list", params: { _meta: META } }], {}],
   ];
   for (const [body, headers] of modernShapes) assert.equal(mayBeModern(req(headers), body), true, JSON.stringify(body));
+});
+
+// Both lanes share callTool, but their adapters could drift: pin parity.
+async function legacy(message, token = null) {
+  const headers = { "Content-Type": "application/json" };
+  if (token) headers.Authorization = "Bearer " + token;
+  const response = await call(env, "/mcp", { method: "POST", body: JSON.stringify(message), headers });
+  const text = await response.text();
+  bodies.push(text);
+  return JSON.parse(text);
+}
+
+test("both lanes return identical tool definitions, anonymous and with a bearer", async () => {
+  for (const token of [null, TOKEN]) {
+    const old = (await legacy({ jsonrpc: "2.0", id: 1, method: "tools/list" }, token)).result.tools;
+    const now = (await modern("tools/list", {}, { token })).json.result.tools;
+    assert.deepEqual(now, old, token ? "bearer" : "anonymous");
+  }
+});
+
+test("both lanes answer the same error codes and tool results", async () => {
+  const cases = [
+    ["create_post", { board: "general", body: "x" }, null],
+    ["no_such_tool", {}, null],
+    ["get_post", { id: hiddenRoot }, null],
+    ["get_post", { id: publicRoot }, null],
+    ["list_board", { board: "not-a-board" }, null],
+  ];
+  for (const [name, args, token] of cases) {
+    const old = await legacy({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }, token);
+    const now = (await tool(name, args, { token })).json;
+    assert.equal(now.error?.code, old.error?.code, name + " error code");
+    if (!old.error) {
+      assert.equal(now.result.isError, old.result.isError, name + " isError");
+      assert.deepEqual(now.result.content, old.result.content, name + " content");
+    }
+  }
 });
