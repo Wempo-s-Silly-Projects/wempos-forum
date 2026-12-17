@@ -66,7 +66,9 @@ import { handleVitalsRoutes } from "./api/vitals.mjs";
 import { handleClientErrorRoutes, pruneClientErrors } from "./api/client-errors.mjs";
 import { handleMaintenanceRoutes, maintenanceEnabled } from "./api/maintenance.mjs";
 import { readSession } from "./api/core/auth.mjs";
-import { handleDiscovery, wantsMarkdown, withDiscoveryHeaders } from "./api/discovery.mjs";
+import {
+  challengeMarkdownRedirect, handleDiscovery, wantsMarkdown, withChallengeLinkHeader, withDiscoveryHeaders,
+} from "./api/discovery.mjs";
 import { handleFeeds } from "./api/feeds.mjs";
 import { handleInviteRoutes } from "./api/invites.mjs";
 import { handleAdminToolRoutes } from "./api/admin-tools.mjs";
@@ -435,8 +437,10 @@ export default {
     } catch (error) {
       return errorReply(error, "discovery request failed:");
     }
+    const toMarkdown = challengeMarkdownRedirect(request, url);
+    if (toMarkdown) return toMarkdown;
     const anubisPage = await anubisProxy(request, env);
-    if (anubisPage) return anubisPage;
+    if (anubisPage) return withChallengeLinkHeader(anubisPage, url.pathname);
     const gated = await anubisCheck(request, env);
     if (gated) return gated;
     if (!env.ASSETS) return json({ error: "static assets are not configured." }, 503);
