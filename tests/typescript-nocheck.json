@@ -1,9 +1,6 @@
 [
-  "api/analytics.ts",
-  "api/client-errors.ts",
   "api/discovery.ts",
   "api/permalinks.ts",
-  "api/post-translations.ts",
   "api/posts-write.ts",
   "api/seo.ts",
   "api/vitals.ts",

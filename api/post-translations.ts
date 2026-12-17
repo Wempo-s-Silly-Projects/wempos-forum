@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck.json (docs/typescript.md)
 // Auto-translated posts (replaces read aloud, owner ask 2026-12-15):
 //   GET /api/posts/:id/translation?from=es&to=en
 // Anyone who can view the post (canViewPost, else 404) gets its body in the
@@ -91,10 +90,10 @@ const RESERVE_SQL =
 const PRUNE_USAGE_SQL =
   "DELETE FROM site_settings WHERE substr(key, 1, " + "translate_usage.".length + ") = ?1 AND key <> ?2";
 const DAY_SECONDS = 86400;
-export const translationUsageKey = (seconds) => TRANSLATION_USAGE_PREFIX + Math.floor(seconds / DAY_SECONDS);
+export const translationUsageKey = (seconds: number): string => TRANSLATION_USAGE_PREFIX + Math.floor(seconds / DAY_SECONDS);
 
 // reserveTranslation(env, chars, now) -> true when the chars fit today's cap.
-async function reserveTranslation(env, chars, now) {
+async function reserveTranslation(env: Env, chars: number, now: number): Promise<boolean> {
   if (chars > TRANSLATION_DAILY_CHARS) return false;
   const key = translationUsageKey(now);
   const [reserved] = await env.FORUM_DB.batch([
@@ -122,9 +121,12 @@ const HAS_LETTER = /\p{L}/u;
 
 // Splits a body into pieces: { text, translate }. Joining every piece's text
 // gives back the body exactly; only pieces with translate: true go out.
-export function translationPieces(body) {
-  const pieces = [];
-  const keep = (text) => { if (text) pieces.push({ text, translate: false }); };
+// One slice of a body: translate: true slices go to the model, the rest stay.
+export interface TranslationPiece { text: string; translate: boolean }
+
+export function translationPieces(body: unknown): TranslationPiece[] {
+  const pieces: TranslationPiece[] = [];
+  const keep = (text: string): void => { if (text) pieces.push({ text, translate: false }); };
   const lines = String(body ?? "").split("\n");
   let fenced = false;
   lines.forEach((line, index) => {
@@ -138,7 +140,8 @@ export function translationPieces(body) {
       keep(line);
       return;
     }
-    const marker = line.match(LINE_MARKER)[1];
+    // LINE_MARKER always matches (every part is optional), maybe empty.
+    const marker = line.match(LINE_MARKER)?.[1] ?? "";
     keep(marker);
     const rest = line.slice(marker.length);
     let cursor = 0;
@@ -153,24 +156,24 @@ export function translationPieces(body) {
 }
 
 // Prose keeps its own leading and trailing spaces (the model drops them).
-function pushProse(pieces, text) {
+function pushProse(pieces: TranslationPiece[], text: string): void {
   if (!text) return;
-  const lead = text.match(/^\s*/)[0];
-  const trail = text.slice(lead.length).match(/\s*$/)[0];
+  const lead = text.match(/^\s*/)?.[0] ?? "";
+  const trail = text.slice(lead.length).match(/\s*$/)?.[0] ?? "";
   const core = text.slice(lead.length, text.length - trail.length);
   if (lead) pieces.push({ text: lead, translate: false });
   if (core) pieces.push({ text: core, translate: HAS_LETTER.test(core) });
   if (trail) pieces.push({ text: trail, translate: false });
 }
 
-async function mapLimited(items, limit, worker) {
-  const results = new Array(items.length);
+async function mapLimited<T, R>(items: readonly T[], limit: number, worker: (item: T) => Promise<R>): Promise<R[]> {
+  const results = new Array<R>(items.length);
   let next = 0;
   const lane = async () => {
     while (next < items.length) {
       const index = next;
       next += 1;
-      results[index] = await worker(items[index]);
+      results[index] = await worker(items[index] as T);
     }
   };
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, lane));
@@ -178,20 +181,27 @@ async function mapLimited(items, limit, worker) {
 }
 
 // One prose run through the model; a failed or empty answer keeps the original.
-async function translateRun(env, text, from, to) {
+async function translateRun(env: Env, text: string, from: string, to: string): Promise<{ text: string; ok: boolean }> {
+  // Callers check aiAvailable first; without the binding the text stays as is.
+  if (!env.AI) return { text, ok: false };
   try {
     const options = await cachedGatewayOptions([TRANSLATION_MODEL, from, to, text], TRANSLATION_GATEWAY_CACHE_TTL);
     const result = await env.AI.run(TRANSLATION_MODEL, { text, source_lang: from, target_lang: to }, options);
-    const out = typeof result?.translated_text === "string" ? result.translated_text.trim() : "";
+    // The async (queued) answer has no translated_text; it counts as a miss.
+    const out = result && "translated_text" in result && typeof result.translated_text === "string"
+      ? result.translated_text.trim() : "";
     return out ? { text: out, ok: true } : { text, ok: false };
-  } catch (error) {
+  } catch (caught) {
+    const error = caught as { message?: unknown } | null | undefined;
     console.error("translation: model call failed", error?.message ?? error);
     return { text, ok: false };
   }
 }
 
 // Body → { body, translated } where translated counts runs the model answered.
-export async function translateBody(env, body, from, to) {
+export async function translateBody(
+  env: Env, body: unknown, from: string, to: string,
+): Promise<{ body: string; translated: number }> {
   const pieces = translationPieces(body);
   const runs = [];
   let budget = TRANSLATION_MAX_CHARS;
@@ -202,16 +212,18 @@ export async function translateBody(env, body, from, to) {
     runs.push(piece);
   }
   const answers = await mapLimited(runs, TRANSLATION_CONCURRENCY, (piece) => translateRun(env, piece.text, from, to));
-  runs.forEach((piece, index) => { piece.text = answers[index].text; });
+  runs.forEach((piece, index) => { piece.text = answers[index]?.text ?? piece.text; });
   // Words the forum filters stay filtered in every language.
   await ensureFilterWords(env);
   const out = applyWordFilter(pieces.map((piece) => piece.text).join(""), filterWords(env));
   return { body: out, translated: answers.filter((answer) => answer.ok).length };
 }
 
-const aiAvailable = (env) => Boolean(env && env.AI && typeof env.AI.run === "function");
+const aiAvailable = (env: Env | null | undefined): boolean => Boolean(env && env.AI && typeof env.AI.run === "function");
 
-export async function handlePostTranslationRoutes(request, env, url, path, method) {
+export async function handlePostTranslationRoutes(
+  request: Request, env: Env, url: URL, path: string, method: string,
+): Promise<Response | null> {
   const match = path.match(TRANSLATION_PATH);
   if (!match) return null;
   if (method !== "GET") throw new HttpError(405, "that method isn't supported.");
