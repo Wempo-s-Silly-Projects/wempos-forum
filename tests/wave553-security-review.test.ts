@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 5.53 security review of v5.49-v5.52 (docs/security-reviews/
 // 2026-11-22-v5.49-v5.52.md). Pins that lock verified behaviour: the 423
 // lock refusal never answers before the visibility checks (no oracle on a
@@ -39,25 +38,26 @@ const REASON_NEEDLE = "W553LOCKREASON";
 async function world() {
   const env = makeEnv({ AGENT_TOKENS: JSON.stringify({ [sha256(AGENT_TOKEN)]: "bob" }) });
   const db = env.__sqlite;
-  const id = {};
-  for (const [name, role] of [["boss", "admin"], ["alice", "member"], ["bob", "member"], ["carol", "member"]]) {
+  const id = { boss: 0, alice: 0, bob: 0, carol: 0 };
+  for (const [name, role] of [["boss", "admin"], ["alice", "member"], ["bob", "member"], ["carol", "member"]] as const) {
     id[name] = await seedUser(db, { username: name, role });
   }
-  const session = (name) => forgeSession(db, id[name]);
+  const session = (name: keyof typeof id) => forgeSession(db, id[name]);
   return { env, db, id, session };
 }
-const lock = (w, postId) => w.db.prepare(
+type World = Awaited<ReturnType<typeof world>>;
+const lock = (w: World, postId: number) => w.db.prepare(
   "INSERT INTO thread_locks (post_id, locked_by, reason, locked_at) VALUES (?, ?, ?, ?)").run(postId, w.id.boss, REASON_NEEDLE, now());
-const unlock = (w, postId) => w.db.prepare("DELETE FROM thread_locks WHERE post_id = ?").run(postId);
-const block = (w, blocker, blocked) => w.db.prepare(
+const unlock = (w: World, postId: number) => w.db.prepare("DELETE FROM thread_locks WHERE post_id = ?").run(postId);
+const block = (w: World, blocker: number, blocked: number) => w.db.prepare(
   "INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?)").run(blocker, blocked, now());
-const webReply = async (w, postId) => {
+const webReply = async (w: World, postId: number) => {
   const res = await call(w.env, "/api/posts/" + postId + "/replies", {
     method: "POST", body: { body: "w553 reply attempt" }, session: w.session("bob"),
   });
   return { status: res.status, text: await res.text() };
 };
-const mcpReply = async (w, postId) => {
+const mcpReply = async (w: World, postId: number) => {
   const res = await call(w.env, "/mcp", {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: "Bearer " + AGENT_TOKEN },
@@ -66,8 +66,8 @@ const mcpReply = async (w, postId) => {
       params: { name: "reply", arguments: { post_id: postId, body: "w553 agent attempt" } },
     }),
   });
-  const { result } = await res.json();
-  return { isError: result.isError, text: result.content[0].text };
+  const { result } = (await res.json()) as { result: { isError?: boolean; content: { text: string }[] } };
+  return { isError: result.isError, text: result.content[0]?.text };
 };
 
 test("a lock never answers before visibility: hidden, banned-author and block-paired threads refuse the same way locked or not (web + MCP)", async () => {
@@ -92,16 +92,16 @@ test("a lock never answers before visibility: hidden, banned-author and block-pa
     assert.equal(lockedMcp.isError, true);
     assert.doesNotMatch(lockedWeb.text + lockedMcp.text, new RegExp(REASON_NEEDLE + "|locked", "i"));
   }
-  assert.equal(w.db.prepare("SELECT COUNT(*) AS n FROM posts WHERE body LIKE 'w553%'").get().n, 0, "nothing written");
+  assert.equal(w.db.prepare("SELECT COUNT(*) AS n FROM posts WHERE body LIKE 'w553%'").get()?.n, 0, "nothing written");
 });
 
 test("the lock reason refuses exactly the shared isRefusedChar characters", () => {
-  const refused = (fn) => {
+  const refused = (fn: () => unknown) => {
     try {
       fn();
       return false;
     } catch (error) {
-      return error.status === 400;
+      return (error as { status?: unknown } | null)?.status === 400;
     }
   };
   const codes = [];
@@ -123,7 +123,7 @@ test("export: the locker's file has no thread-lock section and no lock reason (O
   const w = await world();
   const root = seedPost(w.db, { authorId: w.id.alice, body: "root" });
   lock(w, root);
-  const data = await (await call(w.env, "/api/me/export", { session: w.session("boss") })).json();
+  const data = (await (await call(w.env, "/api/me/export", { session: w.session("boss") })).json()) as Record<string, unknown>;
   assert.ok(Array.isArray(data.threadSummaries));
   assert.ok(!/thread_?locks?/i.test(JSON.stringify(Object.keys(data))));
   assert.doesNotMatch(JSON.stringify(data), new RegExp(REASON_NEEDLE));

@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // Wave 5.25 F1: link to a specific reply. Client-only: every top-level reply
 // on the thread page carries id="reply-<id>" and a "Copy link to this reply"
 // button; a #reply-<id> hash scrolls to and briefly highlights that reply
@@ -31,26 +30,26 @@ import {
   anchorReplyCard, bindReplyHashChange, highlightReplyFromHash, parseReplyHash, replyAnchorId, replyPermalink,
 } from "#client/reply-anchor.js";
 import { createPostCard } from "#client/render.js";
-import { makeFakeDocument, findByClass, countByClass } from "./helpers/fake-dom.ts";
+import { asFake, makeFakeDocument, findByClass, countByClass, toDom } from "./helpers/fake-dom.ts";
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const ORIGIN = "https://wempos-forum.com";
 const fakeDocument = makeFakeDocument({ documentElement: { dataset: {} } });
 
-const reply = (id) => ({
+const reply = (id: number) => ({
   id, body: "reply " + id, createdAt: "2026-11-21T10:00:00Z", author: { id: 2, username: "ann" },
   likeCount: 0, dislikeCount: 0, viewCount: 0,
 });
 
 // A reply list with real cards, each scroll recorded.
-function threadPage(ids, threadId = 7) {
+function threadPage(ids: number[], threadId = 7) {
   const list = fakeDocument.createElement("div");
   list.className = "post-list replies-list";
-  const scrolled = [];
+  const scrolled: [unknown, { behavior?: string }][] = [];
   for (const id of ids) {
-    const card = createPostCard(reply(id), fakeDocument, null);
-    card.scrollIntoView = (options) => scrolled.push([card.id, options]);
-    anchorReplyCard(fakeDocument, card, threadId, { origin: ORIGIN });
+    const card = asFake(createPostCard(reply(id), fakeDocument, null));
+    card.scrollIntoView = (options: { behavior?: string }) => scrolled.push([card.id, options]);
+    anchorReplyCard(fakeDocument, toDom(card), threadId, { origin: ORIGIN });
     list.append(card);
   }
   return { list, scrolled };
@@ -81,40 +80,40 @@ test("every anchored reply card gets id reply-<id> and one reply copy-link butto
   const { list } = threadPage([3, 4]);
   const cards = list.querySelectorAll("article.post-card");
   assert.equal(cards.length, 2);
-  assert.equal(cards[0].id, "reply-3");
-  assert.equal(cards[1].id, "reply-4");
+  assert.equal(cards[0]?.id, "reply-3");
+  assert.equal(cards[1]?.id, "reply-4");
   for (const card of cards) {
     assert.equal(countByClass(card, "copy-link"), 1, "the generic copy link is swapped, never doubled");
-    assert.equal(findByClass(card, "copy-link").getAttribute("aria-label"), "render.copyReplyLink");
+    assert.equal(findByClass(card, "copy-link")?.getAttribute("aria-label"), "render.copyReplyLink");
   }
 });
 
 test("the reply copy-link copies /posts/<thread>#reply-<id> and shows the Link copied status", async () => {
-  const written = [];
-  const card = createPostCard(reply(12), fakeDocument, null);
-  anchorReplyCard(fakeDocument, card, 7, {
+  const written: string[] = [];
+  const card = asFake(createPostCard(reply(12), fakeDocument, null));
+  anchorReplyCard(fakeDocument, toDom(card), 7, {
     origin: ORIGIN,
-    clipboard: { writeText: async (text) => { written.push(text); } },
+    clipboard: { writeText: async (text: string) => { written.push(text); } },
     schedule: () => {},
   });
-  await findByClass(card, "copy-link").fire("click");
+  await (findByClass(card, "copy-link") ?? assert.fail("no copy link")).fire("click");
   assert.deepEqual(written, [ORIGIN + "/posts/7#reply-12"]);
-  assert.equal(findByClass(card, "copy-link-status").textContent, "render.linkCopied");
+  assert.equal(findByClass(card, "copy-link-status")?.textContent, "render.linkCopied");
 });
 
 test("a matching hash scrolls the reply into view and adds the temporary highlight", () => {
   const { list, scrolled } = threadPage([3, 4, 5]);
-  const timers = [];
+  const timers: [() => void, number][] = [];
   const card = highlightReplyFromHash(list, "#reply-4", {
-    reducedMotion: false, schedule: (fn, ms) => timers.push([fn, ms]),
+    reducedMotion: false, schedule: (fn: () => void, ms: number) => timers.push([fn, ms]),
   });
   assert.equal(card?.id, "reply-4");
   assert.deepEqual(scrolled.map(([id]) => id), ["reply-4"]);
-  assert.equal(scrolled[0][1].behavior, "smooth");
+  assert.equal(scrolled[0]?.[1].behavior, "smooth");
   assert.ok(card.classList.contains(REPLY_HIGHLIGHT_CLASS));
   assert.ok(card.classList.contains(REPLY_HIGHLIGHT_FADE_CLASS));
-  assert.equal(timers[0][1], REPLY_HIGHLIGHT_MS);
-  timers[0][0]();
+  assert.equal(timers[0]?.[1], REPLY_HIGHLIGHT_MS);
+  (timers[0] ?? assert.fail("no timer"))[0]();
   assert.ok(!card.classList.contains(REPLY_HIGHLIGHT_CLASS), "the highlight is temporary");
   assert.ok(!card.classList.contains(REPLY_HIGHLIGHT_FADE_CLASS));
 });
@@ -124,12 +123,12 @@ test("reduced motion: the highlight stays static (no fade class) and the scroll 
   const card = highlightReplyFromHash(list, "#reply-3", { reducedMotion: true, schedule: () => {} });
   assert.ok(card.classList.contains(REPLY_HIGHLIGHT_CLASS));
   assert.ok(!card.classList.contains(REPLY_HIGHLIGHT_FADE_CLASS));
-  assert.equal(scrolled[0][1].behavior, "auto");
+  assert.equal(scrolled[0]?.[1].behavior, "auto");
 });
 
 test("an unknown, absent, hidden or malformed hash is a no-op", () => {
   const { list, scrolled } = threadPage([3, 4]);
-  list.querySelectorAll("article.post-card")[1].setAttribute("hidden", "");
+  (list.querySelectorAll("article.post-card")[1] ?? assert.fail("no second card")).setAttribute("hidden", "");
   for (const hash of ["", "#reply-99", "#reply-4", "#reply-3,article", "#top", "#reply-3\"]"]) {
     assert.equal(highlightReplyFromHash(list, hash, { reducedMotion: false, schedule: () => {} }), null, hash);
   }
@@ -140,14 +139,14 @@ test("an unknown, absent, hidden or malformed hash is a no-op", () => {
 
 test("hashchange re-runs the highlight against the current page, bound once", () => {
   const { list, scrolled } = threadPage([3, 4]);
-  const listeners = [];
-  const win = { location: { hash: "" }, addEventListener: (type, fn) => listeners.push([type, fn]) };
+  const listeners: [string, () => void][] = [];
+  const win = { location: { hash: "" }, addEventListener: (type: string, fn: () => void) => listeners.push([type, fn]) };
   bindReplyHashChange(win, () => list, { reducedMotion: true, schedule: () => {} });
   bindReplyHashChange(win, () => list, { reducedMotion: true, schedule: () => {} });
   assert.equal(listeners.length, 1);
-  assert.equal(listeners[0][0], "hashchange");
+  assert.equal(listeners[0]?.[0], "hashchange");
   win.location.hash = "#reply-3";
-  listeners[0][1]();
+  (listeners[0] ?? assert.fail("no listener"))[1]();
   assert.deepEqual(scrolled.map(([id]) => id), ["reply-3"]);
 });
 
