@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // The newcomer tour (L2 wave), part of the newcomer welcome card
 // (newcomer.js): "Take a quick tour" walks through three spots in the page
 // shell with Driver.js 1.14.0 (MIT, vendored verbatim as
@@ -42,23 +41,52 @@ export const TOUR_STEPS = Object.freeze([
   Object.freeze({ selector: "#theme-toggle", key: "newcomer.tourTheme" }),
 ]);
 
-const HTML_ESCAPES = Object.freeze({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" });
+/** One stop on the tour, in driver.js's step shape. */
+interface DriverStep {
+  element: Element;
+  popover: { description: string };
+}
 
-export const escapeHtml = (text) => String(text ?? "").replace(/[&<>"']/g, (char) => HTML_ESCAPES[char]);
+/** A running driver.js tour. */
+export interface DriverTour {
+  drive(): void;
+}
 
-const loadDefault = () => loadVendorScripts(globalThis.document, [DRIVER_SCRIPT_SRC], () => globalThis.driver?.js?.driver);
+/** driver.js's driver() factory, as far as the tour calls it. */
+export type DriverFactory = (config: {
+  steps: DriverStep[];
+  animate: boolean;
+  showProgress: boolean;
+  allowClose: boolean;
+  popoverClass: string;
+  nextBtnText: string;
+  prevBtnText: string;
+  doneBtnText: string;
+}) => DriverTour;
 
-export function tourSteps(document, translate = t) {
+/** Hooks for tests: a fake driver loader and window. */
+export interface TourOptions {
+  loadDriver?: () => Promise<DriverFactory>;
+  win?: typeof globalThis;
+}
+
+const HTML_ESCAPES: Readonly<Record<string, string>> = Object.freeze({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" });
+
+export const escapeHtml = (text: unknown): string => String(text ?? "").replace(/[&<>"']/g, (char) => HTML_ESCAPES[char] ?? char);
+
+const loadDefault = () => loadVendorScripts(globalThis.document, [DRIVER_SCRIPT_SRC], () => globalThis.driver?.js?.driver as DriverFactory | undefined);
+
+export function tourSteps(document: Document, translate: (key: string) => string = t): DriverStep[] {
   return TOUR_STEPS
     .map(({ selector, key }) => ({ element: document.querySelector(selector), key }))
-    .filter((step) => step.element)
+    .filter((step): step is typeof step & { element: Element } => step.element !== null)
     .map(({ element, key }) => ({ element, popover: { description: escapeHtml(translate(key)) } }));
 }
 
 // Once per document (the link's href is the pinned jsDelivr URL, so it is
 // remembered here rather than looked up by its /js/vendor/ path).
 const styledDocuments = new WeakSet();
-function ensureStylesheet(document) {
+function ensureStylesheet(document: Document): void {
   if (styledDocuments.has(document)) return;
   styledDocuments.add(document);
   const link = document.createElement("link");
@@ -68,7 +96,7 @@ function ensureStylesheet(document) {
 }
 
 // Resolves with the running tour, or null when there is nothing to show.
-export async function startTour(document, { loadDriver = loadDefault, win = globalThis } = {}) {
+export async function startTour(document: Document, { loadDriver = loadDefault, win = globalThis }: TourOptions = {}): Promise<DriverTour | null> {
   const steps = tourSteps(document);
   if (!steps.length) return null;
   ensureStylesheet(document);
@@ -87,7 +115,7 @@ export async function startTour(document, { loadDriver = loadDefault, win = glob
   return tour;
 }
 
-export function createTourButton(document, options = {}) {
+export function createTourButton(document: Document, options: TourOptions = {}): HTMLButtonElement {
   const button = document.createElement("button");
   button.setAttribute("type", "button");
   button.className = "button button-secondary newcomer-tour";

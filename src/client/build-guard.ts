@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 export const VERSION_PROBE_MAX_AGE_MS = 60_000;
 
 // Every route change used to ask /api/version again, and each ask is one
@@ -29,8 +28,12 @@ export const VERSION_PROBE_MAX_AGE_MS = 60_000;
  * @param {{ api: (path: string) => Promise<unknown>, now?: () => number, maxAgeMs?: number }} options
  * @returns {() => Promise<unknown>}
  */
-export function createVersionProbe({ api, now = Date.now, maxAgeMs = VERSION_PROBE_MAX_AGE_MS }) {
-  let cached = null;
+export function createVersionProbe({ api, now = Date.now, maxAgeMs = VERSION_PROBE_MAX_AGE_MS }: {
+  api: (path: string) => Promise<unknown>;
+  now?: () => number;
+  maxAgeMs?: number;
+}): () => Promise<unknown> {
+  let cached: { at: number; reply: Promise<unknown> } | null = null;
   return () => {
     if (cached && now() - cached.at < maxAgeMs) return cached.reply;
     const reply = api("/api/version");
@@ -43,12 +46,16 @@ export function createVersionProbe({ api, now = Date.now, maxAgeMs = VERSION_PRO
 
 // A tab's module map belongs to the build that loaded its HTML. Before a
 // lazy route import, make sure the server has not moved to another build.
-export async function reloadIfStaleBuild({ api, servedBuild, reload }) {
+export async function reloadIfStaleBuild({ api, servedBuild, reload }: {
+  api?: ((path: string) => Promise<unknown>) | null;
+  servedBuild?: string | null;
+  reload?: (() => void) | null;
+}): Promise<boolean> {
   if (!servedBuild || typeof api !== "function" || typeof reload !== "function") return false;
 
-  let info;
+  let info: { version?: unknown; commit?: unknown } | null | undefined;
   try {
-    info = await api("/api/version");
+    info = (await api("/api/version")) as typeof info;
   } catch {
     // A transient version-probe failure must not strand an otherwise usable
     // route; the existing session/setup reads still report their own errors.

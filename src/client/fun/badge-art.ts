@@ -18,13 +18,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Animated badge art (Batch M #2 and #4), behind "Animated badges and
 // highlights": the member's next-badge line gets a small Lottie star (the
 // lottie_light SVG build, no eval) that plays once, and that badge card tilts
 // gently under a fine pointer (vanilla-tilt). Reduced motion shows the
 // star's first frame and never tilts; touch screens never tilt.
-import { isFunOn, prefersReducedMotion } from "./settings.ts";
+import { type FunStorage, isFunOn, prefersReducedMotion } from "./settings.ts";
 
 const FINE_POINTER = "(pointer: fine)"; // i18n-ignore
 const TILT = Object.freeze({ max: 8, speed: 400, scale: 1.03, glare: false, gyroscope: false });
@@ -57,24 +56,48 @@ export const BADGE_STAR_ANIMATION = Object.freeze({
   }],
 });
 
-async function playStar(container, env, still) {
-  const lottie = await env.load("lottie");
+/** What the badge art needs from the page: storage, window, document, vendor loader. */
+export interface BadgeArtEnv {
+  readonly storage?: FunStorage | null;
+  readonly win?: typeof globalThis;
+  readonly doc: Document;
+  readonly load: (name: string) => Promise<unknown>;
+}
+
+/** The bit of lottie-web the star calls. */
+interface LottieLib {
+  loadAnimation(options: {
+    container: Element;
+    renderer: "svg";
+    loop: boolean;
+    autoplay: boolean;
+    animationData: unknown;
+  }): { goToAndStop(frame: number, isFrame: boolean): void };
+}
+
+/** The bit of vanilla-tilt the card calls. */
+interface VanillaTiltLib {
+  init(element: HTMLElement, options: typeof TILT): void;
+}
+
+async function playStar(container: HTMLElement, env: BadgeArtEnv, still: boolean): Promise<void> {
+  const lottie = (await env.load("lottie")) as LottieLib;
   const animation = lottie.loadAnimation({
     container, renderer: "svg", loop: false, autoplay: !still, animationData: BADGE_STAR_ANIMATION,
   });
   if (still) animation.goToAndStop(0, true);
 }
 
-async function tilt(card, env) {
-  const VanillaTilt = await env.load("vanillaTilt");
+async function tilt(card: HTMLElement, env: BadgeArtEnv): Promise<void> {
+  const VanillaTilt = (await env.load("vanillaTilt")) as VanillaTiltLib;
   VanillaTilt.init(card, TILT);
 }
 
-export async function decorateBadges(root, env) {
+export async function decorateBadges(root: ParentNode | null | undefined, env: BadgeArtEnv): Promise<void> {
   if (!isFunOn("motion", env.storage)) return;
   const still = prefersReducedMotion(env.win);
   const fine = env.win?.matchMedia?.(FINE_POINTER)?.matches === true;
-  for (const line of root?.querySelectorAll?.(".profile-next-badge") ?? []) {
+  for (const line of root?.querySelectorAll?.<HTMLElement>(".profile-next-badge") ?? []) {
     if (line.dataset.funDecorated) continue;
     line.dataset.funDecorated = "true";
     const art = env.doc.createElement("span");

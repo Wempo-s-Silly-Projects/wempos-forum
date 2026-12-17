@@ -93,7 +93,7 @@ export function freezeInPlace(doc, img, options = {}) {
 // or shown — and the button is a small "GIF" badge (post attachments, whose
 // host is the lightbox button). Clicks before the frame is captured do
 // nothing. Null for a cross-origin image (the caller keeps the plain <img>).
-export function stillGifToggle(doc, img, { label, buttonClass, stillClass = "", loadingClass, host = null }) {
+export function stillGifToggle(doc, img, { label, buttonClass, stillClass = "", loadingClass = undefined                      , host = null                       }) {
   if (!isSameOriginImage(img.src)) return null;
   const button = doc.createElement("button");
   button.type = "button";

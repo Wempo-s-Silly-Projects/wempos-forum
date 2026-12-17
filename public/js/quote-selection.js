@@ -33,19 +33,20 @@ const CARD_SELECTOR = "article.post-card";
 const BODY_BLOCK_SELECTOR = ".post-body, .post-heading, .md-list, .post-quote, .post-codeblock";
 const SPOILER_SELECTOR = ".spoiler";
 
-const elementOf = (node) => (node?.nodeType === ELEMENT_NODE ? node : node?.parentNode ?? null);
+const elementOf = (node                         )                 =>
+  (node?.nodeType === ELEMENT_NODE ? (node           ) : ((node?.parentNode                              ) ?? null));
 
-const inCardBody = (node, card) => {
+const inCardBody = (node      , card         )          => {
   const block = elementOf(node)?.closest?.(BODY_BLOCK_SELECTOR);
-  return Boolean(block) && block.closest(CARD_SELECTOR) === card;
+  return block != null && block.closest(CARD_SELECTOR) === card;
 };
 
-function flatten(node) {
+function flatten(node      )         {
   let out = "";
   for (const child of node.childNodes ?? []) {
     if (child.nodeType === TEXT_NODE) out += child.textContent;
-    else if (child.nodeType !== ELEMENT_NODE || child.tagName === "BUTTON") continue;
-    else if (child.matches(SPOILER_SELECTOR)) out += SPOILER_MASK;
+    else if (child.nodeType !== ELEMENT_NODE || (child           ).tagName === "BUTTON") continue;
+    else if ((child           ).matches(SPOILER_SELECTOR)) out += SPOILER_MASK;
     else out += " " + flatten(child) + " ";
   }
   return out;
@@ -53,7 +54,7 @@ function flatten(node) {
 
 // The selected text, single-line and masked, or "" when the selection is
 // empty or reaches outside `card`'s body (the caller then quotes the snippet).
-export function selectedQuoteText(selection, card) {
+export function selectedQuoteText(selection                              , card                            )         {
   if (!selection || !card || selection.isCollapsed || selection.rangeCount < 1) return "";
   const range = selection.getRangeAt(0);
   if (!inCardBody(range.startContainer, card) || !inCardBody(range.endContainer, card)) return "";

@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // One navigation list, two renderers (v5.58, ORGANIZE #3; map in
 // docs/ia-map.md). The desktop header (routes/account-nav.js) and the phone
 // bar draw every destination from NAV_ITEMS, so the two can never drift:
@@ -38,7 +37,29 @@ import { SETTINGS_PATH } from "./settings-groups.ts";
 export const HEADER_ITEM_LIMIT = 7;
 export const MOBILE_BAR_LIMIT = 5;
 
-const item = (fields) => Object.freeze({ guestOnMobile: false, ...fields });
+/** Who sees a nav item. */
+export type NavAudience = "all" | "member" | "guest" | "staff";
+
+/** The viewer, as the nav sorts them. */
+export type NavRole = "guest" | "member" | "staff";
+
+/** One header / mobile-bar entry. */
+export interface NavItem {
+  id: string;
+  href: string | null;
+  icon?: string;
+  labelKey: string;
+  mobileLabelKey?: string;
+  shortKey?: string;
+  kind?: string;
+  action?: string;
+  audience: NavAudience;
+  guestOnMobile: boolean;
+  header: string;
+  mobile: string;
+}
+
+const item = (fields: Omit<NavItem, "guestOnMobile"> & { guestOnMobile?: boolean }): Readonly<NavItem> => Object.freeze({ guestOnMobile: false, ...fields });
 
 export const NAV_ITEMS = Object.freeze([
   item({ id: "home", href: "/", icon: "home", labelKey: "shell.home", mobileLabelKey: "shell.home",
@@ -76,12 +97,12 @@ export const NAV_ITEMS = Object.freeze([
 ]);
 
 // "guest" | "member" | "staff"
-export const navRoleOf = (user) => {
+export const navRoleOf = (user: { role?: string } | null | undefined): NavRole => {
   if (!user) return "guest";
   return user.role === "owner" || user.role === "admin" ? "staff" : "member";
 };
 
-function shownTo(item, role, surface) {
+function shownTo(item: NavItem, role: NavRole, surface: string): boolean {
   if (item.audience === "all") return true;
   if (item.audience === "guest") return role === "guest";
   if (item.audience === "staff") return role === "staff";
@@ -89,4 +110,4 @@ function shownTo(item, role, surface) {
 }
 
 // The items one role sees on one surface ("header" | "mobile"), in list order.
-export const navItemsFor = (role, surface) => NAV_ITEMS.filter((entry) => shownTo(entry, role, surface));
+export const navItemsFor = (role: NavRole, surface: string): Readonly<NavItem>[] => NAV_ITEMS.filter((entry) => shownTo(entry, role, surface));

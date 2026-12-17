@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Post notices (Discourse-parity A9; opt-in module "post-notices"). The
 // server decides who sees which notice (api/post-notices.ts); this only
 // paints the one it sent, as plain text, above the post body. Staff get a
@@ -30,7 +29,20 @@ export const POST_NOTICES_MODULE = "post-notices";
 export const postNoticesOn = (doc = globalThis.document) => siteModuleOptedIn(POST_NOTICES_MODULE, doc);
 
 // The words for a notice payload, or "" for anything unknown.
-export function noticeText(notice, authorName = "") {
+/** The notice a post carries, as the feed sends it. */
+export interface PostNotice {
+  type?: string;
+  text?: unknown;
+}
+
+/** The parts of a post the notice helpers read. */
+export interface NoticePost {
+  id?: unknown;
+  notice?: PostNotice | null;
+  author?: { username?: string } | null;
+}
+
+export function noticeText(notice: PostNotice | null | undefined, authorName: unknown = ""): string {
   if (!notice || typeof notice !== "object") return "";
   const name = String(authorName || "");
   if (notice.type === "new_user") return t("postNotices.newUser", { name });
@@ -40,11 +52,11 @@ export function noticeText(notice, authorName = "") {
 }
 
 // <p class="post-notice post-notice-<type>" role="note">, or null.
-export function createPostNotice(document, post) {
+export function createPostNotice(document: Document, post: NoticePost | null | undefined): HTMLParagraphElement | null {
   const text = noticeText(post?.notice, post?.author?.username);
   if (!text) return null;
   const node = document.createElement("p");
-  node.className = "post-notice post-notice-" + post.notice.type;
+  node.className = "post-notice post-notice-" + String(post?.notice?.type);
   node.setAttribute("role", "note");
   node.textContent = text;
   return node;
@@ -52,7 +64,7 @@ export function createPostNotice(document, post) {
 
 // The staff control: data-notice-text carries the current custom text so the
 // prompt starts from it.
-export function createPostNoticeButton(document, post) {
+export function createPostNoticeButton(document: Document, post: NoticePost): HTMLButtonElement {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "button button-quiet";
@@ -65,7 +77,7 @@ export function createPostNoticeButton(document, post) {
 
 // What the prompt answer means: null = cancelled or unchanged, "" = clear,
 // anything else = save that text.
-export function planNoticeEdit(current, answer) {
+export function planNoticeEdit(current: unknown, answer: unknown): string | null {
   if (answer === null || answer === undefined) return null;
   const next = String(answer).trim();
   if (next === String(current ?? "").trim()) return null;

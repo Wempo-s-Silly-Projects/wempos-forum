@@ -37,7 +37,29 @@ import { SETTINGS_PATH } from "./settings-groups.js";
 export const HEADER_ITEM_LIMIT = 7;
 export const MOBILE_BAR_LIMIT = 5;
 
-const item = (fields) => Object.freeze({ guestOnMobile: false, ...fields });
+/** Who sees a nav item. */
+                                                               
+
+/** The viewer, as the nav sorts them. */
+                                                   
+
+/** One header / mobile-bar entry. */
+                          
+             
+                      
+                
+                   
+                          
+                    
+                
+                  
+                        
+                         
+                 
+                 
+ 
+
+const item = (fields                                                              )                    => Object.freeze({ guestOnMobile: false, ...fields });
 
 export const NAV_ITEMS = Object.freeze([
   item({ id: "home", href: "/", icon: "home", labelKey: "shell.home", mobileLabelKey: "shell.home",
@@ -75,12 +97,12 @@ export const NAV_ITEMS = Object.freeze([
 ]);
 
 // "guest" | "member" | "staff"
-export const navRoleOf = (user) => {
+export const navRoleOf = (user                                      )          => {
   if (!user) return "guest";
   return user.role === "owner" || user.role === "admin" ? "staff" : "member";
 };
 
-function shownTo(item, role, surface) {
+function shownTo(item         , role         , surface        )          {
   if (item.audience === "all") return true;
   if (item.audience === "guest") return role === "guest";
   if (item.audience === "staff") return role === "staff";
@@ -88,4 +110,4 @@ function shownTo(item, role, surface) {
 }
 
 // The items one role sees on one surface ("header" | "mobile"), in list order.
-export const navItemsFor = (role, surface) => NAV_ITEMS.filter((entry) => shownTo(entry, role, surface));
+export const navItemsFor = (role         , surface        )                      => NAV_ITEMS.filter((entry) => shownTo(entry, role, surface));

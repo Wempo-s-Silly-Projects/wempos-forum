@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Illegal-content reports (Discourse-parity F9; opt-in module
 // "dsa-reporting"): the report dialog's "it's illegal" part and the
 // notification copy for its receipts and outcomes. The server re-checks
@@ -30,11 +29,11 @@ export const DSA_MODULE = "dsa-reporting";
 export const dsaReportingOn = (doc = globalThis.document) => siteModuleOptedIn(DSA_MODULE, doc);
 
 // Show or hide the dialog part for this target, reset to "not illegal".
-export function prepareIllegalReport(doc, targetType) {
-  const fieldset = doc.querySelector("#report-illegal");
+export function prepareIllegalReport(doc: Document, targetType: string): void {
+  const fieldset = doc.querySelector<HTMLElement>("#report-illegal");
   if (!fieldset) return;
   fieldset.hidden = !(targetType === "post" && dsaReportingOn(doc));
-  const toggle = doc.querySelector("#report-illegal-toggle");
+  const toggle = doc.querySelector<HTMLInputElement>("#report-illegal-toggle");
   if (toggle) {
     toggle.checked = false;
     toggle.onchange = () => syncIllegalFields(doc);
@@ -44,12 +43,12 @@ export function prepareIllegalReport(doc, targetType) {
 
 // The toggle opens the law field and the (then required) confirmation, and
 // the reason box becomes the explanation.
-export function syncIllegalFields(doc) {
-  const fieldset = doc.querySelector("#report-illegal");
-  const on = Boolean(fieldset && !fieldset.hidden && doc.querySelector("#report-illegal-toggle")?.checked);
-  const fields = doc.querySelector("#report-illegal-fields");
+export function syncIllegalFields(doc: Document): boolean {
+  const fieldset = doc.querySelector<HTMLElement>("#report-illegal");
+  const on = Boolean(fieldset && !fieldset.hidden && doc.querySelector<HTMLInputElement>("#report-illegal-toggle")?.checked);
+  const fields = doc.querySelector<HTMLElement>("#report-illegal-fields");
   if (fields) fields.hidden = !on;
-  const confirm = doc.querySelector("#report-good-faith");
+  const confirm = doc.querySelector<HTMLInputElement>("#report-good-faith");
   if (confirm) {
     confirm.required = on;
     if (!on) confirm.checked = false;
@@ -60,8 +59,11 @@ export function syncIllegalFields(doc) {
 }
 
 // The request's `illegal` part from the form values, or null.
-export function illegalPayload(values, doc) {
-  const fieldset = doc?.querySelector?.("#report-illegal");
+export function illegalPayload(
+  values: { get(name: string): unknown },
+  doc: Document | null | undefined,
+): { law: string; goodFaith: boolean } | null {
+  const fieldset = doc?.querySelector?.<HTMLElement>("#report-illegal");
   if (!fieldset || fieldset.hidden) return null;
   if (String(values.get("illegal") ?? "") !== "on") return null;
   return { law: String(values.get("law") ?? "").trim(), goodFaith: String(values.get("goodFaith") ?? "") === "on" };
@@ -69,14 +71,14 @@ export function illegalPayload(values, doc) {
 
 // Notification rows the server writes as "dsa:..." labels, in the reader's
 // language; null for anything else.
-export function dsaNotificationLabel(label) {
+export function dsaNotificationLabel(label: unknown): string | null {
   const value = String(label ?? "");
   if (value === "dsa:received") return t("dsaReports.received");
   if (value === "dsa:actioned") return t("dsaReports.actioned");
   if (value === "dsa:dismissed") return t("dsaReports.dismissed");
   const hidden = value.match(/^dsa:hidden:([0-9]+):(.*)$/s);
   if (hidden) {
-    const law = hidden[2].trim();
+    const law = (hidden[2] ?? "").trim();
     return law
       ? t("dsaReports.authorHidden", { post: hidden[1], law })
       : t("dsaReports.authorHiddenNoLaw", { post: hidden[1] });

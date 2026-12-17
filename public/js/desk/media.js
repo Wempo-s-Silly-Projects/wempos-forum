@@ -29,7 +29,35 @@ import { stillGifToggle } from "../still-gif.js";
 // GET /api/admin/attachments. Mirrors the avatar queue above, sized down to a
 // small strip preview; the preview URL can 404 (pending bytes serve only to
 // the uploader and mods), so the <img> hides itself on error.
-function createAttachmentQueue(attachments, document) {
+/** One attachment waiting for review. */
+                             
+                      
+                  
+                   
+                             
+                     
+               
+                    
+ 
+
+/** One avatar waiting for review. */
+                         
+                  
+                   
+                              
+                    
+                           
+ 
+
+/** One uploaded GIF waiting for review. */
+                      
+              
+                   
+                             
+                     
+ 
+
+function createAttachmentQueue(attachments                              , document          )                 {
   const list = document.createElement("div");
   list.className = "attachment-queue";
   if (!attachments.length) {
@@ -58,10 +86,10 @@ function createAttachmentQueue(attachments, document) {
     for (const [formName, label, className] of [
       ["admin-attachment-approve", t("desk.media.approve"), "button button-primary"],
       ["admin-attachment-reject", t("desk.media.reject"), "button button-danger"],
-    ]) {
+    ]         ) {
       const form = document.createElement("form");
       form.dataset.form = formName;
-      form.dataset.attachmentId = attachment.id;
+      form.dataset.attachmentId = String(attachment.id);
       const button = document.createElement("button");
       button.type = "submit";
       button.className = className;
@@ -78,7 +106,7 @@ function createAttachmentQueue(attachments, document) {
 // Pending avatar moderation queue (spec §9): oldest uploads first from
 // GET /api/admin/avatars. The preview URL can 404 (serving is gated), so the
 // <img> hides itself on error instead of showing a broken image.
-function createAvatarQueue(avatars, document) {
+function createAvatarQueue(avatars                          , document          )                 {
   const list = document.createElement("div");
   list.className = "avatar-queue";
   if (!avatars.length) {
@@ -101,7 +129,7 @@ function createAvatarQueue(avatars, document) {
     for (const [formName, label, className] of [
       ["admin-avatar-approve", t("desk.media.approve"), "button button-primary"],
       ["admin-avatar-reject", t("desk.media.reject"), "button button-danger"],
-    ]) {
+    ]         ) {
       const form = document.createElement("form");
       form.dataset.form = formName;
       form.dataset.userId = String(avatar.userId);
@@ -122,7 +150,7 @@ function createAvatarQueue(avatars, document) {
 }
 
 
-function createGifQueue(gifs, document) {
+function createGifQueue(gifs                       , document          )                 {
   const list = document.createElement("div");
   list.className = "gif-review-queue";
   if (!gifs.length) {
@@ -140,7 +168,7 @@ function createGifQueue(gifs, document) {
     image.addEventListener("error", () => { image.hidden = true; });
     const actions = document.createElement("div");
     actions.className = "form-actions";
-    for (const [decision, label] of [["approve", t("desk.media.approveGif")], ["reject", t("desk.media.rejectGif")]]) {
+    for (const [decision, label] of [["approve", t("desk.media.approveGif")], ["reject", t("desk.media.rejectGif")]]         ) {
       const button = document.createElement("button");
       button.type = "button";
       button.className = decision === "approve" ? "button" : "button button-danger";

@@ -43,6 +43,8 @@ declare global {
   var Prism: { manual?: boolean } | undefined;
   var NProgress: NProgressApi | undefined;
   var Headroom: HeadroomConstructor | undefined;
+  // driver.js's IIFE build; the tour casts driver() to its own shape.
+  var driver: { js?: { driver?: unknown } } | undefined;
 }
 
 export type { HeadroomConstructor, HeadroomInstance, NProgressApi };
