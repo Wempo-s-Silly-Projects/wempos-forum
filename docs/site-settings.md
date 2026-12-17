@@ -91,6 +91,7 @@ two kinds of row share the list:
 | `welcome_banner_new_member_days` | basic | int (0-365) | 7 | members see the welcome banner this many days after joining; 0 shows it to guests only |
 | `send_welcome_message` | users | bool | on | new members get one welcome notification right after sign-up (the `welcome` module). same name as Discourse's |
 | `welcome_message_text` | users | string (200) | empty | one line of plain text for the welcome notification; empty uses the built-in, translated one |
+| `translation_use_gemma` | localization | bool | off | the `translate` module uses Workers AI's `@cf/google/gemma-4-26b-a4b-it` instead of `@cf/meta/m2m100-1.2b`. better on less common languages in a 10-language side-by-side (2026-12-17), about the same neurons. still Cloudflare-hosted with zero data retention. flipping it translates posts afresh (the model is part of the cache hash). not a Discourse setting |
 
 ## naming (for people coming from Discourse)
 
