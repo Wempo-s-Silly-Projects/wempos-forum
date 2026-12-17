@@ -279,6 +279,14 @@ export const MODULES: readonly ModuleEntry[] = Object.freeze([
     descriptionKey: "modules.desc.userSummary", default: MODULE_OFF, client: true, optIn: true,
     paths: Object.freeze(["/api/user-summary/"]),
   }),
+  // Discourse's user directory (D4, core in Discourse, enable_user_directory):
+  // /users lists members, sortable by likes, posts, replies and join date
+  // (api/user-directory.ts, public/js/user-directory.js). Public face only.
+  entry({
+    id: "user-directory", category: "users", labelKey: "modules.label.userDirectory",
+    descriptionKey: "modules.desc.userDirectory", default: MODULE_OFF, client: true, optIn: true,
+    paths: Object.freeze(["/api/user-directory"]),
+  }),
   // Discourse's discourse-cakeday plugin (C9): a 🎂 on join anniversaries
   // (public/js/cakeday.js; the post payload carries author.cakeday).
   entry({

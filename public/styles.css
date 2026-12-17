@@ -5336,6 +5336,20 @@ form[data-form] .form-field textarea[name="body"] {
 .user-summary-item { margin-block: 0.2rem; overflow-wrap: anywhere; }
 .user-summary-likes, .user-summary-count, .user-summary-time { margin-inline-start: 0.5rem; font-size: 0.85em; opacity: 0.8; }
 
+/* Member directory (user-directory.js, /users). */
+.user-directory-search { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-block: 0.5rem; }
+.user-directory-search input[type="search"] { flex: 1 1 12rem; min-inline-size: 0; }
+.user-directory-periods, .user-directory-pager { display: flex; flex-wrap: wrap; gap: 0.4rem 0.9rem; margin-block: 0.5rem; }
+.user-directory-period[aria-current="true"] { font-weight: 800; text-decoration: underline; }
+.user-directory-table { inline-size: 100%; margin-block: 0.6rem; border-collapse: separate; border-spacing: 0; border: 2px solid var(--line); border-radius: var(--button-radius); background: var(--paper); }
+.user-directory-table th, .user-directory-table td { padding-block: 0.5rem; padding-inline: 0.7rem; text-align: end; border-block-end: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.user-directory-table th:first-child, .user-directory-table td:first-child { text-align: start; overflow-wrap: anywhere; }
+.user-directory-table tbody tr:last-child td { border-block-end: 0; }
+.user-directory-table th[aria-sort] .user-directory-sort { font-weight: 800; text-decoration: underline; }
+.user-directory-name { color: var(--link); font-weight: 700; text-decoration: none; }
+.user-directory-count, .user-directory-joined { color: var(--muted); }
+@media (max-width: 40rem) { .user-directory-table { display: block; overflow-x: auto; } }
+
 /* Link posts (Discourse-parity A11): the post's outside link as a host chip. */
 .featured-link {
   display: inline-block;

@@ -59,7 +59,7 @@ export const searchFilters = (params) => {
 export const ROUTE_NAMES = Object.freeze([
   "setup", "home", "admin", "notifications", "bookmarks", "category", "mine", "leaderboard",
   "rules", "join", "tags", "tag", "signin", "post", "profile", "search", "settings", "full-search",
-  "about", "mcp-setup", "not-found",
+  "about", "mcp-setup", "users", "not-found",
 ]);
 
 // Page routes a module owns: route name → module id (docs/modules.md). While
@@ -67,10 +67,30 @@ export const ROUTE_NAMES = Object.freeze([
 // the not-found view, so the module's code never loads. "search" (the
 // classic /?q= page) is core; "full-search" (/search) is the search module,
 // and /about is the about module (Discourse-parity D12).
-export const MODULE_ROUTES = Object.freeze({ "full-search": "search", about: "about" });
+// /users is the member directory module (D4).
+export const MODULE_ROUTES = Object.freeze({ "full-search": "search", about: "about", users: "user-directory" });
 export const routeModuleId = (name) => (Object.hasOwn(MODULE_ROUTES, name) ? MODULE_ROUTES[name] : null);
 
 export const MCP_SETUP_PATH = "/.well-known/mcp-setup";
+
+// The member directory's sort columns and time ranges (D4), first = default.
+// api/user-directory.ts keeps the same lists for the server.
+export const USER_DIRECTORY_ORDERS = Object.freeze(["likes_received", "likes_given", "posts", "replies", "joined"]);
+export const USER_DIRECTORY_PERIODS = Object.freeze(["all", "year", "month", "week"]);
+const directoryRoute = (search) => {
+  const params = new URLSearchParams(search);
+  const order = params.get("order") ?? "";
+  const period = params.get("period") ?? "";
+  const page = params.get("page") ?? "";
+  const name = (params.get("name") ?? "").trim().toLowerCase();
+  return {
+    name: "users",
+    order: USER_DIRECTORY_ORDERS.includes(order) ? order : USER_DIRECTORY_ORDERS[0],
+    period: USER_DIRECTORY_PERIODS.includes(period) ? period : USER_DIRECTORY_PERIODS[0],
+    page: /^[1-9][0-9]{0,2}$/.test(page) ? Number(page) : 0,
+    query: /^[\p{L}\p{N}_.-]{1,32}$/u.test(name) ? name : "",
+  };
+};
 
 export const routeForPath = (pathname, search = "") => {
   if (pathname === "/setup") return { name: "setup" };
@@ -111,6 +131,8 @@ export const routeForPath = (pathname, search = "") => {
   if (pathname === "/leaderboard") return { name: "leaderboard" };
   if (pathname === "/rules") return { name: "rules" };
   if (pathname === "/about") return { name: "about" };
+  // The member directory (D4): /users?order=&period=&page=&name=.
+  if (pathname === "/users") return directoryRoute(search);
   // How to connect an AI app to /mcp (worker.ts lets this one /.well-known/
   // path through to the page shell; every other one stays a plain 404).
   if (pathname === MCP_SETUP_PATH) return { name: "mcp-setup" };

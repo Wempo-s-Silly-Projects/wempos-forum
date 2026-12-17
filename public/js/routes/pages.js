@@ -36,6 +36,7 @@ import { siteModuleOn, siteModuleOptedIn } from "../site-modules.js";
 import { HASHTAGS_MODULE } from "../markdown.js";
 import { createAboutPage } from "../about.js";
 import { createMcpSetupPage } from "../mcp-setup.js";
+import { USER_DIRECTORY_MODULE, createAllMembersLink, createUserDirectory, directoryApiPath, directoryPagePath } from "../user-directory.js";
 
 async function renderRulesRoute(context, version) {
   const data = await api("/api/rules");
@@ -59,6 +60,16 @@ async function renderAboutRoute(context, version) {
   main.append(createAboutPage(document, data));
 }
 
+// Member directory (/users, D4). The route carries the clean query; the
+// worker already 404s the page while the module is off.
+async function renderUsersRoute(route, context, version) {
+  const query = { order: route.order, period: route.period, page: route.page, name: route.query };
+  const data = await api(directoryApiPath(query));
+  if (version !== state.renderVersion) return;
+  addHeading(main, t("app.pageUsers"), 2);
+  main.append(createUserDirectory(document, data, currentLocale()));
+}
+
 // MCP setup (/.well-known/mcp-setup): static, nothing to fetch.
 function renderMcpSetupRoute() {
   main.append(createMcpSetupPage(document, location.origin));
@@ -75,6 +86,7 @@ async function renderLeaderboardRoute(context, version) {
   }
   // Batch J: a sortable table (route-enhance.js) with counting scores.
   main.append(createLeaderboardTable(document, rows));
+  if (siteModuleOptedIn(USER_DIRECTORY_MODULE, document)) main.append(createAllMembersLink(document));
 }
 
 // Thread tags (v5.44): /tag/<slug> — the tagged threads, newest first, for
@@ -119,6 +131,9 @@ async function submitSiteSearch(text) {
 }
 export const FORM_HANDLERS = {
   "site-search": (form, text) => submitSiteSearch(text),
+  "user-directory-search": (form, text) => state.router.navigate(directoryPagePath({
+    order: text("order"), period: text("period"), page: 0, name: text("name"),
+  })),
 };
 
 export const ACTIONS = {
@@ -132,4 +147,4 @@ export const ACTIONS = {
     "load-more-tag": (button) => loadMoreTag(button),
 };
 
-export { renderRulesRoute, renderAboutRoute, renderMcpSetupRoute, renderLeaderboardRoute, renderTagsRoute, renderTagRoute };
+export { renderRulesRoute, renderAboutRoute, renderUsersRoute, renderMcpSetupRoute, renderLeaderboardRoute, renderTagsRoute, renderTagRoute };

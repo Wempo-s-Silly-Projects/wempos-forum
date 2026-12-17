@@ -188,6 +188,7 @@ function setRouteTitle(route) {
     leaderboard: t("app.pageLeaderboard"),
     rules: t("app.pageRules"),
     about: t("app.pageAbout"),
+    users: t("app.pageUsers"),
     "mcp-setup": t("app.pageMcpSetup"),
     tags: t("app.pageTags"),
     tag: t("app.pageTag"),
@@ -353,7 +354,7 @@ async function renderRoute(route) {
   // the render function its ROUTE_OWNERS entry names is called.
   const {
     renderSetupRoute, renderSignInRoute, renderHomeRoute, renderSettingsRoute, renderMineRoute, renderLeaderboardRoute,
-    renderRulesRoute, renderAboutRoute, renderMcpSetupRoute, renderTagsRoute, renderTagRoute, renderCategoryRoute, renderPostRoute,
+    renderRulesRoute, renderAboutRoute, renderUsersRoute, renderMcpSetupRoute, renderTagsRoute, renderTagRoute, renderCategoryRoute, renderPostRoute,
     renderProfileRoute, renderAdminRoute, renderNotificationsRoute, renderBookmarksRoute,
     renderFullSearchRoute,
   } = view ?? {};
@@ -367,6 +368,7 @@ async function renderRoute(route) {
     leaderboard: () => renderLeaderboardRoute(context, version),
     rules: () => renderRulesRoute(context, version),
     about: () => renderAboutRoute(context, version),
+    users: () => renderUsersRoute(route, context, version),
     "mcp-setup": () => renderMcpSetupRoute(),
     tags: () => renderTagsRoute(context, version),
     tag: () => renderTagRoute(route, context, version),
