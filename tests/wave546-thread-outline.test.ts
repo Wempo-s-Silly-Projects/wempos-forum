@@ -18,14 +18,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-tests.json (docs/typescript.md)
 // v5.46.0: the client halves — F2 the thread outline ("Jump to" list, client
 // only, built from the replies already on the page) and F1's Mute/Unmute
 // toggle on the thread root card.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { FakeNode, countByClass, findByClass, makeFakeDocument } from "./helpers/fake-dom.ts";
+import { FakeNode, asFake, countByClass, findByClass, makeFakeDocument, toDom, type FakeDocument } from "./helpers/fake-dom.ts";
 import { GROWTH_FACTOR, LINEAR_GROWTH_CEILING, growthRatio } from "./helpers/timing.ts";
 import {
   OUTLINE_MIN_REPLIES, OUTLINE_STORAGE_KEY, clearAllThreadOutline, createThreadOutline,
@@ -34,28 +33,28 @@ import {
 import { createPostCard } from "#client/render.js";
 import { t } from "#client/i18n.js";
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const NOW = Date.parse("2026-11-22T12:00:00Z");
-const reply = (id, username = "user" + id, minutesAgo = 60 - id) => ({
+const reply = (id: number, username = "user" + id, minutesAgo = 60 - id) => ({
   id, body: "reply " + id, author: { id, username },
   createdAt: new Date(NOW - minutesAgo * 60000).toISOString(),
 });
-const replies = (n) => Array.from({ length: n }, (_, index) => reply(index + 1));
+const replies = (n: number) => Array.from({ length: n }, (_, index) => reply(index + 1));
 
 function memoryStorage() {
-  const map = new Map();
+  const map = new Map<string, string>();
   return {
     get length() { return map.size; },
-    key: (index) => [...map.keys()][index] ?? null,
-    getItem: (key) => (map.has(key) ? map.get(key) : null),
-    setItem: (key, value) => { map.set(key, String(value)); },
-    removeItem: (key) => { map.delete(key); },
+    key: (index: number) => [...map.keys()][index] ?? null,
+    getItem: (key: string) => map.get(key) ?? null,
+    setItem: (key: string, value: unknown) => { map.set(key, String(value)); },
+    removeItem: (key: string) => { map.delete(key); },
     map,
   };
 }
 
 // A reply list with one card per rendered reply, the shape post.js builds.
-function replyListFor(doc, list, { skip = [] } = {}) {
+function replyListFor(doc: FakeDocument, list: { id: number }[], { skip = [] }: { skip?: number[] } = {}) {
   const container = doc.createElement("div");
   container.className = "post-list replies-list";
   for (const item of list) {
@@ -69,7 +68,16 @@ function replyListFor(doc, list, { skip = [] } = {}) {
   return container;
 }
 
-const entriesOf = (outline) => outline.querySelectorAll("button.thread-outline-entry");
+// The client returns DOM-typed nodes; the fake document builds FakeNodes.
+const outlineOf = (doc: FakeDocument, list: unknown, listEl: FakeNode, options: object): FakeNode =>
+  asFake(createThreadOutline(toDom(doc), list as never, toDom(listEl), options as never) ?? assert.fail("an outline"));
+const maybeOutline = (doc: FakeDocument, list: unknown, listEl: FakeNode, options: object): FakeNode | null =>
+  createThreadOutline(toDom(doc), list as never, toDom(listEl), options as never) as unknown as FakeNode | null;
+const at = <T>(items: readonly T[], index: number): T => items[index] ?? assert.fail("nothing at " + index);
+const byClass = (node: unknown, name: string): FakeNode => findByClass(asFake(node), name) ?? assert.fail("no ." + name);
+const countOf = (node: unknown, name: string): number => countByClass(asFake(node), name);
+const need = (node: FakeNode, selector: string): FakeNode => node.querySelector(selector) ?? assert.fail("no " + selector);
+const entriesOf = (outline: FakeNode) => outline.querySelectorAll("button.thread-outline-entry");
 
 // ---- threshold + entries --------------------------------------------------------
 
@@ -77,40 +85,40 @@ test("no outline below OUTLINE_MIN_REPLIES (8); one at 8", () => {
   assert.equal(OUTLINE_MIN_REPLIES, 8);
   const doc = makeFakeDocument();
   const seven = replies(7);
-  assert.equal(createThreadOutline(doc, seven, replyListFor(doc, seven), { now: NOW }), null);
+  assert.equal(maybeOutline(doc, seven, replyListFor(doc, seven), { now: NOW }), null);
   const eight = replies(8);
-  const outline = createThreadOutline(doc, eight, replyListFor(doc, eight), { now: NOW });
+  const outline = outlineOf(doc, eight, replyListFor(doc, eight), { now: NOW });
   assert.ok(outline);
   assert.equal(entriesOf(outline).length, 8);
-  assert.equal(createThreadOutline(doc, null, replyListFor(doc, []), { now: NOW }), null);
+  assert.equal(maybeOutline(doc, null, replyListFor(doc, []), { now: NOW }), null);
 });
 
 test("entries follow page order with author + relative time; only rendered replies are listed", () => {
   const doc = makeFakeDocument();
   const list = replies(10);
   const listEl = replyListFor(doc, list, { skip: [3, 7] });
-  const entries = outlineEntries(list, listEl);
+  const entries = outlineEntries(list, toDom(listEl));
   assert.deepEqual(entries.map((entry) => entry.id), [1, 2, 4, 5, 6, 8, 9, 10]);
-  const outline = createThreadOutline(doc, list, listEl, { now: NOW });
+  const outline = outlineOf(doc, list, listEl, { now: NOW });
   const buttons = [...entriesOf(outline)];
   assert.equal(buttons.length, 8, "a reply the page does not render is never listed");
-  assert.equal(findByClass(buttons[0], "thread-outline-author").textContent, "user1");
-  const time = findByClass(buttons[0], "thread-outline-time");
+  assert.equal(byClass(at(buttons, 0), "thread-outline-author").textContent, "user1");
+  const time = byClass(at(buttons, 0), "thread-outline-time");
   assert.equal(time.tagName.toLowerCase(), "time");
-  assert.equal(time.getAttribute("datetime"), list[0].createdAt);
+  assert.equal(time.getAttribute("datetime"), list[0]?.createdAt);
   assert.ok(time.textContent.length > 0);
-  assert.notEqual(time.textContent, list[0].createdAt, "a relative stamp, not the raw ISO string");
+  assert.notEqual(time.textContent, list[0]?.createdAt, "a relative stamp, not the raw ISO string");
   // Fewer than 8 RENDERED replies: no outline even when the payload had more.
   const sparse = replyListFor(doc, list, { skip: [1, 2, 3] });
-  assert.equal(createThreadOutline(doc, list, sparse, { now: NOW }), null);
+  assert.equal(maybeOutline(doc, list, sparse, { now: NOW }), null);
 });
 
 test("a missing author reads as a member; nothing throws on odd rows", () => {
   const doc = makeFakeDocument();
   const list = [...replies(7), { id: 8, createdAt: "not a date" }];
-  const outline = createThreadOutline(doc, list, replyListFor(doc, list), { now: NOW });
+  const outline = outlineOf(doc, list, replyListFor(doc, list), { now: NOW });
   const last = [...entriesOf(outline)].at(-1);
-  assert.equal(findByClass(last, "thread-outline-author").textContent, t("glance.aMember"));
+  assert.equal(byClass(last, "thread-outline-author").textContent, t("glance.aMember"));
 });
 
 // ---- collapse + a11y ------------------------------------------------------------
@@ -118,11 +126,11 @@ test("a missing author reads as a member; nothing throws on odd rows", () => {
 test("collapsed by default: toggle is a button with aria-expanded/aria-controls; the list is hidden", () => {
   const doc = makeFakeDocument();
   const list = replies(9);
-  const outline = createThreadOutline(doc, list, replyListFor(doc, list), { now: NOW });
+  const outline = outlineOf(doc, list, replyListFor(doc, list), { now: NOW });
   assert.equal(outline.tagName.toLowerCase(), "nav");
   assert.equal(outline.getAttribute("aria-label"), t("outline.label"));
-  const toggle = outline.querySelector("button.thread-outline-toggle");
-  const listEl = outline.querySelector("ol.thread-outline-list");
+  const toggle = need(outline, "button.thread-outline-toggle");
+  const listEl = need(outline, "ol.thread-outline-list");
   assert.equal(toggle.type, "button");
   assert.equal(toggle.textContent, t("outline.toggle"));
   assert.equal(toggle.getAttribute("aria-expanded"), "false");
@@ -139,23 +147,23 @@ test("an entry scrolls to and focuses its reply and marks itself aria-current", 
   const doc = makeFakeDocument();
   const list = replies(9);
   const listEl = replyListFor(doc, list);
-  const outline = createThreadOutline(doc, list, listEl, { now: NOW });
+  const outline = outlineOf(doc, list, listEl, { now: NOW });
   const buttons = [...entriesOf(outline)];
-  const target = listEl.querySelector('[data-post-id="5"]');
-  const scrolled = [];
-  target.scrollIntoView = (options) => scrolled.push(options);
-  buttons[4].dispatch("click", { preventDefault() {} });
+  const target = need(listEl, '[data-post-id="5"]');
+  const scrolled: unknown[] = [];
+  target.scrollIntoView = (options: unknown) => scrolled.push(options);
+  at(buttons, 4).dispatch("click", { preventDefault() {} });
   assert.equal(scrolled.length, 1);
   assert.equal(target.ownerFocused, true);
   assert.equal(target.getAttribute("tabindex"), "-1");
-  assert.equal(buttons[4].getAttribute("aria-current"), "true");
-  buttons[6].dispatch("click", { preventDefault() {} });
-  assert.equal(buttons[4].hasAttribute("aria-current"), false, "only one current entry");
-  assert.equal(buttons[6].getAttribute("aria-current"), "true");
+  assert.equal(at(buttons, 4).getAttribute("aria-current"), "true");
+  at(buttons, 6).dispatch("click", { preventDefault() {} });
+  assert.equal(at(buttons, 4).hasAttribute("aria-current"), false, "only one current entry");
+  assert.equal(at(buttons, 6).getAttribute("aria-current"), "true");
   // A reply removed from the page after the outline was built is a no-op.
-  listEl.querySelector('[data-post-id="9"]').remove();
-  buttons[8].dispatch("click", { preventDefault() {} });
-  assert.equal(buttons[8].hasAttribute("aria-current"), false);
+  need(listEl, '[data-post-id="9"]').remove();
+  at(buttons, 8).dispatch("click", { preventDefault() {} });
+  assert.equal(at(buttons, 8).hasAttribute("aria-current"), false);
   for (const button of buttons) assert.equal(button.type, "button", "entries are keyboard reachable buttons");
 });
 
@@ -173,18 +181,18 @@ test("open state is per account (:u<id>), read and written only once the id is k
   assert.equal(readOutlineOpen(storage, 8), false, "another account on the browser is unaffected");
   const doc = makeFakeDocument();
   const list = replies(9);
-  const outline = createThreadOutline(doc, list, replyListFor(doc, list), { now: NOW, storage, accountId: 7 });
-  assert.equal(outline.querySelector("button.thread-outline-toggle").getAttribute("aria-expanded"), "true");
-  outline.querySelector("button.thread-outline-toggle").dispatch("click", { preventDefault() {} });
+  const outline = outlineOf(doc, list, replyListFor(doc, list), { now: NOW, storage, accountId: 7 });
+  assert.equal(need(outline, "button.thread-outline-toggle").getAttribute("aria-expanded"), "true");
+  need(outline, "button.thread-outline-toggle").dispatch("click", { preventDefault() {} });
   assert.equal(readOutlineOpen(storage, 7), false, "collapsing is remembered");
-  const guest = createThreadOutline(doc, list, replyListFor(doc, list), { now: NOW, storage });
-  guest.querySelector("button.thread-outline-toggle").dispatch("click", { preventDefault() {} });
+  const guest = outlineOf(doc, list, replyListFor(doc, list), { now: NOW, storage });
+  need(guest, "button.thread-outline-toggle").dispatch("click", { preventDefault() {} });
   assert.deepEqual([...storage.map.keys()], [], "collapsed = no key; guest toggles stay page-view only");
 });
 
 test("blocked or broken storage reads as collapsed and never throws", () => {
   const broken = { getItem() { throw new Error("blocked"); }, setItem() { throw new Error("blocked"); },
-    removeItem() { throw new Error("blocked"); }, get length() { throw new Error("blocked"); } };
+    removeItem() { throw new Error("blocked"); }, get length(): number { throw new Error("blocked"); } } as never;
   assert.equal(readOutlineOpen(broken, 3), false);
   writeOutlineOpen(broken, 3, true);
   clearAllThreadOutline(broken);
@@ -200,7 +208,7 @@ test("sign-out: clearAllThreadOutline wipes every account's key and is registere
   assert.deepEqual([...storage.map.keys()], ["forum-theme"]);
   const nav = read("public/js/routes/account-nav.js");
   assert.match(nav, /import \{ clearAllThreadOutline \} from "\.\.\/thread-outline\.js";/);
-  assert.match(nav.match(/function wipeAccountLocalData\(\)\s*\{([\s\S]*?)\n\}/)[1], /clearAllThreadOutline\(\);/);
+  assert.match(nav.match(/function wipeAccountLocalData\(\)\s*\{([\s\S]*?)\n\}/)?.[1] ?? "", /clearAllThreadOutline\(\);/);
 });
 
 // ---- wiring + safety ----------------------------------------------------------------
@@ -216,15 +224,15 @@ test("post.js mounts the outline from the rendered reply list; the module is DOM
 
 test("building the outline stays linear (4x replies must not ~16x the cost)", () => {
   const doc = makeFakeDocument();
-  const sized = (n) => ({ list: replies(n), listEl: replyListFor(doc, replies(n)) });
-  const build = ({ list, listEl }) => createThreadOutline(doc, list, listEl, { now: NOW });
+  const sized = (n: number) => ({ list: replies(n), listEl: replyListFor(doc, replies(n)) });
+  const build = ({ list, listEl }: ReturnType<typeof sized>) => outlineOf(doc, list, listEl, { now: NOW });
   const { ratio } = growthRatio(build, sized(50), sized(50 * GROWTH_FACTOR));
   assert.ok(ratio < LINEAR_GROWTH_CEILING, "outline growth " + ratio.toFixed(1) + "x");
 });
 
 // ---- F1 client: the Mute/Unmute toggle ------------------------------------------------
 
-const rootPost = (extra) => ({
+const rootPost = (extra: Record<string, unknown>) => ({
   id: 42, body: "root", createdAt: "2026-11-21T10:05:00Z", author: { id: 1, username: "ann" },
   likeCount: 0, dislikeCount: 0, viewCount: 0, subscribed: false, ...extra,
 });
@@ -232,7 +240,7 @@ const rootPost = (extra) => ({
 test("the root card shows Mute thread / Unmute thread for members when the payload carries viewerMuted", () => {
   const doc = makeFakeDocument({ documentElement: { dataset: {} }, body: new FakeNode("body") });
   const me = { id: 2, username: "bob", role: "member" };
-  const off = findByClass(createPostCard(rootPost({ viewerMuted: false }), doc, me), "thread-mute-toggle");
+  const off = byClass(createPostCard(rootPost({ viewerMuted: false }), doc, me), "thread-mute-toggle");
   assert.ok(off);
   assert.equal(off.type, "button");
   assert.equal(off.dataset.action, "toggle-thread-mute");
@@ -240,13 +248,13 @@ test("the root card shows Mute thread / Unmute thread for members when the paylo
   assert.equal(off.dataset.muted, "0");
   assert.equal(off.getAttribute("aria-pressed"), "false");
   assert.equal(off.textContent, t("render.muteThread"));
-  const on = findByClass(createPostCard(rootPost({ viewerMuted: true }), doc, me), "thread-mute-toggle");
+  const on = byClass(createPostCard(rootPost({ viewerMuted: true }), doc, me), "thread-mute-toggle");
   assert.equal(on.dataset.muted, "1");
   assert.equal(on.getAttribute("aria-pressed"), "true");
   assert.equal(on.textContent, t("render.unmuteThread"));
-  assert.equal(countByClass(createPostCard(rootPost({}), doc, me), "thread-mute-toggle"), 0, "feed cards (no field) get no toggle");
-  assert.equal(countByClass(createPostCard(rootPost({ viewerMuted: false }), doc, null), "thread-mute-toggle"), 0, "guests get none");
-  assert.equal(countByClass(createPostCard(rootPost({ viewerMuted: false, parent: 1 }), doc, me), "thread-mute-toggle"), 0, "replies get none");
+  assert.equal(countOf(createPostCard(rootPost({}), doc, me), "thread-mute-toggle"), 0, "feed cards (no field) get no toggle");
+  assert.equal(countOf(createPostCard(rootPost({ viewerMuted: false }), doc, null), "thread-mute-toggle"), 0, "guests get none");
+  assert.equal(countOf(createPostCard(rootPost({ viewerMuted: false, parent: 1 }), doc, me), "thread-mute-toggle"), 0, "replies get none");
 });
 
 test("the toggle action PUTs or DELETEs /api/posts/:id/mute through api() and re-renders", () => {
@@ -262,21 +270,21 @@ test("the toggle action PUTs or DELETEs /api/posts/:id/mute through api() and re
 test("quick jumps: a short thread gets a Jump to with just them; both parts share the toggle", () => {
   const doc = makeFakeDocument();
   const few = replies(3);
-  const jump = (name) => Object.assign(doc.createElement("button"), { className: name });
-  assert.equal(createThreadOutline(doc, few, replyListFor(doc, few), { now: NOW, quickJumps: [null] }), null,
+  const jump = (name: string) => Object.assign(doc.createElement("button"), { className: name });
+  assert.equal(maybeOutline(doc, few, replyListFor(doc, few), { now: NOW, quickJumps: [null] }), null,
     "nulls (jumps that do not apply) count as none");
-  const short = createThreadOutline(doc, few, replyListFor(doc, few), { now: NOW, quickJumps: [jump("a"), null] });
-  const quick = short.querySelector("div.thread-outline-quick");
+  const short = outlineOf(doc, few, replyListFor(doc, few), { now: NOW, quickJumps: [jump("a"), null] });
+  const quick = need(short, "div.thread-outline-quick");
   assert.equal(quick.children.length, 1);
   assert.equal(short.querySelector("ol.thread-outline-list"), null, "no reply list below eight replies");
-  const toggle = short.querySelector("button.thread-outline-toggle");
+  const toggle = need(short, "button.thread-outline-toggle");
   assert.equal(toggle.getAttribute("aria-controls"), quick.id);
   assert.ok(quick.hasAttribute("hidden"));
   const many = replies(9);
-  const long = createThreadOutline(doc, many, replyListFor(doc, many), { now: NOW, quickJumps: [jump("a"), jump("b")] });
-  const parts = [long.querySelector("div.thread-outline-quick"), long.querySelector("ol.thread-outline-list")];
+  const long = outlineOf(doc, many, replyListFor(doc, many), { now: NOW, quickJumps: [jump("a"), jump("b")] });
+  const parts = [need(long, "div.thread-outline-quick"), need(long, "ol.thread-outline-list")];
   assert.equal(long.children[1], parts[0], "quick jumps sit above the list");
-  const longToggle = long.querySelector("button.thread-outline-toggle");
+  const longToggle = need(long, "button.thread-outline-toggle");
   assert.equal(longToggle.getAttribute("aria-controls"), parts.map((part) => part.id).join(" "));
   longToggle.dispatch("click", { preventDefault() {} });
   assert.ok(parts.every((part) => !part.hasAttribute("hidden")));
