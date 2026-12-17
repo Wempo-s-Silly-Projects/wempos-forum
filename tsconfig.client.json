@@ -5,7 +5,9 @@
   // Plan: docs/typescript.md
   "extends": "./tsconfig.json",
   "compilerOptions": {
-    "lib": ["es2024", "dom", "dom.iterable"],
+    // es2025.intl only for the Intl.DurationFormat types: reltime.ts still
+    // checks the runtime has it before use.
+    "lib": ["es2024", "es2025.intl", "dom", "dom.iterable"],
     "types": []
   },
   "include": ["src/client/**/*.ts"],

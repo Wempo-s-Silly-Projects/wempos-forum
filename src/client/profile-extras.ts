@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Wave 2026-11-21-13: two profile delights. "Member since" formats the
 // account's join date in the reader's own language (Intl, no strings to
 // translate beyond the label). Recent threads lists a member's newest public
@@ -32,7 +31,21 @@ import { createInput, createSelect } from "./forms.ts";
 export const THREAD_EXCERPT_MAX = 120;
 const ELLIPSIS = "…";
 
-const safeLocale = (locale) => {
+export interface ProfileThread {
+  id: unknown;
+  body?: unknown;
+  createdAt: string;
+}
+export interface ProfileStatus {
+  text?: string | null;
+  emoji?: string | null;
+}
+interface PinOptions {
+  own?: boolean;
+  pinnedId?: unknown;
+}
+
+const safeLocale = (locale: string): string => {
   try {
     return Intl.getCanonicalLocales(locale)[0] ?? DEFAULT_LOCALE;
   } catch {
@@ -40,7 +53,7 @@ const safeLocale = (locale) => {
   }
 };
 
-export function formatJoinedDate(iso, locale = DEFAULT_LOCALE) {
+export function formatJoinedDate(iso: string | number | Date | null | undefined, locale: string = DEFAULT_LOCALE): string {
   if (iso === null || iso === undefined || iso === "") return "";
   const when = new Date(iso);
   if (!Number.isFinite(when.getTime())) return "";
@@ -48,7 +61,7 @@ export function formatJoinedDate(iso, locale = DEFAULT_LOCALE) {
     .format(when);
 }
 
-export function threadExcerpt(body) {
+export function threadExcerpt(body: unknown): string {
   const flat = maskSpoilers(body).replace(/\s+/g, " ").trim();
   return flat.length > THREAD_EXCERPT_MAX ? flat.slice(0, THREAD_EXCERPT_MAX) + ELLIPSIS : flat;
 }
@@ -56,11 +69,16 @@ export function threadExcerpt(body) {
 // v5.38.0: in-app thread links are built with the URL API (the id is forced
 // numeric first), never by gluing untrusted text into an href.
 const LINK_BASE = "https://wempos-forum.invalid";
-export const threadPath = (id) => new URL("/posts/" + Number(id), LINK_BASE).pathname;
+export const threadPath = (id: unknown): string => new URL("/posts/" + Number(id), LINK_BASE).pathname;
 
 // v5.38.0 F1: on your own profile each recent thread (except the one already
 // pinned) offers "Pin to profile"; options = { own, pinnedId }.
-export function createRecentThreads(document, threads, locale = DEFAULT_LOCALE, options = {}) {
+export function createRecentThreads(
+  document: Document,
+  threads: readonly ProfileThread[],
+  locale: string = DEFAULT_LOCALE,
+  options: PinOptions = {},
+): HTMLUListElement {
   const list = document.createElement("ul");
   list.className = "recent-threads";
   if (!threads.length) {
@@ -96,7 +114,7 @@ export function createRecentThreads(document, threads, locale = DEFAULT_LOCALE, 
 // v5.23.0 F2: optional pronouns next to the profile name. textContent only
 // (the server already limits the characters); null when none are set, so the
 // header paints nothing for the default opt-out.
-export function createPronouns(document, pronouns) {
+export function createPronouns(document: Document, pronouns: unknown): HTMLSpanElement | null {
   if (typeof pronouns !== "string" || pronouns === "") return null;
   const span = document.createElement("span");
   span.className = "profile-pronouns";
@@ -104,7 +122,7 @@ export function createPronouns(document, pronouns) {
   return span;
 }
 
-function actionButton(document, action, className, label) {
+function actionButton(document: Document, action: string, className: string, label: string): HTMLButtonElement {
   const button = document.createElement("button");
   button.type = "button";
   button.className = className;
@@ -116,7 +134,7 @@ function actionButton(document, action, className, label) {
 // v5.38.0 F2: the custom status under the profile name — emoji and text via
 // textContent only; null when the payload carries none (unset, expired,
 // banned or filtered out server-side).
-export function createStatusLine(document, status) {
+export function createStatusLine(document: Document, status: ProfileStatus | null | undefined): HTMLParagraphElement | null {
   if (!status || (!status.text && !status.emoji)) return null;
   const line = document.createElement("p");
   line.className = "profile-status";
@@ -137,7 +155,12 @@ export function createStatusLine(document, status) {
 }
 
 // v5.38.0 F1: the pinned thread on top of the profile. options.own adds Unpin.
-export function createPinnedThread(document, thread, locale = DEFAULT_LOCALE, options = {}) {
+export function createPinnedThread(
+  document: Document,
+  thread: ProfileThread | null | undefined,
+  locale: string = DEFAULT_LOCALE,
+  options: PinOptions = {},
+): HTMLDivElement | null {
   if (!thread || !Number.isSafeInteger(Number(thread.id))) return null;
   const box = document.createElement("div");
   box.className = "pinned-thread";
@@ -159,13 +182,13 @@ export function createPinnedThread(document, thread, locale = DEFAULT_LOCALE, op
 }
 
 export const STATUS_EXPIRY_CHOICES = ["never", "1h", "4h", "today", "week"];
-const EXPIRY_LABEL_KEYS = {
+const EXPIRY_LABEL_KEYS: Readonly<Record<string, string>> = {
   never: "status.expiryNever", "1h": "status.expiryHour", "4h": "status.expiryFourHours",
   today: "status.expiryToday", week: "status.expiryWeek",
 };
 
 // v5.38.0 F2: the own-profile status form (data-form="profile-status").
-export function createStatusForm(document, status) {
+export function createStatusForm(document: Document, status: ProfileStatus | null | undefined): HTMLFormElement {
   const form = document.createElement("form");
   form.className = "profile-status-form";
   form.dataset.form = "profile-status";
@@ -175,7 +198,7 @@ export function createStatusForm(document, status) {
     createInput(document, { id: "status-text", name: "statusText", label: t("status.textLabel"), maxLength: 60,
       value: typeof status?.text === "string" ? status.text : "" }),
     createSelect(document, { id: "status-expiry", name: "statusExpiry", label: t("status.expiryLabel"),
-      options: STATUS_EXPIRY_CHOICES.map((value) => ({ value, label: t(EXPIRY_LABEL_KEYS[value]) })) }),
+      options: STATUS_EXPIRY_CHOICES.map((value) => ({ value, label: t(EXPIRY_LABEL_KEYS[value] ?? value) })) }),
   );
   const actions = document.createElement("div");
   actions.className = "form-actions";

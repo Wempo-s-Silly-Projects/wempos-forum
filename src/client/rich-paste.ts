@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Batch H: pasting rich HTML (from a web page, a word processor) into a
 // composer becomes the forum's Markdown, via the vendored turndown, loaded
 // only on the first rich paste. Plain-text pastes, pastes carrying files
@@ -30,6 +29,10 @@
 // result is plain text typed into the textarea, never markup on the page.
 // The insertion goes through field-edit.js, so Ctrl/Cmd+Z undoes it.
 import { insertAtCaret } from "./field-edit.ts";
+import type TurndownServiceClass from "./vendor/turndown.js";
+
+type TurndownCtor = typeof TurndownServiceClass;
+type HtmlToMarkdown = (html: unknown) => string;
 
 // Mirrors constants.ts (pinned equal by tests/batch-h-composer-input.test.mjs).
 export const RICH_PASTE_MAX_HTML_CHARS = 200000;
@@ -43,11 +46,11 @@ const DROPPED_TAGS = [
 const RICH_TAG = /<(?:b|strong|i|em|u|s|del|strike|a|ul|ol|li|h[1-6]|pre|code|blockquote|p|div|br|table|tr)\b/i;
 const SAFE_SCHEME = /^(?:https?:|mailto:)/i;
 
-const defaultLoadTurndown = async () => (await import("./vendor/turndown.js")).default;
+const defaultLoadTurndown = async (): Promise<TurndownCtor> => (await import("./vendor/turndown.js")).default;
 
 // A link destination the forum may keep, percent-encoding spaces and
 // parentheses so the Markdown link stays intact; null drops the link.
-export function safeLinkHref(href) {
+export function safeLinkHref(href: unknown): string | null {
   const value = String(href ?? "").trim();
   if (!value) return null;
   const sitePath = value.startsWith("/") && !value.startsWith("//");
@@ -56,7 +59,7 @@ export function safeLinkHref(href) {
 }
 
 // The HTML flavour of a paste when it should be converted, else null.
-export function richHtmlFrom(clipboardData) {
+export function richHtmlFrom(clipboardData: DataTransfer | null | undefined): string | null {
   if (!clipboardData) return null;
   if ((clipboardData.files?.length ?? 0) > 0) return null;
   const types = Array.from(clipboardData.types ?? []);
@@ -66,12 +69,12 @@ export function richHtmlFrom(clipboardData) {
   return html;
 }
 
-const elementIndex = (node) => Array.from(node.parentNode?.childNodes ?? [])
+const elementIndex = (node: ChildNode): number => Array.from(node.parentNode?.childNodes ?? [])
   .filter((sibling) => sibling.nodeType === 1)
   .indexOf(node);
 
 // Builds the html -> Markdown converter from turndown's constructor.
-export function createHtmlToMarkdown(TurndownService) {
+export function createHtmlToMarkdown(TurndownService: TurndownCtor): HtmlToMarkdown {
   const service = new TurndownService({
     headingStyle: "atx",
     codeBlockStyle: "fenced",
@@ -91,7 +94,7 @@ export function createHtmlToMarkdown(TurndownService) {
   service.addRule("forumListItem", {
     filter: "li",
     replacement: (content, node) => {
-      const parent = node.parentNode;
+      const parent: (ParentNode & Partial<Pick<Element, "getAttribute">>) | null = node.parentNode;
       const ordered = parent?.nodeName === "OL";
       const start = Number(parent?.getAttribute?.("start")) || 1;
       const prefix = ordered ? (start + elementIndex(node)) + ". " : "- ";
@@ -109,23 +112,26 @@ export function createHtmlToMarkdown(TurndownService) {
   return (html) => service.turndown(String(html ?? "")).trim();
 }
 
-let converterPromise = null;
+let converterPromise: Promise<HtmlToMarkdown> | null = null;
 
 // Wires one field; returns the paste handler (a promise per paste) for tests.
-export function attachRichPaste(field, { loadTurndown = null } = {}) {
-  const converter = () => {
+export function attachRichPaste(
+  field: HTMLTextAreaElement | null | undefined,
+  { loadTurndown = null }: { loadTurndown?: (() => Promise<TurndownCtor>) | null } = {},
+): (event: ClipboardEvent) => Promise<void> {
+  const converter = (): Promise<HtmlToMarkdown> => {
     if (loadTurndown) return loadTurndown().then(createHtmlToMarkdown);
     converterPromise ??= defaultLoadTurndown().then(createHtmlToMarkdown);
     converterPromise.catch(() => { converterPromise = null; });
     return converterPromise;
   };
-  let cached = null;
-  const handle = async (event) => {
+  let cached: HtmlToMarkdown | null = null;
+  const handle = async (event: ClipboardEvent): Promise<void> => {
     const html = richHtmlFrom(event?.clipboardData);
     if (!html) return;
     event.preventDefault();
-    const plain = String(event.clipboardData.getData("text/plain") ?? "");
-    let markdown;
+    const plain = String(event.clipboardData?.getData("text/plain") ?? "");
+    let markdown: string;
     try {
       cached ??= await converter();
       markdown = cached(html);

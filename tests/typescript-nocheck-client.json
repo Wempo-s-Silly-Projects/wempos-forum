@@ -1,5 +1,4 @@
 [
-  "src/client/accounts-v2.ts",
   "src/client/app.ts",
   "src/client/avatar-crop.ts",
   "src/client/bookmark-folders.ts",
@@ -37,13 +36,10 @@
   "src/client/post-translate.ts",
   "src/client/profile-colours.ts",
   "src/client/profile-editor.ts",
-  "src/client/profile-extras.ts",
   "src/client/quote-card.ts",
   "src/client/reading-comfort.ts",
-  "src/client/reltime.ts",
   "src/client/render.ts",
   "src/client/rich-blocks.ts",
-  "src/client/rich-paste.ts",
   "src/client/routes/account-nav.ts",
   "src/client/routes/admin.ts",
   "src/client/routes/auth.ts",
@@ -54,7 +50,6 @@
   "src/client/routes/post.ts",
   "src/client/routes/profile.ts",
   "src/client/routes/twofa.ts",
-  "src/client/saved-search.ts",
   "src/client/settings-groups.ts",
   "src/client/share.ts",
   "src/client/signup-consent.ts",
@@ -65,6 +60,5 @@
   "src/client/upload-prep.ts",
   "src/client/user-card.ts",
   "src/client/user-summary.ts",
-  "src/client/vitals.ts",
-  "src/client/webmcp.ts"
+  "src/client/vitals.ts"
 ]
