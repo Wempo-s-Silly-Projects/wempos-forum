@@ -26,7 +26,7 @@
 // version means a new row (and a new hash).
 //
 // Each row is [path under /js/vendor/, "<package>@<version>/<file>", SRI,
-// SPDX licence]. Every licence is compatible with AGPL-3.0-or-later; since
+// SPDX licence, optional bare specifier]. Every licence is compatible with AGPL-3.0-or-later; since
 // the files no longer live in the repo, this column (not REUSE.toml) records
 // them, and docs/vendor-libraries.md lists them per library.
 // The sha384 is of the exact file in that package's registry tarball, which
@@ -39,6 +39,10 @@
 //    file's integrity, so static and dynamic imports are both checked. A
 //    vendor module's own relative imports resolve to its jsDelivr siblings,
 //    which are listed too.
+//  - A row with a fifth column also maps that bare specifier (say
+//    "@vibrant/core") to the row's file, for vendor ES modules that import
+//    their dependencies by package name. That file must be the package's
+//    ESM entry, and every file the import graph reaches needs its own row.
 //  - Classic scripts, stylesheets and the modulepreload hint go through
 //    pinVendorElement(): pinned URL, integrity, crossorigin="anonymous" (so
 //    no cookies or credentials ever go to the CDN).
@@ -118,6 +122,10 @@ export const VENDOR_PINS = Object.freeze([
   ["minisearch.js", "minisearch@7.2.0/dist/es/index.js", "sha384-73HZTDlk7Y+UQIKw2IbvMYEHyfu9QsDMUO3RA4L+Gfjl2p/nCUJxmKvGNx9jf+Z+", "MIT"],
   ["model-viewer.min.js", "@google/model-viewer@4.4.0/dist/model-viewer.min.js", "sha384-wjsPzEO+lXOf7d9csIDfAQpPt2OKuUU3m0K9qsdKIuzX4N8czSF6hdh23eAbZa3p", "Apache-2.0 AND BSD-3-Clause AND MIT"],
   ["nanoevents.js", "nanoevents@10.0.0/index.js", "sha384-GFmlVWvhQtcAvaqc47uOL6vnIGn5EV4doUARyKgkjqwcpiTgRskPvbRAOTW7ZL33", "MIT"],
+  ["node-vibrant/browser.js", "node-vibrant@4.0.4/dist/esm/browser.js", "sha384-AopsiB8V/41f0jIRiGFkK6cPVmu9CbbuZ1fKMyTB3QTlGZYuFfCROHiFfY6oZpEw", "MIT"],
+  ["node-vibrant/configs/browser.js", "node-vibrant@4.0.4/dist/esm/configs/browser.js", "sha384-xoQulSOg/SKgdRC4geEE6T4BP3/N1S37jiG7Zc0jSa5WRQM6V7Zo1Jsb6Odqw5eU", "MIT"],
+  ["node-vibrant/configs/config.js", "node-vibrant@4.0.4/dist/esm/configs/config.js", "sha384-D6MVhVqzoB7u4M0Jbkr22kgkevoW5j30UexwcVgwQ6eM4rQIxsDgbttSBnFAz8iQ", "MIT"],
+  ["node-vibrant/pipeline/index.js", "node-vibrant@4.0.4/dist/esm/pipeline/index.js", "sha384-hUZcqTEsRB8wRP2xOTiCEppv5NBQEod4dv331Ag9a/F+7Y0PSVi4GEhjJaDUIAkQ", "MIT"],
   ["nprogress.js", "nprogress@0.2.0/nprogress.js", "sha384-Khp+WGU135XsFuEWvnA1WVJNvQ7T6CI9uxs+8RZes7B2JOmM5kjifb3AJ6V3JxY8", "MIT"],
   ["plyr.css", "plyr@3.8.5/dist/plyr.css", "sha384-p0YVfjKTNwLVaOGiWwKhfEDyw4UgjInvxOpaqAyiSXGO4isZ8rwBkISLMxXR6ji/", "MIT"],
   ["plyr.min.mjs", "plyr@3.8.5/dist/plyr.min.mjs", "sha384-RZYup73eWO2/CidNVWfK6Gm1umdxVHwktlxNgY4XZ42VTHUXpIoNHpKPHPN7B0aq", "MIT"],
@@ -157,7 +165,26 @@ export const VENDOR_PINS = Object.freeze([
   ["turndown.js", "turndown@7.2.5/lib/turndown.browser.es.js", "sha384-1JMk1vWH6WlOjPJeF+OpGNtROjUnT9hTmKLuJdcLEgBE+jhbL8rjPYjIxc0KMl9K", "MIT"],
   ["typeit.umd.js", "typeit@8.8.7/dist/index.umd.js", "sha384-2L9OliLp4tUH/cD1PH+CJLEGUabJ8W7Hh9p5R6pewFVqCNOEyYmMJDWX/yBFByV2", "GPL-3.0-only"],
   ["vanilla-tilt.min.js", "vanilla-tilt@1.8.1/dist/vanilla-tilt.min.js", "sha384-0k1dj5tm+KUH/4vkNk/i90XsjDA8Ltmt+ybcrFoH4t0dgv/WZsPpVBnkhcroX8UL", "MIT"],
-  ["vibrant.min.js", "node-vibrant@3.1.6/dist/vibrant.min.js", "sha384-xglTO/8Oa3fXW5xzsGkQbc0ofkFDkEwusRGEKsNk+DHlAeoH6cbU8Pu/1KhMAVqz", "MIT"],
+  ["vibrant/color/converter.js", "@vibrant/color@4.0.4/dist/esm/converter.js", "sha384-FrMMXRVEPM/zJXuMY1FKbdRJPzlZMRQ0yBEYviVHCQqu6w8PO+lkeF2JwFagDSFV", "MIT"],
+  ["vibrant/color/index.js", "@vibrant/color@4.0.4/dist/esm/index.js", "sha384-Q6rEmXaL4nA0u+W1mtja4kv2mzcgbsMMikMVQOGR/t1fvEp0VKr9tmk+3o3HcWAj", "MIT", "@vibrant/color"],
+  ["vibrant/core/builder.js", "@vibrant/core@4.0.4/dist/esm/builder.js", "sha384-cVumW5EvTID3qbrBmHHK3XULXvcQCNb0d/QADHlXA5FE5y/g4HTAdArfD2veJOKX", "MIT"],
+  ["vibrant/core/index.js", "@vibrant/core@4.0.4/dist/esm/index.js", "sha384-QRfhU7v3dBVz4QUFS+LMYOSDMD4yl0ZA1O9JJMLjKsufzraL8XTMxOZ4DcjX0aHA", "MIT", "@vibrant/core"],
+  ["vibrant/core/options.js", "@vibrant/core@4.0.4/dist/esm/options.js", "sha384-28CK3VCDhHQFBxknzNhW5KE3NoE3g8GU1KFgWuZU5Fyo2eikkvKmcjEEjVWKu2E1", "MIT"],
+  ["vibrant/core/pipeline/index.js", "@vibrant/core@4.0.4/dist/esm/pipeline/index.js", "sha384-2N/5g3aG16LYqRjhI/Pg/+Q3VsJ9dciXJR9bGDy8pv+I0B8AwcyMReox+iDhIvaX", "MIT"],
+  ["vibrant/core/pipeline/worker/client.js", "@vibrant/core@4.0.4/dist/esm/pipeline/worker/client.js", "sha384-+f5Pj61h9EHkQ9iLd0NtJD5NbqN6VT3YbZCDPq7/lZfnPa4/yE1ZxLAVdFHNYgkv", "MIT"],
+  ["vibrant/core/pipeline/worker/host.js", "@vibrant/core@4.0.4/dist/esm/pipeline/worker/host.js", "sha384-d0rJQ9whp+N5bJAxXxb1IRo3xXs72p04HkUpGYu6AbFQiNYHewTv8Z++Ff71wkz0", "MIT"],
+  ["vibrant/core/utils.js", "@vibrant/core@4.0.4/dist/esm/utils.js", "sha384-0EvmrvsBpSeMZP0JiZN5O9K0Z3DiwZ1qfL0PNxa/TsyEUsj0wbrh2zL01VPSqCrH", "MIT"],
+  ["vibrant/generator-default/index.js", "@vibrant/generator-default@4.0.4/dist/esm/index.js", "sha384-FJnGpQ7NoLw5kfrmRUyUAOHpBuB/5x96poRjmrrtuiNZGqr8vWTWbEvFGNRz0Qkq", "MIT", "@vibrant/generator-default"],
+  ["vibrant/image-browser/index.js", "@vibrant/image-browser@4.0.4/dist/esm/index.js", "sha384-vcYfHIZjgegmVWMNUL3o8OUEhQptfVmUhViHA+/3T5zY2eYq18gJRJ6QFUZfoeg8", "MIT", "@vibrant/image-browser"],
+  ["vibrant/image/histogram.js", "@vibrant/image@4.0.4/dist/esm/histogram.js", "sha384-UtgwVCZEb507CwT2nwFaTYFv+MJjTSu2bihlwpaYg91YdQLb2PXN8FesPoyg7Zbi", "MIT"],
+  ["vibrant/image/index.js", "@vibrant/image@4.0.4/dist/esm/index.js", "sha384-dKCOOaCswKP1UZtKoi0AyXxpWDg4cqsGf1Y7AUnX0x23/vlObLVf1vM0jX3dcnyG", "MIT", "@vibrant/image"],
+  ["vibrant/quantizer-mmcq/index.js", "@vibrant/quantizer-mmcq@4.0.4/dist/esm/index.js", "sha384-UdSIa7+/9vhm1ylBrp2CBiUAs7yKXz7yEQvsKWzlFHiVqgOk+QJxdRpo8gczrBfp", "MIT", "@vibrant/quantizer-mmcq"],
+  ["vibrant/quantizer-mmcq/pqueue.js", "@vibrant/quantizer-mmcq@4.0.4/dist/esm/pqueue.js", "sha384-jDWPCuEFNX8wVyy48re0WO37v/c/NXGi099H5q+RJDgDKUr89E296kyeO6VGEpIU", "MIT"],
+  ["vibrant/quantizer-mmcq/vbox.js", "@vibrant/quantizer-mmcq@4.0.4/dist/esm/vbox.js", "sha384-C2PWwdxm9IaoAh7YC8ysrj+KAFZeBahQvjOFZSiaSri18jh+56INj+LC4rDosW2h", "MIT"],
+  ["vibrant/types/index.js", "@vibrant/types@4.0.4/dist/esm/index.js", "sha384-tMTpPv0AQ7QOPuw77wM0GNi+IPahlbF/2S4nsk9cSQqLCW6sFb1y0uRX9Dl7sV1g", "MIT", "@vibrant/types"],
+  ["vibrant/worker/index.js", "@vibrant/worker@4.0.4/dist/esm/index.js", "sha384-ae7iGLO/RxSo35aNWNVErqCRCXcl7z2F5G7Me4RG+CgDnjHFjdFp5z+4N7Y2Y5iQ", "MIT", "@vibrant/worker"],
+  ["vibrant/worker/pool.js", "@vibrant/worker@4.0.4/dist/esm/pool.js", "sha384-xVXelyTwn+DkMc1vcYcfBQNL4DeNSqdOKZNjIZwHcSyER9CVYCWyWl/z0/52iDKc", "MIT"],
+  ["vibrant/worker/worker.js", "@vibrant/worker@4.0.4/dist/esm/worker.js", "sha384-ulSU0Pt3r4wv66+Fnwm2eOw84LTMBo9h2b45D5HNtfXs2x//krfBX40WSI2jAMtp", "MIT"],
   ["wavesurfer.esm.js", "wavesurfer.js@8.1.2/dist/wavesurfer.esm.js", "sha384-1+trwN41zvA0RthKlIrlQ3e0ymrwGtv/kDta8KrWpMDY1fqA+wgaDuqk8cX5jJlK", "BSD-3-Clause"],
   ["web-vitals.iife.js", "web-vitals@6.2.3/dist/web-vitals.iife.js", "sha384-sKh//42d8+X4ztiyB4ChMShr0tmbWDWrkHfy9pLz9napB81dM74xVylUQVmZ94PE", "Apache-2.0"],
   ["zxcvbn-ts/core.js", "@zxcvbn-ts/core@4.3.0/dist/zxcvbn-ts.js", "sha384-gftE2ILWcRhJFJdEJDshTU5/RawMV1fOTezhwmC0fyyCcCLxhPzW/xVkCZfgq+J/", "MIT AND ODC-By-1.0 AND CC-BY-4.0"],
@@ -211,13 +238,15 @@ export function pinVendorElement(element, attribute, path) {
 }
 
 // The import map index.html carries: every pinned script remapped from its
-// /js/vendor/ path, with its integrity keyed by the jsDelivr URL.
+// /js/vendor/ path (and from its bare specifier, when the row names one),
+// with its integrity keyed by the jsDelivr URL.
 export function vendorImportMap() {
   const imports = {};
   const integrity = {};
-  for (const [path, spec, hash] of VENDOR_PINS) {
+  for (const [path, spec, hash, , bare] of VENDOR_PINS) {
     if (!/\.m?js$/.test(path)) continue;
     imports[VENDOR_PATH + path] = VENDOR_CDN_BASE + spec;
+    if (bare) imports[bare] = VENDOR_CDN_BASE + spec;
     integrity[VENDOR_CDN_BASE + spec] = hash;
   }
   return { imports, integrity };

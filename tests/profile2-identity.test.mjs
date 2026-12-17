@@ -40,7 +40,9 @@ import {
 import {
   AVATAR_CROP_SIZE, centredSquare, cropOutputType, cropToBlob, rectContains, shouldCropAvatar,
 } from "../public/js/avatar-crop.js";
-import { PROFILE_HEADER_STYLES, canTintHeader, headerClassFor, pickTint } from "../public/js/profile-header.js";
+import {
+  PROFILE_HEADER_STYLES, applyProfileHeader, canTintHeader, headerClassFor, pickTint,
+} from "../public/js/profile-header.js";
 
 const ROOT = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, ROOT), "utf8");
@@ -55,7 +57,7 @@ const VENDORED = {
   "public/js/vendor/coloris.min.css": "b5e003381340500620df07a09b982abbfe1a848f9ca7efc4f3b3d91f89b9d83d",
   "public/js/vendor/minidenticons.js": "3808f40f07c6a275b6437753739285eb8f58eba0a917d5873b0bf5a565a272e9",
   "public/js/vendor/cropper.esm.js": "85e8c4c0dcedfc656f9586cc3bb54000e2c147196879208ddd04a06b5d8d8175",
-  "public/js/vendor/vibrant.min.js": "6b0711da39e8e242395f4ccbf1ec74be2db3f8a324176e21516f1678f480f473",
+  "public/js/vendor/node-vibrant/browser.js": "e720548863f152ca38c2f88c5db61d1c561f2ba4aec032169f4eaecafc5bb497",
 };
 
 test("each vendored profile library is the approved upstream build, byte for byte", () => {
@@ -254,6 +256,49 @@ test("the tint runs only when chosen, never over a member colour, and only on sa
   assert.equal(canTintHeader({ ...base, profileHeader: "dots" }, origin), false);
   assert.equal(canTintHeader({ ...base, avatarUrl: "https://evil.example/a.png" }, origin), false);
   assert.equal(canTintHeader({ ...base, avatarUrl: "" }, origin), false);
+});
+
+// node-vibrant 4 (Vibrant.from(src).getPalette(), swatches with a .hex getter):
+// a palette tints the heading; a failed load or an unreadable image leaves it plain.
+test("applyProfileHeader tints from a v4 palette and falls back to plain on any failure", async () => {
+  const heading = () => {
+    const classes = new Set();
+    const props = new Map();
+    return {
+      classes, props, isConnected: true,
+      classList: { add: (...names) => names.forEach((name) => classes.add(name)) },
+      style: { setProperty: (name, value) => props.set(name, value) },
+      ownerDocument: { defaultView: { location: { origin: "https://wempos-forum.com" } } },
+    };
+  };
+  const profile = { profileHeader: "tint", bannerColor: "", avatarUrl: "/api/users/1/avatar" };
+  const vibrant = (getPalette) => ({ from: (src) => (assert.equal(src, profile.avatarUrl), { getPalette }) });
+
+  const tinted = heading();
+  const palette = { Vibrant: { hex: "#AA3300" }, Muted: { hex: "#556677" } };
+  assert.equal(await applyProfileHeader(tinted, profile, { load: async () => vibrant(async () => palette) }), "#aa3300");
+  assert.ok(tinted.classes.has("profile-header-tinted"));
+  assert.equal(tinted.props.get("--profile-header-tint"), "#aa3300");
+
+  const corrupt = heading();
+  const failing = vibrant(async () => { throw new Error("Fail to load image"); });
+  assert.equal(await applyProfileHeader(corrupt, profile, { load: async () => failing }), "");
+  assert.equal(corrupt.classes.size, 0);
+
+  const offline = heading();
+  assert.equal(await applyProfileHeader(offline, profile, { load: () => Promise.reject(new Error("blocked")) }), "");
+  assert.equal(offline.classes.size, 0);
+
+  const blank = heading();
+  assert.equal(await applyProfileHeader(blank, profile, { load: async () => vibrant(async () => ({})) }), "");
+  assert.equal(blank.classes.size, 0);
+});
+
+test("profile-header.js loads the v4 browser entry as a module, not the gone classic build", () => {
+  const source = read("public/js/profile-header.js");
+  assert.match(source, /import\("\.\/vendor\/node-vibrant\/browser\.js"\)/);
+  assert.doesNotMatch(source, /vibrant\.min\.js/);
+  assert.ok(vendorPin("/js/vendor/node-vibrant/browser.js"));
 });
 
 test("header patterns are zero-image, static CSS (nothing to animate under reduced motion)", () => {

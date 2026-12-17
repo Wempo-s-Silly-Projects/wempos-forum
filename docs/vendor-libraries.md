@@ -53,6 +53,17 @@ shorter form.
   and dynamic `import()` are both checked. A vendor module's own relative
   imports (SimpleWebAuthn, is-animated) resolve to their jsDelivr
   siblings, which are listed too.
+- **Bare package specifiers.** Some ES modules import their dependencies by
+  package name (node-vibrant 4's browser entry imports `@vibrant/core`,
+  `@vibrant/image-browser` and six more). A row may carry a fifth column, the
+  bare specifier, and the import map then also maps that name to the row's
+  file, which must be the package's ESM entry (`exports["."].import`). Every
+  file the import graph reaches, including each package's internal relative
+  imports, has its own row and so its own integrity entry;
+  `tests/vendor-cdn.test.mjs` walks the graph from the cached files and fails
+  if any import lands on an unpinned file. jsDelivr's `+esm` bundles are never
+  used: they are rebuilt by jsDelivr, not registry files, so their hashes
+  can't be checked against a tarball.
 - **Classic scripts and stylesheets** are created through
   `pinVendorElement()`, which sets the pinned URL, `integrity` and
   `crossorigin="anonymous"`.
@@ -144,7 +155,8 @@ committed or deployed. (`pnpm vendor:fetch` runs it on its own.)
 | [minidenticons](https://www.jsdelivr.com/package/npm/minidenticons?version=4.2.1) | 4.2.1 | MIT | `minidenticons.js` |
 | [minisearch](https://www.jsdelivr.com/package/npm/minisearch?version=7.2.0) | 7.2.0 | MIT | `minisearch.js` |
 | [nanoevents](https://www.jsdelivr.com/package/npm/nanoevents?version=10.0.0) | 10.0.0 | MIT | `nanoevents.js` |
-| [node-vibrant](https://www.jsdelivr.com/package/npm/node-vibrant?version=3.1.6) | 3.1.6 | MIT | `vibrant.min.js` |
+| [node-vibrant](https://www.jsdelivr.com/package/npm/node-vibrant?version=4.0.4) | 4.0.4 | MIT | `node-vibrant/` (4 files) |
+| [@vibrant/*](https://www.jsdelivr.com/package/npm/@vibrant/core?version=4.0.4) (color, core, generator-default, image, image-browser, quantizer-mmcq, types, worker) | 4.0.4 | MIT | `vibrant/` (20 files, bare-mapped) |
 | [nprogress](https://www.jsdelivr.com/package/npm/nprogress?version=0.2.0) | 0.2.0 | MIT | `nprogress.js` |
 | [plyr](https://www.jsdelivr.com/package/npm/plyr?version=3.8.5) | 3.8.5 | MIT | `plyr.css`, `plyr.min.mjs` |
 | [prismjs](https://www.jsdelivr.com/package/npm/prismjs?version=1.30.0) | 1.30.0 | MIT | `prism-command-line.min.js` |
