@@ -14,8 +14,9 @@
   "workspaceFolder": "/workspace/wempos-forum",
   // The node_modules volume starts root-owned. Node 26 ships without
   // corepack, so pnpm comes from its standalone installer; package.json
-  // "packageManager" then pins the exact version.
-  "postCreateCommand": "sudo chown node node_modules && curl -fsSL https://get.pnpm.io/install.sh | env PNPM_VERSION=12.29.0 SHELL=bash ENV=$HOME/.bashrc bash - && bash -ic 'pnpm install && pnpm setup:local'",
+  // "packageManager" then pins the exact version (pnpm switches to it on first
+  // use). The script is saved before it runs, so a cut-off download never runs.
+  "postCreateCommand": "sudo chown node node_modules && curl -fsSL https://get.pnpm.io/install.sh -o /tmp/pnpm-install.sh && env SHELL=bash ENV=$HOME/.bashrc bash /tmp/pnpm-install.sh && bash -ic 'pnpm install && pnpm setup:local'",
   "forwardPorts": [
     8787, // pnpm dev (wrangler)
     9229  // node --inspect

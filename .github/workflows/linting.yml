@@ -37,7 +37,7 @@ jobs:
       # pnpm-workspace.yaml trusts the lockfile everywhere else; this is where
       # it gets verified.
       - name: pnpm install
-        run: pnpm install --frozen-lockfile --no-trust-lockfile
+        run: pnpm install --frozen-lockfile --config.trust-lockfile=false
 
       - name: ESLint
         if: ${{ !cancelled() }}

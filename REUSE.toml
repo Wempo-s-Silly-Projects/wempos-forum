@@ -28,7 +28,6 @@ path = [
   ".worktreeinclude",
   ".gitattributes",
   ".ignore",
-  ".npmrc",
   ".licensee.json",
   ".devcontainer/**",
   ".vscode/**",
