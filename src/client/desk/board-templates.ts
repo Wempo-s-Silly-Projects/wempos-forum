@@ -18,19 +18,30 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Post templates on the Site settings page (Discourse-parity A12): under
 // the topic-templates module's switch, one text box per board. Saving an
 // empty box removes that board's template (api/board-templates.ts).
 // Everything is textContent / value.
-import { api } from "../api.ts";
+import { api, fieldOf, type ApiOptions } from "../api.ts";
 import { BOARDS } from "../boards.ts";
 import { t } from "../i18n.ts";
 import { MAX_BOARD_TEMPLATE } from "../board-templates.ts";
 
 const PATH = "/api/admin/board-templates";
 
-function node(document, tag, value, className) {
+type TemplatesRequest = (path: string, options?: ApiOptions) => Promise<unknown>;
+
+/** The panel element; `ready` settles once the saved templates are shown. */
+interface BoardTemplatesPanel extends HTMLDivElement {
+  ready?: Promise<void>;
+}
+
+function node<K extends keyof HTMLElementTagNameMap>(
+  document: Document,
+  tag: K,
+  value?: string,
+  className?: string,
+): HTMLElementTagNameMap[K] {
   const element = document.createElement(tag);
   if (className) element.className = className;
   if (value !== undefined) element.textContent = value;
@@ -38,15 +49,15 @@ function node(document, tag, value, className) {
 }
 
 // createBoardTemplatesPanel(document, request) -> the panel; it loads itself.
-export function createBoardTemplatesPanel(document, request = api) {
-  const panel = node(document, "div", undefined, "permalinks board-templates-admin");
+export function createBoardTemplatesPanel(document: Document, request: TemplatesRequest = api): BoardTemplatesPanel {
+  const panel: BoardTemplatesPanel = node(document, "div", undefined, "permalinks board-templates-admin");
   panel.append(node(document, "h4", t("modules.label.boardTemplates")), node(document, "p", t("boardTemplates.hint"), "muted"));
   const status = node(document, "p", "", "permalinks-status");
   status.setAttribute("role", "status");
   const list = node(document, "div", undefined, "board-templates-list");
   panel.append(list, status);
 
-  function row(board, value) {
+  function row(board: { slug: string; label: string }, value: string): HTMLDivElement {
     const wrap = node(document, "div", undefined, "board-templates-row");
     const id = "board-template-" + board.slug;
     const label = node(document, "label", t("boardTemplates.labelFor", { board: board.label }));
@@ -61,10 +72,12 @@ export function createBoardTemplatesPanel(document, request = api) {
       try {
         const data = await request(PATH + "?board=" + encodeURIComponent(board.slug),
           { method: "PUT", body: { template: box.value } });
-        box.value = typeof data?.template === "string" ? data.template : box.value;
+        const template = fieldOf(data, "template");
+        box.value = typeof template === "string" ? template : box.value;
         status.textContent = t("boardTemplates.saved");
       } catch (error) {
-        status.textContent = error?.message || t("permalinks.failed");
+        const message = fieldOf(error, "message");
+        status.textContent = message ? String(message) : t("permalinks.failed");
       } finally {
         save.disabled = false;
       }
@@ -74,10 +87,15 @@ export function createBoardTemplatesPanel(document, request = api) {
   }
 
   panel.ready = request(PATH).then((data) => {
-    const templates = data?.templates && typeof data.templates === "object" ? data.templates : {};
-    list.replaceChildren(...BOARDS.map((board) => row(board, typeof templates[board.slug] === "string" ? templates[board.slug] : "")));
-  }).catch((error) => {
-    status.textContent = error?.message || t("permalinks.failed");
+    const saved = fieldOf(data, "templates");
+    const templates = saved && typeof saved === "object" ? saved : {};
+    list.replaceChildren(...BOARDS.map((board) => {
+      const value: unknown = Reflect.get(templates, board.slug);
+      return row(board, typeof value === "string" ? value : "");
+    }));
+  }).catch((error: unknown) => {
+    const message = fieldOf(error, "message");
+    status.textContent = message ? String(message) : t("permalinks.failed");
   });
   return panel;
 }

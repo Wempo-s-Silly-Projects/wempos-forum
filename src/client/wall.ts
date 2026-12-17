@@ -18,14 +18,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Profile wall (v4.0, owner's ask): visitors leave short posts on a member's
 // profile; the profile OWNER may pin/unpin wall posts and can do nothing else
 // to them. The wall renders below the profile's posts and fetches its own
 // payload (GET /api/users/:id/wall) so the profile route stays untouched.
 // Everything lands through textContent/CSSOM — the CSP stays pure.
 import { api } from "./api.ts";
-import { addSubmit, createPanel, element, main, setMessage } from "./dom.ts";
+import { addSubmit, createPanel, element, mainContent, setMessage } from "./dom.ts";
 import { createTextarea } from "./forms.ts";
 import { state } from "./state.ts";
 import { currentLocale, t } from "./i18n.ts";
@@ -38,7 +37,15 @@ const WALL_MAX_CHARS = 280;
 // page's own per-block renderer (paragraphs, quotes, lists, code fences, each
 // run parsed inline), so spoilers split the same way maskSpoilers splits
 // them. createElement/textContent only.
-export function renderWallBody(document, text) {
+interface WallPost {
+  id: unknown;
+  pinnedAt?: unknown;
+  author: { id: unknown; username: string; role?: string };
+  createdAt: string;
+  body: unknown;
+}
+
+export function renderWallBody(document: Document, text: unknown): HTMLDivElement {
   const body = document.createElement("div");
   body.className = "wall-post-body";
   renderBodyBlocks({ body: text }, document, body);
@@ -47,10 +54,10 @@ export function renderWallBody(document, text) {
 
 // Builds the wall panel and fills it from the API (the caller does not
 // await — the profile render never blocks on the wall fetch).
-export async function renderProfileWall(profile) {
+export async function renderProfileWall(profile: { id: string | number }): Promise<void> {
   const panel = createPanel(t("wall.title"), t("wall.intro"));
   panel.classList.add("profile-wall");
-  main.append(panel);
+  mainContent().append(panel);
   const viewer = state.currentUser;
   const isOwner = Boolean(viewer && Number(viewer.id) === Number(profile.id));
   // Signed-in members get the wall composer; guests just read. The form's
@@ -67,9 +74,9 @@ export async function renderProfileWall(profile) {
     addSubmit(form, t("wall.postButton"));
     panel.append(form);
   }
-  let data;
+  let data: { wall: readonly WallPost[] };
   try {
-    data = await api("/api/users/" + encodeURIComponent(profile.id) + "/wall");
+    data = await api<{ wall: readonly WallPost[] }>("/api/users/" + encodeURIComponent(profile.id) + "/wall");
   } catch {
     panel.append(element("p", "empty-state", t("wall.loadFailed")));
     return;
@@ -101,7 +108,8 @@ export async function renderProfileWall(profile) {
     // their own posts; nothing is sent until they post).
     if (viewer && Number(post.author.id) !== Number(viewer.id)) {
       row.append(createWallReplyButton(document, post.author.username,
-        () => document.getElementById(`${profile.id}-wall-body`), WALL_MAX_CHARS));
+        // The id belongs to the wall composer's <textarea> built above.
+        () => document.getElementById(`${profile.id}-wall-body`) as HTMLTextAreaElement | null, WALL_MAX_CHARS));
     }
     // Pin control: the wall OWNER's single affordance. The dataset rides the
     // payload's pinnedAt, so a re-render refetch decides the state.
@@ -123,25 +131,25 @@ export async function renderProfileWall(profile) {
 // The registration seam: merged into submitForm/handleButtonAction's dispatch
 // maps (the same shape the auth/feed route modules export).
 export const FORM_HANDLERS = {
-  "wall-post": async (form, text) => {
-    await api("/api/users/" + encodeURIComponent(form.dataset.ownerId) + "/wall", {
+  "wall-post": async (form: HTMLFormElement, text: (name: string) => string) => {
+    await api("/api/users/" + encodeURIComponent(String(form.dataset.ownerId)) + "/wall", {
       method: "POST",
       body: { body: text("body") },
     });
-    await state.renderRoute(state.activeRoute);
+    await state.renderRoute?.(state.activeRoute);
     setMessage(t("wall.posted"));
   },
 };
 
 export const ACTIONS = {
-  "wall-pin": async (button) => {
-    await api("/api/wall/" + encodeURIComponent(button.dataset.wallPostId) + "/pin", { method: "POST" });
-    await state.renderRoute(state.activeRoute);
+  "wall-pin": async (button: HTMLElement) => {
+    await api("/api/wall/" + encodeURIComponent(String(button.dataset.wallPostId)) + "/pin", { method: "POST" });
+    await state.renderRoute?.(state.activeRoute);
     setMessage(t("wall.pinnedMsg"));
   },
-  "wall-unpin": async (button) => {
-    await api("/api/wall/" + encodeURIComponent(button.dataset.wallPostId) + "/pin", { method: "DELETE" });
-    await state.renderRoute(state.activeRoute);
+  "wall-unpin": async (button: HTMLElement) => {
+    await api("/api/wall/" + encodeURIComponent(String(button.dataset.wallPostId)) + "/pin", { method: "DELETE" });
+    await state.renderRoute?.(state.activeRoute);
     setMessage(t("wall.unpinnedMsg"));
   },
 };

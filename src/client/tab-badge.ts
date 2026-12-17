@@ -18,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @ts-nocheck -- not typed yet; listed in tests/typescript-nocheck-client.json (docs/typescript.md)
 // Unread count on the favicon (an in-house stand-in for favico.js, whose
 // upstream stopped in 2016): while the tab is hidden, the signed-in member's
 // unread notifications plus DMs are drawn as a small coral badge over the
@@ -37,14 +36,23 @@ const BADGE_TEXT = "#ffffff";
 const BASE_ICON = "/icons/icon.svg";
 
 // "" for zero or junk, "1".."9", then "9+".
-export function badgeLabel(count) {
+/** A favicon <link> that remembers its plain href while it shows a badge. */
+interface IconLink extends HTMLLinkElement {
+  plainHref?: string | null;
+}
+
+export interface TabBadge {
+  setCount(source: string, count: unknown): void;
+}
+
+export function badgeLabel(count: unknown): string {
   const value = typeof count === "number" ? count : Number.NaN;
   if (!Number.isSafeInteger(value) || value <= 0) return "";
   return value > BADGE_CAP ? BADGE_CAP + "+" : String(value);
 }
 
 // A PNG data URL of the base icon with the label, or null without canvas.
-function drawBadge(doc, label, baseImage) {
+function drawBadge(doc: Document, label: string, baseImage: HTMLImageElement | null): string | null {
   const canvas = doc.createElement("canvas");
   const context = canvas?.getContext?.("2d");
   if (!context || typeof canvas.toDataURL !== "function") return null;
@@ -64,11 +72,11 @@ function drawBadge(doc, label, baseImage) {
   return canvas.toDataURL("image/png");
 }
 
-export function createTabBadge(doc, { allowed = () => true } = {}) {
-  const counts = new Map();
-  let baseImage = null;
-  const icons = () => [...(doc.querySelectorAll?.('link[rel="icon"]') ?? [])];
-  const plainHref = (link) => {
+export function createTabBadge(doc: Document, { allowed = () => true }: { allowed?: () => boolean } = {}): TabBadge {
+  const counts = new Map<string, number>();
+  let baseImage: HTMLImageElement | null = null;
+  const icons = (): IconLink[] => [...(doc.querySelectorAll?.<HTMLLinkElement>('link[rel="icon"]') ?? [])];
+  const plainHref = (link: IconLink): string | null => {
     if (link.plainHref === undefined) link.plainHref = link.getAttribute("href");
     return link.plainHref;
   };
@@ -79,7 +87,8 @@ export function createTabBadge(doc, { allowed = () => true } = {}) {
     const badged = label ? drawBadge(doc, label, baseImage) : null;
     for (const link of icons()) {
       const plain = plainHref(link);
-      link.setAttribute("href", badged ?? plain);
+      // A link that had no href gets the string "null" back, as it always has.
+      link.setAttribute("href", String(badged ?? plain));
     }
   };
   // The plain icon, drawn under the badge once loaded (a cached static file).
@@ -91,7 +100,7 @@ export function createTabBadge(doc, { allowed = () => true } = {}) {
   };
   doc.addEventListener?.("visibilitychange", render);
   return {
-    setCount(source, count) {
+    setCount(source: string, count: unknown) {
       const value = Number(count);
       counts.set(source, Number.isSafeInteger(value) && value > 0 ? value : 0);
       render();
@@ -99,10 +108,10 @@ export function createTabBadge(doc, { allowed = () => true } = {}) {
   };
 }
 
-let pageBadge = null;
+let pageBadge: TabBadge | null = null;
 
 // The page-wide badge; `source` is "notifications" or "dms".
-export function setTabBadgeCount(source, count) {
+export function setTabBadgeCount(source: string, count: unknown): void {
   if (typeof document === "undefined") return;
   pageBadge ??= createTabBadge(document, {
     allowed: () => readTabUnread(pageStorage()),

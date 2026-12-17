@@ -46,6 +46,8 @@ function need   (node          , name        )    {
 }
 
 export const main = document.querySelector             ("#main-content");
+/** #main-content for route renderers; throws a TypeError if the shell lacks it. */
+export const mainContent = ()              => need(main, "#main-content");
 export const accountActions = document.querySelector             ("#account-actions");
 export const statusMessage = document.querySelector             ("#status-message");
 export const errorMessage = document.querySelector             ("#error-message");

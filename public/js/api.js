@@ -52,7 +52,8 @@ let csrfToken = "";
                                               
 
 // One field of a JSON answer or thrown value, without trusting its shape.
-const fieldOf = (value         , key        )          =>
+/** Reads one field of an untrusted JSON value; undefined unless it's an object. */
+export const fieldOf = (value         , key        )          =>
   typeof value === "object" && value !== null ? Reflect.get(value, key) : undefined;
 
 export const setCsrfToken = (token         )       => {

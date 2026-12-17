@@ -26,8 +26,11 @@
 // be re-exported, so the values ride as properties. app.js writes through the
 // same bag; state.js is a leaf module, so no import cycle appears.
 export interface AppRoute { name: string; [param: string]: unknown }
+export interface AppRouter {
+  navigate(path: string, options?: { replace?: boolean }): void;
+}
 export interface AppState {
-  router: unknown;
+  router: AppRouter | null;
   currentUser: { readonly [field: string]: unknown } | null;
   activeRoute: AppRoute;
   renderVersion: number;

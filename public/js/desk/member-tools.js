@@ -26,7 +26,26 @@ import { currentLocale, t, tn } from "../i18n.js";
 export const HIDE_RECENT_MAX = 50;
 export const HIDE_RECENT_DEFAULT = 5;
 
-const text = (document, tag, className, value) => {
+                           
+                             
+                    
+                   
+               
+ 
+
+                                 
+                               
+                      
+                      
+                             
+ 
+
+const text =                                        (
+  document          ,
+  tag   ,
+  className        ,
+  value        ,
+)                           => {
   const node = document.createElement(tag);
   if (className) node.className = className;
   node.textContent = value;
@@ -34,7 +53,7 @@ const text = (document, tag, className, value) => {
 };
 
 // The toggle that loads the peek into its sibling region on first open.
-export function createMemberPeekToggle(document, userId, reportId) {
+export function createMemberPeekToggle(document          , userId         , reportId         )                 {
   const wrap = document.createElement("div");
   wrap.className = "member-peek-wrap";
   const region = document.createElement("div");
@@ -51,7 +70,7 @@ export function createMemberPeekToggle(document, userId, reportId) {
   return wrap;
 }
 
-function peekItem(document, post) {
+function peekItem(document          , post          )                {
   const item = document.createElement("li");
   item.className = "member-peek-item";
   const meta = document.createElement("p");
@@ -64,7 +83,7 @@ function peekItem(document, post) {
   return item;
 }
 
-export function createMemberPeek(document, data) {
+export function createMemberPeek(document          , data                )              {
   const section = document.createElement("section");
   section.className = "member-peek";
   section.append(text(document, "h3", "member-peek-title", t("desk.peek.title", { username: data.member.username })));
@@ -83,7 +102,7 @@ export function createMemberPeek(document, data) {
 }
 
 // Hide-a-spam-run: a bounded count; the submit handler confirms before sending.
-export function createHideRecentForm(document, userId, username, reportId) {
+export function createHideRecentForm(document          , userId         , username        , reportId         )                  {
   const form = document.createElement("form");
   form.className = "hide-recent-form";
   form.dataset.form = "admin-hide-recent";
