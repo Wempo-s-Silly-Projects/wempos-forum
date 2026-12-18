@@ -670,6 +670,13 @@ img {
   font-weight: 700;
   line-height: 1.2;
   text-decoration: none;
+  /* Same offset paper shadow as the views pill (Wempo, 12-18); flat menu rows
+     turn it off below. */
+  box-shadow: 3px 4px 0 var(--paper-shadow);
+}
+
+.button:active:not(:disabled) {
+  box-shadow: 1px 2px 0 var(--paper-shadow);
 }
 
 .button:hover:not(:disabled) {
@@ -4281,10 +4288,9 @@ mark.search-hit {
 .quiet-board-ideas { margin-block: 1rem; padding: 0.75rem 1rem; border: 1px dashed var(--line); border-radius: 0.5rem; color: var(--muted); }
 .quiet-board-ideas-title { margin: 0 0 0.35rem; font-weight: 600; }
 .quiet-board-ideas ul { margin: 0; padding-inline-start: 1.2rem; }
-.move-board { display: inline-block; }
-.move-board[open] { display: block; margin-top: 0.4rem; }
-.move-board summary { cursor: pointer; font-size: 0.85rem; }
-.move-board-select { margin: 0.3rem 0.4rem 0 0; }
+.move-board-form { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0.5rem 0; }
+.move-board-go { white-space: nowrap; }
+.move-board-status { flex-basis: 100%; margin: 0; }
 .move-board-status:empty { display: none; }
 .board-stats { border-collapse: collapse; margin: 0 0 1rem; font-size: 0.9rem; }
 .board-stats caption { text-align: start; font-weight: 600; margin-bottom: 0.4rem; }
@@ -4536,6 +4542,7 @@ mark.search-hit {
 .thread-staff { grid-column: 1 / -1; padding-top: 0.5rem; border-top: 1px dashed var(--line); }
 .thread-staff-panel { display: grid; grid-template-columns: repeat(auto-fit, minmax(12.5rem, 1fr)); gap: 0.1rem 1rem; margin-top: 0.25rem; }
 .thread-staff-panel .slow-mode-form,
+.thread-staff-panel .move-board-form,
 .thread-tags-panel .tag-editor { grid-column: 1 / -1; margin: 0.25rem 0.7rem 0; }
 
 /* Navigation menus (v5.58, ORGANIZE #3): the header's Browse and Account

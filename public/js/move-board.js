@@ -21,7 +21,6 @@
 import { api, fieldOf } from "./api.js";
 import { BOARDS, boardLabel } from "./boards.js";
 import { currentLocale, t } from "./i18n.js";
-import { createIcon } from "./icons.js";
 
 // Move a post to another board (quiet boards, 12-17; api/move-board.ts).
 // Staff get a small "move to another board" disclosure on root posts: a
@@ -50,32 +49,34 @@ export function moveBoardFromLabel(label         )                {
 
 const messageOf = (error         )         => (error instanceof Error && error.message) || t("common.unknownError");
 
-export function createMoveBoardControl(document          , post             , request          = api)                            {
+// Laid out like the slow-mode form (label, select, quiet button) so it sits in
+// the staff panel as one more staff row instead of a one-off disclosure.
+export function createMoveBoardControl(document          , post             , request          = api)                         {
   const postId = Number(post.id);
   if (post.parent || !Number.isSafeInteger(postId) || postId < 1) return null;
   const current = typeof post.board === "string" && post.board ? post.board : "general";
-  const details = document.createElement("details");
-  details.className = "move-board";
-  const summary = document.createElement("summary");
-  summary.textContent = t("moveBoard.summary");
+  const form = document.createElement("form");
+  form.className = "move-board-form";
   const select = document.createElement("select");
+  select.id = `move-board-${postId}`;
   select.className = "move-board-select";
-  select.setAttribute("aria-label", t("nav.boards"));
   for (const slug of moveTargets(current)) {
     const option = document.createElement("option");
     option.value = slug;
     option.textContent = boardLabel(slug);
     select.append(option);
   }
+  const label = document.createElement("label");
+  label.setAttribute("for", select.id);
+  label.textContent = t("moveBoard.summary");
   const go = document.createElement("button");
   go.type = "button";
   go.className = "button button-quiet move-board-go";
-  const goText = document.createElement("span");
-  goText.textContent = t("boardHint.move");
-  go.append(createIcon(document, "list"), goText);
+  go.textContent = t("boardHint.move");
   const status = document.createElement("p");
   status.className = "muted move-board-status";
   status.setAttribute("role", "status");
+  form.addEventListener("submit", (event       ) => event.preventDefault());
   go.addEventListener("click", () => {
     const board = select.value;
     if (!board) return;
@@ -84,8 +85,8 @@ export function createMoveBoardControl(document          , post             , re
       .then(() => { status.textContent = t("boardHint.moved", { board: boardLabel(board) }); })
       .catch((error         ) => { status.textContent = messageOf(error); go.disabled = false; });
   });
-  details.append(summary, select, go, status);
-  return details;
+  form.append(label, select, go, status);
+  return form;
 }
 
                                                                                                       
