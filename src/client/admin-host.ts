@@ -53,6 +53,13 @@ export function otherHostUrl(routeName: string, loc = globalThis.location, doc =
   return loc.origin === admin ? forum + here : "";
 }
 
+// Paths only the Worker answers (the sign-in handoff). A click on one must
+// be a real page load: the router would treat it as a forum page and, on the
+// admin host, bounce it to the forum host, where it is a 404.
+export function isServerOnlyPath(pathname: string): boolean {
+  return pathname.startsWith("/admin-handoff/");
+}
+
 // The admin host's sign-in: a trip through the forum (api/admin-host.ts).
 export function handoffStartHref(loc = globalThis.location) {
   return "/admin-handoff/start?next=" + encodeURIComponent(loc?.pathname || "/admin");

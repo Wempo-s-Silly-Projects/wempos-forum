@@ -21,13 +21,14 @@
 // The admin panel on its own host (owner, 2026-12-17): redirects between the
 // forum and admin.<forum>, the sign-in handoff, and the client link helpers.
 import { test } from "node:test";
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import worker from "../worker.ts";
 import { makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { toDom } from "./helpers/fake-dom.ts";
 import { forgeSession, now, seedBan, seedUser } from "./helpers/seed.ts";
 import { signTicket } from "../api/admin-host.ts";
-import { deskHref, handoffStartHref, onAdminHost, otherHostUrl } from "#client/admin-host.js";
+import { deskHref, handoffStartHref, isServerOnlyPath, onAdminHost, otherHostUrl } from "#client/admin-host.js";
 
 const FORUM = "https://wempos-forum.com";
 const ADMIN = "https://admin.wempos-forum.com";
@@ -165,4 +166,15 @@ test("client: the desk link points at the admin host; routes bounce to their hos
   const none = fakeDoc({});
   assert.equal(deskHref("/admin", onForum, none), "/admin");
   assert.equal(otherHostUrl("admin", onForum, none), "");
+});
+
+test("the sign-in handoff link is a real page load, not a router navigation", () => {
+  // The router used to take /admin-handoff/start as a forum page and bounce
+  // it from the admin host to the forum host, where it was a 404.
+  assert.equal(isServerOnlyPath(new URL(handoffStartHref({ pathname: "/admin/branding" }), "https://x").pathname), true);
+  assert.equal(isServerOnlyPath("/admin-handoff/redeem"), true);
+  assert.equal(isServerOnlyPath("/admin"), false);
+  assert.equal(isServerOnlyPath("/admin-handoffs"), false);
+  const app = readFileSync(new URL("../src/client/app.ts", import.meta.url), "utf8");
+  assert.match(app, /isServerOnlyPath\(anchor\.pathname\)\) return false;/);
 });

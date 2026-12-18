@@ -18,7 +18,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-import { otherHostUrl } from "./admin-host.ts";
+import { isServerOnlyPath, otherHostUrl } from "./admin-host.ts";
 import { api, fieldOf, setCsrfToken } from "./api.ts";
 import { i18nReady, t } from "./i18n.ts";
 import { createVersionProbe, reloadIfStaleBuild } from "./build-guard.ts";
@@ -504,7 +504,7 @@ function handleInternalNavigation(event: MouseEvent) {
   if (!isPlainLeftClick(event)) return false;
   const anchor = (event.target as Element).closest("a");
   if (!anchor || anchor.origin !== location.origin || !anchor.pathname.startsWith("/") ||
-      anchor.hash || anchor.hasAttribute("download")) return false;
+      anchor.hash || anchor.hasAttribute("download") || isServerOnlyPath(anchor.pathname)) return false;
   event.preventDefault();
   state.router?.navigate(anchor.pathname + anchor.search);
   return true;
