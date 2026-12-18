@@ -1446,5 +1446,8 @@
   "emojiPicker.group.symbols": "สัญลักษณ์",
   "emojiPicker.group.flags": "ธง",
   "emojiPicker.group.pride": "ธงไพรด์",
-  "emojiPicker.group.results": "ผลลัพธ์"
+  "emojiPicker.group.results": "ผลลัพธ์",
+  "shell.moremojiCredit": "MOREmoji (CC-BY 4.0)",
+  "shell.tuxCredit": "Tux: Larry Ewing & The GIMP",
+  "emojiPicker.group.custom": "หน้าตาเพิ่มเติม"
 }

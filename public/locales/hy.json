@@ -1446,5 +1446,8 @@
   "emojiPicker.group.symbols": "նշաններ",
   "emojiPicker.group.flags": "դրոշներ",
   "emojiPicker.group.pride": "հպարտության դրոշներ",
-  "emojiPicker.group.results": "արդյունքներ"
+  "emojiPicker.group.results": "արդյունքներ",
+  "shell.moremojiCredit": "MOREmoji (CC-BY 4.0)",
+  "shell.tuxCredit": "Tux: Larry Ewing & The GIMP",
+  "emojiPicker.group.custom": "լրացուցիչ դեմքեր"
 }

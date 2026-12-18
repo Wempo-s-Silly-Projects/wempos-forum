@@ -1446,5 +1446,8 @@
   "emojiPicker.group.symbols": "प्रतीक",
   "emojiPicker.group.flags": "झंडे",
   "emojiPicker.group.pride": "प्राइड झंडे",
-  "emojiPicker.group.results": "नतीजे"
+  "emojiPicker.group.results": "नतीजे",
+  "shell.moremojiCredit": "MOREmoji (CC-BY 4.0)",
+  "shell.tuxCredit": "Tux: Larry Ewing & The GIMP",
+  "emojiPicker.group.custom": "और चेहरे"
 }

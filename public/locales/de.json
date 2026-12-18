@@ -1446,5 +1446,8 @@
   "emojiPicker.group.symbols": "Symbole",
   "emojiPicker.group.flags": "Flaggen",
   "emojiPicker.group.pride": "Pride-Flaggen",
-  "emojiPicker.group.results": "Treffer"
+  "emojiPicker.group.results": "Treffer",
+  "shell.moremojiCredit": "MOREmoji (CC-BY 4.0)",
+  "shell.tuxCredit": "Tux: Larry Ewing & The GIMP",
+  "emojiPicker.group.custom": "Extra-Smileys"
 }

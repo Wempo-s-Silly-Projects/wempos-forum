@@ -1446,5 +1446,8 @@
   "emojiPicker.group.symbols": "குறியீடுகள்",
   "emojiPicker.group.flags": "கொடிகள்",
   "emojiPicker.group.pride": "பெருமிதக் கொடிகள்",
-  "emojiPicker.group.results": "முடிவுகள்"
+  "emojiPicker.group.results": "முடிவுகள்",
+  "shell.moremojiCredit": "MOREmoji (CC-BY 4.0)",
+  "shell.tuxCredit": "Tux: Larry Ewing & The GIMP",
+  "emojiPicker.group.custom": "கூடுதல் முகங்கள்"
 }

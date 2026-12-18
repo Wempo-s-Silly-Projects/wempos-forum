@@ -1446,5 +1446,8 @@
   "emojiPicker.group.symbols": "simbole",
   "emojiPicker.group.flags": "flamuj",
   "emojiPicker.group.pride": "flamuj krenarie",
-  "emojiPicker.group.results": "rezultate"
+  "emojiPicker.group.results": "rezultate",
+  "shell.moremojiCredit": "MOREmoji (CC-BY 4.0)",
+  "shell.tuxCredit": "Tux: Larry Ewing & The GIMP",
+  "emojiPicker.group.custom": "fytyra shtesë"
 }

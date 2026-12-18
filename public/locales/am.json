@@ -1446,5 +1446,8 @@
   "emojiPicker.group.symbols": "ምልክቶች",
   "emojiPicker.group.flags": "ባንዲራዎች",
   "emojiPicker.group.pride": "የኩራት ባንዲራዎች",
-  "emojiPicker.group.results": "ውጤቶች"
+  "emojiPicker.group.results": "ውጤቶች",
+  "shell.moremojiCredit": "MOREmoji (CC-BY 4.0)",
+  "shell.tuxCredit": "Tux: Larry Ewing & The GIMP",
+  "emojiPicker.group.custom": "ተጨማሪ ፊቶች"
 }

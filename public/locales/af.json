@@ -1446,5 +1446,8 @@
   "emojiPicker.group.symbols": "simbole",
   "emojiPicker.group.flags": "vlae",
   "emojiPicker.group.pride": "trotsvlae",
-  "emojiPicker.group.results": "resultate"
+  "emojiPicker.group.results": "resultate",
+  "shell.moremojiCredit": "MOREmoji (CC-BY 4.0)",
+  "shell.tuxCredit": "Tux: Larry Ewing & The GIMP",
+  "emojiPicker.group.custom": "ekstra gesiggies"
 }

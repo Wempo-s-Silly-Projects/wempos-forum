@@ -1446,5 +1446,8 @@
   "emojiPicker.group.symbols": "simboli",
   "emojiPicker.group.flags": "zastave",
   "emojiPicker.group.pride": "zastave ponosa",
-  "emojiPicker.group.results": "rezultati"
+  "emojiPicker.group.results": "rezultati",
+  "shell.moremojiCredit": "MOREmoji (CC-BY 4.0)",
+  "shell.tuxCredit": "Tux: Larry Ewing & The GIMP",
+  "emojiPicker.group.custom": "dodatni smajlići"
 }

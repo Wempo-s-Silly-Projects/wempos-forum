@@ -37,6 +37,17 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 - The rough read-time estimate on threads (the reading progress bar stays).
 
+## [5.97.17] - 2026-12-18
+
+### Added
+
+- Extra faces: 21 of the forum's own Twemoji-style emoji (:colon_three:,
+  :wempogpt:, :wemposclaude:, :owner:, :tux: and friends) and 38 MOREmoji
+  faces (:owo:, :smug:, :uwu: ...) as ":name:" shortcodes in posts, plus 9
+  more pride flags. They have their own "extra faces" group in the emoji
+  picker. MOREmoji (CC-BY 4.0) and Tux (Larry Ewing & The GIMP) are
+  credited in the footer.
+
 ## [5.97.16] - 2026-12-18
 
 ### Changed

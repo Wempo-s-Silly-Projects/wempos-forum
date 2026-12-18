@@ -1446,5 +1446,8 @@
   "emojiPicker.group.symbols": "билгалонаш",
   "emojiPicker.group.flags": "байракхаш",
   "emojiPicker.group.pride": "дозаллин байракхаш",
-  "emojiPicker.group.results": "жамӀаш"
+  "emojiPicker.group.results": "жамӀаш",
+  "shell.moremojiCredit": "MOREmoji (CC-BY 4.0)",
+  "shell.tuxCredit": "Tux: Larry Ewing & The GIMP",
+  "emojiPicker.group.custom": "кхин а юьхьаш"
 }

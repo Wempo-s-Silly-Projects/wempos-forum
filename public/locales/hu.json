@@ -1446,5 +1446,8 @@
   "emojiPicker.group.symbols": "szimbólumok",
   "emojiPicker.group.flags": "zászlók",
   "emojiPicker.group.pride": "büszkeségzászlók",
-  "emojiPicker.group.results": "találatok"
+  "emojiPicker.group.results": "találatok",
+  "shell.moremojiCredit": "MOREmoji (CC-BY 4.0)",
+  "shell.tuxCredit": "Tux: Larry Ewing & The GIMP",
+  "emojiPicker.group.custom": "extra arcok"
 }

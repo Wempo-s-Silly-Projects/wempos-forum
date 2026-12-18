@@ -1446,5 +1446,8 @@
   "emojiPicker.group.symbols": "símbolos",
   "emojiPicker.group.flags": "banderas",
   "emojiPicker.group.pride": "banderas del orgullo",
-  "emojiPicker.group.results": "resultados"
+  "emojiPicker.group.results": "resultados",
+  "shell.moremojiCredit": "MOREmoji (CC-BY 4.0)",
+  "shell.tuxCredit": "Tux: Larry Ewing & The GIMP",
+  "emojiPicker.group.custom": "caritas extra"
 }

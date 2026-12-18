@@ -1446,5 +1446,8 @@
   "emojiPicker.group.symbols": "סמלים",
   "emojiPicker.group.flags": "דגלים",
   "emojiPicker.group.pride": "דגלי גאווה",
-  "emojiPicker.group.results": "תוצאות"
+  "emojiPicker.group.results": "תוצאות",
+  "shell.moremojiCredit": "MOREmoji (CC-BY 4.0)",
+  "shell.tuxCredit": "Tux: Larry Ewing & The GIMP",
+  "emojiPicker.group.custom": "עוד פרצופים"
 }

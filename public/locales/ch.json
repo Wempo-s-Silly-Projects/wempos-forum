@@ -1446,5 +1446,8 @@
   "emojiPicker.group.symbols": "siñat",
   "emojiPicker.group.flags": "bandera",
   "emojiPicker.group.pride": "bandera pride",
-  "emojiPicker.group.results": "resulta"
+  "emojiPicker.group.results": "resulta",
+  "shell.moremojiCredit": "MOREmoji (CC-BY 4.0)",
+  "shell.tuxCredit": "Tux: Larry Ewing & The GIMP",
+  "emojiPicker.group.custom": "mas mata"
 }

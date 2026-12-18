@@ -1446,5 +1446,8 @@
   "emojiPicker.group.symbols": "mga simbolo",
   "emojiPicker.group.flags": "mga watawat",
   "emojiPicker.group.pride": "mga pride flag",
-  "emojiPicker.group.results": "mga resulta"
+  "emojiPicker.group.results": "mga resulta",
+  "shell.moremojiCredit": "MOREmoji (CC-BY 4.0)",
+  "shell.tuxCredit": "Tux: Larry Ewing & The GIMP",
+  "emojiPicker.group.custom": "dagdag na mukha"
 }

@@ -1446,5 +1446,8 @@
   "emojiPicker.group.symbols": "simboluri",
   "emojiPicker.group.flags": "steaguri",
   "emojiPicker.group.pride": "steagurile mândriei",
-  "emojiPicker.group.results": "rezultate"
+  "emojiPicker.group.results": "rezultate",
+  "shell.moremojiCredit": "MOREmoji (CC-BY 4.0)",
+  "shell.tuxCredit": "Tux: Larry Ewing & The GIMP",
+  "emojiPicker.group.custom": "fețe în plus"
 }

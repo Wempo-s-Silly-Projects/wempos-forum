@@ -1446,5 +1446,8 @@
   "emojiPicker.group.symbols": "символи",
   "emojiPicker.group.flags": "прапори",
   "emojiPicker.group.pride": "прапори прайду",
-  "emojiPicker.group.results": "результати"
+  "emojiPicker.group.results": "результати",
+  "shell.moremojiCredit": "MOREmoji (CC-BY 4.0)",
+  "shell.tuxCredit": "Tux: Larry Ewing & The GIMP",
+  "emojiPicker.group.custom": "ще смайлики"
 }

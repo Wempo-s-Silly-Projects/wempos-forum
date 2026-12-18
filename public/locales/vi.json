@@ -1446,5 +1446,8 @@
   "emojiPicker.group.symbols": "biểu tượng",
   "emojiPicker.group.flags": "cờ",
   "emojiPicker.group.pride": "cờ tự hào",
-  "emojiPicker.group.results": "kết quả"
+  "emojiPicker.group.results": "kết quả",
+  "shell.moremojiCredit": "MOREmoji (CC-BY 4.0)",
+  "shell.tuxCredit": "Tux: Larry Ewing & The GIMP",
+  "emojiPicker.group.custom": "thêm mặt cười"
 }

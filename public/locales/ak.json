@@ -1446,5 +1446,8 @@
   "emojiPicker.group.symbols": "sɛnkyerɛnne",
   "emojiPicker.group.flags": "frankaa",
   "emojiPicker.group.pride": "pride frankaa",
-  "emojiPicker.group.results": "nea efii mu baeɛ"
+  "emojiPicker.group.results": "nea efii mu baeɛ",
+  "shell.moremojiCredit": "MOREmoji (CC-BY 4.0)",
+  "shell.tuxCredit": "Tux: Larry Ewing & The GIMP",
+  "emojiPicker.group.custom": "anim foforo"
 }

@@ -1446,5 +1446,8 @@
   "emojiPicker.group.symbols": "符號",
   "emojiPicker.group.flags": "旗幟",
   "emojiPicker.group.pride": "驕傲旗",
-  "emojiPicker.group.results": "結果"
+  "emojiPicker.group.results": "結果",
+  "shell.moremojiCredit": "MOREmoji (CC-BY 4.0)",
+  "shell.tuxCredit": "Tux: Larry Ewing & The GIMP",
+  "emojiPicker.group.custom": "更多表情"
 }

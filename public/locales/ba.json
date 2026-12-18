@@ -1446,5 +1446,8 @@
   "emojiPicker.group.symbols": "символдар",
   "emojiPicker.group.flags": "флагтар",
   "emojiPicker.group.pride": "ғорурлыҡ флагтары",
-  "emojiPicker.group.results": "һөҙөмтәләр"
+  "emojiPicker.group.results": "һөҙөмтәләр",
+  "shell.moremojiCredit": "MOREmoji (CC-BY 4.0)",
+  "shell.tuxCredit": "Tux: Larry Ewing & The GIMP",
+  "emojiPicker.group.custom": "өҫтәмә йөҙҙәр"
 }

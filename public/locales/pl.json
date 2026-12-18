@@ -1446,5 +1446,8 @@
   "emojiPicker.group.symbols": "symbole",
   "emojiPicker.group.flags": "flagi",
   "emojiPicker.group.pride": "flagi dumy",
-  "emojiPicker.group.results": "wyniki"
+  "emojiPicker.group.results": "wyniki",
+  "shell.moremojiCredit": "MOREmoji (CC-BY 4.0)",
+  "shell.tuxCredit": "Tux: Larry Ewing & The GIMP",
+  "emojiPicker.group.custom": "dodatkowe buźki"
 }

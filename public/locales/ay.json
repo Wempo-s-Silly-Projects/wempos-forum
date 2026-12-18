@@ -1446,5 +1446,8 @@
   "emojiPicker.group.symbols": "uñacht'awinaka",
   "emojiPicker.group.flags": "wiphalanaka",
   "emojiPicker.group.pride": "pride wiphalanaka",
-  "emojiPicker.group.results": "askinaka"
+  "emojiPicker.group.results": "askinaka",
+  "shell.moremojiCredit": "MOREmoji (CC-BY 4.0)",
+  "shell.tuxCredit": "Tux: Larry Ewing & The GIMP",
+  "emojiPicker.group.custom": "yaqha ajanunaka"
 }

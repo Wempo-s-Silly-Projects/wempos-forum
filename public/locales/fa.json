@@ -1446,5 +1446,8 @@
   "emojiPicker.group.symbols": "نمادها",
   "emojiPicker.group.flags": "پرچم‌ها",
   "emojiPicker.group.pride": "پرچم‌های افتخار",
-  "emojiPicker.group.results": "نتیجه‌ها"
+  "emojiPicker.group.results": "نتیجه‌ها",
+  "shell.moremojiCredit": "MOREmoji (CC-BY 4.0)",
+  "shell.tuxCredit": "Tux: Larry Ewing & The GIMP",
+  "emojiPicker.group.custom": "شکلک‌های بیشتر"
 }

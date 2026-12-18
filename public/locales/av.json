@@ -1446,5 +1446,8 @@
   "emojiPicker.group.symbols": "гӀаламатал",
   "emojiPicker.group.flags": "байрахъал",
   "emojiPicker.group.pride": "гордость байрахъал",
-  "emojiPicker.group.results": "хӀасилал"
+  "emojiPicker.group.results": "хӀасилал",
+  "shell.moremojiCredit": "MOREmoji (CC-BY 4.0)",
+  "shell.tuxCredit": "Tux: Larry Ewing & The GIMP",
+  "emojiPicker.group.custom": "цӀияб гьумер"
 }

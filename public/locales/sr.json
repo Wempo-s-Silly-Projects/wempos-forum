@@ -1446,5 +1446,8 @@
   "emojiPicker.group.symbols": "симболи",
   "emojiPicker.group.flags": "заставе",
   "emojiPicker.group.pride": "заставе поноса",
-  "emojiPicker.group.results": "резултати"
+  "emojiPicker.group.results": "резултати",
+  "shell.moremojiCredit": "MOREmoji (CC-BY 4.0)",
+  "shell.tuxCredit": "Tux: Larry Ewing & The GIMP",
+  "emojiPicker.group.custom": "додатни смајлији"
 }

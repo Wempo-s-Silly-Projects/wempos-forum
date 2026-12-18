@@ -1446,5 +1446,8 @@
   "emojiPicker.group.symbols": "သင်္ကေတများ",
   "emojiPicker.group.flags": "အလံများ",
   "emojiPicker.group.pride": "ဂုဏ်ယူမှုအလံများ",
-  "emojiPicker.group.results": "ရလဒ်များ"
+  "emojiPicker.group.results": "ရလဒ်များ",
+  "shell.moremojiCredit": "MOREmoji (CC-BY 4.0)",
+  "shell.tuxCredit": "Tux: Larry Ewing & The GIMP",
+  "emojiPicker.group.custom": "နောက်ထပ် မျက်နှာများ"
 }

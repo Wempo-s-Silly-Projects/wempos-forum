@@ -1,0 +1,7 @@
+Tux, the Linux penguin, was drawn by Larry Ewing (lewing@isc.tamu.edu)
+with The GIMP. His terms, from https://isc.tamu.edu/~lewing/linux/:
+
+  Permission to use and/or modify this image is granted provided you
+  acknowledge me lewing@isc.tamu.edu and The GIMP if someone asks.
+
+The forum's :tux: and :tux_laptop: emoji are Twemoji-style redraws of Tux.

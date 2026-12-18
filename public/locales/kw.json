@@ -1446,5 +1446,8 @@
   "emojiPicker.group.symbols": "arwoedhyow",
   "emojiPicker.group.flags": "baneryow",
   "emojiPicker.group.pride": "baneryow gooth",
-  "emojiPicker.group.results": "sewyansow"
+  "emojiPicker.group.results": "sewyansow",
+  "shell.moremojiCredit": "MOREmoji (CC-BY 4.0)",
+  "shell.tuxCredit": "Tux: Larry Ewing & The GIMP",
+  "emojiPicker.group.custom": "moy a fasow"
 }

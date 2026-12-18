@@ -1446,5 +1446,8 @@
   "emojiPicker.group.symbols": "ރަމްޒުތައް",
   "emojiPicker.group.flags": "ދިދަތައް",
   "emojiPicker.group.pride": "ޕްރައިޑް ދިދަތައް",
-  "emojiPicker.group.results": "ނަތީޖާ"
+  "emojiPicker.group.results": "ނަތީޖާ",
+  "shell.moremojiCredit": "MOREmoji (CC-BY 4.0)",
+  "shell.tuxCredit": "Tux: Larry Ewing & The GIMP",
+  "emojiPicker.group.custom": "އިތުރު މޫނު"
 }

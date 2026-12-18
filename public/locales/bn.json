@@ -1446,5 +1446,8 @@
   "emojiPicker.group.symbols": "প্রতীক",
   "emojiPicker.group.flags": "পতাকা",
   "emojiPicker.group.pride": "প্রাইড পতাকা",
-  "emojiPicker.group.results": "ফলাফল"
+  "emojiPicker.group.results": "ফলাফল",
+  "shell.moremojiCredit": "MOREmoji (CC-BY 4.0)",
+  "shell.tuxCredit": "Tux: Larry Ewing & The GIMP",
+  "emojiPicker.group.custom": "আরও মুখ"
 }

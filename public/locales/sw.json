@@ -1446,5 +1446,8 @@
   "emojiPicker.group.symbols": "alama",
   "emojiPicker.group.flags": "bendera",
   "emojiPicker.group.pride": "bendera za fahari",
-  "emojiPicker.group.results": "matokeo"
+  "emojiPicker.group.results": "matokeo",
+  "shell.moremojiCredit": "MOREmoji (CC-BY 4.0)",
+  "shell.tuxCredit": "Tux: Larry Ewing & The GIMP",
+  "emojiPicker.group.custom": "nyuso za ziada"
 }

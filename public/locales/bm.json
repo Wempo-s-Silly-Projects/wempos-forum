@@ -1446,5 +1446,8 @@
   "emojiPicker.group.symbols": "taamashiyɛnw",
   "emojiPicker.group.flags": "darapow",
   "emojiPicker.group.pride": "pride darapow",
-  "emojiPicker.group.results": "jaabiw"
+  "emojiPicker.group.results": "jaabiw",
+  "shell.moremojiCredit": "MOREmoji (CC-BY 4.0)",
+  "shell.tuxCredit": "Tux: Larry Ewing & The GIMP",
+  "emojiPicker.group.custom": "ɲɛda wɛrɛw"
 }

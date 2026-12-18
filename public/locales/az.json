@@ -1446,5 +1446,8 @@
   "emojiPicker.group.symbols": "simvollar",
   "emojiPicker.group.flags": "bayraqlar",
   "emojiPicker.group.pride": "qürur bayraqları",
-  "emojiPicker.group.results": "nəticələr"
+  "emojiPicker.group.results": "nəticələr",
+  "shell.moremojiCredit": "MOREmoji (CC-BY 4.0)",
+  "shell.tuxCredit": "Tux: Larry Ewing & The GIMP",
+  "emojiPicker.group.custom": "əlavə üzlər"
 }

@@ -1446,5 +1446,8 @@
   "emojiPicker.group.symbols": "기호",
   "emojiPicker.group.flags": "깃발",
   "emojiPicker.group.pride": "프라이드 깃발",
-  "emojiPicker.group.results": "검색 결과"
+  "emojiPicker.group.results": "검색 결과",
+  "shell.moremojiCredit": "MOREmoji (CC-BY 4.0)",
+  "shell.tuxCredit": "Tux: Larry Ewing & The GIMP",
+  "emojiPicker.group.custom": "추가 표정"
 }

@@ -1446,5 +1446,8 @@
   "emojiPicker.group.symbols": "sümbolid",
   "emojiPicker.group.flags": "lipud",
   "emojiPicker.group.pride": "uhkuslipud",
-  "emojiPicker.group.results": "tulemused"
+  "emojiPicker.group.results": "tulemused",
+  "shell.moremojiCredit": "MOREmoji (CC-BY 4.0)",
+  "shell.tuxCredit": "Tux: Larry Ewing & The GIMP",
+  "emojiPicker.group.custom": "lisanäod"
 }

@@ -29,17 +29,20 @@ import { makeFakeDocument } from "./helpers/fake-dom.mjs";
 import { EMOJI_GROUPS, EMOJI_VERSION } from "../public/js/emoji-data.js";
 import {
   GROUP_ORDER, PICMO_RECENTS_KEY, TONES, applyTone, clearAllEmojiRecents, createEmojiButton, emojiName,
-  parseGroup, prideEntries, readRecent, readTone, searchEmoji,
+  customEntries, parseGroup, prideEntries, readRecent, readTone, searchEmoji,
 } from "../public/js/emoji-picker.js";
 import { createComposerToolbar } from "../public/js/composer-toolbar.js";
-import { FLAG_NAMES } from "../public/js/twemoji-flags.js";
+import { FLAG_NAMES, FORUM_EMOJI, MOREMOJI_FACES, MOREMOJI_FLAGS } from "../public/js/twemoji-flags.js";
 
 const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const need = (value, what) => value ?? assert.fail(what);
 const q = (root, selector) => need(root.querySelector(selector), selector);
 const TONE_POINTS = /[\u{1F3FB}-\u{1F3FF}]/u;
 const groups = () => new Map(GROUP_ORDER.filter((key) => key !== "recent")
-  .map((key) => [key, key === "pride" ? prideEntries() : parseGroup(EMOJI_GROUPS[key])]));
+  .map((key) => {
+    const images = { pride: prideEntries, custom: customEntries }[key];
+    return [key, images ? images() : parseGroup(EMOJI_GROUPS[key])];
+  }));
 
 test("the list is Emoji 17.0, every group filled, no toned duplicates", () => {
   assert.equal(EMOJI_VERSION, "17.0");
@@ -67,7 +70,7 @@ test("applyTone puts one tone after the first code point, dropping a VS16 there"
     "two-person emoji need two tones, so they don't get the picker's one");
 });
 
-test("search matches every word against the slug; pride flags come from FLAG_NAMES", () => {
+test("search matches every word against the slug; pride flags and extra faces come from the shortcode sets", () => {
   const all = groups();
   assert.ok(searchEmoji(all, "red heart").some((entry) => entry.char === "❤️"));
   assert.ok(searchEmoji(all, ":grinning_face:").some((entry) => entry.char === "😀"));
@@ -76,8 +79,13 @@ test("search matches every word against the slug; pride flags come from FLAG_NAM
   assert.ok(searchEmoji(all, "trans").some((entry) => entry.char === ":trans_flag:"));
   assert.ok(searchEmoji(all, "a", 5).length <= 5);
   const pride = prideEntries();
-  assert.equal(pride.length, FLAG_NAMES.size, "new flags show up without touching the picker");
+  assert.equal(pride.length, FLAG_NAMES.size + MOREMOJI_FLAGS.size, "new flags show up without touching the picker");
   for (const entry of pride) assert.equal(entry.char, ":" + entry.slug + ":");
+  const custom = customEntries();
+  assert.equal(custom.length, FORUM_EMOJI.size + MOREMOJI_FACES.size, "our emoji + MOREmoji faces fill the extra faces group");
+  assert.equal(custom[0]?.slug, [...FORUM_EMOJI].sort()[0], "our own emoji come first");
+  assert.ok(GROUP_ORDER.includes("custom"));
+  assert.ok(searchEmoji(all, "smug").some((entry) => entry.char === ":smug:"));
 });
 
 test("the composer toolbar and both chat inputs get the 🙂 button; the old picmo loader is gone", () => {
@@ -129,6 +137,11 @@ test("open, pick: the emoji goes in at the caret, the panel closes, the list loa
   assert.equal(q(flag, "img").getAttribute("src") ?? q(flag, "img").src, "/img/twemoji-flags/trans_flag.svg");
   q(host, "div.emoji-picker-body").dispatch("click", { target: flag });
   assert.equal(field.value, "hi 😀:trans_flag:");
+  await toggle.fire("click");
+  const face = q(host, 'button[data-slug="wempogpt"]');
+  assert.equal(q(face, "img").getAttribute("src") ?? q(face, "img").src, "/img/forum-emoji/wempogpt.svg");
+  q(host, "div.emoji-picker-body").dispatch("click", { target: face });
+  assert.equal(field.value, "hi 😀:trans_flag::wempogpt:");
 });
 
 test("keyboard only: one emoji in the tab order, arrows/Home/End move it, the pick lands and focus returns", async () => {

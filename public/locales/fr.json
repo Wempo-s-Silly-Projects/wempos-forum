@@ -1446,5 +1446,8 @@
   "emojiPicker.group.symbols": "symboles",
   "emojiPicker.group.flags": "drapeaux",
   "emojiPicker.group.pride": "drapeaux des fiertés",
-  "emojiPicker.group.results": "résultats"
+  "emojiPicker.group.results": "résultats",
+  "shell.moremojiCredit": "MOREmoji (CC-BY 4.0)",
+  "shell.tuxCredit": "Tux: Larry Ewing & The GIMP",
+  "emojiPicker.group.custom": "smileys bonus"
 }

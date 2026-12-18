@@ -1446,5 +1446,8 @@
   "emojiPicker.group.symbols": "zizindikiro",
   "emojiPicker.group.flags": "mbendera",
   "emojiPicker.group.pride": "mbendera za pride",
-  "emojiPicker.group.results": "zotsatira"
+  "emojiPicker.group.results": "zotsatira",
+  "shell.moremojiCredit": "MOREmoji (CC-BY 4.0)",
+  "shell.tuxCredit": "Tux: Larry Ewing & The GIMP",
+  "emojiPicker.group.custom": "nkhope zina"
 }

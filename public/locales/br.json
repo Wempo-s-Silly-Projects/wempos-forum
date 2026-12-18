@@ -1446,5 +1446,8 @@
   "emojiPicker.group.symbols": "arouezioù",
   "emojiPicker.group.flags": "bannieloù",
   "emojiPicker.group.pride": "bannieloù lorc'h",
-  "emojiPicker.group.results": "disoc'hoù"
+  "emojiPicker.group.results": "disoc'hoù",
+  "shell.moremojiCredit": "MOREmoji (CC-BY 4.0)",
+  "shell.tuxCredit": "Tux: Larry Ewing & The GIMP",
+  "emojiPicker.group.custom": "dremmoù ouzhpenn"
 }

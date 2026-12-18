@@ -1446,5 +1446,8 @@
   "emojiPicker.group.symbols": "сімвалы",
   "emojiPicker.group.flags": "сцягі",
   "emojiPicker.group.pride": "сцягі прайду",
-  "emojiPicker.group.results": "вынікі"
+  "emojiPicker.group.results": "вынікі",
+  "shell.moremojiCredit": "MOREmoji (CC-BY 4.0)",
+  "shell.tuxCredit": "Tux: Larry Ewing & The GIMP",
+  "emojiPicker.group.custom": "дадатковыя смайлікі"
 }

@@ -1446,5 +1446,8 @@
   "emojiPicker.group.symbols": "асимволқәа",
   "emojiPicker.group.flags": "абираҟқәа",
   "emojiPicker.group.pride": "аҧштәы абираҟқәа",
-  "emojiPicker.group.results": "алҵшәақәа"
+  "emojiPicker.group.results": "алҵшәақәа",
+  "shell.moremojiCredit": "MOREmoji (CC-BY 4.0)",
+  "shell.tuxCredit": "Tux: Larry Ewing & The GIMP",
+  "emojiPicker.group.custom": "ахаҿы ҿыцқәа"
 }

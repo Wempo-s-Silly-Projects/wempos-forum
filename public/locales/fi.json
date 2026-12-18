@@ -1446,5 +1446,8 @@
   "emojiPicker.group.symbols": "symbolit",
   "emojiPicker.group.flags": "liput",
   "emojiPicker.group.pride": "pride-liput",
-  "emojiPicker.group.results": "tulokset"
+  "emojiPicker.group.results": "tulokset",
+  "shell.moremojiCredit": "MOREmoji (CC-BY 4.0)",
+  "shell.tuxCredit": "Tux: Larry Ewing & The GIMP",
+  "emojiPicker.group.custom": "lisähymiöt"
 }

@@ -1446,5 +1446,8 @@
   "emojiPicker.group.symbols": "simboloj",
   "emojiPicker.group.flags": "flagoj",
   "emojiPicker.group.pride": "fierflagoj",
-  "emojiPicker.group.results": "rezultoj"
+  "emojiPicker.group.results": "rezultoj",
+  "shell.moremojiCredit": "MOREmoji (CC-BY 4.0)",
+  "shell.tuxCredit": "Tux: Larry Ewing & The GIMP",
+  "emojiPicker.group.custom": "pliaj vizaĝoj"
 }

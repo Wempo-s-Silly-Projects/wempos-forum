@@ -1446,5 +1446,8 @@
   "emojiPicker.group.symbols": "علامات",
   "emojiPicker.group.flags": "جھنڈے",
   "emojiPicker.group.pride": "پرائیڈ جھنڈے",
-  "emojiPicker.group.results": "نتائج"
+  "emojiPicker.group.results": "نتائج",
+  "shell.moremojiCredit": "MOREmoji (CC-BY 4.0)",
+  "shell.tuxCredit": "Tux: Larry Ewing & The GIMP",
+  "emojiPicker.group.custom": "مزید چہرے"
 }

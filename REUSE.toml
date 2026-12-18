@@ -628,3 +628,28 @@ path = "scripts/forum-font/unicode-coverage.json"
 precedence = "override"
 SPDX-FileCopyrightText = "2026 Unicode, Inc."
 SPDX-License-Identifier = "Unicode-3.0"
+
+# Our own Twemoji-style emoji (public/img/forum-emoji), CC-BY 4.0 like the
+# Twemoji art they sit next to. :tux: and :tux_laptop: restyle Larry Ewing's
+# Tux, under his own terms (LICENSES/LicenseRef-Tux.txt).
+[[annotations]]
+path = "public/img/forum-emoji/*.svg"
+precedence = "override"
+SPDX-FileCopyrightText = "2026 ItsWempo"
+SPDX-License-Identifier = "CC-BY-4.0"
+
+[[annotations]]
+path = ["public/img/forum-emoji/tux.svg", "public/img/forum-emoji/tux_laptop.svg"]
+precedence = "override"
+SPDX-FileCopyrightText = ["1996 Larry Ewing (Tux, made with The GIMP)", "2026 ItsWempo"]
+SPDX-License-Identifier = "LicenseRef-Tux"
+
+# MOREmoji faces and extra pride flags (https://moremoji.allezsoyez.com/),
+# Twemoji-style art by alleZSoyez built on Twemoji, CC-BY 4.0. Served as
+# :shortcode: pictures, kept byte-for-byte except that the flags gained a
+# viewBox (taken from their own width and height) so they scale.
+[[annotations]]
+path = "public/img/moremoji/*.svg"
+precedence = "override"
+SPDX-FileCopyrightText = ["alleZSoyez", "Twitter, Inc and other contributors"]
+SPDX-License-Identifier = "CC-BY-4.0"

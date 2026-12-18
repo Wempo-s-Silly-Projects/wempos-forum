@@ -1446,5 +1446,8 @@
   "emojiPicker.group.symbols": "σύμβολα",
   "emojiPicker.group.flags": "σημαίες",
   "emojiPicker.group.pride": "σημαίες περηφάνιας",
-  "emojiPicker.group.results": "αποτελέσματα"
+  "emojiPicker.group.results": "αποτελέσματα",
+  "shell.moremojiCredit": "MOREmoji (CC-BY 4.0)",
+  "shell.tuxCredit": "Tux: Larry Ewing & The GIMP",
+  "emojiPicker.group.custom": "έξτρα φατσούλες"
 }

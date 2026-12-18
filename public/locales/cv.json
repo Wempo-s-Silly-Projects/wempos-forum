@@ -1446,5 +1446,8 @@
   "emojiPicker.group.symbols": "паллӑсем",
   "emojiPicker.group.flags": "ялавсем",
   "emojiPicker.group.pride": "мухтав ялавӗсем",
-  "emojiPicker.group.results": "кӑтартусем"
+  "emojiPicker.group.results": "кӑтартусем",
+  "shell.moremojiCredit": "MOREmoji (CC-BY 4.0)",
+  "shell.tuxCredit": "Tux: Larry Ewing & The GIMP",
+  "emojiPicker.group.custom": "хушма сӑнсем"
 }

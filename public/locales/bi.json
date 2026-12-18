@@ -1446,5 +1446,8 @@
   "emojiPicker.group.symbols": "ol saen",
   "emojiPicker.group.flags": "ol flag",
   "emojiPicker.group.pride": "ol flag blong praed",
-  "emojiPicker.group.results": "ol risal"
+  "emojiPicker.group.results": "ol risal",
+  "shell.moremojiCredit": "MOREmoji (CC-BY 4.0)",
+  "shell.tuxCredit": "Tux: Larry Ewing & The GIMP",
+  "emojiPicker.group.custom": "sam narafala fes"
 }

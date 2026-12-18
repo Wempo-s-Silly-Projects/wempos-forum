@@ -1446,5 +1446,8 @@
   "emojiPicker.group.symbols": "simbol",
   "emojiPicker.group.flags": "bendera",
   "emojiPicker.group.pride": "bendera pride",
-  "emojiPicker.group.results": "hasil"
+  "emojiPicker.group.results": "hasil",
+  "shell.moremojiCredit": "MOREmoji (CC-BY 4.0)",
+  "shell.tuxCredit": "Tux: Larry Ewing & The GIMP",
+  "emojiPicker.group.custom": "wajah tambahan"
 }

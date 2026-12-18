@@ -1446,5 +1446,8 @@
   "emojiPicker.group.symbols": "symboly",
   "emojiPicker.group.flags": "vlajky",
   "emojiPicker.group.pride": "duhové vlajky",
-  "emojiPicker.group.results": "výsledky"
+  "emojiPicker.group.results": "výsledky",
+  "shell.moremojiCredit": "MOREmoji (CC-BY 4.0)",
+  "shell.tuxCredit": "Tux: Larry Ewing & The GIMP",
+  "emojiPicker.group.custom": "další smajlíci"
 }

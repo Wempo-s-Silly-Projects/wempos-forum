@@ -1446,5 +1446,8 @@
   "emojiPicker.group.symbols": "astooti",
   "emojiPicker.group.flags": "alaamooma",
   "emojiPicker.group.pride": "pride alaamooma",
-  "emojiPicker.group.results": "geytim"
+  "emojiPicker.group.results": "geytim",
+  "shell.moremojiCredit": "MOREmoji (CC-BY 4.0)",
+  "shell.tuxCredit": "Tux: Larry Ewing & The GIMP",
+  "emojiPicker.group.custom": "qunxa wajjih kee"
 }

@@ -1446,5 +1446,8 @@
   "emojiPicker.group.symbols": "رموز",
   "emojiPicker.group.flags": "أعلام",
   "emojiPicker.group.pride": "أعلام الفخر",
-  "emojiPicker.group.results": "النتائج"
+  "emojiPicker.group.results": "النتائج",
+  "shell.moremojiCredit": "MOREmoji (CC-BY 4.0)",
+  "shell.tuxCredit": "Tux: Larry Ewing & The GIMP",
+  "emojiPicker.group.custom": "وجوه إضافية"
 }

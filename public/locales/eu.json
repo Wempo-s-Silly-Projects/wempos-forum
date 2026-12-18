@@ -1446,5 +1446,8 @@
   "emojiPicker.group.symbols": "ikurrak",
   "emojiPicker.group.flags": "banderak",
   "emojiPicker.group.pride": "harrotasun-banderak",
-  "emojiPicker.group.results": "emaitzak"
+  "emojiPicker.group.results": "emaitzak",
+  "shell.moremojiCredit": "MOREmoji (CC-BY 4.0)",
+  "shell.tuxCredit": "Tux: Larry Ewing & The GIMP",
+  "emojiPicker.group.custom": "aurpegi gehiago"
 }

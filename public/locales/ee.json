@@ -1446,5 +1446,8 @@
   "emojiPicker.group.symbols": "dzesiwo",
   "emojiPicker.group.flags": "aflagawo",
   "emojiPicker.group.pride": "pride aflagawo",
-  "emojiPicker.group.results": "emetsonuwo"
+  "emojiPicker.group.results": "emetsonuwo",
+  "shell.moremojiCredit": "MOREmoji (CC-BY 4.0)",
+  "shell.tuxCredit": "Tux: Larry Ewing & The GIMP",
+  "emojiPicker.group.custom": "ŋkume bubuwo"
 }
