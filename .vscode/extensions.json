@@ -1,0 +1,10 @@
+{
+  // Extensions recommended for this workspace. Adapted from Discourse's
+  // .vscode/extensions.json (https://github.com/discourse/discourse,
+  // GPL-2.0-or-later); the forum has no Ruby, Ember or TypeScript.
+  "recommendations": [
+    "dbaeumer.vscode-eslint",
+    "stylelint.vscode-stylelint",
+    "EditorConfig.EditorConfig"
+  ]
+}

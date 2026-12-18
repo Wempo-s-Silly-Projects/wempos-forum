@@ -1,0 +1,35 @@
+# Copyright 2026 ItsWempo
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 ItsWempo
+#
+# SKELETON. Not runnable yet: the forum still runs only as a Worker. This
+# file records the target shape from docs/off-cloudflare.md so any host can
+# rebuild it. Images and the Postgres driver land in 2027.
+services:
+  caddy:
+    image: caddy:2
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on: [forum]
+  forum:
+    image: ghcr.io/wempo-s-silly-projects/wempos-forum:TODO
+    env_file: .env # secrets live here, never in git
+    depends_on: [postgres, garage]
+  accounts:
+    image: ghcr.io/wempo-s-silly-projects/wempo-accounts:TODO
+    env_file: .env
+    depends_on: [postgres]
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/pg_password
+    volumes: [pg-data:/var/lib/postgresql]
+  garage:
+    image: dxflrs/garage:TODO
+    volumes: [garage-data:/var/lib/garage]
+volumes:
+  caddy-data:
+  pg-data:
+  garage-data:

@@ -20,60 +20,102 @@
 
 // Thread page declutter (v5.55, ORGANIZE #1; map in docs/ia-map.md): the root
 // card keeps Like, Dislike, Share and one "More" button; every other control
-// moves, unchanged, into More's groups (Reading, Following, Sharing, This
+// moves, unchanged, into More's groups (Following, Sharing, This
 // post) and a nested Staff menu. Controls keep their data-action, so the
 // page's one click handler still reaches them. Page view only: nothing is
 // stored or fetched here. Menus are disclosure buttons (aria-expanded +
 // aria-controls); Escape closes the innermost open one and returns focus.
 import { t } from "./i18n.js";
+import { createIcon, vendorIcon } from "./icons.js";
 
 export const PRIMARY_ACTION_LIMIT = 4;
-export const MORE_GROUPS = Object.freeze(["reading", "following", "sharing", "post"]);
+export const MORE_GROUPS = Object.freeze(["following", "sharing", "post"]         );
+                                            
+                                                                 
+
+                             
+               
+             
+                
+                   
+ 
+
+                          
+                     
+                            
+                             
+ 
+
+                                  
+                                       
+                                         
+                                      
+                                                              
+                                          
+                                         
+ 
+
+                               
+                 
+                 
+                         
+                        
+                        
+                        
+ 
 
 const GROUP_LABEL_KEYS = Object.freeze({
-  reading: "threadActions.reading",
   following: "threadActions.following",
   sharing: "threadActions.sharing",
   post: "threadActions.thisPost",
 });
 const CHIP_CLASSES = Object.freeze(["view-count", "reply-count"]);
-const READING_CLASSES = Object.freeze(["read-aloud", "reveal-spoilers", "save-thread-text", "keep-awake"]);
 const FOLLOWING_CLASSES = Object.freeze(["subscribe-toggle", "thread-mute-toggle", "bookmark-toggle"]);
-const STAFF_ACTIONS = Object.freeze(new Set([
-  "thread-pin", "thread-unpin", "thread-lock", "thread-unlock", "staff-pick", "staff-unpick", "suggestion-status",
+const STAFF_ACTIONS                      = Object.freeze(new Set([
+  "thread-pin", "thread-unpin", "thread-lock", "thread-unlock", "suggestion-status",
+  "banner-set", "banner-clear", "thread-unlist", "thread-relist", "post-notice-edit",
 ]));
 
 // Paired toggles: after Pin the same slot reads Unpin (L5 focus follows it).
-const PAIRED_ACTIONS = Object.freeze({
+const PAIRED_ACTIONS                                   = Object.freeze({
   "thread-pin": "thread-unpin", "thread-unpin": "thread-pin",
   "thread-lock": "thread-unlock", "thread-unlock": "thread-lock",
-  "staff-pick": "staff-unpick", "staff-unpick": "staff-pick",
+  "banner-set": "banner-clear", "banner-clear": "banner-set",
+  "thread-unlist": "thread-relist", "thread-relist": "thread-unlist",
 });
 const LINK_BASE = "https://wempos-forum.invalid";
 
-const hasClass = (node, names) => String(node.className ?? "").split(/\s+/).some((name) => names.includes(name));
+// Worded controls that come without an icon get one, so every entry in
+// More reads the same way: [class, kit, icon name].
+const ADDED_ICONS = Object.freeze([
+  ["thread-mute-toggle", vendorIcon, "bell-off"],
+  ["quote-card-action", vendorIcon, "message-square-quote"],
+]         );
+
+const hasClass = (node         , names                   )          => String(node.className ?? "").split(/\s+/).some((name) => names.includes(name));
 
 // "chip" | "primary" | a MORE_GROUPS name | "staff"
-function slotOf(node) {
+function slotOf(node             )       {
   if (hasClass(node, CHIP_CLASSES)) return "chip";
   const action = node.dataset?.action;
   if (action === "reaction") return "primary";
-  if (STAFF_ACTIONS.has(action)) return "staff";
-  if (hasClass(node, READING_CLASSES)) return "reading";
+  if (action !== undefined && STAFF_ACTIONS.has(action)) return "staff";
   if (hasClass(node, FOLLOWING_CLASSES)) return "following";
   if (hasClass(node, ["copy-link-wrap"]) || node.tagName === "A") return "sharing";
   return "post";
 }
 
-const actionRowOf = (card) => Array.from(card?.children ?? []).find((node) => hasClass(node, ["post-actions"])) ?? null;
+const childrenOf = (parent                               )                => Array.from(parent?.children ?? [])                 ;
 
-function setOpen(toggle, panel, open) {
+const actionRowOf = (card                               )                     => childrenOf(card).find((node) => hasClass(node, ["post-actions"])) ?? null;
+
+function setOpen(toggle         , panel             , open         )       {
   toggle.setAttribute("aria-expanded", String(open));
   panel.hidden = !open;
 }
 
 // A disclosure: a real button that shows/hides the panel it controls.
-export function createDisclosure(document, { kind, id, label, content = [] }) {
+export function createDisclosure(document          , { kind, id, label, content = [] }                   )                 {
   const wrap = document.createElement("div");
   wrap.className = `thread-${kind}`;
   const toggle = document.createElement("button");
@@ -98,31 +140,44 @@ export function createDisclosure(document, { kind, id, label, content = [] }) {
   return wrap;
 }
 
-function createGroup(document, postId, name, items) {
+function addIcon(document          , node             )       {
+  const button = node.tagName === "BUTTON" ? node : node.querySelector?.("button");
+  const match = ADDED_ICONS.find(([name]) => hasClass(node, [name]) || (button && hasClass(button, [name])));
+  if (!button || !match || button.querySelector?.("svg, .vicon")) return;
+  withIcon(document, button, match[1](document, match[2]));
+}
+
+// Icon first, then the button's own words as a real text node.
+function withIcon(document          , button         , icon      )       {
+  button.replaceChildren(icon, document.createTextNode(button.textContent ?? ""));
+}
+
+function createGroup(document          , postId                             , name           , items               )                 {
+  for (const item of items) addIcon(document, item);
   const group = document.createElement("div");
   group.className = "thread-more-group";
   group.dataset.group = name;
   group.setAttribute("role", "group");
   const heading = document.createElement("span");
   heading.className = "thread-more-group-label";
-  heading.id = `thread-more-${postId}-${name}`;
+  heading.id = `thread-more-${String(postId)}-${name}`;
   heading.textContent = t(GROUP_LABEL_KEYS[name]);
   group.setAttribute("aria-labelledby", heading.id);
   group.append(heading, ...items);
   return group;
 }
 
-// Tags and the TL;DR join the card's header area, just above the action row.
-export function placeInThreadHeader(card, node) {
+// Tags join the card's header area, just above the action row.
+export function placeInThreadHeader(card         , node                         )       {
   if (!node) return;
   const row = actionRowOf(card);
   if (row) card.insertBefore(node, row);
   else card.append(node);
 }
 
-const linkPath = (node) => {
+const linkPath = (node             )         => {
   try {
-    return new URL(node.getAttribute?.("href") || node.href || "", LINK_BASE).pathname;
+    return new URL(node.getAttribute?.("href") || String(Reflect.get(node, "href") ?? ""), LINK_BASE).pathname;
   } catch {
     return "";
   }
@@ -132,7 +187,7 @@ const linkPath = (node) => {
 // card's Copy link goes when Share's own menu already offers one (the
 // capability stays, in Share); the Open post link goes when it points at the
 // page it sits on. Elsewhere (feed cards) both stay.
-function isDuplicateEntry(node, { share, shareHasCopyLink, currentPath }) {
+function isDuplicateEntry(node             , { share, shareHasCopyLink, currentPath }                )          {
   if (hasClass(node, ["copy-link-wrap"])) return Boolean(share) && shareHasCopyLink === true;
   return node.tagName === "A" && Boolean(currentPath) && linkPath(node) === currentPath;
 }
@@ -143,28 +198,32 @@ function isDuplicateEntry(node, { share, shareHasCopyLink, currentPath }) {
 // `tagEditor` (author/staff) sits collapsed under This post; `staffForms`
 // (staff only, e.g. slow mode) join the Staff menu; `currentPath` and
 // `shareHasCopyLink` drop the duplicate entries (isDuplicateEntry).
-export function organizeThreadActions(document, card, {
+export function organizeThreadActions(document          , card         , {
   postId, share = null, tagEditor = null, staffForms = [], currentPath = null, shareHasCopyLink = false,
-} = {}) {
+}                  = {})       {
   const row = actionRowOf(card);
   if (!row) return;
-  const slots = { chip: [], primary: [], staff: [], reading: [], following: [], sharing: [], post: [] };
-  for (const node of Array.from(row.children)) {
+  const slots                              = { chip: [], primary: [], staff: [], reading: [], following: [], sharing: [], post: [] };
+  for (const node of childrenOf(row)) {
     if (!isDuplicateEntry(node, { share, shareHasCopyLink, currentPath })) slots[slotOf(node)].push(node);
   }
   if (tagEditor) {
-    slots.post.push(createDisclosure(document, {
+    const tags = createDisclosure(document, {
       kind: "tags", id: `thread-tags-${postId}`, label: t("threadActions.editTags"), content: [tagEditor],
-    }));
+    });
+    withIcon(document, tags.firstChild           , createIcon(document, "tag"));
+    slots.post.push(tags);
   }
-  const staffItems = [...slots.staff, ...staffForms.filter(Boolean)];
-  const groups = MORE_GROUPS
+  const staffItems                = [...slots.staff, ...staffForms.filter((form)                      => form != null)];
+  const groups                = MORE_GROUPS
     .filter((name) => slots[name].length)
     .map((name) => createGroup(document, postId, name, slots[name]));
   if (staffItems.length) {
-    groups.push(createDisclosure(document, {
+    const staff = createDisclosure(document, {
       kind: "staff", id: `thread-staff-${postId}`, label: t("threadActions.staff"), content: staffItems,
-    }));
+    });
+    withIcon(document, staff.firstChild           , createIcon(document, "shield"));
+    groups.push(staff);
   }
   const primary = [...slots.primary, ...(share ? [share] : [])];
   const more = groups.length
@@ -182,37 +241,43 @@ export function organizeThreadActions(document, card, {
 // same control, its paired toggle (Pin -> Unpin), or else the More button.
 // A control outside More, or an action that did not re-render (a dialog
 // opened), is left alone. Page view only: nothing stored or fetched.
-export function captureMoreFocus(control) {
+export function captureMoreFocus(control                            )                      {
   const panel = control?.closest?.(".thread-more-panel");
-  if (!panel?.id) return null;
+  if (!control || !panel?.id) return null;
   return {
     panel,
     moreId: panel.id,
     staffId: control.closest(".thread-staff-panel")?.id ?? null,
-    action: control.dataset?.action ?? null,
-    postId: control.dataset?.postId ?? null,
-    status: control.dataset?.status ?? null,
+    action: datasetOf(control)?.action ?? null,
+    postId: datasetOf(control)?.postId ?? null,
+    status: datasetOf(control)?.status ?? null,
   };
 }
 
-const toggleFor = (panel) => Array.from(panel.parentNode?.children ?? [])
+const datasetOf = (node         )                           => {
+  const dataset          = Reflect.get(node, "dataset");
+  return dataset && typeof dataset === "object" ? dataset                 : undefined;
+};
+
+const toggleFor = (panel         )                     => childrenOf(panel.parentNode)
   .find((node) => node.tagName === "BUTTON" && node.getAttribute("aria-controls") === panel.id) ?? null;
 
-function reopen(panel) {
+function reopen(panel             )                     {
   const toggle = toggleFor(panel);
   if (toggle) setOpen(toggle, panel, true);
   return toggle;
 }
 
-function findControl(panel, snapshot) {
+function findControl(panel         , snapshot              )                           {
   const buttons = Array.from(panel.querySelectorAll("button"))
     .filter((node) => (node.dataset?.postId ?? null) === snapshot.postId);
-  const same = (action) => buttons.find((node) => node.dataset?.action === action
+  const same = (action        )                                => buttons.find((node) => node.dataset?.action === action
     && (node.dataset?.status ?? null) === snapshot.status);
-  return (snapshot.action && same(snapshot.action)) || (PAIRED_ACTIONS[snapshot.action] && same(PAIRED_ACTIONS[snapshot.action])) || null;
+  const paired = snapshot.action === null ? undefined : PAIRED_ACTIONS[snapshot.action];
+  return (snapshot.action && same(snapshot.action)) || (paired && same(paired)) || null;
 }
 
-export function restoreMoreFocus(doc, snapshot) {
+export function restoreMoreFocus(doc                             , snapshot                     )       {
   if (!snapshot) return;
   const panel = doc?.getElementById?.(snapshot.moreId);
   // Same panel: the page did not re-render, so focus never left.

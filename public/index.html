@@ -16,22 +16,257 @@
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7efdc">
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#131b27">
     <meta name="description" content="A friendly forum for the Polytoria community and friends. Post topics, chat with members and meet new people.">
-    <title>Wempo's Forum: Have fun and meet new people!</title>
+    <title>Wempo's Forum: have fun and meet new people!</title>
+    <!-- Vendored libraries come from jsDelivr at pinned versions (owner
+         decision 2026-12-13). This import map points every /js/vendor/
+         module at its pinned copy and lists each file's SRI hash; it is
+         generated from public/js/vendor-cdn.js by
+         scripts/vendor-importmap.ts and admitted by its own CSP hash. It must
+         stay ahead of every module script and modulepreload below. -->
+    <script type="importmap">
+    {
+      "imports": {
+        "/js/vendor/ansi_up.js": "https://cdn.jsdelivr.net/npm/ansi_up@6.0.6/ansi_up.js",
+        "/js/vendor/auto-animate.js": "https://cdn.jsdelivr.net/npm/@formkit/auto-animate@0.11.0/index.mjs",
+        "/js/vendor/bidi.js": "https://cdn.jsdelivr.net/npm/bidi-js@1.1.0/dist/bidi.mjs",
+        "/js/vendor/browser-image-compression.mjs": "https://cdn.jsdelivr.net/npm/browser-image-compression@2.0.2/dist/browser-image-compression.mjs",
+        "/js/vendor/canvas-txt.js": "https://cdn.jsdelivr.net/npm/canvas-txt@5.0.2/dist/index.js",
+        "/js/vendor/client-zip.js": "https://cdn.jsdelivr.net/npm/client-zip@2.6.0/index.js",
+        "/js/vendor/colord-a11y.mjs": "https://cdn.jsdelivr.net/npm/colord@2.14.1/plugins/a11y.mjs",
+        "/js/vendor/colord.mjs": "https://cdn.jsdelivr.net/npm/colord@2.14.1/index.mjs",
+        "/js/vendor/coloris.min.js": "https://cdn.jsdelivr.net/npm/@melloware/coloris@0.26.0/dist/esm/coloris.min.js",
+        "/js/vendor/confetti.browser.js": "https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.4/dist/confetti.browser.js",
+        "/js/vendor/countUp.js": "https://cdn.jsdelivr.net/npm/countup.js@2.10.1/dist/countUp.js",
+        "/js/vendor/cropper.esm.js": "https://cdn.jsdelivr.net/npm/cropperjs@2.3.1/dist/cropper.esm.js",
+        "/js/vendor/cursor-effects.browser.js": "https://cdn.jsdelivr.net/npm/cursor-effects@1.0.18/dist/browser.js",
+        "/js/vendor/driver.js.iife.js": "https://cdn.jsdelivr.net/npm/driver.js@1.14.0/dist/driver.js.iife.js",
+        "/js/vendor/exifr/lite.esm.mjs": "https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/lite.esm.mjs",
+        "/js/vendor/floating-ui.core.umd.min.js": "https://cdn.jsdelivr.net/npm/@floating-ui/core@1.8.0/dist/floating-ui.core.umd.min.js",
+        "/js/vendor/floating-ui.dom.umd.min.js": "https://cdn.jsdelivr.net/npm/@floating-ui/dom@1.8.0/dist/floating-ui.dom.umd.min.js",
+        "/js/vendor/franc-min/data.js": "https://cdn.jsdelivr.net/npm/franc-min@6.2.0/data.js",
+        "/js/vendor/franc-min/expressions.js": "https://cdn.jsdelivr.net/npm/franc-min@6.2.0/expressions.js",
+        "/js/vendor/fuzzysort.min.js": "https://cdn.jsdelivr.net/npm/fuzzysort@4.0.2/fuzzysort.min.js",
+        "/js/vendor/headroom.js": "https://cdn.jsdelivr.net/npm/headroom.js@0.12.0/dist/headroom.js",
+        "/js/vendor/hls.light.min.mjs": "https://cdn.jsdelivr.net/npm/hls.js@1.7.5/dist/hls.light.min.mjs",
+        "/js/vendor/idb-keyval.js": "https://cdn.jsdelivr.net/npm/idb-keyval@6.3.0/dist/index.js",
+        "/js/vendor/is-animated/index.mjs": "https://cdn.jsdelivr.net/npm/is-animated@3.0.22/src/index.mjs",
+        "/js/vendor/is-animated/utils/avif.mjs": "https://cdn.jsdelivr.net/npm/is-animated@3.0.22/src/utils/avif.mjs",
+        "/js/vendor/is-animated/utils/gif.mjs": "https://cdn.jsdelivr.net/npm/is-animated@3.0.22/src/utils/gif.mjs",
+        "/js/vendor/is-animated/utils/png.mjs": "https://cdn.jsdelivr.net/npm/is-animated@3.0.22/src/utils/png.mjs",
+        "/js/vendor/is-animated/utils/webp.mjs": "https://cdn.jsdelivr.net/npm/is-animated@3.0.22/src/utils/webp.mjs",
+        "/js/vendor/json-formatter.umd.js": "https://cdn.jsdelivr.net/npm/json-formatter-js@2.5.23/dist/json-formatter.umd.js",
+        "/js/vendor/katex/katex.min.js": "https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js",
+        "/js/vendor/lottie_light.min.js": "https://cdn.jsdelivr.net/npm/lottie-web@5.13.0/build/player/lottie_light.min.js",
+        "/js/vendor/matter.min.js": "https://cdn.jsdelivr.net/npm/matter-js@0.20.0/build/matter.min.js",
+        "/js/vendor/mermaid.min.js": "https://cdn.jsdelivr.net/npm/mermaid@13.0.0/dist/mermaid.min.js",
+        "/js/vendor/minidenticons.js": "https://cdn.jsdelivr.net/npm/minidenticons@4.2.1/minidenticons.js",
+        "/js/vendor/minisearch.js": "https://cdn.jsdelivr.net/npm/minisearch@7.2.0/dist/es/index.js",
+        "/js/vendor/model-viewer.min.js": "https://cdn.jsdelivr.net/npm/@google/model-viewer@4.4.0/dist/model-viewer.min.js",
+        "/js/vendor/nanoevents.js": "https://cdn.jsdelivr.net/npm/nanoevents@10.0.0/index.js",
+        "/js/vendor/node-vibrant/browser.js": "https://cdn.jsdelivr.net/npm/node-vibrant@4.0.4/dist/esm/browser.js",
+        "/js/vendor/node-vibrant/configs/browser.js": "https://cdn.jsdelivr.net/npm/node-vibrant@4.0.4/dist/esm/configs/browser.js",
+        "/js/vendor/node-vibrant/configs/config.js": "https://cdn.jsdelivr.net/npm/node-vibrant@4.0.4/dist/esm/configs/config.js",
+        "/js/vendor/node-vibrant/pipeline/index.js": "https://cdn.jsdelivr.net/npm/node-vibrant@4.0.4/dist/esm/pipeline/index.js",
+        "/js/vendor/nprogress.js": "https://cdn.jsdelivr.net/npm/nprogress@0.2.0/nprogress.js",
+        "/js/vendor/plyr.min.mjs": "https://cdn.jsdelivr.net/npm/plyr@3.8.5/dist/plyr.min.mjs",
+        "/js/vendor/prism-command-line.min.js": "https://cdn.jsdelivr.net/npm/prismjs@1.30.0/plugins/command-line/prism-command-line.min.js",
+        "/js/vendor/punycode/punycode.es6.js": "https://cdn.jsdelivr.net/npm/punycode@2.3.1/punycode.es6.js",
+        "/js/vendor/purify.min.js": "https://cdn.jsdelivr.net/npm/dompurify@3.5.1/dist/purify.min.js",
+        "/js/vendor/qrcode-generator/qrcode.mjs": "https://cdn.jsdelivr.net/npm/qrcode-generator@2.0.4/dist/qrcode.mjs",
+        "/js/vendor/screenfull.js": "https://cdn.jsdelivr.net/npm/screenfull@6.0.2/index.js",
+        "/js/vendor/signature_pad.umd.min.js": "https://cdn.jsdelivr.net/npm/signature_pad@5.1.9/dist/signature_pad.umd.min.js",
+        "/js/vendor/simplewebauthn-browser/helpers/base64URLStringToBuffer.js": "https://cdn.jsdelivr.net/npm/@simplewebauthn/browser@14.2.0/esm/helpers/base64URLStringToBuffer.js",
+        "/js/vendor/simplewebauthn-browser/helpers/browserSupportsPasskeys.js": "https://cdn.jsdelivr.net/npm/@simplewebauthn/browser@14.2.0/esm/helpers/browserSupportsPasskeys.js",
+        "/js/vendor/simplewebauthn-browser/helpers/browserSupportsWebAuthn.js": "https://cdn.jsdelivr.net/npm/@simplewebauthn/browser@14.2.0/esm/helpers/browserSupportsWebAuthn.js",
+        "/js/vendor/simplewebauthn-browser/helpers/browserSupportsWebAuthnAutofill.js": "https://cdn.jsdelivr.net/npm/@simplewebauthn/browser@14.2.0/esm/helpers/browserSupportsWebAuthnAutofill.js",
+        "/js/vendor/simplewebauthn-browser/helpers/bufferToBase64URLString.js": "https://cdn.jsdelivr.net/npm/@simplewebauthn/browser@14.2.0/esm/helpers/bufferToBase64URLString.js",
+        "/js/vendor/simplewebauthn-browser/helpers/getBrowserCapabilities.js": "https://cdn.jsdelivr.net/npm/@simplewebauthn/browser@14.2.0/esm/helpers/getBrowserCapabilities.js",
+        "/js/vendor/simplewebauthn-browser/helpers/identifyAuthenticationError.js": "https://cdn.jsdelivr.net/npm/@simplewebauthn/browser@14.2.0/esm/helpers/identifyAuthenticationError.js",
+        "/js/vendor/simplewebauthn-browser/helpers/identifyRegistrationError.js": "https://cdn.jsdelivr.net/npm/@simplewebauthn/browser@14.2.0/esm/helpers/identifyRegistrationError.js",
+        "/js/vendor/simplewebauthn-browser/helpers/identifySignalError.js": "https://cdn.jsdelivr.net/npm/@simplewebauthn/browser@14.2.0/esm/helpers/identifySignalError.js",
+        "/js/vendor/simplewebauthn-browser/helpers/isValidDomain.js": "https://cdn.jsdelivr.net/npm/@simplewebauthn/browser@14.2.0/esm/helpers/isValidDomain.js",
+        "/js/vendor/simplewebauthn-browser/helpers/platformAuthenticatorIsAvailable.js": "https://cdn.jsdelivr.net/npm/@simplewebauthn/browser@14.2.0/esm/helpers/platformAuthenticatorIsAvailable.js",
+        "/js/vendor/simplewebauthn-browser/helpers/toAuthenticatorAttachment.js": "https://cdn.jsdelivr.net/npm/@simplewebauthn/browser@14.2.0/esm/helpers/toAuthenticatorAttachment.js",
+        "/js/vendor/simplewebauthn-browser/helpers/toPublicKeyCredentialDescriptor.js": "https://cdn.jsdelivr.net/npm/@simplewebauthn/browser@14.2.0/esm/helpers/toPublicKeyCredentialDescriptor.js",
+        "/js/vendor/simplewebauthn-browser/helpers/webAuthnAbortService.js": "https://cdn.jsdelivr.net/npm/@simplewebauthn/browser@14.2.0/esm/helpers/webAuthnAbortService.js",
+        "/js/vendor/simplewebauthn-browser/helpers/webAuthnError.js": "https://cdn.jsdelivr.net/npm/@simplewebauthn/browser@14.2.0/esm/helpers/webAuthnError.js",
+        "/js/vendor/simplewebauthn-browser/index.js": "https://cdn.jsdelivr.net/npm/@simplewebauthn/browser@14.2.0/esm/index.js",
+        "/js/vendor/simplewebauthn-browser/methods/sendSignal.js": "https://cdn.jsdelivr.net/npm/@simplewebauthn/browser@14.2.0/esm/methods/sendSignal.js",
+        "/js/vendor/simplewebauthn-browser/methods/startAuthentication.js": "https://cdn.jsdelivr.net/npm/@simplewebauthn/browser@14.2.0/esm/methods/startAuthentication.js",
+        "/js/vendor/simplewebauthn-browser/methods/startRegistration.js": "https://cdn.jsdelivr.net/npm/@simplewebauthn/browser@14.2.0/esm/methods/startRegistration.js",
+        "/js/vendor/simplewebauthn-browser/types/index.js": "https://cdn.jsdelivr.net/npm/@simplewebauthn/browser@14.2.0/esm/types/index.js",
+        "/js/vendor/splitting.min.js": "https://cdn.jsdelivr.net/npm/splitting@1.1.0/dist/splitting.min.js",
+        "/js/vendor/svg-pan-zoom.min.js": "https://cdn.jsdelivr.net/npm/svg-pan-zoom@3.6.2/dist/svg-pan-zoom.min.js",
+        "/js/vendor/tablesort.min.js": "https://cdn.jsdelivr.net/npm/tablesort@5.8.0/dist/tablesort.min.js",
+        "/js/vendor/tablesort.number.min.js": "https://cdn.jsdelivr.net/npm/tablesort@5.8.0/dist/sorts/tablesort.number.min.js",
+        "/js/vendor/text-field-edit.js": "https://cdn.jsdelivr.net/npm/text-field-edit@4.1.1/index.js",
+        "/js/vendor/tinykeys.js": "https://cdn.jsdelivr.net/npm/tinykeys@4.0.1/dist/tinykeys.mjs",
+        "/js/vendor/tldts/index.esm.min.js": "https://cdn.jsdelivr.net/npm/tldts@7.6.9/dist/index.esm.min.js",
+        "/js/vendor/turndown.js": "https://cdn.jsdelivr.net/npm/turndown@7.2.5/lib/turndown.browser.es.js",
+        "/js/vendor/vanilla-tilt.min.js": "https://cdn.jsdelivr.net/npm/vanilla-tilt@1.8.1/dist/vanilla-tilt.min.js",
+        "/js/vendor/vibrant/color/converter.js": "https://cdn.jsdelivr.net/npm/@vibrant/color@4.0.4/dist/esm/converter.js",
+        "/js/vendor/vibrant/color/index.js": "https://cdn.jsdelivr.net/npm/@vibrant/color@4.0.4/dist/esm/index.js",
+        "@vibrant/color": "https://cdn.jsdelivr.net/npm/@vibrant/color@4.0.4/dist/esm/index.js",
+        "/js/vendor/vibrant/core/builder.js": "https://cdn.jsdelivr.net/npm/@vibrant/core@4.0.4/dist/esm/builder.js",
+        "/js/vendor/vibrant/core/index.js": "https://cdn.jsdelivr.net/npm/@vibrant/core@4.0.4/dist/esm/index.js",
+        "@vibrant/core": "https://cdn.jsdelivr.net/npm/@vibrant/core@4.0.4/dist/esm/index.js",
+        "/js/vendor/vibrant/core/options.js": "https://cdn.jsdelivr.net/npm/@vibrant/core@4.0.4/dist/esm/options.js",
+        "/js/vendor/vibrant/core/pipeline/index.js": "https://cdn.jsdelivr.net/npm/@vibrant/core@4.0.4/dist/esm/pipeline/index.js",
+        "/js/vendor/vibrant/core/pipeline/worker/client.js": "https://cdn.jsdelivr.net/npm/@vibrant/core@4.0.4/dist/esm/pipeline/worker/client.js",
+        "/js/vendor/vibrant/core/pipeline/worker/host.js": "https://cdn.jsdelivr.net/npm/@vibrant/core@4.0.4/dist/esm/pipeline/worker/host.js",
+        "/js/vendor/vibrant/core/utils.js": "https://cdn.jsdelivr.net/npm/@vibrant/core@4.0.4/dist/esm/utils.js",
+        "/js/vendor/vibrant/generator-default/index.js": "https://cdn.jsdelivr.net/npm/@vibrant/generator-default@4.0.4/dist/esm/index.js",
+        "@vibrant/generator-default": "https://cdn.jsdelivr.net/npm/@vibrant/generator-default@4.0.4/dist/esm/index.js",
+        "/js/vendor/vibrant/image-browser/index.js": "https://cdn.jsdelivr.net/npm/@vibrant/image-browser@4.0.4/dist/esm/index.js",
+        "@vibrant/image-browser": "https://cdn.jsdelivr.net/npm/@vibrant/image-browser@4.0.4/dist/esm/index.js",
+        "/js/vendor/vibrant/image/histogram.js": "https://cdn.jsdelivr.net/npm/@vibrant/image@4.0.4/dist/esm/histogram.js",
+        "/js/vendor/vibrant/image/index.js": "https://cdn.jsdelivr.net/npm/@vibrant/image@4.0.4/dist/esm/index.js",
+        "@vibrant/image": "https://cdn.jsdelivr.net/npm/@vibrant/image@4.0.4/dist/esm/index.js",
+        "/js/vendor/vibrant/quantizer-mmcq/index.js": "https://cdn.jsdelivr.net/npm/@vibrant/quantizer-mmcq@4.0.4/dist/esm/index.js",
+        "@vibrant/quantizer-mmcq": "https://cdn.jsdelivr.net/npm/@vibrant/quantizer-mmcq@4.0.4/dist/esm/index.js",
+        "/js/vendor/vibrant/quantizer-mmcq/pqueue.js": "https://cdn.jsdelivr.net/npm/@vibrant/quantizer-mmcq@4.0.4/dist/esm/pqueue.js",
+        "/js/vendor/vibrant/quantizer-mmcq/vbox.js": "https://cdn.jsdelivr.net/npm/@vibrant/quantizer-mmcq@4.0.4/dist/esm/vbox.js",
+        "/js/vendor/vibrant/types/index.js": "https://cdn.jsdelivr.net/npm/@vibrant/types@4.0.4/dist/esm/index.js",
+        "@vibrant/types": "https://cdn.jsdelivr.net/npm/@vibrant/types@4.0.4/dist/esm/index.js",
+        "/js/vendor/vibrant/worker/index.js": "https://cdn.jsdelivr.net/npm/@vibrant/worker@4.0.4/dist/esm/index.js",
+        "@vibrant/worker": "https://cdn.jsdelivr.net/npm/@vibrant/worker@4.0.4/dist/esm/index.js",
+        "/js/vendor/vibrant/worker/pool.js": "https://cdn.jsdelivr.net/npm/@vibrant/worker@4.0.4/dist/esm/pool.js",
+        "/js/vendor/vibrant/worker/worker.js": "https://cdn.jsdelivr.net/npm/@vibrant/worker@4.0.4/dist/esm/worker.js",
+        "/js/vendor/wavesurfer.esm.js": "https://cdn.jsdelivr.net/npm/wavesurfer.js@8.1.2/dist/wavesurfer.esm.js",
+        "/js/vendor/web-vitals.iife.js": "https://cdn.jsdelivr.net/npm/web-vitals@6.2.3/dist/web-vitals.iife.js",
+        "/js/vendor/zxcvbn-ts/core.js": "https://cdn.jsdelivr.net/npm/@zxcvbn-ts/core@4.3.0/dist/zxcvbn-ts.js",
+        "/js/vendor/zxcvbn-ts/language-common.js": "https://cdn.jsdelivr.net/npm/@zxcvbn-ts/language-common@4.2.0/dist/zxcvbn-ts.js",
+        "/js/vendor/zxcvbn-ts/language-en.js": "https://cdn.jsdelivr.net/npm/@zxcvbn-ts/language-en@4.1.2/dist/zxcvbn-ts.js",
+        "/js/vendor/zzfx.js": "https://cdn.jsdelivr.net/npm/zzfx@1.4.0/ZzFX.js"
+      },
+      "integrity": {
+        "https://cdn.jsdelivr.net/npm/ansi_up@6.0.6/ansi_up.js": "sha384-UqO5igYqtn31vMYkehbRHvHt4IjXnVP23CXozLpc755+milvKv//67GdhmweFyEF",
+        "https://cdn.jsdelivr.net/npm/@formkit/auto-animate@0.11.0/index.mjs": "sha384-lgp4h2GMw5FR5Pd6sQ5U0Hr8yoOeb8YcjTwYdvLZFQ2lRR5OvKCA1UBkHR88Ysj6",
+        "https://cdn.jsdelivr.net/npm/bidi-js@1.1.0/dist/bidi.mjs": "sha384-r5TNx/2kBQ5P5Kxri6VzIW2NzcH0dpMpFaU4g6OVZj8fWNja7SXBrkpiTePFdVpO",
+        "https://cdn.jsdelivr.net/npm/browser-image-compression@2.0.2/dist/browser-image-compression.mjs": "sha384-V6+Yi25UbnX320LeJ7icQIu8QiRj5Nh89e3MlSW/6G/HFIAfhyLEOOy12dlXsUq/",
+        "https://cdn.jsdelivr.net/npm/canvas-txt@5.0.2/dist/index.js": "sha384-7Tmlu7teD2zOFbvDHIUez50umB1ZFMOpac774xM//rIN1/rdnIevGigiQQoBEhtF",
+        "https://cdn.jsdelivr.net/npm/client-zip@2.6.0/index.js": "sha384-tycddHNg6cyDPFh0X/+fHbHUyxWXVTGT2scLHg/tfRuJufAF2jWGJAAEwmtOFEQb",
+        "https://cdn.jsdelivr.net/npm/colord@2.14.1/plugins/a11y.mjs": "sha384-iK3ezprd8VYN/1nKy6gMEA2FdknZUVN03zsEnUdjBF5Py/PDGLJSzRPBQ1l/GgHW",
+        "https://cdn.jsdelivr.net/npm/colord@2.14.1/index.mjs": "sha384-WHQt7HGhiFa6Z1RHEkRiqSGypFFXxG9vSBX4pf1nh0oifZRkcjSTrAk0A7eMtnex",
+        "https://cdn.jsdelivr.net/npm/@melloware/coloris@0.26.0/dist/esm/coloris.min.js": "sha384-2QDKzD4aaTnm7fcjxGCDF+i8yrvPKAv/R5u1sdGzWg38i2kU7y2wuwNV5SX3HAyB",
+        "https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.4/dist/confetti.browser.js": "sha384-bopE5cbMjKUprmGnIRk2UdvCnHImrRLCtNW2uR6oDYqO+o3XWJeuIrWWxDzeDgNW",
+        "https://cdn.jsdelivr.net/npm/countup.js@2.10.1/dist/countUp.js": "sha384-8wVK8LaBmA1tNvA42omWA4r8pGtDgkGEbDEk1MpBoqpc57LIjratTuSuL/Xxk8F7",
+        "https://cdn.jsdelivr.net/npm/cropperjs@2.3.1/dist/cropper.esm.js": "sha384-d+DNyxRoTh/XTR3n2/disoMGP4mRqAUOIoa75/XWKUh7UJyhYPU8uXQgfVodDcJ7",
+        "https://cdn.jsdelivr.net/npm/cursor-effects@1.0.18/dist/browser.js": "sha384-FMINDQUdC3urm7GrtpM8jjwMf+IaoB4aRmEclDNrRhm3xXKvXq2xt7AgG83Thpk8",
+        "https://cdn.jsdelivr.net/npm/driver.js@1.14.0/dist/driver.js.iife.js": "sha384-0fSBYDd+zN+yo/szH/rAT0tN30dPGCDcfyS9XXEQtz/tXLMqBh/ewu0KDMlZQKjQ",
+        "https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/lite.esm.mjs": "sha384-4e0vIbisXOAFazhk8Xdn14QYn27tXbiJYqPQ9Fal+LvwHqLfCo0C6PFuJMK5wFRy",
+        "https://cdn.jsdelivr.net/npm/@floating-ui/core@1.8.0/dist/floating-ui.core.umd.min.js": "sha384-HNCdK6HYLs4EKIDg2Ml3NdfNMVD/LcFbGXnagRABpWmpJjiEuhrtSIckScRnqDOD",
+        "https://cdn.jsdelivr.net/npm/@floating-ui/dom@1.8.0/dist/floating-ui.dom.umd.min.js": "sha384-h02fHnOrZRtL8NvKyMkr2vfTxUr0lTnQdZexzrbPfME4nd74qGfOZ97tbiroJo1Y",
+        "https://cdn.jsdelivr.net/npm/franc-min@6.2.0/data.js": "sha384-Q2vnUqQT2HtHGwtQezlyQx068ox+kgtQQOFHY7Ab7rZrxYJIEQCf9yoAqvEX/3yu",
+        "https://cdn.jsdelivr.net/npm/franc-min@6.2.0/expressions.js": "sha384-nbg2luLJBzBbFfgtNiAlP7kOqzDv3x8olTy8aSScwyGqvZbqg2UX7swjnk85hvMz",
+        "https://cdn.jsdelivr.net/npm/fuzzysort@4.0.2/fuzzysort.min.js": "sha384-n1hy/lLjSF/qXTpy24Av02QUNkFiKJpOgmt1ldmhYnctDlNPS9xZ/hY9nd9o4vZC",
+        "https://cdn.jsdelivr.net/npm/headroom.js@0.12.0/dist/headroom.js": "sha384-CfdwAX1FglbMjCO9wZ43yKmy0nL9+GXJeoPHCdqDHpbFVAUDmTSGN1Sx4fUWIqx0",
+        "https://cdn.jsdelivr.net/npm/hls.js@1.7.5/dist/hls.light.min.mjs": "sha384-1j7D8H940A5QvXlQ9d3kofzhRXWig2cXw6Ki6MIXrhnizrgRT6MkjBENLAcx/drz",
+        "https://cdn.jsdelivr.net/npm/idb-keyval@6.3.0/dist/index.js": "sha384-6MX9HxdUFDE8aDbEiWuYu16jm4jmhhQJFItTZky0FKFaPevnCGHxI5UlG+Mc2Qd3",
+        "https://cdn.jsdelivr.net/npm/is-animated@3.0.22/src/index.mjs": "sha384-RL/KcarQdwr8op4D8eCbuefp2eHhed0mItGBQ/DQBOwJ2rcHlVJ2QboaHK8yue+N",
+        "https://cdn.jsdelivr.net/npm/is-animated@3.0.22/src/utils/avif.mjs": "sha384-OyLL9K76a0RIf9BmHX3JErYjIyODXy7mZk5ZQMSXsVpBxU4H66xRaFtMHijo0c49",
+        "https://cdn.jsdelivr.net/npm/is-animated@3.0.22/src/utils/gif.mjs": "sha384-rAHd2jHeUJFF8EUcEN/8ji2nDCLFBgpmRGR0EASX5WftKkxsKoZQp5p5hKjcLKtY",
+        "https://cdn.jsdelivr.net/npm/is-animated@3.0.22/src/utils/png.mjs": "sha384-2O1Pq8NiNc0Ti/qBOyyDpZS0KgEQdHbo4Sgi0xvVVkvFs/0VKDd2UElP3uYMfVTw",
+        "https://cdn.jsdelivr.net/npm/is-animated@3.0.22/src/utils/webp.mjs": "sha384-J3NwpnlZ/bYroUDb7h8XlziCE7cpi20nsc8OJO6U9zvotyJfnld0FjuZzn3h4S+A",
+        "https://cdn.jsdelivr.net/npm/json-formatter-js@2.5.23/dist/json-formatter.umd.js": "sha384-8KRpy01QTg6FnhY7eTFnfxqfnEVhp+w02DwpW3625yhjkAPKT0zlJ278BBTdsjm5",
+        "https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js": "sha384-a1WQdjRj162i159OYq041X6I4K8NenkrI09LlPmiHg0YOb7CR+wJOraXwK9abpnE",
+        "https://cdn.jsdelivr.net/npm/lottie-web@5.13.0/build/player/lottie_light.min.js": "sha384-Gr3FGWSrOz4fzm9bvrWwhuQH87JMUCLlOTaHhpddbnlHHWCZPxMeQ3KUPsomzIii",
+        "https://cdn.jsdelivr.net/npm/matter-js@0.20.0/build/matter.min.js": "sha384-ZRKYEXtLBVeqs9z1WxyeKutCqnkqolS/r1EUWuoUpG4ZKbnRAIXnHhHdnNuiB6CL",
+        "https://cdn.jsdelivr.net/npm/mermaid@13.0.0/dist/mermaid.min.js": "sha384-TxQHtmX41zT7+Usuq2Lc2q3Scx8O5jnvSSzQp9Gc4i6ikEsihcZ8gi3eLehP3b5F",
+        "https://cdn.jsdelivr.net/npm/minidenticons@4.2.1/minidenticons.js": "sha384-BH2lO7xa7heN2Q1h4goJgo4DRT744++4acM5okyZrSrFAB82NVJZxapvYnIJ1NwF",
+        "https://cdn.jsdelivr.net/npm/minisearch@7.2.0/dist/es/index.js": "sha384-73HZTDlk7Y+UQIKw2IbvMYEHyfu9QsDMUO3RA4L+Gfjl2p/nCUJxmKvGNx9jf+Z+",
+        "https://cdn.jsdelivr.net/npm/@google/model-viewer@4.4.0/dist/model-viewer.min.js": "sha384-wjsPzEO+lXOf7d9csIDfAQpPt2OKuUU3m0K9qsdKIuzX4N8czSF6hdh23eAbZa3p",
+        "https://cdn.jsdelivr.net/npm/nanoevents@10.0.0/index.js": "sha384-GFmlVWvhQtcAvaqc47uOL6vnIGn5EV4doUARyKgkjqwcpiTgRskPvbRAOTW7ZL33",
+        "https://cdn.jsdelivr.net/npm/node-vibrant@4.0.4/dist/esm/browser.js": "sha384-AopsiB8V/41f0jIRiGFkK6cPVmu9CbbuZ1fKMyTB3QTlGZYuFfCROHiFfY6oZpEw",
+        "https://cdn.jsdelivr.net/npm/node-vibrant@4.0.4/dist/esm/configs/browser.js": "sha384-xoQulSOg/SKgdRC4geEE6T4BP3/N1S37jiG7Zc0jSa5WRQM6V7Zo1Jsb6Odqw5eU",
+        "https://cdn.jsdelivr.net/npm/node-vibrant@4.0.4/dist/esm/configs/config.js": "sha384-D6MVhVqzoB7u4M0Jbkr22kgkevoW5j30UexwcVgwQ6eM4rQIxsDgbttSBnFAz8iQ",
+        "https://cdn.jsdelivr.net/npm/node-vibrant@4.0.4/dist/esm/pipeline/index.js": "sha384-hUZcqTEsRB8wRP2xOTiCEppv5NBQEod4dv331Ag9a/F+7Y0PSVi4GEhjJaDUIAkQ",
+        "https://cdn.jsdelivr.net/npm/nprogress@0.2.0/nprogress.js": "sha384-Khp+WGU135XsFuEWvnA1WVJNvQ7T6CI9uxs+8RZes7B2JOmM5kjifb3AJ6V3JxY8",
+        "https://cdn.jsdelivr.net/npm/plyr@3.8.5/dist/plyr.min.mjs": "sha384-RZYup73eWO2/CidNVWfK6Gm1umdxVHwktlxNgY4XZ42VTHUXpIoNHpKPHPN7B0aq",
+        "https://cdn.jsdelivr.net/npm/prismjs@1.30.0/plugins/command-line/prism-command-line.min.js": "sha384-K/vQpJPxyIZDo6iKd0MMLPWmfEn4XkfqpDUbDvl2vlPfBszmLmDCpOPh0i5bvHpi",
+        "https://cdn.jsdelivr.net/npm/punycode@2.3.1/punycode.es6.js": "sha384-PFc26wvBRRy6a4xfJ9oTzm3i3yklyXvLykadL6eLk0UhW2jVTtV7QfZqtC0AEoEl",
+        "https://cdn.jsdelivr.net/npm/dompurify@3.5.1/dist/purify.min.js": "sha384-0wW2WsM7JTc/TTsxe+kNSzU+dvZH64ADzDeTAofsegjyZ0zHFqR13c2PNlRYidAV",
+        "https://cdn.jsdelivr.net/npm/qrcode-generator@2.0.4/dist/qrcode.mjs": "sha384-xHtsZTi0cOhTiha4kloGDUR5e5A8ixkKsF1Mmpqq3tkDpAhkA4YOKIDua/Tc0Ecd",
+        "https://cdn.jsdelivr.net/npm/screenfull@6.0.2/index.js": "sha384-EKMEd0IdeETu9GGRB11UiL4h2UkGpi9TZjjroyWonqXcdDVZ2/59WCtoY2cMxzwl",
+        "https://cdn.jsdelivr.net/npm/signature_pad@5.1.9/dist/signature_pad.umd.min.js": "sha384-KCCK+LlqzO+Et0JH6bgy4ybtnsHA1d4CCm63qBKou//o+gb4bbgjmIs1YYOBkuo1",
+        "https://cdn.jsdelivr.net/npm/@simplewebauthn/browser@14.2.0/esm/helpers/base64URLStringToBuffer.js": "sha384-uCisaYDRTuWK5mwDpdnDjxV+On03gURa62SJA4hxiFlnXU0envV6XZKMovcQixIi",
+        "https://cdn.jsdelivr.net/npm/@simplewebauthn/browser@14.2.0/esm/helpers/browserSupportsPasskeys.js": "sha384-zd+RZSbUDyvp3tRL30Y6xSTboGtzKMyPn/S1vvmsGwHq8vU/FkK/kVjgj8XlQGbY",
+        "https://cdn.jsdelivr.net/npm/@simplewebauthn/browser@14.2.0/esm/helpers/browserSupportsWebAuthn.js": "sha384-/oaJxdzi3EgIwwANkcD195pVysstE0CizAcZ1CjKqz7Ml0rPrFoI2iZr5/tMoXPA",
+        "https://cdn.jsdelivr.net/npm/@simplewebauthn/browser@14.2.0/esm/helpers/browserSupportsWebAuthnAutofill.js": "sha384-NLk15bSsrJHXs/p+zIlacNu/gE3b72pjROTDokXPoyfmM69koUlXOzRV+PsrYTxi",
+        "https://cdn.jsdelivr.net/npm/@simplewebauthn/browser@14.2.0/esm/helpers/bufferToBase64URLString.js": "sha384-gRrhIB0Kygm98ttGhnbeAtqxKNYDgyoBUBMGp0+W/llZOglKxaywx5ejcJXfRcvZ",
+        "https://cdn.jsdelivr.net/npm/@simplewebauthn/browser@14.2.0/esm/helpers/getBrowserCapabilities.js": "sha384-XpclpV1JcTjP4HPoqqbrz0n4cUwT4NBWdaiMfQE0DdBc9dpEDusb1EuIIg9dZMFf",
+        "https://cdn.jsdelivr.net/npm/@simplewebauthn/browser@14.2.0/esm/helpers/identifyAuthenticationError.js": "sha384-jmwJ3WQwg6wSxPyoIlqFxKiq5SqT1zPjcoIlZlhkQSMeAf4wrdGpYPyG+p6vbw8/",
+        "https://cdn.jsdelivr.net/npm/@simplewebauthn/browser@14.2.0/esm/helpers/identifyRegistrationError.js": "sha384-CzXE/D3ROEM81+MbTLHgUNpsgWGA1RCzXRXrnfx4tqZYl2TnQKpx4xTvELvJqhqK",
+        "https://cdn.jsdelivr.net/npm/@simplewebauthn/browser@14.2.0/esm/helpers/identifySignalError.js": "sha384-K7JR/G1WG3cTM7Sbv7Px5QNCouViVvy2U5iKONGvu7qIYs/JAggGN236zSu8FJOO",
+        "https://cdn.jsdelivr.net/npm/@simplewebauthn/browser@14.2.0/esm/helpers/isValidDomain.js": "sha384-1XVD6ucAg42/VppESqqRpgoBjYkXIkHa5Y58Xp43sQ97jMadiuQnE2Owp7vEyKEa",
+        "https://cdn.jsdelivr.net/npm/@simplewebauthn/browser@14.2.0/esm/helpers/platformAuthenticatorIsAvailable.js": "sha384-8P+d/A/mENo7lBV/E9ixJPPpecibfc/lJvhU1rRqpRpQtC+fgy/DGReQ0/8GiOeT",
+        "https://cdn.jsdelivr.net/npm/@simplewebauthn/browser@14.2.0/esm/helpers/toAuthenticatorAttachment.js": "sha384-DGqk9ew9705UktZpGlLFeL02+gJJnxynhZii8AHtqkyHnB4YPo2wIxA0nOtccZWl",
+        "https://cdn.jsdelivr.net/npm/@simplewebauthn/browser@14.2.0/esm/helpers/toPublicKeyCredentialDescriptor.js": "sha384-cQcAqnhlK+PzFv+NLiPilGNVjCiHNTk9+bcIrNX/VPTZtOtsTP03oBcoJg0yF7FQ",
+        "https://cdn.jsdelivr.net/npm/@simplewebauthn/browser@14.2.0/esm/helpers/webAuthnAbortService.js": "sha384-tX/DsyvqoPlLLN8Zj3ECbeM9oEFln9o1Eibo2fgDSjf6V0bJp+mayXZr8C10Z7GK",
+        "https://cdn.jsdelivr.net/npm/@simplewebauthn/browser@14.2.0/esm/helpers/webAuthnError.js": "sha384-Ee63ov4bi8l7TDjVxphaveZEpfhlllSQcEdGZ9U+f5Yz9swnNFsFaf0T1EenCeFr",
+        "https://cdn.jsdelivr.net/npm/@simplewebauthn/browser@14.2.0/esm/index.js": "sha384-cJvDidDB/bZ4GXnFN/rQDZ4TiWFBhvjXA7bxj2jIBP/nswXOo9N9u9HGJ60ap4nr",
+        "https://cdn.jsdelivr.net/npm/@simplewebauthn/browser@14.2.0/esm/methods/sendSignal.js": "sha384-vabTy0DxCnpyqcFF/7GntpulCTesfaFAh2sfarJiURxglQbLaleVoqYiW58vrqc/",
+        "https://cdn.jsdelivr.net/npm/@simplewebauthn/browser@14.2.0/esm/methods/startAuthentication.js": "sha384-pkJOCmUesDmoFeMgTa7EZ/w5XZ3uXDeNMvhRsayMFML7Z3Kg9KVnkDfwLq8EmKXg",
+        "https://cdn.jsdelivr.net/npm/@simplewebauthn/browser@14.2.0/esm/methods/startRegistration.js": "sha384-y83TwiVK8pxjyCyGJxymRI3lPUVHeUMezSKjEIw/K9jL6iQ7j9NdLNFqLzzthvrr",
+        "https://cdn.jsdelivr.net/npm/@simplewebauthn/browser@14.2.0/esm/types/index.js": "sha384-z0dQZuTpVhlJhRpzBVjQTCgdq+BUSh89DMD4c8ea5gn4XTF+416jeLVKPWSl2O8q",
+        "https://cdn.jsdelivr.net/npm/splitting@1.1.0/dist/splitting.min.js": "sha384-4xKCEoe7sOCJeUwo9HheqN+yYVNglF+fjekGEZx4DcdgbJWToC2k5MgQ+6T9sfUT",
+        "https://cdn.jsdelivr.net/npm/svg-pan-zoom@3.6.2/dist/svg-pan-zoom.min.js": "sha384-GGX4llYprEPGp9w5caepn95YWAEflHnsA5ewt+Y+cBEb95og5cXKllnWKSELlzbx",
+        "https://cdn.jsdelivr.net/npm/tablesort@5.8.0/dist/tablesort.min.js": "sha384-BF8BerSBzF+s4++V0+/ufS8sKsrZZnCL/ONx8oqjP5qDvXPtWp9lS1dAI1rjxbHf",
+        "https://cdn.jsdelivr.net/npm/tablesort@5.8.0/dist/sorts/tablesort.number.min.js": "sha384-VOkiL9AeOeov8tjB4PZROKVwMhhkGRKbCpOEbyXVPQYbywKyVC8TWb5r6tptS39Z",
+        "https://cdn.jsdelivr.net/npm/text-field-edit@4.1.1/index.js": "sha384-vuIGRkmWiSRHQHgwr99KxwMQSXFMsyireI1T4+GnCy3l3+T8Oy5I8AkVkEUaVS4r",
+        "https://cdn.jsdelivr.net/npm/tinykeys@4.0.1/dist/tinykeys.mjs": "sha384-UbfUyCc14HWE2wy1RWv+W7PsEUauzvmV1+NqdyCxbhGn/Iay40sJnLOeA688rpYd",
+        "https://cdn.jsdelivr.net/npm/tldts@7.6.9/dist/index.esm.min.js": "sha384-Bqzz9tTSnPUPYgIYsh04wibqjVb7Ww+YGRCV6gD7xSfmQtWOZJFU4eQZp2aqA2MX",
+        "https://cdn.jsdelivr.net/npm/turndown@7.2.5/lib/turndown.browser.es.js": "sha384-1JMk1vWH6WlOjPJeF+OpGNtROjUnT9hTmKLuJdcLEgBE+jhbL8rjPYjIxc0KMl9K",
+        "https://cdn.jsdelivr.net/npm/vanilla-tilt@1.8.1/dist/vanilla-tilt.min.js": "sha384-0k1dj5tm+KUH/4vkNk/i90XsjDA8Ltmt+ybcrFoH4t0dgv/WZsPpVBnkhcroX8UL",
+        "https://cdn.jsdelivr.net/npm/@vibrant/color@4.0.4/dist/esm/converter.js": "sha384-FrMMXRVEPM/zJXuMY1FKbdRJPzlZMRQ0yBEYviVHCQqu6w8PO+lkeF2JwFagDSFV",
+        "https://cdn.jsdelivr.net/npm/@vibrant/color@4.0.4/dist/esm/index.js": "sha384-Q6rEmXaL4nA0u+W1mtja4kv2mzcgbsMMikMVQOGR/t1fvEp0VKr9tmk+3o3HcWAj",
+        "https://cdn.jsdelivr.net/npm/@vibrant/core@4.0.4/dist/esm/builder.js": "sha384-cVumW5EvTID3qbrBmHHK3XULXvcQCNb0d/QADHlXA5FE5y/g4HTAdArfD2veJOKX",
+        "https://cdn.jsdelivr.net/npm/@vibrant/core@4.0.4/dist/esm/index.js": "sha384-QRfhU7v3dBVz4QUFS+LMYOSDMD4yl0ZA1O9JJMLjKsufzraL8XTMxOZ4DcjX0aHA",
+        "https://cdn.jsdelivr.net/npm/@vibrant/core@4.0.4/dist/esm/options.js": "sha384-28CK3VCDhHQFBxknzNhW5KE3NoE3g8GU1KFgWuZU5Fyo2eikkvKmcjEEjVWKu2E1",
+        "https://cdn.jsdelivr.net/npm/@vibrant/core@4.0.4/dist/esm/pipeline/index.js": "sha384-2N/5g3aG16LYqRjhI/Pg/+Q3VsJ9dciXJR9bGDy8pv+I0B8AwcyMReox+iDhIvaX",
+        "https://cdn.jsdelivr.net/npm/@vibrant/core@4.0.4/dist/esm/pipeline/worker/client.js": "sha384-+f5Pj61h9EHkQ9iLd0NtJD5NbqN6VT3YbZCDPq7/lZfnPa4/yE1ZxLAVdFHNYgkv",
+        "https://cdn.jsdelivr.net/npm/@vibrant/core@4.0.4/dist/esm/pipeline/worker/host.js": "sha384-d0rJQ9whp+N5bJAxXxb1IRo3xXs72p04HkUpGYu6AbFQiNYHewTv8Z++Ff71wkz0",
+        "https://cdn.jsdelivr.net/npm/@vibrant/core@4.0.4/dist/esm/utils.js": "sha384-0EvmrvsBpSeMZP0JiZN5O9K0Z3DiwZ1qfL0PNxa/TsyEUsj0wbrh2zL01VPSqCrH",
+        "https://cdn.jsdelivr.net/npm/@vibrant/generator-default@4.0.4/dist/esm/index.js": "sha384-FJnGpQ7NoLw5kfrmRUyUAOHpBuB/5x96poRjmrrtuiNZGqr8vWTWbEvFGNRz0Qkq",
+        "https://cdn.jsdelivr.net/npm/@vibrant/image-browser@4.0.4/dist/esm/index.js": "sha384-vcYfHIZjgegmVWMNUL3o8OUEhQptfVmUhViHA+/3T5zY2eYq18gJRJ6QFUZfoeg8",
+        "https://cdn.jsdelivr.net/npm/@vibrant/image@4.0.4/dist/esm/histogram.js": "sha384-UtgwVCZEb507CwT2nwFaTYFv+MJjTSu2bihlwpaYg91YdQLb2PXN8FesPoyg7Zbi",
+        "https://cdn.jsdelivr.net/npm/@vibrant/image@4.0.4/dist/esm/index.js": "sha384-dKCOOaCswKP1UZtKoi0AyXxpWDg4cqsGf1Y7AUnX0x23/vlObLVf1vM0jX3dcnyG",
+        "https://cdn.jsdelivr.net/npm/@vibrant/quantizer-mmcq@4.0.4/dist/esm/index.js": "sha384-UdSIa7+/9vhm1ylBrp2CBiUAs7yKXz7yEQvsKWzlFHiVqgOk+QJxdRpo8gczrBfp",
+        "https://cdn.jsdelivr.net/npm/@vibrant/quantizer-mmcq@4.0.4/dist/esm/pqueue.js": "sha384-jDWPCuEFNX8wVyy48re0WO37v/c/NXGi099H5q+RJDgDKUr89E296kyeO6VGEpIU",
+        "https://cdn.jsdelivr.net/npm/@vibrant/quantizer-mmcq@4.0.4/dist/esm/vbox.js": "sha384-C2PWwdxm9IaoAh7YC8ysrj+KAFZeBahQvjOFZSiaSri18jh+56INj+LC4rDosW2h",
+        "https://cdn.jsdelivr.net/npm/@vibrant/types@4.0.4/dist/esm/index.js": "sha384-tMTpPv0AQ7QOPuw77wM0GNi+IPahlbF/2S4nsk9cSQqLCW6sFb1y0uRX9Dl7sV1g",
+        "https://cdn.jsdelivr.net/npm/@vibrant/worker@4.0.4/dist/esm/index.js": "sha384-ae7iGLO/RxSo35aNWNVErqCRCXcl7z2F5G7Me4RG+CgDnjHFjdFp5z+4N7Y2Y5iQ",
+        "https://cdn.jsdelivr.net/npm/@vibrant/worker@4.0.4/dist/esm/pool.js": "sha384-xVXelyTwn+DkMc1vcYcfBQNL4DeNSqdOKZNjIZwHcSyER9CVYCWyWl/z0/52iDKc",
+        "https://cdn.jsdelivr.net/npm/@vibrant/worker@4.0.4/dist/esm/worker.js": "sha384-ulSU0Pt3r4wv66+Fnwm2eOw84LTMBo9h2b45D5HNtfXs2x//krfBX40WSI2jAMtp",
+        "https://cdn.jsdelivr.net/npm/wavesurfer.js@8.1.2/dist/wavesurfer.esm.js": "sha384-1+trwN41zvA0RthKlIrlQ3e0ymrwGtv/kDta8KrWpMDY1fqA+wgaDuqk8cX5jJlK",
+        "https://cdn.jsdelivr.net/npm/web-vitals@6.2.3/dist/web-vitals.iife.js": "sha384-sKh//42d8+X4ztiyB4ChMShr0tmbWDWrkHfy9pLz9napB81dM74xVylUQVmZ94PE",
+        "https://cdn.jsdelivr.net/npm/@zxcvbn-ts/core@4.3.0/dist/zxcvbn-ts.js": "sha384-gftE2ILWcRhJFJdEJDshTU5/RawMV1fOTezhwmC0fyyCcCLxhPzW/xVkCZfgq+J/",
+        "https://cdn.jsdelivr.net/npm/@zxcvbn-ts/language-common@4.2.0/dist/zxcvbn-ts.js": "sha384-nD7SZFHjTpCHbjwaWu3C+/xepQnNKNDgOBgj8fFfRmGk1bOYqVucxxAkQTXpGOtw",
+        "https://cdn.jsdelivr.net/npm/@zxcvbn-ts/language-en@4.1.2/dist/zxcvbn-ts.js": "sha384-Lnk2I6AHeqDi+LYjblWTCKHvdA3616L8NjiQdr6bm3cnCOaQxx0wCR5UwE9X72BL",
+        "https://cdn.jsdelivr.net/npm/zzfx@1.4.0/ZzFX.js": "sha384-7omgSSUFk2Nuv2eU4MnH5VjEOOFJJNaylmF/hBspk72oz0B/EgZneqe/nNTpuoxw"
+      }
+    }
+    </script>
     <script src="/js/theme-preload.js"></script>
+    <!-- Slate 2026-11-22-e: self-hosted core-js in place of the
+         third-party polyfill service. Classic blocking script ahead of the modules; it
+         loads /js/vendor/core-js.js only when a built-in we use is missing.
+         Site health 2026-12-17: it sits above the stylesheets now. A classic
+         script below a stylesheet waits for that stylesheet, which stalled
+         the parse (and every module after it) until all the CSS had loaded. -->
+    <script src="/js/polyfill-loader.js"></script>
+    <!-- Boot reads (strings, session, setup status, build stamp) start here,
+         while app.js's module graph is still arriving (public/js/early-fetch.js).
+         `async` so they leave the moment this small file arrives instead of
+         after the whole parse (on a throttled phone that was ~400 ms). -->
+    <script type="module" async src="/js/early-fetch.js"></script>
     <link rel="stylesheet" href="/fonts/forum/forum-font.css">
     <link rel="stylesheet" href="/styles.css">
     <link rel="stylesheet" href="/responsive.css">
     <link rel="stylesheet" href="/emoji.css">
-    <!-- Slate 2026-11-22-e: self-hosted core-js in place of the
-         third-party polyfill service. Classic blocking script ahead of the modules; it
-         loads /js/vendor/core-js.js only when a built-in we use is missing. -->
-    <script src="/js/polyfill-loader.js"></script>
     <!-- v5.73 (B3): browsers that cannot run ES modules skip every module
          below and run only this plain ES5 file, which shows #legacy-notice. -->
     <script nomodule src="/js/legacy-notice.js"></script>
-    <!-- Boot reads (strings, session, setup status, build stamp) start here,
-         while app.js's module graph is still arriving (public/js/early-fetch.js). -->
-    <script type="module" src="/js/early-fetch.js"></script>
     <script type="module" src="/js/app.js"></script>
     <!-- Chat widget + Who's Online roster: two self-mounting client modules
          (each gates itself on its own boot probe, so no app.js wiring is
@@ -41,28 +276,38 @@
     <script type="module" src="/js/who-online.js"></script>
     <script type="module" src="/js/webmcp.js"></script>
     <!-- Boot graph hints (site health 2026-12-16): every module the entries
-         above import statically, plus the home, post and profile route
-         modules and their imports. Hinting the whole graph lets the browser
-         fetch it in one wave instead of one import level at a time.
-         Generated by scripts/modulepreloads.mjs (pnpm modulepreload); the
-         load-path test fails when the list drifts from the import graph. -->
+         above import statically, plus the home and post route modules and
+         their imports. Hinting the whole graph lets the browser fetch it in
+         one wave instead of one import level at a time. Generated by
+         scripts/modulepreloads.ts (pnpm modulepreload); the load-path test
+         fails when the list drifts from the import graph. -->
     <!-- modulepreload:start -->
     <link rel="modulepreload" href="/js/routes/post.js">
     <link rel="modulepreload" href="/js/account-security.js">
+    <link rel="modulepreload" href="/js/accounts-v2.js">
     <link rel="modulepreload" href="/js/admin-host.js">
+    <link rel="modulepreload" href="/js/api-keys.js">
     <link rel="modulepreload" href="/js/api.js">
     <link rel="modulepreload" href="/js/appearance-reset.js">
     <link rel="modulepreload" href="/js/avatar-crop.js">
     <link rel="modulepreload" href="/js/badge-progress.js">
     <link rel="modulepreload" href="/js/banned.js">
-    <link rel="modulepreload" href="/js/board-regulars.js">
+    <link rel="modulepreload" href="/js/banner.js">
+    <link rel="modulepreload" href="/js/beta-banner.js">
+    <link rel="modulepreload" href="/js/board-watch.js">
     <link rel="modulepreload" href="/js/boards.js">
     <link rel="modulepreload" href="/js/bookmark-folders.js">
+    <link rel="modulepreload" href="/js/bookmark-reminders.js">
     <link rel="modulepreload" href="/js/build-guard.js">
+    <link rel="modulepreload" href="/js/cakeday.js">
     <link rel="modulepreload" href="/js/catch-up.js">
+    <link rel="modulepreload" href="/js/composer-messages.js">
     <link rel="modulepreload" href="/js/data-export.js">
     <link rel="modulepreload" href="/js/dom.js">
+    <link rel="modulepreload" href="/js/emoji-reactions.js">
     <link rel="modulepreload" href="/js/event-bus.js">
+    <link rel="modulepreload" href="/js/fast-edit.js">
+    <link rel="modulepreload" href="/js/featured-link.js">
     <link rel="modulepreload" href="/js/feed-end.js">
     <link rel="modulepreload" href="/js/feed-views.js">
     <link rel="modulepreload" href="/js/follows.js">
@@ -70,36 +315,41 @@
     <link rel="modulepreload" href="/js/fun-gate.js">
     <link rel="modulepreload" href="/js/global-keys.js">
     <link rel="modulepreload" href="/js/header-headroom.js">
+    <link rel="modulepreload" href="/js/hide-profile.js">
     <link rel="modulepreload" href="/js/high-contrast.js">
     <link rel="modulepreload" href="/js/home-intro.js">
     <link rel="modulepreload" href="/js/i18n.js">
     <link rel="modulepreload" href="/js/invite.js">
-    <link rel="modulepreload" href="/js/keep-awake.js">
     <link rel="modulepreload" href="/js/latest-reply.js">
     <link rel="modulepreload" href="/js/lightbox.js">
     <link rel="modulepreload" href="/js/markdown.js">
+    <link rel="modulepreload" href="/js/mod-notices.js">
+    <link rel="modulepreload" href="/js/move-board.js">
     <link rel="modulepreload" href="/js/newcomer.js">
     <link rel="modulepreload" href="/js/not-found.js">
     <link rel="modulepreload" href="/js/notification-prefs.js">
     <link rel="modulepreload" href="/js/notifications.js">
     <link rel="modulepreload" href="/js/passkeys.js">
+    <link rel="modulepreload" href="/js/policy.js">
+    <link rel="modulepreload" href="/js/post-assign.js">
     <link rel="modulepreload" href="/js/post-keys.js">
     <link rel="modulepreload" href="/js/post-more.js">
-    <link rel="modulepreload" href="/js/private-note.js">
+    <link rel="modulepreload" href="/js/post-timers.js">
+    <link rel="modulepreload" href="/js/post-votes.js">
     <link rel="modulepreload" href="/js/profile-extras.js">
     <link rel="modulepreload" href="/js/profile-header.js">
     <link rel="modulepreload" href="/js/profile-identity.js">
-    <link rel="modulepreload" href="/js/quiet-hours.js">
+    <link rel="modulepreload" href="/js/published-pages.js">
+    <link rel="modulepreload" href="/js/quiet-board.js">
     <link rel="modulepreload" href="/js/quote-selection.js">
     <link rel="modulepreload" href="/js/quotes.js">
-    <link rel="modulepreload" href="/js/read-aloud.js">
     <link rel="modulepreload" href="/js/reading-comfort.js">
     <link rel="modulepreload" href="/js/reading-progress.js">
     <link rel="modulepreload" href="/js/recent-searches.js">
     <link rel="modulepreload" href="/js/render.js">
     <link rel="modulepreload" href="/js/reply-anchor.js">
     <link rel="modulepreload" href="/js/reply-filter.js">
-    <link rel="modulepreload" href="/js/reply-fold.js">
+    <link rel="modulepreload" href="/js/rewind.js">
     <link rel="modulepreload" href="/js/route-enhance.js">
     <link rel="modulepreload" href="/js/route-modules.js">
     <link rel="modulepreload" href="/js/route-preparation.js">
@@ -109,24 +359,24 @@
     <link rel="modulepreload" href="/js/routes/auth.js">
     <link rel="modulepreload" href="/js/routes/blocks.js">
     <link rel="modulepreload" href="/js/routes/composer.js">
-    <link rel="modulepreload" href="/js/safe-path.js">
-    <link rel="modulepreload" href="/js/saved-boards.js">
     <link rel="modulepreload" href="/js/saved-search.js">
-    <link rel="modulepreload" href="/js/saved-searches.js">
     <link rel="modulepreload" href="/js/search-filters.js">
     <link rel="modulepreload" href="/js/search-highlight.js">
-    <link rel="modulepreload" href="/js/search-summary.js">
     <link rel="modulepreload" href="/js/settings-groups.js">
     <link rel="modulepreload" href="/js/settings-tools.js">
     <link rel="modulepreload" href="/js/share.js">
     <link rel="modulepreload" href="/js/shortcut-sheet.js">
+    <link rel="modulepreload" href="/js/sidebar-links.js">
     <link rel="modulepreload" href="/js/site-modules.js">
+    <link rel="modulepreload" href="/js/site-settings.js">
     <link rel="modulepreload" href="/js/skip-link.js">
     <link rel="modulepreload" href="/js/slow-mode.js">
+    <link rel="modulepreload" href="/js/solved.js">
     <link rel="modulepreload" href="/js/source-link.js">
     <link rel="modulepreload" href="/js/sso.js">
+    <link rel="modulepreload" href="/js/staff-tools.js">
     <link rel="modulepreload" href="/js/state.js">
-    <link rel="modulepreload" href="/js/strong-language.js">
+    <link rel="modulepreload" href="/js/suggested-topics.js">
     <link rel="modulepreload" href="/js/suggestion-rank.js">
     <link rel="modulepreload" href="/js/sw-register.js">
     <link rel="modulepreload" href="/js/tab-badge.js">
@@ -140,24 +390,29 @@
     <link rel="modulepreload" href="/js/thread-lock.js">
     <link rel="modulepreload" href="/js/thread-outline.js">
     <link rel="modulepreload" href="/js/thread-starter.js">
-    <link rel="modulepreload" href="/js/thread-summary.js">
-    <link rel="modulepreload" href="/js/thread-text.js">
     <link rel="modulepreload" href="/js/tooltips.js">
     <link rel="modulepreload" href="/js/traditions.js">
+    <link rel="modulepreload" href="/js/tutorial.js">
     <link rel="modulepreload" href="/js/upload-prep.js">
+    <link rel="modulepreload" href="/js/user-card.js">
+    <link rel="modulepreload" href="/js/user-fields.js">
+    <link rel="modulepreload" href="/js/user-summary.js">
     <link rel="modulepreload" href="/js/vitals.js">
     <link rel="modulepreload" href="/js/wall.js">
-    <link rel="modulepreload" href="/js/week.js">
+    <link rel="modulepreload" href="/js/welcome-banner.js">
     <link rel="modulepreload" href="/js/who-online-groups.js">
+    <link rel="modulepreload" href="/js/wiki-posts.js">
     <link rel="modulepreload" href="/js/attachments.js">
     <link rel="modulepreload" href="/js/autogrow.js">
+    <link rel="modulepreload" href="/js/board-hint.js">
+    <link rel="modulepreload" href="/js/board-templates.js">
     <link rel="modulepreload" href="/js/bots.js">
+    <link rel="modulepreload" href="/js/canned-replies.js">
     <link rel="modulepreload" href="/js/caps-guard.js">
     <link rel="modulepreload" href="/js/chat-mutes.js">
     <link rel="modulepreload" href="/js/chat-pins.js">
     <link rel="modulepreload" href="/js/code-highlight.js">
     <link rel="modulepreload" href="/js/command-line.js">
-    <link rel="modulepreload" href="/js/compose-preview.js">
     <link rel="modulepreload" href="/js/composer-limits.js">
     <link rel="modulepreload" href="/js/composer-paste.js">
     <link rel="modulepreload" href="/js/composer-toolbar.js">
@@ -165,59 +420,64 @@
     <link rel="modulepreload" href="/js/copy-link.js">
     <link rel="modulepreload" href="/js/draft-notice.js">
     <link rel="modulepreload" href="/js/drafts.js">
+    <link rel="modulepreload" href="/js/dsa-reports.js">
+    <link rel="modulepreload" href="/js/early-fetch.js">
     <link rel="modulepreload" href="/js/embeds/lazy.js">
     <link rel="modulepreload" href="/js/emoji-picker.js">
+    <link rel="modulepreload" href="/js/featured-link-url.js">
     <link rel="modulepreload" href="/js/field-edit.js">
     <link rel="modulepreload" href="/js/focus-utils.js">
-    <link rel="modulepreload" href="/js/format-help.js">
     <link rel="modulepreload" href="/js/fun-state.js">
     <link rel="modulepreload" href="/js/gallery-picks.js">
     <link rel="modulepreload" href="/js/gifs.js">
+    <link rel="modulepreload" href="/js/graphviz.js">
+    <link rel="modulepreload" href="/js/heat.js">
     <link rel="modulepreload" href="/js/icons.js">
-    <link rel="modulepreload" href="/js/lightbox-fullscreen.js">
-    <link rel="modulepreload" href="/js/list-motion.js">
+    <link rel="modulepreload" href="/js/lang-detect.js">
+    <link rel="modulepreload" href="/js/link-preview.js">
+    <link rel="modulepreload" href="/js/link-safety.js">
     <link rel="modulepreload" href="/js/long-post.js">
+    <link rel="modulepreload" href="/js/markup-extras.js">
     <link rel="modulepreload" href="/js/math.js">
     <link rel="modulepreload" href="/js/mention-lazy.js">
     <link rel="modulepreload" href="/js/nav-items.js">
     <link rel="modulepreload" href="/js/newcomer-tour.js">
     <link rel="modulepreload" href="/js/notification-days.js">
     <link rel="modulepreload" href="/js/notification-filter.js">
-    <link rel="modulepreload" href="/js/passphrase.js">
     <link rel="modulepreload" href="/js/password-strength.js">
+    <link rel="modulepreload" href="/js/pin-options.js">
     <link rel="modulepreload" href="/js/poll-preview.js">
     <link rel="modulepreload" href="/js/polls.js">
+    <link rel="modulepreload" href="/js/post-notices.js">
+    <link rel="modulepreload" href="/js/post-translate.js">
     <link rel="modulepreload" href="/js/quote-card-action.js">
-    <link rel="modulepreload" href="/js/reader-safety.js">
+    <link rel="modulepreload" href="/js/reaction-set.js">
     <link rel="modulepreload" href="/js/reltime.js">
     <link rel="modulepreload" href="/js/request-retry.js">
-    <link rel="modulepreload" href="/js/reveal-spoilers.js">
     <link rel="modulepreload" href="/js/rich-blocks.js">
     <link rel="modulepreload" href="/js/rich-paste.js">
-    <link rel="modulepreload" href="/js/sortable-tables.js">
-    <link rel="modulepreload" href="/js/stat-count.js">
+    <link rel="modulepreload" href="/js/server-drafts.js">
+    <link rel="modulepreload" href="/js/signup-consent.js">
     <link rel="modulepreload" href="/js/still-gif.js">
-    <link rel="modulepreload" href="/js/submit-shortcut.js">
+    <link rel="modulepreload" href="/js/top-menu.js">
     <link rel="modulepreload" href="/js/twemoji-flags.js">
+    <link rel="modulepreload" href="/js/vendor-cdn.js">
     <link rel="modulepreload" href="/js/vendor-load.js">
-    <link rel="modulepreload" href="/js/vendor/minidenticons.js">
-    <link rel="modulepreload" href="/js/vendor/nanoevents.js">
+    <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/minidenticons@4.2.1/minidenticons.js" integrity="sha384-BH2lO7xa7heN2Q1h4goJgo4DRT744++4acM5okyZrSrFAB82NVJZxapvYnIJ1NwF" crossorigin="anonymous">
+    <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/nanoevents@10.0.0/index.js" integrity="sha384-GFmlVWvhQtcAvaqc47uOL6vnIGn5EV4doUARyKgkjqwcpiTgRskPvbRAOTW7ZL33" crossorigin="anonymous">
     <link rel="modulepreload" href="/js/wall-reply.js">
-    <link rel="modulepreload" href="/js/word-diff.js">
     <link rel="modulepreload" href="/js/composer-format.js">
     <link rel="modulepreload" href="/js/embeds/classify.js">
-    <link rel="modulepreload" href="/js/lang-detect.js">
-    <link rel="modulepreload" href="/js/link-preview.js">
-    <link rel="modulepreload" href="/js/link-safety.js">
     <link rel="modulepreload" href="/js/sanitize.js">
+    <link rel="modulepreload" href="/js/translate-languages.js">
     <link rel="modulepreload" href="/js/vendor-loader.js">
-    <link rel="modulepreload" href="/js/vendor/idb-keyval.js">
-    <link rel="modulepreload" href="/js/vendor/text-field-edit.js">
-    <link rel="modulepreload" href="/js/vendor/punycode/punycode.es6.js">
+    <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/idb-keyval@6.3.0/dist/index.js" integrity="sha384-6MX9HxdUFDE8aDbEiWuYu16jm4jmhhQJFItTZky0FKFaPevnCGHxI5UlG+Mc2Qd3" crossorigin="anonymous">
+    <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/punycode@2.3.1/punycode.es6.js" integrity="sha384-PFc26wvBRRy6a4xfJ9oTzm3i3yklyXvLykadL6eLk0UhW2jVTtV7QfZqtC0AEoEl" crossorigin="anonymous">
+    <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/text-field-edit@4.1.1/index.js" integrity="sha384-vuIGRkmWiSRHQHgwr99KxwMQSXFMsyireI1T4+GnCy3l3+T8Oy5I8AkVkEUaVS4r" crossorigin="anonymous">
     <!-- modulepreload:end -->
   </head>
   <body>
-    <a class="skip-link" href="#main-content" data-i18n="shell.skipToContent">Skip to content</a>
+    <a class="skip-link" href="#main-content" data-i18n="shell.skipToContent">skip to content</a>
     <header class="site-header">
       <div class="header-inner">
         <a class="brand" href="/" data-app-link aria-label="Wempo's Forum home" data-i18n-aria-label="shell.brandHome">
@@ -226,25 +486,25 @@
         </a>
         <search class="header-search">
           <form id="site-search" data-form="site-search" action="/" method="get">
-            <label class="visually-hidden" for="search-query" data-i18n="shell.searchLabel">Search posts and people</label>
+            <label class="visually-hidden" for="search-query" data-i18n="shell.searchLabel">search posts and people</label>
             <input id="search-query" type="search" name="q" maxlength="100" placeholder="Search posts or people" data-i18n-placeholder="shell.searchPlaceholder">
-            <button class="button button-secondary icon-button" type="submit" aria-label="Search" data-i18n-aria-label="shell.search">
+            <button class="button button-secondary icon-button" type="submit" aria-label="search" data-i18n-aria-label="shell.search">
               <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                 <path d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z"/><path d="M21 21l-4.35-4.35"/>
               </svg>
             </button>
           </form>
         </search>
-        <button id="theme-toggle" class="button button-secondary icon-button" type="button" aria-label="Switch to dark theme" data-i18n-aria-label="theme.switchToDark"></button>
-        <nav class="account-nav" aria-label="Site and account navigation" data-i18n-aria-label="shell.accountNav" id="account-actions"></nav>
+        <button id="theme-toggle" class="button button-secondary icon-button" type="button" aria-label="switch to dark theme" data-i18n-aria-label="theme.switchToDark"></button>
+        <nav class="account-nav" aria-label="site and account navigation" data-i18n-aria-label="shell.accountNav" id="account-actions"></nav>
       </div>
     </header>
     <!-- v5.58: drawn by routes/account-nav.js from the one list in js/nav-items.js.
          v5.63 (L9): until the session read answers, a static guest-safe fallback
          (Home + Sign in only) keeps the bar usable; the renderer replaces it. -->
-    <nav class="mobile-bar" aria-label="Mobile navigation" data-i18n-aria-label="shell.mobileNav">
-      <a class="mobile-bar-item" href="/" data-nav-fallback="home" aria-label="Home" data-i18n-aria-label="shell.home"><span data-i18n="shell.home">Home</span></a>
-      <a class="mobile-bar-item" href="/login" data-nav-fallback="signin" aria-label="Sign in" data-i18n-aria-label="shell.signIn"><span data-i18n="shell.signIn">Sign in</span></a>
+    <nav class="mobile-bar" aria-label="mobile navigation" data-i18n-aria-label="shell.mobileNav">
+      <a class="mobile-bar-item" href="/" data-nav-fallback="home" aria-label="home" data-i18n-aria-label="shell.home"><span data-i18n="shell.home">home</span></a>
+      <a class="mobile-bar-item" href="/login" data-nav-fallback="signin" aria-label="sign in" data-i18n-aria-label="shell.signIn"><span data-i18n="shell.signIn">sign in</span></a>
     </nav>
     <div class="status-bar">
       <p id="status-message" role="status"></p>
@@ -254,21 +514,32 @@
       <p>Your browser is too old to run Wempo's Forum. Please update it or switch to a current browser, then reload this page. <a href="https://www.mozilla.org/firefox/new/">Get an up-to-date browser</a></p>
     </div>
     <main id="main-content" class="main-content" tabindex="-1">
-      <h1 class="visually-hidden" data-i18n="shell.tagline">Wempo's Forum: Have fun and meet new people!</h1>
-      <p data-i18n="shell.loading">Loading:3</p>
+      <h1 class="visually-hidden" data-i18n="shell.tagline">Wempo's Forum: have fun and meet new people!</h1>
+      <p data-i18n="shell.loading">loading:3</p>
     </main>
     <footer class="site-footer">
-      <p><span data-i18n="shell.footer">Made by ItsWempo. Be chill, be kind, and have fun :3</span> <span id="version-tag"></span> · <a data-source-link data-i18n="shell.sourceCode" href="https://github.com/Wempo-s-Silly-Projects/wempos-forum">Source code</a><span data-emoji-credit hidden> · <a data-i18n="shell.emojiCredit" href="https://github.com/ez-me/twemoji-fork">emoji: Twemoji (CC-BY 4.0)</a> · <a data-i18n="shell.constituentFlagsCredit" href="https://github.com/lrenhrda/twemoji-constituent-flags">twemoji-constituent-flags (ISC)</a></span> · <a data-i18n="shell.flagsCredit" href="https://github.com/b3yc0d3/twemoji-flags">twemoji-flags (CC-BY 4.0)</a> · <a data-i18n="shell.moremojiCredit" href="https://moremoji.allezsoyez.com/">MOREmoji (CC-BY 4.0)</a> · <a data-i18n="shell.tuxCredit" href="https://isc.tamu.edu/~lewing/linux/">Tux: Larry Ewing &amp; The GIMP</a></p>
+      <p><span data-i18n="shell.footer">made by ItsWempo. be chill, be kind, and have fun :3</span> <span id="version-tag"></span> · <a data-source-link data-i18n="shell.sourceCode" href="https://github.com/Wempo-s-Silly-Projects/wempos-forum">source code</a><span data-emoji-credit hidden> · <a data-i18n="shell.emojiCredit" href="https://github.com/ez-me/twemoji-fork">emoji: Twemoji (CC-BY 4.0)</a> · <a data-i18n="shell.constituentFlagsCredit" href="https://github.com/lrenhrda/twemoji-constituent-flags">twemoji-constituent-flags (ISC)</a> · <a data-i18n="shell.brazilFlagsCredit" href="https://github.com/vincent-caetano/tweemoji-brazil-state-flags">tweemoji-brazil-state-flags (CC-BY 4.0)</a></span> · <a data-i18n="shell.flagsCredit" href="https://github.com/b3yc0d3/twemoji-flags">twemoji-flags (CC-BY 4.0)</a> · <a data-i18n="shell.moremojiCredit" href="https://moremoji.allezsoyez.com/">MOREmoji (CC-BY 4.0)</a></p>
     </footer>
     <dialog id="report-dialog" aria-labelledby="report-title">
       <form data-form="report">
-        <h2 id="report-title" data-i18n="shell.reportTitle">Report this post</h2>
-        <p data-i18n="shell.reportIntro">Tell mods what needs their attention.</p>
-        <label for="report-reason" data-i18n="shell.reportReason">Reason</label>
+        <h2 id="report-title" data-i18n="shell.reportTitle">report this post</h2>
+        <p data-i18n="shell.reportIntro">tell the admins what needs a look.</p>
+        <!-- Illegal-content reports (Discourse-parity F9, opt-in module
+             dsa-reporting): js/dsa-reports.js shows this for posts only. -->
+        <fieldset id="report-illegal" class="report-illegal" hidden>
+          <label class="report-check"><input type="checkbox" id="report-illegal-toggle" name="illegal"> <span data-i18n="dsaReports.reason">it's illegal</span></label>
+          <p class="muted" data-i18n="dsaReports.reasonDesc">report content you believe violates the law. please explain why and identify the relevant law or country if you can.</p>
+          <div id="report-illegal-fields" hidden>
+            <label for="report-law" data-i18n="dsaReports.law">which law or country (optional)</label>
+            <input id="report-law" name="law" type="text" maxlength="200" autocomplete="off">
+            <label class="report-check"><input type="checkbox" id="report-good-faith" name="goodFaith"> <span data-i18n="dsaReports.confirm">i confirm that i believe this content is illegal and that the information in this report is accurate and complete to the best of my knowledge.</span></label>
+          </div>
+        </fieldset>
+        <label for="report-reason" data-i18n="shell.reportReason">reason</label>
         <textarea id="report-reason" name="reason" rows="4" maxlength="500" required></textarea>
         <div class="form-actions">
-          <button class="button button-secondary" type="button" data-action="close-report" data-i18n="common.cancel">Cancel</button>
-          <button class="button button-danger" type="submit" data-i18n="shell.reportSend">Send report</button>
+          <button class="button button-secondary" type="button" data-action="close-report" data-i18n="common.cancel">cancel</button>
+          <button class="button button-danger" type="submit" data-i18n="shell.reportSend">send report</button>
         </div>
       </form>
     </dialog>
@@ -277,30 +548,30 @@
          click on the dialog or backdrop close it. -->
     <dialog id="gif-picker" aria-labelledby="gif-picker-title">
       <div class="gif-picker-head">
-        <h2 id="gif-picker-title" data-i18n="shell.galleryTitle">Gallery</h2>
-        <button class="button button-quiet" type="button" data-action="cancel-gif-picker" data-i18n="common.close">Close</button>
+        <h2 id="gif-picker-title" data-i18n="shell.galleryTitle">gallery</h2>
+        <button class="button button-quiet" type="button" data-action="cancel-gif-picker" data-i18n="common.close">close</button>
       </div>
-      <p class="gif-picker-note" data-i18n="shell.galleryNote">Community uploads are moderated before they appear here. Select up to your spare image slots.</p>
+      <p class="gif-picker-note" data-i18n="shell.galleryNote">community uploads get moderated before they show up here. pick up to your spare image slots.</p>
       <div class="gif-upload-row">
         <input id="gif-marketplace-file" type="file" accept="image/gif,image/jpeg,image/png,image/webp" hidden data-composer-input="gif-marketplace">
-        <button class="button button-secondary" type="button" data-action="choose-gif-upload" data-i18n="shell.galleryUpload">Upload an image for review</button>
+        <button class="button button-secondary" type="button" data-action="choose-gif-upload" data-i18n="shell.galleryUpload">upload an image for review</button>
         <span class="form-note" data-i18n="shell.galleryFormats">GIF, JPEG, PNG, or WebP, up to 10 MiB.</span>
       </div>
       <!-- Wave 21: sort + this account's recently used images (local-only). -->
-      <label class="gif-sort-label"><span data-i18n="shell.gallerySort">Sort</span>
+      <label class="gif-sort-label"><span data-i18n="shell.gallerySort">sort</span>
         <select id="gif-sort">
-          <option value="newest" data-i18n="shell.gallerySortNewest">Newest</option>
-          <option value="popular" data-i18n="shell.gallerySortPopular">Most used</option>
+          <option value="newest" data-i18n="shell.gallerySortNewest">newest</option>
+          <option value="popular" data-i18n="shell.gallerySortPopular">most used</option>
         </select>
       </label>
-      <h3 id="gif-recents-title" class="gif-recents-title" hidden data-i18n="shell.galleryRecent">Recently used</h3>
+      <h3 id="gif-recents-title" class="gif-recents-title" hidden data-i18n="shell.galleryRecent">recently used</h3>
       <div id="gif-recents" class="gif-grid gif-recents" role="group" aria-labelledby="gif-recents-title" hidden></div>
-      <div id="gif-grid" class="gif-grid" role="group" aria-label="Gallery uploads" data-i18n-aria-label="shell.galleryUploads"></div>
+      <div id="gif-grid" class="gif-grid" role="group" aria-label="gallery uploads" data-i18n-aria-label="shell.galleryUploads"></div>
       <div class="gif-picker-foot">
-        <button class="button" type="button" data-action="confirm-gif-picker" data-i18n="shell.galleryInsert">Insert selected</button>
+        <button class="button" type="button" data-action="confirm-gif-picker" data-i18n="shell.galleryInsert">insert selected</button>
       </div>
     </dialog>
-    <dialog id="attachment-lightbox" class="attachment-lightbox" aria-label="Full image view" data-i18n-aria-label="shell.lightbox">
+    <dialog id="attachment-lightbox" class="attachment-lightbox" aria-label="full image view" data-i18n-aria-label="shell.lightbox">
       <img id="attachment-lightbox-image" alt="">
     </dialog>
     <!-- Destructive-action confirmation (v2.4.1 feature): one shared dialog
@@ -311,47 +582,47 @@
       <h2 id="confirm-title"></h2>
       <p id="confirm-message"></p>
       <div class="form-actions">
-        <button class="button button-secondary" type="button" data-action="confirm-cancel" data-i18n="common.cancel">Cancel</button>
-        <button class="button button-danger" id="confirm-delete" type="button" data-action="confirm-delete" data-i18n="common.delete">Delete</button>
-        <button class="button button-danger" id="confirm-block" type="button" data-action="confirm-block" data-i18n="common.block">Block</button>
+        <button class="button button-secondary" type="button" data-action="confirm-cancel" data-i18n="common.cancel">cancel</button>
+        <button class="button button-danger" id="confirm-delete" type="button" data-action="confirm-delete" data-i18n="common.delete">delete</button>
+        <button class="button button-danger" id="confirm-block" type="button" data-action="confirm-block" data-i18n="common.block">block</button>
       </div>
     </dialog>
     <dialog id="poll-dialog" aria-labelledby="poll-dialog-title">
       <form data-form="poll-dialog">
-        <h2 id="poll-dialog-title" data-i18n="shell.pollTitle">Add a poll</h2>
-        <p class="gif-picker-note" data-i18n="shell.pollIntro">One poll per thread, posted together with your message. Members can change their vote.</p>
-        <label class="visually-hidden" for="poll-question" data-i18n="shell.pollQuestion">Poll question</label>
+        <h2 id="poll-dialog-title" data-i18n="shell.pollTitle">add a poll</h2>
+        <p class="gif-picker-note" data-i18n="shell.pollIntro">one poll per post, posted together with your message. people can change their vote.</p>
+        <label class="visually-hidden" for="poll-question" data-i18n="shell.pollQuestion">poll question</label>
         <input id="poll-question" type="text" maxlength="200" required placeholder="Ask the forum something" data-i18n-placeholder="shell.pollPlaceholder">
         <div class="form-field">
-          <label for="poll-option-1" data-i18n="shell.pollOption1">Option 1</label>
+          <label for="poll-option-1" data-i18n="shell.pollOption1">option 1</label>
           <input id="poll-option-1" type="text" maxlength="80" required aria-describedby="poll-options-note">
         </div>
         <div class="form-field">
-          <label for="poll-option-2" data-i18n="shell.pollOption2">Option 2</label>
+          <label for="poll-option-2" data-i18n="shell.pollOption2">option 2</label>
           <input id="poll-option-2" type="text" maxlength="80" required>
         </div>
         <div class="form-field">
-          <label for="poll-option-3" data-i18n="shell.pollOption3">Option 3 (optional)</label>
+          <label for="poll-option-3" data-i18n="shell.pollOption3">option 3 (optional)</label>
           <input id="poll-option-3" type="text" maxlength="80">
         </div>
         <div class="form-field">
-          <label for="poll-option-4" data-i18n="shell.pollOption4">Option 4 (optional)</label>
+          <label for="poll-option-4" data-i18n="shell.pollOption4">option 4 (optional)</label>
           <input id="poll-option-4" type="text" maxlength="80">
         </div>
-        <p id="poll-options-note" class="gif-picker-note" data-i18n="shell.pollOptionsNote">Two to four non-duplicate options.</p>
+        <p id="poll-options-note" class="gif-picker-note" data-i18n="shell.pollOptionsNote">two to four options, no repeats.</p>
         <div class="form-field">
-          <label for="poll-closes" data-i18n="polls.deadlineLabel">Closing time</label>
+          <label for="poll-closes" data-i18n="polls.deadlineLabel">closing time</label>
           <select id="poll-closes">
-            <option value="" data-i18n="polls.deadlineNone">No closing time</option>
-            <option value="3600" data-i18n="polls.deadlineHour">In 1 hour</option>
-            <option value="86400" data-i18n="polls.deadlineDay">In 1 day</option>
-            <option value="604800" data-i18n="polls.deadlineWeek">In 1 week</option>
-            <option value="2592000" data-i18n="polls.deadlineMonth">In 30 days</option>
+            <option value="" data-i18n="polls.deadlineNone">no closing time</option>
+            <option value="3600" data-i18n="polls.deadlineHour">in 1 hour</option>
+            <option value="86400" data-i18n="polls.deadlineDay">in 1 day</option>
+            <option value="604800" data-i18n="polls.deadlineWeek">in 1 week</option>
+            <option value="2592000" data-i18n="polls.deadlineMonth">in 30 days</option>
           </select>
         </div>
         <div class="form-actions">
-          <button class="button button-secondary" type="button" data-action="cancel-poll-dialog" data-i18n="common.cancel">Cancel</button>
-          <button class="button button-primary" type="submit" data-action="confirm-poll-dialog" data-i18n="shell.pollAdd">Add poll</button>
+          <button class="button button-secondary" type="button" data-action="cancel-poll-dialog" data-i18n="common.cancel">cancel</button>
+          <button class="button button-primary" type="submit" data-action="confirm-poll-dialog" data-i18n="shell.pollAdd">add poll</button>
         </div>
       </form>
     </dialog>

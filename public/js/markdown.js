@@ -27,6 +27,8 @@
 // ever reach an href. No dependencies: the parser is plain string walking.
 import { t } from "./i18n.js";
 import { FLAG_NAMES, MOREMOJI_FLAGS, shortcodeSrc } from "./twemoji-flags.js";
+import { BOARD_BY_SLUG } from "./boards.js";
+import { siteModuleOptedIn } from "./site-modules.js";
 
 const SAFE_PREFIXES = ["http://", "https://", "/"];
 const SPOILER_MARK = "||";
@@ -36,7 +38,7 @@ const REVEAL_KEYS = new Set(["Enter", " "]);
 // A link target is safe only when it starts with a known-safe scheme or is a
 // same-origin absolute path. "javascript:", "data:", "vbscript:", malformed
 // URLs and any other scheme are refused by the caller (literal text instead).
-export function isSafeLinkUrl(raw) {
+export function isSafeLinkUrl(raw         )          {
   const value = String(raw ?? "").trim();
   if (value === "") return false;
   // Control characters and escapes can slip a scheme past the prefix test
@@ -65,7 +67,7 @@ export function isSafeLinkUrl(raw) {
 //   span rides the final text run exactly once.
 // A mention is an "@" preceded by the text start or a non-word character,
 // then a word-only handle — the exact token shape the API's notify scan uses
-// (api/mentions.mjs). Renders as a same-origin /users/<name> anchor. The
+// (api/mentions.ts). Renders as a same-origin /users/<name> anchor. The
 // handle is regex-restricted to [A-Za-z0-9_], so it can never escape its href
 // segment; hrefs stay relative, and internal anchors (unlike links) get no
 // target attribute — they ride the SPA router like profile links.
@@ -73,19 +75,80 @@ const MENTION_PATTERN = /(?:^|[^a-zA-Z0-9_])@([a-zA-Z0-9_]+)/g;
 const MENTION_LOOKBEHIND = 1; // the non-word char MENTION_PATTERN consumes before "@"
 
 // The next mention token at or after `from`; -1 when there is none.
-function nextMentionOpen(value, from) {
+function nextMentionOpen(value        , from        )         {
   MENTION_PATTERN.lastIndex = from;
   let match;
   while ((match = MENTION_PATTERN.exec(value)) !== null) {
-    return match.index + (match[0].length - match[1].length) - 1; // "@" position
+    return match.index + (match[0].length - (match[1] ?? "").length) - 1; // "@" position
   }
   return -1;
 }
 
 // The handle that starts at an "@" position (after the "@").
-function mentionHandleAt(value, at) {
+function mentionHandleAt(value        , at        )                {
   const match = /^@([a-zA-Z0-9_]+)/.exec(value.slice(at));
-  return match ? match[1] : null;
+  return match?.[1] ?? null;
+}
+
+// A hashtag (A20, Discourse's #category / #tag links; the "hashtags" module,
+// off by default) is a "#" after the text start or a char that isn't
+// [A-Za-z0-9_&/#] (so URL fragments, "&#38;" and "##" never match), then a
+// 2-24 char slug of [A-Za-z0-9-] that starts and ends alphanumeric and holds
+// at least one letter ("#123" stays text), then an optional "::tag". A letter
+// or digit of any script right after ends the match ("#café" stays text).
+// The slug folds to lowercase, so it can never escape its href segment: a
+// board slug links /c/<slug>, anything else (or any "::tag") /tag/<slug>.
+// Inline code and fenced blocks are consumed before a "#" is ever seen.
+const HASHTAG_SLUG = /(?=[A-Za-z0-9-]*[A-Za-z])([A-Za-z0-9](?:[A-Za-z0-9-]{0,22}[A-Za-z0-9]))(::tag)?(?![\p{L}\p{N}_])/u.source;
+const HASHTAG_PATTERN = new RegExp("(?:^|[^A-Za-z0-9_&/#])#" + HASHTAG_SLUG, "gu");
+const HASHTAG_AT = new RegExp("#" + HASHTAG_SLUG, "uy");
+const HASHTAG_LOOKBEHIND = 2; // the char HASHTAG_PATTERN consumes before "#" (2 units when astral)
+export const HASHTAGS_MODULE = "hashtags";
+
+// The next hashtag "#" at or after `from`; -1 when there is none. The scan
+// starts two units early so the char before a "#" at `from` still counts.
+function nextHashtagOpen(value        , from        )         {
+  HASHTAG_PATTERN.lastIndex = Math.max(0, from - HASHTAG_LOOKBEHIND);
+  let match;
+  while ((match = HASHTAG_PATTERN.exec(value)) !== null) {
+    const at = match.index + match[0].indexOf("#");
+    if (at >= from) return at;
+    HASHTAG_PATTERN.lastIndex = at + 1;
+  }
+  return -1;
+}
+
+// The hashtag that starts at a "#" position: { slug (lowercase), typed,
+// forceTag, length } or null.
+                          
+               
+                
+                    
+                 
+ 
+
+                                
+                        
+               
+               
+                
+ 
+
+export function hashtagAt(value        , at        )                 {
+  HASHTAG_AT.lastIndex = at;
+  const match = HASHTAG_AT.exec(value);
+  if (!match) return null;
+  const typed = match[1] ?? "";
+  return { slug: typed.toLowerCase(), typed, forceTag: Boolean(match[2]), length: match[0].length };
+}
+
+// Where a hashtag goes and what its chip says: a board (unless "::tag") gets
+// its translated name, a tag keeps the text as typed.
+export function hashtagTarget(hashtag                                              )                {
+  const board = hashtag.forceTag ? null : BOARD_BY_SLUG[hashtag.slug];
+  return board
+    ? { kind: "board", href: "/c/" + hashtag.slug, text: "#" + board.label, label: t("hashtags.boardLink", { name: board.label }) }
+    : { kind: "tag", href: "/tag/" + hashtag.slug, text: "#" + hashtag.typed, label: t("tags.pageTitle", { label: hashtag.slug }) };
 }
 
 // Wave 19: parseInline only ever scans forward, so the next occurrence of a
@@ -96,7 +159,9 @@ function mentionHandleAt(value, at) {
 // `lookbehind` is how many chars before a hit its match consumed (the mention
 // pattern eats the char before "@"): a hit is reusable only while that whole
 // match still starts at or after `from`, so results never change.
-function forwardFinder(search, lookbehind = 0) {
+                                       
+
+function forwardFinder(search        , lookbehind = 0)         {
   let lastFrom = -1;
   let lastAt = -1;
   return (from) => {
@@ -108,8 +173,8 @@ function forwardFinder(search, lookbehind = 0) {
   };
 }
 
-function inlineFinders(value) {
-  const seek = (needle) => forwardFinder((from) => value.indexOf(needle, from));
+function inlineFinders(value        , hashtags = false) {
+  const seek = (needle        )         => forwardFinder((from) => value.indexOf(needle, from));
   return {
     code: seek("`"),
     bold: seek("**"),
@@ -121,15 +186,18 @@ function inlineFinders(value) {
     closeParen: seek(")"),
     em: forwardFinder((from) => nextItalicOpen(value, from)),
     mention: forwardFinder((from) => nextMentionOpen(value, from), MENTION_LOOKBEHIND),
+    hashtag: hashtags ? forwardFinder((from) => nextHashtagOpen(value, from), HASHTAG_LOOKBEHIND) : ()         => -1,
   };
 }
 
 // `spoilerRanges` (optional): each consumed spoiler's [start, end) span in
 // `text` is pushed onto it, so maskSpoilers hides exactly what renders hidden.
-export function parseInline(document, text, spoilerRanges = null) {
+                                            
+
+export function parseInline(document          , text         , spoilerRanges                        = null)         {
   const value = String(text ?? "");
-  const find = inlineFinders(value);
-  const nodes = [];
+  const find = inlineFinders(value, siteModuleOptedIn(HASHTAGS_MODULE, document));
+  const nodes         = [];
   let start = 0;
   let index = 0;
   while (index < value.length) {
@@ -140,7 +208,8 @@ export function parseInline(document, text, spoilerRanges = null) {
     const linkOpen = find.link(index);
     const emOpen = find.em(index);
     const mentionOpen = find.mention(index);
-    const next = pickFirst([codeOpen, boldOpen, strikeOpen, spoilerOpen, emOpen, linkOpen, mentionOpen]);
+    const hashtagOpen = find.hashtag(index);
+    const next = pickFirst([codeOpen, boldOpen, strikeOpen, spoilerOpen, emOpen, linkOpen, mentionOpen, hashtagOpen]);
     if (next === -1 || next >= value.length) break;
     const emitPre = () => {
       if (next > start) pushPlain(document, nodes, value.slice(start, next));
@@ -213,6 +282,21 @@ export function parseInline(document, text, spoilerRanges = null) {
       start = index = close + 1;
       continue;
     }
+    // Hashtag token (A20): "#board" → /c/<slug>, "#tag" / "#slug::tag" → /tag/<slug>.
+    const hashtag = next === hashtagOpen ? hashtagAt(value, next) : null;
+    if (hashtag) {
+      emitPre();
+      const target = hashtagTarget(hashtag);
+      const anchor = document.createElement("a");
+      anchor.textContent = target.text;
+      anchor.href = target.href;
+      anchor.setAttribute("class", "hashtag");
+      anchor.setAttribute("data-kind", target.kind);
+      anchor.setAttribute("aria-label", target.label);
+      nodes.push(anchor);
+      start = index = next + hashtag.length;
+      continue;
+    }
     // Mention token (C2): "@handle" → a same-origin /users/<handle> anchor.
     const handle = mentionHandleAt(value, next);
     if (handle) {
@@ -233,7 +317,7 @@ export function parseInline(document, text, spoilerRanges = null) {
     const wellFormed = closeBracket !== -1 && parenOpen === closeBracket + 1 && parenClose !== -1;
     const label = wellFormed ? value.slice(next + 1, closeBracket) : null;
     const url = wellFormed ? value.slice(parenOpen + 1, parenClose) : null;
-    if (isImage || !wellFormed || label === "" || !isSafeLinkUrl(url)) {
+    if (isImage || !wellFormed || label === null || label === "" || url === null || !isSafeLinkUrl(url)) {
       // Refused: no pre-text run; the bracket and URL stay literal.
       index = next + 1;
       continue;
@@ -256,7 +340,7 @@ export function parseInline(document, text, spoilerRanges = null) {
 }
 
 // An italic opener is a "*" not doubled and not followed by whitespace.
-function nextItalicOpen(value, from) {
+function nextItalicOpen(value        , from        )         {
   let at = value.indexOf("*", from);
   while (at !== -1) {
     if (value[at + 1] !== undefined && value[at + 1] !== " " && value.slice(at, at + 2) !== "**") {
@@ -267,7 +351,7 @@ function nextItalicOpen(value, from) {
   return -1;
 }
 
-function pickFirst(indices) {
+function pickFirst(indices                   )         {
   let best = -1;
   for (const at of indices) {
     if (at !== -1 && (best === -1 || at < best)) best = at;
@@ -275,20 +359,20 @@ function pickFirst(indices) {
   return best;
 }
 
-function makeText(document, text) {
+function makeText(document          , text        )       {
   return document.createTextNode(text);
 }
 
 // Plain text runs only (never code, links or spoilers): a ":name:" shortcode
 // for one of the self-hosted Twemoji-style pictures (twemoji-flags pride
-// flags, MOREmoji faces and flags, our forum emoji) becomes its image.
+// flags, MOREmoji faces and flags) becomes its image.
 // Any other ":word:" stays text.
 const SHORTCODE = /:([a-z0-9_]+):/g;
 
-function pushPlain(document, nodes, text) {
+function pushPlain(document          , nodes        , text        )       {
   let last = 0;
   for (const match of text.matchAll(SHORTCODE)) {
-    const name = match[1];
+    const name = match[1] ?? "";
     const src = shortcodeSrc(name);
     if (!src) continue;
     if (match.index > last) nodes.push(makeText(document, text.slice(last, match.index)));
@@ -298,7 +382,7 @@ function pushPlain(document, nodes, text) {
   if (last < text.length) nodes.push(makeText(document, text.slice(last)));
 }
 
-function makeShortcode(document, name, src) {
+function makeShortcode(document          , name        , src        )                   {
   const img = document.createElement("img");
   img.setAttribute("src", src);
   img.setAttribute("alt", `:${name}:`);
@@ -306,7 +390,7 @@ function makeShortcode(document, name, src) {
   return img;
 }
 
-function makeInline(document, tagName, text) {
+function makeInline                                       (document          , tagName   , text        )                           {
   const element = document.createElement(tagName);
   element.textContent = text;
   return element;
@@ -314,7 +398,7 @@ function makeInline(document, tagName, text) {
 
 // Spoiler (wave 2026-11-21-3): blacked-out text behind a focusable button;
 // screen readers hear the label, not the hidden text, until it is revealed.
-function makeSpoiler(document, text) {
+function makeSpoiler(document          , text        )                  {
   const spoiler = makeInline(document, "span", text);
   spoiler.className = "spoiler";
   spoiler.setAttribute("role", "button");
@@ -336,7 +420,7 @@ function makeSpoiler(document, text) {
 }
 
 // Reveal for this reader only: the text stays, the button semantics go.
-export function revealSpoiler(spoiler) {
+export function revealSpoiler(spoiler         )       {
   if (/\bspoiler-revealed\b/.test(spoiler.className)) return;
   spoiler.className = `${spoiler.className} spoiler-revealed`;
   spoiler.removeAttribute("role");
@@ -354,31 +438,37 @@ export function revealSpoiler(spoiler) {
 // never code fences) goes through parseInline, and only the spans it turns
 // into spoilers are masked. A "||" inside code or bold can then never pair
 // with a real spoiler's opener and leave the spoiler's words bare (wave 15).
+// (A stand-in, not a real Document: only what parseInline touches.)
 const MASK_DOCUMENT = {
-  createTextNode: (text) => ({ text }),
+  createTextNode: (text        ) => ({ text }),
   createElement: () => ({ setAttribute() {}, addEventListener() {} }),
-};
+}                       ;
 
-const inlineRuns = (block) => {
+                    
+               
+             
+ 
+
+const inlineRuns = (block              )               => {
   if (block.kind === "code") return [];
-  const lines = block.text.map((line, i) => ({ line, at: block.at[i] }));
+  const lines = block.text.map((line, i) => ({ line, at: block.at[i] ?? 0 }));
   if (block.kind === "list" || block.kind === "quote") return lines.map((entry) => [entry]);
   return [lines];
 };
 
 // Raw [start, end) spans of the spoilers one run renders.
-function runSpoilerSpans(run) {
-  const offsets = [];
+function runSpoilerSpans(run                     )                 {
+  const offsets           = [];
   run.forEach(({ line, at }, i) => {
     for (let k = 0; k < line.length; k += 1) offsets.push(at + k);
     if (i < run.length - 1) offsets.push(at + line.length);
   });
-  const ranges = [];
+  const ranges                 = [];
   parseInline(MASK_DOCUMENT, run.map(({ line }) => line).join("\n"), ranges);
-  return ranges.map(([start, end]) => [offsets[start], offsets[end - 1] + 1]);
+  return ranges.map(([start, end])               => [offsets[start] ?? 0, (offsets[end - 1] ?? 0) + 1]);
 }
 
-export function maskSpoilers(text) {
+export function maskSpoilers(text         )         {
   const value = String(text ?? "");
   if (!value.includes(SPOILER_MARK)) return value;
   const spans = scanBlocks(value).flatMap(inlineRuns).flatMap(runSpoilerSpans)
@@ -395,12 +485,12 @@ export function maskSpoilers(text) {
 
 // A cut-down preview that can never give a spoiler away: mask FIRST, then
 // cut, so a spoiler split by the cut is already ▒▒▒ (wave 17). Shared by the
-// client and the server (api/core/spoilers.mjs) — one implementation.
+// client and the server (api/core/spoilers.ts) — one implementation.
 const ELLIPSIS = "\u2026";
 const HIGH_SURROGATE_MIN = 0xd800;
 const HIGH_SURROGATE_MAX = 0xdbff;
 
-export function maskedExcerpt(text, max) {
+export function maskedExcerpt(text         , max        )         {
   const masked = maskSpoilers(text);
   if (masked.length <= max) return masked;
   // Wave 19: never cut between an emoji's two UTF-16 halves.
@@ -413,18 +503,39 @@ export function maskedExcerpt(text, max) {
 // the post page's own h1/h2 hierarchy is not for post bodies), "- " lists,
 // and quote/paragraph runs (the pre-existing convention). Blocks keep their
 // RAW text (inline rendering happens at build time).
-export function parseBlocks(body) {
-  // eslint-disable-next-line no-unused-vars -- `at` is destructured only to omit it from the rest copy
-  return scanBlocks(body).map(({ at, ...block }) => block);
+                            
+               
+                 
+               
+ 
+
+                               
+                  
+                 
+                
+ 
+
+                           
+                                       
+                 
+ 
+
+                                                                
+                                       
+                                                                                   
+
+export function parseBlocks(body         )                  {
+  // Copy each entry without its `at` offset.
+  return scanBlocks(body).map((entry) => Object.fromEntries(Object.entries(entry).filter(([key]) => key !== "at"))                 );
 }
 
 // parseBlocks plus `at`: each text entry's raw offset in the body (internal,
 // for maskSpoilers).
-function scanBlocks(body) {
+function scanBlocks(body         )                 {
   const lines = String(body ?? "").split("\n");
-  const blocks = [];
-  let fence = null;
-  let list = null;
+  const blocks                 = [];
+  let fence                            = null;
+  let list                           = null;
   let lineStart = 0;
   for (const line of lines) {
     const at = lineStart;
@@ -484,7 +595,7 @@ function scanBlocks(body) {
   return blocks;
 }
 
-function flushList(blocks, getList) {
+function flushList(blocks                , getList                                )       {
   const list = getList();
   if (list && list.text.length) blocks.push(list);
 }

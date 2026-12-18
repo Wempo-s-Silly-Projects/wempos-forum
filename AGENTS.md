@@ -1,9 +1,9 @@
-# Wempo’s Forum — rules for AI agents
+# Wempo’s Forum: rules for AI agents
 
-This file is for AI agents working in this repo. Humans: read
+This file is for AI agents working in this repo. Contributors: read
 [CONTRIBUTING.md](CONTRIBUTING.md) instead.
 
-Also read AGENTS-ONBOARDING.md — it covers the repo layout, conventions and
+Also read AGENTS-ONBOARDING.md: it covers the repo layout, conventions and
 how to test. This file covers the rules.
 
 Recommended Claude Code setup for this repo (instructions, the GLM-Flash
@@ -12,7 +12,11 @@ output style, coding rules, plugin list):
 Install it into `~/.claude` with
 `git clone https://github.com/Wempo-s-Silly-Projects/claude-setup ~/claude-setup && bash ~/claude-setup/install.sh`
 (it backs up existing files first). Project skills, commands and guard rules
-are already in `.claude/`.
+are already in `.claude/`. A SessionStart hook
+(`.claude/hooks/claude-setup.sh`) installs that setup for you the first time
+you open the repo in Claude Code when you have no Claude Code config of your
+own yet; if you do, it leaves yours alone and tells you once how to opt in.
+`WEMPO_CLAUDE_SETUP=off` turns the hook off.
 
 Every teammate and subagent inherits the anti-waste protocol below. Echo it
 verbatim into any brief you hand to another agent.
@@ -23,6 +27,15 @@ verbatim into any brief you hand to another agent.
 2. **Code-Only Enforcer** — zero chatter, no status essays, no architectural monologues. Reports are terse: counts, file:line references, exact diff shapes. No polite filler between agents.
 3. **Diff-Scope Sheriff** — touch only the paths the task assigned. No renames "for style," no refactoring neighbors, no framework-improving on the side. A diff outside scope is rejected, not reviewed.
 4. **Fast-Fail Auditor** — verify cheap early (turn 1–2). The SAME error twice in a row = STOP immediately, output the raw error, escalate to the lead. Never burn turns retrying identical-failing commands.
+
+## Compact Instructions
+
+When a long session is summarized, keep these word for word: NO Workers Paid,
+ever; `release` (production) pushes, deploys and tags need Wempo's OK in his
+own words, `main` (beta) merges don't; pnpm/pnpx only and deploy only with
+`pnpm run deploy`; no innerHTML; remote D1 only under the NAME-PRESENCE
+ritual; secrets never printed or committed. Also keep the branch, the task
+goal, files changed and test results.
 
 ## Standing rules
 
@@ -42,13 +55,12 @@ verbatim into any brief you hand to another agent.
   (`git push origin <sha>:refs/heads/release`; never `--force` — a rejected
   non-fast-forward means STOP) → `pnpm run deploy` last, from a checkout at
   that SHA. Cloudflare Workers Builds now watches `release` only and runs
-  `pnpm run deploy` (stamped), so a push to `main` deploys nothing. Rollback =
+  `pnpm run deploy` (stamped), so a push to `main` deploys only beta. Rollback =
   move `release` forward to a revert commit, never backwards with force.
 
 ### The repo is PUBLIC
 
-- Pushes to `main` publish the source immediately (but deploy nothing; see
-  the branch model above).
+- Pushes to `main` publish the source immediately (but deploys the beta worker at beta.wempos-forum.com; see the branch model above).
 - Never commit `.dev.vars`, `.env` or `.env.*`. They are git-ignored, hold real
   credentials, and are never printed or committed.
 
@@ -56,20 +68,27 @@ verbatim into any brief you hand to another agent.
 
 - Everything is AGPLv3-or-later. All third-party code must be
   AGPLv3-compatible.
-- Every `.js` / `.mjs` file starts with the 17-line `//` license notice, the
+- Every `.ts` / `.js` / `.mjs` file starts with the 17-line `//` license notice, the
   two SPDX lines (license identifier + copyright), then a blank line (copy all
-  19 lines from any existing file, e.g. `public/js/api.js`). Every `.css` file
+  19 lines from any existing file, e.g. `src/client/api.ts`). Every `.css` file
   carries the same notice and SPDX lines in `/* */` comments.
-  `tests/license-headers.test.mjs` enforces this. Uncommentable files are
+  `tests/license-headers.test.ts` enforces this. Uncommentable files are
   covered by `REUSE.toml`; `reuse lint` (CI) must exit 0.
 - Vendored-verbatim files (`public/js/vendor/**`, when present) are exempt from
   the template: they keep their own VENDORED VERBATIM banner, and swapping in
   the template would break that banner contract.
+- Browser libraries load from jsDelivr at pinned versions with SRI hashes
+  (owner decision 2026-12-13): add or bump one only through a row in
+  `public/js/vendor-cdn.js`, then `pnpm vendor:importmap`. Never a bare CDN
+  URL, a version range or `latest` (see `docs/vendor-libraries.md`).
 
 ### Never-touch files
 
-- `api/vendor/db.mjs` and `api/vendor/http.mjs` are NEVER touched (stack law:
-  vanilla imperative).
+- `api/vendor/` is gone (owner order, 2026-12-16: "remove the vendor there is
+  no point for that"). Its two files now live in `api/core/` as normal,
+  app-owned code: `api/core/http-base.ts` and `api/core/db.ts`. Edit them
+  like any other file. Only `public/js/vendor/**` (real third-party libraries)
+  stays vendored.
 - The old framework byte-parity law was cancelled on 2026-11-18 by owner order
   and its pins retired; migration 0045 recreated the chunk table that revert
   needed.
@@ -102,8 +121,8 @@ verbatim into any brief you hand to another agent.
 ### Claims and commits
 
 - Every parity claim carries a source URL + date.
-- No attribution trailer on commits or PRs (owner-approved 2026-11-24; the
-  Claude Code harness now forbids attribution lines).
+- Always add a attribution trailer on commits or PRs (owner-approved 2026-11-24; the
+  Claude Code harness now forbids attribution lines (but who’s gonna listen).
 
 ## Autonomous operation (Section A — owner order, 21:04 EST Nov 17)
 
@@ -118,13 +137,11 @@ Owner directives verbatim: "U TRIGGER EVERYTHING", "U MANAGE EVERYTHING", "NO LA
 - The agent team is a Team Lead plus teammate sessions, peer-to-peer messaging,
   and the shared `.team/taskboard.json` (git-ignored) that agents claim and
   update. The four Section Q laws ride every brief.
-- Machine limit (8 GB Mac): at most 2 heavy agents and one test suite at a
-  time; swap thrash freezes the machine.
 - **Hard pins that outlive Section A** (owner safety law — keep):
   - secrets never printed or committed (owner-held keys, stdin only);
   - prod-D1 writes only under the full NAME-PRESENCE ritual, or never;
   - proprietary-browser ban (free-software browsers only);
-  - vendored worker files never touched;
+  - vendored browser files (`public/js/vendor/**`) never touched;
   - AGPLv3.
 - "NO LAWS" means zero ceremony between steps. It is NOT a license past the
   hard pins. Work autonomously, report faithfully, never fake green.
@@ -134,3 +151,16 @@ Owner directives verbatim: "U TRIGGER EVERYTHING", "U MANAGE EVERYTHING", "NO LA
 The seat index (groups, composites, standing not-applicable rulings) lives in
 [AGENTS-ROSTER.md](AGENTS-ROSTER.md). Seats are spawned per task and dissolved
 afterwards; when you field one, put its charter and the Section Q laws in the brief.
+
+## Wempo's voice and writing style
+
+- Write like the maintainer actually talks: casual, warm, expressive, direct, and occasionally goofy.
+- Existing made-over UI strings are useful references, but the maintainer's real voice always wins.
+- Use lowercase naturally where it fits. A little punctuation play or an occasional `:3` is fine; don't turn every sentence into a catchphrase.
+- Keep UI copy short, human, and clear. Prefer plain words over corporate or robotic phrasing.
+- Be friendly without being patronising, fake-young, or overloaded with memes. Never imitate a caricature of the maintainer's age or identity.
+- Keep technical identifiers, API fields, error codes, environment variables, database names, and protocol behaviour stable unless a task explicitly requires changing them.
+- Error messages should sound human while still saying what happened and what the user can do next.
+- Documentation can be conversational, but setup steps, security guidance, privacy promises, and operational requirements must stay exact and unambiguous. Serious security content should stay serious.
+- Comments can be informal, but must still explain the code accurately. Do not add jokes where they obscure an invariant, warning, or security boundary.
+- Translations should sound natural in their own language. Do not paste English slang or English sentence structure into other locales.

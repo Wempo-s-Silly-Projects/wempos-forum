@@ -2,7 +2,7 @@
 
 Three small things that celebrate the community's traditions: the Question
 of the Day (QOTD) threads and the showcase board. One new read-only module
-(`api/traditions.mjs`, two GET routes), no migration, nothing new stored,
+(`api/traditions.ts`, two GET routes), no migration, nothing new stored,
 no new tracking.
 
 ## F1 — QOTD chip + today's question

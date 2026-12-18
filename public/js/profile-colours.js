@@ -27,14 +27,15 @@
 // A failing colour shows a warning (never a block: the member decides) with
 // a one-click suggestion — the same hue darkened or lightened just enough to
 // pass the failing theme. Coloris (MIT, vendored verbatim) is the picker on
-// both fields; it loads lazily, same-origin, only on the member's own editor.
+// both fields; it loads lazily (pinned jsDelivr copy), only on the member's own editor.
 import { colord, extend } from "./vendor/colord.mjs";
 import a11yPlugin from "./vendor/colord-a11y.mjs";
 import { t } from "./i18n.js";
+import { pinVendorElement } from "./vendor-cdn.js";
 
 extend([a11yPlugin]);
 
-// Mirrors constants.mjs PROFILE_CONTRAST_MIN (pinned equal by the tests).
+// Mirrors constants.ts PROFILE_CONTRAST_MIN (pinned equal by the tests).
 export const PROFILE_CONTRAST_MIN = 4.5;
 // The --paper token of each theme in styles.css (pinned by the tests).
 export const THEME_SURFACES = Object.freeze({ light: "#fffaf0", dark: "#1d2836" });
@@ -47,13 +48,38 @@ const COLORIS_SCRIPT = "./vendor/coloris.min.js";
 const COLORIS_STYLESHEET = "/js/vendor/coloris.min.css";
 const COLOUR_FIELD_CLASS = "profile2-colour-field";
 
-export const contrastRatio = (foreground, background) => colord(foreground).contrast(background);
+                              
+                                        
+                      
+                
+              
+ 
+                               
+                    
+                   
+                        
+                            
+ 
+                               
+                
+              
+                            
+ 
+                                                         
+// Coloris's default export: a configure function with an init() hook.
+                   
+                                           
+                    
+ 
+const isColoris = (value         )                   => typeof value === "function";
 
-const parseHex = (value) => (typeof value === "string" && HEX_COLOUR.test(value.trim()) ? value.trim() : null);
+export const contrastRatio = (foreground        , background        )         => colord(foreground).contrast(background);
+
+const parseHex = (value         )                => (typeof value === "string" && HEX_COLOUR.test(value.trim()) ? value.trim() : null);
 
 // The colour itself when it already passes; otherwise the nearest step of the
 // same hue (darker on a light surface, lighter on a dark one) that does.
-export function suggestContrastFix(hex, background, minimum = PROFILE_CONTRAST_MIN) {
+export function suggestContrastFix(hex        , background        , minimum         = PROFILE_CONTRAST_MIN)         {
   const start = colord(hex);
   if (start.contrast(background) >= minimum) return start.toHex();
   const darken = colord(background).luminance() > LIGHT_SURFACE_LUMINANCE;
@@ -64,50 +90,50 @@ export function suggestContrastFix(hex, background, minimum = PROFILE_CONTRAST_M
   return darken ? "#000000" : "#ffffff";
 }
 
-const themeCheck = (hex, surface) => {
+const themeCheck = (hex        , surface        )             => {
   const ratio = contrastRatio(hex, surface);
   return { ratio, ok: ratio >= PROFILE_CONTRAST_MIN };
 };
 
 // { light, dark, failing, suggestion } for an accent, or null when the value
 // is not a colour (an empty field clears the accent: nothing to check).
-export function accentContrastReport(value) {
+export function accentContrastReport(value         )                      {
   const hex = parseHex(value);
   if (!hex) return null;
   const light = themeCheck(hex, THEME_SURFACES.light);
   const dark = themeCheck(hex, THEME_SURFACES.dark);
-  const failing = !light.ok ? "light" : !dark.ok ? "dark" : null;
+  const failing               = !light.ok ? "light" : !dark.ok ? "dark" : null;
   const suggestion = failing ? suggestContrastFix(hex, THEME_SURFACES[failing]) : null;
   return { light, dark, failing, suggestion };
 }
 
 // { ratio, ok, suggestion } for a banner colour under white text, or null.
-export function bannerContrastReport(value) {
+export function bannerContrastReport(value         )                      {
   const hex = parseHex(value);
   if (!hex) return null;
   const { ratio, ok } = themeCheck(hex, BANNER_TEXT);
   return { ratio, ok, suggestion: ok ? null : suggestContrastFix(hex, BANNER_TEXT) };
 }
 
-const formatRatio = (ratio) => String(Math.round(ratio * 10) / 10);
+const formatRatio = (ratio        )         => String(Math.round(ratio * 10) / 10);
 
 // The warning sentence for a report, or "" when the colour passes.
-export function contrastMessage(kind, report) {
+export function contrastMessage(kind        , report                       )         {
   if (!report) return "";
   if (kind === "banner") {
-    return report.ok ? "" : t("profile2.contrastBanner", { ratio: formatRatio(report.ratio) });
+    return !("ok" in report) || report.ok ? "" : t("profile2.contrastBanner", { ratio: formatRatio(report.ratio) });
   }
-  if (!report.failing) return "";
+  if (!("failing" in report) || !report.failing) return "";
   const key = report.failing === "light" ? "profile2.contrastLight" : "profile2.contrastDark";
   return t(key, { ratio: formatRatio(report[report.failing].ratio) });
 }
 
-const reportFor = (kind, value) => (kind === "banner" ? bannerContrastReport(value) : accentContrastReport(value));
+const reportFor = (kind        , value         )                        => (kind === "banner" ? bannerContrastReport(value) : accentContrastReport(value));
 
 // A live note under one colour input: the warning plus a "Use #xxxxxx"
 // button that writes the suggestion back and fires input + change (the
 // accent's change handler saves it; the banner field saves with its form).
-export function attachContrastWarning(input, kind) {
+export function attachContrastWarning(input                  , kind        )                       {
   const document = input.ownerDocument;
   const note = document.createElement("p");
   note.className = "profile2-contrast-note";
@@ -122,7 +148,7 @@ export function attachContrastWarning(input, kind) {
     const message = contrastMessage(kind, report);
     text.textContent = message;
     note.hidden = !message;
-    fix.hidden = !message || !report.suggestion;
+    fix.hidden = !message || !report?.suggestion;
     if (report && report.suggestion) {
       fix.textContent = t("profile2.contrastUse", { color: report.suggestion });
       fix.dataset.colour = report.suggestion;
@@ -142,23 +168,23 @@ export function attachContrastWarning(input, kind) {
   return note;
 }
 
-let colorisLoading = null;
+let colorisLoading                          = null;
 
-// Coloris loads once per page: its stylesheet as a same-origin <link>
-// (style-src 'self'), its module by dynamic import (script-src 'self').
-function loadColoris(document) {
+// Coloris loads once per page: its stylesheet as a pinned, SRI-checked <link>,
+// its module by dynamic import through the vendor import map.
+function loadColoris(document          )                   {
   colorisLoading ??= (async () => {
     const link = document.createElement("link");
     link.rel = "stylesheet";
-    link.href = COLORIS_STYLESHEET;
+    pinVendorElement(link, "href", COLORIS_STYLESHEET);
     document.head.append(link);
-    const module = await import(COLORIS_SCRIPT);
+    const module                        = await import(COLORIS_SCRIPT);
     return module.default;
   })();
   return colorisLoading;
 }
 
-function colorisOptions() {
+function colorisOptions()                          {
   return {
     el: "." + COLOUR_FIELD_CLASS,
     alpha: false,
@@ -174,18 +200,22 @@ function colorisOptions() {
 
 // Wires the editor's colour fields: contrast notes always; the Coloris
 // picker when it loads (a typed hex keeps working if it never does).
-export function enhanceProfileColours(root, { loadPicker = loadColoris } = {}) {
-  const fields = [
-    [root.querySelector("#profile-banner-color"), "banner"],
-    [root.querySelector(".accent-color-input"), "accent"],
-  ].filter(([input]) => input);
+export function enhanceProfileColours(
+  root         ,
+  { loadPicker = loadColoris }                                                            = {},
+)                   {
+  const fields                                     = [];
+  for (const [selector, kind] of [["#profile-banner-color", "banner"], [".accent-color-input", "accent"]]         ) {
+    const input = root.querySelector                  (selector);
+    if (input) fields.push([input, kind]);
+  }
   for (const [input, kind] of fields) {
     input.classList.add(COLOUR_FIELD_CLASS);
     attachContrastWarning(input, kind);
   }
   if (!fields.length) return Promise.resolve(false);
   return loadPicker(root.ownerDocument).then((coloris) => {
-    if (typeof coloris !== "function") return false;
+    if (!isColoris(coloris)) return false;
     // The ESM build never self-initialises: init() builds the picker DOM
     // (it is a no-op once #clr-picker exists), and configuring before it
     // threw on the missing element.

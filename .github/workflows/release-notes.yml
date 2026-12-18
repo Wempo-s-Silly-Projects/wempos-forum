@@ -1,0 +1,65 @@
+name: Release Notes
+
+# Adapted from Discourse's release notes workflow
+# (https://github.com/discourse/discourse, GPL-2.0-or-later). Read-only: it
+# lists the commits between two refs, grouped by type, and never tags, pushes
+# or deploys.
+on:
+  workflow_dispatch:
+    inputs:
+      from:
+        description: "Starting ref (exclusive): a tag, branch or commit. `origin/release` is what production runs."
+        required: true
+        default: "origin/release"
+        type: string
+      to:
+        description: "Ending ref (inclusive). `HEAD` is the newest commit."
+        required: true
+        default: "HEAD"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # Only a superseded pull-request run is cancelled; runs on main finish.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  notes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      FROM_REF: ${{ inputs.from || 'origin/release' }}
+      TO_REF: ${{ inputs.to || 'HEAD' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+
+      - name: Write release notes
+        run: |
+          mkdir -p tmp/notes
+          node scripts/release-notes.ts "$FROM_REF" "$TO_REF" | tee tmp/notes/release-notes.md
+          from_date=$(git show -s --date=format:'%Y-%m-%d' --format=%cd "${FROM_REF}^{commit}")
+          to_date=$(git show -s --date=format:'%Y-%m-%d' --format=%cd "${TO_REF}^{commit}")
+          {
+            echo "## Release notes"
+            echo
+            echo "From: $FROM_REF ($(git rev-parse --short "$FROM_REF"), $from_date)"
+            echo "To: $TO_REF ($(git rev-parse --short "$TO_REF"), $to_date)"
+            echo
+            cat tmp/notes/release-notes.md
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Export notes
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-notes
+          path: tmp/notes/release-notes.md

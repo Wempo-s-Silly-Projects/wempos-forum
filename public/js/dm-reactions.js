@@ -18,7 +18,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// DM message reactions (v5.44, api/dm-reactions.mjs): the like/dislike pair
+// DM message reactions (v5.44, api/dm-reactions.ts): the like/dislike pair
 // under a 1:1 DM bubble. A pure builder — the composer passes onToggle,
 // which does the PUT/DELETE and the repaint. Pressing your own reaction asks
 // to remove it (null); pressing the other asks to set it. Counts come from
@@ -26,17 +26,32 @@
 import { t } from "./i18n.js";
 import { createIcon } from "./icons.js";
 
-const VALUES = [["like", "thumbUp", "render.like"], ["dislike", "thumbDown", "render.dislike"]];
+const VALUES = [["like", "thumbUp", "render.like"], ["dislike", "thumbDown", "render.dislike"]]         ;
 
-export const dmReactionPath = (messageId) => {
+/** Reaction counts and the reader's own pick, as the thread read sends them. */
+                            
+                       
+                 
+                    
+ 
+
+/** The parts of a DM the reaction row reads. */
+                                    
+                      
+                                      
+ 
+
+                                                                                             
+
+export const dmReactionPath = (messageId         )         => {
   const id = Number(messageId);
   const ok = typeof messageId === "string" ? /^[1-9][0-9]{0,14}$/.test(messageId) : Number.isSafeInteger(id) && id > 0;
   if (!ok) throw new RangeError("bad id");
   return new URL(`/api/dm/messages/${id}/reaction`, "https://wempos-forum.invalid").pathname;
 };
 
-export function buildDmReactions(document, message, onToggle) {
-  const reactions = message.reactions || {};
+export function buildDmReactions(document          , message                   , onToggle                  )                 {
+  const reactions                   = message.reactions || {};
   const wrap = document.createElement("div");
   wrap.className = "dm-reactions";
   wrap.setAttribute("role", "group");

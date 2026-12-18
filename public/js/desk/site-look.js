@@ -19,7 +19,7 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // v5.19.0: the desk's branding section — the forum's name, tagline and
-// footer (api/branding.mjs). The boxes hold what the owner SAVED (empty =
+// footer (api/branding.ts). The boxes hold what the owner SAVED (empty =
 // the default, shown as the placeholder), so saving an untouched form keeps
 // the translated default copy. The server enforces staff-only, the length
 // limits and the word filter; values are painted with textContent only.
@@ -33,28 +33,37 @@ const FIELDS = [
   { name: "footer", labelKey: "desk.branding.footerLabel" },
 ];
 
-export function createBrandingEditor(data, document) {
+/** /api/admin/branding: saved values, defaults and length limits by field name. */
+                               
+                                                            
+                                                               
+                                                            
+ 
+
+export function createBrandingEditor(data                                 , document          )                  {
   const saved = data && data.saved ? data.saved : {};
   const defaults = data && data.defaults ? data.defaults : {};
   const limits = data && data.limits ? data.limits : {};
   const fields = FIELDS.map((field) => {
+    const savedValue = saved[field.name];
+    const defaultValue = defaults[field.name];
     const wrapper = createInput(document, {
       id: "branding-" + field.name,
       name: field.name,
       label: t(field.labelKey),
       maxLength: limits[field.name],
-      value: typeof saved[field.name] === "string" ? saved[field.name] : "",
+      value: typeof savedValue === "string" ? savedValue : "",
       description: field.helpKey ? t(field.helpKey) : undefined,
     });
     const input = wrapper.querySelector("input");
-    if (input && typeof defaults[field.name] === "string") input.placeholder = defaults[field.name];
+    if (input && typeof defaultValue === "string") input.placeholder = defaultValue;
     return wrapper;
   });
   return createForm(document, "branding-save", fields, t("desk.branding.saveButton"));
 }
 
 // Saves all three boxes; an empty box puts that piece back to the default.
-export async function submitBrandingSave(text) {
+export async function submitBrandingSave(text                          )                   {
   return api("/api/admin/branding", {
     method: "POST",
     body: { name: text("name"), tagline: text("tagline"), footer: text("footer") },

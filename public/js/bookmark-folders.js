@@ -33,27 +33,40 @@ const NAME_MAX = 40;
 const CONTROL_CHARS = /\p{Cc}/u;
 export const FOLDERS_PATH = "/api/me/bookmark-folders";
 
+                                 
+                      
+               
+ 
+
+                                                                        
+
+                         
+                                        
+                                                            
+                                        
+ 
+
 // Advisory mirror of the server's rule (trimmed, 1-40 characters, no control
 // characters); the server enforces it.
-export function normalizeFolderName(raw) {
+export function normalizeFolderName(raw         )                {
   if (typeof raw !== "string") return null;
   const name = raw.trim();
   const length = [...name].length;
   return length >= 1 && length <= NAME_MAX && !CONTROL_CHARS.test(name) ? name : null;
 }
 
-export function folderItemsPath(folderId, before) {
+export function folderItemsPath(folderId         , before                         )         {
   const path = FOLDERS_PATH + "/" + Number(folderId) + "/items";
   return before ? path + "?before=" + encodeURIComponent(before) : path;
 }
 
-const folderHref = (folderId) => {
+const folderHref = (folderId         )         => {
   const url = new URL("/bookmarks", LINK_BASE);
   if (folderId) url.searchParams.set("folder", String(Number(folderId)));
   return url.pathname + url.search;
 };
 
-function chip(document, label, href, current) {
+function chip(document          , label        , href        , current         )                    {
   const link = document.createElement("a");
   link.className = "feed-view";
   link.textContent = label;
@@ -63,7 +76,7 @@ function chip(document, label, href, current) {
   return link;
 }
 
-export function createFolderFilter(document, folders, activeId) {
+export function createFolderFilter(document          , folders                           , activeId         )              {
   const nav = document.createElement("nav");
   nav.className = "feed-views saved-folders";
   nav.setAttribute("aria-label", t("folders.filterLabel"));
@@ -81,7 +94,7 @@ export function createFolderFilter(document, folders, activeId) {
   return nav;
 }
 
-function actionButton(document, className, action, label, folder) {
+function actionButton(document          , className        , action        , label        , folder                )                    {
   const button = document.createElement("button");
   button.className = ["button", "button-quiet", className].join(" ");
   button.type = "button";
@@ -92,7 +105,7 @@ function actionButton(document, className, action, label, folder) {
   return button;
 }
 
-export function createFolderManage(document, folder) {
+export function createFolderManage(document          , folder                )              {
   const box = document.createElement("div");
   box.className = "form-actions folder-manage";
   box.append(
@@ -102,7 +115,7 @@ export function createFolderManage(document, folder) {
   return box;
 }
 
-function addSelect(document, postId, folders, onAdd) {
+function addSelect(document          , postId        , folders                           , onAdd             )                    {
   const select = document.createElement("select");
   select.className = "folder-add";
   select.setAttribute("aria-label", t("folders.addTo"));
@@ -116,8 +129,8 @@ function addSelect(document, postId, folders, onAdd) {
     option.textContent = String(folder.name);
     select.append(option);
   }
-  select.addEventListener("change", (event) => {
-    const folderId = Number(event.target.value);
+  select.addEventListener("change", () => {
+    const folderId = Number(select.value);
     if (folderId > 0) onAdd(postId, folderId);
   });
   return select;
@@ -125,10 +138,14 @@ function addSelect(document, postId, folders, onAdd) {
 
 // Adds the per-card folder control to every saved card not yet decorated
 // (load-more pages call it again on the same container).
-export function decorateSavedCards(container, document, { folders, activeFolderId, onAdd }) {
+export function decorateSavedCards(
+  container            ,
+  document          ,
+  { folders, activeFolderId, onAdd }                                                                                      ,
+)       {
   const active = Number(activeFolderId) || null;
   if (!active && !folders.length) return;
-  for (const card of [...container.querySelectorAll("article.post-card")]) {
+  for (const card of [...container.querySelectorAll             ("article.post-card")]) {
     if (card.dataset.folderControl === "1") continue;
     card.dataset.folderControl = "1";
     const postId = Number(card.dataset.postId);
@@ -148,38 +165,38 @@ export function decorateSavedCards(container, document, { folders, activeFolderI
 }
 
 // The select's handler: add, then say where it went and reset the select.
-export function folderAdder({ folders, setMessage }) {
-  return async (postId, folderId) => {
+export function folderAdder({ folders, setMessage }                                                                            )              {
+  return async (postId        , folderId        ) => {
     await api(FOLDERS_PATH + "/" + Number(folderId) + "/items/" + Number(postId), { method: "PUT" });
     const folder = folders.find((row) => Number(row.id) === Number(folderId));
     setMessage(t("folders.added", { name: folder ? String(folder.name) : "" }));
   };
 }
 
-export function createFolderActions({ setMessage, prompt, confirm }) {
-  const rerender = () => state.renderRoute(state.activeRoute);
+export function createFolderActions({ setMessage, prompt, confirm }               )                                                                   {
+  const rerender = () => state.renderRoute?.(state.activeRoute);
   return {
     "folder-create": async () => {
       const name = normalizeFolderName(prompt(t("folders.namePrompt"), ""));
       if (!name) return;
-      const data = await api(FOLDERS_PATH, { method: "POST", body: { name } });
+      const data = await api                                             (FOLDERS_PATH, { method: "POST", body: { name } });
       setMessage(t("folders.created"));
-      state.router.navigate(folderHref(data?.folder?.id));
+      state.router?.navigate(folderHref(data?.folder?.id));
     },
-    "folder-rename": async (button) => {
+    "folder-rename": async (button             ) => {
       const name = normalizeFolderName(prompt(t("folders.namePrompt"), button.dataset.folderName || ""));
       if (!name) return;
       await api(FOLDERS_PATH + "/" + Number(button.dataset.folderId), { method: "PATCH", body: { name } });
       await rerender();
       setMessage(t("folders.renamed"));
     },
-    "folder-delete": async (button) => {
+    "folder-delete": async (button             ) => {
       if (!confirm(t("folders.deleteConfirm", { name: button.dataset.folderName || "" }))) return;
       await api(FOLDERS_PATH + "/" + Number(button.dataset.folderId), { method: "DELETE" });
       setMessage(t("folders.deleted"));
-      state.router.navigate(folderHref(null));
+      state.router?.navigate(folderHref(null));
     },
-    "folder-remove-item": async (button) => {
+    "folder-remove-item": async (button             ) => {
       await api(FOLDERS_PATH + "/" + Number(button.dataset.folderId) + "/items/" + Number(button.dataset.postId),
         { method: "DELETE" });
       await rerender();

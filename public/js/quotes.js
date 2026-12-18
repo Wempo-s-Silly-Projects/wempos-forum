@@ -33,16 +33,16 @@ export const QUOTE_SNIPPET_LIMIT = 120;
 // Collapses every run of whitespace (newlines and tabs included) to single
 // spaces and trims the ends, so raw post text renders single-line. Used by
 // render.js for preview snippets too — snippets arrive as raw body text.
-export const collapseWhitespace = (text) =>
+export const collapseWhitespace = (text         )         =>
   String(text ?? "").replace(/\s+/g, " ").trim();
 
-// Same truncation shape the backend's replySnippet uses (api/posts.mjs):
+// Same truncation shape the backend's replySnippet uses (api/posts.ts):
 // over the limit → first `limit` characters plus an ellipsis.
-const truncate = (text, limit) =>
+const truncate = (text        , limit        )         =>
   text.length > limit ? text.slice(0, limit) + "…" : text;
 
 // One prefill line: "> @<username>: <≤120-char single-line snippet>\n".
-export const quoteLine = (username, body) =>
+export const quoteLine = (username         , body         )         =>
   `> @${collapseWhitespace(username)}: ` +
   `${truncate(collapseWhitespace(body), QUOTE_SNIPPET_LIMIT)}\n`;
 
@@ -50,7 +50,7 @@ export const quoteLine = (username, body) =>
 // the textarea. Text only — never innerHTML, never markup. Batch H: the line
 // goes in through field-edit.js (native undo; plain .value splice for a field
 // without selection support). Returns the new value (handy for tests).
-export function prefillQuote(textarea, username, body) {
+export function prefillQuote(textarea                     , username         , body         )         {
   replaceFieldRange(textarea, 0, 0, quoteLine(username, body));
   textarea.focus();
   return textarea.value;

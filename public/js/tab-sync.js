@@ -26,12 +26,18 @@
 import { EVENTS } from "./event-bus.js";
 
 export const TAB_SYNC_CHANNEL = "wempos-forum-sync";
-const UNREAD_SOURCES = new Set(["notifications", "dms"]);
-const THEMES = new Set(["light", "dark"]);
+const UNREAD_SOURCES = new Set         (["notifications", "dms"]);
+const THEMES = new Set         (["light", "dark"]);
 
-const isCount = (value) => Number.isSafeInteger(value) && value >= 0;
+const isCount = (value         )                  => typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 
-function relay(bus, lastUnread, data) {
+                         
+                                                
+                                                                      
+ 
+                                                                                         
+
+function relay(bus        , lastUnread                      , data                             )       {
   if (!data || typeof data !== "object") return;
   if (data.type === "signout") bus.emit(EVENTS.remoteSignout);
   else if (data.type === "theme" && THEMES.has(data.theme)) bus.emit(EVENTS.remoteTheme, data.theme);
@@ -42,16 +48,18 @@ function relay(bus, lastUnread, data) {
 }
 
 // Returns { close } or null when BroadcastChannel is missing or refused.
-export function createTabSync({ bus, Channel = globalThis.BroadcastChannel } = {}) {
+                                                                           
+
+export function createTabSync({ bus, Channel = globalThis.BroadcastChannel }                 = {}                  )                           {
   if (typeof Channel !== "function") return null;
-  let channel;
+  let channel                  ;
   try {
     channel = new Channel(TAB_SYNC_CHANNEL);
   } catch {
     return null;
   }
-  const lastUnread = new Map();
-  const post = (message) => {
+  const lastUnread = new Map                 ();
+  const post = (message         )       => {
     try {
       channel.postMessage(message);
     } catch {
@@ -60,10 +68,10 @@ export function createTabSync({ bus, Channel = globalThis.BroadcastChannel } = {
   };
   const unsubscribe = [
     bus.on(EVENTS.signout, () => post({ type: "signout" })),
-    bus.on(EVENTS.theme, (theme) => {
+    bus.on(EVENTS.theme, (theme         ) => {
       if (THEMES.has(theme)) post({ type: "theme", theme });
     }),
-    bus.on(EVENTS.unread, (source, count) => {
+    bus.on(EVENTS.unread, (source         , count         ) => {
       if (!UNREAD_SOURCES.has(source) || !isCount(count) || lastUnread.get(source) === count) return;
       lastUnread.set(source, count);
       post({ type: "unread", source, count });

@@ -27,10 +27,10 @@ import { t } from "./i18n.js";
 // count. The badge leads the author row; screen readers hear "Rank N by
 // votes" from a visually-hidden label instead of the bare "#N". The number
 // is the order on this page view; it touches no storage, makes no request.
-export function numberSuggestionCards(document, container) {
+export function numberSuggestionCards(document          , container            )       {
   const cards = [...container.querySelectorAll("div.post-list")]
     .flatMap((list) => [...list.children])
-    .filter((node) => String(node.className).split(" ").includes("post-card"));
+    .filter((node)                      => String(node.className).split(" ").includes("post-card"));
   cards.forEach((card, index) => {
     if (card.dataset.suggestionRank) return;
     const author = card.querySelector("div.post-author");

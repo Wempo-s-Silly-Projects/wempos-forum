@@ -8,7 +8,7 @@ Owner asks, in order:
 
 Law: "private and anonymous" tracking is fine and "big brother" tracking is banned. No non-essential cookies. No user, IP or UA identifier in any stored row. Network actions are explicit. GPC/DNT are honoured. Defaults law: activity-revealing features are OPT-IN. FSF wording posture. AGPLv3. Migrations are CREATE-only and fresh-numbered. Every painted string goes through `t()` in all 66 locales.
 
-Pattern source: this design reuses the web-vitals pipeline. It reads `migrations/0079_web_vitals.sql`, `api/vitals.mjs` (always-204 beacon, same-origin check, `rateLimit(…, "vitals")`, whole-or-nothing validation, daily upsert, pruning on write and on read) and `public/js/vitals.js` (`vitalsAllowed(nav)` GPC/DNT gate, `sendBeacon` falling back to `fetch` with `credentials: "omit"`). It also reuses the private analytics in `api/analytics.mjs` (`utcDay()`, DNT/GPC and bot skips, 90-day retention).
+Pattern source: this design reuses the web-vitals pipeline. It reads `migrations/0079_web_vitals.sql`, `api/vitals.ts` (always-204 beacon, same-origin check, `rateLimit(…, "vitals")`, whole-or-nothing validation, daily upsert, pruning on write and on read) and `public/js/vitals.js` (`vitalsAllowed(nav)` GPC/DNT gate, `sendBeacon` falling back to `fetch` with `credentials: "omit"`). It also reuses the private analytics in `api/analytics.ts` (`utcDay()`, DNT/GPC and bot skips, 90-day retention).
 
 Nothing gets built until the owner answers the questions marked **OWNER**, which are collected in §12.
 
@@ -40,7 +40,7 @@ The desk has to state all of this honestly (§6).
 
 A **feature** is a code module that can be switched off, such as `emoji-picker`. The features exist in code. Their run state lives in D1.
 
-- **The feature registry is in code** (root `constants.mjs`, `EXPERIMENT_FEATURES`, frozen). Each entry holds:
+- **The feature registry is in code** (root `constants.ts`, `EXPERIMENT_FEATURES`, frozen). Each entry holds:
   - the key and its variants (`["off","on"]`);
   - the audience (`members` | `everyone`);
   - the allowed `events`;
@@ -79,7 +79,7 @@ At most `EXPERIMENT_MAX_RUNNING = 3` experiments can be at `stage=experiment` at
 - **The ramp is monotone.** A member is *enrolled* when `u_in < rollout_pct/100`, where `u_in` uses the hash with suffix `":in"`. The variant comes from a second, independent hash (suffix `":v"`) mapped onto the weights. Raising 10→50→100 keeps everyone already enrolled, so nobody flips variant during a ramp.
 - **Members who are not enrolled get `defaultWhenUnset` and are not counted.**
 - **Salt or secret? (OWNER Q2.)** The recommendation is a per-experiment 32-byte salt from `crypto.getRandomValues`, stored in `experiments.salt` and never returned by any API, including staff APIs. This needs no new owner-held secret. Anyone with D1 read access (staff and owner only) could recompute buckets, but they can already see overrides. The alternative is HMAC-SHA-256 under a new `EXPERIMENTS_SECRET`, put in by the owner via stdin.
-- **Tom can't learn Bob's variant.** Flags go only in Bob's own `GET /api/session` response (already `no-store`; this slate pins it). They are never in the public HTML shell, a profile, a post, a feed, an export of another member, logs or a modlog line visible to members. The server never logs the bucket: `console.*` in `api/experiments.mjs` prints error *names* only, like `api/vitals.mjs`.
+- **Tom can't learn Bob's variant.** Flags go only in Bob's own `GET /api/session` response (already `no-store`; this slate pins it). They are never in the public HTML shell, a profile, a post, a feed, an export of another member, logs or a modlog line visible to members. The server never logs the bucket: `console.*` in `api/experiments.ts` prints error *names* only, like `api/vitals.ts`.
 - **Accepted leak:** the DOM differs, so Bob could screenshot his composer. No technical fix exists, and it is stated on the privacy page.
 
 ### 2b. Guests: random per browser, localStorage only
@@ -109,7 +109,7 @@ export function trackExposure(key)                                 // once per b
 export function trackEvent(key, event)                             // registered events only; no-op when excluded
 ```
 
-- **Members:** `session.flags = { "emoji-picker": { v: "on", counted: true } }`, added to the existing `GET /api/session` member response in `api/session.mjs` (lines 120–124). `counted` is false for beta testers, overrides and GPC/DNT, so the client sends no beacon for them.
+- **Members:** `session.flags = { "emoji-picker": { v: "on", counted: true } }`, added to the existing `GET /api/session` member response in `api/session.ts` (lines 120–124). `counted` is false for beta testers, overrides and GPC/DNT, so the client sends no beacon for them.
 - **Guests:** `publicConfig` comes from a `<script type="application/json" id="exp-config">` in the shell. It is CSP-safe because it is data, not script. Everything else is resolved in the browser.
 - **Lazy modules skip loading entirely.** The composer checks `if (!isEnabled("emoji-picker")) return;` before it renders the picker button. Without the button, `emoji-picker.js` (`defaultLoadPicmo = () => import("./vendor/picmo.js")`, line 67) is never imported. Gated UI mounts after `flagsReady`, so it can't flash and then vanish.
 - **Daily dedupe** (this is what makes the unit a *browser-day*):
@@ -122,9 +122,9 @@ export function trackEvent(key, event)                             // registered
 
 ## 4. Server enforcement (hiding is not just CSS)
 
-- `api/experiments.mjs` exports `resolveFlag(env, request, user, key)` and `requireFlag(env, request, user, key)`. `requireFlag` answers like an unknown route (404 JSON `not_found`), so the control group can't tell the feature exists. One D1 read per request is cached on the request object.
+- `api/experiments.ts` exports `resolveFlag(env, request, user, key)` and `requireFlag(env, request, user, key)`. `requireFlag` answers like an unknown route (404 JSON `not_found`), so the control group can't tell the feature exists. One D1 read per request is cached on the request object.
 - Every registry entry with `serverRoutes` must call `requireFlag` at the top of its handler. **A test walks the registry and asserts each listed route returns 404 for a control-bucket member and works for an `on` member.**
-- Example of a gated route: had the GIF picker been the feature, `api/gifs.mjs` search would be gated.
+- Example of a gated route: had the GIF picker been the feature, `api/gifs.ts` search would be gated.
 - **The emoji picker is client-only.** Picmo and its emoji data are static assets that bypass the worker. A control member could fetch `/js/vendor/picmo.js` by hand, but it grants no server capability, so this is accepted and stated.
 - Gated features must never change server-rendered public HTML. The shell and SEO output are identical for every bucket, which keeps the edge cache and crawlers out of it. A test pins this.
 
@@ -137,7 +137,7 @@ export function trackEvent(key, event)                             // registered
 **Two writers:**
 1. **Client beacon `POST /api/experiments/beacon`** carries `{ e: expId, v: variant, k: event }` (whole-or-nothing validation against the registry). It copies the vitals receive path:
    - `assertSameOrigin`;
-   - `rateLimit(request, env, "experiments")`, a new `RATE_LIMITS` key → `READ_RATE_LIMITER` in `constants.mjs`;
+   - `rateLimit(request, env, "experiments")`, a new `RATE_LIMITS` key → `READ_RATE_LIMITER` in `constants.ts`;
    - `EXPERIMENT_MAX_BODY_BYTES = 256`;
    - **always 204**;
    - `credentials: "omit"`, so the server cannot link a beacon to a session.
@@ -189,7 +189,7 @@ The remote ledger tops out at 0087, and the ActivityPub slate proposes 0088–00
 **0092_experiments.sql**
 ```sql
 CREATE TABLE IF NOT EXISTS experiments (
-  id TEXT PRIMARY KEY,                       -- must be a key of constants.mjs EXPERIMENT_FEATURES
+  id TEXT PRIMARY KEY,                       -- must be a key of constants.ts EXPERIMENT_FEATURES
   stage TEXT NOT NULL DEFAULT 'off' CHECK (stage IN ('off','beta','experiment','shipped')),
   rollout_pct INTEGER NOT NULL DEFAULT 0 CHECK (rollout_pct BETWEEN 0 AND 100),
   weights TEXT NOT NULL DEFAULT '{"off":50,"on":50}',
@@ -306,7 +306,7 @@ CREATE TABLE IF NOT EXISTS channel_state (              -- single row; a missing
 - **Loop guard:** each side redirects only on its own rule, and a test pins that no state redirects both ways.
 
 ### 10c. Sign-in on beta
-- Sessions are `__Host-wempo_session` (`api/core/auth.mjs:108`), host-only, so beta has its **own** session.
+- Sessions are `__Host-wempo_session` (`api/core/auth.ts:108`), host-only, so beta has its **own** session.
 - **Recommendation: Accounts SSO only on beta.**
   - Beta's sign-in button goes to `https://accounts.wempos-forum.com/?return=https://beta.wempos-forum.com`.
   - The redemption is the existing `?wt=` → `POST /api/auth/sso/redeem` → Accounts `/api/sso/redeem` over `ACCOUNTS_WORKER`, so `[env.beta]` also needs the `ACCOUNTS_WORKER` service binding.
@@ -416,7 +416,7 @@ Beta testers and the owner get all `beta`-stage flags `on` and always get `on` i
 - **B, measurement, stats and desk** (beacon, server counts, vitals-per-variant 0093, power gate, CIs, uPlot vendoring, desk panel): **1–1.5 waves**.
 - **C, beta channel** (`[env.beta]`, `deploy:beta`, redirects, owner escape, SSO on beta, robots, watchdog, 0094): **1.5–2 waves**, plus a small Accounts-repo change and Cloudflare-side Anubis/Access setup for the new host (owner or lead).
 - **Experiments themselves:** E0 runs 7 days, then E1 about 4 weeks; E2 depends on E0.
-- **Order:** A → B → E0 running → C. C can run in parallel with E0 because it uses separate files except the `api/session.mjs` touch point.
+- **Order:** A → B → E0 running → C. C can run in parallel with E0 because it uses separate files except the `api/session.ts` touch point.
 
 ---
 

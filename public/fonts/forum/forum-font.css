@@ -22,7 +22,7 @@
 
 /* The forum's text font: Comic Neue, a Comic Sans lookalike (Google Fonts),
    and a fallback chain that gives every Unicode 18.0.0 character a glyph.
-   Built by `pnpm forumfont:build` (scripts/forum-font/build.mjs); don't edit
+   Built by `pnpm forumfont:build` (scripts/forum-font/build.ts); don't edit
    by hand. All fonts are SIL Open Font License 1.1 (LICENSES/OFL-1.1.txt):
      Comic Neue (c) 2014 The Comic Neue Project Authors
      Comic Relief (c) 2013 The Comic Relief Project Authors (Greek, Cyrillic)

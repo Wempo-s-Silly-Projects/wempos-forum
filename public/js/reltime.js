@@ -32,7 +32,15 @@ const HOURS_PER_DAY = 24;
 const DAYS_PER_WEEK = 7;
 const MS_PER_SECOND = 1000;
 
-const safeLocale = (locale) => {
+                                              
+                                           
+                                               
+                           
+               
+                  
+ 
+
+const safeLocale = (locale        )         => {
   try {
     return Intl.getCanonicalLocales(locale)[0] ?? DEFAULT_LOCALE;
   } catch {
@@ -42,21 +50,21 @@ const safeLocale = (locale) => {
 
 // The countdown contract: leading zero units dropped, hours kept once days
 // show, minutes always present, 0 minutes once the time has passed.
-function durationParts(totalSeconds) {
+function durationParts(totalSeconds         )                 {
   const minutesLeft = Math.max(0, Math.floor(Number(totalSeconds) / SECONDS_PER_MINUTE) || 0);
   const days = Math.floor(minutesLeft / (MINUTES_PER_HOUR * HOURS_PER_DAY));
   const hours = Math.floor(minutesLeft / MINUTES_PER_HOUR) % HOURS_PER_DAY;
   const minutes = minutesLeft % MINUTES_PER_HOUR;
-  const parts = [];
+  const parts                 = [];
   if (days > 0) parts.push(["day", days]);
   if (hours > 0 || days > 0) parts.push(["hour", hours]);
   parts.push(["minute", minutes]);
   return parts;
 }
 
-function withDurationFormat(parts, locale) {
-  const duration = {};
-  const options = { style: "narrow" };
+function withDurationFormat(parts                , locale        )         {
+  const duration                                              = {};
+  const options                             = { style: "narrow" };
   for (const [unit, value] of parts) {
     duration[`${unit}s`] = value;
     options[`${unit}sDisplay`] = "always";
@@ -64,14 +72,14 @@ function withDurationFormat(parts, locale) {
   return new Intl.DurationFormat(locale, options).format(duration);
 }
 
-function withListFormat(parts, locale) {
+function withListFormat(parts                , locale        )         {
   const pieces = parts.map(([unit, value]) =>
     new Intl.NumberFormat(locale, { style: "unit", unit, unitDisplay: "narrow" }).format(value));
   return new Intl.ListFormat(locale, { type: "unit", style: "narrow" }).format(pieces);
 }
 
-export function formatDuration(totalSeconds, locale = DEFAULT_LOCALE,
-  { preferDurationFormat = true } = {}) {
+export function formatDuration(totalSeconds         , locale         = DEFAULT_LOCALE,
+  { preferDurationFormat = true }                                     = {})         {
   const parts = durationParts(totalSeconds);
   const tag = safeLocale(locale);
   if (preferDurationFormat && typeof Intl.DurationFormat === "function") {
@@ -82,7 +90,7 @@ export function formatDuration(totalSeconds, locale = DEFAULT_LOCALE,
 
 // Narrow relative stamp for chat lists; "" for a date that does not parse,
 // null when the runtime lacks Intl.RelativeTimeFormat (callers fall back).
-export function formatRelative(input, { now = Date.now(), locale = DEFAULT_LOCALE } = {}) {
+export function formatRelative(input           , { now = Date.now(), locale = DEFAULT_LOCALE }                  = {})                {
   const then = new Date(input).getTime();
   if (!Number.isFinite(then)) return "";
   if (typeof Intl.RelativeTimeFormat !== "function") return null;
@@ -101,7 +109,7 @@ export function formatRelative(input, { now = Date.now(), locale = DEFAULT_LOCAL
 // wording ("2 hours ago") for a week, then a short date; never seconds. A
 // time ahead of `now` (clock skew) reads as now; "" for a date that does not
 // parse. The full date + time rides formatFullTime for the title attribute.
-export function formatPostTime(input, { now = Date.now(), locale = DEFAULT_LOCALE } = {}) {
+export function formatPostTime(input           , { now = Date.now(), locale = DEFAULT_LOCALE }                  = {})         {
   const then = new Date(input).getTime();
   if (!Number.isFinite(then)) return "";
   const tag = safeLocale(locale);
@@ -118,7 +126,7 @@ export function formatPostTime(input, { now = Date.now(), locale = DEFAULT_LOCAL
   return format.format(-days, "day");
 }
 
-export function formatFullTime(input, locale = DEFAULT_LOCALE) {
+export function formatFullTime(input           , locale         = DEFAULT_LOCALE)         {
   const then = new Date(input).getTime();
   if (!Number.isFinite(then)) return "";
   return new Date(then).toLocaleString(safeLocale(locale), { dateStyle: "long", timeStyle: "short" });

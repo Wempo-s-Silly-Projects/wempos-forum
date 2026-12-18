@@ -29,7 +29,7 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 const QUIET_ZONE = 4;
 
 // The module matrix (true = dark) for a URI, auto-sized at error level M.
-export function qrMatrix(text) {
+export function qrMatrix(text        )              {
   const qr = qrcode(0, "M");
   qr.addData(text);
   qr.make();
@@ -40,7 +40,7 @@ export function qrMatrix(text) {
 // One <path> of unit squares inside a quiet-zone-padded viewBox; it scales
 // crisply with CSS. role="img" + aria-label name it for screen readers, and
 // the secret stays available as copyable text beside it.
-export function otpauthQrSvg(document, uri) {
+export function otpauthQrSvg(document          , uri        )                {
   const matrix = qrMatrix(uri);
   const extent = matrix.length + QUIET_ZONE * 2;
   const svg = document.createElementNS(SVG_NS, "svg");

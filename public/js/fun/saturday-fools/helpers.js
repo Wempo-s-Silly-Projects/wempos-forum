@@ -29,7 +29,7 @@ export const FOOLS_LABEL_MARK = "data-fools-label";
 // Pins `el`'s accessible name to its current text before a gag repaints the
 // visible label: aria-label = the real text, only when it has none of its
 // own. Screen readers and voice control keep the real name.
-export function preserveAccessibleName(el) {
+export function preserveAccessibleName(el                            )          {
   if (!el || el.hasAttribute?.("aria-label")) return false;
   const name = String(el.textContent ?? "").trim();
   if (!name) return false;
@@ -39,7 +39,7 @@ export function preserveAccessibleName(el) {
 }
 
 // Undoes preserveAccessibleName for everything under `root`.
-export function restoreAccessibleNames(root) {
+export function restoreAccessibleNames(root                               )       {
   for (const el of root?.querySelectorAll?.(`[${FOOLS_LABEL_MARK}]`) ?? []) {
     el.removeAttribute("aria-label");
     el.removeAttribute(FOOLS_LABEL_MARK);
@@ -48,7 +48,7 @@ export function restoreAccessibleNames(root) {
 
 // A CSS string literal for `content: var(--x)`: quotes and backslashes
 // escaped, control characters dropped.
-export function cssString(text) {
+export function cssString(text         )         {
   // eslint-disable-next-line no-control-regex -- dropping control characters is the point
   const clean = String(text ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/["\\]/g, "\\$&");
   return `"${clean}"`;
@@ -56,10 +56,10 @@ export function cssString(text) {
 
 // Sets / clears a custom property through the CSSOM (CSP-safe: style-src
 // never sees inline style text).
-export function setCssVar(el, name, value) {
+export function setCssVar(el                                          , name        , value        )       {
   el?.style?.setProperty?.(name, value);
 }
 
-export function clearCssVar(el, name) {
+export function clearCssVar(el                                          , name        )       {
   el?.style?.removeProperty?.(name);
 }

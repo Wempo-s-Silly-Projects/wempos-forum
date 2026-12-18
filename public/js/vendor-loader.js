@@ -18,25 +18,32 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// Lazy same-origin loading for the vendored browser libraries (Batch C).
+import { pinVendorElement } from "./vendor-cdn.js";
+
+// Lazy loading for the vendored browser libraries (Batch C), each from its
+// pinned, SRI-checked jsDelivr copy (vendor-cdn.js).
 // Each script or stylesheet is requested at most once per document, built
 // with createElement (never markup), and only when a rendered body needs it.
 // The load promise is kept, success or failure: a failure is not retried and
 // the caller keeps its plain-text fallback. A document without a head (tests,
 // workers) rejects at once, which every caller treats as "stay plain".
 
-const loads = new WeakMap();
+const loads = new WeakMap                                       ();
 
-function remember(document, key, start) {
+function remember   (document                             , key        , start                  )             {
   if (!document || typeof document !== "object") return Promise.reject(new Error("document"));
-  if (!loads.has(document)) loads.set(document, new Map());
-  const cache = loads.get(document);
+  let cache = loads.get(document);
+  if (!cache) {
+    cache = new Map();
+    loads.set(document, cache);
+  }
   if (!cache.has(key)) cache.set(key, start());
-  return cache.get(key);
+  // One key always holds the same kind of load, so its promise type is T.
+  return cache.get(key)              ;
 }
 
-function appendToHead(document, element) {
-  return new Promise((resolve, reject) => {
+function appendToHead(document          , element             )                {
+  return new Promise      ((resolve, reject) => {
     if (typeof document?.head?.append !== "function") {
       reject(new Error("head"));
       return;
@@ -48,10 +55,9 @@ function appendToHead(document, element) {
 }
 
 // A classic script; resolves with readGlobal() once it has run.
-export function loadScriptOnce(document, src, readGlobal) {
+export function loadScriptOnce   (document          , src        , readGlobal         )                          {
   return remember(document, "script:" + src, () => {
-    const script = document.createElement("script");
-    script.setAttribute("src", src);
+    const script = pinVendorElement(document.createElement("script"), "src", src);
     return appendToHead(document, script);
   }).then(() => {
     const value = readGlobal();
@@ -60,18 +66,22 @@ export function loadScriptOnce(document, src, readGlobal) {
   });
 }
 
-// A same-origin stylesheet (style-src 'self' allows it).
-export function loadStylesheetOnce(document, href) {
+// A stylesheet, pinned and SRI-checked like the scripts.
+export function loadStylesheetOnce(document          , href        )                {
   return remember(document, "style:" + href, () => {
     const link = document.createElement("link");
     link.setAttribute("rel", "stylesheet");
-    link.setAttribute("href", href);
+    pinVendorElement(link, "href", href);
     return appendToHead(document, link);
   });
 }
 
 // An ES module with no imports of its own (ansi_up), once per document.
-export function importModuleOnce(document, src, importer = (path) => import(path)) {
+export function importModuleOnce             (
+  document          ,
+  src        ,
+  importer                               = (path) => import(path),
+)             {
   return remember(document, "module:" + src, () => {
     if (typeof document?.head?.append !== "function") return Promise.reject(new Error("head"));
     return importer(src);

@@ -25,7 +25,22 @@
 // itself so submit handlers can re-render the active route) — a `let` cannot
 // be re-exported, so the values ride as properties. app.js writes through the
 // same bag; state.js is a leaf module, so no import cycle appears.
-export const state = {
+                                                                    
+                            
+                                                                
+ 
+                           
+                           
+                                                                                                                    
+                        
+                        
+                                                              
+                              
+                                                                       
+                            
+                                  
+ 
+export const state           = {
   router: null,
   currentUser: null,
   activeRoute: { name: "home" },
@@ -39,7 +54,7 @@ export const state = {
 // Settles once app.js has read the session, so state.currentUser is the
 // signed-in user or null. Late modules (the chat widget) gate on it instead
 // of sending their own request just to find out a guest is signed out.
-let settleSessionKnown;
+let settleSessionKnown                            = () => undefined;
 const sessionKnownPromise = new Promise((resolve) => { settleSessionKnown = resolve; });
 export const sessionKnown = () => sessionKnownPromise;
 export const markSessionKnown = () => settleSessionKnown();

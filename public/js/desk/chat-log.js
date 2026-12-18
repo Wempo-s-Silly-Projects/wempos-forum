@@ -27,7 +27,17 @@ import { currentLocale, t } from "../i18n.js";
 // named per message ("A ↔ B"), banned authors marked. Same review-and-delete
 // posture as the chat log (the owner's call: DMs get the same scrutiny as
 // posts). DM ids share the data-dm-message-id namespace with the panel.
-function createDmLog(messages, document) {
+/** One chat or DM row as the desk log endpoints send it. */
+                             
+                               
+                        
+                                      
+                                                                         
+                                  
+                                       
+ 
+
+function createDmLog(messages                       , document          )                 {
   const list = document.createElement("div");
   list.className = "chat-log";
   if (!messages.length) {
@@ -69,7 +79,7 @@ function createDmLog(messages, document) {
 // staff; chat deletion is permanent (chat is the hallway, posts are the
 // record). Rows share the panel's data-chat-message-id so the global
 // chat-delete handler removes either copy.
-function createChatLog(messages, document) {
+function createChatLog(messages                       , document          )                 {
   const list = document.createElement("div");
   list.className = "chat-log";
   if (!messages.length) {

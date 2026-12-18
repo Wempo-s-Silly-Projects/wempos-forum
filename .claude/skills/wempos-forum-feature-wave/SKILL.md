@@ -18,8 +18,8 @@ The standing chain for feature work. Worked examples: `docs/archive/drafts/featu
 6. **Feature laws (every lane)**:
    - Defaults law: anything activity-revealing or behavior-changing is OPT-IN, never default-on (FSF privacy posture; network actions explicit).
    - Visibility law on every new read (wempos-forum-visibility-law); spoiler masking on every preview.
-   - Strings: every painted string rides a `t()` key; the forum's own translations (Crowdin removed, pinned by `tests/i18n.test.mjs`) — fill the key in `en.json` AND all 20 other locales in `public/locales/`, really translated (key + placeholder parity, no copy-of-English).
-   - Caps/limits from root `constants.mjs` (never re-declared); new storage keys account-scoped + wiped.
+   - Strings: every painted string rides a `t()` key; the forum's own translations (Crowdin removed, pinned by `tests/i18n.test.ts`) — fill the key in `en.json` AND all 20 other locales in `public/locales/`, really translated (key + placeholder parity, no copy-of-English).
+   - Caps/limits from root `constants.ts` (never re-declared); new storage keys account-scoped + wiped.
    - Migrations CREATE-only with a fresh number not in the remote ledger (see wempos-forum-ritual).
 7. **Suite** — `pnpm test` green bound to the SHA in an isolated detached worktree (`git worktree add --detach <scratch>/verify <sha>`); never gate a git chain behind `| grep`.
 8. **Commit** — conventional subject naming the behavior; bump `package.json` + `wrangler.toml` VERSION; no attribution trailer.

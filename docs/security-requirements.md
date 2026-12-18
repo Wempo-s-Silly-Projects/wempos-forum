@@ -13,10 +13,10 @@ How the design meets these requirements is argued in the
 - Your password is never stored or logged in readable form. Passwords must
   be 12 to 128 characters. Each one is hashed with PBKDF2-HMAC-SHA-256
   (100,000 iterations), a per-user random salt, and a server-side pepper
-  that is kept outside the database (`api/core/passwords.mjs`).
+  that is kept outside the database (`api/core/passwords.ts`).
 - Sessions use random 256-bit tokens. The database only stores their SHA-256
   hashes. The session cookie is `__Host-` prefixed, `Secure`, `HttpOnly` and
-  `SameSite=Lax` (`api/core/auth.mjs`).
+  `SameSite=Lax` (`api/core/auth.ts`).
 - You can turn on two-factor sign-in with any TOTP authenticator app, keep
   backup codes, and sign out your other devices.
 - Sign-in, sign-up and other abuse-prone routes are rate-limited. The CAPTCHA is
@@ -33,7 +33,7 @@ How the design meets these requirements is argued in the
   HTTP is redirected, and HSTS is sent.
 - Every request that changes something needs a signed-in session, a matching
   CSRF token, and a same-origin request (`requireUser` in
-  `api/core/auth.mjs`). Other sites can't post as you.
+  `api/core/auth.ts`). Other sites can't post as you.
 - Pages ship with a strict Content-Security-Policy (no inline scripts, no
   framing) and the other standard hardening headers.
 
@@ -42,8 +42,8 @@ How the design meets these requirements is argued in the
 - Hidden posts, posts by banned members, and anything across a block (in
   either direction) are left out of every non-staff view: feeds, threads,
   search, profiles, notifications, chat and the public API. That rule is
-  applied in one shared place (`api/core/visibility.mjs`,
-  `api/core/blocks.mjs`), and cross-route tests check it.
+  applied in one shared place (`api/core/visibility.ts`,
+  `api/core/blocks.ts`), and cross-route tests check it.
 - Text that members write is always shown as text, never run as HTML or
   script.
 - Uploaded images are checked by their actual bytes, not their file name,
@@ -54,7 +54,10 @@ How the design meets these requirements is argued in the
 
 - You can export your data and delete your account.
 - The forum collects only what it needs. Nothing that sends your data to a
-  third party is turned on by default.
+  third party is turned on by default, with one exception: browsers download
+  the forum's pinned, SRI-checked JavaScript libraries from jsDelivr, which
+  sees the visitor's IP address and browser, but no cookies, no page address
+  and no forum data (see [vendor-libraries.md](vendor-libraries.md)).
 
 **The project**
 

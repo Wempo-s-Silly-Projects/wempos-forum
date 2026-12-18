@@ -68,6 +68,10 @@
   --error-chip-bg: #fff0e8;
   --error-chip-border: #b86353;
   --error-chip-ink: #742c25;
+  /* Heat (A19): view/like counts past the owner's thresholds. */
+  --heat-low: #7a5200;
+  --heat-medium: #9a4313;
+  --heat-high: #a11d1d;
   /* Text sitting on --yellow surfaces (secondary button, badges, tag chip):
      dark navy in light mode, dark brown once --ink becomes cream in dark. */
   --on-yellow: #24364a;
@@ -75,7 +79,7 @@
      warm dark tone because quiet's text is light sage there. */
   --quiet-hover: #e9d9a7;
   /* Code highlighting tokens (v5.74, Prism): each at least 4.5:1 on --field
-     (the code block background), pinned by tests/wave574-prism.test.mjs. */
+     (the code block background), pinned by tests/wave574-prism.test.ts. */
   --code-comment: #5c6670;
   --code-punctuation: #4a5560;
   --code-keyword: #86378b;
@@ -133,6 +137,9 @@
   --error-chip-bg: #402126;
   --error-chip-border: #b35a61;
   --error-chip-ink: #f4b0a4;
+  --heat-low: #f0c674;
+  --heat-medium: #f6a26b;
+  --heat-high: #ff8f86;
   --on-yellow: #33240d;
   --quiet-hover: #31404f;
   --code-comment: #a4aeba;
@@ -181,6 +188,9 @@
     --error-chip-bg: #402126;
     --error-chip-border: #b35a61;
     --error-chip-ink: #f4b0a4;
+    --heat-low: #f0c674;
+    --heat-medium: #f6a26b;
+    --heat-high: #ff8f86;
     --on-yellow: #33240d;
     --quiet-hover: #31404f;
     --code-comment: #a4aeba;
@@ -479,6 +489,16 @@ a:hover {
   letter-spacing: -0.025em;
 }
 
+/* MCP setup page (/.well-known/mcp-setup): its sections sit in one panel,
+   so put back the gap .panel h3 takes away. */
+.mcp-setup-page h3 {
+  margin-top: 1.5rem;
+}
+
+.mcp-setup-page .page-lede {
+  margin-bottom: 1rem;
+}
+
 .post-list,
 .report-list,
 .ban-list {
@@ -570,6 +590,34 @@ img {
   height: 5rem;
 }
 
+/* Owner crown: a little gold crown (our own SVG, public/icons/crown.svg)
+   tilted on the owner's avatar (post cards, profile heading, chat circles).
+   Purely decorative ::after with empty content, so screen readers skip it;
+   the Owner role badge already says it in words. Sized in em, so font-size
+   scales it per spot. */
+.avatar-crowned {
+  position: relative;
+  display: inline-block;
+  flex: 0 0 auto;
+  line-height: 0;
+}
+.avatar-crowned::after,
+.chat-widget-avatar.role-badge-owner::after {
+  content: "";
+  position: absolute;
+  top: -0.6em;
+  left: 50%;
+  width: 1.25em;
+  height: 1em;
+  background: url("/icons/crown.svg") center / contain no-repeat;
+  transform: translateX(-50%) rotate(-12deg);
+  font-size: 1rem;
+  pointer-events: none;
+}
+.profile-heading .avatar-crowned::after { font-size: 1.6rem; top: -0.65em; }
+.chat-widget-avatar.role-badge-owner { position: relative; overflow: visible; }
+.chat-widget-avatar.role-badge-owner::after { font-size: 0.8rem; top: -0.75em; }
+
 .post-time {
   flex: 0 0 auto;
   color: var(--muted);
@@ -622,6 +670,13 @@ img {
   font-weight: 700;
   line-height: 1.2;
   text-decoration: none;
+  /* Same offset paper shadow as the views pill (Wempo, 12-18); flat menu rows
+     turn it off below. */
+  box-shadow: 3px 4px 0 var(--paper-shadow);
+}
+
+.button:active:not(:disabled) {
+  box-shadow: 1px 2px 0 var(--paper-shadow);
 }
 
 .button:hover:not(:disabled) {
@@ -706,6 +761,15 @@ dialog textarea {
 
 textarea {
   resize: vertical;
+}
+
+.captcha-slot {
+  display: block;
+  margin-block: 0.85rem;
+}
+
+.captcha-slot:empty {
+  display: none;
 }
 
 .form-note,
@@ -813,9 +877,8 @@ textarea {
 .profile2-contrast-note[hidden] { display: none; }
 .profile2-contrast-fix { margin-inline-start: 0.4rem; }
 .profile2-header-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.75rem; }
-.profile2-crop-dialog { max-width: min(92vw, 34rem); }
-.profile2-crop-stage { max-height: 60vh; }
-.profile2-crop-stage img { display: block; max-width: 100%; }
+.profile2-crop-dialog { width: min(92vw, 34rem); max-width: min(92vw, 34rem); }
+.profile2-crop-stage cropper-canvas { display: block; width: 100%; height: min(60vh, 26rem); touch-action: none; }
 .profile2-crop-actions { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 0.75rem; }
 .profile-flair-row { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.2rem 0; }
 .profile-flair, .profile-badge {
@@ -938,7 +1001,7 @@ dialog h2 {
   padding: 0;
   margin: -1px;
   overflow: hidden;
-  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
   white-space: nowrap;
   border: 0;
 }
@@ -1668,36 +1731,6 @@ dialog h2 {
   overflow-wrap: anywhere;
 }
 
-/* Accountability archive (v2.4.1): /archive page. Token-only, both themes. */
-.archive-list {
-  display: grid;
-  gap: 0.6rem;
-}
-.archive-card {
-  border: 2px solid var(--line);
-  background: var(--paper);
-  box-shadow: 3px 4px 0 var(--paper-shadow);
-  padding: 0.7rem 0.9rem;
-}
-.archive-header {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0.3rem;
-  color: var(--muted);
-  font-size: 0.8rem;
-  margin: 0 0 0.4rem;
-}
-.archive-author {
-  color: var(--ink);
-  font-weight: 600;
-}
-.archive-body {
-  margin: 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
 /* Header icon buttons (v2.4.1): buttons shorten to inline-SVG icons so the
    search box regains width. Stroke uses currentColor → both themes inherit. */
 .icon-button {
@@ -2361,8 +2394,6 @@ dialog h2 {
 
 /* v4.21 search highlighting: the searched words in results. */
 /* Wave 5.9 F2: search results at a glance ("Jump to:" row). */
-.search-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: 0.25rem 0 0.75rem; }
-.search-summary-label { color: var(--muted); }
 mark.search-hit {
   padding: 0 0.1em;
   border-radius: 0.2em;
@@ -2380,6 +2411,9 @@ mark.search-hit {
 }
 
 /* Leaderboard (Batch J): a sortable table; the score keeps its pill. */
+.leaderboard-periods { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0 0 0.75rem; }
+.leaderboard-period[aria-pressed="true"], .leaderboard-period[aria-current="page"] { font-weight: 700; text-decoration: underline; }
+.leaderboard-points { margin: 0 0 0.75rem; }
 .leaderboard-table {
   width: 100%;
   margin: 0.6rem 0;
@@ -2791,6 +2825,63 @@ mark.search-hit {
   text-align: center;
 }
 
+/* Beta warning strip (2026-12-17): only beta.wempos-forum.com paints it
+   (public/js/beta-banner.js). Red with dark-red diagonal stripes that slide
+   sideways; reduced-motion keeps the stripes but stops them moving. */
+.beta-banner {
+  padding: 0.55rem 0.9rem;
+  background-color: #d32f2f;
+  background-image: repeating-linear-gradient(
+    -45deg,
+    #d32f2f 0 18px,
+    #8b0000 18px 36px
+  );
+  background-size: 50.91px 50.91px; /* 36px stripe period / sin(45deg) */
+  animation: beta-banner-slide 1.2s linear infinite;
+  color: #fff;
+  text-align: center;
+  font-size: 0.95rem;
+  border-bottom: 2px solid #5c0000;
+}
+.beta-banner-text {
+  display: inline-block;
+  padding: 0.15rem 0.6rem;
+  border-radius: 6px;
+  background: rgba(60, 0, 0, 0.72);
+  text-shadow: 0 1px 1px #000;
+}
+@keyframes beta-banner-slide {
+  from { background-position: 0 0; }
+  to { background-position: 50.91px 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .beta-banner { animation: none; }
+}
+
+/* Accounts v2 countdown (2026-12-15): same strip shape as the stale-build
+   banner, shown once per page load to accounts that haven't upgraded yet. */
+.accounts-v2-banner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5rem 0.9rem;
+  background: var(--soft-green);
+  color: var(--green-dark);
+  border-bottom: 2px solid var(--green);
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+/* "what's new?" list (2026-12-16): collapsed by default; in the banner it
+   takes its own full-width line under the buttons. */
+.accounts-v2-whats-new { text-align: start; }
+.accounts-v2-banner .accounts-v2-whats-new { flex-basis: 100%; max-width: 40rem; }
+.accounts-v2-whats-new summary { cursor: pointer; font-weight: 600; }
+.accounts-v2-whats-new ul { margin: 0.4rem 0 0.6rem; padding-inline-start: 1.2rem; }
+.accounts-v2-panel .accounts-v2-whats-new { margin: 0.5rem 0 0.8rem; }
+
 /* The moderation desk (v4.2 redesign): a section-routed panel — sidebar rail
    of dedicated pages + an overview board. Rail is sticky on desktop,
    chips-row on narrow widths (responsive.css owns the narrow layer). */
@@ -3054,7 +3145,7 @@ mark.search-hit {
   color: var(--muted);
   margin: 0 0 0.1rem;
 }
-.chat-widget-message-body { margin: 0; word-break: break-word; white-space: pre-wrap; }
+.chat-widget-message-body { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .chat-widget-message-time {
   display: block;
   font-size: 0.72rem;
@@ -3380,7 +3471,7 @@ mark.search-hit {
   font-size: 0.75rem;
   font-weight: 700;
 }
-@media (max-width: 640px) {
+@media (width <= 640px) {
   .who-online { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -3615,7 +3706,7 @@ mark.search-hit {
   transition: outline-color 0.3s;
 }
 
-@media (max-width: 640px) {
+@media (width <= 640px) {
   .thread-glance {
     font-size: 0.85rem;
   }
@@ -3625,7 +3716,7 @@ mark.search-hit {
   }
 }
 
-/* Trim list #14: one toolbar above the replies (Jump to, Fold all, filter). */
+/* Trim list #14: one toolbar above the replies (Jump to, filter). */
 .thread-tools {
   display: flex;
   flex-wrap: wrap;
@@ -3754,15 +3845,8 @@ mark.search-hit {
 }
 
 /* Spoiler tags (wave 2026-11-21-3): blacked out until the reader reveals. */
-/* twemoji-flags pride flags from ":trans_flag:"-style shortcodes: emoji-sized. */
-.emoji-flag {
-  display: inline-block;
-  width: auto;
-  height: 1.2em;
-  vertical-align: -0.25em;
-}
-/* MOREmoji faces and our forum emoji from ":owo:"-style shortcodes: square,
-   emoji-sized. */
+/* Shortcode pictures (":trans_flag:", ":owo:"): emoji-sized. */
+.emoji-flag,
 .emoji-custom {
   display: inline-block;
   width: auto;
@@ -3786,27 +3870,12 @@ mark.search-hit {
   user-select: text;
 }
 
-/* Composer Preview (wave 2026-11-21-3): live pane under the textarea. */
-.compose-preview { display: flex; flex-direction: column; gap: 0.4rem; margin-block: 0.4rem; }
-.compose-preview-toggle { align-self: flex-start; }
-.compose-preview-toggle[aria-pressed="true"] { border-color: var(--focus); }
-.compose-preview-pane {
-  padding: 0.6rem 0.8rem;
-  border: 1px dashed var(--line);
-  border-radius: 6px;
-  background: var(--paper);
-  overflow-wrap: anywhere;
-}
-.compose-preview-empty { margin: 0; color: var(--muted); }
-
 /* Reader text size (wave 2026-11-21-4, appearance pref): everything is sized
    in rem, so the root font-size scales the whole forum. */
 :root[data-text-size="large"] { font-size: 112.5%; }
 :root[data-text-size="larger"] { font-size: 125%; }
 .text-size-pref,
 .tab-unread-pref,
-.quiet-hours-toggle,
-.quiet-hours-range,
 .corner-pref {
   display: flex;
   align-items: center;
@@ -3998,18 +4067,18 @@ mark.search-hit {
   white-space: nowrap;
 }
 
-/* Read aloud (wave 2026-11-21-7): the toggle plus its polite status; the
-   status stays mounted (empty) so screen readers announce it. */
-.read-aloud {
-  display: inline-flex;
-  align-items: center;
-}
-.read-aloud-status {
+/* Auto-translated posts (2026-12-15): the quiet note under a translated
+   body, "Translated from Spanish · Show original". */
+.post-translation-note {
+  margin: 0.25rem 0 0.5rem;
+  color: var(--muted);
   font-size: 0.85rem;
-  white-space: nowrap;
 }
-.read-aloud-button[aria-pressed="true"],
-.read-aloud-button[aria-checked="true"] { color: var(--green-ink); }
+.post-translation-toggle {
+  padding: 0 0.25rem;
+  font-size: inherit;
+  text-decoration: underline;
+}
 /* v4.13 J/K post navigation hint. */
 .post-keys-hint { margin: 0 0 0.5rem; color: var(--muted); font-size: 0.8rem; }
 .shortcut-sheet { margin: 0 0 0.75rem; color: var(--muted); font-size: 0.8rem; }
@@ -4028,33 +4097,13 @@ mark.search-hit {
 /* v4.14 jump to the latest reply; since the trim list the jumps sit in the
    "Jump to" quick row and the toolbar spaces them. */
 .latest-reply-jump { margin: 0; }
-.fold-all-replies { margin: 0; }
-/* v4.17 fold a reply (page view only) and back to the first post. */
-.reply-fold { margin-inline-start: auto; font-size: 0.85em; }
-.post-card[data-folded] > :not(.post-header) { display: none; }
+/* v4.17 back to the first post. */
 .first-post-jump { margin: 0; }
 .my-reply-jump { margin: 0; }
 /* v4.30 next reply from the thread author (page view only). */
 .author-reply-jump { margin: 0; }
-/* v4.19 community traditions: the QOTD chip, today's question on the home
-   feed, and the showcase board's image-first gallery. Tokens only, so both
-   themes follow. */
-.qotd-chip { color: var(--green-dark); border-color: var(--green); }
-.qotd-banner {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.3rem 0.7rem;
-  margin: 0 0 0.8rem;
-  padding: 0.6rem 0.8rem;
-  border: 1px solid var(--line);
-  border-inline-start: 4px solid var(--yellow);
-  border-radius: var(--button-radius);
-  background: var(--paper);
-}
-.qotd-label { font-weight: 700; }
-.qotd-link { overflow-wrap: anywhere; min-width: 0; flex: 1 1 12rem; }
-.qotd-answered { color: var(--green-dark); text-transform: none; }
+/* v4.19 community traditions: the showcase board's image-first gallery.
+   Tokens only, so both themes follow. */
 .showcase-gallery {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
@@ -4153,7 +4202,7 @@ mark.search-hit {
   .composer-shortcut { display: none; }
 }
 /* Wave 2026-11-21-20 newcomer cards: the welcome card for new accounts and
-   the "new tricks" tips card on the signed-in home feed. Tokens only, so both
+   the "tricks to try" tips card on the signed-in home feed. Tokens only, so both
    themes follow; the fade-in only runs when motion is welcome. */
 .newcomer-card {
   margin: 0 0 0.8rem;
@@ -4197,8 +4246,7 @@ mark.search-hit {
 .format-help-list dt, .format-help-list dd { margin: 0; }
 .format-help-note { margin-block: 0.35rem 0; }
 
-/* Wave 36: saved posts by board, poll dialog duplicate warning + preview. */
-.saved-board-remove { margin: 0 0 0.75rem; }
+/* Wave 36: poll dialog duplicate warning + preview. */
 .poll-duplicate {
   margin: 0.35rem 0;
   padding: 0.35rem 0.6rem;
@@ -4234,6 +4282,20 @@ mark.search-hit {
 /* v5.5 caps guard: the quiet "reads as shouting" note under a composer. */
 .caps-guard { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-block: 0.3rem; color: var(--muted); font-size: 0.85rem; }
 .caps-guard[hidden], .caps-guard [hidden] { display: none; }
+/* Board hint + quiet-board ideas (quiet boards): friendly nudges, not alerts. */
+.board-hint { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-block: 0.3rem; color: var(--muted); font-size: 0.85rem; }
+.board-hint[hidden], .board-hint [hidden] { display: none; }
+.quiet-board-ideas { margin-block: 1rem; padding: 0.75rem 1rem; border: 1px dashed var(--line); border-radius: 0.5rem; color: var(--muted); }
+.quiet-board-ideas-title { margin: 0 0 0.35rem; font-weight: 600; }
+.quiet-board-ideas ul { margin: 0; padding-inline-start: 1.2rem; }
+.move-board-form { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0.5rem 0; }
+.move-board-go { white-space: nowrap; }
+.move-board-status { flex-basis: 100%; margin: 0; }
+.move-board-status:empty { display: none; }
+.board-stats { border-collapse: collapse; margin: 0 0 1rem; font-size: 0.9rem; }
+.board-stats caption { text-align: start; font-weight: 600; margin-bottom: 0.4rem; }
+.board-stats th, .board-stats td { padding: 0.25rem 0.75rem 0.25rem 0; text-align: start; border-bottom: 1px solid var(--line); }
+.board-stats td { font-variant-numeric: tabular-nums; }
 /* v5.5 filter replies (page view only). */
 .reply-filter { display: flex; flex: 1 1 16rem; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: 0; }
 .reply-filter-input { flex: 1 1 12rem; min-width: 0; max-width: 24rem; }
@@ -4251,11 +4313,9 @@ mark.search-hit {
 .reply-filter [hidden] { display: none; }
 .replies-list > [data-filtered-out] { display: none; }
 
-/* Wave 5.7: Next badge (own profile), category regulars, reset appearance. */
+/* Wave 5.7: Next badge (own profile), reset appearance. */
 .profile-next-badge { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0.25rem 0; color: var(--muted); font-size: 0.9rem; }
 .profile-next-badge-bar { inline-size: 10rem; max-inline-size: 100%; accent-color: var(--profile-accent, currentColor); }
-.board-regulars { margin-block: 0 0.75rem; }
-.board-regular { font-weight: 600; }
 .appearance-reset { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-block-start: 0.75rem; }
 .appearance-reset-status { margin: 0; }
 
@@ -4287,7 +4347,6 @@ mark.search-hit {
 .saved-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.8rem; margin: 0 0 0.75rem; }
 .saved-filters > .feed-views { margin: 0; }
 .saved-filters .folder-create { margin-inline-start: 0; }
-.saved-filters > .saved-boards { padding-inline-start: 0.8rem; border-inline-start: 2px solid var(--line); }
 .folder-manage { margin: 0.4rem 0 0.8rem; }
 .folder-add, .folder-remove { margin-top: 0.5rem; max-width: 100%; }
 .following-row { display: flex; flex-wrap: wrap; gap: 0.4rem 0.8rem; align-items: center; justify-content: space-between; padding: 0.35rem 0; }
@@ -4300,11 +4359,10 @@ mark.search-hit {
   *, *::before, *::after { background: transparent !important; color: #000 !important; box-shadow: none !important; text-shadow: none !important; }
   body { color: #000 !important; background: #fff !important; }
   .site-header, .mobile-bar, .status-bar, .skip-link, nav, form, button, dialog,
-  .chat-widget-launcher, .chat-widget-panel, .who-online, .post-actions, .reading-progress, #version-tag { display: none !important; }
+  .chat-widget-launcher, .chat-widget-panel, .who-online, .post-actions, .reading-progress, #version-tag, .beta-banner { display: none !important; }
   .site-footer p { visibility: hidden; }
   .site-footer [data-source-link] { visibility: visible; }
   .post-card { break-inside: avoid; border: 1px solid #000; }
-  .post-card[data-folded] > * { display: revert !important; }
   .post-body-fold-content { max-height: none !important; overflow: visible !important; mask-image: none !important; }
   a { color: #000 !important; text-decoration: underline; }
   a[href^="http"]::after { content: " (" attr(href) ")"; font-size: 0.85em; word-break: break-all; }
@@ -4344,43 +4402,11 @@ mark.search-hit {
 .invite-link { width: 100%; max-width: 32rem; margin: 0.3rem 0; }
 .newcomer-invited { font-weight: 600; }
 
-/* v5.35 engagement: the "New 👋" chip, the staff pick tile (gallery + /week),
-   the This-week page lists, and the home highlights (This-week link + Newest
-   members). Tokens only, so every theme follows. */
+/* v5.35 engagement: the "New 👋" chip.
+   Tokens only, so every theme follows. */
 .role-badge-new { color: var(--green-dark); border-color: var(--green); text-transform: none; }
-.staff-pick-label { justify-self: start; color: var(--ink); border-color: var(--yellow); text-transform: none; }
-.staff-pick-tile {
-  padding: 0.4rem;
-  border: 1px solid var(--line);
-  border-inline-start: 4px solid var(--yellow);
-  border-radius: var(--button-radius);
-  background: var(--paper);
-}
-.week-staff-pick { max-width: 22rem; margin: 0 0 1rem; }
-.week-section-title { margin: 1.2rem 0 0.5rem; }
-.week-threads { display: grid; gap: 0.5rem; margin: 0; padding-inline-start: 1.4rem; }
-.week-thread { min-width: 0; }
-.week-thread-link { display: block; overflow-wrap: anywhere; }
-.week-thread-meta { font-size: 0.85rem; }
-/* Trim list #11: the home "This week" card (link, today's question, newest
-   members) in one box above the feed. */
-.home-highlights {
-  display: grid;
-  gap: 0.6rem;
-  margin: 0 0 1rem;
-  padding: 0.8rem 1rem;
-  border: 1px solid var(--line);
-  border-radius: var(--button-radius);
-  background: var(--paper);
-}
-.home-week-title { margin: 0; font-size: 1.1rem; }
-.home-week .qotd-banner { margin: 0; padding: 0.4rem 0.6rem; }
-.home-week .newest-members-title { font-size: 0.9rem; color: var(--muted); }
-.week-home-link { margin: 0; }
-.newest-members-title { margin: 0 0 0.4rem; font-size: 1rem; }
-.newest-members-list { display: flex; flex-wrap: wrap; gap: 0.4rem 0.9rem; margin: 0; padding: 0; list-style: none; }
-.newest-member-link { display: inline-flex; align-items: center; gap: 0.35rem; min-width: 0; overflow-wrap: anywhere; }
-.newest-member-avatar { width: 1.5rem; height: 1.5rem; }
+/* Early v2 chip (2026-12-16): upgraded to Accounts v2 before the deadline. */
+.role-badge-v2 { color: var(--green-dark); background: var(--soft-green); border-color: var(--green); text-transform: none; }
 
 /* Wave 5.36: search filter chips (two .feed-views groups), the recent-search
    panel under the header search box, and search inside a conversation. */
@@ -4481,35 +4507,7 @@ mark.search-hit {
 .dm-reaction:hover { border-color: var(--line); }
 .dm-reaction-active { border-color: currentColor; }
 
-/* v5.47.0: the private note box on profiles. */
-.private-note-input { display: block; width: 100%; box-sizing: border-box; resize: vertical; font: inherit; }
-.private-note-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-.private-note-status:empty { display: none; }
-/* v5.48 saved searches panel on the search results page. */
-.saved-search-form { margin-top: 8px; }
-.saved-search-label { display: block; margin-bottom: 4px; }
-.saved-search-name { display: block; width: 100%; max-width: 24rem; box-sizing: border-box; font: inherit; }
-.saved-search-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-.saved-search-status:empty { display: none; }
-.saved-search-list { list-style: none; margin: 8px 0 0; padding: 0; }
-.saved-search-item { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 4px 0; }
-.saved-search-query { overflow-wrap: anywhere; }
 
-/* Thread TL;DR (v5.50.0): the author's summary above the replies. v5.95
-   (owner plan item 6): compact, the label runs inline with the summary. */
-.thread-tldr { padding: 0.5rem 0.75rem; margin-block: 0.5rem; }
-.thread-tldr-title { display: inline; margin: 0; margin-inline-end: 0.4rem; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
-.thread-tldr-body { display: inline; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-.thread-tldr-body[hidden] { display: none; }
-.thread-tldr-hint { margin: 0.4rem 0 0; font-size: 0.8rem; }
-.thread-tldr-input { display: block; width: 100%; box-sizing: border-box; resize: vertical; font: inherit; margin-top: 8px; }
-.thread-tldr-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-.thread-tldr-status:empty { display: none; }
-
-/* Edit history word diff (v5.50.0): marks carry an underline/strike, not
-   color alone, so they read in every theme and without color vision. */
-.edit-diff-ins { text-decoration: underline; text-decoration-thickness: 2px; color: var(--success-ink); background: none; }
-.edit-diff-del { text-decoration: line-through; color: var(--muted); background: none; }
 
 /* Thread page declutter (v5.55, docs/ia-map.md): the root card's row keeps
    Like, Dislike, Share and More; open panels drop below the row at full width
@@ -4520,21 +4518,32 @@ mark.search-hit {
 .post-actions .share-menu,
 .thread-more-panel { order: 1; flex-basis: 100%; }
 .post-actions .share-menu { margin-top: 0; }
-.thread-more-panel { display: grid; gap: 0.85rem; padding: 0.75rem; border: 1px solid var(--line); border-radius: 0.5rem; max-width: 36rem; }
+.thread-more-panel {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12.5rem, 1fr));
+  gap: 0.6rem 1rem;
+  padding: 0.6rem;
+  border: 2px solid var(--line);
+  border-radius: 0.6rem;
+  background: var(--paper);
+  box-shadow: 3px 4px 0 var(--paper-shadow);
+  max-width: 34rem;
+}
 .thread-more-panel[hidden],
 .thread-staff-panel[hidden],
 .thread-tags-panel[hidden] { display: none; }
-.thread-more-group { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.55rem; }
-.thread-more-group-label { flex-basis: 100%; font-size: 0.8rem; font-weight: 600; color: var(--muted); }
+.thread-more-group { display: grid; align-content: start; gap: 0.1rem; }
+.thread-more-group-label { padding: 0.2rem 0.7rem 0.15rem; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 .thread-more-panel .icon-button { width: auto; padding: 0 0.75rem; gap: 0.4rem; }
 .thread-more-panel .icon-button::after { content: attr(aria-label); }
 .thread-more-toggle[aria-expanded="true"],
 .thread-staff-toggle[aria-expanded="true"],
 .thread-tags-toggle[aria-expanded="true"] { font-weight: 600; }
-.thread-staff-panel,
-.thread-tags-panel { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.55rem; margin-top: 0.5rem; padding-top: 0.5rem; border-top: 1px solid var(--line); }
+.thread-staff { grid-column: 1 / -1; padding-top: 0.5rem; border-top: 1px dashed var(--line); }
+.thread-staff-panel { display: grid; grid-template-columns: repeat(auto-fit, minmax(12.5rem, 1fr)); gap: 0.1rem 1rem; margin-top: 0.25rem; }
 .thread-staff-panel .slow-mode-form,
-.thread-tags-panel .tag-editor { flex-basis: 100%; margin: 0; }
+.thread-staff-panel .move-board-form,
+.thread-tags-panel .tag-editor { grid-column: 1 / -1; margin: 0.25rem 0.7rem 0; }
 
 /* Navigation menus (v5.58, ORGANIZE #3): the header's Browse and Account
    menus and the phone bar's More are disclosure buttons whose panel drops
@@ -4547,6 +4556,10 @@ mark.search-hit {
   z-index: 20;
   display: grid;
   gap: 0.2rem;
+  /* The panel hangs off a small toggle, so without an explicit width it
+     stayed at min-width and long labels (profile — a long username) spilled past its
+     edge. It now grows to its longest entry, capped by max-width. */
+  width: max-content;
   min-width: 14rem;
   max-width: min(22rem, calc(100vw - 2rem));
   padding: 0.5rem;
@@ -4568,6 +4581,9 @@ mark.search-hit {
   text-align: start;
   white-space: nowrap;
 }
+/* Past max-width, a long label (a long username) wraps inside the row
+   instead of running out of the panel. */
+.nav-menu-item > span { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 .nav-menu-item svg { width: 1.1rem; height: 1.1rem; flex-shrink: 0; }
 .nav-menu-item svg path,
 .mobile-bar .nav-menu-toggle svg path {
@@ -4803,13 +4819,8 @@ th[aria-sort="descending"]::after { content: " \2193"; }
   border-radius: var(--button-radius);
 }
 .embed-audio .plyr { --plyr-audio-controls-background: var(--field); --plyr-audio-control-color: var(--ink); }
-/* Batch L reader safety: the opt-in strong-language blur (click to show),
-   the lookalike-link warning, and the text-only link preview card. */
-.strong-language:not(.is-revealed) { filter: blur(0.3em); cursor: pointer; border-radius: 0.2em; }
-.strong-language:not(.is-revealed):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
-  .strong-language:not(.is-revealed) { filter: none; background: currentColor; }
-}
+/* Batch L reader safety: the lookalike-link warning and the text-only link
+   preview card. */
 .link-warning {
   position: fixed; inset: auto 1rem 1rem; z-index: 1000; max-width: 32rem; margin-inline: auto;
   padding: 1rem 1.1rem; border: 2px solid var(--coral); border-radius: var(--button-radius);
@@ -4851,99 +4862,13 @@ th[aria-sort="descending"]::after { content: " \2193"; }
 .composer-tool:hover { border-color: var(--focus); }
 .composer-tool:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; }
 .composer-tool[aria-expanded="true"] { border-color: var(--focus); }
-.composer-emoji { font-family: inherit; font-size: 1rem; }
-.emoji-popover {
-  position: absolute;
-  z-index: 30;
-  top: 100%;
-  inset-inline-start: 0;
-  margin-top: 0.25rem;
-  max-width: calc(100vw - 2rem);
-}
-/* The emoji picker panel (emoji-picker.js) rides the .emoji-popover spot.
-   Every glyph uses the "Forum Emoji" stack, so the active EMOJI_SET draws it. */
-.emoji-picker {
-  display: grid;
-  gap: 0.4rem;
-  width: min(24rem, calc(100vw - 2rem));
-  max-height: 22rem;
-  padding: 0.5rem;
-  color: var(--ink);
-  background: var(--field);
-  border: 1px solid var(--line);
-  border-radius: var(--button-radius);
-  box-shadow: 0 0.4rem 1.2rem rgb(0 0 0 / 0.18);
-  grid-template-rows: auto auto auto minmax(0, 1fr);
-}
-.emoji-picker-failed { grid-template-rows: auto; }
-.emoji-picker-search { width: 100%; font: inherit; }
-.emoji-picker-tones,
-.emoji-picker-nav { display: flex; flex-wrap: wrap; gap: 0.15rem; }
-.emoji-picker-tone,
-.emoji-picker-jump,
-.emoji-picker-item {
-  display: inline-grid;
-  place-items: center;
-  min-width: 2rem;
-  min-height: 2rem;
-  padding: 0.1rem;
-  font-family: "Forum Emoji", sans-serif;
-  font-size: 1.25rem;
-  line-height: 1;
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: 0.4rem;
-  cursor: pointer;
-}
-.emoji-picker-tone[aria-pressed="true"] { border-color: var(--focus); }
-.emoji-picker-tone:hover,
-.emoji-picker-jump:hover,
-.emoji-picker-item:hover { background: var(--line); }
-.emoji-picker-tone:focus-visible,
-.emoji-picker-jump:focus-visible,
-.emoji-picker-item:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; }
-.emoji-picker-body { overflow-y: auto; overscroll-behavior: contain; }
-.emoji-picker-heading { margin: 0.4rem 0 0.2rem; font-size: 0.8rem; font-weight: 600; }
-.emoji-picker-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(2.1rem, 1fr)); }
-.emoji-picker-item img { width: 1.4rem; height: 1.4rem; }
-.emoji-picker-empty { margin: 0.5rem 0; font-size: 0.9rem; }
-.emoji-picker-retry { justify-self: start; }
-/* Finger-sized targets on touch screens (about 44px). */
-@media (pointer: coarse) {
-  .emoji-picker-tone,
-  .emoji-picker-jump,
-  .emoji-picker-item { min-width: 2.75rem; min-height: 2.75rem; }
-  .emoji-picker-grid { grid-template-columns: repeat(auto-fill, minmax(2.75rem, 1fr)); }
-}
 .chat-widget-composer,
 .chat-widget-lobby-send { position: relative; }
-.chat-widget-composer .emoji-popover,
-.chat-widget-lobby-send .emoji-popover {
-  top: auto;
-  bottom: 100%;
-  margin-top: 0;
-  margin-bottom: 0.25rem;
-}
 .chat-widget-lobby-send .mention-picker {
   position: absolute;
   z-index: 30;
   bottom: 100%;
   inset-inline-start: 0.75rem;
-}
-.compose-split-toggle { align-self: flex-start; }
-.compose-split-toggle[aria-pressed="true"] { border-color: var(--focus); }
-.compose-split {
-  display: flex;
-  align-items: stretch;
-  gap: 0;
-}
-.compose-split > * { min-width: 0; }
-.compose-split > .compose-preview-pane { overflow: auto; }
-.compose-split > .gutter {
-  flex: none;
-  cursor: col-resize;
-  background: var(--line);
-  border-radius: 4px;
 }
 form[data-form] .form-field textarea[name="body"],
 .chat-widget-input {
@@ -4982,8 +4907,6 @@ form[data-form] .form-field textarea[name="body"] {
 .saved-search { display: grid; gap: 0.25rem; max-width: 28rem; margin: 0 0 0.8rem; }
 .saved-search-input { width: 100%; }
 .saved-search-none { margin: 0; }
-/* Keep screen awake (NoSleep.js): the pressed state reads at a glance. */
-.keep-awake[aria-pressed="true"] { border-color: var(--green); color: var(--green-dark); }
 /* Newcomer tour (Driver.js): the popover follows the forum's paper and ink. */
 .driver-popover.forum-tour { background: var(--paper); color: var(--ink); border: 1px solid var(--line); }
 .driver-popover.forum-tour .driver-popover-description { color: var(--ink); }
@@ -5064,16 +4987,17 @@ form[data-form] .form-field textarea[name="body"] {
 .post-more { position: relative; display: inline-flex; align-items: center; gap: 0.35rem; }
 .post-more-menu {
   position: absolute;
-  top: calc(100% + 0.25rem);
+  top: calc(100% + 0.35rem);
   inset-inline-end: 0;
-  z-index: 20;
+  /* Above the fixed Who's Online card (z-index 40). */
+  z-index: 50;
   display: grid;
-  gap: 0.15rem;
+  gap: 0.1rem;
   min-width: 13rem;
   max-width: min(20rem, calc(100vw - 2rem));
-  padding: 0.4rem;
-  border: 2px solid var(--muted);
-  border-radius: 0.5rem;
+  padding: 0.35rem;
+  border: 2px solid var(--line);
+  border-radius: 0.6rem;
   background: var(--paper);
   box-shadow: 3px 4px 0 var(--paper-shadow);
 }
@@ -5084,3 +5008,502 @@ form[data-form] .form-field textarea[name="body"] {
 .post-more-menu .icon-button::after { content: attr(aria-label); }
 .post-more-menu svg { width: 1.1rem; height: 1.1rem; flex-shrink: 0; }
 .post-more-toggle[aria-expanded="true"] { border-color: var(--focus); }
+.post-more-divider { height: 0; margin: 0.25rem 0.5rem; border-top: 1px dashed var(--line); }
+
+/* Menu rows (post More menus): flat rows with an icon and a hover tint
+   instead of a stack of bordered buttons. Sub-forms (slow mode) keep their
+   normal buttons. */
+.post-more-menu .button,
+.thread-more-group > .button,
+.thread-more-group > * > .button,
+.thread-staff-toggle,
+.thread-staff-panel > .button {
+  justify-content: flex-start;
+  gap: 0.6rem;
+  width: 100%;
+  height: auto;
+  min-height: 2.75rem;
+  padding: 0 0.7rem;
+  border: 0;
+  border-radius: 0.4rem;
+  background: transparent;
+  box-shadow: none;
+  font-weight: 600;
+  text-align: start;
+  white-space: nowrap;
+}
+.post-more-menu .button:hover:not(:disabled),
+.thread-more-group > .button:hover:not(:disabled),
+.thread-more-group > * > .button:hover:not(:disabled),
+.thread-staff-toggle:hover,
+.thread-staff-panel > .button:hover:not(:disabled) { background: var(--quiet-hover); transform: none; }
+.thread-more-group > .button svg,
+.thread-more-group > * > .button svg,
+.thread-more-group > .button .vicon,
+.thread-more-group > * > .button .vicon,
+.thread-staff-toggle svg,
+.thread-staff-panel > .button svg { width: 1.1rem; height: 1.1rem; flex-shrink: 0; }
+.thread-more-group > .button svg path,
+.thread-more-group > * > .button svg path,
+.thread-staff-toggle svg path { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.post-more-menu [data-action="delete-post"],
+.thread-more-group > [data-action="delete-post"] { color: var(--error-ink); }
+
+/* Site settings (Discourse-parity G1, desk/settings.js): category rail +
+   searchable list, and the owner's site-wide notice bar (site-settings.js). */
+.global-notice {
+  margin: 0;
+  padding: 0.55rem 1rem;
+  background: var(--yellow);
+  color: var(--ink);
+  border-bottom: 1px solid var(--line);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+:root[data-theme="dark"] .global-notice { color: #1c2633; }
+/* Banner (opt-in module "banner", public/js/banner.js): the post staff made
+   the site banner, as one quiet bar under the header (and the notice). */
+.site-banner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  margin: 0;
+  padding: 0.6rem 1rem;
+  background: var(--field);
+  border-block-end: 1px solid var(--line);
+  border-inline-start: 4px solid var(--green);
+}
+.site-banner-text {
+  flex: 1 1 18rem;
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.site-banner-link { font-weight: 600; }
+/* Welcome banner (opt-in module "welcome", public/js/welcome-banner.js):
+   a friendly card on top of home for guests and new members. */
+.welcome-banner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  margin-block-end: 1rem;
+  padding: 0.85rem 1rem;
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-inline-start: 4px solid var(--green);
+  border-radius: 0.75rem;
+}
+.welcome-banner-text {
+  flex: 1 1 18rem;
+  margin: 0;
+  font-size: 1.05rem;
+  overflow-wrap: anywhere;
+}
+.desk-settings-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+  align-items: center;
+  margin-bottom: 0.75rem;
+}
+.desk-settings-search input { min-width: min(22rem, 100%); }
+.desk-settings-changed { display: inline-flex; gap: 0.4rem; align-items: center; }
+.desk-settings-layout {
+  display: grid;
+  grid-template-columns: minmax(10rem, 13rem) 1fr;
+  gap: 1rem;
+  align-items: start;
+}
+.desk-settings-rail { display: flex; flex-direction: column; gap: 0.25rem; }
+.desk-settings-cat {
+  text-align: start;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--button-radius);
+  padding: 0.35rem 0.6rem;
+  color: var(--link);
+  cursor: pointer;
+}
+.desk-settings-cat[aria-current="true"] { border-color: var(--line); background: var(--soft-green); color: var(--ink); }
+.desk-setting-list { list-style: none; margin: 0; padding: 0; }
+.desk-setting { padding: 0.75rem 0; border-bottom: 1px solid var(--line); }
+.desk-setting.is-changed { border-inline-start: 3px solid var(--green); padding-inline-start: 0.6rem; }
+.desk-setting-head { display: flex; flex-wrap: wrap; gap: 0.4rem 0.6rem; align-items: center; font-weight: 600; }
+.desk-setting-key { font-weight: 400; font-size: 0.85rem; color: var(--muted); }
+.desk-setting-edit { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.3rem 0; }
+.desk-setting-edit input[type="text"] { flex: 1 1 18rem; }
+.desk-setting-meta { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 0.25rem 0 0; color: var(--muted); font-size: 0.9rem; }
+@media (max-width: 720px) {
+  .desk-settings-layout { grid-template-columns: 1fr; }
+  .desk-settings-rail { flex-direction: row; flex-wrap: wrap; }
+}
+
+/* Discourse-parity markup (public/js/markup-extras.js, docs/markup.md). */
+.md-details {
+  margin: 0.5rem 0;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--muted) 35%, transparent);
+  border-radius: 6px;
+}
+.md-details-summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 0.25rem 0;
+}
+.footnote-ref {
+  line-height: 0;
+}
+.footnote-button {
+  font: inherit;
+  font-size: 0.75em;
+  padding: 0 0.3em;
+  margin: 0 0.1em;
+  border: 1px solid color-mix(in srgb, var(--muted) 45%, transparent);
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.footnote-inline {
+  display: block;
+  margin: 0.25rem 0;
+  padding: 0.25rem 0.5rem;
+  font-size: 0.9em;
+  line-height: 1.4;
+  border-inline-start: 3px solid color-mix(in srgb, var(--muted) 45%, transparent);
+}
+.md-footnotes {
+  margin-top: 0.75rem;
+  padding-top: 0.5rem;
+  font-size: 0.85em;
+  color: var(--muted);
+  border-top: 1px solid color-mix(in srgb, var(--muted) 30%, transparent);
+}
+.local-date {
+  border-bottom: 1px dotted currentColor;
+  cursor: help;
+}
+.md-checkbox {
+  vertical-align: middle;
+  margin: 0 0.25em;
+}
+.md-checkbox.is-permanent {
+  accent-color: var(--muted);
+}
+
+/* Invite codes under the invite_only setting (Discourse-parity E2). */
+.invite-codes { margin-top: 0.5rem; padding: 0.6rem; background: var(--field); border-radius: 6px; }
+.invite-codes h4 { margin: 0 0 0.4rem; }
+.invite-codes-form { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: end; }
+.permalinks { margin-top: 0.5rem; padding: 0.6rem; background: var(--field); border-radius: 6px; }
+.permalinks h4 { margin: 0 0 0.4rem; }
+.composer-message { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; justify-content: space-between; margin-block: 0 0.5rem; padding: 0.5rem 0.75rem; border-inline-start: 4px solid var(--green); background: var(--field); border-radius: 6px; }
+.composer-message p { margin: 0; }
+.composer-message-urgent { border-inline-start-color: var(--coral); }
+.permalinks-form { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: end; }
+.permalinks-field { display: flex; flex-direction: column; gap: 0.2rem; }
+.permalinks-list { list-style: none; padding: 0; margin: 0.4rem 0 0; }
+.permalinks-list li { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; overflow-wrap: anywhere; }
+.screened-urls-recent { flex-basis: 100%; margin: 0.2rem 0 0; padding-inline-start: 1.1rem; font-size: 0.9em; }
+/* Illegal-content reports (F9, opt-in): the report dialog's extra part. */
+.report-illegal { margin: 0.5rem 0; padding: 0; border: 0; display: grid; gap: 0.4rem; }
+.report-check { display: flex; gap: 0.5rem; align-items: flex-start; }
+.report-check input { margin-top: 0.2rem; min-width: 1.1rem; min-height: 1.1rem; }
+/* Post notices (A9, opt-in): a quiet note above the body. */
+.post-notice { margin: 0.4rem 0; padding: 0.35rem 0.6rem; border-inline-start: 0.2rem solid var(--coral); font-size: 0.92em; }
+.invite-codes-field { display: flex; flex-direction: column; gap: 0.2rem; }
+.invite-codes-field input { width: 5rem; }
+.invite-codes-fresh { overflow-wrap: anywhere; }
+.invite-codes-list { margin: 0.4rem 0 0; padding-inline-start: 1.1rem; }
+.invite-codes-list li { display: flex; gap: 0.6rem; align-items: baseline; }
+
+/* Heat (Discourse-parity A19): a view chip or like count past the owner's
+   thresholds. Text colour plus weight, so it never rests on colour alone
+   for meaning beyond decoration (the number itself carries the value). */
+.heat-low { color: var(--heat-low); }
+.heat-medium { color: var(--heat-medium); font-weight: 700; }
+.heat-high { color: var(--heat-high); font-weight: 800; }
+
+/* Emoji picker (module "emoji-picker"): opens under the composer toolbar.
+   Every glyph uses the "Forum Emoji" stack, so the active EMOJI_SET draws it. */
+.emoji-picker {
+  display: grid;
+  gap: 0.4rem;
+  width: min(100%, 24rem);
+  max-height: 22rem;
+  margin-block: 0 0.5rem;
+  padding: 0.5rem;
+  color: var(--ink);
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: var(--button-radius);
+  box-shadow: 0 0.4rem 1.2rem rgb(0 0 0 / 0.18);
+  grid-template-rows: auto auto auto minmax(0, 1fr);
+}
+.emoji-picker-search { width: 100%; font: inherit; }
+.emoji-picker-tones,
+.emoji-picker-nav { display: flex; flex-wrap: wrap; gap: 0.15rem; }
+.emoji-picker-tone,
+.emoji-picker-jump,
+.emoji-picker-item {
+  display: inline-grid;
+  place-items: center;
+  min-width: 2rem;
+  min-height: 2rem;
+  padding: 0.1rem;
+  font-family: "Forum Emoji", sans-serif;
+  font-size: 1.25rem;
+  line-height: 1;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 0.4rem;
+  cursor: pointer;
+}
+.emoji-picker-tone[aria-pressed="true"] { border-color: var(--focus); }
+.emoji-picker-tone:hover,
+.emoji-picker-jump:hover,
+.emoji-picker-item:hover { background: var(--line); }
+.emoji-picker-tone:focus-visible,
+.emoji-picker-jump:focus-visible,
+.emoji-picker-item:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; }
+.emoji-picker-body { overflow-y: auto; overscroll-behavior: contain; }
+.emoji-picker-heading { margin: 0.4rem 0 0.2rem; font-size: 0.8rem; font-weight: 600; }
+.emoji-picker-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(2.1rem, 1fr)); }
+.emoji-picker-item img { width: 1.4rem; height: 1.4rem; }
+.emoji-picker-empty { margin: 0.5rem 0; font-size: 0.9rem; }
+
+/* Canned replies (Discourse-parity C6): the composer picker and the desk list. */
+.canned-replies {
+  display: grid;
+  gap: 0.4rem;
+  width: min(100%, 28rem);
+  max-height: 22rem;
+  margin-block: 0 0.5rem;
+  padding: 0.5rem;
+  color: var(--ink);
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: var(--button-radius);
+  box-shadow: 0 0.4rem 1.2rem rgb(0 0 0 / 0.18);
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+.canned-replies-search { width: 100%; font: inherit; }
+.canned-replies-empty { margin: 0; font-size: 0.9rem; }
+.canned-replies-empty:empty { display: none; }
+.canned-replies-list { margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.canned-replies-item {
+  display: grid;
+  width: 100%;
+  padding: 0.35rem 0.45rem;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  background: none;
+  border: 0;
+  border-radius: var(--button-radius);
+  cursor: pointer;
+}
+.canned-replies-item:hover,
+.canned-replies-item:focus-visible { background: var(--line); }
+.canned-replies-item span { overflow: hidden; font-size: 0.85rem; white-space: nowrap; text-overflow: ellipsis; }
+.canned-replies-form textarea { width: 100%; font: inherit; }
+.canned-replies-body { max-height: 8rem; margin: 0.25rem 0 0; overflow: auto; font-size: 0.85rem; white-space: pre-wrap; }
+.board-template-reset { align-self: flex-start; margin: 0.25rem 0; font-size: 0.85rem; }
+.board-templates-list { display: grid; gap: 0.75rem; }
+.board-templates-row { display: grid; gap: 0.25rem; }
+.board-templates-row textarea { width: 100%; font: inherit; }
+.board-templates-row .button { justify-self: start; }
+.post-timer-note { margin: 0.5rem 0; padding: 0.5rem 0.75rem; border-inline-start: 3px solid var(--border, currentColor); }
+.post-timers { margin: 0.5rem 0; }
+.post-timers > summary { cursor: pointer; }
+.post-timers label { display: block; margin-top: 0.5rem; }
+.post-timers-presets { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.25rem 0 0.5rem; }
+
+/* Emoji reactions (Discourse-parity C5): a row of emoji under each card. */
+.emoji-reactions { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-block: 0.25rem; }
+.emoji-reaction { padding-inline: 0.5rem; border: 1px solid transparent; border-radius: 999px; font-variant-numeric: tabular-nums; }
+.emoji-reaction[aria-pressed="true"] { border-color: currentColor; font-weight: 700; }
+.emoji-reaction-frozen { opacity: 0.6; }
+.main-reaction { display: inline-block; line-height: 1; }
+
+/* User cards (Discourse-parity D5): a small card under a post's author line. */
+.user-card { margin-block: 0.25rem 0.5rem; padding: 0.75rem; max-inline-size: 22rem; border: 1px solid var(--border, currentColor); border-radius: 0.5rem; background: var(--surface, Canvas); }
+.user-card:focus { outline: 2px solid currentColor; outline-offset: 2px; }
+.user-card-head { display: flex; align-items: center; gap: 0.5rem; }
+.user-card-avatar { inline-size: 3rem; block-size: 3rem; border-radius: 50%; }
+.user-card-names { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; flex: 1 1 auto; min-inline-size: 0; overflow-wrap: anywhere; }
+.user-card-close { margin-inline-start: auto; }
+.user-card-bio { margin-block: 0.5rem 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.user-card-facts { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; margin-block: 0.5rem 0; opacity: 0.8; }
+.user-card-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-block-start: 0.5rem; }
+.user-card-note, .user-card-status { margin-block: 0.5rem 0; }
+/* Hashtags (A20): "#board" chips and "#tag" links inside post text. */
+.hashtag { padding-inline: 0.3rem; border-radius: 999px; background: var(--soft-green); color: var(--green-ink); text-decoration: none; overflow-wrap: anywhere; }
+.hashtag[data-kind="tag"] { background: transparent; text-decoration: underline; padding-inline: 0; }
+.hashtag:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
+.solved-badge { display: inline-block; margin-inline-start: 0.4rem; padding-inline: 0.45rem; border-radius: 999px; background: var(--soft-green); color: var(--green-ink); font-size: 0.8em; font-weight: 700; }
+.solved-answer { border-inline-start: 4px solid var(--green-ink); }
+.solved-answer-label { display: inline-block; margin-inline-start: 0.4rem; color: var(--green-ink); font-weight: 700; font-size: 0.85em; }
+.solved-button { margin-inline-start: 0.4rem; }
+.solved-status { margin-block: 0.3rem 0; font-size: 0.9em; }
+.solved-status:empty { display: none; }
+/* Policy posts (C7, module discourse-policy; src/client/policy.ts). */
+.policy-box { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-block-start: 0.75rem; padding: 0.6rem 0.75rem; border: 2px dashed var(--green-ink); border-radius: 0.6rem; }
+.policy-title { flex-basis: 100%; margin: 0; font-size: 1em; }
+.policy-meta, .policy-accepted, .policy-sign-in { margin: 0; flex-basis: 100%; }
+.policy-accepted { color: var(--green-ink); font-weight: 700; }
+.policy-members { flex-basis: 100%; }
+.policy-members ul { margin-block: 0.3rem 0; padding-inline-start: 1.2rem; }
+.policy-status { flex-basis: 100%; margin: 0; font-size: 0.9em; }
+.policy-status:empty { display: none; }
+/* Watch or mute boards (A18, module category-notification-levels; src/client/board-watch.ts). */
+.board-watch { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-block: 0.25rem 0.75rem; }
+.board-watch-select { margin-inline-start: 0.25rem; }
+.board-watch-status { font-size: 0.9em; }
+/* Custom menu links (G4, module custom-sidebar-sections). Groups already
+   get a divider between them; this one splits them from Browse's own items. */
+.nav-menu-item + .nav-group-links { margin-top: 0.35rem; padding-top: 0.45rem; border-top: 1px solid var(--line); }
+.menu-links-list { display: grid; gap: 0.35rem; margin: 0.5rem 0; padding: 0; list-style: none; }
+.menu-links-item { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.menu-links-href { overflow-wrap: anywhere; font-size: 0.9em; }
+.menu-links-form { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.menu-links-form input { flex: 1 1 12rem; min-width: 0; }
+.menu-links-status:empty { display: none; }
+.wiki-badge { display: inline-block; margin-inline-start: 0.4rem; padding-inline: 0.45rem; border-radius: 999px; background: var(--line); color: inherit; font-size: 0.8em; font-weight: 700; }
+.wiki-edit, .wiki-toggle { margin-inline-start: 0.4rem; }
+.wiki-status { margin-block: 0.3rem 0; font-size: 0.9em; }
+.wiki-status:empty { display: none; }
+.bookmark-reminder { margin-inline-start: 0.4rem; max-inline-size: 11rem; font: inherit; font-size: 0.9em; }
+.bookmark-reminder-status { margin-block: 0.3rem 0; font-size: 0.9em; }
+.bookmark-reminder-status:empty { display: none; }
+/* Post voting (C3, module discourse-post-voting). */
+.post-votes { display: inline-flex; align-items: center; gap: 0.25rem; margin-inline-end: 0.5rem; }
+.post-vote { min-inline-size: 2rem; min-block-size: 2rem; padding: 0.1rem 0.4rem; font: inherit; line-height: 1; }
+.post-vote[aria-pressed="true"] { font-weight: 700; outline: 2px solid currentcolor; outline-offset: -2px; }
+.post-vote-score { min-inline-size: 1.5rem; text-align: center; font-variant-numeric: tabular-nums; }
+.post-votes-sort { margin-block: 0.5rem; font: inherit; }
+.post-votes-status { margin-block: 0.3rem 0; font-size: 0.9em; }
+.post-votes-status:empty { display: none; }
+/* Published pages (A27, module page-publishing). */
+.published-page { max-inline-size: 46rem; margin-inline: auto; }
+.published-page-byline { margin-block: 0 1rem; opacity: 0.8; }
+.published-page-discussion { display: inline-block; margin-block-start: 1.5rem; }
+.published-page-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-block: 0.5rem; }
+/* Assign a post to an admin (C2, discourse-assign): staff box + desk list. */
+.post-assign { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-block: 0.5rem; }
+.post-assign-current, .post-assign-status { margin: 0; flex-basis: 100%; }
+.assignment-list ul { list-style: none; padding: 0; }
+.assignment-row { border-block-end: 1px solid var(--border, currentColor); padding-block: 0.5rem; }
+.assignment-meta, .assignment-preview { margin: 0.2rem 0; }
+/* Customise text (site-texts, Discourse G2): the owner's wording editor. */
+/* Watched words desk section (Discourse F6). */
+.watched-words-panel { display: grid; gap: 0.75rem; }
+.watched-words-form { align-items: end; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.watched-words-field { display: grid; gap: 0.25rem; }
+.watched-words-group h4 { margin-block: 0.5rem 0.25rem; }
+.watched-words-group ul { list-style: none; margin: 0; padding: 0; }
+.watched-words-group li { align-items: center; display: flex; flex-wrap: wrap; gap: 0.5rem; padding-block: 0.25rem; }
+/* "about me" fields (module user-fields): profile block, settings panel, owner desk. */
+.about-me { margin-block: 1rem; padding-block: 0.75rem; padding-inline: 1rem; border: 1px solid var(--line); border-radius: 12px; }
+.about-me dl { display: grid; gap: 0.25rem 1rem; grid-template-columns: minmax(6rem, max-content) 1fr; margin: 0; }
+.about-me dt { font-weight: 600; }
+.about-me dd { margin: 0; overflow-wrap: anywhere; }
+.about-me-fields { display: grid; gap: 0.75rem; }
+.about-me-field { display: grid; gap: 0.25rem; }
+.about-me-field input[type="text"], .about-me-field select { inline-size: 100%; max-inline-size: 30rem; }
+.user-fields-panel { display: grid; gap: 0.75rem; }
+.user-fields-form { align-items: end; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.user-fields-field { display: grid; gap: 0.25rem; }
+.user-fields-check { align-items: center; display: inline-flex; gap: 0.35rem; }
+.user-fields-list { list-style: none; margin: 0; padding: 0; }
+.user-fields-row { border-block-end: 1px solid var(--border, currentColor); display: grid; gap: 0.35rem; padding-block: 0.5rem; }
+.user-fields-head, .user-fields-tools { align-items: center; display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; }
+.user-fields-options { margin: 0; overflow-wrap: anywhere; }
+.site-texts-panel { display: grid; gap: 0.75rem; }
+.site-texts-results, .site-texts-changed ul { list-style: none; margin: 0; padding: 0; }
+.site-text-row { border-block-end: 1px solid var(--border, currentColor); display: grid; gap: 0.35rem; padding-block: 0.5rem; }
+.site-text-key { overflow-wrap: anywhere; }
+.site-text-original, .site-text-status { margin: 0; }
+.site-text-input { inline-size: 100%; }
+.published-page-slug { min-inline-size: 12rem; font: inherit; }
+.published-page-status { flex-basis: 100%; margin: 0; font-size: 0.9em; }
+.published-page-status:empty { display: none; }
+.user-summary { margin-block: 1rem; padding-block: 0.75rem; padding-inline: 1rem; border: 1px solid var(--line); border-radius: 12px; }
+.user-summary-title { margin-block: 0 0.5rem; font-size: 1.1rem; }
+.user-summary-stats { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; margin-block: 0 0.75rem; }
+.user-summary-stat { display: flex; flex-direction: column-reverse; }
+.user-summary-stat-label { font-size: 0.85em; opacity: 0.8; }
+.user-summary-stat-value { margin-inline-start: 0; font-size: 1.25rem; font-weight: 700; }
+.user-summary-block { margin-block-start: 0.75rem; }
+.user-summary-heading { margin-block: 0 0.3rem; font-size: 0.95rem; }
+.user-summary-list { margin: 0; padding-inline-start: 1.1rem; }
+.user-summary-item { margin-block: 0.2rem; overflow-wrap: anywhere; }
+.user-summary-likes, .user-summary-count, .user-summary-time { margin-inline-start: 0.5rem; font-size: 0.85em; opacity: 0.8; }
+
+/* Member directory (user-directory.js, /users). */
+.user-directory-search { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-block: 0.5rem; }
+.user-directory-search input[type="search"] { flex: 1 1 12rem; min-inline-size: 0; }
+.user-directory-periods, .user-directory-pager { display: flex; flex-wrap: wrap; gap: 0.4rem 0.9rem; margin-block: 0.5rem; }
+.user-directory-period[aria-current="true"] { font-weight: 800; text-decoration: underline; }
+.user-directory-table { inline-size: 100%; margin-block: 0.6rem; border-collapse: separate; border-spacing: 0; border: 2px solid var(--line); border-radius: var(--button-radius); background: var(--paper); }
+.user-directory-table th, .user-directory-table td { padding-block: 0.5rem; padding-inline: 0.7rem; text-align: end; border-block-end: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.user-directory-table th:first-child, .user-directory-table td:first-child { text-align: start; overflow-wrap: anywhere; }
+.user-directory-table tbody tr:last-child td { border-block-end: 0; }
+.user-directory-table th[aria-sort] .user-directory-sort { font-weight: 800; text-decoration: underline; }
+.user-directory-name { color: var(--link); font-weight: 700; text-decoration: none; }
+.user-directory-count, .user-directory-joined { color: var(--muted); }
+@media (max-width: 40rem) { .user-directory-table { display: block; overflow-x: auto; } }
+
+/* Link posts (Discourse-parity A11): the post's outside link as a host chip. */
+.featured-link {
+  display: inline-block;
+  max-width: 16rem;
+  margin-inline-start: 0.4rem;
+  padding: 0.05rem 0.5rem;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  border-radius: 999px;
+  font-size: 0.8em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+/* Suggested posts (Discourse-parity A14, module "suggested-topics"). */
+.suggested-topics {
+  margin-top: 2rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+.suggested-topics-list {
+  margin: 0;
+  padding-inline-start: 1.25rem;
+}
+.suggested-topics-list li {
+  margin: 0.4rem 0;
+  overflow-wrap: anywhere;
+}
+.suggested-topics-by {
+  color: var(--muted);
+  font-size: 0.9em;
+}
+
+/* Emoji picker: finger-sized targets on touch screens (about 44px). */
+@media (pointer: coarse) {
+  .emoji-picker-tone,
+  .emoji-picker-jump,
+  .emoji-picker-item { min-width: 2.75rem; min-height: 2.75rem; }
+  .emoji-picker-grid { grid-template-columns: repeat(auto-fill, minmax(2.75rem, 1fr)); }
+}
+.emoji-picker-retry { justify-self: start; }
+
+/* Sign-up consent, split by visitor country (signup-consent.js). */
+.signup-consent { border: 1px solid var(--line); border-radius: 8px; padding: 0.6rem 0.9rem 0.8rem; margin: 0 0 1rem; }
+.signup-consent legend { font-weight: 700; padding: 0 0.3rem; }
+.signup-consent .consent-row { margin: 0.35rem 0; }
+.signup-consent .consent-row label { display: inline-flex; align-items: flex-start; gap: 0.4rem; cursor: pointer; }
+.signup-consent .consent-row input[type="checkbox"] { width: 1.1rem; height: 1.1rem; margin-top: 0.15rem; flex: none; }
+.signup-consent .consent-all { font-weight: 700; border-bottom: 1px solid var(--line); padding-bottom: 0.35rem; }

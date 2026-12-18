@@ -29,11 +29,14 @@
 // hosts on hover, both before any click.
 import { t } from "../i18n.js";
 import { YOUTUBE_EMBED_ORIGIN } from "./classify.js";
+                                                  
+
+                                                       
 
 const FRAME_ALLOW = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"; // i18n-ignore
 const FRAME_REFERRER_POLICY = "strict-origin-when-cross-origin";
 
-export function youtubeEmbedSrc({ id, start }, { reducedMotion = false } = {}) {
+export function youtubeEmbedSrc({ id, start }              , { reducedMotion = false }                              = {})         {
   const params = new URLSearchParams();
   if (!reducedMotion) params.set("autoplay", "1");
   if (start > 0) params.set("start", String(start));
@@ -41,21 +44,23 @@ export function youtubeEmbedSrc({ id, start }, { reducedMotion = false } = {}) {
   return `${YOUTUBE_EMBED_ORIGIN}/embed/${encodeURIComponent(id)}${query ? "?" + query : ""}`;
 }
 
-export function youtubeWatchUrl({ id, start }) {
+export function youtubeWatchUrl({ id, start }              )         {
   const url = new URL("https://www.youtube.com/watch");
   url.searchParams.set("v", id);
   if (start > 0) url.searchParams.set("t", String(start));
   return url.href;
 }
 
-const element = (document, tag, className, text) => {
+const element =                                        (
+  document          , tag   , className        , text         ,
+)                           => {
   const node = document.createElement(tag);
   if (className) node.className = className;
   if (text !== undefined) node.textContent = text;
   return node;
 };
 
-function createFrame(document, embed, title, reducedMotion) {
+function createFrame(document          , embed              , title        , reducedMotion         )                    {
   const frame = element(document, "iframe", "embed-youtube-frame");
   frame.setAttribute("src", youtubeEmbedSrc(embed, { reducedMotion }));
   frame.setAttribute("title", title);
@@ -65,7 +70,10 @@ function createFrame(document, embed, title, reducedMotion) {
   return frame;
 }
 
-export function createYouTubeFacade(document, embed, { label = "", reducedMotion = false } = {}) {
+export function createYouTubeFacade(
+  document          , embed              ,
+  { label = "", reducedMotion = false }                                              = {},
+)              {
   const title = label || t("embed.youtubeTitle");
   const figure = element(document, "figure", "embed embed-youtube");
   const stage = element(document, "div", "embed-youtube-stage");

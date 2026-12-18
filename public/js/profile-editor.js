@@ -26,7 +26,7 @@
 import { createForm, createInput, createTextarea } from "./forms.js";
 import { t, tn } from "./i18n.js";
 
-export const SOCIAL_LABELS = {
+export const SOCIAL_LABELS                                   = {
   youtube: "YouTube",
   x: "X",
   reddit: "Reddit", // i18n-ignore
@@ -72,7 +72,7 @@ export const SOCIAL_PLATFORM_ORDER = [
 ];
 
 // Mirrors api/shared.mjs SOCIAL_PLATFORMS.regex exactly.
-export const SOCIAL_PATTERNS = {
+export const SOCIAL_PATTERNS                                   = {
   youtube: /^[A-Za-z0-9._-]{1,60}$/,
   x: /^[A-Za-z0-9_]{1,15}$/,
   reddit: /^[A-Za-z0-9_-]{3,20}$/,
@@ -102,7 +102,7 @@ export const SOCIAL_PATTERNS = {
   polytoria: /^[A-Za-z0-9_]{1,24}$/,
 };
 
-// Mirrors api/pronouns.mjs PRONOUNS_PATTERN (advisory; the server re-checks).
+// Mirrors api/pronouns.ts PRONOUNS_PATTERN (advisory; the server re-checks).
 // The pattern attribute anchors itself, and its v-flag mode wants / and -
 // escaped inside a class.
 export const PRONOUNS_PATTERN_SOURCE = "[A-Za-z][A-Za-z \\/\\-]{0,23}";
@@ -111,7 +111,7 @@ export const PRONOUNS_PATTERN_SOURCE = "[A-Za-z][A-Za-z \\/\\-]{0,23}";
 // plain text. Every dynamic segment passes through encodeURIComponent, so
 // symbol-prefixed (or otherwise unusual) handles can never produce a broken or
 // attacker-shaped href.
-const SOCIAL_LINK_BASES = {
+const SOCIAL_LINK_BASES                                                       = {
   youtube: (handle) => `https://www.youtube.com/@${encodeURIComponent(handle)}`,
   x: (handle) => `https://x.com/${encodeURIComponent(handle)}`,
   reddit: (handle) => `https://www.reddit.com/user/${encodeURIComponent(handle)}`,
@@ -143,9 +143,9 @@ const SOCIAL_LINK_BASES = {
   spotify: (handle) => `https://open.spotify.com/artist/${encodeURIComponent(handle)}`,
 };
 
-// Mirrors api/core/shapers.mjs normalizeSocialHandle: a pasted cashtag drops
+// Mirrors api/core/shapers.ts normalizeSocialHandle: a pasted cashtag drops
 // exactly one leading "$" before validation.
-export const normalizeSocialHandle = (key, value) =>
+export const normalizeSocialHandle = (key        , value         )          =>
   key === "cashapp" && typeof value === "string" && value.startsWith("$") ? value.slice(1) : value;
 
 // The editor's `pattern` attribute for a platform (v5.66.0). Browsers compile
@@ -153,13 +153,13 @@ export const normalizeSocialHandle = (key, value) =>
 // unescaped, the whole pattern is invalid and silently ignored (14 platforms
 // lost the hint). Every literal dash in these classes sits right before "]".
 // Cash App also accepts a pasted "$" (stripped before the save).
-export const socialInputPattern = (key) => {
-  const source = SOCIAL_PATTERNS[key].source.replace(/-\]/g, "\\-]");
+export const socialInputPattern = (key        )         => {
+  const source = (SOCIAL_PATTERNS[key]?.source ?? "").replace(/-\]/g, "\\-]");
   return key === "cashapp" ? "\\$?" + source.slice(1, -1) : source;
 };
 
 // The muted note under the payment-link group (v5.65.0).
-export const createPaymentNote = (document) => {
+export const createPaymentNote = (document          )                       => {
   const note = document.createElement("p");
   note.className = "muted form-note social-payment-note";
   note.textContent = t("profileEditor.paymentNote");
@@ -169,24 +169,47 @@ export const createPaymentNote = (document) => {
 // Pure, DOM-free. Returns [{ key, label, text, url? }] for every platform with
 // a non-empty handle, in SOCIAL_PLATFORM_ORDER order. socials.polytoria wins
 // over the separate polytoriaUsername field; both exist on the payload.
-export const buildSocialLinks = (socials = {}, polytoriaUsername = null) => {
-  const handles = { ...socials };
+                             
+              
+                
+               
+                           
+ 
+                                                       
+                                
+                                 
+                              
+ 
+                                                   
+                
+                              
+                             
+                        
+                     
+                                
+                                
+                         
+ 
+
+export const buildSocialLinks = (socials                                   = {}, polytoriaUsername          = null)               => {
+  const handles                          = { ...socials };
   if (typeof polytoriaUsername === "string" && polytoriaUsername &&
     !(typeof handles.polytoria === "string" && handles.polytoria)) {
     handles.polytoria = polytoriaUsername;
   }
-  const links = [];
+  const links               = [];
   for (const key of SOCIAL_PLATFORM_ORDER) {
     const handle = handles[key];
     if (typeof handle !== "string" || !handle) continue;
     const base = SOCIAL_LINK_BASES[key];
+    const pattern = SOCIAL_PATTERNS[key];
     links.push({
       key,
-      label: SOCIAL_LABELS[key],
+      label: SOCIAL_LABELS[key] ?? key,
       text: handle,
       // v5.65.0: a handle that fails its pattern never becomes an href
       // (plain text instead) — the server already refuses such writes.
-      url: base && (!SOCIAL_PATTERNS[key] || SOCIAL_PATTERNS[key].test(handle)) ? base(handle) : undefined,
+      url: base && (!pattern || pattern.test(handle)) ? base(handle) : undefined,
     });
   }
   return links;
@@ -196,8 +219,8 @@ export const buildSocialLinks = (socials = {}, polytoriaUsername = null) => {
 // null / undefined / "" mean "clear this field" and mirror the server's rule
 // that clearing is always allowed. Unknown platform keys are invalid (server →
 // 400).
-export const invalidSocialKeys = (socials = {}) => {
-  const invalid = [];
+export const invalidSocialKeys = (socials                = {})           => {
+  const invalid           = [];
   for (const [key, value] of Object.entries(socials)) {
     const pattern = SOCIAL_PATTERNS[key];
     if (!pattern) {
@@ -217,7 +240,7 @@ export const invalidSocialKeys = (socials = {}) => {
 // OPEN, every other visitor gets it CLOSED. Returns null when the profile has
 // no links at all (callers render nothing, as before). textContent-only
 // building, no innerHTML.
-export function renderProfileSocials(document, profile, isOwnProfile = false) {
+export function renderProfileSocials(document          , profile                                  , isOwnProfile = false)                            {
   const links = buildSocialLinks(profile?.socials, profile?.polytoriaUsername);
   if (!links.length) return null;
   const container = document.createElement("details");
@@ -259,14 +282,14 @@ export function renderProfileSocials(document, profile, isOwnProfile = false) {
 // social inputs prefilled from the profile payload. Submission is handled
 // by app.js's data-form="profile-editor" handler, which re-fetches the profile
 // after PATCH /api/me (the PATCH response echo is asymmetric).
-export function renderProfileEditor(main, user) {
+export function renderProfileEditor(main             , user                               )              {
   const document = main.ownerDocument;
   const panel = document.createElement("section");
   panel.className = "panel profile-editor-panel";
   const heading = document.createElement("h2");
   heading.textContent = t("profileEditor.title");
   panel.append(heading);
-  const socials = user && user.socials && typeof user.socials === "object"
+  const socials                = user && user.socials && typeof user.socials === "object"
     ? user.socials
     : {};
   const fields = [
@@ -276,7 +299,7 @@ export function renderProfileEditor(main, user) {
     }),
     ...SOCIAL_PLATFORM_ORDER.flatMap((key) => {
       const input = createInput(document, {
-        id: `profile-social-${key}`, name: key, label: SOCIAL_LABELS[key],
+        id: `profile-social-${key}`, name: key, label: SOCIAL_LABELS[key] ?? key,
         maxLength: 120,
         description: key === "polytoria"
           ? t("profileEditor.polytoriaHelp")
@@ -303,21 +326,27 @@ export function renderProfileEditor(main, user) {
     }),
   ];
   const form = createForm(document, "profile-editor", fields, t("profileEditor.save"));
-  form.querySelector("#profile-bio").value =
-    typeof user?.bio === "string" ? user.bio : "";
+  const setValue = (selector        , text        )       => {
+    const control = form.querySelector                                        (selector);
+    if (control) control.value = text;
+  };
+  setValue("#profile-bio", typeof user?.bio === "string" ? user.bio : "");
   for (const key of SOCIAL_PLATFORM_ORDER) {
-    const input = form.querySelector(`#profile-social-${key}`);
+    const input = form.querySelector                  (`#profile-social-${key}`);
+    if (!input) continue;
     const value = socials[key];
     input.value = typeof value === "string" ? value : "";
     input.pattern = socialInputPattern(key);
   }
-  form.querySelector("#profile-banner-color").value = user?.bannerColor || "";
-  form.querySelector("#profile-banner-text").value = user?.bannerText || "";
-  form.querySelector("#profile-flair").value = user?.flair || "";
-  const pronounsInput = form.querySelector("#profile-pronouns");
-  pronounsInput.value = typeof user?.pronouns === "string" ? user.pronouns : "";
-  pronounsInput.pattern = PRONOUNS_PATTERN_SOURCE;
-  form.dataset.pronouns = pronounsInput.value;
+  setValue("#profile-banner-color", user?.bannerColor || "");
+  setValue("#profile-banner-text", user?.bannerText || "");
+  setValue("#profile-flair", user?.flair || "");
+  const pronounsInput = form.querySelector                  ("#profile-pronouns");
+  if (pronounsInput) {
+    pronounsInput.value = typeof user?.pronouns === "string" ? user.pronouns : "";
+    pronounsInput.pattern = PRONOUNS_PATTERN_SOURCE;
+    form.dataset.pronouns = pronounsInput.value;
+  }
   panel.append(form);
   if (user) {
     const cssPanel = renderProfileCssEditor(document, user);
@@ -331,7 +360,7 @@ export function renderProfileEditor(main, user) {
 
 // Batch I: the header decoration select (plain, tint from my picture, or a
 // static pattern). The route owns the change handler (PUT
-// /api/me/profile-header); values mirror constants.mjs PROFILE_HEADER_STYLES.
+// /api/me/profile-header); values mirror constants.ts PROFILE_HEADER_STYLES.
 const PROFILE_HEADER_CHOICES = [
   { value: "", labelKey: "profile2.headerNone" },
   { value: "tint", labelKey: "profile2.headerTint" },
@@ -340,7 +369,7 @@ const PROFILE_HEADER_CHOICES = [
   { value: "grid", labelKey: "profile2.headerGrid" },
 ];
 
-export function renderProfileHeaderPicker(document, current = "") {
+export function renderProfileHeaderPicker(document          , current = "")                 {
   const field = document.createElement("div");
   field.className = "profile2-header-picker";
   const label = document.createElement("label");
@@ -375,7 +404,7 @@ export const PROFILE_ACCENT_PRESETS = [
   { key: "teal", labelKey: "profileEditor.colorTeal", hex: "#3d9aa0" },
 ];
 
-export function renderProfileAccentPicker(document, currentAccent = "") {
+export function renderProfileAccentPicker(document          , currentAccent = "")                 {
   const field = document.createElement("div");
   field.className = "accent-picker";
   const label = document.createElement("p");
@@ -416,7 +445,7 @@ export function renderProfileAccentPicker(document, currentAccent = "") {
 // Custom profile CSS (v2.5): a textarea + save/clear; the app-level actions
 // (save-profile-css / clear-profile-css) do the POST/DELETE to /api/me/css,
 // mirroring the avatar desk's review-first note.
-export function renderProfileCssEditor(document, user) {
+export function renderProfileCssEditor(document          , user            )                 {
   const panel = document.createElement("div");
   panel.className = "css-editor";
   const label = document.createElement("label");

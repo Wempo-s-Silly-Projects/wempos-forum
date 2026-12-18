@@ -31,9 +31,9 @@ Keep these files when you strip a gag:
 
 | File | Role |
 |---|---|
-| `api/saturday-fools.mjs` | Env mode, owner switch, shell meta, `/api/admin/saturday-fools` |
-| `constants.mjs` (`SATURDAY_FOOLS_*`) | Modes, default, settings key |
-| `worker.mjs` (`saturday-fools` meta) | Stamps the meta into the shell |
+| `api/saturday-fools.ts` | Env mode, owner switch, shell meta, `/api/admin/saturday-fools` |
+| `constants.ts` (`SATURDAY_FOOLS_*`) | Modes, default, settings key |
+| `worker.ts` (`saturday-fools` meta) | Stamps the meta into the shell |
 | `public/js/fun-gate.js` | Lazy seam: meta on + local Saturday → import |
 | `public/js/fun/saturday-fools.js` | Dated pick, midnight auto-off, reduced motion, banner |
 | `public/js/fun/saturday-fools/helpers.js` | Accessibility + CSP helpers for gags |
@@ -41,7 +41,7 @@ Keep these files when you strip a gag:
 | `public/js/desk/saturday-fools.js` | Owner-only desk switch |
 | `public/styles.css` (`.fools-banner`) | Banner styles |
 | `fools.banner`, `desk.fools.*`, `admin.msg.foolsSaved` | Framework strings |
-| `tests/saturday-fools.test.mjs` | Framework tests (they run with zero gags) |
+| `tests/saturday-fools.test.ts` | Framework tests (they run with zero gags) |
 
 ## (a) How to ADD a gag
 
@@ -88,9 +88,9 @@ Take the Saturday's date, e.g. `2026-12-05`. Write it as `yyyymmdd`
 
 4. **Strings** under `fools.<yyyymmdd>.*` (at least `.name`). Add them to
    **every** file in `public/locales/`, really translated.
-   `tests/i18n.test.mjs` and the no-copy sweep must stay green.
+   `tests/i18n.test.ts` and the no-copy sweep must stay green.
 
-5. **One test** `tests/saturday-fools-<date>.test.mjs`. It should show that
+5. **One test** `tests/saturday-fools-<date>.test.ts`. It should show that
    the gag is picked only on its date, that undo restores the page, that
    accessible names are unchanged, that no listener is added to a form, and
    what happens under reduced motion. Keep the strings and CSS checks too.
@@ -101,7 +101,8 @@ Take the Saturday's date, e.g. `2026-12-05`. Write it as `yyyymmdd`
   posting, replies, moderation, sign-in, settings or any form submit. Never
   add a listener to a form or a submit button.
 - **CSP-safe.** No inline `<style>` text, no `innerHTML`, no new third-party
-  script and no CDN. Put CSS in the delimited block. If CSS needs a
+  script and no raw CDN URL (a library comes only through a pinned row in
+  `public/js/vendor-cdn.js`, see [vendor-libraries.md](vendor-libraries.md)). Put CSS in the delimited block. If CSS needs a
   translated string, pass it through a custom property set with the CSSOM
   (`setCssVar` + `cssString` from `helpers.js`).
 - **Accessible.** Accessible names stay the real labels (use
@@ -110,7 +111,7 @@ Take the Saturday's date, e.g. `2026-12-05`. Write it as `yyyymmdd`
   hides a control. Every moving gag has a reduced-motion still variant, or it
   is skipped.
 - **Sound** only after a direct click by the visitor, never on its own.
-- **Free software only.** Use code that is already vendored, or your own
+- **Free software only.** Use a library that is already pinned, or your own
   AGPLv3 code.
 
 ## (b) How to STRIP a gag (Sunday)
@@ -123,7 +124,7 @@ For gag `<date>` = `2026-11-28` (`yyyymmdd` = `20261128`), delete:
 3. The block from `/* saturday-fools:2026-11-28 start */` to
    `/* saturday-fools:2026-11-28 end */` (inclusive) in `public/styles.css`.
 4. Every `fools.20261128.*` key in **all** `public/locales/*.json`.
-5. The test `tests/saturday-fools-2026-11-28.test.mjs`.
+5. The test `tests/saturday-fools-2026-11-28.test.ts`.
 
 Then run `node --test --test-reporter=tap` (`# fail 0`) and `pnpm lint`. The
 framework tests run with zero gags and must stay green. Don't touch any of

@@ -1,8 +1,84 @@
+# pnpm settings for Wempo's Forum.
+# The strictness settings and the plugins/themes layout are adapted from
+# Discourse's pnpm-workspace.yaml (https://github.com/discourse/discourse,
+# GPL-2.0-or-later). Its patches, overrides and peer rules cover packages the
+# forum doesn't install, so they were left out.
+
+# Refuse npm and yarn, and pnpm versions outside package.json "engines".
+engineStrict: true
+publicHoistPattern:
+  - playwright
+  - playwright-core
+autoInstallPeers: false
+ignoreWorkspaceCycles: true
+updateNotifier: false
+strictPeerDependencies: true
+# Every package with an install script must be listed in allowBuilds.
+strictDepBuilds: true
+# Only our own package.json may pull from git or tarball URLs; every
+# transitive dependency has to come from the registry. pnpm 11+ defaults
+# this on; pinned so a config change can't quietly turn it off.
+blockExoticSubdeps: true
+# Each entry needs a reason; tests/pnpm-policy.test.ts fails without one.
 allowBuilds:
-  esbuild: true
-  fsevents: true
-  workerd: true
+  esbuild: true # downloads its platform binary; wrangler bundles the Worker with it
+  fsevents: true # macOS-only native file watcher used by dev tooling
+  lefthook: true # installs the git hooks in lefthook.yml
+  workerd: true # downloads the workerd runtime that wrangler dev and tests run on
+# Verified in CI by the Linting job's
+# `pnpm install --frozen-lockfile --config.trust-lockfile=false`; run the same
+# locally after touching the lockfile.
+trustLockfile: true
+# Don't resolve versions published less than 7 days ago (minutes).
+minimumReleaseAge: 10080
+# A version whose registry metadata has no publish time fails the install
+# instead of skipping the age check (pnpm's default is to skip it).
+minimumReleaseAgeIgnoreMissingTime: false
+# Keep exceptions few, each pinned to one exact version (no ranges, no bare
+# names); tests/pnpm-policy.test.ts enforces that.
 minimumReleaseAgeExclude:
-  - '@cloudflare/workers-utils@0.56.0'
-  - miniflare@5.20261119.0-beta
-  - wrangler@4.166.0
+  - '@cloudflare/workers-utils@0.64.0'
+  - eslint@10.17.0
+  - eslint-scope@9.1.3 # comes with eslint 10.17.0
+  - miniflare@5.20261208.1
+  - wrangler@4.173.1
+# Drop exclusions above once the lockfile no longer uses that version.
+minimumReleaseAgeExcludePrune: true
+# Fail an install if a package's publish trust drops (say it was published
+# with provenance before and now isn't), the classic sign of a stolen token.
+# Versions older than 30 days (minutes) are skipped: they're past the window
+# where malware gets caught. See pnpm's docs/supply-chain-security.md.
+trustPolicy: no-downgrade
+trustPolicyIgnoreAfter: 43200
+# Known gap: a version first published more than 30 days ago is never checked,
+# so an old release re-pulled from a compromised account isn't caught here.
+# The 7-day age rule and the exact pins in pnpm-lock.yaml cover that case.
+trustPolicyExcludePrune: true
+
+# pnpm 12 can link agent skills that dependencies ship into .claude/skills.
+# Agents here run unattended, so only the skills we write ourselves load.
+skills:
+  dirs: []
+
+# Discourse-style modules for developers migrating from Discourse. Neither
+# folder exists yet; pnpm skips globs that match nothing.
+packages:
+  - "plugins/*"
+  - "themes/*"
+
+# Security overrides for licensee's npm internals (@npmcli/arborist, pacote,
+# cacache): Dependabot flags tar < 8.0.2, glob <= 14.0.5 and minimatch
+# 7-11.0.7. licensee only reads node_modules (Arborist.loadActual), so these
+# majors are safe; `pnpm lint:licenses` and tests/run-licensee.test.ts
+# exercise it. Drop them once arborist depends on patched versions itself.
+overrides:
+  'tar@<8.0.2': 8.1.5
+  'glob@>=13.0.5 <14.0.6': 14.0.9
+  'minimatch@>=7.0.0 <11.0.8': 11.0.10
+
+allowedDeprecatedVersions:
+  # via licensee (npm's own libraries)
+  glob: "*"
+  # via bad-words-next
+  moize: "*"
+  node-domexception: "*"

@@ -19,7 +19,7 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // Leaderboard table (Batch J): the all-time leaderboard as a real table, so
-// sortable-tables.js can sort it by any column and stat-count.js can tick
+// route-enhance.js can sort it by any column and can tick
 // the scores up. Counts carry data-sort with the raw number (locale
 // separators never confuse the sort); names are textContent-only links.
 import { currentLocale, t } from "./i18n.js";
@@ -33,7 +33,9 @@ const COLUMNS = Object.freeze([
   { label: "ux.lbScore", numeric: true },
 ]);
 
-function headerRow(document) {
+                                                                                                                                   
+
+function headerRow(document          )                      {
   const row = document.createElement("tr");
   for (const column of COLUMNS) {
     const cell = document.createElement("th");
@@ -45,7 +47,7 @@ function headerRow(document) {
   return row;
 }
 
-function numberCell(document, className, value, locale) {
+function numberCell(document          , className        , value         , locale        )                       {
   const cell = document.createElement("td");
   cell.className = className;
   const number = Number(value) || 0;
@@ -54,7 +56,7 @@ function numberCell(document, className, value, locale) {
   return cell;
 }
 
-function bodyRow(document, entry, index, locale) {
+function bodyRow(document          , entry                  , index        , locale        )                      {
   const row = document.createElement("tr");
   row.className = "leaderboard-row";
   const rank = numberCell(document, "leaderboard-rank", index + 1, locale);
@@ -76,7 +78,7 @@ function bodyRow(document, entry, index, locale) {
   return row;
 }
 
-export function createLeaderboardTable(document, rows, { locale = currentLocale() } = {}) {
+export function createLeaderboardTable(document          , rows                             , { locale = currentLocale() }                      = {})                   {
   const table = document.createElement("table");
   table.className = "leaderboard-table";
   table.setAttribute("aria-label", t("pages.leaderboardTitle"));
@@ -86,4 +88,76 @@ export function createLeaderboardTable(document, rows, { locale = currentLocale(
   for (const [index, entry] of rows.entries()) body.append(bodyRow(document, entry, index, locale));
   table.append(head, body);
   return table;
+}
+
+// ---- points and leaderboards (C10, module discourse-gamification) ----
+
+export const GAMIFICATION_MODULE = "discourse-gamification";
+export const LEADERBOARD_PERIODS = Object.freeze([
+  { id: "month", labelKey: "gamification.periodMonth" },
+  { id: "year", labelKey: "gamification.periodYear" },
+  { id: "all", labelKey: "gamification.periodAll" },
+]         );
+                                                                             
+
+export const leaderboardApiPath = (period                     )         => "/api/leaderboard?period=" + period;
+
+                                                                                                                                   
+
+const field = (value         , key        )          =>
+  value && typeof value === "object" ? Reflect.get(value, key) : undefined;
+const count = (value         )         => (Number.isFinite(Number(value)) ? Number(value) : 0);
+
+/** Both reply shapes (module off: allTime; on: board + weights), checked field by field. */
+export function readLeaderboardReply(data         )                   {
+  const list = field(field(data, "board"), "leaderboard") ?? field(field(data, "allTime"), "leaderboard");
+  const rows = Array.isArray(list)
+    ? list.flatMap((row         )                     => {
+      const username = field(row, "username");
+      return typeof username === "string" && username ? [{
+        username, score: field(row, "score"), threads: field(row, "threads"),
+        replies: field(row, "replies"), reactionsReceived: field(row, "reactionsReceived"),
+      }] : [];
+    })
+    : [];
+  const weights = field(data, "weights");
+  return {
+    rows,
+    weights: weights && typeof weights === "object"
+      ? { thread: count(field(weights, "thread")), reply: count(field(weights, "reply")), reaction: count(field(weights, "reaction")) }
+      : null,
+  };
+}
+
+/** "each post is worth 2, each reply 1, each reaction 1." (no plural forms, numbers only) */
+export function createPointsLine(document          , weights                                          )                       {
+  const line = document.createElement("p");
+  line.className = "muted leaderboard-points";
+  line.textContent = t("gamification.pointsLine", { thread: weights.thread, reply: weights.reply, reaction: weights.reaction });
+  return line;
+}
+
+/** Month / year / all-time buttons; the pressed one is marked, onPick runs on a click. */
+export function createPeriodTabs(
+  document          , current                     , onPick                                       ,
+)                 {
+  const box = document.createElement("div");
+  box.className = "leaderboard-periods";
+  box.setAttribute("role", "group");
+  box.setAttribute("aria-label", t("gamification.periodsLabel"));
+  const buttons                                             = [];
+  for (const period of LEADERBOARD_PERIODS) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "button button-quiet leaderboard-period";
+    button.textContent = t(period.labelKey);
+    button.setAttribute("aria-pressed", String(period.id === current));
+    button.addEventListener("click", () => {
+      for (const [id, other] of buttons) other.setAttribute("aria-pressed", String(id === period.id));
+      onPick(period.id);
+    });
+    buttons.push([period.id, button]);
+    box.append(button);
+  }
+  return box;
 }

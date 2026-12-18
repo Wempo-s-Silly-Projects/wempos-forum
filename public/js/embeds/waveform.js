@@ -23,7 +23,7 @@
 // <audio> element Plyr skins, so seeking on either stays in sync. The strip
 // is aria-hidden: Plyr's seek slider is the keyboard and screen-reader
 // control, the waveform a pointer shortcut onto the same timeline. Its one
-// shadow <style> is admitted by a CSP hash (constants.mjs).
+// shadow <style> is admitted by a CSP hash (constants.ts).
 export const WAVESURFER_SRC = "/js/vendor/wavesurfer.esm.js";
 export const WAVEFORM_HEIGHT = 56;
 
@@ -31,9 +31,16 @@ const FALLBACK_WAVE = "#52606f";
 const FALLBACK_PROGRESS = "#397357";
 
 // Canvas colours cannot be var(); read the themed custom properties.
-function waveColors(container) {
+                                                
+
+/** The bit of wavesurfer.js the embed calls. */
+                         
+                                                         
+ 
+
+function waveColors(container         )                                                                    {
   const style = typeof globalThis.getComputedStyle === "function" ? globalThis.getComputedStyle(container) : null;
-  const read = (name, fallback) => style?.getPropertyValue?.(name)?.trim() || fallback;
+  const read = (name        , fallback        )         => style?.getPropertyValue?.(name)?.trim() || fallback;
   return {
     waveColor: read("--embed-wave", FALLBACK_WAVE),
     progressColor: read("--embed-wave-progress", FALLBACK_PROGRESS),
@@ -41,9 +48,14 @@ function waveColors(container) {
   };
 }
 
-export function attachWaveform(container, media, embed, ctx) {
+export function attachWaveform(
+  container             ,
+  media                  ,
+  embed                 ,
+  ctx                          ,
+)       {
   container.setAttribute("aria-hidden", "true");
-  ctx.loader.import(WAVESURFER_SRC).then(({ default: WaveSurfer }) => {
+  (ctx.loader.import(WAVESURFER_SRC)                                        ).then(({ default: WaveSurfer }) => {
     if (!WaveSurfer || typeof WaveSurfer.create !== "function") throw new TypeError(WAVESURFER_SRC);
     WaveSurfer.create({
       container,

@@ -24,8 +24,8 @@
 // GET /api/search/full with spoilers already masked; the searched words are
 // marked with search-highlight.js (text nodes and <mark> only). The owner
 // also gets the index backfill button. Nothing is stored in the browser.
-import { api } from "../api.js";
-import { addHeading, element, main, setMessage } from "../dom.js";
+import { api, fieldOf } from "../api.js";
+import { addHeading, element, mainContent, setMessage } from "../dom.js";
 import { addText, createInput } from "../forms.js";
 import { currentLocale, t } from "../i18n.js";
 import { highlightTerms } from "../search-highlight.js";
@@ -37,7 +37,40 @@ const BACKFILL_API = "/api/search/backfill";
 const QUERY_MAX_CHARS = 100;
 const SORT_LABELS = Object.freeze({ relevant: "search.sortRelevant", new: "search.sortNew" });
 
-export function fullSearchApiPath(query, sort, cursor = null) {
+                                  
+                 
+                       
+ 
+
+                             
+                                                        
+ 
+
+                          
+                            
+                  
+                 
+                             
+ 
+
+                           
+                                   
+                           
+                             
+ 
+
+                        
+                
+                 
+ 
+
+// The thrown error's message, or undefined so setMessage() falls back to "".
+const messageOf = (error         )                     => {
+  const message = fieldOf(error, "message");
+  return typeof message === "string" ? message : undefined;
+};
+
+export function fullSearchApiPath(query         , sort         , cursor                = null)         {
   const params = new URLSearchParams();
   params.set("q", String(query ?? ""));
   if (sort === "new") params.set("sort", sort);
@@ -45,7 +78,7 @@ export function fullSearchApiPath(query, sort, cursor = null) {
   return FULL_SEARCH_API + "?" + params.toString();
 }
 
-function appendMarked(parent, text, terms) {
+function appendMarked(parent             , text        , terms                   )              {
   for (const part of highlightTerms(text, terms)) {
     if (!part.hit) {
       parent.append(document.createTextNode(part.text));
@@ -57,14 +90,14 @@ function appendMarked(parent, text, terms) {
   return parent;
 }
 
-function appLink(href, text, className = "") {
+function appLink(href        , text        , className = "")                    {
   const link = element("a", className, text);
   link.setAttribute("href", href);
   link.setAttribute("data-app-link", "");
   return link;
 }
 
-function searchForm(route) {
+function searchForm(route                 )                  {
   const form = element("form", "full-search-form");
   form.setAttribute("role", "search");
   const field = createInput(document, {
@@ -74,28 +107,28 @@ function searchForm(route) {
   const submit = element("button", "button", t("shell.search"));
   submit.type = "submit";
   form.append(field, submit);
-  form.addEventListener("submit", (event) => {
+  form.addEventListener("submit", (event             ) => {
     event.preventDefault();
-    const value = form.querySelector("#full-search-query")?.value ?? "";
-    state.router.navigate(fullSearchPagePath(value.trim(), route.sort ?? null));
+    const value = form.querySelector                  ("#full-search-query")?.value ?? "";
+    state.router?.navigate(fullSearchPagePath(value.trim(), route.sort ?? null));
   });
   return form;
 }
 
-function sortChips(route) {
+function sortChips(route                 )              {
   const group = element("div", "feed-views search-filter-group");
   group.setAttribute("role", "group");
   group.setAttribute("aria-label", t("search.sortLabel"));
   const current = route.sort === "new" ? "new" : "relevant";
-  for (const sort of Object.keys(SORT_LABELS)) {
-    const chip = appLink(fullSearchPagePath(route.query, sort), t(SORT_LABELS[sort]), "feed-view search-filter");
+  for (const [sort, labelKey] of Object.entries(SORT_LABELS)) {
+    const chip = appLink(fullSearchPagePath(route.query, sort), t(labelKey), "feed-view search-filter");
     if (sort === current) chip.setAttribute("aria-current", "page");
     group.append(chip);
   }
   return group;
 }
 
-function resultItem(post, terms) {
+function resultItem(post                , terms                   )              {
   const item = element("li", "full-search-result");
   const link = appLink("/posts/" + post.threadId, "", "full-search-excerpt");
   appendMarked(link, post.excerpt, terms);
@@ -105,7 +138,7 @@ function resultItem(post, terms) {
   return item;
 }
 
-function backfillPanel() {
+function backfillPanel()              {
   const panel = element("div", "full-search-backfill");
   const status = element("p", "muted");
   status.setAttribute("aria-live", "polite");
@@ -117,14 +150,14 @@ function backfillPanel() {
     try {
       let after = 0;
       for (;;) {
-        const step = await api(BACKFILL_API, { method: "POST", body: { after } });
+        const step = await api              (BACKFILL_API, { method: "POST", body: { after } });
         after = step.after;
         if (step.done) break;
       }
       status.textContent = t("search.fullBuilt");
-    } catch (error) {
+    } catch (error         ) {
       status.textContent = "";
-      setMessage(error.message, true);
+      setMessage(messageOf(error), true);
     } finally {
       button.disabled = false;
     }
@@ -133,24 +166,25 @@ function backfillPanel() {
   return panel;
 }
 
-function moreButton(route, list, cursor) {
+function moreButton(route                 , list             , cursor        )                    {
   const button = element("button", "button button-secondary", t("longPost.showMore"));
   button.type = "button";
   button.addEventListener("click", async () => {
     button.disabled = true;
     try {
-      const data = await api(fullSearchApiPath(route.query, route.sort, cursor));
+      const data = await api                 (fullSearchApiPath(route.query, route.sort, cursor));
       for (const post of data.posts) list.append(resultItem(post, data.terms));
       button.replaceWith(...(data.nextCursor ? [moreButton(route, list, data.nextCursor)] : []));
-    } catch (error) {
+    } catch (error         ) {
       button.disabled = false;
-      setMessage(error.message, true);
+      setMessage(messageOf(error), true);
     }
   });
   return button;
 }
 
-export async function renderFullSearchRoute(route, context, version) {
+export async function renderFullSearchRoute(route                 , context                   , version        )                {
+  const main = mainContent();
   addHeading(main, t("modules.label.search"), 2);
   main.append(searchForm(route));
   if (context.session?.user?.role === "owner") main.append(backfillPanel());
@@ -161,7 +195,7 @@ export async function renderFullSearchRoute(route, context, version) {
   const classic = element("p");
   classic.append(appLink(searchPagePath(route.query), t("search.fullClassic")));
   main.append(sortChips(route), classic);
-  const data = await api(fullSearchApiPath(route.query, route.sort));
+  const data = await api                 (fullSearchApiPath(route.query, route.sort));
   if (version !== state.renderVersion) return;
   if (data.posts.length === 0) {
     addText(document, main, "p", t("search.fullEmpty"), "empty-state");

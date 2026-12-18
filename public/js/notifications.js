@@ -22,20 +22,52 @@
 // with notificationItemView; clicking one marks it read and navigates to the
 // target thread (handled by app.js's data-action="open-notification"). All DOM
 // building is textContent-based.
+import { boardFromLabel } from "./board-watch.js";
+import { moveBoardFromLabel } from "./move-board.js";
+import { boardLabel } from "./boards.js";
 import { addText } from "./forms.js";
 import { currentLocale, t, tn } from "./i18n.js";
 import { maskSpoilers } from "./markdown.js";
 import { createUnreadOnlyToggle } from "./notification-filter.js";
 import { createDayHeading, notificationDayKey } from "./notification-days.js";
 import { formatRelative } from "./reltime.js";
+import { dsaNotificationLabel } from "./dsa-reports.js";
 
 const SPOILER_MARK = "||";
+
+// A row of GET /api/me/notifications, untrusted until read field by field.
+                                  
+               
+                         
+                 
+                  
+                        
+                      
+ 
+
+                                    
+                
+                
+                
+                              
+                  
+                         
+ 
+
+                                   
+             
+                              
+                
+                      
+                           
+                
+ 
 
 // v4.21: previews pass through maskSpoilers (the v4.20 law). The server cuts
 // bodies at 80 chars, which can leave a spoiler's opener without its closer
 // ("the twist: ||he di") — maskSpoilers cannot pair that, so anything from a
 // leftover "||" on is dropped behind an ellipsis.
-export const notificationPreview = (raw) => {
+export const notificationPreview = (raw         )         => {
   const masked = maskSpoilers(String(raw ?? ""));
   const open = masked.indexOf(SPOILER_MARK);
   if (open === -1) return masked;
@@ -45,9 +77,9 @@ export const notificationPreview = (raw) => {
 // v4.21: label-less reply notifications that share a thread fold into one
 // row, sitting where the newest of them sat. Labelled rows (mentions, appeal
 // outcomes, chat pings) and post-less rows stay their own items. Pure.
-export const groupNotifications = (items) => {
-  const groups = [];
-  const byThread = new Map();
+export const groupNotifications = (items                                               )                      => {
+  const groups                      = [];
+  const byThread = new Map                           ();
   for (const entry of items ?? []) {
     const target = Number(entry?.targetPostId);
     const groupable = !entry?.label && target > 0;
@@ -58,7 +90,7 @@ export const groupNotifications = (items) => {
       existing.read = existing.read && Boolean(entry.read);
       continue;
     }
-    const group = {
+    const group                    = {
       ids: [Number(entry?.id)],
       count: 1,
       read: Boolean(entry?.read),
@@ -73,15 +105,55 @@ export const groupNotifications = (items) => {
 };
 
 // v5.39.0: a followed member's new thread is stored as "New thread from <name>"
-// (api/follows.mjs) and painted in the viewer's language.
+// (api/follows.ts) and painted in the viewer's language.
 const FOLLOW_THREAD_PREFIX = "New thread from ";
-const followThreadLabel = (label) => label.startsWith(FOLLOW_THREAD_PREFIX)
+const followThreadLabel = (label        )         => label.startsWith(FOLLOW_THREAD_PREFIX)
   ? t("bell.followThread", { username: label.slice(FOLLOW_THREAD_PREFIX.length) })
   : label;
 
+// Discourse-parity D11: the sign-up welcome note (api/welcome.ts) is a
+// label-only row "welcome:<staff text>"; an empty text means our own line,
+// in the viewer's language. Rows with a post target are never this note.
+const WELCOME_PREFIX = "welcome:";
+// api/solved.ts SOLVED_NOTIFICATION_LABEL.
+const SOLVED_LABEL = "solved:answer";
+// api/bookmark-reminders.ts BOOKMARK_REMINDER_LABEL.
+const BOOKMARK_REMINDER_LABEL = "bookmark:reminder";
+// api/post-approvals.ts POST_APPROVED_LABEL.
+const POST_APPROVED_LABEL = "approval:post";
+// api/flag-auto-hide.ts FLAG_HIDDEN_LABEL.
+const FLAG_HIDDEN_LABEL = "flags:hidden";
+// api/post-assign.ts ASSIGNED_LABEL: an admin handed you a post.
+const ASSIGNED_LABEL = "assign:post";
+const storedLabel = (label        , targetPostId               )         => {
+  // Illegal-content reports (F9): receipts and outcomes, translated here.
+  const dsa = dsaNotificationLabel(label);
+  if (dsa !== null) return dsa;
+  if (targetPostId === null && label.startsWith(WELCOME_PREFIX)) {
+    return label.slice(WELCOME_PREFIX.length).trim() || t("welcome.message");
+  }
+  // Solved (C1): "your reply was picked as the answer", stored as a code.
+  if (label === SOLVED_LABEL) return t("solved.notification");
+  // Bookmark reminders (A29): "you asked to be reminded about this post".
+  if (label === BOOKMARK_REMINDER_LABEL) return t("bookmarkReminder.notification");
+  // Post approval (F1): "an admin approved your post".
+  if (label === POST_APPROVED_LABEL) return t("postApprovals.notification");
+  if (label === ASSIGNED_LABEL) return t("assign.notification");
+  // Board move (quiet boards): "moved your post to <board> so people looking
+  // there can find it more easily! 💚", the board in the viewer's language.
+  const movedTo = targetPostId !== null ? moveBoardFromLabel(label) : null;
+  if (movedTo !== null) return t("moveBoard.notification", { board: boardLabel(movedTo) });
+  // Board watches (A18): "new post in <board>", the board in the viewer's language.
+  const watchedBoard = targetPostId !== null ? boardFromLabel(label) : null;
+  if (watchedBoard !== null) return t("boardWatch.notification", { board: boardLabel(watchedBoard) });
+  // Auto-hide after flags (F3): "your post was hidden after several reports".
+  if (targetPostId === null && label === FLAG_HIDDEN_LABEL) return t("flagHide.notification");
+  return followThreadLabel(label);
+};
+
 // Pure, DOM-free. Returns { id, targetPostId, read, href, label }. The payload
 // never includes the replier's identity, so the label stays generic.
-export const notificationItemView = (item) => {
+export const notificationItemView = (item                 )                   => {
   const preview = notificationPreview(item?.postPreview);
   const rawTarget = Number(item?.targetPostId);
   // NULL = a label-only notification (appeal outcome, chat ping): nothing to
@@ -96,7 +168,7 @@ export const notificationItemView = (item) => {
     // The server-stored label wins (mentions: "You were mentioned by X");
     // every other (or pre-0017) row keeps the generic reply copy.
     label: item.label
-      ? followThreadLabel(String(item.label))
+      ? storedLabel(String(item.label), targetPostId)
       : (preview ? t("bell.newReplyPreview", { preview }) : t("bell.newReply")),
   };
 };
@@ -108,7 +180,7 @@ import { createIcon } from "./icons.js";
 import { applyTabUnread, pageStorage } from "./tab-unread.js";
 import { EVENTS, bus } from "./event-bus.js";
 
-export const createNotificationBell = (unreadCount, document) => {
+export const createNotificationBell = (unreadCount         , document          )                    => {
   const bell = document.createElement("a");
   bell.id = "notification-bell";
   // icon-button is required: the shared icon sizing/stroke CSS scopes to it.
@@ -131,8 +203,8 @@ export const createNotificationBell = (unreadCount, document) => {
 
 // Refresh the badge in the already-rendered header. A no-op when the bell is
 // not in the DOM (guests, or a page rendered before the header existed).
-export function updateBell(unreadCount) {
-  const badge = document.querySelector("#notification-bell [data-notification-count]");
+export function updateBell(unreadCount         )       {
+  const badge = document.querySelector             ("#notification-bell [data-notification-count]");
   if (!badge) return;
   const count = Number(unreadCount) || 0;
   badge.textContent = ""; // a dot, not a number — the count lives in aria-label
@@ -150,7 +222,7 @@ export function updateBell(unreadCount) {
 // button's data-action in app.js), and the newest items as buttons. Rows carry
 // data-notification-id and their target post id; unread rows add the
 // notification-unread class so styles can highlight them.
-export function renderNotificationsPage(main, items) {
+export function renderNotificationsPage(main             , items                                               )              {
   const document = main.ownerDocument;
   const section = document.createElement("section");
   section.className = "panel notifications-panel";
@@ -170,7 +242,7 @@ export function renderNotificationsPage(main, items) {
   // v4.44: Today / Yesterday / Earlier headings (notification-days.js); a
   // group files under its newest reply, and an undated row opens none.
   const now = Date.now();
-  let lastDay = null;
+  let lastDay                = null;
   for (const group of groups) {
     const day = notificationDayKey(notificationItemView(group.first).createdAt, now);
     if (day && day !== lastDay) {
@@ -195,7 +267,7 @@ export function renderNotificationsPage(main, items) {
 // announce as "current", not "unread". The state is now spoken as a
 // visually-hidden "Unread" word at the start of the row's name (the bold +
 // border styling stays for sighted readers).
-function markUnread(document, row) {
+function markUnread(document          , row             )       {
   const tag = document.createElement("span");
   tag.className = "visually-hidden";
   tag.textContent = t("bell.unreadTag") + " ";
@@ -206,7 +278,7 @@ function markUnread(document, row) {
 // the end of the row. Intl.RelativeTimeFormat localizes it, so there is no
 // new string; runtimes without it get the locale's date and time. No stamp
 // when the time is missing or does not parse.
-function addTimeStamp(document, row, createdAt) {
+function addTimeStamp(document          , row             , createdAt               )       {
   if (!createdAt || !Number.isFinite(new Date(createdAt).getTime())) return;
   const locale = currentLocale();
   const stamp = document.createElement("time");
@@ -216,7 +288,7 @@ function addTimeStamp(document, row, createdAt) {
   row.append(" ", stamp);
 }
 
-function notificationRow(document, item) {
+function notificationRow(document          , item                  )                    {
   const row = document.createElement("button");
   row.type = "button";
   row.className = "notification-item" + (item.read ? "" : " notification-unread");
@@ -233,7 +305,7 @@ function notificationRow(document, item) {
 
 // One row for several replies in one thread: the click marks the whole
 // thread's reply notifications read (POST read-thread) and opens the thread.
-function threadGroupRow(document, group) {
+function threadGroupRow(document          , group                   )                    {
   const preview = notificationPreview(group.preview);
   const row = document.createElement("button");
   row.type = "button";

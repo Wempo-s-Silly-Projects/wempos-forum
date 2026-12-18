@@ -35,7 +35,7 @@ devices. These limits are stated in
 
 ## 2. Trust boundaries
 
-1. **Browser ↔ worker** (the internet). Everything arriving at `worker.mjs`
+1. **Browser ↔ worker** (the internet). Everything arriving at `worker.ts`
    is untrusted: the path, query, headers, cookies and body. Requests are
    rate-limited, then routed to `/api/*` handlers. Each handler checks the
    session, role and input before doing anything.
@@ -43,14 +43,14 @@ devices. These limits are stated in
    never to supply code. Queries are parameterized, and stored values are
    still treated as data when rendered.
 3. **Forum worker ↔ Wempo Accounts worker.** These talk over a private
-   service binding, authenticated with a shared secret (`api/relay.mjs`).
+   service binding, authenticated with a shared secret (`api/relay.ts`).
    Accounts never sees password hashes.
 4. **Worker ↔ outbound internet.** Cloudflare Turnstile is retired
    (v5.80.0) and ALTCHA was removed (Dec 2026); the CAPTCHA is stock Anubis,
    compiled to WebAssembly and run in a Durable Object of the worker
-   (`scripts/build-anubis.mjs`, `api/core/anubis.mjs`), which makes no
+   (`scripts/build-anubis.ts`, `api/core/anubis.ts`), which makes no
    outbound request. The worker's outbound requests are now: (a) `GET /api/link-preview`
-   (`api/link-preview.mjs`), only for a signed-in member who clicks "Show link
+   (`api/link-preview.ts`), only for a signed-in member who clicks "Show link
    preview"; it resolves the host over DNS-over-HTTPS at a fixed endpoint and
    refuses private, loopback and link-local addresses, re-checking each
    redirect by hand. The worker treats every reply as untrusted input.
@@ -71,16 +71,16 @@ devices. These limits are stated in
   run without a valid pepper. Optional features that contact third parties
   are off by default.
 - **Complete mediation.** Every state-changing request goes through
-  `requireUser` (`api/core/auth.mjs`), which checks the session, the CSRF
+  `requireUser` (`api/core/auth.ts`), which checks the session, the CSRF
   token and the same-origin header. Every read that returns posts, people or
   chat to a non-staff viewer goes through the shared visibility helpers
-  (`api/core/visibility.mjs`, `api/core/blocks.mjs`). Cross-route tests sweep
+  (`api/core/visibility.ts`, `api/core/blocks.ts`). Cross-route tests sweep
   every endpoint for leaks.
 - **Open design.** The whole system is public under AGPLv3. Nothing depends
   on the code being secret, only on keys and secrets.
 - **Separation of privilege.** Signing in with two-factor enabled needs both
   the password and a TOTP code. Staff roles are separate from member roles
-  (`api/core/roles.mjs`).
+  (`api/core/roles.ts`).
 - **Least privilege.** Moderators get only moderation powers. The Accounts
   worker can ask for a password check but can't read hashes. CI workflows
   run with `contents: read`.
@@ -94,21 +94,21 @@ devices. These limits are stated in
 
 | Weakness | How it's countered | Evidence |
 |---|---|---|
-| A01 Broken access control (CWE-862, CWE-863, CWE-639) | Server-side role checks; the shared visibility rule; ownership taken from the session | `api/core/roles.mjs`, `api/core/visibility.mjs`, the visibility and permission tests under `tests/` |
-| A02 Cryptographic failures (CWE-327, CWE-916) | PBKDF2-HMAC-SHA-256 with salt and pepper; SHA-256 token hashes; CSPRNG tokens; TLS 1.2+ with HSTS | `api/core/passwords.mjs`, `api/core/crypto.mjs`, `api/vendor/http.mjs` |
+| A01 Broken access control (CWE-862, CWE-863, CWE-639) | Server-side role checks; the shared visibility rule; ownership taken from the session | `api/core/roles.ts`, `api/core/visibility.ts`, the visibility and permission tests under `tests/` |
+| A02 Cryptographic failures (CWE-327, CWE-916) | PBKDF2-HMAC-SHA-256 with salt and pepper; SHA-256 token hashes; CSPRNG tokens; TLS 1.2+ with HSTS | `api/core/passwords.ts`, `api/core/crypto.ts`, `api/core/http-base.ts` |
 | A03 Injection: SQL (CWE-89) | Every D1 query uses `prepare().bind()`; SQL fragments come only from constants | All `api/*.mjs` handlers; CodeQL and Semgrep in CI |
-| A03 Injection: XSS (CWE-79) | User text rendered with `textContent`, never `innerHTML`; strict CSP with no inline script | `public/js/`, the CSP in `api/vendor/http.mjs`, CONTRIBUTING code style |
+| A03 Injection: XSS (CWE-79) | User text rendered with `textContent`, never `innerHTML`; strict CSP with no inline script | `public/js/`, the CSP in `api/core/http-base.ts`, CONTRIBUTING code style |
 | A04 Insecure design | This assurance case; threat-driven reviews of each release batch | [security-reviews/](security-reviews/) |
-| A05 Security misconfiguration | Security headers on every response (worker-first assets); a deny-by-default CSP; required secrets checked before use (for example, sign-in refuses to run without a valid pepper) | `api/vendor/http.mjs`, `wrangler.toml` (`run_worker_first = true`) |
+| A05 Security misconfiguration | Security headers on every response (worker-first assets); a deny-by-default CSP; required secrets checked before use (for example, sign-in refuses to run without a valid pepper) | `api/core/http-base.ts`, `wrangler.toml` (`run_worker_first = true`) |
 | A06 Vulnerable components | Few dependencies; lockfile with integrity hashes; `pnpm audit` on every push and weekly; Dependabot alerts | `.github/workflows/audit.yml` |
-| A07 Authentication failures (CWE-287, CWE-307) | Rate limits; the Anubis CAPTCHA (`CAPTCHA`, stock Anubis as WebAssembly) in front of pages and signed-out API calls; TOTP two-factor; passkeys; recovery codes; `__Host-` Secure HttpOnly cookies; server-side session revocation | `api/core/auth.mjs`, `api/core/totp.mjs`, `api/passkeys.mjs`, `api/core/anubis.mjs`, `api/core/captcha.mjs`, `worker.mjs` |
+| A07 Authentication failures (CWE-287, CWE-307) | Rate limits; the Anubis CAPTCHA (`CAPTCHA`, stock Anubis as WebAssembly) in front of pages and signed-out API calls; TOTP two-factor; passkeys; recovery codes; `__Host-` Secure HttpOnly cookies; server-side session revocation | `api/core/auth.ts`, `api/core/totp.ts`, `api/passkeys.ts`, `api/core/captcha.ts`, `worker.ts` |
 | A08 Integrity failures | Signed release tags; Actions pinned by hash; frozen lockfile | [SECURITY.md](../SECURITY.md#verifying-a-release), `.github/workflows/` |
-| A09 Logging and monitoring | Moderation log of staff actions; no secrets or passwords in logs | `api/modlogs.mjs` |
-| A10 SSRF (CWE-918) | The one route that fetches a URL a user supplies is `GET /api/link-preview`: signed-in only, run only on a member's explicit click, HTTP(S) only, host resolved over DNS-over-HTTPS at a fixed endpoint and refused unless every address is public unicast (private, loopback and link-local refused), redirects followed by hand and re-checked, images never fetched. The Anubis check (once enabled) goes to one fixed configured origin. The Accounts call goes over the service binding. | `api/link-preview.mjs`, `constants.mjs` (`LINK_PREVIEW_DOH_ENDPOINT`), `api/core/anubis-gate.mjs`, `api/accounts.mjs` |
-| CSRF (CWE-352) | CSRF token, same-origin check and SameSite cookie on every write | `requireUser` / `assertSameOrigin` in `api/core/auth.mjs` |
-| Clickjacking (CWE-1021) | `X-Frame-Options` and CSP `frame-ancestors 'none'` | `api/vendor/http.mjs` |
-| Unrestricted upload (CWE-434) | Image type found by sniffing the bytes; size limits; served with `nosniff` and a fixed Content-Type | `api/core/images.mjs`, `api/attachments.mjs` |
-| Input validation (CWE-20) | Allow-list checks on lengths, formats and enums at each route; JSON bodies capped at 16 KB | Route handlers, `api/core/http.mjs`, the fast-check fuzz tests |
+| A09 Logging and monitoring | Moderation log of staff actions; no secrets or passwords in logs | `api/modlogs.ts` |
+| A10 SSRF (CWE-918) | The one route that fetches a URL a user supplies is `GET /api/link-preview`: signed-in only, run only on a member's explicit click, HTTP(S) only, host resolved over DNS-over-HTTPS at a fixed endpoint and refused unless every address is public unicast (private, loopback and link-local refused), redirects followed by hand and re-checked, images never fetched. The Anubis check goes to its Durable Object over a binding, never to a URL. The Accounts call goes over the service binding. | `api/link-preview.ts`, `constants.ts` (`LINK_PREVIEW_DOH_ENDPOINT`), `api/core/anubis.ts`, `api/accounts.ts` |
+| CSRF (CWE-352) | CSRF token, same-origin check and SameSite cookie on every write | `requireUser` / `assertSameOrigin` in `api/core/auth.ts` |
+| Clickjacking (CWE-1021) | `X-Frame-Options` and CSP `frame-ancestors 'none'` | `api/core/http-base.ts` |
+| Unrestricted upload (CWE-434) | Image type found by sniffing the bytes; size limits; served with `nosniff` and a fixed Content-Type | `api/core/images.ts`, `api/attachments.ts` |
+| Input validation (CWE-20) | Allow-list checks on lengths, formats and enums at each route; JSON bodies capped at 16 KB | Route handlers, `api/core/http.ts`, the fast-check fuzz tests |
 | Hard-coded credentials (CWE-798) | Secrets only in Cloudflare and GitHub secret stores; Gitleaks scans the full history | `.github/workflows/gitleaks.yml` |
 | Memory safety (CWE-787, CWE-416) | Not applicable: JavaScript is memory-safe | — |
 

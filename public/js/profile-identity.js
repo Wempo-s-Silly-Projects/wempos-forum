@@ -29,15 +29,27 @@ const IDENTICON_SATURATION = 55;
 const IDENTICON_LIGHTNESS = 45;
 const SVG_DATA_PREFIX = "data:image/svg+xml;charset=utf-8,";
 
-export function identiconSvg(username) {
+export function identiconSvg(username         )         {
   return minidenticon(String(username ?? ""), IDENTICON_SATURATION, IDENTICON_LIGHTNESS);
 }
 
-export function identiconDataUrl(username) {
+export function identiconDataUrl(username         )         {
   return SVG_DATA_PREFIX + encodeURIComponent(identiconSvg(username));
 }
 
 // The uploaded avatar when there is one, otherwise the identicon.
-export function avatarSource(avatarUrl, username) {
+export function avatarSource(avatarUrl         , username         )         {
   return typeof avatarUrl === "string" && avatarUrl ? avatarUrl : identiconDataUrl(username);
+}
+
+// Owner crown: the owner's avatar wears a little gold crown. The image gets wrapped in
+// span.avatar-crowned and the crown itself is a stylesheet ::after (no markup,
+// no inline style), so the CSP stays pure. Only the server-mapped public role
+// "owner" gets one; everyone else's <img> comes back untouched.
+export function crownOwnerAvatar(doc          , image         , role         )          {
+  if (role !== "owner") return image;
+  const wrapper = doc.createElement("span");
+  wrapper.className = "avatar-crowned";
+  wrapper.append(image);
+  return wrapper;
 }

@@ -32,7 +32,17 @@ export const MAX_MUTED_CHATS = 50;
 
 const MUTE_KEY_SHAPE = /^(dm|group):[0-9]{1,15}$/;
 
-export const mutesKey = (accountId = null) => (accountId ? MUTES_STORAGE_KEY + ":u" + accountId : null);
+                                        
+                                         
+                                          
+                                                               
+
+/** A conversation row as the badge counter reads it. */
+                            
+                   
+ 
+
+export const mutesKey = (accountId            = null)                => (accountId ? MUTES_STORAGE_KEY + ":u" + accountId : null);
 
 const browserStorage = () => {
   try {
@@ -42,19 +52,19 @@ const browserStorage = () => {
   }
 };
 
-export function readMutes(storage = browserStorage(), accountId = null) {
+export function readMutes(storage                  = browserStorage(), accountId            = null)           {
   try {
     const key = mutesKey(accountId);
     const raw = storage && key ? storage.getItem(key) : null;
     const parsed = raw ? JSON.parse(raw) : [];
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter((entry) => typeof entry === "string" && MUTE_KEY_SHAPE.test(entry)).slice(0, MAX_MUTED_CHATS);
+    return parsed.filter((entry         )                  => typeof entry === "string" && MUTE_KEY_SHAPE.test(entry)).slice(0, MAX_MUTED_CHATS);
   } catch {
     return [];
   }
 }
 
-export function writeMutes(storage = browserStorage(), mutes = [], accountId = null) {
+export function writeMutes(storage                   = browserStorage(), mutes                    = [], accountId            = null)       {
   const key = mutesKey(accountId);
   if (!key) return;
   try {
@@ -64,11 +74,11 @@ export function writeMutes(storage = browserStorage(), mutes = [], accountId = n
   }
 }
 
-export const isMuted = (mutes, key) => Array.isArray(mutes) && mutes.includes(key);
+export const isMuted = (mutes         , key        )          => Array.isArray(mutes) && mutes.includes(key);
 
 // Returns a NEW list with the key added or removed; a full list refuses an
 // add by returning the SAME list, so callers can tell.
-export function toggleMute(mutes, key) {
+export function toggleMute(mutes          , key        )           {
   const current = Array.isArray(mutes) ? mutes : [];
   if (current.includes(key)) return current.filter((muted) => muted !== key);
   if (current.length >= MAX_MUTED_CHATS) return mutes;
@@ -79,16 +89,21 @@ export function toggleMute(mutes, key) {
 // loaded rows' sum) minus the unread of the loaded rows that are muted —
 // never below zero. A muted chat on a group page not yet loaded still counts
 // until that page loads (the server total cannot be split without it).
-export function unmutedUnreadTotal({ serverTotal = null, rows = [], mutes = [], keyOf }) {
+export function unmutedUnreadTotal                     ({ serverTotal = null, rows = [], mutes = [], keyOf }   
+                              
+             
+                            
+                            
+ )         {
   const list = Array.isArray(rows) ? rows : [];
-  const unreadOf = (row) => Number(row?.unread) || 0;
+  const unreadOf = (row   )         => Number(row?.unread) || 0;
   const total = serverTotal ?? list.reduce((sum, row) => sum + unreadOf(row), 0);
   const muted = list.filter((row) => isMuted(mutes, keyOf(row))).reduce((sum, row) => sum + unreadOf(row), 0);
   return Math.max(0, total - muted);
 }
 
 // Sign-out wipe: every account's mutes go.
-export function clearAllMutes(storage = browserStorage()) {
+export function clearAllMutes(storage                  = browserStorage())       {
   try {
     if (!storage) return;
     const keys = [];

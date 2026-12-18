@@ -27,10 +27,15 @@
 // that import fails, the plain link simply stays.
 import { classifyEmbed, paragraphRuns, standaloneLink } from "./classify.js";
 import { siteModuleOn } from "../site-modules.js";
+                                                
 
-let loading = null;
+// Type-only: the real module still loads lazily through import().
+                                                                      
+                                               
 
-export function loadEmbeds(importEmbeds = () => import("./embeds.js")) {
+let loading                               = null;
+
+export function loadEmbeds(importEmbeds                              = () => import("./embeds.js"))                        {
   if (!loading) {
     loading = importEmbeds();
     loading.catch(() => { loading = null; });
@@ -38,13 +43,20 @@ export function loadEmbeds(importEmbeds = () => import("./embeds.js")) {
   return loading;
 }
 
-function embedKind(run, origin) {
+function embedKind(run        , origin               )                {
   const link = standaloneLink(run);
   return link ? classifyEmbed(link.url, origin)?.kind ?? null : null;
 }
 
-function embedHost(document, run, kind, renderText, options, load) {
-  let host;
+function embedHost(
+  document          ,
+  run        ,
+  kind        ,
+  renderText            ,
+  options              ,
+  load                             ,
+)              {
+  let host                ;
   try {
     host = document.createElement("div");
     host.className = "post-body";
@@ -67,13 +79,20 @@ function embedHost(document, run, kind, renderText, options, load) {
 // Same contract as embeds.js embedParagraph: null when no run embeds, else
 // one node per run (a host for each embeddable run, renderText otherwise).
 // The owner's "embeds" module off (docs/modules.md): links stay plain links.
-export function embedParagraph(document, text, renderText, options = {}, load = () => loadEmbeds()) {
+export function embedParagraph(
+  document          ,
+  text         ,
+  renderText            ,
+  options               = {},
+  load                              = () => loadEmbeds(),
+)                       {
   if (!siteModuleOn("embeds")) return null;
   const runs = paragraphRuns(text);
   const origin = options.origin ?? globalThis.location?.origin ?? null;
   const kinds = runs.map((run) => embedKind(run, origin));
   if (!kinds.some(Boolean)) return null;
-  return runs.map((run, index) => (kinds[index]
-    ? embedHost(document, run, kinds[index], renderText, { ...options, origin }, load)
-    : renderText(run)));
+  return runs.map((run, index) => {
+    const kind = kinds[index];
+    return kind ? embedHost(document, run, kind, renderText, { ...options, origin }, load) : renderText(run);
+  });
 }

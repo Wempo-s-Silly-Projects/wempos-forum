@@ -24,8 +24,7 @@
 // icon. Zero, or coming back to the tab, puts the plain icon back. The counts
 // are the ones the bell and chat launcher already hold: no request here.
 // Like the tab-title count it is opt-in (the same device pref, off by
-// default) and held back during quiet hours.
-import { notificationAlertsAllowed } from "./quiet-hours.js";
+// default).
 import { pageStorage, readTabUnread } from "./tab-unread.js";
 import { EVENTS, bus } from "./event-bus.js";
 
@@ -37,14 +36,23 @@ const BADGE_TEXT = "#ffffff";
 const BASE_ICON = "/icons/icon.svg";
 
 // "" for zero or junk, "1".."9", then "9+".
-export function badgeLabel(count) {
+/** A favicon <link> that remembers its plain href while it shows a badge. */
+                                            
+                            
+ 
+
+                           
+                                                 
+ 
+
+export function badgeLabel(count         )         {
   const value = typeof count === "number" ? count : Number.NaN;
   if (!Number.isSafeInteger(value) || value <= 0) return "";
   return value > BADGE_CAP ? BADGE_CAP + "+" : String(value);
 }
 
 // A PNG data URL of the base icon with the label, or null without canvas.
-function drawBadge(doc, label, baseImage) {
+function drawBadge(doc          , label        , baseImage                         )                {
   const canvas = doc.createElement("canvas");
   const context = canvas?.getContext?.("2d");
   if (!context || typeof canvas.toDataURL !== "function") return null;
@@ -64,11 +72,11 @@ function drawBadge(doc, label, baseImage) {
   return canvas.toDataURL("image/png");
 }
 
-export function createTabBadge(doc, { allowed = () => true } = {}) {
-  const counts = new Map();
-  let baseImage = null;
-  const icons = () => [...(doc.querySelectorAll?.('link[rel="icon"]') ?? [])];
-  const plainHref = (link) => {
+export function createTabBadge(doc          , { allowed = () => true }                              = {})           {
+  const counts = new Map                ();
+  let baseImage                          = null;
+  const icons = ()             => [...(doc.querySelectorAll?.                 ('link[rel="icon"]') ?? [])];
+  const plainHref = (link          )                => {
     if (link.plainHref === undefined) link.plainHref = link.getAttribute("href");
     return link.plainHref;
   };
@@ -79,7 +87,8 @@ export function createTabBadge(doc, { allowed = () => true } = {}) {
     const badged = label ? drawBadge(doc, label, baseImage) : null;
     for (const link of icons()) {
       const plain = plainHref(link);
-      link.setAttribute("href", badged ?? plain);
+      // A link that had no href gets the string "null" back, as it always has.
+      link.setAttribute("href", String(badged ?? plain));
     }
   };
   // The plain icon, drawn under the badge once loaded (a cached static file).
@@ -91,7 +100,7 @@ export function createTabBadge(doc, { allowed = () => true } = {}) {
   };
   doc.addEventListener?.("visibilitychange", render);
   return {
-    setCount(source, count) {
+    setCount(source        , count         ) {
       const value = Number(count);
       counts.set(source, Number.isSafeInteger(value) && value > 0 ? value : 0);
       render();
@@ -99,13 +108,13 @@ export function createTabBadge(doc, { allowed = () => true } = {}) {
   };
 }
 
-let pageBadge = null;
+let pageBadge                  = null;
 
 // The page-wide badge; `source` is "notifications" or "dms".
-export function setTabBadgeCount(source, count) {
+export function setTabBadgeCount(source        , count         )       {
   if (typeof document === "undefined") return;
   pageBadge ??= createTabBadge(document, {
-    allowed: () => readTabUnread(pageStorage()) && notificationAlertsAllowed(pageStorage(), new Date()),
+    allowed: () => readTabUnread(pageStorage()),
   });
   pageBadge.setCount(source, count);
 }

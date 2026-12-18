@@ -22,26 +22,32 @@ import { t } from "./i18n.js";
 // Composer body limits, shared by forms.js (live counter wiring) and app.js
 // (the composer textarea's maxLength). DOM-free at import time and at runtime —
 // no document/window access anywhere — so node --test can load this module
-// directly (see frontend-glue.test.mjs).
+// directly (see frontend-glue.test.ts).
 
 // Owner-set cap for BOTH post and reply bodies, enforced server-side in
-// api/posts.mjs (requiredText, MAX_COMPOSER_BODY_CHARS) and client-side here.
+// api/posts.ts (requiredText, MAX_COMPOSER_BODY_CHARS) and client-side here.
 // Bio (10,000) and search are separate limits and do not use this constant.
 export const COMPOSER_MAX_CHARS = 4750;
+// Admins and the owner have no member limit (2026-12-18 owner ask): the server's
+// STAFF_BODY_MAX_CHARS safety cap (api/core/roles.ts) is all that is left.
+export const STAFF_COMPOSER_MAX_CHARS = 50_000;
+export const isStaffRole = (role         )          => role === "owner" || role === "admin";
+// The composer cap for a PUBLIC role (post, reply, edit and draft bodies).
+export const composerMaxFor = (role         )         => (isStaffRole(role) ? STAFF_COMPOSER_MAX_CHARS : COMPOSER_MAX_CHARS);
 
 // Digit grouping keeps "1,000" legible; a plain replace is locale-independent
 // so node and browser produce byte-identical labels.
-const groupDigits = (value) => String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+const groupDigits = (value        )         => String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 
 // Label for the composer's live counter: remaining characters for a body whose
 // current value is `value` (null/undefined count as empty). Over-limit values
 // count as nothing left — the textarea's maxLength attribute truncates first,
 // so a negative remaining count can never occur in real use, but the clamp
 // keeps the label sensible if one ever reaches this function.
-const remainingChars = (maxChars, value) =>
+const remainingChars = (maxChars         , value         )         =>
   Math.max(0, Number(maxChars) - String(value ?? "").length);
 
-export function charsLeftLabel(maxChars, value) {
+export function charsLeftLabel(maxChars         , value         )         {
   return t("limits.charsLeft", { remaining: groupDigits(remainingChars(maxChars, value)) });
 }
 
@@ -49,9 +55,9 @@ export function charsLeftLabel(maxChars, value) {
 // once on entering the last 10% ("near") and once on reaching it ("full") —
 // instead of on every keystroke.
 export const NEAR_LIMIT_RATIO = 0.1;
-export const nearLimitThreshold = (maxChars) => Math.ceil(Number(maxChars) * NEAR_LIMIT_RATIO);
+export const nearLimitThreshold = (maxChars         )         => Math.ceil(Number(maxChars) * NEAR_LIMIT_RATIO);
 
-export function counterBand(maxChars, value) {
+export function counterBand(maxChars         , value         )                         {
   const remaining = remainingChars(maxChars, value);
   if (remaining === 0) return "full";
   return remaining <= nearLimitThreshold(maxChars) ? "near" : "ok";

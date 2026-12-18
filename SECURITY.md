@@ -10,8 +10,8 @@ To use private reporting, open
 vulnerability**). Only I can see what you send.
 
 **Please don't open a public issue, pull request, or forum post for a security
-bug.** Report it privately first so it can be fixed before anyone else learns
-about it.
+bug.** Report it privately first so it can be fixed before the wrong people learn
+about it and abuse it.
 
 ### What to include
 

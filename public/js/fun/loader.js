@@ -18,29 +18,29 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
+import { pinVendorElement } from "../vendor-cdn.js";
+
 // Lazy loader for the fun extras' vendored libraries (public/js/vendor/,
 // byte-for-byte, licenses in REUSE.toml). Like code-highlight.js: one classic
-// same-origin <script> per library, built with createElement (CSP 'self'
-// unchanged), added only the first time an enabled effect asks, never retried
+// <script> per library from its pinned, SRI-checked jsDelivr copy
+// (vendor-cdn.js), built with createElement, added only the first time an enabled effect asks, never retried
 // after a failure (the effect just does not run).
 export const FUN_VENDOR = Object.freeze({
   confetti: Object.freeze({ src: "/js/vendor/confetti.browser.js", global: "confetti" }),
   lottie: Object.freeze({ src: "/js/vendor/lottie_light.min.js", global: "lottie" }),
-  roughNotation: Object.freeze({ src: "/js/vendor/rough-notation.iife.js", global: "RoughNotation" }),
   vanillaTilt: Object.freeze({ src: "/js/vendor/vanilla-tilt.min.js", global: "VanillaTilt" }),
-  typeIt: Object.freeze({ src: "/js/vendor/typeit.umd.js", global: "TypeIt" }),
   splitting: Object.freeze({ src: "/js/vendor/splitting.min.js", global: "Splitting" }), // i18n-ignore
   cursorEffects: Object.freeze({ src: "/js/vendor/cursor-effects.browser.js", global: "cursoreffects" }),
   matter: Object.freeze({ src: "/js/vendor/matter.min.js", global: "Matter" }), // i18n-ignore
   signaturePad: Object.freeze({ src: "/js/vendor/signature_pad.umd.min.js", global: "SignaturePad" }),
 });
-// ZzFX ships as an ES module; it is imported (same origin) instead.
 export const ZZFX_MODULE = "/js/vendor/zzfx.js";
+                                                    
+                                                                 
 
-function appendScript(doc, src) {
-  return new Promise((resolve, reject) => {
-    const script = doc.createElement("script");
-    script.setAttribute("src", src);
+function appendScript(doc          , src        )                {
+  return new Promise      ((resolve, reject) => {
+    const script = pinVendorElement(doc.createElement("script"), "src", src);
     script.addEventListener("load", () => resolve(), { once: true });
     script.addEventListener("error", () => reject(new Error(src)), { once: true });
     doc.head.append(script);
@@ -48,35 +48,35 @@ function appendScript(doc, src) {
 }
 
 // A loader bound to one document and global object: name -> Promise<library>.
-export function createVendorLoader(doc, win) {
-  const pending = new Map();
+export function createVendorLoader(doc          , win                   )                  {
+  const pending = new Map                          ();
   return (name) => {
-    const entry = FUN_VENDOR[name];
+    const entry                                              = FUN_VENDOR[name                 ];
     if (!entry) return Promise.reject(new Error(String(name)));
     if (!pending.has(name)) {
       pending.set(name, appendScript(doc, entry.src).then(() => {
-        const library = win[entry.global];
+        const library          = Reflect.get(win, entry.global);
         if (!library) throw new Error(entry.global);
         return library;
       }));
     }
-    return pending.get(name);
+    return pending.get(name)                    ;
   };
 }
 
-let defaultLoader = null;
-export function loadVendor(name) {
+let defaultLoader                         = null;
+export function loadVendor(name        )                   {
   defaultLoader ??= createVendorLoader(globalThis.document, globalThis);
   return defaultLoader(name);
 }
 
-export const importVendorModule = (src) => import(src);
+export const importVendorModule =              (src        )             => import(src);
 
 // The extras' own stylesheet (public/fun.css: layout, keyframes, the
 // reduced-motion stills), linked once per document, only by an enabled extra.
 export const FUN_STYLESHEET = "/fun.css";
-const styledDocs = new WeakSet();
-export function ensureFunStyles(doc) {
+const styledDocs = new WeakSet          ();
+export function ensureFunStyles(doc                             )       {
   if (!doc?.head || styledDocs.has(doc)) return;
   styledDocs.add(doc);
   const link = doc.createElement("link");

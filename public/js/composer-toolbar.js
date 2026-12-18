@@ -27,36 +27,42 @@
 // through field-edit.js, so Ctrl/Cmd+Z undoes it.
 import { t } from "./i18n.js";
 import { FORMAT_KINDS, applyFormat } from "./composer-format.js";
-import { createEmojiButton } from "./emoji-picker.js";
 import { isImeComposing } from "./focus-utils.js";
 import { vendorIcon } from "./icons.js";
+import { createEmojiToggle, emojiPickerOn } from "./emoji-picker.js";
+import { createCannedRepliesToggle } from "./canned-replies.js";
 
-const SHORTCUTS = new Map(FORMAT_KINDS.filter((entry) => entry.key).map((entry) => [entry.key, entry.kind]));
+                                                                                    
+
+const SHORTCUTS = new Map                (FORMAT_KINDS.filter((entry) => entry.key).map((entry             )                   => [entry.key ?? "", entry.kind]));
 
 // The formatting kind a textarea keydown asks for, or null.
-export function shortcutFormat(event) {
+export function shortcutFormat(event                                  )                {
   if (!event || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return null;
   if (isImeComposing(event)) return null;
   return SHORTCUTS.get(String(event.key ?? "").toLowerCase()) ?? null;
 }
 
-// Only the toolbar's own buttons rove (not the emoji picker's inside it).
-const toolButtons = (toolbar) => Array.from(toolbar.children).filter((node) => node.tagName === "BUTTON");
+// Only the toolbar's own buttons rove.
+const toolButtons = (toolbar             )                      =>
+  Array.from(toolbar.children).filter((node)                            => node.tagName === "BUTTON");
 
-function moveFocus(toolbar, event) {
+function moveFocus(toolbar             , event               )       {
   const buttons = toolButtons(toolbar);
-  const index = buttons.indexOf(event.target);
+  const index = buttons.indexOf(event.target                     );
   if (index === -1) return;
   const last = buttons.length - 1;
-  const next = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: last }[event.key];
+  const moves                                   = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: last };
+  const next = moves[event.key];
   if (next === undefined) return;
   event.preventDefault();
   const target = buttons[(next + buttons.length) % buttons.length];
+  if (!target) return;
   for (const button of buttons) button.tabIndex = button === target ? 0 : -1;
   target.focus();
 }
 
-function formatButton(document, entry, field) {
+function formatButton(document          , entry             , field                                        )                    {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "composer-tool";
@@ -72,14 +78,20 @@ function formatButton(document, entry, field) {
   return button;
 }
 
-export function createComposerToolbar(field, document, { emoji = true } = {}) {
+export function createComposerToolbar(
+  field                                        , document          ,
+  { emoji = true, cannedReplies = false }                                               = {},
+)                 {
   const toolbar = document.createElement("div");
   toolbar.className = "composer-toolbar";
   toolbar.setAttribute("role", "toolbar");
   toolbar.setAttribute("aria-label", t("composer.toolbarLabel"));
   if (field?.id) toolbar.setAttribute("aria-controls", field.id);
-  const buttons = FORMAT_KINDS.map((entry) => formatButton(document, entry, field));
-  if (emoji) buttons.push(createEmojiButton(field, document, { host: toolbar }));
+  const buttons                = FORMAT_KINDS.map((entry             ) => formatButton(document, entry, field));
+  // Emoji picker module (on by default): the 🙂 button rides last.
+  if (emoji && field && emojiPickerOn(document)) buttons.push(createEmojiToggle(document, field));
+  // Canned replies (C6): only when the caller says this viewer may use them.
+  if (cannedReplies && field) buttons.push(createCannedRepliesToggle(document, field));
   buttons.forEach((button, index) => { button.tabIndex = index === 0 ? 0 : -1; });
   toolbar.append(...buttons);
   toolbar.addEventListener("keydown", (event) => moveFocus(toolbar, event));

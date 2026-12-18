@@ -1,0 +1,21 @@
+name: "Setup Release Environment"
+description: "Node, pnpm and a bot git identity for release-side workflows (backport). Never deploys or pushes by itself."
+
+# Adapted from Discourse's .github/actions/setup-release-environment
+# (https://github.com/discourse/discourse, GPL-2.0-or-later). GitHub's runners
+# already have gh, and the forum has no Ruby gems, so those steps are gone.
+runs:
+  using: "composite"
+  steps:
+    # The version comes from package.json "packageManager".
+    - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: 26
+
+    - name: Configure Git
+      shell: bash
+      run: |
+        git config --global user.name "github-actions[bot]"
+        git config --global user.email "41898283+github-actions[bot]@users.noreply.github.com"

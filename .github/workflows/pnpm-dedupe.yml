@@ -1,0 +1,65 @@
+name: Pnpm dedupe on Dependabot PRs
+
+# Adapted from Discourse's dependabot-pnpm-dedupe workflow
+# (https://github.com/discourse/discourse, GPL-2.0-or-later). Pushes only to
+# the Dependabot branch that triggered it. It uses the built-in token, so
+# GitHub does not start new CI runs for the dedupe commit; push again or
+# re-run the checks if you need them on it.
+
+on:
+  push:
+    branches:
+      - "dependabot/npm_and_yarn/**/*"
+    paths:
+      - "pnpm-lock.yaml"
+
+permissions:
+  contents: write
+
+concurrency:
+  # It pushes a commit, so runs queue and are never cancelled mid-push.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  deduplicate:
+    name: Deduplicate
+    if: github.actor == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+
+      # The pnpm version comes from package.json "packageManager".
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+
+      - name: pnpm install
+        run: pnpm install --ignore-scripts --frozen-lockfile
+
+      - run: pnpm dedupe --ignore-scripts
+
+      - name: Git push
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898283+github-actions[bot]@users.noreply.github.com"
+
+          # Dependabot may push to this branch at the same time, so retry on a rejected push
+          for _ in 1 2 3; do
+            git add pnpm-lock.yaml
+            git diff --cached --quiet && exit 0
+            git commit -m "chore: pnpm dedupe [dependabot skip]"
+            git push origin "HEAD:$GITHUB_REF_NAME" && exit 0
+            git fetch --depth=1 origin "$GITHUB_REF_NAME"
+            git reset --hard FETCH_HEAD
+            pnpm dedupe --ignore-scripts
+          done
+          exit 1

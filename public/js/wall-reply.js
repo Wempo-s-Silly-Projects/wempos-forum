@@ -25,14 +25,27 @@
 import { t } from "./i18n.js";
 
 // Never doubles the same mention; respects the box's cap.
-export const mentionPrefill = (value, username, max = Infinity) => {
+/** The composer box the wall reply fills; tests pass a plain object. */
+                        
+                
+                
+                                            
+                                                           
+ 
+
+export const mentionPrefill = (value         , username        , max = Infinity)         => {
   const mention = "@" + username + " ";
   const typed = String(value ?? "").trimStart();
   const next = typed.startsWith(mention) ? typed : mention + typed;
   return next.slice(0, max);
 };
 
-export const createWallReplyButton = (document, username, findBox, max) => {
+export const createWallReplyButton = (
+  document          ,
+  username        ,
+  findBox                                       ,
+  max         ,
+)                    => {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "button button-quiet wall-reply";

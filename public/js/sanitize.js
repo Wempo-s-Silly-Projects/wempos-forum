@@ -27,10 +27,15 @@
 // public/js/vendor/purify.min.js and loaded only when one of those runs.
 import { loadScriptOnce } from "./vendor-loader.js";
 
+/** The slice of DOMPurify this file uses. */
+                         
+                                                           
+ 
+
 export const PURIFY_SRC = "/js/vendor/purify.min.js";
 
-const deepFreeze = (value) => {
-  for (const inner of Object.values(value)) if (inner && typeof inner === "object") deepFreeze(inner);
+const deepFreeze =                   (value   )              => {
+  for (const inner of Object.values(value)             ) if (inner && typeof inner === "object") deepFreeze(inner);
   return Object.freeze(value);
 };
 
@@ -61,16 +66,17 @@ export const INPLACE_PURIFY_CONFIG = deepFreeze({
   ALLOW_DATA_ATTR: false,
 });
 
-export function loadPurify(document) {
-  return loadScriptOnce(document, PURIFY_SRC, () => globalThis.DOMPurify);
+export function loadPurify(document          )                  {
+  return loadScriptOnce(document, PURIFY_SRC, () => Reflect.get(globalThis, "DOMPurify"));
 }
 
 // A DocumentFragment of the sanitised markup (never assigned as innerHTML).
-export function purifyToFragment(purify, html, config) {
-  return purify.sanitize(String(html ?? ""), { ...config, RETURN_DOM_FRAGMENT: true });
+export function purifyToFragment(purify        , html         , config        )                   {
+  // RETURN_DOM_FRAGMENT makes DOMPurify answer a fragment.
+  return purify.sanitize(String(html ?? ""), { ...config, RETURN_DOM_FRAGMENT: true })                    ;
 }
 
-export function purifyInPlace(purify, node) {
+export function purifyInPlace(purify                           , node                         )       {
   if (!purify || typeof purify.sanitize !== "function" || !node) return;
   purify.sanitize(node, { ...INPLACE_PURIFY_CONFIG });
 }
@@ -79,10 +85,11 @@ export function purifyInPlace(purify, node) {
 // that arrive as markup, but not CSSOM writes. Library output that relies on
 // inline styles (Mermaid, ansi_up's bold/rgb) is moved across before it is
 // shown, so the page never needs 'unsafe-inline'.
-export function moveInlineStyles(root) {
+export function moveInlineStyles(root                                                                )       {
   if (!root) return;
-  const styled = typeof root.querySelectorAll === "function" ? Array.from(root.querySelectorAll("[style]")) : [];
-  if (typeof root.hasAttribute === "function" && root.hasAttribute("style")) styled.unshift(root);
+  const styled                               = typeof root.querySelectorAll === "function"
+    ? Array.from(root.querySelectorAll                          ("[style]")) : [];
+  if ("hasAttribute" in root && typeof root.hasAttribute === "function" && root.hasAttribute("style")) styled.unshift(root);
   for (const node of styled) {
     const css = node.getAttribute("style") ?? "";
     node.removeAttribute("style");

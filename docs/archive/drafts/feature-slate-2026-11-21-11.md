@@ -5,8 +5,8 @@ no new routes.
 
 ## F1 — Hardening review of `d86393c^1..d6683ff`
 
-Scope: `api/mod-tools.mjs` (peek, hide-recent, restore), the wave-5 changes in
-`api/chat.mjs` and `api/dm-groups.mjs` (VISIBLE_UNREAD_SQL, group cursor, add
+Scope: `api/mod-tools.ts` (peek, hide-recent, restore), the wave-5 changes in
+`api/chat.ts` and `api/dm-groups.ts` (VISIBLE_UNREAD_SQL, group cursor, add
 route), the chat-widget split modules, chat-pins/catch-up storage scoping,
 lobby-reply, chat-filter, copy-code, read-aloud, post-keys, latest-reply and
 the modulepreload hints.

@@ -23,43 +23,66 @@
 // without it get a silent no-op (no DOM, no requests, no console output).
 // Self-mounts on import; every tool reads through the shared api() wrapper
 // (fetch only). One AbortController unregisters all tools on pagehide.
-import { api } from "./api.js";
+import { api, fieldOf } from "./api.js";
 import { BOARDS } from "./boards.js";
 import { i18nReady } from "./i18n.js";
 import { maskedExcerpt } from "./markdown.js";
-import { safeInternalPath } from "./safe-path.js";
 
 const DEFAULT_LIMIT = 10;
 const MAX_LIMIT = 20;
 const EXCERPT_CHARS = 280;
 const MAX_QUERY_CHARS = 100;
 
-const clampLimit = (value) => {
-  const number = Number.isInteger(value) ? value : DEFAULT_LIMIT;
+// Agent-supplied tool input: nothing in it is trusted.
+                     
+                  
+                  
+               
+                  
+ 
+                      
+                                            
+ 
+                      
+               
+                      
+                      
+                                                  
+ 
+// navigator.modelContext is experimental and not in the DOM types.
+                        
+                                                                            
+ 
+const isModelContext = (value         )                        =>
+  typeof fieldOf(value, "registerTool") === "function";
+
+const clampLimit = (value         )         => {
+  const number = typeof value === "number" && Number.isInteger(value) ? value : DEFAULT_LIMIT;
   return Math.min(Math.max(number, 1), MAX_LIMIT);
 };
 
-const textResult = (value) => ({
+const textResult = (value         )             => ({
   content: [{ type: "text", text: typeof value === "string" ? value : JSON.stringify(value) }],
 });
 
-const summarizePost = (post) => {
-  const body = String(post?.body ?? "");
+const summarizePost = (post         ) => {
+  const id = fieldOf(post, "id");
+  const body = String(fieldOf(post, "body") ?? "");
   return {
-    id: post?.id,
-    url: new URL(`/posts/${post?.id}`, location.origin).href,
-    board: post?.board,
-    author: post?.author?.username ?? null,
-    createdAt: post?.createdAt,
-    replyCount: post?.replyCount ?? 0,
+    id,
+    url: new URL(`/posts/${String(id)}`, location.origin).href,
+    board: fieldOf(post, "board"),
+    author: fieldOf(fieldOf(post, "author"), "username") ?? null,
+    createdAt: fieldOf(post, "createdAt"),
+    replyCount: fieldOf(post, "replyCount") ?? 0,
     excerpt: maskedExcerpt(body, EXCERPT_CHARS),
   };
 };
 
-const summarizePosts = (posts, limit) =>
+const summarizePosts = (posts         , limit         ) =>
   (Array.isArray(posts) ? posts : []).slice(0, clampLimit(limit)).map(summarizePost);
 
-const goTo = (path) => {
+const goTo = (path        )             => {
   // Agent-supplied ids feed these paths; only an internal path navigates.
   const internal = safeInternalPath(path);
   if (!internal) return textResult("Refused: not a forum path."); // i18n-ignore
@@ -75,7 +98,7 @@ const limitSchema = {
   description: `Maximum number of posts to return (default ${DEFAULT_LIMIT}).`, // i18n-ignore
 };
 
-const TOOLS = [
+const TOOLS               = [
   {
     name: "search_posts",
     description: "Search Wempo's Forum posts by text. Returns matching posts with id, URL, board, author, date, reply count, and a body excerpt.", // i18n-ignore
@@ -93,7 +116,7 @@ const TOOLS = [
         return textResult(`query must be 1-${MAX_QUERY_CHARS} characters.`); // i18n-ignore
       }
       const result = await api(`/api/search?q=${encodeURIComponent(term)}`);
-      return textResult(summarizePosts(result?.posts, limit));
+      return textResult(summarizePosts(fieldOf(result, "posts"), limit));
     },
   },
   {
@@ -102,7 +125,7 @@ const TOOLS = [
     inputSchema: { type: "object", properties: { limit: limitSchema } },
     async execute({ limit } = {}) {
       const feed = await api("/api/posts");
-      return textResult(summarizePosts(feed?.posts, limit));
+      return textResult(summarizePosts(fieldOf(feed, "posts"), limit));
     },
   },
   {
@@ -135,14 +158,14 @@ const TOOLS = [
     },
     async execute({ board } = {}) {
       if (!BOARDS.some((entry) => entry.slug === board)) return textResult("Unknown board slug."); // i18n-ignore
-      return goTo(`/c/${board}`);
+      return goTo(`/c/${String(board)}`);
     },
   },
 ];
 
 const mountWebMcp = async () => {
-  const modelContext = globalThis.navigator?.modelContext;
-  if (!modelContext || typeof modelContext.registerTool !== "function") return;
+  const modelContext          = globalThis.navigator ? Reflect.get(globalThis.navigator, "modelContext") : undefined;
+  if (!isModelContext(modelContext)) return;
   await i18nReady();
   const controller = new AbortController();
   for (const tool of TOOLS) {
@@ -157,3 +180,29 @@ const mountWebMcp = async () => {
 };
 
 await mountWebMcp();
+
+// One shared gate for every "go here next" target: only a same-site path
+// passes. It starts with exactly one "/", the second character is not "/"
+// (protocol-relative), and no backslash, control, whitespace or line
+// separator appears anywhere (browsers strip tabs/newlines and treat "\" as
+// "/", either of which would revive "//"). Anything else answers null.
+const BACKSLASH = 0x5c;
+const LAST_C0_OR_SPACE = 0x20;
+const C1_FIRST = 0x7f;
+const C1_LAST = 0x9f;
+const LINE_SEPARATOR = 0x2028;
+const PARAGRAPH_SEPARATOR = 0x2029;
+
+function isUnsafeCode(code        )          {
+  return code <= LAST_C0_OR_SPACE || (code >= C1_FIRST && code <= C1_LAST) ||
+    code === BACKSLASH || code === LINE_SEPARATOR || code === PARAGRAPH_SEPARATOR;
+}
+
+export function safeInternalPath(value         )                {
+  if (typeof value !== "string" || value.length === 0) return null;
+  if (value[0] !== "/" || value[1] === "/") return null;
+  for (let i = 0; i < value.length; i++) {
+    if (isUnsafeCode(value.charCodeAt(i))) return null;
+  }
+  return value;
+}

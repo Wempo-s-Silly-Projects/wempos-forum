@@ -40,7 +40,7 @@ tree (commit f24fff5).
 | 5 | Bookmark folders vs saved-by-board chips | overlap | rows: `bookmark_folders` vs none | keep / merge into one filter row / remove one | merge into one filter row | Done: one filter row |
 | 6 | Copy link (card) vs Share menu Copy link | duplicate | none | keep v5.58 state / remove card copy | remove card copy where Share exists | Done in v5.58 |
 | 7 | "Open post" self-link on the thread page | duplicate | none | keep hidden / remove | remove (already hidden) | Skipped: live code that hides the self-link, low value |
-| 8 | Notification controls in six places | overlap | rows: muted kinds, `thread_mutes` | keep / group in one panel | group in one settings panel | Done: tab unread moved beside quiet hours (Notifications) |
+| 8 | Notification controls in six places | overlap | rows: muted kinds, `thread_mutes` | keep / group in one panel | group in one settings panel | Done: tab unread moved to Notifications; quiet hours removed 2026-12-15 |
 | 9 | Recent searches vs saved searches | overlap | rows: `saved_searches`; recent is browser-only | keep / merge / remove recent | keep both, explain | Keep |
 | 10 | Text size, reading comfort, high contrast, corners, reset | overlap (settings sprawl) | none (browser-only) | keep / merge into one "Display" panel | merge into one panel | Done: one Appearance panel, reset covers every display choice |
 | 11 | Home discovery stack (highlights, QOTD, newest members, showcase, This week, leaderboard) | overlap | none | keep / fold into This week / hide some | fold home boxes into one "This week" card | Done: one **This week** card on home |
@@ -52,8 +52,8 @@ tree (commit f24fff5).
 | 17 | Notifications bell vs phone-bar Alerts, tab unread count | duplicate | none | keep / drop tab unread | keep (opt-in, per device) | Keep |
 | 18 | Agent surfaces: MCP, WebMCP, RSS, llms.txt, discovery | overlap | none | keep / drop WebMCP | keep; consider dropping WebMCP | Keep |
 | 19 | Server `unanswered=1` filter with no client view | orphan | none | keep / remove param | keep for old links, or remove | Keep |
-| 20 | Archive page vs Newest view + load older | overlap (naming) | rows: `post_archive` | keep / rename | rename to make its purpose plain | Done: renamed **Deleted posts** (`/archive` unchanged) |
-| 21 | Private notes on profiles | orphan-ish | rows: `private_notes` | keep / move to More | keep | Keep |
+| 20 | Archive page vs Newest view + load older | overlap (naming) | rows: `post_archive` | keep / rename | rename to make its purpose plain | Done: renamed **Deleted posts**; page removed 2026-12-15 (`post_archive` rows kept) |
+| 21 | Private notes on profiles | orphan-ish | rows: `private_notes` | keep / move to More | keep | Done: removed 2026-12-15 (`private_notes` rows kept, still in Download my data) |
 | 22 | Who's Online card vs chat widget | overlap | rows: `presence` | keep / merge into chat | keep | Keep |
 
 Total: **22 candidates**. Gaps the owner asked to see are listed at the end.
@@ -102,7 +102,7 @@ Total: **22 candidates**. Gaps the owner asked to see are listed at the end.
 
 - **What**: Follow a member (profile), Subscribe to a thread (thread More
   menu), and Saved posts filtered by board (`/bookmarks?board=`).
-- **Where**: `follows.js` + `api/follows.mjs`; `api/subscriptions.mjs`
+- **Where**: `follows.js` + `api/follows.ts`; `api/subscriptions.ts`
   (+ the thread More menu); `saved-boards.js` (81 lines).
 - **Overlaps**: three verbs (Follow, Subscribe, Save) for "tell me about
   this later", each with its own entry point. Note: "saved boards" is a
@@ -133,7 +133,7 @@ Total: **22 candidates**. Gaps the owner asked to see are listed at the end.
 
 - **What**: two chip rows on `/bookmarks`: member-made folders and
   automatic board chips.
-- **Where**: `bookmark-folders.js` (189 lines) + `api/bookmark-folders.mjs`;
+- **Where**: `bookmark-folders.js` (189 lines) + `api/bookmark-folders.ts`;
   `saved-boards.js` (81).
 - **Overlaps**: two ways to narrow the same list.
 - **Usage signal**: `bookmark_folders` rows (owner can count); board chips
@@ -170,8 +170,8 @@ Total: **22 candidates**. Gaps the owner asked to see are listed at the end.
 - **What**: notification kinds (settings), quiet hours (settings, device),
   unread count in the tab title (settings, device), Mute thread (thread
   More), "Unread only" (notifications page), chat mutes (chat widget).
-- **Where**: `notification-prefs.js` (111), `quiet-hours.js` (156),
-  `tab-unread.js` (93), `api/thread-mutes.mjs`, `notification-filter.js`
+- **Where**: `notification-prefs.js` (111), `quiet-hours.js` (156, removed 2026-12-15),
+  `tab-unread.js` (93), `api/thread-mutes.ts`, `notification-filter.js`
   (66), `chat-mutes.js`.
 - **Overlaps**: all shape "what interrupts me", split across settings
   panels and pages; quiet hours and tab unread live in different settings
@@ -190,7 +190,7 @@ Total: **22 candidates**. Gaps the owner asked to see are listed at the end.
   browser only); saved searches are a named list on the results page
   (server rows).
 - **Where**: `recent-searches.js` (156), `saved-searches.js` (174) +
-  `api/saved-searches.mjs`.
+  `api/saved-searches.ts`.
 - **Usage signal**: `saved_searches` rows; recent is browser-only.
 - **Options and cost**: keep (no work); merge into one list with a pin
   action (new behaviour, out of scope in the freeze); remove recent
@@ -218,9 +218,9 @@ Total: **22 candidates**. Gaps the owner asked to see are listed at the end.
   QOTD, newest members, showcase gallery (Showcase board), plus This week
   and Leaderboard pages in Browse.
 - **Where**: `routes/feed.js` (renderHomeHighlights, QOTD slot),
-  `week.js`, `traditions.js`, `api/week.mjs`, `api/traditions.mjs`,
-  `api/newcomers.mjs`, `api/staff-picks.mjs`, `api/leaderboard.mjs`.
-- **Overlaps**: This week already lists the staff pick and top threads;
+  `week.js`, `traditions.js`, `api/week.mjs`, `api/traditions.ts`,
+  `api/newcomers.mjs`, `api/leaderboard.ts` (staff picks removed 2026-12-15).
+- **Overlaps**: This week already lists the top threads;
   home repeats part of it above the feed, pushing posts down.
 - **Usage signal**: none stored per view.
 - **Options and cost**: keep (no work); fold the home boxes into one
@@ -236,7 +236,7 @@ Total: **22 candidates**. Gaps the owner asked to see are listed at the end.
 - **Overlaps**: wall and lobby are both short public messages outside
   threads.
 - **Options and cost**: keep (no work); remove walls (`wall.js` 146 +
-  `api/wall.mjs` + export section + tests; data left in place, no
+  `api/wall.ts` + export section + tests; data left in place, no
   migration); remove the lobby (chat widget split, large).
 - **Lean**: keep; each has a different audience. Use the row counts to
   revisit.
@@ -291,8 +291,8 @@ Total: **22 candidates**. Gaps the owner asked to see are listed at the end.
 ### 18. Agent surfaces
 
 - **What**: `/mcp` (agent tools), WebMCP (`webmcp.js`, 155 lines,
-  experimental browser API), RSS feeds and `/llms.txt` (`api/feeds.mjs`),
-  the discovery routes (`api/discovery.mjs`).
+  experimental browser API), RSS feeds and `/llms.txt` (`api/feeds.ts`),
+  the discovery routes (`api/discovery.ts`).
 - **Overlaps**: WebMCP repeats public read actions the MCP server and RSS
   already give.
 - **Usage signal**: none stored.
@@ -304,11 +304,11 @@ Total: **22 candidates**. Gaps the owner asked to see are listed at the end.
 
 - **What**: the feed API still filters unanswered threads; the client view
   was removed in v5.0.0 (`public/js/feed-views.js:27`).
-- **Where**: `api/posts-feed.mjs:227-249,428`.
+- **Where**: `api/posts-feed.ts:227-249,428`.
 - **Usage signal**: none (no client sends it; old links fall back,
   `router.js:30`).
 - **Options and cost**: keep (no work; cursor fuzz covers it); remove the
-  param (touches `api/posts-feed.mjs`, the cursor fuzz test and the
+  param (touches `api/posts-feed.ts`, the cursor fuzz test and the
   feed-page-size pins; risk to the feed SQL).
 - **Lean**: keep; the cost of touching the feed SQL is higher than the gain.
 
@@ -332,6 +332,9 @@ Total: **22 candidates**. Gaps the owner asked to see are listed at the end.
 - **Options and cost**: keep (no work); list notes in Settings (new view,
   out of scope in the freeze).
 - **Lean**: keep.
+- **Done:** removed on 2026-12-15. The box, `private-note.js` and
+  `api/private-notes.mjs` are gone; saved notes stay in `private_notes` and
+  in the owner's data export.
 
 ### 22. Who's Online card vs chat widget
 

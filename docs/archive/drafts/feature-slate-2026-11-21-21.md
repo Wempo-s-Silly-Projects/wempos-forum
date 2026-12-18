@@ -6,7 +6,7 @@ migration. No new route. No server change.
 Not shipped (and why):
 - Alt text at upload: `attachments` and `gifs` carry no description column,
   so storing one needs a migration (out of bounds for this wave). Parked.
-- Gallery search: library rows have no name or tags (`api/gifs.mjs`
+- Gallery search: library rows have no name or tags (`api/gifs.ts`
   handleGifListRoute returns id/url/useCount only), so there is nothing to
   search. Sort (F3) covers the browsing need instead.
 - A basic click-to-expand lightbox already existed (micro-batch); F1 extends

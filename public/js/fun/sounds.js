@@ -20,25 +20,29 @@
 
 // Notification sounds (Batch M #6), behind "Notification sounds": when the
 // unread count rises, one short chime synthesised by ZzFX (no audio files,
-// nothing fetched but the same-origin module, once). Off by default, silent
-// during quiet hours (the one gate in quiet-hours.js), at most one chime per
+// nothing fetched but the same-origin module, once). Off by default, at most
+// one chime per
 // FUN_SOUND_MIN_GAP_MS. A browser that blocks audio before a gesture simply
 // stays silent.
-import { notificationAlertsAllowed } from "../quiet-hours.js";
 import { ZZFX_MODULE } from "./loader.js";
 import { isFunOn } from "./settings.js";
 
-// Mirrors constants.mjs (pinned equal by tests/batch-m-fun.test.mjs).
+// Mirrors constants.ts (pinned equal by tests/batch-m-fun.test.ts).
 export const FUN_SOUND_MIN_GAP_MS = 4000;
 // A soft two-note "ding" (ZzFX parameter list: volume, randomness, frequency...).
 export const CHIME = Object.freeze([0.4, 0, 880, 0.01, 0.05, 0.2, 0, 1.5, 0, 0, 220, 0.06]);
 
 let lastChimeAt = -Infinity;
 
-export async function chimeForUnread(previous, next, env) {
+                           
+                                    
+                              
+                                                                                              
+ 
+
+export async function chimeForUnread(previous         , next         , env          )                   {
   if (!(Number(next) > Number(previous))) return false;
   if (!isFunOn("sounds", env.storage)) return false;
-  if (!notificationAlertsAllowed(env.storage)) return false;
   const now = env.now?.() ?? Date.now();
   if (now - lastChimeAt < FUN_SOUND_MIN_GAP_MS) return false;
   lastChimeAt = now;

@@ -24,8 +24,7 @@
 // high contrast) back to its default in THIS browser. It writes each key's
 // default value (the value its own control writes) rather than removing it
 // (device prefs never ride a removal: wave 5.6 sweep). The theme, the
-// strong-language filter, the tab-title count and every account key are left
-// alone. No network, no new key.
+// tab-title count and every account key are left alone. No network, no new key.
 import { t } from "./i18n.js";
 import { TEXT_SIZE_STORAGE_KEY, applyTextSize } from "./text-size.js";
 import {
@@ -43,9 +42,10 @@ export const APPEARANCE_DEFAULTS = Object.freeze({
   [EASY_READING_STORAGE_KEY]: "off",
   [CONTRAST_STORAGE_KEY]: "auto",
 });
-export const APPEARANCE_KEYS = Object.freeze(Object.keys(APPEARANCE_DEFAULTS));
+export const APPEARANCE_KEYS = Object.freeze(Object.keys(APPEARANCE_DEFAULTS)                                        );
+                                                                
 
-export function resetAppearance(doc, storage, win = globalThis.window) {
+export function resetAppearance(doc          , storage              , win         = globalThis.window)       {
   for (const key of APPEARANCE_KEYS) {
     try {
       storage?.setItem(key, APPEARANCE_DEFAULTS[key]);
@@ -63,11 +63,11 @@ export function resetAppearance(doc, storage, win = globalThis.window) {
 }
 
 // A control the reset must leave alone sits inside [data-reset="keep"].
-const kept = (node) => Boolean(node.closest?.('[data-reset="keep"]'));
+const kept = (node         )          => Boolean(node.closest?.('[data-reset="keep"]'));
 
 // `panel` holds the controls to refresh: every checkbox unticks (all of them
 // default off) and every select returns to its first option (the default).
-export function createAppearanceReset(doc, storage, panel, win = globalThis.window) {
+export function createAppearanceReset(doc          , storage              , panel            , win         = globalThis.window)                 {
   const wrapper = doc.createElement("div");
   wrapper.className = "appearance-reset";
   const button = doc.createElement("button");

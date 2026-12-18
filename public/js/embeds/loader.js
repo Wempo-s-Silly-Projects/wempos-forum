@@ -18,26 +18,38 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// Embeds (v5.76): the lazy, same-origin loader for the vendored players.
-// Every path is a file under /js/vendor/ (script-src 'self'); each module is
-// imported at most once per page and a failure is not retried (the embed
-// keeps its native fallback). Stylesheets are <link> tags (style-src 'self').
-const imports = new Map();
+import { pinVendorElement } from "../vendor-cdn.js";
 
-export function createVendorLoader(document) {
+// Embeds (v5.76): the lazy loader for the vendored players. Every path is a
+// /js/vendor/ file; the import map sends modules to their pinned, SRI-checked
+// jsDelivr copies (vendor-cdn.js). Each module is imported at most once per
+// page and a failure is not retried (the embed keeps its native fallback).
+// Stylesheets are <link> tags pinned the same way.
+const imports = new Map                          ();
+
+                               
+                                         
+                                 
+ 
+
+export function createVendorLoader(document                             )               {
   return {
     import(path) {
-      if (!imports.has(path)) imports.set(path, import(path));
-      return imports.get(path);
+      let pending = imports.get(path);
+      if (!pending) {
+        pending = import(path);
+        imports.set(path, pending);
+      }
+      return pending;
     },
     stylesheet(href) {
       const head = document?.head;
-      if (!head || typeof head.append !== "function") return;
-      const present = Array.from(head.children ?? []).some((node) => node.dataset?.embedStylesheet === href);
+      if (!document || !head || typeof head.append !== "function") return;
+      const present = Array.from(head.children ?? [], (node)                       => node).some((node) => node.dataset?.embedStylesheet === href);
       if (present) return;
       const link = document.createElement("link");
       link.setAttribute("rel", "stylesheet");
-      link.setAttribute("href", href);
+      pinVendorElement(link, "href", href);
       link.dataset.embedStylesheet = href;
       head.append(link);
     },

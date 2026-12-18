@@ -5,39 +5,45 @@ first — it holds the rules (pnpm only, deploy script, license headers,
 never-touch files, the D1 ritual, Section Q). This page is the practical part:
 where things live, how the code is written, and how to test it.
 
-Humans: [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/](docs/) are for you.
+Contributors: [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/](docs/) are for you.
 
 ## What this is
 
 A community forum served by one Cloudflare Worker with one D1 database. Live at
-<https://wempos-forum.com>. Sign-in is handled by Wempo Accounts
-(<https://accounts.wempos-forum.com>, a separate repo) on the same database.
+<https://wempos-forum.com>. Members and staff sign in on the forum itself
+(Accounts v2, `/signin`). Wempo Accounts (<https://accounts.wempos-forum.com>,
+a separate repo on the same database) is employee-only single sign-on now.
 For the bigger picture read [docs/architecture.md](docs/architecture.md).
 
 ## Repo layout
 
 | Path | What's there |
 |---|---|
-| `worker.mjs` | The Worker entry. Routes `/api/*` to the handlers in `api/`, serves `public/` as static assets, and re-exports what tests import. |
-| `constants.mjs` | Shared SQL and constants used by the worker and tests. |
-| `api/*.mjs` | One module per feature area (`posts-feed.mjs`, `replies.mjs`, `chat.mjs`, `notifications.mjs`, `moderation.mjs`, ...). Each exports a `handle…Routes` function. |
-| `api/core/` | Shared leaves: `auth.mjs` (sessions, CSRF), `visibility.mjs`, `http.mjs`, `roles.mjs`, `crypto.mjs`, `passwords.mjs`, `error-codes.mjs`, `cursors.mjs`, `shapers.mjs`, `images.mjs`, `spoilers.mjs`, `totp.mjs`. |
-| `api/vendor/` | `db.mjs`, `http.mjs` — **never touch** (see AGENTS.md). |
+| `worker.ts` | The Worker entry. Routes `/api/*` to the handlers in `api/`, serves `public/` as static assets, and re-exports what tests import. |
+| `constants.ts` | Shared SQL and constants used by the worker and tests. |
+| `api/*.ts` | One module per feature area (`posts-feed.ts`, `replies.ts`, `chat.ts`, `notifications.ts`, `moderation.ts`, ...). Each exports a `handle…Routes` function. |
+| `api/core/` | Shared leaves: `auth.ts` (sessions, CSRF), `visibility.ts`, `http.ts`, `roles.ts`, `crypto.ts`, `passwords.ts`, `error-codes.ts`, `http-base.ts` (errors, dispatch, security headers, rate limits), `db.ts` (feed cursors, block gate), `shapers.ts`, `images.ts`, `spoilers.ts`, `totp.ts`. |
 | `public/index.html` | The single page shell. |
-| `public/js/` | Browser code. `app.js` boots, `router.js` maps paths to views, `routes/` holds the page views, `desk/` the moderation desk, `api.js` the fetch wrapper, `i18n.js` translations, plus one small module per feature. |
+| `src/client/` | Browser source, in TypeScript. `app.ts` boots, `router.ts` maps paths to views, `routes/` holds the page views, `desk/` the moderation desk, `api.ts` the fetch wrapper, `i18n.ts` translations, plus one small module per feature. |
+| `public/js/` | The committed browser output of `pnpm build:client` (same paths and lines as `src/client/`). Don't edit it by hand. |
+| `public/js/vendor-cdn.js` | The pinned jsDelivr browser libraries (version + SRI hash + licence per file); `public/js/vendor/` is a git-ignored cache of them for tests, plus three self-hosted files. See [docs/vendor-libraries.md](docs/vendor-libraries.md). |
 | `public/locales/*.json` | 65 translation tables; `en.json` is the source. |
 | `public/styles.css`, `public/responsive.css` | All styling. |
-| `anubis/` | The CAPTCHA: stock Anubis's policy file and the three Go shim files `scripts/build-anubis.mjs` adds when it compiles upstream to WebAssembly (`anubis/build/`, git-ignored). The Worker's side is `api/core/anubis.mjs`. |
+| `anubis/` | The CAPTCHA: stock Anubis's policy file and the three Go shim files `scripts/build-anubis.ts` adds when it compiles upstream to WebAssembly (`anubis/build/`, git-ignored). The Worker's side is `api/core/anubis.ts`. |
 | `migrations/` | Numbered D1 migrations, applied in order. Never edit one that has shipped; add a new one, numbered one above the highest file here. |
 | `tests/` | `node --test` suite, one file per feature or wave. Helpers live in `tests/helpers/`. |
 | `docs/` | Human docs. `docs/archive/drafts/` holds feature slates. `docs/sql/` holds one-off repair scripts (not migrations). |
-| `scripts/` | Small maintenance scripts: `setup-local.mjs` (`pnpm setup:local`), `i18n-key.mjs` (`pnpm i18n:add` / `i18n:remove`), `import-graph.mjs`. |
+| `scripts/` | Small maintenance scripts: `setup-local.ts` (`pnpm setup:local`), `i18n-key.ts` (`pnpm i18n:add` / `i18n:remove`), `import-graph.ts`. |
 | `wrangler.toml` | Bindings: D1, rate limiters, assets, the `preview` environment. |
 
 ## Code conventions
 
-- **Vanilla ES modules, no bundler, no build step.** The files in `public/js/`
-  are exactly what the browser runs. No framework and no client-side
+- **Vanilla ES modules, no bundler.** Browser source lives in `src/client/`
+  as TypeScript; `pnpm build:client` strips the types into `public/js/` file
+  for file (same names, same lines), and that committed output is exactly what
+  the browser runs. Edit `src/client`, never `public/js` (a test catches hand
+  edits), except the vendor cache and the two ES5 scripts `legacy-notice.js`
+  and `polyfill-loader.js`. No framework and no client-side
   packages. The Worker uses a few small server-side packages (see
   `package.json`); dev tools are `wrangler`, ESLint and `fast-check`.
 - **One network path on the client.** Every request goes through the `api()`
@@ -49,22 +55,25 @@ For the bigger picture read [docs/architecture.md](docs/architecture.md).
   `render.js`, which build nodes safely.
 - **Every visible string is translated.** Use `t("key")` / `tn("key", count)`
   from `public/js/i18n.js`. Add the key to `public/locales/en.json` **and** to
-  every other locale file. `tests/i18n.test.mjs` fails on painted English
+  every other locale file. `tests/i18n.test.ts` fails on painted English
   literals or missing keys.
 - **The visibility law.** Any query that returns posts, replies, users or chat
   to someone who might not be staff must hide content that is hidden, by an
   actively banned member, or across a block. Use the helpers in
-  `api/core/visibility.mjs` (`canViewPost`, `viewablePostSql`,
-  `ACTIVE_BAN_SQL`) and `api/core/blocks.mjs` rather than writing your own
+  `api/core/visibility.ts` (`canViewPost`, `viewablePostSql`,
+  `ACTIVE_BAN_SQL`) and `api/core/blocks.ts` rather than writing your own
   filter. The `wempos-forum-visibility-law` skill has the full checklist.
 - **Roles.** The database stores `member`, `moderator`, `admin`; the public
-  names are member, admin, owner (`api/core/roles.mjs` maps them). Staff means
+  names are member, admin, owner (`api/core/roles.ts` maps them). Staff means
   admin or owner.
-- **Errors.** Throw `HttpError` from `api/core/http.mjs`; error messages that
-  the client translates have a code in `api/core/error-codes.mjs`.
-- **License header** on every new `.js`/`.mjs`/`.css` file (see AGENTS.md).
+- **Errors.** Throw `HttpError` from `api/core/http.ts`; error messages that
+  the client translates have a code in `api/core/error-codes.ts`.
+- **License header** on every new `.ts`/`.js`/`.css` file (see AGENTS.md).
+- **TypeScript, strict.** `pnpm typecheck` must stay at 0 errors and no file
+  gets `@ts-nocheck`. See [docs/typescript.md](docs/typescript.md) for the
+  type-aware lint rules (`void` for fire-and-forget calls, `res.json<T>()`).
 - **Commits**: `type: description` (feat, fix, refactor, docs, test, chore,
-  perf, ci), with no attribution trailer.
+  perf, ci), with attribution trailer.
 
 ## Testing
 
@@ -72,23 +81,29 @@ For the bigger picture read [docs/architecture.md](docs/architecture.md).
 export PATH="$HOME/Library/pnpm/bin:$PATH"   # if pnpm isn't on PATH
 pnpm install
 pnpm check                                   # lint + the whole suite (what CI runs)
-pnpm test                                    # runs node --test
+pnpm test                                    # fetches the vendor cache, then node --test
 pnpm lint                                    # ESLint (CI runs it too)
 pnpm test:watch                              # re-run tests on save
-node --test tests/chat.test.mjs              # one file
+node --test tests/chat.test.ts              # one file
 ```
+
+`pnpm test` first runs `scripts/vendor-fetch.ts`, which fills the git-ignored
+`public/js/vendor/` cache from the package registry (checked against
+`public/js/vendor-cdn.js`), so the first run needs network access to
+registry.npmjs.org. Later runs skip files that are already correct.
 
 Helpers in `tests/helpers/`:
 
-- `d1.mjs` — an in-memory D1 fake backed by `node:sqlite`. `loadSchema()`
+- `d1.ts` — an in-memory D1 fake backed by `node:sqlite`. `loadSchema()`
   applies every file in `migrations/`; `makeEnv()` builds a Worker `env` with
   the database, rate limiters and assets.
-- `seed.mjs` — `seedUser`, `seedPost`, `seedBan`, `forgeSession` (a signed-in
+- `seed.ts` — `seedUser`, `seedPost`, `seedBan`, `forgeSession` (a signed-in
   session), `makeRequest` and `call(env, path, options)` to drive the real
   worker handlers.
-- `fake-dom.mjs` — a small DOM for testing `public/js` modules without a
-  browser.
-- `timing.mjs`, `markdown-fuzz.mjs`, `string-literals.mjs` — timing pins,
+- `fake-dom.ts` — a small DOM for testing `public/js` modules without a
+  browser. Import those modules as `#client/<name>.js`: it runs the shipped
+  `public/js` file and types it from `src/client` (docs/typescript.md).
+- `timing.ts`, `markdown-fuzz.ts`, `string-literals.ts` — timing pins,
   fuzz inputs, and the literal scanner used by the i18n tests.
 
 Write the failing test first, then the fix. The `wempos-forum-test-harness`
@@ -108,16 +123,16 @@ pnpm dev           # http://localhost:8787, fully local, no Cloudflare login
   pnpm command.
 - `pnpm run db:migrate:local` applies `migrations/` to `wempo-forum-data` and
   `migrations-search/` to the `SEARCH_DB` database, both local
-  (`scripts/migrate-local.mjs`; search is skipped when `wrangler.toml` has no
+  (`scripts/migrate-local.ts`; search is skipped when `wrangler.toml` has no
   `SEARCH_DB` binding). Rerun it after pulling new migrations.
 - `pnpm dev` builds stock Anubis to WebAssembly when Go is installed
-  (`scripts/build-anubis.mjs --optional`; without Go it writes placeholders
+  (`scripts/build-anubis.ts --optional`; without Go it writes placeholders
   and there is no CAPTCHA), then runs
   `wrangler dev --local --infer-origin-from-routes=false`. The
   Workers AI binding is remote-only, so it is unavailable locally; everything
   else (D1, rate limiters, assets) runs on your machine.
-- Sign-in normally goes through Wempo Accounts, which isn't running locally.
-  Open <http://localhost:8787/setup> once and create the owner account with
+- Sign in at <http://localhost:8787/signin> once an account exists. To make
+  the first one, open <http://localhost:8787/setup> once and create the owner account with
   the `SETUP_SECRET` from `.dev.vars`; that signs you in.
 
 ### Translation keys
@@ -130,7 +145,7 @@ pnpm i18n:remove <key>
 Both edit every `public/locales/*.json` at once, keeping each file's
 indentation and key order. `--translations` takes a JSON object of
 `{ "<locale>": "<text>" }`; locales it leaves out get the English text, and
-`tests/i18n.test.mjs` fails once more than 8% of a file's values equal
+`tests/i18n.test.ts` fails once more than 8% of a file's values equal
 English, so translate them.
 
 ## Project skills
@@ -140,7 +155,7 @@ so every clone has them. Invoke the one that matches your task:
 
 | Skill | Use it when |
 |---|---|
-| `wempos-forum-patterns` | Editing `worker.mjs`, `api/*.mjs` or `public/js`; placing tests; writing commits |
+| `wempos-forum-patterns` | Editing `worker.ts`, `api/*.ts` or `src/client`; placing tests; writing commits |
 | `wempos-forum-test-harness` | Adding or fixing tests, faking D1, forging a session |
 | `wempos-forum-visibility-law` | Writing any query that returns posts/users/chat |
 | `wempos-forum-ritual` | Any remote D1 migration |
@@ -148,10 +163,11 @@ so every clone has them. Invoke the one that matches your task:
 | `wempos-forum-ship-review` | Giving a SHIP/BLOCK verdict on a commit range |
 | `wempos-forum-fleet-ops`, `wempos-forum-agent-fanout` | Fielding seats, briefs, the taskboard |
 | `wempos-forum-chat-widget` | The chat panel and Who's Online |
-| `wempos-forum-cross-app-signin` | Sign-in between the forum and Wempo Accounts |
+| `wempos-forum-cross-app-signin` | Forum sign-in, and employee SSO through Wempo Accounts |
 | `wempos-forum-mcp-tools`, `wempos-forum-agent-discovery` | `/mcp`, robots/sitemap, markdown-for-agents, `.well-known` |
 | `wempos-forum-bot-ops` | The forum's helper bot |
 | `wempos-forum-owner-web-edits` | Before any push or deploy, or whenever `origin/main` has moved (the owner sometimes edits `main` in the GitHub web editor) |
+| `wempos-forum-patch-release` | User-only (`/wempos-forum-patch-release`): cutting a 5.x.y patch on `release` once Wempo has OK'd it |
 
 ## Before you finish
 

@@ -32,9 +32,9 @@ Nothing builds until the **OWNER** questions in §12 are answered.
 
 ## 1. Identity, routes, permissions
 
-**Module.** `translate` is registered in `api/core/modules.mjs` with `defaultEnabled: false`.
+**Module.** `translate` is registered in `api/core/modules.ts` with `defaultEnabled: false`.
 
-**Dependency:** the module system is **not on main** (`api/core/modules.mjs` is absent at `88cab59`). It lands from its own slate first. If the lead must ship before then, the fallback is a single `TRANSLATE_ENABLED` var that is off when unset, swapped for the module check when modules land. The lead decides.
+**Dependency:** the module system is **not on main** (`api/core/modules.ts` is absent at `88cab59`). It lands from its own slate first. If the lead must ship before then, the fallback is a single `TRANSLATE_ENABLED` var that is off when unset, swapped for the module check when modules land. The lead decides.
 
 With the module off:
 - every `/api/translate/*` route answers like an unknown route: 404 JSON `not_found`;
@@ -67,11 +67,11 @@ With the module off:
 
 ## 2. Source of truth: the static tables
 
-- The worker reads `/locales/en.json` and `/locales/<code>.json` through `env.ASSETS.fetch`, the same binding `worker.mjs:300` uses. The parsed tables are memoised per isolate and keyed by `COMMIT_SHA`, so a deploy clears them. Locale codes are validated against `LOCALES` from `public/js/i18n.js` before any fetch.
+- The worker reads `/locales/en.json` and `/locales/<code>.json` through `env.ASSETS.fetch`, the same binding `worker.ts:300` uses. The parsed tables are memoised per isolate and keyed by `COMMIT_SHA`, so a deploy clears them. Locale codes are validated against `LOCALES` from `public/js/i18n.js` before any fetch.
 - **New keys appear automatically.** A key that gets added to en.json (and copied into all tables, as the i18n test demands) is in the next deploy's assets and shows on `/translate` with no import step.
 - **Changed sources.** Each suggestion stores `source_hash`, the SHA-256 of the English value when the suggestion was made. If en changes, the hash no longer matches. The row then shows "source changed" and **cannot be approved**; the author or staff must resubmit.
 - **Removed keys.** Their rows are hidden and skipped on export, then pruned (§7).
-- **"Missing" means** the value equals English, the "copy of English" heuristic. The value cannot be absent, because the test requires every key in every table. Keys allow-listed as legitimately identical (brand names, "GIF") come from `TRANSLATE_SAME_AS_EN_OK`, a frozen list in `constants.mjs`.
+- **"Missing" means** the value equals English, the "copy of English" heuristic. The value cannot be absent, because the test requires every key in every table. Keys allow-listed as legitimately identical (brand names, "GIF") come from `TRANSLATE_SAME_AS_EN_OK`, a frozen list in `constants.ts`.
 
 ---
 
@@ -143,7 +143,7 @@ The server re-runs every check. The client copy is only a convenience.
 6. **Text only.**
    - Values are painted with `textContent`, and the stored value is refused if it contains `<…>` tags, `&…;` entities, any control character, newlines included (no en value has one), bidi override characters U+202A–U+202E and U+2066–U+2069, or a leading or trailing space that English lacks (422 `translate_markup`).
    - Markup is refused, **not** silently stripped, so the translator sees why.
-7. **Word filter.** `filterWords(env)` from `api/filterstore.mjs`, the same as tags and automod. A hit refuses with 422 `translate_filtered`; it is never rewritten.
+7. **Word filter.** `filterWords(env)` from `api/filterstore.ts`, the same as tags and automod. A hit refuses with 422 `translate_filtered`; it is never rewritten.
 8. **Gates on every write:**
    - `requireUser` plus `requireCsrf` (which checks same-origin);
    - `assertNotBanned(env, userId)`;
@@ -153,7 +153,7 @@ The server re-runs every check. The client copy is only a convenience.
    - Reviews also pass through `requireStaff`.
 9. **Duplicates.** The same value as an existing pending row for that key becomes a vote in P2, and in P1 a 409 `translate_duplicate` with no new row.
 
-Every error code is mapped in `api/core/error-codes.mjs`, and each has a `translate.error.*` key.
+Every error code is mapped in `api/core/error-codes.ts`, and each has a `translate.error.*` key.
 
 ---
 
@@ -163,7 +163,7 @@ Every error code is mapped in `api/core/error-codes.mjs`, and each has a `transl
 |---|---|---|---|
 | Path to prod | Git → CI (`tests/i18n.test.mjs`, `reuse lint`) → `pnpm run deploy` | D1 row → live on the next fetch | prod via (a); staff preview via overlay |
 | Quality gates | All CI gates, every time | Only the §4 server checks; the 8% share and the full-table parity are never re-run | same as (a) |
-| Hot path | Static assets bypass the worker and are Anubis-exempt (`anubis-gate.mjs:43`) | Every locale fetch hits the worker plus D1, and the static plain-404 rule (`worker.mjs:201`) has to change | unchanged for the public |
+| Hot path | Static assets bypass the worker and are Anubis-exempt (`anubis-gate.mjs:43`) | Every locale fetch hits the worker plus D1, and the static plain-404 rule (`worker.ts:201`) has to change | unchanged for the public |
 | Cache | Immutable per deploy (`?v=` stamp) | Needs `no-store` or purge-on-approve. The `?v=` buster no longer describes the content | unchanged |
 | Rollback | `git revert`, redeploy | Edit D1 rows in prod, which is a prod write outside the ritual | `git revert` |
 | Self-hosters | Plain files they own. Works with the module off | Their strings live only in their D1 | files |

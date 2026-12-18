@@ -36,7 +36,10 @@ const DAY_LABEL_KEYS = Object.freeze({
 
 // "today" | "yesterday" | "earlier", or null when createdAt is not a parseable
 // date string. `now` is a millisecond timestamp (Date.now() by default).
-export function notificationDayKey(createdAt, now = Date.now()) {
+/** Which day bucket a notification falls in. */
+                                                 
+
+export function notificationDayKey(createdAt         , now = Date.now())                {
   if (typeof createdAt !== "string" || !createdAt) return null;
   const at = new Date(createdAt).getTime();
   if (!Number.isFinite(at)) return null;
@@ -48,7 +51,7 @@ export function notificationDayKey(createdAt, now = Date.now()) {
   return "earlier";
 }
 
-export function createDayHeading(document, key) {
+export function createDayHeading(document          , key        )                     {
   const heading = document.createElement("h2");
   heading.className = DAY_HEADING_CLASS;
   heading.dataset.day = key;
@@ -58,11 +61,11 @@ export function createDayHeading(document, key) {
 
 // Hides each day heading whose rows (up to the next heading) are all hidden;
 // called after the unread-only toggle sets each row's hidden flag.
-export function syncDayHeadings(section, isRow) {
-  let heading = null;
+export function syncDayHeadings(section            , isRow                                )       {
+  let heading                     = null;
   let anyShown = false;
   const close = () => { if (heading) heading.hidden = !anyShown; };
-  for (const node of [...section.children]) {
+  for (const node of [...section.children]                 ) {
     if (String(node.className ?? "").split(" ").includes(DAY_HEADING_CLASS)) {
       close();
       heading = node;

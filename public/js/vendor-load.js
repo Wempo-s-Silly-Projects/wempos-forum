@@ -18,16 +18,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// Batch J: lazy loading for the vendored classic (UMD) scripts under
-// /js/vendor/. Each script is added once per page, same-origin, built with
-// createElement (so the CSP stays 'self'); the promise is kept, success or
-// failure, so a missing file is fetched once and never retried.
-const loads = new Map();
+import { pinVendorElement } from "./vendor-cdn.js";
 
-function appendScript(document, src) {
-  return new Promise((resolve, reject) => {
-    const script = document.createElement("script");
-    script.setAttribute("src", src);
+// Batch J: lazy loading for the vendored classic (UMD) scripts under
+// /js/vendor/. Each script is added once per page from its pinned,
+// SRI-checked jsDelivr copy (vendor-cdn.js), built with createElement; the
+// promise is kept, success or failure, so a missing file is fetched once and
+// never retried.
+const loads = new Map                       ();
+
+function appendScript(document          , src        )                {
+  return new Promise      ((resolve, reject) => {
+    const script = pinVendorElement(document.createElement("script"), "src", src);
     script.addEventListener("load", () => resolve(), { once: true });
     script.addEventListener("error", () => reject(new Error(src)), { once: true });
     document.head.append(script);
@@ -36,13 +38,14 @@ function appendScript(document, src) {
 
 // Loads every src in order (a later one may read a global an earlier one
 // set), then resolves with read(): the library global the caller wants.
-export function loadVendorScripts(document, sources, read) {
+export function loadVendorScripts   (document          , sources                   , read                            )             {
   const key = sources.join(" ");
-  if (!loads.has(key)) {
-    const chain = sources.reduce((previous, src) => previous.then(() => appendScript(document, src)), Promise.resolve());
+  let chain = loads.get(key);
+  if (!chain) {
+    chain = sources.reduce               ((previous, src) => previous.then(() => appendScript(document, src)), Promise.resolve());
     loads.set(key, chain);
   }
-  return loads.get(key).then(() => {
+  return chain.then(() => {
     const library = read();
     if (!library) throw new Error("vendor global missing: " + key); // i18n-ignore
     return library;

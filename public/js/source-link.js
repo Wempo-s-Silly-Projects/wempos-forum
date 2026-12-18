@@ -28,7 +28,7 @@
 
 export const DEFAULT_SOURCE_URL = "https://github.com/Wempo-s-Silly-Projects/wempos-forum";
 
-export function safeSourceUrl(raw, fallback = DEFAULT_SOURCE_URL) {
+export function safeSourceUrl(raw         , fallback         = DEFAULT_SOURCE_URL)         {
   if (typeof raw !== "string" || !raw.trim()) return fallback;
   try {
     const url = new URL(raw.trim());
@@ -39,12 +39,12 @@ export function safeSourceUrl(raw, fallback = DEFAULT_SOURCE_URL) {
   }
 }
 
-export function readSourceUrl(doc) {
+export function readSourceUrl(doc                             )         {
   const meta = doc?.querySelector?.('meta[name="source-url"]');
   return safeSourceUrl(meta?.getAttribute?.("content"));
 }
 
-export function paintSourceLink(doc) {
+export function paintSourceLink(doc                             )       {
   const link = doc?.querySelector?.("a[data-source-link]");
   if (!link) return;
   link.setAttribute("href", readSourceUrl(doc));

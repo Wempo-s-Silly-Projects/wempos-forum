@@ -19,10 +19,45 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 import { charsLeftLabel, counterBand } from "./composer-limits.js";
-import { attachSubmitShortcut } from "./submit-shortcut.js";
-import { createFormatHelp } from "./format-help.js";
+import { t } from "./i18n.js";
 
-export function createForm(document, name, fields, submitLabel) {
+                        
+             
+                
+                
+                     
+                                   
+ 
+
+                                                    
+                
+                                      
+                                 
+                                 
+                              
+                             
+                                 
+                               
+ 
+
+                                                     
+                                                                             
+ 
+
+                                                       
+                
+                                 
+                    
+                             
+                           
+                       
+ 
+
+                                                       
+                    
+ 
+
+export function createForm(document          , name        , fields                , submitLabel        )                  {
   const form = document.createElement("form");
   form.dataset.form = name;
   for (const field of fields) form.append(field);
@@ -34,10 +69,10 @@ export function createForm(document, name, fields, submitLabel) {
   return form;
 }
 
-export const createInput = (document, {
+export const createInput = (document          , {
   id, name = id, label, type = "text", autoComplete, required = false,
-  minLength, maxLength, accept, description, value,
-}) => {
+  minLength, maxLength, accept, description, value, inputMode, pattern,
+}              )                 => {
   const wrapper = document.createElement("div");
   wrapper.className = "form-field";
   const inputLabel = document.createElement("label");
@@ -52,6 +87,8 @@ export const createInput = (document, {
   if (minLength !== undefined) input.minLength = minLength;
   if (maxLength !== undefined) input.maxLength = maxLength;
   if (accept) input.accept = accept;
+  if (inputMode) input.inputMode = inputMode;
+  if (pattern) input.pattern = pattern;
   // Optional prefill (the ban-appeal username). A property assignment only —
   // prefilled values can never parse as markup.
   if (value !== undefined) input.value = value;
@@ -69,7 +106,7 @@ export const createInput = (document, {
 
 // A labeled fixed-choice <select> — same wrapper/label/help shape as
 // createInput so forms read uniformly (the ban dialog's duration picker).
-export const createSelect = (document, { id, name = id, label, options, required = false, description }) => {
+export const createSelect = (document          , { id, name = id, label, options, required = false, description }               )                 => {
   const wrapper = document.createElement("div");
   wrapper.className = "form-field";
   const inputLabel = document.createElement("label");
@@ -100,7 +137,13 @@ export const createSelect = (document, { id, name = id, label, options, required
 // Wave 30: the visible count updates per keystroke but is NOT a live region;
 // a visually hidden role=status announcer speaks only when the band changes
 // into "near" (last 10%) or "full", and goes quiet again below it.
-function createCharCounter(document, id, textarea, maxLength, value) {
+function createCharCounter(
+  document          ,
+  id        ,
+  textarea                     ,
+  maxLength        ,
+  value                    ,
+)                                    {
   const counterElement = document.createElement("div");
   counterElement.dataset.charCounter = id;
   const announcer = document.createElement("span");
@@ -108,7 +151,7 @@ function createCharCounter(document, id, textarea, maxLength, value) {
   announcer.dataset.charAnnouncer = id;
   announcer.setAttribute("role", "status");
   let band = counterBand(maxLength, value ?? "");
-  const paint = (text) => {
+  const paint = (text        ) => {
     counterElement.textContent = charsLeftLabel(maxLength, text);
     counterElement.className = band === "ok" ? "char-counter" : "char-counter char-counter-near";
   };
@@ -122,10 +165,10 @@ function createCharCounter(document, id, textarea, maxLength, value) {
   return [counterElement, announcer];
 }
 
-export function createTextarea(document, {
+export function createTextarea(document          , {
   id, name = id, label, rows = 3, maxLength, required = false, description, counter = false, value,
   submitShortcut = false, formatHelp = false,
-}) {
+}                 )                 {
   const wrapper = document.createElement("div");
   wrapper.className = "form-field";
   const textareaLabel = document.createElement("label");
@@ -163,7 +206,7 @@ export function createTextarea(document, {
 
 // A labeled checkbox — the label WRAPS the input so the whole row is the
 // click target (a11y for free), with an optional help line like createInput.
-export const createCheckbox = (document, { id, name = id, label, checked = false, description }) => {
+export const createCheckbox = (document          , { id, name = id, label, checked = false, description }                 )                 => {
   const wrapper = document.createElement("div");
   wrapper.className = "form-field form-field-checkbox";
   const labelElement = document.createElement("label");
@@ -186,10 +229,94 @@ export const createCheckbox = (document, { id, name = id, label, checked = false
   return wrapper;
 }
 
-export function addText(document, parent, tagName, text, className = "") {
+                                                               
+                                                                                              
+                            
+                                                                                                                                       
+export function addText(document          , parent            , tagName        , text               , className = "")              {
   const element = document.createElement(tagName);
   if (className) element.className = className;
   element.textContent = text;
   parent.append(element);
   return element;
+}
+
+// Ctrl+Enter / Cmd+Enter posts (wave 2026-11-21-19). The forum composers opt
+// in through createTextarea({ submitShortcut: true }); plain Enter keeps
+// making a newline. The shortcut goes through form.requestSubmit(), so the
+// browser's own required/maxlength checks and the app's single submit handler
+// (with its in-flight guard) run exactly as they do for the button. No
+// network of its own, nothing stored.
+
+// ARIA key tokens (spec syntax, never translated).
+export const SUBMIT_SHORTCUT_KEYS = "Control+Enter Meta+Enter"; // i18n-ignore
+
+// IME users confirm a candidate with Enter, so a composing keystroke is never
+// a send; Shift/Alt combos are left to the platform.
+export function isSubmitShortcut(event                                           )          {
+  if (!event || event.key !== "Enter" || event.isComposing) return false;
+  if (event.shiftKey || event.altKey) return false;
+  return Boolean(event.ctrlKey || event.metaKey);
+}
+
+// Wires the shortcut onto one textarea and returns the muted hint line for
+// the caller to place under it.
+export function attachSubmitShortcut(document          , textarea                     )              {
+  textarea.setAttribute("aria-keyshortcuts", SUBMIT_SHORTCUT_KEYS);
+  textarea.addEventListener("keydown", (event) => {
+    if (!isSubmitShortcut(event)) return;
+    const form = textarea.form ?? textarea.closest?.("form");
+    if (!form || typeof form.requestSubmit !== "function") return;
+    event.preventDefault();
+    if (form.dataset.submitting === "true") return;
+    form.requestSubmit();
+  });
+  const hint = document.createElement("small");
+  hint.className = "form-note composer-shortcut";
+  hint.textContent = t("composer.sendShortcut");
+  return hint;
+}
+
+// Formatting help (wave 2026-11-21-23 F2): a native <details> disclosure under
+// the forum composers listing exactly the markup the post renderer supports
+// (markdown.js). The syntax column is language-neutral marker shapes; only
+// the labels are translated. Static: no network, nothing stored, and it
+// starts closed so the composer stays compact. createElement/textContent only.
+
+// [syntax shown, label key] in the order a member is likeliest to need them.
+export const FORMAT_ROWS                                                        = [
+  ["**…**", "format.bold"],
+  ["*…*", "format.italic"],
+  ["~~…~~", "format.strike"],
+  ["`…`", "format.code"],
+  ["||…||", "format.spoiler"],
+  ["[…](https://…)", "format.link"],
+  ["@…", "format.mention"],
+  ["- …", "format.list"],
+  ["> …", "format.quote"],
+  ["# …", "format.heading"],
+  ["```", "format.codeBlock"],
+];
+
+export function createFormatHelp(document          )                     {
+  const details = document.createElement("details");
+  details.className = "format-help";
+  const summary = document.createElement("summary");
+  summary.textContent = t("format.summary");
+  const list = document.createElement("dl");
+  list.className = "format-help-list";
+  for (const [syntax, key] of FORMAT_ROWS) {
+    const term = document.createElement("dt");
+    const code = document.createElement("code");
+    code.textContent = syntax;
+    term.append(code);
+    const meaning = document.createElement("dd");
+    meaning.textContent = t(key);
+    list.append(term, meaning);
+  }
+  const note = document.createElement("p");
+  note.className = "form-note format-help-note";
+  note.textContent = t("format.note");
+  details.append(summary, list, note);
+  return details;
 }

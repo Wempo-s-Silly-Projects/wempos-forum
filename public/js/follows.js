@@ -23,20 +23,24 @@
 // list in account settings. The server's answer — never the click — sets the
 // button state. Names reach the DOM through textContent; profile links are
 // built with the URL API. Nothing is stored on the device.
-import { api } from "./api.js";
+import { api, fieldOf } from "./api.js";
 import { state } from "./state.js";
 import { t } from "./i18n.js";
 
 const LINK_BASE = "https://wempos-forum.invalid";
-export const followPath = (username) => "/api/users/" + encodeURIComponent(String(username)) + "/follow";
-const profilePath = (username) => new URL("/users/" + encodeURIComponent(String(username)), LINK_BASE).pathname;
 
-export function setFollowState(button, following) {
+                                        
+                                                          
+                                                                 
+export const followPath = (username         )         => "/api/users/" + encodeURIComponent(String(username)) + "/follow";
+const profilePath = (username         )         => new URL("/users/" + encodeURIComponent(String(username)), LINK_BASE).pathname;
+
+export function setFollowState(button             , following         )       {
   button.setAttribute("aria-pressed", following ? "true" : "false");
   button.textContent = following ? t("follow.following") : t("follow.follow");
 }
 
-export function createFollowButton(document, { username, following }) {
+export function createFollowButton(document          , { username, following }                                            )                    {
   const button = document.createElement("button");
   button.className = "button button-quiet follow-toggle";
   button.type = "button";
@@ -48,18 +52,18 @@ export function createFollowButton(document, { username, following }) {
 
 // Reads the caller's own state for the profile button; a failed read removes
 // the button rather than guessing.
-export async function loadFollowState(button) {
+export async function loadFollowState(button                   )                {
   button.disabled = true;
   try {
     const data = await api(followPath(button.dataset.username));
-    setFollowState(button, Boolean(data?.following));
+    setFollowState(button, Boolean(fieldOf(data, "following")));
     button.disabled = false;
   } catch {
     button.remove();
   }
 }
 
-export function createFollowingList(document, rows) {
+export function createFollowingList(document          , rows                      )                 {
   const list = document.createElement("div");
   list.className = "following-list";
   if (!rows.length) {
@@ -90,7 +94,7 @@ export function createFollowingList(document, rows) {
 }
 
 // The account-settings panel: the member's own follows, each with Unfollow.
-export async function renderFollowingSettings(account, session) {
+export async function renderFollowingSettings(account         , session                                  )                {
   const panel = document.createElement("section");
   panel.className = "panel following-panel";
   const heading = document.createElement("h2");
@@ -100,7 +104,7 @@ export async function renderFollowingSettings(account, session) {
   description.textContent = t("follow.description");
   panel.append(heading, description);
   account.append(panel);
-  let data;
+  let data         ;
   try {
     data = await api("/api/me/following");
   } catch {
@@ -112,27 +116,29 @@ export async function renderFollowingSettings(account, session) {
   }
   // The fetch races renders; a stale answer must not paint into a new account.
   if (!session?.user || state.currentUser?.id !== session.user.id) return;
-  panel.append(createFollowingList(document, Array.isArray(data?.following) ? data.following : []));
+  const following = fieldOf(data, "following");
+  panel.append(createFollowingList(document, Array.isArray(following) ? following : []));
 }
 
-export function createFollowActions({ setMessage }) {
+export function createFollowActions({ setMessage }                                           )                               {
   return {
-    "toggle-follow": async (button) => {
+    "toggle-follow": async (button                   ) => {
       const username = button.dataset.username;
       const following = button.getAttribute("aria-pressed") === "true";
       button.disabled = true;
       try {
         const data = await api(followPath(username), { method: following ? "DELETE" : "POST" });
-        setFollowState(button, Boolean(data?.following));
-        setMessage(data?.following ? t("follow.followed", { username }) : t("follow.unfollowed", { username }));
+        const nowFollowing = fieldOf(data, "following");
+        setFollowState(button, Boolean(nowFollowing));
+        setMessage(nowFollowing ? t("follow.followed", { username }) : t("follow.unfollowed", { username }));
       } finally {
         button.disabled = false;
       }
     },
-    "unfollow-user": async (button) => {
+    "unfollow-user": async (button                   ) => {
       const username = button.dataset.username;
       await api(followPath(username), { method: "DELETE" });
-      await state.renderRoute(state.activeRoute);
+      await state.renderRoute?.(state.activeRoute);
       setMessage(t("follow.unfollowed", { username }));
     },
   };

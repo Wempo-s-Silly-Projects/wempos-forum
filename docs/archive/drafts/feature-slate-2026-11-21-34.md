@@ -2,7 +2,7 @@
 
 ## F1 — Suggestions sort by vote score (bug, found in wave 33)
 
-- Cause: `handlePostFeedRoute` (api/posts-feed.mjs) passed `byActivity: true`
+- Cause: `handlePostFeedRoute` (api/posts-feed.ts) passed `byActivity: true`
   for every non-`sort=new` feed, `board=suggestions` included. The activity
   branch runs first in `listRootPosts`, so the vote-score branch was
   unreachable: Suggestions ordered by bump time, and the parsed score cursor

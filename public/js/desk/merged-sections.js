@@ -34,6 +34,56 @@ import { createAttachmentQueue, createAvatarQueue, createGifQueue } from "./medi
 import { createProfileReportQueue, createReportQueue } from "./reports.js";
 import { createSiteHealthPanel } from "./site-health.js";
 import { createVisitsPanel, visitsUrl } from "./visits.js";
+                                                
+                                              
+
+                                                            
+                                                      
+                                               
+                                
+                                                              
+
+                                      
+          
+                   
+ 
+
+                      
+                   
+              
+                
+                   
+                  
+ 
+
+                     
+              
+                
+                   
+                  
+                                                             
+ 
+
+                              
+                           
+                                             
+ 
+
+                              
+                 
+                    
+ 
+
+                                 
+                     
+                     
+ 
+
+// The desk payloads are server-shaped lists: this module only regroups them
+// (no new validation here, the queue builders read them as before).
+const asItems =    (value         )               => value                ;
+
+const fieldAt = (payload         , field        )          => Reflect.get(Object(payload), field);
 
 // Old desk slugs → their merged home (client-side redirect, history replaced).
 export const LEGACY_DESK_PATHS = Object.freeze({
@@ -44,51 +94,60 @@ export const LEGACY_DESK_PATHS = Object.freeze({
   "images": "/admin/media",
   "avatars": "/admin/media",
   "gifs": "/admin/media",
+  "modules": "/admin/settings",
 });
 
-export const deskRedirectPath = (section) =>
-  (Object.hasOwn(LEGACY_DESK_PATHS, section) ? LEGACY_DESK_PATHS[section] : null);
+const LEGACY_PATHS                                   = LEGACY_DESK_PATHS;
 
-export const REPORT_VIEWS = Object.freeze([
+export const deskRedirectPath = (section        )                =>
+  (Object.hasOwn(LEGACY_PATHS, section) ? LEGACY_PATHS[section] ?? null : null);
+
+export const REPORT_VIEWS                                                        = Object.freeze([
   { view: "all", labelKey: "desk.reports.all" },
   { view: "posts", labelKey: "admin.section.reports" },
   { view: "profiles", labelKey: "admin.section.profileReports" },
   { view: "dms", labelKey: "admin.section.dmReports" },
 ]);
 
-export const CHAT_VIEWS = Object.freeze([
+export const CHAT_VIEWS                                                         = Object.freeze([
   { view: "lobby", labelKey: "chat.tabLobby" },
   { view: "dms", labelKey: "chat.tabDms" },
 ]);
 
-const REPORT_PARTS = Object.freeze([
+const REPORT_PARTS                        = Object.freeze([
   { view: "posts", url: "/api/admin/reports", field: "reports", labelKey: "admin.section.reports", ledeKey: "admin.lede.reports" },
   { view: "profiles", url: "/api/admin/profile-reports", field: "profileReports", labelKey: "admin.section.profileReports", ledeKey: "admin.lede.profileReports" },
   { view: "dms", url: "/api/admin/dm-reports", field: "dmReports", labelKey: "admin.section.dmReports", ledeKey: "admin.lede.dmReports" },
 ]);
 
+                                                                                           
+
 const REPORT_BUILDERS = Object.freeze({
-  posts: (items, document, user) => createReportQueue(items, document, user),
-  profiles: (items, document) => createProfileReportQueue(items, document),
-  dms: (items, document) => createDmReportQueue(items, document),
+  posts: (items                                       , document          , user                           ) =>
+    createReportQueue(items, document, user),
+  profiles: (items                                              , document          ) => createProfileReportQueue(items, document),
+  dms: (items                                         , document          ) => createDmReportQueue(items, document),
 });
 
-const CHAT_PARTS = Object.freeze({
+                                                                                       
+
+const CHAT_PARTS                                                                                  = Object.freeze({
   lobby: { url: "/api/admin/chat", ledeKey: "admin.lede.chatLog", build: createChatLog },
   dms: { url: "/api/admin/dms", ledeKey: "admin.lede.dmLog", build: createDmLog },
 });
 
-const MEDIA_PARTS = Object.freeze([
-  { url: "/api/admin/attachments", field: "attachments", labelKey: "admin.section.images", ledeKey: "admin.lede.images", build: createAttachmentQueue },
-  { url: "/api/admin/avatars", field: "avatars", labelKey: "admin.section.avatars", ledeKey: "admin.lede.avatars", build: createAvatarQueue },
-  { url: "/api/admin/gifs", field: "gifs", labelKey: "admin.section.gifs", ledeKey: "admin.lede.gifs", build: createGifQueue },
+const MEDIA_PARTS                       = Object.freeze([
+  { url: "/api/admin/attachments", field: "attachments", labelKey: "admin.section.images", ledeKey: "admin.lede.images", build: (items         , document          ) => createAttachmentQueue(asItems(items), document) },
+  { url: "/api/admin/avatars", field: "avatars", labelKey: "admin.section.avatars", ledeKey: "admin.lede.avatars", build: (items         , document          ) => createAvatarQueue(asItems(items), document) },
+  { url: "/api/admin/gifs", field: "gifs", labelKey: "admin.section.gifs", ledeKey: "admin.lede.gifs", build: (items         , document          ) => createGifQueue(asItems(items), document) },
 ]);
 
 // An unknown or missing ?view= opens the first (default) view.
-const pickView = (views, requested) => (views.some((v) => v.view === requested) ? requested : views[0].view);
+const pickView =                   (views                                          , requested         )    =>
+  views.find((v) => v.view === requested)?.view ?? views[0].view;
 
 // The view switch: one link per view; the first view's link is the bare path.
-function createViewSwitch(document, basePath, views, active) {
+function createViewSwitch(document          , basePath        , views                             , active        )              {
   const nav = document.createElement("nav");
   nav.className = "desk-switch visits-window";
   nav.setAttribute("aria-label", t("desk.switch.label"));
@@ -106,7 +165,7 @@ function createViewSwitch(document, basePath, views, active) {
 }
 
 // One part of a merged page: its own heading, a one-line lede, then the body.
-function createDeskPart(document, labelKey, ledeKey, body) {
+function createDeskPart(document          , labelKey        , ledeKey        , body      )              {
   const part = document.createElement("section");
   part.className = "desk-part";
   addText(document, part, "h2", t(labelKey));
@@ -115,50 +174,51 @@ function createDeskPart(document, labelKey, ledeKey, body) {
   return part;
 }
 
-export async function loadReports(view, fetcher) {
+export async function loadReports(view         , fetcher             )                       {
   const active = pickView(REPORT_VIEWS, view);
   const parts = REPORT_PARTS.filter((part) => active === "all" || part.view === active);
   const payloads = await Promise.all(parts.map((part) => fetcher(part.url)));
-  return { view: active, parts: parts.map((part, index) => ({ ...part, items: payloads[index][part.field] })) };
+  return { view: active, parts: parts.map((part, index) => ({ ...part, items: fieldAt(payloads[index], part.field) })) };
 }
 
-export function buildReports(data, document, user) {
+export function buildReports(data             , document          , user           )                {
   return [
     createViewSwitch(document, "/admin/reports", REPORT_VIEWS, data.view),
     ...data.parts.map((part) =>
-      createDeskPart(document, part.labelKey, part.ledeKey, REPORT_BUILDERS[part.view](part.items, document, user))),
+      createDeskPart(document, part.labelKey, part.ledeKey, REPORT_BUILDERS[part.view](asItems       (part.items), document, user ?? null))),
   ];
 }
 
-export async function loadChatLog(view, fetcher) {
+export async function loadChatLog(view         , fetcher             )                       {
   const active = pickView(CHAT_VIEWS, view);
   const data = await fetcher(CHAT_PARTS[active].url);
-  return { view: active, messages: data.messages };
+  return { view: active, messages: fieldAt(data, "messages") };
 }
 
-export function buildChatLog(data, document) {
+export function buildChatLog(data             , document          )                {
   const part = CHAT_PARTS[data.view];
   const lede = document.createElement("p");
   lede.className = "muted";
   lede.textContent = t(part.ledeKey);
-  return [createViewSwitch(document, "/admin/chat-log", CHAT_VIEWS, data.view), lede, part.build(data.messages, document)];
+  return [createViewSwitch(document, "/admin/chat-log", CHAT_VIEWS, data.view), lede, part.build(asItems(data.messages), document)];
 }
 
-export async function loadMedia(fetcher) {
+export async function loadMedia(fetcher             )                                              {
   const payloads = await Promise.all(MEDIA_PARTS.map((part) => fetcher(part.url)));
-  return MEDIA_PARTS.map((part, index) => ({ ...part, items: payloads[index][part.field] }));
+  return MEDIA_PARTS.map((part, index) => ({ ...part, items: fieldAt(payloads[index], part.field) }));
 }
 
-export function buildMedia(parts, document) {
+export function buildMedia(parts                                             , document          )                {
   return parts.map((part) => createDeskPart(document, part.labelKey, part.ledeKey, part.build(part.items, document)));
 }
 
-export async function loadSiteHealth(fetcher) {
+export async function loadSiteHealth(fetcher             )                          {
   const [health, visits] = await Promise.all([fetcher("/api/admin/site-health"), fetcher(visitsUrl(7))]);
-  return { health, visits };
+  // Server-shaped payloads, read by the panels as before.
+  return { health: health              , visits: visits               };
 }
 
-export function buildSiteHealth(data, document) {
+export function buildSiteHealth(data                , document          )                {
   return [
     createSiteHealthPanel(data.health, document),
     createDeskPart(document, "admin.section.visits", "admin.lede.visits", createVisitsPanel(data.visits, document)),

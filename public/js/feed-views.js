@@ -19,6 +19,9 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 import { t } from "./i18n.js";
+import { siteModuleOptedIn } from "./site-modules.js";
+import { siteSetting } from "./site-settings.js";
+import { TOP_MENU_MODULE, homepageView, topMenuItems } from "./top-menu.js";
 
 // Feed views (wave 2026-11-21-33): the home and category feeds offer two
 // views as anchor chips — Active (the default bump order) and Newest (threads
@@ -26,35 +29,71 @@ import { t } from "./i18n.js";
 // chips are shareable and the back button works. The Unanswered chip was
 // removed on the owner's call (Nov 21); the server's `unanswered=1` filter
 // remains but nothing in the UI links to it.
-const VIEW_QUERY = Object.freeze({ new: "sort=new" });
+const VIEW_QUERY                                   = Object.freeze({ new: "sort=new" });
 
 // The /api/posts query fragment for a view; "" for the default view.
-export function feedViewQuery(view) {
-  return Object.hasOwn(VIEW_QUERY, view) ? VIEW_QUERY[view] : "";
+export function feedViewQuery(view                           )         {
+  return typeof view === "string" && Object.hasOwn(VIEW_QUERY, view) ? VIEW_QUERY[view] ?? "" : "";
 }
 
-// basePath is "/" or "/c/<slug>"; activeView is undefined or "new".
-export function createFeedViews(document, basePath, activeView) {
+// Top menu (Discourse-parity G5): null while the module is off (the chips
+// stay Active + Newest); else { items, home } from top_menu and
+// default_homepage. Category feeds only take the two feed views and always
+// open on Active, like Discourse's category pages.
+                                                           
+
+export function topMenuFor(doc                      , signedIn         , isHome         )                  {
+  if (!siteModuleOptedIn(TOP_MENU_MODULE, doc)) return null;
+  const raw = siteSetting("top_menu", doc);
+  const items = topMenuItems(raw, signedIn).filter((item) => isHome || item === "latest" || item === "new");
+  return { items, home: isHome ? homepageView(raw, siteSetting("default_homepage", doc)) : "latest" };
+}
+
+// The view a feed opens on: the one in the URL, else the menu's home page.
+// "latest" means the default order, so it maps to undefined.
+export function effectiveFeedView(view                           , menu                             )                     {
+  const chosen = view || (menu?.home === "new" ? "new" : undefined);
+  return chosen === "latest" ? undefined : chosen;
+}
+
+function chipLabel(item        )         {
+  if (item === "new") return t("feed.viewNewest");
+  if (item === "bookmarks") return t("nav.savedPosts");
+  if (item === "posted") return t("feed.myPosts");
+  return t("feed.viewActive");
+}
+
+function chipHref(item        , basePath        , home                    )         {
+  if (item === "bookmarks") return "/bookmarks";
+  if (item === "posted") return "/mine";
+  if (item === "new") return basePath + "?view=new";
+  return home === "new" ? basePath + "?view=latest" : basePath;
+}
+
+// basePath is "/" or "/c/<slug>"; activeView is undefined, "latest" or "new";
+// menu is topMenuFor's answer (null keeps the classic Active + Newest pair).
+export function createFeedViews(
+  document          , basePath        , activeView                           , menu                  = null,
+)              {
   const nav = document.createElement("nav");
   nav.className = "feed-views";
   nav.setAttribute("aria-label", t("feed.viewLabel"));
-  const spec = [
-    [undefined, t("feed.viewActive")],
-    ["new", t("feed.viewNewest")],
-  ];
-  for (const [view, label] of spec) {
+  const items = menu?.items ?? ["latest", "new"];
+  const current = effectiveFeedView(activeView, menu) ?? "latest";
+  for (const item of items) {
     const chip = document.createElement("a");
     chip.className = "feed-view";
-    chip.textContent = label;
-    chip.href = view ? basePath + "?view=" + view : basePath;
+    chip.textContent = chipLabel(item);
+    chip.href = chipHref(item, basePath, menu?.home);
     chip.setAttribute("data-app-link", "");
-    if (view === activeView) chip.setAttribute("aria-current", "page");
+    if (item === current) chip.setAttribute("aria-current", "page");
     nav.append(chip);
   }
   return nav;
 }
 
 // The empty-state line for a view; undefined keeps the caller's default.
-export function feedViewEmptyText() {
+export function feedViewEmptyText(view          )            {
+  void view; // every view keeps the caller's copy for now
   return undefined;
 }

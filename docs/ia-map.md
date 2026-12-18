@@ -22,7 +22,7 @@ Legend:
 | Brand / home link | `index.html:88` | G M | 0 | |
 | Site search (+ submit) | `index.html:93-96` | G M | 0 | |
 | Theme toggle | `index.html:103` | G M | 0 | |
-| Browse menu (v5.58): Suggestions, Deleted posts, Leaderboard, Rules, This week, Tags | `routes/account-nav.js` from `nav-items.js` | G M | 1 | v5.58: the four section links folded into one menu; This week added (was ORPHAN-ish). Trim list: Archive renamed Deleted posts (#20); Tags (`/tags`) added |
+| Browse menu (v5.58): Suggestions, Leaderboard, Rules, Tags | `routes/account-nav.js` from `nav-items.js` | G M | 1 | v5.58: the four section links folded into one menu; This week added (was ORPHAN-ish), then removed 2026-12-15. Trim list: Archive renamed Deleted posts (#20); Tags (`/tags`) added; Deleted posts removed 2026-12-15 |
 | Sign in | `account-nav.js` | G | 0 | v5.58: header and phone bar drawn from the same list (`nav-items.js`) |
 | Language picker | `account-nav.js:162,248` | G M | 0 (header) / 1 (phone More) | v5.60: the same picker also sits last in the phone bar's More menu (phones had none) |
 | Account menu (v5.58): Profile, Moderation desk (S), Keyboard shortcuts, Sign out | `account-nav.js` | M | 1 | v5.58: Profile, desk and Sign out moved in; the shortcuts sheet gained an entry here |
@@ -44,17 +44,15 @@ Legend:
 | Newcomer cards | `feed.js:106` | M (new) | 0 | |
 | Feed tabs (Recent activity, boards) | `feed.js` `renderFeedTabs` | M | 0 | Trim list #16: the My posts tab is gone (header, phone bar and `/mine` remain) |
 | Composer (category select, attach, gallery, poll) | `feed.js:117`, `routes/composer.js:122-162` | M | 0 | Poll and gallery open dialogs (depth 1) |
-| "This week" card: link to `/week`, today's QOTD, newest members | `feed.js` `renderHomeWeekCard`, `week.js:82` | G M | 0 | Trim list #11: was three boxes (QOTD, highlights, newest members) |
 | Showcase gallery | `feed.js:509` | G M | 0 | |
 | Feed views (Active / Newest …) | `feed-views.js:37` | G M | 0 | |
-| Search filters + saved searches + recent searches | `feed.js:130-134` | G M | 0 (search only) | |
+| Search filters + recent searches | `feed.js:130-134` | G M | 0 (search only) | |
 | Post cards (see §4 card actions) | `render.js:198` | G M | 0 | Every card carries the full action row |
 | Load older posts | `feed.js:144` | G M | 0 | |
 | **Account settings** (one `<details>` at the bottom of home) | `feed.js:151-263` | M | 1 + scroll | v5.56: moved to the hub `/?settings` (header Settings link); home keeps one link here. The panels below sit in four groups: Appearance & reading, Notifications, People & privacy, Account & data |
 | ↳ Settings filter + section jump links | `feed.js:262` | M | 1 | |
 | ↳ Appearance: corners, text size, line spacing, underline links, easy reading, contrast, strong-language filter, reset | `feed.js` `renderAccountSettings` | M | 1 | Trim list #10: Reading comfort merged in; the reset covers every display choice (not the strong-language filter) |
-| ↳ Quiet hours + tab-title unread count | `feed.js` `renderAccountSettings` | M | 1 | Trim list #8: the tab count moved here from Appearance |
-| ↳ Notification preferences | `feed.js:207` | M | 1 | |
+| ↳ Notification preferences + tab-title unread count | `feed.js` `renderAccountSettings` | M | 1 | Trim list #8: the tab count moved here from Appearance; quiet hours removed 2026-12-15 |
 | ↳ Change password | `feed.js:209` | M | 1 | |
 | ↳ Two-factor + backup codes | `feed.js:230`, `routes/twofa.js:39` | M | 1 | |
 | ↳ Sessions (sign out others) | `feed.js:233`, `account-security.js:71` | M | 1 | |
@@ -69,14 +67,13 @@ Legend:
 
 | Page | Controls | Where | Who | Notes |
 |---|---|---|---|---|
-| Profile `/users/<name>` | Chat, Block, Follow, Report profile, private note, pinned thread, status form, avatar/banner/CSS editor, wall (post, pin), recent threads | `routes/profile.js:117-290`, `profile-editor.js`, `wall.js` | G M A | Own-profile editing panels stack under the header (many panels, depth 0) |
+| Profile `/users/<name>` | Chat, Block, Follow, Report profile, pinned thread, status form, avatar/banner/CSS editor, wall (post, pin), recent threads | `routes/profile.js:117-290`, `profile-editor.js`, `wall.js` | G M A | Own-profile editing panels stack under the header (many panels, depth 0) |
 | Notifications `/notifications` | Mark all read, open notification, open thread | `notifications.js:185-239` | M | |
-| Saved `/bookmarks` | One filter row (All saved, folders, New folder, boards), remove folder, load more | `routes/feed.js` `createSavedFilterRow`, `bookmark-folders.js`, `saved-boards.js` | M | Trim list #5: folders and boards share one row |
+| Saved `/bookmarks` | One filter row (All saved, folders, New folder), remove folder, load more | `routes/feed.js` `createSavedFilterRow`, `bookmark-folders.js` | M | Saved boards removed 2026-12-15 |
 | Tag index `/tags` | One chip per tag | `routes/pages.js` `renderTagsRoute`, `tags.js` `createTagIndex` | G M | In Browse (trim list gap 1) |
 | Tag `/tag/<slug>` | Thread rows, load more | `routes/pages.js:89`, `tags.js:126-160` | G M | Reached from tag chips and the `/tags` index |
-| Week `/week` | Week summary, staff pick | `routes/pages.js:78`, `week.js` | G M | ORPHAN-ish: only the home highlights link |
-| Deleted posts (`/archive`), Leaderboard, Rules | load more archive | `routes/pages.js:37-155` | G M | Trim list #20: the archive is titled Deleted posts |
-| Moderation desk `/admin/*` | Sections (reports, appeals, automod, media, chat log, members, staff tools, tags, staff picks, rules, CSS) | `routes/admin.js`, `desk/*.js` | S | |
+| Leaderboard, Rules | — | `routes/pages.js` | G M | The Deleted posts page (`/archive`) was removed 2026-12-15 |
+| Moderation desk `/admin/*` | Sections (reports, appeals, automod, media, chat log, members, staff tools, tags, rules, CSS) | `routes/admin.js`, `desk/*.js` | S | |
 
 ## 4. Thread page `/posts/<id>` (v5.54 inventory)
 
@@ -88,7 +85,7 @@ Rendered top to bottom by `routes/post.js:66-183`; the root card by
 | 1 | "Conversation" heading | `post.js:69` | G M | 0 | |
 | 2 | Author, badges, time, (edited) | `render.js:209-271` | G M | 0 | |
 | 3 | Edit history toggle (diff) | `render.js:274-278` | G M | 1 | already collapsed |
-| 4 | Pinned / suggestion / QOTD chips | `render.js:281-302` | G M | 0 | |
+| 4 | Pinned / suggestion chips | `render.js:281-302` | G M | 0 | |
 | 5 | Body, attachments (lightbox) | `render.js:305-322`, `:81` | G M | 0 | |
 | 6 | Poll (vote, unvote, close, deadline) | `polls.js:88,164` | G M S | 0 | |
 | 7 | Like / Dislike | `render.js:328-347` | G(disabled) M | 0 | |
@@ -103,7 +100,7 @@ Rendered top to bottom by `routes/post.js:66-183`; the root card by
 | 16 | Edit / Delete | `render.js:419-447` | A | 0 | |
 | 17 | Subscribe | `render.js:454-468` | M | 0 | |
 | 18 | Mute thread | `render.js:472-482` | M | 0 | |
-| 19 | Pin, Lock, Staff pick, Resolve/Decline/Reopen | `render.js:530-575` | S | 0 | |
+| 19 | Pin, Lock, Resolve/Decline/Reopen | `render.js:530-575` | S | 0 | |
 | 20 | Save as text | `post.js:72-73` | G M | 0 | |
 | 21 | Slow-mode note | `post.js:76` | G M | 0 | |
 | 22 | Slow-mode form | `post.js:79-81` | S | 0 | full form always open |
@@ -141,7 +138,7 @@ form and the tag editor as separate blocks.
   - Sharing: Copy link, Open post link
   - This post: Edit, Delete, Report, Edit tags (a collapsed disclosure holding
     the tag editor)
-  - **Staff** (nested disclosure, staff only): Pin, Lock, Staff pick,
+  - **Staff** (nested disclosure, staff only): Pin, Lock,
     Resolve/Decline/Reopen, slow-mode form
 - Collapsed by default: More, Staff, Edit tags, edit history (already),
   outline (already; its existing remembered key is reused, no new key).
@@ -153,7 +150,7 @@ Trim list (after v5.97): rows 28, 30, 31, 32 and 35 of §4 are now one
 toolbar above the replies: a **Jump to** control (latest reply, my reply,
 the author's next reply, the first post, then the outline on 8+ replies),
 **Fold all** and the reply filter. The glance strip keeps only "N people
-talking" and the top-reply jump. "Save as text" is "Download as text".
+talking" and the top-reply jump.
 
 1. Copy link (card) and the Share menu's Copy link: two controls with the same
    accessible name on a thread page (`render.js:396`, `share.js:156`).
@@ -169,13 +166,13 @@ talking" and the top-reply jump. "Save as text" is "Download as text".
 7. My posts: feed tab and mobile bar only; not in the desktop header.
    (v5.56: now also a header link.)
 8. Follow (profile), Subscribe (thread) and Saved boards are three "keep up
-   with" models with three different entry points.
+   with" models with three different entry points. (2026-12-15: saved boards removed.)
 
 ## 6. Orphans found
 
 1. Account settings: no nav entry; a collapsed `<details>` under the home feed
    (`feed.js:151`). (v5.56: fixed by the header Settings link and the hub.)
-2. `/week`: only the home highlights link (`week.js:82`). (v5.58: in Browse.)
+2. `/week`: removed 2026-12-15 (it was only the home highlights link, then in Browse).
 3. Keyboard shortcuts sheet: only on threads that have replies (`post.js:121`).
    (v5.58: also in the Account menu.)
 4. Tag pages: only reachable from tag chips (no tag index for members).

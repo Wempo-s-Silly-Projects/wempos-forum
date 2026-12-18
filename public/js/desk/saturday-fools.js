@@ -31,9 +31,14 @@ export const FOOLS_SAVE_FORM = "saturday-fools-save";
 export const FOOLS_FIELD = "forcedOff";
 const FOOLS_PATH = "/api/admin/saturday-fools";
 
-export const isOwner = (user) => Boolean(user && user.role === "owner");
+export const isOwner = (user                                                )          => Boolean(user && user.role === "owner");
 
-export function createFoolsSwitch(document, load = () => api(FOOLS_PATH)) {
+/** GET /api/admin/saturday-fools. */
+                             
+                               
+ 
+
+export function createFoolsSwitch(document          , load                                               = () => api            (FOOLS_PATH))              {
   const section = document.createElement("section");
   section.className = "panel fools-owner-switch";
   const heading = document.createElement("h2");
@@ -51,6 +56,6 @@ export function createFoolsSwitch(document, load = () => api(FOOLS_PATH)) {
 }
 
 // FormData carries the checkbox only when it is checked.
-export async function submitFoolsSave(values) {
+export async function submitFoolsSave(values                                          )                   {
   return api(FOOLS_PATH, { method: "POST", body: { forcedOff: values?.get?.(FOOLS_FIELD) != null } });
 }

@@ -1,0 +1,103 @@
+# Git hooks for Wempo's Forum, installed by `pnpm install` (lefthook).
+# Adapted from Discourse's lefthook.yml (https://github.com/discourse/discourse,
+# GPL-2.0-or-later). Discourse's Ruby, prettier, TypeScript and YAML linters
+# have no forum counterpart; ESLint, stylelint, the i18n test and the licence
+# check stand in for them.
+#
+# Groups: pre-commit and fix-staged act on staged files; lint-files and
+# fix-files on the working tree (pass --file, or every tracked + untracked
+# file); lints and fix-all on the whole repo.
+#   pnpm exec lefthook run lints
+#   pnpm exec lefthook run fix-staged
+
+output:
+  - summary
+  - empty_summary
+  - failure
+  - execution
+  - execution_out
+  - execution_info
+  - skips
+
+glob_matcher: doublestar
+
+pre-commit:
+  parallel: true
+  skip:
+    - merge
+    - rebase
+  commands:
+    eslint:
+      glob: &eslint_glob "**/*.{js,mjs,cjs,ts,mts}"
+      run: pnpm eslint --max-warnings 0 --no-warn-ignored {staged_files}
+    stylelint:
+      glob: &stylelint_glob
+        - "public/**/*.css"
+        - "plugins/*/assets/**/*.css"
+        - "themes/**/*.css"
+      run: pnpm stylelint --allow-empty-input {staged_files}
+      # Off until styles.css's existing cascade-order findings are settled
+      # (pnpm lint:css lists them); turn back on with that cleanup.
+      skip: true
+    i18n:
+      glob: &i18n_glob
+        - "public/locales/*.json"
+        - "public/js/**/*.js"
+      run: node --test tests/i18n.test.ts
+    licenses:
+      glob: &licenses_glob
+        - "package.json"
+        - "pnpm-lock.yaml"
+      run: pnpm lint:licenses
+
+fix-staged:
+  parallel: false
+  commands:
+    eslint:
+      glob: *eslint_glob
+      run: pnpm eslint --fix --no-warn-ignored {staged_files}
+    stylelint:
+      glob: *stylelint_glob
+      run: pnpm stylelint --fix --allow-empty-input {staged_files}
+
+lint-files:
+  parallel: true
+  commands:
+    eslint:
+      files: &working_tree_files git ls-files --cached --others --exclude-standard
+      glob: *eslint_glob
+      run: pnpm eslint --max-warnings 0 --no-warn-ignored {files}
+    stylelint:
+      files: *working_tree_files
+      glob: *stylelint_glob
+      run: pnpm stylelint --allow-empty-input {files}
+
+fix-files:
+  parallel: false
+  commands:
+    eslint:
+      files: *working_tree_files
+      glob: *eslint_glob
+      run: pnpm eslint --fix --no-warn-ignored {files}
+    stylelint:
+      files: *working_tree_files
+      glob: *stylelint_glob
+      run: pnpm stylelint --fix --allow-empty-input {files}
+
+fix-all:
+  parallel: false
+  commands:
+    lint-fix:
+      run: pnpm lint:fix
+
+lints:
+  parallel: true
+  commands:
+    eslint:
+      run: pnpm lint:js
+    stylelint:
+      run: pnpm lint:css
+    licenses:
+      run: pnpm lint:licenses
+    i18n:
+      run: node --test tests/i18n.test.ts

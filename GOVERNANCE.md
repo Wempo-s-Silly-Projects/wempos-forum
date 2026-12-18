@@ -1,6 +1,6 @@
 # Governance
 
-Wempo's Forum is a small hobby project with **onlu one maintainer**. This page
+Wempo's Forum is a small hobby project with **only one maintainer**. This page
 says how decisions get made, who does what, and what happens if that one
 person disappears. It describes how things really are today, gaps included.
 

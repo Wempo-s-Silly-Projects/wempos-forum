@@ -25,8 +25,10 @@
    ez-me's fork (https://github.com/ez-me/twemoji-fork), licensed CC-BY 4.0
    (https://creativecommons.org/licenses/by/4.0/). Belgian, German and Dutch region
    flags by Lauren Herda (https://github.com/lrenhrda/twemoji-constituent-flags), ISC.
+   Brazilian state flags by Vincent Caetano
+   (https://github.com/vincent-caetano/tweemoji-brazil-state-flags), CC-BY 4.0.
    Emoji Twemoji doesn't have yet are drawn by the forum in Twemoji style, some
-   adapted from Twemoji art (scripts/emoji/twemoji-extra.mjs, same licence).
+   adapted from Twemoji art (scripts/emoji/twemoji-extra.ts, same licence).
    Compiled to COLRv0 by `pnpm twemoji:build`. */
 /* Shows the footer's Twemoji credit, which stays hidden for the other sets. */
 [data-emoji-credit][hidden] { display: inline; }
@@ -103,7 +105,7 @@
   unicode-range: U+23CF,U+23E9-23EF,U+23F8-23FA,U+25FB-25FE,U+2611,U+2622-2623,U+2626,U+262A,U+262E-262F,U+2638,U+2640,U+2642,U+2648-2653,U+267B,U+267E-267F,U+2695,U+269B-269C,U+26A0,U+26A7,U+26AA-26AB,U+26CE,U+26D4,U+2705,U+2714,U+2716,U+271D,U+2721,U+2733-2734,U+2747,U+274C,U+274E,U+2753-2755,U+2757,U+2795-2797,U+27A1,U+27B0,U+27BF,U+2934-2935,U+2B05-2B07,U+2B1B-2B1C,U+2B55,U+FE0F,U+1F170-1F171,U+1F17E-1F17F,U+1F18E,U+1F191-1F19A,U+1F201-1F202,U+1F21A,U+1F22F,U+1F232-1F23A,U+1F250-1F251,U+1F3A6,U+1F3E7,U+1F4A0,U+1F4B1-1F4B2,U+1F4DB,U+1F4F3-1F4F6,U+1F500-1F506,U+1F518-1F524,U+1F52F-1F53D,U+1F549,U+1F54E,U+1F6AB,U+1F6AD-1F6B1,U+1F6B3,U+1F6B7-1F6BC,U+1F6BE,U+1F6C2-1F6C5,U+1F6D0,U+1F6DC,U+1F7E0-1F7EB,U+1F7F0,U+1FAAF,U+1FADF;
 }
 
-/* Flags: 371 emoji */
+/* Flags: 398 emoji */
 @font-face {
   font-family: "Forum Emoji";
   src: url("/fonts/twemoji/flags.woff2") format("woff2");

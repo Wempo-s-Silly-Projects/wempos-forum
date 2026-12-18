@@ -24,24 +24,49 @@
 // api() wrapper. Images render lazily from the members-only
 // /api/dm/images/:id route; a message whose whole body is `[img:<uuid>]` is
 // an image (only the upload routes can write that shape).
-import { api } from "./api.js";
+import { api, fieldOf } from "./api.js";
 import { t, tn } from "./i18n.js";
 import { readEffectsPref, writeEffectsPref } from "./dm-effects.js";
-import { buildGroupRename } from "./group-rename.js";
 import { prepareImageUpload } from "./upload-prep.js";
 
 const IMAGE_TOKEN = /^\[img:([0-9a-f-]{36})\]$/;
 const IMAGE_ACCEPT = "image/jpeg,image/png,image/webp,image/gif";
 const GROUP_TITLE_MAX_NAMES = 3;
 
-const el = (tagName, className, text) => {
+                                  
+                 
+               
+ 
+
+                              
+               
+                    
+ 
+
+                            
+               
+                 
+                    
+                      
+ 
+
+                                     
+                     
+                          
+                        
+                                     
+ 
+
+const failureText = (error         , fallback        )         => String(fieldOf(error, "message") || fallback);
+
+const el =                                        (tagName   , className         , text         )                           => {
   const node = document.createElement(tagName);
   if (className) node.className = className;
   if (text !== undefined) node.textContent = text;
   return node;
 };
 
-const safeStorage = () => {
+const safeStorage = ()                 => {
   try {
     return window.localStorage;
   } catch {
@@ -49,20 +74,21 @@ const safeStorage = () => {
   }
 };
 
-export const conversationBase = (conversation) => (conversation?.kind === "group"
-  ? `/api/dm/groups/${encodeURIComponent(conversation.id)}`
-  : `/api/dm/threads/${encodeURIComponent(conversation.id)}`);
+export const conversationBase = (conversation                 )         => (conversation?.kind === "group"
+  ? `/api/dm/groups/${encodeURIComponent(String(conversation.id))}`
+  : `/api/dm/threads/${encodeURIComponent(String(conversation.id))}`);
 
-export const imageIdOf = (body) => {
+export const imageIdOf = (body         )                => {
   const match = typeof body === "string" ? body.trim().match(IMAGE_TOKEN) : null;
-  return match ? match[1] : null;
+  return match?.[1] ?? null;
 };
 
 // A group's label: its name, else the first few member names (the viewer
 // left out when known).
-export const groupTitle = (group, viewerId) => {
+export const groupTitle = (group                              , viewerId         )         => {
   if (typeof group?.name === "string" && group.name.trim()) return group.name.trim();
-  const names = (Array.isArray(group?.members) ? group.members : [])
+  const members                = Array.isArray(group?.members) ? group.members : [];
+  const names = members
     .filter((member) => Number(member.id) !== Number(viewerId))
     .map((member) => member.username);
   const shown = names.slice(0, GROUP_TITLE_MAX_NAMES).join(", ");
@@ -71,7 +97,7 @@ export const groupTitle = (group, viewerId) => {
 
 // Fills a message body node with the lazy image; a failed load (removed,
 // revoked, blocked) falls back to one quiet line.
-export const fillImageBody = (node, imageId, authorName) => {
+export const fillImageBody = (node             , imageId        , authorName         )              => {
   node.classList.add("chat-dm-image-body");
   const img = el("img", "chat-dm-image");
   img.src = "/api/dm/images/" + encodeURIComponent(imageId);
@@ -88,7 +114,7 @@ export const fillImageBody = (node, imageId, authorName) => {
 
 // The image button: a hidden file input behind a real button; a pick hands
 // the File to onFile and resets the input so the same file can go again.
-export const buildImageButton = (onFile) => {
+export const buildImageButton = (onFile                      )                  => {
   const wrap = el("span", "chat-widget-image-wrap");
   const input = el("input", "chat-widget-image-input");
   input.type = "file";
@@ -98,8 +124,9 @@ export const buildImageButton = (onFile) => {
   button.type = "button";
   button.setAttribute("aria-label", t("dm.sendImage"));
   button.title = t("dm.sendImage");
-  button.append(el("span", "", "🖼"));
-  button.firstChild.setAttribute("aria-hidden", "true");
+  const glyph = el("span", "", "🖼");
+  button.append(glyph);
+  glyph.setAttribute("aria-hidden", "true");
   button.addEventListener("click", () => input.click());
   input.addEventListener("change", () => {
     const file = input.files && input.files[0];
@@ -110,7 +137,7 @@ export const buildImageButton = (onFile) => {
   return wrap;
 };
 
-export const uploadDmImage = async (conversation, file) => {
+export const uploadDmImage = async (conversation                 , file      )                   => {
   const form = new FormData();
   // Upload safety pipeline: byte-check, strip metadata, shrink photos.
   form.append("image", await prepareImageUpload(file));
@@ -119,7 +146,7 @@ export const uploadDmImage = async (conversation, file) => {
 
 // The New-group strip: a native <details> holding the usernames list and the
 // optional name. onCreated receives the new group's id.
-export const buildNewGroupForm = (onCreated, onError) => {
+export const buildNewGroupForm = (onCreated                          , onError                           )                     => {
   const details = el("details", "chat-widget-new-group");
   details.append(el("summary", "chat-widget-new-group-summary", t("dm.newGroup")));
   const form = el("form", "chat-widget-new-group-form");
@@ -145,13 +172,13 @@ export const buildNewGroupForm = (onCreated, onError) => {
     inFlight = true;
     submit.disabled = true;
     try {
-      const data = await api("/api/dm/groups", { method: "POST", body: { usernames, name: name.value } });
+      const data = await api                  ("/api/dm/groups", { method: "POST", body: { usernames, name: name.value } });
       members.value = "";
       name.value = "";
       details.open = false;
       await onCreated(data.id);
     } catch (error) {
-      onError(error?.message || t("dm.groupFailed"));
+      onError(failureText(error, t("dm.groupFailed")));
     } finally {
       inFlight = false;
       submit.disabled = false;
@@ -164,17 +191,17 @@ export const buildNewGroupForm = (onCreated, onError) => {
 // The group strip above the messages: member count + names, the creator's
 // add/remove controls, and Leave for everyone. onChange re-reads the group;
 // onLeft returns to the list.
-export const buildGroupManage = (group, { viewerId, onChange, onLeft, onError }) => {
+export const buildGroupManage = (group           , { viewerId, onChange, onLeft, onError }                    )                     => {
   const base = conversationBase({ kind: "group", id: group.id });
   const strip = el("details", "chat-widget-group-manage");
-  const members = Array.isArray(group.members) ? group.members : [];
+  const members                = Array.isArray(group.members) ? group.members : [];
   strip.append(el("summary", "chat-widget-group-count", tn("dm.membersCount", members.length)));
   const list = el("ul", "chat-widget-group-members");
-  const run = async (action) => {
+  const run = async (action                     )                => {
     try {
       await action();
     } catch (error) {
-      onError(error?.message || t("dm.manageFailed"));
+      onError(failureText(error, t("dm.manageFailed")));
     }
   };
   for (const member of members) {
@@ -184,7 +211,7 @@ export const buildGroupManage = (group, { viewerId, onChange, onLeft, onError })
       remove.type = "button";
       remove.setAttribute("aria-label", t("dm.removeMember", { name: member.username }));
       remove.addEventListener("click", () => run(async () => {
-        await api(`${base}/members/${encodeURIComponent(member.id)}`, { method: "DELETE" });
+        await api(`${base}/members/${encodeURIComponent(String(member.id))}`, { method: "DELETE" });
         await onChange();
       }));
       item.append(remove);
@@ -195,7 +222,7 @@ export const buildGroupManage = (group, { viewerId, onChange, onLeft, onError })
   if (group.canManage) {
     // v4.31: the creator renames (PATCH; "" clears back to the member names).
     strip.append(buildGroupRename(document, group, {
-      onSave: (name) => run(async () => {
+      onSave: (name        ) => run(async () => {
         await api(base, { method: "PATCH", body: { name } });
         await onChange();
       }),
@@ -213,7 +240,7 @@ export const buildGroupManage = (group, { viewerId, onChange, onLeft, onError })
       event.preventDefault();
       const username = input.value.trim().replace(/^@/, "");
       if (!username) return;
-      run(async () => {
+      void run(async () => {
         await api(`${base}/members`, { method: "POST", body: { username } });
         input.value = "";
         await onChange();
@@ -225,7 +252,7 @@ export const buildGroupManage = (group, { viewerId, onChange, onLeft, onError })
   leave.type = "button";
   leave.addEventListener("click", () => {
     if (!window.confirm(t("dm.leaveConfirm"))) return;
-    run(async () => {
+    void run(async () => {
       await api(`${base}/leave`, { method: "POST" });
       await onLeft();
     });
@@ -237,7 +264,7 @@ export const buildGroupManage = (group, { viewerId, onChange, onLeft, onError })
 // v5.18 "Report this conversation" (1:1 DMs): a reported conversation is the
 // only kind staff review and AutoMod can read. The reason is typed into a
 // prompt; success relabels the button.
-export const buildDmReport = (conversation, { onError }) => {
+export const buildDmReport = (conversation                 , { onError }                                        )                    => {
   const button = el("button", "button chat-widget-report", t("dm.reportConversation"));
   button.type = "button";
   button.addEventListener("click", async () => {
@@ -250,16 +277,16 @@ export const buildDmReport = (conversation, { onError }) => {
       button.textContent = t("dm.reportSent");
     } catch (error) {
       button.disabled = false;
-      onError(error?.message || t("dm.manageFailed"));
+      onError(failureText(error, t("dm.manageFailed")));
     }
   });
   return button;
 };
 
 // The opt-in Message effects switch (off by default, this device only).
-export const effectsEnabled = () => readEffectsPref(safeStorage());
+export const effectsEnabled = ()          => readEffectsPref(safeStorage());
 
-export const buildEffectsToggle = (onToggle) => {
+export const buildEffectsToggle = (onToggle                       )                   => {
   const label = el("label", "chat-widget-effects");
   label.title = t("dm.effectsHint");
   const box = el("input", "chat-widget-effects-box");
@@ -271,4 +298,51 @@ export const buildEffectsToggle = (onToggle) => {
   });
   label.append(box, el("span", "", t("dm.effects")));
   return label;
+};
+
+// Group rename (wave 2026-11-21-26, v4.31): the creator's one-line form in
+// the group strip. A pure builder — the caller's onSave does the request
+// (PATCH /api/dm/groups/:id via the one api wrapper); this module never
+// fetches. The name is trimmed, capped at the server's 60 characters, an
+// unchanged name sends nothing, an empty one clears back to the member-list
+// title, and the send is single-flight (flag + disabled button).
+
+const GROUP_NAME_MAX_CHARS = 60;
+
+export const buildGroupRename = (
+  doc          , group                              , { onSave }                                       ,
+)                  => {
+  const make =                                        (tagName   , className        , text         )                           => {
+    const node = doc.createElement(tagName);
+    node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  };
+  const current = typeof group?.name === "string" ? group.name.trim() : "";
+  const form = make("form", "chat-widget-group-rename");
+  const input = make("input", "chat-widget-group-rename-input");
+  input.type = "text";
+  input.autocomplete = "off";
+  input.maxLength = GROUP_NAME_MAX_CHARS;
+  input.value = current;
+  input.placeholder = t("dm.groupNameLabel");
+  input.setAttribute("aria-label", t("dm.groupNameLabel"));
+  const send = make("button", "button chat-widget-group-rename-send", t("dm.renameGroup"));
+  send.type = "submit";
+  form.append(input, send);
+  let inFlight = false;
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const name = String(input.value ?? "").trim().slice(0, GROUP_NAME_MAX_CHARS);
+    if (inFlight || name === current) return;
+    inFlight = true;
+    send.disabled = true;
+    try {
+      await onSave(name);
+    } finally {
+      inFlight = false;
+      send.disabled = false;
+    }
+  });
+  return form;
 };

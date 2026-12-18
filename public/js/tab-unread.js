@@ -25,23 +25,24 @@
 // pref, stored only in this browser like the text size; the count itself is
 // the one the session already returns. No network call, no account key.
 import { t } from "./i18n.js";
-import { notificationAlertsAllowed } from "./quiet-hours.js";
 
 export const TAB_UNREAD_STORAGE_KEY = "forum-tab-unread";
 export const TAB_UNREAD_CAP = 99;
 const ENABLED_VALUE = "on";
 const UNREAD_PREFIX = /^\(\d+\+?\) /;
 
-export const stripUnreadPrefix = (title) => String(title ?? "").replace(UNREAD_PREFIX, "");
+                                                                          
 
-export const normaliseTabCount = (value) => {
+export const stripUnreadPrefix = (title         )         => String(title ?? "").replace(UNREAD_PREFIX, "");
+
+export const normaliseTabCount = (value         )         => {
   const count = Number(value);
   return Number.isSafeInteger(count) && count > 0 ? count : 0;
 };
 
 // "(N) title", "(99+) title" past the cap, or the bare title at zero. Any
 // prefix already present is replaced, so repeated calls never stack.
-export function titleWithUnread(title, count) {
+export function titleWithUnread(title         , count         )         {
   const base = stripUnreadPrefix(title);
   const unread = normaliseTabCount(count);
   if (unread === 0) return base;
@@ -49,7 +50,7 @@ export function titleWithUnread(title, count) {
   return "(" + label + ") " + base;
 }
 
-export function readTabUnread(storage) {
+export function readTabUnread(storage            )          {
   try {
     return storage?.getItem(TAB_UNREAD_STORAGE_KEY) === ENABLED_VALUE;
   } catch {
@@ -58,7 +59,7 @@ export function readTabUnread(storage) {
 }
 
 // localStorage, or null where the browser blocks it (private windows).
-export function pageStorage() {
+export function pageStorage()                 {
   try {
     return globalThis.localStorage ?? null;
   } catch {
@@ -66,15 +67,14 @@ export function pageStorage() {
   }
 }
 
-// Wave 5.25 F2: inside quiet hours the count is held back (stripped).
-export function applyTabUnread(doc, count, storage, now = new Date()) {
-  const shows = readTabUnread(storage) && notificationAlertsAllowed(storage, now);
+export function applyTabUnread(doc          , count         , storage            )       {
+  const shows = readTabUnread(storage);
   doc.title = titleWithUnread(doc.title, shows ? count : 0);
 }
 
-// A checkbox for the account settings' Appearance panel. `getCount` reads
+// A checkbox for the account settings' Notification types panel. `getCount` reads
 // the live unread count so ticking the box updates the title at once.
-export function createTabUnreadToggle(doc, storage, getCount) {
+export function createTabUnreadToggle(doc          , storage            , getCount               )                   {
   const wrapper = doc.createElement("label");
   wrapper.className = "tab-unread-pref";
   const box = doc.createElement("input");
@@ -86,7 +86,7 @@ export function createTabUnreadToggle(doc, storage, getCount) {
     } catch {
       // Blocked storage: the choice still applies for this page view.
     }
-    doc.title = titleWithUnread(doc.title, box.checked && notificationAlertsAllowed(storage) ? getCount() : 0);
+    doc.title = titleWithUnread(doc.title, box.checked ? getCount() : 0);
   });
   wrapper.append(box, doc.createTextNode(" " + t("feed.tabUnread")));
   return wrapper;

@@ -37,20 +37,38 @@ import { SETTINGS_PATH } from "./settings-groups.js";
 export const HEADER_ITEM_LIMIT = 7;
 export const MOBILE_BAR_LIMIT = 5;
 
-const item = (fields) => Object.freeze({ guestOnMobile: false, ...fields });
+/** Who sees a nav item. */
+                                                               
+
+/** The viewer, as the nav sorts them. */
+                                                   
+
+/** One header / mobile-bar entry. */
+                          
+             
+                      
+                
+                   
+                          
+                    
+                
+                  
+                        
+                         
+                 
+                 
+ 
+
+const item = (fields                                                              )                    => Object.freeze({ guestOnMobile: false, ...fields });
 
 export const NAV_ITEMS = Object.freeze([
   item({ id: "home", href: "/", icon: "home", labelKey: "shell.home", mobileLabelKey: "shell.home",
     shortKey: "shell.home", audience: "all", header: "brand", mobile: "bar" }),
   item({ id: "suggestions", href: "/suggestions", icon: "lightbulb", labelKey: "nav.suggestions",
     audience: "all", header: "browse", mobile: "more" }),
-  item({ id: "archive", href: "/archive", icon: "archive", labelKey: "nav.archive",
-    audience: "all", header: "browse", mobile: "more" }),
   item({ id: "leaderboard", href: "/leaderboard", icon: "trophy", labelKey: "nav.leaderboard",
     audience: "all", header: "browse", mobile: "more" }),
   item({ id: "rules", href: "/rules", icon: "scroll", labelKey: "nav.rules",
-    audience: "all", header: "browse", mobile: "more" }),
-  item({ id: "week", href: "/week", icon: "calendar", labelKey: "week.title",
     audience: "all", header: "browse", mobile: "more" }),
   item({ id: "tags", href: "/tags", icon: "tag", labelKey: "nav.tags",
     audience: "all", header: "browse", mobile: "more" }),
@@ -64,7 +82,7 @@ export const NAV_ITEMS = Object.freeze([
   item({ id: "notifications", href: "/notifications", icon: "bell", labelKey: "bell.label",
     mobileLabelKey: "shell.notifications", shortKey: "shell.alertsShort",
     audience: "member", guestOnMobile: true, header: "direct", mobile: "bar" }),
-  // Session-dependent hrefs: the Wempo Accounts handoff / the member's page.
+  // Session-dependent hrefs: the forum's sign-in page / the member's page.
   item({ id: "signin", href: null, icon: "logout", labelKey: "common.signIn", mobileLabelKey: "shell.signIn",
     shortKey: "shell.signIn", audience: "guest", header: "direct", mobile: "bar" }),
   item({ id: "profile", href: null, icon: "person", labelKey: "nav.profileOf", mobileLabelKey: "common.profile",
@@ -79,12 +97,12 @@ export const NAV_ITEMS = Object.freeze([
 ]);
 
 // "guest" | "member" | "staff"
-export const navRoleOf = (user) => {
+export const navRoleOf = (user                                      )          => {
   if (!user) return "guest";
   return user.role === "owner" || user.role === "admin" ? "staff" : "member";
 };
 
-function shownTo(item, role, surface) {
+function shownTo(item         , role         , surface        )          {
   if (item.audience === "all") return true;
   if (item.audience === "guest") return role === "guest";
   if (item.audience === "staff") return role === "staff";
@@ -92,4 +110,4 @@ function shownTo(item, role, surface) {
 }
 
 // The items one role sees on one surface ("header" | "mobile"), in list order.
-export const navItemsFor = (role, surface) => NAV_ITEMS.filter((entry) => shownTo(entry, role, surface));
+export const navItemsFor = (role         , surface        )                      => NAV_ITEMS.filter((entry) => shownTo(entry, role, surface));

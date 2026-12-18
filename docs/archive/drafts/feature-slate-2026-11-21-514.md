@@ -13,7 +13,7 @@ below repeats them. No migration.
   none are left.
 - Why: codes burn one by one at sign-in/disable and the member never learns
   how many remain until the last one is gone.
-- Server: new `api/account-security.mjs`, `GET /api/me/security` →
+- Server: new `api/account-security.ts`, `GET /api/me/security` →
   `{ totpEnabled, backupCodesLeft, otherSessions }` — `requireSignedInRead`
   (own account only), `rateLimit("read")`. Counts only: never a code, hash,
   secret or token. `backupCodesLeft` is 0 when 2FA is off.
@@ -30,7 +30,7 @@ below repeats them. No migration.
   signed in.
 - Why: changing the password already does this silently; there was no way to
   end a forgotten library/phone session without changing the password.
-- Server: `POST /api/me/sessions/sign-out-others` in `api/account-security.mjs`
+- Server: `POST /api/me/sessions/sign-out-others` in `api/account-security.ts`
   — `requireUser` (Origin + CSRF) → `rateLimit("write", user)` → one
   `DELETE FROM sessions WHERE user_id = ? AND token_hash != ?` → `{ signedOut: n }`.
   Count read in F1's route (unexpired, not this session). Forum sessions only:

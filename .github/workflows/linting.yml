@@ -1,0 +1,70 @@
+name: Linting
+
+# Adapted from Discourse's linting workflow
+# (https://github.com/discourse/discourse, GPL-2.0-or-later). Each check runs
+# even when an earlier one fails, so one run shows every problem. Discourse's
+# Ruby, Prettier and TypeScript checks have no forum counterpart; dependency
+# licences have their own workflow (licenses.yml).
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      # The pnpm version comes from package.json "packageManager".
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: pnpm
+
+      # pnpm-workspace.yaml trusts the lockfile everywhere else; this is where
+      # it gets verified.
+      - name: pnpm install
+        run: pnpm install --frozen-lockfile --config.trust-lockfile=false
+
+      - name: pnpm matches package.json packageManager
+        run: |
+          want=$(node -p "require('./package.json').packageManager.replace(/^pnpm@/, '')")
+          have=$(pnpm --version)
+          echo "packageManager pnpm@$want, running pnpm@$have"
+          test "$want" = "$have"
+
+      - name: ESLint
+        if: ${{ !cancelled() }}
+        run: pnpm lint:js
+
+      # tsc 7 (strict, no emit) plus a check that worker-configuration.d.ts
+      # still matches wrangler.toml. Plan: docs/typescript.md
+      - name: TypeScript
+        if: ${{ !cancelled() }}
+        run: pnpm typecheck
+
+      # Report-only until styles.css's existing cascade-order findings are
+      # settled; drop continue-on-error with that cleanup.
+      - name: Stylelint
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: pnpm lint:css
+
+      - name: English locale and translation keys
+        if: ${{ !cancelled() }}
+        # The test imports browser modules that load libraries from the
+        # git-ignored public/js/vendor cache, so fill it first (as `pnpm test` does).
+        run: pnpm vendor:fetch && node --test tests/i18n.test.ts

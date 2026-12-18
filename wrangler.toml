@@ -1,73 +1,87 @@
 name = "wempos-forum"
-main = "worker.mjs"
+main = "worker.ts"
 upload_source_maps = true
-# v5.84: minify the bundle; stack traces stay readable through the uploaded
-# source map above.
 minify = true
-compatibility_date = "2026-10-13"
+compatibility_date = "2026-12-08"
 workers_dev = true
-# The forum's home: wempos-forum.com (Cloudflare custom domain, same account).
-# workers_dev stays on so the old *.workers.dev URL keeps answering — the
-# worker 301s it to the canonical origin.
+# Option A (owner, 2026-12-13 architecture, 2026-12-17 go): the top level is
+# PRODUCTION (release, wempos-forum.com); beta lives under [env.beta] and its
+# Workers Build deploys with `pnpm run deploy -- --env beta`. A deploy without
+# --env goes to production, so only the release build may run one.
 routes = [
   { pattern = "wempos-forum.com", custom_domain = true },
-  # The admin panel's own host (owner, 2026-12-17); see api/admin-host.mjs.
+  # The admin panel's own host (owner, 2026-12-17); see api/admin-host.ts.
   { pattern = "admin.wempos-forum.com", custom_domain = true },
 ]
+# Workers Logs (free plan, 500 MB/day shared per account; ChatGPT + owner-delegated
+# pick 2026-12-17). Logs must stay structured and never carry secrets, PII or
+# whole request bodies. https://developers.cloudflare.com/workers/observability/logs/workers-logs/
+[observability]
+enabled = true
+head_sampling_rate = 1
 
-# Smart Placement: Cloudflare can move Worker execution closer to backend
-# services when doing so improves measured request performance. This is an
-# optimisation, not a guarantee of database-local execution. Consider the
-# latency impact on static asset requests because run_worker_first routes
-# requests through the Worker.
-# Docs: developers.cloudflare.com/workers/configuration/placement/
+[observability.logs]
+enabled = true
+head_sampling_rate = 1
+invocation_logs = true
+persist = true
+
+# Traces are sampled at 10%: at 100% prod sent ~0.4 GB/day of traces on top of
+# ~0.35-0.42 GB/day of logs, past the free 0.5 GB/day cap (measured 2026-12-17).
+# Logs stay at 100% because Workers Issues groups errors from them.
+[observability.traces]
+enabled = true
+head_sampling_rate = 0.1
+persist = true
+
+[observability.issues]
+enabled = true
+
 [placement]
 mode = "smart"
 
 [vars]
-# Self-hosting (v5.17.0): these used to be hard-coded; the owner's values keep
-# this deployment exactly as before (canonical origin + workers.dev 301,
-# Accounts sign-in). See wrangler.example.toml for a fresh copy.
 SITE_ORIGIN = "https://wempos-forum.com"
-# The admin panel lives here (api/admin-host.mjs); the forum links to it.
+# The admin panel lives here (api/admin-host.ts); the forum links to it.
 ADMIN_ORIGIN = "https://admin.wempos-forum.com"
-# Wempo Chat account linking (api/chat-link.mjs): the one origin a member's
-# browser is sent back to. Needs the CHAT_LINK_TOKEN secret too.
-CHAT_ORIGIN = "https://chat.wempos-forum.com"
 
-# The CAPTCHA (v5.97.2): stock Anubis, compiled to WebAssembly and run in a
-# Durable Object of this Worker (see the ANUBIS binding below). "anubis" is
-# also the default when this is unset; "off" turns the check off.
 CAPTCHA = "anubis"
-
-ACCOUNTS_ORIGIN = "https://accounts.wempos-forum.com"
-RELAY_WORKER_NAME = "wempos-forum"
-
-# Private analytics (v5.30.0): aggregate page-type/day/referring-site counts
-# only (no IP, no member id, no user agent, no cookie). "true" = on.
-ANALYTICS_ENABLED = "true"
-
-# AutoMod (v5.18.0 API): "true" opens /api/automod/* to the runner that
-# holds the AUTOMOD_KEY secret. Owner switched it on 2026-11-21.
-AUTOMOD_ENABLED = "true"
-
-# Saturday Fools (v5.86): one cosmetic gag on the visitor's local Saturday
-# (docs/saturday-fools.md). "on" | "off"; the code default is "off". The owner
-# can also force it off site-wide from the desk (Branding section).
-SATURDAY_FOOLS = "on"
-
-# Search for Agents (Cloudflare zone feature, on for wempos-forum.com): the
-# Worker's markdown pages and /llms.txt point agents at /.well-known/search.
-# Production only; preview has no such endpoint.
-AGENT_SEARCH = "on"
-
-VERSION = "5.97.18"
 
 # Colour emoji font: twemoji (default) or system (the reader's own emoji).
 EMOJI_SET = "twemoji"
 
+ACCOUNTS_ORIGIN = "https://accounts.wempos-forum.com"
+RELAY_WORKER_NAME = "wempos-forum"
+
+# Wempo Chat account linking (api/chat-link.ts): the one origin a member's
+# browser is sent back to. Needs the CHAT_LINK_TOKEN secret too.
+CHAT_ORIGIN = "https://chat.wempos-forum.com"
+
+ANALYTICS_ENABLED = "true"
+
+AUTOMOD_ENABLED = "true"
+
+SATURDAY_FOOLS = "on"
+
+VERSION = "5.0XTENDED"
+
+[triggers]
+crons = ["* * * * *", "17 3 * * *"]
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+# Dynamic routes go through the Smart-Placed Worker before SPA fallback.
+# Keep the big static bundles at the edge; the Worker still handles API, pages,
+# feeds, discovery, maintenance and honest 404s.
+# Negative patterns win over "/*", so these never invoke the Worker or count
+# against the free plan's daily request cap. Docs, 2026-12-17:
+# https://developers.cloudflare.com/workers/static-assets/binding/#run_worker_first
+run_worker_first = ["/*", "!/js/*", "!/locales/*", "!/icons/*", "!/styles.css", "!/fun.css", "!/img/*", "!/fonts/*", "!/responsive.css", "!/og-image.*", "!/favicon.ico"]
+
 # Stock Anubis (the CAPTCHA): upstream's Go program, compiled to WebAssembly
-# by scripts/build-anubis.mjs, runs in this Durable Object (api/core/anubis.mjs).
+# by scripts/build-anubis.ts, runs in this Durable Object (api/core/anubis.ts).
 # Works on the free plan.
 [[durable_objects.bindings]]
 name = "ANUBIS"
@@ -83,54 +97,22 @@ type = "Text"
 globs = ["**/*.yaml"]
 fallthrough = true
 
-[triggers]
-# Readiness monitor every minute; client-error retention cleanup daily.
-crons = ["* * * * *", "17 3 * * *"]
-
-[assets]
-enabled = true
-directory = "./public"
-binding = "ASSETS"
-not_found_handling = "single-page-application"
-# Dynamic routes go through the Worker before SPA fallback. The big static
-# bundles stay at the edge so they don't count against the Workers Free
-# 100k/day cap (12-16 outage: a crawler x every JS module counted); their
-# security headers come from public/_headers. The Worker still handles API,
-# pages, /emoji.css, feeds, discovery, maintenance and honest 404s.
-run_worker_first = ["/*", "!/js/*", "!/locales/*", "!/icons/*", "!/styles.css", "!/fonts/*", "!/responsive.css", "!/og-image.*", "!/favicon.ico"]
-
 [[d1_databases]]
 binding = "FORUM_DB"
 database_name = "wempo-forum-data"
 database_id = "e648d306-2c2b-4ddc-aaf1-cef2e023a88c"
 migrations_dir = "migrations"
 
-# The search module's own index (docs/modules.md): an FTS5 table in a
-# separate database, so the shared forum + Accounts database never holds a
-# virtual table (which would block `wrangler d1 export`). A derived index:
-# rebuildable from FORUM_DB at any time. Without this binding the search
-# module stays off.
 [[d1_databases]]
 binding = "SEARCH_DB"
 database_name = "wempo-forum-search"
 database_id = "ecf80a34-60c5-4151-94c5-b6490cdd7de2"
 migrations_dir = "migrations-search"
 
-# Workers AI (the wemposclaude module, docs/modules.md): the WemposClaude bot
-# answers on demand when tagged. Free allocation only: 10,000 Neurons/day,
-# reset 00:00 UTC (https://developers.cloudflare.com/workers-ai/platform/pricing/,
-# read 2026-11-23); the daily caps in constants.mjs stay far below it. The
-# module ships off; the owner turns it on in the desk.
 [ai]
 binding = "AI"
 
-# R2 media store (MIGRATION PATH — enable when the account has R2; see
-# docs/r2-migration.md before uncommenting). Bucket names are global per
-# account; create it first: wrangler r2 bucket create wempo-forum-media
-#
-# [[r2_buckets]]
-# binding = "MEDIA"
-# bucket_name = "wempo-forum-media"
+# No R2 in production yet (owner: prod stays unbound until R2 Step 0 is approved).
 
 [[ratelimits]]
 name = "READ_RATE_LIMITER"
@@ -223,19 +205,336 @@ namespace_id = "614202610141012"
 limit = 5
 period = 60
 
-# Wempo Accounts sign-in handshake: POST /api/auth/sso/redeem trades the Accounts
-# one-time ?wt= code for a forum session over this binding.
 [[services]]
 binding = "ACCOUNTS_WORKER"
 service = "accounts"
+
+# ---------------------------------------------------------------------------
+# BETA (beta.wempos-forum.com, built from main by Workers Builds with
+# `pnpm run deploy -- --env beta`). Bindings, vars and routes are not
+# inherited from the top level, so everything beta needs is declared here.
+# Rate limits use their own 143xxx namespaces so beta traffic never counts
+# against production's limits.
+[env.beta]
+name = "wempos-forum-beta"
+routes = [
+  { pattern = "beta.wempos-forum.com", custom_domain = true },
+  # Beta's admin panel host. A Custom Domain gets its own certificate, so the
+  # second-level name works on the Free plan:
+  # https://developers.cloudflare.com/workers/configuration/routing/custom-domains/
+  { pattern = "admin.beta.wempos-forum.com", custom_domain = true },
+]
+
+[env.beta.vars]
+SITE_ORIGIN = "https://beta.wempos-forum.com"
+ADMIN_ORIGIN = "https://admin.beta.wempos-forum.com"
+
+CAPTCHA = "anubis"
+
+# Colour emoji font: twemoji (default) or system (the reader's own emoji).
+EMOJI_SET = "twemoji"
+
+RELAY_WORKER_NAME = "wempos-forum-beta"
+
+# Wempo Chat account linking (api/chat-link.ts): the one origin a member's
+# browser is sent back to. Needs the CHAT_LINK_TOKEN secret too.
+CHAT_ORIGIN = "https://chat.wempos-forum.com"
+
+ANALYTICS_ENABLED = "true"
+
+AUTOMOD_ENABLED = "true"
+
+SATURDAY_FOOLS = "on"
+
+VERSION = "6.0 Alpha 3"
+
+[env.beta.triggers]
+crons = ["* * * * *", "17 3 * * *"]
+
+[env.beta.assets]
+directory = "./public"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+# Dynamic routes go through the Smart-Placed Worker before SPA fallback.
+# Keep the big static bundles at the edge; the Worker still handles API, pages,
+# feeds, discovery, maintenance and honest 404s.
+# Negative patterns win over "/*", so these never invoke the Worker or count
+# against the free plan's daily request cap. Docs, 2026-12-17:
+# https://developers.cloudflare.com/workers/static-assets/binding/#run_worker_first
+run_worker_first = ["/*", "!/js/*", "!/locales/*", "!/icons/*", "!/styles.css", "!/fun.css", "!/img/*", "!/fonts/*", "!/responsive.css", "!/og-image.*", "!/favicon.ico"]
+
+[[env.beta.durable_objects.bindings]]
+name = "ANUBIS"
+class_name = "AnubisRuntime"
+
+[[env.beta.d1_databases]]
+binding = "FORUM_DB"
+database_name = "wempo-forum-data-beta"
+database_id = "f823b616-2352-4e14-8298-d98e64097574"
+migrations_dir = "migrations"
+
+[[env.beta.d1_databases]]
+binding = "SEARCH_DB"
+database_name = "wempo-forum-search-beta"
+database_id = "f5cb9645-e8bb-475b-bb23-5642f6b00ee9"
+migrations_dir = "migrations-search"
+
+[env.beta.ai]
+binding = "AI"
+
+[[env.beta.r2_buckets]]
+binding = "MEDIA"
+bucket_name = "wempos-forum-r2"
+
+[[env.beta.ratelimits]]
+name = "READ_RATE_LIMITER"
+namespace_id = "614202610143001"
+[env.beta.ratelimits.simple]
+limit = 180
+period = 60
+
+[[env.beta.ratelimits]]
+name = "WRITE_RATE_LIMITER"
+namespace_id = "614202610143002"
+[env.beta.ratelimits.simple]
+limit = 45
+period = 60
+
+[[env.beta.ratelimits]]
+name = "GUEST_SESSION_RATE_LIMITER"
+namespace_id = "614202610143003"
+[env.beta.ratelimits.simple]
+limit = 120
+period = 60
+
+[[env.beta.ratelimits]]
+name = "REGISTER_RATE_LIMITER"
+namespace_id = "614202610143004"
+[env.beta.ratelimits.simple]
+limit = 5
+period = 60
+
+[[env.beta.ratelimits]]
+name = "LOGIN_RATE_LIMITER"
+namespace_id = "614202610143005"
+[env.beta.ratelimits.simple]
+limit = 10
+period = 60
+
+[[env.beta.ratelimits]]
+name = "SETUP_RATE_LIMITER"
+namespace_id = "614202610143006"
+[env.beta.ratelimits.simple]
+limit = 5
+period = 60
+
+[[env.beta.ratelimits]]
+name = "POST_WRITE_RATE_LIMITER"
+namespace_id = "614202610143007"
+[env.beta.ratelimits.simple]
+limit = 20
+period = 60
+
+[[env.beta.ratelimits]]
+name = "PASSWORD_CHANGE_RATE_LIMITER"
+namespace_id = "614202610143008"
+[env.beta.ratelimits.simple]
+limit = 6
+period = 60
+
+[[env.beta.ratelimits]]
+name = "REPORT_RATE_LIMITER"
+namespace_id = "614202610143009"
+[env.beta.ratelimits.simple]
+limit = 5
+period = 60
+
+[[env.beta.ratelimits]]
+name = "AVATAR_UPLOAD_RATE_LIMITER"
+namespace_id = "614202610143010"
+[env.beta.ratelimits.simple]
+limit = 5
+period = 60
+
+[[env.beta.ratelimits]]
+name = "REACTION_RATE_LIMITER"
+namespace_id = "614202610143011"
+[env.beta.ratelimits.simple]
+limit = 30
+period = 60
+
+[[env.beta.ratelimits]]
+name = "TOTP_RATE_LIMITER"
+namespace_id = "614202610143013"
+[env.beta.ratelimits.simple]
+limit = 10
+period = 60
+
+[[env.beta.ratelimits]]
+name = "IMAGE_UPLOAD_RATE_LIMITER"
+namespace_id = "614202610143012"
+[env.beta.ratelimits.simple]
+limit = 5
+period = 60
+
+# No Wempo Accounts on beta (security audit 2026-12-17, owner-approved):
+# Accounts signs in against PRODUCTION's users table, but beta has its own
+# D1, so a redeemed prod user id could open a different beta account, and
+# Accounts' "sign out everywhere" never reaches beta's sessions. Everyone,
+# staff too, signs in on beta with the forum's own /signin. So beta has no
+# ACCOUNTS_WORKER binding and no ACCOUNTS_ORIGIN.
+
+# ---------------------------------------------------------------------------
+# WORKER PREVIEWS (trial, 2026-12-17). Each git branch gets its own Preview
+# URL under the BETA Worker: `pnpm run preview:beta` runs
+# `wrangler preview --env beta`. Docs:
+# https://developers.cloudflare.com/workers/previews/compare-workflows/#wrangler-environments
+# URL: <branch-slug>-wempos-forum-beta.<subdomain>.workers.dev (noindex).
+# Previews share beta's D1 and R2 (same rows as beta.wempos-forum.com) but get
+# their own Durable Object namespace each, so Anubis state is per branch.
+# Rules (tests/worker-previews.test.ts):
+# - prod's top level never gets a `previews` block, so a run without
+#   `--env beta` fails in CI instead of uploading under wempos-forum;
+# - only beta resources here, never prod's; no service bindings;
+# - no SITE_ORIGIN / ADMIN_ORIGIN: a Preview answers on its own host and the
+#   desk stays at /admin. Crons don't run in Previews.
+# Secrets come from the Preview base config (`wrangler preview secret`).
+[env.beta.previews.vars]
+CAPTCHA = "anubis"
+EMOJI_SET = "twemoji"
+RELAY_WORKER_NAME = "wempos-forum-beta"
+CHAT_ORIGIN = "https://chat.wempos-forum.com"
+# Off in Previews: they'd spend the shared free D1 writes / Workers AI quota.
+ANALYTICS_ENABLED = "false"
+AUTOMOD_ENABLED = "false"
+SATURDAY_FOOLS = "on"
+VERSION = "6.0 Alpha 3 (preview)"
+
+[[env.beta.previews.durable_objects.bindings]]
+name = "ANUBIS"
+class_name = "AnubisRuntime"
+
+[[env.beta.previews.d1_databases]]
+binding = "FORUM_DB"
+database_name = "wempo-forum-data-beta"
+database_id = "f823b616-2352-4e14-8298-d98e64097574"
+migrations_dir = "migrations"
+
+[[env.beta.previews.d1_databases]]
+binding = "SEARCH_DB"
+database_name = "wempo-forum-search-beta"
+database_id = "f5cb9645-e8bb-475b-bb23-5642f6b00ee9"
+migrations_dir = "migrations-search"
+
+[env.beta.previews.ai]
+binding = "AI"
+
+[[env.beta.previews.r2_buckets]]
+binding = "MEDIA"
+bucket_name = "wempos-forum-r2"
+
+# Own namespaces (144xxx) so branch testing never eats beta's or prod's limits.
+[[env.beta.previews.ratelimits]]
+name = "READ_RATE_LIMITER"
+namespace_id = "614202610144001"
+[env.beta.previews.ratelimits.simple]
+limit = 180
+period = 60
+
+[[env.beta.previews.ratelimits]]
+name = "WRITE_RATE_LIMITER"
+namespace_id = "614202610144002"
+[env.beta.previews.ratelimits.simple]
+limit = 45
+period = 60
+
+[[env.beta.previews.ratelimits]]
+name = "GUEST_SESSION_RATE_LIMITER"
+namespace_id = "614202610144003"
+[env.beta.previews.ratelimits.simple]
+limit = 120
+period = 60
+
+[[env.beta.previews.ratelimits]]
+name = "REGISTER_RATE_LIMITER"
+namespace_id = "614202610144004"
+[env.beta.previews.ratelimits.simple]
+limit = 5
+period = 60
+
+[[env.beta.previews.ratelimits]]
+name = "LOGIN_RATE_LIMITER"
+namespace_id = "614202610144005"
+[env.beta.previews.ratelimits.simple]
+limit = 10
+period = 60
+
+[[env.beta.previews.ratelimits]]
+name = "SETUP_RATE_LIMITER"
+namespace_id = "614202610144006"
+[env.beta.previews.ratelimits.simple]
+limit = 5
+period = 60
+
+[[env.beta.previews.ratelimits]]
+name = "POST_WRITE_RATE_LIMITER"
+namespace_id = "614202610144007"
+[env.beta.previews.ratelimits.simple]
+limit = 20
+period = 60
+
+[[env.beta.previews.ratelimits]]
+name = "PASSWORD_CHANGE_RATE_LIMITER"
+namespace_id = "614202610144008"
+[env.beta.previews.ratelimits.simple]
+limit = 6
+period = 60
+
+[[env.beta.previews.ratelimits]]
+name = "REPORT_RATE_LIMITER"
+namespace_id = "614202610144009"
+[env.beta.previews.ratelimits.simple]
+limit = 5
+period = 60
+
+[[env.beta.previews.ratelimits]]
+name = "AVATAR_UPLOAD_RATE_LIMITER"
+namespace_id = "614202610144010"
+[env.beta.previews.ratelimits.simple]
+limit = 5
+period = 60
+
+[[env.beta.previews.ratelimits]]
+name = "REACTION_RATE_LIMITER"
+namespace_id = "614202610144011"
+[env.beta.previews.ratelimits.simple]
+limit = 30
+period = 60
+
+[[env.beta.previews.ratelimits]]
+name = "TOTP_RATE_LIMITER"
+namespace_id = "614202610144013"
+[env.beta.previews.ratelimits.simple]
+limit = 10
+period = 60
+
+[[env.beta.previews.ratelimits]]
+name = "IMAGE_UPLOAD_RATE_LIMITER"
+namespace_id = "614202610144012"
+[env.beta.previews.ratelimits.simple]
+limit = 5
+period = 60
 
 # Named preview environment: uses its own D1 database and rate-limit
 # namespaces. It deliberately does not declare production's SEARCH_DB,
 # Workers AI, Accounts service binding, or production feature flags.
 # Add preview-specific bindings only when the feature is deliberately
 # enabled and its dependencies are appropriately isolated.
+[env.preview]
+# Never takes a domain: routes would otherwise be inherited from production.
+routes = []
+
 [env.preview.vars]
-ACCOUNTS_ORIGIN = "https://accounts.wempos-forum.com"
 VERSION = "4.4.0-preview"
 
 [env.preview.assets]
@@ -345,20 +644,3 @@ namespace_id = "614202610142013"
 [env.preview.ratelimits.simple]
 limit = 10
 period = 60
-[observability.logs]
-enabled = true
-head_sampling_rate = 1
-invocation_logs = true
-persist = true
-
-[observability.traces]
-enabled = true
-head_sampling_rate = 1
-persist = true
-
-[observability.issue_detection]
-enabled = true
-
-# Check application readiness once per minute. Three consecutive failed
-# probes activate the maintenance page; three successful probes recover.
-

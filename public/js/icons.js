@@ -26,7 +26,7 @@ import { t } from "./i18n.js";
 // Glue tests inject a createElementNS-recording document stub.
 const SVG_NS = "http://www.w3.org/2000/svg";
 
-const ICON_PATHS = {
+const ICON_PATHS                                              = {
   // door + arrow: log out
   logout: ["M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4", "M16 17l5-5-5-5", "M21 12H9"],
   bell: ["M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9", "M13.7 21a2 2 0 0 1-3.4 0"],
@@ -35,7 +35,6 @@ const ICON_PATHS = {
   person: ["M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2", "M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"],
   volume: ["M11 5L6 9H2v6h4l5 4V5z", "M19.07 4.93a10 10 0 0 1 0 14.14", "M15.54 8.46a5 5 0 0 1 0 7.07"],
   magnifier: ["M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z", "M21 21l-4.35-4.35"],
-  archive: ["M21 8v13H3V8", "M1 3h22v5H1z", "M10 12h4"],
   shield: ["M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"],
   sun: ["M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10z", "M12 1v2", "M12 21v2", "M4.22 4.22l1.42 1.42", "M18.36 18.36l1.42 1.42", "M1 12h2", "M21 12h2", "M4.22 19.78l1.42-1.42", "M18.36 5.64l1.42-1.42"],
   moon: ["M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"],
@@ -75,33 +74,31 @@ const ICON_PATHS = {
   // My posts (v5.56): a bulleted list.
   list: ["M8 6h13", "M8 12h13", "M8 18h13", "M3 6h.01", "M3 12h.01", "M3 18h.01"],
 
-  // Navigation (v5.58): the phone bar's Home (the shape it always had), the
-  // Browse menu's This week, and the bar's More.
+  // Navigation (v5.58): the phone bar's Home (the shape it always had) and
+  // the bar's More.
   home: ["M3 10.5L12 3l9 7.5", "M5 9.5V21h14V9.5"],
-  calendar: ["M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z", "M16 2v4", "M8 2v4", "M3 10h18"],
   dots: ["M5 12h.01", "M12 12h.01", "M19 12h.01"],
   // The Browse menu's Tags (the /tags index).
   tag: ["M12.6 2.6A2 2 0 0 0 11.2 2H4a2 2 0 0 0-2 2v7.2a2 2 0 0 0 .6 1.4l8.7 8.7a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4z", "M7.5 7.5h.01"],
 };
 
-const iconAria = (name) => ({
+const iconAria = (name        )                     => ({
   logout: t("icons.logout"),
   bell: t("icons.bell"),
   person: t("icons.profile"),
   magnifier: t("icons.search"),
-  archive: t("icons.archive"),
   shield: t("icons.moderation"),
   lightbulb: t("icons.suggestions"),
   bookmarks: t("icons.save"),
   trophy: t("icons.leaderboard"),
-})[name];
+}                                    )[name];
 
 export const ICON_NAMES = Object.keys(ICON_PATHS);
 
 // A 24×24 stroke icon; stroke uses currentColor so CSS tokens (ink) apply in
 // every theme. `name` must not be interpolated from user input — callers pass
 // ICON_NAMES keys only.
-export function createIcon(document, name) {
+export function createIcon(document          , name        )                {
   const paths = ICON_PATHS[name];
   if (!paths) throw new Error("No such icon: " + name); // i18n-ignore
   const svg = document.createElementNS(SVG_NS, "svg");
@@ -126,7 +123,7 @@ export const VENDOR_ICON_NAMES = Object.freeze([
   "paperclip", "images", "chart-column", "message-square-quote", "bell-off",
 ]);
 
-export function vendorIcon(document, name) {
+export function vendorIcon(document          , name        )                  {
   if (!VENDOR_ICON_NAMES.includes(name)) throw new Error("No such icon: " + name); // i18n-ignore
   const icon = document.createElement("span");
   icon.className = "vicon vicon-" + name;
@@ -136,10 +133,28 @@ export function vendorIcon(document, name) {
 
 // An icon-only button inheriting the quiet-button look. The actionable label
 // lives in aria-label (from iconAria or the caller), never as visible text.
-export function iconButton(document, name, { className, ariaLabel, dataset, tagName } = {}) {
-  const element = document.createElement(tagName || "button");
-  if (tagName === "a") element.href = dataset?.href || "#";
-  element.type = tagName === "a" ? undefined : "button";
+                                    
+                                 
+                                 
+                                                         
+                                       
+ 
+
+export function iconButton(
+  document          ,
+  name        ,
+  { className, ariaLabel, dataset, tagName }                    = {},
+)                                        {
+  let element                                       ;
+  if (tagName === "a") {
+    const link = document.createElement("a");
+    link.href = dataset?.href || "#";
+    element = link;
+  } else {
+    const button = document.createElement("button");
+    button.type = "button";
+    element = button;
+  }
   element.className = className || "icon-button";
   const label = ariaLabel || iconAria(name);
   if (label) {

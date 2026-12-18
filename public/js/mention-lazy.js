@@ -24,9 +24,14 @@
 // which is always before anyone can type an "@" into it, and the real
 // attachMentionPicker then wires the field exactly as before.
 
-let loading = null;
+/** The lazily imported picker: only the entry point is used here. */
+                               
+                                                                                                     
+ 
 
-export function loadMentionPicker(importPicker = () => import("./mention-picker.js")) {
+let loading                                      = null;
+
+export function loadMentionPicker(importPicker                                     = () => import("./mention-picker.js"))                               {
   if (!loading) {
     loading = importPicker();
     loading.catch(() => { loading = null; });
@@ -34,7 +39,7 @@ export function loadMentionPicker(importPicker = () => import("./mention-picker.
   return loading;
 }
 
-export function attachMentionPicker(textarea, document, load = () => loadMentionPicker()) {
+export function attachMentionPicker(textarea                                                           , document                             , load                                     = () => loadMentionPicker())       {
   if (!textarea || !document) return;
   let attached = false;
   const attach = () => {

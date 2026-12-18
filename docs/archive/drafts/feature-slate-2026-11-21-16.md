@@ -12,7 +12,7 @@ sat. Clicking it marks that thread's reply notifications read in one call
 and opens the thread. Mentions, appeal outcomes and chat pings stay their
 own rows. A thread with a single notification looks exactly as before.
 
-- `POST /api/me/notifications/read-thread/:postId` (`api/notifications.mjs`):
+- `POST /api/me/notifications/read-thread/:postId` (`api/notifications.ts`):
   `requireUser` (Origin + CSRF), updates only the caller's rows with
   `target_post_id = ? AND read_at IS NULL AND label IS NULL`, bounded by an
   inner `LIMIT 50`, bound params. Idempotent; 405 on other methods, 404 on

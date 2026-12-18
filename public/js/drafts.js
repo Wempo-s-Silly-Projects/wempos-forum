@@ -38,18 +38,50 @@ export const DRAFT_SAVE_DELAY_MS = 400;
 // edited storage) — it would dodge the expiry forever and can fall outside
 // Date's range ("Invalid Date" in the restored notice), so it reads as none.
 export const DRAFT_FUTURE_SKEW_MS = 24 * 60 * 60 * 1000;
-// Mirrors constants.mjs: boot waits at most this long for IndexedDB drafts.
+// Mirrors constants.ts: boot waits at most this long for IndexedDB drafts.
 export const DRAFT_HYDRATE_TIMEOUT_MS = 1500;
 const DRAFT_IDB_NAME = "wempos-forum-drafts";
 const DRAFT_IDB_STORE = "drafts";
 
+/** The slice of Storage the draft helpers touch. */
+                                                                                                  
+
+                                                  
+                                  
+                            
+                           
+ 
+
+/** An IndexedDB adapter: each call returns a promise. */
+                           
+                                               
+                                                 
+                                  
+                         
+ 
+
+                             
+               
+                  
+ 
+
+                                                    
+
+const fieldOf = (value         , key        )          =>
+  typeof value === "object" && value !== null ? Reflect.get(value, key) : undefined;
+
 // The optional account id scopes a draft to the member who typed it, so a
 // shared browser never restores one member's unsent text for another.
-export const draftKey = (formName, postId, board = null, accountId = null) =>
+export const draftKey = (
+  formName        ,
+  postId         ,
+  board          = null,
+  accountId          = null,
+)         =>
   DRAFT_PREFIX + (accountId ? "u" + accountId + ":" : "") +
   formName + ":" + (postId ?? "new") + (board ? ":" + board : "");
 
-export function clearDraft(storage, key) {
+export function clearDraft(storage              , key        )       {
   try {
     storage?.removeItem(key);
   } catch {
@@ -60,18 +92,21 @@ export function clearDraft(storage, key) {
 // Sign-out wipe: every forum draft in this browser goes, other keys stay.
 // An IndexedDB draft store wipes itself (see clearAll below); the returned
 // promise resolves when IndexedDB is done.
-export function clearAllDrafts(storage = browserStorage()) {
-  if (storage?.[IS_DRAFT_STORE]) return storage.clearAll();
+export function clearAllDrafts(storage               = browserStorage())                {
+  if (isDraftStore(storage)) return storage.clearAll();
   removeDraftKeys(storage);
   return Promise.resolve();
 }
 
-const IS_DRAFT_STORE = Symbol();
+const IS_DRAFT_STORE                = Symbol();
 
-function removeDraftKeys(storage) {
+const isDraftStore = (storage              )                        =>
+  storage != null && IS_DRAFT_STORE in storage && Boolean(Reflect.get(storage, IS_DRAFT_STORE));
+
+function removeDraftKeys(storage              )       {
   try {
     if (!storage) return;
-    const keys = [];
+    const keys           = [];
     for (let index = 0; index < storage.length; index += 1) {
       const key = storage.key(index);
       if (typeof key === "string" && key.startsWith(DRAFT_PREFIX)) keys.push(key);
@@ -82,26 +117,26 @@ function removeDraftKeys(storage) {
   }
 }
 
-const ignore = () => {};
+const ignore = ()       => {};
 
 // A Storage-shaped mirror over an IndexedDB adapter ({ entries, set, del,
 // clear }, each returning a promise). Reads hit the in-memory map; writes
 // update it at once and go through to IndexedDB in the background, so a
 // failing IndexedDB costs persistence, never the composer.
-export function createDraftStore({ idb, legacy = null }) {
-  const cache = new Map();
+export function createDraftStore({ idb, legacy = null }                                          )             {
+  const cache = new Map                ();
   return {
-    [IS_DRAFT_STORE]: true,
+    [IS_DRAFT_STORE]: true         ,
     get length() {
       return cache.size;
     },
-    key: (index) => [...cache.keys()][index] ?? null,
-    getItem: (key) => (cache.has(key) ? cache.get(key) : null),
-    setItem(key, value) {
+    key: (index        ) => [...cache.keys()][index] ?? null,
+    getItem: (key        ) => cache.get(key) ?? null,
+    setItem(key        , value        ) {
       cache.set(key, String(value));
       idb.set(key, String(value)).catch(ignore);
     },
-    removeItem(key) {
+    removeItem(key        ) {
       cache.delete(key);
       idb.del(key).catch(ignore);
     },
@@ -128,8 +163,8 @@ export function createDraftStore({ idb, legacy = null }) {
 
 // One-time move: each localStorage draft not already in IndexedDB is copied
 // across, then removed from localStorage (only after the copy succeeded).
-async function migrateLegacy(legacy, cache, idb) {
-  let keys = [];
+async function migrateLegacy(legacy              , cache                     , idb          )                {
+  const keys           = [];
   try {
     if (!legacy) return;
     for (let index = 0; index < legacy.length; index += 1) {
@@ -153,7 +188,7 @@ async function migrateLegacy(legacy, cache, idb) {
   }
 }
 
-export function saveDraft(storage, key, body, now = Date.now()) {
+export function saveDraft(storage              , key        , body         , now = Date.now())       {
   if (typeof body !== "string" || !body.trim()) {
     clearDraft(storage, key);
     return;
@@ -165,35 +200,37 @@ export function saveDraft(storage, key, body, now = Date.now()) {
   }
 }
 
-export function loadDraft(storage, key, now = Date.now()) {
+export function loadDraft(storage              , key        , now = Date.now())                {
   return loadDraftEntry(storage, key, now)?.body ?? null;
 }
 
 // Wave 31: the body plus when it was saved, for the "draft restored" notice.
-export function loadDraftEntry(storage, key, now = Date.now()) {
-  let raw;
+export function loadDraftEntry(storage              , key        , now = Date.now())                    {
+  let raw               ;
   try {
     raw = storage ? storage.getItem(key) : null;
   } catch {
     return null;
   }
   if (!raw) return null;
-  let draft;
+  let draft         ;
   try {
     draft = JSON.parse(raw);
   } catch {
     return null;
   }
-  if (!draft || typeof draft.body !== "string" || !Number.isFinite(draft.savedAt)) return null;
-  const age = now - draft.savedAt;
+  const body = fieldOf(draft, "body");
+  const savedAt = fieldOf(draft, "savedAt");
+  if (typeof body !== "string" || typeof savedAt !== "number" || !Number.isFinite(savedAt)) return null;
+  const age = now - savedAt;
   if (age > DRAFT_MAX_AGE_MS || age < -DRAFT_FUTURE_SKEW_MS) {
     clearDraft(storage, key);
     return null;
   }
-  return { body: draft.body, savedAt: draft.savedAt };
+  return { body, savedAt };
 }
 
-const localStorageOrNull = () => {
+const localStorageOrNull = ()                 => {
   try {
     return globalThis.localStorage ?? null;
   } catch {
@@ -201,14 +238,14 @@ const localStorageOrNull = () => {
   }
 };
 
-function idbAdapter() {
+function idbAdapter()                  {
   try {
     if (typeof globalThis.indexedDB === "undefined" || !globalThis.indexedDB) return null;
     const store = createStore(DRAFT_IDB_NAME, DRAFT_IDB_STORE);
     return {
       entries: () => entries(store),
-      set: (key, value) => set(key, value, store),
-      del: (key) => del(key, store),
+      set: (key        , value        ) => set(key, value, store),
+      del: (key        ) => del(key, store),
       clear: () => clear(store),
     };
   } catch {
@@ -225,31 +262,40 @@ if (draftStore) {
   ]);
 }
 
-const browserStorage = () => draftStore ?? localStorageOrNull();
+const browserStorage = ()               => draftStore ?? localStorageOrNull();
 
 // The storage every draft helper defaults to (the IndexedDB mirror, or
 // localStorage without IndexedDB) — draft-notice.js discards through it.
-export const draftStorage = () => browserStorage();
+export const draftStorage = ()               => browserStorage();
 
 // Wires one composer form: restores a saved draft into the empty textarea and
 // saves (debounced) on every input. The key rides on the form's dataset so the
 // submit handlers can clear it without recomputing it. Returns { savedAt }
 // when a draft was restored into the box (wave 31 notice), otherwise null.
-export function attachDraftAutosave(form, textarea, key, storage = browserStorage()) {
+export function attachDraftAutosave(
+  form                                ,
+  textarea                                        ,
+  key        ,
+  storage               = browserStorage(),
+)                             {
   if (!form || !textarea) return null;
   form.dataset.draftKey = key;
   const saved = loadDraftEntry(storage, key);
-  let restored = null;
+  let restored                             = null;
   if (saved && !textarea.value) {
     textarea.value = saved.body;
     textarea.dispatchEvent(new Event("input", { bubbles: true }));
     restored = { savedAt: saved.savedAt };
   }
-  let timer = null;
+  let timer                                           ;
   textarea.addEventListener("input", () => {
     clearTimeout(timer);
     timer = setTimeout(() => {
-      if (form.dataset.draftKey) saveDraft(storage, key, textarea.value);
+      if (!form.dataset.draftKey) return;
+      // A board's post template that nobody edited yet isn't a draft
+      // (board-templates.js keeps it on dataset.untouchedText).
+      if (form.dataset.untouchedText && textarea.value === form.dataset.untouchedText) clearDraft(storage, key);
+      else saveDraft(storage, key, textarea.value);
     }, DRAFT_SAVE_DELAY_MS);
   });
   return restored;
@@ -257,7 +303,7 @@ export function attachDraftAutosave(form, textarea, key, storage = browserStorag
 
 // Clears the stored draft AND disarms the form's key, so a debounced save
 // still pending from the last keystroke can't write the sent text back.
-export function clearFormDraft(form, storage = browserStorage()) {
+export function clearFormDraft(form                                , storage               = browserStorage())       {
   const key = form?.dataset?.draftKey;
   if (!key) return;
   delete form.dataset.draftKey;

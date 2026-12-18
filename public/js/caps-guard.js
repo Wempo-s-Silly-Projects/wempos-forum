@@ -35,10 +35,10 @@ const KEPT_TOKENS = /(https?:\/\/\S+|`[^`\n]*`|@[\w-]+)/gi;
 const SENTENCE_END = /[.!?\n]/;
 const LONE_I = /(^|[^\p{L}\p{N}_])i(?=$|[^\p{L}\p{N}_])/gu;
 
-const hasCase = (ch) => ch.toLowerCase() !== ch.toUpperCase();
-const plainParts = (text) => text.split(KEPT_TOKENS).filter((_, index) => index % 2 === 0);
+const hasCase = (ch        )          => ch.toLowerCase() !== ch.toUpperCase();
+const plainParts = (text        )           => text.split(KEPT_TOKENS).filter((_, index) => index % 2 === 0);
 
-export function isShouting(text) {
+export function isShouting(text         )          {
   if (typeof text !== "string" || !text) return false;
   let letters = 0;
   let upper = 0;
@@ -52,7 +52,7 @@ export function isShouting(text) {
 
 // Lowers a plain run, capitalising the first cased letter of each sentence.
 // Returns the new run and whether the next run still starts a sentence.
-function sentenceCaseRun(run, startsSentence) {
+function sentenceCaseRun(run        , startsSentence         )                                     {
   let atStart = startsSentence;
   let out = "";
   for (const ch of run.toLowerCase()) {
@@ -68,7 +68,7 @@ function sentenceCaseRun(run, startsSentence) {
   return { text: out.replace(LONE_I, "$1I"), atStart };
 }
 
-export function toSentenceCase(text) {
+export function toSentenceCase(text         )         {
   const parts = String(text ?? "").split(KEPT_TOKENS);
   let atStart = true;
   return parts.map((part, index) => {
@@ -82,7 +82,7 @@ export function toSentenceCase(text) {
   }).join("");
 }
 
-const makeButton = (document, className, label) => {
+const makeButton = (document          , className        , label        )                    => {
   const button = document.createElement("button");
   button.type = "button";
   button.className = className;
@@ -90,7 +90,7 @@ const makeButton = (document, className, label) => {
   return button;
 };
 
-export function createCapsGuard(bodyField, document) {
+export function createCapsGuard(bodyField                     , document          )                 {
   const note = document.createElement("div");
   note.className = "caps-guard";
   note.setAttribute("role", "status");
@@ -102,10 +102,10 @@ export function createCapsGuard(bodyField, document) {
   undo.hidden = true;
   note.append(text, fix, undo);
 
-  let undoValue = null;
+  let undoValue                = null;
   let applying = false;
 
-  const paint = () => {
+  const paint = ()       => {
     const lowered = undoValue !== null;
     const loud = !lowered && isShouting(String(bodyField.value ?? ""));
     note.hidden = !lowered && !loud;
@@ -115,7 +115,7 @@ export function createCapsGuard(bodyField, document) {
   };
   // Draft autosave and the character counter listen for input; our own
   // synthetic event must not clear the Undo it is announcing.
-  const setValue = (value) => {
+  const setValue = (value        )       => {
     bodyField.value = value;
     applying = true;
     try {

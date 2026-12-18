@@ -26,6 +26,7 @@
 // until it loads, bounded by CHAT_JUMP_MAX_PAGES. Nothing is stored.
 import { t } from "./i18n.js";
 import { conversationBase } from "./dm-extras.js";
+                                                      
 import { appendHighlighted } from "./search-highlight.js";
 import { isImeComposing } from "./focus-utils.js";
 
@@ -35,13 +36,42 @@ const QUERY_MAX_CHARS = 100;
 const TYPING_DELAY_MS = 300;
 const HIT_CLASS = "chat-widget-message-hit";
 
-export function chatSearchPath(conversation, query) {
+                                                        
+                                      
+                                           
+// One server hit; every field is read defensively.
+                         
+               
+                           
+                      
+                          
+ 
+// The search box; runSearch() searches now.
+                                                       
+                                  
+ 
+                                    
+                                
+                       
+                 
+                          
+ 
+                              
+                                                 
+                                    
+                    
+ 
+
+const resultsOf = (data         )          =>
+  typeof data === "object" && data !== null ? Reflect.get(data, "results") : undefined;
+
+export function chatSearchPath(conversation                 , query         )         {
   const params = new URLSearchParams();
   params.set("q", String(query ?? ""));
   return conversationBase(conversation) + "/search?" + params.toString();
 }
 
-function hitButton(document, hit, query, { onJump, formatTime }) {
+function hitButton(document          , hit               , query        , { onJump, formatTime }                                            )                    {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "chat-widget-search-hit";
@@ -63,8 +93,11 @@ function hitButton(document, hit, query, { onJump, formatTime }) {
 }
 
 // The search box for one conversation. `box.runSearch()` searches now.
-export function buildChatSearch(document, { conversation, apiFn, onJump, formatTime = (iso) => String(iso ?? "") }) {
-  const box = document.createElement("div");
+export function buildChatSearch(
+  document          ,
+  { conversation, apiFn, onJump, formatTime = (iso         ) => String(iso ?? "") }                   ,
+)                {
+  const box                = document.createElement("div");
   box.className = "chat-widget-search";
   const input = document.createElement("input");
   input.type = "search";
@@ -76,9 +109,9 @@ export function buildChatSearch(document, { conversation, apiFn, onJump, formatT
   results.className = "chat-widget-search-results";
   box.append(input, results);
   let latest = 0;
-  let timer = null;
+  let timer                                       = null;
 
-  const runSearch = async () => {
+  const runSearch = async ()                => {
     latest += 1;
     const ticket = latest;
     const query = input.value.trim();
@@ -89,7 +122,8 @@ export function buildChatSearch(document, { conversation, apiFn, onJump, formatT
     try {
       const data = await apiFn(chatSearchPath(conversation, query));
       if (ticket !== latest) return;
-      const hits = Array.isArray(data?.results) ? data.results : [];
+      const found = resultsOf(data);
+      const hits                           = Array.isArray(found) ? found : [];
       if (!hits.length) {
         const empty = document.createElement("p");
         empty.className = "chat-widget-search-empty";
@@ -106,33 +140,33 @@ export function buildChatSearch(document, { conversation, apiFn, onJump, formatT
 
   input.addEventListener("input", () => {
     if (timer !== null) clearTimeout(timer);
-    timer = setTimeout(() => { timer = null; runSearch(); }, TYPING_DELAY_MS);
+    timer = setTimeout(() => { timer = null; void runSearch(); }, TYPING_DELAY_MS);
   });
   input.addEventListener("keydown", (event) => {
     if (isImeComposing(event)) return;
     if (event.key === "Enter") {
       event.preventDefault?.();
-      runSearch();
+      void runSearch();
     } else if (event.key === "Escape") {
       input.value = "";
-      runSearch();
+      void runSearch();
     }
   });
   box.runSearch = runSearch;
   return box;
 }
 
-const findMessage = (scroll, id) => [...(scroll?.querySelectorAll("[data-message-id]") ?? [])]
+const findMessage = (scroll                               , id         )                 => [...(scroll?.querySelectorAll("[data-message-id]") ?? [])]
   .find((node) => node.getAttribute("data-message-id") === String(id)) ?? null;
 
 // Scrolls to and highlights message `id`; pages older (loadOlder resolves
 // true when it added messages) until it is painted. False when not found.
-export async function jumpToMessage(id, { getScroll, loadOlder, maxPages = CHAT_JUMP_MAX_PAGES }) {
+export async function jumpToMessage(id         , { getScroll, loadOlder, maxPages = CHAT_JUMP_MAX_PAGES }             )                   {
   for (let pages = 0; ; pages += 1) {
     const scroll = getScroll();
     const node = findMessage(scroll, id);
     if (node) {
-      scroll.querySelectorAll("." + HIT_CLASS).forEach((old) => old.classList.remove(HIT_CLASS));
+      scroll?.querySelectorAll("." + HIT_CLASS).forEach((old) => old.classList.remove(HIT_CLASS));
       node.classList.add(HIT_CLASS);
       node.scrollIntoView?.({ block: "center" });
       return true;

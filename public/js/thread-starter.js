@@ -26,23 +26,25 @@ import { t } from "./i18n.js";
 
 const CHIP_CLASS = "role-badge-op";
 
-function positiveId(value) {
+                                                                                      
+
+function positiveId(value         )                {
   const id = Number(value);
   return Number.isInteger(id) && id > 0 ? id : null;
 }
 
 // The root post's author id, or null for a removed account.
-export function threadStarterId(post) {
+export function threadStarterId(post                            )                {
   return post?.author ? positiveId(post.author.id) : null;
 }
 
-export function isThreadStarterReply(reply, starterId) {
+export function isThreadStarterReply(reply                            , starterId         )          {
   const starter = positiveId(starterId);
   if (!starter || !reply?.parent || !reply.author) return false;
   return positiveId(reply.author.id) === starter;
 }
 
-function createChip(document) {
+function createChip(document          )                  {
   const chip = document.createElement("span");
   chip.className = "role-badge " + CHIP_CLASS;
   chip.textContent = t("render.threadAuthor");
@@ -50,14 +52,14 @@ function createChip(document) {
   return chip;
 }
 
-function hasChip(row) {
+function hasChip(row         )          {
   if (typeof row.querySelector === "function") return Boolean(row.querySelector("." + CHIP_CLASS));
   return Array.from(row.children ?? []).some((child) => child.className?.split?.(" ").includes(CHIP_CLASS));
 }
 
 // Appends the chip to each starter reply's author row inside `container`.
 // Idempotent: a row that already carries the chip is left alone.
-export function markThreadStarterReplies(document, container, replies, starterId) {
+export function markThreadStarterReplies(document          , container                               , replies                                      , starterId         )       {
   if (!container || typeof container.querySelector !== "function") return;
   for (const reply of replies ?? []) {
     if (!isThreadStarterReply(reply, starterId)) continue;

@@ -37,11 +37,11 @@ the checker flags a dropped node, a duplicated node, an unsafe href and an
 identity mask. Suite pin: `tests/wave23-parser.test.mjs` (1,528 bodies, the
 same four properties, 5 ms budget, best of 5).
 
-### b. readSession joinedAt (api/core/auth.mjs:103,124)
+### b. readSession joinedAt (api/core/auth.ts:103,124)
 
 PASS. Additive field only; null when `created_at` is falsy. `users.created_at`
 is `INTEGER NOT NULL` (0001_initial.sql:13) and the only writer stores
-`nowSeconds()` (api/session.mjs:55-61), so the `toISOString` RangeError path
+`nowSeconds()` (api/session.ts:55-61), so the `toISOString` RangeError path
 is unreachable. Consumers: newcomer.js:84 (Date.parse + isFinite guard).
 
 ### c. Client delta

@@ -18,7 +18,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// Badge tooltips (Batch J): the role chips ("New", "You", "QOTD", the
+// Badge tooltips (Batch J): the role chips ("New", "You", the
 // thread-starter chip) explain themselves in a tooltip placed by the
 // vendored Floating UI (MIT), which flips and shifts it so it is never
 // clipped by the viewport. Unlike the native title it shows on keyboard
@@ -36,12 +36,21 @@ const TOOLTIP_GAP_PX = 6;
 const VIEWPORT_PADDING_PX = 8;
 const HIDE_DELAY_MS = 120;
 
+                                                                                             
+                        
+                                                                                                                 
+                  
+                                 
+                                               
+ 
+                                                                        
+
 let tooltipCount = 0;
-const open = new Map();
+const open = new Map                       ();
 
 // Moves a native title into data-tooltip (so two tooltips never stack) and
 // makes the chip reachable by keyboard. Idempotent.
-export function prepareTooltipTrigger(trigger) {
+export function prepareTooltipTrigger                   (trigger   )    {
   const title = trigger.getAttribute("title");
   if (title) {
     trigger.setAttribute("data-tooltip", title);
@@ -55,13 +64,14 @@ export function prepareTooltipTrigger(trigger) {
 
 // Every tooltip chip already on the page under `root` (run after a route
 // renders, so keyboard users can tab to chips they have not hovered).
-export function prepareTooltips(root) {
+export function prepareTooltips(root                               )       {
   root?.querySelectorAll?.(TOOLTIP_SELECTOR)?.forEach((trigger) => prepareTooltipTrigger(trigger));
 }
 
-const loadFloating = () => loadVendorScripts(globalThis.document, FLOATING_SOURCES, () => globalThis.FloatingUIDOM);
+const loadFloating = ()                        =>
+  loadVendorScripts(globalThis.document, FLOATING_SOURCES, () => Reflect.get(globalThis, "FloatingUIDOM")                            );
 
-async function floatingPosition(trigger, tip) {
+async function floatingPosition(trigger         , tip             )                {
   const { computePosition, flip, offset, shift } = await loadFloating();
   const { x, y } = await computePosition(trigger, tip, {
     placement: "top",
@@ -72,7 +82,7 @@ async function floatingPosition(trigger, tip) {
   tip.style.top = y + "px";
 }
 
-export function hideTooltip(trigger) {
+export function hideTooltip(trigger         )       {
   const entry = open.get(trigger);
   if (!entry) return;
   clearTimeout(entry.timer);
@@ -81,7 +91,9 @@ export function hideTooltip(trigger) {
   entry.tip.remove();
 }
 
-export async function showTooltip(document, trigger, { position = floatingPosition } = {}) {
+export async function showTooltip(
+  document          , trigger         , { position = floatingPosition }                            = {},
+)                              {
   prepareTooltipTrigger(trigger);
   const existing = open.get(trigger);
   if (existing) {
@@ -98,7 +110,7 @@ export async function showTooltip(document, trigger, { position = floatingPositi
   tip.textContent = text;
   document.body.append(tip);
   trigger.setAttribute("aria-describedby", tip.id);
-  const entry = { tip, timer: null };
+  const entry               = { tip, timer: undefined };
   open.set(trigger, entry);
   tip.addEventListener("pointerenter", () => clearTimeout(entry.timer));
   tip.addEventListener("pointerleave", () => scheduleHide(trigger));
@@ -110,23 +122,23 @@ export async function showTooltip(document, trigger, { position = floatingPositi
   return tip;
 }
 
-function scheduleHide(trigger) {
+function scheduleHide(trigger         )       {
   const entry = open.get(trigger);
   if (!entry) return;
   clearTimeout(entry.timer);
   entry.timer = setTimeout(() => hideTooltip(trigger), HIDE_DELAY_MS);
 }
 
-const triggerOf = (event) => event.target?.closest?.(TOOLTIP_SELECTOR) ?? null;
+const triggerOf = (event       )                 => (event.target                  )?.closest?.(TOOLTIP_SELECTOR) ?? null;
 
 // One set of delegated listeners for the whole page, so chips rendered
 // later (feeds, threads, profiles) need no wiring of their own.
-export function initTooltips(document) {
-  const show = (event) => {
+export function initTooltips(document          )       {
+  const show = (event       )       => {
     const trigger = triggerOf(event);
-    if (trigger) showTooltip(document, trigger);
+    if (trigger) void showTooltip(document, trigger);
   };
-  const hide = (event) => {
+  const hide = (event       )       => {
     const trigger = triggerOf(event);
     if (trigger) scheduleHide(trigger);
   };

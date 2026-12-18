@@ -27,23 +27,29 @@ import { jumpToNode } from "./focus-utils.js";
 // heading, so a long scroll has a clear finish and a one-press way back.
 // Page-view only: nothing is stored or requested.
 
-// Mirrors constants.mjs FEED_PAGE_SIZE (pinned equal by the wave-35 test).
+// Mirrors constants.ts FEED_PAGE_SIZE (pinned equal by the wave-35 test).
 export const FEED_END_PAGE_SIZE = 20;
 
 // True for a non-empty final page: short, or full with no further cursor.
 // An empty first page already shows the feed's empty-state line; an empty
 // Load older page (wave 40: the feed held exactly FEED_END_PAGE_SIZE posts,
 // so a cursor came back) is the end of the feed too.
-export function reachedFeedEnd(page, { olderPage = false } = {}) {
+/** A /api/posts page: its rows and the cursor for the next one. */
+                           
+                           
+                                
+ 
+
+export function reachedFeedEnd(page                             , { olderPage = false }                                   = {})          {
   const posts = page && Array.isArray(page.posts) ? page.posts : [];
   if (!posts.length) return olderPage;
-  return posts.length !== FEED_END_PAGE_SIZE || !page.nextBefore;
+  return posts.length !== FEED_END_PAGE_SIZE || !page?.nextBefore;
 }
 
-const firstHeading = (scope) =>
+const firstHeading = (scope                               )                     =>
   scope?.querySelector?.("h1") ?? scope?.querySelector?.("h2") ?? null;
 
-export function createFeedEnd(document, scope) {
+export function createFeedEnd(document          , scope                               )                 {
   const end = document.createElement("div");
   end.className = "feed-end";
   const text = document.createElement("p");

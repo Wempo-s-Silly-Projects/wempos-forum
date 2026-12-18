@@ -8,7 +8,7 @@ Every new route is staff-only and checks the role on the server.
 Problem: when a report comes in, a mod can't tell a one-off from a spam run
 without leaving the queue.
 
-- `GET /api/admin/users/:id/recent-posts` (`api/mod-tools.mjs`). It uses
+- `GET /api/admin/users/:id/recent-posts` (`api/mod-tools.ts`). It uses
   `requireStaff` (read), so anonymous gets 401 and members get 403. It returns
   the member's newest 10 posts in every visibility (hidden ones flagged), their
   public post count, and whether they have an active ban. The posture matches

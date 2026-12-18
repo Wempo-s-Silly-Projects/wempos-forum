@@ -43,7 +43,20 @@ export const GLOBAL_KEY_BINDINGS = Object.freeze({
 
 export const GLOBAL_SHORTCUT_ROWS = Object.freeze(["ux.keysHome", "ux.keysChat", "ux.keysSearch", "ux.keysHelp"]);
 
-const browserStorage = () => {
+                                                 
+                 
+                      
+                                       
+                                                           
+                
+                                                                                                      
+
+                     
+                                   
+                              
+ 
+
+const browserStorage = ()                 => {
   try {
     return globalThis.localStorage ?? null;
   } catch {
@@ -51,7 +64,7 @@ const browserStorage = () => {
   }
 };
 
-export function readGlobalKeysOn(storage = browserStorage()) {
+export function readGlobalKeysOn(storage                                  = browserStorage())          {
   try {
     return storage?.getItem(GLOBAL_KEYS_STORAGE_KEY) !== OFF_VALUE;
   } catch {
@@ -59,7 +72,7 @@ export function readGlobalKeysOn(storage = browserStorage()) {
   }
 }
 
-export function writeGlobalKeysOn(storage = browserStorage(), on = true) {
+export function writeGlobalKeysOn(storage                                  = browserStorage(), on = true)       {
   try {
     storage?.setItem(GLOBAL_KEYS_STORAGE_KEY, on ? ON_VALUE : OFF_VALUE);
   } catch {
@@ -67,14 +80,18 @@ export function writeGlobalKeysOn(storage = browserStorage(), on = true) {
   }
 }
 
-export function ignoreGlobalKey(event) {
+export function ignoreGlobalKey(event                                  )          {
   if (!event || event.defaultPrevented || event.isComposing || event.repeat) return true;
   return isTypingTarget(event.target);
 }
 
 // Wires each binding to its action through tinykeys; returns unsubscribe.
-export function bindGlobalKeys(target, actions, { storage = browserStorage(), tinykeys } = {}) {
-  const bindings = {};
+export function bindGlobalKeys(
+  target             ,
+  actions                  ,
+  { storage = browserStorage(), tinykeys }                                                                   ,
+)             {
+  const bindings                             = {};
   for (const [binding, name] of Object.entries(GLOBAL_KEY_BINDINGS)) {
     bindings[binding] = (event) => {
       if (ignoreGlobalKey(event) || !readGlobalKeysOn(storage)) return;
@@ -87,7 +104,7 @@ export function bindGlobalKeys(target, actions, { storage = browserStorage(), ti
   return tinykeys(target, bindings, { ignore: ignoreGlobalKey });
 }
 
-function createRow(document, key) {
+function createRow(document          , key        )                {
   const row = document.createElement("li");
   row.textContent = t(key);
   return row;
@@ -95,7 +112,10 @@ function createRow(document, key) {
 
 // The ? list: a native <dialog> (focus stays inside, Esc closes it) with
 // every shortcut the forum has and the on/off switch for the global ones.
-export function createShortcutHelp(document, { storage = browserStorage() } = {}) {
+export function createShortcutHelp(
+  document          ,
+  { storage = browserStorage() }                                                            = {},
+)                    {
   const dialog = document.createElement("dialog");
   dialog.className = "shortcut-help";
   dialog.setAttribute("aria-labelledby", "shortcut-help-title");
@@ -124,24 +144,31 @@ export function createShortcutHelp(document, { storage = browserStorage() } = {}
 
 // Opens the help dialog (built once per page) and hands focus back to
 // whatever had it when the dialog closes.
-function openShortcutHelp(document, state) {
-  state.dialog ??= createShortcutHelp(document);
-  if (!state.dialog.isConnected) {
-    document.body.append(state.dialog);
-    state.dialog.addEventListener("close", () => state.returnFocus?.focus?.());
+function openShortcutHelp(document          , state           )       {
+  const dialog = (state.dialog ??= createShortcutHelp(document));
+  if (!dialog.isConnected) {
+    document.body.append(dialog);
+    // activeElement is an HTML or SVG element; both can take focus back.
+    dialog.addEventListener("close", () => (state.returnFocus                      )?.focus?.());
   }
-  if (state.dialog.open) return;
+  if (dialog.open) return;
   state.returnFocus = document.activeElement;
-  state.dialog.showModal();
+  dialog.showModal();
 }
 
-export async function initGlobalKeys(document, { navigate, loadTinykeys = () => import("./vendor/tinykeys.js") } = {}) {
-  const state = { dialog: null, returnFocus: null };
-  const actions = {
+export async function initGlobalKeys(
+  document          ,
+  {
+    navigate,
+    loadTinykeys = () => import("./vendor/tinykeys.js"),
+  }                                                                                            ,
+)                      {
+  const state            = { dialog: null, returnFocus: null };
+  const actions                   = {
     home: () => navigate("/"),
-    chat: () => document.querySelector(".chat-widget-launcher")?.click(),
+    chat: () => document.querySelector             (".chat-widget-launcher")?.click(),
     search: () => {
-      const input = document.querySelector("#search-query");
+      const input = document.querySelector                  ("#search-query");
       input?.focus();
       input?.select?.();
     },

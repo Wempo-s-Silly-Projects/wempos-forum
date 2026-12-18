@@ -18,11 +18,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// The admin panel's own host (api/admin-host.mjs). The worker stamps
+// The admin panel's own host (api/admin-host.ts). The worker stamps
 // <meta name="admin-origin"> and <meta name="site-origin"> into the page when
 // the desk lives on its own host; without them the desk stays at /admin.
-const metaOrigin = (name, doc) => {
-  const content = doc?.querySelector?.(`meta[name="${name}"]`)?.content;
+const metaOrigin = (name        , doc                      )         => {
+  const content = doc?.querySelector?.                 (`meta[name="${name}"]`)?.content;
   return typeof content === "string" ? content : "";
 };
 
@@ -44,7 +44,7 @@ export function deskHref(path = "/admin", loc = globalThis.location, doc = globa
 
 // otherHostUrl(route, loc) -> the full URL this route belongs on when it is
 // on the wrong host, or "" when it belongs here.
-export function otherHostUrl(routeName, loc = globalThis.location, doc = globalThis.document) {
+export function otherHostUrl(routeName        , loc = globalThis.location, doc = globalThis.document) {
   const admin = adminOrigin(doc);
   const forum = forumOrigin(doc);
   if (!admin || !forum || !loc) return "";
@@ -56,11 +56,11 @@ export function otherHostUrl(routeName, loc = globalThis.location, doc = globalT
 // Paths only the Worker answers (the sign-in handoff). A click on one must
 // be a real page load: the router would treat it as a forum page and, on the
 // admin host, bounce it to the forum host, where it is a 404.
-export function isServerOnlyPath(pathname) {
+export function isServerOnlyPath(pathname        )          {
   return pathname.startsWith("/admin-handoff/");
 }
 
-// The admin host's sign-in: a trip through the forum (api/admin-host.mjs).
+// The admin host's sign-in: a trip through the forum (api/admin-host.ts).
 export function handoffStartHref(loc = globalThis.location) {
   return "/admin-handoff/start?next=" + encodeURIComponent(loc?.pathname || "/admin");
 }

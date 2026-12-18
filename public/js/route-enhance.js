@@ -23,19 +23,22 @@
 // something for it (a sortable table, a counter, an animated list), and a
 // library that fails to load leaves the page exactly as rendered.
 import { prefersReducedMotion } from "./focus-utils.js";
-import { releaseKeepAwake } from "./keep-awake.js";
-import { animateLists, motionTargets } from "./list-motion.js";
-import { loadTablesort, makeTablesSortable, sortableTables } from "./sortable-tables.js";
-import { countUpStats } from "./stat-count.js";
 import { prepareTooltips } from "./tooltips.js";
+import { currentLocale } from "./i18n.js";
+import { loadVendorScripts } from "./vendor-load.js";
 
-const quietly = (promise) => promise.catch(() => {});
+                                   
+                                                     
+                        
+                                                                                                           
+                       
+                                                                                    
 
-export function enhanceRoute(root, { win = globalThis } = {}) {
-  // A wake lock asked for on the last thread never outlives it (keep-awake.js).
-  releaseKeepAwake();
+const quietly =    (promise            )                    => promise.catch(() => {});
+
+export function enhanceRoute(root                               , { win = globalThis }                      = {})                     {
   prepareTooltips(root);
-  const jobs = [];
+  const jobs                     = [];
   if (sortableTables(root).length) {
     jobs.push(quietly(loadTablesort().then((Tablesort) => makeTablesSortable(root, { Tablesort }))));
   }
@@ -47,4 +50,87 @@ export function enhanceRoute(root, { win = globalThis } = {}) {
     jobs.push(quietly(import("./vendor/auto-animate.js").then(({ default: autoAnimate }) => animateLists(root, { autoAnimate, win }))));
   }
   return Promise.all(jobs);
+}
+
+// Stat counters (Batch J): a number marked data-count-up="<n>" (the
+// leaderboard scores) ticks up from zero once, with the vendored CountUp.js
+// (MIT), formatted for the reader's locale. The final number is already in
+// the markup, so under prefers-reduced-motion (or if CountUp fails to load)
+// the reader just sees it, static.
+
+const COUNT_ATTRIBUTE = "data-count-up";
+const DONE_ATTRIBUTE = "data-counted";
+const COUNT_SECONDS = 1.2;
+
+export function countUpStats(
+  root                               ,
+  { CountUp, win = globalThis, locale = currentLocale() }                                                              = {},
+)       {
+  if (typeof CountUp !== "function" || prefersReducedMotion(win)) return;
+  const format = (value        )         => Math.round(value).toLocaleString(locale);
+  root?.querySelectorAll?.             ("[" + COUNT_ATTRIBUTE + "]")?.forEach((node) => {
+    if (node.hasAttribute(DONE_ATTRIBUTE)) return;
+    const end = Number(node.getAttribute(COUNT_ATTRIBUTE));
+    if (!Number.isFinite(end)) return;
+    node.setAttribute(DONE_ATTRIBUTE, "");
+    new CountUp(node, end, { duration: COUNT_SECONDS, formattingFn: format }).start();
+  });
+}
+
+// Sortable tables (Batch J): the leaderboard and the desk's visit tables
+// sort by any column with the vendored tablesort (MIT) and its number
+// plugin. tablesort makes each header a focusable columnheader that sorts on
+// click or Enter and keeps aria-sort on the sorted one, so screen readers
+// hear the order. Sorting is client-only, over the rows already shown.
+
+export const SORTABLE_TABLE_SELECTOR = "table.leaderboard-table, table.visits-table"; // i18n-ignore
+export const TABLESORT_SOURCES = Object.freeze([
+  "/js/vendor/tablesort.min.js",
+  "/js/vendor/tablesort.number.min.js",
+]);
+const SORTABLE_WIRED_ATTRIBUTE = "data-sortable";
+
+export const loadTablesort = ()                         =>
+  loadVendorScripts(globalThis.document, TABLESORT_SOURCES, () => Reflect.get(globalThis, "Tablesort")                             ); // i18n-ignore (global name)
+
+export function sortableTables(root                               )            {
+  return [...(root?.querySelectorAll?.(SORTABLE_TABLE_SELECTOR) ?? [])]
+    .filter((table) => !table.hasAttribute(SORTABLE_WIRED_ATTRIBUTE));
+}
+
+export function makeTablesSortable(root                               , { Tablesort }                              )       {
+  for (const table of sortableTables(root)) {
+    table.setAttribute(SORTABLE_WIRED_ATTRIBUTE, "");
+    new Tablesort(table);
+  }
+}
+
+// List motion (Batch J): the vendored AutoAnimate (MIT) eases replies, poll
+// rows and notifications in and out when they are added, removed or
+// reordered. Each list is wired once; under prefers-reduced-motion nothing
+// is wired at all, so lists change instantly exactly as before.
+
+const LIST_SELECTOR = ".replies-list, .post-poll";
+const ITEM_PARENT_SELECTOR = ".notification-item";
+const MOTION_WIRED_ATTRIBUTE = "data-auto-animate";
+const MOTION_MS = 180;
+
+// The containers under `root` that get motion: reply lists, poll blocks and
+// the parent of the notification rows.
+export function motionTargets(root                               )                {
+  const targets = new Set             (root?.querySelectorAll?.             (LIST_SELECTOR) ?? []);
+  const item = root?.querySelector?.             (ITEM_PARENT_SELECTOR);
+  if (item?.parentElement) targets.add(item.parentElement);
+  return [...targets];
+}
+
+export function animateLists(
+  root                               , { autoAnimate, win = globalThis }                                                 = {},
+)       {
+  if (typeof autoAnimate !== "function" || prefersReducedMotion(win)) return;
+  for (const target of motionTargets(root)) {
+    if (target.hasAttribute(MOTION_WIRED_ATTRIBUTE)) continue;
+    target.setAttribute(MOTION_WIRED_ATTRIBUTE, "");
+    autoAnimate(target, { duration: MOTION_MS });
+  }
 }

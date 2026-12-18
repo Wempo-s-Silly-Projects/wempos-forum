@@ -1,0 +1,9 @@
+# Copyright 2026 ItsWempo
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 ItsWempo
+#
+# SKELETON. HTTPS is automatic (Let's Encrypt). Replace the host name.
+{$SITE_HOST:localhost} {
+	encode zstd gzip
+	reverse_proxy forum:8787
+}

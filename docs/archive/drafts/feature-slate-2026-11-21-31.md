@@ -8,7 +8,7 @@ silently, with no way to drop one except clearing the box by hand.
 
 Defects (RED test first, then fix; `tests/wave31-hardening.test.mjs`):
 
-- **MEDIUM — upload count gate ran late** (`api/attachments.mjs`). The
+- **MEDIUM — upload count gate ran late** (`api/attachments.ts`). The
   multipart reader refused a 4th image/GIF only after the loop, so every
   `images` part was read, sanitized, hashed and looked up in D1 (2 queries
   each) first; inside the ~30.5 MiB request ceiling one request could drive
@@ -61,5 +61,5 @@ in en and all 20 locales.
 
 ## Gates
 
-No migration. One server change (`api/attachments.mjs`, earlier refusal,
+No migration. One server change (`api/attachments.ts`, earlier refusal,
 same error text). Deploy follows the normal push then `pnpm run deploy`.

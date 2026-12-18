@@ -28,15 +28,15 @@ import { syncDayHeadings } from "./notification-days.js";
 const ROW_SELECTOR = ".notification-item";
 const UNREAD_CLASS = "notification-unread";
 
-const isUnreadRow = (row) => String(row.className ?? "").split(" ").includes(UNREAD_CLASS);
+const isUnreadRow = (row         )          => String(row.className ?? "").split(" ").includes(UNREAD_CLASS);
 
 // Hides the section's read rows when `on` (shows every row when off) and
 // reveals the "No unread notifications." line when nothing is left showing.
-export function applyUnreadOnly(section, status, on) {
-  const rows = [...section.querySelectorAll(ROW_SELECTOR)];
+export function applyUnreadOnly(section            , status             , on         )       {
+  const rows = [...section.querySelectorAll             (ROW_SELECTOR)];
   for (const row of rows) row.hidden = Boolean(on) && !isUnreadRow(row);
   // v4.44: a day heading with nothing left showing under it hides too.
-  syncDayHeadings(section, (node) => rows.includes(node));
+  syncDayHeadings(section, (node             ) => rows.includes(node));
   const empty = Boolean(on) && !rows.some(isUnreadRow);
   status.textContent = empty ? t("bell.noUnread") : "";
   status.hidden = !empty;
@@ -45,7 +45,7 @@ export function applyUnreadOnly(section, status, on) {
 // The labelled checkbox plus its empty-state line (role=status, so the empty
 // result is announced). The change handler reads the section's rows at that
 // moment, so the toggle can be built before the rows are appended.
-export function createUnreadOnlyToggle(document, section) {
+export function createUnreadOnlyToggle(document          , section            )                 {
   const wrap = document.createElement("div");
   wrap.className = "notifications-filter";
   const label = document.createElement("label");

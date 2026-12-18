@@ -14,12 +14,19 @@ env:
   # gitleaks_8.30.1_checksums.txt release asset (github.com/gitleaks/gitleaks).
   GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # Only a superseded pull-request run is cancelled; runs on main finish.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   gitleaks:
-    runs-on: blacksmith-4vcpu-ubuntu-2604
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0 # full history: every commit is scanned
       - name: Install gitleaks (pinned release, checksum-verified)
         shell: bash
