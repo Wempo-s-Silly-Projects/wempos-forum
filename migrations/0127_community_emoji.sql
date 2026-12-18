@@ -1,4 +1,4 @@
--- 0125: community emoji (2026-12-18). Members upload a small picture under a
+-- 0127: community emoji (2026-12-18). Members upload a small picture under a
 -- :name: shortcode; it waits in the desk's media queue until an admin
 -- approves it, then anyone can use it in posts, replies and chat.
 --
