@@ -664,16 +664,28 @@ function applySkeletonPasses(masked: string[], text: string, entries: readonly E
 }
 
 // Strings come back filtered; anything else passes through untouched.
+// Emoji the forum bans outright (Wempo, 2026-12-18: 🖕 "baned"). Masked like a
+// filtered word wherever the word filter runs (posts, replies, edits, DMs,
+// chat, statuses), even when the word list is empty. A skin tone or VS16
+// right after it is masked with it.
+const BANNED_EMOJI = /\u{1F595}(?:[\u{1F3FB}-\u{1F3FF}]|\uFE0F)?/gu;
+export function maskBannedEmoji(text: string): string {
+  return text.replace(BANNED_EMOJI, "#");
+}
+
 export function applyWordFilter(text: string, wordsRaw: unknown): string;
 export function applyWordFilter<T>(text: T, wordsRaw: unknown): T;
-export function applyWordFilter(text: unknown, wordsRaw: unknown): unknown {
+export function applyWordFilter(input: unknown, wordsRaw: unknown): unknown {
   // Non-string text passes through unchanged by design: in production the
   // only caller hands this the output of requiredText() (always a trimmed,
   // non-empty string), and api/filter.ts deliberately stays a pure module
   // with no HttpError dependency. The passthrough keeps the module testable
   // and cannot weaken any API validation, which happens before this call.
-  // An unset/empty/whitespace-only words secret is likewise a strict no-op.
-  if (typeof text !== "string" || typeof wordsRaw !== "string") return text;
+  // Banned emoji are masked first; past that, an unset/empty/whitespace-only
+  // words secret is a strict no-op.
+  if (typeof input !== "string") return input;
+  const text = maskBannedEmoji(input);
+  if (typeof wordsRaw !== "string") return text;
   const compiled = compiledFilter(wordsRaw);
   // Strict no-op only when the list produced NOTHING to match — a regex-only
   // list (zero literal words) must still run its pattern passes.

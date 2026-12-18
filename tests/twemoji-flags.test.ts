@@ -22,8 +22,8 @@
 // ":name_flag:" shortcodes in plain post text.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
-import { FLAG_NAMES, FORUM_EMOJI, MOREMOJI_FACES, MOREMOJI_FLAGS, flagSrc, shortcodeSrc } from "#client/twemoji-flags.js";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { FLAG_NAMES, FORUM_EMOJI, MOREMOJI_FACES, MOREMOJI_FLAGS, SHORTCODE_ALIASES, flagSrc, shortcodeSrc } from "#client/twemoji-flags.js";
 import { parseInline, maskSpoilers } from "#client/markdown.js";
 import { makeFakeDocument } from "./helpers/fake-dom.ts";
 
@@ -108,19 +108,35 @@ test("forum emoji: every name has its SVG, no clash with other shortcodes", () =
   for (const name of FORUM_EMOJI) {
     assert.ok(!FLAG_NAMES.has(name) && !MOREMOJI_FACES.has(name) && !MOREMOJI_FLAGS.has(name), name);
   }
-  assert.equal(shortcodeSrc("tux"), "/img/forum-emoji/tux.svg");
-  assert.equal(shortcodeSrc("anubis"), null, ":anubis: was dropped on purpose");
-  const [bot] = imgs(render("ask :wempogpt:"));
-  assert.equal(bot.getAttribute("src"), "/img/forum-emoji/wempogpt.svg");
-  assert.equal(bot.getAttribute("class"), "emoji-custom");
+  assert.deepEqual([...FORUM_EMOJI].sort(), ["admin", "ban_hammer", "bruh", "forum", "mac", "terminal", "v2", "welcome"]);
+  assert.equal(shortcodeSrc("bruh"), "/img/forum-emoji/bruh.svg");
+  for (const gone of ["anubis", "tux", "tux_laptop", "wempogpt", "wemposclaude", "owner", "fedora", "github", "git", "windows", "code", "opensource", "code_bug"]) {
+    assert.equal(shortcodeSrc(gone), null, `:${gone}: was dropped on purpose`);
+  }
+  const [hammer] = imgs(render("bonk :ban_hammer:"));
+  assert.equal(hammer.getAttribute("src"), "/img/forum-emoji/ban_hammer.svg");
+  assert.equal(hammer.getAttribute("class"), "emoji-custom");
+  assert.equal(imgs(render("ask :wempogpt:")).length, 0, "removed names stay plain text");
 });
 
-test("forum emoji are credited, Tux under Larry Ewing's own terms", () => {
+test("forum emoji are credited CC-BY 4.0, and the Tux credit left with Tux", () => {
   const reuse = readFileSync(new URL("../REUSE.toml", import.meta.url), "utf8");
   assert.match(reuse, /path = "public\/img\/forum-emoji\/\*\.svg"[\s\S]*?CC-BY-4\.0/);
-  assert.match(reuse, /tux_laptop\.svg"\][\s\S]*?Larry Ewing[\s\S]*?LicenseRef-Tux/);
-  const terms = readFileSync(new URL("../LICENSES/LicenseRef-Tux.txt", import.meta.url), "utf8");
-  assert.match(terms, /Permission to use and\/or modify this image is granted provided you\s+acknowledge me lewing@isc\.tamu\.edu and The GIMP if someone asks\./);
+  assert.doesNotMatch(reuse, /LicenseRef-Tux/);
+  assert.ok(!existsSync(new URL("../LICENSES/LicenseRef-Tux.txt", import.meta.url)));
   const html = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
-  assert.match(html, /data-i18n="shell\.tuxCredit" href="https:\/\/isc\.tamu\.edu\/~lewing\/linux\/"/);
+  assert.doesNotMatch(html, /tuxCredit/);
+});
+
+test(":colon_three: now draws MOREmoji's human :3 (:owo:), and our own picture is gone", () => {
+  assert.equal(SHORTCODE_ALIASES["colon_three"], "owo");
+  assert.equal(shortcodeSrc("colon_three"), "/img/moremoji/owo.svg");
+  assert.equal(FORUM_EMOJI.has("colon_three"), false);
+  assert.ok(!oursFiles.includes("colon_three.svg"));
+  for (const target of Object.values(SHORTCODE_ALIASES)) assert.ok(shortcodeSrc(target), target);
+  const [face] = imgs(render("hi :colon_three:"));
+  assert.equal(face?.getAttribute("src"), "/img/moremoji/owo.svg");
+  assert.equal(face?.getAttribute("alt"), ":colon_three:");
+  assert.equal(face?.getAttribute("class"), "emoji-custom");
+  assert.equal(shortcodeSrc("hasOwnProperty"), null, "only real aliases");
 });

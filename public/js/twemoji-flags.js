@@ -82,19 +82,23 @@ export const MOREMOJI_FLAGS = Object.freeze(new Set([
   "pangender_flag", "philadelphia_pride_flag", "transmasc_flag", "two_spirit_flag", "xenogender_flag",
 ]));
 
-// Our own Twemoji-style emoji (forum roles and bots, plus a few for Wempo's
-// interests). Original art, CC-BY 4.0, except :tux: and :tux_laptop:, which
-// restyle Larry Ewing's Tux (credited in the footer). Self-hosted in
-// public/img/forum-emoji/.
+// Our own Twemoji-style emoji (forum roles plus a few for Wempo's interests).
+// Original art, CC-BY 4.0, self-hosted in public/img/forum-emoji/. Wempo cut
+// the set down to these on 2026-12-18; the rest stay plain text in old posts.
 export const FORUM_EMOJI = Object.freeze(new Set([
-  "colon_three", "wempogpt", "wemposclaude", "owner", "admin", "ban_hammer", "forum", "v2", "welcome",
-  "tux", "tux_laptop", "fedora", "github", "git", "mac", "windows", "terminal", "code", "opensource",
-  "code_bug", "bruh",
+  "admin", "ban_hammer", "forum", "v2", "welcome", "mac", "terminal", "bruh",
 ]));
+
+// Old names that now draw another picture. :colon_three: was our own face
+// until Wempo picked MOREmoji's human :3, :owo:, for it (2026-12-18), so posts that
+// already say :colon_three: keep showing a :3 face.
+export const SHORTCODE_ALIASES                                   = Object.freeze({ colon_three: "owo" });
 
 // Every ":name:" shortcode the forum draws, and its picture; null leaves the
 // text as it is.
 export function shortcodeSrc(name        )                {
+  const alias = Object.hasOwn(SHORTCODE_ALIASES, name) ? SHORTCODE_ALIASES[name] : undefined;
+  if (alias) return shortcodeSrc(alias);
   if (FLAG_NAMES.has(name)) return flagSrc(name);
   if (MOREMOJI_FACES.has(name) || MOREMOJI_FLAGS.has(name)) return `/img/moremoji/${name}.svg`;
   if (FORUM_EMOJI.has(name)) return `/img/forum-emoji/${name}.svg`;

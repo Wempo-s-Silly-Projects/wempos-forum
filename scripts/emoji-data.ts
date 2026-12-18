@@ -39,6 +39,10 @@ const GROUPS = new Map<string, string>([
 ]);
 const TONES = new Set([0x1f3fb, 0x1f3fc, 0x1f3fd, 0x1f3fe, 0x1f3ff]);
 const VS16 = 0xfe0f;
+// Emoji the forum doesn't offer at all (Wempo, 2026-12-18: 🖕 "baned"). Any
+// sequence that uses one of these code points, skin tones included, is left
+// out of the picker; the server blocks them in posts and chat too.
+export const BANNED_POINTS: ReadonlySet<number> = new Set([0x1f595]);
 
 const slug = (name: string): string => name.replaceAll("#", "hash").replaceAll("*", "asterisk").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
   .replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
@@ -65,7 +69,7 @@ export function parseEmojiTest(text: string): Map<string, string[]> {
   const all = new Set(rows.map((row) => row.points.join(",")));
   const out = new Map<string, string[]>([...GROUPS.values()].map((key) => [key, []]));
   for (const row of rows) {
-    if (row.points.some((point) => TONES.has(point))) continue;
+    if (row.points.some((point) => TONES.has(point) || BANNED_POINTS.has(point))) continue;
     const tone = all.has(toned(row.points, 0x1f3fb).join(","));
     const char = String.fromCodePoint(...row.points);
     out.get(row.group)?.push(char + "~" + slug(row.name) + (tone ? "~t" : ""));

@@ -19,7 +19,7 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // Emoji picker (module "emoji-picker", on by default by owner ask): the
-// generated Emoji 17.0 list, the tone rule, search, the pride flags from
+// generated Emoji 18.0 list, the tone rule, search, the pride flags from
 // FLAG_NAMES, and the composer flow (open, pick, the text lands in the field).
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -43,8 +43,8 @@ const groups = () => new Map(GROUP_ORDER.filter((key) => key !== "recent")
     return [key, images ? images() : parseGroup(EMOJI_GROUPS[key as keyof typeof EMOJI_GROUPS])];
   }));
 
-test("the list is Emoji 17.0 (Twemoji 17.0.3), every group filled, no toned duplicates", () => {
-  assert.equal(EMOJI_VERSION, "17.0");
+test("the list is Emoji 18.0 (Twemoji 17.0.3 + our Unicode 18 extras), every group filled, no toned duplicates", () => {
+  assert.equal(EMOJI_VERSION, "18.0");
   let total = 0;
   for (const [key, packed] of Object.entries(EMOJI_GROUPS)) {
     const list = parseGroup(packed);
