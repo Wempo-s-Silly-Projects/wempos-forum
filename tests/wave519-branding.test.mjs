@@ -263,7 +263,7 @@ test("the admin desk has a branding section that saves through /api/admin/brandi
   const admin = source("public/js/routes/admin.js");
   assert.match(admin, /slug: "branding"/);
   assert.match(admin, /"branding-save":/);
-  const desk = source("public/js/desk/branding.js");
+  const desk = source("public/js/desk/site-look.js");
   assert.match(desk, /\/api\/admin\/branding/);
   assert.doesNotMatch(desk, /innerHTML|outerHTML|insertAdjacentHTML/);
 });

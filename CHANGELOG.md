@@ -37,6 +37,16 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 - The rough read-time estimate on threads (the reading progress bar stays).
 
+## [5.97.18] - 2026-12-18
+
+### Fixed
+
+- The admin desk no longer breaks in browsers whose content blocker hides
+  any file named "branding": the branding page's code moved to
+  `desk/site-look.js`.
+- The admin desk's "sign in" button goes through the sign-in handoff again
+  instead of landing on a "page not found".
+
 ## [5.97.17] - 2026-12-18
 
 ### Added

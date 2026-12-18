@@ -44,7 +44,7 @@ import { createMemberPeek } from "../desk/member-tools.js";
 import { createMemberNotes, memberNotesPath } from "../desk/staff-tools.js";
 import { adminTagPath, createTagManager } from "../tags.js";
 import { createFilterEditor } from "../desk/filter.js";
-import { createBrandingEditor, submitBrandingSave } from "../desk/branding.js";
+import { createBrandingEditor, submitBrandingSave } from "../desk/site-look.js";
 import { createFoolsSwitch, isOwner, submitFoolsSave } from "../desk/saturday-fools.js";
 import {
   buildChatLog,
