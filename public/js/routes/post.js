@@ -56,6 +56,7 @@ import { anchorReplyCard, bindReplyHashChange, highlightReplyFromHash } from "..
 import { startReadingProgress } from "../reading-progress.js";
 import { createShareButton, shareMenuOffersCopyLink } from "../share.js";
 import { createSlowModeForm, createSlowModeNote, slowModePath } from "../slow-mode.js";
+import { createMoveBoardControl } from "../move-board.js";
 import { loadPostTimers } from "../post-timers.js";
 import { attachEmojiReactions } from "../emoji-reactions.js";
 import { attachSolvedControls } from "../solved.js";
@@ -120,6 +121,10 @@ async function renderPostRoute(route                 , context                  
   const staffForms                    = [];
   if (!post.parent && (viewer?.role === "owner" || viewer?.role === "admin")) {
     staffForms.push(createSlowModeForm(document, post.id, post.slowModeSeconds));
+    // Move to another board (quiet boards): same row style as slow mode, in
+    // the Staff menu. Only the board changes; the author gets a friendly bell.
+    const moveBoard = createMoveBoardControl(document, post);
+    if (moveBoard) staffForms.push(moveBoard);
   }
   // Thread lock (v5.51): the note for everyone; staff also read the reason
   // from the desk route (a failed read just leaves it out).

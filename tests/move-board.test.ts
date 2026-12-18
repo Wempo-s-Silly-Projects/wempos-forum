@@ -194,7 +194,7 @@ test("move-board client: desk panel lists moves as post links, empty state other
 
 test("move-board wiring: worker route, post control, bell text, desk page, keys", () => {
   assert.match(read("worker.ts"), /handleMoveBoardRoutes/);
-  assert.match(read("src/client/render.ts"), /createMoveBoardControl\(/);
+  assert.match(read("src/client/routes/post.ts"), /staffForms\.push\(moveBoard\)/);
   assert.match(read("src/client/notifications.ts"), /moveBoard\.notification/);
   assert.match(read("src/client/routes/admin.ts"), /\{ slug: "board-moves", labelKey: "admin\.section\.boardMoves" \}/);
   const en = JSON.parse(read("public/locales/en.json")) as Record<string, string>;
