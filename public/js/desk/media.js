@@ -49,6 +49,15 @@ import { stillGifToggle } from "../still-gif.js";
                            
  
 
+/** One community emoji waiting for review. */
+                        
+              
+               
+                   
+                             
+                     
+ 
+
 /** One uploaded GIF waiting for review. */
                       
               
@@ -191,8 +200,54 @@ function createGifQueue(gifs                       , document          )        
   return list;
 }
 
+// Community emoji queue (2026-12-18): the picture at emoji size and at a
+// bigger size (so a detail hidden at 24px is still seen), its :name:, who
+// sent it. Approve adds it for everyone; reject deletes it.
+function createEmojiQueue(emoji                         , document          )                 {
+  const list = document.createElement("div");
+  list.className = "emoji-review-queue";
+  if (!emoji.length) {
+    addText(document, list, "p", t("desk.media.emojiEmpty"), "empty-state");
+    return list;
+  }
+  for (const item of emoji) {
+    const card = document.createElement("article");
+    card.className = "attachment-card emoji-review-card";
+    addText(document, card, "h3", ":" + item.name + ":");
+    addText(document, card, "p", t("desk.media.gifUploaded", { uploader: item.uploader, when: new Date(item.createdAt).toLocaleString(currentLocale()) }), "muted");
+    const previews = document.createElement("div");
+    previews.className = "emoji-review-previews";
+    for (const size of [24, 96]) {
+      const image = document.createElement("img");
+      image.src = item.previewUrl;
+      image.alt = size === 24 ? t("desk.media.emojiAlt", { name: item.name }) : "";
+      image.width = size;
+      image.height = size;
+      image.loading = "lazy";
+      image.addEventListener("error", () => { image.hidden = true; });
+      previews.append(image);
+    }
+    card.append(previews);
+    const actions = document.createElement("div");
+    actions.className = "form-actions";
+    for (const [decision, label] of [["approve", t("desk.media.approve")], ["reject", t("desk.media.reject")]]         ) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = decision === "approve" ? "button button-primary" : "button button-danger";
+      button.dataset.action = decision === "approve" ? "emoji-approve" : "emoji-reject";
+      button.dataset.emojiId = String(item.id);
+      button.textContent = label;
+      actions.append(button);
+    }
+    card.append(actions);
+    list.append(card);
+  }
+  return list;
+}
+
 export {
   createAttachmentQueue,
+  createEmojiQueue,
   createAvatarQueue,
   createGifQueue,
 };

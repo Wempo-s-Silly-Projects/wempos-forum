@@ -3854,6 +3854,32 @@ mark.search-hit {
   vertical-align: -0.25em;
 }
 
+/* Community emoji (2026-12-18): your uploads in Settings, the desk queue. */
+.community-emoji-mine {
+  padding: 0;
+  list-style: none;
+}
+.community-emoji-item {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin: 0.4rem 0;
+}
+.community-emoji-preview {
+  width: 2rem;
+  height: 2rem;
+  object-fit: contain;
+}
+.emoji-review-previews {
+  display: flex;
+  gap: 1rem;
+  align-items: end;
+}
+.emoji-review-previews img {
+  object-fit: contain;
+}
+
 .spoiler {
   padding: 0 0.15em;
   border-radius: 3px;

@@ -383,7 +383,7 @@ async function renderAdminRoute(route: AdminRoute, context: AdminContext, versio
   }
   // Dashboard: count every work queue and surface what actually needs eyes —
   // status cards first, then the queue tiles.
-  const [reports, appeals, attachments, avatars, gifs, css, profileReports, hidden, dmReports] = await Promise.all([
+  const [reports, appeals, attachments, avatars, gifs, css, profileReports, hidden, dmReports, emoji] = await Promise.all([
     api("/api/admin/reports"),
     api("/api/admin/appeals"),
     api("/api/admin/attachments"),
@@ -393,9 +393,10 @@ async function renderAdminRoute(route: AdminRoute, context: AdminContext, versio
     api("/api/admin/profile-reports"),
     api("/api/admin/hidden"),
     api("/api/admin/dm-reports"),
+    api("/api/admin/emoji"),
   ]) as [
     Rows<"reports">, { appeals: readonly { status?: unknown }[] }, Rows<"attachments">, Rows<"avatars">, Rows<"gifs">,
-    Rows<"cssSubmissions">, Rows<"profileReports">, Rows<"hidden">, Rows<"dmReports">,
+    Rows<"cssSubmissions">, Rows<"profileReports">, Rows<"hidden">, Rows<"dmReports">, Rows<"emoji">,
   ];
   if (version !== state.renderVersion) return;
   addHeading(content, t("admin.section.dashboard"), 1);
@@ -405,7 +406,7 @@ async function renderAdminRoute(route: AdminRoute, context: AdminContext, versio
   const counts: Record<string, number> = {
     "reports": reports.reports.length + profileReports.profileReports.length + dmReports.dmReports.length,
     "appeals": appeals.appeals.filter((a) => a.status === "pending").length,
-    "media": attachments.attachments.length + avatars.avatars.length + gifs.gifs.length,
+    "media": attachments.attachments.length + avatars.avatars.length + gifs.gifs.length + emoji.emoji.length,
     "css": css.cssSubmissions.length,
     "hidden": hidden.hidden.length,
   };
@@ -860,6 +861,16 @@ export const ACTIONS = {
       await api("/api/admin/gifs/" + encodeURIComponent(String(button.dataset.gifId)) + "/approve", { method: "POST" });
       await state.renderRoute?.(state.activeRoute);
       setMessage(t("admin.msg.gifApproved"));
+    },
+    "emoji-approve": async (button) => {
+      await api("/api/admin/emoji/" + encodeURIComponent(String(button.dataset.emojiId)) + "/approve", { method: "POST" });
+      await state.renderRoute?.(state.activeRoute);
+      setMessage(t("admin.msg.emojiApproved"));
+    },
+    "emoji-reject": async (button) => {
+      await api("/api/admin/emoji/" + encodeURIComponent(String(button.dataset.emojiId)) + "/reject", { method: "POST" });
+      await state.renderRoute?.(state.activeRoute);
+      setMessage(t("admin.msg.emojiRejected"));
     },
     "gif-reject": async (button) => {
       await api("/api/admin/gifs/" + encodeURIComponent(String(button.dataset.gifId)) + "/reject", { method: "POST" });
