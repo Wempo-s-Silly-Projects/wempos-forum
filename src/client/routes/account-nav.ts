@@ -41,6 +41,7 @@ import { clearAllRecents } from "../gallery-picks.ts";
 import { clearAllRecentSearches } from "../recent-searches.ts";
 import { clearAllThreadOutline } from "../thread-outline.ts";
 import { clearAllEmojiPicker } from "../emoji-picker.ts";
+import { clearAllCommunityEmoji } from "../community-emoji.ts";
 import { createNotificationBell } from "../notifications.ts";
 import { createShortcutSheet } from "../shortcut-sheet.ts";
 import { createDisclosure } from "../thread-actions.ts";
@@ -379,6 +380,7 @@ function wipeAccountLocalData(): void {
   clearAllRecentSearches();
   clearAllThreadOutline();
   clearAllEmojiPicker();
+  clearAllCommunityEmoji();
 }
 
 export const ACTIONS = {

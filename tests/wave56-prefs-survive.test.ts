@@ -120,8 +120,9 @@ const REMOVAL = /\.removeItem\s*\(|(?:local|session)Storage\s*\.\s*clear\s*\(|st
 // opt-in confetti, cleared by the wipe; the switches themselves stay).
 // v5.82.1 added emoji-picker.js (the picker's recents); 2026-12-15 removed
 // it with the picker. 2026-12-16: the custom picker is back (recents + tone,
-// cleared by the wipe).
-const REMOVAL_FILES = ["catch-up.js", "chat-mutes.js", "chat-pins.js", "drafts.js", "emoji-picker.js", "fun/settings.js", "gallery-picks.js", "invite.js",
+// cleared by the wipe). 2026-12-18: + community-emoji.js (the cached
+// community emoji list, cleared by the wipe).
+const REMOVAL_FILES = ["catch-up.js", "chat-mutes.js", "chat-pins.js", "community-emoji.js", "drafts.js", "emoji-picker.js", "fun/settings.js", "gallery-picks.js", "invite.js",
   "newcomer.js", "recent-searches.js", "share.js", "thread-outline.js"];
 
 test("storage removals appear only in the account-scoped families", () => {

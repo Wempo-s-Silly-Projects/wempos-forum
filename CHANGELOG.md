@@ -20,6 +20,17 @@ tools, the guest edge cache and the 2FA relay for Wempo Accounts.
 production database migrations 0077 (maintenance state), 0100-0102, 0104
 and 0106-0124 were applied before the deploy.
 
+### Added
+
+- **community emoji**: members can upload their own little emoji (PNG, WebP
+  or GIF, up to 128 KiB and 256px) under a `:name:`. admins check them in the
+  desk's Media page first (admins and the owner skip the queue), then anyone
+  can use them in posts, replies and chat. they get their own group in the
+  emoji picker. production migrations 0126 and 0127 were applied before this
+  deploy.
+- admins and the owner have no length limit on posts and chat anymore
+  (members keep theirs).
+
 ### Changed
 
 - The forum's MCP endpoint (`/mcp`) speaks the new stateless MCP 2026-07-28
