@@ -237,6 +237,11 @@ the table below is checked against H1 to H3.
   beta and local copies only. the exit path is unchanged (SQLite export,
   self-hostable `sqld`), and if Turso is dropped, the same driver talks to
   our own `sqld`.
+- **decided 2026-12-18 (Wempo): the forum stays on D1.** no Turso, no
+  self-hosted sqld move. the libSQL driver, `turso:*`/`libsql:*` scripts,
+  the usage guard and the guide stay on main, switched off (nothing uses
+  them unless `TURSO_DATABASE_URL` is set). Accounts PR #18 stays an
+  unmerged draft. everything below is kept as notes, not a plan.
 - **self-hosting instead (Wempo, 23:45 UTC: "what if i just host the
   turso")**: run our own `sqld` on his Mac or a VPS, same driver, no Turso
   account. how-to, keys/tokens and `pnpm turso:push` for the import:
