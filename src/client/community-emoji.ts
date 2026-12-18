@@ -40,6 +40,12 @@ const SAFE_URL = /^\/api\/emoji\/i\/\d+\?v=[\w%-]+$/;
 
 type EmojiRequest = <T = unknown>(path: string, options?: ApiOptions) => Promise<T>;
 type EmojiStorage = Pick<Storage, "getItem" | "setItem">;
+
+/** Sign-out wipe: the cached list is public, but the wipe clears every key this module writes. */
+export function clearAllCommunityEmoji(): void {
+  try { globalThis.localStorage?.removeItem(COMMUNITY_EMOJI_CACHE_KEY); } catch { /* storage blocked */ }
+}
+
 export interface MyEmoji extends CommunityEmoji { id: number; status: "pending" | "approved" }
 
 /** Only well-formed names pointing at our own emoji route get through. */

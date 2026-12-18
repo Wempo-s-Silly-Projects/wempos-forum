@@ -40,6 +40,12 @@ const SAFE_URL = /^\/api\/emoji\/i\/\d+\?v=[\w%-]+$/;
 
                                                                                     
                                                          
+
+/** Sign-out wipe: the cached list is public, but the wipe clears every key this module writes. */
+export function clearAllCommunityEmoji()       {
+  try { globalThis.localStorage?.removeItem(COMMUNITY_EMOJI_CACHE_KEY); } catch { /* storage blocked */ }
+}
+
                                                                                               
 
 /** Only well-formed names pointing at our own emoji route get through. */
