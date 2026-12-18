@@ -46,7 +46,7 @@ import { createMemberPeek } from "../desk/member-tools.ts";
 import { createMemberNotes, memberNotesPath } from "../desk/staff-tools.ts";
 import { adminTagPath, createTagManager } from "../tags.ts";
 import { createFilterEditor } from "../desk/filter.ts";
-import { createBrandingEditor, submitBrandingSave } from "../desk/branding.ts";
+import { createBrandingEditor, submitBrandingSave } from "../desk/site-look.ts";
 import { createFoolsSwitch, isOwner, submitFoolsSave } from "../desk/saturday-fools.ts";
 import {
   buildChatLog,
