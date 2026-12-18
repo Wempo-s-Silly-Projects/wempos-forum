@@ -30,6 +30,7 @@ import { replaceFieldRange } from "./field-edit.ts";
 import { attachMentionPicker } from "./mention-lazy.ts";
 
 const LOBBY_MESSAGE_MAX = REPLY_BODY_MAX;
+const STAFF_LOBBY_MESSAGE_MAX = 50_000; // the server's STAFF_BODY_MAX_CHARS
 
 let lobbyOnline = 0;
 let lobbyVersion = 0;
@@ -37,6 +38,12 @@ let lobbySendInFlight = false;
 let lobbyInputEl: HTMLInputElement | null = null;
 
 const isStaff = (): boolean => Boolean(ui.widgetUser && (ui.widgetUser.role === "owner" || ui.widgetUser.role === "admin"));
+
+// The input is built before the session probe lands; once identity is known,
+// admins and the owner get the staff cap instead of the member 500.
+export function syncLobbyLimit(): void {
+  if (lobbyInputEl) lobbyInputEl.maxLength = isStaff() ? STAFF_LOBBY_MESSAGE_MAX : LOBBY_MESSAGE_MAX;
+}
 
 // A row worth painting: anything with an id (the old echo-safe check).
 const isLobbyMessage = (value: unknown): value is LobbyMessage => fieldOf(value, "id") != null;

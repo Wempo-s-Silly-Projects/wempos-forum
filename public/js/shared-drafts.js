@@ -28,7 +28,7 @@ import { t } from "./i18n.js";
 
 export const SHARED_DRAFTS_MODULE = "shared-drafts";
 export const SHARED_DRAFTS_PATH = "/api/shared-drafts";
-export const DRAFT_MAX_CHARS = 4750;
+export const DRAFT_MAX_CHARS = 50_000; // admin-only: the staff cap (STAFF_BODY_MAX_CHARS)
                                                                                      
                                                                                                     
                                                                 

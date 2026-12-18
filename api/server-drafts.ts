@@ -39,6 +39,7 @@ import { ERROR_CODES } from "./core/error-codes.ts";
 import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
 import { getSetting } from "./core/site-settings.ts";
 import { MAX_COMPOSER_BODY_CHARS } from "./posts-write.ts";
+import { bodyCapFor, jsonBytesFor } from "./core/roles.ts";
 
 export const SERVER_DRAFTS_MODULE = "server-drafts";
 export const DRAFTS_ROUTE_PREFIX = "/api/drafts/";
@@ -90,14 +91,14 @@ async function saveDraft(request: Request, env: Env, key: string): Promise<Respo
   const userId = Number(session.user.id);
   await assertNotBanned(env, userId);
   await rateLimit(request, env, "write", "drafts:" + userId);
-  const raw = (await readJson(request)).body;
+  const raw = (await readJson(request, jsonBytesFor(session.user.role))).body;
   if (typeof raw !== "string") throw new HttpError(400, "send the draft text.");
   const db = forumDb(env);
   if (!raw.trim()) {
     await deleteStatement(db, userId, key).run();
     return json({ savedAt: null }, 200, NO_STORE);
   }
-  if (raw.length > MAX_COMPOSER_BODY_CHARS) throw new HttpError(400, "that draft is too long to keep.");
+  if (raw.length > bodyCapFor(session.user.role, MAX_COMPOSER_BODY_CHARS)) throw new HttpError(400, "that draft is too long to keep.");
   const now = nowSeconds();
   const { maxDrafts, maxAge } = await draftLimits(env, request);
   await db.batch([

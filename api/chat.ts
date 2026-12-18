@@ -34,7 +34,7 @@ import { ACTIVE_BAN_SQL } from "./core/visibility.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
 import { normalizeBodyText } from "./core/text.ts";
-import { publicRole } from "./core/roles.ts";
+import { bodyCapFor, jsonBytesFor, publicRole } from "./core/roles.ts";
 import { applyWordFilter } from "./filter.ts";
 import { filterWords } from "./filterstore.ts";
 import { mentionFanOutStatements } from "./mentions.ts";
@@ -71,7 +71,9 @@ const LOBBY_CHAT_SELECT =
 type Row = Readonly<Record<string, unknown>>;
 type Viewer = { readonly id?: unknown; readonly role?: unknown } | null | undefined;
 // Who a lobby line is written as: a member session, the bot, or an MCP agent.
-type LobbyAuthor = { readonly id: unknown; readonly username: unknown };
+// role: the PUBLIC role when the author is a signed-in session (staff get the
+// staff cap); bots and MCP agents pass none and keep the member cap.
+type LobbyAuthor = { readonly id: unknown; readonly username: unknown; readonly role?: unknown };
 
 function publicChatMessage(row: Row) {
   return {
@@ -124,7 +126,7 @@ async function lobbyOnlineCount(db: ForumDb) {
 // stored row, then best-effort @mention fan-out. Returns the stored row.
 async function insertLobbyMessage(env: Env, user: LobbyAuthor, rawBody: unknown) {
   const message = applyWordFilter(
-    String(normalizeBodyText(rawBody) ?? "").trim().slice(0, LOBBY_CHAT_MAX_CHARS),
+    String(normalizeBodyText(rawBody) ?? "").trim().slice(0, bodyCapFor(user.role, LOBBY_CHAT_MAX_CHARS)),
     filterWords(env),
   );
   if (!message) throw new HttpError(400, "write a message first!");
@@ -444,7 +446,8 @@ async function handleThreadSendRoute(request: Request, env: Env, url: URL, path:
     Number(row.user_a) === Number(viewerId) ? Number(row.user_b) : Number(row.user_a))) {
     throw new HttpError(403, "that conversation isn't available.");
   }
-  const message = readDmMessageBody(env, (await readJson(request)).body);
+  const message = readDmMessageBody(env, (await readJson(request, jsonBytesFor(session.user.role))).body,
+    bodyCapFor(session.user.role, DM_MAX_BODY_CHARS));
   const result = await forumDb(env).prepare(
     "INSERT INTO dm_messages (thread_id, user_id, body, created_at) VALUES (?, ?, ?, ?)",
   ).bind(threadId, viewerId, message, nowSeconds()).run();
@@ -601,7 +604,7 @@ async function handleLobbyChatCreateRoute(request: Request, env: Env, url: URL, 
   const session = await requireUser(request, env);
   await assertCanPublish(env, session.user.id);
   await rateLimit(request, env, "write");
-  const body = await readJson(request);
+  const body = await readJson(request, jsonBytesFor(session.user.role));
   const row = await insertLobbyMessage(env, session.user, body.body);
   if (!row) throw new Error("lobby message row missing after insert");
   // Both in-house assistants answer only when explicitly mentioned.

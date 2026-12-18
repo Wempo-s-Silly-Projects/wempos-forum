@@ -52,7 +52,7 @@ import {
 } from "./posts-write.ts";
 import { assertCanPublish, readSession, requireUser } from "./core/auth.ts";
 import { assertNewUserLimits } from "./newuser-limits.ts";
-import { isAdminOrOwner } from "./core/roles.ts";
+import { bodyCapFor, isAdminOrOwner, jsonBytesFor } from "./core/roles.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, isMultipartRequest, json, rateLimit, requiredText } from "./core/http.ts";
 import { normalizeBodyText } from "./core/text.ts";
@@ -124,14 +124,15 @@ export async function handleReplyCreateRoute(request: Request, env: Env, url: UR
     const { fields, files, gifIds, gifEntries } = await readComposedBody(request, env, {
       replayPostId: priorIdempotent ? Number(priorIdempotent.id) : null,
       autoApprove: isAdminOrOwner(session.user.role),
+      jsonBytes: jsonBytesFor(session.user.role),
     });
     if (files.length + gifIds.length > MAX_ATTACHMENT_FILES) {
       throw new HttpError(400, "attach up to " + MAX_ATTACHMENT_FILES + " images and GIFs.");
     }
     // Watched words (F6) run on the raw text, before the word filter masks it.
     const watched = await applyWatchedWords(env, request, session.user,
-      requiredText(normalizeBodyText(fields.body), "reply", MAX_COMPOSER_BODY_CHARS),
-      { canHold: true, maxChars: MAX_COMPOSER_BODY_CHARS });
+      requiredText(normalizeBodyText(fields.body), "reply", bodyCapFor(session.user.role, MAX_COMPOSER_BODY_CHARS)),
+      { canHold: true, maxChars: bodyCapFor(session.user.role, MAX_COMPOSER_BODY_CHARS) });
     const message = applyWordFilter(watched.body, filterWords(env));
     const idempotencyFingerprint = idempotencyKey
       ? await postCreationFingerprint({ kind: "reply", targetId, message, files, gifEntries })

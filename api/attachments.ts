@@ -70,7 +70,7 @@ export type ComposedFile = {
 };
 // One approved library GIF, attached by reference.
 export type GifEntry = { readonly id: unknown; readonly hash: unknown; readonly mime: unknown; readonly file: false };
-type ComposeOptions = { readonly replayPostId?: unknown; readonly autoApprove?: boolean };
+type ComposeOptions = { readonly replayPostId?: unknown; readonly autoApprove?: boolean; readonly jsonBytes?: number | undefined };
 type Row = Readonly<Record<string, unknown>>;
 
 function assertAttachmentRoom(alreadyTaken: number): void {
@@ -83,7 +83,7 @@ export async function readComposedBody(request: Request, env: Env, options: Comp
   if (!isMultipartRequest(request)) {
     // JSON bodies carry library-gif references as an array; the multipart
     // path carries repeatable gifIds text fields — both resolve the same.
-    const parsed = await readJson(request);
+    const parsed = await readJson(request, options.jsonBytes);
     const gifIds = Array.isArray(parsed.gifIds) ? parsed.gifIds.map(String) : [];
     // The count cap lives HERE, before any GIF rows resolve (the routes'
     // post-body checks were too late — resolution queries + intake work had

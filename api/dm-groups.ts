@@ -31,7 +31,7 @@ import { assertCanPublish, requireSignedInRead, requireUser } from "./core/auth.
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
 import { normalizeBodyText } from "./core/text.ts";
-import { publicRole } from "./core/roles.ts";
+import { bodyCapFor, jsonBytesFor, publicRole } from "./core/roles.ts";
 import { applyWordFilter } from "./filter.ts";
 import { filterWords } from "./filterstore.ts";
 import { scheduleAiMentionReplies } from "./ai/mention-replies.ts";
@@ -210,10 +210,11 @@ function readGroupName(env: Env, raw: unknown): string {
   return name;
 }
 
-// The shared text-body intake for DM sends: 1000-char cap, word filter, and
+// The shared text-body intake for DM sends: 1000-char cap (staff: the staff
+// cap, passed in by the caller), word filter, and
 // the image-token refusal (only the upload routes may write that shape).
-export function readDmMessageBody(env: Env, raw: unknown): string {
-  const message = applyWordFilter(String(normalizeBodyText(raw) ?? "").trim().slice(0, DM_MAX_BODY_CHARS), filterWords(env));
+export function readDmMessageBody(env: Env, raw: unknown, maxChars: number = DM_MAX_BODY_CHARS): string {
+  const message = applyWordFilter(String(normalizeBodyText(raw) ?? "").trim().slice(0, maxChars), filterWords(env));
   if (!message) throw new HttpError(400, "write something first!");
   if (DM_IMAGE_TOKEN_PATTERN.test(message)) throw new HttpError(400, "that message is not valid.");
   return message;
@@ -305,7 +306,8 @@ async function handleGroupSendRoute(request: Request, env: Env, url: URL, path: 
   const group = await loadGroupForMember(env, Number(match[1]), viewerId);
   await assertCanPublish(env, viewerId);
   await rateLimit(request, env, "write");
-  const message = readDmMessageBody(env, (await readJson(request)).body);
+  const message = readDmMessageBody(env, (await readJson(request, jsonBytesFor(session.user.role))).body,
+    bodyCapFor(session.user.role, DM_MAX_BODY_CHARS));
   const now = nowSeconds();
   const [inserted] = await forumDb(env).batch(
     groupMessageStatements(forumDb(env), Number(group.id), viewerId, message, now),

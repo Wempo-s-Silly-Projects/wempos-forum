@@ -28,6 +28,12 @@ import { t } from "./i18n.js";
 // api/posts.ts (requiredText, MAX_COMPOSER_BODY_CHARS) and client-side here.
 // Bio (10,000) and search are separate limits and do not use this constant.
 export const COMPOSER_MAX_CHARS = 4750;
+// Admins and the owner have no member limit (2026-12-18 owner ask): the server's
+// STAFF_BODY_MAX_CHARS safety cap (api/core/roles.ts) is all that is left.
+export const STAFF_COMPOSER_MAX_CHARS = 50_000;
+export const isStaffRole = (role         )          => role === "owner" || role === "admin";
+// The composer cap for a PUBLIC role (post, reply, edit and draft bodies).
+export const composerMaxFor = (role         )         => (isStaffRole(role) ? STAFF_COMPOSER_MAX_CHARS : COMPOSER_MAX_CHARS);
 
 // Digit grouping keeps "1,000" legible; a plain replace is locale-independent
 // so node and browser produce byte-identical labels.

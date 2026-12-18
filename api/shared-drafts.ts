@@ -36,12 +36,12 @@ import { forumDb } from "./core/forum-db.ts";
 import { assertNotBanned, requireSignedInRead, requireUser } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
-import { isAdminOrOwner } from "./core/roles.ts";
+import { STAFF_BODY_MAX_CHARS, STAFF_JSON_BYTES, isAdminOrOwner } from "./core/roles.ts";
 
 export const SHARED_DRAFTS_MODULE = "shared-drafts";
 export const SHARED_DRAFTS_PATH = "/api/shared-drafts";
 export const MAX_SHARED_DRAFTS = 50;
-export const MAX_DRAFT_CHARS = 4750; // the composer's own body cap
+export const MAX_DRAFT_CHARS = STAFF_BODY_MAX_CHARS; // admin-only, so the staff composer cap
 export const CLAIM_LEASE_SECONDS = 120;
 const BOARD = /^[a-z0-9][a-z0-9-]{0,31}$/;
 const NO_STORE = { "Cache-Control": "no-store" };
@@ -100,7 +100,7 @@ async function readDrafts(request: Request, env: Env): Promise<Response> {
 }
 
 async function readFields(request: Request): Promise<{ body: string; board: string | null }> {
-  const input = ((await readJson(request)) ?? {}) as { body?: unknown; board?: unknown };
+  const input = ((await readJson(request, STAFF_JSON_BYTES)) ?? {}) as { body?: unknown; board?: unknown };
   const body = parseDraftBody(input.body);
   if (!body) throw new HttpError(400, `a draft needs some text, up to ${MAX_DRAFT_CHARS} characters.`);
   const board = parseDraftBoard(input.board);

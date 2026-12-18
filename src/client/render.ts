@@ -35,7 +35,8 @@ import {
   anyMarkup, applyInlineMarkup, createDetails, extractFootnoteDefs, markupFlags, splitDetails,
 } from "./markup-extras.ts";
 import { createTextarea } from "./forms.ts";
-import { COMPOSER_MAX_CHARS } from "./composer-limits.ts";
+import { composerMaxFor } from "./composer-limits.ts";
+import { state } from "./state.ts";
 import { collapseWhitespace } from "./quotes.ts";
 import { renderPollBlock } from "./polls.ts";
 import { isBotUsername } from "./bots.ts";
@@ -917,7 +918,7 @@ export const createSubReplyContainer = (postId: unknown, replies: readonly Rende
 };
 
 // Inline edit composer (v2.4): the form an author's Edit click swaps into the
-// card. Same textarea contract as the create composers — maxLength 1,000 with
+// card. Same textarea contract as the create composers — maxLength per role (composerMaxFor) with
 // the shared live counter (forms.js createTextarea) — prefilled with the
 // post's CURRENT body through the value option. No CAPTCHA slot (owner-
 // approved default: the editor is session-verified and the server reuses
@@ -929,7 +930,7 @@ export const createEditComposer = (post: { readonly id: number | string; readonl
   form.dataset.postId = String(post.id);
   form.append(createTextarea(document, {
     id: `post-edit-${post.id}-body`, name: "body", label: t("render.editPostLabel"),
-    rows: 4, maxLength: COMPOSER_MAX_CHARS, required: true, counter: true, submitShortcut: true, formatHelp: true,
+    rows: 4, maxLength: composerMaxFor(state.currentUser?.role), required: true, counter: true, submitShortcut: true, formatHelp: true,
     value: post.body,
   }));
   const actions = createElement(document, "div", "post-actions form-actions");

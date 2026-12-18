@@ -43,7 +43,7 @@ import { arrangeGallery, readRecents, rememberRecents, writeRecents } from "../g
 import type { GalleryGif } from "../gallery-picks.ts";
 import { prefersReducedMotion } from "../focus-utils.ts";
 import { freezeInPlace } from "../still-gif.ts";
-import { COMPOSER_MAX_CHARS } from "../composer-limits.ts";
+import { composerMaxFor } from "../composer-limits.ts";
 import { attachDraftAutosave, clearFormDraft, draftKey } from "../drafts.ts";
 import { attachMentionPicker } from "../mention-lazy.ts";
 import { t, tn } from "../i18n.ts";
@@ -109,7 +109,7 @@ function createComposer(name: string, label: string, buttonLabel: string, postID
   // keep label/for pairs unique in the document.
   form.append(createTextarea(document, {
     id: `${name}-${postID ?? "new"}-body`, name: "body", label,
-    rows: 4, maxLength: COMPOSER_MAX_CHARS, required: true, counter: true, submitShortcut: true, formatHelp: true,
+    rows: 4, maxLength: composerMaxFor(state.currentUser?.role), required: true, counter: true, submitShortcut: true, formatHelp: true,
   }));
   // Draft autosave (wave 2026-11-21): per composer + thread, local-only.
   const bodyField = need(form.querySelector<HTMLTextAreaElement>('textarea[name="body"]'), "composer body field");

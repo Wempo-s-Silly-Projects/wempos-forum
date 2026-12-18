@@ -42,3 +42,25 @@ export function publicRole(value: string): string {
 export function isAdminOrOwner(role: unknown): boolean {
   return role === "admin" || role === "owner";
 }
+
+// No length limit for staff (2026-12-18 owner ask): admins and the owner skip
+// the member caps on posts, replies, edits, drafts and chat. This safety cap is
+// the only ceiling left. Bodies always travel to D1 as bound parameters, so
+// D1's 100 KB statement limit never applies to them, and even at 4 UTF-8 bytes
+// per character 50,000 stays far under its 2 MB row limit. The DB CHECKs were
+// lifted to "not empty" in migrations 0125 and 0126.
+export const STAFF_BODY_MAX_CHARS = 50_000;
+// JSON request bodies for staff text: room for STAFF_BODY_MAX_CHARS with
+// multi-byte characters and escapes. Members keep MAX_JSON_BYTES (16 KB).
+export const STAFF_JSON_BYTES = 512 * 1024;
+
+// The body cap for a PUBLIC role: members get `memberCap`, staff the safety cap.
+export function bodyCapFor(role: unknown, memberCap: number): number {
+  return isAdminOrOwner(role) ? STAFF_BODY_MAX_CHARS : memberCap;
+}
+
+// The JSON byte limit for a request carrying a body under bodyCapFor
+// (undefined = readJson's default).
+export function jsonBytesFor(role: unknown): number | undefined {
+  return isAdminOrOwner(role) ? STAFF_JSON_BYTES : undefined;
+}

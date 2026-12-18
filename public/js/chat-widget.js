@@ -44,7 +44,7 @@ import { currentLocale, i18nReady, t } from "./i18n.js";
 import { formatRelative } from "./reltime.js";
 import { buildEffectsToggle, buildNewGroupForm, effectsEnabled } from "./dm-extras.js";
 import { el, isWidgetUser, ui } from "./chat-widget-state.js";
-import { buildLobby, paintLobbyLog, pollLobbySafely, seedLobby } from "./chat-widget-lobby.js";
+import { buildLobby, paintLobbyLog, pollLobbySafely, seedLobby, syncLobbyLimit } from "./chat-widget-lobby.js";
 import {
   applyConversations, buildListFilter, buildNewChatForm, loadThreads, paintBadge, paintThreadList, refreshUnread,
   showNewChatError,
@@ -205,6 +205,7 @@ const openPanel = async () => {
       return isWidgetUser(user) ? user : null;
     })
     .catch(() => null);
+  syncLobbyLimit();
   // The seeded Lobby history paints here, once identity is known (mine rows,
   // the staff delete arm); the poll below only appends past lobbyLastId.
   paintLobbyLog();

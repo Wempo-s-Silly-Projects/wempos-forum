@@ -43,7 +43,7 @@ import { followerFanOutStatements } from "./follows.ts";
 import { BOARD_WATCH_MODULE, boardWatchNewPostStatements } from "./board-watch.ts";
 import { archivePostRowsStatement } from "./core/archive.ts";
 import { assertCanPublish, assertNotBanned, readSession, requireUser } from "./core/auth.ts";
-import { isAdminOrOwner } from "./core/roles.ts";
+import { bodyCapFor, isAdminOrOwner, jsonBytesFor } from "./core/roles.ts";
 import {
   PUBLISH_VISIBILITY_SQL, heldPostResponse, isPendingApproval, queueHeldPostStatement, shouldHoldPost,
 } from "./post-approvals.ts";
@@ -64,7 +64,8 @@ import { scheduleAutoNotice } from "./post-notices.ts";
 
 // Vision first-pass (v3.1): every freshly PENDING direct upload is background-
 // Composer body cap (owner-set): root post AND reply bodies accept at most
-// 4,750 characters (bumped from 1,000 on main, 2026-11-05). Kept module-local
+// 4,750 characters for members (bumped from 1,000 on main, 2026-11-05).
+// Admins and the owner use STAFF_BODY_MAX_CHARS instead (bodyCapFor). Kept module-local
 // because constants.ts holds platform-only constants; the frontend mirrors the
 // number in public/js/composer-limits.js (COMPOSER_MAX_CHARS feeds both the
 // textarea maxLength and the live counter — already at 4,750 there).
@@ -317,14 +318,17 @@ export async function handlePostCreateRoute(request: Request, env: Env, url: URL
     const { fields, files, gifIds, gifEntries } = await readComposedBody(request, env, {
       replayPostId: priorIdempotent ? Number(priorIdempotent.id) : null,
       autoApprove: isAdminOrOwner(session.user.role),
+      jsonBytes: jsonBytesFor(session.user.role),
     });
     if (files.length + gifIds.length > MAX_ATTACHMENT_FILES) {
       throw new HttpError(400, "attach up to " + MAX_ATTACHMENT_FILES + " images and GIFs.");
     }
+    // Admins and the owner get the staff safety cap instead (api/core/roles.ts).
+    const bodyCap = bodyCapFor(session.user.role, MAX_COMPOSER_BODY_CHARS);
     // Watched words (F6) run on the raw text, before the word filter masks it.
     const watched = await applyWatchedWords(env, request, session.user,
-      requiredText(normalizeBodyText(fields.body), "post", MAX_COMPOSER_BODY_CHARS),
-      { canHold: true, maxChars: MAX_COMPOSER_BODY_CHARS });
+      requiredText(normalizeBodyText(fields.body), "post", bodyCap),
+      { canHold: true, maxChars: bodyCap });
     const message = applyWordFilter(watched.body, filterWords(env));
     // The board rides the same fields object in both wire formats (JSON field
     // or multipart text part); absent/empty defaults to 'general', unknown
@@ -471,10 +475,12 @@ export async function handlePostEditRoute(request: Request, env: Env, url: URL, 
       throw new HttpError(403, "only the author can edit this post.");
     }
     if (!wikiEdit) await assertEditWindow(env, request, post);
-    const body = await readJson(request);
+    // The editor's role sets the cap (a staff wiki edit gets the staff cap).
+    const body = await readJson(request, jsonBytesFor(session.user.role));
+    const bodyCap = bodyCapFor(session.user.role, MAX_COMPOSER_BODY_CHARS);
     const watched = await applyWatchedWords(env, request, session.user,
-      requiredText(normalizeBodyText(body.body), "post", MAX_COMPOSER_BODY_CHARS),
-      { canHold: false, maxChars: MAX_COMPOSER_BODY_CHARS });
+      requiredText(normalizeBodyText(body.body), "post", bodyCap),
+      { canHold: false, maxChars: bodyCap });
     const message = applyWordFilter(watched.body, filterWords(env));
     // New-member limits (F4) hold on edits too: the editor is the one limited.
     await assertNewUserLimits(env, request, session.user, { body: message });
