@@ -2258,5 +2258,10 @@
   "mcpSetup.serverCard": "MCP 服务器卡片",
   "mcpSetup.agentCard": "A2A 代理卡片",
   "mcpSetup.skills": "代理技能索引",
-  "mcpSetup.llms": "给 AI 的纯文本指南"
+  "mcpSetup.llms": "给 AI 的纯文本指南",
+  "maintenance.movingTitle": "{siteName} 正在把你的数据搬进崭新的家 :3",
+  "maintenance.movingBody": "我正在小心地把帖子、账号和数据搬到新的数据服务商那边。{siteName} 马上回来 :3",
+  "maintenance.checkBack": "过一会儿再来看看吧。",
+  "maintenance.upkeepTitle": "正在维护中 :(",
+  "maintenance.upkeepBody": "我们正在让一切变得更棒，网站暂时无法访问。很快回来 :3"
 }

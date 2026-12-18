@@ -2258,5 +2258,10 @@
   "mcpSetup.serverCard": "картка MCP-сервера",
   "mcpSetup.agentCard": "картка агента A2A",
   "mcpSetup.skills": "каталог навыкаў агентаў",
-  "mcpSetup.llms": "тэкставы дапаможнік для ШІ"
+  "mcpSetup.llms": "тэкставы дапаможнік для ШІ",
+  "maintenance.movingTitle": "{siteName} пераносіць твае даныя ў новы дом :3",
+  "maintenance.movingBody": "я акуратна пераношу допісы, акаўнты і даныя да нашага новага пастаўшчыка даных. {siteName} хутка вернецца :3",
+  "maintenance.checkBack": "зазірні крыху пазней.",
+  "maintenance.upkeepTitle": "у нас тэхнічныя працы :(",
+  "maintenance.upkeepBody": "сайт часова недаступны, бо мы робім усё яшчэ лепшым. хутка вернемся :3"
 }

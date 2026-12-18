@@ -2258,5 +2258,10 @@
   "mcpSetup.serverCard": "karto de la MCP-servilo",
   "mcpSetup.agentCard": "agentkarto A2A",
   "mcpSetup.skills": "indekso de agentaj kapabloj",
-  "mcpSetup.llms": "simpla-teksta gvidilo por AI"
+  "mcpSetup.llms": "simpla-teksta gvidilo por AI",
+  "maintenance.movingTitle": "{siteName} translokas viajn datumojn al tute nova hejmo :3",
+  "maintenance.movingBody": "mi zorge translokas afiŝojn, kontojn kaj datumojn al nia nova datumprovizanto. {siteName} revenos baldaŭ :3",
+  "maintenance.checkBack": "revenu baldaŭ.",
+  "maintenance.upkeepTitle": "ni prizorgas la retejon :(",
+  "maintenance.upkeepBody": "la retejo provizore ne disponeblas dum ni plibonigas ĉion. ni revenos baldaŭ :3"
 }

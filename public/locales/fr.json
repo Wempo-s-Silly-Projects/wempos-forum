@@ -2258,5 +2258,10 @@
   "mcpSetup.serverCard": "carte du serveur MCP",
   "mcpSetup.agentCard": "carte d'agent A2A",
   "mcpSetup.skills": "index des skills d'agent",
-  "mcpSetup.llms": "un guide en texte brut pour l'IA"
+  "mcpSetup.llms": "un guide en texte brut pour l'IA",
+  "maintenance.movingTitle": "{siteName} déménage tes données dans une toute nouvelle maison :3",
+  "maintenance.movingBody": "je déménage avec soin les messages, les comptes et les données chez notre nouveau fournisseur de données. {siteName} revient très vite :3",
+  "maintenance.checkBack": "reviens bientôt.",
+  "maintenance.upkeepTitle": "on est en maintenance :(",
+  "maintenance.upkeepBody": "le site est temporairement indisponible pendant qu'on rend tout encore plus génial. on revient bientôt :3"
 }

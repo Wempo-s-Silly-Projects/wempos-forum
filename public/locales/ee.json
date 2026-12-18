@@ -2258,5 +2258,10 @@
   "mcpSetup.serverCard": "MCP server kad",
   "mcpSetup.agentCard": "A2A agent kad",
   "mcpSetup.skills": "agentwo ƒe aɖaŋuwo ƒe xexlẽdzesi",
-  "mcpSetup.llms": "mɔfiame si ŋlɔ le nyaŋlɔɖi bɔbɔe me na AI"
+  "mcpSetup.llms": "mɔfiame si ŋlɔ le nyaŋlɔɖi bɔbɔe me na AI",
+  "maintenance.movingTitle": "{siteName} le wò nyatakakawo ʋum ɖo yi aƒe yeye me :3",
+  "maintenance.movingBody": "mele posts, akɔntwo kple nyatakakawo ʋum nyuie ɖo yi míaƒe nyatakaka nala yeye gbɔ. {siteName} agbɔ va enumake :3",
+  "maintenance.checkBack": "gbugbɔ va kpɔ enumake.",
+  "maintenance.upkeepTitle": "míele dɔ wɔm ɖe edzi :(",
+  "maintenance.upkeepBody": "site la meli fifia o elabena míele nuwo wɔm be woanyo wu. míagbɔ va enumake :3"
 }

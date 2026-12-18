@@ -26,6 +26,12 @@ Set the Worker variable `MAINTENANCE_MODE` to `on` to force maintenance
 immediately. The manual override takes priority over automatic recovery.
 Unset the variable or set it to `off` to return to automatic control.
 
+Set it to `moving` instead while the database moves house (the 5.x → 6.x
+migration period, see `docs/off-cloudflare.md`): the page shows Blaxel
+carrying posts, accounts and data to the new home rather than the upkeep
+scene. Both scenes are in `public/maintenance.html`; their copy lives under
+`maintenance.*` in every `public/locales/*.json` file.
+
 ## Self-hosting
 
 Apply the forum's migrations, including

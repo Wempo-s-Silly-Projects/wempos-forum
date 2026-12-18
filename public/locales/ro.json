@@ -2258,5 +2258,10 @@
   "mcpSetup.serverCard": "cardul serverului MCP",
   "mcpSetup.agentCard": "cardul agentului A2A",
   "mcpSetup.skills": "indexul de skilluri pentru agenți",
-  "mcpSetup.llms": "un ghid în text simplu pentru AI"
+  "mcpSetup.llms": "un ghid în text simplu pentru AI",
+  "maintenance.movingTitle": "{siteName} îți mută datele într-o casă nou-nouță :3",
+  "maintenance.movingBody": "mut cu grijă postările, conturile și datele la noul nostru furnizor de date. {siteName} revine în curând :3",
+  "maintenance.checkBack": "mai treci pe aici curând.",
+  "maintenance.upkeepTitle": "suntem în mentenanță :(",
+  "maintenance.upkeepBody": "site-ul nu e disponibil temporar cât facem totul și mai tare. revenim curând :3"
 }

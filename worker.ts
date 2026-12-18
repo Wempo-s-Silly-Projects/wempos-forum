@@ -144,6 +144,7 @@ import { attributeEscape, withPageHead } from "./api/seo.ts";
 import { accountsOrigin, configuredOrigin } from "./api/core/site.ts";
 import { sourceUrl } from "./api/core/source-url.ts";
 import { isAutoMaintenanceActive, recordMaintenanceHealth } from "./api/core/maintenance.ts";
+import { GUARD_EVERY_MINUTES, runTursoUsageGuard } from "./api/core/turso-usage.ts";
 import { MCP_SETUP_PATH, routeForPath, routeModuleId } from "./src/client/router.ts";
 import { textSizeAttribute } from "./src/client/site-settings.ts";
 
@@ -373,15 +374,27 @@ const MAINTENANCE_ASSETS = new Set([
   "/maintenance.js",
   "/Gentle%20Stories.mp3",
 ]);
+// The page fetches the visitor's language file for its copy.
+const MAINTENANCE_LOCALE_ASSET = /^\/locales\/[A-Za-z]{2,3}(?:-[A-Za-z]{2,4})?\.json$/;
+
+export type MaintenanceScene = "moving" | "upkeep";
+
+// The whole-site switch. MAINTENANCE_MODE=moving is the database move (Blaxel
+// carrying boxes); "on"/"true" or the automatic monitor is upkeep (wrench).
+export async function hardMaintenanceScene(env: Env): Promise<MaintenanceScene | null> {
+  if (env.MAINTENANCE_MODE === "moving") return "moving";
+  if (env.MAINTENANCE_MODE === "on" || env.MAINTENANCE_MODE === "true") return "upkeep";
+  return (await isAutoMaintenanceActive(env)) ? "upkeep" : null;
+}
 
 
-async function maintenanceResponse(request: Request, env: Env) {
+export async function maintenanceResponse(request: Request, env: Env, scene: MaintenanceScene = "upkeep") {
   const url = new URL(request.url);
-  const isAsset = MAINTENANCE_ASSETS.has(url.pathname);
+  const isAsset = MAINTENANCE_ASSETS.has(url.pathname) || MAINTENANCE_LOCALE_ASSET.test(url.pathname);
 
   if (!isAsset && url.pathname.startsWith("/api/")) {
     return json(
-      { error: "the forum is temporarily unavailable for maintenance...", code: "maintenance_mode" },
+      { error: "the forum is temporarily unavailable for maintenance...", code: "maintenance_mode", scene },
       503,
       { "Retry-After": "300" },
     );
@@ -417,12 +430,15 @@ async function maintenanceResponse(request: Request, env: Env) {
   headers.set("X-Robots-Tag", "noindex, nofollow");
     headers.set(
     "Content-Security-Policy",
-    "default-src 'none'; style-src 'self'; script-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    "default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   );
   if (!isAsset) headers.set("Retry-After", "300");
 
-  const body = asset?.ok
-    ? asset.body
+  const page = asset?.ok && !isAsset && typeof HTMLRewriter === "function"
+    ? new HTMLRewriter().on("body", { element(body) { body.setAttribute("data-scene", scene); } }).transform(asset)
+    : asset;
+  const body = page?.ok
+    ? page.body
     : "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Maintenance · Wempo's Forum</title><main><h1>We're down for maintenance</h1><p>Wempo's Forum is temporarily unavailable. Please try again soon.</p><p><a href=\"/\">Try again</a></p></main></html>";
   if (!asset?.ok) headers.set("Content-Type", "text/html; charset=utf-8");
 
@@ -459,6 +475,14 @@ export default {
       await recordMaintenanceHealth(env, healthy);
     } catch (error) {
       console.error("automatic maintenance monitor could not update state:", error instanceof Error ? error.name : "unknown");
+    }
+    // Turso usage guard: a Platform API read every 15 minutes, no DB reads.
+    if (_controller?.cron === "* * * * *" && new Date().getUTCMinutes() % GUARD_EVERY_MINUTES === 0) {
+      try {
+        await runTursoUsageGuard(env);
+      } catch (error) {
+        console.error("turso usage guard failed:", error instanceof Error ? error.name : "unknown");
+      }
     }
     // Post timers (A5): due close/open timers fire on the minute tick (one
     // settings read and nothing else while the module is off).
@@ -501,9 +525,8 @@ export default {
     if (canonicalOrigin && url.hostname.endsWith(".workers.dev") && url.origin !== canonicalOrigin) {
       return Response.redirect(`${canonicalOrigin}${url.pathname}${url.search}`, 301);
     }
-    if (env.MAINTENANCE_MODE === "on" || env.MAINTENANCE_MODE === "true" || await isAutoMaintenanceActive(env)) {
-      return maintenanceResponse(request, env);
-    }
+    const scene = await hardMaintenanceScene(env);
+    if (scene) return maintenanceResponse(request, env, scene);
     const otherHost = adminHostRouting(request, env, url);
     if (otherHost) return otherHost;
     if (url.pathname.startsWith("/api/")) {

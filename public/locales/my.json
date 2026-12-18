@@ -2258,5 +2258,10 @@
   "mcpSetup.serverCard": "MCP ဆာဗာ ကတ်",
   "mcpSetup.agentCard": "A2A agent ကတ်",
   "mcpSetup.skills": "agent ကျွမ်းကျင်မှု အညွှန်း",
-  "mcpSetup.llms": "AI အတွက် ရိုးရိုးစာသား လမ်းညွှန်"
+  "mcpSetup.llms": "AI အတွက် ရိုးရိုးစာသား လမ်းညွှန်",
+  "maintenance.movingTitle": "{siteName} က မင်းရဲ့ဒေတာတွေကို အိမ်အသစ်ဆီ ရွှေ့နေတယ် :3",
+  "maintenance.movingBody": "ပို့စ်တွေ၊ အကောင့်တွေနဲ့ ဒေတာတွေကို ငါတို့ရဲ့ ဒေတာပံ့ပိုးသူအသစ်ဆီ သေချာဂရုစိုက်ပြီး ရွှေ့နေတယ်။ {siteName} မကြာခင် ပြန်လာမယ် :3",
+  "maintenance.checkBack": "မကြာခင် ပြန်ကြည့်ပါ။",
+  "maintenance.upkeepTitle": "ပြုပြင်ထိန်းသိမ်းနေတယ် :(",
+  "maintenance.upkeepBody": "အရာအားလုံးကို ပိုမိုကောင်းအောင် လုပ်နေလို့ ဆိုက်ကို ယာယီ အသုံးပြုလို့မရသေးဘူး။ မကြာခင် ပြန်လာမယ် :3"
 }

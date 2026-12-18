@@ -2258,5 +2258,10 @@
   "mcpSetup.serverCard": "MCP szerverkártya",
   "mcpSetup.agentCard": "A2A ügynökkártya",
   "mcpSetup.skills": "ügynök-skillek jegyzéke",
-  "mcpSetup.llms": "egyszerű szöveges útmutató MI-nek"
+  "mcpSetup.llms": "egyszerű szöveges útmutató MI-nek",
+  "maintenance.movingTitle": "a {siteName} vadonatúj otthonba költözteti az adataidat :3",
+  "maintenance.movingBody": "óvatosan költöztetem a posztokat, fiókokat és adatokat az új adatszolgáltatónkhoz. a {siteName} hamarosan visszatér :3",
+  "maintenance.checkBack": "nézz vissza hamarosan.",
+  "maintenance.upkeepTitle": "karbantartás miatt leálltunk :(",
+  "maintenance.upkeepBody": "az oldal átmenetileg nem érhető el, amíg még menőbbé tesszük. hamarosan visszajövünk :3"
 }

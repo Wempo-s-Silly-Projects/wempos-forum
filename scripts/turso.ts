@@ -21,6 +21,7 @@
 // The D1 -> Turso move (5.x -> 6.x migration period, docs/off-cloudflare.md).
 //   pnpm turso:load <d1-export.sql> <out.db>   build a SQLite file from `wrangler d1 export`
 //   pnpm turso:migrate [--dir <migrations>] [--url <url>] [--dry-run]
+//   pnpm turso:push <out.db> [--url <url>]     copy a loaded file into an EMPTY server
 //   pnpm turso:check <url> [<other url>]       integrity, FK check, row counts (and diff)
 // A <url> is file:<path> or the Turso libsql:// URL. Remote URLs read the token
 // from TURSO_AUTH_TOKEN; migrate defaults to TURSO_DATABASE_URL. Nothing here
@@ -113,6 +114,73 @@ export function countDiffs(a: Record<string, number>, b: Record<string, number>)
   return names.filter((name) => a[name] !== b[name]).map((name) => `${name}: ${a[name] ?? "missing"} vs ${b[name] ?? "missing"}`);
 }
 
+const PUSH_BATCH_ROWS = 200;
+const USER_OBJECTS_SQL =
+  "SELECT type, name, sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '\\_cf\\_%' ESCAPE '\\' ORDER BY rowid";
+
+interface SchemaObject {
+  type: string;
+  name: string;
+  sql: string;
+}
+
+// Copy a file built by `load` into an EMPTY server (self-hosted sqld or Turso),
+// through the client, so it works wherever the client can reach. migrate() runs
+// with foreign keys off, so table order doesn't matter; triggers are made after
+// the rows so they don't fire twice. Returns the copied row counts per table.
+export async function pushDb(sourcePath: string, target: Client, batchRows = PUSH_BATCH_ROWS): Promise<Record<string, number>> {
+  const existing = await target.execute(
+    "SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '\\_cf\\_%' ESCAPE '\\'",
+  );
+  if (Number(existing.rows[0]?.n ?? 0) > 0) throw new Error("target database is not empty; push only into a fresh one");
+
+  const source = new DatabaseSync(sourcePath, { readOnly: true });
+  try {
+    const objects = source.prepare(USER_OBJECTS_SQL).all() as unknown as SchemaObject[];
+    const tables = objects.filter((o) => o.type === "table");
+    await target.migrate(tables.map((t) => t.sql));
+
+    const counts: Record<string, number> = {};
+    for (const table of tables) counts[table.name] = await copyRows(source, target, table.name, batchRows);
+
+    await target.migrate(objects.filter((o) => o.type !== "table").map((o) => o.sql));
+    const hasSequence = source.prepare("SELECT 1 FROM sqlite_master WHERE name = 'sqlite_sequence'").get();
+    if (hasSequence) {
+      const seqs = source.prepare("SELECT name, seq FROM sqlite_sequence").all() as unknown as Array<{ name: string; seq: number }>;
+      await target.migrate([
+        "DELETE FROM sqlite_sequence",
+        ...seqs.map((s) => ({ sql: "INSERT INTO sqlite_sequence (name, seq) VALUES (?, ?)", args: [s.name, s.seq] })),
+      ]);
+    }
+    return counts;
+  } finally {
+    source.close();
+  }
+}
+
+async function copyRows(source: DatabaseSync, target: Client, table: string, batchRows: number): Promise<number> {
+  // Generated (hidden != 0) columns can't be inserted; SQLite works them out again.
+  const columns = (source.prepare(`PRAGMA table_xinfo(${quote(table)})`).all() as unknown as Array<{ name: string; hidden: number }>)
+    .filter((c) => c.hidden === 0)
+    .map((c) => c.name);
+  const insert = `INSERT INTO ${quote(table)} (${columns.map(quote).join(", ")}) VALUES (${columns.map(() => "?").join(", ")})`;
+  const select = source.prepare(`SELECT ${columns.map(quote).join(", ")} FROM ${quote(table)}`);
+  select.setReadBigInts(true); // keep ids past 2^53 exact
+  select.setReturnArrays(true);
+  let batch: Array<{ sql: string; args: Array<bigint | number | string | Uint8Array | null> }> = [];
+  let copied = 0;
+  for (const row of select.iterate() as Iterable<Array<bigint | number | string | Uint8Array | null>>) {
+    batch.push({ sql: insert, args: row });
+    if (batch.length >= batchRows) {
+      await target.migrate(batch);
+      copied += batch.length;
+      batch = [];
+    }
+  }
+  if (batch.length) await target.migrate(batch);
+  return copied + batch.length;
+}
+
 export function openDb(url: string): Client {
   const authToken = url.startsWith("file:") ? undefined : process.env.TURSO_AUTH_TOKEN;
   return createClient({ url, intMode: "number", ...(authToken ? { authToken } : {}) });
@@ -140,6 +208,14 @@ async function main(args: string[]): Promise<number> {
     process.stdout.write(`${rest.includes("--dry-run") ? "pending" : "applied"}: ${names.length ? names.join(", ") : "none"}\n`);
     return 0;
   }
+  if (command === "push" && rest[0]) {
+    const url = flag(rest, "--url") ?? process.env.TURSO_DATABASE_URL;
+    if (!url) throw new Error("set TURSO_DATABASE_URL or pass --url");
+    const counts = await pushDb(resolve(rest[0]), openDb(url));
+    const rows = Object.values(counts).reduce((sum, n) => sum + n, 0);
+    process.stdout.write(`pushed ${Object.keys(counts).length} tables, ${rows} rows; now run turso:check on both to compare\n`);
+    return 0;
+  }
   if (command === "check" && rest[0]) {
     const first = await health(openDb(rest[0]));
     process.stdout.write(`integrity ${first.integrity}, ${first.foreignKeyViolations} FK violations, ${Object.keys(first.counts).length} tables\n`);
@@ -151,7 +227,7 @@ async function main(args: string[]): Promise<number> {
     }
     return ok ? 0 : 1;
   }
-  process.stderr.write("usage: turso.ts load <dump.sql> <out.db> | migrate [--dir d] [--url u] [--dry-run] | check <url> [<url>]\n");
+  process.stderr.write("usage: turso.ts load <dump.sql> <out.db> | migrate [--dir d] [--url u] [--dry-run] | push <file.db> [--url u] | check <url> [<url>]\n");
   return 2;
 }
 

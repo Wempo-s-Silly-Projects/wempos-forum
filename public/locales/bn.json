@@ -2258,5 +2258,10 @@
   "mcpSetup.serverCard": "MCP সার্ভার কার্ড",
   "mcpSetup.agentCard": "A2A এজেন্ট কার্ড",
   "mcpSetup.skills": "এজেন্ট দক্ষতার সূচি",
-  "mcpSetup.llms": "AI-এর জন্য সাধারণ লেখার নির্দেশিকা"
+  "mcpSetup.llms": "AI-এর জন্য সাধারণ লেখার নির্দেশিকা",
+  "maintenance.movingTitle": "{siteName} তোমার ডেটা একদম নতুন বাড়িতে নিয়ে যাচ্ছে :3",
+  "maintenance.movingBody": "আমি পোস্ট, অ্যাকাউন্ট আর ডেটা যত্ন করে আমাদের নতুন ডেটা প্রোভাইডারে সরাচ্ছি। {siteName} একটু পরেই ফিরে আসবে :3",
+  "maintenance.checkBack": "একটু পরে আবার দেখো।",
+  "maintenance.upkeepTitle": "রক্ষণাবেক্ষণের জন্য বন্ধ আছি :(",
+  "maintenance.upkeepBody": "আমরা সবকিছু আরও দারুণ করছি বলে সাইটটা সাময়িকভাবে বন্ধ। শিগগিরই ফিরব :3"
 }

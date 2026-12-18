@@ -2258,5 +2258,10 @@
   "mcpSetup.serverCard": "khadi la seva ya MCP",
   "mcpSetup.agentCard": "khadi la wothandizira wa A2A",
   "mcpSetup.skills": "mndandanda wa luso la othandizira",
-  "mcpSetup.llms": "chitsogozo cha mawu wamba cha AI"
+  "mcpSetup.llms": "chitsogozo cha mawu wamba cha AI",
+  "maintenance.movingTitle": "{siteName} ikusamutsira deta yako ku nyumba yatsopano :3",
+  "maintenance.movingBody": "ndikusamutsa mosamala ma post, maakaunti ndi deta kupita kwa wopereka deta wathu watsopano. {siteName} ibwerera posachedwa :3",
+  "maintenance.checkBack": "bweranso posachedwa.",
+  "maintenance.upkeepTitle": "tikukonza zinthu :(",
+  "maintenance.upkeepBody": "tsambali silikupezeka kwakanthawi pamene tikupangitsa zinthu kukhala zabwino kwambiri. tibwerera posachedwa :3"
 }

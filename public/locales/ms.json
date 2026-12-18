@@ -2258,5 +2258,10 @@
   "mcpSetup.serverCard": "kad pelayan MCP",
   "mcpSetup.agentCard": "kad ejen A2A",
   "mcpSetup.skills": "indeks kemahiran ejen",
-  "mcpSetup.llms": "panduan teks biasa untuk AI"
+  "mcpSetup.llms": "panduan teks biasa untuk AI",
+  "maintenance.movingTitle": "{siteName} sedang memindahkan data kau ke rumah baru :3",
+  "maintenance.movingBody": "aku sedang memindahkan siaran, akaun dan data dengan berhati-hati ke penyedia data baharu kami. {siteName} akan kembali sekejap lagi :3",
+  "maintenance.checkBack": "datang lagi nanti ya.",
+  "maintenance.upkeepTitle": "kami sedang diselenggara :(",
+  "maintenance.upkeepBody": "laman ini tidak tersedia buat sementara sebab kami tengah buat semuanya lagi hebat. kami akan kembali tak lama lagi :3"
 }

@@ -24,14 +24,18 @@ const FAILURE_THRESHOLD = 3;
 const RECOVERY_THRESHOLD = 3;
 const CACHE_TTL_MS = 5_000;
 const READ_STATE_SQL = `
-  SELECT active, failure_streak, success_streak, last_checked_at, last_transition_at
+  SELECT active, failure_streak, success_streak, last_checked_at, last_transition_at, quota_hold
   FROM automatic_maintenance_state
   WHERE id = 1
   LIMIT 1
 `;
+// Before migration 0124 the quota_hold column is missing; keep working.
+const READ_STATE_SQL_BEFORE_0124 = READ_STATE_SQL.replace(", quota_hold", "");
 
 interface MaintenanceState {
+  // The monitor's own state or the Turso quota hold (either shows the page).
   active: boolean;
+  quotaHold: boolean;
   failureStreak: number;
   successStreak: number;
   lastCheckedAt: string | null;
@@ -47,6 +51,7 @@ let cacheGeneration = 0;
 function emptyState(): MaintenanceState {
   return {
     active: false,
+    quotaHold: false,
     failureStreak: 0,
     successStreak: 0,
     lastCheckedAt: null,
@@ -57,7 +62,8 @@ function emptyState(): MaintenanceState {
 function normaliseState(row: Record<string, unknown> | null): MaintenanceState {
   if (!row) return emptyState();
   return {
-    active: Number(row.active) === 1,
+    active: Number(row.active) === 1 || Number(row.quota_hold) === 1,
+    quotaHold: Number(row.quota_hold) === 1,
     failureStreak: Number.isInteger(Number(row.failure_streak)) && Number(row.failure_streak) > 0
       ? Number(row.failure_streak)
       : 0,
@@ -70,8 +76,31 @@ function normaliseState(row: Record<string, unknown> | null): MaintenanceState {
 }
 
 async function readState(database: ForumDb): Promise<MaintenanceState> {
-  const row = await database.prepare(READ_STATE_SQL).first();
-  return normaliseState(row);
+  try {
+    return normaliseState(await database.prepare(READ_STATE_SQL).first());
+  } catch (error) {
+    if (!/quota_hold/.test(String(error))) throw error;
+    return normaliseState(await database.prepare(READ_STATE_SQL_BEFORE_0124).first());
+  }
+}
+
+function forgetCachedState(): void {
+  cacheGeneration += 1;
+  cachedDatabase = null;
+  cachedState = null;
+  cachedUntil = 0;
+}
+
+// The Turso usage guard's switch. Returns whether the hold changed.
+export async function setQuotaHold(env: MaintenanceEnv, hold: boolean): Promise<boolean> {
+  const database = env?.FORUM_DB;
+  if (!database) return false;
+  const result = await database.prepare(
+    "UPDATE automatic_maintenance_state SET quota_hold = ? WHERE id = 1 AND quota_hold <> ?",
+  ).bind(hold ? 1 : 0, hold ? 1 : 0).run();
+  const changed = Number(result.meta?.changes ?? 0) > 0;
+  if (changed) forgetCachedState();
+  return changed;
 }
 
 export async function isAutoMaintenanceActive(env: MaintenanceEnv): Promise<boolean> {
@@ -165,9 +194,6 @@ export async function recordMaintenanceHealth(
     RECOVERY_THRESHOLD,
   ).run();
 
-  cacheGeneration += 1;
-  cachedDatabase = null;
-  cachedState = null;
-  cachedUntil = 0;
+  forgetCachedState();
   return readState(database);
 }

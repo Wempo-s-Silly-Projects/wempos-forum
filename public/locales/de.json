@@ -2258,5 +2258,10 @@
   "mcpSetup.serverCard": "MCP-Serverkarte",
   "mcpSetup.agentCard": "A2A-Agentenkarte",
   "mcpSetup.skills": "Index der Agenten-Skills",
-  "mcpSetup.llms": "eine Klartext-Anleitung für KI"
+  "mcpSetup.llms": "eine Klartext-Anleitung für KI",
+  "maintenance.movingTitle": "{siteName} zieht deine daten in ein brandneues zuhause um :3",
+  "maintenance.movingBody": "ich ziehe beiträge, konten und daten vorsichtig zu unserem neuen datenanbieter um. {siteName} ist gleich wieder da :3",
+  "maintenance.checkBack": "schau bald wieder vorbei.",
+  "maintenance.upkeepTitle": "wir sind gerade in der wartung :(",
+  "maintenance.upkeepBody": "die seite ist vorübergehend nicht erreichbar, weil wir alles noch cooler machen. wir sind bald zurück :3"
 }

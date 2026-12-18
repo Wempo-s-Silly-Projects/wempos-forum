@@ -229,6 +229,23 @@ the table below is checked against H1 to H3.
   provider's own page): prod D1 is 164 MB and reads about 1-2M rows on a
   normal day (~35M a month, up to 7.3M on the worst day). the Worker stays
   on the free Workers plan, never the paid one.
+- **on hold (2026-12-17 23:33 UTC):** signing up showed that Turso now runs
+  under Supabase's terms of service (Supabase announced buying Turso in
+  October 2026). those terms offer no data processing addendum on the free
+  plan and speak of business use. until Wempo decides that's OK, nothing
+  real goes to Turso: no sign-up, no member data. everything below runs on
+  beta and local copies only. the exit path is unchanged (SQLite export,
+  self-hostable `sqld`), and if Turso is dropped, the same driver talks to
+  our own `sqld`.
+- **decided 2026-12-18 (Wempo): the forum stays on D1.** no Turso, no
+  self-hosted sqld move. the libSQL driver, `turso:*`/`libsql:*` scripts,
+  the usage guard and the guide stay on main, switched off (nothing uses
+  them unless `TURSO_DATABASE_URL` is set). Accounts PR #18 stays an
+  unmerged draft. everything below is kept as notes, not a plan.
+- **self-hosting instead (Wempo, 23:45 UTC: "what if i just host the
+  turso")**: run our own `sqld` on his Mac or a VPS, same driver, no Turso
+  account. how-to, keys/tokens and `pnpm turso:push` for the import:
+  [docs/self-host-libsql.md](self-host-libsql.md).
 
   | option (free plan) | verdict | why |
   | --- | --- | --- |
@@ -239,32 +256,90 @@ the table below is checked against H1 to H3.
   | [Prisma Postgres](https://www.prisma.io/pricing) | no | 200k operations a month, about 3 days of ours |
   | [Hyperdrive](https://developers.cloudflare.com/workers/platform/pricing/) | n/a | 100k queries a day account-wide on free; prod plus beta peak near that |
 
-- the catches we handle in code:
-  - **monthly cap:** the driver counts rows read and written and the forum
-    sheds optional work (crawler-only pages first) well before the cap.
+- the catches, handled in code (all on main 2026-12-17):
+  - **driver:** `api/core/forum-db-libsql.ts`. `forumDb(env)` uses Turso
+    when `TURSO_DATABASE_URL` is set and D1 when it's empty, so the switch is
+    one variable each way. the whole suite runs on both
+    (`FORUM_TEST_DRIVER=libsql node --test`). Wempo Accounts shares the
+    database, so it gets the same switch
+    ([Accounts PR #18](https://github.com/Wempo-s-Silly-Projects/wempo-accounts/pull/18),
+    draft: Accounts main auto-deploys, so it merges on cutover night only).
   - **subrequests:** on the free Workers plan one request can make 50
-    outbound fetches, and every Turso call over HTTP is one. pages batch
-    their reads, and a test fails if any route goes over the budget.
-  - **migrations:** `wrangler d1 migrations` doesn't reach Turso, so a
-    script applies `migrations/*.sql` and records them by name in the same
-    `d1_migrations` table (NAME-PRESENCE, as before).
-  - **backups:** a nightly `turso db export` style dump to somewhere we
-    control, so Turso is never the only copy.
+    outbound fetches, and every Turso call over HTTP is one. each request
+    gets its own view of the client that counts calls and remembers config
+    reads; search checks visibility in one batch. in libsql test mode
+    `call()` fails any request over 40 calls (worst route today: 28,
+    `/api/me/export`).
+  - **monthly cap:** `api/core/turso-usage.ts` reads the org's usage from
+    the Turso Platform API every 15 minutes (no database reads), warns from
+    80%, and at 95% turns on the quota hold (migration 0124), which shows
+    the maintenance page (upkeep scene) instead of letting Turso block the
+    database. below 90% (a new month) it lifts the hold.
+  - **migrations:** `wrangler d1 migrations` doesn't reach Turso, so
+    `pnpm turso:migrate` applies `migrations/*.sql` by name into the same
+    `d1_migrations` table, one transaction per file, and checks the name is
+    there afterwards (NAME-PRESENCE). `--dir ../wempo-accounts/migrations`
+    does Accounts.
+  - **backups:** `turso db export wempo-forum --output-file <dated>.db`
+    nightly on Wempo's Mac (launchd), kept 14 days, so Turso is never the
+    only copy. Turso's own point-in-time restore on free is 1 day.
+
+### cutover runbook (only after Wempo's OK on the terms and the night)
+
+dry run done 2026-12-17 on a local copy of the prod export: load ~5 s,
+integrity ok, 0 FK violations, 23 pending migrations applied in 0.5 s, every
+existing table kept its row count.
+
+1. **on turso.tech** (Wempo): sign up (free plan), install the CLI
+   (`brew install tursodatabase/tap/turso`), `turso auth login`.
+2. **rehearse on beta first**: same steps with the beta export and a
+   `wempo-forum-beta` database, secrets on the beta environment only.
+3. **freeze**: set `MAINTENANCE_MODE=moving` on the forum Worker (Blaxel
+   carries the boxes; writes stop). Accounts goes read-only behind it.
+4. **export**: `pnpm exec wrangler d1 export wempo-forum-data --remote
+   --output wempo-forum.sql` (a fresh one, taken after the freeze).
+5. **build + check locally**: `pnpm turso:load wempo-forum.sql
+   wempo-forum.db`, then `pnpm turso:migrate --url file:wempo-forum.db`,
+   `pnpm turso:migrate --url file:wempo-forum.db --dir
+   ../wempo-accounts/migrations`, then `pnpm turso:check
+   file:wempo-forum.db`.
+6. **import**: `turso db import wempo-forum.db` (the database is named
+   after the file). then `pnpm turso:check <libsql url>
+   file:wempo-forum.db` must say the row counts match on every table.
+7. **secrets** (typed in, never pasted into chat or files):
+   - `turso db show wempo-forum --url` → `TURSO_DATABASE_URL`
+   - `turso db tokens create wempo-forum` → `TURSO_AUTH_TOKEN`
+   - `turso auth api-tokens mint usage-guard` → `TURSO_PLATFORM_TOKEN`
+   - your Turso org slug → `TURSO_ORG`
+   - forum: `pnpm exec wrangler secret put <NAME>` for each (stdin
+     prompt). Accounts needs only the first two.
+8. **ship**: the forum release with the driver (Wempo's OK, the normal
+   release gate) and Accounts PR #18 merged.
+9. **unfreeze**: unset `MAINTENANCE_MODE`, click through sign-in, a post, a
+   reply, an image, a DM.
+- **rollback**: delete `TURSO_DATABASE_URL` from both Workers. they go
+  straight back to D1, which still holds everything up to the freeze.
+  writes made on Turso after the unfreeze would need copying back (`turso
+  db export` + `pnpm turso:check` to see the diff), so roll back early or
+  not at all.
 - while the database moves (freeze writes → D1 export → import into Turso →
   row counts, integrity and spot checks from the data path above) the site
-  shows a **maintenance page with an animation of Blaxel** (our mascot; his
-  art is `public/assets/blaxel.png` in wempo-accounts) carrying posts,
+  shows a **maintenance page with an animation of Blaxel** (our mascot,
+  drawn fresh as SVG for this page: the `blaxel.png` in wempo-accounts has
+  no licence or source on record, so it isn't copied) carrying posts,
   members, images and the rest over to the new home. it has a second
   **maintenance scene** (Blaxel doing upkeep with a wrench) for any other
   planned downtime during the period ("smiramemce" in Wempo's message meant
   maintenance).
-- how it's built:
-  - one static page (HTML + CSS, tiny script at most) behind a maintenance
-    switch in the Worker. it needs no database, so it works mid-move.
-  - the animation is CSS on our own art, with a still frame for
-    `prefers-reduced-motion`. text says what's happening and that nothing is
-    lost. no innerHTML, all locales, AGPL header, Blaxel's art copied in with
-    a REUSE entry.
+- how it's built (main 4d83c0c, see `docs/automatic-maintenance.md`):
+  - `public/maintenance.html` behind the Worker's maintenance switch:
+    `MAINTENANCE_MODE=moving` shows the move, `on`/`true`, the automatic
+    monitor or the quota hold show upkeep. it needs no database, so it works
+    mid-move.
+  - CSS animation with a still frame for `prefers-reduced-motion`. copy is
+    ChatGPT's pick ("{siteName} is moving your data to a fresh new
+    home:3", "Check back soon.", no progress bar), under `maintenance.*` in
+    every locale. no innerHTML, AGPL headers.
   - it gets used in every cutover rehearsal, so the real night isn't its
     first run.
 

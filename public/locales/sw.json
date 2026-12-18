@@ -2258,5 +2258,10 @@
   "mcpSetup.serverCard": "kadi ya seva ya MCP",
   "mcpSetup.agentCard": "kadi ya wakala wa A2A",
   "mcpSetup.skills": "orodha ya ujuzi wa mawakala",
-  "mcpSetup.llms": "mwongozo wa maandishi matupu kwa AI"
+  "mcpSetup.llms": "mwongozo wa maandishi matupu kwa AI",
+  "maintenance.movingTitle": "{siteName} inahamisha data yako kwenye nyumba mpya kabisa :3",
+  "maintenance.movingBody": "ninahamisha kwa uangalifu machapisho, akaunti na data kwenda kwa mtoa huduma wetu mpya wa data. {siteName} itarudi hivi punde :3",
+  "maintenance.checkBack": "rudi tena hivi karibuni.",
+  "maintenance.upkeepTitle": "tuko kwenye matengenezo :(",
+  "maintenance.upkeepBody": "tovuti haipatikani kwa muda tunapofanya mambo yawe bora zaidi. tutarudi hivi karibuni :3"
 }

@@ -2258,5 +2258,10 @@
   "mcpSetup.serverCard": "MCP sɛva kaad",
   "mcpSetup.agentCard": "A2A agyinatufoɔ kaad",
   "mcpSetup.skills": "agyinatufoɔ nimdeɛ nkyerɛkyerɛmu",
-  "mcpSetup.llms": "nsɛm a ɛnyɛ den akwankyerɛ ma AI"
+  "mcpSetup.llms": "nsɛm a ɛnyɛ den akwankyerɛ ma AI",
+  "maintenance.movingTitle": "{siteName} retu wo data akɔ fie foforo mu :3",
+  "maintenance.movingBody": "meretu posts, akawnt ne data no brɛoo akɔ yɛn data provider foforo hɔ. {siteName} bɛsan aba nnansa yi ara :3",
+  "maintenance.checkBack": "san bra ntɛm.",
+  "maintenance.upkeepTitle": "yɛreyɛ nsiesie :(",
+  "maintenance.upkeepBody": "site no nni hɔ seesei efisɛ yɛreyɛ nneɛma ama ayɛ papa. yɛbɛsan aba ntɛm :3"
 }

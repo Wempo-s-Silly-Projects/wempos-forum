@@ -2258,5 +2258,10 @@
   "mcpSetup.serverCard": "بطاقة خادم MCP",
   "mcpSetup.agentCard": "بطاقة وكيل A2A",
   "mcpSetup.skills": "فهرس مهارات الوكلاء",
-  "mcpSetup.llms": "دليل نصي بسيط للذكاء الاصطناعي"
+  "mcpSetup.llms": "دليل نصي بسيط للذكاء الاصطناعي",
+  "maintenance.movingTitle": "{siteName} ينقل بياناتك إلى بيت جديد :3",
+  "maintenance.movingBody": "أنقل المنشورات والحسابات والبيانات بحذر إلى مزوّد البيانات الجديد. سيعود {siteName} قريبًا :3",
+  "maintenance.checkBack": "ارجع قريبًا.",
+  "maintenance.upkeepTitle": "الموقع متوقف للصيانة :(",
+  "maintenance.upkeepBody": "الموقع غير متاح مؤقتًا لأننا نجعل الأشياء أروع. سنعود قريبًا :3"
 }

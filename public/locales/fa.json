@@ -2258,5 +2258,10 @@
   "mcpSetup.serverCard": "کارت سرور MCP",
   "mcpSetup.agentCard": "کارت عامل A2A",
   "mcpSetup.skills": "فهرست مهارت‌های عامل",
-  "mcpSetup.llms": "راهنمای متن ساده برای هوش مصنوعی"
+  "mcpSetup.llms": "راهنمای متن ساده برای هوش مصنوعی",
+  "maintenance.movingTitle": "{siteName} دارد داده‌هایت را به یک خانهٔ تازه منتقل می‌کند :3",
+  "maintenance.movingBody": "دارم پست‌ها، حساب‌ها و داده‌ها را با دقت به ارائه‌دهندهٔ دادهٔ جدیدمان منتقل می‌کنم. {siteName} به‌زودی برمی‌گردد :3",
+  "maintenance.checkBack": "به‌زودی دوباره سر بزن.",
+  "maintenance.upkeepTitle": "برای نگهداری بسته‌ایم :(",
+  "maintenance.upkeepBody": "سایت موقتاً در دسترس نیست چون داریم همه‌چیز را باحال‌تر می‌کنیم. به‌زودی برمی‌گردیم :3"
 }

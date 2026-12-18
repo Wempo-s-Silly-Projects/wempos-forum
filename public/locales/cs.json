@@ -2258,5 +2258,10 @@
   "mcpSetup.serverCard": "karta MCP serveru",
   "mcpSetup.agentCard": "karta agenta A2A",
   "mcpSetup.skills": "rejstřík dovedností agentů",
-  "mcpSetup.llms": "textový průvodce pro AI"
+  "mcpSetup.llms": "textový průvodce pro AI",
+  "maintenance.movingTitle": "{siteName} stěhuje tvoje data do úplně nového domova :3",
+  "maintenance.movingBody": "opatrně stěhuju příspěvky, účty a data k našemu novému poskytovateli dat. {siteName} bude brzy zpátky :3",
+  "maintenance.checkBack": "mrkni sem zase brzy.",
+  "maintenance.upkeepTitle": "máme údržbu :(",
+  "maintenance.upkeepBody": "web je dočasně nedostupný, protože děláme věci ještě lepší. brzy jsme zpátky :3"
 }

@@ -2258,5 +2258,10 @@
   "mcpSetup.serverCard": "MCP 서버 카드",
   "mcpSetup.agentCard": "A2A 에이전트 카드",
   "mcpSetup.skills": "에이전트 스킬 색인",
-  "mcpSetup.llms": "AI용 일반 텍스트 안내서"
+  "mcpSetup.llms": "AI용 일반 텍스트 안내서",
+  "maintenance.movingTitle": "{siteName}이 데이터를 새 집으로 이사하는 중이에요 :3",
+  "maintenance.movingBody": "게시글, 계정, 데이터를 새 데이터 제공업체로 조심조심 옮기고 있어요. {siteName}은 곧 돌아와요 :3",
+  "maintenance.checkBack": "조금 있다 다시 와 줘요.",
+  "maintenance.upkeepTitle": "점검 중이에요 :(",
+  "maintenance.upkeepBody": "더 멋지게 만드는 중이라 사이트를 잠시 쓸 수 없어요. 금방 돌아올게요 :3"
 }

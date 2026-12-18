@@ -2258,5 +2258,10 @@
   "mcpSetup.serverCard": "card ng MCP server",
   "mcpSetup.agentCard": "card ng A2A agent",
   "mcpSetup.skills": "listahan ng mga skill ng agent",
-  "mcpSetup.llms": "gabay na plain text para sa AI"
+  "mcpSetup.llms": "gabay na plain text para sa AI",
+  "maintenance.movingTitle": "inililipat ng {siteName} ang data mo sa bagong-bagong tahanan :3",
+  "maintenance.movingBody": "maingat kong inililipat ang mga post, account, at data sa bago naming data provider. babalik ang {siteName} maya-maya :3",
+  "maintenance.checkBack": "bumalik ka ulit mamaya.",
+  "maintenance.upkeepTitle": "naka-maintenance kami :(",
+  "maintenance.upkeepBody": "pansamantalang hindi available ang site habang pinapaganda pa namin ang lahat. babalik kami agad :3"
 }

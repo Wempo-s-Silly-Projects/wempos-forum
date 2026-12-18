@@ -2258,5 +2258,10 @@
   "mcpSetup.serverCard": "MCP server kartı",
   "mcpSetup.agentCard": "A2A agent kartı",
   "mcpSetup.skills": "agent bacarıqları indeksi",
-  "mcpSetup.llms": "süni intellekt üçün sadə mətn bələdçisi"
+  "mcpSetup.llms": "süni intellekt üçün sadə mətn bələdçisi",
+  "maintenance.movingTitle": "{siteName} məlumatlarını təptəzə yeni evə köçürür :3",
+  "maintenance.movingBody": "postları, hesabları və məlumatları ehtiyatla yeni məlumat provayderimizə köçürürəm. {siteName} tezliklə qayıdacaq :3",
+  "maintenance.checkBack": "tezliklə yenidən bax.",
+  "maintenance.upkeepTitle": "texniki işlər üçün bağlıyıq :(",
+  "maintenance.upkeepBody": "hər şeyi daha əla edirik deyə sayt müvəqqəti əlçatan deyil. tezliklə qayıdacağıq :3"
 }

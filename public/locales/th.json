@@ -2258,5 +2258,10 @@
   "mcpSetup.serverCard": "การ์ดเซิร์ฟเวอร์ MCP",
   "mcpSetup.agentCard": "การ์ดเอเจนต์ A2A",
   "mcpSetup.skills": "ดัชนีทักษะเอเจนต์",
-  "mcpSetup.llms": "คู่มือข้อความล้วนสำหรับ AI"
+  "mcpSetup.llms": "คู่มือข้อความล้วนสำหรับ AI",
+  "maintenance.movingTitle": "{siteName} กำลังย้ายข้อมูลของเธอไปบ้านใหม่เอี่ยม :3",
+  "maintenance.movingBody": "เรากำลังย้ายโพสต์ บัญชี และข้อมูลไปยังผู้ให้บริการข้อมูลรายใหม่อย่างระมัดระวัง {siteName} จะกลับมาในอีกไม่ช้า :3",
+  "maintenance.checkBack": "แวะมาดูใหม่เร็ว ๆ นี้นะ",
+  "maintenance.upkeepTitle": "ปิดปรับปรุงอยู่ :(",
+  "maintenance.upkeepBody": "เว็บใช้งานไม่ได้ชั่วคราวเพราะเรากำลังทำให้ทุกอย่างเจ๋งขึ้นอีก เดี๋ยวกลับมานะ :3"
 }

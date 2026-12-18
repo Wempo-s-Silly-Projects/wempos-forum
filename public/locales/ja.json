@@ -2258,5 +2258,10 @@
   "mcpSetup.serverCard": "MCPサーバーカード",
   "mcpSetup.agentCard": "A2Aエージェントカード",
   "mcpSetup.skills": "エージェントスキル一覧",
-  "mcpSetup.llms": "AI向けのテキストガイド"
+  "mcpSetup.llms": "AI向けのテキストガイド",
+  "maintenance.movingTitle": "{siteName}がデータをピカピカの新しいおうちにお引っ越し中 :3",
+  "maintenance.movingBody": "投稿もアカウントもデータも、新しいデータプロバイダーへ丁寧に運んでるよ。{siteName}はもうすぐ戻るね :3",
+  "maintenance.checkBack": "また少ししたら見に来てね。",
+  "maintenance.upkeepTitle": "メンテナンス中だよ :(",
+  "maintenance.upkeepBody": "もっといい感じにするために、サイトを一時的にお休みしてるよ。すぐ戻るね :3"
 }

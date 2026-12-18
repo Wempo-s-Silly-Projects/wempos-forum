@@ -2258,5 +2258,10 @@
   "mcpSetup.serverCard": "MCP-serverkort",
   "mcpSetup.agentCard": "A2A-agentkort",
   "mcpSetup.skills": "indeks over agentferdigheter",
-  "mcpSetup.llms": "en ren tekst-guide for AI"
+  "mcpSetup.llms": "en ren tekst-guide for AI",
+  "maintenance.movingTitle": "{siteName} flytter dataene dine til et splitter nytt hjem :3",
+  "maintenance.movingBody": "jeg flytter forsiktig innlegg, kontoer og data over til den nye dataleverandøren vår. {siteName} er tilbake om litt :3",
+  "maintenance.checkBack": "kikk innom igjen snart.",
+  "maintenance.upkeepTitle": "vi er nede for vedlikehold :(",
+  "maintenance.upkeepBody": "siden er midlertidig utilgjengelig mens vi gjør ting enda kulere. vi er snart tilbake :3"
 }

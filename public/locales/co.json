@@ -2258,5 +2258,10 @@
   "mcpSetup.serverCard": "carta di u servitore MCP",
   "mcpSetup.agentCard": "carta d'agente A2A",
   "mcpSetup.skills": "indice di e cumpetenze d'agenti",
-  "mcpSetup.llms": "una guida in testu simplice per l'IA"
+  "mcpSetup.llms": "una guida in testu simplice per l'IA",
+  "maintenance.movingTitle": "{siteName} hè trasferendu i to dati in una casa nova nova :3",
+  "maintenance.movingBody": "trasferiscu cù primura pubblicazioni, conti è dati à u nostru novu furnitore di dati. {siteName} turnerà prestu :3",
+  "maintenance.checkBack": "torna prestu.",
+  "maintenance.upkeepTitle": "simu in manutenzione :(",
+  "maintenance.upkeepBody": "u situ ùn hè micca dispunibule per avà mentre femu e cose ancu più belle. turnemu prestu :3"
 }

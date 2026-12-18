@@ -2258,5 +2258,10 @@
   "mcpSetup.serverCard": "kåtta para MCP server",
   "mcpSetup.agentCard": "kåtta para A2A ahente",
   "mcpSetup.skills": "lista para abilidåt ahente",
-  "mcpSetup.llms": "un guia ni plain text para AI"
+  "mcpSetup.llms": "un guia ni plain text para AI",
+  "maintenance.movingTitle": "{siteName} ha na'hanao i data-mu para un nuebo na guma' :3",
+  "maintenance.movingBody": "hu na'hanao ni' adahi i posts, accounts yan data para i nuebon data provider-ta. {siteName} para u fañatto ta'lo ti apmam :3",
+  "maintenance.checkBack": "fatto ta'lo ti apmam.",
+  "maintenance.upkeepTitle": "ma'a'ñao in na'maolek :(",
+  "maintenance.upkeepBody": "ti siña ma usa i site pa'go sa' in na'mamaolek mas. para in fatto ta'lo ti apmam :3"
 }

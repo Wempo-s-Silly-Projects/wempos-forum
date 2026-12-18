@@ -2258,5 +2258,10 @@
   "mcpSetup.serverCard": "כרטיס שרת MCP",
   "mcpSetup.agentCard": "כרטיס סוכן A2A",
   "mcpSetup.skills": "אינדקס כישורי סוכנים",
-  "mcpSetup.llms": "מדריך טקסט פשוט ל-AI"
+  "mcpSetup.llms": "מדריך טקסט פשוט ל-AI",
+  "maintenance.movingTitle": "{siteName} מעביר את הנתונים שלך לבית חדש לגמרי :3",
+  "maintenance.movingBody": "אני מעביר בזהירות פוסטים, חשבונות ונתונים לספק הנתונים החדש שלנו. {siteName} יחזור עוד מעט :3",
+  "maintenance.checkBack": "תבדוק שוב בקרוב.",
+  "maintenance.upkeepTitle": "אנחנו בתחזוקה :(",
+  "maintenance.upkeepBody": "האתר לא זמין זמנית בזמן שאנחנו עושים הכול עוד יותר מגניב. נחזור בקרוב :3"
 }

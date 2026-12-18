@@ -2258,5 +2258,10 @@
   "mcpSetup.serverCard": "MCP-serverkaart",
   "mcpSetup.agentCard": "A2A-agentkaart",
   "mcpSetup.skills": "index van agent-skills",
-  "mcpSetup.llms": "een platte-tekstgids voor AI"
+  "mcpSetup.llms": "een platte-tekstgids voor AI",
+  "maintenance.movingTitle": "{siteName} verhuist je gegevens naar een gloednieuw thuis :3",
+  "maintenance.movingBody": "ik verhuis berichten, accounts en gegevens voorzichtig naar onze nieuwe gegevensaanbieder. {siteName} is zo terug :3",
+  "maintenance.checkBack": "kom snel weer kijken.",
+  "maintenance.upkeepTitle": "we zijn in onderhoud :(",
+  "maintenance.upkeepBody": "de site is tijdelijk niet beschikbaar terwijl we alles nog vetter maken. we zijn snel terug :3"
 }

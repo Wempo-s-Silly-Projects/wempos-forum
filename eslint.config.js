@@ -54,7 +54,7 @@ export default defineConfig([
   },
   {
     files: ['public/maintenance.js'],
-    languageOptions: { sourceType: 'script', globals: { ...globals.browser } },
+    languageOptions: { globals: { ...globals.browser } },
   },
   {
     files: ['worker.{mjs,ts}', 'constants.{mjs,ts}', 'api/**/*.{js,mjs,ts}'],
