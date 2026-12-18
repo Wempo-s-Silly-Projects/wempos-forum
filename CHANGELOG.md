@@ -37,6 +37,16 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 - The rough read-time estimate on threads (the reading progress bar stays).
 
+## [5.97.16] - 2026-12-18
+
+### Changed
+
+- The emoji picker in the post composer and both chat boxes is now the
+  forum's own: search by name, skin tones, recent picks, group jumps, the
+  pride flags, full keyboard use and screen reader names. It loads one small
+  list the first time you open it instead of the old third-party picker
+  (picmo + emojibase data), and the sign-out wipe clears its recent picks.
+
 ## [5.97.15] - 2026-12-17
 
 ### Fixed

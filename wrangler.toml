@@ -61,7 +61,7 @@ SATURDAY_FOOLS = "on"
 # Production only; preview has no such endpoint.
 AGENT_SEARCH = "on"
 
-VERSION = "5.97.15"
+VERSION = "5.97.16"
 
 # Colour emoji font: twemoji (default) or system (the reader's own emoji).
 EMOJI_SET = "twemoji"

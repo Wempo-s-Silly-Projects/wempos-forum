@@ -28,7 +28,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import * as constants from "../constants.mjs";
 import { insertAtCaret, replaceFieldRange } from "../public/js/field-edit.js";
 import { FORMAT_KINDS, applyFormat, planFormat } from "../public/js/composer-format.js";
@@ -37,9 +37,6 @@ import {
   RICH_PASTE_MAX_HTML_CHARS, attachRichPaste, createHtmlToMarkdown, richHtmlFrom, safeLinkHref,
 } from "../public/js/rich-paste.js";
 import { MAX_MENTION_SUGGESTIONS, insertMention, rankMentionUsers } from "../public/js/mention-picker.js";
-import {
-  EMOJIBASE_LOCALES, EMOJIBASE_PATH, PICMO_CSS_HREF, emojibaseLocaleFor, openEmojiPicker, picmoI18n,
-} from "../public/js/emoji-picker.js";
 import { COMPOSER_AUTOGROW_MAX_PX, attachAutogrow } from "../public/js/autogrow.js";
 import { createComposePreview } from "../public/js/compose-preview.js";
 import { FakeNode, findByClass, makeFakeDocument } from "./helpers/fake-dom.mjs";
@@ -125,6 +122,12 @@ const VENDOR = {
   "public/js/vendor/fuzzysort.min.js": "42ff4ca9327e099983adba294d9fefb76079068d9afc438177dd99030ad61781",
   "public/js/vendor/split.js": "cbec679982e03b4ac4e7d94acd5b1cc0a650e8257091b1577d157fcbf5556124",
 };
+// The emojibase-data 18.0.0 locales still vendored (the forum's own picker
+// replaced picmo in v5.97.16; the vendored files stay as they are).
+const EMOJIBASE_LOCALES = Object.freeze([
+  "bn", "da", "de", "en", "es", "fi", "fr", "hi", "hu", "it", "ja", "ko", "ms", "nb",
+  "nl", "pl", "pt", "ru", "sv", "th", "uk", "vi", "zh", "zh-hant",
+]);
 const EMOJIBASE_TREE_SHA256 = "0824e8ba4bd1bbf601565cff69a7dc8a8081b89655f2d1a4b568e8d5d8dc5f40";
 
 test("each vendored composer library is the approved upstream file, byte for byte", () => {
@@ -395,70 +398,7 @@ test("picking a mention inserts through the undo path", () => {
 
 // ------------------------------------------------------------- emoji picker
 
-test("forum locales map onto vendored emojibase locales, falling back to English", () => {
-  assert.equal(emojibaseLocaleFor("de"), "de");
-  assert.equal(emojibaseLocaleFor("zh-Hans"), "zh");
-  assert.equal(emojibaseLocaleFor("zh-Hant"), "zh-hant");
-  assert.equal(emojibaseLocaleFor("pt"), "pt");
-  assert.equal(emojibaseLocaleFor("ab"), "en");
-  assert.equal(emojibaseLocaleFor(undefined), "en");
-  for (const locale of EMOJIBASE_LOCALES) {
-    assert.ok(existsSync(new URL(`public/js/vendor/emojibase/${locale}/data.json`, ROOT)), locale);
-  }
-});
-
-test("picmo's strings come from emojibase group names plus our t() keys", () => {
-  const i18n = picmoI18n({ groups: [{ key: "smileys-emotion", message: "Smileys & Emotionen" }] });
-  assert.equal(i18n["categories.smileys-emotion"], "Smileys & Emotionen");
-  assert.equal(i18n["categories.recents"], "composer.emojiRecents");
-  assert.equal(i18n.search, "common.search");
-  assert.equal(i18n["search.notFound"], "composer.emojiNotFound");
-  assert.equal(i18n["error.load"], "composer.emojiError");
-  assert.equal(i18n.retry, "common.retry");
-  assert.equal(i18n["recents.none"], "composer.emojiRecentsNone");
-  assert.equal(i18n["search.clear"], "composer.emojiClear");
-});
-
-test("the emoji picker lazy-loads once, reads local emojibase data, and inserts with undo", async () => {
-  const fake = makeFakeDocument();
-  const head = new FakeNode("head");
-  const doc = makeEditingDocument({ ...fake, head });
-  const field = makeField(doc, "hi ", 3, 3);
-  const host = new FakeNode("div");
-  const requested = [];
-  let loads = 0;
-  let handler = null;
-  const options = [];
-  const deps = {
-    locale: "de",
-    fetchJson: async (path) => { requested.push(path); return path.endsWith("messages.json") ? { groups: [] } : [{ emoji: "😀" }]; },
-    loadPicmo: async () => {
-      loads += 1;
-      return {
-        globalConfig: { injectStyles: true },
-        InMemoryStoreFactory: "memory",
-        createPicker: (opts) => {
-          options.push(opts);
-          return { addEventListener: (type, fn) => { if (type === "emoji:select") handler = fn; }, destroy() {} };
-        },
-      };
-    },
-  };
-  const first = await openEmojiPicker(field, host, doc, deps);
-  assert.equal(first.picmo.globalConfig.injectStyles, false, "picmo's inline <style> is off (CSP style-src 'self')");
-  assert.equal(head.querySelectorAll("link").length, 1);
-  assert.equal(head.querySelector("link").href, PICMO_CSS_HREF);
-  assert.deepEqual(requested, [EMOJIBASE_PATH + "de/data.json", EMOJIBASE_PATH + "de/messages.json"]);
-  assert.equal(options[0].locale, "de");
-  assert.equal(options[0].dataStore, "memory", "no IndexedDB copy of the data");
-  handler({ emoji: "😀" });
-  assert.equal(field.value, "hi 😀");
-  doc.execCommand("undo");
-  assert.equal(field.value, "hi ");
-  await openEmojiPicker(field, host, doc, deps);
-  assert.equal(loads, 1);
-  assert.equal(head.querySelectorAll("link").length, 1, "the stylesheet is linked once");
-});
+// The picker itself: tests/emoji-picker.test.mjs.
 
 // ------------------------------------------------------------- side by side
 

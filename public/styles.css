@@ -4852,13 +4852,61 @@ th[aria-sort="descending"]::after { content: " \2193"; }
   margin-top: 0.25rem;
   max-width: calc(100vw - 2rem);
 }
-.emoji-popover-error {
-  padding: 0.5rem 0.75rem;
-  background: var(--paper);
+/* The emoji picker panel (emoji-picker.js) rides the .emoji-popover spot.
+   Every glyph uses the "Forum Emoji" stack, so the active EMOJI_SET draws it. */
+.emoji-picker {
+  display: grid;
+  gap: 0.4rem;
+  width: min(24rem, calc(100vw - 2rem));
+  max-height: 22rem;
+  padding: 0.5rem;
+  color: var(--ink);
+  background: var(--field);
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--button-radius);
+  box-shadow: 0 0.4rem 1.2rem rgb(0 0 0 / 0.18);
+  grid-template-rows: auto auto auto minmax(0, 1fr);
 }
-.emoji-popover-error .form-note { margin: 0; }
+.emoji-picker-failed { grid-template-rows: auto; }
+.emoji-picker-search { width: 100%; font: inherit; }
+.emoji-picker-tones,
+.emoji-picker-nav { display: flex; flex-wrap: wrap; gap: 0.15rem; }
+.emoji-picker-tone,
+.emoji-picker-jump,
+.emoji-picker-item {
+  display: inline-grid;
+  place-items: center;
+  min-width: 2rem;
+  min-height: 2rem;
+  padding: 0.1rem;
+  font-family: "Forum Emoji", sans-serif;
+  font-size: 1.25rem;
+  line-height: 1;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 0.4rem;
+  cursor: pointer;
+}
+.emoji-picker-tone[aria-pressed="true"] { border-color: var(--focus); }
+.emoji-picker-tone:hover,
+.emoji-picker-jump:hover,
+.emoji-picker-item:hover { background: var(--line); }
+.emoji-picker-tone:focus-visible,
+.emoji-picker-jump:focus-visible,
+.emoji-picker-item:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; }
+.emoji-picker-body { overflow-y: auto; overscroll-behavior: contain; }
+.emoji-picker-heading { margin: 0.4rem 0 0.2rem; font-size: 0.8rem; font-weight: 600; }
+.emoji-picker-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(2.1rem, 1fr)); }
+.emoji-picker-item img { width: 1.4rem; height: 1.4rem; }
+.emoji-picker-empty { margin: 0.5rem 0; font-size: 0.9rem; }
+.emoji-picker-retry { justify-self: start; }
+/* Finger-sized targets on touch screens (about 44px). */
+@media (pointer: coarse) {
+  .emoji-picker-tone,
+  .emoji-picker-jump,
+  .emoji-picker-item { min-width: 2.75rem; min-height: 2.75rem; }
+  .emoji-picker-grid { grid-template-columns: repeat(auto-fill, minmax(2.75rem, 1fr)); }
+}
 .chat-widget-composer,
 .chat-widget-lobby-send { position: relative; }
 .chat-widget-composer .emoji-popover,

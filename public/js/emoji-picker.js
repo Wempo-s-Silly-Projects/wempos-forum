@@ -18,196 +18,402 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// Batch H: the emoji picker for the post composer and both chat inputs. The
-// vendored picmo (native emoji, no sprite sheets) loads only on the first
-// press of an emoji button; its data is the vendored emojibase-data set for
-// the reader's language (search speaks that language), fetched same-origin
-// through api(), never from a CDN. picmo's own <style> injection is switched
-// off (CSP style-src 'self'); its stylesheet is linked from /js/vendor/ once.
-// Data stays in memory (no IndexedDB copy); picmo keeps its recently-used
-// list in this browser's localStorage only, and the sign-out wipe clears it
-// (clearAllEmojiRecents, v5.82.1 review L1). The pick goes in through
+// The emoji picker for the post composer and both chat inputs, built for the
+// forum (no third-party picker). A 🙂 button opens a searchable grid that
+// inserts plain Unicode emoji, so whatever EMOJI_SET is active draws them,
+// plus the self-hosted pride flags as ":name_flag:" shortcodes (from
+// twemoji-flags.js, so new ones show up here on their own). The list
+// (emoji-data.js, ~40 KB) loads the first time a picker opens. Recent picks
+// and the skin tone live in this browser's localStorage only, and the
+// sign-out wipe clears them (clearAllEmojiRecents). The pick goes in through
 // field-edit.js, so Ctrl/Cmd+Z undoes it.
-import { api } from "./api.js";
-import { currentLocale, t } from "./i18n.js";
-import { insertAtCaret } from "./field-edit.js";
+import { t, tn } from "./i18n.js";
+import { replaceFieldRange } from "./field-edit.js";
+import { FLAG_NAMES, flagSrc } from "./twemoji-flags.js";
 
-export const EMOJIBASE_PATH = "/js/vendor/emojibase/";
-export const PICMO_CSS_HREF = "/js/vendor/picmo.css";
-// The emojibase-data 18.0.0 locales vendored: those the forum also speaks.
-export const EMOJIBASE_LOCALES = Object.freeze([
-  "bn", "da", "de", "en", "es", "fi", "fr", "hi", "hu", "it", "ja", "ko", "ms", "nb",
-  "nl", "pl", "pt", "ru", "sv", "th", "uk", "vi", "zh", "zh-hant",
-]);
-const LOCALE_ALIASES = Object.freeze({ "zh-hans": "zh", "zh-hant": "zh-hant" });
-const EMOJI_GLYPH = "🙂";
-const EMOJIS_PER_ROW = 8;
-const VISIBLE_ROWS = 5;
-
-// The key picmo's default recents provider writes (vendor/picmo.js).
+export const GROUP_ORDER = Object.freeze(["recent", "smileys", "people", "animals", "food", "travel",
+  "activities", "objects", "symbols", "flags", "pride"]);
+const GROUP_ICONS = Object.freeze({ recent: "🕘", smileys: "😀", people: "👋", animals: "🐻", food: "🍔",
+  travel: "🚗", activities: "⚽", objects: "💡", symbols: "💜", flags: "🏁", pride: "🏳️‍🌈" });
+// Each group's heading, spelled out so every key is a literal.
+const GROUP_LABELS = Object.freeze({
+  recent: "emojiPicker.group.recent", smileys: "emojiPicker.group.smileys", people: "emojiPicker.group.people",
+  animals: "emojiPicker.group.animals", food: "emojiPicker.group.food", travel: "emojiPicker.group.travel",
+  activities: "emojiPicker.group.activities", objects: "emojiPicker.group.objects", symbols: "emojiPicker.group.symbols",
+  flags: "emojiPicker.group.flags", pride: "emojiPicker.group.pride", results: "emojiPicker.group.results",
+});
+const groupLabel = (key) => t(GROUP_LABELS[key]);
+// "" is no tone; then light to dark (U+1F3FB..U+1F3FF).
+export const TONES = Object.freeze(["", "\u{1F3FB}", "\u{1F3FC}", "\u{1F3FD}", "\u{1F3FE}", "\u{1F3FF}"]);
+const RECENT_KEY = "emoji-picker.recent";
+const TONE_KEY = "emoji-picker.tone";
+// The key the old vendored picker (picmo, up to v5.97.15) wrote; the
+// sign-out wipe still clears it so it never outlives a member.
 export const PICMO_RECENTS_KEY = "PicMo:recents"; // i18n-ignore
+const RECENT_MAX = 24;
+const SEARCH_MAX = 120;
 
-const browserStorage = () => {
-  try {
-    return globalThis.localStorage ?? null;
-  } catch {
-    return null;
+// "😀~grinning_face~t|..." -> [{ char, slug, tones }]
+export function parseGroup(packed) {
+  return String(packed || "").split("|").filter(Boolean).map((entry) => {
+    const [char = "", slug = "", flag] = entry.split("~");
+    return { char, slug, tones: flag === "t" };
+  });
+}
+
+// The tone goes right after the first code point (a VS16 there is dropped).
+export function applyTone(char, tone) {
+  if (!tone) return char;
+  const points = Array.from(char);
+  const rest = points[1] === "\uFE0F" ? points.slice(2) : points.slice(1);
+  return [points[0], tone, ...rest].join("");
+}
+
+export const prideEntries = () => [...FLAG_NAMES].sort().map((name) => ({ char: ":" + name + ":", slug: name, flag: true }));
+
+// Every word of the query must be in the slug ("red heart" finds red_heart).
+export function searchEmoji(groups, query, limit = SEARCH_MAX) {
+  const words = String(query || "").toLowerCase().split(/[\s_:]+/).filter(Boolean);
+  if (!words.length) return [];
+  const hits = [];
+  for (const list of groups.values()) {
+    for (const entry of list) {
+      if (words.every((word) => entry.slug.includes(word))) hits.push(entry);
+      if (hits.length >= limit) return hits;
+    }
   }
+  return hits;
+}
+
+const storage = () => { try { return globalThis.localStorage ?? null; } catch { return null; } };
+const readStored = (key) => {
+  try { return JSON.parse(storage()?.getItem(key) ?? "null"); } catch { return null; }
 };
+const writeStored = (key, value) => { try { storage()?.setItem(key, JSON.stringify(value)); } catch { /* private mode */ } };
 
-// Sign-out wipe: the recents list is per member, so it leaves with them.
-export function clearAllEmojiRecents(storage = browserStorage()) {
+// Stored values are checked before use: a tone is a whole number 0..5, and
+// recent picks are short slug strings, at most RECENT_MAX of them.
+export function readTone() {
+  const value = readStored(TONE_KEY);
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 && value < TONES.length ? value : 0;
+}
+export function readRecent() {
+  const value = readStored(RECENT_KEY);
+  if (!Array.isArray(value)) return [];
+  return value.filter((slug) => typeof slug === "string" && /^[a-z0-9_]{1,80}$/.test(slug)).slice(0, RECENT_MAX);
+}
+
+// Sign-out wipe (routes/account-nav.js): recent picks and the tone choice
+// are this member's, so a shared browser forgets them.
+export function clearAllEmojiRecents(store = storage()) {
   try {
-    storage?.removeItem(PICMO_RECENTS_KEY);
-  } catch {
-    // Blocked storage: nothing was kept.
+    store?.removeItem(RECENT_KEY);
+    store?.removeItem(TONE_KEY);
+    store?.removeItem(PICMO_RECENTS_KEY);
+  } catch { /* private mode */ }
+}
+
+export function rememberRecent(slug, recent = readRecent()) {
+  const next = [slug, ...recent.filter((item) => item !== slug)].slice(0, RECENT_MAX);
+  writeStored(RECENT_KEY, next);
+  return next;
+}
+
+// What a screen reader says for one emoji: "grinning face", "trans flag".
+export const emojiName = (slug) => String(slug ?? "").replace(/_+/g, " ").trim();
+
+export const loadEmojiData = () => import("./emoji-data.js");
+
+async function buildGroups(load) {
+  const { EMOJI_GROUPS } = await load();
+  const groups = new Map();
+  for (const key of GROUP_ORDER) {
+    if (key === "recent") continue;
+    groups.set(key, key === "pride" ? prideEntries() : parseGroup(EMOJI_GROUPS[key]));
   }
+  return groups;
 }
 
-const defaultLoadPicmo = () => import("./vendor/picmo.js");
-const picmoLoads = new Map();
-const dataLoads = new Map();
-const linkedDocuments = new WeakSet();
-
-export function emojibaseLocaleFor(code) {
-  const lower = String(code ?? "").toLowerCase();
-  if (LOCALE_ALIASES[lower]) return LOCALE_ALIASES[lower];
-  if (EMOJIBASE_LOCALES.includes(lower)) return lower;
-  const primary = lower.split("-")[0];
-  return EMOJIBASE_LOCALES.includes(primary) ? primary : "en";
+function emojiButton(document, entry, tone) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "emoji-picker-item";
+  button.tabIndex = -1;
+  button.setAttribute("data-slug", entry.slug);
+  button.setAttribute("aria-label", emojiName(entry.slug));
+  button.title = ":" + entry.slug + ":";
+  if (entry.flag) {
+    const img = document.createElement("img");
+    img.src = flagSrc(entry.slug);
+    img.alt = "";
+    img.width = 24;
+    img.height = 24;
+    button.append(img);
+  } else {
+    button.textContent = entry.tones ? applyTone(entry.char, tone) : entry.char;
+  }
+  return button;
 }
 
-// picmo's interface strings: category names straight from the emojibase
-// messages for that language, everything else from our own translations.
-export function picmoI18n(messages) {
-  const groups = Array.isArray(messages?.groups) ? messages.groups : [];
-  const categories = Object.fromEntries(groups
-    .filter((group) => typeof group?.key === "string" && typeof group?.message === "string")
-    .map((group) => ["categories." + group.key, group.message]));
-  return {
-    ...categories,
-    "categories.recents": t("composer.emojiRecents"),
-    "categories.custom": t("composer.emoji"),
-    "error.load": t("composer.emojiError"),
-    "search.error": t("composer.emojiError"),
-    "recents.clear": t("composer.emojiClear"),
-    "recents.none": t("composer.emojiRecentsNone"),
-    retry: t("common.retry"),
-    "search.clear": t("composer.emojiClear"),
-    "search.notFound": t("composer.emojiNotFound"),
-    search: t("common.search"),
+function section(document, key, entries, tone) {
+  const wrap = document.createElement("section");
+  wrap.className = "emoji-picker-section";
+  wrap.dataset.group = key;
+  const heading = document.createElement("h3");
+  heading.className = "emoji-picker-heading";
+  heading.textContent = groupLabel(key);
+  const grid = document.createElement("div");
+  grid.className = "emoji-picker-grid";
+  grid.append(...entries.map((entry) => emojiButton(document, entry, tone)));
+  wrap.append(heading, grid);
+  return wrap;
+}
+
+function toneRow(document, current, onPick) {
+  const row = document.createElement("div");
+  row.className = "emoji-picker-tones";
+  row.setAttribute("role", "group");
+  row.setAttribute("aria-label", t("emojiPicker.tone"));
+  TONES.forEach((tone, index) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "emoji-picker-tone";
+    button.textContent = applyTone("✋", tone);
+    button.setAttribute("aria-label", index === 0 ? t("emojiPicker.toneDefault") : t("emojiPicker.toneOption", { number: index }));
+    button.setAttribute("aria-pressed", String(index === current));
+    button.addEventListener("click", () => onPick(index));
+    row.append(button);
+  });
+  return row;
+}
+
+// Columns in the grid the item sits in: how many share the first row's top
+// edge. Falls back to DEFAULT_COLUMNS where there is no layout (tests).
+const DEFAULT_COLUMNS = 8;
+const topOf = (cell) => (cell ? cell.offsetTop : undefined);
+function columnsOf(item) {
+  const cells = Array.from(item?.parentNode?.children ?? []);
+  const top = topOf(cells[0]);
+  if (typeof top !== "number") return DEFAULT_COLUMNS;
+  return Math.max(1, cells.filter((cell) => topOf(cell) === top).length);
+}
+
+// Roving tabindex: one emoji is in the tab order at a time; arrows, Home and
+// End move it. Enter and Space are the buttons' own.
+const MOVES = { ArrowLeft: -1, ArrowRight: 1 };
+function roveTo(items, index) {
+  const target = items[Math.max(0, Math.min(items.length - 1, index))];
+  if (!target) return;
+  for (const item of items) item.tabIndex = item === target ? 0 : -1;
+  target.focus?.();
+}
+function onGridKey(body, event) {
+  const items = Array.from(body.querySelectorAll(".emoji-picker-item"));
+  const at = items.findIndex((item) => item === event.target);
+  if (at < 0) return;
+  const current = items[at];
+  let next = null;
+  if (event.key in MOVES) next = at + MOVES[event.key];
+  else if (event.key === "ArrowDown") next = at + columnsOf(current);
+  else if (event.key === "ArrowUp") next = at - columnsOf(current);
+  else if (event.key === "Home") next = 0;
+  else if (event.key === "End") next = items.length - 1;
+  if (next === null) return;
+  event.preventDefault?.();
+  roveTo(items, next);
+}
+
+// Scroll the picker's own list, never the page.
+function scrollBodyTo(body, target) {
+  if (!target) return;
+  const delta = (target.getBoundingClientRect?.().top ?? 0) - (body.getBoundingClientRect?.().top ?? 0);
+  if (typeof body.scrollTop === "number") body.scrollTop += delta;
+}
+
+const hasClosest = (node) => node != null && typeof node.closest === "function";
+
+// The panel: search, tones, group jumps, a live status, then every group.
+// `groups` comes from buildGroups; `onPick(text)` inserts and closes.
+export function createEmojiPanel(document, groups, onPick) {
+  let tone = readTone();
+  let recent = readRecent();
+  const panel = document.createElement("div");
+  panel.className = "emoji-picker emoji-popover";
+  panel.setAttribute("role", "dialog");
+  panel.setAttribute("aria-label", t("emojiPicker.title"));
+  const search = document.createElement("input");
+  search.type = "search";
+  search.className = "emoji-picker-search";
+  search.placeholder = t("emojiPicker.search");
+  search.setAttribute("aria-label", t("emojiPicker.search"));
+  const nav = document.createElement("div");
+  nav.className = "emoji-picker-nav";
+  const status = document.createElement("p");
+  status.className = "emoji-picker-status visually-hidden";
+  status.setAttribute("role", "status");
+  status.setAttribute("aria-live", "polite");
+  const body = document.createElement("div");
+  body.className = "emoji-picker-body";
+  const bySlug = new Map([...groups.values()].flat().map((entry) => [entry.slug, entry]));
+
+  const paint = () => {
+    const query = search.value.trim();
+    body.replaceChildren();
+    if (query) {
+      const hits = searchEmoji(groups, query);
+      status.textContent = hits.length ? tn("emojiPicker.resultCount", hits.length) : t("emojiPicker.noResults");
+      if (hits.length) body.append(section(document, "results", hits, TONES[tone]));
+      else {
+        const empty = document.createElement("p");
+        empty.className = "emoji-picker-empty";
+        empty.textContent = t("emojiPicker.noResults");
+        body.append(empty);
+      }
+    } else {
+      status.textContent = "";
+      const recentEntries = recent.map((slug) => bySlug.get(slug)).filter((entry) => entry !== undefined);
+      if (recentEntries.length) body.append(section(document, "recent", recentEntries, TONES[tone]));
+      for (const [key, list] of groups) body.append(section(document, key, list, TONES[tone]));
+    }
+    const first = body.querySelector(".emoji-picker-item");
+    if (first) first.tabIndex = 0;
   };
-}
 
-const loadOnce = (cache, key, load) => {
-  if (!cache.has(key)) {
-    const pending = Promise.resolve().then(load);
-    cache.set(key, pending);
-    pending.catch(() => cache.delete(key)); // a failed load may be retried
+  for (const key of GROUP_ORDER) {
+    if (key === "recent") continue;
+    const jump = document.createElement("button");
+    jump.type = "button";
+    jump.className = "emoji-picker-jump";
+    jump.textContent = GROUP_ICONS[key] ?? "";
+    jump.setAttribute("aria-label", groupLabel(key));
+    jump.title = groupLabel(key);
+    jump.addEventListener("click", () => {
+      if (search.value) { search.value = ""; paint(); }
+      scrollBodyTo(body, body.querySelector(`[data-group="${key}"]`));
+    });
+    nav.append(jump);
   }
-  return cache.get(key);
-};
-
-function linkStylesheet(document) {
-  if (linkedDocuments.has(document) || !document.head) return;
-  const link = document.createElement("link");
-  link.rel = "stylesheet";
-  link.href = PICMO_CSS_HREF;
-  document.head.append(link);
-  linkedDocuments.add(document);
-}
-
-export function closeEmojiPicker(host) {
-  const open = host?.emojiPicker;
-  if (!open) return;
-  host.emojiPicker = null;
-  open.picker?.destroy?.();
-  open.root.remove();
-  open.button?.setAttribute("aria-expanded", "false");
-}
-
-export async function openEmojiPicker(field, host, document, {
-  loadPicmo = defaultLoadPicmo,
-  fetchJson = (path) => api(path),
-  locale = currentLocale(),
-  button = null,
-} = {}) {
-  closeEmojiPicker(host);
-  const picmo = await loadOnce(picmoLoads, loadPicmo, loadPicmo);
-  picmo.globalConfig.injectStyles = false;
-  linkStylesheet(document);
-  const code = emojibaseLocaleFor(locale);
-  const [emojiData, messages] = await loadOnce(dataLoads, code, () => Promise.all([
-    fetchJson(EMOJIBASE_PATH + code + "/data.json"),
-    fetchJson(EMOJIBASE_PATH + code + "/messages.json"),
-  ]));
-  const root = document.createElement("div");
-  root.className = "emoji-popover";
-  host.append(root);
-  const picker = picmo.createPicker({
-    rootElement: root,
-    emojiData,
-    messages,
-    locale: code,
-    i18n: picmoI18n(messages),
-    dataStore: picmo.InMemoryStoreFactory,
-    theme: picmo.autoTheme,
-    showPreview: false,
-    emojisPerRow: EMOJIS_PER_ROW,
-    visibleRows: VISIBLE_ROWS,
+  const tones = toneRow(document, tone, (index) => {
+    tone = index;
+    writeStored(TONE_KEY, index);
+    for (const [i, button] of Array.from(tones.children).entries()) button.setAttribute("aria-pressed", String(i === index));
+    paint();
   });
-  host.emojiPicker = { root, picker, button };
-  picker.addEventListener("emoji:select", (selection) => {
-    closeEmojiPicker(host);
-    insertAtCaret(field, selection?.emoji ?? "");
+  search.addEventListener("input", paint);
+  body.addEventListener("keydown", (event) => onGridKey(body, event));
+  body.addEventListener("click", (event) => {
+    const target = event.target;
+    const button = hasClosest(target) ? target.closest(".emoji-picker-item") : null;
+    const entry = button ? bySlug.get(button.getAttribute("data-slug") ?? "") : undefined;
+    if (!entry) return;
+    recent = rememberRecent(entry.slug, recent);
+    onPick(entry.flag ? entry.char : (entry.tones ? applyTone(entry.char, TONES[tone]) : entry.char));
   });
-  root.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape") return;
-    event.preventDefault();
-    closeEmojiPicker(host);
-    field?.focus?.();
-  });
-  return { picmo, picker, root };
+  panel.append(search, tones, nav, status, body);
+  paint();
+  return panel;
 }
 
-// Loading failed (offline, blocked): say so in the popover's place; the
-// next press closes the note, the one after retries.
-function showLoadError(host, document, button) {
-  const root = document.createElement("div");
-  root.className = "emoji-popover emoji-popover-error";
-  const note = document.createElement("p");
-  note.className = "form-note";
-  note.setAttribute("role", "alert");
-  note.textContent = t("composer.emojiError");
-  root.append(note);
-  host.append(root);
-  host.emojiPicker = { root, picker: null, button };
-}
+let panelCount = 0;
 
-// The toggle button. host: where the popover opens (defaults to the
-// button's parent, which should be position: relative in CSS).
-export function createEmojiButton(field, document, { host = null } = {}) {
+// The 🙂 button. host: where the panel opens (the composer toolbar or a chat
+// form; defaults to the button's parent). Escape (wherever focus is) or a
+// click outside closes it; a pick goes in at the caret through field-edit.js
+// (undoable), which puts focus back in the field. The list loads once,
+// shared; a second click while it loads cancels the open, and a failed load
+// offers a retry.
+export function createEmojiButton(field, document, { host = null, load = loadEmojiData } = {}) {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "composer-tool composer-emoji";
-  button.textContent = EMOJI_GLYPH;
-  button.setAttribute("aria-label", t("composer.emoji"));
+  button.textContent = "🙂";
+  button.setAttribute("aria-label", t("emojiPicker.open"));
+  button.setAttribute("aria-haspopup", "dialog");
   button.setAttribute("aria-expanded", "false");
-  button.title = t("composer.emoji");
-  button.addEventListener("mousedown", (event) => event.preventDefault());
-  button.addEventListener("click", async () => {
-    const target = host ?? button.parentNode;
-    if (!target) return;
-    if (target.emojiPicker) {
-      closeEmojiPicker(target);
+  button.title = t("emojiPicker.open");
+  panelCount += 1;
+  const panelId = "emoji-picker-" + panelCount;
+  let panel = null;
+  let pending = null;
+  let groupsReady = null;
+  const onOutside = (event) => {
+    if (panel && !panel.contains(event.target) && event.target !== button) close();
+  };
+  const onDocumentKey = (event) => {
+    if (event.key === "Escape" && panel && !event.defaultPrevented) close();
+  };
+  function close(refocus = false) {
+    pending = null;
+    panel?.remove();
+    panel = null;
+    button.setAttribute("aria-expanded", "false");
+    button.removeAttribute("aria-controls");
+    button.removeAttribute("aria-busy");
+    document.removeEventListener?.("mousedown", onOutside);
+    document.removeEventListener?.("keydown", onDocumentKey);
+    if (refocus) button.focus?.();
+  }
+  const insert = (text) => {
+    const start = field.selectionStart ?? field.value.length;
+    const end = field.selectionEnd ?? start;
+    close();
+    replaceFieldRange(field, start, end, text);
+    field.focus?.();
+  };
+  function mount(node, focusSelector) {
+    panel = node;
+    node.id = panelId;
+    node.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); close(true); }
+    });
+    (host ?? button.parentNode)?.append(node);
+    button.setAttribute("aria-expanded", "true");
+    button.setAttribute("aria-controls", panelId);
+    document.addEventListener?.("mousedown", onOutside);
+    document.addEventListener?.("keydown", onDocumentKey);
+    node.querySelector(focusSelector)?.focus?.();
+  }
+  function failurePanel() {
+    const node = document.createElement("div");
+    node.className = "emoji-picker emoji-popover emoji-picker-failed";
+    node.setAttribute("role", "dialog");
+    node.setAttribute("aria-label", t("emojiPicker.title"));
+    const note = document.createElement("p");
+    note.className = "emoji-picker-empty";
+    note.setAttribute("role", "alert");
+    note.textContent = t("emojiPicker.loadFailed");
+    const retry = document.createElement("button");
+    retry.type = "button";
+    retry.className = "button button-secondary emoji-picker-retry";
+    retry.textContent = t("common.retry");
+    retry.addEventListener("click", async () => { close(); await open(); });
+    node.append(note, retry);
+    return node;
+  }
+  async function open() {
+    const token = {};
+    pending = token;
+    button.setAttribute("aria-busy", "true");
+    let groups;
+    try {
+      groupsReady ??= buildGroups(load).catch((error) => { groupsReady = null; throw error; });
+      groups = await groupsReady;
+    } catch {
+      if (pending !== token) return;
+      pending = null;
+      button.removeAttribute("aria-busy");
+      mount(failurePanel(), ".emoji-picker-retry");
       return;
     }
-    button.setAttribute("aria-expanded", "true");
-    try {
-      await openEmojiPicker(field, target, document, { button });
-    } catch {
-      showLoadError(target, document, button);
-    }
+    if (pending !== token) return;
+    pending = null;
+    button.removeAttribute("aria-busy");
+    mount(createEmojiPanel(document, groups, insert), ".emoji-picker-search");
+  }
+  button.addEventListener("mousedown", (event) => event.preventDefault());
+  button.addEventListener("click", async () => {
+    if (panel || pending) { close(); return; }
+    await open();
   });
   return button;
 }
