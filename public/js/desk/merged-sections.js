@@ -30,7 +30,7 @@ import { addText } from "../forms.js";
 import { t } from "../i18n.js";
 import { createDmReportQueue } from "./automod.js";
 import { createChatLog, createDmLog } from "./chat-log.js";
-import { createAttachmentQueue, createAvatarQueue, createGifQueue } from "./media.js";
+import { createAttachmentQueue, createAvatarQueue, createEmojiQueue, createGifQueue } from "./media.js";
 import { createProfileReportQueue, createReportQueue } from "./reports.js";
 import { createSiteHealthPanel } from "./site-health.js";
 import { createVisitsPanel, visitsUrl } from "./visits.js";
@@ -140,6 +140,7 @@ const MEDIA_PARTS                       = Object.freeze([
   { url: "/api/admin/attachments", field: "attachments", labelKey: "admin.section.images", ledeKey: "admin.lede.images", build: (items         , document          ) => createAttachmentQueue(asItems(items), document) },
   { url: "/api/admin/avatars", field: "avatars", labelKey: "admin.section.avatars", ledeKey: "admin.lede.avatars", build: (items         , document          ) => createAvatarQueue(asItems(items), document) },
   { url: "/api/admin/gifs", field: "gifs", labelKey: "admin.section.gifs", ledeKey: "admin.lede.gifs", build: (items         , document          ) => createGifQueue(asItems(items), document) },
+  { url: "/api/admin/emoji", field: "emoji", labelKey: "communityEmoji.title", ledeKey: "admin.lede.emoji", build: (items         , document          ) => createEmojiQueue(asItems(items), document) },
 ]);
 
 // An unknown or missing ?view= opens the first (default) view.

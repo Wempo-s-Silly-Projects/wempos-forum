@@ -18,6 +18,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
+import { loadCommunityEmoji, onCommunityEmojiChange, upgradeCommunityShortcodes } from "./community-emoji.js";
 import { isServerOnlyPath, otherHostUrl } from "./admin-host.js";
 import { api, fieldOf, setCsrfToken } from "./api.js";
 import { i18nReady, t } from "./i18n.js";
@@ -718,6 +719,10 @@ async function boot() {
       onRefused: showBootSignInCard,
       setCsrfToken,
     })) return;
+    // Community emoji: paint from this browser's copy, refresh in the
+    // background, and upgrade already-painted posts when the set changes.
+    onCommunityEmojiChange(() => { upgradeCommunityShortcodes(document); });
+    void loadCommunityEmoji();
     state.router = startRouter((route) => {
       // Batch J: the progress bar runs for the whole route (fetch + paint);
       // a newer route's start simply carries the same bar on.
