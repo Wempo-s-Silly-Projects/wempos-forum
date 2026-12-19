@@ -139,6 +139,8 @@ const SEEDS: Record<string, Seed | null> = {
   board_watches: ({ a, t }) => [`INSERT INTO board_watches (user_id, board, level, updated_at) VALUES (?, 'help', 'mute', ?)`, [a, t]],
   post_assignments: ({ a, p, t }) => [`INSERT INTO post_assignments (post_id, assignee_id, assigned_by, assigned_at) VALUES (?, ?, ?, ?)`, [p.bob, a, a, t]],
   post_assignment_events: ({ a, p, t }) => [`INSERT INTO post_assignment_events (post_id, actor_id, assignee_id, action, created_at) VALUES (?, ?, ?, ?, ?)`, [p.bob, a, a, 'assign', t]],
+  // Community emoji (0127): alice uploaded one and approved bob's (uploader/decider go NULL, the emoji stays).
+  community_emoji: ({ a, b, t }) => [`INSERT INTO community_emoji (name, uploader_id, mime, data, hash, status, version, created_at, decided_by, decided_at) VALUES ('alice_e', ?, 'image/png', x'00', 'h1', 'approved', 'v', ?, ?, ?), ('bob_e', ?, 'image/png', x'00', 'h2', 'approved', 'v', ?, ?, ?)`, [a, t, b, t, b, t, a, t]],
   post_approvals: ({ a, p, t }) => [`INSERT INTO post_approvals (post_id, status, created_at, decided_by, decided_at) VALUES (?, ?, ?, ?, ?)`, [p.bob, 'approved', t, a, t]],
 };
 

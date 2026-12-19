@@ -114,6 +114,16 @@ committed or deployed. (`pnpm vendor:fetch` runs it on its own.)
 4. Run `pnpm test`. `tests/vendor-cdn.test.ts` fails if the import map, the
    CSP hash, the cache or any `/js/vendor/` reference is out of step.
 
+## Iconify icons (button icons)
+
+New button icons don't load from jsDelivr or the Iconify API. `pnpm icons`
+(`scripts/iconify-icons.ts`) copies each id in `src/client/iconify-list.ts`
+from its pinned `@iconify-json/<set>` dev dependency (Lucide, ISC; Tabler,
+MIT, only if added) into `public/icons/iconify/<set>/`, and writes the CSS
+mask rule and REUSE entry. The SVGs are committed and served same-origin,
+so nothing about visitors reaches Iconify. Only ISC/MIT sets are accepted,
+and an SVG body with scripts, event handlers, links or `url()` is refused.
+
 ## Pinned libraries
 
 | Package | Version | Licence | Files under `/js/vendor/` |

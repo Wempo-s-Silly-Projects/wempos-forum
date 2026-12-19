@@ -29,14 +29,15 @@ import { t, tn } from "./i18n.js";
 import { replaceFieldRange } from "./field-edit.js";
 import { FLAG_NAMES, FORUM_EMOJI, MOREMOJI_FACES, MOREMOJI_FLAGS, shortcodeSrc } from "./twemoji-flags.js";
 import { siteModuleOn } from "./site-modules.js";
+import { communityEmojiList, loadCommunityEmoji } from "./community-emoji.js";
 
 export const EMOJI_PICKER_MODULE = "emoji-picker";
 export const emojiPickerOn = (doc = globalThis.document) => siteModuleOn(EMOJI_PICKER_MODULE, doc);
 
 export const GROUP_ORDER = Object.freeze(["recent", "smileys", "people", "animals", "food", "travel",
-  "activities", "objects", "symbols", "flags", "pride", "custom"]);
+  "activities", "objects", "symbols", "flags", "pride", "custom", "community"]);
 const GROUP_ICONS                                   = Object.freeze({ recent: "🕘", smileys: "😀", people: "👋", animals: "🐻", food: "🍔",
-  travel: "🚗", activities: "⚽", objects: "💡", symbols: "💜", flags: "🏁", pride: "🏳️‍🌈", custom: "✨" });
+  travel: "🚗", activities: "⚽", objects: "💡", symbols: "💜", flags: "🏁", pride: "🏳️‍🌈", custom: "✨", community: "🫶" });
 // "" is no tone; then light to dark (U+1F3FB..U+1F3FF).
 export const TONES = Object.freeze(["", "\u{1F3FB}", "\u{1F3FC}", "\u{1F3FD}", "\u{1F3FE}", "\u{1F3FF}"]);
 const RECENT_KEY = "emoji-picker.recent";
@@ -49,6 +50,8 @@ const SEARCH_MAX = 120;
                
                   
                  
+                                                                        
+               
  
                                                                      
                            
@@ -78,6 +81,11 @@ export function applyTone(char        , tone                    )         {
 const imageEntries = (names                  )               => [...names].sort().map((name) => ({ char: ":" + name + ":", slug: name, flag: true }));
 export const prideEntries = ()               => imageEntries([...FLAG_NAMES, ...MOREMOJI_FLAGS]);
 export const customEntries = ()               => [...imageEntries(FORUM_EMOJI), ...imageEntries(MOREMOJI_FACES)];
+// Members' approved uploads (community-emoji.ts); a name the forum already
+// draws is left out, since markdown would show the built-in picture.
+export const communityEntries = ()               => communityEmojiList()
+  .filter((entry) => !shortcodeSrc(entry.name))
+  .map((entry) => ({ char: ":" + entry.name + ":", slug: entry.name, flag: true, src: entry.url }));
 
 // Every word of the query must be in the slug ("red heart" finds red_heart).
 export function searchEmoji(groups             , query         , limit = SEARCH_MAX)               {
@@ -129,10 +137,16 @@ export const emojiName = (slug         )         => String(slug ?? "").replace(/
 export const loadEmojiData              = () => import("./emoji-data.js");
 
 async function buildGroups(load             )                                     {
-  const { EMOJI_GROUPS } = await load();
+  const [{ EMOJI_GROUPS }] = await Promise.all([load(), loadCommunityEmoji()]);
   const groups = new Map                      ();
   for (const key of GROUP_ORDER) {
     if (key === "recent") continue;
+    if (key === "community") {
+      // No group (and no jump button) until something is approved.
+      const community = communityEntries();
+      if (community.length) groups.set(key, community);
+      continue;
+    }
     const images = key === "pride" ? prideEntries : key === "custom" ? customEntries : null;
     groups.set(key, images ? images() : parseGroup(EMOJI_GROUPS[key]));
   }
@@ -149,7 +163,7 @@ function emojiButton(document          , entry            , tone                
   button.title = ":" + entry.slug + ":";
   if (entry.flag) {
     const img = document.createElement("img");
-    img.src = shortcodeSrc(entry.slug) ?? "";
+    img.src = entry.src ?? shortcodeSrc(entry.slug) ?? "";
     img.alt = "";
     img.width = 24;
     img.height = 24;
@@ -283,7 +297,7 @@ export function createEmojiPanel(document          , groups             , onPick
   };
 
   for (const key of GROUP_ORDER) {
-    if (key === "recent") continue;
+    if (key === "recent" || !groups.has(key)) continue;
     const jump = document.createElement("button");
     jump.type = "button";
     jump.className = "emoji-picker-jump";

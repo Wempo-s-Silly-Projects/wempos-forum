@@ -70,7 +70,7 @@ export const SETTINGS_GROUPS = Object.freeze([
   Object.freeze({
     key: "fun",
     titleKey: "settingsGroups.fun",
-    panelTitleKeys: Object.freeze(["fun.title"]),
+    panelTitleKeys: Object.freeze(["fun.title", "communityEmoji.title"]),
   }),
   Object.freeze({
     key: "notifications",

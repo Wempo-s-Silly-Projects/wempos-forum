@@ -93,7 +93,7 @@ export const ACTION_OWNERS = owners({
   notifications: ["open-notification", "open-notification-thread", "mark-notifications-read"],
   admin: ["member-peek", "report-claim", "report-release", "tag-delete", "member-note-delete", "post-restore",
     "thread-pin", "thread-unpin", "thread-lock", "thread-unlock", "banner-set", "banner-clear",
-    "thread-unlist", "thread-relist", "post-notice-edit", "gif-approve",
+    "thread-unlist", "thread-relist", "post-notice-edit", "gif-approve", "emoji-approve", "emoji-reject",
     "gif-reject", "resolve-profile-report", "resolve-dm-report", "css-approve", "css-reject", "wchat-read",
     "wchat-resolve", "wchat-remove", "wchat-find", "wchat-toggle"],
   reports: ["report", "close-report", "report-profile"],

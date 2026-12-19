@@ -62,6 +62,7 @@ const PAYLOADS = {
   "/api/admin/attachments": { attachments: [] },
   "/api/admin/avatars": { avatars: [] },
   "/api/admin/gifs": { gifs: [] },
+  "/api/admin/emoji": { emoji: [] },
   "/api/admin/site-health": { rows: [], retentionDays: 90 },
   "/api/admin/analytics?days=7": { enabled: true, days: 7, totals: [], routes: [], referrers: [], retentionDays: 90 },
 };
@@ -241,17 +242,17 @@ test("Wempo Chat: the switch links the three views and each paints its own butto
 
 // ---------------------------------------------------------- Media (merged)
 
-test("Media: loads attachments, avatars and GIFs, one part each", async () => {
+test("Media: loads attachments, avatars, GIFs and community emoji, one part each", async () => {
   const api = fakeApi();
   const data = await loadMedia(api.fetcher);
-  assert.deepEqual(api.calls, ["/api/admin/attachments", "/api/admin/avatars", "/api/admin/gifs"]);
+  assert.deepEqual(api.calls, ["/api/admin/attachments", "/api/admin/avatars", "/api/admin/gifs", "/api/admin/emoji"]);
   const doc = makeFakeDocument();
   const nodes = buildMedia(data, doc);
-  assert.equal(nodes.length, 3);
+  assert.equal(nodes.length, 4);
   assert.ok(nodes.every((node) => String(node.className).includes("desk-part") && node.querySelector("h2")));
   const host = doc.createElement("div");
   host.append(...nodes);
-  assert.equal(countByClass(host, "empty-state"), 3);
+  assert.equal(countByClass(host, "empty-state"), 4);
 });
 
 // ------------------------------------------- Site health with its Visits part

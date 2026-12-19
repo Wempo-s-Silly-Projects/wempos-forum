@@ -76,6 +76,7 @@ import { renderHideProfileSettings } from "../hide-profile.ts";
 import { renderAboutMeSettings } from "../user-fields.ts";
 import { renderMyLinksSettings } from "../sidebar-links.ts";
 import { renderApiKeysSettings } from "../api-keys.ts";
+import { createCommunityEmojiPanel } from "../community-emoji.ts";
 import { renderTutorialSettings } from "../tutorial.ts";
 import { addSectionAnchors, createSettingsFilter } from "../settings-tools.ts";
 import { renderModerationHistory } from "../mod-notices.ts";
@@ -269,6 +270,8 @@ function renderAccountSettings(
   // Fun extras (Batch M): opt-in effects, all off by default, this device only.
   // v5.84: fun/ is imported by the settings route (fun-gate.js), not at boot.
   if (createFunExtrasPanel) account.append(createFunExtrasPanel(document, storage, { win: window }));
+  // Community emoji (2026-12-18): upload your own, an admin approves it.
+  account.append(createCommunityEmojiPanel(document));
   // Notification preferences (v5.40.0): one checkbox per kind, saved on the
   // server (it skips muted kinds when notifications are created). The opt-in
   // unread count in the tab title (wave 5.3, this device only) rides along

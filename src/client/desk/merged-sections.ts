@@ -30,7 +30,7 @@ import { addText } from "../forms.ts";
 import { t } from "../i18n.ts";
 import { createDmReportQueue } from "./automod.ts";
 import { createChatAccounts, createChatMessages, createChatReports } from "./wempo-chat.ts";
-import { createAttachmentQueue, createAvatarQueue, createGifQueue } from "./media.ts";
+import { createAttachmentQueue, createAvatarQueue, createEmojiQueue, createGifQueue } from "./media.ts";
 import { createProfileReportQueue, createReportQueue } from "./reports.ts";
 import { createSiteHealthPanel } from "./site-health.ts";
 import { createVisitsPanel, visitsUrl } from "./visits.ts";
@@ -142,6 +142,7 @@ const MEDIA_PARTS: readonly MediaPart[] = Object.freeze([
   { url: "/api/admin/attachments", field: "attachments", labelKey: "admin.section.images", ledeKey: "admin.lede.images", build: (items: unknown, document: Document) => createAttachmentQueue(asItems(items), document) },
   { url: "/api/admin/avatars", field: "avatars", labelKey: "admin.section.avatars", ledeKey: "admin.lede.avatars", build: (items: unknown, document: Document) => createAvatarQueue(asItems(items), document) },
   { url: "/api/admin/gifs", field: "gifs", labelKey: "admin.section.gifs", ledeKey: "admin.lede.gifs", build: (items: unknown, document: Document) => createGifQueue(asItems(items), document) },
+  { url: "/api/admin/emoji", field: "emoji", labelKey: "communityEmoji.title", ledeKey: "admin.lede.emoji", build: (items: unknown, document: Document) => createEmojiQueue(asItems(items), document) },
 ]);
 
 // An unknown or missing ?view= opens the first (default) view.

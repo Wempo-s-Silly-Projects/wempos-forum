@@ -19,6 +19,7 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 import { t } from "./i18n.js";
+import { ICONIFY_ICONS, iconifyParts } from "./iconify-list.js";
 // Inline SVG icon kit (v2.4.1): single-stroke geometric icons drawn via
 // createElementNS — CSP-safe (no library, no innerHTML) and token-colored
 // through `currentColor`. Every icon is decorative inside an accessible
@@ -131,6 +132,19 @@ export function vendorIcon(document          , name        )                  {
   return icon;
 }
 
+// Iconify icons (owner, 2026-12-18): the way every NEW button gets its icon.
+// `id` is an ICONIFY_ICONS entry such as "lucide:trash-2"; `pnpm icons` made
+// its same-origin SVG and the .iicon-<set>--<name> mask rule, and the .vicon
+// base class paints it in currentColor like the Lucide icons above.
+export function iconifyIcon(document          , id        )                  {
+  if (!ICONIFY_ICONS.includes(id)) throw new Error("No such icon: " + id + " (add it to ICONIFY_ICONS and run pnpm icons)"); // i18n-ignore
+  const { set, name } = iconifyParts(id);
+  const icon = document.createElement("span");
+  icon.className = "vicon iicon-" + set + "--" + name;
+  icon.setAttribute("aria-hidden", "true");
+  return icon;
+}
+
 // An icon-only button inheriting the quiet-button look. The actionable label
 // lives in aria-label (from iconAria or the caller), never as visible text.
                                     
@@ -167,6 +181,7 @@ export function iconButton(
       if (key !== "href") element.dataset[key] = value;
     }
   }
-  element.append(createIcon(document, name));
+  // "set:name" is an Iconify id (new buttons); a bare name is the old kit.
+  element.append(name.includes(":") ? iconifyIcon(document, name) : createIcon(document, name));
   return element;
 }

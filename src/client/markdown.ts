@@ -27,6 +27,7 @@
 // ever reach an href. No dependencies: the parser is plain string walking.
 import { t } from "./i18n.ts";
 import { FLAG_NAMES, MOREMOJI_FLAGS, shortcodeSrc } from "./twemoji-flags.ts";
+import { communityEmojiSrc } from "./community-emoji-map.ts";
 import { BOARD_BY_SLUG } from "./boards.ts";
 import { siteModuleOptedIn } from "./site-modules.ts";
 
@@ -365,7 +366,8 @@ function makeText(document: Document, text: string): Text {
 
 // Plain text runs only (never code, links or spoilers): a ":name:" shortcode
 // for one of the self-hosted Twemoji-style pictures (twemoji-flags pride
-// flags, MOREmoji faces and flags) becomes its image.
+// flags, MOREmoji faces and flags) becomes its image, then an approved
+// community emoji (community-emoji-map; built-in names always win).
 // Any other ":word:" stays text.
 const SHORTCODE = /:([a-z0-9_]+):/g;
 
@@ -373,7 +375,7 @@ function pushPlain(document: Document, nodes: Node[], text: string): void {
   let last = 0;
   for (const match of text.matchAll(SHORTCODE)) {
     const name = match[1] ?? "";
-    const src = shortcodeSrc(name);
+    const src = shortcodeSrc(name) ?? communityEmojiSrc(name);
     if (!src) continue;
     if (match.index > last) nodes.push(makeText(document, text.slice(last, match.index)));
     nodes.push(makeShortcode(document, name, src));

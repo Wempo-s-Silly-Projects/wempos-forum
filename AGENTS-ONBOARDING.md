@@ -38,6 +38,13 @@ For the bigger picture read [docs/architecture.md](docs/architecture.md).
 
 ## Code conventions
 
+- **New button icons come straight from Iconify** (owner, 2026-12-18). Add
+  the id (`"lucide:trash-2"`; Lucide is the house set, Tabler the only
+  fallback, never Font Awesome) to `ICONIFY_ICONS` in
+  `src/client/iconify-list.ts`, run `pnpm icons`, then use
+  `iconButton(document, "lucide:trash-2", { ariaLabel })` or
+  `iconifyIcon()`. Don't hand-draw into `ICON_PATHS` or copy files into
+  `public/icons/lucide/`: `tests/iconify-icons.test.ts` freezes both.
 - **Vanilla ES modules, no bundler.** Browser source lives in `src/client/`
   as TypeScript; `pnpm build:client` strips the types into `public/js/` file
   for file (same names, same lines), and that committed output is exactly what
