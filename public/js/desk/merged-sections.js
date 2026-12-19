@@ -29,18 +29,18 @@
 import { addText } from "../forms.js";
 import { t } from "../i18n.js";
 import { createDmReportQueue } from "./automod.js";
-import { createChatLog, createDmLog } from "./chat-log.js";
+import { createChatAccounts, createChatMessages, createChatReports } from "./wempo-chat.js";
 import { createAttachmentQueue, createAvatarQueue, createGifQueue } from "./media.js";
 import { createProfileReportQueue, createReportQueue } from "./reports.js";
 import { createSiteHealthPanel } from "./site-health.js";
 import { createVisitsPanel, visitsUrl } from "./visits.js";
-                                                
+                                                                            
                                               
 
                                                             
                                                       
                                                
-                                
+                                                 
                                                               
 
                                       
@@ -71,7 +71,7 @@ import { createVisitsPanel, visitsUrl } from "./visits.js";
 
                               
                  
-                    
+                 
  
 
                                  
@@ -88,7 +88,8 @@ const fieldAt = (payload         , field        )          => Reflect.get(Object
 // Old desk slugs → their merged home (client-side redirect, history replaced).
 export const LEGACY_DESK_PATHS = Object.freeze({
   "visits": "/admin/site-health",
-  "dm-log": "/admin/chat-log?view=dms",
+  "dm-log": "/admin/wempo-chat",
+  "chat-log": "/admin/wempo-chat",
   "profile-reports": "/admin/reports?view=profiles",
   "dm-reports": "/admin/reports?view=dms",
   "images": "/admin/media",
@@ -110,8 +111,9 @@ export const REPORT_VIEWS                                                       
 ]);
 
 export const CHAT_VIEWS                                                         = Object.freeze([
+  { view: "reports", labelKey: "desk.wempoChat.reports" },
   { view: "lobby", labelKey: "chat.tabLobby" },
-  { view: "dms", labelKey: "chat.tabDms" },
+  { view: "accounts", labelKey: "desk.wempoChat.accounts" },
 ]);
 
 const REPORT_PARTS                        = Object.freeze([
@@ -129,11 +131,11 @@ const REPORT_BUILDERS = Object.freeze({
   dms: (items                                         , document          ) => createDmReportQueue(items, document),
 });
 
-                                                                                       
-
-const CHAT_PARTS                                                                                  = Object.freeze({
-  lobby: { url: "/api/admin/chat", ledeKey: "admin.lede.chatLog", build: createChatLog },
-  dms: { url: "/api/admin/dms", ledeKey: "admin.lede.dmLog", build: createDmLog },
+// Wempo Chat (chat.wempos-forum.com), moderated through api/wempo-chat-mod.ts.
+const CHAT_PARTS                                                                                                                         = Object.freeze({
+  reports: { url: "/api/admin/wempo-chat/reports", field: "reports", build: (items         , document          ) => createChatReports(asItems            (items), document) },
+  lobby: { url: "/api/admin/wempo-chat/lobby", field: "messages", build: (items         , document          ) => createChatMessages(asItems             (items), document, true) },
+  accounts: { url: "/api/admin/wempo-chat/accounts", field: "accounts", build: (items         , document          ) => createChatAccounts(asItems             (items), document) },
 });
 
 const MEDIA_PARTS                       = Object.freeze([
@@ -192,15 +194,11 @@ export function buildReports(data             , document          , user        
 export async function loadChatLog(view         , fetcher             )                       {
   const active = pickView(CHAT_VIEWS, view);
   const data = await fetcher(CHAT_PARTS[active].url);
-  return { view: active, messages: fieldAt(data, "messages") };
+  return { view: active, items: fieldAt(data, CHAT_PARTS[active].field) };
 }
 
 export function buildChatLog(data             , document          )                {
-  const part = CHAT_PARTS[data.view];
-  const lede = document.createElement("p");
-  lede.className = "muted";
-  lede.textContent = t(part.ledeKey);
-  return [createViewSwitch(document, "/admin/chat-log", CHAT_VIEWS, data.view), lede, part.build(asItems(data.messages), document)];
+  return [createViewSwitch(document, "/admin/wempo-chat", CHAT_VIEWS, data.view), CHAT_PARTS[data.view].build(data.items, document)];
 }
 
 export async function loadMedia(fetcher             )                                              {

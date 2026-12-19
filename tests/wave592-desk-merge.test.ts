@@ -56,8 +56,9 @@ const PAYLOADS = {
   "/api/admin/reports": { reports: [] },
   "/api/admin/profile-reports": { profileReports: [{ id: 4, profileUserId: 9, profileUsername: "pat", reporter: "rae", reason: "<i>rude</i>" }] },
   "/api/admin/dm-reports": { dmReports: [{ id: 5, reporter: "a", other: "b", reason: "spam" }] },
-  "/api/admin/chat": { messages: [{ id: 1, author: { username: "lou", role: "member" }, body: "hi", createdAt: "2026-11-23T00:00:00Z" }] },
-  "/api/admin/dms": { messages: [{ id: 2, between: ["a", "b"], author: { username: "a" }, body: "secret", createdAt: "2026-11-23T00:00:00Z" }] },
+  "/api/admin/wempo-chat/reports": { reports: [{ id: 3, reporter: "a", between: ["a", "b"], reason: "secret", createdAt: "2026-11-23T00:00:00Z" }] },
+  "/api/admin/wempo-chat/lobby": { messages: [{ id: 1, author: { username: "lou", role: "member" }, body: "hi", createdAt: "2026-11-23T00:00:00Z" }] },
+  "/api/admin/wempo-chat/accounts": { accounts: [{ username: "lou", displayName: "Lou", role: "member", disabled: false, forumUsername: null }] },
   "/api/admin/attachments": { attachments: [] },
   "/api/admin/avatars": { avatars: [] },
   "/api/admin/gifs": { gifs: [] },
@@ -88,16 +89,16 @@ const switchLinks = (nodes: readonly unknown[]) => {
 
 test("desk nav shows the merged tabs and none of the old ones", () => {
   assert.deepEqual(deskSlugs(), [
-    "dashboard", "reports", "appeals", "approvals", "held-posts", "assigned", "cases", "media", "css", "hidden", "bans", "chat-log",
+    "dashboard", "reports", "appeals", "approvals", "held-posts", "assigned", "cases", "media", "css", "hidden", "bans", "wempo-chat",
     "automod", "tags", "rules", "filter", "watched-words", "branding", "sidebar-links", "shared-drafts", "silence", "bulk-actions", "move-reply", "board-moves", "site-texts", "user-fields", "site-health", "experiments", "settings",
   ]);
   const admin = read("public/js/routes/admin.js");
   assert.match(admin, /\{ slug: "reports", labelKey: "admin\.section\.allReports" \}/);
   assert.match(admin, /\{ slug: "media", labelKey: "admin\.section\.media" \}/);
-  assert.match(admin, /\{ slug: "chat-log", labelKey: "admin\.section\.chatDmLog" \}/);
+  assert.match(admin, /\{ slug: "wempo-chat", labelKey: "admin\.section\.wempoChat" \}/);
   assert.match(admin, /\{ slug: "site-health", labelKey: "admin\.section\.siteHealth" \}/);
   assert.match(admin, /\{ slug: "settings", labelKey: "admin\.section\.siteSettings", ownerOnly: true \}/);
-  for (const gone of ["visits", "dm-log", "profile-reports", "dm-reports", "images", "avatars", "gifs"]) {
+  for (const gone of ["visits", "dm-log", "chat-log", "profile-reports", "dm-reports", "images", "avatars", "gifs"]) {
     assert.doesNotMatch(admin, new RegExp(`slug: "${gone}"`), gone);
     assert.doesNotMatch(admin, new RegExp(`^  "${gone}": \\{`, "m"), gone + " builder removed");
   }
@@ -115,7 +116,8 @@ test("the overview tiles count the merged queues together", () => {
 test("old desk paths redirect to their merged home", () => {
   assert.deepEqual({ ...LEGACY_DESK_PATHS }, {
     "visits": "/admin/site-health",
-    "dm-log": "/admin/chat-log?view=dms",
+    "dm-log": "/admin/wempo-chat",
+    "chat-log": "/admin/wempo-chat",
     "profile-reports": "/admin/reports?view=profiles",
     "dm-reports": "/admin/reports?view=dms",
     "images": "/admin/media",
@@ -134,7 +136,7 @@ test("old desk paths redirect to their merged home", () => {
 });
 
 test("router: /admin/<slug>?view=<v> carries a bounded view, junk is dropped", () => {
-  assert.deepEqual(routeForPath("/admin/chat-log", "?view=dms"), { name: "admin", section: "chat-log", view: "dms" });
+  assert.deepEqual(routeForPath("/admin/wempo-chat", "?view=lobby"), { name: "admin", section: "wempo-chat", view: "lobby" });
   assert.deepEqual(routeForPath("/admin/reports", "?view=profiles"), { name: "admin", section: "reports", view: "profiles" });
   assert.deepEqual(routeForPath("/admin/reports"), { name: "admin", section: "reports" });
   assert.deepEqual(routeForPath("/admin", "?view=x"), { name: "admin", section: "dashboard", view: "x" });
@@ -198,38 +200,43 @@ test("profile report queue moved to desk/reports.js unchanged: resolve, visit, b
   assert.doesNotMatch(read("public/js/routes/admin.js"), /function createProfileReportQueue/);
 });
 
-// ------------------------------------------------ Chat & DM log (merged)
+// ------------------------------------------ Wempo Chat (moved out, 2026-12-19)
 
-test("Chat & DM log: Lobby by default fetches only the lobby; DMs only on the DMs view", async () => {
-  const lobby = fakeApi();
-  const data = await loadChatLog(undefined, lobby.fetcher);
-  assert.deepEqual(lobby.calls, ["/api/admin/chat"], "no DM content fetched for the lobby view");
-  assert.equal(data.view, "lobby");
-  const dms = fakeApi();
-  assert.equal((await loadChatLog("dms", dms.fetcher)).view, "dms");
-  assert.deepEqual(dms.calls, ["/api/admin/dms"]);
+test("Wempo Chat: Reports by default; each view fetches only its own list", async () => {
+  const reports = fakeApi();
+  const data = await loadChatLog(undefined, reports.fetcher);
+  assert.deepEqual(reports.calls, ["/api/admin/wempo-chat/reports"]);
+  assert.equal(data.view, "reports");
+  for (const view of ["lobby", "accounts"]) {
+    const one = fakeApi();
+    assert.equal((await loadChatLog(view, one.fetcher)).view, view);
+    assert.deepEqual(one.calls, [`/api/admin/wempo-chat/${view}`]);
+  }
   const junk = fakeApi();
-  await loadChatLog("all", junk.fetcher);
-  assert.deepEqual(junk.calls, ["/api/admin/chat"]);
-  assert.deepEqual(CHAT_VIEWS.map((v) => v.view), ["lobby", "dms"]);
+  await loadChatLog("dms", junk.fetcher);
+  assert.deepEqual(junk.calls, ["/api/admin/wempo-chat/reports"]);
+  assert.deepEqual(CHAT_VIEWS.map((v) => v.view), ["reports", "lobby", "accounts"]);
 });
 
-test("Chat & DM log: the switch links Lobby / DMs and paints the chosen log", async () => {
+test("Wempo Chat: the switch links the three views and each paints its own buttons", async () => {
   const doc = makeFakeDocument();
-  const lobbyNodes = buildChatLog(await loadChatLog(undefined, fakeApi().fetcher), doc);
-  const links = switchLinks(lobbyNodes);
-  assert.deepEqual(links.map((a) => a.href), ["/admin/chat-log", "/admin/chat-log?view=dms"]);
-  assert.deepEqual(links.map((a) => a.getAttribute("aria-current")), ["page", null]);
+  const reportNodes = buildChatLog(await loadChatLog(undefined, fakeApi().fetcher), doc);
+  const links = switchLinks(reportNodes);
+  assert.deepEqual(links.map((a) => a.href), ["/admin/wempo-chat", "/admin/wempo-chat?view=lobby", "/admin/wempo-chat?view=accounts"]);
+  assert.deepEqual(links.map((a) => a.getAttribute("aria-current")), ["page", null, null]);
   const host = doc.createElement("div");
-  host.append(...lobbyNodes);
-  assert.equal(host.querySelector("button")?.dataset.action, "chat-delete");
-  assert.ok(!host.textContent.includes("secret"));
-  const dmNodes = buildChatLog(await loadChatLog("dms", fakeApi().fetcher), doc);
-  assert.equal(switchLinks(dmNodes)[1]?.getAttribute("aria-current"), "page");
-  const dmHost = doc.createElement("div");
-  dmHost.append(...dmNodes);
-  assert.equal(dmHost.querySelector("button")?.dataset.action, "dm-delete");
-  assert.ok(dmHost.textContent.includes("secret"));
+  host.append(...reportNodes);
+  assert.deepEqual([...host.querySelectorAll("button")].map((b) => b.dataset.action).filter((a) => a?.startsWith("wchat")), ["wchat-read", "wchat-resolve"]);
+  const lobbyNodes = buildChatLog(await loadChatLog("lobby", fakeApi().fetcher), doc);
+  const lobbyHost = doc.createElement("div");
+  lobbyHost.append(...lobbyNodes);
+  assert.ok([...lobbyHost.querySelectorAll("button")].some((b) => b.dataset.action === "wchat-remove"));
+  assert.ok(!lobbyHost.textContent.includes("secret"), "report text stays on the reports view");
+  const accountNodes = buildChatLog(await loadChatLog("accounts", fakeApi().fetcher), doc);
+  const accountHost = doc.createElement("div");
+  accountHost.append(...accountNodes);
+  const actions = [...accountHost.querySelectorAll("button")].map((b) => b.dataset.action);
+  assert.ok(actions.includes("wchat-find") && actions.includes("wchat-toggle"), String(actions));
 });
 
 // ---------------------------------------------------------- Media (merged)
@@ -276,9 +283,9 @@ test("merged views build in linear time: 4x the reports stays under the growth c
 
 // ------------------------------------------------------------- strings
 
-const NEW_KEYS = ["admin.section.allReports", "admin.lede.allReports", "admin.section.chatDmLog", "admin.lede.chatDmLog",
+const NEW_KEYS = ["admin.section.allReports", "admin.lede.allReports",
   "admin.section.media", "admin.lede.media", "desk.reports.all", "desk.switch.label"];
-const REMOVED_KEYS = ["admin.section.chatLog", "admin.section.dmLog"];
+const REMOVED_KEYS = ["admin.section.chatLog", "admin.section.dmLog", "admin.section.chatDmLog", "admin.lede.chatDmLog"];
 
 test("strings: new desk labels in every locale, translated; retired labels gone everywhere", () => {
   const en = readLocale("en.json");
@@ -296,6 +303,5 @@ test("strings: new desk labels in every locale, translated; retired labels gone 
   assert.ok(sameAsEnglish <= locales().length, `too many untranslated copies: ${sameAsEnglish}`);
   const merged = read("public/js/desk/merged-sections.js");
   assert.match(merged, /"chat\.tabLobby"/);
-  assert.match(merged, /"chat\.tabDms"/);
   assert.doesNotMatch(merged, /innerHTML|localStorage|sessionStorage/);
 });
