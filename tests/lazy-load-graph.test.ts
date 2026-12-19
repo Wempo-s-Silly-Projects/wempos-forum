@@ -270,7 +270,7 @@ test("chat widget: one shared import; a failure retries; profiles link out to We
   assert.equal(await loadChatWidget(ok), widget);
   assert.equal(calls, 2);
   const profile = read("public/js/routes/profile.js");
-  assert.match(profile, /https:\/\/chat\.wempos-forum\.com\//);
+  assert.ok(profile.includes(`const WEMPO_CHAT_URL = "https://chat.wempos-forum.com/";`), "profile links to Wempo Chat");
   assert.doesNotMatch(profile, /loadChatWidget|from "\.\.\/chat-widget\.js"/);
 });
 
