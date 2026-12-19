@@ -59,6 +59,8 @@ import {
   loadReports,
   loadSiteHealth,
 } from "../desk/merged-sections.ts";
+import { createChatAccountList, createChatAccountRow, createChatMessages } from "../desk/wempo-chat.ts";
+import type { ChatAccount, ChatMessage } from "../desk/wempo-chat.ts";
 import { createSettingsPanel } from "../desk/settings.ts";
 import { createExperimentsPanel, experimentsPath } from "../desk/experiments.ts";
 import { createCasesPanel, createReleaseHoldsForm } from "../desk/cases.ts";
@@ -146,7 +148,7 @@ const DESK_SECTIONS: readonly DeskSection[] = [
   { slug: "css", labelKey: "admin.section.css" },
   { slug: "hidden", labelKey: "admin.section.hidden" },
   { slug: "bans", labelKey: "admin.section.bans" },
-  { slug: "chat-log", labelKey: "admin.section.chatDmLog" },
+  { slug: "wempo-chat", labelKey: "admin.section.wempoChat" },
   { slug: "automod", labelKey: "admin.section.automod" },
   { slug: "tags", labelKey: "admin.section.tags" },
   { slug: "rules", labelKey: "admin.section.rules" },
@@ -291,8 +293,9 @@ const DESK_BUILDERS: Record<string, DeskBuilder> = {
   }),
   // v5.92: the lobby log and the DM log behind a Lobby / DMs switch; the DM
   // log is fetched only on its own view (?view=dms).
-  "chat-log": desk({
-    ledeKey: "admin.lede.chatDmLog",
+  // Wempo Chat (2026-12-19): reports, the lobby and accounts, moderated here.
+  "wempo-chat": desk({
+    ledeKey: "admin.lede.wempoChat",
     load: (view) => loadChatLog(view, api),
     build: (data) => buildChatLog(data, document),
   }),
@@ -899,18 +902,37 @@ export const ACTIONS = {
       await state.renderRoute?.(state.activeRoute);
       setMessage(t("admin.msg.cssRejected"));
     },
-    // The desk's chat/DM log cleanup buttons (the site's chat page and DM
-    // panel retired — the logs and their in-place deletes
-    // stay). Both rows carry the id on chatMessageId; the routes differ.
-    "chat-delete": async (button) => {
-      await api("/api/chat/" + encodeURIComponent(String(button.dataset.chatMessageId)), { method: "DELETE" });
-      button.closest("[data-chat-message-id]")?.remove();
+    // Wempo Chat page (desk/wempo-chat.ts): every call goes through
+    // api/wempo-chat-mod.ts, which re-checks staff and forwards to chat.
+    "wchat-read": async (button) => {
+      const data = await api<{ messages: readonly ChatMessage[] }>(
+        "/api/admin/wempo-chat/reports/" + encodeURIComponent(String(button.dataset.reportId)) + "/messages");
+      button.closest(".report-queue-item")?.querySelector(".wchat-thread")
+        ?.replaceChildren(createChatMessages(data.messages, document, false));
+    },
+    "wchat-resolve": async (button) => {
+      await api("/api/admin/wempo-chat/reports/" + encodeURIComponent(String(button.dataset.reportId)) + "/resolve", { method: "POST" });
+      button.closest(".report-queue-item")?.remove();
+      setMessage(t("admin.msg.reportResolved"));
+    },
+    "wchat-remove": async (button) => {
+      await api("/api/admin/wempo-chat/lobby/" + encodeURIComponent(String(button.dataset.messageId)), { method: "DELETE" });
+      button.closest("[data-wchat-message-id]")?.remove();
       setMessage(t("admin.msg.chatDeleted"));
     },
-    "dm-delete": async (button) => {
-      await api("/api/dm-messages/" + encodeURIComponent(String(button.dataset.chatMessageId)), { method: "DELETE" });
-      button.closest("[data-dm-message-id]")?.remove();
-      setMessage(t("admin.msg.dmDeleted"));
+    "wchat-find": async (button) => {
+      const section = button.closest("section");
+      const query = section?.querySelector<HTMLInputElement>("[data-wchat-query]")?.value.trim() ?? "";
+      const data = await api<{ accounts: readonly ChatAccount[] }>("/api/admin/wempo-chat/accounts?q=" + encodeURIComponent(query.slice(0, 32)));
+      section?.querySelector(".wchat-accounts")?.replaceChildren(createChatAccountList(data.accounts, document));
+    },
+    "wchat-toggle": async (button) => {
+      const data = await api<{ account: ChatAccount }>("/api/admin/wempo-chat/accounts", {
+        method: "POST",
+        body: { username: button.dataset.username, disabled: button.dataset.disabled !== "1" },
+      });
+      button.closest("[data-wchat-username]")?.replaceWith(createChatAccountRow(data.account, document));
+      setMessage(t("desk.wempoChat.saved"));
     },
 } satisfies Record<string, ButtonHandler>;
 

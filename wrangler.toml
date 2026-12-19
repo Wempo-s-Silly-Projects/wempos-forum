@@ -209,6 +209,12 @@ period = 60
 binding = "ACCOUNTS_WORKER"
 service = "accounts"
 
+# Wempo Chat, for moderating it from the admin panel (api/wempo-chat-mod.ts).
+# Its Worker keeps the name wempos-chat-beta although chat is live.
+[[services]]
+binding = "CHAT"
+service = "wempos-chat-beta"
+
 # ---------------------------------------------------------------------------
 # BETA (beta.wempos-forum.com, built from main by Workers Builds with
 # `pnpm run deploy -- --env beta`). Bindings, vars and routes are not
@@ -262,6 +268,12 @@ not_found_handling = "single-page-application"
 # against the free plan's daily request cap. Docs, 2026-12-17:
 # https://developers.cloudflare.com/workers/static-assets/binding/#run_worker_first
 run_worker_first = ["/*", "!/js/*", "!/locales/*", "!/icons/*", "!/styles.css", "!/fun.css", "!/img/*", "!/fonts/*", "!/responsive.css", "!/og-image.*", "!/favicon.ico"]
+
+# Wempo Chat for admin-panel moderation (same live chat as production; beta's
+# CHAT_LINK_TOKEN holds the same value, so beta admins can moderate it too).
+[[env.beta.services]]
+binding = "CHAT"
+service = "wempos-chat-beta"
 
 [[env.beta.durable_objects.bindings]]
 name = "ANUBIS"
