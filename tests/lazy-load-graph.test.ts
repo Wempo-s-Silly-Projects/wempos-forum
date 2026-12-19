@@ -79,13 +79,14 @@ test("the real first load (index.html entries + modulepreload hints) stays free 
   assert.deepEqual(offenders(graph), []);
   // Chat moved out to Wempo Chat (2026-12-19): the forum no longer loads its widget at all.
   assert.ok(!moduleEntries().includes("/js/chat-widget-loader.js"));
+  assert.ok(!modulePreloads().includes("/js/chat-widget-loader.js"), "no preload for the retired widget either");
   assert.ok(!moduleEntries().includes("/js/chat-widget.js"), "the widget itself is imported at idle");
   assert.ok(!modulePreloads().includes("/js/mention-picker.js"));
 });
 
 test("every lazy-only module is still reachable through a dynamic import()", () => {
   const routes = buildGraph().lazy.filter((edge) => edge.from === "/js/route-modules.js").map((edge) => edge.path);
-  const all = buildGraph([...moduleEntries(), ...routes, "/js/chat-widget.js", "/js/fun/index.js", "/js/fun/saturday-fools.js",
+  const all = buildGraph([...moduleEntries(), ...routes, "/js/chat-widget-loader.js", "/js/chat-widget.js", "/js/fun/index.js", "/js/fun/saturday-fools.js",
     "/js/embeds/embeds.js", "/js/mention-picker.js"]);
   const lazyTargets = new Set(all.lazy.map((edge) => edge.path));
   for (const path of ["/js/chat-widget.js", "/js/fun/index.js", "/js/fun/settings.js", "/js/fun/saturday-fools.js",
