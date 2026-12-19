@@ -895,7 +895,7 @@
   "profile.blockBody": "Vi ne plu vidos iliajn afiŝojn, kaj ili ne plu povos vidi vian profilon aŭ afiŝojn, respondi, reagi aŭ mesaĝi. Vi povas malfari tion el viaj kontaj agordoj.",
   "profile.blockTitle": "Bloki @{name}?",
   "profile.blocked": "@{name} blokita.",
-  "profile.chat": "Babili",
+  "profile.chatOnWempoChat": "chat on Wempo Chat",
   "profile.chatFailed": "La babilo ne povis komenciĝi.",
   "profile.cssEmpty": "Unue skribu iom da CSS, aŭ uzu Forigi por vakigi ĝin.",
   "profile.cssRemoved": "Propra CSS forigita.",

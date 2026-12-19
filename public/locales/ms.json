@@ -895,7 +895,7 @@
   "profile.blockBody": "Anda tidak lagi akan melihat siaran mereka, dan mereka tidak lagi dapat melihat profil atau siaran anda, membalas, bertindak balas, atau menghantar mesej. Anda boleh membatalkannya daripada tetapan akaun anda.",
   "profile.blockTitle": "Sekat @{name}?",
   "profile.blocked": "@{name} disekat.",
-  "profile.chat": "Sembang",
+  "profile.chatOnWempoChat": "chat on Wempo Chat",
   "profile.chatFailed": "Sembang tidak dapat dimulakan.",
   "profile.cssEmpty": "Tulis sedikit CSS dahulu, atau gunakan Buang untuk mengosongkannya.",
   "profile.cssRemoved": "CSS tersuai dibuang.",

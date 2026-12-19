@@ -895,7 +895,7 @@
   "profile.blockBody": "ᓇᒨᔭ ᐊᐘᓯᒣ ᑭᑲᐚᐸᐦᑌᐣ ᐅᒪᓯᓇᐦᐃᑲᓇ, ᐁᑿ ᓇᒨᔭ ᐊᐘᓯᒣ ᑲᑮᐚᐸᐦᑕᒼ ᑭᑎᓯᓈᑯᓯᐏᐣ ᐊᐦᐴ ᑭᒪᓯᓇᐦᐃᑲᓇ, ᑲᓇᐢᑵᐘᓯᐦᑕᒼ, ᑲᓇᐢᑯᒧᐟ, ᐊᐦᐴ ᑲᒪᓯᓇᐦᐊᒫᐢᐠ᙮ ᑭᑲᑮᑮᐍᑎᓀᐣ ᑭᐑᐦᐅᐏᐣ ᐃᓰᐦᒋᑫᐏᓂᕽ ᐅᐦᒋ᙮",
   "profile.blockTitle": "ᑭᐸᐦᐤ @{name}?",
   "profile.blocked": "ᑭᑮᑭᐸᐦᐚᐤ @{name}᙮",
-  "profile.chat": "ᐲᑭᐢᒁᑐᐏᐣ",
+  "profile.chatOnWempoChat": "chat on Wempo Chat",
   "profile.chatFailed": "ᐲᑭᐢᒁᑐᐏᐣ ᓇᒨᔭ ᑮᒫᒋᐸᔨᐤ᙮",
   "profile.cssEmpty": "ᓂᐢᑕᒼ ᒪᓯᓇᐦᐃᑫ CSS, ᐊᐦᐴ ᐋᐸᒋᐦᑕ ᐅᑎᓇ ᑲᑳᓰᐦᑖᔭᐣ᙮",
   "profile.cssRemoved": "ᑭᑎᓯᓈᑯᓯᐏᐣ CSS ᑮᐅᑎᓂᑳᑌᐤ᙮",

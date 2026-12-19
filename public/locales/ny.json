@@ -895,7 +895,7 @@
   "profile.blockBody": "Simudzaonanso mapositi ake, ndipo iye sangaonenso mbiri kapena mapositi anu, kuyankha, kuyika chizindikiro, kapena kukutumizirani uthenga. Mutha kubweza izi mu zokonda za akaunti yanu.",
   "profile.blockTitle": "Letsani @{name}?",
   "profile.blocked": "@{name} waletsedwa.",
-  "profile.chat": "Cheza",
+  "profile.chatOnWempoChat": "chat on Wempo Chat",
   "profile.chatFailed": "Macheza sanayambe.",
   "profile.cssEmpty": "Lembani CSS poyamba, kapena gwiritsani Chotsani kuti muchotse.",
   "profile.cssRemoved": "CSS yachotsedwa.",

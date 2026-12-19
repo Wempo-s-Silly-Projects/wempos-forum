@@ -895,7 +895,7 @@
   "profile.blockBody": "你将不再看到对方的帖子，对方也无法再查看你的个人主页或帖子，无法回复、回应或私信你。你可以在账号设置中撤销。",
   "profile.blockTitle": "屏蔽 @{name}？",
   "profile.blocked": "已屏蔽 @{name}。",
-  "profile.chat": "聊天",
+  "profile.chatOnWempoChat": "chat on Wempo Chat",
   "profile.chatFailed": "无法发起聊天。",
   "profile.cssEmpty": "请先写点 CSS，或使用“移除”来清除。",
   "profile.cssRemoved": "自定义 CSS 已移除。",

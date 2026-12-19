@@ -77,7 +77,8 @@ test("Saturday Fools (v5.86) is never on the static first-load graph", () => {
 test("the real first load (index.html entries + modulepreload hints) stays free of them too", () => {
   const graph = buildGraph(moduleEntries(), modulePreloads());
   assert.deepEqual(offenders(graph), []);
-  assert.ok(moduleEntries().includes("/js/chat-widget-loader.js"));
+  // Chat moved out to Wempo Chat (2026-12-19): the forum no longer loads its widget at all.
+  assert.ok(!moduleEntries().includes("/js/chat-widget-loader.js"));
   assert.ok(!moduleEntries().includes("/js/chat-widget.js"), "the widget itself is imported at idle");
   assert.ok(!modulePreloads().includes("/js/mention-picker.js"));
 });
@@ -258,7 +259,7 @@ test("chat widget: imported at idle with a deadline, or on a short timeout witho
   assert.ok(CHAT_WIDGET_IDLE_TIMEOUT_MS <= 3000, "the launcher and unread badge still appear promptly");
 });
 
-test("chat widget: one import shared by the idle slot and the profile Chat button; a failure retries", async () => {
+test("chat widget: one shared import; a failure retries; profiles link out to Wempo Chat instead", async () => {
   let calls = 0;
   const widget = { openChatThread: () => "opened" } as never;
   const failing = () => { calls += 1; return Promise.reject(new Error("offline")); };
@@ -268,8 +269,9 @@ test("chat widget: one import shared by the idle slot and the profile Chat butto
   assert.equal(await loadChatWidget(ok), widget);
   assert.equal(await loadChatWidget(ok), widget);
   assert.equal(calls, 2);
-  assert.match(read("public/js/routes/profile.js"), /const \{ openChatThread \} = await loadChatWidget\(\);/);
-  assert.doesNotMatch(read("public/js/routes/profile.js"), /from "\.\.\/chat-widget\.js"/);
+  const profile = read("public/js/routes/profile.js");
+  assert.match(profile, /https:\/\/chat\.wempos-forum\.com\//);
+  assert.doesNotMatch(profile, /loadChatWidget|from "\.\.\/chat-widget\.js"/);
 });
 
 // ---------------------------------------------------------------- mention picker

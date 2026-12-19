@@ -895,7 +895,7 @@
   "profile.blockBody": "Ты больше не будешь видеть их посты, а они не смогут видеть твой профиль и посты, отвечать, ставить реакции и писать тебе. Отменить можно в настройках аккаунта.",
   "profile.blockTitle": "Заблокировать @{name}?",
   "profile.blocked": "@{name} заблокирован.",
-  "profile.chat": "Чат",
+  "profile.chatOnWempoChat": "chat on Wempo Chat",
   "profile.chatFailed": "Не удалось начать чат.",
   "profile.cssEmpty": "Сначала напиши CSS или нажми «Убрать», чтобы очистить его.",
   "profile.cssRemoved": "Пользовательский CSS удалён.",

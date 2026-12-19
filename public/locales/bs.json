@@ -895,7 +895,7 @@
   "profile.blockBody": "Više nećeš vidjeti njihove objave, a oni neće moći vidjeti tvoj profil ni objave, odgovarati, reagovati ni slati poruke. To možeš poništiti u postavkama računa.",
   "profile.blockTitle": "Blokirati @{name}?",
   "profile.blocked": "Blokiran @{name}.",
-  "profile.chat": "Čat",
+  "profile.chatOnWempoChat": "chat on Wempo Chat",
   "profile.chatFailed": "Razgovor nije mogao biti pokrenut.",
   "profile.cssEmpty": "Prvo napiši neki CSS ili koristi Ukloni da ga obrišeš.",
   "profile.cssRemoved": "Prilagođeni CSS je uklonjen.",

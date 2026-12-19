@@ -895,7 +895,7 @@
   "profile.blockBody": "لن ترى منشوراته بعد الآن، ولن يتمكن من رؤية ملفك الشخصي أو منشوراتك أو الرد أو التفاعل أو مراسلتك. يمكنك التراجع من إعدادات حسابك.",
   "profile.blockTitle": "حظر @{name}؟",
   "profile.blocked": "تم حظر @{name}.",
-  "profile.chat": "دردشة",
+  "profile.chatOnWempoChat": "chat on Wempo Chat",
   "profile.chatFailed": "تعذّر بدء المحادثة.",
   "profile.cssEmpty": "اكتب بعض CSS أولًا، أو استخدم «إزالة» لمسحه.",
   "profile.cssRemoved": "تمت إزالة CSS المخصص.",

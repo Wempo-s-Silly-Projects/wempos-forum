@@ -895,7 +895,7 @@
   "profile.blockBody": "आपको उनकी पोस्ट नहीं दिखेंगी, और वे आपकी प्रोफ़ाइल या पोस्ट नहीं देख पाएँगे, ना जवाब, रिएक्ट या मैसेज कर पाएँगे। आप इसे अपनी अकाउंट सेटिंग्स से वापस ले सकते हो।",
   "profile.blockTitle": "@{name} को ब्लॉक करें?",
   "profile.blocked": "@{name} को ब्लॉक कर दिया।",
-  "profile.chat": "चैट",
+  "profile.chatOnWempoChat": "chat on Wempo Chat",
   "profile.chatFailed": "चैट शुरू नहीं हो पाई।",
   "profile.cssEmpty": "पहले कुछ CSS लिखो, या खाली करने के लिए 'हटाएँ' इस्तेमाल करो।",
   "profile.cssRemoved": "कस्टम CSS हटा दिया गया।",

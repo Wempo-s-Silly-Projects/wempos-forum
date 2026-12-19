@@ -895,7 +895,7 @@
   "profile.blockBody": "ከአሁን በኋላ ልጥፎቻቸውን አያዩም፣ እነሱም መገለጫዎን ወይም ልጥፎችዎን ማየት፣ ምላሽ መስጠት፣ ስሜት መግለጽ ወይም መልዕክት መላክ አይችሉም። ከመለያ ቅንብሮችዎ ሊቀለብሱት ይችላሉ።",
   "profile.blockTitle": "@{name}ን ያግዱ?",
   "profile.blocked": "@{name} ታግዷል።",
-  "profile.chat": "ቻት",
+  "profile.chatOnWempoChat": "chat on Wempo Chat",
   "profile.chatFailed": "ቻቱን መጀመር አልተቻለም።",
   "profile.cssEmpty": "መጀመሪያ የተወሰነ CSS ይጻፉ፣ ወይም ለማጽዳት አስወግድን ይጠቀሙ።",
   "profile.cssRemoved": "ብጁ CSS ተወግዷል።",

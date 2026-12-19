@@ -895,7 +895,7 @@
   "profile.blockBody": "Už neuvidíš jeho príspevky a on nebude môcť vidieť tvoj profil ani príspevky, odpovedať, reagovať ani písať správy. Zrušiť to môžeš v nastaveniach účtu.",
   "profile.blockTitle": "Zablokovať @{name}?",
   "profile.blocked": "Používateľ @{name} bol zablokovaný.",
-  "profile.chat": "Chat",
+  "profile.chatOnWempoChat": "chat on Wempo Chat",
   "profile.chatFailed": "Chat sa nepodarilo začať.",
   "profile.cssEmpty": "Najprv napíš nejaké CSS, alebo ho tlačidlom Odstrániť vymaž.",
   "profile.cssRemoved": "Vlastné CSS odstránené.",

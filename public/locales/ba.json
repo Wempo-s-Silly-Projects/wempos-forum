@@ -895,7 +895,7 @@
   "profile.blockBody": "Һеҙ уның яҙмаларын башҡа күрмәйәсәкһегеҙ, ә ул һеҙҙең профилде йәки яҙмаларҙы күрә, яуап яҙа, реакция ҡуя йәки хәбәр ебәрә алмаясаҡ. Быны аккаунт көйләүҙәренән кире ҡайтара алаһығыҙ.",
   "profile.blockTitle": "@{name} блокларғамы?",
   "profile.blocked": "@{name} блокланды.",
-  "profile.chat": "Чат",
+  "profile.chatOnWempoChat": "chat on Wempo Chat",
   "profile.chatFailed": "Чатты башлап булманы.",
   "profile.cssEmpty": "Башта бер аҙ CSS яҙығыҙ йәки таҙартыу өсөн Алып ташларға төймәһен ҡулланығыҙ.",
   "profile.cssRemoved": "Үҙ CSS алып ташланды.",

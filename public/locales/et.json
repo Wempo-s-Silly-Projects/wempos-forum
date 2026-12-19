@@ -895,7 +895,7 @@
   "profile.blockBody": "Sa ei näe enam tema postitusi ning tema ei näe enam sinu profiili ega postitusi ega saa vastata, reageerida ega sõnumeid saata. Saad selle konto seadetes tagasi võtta.",
   "profile.blockTitle": "Kas blokeerida @{name}?",
   "profile.blocked": "@{name} blokeeriti.",
-  "profile.chat": "Vestle",
+  "profile.chatOnWempoChat": "chat on Wempo Chat",
   "profile.chatFailed": "Vestlust ei õnnestunud alustada.",
   "profile.cssEmpty": "Kirjuta esmalt veidi CSS-i või kasuta selle tühjendamiseks nuppu Eemalda.",
   "profile.cssRemoved": "Kohandatud CSS eemaldati.",

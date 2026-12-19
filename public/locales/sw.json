@@ -895,7 +895,7 @@
   "profile.blockBody": "Hutaona tena machapisho yake, na yeye hataweza tena kuona wasifu au machapisho yako, kujibu, kuitikia, wala kukutumia ujumbe. Unaweza kutengua hili kutoka kwenye mipangilio ya akaunti yako.",
   "profile.blockTitle": "Umzuie @{name}?",
   "profile.blocked": "Umemzuia @{name}.",
-  "profile.chat": "Zungumza",
+  "profile.chatOnWempoChat": "chat on Wempo Chat",
   "profile.chatFailed": "Mazungumzo hayakuweza kuanzishwa.",
   "profile.cssEmpty": "Andika CSS kwanza, au tumia Ondoa kuifuta.",
   "profile.cssRemoved": "CSS maalum imeondolewa.",

@@ -895,7 +895,7 @@
   "profile.blockBody": "دیگر پست‌هایش را نمی‌بینید و او هم دیگر نمی‌تواند پروفایل یا پست‌های شما را ببیند، پاسخ بدهد، واکنش نشان بدهد یا پیام بدهد. می‌توانید از تنظیمات حسابتان لغوش کنید.",
   "profile.blockTitle": "مسدود کردن @{name}؟",
   "profile.blocked": "@{name} مسدود شد.",
-  "profile.chat": "گپ",
+  "profile.chatOnWempoChat": "chat on Wempo Chat",
   "profile.chatFailed": "گفتگو شروع نشد.",
   "profile.cssEmpty": "اول مقداری CSS بنویسید، یا برای پاک کردنش از «برداشتن» استفاده کنید.",
   "profile.cssRemoved": "CSS سفارشی برداشته شد.",

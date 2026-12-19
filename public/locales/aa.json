@@ -895,7 +895,7 @@
   "profile.blockBody": "Isi kitbat ablaanam waytta, kee usuk ku profayl hinnay kitbat ablaanam, gaxisaanam, emoojih gaxsa yacaanam hinnay farmo ruubaanam ma duddah. Ku akaawuntuh massossak qagissuk dudda.",
   "profile.blockTitle": "@{name} alifittaa?",
   "profile.blocked": "@{name} alifime.",
-  "profile.chat": "Yab",
+  "profile.chatOnWempoChat": "chat on Wempo Chat",
   "profile.chatFailed": "Yab naharuh maduddumne.",
   "profile.cssEmpty": "Naharak CSS kutub, hinnay faraagisoh Kaqis taamit.",
   "profile.cssRemoved": "Ku sinnih CSS kaqisime.",

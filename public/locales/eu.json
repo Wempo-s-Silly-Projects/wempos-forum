@@ -895,7 +895,7 @@
   "profile.blockBody": "Ez dituzu haren bidalketak ikusiko, eta hark ezin izango ditu zure profila edo bidalketak ikusi, erantzun, erreakzionatu edo mezurik bidali. Zure kontuaren ezarpenetatik desegin dezakezu.",
   "profile.blockTitle": "@{name} blokeatu?",
   "profile.blocked": "@{name} blokeatu da.",
-  "profile.chat": "Txateatu",
+  "profile.chatOnWempoChat": "chat on Wempo Chat",
   "profile.chatFailed": "Ezin izan da txata hasi.",
   "profile.cssEmpty": "Idatzi CSS pixka bat lehenengo, edo erabili Kendu garbitzeko.",
   "profile.cssRemoved": "CSS pertsonalizatua kendu da.",

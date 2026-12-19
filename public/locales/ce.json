@@ -895,7 +895,7 @@
   "profile.blockBody": "Хьуна цуьнан посташ ца гур ю, цунна а хьан профиль я посташ ца гур ю, жоп дала, реакци дала я яздан йиш хир яц. Иза хьан аккаунтан нисдарех юхаяккха мега.",
   "profile.blockTitle": "@{name} блок йе?",
   "profile.blocked": "@{name} блок йина.",
-  "profile.chat": "Чат",
+  "profile.chatOnWempoChat": "chat on Wempo Chat",
   "profile.chatFailed": "Чат болабан ца кхийтира.",
   "profile.cssEmpty": "Хьалха цхьа CSS язде, я цуьнан дӏаяккха «Дӏаяккха» лело.",
   "profile.cssRemoved": "Шен CSS дӏаяьккхина.",

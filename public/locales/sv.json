@@ -895,7 +895,7 @@
   "profile.blockBody": "Du kommer inte längre att se deras inlägg, och de kan inte längre se din profil eller dina inlägg, svara, reagera eller skicka meddelanden. Du kan ångra det i dina kontoinställningar.",
   "profile.blockTitle": "Blockera @{name}?",
   "profile.blocked": "Blockerade @{name}.",
-  "profile.chat": "Chatta",
+  "profile.chatOnWempoChat": "chat on Wempo Chat",
   "profile.chatFailed": "Chatten kunde inte startas.",
   "profile.cssEmpty": "Skriv lite CSS först, eller använd Ta bort för att rensa den.",
   "profile.cssRemoved": "Egen CSS borttagen.",

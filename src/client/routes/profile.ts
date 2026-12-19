@@ -51,8 +51,9 @@ import {
 import type { EditorUser } from "../profile-editor.ts";
 import { renderProfileWall } from "../wall.ts";
 import { createFollowButton, loadFollowState } from "../follows.ts";
-import { loadChatWidget } from "../chat-widget-loader.ts";
 import { currentLocale, t, tn } from "../i18n.ts";
+
+const WEMPO_CHAT_URL = "https://chat.wempos-forum.com/";
 import {
   createPinnedThread,
   createPronouns,
@@ -255,12 +256,11 @@ function renderProfile(profile: Profile, session: ProfileSession): void {
     // Day-2 widget wave: the Chat button boots the DM widget on this profile.
     // The numeric id is the primary seat (the backend's open-or-return keys
     // on { userId }); the username rides as a fallback seat.
-    const chatButton = element("button", "button button-quiet", t("profile.chat"));
-    chatButton.type = "button";
-    chatButton.dataset.action = "chat-user";
-    chatButton.dataset.profileId = String(profile.id);
-    chatButton.dataset.username = profile.username;
-    heading.append(chatButton);
+    // Chat lives on Wempo Chat now (2026-12-19).
+    const chatLink = element("a", "button button-quiet", t("profile.chatOnWempoChat"));
+    chatLink.href = WEMPO_CHAT_URL;
+    chatLink.rel = "noopener";
+    heading.append(chatLink);
     // Blocks (v4.4): the Block toggle lives beside the report control. Once a
     // pair exists this profile becomes unavailable (both directions), so the
     // Unblock controls live in the account settings' blocked-members list.
@@ -556,24 +556,6 @@ function openDeleteAccountDialog(): void {
   );
 }
 
-// Day-2 widget wave: Chat on a member's profile opens (or returns) the DM
-// thread with them. The numeric id is the primary seat for open-or-return
-// ({ userId }); the payload's username is only the fallback seat when no id
-// is present. The button only mounts for signed-in viewers of another
-// member's profile, so the widget's boot-probe law holds untouched; failures
-// throw and paint the message bar (handleClick's single catch).
-async function openProfileChat(button: HTMLElement): Promise<void> {
-  const profileId = Number(button.dataset.profileId);
-  const username = button.dataset.username || "";
-  const body = Number.isInteger(profileId) && profileId > 0 ? { userId: profileId } : { username };
-  const thread = await api<{ id?: unknown }>("/api/dm/threads", { method: "POST", body });
-  const threadId = thread?.id;
-  if (threadId == null) throw new Error(t("profile.chatFailed"));
-  // v5.84: the widget may not have loaded yet (it waits for idle).
-  const { openChatThread } = await loadChatWidget();
-  await openChatThread(threadId);
-}
-
 // Collapsible socials (plan v2.3): the details/summary wrapper lives in
 // profile-editor.js (renderProfileSocials, glue-testable); open state is a
 // plain `details.open = isOwnProfile` assignment — owner's own profile OPEN,
@@ -607,7 +589,6 @@ export const ACTIONS = {
   "delete-post": (button: HTMLElement) => openDeletePostDialog(button),
   "delete-account": () => openDeleteAccountDialog(),
   "block-user": (button: HTMLElement) => openBlockDialog(button),
-  "chat-user": (button: HTMLElement) => openProfileChat(button),
   // v5.38.0 F1/F2: pin/unpin a thread on your profile; clear your status.
   "profile-pin": async (button: HTMLElement) => {
     await api("/api/me/profile-pin", { method: "PUT", body: { postId: Number(button.dataset.postId) } });

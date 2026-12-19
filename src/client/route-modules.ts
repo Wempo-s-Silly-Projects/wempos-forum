@@ -87,7 +87,7 @@ export const ACTION_OWNERS = owners({
     "confirm-poll-dialog", "cancel-poll-dialog"],
   post: ["load-older-replies", "reply-to", "expand-sub-replies", "quote", "expand-attachment", "poll-vote",
     "poll-unvote", "poll-close", "poll-deadline", "edit-post", "cancel-edit", "edit-history"],
-  profile: ["delete-post", "delete-account", "block-user", "chat-user", "profile-pin", "profile-unpin",
+  profile: ["delete-post", "delete-account", "block-user", "profile-pin", "profile-unpin",
     "profile-status-clear", "save-profile-css", "clear-profile-css", "set-profile-accent"],
   pages: ["save-forum-rules", "load-more-tag"],
   notifications: ["open-notification", "open-notification-thread", "mark-notifications-read"],

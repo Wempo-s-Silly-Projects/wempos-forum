@@ -895,7 +895,7 @@
   "profile.blockBody": "Ny welydh aga messajys na fella, ha ny yllons i gweles dha brofil po dha vessajys, gorthybi, dasgweythresa, po messajya. Ty a yll y dhiswul dhyworth settyansow dha akont.",
   "profile.blockTitle": "Lettya @{name}?",
   "profile.blocked": "@{name} lettys.",
-  "profile.chat": "Keskows",
+  "profile.chatOnWempoChat": "chat on Wempo Chat",
   "profile.chatFailed": "Ny allas an keskows bos dallethys.",
   "profile.cssEmpty": "Skrif nebes CSS kyns, po devnydh Removya rag y glerhe.",
   "profile.cssRemoved": "CSS personel removys.",

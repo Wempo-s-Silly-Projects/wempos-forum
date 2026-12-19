@@ -895,7 +895,7 @@
   "profile.blockBody": "Bạn sẽ không còn thấy bài viết của họ, và họ cũng không thể xem hồ sơ hay bài viết của bạn, phản hồi, bày tỏ cảm xúc hay nhắn tin. Bạn có thể hoàn tác trong cài đặt tài khoản.",
   "profile.blockTitle": "Chặn @{name}?",
   "profile.blocked": "Đã chặn @{name}.",
-  "profile.chat": "Nhắn tin",
+  "profile.chatOnWempoChat": "chat on Wempo Chat",
   "profile.chatFailed": "Không thể bắt đầu cuộc trò chuyện.",
   "profile.cssEmpty": "Hãy viết CSS trước, hoặc dùng Gỡ để xoá.",
   "profile.cssRemoved": "Đã gỡ CSS tuỳ chỉnh.",

@@ -895,7 +895,7 @@
   "profile.blockBody": "Ja no veuràs les seves publicacions, i ell ja no podrà veure el teu perfil ni les teves publicacions, respondre, reaccionar ni enviar-te missatges. Ho pots desfer des de la configuració del compte.",
   "profile.blockTitle": "Vols bloquejar @{name}?",
   "profile.blocked": "Has bloquejat @{name}.",
-  "profile.chat": "Xat",
+  "profile.chatOnWempoChat": "chat on Wempo Chat",
   "profile.chatFailed": "No s'ha pogut iniciar el xat.",
   "profile.cssEmpty": "Escriu primer una mica de CSS, o fes servir Elimina per esborrar-lo.",
   "profile.cssRemoved": "CSS personalitzat eliminat.",

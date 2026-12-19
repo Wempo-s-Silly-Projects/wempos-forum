@@ -895,7 +895,7 @@
   "profile.blockBody": "Nuk do t'i shohësh më postimet e tyre dhe ata nuk do të mund të shohin profilin ose postimet e tua, të përgjigjen, reagojnë ose të dërgojnë mesazh. Mund ta zhbësh nga cilësimet e llogarisë.",
   "profile.blockTitle": "Të bllokohet @{name}?",
   "profile.blocked": "@{name} u bllokua.",
-  "profile.chat": "Bisedo",
+  "profile.chatOnWempoChat": "chat on Wempo Chat",
   "profile.chatFailed": "Biseda nuk mundi të niset.",
   "profile.cssEmpty": "Shkruaj fillimisht pak CSS ose përdor Hiq për ta pastruar.",
   "profile.cssRemoved": "CSS-ja e personalizuar u hoq.",

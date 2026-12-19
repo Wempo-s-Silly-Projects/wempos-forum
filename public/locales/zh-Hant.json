@@ -895,7 +895,7 @@
   "profile.blockBody": "你將不再看到對方的貼文，對方也無法再查看你的個人檔案或貼文，無法回覆、回應或傳訊息給你。你可以在帳號設定中復原。",
   "profile.blockTitle": "封鎖 @{name}？",
   "profile.blocked": "已封鎖 @{name}。",
-  "profile.chat": "聊天",
+  "profile.chatOnWempoChat": "chat on Wempo Chat",
   "profile.chatFailed": "無法開始聊天。",
   "profile.cssEmpty": "請先寫點 CSS，或使用「移除」來清除。",
   "profile.cssRemoved": "自訂 CSS 已移除。",

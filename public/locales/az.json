@@ -895,7 +895,7 @@
   "profile.blockBody": "Artıq onun yazılarını görməyəcəksən, o da sənin profilini və yazılarını görə, cavab yaza, reaksiya verə və ya mesaj göndərə bilməyəcək. Bunu hesab parametrlərindən geri qaytara bilərsən.",
   "profile.blockTitle": "@{name} bloklansın?",
   "profile.blocked": "@{name} bloklandı.",
-  "profile.chat": "Çat",
+  "profile.chatOnWempoChat": "chat on Wempo Chat",
   "profile.chatFailed": "Çatı başlatmaq alınmadı.",
   "profile.cssEmpty": "Əvvəlcə bir az CSS yaz və ya təmizləmək üçün Çıxar düyməsindən istifadə et.",
   "profile.cssRemoved": "Fərdi CSS silindi.",

@@ -895,7 +895,7 @@
   "profile.blockBody": "you won't see their posts anymore, and they won't be able to see your profile or posts, reply, react or message you. you can undo it from your account settings.",
   "profile.blockTitle": "block @{name}?",
   "profile.blocked": "blocked @{name}.",
-  "profile.chat": "chat",
+  "profile.chatOnWempoChat": "chat on Wempo Chat",
   "profile.chatFailed": "couldn't start the chat. try again?",
   "profile.cssEmpty": "write some CSS first, or use remove to clear it.",
   "profile.cssRemoved": "custom CSS removed.",

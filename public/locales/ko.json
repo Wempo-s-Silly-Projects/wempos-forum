@@ -895,7 +895,7 @@
   "profile.blockBody": "더 이상 상대의 게시물이 보이지 않고, 상대도 내 프로필이나 게시물을 보거나 답글·반응·메시지를 보낼 수 없어요. 계정 설정에서 되돌릴 수 있어요.",
   "profile.blockTitle": "@{name} 님을 차단할까요?",
   "profile.blocked": "@{name} 님을 차단했어요.",
-  "profile.chat": "채팅",
+  "profile.chatOnWempoChat": "chat on Wempo Chat",
   "profile.chatFailed": "채팅을 시작할 수 없었어요.",
   "profile.cssEmpty": "먼저 CSS를 작성하거나, 제거를 눌러 비우세요.",
   "profile.cssRemoved": "사용자 CSS를 제거했어요.",

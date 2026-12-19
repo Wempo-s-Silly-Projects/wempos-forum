@@ -895,7 +895,7 @@
   "profile.blockBody": "Ne welot ket e gemennadennoù ken, ha n'hallo ket gwelet ho profil nag ho kemennadennoù, respont, reaktiñ pe skrivañ deoc'h ken. Gallout a rit dizober se diwar arventennoù ho kont.",
   "profile.blockTitle": "Stankañ @{name}?",
   "profile.blocked": "Stanket eo bet @{name}.",
-  "profile.chat": "Kaozeal",
+  "profile.chatOnWempoChat": "chat on Wempo Chat",
   "profile.chatFailed": "N'eus ket bet gallet kregiñ er gaoz.",
   "profile.cssEmpty": "Skrivit un tamm CSS da gentañ, pe implijit Lemel evit goullonderiñ.",
   "profile.cssRemoved": "CSS personelaet lamet.",

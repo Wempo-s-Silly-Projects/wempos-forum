@@ -895,7 +895,7 @@
   "profile.blockBody": "Jy sal nie meer hul plasings sien nie, en hulle kan nie meer jou profiel of plasings sien, antwoord, reageer of boodskappe stuur nie. Jy kan dit in jou rekeninginstellings ongedaan maak.",
   "profile.blockTitle": "Blokkeer @{name}?",
   "profile.blocked": "@{name} geblokkeer.",
-  "profile.chat": "Klets",
+  "profile.chatOnWempoChat": "chat on Wempo Chat",
   "profile.chatFailed": "Die klets kon nie begin word nie.",
   "profile.cssEmpty": "Skryf eers 'n bietjie CSS, of gebruik Verwyder om dit skoon te maak.",
   "profile.cssRemoved": "Pasgemaakte CSS verwyder.",

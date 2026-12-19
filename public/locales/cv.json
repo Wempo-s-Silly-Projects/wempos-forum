@@ -895,7 +895,7 @@
   "profile.blockBody": "Эсир унӑн постсене курмастӑр, вӑл та сирӗн профильпе постсене курма, хуравлама, реакци хума е ҫырма пултараймасть. Аккаунт йӗркелевӗсенче каялла тавӑрма пулать.",
   "profile.blockTitle": "@{name} чар-и?",
   "profile.blocked": "@{name} чартӑр.",
-  "profile.chat": "Чат",
+  "profile.chatOnWempoChat": "chat on Wempo Chat",
   "profile.chatFailed": "Чата пуҫлама май килмерӗ.",
   "profile.cssEmpty": "Малтан CSS ҫыр е «Кӑлар» пускипе тасат.",
   "profile.cssRemoved": "Хӑвӑн CSS-а кӑларчӗҫ.",

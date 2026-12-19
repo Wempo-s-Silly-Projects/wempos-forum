@@ -895,7 +895,7 @@
   "profile.blockBody": "Вы больш не будзеце бачыць яго допісы, а ён больш не зможа бачыць ваш профіль ці допісы, адказваць, рэагаваць або пісаць вам. Гэта можна адмяніць у наладах уліковага запісу.",
   "profile.blockTitle": "Заблакаваць @{name}?",
   "profile.blocked": "@{name} заблакаваны.",
-  "profile.chat": "Чат",
+  "profile.chatOnWempoChat": "chat on Wempo Chat",
   "profile.chatFailed": "Не ўдалося пачаць чат.",
   "profile.cssEmpty": "Спачатку напішыце CSS або націсніце «Прыбраць», каб ачысціць яго.",
   "profile.cssRemoved": "Уласны CSS прыбраны.",

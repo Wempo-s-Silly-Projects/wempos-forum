@@ -895,7 +895,7 @@
   "profile.blockBody": "คุณจะไม่เห็นโพสต์ของเขาอีก และเขาจะไม่เห็นโปรไฟล์หรือโพสต์ของคุณ ตอบกลับ แสดงความรู้สึก หรือส่งข้อความไม่ได้ ยกเลิกได้จากการตั้งค่าบัญชี",
   "profile.blockTitle": "บล็อก @{name} ไหม?",
   "profile.blocked": "บล็อก @{name} แล้ว",
-  "profile.chat": "แชท",
+  "profile.chatOnWempoChat": "chat on Wempo Chat",
   "profile.chatFailed": "เริ่มแชทไม่ได้",
   "profile.cssEmpty": "เขียน CSS ก่อน หรือกด นำออก เพื่อล้าง",
   "profile.cssRemoved": "นำ CSS แบบกำหนดเองออกแล้ว",

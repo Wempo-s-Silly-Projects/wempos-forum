@@ -895,7 +895,7 @@
   "profile.blockBody": "Урҭ рҭыжьымҭақәа шәбауамызт, урҭгьы шәпрофильи шәҭыжьымҭақәеи рбом, аҭак ҟарҵом, ареакциа ҟарҵом, ацҳамҭа шәзырҩуам. Шәаккаунт архиарақәа рҿы иаҟәышәҵыр шәылшоит.",
   "profile.blockTitle": "@{name} аблокра?",
   "profile.blocked": "@{name} иблокуп.",
-  "profile.chat": "Ачат",
+  "profile.chatOnWempoChat": "chat on Wempo Chat",
   "profile.chatFailed": "Ачат алагара ауамызт.",
   "profile.cssEmpty": "Раԥхьа CSS шәыҩ, ма иацҟьаразы «Аныхра» шәхы иашәырхәа.",
   "profile.cssRemoved": "Ахатәы CSS ианыхуп.",

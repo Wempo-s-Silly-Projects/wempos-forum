@@ -895,7 +895,7 @@
   "profile.blockBody": "Artık onların gönderilerini görmeyeceksin; onlar da profilini ya da gönderilerini göremeyecek, yanıt veremeyecek, tepki bırakamayacak veya mesaj atamayacak. Bunu hesap ayarlarından geri alabilirsin.",
   "profile.blockTitle": "@{name} engellensin mi?",
   "profile.blocked": "@{name} engellendi.",
-  "profile.chat": "Sohbet",
+  "profile.chatOnWempoChat": "chat on Wempo Chat",
   "profile.chatFailed": "Sohbet başlatılamadı.",
   "profile.cssEmpty": "Önce biraz CSS yaz ya da temizlemek için Kaldır'ı kullan.",
   "profile.cssRemoved": "Özel CSS kaldırıldı.",

@@ -268,11 +268,9 @@
          below and run only this plain ES5 file, which shows #legacy-notice. -->
     <script nomodule src="/js/legacy-notice.js"></script>
     <script type="module" src="/js/app.js"></script>
-    <!-- Chat widget + Who's Online roster: two self-mounting client modules
-         (each gates itself on its own boot probe, so no app.js wiring is
-         needed; both stay inert when the surfaces they serve are absent).
-         The chat widget's loader imports it once the page is idle (v5.84). -->
-    <script type="module" src="/js/chat-widget-loader.js"></script>
+    <!-- Who's Online roster: a self-mounting client module (gates itself on
+         its own boot probe; inert when its surface is absent). The old chat
+         widget left with chat itself (Wempo Chat, 2026-12-19). -->
     <script type="module" src="/js/who-online.js"></script>
     <script type="module" src="/js/webmcp.js"></script>
     <!-- Boot graph hints (site health 2026-12-16): every module the entries
@@ -411,6 +409,7 @@
     <link rel="modulepreload" href="/js/caps-guard.js">
     <link rel="modulepreload" href="/js/chat-mutes.js">
     <link rel="modulepreload" href="/js/chat-pins.js">
+    <link rel="modulepreload" href="/js/chat-widget-loader.js">
     <link rel="modulepreload" href="/js/code-highlight.js">
     <link rel="modulepreload" href="/js/command-line.js">
     <link rel="modulepreload" href="/js/composer-limits.js">

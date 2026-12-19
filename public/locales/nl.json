@@ -895,7 +895,7 @@
   "profile.blockBody": "Je ziet hun berichten niet meer, en zij kunnen je profiel en berichten niet meer zien, niet reageren, waarderen of je berichten sturen. Je kunt dit terugdraaien in je accountinstellingen.",
   "profile.blockTitle": "@{name} blokkeren?",
   "profile.blocked": "@{name} geblokkeerd.",
-  "profile.chat": "Chatten",
+  "profile.chatOnWempoChat": "chat on Wempo Chat",
   "profile.chatFailed": "De chat kon niet worden gestart.",
   "profile.cssEmpty": "Schrijf eerst wat CSS, of gebruik Verwijderen om het te wissen.",
   "profile.cssRemoved": "Eigen CSS verwijderd.",

@@ -895,7 +895,7 @@
   "profile.blockBody": "Você não vai mais ver os posts dessa pessoa, e ela não poderá mais ver seu perfil ou seus posts, responder, reagir nem mandar mensagem. Dá para desfazer nas configurações da sua conta.",
   "profile.blockTitle": "Bloquear @{name}?",
   "profile.blocked": "@{name} bloqueado.",
-  "profile.chat": "Conversar",
+  "profile.chatOnWempoChat": "chat on Wempo Chat",
   "profile.chatFailed": "Não foi possível iniciar o chat.",
   "profile.cssEmpty": "Escreva algum CSS primeiro, ou use Remover para limpar.",
   "profile.cssRemoved": "CSS personalizado removido.",

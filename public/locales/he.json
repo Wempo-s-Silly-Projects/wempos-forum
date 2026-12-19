@@ -895,7 +895,7 @@
   "profile.blockBody": "לא תראו יותר את הפוסטים שלו, והוא לא יוכל לראות את הפרופיל או הפוסטים שלכם, להגיב, לסמן תגובה או לשלוח הודעה. אפשר לבטל את זה מהגדרות החשבון.",
   "profile.blockTitle": "לחסום את @{name}?",
   "profile.blocked": "@{name} נחסם.",
-  "profile.chat": "צ׳אט",
+  "profile.chatOnWempoChat": "chat on Wempo Chat",
   "profile.chatFailed": "לא הצלחנו לפתוח את הצ׳אט.",
   "profile.cssEmpty": "כתבו קודם קצת CSS, או השתמשו ב„הסרה” כדי לנקות אותו.",
   "profile.cssRemoved": "ה־CSS המותאם הוסר.",

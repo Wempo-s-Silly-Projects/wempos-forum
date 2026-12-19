@@ -895,7 +895,7 @@
   "profile.blockBody": "Ya no veyerás as suyas publicacions, y ell ya no podrá veyer o tuyo perfil ni as tuyas publicacions, ni responder, reaccionar u ninviar-te mensaches. Puetz desfer-lo dende os achustes d'a tuya cuenta.",
   "profile.blockTitle": "Bloqueyar a @{name}?",
   "profile.blocked": "@{name} bloqueyau.",
-  "profile.chat": "Chat",
+  "profile.chatOnWempoChat": "chat on Wempo Chat",
   "profile.chatFailed": "No s'ha puesto empecipiar o chat.",
   "profile.cssEmpty": "Escribe bella cosa de CSS primero, u fe servir Quitar ta borrar-lo.",
   "profile.cssRemoved": "CSS personalizau quitau.",

@@ -895,7 +895,7 @@
   "profile.blockBody": "Hindi mo na makikita ang mga post nila, at hindi na rin nila makikita ang profile o mga post mo, ni makakasagot, makakapag-react, o makakapag-message. Maaari mo itong bawiin sa mga setting ng account mo.",
   "profile.blockTitle": "I-block si @{name}?",
   "profile.blocked": "Na-block si @{name}.",
-  "profile.chat": "Mag-chat",
+  "profile.chatOnWempoChat": "chat on Wempo Chat",
   "profile.chatFailed": "Hindi masimulan ang chat.",
   "profile.cssEmpty": "Magsulat muna ng CSS, o gamitin ang Alisin para i-clear ito.",
   "profile.cssRemoved": "Naalis ang custom na CSS.",

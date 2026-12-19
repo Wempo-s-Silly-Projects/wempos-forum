@@ -895,7 +895,7 @@
   "profile.blockBody": "আপুনি তেওঁৰ পোষ্ট আৰু দেখা নাপাব, আৰু তেওঁ আপোনাৰ প্ৰফাইল বা পোষ্ট চাব, উত্তৰ দিব, প্ৰতিক্ৰিয়া জনাব বা বাৰ্তা পঠাব নোৱাৰিব। আপুনি একাউণ্ট ছেটিঙৰ পৰা ইয়াক ঘূৰাই আনিব পাৰে।",
   "profile.blockTitle": "@{name}ক ব্লক কৰিবনে?",
   "profile.blocked": "@{name}ক ব্লক কৰা হ'ল।",
-  "profile.chat": "চেট",
+  "profile.chatOnWempoChat": "chat on Wempo Chat",
   "profile.chatFailed": "চেটটো আৰম্ভ কৰিব পৰা নগ'ল।",
   "profile.cssEmpty": "প্ৰথমে কিছু CSS লিখক, বা ইয়াক পৰিষ্কাৰ কৰিবলৈ আঁতৰাওক ব্যৱহাৰ কৰক।",
   "profile.cssRemoved": "নিজা CSS আঁতৰোৱা হ'ল।",

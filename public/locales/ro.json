@@ -895,7 +895,7 @@
   "profile.blockBody": "Nu-i vei mai vedea postările, iar el nu îți va mai putea vedea profilul sau postările, nu va putea răspunde, reacționa sau trimite mesaje. Poți anula din setările contului.",
   "profile.blockTitle": "Blochezi @{name}?",
   "profile.blocked": "@{name} a fost blocat.",
-  "profile.chat": "Chat",
+  "profile.chatOnWempoChat": "chat on Wempo Chat",
   "profile.chatFailed": "Conversația nu a putut fi pornită.",
   "profile.cssEmpty": "Scrie mai întâi niște CSS sau folosește Elimină ca să-l ștergi.",
   "profile.cssRemoved": "CSS-ul personalizat a fost eliminat.",

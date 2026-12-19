@@ -895,7 +895,7 @@
   "profile.blockBody": "Ùn viderete più i so messaghji, è ellu ùn puderà più vede u vostru prufilu nè i vostri messaghji, nè risponde, nè reagisce, nè scrivevi. Pudete annullà da i parametri di u vostru contu.",
   "profile.blockTitle": "Bluccà @{name}?",
   "profile.blocked": "@{name} bluccatu.",
-  "profile.chat": "Chjachjarà",
+  "profile.chatOnWempoChat": "chat on Wempo Chat",
   "profile.chatFailed": "A chat ùn hà micca pussutu principià.",
   "profile.cssEmpty": "Scrivite prima un pocu di CSS, o aduprate Caccià per sguassallu.",
   "profile.cssRemoved": "CSS persunalizatu cacciatu.",

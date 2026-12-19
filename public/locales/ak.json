@@ -895,7 +895,7 @@
   "profile.blockBody": "Worenhu wɔn nkyerɛwee bio, na wɔrentumi nhu wo ho nsɛm anaa wo nkyerɛwee, mma mmuae, nyɛ biribi ho, anaa nsoma nkra bio. Wubetumi asan ayi wɔ wo akawnt nhyehyɛe mu.",
   "profile.blockTitle": "Siw @{name}?",
   "profile.blocked": "Woasiw @{name}.",
-  "profile.chat": "Nkɔmmɔ",
+  "profile.chatOnWempoChat": "chat on Wempo Chat",
   "profile.chatFailed": "Nkɔmmɔ no antumi anhyɛ ase.",
   "profile.cssEmpty": "Kyerɛw CSS bi kan, anaa fa Yi fi hɔ di dwuma na pepa.",
   "profile.cssRemoved": "Wɔayi CSS a wopɛ no.",

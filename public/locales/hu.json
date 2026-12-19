@@ -895,7 +895,7 @@
   "profile.blockBody": "Többé nem látod a bejegyzéseit, ő pedig nem látja a profilodat és a bejegyzéseidet, és nem tud válaszolni, reagálni vagy üzenni. A fiókbeállításaidban visszavonhatod.",
   "profile.blockTitle": "Letiltod @{name} felhasználót?",
   "profile.blocked": "@{name} letiltva.",
-  "profile.chat": "Csevegés",
+  "profile.chatOnWempoChat": "chat on Wempo Chat",
   "profile.chatFailed": "A csevegést nem sikerült elindítani.",
   "profile.cssEmpty": "Előbb írj némi CSS-t, vagy az Eltávolítás gombbal töröld.",
   "profile.cssRemoved": "Az egyéni CSS eltávolítva.",

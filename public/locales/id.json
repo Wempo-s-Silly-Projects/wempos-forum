@@ -895,7 +895,7 @@
   "profile.blockBody": "Kamu tidak akan lagi melihat postingan mereka, dan mereka tidak bisa lagi melihat profil atau postinganmu, membalas, memberi reaksi, atau mengirim pesan. Kamu bisa membatalkannya dari pengaturan akun.",
   "profile.blockTitle": "Blokir @{name}?",
   "profile.blocked": "@{name} diblokir.",
-  "profile.chat": "Chat",
+  "profile.chatOnWempoChat": "chat on Wempo Chat",
   "profile.chatFailed": "Chat tidak bisa dimulai.",
   "profile.cssEmpty": "Tulis CSS dulu, atau pakai Buang untuk mengosongkannya.",
   "profile.cssRemoved": "CSS kustom dihapus.",

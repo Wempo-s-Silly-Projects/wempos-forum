@@ -895,7 +895,7 @@
   "profile.blockBody": "相手の投稿が表示されなくなり、相手もあなたのプロフィールや投稿を見たり、返信・リアクション・メッセージをしたりできなくなります。アカウント設定からいつでも元に戻せます。",
   "profile.blockTitle": "@{name} をブロックしますか？",
   "profile.blocked": "@{name} をブロックしました。",
-  "profile.chat": "チャット",
+  "profile.chatOnWempoChat": "chat on Wempo Chat",
   "profile.chatFailed": "チャットを開始できませんでした。",
   "profile.cssEmpty": "先に CSS を書くか、「外す」でクリアしてください。",
   "profile.cssRemoved": "カスタム CSS を外しました。",
