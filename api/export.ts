@@ -52,6 +52,7 @@ import { readProfileHeader } from "./profiles.ts";
 import { readPronouns } from "./pronouns.ts";
 import { EXPORT_SECTION_CAPS } from "../constants.ts";
 import { readSignupConsentRecord } from "./core/signup-consent.ts";
+import { recoveryEmailForExport } from "./recovery-email.ts";
 
 
 const EXPORT_FORMAT = "wempos-forum-export";
@@ -302,6 +303,7 @@ export async function buildExport(env: Env, userId: number) {
     settings,
     // What the member agreed to at sign-up (0107); null for older accounts.
     signupConsent: await readSignupConsentRecord(db, userId),
+    recoveryEmail: await recoveryEmailForExport(db, userId),
     ...sections,
   };
 }

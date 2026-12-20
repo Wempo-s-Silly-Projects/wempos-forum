@@ -28,7 +28,8 @@
 //   http://en.npc.gov.cn.cdurl.cn/2021-12/29/c_694559_2.htm (read 2026-12-17)
 // The country is guessed from Cloudflare's request.cf.country; the form lets
 // the person correct it, and the country they submit decides which boxes
-// apply. No marketing box: the forum collects no email and sends no ads.
+// apply. No marketing box: the forum sends no ads, and the optional recovery
+// email (api/recovery-email.ts) has its own consent box and is never marketed.
 import { forumDb, type ForumDb } from "./forum-db.ts";
 import { HttpError } from "./http.ts";
 import { nowSeconds } from "./crypto.ts";
@@ -38,7 +39,9 @@ export const ITEMIZED_CONSENT_ITEMS: readonly string[] = Object.freeze(["terms",
 // Bump when the wording or the items change, so stored records say which
 // version of the boxes someone agreed to.
 // 2026-12-20: the linked terms now set a flat 14+ minimum in KR/CN (age screen).
-export const CONSENT_NOTICE_VERSION = "2026-12-20";
+// 2026-12-20b: the linked privacy policy adds the optional recovery email and
+// Resend as a second overseas recipient.
+export const CONSENT_NOTICE_VERSION = "2026-12-20b";
 export const CONSENT_REQUIRED_MESSAGE = "you need to tick everything marked required to join.";
 
 const COUNTRY_PATTERN = /^[A-Z]{2}$/;

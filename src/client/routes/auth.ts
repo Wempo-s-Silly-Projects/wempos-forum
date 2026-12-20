@@ -76,7 +76,92 @@ function signInPanel(): HTMLElement {
   ], t("common.signIn")));
   const passkey = passkeySignInButton();
   if (passkey) panel.append(passkey);
+  panel.append(forgotLinkSlot());
   return panel;
+}
+
+// --- recovery email (2026-12-20, api/recovery-email.ts) ---------------------
+// "forgot your password?" shows only when the forum can send mail. Links in
+// the mails land on /signin#reset=<token> or /signin#verify=<token>: the
+// token rides the fragment, so it never reaches a server log or a Referer.
+const TOKEN_PATTERN = /^[A-Za-z0-9_-]{20,128}$/;
+let pendingResetToken = "";
+
+function forgotLinkSlot(): HTMLElement {
+  const slot = element("p", "forgot-password");
+  slot.hidden = true;
+  api<{ available?: unknown }>("/api/auth/recovery")
+    .then((data) => {
+      if (data.available !== true) return;
+      const button = element("button", "button button-quiet", t("auth.forgotLink"));
+      button.type = "button";
+      button.addEventListener("click", () => {
+        const step = forgotPanel();
+        slot.closest(".panel")?.replaceWith(step);
+        step.querySelector<HTMLElement>("#forgot-identity")?.focus?.();
+      });
+      slot.append(button);
+      slot.hidden = false;
+    })
+    .catch(() => {});
+  return slot;
+}
+
+function forgotPanel(): HTMLElement {
+  const panel = createPanel(t("auth.forgotTitle"), t("auth.forgotBody"));
+  panel.append(createForm(document, "password-forgot", [
+    createInput(document, {
+      id: "forgot-identity", name: "identity", label: t("auth.forgotIdentity"),
+      autoComplete: "username", required: true, maxLength: 254,
+    }),
+  ], t("auth.forgotSend")));
+  return panel;
+}
+
+function resetPanel(): HTMLElement {
+  const panel = createPanel(t("auth.resetTitle"), t("auth.resetBody"));
+  panel.append(createForm(document, "password-reset", [
+    createInput(document, {
+      id: "reset-password", name: "password", label: t("feed.newPassword"),
+      type: "password", autoComplete: "new-password", required: true,
+      minLength: siteSetting("min_password_length"), maxLength: 128,
+    }),
+  ], t("auth.resetSave")));
+  const input = panel.querySelector<HTMLInputElement>("#reset-password");
+  if (input) attachStrengthMeter(document, input);
+  return panel;
+}
+
+// Reads and clears a #reset= / #verify= fragment, once.
+function linkFromHash(): { kind: "reset" | "verify"; token: string } | null {
+  const match = /^#(reset|verify)=(.+)$/.exec(location.hash);
+  if (!match) return null;
+  history.replaceState(history.state, "", location.pathname + location.search);
+  const token = match[2] ?? "";
+  return TOKEN_PATTERN.test(token) ? { kind: match[1] === "reset" ? "reset" : "verify", token } : null;
+}
+
+async function confirmRecoveryEmail(token: string, signedIn: boolean): Promise<void> {
+  try {
+    await api("/api/auth/email/verify", { method: "POST", body: { token } });
+    if (signedIn) state.router?.navigate("/?settings=security", { replace: true });
+    setMessage(t("recoveryEmail.verified"));
+  } catch (error) {
+    if (signedIn) state.router?.navigate("/", { replace: true });
+    throw error;
+  }
+}
+
+async function submitForgot(_form: HTMLFormElement, text: FieldText): Promise<void> {
+  await api("/api/auth/password/forgot", { method: "POST", body: { identity: text("identity") } });
+  setMessage(t("auth.forgotSent"));
+}
+
+async function submitReset(form: HTMLFormElement, text: FieldText): Promise<void> {
+  await api("/api/auth/password/reset", { method: "POST", body: { token: pendingResetToken, password: text("password") } });
+  pendingResetToken = "";
+  form.closest?.(".panel")?.replaceWith(signInPanel());
+  setMessage(t("auth.resetDone"));
 }
 
 function totpPanel(): HTMLElement {
@@ -159,6 +244,20 @@ function employeeLink(): HTMLElement | "" {
 }
 
 function renderSignInRoute(context: SignInContext): void {
+  const link = linkFromHash();
+  if (link?.kind === "verify") {
+    // Works signed in or out: the token alone proves the inbox.
+    const signedIn = Boolean(context.session.user);
+    void confirmRecoveryEmail(link.token, signedIn).catch((error: unknown) => {
+      setMessage(String(fieldOf(error, "message") || t("errors.emailLinkInvalid")), true);
+    });
+    if (signedIn) return;
+  }
+  if (link?.kind === "reset" && !context.session.user) {
+    pendingResetToken = link.token;
+    mainContent().append(resetPanel());
+    return;
+  }
   if (context.session.user) {
     state.router?.navigate("/", { replace: true });
     return;
@@ -315,6 +414,8 @@ export const FORM_HANDLERS = {
   signin: (form: HTMLFormElement, text: FieldText) => submitSignIn(form, text),
   "signin-totp": (form: HTMLFormElement, text: FieldText) => submitSignInTotp(form, text),
   signup: (form: HTMLFormElement, text: FieldText) => submitSignUp(form, text),
+  "password-forgot": (form: HTMLFormElement, text: FieldText) => submitForgot(form, text),
+  "password-reset": (form: HTMLFormElement, text: FieldText) => submitReset(form, text),
 };
 
 export { renderHomeAccess, renderSetupRoute, renderSignInRoute };

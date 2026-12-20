@@ -48,6 +48,13 @@ interface ForumEnvExtras {
   readonly TURSO_PLATFORM_TOKEN?: string | undefined;
   readonly TURSO_ORG?: string | undefined;
   readonly COMMIT_SHA?: string | undefined;
+  // Recovery email (api/core/mailer.ts): Resend API key (secret, stdin only),
+  // the From line and an optional Reply-To. Unset = email recovery is off.
+  readonly RESEND_API_KEY?: string | undefined;
+  readonly MAIL_FROM?: string | undefined;
+  readonly MAIL_REPLY_TO?: string | undefined;
+  // Test-only hook: tests swap the mail provider's fetch for a fake.
+  readonly MAIL_FETCH?: typeof fetch | undefined;
   // Test-only hook: tests swap the link preview's network fetch for a fake.
   readonly LINK_PREVIEW_FETCH?: typeof fetch | undefined;
 }

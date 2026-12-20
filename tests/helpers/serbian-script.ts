@@ -38,7 +38,7 @@ const CYRILLIC_TO_LATIN = Object.freeze(Object.fromEntries([
 export const LATIN_WORDS = Object.freeze(new Set([
   "Accounts", "Aegis", "Authenticator", "AutoMod", "Claude", "Cursor", "MCP", "Bitwarden", "CSS", "Ctrl", "End", "Enter", "Esc",
   "GIF", "Google", "HTML", "Home", "IP", "JPEG", "JSON", "KB", "Konami", "Mac", "Mastodon",
-  "MiB", "PNG", "Polytoria", "QR", "SHA", "Tab", "Twemoji", "URI", "URL", "ZIP", "glob", "graphviz",
+  "MiB", "PNG", "Polytoria", "QR", "Resend", "SHA", "Tab", "Twemoji", "URI", "URL", "ZIP", "glob", "graphviz",
 ]));
 // Multi-word names and code snippets kept verbatim.
 const LATIN_PHRASES = ["Do Not Track", "Wempo Chat", "Global Privacy Control", "Cloudflare Workers AI", "body { font-family: serif; }", "a–z", "CC-BY 4.0", "twemoji-flags", "twemoji-constituent-flags", "(ISC)", "Comic Neue", "Comic Sans", "tweemoji-brazil-state-flags", "MOREmoji", "```graphviz", "```dot", "Clef-flash", "::tag", "Claude Code", "Gemma 4"];

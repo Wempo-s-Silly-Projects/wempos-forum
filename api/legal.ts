@@ -108,7 +108,7 @@ we may update these terms. when we do, the date at the top changes, and for big 
 
 questions about these terms: ${LEGAL_CONTACT}.`;
 
-export const PRIVACY_MARKDOWN = `this page says what we collect, why, how long we keep it and what you can do about it. short version: we don't collect your email address or real name, show ads or use third-party analytics, and we never store your IP address.
+export const PRIVACY_MARKDOWN = `this page says what we collect, why, how long we keep it and what you can do about it. short version: we don't ask for your real name, show ads or use third-party analytics, and we never store your IP address. an email address is optional, and we only use it to help you get back into your account.
 
 ## 1. who's responsible
 
@@ -124,6 +124,8 @@ the controller (in South Korea and China: the personal information handler) is W
 - if you sign in with Wempo Accounts, the account id that links the two;
 - your sign-up consent record: the country you picked, the country we detected, which boxes you ticked, the notice version and the time.
 
+**a recovery email address, only if you add one** (to reset a forgotten password and to tell you about security changes to your account): you can add it in settings, it's never required, and you tick a separate box to say it's ok. we keep the address, when you confirmed it and which version of that box you agreed to. we only use it to send password reset links, the link that confirms the address, and a short notice when your password is reset or the address is changed or removed. it's never shown on the forum, never used for news or marketing, and never sold or shared, except with the delivery provider in section 5 that sends those emails. links in those emails are stored only as one-way hashes. we also keep a count of emails sent to your account for 2 days, so nobody can flood your inbox.
+
 **your birth month and year, at sign-up only** (to check you're old enough to join): the server checks them once while it handles the sign-up, then throws them away. they aren't stored with your account or anywhere else, and they aren't logged. we never keep your age.
 
 **what you put on the forum** (because that's what a forum is):
@@ -138,7 +140,7 @@ the controller (in South Korea and China: the personal information handler) is W
 - anonymous daily counts: how many times each kind of page was viewed, which sites linked here (host name only), page speed numbers and error counts. none of it says who you are. we keep it 90 days.
 - Cloudflare, our host, keeps its own request logs for security and operations, under its own policy.
 
-we don't collect your email, real name, phone number or precise location, and we don't keep your birthday. we don't sell data, show ads or use third-party analytics.
+we don't collect your real name, phone number or precise location, we don't keep your birthday, and we don't ask for an email address unless you choose to add one for recovery. we don't sell data, show ads or use third-party analytics.
 
 ## 3. legal bases (EU, UK and similar laws)
 
@@ -161,6 +163,7 @@ all of these are needed for the forum to work, so there's no cookie banner. no a
 
 - **Cloudflare, Inc.** (USA) hosts everything: the website, the database (D1), file storage (R2) and the AI models (Workers AI, through AI Gateway with logging turned off). it processes data for us as our processor.
 - **jsDelivr** delivers some of the files the forum needs to run. when your browser downloads those files, jsDelivr can see your IP address and User-Agent.
+- **Plus Five Five, Inc. (Resend)** (USA), a US-based email delivery provider, sends recovery emails for us, only if you added a recovery address. it gets the address and the email itself (which can hold a reset link and your username), processes them for us as our processor, stores them in the United States and keeps its own copy and delivery logs for about 30 days. no tracking pixels.
 - **Wempo Accounts** and **Wempo Chat** are separate services we run. they only get data from the forum if you link them.
 - AI features (translation, moderation helpers) send post text to models on Cloudflare. translations can be cached for up to 6 hours. AI moderation helpers only flag things for a human.
 
@@ -176,13 +179,16 @@ your data is stored and processed by Cloudflare in the United States and in its 
 - **why**: hosting, storage and running the forum's features;
 - **how long**: as long as section 7 says.
 
-for EU and UK users, Cloudflare's data processing terms include the standard contractual clauses.
+if you add a recovery email address, it also goes to Plus Five Five, Inc. (Resend), 2261 Market Street #5039, San Francisco, CA 94114, USA (contact: privacy@resend.com): the address and each recovery email, sent over an encrypted connection only when an email goes out, to deliver it, kept by them for about 30 days. for people in South Korea and China, that's part of the separate box you tick when you add the address.
+
+for EU and UK users, Cloudflare's and Resend's data processing terms include the standard contractual clauses.
 
 ## 7. how long we keep it
 
-- **account and content**: until you delete them. deleting a post takes it off the forum; deleting your account removes your account, posts and replies, reactions, uploads, notifications, reports you filed, moderation records, network hashes, sessions and your consent record.
+- **account and content**: until you delete them. deleting a post takes it off the forum; deleting your account removes your account, posts and replies, reactions, uploads, notifications, reports you filed, moderation records, network hashes, sessions, your consent record and your recovery email address.
 - **deleted posts archive**: when a post is deleted (by you, by an admin, or with your account), a copy of it (text, board, your username and the dates) goes into a private archive. it isn't shown anywhere on the forum; it exists so abuse can't be wiped to dodge moderation. there isn't an automatic deletion time for this archive yet. you can ask us to delete your archived posts by emailing ${LEGAL_CONTACT}. we'll delete them unless we need to keep a copy for an open moderation case or because the law requires it.
 - **sessions**: up to 30 days.
+- **recovery email address**: until you remove it in settings or delete your account. a confirm link works for 24 hours and a password reset link for 30 minutes, and each works only once. the count of emails sent to your account is kept 2 days. Resend keeps its copy of sent emails for about 30 days.
 - **per-network sign-up counts**: one day.
 - **anonymous statistics**: 90 days.
 - **AI translation cache**: up to 6 hours.
@@ -203,11 +209,11 @@ for EU and UK users, Cloudflare's data processing terms include the standard con
 
 Wempo's Forum is for a general audience and isn't made for children. you need to be at least 13 to make an account (14 in South Korea and China). sign-up asks for your birth month and year in a neutral way, uses the answer only for that check and doesn't keep it. if you're under the minimum age, you can't make an account. you can still read public pages as a guest. guests aren't asked for anything that identifies them; the technical data in section 2 is only used to run and protect the site.
 
-we don't run a parental consent process, so we don't knowingly collect personal information from children under 13 (or under 14 in South Korea and China), and we never sell it, use it for ads or share it with anyone except Cloudflare, our host (section 5), which only processes it for us.
+we don't run a parental consent process, so we don't knowingly collect personal information from children under 13 (or under 14 in South Korea and China), and we never sell it, use it for ads or share it with anyone except Cloudflare, our host, and Resend, which only sends recovery emails if a recovery address was added (section 5). both only process it for us.
 
 **if a child has an account anyway** (for parents and guardians):
 
-- **ask us to erase it**: email ${LEGAL_CONTACT} with the username. we don't ask for ID documents, but we'll do a simple check that the request really comes from the child's parent or guardian (for example, asking about details of the account), so nobody can get someone else's account wiped just by knowing a username. then we erase the whole account: the account, posts and replies, uploads, messages, reactions, follows, settings, sessions, network hashes, the consent record, and the private archived copies of their deleted posts that we'd normally keep. we don't keep a note saying why. section 7 says how fast.
+- **ask us to erase it**: email ${LEGAL_CONTACT} with the username. we don't ask for ID documents, but we'll do a simple check that the request really comes from the child's parent or guardian (for example, asking about details of the account), so nobody can get someone else's account wiped just by knowing a username. then we erase the whole account: the account, posts and replies, uploads, messages, reactions, follows, settings, sessions, network hashes, the consent record, any recovery email address, and the private archived copies of their deleted posts that we'd normally keep. we don't keep a note saying why. section 7 says how fast.
 - **see what it holds first**: if you'd like a copy before it's erased, say so. before we show anything, we'll check more carefully that you really are the child's parent or legal guardian, so a stranger can't get a child's information by asking.
 - **no child accounts**: we don't allow accounts for children under the minimum age, so when we confirm one, we close it and delete its data. that also stops any further collection.
 - **existing accounts**: we don't re-check the age of people who joined before the age question existed. if an account is reported and we confirm it belongs to a child under the minimum age, a person on our side closes and erases it as above. nothing does this automatically.

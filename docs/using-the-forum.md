@@ -19,9 +19,11 @@ find them on their own when you give them the forum's address.
 ## getting an account and signing in
 
 your account lives right here on the forum. press **sign in** to sign in, or
-make a new account on the same page. there's no email and no email recovery,
-so keep your password (and your 2FA backup codes, if you turn 2FA on)
-somewhere safe.
+make a new account on the same page. you don't need an email to join. if you
+want a way back in when you forget your password, add a recovery email in
+**settings → security**: after you confirm it, "forgot your password?" on the
+sign-in page can mail you a reset link. a reset still asks for your 2FA code,
+so keep your 2FA backup codes somewhere safe too.
 
 **Accounts v2:** if your account is from before december 2026, you'll see a
 banner asking you to upgrade. open **settings**, find **Accounts v2**, and

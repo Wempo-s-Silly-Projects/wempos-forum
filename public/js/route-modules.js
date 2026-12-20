@@ -105,7 +105,7 @@ export const ACTION_OWNERS = owners({
 
 // data-form name → owning module.
 export const FORM_OWNERS = owners({
-  auth: ["setup", "signin", "signin-totp", "signup"],
+  auth: ["setup", "signin", "signin-totp", "signup", "password-forgot", "password-reset"],
   composer: ["post-create", "reply"],
   post: ["post-edit", "thread-slowmode", "thread-tags"],
   profile: ["profile-editor", "avatar", "password", "profile-status"],

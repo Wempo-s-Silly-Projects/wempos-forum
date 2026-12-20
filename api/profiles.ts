@@ -644,6 +644,12 @@ export function accountDeletionStatements(db: ForumDb, userId: number, { archive
     db.prepare("DELETE FROM known_ips WHERE user_id = ?").bind(userId),
     db.prepare("DELETE FROM bans WHERE user_id = ?").bind(userId),
     db.prepare("DELETE FROM sessions WHERE user_id = ?").bind(userId),
+    // Recovery email (0128): the address, any open links and the send count.
+    // They cascade off the user row too; deleted explicitly so the erase
+    // never depends on foreign keys being on.
+    db.prepare("DELETE FROM email_tokens WHERE user_id = ?").bind(userId),
+    db.prepare("DELETE FROM email_sends WHERE user_id = ?").bind(userId),
+    db.prepare("DELETE FROM account_emails WHERE user_id = ?").bind(userId),
     // Tags (0070) cascade off their creator. They belong to the forum, not to
     // whoever typed them in, so an admin's tags move to another admin (the
     // owner first) before the row goes. With nobody to take them they cascade.

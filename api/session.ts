@@ -36,6 +36,7 @@ import { equalConstantTime, nowSeconds, sha256Hex } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson, securityHeaders } from "./core/http.ts";
 import { hashPassword, isValidPassword, isValidPasswordPepper, isValidSetupSecret, verifyPassword } from "./core/passwords.ts";
 import { assertPasswordPolicy } from "./core/password-policy.ts";
+import { mailConfigured } from "./core/mailer.ts";
 import { assertUsernameRules } from "./core/username-rules.ts";
 import { giveSignupSlotBack, takeSignupSlot } from "./core/signup-ip-cap.ts";
 import { ROLE_ADMIN_DB, ROLE_OWNER_DB } from "./core/roles.ts";
@@ -61,6 +62,7 @@ import { assertOldEnough } from "./core/age-check.ts";
 const ONBOARDING_WINDOW_SECONDS = 9 * 24 * 60 * 60;
 const ONBOARDING_SQL =
   "SELECT u.avatar_mime, u.profile_accent, u.flair, " +
+  "(SELECT COUNT(*) FROM account_emails e WHERE e.user_id = u.id) AS recovery_emails, " +
   "(SELECT COUNT(*) FROM posts mine WHERE mine.author_id = u.id) AS post_count, " +
   "(SELECT p.id FROM posts p WHERE p.parent_id IS NULL AND p.board = 'general' AND p.visibility = 'public' " +
   "AND p.pinned_at IS NOT NULL " +
@@ -78,6 +80,9 @@ async function onboardingFacts(env: Env, user: SessionUser) {
     postCount: Number(row.post_count) || 0,
     profileDefault: !row.avatar_mime && !row.profile_accent && !row.flair,
     startHereId: row.start_here_id === null || row.start_here_id === undefined ? null : Number(row.start_here_id),
+    // The one "add a recovery email?" nudge (newcomer.ts): only sent while
+    // the forum can send mail, true until the member adds an address.
+    ...(mailConfigured(env) ? { needsRecoveryEmail: !(Number(row.recovery_emails) > 0) } : {}),
   };
 }
 

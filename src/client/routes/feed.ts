@@ -39,6 +39,7 @@ import { state } from "../state.ts";
 import { renderHomeAccess } from "./auth.ts";
 import { renderTotpSettings } from "./twofa.ts";
 import { renderAccountSecurity } from "../account-security.ts";
+import { renderRecoveryEmailSettings } from "../recovery-email.ts";
 import { createAccountsV2Panel } from "../accounts-v2.ts";
 import { renderPasskeySettings } from "../passkeys.ts";
 import { renderBlockedSettings } from "./blocks.ts";
@@ -302,6 +303,9 @@ function renderAccountSettings(
     }),
   ], t("feed.updatePassword")));
   account.append(passwordPanel);
+  // Recovery email (2026-12-20, public/js/recovery-email.js): optional,
+  // for password resets and security notices only.
+  renderRecoveryEmailSettings(account);
   // Delete account control (v2.4.1 feature): lives in the signed-in account
   // settings area only (this renderer never runs for guests), confirming
   // through the shared confirm dialog whose copy spells out the blast radius —

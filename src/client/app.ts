@@ -75,6 +75,7 @@ import { ACTIONS as accountSecurityActions } from "./account-security.ts";
 import { showAccountsV2Banner, submitAccountsV2Upgrade } from "./accounts-v2.ts";
 // Batch F: passkeys (settings section + the guest door button).
 import { ACTIONS as passkeyActions, FORM_HANDLERS as passkeyFormHandlers } from "./passkeys.ts";
+import { FORM_HANDLERS as recoveryEmailFormHandlers } from "./recovery-email.ts";
 // v4.0 profile wall: its module owns the render + the post/pin registrations.
 import {
   ACTIONS as wallActions,
@@ -488,6 +489,7 @@ async function submitForm(form: HTMLFormElement) {
   const handlers: Record<string, unknown> = {
     ...wallFormHandlers,
     ...passkeyFormHandlers,
+    ...recoveryEmailFormHandlers,
     "accounts-v2-upgrade": (_form: HTMLFormElement, formText: (name: string) => string) => submitAccountsV2Upgrade(formText, {
       rerender: () => state.renderRoute?.(state.activeRoute),
       setMessage,
