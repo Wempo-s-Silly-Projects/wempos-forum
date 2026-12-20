@@ -45,7 +45,7 @@ Wempo's Forum (wempos-forum.com and its beta and admin hosts) is run by Wempo (G
 ## 2. who can use it
 
 - you must be at least 13 years old to make an account.
-- if you live in South Korea or China and you are under 14, you may only sign up with consent from your parent or legal guardian.
+- if you live in South Korea or China and you are under 14, you need permission from a parent or legal guardian before signing up.
 - if the law where you live sets a higher age for using a service like this, you must meet that age.
 - one person can't keep using the forum to get around a ban.
 
@@ -58,7 +58,8 @@ Wempo's Forum (wempos-forum.com and its beta and admin hosts) is run by Wempo (G
 ## 4. what you post
 
 - you keep ownership of what you post.
-- by posting, you give us a worldwide, non-exclusive, royalty-free licence to store, display, copy and process your posts so the forum can work. that includes showing them to other people, putting them in feeds, search and the forum's agent endpoints (like /mcp and llms.txt), and making automatic translations of them.
+- when you post something, you give us permission to store, display, copy and process it so the forum can work. this permission applies worldwide, is non-exclusive (you can still share your posts anywhere else), and doesn't require us to pay royalties.
+- this includes showing your posts to other members, including them in feeds and search results, making them available through the forum's agent endpoints (like /mcp and llms.txt), and automatically translating them.
 - that licence ends when you delete the post or your account, except for copies other people already quoted, short-lived caches, and the private moderation archive and backups described in the [privacy policy](/privacy).
 - only post things you have the right to post.
 
@@ -70,12 +71,12 @@ follow the [forum rules](/rules) and the law. on top of those, don't:
 - post anything sexual involving minors, or anything illegal;
 - spam, scam, phish or post malware;
 - try to break into accounts, the forum or the servers, or get around the bot check, rate limits or bans;
-- scrape or flood the forum in a way that harms it (the agent endpoints and their limits are the way in for bots).
+- scrape or flood the forum in a way that harms it. bots should use the agent endpoints and follow their limits.
 
 ## 6. moderation
 
 - admins (and the owner) can hide, edit, lock, move or remove content, and warn, silence or ban accounts, when they think the rules were broken.
-- the forum has automatic helpers (word filters, spam checks and AI moderation helpers). they can flag or hold things for a human, but bans and other decisions about you are made by people.
+- the forum has automatic helpers (word filters, spam checks and AI moderation helpers). they can flag content or temporarily hold it for a person to review, but people make decisions about your account, including bans.
 - you can appeal a moderation decision from the place it's shown to you.
 - you can report a post with its report button. to report illegal content, use the report button or email ${LEGAL_CONTACT}.
 
@@ -107,7 +108,7 @@ we may update these terms. when we do, the date at the top changes, and for big 
 
 questions about these terms: ${LEGAL_CONTACT}.`;
 
-export const PRIVACY_MARKDOWN = `this page says what we collect, why, how long we keep it and what you can do about it. short version: no email, no real name, no ads, no trackers, and we never store your IP address.
+export const PRIVACY_MARKDOWN = `this page says what we collect, why, how long we keep it and what you can do about it. short version: we don't collect your email address or real name, show ads or use third-party analytics, and we never store your IP address.
 
 ## 1. who's responsible
 
@@ -118,7 +119,7 @@ the controller (in South Korea and China: the personal information handler) is W
 **your account** (to run your account and keep it secure):
 
 - your username and display name;
-- your password, stored only as a salted, peppered hash we can't reverse;
+- your password, stored as a salted and peppered hash. this means we can't turn the stored version back into your original password;
 - 2FA secrets (stored encrypted), recovery code hashes and passkey public keys, if you set them up;
 - if you sign in with Wempo Accounts, the account id that links the two;
 - your sign-up consent record: the country you picked, the country we detected, which boxes you ticked, the notice version and the time.
@@ -130,7 +131,7 @@ the controller (in South Korea and China: the personal information handler) is W
 
 **technical data** (for security and to keep the forum working):
 
-- your IP address is used while a request is being handled (rate limits, the bot check, and guessing your country for the sign-up consent form). we don't store it. to enforce bans and the new-accounts-per-network limit, we store a one-way keyed hash of your network address. it can't be turned back into the address. the per-network sign-up count is deleted the next day.
+- your IP address is used while a request is being handled (rate limits, the bot check, and estimating your country for the sign-up consent form). we don't store the IP address itself. to enforce bans and the new-accounts-per-network limit, we store a one-way keyed hash of your network address. it can't be turned back into the address. the per-network sign-up count is deleted the next day.
 - your browser's User-Agent ties the bot check's pass to your browser.
 - anonymous daily counts: how many times each kind of page was viewed, which sites linked here (host name only), page speed numbers and error counts. none of it says who you are. we keep it 90 days.
 - Cloudflare, our host, keeps its own request logs for security and operations, under its own policy.
@@ -156,7 +157,7 @@ all of these are needed for the forum to work, so there's no cookie banner. no a
 ## 5. who else handles data
 
 - **Cloudflare, Inc.** (USA) hosts everything: the website, the database (D1), file storage (R2) and the AI models (Workers AI, through AI Gateway with logging turned off). it processes data for us as our processor.
-- **jsDelivr** serves some browser libraries, so your browser asks it for files and it sees your IP address and User-Agent.
+- **jsDelivr** delivers some of the files the forum needs to run. when your browser downloads those files, jsDelivr can see your IP address and User-Agent.
 - **Wempo Accounts** and **Wempo Chat** are separate services we run. they only get data from the forum if you link them.
 - AI features (translation, moderation helpers) send post text to models on Cloudflare. translations can be cached for up to 6 hours. AI moderation helpers only flag things for a human.
 
@@ -177,7 +178,7 @@ for EU and UK users, Cloudflare's data processing terms include the standard con
 ## 7. how long we keep it
 
 - **account and content**: until you delete them. deleting a post takes it off the forum; deleting your account removes your account, posts and replies, reactions, uploads, notifications, reports you filed, moderation records, network hashes, sessions and your consent record.
-- **deleted posts archive**: when a post is deleted (by you, by an admin, or with your account), a copy of it (text, board, your username and the dates) goes into a private archive. it isn't shown anywhere on the forum; it exists so abuse can't be wiped to dodge moderation. it has no automatic expiry yet. you can ask us to erase your archived posts by emailing ${LEGAL_CONTACT}, and we will, unless we need a copy for an open moderation case or because the law requires it.
+- **deleted posts archive**: when a post is deleted (by you, by an admin, or with your account), a copy of it (text, board, your username and the dates) goes into a private archive. it isn't shown anywhere on the forum; it exists so abuse can't be wiped to dodge moderation. there isn't an automatic deletion time for this archive yet. you can ask us to delete your archived posts by emailing ${LEGAL_CONTACT}. we'll delete them unless we need to keep a copy for an open moderation case or because the law requires it.
 - **sessions**: up to 30 days.
 - **per-network sign-up counts**: one day.
 - **anonymous statistics**: 90 days.
@@ -189,7 +190,7 @@ for EU and UK users, Cloudflare's data processing terms include the standard con
 - **see and take your data**: settings has an export that downloads what we hold about your account.
 - **fix it**: edit your profile and posts at any time.
 - **delete it**: delete posts, or your whole account, from settings. for the archived copies, see section 7.
-- **object, restrict or ask anything else**: email ${LEGAL_CONTACT}. we'll answer within 30 days.
+- **object, restrict or ask anything else**: have an objection, want to restrict how your data is used, or have another privacy request? email ${LEGAL_CONTACT}. we'll answer within 30 days.
 - **refuse**: in South Korea and China you can refuse the consent items at sign-up. they're needed to run an account, so without them you can still read the forum as a guest but can't sign up.
 - **complain**: you can complain to your data protection authority (for example the PIPC in South Korea).
 
