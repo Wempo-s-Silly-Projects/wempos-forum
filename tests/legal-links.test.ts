@@ -95,7 +95,9 @@ function footerDoc(settings: Readonly<Record<string, unknown>>) {
 }
 
 test("footer: paints only the links that are set, re-checks them, and repaints cleanly", () => {
-  assert.equal(PUBLIC_SETTING_DEFAULTS.tos_url, "");
+  // The defaults point at the built-in pages (api/legal.ts).
+  assert.equal(PUBLIC_SETTING_DEFAULTS.tos_url, "/terms");
+  assert.equal(PUBLIC_SETTING_DEFAULTS.privacy_policy_url, "/privacy");
   const { doc, line } = footerDoc({ tos_url: "https://example.com/tos", privacy_policy_url: "javascript:alert(1)", faq_url: "/faq" });
   const holder = paintLegalLinks(doc, (key) => "[" + key + "]");
   const links = holder.querySelectorAll("a");
@@ -107,7 +109,9 @@ test("footer: paints only the links that are set, re-checks them, and repaints c
   assert.equal(links[1].getAttribute("rel"), null);
   paintLegalLinks(doc, (key) => key);
   assert.equal(line.querySelectorAll(".legal-links").length, 1);
-  const none = footerDoc({});
+  const defaults = footerDoc({});
+  assert.deepEqual(Array.from(paintLegalLinks(defaults.doc).querySelectorAll("a"), (a: FakeNode) => a.getAttribute("href")), ["/terms", "/privacy"]);
+  const none = footerDoc({ tos_url: "", privacy_policy_url: "" });
   assert.equal(paintLegalLinks(none.doc), null);
   assert.equal(none.line.querySelectorAll(".legal-links").length, 0);
 });

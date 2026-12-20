@@ -14,6 +14,12 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 what's new in 5.1XTENDED! :3
 
+### Added
+
+- **terms of service and privacy policy pages** at /terms and /privacy. the
+  footer and the sign-up boxes link to them now. they're a draft we wrote
+  from how the forum really works (not legal advice yet), english for now.
+
 ### Fixed
 
 - a weird bit of custom profile CSS can't get the server stuck anymore.
