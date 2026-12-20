@@ -31,7 +31,7 @@ import { makeAssets, makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { ORIGIN, call, forgeSession, seedUser } from "./helpers/seed.ts";
 import {
   COPYRIGHT_MARKDOWN, DMCA_AGENT, DMCA_AGENT_REGISTERED, DMCA_NOT_SET, LEGAL_CONTACT, LEGAL_UPDATED, PRIVACY_MARKDOWN,
-  REPEAT_INFRINGER_STRIKES, TERMS_MARKDOWN,
+  NOTICE_RECORD_YEARS, REPEAT_INFRINGER_STRIKES, TERMS_MARKDOWN,
 } from "../api/legal.ts";
 import { settingsForVisitor, GUEST_ROUTES } from "../api/core/login-required.ts";
 import { RETENTION_DAYS as ANALYTICS_RETENTION_DAYS } from "../api/analytics.ts";
@@ -139,6 +139,11 @@ test("copyright page: covers 512(c)(3), (g) and (i), and says plainly the agent 
   }
   assert.ok(COPYRIGHT_MARKDOWN.includes("an account with " + REPEAT_INFRINGER_STRIKES + " strikes is banned"));
   assert.equal(DMCA_AGENT.email, LEGAL_CONTACT);
+  // Strikes count substantiated incidents, and notice records have a stated
+  // retention that the privacy policy repeats.
+  assert.match(COPYRIGHT_MARKDOWN, /per substantiated incident, not per notice/);
+  assert.ok(COPYRIGHT_MARKDOWN.includes("for " + NOTICE_RECORD_YEARS + " years after the case is closed"));
+  assert.ok(PRIVACY_MARKDOWN.includes("**copyright notices and counter-notices**: " + NOTICE_RECORD_YEARS + " years after the case is closed"));
   // The terms and privacy policy point at it.
   assert.ok(TERMS_MARKDOWN.includes("](/copyright)"));
   assert.ok(PRIVACY_MARKDOWN.includes("](/copyright)"));
@@ -147,6 +152,8 @@ test("copyright page: covers 512(c)(3), (g) and (i), and says plainly the agent 
     // the agent (docs/copyright-agent.md): flip DMCA_AGENT_REGISTERED with it.
     for (const field of ["provider", "providerAddress", "mailingAddress", "phone"] as const) assert.equal(DMCA_AGENT[field], DMCA_NOT_SET, field);
     assert.match(COPYRIGHT_MARKDOWN, /isn't registered with the US Copyright Office yet/);
+    // ...and says what that costs, instead of passing it off as a blank.
+    assert.match(COPYRIGHT_MARKDOWN, /"safe harbor" for sites with a designated agent \(17 U\.S\.C\. § 512\(c\)\) doesn't apply to us yet/);
   } else {
     for (const field of ["provider", "providerAddress", "mailingAddress", "phone"] as const) assert.notEqual(DMCA_AGENT[field], DMCA_NOT_SET, field);
     assert.doesNotMatch(COPYRIGHT_MARKDOWN, /not filled in yet/);

@@ -190,6 +190,7 @@ for EU and UK users, Cloudflare's data processing terms include the standard con
 - **anonymous statistics**: 90 days.
 - **AI translation cache**: up to 6 hours.
 - **age check at sign-up**: not kept at all.
+- **copyright notices and counter-notices**: 3 years after the case is closed (see the [copyright page](/copyright)).
 - **children's information**: we don't collect it on purpose (see section 9), so there's no purpose we keep it for, and our only business need is to hold it long enough to find it and erase it. we don't keep it longer than reasonably necessary, and never indefinitely. if we confirm an account belongs to a child under the minimum age, we only keep it long enough to erase it: it's gone from the live forum and the private archive within 30 days, and from backups within 90 days, when those backups expire. if we ever restore a backup, we apply those erasures again before it goes live.
 - **backups**: we sometimes take a database backup. copies are kept privately and deleted when they're no longer needed, so deleted data can stay in an old backup for a while.
 
@@ -244,12 +245,14 @@ export const DMCA_AGENT = Object.freeze({
   phone: DMCA_NOT_SET,
   email: LEGAL_CONTACT,
 });
-// How many removals under valid, uncountered notices close an account.
+// How many substantiated incidents (not notices) close an account.
 export const REPEAT_INFRINGER_STRIKES = 3;
+// How long we keep notices, counter-notices and what we did about them.
+export const NOTICE_RECORD_YEARS = 3;
 
 const AGENT_STATUS = DMCA_AGENT_REGISTERED
   ? "this is the agent we registered with the US Copyright Office."
-  : "**heads up: our agent isn't registered with the US Copyright Office yet**, so some details below say \"" + DMCA_NOT_SET + "\". until that's done, send notices to the email address. we read them and act on them either way.";
+  : "**heads up: our agent isn't registered with the US Copyright Office yet**, so some details below say \"" + DMCA_NOT_SET + "\". that matters: until it's registered, the DMCA's \"safe harbor\" for sites with a designated agent (17 U.S.C. § 512(c)) doesn't apply to us yet. we still read every notice sent to the email address below and act on it the same way.";
 
 export const COPYRIGHT_MARKDOWN = `if you think something on Wempo's Forum uses your work without permission, this page says how to tell us and what happens next. it follows the US Digital Millennium Copyright Act (17 U.S.C. § 512). you don't have to live in the US to use it.
 
@@ -282,39 +285,57 @@ if something's missing, we'll write back and ask for it. sending a notice you kn
 
 ## 3. what we do with a notice
 
+a notice is someone's claim that their copyright is being infringed. it isn't a ruling, and we don't decide who's right in a copyright dispute. what we do:
+
 - we remove or hide the material quickly.
-- we tell the member who posted it what was removed and why, and send them a copy of the notice. we may leave out your phone number and address.
+- we tell the member who posted it what was removed and why, and send them a copy of the notice (see section 6 for what's left out).
 - we keep the notice and a record of what we did.
 
-## 4. sending a counter-notice
+## 4. removed by mistake?
 
-if your post was removed and you think that was a mistake, or the material was misidentified, you can send a counter-notice to the same email address. it has to include (17 U.S.C. § 512(g)(3)):
+if your post was removed and you think we got it wrong (say the notice was about a different post, or it was missing something), you can just email us and say why. we'll take another look. that's informal, though: only a counter-notice (below) starts the legal process for putting material back.
+
+## 5. sending a counter-notice
+
+if your post was removed and you believe that was a mistake, or the material was misidentified, you can send a counter-notice to the same email address. it has to include (17 U.S.C. § 512(g)(3)):
 
 1. your physical or electronic signature;
 2. what was removed and where it was before (the link is enough);
 3. a statement, under penalty of perjury, that you believe in good faith the material was removed or disabled by mistake or because it was misidentified;
 4. your name, address and phone number, and a statement that you consent to the jurisdiction of the US federal district court for the judicial district where your address is (or, if you live outside the US, any judicial district where we can be found), and that you'll accept service of process from the person who sent the notice or their agent.
 
-what happens next: we send a copy of your counter-notice, **including your name, address and phone number**, to whoever sent the notice, because the law requires it. we tell them we'll put the material back in 10 business days. then we restore it no sooner than 10 and no later than 14 business days after we got your counter-notice, unless they tell us first that they've gone to court to stop you.
+what happens next:
+
+- we send a copy of your counter-notice, **including your name, address and phone number**, to whoever sent the notice. the law requires that, so they can take it to court if they want to.
+- we tell them the material comes back in 10 business days.
+- we restore it no sooner than 10 and no later than 14 business days after we got your counter-notice, unless they tell us first that they've gone to court to stop you. that 10 to 14 business days is a waiting period the law sets, not us deciding you're wrong.
 
 only send one if you really believe it was a mistake: false counter-notices can cost you too (17 U.S.C. § 512(f)).
 
-## 5. repeat infringers
+## 6. what gets shared, and how long we keep it
+
+- **the member who posted** gets a copy of the notice with the sender's name and the details about the work, but **without the sender's phone number or address**.
+- **the person who sent the notice** gets the full counter-notice, including the member's name, address and phone number, because the law requires it.
+- a court can order us to hand over information that identifies an account (17 U.S.C. § 512(h)). we don't collect emails or real names, so there's usually little to give.
+- we keep notices, counter-notices and a record of what we did for ${NOTICE_RECORD_YEARS} years after the case is closed, then delete them. we don't publish them or share them with anyone else.
+
+## 7. repeat infringers
 
 we close the accounts of members who repeatedly post other people's work without permission (17 U.S.C. § 512(i)).
 
-- each post or file we remove because of a valid notice counts as one strike, and it's recorded on the account as a warning.
-- a strike doesn't count if the notice is withdrawn or the material comes back after a counter-notice.
-- an account with ${REPEAT_INFRINGER_STRIKES} strikes is banned. admins can act sooner for clear, deliberate cases (like an account that mostly exists to share pirated stuff), and banned members can't just make a new account to carry on.
+- a strike is counted per substantiated incident, not per notice: we removed the material because of a valid notice, and the notice wasn't withdrawn and the material didn't come back after a counter-notice. several notices about the same posting count once.
+- each strike is recorded on the account as a warning that says what was removed and why.
+- an account with ${REPEAT_INFRINGER_STRIKES} strikes is banned, and banned members can't just make a new account to carry on.
+- a clear piracy account can be banned sooner. that means an account that mostly exists to share full copies of other people's movies, shows, music, games, software, books or similar without permission.
 - you can appeal a strike or a ban like any other moderation decision.
 
-## 6. good to know
+## 8. good to know
 
 - we're not lawyers and can't tell you whether something is fair use.
 - the forum's code being free software (AGPL) is about the code. posts belong to the people who wrote them (see the [terms](/terms)).
 - for anything that isn't about copyright, use a post's report button or see the [terms](/terms).
 
-## 7. contact
+## 9. contact
 
 copyright questions: ${LEGAL_CONTACT}.`;
 

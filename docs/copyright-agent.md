@@ -66,10 +66,14 @@ no new tools: this uses what moderation already has.
    there but something else is missing, write back and ask; don't just
    ignore it (§ 512(c)(3)(B)(ii)).
 2. **remove it quickly:** hide the post or reply (or remove the upload).
-3. **record a strike:** give the author a warning that says "copyright
-   notice" and names the post. that warning is the strike count.
+3. **record a strike, per incident:** give the author a warning that says
+   "copyright notice", names the post and says what was removed. several
+   notices about the same posting are one strike. that warning is the
+   strike count.
 4. **tell the author** what was removed and why, and send them a copy of the
-   notice (you can leave out the sender's phone and address).
+   notice **without** the sender's phone and address (the page promises
+   that). if they write back informally ("removed by mistake?"), take
+   another look; only a formal counter-notice starts the restore clock.
 5. **counter-notice:** check it has the four items. send a copy (with the
    author's name, address and phone, which the law requires) to the person
    who sent the notice, saying the post comes back in 10 business days.
@@ -77,8 +81,12 @@ no new tools: this uses what moderation already has.
    in, unless they first tell you they've filed a court action. remove that
    strike once it's restored.
 6. **repeat infringers:** at 3 strikes (`REPEAT_INFRINGER_STRIKES`), ban
-   the account. clear, deliberate piracy accounts can be banned sooner.
-7. **keep the emails** (notice, counter-notice, what you did). the privacy
-   policy says we keep them.
+   the account. a "clear piracy account" (mostly exists to share full copies
+   of other people's movies, music, games, software, books...) can be banned
+   sooner. a withdrawn notice or a successful counter-notice removes the
+   strike.
+7. **keep the emails** (notice, counter-notice, what you did) for 3 years
+   after the case is closed (`NOTICE_RECORD_YEARS`), then delete them. the
+   copyright page and privacy policy both promise that.
 
 never share notice details with ChatGPT or post them publicly.
