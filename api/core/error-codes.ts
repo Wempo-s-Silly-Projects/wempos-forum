@@ -67,6 +67,15 @@ export const ERROR_CODES = Object.freeze({
   // Sign-up age screen (api/core/age-check.ts, 2026-12-20).
   age_required: "tell us the month and year you were born to join.",
   age_blocked: "sorry, you can't make an account on wempo's forum.",
+  // TAKE IT DOWN requests and legal holds (api/take-it-down.ts, 2026-12-20).
+  tid_locations: "tell us where the image is: a link to the post, or enough detail for us to find it.",
+  tid_acting_for: "tell us whether the image shows you or someone you have permission to act for.",
+  tid_good_faith: "tick the statement box to send the request.",
+  tid_signature: "type your full name as your signature.",
+  tid_contact: "tell us how we can reach you about this request.",
+  tid_too_long: "one of the boxes is too long. shorten it and try again.",
+  legal_hold: "this can't be deleted right now. email the owner if you need help with it.",
+  image_blocked: "this image can't be posted here.",
   // Member approval (E3, api/core/auth.ts createSession).
   account_pending_approval: "your account is waiting for an admin to approve it. check back soon!",
   account_not_approved: "an admin didn't approve this account.",
@@ -139,7 +148,14 @@ export function errorCodeFor(message: unknown): string | null {
 // Coded HttpErrors answer { error, code } with their own status and headers;
 // payload replies (the ban screen), uncoded messages and crashes go through
 // the vendor classifier unchanged.
+// The legal-hold triggers (migration 0129) abort a delete with this text in
+// the database error. It isn't the caller's fault, so it's a plain 409.
+export const LEGAL_HOLD_SIGNAL = "legal_hold_active";
+const isLegalHoldAbort = (error: unknown): boolean =>
+  !(error instanceof HttpError) && error instanceof Error && String(error.message).includes(LEGAL_HOLD_SIGNAL);
+
 export function codedErrorReply(error: unknown, consoleLabel?: string): Response {
+  if (isLegalHoldAbort(error)) return json({ error: ERROR_CODES.legal_hold, code: "legal_hold" }, 409);
   if (error instanceof HttpError && !error.payload) {
     const code = errorCodeFor(error.message);
     if (code) return json({ error: error.message, code }, error.status, error.headers);

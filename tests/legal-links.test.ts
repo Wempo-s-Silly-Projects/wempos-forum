@@ -94,14 +94,14 @@ function footerDoc(settings: Readonly<Record<string, unknown>>) {
   return { doc: makeFakeDocument({ querySelector: (s: string) => root.querySelector(s) }), line };
 }
 
-test("footer: paints only the links that are set (plus copyright, always), re-checks them, and repaints cleanly", () => {
+test("footer: paints only the links that are set (plus copyright and take it down, always), re-checks them, and repaints cleanly", () => {
   // The defaults point at the built-in pages (api/legal.ts).
   assert.equal(PUBLIC_SETTING_DEFAULTS.tos_url, "/terms");
   assert.equal(PUBLIC_SETTING_DEFAULTS.privacy_policy_url, "/privacy");
   const { doc, line } = footerDoc({ tos_url: "https://example.com/tos", privacy_policy_url: "javascript:alert(1)", faq_url: "/faq" });
   const holder = paintLegalLinks(doc, (key) => "[" + key + "]");
   const links = holder.querySelectorAll("a");
-  assert.equal(links.length, 3, "a bad stored value is never painted");
+  assert.equal(links.length, 4, "a bad stored value is never painted");
   assert.equal(links[0].getAttribute("href"), "https://example.com/tos");
   assert.equal(links[0].getAttribute("rel"), "noopener noreferrer");
   assert.equal(links[0].textContent, "[shell.terms]");
@@ -109,13 +109,16 @@ test("footer: paints only the links that are set (plus copyright, always), re-ch
   assert.equal(links[1].getAttribute("rel"), null);
   assert.equal(links[2].getAttribute("href"), "/copyright");
   assert.equal(links[2].textContent, "[shell.copyright]");
+  assert.equal(links[3].getAttribute("href"), "/take-it-down");
+  assert.equal(links[3].textContent, "[shell.takeItDown]");
   paintLegalLinks(doc, (key) => key);
   assert.equal(line.querySelectorAll(".legal-links").length, 1);
   const defaults = footerDoc({});
-  assert.deepEqual(Array.from(paintLegalLinks(defaults.doc).querySelectorAll("a"), (a: FakeNode) => a.getAttribute("href")), ["/terms", "/privacy", "/copyright"]);
+  assert.deepEqual(Array.from(paintLegalLinks(defaults.doc).querySelectorAll("a"), (a: FakeNode) => a.getAttribute("href")), ["/terms", "/privacy", "/copyright", "/take-it-down"]);
   const none = footerDoc({ tos_url: "", privacy_policy_url: "" });
   // The copyright page stays linked even with every setting off: the law wants
-  // the copyright agent reachable (17 U.S.C. § 512(c)(2)).
-  assert.deepEqual(Array.from(paintLegalLinks(none.doc).querySelectorAll("a"), (a: FakeNode) => a.getAttribute("href")), ["/copyright"]);
+  // the copyright agent reachable (17 U.S.C. § 512(c)(2)), and the take it
+  // down page needs a clear and conspicuous link (47 U.S.C. § 223a(a)(2)).
+  assert.deepEqual(Array.from(paintLegalLinks(none.doc).querySelectorAll("a"), (a: FakeNode) => a.getAttribute("href")), ["/copyright", "/take-it-down"]);
   assert.equal(none.line.querySelectorAll(".legal-links").length, 1);
 });

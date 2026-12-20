@@ -161,6 +161,7 @@ const versionProbe = createVersionProbe({ api })                                
                                                       
                                                 
                                                 
+                                                     
                                                 
                                                 
                                                  
@@ -428,7 +429,7 @@ async function renderRoute(route          )                {
   // the render function its ROUTE_OWNERS entry names is called.
   const {
     renderSetupRoute, renderSignInRoute, renderHomeRoute, renderSettingsRoute, renderMineRoute, renderLeaderboardRoute,
-    renderRulesRoute, renderLegalRoute, renderAboutRoute, renderUsersRoute, renderFilterRoute, renderTopRoute, renderPublishedPageRoute, renderMcpSetupRoute, renderTagsRoute, renderTagRoute, renderCategoryRoute, renderPostRoute,
+    renderRulesRoute, renderLegalRoute, renderTakeItDownRoute, renderAboutRoute, renderUsersRoute, renderFilterRoute, renderTopRoute, renderPublishedPageRoute, renderMcpSetupRoute, renderTagsRoute, renderTagRoute, renderCategoryRoute, renderPostRoute,
     renderProfileRoute, renderAdminRoute, renderNotificationsRoute, renderBookmarksRoute,
     renderFullSearchRoute,
   } = (view ?? {})              ;
@@ -444,6 +445,7 @@ async function renderRoute(route          )                {
     terms: () => renderLegalRoute("terms", version),
     privacy: () => renderLegalRoute("privacy", version),
     copyright: () => renderLegalRoute("copyright", version),
+    "take-it-down": () => renderTakeItDownRoute(version),
     about: () => renderAboutRoute(context, version),
     users: () => renderUsersRoute(route, context, version),
     filter: () => renderFilterRoute(route, context, version),

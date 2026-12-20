@@ -35,6 +35,7 @@ import { attachStrengthMeter } from "../password-strength.js";
 import { siteSetting } from "../site-settings.js";
 import { readSignupConsentForm, signupConsentSection } from "../signup-consent.js";
 import { birthDateField, readBirthDateForm, signupHoldActive, startSignupHold } from "../age-check.js";
+import { parentalControlsNote } from "../safety-notices.js";
 
                                           
 
@@ -224,7 +225,7 @@ function signUpPanel()              {
   // Neutral age screen (age-check.js), then the consent boxes, split by
   // visitor country (signup-consent.js).
   const signUpForm = panel.querySelector('form[data-form="signup"]');
-  signUpForm?.querySelector('button[type="submit"]')?.before(birthDateField(document), signupConsentSection(document));
+  signUpForm?.querySelector('button[type="submit"]')?.before(birthDateField(document), signupConsentSection(document), parentalControlsNote(document));
   const passwordInput = panel.querySelector                  ("#signup-password");
   if (passwordInput) attachStrengthMeter(document, passwordInput);
   return panel;

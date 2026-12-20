@@ -53,6 +53,9 @@ const GUEST_API_PATHS = new Set([
   "/api/branding",
   "/api/vitals",
   "/api/client-errors",
+  // TAKE IT DOWN requests (api/take-it-down.ts): the law wants anyone to be
+  // able to ask, account or not.
+  "/api/take-it-down",
 ]);
 const GUEST_API_PREFIXES = ["/api/auth/", "/api/relay/", "/api/chat-link/", "/api/automod/", "/api/key/", "/api/legal/"];
 

@@ -32,6 +32,7 @@
 // change, bump CONSENT_NOTICE_VERSION in api/core/signup-consent.ts too.
 import { HttpError, json } from "./core/http.ts";
 import { ERROR_CODES } from "./core/error-codes.ts";
+import { takeItDownMarkdown } from "./core/take-it-down-notice.ts";
 
 export const LEGAL_UPDATED = "2026-12-20";
 export const LEGAL_CONTACT = "itswempo@wempos-forum.com";
@@ -48,6 +49,7 @@ Wempo's Forum (wempos-forum.com and its beta and admin hosts) is run by Wempo (G
 - sign-up asks for the month and year you were born to check this. please answer honestly: if we find out an account belongs to someone under the minimum age, we erase it.
 - if the law where you live sets a higher age for using a service like this, you must meet that age.
 - one person can't keep using the forum to get around a ban.
+- parental control tools (filters and controls built into phones, computers, routers and apps) are available from many companies and can help limit what a child sees online. the US FTC lists some on its [parental controls page](https://consumer.ftc.gov/articles/how-use-parental-controls-keep-your-kid-safer-online).
 
 ## 3. your account
 
@@ -69,6 +71,7 @@ follow the [forum rules](/rules) and the law. on top of those, don't:
 
 - harass, threaten or dox anyone;
 - post anything sexual involving minors, or anything illegal;
+- post intimate pictures or videos of anyone without their consent;
 - spam, scam, phish or post malware;
 - try to break into accounts, the forum or the servers, or get around the bot check, rate limits or bans;
 - scrape or flood the forum in a way that harms it. bots should use the agent endpoints and follow their limits.
@@ -80,6 +83,7 @@ follow the [forum rules](/rules) and the law. on top of those, don't:
 - you can appeal a moderation decision from the place it's shown to you.
 - accounts that keep posting other people's work without permission get closed. see the repeat-infringer policy on the [copyright page](/copyright).
 - you can report a post with its report button. to report illegal content, use the report button or email ${LEGAL_CONTACT}.
+- intimate images shared without consent: anyone can ask us to remove them on the [take it down page](/take-it-down), account or not. we remove them within 48 hours of a valid request.
 
 ## 7. AI features
 
@@ -135,6 +139,8 @@ the controller (in South Korea and China: the personal information handler) is W
 - reports you file, appeals, and moderation records about your account (warnings, bans, cases).
 
 **copyright notices and counter-notices** (to handle them, and because the law asks us to): if you email us one, we keep it with a record of what we did about it. a counter-notice, including the name, address and phone number in it, is passed on to whoever sent the original notice, because US copyright law (17 U.S.C. § 512(g)) requires that. see the [copyright page](/copyright).
+
+**take it down requests** (to remove intimate images shared without consent, because US law asks us to): where the image is, whether it shows you or someone you act for, your good-faith statement and any details you add (which can include other things that identify you or the person in the image), your typed signature and how to reach you. you don't need an account. we don't share your request with whoever posted the image. see the [take it down page](/take-it-down).
 
 **technical data** (for security and to keep the forum working):
 
@@ -196,6 +202,8 @@ for EU and UK users, Cloudflare's and Resend's data processing terms include the
 - **anonymous statistics**: 90 days.
 - **AI translation cache**: up to 6 hours.
 - **age check at sign-up**: not kept at all.
+- **take it down requests**: your signature, contact details and any details you added are deleted one year after we decide on the request. while a request is still open we keep them, so we can reach you. the rest of the request (where the image was, what we did and when) stays as our record.
+- **legal holds**: if the law makes us keep something (for example material we report to NCMEC, which US law says to keep for a year after the report, or a legally valid preservation requirement), we keep that part, hidden from the forum, until the duty ends, even if you or we try to delete it. then it goes like everything else.
 - **copyright notices and counter-notices**: 3 years after the case is closed (see the [copyright page](/copyright)).
 - **children's information**: we don't collect it on purpose (see section 9), so there's no purpose we keep it for, and our only business need is to hold it long enough to find it and erase it. we don't keep it longer than reasonably necessary, and never indefinitely. if we confirm an account belongs to a child under the minimum age, we only keep it long enough to erase it: it's gone from the live forum and the private archive within 30 days, and from backups within 90 days, when those backups expire. if we ever restore a backup, we apply those erasures again before it goes live.
 - **backups**: we sometimes take a database backup. copies are kept privately and deleted when they're no longer needed, so deleted data can stay in an old backup for a while.
@@ -345,7 +353,7 @@ we close the accounts of members who repeatedly post other people's work without
 
 copyright questions: ${LEGAL_CONTACT}.`;
 
-export const LEGAL_DOCUMENTS = Object.freeze({ terms: TERMS_MARKDOWN, privacy: PRIVACY_MARKDOWN, copyright: COPYRIGHT_MARKDOWN });
+export const LEGAL_DOCUMENTS = Object.freeze({ terms: TERMS_MARKDOWN, privacy: PRIVACY_MARKDOWN, copyright: COPYRIGHT_MARKDOWN, "take-it-down": takeItDownMarkdown(LEGAL_CONTACT) });
 export type LegalDocumentId = keyof typeof LEGAL_DOCUMENTS;
 
 const LEGAL_PREFIX = "/api/legal/";

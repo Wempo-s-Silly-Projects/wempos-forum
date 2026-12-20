@@ -41,7 +41,9 @@ export const ITEMIZED_CONSENT_ITEMS: readonly string[] = Object.freeze(["terms",
 // 2026-12-20: the linked terms now set a flat 14+ minimum in KR/CN (age screen).
 // 2026-12-20b: the linked privacy policy adds the optional recovery email and
 // Resend as a second overseas recipient.
-export const CONSENT_NOTICE_VERSION = "2026-12-20b";
+// 2026-12-20c: the linked terms and privacy policy add TAKE IT DOWN requests,
+// legal holds and the parental-controls note.
+export const CONSENT_NOTICE_VERSION = "2026-12-20c";
 export const CONSENT_REQUIRED_MESSAGE = "you need to tick everything marked required to join.";
 
 const COUNTRY_PATTERN = /^[A-Z]{2}$/;

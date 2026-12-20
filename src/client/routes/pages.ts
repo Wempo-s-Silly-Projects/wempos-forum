@@ -41,6 +41,7 @@ import { cleanFilterQuery, createFilterPage, filterApiPath, filterPagePath } fro
 import { cleanTopPeriod, createTopPage, topApiPath } from "../top-lists.ts";
 import { createPublishedPage, publishedPageApiPath, readPublishedPage } from "../published-pages.ts";
 import type { AboutData } from "../about.ts";
+import { createTakeItDownForm, createTakeItDownOwnerPanel, prefilledLocation, takeItDownBody, takeItDownReceipt } from "../safety-notices.ts";
 
 type FieldText = (name: string) => string;
 type DirectoryReply = Parameters<typeof createUserDirectory>[1];
@@ -80,8 +81,8 @@ async function renderRulesRoute(context: unknown, version: number): Promise<void
 // Terms of service, privacy policy and copyright page: built-in markdown from api/legal.ts,
 // rendered through the same safe subset as the rules page. The body is
 // English-only for now; the draft note (translated) says so.
-type LegalId = "terms" | "privacy" | "copyright";
-const LEGAL_TITLE_KEYS: Readonly<Record<LegalId, string>> = Object.freeze({ terms: "pages.termsTitle", privacy: "pages.privacyTitle", copyright: "pages.copyrightTitle" });
+type LegalId = "terms" | "privacy" | "copyright" | "take-it-down";
+const LEGAL_TITLE_KEYS: Readonly<Record<LegalId, string>> = Object.freeze({ terms: "pages.termsTitle", privacy: "pages.privacyTitle", copyright: "pages.copyrightTitle", "take-it-down": "takeItDown.title" });
 
 async function renderLegalRoute(id: LegalId, version: number): Promise<void> {
   const data = await api<{ body?: string | null; updated?: string | null }>("/api/legal/" + id);
@@ -96,6 +97,23 @@ async function renderLegalRoute(id: LegalId, version: number): Promise<void> {
     }
   }
   renderBodyBlocks({ body: data.body || "" }, document, main);
+}
+
+// TAKE IT DOWN (47 USC 223a): the notice (legal document "take-it-down"),
+// the request form for anyone (guests too), and the owner's panel under it.
+async function renderTakeItDownRoute(version: number): Promise<void> {
+  await renderLegalRoute("take-it-down", version);
+  if (version !== state.renderVersion) return;
+  const main = mainContent();
+  main.append(createTakeItDownForm(document, prefilledLocation(location.search, location.origin)));
+  if (state.currentUser?.role === "owner") main.append(createTakeItDownOwnerPanel(document));
+}
+
+async function submitTakeItDown(form: HTMLFormElement, values: { get(name: string): unknown } | undefined): Promise<void> {
+  if (!values) return;
+  const reply = await api("/api/take-it-down", { method: "POST", body: takeItDownBody(values) });
+  form.replaceWith(takeItDownReceipt(document, reply));
+  setMessage(t("takeItDown.sentShort"));
 }
 
 // About page (Discourse-parity D12): only reachable while the about module
@@ -229,6 +247,7 @@ async function submitSiteSearch(text: FieldText): Promise<void> {
   state.router?.navigate(siteModuleOn("search") ? fullSearchPagePath(query) : searchPagePath(query));
 }
 export const FORM_HANDLERS = {
+  "take-it-down": (form: HTMLFormElement, _text: FieldText, values?: { get(name: string): unknown }) => submitTakeItDown(form, values),
   "list-filter": (form: HTMLFormElement, text: FieldText) => state.router?.navigate(filterPagePath({ q: cleanFilterQuery(text("q")), page: 0 })),
   "site-search": (form: HTMLFormElement, text: FieldText) => submitSiteSearch(text),
   "user-directory-search": (form: HTMLFormElement, text: FieldText) => state.router?.navigate(directoryPagePath({
@@ -247,4 +266,4 @@ export const ACTIONS = {
     "load-more-tag": (button: HTMLElement) => loadMoreTag(button),
 };
 
-export { renderRulesRoute, renderLegalRoute, renderAboutRoute, renderUsersRoute, renderFilterRoute, renderTopRoute, renderPublishedPageRoute, renderMcpSetupRoute, renderLeaderboardRoute, renderTagsRoute, renderTagRoute };
+export { renderRulesRoute, renderLegalRoute, renderTakeItDownRoute, renderAboutRoute, renderUsersRoute, renderFilterRoute, renderTopRoute, renderPublishedPageRoute, renderMcpSetupRoute, renderLeaderboardRoute, renderTagsRoute, renderTagRoute };

@@ -84,6 +84,7 @@ export function safeLegalUrl(raw: unknown): string {
 }
 
 export const COPYRIGHT_PATH = "/copyright";
+export const TAKE_IT_DOWN_PATH = "/take-it-down";
 
 export const LEGAL_LINKS = Object.freeze([
   Object.freeze({ key: "tos_url", labelKey: "shell.terms" }),
@@ -92,7 +93,7 @@ export const LEGAL_LINKS = Object.freeze([
 ]);
 
 // paintLegalLinks(doc, label) adds " · terms · privacy · faq" (only the ones
-// set) plus " · copyright" (always) to the footer line; label(key) translates. Safe to call again.
+// set) plus " · copyright · report an intimate image" (always) to the footer line; label(key) translates. Safe to call again.
 export function paintLegalLinks(doc: Document = globalThis.document, label: (key: string) => string = (key) => key): HTMLSpanElement | null {
   const line = doc?.querySelector?.(".site-footer")?.querySelector?.("p");
   if (!line) return null;
@@ -117,6 +118,13 @@ export function paintLegalLinks(doc: Document = globalThis.document, label: (key
   copyright.setAttribute("href", COPYRIGHT_PATH);
   copyright.textContent = label("shell.copyright");
   holder.append(copyright);
+  // TAKE IT DOWN (47 USC 223a(a)(2)): a clear and conspicuous link to the
+  // intimate-image removal process, on every page, never an owner setting.
+  holder.append(doc.createTextNode(" · "));
+  const takeItDown = doc.createElement("a");
+  takeItDown.setAttribute("href", TAKE_IT_DOWN_PATH);
+  takeItDown.textContent = label("shell.takeItDown");
+  holder.append(takeItDown);
   line.append(holder);
   return holder;
 }
@@ -149,7 +157,7 @@ export function siteSetting<K extends PublicSettingKey>(key: K, doc: Document | 
 // stay open: someone signing up must be able to read what they agree to, and
 // a copyright owner must be able to find our agent (17 U.S.C. § 512(c)(2)). The worker does the same for a full
 // page load, so this only covers in-app navigation.
-export const GUEST_ROUTES = Object.freeze(["signin", "setup", "join", "terms", "privacy", "copyright"]);
+export const GUEST_ROUTES = Object.freeze(["signin", "setup", "join", "terms", "privacy", "copyright", "take-it-down"]);
 
 export function guestMustSignIn(routeName: string, session: { user?: unknown } | null | undefined, doc: Document | undefined = globalThis.document): boolean {
   return siteSetting("login_required", doc) === true && !session?.user && !GUEST_ROUTES.includes(routeName);
