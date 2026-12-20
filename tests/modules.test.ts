@@ -146,6 +146,8 @@ test("production wrangler.toml vars resolve exactly today's behaviour", () => {
   expected.wemposclaude = false;
   expected.wempogpt = false;
   expected["clef-sorter"] = false;
+  // Chat moved out to Wempo Chat (2026-12-19): off unless LEGACY_FORUM_CHAT=on.
+  expected.chat = false;
   // Translation needs the AI binding (a binding, not a var): off here.
   expected.translate = false;
   for (const id of ["discourse-details", "footnote", "discourse-local-dates", "checklist", "discourse-graphviz", "discourse-templates", "topic-templates", "topic-timers", "discourse-reactions", "user-card", "hashtags", "discourse-solved", "user-summary", "user-directory", "wiki-posts", "bookmark-reminders", "discourse-post-voting", "page-publishing", "must-approve-users", "newuser-limits", "approve-post-count", "server-drafts", "discourse-assign", "site-texts", "watched-words", "user-fields", "discourse-policy", "category-notification-levels", "custom-sidebar-sections", "discourse-gamification", "discourse-rewind", "list-filter", "top-lists", "shared-drafts", "user-api-keys", "discourse-narrative-bot", "user-silence", "bulk-actions", "move-posts", "whispers", "hide-post-sensitivity", "banner", "welcome", "unlist", "pin-options", "featured-link", "suggested-topics", "fast-edit", "about", "permalinks", "screened-urls", "dsa-reporting", "post-notices", "composer-messages", "top-menu", "discourse-cakeday"]) expected[id] = false;
@@ -155,7 +157,7 @@ test("production wrangler.toml vars resolve exactly today's behaviour", () => {
 
 test("a fresh self-hosted copy (no vars): opt-in modules stay off, the rest on", () => {
   assert.deepEqual(enabled({}), {
-    "automod": false, "analytics": false, "web-vitals": true, "captcha": true, "chat": true,
+    "automod": false, "analytics": false, "web-vitals": true, "captcha": true, "chat": false,
     "polls": true, "wall": true, "fun": true, "saturday-fools": false, "link-previews": true, "embeds": true,
     "search": false, "wemposclaude": false, "wempogpt": false, "clef-sorter": false, "translate": false,
     "discourse-details": false, "footnote": false, "discourse-local-dates": false, "checklist": false, "discourse-graphviz": false, "discourse-templates": false, "topic-templates": false, "topic-timers": false, "discourse-reactions": false, "user-card": false, "hashtags": false, "discourse-solved": false, "user-summary": false, "user-directory": false, "wiki-posts": false, "bookmark-reminders": false, "discourse-post-voting": false, "page-publishing": false, "must-approve-users": false, "newuser-limits": false, "approve-post-count": false, "server-drafts": false, "discourse-assign": false, "site-texts": false, "watched-words": false, "user-fields": false, "discourse-policy": false, "category-notification-levels": false, "custom-sidebar-sections": false, "discourse-gamification": false, "discourse-rewind": false, "list-filter": false, "top-lists": false, "shared-drafts": false, "user-api-keys": false, "discourse-narrative-bot": false, "user-silence": false, "bulk-actions": false, "move-posts": false, "whispers": false, "hide-post-sensitivity": false, "banner": false, "welcome": false, "unlist": false, "pin-options": false, "featured-link": false, "suggested-topics": false, "fast-edit": false, "about": false, "permalinks": false, "screened-urls": false, "dsa-reporting": false, "post-notices": false, "composer-messages": false, "top-menu": false, "discourse-cakeday": false,
@@ -171,12 +173,14 @@ test("a fresh self-hosted copy (no vars): opt-in modules stay off, the rest on",
   assert.equal(states({ AI: { run() {} } }, { "clef-sorter": true, wempogpt: true }).get("clef-sorter")?.enabled, true);
   assert.equal(states({ SEARCH_DB: {} }, { search: true }).get("search")?.enabled, true);
   assert.equal(reasons.get("automod")?.reason, "env");
-  assert.equal(reasons.get("chat")?.reason, "default");
+  assert.equal(reasons.get("chat")?.reason, "env");
 });
 
 test("resolution: a D1 row overrides the default both ways", () => {
-  assert.equal(enabled({}, { chat: false }).chat, false);
-  assert.equal(states({}, { chat: false }).get("chat")?.reason, "stored");
+  const legacy = { LEGACY_FORUM_CHAT: "on" };
+  assert.equal(enabled(legacy, { chat: false }).chat, false);
+  assert.equal(states(legacy, { chat: false }).get("chat")?.reason, "stored");
+  assert.equal(enabled(legacy, { chat: true }).chat, true);
   assert.equal(enabled({ ANALYTICS_ENABLED: "true" }, { analytics: true }).analytics, true);
 });
 
@@ -190,6 +194,13 @@ test("resolution: env hard-off wins over a D1 row that says on", () => {
   assert.equal(enabled({ SATURDAY_FOOLS: "off" }, { "saturday-fools": true })["saturday-fools"], false);
   // MODULE_<ID>=on never forces a module on over a stored off.
   assert.equal(enabled({ MODULE_CHAT: "on" }, { chat: false }).chat, false);
+});
+
+test("chat lives on Wempo Chat now: a stored on can't bring the forum's chat back", () => {
+  assert.equal(enabled({}, { chat: true }).chat, false);
+  assert.equal(states({}, { chat: true }).get("chat")?.reason, "env");
+  assert.equal(enabled({ LEGACY_FORUM_CHAT: "yes" }, { chat: true }).chat, false);
+  assert.equal(enabled({ LEGACY_FORUM_CHAT: "on" }).chat, true);
 });
 
 test("resolution: missing setup keeps AutoMod off even with the env and a row on", () => {

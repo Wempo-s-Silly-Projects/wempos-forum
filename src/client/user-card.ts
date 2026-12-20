@@ -27,7 +27,6 @@
 // Escape, the close button or a click outside closes it, and focus goes back
 // to the name or avatar. textContent only; no animation.
 import { api, fieldOf } from "./api.ts";
-import { loadChatWidget } from "./chat-widget-loader.ts";
 import { currentLocale, t, tn } from "./i18n.ts";
 import { formatJoinedDate } from "./profile-extras.ts";
 import { avatarSource, crownOwnerAvatar } from "./profile-identity.ts";
@@ -178,6 +177,9 @@ async function openChatWith(card: UserCard): Promise<void> {
   const thread = await api("/api/dm/threads", { method: "POST", body: { userId: card.id } });
   const threadId = fieldOf(thread, "id");
   if (threadId == null) throw new Error(t("profile.chatFailed"));
+  // Legacy forum chat only (LEGACY_FORUM_CHAT=on): loaded on click, so the
+  // widget loader stays off the first page load now that chat is on Wempo Chat.
+  const { loadChatWidget } = await import("./chat-widget-loader.ts");
   const openChatThread = fieldOf(await loadChatWidget(), "openChatThread");
   if (!isOpenChatThread(openChatThread)) throw new Error(t("profile.chatFailed"));
   await openChatThread(threadId);

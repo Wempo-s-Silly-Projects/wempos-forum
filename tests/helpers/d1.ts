@@ -272,6 +272,9 @@ export function makeEnv(overrides: Readonly<Record<string, unknown>> = {}): Test
     AGENT_TOKENS: "",
     VERSION: "9.9.9-test",
     COMMIT_SHA: "abc1234",
+    // The forum's own chat is off since Wempo Chat (2026-12-19); the old chat
+    // suites still run against it until that code is deleted.
+    LEGACY_FORUM_CHAT: "on",
     ASSETS: makeAssets(),
     ...overrides,
     ...(schema ? { __sqlite: schema.sqlite, __skipped: schema.skipped } : {}),

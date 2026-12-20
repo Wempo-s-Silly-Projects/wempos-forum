@@ -122,9 +122,16 @@ export const MODULES: readonly ModuleEntry[] = Object.freeze([
     default: MODULE_ON, envKill: "CAPTCHA", readOnly: true,
     envAllows: (env) => captchaMode(env) !== CAPTCHA_MODES.OFF,
   }),
+  // Chat moved out to Wempo Chat (chat.wempos-forum.com) on 2026-12-19, owner's
+  // ask. The forum's own chatroom and DMs stay off, and the owner's switch
+  // can't bring them back; LEGACY_FORUM_CHAT=on is the emergency undo (and
+  // keeps the old chat tests running until that code is deleted). Stored
+  // chat and DM rows are kept and still exported.
   entry({
     id: "chat", category: "chat", labelKey: "chat.title", descriptionKey: "modules.desc.chat",
-    default: MODULE_ON, client: true, paths: Object.freeze(["/api/chat", "/api/chat/", "/api/dm/"]),
+    default: MODULE_ON, client: true,
+    envAllows: (env) => String(Reflect.get(env, "LEGACY_FORUM_CHAT") ?? "") === MODULE_ON,
+    paths: Object.freeze(["/api/chat", "/api/chat/", "/api/dm/", "/api/dm-messages/"]),
   }),
   entry({
     id: "polls", category: "posting", labelKey: "boards.pollsLabel", descriptionKey: "modules.desc.polls",

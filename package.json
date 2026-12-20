@@ -48,6 +48,7 @@
     "i18n:remove": "node scripts/i18n-key.ts remove",
     "vendor:fetch": "node scripts/vendor-fetch.ts",
     "vendor:importmap": "node scripts/vendor-importmap.ts",
+    "icons": "node scripts/iconify-icons.ts",
     "modulepreload": "node scripts/modulepreloads.ts",
     "twemoji:build": "node scripts/emoji/build.ts",
     "forumfont:build": "node scripts/forum-font/build.ts",
@@ -56,6 +57,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@iconify-json/lucide": "1.2.165",
     "@types/node": "26.6.11",
     "@types/pg": "^8.23.1",
     "core-js-compat": "3.51.0",

@@ -10,6 +10,19 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 ## [Unreleased]
 
+## [5.0XTENDED] update - 2026-12-20
+
+### Changed
+
+- **chat moved to Wempo Chat** (chat.wempos-forum.com). the forum's own
+  chatroom and DMs are switched off, and the Chat button on profiles now
+  opens Wempo Chat. old chat and DM messages are kept and still come with
+  your data export.
+- the admin panel's chat page is now **Wempo Chat**: admins and the owner
+  read and close chat reports, remove lobby messages and switch chat
+  accounts off or on, right from admin.wempos-forum.com.
+- new button icons come straight from Iconify (Lucide).
+
 ## [5.0XTENDED] - 2026-12-18
 
 production now runs the 6.0 Alpha 3 code from `main` under the name
