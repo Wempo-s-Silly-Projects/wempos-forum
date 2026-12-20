@@ -1394,7 +1394,7 @@
   "readingComfort.lineSpacingSpacious": "很宽松",
   "readingComfort.lineSpacingHelp": "加大帖子、聊天消息和输入框中的行间距。",
   "readingComfort.font": "字体",
-  "readingComfort.fontDefault": "默认 (Comic Neue)",
+  "readingComfort.fontDefault": "默认 (Comic Sans)",
   "readingComfort.fontStandard": "标准",
   "readingComfort.fontHelp": "“标准”使用你设备自带的字体，不会下载额外字体。",
   "readingComfort.underlineLinks": "始终给链接加下划线",

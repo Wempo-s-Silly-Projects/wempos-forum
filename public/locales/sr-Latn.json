@@ -1394,7 +1394,7 @@
   "readingComfort.lineSpacingSpacious": "Prostran",
   "readingComfort.lineSpacingHelp": "Dodaje više prostora između redova u objavama, porukama u ćaskanju i poljima u koja pišete.",
   "readingComfort.font": "Font",
-  "readingComfort.fontDefault": "Podrazumevano (Comic Neue)",
+  "readingComfort.fontDefault": "Podrazumevano (Comic Sans)",
   "readingComfort.fontStandard": "Standardni",
   "readingComfort.fontHelp": "Standardni koristi font tvog uređaja i ne preuzima dodatne fontove.",
   "readingComfort.underlineLinks": "Uvek podvuci veze",

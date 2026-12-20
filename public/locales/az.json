@@ -1394,7 +1394,7 @@
   "readingComfort.lineSpacingSpacious": "Geniş",
   "readingComfort.lineSpacingHelp": "Yazılarda, çat mesajlarında və yazdığın qutularda sətirlər arasına daha çox boşluq əlavə edir.",
   "readingComfort.font": "Şrift",
-  "readingComfort.fontDefault": "Defolt (Comic Neue)",
+  "readingComfort.fontDefault": "Defolt (Comic Sans)",
   "readingComfort.fontStandard": "Standart",
   "readingComfort.fontHelp": "Standart cihazının öz şriftindən istifadə edir və əlavə şrift yükləmir.",
   "readingComfort.underlineLinks": "Linklərin altını həmişə xəttlə",

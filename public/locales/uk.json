@@ -1394,7 +1394,7 @@
   "readingComfort.lineSpacingSpacious": "Просторий",
   "readingComfort.lineSpacingHelp": "Додає більше місця між рядками в дописах, повідомленнях чату й полях, де ви пишете.",
   "readingComfort.font": "Шрифт",
-  "readingComfort.fontDefault": "Типовий (Comic Neue)",
+  "readingComfort.fontDefault": "Типовий (Comic Sans)",
   "readingComfort.fontStandard": "Стандартний",
   "readingComfort.fontHelp": "Стандартний використовує шрифт вашого пристрою й не завантажує додаткових шрифтів.",
   "readingComfort.underlineLinks": "Завжди підкреслювати посилання",

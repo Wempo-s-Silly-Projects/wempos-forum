@@ -29,6 +29,12 @@ what's new in 5.1XTENDED! :3
 
 ### Changed
 
+- **the forum font is comic sans again!** if your computer has Comic Sans
+  (most Windows and Mac ones do), the forum uses it, and downloads no font
+  at all. if it doesn't, you get our Comic Neue, tuned to look and measure
+  like Comic Sans, so nothing jumps around. the "standard" font setting still
+  works the same.
+
 - **148 new icons!** fresh, crisp icons for buttons all over the forum. the
   forum's icon set (SVGKit) filled its gaps from Lucide (ISC licence) on the
   same 24px grid, served from the forum itself.

@@ -1394,7 +1394,7 @@
   "readingComfort.lineSpacingSpacious": "Romslig",
   "readingComfort.lineSpacingHelp": "Gir mer plass mellom linjene i innlegg, chatmeldinger og feltene du skriver i.",
   "readingComfort.font": "Skrift",
-  "readingComfort.fontDefault": "Standard (Comic Neue)",
+  "readingComfort.fontDefault": "Standard (Comic Sans)",
   "readingComfort.fontStandard": "System",
   "readingComfort.fontHelp": "System bruker enhetens egen skrift og laster ikke ned flere skrifter.",
   "readingComfort.underlineLinks": "Understrek alltid lenker",
