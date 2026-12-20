@@ -51,6 +51,7 @@ const DEVICE_PREF_FILES = new Map([
   ["global-keys.js", "single-key shortcuts on/off (Batch J)"],
   ["sso.js", "a 10-minute 'this tab started Accounts sign-in' mark (sessionStorage, set before anyone is signed in; login-CSRF guard, no account data)"],
   ["api.js", "Anubis reload-guard timestamp in sessionStorage (tab-scoped, no account data; v5.84)"],
+  ["age-check.js", "a one-day sign-up hold after an age refusal: only the time it ends, set before anyone has an account (COPPA age screen, 2026-12-20)"],
   ["fun/saturday-fools.js", "the local date the Saturday Fools banner was closed (hides the note only; no account data; v5.86)"],
 ]);
 

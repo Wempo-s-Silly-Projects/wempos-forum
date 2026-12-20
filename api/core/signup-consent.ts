@@ -37,7 +37,8 @@ export const ITEMIZED_CONSENT_COUNTRIES: readonly string[] = Object.freeze(["CN"
 export const ITEMIZED_CONSENT_ITEMS: readonly string[] = Object.freeze(["terms", "privacy", "overseas"]);
 // Bump when the wording or the items change, so stored records say which
 // version of the boxes someone agreed to.
-export const CONSENT_NOTICE_VERSION = "2026-12-17";
+// 2026-12-20: the linked terms now set a flat 14+ minimum in KR/CN (age screen).
+export const CONSENT_NOTICE_VERSION = "2026-12-20";
 export const CONSENT_REQUIRED_MESSAGE = "you need to tick everything marked required to join.";
 
 const COUNTRY_PATTERN = /^[A-Z]{2}$/;

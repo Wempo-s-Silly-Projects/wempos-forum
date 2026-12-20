@@ -50,6 +50,7 @@ import { applyDefaultHideProfile } from "./core/hidden-profile.ts";
 import { giveInviteUseBack, takeInviteUse } from "./invite-codes.ts";
 import { sendWelcomeMessage } from "./welcome.ts";
 import { consentRegionReply, readSignupConsent, storeSignupConsent } from "./core/signup-consent.ts";
+import { assertOldEnough } from "./core/age-check.ts";
 
 // Onboarding cards (v5.96.0 Part D): for an account's first 9 days (days
 // 0..8) the session carries the few facts the home page's cards decide from:
@@ -265,6 +266,9 @@ async function handleRegistrationRoute(request: Request, env: Env, url: URL, pat
     const credentials = validateNewCredentials(body);
     // Sign-up consent (0107): checked before anything is counted or made.
     const consent = readSignupConsent(body, request);
+    // Age screen (COPPA, 2026-12-20): before anything is counted or made.
+    // The answer is checked here and never stored or logged.
+    assertOldEnough(body, [consent.country, consent.detectedCountry]);
     // Usernames must survive the word filter untouched: unlike bios (and post
     // bodies), a username is never worth masking, so ANY alteration (masking,
     // removal, case-insensitive match) rejects registration with a generic

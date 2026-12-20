@@ -416,7 +416,33 @@ function appendProfileRoleControls(profile         , session                , co
   const button = element("button", "button button-secondary", label);
   button.type = "submit";
   form.append(button);
-  container.append(form);
+  container.append(form, profileEraseControls(profile));
+}
+
+// Full erase (2026-12-20, COPPA): owner-only, tucked in a closed <details> and
+// guarded by typing the username. For a parent's request or an account made
+// by someone under the minimum age; the server also removes the private
+// archived copies of the member's posts. Shown only where the role control
+// is (never for owners or the owner's own profile).
+function profileEraseControls(profile         )                     {
+  const details = document.createElement("details");
+  details.className = "profile-erase";
+  details.append(element("summary", "", t("profile.eraseAccount")));
+  const form = document.createElement("form");
+  form.dataset.form = "admin-erase";
+  form.dataset.userId = String(profile.id);
+  form.append(
+    element("p", "muted form-help", t("profile.eraseHelp")),
+    createInput(document, {
+      id: "profile-erase-confirm", name: "confirm", label: t("profile.eraseConfirm"),
+      autoComplete: "off", required: true, maxLength: 64,
+    }),
+  );
+  const button = element("button", "button button-danger", t("profile.eraseAccount"));
+  button.type = "submit";
+  form.append(button);
+  details.append(form);
+  return details;
 }
 
 async function submitProfileEditorForm(form                 , text           )                {

@@ -34,6 +34,7 @@ import { passkeySignInButton } from "../passkeys.js";
 import { attachStrengthMeter } from "../password-strength.js";
 import { siteSetting } from "../site-settings.js";
 import { readSignupConsentForm, signupConsentSection } from "../signup-consent.js";
+import { birthDateField, readBirthDateForm, signupHoldActive, startSignupHold } from "../age-check.js";
 
                                           
 
@@ -100,8 +101,21 @@ function inviteFromLink()         {
   return INVITE_CODE_PATTERN.test(code) ? code : "";
 }
 
+// After the server refused an age, this browser shows the refusal instead of
+// the form for a day (age-check.ts), so a new answer can't be tried at once.
+function signUpHeldNotice()                       {
+  const notice = document.createElement("p");
+  notice.className = "empty-state signup-held";
+  notice.textContent = t("errors.ageBlocked");
+  return notice;
+}
+
 function signUpPanel()              {
   const panel = createPanel(t("auth.signUpTitle"));
+  if (signupHoldActive()) {
+    panel.append(signUpHeldNotice());
+    return panel;
+  }
   const inviteField = inviteOnly()
     ? [createInput(document, {
       id: "signup-invite", name: "inviteCode", label: t("auth.inviteCode"),
@@ -122,9 +136,10 @@ function signUpPanel()              {
       minLength: siteSetting("min_password_length"), maxLength: 128,
     }),
   ], t("join.signUp")));
-  // Consent boxes, split by visitor country (signup-consent.js).
+  // Neutral age screen (age-check.js), then the consent boxes, split by
+  // visitor country (signup-consent.js).
   const signUpForm = panel.querySelector('form[data-form="signup"]');
-  signUpForm?.querySelector('button[type="submit"]')?.before(signupConsentSection(document));
+  signUpForm?.querySelector('button[type="submit"]')?.before(birthDateField(document), signupConsentSection(document));
   const passwordInput = panel.querySelector                  ("#signup-password");
   if (passwordInput) attachStrengthMeter(document, passwordInput);
   return panel;
@@ -197,14 +212,26 @@ async function submitSignInTotp(_form                 , text           )        
 }
 
 async function submitSignUp(form                 , text           )                {
-  const result = await api("/api/auth/register", {
-    method: "POST",
-    body: {
-      username: text("username"), password: text("password"),
-      ...(inviteOnly() ? { inviteCode: text("inviteCode") } : {}),
-      consent: readSignupConsentForm(form),
-    },
-  });
+  let result;
+  try {
+    result = await api("/api/auth/register", {
+      method: "POST",
+      body: {
+        username: text("username"), password: text("password"),
+        ...(inviteOnly() ? { inviteCode: text("inviteCode") } : {}),
+        age: readBirthDateForm(form),
+        consent: readSignupConsentForm(form),
+      },
+    });
+  } catch (error) {
+    // Refused age: start the one-day hold and take the form away. The error
+    // still goes on to the normal message line.
+    if (fieldOf(error, "code") === "age_blocked") {
+      startSignupHold();
+      form.replaceWith(signUpHeldNotice());
+    }
+    throw error;
+  }
   // Member approval (must-approve-users): the account exists but has no
   // session until an admin approves it (202, no cookie). Say so and stay put.
   if (fieldOf(result, "approval") === "pending") {

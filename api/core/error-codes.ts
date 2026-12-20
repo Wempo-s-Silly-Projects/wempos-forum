@@ -64,6 +64,9 @@ export const ERROR_CODES = Object.freeze({
   image_type_unsupported: "only JPEG, PNG and WebP images work here.",
   rate_limited: "whoa, slow down a little! wait a sec and try again.",
   consent_required: "you need to tick everything marked required to join.",
+  // Sign-up age screen (api/core/age-check.ts, 2026-12-20).
+  age_required: "tell us the month and year you were born to join.",
+  age_blocked: "sorry, you can't make an account on wempo's forum.",
   // Member approval (E3, api/core/auth.ts createSession).
   account_pending_approval: "your account is waiting for an admin to approve it. check back soon!",
   account_not_approved: "an admin didn't approve this account.",

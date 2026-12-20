@@ -44,8 +44,8 @@ Wempo's Forum (wempos-forum.com and its beta and admin hosts) is run by Wempo (G
 
 ## 2. who can use it
 
-- you must be at least 13 years old to make an account.
-- if you live in South Korea or China and you are under 14, you need permission from a parent or legal guardian before signing up.
+- you must be at least 13 years old to make an account. if you live in South Korea or China, you must be at least 14. (the law there lets under-14s join with a guardian's consent; we don't collect that consent, so we ask for 14 instead. that's our own stricter choice.)
+- sign-up asks for the month and year you were born to check this. please answer honestly: if we find out an account belongs to someone under the minimum age, we erase it.
 - if the law where you live sets a higher age for using a service like this, you must meet that age.
 - one person can't keep using the forum to get around a ban.
 
@@ -124,6 +124,8 @@ the controller (in South Korea and China: the personal information handler) is W
 - if you sign in with Wempo Accounts, the account id that links the two;
 - your sign-up consent record: the country you picked, the country we detected, which boxes you ticked, the notice version and the time.
 
+**your birth month and year, at sign-up only** (to check you're old enough to join): the server checks them once while it handles the sign-up, then throws them away. they aren't stored with your account or anywhere else, and they aren't logged. we never keep your age.
+
 **what you put on the forum** (because that's what a forum is):
 
 - posts, replies, edits and their history, reactions, polls and votes, bookmarks, uploads (like avatars and attachments), profile fields, your wall, follows, blocks, messages to other members and your settings;
@@ -136,7 +138,7 @@ the controller (in South Korea and China: the personal information handler) is W
 - anonymous daily counts: how many times each kind of page was viewed, which sites linked here (host name only), page speed numbers and error counts. none of it says who you are. we keep it 90 days.
 - Cloudflare, our host, keeps its own request logs for security and operations, under its own policy.
 
-we don't collect your email, real name, phone number, birthday or precise location. we don't sell data, show ads or use third-party analytics.
+we don't collect your email, real name, phone number or precise location, and we don't keep your birthday. we don't sell data, show ads or use third-party analytics.
 
 ## 3. legal bases (EU, UK and similar laws)
 
@@ -151,6 +153,7 @@ we don't collect your email, real name, phone number, birthday or precise locati
 - \`__Host-wempo_admin_handoff\`: only for admins, for 5 minutes while signing in to the admin site.
 - a cookie from Anubis, our bot check, that remembers you passed it (about a week).
 - your browser's local storage keeps your own preferences, like theme and text size, on your device.
+- if sign-up turns someone away because of their age, the browser remembers that for one day (only the time it ends, in its own storage, never sent to us), so the question can't just be answered again straight away.
 
 all of these are needed for the forum to work, so there's no cookie banner. no advertising or tracking cookies.
 
@@ -183,6 +186,8 @@ for EU and UK users, Cloudflare's data processing terms include the standard con
 - **per-network sign-up counts**: one day.
 - **anonymous statistics**: 90 days.
 - **AI translation cache**: up to 6 hours.
+- **age check at sign-up**: not kept at all.
+- **children's information**: we don't collect it on purpose (see section 9), and we don't keep it longer than reasonably necessary. if we confirm an account belongs to a child under the minimum age, we only keep it long enough to erase it: it's gone from the live forum and the private archive within 30 days, and from backups within 90 days, when those backups expire. if we ever restore a backup, we apply those erasures again before it goes live.
 - **backups**: we sometimes take a database backup. copies are kept privately and deleted when they're no longer needed, so deleted data can stay in an old backup for a while.
 
 ## 8. your rights
@@ -194,9 +199,19 @@ for EU and UK users, Cloudflare's data processing terms include the standard con
 - **refuse**: in South Korea and China you can refuse the consent items at sign-up. they're needed to run an account, so without them you can still read the forum as a guest but can't sign up.
 - **complain**: you can complain to your data protection authority (for example the PIPC in South Korea).
 
-## 9. kids
+## 9. kids, and notice for parents (COPPA)
 
-you need to be at least 13 to sign up. in South Korea and China, under-14s need consent from a parent or legal guardian before signing up. we don't knowingly collect data from children below those ages. if you think one has signed up, email ${LEGAL_CONTACT} and we'll delete the account.
+Wempo's Forum is for a general audience and isn't made for children. you need to be at least 13 to make an account (14 in South Korea and China). sign-up asks for your birth month and year in a neutral way, uses the answer only for that check and doesn't keep it. if you're under the minimum age, you can't make an account. you can still read public pages as a guest. guests aren't asked for anything that identifies them; the technical data in section 2 is only used to run and protect the site.
+
+we don't run a parental consent process, so we don't knowingly collect personal information from children under 13 (or under 14 in South Korea and China), and we never sell it, use it for ads or share it with anyone except Cloudflare, our host (section 5), which only processes it for us.
+
+**if a child has an account anyway** (for parents and guardians):
+
+- **ask us to erase it**: email ${LEGAL_CONTACT} with the username. we don't ask for ID documents, but we'll do a simple check that the request really comes from the child's parent or guardian (for example, asking about details of the account), so nobody can get someone else's account wiped just by knowing a username. then we erase the whole account: the account, posts and replies, uploads, messages, reactions, follows, settings, sessions, network hashes, the consent record, and the private archived copies of their deleted posts that we'd normally keep. we don't keep a note saying why. section 7 says how fast.
+- **see what it holds first**: if you'd like a copy before it's erased, say so. before we show anything, we'll check more carefully that you really are the child's parent or legal guardian, so a stranger can't get a child's information by asking.
+- **no child accounts**: we don't allow accounts for children under the minimum age, so when we confirm one, we close it and delete its data. that also stops any further collection.
+- **existing accounts**: we don't re-check the age of people who joined before the age question existed. if an account is reported and we confirm it belongs to a child under the minimum age, a person on our side closes and erases it as above. nothing does this automatically.
+- **who to contact**: Wempo, at ${LEGAL_CONTACT}. the forum's address is wempos-forum.com.
 
 ## 10. security
 

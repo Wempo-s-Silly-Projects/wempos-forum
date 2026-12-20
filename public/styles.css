@@ -5685,6 +5685,15 @@ form[data-form] .form-field textarea[name="body"] {
 }
 .emoji-picker-retry { justify-self: start; }
 
+/* Sign-up age screen (age-check.js): month and year side by side. */
+.signup-birth { border: 0; padding: 0; margin: 0 0 1rem; }
+.signup-birth legend { font-weight: 700; padding: 0; margin-bottom: 0.3rem; }
+.signup-birth-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.signup-birth-row select { flex: 1 1 8rem; }
+/* Owner-only full erase on member profiles (profile.js). */
+.profile-erase { margin-top: 0.5rem; }
+.profile-erase summary { cursor: pointer; color: var(--muted, inherit); }
+.profile-erase form { margin-top: 0.5rem; }
 /* Sign-up consent, split by visitor country (signup-consent.js). */
 .signup-consent { border: 1px solid var(--line); border-radius: 8px; padding: 0.6rem 0.9rem 0.8rem; margin: 0 0 1rem; }
 .signup-consent legend { font-weight: 700; padding: 0 0.3rem; }
