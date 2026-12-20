@@ -146,6 +146,10 @@ const SEEDS: Record<string, Seed | null> = {
   // Community emoji (0127): alice uploaded one and approved bob's (uploader/decider go NULL, the emoji stays).
   community_emoji: ({ a, b, t }) => [`INSERT INTO community_emoji (name, uploader_id, mime, data, hash, status, version, created_at, decided_by, decided_at) VALUES ('alice_e', ?, 'image/png', x'00', 'h1', 'approved', 'v', ?, ?, ?), ('bob_e', ?, 'image/png', x'00', 'h2', 'approved', 'v', ?, ?, ?)`, [a, t, b, t, b, t, a, t]],
   post_approvals: ({ a, p, t }) => [`INSERT INTO post_approvals (post_id, status, created_at, decided_by, decided_at) VALUES (?, ?, ?, ?, ?)`, [p.bob, 'approved', t, a, t]],
+  // TAKE IT DOWN (0129): alice decided a request and placed a hold (decider/placer go NULL, the records stay).
+  // The hold names a post nobody deletes here, so its trigger never blocks this sweep.
+  ncii_requests: ({ a, t }) => [`INSERT INTO ncii_requests (status, locations, acting_for, good_faith, created_at, due_at, decided_at, decided_by) VALUES ('declined', '/posts/1', 'self', 1, ?, ?, ?, ?)`, [t, t, t, a]],
+  legal_holds: ({ a, t }) => [`INSERT INTO legal_holds (target_kind, target_id, created_by, created_at) VALUES ('post', 999999, ?, ?)`, [a, t]],
 };
 
 function usersFkColumns(sqlite: DatabaseSync): FkColumn[] {

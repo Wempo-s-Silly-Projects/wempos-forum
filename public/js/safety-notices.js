@@ -31,6 +31,8 @@ export { TAKE_IT_DOWN_PATH };
 // Google, Microsoft and more), checked 2026-12-20.
 export const PARENTAL_CONTROLS_URL = "https://consumer.ftc.gov/articles/how-use-parental-controls-keep-your-kid-safer-online";
 const MAX_LONG = 2000;
+// Same cap as the server (api/take-it-down.ts MAX_REMOVE_POSTS).
+const MAX_REMOVE_POSTS = 20;
                                              
                                                                                                  
                                                                
@@ -44,8 +46,8 @@ function node                                       (doc          , tag   , text
 
 // The sign-up line (230(d)): tools exist, and here is who makes them.
 export function parentalControlsNote(doc          )                       {
-  const note = node(doc, "p", t("safety.parentalControls") + " ", "muted parental-controls");
-  const link = node(doc, "a", t("safety.parentalControlsLink"));
+  const note = node(doc, "p", t("signupSafety.parentalControls") + " ", "muted parental-controls");
+  const link = node(doc, "a", t("signupSafety.parentalControlsLink"));
   link.setAttribute("href", PARENTAL_CONTROLS_URL);
   link.setAttribute("rel", "noopener noreferrer"); // i18n-ignore: link relation tokens
   note.append(link);
@@ -167,7 +169,7 @@ const when = (iso                           )         => (iso ? new Date(iso).to
 
 // Post numbers named in the request's links ("/posts/123"), to prefill.
 export function postIdsIn(text        )           {
-  return [...new Set([...String(text).matchAll(/\/posts\/([0-9]{1,12})\b/g)].map((match) => Number(match[1])))].slice(0, 20);
+  return [...new Set([...String(text).matchAll(/\/posts\/([0-9]{1,12})\b/g)].map((match) => Number(match[1])))].slice(0, MAX_REMOVE_POSTS);
 }
 // "12, 13 14" -> [12, 13, 14]
 export const readPostNumbers = (text        )           =>

@@ -36,7 +36,7 @@ const CYRILLIC_TO_LATIN = Object.freeze(Object.fromEntries([
 
 // Kept Latin wherever they appear: brands, file formats, units, keyboard keys.
 export const LATIN_WORDS = Object.freeze(new Set([
-  "Accounts", "Aegis", "Authenticator", "AutoMod", "Claude", "Cursor", "MCP", "Bitwarden", "CSS", "Ctrl", "End", "Enter", "Esc",
+  "Accounts", "Aegis", "NCMEC", "Authenticator", "AutoMod", "Claude", "Cursor", "MCP", "Bitwarden", "CSS", "Ctrl", "End", "Enter", "Esc",
   "GIF", "Google", "HTML", "Home", "IP", "JPEG", "JSON", "KB", "Konami", "Mac", "Mastodon",
   "MiB", "PNG", "Polytoria", "QR", "Resend", "SHA", "Tab", "Twemoji", "URI", "URL", "ZIP", "glob", "graphviz",
 ]));
