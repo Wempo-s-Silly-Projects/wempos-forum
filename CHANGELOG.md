@@ -10,6 +10,32 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 ## [Unreleased]
 
+## [5.1XTENDED] - 2026-12-20
+
+what's new in 5.1XTENDED! :3
+
+### Changed
+
+- **148 new icons!** fresh, crisp icons for buttons all over the forum. the
+  forum's icon set (SVGKit) filled its gaps from Lucide (ISC licence) on the
+  same 24px grid, served from the forum itself.
+
+### Since 5.0XTENDED (already live in the 5.0XTENDED updates)
+
+- **community emoji!** upload your own custom emoji for everyone to use.
+  admins check them before they show up.
+- **wempo chat is here!** it's the forum's chat now, replacing the old
+  built-in one, and admins can moderate it right from the admin panel.
+- **faster user cards!** they load quicker now.
+- admins and the owner have no length limit on posts and chat.
+
+this is probably the last XTENDED update before Genesis. no dates yet, but
+it's an exciting new chapter! no database migrations this time (production
+already had 0126 and 0127).
+
+thank you for being part of this silly little community 💚
+— wempo :3
+
 ## [5.0XTENDED] update - 2026-12-20
 
 ### Changed

@@ -8,12 +8,12 @@ paths:
 
 # Browser code rules (from AGENTS-ONBOARDING.md)
 
-- **New button icons come straight from Iconify** (owner, 2026-12-18). Add
-  the id (`"lucide:trash-2"`; Lucide is the house set, Tabler the only
-  fallback, never Font Awesome) to `ICONIFY_ICONS` in
-  `src/client/iconify-list.ts`, run `pnpm icons`, then use
-  `iconButton(document, "lucide:trash-2", { ariaLabel })` or
-  `iconifyIcon()`. Don't hand-draw into `ICON_PATHS` or copy files into
+- **Icons come from SVGKit, filled from Iconify** (owner, 2026-12-18/20).
+  Look in `docs/svgkit-icons.md` (148 Lucide icons in 11 groups) and use
+  `iconButton(document, "user-plus", { ariaLabel })` or `svgkitIcon()`.
+  Missing one? Add a row to `src/client/svgkit-lucide.ts` (Lucide first,
+  Tabler only as fallback, never Font Awesome) and run `pnpm icons`.
+  Don't hand-draw into `ICON_PATHS` or copy files into
   `public/icons/lucide/`: `tests/iconify-icons.test.ts` freezes both.
 - Vanilla ES modules, no bundler, no client-side packages. The source is
   `src/client/**/*.ts`; `pnpm build:client` strips it into `public/js/` (same
