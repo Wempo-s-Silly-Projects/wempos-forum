@@ -1394,7 +1394,7 @@
   "readingComfort.lineSpacingSpacious": "Tilava",
   "readingComfort.lineSpacingHelp": "Lisää tilaa rivien väliin viesteissä, chat-viesteissä ja kentissä, joihin kirjoitat.",
   "readingComfort.font": "Fontti",
-  "readingComfort.fontDefault": "Oletus (Comic Neue)",
+  "readingComfort.fontDefault": "Oletus (Comic Sans)",
   "readingComfort.fontStandard": "Tavallinen",
   "readingComfort.fontHelp": "Tavallinen käyttää laitteesi omaa fonttia eikä lataa lisäfontteja.",
   "readingComfort.underlineLinks": "Alleviivaa linkit aina",

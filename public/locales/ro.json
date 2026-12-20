@@ -1394,7 +1394,7 @@
   "readingComfort.lineSpacingSpacious": "Largă",
   "readingComfort.lineSpacingHelp": "Adaugă mai mult spațiu între rânduri în postări, mesajele din chat și casetele în care scrii.",
   "readingComfort.font": "Font",
-  "readingComfort.fontDefault": "Implicit (Comic Neue)",
+  "readingComfort.fontDefault": "Implicit (Comic Sans)",
   "readingComfort.fontStandard": "Standard",
   "readingComfort.fontHelp": "Standard folosește fontul dispozitivului tău și nu descarcă fonturi în plus.",
   "readingComfort.underlineLinks": "Subliniază mereu linkurile",

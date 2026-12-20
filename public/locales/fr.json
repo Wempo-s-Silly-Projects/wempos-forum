@@ -1394,7 +1394,7 @@
   "readingComfort.lineSpacingSpacious": "Spacieux",
   "readingComfort.lineSpacingHelp": "Ajoute de l'espace entre les lignes dans les messages, le chat et les champs où vous écrivez.",
   "readingComfort.font": "Police",
-  "readingComfort.fontDefault": "Par défaut (Comic Neue)",
+  "readingComfort.fontDefault": "Par défaut (Comic Sans)",
   "readingComfort.fontStandard": "Standard",
   "readingComfort.fontHelp": "Standard utilise la police de ton appareil et ne télécharge aucune police en plus.",
   "readingComfort.underlineLinks": "Toujours souligner les liens",

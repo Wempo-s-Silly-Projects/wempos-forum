@@ -63,7 +63,8 @@ test("every face points at a real woff2 file and uses a known family", () => {
     const bytes = readFileSync(new URL(face.file, dir));
     assert.equal(bytes.subarray(0, 4).toString("latin1"), "wOF2", face.file);
   }
-  assert.ok(faces.some((f) => f.family === FAMILIES.comicNeue && f.file === "comic-neue-regular.woff2"));
+  assert.ok(faces.some((f) => f.family === FAMILIES.comicNeue && f.file === "comic-neue-bold.woff2"));
+  assert.ok(faces.some((f) => f.family === FAMILIES.comicNeue && f.file === "comic-relief-bold-latin.woff2"));
 });
 
 test(`every visible Unicode ${coverage.unicode} character has a glyph in the chain`, () => {
@@ -107,7 +108,7 @@ test("styles.css uses the one forum font stack everywhere", () => {
   // The Comic Neue preload is added by theme-preload.js, only for the
   // default font, so the "standard" setting downloads no font file.
   assert.doesNotMatch(index, /rel="preload"[^>]*comic-neue/);
-  assert.match(readFileSync(new URL("../public/js/theme-preload.js", import.meta.url), "utf8"), /\/fonts\/forum\/comic-neue-regular\.woff2/);
+  assert.match(readFileSync(new URL("../public/js/theme-preload.js", import.meta.url), "utf8"), /\/fonts\/forum\/comic-neue-bold\.woff2/);
 });
 
 // --- the font setting: Default (Comic Neue) / Standard ------------------------
@@ -160,7 +161,7 @@ test("theme-preload adds the Comic Neue preload only for the default font", () =
   const plain = run({});
   assert.equal(plain.root.dataset.font, undefined);
   assert.equal(plain.head.children.length, 1);
-  assert.equal(plain.head.children[0]?.href, "/fonts/forum/comic-neue-regular.woff2");
+  assert.equal(plain.head.children[0]?.href, "/fonts/forum/comic-neue-bold.woff2");
   assert.equal(plain.head.children[0]?.as, "font");
   const standard = run({ [FONT_STORAGE_KEY]: "standard" });
   assert.equal(standard.root.dataset.font, "standard");
@@ -184,4 +185,38 @@ test("every forum-font build input carries a sha256 pin", async () => {
     assert.match(String(entry?.sha256 ?? ""), /^[0-9a-f]{64}$/, name);
     assert.match(String(entry?.url ?? ""), /^https:\/\//, name);
   }
+});
+
+// --- Comic Sans first, Comic Neue tuned to stand in for it (2026-12-20) -------
+
+test("the stack asks for the reader's Comic Sans first and never ships it", () => {
+  const families = FORUM_FONT_STACK.split(", ");
+  assert.deepEqual(families.slice(0, 5), ['"Forum Emoji"', '"Comic Sans MS"', '"Comic Sans"', '"Comic Neue"', '"Comic Relief"']);
+  assert.equal(families.filter((f) => f === '"Comic Sans MS"').length, 1);
+  // Microsoft's font is referenced by name only: no face, file or local() source.
+  assert.doesNotMatch(css, /Comic Sans MS"?\s*\)|local\(/i);
+  for (const face of faces) assert.doesNotMatch(face.file, /comic-?sans|comic\.ttf/i);
+});
+
+test("the Comic Neue stand-in copies Comic Sans's size and line box", () => {
+  const bodies = [...css.matchAll(/@font-face \{([^}]*)\}/g)].map(([, body = ""]) => body);
+  const neue = bodies.filter((b) => b.includes(`font-family: "${FAMILIES.comicNeue}"`));
+  assert.deepEqual(neue.map((b) => grab(b, /font-weight: (\d+)/)), ["400", "700"]);
+  assert.ok(neue.every((b) => b.includes("font-style: normal")), "no italic faces: browsers slant, like Comic Sans");
+  const n = (b: string, d: string) => Number(grab(b, new RegExp(`${d}: ([\\d.]+)%`)));
+  const [regular = "", bold = ""] = neue;
+  // Line box = Comic Sans MS: ascent 1.102 em, descent 0.292 em, no gap.
+  for (const b of [regular, bold]) {
+    const scale = b.includes("size-adjust") ? n(b, "size-adjust") / 100 : 1;
+    assert.ok(Math.abs(n(b, "ascent-override") * scale - 110.2) < 0.2, b);
+    assert.ok(Math.abs(n(b, "descent-override") * scale - 29.2) < 0.2, b);
+    assert.match(b, /line-gap-override: 0%/);
+  }
+  assert.equal(n(regular, "size-adjust"), 108.4);
+  assert.doesNotMatch(bold, /size-adjust/);
+});
+
+test("italics are slanted by the browser, fake bold stays off", () => {
+  const styles = readFileSync(new URL("../public/styles.css", import.meta.url), "utf8");
+  assert.match(grab(styles, /:root \{([\s\S]*?)\n\}/), /font-synthesis: style;/);
 });

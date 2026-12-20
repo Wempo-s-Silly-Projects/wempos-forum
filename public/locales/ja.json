@@ -1394,7 +1394,7 @@
   "readingComfort.lineSpacingSpacious": "広め",
   "readingComfort.lineSpacingHelp": "投稿、チャットのメッセージ、入力欄の行と行の間を広げます。",
   "readingComfort.font": "フォント",
-  "readingComfort.fontDefault": "デフォルト (Comic Neue)",
+  "readingComfort.fontDefault": "デフォルト (Comic Sans)",
   "readingComfort.fontStandard": "標準",
   "readingComfort.fontHelp": "標準ではお使いの端末のフォントを使い、追加のフォントはダウンロードしません。",
   "readingComfort.underlineLinks": "リンクに常に下線を引く",

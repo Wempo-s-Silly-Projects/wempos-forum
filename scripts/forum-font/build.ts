@@ -120,12 +120,32 @@ interface FontFace {
   weight?: number;
   style?: string;
   ranges?: readonly CodepointRange[];
+  descriptors?: readonly string[];
 }
 
-const fontFace = ({ family, file, cps, weight = 400, style = "normal", ranges }: FontFace): string =>
+const fontFace = ({ family, file, cps, weight = 400, style = "normal", ranges, descriptors = [] }: FontFace): string =>
   `@font-face {\n  font-family: "${family}";\n  font-style: ${style};\n  font-weight: ${weight};\n` +
   `  font-display: swap;\n  src: url("./${file}") format("woff2");\n` +
+  descriptors.map((d) => `  ${d};\n`).join("") +
   `  unicode-range: ${formatRanges(ranges ?? toRanges(cps))};\n}\n`;
+
+// Comic Sans MS (Windows/macOS) line box, measured from the font: win
+// ascent 2257 and descent 597 of 2048 units, no line gap. Our faces copy it
+// so swapping between Comic Sans and our stand-in never moves the layout.
+const COMIC_SANS_ASCENT = 2257 / 2048;
+const COMIC_SANS_DESCENT = 597 / 2048;
+// Comic Neue Bold drawn at 108.4% matches Comic Sans Regular: same average
+// width over running English text (78.98 em vs 72.90 em per sample), x-height
+// 0.535 vs 0.540, and a stroke close to Comic Sans's (Comic Neue Regular
+// is far thinner). Comic Relief already has Comic Sans's exact advances.
+const COMIC_NEUE_AS_SANS = 1.084;
+const pct = (n: number): string => `${(n * 100).toFixed(1)}%`;
+const comicSansBox = (sizeAdjust = 1): string[] => [
+  ...(sizeAdjust === 1 ? [] : [`size-adjust: ${pct(sizeAdjust)}`]),
+  `ascent-override: ${pct(COMIC_SANS_ASCENT / sizeAdjust)}`,
+  `descent-override: ${pct(COMIC_SANS_DESCENT / sizeAdjust)}`,
+  "line-gap-override: 0%",
+];
 
 async function main(): Promise<void> {
   await mkdir(CACHE, { recursive: true });
@@ -150,15 +170,18 @@ async function main(): Promise<void> {
   const faces: string[] = [];
   const counts: { comicNeue?: number; comicRelief?: number; historic?: number; unifont?: number } = {};
 
-  // Comic Neue: whole font, four styles.
-  for (const [key, style, weight] of [["comicNeueRegular", "normal", 400], ["comicNeueItalic", "italic", 400],
-    ["comicNeueBold", "normal", 700], ["comicNeueBoldItalic", "italic", 700]] as const) {
-    const file = `comic-neue-${weight === 700 ? "bold" : "regular"}${style === "italic" ? "-italic" : ""}.woff2`;
-    const cps = drawn(key);
-    await subset(required(src, key), path.join(OUT, file), cps);
-    faces.push(fontFace({ family: FAMILIES.comicNeue, file, cps, weight, style }));
-  }
-  const neue = has("comicNeueRegular");
+  // Comic Neue, tuned to stand in for Comic Sans when the reader doesn't have
+  // it: Comic Neue Bold is the regular weight (see COMIC_NEUE_AS_SANS), and
+  // bold is Comic Relief Bold, which keeps Comic Sans Bold's widths. No
+  // italic faces: Comic Sans has none, so browsers slant it, and ours match.
+  const neue = has("comicNeueBold");
+  const neueCps = drawn("comicNeueBold");
+  await subset(required(src, "comicNeueBold"), path.join(OUT, "comic-neue-bold.woff2"), neueCps);
+  faces.push(fontFace({ family: FAMILIES.comicNeue, file: "comic-neue-bold.woff2", cps: neueCps, descriptors: comicSansBox(COMIC_NEUE_AS_SANS) }));
+  const reliefBold = has("comicReliefBold");
+  const boldCps = neueCps.filter((cp) => reliefBold.has(cp));
+  await subset(required(src, "comicReliefBold"), path.join(OUT, "comic-relief-bold-latin.woff2"), boldCps);
+  faces.push(fontFace({ family: FAMILIES.comicNeue, file: "comic-relief-bold-latin.woff2", cps: boldCps, weight: 700, descriptors: comicSansBox() }));
   counts.comicNeue = neue.size;
 
   // Comic Relief: only what Comic Neue lacks (Greek, Cyrillic, more Latin).
@@ -166,7 +189,7 @@ async function main(): Promise<void> {
     const cps = drawn(key).filter((cp) => !neue.has(cp) && !ignorable.has(cp));
     const file = `comic-relief-${weight === 700 ? "bold" : "regular"}.woff2`;
     await subset(required(src, key), path.join(OUT, file), cps);
-    faces.push(fontFace({ family: FAMILIES.comicRelief, file, cps, weight }));
+    faces.push(fontFace({ family: FAMILIES.comicRelief, file, cps, weight, descriptors: comicSansBox() }));
     counts.comicRelief = cps.length;
   }
 
@@ -230,12 +253,13 @@ async function main(): Promise<void> {
 
   const header = (await readFile(path.join(ROOT, "public/fonts/twemoji/twemoji.css"), "utf8")).split("*/\n").slice(0, 3).join("*/\n") + "*/\n";
   const css = `${header}
-/* The forum's text font: Comic Neue, a Comic Sans lookalike (Google Fonts),
-   and a fallback chain that gives every Unicode ${UNICODE_VERSION} character a glyph.
+/* The forum's text font: the reader's own Comic Sans MS (never bundled), else
+   Comic Neue tuned to stand in for it (Comic Neue Bold at Comic Sans size
+   and line box, Comic Relief Bold for bold), and a fallback chain that gives every Unicode ${UNICODE_VERSION} character a glyph.
    Built by \`pnpm forumfont:build\` (scripts/forum-font/build.ts); don't edit
    by hand. All fonts are SIL Open Font License 1.1 (LICENSES/OFL-1.1.txt):
      Comic Neue (c) 2014 The Comic Neue Project Authors
-     Comic Relief (c) 2013 The Comic Relief Project Authors (Greek, Cyrillic)
+     Comic Relief (c) 2013 The Comic Relief Project Authors (bold, Greek, Cyrillic)
      Noto Sans Egyptian Hieroglyphs, Cuneiform, Anatolian Hieroglyphs, Bamum,
        Noto Serif Tangut (c) The Noto Project Authors
      GNU Unifont 18.0.02 (c) 1998-2026 Roman Czyborra, Paul Hardy et al.

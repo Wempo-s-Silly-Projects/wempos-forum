@@ -37,10 +37,7 @@ export const UCD_FILES = Object.freeze({
 });
 
 export const SOURCES = Object.freeze({
-  comicNeueRegular: { url: `${GOOGLE_FONTS}/comicneue/ComicNeue-Regular.ttf`, sha256: "a0ee5a37c8b27c4db0700137d928598b1e23b0089e1546a8961909176b779360" },
-  comicNeueItalic: { url: `${GOOGLE_FONTS}/comicneue/ComicNeue-Italic.ttf`, sha256: "e06bfd1552f5c9464c5665733ffd69239b0593885dbb9e059688a5900f78cf98" },
   comicNeueBold: { url: `${GOOGLE_FONTS}/comicneue/ComicNeue-Bold.ttf`, sha256: "3e7e5fccfd7e0788f317b43312151c1bd5cf058c9697a8d83eac3939050bd61e" },
-  comicNeueBoldItalic: { url: `${GOOGLE_FONTS}/comicneue/ComicNeue-BoldItalic.ttf`, sha256: "5c312c2a2fa64eee82f3b87fcfab8f3b12a5e59b043124401d322eb323cfbf16" },
   comicReliefRegular: { url: `${GOOGLE_FONTS}/comicrelief/ComicRelief-Regular.ttf`, sha256: "9ef4958ab06385d91f635f83a15569786b243f9d010cfb3f9a5cdda593c7bc22" },
   comicReliefBold: { url: `${GOOGLE_FONTS}/comicrelief/ComicRelief-Bold.ttf`, sha256: "33aee007212b696afd57d50c901135cd723cd188f7ad98f3a1c572ea64e8f0d5" },
   notoEgyptian: { url: `${GOOGLE_FONTS}/notosansegyptianhieroglyphs/NotoSansEgyptianHieroglyphs-Regular.ttf`, sha256: "b792accc6207ca9caa59fc67f53926b6985a99d255dd432d7c68b68a6dfd62f8" },
@@ -83,11 +80,13 @@ export const FAMILIES = Object.freeze({
   lastResort: "Forum Last Resort",
 });
 
-// One font stack for all forum text. Comic Neue first, then Comic Relief
-// (same look, adds Greek and Cyrillic), the reader's own fonts, then our
-// fallbacks for everything else, ending with Last Resort's labelled boxes.
+// One font stack for all forum text. The reader's own Comic Sans first
+// (Microsoft's font: named here, never bundled or served), then our Comic
+// Neue tuned to stand in for it, Comic Relief (Comic Sans metrics, adds
+// Greek and Cyrillic), the reader's own fonts, then our fallbacks for
+// everything else, ending with Last Resort's labelled boxes.
 export const FORUM_FONT_STACK = [
-  '"Forum Emoji"', '"Comic Neue"', '"Comic Relief"', '"Comic Sans MS"',
+  '"Forum Emoji"', '"Comic Sans MS"', '"Comic Sans"', '"Comic Neue"', '"Comic Relief"',
   '"Chalkboard SE"', '"Trebuchet MS"', '"Segoe UI"', '"Noto Sans Ethiopic"',
   '"Kefa"', '"Nyala"', '"Ebrima"', '"Forum Historic"', '"Forum Unifont"',
   '"Forum Last Resort"', "cursive",

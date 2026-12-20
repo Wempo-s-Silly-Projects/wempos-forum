@@ -1394,7 +1394,7 @@
   "readingComfort.lineSpacingSpacious": "Rymligt",
   "readingComfort.lineSpacingHelp": "Ger mer utrymme mellan raderna i inlägg, chattmeddelanden och rutorna du skriver i.",
   "readingComfort.font": "Typsnitt",
-  "readingComfort.fontDefault": "Standard (Comic Neue)",
+  "readingComfort.fontDefault": "Standard (Comic Sans)",
   "readingComfort.fontStandard": "System",
   "readingComfort.fontHelp": "System använder enhetens eget typsnitt och laddar inte ner några extra typsnitt.",
   "readingComfort.underlineLinks": "Stryk alltid under länkar",

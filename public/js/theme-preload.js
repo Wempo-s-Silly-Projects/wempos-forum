@@ -60,22 +60,43 @@ if (storedTextSize === "default") delete document.documentElement.dataset.textSi
   if (readPref("forum-link-underline") === "on") {
     document.documentElement.dataset.linkUnderline = "on";
   }
-  // Forum font (2026-12-16): "standard" swaps --forum-font for the device's
-  // sans serif. Only the default (Comic Neue) gets the font preload, so
-  // "standard" downloads no font file at all.
+  // Forum font (2026-12-16, Comic Sans first 2026-12-20): "standard" swaps
+  // --forum-font for the device's sans serif and downloads no font file. The
+  // default uses the reader's own Comic Sans; only readers without it get the
+  // preload for our Comic Neue stand-in.
   if (readPref("forum-font") === "standard") {
     document.documentElement.dataset.font = "standard";
   } else {
+    // Is Comic Sans MS installed? Text measured in it differs from the same
+    // text in a generic family when it is. Any failure (no canvas, blocked)
+    // says no, which only means the stand-in font gets preloaded.
+    let hasComicSans = false;
     try {
-      const preload = document.createElement("link");
-      preload.rel = "preload";
-      preload.href = "/fonts/forum/comic-neue-regular.woff2";
-      preload.as = "font";
-      preload.type = "font/woff2";
-      preload.crossOrigin = "anonymous";
-      document.head?.append(preload);
+      const context = document.createElement("canvas").getContext("2d");
+      if (context) {
+        const sample = "mmmmmmmmmmlli 0123456789"; // i18n-ignore
+        hasComicSans = ["monospace", "serif"].some((generic) => {
+          context.font = "72px " + generic; // i18n-ignore
+          const plain = context.measureText(sample).width;
+          context.font = '72px "Comic Sans MS", ' + generic; // i18n-ignore
+          return context.measureText(sample).width !== plain;
+        });
+      }
     } catch {
-      // No preload: the font still loads from forum-font.css, a little later.
+      // No canvas: treat Comic Sans as missing.
+    }
+    if (!hasComicSans) {
+      try {
+        const preload = document.createElement("link");
+        preload.rel = "preload";
+        preload.href = "/fonts/forum/comic-neue-bold.woff2";
+        preload.as = "font";
+        preload.type = "font/woff2";
+        preload.crossOrigin = "anonymous";
+        document.head?.append(preload);
+      } catch {
+        // No preload: the font still loads from forum-font.css, a little later.
+      }
     }
   }
   // Easy-reading spacing (v5.40.0): a class, only for an exact "on".

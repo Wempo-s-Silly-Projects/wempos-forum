@@ -1394,7 +1394,7 @@
   "readingComfort.lineSpacingSpacious": "Просторный",
   "readingComfort.lineSpacingHelp": "Добавляет больше места между строками в постах, сообщениях чата и полях, где вы пишете.",
   "readingComfort.font": "Шрифт",
-  "readingComfort.fontDefault": "По умолчанию (Comic Neue)",
+  "readingComfort.fontDefault": "По умолчанию (Comic Sans)",
   "readingComfort.fontStandard": "Стандартный",
   "readingComfort.fontHelp": "Стандартный использует шрифт вашего устройства и не скачивает дополнительные шрифты.",
   "readingComfort.underlineLinks": "Всегда подчёркивать ссылки",
