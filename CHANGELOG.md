@@ -29,6 +29,11 @@ what's new in 5.1XTENDED! :3
 
 ### Changed
 
+- **no like counts for visitors in australia.** australia's under-16 social
+  media rules count like numbers as "feedback", so if you're browsing from
+  australia (or its islands) you won't see like, dislike, vote, reaction or
+  view numbers. you can still react and vote! everyone else sees no change.
+
 - **the forum font is comic sans again!** if your computer has Comic Sans
   (most Windows and Mac ones do), the forum uses it, and downloads no font
   at all. if it doesn't, you get our Comic Neue, tuned to look and measure
