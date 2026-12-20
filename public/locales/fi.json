@@ -157,7 +157,7 @@
   "age.label": "milloin olet syntynyt?",
   "age.month": "kuukausi",
   "age.year": "vuosi",
-  "age.help": "käytämme tätä vain tarkistaaksemme, voitko liittyä. emme tallenna sitä.",
+  "age.help": "emme tallenna sitä.",
   "api.invalidResponse": "Virheellinen vastaus ({status})",
   "api.requestFailed": "Pyyntö epäonnistui ({status})",
   "app.errorHeading": "Jotain meni pieleen:(",

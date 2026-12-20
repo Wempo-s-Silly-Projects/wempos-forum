@@ -157,7 +157,7 @@
   "age.label": "bạn sinh khi nào?",
   "age.month": "tháng",
   "age.year": "năm",
-  "age.help": "bọn mình chỉ dùng cái này để kiểm tra xem bạn có tham gia được không. bọn mình không lưu lại.",
+  "age.help": "bọn mình không lưu lại.",
   "api.invalidResponse": "Phản hồi không hợp lệ ({status})",
   "api.requestFailed": "Yêu cầu thất bại ({status})",
   "app.errorHeading": "Có gì đó không ổn:(",

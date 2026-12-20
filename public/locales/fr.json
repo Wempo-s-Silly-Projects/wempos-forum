@@ -157,7 +157,7 @@
   "age.label": "tu es né quand ?",
   "age.month": "mois",
   "age.year": "année",
-  "age.help": "on s'en sert seulement pour vérifier que tu peux t'inscrire. on ne le garde pas.",
+  "age.help": "on ne le garde pas.",
   "api.invalidResponse": "Réponse invalide ({status})",
   "api.requestFailed": "La requête a échoué ({status})",
   "app.errorHeading": "Un truc a planté :(",

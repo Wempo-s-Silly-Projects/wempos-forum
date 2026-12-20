@@ -157,7 +157,7 @@
   "age.label": "ulizaliwa lini?",
   "age.month": "mwezi",
   "age.year": "mwaka",
-  "age.help": "tunatumia hii tu kuangalia kama unaweza kujiunga. hatuihifadhi.",
+  "age.help": "hatuihifadhi.",
   "api.invalidResponse": "Jibu lisilo sahihi ({status})",
   "api.requestFailed": "Ombi limeshindwa ({status})",
   "app.errorHeading": "Kuna tatizo limetokea :(",

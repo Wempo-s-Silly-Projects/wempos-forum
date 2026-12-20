@@ -157,7 +157,7 @@
   "age.label": "mikor születtél?",
   "age.month": "hónap",
   "age.year": "év",
-  "age.help": "csak arra használjuk, hogy megnézzük, csatlakozhatsz-e. nem mentjük el.",
+  "age.help": "nem mentjük el.",
   "api.invalidResponse": "Érvénytelen válasz ({status})",
   "api.requestFailed": "A kérés sikertelen ({status})",
   "app.errorHeading": "Valami elromlott:(",

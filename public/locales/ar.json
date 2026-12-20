@@ -157,7 +157,7 @@
   "age.label": "متى وُلدت؟",
   "age.month": "الشهر",
   "age.year": "السنة",
-  "age.help": "نستخدم هذا فقط للتحقق من أنك تستطيع الانضمام. لا نحفظه.",
+  "age.help": "لا نحفظه.",
   "api.invalidResponse": "استجابة غير صالحة ({status})",
   "api.requestFailed": "فشل الطلب ({status})",
   "app.errorHeading": "حدث خطأ ما :(",

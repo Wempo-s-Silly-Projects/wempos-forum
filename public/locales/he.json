@@ -157,7 +157,7 @@
   "age.label": "מתי נולדת?",
   "age.month": "חודש",
   "age.year": "שנה",
-  "age.help": "אנחנו משתמשים בזה רק כדי לבדוק שאפשר לך להצטרף. אנחנו לא שומרים את זה.",
+  "age.help": "אנחנו לא שומרים את זה.",
   "api.invalidResponse": "תגובה לא תקינה ({status})",
   "api.requestFailed": "הבקשה נכשלה ({status})",
   "app.errorHeading": "משהו השתבש :(",

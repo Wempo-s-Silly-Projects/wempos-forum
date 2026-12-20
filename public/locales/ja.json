@@ -157,7 +157,7 @@
   "age.label": "生まれた年月は？",
   "age.month": "月",
   "age.year": "年",
-  "age.help": "参加できるか確認するためだけに使います。保存はしません。",
+  "age.help": "保存はしません。",
   "api.invalidResponse": "無効なレスポンスです（{status}）",
   "api.requestFailed": "リクエストに失敗しました（{status}）",
   "app.errorHeading": "問題が発生しました:(",

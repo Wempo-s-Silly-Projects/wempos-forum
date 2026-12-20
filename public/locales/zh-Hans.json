@@ -157,7 +157,7 @@
   "age.label": "你是什么时候出生的？",
   "age.month": "月",
   "age.year": "年",
-  "age.help": "我们只用它来确认你能不能加入，不会保存。",
+  "age.help": "我们不会保存它。",
   "api.invalidResponse": "响应无效（{status}）",
   "api.requestFailed": "请求失败（{status}）",
   "app.errorHeading": "出错了 :(",

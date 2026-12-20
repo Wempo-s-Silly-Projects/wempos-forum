@@ -157,7 +157,7 @@
   "age.label": "kailan ka ipinanganak?",
   "age.month": "buwan",
   "age.year": "taon",
-  "age.help": "ginagamit lang namin ito para tingnan kung puwede kang sumali. hindi namin ito sine-save.",
+  "age.help": "hindi namin ito sine-save.",
   "api.invalidResponse": "Di-wastong tugon ({status})",
   "api.requestFailed": "Hindi natuloy ang request ({status})",
   "app.errorHeading": "May nangyaring mali:(",

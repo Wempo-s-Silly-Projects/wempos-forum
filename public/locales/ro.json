@@ -157,7 +157,7 @@
   "age.label": "când te-ai născut?",
   "age.month": "lună",
   "age.year": "an",
-  "age.help": "folosim asta doar ca să verificăm dacă te poți înscrie. nu o păstrăm.",
+  "age.help": "nu o păstrăm.",
   "api.invalidResponse": "Răspuns invalid ({status})",
   "api.requestFailed": "Cererea a eșuat ({status})",
   "app.errorHeading": "Ceva n-a mers bine:(",

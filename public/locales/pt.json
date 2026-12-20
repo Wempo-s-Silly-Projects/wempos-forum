@@ -157,7 +157,7 @@
   "age.label": "quando você nasceu?",
   "age.month": "mês",
   "age.year": "ano",
-  "age.help": "só usamos isso para conferir se você pode entrar. não guardamos.",
+  "age.help": "não guardamos.",
   "api.invalidResponse": "Resposta inválida ({status})",
   "api.requestFailed": "A requisição falhou ({status})",
   "app.errorHeading": "Algo deu errado :(",

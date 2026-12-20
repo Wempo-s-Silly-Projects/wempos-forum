@@ -157,7 +157,7 @@
   "age.label": "ᑖᓂᐢᐲ ᑳᓂᐦᑖᐏᑭᔭᐣ?",
   "age.month": "ᐲᓯᒼ",
   "age.year": "ᐊᐢᑭᐩ",
-  "age.help": "ᐆᒪ ᐱᑯ ᐁᐋᐸᒋᐦᑖᔮᐦᐠ ᑭᑕᑭᐢᑫᔨᐦᑕᒫᐦᐠ ᑮᐢᐱᐣ ᑭᑲᑮᐲᐦᑐᒁᐣ᙮ ᓇᒨᔭ ᐁᑲᓇᐍᔨᐦᑕᒫᐦᐠ᙮",
+  "age.help": "ᓇᒨᔭ ᐁᑲᓇᐍᔨᐦᑕᒫᐦᐠ᙮",
   "api.invalidResponse": "ᓇᒨᔭ ᑿᔭᐢᐠ ᓇᐢᑵᐘᓯᒧᐏᐣ ({status})",
   "api.requestFailed": "ᑲᑵᒋᒧᐏᐣ ᑮᒫᔨᐸᔨᐤ ({status})",
   "app.errorHeading": "ᑮᑿᐩ ᑮᒫᔨᐸᔨᐤ:(",

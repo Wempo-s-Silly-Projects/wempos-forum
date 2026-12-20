@@ -157,7 +157,7 @@
   "age.label": "p'eur veu genys?",
   "age.month": "mis",
   "age.year": "bledhen",
-  "age.help": "ni a'n devnydh hepken dhe wirhe mar kyllydh junya. ni wren ni y witha.",
+  "age.help": "ni wren ni y witha.",
   "api.invalidResponse": "Gorthyp anvalys ({status})",
   "api.requestFailed": "Govyn fyllys ({status})",
   "app.errorHeading": "Neppyth eth kamm:(",

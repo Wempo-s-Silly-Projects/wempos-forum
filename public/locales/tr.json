@@ -157,7 +157,7 @@
   "age.label": "ne zaman doğdun?",
   "age.month": "ay",
   "age.year": "yıl",
-  "age.help": "bunu sadece katılıp katılamayacağını kontrol etmek için kullanıyoruz. kaydetmiyoruz.",
+  "age.help": "kaydetmiyoruz.",
   "api.invalidResponse": "Geçersiz yanıt ({status})",
   "api.requestFailed": "İstek başarısız oldu ({status})",
   "app.errorHeading": "Bir şeyler ters gitti:(",

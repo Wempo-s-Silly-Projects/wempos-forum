@@ -157,7 +157,7 @@
   "age.label": "quandu sì natu?",
   "age.month": "mese",
   "age.year": "annu",
-  "age.help": "u adupremu solu per verificà chì tù poi aderisce. ùn u guardemu micca.",
+  "age.help": "ùn u guardemu micca.",
   "api.invalidResponse": "Risposta invalida ({status})",
   "api.requestFailed": "A dumanda hà fiascatu ({status})",
   "app.errorHeading": "Qualcosa ùn hà micca funziunatu:(",

@@ -157,7 +157,7 @@
   "age.label": "wanneer is jy gebore?",
   "age.month": "maand",
   "age.year": "jaar",
-  "age.help": "ons gebruik dit net om te kyk of jy kan aansluit. ons stoor dit nie.",
+  "age.help": "ons stoor dit nie.",
   "api.invalidResponse": "Ongeldige antwoord ({status})",
   "api.requestFailed": "Versoek het misluk ({status})",
   "app.errorHeading": "Iets het skeefgeloop:(",

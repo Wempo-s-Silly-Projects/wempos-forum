@@ -157,7 +157,7 @@
   "age.label": "መቼ ተወለድክ?",
   "age.month": "ወር",
   "age.year": "ዓመት",
-  "age.help": "ይህን የምንጠቀመው መቀላቀል እንደምትችል ለማረጋገጥ ብቻ ነው። አናስቀምጠውም።",
+  "age.help": "አናስቀምጠውም።",
   "api.invalidResponse": "ልክ ያልሆነ ምላሽ ({status})",
   "api.requestFailed": "ጥያቄው አልተሳካም ({status})",
   "app.errorHeading": "የሆነ ችግር ተፈጥሯል:(",

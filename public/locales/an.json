@@ -157,7 +157,7 @@
   "age.label": "quán naciés?",
   "age.month": "mes",
   "age.year": "anyo",
-  "age.help": "solo lo femos servir ta comprebar que puetz unir-te. no lo alzamos.",
+  "age.help": "no lo alzamos.",
   "api.invalidResponse": "Respuesta no valida ({status})",
   "api.requestFailed": "A petición ha fallau ({status})",
   "app.errorHeading": "Bella cosa ha iu malament:(",

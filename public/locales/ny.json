@@ -157,7 +157,7 @@
   "age.label": "unabadwa liti?",
   "age.month": "mwezi",
   "age.year": "chaka",
-  "age.help": "timagwiritsa ntchito izi pongoona ngati ungalowe nawo. sitizisunga.",
+  "age.help": "sitizisunga.",
   "api.invalidResponse": "Yankho losayenera ({status})",
   "api.requestFailed": "Pempho lalephera ({status})",
   "app.errorHeading": "Pali cholakwika:(",

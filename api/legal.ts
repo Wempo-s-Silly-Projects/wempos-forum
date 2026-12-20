@@ -187,7 +187,7 @@ for EU and UK users, Cloudflare's data processing terms include the standard con
 - **anonymous statistics**: 90 days.
 - **AI translation cache**: up to 6 hours.
 - **age check at sign-up**: not kept at all.
-- **children's information**: we don't collect it on purpose (see section 9), and we don't keep it longer than reasonably necessary. if we confirm an account belongs to a child under the minimum age, we only keep it long enough to erase it: it's gone from the live forum and the private archive within 30 days, and from backups within 90 days, when those backups expire. if we ever restore a backup, we apply those erasures again before it goes live.
+- **children's information**: we don't collect it on purpose (see section 9), so there's no purpose we keep it for, and our only business need is to hold it long enough to find it and erase it. we don't keep it longer than reasonably necessary, and never indefinitely. if we confirm an account belongs to a child under the minimum age, we only keep it long enough to erase it: it's gone from the live forum and the private archive within 30 days, and from backups within 90 days, when those backups expire. if we ever restore a backup, we apply those erasures again before it goes live.
 - **backups**: we sometimes take a database backup. copies are kept privately and deleted when they're no longer needed, so deleted data can stay in an old backup for a while.
 
 ## 8. your rights
@@ -205,13 +205,17 @@ Wempo's Forum is for a general audience and isn't made for children. you need to
 
 we don't run a parental consent process, so we don't knowingly collect personal information from children under 13 (or under 14 in South Korea and China), and we never sell it, use it for ads or share it with anyone except Cloudflare, our host (section 5), which only processes it for us.
 
+**what a child's account would hold, if one slipped through**: the same things as any account (section 2): a username and display name, a password hash, sign-in security settings, the sign-up consent record, whatever they post or upload, messages, settings, and the technical data. posts, replies, profile fields, the display name and uploads are public, so a child could make personal information public there. we use all of it only to run the account and the forum. Cloudflare (our host, section 5) processes it for us to run the site, and jsDelivr sees the IP address and User-Agent of any browser that downloads the forum's files from it. we don't use any of it for ads, and nothing else is shared.
+
+**identifiers we use to run the site**: the sign-in cookie, the bot check's pass, the keyed hash of a network address (for bans and the sign-up limit) and the IP address while a request is handled. these are only used to keep you signed in, protect the forum and make it work. we never use them to contact a specific person, to build a profile of anyone, or for ads.
+
 **if a child has an account anyway** (for parents and guardians):
 
 - **ask us to erase it**: email ${LEGAL_CONTACT} with the username. we don't ask for ID documents, but we'll do a simple check that the request really comes from the child's parent or guardian (for example, asking about details of the account), so nobody can get someone else's account wiped just by knowing a username. then we erase the whole account: the account, posts and replies, uploads, messages, reactions, follows, settings, sessions, network hashes, the consent record, and the private archived copies of their deleted posts that we'd normally keep. we don't keep a note saying why. section 7 says how fast.
 - **see what it holds first**: if you'd like a copy before it's erased, say so. before we show anything, we'll check more carefully that you really are the child's parent or legal guardian, so a stranger can't get a child's information by asking.
 - **no child accounts**: we don't allow accounts for children under the minimum age, so when we confirm one, we close it and delete its data. that also stops any further collection.
 - **existing accounts**: we don't re-check the age of people who joined before the age question existed. if an account is reported and we confirm it belongs to a child under the minimum age, a person on our side closes and erases it as above. nothing does this automatically.
-- **who to contact**: Wempo, at ${LEGAL_CONTACT}. the forum's address is wempos-forum.com.
+- **who to contact**: Wempo, at ${LEGAL_CONTACT}. the forum's website is wempos-forum.com.
 
 ## 10. security
 

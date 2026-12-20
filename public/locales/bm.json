@@ -157,7 +157,7 @@
   "age.label": "i bangera tuma jumɛn?",
   "age.month": "kalo",
   "age.year": "san",
-  "age.help": "an b'o kɛ dɔrɔn ka a lajɛ ni i bɛ se ka don. an t'a mara.",
+  "age.help": "an t'a mara.",
   "api.invalidResponse": "Jaabi tɛ ɲɛ ({status})",
   "api.requestFailed": "Ɲininkali ma se ({status})",
   "app.errorHeading": "Fili dɔ kɛra:(",

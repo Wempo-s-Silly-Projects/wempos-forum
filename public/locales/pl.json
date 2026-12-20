@@ -157,7 +157,7 @@
   "age.label": "kiedy się urodziłeś?",
   "age.month": "miesiąc",
   "age.year": "rok",
-  "age.help": "używamy tego tylko, żeby sprawdzić, czy możesz dołączyć. nie zapisujemy tego.",
+  "age.help": "nie zapisujemy tego.",
   "api.invalidResponse": "Nieprawidłowa odpowiedź ({status})",
   "api.requestFailed": "Żądanie nie powiodło się ({status})",
   "app.errorHeading": "Coś poszło nie tak :(",

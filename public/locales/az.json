@@ -157,7 +157,7 @@
   "age.label": "nə vaxt doğulmusan?",
   "age.month": "ay",
   "age.year": "il",
-  "age.help": "bunu yalnız qoşula biləcəyini yoxlamaq üçün istifadə edirik. saxlamırıq.",
+  "age.help": "saxlamırıq.",
   "api.invalidResponse": "Yanlış cavab ({status})",
   "api.requestFailed": "Sorğu alınmadı ({status})",
   "app.errorHeading": "Nəsə səhv getdi:(",

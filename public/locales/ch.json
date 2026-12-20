@@ -157,7 +157,7 @@
   "age.label": "ngai'an na mafañågu hao?",
   "age.month": "mes",
   "age.year": "såkkan",
-  "age.help": "in usa este ha' para in tingo' kao siña hao humålom. ti in na'lo'la'.",
+  "age.help": "ti in na'lo'la'.",
   "api.invalidResponse": "Taya' balen i respuesta ({status})",
   "api.requestFailed": "Malachi i petision ({status})",
   "app.errorHeading": "Guaha problema:(",

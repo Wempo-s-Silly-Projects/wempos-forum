@@ -157,7 +157,7 @@
   "age.label": "kapan kamu lahir?",
   "age.month": "bulan",
   "age.year": "tahun",
-  "age.help": "kami cuma pakai ini untuk cek apakah kamu boleh gabung. kami tidak menyimpannya.",
+  "age.help": "kami tidak menyimpannya.",
   "api.invalidResponse": "Respons tidak valid ({status})",
   "api.requestFailed": "Permintaan gagal ({status})",
   "app.errorHeading": "Ada yang salah:(",

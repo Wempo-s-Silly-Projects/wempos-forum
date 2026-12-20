@@ -157,7 +157,7 @@
   "age.label": "when were you born?",
   "age.month": "month",
   "age.year": "year",
-  "age.help": "we only use this to check you can join. we don't save it.",
+  "age.help": "we don't save it.",
   "api.invalidResponse": "the server sent back something weird ({status}). try again?",
   "api.requestFailed": "that didn't go through ({status}). try again?",
   "app.errorHeading": "something went wrong :(",

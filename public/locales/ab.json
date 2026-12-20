@@ -157,7 +157,7 @@
   "age.label": "уара шаҟаҩык ушьҭоу?",
   "age.month": "амза",
   "age.year": "ашықәс",
-  "age.help": "абри ҳахьчоит уҭалара уҳәшьара азы мацара. иҳамхьчом.",
+  "age.help": "иҳамхьчом.",
   "api.invalidResponse": "Иашам аҭак ({status})",
   "api.requestFailed": "Азҵаара ҟаломызт ({status})",
   "app.errorHeading": "Агха ҟалеит:(",

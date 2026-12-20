@@ -157,7 +157,7 @@
   "age.label": "bila kamu dilahirkan?",
   "age.month": "bulan",
   "age.year": "tahun",
-  "age.help": "kami hanya guna ini untuk semak sama ada kamu boleh sertai. kami tidak menyimpannya.",
+  "age.help": "kami tidak menyimpannya.",
   "api.invalidResponse": "Respons tidak sah ({status})",
   "api.requestFailed": "Permintaan gagal ({status})",
   "app.errorHeading": "Ada yang tidak kena:(",

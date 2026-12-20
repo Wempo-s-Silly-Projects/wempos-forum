@@ -157,7 +157,7 @@
   "age.label": "kada si rođen?",
   "age.month": "mjesec",
   "age.year": "godina",
-  "age.help": "koristimo ovo samo da provjerimo možeš li se pridružiti. ne spremamo to.",
+  "age.help": "ne spremamo to.",
   "api.invalidResponse": "Nevaljan odgovor ({status})",
   "api.requestFailed": "Zahtjev nije uspio ({status})",
   "app.errorHeading": "Nešto je pošlo po zlu:(",

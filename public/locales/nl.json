@@ -157,7 +157,7 @@
   "age.label": "wanneer ben je geboren?",
   "age.month": "maand",
   "age.year": "jaar",
-  "age.help": "we gebruiken dit alleen om te checken of je mag meedoen. we slaan het niet op.",
+  "age.help": "we slaan het niet op.",
   "api.invalidResponse": "Ongeldig antwoord ({status})",
   "api.requestFailed": "Verzoek mislukt ({status})",
   "app.errorHeading": "Er ging iets mis :(",

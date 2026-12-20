@@ -157,7 +157,7 @@
   "age.label": "quan vas néixer?",
   "age.month": "mes",
   "age.year": "any",
-  "age.help": "només ho fem servir per comprovar que pots unir-te. no ho desem.",
+  "age.help": "no ho desem.",
   "api.invalidResponse": "Resposta no vàlida ({status})",
   "api.requestFailed": "La petició ha fallat ({status})",
   "app.errorHeading": "Alguna cosa ha anat malament :(",

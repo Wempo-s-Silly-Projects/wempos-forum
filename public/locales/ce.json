@@ -157,7 +157,7 @@
   "age.label": "хьо мацах вина?",
   "age.month": "бутт",
   "age.year": "шо",
-  "age.help": "хьо дӏавала мега я ца мега хьажа бен ца лелабо оха иза. оха иза ца ларло.",
+  "age.help": "оха иза ца ларло.",
   "api.invalidResponse": "Нийса боцу жоп ({status})",
   "api.requestFailed": "Дехар ца кхочу ({status})",
   "app.errorHeading": "Цхьа хӏума нисса ца даьлла:(",

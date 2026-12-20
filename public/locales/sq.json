@@ -157,7 +157,7 @@
   "age.label": "kur ke lindur?",
   "age.month": "muaji",
   "age.year": "viti",
-  "age.help": "e përdorim vetëm për të parë nëse mund të bashkohesh. nuk e ruajmë.",
+  "age.help": "nuk e ruajmë.",
   "api.invalidResponse": "Përgjigje e pavlefshme ({status})",
   "api.requestFailed": "Kërkesa dështoi ({status})",
   "app.errorHeading": "Diçka shkoi keq:(",

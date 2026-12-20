@@ -157,7 +157,7 @@
   "age.label": "ե՞րբ ես ծնվել",
   "age.month": "ամիս",
   "age.year": "տարի",
-  "age.help": "սա օգտագործում ենք միայն ստուգելու, թե կարող ես միանալ։ չենք պահում։",
+  "age.help": "չենք պահում։",
   "api.invalidResponse": "Անվավեր պատասխան ({status})",
   "api.requestFailed": "Հարցումը ձախողվեց ({status})",
   "app.errorHeading": "Ինչ-որ բան սխալ գնաց:(",

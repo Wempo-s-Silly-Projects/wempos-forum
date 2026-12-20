@@ -157,7 +157,7 @@
   "age.label": "kiam vi naskiĝis?",
   "age.month": "monato",
   "age.year": "jaro",
-  "age.help": "ni uzas tion nur por kontroli, ĉu vi rajtas aliĝi. ni ne konservas ĝin.",
+  "age.help": "ni ne konservas ĝin.",
   "api.invalidResponse": "Nevalida respondo ({status})",
   "api.requestFailed": "Peto malsukcesis ({status})",
   "app.errorHeading": "Io misfunkciis:(",

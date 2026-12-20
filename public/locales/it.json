@@ -157,7 +157,7 @@
   "age.label": "quando sei nato?",
   "age.month": "mese",
   "age.year": "anno",
-  "age.help": "lo usiamo solo per controllare che tu possa iscriverti. non lo salviamo.",
+  "age.help": "non lo salviamo.",
   "api.invalidResponse": "Risposta non valida ({status})",
   "api.requestFailed": "Richiesta non riuscita ({status})",
   "app.errorHeading": "Qualcosa è andato storto :(",

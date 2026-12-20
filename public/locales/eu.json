@@ -157,7 +157,7 @@
   "age.label": "noiz jaio zinen?",
   "age.month": "hilabetea",
   "age.year": "urtea",
-  "age.help": "sartu zaitezkeen egiaztatzeko bakarrik erabiltzen dugu. ez dugu gordetzen.",
+  "age.help": "ez dugu gordetzen.",
   "api.invalidResponse": "Erantzun baliogabea ({status})",
   "api.requestFailed": "Eskaerak huts egin du ({status})",
   "app.errorHeading": "Zerbait gaizki joan da:(",

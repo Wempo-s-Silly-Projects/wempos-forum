@@ -157,7 +157,7 @@
   "age.label": "millal sa sündisid?",
   "age.month": "kuu",
   "age.year": "aasta",
-  "age.help": "kasutame seda ainult, et kontrollida, kas saad liituda. me ei salvesta seda.",
+  "age.help": "me ei salvesta seda.",
   "api.invalidResponse": "Vigane vastus ({status})",
   "api.requestFailed": "Päring ebaõnnestus ({status})",
   "app.errorHeading": "Midagi läks valesti:(",

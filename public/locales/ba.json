@@ -157,7 +157,7 @@
   "age.label": "һин ҡасан тыуғанһың?",
   "age.month": "ай",
   "age.year": "йыл",
-  "age.help": "быны тик ҡушыла алыуыңды тикшереү өсөн генә ҡулланабыҙ. һаҡламайбыҙ.",
+  "age.help": "һаҡламайбыҙ.",
   "api.invalidResponse": "Дөрөҫ булмаған яуап ({status})",
   "api.requestFailed": "Һорау үтәлмәне ({status})",
   "app.errorHeading": "Ниҙер дөрөҫ булманы:(",

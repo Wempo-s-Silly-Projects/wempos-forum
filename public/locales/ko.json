@@ -157,7 +157,7 @@
   "age.label": "언제 태어났나요?",
   "age.month": "월",
   "age.year": "년",
-  "age.help": "가입할 수 있는지 확인하는 데만 써요. 저장하지 않아요.",
+  "age.help": "저장하지 않아요.",
   "api.invalidResponse": "잘못된 응답이에요 ({status})",
   "api.requestFailed": "요청에 실패했어요 ({status})",
   "app.errorHeading": "문제가 생겼어요:(",

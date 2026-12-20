@@ -157,7 +157,7 @@
   "age.label": "wanem taem oli bonem yu?",
   "age.month": "manis",
   "age.year": "yia",
-  "age.help": "mifala i yusum hemia nomo blong jekem sapos yu save joen. mifala i no kipim.",
+  "age.help": "mifala i no kipim.",
   "api.invalidResponse": "Ansa i no stret ({status})",
   "api.requestFailed": "Rikwes i fel ({status})",
   "app.errorHeading": "Wan samting i no stret:(",

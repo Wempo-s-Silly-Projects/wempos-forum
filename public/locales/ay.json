@@ -157,7 +157,7 @@
   "age.label": "kunapachas yuriwayta?",
   "age.month": "phaxsi",
   "age.year": "mara",
-  "age.help": "akax mantañamatakikiw uñjañatakikiw apnaqtanxa. janiw imktanti.",
+  "age.help": "janiw imktanti.",
   "api.invalidResponse": "Jan walit kutt'ayawi ({status})",
   "api.requestFailed": "Mayiwix pantjasiwa ({status})",
   "app.errorHeading": "Kunas pantjasiwa:(",

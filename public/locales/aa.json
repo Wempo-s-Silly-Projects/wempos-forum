@@ -157,7 +157,7 @@
   "age.label": "ama dooro mennal yeyen?",
   "age.month": "alsa",
   "age.year": "sanat",
-  "age.help": "tah sinni duddah tibbixeemih ceelaanamah faxximta. ma kaaxaamnu.",
+  "age.help": "ma kaaxaamnu.",
   "api.invalidResponse": "Meqe hinna gaxsa ({status})",
   "api.requestFailed": "Esserti dirrime ({status})",
   "app.errorHeading": "Teyna umah tekke:(",

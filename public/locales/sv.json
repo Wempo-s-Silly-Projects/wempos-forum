@@ -157,7 +157,7 @@
   "age.label": "när är du född?",
   "age.month": "månad",
   "age.year": "år",
-  "age.help": "vi använder det bara för att kolla att du får gå med. vi sparar det inte.",
+  "age.help": "vi sparar det inte.",
   "api.invalidResponse": "Ogiltigt svar ({status})",
   "api.requestFailed": "Begäran misslyckades ({status})",
   "app.errorHeading": "Något gick fel:(",

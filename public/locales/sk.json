@@ -157,7 +157,7 @@
   "age.label": "kedy si sa narodil?",
   "age.month": "mesiac",
   "age.year": "rok",
-  "age.help": "používame to len na kontrolu, či sa môžeš pridať. neukladáme to.",
+  "age.help": "neukladáme to.",
   "api.invalidResponse": "Neplatná odpoveď ({status})",
   "api.requestFailed": "Požiadavka zlyhala ({status})",
   "app.errorHeading": "Niečo sa pokazilo:(",
