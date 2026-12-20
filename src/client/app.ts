@@ -123,6 +123,7 @@ const routeProgress = createRouteProgress();
 // Batch M: opt-in fun extras (all off by default; public/js/fun/). v5.84:
 // fun-gate.js imports fun/ only once a switch is on.
 import { enhanceFunView, noteUnreadCount, startFunExtras } from "./fun-gate.ts";
+import { syncAutoTranslateFromSession } from "./auto-translate-pref.ts";
 
 // One /api/version answer per minute, shared by the route guard, the
 // version tag and the stale-build timer (each ask is a Worker request).
@@ -139,6 +140,8 @@ interface SessionUser {
   readonly role?: unknown;
   readonly accountsV2?: AccountsV2Status | null;
   readonly invitedBy?: string;
+  // Auto-translate off switch: the account copy (api/core/auto-translate-pref.ts).
+  readonly autoTranslate?: boolean;
   readonly [field: string]: unknown;
 }
 interface Session {
@@ -224,6 +227,8 @@ async function prepareRouteContext(version: unknown): Promise<RouteContext | nul
     if (version !== state.renderVersion) return null;
   }
   state.currentUser = session.user;
+  // Auto-translate off switch: a member's account choice wins on this device.
+  syncAutoTranslateFromSession(session.user);
   markSessionKnown();
   state.unreadNotifications = session.user ? normaliseTabCount(session.unreadNotifications) : 0;
   noteUnreadCount(state.unreadNotifications);

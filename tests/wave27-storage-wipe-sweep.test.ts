@@ -44,6 +44,7 @@ const DEVICE_PREF_FILES = new Map([
   ["tab-unread.js", "unread count in the tab title on/off"],
   ["routes/feed.js", "square/round corners preference"],
   ["dm-effects.js", "DM effects on/off"],
+  ["auto-translate-pref.js", "AI auto-translate on/off (guests use it too; a member's copy also lives on the account, 2026-12-20)"],
   ["i18n.js", "interface language"],
   ["banner.js", "which site banner this browser dismissed (same for every account, like Discourse's guest dismissal)"],
   ["welcome-banner.js", "which welcome banner text this browser dismissed (guests dismiss it too; no account data; Discourse-parity D11)"],

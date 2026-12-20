@@ -72,6 +72,8 @@ import { createTabUnreadToggle } from "../tab-unread.ts";
 import { loadFunExtras } from "../fun-gate.ts";
 import { loadRouteModule } from "../route-modules.ts";
 import { createAppearanceReset } from "../appearance-reset.ts";
+import { createAutoTranslatePanel } from "../auto-translate-pref.ts";
+import { siteModuleOn } from "../site-modules.ts";
 import { createDataExportPanel, downloadMyData } from "../data-export.ts";
 import { renderHideProfileSettings } from "../hide-profile.ts";
 import { renderAboutMeSettings } from "../user-fields.ts";
@@ -268,6 +270,8 @@ function renderAccountSettings(
   // Wave 5.7 F3: one button that puts every display choice back, last.
   appearance.append(createAppearanceReset(document, storage, appearance));
   account.append(appearance);
+  // Auto-translate off switch (2026-12-20): only while AI translation exists.
+  if (siteModuleOn("translate")) account.append(createAutoTranslatePanel(document, { storage }));
   // Fun extras (Batch M): opt-in effects, all off by default, this device only.
   // v5.84: fun/ is imported by the settings route (fun-gate.js), not at boot.
   if (createFunExtrasPanel) account.append(createFunExtrasPanel(document, storage, { win: window }));

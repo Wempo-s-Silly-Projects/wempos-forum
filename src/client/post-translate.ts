@@ -27,8 +27,11 @@
 // two; both stay in the page, the one not shown carries `hidden`. Posts in
 // the reader's language never leave the browser. The card's raw body
 // (article.postBody) is never changed, so editing, quoting and "save as
-// text" keep the original. Off with the "translate" module.
+// text" keep the original. Off for everyone with the "translate" module;
+// off for one reader with the auto-translate switch (auto-translate-pref.ts),
+// which lives on every translated note and in Settings.
 import { api, fieldOf } from "./api.ts";
+import { AUTO_TRANSLATE_EVENT, autoTranslateOn, setAutoTranslate } from "./auto-translate-pref.ts";
 import { currentLocale, t } from "./i18n.ts";
 import { detectLanguage } from "./lang-detect.ts";
 import { siteModuleOn } from "./site-modules.ts";
@@ -51,6 +54,8 @@ export interface AutoTranslateOptions {
   request?: TranslationRequest;
   detect?: (body: string) => Promise<string | null>;
   moduleOn?: (id: string) => boolean;
+  /** Is auto-translate on for this reader? (auto-translate-pref.ts) */
+  enabled?: () => boolean;
 }
 
 interface QueueItem {
@@ -138,7 +143,58 @@ const setShown = (nodes: readonly HTMLElement[], shown: boolean): void => {
   for (const node of nodes) node.hidden = !shown;
 };
 
-// The note under a translated body, with its toggle.
+// Auto-translate off switch (2026-12-20): every card that found a foreign
+// post registers here, so flipping the switch on one card (or in Settings)
+// updates every card on the page at once. Turning it off puts each original
+// back and makes no further translation calls; turning it on asks again
+// (answers already fetched this page load come from the `answers` map).
+interface LiveCard {
+  readonly anchor: HTMLElement;
+  goOff(): void;
+  goOn(): void;
+}
+const liveCards = new Set<LiveCard>();
+
+/** Paint the switch's state onto every live card. */
+export function applyAutoTranslateChoice(on: boolean): void {
+  for (const card of [...liveCards]) {
+    if (card.anchor.isConnected === false) {
+      liveCards.delete(card);
+      continue;
+    }
+    if (on) card.goOn();
+    else card.goOff();
+  }
+}
+
+function flipAutoTranslate(on: boolean): void {
+  applyAutoTranslateChoice(on);
+  void setAutoTranslate(on);
+}
+
+let listening = false;
+function listenForChoice(): void {
+  if (listening || typeof globalThis.addEventListener !== "function") return;
+  listening = true;
+  globalThis.addEventListener(AUTO_TRANSLATE_EVENT, (event) => {
+    const on = (event as CustomEvent<{ on?: unknown }>).detail?.on;
+    if (typeof on === "boolean") applyAutoTranslateChoice(on);
+  });
+}
+
+function textButton(document: Document, className: string, text: string, onClick: () => void): HTMLButtonElement {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = className;
+  button.textContent = text;
+  button.addEventListener("click", (event) => {
+    event.preventDefault();
+    onClick();
+  });
+  return button;
+}
+
+// The note under a translated body, with its toggle and the off switch.
 function createNote(
   document: Document,
   from: string,
@@ -149,7 +205,8 @@ function createNote(
   note.className = "post-translation-note";
   const label = document.createElement("span");
   label.className = "post-translation-label";
-  label.textContent = t("render.translatedFrom", { language: languageName(from) });
+  // Says plainly that a machine wrote this version (AI transparency).
+  label.textContent = t("autoTranslate.translatedByAi", { language: languageName(from) });
   const toggle = document.createElement("button");
   toggle.type = "button";
   toggle.className = "button button-quiet post-translation-toggle";
@@ -163,20 +220,40 @@ function createNote(
     event.preventDefault();
     show(toggle.getAttribute("aria-pressed") !== "true");
   });
-  note.append(label, document.createTextNode(" · "), toggle);
+  const off = textButton(document, "button button-quiet post-translation-off", t("autoTranslate.turnOff"), () => flipAutoTranslate(false));
+  note.append(label, document.createTextNode(" · "), toggle, document.createTextNode(" · "), off);
   show(false);
   return note;
 }
 
-// Swaps the translated body in after `nodes` (the rendered original blocks,
-// in order, all children of one parent). renderInto(target, body) paints
-// body blocks into target exactly like the original.
-export function applyTranslation(
+// The quiet line a foreign post gets while auto-translate is off. It makes
+// no request; its button turns the switch back on for every card.
+export function createOffNote(document: Document, from: string): HTMLElement {
+  const note = document.createElement("p");
+  // Same class as the translated note, so an open edit form hides it too
+  // (render.js matches the class name exactly).
+  note.className = "post-translation-note";
+  note.dataset.autoTranslate = "off";
+  const label = document.createElement("span");
+  label.className = "post-translation-label";
+  label.textContent = t("autoTranslate.offNote", { language: languageName(from) });
+  const on = textButton(document, "button button-quiet post-translation-on", t("autoTranslate.turnOn"), () => flipAutoTranslate(true));
+  note.append(label, document.createTextNode(" · "), on);
+  return note;
+}
+
+interface Painted {
+  note: HTMLElement;
+  translated: HTMLElement[];
+  originals: HTMLElement[];
+}
+
+function paintTranslation(
   document: Document,
   nodes: readonly HTMLElement[],
   translation: Translation | null | undefined,
   renderInto: RenderInto,
-): HTMLElement | null {
+): Painted | null {
   const last = nodes[nodes.length - 1];
   if (!last?.parentNode || !translation?.body) return null;
   const holder = document.createElement("div");
@@ -189,7 +266,19 @@ export function applyTranslation(
   const originals = nodes.filter((node) => !node.hidden);
   const note = createNote(document, translation.from, originals, translated);
   last.after(...translated, note);
-  return note;
+  return { note, translated, originals };
+}
+
+// Swaps the translated body in after `nodes` (the rendered original blocks,
+// in order, all children of one parent). renderInto(target, body) paints
+// body blocks into target exactly like the original.
+export function applyTranslation(
+  document: Document,
+  nodes: readonly HTMLElement[],
+  translation: Translation | null | undefined,
+  renderInto: RenderInto,
+): HTMLElement | null {
+  return paintTranslation(document, nodes, translation, renderInto)?.note ?? null;
 }
 
 function whenNearScreen(element: Element, run: () => void): void {
@@ -206,8 +295,75 @@ function whenNearScreen(element: Element, run: () => void): void {
   observer.observe(element);
 }
 
+interface CardContext {
+  document: Document;
+  nodes: readonly HTMLElement[];
+  renderInto: RenderInto;
+  postId: number;
+  body: string;
+  from: string;
+  to: string;
+  request: TranslationRequest;
+  enabled: () => boolean;
+}
+
+// One foreign post's card: shows the translation or the off line, and
+// follows the switch both ways.
+function registerCard(context: CardContext): LiveCard {
+  const { document, nodes, renderInto, postId, body, from, to, request, enabled } = context;
+  const last = nodes[nodes.length - 1] as HTMLElement;
+  let painted: Painted | null = null;
+  let offNote: HTMLElement | null = null;
+  let asking = false;
+  const showOff = (): void => {
+    if (offNote) return;
+    offNote = createOffNote(document, from);
+    last.after(offNote);
+  };
+  const translate = async (): Promise<void> => {
+    if (painted || asking) return;
+    asking = true;
+    try {
+      const translation = await fetchTranslation(postId, body, from, to, request);
+      // The switch may have flipped while the answer was on its way.
+      if (!enabled()) {
+        showOff();
+        return;
+      }
+      if (translation && !painted) painted = paintTranslation(document, nodes, translation, renderInto);
+    } finally {
+      asking = false;
+    }
+  };
+  const card: LiveCard = {
+    anchor: last,
+    goOff() {
+      if (painted) {
+        for (const node of painted.translated) node.remove();
+        painted.note.remove();
+        setShown(painted.originals, true);
+        painted = null;
+      }
+      if (!asking) showOff();
+    },
+    goOn() {
+      if (offNote) {
+        offNote.remove();
+        offNote = null;
+      }
+      void translate().catch(() => { /* the post stays as written */ });
+    },
+  };
+  liveCards.add(card);
+  if (enabled()) card.goOn();
+  else showOff();
+  return card;
+}
+
 // The render hook (render.js createPostCard). Never throws; a post that
-// can't be translated simply stays as written.
+// can't be translated simply stays as written. With auto-translate off
+// (auto-translate-pref.ts) a foreign post gets the quiet off line and the
+// server is never asked.
 export function attachAutoTranslate(
   document: Document,
   article: Element,
@@ -216,6 +372,7 @@ export function attachAutoTranslate(
   renderInto: RenderInto,
   {
     locale = currentLocale(), request = api, detect = detectLanguage, moduleOn = siteModuleOn,
+    enabled = autoTranslateOn,
   }: AutoTranslateOptions = {},
 ): void {
   try {
@@ -223,12 +380,12 @@ export function attachAutoTranslate(
     const to = modelLanguage(locale);
     const postId = Number(post?.id);
     if (!moduleOn("translate") || !to || !body.trim() || !postId || !nodes?.length) return;
+    listenForChoice();
     whenNearScreen(article, async () => {
       try {
         const from = modelLanguage(await detect(body));
         if (!from || from === to) return;
-        const translation = await fetchTranslation(postId, body, from, to, request);
-        if (translation) applyTranslation(document, nodes, translation, renderInto);
+        registerCard({ document, nodes, renderInto, postId, body, from, to, request, enabled: () => enabled() });
       } catch {
         // The post stays as written.
       }

@@ -50,6 +50,7 @@ import { ACTIVE_BAN_SQL } from "./core/visibility.ts";
 import { accountsV2Status, readAccountVersion } from "./core/accounts-v2.ts";
 import { getSetting } from "./core/site-settings.ts";
 import { applyDefaultHideProfile } from "./core/hidden-profile.ts";
+import { readAutoTranslate } from "./core/auto-translate-pref.ts";
 import { giveInviteUseBack, takeInviteUse } from "./invite-codes.ts";
 import { sendWelcomeMessage } from "./welcome.ts";
 import { consentRegionReply, readSignupConsent, storeSignupConsent } from "./core/signup-consent.ts";
@@ -194,6 +195,8 @@ async function handleSessionRoute(request: Request, env: Env, url: URL, path: st
           onboarding: await onboardingFacts(env, existing.user),
           // Accounts v2: version + deadline for the countdown banner.
           accountsV2: accountsV2Status(await readAccountVersion(env, existing.user.id)),
+          // Auto-translate off switch: the account copy, so a new device follows it.
+          autoTranslate: await readAutoTranslate(env, existing.user.id),
         },
         csrfToken: existing.csrfToken,
         unreadNotifications: await unreadCount(env, existing.user.id, existing.user.role),

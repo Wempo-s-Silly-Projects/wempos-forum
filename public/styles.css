@@ -4099,13 +4099,17 @@ mark.search-hit {
 }
 
 /* Auto-translated posts (2026-12-15): the quiet note under a translated
-   body, "Translated from Spanish · Show original". */
+   body, "Translated by AI from Spanish · Show original · Turn off
+   auto-translate". With the switch off (2026-12-20) the same note says the
+   post is in another language and offers "Turn it on". */
 .post-translation-note {
   margin: 0.25rem 0 0.5rem;
   color: var(--muted);
   font-size: 0.85rem;
 }
-.post-translation-toggle {
+.post-translation-toggle,
+.post-translation-off,
+.post-translation-on {
   padding: 0 0.25rem;
   font-size: inherit;
   text-decoration: underline;

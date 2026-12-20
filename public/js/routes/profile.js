@@ -70,6 +70,7 @@ import { cropAvatarFile, shouldCropAvatar } from "../avatar-crop.js";
 import { applyProfileHeader } from "../profile-header.js";
 import { SETTINGS_PATH } from "../settings-groups.js";
 import { cakedayOn, createCakedayBadge, isCakeday } from "../cakeday.js";
+import { createAiBadge, isBotUsername } from "../bots.js";
 import { renderUserSummary } from "../user-summary.js";
 import { renderRewind } from "../rewind.js";
 import { renderProfileFields } from "../user-fields.js";
@@ -206,6 +207,8 @@ function renderProfile(profile         , session                )       {
       "role-badge role-badge-" + profile.role,
       profile.role === "owner" ? t("profile.roleOwner") : t("profile.roleAdmin")));
   }
+  // AI badge (2026-12-20): the forum's AI agents (bots.ts) are marked here too.
+  if (isBotUsername(profile.username)) flairRow.append(createAiBadge(document));
   // Early v2 badge (2026-12-16): upgraded to Accounts v2 before the deadline.
   if (profile.earlyV2 === true) {
     const v2Badge = element("span", "role-badge role-badge-v2", t("render.earlyV2"));

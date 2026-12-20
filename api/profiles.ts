@@ -56,6 +56,7 @@ import { handleStatusRoutes, readStatus } from "./user-status.ts";
 import { earlyV2Sql } from "./core/accounts-v2.ts";
 import { unlistedFilterSql } from "./core/unlisted.ts";
 import { handleHideProfileRoutes, profileHiddenFrom } from "./core/hidden-profile.ts";
+import { AUTO_TRANSLATE_OFF_PREFIX, handleAutoTranslateRoutes } from "./core/auto-translate-pref.ts";
 
 // PATCH /api/me carries up to a 10,000-character bio, so this route lifts the
 // 16 KB global JSON cap to 64 KB (Task 2 pre-approved per-route interface).
@@ -650,6 +651,8 @@ export function accountDeletionStatements(db: ForumDb, userId: number, { archive
     db.prepare("DELETE FROM email_tokens WHERE user_id = ?").bind(userId),
     db.prepare("DELETE FROM email_sends WHERE user_id = ?").bind(userId),
     db.prepare("DELETE FROM account_emails WHERE user_id = ?").bind(userId),
+    // Auto-translate off switch (2026-12-20): the member's one settings row.
+    db.prepare("DELETE FROM site_settings WHERE key = ?").bind(AUTO_TRANSLATE_OFF_PREFIX + userId),
     // Tags (0070) cascade off their creator. They belong to the forum, not to
     // whoever typed them in, so an admin's tags move to another admin (the
     // owner first) before the row goes. With nobody to take them they cascade.
@@ -691,6 +694,7 @@ async function handleProfileRoutes(request: Request, env: Env, url: URL, path: s
     handlePronounsRoutes,
     handleProfileHeaderRoutes,
     handleHideProfileRoutes,
+    handleAutoTranslateRoutes,
     handleProfilePinRoutes,
     handleStatusRoutes,
     handleCssSetRoute,
