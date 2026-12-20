@@ -605,25 +605,30 @@ export const createPostCard = (post            , document          , currentUser
   }
 
   const actions = createElement(document, "div", "post-actions");
+  // A missing count means the server held it back (Australian visitors get no
+  // feedback counts, api/core/feedback-counts.ts): the button stays, the
+  // number goes.
   for (const [value, label, count] of [
-    ["like", t("render.like"), post.likeCount ?? 0],
-    ["dislike", t("render.dislike"), post.dislikeCount ?? 0],
+    ["like", t("render.like"), post.likeCount],
+    ["dislike", t("render.dislike"), post.dislikeCount],
   ]         ) {
+    const shown = count !== undefined;
     const button = createElement(document, "button", "button button-quiet reaction-button icon-inline");
     button.type = "button";
     button.dataset.action = "reaction";
     button.dataset.postId = String(post.id);
     button.dataset.value = value;
-    button.setAttribute("aria-label", `${label} (${count})`);
-    button.setAttribute("title", `${label} (${count})`);
+    const number = Number(count ?? 0);
+    button.setAttribute("aria-label", shown ? `${label} (${number})` : label);
+    button.setAttribute("title", shown ? `${label} (${number})` : label);
     button.setAttribute("aria-pressed", String(post.viewerReaction === value));
     // Stateful toggle: app.js sends DELETE when active, PUT when not.
     if (post.viewerReaction === value) button.dataset.state = "active";
     if (!currentUser) button.disabled = true;
     if (post.viewerReaction === value) button.classList.add("reaction-active");
     button.append(createIcon(document, value === "like" ? "thumbUp" : "thumbDown"));
-    button.append(document.createTextNode(String(count)));
-    if (value === "like") applyHeat(button, likeHeat(count, post.replyCount, document));
+    if (shown) button.append(document.createTextNode(String(number)));
+    if (shown && value === "like") applyHeat(button, likeHeat(number, post.replyCount, document));
     actions.append(button);
   }
   // Reply-count chip (plan v2.3): only threads carrying comments get one;
@@ -632,13 +637,16 @@ export const createPostCard = (post            , document          , currentUser
   // View counter (v2.4.3): front and center — every card carries an eye chip
   // with the raw impression count; 0 is displayed (front-and-center was the
   // owner's whole ask, unlike the reply chip which hides at 0).
-  const views = createElement(document, "span", "view-count icon-inline");
-  views.append(createIcon(document, "eye"));
-  const viewsHidden = createElement(document, "span", "visually-hidden", t("render.views"));
-  views.append(viewsHidden, document.createTextNode(String(Number(post.viewCount || 0))));
-  // Heat (A19): off until staff set thresholds.
-  applyHeat(views, viewHeat(post.viewCount, document));
-  actions.append(views);
+  // No viewCount (held back for Australian visitors) means no eye chip.
+  if (post.viewCount !== undefined) {
+    const views = createElement(document, "span", "view-count icon-inline");
+    views.append(createIcon(document, "eye"));
+    const viewsHidden = createElement(document, "span", "visually-hidden", t("render.views"));
+    views.append(viewsHidden, document.createTextNode(String(Number(post.viewCount || 0))));
+    // Heat (A19): off until staff set thresholds.
+    applyHeat(views, viewHeat(post.viewCount, document));
+    actions.append(views);
+  }
   // Bookmarks (C4): signed-in members get a save toggle on every card; the
   // state is data-driven off the payload's viewerBookmarked (guest payloads
   // never carry it, so guests never see the toggle).

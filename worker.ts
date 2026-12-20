@@ -21,6 +21,7 @@
 import { forumDb, withRequestDb } from "./api/core/forum-db.ts";
 import { HttpError, json, secureResponse, securityHeaders, unconditional } from "./api/core/http.ts";
 import { sealLegacyTotpSecrets } from "./api/core/totp-secret-box.ts";
+import { withoutFeedbackCounts } from "./api/core/feedback-counts.ts";
 import { STATIC_HTML_PAGES } from "./constants.ts";
 import { dispatch, errorReply } from "./api/core/http-base.ts";
 import { codedErrorReply } from "./api/core/error-codes.ts";
@@ -546,7 +547,8 @@ export default {
         const refused = await anubisCheck(request, env);
         if (refused) return negotiateApiError(request, refused);
         await requireLoginForApi(request, env, url.pathname);
-        return await negotiateApiError(request, await privateWhenLoginRequired(await routeApi(request, env, ctx), request, env));
+        // Australian visitors get no feedback counts (api/core/feedback-counts.ts).
+        return await negotiateApiError(request, await withoutFeedbackCounts(request, await privateWhenLoginRequired(await routeApi(request, env, ctx), request, env)));
       } catch (error) {
         return negotiateApiError(request, codedErrorReply(error, "forum request failed:"));
       }
@@ -566,7 +568,7 @@ export default {
     }
     if (url.pathname === "/a2a") {
       try {
-        return await handleA2a(request, env);
+        return await withoutFeedbackCounts(request, await handleA2a(request, env));
       } catch (error) {
         return errorReply(error, "A2A request failed:");
       }
