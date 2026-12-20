@@ -123,6 +123,17 @@ database, and never send the material, or details that identify anyone, to an
 AI tool, chat or anyone who isn't NCMEC or law enforcement acting under legal
 process.
 
+**Florida safe harbor for passing on a link.** Since 1 July 2026, Florida law
+makes sharing a link, URL or login to CSAM a felony, but § 847.0137(4) (ch.
+2026-20) says nobody can be prosecuted for giving a link, access credential or
+other information **in good faith to a law enforcement agency, a prosecutor or
+an authorized forensic examiner** to report suspected CSAM, help an
+investigation, preserve evidence or seek lawful removal. So a reported link may
+go to the police or into a removal request, and nowhere else: never repost it,
+DM it to staff or send it to a reviewer or AI tool. That Florida text doesn't
+name NCMEC; CyberTipline reports rest on federal law (18 U.S.C. § 2258A and
+the provider liability limits in § 2258B).
+
 ### Law-enforcement preservation requests
 
 A government preservation request under 18 U.S.C. § 2703(f) asks us to keep
@@ -145,3 +156,4 @@ must recreate the triggers (see the note in migration 0129).
 - 18 U.S.C. § 2258A (current through 2026-12-02): https://uscode.house.gov/us/usc/t18/s2258A
 - REPORT Act, Pub. L. 118-59 (90 days → 1 year): https://www.govinfo.gov/content/pkg/PLAW-118publ59/html/PLAW-118publ59.htm
 - 18 U.S.C. § 2703(f): https://www.law.cornell.edu/uscode/text/18/2703
+- Florida ch. 2026-20 (HB 1159), new § 847.0137(4), in force 2026-07-01 (read 2026-12-20): http://laws.flrules.org/2026/20
