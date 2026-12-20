@@ -29,7 +29,10 @@ import { readFileSync } from "node:fs";
 import worker from "../worker.ts";
 import { makeAssets, makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { ORIGIN, call, forgeSession, seedUser } from "./helpers/seed.ts";
-import { LEGAL_CONTACT, LEGAL_UPDATED, PRIVACY_MARKDOWN, TERMS_MARKDOWN } from "../api/legal.ts";
+import {
+  COPYRIGHT_MARKDOWN, DMCA_AGENT, DMCA_AGENT_REGISTERED, DMCA_NOT_SET, LEGAL_CONTACT, LEGAL_UPDATED, PRIVACY_MARKDOWN,
+  REPEAT_INFRINGER_STRIKES, TERMS_MARKDOWN,
+} from "../api/legal.ts";
 import { settingsForVisitor, GUEST_ROUTES } from "../api/core/login-required.ts";
 import { RETENTION_DAYS as ANALYTICS_RETENTION_DAYS } from "../api/analytics.ts";
 import { VITALS_RETENTION_DAYS } from "../constants.ts";
@@ -49,9 +52,9 @@ async function owner(env: TestEnv) {
   return forgeSession(env.__sqlite, id);
 }
 
-test("GET /api/legal/terms and /api/legal/privacy answer the markdown and its date", async () => {
+test("GET /api/legal/{terms,privacy,copyright} answer the markdown and its date", async () => {
   const env = makeEnv({ CAPTCHA: "off" });
-  for (const [id, text] of [["terms", TERMS_MARKDOWN], ["privacy", PRIVACY_MARKDOWN]] as const) {
+  for (const [id, text] of [["terms", TERMS_MARKDOWN], ["privacy", PRIVACY_MARKDOWN], ["copyright", COPYRIGHT_MARKDOWN]] as const) {
     const res = await call(env, "/api/legal/" + id);
     assert.equal(res.status, 200, id);
     const data = await res.json<LegalBody>();
@@ -64,10 +67,11 @@ test("GET /api/legal/terms and /api/legal/privacy answer the markdown and its da
   assert.equal((await call(env, "/api/legal/__proto__")).status, 404);
 });
 
-test("routes: /terms and /privacy are core pages owned by the pages chunk", () => {
+test("routes: /terms, /privacy and /copyright are core pages owned by the pages chunk", () => {
   assert.deepEqual(routeForPath("/terms", ""), { name: "terms" });
   assert.deepEqual(routeForPath("/privacy", ""), { name: "privacy" });
-  for (const name of ["terms", "privacy"]) {
+  assert.deepEqual(routeForPath("/copyright", ""), { name: "copyright" });
+  for (const name of ["terms", "privacy", "copyright"]) {
     assert.ok(ROUTE_NAMES.includes(name), name);
     assert.equal(routeModuleId(name), null, name + " is not behind a module");
     assert.equal((ROUTE_OWNERS as Record<string, string>)[name], "pages");
@@ -75,12 +79,12 @@ test("routes: /terms and /privacy are core pages owned by the pages chunk", () =
   }
 });
 
-test("login_required: guests can still read both pages and their API", async () => {
+test("login_required: guests can still read all three pages and their API", async () => {
   const env = makeEnv({ ASSETS: shellAssets(), CAPTCHA: "off" });
   const session = await owner(env);
   const saved = await call(env, "/api/admin/settings", { method: "PUT", session, body: { key: "login_required", value: true } });
   assert.equal(saved.status, 200);
-  for (const id of ["terms", "privacy"]) {
+  for (const id of ["terms", "privacy", "copyright"]) {
     assert.equal((await call(env, "/api/legal/" + id)).status, 200, id);
     const page = await worker.fetch(new Request(ORIGIN + "/" + id), env, {} as unknown as ExecutionContext);
     assert.equal(page.status, 200, "/" + id);
@@ -120,9 +124,31 @@ test("the privacy policy names the cookies and retention windows the code really
   assert.match(PRIVACY_MARKDOWN, /deleted posts archive/);
 });
 
-test("both documents only link to places the markdown renderer allows", () => {
-  for (const text of [TERMS_MARKDOWN, PRIVACY_MARKDOWN]) {
+test("every document only links to places the markdown renderer allows", () => {
+  for (const text of [TERMS_MARKDOWN, PRIVACY_MARKDOWN, COPYRIGHT_MARKDOWN]) {
     for (const [, href] of text.matchAll(/\]\(([^)]+)\)/g)) assert.match(href ?? "", /^(\/[a-z]|https:\/\/)/, href);
     assert.ok(!/<[a-z]/i.test(text), "no raw HTML");
+  }
+});
+
+test("copyright page: covers 512(c)(3), (g) and (i), and says plainly the agent isn't registered yet", () => {
+  // Takedown notice elements, counter-notice elements and the restore window.
+  for (const bit of ["512(c)(3)", "signature", "penalty of perjury", "good faith", "512(g)(3)", "jurisdiction",
+    "service of process", "no sooner than 10 and no later than 14 business days", "512(i)", "512(f)"]) {
+    assert.ok(COPYRIGHT_MARKDOWN.includes(bit), bit);
+  }
+  assert.ok(COPYRIGHT_MARKDOWN.includes("an account with " + REPEAT_INFRINGER_STRIKES + " strikes is banned"));
+  assert.equal(DMCA_AGENT.email, LEGAL_CONTACT);
+  // The terms and privacy policy point at it.
+  assert.ok(TERMS_MARKDOWN.includes("](/copyright)"));
+  assert.ok(PRIVACY_MARKDOWN.includes("](/copyright)"));
+  if (!DMCA_AGENT_REGISTERED) {
+    // Nobody may fill in a postal address or phone before an adult registers
+    // the agent (docs/copyright-agent.md): flip DMCA_AGENT_REGISTERED with it.
+    for (const field of ["provider", "providerAddress", "mailingAddress", "phone"] as const) assert.equal(DMCA_AGENT[field], DMCA_NOT_SET, field);
+    assert.match(COPYRIGHT_MARKDOWN, /isn't registered with the US Copyright Office yet/);
+  } else {
+    for (const field of ["provider", "providerAddress", "mailingAddress", "phone"] as const) assert.notEqual(DMCA_AGENT[field], DMCA_NOT_SET, field);
+    assert.doesNotMatch(COPYRIGHT_MARKDOWN, /not filled in yet/);
   }
 });

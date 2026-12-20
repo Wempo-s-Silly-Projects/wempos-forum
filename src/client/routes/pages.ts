@@ -77,11 +77,11 @@ async function renderRulesRoute(context: unknown, version: number): Promise<void
   }
 }
 
-// Terms of service and privacy policy: built-in markdown from api/legal.ts,
+// Terms of service, privacy policy and copyright page: built-in markdown from api/legal.ts,
 // rendered through the same safe subset as the rules page. The body is
 // English-only for now; the draft note (translated) says so.
-type LegalId = "terms" | "privacy";
-const LEGAL_TITLE_KEYS: Readonly<Record<LegalId, string>> = Object.freeze({ terms: "pages.termsTitle", privacy: "pages.privacyTitle" });
+type LegalId = "terms" | "privacy" | "copyright";
+const LEGAL_TITLE_KEYS: Readonly<Record<LegalId, string>> = Object.freeze({ terms: "pages.termsTitle", privacy: "pages.privacyTitle", copyright: "pages.copyrightTitle" });
 
 async function renderLegalRoute(id: LegalId, version: number): Promise<void> {
   const data = await api<{ body?: string | null; updated?: string | null }>("/api/legal/" + id);

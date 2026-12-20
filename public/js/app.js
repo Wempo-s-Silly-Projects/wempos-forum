@@ -442,6 +442,7 @@ async function renderRoute(route          )                {
     rules: () => renderRulesRoute(context, version),
     terms: () => renderLegalRoute("terms", version),
     privacy: () => renderLegalRoute("privacy", version),
+    copyright: () => renderLegalRoute("copyright", version),
     about: () => renderAboutRoute(context, version),
     users: () => renderUsersRoute(route, context, version),
     filter: () => renderFilterRoute(route, context, version),

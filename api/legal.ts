@@ -18,8 +18,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// Terms of service and privacy policy (built-in): GET /api/legal/terms and
-// GET /api/legal/privacy answer { body, updated } with markdown the client
+// Terms of service, privacy policy and copyright/DMCA page (built-in):
+// GET /api/legal/{terms,privacy,copyright} answer { body, updated } with markdown the client
 // renders through the post-body subset (render.ts), same as /rules. They are
 // the defaults behind the tos_url / privacy_policy_url site settings, so the
 // footer and the sign-up consent boxes (api/core/signup-consent.ts) link here
@@ -61,7 +61,7 @@ Wempo's Forum (wempos-forum.com and its beta and admin hosts) is run by Wempo (G
 - when you post something, you give us permission to store, display, copy and process it so the forum can work. this permission applies worldwide, is non-exclusive (you can still share your posts anywhere else), and doesn't require us to pay royalties.
 - this includes showing your posts to other members, including them in feeds and search results, making them available through the forum's agent endpoints (like /mcp and llms.txt), and automatically translating them.
 - that licence ends when you delete the post or your account, except for copies other people already quoted, short-lived caches, and the private moderation archive and backups described in the [privacy policy](/privacy).
-- only post things you have the right to post.
+- only post things you have the right to post. if someone says a post uses their work without permission, the [copyright and DMCA page](/copyright) says how that works.
 
 ## 5. the rules
 
@@ -78,6 +78,7 @@ follow the [forum rules](/rules) and the law. on top of those, don't:
 - admins (and the owner) can hide, edit, lock, move or remove content, and warn, silence or ban accounts, when they think the rules were broken.
 - the forum has automatic helpers (word filters, spam checks and AI moderation helpers). they can flag content or temporarily hold it for a person to review, but people make decisions about your account, including bans.
 - you can appeal a moderation decision from the place it's shown to you.
+- accounts that keep posting other people's work without permission get closed. see the repeat-infringer policy on the [copyright page](/copyright).
 - you can report a post with its report button. to report illegal content, use the report button or email ${LEGAL_CONTACT}.
 
 ## 7. AI features
@@ -131,6 +132,8 @@ the controller (in South Korea and China: the personal information handler) is W
 - posts, replies, edits and their history, reactions, polls and votes, bookmarks, uploads (like avatars and attachments), profile fields, your wall, follows, blocks, messages to other members and your settings;
 - reports you file, appeals, and moderation records about your account (warnings, bans, cases).
 
+**copyright notices and counter-notices** (to handle them, and because the law asks us to): if you email us one, we keep it with a record of what we did about it. a counter-notice, including the name, address and phone number in it, is passed on to whoever sent the original notice, because US copyright law (17 U.S.C. § 512(g)) requires that. see the [copyright page](/copyright).
+
 **technical data** (for security and to keep the forum working):
 
 - your IP address is used while a request is being handled (rate limits, the bot check, and estimating your country for the sign-up consent form). we don't store the IP address itself. to enforce bans and the new-accounts-per-network limit, we store a one-way keyed hash of your network address. it can't be turned back into the address. the per-network sign-up count is deleted the next day.
@@ -164,7 +167,7 @@ all of these are needed for the forum to work, so there's no cookie banner. no a
 - **Wempo Accounts** and **Wempo Chat** are separate services we run. they only get data from the forum if you link them.
 - AI features (translation, moderation helpers) send post text to models on Cloudflare. translations can be cached for up to 6 hours. AI moderation helpers only flag things for a human.
 
-we only hand data to anyone else if the law requires it.
+we only hand data to anyone else if the law requires it, like passing a copyright counter-notice on to the person who sent the notice.
 
 ## 6. international transfers
 
@@ -225,7 +228,97 @@ passwords are hashed, 2FA secrets are encrypted, sessions are random tokens stor
 
 if we change this policy, the date at the top changes, and for big changes we'll post in forum news. if a change affects what you agreed to at sign-up in South Korea or China, we'll ask for your consent again.`;
 
-export const LEGAL_DOCUMENTS = Object.freeze({ terms: TERMS_MARKDOWN, privacy: PRIVACY_MARKDOWN });
+// The designated-agent details (17 U.S.C. § 512(c)(2), 37 CFR 201.38) are
+// NOT filled in: an adult has to register the agent with the US Copyright
+// Office ($6, renewed every 3 years) and choose a safe address first. See
+// docs/copyright-agent.md. Until then the page says so plainly and points
+// at the email address. When it's done, fill DMCA_AGENT, flip
+// DMCA_AGENT_REGISTERED and bump LEGAL_UPDATED. Never a home address.
+export const DMCA_AGENT_REGISTERED = false;
+export const DMCA_NOT_SET = "not filled in yet";
+export const DMCA_AGENT = Object.freeze({
+  provider: DMCA_NOT_SET, // full legal name of the service provider (201.38(b)(1))
+  providerAddress: DMCA_NOT_SET, // street address, or a PO box only with a Copyright Office waiver
+  agent: "copyright agent, Wempo's Forum",
+  mailingAddress: DMCA_NOT_SET, // the agent's address (a PO box is fine here)
+  phone: DMCA_NOT_SET,
+  email: LEGAL_CONTACT,
+});
+// How many removals under valid, uncountered notices close an account.
+export const REPEAT_INFRINGER_STRIKES = 3;
+
+const AGENT_STATUS = DMCA_AGENT_REGISTERED
+  ? "this is the agent we registered with the US Copyright Office."
+  : "**heads up: our agent isn't registered with the US Copyright Office yet**, so some details below say \"" + DMCA_NOT_SET + "\". until that's done, send notices to the email address. we read them and act on them either way.";
+
+export const COPYRIGHT_MARKDOWN = `if you think something on Wempo's Forum uses your work without permission, this page says how to tell us and what happens next. it follows the US Digital Millennium Copyright Act (17 U.S.C. § 512). you don't have to live in the US to use it.
+
+## 1. our copyright agent
+
+${AGENT_STATUS}
+
+- **service provider:** Wempo's Forum (also known as wempos-forum.com)
+- **service provider's legal name:** ${DMCA_AGENT.provider}
+- **service provider's address:** ${DMCA_AGENT.providerAddress}
+- **designated agent:** ${DMCA_AGENT.agent}
+- **email:** ${DMCA_AGENT.email}
+- **mailing address:** ${DMCA_AGENT.mailingAddress}
+- **phone:** ${DMCA_AGENT.phone}
+
+email is the fastest way to reach us. please put "copyright notice" or "counter-notice" in the subject.
+
+## 2. sending a takedown notice
+
+before you send one, think about whether the use might be allowed anyway, for example as fair use. a notice has to be in writing and include all of this (17 U.S.C. § 512(c)(3)):
+
+1. your physical or electronic signature (typing your full name works), as the copyright owner or someone allowed to act for them;
+2. which work you own that you think was copied. if it's several works, a list of them;
+3. the link to each post, reply or file on the forum you want removed, so we can find it;
+4. your name, mailing address, phone number and email address;
+5. a statement that you believe in good faith that the use isn't allowed by the copyright owner, their agent or the law;
+6. a statement that the information in your notice is accurate, and, under penalty of perjury, that you're the owner or allowed to act for them.
+
+if something's missing, we'll write back and ask for it. sending a notice you know is false can make you pay for the damage it causes (17 U.S.C. § 512(f)).
+
+## 3. what we do with a notice
+
+- we remove or hide the material quickly.
+- we tell the member who posted it what was removed and why, and send them a copy of the notice. we may leave out your phone number and address.
+- we keep the notice and a record of what we did.
+
+## 4. sending a counter-notice
+
+if your post was removed and you think that was a mistake, or the material was misidentified, you can send a counter-notice to the same email address. it has to include (17 U.S.C. § 512(g)(3)):
+
+1. your physical or electronic signature;
+2. what was removed and where it was before (the link is enough);
+3. a statement, under penalty of perjury, that you believe in good faith the material was removed or disabled by mistake or because it was misidentified;
+4. your name, address and phone number, and a statement that you consent to the jurisdiction of the US federal district court for the judicial district where your address is (or, if you live outside the US, any judicial district where we can be found), and that you'll accept service of process from the person who sent the notice or their agent.
+
+what happens next: we send a copy of your counter-notice, **including your name, address and phone number**, to whoever sent the notice, because the law requires it. we tell them we'll put the material back in 10 business days. then we restore it no sooner than 10 and no later than 14 business days after we got your counter-notice, unless they tell us first that they've gone to court to stop you.
+
+only send one if you really believe it was a mistake: false counter-notices can cost you too (17 U.S.C. § 512(f)).
+
+## 5. repeat infringers
+
+we close the accounts of members who repeatedly post other people's work without permission (17 U.S.C. § 512(i)).
+
+- each post or file we remove because of a valid notice counts as one strike, and it's recorded on the account as a warning.
+- a strike doesn't count if the notice is withdrawn or the material comes back after a counter-notice.
+- an account with ${REPEAT_INFRINGER_STRIKES} strikes is banned. admins can act sooner for clear, deliberate cases (like an account that mostly exists to share pirated stuff), and banned members can't just make a new account to carry on.
+- you can appeal a strike or a ban like any other moderation decision.
+
+## 6. good to know
+
+- we're not lawyers and can't tell you whether something is fair use.
+- the forum's code being free software (AGPL) is about the code. posts belong to the people who wrote them (see the [terms](/terms)).
+- for anything that isn't about copyright, use a post's report button or see the [terms](/terms).
+
+## 7. contact
+
+copyright questions: ${LEGAL_CONTACT}.`;
+
+export const LEGAL_DOCUMENTS = Object.freeze({ terms: TERMS_MARKDOWN, privacy: PRIVACY_MARKDOWN, copyright: COPYRIGHT_MARKDOWN });
 export type LegalDocumentId = keyof typeof LEGAL_DOCUMENTS;
 
 const LEGAL_PREFIX = "/api/legal/";

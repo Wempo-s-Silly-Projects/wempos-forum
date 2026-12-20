@@ -94,24 +94,28 @@ function footerDoc(settings: Readonly<Record<string, unknown>>) {
   return { doc: makeFakeDocument({ querySelector: (s: string) => root.querySelector(s) }), line };
 }
 
-test("footer: paints only the links that are set, re-checks them, and repaints cleanly", () => {
+test("footer: paints only the links that are set (plus copyright, always), re-checks them, and repaints cleanly", () => {
   // The defaults point at the built-in pages (api/legal.ts).
   assert.equal(PUBLIC_SETTING_DEFAULTS.tos_url, "/terms");
   assert.equal(PUBLIC_SETTING_DEFAULTS.privacy_policy_url, "/privacy");
   const { doc, line } = footerDoc({ tos_url: "https://example.com/tos", privacy_policy_url: "javascript:alert(1)", faq_url: "/faq" });
   const holder = paintLegalLinks(doc, (key) => "[" + key + "]");
   const links = holder.querySelectorAll("a");
-  assert.equal(links.length, 2, "a bad stored value is never painted");
+  assert.equal(links.length, 3, "a bad stored value is never painted");
   assert.equal(links[0].getAttribute("href"), "https://example.com/tos");
   assert.equal(links[0].getAttribute("rel"), "noopener noreferrer");
   assert.equal(links[0].textContent, "[shell.terms]");
   assert.equal(links[1].getAttribute("href"), "/faq");
   assert.equal(links[1].getAttribute("rel"), null);
+  assert.equal(links[2].getAttribute("href"), "/copyright");
+  assert.equal(links[2].textContent, "[shell.copyright]");
   paintLegalLinks(doc, (key) => key);
   assert.equal(line.querySelectorAll(".legal-links").length, 1);
   const defaults = footerDoc({});
-  assert.deepEqual(Array.from(paintLegalLinks(defaults.doc).querySelectorAll("a"), (a: FakeNode) => a.getAttribute("href")), ["/terms", "/privacy"]);
+  assert.deepEqual(Array.from(paintLegalLinks(defaults.doc).querySelectorAll("a"), (a: FakeNode) => a.getAttribute("href")), ["/terms", "/privacy", "/copyright"]);
   const none = footerDoc({ tos_url: "", privacy_policy_url: "" });
-  assert.equal(paintLegalLinks(none.doc), null);
-  assert.equal(none.line.querySelectorAll(".legal-links").length, 0);
+  // The copyright page stays linked even with every setting off: the law wants
+  // the copyright agent reachable (17 U.S.C. § 512(c)(2)).
+  assert.deepEqual(Array.from(paintLegalLinks(none.doc).querySelectorAll("a"), (a: FakeNode) => a.getAttribute("href")), ["/copyright"]);
+  assert.equal(none.line.querySelectorAll(".legal-links").length, 1);
 });
