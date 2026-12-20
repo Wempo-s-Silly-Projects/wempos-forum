@@ -159,6 +159,7 @@ interface RouteViews extends RouteModule {
   renderMineRoute(...args: unknown[]): unknown;
   renderLeaderboardRoute(...args: unknown[]): unknown;
   renderRulesRoute(...args: unknown[]): unknown;
+  renderLegalRoute(...args: unknown[]): unknown;
   renderAboutRoute(...args: unknown[]): unknown;
   renderUsersRoute(...args: unknown[]): unknown;
   renderFilterRoute(...args: unknown[]): unknown;
@@ -251,6 +252,8 @@ function setRouteTitle(route: AppRoute) {
     mine: t("app.pageMine"),
     leaderboard: t("app.pageLeaderboard"),
     rules: t("app.pageRules"),
+    terms: t("shell.terms"),
+    privacy: t("shell.privacy"),
     about: t("app.pageAbout"),
     users: t("app.pageUsers"),
     filter: t("app.pageFilter"),
@@ -424,7 +427,7 @@ async function renderRoute(route: AppRoute): Promise<void> {
   // the render function its ROUTE_OWNERS entry names is called.
   const {
     renderSetupRoute, renderSignInRoute, renderHomeRoute, renderSettingsRoute, renderMineRoute, renderLeaderboardRoute,
-    renderRulesRoute, renderAboutRoute, renderUsersRoute, renderFilterRoute, renderTopRoute, renderPublishedPageRoute, renderMcpSetupRoute, renderTagsRoute, renderTagRoute, renderCategoryRoute, renderPostRoute,
+    renderRulesRoute, renderLegalRoute, renderAboutRoute, renderUsersRoute, renderFilterRoute, renderTopRoute, renderPublishedPageRoute, renderMcpSetupRoute, renderTagsRoute, renderTagRoute, renderCategoryRoute, renderPostRoute,
     renderProfileRoute, renderAdminRoute, renderNotificationsRoute, renderBookmarksRoute,
     renderFullSearchRoute,
   } = (view ?? {}) as RouteViews;
@@ -437,6 +440,8 @@ async function renderRoute(route: AppRoute): Promise<void> {
     mine: () => renderMineRoute(context, version),
     leaderboard: () => renderLeaderboardRoute(context, version),
     rules: () => renderRulesRoute(context, version),
+    terms: () => renderLegalRoute("terms", version),
+    privacy: () => renderLegalRoute("privacy", version),
     about: () => renderAboutRoute(context, version),
     users: () => renderUsersRoute(route, context, version),
     filter: () => renderFilterRoute(route, context, version),

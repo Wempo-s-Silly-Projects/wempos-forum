@@ -42,7 +42,9 @@ export const LOGIN_REQUIRED_SETTING = "login_required";
 // SSO), branding for the page, health/telemetry, and the calls that carry
 // their own proof instead of a session cookie: the Wempo Accounts relay
 // (relay token), the Wempo Chat link (one-time code; /start already sends a
-// signed-out visitor back to chat) and AutoMod (bearer key).
+// signed-out visitor back to chat) and AutoMod (bearer key). Plus the
+// built-in terms and privacy policy (api/legal.ts): someone signing up must be
+// able to read what they agree to.
 const GUEST_API_PATHS = new Set([
   "/api/session",
   "/api/setup",
@@ -52,7 +54,7 @@ const GUEST_API_PATHS = new Set([
   "/api/vitals",
   "/api/client-errors",
 ]);
-const GUEST_API_PREFIXES = ["/api/auth/", "/api/relay/", "/api/chat-link/", "/api/automod/", "/api/key/"];
+const GUEST_API_PREFIXES = ["/api/auth/", "/api/relay/", "/api/chat-link/", "/api/automod/", "/api/key/", "/api/legal/"];
 
 export const guestApiAllowed = (path: string): boolean =>
   GUEST_API_PATHS.has(path) || GUEST_API_PREFIXES.some((prefix) => path.startsWith(prefix));
@@ -139,7 +141,9 @@ export async function settingsForVisitor(
 ): Promise<Record<string, unknown> | null | undefined> {
   if (!(await loginGate(request, env))) return settings;
   const links = Object.fromEntries(GUEST_VISIBLE_LINKS
-    .filter((key) => typeof settings?.[key] === "string" && settings[key])
+    // An owner's explicit "" (link turned off) must reach guests too, or the
+    // browser would fall back to the built-in /terms and /privacy defaults.
+    .filter((key) => typeof settings?.[key] === "string")
     .map((key) => [key, settings?.[key]]));
   const rules = Object.fromEntries(GUEST_VISIBLE_RULES
     .filter((key) => Number.isFinite(settings?.[key]))

@@ -1,0 +1,225 @@
+// Copyright 2026 ItsWempo
+//
+// This file is part of Wempo's Forum.
+//
+// Wempo's Forum is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the
+// GNU Affero General Public License along with this program.  If not,
+// see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 ItsWempo
+
+// Terms of service and privacy policy (built-in): GET /api/legal/terms and
+// GET /api/legal/privacy answer { body, updated } with markdown the client
+// renders through the post-body subset (render.ts), same as /rules. They are
+// the defaults behind the tos_url / privacy_policy_url site settings, so the
+// footer and the sign-up consent boxes (api/core/signup-consent.ts) link here
+// unless the owner points them somewhere else.
+//
+// DRAFT: written by us from what the code actually does, not by a lawyer.
+// Every fact below was checked against the code on 2026-12-20; when one of
+// them changes (a new cookie, a new third party, a new retention window),
+// change the text here and bump LEGAL_UPDATED. If the KR/CN consent items
+// change, bump CONSENT_NOTICE_VERSION in api/core/signup-consent.ts too.
+import { HttpError, json } from "./core/http.ts";
+import { ERROR_CODES } from "./core/error-codes.ts";
+
+export const LEGAL_UPDATED = "2026-12-20";
+export const LEGAL_CONTACT = "itswempo@wempos-forum.com";
+
+export const TERMS_MARKDOWN = `hey, thanks for being here :3 these are the rules of the road for using Wempo's Forum. by making an account or posting, you agree to them.
+
+## 1. who runs this
+
+Wempo's Forum (wempos-forum.com and its beta and admin hosts) is run by Wempo (GitHub: ItsWempo), "we" below. contact: ${LEGAL_CONTACT}.
+
+## 2. who can use it
+
+- you must be at least 13 years old to make an account.
+- if you live in South Korea or China and you are under 14, you may only sign up with consent from your parent or legal guardian.
+- if the law where you live sets a higher age for using a service like this, you must meet that age.
+- one person can't keep using the forum to get around a ban.
+
+## 3. your account
+
+- keep your password, passkeys and 2FA recovery codes safe. you're responsible for what happens under your account.
+- we never ask for your password outside the sign-in form.
+- you can delete your account at any time from settings. what that removes is in the [privacy policy](/privacy).
+
+## 4. what you post
+
+- you keep ownership of what you post.
+- by posting, you give us a worldwide, non-exclusive, royalty-free licence to store, display, copy and process your posts so the forum can work. that includes showing them to other people, putting them in feeds, search and the forum's agent endpoints (like /mcp and llms.txt), and making automatic translations of them.
+- that licence ends when you delete the post or your account, except for copies other people already quoted, short-lived caches, and the private moderation archive and backups described in the [privacy policy](/privacy).
+- only post things you have the right to post.
+
+## 5. the rules
+
+follow the [forum rules](/rules) and the law. on top of those, don't:
+
+- harass, threaten or dox anyone;
+- post anything sexual involving minors, or anything illegal;
+- spam, scam, phish or post malware;
+- try to break into accounts, the forum or the servers, or get around the bot check, rate limits or bans;
+- scrape or flood the forum in a way that harms it (the agent endpoints and their limits are the way in for bots).
+
+## 6. moderation
+
+- admins (and the owner) can hide, edit, lock, move or remove content, and warn, silence or ban accounts, when they think the rules were broken.
+- the forum has automatic helpers (word filters, spam checks and AI moderation helpers). they can flag or hold things for a human, but bans and other decisions about you are made by people.
+- you can appeal a moderation decision from the place it's shown to you.
+- you can report a post with its report button. to report illegal content, use the report button or email ${LEGAL_CONTACT}.
+
+## 7. AI features
+
+some features use AI models run on Cloudflare, like automatic translation of posts. AI output can be wrong; don't rely on it for anything important.
+
+## 8. the code
+
+the forum's code is free software under the GNU Affero General Public License v3 or later. you can get it at https://github.com/Wempo-s-Silly-Projects/wempos-forum. these terms are about using this forum; they don't limit your rights under that licence.
+
+## 9. no warranty
+
+the forum is a hobby project, given to you "as is" and "as available". to the extent the law allows, we make no promises that it will always be up, error-free or keep your content forever. keep your own copies of anything you care about (settings has an export).
+
+## 10. limits on liability
+
+to the extent the law allows, we aren't liable for indirect or consequential losses, or for losses caused by other members' content. nothing here limits liability that the law says can't be limited, or any rights you have as a consumer where you live.
+
+## 11. ending things
+
+you can stop using the forum and delete your account whenever you want. we can suspend or close an account that breaks these terms, or shut the forum down. if we shut it down, we'll try to give notice first so people can export their data.
+
+## 12. changes
+
+we may update these terms. when we do, the date at the top changes, and for big changes we'll post in forum news. if you keep using the forum after a change, the new terms apply. if the change affects what you agreed to at sign-up in South Korea or China, we'll ask again.
+
+## 13. contact
+
+questions about these terms: ${LEGAL_CONTACT}.`;
+
+export const PRIVACY_MARKDOWN = `this page says what we collect, why, how long we keep it and what you can do about it. short version: no email, no real name, no ads, no trackers, and we never store your IP address.
+
+## 1. who's responsible
+
+the controller (in South Korea and China: the personal information handler) is Wempo (GitHub: ItsWempo), who runs Wempo's Forum. contact for anything about your data, including requests and complaints: ${LEGAL_CONTACT}.
+
+## 2. what we collect, and why
+
+**your account** (to run your account and keep it secure):
+
+- your username and display name;
+- your password, stored only as a salted, peppered hash we can't reverse;
+- 2FA secrets (stored encrypted), recovery code hashes and passkey public keys, if you set them up;
+- if you sign in with Wempo Accounts, the account id that links the two;
+- your sign-up consent record: the country you picked, the country we detected, which boxes you ticked, the notice version and the time.
+
+**what you put on the forum** (because that's what a forum is):
+
+- posts, replies, edits and their history, reactions, polls and votes, bookmarks, uploads (like avatars and attachments), profile fields, your wall, follows, blocks, messages to other members and your settings;
+- reports you file, appeals, and moderation records about your account (warnings, bans, cases).
+
+**technical data** (for security and to keep the forum working):
+
+- your IP address is used while a request is being handled (rate limits, the bot check, and guessing your country for the sign-up consent form). we don't store it. to enforce bans and the new-accounts-per-network limit, we store a one-way keyed hash of your network address. it can't be turned back into the address. the per-network sign-up count is deleted the next day.
+- your browser's User-Agent ties the bot check's pass to your browser.
+- anonymous daily counts: how many times each kind of page was viewed, which sites linked here (host name only), page speed numbers and error counts. none of it says who you are. we keep it 90 days.
+- Cloudflare, our host, keeps its own request logs for security and operations, under its own policy.
+
+we don't collect your email, real name, phone number, birthday or precise location. we don't sell data, show ads or use third-party analytics.
+
+## 3. legal bases (EU, UK and similar laws)
+
+- **contract**: running your account and the features you use;
+- **legitimate interests**: security, spam and abuse prevention, moderation, and the anonymous statistics above;
+- **consent**: where the law asks for it (for example the sign-up consent in South Korea and China). you can withdraw it any time by deleting your account;
+- **legal obligation**: when the law requires us to keep or hand over something.
+
+## 4. cookies and local storage
+
+- \`__Host-wempo_session\`: keeps you signed in. it lasts up to 30 days, or until you sign out.
+- \`__Host-wempo_admin_handoff\`: only for admins, for 5 minutes while signing in to the admin site.
+- a cookie from Anubis, our bot check, that remembers you passed it (about a week).
+- your browser's local storage keeps your own preferences, like theme and text size, on your device.
+
+all of these are needed for the forum to work, so there's no cookie banner. no advertising or tracking cookies.
+
+## 5. who else handles data
+
+- **Cloudflare, Inc.** (USA) hosts everything: the website, the database (D1), file storage (R2) and the AI models (Workers AI, through AI Gateway with logging turned off). it processes data for us as our processor.
+- **jsDelivr** serves some browser libraries, so your browser asks it for files and it sees your IP address and User-Agent.
+- **Wempo Accounts** and **Wempo Chat** are separate services we run. they only get data from the forum if you link them.
+- AI features (translation, moderation helpers) send post text to models on Cloudflare. translations can be cached for up to 6 hours. AI moderation helpers only flag things for a human.
+
+we only hand data to anyone else if the law requires it.
+
+## 6. international transfers
+
+your data is stored and processed by Cloudflare in the United States and in its data centres around the world, wherever the request is handled. for people in South Korea and China, this is the overseas transfer you agree to at sign-up:
+
+- **recipient**: Cloudflare, Inc., 101 Townsend St, San Francisco, CA 94107, USA (contact: privacyquestions@cloudflare.com);
+- **what**: everything in section 2;
+- **when and how**: continuously over an encrypted network connection, whenever you use the forum;
+- **why**: hosting, storage and running the forum's features;
+- **how long**: as long as section 7 says.
+
+for EU and UK users, Cloudflare's data processing terms include the standard contractual clauses.
+
+## 7. how long we keep it
+
+- **account and content**: until you delete them. deleting a post takes it off the forum; deleting your account removes your account, posts and replies, reactions, uploads, notifications, reports you filed, moderation records, network hashes, sessions and your consent record.
+- **deleted posts archive**: when a post is deleted (by you, by an admin, or with your account), a copy of it (text, board, your username and the dates) goes into a private archive. it isn't shown anywhere on the forum; it exists so abuse can't be wiped to dodge moderation. it has no automatic expiry yet. you can ask us to erase your archived posts by emailing ${LEGAL_CONTACT}, and we will, unless we need a copy for an open moderation case or because the law requires it.
+- **sessions**: up to 30 days.
+- **per-network sign-up counts**: one day.
+- **anonymous statistics**: 90 days.
+- **AI translation cache**: up to 6 hours.
+- **backups**: we sometimes take a database backup. copies are kept privately and deleted when they're no longer needed, so deleted data can stay in an old backup for a while.
+
+## 8. your rights
+
+- **see and take your data**: settings has an export that downloads what we hold about your account.
+- **fix it**: edit your profile and posts at any time.
+- **delete it**: delete posts, or your whole account, from settings. for the archived copies, see section 7.
+- **object, restrict or ask anything else**: email ${LEGAL_CONTACT}. we'll answer within 30 days.
+- **refuse**: in South Korea and China you can refuse the consent items at sign-up. they're needed to run an account, so without them you can still read the forum as a guest but can't sign up.
+- **complain**: you can complain to your data protection authority (for example the PIPC in South Korea).
+
+## 9. kids
+
+you need to be at least 13 to sign up. in South Korea and China, under-14s need consent from a parent or legal guardian before signing up. we don't knowingly collect data from children below those ages. if you think one has signed up, email ${LEGAL_CONTACT} and we'll delete the account.
+
+## 10. security
+
+passwords are hashed, 2FA secrets are encrypted, sessions are random tokens stored only as hashes, the site is HTTPS-only, and admin tools live on their own host. no system is perfect. found a security problem? see the security policy in the code repository.
+
+## 11. changes
+
+if we change this policy, the date at the top changes, and for big changes we'll post in forum news. if a change affects what you agreed to at sign-up in South Korea or China, we'll ask for your consent again.`;
+
+export const LEGAL_DOCUMENTS = Object.freeze({ terms: TERMS_MARKDOWN, privacy: PRIVACY_MARKDOWN });
+export type LegalDocumentId = keyof typeof LEGAL_DOCUMENTS;
+
+const LEGAL_PREFIX = "/api/legal/";
+
+export async function handleLegalRoutes(
+  _request: Request, _env: Env, _url: URL, path: string, method: string,
+): Promise<Response | null> {
+  if (!path.startsWith(LEGAL_PREFIX)) return null;
+  const id = path.slice(LEGAL_PREFIX.length);
+  if (!Object.hasOwn(LEGAL_DOCUMENTS, id)) throw new HttpError(404, ERROR_CODES.not_found);
+  if (method !== "GET") return null;
+  return json(
+    { body: LEGAL_DOCUMENTS[id as LegalDocumentId], updated: LEGAL_UPDATED },
+    200,
+    { "Cache-Control": "public, max-age=300" },
+  );
+}

@@ -39,8 +39,8 @@ export const PUBLIC_SETTING_DEFAULTS = Object.freeze({
   topic_post_like_heat_low: 0,
   topic_post_like_heat_medium: 0,
   topic_post_like_heat_high: 0,
-  tos_url: "",
-  privacy_policy_url: "",
+  tos_url: "/terms",
+  privacy_policy_url: "/privacy",
   faq_url: "",
   min_password_length: 12,
   min_username_length: 3,
@@ -139,9 +139,10 @@ export function siteSetting<K extends PublicSettingKey>(key: K, doc: Document | 
 // Discourse's global notice (A3): the owner's one line, on top of every page,
 // right under the header. Plain text only (textContent).
 // login_required (docs/site-settings.md): pages a guest may still open; any
-// other route sends a guest to /signin. The worker does the same for a full
+// other route sends a guest to /signin. The terms and privacy pages stay open:
+// someone signing up must be able to read what they agree to. The worker does the same for a full
 // page load, so this only covers in-app navigation.
-export const GUEST_ROUTES = Object.freeze(["signin", "setup", "join"]);
+export const GUEST_ROUTES = Object.freeze(["signin", "setup", "join", "terms", "privacy"]);
 
 export function guestMustSignIn(routeName: string, session: { user?: unknown } | null | undefined, doc: Document | undefined = globalThis.document): boolean {
   return siteSetting("login_required", doc) === true && !session?.user && !GUEST_ROUTES.includes(routeName);

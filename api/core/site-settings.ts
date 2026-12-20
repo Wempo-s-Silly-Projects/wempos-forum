@@ -257,14 +257,16 @@ export const SETTINGS = Object.freeze([
     labelKey: "siteSettings.label.maxAccountsPerIp", descriptionKey: "siteSettings.desc.maxAccountsPerIp",
   }),
   // Discourse legal links (G16): tos_url, privacy_policy_url, faq_url. Empty
-  // means no link. https:// or a same-site path only (safeLegalUrl); public
+  // means no link. tos_url and privacy_policy_url default to the built-in
+  // pages (/terms, /privacy, api/legal.ts) so the footer and the sign-up
+  // consent boxes always have something to link to. https:// or a same-site path only (safeLegalUrl); public
   // so the footer can show them.
   setting({
-    key: "tos_url", category: "basic", type: SETTING_TYPES.STRING, format: "url", default: "", maxLength: 500,
+    key: "tos_url", category: "basic", type: SETTING_TYPES.STRING, format: "url", default: "/terms", maxLength: 500,
     labelKey: "siteSettings.label.tosUrl", descriptionKey: "siteSettings.desc.tosUrl", public: true,
   }),
   setting({
-    key: "privacy_policy_url", category: "basic", type: SETTING_TYPES.STRING, format: "url", default: "", maxLength: 500,
+    key: "privacy_policy_url", category: "basic", type: SETTING_TYPES.STRING, format: "url", default: "/privacy", maxLength: 500,
     labelKey: "siteSettings.label.privacyPolicyUrl", descriptionKey: "siteSettings.desc.privacyPolicyUrl", public: true,
   }),
   setting({

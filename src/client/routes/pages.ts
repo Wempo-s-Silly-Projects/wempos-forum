@@ -77,6 +77,27 @@ async function renderRulesRoute(context: unknown, version: number): Promise<void
   }
 }
 
+// Terms of service and privacy policy: built-in markdown from api/legal.ts,
+// rendered through the same safe subset as the rules page. The body is
+// English-only for now; the draft note (translated) says so.
+type LegalId = "terms" | "privacy";
+const LEGAL_TITLE_KEYS: Readonly<Record<LegalId, string>> = Object.freeze({ terms: "pages.termsTitle", privacy: "pages.privacyTitle" });
+
+async function renderLegalRoute(id: LegalId, version: number): Promise<void> {
+  const data = await api<{ body?: string | null; updated?: string | null }>("/api/legal/" + id);
+  if (version !== state.renderVersion) return;
+  const main = mainContent();
+  addHeading(main, t(LEGAL_TITLE_KEYS[id] ?? LEGAL_TITLE_KEYS.terms), 2);
+  addText(document, main, "p", t("pages.legalDraft"), "notice legal-draft");
+  if (data.updated) {
+    const date = new Date(data.updated + "T00:00:00Z");
+    if (!Number.isNaN(date.getTime())) {
+      addText(document, main, "p", t("pages.rulesUpdated", { date: date.toLocaleDateString(currentLocale(), { timeZone: "UTC", dateStyle: "long" }) }), "muted");
+    }
+  }
+  renderBodyBlocks({ body: data.body || "" }, document, main);
+}
+
 // About page (Discourse-parity D12): only reachable while the about module
 // is on (router.js MODULE_ROUTES); the body is built in about.js.
 async function renderAboutRoute(context: unknown, version: number): Promise<void> {
@@ -226,4 +247,4 @@ export const ACTIONS = {
     "load-more-tag": (button: HTMLElement) => loadMoreTag(button),
 };
 
-export { renderRulesRoute, renderAboutRoute, renderUsersRoute, renderFilterRoute, renderTopRoute, renderPublishedPageRoute, renderMcpSetupRoute, renderLeaderboardRoute, renderTagsRoute, renderTagRoute };
+export { renderRulesRoute, renderLegalRoute, renderAboutRoute, renderUsersRoute, renderFilterRoute, renderTopRoute, renderPublishedPageRoute, renderMcpSetupRoute, renderLeaderboardRoute, renderTagsRoute, renderTagRoute };
