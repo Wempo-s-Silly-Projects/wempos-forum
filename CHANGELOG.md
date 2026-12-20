@@ -10,6 +10,70 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 ## [Unreleased]
 
+## [5.1XTENDED] - 2026-12-20
+
+what's new in 5.1XTENDED! :3
+
+### Fixed
+
+- a weird bit of custom profile CSS can't get the server stuck anymore.
+
+### Changed
+
+- **148 new icons!** fresh, crisp icons for buttons all over the forum. the
+  forum's icon set (SVGKit) filled its gaps from Lucide (ISC licence) on the
+  same 24px grid, served from the forum itself.
+
+### Since 5.0XTENDED (already live in the 5.0XTENDED updates)
+
+- **community emoji!** upload your own custom emoji for everyone to use.
+  admins check them before they show up.
+- **wempo chat is here!** it's the forum's chat now, replacing the old
+  built-in one, and admins can moderate it right from the admin panel.
+- **faster user cards!** they load quicker now.
+- admins and the owner have no length limit on posts and chat.
+
+this is probably the last XTENDED update before Genesis. no dates yet, but
+it's an exciting new chapter! no database migrations this time (production
+already had 0126 and 0127).
+
+thank you for being part of this silly little community 💚
+— wempo :3
+
+## [5.0XTENDED] update - 2026-12-20
+
+### Changed
+
+- **chat moved to Wempo Chat** (chat.wempos-forum.com). the forum's own
+  chatroom and DMs are switched off, and the Chat button on profiles now
+  opens Wempo Chat. old chat and DM messages are kept and still come with
+  your data export.
+- the admin panel's chat page is now **Wempo Chat**: admins and the owner
+  read and close chat reports, remove lobby messages and switch chat
+  accounts off or on, right from admin.wempos-forum.com.
+- new button icons come straight from Iconify (Lucide).
+
+## [5.0XTENDED] - 2026-12-18
+
+production now runs the 6.0 Alpha 3 code from `main` under the name
+5.0XTENDED, instead of hand-backported 5.97.x patches. everything on beta
+comes along: the voice rewrite (all English copy in Wempo's voice),
+moderation v4, Discourse-parity features (off by default), quiet-boards
+tools, the guest edge cache and the 2FA relay for Wempo Accounts.
+production database migrations 0077 (maintenance state), 0100-0102, 0104
+and 0106-0124 were applied before the deploy.
+
+### Added
+
+- **community emoji**: members can upload their own little emoji (PNG, WebP
+  or GIF, up to 128 KiB and 256px) under a `:name:`. admins check them in the
+  desk's Media page first (admins and the owner skip the queue), then anyone
+  can use them in posts, replies and chat. they get their own group in the
+  emoji picker. production migrations 0126 and 0127 were applied before this
+  deploy.
+- admins and the owner have no length limit on posts and chat anymore
+  (members keep theirs).
+
 ### Changed
 
 - The forum's MCP endpoint (`/mcp`) speaks the new stateless MCP 2026-07-28
