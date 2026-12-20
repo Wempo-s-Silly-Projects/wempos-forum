@@ -19,7 +19,7 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 import { t } from "./i18n.ts";
-import { ICONIFY_ICONS, iconifyParts } from "./iconify-list.ts";
+import { SVGKIT_ICON_NAMES } from "./svgkit-lucide.ts";
 // Inline SVG icon kit (v2.4.1): single-stroke geometric icons drawn via
 // createElementNS — CSP-safe (no library, no innerHTML) and token-colored
 // through `currentColor`. Every icon is decorative inside an accessible
@@ -132,15 +132,19 @@ export function vendorIcon(document: Document, name: string): HTMLSpanElement {
   return icon;
 }
 
-// Iconify icons (owner, 2026-12-18): the way every NEW button gets its icon.
-// `id` is an ICONIFY_ICONS entry such as "lucide:trash-2"; `pnpm icons` made
-// its same-origin SVG and the .iicon-<set>--<name> mask rule, and the .vicon
-// base class paints it in currentColor like the Lucide icons above.
-export function iconifyIcon(document: Document, id: string): HTMLSpanElement {
-  if (!ICONIFY_ICONS.includes(id)) throw new Error("No such icon: " + id + " (add it to ICONIFY_ICONS and run pnpm icons)"); // i18n-ignore
-  const { set, name } = iconifyParts(id);
+// SVGKit icons filled from Iconify (owner, 2026-12-18 "new buttons- straight
+// to iconify"; 12-20 batch of 148 Lucide icons). Rows live in
+// src/client/svgkit-lucide.ts and `pnpm icons` made each same-origin SVG and
+// its .svgkit-<name> mask rule; the .vicon base class paints it in
+// currentColor. Catalogue: docs/svgkit-icons.md.
+//
+// svgkitIcon is SVGKit's one entry point: a hand-drawn ICON_PATHS name gives
+// the inline SVG, any other SVGKit name gives the masked span.
+export function svgkitIcon(document: Document, name: string): SVGSVGElement | HTMLSpanElement {
+  if (Object.hasOwn(ICON_PATHS, name)) return createIcon(document, name);
+  if (!SVGKIT_ICON_NAMES.includes(name)) throw new Error("No such icon: " + name + " (see docs/svgkit-icons.md, or add it to src/client/svgkit-lucide.ts and run pnpm icons)"); // i18n-ignore
   const icon = document.createElement("span");
-  icon.className = "vicon iicon-" + set + "--" + name;
+  icon.className = "vicon svgkit-" + name;
   icon.setAttribute("aria-hidden", "true");
   return icon;
 }
@@ -181,7 +185,6 @@ export function iconButton(
       if (key !== "href") element.dataset[key] = value;
     }
   }
-  // "set:name" is an Iconify id (new buttons); a bare name is the old kit.
-  element.append(name.includes(":") ? iconifyIcon(document, name) : createIcon(document, name));
+  element.append(svgkitIcon(document, name));
   return element;
 }
