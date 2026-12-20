@@ -142,7 +142,8 @@ table,
     border: 1px solid var(--line);
     background: var(--field);
   }
-  .desk-nav-active, .desk-nav-active:hover { border-color: var(--green); }
+  /* The chip background above would turn the open section white on white. */
+  .desk-nav-active, .desk-nav-active:hover { border-color: var(--green); background: var(--green); color: #fff; }
   .desk-status { grid-template-columns: 1fr; }
   .desk-tiles { grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr)); }
 

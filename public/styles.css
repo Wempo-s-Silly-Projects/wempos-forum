@@ -833,6 +833,7 @@ textarea {
 
 .profile-heading {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 1rem;
   margin-bottom: 1.25rem;
@@ -4350,7 +4351,9 @@ mark.search-hit {
 
 /* v5.38.0: custom status under the profile name, the pinned thread on top of
    the profile, and the poll's closing time. Theme tokens only. */
-.profile-status { margin: 0.25rem 0 0; display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: baseline; overflow-wrap: anywhere; }
+/* flex: 1 1 14rem keeps the status a readable width: as a flex item with
+   overflow-wrap: anywhere it used to shrink to a couple of letters a line. */
+.profile-status { flex: 1 1 14rem; margin: 0.25rem 0 0; display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: baseline; overflow-wrap: anywhere; }
 .profile-status-emoji { font-size: 1.1em; }
 .pinned-thread {
   display: flex;

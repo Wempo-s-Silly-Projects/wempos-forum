@@ -14,6 +14,13 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 what's new in 5.1XTENDED! :3
 
+### Fixed
+
+- a weird bit of custom profile CSS can't get the server stuck anymore.
+- your profile status isn't squished to two letters a line anymore.
+- on phones, the open section on the admin desk is readable again
+  (it was white on white).
+
 ### Changed
 
 - **148 new icons!** fresh, crisp icons for buttons all over the forum. the
