@@ -124,8 +124,20 @@ function stripCssComments(text: string): string | null {
   return out;
 }
 
-const parseCss = (text: string, onError: (error: unknown) => void): CssTree.Node =>
-  parse(text, { parseValue: true, parseCustomProperty: false, parseAtrulePrelude: true, onParseError: onError });
+// css-tree 3.2.1 reuses its token buffers between parse() calls and only
+// clears one of them, so a token left over from an earlier sheet can make a
+// stray closing bracket loop the parser forever. Parsing a throwaway sheet of
+// text.length + 1 semicolons first overwrites every slot this parse can read.
+// Both parses below go through here. tests/profile-css-parser-reset.test.ts
+// holds sheets that hung without it.
+const resetParserBuffers = (text: string): void => {
+  parse(";".repeat(text.length + 1), { onParseError() {} });
+};
+
+const parseCss = (text: string, onError: (error: unknown) => void): CssTree.Node => {
+  resetParserBuffers(text);
+  return parse(text, { parseValue: true, parseCustomProperty: false, parseAtrulePrelude: true, onParseError: onError });
+};
 
 const hasNodeType = (node: CssTree.Node, type: CssTree.Node["type"]): boolean => {
   let found = false;
