@@ -44,9 +44,11 @@ const DEFAULT_ORDER = ORDERS[0] ?? "likes_received";
 const DEFAULT_PERIOD = PERIODS[0] ?? "all";
 const text = (key: string): string => String(t(key, undefined));
 
-const COLUMNS: readonly { order: string; label: string; field: CountField }[] = Object.freeze([
-  { order: "likes_received", label: "userSummary.likesReceived", field: "likesReceived" },
-  { order: "likes_given", label: "userSummary.likesGiven", field: "likesGiven" },
+// feedback: true columns go when the server held the numbers back
+// (Australian visitors get no feedback counts, api/core/feedback-counts.ts).
+const COLUMNS: readonly { order: string; label: string; field: CountField; feedback?: boolean }[] = Object.freeze([
+  { order: "likes_received", label: "userSummary.likesReceived", field: "likesReceived", feedback: true },
+  { order: "likes_given", label: "userSummary.likesGiven", field: "likesGiven", feedback: true },
   { order: "posts", label: "userSummary.posts", field: "posts" },
   { order: "replies", label: "userSummary.replies", field: "replies" },
 ]);
@@ -148,7 +150,13 @@ function numberCell(document: Document, value: unknown, locale: string): HTMLTab
   return cell;
 }
 
-function memberRow(document: Document, member: DirectoryMember, locale: string): HTMLTableRowElement {
+type Column = (typeof COLUMNS)[number];
+const visibleColumns = (members: readonly DirectoryMember[]): readonly Column[] => {
+  const hidden = members.length > 0 && members.every((member) => member.likesReceived === undefined && member.likesGiven === undefined);
+  return hidden ? COLUMNS.filter((column) => !column.feedback) : COLUMNS;
+};
+
+function memberRow(document: Document, member: DirectoryMember, locale: string, columns: readonly Column[]): HTMLTableRowElement {
   const row = document.createElement("tr");
   const name = document.createElement("td");
   name.append(appLink(document, "/users/" + encodeURIComponent(member.username), member.username, "user-directory-name"));
@@ -159,7 +167,7 @@ function memberRow(document: Document, member: DirectoryMember, locale: string):
   const date = new Date(member.joinedAt);
   time.textContent = Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString(locale);
   joined.append(time);
-  row.append(name, ...COLUMNS.map((column) => numberCell(document, member[column.field], locale)), joined);
+  row.append(name, ...columns.map((column) => numberCell(document, member[column.field], locale)), joined);
   return row;
 }
 
@@ -168,12 +176,13 @@ function table(document: Document, query: DirectoryQuery, members: DirectoryMemb
   element.className = "user-directory-table";
   const head = document.createElement("thead");
   const headRow = document.createElement("tr");
+  const columns = visibleColumns(members);
   headRow.append(headerCell(document, query, null, "userDirectory.member"),
-    ...COLUMNS.map((column) => headerCell(document, query, column.order, column.label)),
+    ...columns.map((column) => headerCell(document, query, column.order, column.label)),
     headerCell(document, query, "joined", "userDirectory.joined"));
   head.append(headRow);
   const body = document.createElement("tbody");
-  body.append(...members.map((member) => memberRow(document, member, locale)));
+  body.append(...members.map((member) => memberRow(document, member, locale, columns)));
   element.append(head, body);
   return element;
 }

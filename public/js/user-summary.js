@@ -41,6 +41,7 @@ const STAT_KEYS = [
   ["likesReceived", "userSummary.likesReceived"],
   ["likesGiven", "userSummary.likesGiven"],
 ]         ;
+const FEEDBACK_STATS                      = new Set(["likesReceived", "likesGiven"]);
 
 // The api/user-summary.ts payload rows; fields are read defensively.
                               
@@ -71,6 +72,8 @@ function createStats(doc          , stats         )                   {
   const list = doc.createElement("dl");
   list.className = "user-summary-stats";
   for (const [field, key] of STAT_KEYS) {
+    // Like counts the server held back (Australian visitors) get no cell.
+    if (FEEDBACK_STATS.has(field) && fieldOf(stats, field) === undefined) continue;
     const cell = doc.createElement("div");
     cell.className = "user-summary-stat";
     cell.append(textNode(doc, "dt", "user-summary-stat-label", t(key)),
@@ -99,7 +102,9 @@ function createItems(doc          , titleKey        , items                     
     when.className = "user-summary-time";
     when.dateTime = item.createdAt;
     when.textContent = formatJoinedDate(item.createdAt, locale);
-    row.append(link, textNode(doc, "span", "user-summary-likes", t("userSummary.likeCount", { count: Number(item.likes) })), when);
+    row.append(link);
+    if (item.likes !== undefined) row.append(textNode(doc, "span", "user-summary-likes", t("userSummary.likeCount", { count: Number(item.likes) })));
+    row.append(when);
     list.append(row);
   }
   block.append(list);

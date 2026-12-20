@@ -100,11 +100,15 @@ export function paintVoteBar(card: VoteCard, doc: Document, state: VoteState, re
   if (!state.votable.has(id)) return null;
   const bar = doc.createElement("div");
   bar.className = "post-votes";
+  // The server lists a score for every votable post; none means it held the
+  // numbers back (Australian visitors, api/core/feedback-counts.ts), so the
+  // arrows stay and the number goes.
+  const value = state.scores.get(id);
   const score = doc.createElement("span");
   score.className = "post-vote-score";
-  const value = state.scores.get(id) ?? 0;
-  score.textContent = String(value);
-  score.setAttribute("aria-label", text("postVotes.score", { score: value }));
+  score.textContent = String(value ?? 0);
+  score.setAttribute("aria-label", text("postVotes.score", { score: value ?? 0 }));
+  const shown = value === undefined ? [] : [score];
   const mine = state.mine.get(id);
   if (state.canVote && !state.own.has(id)) {
     const up = voteButton(doc, 1, mine === 1);
@@ -112,9 +116,11 @@ export function paintVoteBar(card: VoteCard, doc: Document, state: VoteState, re
     for (const [button, direction] of [[up, 1], [down, -1]] as const) {
       button.addEventListener("click", () => { castVote(card, doc, state, direction, request).catch(() => {}); });
     }
-    bar.append(up, score, down);
+    bar.append(up, ...shown, down);
+  } else if (shown.length) {
+    bar.append(...shown);
   } else {
-    bar.append(score);
+    return null;
   }
   card.voteBar = bar;
   const actions = card.querySelector<HTMLElement>(".post-actions");

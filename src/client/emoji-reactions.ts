@@ -36,9 +36,11 @@ import { siteSetting } from "./site-settings.ts";
 const ROUTE = "/api/post-reactions";
 const BATCH = 50;
 
+// count is missing when the server holds it back (Australian visitors get no
+// feedback counts, api/core/feedback-counts.ts).
 export interface ReactionCount {
   emoji: string;
-  count: number;
+  count?: number;
   mine?: boolean;
 }
 
@@ -47,6 +49,8 @@ export interface ReactionRow {
   count: number;
   mine: boolean;
   frozen: boolean;
+  // true when the server sent no numbers: the bar shows emoji only.
+  hidden?: boolean;
 }
 
 interface ReactionsReply {
@@ -76,11 +80,16 @@ export const emojiReactionsOn = (doc: Document = globalThis.document): boolean =
 
 // mergeCounts(set, counts) -> the set in order (with counts, 0 if none),
 // then any frozen emoji that still have reactions.
+// A tally with no count means the numbers were held back; the server only
+// lists emoji somebody used, so a listed frozen emoji still has reactions.
 export function mergeCounts(set: readonly string[], counts: readonly ReactionCount[] = []): ReactionRow[] {
   const byEmoji = new Map(counts.map((item) => [item.emoji, item]));
-  const rows: ReactionRow[] = set.map((emoji) => ({ emoji, count: byEmoji.get(emoji)?.count ?? 0, mine: Boolean(byEmoji.get(emoji)?.mine), frozen: false }));
+  const hidden = counts.some((item) => typeof item.count !== "number");
+  const flag = hidden ? { hidden: true } : {};
+  const rows: ReactionRow[] = set.map((emoji) => ({ emoji, count: byEmoji.get(emoji)?.count ?? 0, mine: Boolean(byEmoji.get(emoji)?.mine), frozen: false, ...flag }));
   for (const item of counts) {
-    if (!set.includes(item.emoji) && item.count > 0) rows.push({ emoji: item.emoji, count: item.count, mine: Boolean(item.mine), frozen: true });
+    const used = hidden || (item.count ?? 0) > 0;
+    if (!set.includes(item.emoji) && used) rows.push({ emoji: item.emoji, count: item.count ?? 0, mine: Boolean(item.mine), frozen: true, ...flag });
   }
   return rows;
 }
@@ -95,13 +104,25 @@ export function pick(rows: readonly ReactionRow[], emoji: string): ReactionRow[]
     if (row.emoji === current) count -= 1;
     if (row.emoji === emoji && !removing) count += 1;
     return { ...row, count: Math.max(0, count), mine: !removing && row.emoji === emoji };
-  }).filter((row) => !row.frozen || row.count > 0);
+  }).filter((row) => !row.frozen || row.count > 0 || row.hidden === true);
+}
+
+// Every locale writes the number as "({count})" or "（{count}）"
+// (tests/feedback-counts.test.ts keeps it so), so the count-free label is the
+// translated one with that bit cut out.
+// A private-use character no translation contains.
+const COUNT_MARK = "\uE000";
+const COUNT_PART = /\s*[(（]\uE000[)）]/u;
+export function reactionLabel(row: Readonly<ReactionRow>, translate: typeof t = t): string {
+  const key = row.frozen ? "emojiReactions.frozen" : "emojiReactions.react";
+  if (!row.hidden) return translate(key, { emoji: row.emoji, count: row.count });
+  return translate(key, { emoji: row.emoji, count: COUNT_MARK }).replace(COUNT_PART, "").replaceAll(COUNT_MARK, "");
 }
 
 function drawBar(document: Document, bar: HTMLElement, rows: readonly ReactionRow[], onPick: OnPick): void {
   const items = rows.map((row) => {
-    const label = t(row.frozen ? "emojiReactions.frozen" : "emojiReactions.react", { emoji: row.emoji, count: row.count });
-    const text = row.emoji + (row.count ? " " + row.count : "");
+    const label = reactionLabel(row);
+    const text = row.emoji + (row.count && !row.hidden ? " " + row.count : "");
     if (row.frozen || !onPick) {
       const span = document.createElement("span");
       span.className = "emoji-reaction" + (row.frozen ? " emoji-reaction-frozen" : "");

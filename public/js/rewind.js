@@ -71,6 +71,8 @@ export function createRewindBody(doc          , rewind         , locale         
   list.className = "user-summary-stats";
   let total = 0;
   for (const [field, key] of STAT_KEYS) {
+    // Like counts the server held back (Australian visitors) get no cell.
+    if ((field === "likesReceived" || field === "likesGiven") && fieldOf(stats, field) === undefined) continue;
     const value = Number(fieldOf(stats, field) ?? 0) || 0;
     total += field === "activeDays" ? 0 : value;
     const cell = doc.createElement("div");

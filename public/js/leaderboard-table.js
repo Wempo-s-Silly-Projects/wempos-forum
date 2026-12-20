@@ -24,20 +24,26 @@
 // separators never confuse the sort); names are textContent-only links.
 import { currentLocale, t } from "./i18n.js";
 
+// feedback: true columns go when the server held the numbers back
+// (Australian visitors get no feedback counts, api/core/feedback-counts.ts).
 const COLUMNS = Object.freeze([
-  { label: "ux.lbRank", numeric: true },
-  { label: "ux.lbMember", numeric: false },
-  { label: "ux.lbThreads", numeric: true },
-  { label: "feed.repliesTitle", numeric: true },
-  { label: "dm.reactionsLabel", numeric: true },
-  { label: "ux.lbScore", numeric: true },
+  { label: "ux.lbRank", numeric: true, feedback: false },
+  { label: "ux.lbMember", numeric: false, feedback: false },
+  { label: "ux.lbThreads", numeric: true, feedback: false },
+  { label: "feed.repliesTitle", numeric: true, feedback: false },
+  { label: "dm.reactionsLabel", numeric: true, feedback: true },
+  { label: "ux.lbScore", numeric: true, feedback: true },
 ]);
 
                                                                                                                                    
 
-function headerRow(document          )                      {
+const feedbackHidden = (rows                             )          =>
+  rows.length > 0 && rows.every((entry) => entry.score === undefined && entry.reactionsReceived === undefined);
+
+function headerRow(document          , hideFeedback         )                      {
   const row = document.createElement("tr");
   for (const column of COLUMNS) {
+    if (hideFeedback && column.feedback) continue;
     const cell = document.createElement("th");
     cell.setAttribute("scope", "col");
     if (column.numeric) cell.setAttribute("data-sort-method", "number");
@@ -56,7 +62,7 @@ function numberCell(document          , className        , value         , local
   return cell;
 }
 
-function bodyRow(document          , entry                  , index        , locale        )                      {
+function bodyRow(document          , entry                  , index        , locale        , hideFeedback         )                      {
   const row = document.createElement("tr");
   row.className = "leaderboard-row";
   const rank = numberCell(document, "leaderboard-rank", index + 1, locale);
@@ -72,9 +78,8 @@ function bodyRow(document          , entry                  , index        , loc
   score.setAttribute("data-count-up", String(Number(entry.score) || 0));
   row.append(rank, name,
     numberCell(document, "leaderboard-count", entry.threads, locale),
-    numberCell(document, "leaderboard-count", entry.replies, locale),
-    numberCell(document, "leaderboard-count", entry.reactionsReceived, locale),
-    score);
+    numberCell(document, "leaderboard-count", entry.replies, locale));
+  if (!hideFeedback) row.append(numberCell(document, "leaderboard-count", entry.reactionsReceived, locale), score);
   return row;
 }
 
@@ -83,9 +88,10 @@ export function createLeaderboardTable(document          , rows                 
   table.className = "leaderboard-table";
   table.setAttribute("aria-label", t("pages.leaderboardTitle"));
   const head = document.createElement("thead");
-  head.append(headerRow(document));
+  const hideFeedback = feedbackHidden(rows);
+  head.append(headerRow(document, hideFeedback));
   const body = document.createElement("tbody");
-  for (const [index, entry] of rows.entries()) body.append(bodyRow(document, entry, index, locale));
+  for (const [index, entry] of rows.entries()) body.append(bodyRow(document, entry, index, locale, hideFeedback));
   table.append(head, body);
   return table;
 }

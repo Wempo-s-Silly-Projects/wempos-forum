@@ -81,6 +81,7 @@ import { assertThreadUnlocked } from "./thread-locks.ts";
 import { syncSearchPosts } from "./search-index.ts";
 import { isModuleOn } from "./core/modules.ts";
 import { unlistedFilterSql } from "./core/unlisted.ts";
+import { hidesFeedbackCounts, stripFeedbackCounts } from "./core/feedback-counts.ts";
 
 // Legacy (2025-era) versions answered by the hand-rolled initialize path below.
 const SUPPORTED_PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
@@ -550,7 +551,9 @@ async function callTool(id: unknown, params: Args, env: Env, ctx: ToolCtx): Prom
   // Wave 40: an agent token reads as its member (block pairs apply); an
   // anonymous caller reads as a guest (viewer null).
   const outcome = await handler(env, args, ctx.agent || null, ctx.origin);
-  return rpcResult(id, outcome.error ? toolError(outcome.error) : toolText(outcome.data));
+  if (outcome.error) return rpcResult(id, toolError(outcome.error));
+  // Australian callers get no feedback counts (api/core/feedback-counts.ts).
+  return rpcResult(id, toolText(hidesFeedbackCounts(ctx.request) ? stripFeedbackCounts(outcome.data) : outcome.data));
 }
 
 // The A2A endpoint (api/a2a.ts) reads through the same public tools, as a
@@ -699,7 +702,8 @@ function shapePost(row: Row, maxChars: number | null, origin: string) {
 // dispatch's -32603 handler.
 async function runWriteTool(handler: WriteTool, env: Env, args: Args, ctx: AgentCtx): Promise<ToolContent> {
   try {
-    return toolText(await handler(env, args, ctx));
+    const data = await handler(env, args, ctx);
+    return toolText(hidesFeedbackCounts(ctx.request) ? stripFeedbackCounts(data) : data);
   } catch (error) {
     if (error instanceof HttpError) return toolError(error.message);
     throw error;
