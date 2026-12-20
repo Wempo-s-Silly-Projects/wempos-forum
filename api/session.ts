@@ -34,7 +34,9 @@ import { assertMaintenanceLoginAllowed } from "./core/maintenance-state.ts";
 import { sessionCookie } from "./core/cookies.ts";
 import { equalConstantTime, nowSeconds, sha256Hex } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson, securityHeaders } from "./core/http.ts";
-import { hashPassword, isValidPassword, isValidPasswordPepper, isValidSetupSecret, verifyPassword } from "./core/passwords.ts";
+import {
+  hashPassword, isValidPassword, isValidPasswordPepper, isValidSetupSecret, upgradeStalePasswordHash, verifyPassword,
+} from "./core/passwords.ts";
 import { assertPasswordPolicy } from "./core/password-policy.ts";
 import { mailConfigured } from "./core/mailer.ts";
 import { assertUsernameRules } from "./core/username-rules.ts";
@@ -114,15 +116,15 @@ async function storeUser(
     // literal is the STORED owner value ('admin'), not the public 'owner'.
     const insert = role === "owner"
       ? forumDb(env).prepare(
-        "INSERT INTO users (username, username_key, password_salt, password_hash, role, bio, created_at, " +
+        "INSERT INTO users (username, username_key, password_salt, password_hash, password_version, role, bio, created_at, " +
           "account_version, accounts_v2_at) " +
-          "SELECT ?, ?, ?, ?, ?, '', ?, 2, ? WHERE NOT EXISTS " +
+          "SELECT ?, ?, ?, ?, ?, ?, '', ?, 2, ? WHERE NOT EXISTS " +
           "(SELECT 1 FROM users WHERE role = 'admin')",
-      ).bind(credentials.username, credentials.usernameKey, password.salt, password.hash, storedRole, now, now)
+      ).bind(credentials.username, credentials.usernameKey, password.salt, password.hash, password.version, storedRole, now, now)
       : forumDb(env).prepare(
-        "INSERT INTO users (username, username_key, password_salt, password_hash, role, bio, created_at, " +
-          "account_version, accounts_v2_at) VALUES (?, ?, ?, ?, ?, '', ?, 2, ?)",
-      ).bind(credentials.username, credentials.usernameKey, password.salt, password.hash, storedRole, now, now);
+        "INSERT INTO users (username, username_key, password_salt, password_hash, password_version, role, bio, created_at, " +
+          "account_version, accounts_v2_at) VALUES (?, ?, ?, ?, ?, ?, '', ?, 2, ?)",
+      ).bind(credentials.username, credentials.usernameKey, password.salt, password.hash, password.version, storedRole, now, now);
     // Member approval (E3): the pending row rides the same batch as the
     // account, so there is never an unapproved account without its hold.
     // The owner's first-time setup is never held.
@@ -351,8 +353,12 @@ async function handleLoginRoute(request: Request, env: Env, url: URL, path: stri
       user ? user.password_salt : DUMMY_SALT,
       user ? user.password_hash : DUMMY_HASH,
       env.PASSWORD_PEPPER,
+      user ? user.password_version : 1,
     );
     if (!user || !valid) throw new HttpError(401, "that username or password isn't right.");
+    // Re-hash an older-version password now that it is known to be right
+    // (0130). Best effort: a failure is logged and the sign-in carries on.
+    await upgradeStalePasswordHash(db, user, password, env.PASSWORD_PEPPER);
     // The ban screen payload is only readable with verified credentials; the
     // generic 401 above already answered invalid ones without touching this row.
     // Bans surface BEFORE the 2FA branch — a banned 2FA member must see the

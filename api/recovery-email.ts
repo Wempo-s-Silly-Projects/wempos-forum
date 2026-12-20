@@ -217,10 +217,10 @@ async function assertPasswordAndCode(env: Env, db: ForumDb, userId: number, body
     throw new HttpError(401, "your current password isn't right.");
   }
   const row = await db.prepare(
-    "SELECT u.totp_enabled, u.totp_secret, u.password_salt, u.password_hash, a.algorithm FROM users u " +
+    "SELECT u.totp_enabled, u.totp_secret, u.password_salt, u.password_hash, u.password_version, a.algorithm FROM users u " +
       "LEFT JOIN totp_algorithms a ON a.user_id = u.id WHERE u.id = ? LIMIT 1",
   ).bind(userId).first();
-  if (!row || !(await verifyPassword(currentPassword, row.password_salt, row.password_hash, env.PASSWORD_PEPPER))) {
+  if (!row || !(await verifyPassword(currentPassword, row.password_salt, row.password_hash, env.PASSWORD_PEPPER, row.password_version))) {
     throw new HttpError(401, "your current password isn't right.");
   }
   if (Number(row.totp_enabled) === 1 && row.totp_secret) {
@@ -423,7 +423,8 @@ async function handleResetRoute(request: Request, env: Env) {
   // New password, every session gone, any other reset link gone. Passkeys,
   // 2FA and backup codes stay (see the header).
   const results = await db.batch([
-    db.prepare("UPDATE users SET password_salt = ?, password_hash = ? WHERE id = ?").bind(password.salt, password.hash, userId),
+    db.prepare("UPDATE users SET password_salt = ?, password_hash = ?, password_version = ? WHERE id = ?")
+      .bind(password.salt, password.hash, password.version, userId),
     db.prepare("DELETE FROM sessions WHERE user_id = ?").bind(userId),
     db.prepare("DELETE FROM email_tokens WHERE user_id = ? AND purpose = 'reset'").bind(userId),
   ]);

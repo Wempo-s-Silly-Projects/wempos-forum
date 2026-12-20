@@ -534,16 +534,16 @@ async function handlePasswordChangeRoute(request: Request, env: Env, url: URL, p
     await assertPasswordPolicy(env, request, body.newPassword);
     await rateLimit(request, env, "password-change", String(session.user.id));
     const row = await userByUsernameKey(env, session.user.username.toLowerCase());
-    if (!row || !(await verifyPassword(body.currentPassword, row.password_salt, row.password_hash, env.PASSWORD_PEPPER))) {
+    if (!row || !(await verifyPassword(body.currentPassword, row.password_salt, row.password_hash, env.PASSWORD_PEPPER, row.password_version))) {
       throw new HttpError(401, "your current password isn't right.");
     }
     const password = await hashPassword(body.newPassword, env.PASSWORD_PEPPER);
     const results = await db.batch([
       db.prepare(
-        "UPDATE users SET password_salt = ?, password_hash = ? WHERE id = ? AND NOT EXISTS (" +
+        "UPDATE users SET password_salt = ?, password_hash = ?, password_version = ? WHERE id = ? AND NOT EXISTS (" +
           "SELECT 1 FROM bans WHERE user_id = ? AND revoked_at IS NULL " +
           "AND (expires_at IS NULL OR expires_at > ?))",
-      ).bind(password.salt, password.hash, session.user.id, session.user.id, nowSeconds()),
+      ).bind(password.salt, password.hash, password.version, session.user.id, session.user.id, nowSeconds()),
       db.prepare(
         "DELETE FROM sessions WHERE user_id = ? AND token_hash != ? AND EXISTS (" +
           "SELECT 1 FROM users WHERE id = ? AND password_salt = ? AND password_hash = ?)",

@@ -152,10 +152,10 @@ async function registrationOptions(request: Request, env: Env, url: URL) {
     throw new HttpError(400, "enter your current password to add a passkey.");
   }
   const row = await db.prepare(
-    "SELECT u.password_salt, u.password_hash, u.totp_enabled, u.totp_secret, a.algorithm FROM users u " +
+    "SELECT u.password_salt, u.password_hash, u.password_version, u.totp_enabled, u.totp_secret, a.algorithm FROM users u " +
       "LEFT JOIN totp_algorithms a ON a.user_id = u.id WHERE u.id = ? LIMIT 1",
   ).bind(session.user.id).first();
-  if (!row || !(await verifyPassword(currentPassword, row.password_salt, row.password_hash, env.PASSWORD_PEPPER))) {
+  if (!row || !(await verifyPassword(currentPassword, row.password_salt, row.password_hash, env.PASSWORD_PEPPER, row.password_version))) {
     throw new HttpError(401, "your current password isn't right.");
   }
   // A passkey signs in on its own, so adding one must clear the same bar as

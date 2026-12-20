@@ -159,7 +159,7 @@ export function socialsFromRow(row: Row): Record<string, string> {
 // One full users projection shared by the key lookups — same column list both
 // paths, so publicUser shapes identically whichever way the row was found.
 const USER_ROW_SELECT =
-  "SELECT id, username, username_key, password_salt, password_hash, role, bio, profile_accent, banner_color, banner_text, flair, pending_css, approved_css, " +
+  "SELECT id, username, username_key, password_salt, password_hash, password_version, role, bio, profile_accent, banner_color, banner_text, flair, pending_css, approved_css, " +
   SOCIAL_SELECT_COLUMNS +
   "avatar_status, avatar_mime, avatar_updated_at, avatar_version " +
   "FROM users";

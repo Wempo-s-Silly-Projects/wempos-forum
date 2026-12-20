@@ -69,7 +69,7 @@ export async function handleAccountsV2Routes(
       return json(accountsV2Status(ACCOUNT_VERSION_V2));
     }
     const row = await userByUsernameKey(env, session.user.username.toLowerCase());
-    if (!row || !(await verifyPassword(body.currentPassword, row.password_salt, row.password_hash, env.PASSWORD_PEPPER))) {
+    if (!row || !(await verifyPassword(body.currentPassword, row.password_salt, row.password_hash, env.PASSWORD_PEPPER, row.password_version))) {
       throw new HttpError(401, "your current password isn't right.");
     }
     if (body.newPassword === body.currentPassword) {
@@ -83,11 +83,11 @@ export async function handleAccountsV2Routes(
         // account_version = 1 keeps this a one-time flip: if another tab's
         // upgrade lands first, this write changes nothing instead of
         // replacing the password that tab just set.
-        "UPDATE users SET password_salt = ?, password_hash = ?, account_version = 2, accounts_v2_at = ? " +
+        "UPDATE users SET password_salt = ?, password_hash = ?, password_version = ?, account_version = 2, accounts_v2_at = ? " +
           "WHERE id = ? AND account_version = 1 AND NOT EXISTS (" +
           "SELECT 1 FROM bans WHERE user_id = ? AND revoked_at IS NULL " +
           "AND (expires_at IS NULL OR expires_at > ?))",
-      ).bind(password.salt, password.hash, now, session.user.id, session.user.id, now),
+      ).bind(password.salt, password.hash, password.version, now, session.user.id, session.user.id, now),
       db.prepare(
         "DELETE FROM sessions WHERE user_id = ? AND token_hash != ? AND EXISTS (" +
           "SELECT 1 FROM users WHERE id = ? AND password_salt = ? AND password_hash = ?)",
