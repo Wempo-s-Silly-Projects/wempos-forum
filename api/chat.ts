@@ -39,6 +39,7 @@ import { applyWordFilter } from "./filter.ts";
 import { filterWords } from "./filterstore.ts";
 import { mentionFanOutStatements } from "./mentions.ts";
 import { chatMentionLabel, unreadCount } from "./notifications.ts";
+import { assertKidDmPair, assertKidText, assertNotKidAccount } from "./core/kid-limits.ts";
 import { listViewerGroups, parseGroupCursor, readDmMessageBody, viewerGroupUnread } from "./dm-groups.ts";
 import { DM_THREAD_LIST_LIMIT } from "../constants.ts";
 import { dmReactionsForPage } from "./dm-reactions.ts";
@@ -446,8 +447,10 @@ async function handleThreadSendRoute(request: Request, env: Env, url: URL, path:
     Number(row.user_a) === Number(viewerId) ? Number(row.user_b) : Number(row.user_a))) {
     throw new HttpError(403, "that conversation isn't available.");
   }
+  await assertKidDmPair(env, viewerId, [Number(row.user_a), Number(row.user_b)]);
   const message = readDmMessageBody(env, (await readJson(request, jsonBytesFor(session.user.role))).body,
     bodyCapFor(session.user.role, DM_MAX_BODY_CHARS));
+  await assertKidText(env, viewerId, message);
   const result = await forumDb(env).prepare(
     "INSERT INTO dm_messages (thread_id, user_id, body, created_at) VALUES (?, ?, ?, ?)",
   ).bind(threadId, viewerId, message, nowSeconds()).run();
@@ -527,6 +530,7 @@ async function handleThreadOpenRoute(request: Request, env: Env, url: URL, path:
   if (await blockPairExists(env, viewerId, targetId)) {
     throw new HttpError(403, "that conversation isn't available.");
   }
+  await assertKidDmPair(env, viewerId, [targetId]);
   const userA = Math.min(viewerId, targetId);
   const userB = Math.max(viewerId, targetId);
   await forumDb(env).prepare(DM_THREAD_OPEN_SQL)
@@ -603,6 +607,8 @@ async function handleLobbyChatCreateRoute(request: Request, env: Env, url: URL, 
   if (path !== "/api/chat" || method !== "POST") return null;
   const session = await requireUser(request, env);
   await assertCanPublish(env, session.user.id);
+  // Live chat with strangers stays off for kid accounts.
+  await assertNotKidAccount(env, session.user.id);
   await rateLimit(request, env, "write");
   const body = await readJson(request, jsonBytesFor(session.user.role));
   const row = await insertLobbyMessage(env, session.user, body.body);

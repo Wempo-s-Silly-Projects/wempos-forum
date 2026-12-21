@@ -28,6 +28,7 @@
 // restores the wall without any write.
 import { forumDb } from "./core/forum-db.ts";
 import { assertCanPublish, readSession, requireUser } from "./core/auth.ts";
+import { assertKidText, isKidAccount } from "./core/kid-limits.ts";
 import type { RouteHandler } from "./core/http-base.ts";
 import { blockPairExists } from "./core/blocks.ts";
 import { profileHiddenFrom } from "./core/hidden-profile.ts";
@@ -121,7 +122,12 @@ async function handleWallCreateRoute(request: Request, env: Env, url: URL, path:
   if (await profileHiddenFrom(env, session.user, ownerId)) {
     throw new HttpError(403, "that wall isn't available.");
   }
+  // A kid account's wall takes notes from the kid only (no unsolicited contact).
+  if (Number(ownerId) !== Number(session.user.id) && await isKidAccount(forumDb(env), ownerId)) {
+    throw new HttpError(403, "that wall isn't available.");
+  }
   const body = await readJson(request);
+  await assertKidText(env, session.user.id, body.body);
   const message = applyWordFilter(
     String(body.body ?? "").trim().slice(0, WALL_MAX_CHARS),
     filterWords(env),

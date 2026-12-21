@@ -28,6 +28,7 @@
 // is no markup to sanitise.
 import { forumDb, type ForumDb } from "./core/forum-db.ts";
 import { assertCanPublish, assertNotBanned, readSession, requireStaff, requireUser } from "./core/auth.ts";
+import { assertNotKidAccount } from "./core/kid-limits.ts";
 import { isAdminOrOwner } from "./core/roles.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, isMultipartRequest, json, rateLimit, readLimitedBody } from "./core/http.ts";
@@ -165,6 +166,7 @@ async function readUpload(request: Request): Promise<{ name: unknown; bytes: Uin
 async function upload(request: Request, env: Env) {
   const session = await requireUser(request, env);
   await assertCanPublish(env, session.user.id);
+  await assertNotKidAccount(env, session.user.id);
   await rateLimit(request, env, "write");
   await rateLimit(request, env, "image-upload", String(session.user.id));
   const { name: rawName, bytes } = await readUpload(request);

@@ -166,6 +166,7 @@ interface RouteViews extends RouteModule {
   renderRulesRoute(...args: unknown[]): unknown;
   renderLegalRoute(...args: unknown[]): unknown;
   renderTakeItDownRoute(...args: unknown[]): unknown;
+  renderKidRoute(...args: unknown[]): unknown;
   renderAboutRoute(...args: unknown[]): unknown;
   renderUsersRoute(...args: unknown[]): unknown;
   renderFilterRoute(...args: unknown[]): unknown;
@@ -440,7 +441,7 @@ async function renderRoute(route: AppRoute): Promise<void> {
   // the render function its ROUTE_OWNERS entry names is called.
   const {
     renderSetupRoute, renderSignInRoute, renderHomeRoute, renderSettingsRoute, renderMineRoute, renderLeaderboardRoute,
-    renderRulesRoute, renderLegalRoute, renderTakeItDownRoute, renderAboutRoute, renderUsersRoute, renderFilterRoute, renderTopRoute, renderPublishedPageRoute, renderMcpSetupRoute, renderTagsRoute, renderTagRoute, renderCategoryRoute, renderPostRoute,
+    renderRulesRoute, renderLegalRoute, renderTakeItDownRoute, renderKidRoute, renderAboutRoute, renderUsersRoute, renderFilterRoute, renderTopRoute, renderPublishedPageRoute, renderMcpSetupRoute, renderTagsRoute, renderTagRoute, renderCategoryRoute, renderPostRoute,
     renderProfileRoute, renderAdminRoute, renderNotificationsRoute, renderBookmarksRoute,
     renderFullSearchRoute,
   } = (view ?? {}) as RouteViews;
@@ -457,6 +458,10 @@ async function renderRoute(route: AppRoute): Promise<void> {
     privacy: () => renderLegalRoute("privacy", version),
     copyright: () => renderLegalRoute("copyright", version),
     "take-it-down": () => renderTakeItDownRoute(version),
+    "kids-consent": () => renderKidRoute("kids-consent", version),
+    "kids-setup": () => renderKidRoute("kids-setup", version),
+    "kids-parent": () => renderKidRoute("kids-parent", version),
+    "kids-review": () => renderKidRoute("kids-review", version),
     about: () => renderAboutRoute(context, version),
     users: () => renderUsersRoute(route, context, version),
     filter: () => renderFilterRoute(route, context, version),

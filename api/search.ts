@@ -31,6 +31,7 @@ import { publicPost, publicUser, userByUsernameKey } from "./core/shapers.ts";
 import { viewerBlockFilterSql } from "./core/blocks.ts";
 import { ACTIVE_BAN_SQL, canViewPosts } from "./core/visibility.ts";
 import { unlistedFilterSql } from "./core/unlisted.ts";
+import { NOT_KID_SQL } from "./core/kid-limits.ts";
 
 // Member search with hidden profiles (api/core/hidden-profile.ts) taken
 // into account: a hidden profile is never matched on its bio, and the row
@@ -38,7 +39,9 @@ import { unlistedFilterSql } from "./core/unlisted.ts";
 const HIDDEN_PROFILE_ROW = hiddenProfileSql("users.id");
 const MEMBER_SEARCH_SQL = SEARCH_USERS_SQL
   .replace(" FROM users ", ", " + HIDDEN_PROFILE_ROW + " AS profile_hidden FROM users ")
-  .replace("instr(lower(bio), ?) > 0", "(instr(lower(bio), ?) > 0 AND NOT " + HIDDEN_PROFILE_ROW + ")");
+  .replace("instr(lower(bio), ?) > 0", "(instr(lower(bio), ?) > 0 AND NOT " + HIDDEN_PROFILE_ROW + ")")
+  // Kid accounts (0132) never come up in member search.
+  .replace(" ORDER BY username_key", " AND " + NOT_KID_SQL("users") + " ORDER BY username_key");
 
 // Wave 5.36: the date-range windows (seconds) and the two sort orders.
 // "any" and "relevant" are the defaults (the classic answer, unchanged).

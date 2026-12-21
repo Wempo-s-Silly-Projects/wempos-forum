@@ -43,6 +43,7 @@ import { followerFanOutStatements } from "./follows.ts";
 import { BOARD_WATCH_MODULE, boardWatchNewPostStatements } from "./board-watch.ts";
 import { archivePostRowsStatement } from "./core/archive.ts";
 import { assertCanPublish, assertNotBanned, readSession, requireUser } from "./core/auth.ts";
+import { assertKidText, assertNotKidAccount } from "./core/kid-limits.ts";
 import { bodyCapFor, isAdminOrOwner, jsonBytesFor } from "./core/roles.ts";
 import {
   PUBLISH_VISIBILITY_SQL, heldPostResponse, isPendingApproval, queueHeldPostStatement, shouldHoldPost,
@@ -323,6 +324,9 @@ export async function handlePostCreateRoute(request: Request, env: Env, url: URL
     if (files.length + gifIds.length > MAX_ATTACHMENT_FILES) {
       throw new HttpError(400, "attach up to " + MAX_ATTACHMENT_FILES + " images and GIFs.");
     }
+    // Kid accounts: no photo uploads, and the personal-info backstop on the text.
+    if (files.length > 0) await assertNotKidAccount(env, session.user.id);
+    await assertKidText(env, session.user.id, fields.body, fields.title);
     // Admins and the owner get the staff safety cap instead (api/core/roles.ts).
     const bodyCap = bodyCapFor(session.user.role, MAX_COMPOSER_BODY_CHARS);
     // Watched words (F6) run on the raw text, before the word filter masks it.
@@ -477,6 +481,7 @@ export async function handlePostEditRoute(request: Request, env: Env, url: URL, 
     if (!wikiEdit) await assertEditWindow(env, request, post);
     // The editor's role sets the cap (a staff wiki edit gets the staff cap).
     const body = await readJson(request, jsonBytesFor(session.user.role));
+    await assertKidText(env, session.user.id, body.body, body.title);
     const bodyCap = bodyCapFor(session.user.role, MAX_COMPOSER_BODY_CHARS);
     const watched = await applyWatchedWords(env, request, session.user,
       requiredText(normalizeBodyText(body.body), "post", bodyCap),

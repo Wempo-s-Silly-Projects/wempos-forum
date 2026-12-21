@@ -94,3 +94,19 @@ export function assertOldEnough(body: unknown, countries: Iterable<string>, now:
     throw new HttpError(403, AGE_BLOCKED_MESSAGE);
   }
 }
+
+// Kids with a parent's consent (2026-12-21, owner switch kid_accounts_enabled,
+// OFF by default; docs/kid-accounts.md). Only U.S. kids aged 9-12 qualify:
+// every other place has its own rules a parent's consent doesn't settle. The
+// caller checks the switch; this only answers "is this answer in range".
+// Same rule as above: the answer is never stored, logged or echoed.
+export const KID_MINIMUM_AGE = 9;
+export const KID_COUNTRY = "US";
+export const KID_CONSENT_MESSAGE = "you'll need a grown-up's ok to join. ask your parent or guardian to help you with the next step.";
+
+export function kidConsentEligible(body: unknown, countries: Iterable<string>, now: Date = new Date()): boolean {
+  const list = [...countries].filter((country) => country !== "");
+  if (!list.length || list.some((country) => country !== KID_COUNTRY)) return false;
+  const years = completedYears(readBirthMonthYear(body, now), now);
+  return years >= KID_MINIMUM_AGE && years < MINIMUM_AGE;
+}

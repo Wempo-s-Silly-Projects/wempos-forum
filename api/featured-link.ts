@@ -26,6 +26,7 @@
 // "featured-link" module is off (its path).
 import { forumDb } from "./core/forum-db.ts";
 import { assertCanPublish, requireUser } from "./core/auth.ts";
+import { assertNotKidAccount } from "./core/kid-limits.ts";
 import { ERROR_CODES } from "./core/error-codes.ts";
 import { HttpError, json, rateLimit, readJson, requireMutationApplied } from "./core/http.ts";
 import { nowSeconds } from "./core/crypto.ts";
@@ -41,6 +42,7 @@ async function guardedRoot(request: Request, env: Env, postId: number): Promise<
   const viewer = session.user;
   // The same gate as a post edit (a ban or an unread warning stops it).
   await assertCanPublish(env, viewer.id);
+  await assertNotKidAccount(env, viewer.id);
   await rateLimit(request, env, "write", "featured-link:" + viewer.id);
   const row = await postById(env, postId, viewer.id);
   if (!row || !(await canViewPost(env, row, viewer))) throw new HttpError(404, ERROR_CODES.thread_not_found);

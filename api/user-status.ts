@@ -28,6 +28,7 @@
 // cron. The profile payload, which already refuses block pairs, carries it.
 import { forumDb } from "./core/forum-db.ts";
 import { assertCanPublish, requireUser } from "./core/auth.ts";
+import { assertNotKidAccount } from "./core/kid-limits.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
 import { ACTIVE_BAN_SQL } from "./core/visibility.ts";
@@ -140,6 +141,7 @@ export async function handleStatusRoutes(
   const session = await requireUser(request, env);
   const userId = Number(session.user.id);
   await assertCanPublish(env, userId);
+  await assertNotKidAccount(env, userId);
   await rateLimit(request, env, "write", String(userId));
   const db = forumDb(env);
   if (method === "DELETE") {

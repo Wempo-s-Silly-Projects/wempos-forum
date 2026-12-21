@@ -37,6 +37,7 @@ import { readSignupConsentForm, signupConsentSection } from "../signup-consent.j
 import { birthDateField, readBirthDateForm, signupHoldActive, startSignupHold } from "../age-check.js";
 import { readRegion, signupStateField } from "../member-facts.js";
 import { parentalControlsNote } from "../safety-notices.js";
+import { createKidRequestPanel, isKidConsentError } from "../kid-pages.js";
 
                                           
 
@@ -79,6 +80,14 @@ function signInPanel()              {
   const passkey = passkeySignInButton();
   if (passkey) panel.append(passkey);
   panel.append(forgotLinkSlot());
+  if (siteSetting("kid_accounts_enabled") === true) {
+    const parent = element("p", "kid-parent-link");
+    const link = document.createElement("a");
+    link.href = "/kids/parent";
+    link.textContent = t("kids.parentSignInLink");
+    parent.append(link);
+    panel.append(parent);
+  }
   return panel;
 }
 
@@ -317,18 +326,30 @@ async function submitSignInTotp(_form                 , text           )        
 
 async function submitSignUp(form                 , text           )                {
   let result;
+  const age = readBirthDateForm(form);
+  const consent = readSignupConsentForm(form);
+  const region = readRegion(form);
   try {
     result = await api("/api/auth/register", {
       method: "POST",
       body: {
         username: text("username"), password: text("password"),
         ...(inviteOnly() ? { inviteCode: text("inviteCode") } : {}),
-        age: readBirthDateForm(form),
-        consent: readSignupConsentForm(form),
-        region: readRegion(form),
+        age, consent, region,
       },
     });
   } catch (error) {
+    // Kid accounts (docs/kid-accounts.md): 9 to 12 in the US with the switch
+    // on. No account yet: the form turns into the "ask a grown-up" step,
+    // which sends only the parent's email (the facts below are not stored).
+    if (isKidConsentError(error)) {
+      const country = fieldOf(consent, "country");
+      form.replaceWith(createKidRequestPanel(document, {
+        age, country: typeof country === "string" ? country : "", region: typeof region === "string" ? region : "",
+      }));
+      setMessage();
+      return;
+    }
     // Refused age: start the one-day hold and take the form away. The error
     // still goes on to the normal message line.
     if (fieldOf(error, "code") === "age_blocked") {

@@ -162,7 +162,24 @@ const SECTION_READERS: Readonly<Record<string, SectionReader>> = {
   policies: readPolicies,
   boardWatches: readBoardWatches,
   menuLinks: readMenuLinks,
+  // Kid accounts (0132): the account's own limits and the consent record's
+  // dates. The parent's email stays sealed and out of the file.
+  kidAccount: (db, id, cap) => readBefore0132(db,
+    "SELECT status, dms_allowed, created_at, updated_at FROM kid_accounts WHERE user_id = ? LIMIT 1", [id], cap),
+  parentalConsents: (db, id, cap) => readBefore0132(db,
+    "SELECT method, public_posts_ok, dms_ok, consented_at, revoked_at, closed_at FROM parental_consents " +
+    "WHERE user_id = ? ORDER BY consented_at DESC, id DESC", [id], cap),
 };
+
+// Before 0132 there are no kid tables: an empty section, never a failed export.
+async function readBefore0132(db: ForumDb, sql: string, binds: unknown[], cap: number): Promise<SectionResult> {
+  try {
+    return await rowsCapped(db, sql, binds, cap);
+  } catch (error) {
+    if (/no such table: (kid_accounts|parental_consents)/.test(String((error as Error)?.message ?? error))) return { rows: [], truncated: false };
+    throw error;
+  }
+}
 
 // A database that hasn't had 0114 yet (production before the migration) has
 // no user_drafts table: that's an empty section, never a failed export.
@@ -275,6 +292,14 @@ const SECTION_SHAPERS: Readonly<Record<string, (row: Row) => unknown>> = {
     id: row.id, postId: Number(row.post_id), status: row.status, mime: row.mime, uploadedAt: isoOrNull(row.created_at),
   }),
   drafts: (row) => ({ key: row.draft_key, body: row.body, savedAt: isoOrNull(row.updated_at) }),
+  kidAccount: (row) => ({
+    status: row.status, dmsAllowed: Number(row.dms_allowed) === 1,
+    createdAt: isoOrNull(row.created_at), updatedAt: isoOrNull(row.updated_at),
+  }),
+  parentalConsents: (row) => ({
+    method: row.method, publicPostsOk: Number(row.public_posts_ok) === 1, dmsOk: Number(row.dms_ok) === 1,
+    consentedAt: isoOrNull(row.consented_at), revokedAt: isoOrNull(row.revoked_at), closedAt: isoOrNull(row.closed_at),
+  }),
   aboutMe: (row) => ({ field: row.label, value: row.value, updatedAt: isoOrNull(row.updated_at) }),
   boardWatches: (row) => ({ board: row.board, level: row.level, updatedAt: isoOrNull(row.updated_at) }),
   menuLinks: (row) => ({ label: row.label, href: row.href, createdAt: isoOrNull(row.created_at) }),

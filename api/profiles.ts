@@ -29,6 +29,7 @@ import { archivePostRowsStatement } from "./core/archive.ts";
 import { blockPairExists } from "./core/blocks.ts";
 import { isAgeHeld } from "./core/member-facts.ts";
 import { assertCanPublish, assertNoUnackedWarning, assertNotBanned, readSession, requireStaff, requireUser } from "./core/auth.ts";
+import { assertNotKidAccount } from "./core/kid-limits.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, parseJsonSafely, rateLimit, readJson, readLimitedBody, requestContentType, requireMutationApplied } from "./core/http.ts";
 import { normalizeBodyText } from "./core/text.ts";
@@ -202,6 +203,8 @@ async function handleProfileUpdateRoute(request: Request, env: Env, url: URL, pa
     const hasBannerColor = body.bannerColor !== undefined;
     const hasBannerText = body.bannerText !== undefined;
     const hasFlair = body.flair !== undefined;
+    // Kid accounts keep colours only: no bio, socials, banner text or flair.
+    if (hasBio || hasSocials || hasBannerText || hasFlair) await assertNotKidAccount(env, session.user.id);
     if (!hasBio && !hasSocials && !hasAccent && !hasBannerColor && !hasBannerText && !hasFlair) {
       throw new HttpError(400, "provide a bio, socials, accent, banner, or flair value to update.");
     }
@@ -357,6 +360,7 @@ async function handleCssSetRoute(request: Request, env: Env, url: URL, path: str
   if (path !== "/api/me/css" || method !== "POST") return null;
   const session = await requireUser(request, env);
   await assertCanPublish(env, session.user.id);
+  await assertNotKidAccount(env, session.user.id);
   await rateLimit(request, env, "write");
   await rateLimit(request, env, "avatar-upload", String(session.user.id));
   const raw = await readLimitedBody(request, CUSTOM_CSS_MAX_BYTES + 1024);
@@ -655,6 +659,14 @@ export function accountDeletionStatements(db: ForumDb, userId: number, { archive
     db.prepare("DELETE FROM email_tokens WHERE user_id = ?").bind(userId),
     db.prepare("DELETE FROM email_sends WHERE user_id = ?").bind(userId),
     db.prepare("DELETE FROM account_emails WHERE user_id = ?").bind(userId),
+    // Kid accounts (0132): the parent's sealed address, links and limit log
+    // go; the consent record stays (no child data beyond the id) and its
+    // 3-year keep clock starts now.
+    db.prepare("DELETE FROM kid_tokens WHERE user_id = ?").bind(userId),
+    db.prepare("DELETE FROM kid_limit_log WHERE user_id = ?").bind(userId),
+    db.prepare("DELETE FROM kid_accounts WHERE user_id = ?").bind(userId),
+    db.prepare("UPDATE parental_consents SET closed_at = ? WHERE user_id = ? AND closed_at IS NULL")
+      .bind(Number(deletedAt ?? Math.floor(Date.now() / 1000)), userId),
     // Auto-translate off switch (2026-12-20): the member's one settings row.
     db.prepare("DELETE FROM site_settings WHERE key = ?").bind(AUTO_TRANSLATE_OFF_PREFIX + userId),
     // Tags (0070) cascade off their creator. They belong to the forum, not to
@@ -784,6 +796,7 @@ export async function handleProfileHeaderRoutes(request: Request, env: Env, url:
   const session = await requireUser(request, env);
   const userId = Number(session.user.id);
   await assertCanPublish(env, userId);
+  await assertNotKidAccount(env, userId);
   await rateLimit(request, env, "write", String(userId));
   const body = await readJson(request);
   const style = body ? body.style : undefined;

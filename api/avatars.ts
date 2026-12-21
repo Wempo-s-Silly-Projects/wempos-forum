@@ -25,6 +25,7 @@
 // bodies moved verbatim; sources re-import through this module.
 import { forumDb, type ForumDb } from "./core/forum-db.ts";
 import { assertCanPublish, assertNotBanned, readSession, requireStaff, requireUser } from "./core/auth.ts";
+import { assertNotKidAccount } from "./core/kid-limits.ts";
 import { isAdminOrOwner } from "./core/roles.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, isMultipartRequest, json, rateLimit, readJson, readLimitedBody, requireMutationApplied } from "./core/http.ts";
@@ -106,6 +107,7 @@ async function handleAvatarUploadRoute(request: Request, env: Env, url: URL, pat
   if (path === "/api/me/avatar" && method === "POST") {
     const session = await requireUser(request, env);
     await assertCanPublish(env, session.user.id);
+    await assertNotKidAccount(env, session.user.id);
     await rateLimit(request, env, "avatar-upload", String(session.user.id));
     if (!isMultipartRequest(request)) {
       throw new HttpError(415, "upload a JPEG, PNG or WebP image.");

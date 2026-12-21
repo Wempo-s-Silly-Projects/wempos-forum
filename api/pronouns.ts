@@ -26,6 +26,7 @@
 // and the Download-my-data export (api/export.ts).
 import { forumDb, type ForumDb } from "./core/forum-db.ts";
 import { assertCanPublish, requireUser } from "./core/auth.ts";
+import { assertNotKidAccount } from "./core/kid-limits.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
 import { applyWordFilter, containsFilteredWord, normalizeUsernameForFilter } from "./filter.ts";
@@ -69,6 +70,7 @@ export async function handlePronounsRoutes(
   const session = await requireUser(request, env);
   const userId = Number(session.user.id);
   await assertCanPublish(env, userId);
+  await assertNotKidAccount(env, userId);
   await rateLimit(request, env, "write", String(userId));
   const body = await readJson(request);
   const pronouns = normalizePronouns(body?.pronouns);

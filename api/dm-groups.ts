@@ -28,6 +28,7 @@
 // refuses banned members and any block pair inside the group.
 import { forumDb, type ForumDb, type ForumStatement } from "./core/forum-db.ts";
 import { assertCanPublish, requireSignedInRead, requireUser } from "./core/auth.ts";
+import { assertKidDmPair, assertKidGroupDm, assertKidText } from "./core/kid-limits.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
 import { normalizeBodyText } from "./core/text.ts";
@@ -241,6 +242,7 @@ async function handleGroupCreateRoute(request: Request, env: Env, url: URL, path
   }
   if (invitees.size > DM_GROUP_MAX_MEMBERS - 1) throw inviteRangeError();
   const memberIds = [viewerId, ...invitees.keys()];
+  await assertKidDmPair(env, viewerId, memberIds);
   if (await anyBlockPair(forumDb(env), memberIds)) {
     throw new HttpError(403, "those members can't all be in one group.");
   }
@@ -305,9 +307,11 @@ async function handleGroupSendRoute(request: Request, env: Env, url: URL, path: 
   const viewerId = session.user.id;
   const group = await loadGroupForMember(env, Number(match[1]), viewerId);
   await assertCanPublish(env, viewerId);
+  await assertKidGroupDm(env, viewerId, Number(group.id));
   await rateLimit(request, env, "write");
   const message = readDmMessageBody(env, (await readJson(request, jsonBytesFor(session.user.role))).body,
     bodyCapFor(session.user.role, DM_MAX_BODY_CHARS));
+  await assertKidText(env, viewerId, message);
   const now = nowSeconds();
   const [inserted] = await forumDb(env).batch(
     groupMessageStatements(forumDb(env), Number(group.id), viewerId, message, now),
@@ -382,6 +386,8 @@ async function handleGroupAddRoute(request: Request, env: Env, url: URL, path: s
   const { session, group } = await loadManagedGroup(request, env, Number(match[1]));
   const groupId = Number(group.id);
   const invitee = await resolveInvitee(forumDb(env), (await readJson(request)).username, session.user.id);
+  await assertKidDmPair(env, session.user.id, [Number(invitee.id)]);
+  await assertKidGroupDm(env, Number(invitee.id), Number(group.id));
   const inviteeId = Number(invitee.id);
   const memberIds = ((await forumDb(env).prepare("SELECT user_id FROM dm_group_members WHERE group_id = ?")
     .bind(groupId).all()).results || []).map((row) => Number(row.user_id));

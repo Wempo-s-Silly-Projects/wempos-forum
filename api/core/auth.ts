@@ -23,6 +23,7 @@
 // role gates, active-ban and banned-network checks, and the keyed IP hash.
 // Imports only the crypto/http/roles leaves and constants.ts.
 import { assertFactsReady } from "./member-facts.ts";
+import { assertKidCanPublish } from "./kid-limits.ts";
 import { forumDb, type ForumStatement } from "./forum-db.ts";
 import ipaddr from "ipaddr.js";
 import { SESSION_INSERT_IF_UNBANNED_SQL } from "../../constants.ts";
@@ -413,10 +414,13 @@ export async function assertNotSilenced(env: Pick<Env, "FORUM_DB">, userId: numb
 }
 
 // The publishing gate: not banned, no unread warning, not silenced (F2),
-// and the member facts quick check done / no age hold (0131).
+// the member facts quick check done / no age hold (0131), and not a kid
+// account its parent paused (0132).
 export async function assertCanPublish(env: Pick<Env, "FORUM_DB">, userId: number | string): Promise<void> {
   await assertNotBanned(env, userId);
   await assertNoUnackedWarning(env, userId);
   await assertNotSilenced(env, userId);
   await assertFactsReady(env, userId);
+  // Kid accounts (0132): a parent paused the account, so it reads only.
+  await assertKidCanPublish(env, userId);
 }
