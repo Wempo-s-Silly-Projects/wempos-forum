@@ -48,6 +48,7 @@ import { HttpError, json, rateLimit } from "./core/http.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { unlistedFilterSql } from "./core/unlisted.ts";
 import { ACTIVE_BAN_SQL, publicChainSql } from "./core/visibility.ts";
+import { NOT_KID_SQL } from "./core/kid-limits.ts";
 
 export const DIRECTORY_PATH = "/api/user-directory";
 export const PAGE_SIZE = 50;
@@ -134,7 +135,7 @@ function directorySql(query: DirectoryQuery, viewer: Viewer): { sql: string; bin
     "SELECT u.id, u.username, u.created_at, COALESCE(pp.posts, 0) AS posts, COALESCE(pp.replies, 0) AS replies, " +
     "COALESCE(lr.n, 0) AS likes_received, COALESCE(lg.n, 0) AS likes_given FROM users u " +
     "LEFT JOIN pp ON pp.uid = u.id LEFT JOIN lr ON lr.uid = u.id LEFT JOIN lg ON lg.uid = u.id " +
-    "WHERE u.role IN ('member', 'moderator', 'admin') AND NOT " + ACTIVE_BAN_SQL("u.id") + filters + blocks + activeOnly +
+    "WHERE u.role IN ('member', 'moderator', 'admin') AND NOT " + ACTIVE_BAN_SQL("u.id") + " AND " + NOT_KID_SQL("u") + filters + blocks + activeOnly +
     " ORDER BY " + ORDER_SQL[query.order] + ", u.username_key ASC LIMIT ? OFFSET ?";
   return { sql, binds };
 }

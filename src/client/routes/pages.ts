@@ -22,7 +22,7 @@
 // copy through the markdown subset) and the all-time leaderboard, plus the
 // site-search submit and the rules save action. Bodies moved verbatim out of
 // app.js.
-import { api, fieldOf } from "../api.ts";
+import { api, fieldOf, setCsrfToken } from "../api.ts";
 import { addHeading, mainContent, setMessage } from "../dom.ts";
 import { addText } from "../forms.ts";
 import { state } from "../state.ts";
@@ -41,6 +41,7 @@ import { cleanFilterQuery, createFilterPage, filterApiPath, filterPagePath } fro
 import { cleanTopPeriod, createTopPage, topApiPath } from "../top-lists.ts";
 import { createPublishedPage, publishedPageApiPath, readPublishedPage } from "../published-pages.ts";
 import type { AboutData } from "../about.ts";
+import { renderKidConsentPage, renderKidParentPage, renderKidReviewPage, renderKidSetupPage } from "../kid-pages.ts";
 import { createTakeItDownForm, createTakeItDownOwnerPanel, prefilledLocation, takeItDownBody, takeItDownReceipt } from "../safety-notices.ts";
 
 type FieldText = (name: string) => string;
@@ -107,6 +108,20 @@ async function renderTakeItDownRoute(version: number): Promise<void> {
   const main = mainContent();
   main.append(createTakeItDownForm(document, prefilledLocation(location.search, location.origin)));
   if (state.currentUser?.role === "owner") main.append(createTakeItDownOwnerPanel(document));
+}
+
+// Kid accounts with a parent's ok (docs/kid-accounts.md). The token rides the
+// URL fragment, so these read location.hash.
+async function renderKidRoute(name: string, version: number): Promise<void> {
+  if (version !== state.renderVersion) return;
+  if (name === "kids-consent") return renderKidConsentPage(document, location.hash);
+  if (name === "kids-parent") return renderKidParentPage(document, location.hash);
+  if (name === "kids-review") return renderKidReviewPage(document);
+  renderKidSetupPage(document, location.hash, (reply) => {
+    const token = fieldOf(reply, "csrfToken");
+    if (typeof token === "string") setCsrfToken(token);
+    window.location.assign("/");
+  });
 }
 
 async function submitTakeItDown(form: HTMLFormElement, values: { get(name: string): unknown } | undefined): Promise<void> {
@@ -266,4 +281,4 @@ export const ACTIONS = {
     "load-more-tag": (button: HTMLElement) => loadMoreTag(button),
 };
 
-export { renderRulesRoute, renderLegalRoute, renderTakeItDownRoute, renderAboutRoute, renderUsersRoute, renderFilterRoute, renderTopRoute, renderPublishedPageRoute, renderMcpSetupRoute, renderLeaderboardRoute, renderTagsRoute, renderTagRoute };
+export { renderRulesRoute, renderLegalRoute, renderTakeItDownRoute, renderKidRoute, renderAboutRoute, renderUsersRoute, renderFilterRoute, renderTopRoute, renderPublishedPageRoute, renderMcpSetupRoute, renderLeaderboardRoute, renderTagsRoute, renderTagRoute };

@@ -54,7 +54,8 @@ import { readAutoTranslate } from "./core/auto-translate-pref.ts";
 import { giveInviteUseBack, takeInviteUse } from "./invite-codes.ts";
 import { sendWelcomeMessage } from "./welcome.ts";
 import { consentRegionReply, readSignupConsent, storeSignupConsent } from "./core/signup-consent.ts";
-import { assertOldEnough } from "./core/age-check.ts";
+import { assertOldEnough, KID_CONSENT_MESSAGE, kidConsentEligible } from "./core/age-check.ts";
+import { kidAccountsActive } from "./core/kid-switch.ts";
 import { readFactsStatus, readSignupFacts, storeMemberFacts } from "./core/member-facts.ts";
 
 // Onboarding cards (v5.96.0 Part D): for an account's first 9 days (days
@@ -103,7 +104,7 @@ async function setupRequired(env: Env) {
 // sign-ups) is born v2; only rows that predate migration 0102 are legacy.
 type NewCredentials = { readonly username: string; readonly usernameKey: string; readonly password: string };
 
-async function storeUser(
+export async function storeUser(
   env: Env, credentials: NewCredentials, role = "member", holdForApproval = false,
 ): Promise<Readonly<Record<string, unknown>>> {
   // role arrives in the PUBLIC vocabulary; users.role stores the frozen
@@ -162,7 +163,24 @@ async function storeUser(
   }
 }
 
-function validateNewCredentials(body: Readonly<Record<string, unknown>>) {
+// Usernames must survive the word filter untouched: unlike bios (and post
+// bodies), a username is never worth masking, so ANY alteration (masking,
+// removal, case-insensitive match) rejects registration with a generic
+// message that never hints at the private word list. An unset or empty
+// FILTERED_WORDS secret is a strict no-op here, exactly like the posts flow.
+// The whole-word check plus the collapsed/leet-normalized substring
+// check: "p_e_n_i_s" and "pen1s" don't survive either (v2.5 fix). Then the
+// username rules (Discourse-parity D10): length window and reserved names.
+// Shared with kid account setup (api/kid-accounts.ts).
+export async function assertNewUsernameAllowed(env: Env, request: Request, username: string): Promise<void> {
+  if (applyWordFilter(username, filterWords(env)) !== username ||
+      containsFilteredWord(normalizeUsernameForFilter(username), deskFilterWords(env))) {
+    throw new HttpError(400, "that username isn't allowed.");
+  }
+  await assertUsernameRules(env, request, username);
+}
+
+export function validateNewCredentials(body: Readonly<Record<string, unknown>>) {
   const username = typeof body.username === "string" ? body.username.trim() : "";
   if (!isValidUsername(username)) {
     throw new HttpError(400, "username must be 3–24 characters and use only letters, numbers, and underscores.");
@@ -287,23 +305,23 @@ async function handleRegistrationRoute(request: Request, env: Env, url: URL, pat
     const consent = readSignupConsent(body, request);
     // Age screen (COPPA, 2026-12-20): before anything is counted or made.
     // The answer is checked here and never stored or logged.
-    assertOldEnough(body, [consent.country, consent.detectedCountry]);
+    try {
+      assertOldEnough(body, [consent.country, consent.detectedCountry]);
+    } catch (error) {
+      // Kids with a parent's consent (0132, owner switch, OFF by default):
+      // only when the switch is fully on does a U.S. 9-12 answer get the
+      // "ask a grown-up" code instead of the plain refusal. Nothing is made.
+      const countries = [consent.country, consent.detectedCountry];
+      if (error instanceof HttpError && error.status === 403 && kidConsentEligible(body, countries) &&
+          await kidAccountsActive(env, request)) {
+        throw new HttpError(403, KID_CONSENT_MESSAGE, {}, { error: KID_CONSENT_MESSAGE, code: "kid_consent_needed" });
+      }
+      throw error;
+    }
     // Member facts (0131): country (required now), U.S. state, age group.
     // Only the group is kept; the birth answer above is never stored.
     const facts = readSignupFacts(body, consent.country, consent.detectedCountry);
-    // Usernames must survive the word filter untouched: unlike bios (and post
-    // bodies), a username is never worth masking, so ANY alteration (masking,
-    // removal, case-insensitive match) rejects registration with a generic
-    // message that never hints at the private word list. An unset or empty
-    // FILTERED_WORDS secret is a strict no-op here, exactly like the posts flow.
-    // The whole-word check plus the collapsed/leet-normalized substring
-    // check: "p_e_n_i_s" and "pen1s" don't survive either (v2.5 fix).
-    if (applyWordFilter(credentials.username, filterWords(env)) !== credentials.username ||
-        containsFilteredWord(normalizeUsernameForFilter(credentials.username), deskFilterWords(env))) {
-      throw new HttpError(400, "that username isn't allowed.");
-    }
-    // Username rules (Discourse-parity D10): length window and reserved names.
-    await assertUsernameRules(env, request, credentials.username);
+    await assertNewUsernameAllowed(env, request, credentials.username);
     // Password policy (Discourse-parity E5): before anything is counted.
     await assertPasswordPolicy(env, request, credentials.password);
     // New accounts per network (E6): one counted slot, given back on failure.

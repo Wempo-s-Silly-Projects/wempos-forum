@@ -27,6 +27,7 @@
 // gifs by reference — no byte copies; use_count tracks popularity.
 import { forumDb, type ForumDb, type ForumStatement } from "./core/forum-db.ts";
 import { assertCanPublish, assertNotBanned, readSession, requireStaff, requireUser } from "./core/auth.ts";
+import { assertNotKidAccount } from "./core/kid-limits.ts";
 import { isAdminOrOwner } from "./core/roles.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, isMultipartRequest, json, rateLimit, readLimitedBody } from "./core/http.ts";
@@ -101,6 +102,7 @@ export async function handleGifUploadRoute(request: Request, env: Env, path: str
   if (path !== "/api/gifs" || method !== "POST") return null;
   const session = await requireUser(request, env);
   await assertCanPublish(env, session.user.id);
+  await assertNotKidAccount(env, session.user.id);
   await rateLimit(request, env, "write");
   await rateLimit(request, env, "image-upload", String(session.user.id));
   const multipart = isMultipartRequest(request);

@@ -69,9 +69,12 @@ const KNOWN_ROUTES = [
 // (tests/search-module.test.ts and tests/about.test.ts pin both states),
 // so not in the 200 list.
 const MODULE_ROUTES = ["/search", "/search?q=cats", "/about", "/users", "/filter", "/top", "/pub/house-rules"];
+// Kid-account pages (docs/kid-accounts.md): client routes that ship with the
+// switch off; each page shows its own "missing link" or refusal state.
+const KID_ROUTES = ["/kids/consent", "/kids/setup", "/kids/parent", "/kids/review"];
 
 test("the route list covers every route name routeForPath can return", () => {
-  const names = new Set([...KNOWN_ROUTES, ...MODULE_ROUTES].map((path) => {
+  const names = new Set([...KNOWN_ROUTES, ...MODULE_ROUTES, ...KID_ROUTES].map((path) => {
     const url = new URL(path, "https://x.test");
     return routeForPath(url.pathname, url.search).name;
   }));

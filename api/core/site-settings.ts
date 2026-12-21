@@ -240,6 +240,24 @@ export const SETTINGS = Object.freeze([
     key: "reserved_usernames", category: "users", type: SETTING_TYPES.STRING, format: "username-list", default: "",
     maxLength: 2000, labelKey: "siteSettings.label.reservedUsernames", descriptionKey: "siteSettings.desc.reservedUsernames",
   }),
+  // Kids 9-12 with a parent's consent (COPPA, 2026-12-21, migration 0132,
+  // docs/kid-accounts.md). OFF by default: 13+ stays the rule until a
+  // responsible adult reviews the whole flow and Wempo says to switch it on.
+  // Even ON it does nothing until outgoing mail is set up and the inbox below
+  // is filled in (kidAccountsActive in api/core/kid-switch.ts).
+  setting({
+    key: "kid_accounts_enabled", category: "users", type: SETTING_TYPES.BOOL, default: false,
+    labelKey: "siteSettings.label.kidAccountsEnabled", descriptionKey: "siteSettings.desc.kidAccountsEnabled",
+    // Public so the sign-in page can show the "i'm a parent" link.
+    public: true,
+  }),
+  // Where parents email the signed consent form (Wempo 2026-12-21: "they
+  // email it to me"). The address is shown to parents on the consent page.
+  setting({
+    key: "kid_consent_inbox", category: "users", type: SETTING_TYPES.STRING, format: "email",
+    default: "itswempo@wempos-forum.com", maxLength: 254,
+    labelKey: "siteSettings.label.kidConsentInbox", descriptionKey: "siteSettings.desc.kidConsentInbox",
+  }),
   setting({
     key: "min_password_length", category: "users", type: SETTING_TYPES.INT, default: 12, min: 12, max: 128,
     labelKey: "siteSettings.label.minPasswordLength", descriptionKey: "siteSettings.desc.minPasswordLength", public: true,
@@ -509,6 +527,9 @@ export function cleanValue(entry: SettingEntry, value: unknown): unknown {
             ? `keep the reaction set to ${MAX_REACTION_SET} emoji or fewer.`
             : "only emoji go in the reaction set, separated by spaces.");
         }
+      }
+      if (entry.format === "email" && text && !/^[^\s@<>"'`\\]+@[^\s@<>"'`\\]+\.[^\s@<>"'`\\]+$/.test(text)) {
+        throw new HttpError(400, "that needs to be an email address, like someone@example.com.");
       }
       if (entry.format === "emoji" && !isSingleEmoji(text)) throw new HttpError(400, "pick one emoji for that.");
       if (entry.format === "url" && text) {

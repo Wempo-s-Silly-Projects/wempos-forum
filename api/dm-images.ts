@@ -31,6 +31,7 @@
 // uploader, revoked hash, unknown id) is the same 404.
 import { forumDb, type ForumDb, type ForumStatement } from "./core/forum-db.ts";
 import { assertCanPublish, requireSignedInRead, requireUser, type SignedInSession } from "./core/auth.ts";
+import { assertKidDmPair, assertKidGroupDm, assertNotKidAccount } from "./core/kid-limits.ts";
 import type { RouteHandler } from "./core/http-base.ts";
 import { blockPairExists } from "./core/blocks.ts";
 import { nowSeconds } from "./core/crypto.ts";
@@ -136,6 +137,9 @@ async function handleThreadImageRoute(request: Request, env: Env, url: URL, path
   if (await blockPairExists(env, viewerId, viewerIsA ? Number(thread.user_b) : Number(thread.user_a))) {
     throw new HttpError(403, "that conversation isn't available.");
   }
+  // Kid accounts never send photos, in DMs or anywhere else.
+  await assertNotKidAccount(env, viewerId);
+  await assertKidDmPair(env, viewerId, [Number(thread.user_a), Number(thread.user_b)]);
   const image = await readDmImage(request, env);
   const db = forumDb(env);
   const imageId = crypto.randomUUID();
@@ -163,6 +167,8 @@ async function handleGroupImageRoute(request: Request, env: Env, url: URL, path:
   const viewerId = Number(session.user.id);
   const group = await loadGroupForMember(env, Number(match[1]), viewerId);
   await assertCanPublish(env, viewerId);
+  await assertNotKidAccount(env, viewerId);
+  await assertKidGroupDm(env, viewerId, Number(group.id));
   await rateLimit(request, env, "image-upload");
   const image = await readDmImage(request, env);
   const db = forumDb(env);

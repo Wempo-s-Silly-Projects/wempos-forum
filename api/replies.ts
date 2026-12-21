@@ -51,6 +51,7 @@ import {
   throwIfArchivedIdempotencyKey,
 } from "./posts-write.ts";
 import { assertCanPublish, readSession, requireUser } from "./core/auth.ts";
+import { assertKidText, assertNotKidAccount } from "./core/kid-limits.ts";
 import { assertNewUserLimits } from "./newuser-limits.ts";
 import { bodyCapFor, isAdminOrOwner, jsonBytesFor } from "./core/roles.ts";
 import { nowSeconds } from "./core/crypto.ts";
@@ -129,6 +130,9 @@ export async function handleReplyCreateRoute(request: Request, env: Env, url: UR
     if (files.length + gifIds.length > MAX_ATTACHMENT_FILES) {
       throw new HttpError(400, "attach up to " + MAX_ATTACHMENT_FILES + " images and GIFs.");
     }
+    // Kid accounts: no photo uploads, and the personal-info backstop on the text.
+    if (files.length > 0) await assertNotKidAccount(env, session.user.id);
+    await assertKidText(env, session.user.id, fields.body, fields.title);
     // Watched words (F6) run on the raw text, before the word filter masks it.
     const watched = await applyWatchedWords(env, request, session.user,
       requiredText(normalizeBodyText(fields.body), "reply", bodyCapFor(session.user.role, MAX_COMPOSER_BODY_CHARS)),

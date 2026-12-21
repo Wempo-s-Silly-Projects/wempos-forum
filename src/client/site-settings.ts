@@ -32,6 +32,7 @@ export const PUBLIC_SETTING_DEFAULTS = Object.freeze({
   enable_markdown_typographer: false,
   login_required: false,
   invite_only: false,
+  kid_accounts_enabled: false,
   allow_users_to_hide_profile: false,
   topic_views_heat_low: 0,
   topic_views_heat_medium: 0,
@@ -157,7 +158,8 @@ export function siteSetting<K extends PublicSettingKey>(key: K, doc: Document | 
 // stay open: someone signing up must be able to read what they agree to, and
 // a copyright owner must be able to find our agent (17 U.S.C. § 512(c)(2)). The worker does the same for a full
 // page load, so this only covers in-app navigation.
-export const GUEST_ROUTES = Object.freeze(["signin", "setup", "join", "terms", "privacy", "copyright", "take-it-down"]);
+export const GUEST_ROUTES = Object.freeze(["signin", "setup", "join", "terms", "privacy", "copyright", "take-it-down",
+  "kids-consent", "kids-setup", "kids-parent"]);
 
 export function guestMustSignIn(routeName: string, session: { user?: unknown } | null | undefined, doc: Document | undefined = globalThis.document): boolean {
   return siteSetting("login_required", doc) === true && !session?.user && !GUEST_ROUTES.includes(routeName);

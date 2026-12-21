@@ -138,6 +138,12 @@ export const routeForPath = (pathname        , search = "")           => {
   if (pathname === "/copyright") return { name: "copyright" };
   // TAKE IT DOWN notice + request form (api/take-it-down.ts).
   if (pathname === "/take-it-down") return { name: "take-it-down" };
+  // Kid accounts with a parent's ok (docs/kid-accounts.md): the parent's consent
+  // page, the kid's setup page, the parent dashboard and the owner's queue.
+  if (pathname === "/kids/consent") return { name: "kids-consent" };
+  if (pathname === "/kids/setup") return { name: "kids-setup" };
+  if (pathname === "/kids/parent") return { name: "kids-parent" };
+  if (pathname === "/kids/review") return { name: "kids-review" };
   // The member directory (D4): /users?order=&period=&page=&name=.
   if (pathname === "/users") return directoryRoute(search);
   // The filter query language (A28, module list-filter): /filter?q=&page=.

@@ -24,6 +24,7 @@
 // option. Polls are display-only: nothing here ever touches feed sorting.
 import { forumDb, type ForumDb, type ForumStatement } from "./core/forum-db.ts";
 import { assertCanPublish, assertNotBanned, requireUser, type SessionUser } from "./core/auth.ts";
+import { assertKidText } from "./core/kid-limits.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson, requiredText } from "./core/http.ts";
 import { postById } from "./core/shapers.ts";
@@ -229,6 +230,7 @@ async function handlePollCreateRoute(request: Request, env: Env, url: URL, path:
     const existing = await db.prepare(POLL_BY_POST_SQL).bind(postId).first();
     if (existing) throw new HttpError(409, "this post already has a poll.");
     const body = await readJson(request);
+    await assertKidText(env, session.user.id, body.question, ...(Array.isArray(body.options) ? body.options : []));
     if (!Array.isArray(body.options)) {
       throw new HttpError(400, "enter the poll options as a list.");
     }

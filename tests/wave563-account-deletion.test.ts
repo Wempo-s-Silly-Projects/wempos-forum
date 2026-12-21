@@ -87,6 +87,9 @@ const SEEDS: Record<string, Seed | null> = {
   member_facts: ({ a, t }) => [`INSERT OR REPLACE INTO member_facts (user_id, country, region, age_bracket, updated_at) VALUES (?, 'US', 'NY', '16-17', ?)`, [a, t]],
   signup_consents: ({ a, t }) => [`INSERT INTO signup_consents (user_id, country, detected_country, mode, items, notice_version, created_at) VALUES (?, 'KR', 'KR', 'itemized', 'terms,privacy,overseas', '2026-12-17', ?)`, [a, t]],
   // Optional recovery email (migration 0128), gone with the account.
+  kid_tokens: ({ a, t }) => [`INSERT INTO kid_tokens (token_hash, purpose, user_id, created_at, expires_at) VALUES (?, 'parent', ?, ?, ?)`, ["k".repeat(64), a, t, t + 60]],
+  kid_accounts: ({ a, t }) => [`INSERT INTO kid_accounts (user_id, parent_email, created_at, updated_at) VALUES (?, 'peb1.x', ?, ?)`, [a, t, t]],
+  kid_limit_log: ({ a, t }) => [`INSERT INTO kid_limit_log (user_id, change, changed_by, created_at) VALUES (?, 'dms_off', 'parent', ?)`, [a, t]],
   account_emails: ({ a, t }) => [`INSERT INTO account_emails (user_id, email, consent_version, verified_at, created_at) VALUES (?, 'a@example.com', '2026-12-20', ?, ?)`, [a, t, t]],
   email_tokens: ({ a, t }) => [`INSERT INTO email_tokens (token_hash, user_id, purpose, created_at, expires_at) VALUES (?, ?, 'reset', ?, ?)`, ["e".repeat(64), a, t, t + 60]],
   email_sends: ({ a, t }) => [`INSERT INTO email_sends (user_id, kind, created_at) VALUES (?, 'reset', ?)`, [a, t]],

@@ -300,6 +300,18 @@ async function runOne(env: Env, request: Request, kind: Kind, id: number, agent:
   return written ? "replied" : "not-visible";
 }
 
+const KID_IN_CONVERSATION_SQL: Record<Kind, string> = {
+  chat: "SELECT 1 FROM chat_messages c JOIN kid_accounts k ON k.user_id = c.user_id WHERE c.id = ? LIMIT 1",
+  dm: "SELECT 1 FROM dm_messages m JOIN dm_threads t ON t.id = m.thread_id " +
+    "JOIN kid_accounts k ON k.user_id IN (t.user_a, t.user_b) WHERE m.id = ? LIMIT 1",
+  group_dm: "SELECT 1 FROM dm_group_messages m JOIN dm_group_members gm ON gm.group_id = m.group_id " +
+    "JOIN kid_accounts k ON k.user_id = gm.user_id WHERE m.id = ? LIMIT 1",
+};
+
+async function kidInConversation(db: ReturnType<typeof forumDb>, kind: Kind, id: number): Promise<boolean> {
+  return (await db.prepare(KID_IN_CONVERSATION_SQL[kind]).bind(id).first()) !== null;
+}
+
 export async function runAiMentionReplies(env: Env, request: Request, source: MentionSource): Promise<{ agent: string; status: string }[]> {
   const kind = source?.kind;
   const id = Number(source?.id);
@@ -307,6 +319,11 @@ export async function runAiMentionReplies(env: Env, request: Request, source: Me
   if (aiRepliesOffFor(request)) {
     return AGENTS.filter((agent) => containsMention(source?.body, agent.username))
       .map((agent) => ({ agent: agent.key, status: AI_REGION_OFF_STATUS }));
+  }
+  // Kid accounts (0132): the bots never answer in a conversation that has one.
+  if (await kidInConversation(forumDb(env), kind, id)) {
+    return AGENTS.filter((agent) => containsMention(source?.body, agent.username))
+      .map((agent) => ({ agent: agent.key, status: "kid-account" }));
   }
   const results = [];
   for (const agent of AGENTS) {
