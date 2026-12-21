@@ -27,6 +27,7 @@ import { forumDb, type ForumDb } from "./core/forum-db.ts";
 import { PROFILE_HEADER_STYLES } from "../constants.ts";
 import { archivePostRowsStatement } from "./core/archive.ts";
 import { blockPairExists } from "./core/blocks.ts";
+import { isAgeHeld } from "./core/member-facts.ts";
 import { assertCanPublish, assertNoUnackedWarning, assertNotBanned, readSession, requireStaff, requireUser } from "./core/auth.ts";
 import { assertNotKidAccount } from "./core/kid-limits.ts";
 import { nowSeconds } from "./core/crypto.ts";
@@ -178,6 +179,9 @@ async function handleUserProfileRoute(request: Request, env: Env, url: URL, path
         ? Number(ban.expires_at)
         : null,
       ...(viewerIsStaff && ban ? { banReason: ban.reason || null } : {}),
+      // Owner only: posting is locked by an under-age answer, so the profile
+      // shows the "clear the age lock" control (api/member-facts.ts).
+      ...(viewer?.role === "owner" && (await isAgeHeld(forumDb(env), Number(user.id))) ? { ageHold: true } : {}),
     });
   }
   return null;

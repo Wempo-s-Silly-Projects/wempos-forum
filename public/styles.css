@@ -5714,6 +5714,10 @@ form[data-form] .form-field textarea[name="body"] {
 .profile-erase { margin-top: 0.5rem; }
 .profile-erase summary { cursor: pointer; color: var(--muted, inherit); }
 .profile-erase form { margin-top: 0.5rem; }
+/* Age check unlock (owner, profile.js): an under-age answer is waiting on a person. */
+.profile-age-hold { border: 1px solid var(--line); border-radius: 8px; padding: 0.6rem 0.9rem; margin: 0.5rem 0; }
+.profile-age-hold h3 { margin: 0 0 0.3rem; font-size: 1rem; }
+.profile-age-hold form { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 /* Sign-up consent, split by visitor country (signup-consent.js). */
 .signup-consent { border: 1px solid var(--line); border-radius: 8px; padding: 0.6rem 0.9rem 0.8rem; margin: 0 0 1rem; }
 .signup-consent legend { font-weight: 700; padding: 0 0.3rem; }

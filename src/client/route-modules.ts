@@ -117,7 +117,7 @@ export const FORM_OWNERS = owners({
   profile: ["profile-editor", "avatar", "password", "profile-status"],
   pages: ["site-search", "user-directory-search", "list-filter", "take-it-down"],
   appeals: ["admin-appeal", "ban-appeal"],
-  admin: ["admin-resolve", "admin-ban", "admin-unban", "admin-promote", "admin-demote", "admin-erase", "admin-avatar-approve",
+  admin: ["admin-resolve", "admin-ban", "admin-unban", "admin-promote", "admin-demote", "admin-erase", "admin-age-hold", "admin-avatar-approve",
     "admin-avatar-reject", "admin-attachment-approve", "admin-attachment-reject", "admin-member-search",
     "admin-hide-recent", "member-note-add", "tag-create", "filter-save", "filter-bulk-add", "branding-save",
     "saturday-fools-save"],
