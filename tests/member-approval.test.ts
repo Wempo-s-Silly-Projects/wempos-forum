@@ -51,7 +51,7 @@ const setSetting = (env: TestEnv, owner: Person, key: string, value: unknown) =>
   call(env, "/api/admin/settings", { method: "PUT", session: owner.session, body: { key, value } });
 const register = (env: TestEnv, username: string, extra: Record<string, unknown> = {}) => call(env, "/api/auth/register", {
   method: "POST", session: forgeSession(env.__sqlite, null),
-  body: { username, password: PASSWORD, consent: { agree: true }, age: { birthYear: 1990, birthMonth: 1 }, ...extra },
+  body: { username, password: PASSWORD, consent: { agree: true, country: "CA" }, age: { birthYear: 1990, birthMonth: 1 }, ...extra },
 });
 const login = (env: TestEnv, username: string) => call(env, "/api/auth/login", {
   method: "POST", session: forgeSession(env.__sqlite, null), body: { username, password: PASSWORD },

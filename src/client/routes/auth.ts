@@ -35,6 +35,7 @@ import { attachStrengthMeter } from "../password-strength.ts";
 import { siteSetting } from "../site-settings.ts";
 import { readSignupConsentForm, signupConsentSection } from "../signup-consent.ts";
 import { birthDateField, readBirthDateForm, signupHoldActive, startSignupHold } from "../age-check.ts";
+import { readRegion, signupStateField } from "../member-facts.ts";
 import { parentalControlsNote } from "../safety-notices.ts";
 
 type FieldText = (name: string) => string;
@@ -225,7 +226,10 @@ function signUpPanel(): HTMLElement {
   // Neutral age screen (age-check.js), then the consent boxes, split by
   // visitor country (signup-consent.js).
   const signUpForm = panel.querySelector('form[data-form="signup"]');
-  signUpForm?.querySelector('button[type="submit"]')?.before(birthDateField(document), signupConsentSection(document), parentalControlsNote(document));
+  const consentSection = signupConsentSection(document);
+  signUpForm?.querySelector('button[type="submit"]')?.before(birthDateField(document), consentSection, parentalControlsNote(document));
+  // Member facts (0131): the U.S. state picker sits right under the country.
+  consentSection.querySelector("#signup-consent-country")?.closest(".form-field")?.after(signupStateField(document, consentSection));
   const passwordInput = panel.querySelector<HTMLInputElement>("#signup-password");
   if (passwordInput) attachStrengthMeter(document, passwordInput);
   return panel;
@@ -321,6 +325,7 @@ async function submitSignUp(form: HTMLFormElement, text: FieldText): Promise<voi
         ...(inviteOnly() ? { inviteCode: text("inviteCode") } : {}),
         age: readBirthDateForm(form),
         consent: readSignupConsentForm(form),
+        region: readRegion(form),
       },
     });
   } catch (error) {

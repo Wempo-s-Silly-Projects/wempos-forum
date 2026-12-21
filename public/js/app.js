@@ -56,6 +56,7 @@ import {
                                                       
                                            
                                                          
+import { showFactsPrompt } from "./member-facts.js";
 
 // v4.0 plan 4 Task 2: the boot state lives in state.js (route modules read
 // and write the same bag). renderRoute is hoisted, so it can be published
@@ -242,6 +243,11 @@ async function prepareRouteContext(version         )                            
   if (session.user?.accountsV2 && !state.accountsV2BannerShown) {
     state.accountsV2BannerShown = true;
     showAccountsV2Banner(document, session.user.accountsV2);
+  }
+  // Member facts (0131): the quick check bar for anything still missing.
+  if (session.user?.facts && !state.factsPromptShown) {
+    state.factsPromptShown = true;
+    showFactsPrompt(document, session.user.facts);
   }
   return {
     session,

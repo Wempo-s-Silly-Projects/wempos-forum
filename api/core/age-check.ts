@@ -31,6 +31,8 @@
 //
 // The answer is used once, for this request, and is NEVER stored, logged or
 // echoed back. Nothing about an account that was refused is written anywhere.
+// Since 2026-12-21 (0131) an accepted answer is also turned into an age GROUP
+// (13-15, 16-17, 18+) that is kept; see member-facts.ts. Never the date.
 import { HttpError } from "./http.ts";
 
 export const MINIMUM_AGE = 13;

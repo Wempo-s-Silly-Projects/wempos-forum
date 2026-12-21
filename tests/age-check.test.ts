@@ -71,7 +71,7 @@ function guest(env: TestEnv) {
   return { cookie: "__Host-wempo_session=" + token, csrf };
 }
 let counter = 0;
-function register(env: TestEnv, age: unknown, consent: unknown = { agree: true }) {
+function register(env: TestEnv, age: unknown, consent: unknown = { agree: true, country: "CA" }) {
   counter += 1;
   return call(env, "/api/auth/register", {
     method: "POST", session: guest(env), headers: { "CF-Connecting-IP": `198.51.100.${counter}` },

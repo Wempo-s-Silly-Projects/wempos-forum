@@ -43,6 +43,7 @@
 // - Direct messages: only messages the caller AUTHORED (1:1 and group), with
 //   the conversation's other username / group name for context. Replies
 //   written by others belong to them and stay out.
+import { readMemberFactsForExport } from "./core/member-facts.ts";
 import { forumDb, type ForumDb } from "./core/forum-db.ts";
 import { requireSignedInRead } from "./core/auth.ts";
 import { json, rateLimit } from "./core/http.ts";
@@ -303,6 +304,8 @@ export async function buildExport(env: Env, userId: number) {
     settings,
     // What the member agreed to at sign-up (0107); null for older accounts.
     signupConsent: await readSignupConsentRecord(db, userId),
+    // Country, U.S. state and age group (0131). Never a birth date.
+    memberFacts: await readMemberFactsForExport(db, userId),
     recoveryEmail: await recoveryEmailForExport(db, userId),
     ...sections,
   };

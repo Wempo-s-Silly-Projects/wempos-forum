@@ -36,15 +36,25 @@ const DAY = 86400;
 export const now = () => Math.floor(Date.now() / 1000);
 export const sha256 = (text: string): string => createHash("sha256").update(text).digest("hex");
 
-export interface SeedUserOptions { username: string; role?: string; password?: string | null }
-export async function seedUser(sqlite: DatabaseSync, { username, role = "member", password = null }: SeedUserOptions): Promise<number> {
+// facts: the member facts quick check (0131) is answered by default, so a
+// seeded member can post; pass facts: false for a member who hasn't answered.
+export interface SeedUserOptions { username: string; role?: string; password?: string | null; facts?: boolean }
+export async function seedUser(sqlite: DatabaseSync, { username, role = "member", password = null, facts = true }: SeedUserOptions): Promise<number> {
   const hashed = password
     ? await hashPassword(password, TEST_PEPPER)
     : { salt: "0".repeat(32), hash: "0".repeat(64) };
   const info = sqlite.prepare(
     "INSERT INTO users (username, username_key, password_salt, password_hash, role, created_at) VALUES (?, ?, ?, ?, ?, ?)",
   ).run(username, username.toLowerCase(), hashed.salt, hashed.hash, role, now());
-  return Number(info.lastInsertRowid);
+  const id = Number(info.lastInsertRowid);
+  if (facts) seedFacts(sqlite, id);
+  return id;
+}
+
+export function seedFacts(sqlite: DatabaseSync, userId: number, { country = "US", region = "FL", ageBracket = "18+" } = {}): void {
+  sqlite.prepare(
+    "INSERT OR REPLACE INTO member_facts (user_id, country, region, age_bracket, updated_at) VALUES (?, ?, ?, ?, ?)",
+  ).run(userId, country, region, ageBracket, now());
 }
 
 export interface SeedPostOptions {

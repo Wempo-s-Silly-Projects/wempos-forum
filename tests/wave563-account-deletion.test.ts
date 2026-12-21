@@ -84,6 +84,7 @@ const SEEDS: Record<string, Seed | null> = {
   totp_used_steps: ({ a }) => [`INSERT INTO totp_used_steps (user_id, last_step) VALUES (?, 1)`, [a]],
   chat_link_codes: ({ a, t }) => [`INSERT INTO chat_link_codes (code_hash, state_hash, user_id, expires_at) VALUES (?, ?, ?, ?)`, ["c".repeat(64), "s".repeat(64), a, t + 60]],
   // Sign-up consent record (migration 0107), gone with the account.
+  member_facts: ({ a, t }) => [`INSERT OR REPLACE INTO member_facts (user_id, country, region, age_bracket, updated_at) VALUES (?, 'US', 'NY', '16-17', ?)`, [a, t]],
   signup_consents: ({ a, t }) => [`INSERT INTO signup_consents (user_id, country, detected_country, mode, items, notice_version, created_at) VALUES (?, 'KR', 'KR', 'itemized', 'terms,privacy,overseas', '2026-12-17', ?)`, [a, t]],
   // Optional recovery email (migration 0128), gone with the account.
   account_emails: ({ a, t }) => [`INSERT INTO account_emails (user_id, email, consent_version, verified_at, created_at) VALUES (?, 'a@example.com', '2026-12-20', ?, ?)`, [a, t, t]],

@@ -55,6 +55,7 @@ import { giveInviteUseBack, takeInviteUse } from "./invite-codes.ts";
 import { sendWelcomeMessage } from "./welcome.ts";
 import { consentRegionReply, readSignupConsent, storeSignupConsent } from "./core/signup-consent.ts";
 import { assertOldEnough } from "./core/age-check.ts";
+import { readFactsStatus, readSignupFacts, storeMemberFacts } from "./core/member-facts.ts";
 
 // Onboarding cards (v5.96.0 Part D): for an account's first 9 days (days
 // 0..8) the session carries the few facts the home page's cards decide from:
@@ -178,6 +179,11 @@ function expiredCookie() {
   return sessionCookie("__Host-wempo_session", "", 0);
 }
 
+async function sessionFacts(env: Env, userId: number | string) {
+  const status = await readFactsStatus(forumDb(env), userId);
+  return { missing: status.missing, held: status.held };
+}
+
 async function handleSessionRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   if (path === "/api/session" && method === "GET") {
     const existing = await readSession(request, env);
@@ -197,6 +203,9 @@ async function handleSessionRoute(request: Request, env: Env, url: URL, path: st
           accountsV2: accountsV2Status(await readAccountVersion(env, existing.user.id)),
           // Auto-translate off switch: the account copy, so a new device follows it.
           autoTranslate: await readAutoTranslate(env, existing.user.id),
+          // Member facts quick check (0131): only what's missing + the lock
+          // flag, never the answers themselves.
+          facts: await sessionFacts(env, existing.user.id),
         },
         csrfToken: existing.csrfToken,
         unreadNotifications: await unreadCount(env, existing.user.id, existing.user.role),
@@ -279,6 +288,9 @@ async function handleRegistrationRoute(request: Request, env: Env, url: URL, pat
     // Age screen (COPPA, 2026-12-20): before anything is counted or made.
     // The answer is checked here and never stored or logged.
     assertOldEnough(body, [consent.country, consent.detectedCountry]);
+    // Member facts (0131): country (required now), U.S. state, age group.
+    // Only the group is kept; the birth answer above is never stored.
+    const facts = readSignupFacts(body, consent.country, consent.detectedCountry);
     // Usernames must survive the word filter untouched: unlike bios (and post
     // bodies), a username is never worth masking, so ANY alteration (masking,
     // removal, case-insensitive match) rejects registration with a generic
@@ -313,6 +325,7 @@ async function handleRegistrationRoute(request: Request, env: Env, url: URL, pat
       }
       user = await storeUser(env, credentials, "member", holdForApproval);
       await storeSignupConsent(env, Number(user.id), consent);
+      await storeMemberFacts(env, Number(user.id), facts);
     } catch (error) {
       if (inviteKey) await giveInviteUseBack(env, inviteKey);
       await giveSignupSlotBack(env, signupSlot);

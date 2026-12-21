@@ -43,7 +43,9 @@ export const ITEMIZED_CONSENT_ITEMS: readonly string[] = Object.freeze(["terms",
 // Resend as a second overseas recipient.
 // 2026-12-20c: the linked terms and privacy policy add TAKE IT DOWN requests,
 // legal holds and the parental-controls note.
-export const CONSENT_NOTICE_VERSION = "2026-12-20c";
+// 2026-12-21: the linked privacy policy adds country, U.S. state and age
+// group (member facts, 0131).
+export const CONSENT_NOTICE_VERSION = "2026-12-21";
 export const CONSENT_REQUIRED_MESSAGE = "you need to tick everything marked required to join.";
 
 const COUNTRY_PATTERN = /^[A-Z]{2}$/;

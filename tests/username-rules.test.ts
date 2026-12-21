@@ -51,11 +51,11 @@ async function setup(settings = {}) {
 const PASSWORD = "correct horse battery";
 const register = (env: TestEnv, username: string) => call(env, "/api/auth/register", {
   method: "POST", session: forgeSession(env.__sqlite, null),
-  headers: { "CF-Connecting-IP": "198.51.100.4" }, body: { username, password: PASSWORD, consent: { agree: true }, age: { birthYear: 1990, birthMonth: 1 } },
+  headers: { "CF-Connecting-IP": "198.51.100.4" }, body: { username, password: PASSWORD, consent: { agree: true, country: "CA" }, age: { birthYear: 1990, birthMonth: 1 } },
 });
 const login = (env: TestEnv, username: string) => call(env, "/api/auth/login", {
   method: "POST", session: forgeSession(env.__sqlite, null),
-  headers: { "CF-Connecting-IP": "198.51.100.4" }, body: { username, password: PASSWORD, consent: { agree: true }, age: { birthYear: 1990, birthMonth: 1 } },
+  headers: { "CF-Connecting-IP": "198.51.100.4" }, body: { username, password: PASSWORD, consent: { agree: true, country: "CA" }, age: { birthYear: 1990, birthMonth: 1 } },
 });
 
 test("defaults allow 3 to 24 characters and reserve nothing", async () => {

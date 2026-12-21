@@ -67,6 +67,11 @@ export const ERROR_CODES = Object.freeze({
   // Sign-up age screen (api/core/age-check.ts, 2026-12-20).
   age_required: "tell us the month and year you were born to join.",
   age_blocked: "sorry, you can't make an account on wempo's forum.",
+  // Member facts (0131): country / U.S. state / age group quick check.
+  country_required: "pick the country you live in.",
+  state_required: "pick the U.S. state you live in.",
+  facts_required: "finish the quick check at the top of the page before you post.",
+  age_hold: "an admin needs to check your account before you can post. you can still read.",
   // TAKE IT DOWN requests and legal holds (api/take-it-down.ts, 2026-12-20).
   tid_locations: "tell us where the image is: a link to the post, or enough detail for us to find it.",
   tid_acting_for: "tell us whether the image shows you or someone you have permission to act for.",

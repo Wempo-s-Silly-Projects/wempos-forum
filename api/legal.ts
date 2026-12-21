@@ -34,7 +34,7 @@ import { HttpError, json } from "./core/http.ts";
 import { ERROR_CODES } from "./core/error-codes.ts";
 import { takeItDownMarkdown } from "./core/take-it-down-notice.ts";
 
-export const LEGAL_UPDATED = "2026-12-20";
+export const LEGAL_UPDATED = "2026-12-21";
 export const LEGAL_CONTACT = "itswempo@wempos-forum.com";
 
 export const TERMS_MARKDOWN = `hey, thanks for being here :3 these are the rules of the road for using Wempo's Forum. by making an account or posting, you agree to them.
@@ -46,7 +46,7 @@ Wempo's Forum (wempos-forum.com and its beta and admin hosts) is run by Wempo (G
 ## 2. who can use it
 
 - you must be at least 13 years old to make an account. if you live in South Korea or China, you must be at least 14. (the law there lets under-14s join with a guardian's consent; we don't collect that consent, so we ask for 14 instead. that's our own stricter choice.)
-- sign-up asks for the month and year you were born to check this. please answer honestly: if we find out an account belongs to someone under the minimum age, we erase it.
+- sign-up asks for the month and year you were born to check this, and members who joined earlier are asked once. please answer honestly: if we find out an account belongs to someone under the minimum age, we erase it.
 - if the law where you live sets a higher age for using a service like this, you must meet that age.
 - one person can't keep using the forum to get around a ban.
 - parental control tools (filters and controls built into phones, computers, routers and apps) are available from many companies and can help limit what a child sees online. the US FTC lists some on its [parental controls page](https://consumer.ftc.gov/articles/how-use-parental-controls-keep-your-kid-safer-online).
@@ -131,7 +131,9 @@ the controller (in South Korea and China: the personal information handler) is W
 
 **a recovery email address, only if you add one** (to reset a forgotten password and to tell you about security changes to your account): you can add it in settings, it's never required, and you tick a separate box to say it's ok. we keep the address, when you confirmed it and which version of that box you agreed to. we only use it to send password reset links, the link that confirms the address, and a short notice when your password is reset or the address is changed or removed. it's never shown on the forum, never used for news or marketing, and never sold or shared, except with the delivery provider in section 5 that sends those emails. links in those emails are stored only as one-way hashes. we also keep a count of emails sent to your account for 2 days, so nobody can flood your inbox.
 
-**your birth month and year, at sign-up only** (to check you're old enough to join): the server checks them once while it handles the sign-up, then throws them away. they aren't stored with your account or anywhere else, and they aren't logged. we never keep your age.
+**your birth month and year** (to check you're old enough to join, and to work out your age group): asked at sign-up, and once from members who joined before we asked. the server uses them once while it handles that request, then throws them away. they aren't stored with your account or anywhere else, and they aren't logged. we never keep your birthday or your exact age.
+
+**your country, your U.S. state if you live in the U.S., and your age group** (to follow laws that depend on where you live or how old you are, like turning a feature off in one state or country): asked at sign-up, and once from members who joined before we asked. we keep the country, the state and an age group: 13–15, 16–17 or 18+. they're never shown on the forum or to other members, they aren't used for ads or to pick what you see, and we only use them to switch things on or off where a law asks. you can see them in your data download.
 
 **what you put on the forum** (because that's what a forum is):
 
@@ -149,7 +151,7 @@ the controller (in South Korea and China: the personal information handler) is W
 - anonymous daily counts: how many times each kind of page was viewed, which sites linked here (host name only), page speed numbers and error counts. none of it says who you are. we keep it 90 days.
 - Cloudflare, our host, keeps its own request logs for security and operations, under its own policy.
 
-we don't collect your real name, phone number or precise location, we don't keep your birthday, and we don't ask for an email address unless you choose to add one for recovery. we don't sell data, show ads or use third-party analytics.
+we don't collect your real name, phone number or precise location, we don't keep your birthday or exact age, and we don't ask for an email address unless you choose to add one for recovery. we don't sell data, show ads or use third-party analytics.
 
 ## 3. legal bases (EU, UK and similar laws)
 
@@ -201,7 +203,8 @@ for EU and UK users, Cloudflare's and Resend's data processing terms include the
 - **per-network sign-up counts**: one day.
 - **anonymous statistics**: 90 days.
 - **AI translation cache**: up to 6 hours.
-- **age check at sign-up**: not kept at all.
+- **birth month and year**: not kept at all.
+- **country, U.S. state and age group**: until you delete your account (or we erase it).
 - **take it down requests**: your signature, contact details and any details you added are deleted one year after we decide on the request. while a request is still open we keep them, so we can reach you. the rest of the request (where the image was, what we did and when) stays as our record.
 - **legal holds**: if the law makes us keep something (for example material we report to NCMEC, which US law says to keep for a year after the report, or a legally valid preservation requirement), we keep that part, hidden from the forum, until the duty ends, even if you or we try to delete it. then it goes like everything else.
 - **copyright notices and counter-notices**: 3 years after the case is closed (see the [copyright page](/copyright)).
@@ -219,20 +222,20 @@ for EU and UK users, Cloudflare's and Resend's data processing terms include the
 
 ## 9. kids, and notice for parents (COPPA)
 
-Wempo's Forum is for a general audience and isn't made for children. you need to be at least 13 to make an account (14 in South Korea and China). sign-up asks for your birth month and year in a neutral way, uses the answer only for that check and doesn't keep it. if you're under the minimum age, you can't make an account. you can still read public pages as a guest. guests aren't asked for anything that identifies them; the technical data in section 2 is only used to run and protect the site.
+Wempo's Forum is for a general audience and isn't made for children. you need to be at least 13 to make an account (14 in South Korea and China). sign-up asks for your birth month and year in a neutral way, uses the answer only for that check and to work out an age group (13–15, 16–17 or 18+), and doesn't keep the answer itself. if you're under the minimum age, you can't make an account. you can still read public pages as a guest. guests aren't asked for anything that identifies them; the technical data in section 2 is only used to run and protect the site.
 
 we don't run a parental consent process, so we don't knowingly collect personal information from children under 13 (or under 14 in South Korea and China), and we never sell it, use it for ads or share it with anyone except Cloudflare, our host, and Resend, which only sends recovery emails if a recovery address was added (section 5). both only process it for us.
 
-**what a child's account would hold, if one slipped through**: the same things as any account (section 2): a username and display name, a password hash, sign-in security settings, the sign-up consent record, whatever they post or upload, messages, settings, and the technical data. posts, replies, profile fields, the display name and uploads are public, so a child could make personal information public there. we use all of it only to run the account and the forum. Cloudflare (our host, section 5) processes it for us to run the site, and jsDelivr sees the IP address and User-Agent of any browser that downloads the forum's files from it. we don't use any of it for ads, and nothing else is shared.
+**what a child's account would hold, if one slipped through**: the same things as any account (section 2): a username and display name, a password hash, sign-in security settings, the sign-up consent record, their country, U.S. state and age group, whatever they post or upload, messages, settings, and the technical data. posts, replies, profile fields, the display name and uploads are public, so a child could make personal information public there. we use all of it only to run the account and the forum. Cloudflare (our host, section 5) processes it for us to run the site, and jsDelivr sees the IP address and User-Agent of any browser that downloads the forum's files from it. we don't use any of it for ads, and nothing else is shared.
 
 **identifiers we use to run the site**: the sign-in cookie, the bot check's pass, the keyed hash of a network address (for bans and the sign-up limit) and the IP address while a request is handled. these are only used to keep you signed in, protect the forum and make it work. we never use them to contact a specific person, to build a profile of anyone, or for ads.
 
 **if a child has an account anyway** (for parents and guardians):
 
-- **ask us to erase it**: email ${LEGAL_CONTACT} with the username. we don't ask for ID documents, but we'll do a simple check that the request really comes from the child's parent or guardian (for example, asking about details of the account), so nobody can get someone else's account wiped just by knowing a username. then we erase the whole account: the account, posts and replies, uploads, messages, reactions, follows, settings, sessions, network hashes, the consent record, any recovery email address, and the private archived copies of their deleted posts that we'd normally keep. we don't keep a note saying why. section 7 says how fast.
+- **ask us to erase it**: email ${LEGAL_CONTACT} with the username. we don't ask for ID documents, but we'll do a simple check that the request really comes from the child's parent or guardian (for example, asking about details of the account), so nobody can get someone else's account wiped just by knowing a username. then we erase the whole account: the account, posts and replies, uploads, messages, reactions, follows, settings, sessions, network hashes, the consent record, the country, state and age group, any recovery email address, and the private archived copies of their deleted posts that we'd normally keep. we don't keep a note saying why. section 7 says how fast.
 - **see what it holds first**: if you'd like a copy before it's erased, say so. before we show anything, we'll check more carefully that you really are the child's parent or legal guardian, so a stranger can't get a child's information by asking.
 - **no child accounts**: we don't allow accounts for children under the minimum age, so when we confirm one, we close it and delete its data. that also stops any further collection.
-- **existing accounts**: we don't re-check the age of people who joined before the age question existed. if an account is reported and we confirm it belongs to a child under the minimum age, a person on our side closes and erases it as above. nothing does this automatically.
+- **existing accounts**: people who joined before the age question existed are asked once, the same neutral way. if the answer is under the minimum age, posting is locked and a person on our side checks the account. if an account is reported, or that check confirms it belongs to a child under the minimum age, a person closes and erases it as above. nothing deletes an account automatically.
 - **who to contact**: Wempo, at ${LEGAL_CONTACT}. the forum's website is wempos-forum.com.
 
 ## 10. security

@@ -2879,6 +2879,22 @@ mark.search-hit {
   text-align: center;
 }
 
+/* Member facts quick check (2026-12-21, 0131): one bar at the top of the
+   page for anything missing; it can't be closed, posting waits for it. */
+.member-facts-prompt {
+  padding: 0.7rem 0.9rem;
+  background: var(--soft-green);
+  color: var(--green-dark);
+  border-bottom: 2px solid var(--green);
+  font-size: 0.9rem;
+}
+.member-facts-prompt h2 { margin: 0 0 0.3rem; font-size: 1rem; }
+.member-facts-prompt p { margin: 0 0 0.5rem; }
+.member-facts-prompt form { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: flex-end; }
+.member-facts-prompt .form-field,
+.member-facts-prompt .signup-birth { margin: 0; }
+.member-facts-prompt .form-error:empty { display: none; }
+
 /* "what's new?" list (2026-12-16): collapsed by default; in the banner it
    takes its own full-width line under the buttons. */
 .accounts-v2-whats-new { text-align: start; }
