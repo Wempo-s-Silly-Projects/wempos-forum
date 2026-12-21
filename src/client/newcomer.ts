@@ -51,6 +51,7 @@ export interface OnboardingFacts {
   postCount?: unknown;
   profileDefault?: unknown;
   startHereId?: unknown;
+  needsRecoveryEmail?: unknown;
 }
 
 export interface OnboardingCard {
@@ -97,6 +98,11 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 // (a missing fact skips the card).
 export const ONBOARDING_CARDS: readonly OnboardingCard[] = Object.freeze([
   Object.freeze({ id: WELCOME_CARD, from: 0, until: 1, when: () => true }),
+  // Recovery email (2026-12-20): one dismissible nudge, never a requirement.
+  Object.freeze({
+    id: "onboard-recovery", from: 1, until: 2,
+    when: (facts: OnboardingFacts) => facts.needsRecoveryEmail === true,
+  }),
   Object.freeze({ id: "onboard-say-hi", from: 1, until: 3, when: (facts: OnboardingFacts) => facts.postCount === 0 }),
   Object.freeze({ id: "onboard-profile", from: 3, until: 5, when: (facts: OnboardingFacts) => facts.profileDefault === true }),
   Object.freeze({ id: "onboard-stuck", from: 5, until: 8, when: (facts: OnboardingFacts) => facts.postCount === 0 }),
@@ -186,8 +192,12 @@ export function pendingCards(
   if (dismissedToday) return [];
   const facts: OnboardingFacts = isPlainObject(user.onboarding) ? user.onboarding : {};
   const today = ONBOARDING_OFF in seen ? null
-    : ONBOARDING_CARDS.find((card) => day >= card.from && day < card.until);
-  if (today && !(today.id in seen) && today.when(facts, modulesOff)) return [today.id];
+    // First card in today's window that applies and wasn't dismissed. The
+    // windows don't overlap except day 1, where the recovery-email nudge
+    // goes first and "say hi" takes over once it's gone or not needed.
+    : ONBOARDING_CARDS.find((card) => day >= card.from && day < card.until &&
+      !(card.id in seen) && card.when(facts, modulesOff));
+  if (today) return [today.id];
   return tips;
 }
 
@@ -293,6 +303,8 @@ const ONE_LINK_CARDS: Readonly<Record<string, OneLinkBuilder>> = Object.freeze<R
   "onboard-profile": (user: NewcomerUser) => ["newcomer.onboardProfileTitle", "newcomer.onboardProfileBody",
     "/users/" + encodeURIComponent(String(user.username ?? "")), t("newcomer.onboardProfileLink")],
   "onboard-stuck": () => ["newcomer.onboardStuckTitle", "newcomer.onboardStuckBody", "/c/help", t("boards.helpLabel")],
+  "onboard-recovery": () => ["newcomer.onboardRecoveryTitle", "newcomer.onboardRecoveryBody",
+    "/?settings=security", t("newcomer.onboardRecoveryLink")],
 });
 
 function oneLinkBody(document: Document, cardId: string, user: NewcomerUser): CardSpec {

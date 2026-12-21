@@ -83,6 +83,9 @@ export function safeLegalUrl(raw         )         {
   }
 }
 
+export const COPYRIGHT_PATH = "/copyright";
+export const TAKE_IT_DOWN_PATH = "/take-it-down";
+
 export const LEGAL_LINKS = Object.freeze([
   Object.freeze({ key: "tos_url", labelKey: "shell.terms" }),
   Object.freeze({ key: "privacy_policy_url", labelKey: "shell.privacy" }),
@@ -90,7 +93,7 @@ export const LEGAL_LINKS = Object.freeze([
 ]);
 
 // paintLegalLinks(doc, label) adds " · terms · privacy · faq" (only the ones
-// set) to the footer line; label(key) translates. Safe to call again.
+// set) plus " · copyright · report an intimate image" (always) to the footer line; label(key) translates. Safe to call again.
 export function paintLegalLinks(doc           = globalThis.document, label                          = (key) => key)                         {
   const line = doc?.querySelector?.(".site-footer")?.querySelector?.("p");
   if (!line) return null;
@@ -98,7 +101,6 @@ export function paintLegalLinks(doc           = globalThis.document, label      
   if (old) old.remove();
   const holder = doc.createElement("span");
   holder.className = "legal-links";
-  let painted = 0;
   for (const link of LEGAL_LINKS) {
     const href = safeLegalUrl(siteSetting(link.key, doc));
     if (!href) continue;
@@ -108,9 +110,21 @@ export function paintLegalLinks(doc           = globalThis.document, label      
     if (!href.startsWith("/")) anchor.setAttribute("rel", "noopener noreferrer"); // i18n-ignore: link relation tokens
     anchor.textContent = label(link.labelKey);
     holder.append(anchor);
-    painted += 1;
   }
-  if (!painted) return null;
+  // The copyright/DMCA page is always linked: the law wants the agent's
+  // details reachable by the public, so it isn't an owner setting.
+  holder.append(doc.createTextNode(" · "));
+  const copyright = doc.createElement("a");
+  copyright.setAttribute("href", COPYRIGHT_PATH);
+  copyright.textContent = label("shell.copyright");
+  holder.append(copyright);
+  // TAKE IT DOWN (47 USC 223a(a)(2)): a clear and conspicuous link to the
+  // intimate-image removal process, on every page, never an owner setting.
+  holder.append(doc.createTextNode(" · "));
+  const takeItDown = doc.createElement("a");
+  takeItDown.setAttribute("href", TAKE_IT_DOWN_PATH);
+  takeItDown.textContent = label("shell.takeItDown");
+  holder.append(takeItDown);
   line.append(holder);
   return holder;
 }
@@ -139,10 +153,11 @@ export function siteSetting                            (key   , doc             
 // Discourse's global notice (A3): the owner's one line, on top of every page,
 // right under the header. Plain text only (textContent).
 // login_required (docs/site-settings.md): pages a guest may still open; any
-// other route sends a guest to /signin. The terms and privacy pages stay open:
-// someone signing up must be able to read what they agree to. The worker does the same for a full
+// other route sends a guest to /signin. The terms, privacy and copyright pages
+// stay open: someone signing up must be able to read what they agree to, and
+// a copyright owner must be able to find our agent (17 U.S.C. § 512(c)(2)). The worker does the same for a full
 // page load, so this only covers in-app navigation.
-export const GUEST_ROUTES = Object.freeze(["signin", "setup", "join", "terms", "privacy"]);
+export const GUEST_ROUTES = Object.freeze(["signin", "setup", "join", "terms", "privacy", "copyright", "take-it-down"]);
 
 export function guestMustSignIn(routeName        , session                                       , doc                       = globalThis.document)          {
   return siteSetting("login_required", doc) === true && !session?.user && !GUEST_ROUTES.includes(routeName);

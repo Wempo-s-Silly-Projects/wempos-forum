@@ -34,6 +34,9 @@ import { passkeySignInButton } from "../passkeys.js";
 import { attachStrengthMeter } from "../password-strength.js";
 import { siteSetting } from "../site-settings.js";
 import { readSignupConsentForm, signupConsentSection } from "../signup-consent.js";
+import { birthDateField, readBirthDateForm, signupHoldActive, startSignupHold } from "../age-check.js";
+import { readRegion, signupStateField } from "../member-facts.js";
+import { parentalControlsNote } from "../safety-notices.js";
 
                                           
 
@@ -75,7 +78,92 @@ function signInPanel()              {
   ], t("common.signIn")));
   const passkey = passkeySignInButton();
   if (passkey) panel.append(passkey);
+  panel.append(forgotLinkSlot());
   return panel;
+}
+
+// --- recovery email (2026-12-20, api/recovery-email.ts) ---------------------
+// "forgot your password?" shows only when the forum can send mail. Links in
+// the mails land on /signin#reset=<token> or /signin#verify=<token>: the
+// token rides the fragment, so it never reaches a server log or a Referer.
+const TOKEN_PATTERN = /^[A-Za-z0-9_-]{20,128}$/;
+let pendingResetToken = "";
+
+function forgotLinkSlot()              {
+  const slot = element("p", "forgot-password");
+  slot.hidden = true;
+  api                         ("/api/auth/recovery")
+    .then((data) => {
+      if (data.available !== true) return;
+      const button = element("button", "button button-quiet", t("auth.forgotLink"));
+      button.type = "button";
+      button.addEventListener("click", () => {
+        const step = forgotPanel();
+        slot.closest(".panel")?.replaceWith(step);
+        step.querySelector             ("#forgot-identity")?.focus?.();
+      });
+      slot.append(button);
+      slot.hidden = false;
+    })
+    .catch(() => {});
+  return slot;
+}
+
+function forgotPanel()              {
+  const panel = createPanel(t("auth.forgotTitle"), t("auth.forgotBody"));
+  panel.append(createForm(document, "password-forgot", [
+    createInput(document, {
+      id: "forgot-identity", name: "identity", label: t("auth.forgotIdentity"),
+      autoComplete: "username", required: true, maxLength: 254,
+    }),
+  ], t("auth.forgotSend")));
+  return panel;
+}
+
+function resetPanel()              {
+  const panel = createPanel(t("auth.resetTitle"), t("auth.resetBody"));
+  panel.append(createForm(document, "password-reset", [
+    createInput(document, {
+      id: "reset-password", name: "password", label: t("feed.newPassword"),
+      type: "password", autoComplete: "new-password", required: true,
+      minLength: siteSetting("min_password_length"), maxLength: 128,
+    }),
+  ], t("auth.resetSave")));
+  const input = panel.querySelector                  ("#reset-password");
+  if (input) attachStrengthMeter(document, input);
+  return panel;
+}
+
+// Reads and clears a #reset= / #verify= fragment, once.
+function linkFromHash()                                                     {
+  const match = /^#(reset|verify)=(.+)$/.exec(location.hash);
+  if (!match) return null;
+  history.replaceState(history.state, "", location.pathname + location.search);
+  const token = match[2] ?? "";
+  return TOKEN_PATTERN.test(token) ? { kind: match[1] === "reset" ? "reset" : "verify", token } : null;
+}
+
+async function confirmRecoveryEmail(token        , signedIn         )                {
+  try {
+    await api("/api/auth/email/verify", { method: "POST", body: { token } });
+    if (signedIn) state.router?.navigate("/?settings=security", { replace: true });
+    setMessage(t("recoveryEmail.verified"));
+  } catch (error) {
+    if (signedIn) state.router?.navigate("/", { replace: true });
+    throw error;
+  }
+}
+
+async function submitForgot(_form                 , text           )                {
+  await api("/api/auth/password/forgot", { method: "POST", body: { identity: text("identity") } });
+  setMessage(t("auth.forgotSent"));
+}
+
+async function submitReset(form                 , text           )                {
+  await api("/api/auth/password/reset", { method: "POST", body: { token: pendingResetToken, password: text("password") } });
+  pendingResetToken = "";
+  form.closest?.(".panel")?.replaceWith(signInPanel());
+  setMessage(t("auth.resetDone"));
 }
 
 function totpPanel()              {
@@ -100,8 +188,21 @@ function inviteFromLink()         {
   return INVITE_CODE_PATTERN.test(code) ? code : "";
 }
 
+// After the server refused an age, this browser shows the refusal instead of
+// the form for a day (age-check.ts), so a new answer can't be tried at once.
+function signUpHeldNotice()                       {
+  const notice = document.createElement("p");
+  notice.className = "empty-state signup-held";
+  notice.textContent = t("errors.ageBlocked");
+  return notice;
+}
+
 function signUpPanel()              {
   const panel = createPanel(t("auth.signUpTitle"));
+  if (signupHoldActive()) {
+    panel.append(signUpHeldNotice());
+    return panel;
+  }
   const inviteField = inviteOnly()
     ? [createInput(document, {
       id: "signup-invite", name: "inviteCode", label: t("auth.inviteCode"),
@@ -122,9 +223,13 @@ function signUpPanel()              {
       minLength: siteSetting("min_password_length"), maxLength: 128,
     }),
   ], t("join.signUp")));
-  // Consent boxes, split by visitor country (signup-consent.js).
+  // Neutral age screen (age-check.js), then the consent boxes, split by
+  // visitor country (signup-consent.js).
   const signUpForm = panel.querySelector('form[data-form="signup"]');
-  signUpForm?.querySelector('button[type="submit"]')?.before(signupConsentSection(document));
+  const consentSection = signupConsentSection(document);
+  signUpForm?.querySelector('button[type="submit"]')?.before(birthDateField(document), consentSection, parentalControlsNote(document));
+  // Member facts (0131): the U.S. state picker sits right under the country.
+  consentSection.querySelector("#signup-consent-country")?.closest(".form-field")?.after(signupStateField(document, consentSection));
   const passwordInput = panel.querySelector                  ("#signup-password");
   if (passwordInput) attachStrengthMeter(document, passwordInput);
   return panel;
@@ -144,6 +249,20 @@ function employeeLink()                   {
 }
 
 function renderSignInRoute(context               )       {
+  const link = linkFromHash();
+  if (link?.kind === "verify") {
+    // Works signed in or out: the token alone proves the inbox.
+    const signedIn = Boolean(context.session.user);
+    void confirmRecoveryEmail(link.token, signedIn).catch((error         ) => {
+      setMessage(String(fieldOf(error, "message") || t("errors.emailLinkInvalid")), true);
+    });
+    if (signedIn) return;
+  }
+  if (link?.kind === "reset" && !context.session.user) {
+    pendingResetToken = link.token;
+    mainContent().append(resetPanel());
+    return;
+  }
   if (context.session.user) {
     state.router?.navigate("/", { replace: true });
     return;
@@ -197,14 +316,27 @@ async function submitSignInTotp(_form                 , text           )        
 }
 
 async function submitSignUp(form                 , text           )                {
-  const result = await api("/api/auth/register", {
-    method: "POST",
-    body: {
-      username: text("username"), password: text("password"),
-      ...(inviteOnly() ? { inviteCode: text("inviteCode") } : {}),
-      consent: readSignupConsentForm(form),
-    },
-  });
+  let result;
+  try {
+    result = await api("/api/auth/register", {
+      method: "POST",
+      body: {
+        username: text("username"), password: text("password"),
+        ...(inviteOnly() ? { inviteCode: text("inviteCode") } : {}),
+        age: readBirthDateForm(form),
+        consent: readSignupConsentForm(form),
+        region: readRegion(form),
+      },
+    });
+  } catch (error) {
+    // Refused age: start the one-day hold and take the form away. The error
+    // still goes on to the normal message line.
+    if (fieldOf(error, "code") === "age_blocked") {
+      startSignupHold();
+      form.replaceWith(signUpHeldNotice());
+    }
+    throw error;
+  }
   // Member approval (must-approve-users): the account exists but has no
   // session until an admin approves it (202, no cookie). Say so and stay put.
   if (fieldOf(result, "approval") === "pending") {
@@ -288,6 +420,8 @@ export const FORM_HANDLERS = {
   signin: (form                 , text           ) => submitSignIn(form, text),
   "signin-totp": (form                 , text           ) => submitSignInTotp(form, text),
   signup: (form                 , text           ) => submitSignUp(form, text),
+  "password-forgot": (form                 , text           ) => submitForgot(form, text),
+  "password-reset": (form                 , text           ) => submitReset(form, text),
 };
 
 export { renderHomeAccess, renderSetupRoute, renderSignInRoute };

@@ -62,6 +62,8 @@ export const ROUTE_OWNERS = Object.freeze({
   rules: "pages",
   terms: "pages",
   privacy: "pages",
+  copyright: "pages",
+  "take-it-down": "pages",
   about: "pages",
   "mcp-setup": "pages",
   tags: "pages",
@@ -105,13 +107,13 @@ export const ACTION_OWNERS = owners({
 
 // data-form name → owning module.
 export const FORM_OWNERS = owners({
-  auth: ["setup", "signin", "signin-totp", "signup"],
+  auth: ["setup", "signin", "signin-totp", "signup", "password-forgot", "password-reset"],
   composer: ["post-create", "reply"],
   post: ["post-edit", "thread-slowmode", "thread-tags"],
   profile: ["profile-editor", "avatar", "password", "profile-status"],
-  pages: ["site-search", "user-directory-search", "list-filter"],
+  pages: ["site-search", "user-directory-search", "list-filter", "take-it-down"],
   appeals: ["admin-appeal", "ban-appeal"],
-  admin: ["admin-resolve", "admin-ban", "admin-unban", "admin-promote", "admin-demote", "admin-avatar-approve",
+  admin: ["admin-resolve", "admin-ban", "admin-unban", "admin-promote", "admin-demote", "admin-erase", "admin-avatar-approve",
     "admin-avatar-reject", "admin-attachment-approve", "admin-attachment-reject", "admin-member-search",
     "admin-hide-recent", "member-note-add", "tag-create", "filter-save", "filter-bulk-add", "branding-save",
     "saturday-fools-save"],

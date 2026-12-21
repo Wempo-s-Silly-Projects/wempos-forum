@@ -34,8 +34,11 @@ import { assertMaintenanceLoginAllowed } from "./core/maintenance-state.ts";
 import { sessionCookie } from "./core/cookies.ts";
 import { equalConstantTime, nowSeconds, sha256Hex } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson, securityHeaders } from "./core/http.ts";
-import { hashPassword, isValidPassword, isValidPasswordPepper, isValidSetupSecret, verifyPassword } from "./core/passwords.ts";
+import {
+  hashPassword, isValidPassword, isValidPasswordPepper, isValidSetupSecret, upgradeStalePasswordHash, verifyPassword,
+} from "./core/passwords.ts";
 import { assertPasswordPolicy } from "./core/password-policy.ts";
+import { mailConfigured } from "./core/mailer.ts";
 import { assertUsernameRules } from "./core/username-rules.ts";
 import { giveSignupSlotBack, takeSignupSlot } from "./core/signup-ip-cap.ts";
 import { ROLE_ADMIN_DB, ROLE_OWNER_DB } from "./core/roles.ts";
@@ -47,9 +50,12 @@ import { ACTIVE_BAN_SQL } from "./core/visibility.ts";
 import { accountsV2Status, readAccountVersion } from "./core/accounts-v2.ts";
 import { getSetting } from "./core/site-settings.ts";
 import { applyDefaultHideProfile } from "./core/hidden-profile.ts";
+import { readAutoTranslate } from "./core/auto-translate-pref.ts";
 import { giveInviteUseBack, takeInviteUse } from "./invite-codes.ts";
 import { sendWelcomeMessage } from "./welcome.ts";
 import { consentRegionReply, readSignupConsent, storeSignupConsent } from "./core/signup-consent.ts";
+import { assertOldEnough } from "./core/age-check.ts";
+import { readFactsStatus, readSignupFacts, storeMemberFacts } from "./core/member-facts.ts";
 
 // Onboarding cards (v5.96.0 Part D): for an account's first 9 days (days
 // 0..8) the session carries the few facts the home page's cards decide from:
@@ -60,6 +66,7 @@ import { consentRegionReply, readSignupConsent, storeSignupConsent } from "./cor
 const ONBOARDING_WINDOW_SECONDS = 9 * 24 * 60 * 60;
 const ONBOARDING_SQL =
   "SELECT u.avatar_mime, u.profile_accent, u.flair, " +
+  "(SELECT COUNT(*) FROM account_emails e WHERE e.user_id = u.id) AS recovery_emails, " +
   "(SELECT COUNT(*) FROM posts mine WHERE mine.author_id = u.id) AS post_count, " +
   "(SELECT p.id FROM posts p WHERE p.parent_id IS NULL AND p.board = 'general' AND p.visibility = 'public' " +
   "AND p.pinned_at IS NOT NULL " +
@@ -77,6 +84,9 @@ async function onboardingFacts(env: Env, user: SessionUser) {
     postCount: Number(row.post_count) || 0,
     profileDefault: !row.avatar_mime && !row.profile_accent && !row.flair,
     startHereId: row.start_here_id === null || row.start_here_id === undefined ? null : Number(row.start_here_id),
+    // The one "add a recovery email?" nudge (newcomer.ts): only sent while
+    // the forum can send mail, true until the member adds an address.
+    ...(mailConfigured(env) ? { needsRecoveryEmail: !(Number(row.recovery_emails) > 0) } : {}),
   };
 }
 
@@ -108,15 +118,15 @@ async function storeUser(
     // literal is the STORED owner value ('admin'), not the public 'owner'.
     const insert = role === "owner"
       ? forumDb(env).prepare(
-        "INSERT INTO users (username, username_key, password_salt, password_hash, role, bio, created_at, " +
+        "INSERT INTO users (username, username_key, password_salt, password_hash, password_version, role, bio, created_at, " +
           "account_version, accounts_v2_at) " +
-          "SELECT ?, ?, ?, ?, ?, '', ?, 2, ? WHERE NOT EXISTS " +
+          "SELECT ?, ?, ?, ?, ?, ?, '', ?, 2, ? WHERE NOT EXISTS " +
           "(SELECT 1 FROM users WHERE role = 'admin')",
-      ).bind(credentials.username, credentials.usernameKey, password.salt, password.hash, storedRole, now, now)
+      ).bind(credentials.username, credentials.usernameKey, password.salt, password.hash, password.version, storedRole, now, now)
       : forumDb(env).prepare(
-        "INSERT INTO users (username, username_key, password_salt, password_hash, role, bio, created_at, " +
-          "account_version, accounts_v2_at) VALUES (?, ?, ?, ?, ?, '', ?, 2, ?)",
-      ).bind(credentials.username, credentials.usernameKey, password.salt, password.hash, storedRole, now, now);
+        "INSERT INTO users (username, username_key, password_salt, password_hash, password_version, role, bio, created_at, " +
+          "account_version, accounts_v2_at) VALUES (?, ?, ?, ?, ?, ?, '', ?, 2, ?)",
+      ).bind(credentials.username, credentials.usernameKey, password.salt, password.hash, password.version, storedRole, now, now);
     // Member approval (E3): the pending row rides the same batch as the
     // account, so there is never an unapproved account without its hold.
     // The owner's first-time setup is never held.
@@ -169,6 +179,11 @@ function expiredCookie() {
   return sessionCookie("__Host-wempo_session", "", 0);
 }
 
+async function sessionFacts(env: Env, userId: number | string) {
+  const status = await readFactsStatus(forumDb(env), userId);
+  return { missing: status.missing, held: status.held };
+}
+
 async function handleSessionRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   if (path === "/api/session" && method === "GET") {
     const existing = await readSession(request, env);
@@ -186,6 +201,11 @@ async function handleSessionRoute(request: Request, env: Env, url: URL, path: st
           onboarding: await onboardingFacts(env, existing.user),
           // Accounts v2: version + deadline for the countdown banner.
           accountsV2: accountsV2Status(await readAccountVersion(env, existing.user.id)),
+          // Auto-translate off switch: the account copy, so a new device follows it.
+          autoTranslate: await readAutoTranslate(env, existing.user.id),
+          // Member facts quick check (0131): only what's missing + the lock
+          // flag, never the answers themselves.
+          facts: await sessionFacts(env, existing.user.id),
         },
         csrfToken: existing.csrfToken,
         unreadNotifications: await unreadCount(env, existing.user.id, existing.user.role),
@@ -265,6 +285,12 @@ async function handleRegistrationRoute(request: Request, env: Env, url: URL, pat
     const credentials = validateNewCredentials(body);
     // Sign-up consent (0107): checked before anything is counted or made.
     const consent = readSignupConsent(body, request);
+    // Age screen (COPPA, 2026-12-20): before anything is counted or made.
+    // The answer is checked here and never stored or logged.
+    assertOldEnough(body, [consent.country, consent.detectedCountry]);
+    // Member facts (0131): country (required now), U.S. state, age group.
+    // Only the group is kept; the birth answer above is never stored.
+    const facts = readSignupFacts(body, consent.country, consent.detectedCountry);
     // Usernames must survive the word filter untouched: unlike bios (and post
     // bodies), a username is never worth masking, so ANY alteration (masking,
     // removal, case-insensitive match) rejects registration with a generic
@@ -299,6 +325,7 @@ async function handleRegistrationRoute(request: Request, env: Env, url: URL, pat
       }
       user = await storeUser(env, credentials, "member", holdForApproval);
       await storeSignupConsent(env, Number(user.id), consent);
+      await storeMemberFacts(env, Number(user.id), facts);
     } catch (error) {
       if (inviteKey) await giveInviteUseBack(env, inviteKey);
       await giveSignupSlotBack(env, signupSlot);
@@ -342,8 +369,12 @@ async function handleLoginRoute(request: Request, env: Env, url: URL, path: stri
       user ? user.password_salt : DUMMY_SALT,
       user ? user.password_hash : DUMMY_HASH,
       env.PASSWORD_PEPPER,
+      user ? user.password_version : 1,
     );
     if (!user || !valid) throw new HttpError(401, "that username or password isn't right.");
+    // Re-hash an older-version password now that it is known to be right
+    // (0130). Best effort: a failure is logged and the sign-in carries on.
+    await upgradeStalePasswordHash(db, user, password, env.PASSWORD_PEPPER);
     // The ban screen payload is only readable with verified credentials; the
     // generic 401 above already answered invalid ones without touching this row.
     // Bans surface BEFORE the 2FA branch — a banned 2FA member must see the

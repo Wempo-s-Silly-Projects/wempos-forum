@@ -51,6 +51,8 @@ import { handleModLogRoutes } from "./api/modlogs.ts";
 import { handleBlockRoutes } from "./api/blocks.ts";
 import { handleTotpRoutes } from "./api/twofa.ts";
 import { handleAccountSecurityRoutes } from "./api/account-security.ts";
+import { handleRecoveryEmailRoutes, pruneEmailTokens } from "./api/recovery-email.ts";
+import { handleMemberFactsRoutes } from "./api/member-facts.ts";
 import { handleAccountsRoutes } from "./api/accounts.ts";
 import { handleAccountsV2Routes } from "./api/accounts-v2.ts";
 import { ensureFilterWords, handleFilterAdminRoutes } from "./api/filterstore.ts";
@@ -127,6 +129,7 @@ import { handleSiteTextRoutes } from "./api/site-texts.ts";
 import { handleUserFieldRoutes } from "./api/user-fields.ts";
 import { handleSidebarLinkRoutes } from "./api/sidebar-links.ts";
 import { handleCommunityEmojiRoutes } from "./api/community-emoji.ts";
+import { clearOldTakeItDownContacts, handleTakeItDownRoutes } from "./api/take-it-down.ts";
 import { handleWatchedWordRoutes } from "./api/watched-words.ts";
 import { handleComposerMessageRoutes } from "./api/composer-messages.ts";
 import { handleUnlistRoutes } from "./api/unlist.ts";
@@ -178,7 +181,7 @@ function notFound(request: Request, env: Env, url: URL, path: string): never {
   throw new HttpError(404, "not found");
 }
 
-const API_HANDLERS = [handleAuthRoutes, handlePostRoutes, handleProfileRoutes, handleModerationRoutes, handleNotificationsRoutes, handleSubscriptionsRoutes, handleThreadMuteRoutes, handlePollRoutes, handleBookmarkRoutes, handleAttachmentRoutes, handleGifRoutes, handleLeaderboardRoutes, handleRulesRoutes, handleLegalRoutes, handleAppealRoutes, handleWallRoutes, handleModLogRoutes, handleBlockRoutes, handleTotpRoutes, handleAccountSecurityRoutes, handleAccountsRoutes, handleAccountsV2Routes, handleFilterAdminRoutes, handleRelayRoutes, handleChatLinkRoutes, handleWempoChatModRoutes, handleChatRoutes, handleDmGroupRoutes, handleConversationSearchRoutes, handleDmImageRoutes, handleTraditionRoutes, handleExportRoutes, handleAutoModRoutes, handleCaseRoutes, handleDmReportRoutes, handleBrandingRoutes, handleSaturdayFoolsRoutes, handleAnalyticsRoutes, handleVitalsRoutes, handleClientErrorRoutes, handleMaintenanceRoutes, handleInviteRoutes, handleBookmarkFolderRoutes, handleFollowRoutes, handleAdminToolRoutes, handleDmReactionRoutes, handleTagRoutes, handleThreadLockRoutes, handlePasskeyRoutes, handleLinkPreviewRoutes, handleModuleRoutes, handleSiteSettingsRoutes, handleFullSearchRoutes, handlePostTranslationRoutes, handleBannerRoutes, handleWelcomeRoutes, handleUnlistRoutes, handlePinOptionsRoutes, handleFeaturedLinkRoutes, handleSuggestedTopicsRoutes, handleInviteCodeRoutes, handleExperimentRoutes, handleAboutRoutes, handlePermalinkRoutes, handleComposerMessageRoutes, handleScreenedUrlRoutes, handlePostNoticeRoutes, handleDsaReportRoutes, handleCannedReplyRoutes, handleBoardTemplateRoutes, handlePostTimerRoutes, handlePostReactionRoutes, handleUserCardRoutes, handleSolvedRoutes, handleUserSummaryRoutes, handleRewindRoutes, handleListFilterRoutes, handleTopListsRoutes, handleSharedDraftRoutes, handleApiKeyRoutes, handleTutorialRoutes, handleSilenceRoutes, handleBulkRoutes, handleMoveRoutes, handleMoveBoardRoutes, handleWhisperRoutes, handleUserDirectoryRoutes, handleWikiPostRoutes, handleBookmarkReminderRoutes, handlePostVoteRoutes, handlePublishedPageRoutes, handleMemberApprovalRoutes, handlePostApprovalRoutes, handleServerDraftRoutes, handlePostAssignRoutes, handleSiteTextRoutes, handleWatchedWordRoutes, handleUserFieldRoutes, handlePolicyRoutes, handleBoardWatchRoutes, handleSidebarLinkRoutes, handleCommunityEmojiRoutes];
+const API_HANDLERS = [handleAuthRoutes, handlePostRoutes, handleProfileRoutes, handleModerationRoutes, handleNotificationsRoutes, handleSubscriptionsRoutes, handleThreadMuteRoutes, handlePollRoutes, handleBookmarkRoutes, handleAttachmentRoutes, handleGifRoutes, handleLeaderboardRoutes, handleRulesRoutes, handleLegalRoutes, handleAppealRoutes, handleWallRoutes, handleModLogRoutes, handleBlockRoutes, handleTotpRoutes, handleAccountSecurityRoutes, handleRecoveryEmailRoutes, handleMemberFactsRoutes, handleAccountsRoutes, handleAccountsV2Routes, handleFilterAdminRoutes, handleRelayRoutes, handleChatLinkRoutes, handleWempoChatModRoutes, handleChatRoutes, handleDmGroupRoutes, handleConversationSearchRoutes, handleDmImageRoutes, handleTraditionRoutes, handleExportRoutes, handleAutoModRoutes, handleCaseRoutes, handleDmReportRoutes, handleBrandingRoutes, handleSaturdayFoolsRoutes, handleAnalyticsRoutes, handleVitalsRoutes, handleClientErrorRoutes, handleMaintenanceRoutes, handleInviteRoutes, handleBookmarkFolderRoutes, handleFollowRoutes, handleAdminToolRoutes, handleDmReactionRoutes, handleTagRoutes, handleThreadLockRoutes, handlePasskeyRoutes, handleLinkPreviewRoutes, handleModuleRoutes, handleSiteSettingsRoutes, handleFullSearchRoutes, handlePostTranslationRoutes, handleBannerRoutes, handleWelcomeRoutes, handleUnlistRoutes, handlePinOptionsRoutes, handleFeaturedLinkRoutes, handleSuggestedTopicsRoutes, handleInviteCodeRoutes, handleExperimentRoutes, handleAboutRoutes, handlePermalinkRoutes, handleComposerMessageRoutes, handleScreenedUrlRoutes, handlePostNoticeRoutes, handleDsaReportRoutes, handleCannedReplyRoutes, handleBoardTemplateRoutes, handlePostTimerRoutes, handlePostReactionRoutes, handleUserCardRoutes, handleSolvedRoutes, handleUserSummaryRoutes, handleRewindRoutes, handleListFilterRoutes, handleTopListsRoutes, handleSharedDraftRoutes, handleApiKeyRoutes, handleTutorialRoutes, handleSilenceRoutes, handleBulkRoutes, handleMoveRoutes, handleMoveBoardRoutes, handleWhisperRoutes, handleUserDirectoryRoutes, handleWikiPostRoutes, handleBookmarkReminderRoutes, handlePostVoteRoutes, handlePublishedPageRoutes, handleMemberApprovalRoutes, handlePostApprovalRoutes, handleServerDraftRoutes, handlePostAssignRoutes, handleSiteTextRoutes, handleWatchedWordRoutes, handleUserFieldRoutes, handlePolicyRoutes, handleBoardWatchRoutes, handleSidebarLinkRoutes, handleCommunityEmojiRoutes, handleTakeItDownRoutes];
 const answerApiRoute = dispatch(API_HANDLERS, notFound);
 
 interface ShellBranding { readonly name: string; readonly tagline: string; readonly footer: string }
@@ -465,6 +468,18 @@ export default {
         await pruneClientErrors(env);
       } catch (error) {
         console.error("scheduled client-error retention cleanup failed:", error);
+      }
+      // Recovery email: expired links and send counts older than 2 days.
+      try {
+        await pruneEmailTokens(env);
+      } catch (error) {
+        console.error("recovery email sweep failed:", error instanceof Error ? error.name : "unknown");
+      }
+      // TAKE IT DOWN requests: signature, contact and details go a year after the decision.
+      try {
+        await clearOldTakeItDownContacts(env);
+      } catch (error) {
+        console.error("take it down contact cleanup failed:", error instanceof Error ? error.name : "unknown");
       }
       // 2FA secrets at rest: seal any legacy plain seed nobody used since.
       try {

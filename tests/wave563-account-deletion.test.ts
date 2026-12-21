@@ -84,7 +84,12 @@ const SEEDS: Record<string, Seed | null> = {
   totp_used_steps: ({ a }) => [`INSERT INTO totp_used_steps (user_id, last_step) VALUES (?, 1)`, [a]],
   chat_link_codes: ({ a, t }) => [`INSERT INTO chat_link_codes (code_hash, state_hash, user_id, expires_at) VALUES (?, ?, ?, ?)`, ["c".repeat(64), "s".repeat(64), a, t + 60]],
   // Sign-up consent record (migration 0107), gone with the account.
+  member_facts: ({ a, t }) => [`INSERT OR REPLACE INTO member_facts (user_id, country, region, age_bracket, updated_at) VALUES (?, 'US', 'NY', '16-17', ?)`, [a, t]],
   signup_consents: ({ a, t }) => [`INSERT INTO signup_consents (user_id, country, detected_country, mode, items, notice_version, created_at) VALUES (?, 'KR', 'KR', 'itemized', 'terms,privacy,overseas', '2026-12-17', ?)`, [a, t]],
+  // Optional recovery email (migration 0128), gone with the account.
+  account_emails: ({ a, t }) => [`INSERT INTO account_emails (user_id, email, consent_version, verified_at, created_at) VALUES (?, 'a@example.com', '2026-12-20', ?, ?)`, [a, t, t]],
+  email_tokens: ({ a, t }) => [`INSERT INTO email_tokens (token_hash, user_id, purpose, created_at, expires_at) VALUES (?, ?, 'reset', ?, ?)`, ["e".repeat(64), a, t, t + 60]],
+  email_sends: ({ a, t }) => [`INSERT INTO email_sends (user_id, kind, created_at) VALUES (?, 'reset', ?)`, [a, t]],
   passkeys: ({ a, t }) => [`INSERT INTO passkeys (user_id, credential_id, public_key, name, created_at) VALUES (?, 'cred', 'pk', 'n', ?)`, [a, t]],
   webauthn_challenges: ({ a, t }) => [`INSERT INTO webauthn_challenges (challenge_hash, purpose, session_hash, user_id, expires_at) VALUES ('ch', 'register', 's', ?, ?)`, [a, t]],
   profile_pronouns: ({ a, t }) => [`INSERT INTO profile_pronouns (user_id, pronouns, updated_at) VALUES (?, 'she/her', ?)`, [a, t]],
@@ -142,6 +147,10 @@ const SEEDS: Record<string, Seed | null> = {
   // Community emoji (0127): alice uploaded one and approved bob's (uploader/decider go NULL, the emoji stays).
   community_emoji: ({ a, b, t }) => [`INSERT INTO community_emoji (name, uploader_id, mime, data, hash, status, version, created_at, decided_by, decided_at) VALUES ('alice_e', ?, 'image/png', x'00', 'h1', 'approved', 'v', ?, ?, ?), ('bob_e', ?, 'image/png', x'00', 'h2', 'approved', 'v', ?, ?, ?)`, [a, t, b, t, b, t, a, t]],
   post_approvals: ({ a, p, t }) => [`INSERT INTO post_approvals (post_id, status, created_at, decided_by, decided_at) VALUES (?, ?, ?, ?, ?)`, [p.bob, 'approved', t, a, t]],
+  // TAKE IT DOWN (0129): alice decided a request and placed a hold (decider/placer go NULL, the records stay).
+  // The hold names a post nobody deletes here, so its trigger never blocks this sweep.
+  ncii_requests: ({ a, t }) => [`INSERT INTO ncii_requests (status, locations, acting_for, good_faith, created_at, due_at, decided_at, decided_by) VALUES ('declined', '/posts/1', 'self', 1, ?, ?, ?, ?)`, [t, t, t, a]],
+  legal_holds: ({ a, t }) => [`INSERT INTO legal_holds (target_kind, target_id, created_by, created_at) VALUES ('post', 999999, ?, ?)`, [a, t]],
 };
 
 function usersFkColumns(sqlite: DatabaseSync): FkColumn[] {

@@ -44,7 +44,7 @@ const LINK_TEXT = Object.freeze({ tos_url: "consent.readTerms", privacy_policy_u
                                         
 
 // ISO 3166-1 alpha-2, the codes Cloudflare's cf.country uses.
-const COUNTRY_CODES = (
+export const COUNTRY_CODES = (
   "AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV " +
   "BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET " +
   "FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM " +
@@ -55,7 +55,7 @@ const COUNTRY_CODES = (
   "XK YE YT ZA ZM ZW"
 ).split(" ");
 
-function countryNamer()                           {
+export function countryNamer()                           {
   try {
     const names = new Intl.DisplayNames([currentLocale(), "en"], { type: "region" });
     return (code        ) => names.of(code) || code;
@@ -143,6 +143,9 @@ export function signupConsentSection(document          )                      {
   const select = document.createElement("select");
   select.id = "signup-consent-country";
   select.name = "consentCountry";
+  // Member facts (0131): a country is required now; the blank first option
+  // is just the "pick a country" prompt.
+  select.required = true;
   const unknown = document.createElement("option");
   unknown.value = "";
   unknown.textContent = t("consent.countryUnknown");
@@ -180,11 +183,13 @@ export function signupConsentSection(document          )                      {
     const guess = fieldOf(reply, "country");
     if (!select.value && typeof guess === "string" && COUNTRY_CODES.includes(guess)) {
       select.value = guess;
+      // Lets the state picker (member-facts.ts) follow the guess too.
+      select.dispatchEvent(new Event("change"));
     }
     paint();
   }).catch(() => {
-    // No guess: the picker stays on "somewhere else" and the server checks
-    // the submitted boxes against the submitted country anyway.
+    // No guess: the picker stays on its "pick a country" prompt (required)
+    // and the server checks the submitted boxes against the submitted country.
   });
   return fieldset;
 }

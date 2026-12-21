@@ -64,6 +64,23 @@ export const ERROR_CODES = Object.freeze({
   image_type_unsupported: "only JPEG, PNG and WebP images work here.",
   rate_limited: "whoa, slow down a little! wait a sec and try again.",
   consent_required: "you need to tick everything marked required to join.",
+  // Sign-up age screen (api/core/age-check.ts, 2026-12-20).
+  age_required: "tell us the month and year you were born to join.",
+  age_blocked: "sorry, you can't make an account on wempo's forum.",
+  // Member facts (0131): country / U.S. state / age group quick check.
+  country_required: "pick the country you live in.",
+  state_required: "pick the U.S. state you live in.",
+  facts_required: "finish the quick check at the top of the page before you post.",
+  age_hold: "an admin needs to check your account before you can post. you can still read.",
+  // TAKE IT DOWN requests and legal holds (api/take-it-down.ts, 2026-12-20).
+  tid_locations: "tell us where the image is: a link to the post, or enough detail for us to find it.",
+  tid_acting_for: "tell us whether the image shows you or someone you have permission to act for.",
+  tid_good_faith: "tick the statement box to send the request.",
+  tid_signature: "type your full name as your signature.",
+  tid_contact: "tell us how we can reach you about this request.",
+  tid_too_long: "one of the boxes is too long. shorten it and try again.",
+  legal_hold: "this can't be deleted right now. email the owner if you need help with it.",
+  image_blocked: "this image can't be posted here.",
   // Member approval (E3, api/core/auth.ts createSession).
   account_pending_approval: "your account is waiting for an admin to approve it. check back soon!",
   account_not_approved: "an admin didn't approve this account.",
@@ -77,6 +94,14 @@ export const ERROR_CODES = Object.freeze({
   origin_unverified: "this request got blocked because we couldn't check where it came from. reload the page and try again.",
   bad_credentials: "that username or password isn't right.",
   password_incorrect: "your current password isn't right.",
+  // Recovery email (api/recovery-email.ts, 2026-12-20).
+  email_invalid: "that doesn't look like an email address.",
+  email_consent_required: "tick the box to say we can use this address for resets and security notices.",
+  email_link_invalid: "that link expired or was already used. ask for a new one.",
+  email_unavailable: "email recovery isn't switched on here yet.",
+  email_send_failed: "couldn't send the email right now. try again in a bit.",
+  email_daily_limit: "that's a lot of emails for one day. try again tomorrow.",
+  forgot_identity_required: "type your username or your recovery email.",
   code_incorrect: "that code isn't right.",
   code_incorrect_unchanged: "that code isn't right, so nothing was changed.",
   code_required: "type the 6-digit code from your authenticator app, or a backup code.",
@@ -128,7 +153,14 @@ export function errorCodeFor(message: unknown): string | null {
 // Coded HttpErrors answer { error, code } with their own status and headers;
 // payload replies (the ban screen), uncoded messages and crashes go through
 // the vendor classifier unchanged.
+// The legal-hold triggers (migration 0129) abort a delete with this text in
+// the database error. It isn't the caller's fault, so it's a plain 409.
+export const LEGAL_HOLD_SIGNAL = "legal_hold_active";
+const isLegalHoldAbort = (error: unknown): boolean =>
+  !(error instanceof HttpError) && error instanceof Error && String(error.message).includes(LEGAL_HOLD_SIGNAL);
+
 export function codedErrorReply(error: unknown, consoleLabel?: string): Response {
+  if (isLegalHoldAbort(error)) return json({ error: ERROR_CODES.legal_hold, code: "legal_hold" }, 409);
   if (error instanceof HttpError && !error.payload) {
     const code = errorCodeFor(error.message);
     if (code) return json({ error: error.message, code }, error.status, error.headers);

@@ -39,7 +39,7 @@ import { composerMaxFor } from "./composer-limits.js";
 import { state } from "./state.js";
 import { collapseWhitespace } from "./quotes.js";
 import { renderPollBlock } from "./polls.js";
-import { isBotUsername } from "./bots.js";
+import { createAiBadge, isBotUsername } from "./bots.js";
 import { t, tn, currentLocale } from "./i18n.js";
 import { formatFullTime, formatPostTime } from "./reltime.js";
 import { createCopyLinkButton } from "./copy-link.js";
@@ -481,10 +481,8 @@ export const createPostCard = (post            , document          , currentUser
         "role-badge role-badge-" + post.author.role,
         post.author.role === "owner" ? t("render.roleOwner") : t("render.roleAdmin")));
     }
-    // Bot badge: trusted agent accounts (bots.js) are chipped "Bot".
-    if (isBotUsername(post.author.username)) {
-      author.append(createElement(document, "span", "role-badge role-badge-bot", t("render.roleBot")));
-    }
+    // AI badge: the forum's AI agents (bots.js) are chipped "AI".
+    if (isBotUsername(post.author.username)) author.append(createAiBadge(document));
     // New-member chip (v5.35): the server's boolean (account younger than 7
     // days) — the join time itself never reaches the client.
     if (post.author.isNew === true) {

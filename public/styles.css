@@ -2879,6 +2879,22 @@ mark.search-hit {
   text-align: center;
 }
 
+/* Member facts quick check (2026-12-21, 0131): one bar at the top of the
+   page for anything missing; it can't be closed, posting waits for it. */
+.member-facts-prompt {
+  padding: 0.7rem 0.9rem;
+  background: var(--soft-green);
+  color: var(--green-dark);
+  border-bottom: 2px solid var(--green);
+  font-size: 0.9rem;
+}
+.member-facts-prompt h2 { margin: 0 0 0.3rem; font-size: 1rem; }
+.member-facts-prompt p { margin: 0 0 0.5rem; }
+.member-facts-prompt form { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: flex-end; }
+.member-facts-prompt .form-field,
+.member-facts-prompt .signup-birth { margin: 0; }
+.member-facts-prompt .form-error:empty { display: none; }
+
 /* "what's new?" list (2026-12-16): collapsed by default; in the banner it
    takes its own full-width line under the buttons. */
 .accounts-v2-whats-new { text-align: start; }
@@ -4099,13 +4115,17 @@ mark.search-hit {
 }
 
 /* Auto-translated posts (2026-12-15): the quiet note under a translated
-   body, "Translated from Spanish · Show original". */
+   body, "Translated by AI from Spanish · Show original · Turn off
+   auto-translate". With the switch off (2026-12-20) the same note says the
+   post is in another language and offers "Turn it on". */
 .post-translation-note {
   margin: 0.25rem 0 0.5rem;
   color: var(--muted);
   font-size: 0.85rem;
 }
-.post-translation-toggle {
+.post-translation-toggle,
+.post-translation-off,
+.post-translation-on {
   padding: 0 0.25rem;
   font-size: inherit;
   text-decoration: underline;
@@ -5685,6 +5705,15 @@ form[data-form] .form-field textarea[name="body"] {
 }
 .emoji-picker-retry { justify-self: start; }
 
+/* Sign-up age screen (age-check.js): month and year side by side. */
+.signup-birth { border: 0; padding: 0; margin: 0 0 1rem; }
+.signup-birth legend { font-weight: 700; padding: 0; margin-bottom: 0.3rem; }
+.signup-birth-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.signup-birth-row select { flex: 1 1 8rem; }
+/* Owner-only full erase on member profiles (profile.js). */
+.profile-erase { margin-top: 0.5rem; }
+.profile-erase summary { cursor: pointer; color: var(--muted, inherit); }
+.profile-erase form { margin-top: 0.5rem; }
 /* Sign-up consent, split by visitor country (signup-consent.js). */
 .signup-consent { border: 1px solid var(--line); border-radius: 8px; padding: 0.6rem 0.9rem 0.8rem; margin: 0 0 1rem; }
 .signup-consent legend { font-weight: 700; padding: 0 0.3rem; }

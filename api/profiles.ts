@@ -56,6 +56,7 @@ import { handleStatusRoutes, readStatus } from "./user-status.ts";
 import { earlyV2Sql } from "./core/accounts-v2.ts";
 import { unlistedFilterSql } from "./core/unlisted.ts";
 import { handleHideProfileRoutes, profileHiddenFrom } from "./core/hidden-profile.ts";
+import { AUTO_TRANSLATE_OFF_PREFIX, handleAutoTranslateRoutes } from "./core/auto-translate-pref.ts";
 
 // PATCH /api/me carries up to a 10,000-character bio, so this route lifts the
 // 16 KB global JSON cap to 64 KB (Task 2 pre-approved per-route interface).
@@ -534,16 +535,16 @@ async function handlePasswordChangeRoute(request: Request, env: Env, url: URL, p
     await assertPasswordPolicy(env, request, body.newPassword);
     await rateLimit(request, env, "password-change", String(session.user.id));
     const row = await userByUsernameKey(env, session.user.username.toLowerCase());
-    if (!row || !(await verifyPassword(body.currentPassword, row.password_salt, row.password_hash, env.PASSWORD_PEPPER))) {
+    if (!row || !(await verifyPassword(body.currentPassword, row.password_salt, row.password_hash, env.PASSWORD_PEPPER, row.password_version))) {
       throw new HttpError(401, "your current password isn't right.");
     }
     const password = await hashPassword(body.newPassword, env.PASSWORD_PEPPER);
     const results = await db.batch([
       db.prepare(
-        "UPDATE users SET password_salt = ?, password_hash = ? WHERE id = ? AND NOT EXISTS (" +
+        "UPDATE users SET password_salt = ?, password_hash = ?, password_version = ? WHERE id = ? AND NOT EXISTS (" +
           "SELECT 1 FROM bans WHERE user_id = ? AND revoked_at IS NULL " +
           "AND (expires_at IS NULL OR expires_at > ?))",
-      ).bind(password.salt, password.hash, session.user.id, session.user.id, nowSeconds()),
+      ).bind(password.salt, password.hash, password.version, session.user.id, session.user.id, nowSeconds()),
       db.prepare(
         "DELETE FROM sessions WHERE user_id = ? AND token_hash != ? AND EXISTS (" +
           "SELECT 1 FROM users WHERE id = ? AND password_salt = ? AND password_hash = ?)",
@@ -644,6 +645,14 @@ export function accountDeletionStatements(db: ForumDb, userId: number, { archive
     db.prepare("DELETE FROM known_ips WHERE user_id = ?").bind(userId),
     db.prepare("DELETE FROM bans WHERE user_id = ?").bind(userId),
     db.prepare("DELETE FROM sessions WHERE user_id = ?").bind(userId),
+    // Recovery email (0128): the address, any open links and the send count.
+    // They cascade off the user row too; deleted explicitly so the erase
+    // never depends on foreign keys being on.
+    db.prepare("DELETE FROM email_tokens WHERE user_id = ?").bind(userId),
+    db.prepare("DELETE FROM email_sends WHERE user_id = ?").bind(userId),
+    db.prepare("DELETE FROM account_emails WHERE user_id = ?").bind(userId),
+    // Auto-translate off switch (2026-12-20): the member's one settings row.
+    db.prepare("DELETE FROM site_settings WHERE key = ?").bind(AUTO_TRANSLATE_OFF_PREFIX + userId),
     // Tags (0070) cascade off their creator. They belong to the forum, not to
     // whoever typed them in, so an admin's tags move to another admin (the
     // owner first) before the row goes. With nobody to take them they cascade.
@@ -685,6 +694,7 @@ async function handleProfileRoutes(request: Request, env: Env, url: URL, path: s
     handlePronounsRoutes,
     handleProfileHeaderRoutes,
     handleHideProfileRoutes,
+    handleAutoTranslateRoutes,
     handleProfilePinRoutes,
     handleStatusRoutes,
     handleCssSetRoute,

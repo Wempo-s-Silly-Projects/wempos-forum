@@ -60,6 +60,7 @@ import { blockPairExists } from "./core/blocks.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, rateLimit } from "./core/http.ts";
 import { isModuleOn } from "./core/modules.ts";
+import { AI_REGION_OFF_STATUS, aiRepliesOffFor } from "./core/ai-companion-regions.ts";
 import { publicRole } from "./core/roles.ts";
 import { maskedExcerpt } from "./core/spoilers.ts";
 import { ACTIVE_BAN_SQL, canViewPost } from "./core/visibility.ts";
@@ -243,6 +244,7 @@ async function answer(env: Env, request: Request, bot: Bot, kind: unknown, row: 
 
 async function attempt(env: Env, request: Request, source: Trigger): Promise<string> {
   if (!aiAvailable(env) || !(await isModuleOn(env, "wemposclaude", request))) return "off";
+  if (aiRepliesOffFor(request)) return AI_REGION_OFF_STATUS;
   const bot = await loadBot(forumDb(env));
   if (!bot) return "no-bot";
   const { row, status } = await loadSource(env, bot, source);

@@ -70,6 +70,7 @@ import { cropAvatarFile, shouldCropAvatar } from "../avatar-crop.ts";
 import { applyProfileHeader } from "../profile-header.ts";
 import { SETTINGS_PATH } from "../settings-groups.ts";
 import { cakedayOn, createCakedayBadge, isCakeday } from "../cakeday.ts";
+import { createAiBadge, isBotUsername } from "../bots.ts";
 import { renderUserSummary } from "../user-summary.ts";
 import { renderRewind } from "../rewind.ts";
 import { renderProfileFields } from "../user-fields.ts";
@@ -206,6 +207,8 @@ function renderProfile(profile: Profile, session: ProfileSession): void {
       "role-badge role-badge-" + profile.role,
       profile.role === "owner" ? t("profile.roleOwner") : t("profile.roleAdmin")));
   }
+  // AI badge (2026-12-20): the forum's AI agents (bots.ts) are marked here too.
+  if (isBotUsername(profile.username)) flairRow.append(createAiBadge(document));
   // Early v2 badge (2026-12-16): upgraded to Accounts v2 before the deadline.
   if (profile.earlyV2 === true) {
     const v2Badge = element("span", "role-badge role-badge-v2", t("render.earlyV2"));
@@ -416,7 +419,33 @@ function appendProfileRoleControls(profile: Profile, session: ProfileSession, co
   const button = element("button", "button button-secondary", label);
   button.type = "submit";
   form.append(button);
-  container.append(form);
+  container.append(form, profileEraseControls(profile));
+}
+
+// Full erase (2026-12-20, COPPA): owner-only, tucked in a closed <details> and
+// guarded by typing the username. For a parent's request or an account made
+// by someone under the minimum age; the server also removes the private
+// archived copies of the member's posts. Shown only where the role control
+// is (never for owners or the owner's own profile).
+function profileEraseControls(profile: Profile): HTMLDetailsElement {
+  const details = document.createElement("details");
+  details.className = "profile-erase";
+  details.append(element("summary", "", t("profile.eraseAccount")));
+  const form = document.createElement("form");
+  form.dataset.form = "admin-erase";
+  form.dataset.userId = String(profile.id);
+  form.append(
+    element("p", "muted form-help", t("profile.eraseHelp")),
+    createInput(document, {
+      id: "profile-erase-confirm", name: "confirm", label: t("profile.eraseConfirm"),
+      autoComplete: "off", required: true, maxLength: 64,
+    }),
+  );
+  const button = element("button", "button button-danger", t("profile.eraseAccount"));
+  button.type = "submit";
+  form.append(button);
+  details.append(form);
+  return details;
 }
 
 async function submitProfileEditorForm(form: HTMLFormElement, text: FieldText): Promise<void> {

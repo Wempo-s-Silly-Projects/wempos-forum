@@ -39,6 +39,7 @@ export interface AppState {
   // Once-per-page-load flags app.ts sets after the first session read.
   modNoticesShown?: boolean;
   accountsV2BannerShown?: boolean;
+  factsPromptShown?: boolean;
 }
 export const state: AppState = {
   router: null,

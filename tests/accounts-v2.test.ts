@@ -153,7 +153,7 @@ test("new sign-ups are born v2", async () => {
   db.prepare("INSERT INTO sessions (token_hash, user_id, csrf_token, created_at, expires_at) VALUES (?, NULL, ?, ?, ?)")
     .run(sha256(token), csrf, now(), now() + 3600);
   const res = await call(env, "/api/auth/register", {
-    method: "POST", body: { username: "newbie", password: "correct-horse-battery", consent: { agree: true } },
+    method: "POST", body: { username: "newbie", password: "correct-horse-battery", consent: { agree: true, country: "CA" }, age: { birthYear: 1990, birthMonth: 1 } },
     session: { cookie: "__Host-wempo_session=" + token, csrf },
   });
   assert.equal(res.status, 201, await res.clone().text());

@@ -39,7 +39,8 @@ function fetchWithCountry(env: TestEnv, path: string, options: RequestOptions, c
 }
 function register(env: TestEnv, consent?: unknown, country?: string) {
   counter += 1;
-  const body: { username: string; password: string; consent?: unknown } = { username: `consent${counter}`, password: "correct-horse-battery" };
+  // region: a U.S. state for the member facts check (0131); ignored elsewhere.
+  const body: { username: string; password: string; consent?: unknown; age: unknown; region: string } = { username: `consent${counter}`, password: "correct-horse-battery", age: { birthYear: 1990, birthMonth: 1 }, region: "FL" };
   if (consent !== undefined) body.consent = consent;
   return fetchWithCountry(env, "/api/auth/register", {
     method: "POST", session: forgeSession(env.__sqlite, null),

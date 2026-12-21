@@ -44,6 +44,7 @@ const DEVICE_PREF_FILES = new Map([
   ["tab-unread.js", "unread count in the tab title on/off"],
   ["routes/feed.js", "square/round corners preference"],
   ["dm-effects.js", "DM effects on/off"],
+  ["auto-translate-pref.js", "AI auto-translate on/off (guests use it too; a member's copy also lives on the account, 2026-12-20)"],
   ["i18n.js", "interface language"],
   ["banner.js", "which site banner this browser dismissed (same for every account, like Discourse's guest dismissal)"],
   ["welcome-banner.js", "which welcome banner text this browser dismissed (guests dismiss it too; no account data; Discourse-parity D11)"],
@@ -51,6 +52,7 @@ const DEVICE_PREF_FILES = new Map([
   ["global-keys.js", "single-key shortcuts on/off (Batch J)"],
   ["sso.js", "a 10-minute 'this tab started Accounts sign-in' mark (sessionStorage, set before anyone is signed in; login-CSRF guard, no account data)"],
   ["api.js", "Anubis reload-guard timestamp in sessionStorage (tab-scoped, no account data; v5.84)"],
+  ["age-check.js", "a one-day sign-up hold after an age refusal: only the time it ends, set before anyone has an account (COPPA age screen, 2026-12-20)"],
   ["fun/saturday-fools.js", "the local date the Saturday Fools banner was closed (hides the note only; no account data; v5.86)"],
 ]);
 

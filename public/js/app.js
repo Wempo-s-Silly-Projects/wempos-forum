@@ -56,6 +56,7 @@ import {
                                                       
                                            
                                                          
+import { showFactsPrompt } from "./member-facts.js";
 
 // v4.0 plan 4 Task 2: the boot state lives in state.js (route modules read
 // and write the same bag). renderRoute is hoisted, so it can be published
@@ -75,6 +76,7 @@ import { ACTIONS as accountSecurityActions } from "./account-security.js";
 import { showAccountsV2Banner, submitAccountsV2Upgrade } from "./accounts-v2.js";
 // Batch F: passkeys (settings section + the guest door button).
 import { ACTIONS as passkeyActions, FORM_HANDLERS as passkeyFormHandlers } from "./passkeys.js";
+import { FORM_HANDLERS as recoveryEmailFormHandlers } from "./recovery-email.js";
 // v4.0 profile wall: its module owns the render + the post/pin registrations.
 import {
   ACTIONS as wallActions,
@@ -122,6 +124,7 @@ const routeProgress = createRouteProgress();
 // Batch M: opt-in fun extras (all off by default; public/js/fun/). v5.84:
 // fun-gate.js imports fun/ only once a switch is on.
 import { enhanceFunView, noteUnreadCount, startFunExtras } from "./fun-gate.js";
+import { syncAutoTranslateFromSession } from "./auto-translate-pref.js";
 
 // One /api/version answer per minute, shared by the route guard, the
 // version tag and the stale-build timer (each ask is a Worker request).
@@ -138,6 +141,8 @@ const versionProbe = createVersionProbe({ api })                                
                           
                                                 
                               
+                                                                                   
+                                   
                                     
  
                    
@@ -160,6 +165,7 @@ const versionProbe = createVersionProbe({ api })                                
                                                       
                                                 
                                                 
+                                                     
                                                 
                                                 
                                                  
@@ -222,6 +228,8 @@ async function prepareRouteContext(version         )                            
     if (version !== state.renderVersion) return null;
   }
   state.currentUser = session.user;
+  // Auto-translate off switch: a member's account choice wins on this device.
+  syncAutoTranslateFromSession(session.user);
   markSessionKnown();
   state.unreadNotifications = session.user ? normaliseTabCount(session.unreadNotifications) : 0;
   noteUnreadCount(state.unreadNotifications);
@@ -235,6 +243,11 @@ async function prepareRouteContext(version         )                            
   if (session.user?.accountsV2 && !state.accountsV2BannerShown) {
     state.accountsV2BannerShown = true;
     showAccountsV2Banner(document, session.user.accountsV2);
+  }
+  // Member facts (0131): the quick check bar for anything still missing.
+  if (session.user?.facts && !state.factsPromptShown) {
+    state.factsPromptShown = true;
+    showFactsPrompt(document, session.user.facts);
   }
   return {
     session,
@@ -427,7 +440,7 @@ async function renderRoute(route          )                {
   // the render function its ROUTE_OWNERS entry names is called.
   const {
     renderSetupRoute, renderSignInRoute, renderHomeRoute, renderSettingsRoute, renderMineRoute, renderLeaderboardRoute,
-    renderRulesRoute, renderLegalRoute, renderAboutRoute, renderUsersRoute, renderFilterRoute, renderTopRoute, renderPublishedPageRoute, renderMcpSetupRoute, renderTagsRoute, renderTagRoute, renderCategoryRoute, renderPostRoute,
+    renderRulesRoute, renderLegalRoute, renderTakeItDownRoute, renderAboutRoute, renderUsersRoute, renderFilterRoute, renderTopRoute, renderPublishedPageRoute, renderMcpSetupRoute, renderTagsRoute, renderTagRoute, renderCategoryRoute, renderPostRoute,
     renderProfileRoute, renderAdminRoute, renderNotificationsRoute, renderBookmarksRoute,
     renderFullSearchRoute,
   } = (view ?? {})              ;
@@ -442,6 +455,8 @@ async function renderRoute(route          )                {
     rules: () => renderRulesRoute(context, version),
     terms: () => renderLegalRoute("terms", version),
     privacy: () => renderLegalRoute("privacy", version),
+    copyright: () => renderLegalRoute("copyright", version),
+    "take-it-down": () => renderTakeItDownRoute(version),
     about: () => renderAboutRoute(context, version),
     users: () => renderUsersRoute(route, context, version),
     filter: () => renderFilterRoute(route, context, version),
@@ -488,6 +503,7 @@ async function submitForm(form                 ) {
   const handlers                          = {
     ...wallFormHandlers,
     ...passkeyFormHandlers,
+    ...recoveryEmailFormHandlers,
     "accounts-v2-upgrade": (_form                 , formText                          ) => submitAccountsV2Upgrade(formText, {
       rerender: () => state.renderRoute?.(state.activeRoute),
       setMessage,

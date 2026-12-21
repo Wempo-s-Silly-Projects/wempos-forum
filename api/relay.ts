@@ -39,7 +39,7 @@
 import { forumDb } from "./core/forum-db.ts";
 import { equalConstantTime } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
-import { hashPassword, isValidPassword, verifyPassword } from "./core/passwords.ts";
+import { hashPassword, isValidPassword, upgradeStalePasswordHash, verifyPassword } from "./core/passwords.ts";
 import { assertPasswordPolicy } from "./core/password-policy.ts";
 import { isValidUsername, publicUser, userByUsernameKey } from "./core/shapers.ts";
 import { revealTotpSecret } from "./core/totp-secret-box.ts";
@@ -89,11 +89,14 @@ export async function handleRelayRoutes(
       user ? user.password_salt : DUMMY_SALT,
       user ? user.password_hash : DUMMY_HASH,
       env.PASSWORD_PEPPER,
+      user ? user.password_version : 1,
     );
 
     if (!user || !valid) {
       return json({ valid: false });
     }
+    // A Wempo Accounts sign-in is a sign-in too: upgrade an older hash (0130).
+    await upgradeStalePasswordHash(forumDb(env), user, password, env.PASSWORD_PEPPER);
 
     return json({ valid: true, user: publicUser(user) });
   }
@@ -119,8 +122,8 @@ export async function handleRelayRoutes(
     // stolen before the reset must not outlive it.
     const [result] = await forumDb(env).batch([
       forumDb(env).prepare(
-        "UPDATE users SET password_salt = ?, password_hash = ? WHERE username_key = ?",
-      ).bind(hashed.salt, hashed.hash, usernameKey),
+        "UPDATE users SET password_salt = ?, password_hash = ?, password_version = ? WHERE username_key = ?",
+      ).bind(hashed.salt, hashed.hash, hashed.version, usernameKey),
       forumDb(env).prepare(
         "DELETE FROM sessions WHERE user_id = (SELECT id FROM users WHERE username_key = ?)",
       ).bind(usernameKey),

@@ -26,6 +26,7 @@ import { api } from "../api.js";
 import { reportDialog, reportForm, setMessage } from "../dom.js";
 import { t } from "../i18n.js";
 import { illegalPayload, prepareIllegalReport, syncIllegalFields } from "../dsa-reports.js";
+import { takeItDownHref } from "../safety-notices.js";
 
                                           
                                                   
@@ -54,6 +55,12 @@ function openReportDialog(target                                  )       {
     targetType === "profile" ? t("reports.titleProfile") : t("reports.titlePost");
   // Illegal-content reports (F9, opt-in): posts only.
   prepareIllegalReport(document, targetType);
+  // TAKE IT DOWN: the intimate-image request form, with this post named.
+  const takeItDown = document.querySelector                   ("#report-take-it-down");
+  if (takeItDown) {
+    takeItDown.setAttribute("href", takeItDownHref(targetType === "post" ? targetId : null));
+    takeItDown.onclick = () => present(reportDialog, "reportDialog").close();
+  }
   present(reportDialog, "reportDialog").showModal();
   present(form.querySelector("textarea"), "textarea").focus();
 }

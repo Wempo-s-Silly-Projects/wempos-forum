@@ -51,11 +51,11 @@ async function setup(settings = {}) {
 const PASSWORD = "correct horse battery";
 const register = (env: TestEnv, username: string) => call(env, "/api/auth/register", {
   method: "POST", session: forgeSession(env.__sqlite, null),
-  headers: { "CF-Connecting-IP": "198.51.100.4" }, body: { username, password: PASSWORD, consent: { agree: true } },
+  headers: { "CF-Connecting-IP": "198.51.100.4" }, body: { username, password: PASSWORD, consent: { agree: true, country: "CA" }, age: { birthYear: 1990, birthMonth: 1 } },
 });
 const login = (env: TestEnv, username: string) => call(env, "/api/auth/login", {
   method: "POST", session: forgeSession(env.__sqlite, null),
-  headers: { "CF-Connecting-IP": "198.51.100.4" }, body: { username, password: PASSWORD, consent: { agree: true } },
+  headers: { "CF-Connecting-IP": "198.51.100.4" }, body: { username, password: PASSWORD, consent: { agree: true, country: "CA" }, age: { birthYear: 1990, birthMonth: 1 } },
 });
 
 test("defaults allow 3 to 24 characters and reserve nothing", async () => {
@@ -121,4 +121,13 @@ test("the matcher stays linear on hostile patterns", () => {
   assert.equal(isReserved("a".repeat(23) + "b", hostile), false);
   assert.ok(Date.now() - started < 200);
   assert.equal(isReserved("x_y", "x*y"), true);
+});
+
+test("the AI agents' names and lookalikes are always refused at sign-up (2026-12-20)", async () => {
+  const { env } = await setup();
+  for (const name of ["WempoGPT", "Wemp0_GPT", "wemposc1aude"]) {
+    const res = await register(env, name);
+    assert.equal(res.status, 400, name);
+  }
+  assert.equal((await register(env, "wempo_fan")).status, 201);
 });

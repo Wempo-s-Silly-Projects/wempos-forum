@@ -44,7 +44,7 @@ import {
 import { createUserBan, handleBanListRoute, handleBanMutationRoute } from "./bans.ts";
 // v4.0 plan 3, Task 5: promote/demote + member search moved to
 // api/members-admin.ts ("who manages roles" — the spec's third seam).
-import { handleMemberSearchRoute, handleRoleChangeRoute } from "./members-admin.ts";
+import { handleEraseAccountRoute, handleMemberSearchRoute, handleRoleChangeRoute } from "./members-admin.ts";
 import { handleModToolRoutes } from "./mod-tools.ts";
 
 async function handleModerationRoutes(
@@ -58,6 +58,7 @@ async function handleModerationRoutes(
     handleBanMutationRoute,
     handleMemberSearchRoute,
     handleRoleChangeRoute,
+    handleEraseAccountRoute,
     handleAvatarQueueRoute,
     handleAvatarModerationRoute,
     handleHiddenPostsRoute,

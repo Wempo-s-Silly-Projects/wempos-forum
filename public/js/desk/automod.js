@@ -23,6 +23,7 @@
 // delegation in ../routes/admin.js ("post-restore", "resolve-dm-report").
 import { addText } from "../forms.js";
 import { currentLocale, t } from "../i18n.js";
+import { aiAgentForReason, createAiBadge } from "../bots.js";
 
 /** One AutoMod log row from the desk payload. */
                         
@@ -62,7 +63,9 @@ function createAutoModLog(actions                         , document          ) 
   for (const entry of actions) {
     const card = document.createElement("div");
     card.className = "report-queue-item automod-entry";
-    addText(document, card, "p", automodHead(entry), "report-queue-head");
+    const head = addText(document, card, "p", automodHead(entry), "report-queue-head");
+    // Flags filed by an AI agent (WempoGPT, WemposClaude) wear the "AI" chip.
+    if (aiAgentForReason(entry.reason)) head.append(" ", createAiBadge(document));
     addText(document, card, "p", entry.reason, "report-queue-reason");
     addText(document, card, "p", new Date(entry.createdAt).toLocaleString(currentLocale()), "hidden-post-when");
     if (entry.action === "hide" && entry.stillHidden) {

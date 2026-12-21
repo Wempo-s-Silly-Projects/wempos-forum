@@ -157,6 +157,9 @@ export async function readComposedBody(request: Request, env: Env, options: Comp
       // their own chunks. Hashing the clean bytes means the same image with
       // junk appended dedups to the same canonical hash.
       const hash = await sha256Hex(clean);
+      // TAKE IT DOWN (migration 0129): bytes removed under a request can't
+      // be posted again, by anyone.
+      if (await isNciiBlockedHash(forumDb(env), hash)) throw new HttpError(400, "this image can't be posted here.");
       const canonical = await lookupCanonicalByHash(forumDb(env), hash);
       // options.autoApprove: the author is an admin or the owner, so the
       // upload skips the review queue (insertAttachments still refuses
@@ -232,6 +235,12 @@ async function gifReferenceEntries(db: ForumDb, gifIds: readonly string[], repla
 export async function sha256Hex(bytes: BufferSource): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", bytes);
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+// Hashes removed under a TAKE IT DOWN request (api/take-it-down.ts).
+export async function isNciiBlockedHash(db: ForumDb, hash: unknown): Promise<boolean> {
+  if (typeof hash !== "string" || !hash) return false;
+  return Boolean(await db.prepare("SELECT 1 FROM ncii_hashes WHERE hash = ? LIMIT 1").bind(hash).first());
 }
 
 // Content-addressed lookup (v2.5): finds existing approved content by hash.
@@ -496,9 +505,12 @@ async function handleAttachmentAdminRoutes(request: Request, env: Env, path: str
     // chunk relabel succeed or fail together. The changes guard reads back the
     // batch's first result, 404-ing a non-pending or unknown id.
     const pending = await db.prepare(
-      "SELECT id FROM attachments WHERE id = ? AND status = 'pending'",
+      "SELECT id, hash FROM attachments WHERE id = ? AND status = 'pending'",
     ).bind(attachmentId).first();
     if (!pending) throw new HttpError(404, "couldn't find that attachment.");
+    // Approving would lift the hash's revocation; removed-under-TAKE-IT-DOWN
+    // bytes must stay down, so reject is the only way out for these.
+    if (await isNciiBlockedHash(db, pending.hash)) throw new HttpError(409, "this image can't be posted here.");
     const results = await db.batch([
       db.prepare(
         "UPDATE attachments SET status = 'approved', version = ? WHERE id = ? AND status = 'pending'",

@@ -22,6 +22,7 @@
 // SHA-256 token hashes are stored), CSRF + same-origin enforcement, the
 // role gates, active-ban and banned-network checks, and the keyed IP hash.
 // Imports only the crypto/http/roles leaves and constants.ts.
+import { assertFactsReady } from "./member-facts.ts";
 import { forumDb, type ForumStatement } from "./forum-db.ts";
 import ipaddr from "ipaddr.js";
 import { SESSION_INSERT_IF_UNBANNED_SQL } from "../../constants.ts";
@@ -411,9 +412,11 @@ export async function assertNotSilenced(env: Pick<Env, "FORUM_DB">, userId: numb
   throw new HttpError(403, `you're silenced until ${until}. you can still read and react, but you can't post right now.`);
 }
 
-// The publishing gate: not banned, no unread warning, not silenced (F2).
+// The publishing gate: not banned, no unread warning, not silenced (F2),
+// and the member facts quick check done / no age hold (0131).
 export async function assertCanPublish(env: Pick<Env, "FORUM_DB">, userId: number | string): Promise<void> {
   await assertNotBanned(env, userId);
   await assertNoUnackedWarning(env, userId);
   await assertNotSilenced(env, userId);
+  await assertFactsReady(env, userId);
 }

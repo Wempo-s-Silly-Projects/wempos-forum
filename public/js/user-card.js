@@ -31,6 +31,7 @@ import { currentLocale, t, tn } from "./i18n.js";
 import { formatJoinedDate } from "./profile-extras.js";
 import { avatarSource, crownOwnerAvatar } from "./profile-identity.js";
 import { siteModuleOn, siteModuleOptedIn } from "./site-modules.js";
+import { createAiBadge, isBotUsername } from "./bots.js";
 
 export const USER_CARD_MODULE = "user-card";
 export const CARD_TTL_MS = 60 * 1000;
@@ -101,7 +102,7 @@ export function cardCache({ request = api, now = () => Date.now() }             
   };
 }
 
-const ROLE_LABELS                                   = { owner: "render.roleOwner", admin: "render.roleAdmin", bot: "render.roleBot" };
+const ROLE_LABELS                                   = { owner: "render.roleOwner", admin: "render.roleAdmin" };
 
 function text                                       (
   doc          ,
@@ -137,6 +138,8 @@ export function renderUserCard(
   if (!card.minimal && roleLabel) {
     names.append(text(doc, "span", "role-badge role-badge-" + card.role, t(roleLabel)));
   }
+  // The forum's AI agents (bots.ts) wear the "AI" chip here too.
+  if (!card.minimal && isBotUsername(card.username)) names.append(createAiBadge(doc));
   head.append(names);
   if (onClose) {
     const close = text(doc, "button", "button button-quiet user-card-close", "×");

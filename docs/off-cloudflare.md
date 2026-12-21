@@ -46,7 +46,7 @@ every external service the forum leans on today, and what replaces it.
 | Cloudflare DNS and proxy | wempos-forum.com DNS, TLS, DDoS | any DNS host (a FLOSS-friendly registrar), Caddy for TLS | at cutover (6.x) |
 | jsDelivr | pinned, SRI-checked browser libraries | already swappable: `public/js/vendor-cdn.js`; can be vendored back onto our own origin | any time |
 | Tenor (GIF search, `TENOR_API_KEY`) | GIF picker | this is Google's service, so a proprietary tie. swap for a self-hosted or FLOSS GIF source, or drop it | before 2028 |
-| email | **none**: the forum sends no email today | n/a. if we add it, SMTP only (self-hosted or any provider) | n/a |
+| email (Resend, `RESEND_API_KEY`) | optional recovery email: confirm links, password reset links, security notices | one small adapter, `api/core/mailer.ts`, plain text over one HTTPS call; swap for SMTP (self-hosted or any provider) | before 2028 |
 | GitHub (source, CI) | hosting this repo | already AGPL and mirrored by `git clone`. a Forgejo mirror is a nice-to-have | optional |
 
 nothing in the app code may call a Cloudflare API directly from business
@@ -475,7 +475,7 @@ last item):
 - accounts and sessions are handled safely, and Wempo Accounts works with no Cloudflare
 - every table migrated and verified (counts and checksums)
 - uploads live on storage we control
-- email and notifications work with no proprietary service (there is no email today)
+- email and notifications work with no proprietary service (recovery email goes through the swappable `api/core/mailer.ts`)
 - AI features run against a replaceable backend and stay report-only
 - backups and restores work with no Cloudflare, and have been rehearsed
 - a fresh install from this repo's instructions works on a clean machine

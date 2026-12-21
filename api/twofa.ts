@@ -146,10 +146,10 @@ async function handleTotpRoutes(request: Request, env: Env, url: URL, path: stri
       throw new HttpError(400, "enter your current password to start two-factor setup.");
     }
     const row = await db.prepare(
-      "SELECT totp_enabled, totp_secret, password_salt, password_hash FROM users WHERE id = ? LIMIT 1",
+      "SELECT totp_enabled, totp_secret, password_salt, password_hash, password_version FROM users WHERE id = ? LIMIT 1",
     ).bind(session.user.id).first();
     if (!row) throw new HttpError(404, "your account could not be found.");
-    if (!(await verifyPassword(currentPassword, row.password_salt, row.password_hash, env.PASSWORD_PEPPER))) {
+    if (!(await verifyPassword(currentPassword, row.password_salt, row.password_hash, env.PASSWORD_PEPPER, row.password_version))) {
       throw new HttpError(401, "your current password isn't right.");
     }
     if (Number(row.totp_enabled) === 1 && row.totp_secret) {
@@ -258,11 +258,11 @@ async function handleTotpRoutes(request: Request, env: Env, url: URL, path: stri
       throw new HttpError(400, "enter your current password to generate new backup codes.");
     }
     const row = await db.prepare(
-      "SELECT u.totp_enabled, u.totp_secret, u.password_salt, u.password_hash, a.algorithm FROM users u " +
+      "SELECT u.totp_enabled, u.totp_secret, u.password_salt, u.password_hash, u.password_version, a.algorithm FROM users u " +
         "LEFT JOIN totp_algorithms a ON a.user_id = u.id WHERE u.id = ? LIMIT 1",
     ).bind(session.user.id).first();
     if (!row) throw new HttpError(404, "your account could not be found.");
-    if (!(await verifyPassword(currentPassword, row.password_salt, row.password_hash, env.PASSWORD_PEPPER))) {
+    if (!(await verifyPassword(currentPassword, row.password_salt, row.password_hash, env.PASSWORD_PEPPER, row.password_version))) {
       throw new HttpError(401, "your current password isn't right.");
     }
     if (Number(row.totp_enabled) === 1 && row.totp_secret) {

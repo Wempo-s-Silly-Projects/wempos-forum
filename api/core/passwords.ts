@@ -24,6 +24,7 @@
 // never persisted; the pepper never leaves this derivation path.
 import { PBKDF2_ITERATIONS } from "../../constants.ts";
 import { equalConstantTime, fromHex, hex } from "./crypto.ts";
+import type { ForumDb } from "./forum-db.ts";
 import { HttpError } from "./http.ts";
 
 const encoder = new TextEncoder();
@@ -96,16 +97,74 @@ async function derivePassword(password: string, saltHex: string, pepper: unknown
   return hex(new Uint8Array(bits));
 }
 
-export async function hashPassword(password: string, pepper: unknown): Promise<{ salt: string; hash: string }> {
+// Password-hash versions (2026-12-20, migration 0130). users.password_version
+// says which derivation made a row's hash, so the algorithm can change later
+// without a flag day: new hashes carry PASSWORD_HASH_VERSION, a sign-in with
+// an older version re-hashes the (just verified) password at the current one.
+// Rows from before 0130, and Wempo Accounts' placeholder rows, read as 1.
+//   1 = HMAC-SHA-256 pepper, then PBKDF2-SHA-256 at PBKDF2_ITERATIONS
+// To add a version: add its deriver below, then bump PASSWORD_HASH_VERSION.
+type PasswordDeriver = (password: string, saltHex: string, pepper: unknown) => Promise<string>;
+const PASSWORD_DERIVERS: Readonly<Record<number, PasswordDeriver>> = { 1: derivePassword };
+export const PASSWORD_HASH_VERSION = 1;
+
+// NULL, missing or junk version values fold to 1, the only scheme that ever
+// existed before the column did.
+export function normalizePasswordVersion(version: unknown): number {
+  const value = Number(version ?? 1);
+  return Number.isInteger(value) && value >= 1 ? value : 1;
+}
+
+export function passwordNeedsRehash(version: unknown): boolean {
+  return normalizePasswordVersion(version) !== PASSWORD_HASH_VERSION;
+}
+
+export async function hashPassword(
+  password: string, pepper: unknown,
+): Promise<{ salt: string; hash: string; version: number }> {
   const saltHex = hex(crypto.getRandomValues(new Uint8Array(16)));
-  return { salt: saltHex, hash: await derivePassword(password, saltHex, pepper) };
+  const derive = PASSWORD_DERIVERS[PASSWORD_HASH_VERSION] as PasswordDeriver;
+  return { salt: saltHex, hash: await derive(password, saltHex, pepper), version: PASSWORD_HASH_VERSION };
 }
 
 export async function verifyPassword(
-  password: string, salt: unknown, expectedHash: unknown, pepper: unknown,
+  password: string, salt: unknown, expectedHash: unknown, pepper: unknown, version: unknown = 1,
 ): Promise<boolean> {
   // Malformed stored values (and non-hex junk) answer invalid instead of
   // throwing — the login route's 401 copy is the correct UX for a bad row.
   if (!isValidSaltHex(salt) || !isValidHashHex(expectedHash)) return false;
-  return equalConstantTime(await derivePassword(password, salt, pepper), expectedHash);
+  // A version this build doesn't know (a row written by a newer deploy that
+  // was rolled back) fails closed instead of guessing a scheme.
+  const derive = PASSWORD_DERIVERS[normalizePasswordVersion(version)];
+  if (!derive) return false;
+  return equalConstantTime(await derive(password, salt, pepper), expectedHash);
+}
+
+// Re-hashes a verified password at PASSWORD_HASH_VERSION. The UPDATE is
+// guarded on the row's old salt and hash, so a password change racing this
+// write always wins. Returns whether the row was rewritten.
+export async function rehashPasswordRow(
+  db: ForumDb, row: Readonly<Record<string, unknown>>, password: string, pepper: unknown,
+): Promise<boolean> {
+  const next = await hashPassword(password, pepper);
+  const result = await db.prepare(
+    "UPDATE users SET password_salt = ?, password_hash = ?, password_version = ? " +
+      "WHERE id = ? AND password_salt = ? AND password_hash = ?",
+  ).bind(next.salt, next.hash, next.version, Number(row.id), row.password_salt, row.password_hash).run();
+  return Number(result?.meta?.changes) === 1;
+}
+
+// Call ONLY after verifyPassword said yes for this exact row. Upgrades the
+// hash when the row's version is older than PASSWORD_HASH_VERSION. Never
+// throws: a failed upgrade must not block the sign-in; the next one retries.
+export async function upgradeStalePasswordHash(
+  db: ForumDb, row: Readonly<Record<string, unknown>>, password: string, pepper: unknown,
+): Promise<boolean> {
+  if (!passwordNeedsRehash(row.password_version)) return false;
+  try {
+    return await rehashPasswordRow(db, row, password, pepper);
+  } catch (error) {
+    console.error("password hash upgrade failed", error instanceof Error ? error.message : String(error));
+    return false;
+  }
 }

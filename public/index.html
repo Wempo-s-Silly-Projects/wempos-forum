@@ -287,6 +287,7 @@
     <link rel="modulepreload" href="/js/api-keys.js">
     <link rel="modulepreload" href="/js/api.js">
     <link rel="modulepreload" href="/js/appearance-reset.js">
+    <link rel="modulepreload" href="/js/auto-translate-pref.js">
     <link rel="modulepreload" href="/js/avatar-crop.js">
     <link rel="modulepreload" href="/js/badge-progress.js">
     <link rel="modulepreload" href="/js/banned.js">
@@ -296,6 +297,7 @@
     <link rel="modulepreload" href="/js/boards.js">
     <link rel="modulepreload" href="/js/bookmark-folders.js">
     <link rel="modulepreload" href="/js/bookmark-reminders.js">
+    <link rel="modulepreload" href="/js/bots.js">
     <link rel="modulepreload" href="/js/build-guard.js">
     <link rel="modulepreload" href="/js/cakeday.js">
     <link rel="modulepreload" href="/js/catch-up.js">
@@ -322,6 +324,7 @@
     <link rel="modulepreload" href="/js/latest-reply.js">
     <link rel="modulepreload" href="/js/lightbox.js">
     <link rel="modulepreload" href="/js/markdown.js">
+    <link rel="modulepreload" href="/js/member-facts.js">
     <link rel="modulepreload" href="/js/mod-notices.js">
     <link rel="modulepreload" href="/js/move-board.js">
     <link rel="modulepreload" href="/js/newcomer.js">
@@ -345,6 +348,7 @@
     <link rel="modulepreload" href="/js/reading-comfort.js">
     <link rel="modulepreload" href="/js/reading-progress.js">
     <link rel="modulepreload" href="/js/recent-searches.js">
+    <link rel="modulepreload" href="/js/recovery-email.js">
     <link rel="modulepreload" href="/js/render.js">
     <link rel="modulepreload" href="/js/reply-anchor.js">
     <link rel="modulepreload" href="/js/reply-filter.js">
@@ -401,11 +405,11 @@
     <link rel="modulepreload" href="/js/welcome-banner.js">
     <link rel="modulepreload" href="/js/who-online-groups.js">
     <link rel="modulepreload" href="/js/wiki-posts.js">
+    <link rel="modulepreload" href="/js/age-check.js">
     <link rel="modulepreload" href="/js/attachments.js">
     <link rel="modulepreload" href="/js/autogrow.js">
     <link rel="modulepreload" href="/js/board-hint.js">
     <link rel="modulepreload" href="/js/board-templates.js">
-    <link rel="modulepreload" href="/js/bots.js">
     <link rel="modulepreload" href="/js/canned-replies.js">
     <link rel="modulepreload" href="/js/caps-guard.js">
     <link rel="modulepreload" href="/js/chat-mutes.js">
@@ -456,6 +460,7 @@
     <link rel="modulepreload" href="/js/request-retry.js">
     <link rel="modulepreload" href="/js/rich-blocks.js">
     <link rel="modulepreload" href="/js/rich-paste.js">
+    <link rel="modulepreload" href="/js/safety-notices.js">
     <link rel="modulepreload" href="/js/server-drafts.js">
     <link rel="modulepreload" href="/js/signup-consent.js">
     <link rel="modulepreload" href="/js/still-gif.js">
@@ -525,6 +530,9 @@
       <form data-form="report">
         <h2 id="report-title" data-i18n="shell.reportTitle">report this post</h2>
         <p data-i18n="shell.reportIntro">tell the admins what needs a look.</p>
+        <!-- TAKE IT DOWN (47 USC 223a): js/routes/reports.js points this at
+             /take-it-down?post=<id>. -->
+        <p class="muted report-take-it-down"><a id="report-take-it-down" href="/take-it-down" data-i18n="shell.reportTakeItDown">is it an intimate picture or video of someone, shared without their consent? ask for removal here</a></p>
         <!-- Illegal-content reports (Discourse-parity F9, opt-in module
              dsa-reporting): js/dsa-reports.js shows this for posts only. -->
         <fieldset id="report-illegal" class="report-illegal" hidden>

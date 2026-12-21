@@ -26,6 +26,7 @@ import { requireAdmin, requireStaff } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, readJson } from "./core/http.ts";
 import { publicRole, ROLE_ADMIN_DB, ROLE_MEMBER_DB } from "./core/roles.ts";
+import { accountDeletionStatements } from "./profiles.ts";
 
 // Promotion is strictly an admin operation. Role transitions carry a
 // role guard in the UPDATE itself (changes-checked), and admins are
@@ -79,6 +80,52 @@ async function handleRoleChangeRoute(request: Request, env: Env, url: URL, path:
   }
   return json({ ok: true, role: publicRole(nextRole) });
 }
+// Full erase (2026-12-20, COPPA): owner-only. For a parent's deletion request,
+// or an account found to belong to someone under the minimum age. It removes
+// everything a self-delete removes (same atomic batch) and ALSO the private
+// deleted-posts archive rows the member wrote, which a normal delete keeps.
+// Other members' replies that the cascade takes are still archived as usual.
+// The route name stays neutral and nothing records why: an erase must not
+// leave a note saying the person was a child.
+const ERASE_CONFIRM_400 = "type the member's username exactly to erase the account.";
+
+async function handleEraseAccountRoute(request: Request, env: Env, url: URL, path: string, method: string) {
+  const match = path.match(/^\/api\/admin\/users\/([0-9]+)\/erase$/);
+  if (!match || method !== "POST") return null;
+  const session = await requireAdmin(request, env);
+  const targetId = Number(match[1]);
+  if (!Number.isSafeInteger(targetId) || targetId < 1) {
+    throw new HttpError(404, "couldn't find that member.");
+  }
+  const body = await readJson(request);
+  const db = forumDb(env);
+  const target = await db.prepare(
+    "SELECT id, username, role FROM users WHERE id = ? LIMIT 1",
+  ).bind(targetId).first();
+  if (!target) throw new HttpError(404, "couldn't find that member.");
+  if (publicRole(String(target.role ?? "")) === "owner" || Number(target.id) === Number(session.user.id)) {
+    throw new HttpError(403, ROLE_CHANGE_ADMIN_403);
+  }
+  if (typeof body.confirm !== "string" || body.confirm.trim() !== String(target.username)) {
+    throw new HttpError(400, ERASE_CONFIRM_400);
+  }
+  const statements = [
+    ...accountDeletionStatements(db, targetId, {
+      archiveReason: "account-delete", deletedAt: nowSeconds(),
+      deletedByUserId: Number(session.user.id), deletedByName: session.user.username,
+    }),
+    // After the archive copy above, so the member's own rows (old and new)
+    // all go; other members' cascaded replies stay archived.
+    db.prepare("DELETE FROM post_archive WHERE author_id = ?").bind(targetId),
+  ];
+  const results = await db.batch(statements);
+  // The users DELETE is second to last; it must change exactly one row.
+  if (Number(results[results.length - 2]?.meta?.changes) !== 1) {
+    throw new HttpError(404, "couldn't find that member.");
+  }
+  return json({ erased: true });
+}
+
 // Member search (v3.1, Pone's ask — "make it easy to find players and unban
 // them"): staff-only username lookup with the active-ban state attached, so
 // an unban is one search + one button away.
@@ -111,8 +158,10 @@ async function handleMemberSearchRoute(request: Request, env: Env, url: URL, pat
 }
 
 export {
+  ERASE_CONFIRM_400,
   ROLE_CHANGE_ADMIN_403,
   ROLE_UNCHANGED_409,
+  handleEraseAccountRoute,
   handleMemberSearchRoute,
   handleRoleChangeRoute,
 };

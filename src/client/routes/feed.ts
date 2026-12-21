@@ -39,6 +39,7 @@ import { state } from "../state.ts";
 import { renderHomeAccess } from "./auth.ts";
 import { renderTotpSettings } from "./twofa.ts";
 import { renderAccountSecurity } from "../account-security.ts";
+import { renderRecoveryEmailSettings } from "../recovery-email.ts";
 import { createAccountsV2Panel } from "../accounts-v2.ts";
 import { renderPasskeySettings } from "../passkeys.ts";
 import { renderBlockedSettings } from "./blocks.ts";
@@ -71,6 +72,8 @@ import { createTabUnreadToggle } from "../tab-unread.ts";
 import { loadFunExtras } from "../fun-gate.ts";
 import { loadRouteModule } from "../route-modules.ts";
 import { createAppearanceReset } from "../appearance-reset.ts";
+import { createAutoTranslatePanel } from "../auto-translate-pref.ts";
+import { siteModuleOn } from "../site-modules.ts";
 import { createDataExportPanel, downloadMyData } from "../data-export.ts";
 import { renderHideProfileSettings } from "../hide-profile.ts";
 import { renderAboutMeSettings } from "../user-fields.ts";
@@ -267,6 +270,8 @@ function renderAccountSettings(
   // Wave 5.7 F3: one button that puts every display choice back, last.
   appearance.append(createAppearanceReset(document, storage, appearance));
   account.append(appearance);
+  // Auto-translate off switch (2026-12-20): only while AI translation exists.
+  if (siteModuleOn("translate")) account.append(createAutoTranslatePanel(document, { storage }));
   // Fun extras (Batch M): opt-in effects, all off by default, this device only.
   // v5.84: fun/ is imported by the settings route (fun-gate.js), not at boot.
   if (createFunExtrasPanel) account.append(createFunExtrasPanel(document, storage, { win: window }));
@@ -302,6 +307,9 @@ function renderAccountSettings(
     }),
   ], t("feed.updatePassword")));
   account.append(passwordPanel);
+  // Recovery email (2026-12-20, public/js/recovery-email.js): optional,
+  // for password resets and security notices only.
+  renderRecoveryEmailSettings(account);
   // Delete account control (v2.4.1 feature): lives in the signed-in account
   // settings area only (this renderer never runs for guests), confirming
   // through the shared confirm dialog whose copy spells out the blast radius —

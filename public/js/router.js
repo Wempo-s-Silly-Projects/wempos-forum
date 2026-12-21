@@ -59,7 +59,7 @@ export const searchFilters = (params                 )                          
 export const ROUTE_NAMES = Object.freeze([
   "setup", "home", "admin", "notifications", "bookmarks", "category", "mine", "leaderboard",
   "rules", "join", "tags", "tag", "signin", "post", "profile", "search", "settings", "full-search",
-  "about", "mcp-setup", "users", "filter", "top", "published-page", "terms", "privacy", "not-found",
+  "about", "mcp-setup", "users", "filter", "top", "published-page", "terms", "privacy", "copyright", "take-it-down", "not-found",
 ]);
 
 // Page routes a module owns: route name → module id (docs/modules.md). While
@@ -132,9 +132,12 @@ export const routeForPath = (pathname        , search = "")           => {
   if (pathname === "/leaderboard") return { name: "leaderboard" };
   if (pathname === "/rules") return { name: "rules" };
   if (pathname === "/about") return { name: "about" };
-  // Built-in terms of service and privacy policy (api/legal.ts).
+  // Built-in terms of service, privacy policy and copyright page (api/legal.ts).
   if (pathname === "/terms") return { name: "terms" };
   if (pathname === "/privacy") return { name: "privacy" };
+  if (pathname === "/copyright") return { name: "copyright" };
+  // TAKE IT DOWN notice + request form (api/take-it-down.ts).
+  if (pathname === "/take-it-down") return { name: "take-it-down" };
   // The member directory (D4): /users?order=&period=&page=&name=.
   if (pathname === "/users") return directoryRoute(search);
   // The filter query language (A28, module list-filter): /filter?q=&page=.

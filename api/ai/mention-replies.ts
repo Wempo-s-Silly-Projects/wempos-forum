@@ -33,6 +33,7 @@ import { runAiProfile } from "./engine.ts";
 import { aiRestingUntil, isAiResting } from "./quota.ts";
 import { executionContextFor } from "../search-index.ts";
 import { isModuleOn } from "../core/modules.ts";
+import { AI_REGION_OFF_STATUS, aiRepliesOffFor } from "../core/ai-companion-regions.ts";
 import { blockPairExists } from "../core/blocks.ts";
 import { ACTIVE_BAN_SQL } from "../core/visibility.ts";
 import { nowSeconds } from "../core/crypto.ts";
@@ -303,6 +304,10 @@ export async function runAiMentionReplies(env: Env, request: Request, source: Me
   const kind = source?.kind;
   const id = Number(source?.id);
   if (!isKind(kind) || !Number.isSafeInteger(id) || id < 1) return [];
+  if (aiRepliesOffFor(request)) {
+    return AGENTS.filter((agent) => containsMention(source?.body, agent.username))
+      .map((agent) => ({ agent: agent.key, status: AI_REGION_OFF_STATUS }));
+  }
   const results = [];
   for (const agent of AGENTS) {
     if (!containsMention(source?.body, agent.username)) continue;
@@ -322,7 +327,7 @@ export async function runAiMentionReplies(env: Env, request: Request, source: Me
 
 export function scheduleAiMentionReplies(env: Env, request: Request, source: MentionSource): Promise<unknown> | null {
   try {
-    if (typeof env?.AI?.run !== "function" ||
+    if (typeof env?.AI?.run !== "function" || aiRepliesOffFor(request) ||
         !AGENTS.some((agent) => containsMention(source?.body, agent.username))) return null;
     const task = runAiMentionReplies(env, request, source);
     executionContextFor(request)?.waitUntil?.(task);

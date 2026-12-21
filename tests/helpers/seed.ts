@@ -36,15 +36,25 @@ const DAY = 86400;
 export const now = () => Math.floor(Date.now() / 1000);
 export const sha256 = (text: string): string => createHash("sha256").update(text).digest("hex");
 
-export interface SeedUserOptions { username: string; role?: string; password?: string | null }
-export async function seedUser(sqlite: DatabaseSync, { username, role = "member", password = null }: SeedUserOptions): Promise<number> {
+// facts: the member facts quick check (0131) is answered by default, so a
+// seeded member can post; pass facts: false for a member who hasn't answered.
+export interface SeedUserOptions { username: string; role?: string; password?: string | null; facts?: boolean }
+export async function seedUser(sqlite: DatabaseSync, { username, role = "member", password = null, facts = true }: SeedUserOptions): Promise<number> {
   const hashed = password
     ? await hashPassword(password, TEST_PEPPER)
     : { salt: "0".repeat(32), hash: "0".repeat(64) };
   const info = sqlite.prepare(
     "INSERT INTO users (username, username_key, password_salt, password_hash, role, created_at) VALUES (?, ?, ?, ?, ?, ?)",
   ).run(username, username.toLowerCase(), hashed.salt, hashed.hash, role, now());
-  return Number(info.lastInsertRowid);
+  const id = Number(info.lastInsertRowid);
+  if (facts) seedFacts(sqlite, id);
+  return id;
+}
+
+export function seedFacts(sqlite: DatabaseSync, userId: number, { country = "US", region = "FL", ageBracket = "18+" } = {}): void {
+  sqlite.prepare(
+    "INSERT OR REPLACE INTO member_facts (user_id, country, region, age_bracket, updated_at) VALUES (?, ?, ?, ?, ?)",
+  ).run(userId, country, region, ageBracket, now());
 }
 
 export interface SeedPostOptions {
@@ -87,6 +97,8 @@ export interface RequestOptions {
   headers?: HeadersInit;
   session?: ForgedSession | null;
   host?: string;
+  // Where waitUntil work goes; the default drops it.
+  context?: ExecutionContext;
 }
 export function makeRequest(path: string, { method = "GET", body, headers = {}, session, host = ORIGIN }: RequestOptions = {}): Request {
   const finalHeaders = new Headers(headers);
@@ -130,10 +142,10 @@ export const DB_ROUND_TRIP_BUDGET = 40;
 
 export async function call(env: TestEnv, path: string, options?: RequestOptions): Promise<Response> {
   const db = env.FORUM_DB as unknown;
-  if (!(db instanceof LibsqlForumDb)) return worker.fetch(makeRequest(path, options), env, TEST_CONTEXT);
+  if (!(db instanceof LibsqlForumDb)) return worker.fetch(makeRequest(path, options), env, options?.context ?? TEST_CONTEXT);
   // A view of its own, so concurrent calls in one test don't add up.
   const view = LibsqlForumDb.requestView(db);
-  const response = await worker.fetch(makeRequest(path, options), { ...env, FORUM_DB: view } as unknown as TestEnv, TEST_CONTEXT);
+  const response = await worker.fetch(makeRequest(path, options), { ...env, FORUM_DB: view } as unknown as TestEnv, options?.context ?? TEST_CONTEXT);
   const key = routeKey(options?.method ?? "GET", path);
   roundTripsByRoute.set(key, Math.max(roundTripsByRoute.get(key) ?? 0, view.roundTrips));
   if (view.roundTrips > DB_ROUND_TRIP_BUDGET) {

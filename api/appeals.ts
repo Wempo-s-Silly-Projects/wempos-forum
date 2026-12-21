@@ -225,6 +225,7 @@ async function handleBanAppealRoute(request: Request, env: Env, url: URL, path: 
     user ? user.password_salt : DUMMY_SALT,
     user ? user.password_hash : DUMMY_HASH,
     env.PASSWORD_PEPPER,
+    user ? user.password_version : 1,
   );
   const wrong = new HttpError(401, "that username or password isn't right.");
   if (!user || !valid) throw wrong;

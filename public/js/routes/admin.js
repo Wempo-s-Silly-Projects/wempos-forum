@@ -641,6 +641,17 @@ async function submitRoleChange(form                 , action        , text     
     : t("admin.msg.demoted"));
 }
 
+// Full erase (profile owner tool, 2026-12-20): the typed username goes to the
+// server, which checks it against the account before erasing anything.
+async function submitEraseAccount(form                 , text           )                {
+  await api("/api/admin/users/" + form.dataset.userId + "/erase", {
+    method: "POST",
+    body: { confirm: text("confirm").trim() },
+  });
+  state.router?.navigate("/", { replace: true });
+  setMessage(t("admin.msg.erased"));
+}
+
 async function submitAvatarModeration(form                 , action        )                {
   await api("/api/admin/avatars/" + form.dataset.userId + "/" + action, {
     method: "POST",
@@ -668,6 +679,7 @@ export const FORM_HANDLERS = {
   "admin-unban": (form, text) => submitUnbanForm(form, text),
   "admin-promote": (form, text) => submitRoleChange(form, "promote", text),
   "admin-demote": (form, text) => submitRoleChange(form, "demote", text),
+  "admin-erase": (form, text) => submitEraseAccount(form, text),
   "admin-avatar-approve": (form) => submitAvatarModeration(form, "approve"),
   "admin-avatar-reject": (form) => submitAvatarModeration(form, "reject"),
   "admin-attachment-approve": (form) => submitAttachmentModeration(form, "approve"),
