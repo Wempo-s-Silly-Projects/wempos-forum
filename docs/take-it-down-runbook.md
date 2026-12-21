@@ -141,6 +141,17 @@ records for 90 days, renewable once for another 90. Check it's genuine and
 legally valid before acting; then use a legal hold on the named post or
 account, and release it when the period ends.
 
+**Real legal process only.** We hand over member data (account details, IP
+addresses, private messages) only for valid legal process that names it, such
+as a subpoena, court order or warrant, and only what it names. An email, phone
+call or letter asking "informally" gets nothing but a pointer to legal
+process. Tell the member before handing anything over, unless a court order
+forbids it. Push back on an overbroad request, and on an administrative
+subpoena aimed at someone's speech. Emergencies with a real risk of death or
+serious injury are the one exception (18 U.S.C. § 2702(c)(4)): give only what
+the emergency needs and write down why. Preserving records, as above, isn't
+handing them over.
+
 ## 3. Legal holds: how they work
 
 `legal_holds` (owner-only) names a post or an account. SQLite `BEFORE DELETE`

@@ -80,6 +80,15 @@ no new tools: this uses what moderation already has.
    restore it between 10 and 14 business days after the counter-notice came
    in, unless they first tell you they've filed a court action. remove that
    strike once it's restored.
+   - **Copyright Claims Board (CCB) instead of a court:** a claim filed with
+     the CCB (ccb.gov, costs the sender about $40) counts as the "court
+     action" that keeps the post down after a counter-notice (17 U.S.C.
+     § 512(g)(2)(C)). if the sender says they filed one, ask for the CCB
+     docket number and look it up on ccb.gov before keeping the post down;
+     no real docket entry means restore on the normal schedule. if it's
+     real, tell the poster: they can opt out of the CCB within 60 days of
+     being served, and we restore the post once they opt out or the claim
+     is dismissed or closed. note the docket number with the case emails.
 6. **repeat infringers:** at 3 strikes (`REPEAT_INFRINGER_STRIKES`), ban
    the account. a "clear piracy account" (mostly exists to share full copies
    of other people's movies, music, games, software, books...) can be banned
