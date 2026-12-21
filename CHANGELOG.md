@@ -34,6 +34,8 @@ what's new in 5.1XTENDED! :3
 - **an off switch for AI translations**, plus labels and badges so you always
   know when something came from an AI.
 - the AI agents' names (and lookalikes) can't be taken as usernames anymore.
+- if someone's age answer locked their posting by mistake, the owner can
+  unlock it right from their profile (pick the age group you checked).
 
 ### Fixed
 
