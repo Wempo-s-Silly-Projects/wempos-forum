@@ -37,6 +37,8 @@ import {
 import { aiAgentForReason, createAiBadge, isBotUsername } from "#client/bots.js";
 import { createAutoModLog } from "#client/desk/automod.js";
 import { t } from "#client/i18n.js";
+import { AI_AGENT_USERNAMES, isAiAgentLookalike } from "../api/core/username-rules.ts";
+import { BOT_USERNAMES } from "#client/bots.js";
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
@@ -219,6 +221,15 @@ test("AI badge: both agents are marked, by name on posts and by reason on desk f
   const [ai, rule] = Array.from(log.children);
   assert.ok(findByClass(need(ai), "role-badge-bot"));
   assert.equal(findByClass(need(rule), "role-badge-bot"), null);
+});
+
+test("AI agent names: lookalikes are caught, real names still fine", () => {
+  assert.deepEqual([...AI_AGENT_USERNAMES].sort(), [...BOT_USERNAMES].sort(), "server and badge lists match");
+  for (const name of ["WempoGPT", "wempogpt", "Wemp0GPT", "Wempo_GPT", "WEMPO-GPT", "WemposClaude", "WemposC1aude",
+    "wemposclaude", "W\u0435mpoGPT", "Wempo\u200bGPT"]) {
+    assert.ok(isAiAgentLookalike(name), name);
+  }
+  for (const name of ["wempo", "WempoFan", "Claude", "GPTlover", "carla"]) assert.ok(!isAiAgentLookalike(name), name);
 });
 
 test("wiring: post cards, user cards and profiles use the AI badge; Settings lists the panel", () => {

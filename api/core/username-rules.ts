@@ -26,6 +26,22 @@
 // impersonation too easy.
 import { HttpError } from "./http.ts";
 import { getNumberSetting, getSetting } from "./site-settings.ts";
+import { normalizeUsernameForFilter } from "../filter.ts";
+
+// The forum's AI agents (2026-12-20, coordinator call): their names wear the
+// "AI" badge (src/client/bots.ts), so nobody may sign up as them or as a
+// lookalike, whatever reserved_usernames says. Compared by skeleton: case,
+// invisible characters, homoglyphs and leet folded (the word filter's
+// normalizer), separators dropped, and l/1/i treated as one letter. Existing
+// accounts are untouched; this only runs at sign-up.
+export const AI_AGENT_USERNAMES = Object.freeze(["WemposClaude", "WempoGPT"]);
+const agentSkeleton = (value: unknown): string =>
+  normalizeUsernameForFilter(value).replace(/[^\p{L}\p{N}]/gu, "").replace(/l/g, "i");
+const AI_AGENT_SKELETONS = new Set(AI_AGENT_USERNAMES.map(agentSkeleton));
+
+export function isAiAgentLookalike(username: unknown): boolean {
+  return AI_AGENT_SKELETONS.has(agentSkeleton(username));
+}
 
 // One reserved entry: letters, numbers, _ and * (any run of characters).
 export const RESERVED_ENTRY = /^[A-Za-z0-9_*]{1,24}$/;
@@ -74,5 +90,6 @@ export async function assertUsernameRules(env: Env, request: Request, username: 
     throw new HttpError(400, `usernames here need ${minimum}–${ceiling} characters.`);
   }
   // Same generic answer as the word filter: no hint at the list.
+  if (isAiAgentLookalike(username)) throw new HttpError(400, "that username isn't allowed.");
   if (reserved && isReserved(username, reserved)) throw new HttpError(400, "that username isn't allowed.");
 }
