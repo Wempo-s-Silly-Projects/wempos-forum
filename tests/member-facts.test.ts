@@ -146,6 +146,12 @@ test("an answer under the minimum locks posting, files one staff report, and can
   assert.ok(env.__sqlite.prepare("SELECT id FROM users WHERE id = ?").get(id));
   // Only the owner clears it, and only by naming the checked group.
   const clear = (who: number, body: unknown) => call(env, `/api/admin/users/${id}/age-hold`, { method: "POST", session: forgeSession(env.__sqlite, who), body });
+  // The profile tells only the owner, so only the owner gets the unlock box.
+  const profileFlag = async (who: number) =>
+    (await (await call(env, "/api/users/youngster", { session: forgeSession(env.__sqlite, who) })).json<{ ageHold?: boolean }>()).ageHold;
+  assert.equal(await profileFlag(owner), true);
+  assert.equal(await profileFlag(admin), undefined);
+  assert.equal(await profileFlag(id), undefined);
   assert.equal((await clear(admin, { ageGroup: "18+" })).status, 403);
   assert.equal((await clear(owner, {})).status, 400);
   assert.equal((await clear(owner, { ageGroup: "9-12" })).status, 400);
@@ -154,6 +160,7 @@ test("an answer under the minimum locks posting, files one staff report, and can
   assert.equal(env.__sqlite.prepare("SELECT status FROM profile_reports WHERE profile_user_id = ?").get(id)?.status, "resolved");
   assert.equal((await post(env, session)).status, 201);
   assert.equal((await clear(owner, { ageGroup: "18+" })).status, 404);
+  assert.equal(await profileFlag(owner), undefined);
 });
 
 test("the data export holds the member's own facts; the account delete takes them", async () => {

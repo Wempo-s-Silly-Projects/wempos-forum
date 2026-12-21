@@ -652,6 +652,17 @@ async function submitEraseAccount(form: HTMLFormElement, text: FieldText): Promi
   setMessage(t("admin.msg.erased"));
 }
 
+// Age check clear (2026-12-21): the owner names the age group they checked;
+// the server unlocks posting and closes the age-check report.
+async function submitAgeHoldClear(form: HTMLFormElement, text: FieldText): Promise<void> {
+  await api("/api/admin/users/" + form.dataset.userId + "/age-hold", {
+    method: "POST",
+    body: { ageGroup: text("ageGroup") },
+  });
+  await state.renderRoute?.(state.activeRoute);
+  setMessage(t("admin.msg.ageHoldCleared"));
+}
+
 async function submitAvatarModeration(form: HTMLFormElement, action: string): Promise<void> {
   await api("/api/admin/avatars/" + form.dataset.userId + "/" + action, {
     method: "POST",
@@ -680,6 +691,7 @@ export const FORM_HANDLERS = {
   "admin-promote": (form, text) => submitRoleChange(form, "promote", text),
   "admin-demote": (form, text) => submitRoleChange(form, "demote", text),
   "admin-erase": (form, text) => submitEraseAccount(form, text),
+  "admin-age-hold": (form, text) => submitAgeHoldClear(form, text),
   "admin-avatar-approve": (form) => submitAvatarModeration(form, "approve"),
   "admin-avatar-reject": (form) => submitAvatarModeration(form, "reject"),
   "admin-attachment-approve": (form) => submitAttachmentModeration(form, "approve"),

@@ -105,6 +105,7 @@ interface Profile extends EditorUser {
   banned?: unknown;
   banExpiresAt?: unknown;
   banReason?: unknown;
+  ageHold?: boolean;
 }
 
 async function renderProfileRoute(route: { username: string }, context: { session: ProfileSession }, version: number): Promise<void> {
@@ -419,7 +420,44 @@ function appendProfileRoleControls(profile: Profile, session: ProfileSession, co
   const button = element("button", "button button-secondary", label);
   button.type = "submit";
   form.append(button);
+  if (profile.ageHold) container.append(profileAgeHoldControls(profile));
   container.append(form, profileEraseControls(profile));
+}
+
+// Age check (2026-12-21): the member answered below the minimum age, so
+// posting is locked and an "age check" report is open. After checking, the
+// owner names the age group they confirmed; the server stores it and closes
+// the report. A real under-age account goes to the erase box below instead.
+const AGE_HOLD_GROUPS = ["13-15", "16-17", "18+"] as const;
+function profileAgeHoldControls(profile: Profile): HTMLElement {
+  const box = document.createElement("section");
+  box.className = "profile-age-hold";
+  box.append(element("h3", "", t("profile.ageHoldTitle")), element("p", "muted form-help", t("profile.ageHoldHelp")));
+  const form = document.createElement("form");
+  form.dataset.form = "admin-age-hold";
+  form.dataset.userId = String(profile.id);
+  const label = document.createElement("label");
+  label.htmlFor = "profile-age-hold-group";
+  label.textContent = t("profile.ageHoldGroup");
+  const select = document.createElement("select");
+  select.id = "profile-age-hold-group";
+  select.name = "ageGroup";
+  select.required = true;
+  const blank = document.createElement("option");
+  blank.value = "";
+  blank.textContent = t("profile.ageHoldPick");
+  select.append(blank);
+  for (const group of AGE_HOLD_GROUPS) {
+    const option = document.createElement("option");
+    option.value = group;
+    option.textContent = group; // i18n-ignore: age range numbers
+    select.append(option);
+  }
+  const button = element("button", "button button-secondary", t("profile.ageHoldClear"));
+  button.type = "submit";
+  form.append(label, select, button);
+  box.append(form);
+  return box;
 }
 
 // Full erase (2026-12-20, COPPA): owner-only, tucked in a closed <details> and

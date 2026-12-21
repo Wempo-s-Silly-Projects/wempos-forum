@@ -130,6 +130,15 @@ export async function readFactsStatus(db: ForumDb, userId: number | string): Pro
   return { ...facts, missing: missingFacts(facts), held: facts.ageBracket === "under" };
 }
 
+// Owner view of a profile: is this member's posting locked by an under-age
+// answer? One indexed lookup, so the profile route can ask it cheaply.
+export async function isAgeHeld(db: ForumDb, userId: number | string): Promise<boolean> {
+  const row = await db.prepare(
+    "SELECT 1 AS held FROM member_facts WHERE user_id = ? AND age_bracket = 'under' LIMIT 1",
+  ).bind(Number(userId)).first();
+  return Boolean(row);
+}
+
 // The publishing gate's part (assertCanPublish): a held account stays locked;
 // anything missing asks for the quick check first.
 export async function assertFactsReady(env: Pick<Env, "FORUM_DB">, userId: number | string): Promise<void> {
