@@ -76,7 +76,7 @@
   "dependencies": {
     "@libsql/client": "^0.18.0",
     "@modelcontextprotocol/server": "^2.5.0",
-    "@simplewebauthn/server": "^14.2.0",
+    "@simplewebauthn/server": "^14.2.1",
     "bad-words-next": "3.2.0",
     "content-type": "^3.1.1",
     "cookie-es": "^3.1.1",
