@@ -71,7 +71,7 @@
     "stylelint-config-recommended": "^19.1.0",
     "typescript": "7.0.2",
     "typescript-eslint": "8.76.0",
-    "wrangler": "^4.173.1"
+    "wrangler": "^4.174.0"
   },
   "dependencies": {
     "@libsql/client": "^0.18.0",
