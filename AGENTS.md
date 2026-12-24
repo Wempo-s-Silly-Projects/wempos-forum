@@ -58,6 +58,13 @@ goal, files changed and test results.
   `pnpm run deploy` (stamped), so a push to `development` deploys only beta. Rollback =
   move `production` forward to a revert commit, never backwards with force.
 
+- **Beta deploys need `--env beta`:** the top level of `wrangler.toml` is the
+  live site, so a plain `pnpm run deploy` ships to production from whatever is
+  checked out. Beta by hand is `pnpm run deploy -- --env beta`.
+- **Done means `bash scripts/check.sh` passes.** The Stop hook (cloud sessions)
+  and the `check` job in CI run the same script. For a change people can see,
+  also follow `.claude/skills/verify/SKILL.md`.
+
 ### The repo is PUBLIC
 
 - Pushes to `development` publish the source immediately (but deploys the beta worker at beta.wempos-forum.com; see the branch model above).
