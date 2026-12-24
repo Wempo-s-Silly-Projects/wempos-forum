@@ -54,10 +54,10 @@ class FakeRewriter {
 }
 
 test("MAINTENANCE_MODE picks the scene: moving, upkeep, or nothing", async () => {
-  assert.equal(await hardMaintenanceScene(makeEnv({ MAINTENANCE_MODE: "moving" }) as never), "moving");
-  assert.equal(await hardMaintenanceScene(makeEnv({ MAINTENANCE_MODE: "on" }) as never), "upkeep");
-  assert.equal(await hardMaintenanceScene(makeEnv({ MAINTENANCE_MODE: "true" }) as never), "upkeep");
-  assert.equal(await hardMaintenanceScene(makeEnv({ MAINTENANCE_MODE: "off" }) as never), null);
+  assert.equal(await hardMaintenanceScene(makeEnv({ MAINTENANCE_MODE: "moving" })), "moving");
+  assert.equal(await hardMaintenanceScene(makeEnv({ MAINTENANCE_MODE: "on" })), "upkeep");
+  assert.equal(await hardMaintenanceScene(makeEnv({ MAINTENANCE_MODE: "true" })), "upkeep");
+  assert.equal(await hardMaintenanceScene(makeEnv({ MAINTENANCE_MODE: "off" })), null);
 });
 
 test("the page is stamped with the scene, may load locales, and stays locked down", async () => {
