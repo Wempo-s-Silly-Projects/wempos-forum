@@ -1,7 +1,7 @@
 # Groups for GitHub's "Generate release notes" button
 # (https://docs.github.com/en/repositories/releasing-projects-on-github/automatically-generated-release-notes).
 # The labels are the ones .github/labeler.yml puts on pull requests. Commits
-# pushed straight to main have no PR, so scripts/release-notes.ts (the
+# pushed straight to development have no PR, so scripts/release-notes.ts (the
 # Release Notes workflow) is still the full list.
 changelog:
   categories:

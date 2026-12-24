@@ -16,16 +16,16 @@ Lead-side mechanics that wempos-forum-feature-wave assumes.
 - Log each hand-off in `.team/interactions.log` (`<UTC ISO> <seat> → lead: …`) and update the board row.
 
 ## Branches and shared files
-- One wave = one branch `wave-<date>-<n>` in its own worktree; merge to main with a `Merge wave-…` commit after the gate.
+- One wave = one branch `wave-<date>-<n>` in its own worktree; merge to development with a `Merge wave-…` commit after the gate.
 - Two lanes on one tree: the committing lane commits ONLY its own hunks; the co-lane runs `git diff` against HEAD first and never `git add -A` the disk state.
 - Migration numbers: the lead assigns them. First claimed wins, the second renumbers; next = one above the highest number in `migrations/` AND in the remote `d1_migrations` ledger names; never reuse a ledger name (see wempos-forum-ritual).
 
 ## Verify + push
-- Every pushed tip must be suite-green: `pnpm test` at the committed SHA in an isolated detached worktree, plus `pnpm exec wrangler deploy --dry-run`, BEFORE push. Fetch `origin/main` first (wempos-forum-owner-web-edits).
+- Every pushed tip must be suite-green: `pnpm test` at the committed SHA in an isolated detached worktree, plus `pnpm exec wrangler deploy --dry-run`, BEFORE push. Fetch `origin/development` first (wempos-forum-owner-web-edits).
 - Migrations that the code needs: apply remote via the ritual BEFORE the deploy.
 
 ## Deploy + probes
-- Batch: deploy a merged main tip, not every commit. `pnpm run deploy` LAST, from a checkout at the gated SHA after `release` is fast-forwarded (a push to `main` deploys nothing; Workers Builds watches `release` only (AGENTS.md branch model)).
+- Batch: deploy a merged development tip, not every commit. `pnpm run deploy` LAST, from a checkout at the gated SHA after `production` is fast-forwarded (a push to `development` deploys only beta; Workers Builds watches `production` only (AGENTS.md branch model)).
 - Probe set (every deploy report carries all of these):
   - `curl -s https://wempos-forum.com/api/version` → `{"version":"<X.Y.Z>","commit":"<short SHA>"}` equal to the pushed tip (empty/mismatch = rerun `pnpm run deploy`);
   - `/locales/en.json` → 200 `application/json`;
@@ -44,4 +44,4 @@ Lead-side mechanics that wempos-forum-feature-wave assumes.
 
 ## Static-analysis gate before deploy (owner Nov 21: "implement as much as possible (reasonably)")
 - After pushing and BEFORE `pnpm run deploy`: wait for the CodeQL analysis of the pushed SHA and require 0 open alerts:
-  `until gh api "repos/Wempo-s-Silly-Projects/wempos-forum/code-scanning/analyses?ref=refs/heads/main&per_page=1" --jq ".[0].commit_sha" | grep -q "$(git rev-parse HEAD)"; do sleep 20; done` (cap ~10 min), then `gh api ".../code-scanning/alerts?state=open" --jq length` must be 0. ESLint (`pnpm lint`) already runs in the isolated verify. Semgrep/ShellCheck/Gitleaks/audit run in CI on push; check `gh run list` for the pushed SHA before deploy where practical.
+  `until gh api "repos/Wempo-s-Silly-Projects/wempos-forum/code-scanning/analyses?ref=refs/heads/development&per_page=1" --jq ".[0].commit_sha" | grep -q "$(git rev-parse HEAD)"; do sleep 20; done` (cap ~10 min), then `gh api ".../code-scanning/alerts?state=open" --jq length` must be 0. ESLint (`pnpm lint`) already runs in the isolated verify. Semgrep/ShellCheck/Gitleaks/audit run in CI on push; check `gh run list` for the pushed SHA before deploy where practical.

@@ -2,7 +2,7 @@ name: ShellCheck
 
 on:
   push:
-    branches: [main]
+    branches: [development]
   pull_request:
 
 permissions:
@@ -10,7 +10,7 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  # Only a superseded pull-request run is cancelled; runs on main finish.
+  # Only a superseded pull-request run is cancelled; runs on development finish.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

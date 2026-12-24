@@ -8,7 +8,7 @@ its own workflow file and is described in `CONTRIBUTING.md`.
 
 - **Checks:** code-quality and correctness rules over all JavaScript
   (`eslint.config.js`).
-- **Runs:** on every push to `main` and every pull request (`test.yml`).
+- **Runs:** on every push to `development` and every pull request (`test.yml`).
 - **Locally:** `pnpm lint`
 
 ## CodeQL (static, JavaScript and Actions)
@@ -24,7 +24,7 @@ its own workflow file and is described in `CONTRIBUTING.md`.
 
 - **Checks:** quoting, word-splitting and portability bugs in every tracked
   `*.sh` file and every tracked executable with a shell shebang.
-- **Runs:** on every push to `main` and every pull request (`shellcheck.yml`).
+- **Runs:** on every push to `development` and every pull request (`shellcheck.yml`).
 - **Locally:** use the same tracked-file selection as CI:
   \`\`\`bash
   mapfile -t scripts < <(
@@ -46,7 +46,7 @@ its own workflow file and is described in `CONTRIBUTING.md`.
 
 - **Checks:** API keys, tokens and passwords in every commit ever made, not
   just the current tree.
-- **Runs:** on every push to `main` and every pull request (`gitleaks.yml`),
+- **Runs:** on every push to `development` and every pull request (`gitleaks.yml`),
   using a pinned, checksum-verified release binary.
 - **Locally:** `gitleaks git --redact --config .gitleaks.toml .`
 - `.gitleaks.toml` allowlists only exact fake test-fixture values. If it flags
@@ -56,7 +56,7 @@ its own workflow file and is described in `CONTRIBUTING.md`.
 ## pnpm audit (dependencies)
 
 - **Checks:** known advisories against the locked dependency tree.
-- **Runs:** on every push to `main`, every pull request and weekly
+- **Runs:** on every push to `development`, every pull request and weekly
   (`audit.yml`). Production dependencies block at moderate or higher; dev
   tooling (ESLint, Wrangler) is reported at high or higher without failing.
 - **Locally:** `pnpm audit --prod --audit-level=moderate` and

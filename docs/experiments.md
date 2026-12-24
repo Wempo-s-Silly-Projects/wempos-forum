@@ -10,9 +10,9 @@ the first candidate and got scrapped on 2026-12-16 (Twemoji stays).
 
 ## Where they run
 
-Only on release (production). `EXPERIMENTS=on|off` forces it either way; left
+Only on production. `EXPERIMENTS=on|off` forces it either way; left
 unset, experiments run only when `SITE_ORIGIN` is `https://wempos-forum.com`.
-`main`'s `wrangler.toml` is the beta config, so on beta every member gets the
+`wrangler.toml`'s `[env.beta]` sets the beta address, so on beta every member gets the
 normal forum and the desk says so.
 
 ## How members are split

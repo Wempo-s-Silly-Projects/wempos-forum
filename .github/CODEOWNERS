@@ -11,7 +11,7 @@
 /pnpm-workspace.yaml            @ItsWempo
 /.pnpmfile.cjs                  @ItsWempo
 
-# Cloudflare Worker config (beta on main, production on release)
+# Cloudflare Worker config (beta on development, live on production)
 /wrangler.toml                  @ItsWempo
 /wrangler.example.toml          @ItsWempo
 

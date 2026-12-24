@@ -10,7 +10,7 @@ name: Dependency submission
 on:
   push:
     branches:
-      - main
+      - development
   workflow_dispatch:
 
 concurrency:

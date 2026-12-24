@@ -7,9 +7,9 @@
 # no innerHTML) come from claude-setup's hooks/hard-rules.sh.
 cat <<'RULES'
 Wempo's Forum rules to keep after compaction:
-- main = beta (merge without asking); release = production (Wempo's OK in his own words). main's wrangler.toml is BETA config: never fast-forward release to main wholesale.
+- development = beta (merge without asking); production = the live site (Wempo's OK in his own words). In wrangler.toml the top level is PRODUCTION and [env.beta] is beta, so a deploy without --env beta goes live. Never fast-forward production to development wholesale.
 - Deploy only with `pnpm run deploy`. Remote D1 migrations only under the wempos-forum-ritual skill (NAME-PRESENCE).
 - Visibility law on every post/user/chat query; textContent, never innerHTML; every string in en.json + all locales; AGPL header on new .js/.mjs/.css.
-- public/js/vendor/** is never edited. Free-software browsers only. Check origin/main for owner web edits before pushing.
+- public/js/vendor/** is never edited. Free-software browsers only. Check origin/development for owner web edits before pushing.
 RULES
 exit 0
