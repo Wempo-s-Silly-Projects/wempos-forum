@@ -22,6 +22,17 @@
         ]
       }
     ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/on-stop.sh"]
+          }
+        ]
+      }
+    ],
     "PreCompact": [
       {
         "hooks": [
