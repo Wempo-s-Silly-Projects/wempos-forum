@@ -25,3 +25,26 @@
 /scripts/release-notes.ts      @ItsWempo
 /scripts/vendor-fetch.ts       @ItsWempo
 /scripts/vendor-importmap.ts   @ItsWempo
+
+# What decides if a change passes, and what steers the agents
+/scripts/check.sh              @ItsWempo
+/.claude/                      @ItsWempo
+/CLAUDE.md                     @ItsWempo
+/AGENTS.md                     @ItsWempo
+/REVIEW.md                     @ItsWempo
+/lefthook.yml                  @ItsWempo
+/eslint.config.js              @ItsWempo
+/tsconfig.json                 @ItsWempo
+/tsconfig.client.json          @ItsWempo
+/tests/*security-pins*         @ItsWempo
+/tests/*visibility*            @ItsWempo
+
+# Who can see what, and who is who
+/worker.ts                     @ItsWempo
+/api/core/                     @ItsWempo
+/api/account-security.ts       @ItsWempo
+/api/accounts.ts               @ItsWempo
+/api/accounts-v2.ts            @ItsWempo
+/api/kid-accounts.ts           @ItsWempo
+/api/passkeys.ts               @ItsWempo
+/api/relay.ts                  @ItsWempo
