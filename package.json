@@ -62,7 +62,7 @@
     "@types/pg": "^8.23.1",
     "core-js-compat": "3.51.0",
     "eslint": "^10.17.0",
-    "fast-check": "^4.11.0",
+    "fast-check": "^5.0.1",
     "globals": "^17.15.0",
     "lefthook": "^2.3.3",
     "licensee": "^13.0.0",
