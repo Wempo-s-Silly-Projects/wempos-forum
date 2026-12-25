@@ -46,7 +46,7 @@ const SECURITY_TXT = read("public/.well-known/security.txt");
 
 test("security.txt carries the RFC 9116 fields with an unexpired date", () => {
   assert.match(SECURITY_TXT, /^Contact: https:\/\/github\.com\/Wempo-s-Silly-Projects\/wempos-forum\/security\/advisories\/new$/m);
-  assert.match(SECURITY_TXT, /^Policy: https:\/\/github\.com\/Wempo-s-Silly-Projects\/wempos-forum\/blob\/main\/SECURITY\.md$/m);
+  assert.match(SECURITY_TXT, /^Policy: https:\/\/github\.com\/Wempo-s-Silly-Projects\/wempos-forum\/blob\/development\/SECURITY\.md$/m);
   assert.match(SECURITY_TXT, /^Preferred-Languages: en$/m);
   const expires = SECURITY_TXT.match(/^Expires: (\S+)$/m);
   assert.ok(expires, "missing Expires");

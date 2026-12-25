@@ -10,7 +10,7 @@ metadata:
 
 ## Commits
 - Conventional prefixes (`feat:`, `fix:`, `test:`, `chore:`, `docs:`, `ci:`) are the norm now (236 of the last 400 subjects; older history is free-form prose). Releases: `chore: release vX.Y.Z` bumping `package.json` + `wrangler.toml` VERSION.
-- The owner also edits `main` in the GitHub web UI — always fetch and diff `HEAD..origin/main` before pushing (wempos-forum-owner-web-edits).
+- The owner also edits `development` in the GitHub web UI — always fetch and diff `HEAD..origin/development` before pushing (wempos-forum-owner-web-edits).
 
 ## Architecture
 - `worker.ts`: single Workers entry. Order: `*.workers.dev` → 301 to `https://wempos-forum.com`; `/mcp`; discovery; `/api/*` → `routeApi` → `dispatch(API_HANDLERS, notFound)` (from `api/core/http-base.ts`); everything else → `env.ASSETS` via `stampedAssetResponse` (HTML gets `<meta name="app-build">` + `no-store`).

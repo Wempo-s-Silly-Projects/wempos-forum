@@ -8,9 +8,9 @@ on:
   workflow_dispatch:
     inputs:
       from:
-        description: "Starting ref (exclusive): a tag, branch or commit. `origin/release` is what production runs."
+        description: "Starting ref (exclusive): a tag, branch or commit. `origin/production` is what production runs."
         required: true
-        default: "origin/release"
+        default: "origin/production"
         type: string
       to:
         description: "Ending ref (inclusive). `HEAD` is the newest commit."
@@ -23,7 +23,7 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  # Only a superseded pull-request run is cancelled; runs on main finish.
+  # Only a superseded pull-request run is cancelled; runs on development finish.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -31,7 +31,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      FROM_REF: ${{ inputs.from || 'origin/release' }}
+      FROM_REF: ${{ inputs.from || 'origin/production' }}
       TO_REF: ${{ inputs.to || 'HEAD' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

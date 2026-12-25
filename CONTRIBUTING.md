@@ -68,14 +68,14 @@ then add the plugins listed in its `PLUGINS.md`.
 
 ## making a change
 
-1. fork the repo (or create a branch if you have access). branch off `main`
+1. fork the repo (or create a branch if you have access). branch off `development`
    with a short, descriptive name, like `fix-chat-badge`.
 2. make your change. keep it focused: one fix or feature per pull request.
 3. add or update tests. bug fixes should come with a test that fails without
    the fix.
 4. run `pnpm check` (lint + tests) and make sure everything passes. CI also runs semgrep
    (`.github/workflows/semgrep.yml`), a security scan that fails on findings.
-5. open a pull request against `main`. say what changed and why, and how you
+5. open a pull request against `development`. say what changed and why, and how you
    tested it. screenshots help for anything visual.
 
 a maintainer will review it. we may ask for changes — that's normal, not a

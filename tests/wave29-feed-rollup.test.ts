@@ -173,7 +173,7 @@ test("showAll binds line up with the showAll SQL", async () => {
     "SELECT COALESCE(l1.parent_id, r.parent_id) AS thread_root, COUNT(*) AS reply_count FROM posts r " +
     "JOIN posts l1 ON l1.id = r.parent_id GROUP BY thread_root",
   ).all();
-  assert.deepEqual(countsByRoot(rows as Record<string, unknown>[], page), countsByRoot(raw as Record<string, unknown>[], page));
+  assert.deepEqual(countsByRoot(rows, page), countsByRoot(raw, page));
 });
 
 test("GET /api/posts replyCount equals the old SQL count for anon, member and the blocker", async () => {
