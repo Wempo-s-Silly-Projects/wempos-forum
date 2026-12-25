@@ -57,7 +57,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@iconify-json/lucide": "1.2.167",
+    "@iconify-json/lucide": "1.2.168",
     "@types/node": "26.6.12",
     "@types/pg": "^8.23.1",
     "core-js-compat": "3.51.0",
