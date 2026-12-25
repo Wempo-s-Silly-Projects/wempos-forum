@@ -69,7 +69,7 @@
     "pg": "^8.23.1",
     "stylelint": "^18.2.0",
     "stylelint-config-recommended": "^19.1.0",
-    "typescript": "7.0.2",
+    "typescript": "7.1.2",
     "typescript-eslint": "8.76.0",
     "wrangler": "^4.175.0"
   },
