@@ -42,6 +42,7 @@ import { clearAllRecentSearches } from "../recent-searches.js";
 import { clearAllThreadOutline } from "../thread-outline.js";
 import { clearAllEmojiPicker } from "../emoji-picker.js";
 import { clearAllCommunityEmoji } from "../community-emoji.js";
+import { clearAllPollStamps } from "../shared-poll.js";
 import { createNotificationBell } from "../notifications.js";
 import { createShortcutSheet } from "../shortcut-sheet.js";
 import { createDisclosure } from "../thread-actions.js";
@@ -385,6 +386,7 @@ function wipeAccountLocalData()       {
   clearAllEmojiPicker();
   clearAllCommunityEmoji();
   lastOfflineWipe = clearAllOffline();
+  clearAllPollStamps();
 }
 
 export const ACTIONS = {

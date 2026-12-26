@@ -48,6 +48,9 @@ interface ForumEnvExtras {
   readonly TURSO_PLATFORM_TOKEN?: string | undefined;
   readonly TURSO_ORG?: string | undefined;
   readonly COMMIT_SHA?: string | undefined;
+  // The daily crawler budget (api/core/crawler-budget.ts): "off" turns it off
+  // (the unit tests' default); unset or anything else means on.
+  readonly CRAWLER_BUDGET?: string | undefined;
   // Recovery email (api/core/mailer.ts): Resend API key (secret, stdin only),
   // the From line and an optional Reply-To. Unset = email recovery is off.
   readonly RESEND_API_KEY?: string | undefined;

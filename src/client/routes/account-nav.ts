@@ -42,6 +42,7 @@ import { clearAllRecentSearches } from "../recent-searches.ts";
 import { clearAllThreadOutline } from "../thread-outline.ts";
 import { clearAllEmojiPicker } from "../emoji-picker.ts";
 import { clearAllCommunityEmoji } from "../community-emoji.ts";
+import { clearAllPollStamps } from "../shared-poll.ts";
 import { createNotificationBell } from "../notifications.ts";
 import { createShortcutSheet } from "../shortcut-sheet.ts";
 import { createDisclosure } from "../thread-actions.ts";
@@ -385,6 +386,7 @@ function wipeAccountLocalData(): void {
   clearAllEmojiPicker();
   clearAllCommunityEmoji();
   lastOfflineWipe = clearAllOffline();
+  clearAllPollStamps();
 }
 
 export const ACTIONS = {

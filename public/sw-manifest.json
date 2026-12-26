@@ -245,6 +245,7 @@
     "/js/settings-tools.js",
     "/js/share.js",
     "/js/shared-drafts.js",
+    "/js/shared-poll.js",
     "/js/shortcut-sheet.js",
     "/js/sidebar-links.js",
     "/js/signup-consent.js",

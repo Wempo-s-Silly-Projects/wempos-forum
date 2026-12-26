@@ -46,6 +46,7 @@
 // WempoGPT (gpt-oss-20b) and WemposClaude (granite-4.0-h-micro) models have
 // none, so the header would save nothing. Revisit if a model changes.
 
+import { wroteRow } from "../core/write-result.ts";
 import { forumDb, type ForumDb } from "../core/forum-db.ts";
 import { nowSeconds } from "../core/crypto.ts";
 
@@ -161,7 +162,7 @@ async function claimProbe(env: AiQuotaEnv, pausedUntil: number, at: number): Pro
     "UPDATE site_settings SET value = ?, updated_at = ? WHERE key = ? AND value = ?",
   ).bind(String(hold), at, AI_PAUSE_KEY, String(pausedUntil)).run();
   const memo = memos.get(forumDb(env));
-  if (Number(claimed?.meta?.changes) !== 1) {
+  if (!wroteRow(claimed)) {
     if (memo) memo.readAt = 0;
     return false;
   }

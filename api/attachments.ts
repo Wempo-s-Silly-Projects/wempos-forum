@@ -34,6 +34,7 @@ import {
   sniffImageMime,
 } from "./core/images.ts";
 import { assembledGifBytes, GIF_FIELD } from "./gifs.ts";
+import { wroteRow } from "./core/write-result.ts";
 
 export const MAX_ATTACHMENT_FILES = 3;
 export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
@@ -336,7 +337,7 @@ export async function insertAttachments(db: ForumDb, postId: unknown, createdBy:
     throw error;
   }
   for (const index of referenceInsertIndexes) {
-    if (Number(results[index]?.meta?.changes) !== 1) {
+    if (!wroteRow(results[index])) {
       // Defensive fallback for DB adapters that don't enforce the schema's
       // status CHECK. Real D1 should fail the batch above, atomically.
       throw new HttpError(409, "one of the GIFs you picked isn't around anymore.");
@@ -523,7 +524,7 @@ async function handleAttachmentAdminRoutes(request: Request, env: Env, path: str
         "(SELECT hash FROM attachments WHERE id = ? AND status = 'approved')",
       ).bind(attachmentId),
     ]);
-    if (Number(results[0]?.meta?.changes) !== 1) {
+    if (!wroteRow(results[0])) {
       throw new HttpError(404, "couldn't find that attachment.");
     }
     return json({ approved: true, id: attachmentId });
@@ -556,7 +557,7 @@ async function handleAttachmentAdminRoutes(request: Request, env: Env, path: str
     const deleted = await db.batch([
       db.prepare("DELETE FROM attachments WHERE id = ? AND status = 'pending'").bind(attachmentId),
     ]);
-    if (Number(deleted[0]?.meta?.changes) !== 1) {
+    if (!wroteRow(deleted[0])) {
       throw new HttpError(409, "that attachment changed while you were moderating it. reload the queue and try again.");
     }
   }

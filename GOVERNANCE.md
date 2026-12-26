@@ -33,7 +33,8 @@ always be reopened with new information.
 
 Much of the code and tests was written with AI coding agents
 (Claude Code), working under my direction; many past commits
-carry a `Co-Authored-By: Claude Code` trailer. There will be no new AI commits.
+carry a `Co-Authored-By: Claude Code` trailer. AI commits are still allowed until work on 6.0 starts; after that there will be
+no new AI commits.
 
 ## Roles and responsibilities
 

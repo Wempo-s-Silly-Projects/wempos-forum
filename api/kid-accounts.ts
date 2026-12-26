@@ -36,6 +36,7 @@
 // Never stored, logged or sent anywhere: a birthdate or an age. The account
 // carries the group '9-12' (member_facts) and a kid_accounts row. Parent
 // emails are sealed (core/parent-email-box.ts) and never logged.
+import { wroteRow } from "./core/write-result.ts";
 import { forumDb, type ForumDb } from "./core/forum-db.ts";
 import { assertNetworkNotBanned, createSession, requireAdmin, requireCsrf } from "./core/auth.ts";
 import { nowSeconds, randomToken, sha256Hex } from "./core/crypto.ts";
@@ -470,7 +471,7 @@ async function runParentAction(env: Env, db: ForumDb, userId: number, action: un
         }),
         update("DELETE FROM post_archive WHERE author_id = ?", userId),
       ]);
-      if (Number(results[results.length - 2]?.meta?.changes) !== 1) throw new HttpError(410, KID_LINK_EXPIRED);
+      if (!wroteRow(results[results.length - 2])) throw new HttpError(410, KID_LINK_EXPIRED);
       return;
     }
     default:

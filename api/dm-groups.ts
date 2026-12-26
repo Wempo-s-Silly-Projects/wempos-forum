@@ -38,6 +38,7 @@ import { filterWords } from "./filterstore.ts";
 import { scheduleAiMentionReplies } from "./ai/mention-replies.ts";
 import { scheduleDmPush } from "./push.ts";
 import { DM_MAX_BODY_CHARS, dmMessageShape, isoTime } from "./chat.ts";
+import { wroteRow } from "./core/write-result.ts";
 import {
   DM_GROUP_LIST_LIMIT, DM_GROUP_MAX_MEMBERS, DM_GROUP_NAME_MAX_CHARS, DM_IMAGE_TOKEN_PATTERN,
 } from "../constants.ts";
@@ -374,7 +375,7 @@ async function handleGroupRenameRoute(request: Request, env: Env, url: URL, path
     "UPDATE dm_groups SET name = ? WHERE id = ? AND creator_id = ? " +
     "AND EXISTS (SELECT 1 FROM dm_group_members WHERE group_id = ? AND user_id = ?)",
   ).bind(name, groupId, Number(session.user.id), groupId, Number(session.user.id)).run();
-  if (Number(renamed.meta?.changes) !== 1) throw new HttpError(404, NOT_AVAILABLE);
+  if (!wroteRow(renamed)) throw new HttpError(404, NOT_AVAILABLE);
   return json({ ok: true, name });
 }
 
@@ -402,7 +403,7 @@ async function handleGroupAddRoute(request: Request, env: Env, url: URL, path: s
     "WHERE EXISTS (SELECT 1 FROM dm_group_members WHERE group_id = ? AND user_id = ?) " +
     "AND (SELECT COUNT(*) FROM dm_group_members WHERE group_id = ?) < ?",
   ).bind(groupId, inviteeId, nowSeconds(), groupId, Number(session.user.id), groupId, DM_GROUP_MAX_MEMBERS).run();
-  if (Number(added.meta?.changes) !== 1) {
+  if (!wroteRow(added)) {
     const stillMember = await forumDb(env).prepare(
       "SELECT 1 FROM dm_group_members WHERE group_id = ? AND user_id = ? LIMIT 1",
     ).bind(groupId, Number(session.user.id)).first();
@@ -422,7 +423,7 @@ async function handleGroupRemoveRoute(request: Request, env: Env, url: URL, path
   if (targetId === Number(session.user.id)) throw new HttpError(400, "use Leave to leave the group.");
   const removed = await forumDb(env).prepare("DELETE FROM dm_group_members WHERE group_id = ? AND user_id = ?")
     .bind(Number(group.id), targetId).run();
-  if (Number(removed.meta?.changes) !== 1) throw new HttpError(404, "that member isn't in this group.");
+  if (!wroteRow(removed)) throw new HttpError(404, "that member isn't in this group.");
   return json({ ok: true });
 }
 

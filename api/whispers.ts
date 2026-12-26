@@ -34,6 +34,7 @@ import { assertNotBanned, requireStaff } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
 import { publicRole } from "./core/roles.ts";
+import { wroteRow } from "./core/write-result.ts";
 
 export const WHISPERS_MODULE = "whispers";
 export const WHISPERS_PATH = "/api/whispers";
@@ -86,7 +87,7 @@ async function addWhisper(request: Request, env: Env): Promise<Response> {
     "INSERT INTO whispers (root_id, author_id, body, created_at) SELECT ?, ?, ?, ? " +
     "WHERE (SELECT count(*) FROM whispers WHERE root_id = ?) < ?",
   ).bind(input.rootId, me, body, now, input.rootId, MAX_WHISPERS_PER_THREAD).run();
-  if (Number(done.meta?.changes) !== 1) throw new HttpError(409, `this thread already has ${MAX_WHISPERS_PER_THREAD} whispers.`);
+  if (!wroteRow(done)) throw new HttpError(409, `this thread already has ${MAX_WHISPERS_PER_THREAD} whispers.`);
   await forumDb(env).prepare(
     "INSERT INTO mod_staff_events (actor_id, action, reason, before_json, after_json, created_at) VALUES (?, 'whisper', NULL, NULL, ?, ?)",
   ).bind(me, JSON.stringify({ rootId: input.rootId, whisperId: Number(done.meta?.last_row_id) || null }), now).run();

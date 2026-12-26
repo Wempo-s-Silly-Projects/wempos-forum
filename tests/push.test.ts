@@ -18,7 +18,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// Phone notifications (Web Push, migration 0133, api/push.ts): RFC 8291
+// Phone notifications (Web Push, migration 0134, api/push.ts): RFC 8291
 // encryption against the RFC's own vector, the VAPID JWT, the routes' auth,
 // the inert-without-keys rule, the lock-screen privacy default, blocks,
 // hidden posts, and 404/410 cleanup. Push services are faked through
@@ -476,8 +476,8 @@ test("export: devices as label + times only, prefs in settings; never the endpoi
   assert.ok(!text.includes(browser.endpoint) && !text.includes(browser.json.keys.p256dh) && !text.includes(browser.json.keys.auth));
 });
 
-test("migration 0133 is additive and cascades with the account", () => {
-  const sql = read("migrations/0133_push_subscriptions.sql").replace(/--.*$/gm, "");
+test("migration 0134 is additive and cascades with the account", () => {
+  const sql = read("migrations/0134_push_subscriptions.sql").replace(/--.*$/gm, "");
   assert.doesNotMatch(sql.replace(/ON DELETE CASCADE/g, ""), /\b(DROP|ALTER|INSERT|UPDATE|DELETE|REPLACE)\b/i);
   assert.equal((sql.match(/REFERENCES users\(id\) ON DELETE CASCADE/g) || []).length, 2);
 });

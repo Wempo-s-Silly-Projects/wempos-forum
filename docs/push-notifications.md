@@ -44,7 +44,7 @@ ever sent.
    For beta add `--env beta` to each (beta can use the same pair or its own).
    For local dev put the three lines in `.dev.vars`.
 
-3. Apply migration `0133_push_subscriptions.sql` to the remote database under
+3. Apply migration `0134_push_subscriptions.sql` to the remote database under
    the NAME-PRESENCE ritual (the `wempos-forum-ritual` skill).
 
 4. Keep a copy of the private key in your password manager, then delete
@@ -106,7 +106,7 @@ lying on a table shouldn't tell anyone who you're talking to.
 
 ## Data
 
-Migration 0133 adds `push_subscriptions` (per device: member, endpoint, the
+Migration 0134 adds `push_subscriptions` (per device: member, endpoint, the
 browser's public encryption key and auth secret, a label like "Firefox ·
 Android", added and last-delivered times) and `push_prefs` (per member: the
 three switches and the DM preview choice). Both go away with the account.

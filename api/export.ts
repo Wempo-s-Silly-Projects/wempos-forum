@@ -40,7 +40,7 @@
 // - Thread TL;DRs (v5.50): only summaries the caller WROTE (post id, body,
 //   time) — on their own threads or, for staff, on others'. A summary staff
 //   wrote on the caller's thread is the writer's record.
-// - Phone notification devices (0133): the label the member's browser gave
+// - Phone notification devices (0134): the label the member's browser gave
 //   and the added/last-delivered times. The push endpoint URL and the
 //   browser's encryption keys stay out: they are delivery plumbing that
 //   would let whoever holds the file push to that phone, and the member
@@ -120,7 +120,7 @@ async function readProfile(db: ForumDb, userId: unknown) {
   return { profile, settings };
 }
 
-// Phone notification choices (0133); null = never changed (all on, no DM preview).
+// Phone notification choices (0134); null = never changed (all on, no DM preview).
 async function readPushPrefsForExport(db: ForumDb, userId: unknown) {
   try {
     const row = await db.prepare("SELECT reply, mention, dm, dm_preview FROM push_prefs WHERE user_id = ? LIMIT 1").bind(userId).first();
@@ -256,7 +256,7 @@ async function readMenuLinks(db: ForumDb, id: unknown, cap: number): Promise<Sec
   }
 }
 
-// Phone notification devices (0133); a database without it is empty.
+// Phone notification devices (0134); a database without it is empty.
 async function readPushDevicesForExport(db: ForumDb, id: unknown, cap: number): Promise<SectionResult> {
   try {
     return await rowsCapped(db, "SELECT label, created_at, last_success_at FROM push_subscriptions WHERE user_id = ? ORDER BY id", [id], cap);

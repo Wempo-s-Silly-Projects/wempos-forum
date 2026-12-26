@@ -42,6 +42,7 @@ import { normalizeBodyText } from "../core/text.ts";
 import { maskedExcerpt } from "../core/spoilers.ts";
 import { applyWordFilter } from "../filter.ts";
 import { ensureFilterWords, filterWords } from "../filterstore.ts";
+import { wroteRow } from "../core/write-result.ts";
 
 const DAY = 86400;
 const AGENTS = Object.freeze([
@@ -237,7 +238,7 @@ async function claimReply(env: Env, request: Request, agent: Agent, kind: Kind, 
     : [kind, Number(source.id), agent.key, requesterId, day,
       day, agent.key, globalCap, day, requesterId, agent.key, memberCap];
   const result = await forumDb(env).prepare(claimSql).bind(...claimBinds).run();
-  return Number(result?.meta?.changes) === 1;
+  return wroteRow(result);
 }
 
 async function writePrivateReply(env: Env, agent: Bot, kind: Kind, source: PrivateSource, body: string): Promise<boolean> {
@@ -263,7 +264,7 @@ async function writePrivateReply(env: Env, agent: Bot, kind: Kind, source: Priva
       "SELECT 1 FROM dm_group_members WHERE group_id = ? AND user_id = ?)",
     ).bind(Number(source.conversation_id), agent.id, body, now,
       Number(source.conversation_id), Number(source.author_id)).run();
-    if (Number(inserted?.meta?.changes) !== 1) return false;
+    if (!wroteRow(inserted)) return false;
     await db.prepare("UPDATE dm_group_members SET unread = unread + 1 WHERE group_id = ?")
       .bind(Number(source.conversation_id)).run();
     return true;

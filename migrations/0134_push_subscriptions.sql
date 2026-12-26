@@ -1,4 +1,4 @@
--- 0133_push_subscriptions.sql: phone notifications (Web Push) for members who
+-- 0134_push_subscriptions.sql: phone notifications (Web Push) for members who
 -- turn them on (api/push.ts, docs/push-notifications.md).
 --
 -- Additive only: two new tables, nothing dropped, nothing rewritten.

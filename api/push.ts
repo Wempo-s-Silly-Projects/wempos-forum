@@ -19,7 +19,7 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // Phone notifications (Web Push) for members who turn them on in Settings.
-// docs/push-notifications.md is the owner's guide; migration 0133 the tables.
+// docs/push-notifications.md is the owner's guide; migration 0134 the tables.
 //
 //   GET    /api/me/push                    set up? the public key, my prefs, my devices
 //   PUT    /api/me/push/prefs              {reply, mention, dm, dmPreview}
