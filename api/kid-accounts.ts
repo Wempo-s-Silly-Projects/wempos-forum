@@ -467,7 +467,7 @@ async function runParentAction(env: Env, db: ForumDb, userId: number, action: un
       const results = await db.batch([
         update("UPDATE parental_consents SET revoked_at = ?, closed_at = ? WHERE user_id = ? AND closed_at IS NULL", now, now, userId),
         ...accountDeletionStatements(db, userId, {
-          archiveReason: "account-delete", deletedAt: now, deletedByUserId: userId, deletedByName: null,
+          archiveReason: "account-delete", deletedAt: now, deletedByUserId: userId,
         }),
         update("DELETE FROM post_archive WHERE author_id = ?", userId),
       ]);

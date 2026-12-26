@@ -41,7 +41,7 @@ import { boardField, isStaffOnlyBoard } from "./boards.ts";
 import { mentionFanOutStatements } from "./mentions.ts";
 import { followerFanOutStatements } from "./follows.ts";
 import { BOARD_WATCH_MODULE, boardWatchNewPostStatements } from "./board-watch.ts";
-import { archivePostRowsStatement } from "./core/archive.ts";
+import { deletedPostMarkerStatement } from "./core/archive.ts";
 import { assertCanPublish, assertNotBanned, readSession, requireUser } from "./core/auth.ts";
 import { assertKidText, assertNotKidAccount } from "./core/kid-limits.ts";
 import { bodyCapFor, isAdminOrOwner, jsonBytesFor } from "./core/roles.ts";
@@ -90,7 +90,6 @@ export interface PostDeletionOptions {
   archiveReason?: string;
   deletedAt?: number;
   deletedByUserId?: number | string | null;
-  deletedByName?: string | null;
 }
 
 export async function existingIdempotentPost(db: ForumDb, authorId: unknown, key: unknown): Promise<IdempotentPost | null> {
@@ -595,19 +594,19 @@ export const REPLY_REPARENT_SQL = "UPDATE posts SET parent_id = ? WHERE parent_i
 // is a thread root.
 export function postDeletionStatements(
   db: ForumDb, authorId: number, postId: number, parentId: number | null | undefined,
-  { archiveReason, deletedAt, deletedByUserId = authorId, deletedByName = null }: PostDeletionOptions = {},
+  { archiveReason, deletedAt, deletedByUserId = authorId }: PostDeletionOptions = {},
 ): ForumStatement[] {
-  // Accountability archive (v2.4.1): the doomed rows are copied into
-  // post_archive FIRST, in the same atomic batch. A root delete archives the
-  // whole thread — including other members' replies, which cascade away with
-  // it. A reply delete archives just that row (its sub-replies are reparented,
-  // so their content stays live). Omit {archiveReason, deletedAt} to delete
-  // without archiving (legacy callers / tests).
+  // An empty marker per doomed row goes into post_archive FIRST, in the same
+  // atomic batch (no text, no names: see api/core/archive.ts). A root delete
+  // marks the whole thread, including other members' replies, which cascade
+  // away with it. A reply delete marks just that row (its sub-replies are
+  // reparented, so their content stays live). Omit {archiveReason, deletedAt}
+  // to delete without a marker (legacy callers / tests).
   const archiveStatements: ForumStatement[] = [];
   if (archiveReason) {
     if (deletedAt === undefined) throw new TypeError("postDeletionStatements: archiveReason needs deletedAt");
     const isRoot = parentId === null || parentId === undefined;
-    archiveStatements.push(archivePostRowsStatement(
+    archiveStatements.push(deletedPostMarkerStatement(
       db,
       isRoot
         ? "p.id = ? OR p.parent_id = ? OR p.parent_id IN (SELECT id FROM posts WHERE parent_id = ?)"
@@ -616,7 +615,6 @@ export function postDeletionStatements(
       archiveReason,
       deletedAt,
       deletedByUserId,
-      deletedByName,
     ));
   }
   const deletePost = db.prepare(POST_DELETE_SQL).bind(postId, authorId);
@@ -658,7 +656,7 @@ export async function deleteAuthoredPost(env: Env, user: { readonly id: number; 
     : Number(post.parent_id);
   const results = await db.batch(postDeletionStatements(
     db, user.id, postId, parentId,
-    { archiveReason: "post-delete", deletedAt: nowSeconds(), deletedByUserId: user.id, deletedByName: typeof user.username === "string" ? user.username : null },
+    { archiveReason: "post-delete", deletedAt: nowSeconds(), deletedByUserId: user.id },
   ));
   // The author-guarded DELETE must be the statement that changed exactly one
   // row; a 0-change delete means the post vanished between the read and the

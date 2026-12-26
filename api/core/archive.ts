@@ -18,49 +18,31 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// v4.0 final sweep (spec step 8): the accountability-archive statement moves
-// out of shared.mjs into its own core leaf — its only consumers are the
+// What stays behind when a post is deleted. Its only consumers are the
 // posts-write and account-deletion batches in api/posts-write.ts and
 // api/profiles.ts.
 import { type ForumDb, type ForumStatement } from "./forum-db.ts";
-import { publicChainSql } from "./visibility.ts";
 
-// Accountability archive (v2.4.1): builds the INSERT..SELECT that copies the
-// doomed post rows into post_archive — run FIRST in the same atomic batch as
-// the deletion, while the rows are still present. whereSql selects the doomed
-// set (by original post column alias `p`); the NOT EXISTS guard keeps a row
-// from being archived twice (e.g. an own reply that is also a child of an own
-// root). COALESCE keeps the name even when the users row is about to vanish.
-//
-// Wave 5.10: the archived visibility is judged at deletion time over the
-// whole chain (publicChainSql) — a reply under a hidden or banned-author root,
-// or a post by an actively-banned author, archives as 'hidden'. The read
-// filter alone cannot judge these later: the ancestors are deleted with the
-// thread, and an account wipe deletes the member's ban rows.
-
-export function archivePostRowsStatement(
+// Until December 2026 this copied the whole post (text, username, board) into
+// post_archive. Now it leaves a marker with no text and no names, and only for
+// a post that was sent with an idempotency key: a retry of that same send has
+// to answer "deleted since" (410) instead of posting it again. Run it FIRST in
+// the same atomic batch as the deletion, while the rows are still there.
+// whereSql selects the doomed set (post alias `p`); the NOT EXISTS guard keeps
+// a row from being marked twice. visibility is 'hidden' because nothing may
+// ever show these rows.
+export function deletedPostMarkerStatement(
   db: ForumDb, whereSql: string, binds: readonly unknown[], reason: string, deletedAt: number,
-  deletedByUserId: number | string | null = null, deletedByName: string | null = null,
+  deletedByUserId: number | string | null = null,
 ): ForumStatement {
-  // deleted_at is stored as INTEGER epoch seconds (post_archive.deleted_at)
-  // and every caller passes nowSeconds() — a number. A refactor-era guard
-  // here demanded a string, which 500s every author deletion before the
-  // batch runs; the guard must match the column, not the other way around.
-  if (
-    typeof deletedAt !== "number" ||
-    !Number.isInteger(deletedAt) ||
-    deletedAt <= 0
-  ) {
-    throw new TypeError(
-      "An archive deletion timestamp is required.",
-    );
+  // deleted_at is INTEGER epoch seconds, and every caller passes nowSeconds().
+  if (typeof deletedAt !== "number" || !Number.isInteger(deletedAt) || deletedAt <= 0) {
+    throw new TypeError("A deletion timestamp is required.");
   }
-
   return db.prepare(
     "INSERT INTO post_archive (original_post_id, author_id, author_name, body, board, created_at, deleted_at, deleted_because, deleted_by_user_id, deleted_by_name, idempotency_key, idempotency_fingerprint, visibility) " +
-    "SELECT p.id, p.author_id, COALESCE(u.username, 'removed'), p.body, p.board, p.created_at, ?, ?, ?, ?, p.idempotency_key, p.idempotency_fingerprint, " +
-    "CASE WHEN " + publicChainSql("p") + " THEN 'public' ELSE 'hidden' END " +
-    "FROM posts p LEFT JOIN users u ON u.id = p.author_id " +
-    "WHERE (" + whereSql + ") AND NOT EXISTS (SELECT 1 FROM post_archive a WHERE a.original_post_id = p.id)",
-  ).bind(deletedAt, reason, deletedByUserId, deletedByName, ...binds);
+    "SELECT p.id, p.author_id, 'removed', '', NULL, p.created_at, ?, ?, ?, NULL, p.idempotency_key, p.idempotency_fingerprint, 'hidden' " +
+    "FROM posts p WHERE p.idempotency_key IS NOT NULL AND (" + whereSql + ") " +
+    "AND NOT EXISTS (SELECT 1 FROM post_archive a WHERE a.original_post_id = p.id)",
+  ).bind(deletedAt, reason, deletedByUserId, ...binds);
 }

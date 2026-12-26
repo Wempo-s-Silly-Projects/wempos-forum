@@ -25,7 +25,7 @@
 // Question of the Day feature.)
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { archivePostRowsStatement } from "../api/core/archive.ts";
+import { deletedPostMarkerStatement } from "../api/core/archive.ts";
 import { chatMentionLabel } from "../api/notifications.ts";
 import type { DatabaseSync } from "node:sqlite";
 import { makeEnv, type TestEnv } from "./helpers/d1.ts";
@@ -111,12 +111,12 @@ test("wave512 pin: publicChainSql at depth 2 — a grandchild reply counts only 
   assert.deepEqual(await deepCounts((await depthTwoWorld({ rootAuthorBanned: true })).env), { board: 0, profile: 0 }, "banned root author");
 });
 
-test("wave512 pin: the archive judges a depth-2 reply by its root at deletion time", async () => {
-  const archiveCases: [{ rootHidden?: boolean; rootAuthorBanned?: boolean }, string][] = [[{}, "public"], [{ rootHidden: true }, "hidden"], [{ rootAuthorBanned: true }, "hidden"]];
-  for (const [opts, expected] of archiveCases) {
+test("wave512 pin: a deleted post's marker is always hidden, whatever its root was", async () => {
+  for (const opts of [{}, { rootHidden: true }, { rootAuthorBanned: true }]) {
     const w = await depthTwoWorld(opts);
-    await archivePostRowsStatement(w.env.FORUM_DB, "p.id = ?", [w.deep], "post-delete", now()).run();
-    const row = w.db.prepare("SELECT visibility FROM post_archive WHERE original_post_id = ?").get(w.deep);
-    assert.equal(row?.visibility, expected, JSON.stringify(opts));
+    w.db.prepare("UPDATE posts SET idempotency_key = 'deep-key' WHERE id = ?").run(w.deep);
+    await deletedPostMarkerStatement(w.env.FORUM_DB, "p.id = ?", [w.deep], "post-delete", now()).run();
+    const row = w.db.prepare("SELECT visibility, body FROM post_archive WHERE original_post_id = ?").get(w.deep);
+    assert.deepEqual({ ...row }, { visibility: "hidden", body: "" }, JSON.stringify(opts));
   }
 });

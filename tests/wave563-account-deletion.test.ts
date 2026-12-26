@@ -234,11 +234,11 @@ test("POST /api/me/delete wipes the member from every users-FK table and leaves 
   }
   assert.deepEqual(sqlite.prepare("PRAGMA foreign_key_check").all(), []);
   // The bystander and their own root threads survive; the bystander's reply
-  // inside the member's thread goes with that thread and is archived.
+  // inside the member's thread goes with that thread, and no copy is kept.
   assert.equal(rows("SELECT COUNT(*) AS n FROM users WHERE id = ?", b), 1);
   assert.equal(rows("SELECT COUNT(*) AS n FROM posts WHERE id IN (?, ?)", p.bob, p.bob2), 2);
   assert.equal(rows("SELECT COUNT(*) AS n FROM posts WHERE id = ?", p.replyInAlice), 0);
-  assert.equal(rows("SELECT COUNT(*) AS n FROM post_archive WHERE original_post_id = ?", p.replyInAlice), 1);
+  assert.equal(rows("SELECT COUNT(*) AS n FROM post_archive WHERE original_post_id = ?", p.replyInAlice), 0);
   assert.equal(rows("SELECT COUNT(*) AS n FROM dm_messages WHERE id = 2"), 0); // the DM thread cascaded
   assert.equal(rows("SELECT COUNT(*) AS n FROM dm_groups WHERE id = 1"), 1); // creator SET NULL keeps the group
 });

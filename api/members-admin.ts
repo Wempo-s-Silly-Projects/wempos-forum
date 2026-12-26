@@ -113,10 +113,10 @@ async function handleEraseAccountRoute(request: Request, env: Env, url: URL, pat
   const statements = [
     ...accountDeletionStatements(db, targetId, {
       archiveReason: "account-delete", deletedAt: nowSeconds(),
-      deletedByUserId: Number(session.user.id), deletedByName: session.user.username,
+      deletedByUserId: Number(session.user.id),
     }),
-    // After the archive copy above, so the member's own rows (old and new)
-    // all go; other members' cascaded replies stay archived.
+    // Copies kept before December 2026 still hold the member's text, so an
+    // erase clears them too.
     db.prepare("DELETE FROM post_archive WHERE author_id = ?").bind(targetId),
   ];
   const results = await db.batch(statements);
