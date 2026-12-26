@@ -24,6 +24,7 @@ import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { closeBrowser, Person } from "./browser.ts";
 import { card, cardControl, expectStatus, freshMember, postAs, postInBrowser, refused, replyInThread, saves, unique } from "./kit.ts";
+import { callAs } from "./people.ts";
 
 after(closeBrowser);
 
@@ -113,7 +114,10 @@ test("a suggestion: an admin resolves, reopens and declines it, and its writer s
 });
 
 test("going invisible takes a member off the who's online list, going visible puts them back", async () => {
-  const { person: me, username } = await freshMember("ghost");
+  // The box shows 12 names, admins first, and tucks the rest into "+N more".
+  // Many people are around during a run, so the one who hides is an admin.
+  const username = "admin_c";
+  const me = await Person.open(username, username);
   const other = await Person.open("member_b", "member_b");
   const listed = async (): Promise<boolean> => {
     await other.goto("/");
@@ -140,6 +144,8 @@ test("going invisible takes a member off the who's online list, going visible pu
       await other.expectClean("reading the who's online list");
     });
   } finally {
+    await callAs(me, "POST", "/api/presence", { invisible: false });
+    await me.close();
     await other.close();
   }
 });
